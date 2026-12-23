@@ -77,10 +77,12 @@ describe('depicted fittings', () => {
   });
 
   it('rejects any depiction on a design whose fittings cannot bind', async () => {
-    // The Raven RVN-3L's NARC has no bound cell, so the session records no
-    // fittings at all for it.
-    const roster = await stockRoster('raven-rvn-3l', 35);
-    expect(roster.fittings).toBeUndefined();
+    // A weapon with no bound cell leaves the session without any recorded
+    // fittings. The game binds every weapon of this design, so drop them here.
+    const roster = {
+      ...(await stockRoster('raven-rvn-3l', 35)),
+      fittings: undefined,
+    };
     expect(
       depictedErrors(
         depicting(

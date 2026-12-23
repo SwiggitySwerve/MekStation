@@ -623,7 +623,7 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
           workflows,
           'catalog-and-model-tests',
           'Validate Combat Suite',
-        ).run = 'npm run validate:combat:gaps && npm run validate:combat';
+        ).run = 'npm run lint && npm run validate:combat';
       },
     };
     const real = readWorkflows();

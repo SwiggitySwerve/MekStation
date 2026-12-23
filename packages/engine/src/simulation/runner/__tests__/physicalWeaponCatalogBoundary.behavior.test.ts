@@ -21,9 +21,6 @@ import {
 } from '@/utils/gameplay/physicalAttacks';
 
 import officialPhysicalWeaponCatalog from '../../../../../../public/data/equipment/official/weapons/physical.json';
-import { PHYSICAL_WEAPON_COMBAT_SUPPORT } from '../CombatFeatureSupport';
-
-type PhysicalWeaponSupportId = keyof typeof PHYSICAL_WEAPON_COMBAT_SUPPORT;
 
 const MODIFIER_ONLY_PHYSICAL_WEAPON_IDS = ['claws', 'talons'] as const;
 const EXPECTED_MODIFIER_ONLY_PHYSICAL_WEAPONS = [
@@ -45,18 +42,6 @@ function constructionPhysicalWeaponIds(): readonly string[] {
       definition.type.toLowerCase().replace(/\s+/g, '-'),
     ),
   );
-}
-
-function unsupportedPhysicalWeaponIds(): readonly string[] {
-  return Object.values(PHYSICAL_WEAPON_COMBAT_SUPPORT)
-    .filter((entry) => entry.level === 'unsupported')
-    .map((entry) => entry.id);
-}
-
-function nonIntegratedPhysicalWeaponIds(): readonly string[] {
-  return Object.values(PHYSICAL_WEAPON_COMBAT_SUPPORT)
-    .filter((entry) => entry.level !== 'integrated')
-    .map((entry) => entry.id);
 }
 
 function officialPhysicalWeaponRows(ids: readonly string[]) {
@@ -109,59 +94,23 @@ describe('physical weapon catalog runtime boundary', () => {
       officialPhysicalWeaponCatalog.items.length,
     );
     expect(constructionPhysicalWeaponIds()).toEqual(officialIds);
-    expect(Object.keys(PHYSICAL_WEAPON_COMBAT_SUPPORT).sort()).toEqual(
-      officialIds,
-    );
     expect(sorted([...SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES])).toEqual(
       standaloneAttackIds,
     );
-    expect(
-      Object.values(PHYSICAL_WEAPON_COMBAT_SUPPORT)
-        .filter(
-          (entry) =>
-            entry.level !== 'integrated' && entry.level !== 'helper-only',
-        )
-        .map((entry) => entry.id),
-    ).toEqual([]);
-    expect(nonIntegratedPhysicalWeaponIds()).toEqual([]);
-    expect(unsupportedPhysicalWeaponIds()).toEqual([]);
     expect(officialPhysicalWeaponRows(modifierOnlyIds)).toEqual(
       EXPECTED_MODIFIER_ONLY_PHYSICAL_WEAPONS,
     );
   });
 
   it('projects all standalone official physical weapons but not modifier-only gap entries', () => {
-    const unsupportedPhysicalWeapons = unsupportedPhysicalWeaponIds();
     const modifierOnlyPhysicalWeapons = sorted([
       ...MODIFIER_ONLY_PHYSICAL_WEAPON_IDS,
     ]);
 
-    expect(unsupportedPhysicalWeapons).toEqual([]);
-    expect(nonIntegratedPhysicalWeaponIds()).toEqual([]);
     for (const weaponId of SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES) {
-      const supportId = weaponId as PhysicalWeaponSupportId;
       expect(SUPPORTED_PHYSICAL_ATTACK_TYPES).toContain(weaponId);
-      expect(PHYSICAL_WEAPON_COMBAT_SUPPORT[supportId]).toMatchObject({
-        level: 'integrated',
-      });
     }
     expect(modifierOnlyPhysicalWeapons).toEqual(['claws', 'talons']);
-    expect(PHYSICAL_WEAPON_COMBAT_SUPPORT.claws).toMatchObject({
-      level: 'integrated',
-      evidence: expect.stringContaining('claw-equipment-lifecycle'),
-    });
-    expect(PHYSICAL_WEAPON_COMBAT_SUPPORT.claws.gap).toBeUndefined();
-    expect(PHYSICAL_WEAPON_COMBAT_SUPPORT.claws.evidence).toContain(
-      'not as a standalone runtime PhysicalAttackType',
-    );
-    expect(PHYSICAL_WEAPON_COMBAT_SUPPORT.talons).toMatchObject({
-      level: 'integrated',
-      evidence: expect.stringContaining('talon-equipment-lifecycle'),
-    });
-    expect(PHYSICAL_WEAPON_COMBAT_SUPPORT.talons.gap).toBeUndefined();
-    expect(PHYSICAL_WEAPON_COMBAT_SUPPORT.talons.evidence).toContain(
-      'not as a standalone runtime PhysicalAttackType',
-    );
 
     const options = getEligiblePhysicalAttacks(
       makeUnit('attacker', GameSide.Player),

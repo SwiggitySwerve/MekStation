@@ -293,17 +293,6 @@ test('a change to the pinned OpenSpec CLI runs Validate Combat Suite', () => {
   }
 });
 
-test('files a combat catalog cites by path run Validate Combat Suite', () => {
-  // combatValidationCatalog.test-helpers reads these to check line anchors.
-  for (const file of [
-    'src/components/gameplay/PhysicalAttackPanel.tsx',
-    'packages/engine/src/lib/spa/designation/getDesignationOptions.ts',
-  ]) {
-    assert.ok(fs.existsSync(path.join(root, file)), file);
-    assert.equal(decide(root, [file]).gates.combat, true, file);
-  }
-});
-
 test('deleting a file a check imports or cites still runs the check', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ci-changes-del-'));
   try {
@@ -365,8 +354,6 @@ test('runtime data inputs turn their checks on', () => {
   // Storybook copies all of public/, including data; copying is a build input.
   assert.equal(units.gates.storybook, true);
 
-  const spec = decide(root, ['src/simulation/runner/__tests__/new.test.ts']);
-  assert.equal(spec.gates.combat, true);
   const newStory = decide(root, ['src/components/x/New.stories.tsx']);
   assert.equal(newStory.gates.storybook, true);
 });

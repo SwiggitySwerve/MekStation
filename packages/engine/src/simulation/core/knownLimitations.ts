@@ -3,20 +3,16 @@
  *
  * This module filters violation messages emitted by LEGACY generic simulation
  * detectors whose wording cannot distinguish real bugs from historic engine
- * gaps. It is NOT a feature-status ledger: per the 2026-06-09 audit (finding
- * E-10), several buckets below name features that are now fully integrated
- * (heat shutdown, LOS, critical-hit effects, pilot skill checks, ammo
- * consumption, terrain costs). Feature status lives in
- * `packages/engine/src/simulation/runner/CombatValidationCatalog.ts` and
- * `packages/engine/src/simulation/runner/CombatValidationGapInventory.ts`.
+ * gaps. It does not say which features work: several buckets below name
+ * features that are fully integrated (heat shutdown, LOS, critical-hit effects,
+ * pilot skill checks, ammo consumption, terrain costs). Rules not built yet are
+ * listed in `docs/OPEN-WORK.md`.
  *
  * The buckets survive because legacy detectors may still emit matching
  * messages. Suppression is explicit opt-in by invariant name (or an explicit
- * `context.legacyGeneric` / `context.legacyGenericDetector` marker) so new detectors stay visible by
- * default even when their wording overlaps a broad legacy bucket. The category
- * list and patterns are pinned by contract tests (one validation trap per
- * category in CombatValidationScopeSupport.ts) — retire a bucket only in
- * lockstep with those traps.
+ * `context.legacyGeneric` / `context.legacyGenericDetector` marker) so new
+ * detectors stay visible by default even when their wording overlaps a broad
+ * legacy bucket. `knownLimitations.test.ts` checks this for every bucket.
  *
  * @see packages/engine/src/simulation/known-limitations.md for human-readable documentation
  */
@@ -42,7 +38,7 @@ export interface IViolation {
  * limitation buckets.
  */
 const KNOWN_LIMITATION_PATTERNS = {
-  /** Legacy/generic physical attack detectors outside the catalog suite */
+  /** Legacy/generic physical attack detectors */
   physicalAttacks: [
     /\bphysical\s+attack\b/i,
     /\bmelee\s+combat\b/i,
@@ -337,7 +333,7 @@ export function getLimitationExplanation(violation: IViolation): string | null {
     lineOfSight:
       'Line of sight validation is implemented; bucket retained for legacy generic detectors only (see known-limitations.md)',
     specialAbilities:
-      'Special Pilot Abilities are partially enforced per the combat validation catalog (see known-limitations.md)',
+      'Special Pilot Abilities are partially enforced (see known-limitations.md)',
     vehicleAerospace:
       'Vehicle and aerospace rules are outside the BattleMech validation lane (see known-limitations.md)',
     campaignProgression:

@@ -23,19 +23,11 @@ import type { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
 
 import {
   Facing,
-  FiringArc,
   GamePhase,
   GameSide,
   GameStatus,
-  IAttackDeclaredPayload,
-  IAttackInvalidPayload,
-  IAttackResolvedPayload,
-  IDamageAppliedPayload,
-  IDesignatorMarkerAppliedPayload,
   IGameEvent,
   IGameState,
-  ILocationDestroyedPayload,
-  ITransferDamagePayload,
   IUnitGameState,
   LockState,
   MovementType,
@@ -50,24 +42,9 @@ import { BotPlayer } from '../../ai/BotPlayer';
 import { SeededRandom } from '../../core/SeededRandom';
 import { InvariantRunner } from '../../invariants/InvariantRunner';
 import { IViolation } from '../../invariants/types';
-import {
-  SPA_COMBAT_SUPPORT,
-  SPECIAL_WEAPON_FAMILY_COMBAT_SUPPORT,
-} from '../CombatFeatureSupport';
-import { SPECIAL_WEAPON_MECHANIC_COMBAT_SUPPORT } from '../CombatSpecialWeaponSupport';
-import { runHeatPhase } from '../phases/postCombat';
 import { runAttackPhase } from '../phases/weaponAttack';
-import { resolveAMSInterception } from '../phases/weaponAttackAMS';
-import {
-  isSemiGuidedAmmoSelectedForWeapon,
-  resolveSpecialProjectileHit,
-} from '../phases/weaponAttackFiringModes';
 import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
-import {
-  buildWeaponLookupFromCatalogFiles,
-  toAIWeapon,
-  type ICatalogWeaponStats,
-} from '../UnitHydration';
+import { buildWeaponLookupFromCatalogFiles } from '../UnitHydration';
 
 export const weaponLookup = buildWeaponLookupFromCatalogFiles(
   WEAPON_CATALOG_FILES as readonly { items?: readonly unknown[] }[],

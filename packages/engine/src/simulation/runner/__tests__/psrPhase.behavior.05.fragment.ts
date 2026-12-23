@@ -1,46 +1,13 @@
-import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import {
-  Facing,
   GameEventType,
-  GamePhase,
-  GameSide,
-  GameStatus,
   type IPilotHitPayload,
-  LockState,
-  MovementType,
   type IGameEvent,
-  type IGameState,
-  type IPSRResolvedPayload,
-  type IUnitGameState,
-  PSRTrigger,
 } from '@/types/gameplay';
-import { UnitType } from '@/types/unit';
-import { buildCriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
-import {
-  createEnteringWaterPSR,
-  createKickedPSR,
-  createDamagePSR,
-  createMASCFailurePSR,
-  createOutOfControlPSR,
-  createRubblePSR,
-  createSkiddingPSR,
-  createSuperchargerFailurePSR,
-  createSwampBogDownPSR,
-} from '@/utils/gameplay/pilotingSkillRolls';
-import { UNIT_QUIRK_IDS } from '@/utils/gameplay/quirkModifiers';
+import { createDamagePSR } from '@/utils/gameplay/pilotingSkillRolls';
 
-import { SeededRandom } from '../../core/SeededRandom';
-import {
-  QUIRK_COMBAT_SUPPORT,
-  SPA_COMBAT_SUPPORT,
-} from '../CombatFeatureSupport';
-import { PILOT_MODIFIER_RESOLVER_COMBAT_SUPPORT } from '../CombatPilotModifierApplicationSupport';
 import { runPSRPhase } from '../phases/postCombat';
-import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
 import {
   fixedRandom,
-  sequenceRandom,
-  sequenceD6,
   makeUnit,
   makeState,
 } from './psrPhase.behavior.test-helpers';

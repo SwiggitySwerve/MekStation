@@ -19,85 +19,23 @@
  * test at `packages/engine/src/simulation/__tests__/atlasMirrorEventChain.integration.test.ts`.
  */
 
-import type { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
-
 import {
-  Facing,
-  FiringArc,
-  GamePhase,
   GameSide,
-  GameStatus,
-  IAttackDeclaredPayload,
-  IAttackInvalidPayload,
   IAttackResolvedPayload,
-  IDamageAppliedPayload,
-  IDesignatorMarkerAppliedPayload,
   IGameEvent,
-  IGameState,
-  ILocationDestroyedPayload,
-  ITransferDamagePayload,
-  IUnitGameState,
-  LockState,
-  MovementType,
   GameEventType,
 } from '@/types/gameplay';
-import { WEAPON_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
 
-import type { IAIPlayer, IAIUnitState, IAttackEvent } from '../../ai/IAIPlayer';
-import type { IBotBehavior, IWeapon } from '../../ai/types';
-
-import { BotPlayer } from '../../ai/BotPlayer';
-import { SeededRandom } from '../../core/SeededRandom';
-import { InvariantRunner } from '../../invariants/InvariantRunner';
-import { IViolation } from '../../invariants/types';
+import { resolveSpecialProjectileHit } from '../phases/weaponAttackFiringModes';
 import {
-  SPA_COMBAT_SUPPORT,
-  SPECIAL_WEAPON_FAMILY_COMBAT_SUPPORT,
-} from '../CombatFeatureSupport';
-import { SPECIAL_WEAPON_MECHANIC_COMBAT_SUPPORT } from '../CombatSpecialWeaponSupport';
-import { runHeatPhase } from '../phases/postCombat';
-import { runAttackPhase } from '../phases/weaponAttack';
-import { resolveAMSInterception } from '../phases/weaponAttackAMS';
-import {
-  isSemiGuidedAmmoSelectedForWeapon,
-  resolveSpecialProjectileHit,
-} from '../phases/weaponAttackFiringModes';
-import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
-import {
-  buildWeaponLookupFromCatalogFiles,
-  toAIWeapon,
-  type ICatalogWeaponStats,
-} from '../UnitHydration';
-import {
-  weaponLookup,
-  createAC20,
-  createTacOpsRapidFireAC20,
-  createMediumLaser,
   createPlasmaCannon,
-  createUltraAC5,
-  createRotaryAC2,
-  createLBX10,
-  createMML3,
-  createNarcBeacon,
-  createINarcBeacon,
-  createSelectableINarcBeacon,
-  createTAGDesignator,
-  createAMS,
-  createLaserAMS,
   createLRM10,
   createMRM10,
-  createStreakSRM6,
-  createThunderbolt10,
   sequenceD6Roller,
   SequenceRandom,
   createAmmoBin,
-  VETERAN_MODE_BEHAVIOR,
   ScriptedAttackAI,
-  ScriptedMultiWeaponAttackAI,
-  ScriptedSelectedAMSAttackAI,
-  createUnit,
   buildScenario,
-  runPhase,
   runPhaseWithResult,
 } from './weaponAttackEvents.test-helpers';
 
@@ -139,54 +77,6 @@ it('plasma cannon non-Mek hits remain out-of-scope for special damage lifecycle'
     result.events.some((event) => event.type === GameEventType.DamageApplied),
   ).toBe(false);
   expect(result.state.units['opponent-1'].heat).toBe(4);
-  expect(SPECIAL_WEAPON_FAMILY_COMBAT_SUPPORT['plasma-cannon'].level).toBe(
-    'out-of-scope',
-  );
-  expect(
-    SPECIAL_WEAPON_MECHANIC_COMBAT_SUPPORT[
-      'plasma-cannon-battlemech-target-heat'
-    ].level,
-  ).toBe('integrated');
-  expect(SPECIAL_WEAPON_FAMILY_COMBAT_SUPPORT['plasma-cannon'].gap).toContain(
-    'non-Mek special damage paths',
-  );
-  expect(SPECIAL_WEAPON_FAMILY_COMBAT_SUPPORT['plasma-cannon'].gap).toContain(
-    'terrain/building special damage paths',
-  );
-  expect(
-    SPECIAL_WEAPON_FAMILY_COMBAT_SUPPORT['plasma-cannon'].evidence,
-  ).toContain('zero BattleMech damage');
-  expect(
-    SPECIAL_WEAPON_FAMILY_COMBAT_SUPPORT['plasma-cannon'].evidence,
-  ).toContain('consume plasma ammunition');
-  expect(
-    SPECIAL_WEAPON_FAMILY_COMBAT_SUPPORT['plasma-cannon'].gap,
-  ).not.toContain('external target heat');
-  expect(
-    SPECIAL_WEAPON_MECHANIC_COMBAT_SUPPORT[
-      'plasma-cannon-battlemech-target-heat'
-    ].evidence,
-  ).toContain('zero BattleMech damage');
-  expect(
-    SPECIAL_WEAPON_MECHANIC_COMBAT_SUPPORT[
-      'plasma-cannon-battlemech-target-heat'
-    ].evidence,
-  ).toContain('consume source-backed plasma ammo');
-  expect(
-    SPECIAL_WEAPON_MECHANIC_COMBAT_SUPPORT[
-      'plasma-cannon-battlemech-target-heat'
-    ].evidence,
-  ).toContain('Heat Phase pending bucket');
-  expect(
-    SPECIAL_WEAPON_MECHANIC_COMBAT_SUPPORT[
-      'plasma-cannon-battlemech-target-heat'
-    ].evidence,
-  ).toContain('reflective or heat-dissipating armor');
-  expect(
-    SPECIAL_WEAPON_MECHANIC_COMBAT_SUPPORT[
-      'plasma-cannon-battlemech-heat-phase-pending-bucket'
-    ].evidence,
-  ).toContain('15-point external heat per-turn cap');
 });
 
 it('plasma cannon hits consume source-backed plasma ammunition', () => {
@@ -316,7 +206,4 @@ it('standard missile salvos use the cluster table with NARC and MRM modifiers', 
     projectileCount: 6,
     weapon: { damage: 6 },
   });
-  expect(SPECIAL_WEAPON_FAMILY_COMBAT_SUPPORT.narc.evidence).toContain(
-    'cluster',
-  );
 });

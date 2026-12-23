@@ -19,11 +19,9 @@ const requiredSurfaceIds = [
   'force-pilot-encounter-setup',
   'gameplay-tactical-map-combat',
   'simulation-combat-validation',
-  'battlemech-combat-catalog-validation',
   'behavior-class-combat-rules',
   'integration-runner-interactive-parity',
   'physical-weapon-runtime-boundary',
-  'non-battlemech-combat-scope-matrix',
   'compendium-unit-data',
   'customizer-construction-bv-export',
   'multiplayer-coop-sync',
@@ -79,12 +77,10 @@ function writeFixtureSet(tempDir: string, hasReleaseGap: boolean) {
         'npm run qc:openspec-ci:validate && npm run qc:lifecycle:status',
       'verify:qc:roadmap':
         'npm run qc:manual-automation-gaps:validate && npm run qc:surface-browser:validate',
-      'verify:rules':
-        'npm run validate:combat:gaps -- --format=summary --expect-total=0 && npm run validate:combat:gaps -- --level=out-of-scope --format=summary --expect-total=155 && npm run openspec:validate',
+      'verify:rules': 'npm run validate:combat && npm run openspec:validate',
       'openspec:validate':
         'node tools/openspec/run.mjs 1.5.0 validate --all --strict',
       'electron:test:build': 'cd desktop && npm run test:build',
-      'validate:combat:gaps': 'npx tsx scripts/print-combat-validation-gaps.ts',
       'verify:qc:app-shell':
         'npm run qc:app-shell-routes:validate && npx playwright test --project=chromium e2e/app-shell-route-proof.spec.ts',
       'verify:qc:campaign-economy':
@@ -104,8 +100,6 @@ function writeFixtureSet(tempDir: string, hasReleaseGap: boolean) {
         'node scripts/qc/validate-wave3-encounter-tactical.mjs',
       'verify:qc:wave3': 'npm run qc:wave3:validate',
       'qc:wave4:validate': 'node scripts/qc/validate-wave4-scope-recovery.mjs',
-      'qc:nonbattlemech:scope:validate':
-        'npx tsx scripts/qc/validate-nonbattlemech-scope-matrix.ts',
       'verify:qc:wave4': 'npm run qc:wave4:validate',
       'verify:qc:multiplayer-reliability':
         'npm run verify:qc:multiplayer:browser',
@@ -294,12 +288,12 @@ describe('app completion gate validator', () => {
     const registry = JSON.parse(
       fs.readFileSync(env.MEKSTATION_QC_REGISTRY_PATH, 'utf-8'),
     );
-    const catalogSurface = registry.surfaces.find(
+    const combatSurface = registry.surfaces.find(
       (surface: { surfaceId: string }) =>
-        surface.surfaceId === 'battlemech-combat-catalog-validation',
+        surface.surfaceId === 'simulation-combat-validation',
     );
-    catalogSurface.evidence = [
-      'Catalog review confirmed knownLimitations bypass coverage in the BattleMech lane.',
+    combatSurface.evidence = [
+      'Review confirmed knownLimitations bypass coverage in the BattleMech lane.',
     ];
     writeJson(env.MEKSTATION_QC_REGISTRY_PATH, registry);
 

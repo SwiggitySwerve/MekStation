@@ -117,10 +117,7 @@ const requiredSurfaces = [
     id: 'simulation-combat-validation',
     claimId: 'combat.validation',
     allowedCoverageStatuses: ['ready-with-scope'],
-    commandIncludes: [
-      'validate:combat:gaps -- --format=summary --expect-total=0',
-      'npm run openspec:validate',
-    ],
+    commandIncludes: ['npm run validate:combat', 'npm run openspec:validate'],
   },
 ];
 

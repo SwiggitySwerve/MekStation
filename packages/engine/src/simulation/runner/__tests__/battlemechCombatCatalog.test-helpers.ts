@@ -18,23 +18,13 @@ import {
 import { buildUtilityCommands } from '@/components/gameplay/TacticalActionDock/commands/utilityCommands';
 import { getWeaponData } from '@/engine/adapters/CompendiumAdapter';
 import { WEAPON_DATABASE } from '@/engine/adapters/CompendiumWeaponData';
-import { CANONICAL_SPA_CATALOG, getSPADefinition } from '@/lib/spa';
-import {
-  getLimitationPatternCategory,
-  KNOWN_LIMITATION_CATEGORY_IDS,
-  isKnownLimitation,
-  type IViolation,
-} from '@/simulation/core/knownLimitations';
-import {
-  MOVEMENT_ENHANCEMENT_DEFINITIONS,
-  MovementEnhancementType,
-} from '@/types/construction/MovementEnhancement';
+import { getSPADefinition } from '@/lib/spa';
+import { isKnownLimitation } from '@/simulation/core/knownLimitations';
 import {
   GameEventType,
   GamePhase,
   GameSide,
   GAME_INTENT_TYPES,
-  PSRTrigger,
 } from '@/types/gameplay';
 import {
   AMMUNITION_CATALOG_FILES,
@@ -54,7 +44,6 @@ import {
 } from '@/utils/gameplay/ammoTracking';
 import { createUnitEjectedEvent } from '@/utils/gameplay/gameEvents';
 import { SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES } from '@/utils/gameplay/physicalAttacks/types';
-import { QUIRK_CATALOG } from '@/utils/gameplay/quirkModifiers';
 import { SPA_CATALOG } from '@/utils/gameplay/spaModifiers';
 import {
   isAMS,
@@ -69,58 +58,6 @@ import {
 
 import officialIndex from '../../../../../../public/data/equipment/official/index.json';
 import { selectWeaponMode } from '../../ai/AIWeaponModeSelector';
-import {
-  AMMUNITION_COMPATIBILITY_SUPPORT,
-  UNSUPPORTED_ROTARY_AC_10_20_AMMO_IDS,
-  UNSUPPORTED_ROTARY_AC_10_20_WEAPON_PROBE_IDS,
-} from '../CombatAmmunitionSupport';
-import { CANONICAL_SPA_COMBAT_SCOPE_SUPPORT } from '../CombatCanonicalSpaSupport';
-import { UNRESOLVED_EQUIPMENT_CRITICAL_EFFECT_SUPPORT_IDS } from '../CombatCriticalSlotEffectSupport';
-import {
-  CRITICAL_COMPONENT_COMBAT_SUPPORT,
-  DAMAGE_RESOLUTION_COMBAT_SUPPORT,
-  DESTRUCTION_CAUSE_COMBAT_SUPPORT,
-  PILOT_DAMAGE_COMBAT_SUPPORT,
-} from '../CombatDamageSupport';
-import {
-  PHYSICAL_WEAPON_COMBAT_SUPPORT,
-  QUIRK_COMBAT_SUPPORT,
-  SPECIAL_WEAPON_FAMILY_COMBAT_SUPPORT,
-  SPA_COMBAT_SUPPORT,
-  type ICombatFeatureSourceReference,
-  type ICombatFeatureSupportEntry,
-} from '../CombatFeatureSupport';
-import {
-  ACTION_ELIGIBILITY_COMBAT_SUPPORT,
-  PSR_RESOLUTION_COMBAT_SUPPORT,
-  RUNNER_PSR_TRIGGER_COMBAT_SUPPORT,
-} from '../CombatLifecycleSupport';
-import { RUNNER_INTERACTIVE_PARITY_SUPPORT } from '../CombatParitySupport';
-import { PILOT_MODIFIER_RESOLVER_COMBAT_SUPPORT } from '../CombatPilotModifierApplicationSupport';
-import {
-  HEAT_RULE_COMBAT_SUPPORT,
-  MINEFIELD_VARIANT_SIDE_PATH_UNSUPPORTED_IDS,
-  MOVEMENT_ENHANCEMENT_COMBAT_SUPPORT,
-  MOVEMENT_RULE_COMBAT_SUPPORT,
-  PHYSICAL_DAMAGE_MODIFIER_COMBAT_SUPPORT,
-  RUNNER_RANGE_BRACKET_COMBAT_SUPPORT,
-  RUNNER_TO_HIT_MODIFIER_COMBAT_SUPPORT,
-  TERRAIN_LOS_SIDE_PATH_UNSUPPORTED_IDS,
-  TERRAIN_ENVIRONMENT_COMBAT_SUPPORT,
-  TERRAIN_TYPE_MOVEMENT_COVERAGE,
-} from '../CombatRuleSupport';
-import {
-  SPECIAL_WEAPON_MECHANIC_COMBAT_SUPPORT,
-  UNRESOLVED_ARTEMIS_LINK_NETWORK_LIFECYCLE_SUPPORT_IDS,
-} from '../CombatSpecialWeaponSupport';
-import {
-  getCombatValidationOutOfScopeRefs,
-  getCombatValidationUnresolvedRefs,
-} from '../CombatValidationGapInventory';
-import {
-  BATTLEMECH_COMBAT_VALIDATION_INVARIANT,
-  KNOWN_LIMITATION_VALIDATION_TRAPS,
-} from '../CombatValidationScopeSupport';
 import {
   resolveSpecialProjectileHit,
   shouldSpendAmmoAndHeatOnMiss,
@@ -195,6 +132,18 @@ type PinnedScopeSplitAmmoGapClass =
   | 'unsupported-aquatic-torpedo-ammo'
   | 'unsupported-artillery-ammo';
 
+/** Names a Rotary AC/10 or AC/20 would have; no such weapon is official. */
+const ABSENT_ROTARY_AC_10_20_WEAPON_IDS = [
+  'rac-10',
+  'rac-20',
+  'clan-rac-10',
+  'clan-rac-20',
+  'rotary-ac-10',
+  'rotary-ac-20',
+  'clan-rotary-ac-10',
+  'clan-rotary-ac-20',
+] as const;
+
 const EXPECTED_BATTLEMECH_AMMO_GAP_IDS = {
   'battlemech-ammo-missing-compatible-weapon-refs': [
     'ammo-lrm-10',
@@ -205,7 +154,7 @@ const EXPECTED_BATTLEMECH_AMMO_GAP_IDS = {
     'ammo-srm-4',
     'ammo-srm-6',
   ],
-  'unsupported-rotary-ac-10-20-ammo': UNSUPPORTED_ROTARY_AC_10_20_AMMO_IDS,
+  'unsupported-rotary-ac-10-20-ammo': ['rotaryac10', 'rotaryac20'],
   'duplicate-runtime-id': [
     'ams',
     'clan-lb-10-x-ac',
@@ -221,11 +170,6 @@ const EXPECTED_BATTLEMECH_AMMO_GAP_IDS = {
     'mrm-40',
   ],
 } satisfies Record<PinnedBattleMechAmmoGapClass, readonly string[]>;
-
-const UNRESOLVED_ARTEMIS_LINK_NETWORK_LIFECYCLE_REFS =
-  UNRESOLVED_ARTEMIS_LINK_NETWORK_LIFECYCLE_SUPPORT_IDS.map(
-    (supportId) => `featureSupport.specialWeaponMechanics.${supportId}`,
-  ).sort();
 
 const UNSUPPORTED_ROTARY_AC_10_20_AMMO_ID_SET: ReadonlySet<string> = new Set(
   EXPECTED_BATTLEMECH_AMMO_GAP_IDS['unsupported-rotary-ac-10-20-ammo'],
@@ -1246,10 +1190,6 @@ function officialUnitArtemisAllocationAudit(): {
   return { nonTorpedoFailures, torpedoResiduals };
 }
 
-function sortedKeys(record: Record<string, unknown>): readonly string[] {
-  return Object.keys(record).sort();
-}
-
 function countBy<T extends string>(values: readonly T[]): Record<T, number> {
   return values.reduce(
     (counts, value) => ({
@@ -1318,120 +1258,6 @@ function ammoIdsByGapClass(
     .sort();
 }
 
-function supportGaps(
-  support: Record<string, ICombatFeatureSupportEntry>,
-): readonly string[] {
-  return Object.values(support)
-    .filter(
-      (entry) =>
-        entry.level !== 'integrated' &&
-        (entry.gap === undefined || entry.gap.length === 0),
-    )
-    .map((entry) => entry.id)
-    .sort();
-}
-
-function supportIdsByLevel(
-  support: Record<string, ICombatFeatureSupportEntry>,
-  level: ICombatFeatureSupportEntry['level'],
-): readonly string[] {
-  return Object.values(support)
-    .filter((entry) => entry.level === level)
-    .map((entry) => entry.id)
-    .sort();
-}
-
-function expectPinnedMegaMekRefs(
-  refs: readonly ICombatFeatureSourceReference[],
-): void {
-  expect(refs.length).toBeGreaterThan(0);
-  expect(
-    refs.some(
-      (sourceRef) =>
-        sourceRef.kind === 'megamek-source' &&
-        sourceRef.sourceVersion ===
-          '325b2504c7b7750ecdcb85468621fb2de2ad8e60' &&
-        sourceRef.url.includes('github.com/MegaMek/megamek/blob/') &&
-        sourceRef.url.includes(sourceRef.sourceVersion) &&
-        sourceRef.url.includes('#L'),
-    ),
-  ).toBe(true);
-  expect(refs.every((sourceRef) => isPinnedCatalogSourceRef(sourceRef))).toBe(
-    true,
-  );
-}
-
-function sourceRefsForToHitModifier(
-  id: keyof typeof RUNNER_TO_HIT_MODIFIER_COMBAT_SUPPORT,
-): readonly ICombatFeatureSourceReference[] {
-  return RUNNER_TO_HIT_MODIFIER_COMBAT_SUPPORT[id].sourceRefs ?? [];
-}
-
-function expectSourceBackedToHitModifiersPinned(): void {
-  const missingSourceRefs = Object.values(RUNNER_TO_HIT_MODIFIER_COMBAT_SUPPORT)
-    .filter(
-      (entry) =>
-        entry.level !== 'unsupported' && (entry.sourceRefs?.length ?? 0) === 0,
-    )
-    .map((entry) => entry.id);
-
-  expect(missingSourceRefs).toEqual([]);
-  Object.values(RUNNER_TO_HIT_MODIFIER_COMBAT_SUPPORT).forEach((entry) => {
-    if (entry.level !== 'unsupported') {
-      expectPinnedMegaMekRefs(entry.sourceRefs ?? []);
-    }
-  });
-}
-
-function sourceRefsForHeatRule(
-  id: keyof typeof HEAT_RULE_COMBAT_SUPPORT,
-): readonly ICombatFeatureSourceReference[] {
-  return HEAT_RULE_COMBAT_SUPPORT[id].sourceRefs ?? [];
-}
-
-function expectHeatRuleSourceRefsPinned(): void {
-  Object.values(HEAT_RULE_COMBAT_SUPPORT).forEach((entry) => {
-    const sourceRefs = entry.sourceRefs ?? [];
-    if (entry.id === 'environmental-heat') {
-      expectPinnedMegaMekRefs(
-        sourceRefs.filter((sourceRef) => sourceRef.kind === 'megamek-source'),
-      );
-      expect(
-        sourceRefs.some(
-          (sourceRef) => sourceRef.kind === 'mekstation-deviation',
-        ),
-      ).toBe(true);
-      return;
-    }
-
-    expectPinnedMegaMekRefs(sourceRefs);
-  });
-}
-
-const PINNED_MEGAMEK_CATALOG_SOURCE_VERSIONS = new Set([
-  '325b2504c7b7750ecdcb85468621fb2de2ad8e60',
-  '55584ec7529b944fca3216965697e9fa1115dced',
-]);
-
-function isPinnedCatalogSourceRef(
-  sourceRef: ICombatFeatureSourceReference,
-): boolean {
-  if (sourceRef.kind === 'mekstation-deviation') {
-    return (
-      sourceRef.sourceVersion === 'MekStation working-tree' &&
-      sourceRef.url.includes('#L')
-    );
-  }
-
-  return (
-    sourceRef.kind === 'megamek-source' &&
-    PINNED_MEGAMEK_CATALOG_SOURCE_VERSIONS.has(sourceRef.sourceVersion) &&
-    sourceRef.url.includes('github.com/MegaMek/megamek/blob/') &&
-    sourceRef.url.includes(sourceRef.sourceVersion) &&
-    sourceRef.url.includes('#L')
-  );
-}
-
 function zeroDamageClassification(
   item: Record<string, unknown>,
 ):
@@ -1458,468 +1284,6 @@ function zeroDamageClassification(
     return 'nonstandard-data-gap';
   }
   return null;
-}
-
-function expectLifecycleActionEligibilityAndPsrResolutionSupportTracked(): void {
-  expect(supportGaps(ACTION_ELIGIBILITY_COMBAT_SUPPORT)).toEqual([]);
-  expect(supportGaps(PSR_RESOLUTION_COMBAT_SUPPORT)).toEqual([]);
-  expect(supportGaps(RUNNER_PSR_TRIGGER_COMBAT_SUPPORT)).toEqual([]);
-  expect(
-    supportIdsByLevel(ACTION_ELIGIBILITY_COMBAT_SUPPORT, 'integrated'),
-  ).toEqual(
-    [
-      'destroyed',
-      'ejected',
-      'ejected-targetability',
-      'ejection-damage-preservation',
-      'force-survivor-counts',
-      'retreated',
-      'retreated-targetability',
-      'shutdown',
-      'shutdown-targetability',
-      'unconscious',
-    ].sort(),
-  );
-  const actionEligibilityEntries = Object.values(
-    ACTION_ELIGIBILITY_COMBAT_SUPPORT,
-  );
-  expect(
-    actionEligibilityEntries.filter((entry) => !entry.sourceRefs?.length),
-  ).toEqual([]);
-  expect(
-    actionEligibilityEntries.flatMap((entry) =>
-      (entry.sourceRefs ?? []).filter(({ url }) => !url.includes('#L')),
-    ),
-  ).toEqual([]);
-  expect(
-    ACTION_ELIGIBILITY_COMBAT_SUPPORT['shutdown-targetability'].sourceRefs?.map(
-      ({ citation }) => citation,
-    ),
-  ).toEqual(
-    expect.arrayContaining([
-      expect.stringContaining('leaving shutdown enemies targetable'),
-    ]),
-  );
-  expect(
-    ACTION_ELIGIBILITY_COMBAT_SUPPORT[
-      'ejection-damage-preservation'
-    ].sourceRefs?.map(({ citation }) => citation),
-  ).toEqual(
-    expect.arrayContaining([
-      expect.stringContaining('InteractiveSession.ejectUnit'),
-      expect.stringContaining('applyUnitEjected'),
-    ]),
-  );
-  const ejectedTargetMegaMekRefs =
-    ACTION_ELIGIBILITY_COMBAT_SUPPORT[
-      'ejected-targetability'
-    ].sourceRefs?.filter(({ kind }) => kind === 'megamek-source') ?? [];
-  expectPinnedMegaMekRefs(ejectedTargetMegaMekRefs);
-  expect(ejectedTargetMegaMekRefs.map(({ citation }) => citation)).toEqual(
-    expect.arrayContaining([
-      expect.stringContaining('TWGameManager.ejectEntity'),
-    ]),
-  );
-  expect(
-    supportIdsByLevel(PSR_RESOLUTION_COMBAT_SUPPORT, 'integrated'),
-  ).toEqual(
-    [
-      'failed-psr-fall',
-      'fall-pilot-death',
-      'fall-pilot-hit-event',
-      'fall-pilot-wound',
-      'pending-psr-clear',
-      'pending-psr-resolution',
-      'psr-reason-code-preservation',
-      'psr-resolved-events',
-    ].sort(),
-  );
-  const psrResolutionEntries = Object.values(PSR_RESOLUTION_COMBAT_SUPPORT);
-  expect(
-    psrResolutionEntries.filter((entry) => !entry.sourceRefs?.length),
-  ).toEqual([]);
-  expect(
-    psrResolutionEntries.flatMap((entry) =>
-      (entry.sourceRefs ?? []).filter(({ url }) => !url.includes('#L')),
-    ),
-  ).toEqual([]);
-  expect(
-    PSR_RESOLUTION_COMBAT_SUPPORT['pending-psr-resolution'].sourceRefs?.map(
-      ({ citation }) => citation,
-    ),
-  ).toEqual(
-    expect.arrayContaining([
-      expect.stringContaining('MegaMek Game.addPSR'),
-      expect.stringContaining('MekStation runPSRPhase'),
-    ]),
-  );
-  const failedFallMegaMekRefs =
-    PSR_RESOLUTION_COMBAT_SUPPORT['failed-psr-fall'].sourceRefs?.filter(
-      ({ kind }) => kind === 'megamek-source',
-    ) ?? [];
-  expectPinnedMegaMekRefs(failedFallMegaMekRefs);
-  expect(failedFallMegaMekRefs.map(({ citation }) => citation)).toEqual(
-    expect.arrayContaining([
-      expect.stringContaining('doSkillCheckWhileMoving'),
-      expect.stringContaining('doEntityFall'),
-    ]),
-  );
-  expect(sortedKeys(RUNNER_PSR_TRIGGER_COMBAT_SUPPORT)).toEqual(
-    Object.values(PSRTrigger).sort(),
-  );
-  expect(
-    supportIdsByLevel(RUNNER_PSR_TRIGGER_COMBAT_SUPPORT, 'integrated'),
-  ).toEqual(
-    [
-      PSRTrigger.PhaseDamage20Plus,
-      PSRTrigger.LegDamage,
-      PSRTrigger.HipActuatorDestroyed,
-      PSRTrigger.GyroHit,
-      PSRTrigger.EngineHit,
-      PSRTrigger.UpperLegActuatorHit,
-      PSRTrigger.LowerLegActuatorHit,
-      PSRTrigger.FootActuatorHit,
-      PSRTrigger.Kicked,
-      PSRTrigger.Charged,
-      PSRTrigger.DFATarget,
-      PSRTrigger.Pushed,
-      PSRTrigger.DominoEffect,
-      PSRTrigger.KickMiss,
-      PSRTrigger.Shutdown,
-      PSRTrigger.StandingUp,
-      PSRTrigger.EnteringRubble,
-      PSRTrigger.MovingOnIce,
-      PSRTrigger.EnteringWater,
-      PSRTrigger.Skidding,
-      PSRTrigger.SwampBogDown,
-      PSRTrigger.SwampUnstuck,
-      PSRTrigger.AirMekLanding,
-      PSRTrigger.BuildingCollapse,
-      PSRTrigger.RunningDamagedHip,
-      PSRTrigger.RunningDamagedGyro,
-      PSRTrigger.OutOfControl,
-      PSRTrigger.MASCFailure,
-      PSRTrigger.SuperchargerFailure,
-    ].sort(),
-  );
-  expect(
-    supportIdsByLevel(RUNNER_PSR_TRIGGER_COMBAT_SUPPORT, 'helper-only'),
-  ).toEqual([]);
-  expect(
-    supportIdsByLevel(RUNNER_PSR_TRIGGER_COMBAT_SUPPORT, 'out-of-scope'),
-  ).toEqual(
-    [
-      PSRTrigger.ChargeMiss,
-      PSRTrigger.DFAMiss,
-      PSRTrigger.RunningRoughTerrain,
-      PSRTrigger.ExitingWater,
-      PSRTrigger.ControlledSideslip,
-      PSRTrigger.FlankingAndTurning,
-    ].sort(),
-  );
-  const damageAndCriticalPsrTriggers = [
-    PSRTrigger.PhaseDamage20Plus,
-    PSRTrigger.LegDamage,
-    PSRTrigger.HipActuatorDestroyed,
-    PSRTrigger.GyroHit,
-    PSRTrigger.EngineHit,
-    PSRTrigger.UpperLegActuatorHit,
-    PSRTrigger.LowerLegActuatorHit,
-    PSRTrigger.FootActuatorHit,
-  ];
-  const psrTriggerSourceRefs = damageAndCriticalPsrTriggers.map((trigger) => ({
-    trigger,
-    sourceRefs: RUNNER_PSR_TRIGGER_COMBAT_SUPPORT[trigger].sourceRefs ?? [],
-  }));
-  expect(
-    psrTriggerSourceRefs
-      .filter(({ sourceRefs }) => sourceRefs.length === 0)
-      .map(({ trigger }) => trigger),
-  ).toEqual([]);
-  expect(
-    psrTriggerSourceRefs.flatMap(({ sourceRefs }) =>
-      sourceRefs.filter(({ url }) => !url.includes('#L')),
-    ),
-  ).toEqual([]);
-  expectPinnedMegaMekRefs(
-    psrTriggerSourceRefs.flatMap(({ sourceRefs }) =>
-      sourceRefs.filter(({ kind }) => kind === 'megamek-source'),
-    ),
-  );
-  const psrTriggerCitations = (trigger: PSRTrigger) =>
-    RUNNER_PSR_TRIGGER_COMBAT_SUPPORT[trigger].sourceRefs?.map(
-      ({ citation }) => citation,
-    ) ?? [];
-  expect(psrTriggerCitations(PSRTrigger.PhaseDamage20Plus)).toEqual(
-    expect.arrayContaining([
-      expect.stringContaining('checkForPSRFromDamage'),
-      expect.stringContaining('applyDamageThresholdPSR'),
-      expect.stringContaining('createDamagePSR'),
-    ]),
-  );
-  expect(psrTriggerCitations(PSRTrigger.LegDamage)).toEqual(
-    expect.arrayContaining([
-      expect.stringContaining('MekStation leg-structure PSRs'),
-      expect.stringContaining('applyLegDamagePSR'),
-      expect.stringContaining('createLegDamagePSR'),
-    ]),
-  );
-  const actuatorPsrCitations = [
-    PSRTrigger.HipActuatorDestroyed,
-    PSRTrigger.UpperLegActuatorHit,
-    PSRTrigger.LowerLegActuatorHit,
-    PSRTrigger.FootActuatorHit,
-  ].flatMap((trigger) => psrTriggerCitations(trigger));
-  expect(actuatorPsrCitations).toEqual(
-    expect.arrayContaining([
-      expect.stringContaining('applyMekCritical queues hip actuator PSRs'),
-      expect.stringContaining('applyMekCritical queues leg/foot actuator PSRs'),
-      expect.stringContaining('MekStation applyActuatorHit'),
-    ]),
-  );
-  expect(psrTriggerCitations(PSRTrigger.GyroHit)).toEqual(
-    expect.arrayContaining([
-      expect.stringContaining('handleGyroCriticalHit'),
-      expect.stringContaining('MekStation applyGyroHit'),
-      expect.stringContaining('createGyroPSR'),
-    ]),
-  );
-  expect(psrTriggerCitations(PSRTrigger.EngineHit)).toEqual(
-    expect.arrayContaining([
-      expect.stringContaining('not queuing a normal fall PSR'),
-      expect.stringContaining('MekStation applyEngineHit'),
-      expect.stringContaining('createEngineHitPSR'),
-    ]),
-  );
-  expect(
-    RUNNER_PSR_TRIGGER_COMBAT_SUPPORT[PSRTrigger.EngineHit].sourceRefs?.some(
-      ({ kind }) => kind === 'mekstation-deviation',
-    ),
-  ).toBe(true);
-  const physicalPsrTriggers = [
-    PSRTrigger.Kicked,
-    PSRTrigger.Charged,
-    PSRTrigger.DFATarget,
-    PSRTrigger.Pushed,
-    PSRTrigger.KickMiss,
-    PSRTrigger.ChargeMiss,
-    PSRTrigger.DFAMiss,
-  ];
-  const physicalPsrSourceRefs = physicalPsrTriggers.map((trigger) => ({
-    trigger,
-    sourceRefs: RUNNER_PSR_TRIGGER_COMBAT_SUPPORT[trigger].sourceRefs ?? [],
-  }));
-  expect(
-    physicalPsrSourceRefs
-      .filter(({ sourceRefs }) => sourceRefs.length === 0)
-      .map(({ trigger }) => trigger),
-  ).toEqual([]);
-  expect(
-    physicalPsrSourceRefs.flatMap(({ sourceRefs }) =>
-      sourceRefs.filter(({ url }) => !url.includes('#L')),
-    ),
-  ).toEqual([]);
-  expectPinnedMegaMekRefs(
-    physicalPsrSourceRefs.flatMap(({ sourceRefs }) =>
-      sourceRefs.filter(({ kind }) => kind === 'megamek-source'),
-    ),
-  );
-  expect(psrTriggerCitations(PSRTrigger.Kicked)).toEqual(
-    expect.arrayContaining([
-      expect.stringContaining('resolveKickAttack'),
-      expect.stringContaining('was kicked'),
-      expect.stringContaining('createKickedPSR'),
-    ]),
-  );
-  expect(psrTriggerCitations(PSRTrigger.Charged)).toEqual(
-    expect.arrayContaining([
-      expect.stringContaining('attacker charge PSR at +2'),
-      expect.stringContaining('"was charged" target'),
-      expect.stringContaining('createChargedPSR'),
-    ]),
-  );
-  expect(psrTriggerCitations(PSRTrigger.DFATarget)).toEqual(
-    expect.arrayContaining([
-      expect.stringContaining('+2 "hit by death from above" target PSR'),
-      expect.stringContaining('createDFATargetPSR'),
-      expect.stringContaining('executed death from above'),
-    ]),
-  );
-  expect(psrTriggerCitations(PSRTrigger.Pushed)).toEqual(
-    expect.arrayContaining([
-      expect.stringContaining('resolvePushAttack'),
-      expect.stringContaining('getKickPushPSR'),
-      expect.stringContaining('createPushedPSR'),
-    ]),
-  );
-  expect(psrTriggerCitations(PSRTrigger.KickMiss)).toEqual(
-    expect.arrayContaining([
-      expect.stringContaining('missed ground kick'),
-      expect.stringContaining('createKickMissPSR'),
-    ]),
-  );
-  expect(psrTriggerCitations(PSRTrigger.ChargeMiss)).toEqual(
-    expect.arrayContaining([
-      expect.stringContaining('normal ChargeMiss PSR is not queued'),
-      expect.stringContaining('createChargeMissPSR remains'),
-    ]),
-  );
-  expect(
-    RUNNER_PSR_TRIGGER_COMBAT_SUPPORT[PSRTrigger.ChargeMiss].sourceRefs?.some(
-      ({ kind }) => kind === 'mekstation-deviation',
-    ),
-  ).toBe(true);
-  const terrainPsrTriggers = [
-    PSRTrigger.EnteringRubble,
-    PSRTrigger.RunningRoughTerrain,
-    PSRTrigger.MovingOnIce,
-    PSRTrigger.EnteringWater,
-    PSRTrigger.ExitingWater,
-    PSRTrigger.Skidding,
-    PSRTrigger.BuildingCollapse,
-  ];
-  const terrainPsrSourceRefs = terrainPsrTriggers.map((trigger) => ({
-    trigger,
-    sourceRefs: RUNNER_PSR_TRIGGER_COMBAT_SUPPORT[trigger].sourceRefs ?? [],
-  }));
-  expect(
-    terrainPsrSourceRefs
-      .filter(({ sourceRefs }) => sourceRefs.length === 0)
-      .map(({ trigger }) => trigger),
-  ).toEqual([]);
-  expect(
-    terrainPsrSourceRefs.flatMap(({ sourceRefs }) =>
-      sourceRefs.filter(({ url }) => !url.includes('#L')),
-    ),
-  ).toEqual([]);
-  expectPinnedMegaMekRefs(
-    terrainPsrSourceRefs.flatMap(({ sourceRefs }) =>
-      sourceRefs.filter(({ kind }) => kind === 'megamek-source'),
-    ),
-  );
-  expect(psrTriggerCitations(PSRTrigger.EnteringRubble)).toEqual(
-    expect.arrayContaining([
-      expect.stringContaining('Entity.checkRubbleMove'),
-      expect.stringContaining('queueMovementTerrainPSRs'),
-    ]),
-  );
-  expect(psrTriggerCitations(PSRTrigger.EnteringWater)).toEqual(
-    expect.arrayContaining([
-      expect.stringContaining('Entity.checkWaterMove'),
-      expect.stringContaining('terrain PSR factories'),
-    ]),
-  );
-  expect(psrTriggerCitations(PSRTrigger.Skidding)).toEqual(
-    expect.arrayContaining([
-      expect.stringContaining('Entity.checkSkid'),
-      expect.stringContaining('getMovementBeforeSkidPSRModifier'),
-    ]),
-  );
-  expect(psrTriggerCitations(PSRTrigger.BuildingCollapse)).toEqual(
-    expect.arrayContaining([
-      expect.stringContaining('BuildingCollapseHandler.checkForCollapse'),
-      expect.stringContaining('building-collapse pending PSRs'),
-    ]),
-  );
-  expect(
-    [
-      PSRTrigger.RunningRoughTerrain,
-      PSRTrigger.MovingOnIce,
-      PSRTrigger.ExitingWater,
-    ].flatMap(
-      (trigger) =>
-        RUNNER_PSR_TRIGGER_COMBAT_SUPPORT[trigger].sourceRefs?.filter(
-          ({ kind }) => kind !== 'mekstation-deviation',
-        ) ?? [],
-    ),
-  ).toEqual([]);
-  const heatAndMovementPsrTriggers = [
-    PSRTrigger.Shutdown,
-    PSRTrigger.StandingUp,
-    PSRTrigger.RunningDamagedHip,
-    PSRTrigger.RunningDamagedGyro,
-  ];
-  const heatAndMovementPsrSourceRefs = heatAndMovementPsrTriggers.map(
-    (trigger) => ({
-      trigger,
-      sourceRefs: RUNNER_PSR_TRIGGER_COMBAT_SUPPORT[trigger].sourceRefs ?? [],
-    }),
-  );
-  expect(
-    heatAndMovementPsrSourceRefs
-      .filter(({ sourceRefs }) => sourceRefs.length === 0)
-      .map(({ trigger }) => trigger),
-  ).toEqual([]);
-  expect(
-    heatAndMovementPsrSourceRefs.flatMap(({ sourceRefs }) =>
-      sourceRefs.filter(({ url }) => !url.includes('#L')),
-    ),
-  ).toEqual([]);
-  expectPinnedMegaMekRefs(
-    heatAndMovementPsrSourceRefs.flatMap(({ sourceRefs }) =>
-      sourceRefs.filter(({ kind }) => kind === 'megamek-source'),
-    ),
-  );
-  expect(psrTriggerCitations(PSRTrigger.Shutdown)).toEqual(
-    expect.arrayContaining([
-      expect.stringContaining('HeatResolver queues PilotingRollData +3'),
-      expect.stringContaining('queueRunnerShutdownPSR'),
-      expect.stringContaining('createShutdownPSR'),
-    ]),
-  );
-  expect(psrTriggerCitations(PSRTrigger.StandingUp)).toEqual(
-    expect.arrayContaining([
-      expect.stringContaining('Entity.checkGetUp'),
-      expect.stringContaining('doSkillCheckInPlace'),
-      expect.stringContaining('resolveRunnerStandUpAttempt'),
-    ]),
-  );
-  expect(
-    [
-      PSRTrigger.StandingUp,
-      PSRTrigger.RunningDamagedHip,
-      PSRTrigger.RunningDamagedGyro,
-    ].flatMap(
-      (trigger) =>
-        RUNNER_PSR_TRIGGER_COMBAT_SUPPORT[trigger].sourceRefs?.filter(
-          ({ kind }) => kind === 'mekstation-deviation',
-        ) ?? [],
-    ).length,
-  ).toBeGreaterThan(0);
-  expect(
-    [PSRTrigger.RunningDamagedHip, PSRTrigger.RunningDamagedGyro].flatMap(
-      (trigger) => psrTriggerCitations(trigger),
-    ),
-  ).toEqual(
-    expect.arrayContaining([
-      expect.stringContaining('one combined running-with-damaged'),
-      expect.stringContaining(
-        'separate RunningDamagedHip and RunningDamagedGyro',
-      ),
-      expect.stringContaining('single PSR per Run, Sprint or Evade move'),
-    ]),
-  );
-  expect(
-    RUNNER_PSR_TRIGGER_COMBAT_SUPPORT[PSRTrigger.DFATarget].sourceRefs?.map(
-      (sourceRef) => sourceRef.citation,
-    ),
-  ).toContain(
-    'MegaMek resolveDfaAttack queues attacker PilotingRollData +4 for "executed death from above" after a successful DFA.',
-  );
-  expect(
-    RUNNER_PSR_TRIGGER_COMBAT_SUPPORT[PSRTrigger.DFAMiss].sourceRefs?.map(
-      (sourceRef) => sourceRef.citation,
-    ),
-  ).toContain(
-    'MegaMek resolveDfaAttack displaces the target on a missed DFA, then immediately calls doEntityFall on the attacker with fall height 2 and facing 3.',
-  );
-  expect(
-    RUNNER_PSR_TRIGGER_COMBAT_SUPPORT[PSRTrigger.DFAMiss].sourceRefs?.map(
-      (sourceRef) => sourceRef.citation,
-    ),
-  ).toContain(
-    'MegaMek doEntityFall rolls checkPilotAvoidFallDamage after fall damage and adds fallHeight - 1 to the pilot-damage avoidance target.',
-  );
 }
 
 function addedAmmoIds(classification: string | null): string[] {
@@ -1963,19 +1327,6 @@ export {
   addedAmmoIds,
   withAddedAmmoGroups,
   withAddedAmmoCounts,
-  expectJavaCatalogAddition,
-  javaCatalogAdditions,
-  javaCatalogAdditionById,
-  ACTION_ELIGIBILITY_COMBAT_SUPPORT,
-  AMMUNITION_CATALOG_FILES,
-  AMMUNITION_COMPATIBILITY_SUPPORT,
-  BATTLEMECH_COMBAT_VALIDATION_INVARIANT,
-  CANONICAL_SPA_CATALOG,
-  CANONICAL_SPA_COMBAT_SCOPE_SUPPORT,
-  CRITICAL_COMPONENT_COMBAT_SUPPORT,
-  DAMAGE_RESOLUTION_COMBAT_SUPPORT,
-  DESTRUCTION_CAUSE_COMBAT_SUPPORT,
-  ELECTRONICS_CATALOG_FILES,
   EXPECTED_BATTLEMECH_AMMO_GAP_IDS,
   EXPECTED_BATTLEMECH_COMPATIBLE_AMMO_IDS,
   EXPECTED_DESIGNATOR_DEFENSIVE_SPECIAL_FAMILY_IDS,
@@ -1990,131 +1341,53 @@ export {
   GameEventType,
   GamePhase,
   GameSide,
-  HEAT_RULE_COMBAT_SUPPORT,
-  KNOWN_LIMITATION_CATEGORY_IDS,
-  KNOWN_LIMITATION_VALIDATION_TRAPS,
-  MINEFIELD_VARIANT_SIDE_PATH_UNSUPPORTED_IDS,
-  MISCELLANEOUS_CATALOG_FILES,
-  MOVEMENT_ENHANCEMENT_COMBAT_SUPPORT,
-  MOVEMENT_ENHANCEMENT_DEFINITIONS,
-  MOVEMENT_RULE_COMBAT_SUPPORT,
-  MovementEnhancementType,
-  PHYSICAL_DAMAGE_MODIFIER_COMBAT_SUPPORT,
-  PHYSICAL_WEAPON_COMBAT_SUPPORT,
-  PILOT_DAMAGE_COMBAT_SUPPORT,
-  PILOT_MODIFIER_RESOLVER_COMBAT_SUPPORT,
-  PINNED_MEGAMEK_CATALOG_SOURCE_VERSIONS,
-  PROTOMECH_PROTO_MACHINE_GUN_AMMO_IDS,
-  PSRTrigger,
-  PSR_RESOLUTION_COMBAT_SUPPORT,
-  QUIRK_CATALOG,
-  QUIRK_COMBAT_SUPPORT,
-  RUNNER_INTERACTIVE_PARITY_SUPPORT,
-  RUNNER_PSR_TRIGGER_COMBAT_SUPPORT,
-  RUNNER_RANGE_BRACKET_COMBAT_SUPPORT,
-  RUNNER_TO_HIT_MODIFIER_COMBAT_SUPPORT,
   SPA_CATALOG,
-  SPA_COMBAT_SUPPORT,
-  SPECIAL_WEAPON_FAMILY_COMBAT_SUPPORT,
-  SPECIAL_WEAPON_MECHANIC_COMBAT_SUPPORT,
   SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES,
-  TERRAIN_ENVIRONMENT_COMBAT_SUPPORT,
-  TERRAIN_LOS_SIDE_PATH_UNSUPPORTED_IDS,
-  TERRAIN_TYPE_MOVEMENT_COVERAGE,
-  UNRESOLVED_ARTEMIS_LINK_NETWORK_LIFECYCLE_REFS,
-  UNRESOLVED_ARTEMIS_LINK_NETWORK_LIFECYCLE_SUPPORT_IDS,
-  UNRESOLVED_EQUIPMENT_CRITICAL_EFFECT_SUPPORT_IDS,
-  UNSUPPORTED_ROTARY_AC_10_20_AMMO_IDS,
-  UNSUPPORTED_ROTARY_AC_10_20_AMMO_ID_SET,
-  UNSUPPORTED_ROTARY_AC_10_20_WEAPON_PROBE_IDS,
-  WEAPON_CATALOG_FILES,
+  ABSENT_ROTARY_AC_10_20_WEAPON_IDS,
   WEAPON_DATABASE,
   allWeaponCatalogItems,
   ammoCompatibilityGapClass,
   ammoIdsByGapClass,
   ammoItems,
-  ammunitionCatalogFiles,
-  artemisFcsCountAtLocation,
-  artemisFcsKindFromCatalogText,
-  artemisFcsSystemCount,
-  auditOfficialUnitArtemisLocation,
   buildUtilityCommands,
-  buildWeaponLookupFromCatalogFiles,
   consumeAmmo,
   countBy,
-  countCompatibleArtemisLaunchersAtLocation,
   createMinimalUnitState,
   createUnitEjectedEvent,
-  criticalSlotTextsForLocation,
-  electronicsCatalogFiles,
   electronicsItems,
-  equipmentArtemisFcsCountAtLocation,
-  expectHeatRuleSourceRefsPinned,
-  expectLifecycleActionEligibilityAndPsrResolutionSupportTracked,
-  expectPinnedMegaMekRefs,
-  expectSourceBackedToHitModifiersPinned,
   familyItems,
-  flattenItems,
-  getCombatValidationOutOfScopeRefs,
-  getCombatValidationUnresolvedRefs,
-  getLimitationPatternCategory,
   getSPADefinition,
   getTotalAmmo,
   getWeaponData,
   hasAmmoForWeapon,
-  hasArtemisCapableAmmo,
-  hasSupportedArtemisAllocation,
   hydrateAmmoStateFromFullUnit,
   ids,
   initializeAmmoState,
   isAMS,
-  isAmmoEntry,
-  isArtemisCompatibleWeapon,
   isKnownLimitation,
   isLBXAC,
   isNarc,
-  isPhysicalWeapon,
-  isPinnedCatalogSourceRef,
-  isRangedWeapon,
   isRotaryAC,
   isStreakSRM,
   isStringDamageWeapon,
   isTAG,
-  isTorpedoSlotText,
   isUltraAC,
   itemText,
-  join,
-  miscellaneousCatalogFiles,
   miscellaneousItems,
-  normalizeCriticalSlotTextForCatalogTest,
-  normalizeEquipmentLocationForCatalogTest,
-  officialBattleMechDataPath,
   officialIndex,
   officialUnitArtemisAllocationAudit,
-  officialUnitCatalogLocations,
-  officialUnitCriticalSlots,
-  officialUnitEquipmentEntries,
   physicalWeaponItems,
   rangedWeaponItems,
-  readFileSync,
-  readOfficialBattleMechUnit,
-  readOfficialBattleMechUnitIndex,
   resolveAmmoBV,
   resolveCatalogDamage,
   resolveEquipmentBV,
   resolveSpecialProjectileHit,
   selectWeaponMode,
   shouldSpendAmmoAndHeatOnMiss,
-  sortedKeys,
-  sourceRefsForHeatRule,
-  sourceRefsForToHitModifier,
-  supportGaps,
-  supportIdsByLevel,
   toAIUnitState,
   toAIWeapon,
   toCatalogAIUnitState,
   verifyStreakBehavior,
-  weaponCatalogFiles,
   weaponCatalogIds,
   weaponLookup,
   zeroDamageClassification,
@@ -2122,17 +1395,6 @@ export {
 export type {
   AmmoCompatibilityGapClass,
   AmmoCompatibilitySupportId,
-  ArtemisFcsKind,
-  IAmmoCatalogEntry,
-  IBattleMechUnitIndexEntry,
-  IBattleMechUnitIndexFile,
-  ICatalogFile,
   ICatalogWeaponStats,
-  ICombatFeatureSourceReference,
-  ICombatFeatureSupportEntry,
   IFullUnit,
-  IUnitEquipmentEntry,
-  IViolation,
-  PinnedBattleMechAmmoGapClass,
-  PinnedScopeSplitAmmoGapClass,
 };

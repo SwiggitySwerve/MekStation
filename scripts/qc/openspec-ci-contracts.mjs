@@ -268,11 +268,6 @@ export const requiredPackageScripts = [
   },
   {
     id: 'verify:rules',
-    tokens: [
-      'validate:combat:gaps',
-      '--expect-total=0',
-      '--expect-total=155',
-      'npm run openspec:validate',
-    ],
+    tokens: ['npm run validate:combat', 'npm run openspec:validate'],
   },
 ];

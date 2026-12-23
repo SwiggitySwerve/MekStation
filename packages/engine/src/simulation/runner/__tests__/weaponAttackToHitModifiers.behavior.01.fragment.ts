@@ -1,60 +1,21 @@
 import {
   ActuatorType,
-  Facing,
   GameEventType,
-  GamePhase,
   GameSide,
-  GameStatus,
-  LockState,
-  MovementType,
   TerrainType,
-  UnitType,
   addC3Network,
   createC3MasterSlaveNetwork,
   createC3Unit,
   createEmptyC3State,
-  createEnvironmentalConditions,
-  calculateLOS,
   getTerrainToHitModifier,
-  SeededRandom,
-  InvariantRunner,
-  CANONICAL_SPA_COMBAT_SCOPE_SUPPORT,
-  SPA_COMBAT_SUPPORT,
-  PILOT_MODIFIER_RESOLVER_COMBAT_SUPPORT,
-  RUNNER_TO_HIT_MODIFIER_COMBAT_SUPPORT,
-  TERRAIN_ENVIRONMENT_COMBAT_SUPPORT,
-  runAttackPhase,
   DEFAULT_COMPONENT_DAMAGE,
-  IAttackDeclaredPayload,
-  CriticalSlotManifest,
-  IGameEvent,
   IGameState,
-  IHexGrid,
-  IEnvironmentalConditions,
-  IMovementCapability,
-  IUnitGameState,
-  IAIPlayer,
-  IAIUnitState,
-  IAttackEvent,
-  IMovementEvent,
-  IPhysicalAttackEvent,
-  IRetreatEvent,
-  IWeapon,
-  IViolation,
   MEDIUM_LASER_ID,
-  LRM_ID,
-  BASE_ARMOR,
-  BASE_STRUCTURE,
-  DeclaresWeaponAttackAI,
-  createLrm,
-  createMediumLaser,
   createUnit,
-  createHex,
   createGrid,
   createWeaponAttackState,
   runModifierScenario,
   attackDeclaredPayload,
-  attackDeclaredPayloads,
   expectModifier,
 } from './weaponAttackToHitModifiers.behavior.test-helpers';
 
@@ -123,18 +84,6 @@ describe('runAttackPhase to-hit modifier integration', () => {
       value: 2,
       source: 'other',
     });
-    expect(RUNNER_TO_HIT_MODIFIER_COMBAT_SUPPORT['pilot-wounds']).toMatchObject(
-      { level: 'integrated' },
-    );
-    expect(
-      RUNNER_TO_HIT_MODIFIER_COMBAT_SUPPORT['sensor-damage'],
-    ).toMatchObject({ level: 'integrated' });
-    expect(
-      RUNNER_TO_HIT_MODIFIER_COMBAT_SUPPORT['actuator-damage'],
-    ).toMatchObject({ level: 'integrated' });
-    expect(
-      RUNNER_TO_HIT_MODIFIER_COMBAT_SUPPORT['attacker-prone'],
-    ).toMatchObject({ level: 'integrated' });
   });
 
   it('keeps Pain Resistance from reducing ranged wound penalties in AttackDeclared', () => {
@@ -153,14 +102,6 @@ describe('runAttackPhase to-hit modifier integration', () => {
       name: 'Pilot Wounds',
       value: 2,
       source: 'other',
-    });
-    expect(
-      PILOT_MODIFIER_RESOLVER_COMBAT_SUPPORT[
-        'legacy-pain-resistance-to-hit-application'
-      ],
-    ).toMatchObject({
-      level: 'integrated',
-      evidence: expect.stringContaining('preserve raw pilot wound penalties'),
     });
   });
 
@@ -196,16 +137,6 @@ describe('runAttackPhase to-hit modifier integration', () => {
       name: 'Intervening Terrain',
       value: helperTerrainModifier,
       source: 'terrain',
-    });
-    expect(
-      RUNNER_TO_HIT_MODIFIER_COMBAT_SUPPORT['terrain-features'],
-    ).toMatchObject({
-      level: 'integrated',
-    });
-    expect(
-      TERRAIN_ENVIRONMENT_COMBAT_SUPPORT['terrain-to-hit-features'],
-    ).toMatchObject({
-      level: 'integrated',
     });
   });
 
@@ -261,9 +192,6 @@ describe('runAttackPhase to-hit modifier integration', () => {
       name: 'C3 Network',
       value: 0,
       source: 'equipment',
-    });
-    expect(RUNNER_TO_HIT_MODIFIER_COMBAT_SUPPORT.c3).toMatchObject({
-      level: 'integrated',
     });
   });
 });

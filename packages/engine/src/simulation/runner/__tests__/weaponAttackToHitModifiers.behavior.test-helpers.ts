@@ -50,13 +50,6 @@ import type { IViolation } from '../../invariants/types';
 
 import { SeededRandom } from '../../core/SeededRandom';
 import { InvariantRunner } from '../../invariants/InvariantRunner';
-import { CANONICAL_SPA_COMBAT_SCOPE_SUPPORT } from '../CombatCanonicalSpaSupport';
-import { SPA_COMBAT_SUPPORT } from '../CombatFeatureSupport';
-import { PILOT_MODIFIER_RESOLVER_COMBAT_SUPPORT } from '../CombatPilotModifierApplicationSupport';
-import {
-  RUNNER_TO_HIT_MODIFIER_COMBAT_SUPPORT,
-  TERRAIN_ENVIRONMENT_COMBAT_SUPPORT,
-} from '../CombatRuleSupport';
 import { runAttackPhase } from '../phases/weaponAttack';
 import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
 
@@ -312,10 +305,7 @@ export {
   ActuatorType,
   Facing,
   GameEventType,
-  GamePhase,
   GameSide,
-  GameStatus,
-  LockState,
   MovementType,
   TerrainType,
   UnitType,
@@ -328,30 +318,8 @@ export {
   getTerrainToHitModifier,
   SeededRandom,
   InvariantRunner,
-  CANONICAL_SPA_COMBAT_SCOPE_SUPPORT,
-  SPA_COMBAT_SUPPORT,
-  PILOT_MODIFIER_RESOLVER_COMBAT_SUPPORT,
-  RUNNER_TO_HIT_MODIFIER_COMBAT_SUPPORT,
-  TERRAIN_ENVIRONMENT_COMBAT_SUPPORT,
   runAttackPhase,
   DEFAULT_COMPONENT_DAMAGE,
 };
 
-export type {
-  IAttackDeclaredPayload,
-  CriticalSlotManifest,
-  IGameEvent,
-  IGameState,
-  IHexGrid,
-  IEnvironmentalConditions,
-  IMovementCapability,
-  IUnitGameState,
-  IAIPlayer,
-  IAIUnitState,
-  IAttackEvent,
-  IMovementEvent,
-  IPhysicalAttackEvent,
-  IRetreatEvent,
-  IWeapon,
-  IViolation,
-};
+export type { CriticalSlotManifest, IGameEvent, IGameState, IViolation };

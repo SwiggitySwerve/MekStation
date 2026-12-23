@@ -29,8 +29,10 @@ function writeFixtureSet(tempDir: string): Partial<NodeJS.ProcessEnv> {
   const graphPath = path.join(tempDir, 'graph.json');
   const knownLimitationsPath = path.join(tempDir, 'knownLimitations.ts');
   const knownLimitationsDocPath = path.join(tempDir, 'known-limitations.md');
-  const scopeContractPath = path.join(tempDir, 'combatValidationScope.test.ts');
-  const catalogTrapPath = path.join(tempDir, 'catalogTrap.test.ts');
+  const knownLimitationsTestPath = path.join(
+    tempDir,
+    'knownLimitations.test.ts',
+  );
   const combatSuitePath = path.join(tempDir, 'validate-combat-suite.mjs');
 
   writeJson(packageJsonPath, {
@@ -48,13 +50,7 @@ function writeFixtureSet(tempDir: string): Partial<NodeJS.ProcessEnv> {
       {
         surfaceId: 'known-gap-honesty-audit',
         coverageStatus: 'ready-with-scope',
-        commands: [
-          'npm run qc:known-gaps:validate',
-          'npm run qc:combat:catalog-rules:validate',
-          'npm run validate:combat:gaps -- --format=summary --expect-total=0',
-          'npm run validate:combat:gaps -- --level=out-of-scope --format=summary',
-          'npm run validate:combat',
-        ],
+        commands: ['npm run qc:known-gaps:validate', 'npm run validate:combat'],
         manualChecks: [],
         evidence: ['qc:known-gaps:validate keeps current QC wording guarded.'],
         gaps: [
@@ -104,29 +100,17 @@ function writeFixtureSet(tempDir: string): Partial<NodeJS.ProcessEnv> {
   );
 
   writeText(
-    scopeContractPath,
+    knownLimitationsTestPath,
     [
-      'keeps BattleMech validation traps visible despite broad limitation text matches',
-      'prevents known-limitation filters from becoming catalog gatekeepers',
-      "'filter' + 'KnownLimitations'",
-      "'partition' + 'Violations'",
-      'known-limitation-bypass',
-    ].join('\n'),
-  );
-
-  writeText(
-    catalogTrapPath,
-    [
-      'audits known-limitation traps without filtering combat validation failures',
-      'prevents known-limitation filtering from gating the catalog validation lane',
-      'KNOWN_LIMITATION_VALIDATION_TRAPS',
+      'keeps a new check visible when its message matches any limitation text',
+      'KNOWN_LIMITATION_CATEGORY_IDS',
     ].join('\n'),
   );
 
   writeText(
     combatSuitePath,
     [
-      'combatValidationScope.contract.test.ts',
+      'knownLimitations.test.ts',
       'battlemechCombatCatalog.contract.test.ts',
     ].join('\n'),
   );
@@ -137,8 +121,7 @@ function writeFixtureSet(tempDir: string): Partial<NodeJS.ProcessEnv> {
     MEKSTATION_QC_GRAPH_PATH: graphPath,
     MEKSTATION_KNOWN_LIMITATIONS_PATH: knownLimitationsPath,
     MEKSTATION_KNOWN_LIMITATIONS_DOC_PATH: knownLimitationsDocPath,
-    MEKSTATION_COMBAT_SCOPE_CONTRACT_TEST_PATH: scopeContractPath,
-    MEKSTATION_CATALOG_TRAP_TEST_PATH: catalogTrapPath,
+    MEKSTATION_KNOWN_LIMITATIONS_TEST_PATH: knownLimitationsTestPath,
     MEKSTATION_COMBAT_SUITE_PATH: combatSuitePath,
     MEKSTATION_KNOWN_GAP_RELEASE_DOC_PATHS: [registryPath, graphPath].join(
       path.delimiter,
@@ -173,7 +156,7 @@ describe('known-gap honesty QC validator', () => {
 
     expect(result.status).toBe(0);
     expect(result.stdout).toContain('[qc:known-gaps]');
-    expect(result.stdout).toContain('anchors=5');
+    expect(result.stdout).toContain('anchors=4');
     expect(result.stdout).toContain('errors=0');
   });
 
@@ -188,7 +171,7 @@ describe('known-gap honesty QC validator', () => {
       packageScripts: string[];
     };
     expect(manifest.status).toBe('pass');
-    expect(manifest.anchorCount).toBe(5);
+    expect(manifest.anchorCount).toBe(4);
     expect(manifest.surface.coverageStatus).toBe('ready-with-scope');
     expect(manifest.packageScripts).toEqual(
       expect.arrayContaining(['qc:known-gaps:validate']),

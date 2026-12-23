@@ -48,8 +48,8 @@ describe('Wave 4 scope and recovery QC validator', () => {
     const result = runValidator();
 
     expect(result.status).toBe(0);
-    expect(result.stdout).toContain('surfaces=5/5');
-    expect(result.stdout).toContain('packageScripts=8/8');
+    expect(result.stdout).toContain('surfaces=4/4');
+    expect(result.stdout).toContain('packageScripts=6/6');
     expect(result.stdout).toContain('errors=0');
     expect(result.stderr).toBe('');
   });
@@ -66,8 +66,8 @@ describe('Wave 4 scope and recovery QC validator', () => {
       sourceAnchorCount: number;
     };
     expect(manifest.status).toBe('pass');
-    expect(manifest.packageScripts).toHaveLength(8);
-    expect(manifest.surfaces).toHaveLength(5);
+    expect(manifest.packageScripts).toHaveLength(6);
+    expect(manifest.surfaces).toHaveLength(4);
     expect(manifest.anchors).toHaveLength(manifest.sourceAnchorCount);
     expect(manifest.sourceAnchorCount).toBeGreaterThanOrEqual(10);
   });
@@ -89,12 +89,12 @@ describe('Wave 4 scope and recovery QC validator', () => {
     expect(result.stdout).toContain('missing');
   });
 
-  it('rejects missing non-BattleMech scope accounting', () => {
+  it('rejects a Wave 4 script that drops a required command', () => {
     const packageJson = readJson<{ scripts: Record<string, string> }>(
       path.join(repoRoot, 'package.json'),
     );
-    packageJson.scripts['verify:qc:wave4:nonbattlemech-scope'] =
-      'npm run validate:combat';
+    packageJson.scripts['verify:qc:multiplayer-reliability'] =
+      'npm run verify:qc:multiplayer:contracts';
     const packageJsonPath = path.join(tempDir, 'package.json');
     writeJson(packageJsonPath, packageJson);
 
@@ -109,7 +109,7 @@ describe('Wave 4 scope and recovery QC validator', () => {
     expect(manifest.errors).toContainEqual(
       expect.objectContaining({
         code: 'package-script-token-missing',
-        token: '--expect-total=155',
+        token: 'verify:qc:multiplayer:browser',
       }),
     );
   });

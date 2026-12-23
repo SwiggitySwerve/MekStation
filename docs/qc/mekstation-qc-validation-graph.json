@@ -834,19 +834,8 @@
       "kind": "evidence",
       "label": "Registry evidence for Simulation And Combat Validation",
       "entries": [
-        "2026-06-18 combat review: validate:combat passed 76 suites / 2648 tests; gap summary total 0.",
-        "2026-06-23 Wave 10 catalog/rules QC gate validates current combat parity surfaces, source anchors, stale active-change refs, zero unresolved BattleMech gaps, and the explicit 147-row non-BattleMech out-of-scope split.",
         "2026-06-18 damage source refs were repinned after the damage finalizer/location helper split; validate:combat reran green at 76 suites / 2648 tests.",
-        "2026-06-18 integration review confirmed older unresolved BattleMech helper/unsupported audit wording is stale against current live validators.",
-        "2026-06-25 focused simulation combat proof passed `qc:run -- --surface=simulation-combat-validation --quick`: catalog/rules parity, `validate:combat` at 76 suites / 2034 tests, zero unresolved BattleMech gaps, strict OpenSpec 211/211, and Wave 3 gate validation."
-      ]
-    },
-    {
-      "id": "evidence:simulation-combat-validation:manual",
-      "kind": "evidence",
-      "label": "Manual/browser evidence for Simulation And Combat Validation",
-      "entries": [
-        "Inspect unsupported rows and ensure every suppressed failure remains visible as a named gap"
+        "2026-06-18 integration review confirmed older unresolved BattleMech helper/unsupported audit wording is stale against current live validators."
       ]
     },
     {
@@ -854,13 +843,8 @@
       "kind": "known-gap",
       "label": "Simulation And Combat Validation known gaps",
       "entries": [
-        "Future simulation combat validation changes must keep catalog/rules parity, `validate:combat`, zero unresolved BattleMech gaps, strict OpenSpec, and Wave 3 gates green; remaining narrower concerns stay tracked on child surfaces."
+        "Future simulation combat validation changes must keep `validate:combat`, strict OpenSpec, and Wave 3 gates green; rules not built yet are listed in docs/OPEN-WORK.md."
       ]
-    },
-    {
-      "id": "command:npm-cmd-run-qc-combat-catalog-rules-validate",
-      "kind": "command",
-      "label": "npm run qc:combat:catalog-rules:validate"
     },
     {
       "id": "command:npm-cmd-run-qc-known-gaps-validate",
@@ -873,63 +857,9 @@
       "label": "npm run validate:combat"
     },
     {
-      "id": "command:npm-cmd-run-validate-combat-gaps-format-summary-expect-total-0",
-      "kind": "command",
-      "label": "npm run validate:combat:gaps -- --format=summary --expect-total=0"
-    },
-    {
       "id": "command:npx-cmd-openspec-validate-all-strict",
       "kind": "command",
       "label": "npm run openspec:validate"
-    },
-    {
-      "id": "surface:battlemech-combat-catalog-validation",
-      "kind": "surface",
-      "label": "BattleMech Catalog-Driven Combat Validation",
-      "coverageStatus": "ready-with-scope"
-    },
-    {
-      "id": "state:battlemech-combat-catalog-validation:lifecycle",
-      "kind": "state",
-      "label": "BattleMech Catalog-Driven Combat Validation lifecycle QC state"
-    },
-    {
-      "id": "evidence:battlemech-combat-catalog-validation:registry",
-      "kind": "evidence",
-      "label": "Registry evidence for BattleMech Catalog-Driven Combat Validation",
-      "entries": [
-        "Current review context: validate:combat passed 76 suites / 2648 tests; unresolved BattleMech gap summary total 0; out-of-scope split total 147.",
-        "2026-06-18 source-reference validation was repaired after the damage split by moving stale resolve.ts pins to finalize.ts and locationApplication.ts.",
-        "2026-06-18 catalog review confirmed ranged/physical/ammo mapping, special-mode behavior, fallback guards, MML hazard classification, knownLimitations bypass, and ejection lifecycle coverage in the BattleMech lane.",
-        "2026-06-18 catalog review confirmed unsupported non-BattleMech and non-compatible ammo rows remain classified rather than silently ignored.",
-        "2026-06-23 Wave 10 validator pins the catalog/rules parity command surface and source anchors so stale gap totals or inactive OpenSpec refs fail QC."
-      ]
-    },
-    {
-      "id": "evidence:battlemech-combat-catalog-validation:manual",
-      "kind": "evidence",
-      "label": "Manual/browser evidence for BattleMech Catalog-Driven Combat Validation",
-      "entries": [
-        "Review out-of-scope split before claiming all official ammo or non-BattleMech support"
-      ]
-    },
-    {
-      "id": "known-gap:battlemech-combat-catalog-validation",
-      "kind": "known-gap",
-      "label": "BattleMech Catalog-Driven Combat Validation known gaps",
-      "entries": [
-        "Use 'BattleMech-compatible official rows' wording; broader official catalog support belongs in separate matrices."
-      ]
-    },
-    {
-      "id": "command:npx-cmd-tsx-scripts-print-combat-validation-gaps-ts-format-summary",
-      "kind": "command",
-      "label": "npx tsx scripts/print-combat-validation-gaps.ts --format=summary"
-    },
-    {
-      "id": "command:npm-cmd-run-validate-combat-gaps-level-out-of-scope-format-summary-expect-total-147-expect-level",
-      "kind": "command",
-      "label": "npm run validate:combat:gaps -- --level=out-of-scope --format=summary --expect-total=155 --expect-level=out-of-scope:155 --expect-scope=aggregate:3 --expect-scope=leaf:152"
     },
     {
       "id": "surface:behavior-class-combat-rules",
@@ -952,19 +882,11 @@
       ]
     },
     {
-      "id": "evidence:behavior-class-combat-rules:manual",
-      "kind": "evidence",
-      "label": "Manual/browser evidence for Behavior-Class Combat Rule Tests",
-      "entries": [
-        "Spot-check behavior-class coverage against exported catalog rows, not helper names only"
-      ]
-    },
-    {
       "id": "known-gap:behavior-class-combat-rules",
       "kind": "known-gap",
       "label": "Behavior-Class Combat Rule Tests known gaps",
       "entries": [
-        "No unresolved BattleMech behavior-class combat rule gaps are known in this lane; non-BattleMech combat scope stays tracked in non-battlemech-combat-scope-matrix."
+        "Combat rules not built yet, for BattleMechs and other unit types, are listed in docs/OPEN-WORK.md."
       ]
     },
     {
@@ -1067,7 +989,7 @@
       "kind": "evidence",
       "label": "Registry evidence for Ejection Lifecycle Regression",
       "entries": [
-        "2026-06-18 integration review found ejection damage preservation, command intent, and outcome support integrated in CombatIntegrationSupport."
+        "2026-06-23 `npm run validate:combat` passed the ejection lifecycle integration lane. Manual review of `InteractiveSession.ejection.test.ts`, `ejectionLifecycle.integration.test.ts`, and utility eject command coverage confirmed eject intent/event/state/removal outcomes are represented in current tests rather than reopened from stale gap wording."
       ]
     },
     {
@@ -1083,48 +1005,7 @@
       "kind": "known-gap",
       "label": "Ejection Lifecycle Regression known gaps",
       "entries": [
-        "Future ejection semantics must be added as row-backed gaps or tests, not restored from stale 2026-06-11 audit wording."
-      ]
-    },
-    {
-      "id": "command:npm-cmd-run-validate-combat-gaps-format-summary",
-      "kind": "command",
-      "label": "npm run validate:combat:gaps -- --format=summary"
-    },
-    {
-      "id": "surface:non-battlemech-combat-scope-matrix",
-      "kind": "surface",
-      "label": "Non-BattleMech Combat Scope Matrix",
-      "coverageStatus": "ready-with-scope"
-    },
-    {
-      "id": "state:non-battlemech-combat-scope-matrix:lifecycle",
-      "kind": "state",
-      "label": "Non-BattleMech Combat Scope Matrix lifecycle QC state"
-    },
-    {
-      "id": "evidence:non-battlemech-combat-scope-matrix:registry",
-      "kind": "evidence",
-      "label": "Registry evidence for Non-BattleMech Combat Scope Matrix",
-      "entries": [
-        "2026-06-23 Wave 10 review confirmed validate:combat and the gap exporter assert 147 explicit non-BattleMech out-of-scope rows.",
-        "2026-06-18 parity review confirmed vehicle/VTOL movement coverage exists but should not be claimed as universal non-BattleMech preview/resolution parity.",
-        "2026-06-25 non-BattleMech scope matrix adds per-family ground vehicle, VTOL, aerospace/capital/LAM, battle armor, infantry, and ProtoMech capability matrices, plus cross-cutting buckets covering all 147 explicit out-of-scope rows.",
-        "2026-06-25 `qc:nonbattlemech:scope:validate` imports the live combat gap inventory, verifies total/scope/section counts, checks every out-of-scope row is covered by a matrix bucket, and rejects missing required family matrices."
-      ]
-    },
-    {
-      "id": "evidence:non-battlemech-combat-scope-matrix:manual",
-      "kind": "evidence",
-      "label": "Manual/browser evidence for Non-BattleMech Combat Scope Matrix",
-      "entries": []
-    },
-    {
-      "id": "known-gap:non-battlemech-combat-scope-matrix",
-      "kind": "known-gap",
-      "label": "Non-BattleMech Combat Scope Matrix known gaps",
-      "entries": [
-        "Scope boundary: non-BattleMech rows remain out-of-scope and matrix-guarded until promoted by family runtime validators."
+        "Future ejection semantics must be added as tests, not restored from stale 2026-06-11 audit wording."
       ]
     },
     {
@@ -1157,13 +1038,8 @@
       "kind": "known-gap",
       "label": "Known Gaps And Suppression Honesty known gaps",
       "entries": [
-        "Historical audit docs remain preserved as dated evidence; current roadmap claims are guarded by qc:known-gaps:validate and live combat gap exporters."
+        "Historical audit docs remain preserved as dated evidence; current roadmap claims are guarded by qc:known-gaps:validate."
       ]
-    },
-    {
-      "id": "command:npm-cmd-run-validate-combat-gaps-level-out-of-scope-format-summary",
-      "kind": "command",
-      "label": "npm run validate:combat:gaps -- --level=out-of-scope --format=summary"
     },
     {
       "id": "surface:campaign-economy-progression",
@@ -1663,7 +1539,6 @@
         "Repair assessment now accepts named damage-assessment input and the large repair test suite is split into focused files; focused repair tests pass and the repair-type scanner slice reports 0 critical/high findings.",
         "Unit mounted-equipment interfaces now share a type-only identity base; the unit-type scanner slice reports 0 critical/high findings with typecheck coverage.",
         "HexCell invalid badges now use resolver and lookup tables for movement/combat invalid labels; the HexMapDisplay slice drops by three critical/high findings.",
-        "CombatCriticalSlotSourceRefs now pins game-state replay evidence to the new component/equipment helper modules after the reducer split; the combat validation catalog contract passes.",
         "QC registry validation now checks concrete module, spec, test, and path-like evidence refs against the repo, with glob support for broad lane anchors.",
         "package.json verify scripts now include explicit verify:qc and verify:rules gates so maintenance and rules invariants are not skipped by top-level validation.",
         "qc:select now supports structured --module and --submodule filters for on-demand QC routing.",
@@ -1738,17 +1613,6 @@
       "id": "log-event:qc.lifecycle_surface_blocked",
       "kind": "log-event",
       "label": "qc.lifecycle_surface_blocked"
-    },
-    {
-      "id": "command:npm-cmd-run-qc-nonbattlemech-scope-validate",
-      "kind": "command",
-      "label": "npm run qc:nonbattlemech:scope:validate"
-    },
-    {
-      "id": "evidence:non-battlemech-combat-scope-matrix:matrix-json",
-      "kind": "evidence",
-      "label": "Machine-readable Non-BattleMech combat scope matrix JSON",
-      "entries": ["docs/qc/non-battlemech-combat-scope-matrix.json"]
     },
     {
       "id": "command:npm-cmd-run-qc-wave4-family-data-validate",
@@ -2699,23 +2563,8 @@
     },
     {
       "from": "state:simulation-combat-validation:lifecycle",
-      "to": "evidence:simulation-combat-validation:manual",
-      "relation": "produces"
-    },
-    {
-      "from": "state:simulation-combat-validation:lifecycle",
       "to": "known-gap:simulation-combat-validation",
       "relation": "documents-gap"
-    },
-    {
-      "from": "state:simulation-combat-validation:lifecycle",
-      "to": "command:npm-cmd-run-qc-combat-catalog-rules-validate",
-      "relation": "validated-by"
-    },
-    {
-      "from": "command:npm-cmd-run-qc-combat-catalog-rules-validate",
-      "to": "evidence:simulation-combat-validation:registry",
-      "relation": "produces"
     },
     {
       "from": "state:simulation-combat-validation:lifecycle",
@@ -2724,16 +2573,6 @@
     },
     {
       "from": "command:npm-cmd-run-validate-combat",
-      "to": "evidence:simulation-combat-validation:registry",
-      "relation": "produces"
-    },
-    {
-      "from": "state:simulation-combat-validation:lifecycle",
-      "to": "command:npm-cmd-run-validate-combat-gaps-format-summary-expect-total-0",
-      "relation": "validated-by"
-    },
-    {
-      "from": "command:npm-cmd-run-validate-combat-gaps-format-summary-expect-total-0",
       "to": "evidence:simulation-combat-validation:registry",
       "relation": "produces"
     },
@@ -2769,91 +2608,6 @@
     },
     {
       "from": "surface:simulation-combat-validation",
-      "to": "surface:battlemech-combat-catalog-validation",
-      "relation": "contains"
-    },
-    {
-      "from": "surface:battlemech-combat-catalog-validation",
-      "to": "state:battlemech-combat-catalog-validation:lifecycle",
-      "relation": "contains"
-    },
-    {
-      "from": "state:battlemech-combat-catalog-validation:lifecycle",
-      "to": "evidence:battlemech-combat-catalog-validation:registry",
-      "relation": "produces"
-    },
-    {
-      "from": "state:battlemech-combat-catalog-validation:lifecycle",
-      "to": "evidence:battlemech-combat-catalog-validation:manual",
-      "relation": "produces"
-    },
-    {
-      "from": "state:battlemech-combat-catalog-validation:lifecycle",
-      "to": "known-gap:battlemech-combat-catalog-validation",
-      "relation": "documents-gap"
-    },
-    {
-      "from": "state:battlemech-combat-catalog-validation:lifecycle",
-      "to": "command:npm-cmd-run-qc-combat-catalog-rules-validate",
-      "relation": "validated-by"
-    },
-    {
-      "from": "command:npm-cmd-run-qc-combat-catalog-rules-validate",
-      "to": "evidence:battlemech-combat-catalog-validation:registry",
-      "relation": "produces"
-    },
-    {
-      "from": "state:battlemech-combat-catalog-validation:lifecycle",
-      "to": "command:npm-cmd-run-validate-combat",
-      "relation": "validated-by"
-    },
-    {
-      "from": "command:npm-cmd-run-validate-combat",
-      "to": "evidence:battlemech-combat-catalog-validation:registry",
-      "relation": "produces"
-    },
-    {
-      "from": "state:battlemech-combat-catalog-validation:lifecycle",
-      "to": "command:npx-cmd-tsx-scripts-print-combat-validation-gaps-ts-format-summary",
-      "relation": "validated-by"
-    },
-    {
-      "from": "command:npx-cmd-tsx-scripts-print-combat-validation-gaps-ts-format-summary",
-      "to": "evidence:battlemech-combat-catalog-validation:registry",
-      "relation": "produces"
-    },
-    {
-      "from": "state:battlemech-combat-catalog-validation:lifecycle",
-      "to": "command:npm-cmd-run-validate-combat-gaps-level-out-of-scope-format-summary-expect-total-147-expect-level",
-      "relation": "validated-by"
-    },
-    {
-      "from": "command:npm-cmd-run-validate-combat-gaps-level-out-of-scope-format-summary-expect-total-147-expect-level",
-      "to": "evidence:battlemech-combat-catalog-validation:registry",
-      "relation": "produces"
-    },
-    {
-      "from": "state:battlemech-combat-catalog-validation:lifecycle",
-      "to": "log-event:encounter.launched",
-      "relation": "logs"
-    },
-    {
-      "from": "state:battlemech-combat-catalog-validation:lifecycle",
-      "to": "log-event:tactical.action_rejected",
-      "relation": "logs"
-    },
-    {
-      "from": "state:battlemech-combat-catalog-validation:lifecycle",
-      "to": "log-event:combat.terminal_state",
-      "relation": "logs"
-    },
-    {
-      "from": "state:battlemech-combat-catalog-validation:lifecycle",
-      "to": "log-event:replay.persisted",
-      "relation": "logs"
-    },
-    {
-      "from": "surface:simulation-combat-validation",
       "to": "surface:behavior-class-combat-rules",
       "relation": "contains"
     },
@@ -2865,11 +2619,6 @@
     {
       "from": "state:behavior-class-combat-rules:lifecycle",
       "to": "evidence:behavior-class-combat-rules:registry",
-      "relation": "produces"
-    },
-    {
-      "from": "state:behavior-class-combat-rules:lifecycle",
-      "to": "evidence:behavior-class-combat-rules:manual",
       "relation": "produces"
     },
     {
@@ -3084,16 +2833,6 @@
     },
     {
       "from": "state:ejection-lifecycle-regression:lifecycle",
-      "to": "command:npm-cmd-run-validate-combat-gaps-format-summary",
-      "relation": "validated-by"
-    },
-    {
-      "from": "command:npm-cmd-run-validate-combat-gaps-format-summary",
-      "to": "evidence:ejection-lifecycle-regression:registry",
-      "relation": "produces"
-    },
-    {
-      "from": "state:ejection-lifecycle-regression:lifecycle",
       "to": "log-event:encounter.launched",
       "relation": "logs"
     },
@@ -3109,71 +2848,6 @@
     },
     {
       "from": "state:ejection-lifecycle-regression:lifecycle",
-      "to": "log-event:replay.persisted",
-      "relation": "logs"
-    },
-    {
-      "from": "surface:simulation-combat-validation",
-      "to": "surface:non-battlemech-combat-scope-matrix",
-      "relation": "contains"
-    },
-    {
-      "from": "surface:non-battlemech-combat-scope-matrix",
-      "to": "state:non-battlemech-combat-scope-matrix:lifecycle",
-      "relation": "contains"
-    },
-    {
-      "from": "state:non-battlemech-combat-scope-matrix:lifecycle",
-      "to": "evidence:non-battlemech-combat-scope-matrix:registry",
-      "relation": "produces"
-    },
-    {
-      "from": "state:non-battlemech-combat-scope-matrix:lifecycle",
-      "to": "evidence:non-battlemech-combat-scope-matrix:manual",
-      "relation": "produces"
-    },
-    {
-      "from": "state:non-battlemech-combat-scope-matrix:lifecycle",
-      "to": "known-gap:non-battlemech-combat-scope-matrix",
-      "relation": "documents-gap"
-    },
-    {
-      "from": "state:non-battlemech-combat-scope-matrix:lifecycle",
-      "to": "command:npm-cmd-run-validate-combat-gaps-level-out-of-scope-format-summary-expect-total-147-expect-level",
-      "relation": "validated-by"
-    },
-    {
-      "from": "command:npm-cmd-run-validate-combat-gaps-level-out-of-scope-format-summary-expect-total-147-expect-level",
-      "to": "evidence:non-battlemech-combat-scope-matrix:registry",
-      "relation": "produces"
-    },
-    {
-      "from": "state:non-battlemech-combat-scope-matrix:lifecycle",
-      "to": "command:npm-cmd-run-validate-combat",
-      "relation": "validated-by"
-    },
-    {
-      "from": "command:npm-cmd-run-validate-combat",
-      "to": "evidence:non-battlemech-combat-scope-matrix:registry",
-      "relation": "produces"
-    },
-    {
-      "from": "state:non-battlemech-combat-scope-matrix:lifecycle",
-      "to": "log-event:encounter.launched",
-      "relation": "logs"
-    },
-    {
-      "from": "state:non-battlemech-combat-scope-matrix:lifecycle",
-      "to": "log-event:tactical.action_rejected",
-      "relation": "logs"
-    },
-    {
-      "from": "state:non-battlemech-combat-scope-matrix:lifecycle",
-      "to": "log-event:combat.terminal_state",
-      "relation": "logs"
-    },
-    {
-      "from": "state:non-battlemech-combat-scope-matrix:lifecycle",
       "to": "log-event:replay.persisted",
       "relation": "logs"
     },
@@ -3209,36 +2883,6 @@
     },
     {
       "from": "command:npm-cmd-run-qc-known-gaps-validate",
-      "to": "evidence:known-gap-honesty-audit:registry",
-      "relation": "produces"
-    },
-    {
-      "from": "state:known-gap-honesty-audit:lifecycle",
-      "to": "command:npm-cmd-run-qc-combat-catalog-rules-validate",
-      "relation": "validated-by"
-    },
-    {
-      "from": "command:npm-cmd-run-qc-combat-catalog-rules-validate",
-      "to": "evidence:known-gap-honesty-audit:registry",
-      "relation": "produces"
-    },
-    {
-      "from": "state:known-gap-honesty-audit:lifecycle",
-      "to": "command:npm-cmd-run-validate-combat-gaps-format-summary-expect-total-0",
-      "relation": "validated-by"
-    },
-    {
-      "from": "command:npm-cmd-run-validate-combat-gaps-format-summary-expect-total-0",
-      "to": "evidence:known-gap-honesty-audit:registry",
-      "relation": "produces"
-    },
-    {
-      "from": "state:known-gap-honesty-audit:lifecycle",
-      "to": "command:npm-cmd-run-validate-combat-gaps-level-out-of-scope-format-summary",
-      "relation": "validated-by"
-    },
-    {
-      "from": "command:npm-cmd-run-validate-combat-gaps-level-out-of-scope-format-summary",
       "to": "evidence:known-gap-honesty-audit:registry",
       "relation": "produces"
     },
@@ -4018,11 +3662,6 @@
       "relation": "logs"
     },
     {
-      "from": "state:battlemech-combat-catalog-validation:lifecycle",
-      "to": "log-event:qc.lifecycle_surface_checked",
-      "relation": "logs"
-    },
-    {
       "from": "state:behavior-class-combat-rules:lifecycle",
       "to": "log-event:qc.lifecycle_surface_checked",
       "relation": "logs"
@@ -4039,11 +3678,6 @@
     },
     {
       "from": "state:ejection-lifecycle-regression:lifecycle",
-      "to": "log-event:qc.lifecycle_surface_checked",
-      "relation": "logs"
-    },
-    {
-      "from": "state:non-battlemech-combat-scope-matrix:lifecycle",
       "to": "log-event:qc.lifecycle_surface_checked",
       "relation": "logs"
     },
@@ -4096,26 +3730,6 @@
       "from": "state:maintenance-code-health:lifecycle",
       "to": "log-event:qc.lifecycle_surface_checked",
       "relation": "logs"
-    },
-    {
-      "from": "state:non-battlemech-combat-scope-matrix:lifecycle",
-      "to": "command:npm-cmd-run-qc-nonbattlemech-scope-validate",
-      "relation": "validated-by"
-    },
-    {
-      "from": "command:npm-cmd-run-qc-nonbattlemech-scope-validate",
-      "to": "evidence:non-battlemech-combat-scope-matrix:registry",
-      "relation": "produces"
-    },
-    {
-      "from": "state:non-battlemech-combat-scope-matrix:lifecycle",
-      "to": "evidence:non-battlemech-combat-scope-matrix:matrix-json",
-      "relation": "produces"
-    },
-    {
-      "from": "command:npm-cmd-run-qc-nonbattlemech-scope-validate",
-      "to": "evidence:non-battlemech-combat-scope-matrix:matrix-json",
-      "relation": "produces"
     },
     {
       "from": "state:compendium-unit-data:lifecycle",

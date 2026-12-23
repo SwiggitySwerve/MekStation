@@ -44,7 +44,7 @@ const requiredPackageScripts = [
     id: 'verify:qc:wave4',
     tokens: [
       'verify:qc:wave4:customizer-data',
-      'verify:qc:wave4:nonbattlemech-scope',
+      'validate:combat',
       'verify:qc:multiplayer-reliability',
       'verify:qc:replay-recovery',
     ],
