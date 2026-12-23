@@ -25,6 +25,7 @@ export function chooseBestPhysicalAttack(
     hasIndustrialTSM: options.hasIndustrialTSM,
     attackerProne: options.attackerProne,
     attackerStuck: options.attackerStuck,
+    attackerUnitType: options.attackerUnitType,
     pilotAbilities: options.pilotAbilities,
     unitQuirks: options.unitQuirks,
     attackerIsQuad: options.attackerIsQuad,

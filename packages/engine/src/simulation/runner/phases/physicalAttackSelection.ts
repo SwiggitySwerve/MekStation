@@ -22,6 +22,7 @@ import {
   type PhysicalAttackLimb,
   type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
+import { physicalAttackCircumstances } from '@/utils/gameplay/physicalAttacks/circumstances';
 
 import type { IAIPlayer } from '../../ai/IAIPlayer';
 
@@ -278,6 +279,7 @@ function automaticPhysicalAttackSelection(options: {
     {
       attackerProne: options.unit.prone ?? false,
       attackerStuck: options.unit.isStuck ?? false,
+      attackerUnitType: options.unit.unitType,
       weaponsFiredFromLeftArm: options.weaponUsage.weaponsFiredFromLeftArm,
       weaponsFiredFromRightArm: options.weaponUsage.weaponsFiredFromRightArm,
       heat: options.unit.heat,
@@ -356,7 +358,8 @@ function automaticPhysicalAttackSelection(options: {
       thrashBlockingTerrains: thrashBlockingTerrainsForHexTerrain(
         terrainAtPosition(options.grid, options.unit.position),
       ),
-      targetIsAirborne: target.isAirborne,
+      targetIsAirborne: physicalAttackCircumstances(options.unit, target)
+        .targetIsAirborne,
       targetIsAirborneVTOLorWIGE: isPhysicalAirborneVtolOrWigeTarget(
         target.unitType,
         target.motionType,

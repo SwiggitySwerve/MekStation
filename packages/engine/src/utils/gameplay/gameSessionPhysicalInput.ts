@@ -214,7 +214,6 @@ function buildTargetStateFields(
     targetDisplacementAttackTargetId: targetState?.displacementAttackTargetId,
     targetedByDisplacementAttackerId:
       targetState?.targetedByDisplacementAttackerId,
-    targetIsAirborne: targetState?.isAirborne,
     targetIsAirborneVTOLorWIGE: targetIsAirborneVtolOrWige(options),
     targetOccupiedBuildingId: targetState?.occupiedBuildingId,
     targetIsSelf: attackerId === targetId,

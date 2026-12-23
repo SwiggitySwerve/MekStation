@@ -24,6 +24,7 @@ export function physicalAttackCircumstances(
   | 'targetMovementModifier'
   | 'targetProne'
   | 'targetImmobile'
+  | 'targetIsAirborne'
 > {
   const attackerMovementModifier =
     calculateAttackerMovementModifier(attacker.movementThisTurn, {
@@ -44,5 +45,10 @@ export function physicalAttackCircumstances(
       (calculateTargetSprintedModifier(facts.sprintedThisTurn)?.value ?? 0),
     targetProne: facts.prone,
     targetImmobile: facts.immobile,
+    // A fighter's flight is recorded in its aerospace state.
+    targetIsAirborne:
+      target.isAirborne === true ||
+      (target.combatState?.kind === 'aero' &&
+        target.combatState.state.airborneState === 'airborne'),
   };
 }
