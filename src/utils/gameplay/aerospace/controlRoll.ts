@@ -1,27 +1,17 @@
 /**
- * Aerospace Control Roll
- *
- * Resolves the "Control Roll" triggered when damage exceeds 10% of the
- * target's current SI. Simplified TW formulation:
- *   result = 2d6 + pilotSkill + damageModifier
- *   TN 8
- *   passed ↔ result >= TN
- *
- * Damage modifier: +1 per 5 points of inbound damage (rounded down).
- *
- * @spec openspec/changes/add-aerospace-combat-behavior/specs/combat-resolution/spec.md
+ * Aerospace control roll: 2d6 against the pilot's piloting skill plus
+ * modifiers (MegaMek TWGameManager.java:18622 resolveControl).
  */
 
-import { defaultD6Roller, roll2d6, type D6Roller } from '../diceTypes';
+import type { IAerospaceCombatState } from './state';
 
-// ============================================================================
-// Types
-// ============================================================================
+import { defaultD6Roller, roll2d6, type D6Roller } from '../diceTypes';
 
 export interface IAerospaceControlRollParams {
   readonly unitId: string;
   readonly pilotSkill: number;
-  readonly damageApplied: number;
+  /** From `aerospaceControlModifier`. */
+  readonly modifier: number;
   readonly diceRoller?: D6Roller;
 }
 
@@ -35,43 +25,49 @@ export interface IAerospaceControlRollResult {
   readonly pilotSkill: number;
 }
 
-// ============================================================================
-// Constants
-// ============================================================================
-
-/** Target number the pilot's total must meet or exceed. */
-export const AEROSPACE_CONTROL_TN = 8;
+/** +2 for flying in air, less 1 for a fighter or small craft. */
+const ATMOSPHERIC_FIGHTER_MODIFIER = 1;
 
 /**
- * +1 to-hit per 5 points of damage. Rounded down — 4 damage = +0, 5 = +1,
- * 10 = +2, etc.
+ * Modifiers to the control target number: damage this phase / 20 (MegaMek
+ * TWGameManager.java:17899), then avionics, pilot hits, velocity above twice
+ * safe thrust and atmospheric flight (Aero.java:1490-1545). Combat state holds
+ * one avionics hit at most and does not record over-thrust, so those larger
+ * MegaMek penalties cannot arise here.
  */
-export function damageToControlModifier(damage: number): number {
-  if (damage <= 0) return 0;
-  return Math.floor(damage / 5);
+export function aerospaceControlModifier(input: {
+  readonly state: Pick<
+    IAerospaceCombatState,
+    'avionicsDamaged' | 'baseSafeThrust' | 'thrustPenalty' | 'currentVelocity'
+  >;
+  readonly damageThisPhase: number;
+  readonly pilotWounds: number;
+}): number {
+  const { state, damageThisPhase, pilotWounds } = input;
+  const safeThrust = Math.max(0, state.baseSafeThrust - state.thrustPenalty);
+  return (
+    Math.floor(damageThisPhase / 20) +
+    (state.avionicsDamaged ? 1 : 0) +
+    pilotWounds +
+    Math.max(0, state.currentVelocity - 2 * safeThrust) +
+    ATMOSPHERIC_FIGHTER_MODIFIER
+  );
 }
-
-// ============================================================================
-// Roll
-// ============================================================================
 
 export function rollAerospaceControlCheck(
   params: IAerospaceControlRollParams,
 ): IAerospaceControlRollResult {
   const roller: D6Roller = params.diceRoller ?? defaultD6Roller;
   const roll = roll2d6(roller);
-
-  const modifier = damageToControlModifier(params.damageApplied);
-  const total = roll.total + params.pilotSkill + modifier;
-  const passed = total >= AEROSPACE_CONTROL_TN;
+  const targetNumber = params.pilotSkill + params.modifier;
 
   return {
     unitId: params.unitId,
-    targetNumber: AEROSPACE_CONTROL_TN,
-    rollTotal: total,
+    targetNumber,
+    rollTotal: roll.total,
     dice: [roll.dice[0], roll.dice[1]],
-    passed,
-    modifier,
+    passed: roll.total >= targetNumber,
+    modifier: params.modifier,
     pilotSkill: params.pilotSkill,
   };
 }
