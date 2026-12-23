@@ -1,25 +1,19 @@
+import { formulaEvaluator } from '@/services/equipment/FormulaEvaluator';
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
+import physicalWeaponFormulas from '@/types/equipment/physicalWeaponFormulas.json';
+import { type IFormula } from '@/types/equipment/VariableEquipment';
 import { getMeleeSpecialistDamageBonus } from '@/utils/gameplay/spaModifiers';
 import { hasSPA } from '@/utils/gameplay/spaModifiers/canonicalize';
 
 import {
   CHARGE_DAMAGE_DIVISOR,
-  CLAW_PUNCH_DAMAGE_DIVISOR,
   DFA_ATTACKER_DAMAGE_DIVISOR,
   DFA_DAMAGE_MULTIPLIER,
   DFA_TARGET_DAMAGE_DIVISOR,
-  FLAIL_DAMAGE,
-  HATCHET_DAMAGE_DIVISOR,
   KICK_DAMAGE_DIVISOR,
   LANCE_CHARGE_DAMAGE_MULTIPLIER,
-  LANCE_DAMAGE_DIVISOR,
-  MACE_DAMAGE_DIVISOR,
   PUNCH_DAMAGE_DIVISOR,
-  RETRACTABLE_BLADE_DAMAGE_DIVISOR,
-  SWORD_DAMAGE_BONUS,
-  SWORD_DAMAGE_DIVISOR,
   TSM_ACTIVATION_HEAT,
-  WRECKING_BALL_DAMAGE,
 } from './constants';
 import {
   getJumpJetAttackDamage,
@@ -27,6 +21,10 @@ import {
 } from './jumpJetAttackEligibility';
 import { getThrashAttackDamageForWeight } from './thrashEligibility';
 import { IPhysicalAttackInput, isZweihanderPhysicalAttackType } from './types';
+
+const weaponFormulas = physicalWeaponFormulas as Readonly<
+  Record<keyof typeof physicalWeaponFormulas, { readonly damage: IFormula }>
+>;
 
 export {
   type IDfaMissFallDamageResult,
@@ -41,6 +39,19 @@ export {
   selectPhysicalHitTable,
   splitPhysicalDamageIntoClusters,
 } from './physicalHitTable';
+
+/**
+ * Base damage of a hand weapon from the formula the equipment data uses.
+ * MegaMek 48fcb2f64 ClubAttackAction.java:114-150 and, for claws,
+ * PunchAttackAction.java:395-399.
+ */
+function handWeaponBaseDamage(
+  weapon: Exclude<keyof typeof physicalWeaponFormulas, 'talons'>,
+  effectiveWeight: number,
+): number {
+  const formula: IFormula = weaponFormulas[weapon].damage;
+  return formulaEvaluator.evaluate(formula, { tonnage: effectiveWeight });
+}
 
 export function getEffectiveWeight(
   tonnage: number,
@@ -213,10 +224,9 @@ export function calculatePunchDamage(input: IPhysicalAttackInput): number {
     input.hasTSM ?? false,
   );
 
-  const divisor = selectedPunchArmHasClaw(input)
-    ? CLAW_PUNCH_DAMAGE_DIVISOR
-    : PUNCH_DAMAGE_DIVISOR;
-  let damage = Math.ceil(effectiveWeight / divisor);
+  let damage = selectedPunchArmHasClaw(input)
+    ? handWeaponBaseDamage('claw', effectiveWeight)
+    : Math.ceil(effectiveWeight / PUNCH_DAMAGE_DIVISOR);
   damage += twoHandedZweihanderDamageBonus(input);
   const actuators = input.componentDamage.actuators;
 
@@ -334,7 +344,7 @@ export function calculateHatchetDamage(input: IPhysicalAttackInput): number {
     input.hasTSM ?? false,
   );
   const damage =
-    Math.floor(effectiveWeight / HATCHET_DAMAGE_DIVISOR) +
+    handWeaponBaseDamage('hatchet', effectiveWeight) +
     twoHandedZweihanderDamageBonus(input) +
     physicalDamageBonus(input);
   return applyUnderwaterModifier(damage, input.isUnderwater ?? false);
@@ -347,8 +357,7 @@ export function calculateSwordDamage(input: IPhysicalAttackInput): number {
     input.hasTSM ?? false,
   );
   const damage =
-    Math.ceil(effectiveWeight / SWORD_DAMAGE_DIVISOR) +
-    SWORD_DAMAGE_BONUS +
+    handWeaponBaseDamage('sword', effectiveWeight) +
     twoHandedZweihanderDamageBonus(input) +
     physicalDamageBonus(input);
   return applyUnderwaterModifier(damage, input.isUnderwater ?? false);
@@ -361,7 +370,7 @@ export function calculateMaceDamage(input: IPhysicalAttackInput): number {
     input.hasTSM ?? false,
   );
   const damage =
-    Math.ceil(effectiveWeight / MACE_DAMAGE_DIVISOR) +
+    handWeaponBaseDamage('mace', effectiveWeight) +
     twoHandedZweihanderDamageBonus(input) +
     physicalDamageBonus(input);
   return applyUnderwaterModifier(damage, input.isUnderwater ?? false);
@@ -376,7 +385,7 @@ export function calculateRetractableBladeDamage(
     input.hasTSM ?? false,
   );
   const damage =
-    Math.ceil(effectiveWeight / RETRACTABLE_BLADE_DAMAGE_DIVISOR) +
+    handWeaponBaseDamage('retractable-blade', effectiveWeight) +
     twoHandedZweihanderDamageBonus(input) +
     physicalDamageBonus(input);
   return applyUnderwaterModifier(damage, input.isUnderwater ?? false);
@@ -399,7 +408,7 @@ export function calculateLanceDamage(
     input.heat ?? 0,
     input.hasTSM ?? false,
   );
-  const base = Math.floor(effectiveWeight / LANCE_DAMAGE_DIVISOR);
+  const base = handWeaponBaseDamage('lance', effectiveWeight);
   const damage =
     (isCharging ? base * LANCE_CHARGE_DAMAGE_MULTIPLIER : base) +
     twoHandedZweihanderDamageBonus(input) +
@@ -409,7 +418,7 @@ export function calculateLanceDamage(
 
 export function calculateFlailDamage(input: IPhysicalAttackInput): number {
   const damage =
-    FLAIL_DAMAGE +
+    handWeaponBaseDamage('flail', input.attackerTonnage) +
     twoHandedZweihanderDamageBonus(input, false) +
     physicalDamageBonus(input);
   return applyUnderwaterModifier(damage, input.isUnderwater ?? false);
@@ -419,7 +428,7 @@ export function calculateWreckingBallDamage(
   input: IPhysicalAttackInput,
 ): number {
   const damage =
-    WRECKING_BALL_DAMAGE +
+    handWeaponBaseDamage('wrecking-ball', input.attackerTonnage) +
     twoHandedZweihanderDamageBonus(input, false) +
     physicalDamageBonus(input);
   return applyUnderwaterModifier(damage, input.isUnderwater ?? false);

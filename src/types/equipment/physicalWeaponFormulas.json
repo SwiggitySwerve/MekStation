@@ -40,7 +40,7 @@
     "damage": {
       "type": "PLUS",
       "base": {
-        "type": "FLOOR_DIVIDE",
+        "type": "CEIL_DIVIDE",
         "field": "tonnage",
         "divisor": 10
       },
@@ -63,7 +63,7 @@
       "multiplier": 7500
     },
     "damage": {
-      "type": "FLOOR_DIVIDE",
+      "type": "CEIL_DIVIDE",
       "field": "tonnage",
       "divisor": 4
     },
@@ -85,7 +85,7 @@
       "roundTo": 1
     },
     "damage": {
-      "type": "FLOOR_DIVIDE",
+      "type": "CEIL_DIVIDE",
       "field": "tonnage",
       "divisor": 7
     },
@@ -106,13 +106,9 @@
       "multiplier": 15000
     },
     "damage": {
-      "type": "PLUS",
-      "base": {
-        "type": "FLOOR_DIVIDE",
-        "field": "tonnage",
-        "divisor": 5
-      },
-      "bonus": 1
+      "type": "FLOOR_DIVIDE",
+      "field": "tonnage",
+      "divisor": 5
     },
     "requiredContext": ["tonnage"]
   },
@@ -169,7 +165,7 @@
       "multiplier": 10000
     },
     "damage": {
-      "type": "FLOOR_DIVIDE",
+      "type": "CEIL_DIVIDE",
       "field": "tonnage",
       "divisor": 10
     },
@@ -189,13 +185,8 @@
       "value": 110000
     },
     "damage": {
-      "type": "PLUS",
-      "base": {
-        "type": "FLOOR_DIVIDE",
-        "field": "tonnage",
-        "divisor": 4
-      },
-      "bonus": 2
+      "type": "FIXED",
+      "value": 9
     },
     "requiredContext": ["tonnage"]
   },
@@ -213,13 +204,8 @@
       "value": 110000
     },
     "damage": {
-      "type": "PLUS",
-      "base": {
-        "type": "FLOOR_DIVIDE",
-        "field": "tonnage",
-        "divisor": 5
-      },
-      "bonus": 3
+      "type": "FIXED",
+      "value": 8
     },
     "requiredContext": ["tonnage"]
   }

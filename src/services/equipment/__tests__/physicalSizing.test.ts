@@ -40,23 +40,24 @@ it('preserves registry enumeration and the shared Claw alias definition', () => 
   );
 });
 
-// Characterization before moving the physical formula ASTs to shared JSON.
+// Damage: MegaMek 48fcb2f64 ClubAttackAction.java:114-150 and, for claws,
+// PunchAttackAction.java:395-399. Talons still carry the app's own formula.
 it.each([
   ['hatchet', 45, 3, 3, 15000, 9],
-  ['sword', 45, 2.5, 3, 25000, 5],
-  ['mace', 45, 5, 5, 37500, 11],
-  ['claw', 45, 3, 3, 9000, 6],
-  ['claws', 45, 3, 3, 9000, 6],
-  ['lance', 45, 3, 3, 45000, 10],
+  ['sword', 45, 2.5, 3, 25000, 6],
+  ['mace', 45, 5, 5, 37500, 12],
+  ['claw', 45, 3, 3, 9000, 7],
+  ['claws', 45, 3, 3, 9000, 7],
+  ['lance', 45, 3, 3, 45000, 9],
   ['talons', 45, 3, 4, 18000, 6],
-  ['retractable-blade', 45, 3, 4, 30000, 4],
-  ['flail', 45, 5, 4, 110000, 13],
-  ['wrecking-ball', 45, 4, 5, 110000, 12],
+  ['retractable-blade', 45, 3, 4, 30000, 5],
+  ['flail', 45, 5, 4, 110000, 9],
+  ['wrecking-ball', 45, 4, 5, 110000, 8],
   ['hatchet', 15, 1, 1, 5000, 3],
   ['hatchet', 16, 2, 2, 10000, 3],
-  ['sword', 16, 1, 2, 10000, 2],
-  ['mace', 105, 11, 11, 82500, 26],
-  ['retractable-blade', 16, 1.5, 2, 15000, 1],
+  ['sword', 16, 1, 2, 10000, 3],
+  ['mace', 105, 11, 11, 82500, 27],
+  ['retractable-blade', 16, 1.5, 2, 15000, 2],
 ] as const)(
   'preserves %s construction and combat properties at %d tons',
   (id, tonnage, weight, criticalSlots, costCBills, damage) => {

@@ -182,7 +182,7 @@ Pushes SHALL hit on `piloting skill - 1`. A hit SHALL deal no damage, displace t
 
 ### Requirement: Melee Weapon Attacks
 
-Melee weapons SHALL need a working lower arm and hand actuator. Hatchet: -1 to-hit, `floor(weight / 5)` damage. Sword: -2, `floor(weight / 10) + 1`. Mace: +1, `floor(weight × 2 / 5)`.
+Melee weapons SHALL need a working lower arm and hand actuator. Hatchet: -1 to-hit, `floor(weight / 5)` damage. Sword: -2, `ceil(weight / 10) + 1`. Mace: +1, `ceil(weight / 4)` (MegaMek `48fcb2f64`, `ClubAttackAction.java:114-120`).
 
 #### Scenario: Hatchet attack
 
@@ -190,11 +190,11 @@ Melee weapons SHALL need a working lower arm and hand actuator. Hatchet: -1 to-h
 
 #### Scenario: Sword attack
 
-- **THEN** a sword SHALL take -2 and deal `floor(weight / 10) + 1`, requiring lower arm and hand
+- **THEN** a sword SHALL take -2 and deal `ceil(weight / 10) + 1`, requiring lower arm and hand
 
 #### Scenario: Mace attack
 
-- **THEN** a mace SHALL take +1 and deal `floor(weight × 2 / 5)`, requiring lower arm and hand
+- **THEN** a mace SHALL take +1 and deal `ceil(weight / 4)`, requiring lower arm and hand
 
 ### Requirement: TSM Melee Damage Bonus
 
