@@ -7,7 +7,6 @@ import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/fo
 import type { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
 import { groupBounds } from '@/components/gameplay/miniatureAssets/surfaces';
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { inBounds } from '@/components/gameplay/miniatureHierarchy/bodySegmentationClip';
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import {
@@ -23,6 +22,7 @@ import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
 import type { IRemoval } from './types';
 
+import { segmentBodySurfaces } from '../meshMemory';
 import { selectsExactly } from './cutsShell';
 import { launcherPlate } from './stripLaunchers';
 import { galleryEyes, stripMesh, type IStripMesh } from './stripMesh';

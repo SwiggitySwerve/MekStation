@@ -64,9 +64,9 @@ import { mapMechLocation } from '@/services/units/unitLoaderService/componentMap
 import { GameSide } from '@/types/gameplay';
 import { isMechUnit } from '@/types/unit/BaseUnitInterfaces';
 
+import { hash } from './digest';
 import { encodeMiniature } from './encode';
 import { depictedErrors, stockRoster } from './mounts/checks';
-import { hash } from './preview';
 import { readVerifiedAsset } from './readAsset';
 import {
   readRecipes,

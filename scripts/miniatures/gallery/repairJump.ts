@@ -8,7 +8,6 @@ import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/fo
 import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
 import { groupBounds } from '@/components/gameplay/miniatureAssets/surfaces';
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   legChainsForConfiguration,
   sectionSubtree,
@@ -18,6 +17,7 @@ import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import type { IFragmentRepair } from './repairFragments';
 
+import { segmentBodySurfaces } from '../meshMemory';
 import { openSeamOnly } from './cutsSeams';
 import { jumpBase } from './jumpBase';
 import { jumpCuts } from './jumpCuts';

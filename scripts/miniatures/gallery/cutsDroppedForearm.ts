@@ -5,7 +5,6 @@
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   HardpointFacing,
   SectionCutMode,
@@ -22,6 +21,7 @@ import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import type { IRemoval } from './types';
 
+import { segmentBodySurfaces } from '../meshMemory';
 import { reachesInward } from './crossedSleeve';
 import { seatContact } from './seats';
 import { frontFace } from './stripCandidates';

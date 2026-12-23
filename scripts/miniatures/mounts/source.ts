@@ -13,7 +13,7 @@ import type { IModelTreatment } from '../convert';
 
 import gallery from '../../../public/miniatures/manifest.json';
 import { connectedVertices } from '../articulation';
-import { hash } from '../preview';
+import { hash } from '../digest';
 import { modelTreatment, readRecipes, type IRecipe } from '../recipes';
 import { findSourceFiles } from '../sourceFiles';
 import { readStl } from '../stl';
@@ -44,37 +44,54 @@ export function enumerateShells(
   positions: Float32Array,
   indices: Uint32Array,
 ): ISourceShell[] {
-  const root = connectedVertices(positions.length / 3, indices, () => true);
-  const shells = new Map<
-    number,
-    { id: number; triangles: number[]; lo: number[]; hi: number[] }
-  >();
+  const min = Math.min,
+    max = Math.max;
+  const count = positions.length / 3;
+  const root = connectedVertices(count, indices);
+  // Shell ordinals follow each shell's first triangle, whatever its root is.
+  const ordinal = new Int32Array(count);
+  const triangles: number[][] = [];
+  const bounds: number[][] = [];
   for (let j = 0; j < indices.length; j += 3) {
     const key = root(indices[j]);
-    let s = shells.get(key);
-    if (!s) {
-      s = {
-        id: shells.size,
-        triangles: [],
-        lo: [Infinity, Infinity, Infinity],
-        hi: [-Infinity, -Infinity, -Infinity],
-      };
-      shells.set(key, s);
+    let id = ordinal[key] - 1;
+    if (id < 0) {
+      id = triangles.length;
+      ordinal[key] = id + 1;
+      triangles.push([]);
+      bounds.push([
+        Infinity,
+        Infinity,
+        Infinity,
+        -Infinity,
+        -Infinity,
+        -Infinity,
+      ]);
     }
-    s.triangles.push(j / 3);
-    for (let k = 0; k < 3; k++)
-      for (let a = 0; a < 3; a++) {
-        const value = positions[3 * indices[j + k] + a];
-        s.lo[a] = Math.min(s.lo[a], value);
-        s.hi[a] = Math.max(s.hi[a], value);
-      }
+    triangles[id].push(j / 3);
+    const box = bounds[id];
+    for (let k = 0; k < 3; k++) {
+      const at = 3 * indices[j + k];
+      const x = positions[at],
+        y = positions[at + 1],
+        z = positions[at + 2];
+      box[0] = min(box[0], x);
+      box[1] = min(box[1], y);
+      box[2] = min(box[2], z);
+      box[3] = max(box[3], x);
+      box[4] = max(box[4], y);
+      box[5] = max(box[5], z);
+    }
   }
-  return [...shells.values()].map(({ id, triangles, lo, hi }) => ({
-    id,
-    triangles,
-    lo: [lo[0], lo[1], lo[2]],
-    hi: [hi[0], hi[1], hi[2]],
-  }));
+  return triangles.map((list, id) => {
+    const box = bounds[id];
+    return {
+      id,
+      triangles: list,
+      lo: [box[0], box[1], box[2]],
+      hi: [box[3], box[4], box[5]],
+    };
+  });
 }
 
 /** Locate the gallery recipe for one model. Paired attachments and Y-up

@@ -16,7 +16,6 @@
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { omittedSectionsForLocations } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import {
   MechPartGroup as G,
@@ -25,6 +24,7 @@ import {
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
+import { segmentBodySurfaces } from '../meshMemory';
 import { stripMesh, type IStripMesh } from './stripMesh';
 
 type Vec = [number, number, number];

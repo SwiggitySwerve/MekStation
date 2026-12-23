@@ -1,5 +1,5 @@
 /** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
-import { Triangle, Vector3 } from 'three';
+import { Box3, Triangle, Vector3 } from 'three';
 
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
@@ -7,6 +7,7 @@ import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/mo
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { LEVELS } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { PointWeld } from '@/components/gameplay/miniatureHierarchy/pointWeld';
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
@@ -62,30 +63,74 @@ const shapes = (surfaces: Surfaces, group?: G) =>
 /** The faces of the armour that is cut free, which the legs must carry. */
 const armour = (strip: Surfaces) => printedHipTops(freeHipArmour(strip));
 
-const corners = (surfaces: Surfaces) =>
-  surfaces.flatMap(({ positions, indices }) =>
-    Array.from({ length: indices.length / 3 }, (_, t) => {
-      const [a, b, c] = [0, 1, 2].map((k) =>
-        new Vector3().fromArray(positions, 3 * indices[3 * t + k]),
-      );
-      return new Triangle(a, b, c);
-    }),
-  );
-const key = ({ a, b, c }: Triangle) =>
-  [a, b, c]
-    .map((p) => p.toArray().join())
-    .sort()
-    .join('|');
+/** The drawn faces, or those of them whose place in the drawing passes. */
+const corners = (
+  surfaces: Surfaces,
+  drawn: (place: number) => boolean = () => true,
+) => {
+  let place = 0;
+  return surfaces.flatMap(({ positions, indices }) => {
+    const faces: Triangle[] = [];
+    for (let t = 0; t < indices.length; t += 3)
+      if (drawn(place++)) {
+        const [a, b, c] = [0, 1, 2].map((k) =>
+          new Vector3().fromArray(positions, 3 * indices[t + k]),
+        );
+        faces.push(new Triangle(a, b, c));
+      }
+    return faces;
+  });
+};
+
+/** One text for each drawn face, whichever of its corners comes first. */
+const keys = (surfaces: Surfaces, weld: PointWeld) =>
+  surfaces.flatMap(({ positions: p, indices }) => {
+    const ids = Int32Array.from({ length: p.length / 3 }, (_, v) =>
+      weld.add(p[3 * v], p[3 * v + 1], p[3 * v + 2]),
+    );
+    return Array.from({ length: indices.length / 3 }, (_, t) =>
+      [0, 1, 2]
+        .map((k) => ids[indices[3 * t + k]])
+        .sort((a, b) => a - b)
+        .join(),
+    );
+  });
 
 /** The faces of `from` that `other` does not draw as they are. */
 function changed(from: Surfaces, other: Surfaces) {
-  const same = new Set(corners(other).map(key));
-  return corners(from).filter((t) => !same.has(key(t)));
+  const weld = new PointWeld(1024);
+  const same = new Set(keys(other, weld));
+  const own = keys(from, weld);
+  return corners(from, (place) => !same.has(own[place]));
 }
+
+/** The faces that can come within `NEAR` of a point. Each face is listed in
+ * every upright column of side 1 that its box touches, with room to spare. */
+function neighbours(faces: readonly Triangle[]) {
+  const reach = 2 * NEAR;
+  const columns = new Map<string, { face: Triangle; box: Box3 }[]>();
+  for (const face of faces) {
+    const box = new Box3()
+      .setFromPoints([face.a, face.b, face.c])
+      .expandByScalar(reach);
+    const { min, max } = box;
+    for (let x = Math.floor(min.x); x <= max.x; x++)
+      for (let z = Math.floor(min.z); z <= max.z; z++) {
+        const column = columns.get(x + ',' + z);
+        if (column) column.push({ face, box });
+        else columns.set(x + ',' + z, [{ face, box }]);
+      }
+  }
+  return (p: Vector3) =>
+    (columns.get(Math.floor(p.x) + ',' + Math.floor(p.z)) ?? [])
+      .filter(({ box }) => box.containsPoint(p))
+      .map(({ face }) => face);
+}
+type Neighbours = ReturnType<typeof neighbours>;
 
 /** Points on the face that the given faces do not reach: its corners, the
  * middles of its sides and its centre are tried. */
-function astray(face: Triangle, onto: readonly Triangle[]) {
+function astray(face: Triangle, onto: Neighbours) {
   const { a, b, c } = face;
   const points = [
     a,
@@ -99,7 +144,7 @@ function astray(face: Triangle, onto: readonly Triangle[]) {
   const spot = new Vector3();
   return points.filter(
     (p) =>
-      !onto.some(
+      !onto(p).some(
         (t) => t.closestPointToPoint(p, spot).distanceToSquared(p) < NEAR ** 2,
       ),
   );
@@ -129,8 +174,9 @@ function strayDamage(
     s.filter(({ group }) => group === G.Lower),
   );
   const signs = BODY_SIDES.filter((s) => lost.includes(s.thigh));
-  const outside = (from: readonly Triangle[], onto: readonly Triangle[]) =>
-    from.flatMap((face) => {
+  const outside = (from: readonly Triangle[], faces: readonly Triangle[]) => {
+    const onto = neighbours(faces);
+    return from.flatMap((face) => {
       const own = signs.some(({ sign }) =>
         [face.a, face.b, face.c].every((p) => p.x * sign > 0),
       );
@@ -138,6 +184,7 @@ function strayDamage(
         ? []
         : astray(face, onto).filter((p) => !own || p.z > foot);
     });
+  };
   const gone = changed(before, left),
     made = changed(left, before);
   return [...outside(gone, made), ...outside(made, gone)];
@@ -220,7 +267,7 @@ for (const level of LEVELS) {
         made = changed(body, strip);
       // Every point of a face that was divided or moved between groups is
       // still drawn.
-      const all = corners(body);
+      const all = neighbours(corners(body));
       expect(gone.flatMap((f) => astray(f, all))).toEqual([]);
       // Every new face is a piece of an old one, or closes a cut.
       const planes = [
@@ -237,8 +284,9 @@ for (const level of LEVELS) {
       const caps = (f: Triangle) =>
         planes.some((d) => [f.a, f.b, f.c].every((p) => Math.abs(d(p)) < 1e-4));
       expect(made.length).toBeGreaterThan(0);
+      const old = neighbours(gone);
       expect(
-        made.filter((f) => !caps(f)).flatMap((f) => astray(f, gone)),
+        made.filter((f) => !caps(f)).flatMap((f) => astray(f, old)),
       ).toEqual([]);
     },
     600000,

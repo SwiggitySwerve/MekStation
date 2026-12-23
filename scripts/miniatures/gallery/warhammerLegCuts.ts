@@ -6,7 +6,6 @@
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
 import { groupBounds } from '@/components/gameplay/miniatureAssets/surfaces';
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   SectionCutMode as Mode,
   type ISectionCut,
@@ -15,6 +14,7 @@ import { legChainsForConfiguration } from '@/components/gameplay/miniatureHierar
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
+import { segmentBodySurfaces } from '../meshMemory';
 import { nestedLeg } from './cutsLegSeams';
 import { jumpContours } from './jumpCuts';
 import { stripMesh } from './stripMesh';

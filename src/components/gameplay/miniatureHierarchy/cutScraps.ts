@@ -11,7 +11,6 @@ import type { ISectionCut } from './hardpoints';
 import { merge } from '../miniatureAssets/surfaces';
 import { planeTolerance } from './bodySegmentationClip';
 import { SAME_LINE } from './capCoverage';
-import { pointKey } from './clipEdgeSplits';
 import { type IMeshShells, keepTriangles, shellsOf } from './meshShells';
 import { openInPlane } from './openInPlane';
 
@@ -74,7 +73,7 @@ function sharedShells(
       const own = shells[n][Math.floor(i / 3)];
       let others = shared.get(own);
       if (!others) shared.set(own, (others = new Set()));
-      const other = at(pointKey(p[3 * v], p[3 * v + 1], p[3 * v + 2]));
+      const other = at(p[3 * v], p[3 * v + 1], p[3 * v + 2]);
       if (other !== undefined) others.add(other);
     });
   });

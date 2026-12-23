@@ -5,7 +5,6 @@
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   applyFrame,
   invertFrame,
@@ -22,6 +21,7 @@ import type { ILauncherOutline } from './launcherOutline';
 import type { IWellGraph } from './stripWellsPatch';
 import type { IRemoval } from './types';
 
+import { segmentBodySurfaces } from '../meshMemory';
 import { components } from './bayComponents';
 import { hangingGun } from './cutsHangingGun';
 import { selectsExactly } from './cutsShell';

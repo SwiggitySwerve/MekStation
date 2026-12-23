@@ -7,12 +7,14 @@
 import { MechPartGroup } from '@/components/gameplay/tabletop/mechKitParts';
 
 import type { IMiniatureSurface } from '../miniatureAssets/format';
+import type { IClipResult } from './boundedClip';
 import type { FrameVec3 } from './frames';
 
 import { groupBounds } from '../miniatureAssets/surfaces';
 import {
   applyClipAndCapCut,
   inBounds,
+  releaseCutMemory,
   signedDist,
 } from './bodySegmentationClip';
 import { leaveScraps } from './cutScraps';
@@ -209,6 +211,17 @@ function applyRemoveShellsCut(
   return { surfaces: out, removedTriangles };
 }
 
+/** Take one section off the surfaces, with the repair or without it. */
+export function applySectionCut(
+  surfaces: readonly IMiniatureSurface[],
+  cut: ISectionCut,
+  repair = false,
+): IClipResult {
+  return cut.mode === SectionCutMode.REMOVE_SHELLS
+    ? { ...applyRemoveShellsCut(surfaces, cut), capTriangles: 0 }
+    : applyClipAndCapCut(surfaces, cut, repair);
+}
+
 export interface ISegmentationOptions {
   /** Close an outline that a plane without box walls leaves open, but not that
    * of a thin scrap. The game asks for this, because it cuts most prints with
@@ -220,12 +233,14 @@ export interface ISegmentationOptions {
 }
 
 /** Segments real artist mesh surfaces for the given omitted SectionIds.
- * Preserves exact reference identity on `surfaces` when `omitted` is empty. */
+ * Preserves exact reference identity on `surfaces` when `omitted` is empty.
+ * Offline tools can pass their own `applyCut`, to keep steps they repeat. */
 export function segmentBodySurfaces(
   surfaces: readonly IMiniatureSurface[],
   omitted: readonly SectionId[],
   cuts?: readonly ISectionCut[],
   { repair, unrepaired }: ISegmentationOptions = {},
+  applyCut: typeof applySectionCut = applySectionCut,
 ): ISegmentationResult {
   if (omitted.length === 0)
     return { surfaces, removedTriangles: 0, capTriangles: 0 };
@@ -251,21 +266,14 @@ export function segmentBodySurfaces(
   let removedTriangles = 0;
   let capTriangles = 0;
   for (const cut of ordered) {
-    if (cut.mode === SectionCutMode.REMOVE_SHELLS) {
-      const step = applyRemoveShellsCut(current, cut);
-      current = step.surfaces;
-      removedTriangles += step.removedTriangles;
-    } else {
-      const repaired = repair && !unrepaired?.includes(cut.section);
-      const step = applyClipAndCapCut(current, cut, repaired);
-      const alone =
-        step.plain && current !== surfaces
-          ? applyClipAndCapCut(surfaces, cut, true)
-          : step;
-      current = leaveScraps(current, step, cut, alone);
-      removedTriangles += step.removedTriangles;
-      capTriangles += step.capTriangles;
-    }
+    const repaired = repair && !unrepaired?.includes(cut.section);
+    const step = applyCut(current, cut, repaired);
+    const alone =
+      step.plain && current !== surfaces ? applyCut(surfaces, cut, true) : step;
+    current = leaveScraps(current, step, cut, alone);
+    removedTriangles += step.removedTriangles;
+    capTriangles += step.capTriangles;
   }
+  releaseCutMemory();
   return { surfaces: current, removedTriangles, capTriangles };
 }

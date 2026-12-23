@@ -4,18 +4,20 @@
  */
 import type { IMiniatureSurface } from '../miniatureAssets/format';
 
-import { pointKey } from './clipEdgeSplits';
+import { PointWeld } from './pointWeld';
 
 export interface IMeshShells {
   /** The shell of each triangle, piece by piece. */
   readonly shells: readonly (readonly number[])[];
-  /** The shell at a point, given by its key. */
-  readonly at: (key: string) => number | undefined;
+  /** The shell at a point. */
+  readonly at: (x: number, y: number, z: number) => number | undefined;
 }
 
 /** Triangles belong to one shell when they share a corner. */
 export function shellsOf(pieces: readonly IMiniatureSurface[]): IMeshShells {
-  const ids = new Map<string, number>();
+  const weld = new PointWeld(
+    pieces.reduce((n, { positions }) => n + positions.length / 3, 0),
+  );
   const parent: number[] = [];
   const find = (x: number): number => {
     while (parent[x] !== x) x = parent[x] = parent[parent[x]];
@@ -25,13 +27,8 @@ export function shellsOf(pieces: readonly IMiniatureSurface[]): IMeshShells {
     const seen = new Int32Array(p.length / 3).fill(-1);
     const corner = (v: number) => {
       if (seen[v] >= 0) return seen[v];
-      const key = pointKey(p[3 * v], p[3 * v + 1], p[3 * v + 2]);
-      let id = ids.get(key);
-      if (id === undefined) {
-        id = parent.length;
-        ids.set(key, id);
-        parent.push(id);
-      }
+      const id = weld.add(p[3 * v], p[3 * v + 1], p[3 * v + 2]);
+      if (id === parent.length) parent.push(id);
       return (seen[v] = id);
     };
     const first: number[] = [];
@@ -45,9 +42,10 @@ export function shellsOf(pieces: readonly IMiniatureSurface[]): IMeshShells {
   });
   return {
     shells: corners.map((first) => first.map(find)),
-    at: (key) => {
-      const id = ids.get(key);
-      return id === undefined ? undefined : find(id);
+    at: (x, y, z) => {
+      // Ids past those of the corners go to points that only a caller asks for.
+      const id = weld.add(x, y, z);
+      return id < parent.length ? find(id) : undefined;
     },
   };
 }

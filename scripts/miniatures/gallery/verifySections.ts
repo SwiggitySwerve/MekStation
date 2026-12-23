@@ -6,7 +6,6 @@
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   GalleryCutRole,
   galleryCutRole,
@@ -28,6 +27,7 @@ import { isArmLocation } from '@/types/construction/mechConfigHelpers';
 
 import type { IClearanceCheck } from './verifyClearance';
 
+import { segmentBodySurfaces } from '../meshMemory';
 import { verifiedLegDetail } from './lightLegDetail';
 import { createDamageCheck } from './verifyDamage';
 import { countOpenSeams } from './verifySeams';

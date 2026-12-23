@@ -7,7 +7,6 @@
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
 import { groupBounds } from '@/components/gameplay/miniatureAssets/surfaces';
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   SectionCutMode as Mode,
   type ISectionCut,
@@ -20,6 +19,7 @@ import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 import type { IFragmentRepair } from './repairFragments';
 import type { IRemoval } from './types';
 
+import { segmentBodySurfaces } from '../meshMemory';
 import { correctCastMirror } from './castMirrors';
 import { retainsStump } from './cutsNested';
 import { openSeamOnly } from './cutsSeams';
