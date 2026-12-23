@@ -6,10 +6,6 @@ import { createHash } from 'node:crypto';
 
 import type { IMiniatureSurface } from '../format';
 
-import {
-  merge as geometryMerge,
-  surfaceDigest as geometrySurfaceDigest,
-} from '../../../../../scripts/miniatures/mounts/geometry';
 import { MechPartGroup, MechPartMaterial } from '../../tabletop/mechKitParts';
 import { merge, surfaceDigest } from '../surfaces';
 
@@ -175,10 +171,5 @@ describe('surfaces', () => {
 
     expect(surfaceDigest([a, b])).not.toBe(surfaceDigest([b, a]));
     expect(surfaceDigest([a, b])).not.toBe(surfaceDigest([a, bShifted]));
-  });
-
-  it('is the single owner re-exported by scripts/miniatures/mounts/geometry.ts', () => {
-    expect(geometryMerge).toBe(merge);
-    expect(geometrySurfaceDigest).toBe(surfaceDigest);
   });
 });

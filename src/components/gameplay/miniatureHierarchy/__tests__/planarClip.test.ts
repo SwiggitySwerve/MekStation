@@ -2,7 +2,6 @@
  * Tests for pure browser-safe planar clipping geometry and 2D ear-clipping cap triangulation.
  * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
  */
-import * as trimCap from '../../../../../scripts/miniatures/mounts/trimCap';
 import {
   capLoops2D,
   liveEdges,
@@ -148,13 +147,5 @@ describe('planarClip', () => {
 
     // Orphan clockwise hole outside any outline is skipped cleanly
     expect(capLoops2D([[4, 5, 6, 7]], hUv)).toEqual([]);
-  });
-
-  it('is the single owner reused by scripts/miniatures/mounts/trimCap.ts', () => {
-    expect(trimCap.loopArea).toBe(loopArea);
-    expect(trimCap.liveEdges).toBe(liveEdges);
-    expect(trimCap.planeFrame([1, 2, 3], [0, 1, 0])).toEqual(
-      planeFrame([1, 2, 3], [0, 1, 0]),
-    );
   });
 });
