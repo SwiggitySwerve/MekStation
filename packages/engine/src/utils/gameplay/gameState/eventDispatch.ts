@@ -119,6 +119,7 @@ import {
   applyStampedPhase,
   applyTurnStarted,
 } from './phaseManagement';
+import { applyRadicalHeatSinksChecked } from './radicalHeatSinks';
 import { applyStealthArmorSwitched } from './stealthArmorState';
 import {
   applyBlueShieldChecked,
@@ -263,6 +264,9 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
     ),
   [GameEventType.EquipmentSwitched]: withPayload(applyEquipmentSwitched),
   [GameEventType.BlueShieldChecked]: withPayload(applyBlueShieldChecked),
+  [GameEventType.RadicalHeatSinksChecked]: withPayload(
+    applyRadicalHeatSinksChecked,
+  ),
   [GameEventType.StealthArmorSwitched]:
     withPayload<IStealthArmorSwitchedPayload>(applyStealthArmorSwitched),
   [GameEventType.UnitOrderGiven]:

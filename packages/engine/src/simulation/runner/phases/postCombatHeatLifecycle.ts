@@ -13,6 +13,10 @@ import {
   type CriticalSlotManifest,
 } from '@/utils/gameplay/criticalHitResolution';
 import { createPilotWakeUpRolledEvent } from '@/utils/gameplay/gameEvents';
+import {
+  applyRadicalHeatSinksChecked,
+  rollRadicalHeatSinks,
+} from '@/utils/gameplay/gameState/radicalHeatSinks';
 import { rollPilotWakeUp } from '@/utils/gameplay/pilotWakeUp';
 import { getHeatShutdownCheck } from '@/utils/gameplay/shutdownStartup';
 
@@ -312,4 +316,34 @@ export function commitHeatPhaseUnit(options: {
     clearAttackLinks(nextState, unitId),
     criticalEvents,
   );
+}
+
+/** Roll for switched on radical heat sinks, as a player's battle does. */
+export function applyHeatRadicalSinks(options: {
+  readonly unit: IUnitGameState;
+  readonly turn: number;
+  readonly emission: IHeatEmissionContext | undefined;
+}): IUnitGameState {
+  const { emission, turn, unit } = options;
+  if (!emission) return unit;
+  const payload = rollRadicalHeatSinks(
+    unit,
+    () => emission.d6Roller() + emission.d6Roller(),
+  );
+  if (!payload) return unit;
+  emission.events.push(
+    createGameEvent(
+      emission.gameId,
+      emission.events.length,
+      GameEventType.RadicalHeatSinksChecked,
+      turn,
+      GamePhase.Heat,
+      payload,
+      unit.id,
+    ),
+  );
+  return applyRadicalHeatSinksChecked(
+    { units: { [unit.id]: unit } } as unknown as IGameState,
+    payload,
+  ).units[unit.id];
 }

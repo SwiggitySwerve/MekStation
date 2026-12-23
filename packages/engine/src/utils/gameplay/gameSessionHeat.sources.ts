@@ -28,6 +28,10 @@ import {
 } from './gameEvents';
 import { appendEvent } from './gameSessionCore';
 import {
+  radicalHeatSinkCooling,
+  radicalHeatSinkDamageHeat,
+} from './gameState/radicalHeatSinks';
+import {
   ppcCapacitorHeat,
   vibrobladeHeat,
 } from './gameState/switchedEquipmentState';
@@ -181,6 +185,7 @@ function firingHeatForUnit(
 
   return (
     heatFromWeapons +
+    radicalHeatSinkDamageHeat(context.unitState, heatFromWeapons > 0) +
     ppcCapacitorHeat(context.unitState) +
     vibrobladeHeat(context.unitState)
   );
@@ -291,6 +296,11 @@ function calculateHeatDissipation(
       context.options?.criticalManifestsByUnit?.get(context.unitId) ??
         context.unitState.criticalSlotManifest,
       context.options?.environmentalConditions ?? battleConditions,
+    ) +
+    radicalHeatSinkCooling(
+      context.unitState,
+      (context.unit.heatSinks ?? BASE_HEAT_SINKS) -
+        (context.unitState.componentDamage?.heatSinksDestroyed ?? 0),
     );
   const waterDepth =
     context.options?.getWaterDepth !== undefined

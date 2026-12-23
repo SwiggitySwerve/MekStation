@@ -20,6 +20,10 @@ import {
   vibrobladeIn,
   withVibrobladeSwitched,
 } from '../physicalAttacks/carriedWeapons';
+import {
+  nextTurnRadicalHeatSinks,
+  RADICAL_HEAT_SINKS_ORDER_ID,
+} from './radicalHeatSinks';
 
 type Gear = Pick<
   IUnitGameState,
@@ -284,6 +288,9 @@ export function applyEquipmentSwitched(
   { unitId, weaponId, on }: IEquipmentSwitchedPayload,
 ): IGameState {
   return changeUnit(state, unitId, (unit) => {
+    // Radical heat sinks switch at once, for this turn (MiscType.java:7141).
+    if (weaponId === RADICAL_HEAT_SINKS_ORDER_ID)
+      return { ...unit, radicalHeatSinksOn: on };
     // A vibroblade switches at once (MiscType.java:4347, Mounted.java:540).
     const arm = vibrobladeOrderArm(weaponId);
     if (arm) {
@@ -365,6 +372,7 @@ export function nextTurnSwitchedGear(
   unit: IUnitGameState,
 ): Partial<IUnitGameState> {
   return {
+    ...nextTurnRadicalHeatSinks(unit),
     ...(unit.ppcCapacitors
       ? {
           ppcCapacitors: Object.fromEntries(

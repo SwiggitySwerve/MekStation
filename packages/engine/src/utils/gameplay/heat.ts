@@ -23,6 +23,7 @@ import type { CriticalSlotManifest } from './criticalHitResolution';
 import { aircraftEngineHeat } from './aerospace/state';
 import { tracksHeat } from './damage/plasmaCannon';
 import { isStealthArmorSwitchedOn } from './electronicWarfare';
+import { radicalHeatSinkDamageHeat } from './gameState/radicalHeatSinks';
 import {
   ppcCapacitorHeat,
   vibrobladeHeat,
@@ -75,7 +76,8 @@ export function standingHeat(unit: IUnitGameState): number {
     engineHitHeat(unit) +
     stealthArmorHeat(unit) +
     ppcCapacitorHeat(unit) +
-    vibrobladeHeat(unit)
+    vibrobladeHeat(unit) +
+    radicalHeatSinkDamageHeat(unit, false)
   );
 }
 

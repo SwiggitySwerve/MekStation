@@ -134,6 +134,14 @@ const SOURCE = {
   pendingECMMode: 'battle',
   manualShutdown: 'battle',
   pendingStealthArmorOn: 'battle',
+  hasRadicalHeatSinks: {
+    unit: `${MEKS}/6-dark-age/experimental/Lament LMT-2R`,
+  },
+  radicalHeatSinksOn: 'battle',
+  radicalHeatSinkUses: 'battle',
+  radicalHeatSinkUsed: 'battle',
+  radicalHeatSinkWentUp: 'battle',
+  radicalHeatSinksFailed: 'battle',
   hasBlueShield: {
     unit: `${MEKS}/6-dark-age/standard/Quasimodo QSM-3D`,
   },

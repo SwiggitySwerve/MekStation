@@ -44,7 +44,8 @@ export type CombatMovementEventType =
   | GameEventType.StealthArmorSwitched
   | GameEventType.UnitOrderGiven
   | GameEventType.EquipmentSwitched
-  | GameEventType.BlueShieldChecked;
+  | GameEventType.BlueShieldChecked
+  | GameEventType.RadicalHeatSinksChecked;
 
 const finiteNumber = z.number().finite();
 const finiteInt = z.number().int().finite();
@@ -322,6 +323,15 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
       targetNumber: finiteInt.optional(),
       roll: finiteInt.optional(),
       burnedOut: z.boolean().optional(),
+    })
+    .strict(),
+  [GameEventType.RadicalHeatSinksChecked]: z
+    .object({
+      unitId: z.string(),
+      uses: finiteInt,
+      targetNumber: finiteInt,
+      roll: finiteInt,
+      failed: z.boolean(),
     })
     .strict(),
   [GameEventType.FacingChanged]: z

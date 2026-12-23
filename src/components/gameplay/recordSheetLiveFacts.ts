@@ -18,6 +18,7 @@ import type {
 
 import { BASE_HEAT_SINKS } from '@/constants/heat';
 import { getLiveWeaponLegality } from '@/utils/gameplay/attackLegality';
+import { radicalHeatSinkCooling } from '@/utils/gameplay/gameState/radicalHeatSinks';
 import { workingHeatSinkCapacity } from '@/utils/gameplay/heat';
 import {
   getAllLocations,
@@ -94,12 +95,21 @@ export function recordSheetHeatSinkCount(
 export function recordSheetHeatDissipation(
   heatSinkCount: number | undefined,
   unit: Pick<IGameUnit, 'heatSinkType'>,
-  unitState: Pick<IUnitGameState, 'componentDamage'>,
+  unitState: Pick<
+    IUnitGameState,
+    | 'componentDamage'
+    | 'radicalHeatSinksOn'
+    | 'radicalHeatSinksFailed'
+    | 'hasRadicalHeatSinks'
+    | 'criticalSlotManifest'
+    | 'destroyedLocations'
+  >,
 ): number {
-  return workingHeatSinkCapacity(
-    recordSheetHeatSinkCount(heatSinkCount),
-    unit.heatSinkType,
-    unitState.componentDamage?.heatSinksDestroyed,
+  const sinks = recordSheetHeatSinkCount(heatSinkCount);
+  const destroyed = unitState.componentDamage?.heatSinksDestroyed ?? 0;
+  return (
+    workingHeatSinkCapacity(sinks, unit.heatSinkType, destroyed) +
+    radicalHeatSinkCooling(unitState, sinks - destroyed)
   );
 }
 

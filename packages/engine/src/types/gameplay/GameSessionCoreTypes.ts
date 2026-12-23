@@ -95,6 +95,7 @@ export enum GameEventType {
   StealthArmorSwitched = 'stealth_armor_switched',
   EquipmentSwitched = 'equipment_switched',
   BlueShieldChecked = 'blue_shield_checked',
+  RadicalHeatSinksChecked = 'radical_heat_sinks_checked',
   UnitOrderGiven = 'unit_order_given',
 
   // Combat events

@@ -23,6 +23,7 @@ import {
   type UnitOrder,
   type IEquipmentSwitchedPayload,
   type IBlueShieldCheckedPayload,
+  type IRadicalHeatSinksCheckedPayload,
   type IForcedWithdrawalTriggeredPayload,
   type IGameEvent,
   type IGroundObjectDroppedPayload,
@@ -63,6 +64,7 @@ import {
 } from '@/types/gameplay';
 import { vibrobladeOrderArm } from '@/types/gameplay/GameSessionStatusEvents';
 import { plural } from '@/utils/formatting/plural';
+import { RADICAL_HEAT_SINKS_ORDER_ID } from '@/utils/gameplay/gameState/radicalHeatSinks';
 
 import { humanLocation } from './damageFeedback';
 import { rollComparison } from './rollReadout';
@@ -167,11 +169,13 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.EquipmentSwitched]: condition<IEquipmentSwitchedPayload>(
     'Equipment order',
     (p, name) =>
-      vibrobladeOrderArm(p.weaponId)
-        ? `${name(p.unitId)} switches its vibroblade ${p.on ? 'on' : 'off'}`
-        : p.weaponId
-          ? `${name(p.unitId)} ${p.on ? 'charges a PPC capacitor' : 'lets a PPC capacitor charge go'}`
-          : `${name(p.unitId)} switches its Blue Shield ${p.on ? 'on' : 'off'} from next turn`,
+      p.weaponId === RADICAL_HEAT_SINKS_ORDER_ID
+        ? `${name(p.unitId)} switches its radical heat sinks ${p.on ? 'on' : 'off'}`
+        : vibrobladeOrderArm(p.weaponId)
+          ? `${name(p.unitId)} switches its vibroblade ${p.on ? 'on' : 'off'}`
+          : p.weaponId
+            ? `${name(p.unitId)} ${p.on ? 'charges a PPC capacitor' : 'lets a PPC capacitor charge go'}`
+            : `${name(p.unitId)} switches its Blue Shield ${p.on ? 'on' : 'off'} from next turn`,
   ),
   [GameEventType.BlueShieldChecked]: condition<IBlueShieldCheckedPayload>(
     'Blue Shield',
@@ -180,6 +184,12 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
         ? `${name(p.unitId)}: Blue Shield running, turn ${p.turnsUsed}`
         : `${name(p.unitId)}: Blue Shield rolled ${p.roll} vs ${p.targetNumber}, ${p.burnedOut ? 'and burned out' : 'and held'}`,
   ),
+  [GameEventType.RadicalHeatSinksChecked]:
+    condition<IRadicalHeatSinksCheckedPayload>(
+      'Radical Heat Sinks',
+      (p, name) =>
+        `${name(p.unitId)}: radical heat sinks rolled ${p.roll} vs ${p.targetNumber}, ${p.failed ? 'and failed' : 'and held'}`,
+    ),
   [GameEventType.StealthArmorSwitched]: condition<IStealthArmorSwitchedPayload>(
     'Stealth armor order',
     (p) =>

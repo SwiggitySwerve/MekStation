@@ -536,6 +536,18 @@ export interface IUnitGameState {
   readonly stealthArmorOn?: boolean;
   /** The ordered setting, until the next turn starts. */
   readonly pendingStealthArmorOn?: boolean;
+  /** A Radical Heat Sink System is mounted; it starts switched off. */
+  readonly hasRadicalHeatSinks?: boolean;
+  /** Switched on for this turn only. */
+  readonly radicalHeatSinksOn?: boolean;
+  /** Turns of use in a row, which drive its failure roll. */
+  readonly radicalHeatSinkUses?: number;
+  /** Its roll was made this turn. */
+  readonly radicalHeatSinkUsed?: boolean;
+  /** The last turn was one of use, so the next rest takes 2 off the count. */
+  readonly radicalHeatSinkWentUp?: boolean;
+  /** A failed roll destroyed it. */
+  readonly radicalHeatSinksFailed?: boolean;
   /** A Blue Shield Particle Field Damper is mounted; it starts switched off. */
   readonly hasBlueShield?: boolean;
   readonly blueShieldOn?: boolean;

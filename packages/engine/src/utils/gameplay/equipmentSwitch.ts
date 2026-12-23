@@ -23,6 +23,12 @@ import {
 } from './gameSessionActivation';
 import { appendEvent } from './gameSessionEvents';
 import {
+  RADICAL_HEAT_SINKS_ORDER_ID,
+  radicalHeatSinksDamaged,
+  radicalHeatSinkTarget,
+  rollRadicalHeatSinks,
+} from './gameState/radicalHeatSinks';
+import {
   blueShieldActive,
   blueShieldIntact,
   holdsCharge,
@@ -103,6 +109,30 @@ function vibrobladeOrders(unit: IUnitGameState): readonly IEquipmentOrder[] {
   });
 }
 
+function radicalHeatSinkOrders(
+  unit: IUnitGameState,
+): readonly IEquipmentOrder[] {
+  // Only a 'Mech's heat phase counts its working sinks here.
+  if (
+    !unit.hasRadicalHeatSinks ||
+    unit.combatState !== undefined ||
+    radicalHeatSinksDamaged(unit)
+  )
+    return [];
+  const on = !unit.radicalHeatSinksOn;
+  const target = radicalHeatSinkTarget((unit.radicalHeatSinkUses ?? 0) + 1);
+  return [
+    {
+      weaponId: RADICAL_HEAT_SINKS_ORDER_ID,
+      on,
+      label: `Radical Heat Sinks ${on ? 'On' : 'Off'}`,
+      detail: on
+        ? `Each heat sink takes 1 more heat this turn. ${target > 12 ? 'The system is sure to fail.' : `The system holds on a roll of ${target} or more.`}`
+        : "Cancels this turn's extra cooling.",
+    },
+  ];
+}
+
 /**
  * What the unit may be told to switch now: in its own activation. The damper
  * needs to be whole; a burned out one is gone for the battle.
@@ -138,6 +168,7 @@ export function equipmentOrders(
   }
   return [
     ...shield,
+    ...radicalHeatSinkOrders(unit),
     ...capacitorOrders(session, unit),
     ...vibrobladeOrders(unit),
   ];
@@ -220,6 +251,28 @@ export function loseChargedPpcOnTwo(
       weaponId,
     }),
   );
+}
+
+/** Roll for a switched on Radical Heat Sink System in the heat phase. */
+export function checkRadicalHeatSinks(
+  session: IGameSession,
+  unitId: string,
+  diceRoller: DiceRoller,
+): IGameSession {
+  const unit = session.currentState.units[unitId];
+  const payload = unit && rollRadicalHeatSinks(unit, () => diceRoller().total);
+  if (!payload) return session;
+  return appendEvent(session, {
+    ...createEventBase(
+      session.id,
+      session.events.length,
+      GameEventType.RadicalHeatSinksChecked,
+      session.currentState.turn,
+      GamePhase.Heat,
+      unitId,
+    ),
+    payload,
+  });
 }
 
 /**

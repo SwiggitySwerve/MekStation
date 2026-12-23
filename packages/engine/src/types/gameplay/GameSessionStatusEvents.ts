@@ -624,6 +624,16 @@ export interface IBlueShieldCheckedPayload {
   readonly burnedOut: boolean;
 }
 
+/** The failure roll of a turn with the Radical Heat Sink System on. */
+export interface IRadicalHeatSinksCheckedPayload {
+  readonly unitId: string;
+  /** Turns of use in a row, this one included. */
+  readonly uses: number;
+  readonly targetNumber: number;
+  readonly roll: number;
+  readonly failed: boolean;
+}
+
 /**
  * Union type for all event payloads.
  */
@@ -644,6 +654,7 @@ export type GameEventPayload =
   | IStealthArmorSwitchedPayload
   | IEquipmentSwitchedPayload
   | IBlueShieldCheckedPayload
+  | IRadicalHeatSinksCheckedPayload
   | IUnitOrderGivenPayload
   | IAttackDeclaredPayload
   | IAttackLockedPayload
