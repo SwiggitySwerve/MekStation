@@ -46,6 +46,7 @@ export default function RepairBayPage(): React.ReactElement {
     title: 'Repair Bay',
     subtitle: `${campaign.name} — ${repairBay.length} repair tickets`,
     currentPage: 'repair-bay',
+    coopRouteId: 'repair-bay',
   } as const;
   const saveError = CampaignShell.renderCampaignBaySaveError(
     campaign.id,

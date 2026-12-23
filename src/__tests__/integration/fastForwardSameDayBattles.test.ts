@@ -1,0 +1,227 @@
+/**
+ * Two battles on one day for one team: the second starts from the condition
+ * the first one left, whoever can no longer deploy stays home, and a battle
+ * nobody can deploy to is reported instead of fought.
+ */
+import type { FastForwardBattleRunner } from '@/lib/campaign/fastForward/fastForwardBattleRunner';
+import type { ICampaignWithBridgeState } from '@/lib/campaign/processors/scenarioEncounterBridgeProcessor';
+import type { ICampaign } from '@/types/campaign/Campaign';
+
+import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
+import { establishFastForwardCampaign } from '@/lib/campaign/fastForward/fastForwardBattleRules';
+import { fastForwardCampaign } from '@/lib/campaign/fastForward/fastForwardCampaign';
+import { createFastForwardCombatRunner } from '@/lib/campaign/fastForward/fastForwardCombatRunner';
+import { buildFastForwardFixture } from '@/lib/campaign/fastForward/fastForwardFixture';
+import { initializeInProcessApiDatabase } from '@/lib/campaign/fastForward/inProcessApiRouter';
+import { selectUnitReadiness } from '@/lib/campaign/readiness/selectUnitReadiness';
+import { prepareCampaignUnitMaxStates } from '@/stores/campaign/campaignUnitMaxStates';
+import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
+import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
+import { GameSide } from '@/types/gameplay';
+
+import { liveCampaignStores } from './fastForwardCampaignStores';
+import { makeAdaptedUnit, resetWorld } from './fastForwardTestSupport';
+
+jest.mock('@/engine/adapters/CompendiumAdapter', () => ({
+  adaptUnit: jest.fn(),
+}));
+
+const adaptUnitMock = adaptUnit as jest.MockedFunction<typeof adaptUnit>;
+const campaignStore = useCampaignStore;
+
+/** What the campaign looked like when one battle was offered to the runner. */
+interface OfferedBattle {
+  readonly teamId: string;
+  readonly contractId: string;
+  readonly waitingResults: number;
+  readonly fit: readonly string[];
+  readonly fought: readonly string[] | null;
+}
+
+/** The live campaign, which every run here has loaded. */
+function liveCampaign(): ICampaignWithBridgeState {
+  const campaign = campaignStore().getState().getCampaign();
+  if (!campaign) throw new Error('no campaign in the store');
+  return campaign as ICampaignWithBridgeState;
+}
+
+/** The team's units the ordinary launch check would let deploy now. */
+function fitUnits(teamId: string): readonly string[] {
+  const campaign = liveCampaign();
+  const { units, pilots } = useCampaignRosterStore.getState();
+  const members = campaign.forces.get(teamId)?.unitIds ?? [];
+  return units
+    .filter((unit) => members.includes(unit.unitId))
+    .filter(
+      (unit) =>
+        selectUnitReadiness({ unit, campaign, pilots }).status !== 'blocked',
+    )
+    .map((unit) => unit.unitId);
+}
+
+/** The real runner, noting for each battle who was fit and who fought. */
+function observingRunner(sink: OfferedBattle[]): FastForwardBattleRunner {
+  const fight = createFastForwardCombatRunner({ stores: liveCampaignStores });
+  return async (handoff) => {
+    const teamId =
+      liveCampaign().bridgedEncounters?.[handoff.scenarioId]?.playerForce
+        ?.forceId ?? '';
+    const before = {
+      teamId,
+      contractId: handoff.contractId,
+      waitingResults: campaignStore().getState().getPendingOutcomeCount(),
+      fit: fitUnits(teamId),
+    };
+    try {
+      const result = await fight(handoff);
+      const manifest =
+        liveCampaign().battleUnitManifests?.[result?.matchId ?? ''];
+      const fought = Object.values(manifest?.units ?? {}).flatMap((entry) =>
+        'rosterUnitId' in entry ? [entry.rosterUnitId] : [],
+      );
+      sink.push({ ...before, fought });
+      return result;
+    } catch (error) {
+      sink.push({ ...before, fought: null });
+      throw error;
+    }
+  };
+}
+
+/** The fixture's campaign with one team of all four units, or one unit each. */
+function buildCampaign(options: {
+  readonly seed: number;
+  readonly teams: number;
+  readonly contracts: number;
+}): ICampaign {
+  const { campaign, contractId, combatTeamForceIds } = buildFastForwardFixture({
+    useRoleBasedSalaries: false,
+    combatTeamCount: options.teams,
+    rngSeed: options.seed * 7919,
+  });
+  const contract = campaign.missions.get(contractId);
+  if (!contract) throw new Error('the fixture has no contract');
+  const missions = new Map([[contractId, contract]]);
+  for (let index = 2; index <= options.contracts; index += 1) {
+    const id = `contract-${index}`;
+    missions.set(id, { ...contract, id, name: `Contract ${index}` });
+  }
+  if (options.teams > 1) return { ...campaign, missions };
+  const teamId = combatTeamForceIds[0];
+  const team = campaign.forces.get(teamId);
+  if (!team) throw new Error('the fixture has no team');
+  const unitIds = useCampaignRosterStore.getState().units.map((u) => u.unitId);
+  return {
+    ...campaign,
+    missions,
+    forces: new Map([[teamId, { ...team, unitIds }]]),
+  };
+}
+
+/** One fast-forward day with real battles, and what each battle met. */
+async function runOneDay(campaign: ICampaign) {
+  establishFastForwardCampaign(campaign);
+  const unitMaxStates = await prepareCampaignUnitMaxStates(
+    useCampaignRosterStore.getState().units,
+    undefined,
+  );
+  const offered: OfferedBattle[] = [];
+  const report = await fastForwardCampaign(
+    { ...campaign, unitMaxStates: unitMaxStates ?? {} },
+    { days: 1, runBridgedScenario: observingRunner(offered) },
+  );
+  return { offered, report };
+}
+
+/** Marks the pilots of the given roster units as killed. */
+function killPilotsOf(unitIndexes: readonly number[]): void {
+  const { units, pilots } = useCampaignRosterStore.getState();
+  const dead = new Set(unitIndexes.map((index) => units[index].pilotId));
+  useCampaignRosterStore.setState({
+    pilots: pilots.map((pilot) =>
+      dead.has(pilot.pilotId)
+        ? { ...pilot, status: CampaignPilotStatus.KIA }
+        : pilot,
+    ),
+  });
+}
+
+/** Clears every store and the database, and answers unit lookups. */
+function primeWorld(): void {
+  resetWorld();
+  localStorage.clear();
+  initializeInProcessApiDatabase();
+  adaptUnitMock.mockImplementation(async (unitRef, options) =>
+    makeAdaptedUnit(unitRef, options?.side ?? GameSide.Player),
+  );
+}
+
+describe('fast-forward battles on one day', () => {
+  beforeEach(primeWorld);
+
+  afterEach(() => {
+    resetWorld();
+    adaptUnitMock.mockReset();
+  });
+
+  it("starts a team's second battle from the first one's result", async () => {
+    let seconds = 0;
+    for (let seed = 1; seconds === 0 && seed <= 6; seed += 1) {
+      primeWorld();
+      const { offered, report } = await runOneDay(
+        buildCampaign({ seed, teams: 1, contracts: 2 }),
+      );
+      for (const battle of offered.slice(1)) {
+        seconds += 1;
+        expect(battle.waitingResults).toBe(0);
+        expect(battle.fought ?? []).toEqual(battle.fit);
+      }
+      expect(report.outcomesApplied).toBe(report.battles.length);
+    }
+    expect(seconds).toBeGreaterThan(0);
+  });
+
+  it('keeps results of other teams waiting until the next day', async () => {
+    const { offered } = await runOneDay(
+      buildCampaign({ seed: 1, teams: 3, contracts: 1 }),
+    );
+    expect(offered.length).toBeGreaterThan(1);
+    expect(new Set(offered.map((battle) => battle.teamId)).size).toBe(
+      offered.length,
+    );
+    expect(offered.map((battle) => battle.waitingResults)).toEqual(
+      offered.map((_, index) => index),
+    );
+  });
+
+  it('leaves behind whoever cannot deploy and sends the rest', async () => {
+    const campaign = buildCampaign({ seed: 3, teams: 1, contracts: 2 });
+    killPilotsOf([0, 2]);
+    const { offered } = await runOneDay(campaign);
+    expect(offered[0].fought).toEqual(['ff-roster-unit-2', 'ff-roster-unit-4']);
+  });
+
+  it('reports a battle nobody can deploy to and keeps its contract open', async () => {
+    const campaign = buildCampaign({ seed: 3, teams: 1, contracts: 2 });
+    killPilotsOf([0, 1, 2, 3]);
+    const { offered, report } = await runOneDay(campaign);
+
+    expect(offered.length).toBeGreaterThan(0);
+    expect(report.battles).toEqual([]);
+    const names = offered.map(
+      ({ contractId }) => campaign.missions.get(contractId)?.name,
+    );
+    expect(report.dayReports[0].battlesNotFought).toEqual(
+      names.map(
+        (name) =>
+          `Nobody in Fixture Patrol Team 1 could deploy, so the battle for ${name} was not fought and the contract stays open.`,
+      ),
+    );
+    for (const { contractId } of offered)
+      expect(liveCampaign().missions.get(contractId)?.status).toBe(
+        MissionStatus.ACTIVE,
+      );
+  });
+});

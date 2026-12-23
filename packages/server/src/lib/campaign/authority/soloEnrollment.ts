@@ -248,7 +248,7 @@ export function buildSoloEnrollment(
       designs.map(({ maxState }) => [maxState.unitId, maxState]),
     ),
   });
-  const hireDate = new Date().toISOString();
+  const hireDate = created.currentDate.toISOString();
   const hostInstanceId = getOrCreateHostInstanceId(db);
   const envelope = buildSerializedCampaign(
     campaign,

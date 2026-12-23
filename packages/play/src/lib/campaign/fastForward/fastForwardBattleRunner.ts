@@ -22,10 +22,22 @@ export interface FastForwardBattleRunResult {
 }
 
 /**
+ * Thrown by a runner when no unit of the team may deploy, before anything is
+ * written for the battle. The driver reports it as a battle not fought.
+ */
+export class NobodyCanDeployError extends Error {
+  constructor(scenarioId: string) {
+    super(`Nobody can deploy for scenario ${scenarioId}.`);
+    this.name = 'NobodyCanDeployError';
+  }
+}
+
+/**
  * Injected combat-runner hand-off (group 3 stub point, task 2.1c). Returns
  * `null` to skip a bridged scenario without recording a battle (e.g. a
  * `Draft`-status encounter with no resolvable force — left to the runner's
- * judgment per design Open Questions).
+ * judgment per design Open Questions), and throws `NobodyCanDeployError` when
+ * the whole team has to stay home.
  */
 export type FastForwardBattleRunner = (
   handoff: FastForwardBridgedScenarioHandoff,

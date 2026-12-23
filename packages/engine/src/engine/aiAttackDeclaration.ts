@@ -5,6 +5,7 @@ import type { IHexGrid } from '@/types/gameplay/HexGridInterfaces';
 import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 
 import { selectPrimaryWeaponAttackTargetId } from '@/utils/gameplay/attackTargets';
+import { torsoTwist } from '@/utils/gameplay/gameSessionTorsoTwist';
 import { requestedWeaponFireMode } from '@/utils/gameplay/weaponAttackBuilder';
 
 import { stageAttackGroups } from './InteractiveSession.actions.attack';
@@ -75,7 +76,8 @@ function sessionWithOptionalRules(
  *
  * Invalid AI declarations (no `AttackDeclared` appended) are discarded without
  * appending `AttackInvalid`, matching AI movement validation so illegal bot
- * proposals cleanly hold fire and callers still lock activation.
+ * proposals cleanly hold fire and callers still lock activation. The torso
+ * turns first when the plan asks for it, and stays put when the shot fails.
  */
 export function declareAuthoritativeAIAttack(input: {
   readonly session: IGameSession;
@@ -107,9 +109,14 @@ export function declareAuthoritativeAIAttack(input: {
       (a, b) => Number(b.targetId === primary) - Number(a.targetId === primary),
     );
   const session = sessionWithOptionalRules(input.session, optionalRules);
+  const { secondaryFacing } = attackEvent.payload;
+  const aimed =
+    secondaryFacing === undefined
+      ? session
+      : torsoTwist(session, attackerId, secondaryFacing);
   const result = stageAttackGroups(
     {
-      session,
+      session: aimed,
       attackerId,
       weaponsByUnit,
       grid,
@@ -123,7 +130,7 @@ export function declareAuthoritativeAIAttack(input: {
     })),
     { compactRedundantEnrichment },
   );
-  if (!result.ok || result.session === session) return input.session;
+  if (!result.ok || result.session === aimed) return input.session;
   return session === input.session
     ? result.session
     : { ...result.session, config: input.session.config };

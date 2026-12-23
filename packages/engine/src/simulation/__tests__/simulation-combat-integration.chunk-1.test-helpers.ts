@@ -6,6 +6,9 @@ import type {
 import { GameEventType } from '@/types/gameplay';
 import { SUPPORTED_PHYSICAL_ATTACK_TYPES } from '@/utils/gameplay/physicalAttacks/types';
 
+import type { AIPlayerFactory } from '../ai/IAIPlayer';
+
+import { BotPlayer } from '../ai/BotPlayer';
 import { ISimulationConfig } from '../core/types';
 import { LIGHT_SKIRMISH, STANDARD_LANCE } from '../generator/presets';
 import { checkArmorBounds, checkHeatNonNegative } from '../invariants/checkers';
@@ -162,16 +165,34 @@ describe('Physical Attack Phase', () => {
 
   // @spec openspec/specs/simulation-system/spec.md
   it('records a refusal when a synthetic unit fired from an unknown mount', () => {
+    /** Declares its kick without asking the rules, unlike the computer. */
+    class Careless extends BotPlayer {
+      override playPhysicalAttackPhase(
+        ...[attacker, targets]: Parameters<BotPlayer['playPhysicalAttackPhase']>
+      ) {
+        return super.playPhysicalAttackPhase(attacker, targets);
+      }
+    }
     const seed = 41000;
-    const result = new SimulationRunner(seed, createInvariantRunner()).run({
-      seed,
-      turnLimit: 10,
-      unitCount: { player: 2, opponent: 2 },
-      mapRadius: 3,
-    });
-    const refusals = result.events.filter(
-      (event) => event.type === GameEventType.PhysicalAttackResolved,
-    );
+    const play = (factory?: AIPlayerFactory) =>
+      new SimulationRunner(
+        seed,
+        createInvariantRunner(),
+        undefined,
+        factory,
+      ).run({
+        seed,
+        turnLimit: 10,
+        unitCount: { player: 2, opponent: 2 },
+        mapRadius: 3,
+      });
+    const refusalsOf = ({ events }: ReturnType<typeof play>) =>
+      events.filter(
+        (event) => event.type === GameEventType.PhysicalAttackResolved,
+      );
+    expect(refusalsOf(play())).toEqual([]);
+    const result = play((random) => new Careless(random));
+    const refusals = refusalsOf(result);
     expect(refusals.length).toBeGreaterThan(0);
     for (const refusal of refusals) {
       expect(refusal.payload).toMatchObject({

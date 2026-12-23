@@ -245,8 +245,14 @@ describe('campaign battle damage is recorded against the roster unit id (T1)', (
     expect(state?.currentArmorPerLocation).toEqual(
       damaged.delta.armorRemaining,
     );
+    // The battle repeats a damaged torso's structure under its rear arc; the
+    // campaign stores that one pool once, under the front.
     expect(state?.currentStructurePerLocation).toEqual(
-      damaged.delta.internalsRemaining,
+      structureForConstruction(
+        damaged.delta.internalsRemaining,
+        finalCampaign.unitMaxStates?.[damaged.rosterId]
+          ?.maxStructurePerLocation,
+      ),
     );
   });
 
