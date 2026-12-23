@@ -148,6 +148,17 @@ export function compareWithRecording(
   return { compared, problems };
 }
 
+/** The recorded reports of a family; BattleMechs have none. */
+export function recordedReports(
+  recording: string,
+  familyName: string,
+): string[] {
+  const prefix = `blk-${familyName.replace(/s$/, '')}-`;
+  return listFiles(path.join(recording, 'validation-output'), ['.json'])
+    .filter((name) => name.startsWith(prefix))
+    .map((name) => `validation-output/${name}`);
+}
+
 interface Paths {
   readonly recording: string;
   readonly mekfiles: string;
@@ -189,7 +200,7 @@ export function compareFamily(family: Family, paths: Paths): Comparison {
     `catalog/${family.name}`,
     `strict/${family.strictName}`,
     `objects/${family.strictName}`,
-    ...[...catalog.reports.keys()].map((name) => `validation-output/${name}`),
+    ...recordedReports(paths.recording, family.name),
   ];
   const { compared, problems } = compareWithRecording(
     paths.recording,

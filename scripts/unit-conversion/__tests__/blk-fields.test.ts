@@ -134,6 +134,16 @@ describe('BLK codes', () => {
       expect(() => blkEngineType(code)).toThrow('BLK engine_type');
   });
 
+  it('rejects an empty block and a list, which are not an absent block', () => {
+    const { armor_type, engine_type } = Object.fromEntries(
+      tags({ armor_type: '', engine_type: '' }),
+    );
+    expect(() => blkArmorType(armor_type)).toThrow('BLK armor_type');
+    expect(() => blkEngineType(engine_type)).toThrow('BLK engine_type');
+    expect(() => blkArmorType(['1'])).toThrow("BLK armor_type code: ['1']");
+    expect(() => blkEngineType(['1'])).toThrow("BLK engine_type code: ['1']");
+  });
+
   it('derives eras and ids', () => {
     expect(
       [2004, 2005, 2571, 2781, 3050, 3068, 3081, 3152].map(eraOfYear),
@@ -192,7 +202,6 @@ describe('BLK fields', () => {
 
   it('states a BAR rating only when the source does', () => {
     expect(barArmorFields(tags({ barrating: '7' }), 48)).toStrictEqual({
-      type: 'BAR',
       barRating: 7,
       barMaterialRating: undefined,
     });
@@ -204,8 +213,11 @@ describe('BLK fields', () => {
       barRating: undefined,
       barMaterialRating: 7,
     });
+    expect({
+      type: blkArmorType('1'),
+      ...barArmorFields(tags({}), 1),
+    }).toMatchObject({ type: 'FERRO_FIBROUS' });
     expect(barArmorFields(tags({ barrating: '7' }), 48, false)).toStrictEqual({
-      type: 'BAR',
       barRating: undefined,
       barMaterialRating: undefined,
     });

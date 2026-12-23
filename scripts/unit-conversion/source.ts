@@ -21,7 +21,9 @@ export interface SourceFile {
 }
 
 /** A block whose name ends in `Equipment` is a list of lines; every other block is one text. */
-export type BlkTags = ReadonlyMap<string, string | readonly string[]>;
+/** The text of a block; the lines of a block whose name ends in `Equipment`. */
+export type BlkValue = string | readonly string[];
+export type BlkTags = ReadonlyMap<string, BlkValue>;
 
 export interface BlkFile extends SourceFile {
   readonly tags: BlkTags;
@@ -111,7 +113,7 @@ export function parseBlkTags(text: string): BlkTags {
   const content = splitLines(text)
     .filter((line) => !strip(line).startsWith('#'))
     .join('\n');
-  const tags = new Map<string, string | readonly string[]>();
+  const tags = new Map<string, BlkValue>();
   for (const [, rawName = '', rawValue = ''] of content.matchAll(BLOCK)) {
     const name = strip(rawName);
     const value = strip(rawValue);

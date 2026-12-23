@@ -1,5 +1,9 @@
 /** The comparison must notice every kind of difference, or a wrong port looks right. */
-import { compareWithRecording, describeDifference } from '../compare-python';
+import {
+  compareWithRecording,
+  describeDifference,
+  recordedReports,
+} from '../compare-python';
 import { withFiles } from './helpers';
 
 const UNIT =
@@ -75,6 +79,24 @@ describe('Comparison with the Python recording', () => {
     expect(compare({ 'catalog/x/D.json': '{}' }).problems).toStrictEqual([
       'catalog/x/D.json: not in the recording',
     ]);
+  });
+
+  it('expects the reports that the recording holds for the family', () => {
+    const files = {
+      'validation-output/blk-vehicle-parity.json': '{}',
+      'validation-output/blk-vehicle-run-log.json': '{}',
+      'validation-output/blk-capital-parity.json': '{}',
+    };
+    const names = (family: string) =>
+      withFiles(files, (folder) => recordedReports(folder, family));
+    expect(names('vehicles')).toStrictEqual([
+      'validation-output/blk-vehicle-parity.json',
+      'validation-output/blk-vehicle-run-log.json',
+    ]);
+    expect(names('capital')).toStrictEqual([
+      'validation-output/blk-capital-parity.json',
+    ]);
+    expect(names('battlemechs')).toStrictEqual([]);
   });
 
   it('shows where two long texts part', () => {

@@ -17,29 +17,29 @@ scenario catalog.
 ## Commands
 
 ```powershell
-npm.cmd run qc:journeys:validate
-npm.cmd run qc:ui-flow-shell:validate
-npm.cmd run qc:ui-flow-shell -- --journey=contract-campaign
-npm.cmd run qc:logging:validate
-npm.cmd run qc:graph -- --query=mek-build
-npm.cmd run qc:journeys -- --journey=all --tier=smoke
-npm.cmd run qc:journeys -- --journey=mek-build --dry-run
-npm.cmd run verify:qc:character-build
-npm.cmd run verify:qc:mek-build
-npm.cmd run verify:qc:build-journeys
-npm.cmd run qc:journeys -- --journey=combat-1v1 --seed=42 --player-units=1 --opponent-units=1
-npm.cmd run qc:journeys -- --journey=combat-4v4 --seed=42 --player-units=4 --opponent-units=4
-npm.cmd run verify:qc:combat-4v4
-npm.cmd run qc:journeys -- --journey=campaign-short --contracts=5
-npm.cmd run qc:journeys -- --journey=campaign-long --tier=extended --contracts=10
-npm.cmd run qc:campaign-long:stability -- --journey=campaign-long --seed=42 --contracts=10 --runs=2
-npm.cmd run verify:qc:campaign-journeys
-npm.cmd run qc:journeys:bugs -- --since=latest --min-severity=medium
-npm.cmd run qc:logs -- --run-id=latest --level=warn,error
-npm.cmd run qc:logs -- --run-id=latest --level=warn,error --exclude-probes
-npm.cmd run verify:qc:journeys
-npm.cmd run verify:qc:ui-flow-shell
-npm.cmd run verify:qc:campaign-long
+npm run qc:journeys:validate
+npm run qc:ui-flow-shell:validate
+npm run qc:ui-flow-shell -- --journey=contract-campaign
+npm run qc:logging:validate
+npm run qc:graph -- --query=mek-build
+npm run qc:journeys -- --journey=all --tier=smoke
+npm run qc:journeys -- --journey=mek-build --dry-run
+npm run verify:qc:character-build
+npm run verify:qc:mek-build
+npm run verify:qc:build-journeys
+npm run qc:journeys -- --journey=combat-1v1 --seed=42 --player-units=1 --opponent-units=1
+npm run qc:journeys -- --journey=combat-4v4 --seed=42 --player-units=4 --opponent-units=4
+npm run verify:qc:combat-4v4
+npm run qc:journeys -- --journey=campaign-short --contracts=5
+npm run qc:journeys -- --journey=campaign-long --tier=extended --contracts=10
+npm run qc:campaign-long:stability -- --journey=campaign-long --seed=42 --contracts=10 --runs=2
+npm run verify:qc:campaign-journeys
+npm run qc:journeys:bugs -- --since=latest --min-severity=medium
+npm run qc:logs -- --run-id=latest --level=warn,error
+npm run qc:logs -- --run-id=latest --level=warn,error --exclude-probes
+npm run verify:qc:journeys
+npm run verify:qc:ui-flow-shell
+npm run verify:qc:campaign-long
 ```
 
 `qc:journeys:validate` also checks the gameplay UI flow shell. Each required
@@ -197,7 +197,7 @@ so the report count should reflect issues rather than logging sources.
    remains warning-level evidence but is classified as `expected-probe` and
    `blocking=false`.
 6. Copy a bug packet log fingerprint into
-   `npm.cmd run qc:logs -- --run-id=latest --fingerprint=<fingerprint>` when
+   `npm run qc:logs -- --run-id=latest --fingerprint=<fingerprint>` when
    you need the exact structured diagnostic that caused or explains the bug.
 7. Search `--event=bug.candidate_extracted` when you need the extraction
    diagnostic that records bug count, gated count, severity gate, `bugs.json`,

@@ -412,7 +412,7 @@ function layerTools(page: Page) {
 /** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
 test('compares both ground budgets in Orders and keeps one committable run on the edge of a wide screen @game', async ({
   page,
-}, info) => {
+}) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await startWideSkirmish(page);
   await beginPlayerMovement(page);
@@ -692,7 +692,7 @@ test('keeps history, order tools and site navigation in the edge menus of a desk
   page,
 }, info) => {
   const opening = await openWideOrder(page);
-  const { read, before, map, normal, mapNode, commitNode } = opening;
+  const { map, normal, mapNode, commitNode } = opening;
   const { panel, orders, menu, run } = edgeTools(page);
   await layerTools(page).pinLayers();
   // History sits in the battle menu on every width.
