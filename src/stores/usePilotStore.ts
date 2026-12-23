@@ -107,8 +107,7 @@ export const usePilotStore = create<PilotStore>((set, get) => ({
     purchaseAbilityLogic(pilotId, abilityId, xpCost, set, get),
   purchaseSPA: (pilotId, spaId, options) =>
     purchaseSPALogic(pilotId, spaId, options, set, get),
-  removeSPA: (pilotId, spaId, options) =>
-    removeSPALogic(pilotId, spaId, options, set, get),
+  removeSPA: (pilotId, spaId) => removeSPALogic(pilotId, spaId, set, get),
 
   // -------------------------------------------------------------------------
   // UI filters

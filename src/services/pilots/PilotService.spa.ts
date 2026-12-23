@@ -21,10 +21,7 @@ export function purchasePilotSPA(
   repo: IPilotRepository,
   pilotId: string,
   spaId: string,
-  options?: {
-    designation?: IPilotAbilityDesignation;
-    isCreationFlow?: boolean;
-  },
+  options?: { designation?: IPilotAbilityDesignation },
 ): IPilotOperationResult {
   const pilot = repo.getById(pilotId);
   if (!pilot) return pilotNotFound(pilotId);
@@ -43,13 +40,14 @@ export function purchasePilotSPA(
     return validationError(`Pilot already has SPA: ${spa.displayName}`);
   }
 
-  const isCreationFlow = options?.isCreationFlow === true;
-  if (spa.isOriginOnly && !isCreationFlow) {
+  const creationOnly = spa.isOriginOnly || spa.isFlaw;
+  const inCreation = !creationOnly || repo.isInCreation(pilotId);
+  if (spa.isOriginOnly && !inCreation) {
     return validationError(
       `${spa.displayName} can only be taken at pilot creation`,
     );
   }
-  if (spa.isFlaw && !isCreationFlow) {
+  if (spa.isFlaw && !inCreation) {
     return validationError('Flaws can only be taken at pilot creation');
   }
 
@@ -80,14 +78,12 @@ export function removePilotSPA(
   repo: IPilotRepository,
   pilotId: string,
   spaId: string,
-  options?: { isCreationFlow?: boolean },
 ): IPilotOperationResult {
-  if (options?.isCreationFlow !== true) {
-    return validationError('Abilities cannot be removed after pilot creation');
-  }
-
   const pilot = repo.getById(pilotId);
   if (!pilot) return pilotNotFound(pilotId);
+  if (!repo.isInCreation(pilotId)) {
+    return validationError('Abilities cannot be removed after pilot creation');
+  }
 
   const ref = pilot.abilities.find((a) => a.abilityId === spaId);
   if (!ref) return validationError(`Pilot does not have SPA: ${spaId}`);

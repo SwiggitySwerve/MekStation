@@ -19,6 +19,7 @@ import {
   DEFAULT_PILOT_SKILLS,
 } from '@/types/pilot';
 
+import { pilotsNamedByCampaigns } from '../campaignPersistence/CampaignRosterPilotReads';
 import {
   createSingleton,
   type SingletonFactory,
@@ -79,6 +80,8 @@ export interface IPilotRepository {
   list(): readonly IPilot[];
   listByStatus(status: PilotStatus): readonly IPilot[];
   exists(id: string): boolean;
+  /** Whether the stored records still show a pilot being created. */
+  isInCreation(id: string): boolean;
   addAbility(
     pilotId: string,
     abilityId: string,
@@ -294,6 +297,22 @@ export class PilotRepository implements IPilotRepository {
     const db = getSQLiteService().getDatabase();
     const result = db.prepare('SELECT 1 FROM pilots WHERE id = ?').get(id);
     return result !== undefined;
+  };
+
+  /**
+   * Creation lasts until the pilot has a service record (a mission, a kill, a
+   * campaign battle or an award) or a saved campaign names them on its roster.
+   * Read from the database only; a request cannot claim it.
+   */
+  isInCreation = (id: string): boolean => {
+    const db = getSQLiteService().getDatabase();
+    const unproven = db
+      .prepare(
+        `SELECT 1 FROM pilots WHERE id = ? AND missions_completed = 0
+         AND total_kills = 0 AND battle_records = '[]' AND awards = '[]'`,
+      )
+      .get(id);
+    return unproven !== undefined && !pilotsNamedByCampaigns(db, [id]).has(id);
   };
 
   /**
