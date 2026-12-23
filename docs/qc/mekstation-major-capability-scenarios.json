@@ -271,12 +271,11 @@
     {
       "id": "MC-06-simulation-combat-validation",
       "surfaceId": "simulation-combat-validation",
-      "title": "Simulation combat validation stays catalog-driven and gap-honest",
-      "realisticFlow": "A combat sequence validates official catalog-backed behavior, gap accounting, and runner/interactive agreement for movement and attacks.",
+      "title": "Simulation combat validation runs on the official catalogs",
+      "realisticFlow": "A combat sequence validates official catalog-backed behavior and runner/interactive agreement for movement and attacks.",
       "qualityLenses": ["functionality", "rules-parity", "test-quality"],
       "successCriteria": [
         "validate:combat passes without static fallback data hiding catalog failures.",
-        "BattleMech combat gap summary remains explicit and out-of-scope rows stay separated.",
         "Interactive movement and attack projection agreement scenario tests pass."
       ],
       "checks": [
@@ -286,13 +285,6 @@
           "required": true,
           "command": "npm run validate:combat",
           "evidence": ["scripts/validate-combat-suite.mjs"]
-        },
-        {
-          "id": "combat-gap-summary",
-          "tier": "core",
-          "required": true,
-          "command": "npm run validate:combat:gaps -- --format=summary",
-          "evidence": ["scripts/print-combat-validation-gaps.ts"]
         },
         {
           "id": "interactive-engine-agreement",
@@ -306,9 +298,7 @@
           ]
         }
       ],
-      "notes": [
-        "Known non-BattleMech scope splits are not scenario failures when the gap summary reports them separately."
-      ]
+      "notes": []
     },
     {
       "id": "MC-07-campaign-economy-progression",

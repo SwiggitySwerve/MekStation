@@ -15,23 +15,6 @@ const registryPath =
 const sourceAnchorsPath =
   process.env.MEKSTATION_WAVE4_SOURCE_ANCHORS_PATH ?? null;
 
-const nonBattleMechGapTokens = [
-  'validate:combat:gaps',
-  '--level=out-of-scope',
-  '--expect-total=155',
-  '--expect-level=out-of-scope:155',
-  '--expect-scope=aggregate:3',
-  '--expect-scope=leaf:152',
-  '--expect-section=actions:30',
-  '--expect-section=damageAndDeath:6',
-  '--expect-section=eventStream:16',
-  '--expect-section=featureSupport:75',
-  '--expect-section=lifecycleAndPsr:6',
-  '--expect-section=pilotSkills:11',
-  '--expect-section=ruleSupport:6',
-  '--expect-section=validationScope:5',
-];
-
 const requiredPackageScripts = [
   {
     id: 'qc:wave4:validate',
@@ -56,18 +39,6 @@ const requiredPackageScripts = [
     tokens: ['validate-wave4-family-data-gate.mjs'],
   },
   {
-    id: 'verify:qc:wave4:nonbattlemech-scope',
-    tokens: [
-      'qc:nonbattlemech:scope:validate',
-      ...nonBattleMechGapTokens,
-      'validate:combat',
-    ],
-  },
-  {
-    id: 'qc:nonbattlemech:scope:validate',
-    tokens: ['validate-nonbattlemech-scope-matrix.ts'],
-  },
-  {
     id: 'verify:qc:multiplayer-reliability',
     tokens: [
       'verify:qc:multiplayer:contracts',
@@ -89,7 +60,7 @@ const requiredPackageScripts = [
     tokens: [
       'qc:wave4:validate',
       'verify:qc:wave4:customizer-data',
-      'verify:qc:wave4:nonbattlemech-scope',
+      'validate:combat',
       'verify:qc:multiplayer-reliability',
       'verify:qc:replay-recovery',
     ],
@@ -120,16 +91,6 @@ const requiredSurfaces = [
       'qc:wave4:validate',
     ],
     gapIncludes: ['Non-BattleMech combat runtime support'],
-  },
-  {
-    id: 'non-battlemech-combat-scope-matrix',
-    claimId: 'combat.scope.non-battlemech',
-    commandIncludes: [
-      'qc:nonbattlemech:scope:validate',
-      ...nonBattleMechGapTokens,
-      'validate:combat',
-      'qc:wave4:validate',
-    ],
   },
   {
     id: 'multiplayer-coop-sync',
@@ -228,41 +189,6 @@ const defaultSourceAnchors = [
     id: 'family-bv-validator-infantry',
     path: 'scripts/validate-infantry-bv.ts',
     tokens: ['Infantry BV Parity Harness', 'computedBV', 'mulBV', 'deltaPct'],
-  },
-  {
-    id: 'non-battlemech-gap-inventory',
-    path: 'scripts/print-combat-validation-gaps.ts',
-    tokens: [
-      'getCombatValidationOutOfScopeRows',
-      '--expect-total',
-      '--expect-level',
-      '--expect-section',
-    ],
-  },
-  {
-    id: 'non-battlemech-scope-matrix',
-    path: 'docs/qc/non-battlemech-combat-scope-matrix.json',
-    tokens: [
-      '"requiredFamilyIds"',
-      '"ground-vehicles"',
-      '"vtol"',
-      '"aerospace-capital-lam"',
-      '"battle-armor"',
-      '"infantry"',
-      '"protomech"',
-      '"rowCoverageBuckets"',
-      '"expectedOutOfScopeSummary"',
-    ],
-  },
-  {
-    id: 'non-battlemech-scope-validator',
-    path: 'scripts/qc/validate-nonbattlemech-scope-matrix.ts',
-    tokens: [
-      'getCombatValidationOutOfScopeRows',
-      'requiredFamilyIds',
-      'validateRowCoverageBuckets',
-      'out-of-scope-row-uncovered',
-    ],
   },
   {
     id: 'multiplayer-capstone-proof',

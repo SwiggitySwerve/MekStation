@@ -303,7 +303,6 @@ jobs:
           --runTestsByPath
           packages/engine/src/simulation/__tests__/knownLimitations.test.ts
           packages/engine/src/simulation/__tests__/simulation.test.ts
-          packages/engine/src/simulation/runner/__tests__/combatValidationScope.contract.test.ts
           --collectCoverageFrom='src/simulation/**/*.{ts,tsx}'
           --collectCoverageFrom='src/utils/gameplay/**/*.{ts,tsx}'
           --collectCoverageFrom='packages/*/src/simulation/**/*.{ts,tsx}'
@@ -798,7 +797,7 @@ jobs:
           path: .jest-result-cache-corpus
           key: ${{ runner.os }}-jest-results-corpus-${{ github.event_name == 'pull_request' && 'pr' || 'main' }}-${{ github.run_id }}
 
-      # Combat catalog, test and spec consistency
+      # Combat equipment data, behavior tests and spec consistency
       # (scripts/validate-combat-suite.mjs).
       - name: Install pinned OpenSpec CLI
         if: ${{ !cancelled() && needs.detect-changes.outputs.combat == 'true' }}

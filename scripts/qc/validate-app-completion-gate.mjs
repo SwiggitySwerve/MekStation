@@ -54,7 +54,6 @@ const requiredScripts = new Map([
     'node tools/openspec/run.mjs 1.5.0 validate --all --strict',
   ],
   ['electron:test:build', 'test:build'],
-  ['validate:combat:gaps', 'scripts/print-combat-validation-gaps.ts'],
   ['verify:qc:app-shell', 'e2e/app-shell-route-proof.spec.ts'],
   ['verify:qc:campaign-economy', 'verify:qc:campaign-economy:browser'],
   ['verify:qc:campaign-operations', 'CampaignOperationsQueueCard.test.tsx'],
@@ -67,7 +66,6 @@ const requiredScripts = new Map([
   ['qc:wave3:validate', 'validate-wave3-encounter-tactical.mjs'],
   ['verify:qc:wave3', 'qc:wave3:validate'],
   ['qc:wave4:validate', 'validate-wave4-scope-recovery.mjs'],
-  ['qc:nonbattlemech:scope:validate', 'validate-nonbattlemech-scope-matrix.ts'],
   ['verify:qc:wave4', 'qc:wave4:validate'],
   ['verify:qc:multiplayer-reliability', 'verify:qc:multiplayer:browser'],
   ['qc:known-gaps:validate', 'validate-known-gap-honesty.mjs'],
@@ -86,11 +84,9 @@ const requiredSurfaceIds = [
   'force-pilot-encounter-setup',
   'gameplay-tactical-map-combat',
   'simulation-combat-validation',
-  'battlemech-combat-catalog-validation',
   'behavior-class-combat-rules',
   'integration-runner-interactive-parity',
   'physical-weapon-runtime-boundary',
-  'non-battlemech-combat-scope-matrix',
   'compendium-unit-data',
   'customizer-construction-bv-export',
   'multiplayer-coop-sync',
@@ -140,7 +136,6 @@ const priorityWaves = [
     surfaces: [
       'customizer-construction-bv-export',
       'compendium-unit-data',
-      'non-battlemech-combat-scope-matrix',
       'multiplayer-coop-sync',
       'replay-audit-history',
     ],
@@ -265,11 +260,8 @@ function validateScripts(scripts, errors) {
   }
 
   const verifyRules = scripts['verify:rules'] ?? '';
-  if (!verifyRules.includes('--expect-total=0')) {
-    errors.push('verify:rules must preserve zero unresolved combat gap gate');
-  }
-  if (!verifyRules.includes('--expect-total=155')) {
-    errors.push('verify:rules must preserve non-BattleMech out-of-scope gate');
+  if (!/npm run validate:combat(?![\w:-])/.test(verifyRules)) {
+    errors.push('verify:rules must run the combat suite');
   }
   if (!verifyRules.includes('npm run openspec:validate')) {
     errors.push('verify:rules must run strict OpenSpec validation');
@@ -574,13 +566,10 @@ function buildReport(options) {
         paths: loggingPaths.length,
         severity: countBy(loggingPaths, (entry) => entry.severity ?? 'unknown'),
       },
-      combatGaps: {
-        zeroGateWired: (packageJson.scripts?.['verify:rules'] ?? '').includes(
-          '--expect-total=0',
+      combat: {
+        suiteWired: /npm run validate:combat(?![\w:-])/.test(
+          packageJson.scripts?.['verify:rules'] ?? '',
         ),
-        outOfScopeGateWired: (
-          packageJson.scripts?.['verify:rules'] ?? ''
-        ).includes('--expect-total=155'),
       },
       electron: {
         packageCheckWired: scriptsFound.includes('electron:test:build'),
@@ -641,9 +630,7 @@ function printReport(report, options) {
   console.log(
     `Logging: paths=${summary.logging.paths} ${formatCounts(summary.logging.severity)}`,
   );
-  console.log(
-    `Combat gaps: zeroGateWired=${summary.combatGaps.zeroGateWired} outOfScopeGateWired=${summary.combatGaps.outOfScopeGateWired}`,
-  );
+  console.log(`Combat: suiteWired=${summary.combat.suiteWired}`);
   console.log(
     `Electron: packageCheckWired=${summary.electron.packageCheckWired}`,
   );

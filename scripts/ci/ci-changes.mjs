@@ -225,20 +225,14 @@ export const CLOSURE_GATES = {
     ],
   },
   // Validate Combat Suite: the Jest files listed in validate-combat-suite.mjs,
-  // the gap printer, and OpenSpec strict validation of the combat change/spec.
+  // and OpenSpec strict validation of the combat change/spec.
   combat: {
     entries(root) {
       const source = fs.readFileSync(path.join(root, COMBAT_SCRIPT), 'utf8');
       const tests = [...source.matchAll(COMBAT_TEST_RE)].map((m) => m[1]);
-      return [
-        COMBAT_SCRIPT,
-        'scripts/print-combat-validation-gaps.ts',
-        ...tests,
-      ];
+      return [COMBAT_SCRIPT, ...tests];
     },
     data: [
-      // combatValidationScope/combatEventCatalog read runner sources by path.
-      /^src\/simulation\//,
       /^public\/data\//,
       /^openspec\/(specs|changes)\//,
       /^scripts\/lib\//,
@@ -361,8 +355,8 @@ function srcPathLiterals(root, files) {
 // One process decides once, but the tests call decide() many times.
 const closureCache = new Map();
 
-// Repo files a closure file names by path in its text, e.g. catalog source
-// references ('src/x.ts#L10-L20') that tests read to check line anchors.
+// Repo files a closure file names by path in its text, e.g. a source file
+// ('src/x.ts') that a test reads as text.
 const SRC_PATH_RE = new RegExp(
   `${SOURCE_ROOT_PATTERN}/[A-Za-z0-9_./-]+?\\.(?:tsx?|mjs|cjs|js|json)\\b`,
   'g',
@@ -376,7 +370,7 @@ export function referencedFiles(root, files) {
     if (!fs.existsSync(path.join(root, file))) continue;
     const text = fs.readFileSync(path.join(root, file), 'utf8');
     for (const m of text.matchAll(SRC_PATH_RE)) {
-      // Kept even when missing: deleting a cited file breaks its anchor.
+      // Kept even when missing: deleting a cited file breaks its reader.
       found.add(m[0]);
     }
   }

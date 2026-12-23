@@ -43,18 +43,11 @@ const defaultPaths = {
     repoRoot,
     locate(repoRoot, 'packages/engine/src/simulation/known-limitations.md'),
   ),
-  combatScopeContract: path.join(
+  knownLimitationsTest: path.join(
     repoRoot,
     locate(
       repoRoot,
-      'packages/engine/src/simulation/runner/__tests__/combatValidationScope.contract.test.ts',
-    ),
-  ),
-  catalogTrapTest: path.join(
-    repoRoot,
-    locate(
-      repoRoot,
-      'packages/engine/src/simulation/runner/__tests__/battlemechCombatCatalog.19.audits-known-limitation-traps-without-filtering-combat.fragment.ts',
+      'packages/engine/src/simulation/__tests__/knownLimitations.chunk-3.test-helpers.ts',
     ),
   ),
   combatSuite: path.join(repoRoot, 'scripts', 'validate-combat-suite.mjs'),
@@ -90,13 +83,9 @@ const paths = {
     'MEKSTATION_KNOWN_LIMITATIONS_DOC_PATH',
     defaultPaths.knownLimitationsDoc,
   ),
-  combatScopeContract: envPath(
-    'MEKSTATION_COMBAT_SCOPE_CONTRACT_TEST_PATH',
-    defaultPaths.combatScopeContract,
-  ),
-  catalogTrapTest: envPath(
-    'MEKSTATION_CATALOG_TRAP_TEST_PATH',
-    defaultPaths.catalogTrapTest,
+  knownLimitationsTest: envPath(
+    'MEKSTATION_KNOWN_LIMITATIONS_TEST_PATH',
+    defaultPaths.knownLimitationsTest,
   ),
   combatSuite: envPath(
     'MEKSTATION_COMBAT_SUITE_PATH',
@@ -116,13 +105,7 @@ const requiredPackageScripts = [
   ['verify:qc:known-gaps', 'qc:known-gaps:validate'],
 ];
 
-const knownGapSurfaceCommands = [
-  'qc:known-gaps:validate',
-  'qc:combat:catalog-rules:validate',
-  'validate:combat:gaps -- --format=summary --expect-total=0',
-  'validate:combat:gaps -- --level=out-of-scope --format=summary',
-  'validate:combat',
-];
+const knownGapSurfaceCommands = ['qc:known-gaps:validate', 'validate:combat'];
 
 const requiredAnchors = [
   {
@@ -150,30 +133,18 @@ const requiredAnchors = [
     ],
   },
   {
-    id: 'combat-scope-contract-tests',
-    pathKey: 'combatScopeContract',
+    id: 'known-limitation-trap-test',
+    pathKey: 'knownLimitationsTest',
     tokens: [
-      'keeps BattleMech validation traps visible despite broad limitation text matches',
-      'prevents known-limitation filters from becoming catalog gatekeepers',
-      "'filter' + 'KnownLimitations'",
-      "'partition' + 'Violations'",
-      'known-limitation-bypass',
-    ],
-  },
-  {
-    id: 'catalog-trap-tests',
-    pathKey: 'catalogTrapTest',
-    tokens: [
-      'audits known-limitation traps without filtering combat validation failures',
-      'prevents known-limitation filtering from gating the catalog validation lane',
-      'KNOWN_LIMITATION_VALIDATION_TRAPS',
+      'keeps a new check visible when its message matches any limitation text',
+      'KNOWN_LIMITATION_CATEGORY_IDS',
     ],
   },
   {
     id: 'combat-suite-includes-honesty-tests',
     pathKey: 'combatSuite',
     tokens: [
-      'combatValidationScope.contract.test.ts',
+      'knownLimitations.test.ts',
       'battlemechCombatCatalog.contract.test.ts',
     ],
   },

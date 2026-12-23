@@ -40,7 +40,7 @@ npm run qc:select -- --surface=maintenance-code-health
 npm run qc:select -- --risk=rules-parity
 npm run qc:select -- --lens=ux
 npm run qc:select -- --claim=ui.tactical.movement-preview
-npm run qc:select -- --claim=combat.catalog.battlemech
+npm run qc:select -- --claim=combat.behavior-class
 npm run qc:select -- --module=src/components/gameplay
 npm run qc:select -- --submodule=movement
 npm run qc:select -- --text=tactical
@@ -84,7 +84,6 @@ npm run verify:qc:partial:quick
 npm run verify:qc:tactical:projection
 npm run verify:qc:tactical:quick
 npm run verify:qc:tactical:visual
-npm run verify:qc:combat:catalog-rules
 npm run verify:qc:combat
 npm run verify:qc:maintenance
 npm run maintain:scan:gate
@@ -250,33 +249,18 @@ flowchart TD
      signoff.
 
 1. `simulation-combat-validation`
-   - BattleMech unresolved validation gaps are currently 0 by
-     `validate:combat:gaps -- --format=summary`.
-   - Current out-of-scope combat rows are 147 by
-     `validate:combat:gaps -- --level=out-of-scope --format=summary`; keep
-     non-BattleMech systems and unsupported runtime boundaries split into
-     separate matrices.
-   - Wave 10 adds `qc:combat:catalog-rules:validate` as the fast manifest
-     gate for catalog/rules surfaces, source anchors, stale active-change refs,
-     and the expected 147-row out-of-scope split before deeper suite runs.
+   - `validate:combat` runs the equipment data checks and combat behavior tests.
+     Combat rules not built yet are listed in `docs/OPEN-WORK.md`.
    - `verify:qc:combat-4v4` is the focused 4v4 journey backing gate: it runs
      a real four-BattleMech-per-side engine match to terminal state, persists
      a swarm event log and replay manifest entry, then runs the strict
      `combat-4v4` journey with non-synthetic backing required.
-   - Wave 4 also requires `qc:wave4:validate` for the non-BattleMech matrix
-     slice so customizer/data proof cannot blur into runtime combat support
-     claims.
    - Physical weapon runtime boundaries and ejection lifecycle regressions are
      now first-class QC sublanes so stale gap wording does not override live
      validators.
-   - Claim IDs route exact QC asks such as `combat.catalog.battlemech`,
-     `combat.behavior-class`, `combat.integration.parity`,
-     `combat.physical-boundary`, `combat.gaps.honesty`, and
-     `combat.scope.non-battlemech`.
-   - 2026-06-23 `validate:combat` passed 76 suites / 2034 tests with 0
-     unresolved BattleMech gaps and the expected 147 explicit non-BattleMech
-     out-of-scope rows; the focused physical/ejection UI command slice passed
-     11 suites / 78 tests.
+   - Claim IDs route exact QC asks such as `combat.behavior-class`,
+     `combat.integration.parity`, `combat.physical-boundary`, and
+     `combat.gaps.honesty`.
 
 1. `post-combat-base-economy-gm-ledger`
    - Wave 8 lives under `campaign-economy-progression` and proves the
