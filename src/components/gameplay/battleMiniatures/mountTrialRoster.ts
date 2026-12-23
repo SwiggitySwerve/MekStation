@@ -65,7 +65,9 @@ export function stockWeaponMatches(
 }
 
 /** Today's row format and hash. Any row without a valid id, name, location
- * or facing leaves the roster without a signature. */
+ * or facing leaves the roster without a signature. The name goes in
+ * without its "(Clan)" label: released mounts were approved before a mixed
+ * design's weapons carried one, and the row id already names the design. */
 function rosterHash(
   weapons: IBodyRequest['weapons'],
   arcOf: (row: Row, location: MechLocation) => FiringArc | null | undefined,
@@ -80,7 +82,8 @@ function rosterHash(
     ids.add(id);
     const arc = arcOf(row, where);
     if (arc === undefined) return;
-    rows.push(JSON.stringify([id, name, where, arc]));
+    const weapon = name.replace(/ \(Clan\)$/, '');
+    rows.push(JSON.stringify([id, weapon, where, arc]));
   }
   return sha256(JSON.stringify(rows.sort()));
 }
