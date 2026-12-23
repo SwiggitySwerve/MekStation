@@ -1,4 +1,4 @@
-// Jest Snapshot v1, https://goo.gl/fbAQLP
+// Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
 
 exports[`PhysicalAttackIntentArrow deuteranopia: shape carries the variant signal DFA renders a dashed <path> arc — distinguishable by shape: dfa-shape 1`] = `
 <svg
