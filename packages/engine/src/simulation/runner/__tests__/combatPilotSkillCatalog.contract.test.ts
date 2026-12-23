@@ -91,14 +91,12 @@ describe('BattleMech pilot skill combat support catalog', () => {
     expect(sortedKeys(PILOT_SKILL_COMBAT_SUPPORT)).toEqual(
       [
         'initiative-skill-modifiers',
-        'pending-psr-wound-penalty',
         'physical-piloting-to-hit',
         'pilot-wound-ranged-penalty',
         'psr-base-skill-event-stamping',
         'psr-piloting-resolution',
         'ranged-gunnery-to-hit',
         'stand-up-piloting',
-        'stand-up-wound-psr-penalty',
       ].sort(),
     );
     expect(supportGaps(PILOT_SKILL_COMBAT_SUPPORT)).toEqual([]);
@@ -109,14 +107,12 @@ describe('BattleMech pilot skill combat support catalog', () => {
     expect(supportIdsByLevel(PILOT_SKILL_COMBAT_SUPPORT, 'integrated')).toEqual(
       [
         'initiative-skill-modifiers',
-        'pending-psr-wound-penalty',
         'physical-piloting-to-hit',
         'pilot-wound-ranged-penalty',
         'psr-base-skill-event-stamping',
         'psr-piloting-resolution',
         'ranged-gunnery-to-hit',
         'stand-up-piloting',
-        'stand-up-wound-psr-penalty',
       ].sort(),
     );
     expect(

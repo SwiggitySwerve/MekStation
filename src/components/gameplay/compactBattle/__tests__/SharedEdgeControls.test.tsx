@@ -34,7 +34,12 @@ const NAMES: Record<string, string> = {
 function view(phoneLayout = false): IGameplayLayoutViewProps {
   return {
     session: {
-      currentState: { turn: 2, phase: GamePhase.Movement },
+      config: { turnLimit: 15 },
+      currentState: {
+        turn: 2,
+        phase: GamePhase.Movement,
+        crippleVictory: { threshold: 50, crippledAtStart: [] },
+      },
       units: Object.entries(NAMES).map(([id, name]) => ({ id, name })),
     },
     phaseQueueProjection: {
@@ -98,6 +103,11 @@ it.each([true, false])(
     );
     const status = screen.getByTestId('compact-status');
     expect(status).toHaveAttribute('aria-controls', 'compact-battle-panel');
+    expect(status).toHaveTextContent('Cripple 50% · 15 Turns');
+    expect(screen.getByTestId('battle-goal')).toHaveAttribute(
+      'title',
+      expect.stringMatching(/A side loses once 50% of its units are crippled/),
+    );
     for (const id of [
       'compact-menu',
       'compact-map',

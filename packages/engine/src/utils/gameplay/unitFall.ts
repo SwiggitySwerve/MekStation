@@ -405,7 +405,12 @@ function appendFallPilotDamage(step: IFallStep, wounds: number): ICombatLog {
     unit.abilities ?? [],
     d6Roller,
     unit.pilotToughness,
-    { edgePointsRemaining: unit.edgePointsRemaining, turn, unitId },
+    {
+      edgePointsRemaining: unit.edgePointsRemaining,
+      turn,
+      unitId,
+      pilotConscious: unit.pilotConscious,
+    },
   );
   const killed = totalWounds >= PILOT_DEATH_WOUND_THRESHOLD;
   const current = appendEvent(

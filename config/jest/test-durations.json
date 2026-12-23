@@ -500,6 +500,7 @@
   "src/__tests__/integration/dataLoading/UnitFactoryService.test.ts": 1860,
   "src/__tests__/integration/dataLoading/UnitLoading.test.ts": 550,
   "src/__tests__/integration/fastForwardCampaign.test.ts": 2690,
+  "src/__tests__/integration/fastForwardSameDayBattles.test.ts": 4630,
   "src/__tests__/integration/fastForwardDeterminism.test.ts": 4500,
   "src/__tests__/integration/fastForwardLiveParity.test.ts": 8900,
   "src/__tests__/integration/mechStructureConsumers.test.tsx": 1340,

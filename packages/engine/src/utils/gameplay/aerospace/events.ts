@@ -107,6 +107,7 @@ export interface IUnitDestroyedEvent {
   readonly cause:
     | 'si_zero'
     | 'catastrophic_crit'
+    | 'engine_destroyed'
     | 'fuel_off_board'
     | 'off_map_timeout';
 }

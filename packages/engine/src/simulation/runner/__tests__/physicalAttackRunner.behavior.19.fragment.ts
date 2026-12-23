@@ -111,7 +111,7 @@ it('destroys the DFA attacker when miss displacement is impossible', () => {
     attackType: 'dfa',
     hit: false,
     roll: 8,
-    toHitNumber: 12,
+    toHitNumber: 15,
   });
   expect(resolvedPayload(events).displacements).toBeUndefined();
   expect(payload).toMatchObject({

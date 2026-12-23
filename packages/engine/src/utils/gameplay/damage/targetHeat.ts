@@ -1,0 +1,191 @@
+/**
+ * Heat that a hit puts on its target: plasma weapons, flamers set to heat and
+ * inferno missiles. The one owner for a player's battle and the simulator.
+ * Such heat waits on the target until its Heat Phase, which takes at most
+ * `EXTERNAL_HEAT_CAP_PER_TURN` points of it (TW p. 159; MegaMek 48fcb2f64a1b,
+ * HeatResolver.java:464-473).
+ */
+import type {
+  IAmmoSlotState,
+  IGameState,
+  IUnitGameState,
+} from '@/types/gameplay';
+import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
+
+import type { D6Roller } from '../diceTypes';
+
+import { isInfernoBin } from '../ammoTracking/state';
+import { isMissileWeapon } from '../specialWeaponMechanics/missileMechanics';
+import { weaponTypeText } from '../weaponTypeText';
+import {
+  averagePlasmaDamage,
+  isPlasmaCannon,
+  isPlasmaRifle,
+  tracksHeat,
+} from './plasmaCannon';
+
+export const EXTERNAL_HEAT_CAP_PER_TURN = 15;
+
+const PLAYTEST_3 = /^playtest[_-]?3$/i;
+
+export interface IHeatShot {
+  readonly weaponId: string;
+  readonly weaponName: string;
+  /** Damage of this hit; for infernos the damage of one ordinary missile. */
+  readonly damage: number;
+  /** `Heat` for a flamer set to heat, and for a rack that fires infernos. */
+  readonly mode?: WeaponFireMode;
+}
+
+export interface IHitEffect {
+  readonly damage: number;
+  readonly targetHeat?: number;
+}
+
+/** A flamer or fluid gun that can heat its target instead of damaging it. */
+export function isFlamer(weaponId: string, weaponName?: string): boolean {
+  return /flamer/i.test(weaponTypeText(weaponId, weaponName));
+}
+
+/**
+ * How the shot is fired: a flamer to heat when the player chose so, an SRM rack
+ * to heat when the bin it draws from holds infernos.
+ */
+export function shotMode(
+  weapon: { readonly id: string; readonly name: string },
+  chosen: string | undefined,
+  bin: Pick<IAmmoSlotState, 'weaponType'> | null | undefined,
+): WeaponFireMode | undefined {
+  if (bin && isInfernoBin(bin)) return 'Heat';
+  if (chosen === 'Heat')
+    return isFlamer(weapon.id, weapon.name) ? 'Heat' : undefined;
+  return chosen === 'Direct' || chosen === 'Indirect' ? chosen : undefined;
+}
+
+/**
+ * The damage a preview counts for one hit: what `hitEffect` and
+ * `plasmaDamageGroups` do, with the average of their dice.
+ */
+export function averageHitDamage(
+  shot: {
+    readonly id: string;
+    readonly name: string;
+    readonly damage: number;
+    readonly mode?: WeaponFireMode;
+  },
+  target: Pick<IUnitGameState, 'combatState' | 'unitType'>,
+): number {
+  if (!tracksHeat(target)) return averagePlasmaDamage(shot) ?? shot.damage;
+  return shot.mode === 'Heat' ? 0 : shot.damage;
+}
+
+/**
+ * Damage and heat of one hit at `location`. A target that does not track heat
+ * takes the damage alone. PlasmaRifleHandler.java:75-125,
+ * PlasmaCannonHandler.java:228-247, FlamerHandlerHelper.java:53-91 and
+ * TWGameManager.java:7585-7630.
+ */
+export function hitEffect(
+  shot: IHeatShot,
+  target: IUnitGameState,
+  location: string,
+  d6: D6Roller,
+  optionalRules?: readonly string[],
+): IHitEffect {
+  if (!tracksHeat(target)) return { damage: shot.damage };
+  const heatOnly = shot.mode === 'Heat';
+  const heat = heatOnly ? heatInsteadOfDamage(shot) : plasmaHeat(shot, d6);
+  if (heat === undefined) return { damage: shot.damage };
+  const damage = heatOnly ? 0 : shot.damage;
+  const armorLeft = (target.armor[location] ?? 0) - damage;
+  return {
+    damage,
+    targetHeat:
+      armorLeft > 0
+        ? heatThroughArmor(
+            heat,
+            target.armorTypeByLocation?.[location],
+            isMissileWeapon(shot.weaponName),
+            optionalRules?.some((rule) => PLAYTEST_3.test(rule)) ?? false,
+          )
+        : heat,
+  };
+}
+
+function plasmaHeat(shot: IHeatShot, d6: D6Roller): number | undefined {
+  if (isPlasmaCannon(shot.weaponId, shot.weaponName)) return d6() + d6();
+  return isPlasmaRifle(shot.weaponId, shot.weaponName) ? d6() : undefined;
+}
+
+/** An ER flamer heats for half its damage (FlamerHandlerHelper.java:60-63). */
+function heatInsteadOfDamage({
+  weaponId,
+  weaponName,
+  damage,
+}: IHeatShot): number {
+  return /\ber[\s-]?flamer/i.test(weaponTypeText(weaponId, weaponName))
+    ? Math.max(1, Math.floor(damage / 2))
+    : damage;
+}
+
+/** Armor that keeps some of a hit's heat out, or undefined. */
+export function heatArmorFor(
+  armorType: string | undefined,
+): 'heatdissipating' | 'reflective' | undefined {
+  const name = armorType?.toLowerCase().replace(/[^a-z]/g, '') ?? '';
+  if (name.endsWith('heatdissipating')) return 'heatdissipating';
+  return name.endsWith('reflective') ? 'reflective' : undefined;
+}
+
+/**
+ * Total Warfare: heat-dissipating and reflective armor halve the heat, the
+ * latter to no less than a point (TWRulesArmor.java:112-120). Reflective armor
+ * does nothing against infernos (TWGameManager.java:7575-7583).
+ */
+function heatThroughArmor(
+  heat: number,
+  armorType: string | undefined,
+  inferno: boolean,
+  playtest3: boolean,
+): number {
+  const armor = heatArmorFor(armorType);
+  if (armor === 'heatdissipating') return playtest3 ? 0 : Math.floor(heat / 2);
+  if (armor === 'reflective' && !inferno && !playtest3)
+    return Math.max(1, Math.floor(heat / 2));
+  return heat;
+}
+
+/** Leave heat waiting on a unit for its next Heat Phase. */
+export function withTargetHeat(
+  state: IGameState,
+  unitId: string,
+  heat: number | undefined,
+): IGameState {
+  const unit = state.units[unitId];
+  if (!unit || !heat) return state;
+  return {
+    ...state,
+    units: {
+      ...state.units,
+      [unitId]: {
+        ...unit,
+        pendingExternalHeat: Math.max(0, unit.pendingExternalHeat ?? 0) + heat,
+      },
+    },
+  };
+}
+
+/**
+ * The waiting heat a unit takes in its Heat Phase. The heat of the fire it
+ * stands in counts towards the same limit (HeatResolver.java:260-266).
+ */
+export function externalHeatTaken(
+  unit: Pick<IUnitGameState, 'pendingExternalHeat' | 'externalHeatThisTurn'>,
+  terrainHeat: number,
+): number {
+  const room =
+    EXTERNAL_HEAT_CAP_PER_TURN -
+    Math.max(0, unit.externalHeatThisTurn ?? 0) -
+    terrainHeat;
+  return Math.max(0, Math.min(unit.pendingExternalHeat ?? 0, room));
+}

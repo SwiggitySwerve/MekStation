@@ -31,7 +31,9 @@
  *     After the requested day count, this driver keeps advancing
  *     ("drain days") until the queue is empty, and reports how many it
  *     took, so a caller can never mistake an unapplied outcome for a
- *     finished run.
+ *     finished run. One exception: before a team's second battle on the same
+ *     day the waiting outcomes are applied at once, as an ordinary launch
+ *     does, so that battle starts from the condition the first one left.
  *
  * The combat runner itself (group 3 of this change) does not exist yet.
  * Per task 2.1, the hand-off to it is an injected callback
@@ -50,6 +52,7 @@
 
 import type { DayReport } from '@/lib/campaign/dayReportTypes';
 import type {
+  FastForwardBattleRunResult,
   FastForwardBattleRunner,
   FastForwardBridgedScenarioHandoff,
 } from '@/lib/campaign/fastForward/fastForwardBattleRunner';
@@ -60,9 +63,11 @@ import type { MaybePromise } from '@/stores/campaign/useCampaignStore.types';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { readCampaignLaunchHead } from '@/lib/campaign/encounter/readCampaignLaunchHead';
+import { NobodyCanDeployError } from '@/lib/campaign/fastForward/fastForwardBattleRunner';
 // =============================================================================
 // Types
 // =============================================================================
+import { settleQueuedBattles } from '@/stores/campaign/settleQueuedBattles';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { usePilotStore } from '@/stores/usePilotStore';
 
@@ -143,6 +148,17 @@ async function resolveMaybePromise<T>(value: MaybePromise<T>): Promise<T> {
   return isPromiseLike(value) ? await value : value;
 }
 
+/** The day report's sentence for a battle nobody was able to deploy to. */
+function describeBattleNotFought(
+  campaign: ICampaign,
+  teamId: string | undefined,
+  contractId: string,
+): string {
+  const team = (teamId && campaign.forces.get(teamId)?.name) || 'the team';
+  const contract = campaign.missions.get(contractId)?.name ?? 'the contract';
+  return `Nobody in ${team} could deploy, so the battle for ${contract} was not fought and the contract stays open.`;
+}
+
 // =============================================================================
 // Driver
 // =============================================================================
@@ -216,17 +232,22 @@ export async function fastForwardCampaign(
   // we've already seen. Only `scenarioEncounterBridgeProcessor` ever
   // writes this field (see module doc), so a nonempty diff proves the
   // registered pipeline generated and bridged the scenario this day.
-  async function handleNewlyBridged(afterDay: ICampaign): Promise<void> {
+  // Returns one sentence for each battle that found nobody able to deploy.
+  async function handleNewlyBridged(
+    afterDay: ICampaign,
+  ): Promise<readonly string[]> {
+    const notFought: string[] = [];
+    const teamsThatFought = new Set<string>();
     const extended = afterDay as ICampaignWithBridgeState;
     const nextIds = extended.bridgedScenarioIds ?? [];
     const newIds = nextIds.filter((id) => !seenScenarioIds.has(id));
     seenScenarioIds = new Set(nextIds);
     if (newIds.length === 0) {
-      return;
+      return notFought;
     }
     scenariosBridged.push(...newIds);
     if (!params.runBridgedScenario) {
-      return;
+      return notFought;
     }
     for (const scenarioId of newIds) {
       const encounter = extended.bridgedEncounters?.[scenarioId];
@@ -246,14 +267,25 @@ export async function fastForwardCampaign(
         encounterId: encounter.id,
         ...(runLaunchHead === undefined ? {} : { expectedHead: runLaunchHead }),
       };
-      const result = await resolveMaybePromise(
-        params.runBridgedScenario(handoff),
-      );
+      const teamId = encounter.playerForce?.forceId;
+      if (teamId && teamsThatFought.has(teamId)) await settleQueuedBattles();
+      let result: FastForwardBattleRunResult | null;
+      try {
+        result = await params.runBridgedScenario(handoff);
+      } catch (error) {
+        if (!(error instanceof NobodyCanDeployError)) throw error;
+        notFought.push(
+          describeBattleNotFought(extended, teamId, handoff.contractId),
+        );
+        continue;
+      }
       if (!result) {
         continue;
       }
+      if (teamId) teamsThatFought.add(teamId);
       battles.push({ ...handoff, matchId: result.matchId, seed: result.seed });
     }
+    return notFought;
   }
 
   // (b) Loop the store's registered-pipeline `advanceDay` action.
@@ -264,9 +296,13 @@ export async function fastForwardCampaign(
         'fastForwardCampaign: advanceDay() returned null — the campaign failed to commit (no campaign loaded, a day processor threw, or saveCampaign() rejected the write)',
       );
     }
-    dayReports.push(outcome);
-    await handleNewlyBridged(outcome.campaign);
-    return outcome;
+    const battlesNotFought = await handleNewlyBridged(outcome.campaign);
+    const report =
+      battlesNotFought.length === 0
+        ? outcome
+        : { ...outcome, battlesNotFought };
+    dayReports.push(report);
+    return report;
   }
 
   for (let day = 0; day < params.days; day += 1) {

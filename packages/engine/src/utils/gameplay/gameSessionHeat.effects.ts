@@ -265,6 +265,7 @@ function appendPilotHeatDamageIfNeeded(
       edgePointsRemaining: currentUnitState.edgePointsRemaining,
       turn: context.turn,
       unitId: context.unitId,
+      pilotConscious: currentUnitState.pilotConscious,
     },
   );
   const consciousnessPassed =
@@ -289,7 +290,7 @@ function appendPilotHeatDamageIfNeeded(
       pilotDamage,
       totalWounds,
       'heat',
-      true,
+      currentUnitState.pilotConscious,
       consciousnessPassed,
       edgeOutcome,
     ),

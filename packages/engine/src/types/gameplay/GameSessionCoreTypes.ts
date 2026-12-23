@@ -113,6 +113,7 @@ export enum GameEventType {
   HeatEffectApplied = 'heat_effect_applied',
   CommandResultPublished = 'command_result_published',
   PilotHit = 'pilot_hit',
+  PilotWakeUpRolled = 'pilot_wake_up_rolled',
   UnitDestroyed = 'unit_destroyed',
   TerrainChanged = 'terrain_changed',
   MinefieldChanged = 'minefield_changed',

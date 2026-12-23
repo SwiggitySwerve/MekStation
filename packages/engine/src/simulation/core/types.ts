@@ -49,6 +49,12 @@ export interface ISimulationConfig {
   readonly victoryConditions?: readonly VictoryCondition[];
 
   /**
+   * Percent of a force that must be off the field or crippled to lose
+   * (`objectives/crippleVictory.ts`). Absent: no such victory condition.
+   */
+  readonly crippleThreshold?: number;
+
+  /**
    * Per `add-procedural-map-variety`: optional map preset. When supplied,
    * `ScenarioGenerator` overlays the preset's feature directives on base
    * biome generation so the hex grid carries clustered woods, buildings,

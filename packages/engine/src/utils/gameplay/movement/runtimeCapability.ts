@@ -10,8 +10,6 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import { isGyroDestroyedForType } from '@/utils/gameplay/gyroRules';
 
-import { hasWorkingMASC, hasWorkingSupercharger } from './movementBoosterState';
-import { applyActiveMPBoosters } from './movementCapability';
 import {
   applyRuntimeCapabilityAdjustments,
   runtimeCapabilityHasChanges,
@@ -19,14 +17,18 @@ import {
 } from './runtimeCapabilityAdjustments';
 import {
   isRuntimeConversionInProgress,
+  movesInOtherMode,
   normalizedConversionMode,
   quadVeeRuntimeMovementHeatProfile,
 } from './runtimeConversionMode';
 import {
   withActiveTSM,
+  withArmedBoosters,
   withPartialWing,
   withWorkingJumpJets,
 } from './runtimeEquipment';
+import { withLegDamage, withLegDamageRunLimits } from './runtimeLegDamage';
+import { withMotiveDamage } from './runtimeMotiveDamage';
 
 function normalizedHeight(value: number | undefined): number | undefined {
   return value === undefined ? undefined : Math.max(0, Math.floor(value));
@@ -403,43 +405,29 @@ export function resolveRuntimeMovementCapability(
   if (!capability) return undefined;
 
   const profile = capability.unitHeightProfile;
-  const jetted = withWorkingJumpJets(unit, capability);
+  const converted = movesInOtherMode(unit, profile);
+  const driven = withMotiveDamage(unit, capability);
+  const jetted = withWorkingJumpJets(unit, driven);
+  const damaged = withLegDamage(unit, jetted, converted);
   const adjustments = runtimeMovementCapabilityAdjustments(
     unit,
-    jetted,
+    damaged,
     profile,
   );
 
-  const adjusted = runtimeCapabilityHasChanges(jetted, adjustments)
-    ? applyRuntimeCapabilityAdjustments(jetted, profile, adjustments)
-    : jetted;
+  const adjusted = runtimeCapabilityHasChanges(damaged, adjustments)
+    ? applyRuntimeCapabilityAdjustments(damaged, profile, adjustments)
+    : damaged;
   // A converted QuadVee (QuadVee.java:301-308) or LAM moves by its other
-  // mode's MP, which no equipment here raises.
-  if (movesInOtherMode(unit, profile)) return adjusted;
-  return withArmedBoosters(
+  // mode's MP, which no equipment here raises. A LAM's comes from its thrust,
+  // so leg damage does not count there.
+  if (converted) return adjusted;
+  return withLegDamageRunLimits(
     unit,
-    withActiveTSM(unit, withPartialWing(unit, adjusted)),
-  );
-}
-
-function movesInOtherMode(
-  unit: IUnitGameState,
-  profile: MovementUnitHeightProfile | undefined,
-): boolean {
-  if (profile?.kind !== 'quadvee' && profile?.kind !== 'lam') return false;
-  const mode = normalizedConversionMode(unit.conversionMode, profile);
-  return mode === 'vehicle' || mode === 'airmek' || mode === 'fighter';
-}
-
-/** Count an armed MASC or Supercharger. */
-function withArmedBoosters(
-  unit: IUnitGameState,
-  capability: IMovementCapability,
-): IMovementCapability {
-  return applyActiveMPBoosters(
-    capability,
-    unit.activeMASC && hasWorkingMASC(unit),
-    unit.activeSupercharger && hasWorkingSupercharger(unit),
+    withArmedBoosters(
+      unit,
+      withActiveTSM(unit, withPartialWing(unit, adjusted)),
+    ),
   );
 }
 

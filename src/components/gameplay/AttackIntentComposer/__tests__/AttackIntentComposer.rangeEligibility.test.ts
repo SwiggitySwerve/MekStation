@@ -201,7 +201,7 @@ describe('composer trajectory selection', () => {
     };
     expect(anyLegalAssignment(intent, ctx)).toBe(false);
     expect(buildWeaponPaletteRows(intent, ctx)[0]).toMatchObject({
-      supportsIndirectMode: true,
+      fireModes: ['Direct', 'Indirect'],
       mode: 'Indirect',
       toggleDisabled: false,
       finalToHit: null,

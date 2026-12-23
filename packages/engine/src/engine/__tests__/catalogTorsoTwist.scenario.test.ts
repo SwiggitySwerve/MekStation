@@ -2,6 +2,7 @@
 import { describe, expect, it } from '@jest/globals';
 
 import { Facing } from '@/types/gameplay';
+import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 import {
   attackerArcContextFromUnitState,
   attackerSupportsTorsoTwist,
@@ -62,4 +63,33 @@ describe('torso twist in a catalog battle', () => {
       offersTwist: false,
     });
   });
+});
+
+describe('a torso twisted last turn', () => {
+  const TANK = 'vehicles/Demolisher Heavy Tank (Defensive)';
+
+  it.each([
+    ["a 'Mech", BIPED, 'torsoTwist'],
+    ['a tank turret', TANK, 'pivotTurret'],
+  ] as const)(
+    'faces forward again without a recorded move: %s',
+    (_name, unit, turn) => {
+      const { session, nextWeaponPhase } = catalogBattle(unit, 5);
+      const torso = () =>
+        session.getSession().currentState.units.attacker.secondaryFacing;
+      session[turn]('attacker', Facing.Northeast);
+      expect(torso()).toBe(Facing.Northeast);
+
+      // Nobody moves on the way to the next weapon phase.
+      nextWeaponPhase();
+      expect(torso()).toBe(Facing.North);
+      session[turn]('attacker', Facing.Northwest);
+      expect(torso()).toBe(Facing.Northwest);
+
+      const { currentState, events, id } = session.getSession();
+      expect(
+        hydrateGameSessionFromEvents(id, events).currentState.units.attacker,
+      ).toEqual(currentState.units.attacker);
+    },
+  );
 });

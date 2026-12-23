@@ -6,7 +6,7 @@
  * - (R4 text) an approval whose apply callback answers a refusal reason does
  *   not read "Approved and applied"; it shows the refusal and leaves approve
  *   enabled.
- * - (R4 key) two approvals of one canned correction are two intervention ids
+ * - (R4 key) two approvals of one correction are two intervention ids
  *   and two row keys: React reports no duplicate key.
  */
 
@@ -19,17 +19,20 @@ import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore
 import { createCampaign } from '@/types/campaign/Campaign';
 
 import { GmCampaignInterventionControlPlane } from '../GmCampaignInterventionControlPlane';
+import { previewCorrection, withCharge } from './gmLedger.test-support';
 
 /** A solo campaign of 1,000,000 C-bills. */
 function campaignOf(): ReturnType<typeof createCampaign> {
-  return createCampaign('U97 Control Plane Co.', 'mercenary', {
-    startingFunds: 1_000_000,
-  });
+  return withCharge(
+    createCampaign('U97 Control Plane Co.', 'mercenary', {
+      startingFunds: 1_000_000,
+    }),
+  );
 }
 
-/** Generates the default (merchant reversal) preview and approves it. */
-async function approveMerchantReversal(): Promise<void> {
-  fireEvent.click(screen.getByTestId('gm-ledger-preview-btn'));
+/** Previews a reversal of the charge and approves it. */
+async function approveReversal(): Promise<void> {
+  previewCorrection();
   await act(async () => {
     fireEvent.click(screen.getByTestId('gm-ledger-approve-btn'));
     for (let i = 0; i < 10; i += 1) await Promise.resolve();
@@ -63,7 +66,7 @@ describe('GmCampaignInterventionControlPlane approval outcome (U97)', () => {
       />,
     );
 
-    await approveMerchantReversal();
+    await approveReversal();
 
     // The status card's value paragraph (its first paragraph is the label).
     const status =
@@ -88,7 +91,7 @@ describe('GmCampaignInterventionControlPlane approval outcome (U97)', () => {
     expect(approveEnabled).toBe(true);
   });
 
-  it('(R4 key) two approvals of one canned correction have distinct intervention ids and row keys', async () => {
+  it('(R4 key) two approvals of one correction have distinct intervention ids and row keys', async () => {
     const onApplyCampaignUpdate = jest.fn();
     const errors = jest.spyOn(console, 'error').mockImplementation(() => {});
     try {
@@ -99,8 +102,8 @@ describe('GmCampaignInterventionControlPlane approval outcome (U97)', () => {
         />,
       );
 
-      await approveMerchantReversal();
-      await approveMerchantReversal();
+      await approveReversal();
+      await approveReversal();
 
       const ids = onApplyCampaignUpdate.mock.calls.map(([updates]) => {
         const events = (
@@ -117,8 +120,8 @@ describe('GmCampaignInterventionControlPlane approval outcome (U97)', () => {
       measurements.R4key = { ids, duplicateKeyWarnings, playerRows };
 
       expect(onApplyCampaignUpdate).toHaveBeenCalledTimes(2);
-      expect(ids[0]).toMatch(/^gm-ledger-merchant-reversal-/);
-      expect(ids[1]).toMatch(/^gm-ledger-merchant-reversal-/);
+      expect(ids[0]).toMatch(/^gm-ledger-funds-reversal-/);
+      expect(ids[1]).toMatch(/^gm-ledger-funds-reversal-/);
       expect(ids[0]).not.toBe(ids[1]);
       expect(duplicateKeyWarnings).toEqual([]);
       expect(playerRows).toBe(2);

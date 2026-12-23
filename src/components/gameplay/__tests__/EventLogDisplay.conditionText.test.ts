@@ -61,6 +61,16 @@ it.each<[GameEventType, Record<string, unknown>, string]>([
     'Stood up (rolled 9, needed 5+)',
   ],
   [
+    GameEventType.PilotWakeUpRolled,
+    { unitId: 'a', roll: 6, targetNumber: 5, awake: true },
+    'Pilot came to (rolled 6, needed 5+)',
+  ],
+  [
+    GameEventType.PilotWakeUpRolled,
+    { unitId: 'a', roll: 4, targetNumber: 5, awake: false },
+    'Pilot still unconscious (rolled 4, needed 5+)',
+  ],
+  [
     GameEventType.ShutdownCheck,
     {
       unitId: 'a',

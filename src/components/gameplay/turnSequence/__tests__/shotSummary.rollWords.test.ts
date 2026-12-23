@@ -182,3 +182,11 @@ describe('event log roll words', () => {
     },
   );
 });
+
+it('names the heat a hit puts on its target', () => {
+  const flamer = { ...shot, damage: 0, targetHeat: 2 };
+
+  expect(attackSentence(flamer, {}, {})).toContain(
+    ': 0 damage to Left Torso, +2 heat',
+  );
+});

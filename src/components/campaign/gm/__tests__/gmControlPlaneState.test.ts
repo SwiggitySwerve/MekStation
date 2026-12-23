@@ -206,14 +206,20 @@ describe('gmControlPlaneState', () => {
       idle: ['preview-generated'],
       previewed: [
         'preview-generated',
+        'inputs-changed',
         'approve-started',
         'approve-blocked',
         'manual-recorded',
       ],
       approving: ['approve-applied', 'approve-refused', 'approve-failed'],
       applied: ['preview-generated'],
-      refused: ['preview-generated', 'approve-started', 'approve-blocked'],
-      blocked: ['preview-generated'],
+      refused: [
+        'preview-generated',
+        'inputs-changed',
+        'approve-started',
+        'approve-blocked',
+      ],
+      blocked: ['preview-generated', 'inputs-changed'],
       failed: ['preview-generated'],
       manual: ['preview-generated'],
     });

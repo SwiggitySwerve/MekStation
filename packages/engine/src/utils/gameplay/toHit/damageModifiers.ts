@@ -9,6 +9,11 @@ import {
 import { DEFAULT_HOUSE_RULES } from '@/types/gameplay/HouseRules';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
+import {
+  sensorDamage,
+  SENSORS_DESTROYED,
+  type ISensorFacts,
+} from '../sensorDamage';
 import { getSharpshooterBonus } from '../spaModifiers';
 
 /**
@@ -116,48 +121,46 @@ export function calculateSecondaryTargetModifier(
 }
 
 export function calculateSensorDamageModifier(
-  sensorHits: number,
+  attacker: ISensorFacts,
 ): IToHitModifierDetail | null {
-  if (sensorHits <= 0) {
-    return null;
-  }
+  const { hits, toHitModifier } = sensorDamage(attacker);
+  if (toHitModifier === 0) return null;
 
   return {
     name: 'Sensor Damage',
-    value: sensorHits,
+    value: toHitModifier,
     source: 'damage',
-    description: `${sensorHits} sensor hit${sensorHits > 1 ? 's' : ''}: +${sensorHits}`,
+    description:
+      toHitModifier === Infinity
+        ? SENSORS_DESTROYED
+        : `${hits} sensor hit${hits > 1 ? 's' : ''}: +${toHitModifier}`,
   };
 }
 
+/**
+ * A destroyed shoulder stands for the rest of its arm (MegaMek 48fcb2f64
+ * Compute.java:2574-2584). Total Warfare charges +1 for each of the other two
+ * (TWRulesTarget.java:118-127); the Core rules count only the upper arm.
+ */
 export function calculateActuatorDamageModifier(
-  actuatorDamage: IActuatorDamage,
+  arm: IActuatorDamage | undefined,
 ): IToHitModifierDetail | null {
-  let value = 0;
-  const parts: string[] = [];
+  const parts = arm?.shoulderDestroyed
+    ? [{ name: 'shoulder', value: 4 }]
+    : [
+        ...(arm?.upperArmDestroyed ? [{ name: 'upper arm', value: 1 }] : []),
+        ...(arm?.lowerArmDestroyed ? [{ name: 'lower arm', value: 1 }] : []),
+      ];
+  if (parts.length === 0) return null;
 
-  if (actuatorDamage.shoulderDestroyed) {
-    value += 4;
-    parts.push('shoulder +4');
-  }
-  if (actuatorDamage.upperArmDestroyed) {
-    value += 1;
-    parts.push('upper arm +1');
-  }
-  if (actuatorDamage.lowerArmDestroyed) {
-    value += 1;
-    parts.push('lower arm +1');
-  }
-
-  if (value <= 0) {
-    return null;
-  }
-
+  const value = parts.reduce((sum, part) => sum + part.value, 0);
   return {
     name: 'Actuator Damage',
     value,
     source: 'damage',
-    description: `Actuator damage (${parts.join(', ')}): +${value}`,
+    description: `Arm actuator damage (${parts
+      .map((part) => `${part.name} +${part.value}`)
+      .join(', ')}): +${value}`,
   };
 }
 

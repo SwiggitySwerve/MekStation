@@ -3,6 +3,7 @@ import {
   GamePhase,
   IGameEvent,
   IPilotHitPayload,
+  IPilotWakeUpRolledPayload,
   IUnitDestroyedPayload,
 } from '@/types/gameplay';
 
@@ -160,6 +161,29 @@ export function createUnitDestroyedEvent(
       eventInput.turn,
       eventInput.phase,
       eventInput.unitId,
+    ),
+    payload,
+  };
+}
+
+export function createPilotWakeUpRolledEvent(
+  input: IGameplayEventContext & IPilotWakeUpRolledPayload,
+): IGameEvent {
+  const { gameId, sequence, turn, phase, unitId } = input;
+  const payload: IPilotWakeUpRolledPayload = {
+    unitId,
+    targetNumber: input.targetNumber,
+    roll: input.roll,
+    awake: input.awake,
+  };
+  return {
+    ...createEventBase(
+      gameId,
+      sequence,
+      GameEventType.PilotWakeUpRolled,
+      turn,
+      phase,
+      unitId,
     ),
     payload,
   };

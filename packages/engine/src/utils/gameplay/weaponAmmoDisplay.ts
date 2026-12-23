@@ -19,7 +19,7 @@
 import type { IUnitGameState, IWeaponStatus } from '@/types/gameplay';
 
 import { isEnergyWeapon } from './ammoTracking';
-import { binsFeedingWeapon } from './ammoTracking/state';
+import { binsFeedingWeapon, roundsInBin } from './ammoTracking/state';
 import { isPlatoonSmallArm } from './infantry/ranged';
 
 /** The two live ammo sources a unit state may carry. */
@@ -63,8 +63,19 @@ export function mergeLiveAmmoIntoWeaponStatuses(
       }
       return {
         ...weapon,
-        ammoRemaining: bins.reduce((sum, bin) => sum + bin.remainingRounds, 0),
-        ammoMax: bins.reduce((sum, bin) => sum + bin.maxRounds, 0),
+        ammoRemaining: bins.reduce(
+          (sum, bin) => sum + roundsInBin(bin, weapon.name),
+          0,
+        ),
+        ammoMax: bins.reduce(
+          (sum, bin) =>
+            sum +
+            roundsInBin(
+              { ...bin, remainingRounds: bin.maxRounds },
+              weapon.name,
+            ),
+          0,
+        ),
       };
     }
     const legacy = legacyAmmo?.[weapon.id];

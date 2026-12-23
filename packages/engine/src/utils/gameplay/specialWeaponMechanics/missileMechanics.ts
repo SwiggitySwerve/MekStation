@@ -7,7 +7,7 @@
  * - Narc/iNarc: +2 cluster table roll bonus for NARC-compatible missiles vs
  *   marked target, only when no linked Artemis guidance is present
  * - Low Profile: -4 cluster table roll penalty on a low-profile glancing blow
- * - MRM: -1 cluster column modifier (default Core Rules profile)
+ * - MRM with an Apollo: -1 to the cluster roll (Total Warfare)
  * - Streak SRM: All-or-nothing (verification)
  *
  * @spec openspec/changes/full-combat-parity/specs/weapon-system/spec.md
@@ -219,12 +219,16 @@ export function getNarcBonus(targetStatus: ITargetStatusFlags): number {
 // =============================================================================
 
 /**
- * Get MRM cluster column modifier.
- * MRMs use a -1 column modifier on the cluster hit table (fewer hits than standard).
+ * An MRM launcher rolls on the cluster table with -1 when an Apollo system aims
+ * it, and with no modifier otherwise (TWRulesWeapons.java:113-118). The Core
+ * rules turn it round (CoreRulesWeapons.java:122-127), but give MRMs no +1 to
+ * hit either (`toHit/weaponAccuracy.ts`).
  */
-export function getMRMClusterModifier(weaponId: string): number {
-  if (isMRM(weaponId)) return -1;
-  return 0;
+export function getMRMClusterModifier(
+  weaponId: string,
+  hasApollo = false,
+): number {
+  return hasApollo && isMRM(weaponId) ? -1 : 0;
 }
 
 /**
@@ -367,7 +371,7 @@ export function calculateClusterModifiers(
   const lowProfilePenalty = getLowProfileClusterModifier(targetStatus);
   const clusterHitterBonus =
     sandblasterBonus > 0 ? 0 : clusterHitterSPA ? 1 : 0;
-  const mrmPenalty = getMRMClusterModifier(weaponId);
+  const mrmPenalty = getMRMClusterModifier(weaponId, equipment.hasApollo);
   const atmBonus = getATMClusterBonus(weaponId, targetStatus);
 
   return {

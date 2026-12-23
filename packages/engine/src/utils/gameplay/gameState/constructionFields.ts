@@ -9,6 +9,7 @@ import type { IGameUnit, IUnitGameState } from '@/types/gameplay';
 
 export const CONSTRUCTION_FIELDS = [
   'activeProbes',
+  'apolloWeaponIds',
   'armorTypeByLocation',
   'c3Equipment',
   'caseProtection',
@@ -18,6 +19,7 @@ export const CONSTRUCTION_FIELDS = [
   'ecmSuites',
   'gyroType',
   'hasDNICockpitMod',
+  'hasIndustrialStructure',
   'hasIndustrialTSM',
   'hasMASC',
   'hasStealthArmor',

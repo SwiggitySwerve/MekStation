@@ -254,7 +254,28 @@ describe('G1 — Movement Intent Composer single-step forward lateral shift pari
     ).toMatchObject({ valid: true, mpCost: 3 });
   });
 
-  it('agrees with commit for Intact TripodMek, Damaged TripodMek, Biped+MA, ordinary Biped, and vehicle/converting QuadVee', () => {
+  it('refuses the side step to a TripodMek with a lost leg, which leaves it 1 MP', () => {
+    const unit = makeUnit({
+      isTripod: true,
+      destroyedLocations: ['center_leg'],
+      abilities: ['maneuvering_ace'],
+    });
+
+    expect(
+      resolveWaypointClick({
+        intent: INITIAL_MOVEMENT_INTENT_STATE,
+        unit,
+        unitId: unit.id,
+        capability: mekCap(2, 3),
+        grid: clearGrid,
+        budgetContext: budgetCtx(unit, mekCap(2, 3)),
+        clickedHex: NE,
+        routeCache: new Map(),
+      }).kind,
+    ).toBe('ignore');
+  });
+
+  it('agrees with commit for Intact TripodMek, Biped+MA, ordinary Biped, and vehicle/converting QuadVee', () => {
     const cap = mekCap(2, 3);
     const cases: readonly {
       readonly label: string;
@@ -280,18 +301,6 @@ describe('G1 — Movement Intent Composer single-step forward lateral shift pari
         expectedFinalTurn: 0,
         expectedWalkAffordable: true,
         expectedCommitMp: 2,
-      },
-      {
-        label: 'Damaged TripodMek + MA (blocked per MovePath.java:290)',
-        unit: makeUnit({
-          isTripod: true,
-          destroyedLocations: ['center_leg'],
-          abilities: ['maneuvering_ace'],
-        }),
-        capability: cap,
-        expectedFinalTurn: 1,
-        expectedWalkAffordable: false,
-        expectedCommitMp: 3,
       },
       {
         label: 'BipedMek + MA',

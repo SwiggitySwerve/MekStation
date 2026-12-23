@@ -171,6 +171,7 @@ export function UnitsFilters({
                 <Input
                   type="number"
                   placeholder="Min"
+                  aria-label="Minimum BV"
                   value={filters.bvMin}
                   onChange={(e) => onFilterChange('bvMin', e.target.value)}
                   className="text-center text-sm"
@@ -182,6 +183,7 @@ export function UnitsFilters({
                 <Input
                   type="number"
                   placeholder="Max"
+                  aria-label="Maximum BV"
                   value={filters.bvMax}
                   onChange={(e) => onFilterChange('bvMax', e.target.value)}
                   className="text-center text-sm"

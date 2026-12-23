@@ -221,6 +221,10 @@ function deriveSprintMPFromAdjustedWalk(
   }
   const { walkMP } = capability;
   const sprintMP = getSprintMPForCapability(capability);
+  // A destroyed hip holds the sprint at the running MP.
+  if (sprintMP === capability.runMP) {
+    return deriveRunMPFromAdjustedWalk(capability, adjustedWalkMP);
+  }
   if (sprintMP === calculateSprintMP(walkMP)) {
     return calculateSprintMP(adjustedWalkMP);
   }
@@ -339,7 +343,8 @@ export function getHeatAdjustedMovementCapability(
   );
 }
 
-function withWalkMP(
+/** The capability at another walk MP, with run and sprint MP to match. */
+export function withWalkMP(
   capability: IMovementCapability,
   walkMP: number,
 ): IMovementCapability {

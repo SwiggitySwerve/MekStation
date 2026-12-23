@@ -32,7 +32,7 @@ export const PILOT_SKILL_COMBAT_SUPPORT = {
   ),
   'stand-up-piloting': integrated(
     'stand-up-piloting',
-    'runner movement phase and gameSessionPSR resolve stand-up attempts with unit.piloting plus gyro, wound, and PSR modifiers',
+    'runner movement phase and gameSessionPSR resolve stand-up attempts with unit.piloting plus gyro, leg, and PSR modifiers',
     PILOT_SKILL_SOURCE_REFS['stand-up-piloting'],
   ),
   'initiative-skill-modifiers': integrated(
@@ -44,15 +44,5 @@ export const PILOT_SKILL_COMBAT_SUPPORT = {
     'pilot-wound-ranged-penalty',
     'runAttackPhase and declareAttack pass attacker pilotWounds into calculateToHit; calculatePilotWoundModifier applies the ranged attack penalty',
     PILOT_SKILL_SOURCE_REFS['pilot-wound-ranged-penalty'],
-  ),
-  'pending-psr-wound-penalty': integrated(
-    'pending-psr-wound-penalty',
-    'runPSRPhase and gameSessionPSR thread unit.pilotWounds into resolveAllPSRs, whose calculatePSRModifiers adds pilot wound penalties',
-    PILOT_SKILL_SOURCE_REFS['pending-psr-wound-penalty'],
-  ),
-  'stand-up-wound-psr-penalty': integrated(
-    'stand-up-wound-psr-penalty',
-    'runner movement phase and gameSessionPSR include unit.pilotWounds in the stand-up target number',
-    PILOT_SKILL_SOURCE_REFS['stand-up-wound-psr-penalty'],
   ),
 } satisfies Record<string, ICombatFeatureSupportEntry>;

@@ -1,7 +1,6 @@
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 import type { D6Roller } from '@/utils/gameplay/hitLocation';
 
-import { getEngineCriticalHeat } from '@/constants/heat';
 import {
   GameEventType,
   GamePhase,
@@ -12,12 +11,14 @@ import {
   type IHexGrid,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { externalHeatTaken } from '@/utils/gameplay/damage/targetHeat';
 import { calculateEnvironmentalHeatModifier } from '@/utils/gameplay/environmentalModifiers';
 import {
   getGridTerrainHeatEffect,
   legHeatSinkCapacity,
   workingHeatSinkCapacity,
   partialWingHeatCapacity,
+  engineHitHeat,
   stealthArmorHeat,
 } from '@/utils/gameplay/heat';
 import { getHotDogHeatTargetNumberModifier } from '@/utils/gameplay/spaModifiers';
@@ -35,7 +36,6 @@ import {
 } from './heatPhaseCalculations';
 import { emitHeatThresholdEvents } from './heatThresholdEvents';
 import { createD6Roller, createGameEvent } from './utils';
-import { EXTERNAL_HEAT_CAP_PER_TURN } from './weaponAttackPlasmaCannon';
 
 export interface IHeatEmissionContext {
   readonly events: IGameEvent[];
@@ -134,10 +134,7 @@ export function computeHeatAccounting(options: {
     options.declaredMovementHeat ?? computeMovementHeat(unit);
 
   const componentDamage = unit.componentDamage ?? DEFAULT_COMPONENT_DAMAGE;
-  const engineHeat = getEngineCriticalHeat(
-    componentDamage.engineHits,
-    unit.shutdown ?? false,
-  );
+  const engineHeat = engineHitHeat(unit);
   const stealthHeat = stealthArmorHeat(unit);
   const baseDissipation = workingHeatSinkCapacity(
     unit.heatSinks ?? BASE_HEAT_SINKS,
@@ -163,17 +160,9 @@ export function computeHeatAccounting(options: {
   const hotDogTargetNumberModifier = getHotDogHeatTargetNumberModifier(
     unit.abilities ?? [],
   );
-  const pendingExternalHeat = Math.max(0, unit.pendingExternalHeat ?? 0);
-  const previousExternalHeat = Math.max(0, unit.externalHeatThisTurn ?? 0);
-  const remainingExternalHeat = Math.max(
-    0,
-    EXTERNAL_HEAT_CAP_PER_TURN - previousExternalHeat,
-  );
-  const externalHeat = Math.min(pendingExternalHeat, remainingExternalHeat);
-  const externalHeatThisTurn = Math.min(
-    EXTERNAL_HEAT_CAP_PER_TURN,
-    previousExternalHeat + externalHeat,
-  );
+  const externalHeat = externalHeatTaken(unit, environmentHeat);
+  const externalHeatThisTurn =
+    Math.max(0, unit.externalHeatThisTurn ?? 0) + externalHeat;
 
   const dissipation = Math.max(
     0,

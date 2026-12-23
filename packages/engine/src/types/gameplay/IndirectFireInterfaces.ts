@@ -36,7 +36,7 @@ export type IndirectFireBasis = 'los' | 'narc' | 'inarc' | 'semi-guided-tag';
  *
  * @spec openspec/changes/add-indirect-fire-and-spotter-network/specs/weapon-system/spec.md
  */
-export type WeaponFireMode = 'Direct' | 'Indirect';
+export type WeaponFireMode = 'Direct' | 'Indirect' | 'Heat';
 
 /**
  * Result returned by `InteractiveSession.computeIndirectFireContext`.

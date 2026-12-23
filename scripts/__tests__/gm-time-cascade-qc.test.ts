@@ -84,7 +84,7 @@ describe('GM time cascade QC validator', () => {
     expect(result.stdout).toContain('surfaces=1/1');
     expect(result.stdout).toContain('domains=1/1');
     expect(result.stdout).toContain('families=1/1');
-    expect(result.stdout).toContain('processors=6/6');
+    expect(result.stdout).toContain('processors=7/7');
     expect(result.stdout).toContain('roots=12/12');
     expect(result.stdout).toContain('errors=0');
   });
@@ -109,6 +109,7 @@ describe('GM time cascade QC validator', () => {
       'repairProgressProcessor',
       'contractProcessor',
       'dailyCostsProcessor',
+      'financialProcessor',
       'unitMarketProcessor',
       'personnelMarketProcessor',
       'contractMarketProcessor',

@@ -189,7 +189,7 @@ it('applies DFA target clusters, attacker leg damage, and both PSRs', () => {
   expect(resolvedPayload(events)).toMatchObject({
     attackType: 'dfa',
     roll: 8,
-    toHitNumber: 5,
+    toHitNumber: 8,
     hit: true,
     // 65 t: ceil(65 / 10.0 * 3.0) = 20 (DfaAttackAction.java:92-93).
     damage: 20,
@@ -239,8 +239,8 @@ it('applies source-backed DFA Battle Armor target-class to-hit modifier', () => 
   expect(resolvedPayload(events)).toMatchObject({
     attackType: 'dfa',
     roll: 8,
-    toHitNumber: 6,
-    hit: true,
+    toHitNumber: 9,
+    hit: false,
   });
 });
 
@@ -259,8 +259,8 @@ it('applies source-backed DFA piloting skill differential modifier', () => {
   expect(resolvedPayload(events)).toMatchObject({
     attackType: 'dfa',
     roll: 8,
-    toHitNumber: 7,
-    hit: true,
+    toHitNumber: 10,
+    hit: false,
   });
 });
 

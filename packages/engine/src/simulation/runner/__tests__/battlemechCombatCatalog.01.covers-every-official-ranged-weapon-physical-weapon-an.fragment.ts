@@ -4,6 +4,7 @@ import {
   javaCatalogAdditionById,
   javaAdditionRunnerDamage,
 } from '@/__tests__/helpers/equipmentJavaAdditions.test-helpers';
+import { isAMSMount } from '@/utils/gameplay/amsEligibility';
 
 import type {
   AmmoCompatibilityGapClass,
@@ -448,9 +449,16 @@ it('does not let AI unit conversion hide missing hydration with fallback weapons
   });
   const syntheticFallback = toAIUnitState(unit, []).weapons[0];
 
-  expect(toCatalogAIUnitState(unit, hydrated).weapons).toEqual(hydrated);
-  expect(toCatalogAIUnitState(unit, hydrated).weapons).toHaveLength(
-    rangedWeaponItems.length,
+  // Anti-missile systems only shoot down missiles, so the AI never aims them.
+  const antiMissile = hydrated.filter(({ id, name }) => isAMSMount(id, name));
+  expect(antiMissile.map(({ name }) => name).sort()).toEqual([
+    'Anti-Missile System',
+    'Anti-Missile System (Clan)',
+    'Laser Anti-Missile System',
+    'Laser Anti-Missile System (Clan)',
+  ]);
+  expect(toCatalogAIUnitState(unit, hydrated).weapons).toEqual(
+    hydrated.filter((weapon) => !antiMissile.includes(weapon)),
   );
   expect(() => toCatalogAIUnitState(unit, [])).toThrow(
     'refusing synthetic Medium Laser fallback',

@@ -47,7 +47,9 @@ import {
   indirectWithDirectLosBlockedReason,
   isIndirectFireCapable,
 } from './indirectFire';
+import { isMultiMissileLauncher } from './mmlRounds';
 import { nativeDamageTargetBlockedReason } from './nativeDamageTarget';
+import { sensorsDestroyedReason } from './sensorDamage';
 import { getUnitLifecycle, getUnitOperability } from './unitOperability';
 
 export {
@@ -507,6 +509,8 @@ export function evaluateAttackDeclaration(input: {
   if (!operability.canAttack) {
     return invalidTargetFailure(operability.details!, input.weaponIds[0]);
   }
+  const blind = sensorsDestroyedReason(input.attackerUnit);
+  if (blind) return invalidTargetFailure(blind, input.weaponIds[0]);
   const targetOnField = checkTargetOnField(input.targetId, input.targetUnit);
   if (!targetOnField.onField) {
     return invalidTargetFailure(targetOnField.details!, input.weaponIds[0]);
@@ -630,13 +634,20 @@ export function indirectTrajectoryBlockedReason(
   );
 }
 
+/**
+ * Whether a shot in this mode may go without a direct line. An MML must be told
+ * to: unasked, it has short-range missiles loaded (mmlRounds.ts).
+ */
 export function canWeaponFireIndirectly(
   weaponId: string,
   requestedMode?: WeaponFireMode,
   weaponName?: string,
 ): boolean {
   return (
-    isIndirectFireCapable(weaponId, weaponName) && requestedMode !== 'Direct'
+    isIndirectFireCapable(weaponId, weaponName) &&
+    requestedMode !== 'Direct' &&
+    (requestedMode === 'Indirect' ||
+      !isMultiMissileLauncher(weaponId, weaponName))
   );
 }
 

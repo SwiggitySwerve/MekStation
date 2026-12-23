@@ -207,9 +207,9 @@ describe('BattleMech physical combat behavior validation lane', () => {
       physicalContext({
         hexesMoved: 5,
         attackerRanThisTurn: true,
-        attackerMovementModifier: 1,
-        targetMovementModifier: 2,
       }),
+      { movementThisTurn: MovementType.Run },
+      { movementThisTurn: MovementType.Run, hexesMovedThisTurn: 5 },
     );
 
     const resolved = resolveAllPhysicalAttacks(
@@ -220,8 +220,6 @@ describe('BattleMech physical combat behavior validation lane', () => {
           physicalContext({
             hexesMoved: 5,
             attackerRanThisTurn: true,
-            attackerMovementModifier: 1,
-            targetMovementModifier: 2,
           }),
         ],
       ]),
@@ -233,7 +231,7 @@ describe('BattleMech physical combat behavior validation lane', () => {
     );
     const payload = event?.payload as IPhysicalAttackResolvedPayload;
 
-    expect(payload.toHitNumber).toBe(8);
+    expect(payload.toHitNumber).toBe(9);
     expect(payload.roll).toBe(7);
     expect(payload.hit).toBe(false);
     expect(
@@ -302,7 +300,7 @@ describe('BattleMech physical combat behavior validation lane', () => {
 
     expect(payload).toMatchObject({
       attackType: 'dfa',
-      toHitNumber: 6,
+      toHitNumber: 9,
     });
   });
 
@@ -328,7 +326,7 @@ describe('BattleMech physical combat behavior validation lane', () => {
 
     expect(payload).toMatchObject({
       attackType: 'dfa',
-      toHitNumber: 7,
+      toHitNumber: 10,
     });
   });
 });

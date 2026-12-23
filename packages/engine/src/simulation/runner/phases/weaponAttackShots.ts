@@ -10,6 +10,9 @@ import {
   RangeBracket,
 } from '@/types/gameplay';
 import { findAvailableAmmoBin } from '@/utils/gameplay/ammoTracking';
+import { plasmaDamageGroups } from '@/utils/gameplay/damage/plasmaCannon';
+import { damageAtRange } from '@/utils/gameplay/damage/rangeDamage';
+import { shotMode } from '@/utils/gameplay/damage/targetHeat';
 import { mergeHitGroupEvents } from '@/utils/gameplay/hitGroups';
 import { missileShotContext } from '@/utils/gameplay/missileGuidance';
 import { hasSPA } from '@/utils/gameplay/spaModifiers';
@@ -161,7 +164,11 @@ export function runWeaponAttackShots(options: {
 
   // One attack roll covers every shot (UltraWeaponHandler.java:92-111).
   const attackRoll = d6Roller() + d6Roller();
-  const shotWeapon = singleShotWeapon(baseWeapon, selectedMode);
+  const oneShot = singleShotWeapon(baseWeapon, selectedMode);
+  const shotWeapon = {
+    ...oneShot,
+    damage: damageAtRange(baseWeapon.name, oneShot.damage, distance),
+  };
   const shotsFired = shotsFiredThisAttack(
     attackerBefore,
     baseWeapon,
@@ -204,6 +211,12 @@ export function runWeaponAttackShots(options: {
     targetManifest !== targetBefore.criticalSlotManifest
       ? { ...targetBefore, criticalSlotManifest: targetManifest }
       : targetBefore;
+  const bin = findAvailableAmmoBin(
+    attackerBefore.ammoState ?? {},
+    ammoWeaponType,
+    baseWeapon.id,
+  );
+  const mode = shotMode(baseWeapon, declaredWeaponModes?.[weaponId], bin);
   const clusterContext = {
     ...missileShotContext(
       currentState,
@@ -212,11 +225,7 @@ export function runWeaponAttackShots(options: {
       attackRoll,
       declaredAttack.toHitNumber,
     ),
-    ammoBinId: findAvailableAmmoBin(
-      attackerBefore.ammoState ?? {},
-      ammoWeaponType,
-      baseWeapon.id,
-    )?.binId,
+    ammoBinId: bin?.binId,
     isIndirectFire:
       indirectFireResolution?.permitted === true &&
       indirectFireResolution.isIndirect,
@@ -253,7 +262,11 @@ export function runWeaponAttackShots(options: {
   // A burst puts each hit on its own location and spends a round for each. A
   // cluster shot spends one round and splits into groups. No weapon does both.
   const isBurst = shotsFired > 1;
-  const { damageGroups = [resolvedShot.weapon.damage] } = resolvedShot;
+  const {
+    damageGroups = plasmaDamageGroups(shotWeapon, targetBefore, d6Roller) ?? [
+      resolvedShot.weapon.damage,
+    ],
+  } = resolvedShot;
   const hitDamages = isBurst
     ? Array.from(
         {
@@ -295,6 +308,7 @@ export function runWeaponAttackShots(options: {
       ammoWeaponType,
       ammoSpent: !isBurst && !isFirstHit,
       projectileCount: isBurst ? 1 : resolvedShot.projectileCount,
+      mode,
       attackRoll,
       toHitNumber: declaredAttack.toHitNumber,
       firingArc,

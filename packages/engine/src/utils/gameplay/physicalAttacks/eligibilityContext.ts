@@ -27,10 +27,6 @@ export interface IEligibilityContext {
   readonly attackerUsedMechanicalJumpBooster?: boolean;
   /** Attacker jump MP for DFA reach against airborne VTOL/WIGE targets. */
   readonly attackerJumpMP?: number;
-  /** Target movement modifier (TMM). */
-  readonly targetMovementModifier?: number;
-  /** Attacker movement modifier (used by charge to-hit). */
-  readonly attackerMovementModifier?: number;
   readonly attackerUnitType?: IPhysicalAttackInput['attackerUnitType'];
   readonly attackerMovementMode?: IPhysicalAttackInput['attackerMovementMode'];
   readonly attackerConversionMode?: IPhysicalAttackInput['attackerConversionMode'];

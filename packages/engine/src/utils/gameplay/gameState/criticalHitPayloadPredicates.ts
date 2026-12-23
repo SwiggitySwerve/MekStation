@@ -52,6 +52,9 @@ export function artemisFcsKindForComponent(
   ) {
     return 'prototype_artemis_iv';
   }
+  if (normalized.includes('apollo')) {
+    return 'apollo';
+  }
   if (normalized.includes('artemisv')) {
     return 'artemis_v';
   }

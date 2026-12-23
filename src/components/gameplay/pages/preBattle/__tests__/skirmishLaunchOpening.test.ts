@@ -1,8 +1,8 @@
 /**
  * The real skirmish launch and its scaffold record one battle opening:
  * the seed SeededRandom actually uses, the launched grid's terrain, the
- * encounter's configured scenario flags, the original victory conditions
- * and the standalone defaults.
+ * encounter's configured scenario flags and victory conditions, and the
+ * standalone defaults.
  *
  * @spec openspec/specs/game-session-management/spec.md
  */
@@ -148,9 +148,15 @@ async function attemptLaunch(options: {
   readonly seedOverride?: number;
   readonly minefields?: ISkirmishLaunchConfig['minefields'];
   readonly optionalRules?: readonly string[];
+  readonly victoryConditions?: IEncounter['victoryConditions'];
 }) {
   mockScaffolds.length = 0;
-  const encounter = makeEncounter(options.optionalRules ?? []);
+  const encounter: IEncounter = {
+    ...makeEncounter(options.optionalRules ?? []),
+    ...(options.victoryConditions && {
+      victoryConditions: options.victoryConditions,
+    }),
+  };
   const setInteractiveSession = jest.fn<void, [InteractiveSession]>();
   const showToast = jest.fn();
   const push = jest.fn().mockResolvedValue(true);
@@ -176,6 +182,7 @@ async function launch(options: {
   readonly seedOverride?: number;
   readonly minefields?: ISkirmishLaunchConfig['minefields'];
   readonly optionalRules?: readonly string[];
+  readonly victoryConditions?: IEncounter['victoryConditions'];
 }): Promise<{ live: IGameSession; scaffold: IGameSession }> {
   const { setInteractiveSession, showToast } = await attemptLaunch(options);
   expect(showToast).not.toHaveBeenCalledWith(
@@ -281,12 +288,25 @@ describe('skirmish launch opening', () => {
     expect(scaffold.config.optionalRules).toEqual([]);
   });
 
-  it('keeps the original victory conditions and turn limit on both openings', async () => {
+  it('plays 30 turns when the encounter sets no turn limit', async () => {
     const { live, scaffold } = await launch({ seedOverride: 5 });
-    expect(live.config.victoryConditions).toEqual(['elimination']);
-    expect(scaffold.config.victoryConditions).toEqual(['elimination']);
     expect(live.config.turnLimit).toBe(30);
     expect(scaffold.config.turnLimit).toBe(30);
+  });
+
+  it('launches with the encounter’s victory condition and turn limit', async () => {
+    const { live, scaffold } = await launch({
+      seedOverride: 5,
+      victoryConditions: [
+        { type: VictoryConditionType.Cripple, threshold: 50 },
+        { type: VictoryConditionType.TurnLimit, turnLimit: 15 },
+      ],
+    });
+    expect(live.config.turnLimit).toBe(15);
+    expect(live.currentState.crippleVictory?.threshold).toBe(50);
+    expect(scaffold.config.victoryConditions).toEqual(
+      live.config.victoryConditions,
+    );
   });
 
   it('records the same producer version and defaults on both openings', async () => {

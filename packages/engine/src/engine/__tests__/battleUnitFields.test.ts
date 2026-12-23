@@ -73,6 +73,9 @@ const SOURCE = {
   heatSinks: { unit: ATLAS },
   heatSinkType: { unit: ATLAS },
   hasTSM: { unit: `${MEKS}/3-succession-wars/standard/Raven RVN-3X` },
+  hasIndustrialStructure: {
+    unit: `${MEKS}/1-age-of-war/advanced/Peacekeeper PK-6 SecurityMech`,
+  },
   hasIndustrialTSM: {
     unit: `${MEKS}/4-clan-invasion/advanced/Carbine CON-8 ConstructionMech`,
   },
@@ -107,6 +110,7 @@ const SOURCE = {
   },
   caseProtection: { unit: `${MEKS}/1-age-of-war/advanced/Guillotine GLT-3N` },
   weaponLocationById: { unit: ATLAS },
+  apolloWeaponIds: { unit: `${MEKS}/5-civil-war/standard/Akuma AKU-2XC` },
   // False says the unit was checked and has no such cockpit.
   hasDNICockpitMod: { unit: ATLAS },
   unitQuirks: { unit: `${MEKS}/1-age-of-war/advanced/Galahad GLH-1D` },

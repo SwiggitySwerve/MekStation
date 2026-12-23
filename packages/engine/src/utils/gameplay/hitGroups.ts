@@ -21,12 +21,17 @@ export function mergeHitGroupEvents(
     (event) => event.payload as IAttackResolvedPayload,
   );
   const landed = groups.filter((group) => group.hit);
+  const targetHeat = groups.reduce(
+    (sum, group) => sum + (group.targetHeat ?? 0),
+    0,
+  );
   const payload: IAttackResolvedPayload = {
     ...(landed[0] ?? groups[0]),
     heat: groups[0].heat,
     ...(landed.length > 0
       ? { damage: landed.reduce((sum, group) => sum + (group.damage ?? 0), 0) }
       : {}),
+    ...(targetHeat > 0 ? { targetHeat } : {}),
     // A group without a location was stopped by cover.
     hitGroups: groups.map((group) => ({
       damage: group.damage ?? 0,

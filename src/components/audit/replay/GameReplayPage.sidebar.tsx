@@ -15,6 +15,7 @@ import { ReplayBattleRules } from './GameReplayPage.header';
 import styles from './GameReplayPage.module.css';
 import { ReplayCurrentEvent } from './ReplayCurrentEvent';
 import { ReplayEventList } from './ReplayEventList';
+import { SaveReplayButton } from './SaveReplayButton';
 
 interface IReplayDetailsProps {
   readonly compact: boolean;
@@ -24,6 +25,7 @@ interface IReplayDetailsProps {
 }
 
 interface ReplaySidebarProps {
+  readonly gameId: string;
   readonly activeTab: ReplayViewTab;
   readonly events: readonly IGameEvent[];
   readonly currentLine: IReplayEventLine | null;
@@ -79,6 +81,7 @@ export function ReplaySidebar({
 }
 
 function ReplayDetails({
+  gameId,
   battleRules,
   activeTab,
   events,
@@ -114,6 +117,11 @@ function ReplayDetails({
           minTurn={uploadSummary.minTurn}
           maxTurn={uploadSummary.maxTurn}
         />
+        {events.length > 0 && (
+          <div className="mt-2">
+            <SaveReplayButton gameId={gameId} events={events} />
+          </div>
+        )}
       </div>
       <ReplayTabs activeTab={activeTab} onTabChange={onTabChange} />
       <div className="shrink-0 p-2 lg:p-3">

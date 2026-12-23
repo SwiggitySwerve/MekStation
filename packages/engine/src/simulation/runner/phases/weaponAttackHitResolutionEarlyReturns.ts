@@ -29,10 +29,6 @@ import {
   consumeWeaponAmmo,
   emitCoveredLegMiss,
 } from './weaponAttackHitResolution.helpers';
-import {
-  applyPlasmaCannonTargetHeat,
-  isPlasmaCannonWeapon,
-} from './weaponAttackPlasmaCannon';
 
 type WeaponHitFiringArc = 'front' | 'left' | 'right' | 'rear';
 
@@ -144,15 +140,6 @@ export function resolveWeaponHitEarlyReturn(
     return {
       resolved: true,
       currentState: markerResult,
-      isINarcExplosiveAmmo,
-    };
-  }
-
-  const plasmaResult = resolvePlasmaCannonHit(options);
-  if (plasmaResult !== undefined) {
-    return {
-      resolved: true,
-      currentState: plasmaResult,
       isINarcExplosiveAmmo,
     };
   }
@@ -358,31 +345,6 @@ function emitMarkerHit(
     projectileCount: options.projectileCount,
     firingArc: options.firingArc,
   });
-}
-
-function resolvePlasmaCannonHit(
-  options: IResolveWeaponHitEarlyOptions,
-): IGameState | undefined {
-  if (!isPlasmaCannonWeapon(options.weapon)) return undefined;
-
-  const currentState = applyPlasmaCannonTargetHeat({
-    currentState: options.currentState,
-    events: options.events,
-    gameId: options.gameId,
-    attackerId: options.unitId,
-    targetId: options.targetId,
-    weaponId: options.weaponId,
-    weapon: options.weapon,
-    projectileCount: options.projectileCount,
-    attackRoll: options.attackRoll,
-    toHitNumber: options.toHitNumber,
-    location: options.location,
-    firingArc: options.firingArc,
-    d6Roller: options.d6Roller,
-    optionalRules: options.optionalRules,
-  });
-
-  return consumeHitAmmo(options, currentState);
 }
 
 function consumeHitAmmo(

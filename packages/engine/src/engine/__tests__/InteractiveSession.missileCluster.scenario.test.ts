@@ -234,10 +234,9 @@ describe('committed missile attacks use the cluster table', () => {
       name: 'MRM 20',
       id: 'mrm-20',
       distance: 3,
-      // MegaMek 48fcb2f64, CoreRulesWeapons.java:122-127 and
-      // MissileWeaponHandler.java:196-200. Without Apollo, subtract one
-      // from the roll, keeping the first column for a natural two.
-      hits: [RACK_20_HITS[0], ...RACK_20_HITS.slice(0, -1)],
+      // Total Warfare changes the roll only for an Apollo system
+      // (MegaMek 48fcb2f64, TWRulesWeapons.java:103-126).
+      hits: RACK_20_HITS,
       perMissile: 1,
       group: 5,
     },

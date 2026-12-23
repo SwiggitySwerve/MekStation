@@ -6,6 +6,7 @@ import type {
   IHexGrid,
   IHex,
   IToHitModifierDetail,
+  IUnitGameState,
   IUnitToken,
   IWeaponStatus,
 } from '@/types/gameplay';
@@ -23,6 +24,7 @@ import {
   hullDownVehicleFrontWeaponBlockedReason,
 } from './hullDownRestrictions';
 import { nativeDamageTargetBlockedReason } from './nativeDamageTarget';
+import { sensorsDestroyedReason } from './sensorDamage';
 import { getTargetCoverInfo, resolveTargetCoverOptions } from './terrainCover';
 import { applyTargetCoverDefenseToCoverInfo } from './toHit/targetCoverDefense';
 import {
@@ -147,6 +149,17 @@ function obscuredTargetIds(
     .map((contact) => contact.unitId);
 }
 
+/** What stops every weapon: the shooter is blind or the target takes no hit. */
+function shotBlockedReason(
+  attacker: IGameState['units'][string] | undefined,
+  target: IGameState['units'][string] | undefined,
+): string | undefined {
+  return (
+    (attacker && sensorsDestroyedReason(attacker)) ??
+    nativeDamageTargetBlockedReason(target)
+  );
+}
+
 export function createWeaponRuleBlocker({
   attackerUnit,
   projectedTargetUnit,
@@ -158,7 +171,7 @@ export function createWeaponRuleBlocker({
   readonly directLos?: boolean;
   readonly attackerIsRepresentedVehicle: boolean;
 }): (weapon: IWeaponStatus) => string | undefined {
-  const unavailable = nativeDamageTargetBlockedReason(projectedTargetUnit);
+  const unavailable = shotBlockedReason(attackerUnit, projectedTargetUnit);
   return (weapon) =>
     unavailable ??
     hullDownLegWeaponBlockedReason(attackerUnit?.hullDown, weapon) ??
@@ -196,7 +209,7 @@ export function deriveWeaponEnvironmentInvalidState({
   readonly directLos?: boolean;
   readonly attackerIsRepresentedVehicle: boolean;
 }): IAttackInvalidState | undefined {
-  const unavailable = nativeDamageTargetBlockedReason(projectedTargetUnit);
+  const unavailable = shotBlockedReason(attackerUnit, projectedTargetUnit);
   if (unavailable) return { reason: 'InvalidTarget', details: unavailable };
   return (
     waterAttackInvalidState({
@@ -300,12 +313,16 @@ function trajectoryInvalidState(
 }
 
 export function deriveAvailableWeaponState({
+  distance,
+  target,
   grid,
   attackerPosition,
   targetPosition,
   weapons,
   weaponRuleBlockedReason,
 }: {
+  readonly distance?: number;
+  readonly target?: IUnitGameState;
   readonly grid: IHexGrid;
   readonly attackerPosition: IHexCoordinate;
   readonly targetPosition: IHexCoordinate;
@@ -323,13 +340,17 @@ export function deriveAvailableWeaponState({
         weapon,
       }) && !weaponRuleBlockedReason(weapon),
   );
-  return availableWeaponStateFor(availableWeapons);
+  return availableWeaponStateFor(availableWeapons, distance, target);
 }
 
 export function availableWeaponStateFor(
   availableWeapons: readonly IWeaponStatus[],
+  distance?: number,
+  target?: IUnitGameState,
 ): AvailableWeaponState {
-  const availableWeaponImpacts = availableWeapons.map(weaponImpactForStatus);
+  const availableWeaponImpacts = availableWeapons.map((weapon) =>
+    weaponImpactForStatus(weapon, distance, target),
+  );
 
   return {
     availableWeapons,

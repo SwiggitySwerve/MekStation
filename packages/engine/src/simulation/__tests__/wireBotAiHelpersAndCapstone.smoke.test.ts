@@ -182,7 +182,7 @@ describe('wire-bot-ai-helpers-and-capstone — smoke test', () => {
     it('drops the lowest-efficiency weapon when projected heat exceeds threshold', () => {
       const random = new SeededRandom(1);
       const bot = new BotPlayer(random);
-      // Attacker already at heat 6; adding all weapons would push past 13.
+      // At heat 12 the 14 heat of all weapons would leave 16 after ten sinks.
       // PPC (10/10=1.0) is least efficient → should be dropped.
       const attacker = makeAIUnit(
         'attacker',
@@ -192,7 +192,7 @@ describe('wire-bot-ai-helpers-and-capstone — smoke test', () => {
           makeWeapon('mlaser', 5, 3, 9),
           makeWeapon('sl', 3, 1, 9),
         ],
-        { heat: 6 },
+        { heat: 12 },
       );
       const target = makeAIUnit('target', { q: 0, r: 1 }, [
         makeWeapon('w', 5, 3, 9),

@@ -117,6 +117,8 @@ export function selectPhysicalAttack(options: {
     IMovementCapability
   >;
   readonly optionalRules?: readonly string[];
+  /** The number a selected attack needs to hit, null when it is refused. */
+  readonly toHitFor?: (selection: PhysicalAttackSelection) => number | null;
 }): PhysicalAttackSelection | undefined {
   const componentDamage =
     options.unit.componentDamage ?? DEFAULT_COMPONENT_DAMAGE;
@@ -205,13 +207,30 @@ function botPhysicalAttackSelection(options: {
   readonly componentDamage: PhysicalAttackComponentDamage;
   readonly weaponUsage: PhysicalAttackWeaponUsage;
   readonly movement: PhysicalAttackMovementContext;
+  readonly toHitFor?: (selection: PhysicalAttackSelection) => number | null;
 }): PhysicalAttackSelection | undefined {
+  const { componentDamage, movement, toHitFor, weaponUsage } = options;
   const declaration = options.botPlayer.playPhysicalAttackPhase(
     toAIUnitState(options.unit),
     options.enemies.map((enemy) => toAIUnitState(enemy)),
     {
-      attackerTonnage: DEFAULT_TONNAGE,
+      attackerTonnage: options.unit.tonnage ?? DEFAULT_TONNAGE,
       pilotingSkill: options.unit.piloting ?? DEFAULT_PILOTING,
+      ...(toHitFor && {
+        toHitFor: (targetId, { attackType, limb }) => {
+          const target = options.enemies.find(({ id }) => id === targetId);
+          if (!target) return null;
+          return toHitFor({
+            attackType,
+            target,
+            declaredLimb: limb,
+            declaredTwoHandedZweihander: false,
+            componentDamage,
+            weaponUsage,
+            movement,
+          });
+        },
+      }),
     },
   );
   if (!declaration) return undefined;
@@ -229,9 +248,9 @@ function botPhysicalAttackSelection(options: {
       declaration.payload.twoHandedZweihander === true,
     selectedINarcPod: physicalDeclarationSelectedINarcPod(declaration.payload),
     blockerStepOutDecision: declaration.payload.blockerStepOutDecision,
-    componentDamage: options.componentDamage,
-    weaponUsage: options.weaponUsage,
-    movement: options.movement,
+    componentDamage,
+    weaponUsage,
+    movement,
   };
 }
 
@@ -253,7 +272,7 @@ function automaticPhysicalAttackSelection(options: {
     target,
   );
   const attackType = chooseBestPhysicalAttack(
-    DEFAULT_TONNAGE,
+    options.unit.tonnage ?? DEFAULT_TONNAGE,
     options.unit.piloting ?? DEFAULT_PILOTING,
     options.componentDamage,
     {

@@ -16,7 +16,7 @@ import { BattleRulesSummary } from '@/components/gameplay/campaignRules/BattleRu
 import { MvpDisplay } from '@/components/gameplay/MvpDisplay';
 import { Button } from '@/components/ui/Button';
 import { GameStatus } from '@/types/gameplay';
-import { victoryReasonLabel } from '@/utils/gameplay/postBattleReport';
+import { battleEndLabel } from '@/utils/gameplay/postBattleReport';
 import { scrollArrivalToTop } from '@/utils/scrollParent';
 
 import { unitNames } from '../soloUnitDisplay';
@@ -143,8 +143,8 @@ export function SoloBattleReview({
           <div>
             <dt className="text-text-theme-secondary text-xs">Reason</dt>
             <dd className="text-text-theme-primary text-sm font-medium">
-              {victoryReasonLabel(
-                report.reason,
+              {battleEndLabel(
+                report,
                 outcome === 'defeat' ? 'loser' : 'winner',
               )}
             </dd>

@@ -75,6 +75,7 @@ export function applyRunnerHeatPilotDamage(
       edgePointsRemaining: unit.edgePointsRemaining,
       turn,
       unitId,
+      pilotConscious: unit.pilotConscious,
     },
   );
   const pilotConscious =
@@ -96,7 +97,7 @@ export function applyRunnerHeatPilotDamage(
           wounds: pilotHeatDamage,
           totalWounds: pilotWounds,
           source: 'heat' as const,
-          consciousnessCheckRequired: true,
+          consciousnessCheckRequired: unit.pilotConscious,
           consciousnessCheckPassed: pilotConscious,
           edgeReroll: consciousnessCheck.edgeReroll,
           edgeSuperseded: consciousnessCheck.edgeSuperseded,

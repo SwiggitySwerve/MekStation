@@ -271,7 +271,7 @@ describe('S3: tripod PSR bonus (-1 while no leg is bad)', () => {
     expect(result.targetNumber).toBe(4);
   });
 
-  it('drops the bonus once any leg, including the center leg, is destroyed', () => {
+  it('turns the bonus into +5 once any leg, including the center leg, is destroyed', () => {
     for (const leg of ['center_leg', 'left_leg', 'right_leg']) {
       const result = resolveAllPSRs({
         pilotingSkill: 5,
@@ -282,7 +282,7 @@ describe('S3: tripod PSR bonus (-1 while no leg is bad)', () => {
         isTripodMek: true,
         destroyedLocations: [leg],
       });
-      expect(result.results[0].targetNumber).toBe(5);
+      expect(result.results[0].targetNumber).toBe(10);
     }
   });
 
@@ -586,7 +586,7 @@ describe('Round 2: interactive self-damage clusters build on each other', () => 
 describe('Round 2: the tripod PSR bonus reaches both PSR batches', () => {
   const psr = createDamagePSR('tripod');
 
-  it('runner batch (resolveRunnerPSRs) applies -1 with every leg intact and drops it once a leg is destroyed', () => {
+  it('runner batch (resolveRunnerPSRs) applies -1 with every leg intact and +5 once a leg is destroyed', () => {
     const batch = (unit: IUnitGameState) =>
       resolveRunnerPSRs({
         unit,
@@ -598,10 +598,10 @@ describe('Round 2: the tripod PSR bonus reaches both PSR batches', () => {
     expect(batch(runnerTripod())).toBe(4);
     expect(
       batch({ ...runnerTripod(), destroyedLocations: ['center_leg'] }),
-    ).toBe(5);
+    ).toBe(10);
   });
 
-  it('interactive batch (resolvePendingPSRs) applies -1 with every leg intact and drops it once a leg is destroyed', () => {
+  it('interactive batch (resolvePendingPSRs) applies -1 with every leg intact and +5 once a leg is destroyed', () => {
     const boxcars = () => ({
       dice: [6, 6],
       total: 12,
@@ -658,6 +658,6 @@ describe('Round 2: the tripod PSR bonus reaches both PSR batches', () => {
     expect(legless.currentState.units.attacker.destroyedLocations).toContain(
       'center_leg',
     );
-    expect(resolvedTargetNumber(legless)).toEqual([5]);
+    expect(resolvedTargetNumber(legless)).toEqual([10]);
   });
 });

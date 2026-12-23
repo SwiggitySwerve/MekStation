@@ -2,7 +2,10 @@ import React from 'react';
 
 import type { WeaponFireMode } from '@/types/gameplay';
 
-import { isIndirectFireCapable } from '@/utils/gameplay/indirectFire';
+import {
+  fireModeLabel,
+  weaponFireModes,
+} from '@/utils/gameplay/weaponAttackBuilder';
 
 export interface WeaponModeControlProps {
   readonly weaponId: string;
@@ -27,7 +30,11 @@ export function WeaponModeControl({
   mode,
   onModeChange,
 }: WeaponModeControlProps): React.ReactElement {
-  const indirectEligible = isIndirectFireCapable(weaponId, weaponName);
+  const offered = weaponFireModes(weaponId, weaponName);
+  const indirectEligible = offered.includes('Indirect');
+  const modes: readonly WeaponFireMode[] = offered.length
+    ? offered
+    : ['Direct', 'Indirect'];
 
   return (
     <div
@@ -38,29 +45,21 @@ export function WeaponModeControl({
       data-fire-mode={mode}
       data-indirect-eligible={indirectEligible}
     >
-      <button
-        type="button"
-        aria-pressed={mode === 'Direct'}
-        className={`min-h-[28px] px-2 font-semibold ${modeButtonClasses(
-          mode === 'Direct',
-        )}`}
-        data-testid={`weapon-mode-direct-${weaponId}`}
-        onClick={() => onModeChange('Direct')}
-      >
-        Direct
-      </button>
-      <button
-        type="button"
-        aria-pressed={mode === 'Indirect'}
-        className={`min-h-[28px] border-l px-2 font-semibold ${modeButtonClasses(
-          mode === 'Indirect',
-          indirectEligible,
-        )}`}
-        data-testid={`weapon-mode-indirect-${weaponId}`}
-        onClick={() => onModeChange('Indirect')}
-      >
-        Indirect
-      </button>
+      {modes.map((option, index) => (
+        <button
+          key={option}
+          type="button"
+          aria-pressed={mode === option}
+          className={`min-h-[28px] px-2 font-semibold ${index > 0 ? 'border-l ' : ''}${modeButtonClasses(
+            mode === option,
+            option !== 'Indirect' || indirectEligible,
+          )}`}
+          data-testid={`weapon-mode-${option.toLowerCase()}-${weaponId}`}
+          onClick={() => onModeChange(option)}
+        >
+          {fireModeLabel(option, weaponId, weaponName)}
+        </button>
+      ))}
     </div>
   );
 }

@@ -13,6 +13,7 @@ import type {
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
+import { fireModeLabel } from '@/utils/gameplay/weaponAttackBuilder';
 
 import type { ILedgerModel } from './AttackIntentComposer.model';
 import type {
@@ -139,6 +140,10 @@ export function CompactShooting(
   const selectedId =
     shooting?.weaponId ?? localMount ?? waiting.at(-1) ?? last?.weaponId;
   const selected = rows.find((r) => r.weaponId === selectedId) ?? rows[0];
+  const alternateMode = selected?.fireModes.find((mode) => mode !== 'Direct');
+  const modeLabel =
+    selected &&
+    fireModeLabel(selected.mode, selected.weaponId, selected.weaponName);
 
   const status = context.weapons.find((w) => w.id === selected?.weaponId);
   const quad = unit.isQuad ?? false;
@@ -208,20 +213,20 @@ export function CompactShooting(
         onSetTwist={onSetTwist}
       />
       <div className={styles.queue} data-map-fit-inset>
-        {selected?.supportsIndirectMode && selected.assignedTargetId && (
+        {selected && alternateMode && selected.assignedTargetId && (
           <button
             type="button"
             data-testid={'weapon-mode-' + selected.weaponId}
-            aria-label={selected.weaponName + ' fire mode · ' + selected.mode}
-            aria-pressed={selected.mode === 'Indirect'}
+            aria-label={selected.weaponName + ' fire mode · ' + modeLabel}
+            aria-pressed={selected.mode === alternateMode}
             onClick={() =>
               onMode(
                 selected.weaponId,
-                selected.mode === 'Direct' ? 'Indirect' : 'Direct',
+                selected.mode === 'Direct' ? alternateMode : 'Direct',
               )
             }
           >
-            {selected.mode}
+            {modeLabel}
           </button>
         )}
         {next && upcoming && (

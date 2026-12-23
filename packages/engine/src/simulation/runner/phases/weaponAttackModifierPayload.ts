@@ -20,7 +20,6 @@ import {
 export function buildWeaponAttackModifierPayload(options: {
   readonly toHitCalc: ReturnType<typeof calculateToHit>;
   readonly indirectFirePenalty: number;
-  readonly modeToHitModifier: IToHitModifier | null;
   readonly iNarcHomingModifier: IToHitModifier | null;
   readonly iNarcHaywireModifier: IToHitModifier | null;
   readonly grid: IHexGrid | undefined;
@@ -42,7 +41,6 @@ export function buildWeaponAttackModifierPayload(options: {
     iNarcHomingModifier,
     indirectFirePenalty,
     lineOfSight,
-    modeToHitModifier,
     target,
     targetPosition,
     toHitCalc,
@@ -60,14 +58,10 @@ export function buildWeaponAttackModifierPayload(options: {
           },
         ]
       : baseModifiers;
-  const modeAdjustedModifiers =
-    modeToHitModifier !== null
-      ? [...declaredModifiers, modeToHitModifier]
-      : declaredModifiers;
   const guidanceAdjustedModifiers =
     iNarcHomingModifier !== null
-      ? [...modeAdjustedModifiers, iNarcHomingModifier]
-      : modeAdjustedModifiers;
+      ? [...declaredModifiers, iNarcHomingModifier]
+      : declaredModifiers;
   const iNarcAdjustedModifiers =
     iNarcHaywireModifier !== null
       ? [...guidanceAdjustedModifiers, iNarcHaywireModifier]

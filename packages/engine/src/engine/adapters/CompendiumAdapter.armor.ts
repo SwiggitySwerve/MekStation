@@ -2,6 +2,7 @@ import type { IUnitGameState } from '@/types/gameplay/GameSessionInterfaces';
 
 import { CATALOG_TO_RUNNER_LOC } from '@/simulation/runner/UnitHydrationLocations';
 import { specialArmorFor } from '@/utils/gameplay/damage/specialArmor';
+import { heatArmorFor } from '@/utils/gameplay/damage/targetHeat';
 
 function toLowerLocation(upperKey: string): string {
   return (
@@ -33,13 +34,16 @@ export function extractArmor(
 }
 
 /**
- * The armor types a new battle records: only a unit with hardened or
- * Ferro-Lamellor armor somewhere, because no other type changes its damage.
+ * The armor types a new battle records: only a unit with armor somewhere that
+ * changes the damage it takes, or the heat of a hit.
  */
 export function recordedArmorTypes(
   types: Readonly<Record<string, string>> | undefined,
 ): Pick<IUnitGameState, 'armorTypeByLocation'> {
-  return types && Object.values(types).some(specialArmorFor)
+  return types &&
+    Object.values(types).some(
+      (type) => specialArmorFor(type) || heatArmorFor(type),
+    )
     ? { armorTypeByLocation: types }
     : {};
 }

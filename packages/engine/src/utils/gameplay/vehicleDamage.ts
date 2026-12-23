@@ -4,12 +4,11 @@
  * Implements the vehicle armor → structure transfer chain and the
  * orchestration entry point `vehicleResolveDamage`. Unlike mechs, vehicles:
  *   - Do NOT transfer damage to an adjacent location (single chassis).
- *   - Trigger a motive-damage roll when damage exposes structure at a
- *     Front/Side/Rear location (per motion type — Hover rolls on any hit).
+ *   - Roll for motive damage when the hit location roll says so, whatever the
+ *     damage reached.
  *   - Trigger a crit on TAC rolls (2 / 12) or structure-exposing damage.
- *   - Are destroyed when any primary chassis location's structure reaches 0.
- *     Turret destruction does NOT destroy the vehicle; Rotor destruction on a
- *     VTOL immobilizes it and triggers a crash.
+ *   - Are destroyed when any location's structure reaches 0, turret and rotor
+ *     included.
  *
  * @spec openspec/changes/add-vehicle-combat-behavior/specs/combat-resolution/spec.md
  */
@@ -19,7 +18,7 @@ import {
   VTOLLocation,
 } from '@/types/construction/UnitLocation';
 import {
-  IMotiveDamageRollResult,
+  IMotiveDamageResult,
   IVehicleCombatState,
   IVehicleHitLocationResult,
   IVehicleLocationDamage,
@@ -35,8 +34,8 @@ import {
 import { D6Roller, defaultD6Roller } from './diceTypes';
 import {
   applyMotiveDamageToState,
+  computeEffectiveMP,
   motiveRollModifierForMotionType,
-  requiresMotiveRollOnAnyHit,
   rollMotiveDamage,
 } from './motiveDamage';
 
@@ -61,41 +60,11 @@ export function vehicleHitLocationToArmorKey(
       return VehicleLocation.REAR;
     case 'turret':
       return VehicleLocation.TURRET;
+    case 'turret_2':
+      return VehicleLocation.TURRET_2;
     case 'rotor':
       return VTOLLocation.ROTOR;
   }
-}
-
-/**
- * Front / Left / Right / Rear — i.e. locations where a structure-exposing
- * hit triggers a motive-damage roll (spec: "damage exposes structure at a
- * vehicle's Front, Side, or Rear location").
- */
-export function isMotiveStructureLocation(
-  location: VehicleLocation | VTOLLocation,
-): boolean {
-  return (
-    location === VehicleLocation.FRONT ||
-    location === VehicleLocation.LEFT ||
-    location === VehicleLocation.RIGHT ||
-    location === VehicleLocation.REAR
-  );
-}
-
-/**
- * Which locations, when destroyed, destroy the entire vehicle.
- * Turret destruction does NOT destroy the vehicle (only the turret).
- * Rotor destruction is handled separately (immobilizes + crash).
- * Body destruction is engine/crew — counts as vehicle destroyed.
- */
-function isFatalLocation(location: VehicleLocation | VTOLLocation): boolean {
-  return (
-    location === VehicleLocation.FRONT ||
-    location === VehicleLocation.LEFT ||
-    location === VehicleLocation.RIGHT ||
-    location === VehicleLocation.REAR ||
-    location === VehicleLocation.BODY
-  );
 }
 
 // =============================================================================
@@ -185,78 +154,61 @@ export function applyVehicleDamageToLocation(
 }
 
 // =============================================================================
-// Destruction Check
-// =============================================================================
-
-/**
- * After a location is destroyed, determine whether the whole vehicle is dead.
- */
-function checkVehicleDestruction(
-  state: IVehicleCombatState,
-  justDestroyed: VehicleLocation | VTOLLocation | null,
-): {
-  state: IVehicleCombatState;
-  destroyed: boolean;
-  cause?: IVehicleCombatState['destructionCause'];
-} {
-  if (state.destroyed) {
-    return { state, destroyed: true, cause: state.destructionCause };
-  }
-
-  if (justDestroyed && isFatalLocation(justDestroyed)) {
-    const newState: IVehicleCombatState = {
-      ...state,
-      destroyed: true,
-      destructionCause: 'damage',
-    };
-    return { state: newState, destroyed: true, cause: 'damage' };
-  }
-
-  if (state.motive.immobilized && !state.destroyed) {
-    // Immobilized is not destruction by itself — the unit remains salvageable.
-    return { state, destroyed: false };
-  }
-
-  return { state, destroyed: false };
-}
-
-// =============================================================================
 // Damage Resolution Orchestrator
 // =============================================================================
 
 export interface IVehicleResolveDamageOptions {
-  /**
-   * The 2d6 dice roller used to drive any motive-damage rolls this
-   * resolution triggers. Test code injects a deterministic roller.
-   */
+  /** Rolls the motive damage this hit causes. */
   readonly diceRoller?: D6Roller;
-  /**
-   * Force a specific motive-damage roll (for deterministic tests). When
-   * provided, no dice are rolled.
-   */
-  readonly forcedMotiveRoll?: IMotiveDamageRollResult;
-  /**
-   * True when a motive roll should be made regardless of structure-exposure.
-   * (Override for edge cases; normally derived from motion type.)
-   */
-  readonly forceMotiveRoll?: boolean;
-  /** Flat modifier applied to the motive 2d6 roll before table lookup. */
-  readonly motiveRollModifier?: number;
   /** Armor type per location; absent locations have standard armor. */
   readonly armorTypeByLocation?: ArmorTypeByLocation;
+  /** An armored motive system takes 2 off the motive roll. */
+  readonly armoredMotiveSystem?: boolean;
+  /** Physical attacks and falls do their full damage to a rotor. */
+  readonly physical?: boolean;
 }
 
 /**
- * Apply damage to a vehicle's hit location and resolve downstream effects:
- *   - Armor / structure transfer (no adjacent-location transfer).
- *   - Motive-damage roll if structure exposed OR motion type is Hover-class.
- *   - Rotor destruction flag (caller triggers VTOL crash separately).
- *   - Destruction check (fatal location destroyed → vehicle destroyed).
- *
- * Note: critical hits are handled by `vehicleResolveCriticalHits` — callers
- * use `IVehicleResolveDamageResult.locationDamages[].structureExposed` and
- * the incoming `IVehicleHitLocationResult.isTAC` to decide whether to invoke
- * the crit pipeline.
+ * A rotor takes a tenth of the damage of a weapon, rounded up (MegaMek
+ * 48fcb2f64 TWDamageManager.java:1669-1676).
+ */
+function damageToRotor(damage: number, physical: boolean | undefined): number {
+  return physical ? damage : Math.ceil(damage / 10);
+}
+
+/** Every hit on the rotor costs 1 cruise MP (TWGameManager.java:31603-31632). */
+function rotorHit({ motive }: IVehicleCombatState): IMotiveDamageResult {
+  const immobilized = motive.originalCruiseMP <= motive.penaltyMP + 1;
+  return {
+    severity: immobilized ? 'immobilized' : 'moderate',
+    mpPenalty: 1,
+    immobilized,
+  };
+}
+
+/** Roll for the motive system when the hit location roll damaged it. */
+function motiveRollFor(
+  state: IVehicleCombatState,
+  hit: IVehicleHitLocationResult,
+  { armoredMotiveSystem, diceRoller }: IVehicleResolveDamageOptions,
+): IMotiveDamageResult | undefined {
+  if (hit.motiveModifier === undefined) return undefined;
+  if (state.motionType === GroundMotionType.VTOL) return rotorHit(state);
+  return rollMotiveDamage(
+    diceRoller ?? defaultD6Roller,
+    // TWGameManager.java:31571-31602, 31640-31642.
+    hit.motiveModifier +
+      motiveRollModifierForMotionType(state.motionType) -
+      (armoredMotiveSystem ? 2 : 0),
+    computeEffectiveMP(state.motive).cruiseMP,
+  );
+}
+
+/**
+ * Apply damage to a vehicle's hit location: armor, then structure, then what
+ * the location roll does to the motive system. A vehicle that loses any
+ * location is destroyed (TWDamageManager.java:1808-1880). Critical hits are
+ * rolled by the caller.
  */
 export function vehicleResolveDamage(
   state: IVehicleCombatState,
@@ -264,91 +216,31 @@ export function vehicleResolveDamage(
   damage: number,
   options: IVehicleResolveDamageOptions = {},
 ): IVehicleResolveDamageResult {
-  const diceRoller = options.diceRoller ?? defaultD6Roller;
   const armorKey = vehicleHitLocationToArmorKey(hit.location);
-
-  const { state: stateAfter, result } = applyVehicleDamageToLocation(
+  const { state: struck, result } = applyVehicleDamageToLocation(
     state,
     armorKey,
-    damage,
+    hit.location === 'rotor' ? damageToRotor(damage, options.physical) : damage,
     options.armorTypeByLocation?.[armorKey],
   );
-
-  // Decide if we need a motive-damage roll. Per spec:
-  //   - Structure-exposing damage at Front/Side/Rear always triggers.
-  //   - Hover / Hydrofoil / Naval trigger on ANY hit at Front/Side/Rear.
-  const atMotiveLoc = isMotiveStructureLocation(armorKey);
-  const motiveTriggered =
-    atMotiveLoc &&
-    (result.structureExposed ||
-      requiresMotiveRollOnAnyHit(stateAfter.motionType) ||
-      options.forceMotiveRoll === true);
-
-  let motiveRoll: IMotiveDamageRollResult | undefined;
-  let stateWithMotive = stateAfter;
-
-  if (motiveTriggered && damage > 0) {
-    const motiveRollModifier =
-      options.motiveRollModifier ??
-      motiveRollModifierForMotionType(stateAfter.motionType);
-    motiveRoll =
-      options.forcedMotiveRoll ??
-      rollMotiveDamage(diceRoller, motiveRollModifier);
-
-    stateWithMotive = {
-      ...stateAfter,
-      motive: applyMotiveDamageToState(stateAfter.motive, motiveRoll),
-    };
-
-    // Naval heavy motive damage additionally starts sinking.
-    if (
-      motiveRoll.severity === 'heavy' &&
-      (stateAfter.motionType === GroundMotionType.NAVAL ||
-        stateAfter.motionType === GroundMotionType.HYDROFOIL ||
-        stateAfter.motionType === GroundMotionType.SUBMARINE)
-    ) {
-      stateWithMotive = {
-        ...stateWithMotive,
-        motive: { ...stateWithMotive.motive, sinking: true },
-      };
-    }
-  }
-
-  // Rotor destruction → crash check + immobilize (VTOL).
-  const crashCheckTriggered =
-    armorKey === VTOLLocation.ROTOR &&
-    (result.structureDamage > 0 || result.destroyed);
-  if (crashCheckTriggered) {
-    stateWithMotive = {
-      ...stateWithMotive,
-      motive: { ...stateWithMotive.motive, immobilized: true },
-    };
-  }
-
-  // Destruction check (fatal location → vehicle destroyed).
-  const {
-    state: finalState,
-    destroyed,
-    cause,
-  } = checkVehicleDestruction(
-    stateWithMotive,
-    result.destroyed ? armorKey : null,
-  );
-
-  // Immobilization-by-motive-roll doesn't destroy the vehicle by itself
-  // (task 3.4 / spec scenario "Motive table outcomes"), but the caller may
-  // mark it immobilized for salvage purposes. Hover + "heavy"/immobilized
-  // over water is a terrain concern and is handled by the caller; we only
-  // flag immobilization here.
-
+  const motiveRoll =
+    damage > 0 ? motiveRollFor(struck, hit, options) : undefined;
+  const destroyed = struck.destroyed || result.destroyed;
   return {
-    state: finalState,
+    state: {
+      ...struck,
+      motive: motiveRoll
+        ? applyMotiveDamageToState(struck.motive, motiveRoll)
+        : struck.motive,
+      destroyed,
+      ...(destroyed && !struck.destroyed ? { destructionCause: 'damage' } : {}),
+    },
     locationDamages: [result],
     motiveRoll,
-    critRoll: undefined,
-    crashCheckTriggered,
     unitDestroyed: destroyed,
-    destructionCause: destroyed ? cause : undefined,
+    destructionCause: destroyed
+      ? (struck.destructionCause ?? 'damage')
+      : undefined,
   };
 }
 
