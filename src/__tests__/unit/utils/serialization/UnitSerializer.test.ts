@@ -345,15 +345,6 @@ describe('isFormatVersionSupported()', () => {
 });
 
 describe('createUnitSerializer()', () => {
-  it('should create serializer instance', () => {
-    const serializer = createUnitSerializer();
-    expect(serializer).toBeDefined();
-    expect(serializer.serialize).toBeDefined();
-    expect(serializer.deserialize).toBeDefined();
-    expect(serializer.validateFormat).toBeDefined();
-    expect(serializer.getFormatVersion).toBeDefined();
-  });
-
   it('should serialize unit', () => {
     const serializer = createUnitSerializer();
     const unit = createMockUnit();

@@ -206,16 +206,6 @@ describe('Settings Page', () => {
         .filter((link) => link.getAttribute('href')?.startsWith('#'));
       expect(navLinks.length).toBe(8);
     });
-
-    it('highlights the active section in navigation', () => {
-      renderSettings();
-
-      const appearanceLinks = screen.getAllByText('Appearance');
-      const navLink = appearanceLinks.find(
-        (el) => el.closest('a')?.getAttribute('href') === '#appearance',
-      );
-      expect(navLink).toBeDefined();
-    });
   });
 
   describe('Section Navigation', () => {

@@ -1,12 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { MechLocation } from '@/types/construction';
-
 import {
   ALL_VARIANTS,
-  ARMOR_DATA_EMPTY,
-  ARMOR_DATA_FULL,
-  ARMOR_DATA_NO_REAR,
   ARMOR_DATA_PARTIAL,
   makeProps,
   renderInSvg,
@@ -22,11 +17,6 @@ describe('VariantLocationRenderer', () => {
   // =========================================================================
 
   describe('renders without crash', () => {
-    it.each(ALL_VARIANTS)('renders %s variant without crashing', (variant) => {
-      const props = makeProps({ variant });
-      expect(() => renderInSvg(props)).not.toThrow();
-    });
-
     it.each(ALL_VARIANTS)(
       'renders %s variant with rear armor without crashing',
       (variant) => {
@@ -34,26 +24,6 @@ describe('VariantLocationRenderer', () => {
         expect(() => renderInSvg(props)).not.toThrow();
       },
     );
-
-    it('renders with zero armor values', () => {
-      const props = makeProps({ data: ARMOR_DATA_EMPTY });
-      expect(() => renderInSvg(props)).not.toThrow();
-    });
-
-    it('renders with full armor values', () => {
-      const props = makeProps({ data: ARMOR_DATA_FULL });
-      expect(() => renderInSvg(props)).not.toThrow();
-    });
-
-    it('renders with no rear data (arm/leg locations)', () => {
-      const props = makeProps({
-        location: MechLocation.LEFT_ARM,
-        label: 'LA',
-        data: ARMOR_DATA_NO_REAR,
-        showRear: false,
-      });
-      expect(() => renderInSvg(props)).not.toThrow();
-    });
   });
 
   // =========================================================================

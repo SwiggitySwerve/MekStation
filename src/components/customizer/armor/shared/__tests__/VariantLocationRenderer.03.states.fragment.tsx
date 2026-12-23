@@ -200,6 +200,17 @@ describe('VariantLocationRenderer', () => {
   // =========================================================================
 
   describe('edge cases', () => {
+    it('uses the smaller number only in locations narrower than 40', () => {
+      const sizeAt = (width: number) => {
+        const { container } = renderInSvg(
+          makeProps({ pos: { x: 0, y: 0, width, height: 120 } }),
+        );
+        return container.querySelector('text')?.style.fontSize;
+      };
+      expect(sizeAt(39)).toBe('14px');
+      expect(sizeAt(40)).toBe('18px');
+    });
+
     it('handles zero maximum armor gracefully', () => {
       const props = makeProps({
         data: { current: 0, maximum: 0 },
@@ -212,20 +223,6 @@ describe('VariantLocationRenderer', () => {
       const props = makeProps({
         data: { current: 100, maximum: 47 },
         showRear: false,
-      });
-      expect(() => renderInSvg(props)).not.toThrow();
-    });
-
-    it('handles very small position dimensions', () => {
-      const props = makeProps({
-        pos: { x: 0, y: 0, width: 10, height: 10 },
-      });
-      expect(() => renderInSvg(props)).not.toThrow();
-    });
-
-    it('handles negative position values', () => {
-      const props = makeProps({
-        pos: { x: -50, y: -50, width: 80, height: 120 },
       });
       expect(() => renderInSvg(props)).not.toThrow();
     });

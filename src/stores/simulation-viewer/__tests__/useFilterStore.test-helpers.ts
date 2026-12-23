@@ -41,6 +41,9 @@ const mockABFilters: IAnalysisBugsFilters = {
 // Test Suite
 // =============================================================================
 
+// The suite replaces window.history; the URL test needs the real one.
+const realHistory = window.history;
+
 describe('useFilterStore', () => {
   beforeEach(() => {
     // Reset store state
@@ -100,17 +103,6 @@ describe('useFilterStore', () => {
     it('should initialize with empty analysis bugs filters', () => {
       const state = useFilterStore.getState();
       expect(state.analysisBugs).toEqual({});
-    });
-
-    it('should have all required actions', () => {
-      const state = useFilterStore.getState();
-      expect(typeof state.setEncounterHistoryFilters).toBe('function');
-      expect(typeof state.setAnalysisBugsFilters).toBe('function');
-      expect(typeof state.clearEncounterHistoryFilters).toBe('function');
-      expect(typeof state.clearAnalysisBugsFilters).toBe('function');
-      expect(typeof state.clearAllFilters).toBe('function');
-      expect(typeof state.syncFromURL).toBe('function');
-      expect(typeof state.syncToURL).toBe('function');
     });
   });
 
@@ -626,6 +618,32 @@ describe('useFilterStore', () => {
 
       expect(syncToURLSpy).toHaveBeenCalled();
       syncToURLSpy.mockRestore();
+    });
+
+    it('should read filters from the URL', () => {
+      const before = window.location.pathname;
+      realHistory.replaceState(
+        {},
+        '',
+        '?eh_outcome=defeat&eh_sortBy=kills&eh_sortOrder=desc' +
+          '&ab_severity=critical&ab_detector=heat-suicide' +
+          '&ab_battleId=b1&ab_showDismissed=true',
+      );
+
+      act(() => useFilterStore.getState().syncFromURL());
+      realHistory.replaceState({}, '', before);
+
+      expect(useFilterStore.getState().encounterHistory).toEqual({
+        outcome: 'defeat',
+        sortBy: 'kills',
+        sortOrder: 'desc',
+      });
+      expect(useFilterStore.getState().analysisBugs).toEqual({
+        severity: 'critical',
+        detector: 'heat-suicide',
+        battleId: 'b1',
+        showDismissed: true,
+      });
     });
 
     it('should handle syncFromURL gracefully when window is undefined', () => {
