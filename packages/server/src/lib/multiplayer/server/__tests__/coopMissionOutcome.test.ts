@@ -34,6 +34,12 @@ const meta: IMatchMeta = {
     turnLimit: 10,
     fogOfWar: false,
     optionalRules: [],
+    houseRules: {
+      baseId: 'mekstation',
+      baseVersion: 1,
+      sourceRevision: 3,
+      values: { rangedPenaltyPerWound: 0, hullDownCover: 'replace' },
+    },
     contractId: 'contract-1',
     scenarioId: 'scenario-1',
   },
