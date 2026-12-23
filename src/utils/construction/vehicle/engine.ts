@@ -52,7 +52,7 @@ export function isVehicleFusionEngine(engineType: VehicleEngineType): boolean {
   return isFusionEngineType(engineType);
 }
 
-/** A single table is consumed by this owner and the Python BLK adapter. */
+/** One row of `suspension.json`. */
 interface SuspensionRule {
   tiers: number[][];
   stepTons?: number;
@@ -238,8 +238,8 @@ const SUPPORT_BASE_ENGINE_VALUES: Readonly<
 /**
  * Heaviest medium support vehicle (EntityWeightClass.java:80-97). Heavier ones
  * are LargeSupportTank, or SuperHeavy VTOLs above 30 t (VTOL.java:729-731).
- * `supportSizeClass.json` holds the table and the small cut, so the Python BLK
- * converter (`blk_vehicle_converter.py:get_weight_class`) reads the same facts.
+ * `supportSizeClass.json` holds the table and the small cut, and
+ * the catalog converter reads them through this file.
  */
 const SUPPORT_MEDIUM_MAX_TONS: Readonly<
   Partial<Record<GroundMotionType, number>>
@@ -255,8 +255,7 @@ export { isSmallSupportVehicle } from './supportSize';
 /**
  * Heaviest medium fixed-wing support vehicle; heavier ones are Large Support
  * (EntityWeightClass.java:92-93 fixedWingSupportVehicleWeightLimits[13]).
- * Read by the aerospace weight class, the FWS editor limits and the FWS handler;
- * `blk_aerospace_converter.py:get_weight_class` reads the same JSON value.
+ * Read by the aerospace weight class, the FWS editor limits and the FWS handler.
  */
 export const FIXED_WING_SUPPORT_MEDIUM_MAX_TONS: number =
   supportSizeClass.fixedWingMediumMaxTons;

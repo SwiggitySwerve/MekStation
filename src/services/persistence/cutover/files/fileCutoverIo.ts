@@ -5,7 +5,7 @@
  * Nothing here lists a directory. Writes are exclusive-create only, so an
  * existing destination is never overwritten. See RULES.md §Filesystem.
  *
- * @spec openspec/planning/ACTIVE-CHANGES-ROADMAP.md (Phase 5)
+ * @spec src/services/persistence/cutover/RULES.md (Phase 5)
  * @spec openspec/specs/campaign-persistence/spec.md
  */
 

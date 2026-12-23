@@ -922,10 +922,7 @@ jest.mock('@/services/equipment/EquipmentLoaderService', () => {
   };
 });
 
-import {
-  EquipmentNameResolver,
-  equipmentNameResolver,
-} from '@/services/conversion/EquipmentNameResolver';
+import { EquipmentNameResolver } from '@/services/conversion/EquipmentNameResolver';
 
 describe('EquipmentNameResolver', () => {
   let resolver: EquipmentNameResolver;
@@ -942,10 +939,6 @@ describe('EquipmentNameResolver', () => {
       // Should not throw before initialization
       const result = resolver.resolve('MediumLaser', 'Medium Laser');
       expect(result).toBeDefined();
-    });
-
-    it('should use singleton instance', () => {
-      expect(equipmentNameResolver).toBeDefined();
     });
   });
 

@@ -38,7 +38,7 @@ function writeFixtureSet(tempDir: string): Partial<NodeJS.ProcessEnv> {
       'qc:known-gaps:validate':
         'node scripts/qc/validate-known-gap-honesty.mjs',
       'verify:qc:known-gaps':
-        'npm run qc:known-gaps:validate && npm.cmd test -- --watchAll=false',
+        'npm run qc:known-gaps:validate && npm test -- --watchAll=false',
     },
   });
 
@@ -49,11 +49,11 @@ function writeFixtureSet(tempDir: string): Partial<NodeJS.ProcessEnv> {
         surfaceId: 'known-gap-honesty-audit',
         coverageStatus: 'ready-with-scope',
         commands: [
-          'npm.cmd run qc:known-gaps:validate',
-          'npm.cmd run qc:combat:catalog-rules:validate',
-          'npm.cmd run validate:combat:gaps -- --format=summary --expect-total=0',
-          'npm.cmd run validate:combat:gaps -- --level=out-of-scope --format=summary',
-          'npm.cmd run validate:combat',
+          'npm run qc:known-gaps:validate',
+          'npm run qc:combat:catalog-rules:validate',
+          'npm run validate:combat:gaps -- --format=summary --expect-total=0',
+          'npm run validate:combat:gaps -- --level=out-of-scope --format=summary',
+          'npm run validate:combat',
         ],
         manualChecks: [],
         evidence: ['qc:known-gaps:validate keeps current QC wording guarded.'],

@@ -16,7 +16,6 @@
  *     encounter with both forces configured.
  *
  * @spec openspec/specs/tactical-map-interface/spec.md
- * @see openspec/changes/archive/2026-04-24-add-quick-sim-result-display/tasks.md § 12
  */
 
 import '@testing-library/jest-dom';

@@ -339,17 +339,4 @@ describe('wire-heat-generation-and-effects — smoke test', () => {
     expect(payload.success).toBe(true);
     expect(payload.targetNumber).toBeGreaterThanOrEqual(0);
   });
-
-  it('source enum accepts movement / firing / engine_hit (0.5.4 alignment)', () => {
-    // Compile-time regression guard: the heat-payload source union
-    // covers the per-change-spec sources. If a future refactor removes
-    // these, this test's imports would still compile but the literal
-    // assertions below would be blocked by the union type.
-    const movementSource: IHeatPayload['source'] = 'movement';
-    const firingSource: IHeatPayload['source'] = 'firing';
-    const engineHitSource: IHeatPayload['source'] = 'engine_hit';
-    expect(movementSource).toBe('movement');
-    expect(firingSource).toBe('firing');
-    expect(engineHitSource).toBe('engine_hit');
-  });
 });

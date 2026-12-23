@@ -3,8 +3,8 @@
 
 FROM node:22-alpine
 
-# Install build dependencies for native modules
-RUN apk add --no-cache libc6-compat python3 make g++
+# glibc names for prebuilt binaries; better-sqlite3 has prebuilt files for Alpine
+RUN apk add --no-cache libc6-compat
 
 WORKDIR /app
 

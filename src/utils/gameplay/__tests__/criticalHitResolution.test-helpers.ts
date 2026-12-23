@@ -3,27 +3,10 @@
  * Comprehensive tests for all component types and critical hit mechanics.
  */
 
-import { ArmorTypeEnum } from '@/types/construction/ArmorType';
-import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
-import { CriticalEffectType } from '@/types/gameplay';
 import { IComponentDamageState } from '@/types/gameplay/GameSessionInterfaces';
 
 import {
-  rollCriticalHits,
-  selectCriticalSlot,
   buildDefaultCriticalSlotManifest,
-  buildCriticalSlotManifest,
-  resolveCriticalHits,
-  applyCriticalHitEffect,
-  checkTACTrigger,
-  processTAC,
-  getActuatorToHitModifier,
-  actuatorPreventsAttack,
-  actuatorHalvesDamage,
-  isHardenedArmor,
-  isFerroLamellorArmor,
-  halveCritCount,
-  ICriticalSlotEntry,
   CriticalSlotManifest,
 } from '../criticalHitResolution';
 

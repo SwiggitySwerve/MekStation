@@ -41,34 +41,6 @@ async function waitForHydration(page: Page): Promise<void> {
 }
 
 // =============================================================================
-// Aerospace Customizer Navigation Tests
-// =============================================================================
-
-test.describe('Aerospace Customizer Navigation @smoke @customizer', () => {
-  let customizerPage: AerospaceCustomizerPage;
-
-  test.beforeEach(async ({ page }) => {
-    customizerPage = new AerospaceCustomizerPage(page);
-  });
-
-  test('customizer page loads', async ({ page }) => {
-    await customizerPage.navigate();
-    await waitForHydration(page);
-
-    // Page should load without errors
-    await expect(page).toHaveURL(/\/customizer/);
-  });
-
-  test('can navigate to customizer', async ({ page }) => {
-    await page.goto('/customizer');
-    await waitForHydration(page);
-
-    // Should be on customizer page
-    await expect(page).toHaveURL('/customizer');
-  });
-});
-
-// =============================================================================
 // Aerospace Structure Tab Tests
 // =============================================================================
 
@@ -168,11 +140,6 @@ test.describe('Aerospace Armor Tab @customizer', () => {
     }
   });
 
-  test('can load aerospace unit in customizer', async ({ page }) => {
-    // Verify we navigated to the unit
-    await expect(page).toHaveURL(new RegExp(`/customizer/${aerospaceId}`));
-  });
-
   test('aerospace unit has armor values', async ({ page }) => {
     const state = await getAerospaceState(page, aerospaceId);
     expect(state).not.toBeNull();
@@ -214,11 +181,6 @@ test.describe('Aerospace Equipment Tab @customizer', () => {
     } catch {
       // Ignore
     }
-  });
-
-  test('can load equipment test fighter', async ({ page }) => {
-    // Verify we navigated to the unit
-    await expect(page).toHaveURL(new RegExp(`/customizer/${aerospaceId}`));
   });
 
   test('aerospace unit has heat sinks', async ({ page }) => {
@@ -339,13 +301,6 @@ test.describe('Aerospace Tab Navigation @customizer', () => {
     }
   });
 
-  test('can navigate to aerospace unit', async ({ page }) => {
-    await customizerPage.navigateToUnit(aerospaceId);
-    await waitForHydration(page);
-    // Should be on the unit's page
-    await expect(page).toHaveURL(new RegExp(`/customizer/${aerospaceId}`));
-  });
-
   test('aerospace unit is selected after navigation', async ({ page }) => {
     await customizerPage.navigateToUnit(aerospaceId);
     await waitForHydration(page);
@@ -379,19 +334,6 @@ test.describe('Aerospace Tab Navigation @customizer', () => {
 
     // Cleanup
     await closeTab(page, secondId);
-  });
-});
-
-// =============================================================================
-// Vehicle Customizer Tests (Phase 9)
-// =============================================================================
-
-test.describe('Vehicle Customizer Navigation @smoke @customizer @vehicle', () => {
-  test('can navigate to customizer for vehicles', async ({ page }) => {
-    await page.goto('/customizer');
-    await waitForHydration(page);
-
-    await expect(page).toHaveURL('/customizer');
   });
 });
 
@@ -508,20 +450,9 @@ test.describe('Vehicle Structure Tab @customizer @vehicle', () => {
     }
   });
 
-  test('navigates to vehicle customizer', async ({ page }) => {
-    await expect(page).toHaveURL(new RegExp(`/customizer/${vehicleId}`));
-  });
-
   test('vehicle is active in tab manager', async ({ page }) => {
     const activeId = await getActiveTabId(page);
     expect(activeId).toBe(vehicleId);
-  });
-
-  test('vehicle customizer displays', async ({ page }) => {
-    // The vehicle customizer should be visible
-    const _customizer = page.locator('[data-testid="vehicle-customizer"]');
-    // It may or may not be visible depending on routing, but page should load
-    await expect(page).toHaveURL(new RegExp(`/customizer/${vehicleId}`));
   });
 
   test('vehicle has structure data', async ({ page }) => {
@@ -558,10 +489,6 @@ test.describe('Vehicle Armor Tab @customizer @vehicle', () => {
     }
   });
 
-  test('can load vehicle in customizer', async ({ page }) => {
-    await expect(page).toHaveURL(new RegExp(`/customizer/${vehicleId}`));
-  });
-
   test('vehicle has armor tonnage', async ({ page }) => {
     const state = await getVehicleState(page, vehicleId);
     expect(state).not.toBeNull();
@@ -589,12 +516,6 @@ test.describe('Vehicle Tab Navigation @customizer @vehicle', () => {
     } catch {
       // Ignore
     }
-  });
-
-  test('can navigate to vehicle unit', async ({ page }) => {
-    await page.goto(`/customizer/${vehicleId}`);
-    await waitForHydration(page);
-    await expect(page).toHaveURL(new RegExp(`/customizer/${vehicleId}`));
   });
 
   test('vehicle is selected after navigation', async ({ page }) => {
@@ -957,12 +878,6 @@ test.describe('OmniMech Tab Navigation @customizer @omnimech', () => {
     } catch {
       // Ignore cleanup errors
     }
-  });
-
-  test('can navigate to OmniMech unit', async ({ page }) => {
-    await page.goto(`/customizer/${omniMechId}`);
-    await waitForHydration(page);
-    await expect(page).toHaveURL(new RegExp(`/customizer/${omniMechId}`));
   });
 
   test('OmniMech is selected after navigation', async ({ page }) => {

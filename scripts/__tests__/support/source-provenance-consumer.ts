@@ -1,4 +1,4 @@
-﻿/** Independent Node consumer of actual Python CLI output; no application stores. */
+﻿/** Independent Node consumer of the actual output of the provenance command; no application stores. */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 

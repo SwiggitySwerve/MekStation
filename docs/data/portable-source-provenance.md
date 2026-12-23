@@ -55,23 +55,21 @@ or artifact transport.
 
 ## Immutable inventory producer
 
-`scripts/megameklab-conversion/source_provenance.py` calls
-`source_inventory.build_inventory` directly; it accepts no external inventory JSON.
+`scripts/unit-sources/source-provenance.ts` calls `buildInventory` in
+`source-inventory.ts` directly; it accepts no external inventory JSON.
 The inventory still owns immutable object reads, counts, source discovery and
 original-byte hashing. The producer projects every source row in inventory order,
-without deduplication, and validates through `schema_gate` against the canonical
+without deduplication, and validates through `scripts/unit-conversion/schema.ts` against the canonical
 JSON Schema. No identity or path is repaired to pass validation. Non-source
 metadata is excluded; any inventoried ZIP container causes an explicit failure
 listing its path because member coverage cannot be represented in 1.0.0.
 
 ```text
-npm run --silent provenance:units -- --repo <local-git-repository> --commit <full-commit> --repository https://github.com/MegaMek/mm-data
-python -B -m unittest discover -s scripts/__tests__ -p test_source_provenance.py
+npm run --silent units:provenance -- --repo <local-git-repository> --commit <full-commit> --repository https://github.com/MegaMek/mm-data
+npx jest scripts/unit-sources/__tests__/source-provenance.test.ts
 ```
 
-The CLI requires Python with `jsonschema`; its producer tests also need installed
-Node development dependencies (`tsx` and Zod) for the independent consumer.
-Set `NODE_BINARY` to select a Node executable for that test. The CLI emits UTF-8 JSON to stdout only after
+The CLI emits UTF-8 JSON to stdout only after
 successful validation, and leaves catalogs untouched. Use `--silent` to keep
 npm's status banner out of the JSON. Redirect stdout to an
 intentional artifact path. Repository identity is asserted by the caller, never
@@ -91,17 +89,12 @@ contains synthetic accepted Git SHA-1/SHA-256, local, multiple-row and metadata
 examples, plus rejected identities, fields and versions. Its original bytes are
 included as hex solely for deterministic hash checks; these examples do not
 claim to identify real upstream designs. The generated boundary test checks
-lossless parse/JSON round trips over the same documents as the independent
-consumer:
+lossless parse/JSON round trips over these documents:
 
 ```text
-python scripts/__tests__/test_portable_source_provenance.py
 npm run schema:gen-check
 npx jest --selectProjects unit --runInBand --runTestsByPath src/types/contracts/__tests__/source-provenance.contract.test.ts
 ```
 
-The Python consumer needs `jsonschema` and reads only the published JSON schema
-and fixtures. It imports no application, React, Zustand or source-parser code.
-Terminal-newline cases enforce equivalent identity rejection across JavaScript
-and Python regular-expression engines. Regenerate TypeScript validators with
+Regenerate TypeScript validators with
 `npm run schema:gen`; never edit generated validators directly.

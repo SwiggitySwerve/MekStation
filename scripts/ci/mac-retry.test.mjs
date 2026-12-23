@@ -123,8 +123,7 @@ test('Lint and Test passes on the first mac leg or on the retry after a cancel',
   // GitHub's needs result for the unacquired leg in run 48351185634 attempt 1.
   assert.doesNotThrow(() => judge('abandoned', 'success'));
   assert.doesNotThrow(() => judge('cancelled', 'success'));
-  // Gated off (a draft, or no desktop inputs): both skip.
-  assert.doesNotThrow(() => judge('skipped', 'skipped', { ready: 'false' }));
+  // Gated off (no desktop inputs): both skip.
   assert.doesNotThrow(() =>
     judge('skipped', 'skipped', { 'pr-desktop': 'false' }),
   );
@@ -151,6 +150,13 @@ test('Lint and Test fails when both legs fail, neither ran, or the pair is incon
       /build-test=/,
       `${buildTest}/${retry}`,
     );
+});
+
+test('on a draft the skipped pair is excused, so only the draft itself fails', () => {
+  assert.throws(
+    () => judge('skipped', 'skipped', { ready: 'false' }),
+    /Draft pull request/,
+  );
 });
 
 test('a malformed retry map fails closed', () => {

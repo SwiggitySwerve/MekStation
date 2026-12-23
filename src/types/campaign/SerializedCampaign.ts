@@ -8,7 +8,6 @@
  * detection.
  *
  * @spec openspec/specs/campaign-persistence/spec.md
- * @see openspec/changes/archive/2026-05-19-add-campaign-persistence/design.md (D2, D5, D7)
  */
 
 import type { BattleResult } from '@/types/gameplay/BattleResult';

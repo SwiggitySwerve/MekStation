@@ -9,7 +9,7 @@ The system SHALL keep the maintenance code-health surface tied to current scanne
 
 #### Scenario: Source gate remains clean
 
-- **WHEN** `npm.cmd run maintain:scan:gate` runs
+- **WHEN** `npm run maintain:scan:gate` runs
 - **THEN** it SHALL fail on any `src` critical/high regression above `docs/qc/maintenance-baseline.json`
 - **AND** the baseline SHALL NOT be raised to accept new critical/high debt
 
@@ -41,7 +41,7 @@ The system SHALL provide a local validation command for the maintenance warning 
 
 #### Scenario: Clean ledger passes
 
-- **WHEN** the user runs `npm.cmd run verify:qc:maintenance`
+- **WHEN** the user runs `npm run verify:qc:maintenance`
 - **THEN** the command SHALL run the `src` maintenance scan gate
 - **AND** it SHALL run the maintenance ledger validator
 - **AND** it SHALL exit 0 only when both checks pass

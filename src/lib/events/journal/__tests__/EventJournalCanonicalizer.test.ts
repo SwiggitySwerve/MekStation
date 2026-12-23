@@ -11,6 +11,7 @@ import {
 import {
   canonicalizeEventDigestV1,
   canonicalizeJsonV1,
+  canonicalizeParsedJsonV1,
   EventJournalCanonicalizationError,
 } from '../EventJournalCanonicalizer';
 
@@ -23,6 +24,33 @@ function digestWith(overrides: Partial<FixtureEvent>): string {
   return canonicalizeEventDigestV1({ ...fixture, ...overrides }).digest;
 }
 describe('canonicalizeJsonV1', () => {
+  it('writes every UTF-16 code unit as JSON does and refuses lone surrogates', () => {
+    const disagreements: number[] = [];
+    for (let unit = 0; unit <= 0xffff; unit += 1) {
+      const value = `a${String.fromCharCode(unit)}b`;
+      const surrogate = unit >= 0xd800 && unit <= 0xdfff;
+      let text: string | null = null;
+      try {
+        text = canonicalizeJsonV1(value);
+      } catch {
+        // A refusal leaves null.
+      }
+      if (text !== (surrogate ? null : JSON.stringify(value)))
+        disagreements.push(unit);
+    }
+    expect(disagreements).toEqual([]);
+  });
+
+  it('gives a parsed JSON value the same text without the object checks', () => {
+    const parsed: unknown = JSON.parse(
+      '{"b":[1,-0,1e21,5e-324,{"z":null,"a":"\\n😀"}],"__proto__":{"x":1},"10":true,"9":"é"}',
+    );
+    expect(canonicalizeParsedJsonV1(parsed)).toBe(canonicalizeJsonV1(parsed));
+    expect(() => canonicalizeParsedJsonV1(JSON.parse('["\\ud800"]'))).toThrow(
+      EventJournalCanonicalizationError,
+    );
+  });
+
   it('matches the RFC 8785 primitive and recursive ordering sample', () => {
     expect(
       canonicalizeJsonV1({

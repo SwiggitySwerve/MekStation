@@ -1,6 +1,6 @@
 import type { IEquipmentItem } from '@/types/equipment';
 
-import { generateUnitId } from '@/utils/uuid';
+import { generateUUID } from '@/utils/uuid';
 
 import { modifiedPatch } from './unitStoreIdentityActions';
 
@@ -57,7 +57,7 @@ export function addGeneratedMountedEquipment<TEquipment>(
   set: EquipmentStoreSet<TEquipment>,
   createMountedEquipment: (instanceId: string) => TEquipment,
 ): string {
-  const instanceId = generateUnitId();
+  const instanceId = generateUUID();
   const mountedEquipment = createMountedEquipment(instanceId);
 
   set((state) => addMountedEquipment(state, mountedEquipment));

@@ -90,7 +90,7 @@ export function CrewAssignmentPanel({
   );
   // Deferred: role-based filtering (mech vs vehicle vs aerospace).
   // ICampaignRosterEntry doesn't carry role today; refining requires a vault
-  // join + unit-type lookup. Tracked in council-decisions/2026-05-01-personnel-architecture-path.md.
+  // join + unit-type lookup.
   const compatibleSlots = allAssignments.filter(
     ({ assignment }) =>
       assignment.pilotId === null && assignment.unitId !== null,

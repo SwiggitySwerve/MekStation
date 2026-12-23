@@ -5,8 +5,8 @@ import { MTFParserService } from '../MTFParserService';
 import { withRequiredMtfLines } from './MTFParser.test-helpers';
 
 // Source strings from the 4,263 pinned mm-data 50f7efe BattleMechs. Identities
-// match the converter output in the committed catalog (scripts/megameklab-
-// conversion/enum_mapping_tables.py reads the same JSON).
+// match the converter output in the committed catalog (scripts/unit-
+// conversion/families/battlemech/names.ts reads the same JSON).
 const GYRO: Array<[string, string]> = [
   ['Standard Gyro', 'STANDARD'],
   ['XL Gyro', 'XL'],
@@ -141,7 +141,7 @@ describe('MTF component vocabulary', () => {
   // substitutes a default (MtfFile.java:252-269 gyro and cockpit,
   // :366-368 and :566-598 heat sinks). The importer does the same and says so.
   describe('strings the pinned loader defaults load with that default and a warning', () => {
-    // 'Heavy-Duty Gyro' is a Python-only alias, not a pinned MegaMek name.
+    // 'Heavy-Duty Gyro' is an alias of the catalog converter only, not a pinned MegaMek name.
     it.each(['Quantum Gyro', 'Heavy-Duty Gyro', 'xl gyro'])(
       'gyro %s -> Standard',
       (name) => {

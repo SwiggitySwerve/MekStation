@@ -1,28 +1,27 @@
-/**
- * Full weapon BV trace for Albatross ALB-5U using the actual validation pipeline.
- */
 import * as fs from 'fs';
 import * as path from 'path';
 
-import { EngineType } from '../src/types/construction/EngineType';
-import { STRUCTURE_POINTS_TABLE } from '../src/types/construction/InternalStructureType';
-import {
-  calculateOffensiveBVWithHeatTracking,
-  calculateOffensiveSpeedFactor,
-  calculateAmmoBVWithExcessiveCap,
-} from '../src/utils/construction/battleValueCalculations';
+/**
+ * Full weapon BV trace for Albatross ALB-5U using the actual validation pipeline.
+ */
+import type { BattleMechIndex } from './bv-analysis-helpers';
+import type { UnitData } from './validate-bv-types';
+
+import { calculateOffensiveBVWithHeatTracking } from '../src/utils/construction/battleValueCalculations';
 
 // Load the unit
 const unitsDir = path.resolve(__dirname, '../public/data/units/battlemechs');
-const idx = JSON.parse(
+const idx: BattleMechIndex = JSON.parse(
   fs.readFileSync(path.join(unitsDir, 'index.json'), 'utf-8'),
 );
-const u = idx.units.find((x: any) => x.id === 'albatross-alb-5u');
+const u = idx.units.find((x) => x.id === 'albatross-alb-5u');
 if (!u) {
   console.log('Unit not found');
   process.exit(1);
 }
-const unit = JSON.parse(fs.readFileSync(path.join(unitsDir, u.path), 'utf-8'));
+const unit: UnitData = JSON.parse(
+  fs.readFileSync(path.join(unitsDir, u.path), 'utf-8'),
+);
 
 console.log(`=== Albatross ALB-5U (${unit.tonnage}t, ${unit.techBase}) ===\n`);
 

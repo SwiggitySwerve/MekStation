@@ -1,6 +1,6 @@
 # OpenSpec
 
-- `specs/<capability>/spec.md` is the canonical live capability set; `changes/<kebab-name>/` holds active deltas; `changes/archive/YYYY-MM-DD-<name>/` is dated historical evidence excluded from live terminology scope. `planning/` holds roadmaps, not apply-ready packages. Preserve `.sessions/`.
+- `specs/<capability>/spec.md` is the canonical live capability set; `changes/<kebab-name>/` holds active deltas; finished changes are deleted once their deltas are in `specs/`, and git history keeps them. `planning/` holds one unbuilt design note, not apply-ready packages. Preserve `.sessions/`.
 - Reconcile both ledger metadata and non-archive `changes/` directories before reporting active state. Dated audit reports are snapshots, not live authority.
 - Keep capability and change names kebab-case; create new work with `openspec new change "<name>"` and preserve the generated package shape.
 - New changes write only their own `changes/<name>/.ledger.json` (never append to legacy `active-change-ledger.json`): an object with `name` matching the directory, nonblank `status` and `reason`, and `lastReviewed` as a real `YYYY-MM-DD` date (`../scripts/qc/openspec-active-change-ledger.mjs` owns the format rules).
@@ -13,4 +13,4 @@
   - `node tools/openspec/run.mjs 1.5.0 list --json`
   - `node tools/openspec/run.mjs 1.5.0 validate <name> --strict`
   - `npm run openspec:validate`
-- Strict gates: `npm.cmd run spec:purpose:validate:strict`, `npm.cmd run terminology:validate:strict`, `npm.cmd run qc:openspec-ci:validate`.
+- Strict gates: `npm run spec:purpose:validate:strict`, `npm run terminology:validate:strict`, `npm run qc:openspec-ci:validate`.

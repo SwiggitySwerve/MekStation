@@ -28,7 +28,7 @@ import {
 } from '@/utils/construction/equipmentMutationPolicy';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 import { logger } from '@/utils/logger';
-import { generateUnitId } from '@/utils/uuid';
+import { generateUUID } from '@/utils/uuid';
 
 import type { UnitState } from '../unitState';
 import type { UnitSliceGetFn, UnitSliceSetFn } from './unitSliceTypes';
@@ -93,7 +93,7 @@ export function createEquipmentSlice(
 ): UnitEquipmentActions {
   return {
     addEquipment: (item: IEquipmentItem) => {
-      const instanceId = generateUnitId();
+      const instanceId = generateUUID();
       let mountedEquipment = createMountedEquipment(item, instanceId);
       try {
         mountedEquipment = createCalculatedEquipment(item, instanceId, get());
@@ -127,7 +127,7 @@ export function createEquipmentSlice(
             'This location is unavailable for the current unit.',
         };
       }
-      const instanceId = generateUnitId();
+      const instanceId = generateUUID();
       const mountedEquipment = {
         ...preview.equipment,
         instanceId,

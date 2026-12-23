@@ -4,7 +4,7 @@
  * use as a key. Content travels only as SHA-256 digests: no payload, save,
  * receipt, damage state, credential or key body is ever copied here.
  *
- * @spec openspec/planning/ACTIVE-CHANGES-ROADMAP.md (Phase 5)
+ * @spec src/services/persistence/cutover/RULES.md (Phase 5)
  * @spec openspec/specs/campaign-persistence/spec.md
  */
 import type Database from 'better-sqlite3';

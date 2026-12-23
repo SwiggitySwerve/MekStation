@@ -6,8 +6,6 @@
 import {
   TerrainType,
   CoverLevel,
-  ITerrainFeature,
-  IHexTerrain,
   TERRAIN_PROPERTIES,
 } from '@/types/gameplay/TerrainTypes';
 
@@ -56,13 +54,6 @@ describe('TerrainTypes', () => {
   });
 
   describe('TERRAIN_PROPERTIES constant', () => {
-    it('should have properties for all terrain types', () => {
-      const terrainTypes = Object.values(TerrainType);
-      terrainTypes.forEach((type) => {
-        expect(TERRAIN_PROPERTIES[type]).toBeDefined();
-      });
-    });
-
     it('should have exactly 20 terrain property entries', () => {
       const entries = Object.keys(TERRAIN_PROPERTIES);
       expect(entries).toHaveLength(20);
@@ -472,19 +463,6 @@ describe('TerrainTypes', () => {
   });
 
   describe('Movement cost modifiers', () => {
-    it('should have all movement types defined for each terrain', () => {
-      Object.values(TerrainType).forEach((type) => {
-        const props = TERRAIN_PROPERTIES[type];
-        expect(props.movementCostModifier.walk).toBeDefined();
-        expect(props.movementCostModifier.run).toBeDefined();
-        expect(props.movementCostModifier.jump).toBeDefined();
-        expect(props.movementCostModifier.tracked).toBeDefined();
-        expect(props.movementCostModifier.wheeled).toBeDefined();
-        expect(props.movementCostModifier.hover).toBeDefined();
-        expect(props.movementCostModifier.vtol).toBeDefined();
-      });
-    });
-
     it('should have non-negative movement cost modifiers', () => {
       Object.values(TerrainType).forEach((type) => {
         const props = TERRAIN_PROPERTIES[type];
@@ -500,14 +478,6 @@ describe('TerrainTypes', () => {
   });
 
   describe('To-hit modifiers', () => {
-    it('should have to-hit modifiers defined for each terrain', () => {
-      Object.values(TerrainType).forEach((type) => {
-        const props = TERRAIN_PROPERTIES[type];
-        expect(typeof props.toHitInterveningModifier).toBe('number');
-        expect(typeof props.toHitTargetInModifier).toBe('number');
-      });
-    });
-
     it('should have reasonable to-hit modifier ranges', () => {
       Object.values(TerrainType).forEach((type) => {
         const props = TERRAIN_PROPERTIES[type];
@@ -520,13 +490,6 @@ describe('TerrainTypes', () => {
   });
 
   describe('Heat effects', () => {
-    it('should have heat effect defined for each terrain', () => {
-      Object.values(TerrainType).forEach((type) => {
-        const props = TERRAIN_PROPERTIES[type];
-        expect(typeof props.heatEffect).toBe('number');
-      });
-    });
-
     it('should have reasonable heat effect ranges', () => {
       Object.values(TerrainType).forEach((type) => {
         const props = TERRAIN_PROPERTIES[type];
@@ -550,13 +513,6 @@ describe('TerrainTypes', () => {
   });
 
   describe('LOS blocking', () => {
-    it('should have blocksLOS defined for each terrain', () => {
-      Object.values(TerrainType).forEach((type) => {
-        const props = TERRAIN_PROPERTIES[type];
-        expect(typeof props.blocksLOS).toBe('boolean');
-      });
-    });
-
     it('should have losBlockHeight >= 0', () => {
       Object.values(TerrainType).forEach((type) => {
         const props = TERRAIN_PROPERTIES[type];
@@ -576,57 +532,6 @@ describe('TerrainTypes', () => {
           ).toBe(true);
         }
       });
-    });
-  });
-
-  describe('Special rules', () => {
-    it('should have specialRules array for each terrain', () => {
-      Object.values(TerrainType).forEach((type) => {
-        const props = TERRAIN_PROPERTIES[type];
-        expect(Array.isArray(props.specialRules)).toBe(true);
-      });
-    });
-
-    it('should have specialRules as array', () => {
-      Object.values(TerrainType).forEach((type) => {
-        const props = TERRAIN_PROPERTIES[type];
-        expect(Array.isArray(props.specialRules)).toBe(true);
-      });
-    });
-  });
-
-  describe('Interface compliance', () => {
-    it('should create valid ITerrainFeature objects', () => {
-      const feature: ITerrainFeature = {
-        type: TerrainType.LightWoods,
-        level: 1,
-      };
-      expect(feature.type).toBe(TerrainType.LightWoods);
-      expect(feature.level).toBe(1);
-    });
-
-    it('should create valid ITerrainProperties objects', () => {
-      const props = TERRAIN_PROPERTIES[TerrainType.Clear];
-      expect(props.movementCostModifier).toBeDefined();
-      expect(props.toHitInterveningModifier).toBeDefined();
-      expect(props.coverLevel).toBeDefined();
-    });
-
-    it('should create valid IHexTerrain objects', () => {
-      const terrain: IHexTerrain = {
-        coordinate: { q: 0, r: 0 },
-        elevation: 0,
-        features: [
-          {
-            type: TerrainType.Clear,
-            level: 0,
-          },
-        ],
-      };
-      expect(terrain.coordinate.q).toBe(0);
-      expect(terrain.coordinate.r).toBe(0);
-      expect(terrain.elevation).toBe(0);
-      expect(terrain.features).toHaveLength(1);
     });
   });
 

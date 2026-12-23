@@ -2,7 +2,7 @@
  * Copy-only cutover adapter for replay logs, replay indexes, simulation
  * snapshots and vault exports kept as files. See RULES.md.
  *
- * @spec openspec/planning/ACTIVE-CHANGES-ROADMAP.md (Phase 5)
+ * @spec src/services/persistence/cutover/RULES.md (Phase 5)
  * @spec openspec/specs/campaign-persistence/spec.md
  */
 

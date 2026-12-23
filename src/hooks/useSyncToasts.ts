@@ -6,7 +6,7 @@
  */
 import { useEffect } from 'react';
 
-import { useToastSafe } from '@/components/ui/Toast';
+import { toast } from '@/components/shared/Toast';
 import { onSyncEvent, type SyncEvent } from '@/lib/p2p';
 
 /**
@@ -14,13 +14,11 @@ import { onSyncEvent, type SyncEvent } from '@/lib/p2p';
  * Should be called once at app root (inside ToastProvider).
  */
 export function useSyncToasts(): void {
-  const { addToast } = useToastSafe();
-
   useEffect(() => {
     const unsubscribe = onSyncEvent((event: SyncEvent) => {
       switch (event.type) {
         case 'connected':
-          addToast({
+          toast({
             message: `Connected to room ${formatRoomCode(event.roomCode)}`,
             variant: 'success',
             duration: 3000,
@@ -29,7 +27,7 @@ export function useSyncToasts(): void {
 
         case 'disconnected':
           if (event.reason && event.reason !== 'Room destroyed') {
-            addToast({
+            toast({
               message: `Disconnected: ${event.reason}`,
               variant: 'warning',
               duration: 4000,
@@ -38,7 +36,7 @@ export function useSyncToasts(): void {
           break;
 
         case 'reconnecting':
-          addToast({
+          toast({
             message: `Connection lost. Retrying in ${Math.round(event.delayMs / 1000)}s (${event.attempt}/${event.maxAttempts})...`,
             variant: 'warning',
             duration: 4000,
@@ -46,7 +44,7 @@ export function useSyncToasts(): void {
           break;
 
         case 'peer-joined':
-          addToast({
+          toast({
             message: `${event.peer.name || 'A peer'} joined the room`,
             variant: 'info',
             duration: 3000,
@@ -54,7 +52,7 @@ export function useSyncToasts(): void {
           break;
 
         case 'peer-left':
-          addToast({
+          toast({
             message: 'A peer left the room',
             variant: 'info',
             duration: 3000,
@@ -66,7 +64,7 @@ export function useSyncToasts(): void {
           break;
 
         case 'conflict':
-          addToast({
+          toast({
             message: 'Sync conflict detected. Manual resolution may be needed.',
             variant: 'warning',
             duration: 6000,
@@ -74,7 +72,7 @@ export function useSyncToasts(): void {
           break;
 
         case 'error':
-          addToast({
+          toast({
             message: event.message || 'Sync error occurred',
             variant: 'error',
             duration: 5000,
@@ -84,7 +82,7 @@ export function useSyncToasts(): void {
     });
 
     return unsubscribe;
-  }, [addToast]);
+  }, []);
 }
 
 /**

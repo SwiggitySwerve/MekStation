@@ -14,6 +14,7 @@ import { ConventionalFighterUnitHandler } from './ConventionalFighterUnitHandler
 import { withNativeConstruction } from './nativeSourceConstruction';
 import {
   createValidationMessages,
+  type UnitFieldParseMessages,
   type UnitValidationMessages,
 } from './unitHandlerShared';
 
@@ -40,7 +41,9 @@ export class FixedWingSupportUnitHandler extends ConventionalFighterUnitHandler 
     return [];
   }
 
-  protected override parseTypeSpecificFields(document: IBlkDocument) {
+  protected override parseTypeSpecificFields(
+    document: IBlkDocument,
+  ): Partial<IConventionalFighter> & UnitFieldParseMessages {
     const base = super.parseTypeSpecificFields(document);
     const resolvedArmorType = resolveFwsArmorTypeCode(document);
     const resolvedFuel = nativeFuel(document);

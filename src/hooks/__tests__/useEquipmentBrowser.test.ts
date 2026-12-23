@@ -3,6 +3,8 @@
  *
  * Tests for the equipment browser hook that provides filtering,
  * sorting, and pagination functionality.
+ *
+ * @spec openspec/specs/equipment-browser/spec.md
  */
 
 import { act, renderHook, waitFor } from '@testing-library/react';
@@ -49,6 +51,26 @@ describe('useEquipmentBrowser', () => {
 
       expect(result.current.unitYear).toBeNull();
       expect(result.current.unitTechBase).toBeNull();
+    });
+
+    it('should return the loading, error and filter values the store holds', () => {
+      mockUseEquipmentStore.mockReturnValue({
+        ...mockStoreState,
+        isLoading: true,
+        error: 'Failed to load equipment',
+        filters: {
+          ...mockStoreState.filters,
+          search: 'laser',
+          techBase: TechBase.CLAN,
+        },
+      });
+
+      const { result } = renderHook(() => useEquipmentBrowser());
+
+      expect(result.current.isLoading).toBe(true);
+      expect(result.current.error).toBe('Failed to load equipment');
+      expect(result.current.search).toBe('laser');
+      expect(result.current.techBaseFilter).toBe(TechBase.CLAN);
     });
 
     it('should return toggle filter states', () => {

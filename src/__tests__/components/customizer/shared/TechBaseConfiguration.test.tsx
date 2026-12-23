@@ -7,6 +7,7 @@ import {
   DEFAULT_COMPONENT_VALUES,
 } from '@/components/customizer/shared/TechBaseConfiguration';
 import {
+  TechBaseComponent,
   TechBaseMode,
   createDefaultComponentTechBases,
 } from '@/types/construction/TechBaseConfiguration';
@@ -96,34 +97,28 @@ describe('TechBaseConfiguration', () => {
 
     // Find component Clan buttons (skip the mode button)
     const clanButtons = screen.getAllByText('Clan');
-    if (clanButtons.length > 1) {
-      await user.click(clanButtons[1]);
-      expect(defaultProps.onComponentChange).toHaveBeenCalled();
-    }
+    await user.click(clanButtons[1]);
+    expect(defaultProps.onComponentChange).toHaveBeenCalledWith(
+      TechBaseComponent.CHASSIS,
+      TechBase.CLAN,
+    );
   });
 
-  it('should disable component tech base buttons in non-mixed mode', () => {
-    render(
-      <TechBaseConfiguration
-        {...defaultProps}
-        mode={TechBaseMode.INNER_SPHERE}
-      />,
-    );
+  it.each([
+    [TechBaseMode.INNER_SPHERE, true],
+    [TechBaseMode.CLAN, true],
+    [TechBaseMode.MIXED, false],
+  ])('in %s mode the component buttons are disabled: %s', (mode, disabled) => {
+    render(<TechBaseConfiguration {...defaultProps} mode={mode} />);
 
-    // In non-mixed mode, component tech base buttons should be disabled
-    const isButtons = screen.getAllByText('IS');
-    const clanButtons = screen.getAllByText('Clan');
-    // Should have mode buttons + disabled component buttons
-    expect(isButtons.length + clanButtons.length).toBeGreaterThan(2);
-  });
-
-  it('should enable component tech base buttons in mixed mode', () => {
-    render(
-      <TechBaseConfiguration {...defaultProps} mode={TechBaseMode.MIXED} />,
-    );
-
-    // In mixed mode, component tech base buttons should be enabled
-    const clanButtons = screen.getAllByText('Clan');
-    expect(clanButtons.length).toBeGreaterThan(1); // Mode button + component buttons
+    // The first Clan button picks the mode; the others belong to components.
+    const [, ...clanButtons] = screen.getAllByRole('button', { name: 'Clan' });
+    const componentButtons = [
+      ...screen.getAllByRole('button', { name: 'IS' }),
+      ...clanButtons,
+    ];
+    expect(componentButtons).toHaveLength(16);
+    for (const button of componentButtons)
+      expect(button).toHaveProperty('disabled', disabled);
   });
 });

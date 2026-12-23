@@ -367,7 +367,7 @@ export function calculateTotalArmor(allocation: IArmorAllocation): number {
 /**
  * Order of locations in MegaMekLab's combined criticals array
  *
- * The MegaMekLab Python converter outputs slots in a specific order,
+ * An older converter wrote slots in a specific order,
  * with each location padded to 12 slots regardless of actual capacity.
  *
  * Order: Head, Left Leg, Right Leg, Left Arm, Right Arm, Left Torso, Right Torso, Center Torso
@@ -470,7 +470,7 @@ export interface ParsedCriticalSlots {
 /**
  * Parse MegaMekLab critical slots format into per-location arrays
  *
- * The MegaMekLab Python converter outputs slots in a combined format where:
+ * An older converter wrote slots in a combined format where:
  * - All slots are concatenated into a single entry labeled "Head"
  * - Each location is padded to 12 slots regardless of actual capacity
  * - Order: Head, LeftLeg, RightLeg, LeftArm, RightArm, LeftTorso, RightTorso, CenterTorso

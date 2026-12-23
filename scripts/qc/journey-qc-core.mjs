@@ -1470,7 +1470,7 @@ function bugExtractionTriage({
     warnings: bugs.map((bug) => `${bug.severity}:${bug.summary}`),
     evidenceRefs,
     nextDebuggingHint:
-      `Run npm.cmd run qc:journeys:bugs -- --since=${runPlan.runId} ` +
+      `Run npm run qc:journeys:bugs -- --since=${runPlan.runId} ` +
       `--min-severity=${gateSeverity} to inspect the bug packet.`,
   };
 }

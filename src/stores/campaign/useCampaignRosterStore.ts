@@ -16,15 +16,13 @@ import { create } from 'zustand';
  * - Unit roster identity + display readiness (this store)
  * - Combat state (canonical, on `useCampaignStore.campaign.unitCombatStates`)
  * - Mission history with outcomes (this store)
- * - Damage carry-forward write-through (this store proxies into
- *   canonical state via `useCampaignStore.updateCampaign`)
  *
  * Decomposition note: the type surface lives in
  * `campaignRosterStore.types.ts` and the pure helper functions in
  * `campaignRosterStore.helpers.ts` — this module keeps only the Zustand
  * store definition. Public names (`useCampaignRosterStore`,
- * `UnitReadiness`, `ICampaignMissionRecord`, `IUnitDamageState`,
- * `CampaignRosterStore`) are re-exported here so importers are unaffected.
+ * `UnitReadiness`, `ICampaignMissionRecord`, `CampaignRosterStore`)
+ * are re-exported here so importers are unaffected.
  *
  * @see openspec/specs/campaign-unit-combat-state/spec.md
  * @see src/types/campaign/RosterUnitProjection.ts
@@ -52,10 +50,7 @@ import type {
   ICampaignMissionRecord,
 } from './campaignRosterStore.types';
 
-import {
-  generateId,
-  refreshUnitsReadiness,
-} from './campaignRosterStore.helpers';
+import { generateId } from './campaignRosterStore.helpers';
 import { getCampaignStoreForRoster } from './campaignStoreAccessor';
 
 export const CAMPAIGN_ROSTER_STORE_NAME = 'campaign-roster-store';
@@ -64,13 +59,12 @@ export const CAMPAIGN_ROSTER_STORE_VERSION = 3;
 // Re-export the public type surface so existing importers
 // (`GameSessionPage.states.tsx`, `CampaignDashboardPage.utils.ts`, etc.)
 // keep resolving `UnitReadiness` / `ICampaignMissionRecord` /
-// `IUnitDamageState` / `CampaignRosterStore` from this module unchanged.
+// `CampaignRosterStore` from this module.
 export type {
   CampaignRosterActions,
   CampaignRosterState,
   CampaignRosterStore,
   ICampaignMissionRecord,
-  IUnitDamageState,
   UnitReadiness,
 } from './campaignRosterStore.types';
 
@@ -231,13 +225,7 @@ export const useCampaignRosterStore = create<CampaignRosterStore>()(
         return missionId;
       },
 
-      completeMission: (
-        missionId,
-        result,
-        damageStates,
-        gameSessionId,
-        turnsPlayed,
-      ) => {
+      completeMission: (missionId, result, gameSessionId, turnsPlayed) => {
         // Update mission record
         set((state) => ({
           missions: state.missions.map((m) =>
@@ -252,33 +240,6 @@ export const useCampaignRosterStore = create<CampaignRosterStore>()(
               : m,
           ),
           activeMissionId: null,
-        }));
-
-        // Refresh the projection's readiness from the carry-forward
-        // payload. See `applyDamageCarryForward`.
-        get().applyDamageCarryForward(damageStates);
-      },
-
-      applyDamageCarryForward: (damageStates) => {
-        // Refresh projection readiness in this store. Cached readiness is
-        // what selectors render; source-of-truth derivation happens via
-        // `deriveRosterReadiness` against canonical state.
-        //
-        // T1 (review R6): canonical `unitCombatStates` is written only by
-        // `postBattleProcessor`, keyed by roster unit through the launch
-        // manifest. This bridge used to write it too, but its callers
-        // match game units to roster units by id (a campaign session unit
-        // id, `player-<n>-<unitRef>`, never equals a roster unitId), so it
-        // never wrote real damage.
-        //
-        // The active mission id is the closest analog to a `matchId` for
-        // the legacy bridge; a synthesized id covers calls outside a
-        // mission flow (defensive only).
-        const matchId =
-          get().activeMissionId ?? `legacy-bridge-${generateId()}`;
-
-        set((state) => ({
-          units: refreshUnitsReadiness(state.units, damageStates, matchId),
         }));
       },
 

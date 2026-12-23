@@ -3,7 +3,7 @@
  * hash, and a fresh inventory of each snapshot against the recorded one.
  * Reports problems instead of throwing, so a caller sees all of them.
  *
- * @spec openspec/planning/ACTIVE-CHANGES-ROADMAP.md (Phase 5)
+ * @spec src/services/persistence/cutover/RULES.md (Phase 5)
  * @spec openspec/specs/campaign-persistence/spec.md
  */
 import Database from 'better-sqlite3';

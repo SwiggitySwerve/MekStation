@@ -45,7 +45,7 @@
         "src/services/conversion/**",
         "src/pages/api/units/import*",
         "src/pages-modules/units/{UnitImportDialog.tsx,useUnitImport.ts}",
-        "scripts/megameklab-conversion/**",
+        "scripts/unit-conversion/**",
         "src/components/**/*Import*",
         "src/services/units/unitLoaderService/**",
         "src/types/formats/**"
@@ -631,10 +631,6 @@
     },
     {
       "spec": "e2e/application-palettes.spec.ts",
-      "reason": "Nightly coverage of app shell / theming / layout / navigation; outside the approved shared-flow selections."
-    },
-    {
-      "spec": "e2e/audit-capture.spec.ts",
       "reason": "Nightly coverage of app shell / theming / layout / navigation; outside the approved shared-flow selections."
     },
     {

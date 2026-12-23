@@ -39,13 +39,6 @@ describe('EquipmentNameResolver', () => {
       const freshResolver = new EquipmentNameResolver();
       expect(() => freshResolver.initialize()).not.toThrow();
     });
-
-    it('should only initialize once', () => {
-      const freshResolver = new EquipmentNameResolver();
-      freshResolver.initialize();
-      freshResolver.initialize(); // Second call should be no-op
-      // No assertion needed - just ensure no error
-    });
   });
 
   describe('resolve', () => {

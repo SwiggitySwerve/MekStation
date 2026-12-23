@@ -4,7 +4,7 @@
  * body, opening, seed, command, save, credential, owner id or fingerprint
  * is ever copied into a report.
  *
- * @spec openspec/planning/ACTIVE-CHANGES-ROADMAP.md (Phase 5)
+ * @spec src/services/persistence/cutover/RULES.md (Phase 5)
  * @spec openspec/specs/event-store/spec.md
  * @spec openspec/specs/game-session-management/spec.md
  */

@@ -5,6 +5,7 @@
 
 // Jest globals are available
 import {
+  createEventContext,
   EventCategory,
   IBaseEvent,
   isBaseEvent,
@@ -130,5 +131,21 @@ describe('isEventContext', () => {
     expect(isEventContext(undefined)).toBe(false);
     expect(isEventContext({ gameId: 123 })).toBe(false);
     expect(isEventContext({ campaignId: null })).toBe(false);
+  });
+});
+
+describe('createEventContext', () => {
+  it('should keep the scope IDs it is given and no others', () => {
+    const all = {
+      campaignId: 'camp-1',
+      missionId: 'mission-1',
+      gameId: 'game-1',
+      pilotId: 'pilot-1',
+    };
+    expect(createEventContext(all)).toEqual(all);
+    expect(createEventContext({ pilotId: 'pilot-1' })).toEqual({
+      pilotId: 'pilot-1',
+    });
+    expect(Object.keys(createEventContext({}))).toHaveLength(0);
   });
 });

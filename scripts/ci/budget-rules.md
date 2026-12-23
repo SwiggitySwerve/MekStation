@@ -1,5 +1,15 @@
 # Deterministic CI budgets
 
+**Since 2026-12-22 no workflow asks for or publishes budget approval.** `Lint and
+Test` is decided only by its own job, which also fails on a draft. The four
+`ci-budget-*` approval workflows and the aggregator's approval step are gone, and
+the Guard only reports a missing `Lint and Test` job. Raising a budget needs a
+normal reviewed pull request. `budget-approval.mjs`, `budget-reconcile*.mjs` and
+`garden-approval*.mjs` stay until step 3 of
+`docs/repository-split/2026-12-22-repository-split.md`, because pull requests
+whose merge ref is older still load the approval script from main. "Approval code
+kept for older runs" below describes that code, not a live gate.
+
 Count gates are report-only (PARITY-PLAN §193.2). `budget-check.mjs` still
 computes every count on every run and prints typical PR jobs and the Jest cache
 census (`Cache: … files, N unkeyable, M repo-wide`); the root/desktop dependency
@@ -11,15 +21,13 @@ The values are kept in the `overBudget` list of the `ci-budget-repository`
 census artifact. What still fails the step: a workflow timeout that differs
 from its budget, an invalid or malformed `budgets.json`, a byte limit in the
 tree, a missing/unknown census, an unsupported workflow shape, a
-representative profile missing or reclassified, a manifest/lockfile disagreement and malformed PR labels. A raise
-of only count keys passes the approval check as `count-report-only`.
+representative profile missing or reclassified, a manifest/lockfile disagreement and malformed PR labels.
 
 `unit-test-shards` has two limits, because a pull request reuses cached test
 passes and every other event runs every file. Its `timeout-minutes` must be
 `${{ github.event_name == 'pull_request' && N || 20 }}`: `N` is checked against
 `budgets.json`, and the other limit against `OTHER_EVENT_MINUTES` in
-`budget-workflow.mjs`. The budget-raise approval reads only `budgets.json`, so
-it does not cover the other limit.
+`budget-workflow.mjs`.
 
 `budget-config.mjs` owns the schema, canonical numeric IDs, units, deltas and
 lowering API. `config/ci/budgets.json` declares non-size limits. Package size
@@ -65,15 +73,7 @@ main. The repo-wide limit is now 94: the owner raised it by one for
 `src/services/construction/__tests__/editableMechProjection.callers.test.ts`
 (PARITY-PLAN §185). `targets` retains 9/55/80 as tracked goals, displayed through
 `budgetTargetGaps`; missing observations remain unknown. Since PARITY-PLAN
-§193.2 these counts and their targets are report-only and raising them needs no
-approval. Non-count relaxations (timeouts, profiles) require G3's label and
-exact-head owner approval; an owner-authored raise
-instead needs the label and a matching owner-ruling entry in
-`config/ci/approved-budget-raises.json` at the PR's base commit, so the raise PR
-merges main and pushes after its entry lands. A reviewer checks each entry's
-cited ruling against the owner record; a brand-new budget key may use
-`from: null` with a positive numeric `to`, while removals (`to: null`) and
-dropped profiles cannot use the record (`docs/ci/gardening.md`, Budget raises).
+§193.2 these counts and their targets are report-only.
 Automated ratchets only lower.
 The extra trusted Guard entered main in #2666 (597976eb3); including it corrects
 9-to-10 job accounting. The 55-to-57 and 80-to-93 gaps use the full actual-keyer
@@ -156,19 +156,24 @@ outside the checkout, so formatting, lint and source-cache keys cannot consume
 them. The shared default-output boundary rejects a workspace-local temp root;
 workflow contracts pin report arguments and artifact uploads to runner temp.
 
-G3 owns approval/weekly policy code; G1 owns all workflow wiring. Read-only jobs
-prepare source-head graph JSON and timing/census artifacts. The existing trusted
-Guard pins its own default-branch SHA, executes no producer code, installs no
-dependencies, and writes the final canonical observation and advisory report.
-Its producer identity and completed PR Checks source identity remain distinct.
+G3 owns weekly policy code; G1 owns all workflow wiring. Read-only jobs
+prepare source-head graph JSON and timing/census artifacts. Since 2026-12-22 no
+workflow publishes the final canonical observation, so the weekly `CI Garden` run
+finds no new evidence and is expected to fail until step 3 removes it.
 G2 owns canonical producer validation; G3 verifies live artifact/producer/source
 provenance before a weekly observation can qualify. Weekly collection has read
 permissions; a separate trusted job publishes the issue or a proven lowering.
 
-The primary aggregator enforces live budget approval read-only.
-The primary aggregator imports the current `main` validator from a separate
-non-cone sparse checkout on every run, including job re-runs, and logs
-`budget-validator: main@<commit SHA>`. Its sparse set contains `scripts/ci` and
+## Approval code kept for older runs
+
+Everything from here on describes retired behaviour; the present tense is that
+of the code while it was wired.
+
+The primary aggregator enforced live budget approval read-only.
+It imported the current `main` validator from a separate
+non-cone sparse checkout on every run, including job re-runs, and logged
+`budget-validator: main@<commit SHA>`. Pull requests whose merge ref predates the
+removal still do. Its sparse set contains `scripts/ci` and
 only `scripts/lib/statistics.mjs` outside that directory, required transitively
 by `budget-config.mjs`. A static import-closure test guards that set. It omits
 `config/ci`: `checkBudgetPolicy` reads the PR's budgets through the GitHub API

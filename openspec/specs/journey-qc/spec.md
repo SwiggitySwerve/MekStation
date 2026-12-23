@@ -30,15 +30,15 @@ The system SHALL define a versioned journey scenario catalog for the required pl
 The system SHALL provide a single journey runner command that can execute one journey or all journeys with configurable major parameters. The command MUST support journey selection, tier, mode, seed, run count, run ID, evidence directory, dry-run, continue-on-error, failure severity gate options, and an opt-in gate that requires non-synthetic execution backing.
 
 #### Scenario: Run one combat journey
-- **WHEN** the user runs `npm.cmd run qc:journeys -- --journey=combat-1v1 --seed=42 --player-units=1 --opponent-units=1`
+- **WHEN** the user runs `npm run qc:journeys -- --journey=combat-1v1 --seed=42 --player-units=1 --opponent-units=1`
 - **THEN** the runner executes only the `combat-1v1` journey with the requested seed and unit counts
 
 #### Scenario: Dry run produces a plan without execution
-- **WHEN** the user runs `npm.cmd run qc:journeys -- --journey=campaign-short --contracts=5 --dry-run`
+- **WHEN** the user runs `npm run qc:journeys -- --journey=campaign-short --contracts=5 --dry-run`
 - **THEN** the runner writes a resolved run plan and does not execute journey steps
 
 #### Scenario: Strict backing gate rejects synthetic-only journey evidence
-- **WHEN** the user runs `npm.cmd run qc:journeys -- --journey=combat-1v1 --require-domain-backed`
+- **WHEN** the user runs `npm run qc:journeys -- --journey=combat-1v1 --require-domain-backed`
 - **THEN** the runner fails any required step that only has synthetic/catalog-backed execution evidence
 - **AND** the evidence bundle records the missing non-synthetic backing as bug and log evidence
 
@@ -108,7 +108,7 @@ The system SHALL write each run to `.sisyphus/evidence/qc-journeys/<runId>/` by 
 The system SHALL extract bug candidates from journey failures, structured logs, Playwright or browser errors, invariant violations, missing terminal states, catalog misses, failed persistence, unprocessed campaign outcomes, fallback warnings, and missing required non-synthetic execution backing. Each bug candidate MUST include severity, journey ID, run ID, step ID when available, fingerprint, summary, evidence references, and affected module.
 
 #### Scenario: Reporter filters medium-or-higher bugs
-- **WHEN** the user runs `npm.cmd run qc:journeys:bugs -- --since=latest --min-severity=medium`
+- **WHEN** the user runs `npm run qc:journeys:bugs -- --since=latest --min-severity=medium`
 - **THEN** the reporter lists only bug candidates from the latest journey evidence whose severity is medium or higher
 
 #### Scenario: Missing required backing becomes a bug
@@ -119,7 +119,7 @@ The system SHALL extract bug candidates from journey failures, structured logs, 
 The system SHALL provide a local log-search command for journey evidence. The command MUST filter structured diagnostic logs by run ID, journey ID, step ID, level, service, event, fingerprint, and time window.
 
 #### Scenario: Search warnings for latest run
-- **WHEN** the user runs `npm.cmd run qc:logs -- --run-id=latest --level=warn,error`
+- **WHEN** the user runs `npm run qc:logs -- --run-id=latest --level=warn,error`
 - **THEN** the command returns warning and error diagnostic entries from the latest journey evidence
 
 ### Requirement: Known Gap Accounting
@@ -145,7 +145,7 @@ The system SHALL include a triage packet on each journey bug candidate. The pack
 The journey QC validator SHALL verify that every required journey ID is represented by the gameplay UI flow registry and that every UI flow journey ID exists in the journey catalog and validation graph.
 
 #### Scenario: Required journey lacks UI flow
-- **WHEN** `npm.cmd run qc:journeys:validate` runs and a required journey ID is missing from the UI flow registry
+- **WHEN** `npm run qc:journeys:validate` runs and a required journey ID is missing from the UI flow registry
 - **THEN** validation fails and names the missing journey ID
 
 #### Scenario: UI flow references unknown journey
@@ -156,7 +156,7 @@ The journey QC validator SHALL verify that every required journey ID is represen
 The journey QC system SHALL provide a dedicated long-campaign stability command that executes `campaign-long` with configurable seed, contract count, run count, run ID, and evidence directory. The command MUST enforce the `campaign-long` journey, MUST default to the extended tier and a 10-contract run, and MUST write a `stability-manifest.json` into the same evidence bundle as the journey run.
 
 #### Scenario: Long campaign stability command completes
-- **WHEN** the user runs `npm.cmd run qc:campaign-long:stability -- --seed=42 --contracts=10 --runs=2`
+- **WHEN** the user runs `npm run qc:campaign-long:stability -- --seed=42 --contracts=10 --runs=2`
 - **THEN** the command executes the `campaign-long` journey with the requested parameters
 - **AND** the evidence bundle contains `run-plan.json`, `result.json`, `bugs.json`, `system.ndjson`, `report.md`, and `stability-manifest.json`
 - **AND** the manifest records pass status when all attempts reach `campaign-sequence-complete`
@@ -197,7 +197,7 @@ The long-campaign stability command SHALL write structured diagnostic logs for s
 #### Scenario: Stability logs are searchable
 - **WHEN** the long-campaign stability command detects drift
 - **THEN** `system.ndjson` includes a `campaign.stability_drift_detected` entry
-- **AND** `npm.cmd run qc:logs -- --event=campaign.stability_drift_detected` can return the entry from the latest evidence bundle
+- **AND** `npm run qc:logs -- --event=campaign.stability_drift_detected` can return the entry from the latest evidence bundle
 
 #### Scenario: Successful stability writes completion log
 - **WHEN** the long-campaign stability command completes without drift or save round-trip failures
@@ -207,27 +207,27 @@ The long-campaign stability command SHALL write structured diagnostic logs for s
 The journey runner SHALL validate every provided parameter override against the selected journey catalog definition before writing execution evidence. Validation MUST reject malformed integer, boolean, enum, and string-list values; MUST enforce declared numeric minimum and maximum bounds; and MUST name the journey ID, parameter name, offending value, and expected constraint in the failure message.
 
 #### Scenario: Invalid integer override is rejected
-- **WHEN** the user runs `npm.cmd run qc:journeys -- --journey=campaign-short --contracts=abc`
+- **WHEN** the user runs `npm run qc:journeys -- --journey=campaign-short --contracts=abc`
 - **THEN** the command fails before claiming journey execution
 - **AND** the failure message names `campaign-short`, `contracts`, `abc`, and the integer requirement
 
 #### Scenario: Out-of-range integer override is rejected
-- **WHEN** the user runs `npm.cmd run qc:journeys -- --journey=campaign-short --contracts=1`
+- **WHEN** the user runs `npm run qc:journeys -- --journey=campaign-short --contracts=1`
 - **THEN** the command fails before claiming journey execution
 - **AND** the failure message names `campaign-short`, `contracts`, `1`, and the minimum allowed value
 
 #### Scenario: Invalid enum override is rejected
-- **WHEN** the user runs `npm.cmd run qc:journeys -- --journey=mek-build --unitTechBase=NOT_REAL`
+- **WHEN** the user runs `npm run qc:journeys -- --journey=mek-build --unitTechBase=NOT_REAL`
 - **THEN** the command fails before claiming journey execution
 - **AND** the failure message names `mek-build`, `unitTechBase`, `NOT_REAL`, and the allowed enum values
 
 #### Scenario: Unknown override is rejected
-- **WHEN** the user runs `npm.cmd run qc:journeys -- --journey=mek-build --unitTechBaseTypo=CLAN`
+- **WHEN** the user runs `npm run qc:journeys -- --journey=mek-build --unitTechBaseTypo=CLAN`
 - **THEN** the command fails before claiming journey execution
 - **AND** the failure message names `unitTechBaseTypo` as an unknown journey parameter for `mek-build`
 
 #### Scenario: Valid overrides remain evidence inputs
-- **WHEN** the user runs `npm.cmd run qc:journeys -- --journey=mek-build --era=3050 --unitTechBase=CLAN --weight-class=Heavy`
+- **WHEN** the user runs `npm run qc:journeys -- --journey=mek-build --era=3050 --unitTechBase=CLAN --weight-class=Heavy`
 - **THEN** the command succeeds
 - **AND** the resolved run plan and generated artifacts record `era` as integer `3050`, `unitTechBase` as `CLAN`, and `weight-class` as `Heavy`
 
@@ -247,7 +247,7 @@ The journey QC runner SHALL collapse duplicate bug candidates that describe the 
 The journey bug reporter SHALL display compact triage context for every bug candidate that includes a triage packet. The reporter output MUST include actor, action, state before summary, state after summary, rule decision, validation result, warning list when present, failure cause when present, next debugging hint when present, and log fingerprints when present.
 
 #### Scenario: Reporter shows failure context without raw log inspection
-- **WHEN** the user runs `npm.cmd run qc:journeys:bugs -- --since=latest --min-severity=medium` after an injected combat journey failure
+- **WHEN** the user runs `npm run qc:journeys:bugs -- --since=latest --min-severity=medium` after an injected combat journey failure
 - **THEN** the reporter shows the actor, action, state before summary, state after summary, rule decision, validation status, failure cause, next debugging hint, and log fingerprint for the canonical bug
 - **AND** the user does not need to open `system.ndjson` to identify the failed step context
 
@@ -255,12 +255,12 @@ The journey bug reporter SHALL display compact triage context for every bug cand
 The journey QC system SHALL protect the long-campaign stability lane with a dedicated metadata validator and global verification wiring. The validator MUST confirm that `verify:qc` runs `verify:qc:campaign-long`, that `verify:qc:campaign-long` runs both the metadata validator and the 10-contract, 2-run stability command, that the QC registry exposes a first-class `long-campaign-stability` surface with claim `campaign.long-stability`, that `campaign-long` catalog bounds are 6-10 contracts, that the gameplay UI flow points at the stability command, that validation graph nodes expose the stability and verification commands, and that stale OpenSpec active refs fail validation.
 
 #### Scenario: Global QC includes long-campaign stability
-- **WHEN** the operator runs `npm.cmd run verify:qc`
-- **THEN** the global QC command runs `npm.cmd run verify:qc:campaign-long`
+- **WHEN** the operator runs `npm run verify:qc`
+- **THEN** the global QC command runs `npm run verify:qc:campaign-long`
 - **AND** `verify:qc:campaign-long` validates long-campaign metadata before running `qc:campaign-long:stability -- --seed=42 --contracts=10 --runs=2`
 
 #### Scenario: Metadata validator catches orphaned coverage
-- **WHEN** `npm.cmd run qc:campaign-long:validate` runs
+- **WHEN** `npm run qc:campaign-long:validate` runs
 - **THEN** it fails if the long-campaign registry surface, package script wiring, journey catalog bounds, UI flow command, validation graph nodes, source anchors, or active OpenSpec refs drift away from the long-campaign stability contract
 
 #### Scenario: Catalog contract matches stability command
@@ -574,7 +574,7 @@ Journey QC SHALL include a fresh-construction trust anchor journey that launches
 
 ### Requirement: Seam Anchor Pull-Request Gate
 
-Pull-request CI SHALL execute all three seam trust anchor journeys (per the "Seam Trust Anchor Journeys" requirement) on every code-touching pull request that is ready for review (a draft pull request's run holds the job until the pull request is marked ready, which runs it on the same head), in the e2e-testing browser-gate job (`e2e`, per the e2e-testing "PR-Gated Customizer Browser Regressions" requirement): each shard of that job's fixed matrix runs its slice of the three anchor specs, together with the customizer gate specs, in a **single** Playwright invocation under the desktop chromium project against the E2E-mode production build that shard makes — one webServer boot per shard, never one invocation per spec — so the shards together run every anchor exactly once, with test retries explicitly disabled in the invocation, overriding any CI-default retry configuration, so an anchor that fails on first attempt can never retry to green inside the gate; and that job uses the same change-detection guards as the smoke suites so documentation-only pull requests no-op with the check reporting success. The job SHALL become pull-request-blocking exclusively through membership in the existing required aggregator check's `needs` set — the same mechanism the e2e-testing "PR-Gated Coverage Floor" requirement contracts — and because a dependent job whose `needs` entry fails is skipped by default while a skipped required check reports as passing, the aggregator SHALL be hardened, without changing its job id or check-run name, to run unconditionally and fail explicitly unless every member of its `needs` set concluded success or was gated off: a member MAY conclude skipped only when its job-level condition is a conjunction of `detect-changes` gates, the aggregator names exactly those gates for it, and at least one of them was `'false'` for the run (a path gate, or `ready` on a draft pull request's run); a missing gate, or any value other than `'false'`, SHALL NOT excuse a skip; a failed or cancelled fan-out job, or any other skip, SHALL produce a failed aggregator check, never a skipped one. Every pull-request run SHALL end with a reported aggregator conclusion: if a run finishes without creating the aggregator job, a guard workflow SHALL report the required check as failed on the run's head commit, so a missing report can never look mergeable. When a pull-request run starts, the trusted publisher SHALL hold the required context pending on that run's head until that run reports, so an earlier draft run's result on the same head never stands as the required check of a pull request marked ready. A change that wires or relocates the gate SHALL NOT rename or repurpose the required aggregator's job id or check-run name and SHALL NOT modify the branch-protection required-context list: designating any check as independently required is a manual repository-settings action performed by a human administrator, never a repository file change, and any future proposal to so designate this job SHALL name that manual step and its rollback explicitly. The gate SHALL first have landed as a non-blocking sibling and joined the aggregator's `needs` set only after recorded burn-in evidence — at least three green runs on real code-touching pull requests with the job's wall-clock recorded against the change's published budget, where green means first-attempt green: a run whose report records a retried or flaky result is a burn-in failure; an anchor that fails or flakes during burn-in SHALL block the gate wiring and be triaged as an anchor stability defect under the anchors' own stability obligations, never retried away or sliced out of the gate. A change that relocates the already-wired gate into another job SHALL keep it blocking throughout, and SHALL record on the relocating pull request at least three first-attempt-green runs of the new job with its wall-clock, plus the red-path proof below. The wired gate's blocking authority SHALL be proven red-path before it is trusted: recorded evidence of a deliberately failed anchor on a never-merged pull request showing the anchor job concluding failure, the aggregator check concluding failure rather than skipped, and the pull request reporting un-mergeable at that commit; if the exercise shows the pull request mergeable, the `needs` wiring SHALL be reverted and the gate treated as undelivered. The headless invariant jest suites guarding the same seams SHALL remain unconditionally scheduled in the pull-request unit-test lane: they SHALL NOT be added to any conditional exclusion pattern, and the gate SHALL NOT duplicate their execution in the anchor job.
+Pull-request CI SHALL execute all three seam trust anchor journeys (per the "Seam Trust Anchor Journeys" requirement) on every code-touching pull request that is ready for review (a draft pull request's run holds the job until the pull request is marked ready, which runs it on the same head), in the e2e-testing browser-gate job (`e2e`, per the e2e-testing "PR-Gated Customizer Browser Regressions" requirement): each shard of that job's fixed matrix runs its slice of the three anchor specs, together with the customizer gate specs, in a **single** Playwright invocation under the desktop chromium project against the E2E-mode production build that shard makes — one webServer boot per shard, never one invocation per spec — so the shards together run every anchor exactly once, with test retries explicitly disabled in the invocation, overriding any CI-default retry configuration, so an anchor that fails on first attempt can never retry to green inside the gate; and that job uses the same change-detection guards as the smoke suites so documentation-only pull requests no-op with the check reporting success. The job SHALL become pull-request-blocking exclusively through membership in the existing required aggregator check's `needs` set — the same mechanism the e2e-testing "PR-Gated Coverage Floor" requirement contracts — and because a dependent job whose `needs` entry fails is skipped by default while a skipped required check reports as passing, the aggregator SHALL be hardened, without changing its job id or check-run name, to run unconditionally and fail explicitly unless every member of its `needs` set concluded success or was gated off: a member MAY conclude skipped only when its job-level condition is a conjunction of `detect-changes` gates, the aggregator names exactly those gates for it, and at least one of them was `'false'` for the run (a path gate, or `ready` on a draft pull request's run); a missing gate, or any value other than `'false'`, SHALL NOT excuse a skip; a failed or cancelled fan-out job, or any other skip, SHALL produce a failed aggregator check, never a skipped one. Every pull-request run SHALL end with a reported aggregator conclusion: if a run finishes without creating the aggregator job, a guard workflow SHALL report the required check as failed on the run's head commit, so a missing report can never look mergeable. The aggregator SHALL conclude failure on every draft pull request's run, even when each of its jobs passed or was gated off, so a draft run's partial result never stands as the required check of a pull request marked ready. No other workflow SHALL publish the required context, except that the guard SHALL clear its own failure once a push or pull-request run on the same head completes with a successful aggregator. A change that wires or relocates the gate SHALL NOT rename or repurpose the required aggregator's job id or check-run name and SHALL NOT modify the branch-protection required-context list: designating any check as independently required is a manual repository-settings action performed by a human administrator, never a repository file change, and any future proposal to so designate this job SHALL name that manual step and its rollback explicitly. The gate SHALL first have landed as a non-blocking sibling and joined the aggregator's `needs` set only after recorded burn-in evidence — at least three green runs on real code-touching pull requests with the job's wall-clock recorded against the change's published budget, where green means first-attempt green: a run whose report records a retried or flaky result is a burn-in failure; an anchor that fails or flakes during burn-in SHALL block the gate wiring and be triaged as an anchor stability defect under the anchors' own stability obligations, never retried away or sliced out of the gate. A change that relocates the already-wired gate into another job SHALL keep it blocking throughout, and SHALL record on the relocating pull request at least three first-attempt-green runs of the new job with its wall-clock, plus the red-path proof below. The wired gate's blocking authority SHALL be proven red-path before it is trusted: recorded evidence of a deliberately failed anchor on a never-merged pull request showing the anchor job concluding failure, the aggregator check concluding failure rather than skipped, and the pull request reporting un-mergeable at that commit; if the exercise shows the pull request mergeable, the `needs` wiring SHALL be reverted and the gate treated as undelivered. The headless invariant jest suites guarding the same seams SHALL remain unconditionally scheduled in the pull-request unit-test lane: they SHALL NOT be added to any conditional exclusion pattern, and the gate SHALL NOT duplicate their execution in the anchor job.
 
 #### Scenario: An anchor failure blocks the pull request
 

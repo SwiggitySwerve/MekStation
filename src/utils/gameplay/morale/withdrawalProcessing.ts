@@ -45,18 +45,15 @@ import { buildMissingMoraleEvents } from './moraleEvaluation';
 export function applyMoralePass(session: IGameSession): IGameSession {
   const { turn, phase } = session.currentState;
   let updated = session;
-  // `buildMissingMoraleEvents` derives the full suffix in one shot, but
-  // we re-derive after each append so the next event's `from` level
-  // reflects the prior shift. The suffix shrinks by one each iteration.
-  for (;;) {
-    const missing = buildMissingMoraleEvents(
-      updated.id,
-      updated.events,
-      turn,
-      phase,
-    );
-    if (missing.length === 0) break;
-    updated = appendEvent(updated, missing[0]);
+  // A `MoraleShifted` event triggers no shift itself, so appending one never
+  // changes the rest of the suffix: derive it once and append it in order.
+  for (const event of buildMissingMoraleEvents(
+    session.id,
+    session.events,
+    turn,
+    phase,
+  )) {
+    updated = appendEvent(updated, event);
   }
   return updated;
 }

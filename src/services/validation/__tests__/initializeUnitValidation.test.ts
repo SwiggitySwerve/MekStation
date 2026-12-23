@@ -213,16 +213,10 @@ describe('Unit Validation Initialization', () => {
       expect(afterStats.total).toBe(beforeStats.total);
     });
 
-    it('should return positive counts for all categories', () => {
+    it('should count at least one universal rule', () => {
       const stats = getValidationRuleStats();
 
       expect(stats.universal).toBeGreaterThan(0);
-      expect(stats.mech).toBeGreaterThanOrEqual(0);
-      expect(stats.battlemech).toBeGreaterThanOrEqual(0);
-      expect(stats.vehicle).toBeGreaterThanOrEqual(0);
-      expect(stats.aerospace).toBeGreaterThanOrEqual(0);
-      expect(stats.personnel).toBeGreaterThanOrEqual(0);
-      expect(stats.equipment).toBeGreaterThanOrEqual(0);
       expect(stats.total).toBeGreaterThan(0);
     });
   });

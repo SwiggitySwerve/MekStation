@@ -21,7 +21,7 @@ afterEach(() => {
 function fixture() {
   const file = path.join(root, 'sources.ndjson');
   const sources = Buffer.from('{"path":"vehicles/source.blk"}\n');
-  writeSourceManifest(file, sources, ['vehicles'], 'vehicles');
+  writeSourceManifest(file, sources, 'vehicles');
   const artifacts = {
     sources,
     computed: Buffer.from('computed'),
@@ -30,13 +30,7 @@ function fixture() {
   const produce = jest.fn(async () => artifacts);
   const validate = (value: IFamilyArtifacts & { manifest?: Buffer }) => {
     if (!value.manifest) throw new Error('Missing family receipt');
-    validateSourceManifest(
-      file,
-      value.sources,
-      'vehicles',
-      'python',
-      value.manifest,
-    );
+    validateSourceManifest(file, value.sources, 'vehicles', value.manifest);
   };
   return {
     cacheDir: root,
@@ -69,7 +63,7 @@ it.each(['missing', 'tampered', 'stale', 'wrong-family', 'wrong-folders'])(
         converterInputs: Record<string, string>;
       } = JSON.parse(entry.manifest.toString('utf8'));
       if (kind === 'stale')
-        receipt.converterInputs['scripts/megameklab-conversion/mtf_parser.py'] =
+        receipt.converterInputs['scripts/unit-conversion/source.ts'] =
           '0'.repeat(64);
       else if (kind === 'wrong-family') receipt.scope = 'aerospace';
       else receipt.folders = ['fighters'];

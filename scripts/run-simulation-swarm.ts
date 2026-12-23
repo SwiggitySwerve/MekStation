@@ -118,7 +118,7 @@ export async function runSwarmMode(
   console.log(`Runs:          ${config.runs}`);
   console.log(`Base seed:     ${config.seed}`);
   console.log(`Map radius:    ${config.mapRadius}`);
-  console.log(`Terrain biome: ${config.terrainBiome}`);
+  console.log(`Terrain biome: ${config.terrainBiome} (recorded only)`);
   console.log(
     `Side A - BV: ${config.sideA.bvBudget}, units: ${config.sideA.unitCount}, AI: ${config.sideA.aiVariant}, pilots: ${config.sideA.pilotSkillBand}`,
   );
@@ -200,10 +200,7 @@ export async function runSwarmMode(
 
     const pilotsA = generateRandomPilots({
       count: actualUnitCounts.player,
-      strategy:
-        config.sideA.pilotStrategy === 'vault'
-          ? 'vault-sample'
-          : 'template-synthesis',
+      strategy: 'template-synthesis',
       random: forceRandom,
       skillTemplate: pilotSkillBandToTemplate(config.sideA.pilotSkillBand),
       namePrefix: 'Player',
@@ -211,10 +208,7 @@ export async function runSwarmMode(
 
     const pilotsB = generateRandomPilots({
       count: actualUnitCounts.opponent,
-      strategy:
-        config.sideB.pilotStrategy === 'vault'
-          ? 'vault-sample'
-          : 'template-synthesis',
+      strategy: 'template-synthesis',
       random: forceRandom,
       skillTemplate: pilotSkillBandToTemplate(config.sideB.pilotSkillBand),
       namePrefix: 'Opfor',

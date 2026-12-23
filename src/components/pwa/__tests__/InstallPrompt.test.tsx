@@ -1,12 +1,7 @@
-import { render } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import { InstallPrompt } from '../InstallPrompt';
-
-// Type for window with optional localStorage for testing
-interface WindowWithOptionalLocalStorage extends Omit<Window, 'localStorage'> {
-  localStorage?: Storage;
-}
 
 // Mock localStorage
 const localStorageMock = (() => {
@@ -52,64 +47,43 @@ describe('InstallPrompt', () => {
     jest.clearAllMocks();
   });
 
-  describe('Component Rendering', () => {
-    it('should render without errors', () => {
-      const { container } = render(<InstallPrompt />);
-      expect(container).toBeTruthy();
-    });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
 
+  describe('Component Rendering', () => {
     it('should not display prompt when not triggered', () => {
       const { container } = render(<InstallPrompt />);
       // Prompt should not be visible without beforeinstallprompt event
       expect(container.querySelector('.fixed')).not.toBeInTheDocument();
     });
-  });
 
-  describe('LocalStorage Integration', () => {
-    it('should respect localStorage dismissal check', () => {
-      // Set a recent dismissal
-      localStorage.setItem(
-        'pwa-install-prompt-dismissed',
-        Date.now().toString(),
+    it('shows the offered prompt until it is dismissed, then stays hidden', () => {
+      jest.useFakeTimers();
+      const offer = () =>
+        act(() => {
+          window.dispatchEvent(new Event('beforeinstallprompt'));
+          // The prompt waits three seconds before it appears.
+          jest.advanceTimersByTime(3000);
+        });
+      const first = render(<InstallPrompt className="custom-class" />);
+      offer();
+      expect(first.container.querySelector('.fixed')).toHaveClass(
+        'custom-class',
       );
 
-      const { container } = render(<InstallPrompt />);
-      expect(container).toBeTruthy();
-    });
+      fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+      expect(first.container.querySelector('.fixed')).toBeNull();
+      first.unmount();
 
-    it('should handle missing localStorage gracefully', () => {
-      const originalLocalStorage = window.localStorage;
-      delete (window as WindowWithOptionalLocalStorage).localStorage;
+      const second = render(<InstallPrompt />);
+      offer();
+      expect(second.container.querySelector('.fixed')).toBeNull();
 
-      const { container } = render(<InstallPrompt />);
-
-      // Should not throw
-      expect(container).toBeTruthy();
-
-      // Restore localStorage
-      window.localStorage = originalLocalStorage;
-    });
-  });
-
-  describe('Standalone Mode Detection', () => {
-    it('should handle component lifecycle', () => {
-      const { unmount } = render(<InstallPrompt />);
-
-      expect(() => {
-        unmount();
-      }).not.toThrow();
-    });
-  });
-
-  describe('Edge Cases', () => {
-    it('should handle custom className prop', () => {
-      const { container } = render(<InstallPrompt className="custom-class" />);
-      expect(container).toBeTruthy();
-    });
-
-    it('should render with default props', () => {
-      const { container } = render(<InstallPrompt />);
-      expect(container).toBeTruthy();
+      jest.advanceTimersByTime(7 * 24 * 60 * 60 * 1000);
+      const later = render(<InstallPrompt />);
+      offer();
+      expect(later.container.querySelector('.fixed')).not.toBeNull();
     });
   });
 });

@@ -4,7 +4,7 @@
  * binary cells byte for byte, ignore physical row order, keep unknown
  * tables and count declared foreign-key edges and dangling references.
  *
- * @spec openspec/planning/ACTIVE-CHANGES-ROADMAP.md (Phase 5)
+ * @spec src/services/persistence/cutover/RULES.md (Phase 5)
  * @spec openspec/specs/campaign-persistence/spec.md
  */
 import Database from 'better-sqlite3';

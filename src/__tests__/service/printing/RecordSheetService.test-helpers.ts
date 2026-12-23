@@ -4,11 +4,14 @@
  * @spec openspec/specs/record-sheet-export/spec.md
  */
 
+import { jsPDF } from 'jspdf';
+
 import {
   RecordSheetService,
   getRecordSheetService,
 } from '@/services/printing/RecordSheetService';
-import { PaperSize } from '@/types/printing';
+import { renderToCanvasHighDPI } from '@/services/printing/svgRecordSheetRenderer/canvas';
+import { type IPDFExportOptions, PaperSize } from '@/types/printing';
 
 import { createDOMMock } from '../../helpers';
 
@@ -235,31 +238,20 @@ describe('RecordSheetService', () => {
   });
 
   describe('renderPreview', () => {
-    it('should render preview to canvas', async () => {
-      const unit = createMockUnit();
-      const data = service.extractData(unit);
+    it.each([
+      [undefined, PaperSize.LETTER],
+      [PaperSize.A4, PaperSize.A4],
+    ])('should draw paper %s', async (paper, expected) => {
+      const data = service.extractData(createMockUnit());
 
-      await service.renderPreview(mockCanvas, data);
+      await service.renderPreview(mockCanvas, data, paper);
 
-      // Should not throw and complete successfully
-    });
-
-    it('should use specified paper size', async () => {
-      const unit = createMockUnit();
-      const data = service.extractData(unit);
-
-      await service.renderPreview(mockCanvas, data, PaperSize.A4);
-
-      // Should complete successfully with A4 paper size
-    });
-
-    it('should default to LETTER paper size', async () => {
-      const unit = createMockUnit();
-      const data = service.extractData(unit);
-
-      await service.renderPreview(mockCanvas, data);
-
-      // Should complete successfully with default LETTER size
+      expect(renderToCanvasHighDPI).toHaveBeenLastCalledWith(
+        '<svg></svg>',
+        mockCanvas,
+        expect.any(Number),
+        expected,
+      );
     });
   });
 
@@ -276,64 +268,45 @@ describe('RecordSheetService', () => {
   });
 
   describe('exportPDF', () => {
-    it('should export PDF with default options', async () => {
-      const unit = createMockUnit();
-      const data = service.extractData(unit);
+    // Exports the default unit and returns what reached jsPDF.
+    const exported = async (options?: IPDFExportOptions) => {
+      const createElement = document.createElement.bind(document);
+      const spy = jest
+        .spyOn(document, 'createElement')
+        .mockImplementation((tag: string) =>
+          tag === 'canvas' ? mockCanvas : createElement(tag),
+        );
+      const constructor = jest.mocked(jsPDF);
+      constructor.mockClear();
+      await service.exportPDF(service.extractData(createMockUnit()), options);
+      spy.mockRestore();
+      return {
+        format: constructor.mock.calls[0][0],
+        save: constructor.mock.results[0].value.save,
+      };
+    };
 
-      // Mock document.createElement
-      const originalCreateElement = document.createElement.bind(document);
-      document.createElement = jest.fn((tag: string) => {
-        if (tag === 'canvas') {
-          return mockCanvas;
-        }
-        return originalCreateElement(tag);
-      });
-
-      await service.exportPDF(data);
-
-      // Restore
-      document.createElement = originalCreateElement;
+    it('should export a letter PDF named after the unit by default', async () => {
+      const { format, save } = await exported();
+      expect(format).toMatchObject({ format: 'letter' });
+      expect(save).toHaveBeenCalledWith('Atlas-AS7-D.pdf');
     });
 
     it('should use custom filename when provided', async () => {
-      const unit = createMockUnit();
-      const data = service.extractData(unit);
-
-      const originalCreateElement = document.createElement.bind(document);
-      document.createElement = jest.fn((tag: string) => {
-        if (tag === 'canvas') {
-          return mockCanvas;
-        }
-        return originalCreateElement(tag);
-      });
-
-      await service.exportPDF(data, {
+      const { save } = await exported({
         paperSize: PaperSize.LETTER,
         filename: 'custom-filename.pdf',
         includePilotData: false,
       });
-
-      document.createElement = originalCreateElement;
+      expect(save).toHaveBeenCalledWith('custom-filename.pdf');
     });
 
     it('should support A4 paper size', async () => {
-      const unit = createMockUnit();
-      const data = service.extractData(unit);
-
-      const originalCreateElement = document.createElement.bind(document);
-      document.createElement = jest.fn((tag: string) => {
-        if (tag === 'canvas') {
-          return mockCanvas;
-        }
-        return originalCreateElement(tag);
-      });
-
-      await service.exportPDF(data, {
+      const { format } = await exported({
         paperSize: PaperSize.A4,
         includePilotData: false,
       });
-
-      document.createElement = originalCreateElement;
+      expect(format).toMatchObject({ format: 'a4' });
     });
   });
 

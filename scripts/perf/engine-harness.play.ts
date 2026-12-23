@@ -208,7 +208,7 @@ export function createLiveSession(config: IPlayConfig): InteractiveSession {
   const engine = new GameEngine({
     seed: config.seed,
     mapRadius: config.mapRadius,
-    turnLimit: 999,
+    turnLimit: 200,
     grid: gridFor(config.mapRadius, config.terrain),
   });
   return engine.createInteractiveSession(

@@ -17,7 +17,6 @@
  * Connection status is process-local. Restart defaults to disconnected
  * (reads still work; mutation intents are refused typed, never queued).
  *
- * @see openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/design.md (D6, D7)
  * @spec openspec/specs/campaign-replication/spec.md
  */
 
