@@ -158,11 +158,7 @@ export function deriveRosterReadiness(
     !state.combatReady && fullyRestored
       ? { ...state, combatReady: true }
       : state;
-  if (
-    !isUnitCombatReady(effectiveState) ||
-    state.destroyedLocations.includes('CT')
-  )
-    return 'Destroyed';
+  if (!isUnitCombatReady(effectiveState)) return 'Destroyed';
   if (
     state.destroyedComponents.length > 0 ||
     state.destroyedLocations.length > 0

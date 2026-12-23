@@ -18,6 +18,7 @@ import {
   legHeatSinkCapacity,
   workingHeatSinkCapacity,
   partialWingHeatCapacity,
+  stealthArmorHeat,
 } from '@/utils/gameplay/heat';
 import { getHotDogHeatTargetNumberModifier } from '@/utils/gameplay/spaModifiers';
 
@@ -59,6 +60,7 @@ export interface IHeatAccounting {
   readonly source:
     | 'external'
     | 'engine_hit'
+    | 'stealth_armor'
     | 'environment'
     | 'firing'
     | 'movement';
@@ -86,6 +88,7 @@ export function createHeatEmissionContext(options: {
 function selectGeneratedHeatSource(options: {
   readonly externalHeat: number;
   readonly engineHeat: number;
+  readonly stealthHeat: number;
   readonly environmentHeat: number;
   readonly weaponHeat: number;
   readonly movementHeat: number;
@@ -95,10 +98,12 @@ function selectGeneratedHeatSource(options: {
     environmentHeat,
     externalHeat,
     movementHeat,
+    stealthHeat,
     weaponHeat,
   } = options;
   if (externalHeat > 0) return 'external';
   if (engineHeat > 0) return 'engine_hit';
+  if (stealthHeat > 0) return 'stealth_armor';
   if (environmentHeat > weaponHeat && environmentHeat > movementHeat) {
     return 'environment';
   }
@@ -133,6 +138,7 @@ export function computeHeatAccounting(options: {
     componentDamage.engineHits,
     unit.shutdown ?? false,
   );
+  const stealthHeat = stealthArmorHeat(unit);
   const baseDissipation = workingHeatSinkCapacity(
     unit.heatSinks ?? BASE_HEAT_SINKS,
     unit.heatSinkType,
@@ -183,7 +189,12 @@ export function computeHeatAccounting(options: {
   );
 
   const generated =
-    weaponHeat + movementHeat + engineHeat + environmentHeat + externalHeat;
+    weaponHeat +
+    movementHeat +
+    engineHeat +
+    stealthHeat +
+    environmentHeat +
+    externalHeat;
   const previousHeat = unit.heat;
   const newHeat = Math.max(0, previousHeat + generated - dissipation);
 
@@ -203,6 +214,7 @@ export function computeHeatAccounting(options: {
     source: selectGeneratedHeatSource({
       externalHeat,
       engineHeat,
+      stealthHeat,
       environmentHeat,
       weaponHeat,
       movementHeat,

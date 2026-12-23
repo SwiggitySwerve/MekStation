@@ -1,5 +1,4 @@
 import type { IGameEvent } from '@/types/gameplay';
-import type { UnitDestroyedCause } from '@/types/gameplay/UnitDestroyedCause';
 import type { CriticalHitEvent } from '@/utils/gameplay/criticalHitResolution/types';
 
 import { GameEventType, GamePhase } from '@/types/gameplay';
@@ -17,10 +16,6 @@ type PsrTriggeredCriticalEvent = Extract<
   { type: 'psr_triggered' }
 >;
 type PilotHitCriticalEvent = Extract<CriticalHitEvent, { type: 'pilot_hit' }>;
-type UnitDestroyedCriticalEvent = Extract<
-  CriticalHitEvent,
-  { type: 'unit_destroyed' }
->;
 
 export interface IEmitCritEventsOptions {
   events: IGameEvent[];
@@ -213,19 +208,6 @@ function emitPilotHitEvent(
   );
 }
 
-function mapCriticalDestructionCause(
-  event: UnitDestroyedCriticalEvent,
-): DestructionCause {
-  const rawCause = event.payload.cause;
-  if (rawCause === 'damage') {
-    return 'engine_destroyed';
-  }
-  if (rawCause === 'pilot_death') {
-    return 'pilot_death';
-  }
-  return rawCause as UnitDestroyedCause;
-}
-
 /**
  * Translate resolver critical events into runner game events.
  *
@@ -251,7 +233,7 @@ export function emitCritEvents(
         emitPilotHitEvent(options, event);
         break;
       case 'unit_destroyed':
-        destructionCause = mapCriticalDestructionCause(event);
+        destructionCause = event.payload.cause;
         break;
     }
   }

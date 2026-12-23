@@ -16,8 +16,6 @@ import {
 import {
   calculateAntiAirQuirkModifier,
   calculateTargetingQuirkModifier,
-  calculateDistractingModifier,
-  calculateLowProfileModifier,
 } from './targetingQuirks';
 import {
   calculateAccurateWeaponModifier,
@@ -72,17 +70,6 @@ export function calculateAttackerQuirkModifiers(
     );
     if (multiTracMod) modifiers.push(multiTracMod);
   }
-
-  // Distracting (target)
-  const distractMod = calculateDistractingModifier(targetQuirks);
-  if (distractMod) modifiers.push(distractMod);
-
-  // Low Profile (target — only if not already covered by partial cover)
-  const lowProfMod = calculateLowProfileModifier(
-    targetQuirks,
-    target.partialCover,
-  );
-  if (lowProfMod) modifiers.push(lowProfMod);
 
   // Weapon quirks (if weapon ID provided)
   if (weaponId) {

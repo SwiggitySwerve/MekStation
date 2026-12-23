@@ -12,14 +12,17 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
+import { getEngineCriticalHeat, STEALTH_ARMOR_HEAT } from '@/constants/heat';
 import {
   TerrainType,
   TERRAIN_PROPERTIES,
   ITerrainFeature,
 } from '@/types/gameplay/TerrainTypes';
+import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
 import type { CriticalSlotManifest } from './criticalHitResolution';
 
+import { isStealthArmorActive } from './electronicWarfare';
 import { isLegLocation } from './hitLocation';
 import { parseWaterDepth } from './waterDepth';
 
@@ -30,6 +33,30 @@ export function workingHeatSinkCapacity(
   destroyed = 0,
 ): number {
   return Math.max(0, count - destroyed) * (type === 'double' ? 2 : 1);
+}
+
+/**
+ * Heat stealth armor makes this turn. Only 'Mechs and fighters heat up for it
+ * (HeatResolver.java:365-367,1033-1035, MegaMek 48fcb2f64a1b).
+ */
+export function stealthArmorHeat(unit: IUnitGameState): number {
+  const heatsUp = unit.combatState
+    ? unit.combatState.kind === 'aero'
+    : isBattleMechLikeUnitType(unit.unitType);
+  return heatsUp && isStealthArmorActive(unit) ? STEALTH_ARMOR_HEAT : 0;
+}
+
+/**
+ * Heat the coming heat phase adds whatever the unit does: engine damage and
+ * stealth armor. Forecasts add it to the heat of moving and firing.
+ */
+export function standingHeat(unit: IUnitGameState): number {
+  return (
+    getEngineCriticalHeat(
+      unit.componentDamage?.engineHits ?? 0,
+      unit.shutdown ?? false,
+    ) + stealthArmorHeat(unit)
+  );
 }
 
 /** MegaMek 48fcb2f64 Mek.java:1995-2008. */

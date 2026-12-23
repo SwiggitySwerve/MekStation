@@ -362,6 +362,7 @@ export function attackPreResolutionForInteractiveAttack(params: {
   return prepareAttackContext({
     attackerId: input.attackerId,
     weaponIds: usableWeaponAttacks.map((weapon) => weapon.weaponId),
+    weaponNames: usableWeaponAttacks.map((weapon) => weapon.weaponName),
     targetId: input.targetId,
     gameState: combatStateWithRosterUnitTypes(
       input.session.currentState,

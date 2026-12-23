@@ -18,6 +18,7 @@ import {
 } from '@/utils/gameplay/pilotingSkillRolls';
 
 import { createGameEvent } from './utils';
+import { emitCritEvents } from './weaponAttackCriticalEvents';
 
 export function emitMovementDamageChainEvents(options: {
   events: IGameEvent[];
@@ -116,6 +117,18 @@ export function emitMovementDamageChainEvents(options: {
       );
     }
   }
+
+  // Engine slots that went with a side torso; mines roll no criticals.
+  emitCritEvents({
+    events,
+    gameId,
+    turn,
+    attackerId: unitId,
+    targetId: unitId,
+    critEvents: damageResult.criticalEvents ?? [],
+    targetAlreadyDestroyed: false,
+    phase,
+  });
 }
 
 export function queueMineLegDamagePSR(options: {

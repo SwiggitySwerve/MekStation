@@ -29,6 +29,7 @@ import { sha256 } from 'js-sha256';
 
 import type { IGameEvent } from '@/types/gameplay';
 
+import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { ReplayFidelityVersionError } from '@/types/gameplay/ReplayFidelityVersion';
 
 import type { ReplayQuarantineReason } from './ReplayQuarantineRegistry';
@@ -127,6 +128,7 @@ export function loadReplayLibraryNdjson(
         attributed,
         REPLAY_LIBRARY_SOURCE_FORMAT_ID,
         'Line is not a valid IGameEvent envelope',
+        events.find((event) => event.type === GameEventType.GameCreated),
       );
       census = REPLAY_LIBRARY_CENSUS_PROJECTOR.project(census, upcast);
       events.push(envelope);

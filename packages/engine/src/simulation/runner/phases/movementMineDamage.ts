@@ -8,9 +8,19 @@ import {
   type IGameEvent,
   type IGameState,
   type IHexCoordinate,
+  type IUnitGameState,
   type GamePhase,
 } from '@/types/gameplay';
-import { phaseDamageOf, resolveDamage } from '@/utils/gameplay/damage';
+import { buildDefaultComponentDamageState } from '@/utils/gameplay/componentDamage';
+import {
+  buildDefaultCriticalSlotManifest,
+  type CriticalSlotManifest,
+} from '@/utils/gameplay/criticalHitResolution';
+import {
+  type IUnitDamageState,
+  phaseDamageOf,
+  resolveDamage,
+} from '@/utils/gameplay/damage';
 import { roll2d6, type D6Roller } from '@/utils/gameplay/hitLocation';
 import { determinePhysicalHitLocation } from '@/utils/gameplay/physicalAttacks';
 
@@ -20,6 +30,7 @@ import {
   queueMineLegDamagePSR,
 } from './movementMineDamageEvents';
 import { appendUnitDestroyedEvent, createGameEvent } from './utils';
+import { persistDamageManifest } from './weaponAttackHitResolutionState';
 
 const EMP_BATTLEMECH_NO_EFFECT_MAX = 6;
 const EMP_BATTLEMECH_INTERFERENCE_MAX = 8;
@@ -33,6 +44,26 @@ const TRIPOD_MINE_DAMAGE_LOCATIONS = [
   'center_leg',
 ] satisfies readonly CombatLocation[];
 
+/** The slots a side torso takes with it when the blast reaches one. */
+function withCriticalSlots(
+  damageState: IUnitDamageState,
+  unit: IUnitGameState,
+  manifestsByUnit: Map<string, CriticalSlotManifest> | undefined,
+): IUnitDamageState {
+  return {
+    ...damageState,
+    criticalContext: {
+      unitId: unit.id,
+      manifest:
+        manifestsByUnit?.get(unit.id) ??
+        unit.criticalSlotManifest ??
+        buildDefaultCriticalSlotManifest(),
+      componentDamage:
+        unit.componentDamage ?? buildDefaultComponentDamageState(),
+    },
+  };
+}
+
 export function applyVibrabombDamageToBattleMech(options: {
   currentState: IGameState;
   events: IGameEvent[];
@@ -41,6 +72,7 @@ export function applyVibrabombDamageToBattleMech(options: {
   damage: number;
   phase: GamePhase;
   d6Roller: D6Roller;
+  manifestsByUnit?: Map<string, CriticalSlotManifest>;
 }): IGameState {
   const { damage, d6Roller, events, gameId, phase, unitId } = options;
   let currentState = options.currentState;
@@ -60,7 +92,7 @@ export function applyVibrabombDamageToBattleMech(options: {
     });
     const damageState = buildDamageState(unitBeforeDamage);
     const damageResult = resolveDamage(
-      damageState,
+      withCriticalSlots(damageState, unitBeforeDamage, options.manifestsByUnit),
       hitLocation,
       clusterDamage,
       d6Roller,
@@ -72,7 +104,13 @@ export function applyVibrabombDamageToBattleMech(options: {
       unitId,
       damageResult.state,
       damageResult.result,
+      damageResult.componentDamage,
     );
+    persistDamageManifest({
+      manifestsByUnit: options.manifestsByUnit,
+      targetId: unitId,
+      manifest: damageResult.manifest,
+    });
     emitMovementDamageChainEvents({
       events,
       gameId,
@@ -139,6 +177,7 @@ export function applyMineDamageToBattleMech(options: {
   damagePerLeg: number;
   phase: GamePhase;
   d6Roller: D6Roller;
+  manifestsByUnit?: Map<string, CriticalSlotManifest>;
 }): IGameState {
   const { d6Roller, damagePerLeg, events, gameId, phase, unitId } = options;
   let currentState = options.currentState;
@@ -159,7 +198,7 @@ export function applyMineDamageToBattleMech(options: {
 
     const damageState = buildDamageState(unitBeforeDamage);
     const damageResult = resolveDamage(
-      damageState,
+      withCriticalSlots(damageState, unitBeforeDamage, options.manifestsByUnit),
       location,
       damagePerLeg,
       d6Roller,
@@ -171,7 +210,13 @@ export function applyMineDamageToBattleMech(options: {
       unitId,
       damageResult.state,
       damageResult.result,
+      damageResult.componentDamage,
     );
+    persistDamageManifest({
+      manifestsByUnit: options.manifestsByUnit,
+      targetId: unitId,
+      manifest: damageResult.manifest,
+    });
     emitMovementDamageChainEvents({
       events,
       gameId,

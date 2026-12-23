@@ -1,11 +1,13 @@
 /**
  * Missile rack identification shared by the firing side (runner cluster/Streak
  * resolution, selected-AMS session cluster) and the damage previews, so a
- * hydrated mount id such as `lrm-16-0` reads as the same rack everywhere.
+ * mount reads as the same rack everywhere.
  *
  * The family check mirrors `isMissileWeapon` in `specialWeaponMechanics`; it is
  * kept local because that module imports this one's facade.
  */
+
+import { weaponTypeText } from '../weaponTypeText';
 
 const ROCKETS = String.raw`(?<![a-z])rl|rocket[\s-]*launcher`;
 const MISSILE_FAMILY = new RegExp(
@@ -18,38 +20,29 @@ const MISSILE_RACK = new RegExp(
 );
 const HAG_RACK = /(?<![a-z])hag[\s/-]?(20|30|40)(?!\d)/i;
 
-/** Drop the trailing `-<mountIndex>` hydration adds to catalog ids. */
-function mountBaseId(weaponId: string): string {
-  const match = weaponId.match(/^(.+)-(\d+)$/);
-  return match ? match[1] : weaponId;
-}
+// ISSilverBulletGauss.java:80: the pellets of every shot.
+const SILVER_BULLET_PELLETS = 15;
+const MACHINE_GUN_ARRAY = /machine gun array \((\d)\)/i;
 
 function rackIn(
   pattern: RegExp,
   weaponId: string,
   weaponName: string,
 ): number | undefined {
-  for (const candidate of [mountBaseId(weaponId), weaponId, weaponName]) {
-    const match = candidate.match(pattern);
-    if (!match) continue;
-    const size = parseInt(match[1], 10);
-    if (Number.isFinite(size) && size > 0) return size;
-  }
-  return undefined;
+  const match = weaponTypeText(weaponId, weaponName).match(pattern);
+  const size = match ? parseInt(match[1], 10) : 0;
+  return size > 0 ? size : undefined;
 }
 
-/** True for LRM/SRM/MRM/ATM/MML/rocket mounts, by base id or display name. */
+/** True for LRM/SRM/MRM/ATM/MML/rocket mounts. */
 export function isMissileClusterWeapon(
   weaponId: string,
   weaponName: string,
 ): boolean {
-  return (
-    MISSILE_FAMILY.test(mountBaseId(weaponId)) ||
-    MISSILE_FAMILY.test(weaponName)
-  );
+  return MISSILE_FAMILY.test(weaponTypeText(weaponId, weaponName));
 }
 
-/** Rack size read from the base id, the full id, then the name; else undefined. */
+/** Rack size of a missile launcher; else undefined. */
 export function missileRackSize(
   weaponId: string,
   weaponName: string,
@@ -65,14 +58,43 @@ function hyperAssaultGaussRack(
 }
 
 /**
+ * The Silver Bullet Gauss rifle, which only fires cluster rounds: LB-X pellets
+ * from a gun with a single kind of round (ISSilverBulletGauss.java:123).
+ */
+export function isSilverBulletGauss(
+  weaponId: string,
+  weaponName: string,
+): boolean {
+  return /silver bullet|^sbgr\b/i.test(weaponTypeText(weaponId, weaponName));
+}
+
+/** Guns a machine gun array fires together (`linkMachineGunArrays`). */
+export function machineGunArraySize(
+  weaponId: string,
+  weaponName: string,
+): number | undefined {
+  return rackIn(MACHINE_GUN_ARRAY, weaponId, weaponName);
+}
+
+/** Rounds one shot spends: one for each gun of a machine gun array. */
+export function roundsPerShot(weaponId: string, weaponName: string): number {
+  return machineGunArraySize(weaponId, weaponName) ?? 1;
+}
+
+/**
  * Projectiles a weapon rolls on the cluster table with every shot: a missile
- * rack, or the slugs of a Hyper-Assault Gauss rifle (HAGWeaponHandler.java,
+ * rack, the guns of a machine gun array, the pellets of a Silver Bullet Gauss
+ * rifle, or the slugs of a Hyper-Assault Gauss rifle (HAGWeaponHandler.java,
  * 48fcb2f64), which is no missile and which an anti-missile system ignores.
  */
 export function clusterRackSize(
   weaponId: string,
   weaponName: string,
 ): number | undefined {
+  const guns = machineGunArraySize(weaponId, weaponName);
+  // An array down to one gun hits with it (MGAWeaponHandler.java:140).
+  if (guns !== undefined) return guns > 1 ? guns : undefined;
+  if (isSilverBulletGauss(weaponId, weaponName)) return SILVER_BULLET_PELLETS;
   return (
     missileRackSize(weaponId, weaponName) ??
     hyperAssaultGaussRack(weaponId, weaponName)
@@ -99,6 +121,6 @@ export function weaponClusterModifier(
     if (range <= HAG_SHORT_RANGE) return 2;
     return range > HAG_MEDIUM_RANGE ? -2 : 0;
   }
-  const text = `${weaponId} ${weaponName}`;
+  const text = weaponTypeText(weaponId, weaponName);
   return /prototype/i.test(text) && /rocket/i.test(text) ? -1 : 0;
 }

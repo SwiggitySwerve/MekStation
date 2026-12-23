@@ -1,14 +1,26 @@
 import type { IPhysicalAttackDeclaredPayload } from '@/types/gameplay';
 
-import { CombatLocation, GamePhase, IGameSession } from '@/types/gameplay';
+import {
+  CombatLocation,
+  FiringArc,
+  GamePhase,
+  IGameSession,
+} from '@/types/gameplay';
 
 import { resolveDamage as resolveDamagePipeline } from './damage';
 import { type D6Roller } from './diceTypes';
 import { createDamageAppliedEvent } from './gameEvents';
 import { emitPilotAndDestructionEvents } from './gameSessionAttackResolution.damageEvents';
-import { buildDamageStateFromUnit } from './gameSessionAttackResolutionHelpers';
+import {
+  buildDamageStateFromUnit,
+  emitCriticalEvents,
+} from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
 import { appendPhysicalCriticalChecks } from './gameSessionPhysicalCriticals';
+import {
+  hasNativeHitTable,
+  resolveNativeMeleeHitEvents,
+} from './nativeAttackHitEvents';
 import {
   chargeAttackerHitArc,
   determineDfaAttackerLegLocation,
@@ -103,6 +115,19 @@ export function appendPhysicalLocationDamage(
 
   if (!sequenced) return currentSession;
 
+  // Engine slots that went with a side torso.
+  currentSession = emitCriticalEvents(
+    currentSession,
+    options.damageResult.criticalEvents ?? [],
+    options.turn,
+    options.unitId,
+    {
+      phase: GamePhase.PhysicalAttack,
+      sourceUnitId: options.sourceUnitId,
+      emitCriticalHitPrelude: true,
+    },
+  );
+
   // Events follow dice order: head-hit and VDNI consciousness rolls happen
   // inside resolveDamage, then each internal-structure breach gets one normal
   // critical determination from the physical critical owner.
@@ -122,19 +147,58 @@ export function appendPhysicalLocationDamage(
   });
 }
 
+/**
+ * Damage in 5-point clusters, or one blow, to a unit that is not a 'Mech.
+ * Returns undefined for a 'Mech, whose callers roll its own melee tables.
+ */
+function appendNativeMeleeDamage(
+  options: IAppendPhysicalAttackDamageEventsOptions,
+  unitId: string,
+  clusters: readonly number[],
+  hitArc: FiringArc,
+): IGameSession | undefined {
+  let currentSession = options.session;
+  if (!hasNativeHitTable(currentSession.currentState.units[unitId]))
+    return undefined;
+  for (const damage of clusters) {
+    const { units } = currentSession.currentState;
+    if (units[unitId].destroyed) break;
+    const events = resolveNativeMeleeHitEvents({
+      gameId: currentSession.id,
+      turn: options.turn,
+      history: currentSession.events,
+      roster: currentSession.units,
+      attackerId: options.payload.attackerId,
+      attackerPosition: units[options.payload.attackerId]?.position,
+      targetState: units[unitId],
+      damage,
+      hitArc,
+      d6Roller: options.d6Roller,
+    });
+    if (events) currentSession = events.reduce(appendEvent, currentSession);
+  }
+  return currentSession;
+}
+
 function appendTargetPhysicalDamageEvents(
   options: IAppendPhysicalAttackDamageEventsOptions,
 ): IGameSession {
   const { payload, result, targetState } = options;
-  if (!result.hit || result.targetDamage <= 0 || !result.hitLocation) {
-    return options.session;
-  }
+  if (!result.hit || result.targetDamage <= 0) return options.session;
 
   const usesClusters =
     payload.attackType === 'charge' || payload.attackType === 'dfa';
   const clusters: readonly number[] = usesClusters
     ? splitPhysicalDamageIntoClusters(result.targetDamage)
     : [result.targetDamage];
+
+  const native = appendNativeMeleeDamage(
+    options,
+    payload.targetId,
+    clusters,
+    result.hitArc ?? FiringArc.Front,
+  );
+  if (native || !result.hitLocation) return native ?? options.session;
 
   let currentSession = options.session;
   for (const [clusterIndex, clusterDamage] of clusters.entries()) {
@@ -257,6 +321,13 @@ function appendChargeAttackerDamageEvents(
     result.attackerDamage,
   );
   const arc = chargeAttackerHitArc(options.attackerState, options.targetState);
+  const native = appendNativeMeleeDamage(
+    options,
+    payload.attackerId,
+    attackerClusters,
+    arc,
+  );
+  if (native) return native;
   for (const clusterDamage of attackerClusters) {
     currentSession = appendPhysicalLocationDamage({
       session: currentSession,

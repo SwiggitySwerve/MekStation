@@ -1,6 +1,7 @@
 import { IGameState, IHexGrid } from '@/types/gameplay';
 import { calculateFiringArc } from '@/utils/gameplay/firingArc';
 import { hexDistance } from '@/utils/gameplay/hexMath';
+import { hasNativeHitTable } from '@/utils/gameplay/nativeAttackHitEvents';
 import {
   BATTLEMECH_MAX_DISPLACEMENT_ELEVATION_CHANGE,
   computePushDisplacement,
@@ -112,6 +113,7 @@ export function buildPhysicalAttackInput(options: {
         target.position,
         target.facing,
       ),
+      targetHasNativeHitTable: hasNativeHitTable(target),
       targetPilotingSkill: target.piloting,
       attackerEvading: unit.isEvading,
       attackerLoadingOrUnloadingCargo: unit.isLoadingOrUnloadingCargo,

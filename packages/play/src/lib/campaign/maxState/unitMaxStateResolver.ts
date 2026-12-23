@@ -121,18 +121,21 @@ export function unitMaxStateFromAdapted(
 }
 
 /**
- * Resolve one roster unit's construction maxima, or `null` when the
- * design cannot be resolved.
+ * Resolve one roster unit's construction and its maxima, or `null` when
+ * the design cannot be resolved.
  *
  * `adaptUnit` returns `null` on a canonical miss and throws on a missing
  * or unsupported custom design; both mean the same thing here, so the
  * throw is caught and reported as "no maxima" rather than failing the
  * whole roster.
  */
-export async function resolveUnitMaxState(
+export async function resolveUnitConstruction(
   unit: IMaxStateRosterUnit,
   readCustom?: CustomUnitDefinitionReader,
-): Promise<IUnitMaxState | null> {
+): Promise<{
+  readonly design: IAdaptedUnit;
+  readonly limits: IUnitMaxState;
+} | null> {
   const unitRef = unit.unitRef;
   if (!unitRef) return null;
   try {
@@ -147,11 +150,14 @@ export async function resolveUnitMaxState(
     }
     const adapted = await adaptUnit(unitRef, {}, reader);
     if (!adapted) return null;
-    return unitMaxStateFromAdapted(
-      unit.unitId,
-      adapted,
-      pinned ? { designRevision: { unitRef, version } } : {},
-    );
+    return {
+      design: adapted,
+      limits: unitMaxStateFromAdapted(
+        unit.unitId,
+        adapted,
+        pinned ? { designRevision: { unitRef, version } } : {},
+      ),
+    };
   } catch (error) {
     logger.warn('Could not resolve campaign repair limits', {
       unitId: unit.unitId,
@@ -161,6 +167,14 @@ export async function resolveUnitMaxState(
     });
     return null;
   }
+}
+
+/** The maxima alone; see `resolveUnitConstruction`. */
+export async function resolveUnitMaxState(
+  unit: IMaxStateRosterUnit,
+  readCustom?: CustomUnitDefinitionReader,
+): Promise<IUnitMaxState | null> {
+  return (await resolveUnitConstruction(unit, readCustom))?.limits ?? null;
 }
 
 /**

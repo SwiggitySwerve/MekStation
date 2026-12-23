@@ -79,6 +79,9 @@ export function getEngineCriticalHeat(
   return shutdown ? 0 : engineHits * ENGINE_HIT_HEAT;
 }
 
+/** Stealth armor heat: 10 a turn while on (ArmorType.java:68, 48fcb2f64a1b). */
+export const STEALTH_ARMOR_HEAT = 10;
+
 // =============================================================================
 // To-Hit Penalty Table
 // =============================================================================

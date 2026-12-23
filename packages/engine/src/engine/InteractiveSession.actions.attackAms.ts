@@ -9,7 +9,6 @@ import type { calculateFiringArc } from '@/utils/gameplay/firingArc';
 
 import { consumeAmmo, isEnergyWeapon } from '@/utils/gameplay/ammoTracking';
 import {
-  amsMountBaseId,
   checkReactiveAMSDefenderEligibility,
   checkReactiveAMSMountLegality,
   countPriorAMSUsesThisTurn,
@@ -20,13 +19,10 @@ import {
 } from '@/utils/gameplay/amsEligibility';
 import { isMissileWeapon } from '@/utils/gameplay/specialWeaponMechanics';
 import { weaponMountCoversTargetArc } from '@/utils/gameplay/weaponMountArcs';
+import { weaponTypeText } from '@/utils/gameplay/weaponTypeText';
 
 function isMissileAttackWeapon(weapon: IWeaponAttack): boolean {
-  return (
-    isMissileWeapon(amsMountBaseId(weapon.weaponId)) ||
-    isMissileWeapon(weapon.weaponName) ||
-    /\bmml[\s-]?\d+/i.test(`${weapon.weaponId} ${weapon.weaponName}`)
-  );
+  return isMissileWeapon(weaponTypeText(weapon.weaponId, weapon.weaponName));
 }
 
 export function buildSelectedAMSWeaponMounts(input: {

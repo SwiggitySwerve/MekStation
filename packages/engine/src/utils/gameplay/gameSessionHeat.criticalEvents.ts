@@ -1,5 +1,3 @@
-import type { UnitDestroyedCause } from '@/types/gameplay/UnitDestroyedCause';
-
 import {
   GameEventType,
   GamePhase,
@@ -43,12 +41,6 @@ function createHeatCriticalHitEvent(
       count: 1,
     },
   };
-}
-
-function mapCriticalDestructionCause(cause: string): UnitDestroyedCause {
-  return cause === 'damage'
-    ? 'engine_destroyed'
-    : (cause as UnitDestroyedCause);
 }
 
 export function emitHeatCriticalEvents(
@@ -164,7 +156,7 @@ export function emitHeatCriticalEvents(
           turn,
           GamePhase.Heat,
           unitId,
-          mapCriticalDestructionCause(event.payload.cause),
+          event.payload.cause,
         ),
       );
     }

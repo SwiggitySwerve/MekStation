@@ -8,6 +8,7 @@ import type {
 
 import { RangeBracket } from '@/types/gameplay';
 
+import { roundsPerShot } from './clusterWeapons';
 import {
   minimumRangePenaltyForWeapon,
   weaponBracketAtDistance,
@@ -30,7 +31,8 @@ export function weaponImpactForStatus(
     weaponName: weapon.name,
     heat: weapon.heat,
     damage: weaponDamageValue(weapon),
-    ammoConsumed: ammoRemaining === undefined ? 0 : 1,
+    ammoConsumed:
+      ammoRemaining === undefined ? 0 : roundsPerShot(weapon.id, weapon.name),
     ammoRemaining,
   };
 }

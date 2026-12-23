@@ -7,6 +7,7 @@ const {
 } = require('./config/jest/corpus-suites');
 const { deferredPatterns } = require('./config/jest/deferred-tests');
 const { perfSensitiveTestPatterns } = require('./config/jest/perf-sensitive');
+const { otherPackagesPatterns } = require('./config/jest/test-packages');
 const {
   SOURCE_ROOTS,
   inEveryRoot,
@@ -64,6 +65,8 @@ const sharedTestPathIgnorePatterns = [
   '<rootDir>/e2e/',
   '/e2e/',
   'e2e/',
+  // Every project below takes these patterns, so TEST_PACKAGE narrows them all.
+  ...otherPackagesPatterns(process.env.TEST_PACKAGE),
 ];
 
 const sharedModulePathIgnorePatterns = ['<rootDir>/.claude/worktrees/'];

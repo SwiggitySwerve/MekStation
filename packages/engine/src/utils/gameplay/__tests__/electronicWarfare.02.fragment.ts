@@ -1,4 +1,4 @@
-import { IHexCoordinate } from '@/types/gameplay';
+import { IHexCoordinate, RangeBracket } from '@/types/gameplay';
 
 import {
   isInECMBubble,
@@ -50,97 +50,24 @@ function makeProbe(
 // =============================================================================
 
 describe('Stealth Armor', () => {
-  it('should provide +0 at short range with active ECM', () => {
-    const state = createEWState(
-      [makeECM({ entityId: 'unit1', teamId: 'A', position: { q: 0, r: 0 } })],
-      [],
+  it.each([
+    [RangeBracket.Short, undefined],
+    [RangeBracket.Medium, 1],
+    [RangeBracket.Long, 2],
+    [RangeBracket.Extreme, 2],
+  ])('makes a shot at %s range harder by %s', (bracket, value) => {
+    expect(calculateStealthArmorModifier(true, bracket, false)?.value).toBe(
+      value,
     );
-    const result = calculateStealthArmorModifier(
-      true,
-      'unit1',
-      'A',
-      'short',
-      state,
-    );
-    expect(result.modifier).toBe(0);
-    expect(result.active).toBe(true);
   });
 
-  it('should provide +1 at medium range with active ECM', () => {
-    const state = createEWState(
-      [makeECM({ entityId: 'unit1', teamId: 'A', position: { q: 0, r: 0 } })],
-      [],
-    );
-    const result = calculateStealthArmorModifier(
-      true,
-      'unit1',
-      'A',
-      'medium',
-      state,
-    );
-    expect(result.modifier).toBe(1);
-    expect(result.active).toBe(true);
-  });
-
-  it('should provide +2 at long range with active ECM', () => {
-    const state = createEWState(
-      [makeECM({ entityId: 'unit1', teamId: 'A', position: { q: 0, r: 0 } })],
-      [],
-    );
-    const result = calculateStealthArmorModifier(
-      true,
-      'unit1',
-      'A',
-      'long',
-      state,
-    );
-    expect(result.modifier).toBe(2);
-    expect(result.active).toBe(true);
-  });
-
-  it('should provide +0 when ECM is destroyed', () => {
-    const state = createEWState(
-      [makeECM({ entityId: 'unit1', teamId: 'A', operational: false })],
-      [],
-    );
-    const result = calculateStealthArmorModifier(
-      true,
-      'unit1',
-      'A',
-      'long',
-      state,
-    );
-    expect(result.modifier).toBe(0);
-    expect(result.active).toBe(false);
-  });
-
-  it('should provide +0 when ECM is in ECCM mode', () => {
-    const state = createEWState(
-      [makeECM({ entityId: 'unit1', teamId: 'A', mode: 'eccm' })],
-      [],
-    );
-    const result = calculateStealthArmorModifier(
-      true,
-      'unit1',
-      'A',
-      'long',
-      state,
-    );
-    expect(result.modifier).toBe(0);
-    expect(result.active).toBe(false);
-  });
-
-  it('should provide +0 when unit has no stealth armor', () => {
-    const state = createEWState([], []);
-    const result = calculateStealthArmorModifier(
-      false,
-      'unit1',
-      'A',
-      'long',
-      state,
-    );
-    expect(result.modifier).toBe(0);
-    expect(result.active).toBe(false);
+  it('does nothing while it is off or against conventional infantry', () => {
+    expect(
+      calculateStealthArmorModifier(false, RangeBracket.Long, false),
+    ).toBeNull();
+    expect(
+      calculateStealthArmorModifier(true, RangeBracket.Long, true),
+    ).toBeNull();
   });
 
   it('stealth armor modifiers should match spec constants', () => {

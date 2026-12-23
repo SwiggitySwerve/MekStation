@@ -14,9 +14,11 @@ import type {
 import type { D6Roller } from '../diceTypes';
 
 import { resolveCriticalHits } from '../criticalHitResolution';
+import { ENGINE_DESTRUCTION_THRESHOLD } from '../criticalHitResolution/constants';
 import { isHeadHit, roll2d6 } from '../hitLocation';
 import { checkCriticalHitTrigger, getCriticalHitCount } from './critical';
 import { checkUnitDestruction } from './destruction';
+import { loseSideTorsoEngineSlots } from './engineLoss';
 import { applyPilotDamage } from './pilot';
 import { armorNegatedHit } from './specialArmor';
 import {
@@ -145,10 +147,12 @@ function resolveCriticalDamage(options: {
   const { initialState, locationDamages, roller, rollCriticalHits } = options;
   const ctx = initialState.criticalContext;
   let currentState = options.state;
-  let runningManifest: CriticalSlotManifest | undefined = ctx?.manifest;
+  // The slots go with the location before anything rolls for a critical.
+  const engineLoss = ctx && loseSideTorsoEngineSlots(ctx, locationDamages);
+  let runningManifest: CriticalSlotManifest | undefined = engineLoss?.manifest;
   let runningComponentDamage: IComponentDamageState | undefined =
-    ctx?.componentDamage;
-  const criticalEvents: CriticalHitEvent[] = [];
+    engineLoss?.componentDamage;
+  const criticalEvents: CriticalHitEvent[] = [...(engineLoss?.events ?? [])];
   const criticalHits: ICriticalHitResult[] = [];
   const criticalTriggers: { location: CombatLocation; count: number }[] = [];
 
@@ -309,7 +313,7 @@ function mapCriticalHitResults(
 
 function resolveDamageDestruction(
   state: IUnitDamageState,
-  criticalEvents: readonly CriticalHitEvent[],
+  { componentDamage, criticalEvents }: CriticalDamageResolution,
 ): DamageDestructionResolution {
   const {
     state: stateAfterDestruction,
@@ -320,7 +324,14 @@ function resolveDamageDestruction(
     return { state: stateAfterDestruction, destroyed, cause };
   }
 
-  const eventCause = findCriticalEventDestructionCause(criticalEvents);
+  // The third engine slot is fatal however it was lost: to a critical hit or
+  // with a side torso (TWDamageManager.java:1252-1264).
+  const eventCause =
+    findCriticalEventDestructionCause(criticalEvents) ??
+    (componentDamage &&
+    componentDamage.engineHits >= ENGINE_DESTRUCTION_THRESHOLD
+      ? 'engine_destroyed'
+      : undefined);
   if (!eventCause) {
     return { state: stateAfterDestruction, destroyed, cause };
   }
@@ -342,16 +353,8 @@ function resolveDamageDestruction(
 function findCriticalEventDestructionCause(
   criticalEvents: readonly CriticalHitEvent[],
 ): IUnitDamageState['destructionCause'] | undefined {
-  for (const event of criticalEvents) {
-    if (event.type !== 'unit_destroyed') {
-      continue;
-    }
-    if (event.payload.cause === 'damage') {
-      return 'engine_destroyed';
-    }
-    return event.payload.cause;
-  }
-  return undefined;
+  return criticalEvents.find((event) => event.type === 'unit_destroyed')
+    ?.payload.cause;
 }
 
 export function finalizeDamageResolution(options: {
@@ -410,10 +413,7 @@ export function finalizeDamageResolution(options: {
     currentState = neuralFeedbackPilotDamage.state;
   }
 
-  const destruction = resolveDamageDestruction(
-    currentState,
-    criticalDamage.criticalEvents,
-  );
+  const destruction = resolveDamageDestruction(currentState, criticalDamage);
 
   return {
     state: destruction.state,

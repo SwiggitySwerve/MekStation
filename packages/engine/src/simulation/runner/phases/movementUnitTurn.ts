@@ -237,6 +237,7 @@ export function runMovementUnitTurn(
     environmentalConditions,
     optionalRules,
     d6Roller,
+    manifestsByUnit: options.manifestsByUnit,
   });
 }
 

@@ -24,6 +24,7 @@ import { recordedSessionGrid } from './sessionTerrain';
 import { unitAbilityIds } from './spaModifiers/canonicalize';
 import { isMissileWeapon } from './specialWeaponMechanics';
 import { rangedTargetNumber } from './toHit/aggregation';
+import { weaponTypeText } from './weaponTypeText';
 
 /**
  * Derive ranged environmental to-hit modifiers (light, precipitation, fog,
@@ -53,7 +54,7 @@ export function buildEnvironmentalAttackModifiers({
   return calculateEnvironmentalModifiers(environmentalConditions, {
     isEnergyWeapon: weapon ? isEnergyWeapon(weapon.name) : false,
     isMissileWeapon: weapon
-      ? isMissileWeapon(weapon.id) || isMissileWeapon(weapon.name)
+      ? isMissileWeapon(weaponTypeText(weapon.id, weapon.name))
       : false,
     pilotAbilities: unitAbilityIds(attackerUnit),
     designatedEnvironment: attackerUnit.designatedEnvironment,

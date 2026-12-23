@@ -2,6 +2,7 @@ import {
   clusterRackSize,
   damageForProjectiles,
   isMissileClusterWeapon,
+  isStreakLauncher,
   lookupClusterHits,
   projectileDamageGroups,
   rollClusterParts,
@@ -9,6 +10,7 @@ import {
   missileRackSize,
   weaponClusterModifier,
 } from '@/utils/gameplay/clusterWeapons';
+import { weaponTypeText } from '@/utils/gameplay/weaponTypeText';
 
 import type { IWeapon, IWeaponFiringMode } from '../../ai/types';
 
@@ -24,11 +26,7 @@ import {
   sandblasterClusterModifier,
   type IMissileClusterModifierContext,
 } from './weaponAttackClusterModifiers';
-import {
-  isClusterSlugMode,
-  isStreakWeaponMount,
-} from './weaponAttackFiringModeClassifiers';
-import { weaponTypeFromMountId } from './weaponAttackHelpers';
+import { isClusterSlugMode } from './weaponAttackFiringModeClassifiers';
 
 export interface IResolvedShotWeapon {
   readonly weapon: IWeapon;
@@ -62,8 +60,7 @@ function landedShot(
 }
 
 function clusterSizeForLBX(weapon: IWeapon): number {
-  const baseId = weaponTypeFromMountId(weapon.id);
-  const match = baseId.match(/lb-(\d+)-x(?:-ac)?/i);
+  const match = weaponTypeText(weapon.id, weapon.name).match(/lb[\s-](\d+)-x/i);
   if (match) {
     return parseInt(match[1], 10);
   }
@@ -189,7 +186,8 @@ function resolveStreakModeHit(options: {
   clusterContext?: IMissileClusterModifierContext;
 }): IResolvedShotWeapon {
   const { baseWeapon, clusterContext, shotWeapon } = options;
-  if (!isStreakWeaponMount(baseWeapon)) return { weapon: shotWeapon };
+  if (!isStreakLauncher(baseWeapon.id, baseWeapon.name))
+    return { weapon: shotWeapon };
 
   const projectileCount = missileRackSize(baseWeapon.id, baseWeapon.name);
   if (projectileCount === undefined) {

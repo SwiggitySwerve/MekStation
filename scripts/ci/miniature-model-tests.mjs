@@ -4,7 +4,7 @@
 //
 // Git holds only the two pack manifests; `npm run miniatures:fetch` downloads
 // the model files. A test that reads model bytes imports the model-files
-// helper and is skipped when the files are absent, so the unit shards pass
+// helper and is skipped when the files are absent, so the package tests pass
 // without the pack. This runner is the other half: it runs such files with
 // the pack required (a missing file is then an error) and fails unless every
 // selected file ran, at least one test ran, and none was skipped or failed.
