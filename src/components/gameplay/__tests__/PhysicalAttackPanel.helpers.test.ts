@@ -1,6 +1,5 @@
 /**
- * Regression guard for audit finding A-11
- * (docs/audits/2026-06-09-full-codebase-review.md): the reconciliation merge
+ * Regression guard for copy coverage: the reconciliation merge
  * 7f22e4f22 shrank REASON_COPY from an exhaustive
  * Record<PhysicalAttackInvalidReason, string> to a 24-entry Partial, so ~60
  * validator reason codes rendered blank in the physical-attack UI. The runtime

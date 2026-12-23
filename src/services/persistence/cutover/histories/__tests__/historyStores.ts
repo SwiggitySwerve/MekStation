@@ -6,7 +6,7 @@
  * built from those recorded events under new match ids: a completed match,
  * an active match, and an active match whose opening is rewritten to the
  * older v2 form that records no rules. Nothing else is authored.
- * @spec openspec/planning/ACTIVE-CHANGES-ROADMAP.md (Phase 5)
+ * @spec src/services/persistence/cutover/RULES.md (Phase 5)
  * @spec openspec/specs/event-store/spec.md
  */
 import Database from 'better-sqlite3';

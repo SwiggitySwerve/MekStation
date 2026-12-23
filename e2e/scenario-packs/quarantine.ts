@@ -1,38 +1,32 @@
-/** Owned exceptions to recapture, expired by their owner's ledger delivery. */
+/**
+ * Packs the Nightly re-capture skips. Both were written by hand: no supported
+ * journey mints them, and the re-capture check reads their class as a combat
+ * match log, which a co-op campaign is not. An exception lasts while
+ * docs/OPEN-WORK.md names the pack.
+ */
 export interface IScenarioPackQuarantine {
   readonly packId: 'coop-host-review' | 'coop-guest-proposal';
   readonly reason: 'no sanctioned co-op generator/checkpoint contract';
-  readonly ownerUnit: string;
-  readonly diagnosisDoc: string;
 }
 
-export interface IQuarantineOwnerUnit {
-  readonly id: string;
-  readonly state: string;
-}
-
-const diagnosisDoc =
-  'docs/audits/2026-10-18-scenario-pack-recapture-diagnosis.md';
+/** The list whose entry for a pack keeps its quarantine alive. */
+export const QUARANTINE_OPEN_WORK = 'docs/OPEN-WORK.md';
 
 export const SCENARIO_PACK_QUARANTINES: readonly IScenarioPackQuarantine[] = [
   {
     packId: 'coop-host-review',
     reason: 'no sanctioned co-op generator/checkpoint contract',
-    ownerUnit: 'P2J',
-    diagnosisDoc,
   },
   {
     packId: 'coop-guest-proposal',
     reason: 'no sanctioned co-op generator/checkpoint contract',
-    ownerUnit: 'P2J',
-    diagnosisDoc,
   },
 ];
 
-/** Called by both the nightly entry point and the live-ledger guard test. */
+/** Called by both the nightly entry point and the guard test. */
 export function validateScenarioPackQuarantines(
   quarantines: readonly IScenarioPackQuarantine[],
-  units: readonly IQuarantineOwnerUnit[],
+  openWork: string,
   registeredPackIds: readonly string[],
 ): void {
   const seen = new Set<string>();
@@ -46,21 +40,13 @@ export function validateScenarioPackQuarantines(
         `Quarantine names unregistered pack ${quarantine.packId}`,
       );
     }
-    const owner = units.find((unit) => unit.id === quarantine.ownerUnit);
-    if (!owner) {
+    if (!openWork.includes(`\`${quarantine.packId}\``)) {
       throw new Error(
-        `Quarantine ${quarantine.packId}: ownerUnit ${quarantine.ownerUnit} does not exist`,
+        `Quarantine ${quarantine.packId} expired: ${QUARANTINE_OPEN_WORK} no longer names it; lift the quarantine and register its sanctioned generator/checkpoint contract`,
       );
     }
-    if (['main-verified', 'complete', 'archived'].includes(owner.state)) {
-      throw new Error(
-        `Quarantine ${quarantine.packId} expired: ownerUnit ${owner.id} is ${owner.state}; lift the quarantine and register its sanctioned generator/checkpoint contract`,
-      );
-    }
-    if (!quarantine.reason.trim() || !quarantine.diagnosisDoc.trim()) {
-      throw new Error(
-        `Quarantine ${quarantine.packId} requires a reason and diagnosis document`,
-      );
+    if (!quarantine.reason.trim()) {
+      throw new Error(`Quarantine ${quarantine.packId} requires a reason`);
     }
   }
 }

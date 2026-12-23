@@ -11,7 +11,7 @@
  * the guarded handle. Revoked, expired and former-GM rows are history and
  * are counted, never refused.
  *
- * @spec openspec/planning/CAMPAIGN-HOUSE-RULES.md (Phase 5)
+ * @spec docs/CAMPAIGN-HOUSE-RULES.md (Phase 5)
  * @spec openspec/specs/campaign-authority/spec.md
  */
 import { canonicalJson, sha256Hex } from '../sqlite/sqliteCanonical';

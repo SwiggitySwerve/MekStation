@@ -29,7 +29,6 @@
  *
  * @spec openspec/changes/add-campaign-persistence/specs/campaign-persistence/spec.md
  *   - Requirement: Campaign Serialization Round-Trip
- * Tracker: docs/audits/2026-06-09-remediation-tracker.md (parallel track T3)
  */
 
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';

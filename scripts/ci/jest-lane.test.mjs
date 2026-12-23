@@ -51,11 +51,11 @@ test('stable forwards a test path and -t name in order', () => {
   );
 });
 
-test('roadmap with no extras keeps its args unchanged', () => {
-  const plan = buildLaneInvocations('roadmap', []);
+test('corpus with no extras keeps its args unchanged', () => {
+  const plan = buildLaneInvocations('corpus', []);
   assert.deepEqual(
     plan.invocations.map((i) => i.args),
-    [['jest', '--selectProjects', 'roadmap', '--watchAll=false']],
+    [['jest', '--selectProjects', 'corpus', '--watchAll=false']],
   );
 });
 
@@ -92,7 +92,7 @@ test('an unknown lane keeps its error and exit 1', () => {
     assert.equal(plan.exitCode, 1);
     assert.equal(
       plan.error,
-      `Unknown Jest lane "${lane ?? ''}". Expected one of: stable, corpus, roadmap, perf-sensitive`,
+      `Unknown Jest lane "${lane ?? ''}". Expected one of: stable, corpus, perf-sensitive`,
     );
   }
 });

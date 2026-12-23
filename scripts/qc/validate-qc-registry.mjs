@@ -330,17 +330,6 @@ function validatePathReference(label, field, index, value, issues) {
   }
 }
 
-function archivedChangeMatches(changeRef) {
-  const archiveDir = path.join(openspecChangesDir, 'archive');
-  if (!fs.existsSync(archiveDir)) return [];
-  return fs
-    .readdirSync(archiveDir, { withFileTypes: true })
-    .filter(
-      (entry) => entry.isDirectory() && entry.name.endsWith(`-${changeRef}`),
-    )
-    .map((entry) => entry.name);
-}
-
 function validateActiveChangeReference(label, index, changeRef, issues) {
   if (typeof changeRef !== 'string' || changeRef.trim() === '') {
     issues.push(
@@ -352,14 +341,9 @@ function validateActiveChangeReference(label, index, changeRef, issues) {
   const activePath = path.join(openspecChangesDir, changeRef);
   if (fs.existsSync(activePath)) return;
 
-  const archivedMatches = archivedChangeMatches(changeRef);
-  const archiveNote =
-    archivedMatches.length > 0
-      ? ` Found archived match(es): ${archivedMatches.join(', ')}.`
-      : '';
   issues.push(
     fail(
-      `${label}: activeChangeRefs[${index}] does not resolve to an active OpenSpec change: ${changeRef}.${archiveNote}`,
+      `${label}: activeChangeRefs[${index}] does not resolve to an active OpenSpec change: ${changeRef}.`,
     ),
   );
 }

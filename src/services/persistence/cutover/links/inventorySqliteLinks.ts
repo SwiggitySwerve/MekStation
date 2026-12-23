@@ -8,7 +8,7 @@
  * Only the handles passed in are read, only with statements SQLite
  * reports as read-only, and nothing global is opened or changed.
  *
- * @spec openspec/planning/ACTIVE-CHANGES-ROADMAP.md (Phase 5)
+ * @spec src/services/persistence/cutover/RULES.md (Phase 5)
  * @spec openspec/specs/campaign-persistence/spec.md
  */
 import { canonicalJson, sha256Hex } from '../sqlite/sqliteCanonical';

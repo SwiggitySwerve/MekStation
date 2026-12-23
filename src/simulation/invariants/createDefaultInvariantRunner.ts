@@ -17,8 +17,6 @@
  * summary + violation exit gate were hollow. Moving the factory here
  * makes the registration set unit-testable and gives the CLI a single
  * import to wire into both modes.
- *
- * @see docs/audits/2026-06-09-full-codebase-review.md (E-7)
  */
 
 import {

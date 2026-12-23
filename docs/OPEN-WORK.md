@@ -1,0 +1,198 @@
+# Open work
+
+This is the list of things MekStation does not do yet and that a player or developer would still want. It was made on 22 December 2026 by reading the old roadmap, audits, council notes and archived changes and checking each item against the code at `718d1917c`. Finished and replaced plans are left out.
+
+Take an item off when it is built. Add one when you leave something undone.
+
+**Reading an old source.** The records were deleted after this list was made. Read one with `git show 718d1917c:<path>`. "Roadmap ledger" below means `openspec/planning/2026-09-12-roadmap-completion/units.json`; its narrative is `PROGRESS.md` beside it.
+
+**See also.** [Owner decisions](OWNER-DECISIONS.md) · [Campaign house rules](CAMPAIGN-HOUSE-RULES.md) · [Repository split plan](repository-split/2026-12-22-repository-split.md) · [Reusable miniature weapon connections](../openspec/planning/miniature-weapon-mounts.md)
+
+## Agreed next
+
+The owner said yes to each of these on 22 December 2026. "Playthrough" is `docs/audits/2026-12-16-mekstation-playthrough.md`; the number is its item.
+
+- **Step through automatic phases to the next choice.** A setting that can be switched off. It stops for a decision, a new injury or a reveal, and every skipped event can still be read. Campaign and skirmish share the order summary and side panel. The log matches stepping by hand. _Source:_ playthrough, 4.
+- **Another opponent without rebuilding the force.** Show the asked-for and actual Battle Value before the battle starts, with pilot quality and why the roster missed its target. A new opponent keeps the force, map and scenario. _Source:_ playthrough, 5.
+- **Damage taken, armor lost and excess damage shown separately,** with one rule for who gets a kill in the summary and the saved report. Say plainly when the killer is unknown. Older battles stay readable. _Source:_ playthrough, 6.
+- **A clearer crowded map.** Lighter overlays, a short key for them and a strong front marker. Changes to unit shapes belong to the miniature work. _Source:_ playthrough, 7.
+- **Catalog matches before Battle Value has loaded.** Mark the value as pending. A Battle Value filter must not count a pending value as zero. _Source:_ playthrough, 8.
+- **A surviving pilot can take over another unit** when their own is destroyed. Today only reserves can take another seat. _Source:_ `openspec/planning/ACTIVE-CHANGES-ROADMAP.md`, open work 4.
+- **Save a replay to a file.** A replay file can already be opened. No online link. _Source:_ `openspec/changes/archive/2026-01-20-add-audit-timeline`.
+- **Re-run a simulated battle from its saved result** (`--reproduce`), for developers. _Source:_ `openspec/changes/archive/2026-05-06-add-encounter-swarm-harness`.
+- **Remove backups from the desktop app and add "Export Data".** Leave existing backup files alone. _Where:_ `enableBackups` in `desktop/electron/main.config.ts`, `BackupService`.
+
+## Playing together
+
+- **End a co-op campaign session.** Nothing in the app ends one. The server keeps the session live until it restarts, and until then refuses to delete the campaign with "end the live co-op session before deleting this campaign". The host needs an End Session control, and closing the match must also close the campaign's host. _Where:_ `dispose` in `src/lib/multiplayer/server/CampaignHostRegistry.ts` has no caller; the DELETE branch of `src/pages/api/campaigns/[id].ts`; `src/pages/api/multiplayer/matches/[id].ts` closes only the battle host. _Source:_ roadmap ledger, `FN-u96-campaign-host-entries-never-disposed`.
+- **Players command only their own units.** In a co-op mission every player is on the same side, and the server checks only the side. A player can therefore give orders to a teammate's units. _Where:_ the unit check before `unit-not-owned` in `src/lib/multiplayer/server/ServerMatchHostIntent.ts`; `coopMissionCreate.ts` gives every player the side `player`. _Source:_ roadmap ledger, `U38`.
+- **Peer-to-peer play and sharing.** Both are switched off. The public connection servers they use are gone, and battles do not stay in sync between two players. Run a connection server and fix the sync, or remove the feature. _Where:_ `src/lib/multiplayer/modeAvailability.ts`, the server list in `src/lib/p2p/types.ts`. _Source:_ `docs/releases/v2.2.0-topology.md` (kept).
+- **The GM sees the whole battle in a co-op mission.** The server treats the campaign's GM as an ordinary player there, because it looks for the GM only on the campaign session and not on the mission match. _Where:_ `deriveMembershipRole` in `src/lib/multiplayer/server/authorization/MatchSeatMembershipSource.ts`. _Source:_ roadmap ledger, `ownerRuling20261026MissionMatch`, carry-forward rulings.
+- **A co-op day whose answer is lost can skip its daily work.** If the host commits the day but the browser never hears back, a retry times out. After a reload the next advance starts the following day, and the lost day's pay, healing and repairs never run. _Where:_ "Residuals" in `src/stores/campaign/coopDayAdvance.ts`. _Source:_ roadmap ledger, `FN-u96-resent-advanceday-waits-without-timeout`.
+- **Each player brings their own force.** Both seats of a co-op mission still send the campaign's root force, so the second player is refused with `foreign-force`. Two people cannot start a shared battle with separate forces. The game master (GM) should assign distinct forces, or each seat should choose one; which of the two is an owner decision. _Where:_ `rootForceForCampaign` in `src/pages/gameplay/campaigns/[id]/missions/[missionId]/launch.tsx`, `authorizeCampaignParticipation.ts`. _Source:_ `docs/audits/2026-12-16-mekstation-playthrough.md`, item 3.
+- **A co-op launch survives a host reload.** The launch attempt is held in memory. If the host reloads before the first checkpoint, the players have to start again. _Where:_ the co-op launch path under `src/lib/multiplayer/server/`. _Source:_ `docs/audits/2026-12-15-phase-5-recovery.md`, "Co-op preview limits".
+- **A hosted battle's result reaches the campaign exactly once.** There is no stored outbox or receipt. When last tested on 15 December, a match that ended by concession, or because a player did not reconnect, finished the mission without writing a result to the campaign. Eleven co-op day retry tests are skipped for this reason (`useCampaignStore.coopDayCompute.test.ts`). _Where:_ the open change `add-cross-stream-effect-receipts`.
+- **Hidden information in shared battles.** A match with fog of war is refused (`fog-projection-unavailable`) until every viewer can be sent only what they may see. _Where:_ `src/lib/multiplayer/server/fogMatchAdmission.ts` and `projection/`. _Source:_ roadmap ledger, `fogRestorationRegistration20261018`. The owner has said [how fog should reveal information](OWNER-DECISIONS.md#campaign-and-shared-play). Still to be asked, with the recommended answer:
+  - Do allies share sight? Yes.
+  - When a unit nobody has seen is destroyed, may its name be shown? No.
+  - What does a first contact show? The specification's open and rough levels.
+  - How long does last-known information stay? Until contradicted, marked as old.
+  - What do spectators and the GM see? Public facts only, and everything.
+  - May the GM reveal something by hand? Yes, and it is recorded.
+  - Fix first: an indirect-fire event from a visible attacker names its spotter even when the spotter is hidden.
+- **GM rewind in a live match.** The code exists but the combat journal it depends on is switched off (`matchJournalAuthority.ts`). _Where:_ the open change `adopt-combat-journal-cutover-and-gm-rewind`.
+- **The GM can remove a player who left.** A member who never returns keeps their place, and there is no control to clear it. _Source:_ roadmap ledger, `LSC-GM-REMOVE-1`.
+- **Player profiles survive a restart.** Local seats are saved but profiles live only in memory. _Where:_ `src/lib/multiplayer/server/InMemoryPlayerStore.ts`. _Source:_ roadmap `PROGRESS.md`, `CF-SMOKEA1`.
+- **Guests see the hiring market.** The host now decides the hire and its price, but guests cannot see the offers and the host cannot decline one. _Where:_ the open change `add-coop-hire-offer-authority`, tasks 14 and 15.
+- **Several windows showing the same campaign.** The owner asked for this and said it blocks nothing; see [Owner decisions](OWNER-DECISIONS.md#desktop-app-and-windows). Today only the window holding the session token can save.
+- **The HOST badge can appear on a campaign the profile does not host.** _Source:_ roadmap ledger, `ownerRuling20261025ReleaseBlockingSet`, item 2.
+
+## Campaign
+
+- **Contracts end properly.** Morale can reach "routed", but nothing then ends the contract early, pays it out or sends reinforcements. _Where:_ `contractMoraleProcessor.ts`, `scenarioGenerationProcessor.ts` and `src/lib/campaign/contracts/RULES.md`, which carries the design. The first two steps are on main and switched off.
+- **Negotiate a contract.** The market works out negotiated clauses and throws them away (`_clauses` in `src/lib/campaign/contractMarket.ts`). There is no negotiation screen. Outside solo campaigns, salvage rights are always none, because the rolled share is never copied to the contract.
+- **Faction standing matters.** Standing is tracked daily, but its effect on markets, recruits and pay is a stub that returns neutral values, and no screen shows it. _Where:_ `src/lib/campaign/markets/marketStandingIntegration.ts`.
+- **Buy units on the market.** `purchaseUnit` in the unit market has no caller and no screen.
+- **Regular maintenance.** `performMaintenanceCheck` is written and tested but no day step calls it, so neglected units never get worse.
+- **Prisoners.** Prisoner events exist, but a battle never takes a prisoner, so they never happen.
+- **Turnover settings.** `TurnoverSettingsPanel` is built but no page shows it.
+- **A fuller star map.** Travel works, but the map has 40 systems; the full Inner Sphere data set has 3,359. _Where:_ the starmap seed used by `starmap.tsx`. _Source:_ `openspec/changes/archive/2026-05-20-wire-starmap-into-campaign/proposal.md`.
+- **Solo campaign days.** The Solo desk can repair, rest, heal and train between missions. It does not run the general daily steps such as pay, markets and events. _Source:_ `docs/audits/2026-12-19-solo-two-missions.md`.
+- **Getting back into your own campaign.** Losing the browser's owner credential locks the owner out, with no recovery route. Any route must not hand the campaign to someone else. _Where:_ `src/lib/campaign/authority/soloAuthority.RULES.md`.
+
+## Battles and rules
+
+- **Enemy forces for every faction on the list.** The Quick Game setup offers 13 factions but only five have a unit list: Lyran Commonwealth, Draconis Combine, Federated Suns, Clan Wolf and Pirates. Choose Clan Jade Falcon or ComStar and you fight pirates. The era is also ignored when a faction has only one list. _Where:_ `getRAT` in `src/constants/scenario/rats/ratRegistry.ts`, `QuickGameSetupScenarioConfig.tsx`. _Source:_ found in the code on 22 December; I found no old record of it.
+- **Arrow IV and other artillery.** These weapons can be mounted but not fired as artillery. _Where:_ `src/utils/gameplay/indirectFire.ts`.
+- **Check the rules against the published books.** The app follows a pinned MegaMek revision. No one has compared the results with the printed editions and errata. The gyro step and patchwork armor on fixed-wing units are not measured against MegaMek either.
+- **Remaining piloting-roll and phase-damage differences from MegaMek.** _Where:_ the open changes `close-combat-psr-parity-gaps` and `align-runner-phase-damage-and-heat-psr`.
+- **Six GM battle corrections.** Position, damage, heat, initiative, rescue and objective edits stay disabled until each writes an event, because the next event would erase them.
+- **Two tactical settings do nothing.** `autoCycleActiveUnit` is saved but never read and has no control. `autoCenterOnActivation` exists only in a comment. Build or remove them. _Where:_ `src/stores/useTacticalSettingsStore.ts`.
+
+Smaller known limits are written beside the code in its `*.RULES.md` files: heat, line of sight, terrain cover, cluster weapons, ProtoMechs, vehicles, quirks and pilot status.
+
+## Units, sheets and designs
+
+- **Set quirks on a design.** Quirks affect battles and show on the unit page, but the customizer has no control to add or remove them, for a unit or for a weapon. _Where:_ nothing under `src/components/customizer` handles quirks; the read-only card is `src/components/units/UnitQuirkSummary.tsx`. _Source:_ `docs/audits/2026-10-18-unit-type-coverage.md`, "Unit and mounted-weapon quirks" and G9.
+- **Share a design with a link.** The Share page lists links, but the dialog that makes one is never shown, and no menu leads to Share, Shared Items or Contacts. Folders, sync status and conflict choice are also built and never shown; conflict choice calls a route that does not exist. Connect them or remove them. _Where:_ `src/components/vault/`, `src/pages/share.tsx`, `shared.tsx`, `contacts.tsx`. _Source:_ `openspec/changes/archive/2026-01-18-add-vault-sharing`, `2026-01-21-add-p2p-vault-sync`.
+- **Capital ship record sheets.** Auxiliary rule sheets and exact PDF appearance are also unchecked. _Where:_ `src/services/printing/recordsheet/RULES.md`.
+- **Import every published unit correctly.** _Where:_ the open changes `establish-all-unit-data-parity` and `critical-slot-recovery-core`.
+- **More custom designs in combat.** Custom two-legged BattleMechs can fight. Other families cannot. _Where:_ the open change `enable-saved-custom-unit-combat`.
+
+## Desktop app and data
+
+- **Matches are saved in the wrong folder.** The desktop app sets a user-data path for the main database but not for matches (`MULTIPLAYER_DB_PATH`), so match history goes to `./data` beside the program. An update or a read-only install folder can lose it. _Where:_ `desktop/electron/main.window.ts`. _Source:_ `openspec/council-decisions/2026-12-22-repository-split.md`.
+- **Refuse a match database from a newer version.** The main database already does this with a clear message (`SQLiteService.ts`). The match database has no such check (`DurableMatchStore.ts`). _Source:_ roadmap ledger, `DESKTOP-GUARDS-1`.
+- **Switch live data to the new format.** The conversion is rehearsed on copies only; no player's data has been switched. One fault is known: an interrupted rehearsal leaves a partly written file, because `fileCutoverIo.ts` writes straight to the final name. _Where:_ [the cutover rules](../src/services/persistence/cutover/RULES.md).
+- **Finish or remove the "applied view" receipts.** `installApplicationReceipts` in `CampaignHostRegistry.ts` has no production caller. The old roadmap marks this work done, but no player reaches it.
+
+## Miniatures
+
+This work moves to its own repository. Until then its records stay where its scripts read them.
+
+- **Packaged apps have no models.** The release, desktop-pack and Docker builds do not fetch them, and there is no in-app download. Those builds draw the simple built-in pieces.
+- **More bodies and mounts.** Panther and Wasp are covered; Catapult is partly done; the rest need work. _Where:_ [connection plan](../openspec/planning/miniature-weapon-mounts.md), [classic list](audits/2026-12-20-classic-miniatures.md), [wish list](audits/2026-12-17-miniature-wishlist.md), and the open changes `roll-out-prepared-weapon-mounts`, `chassis-hardpoint-hierarchy-and-hotswap` and `artist-model-hotswap-no-procedural-fallback`.
+- **Smaller gaps.** The Wasp WSP-3S does not draw its TAG. Quick Game has no switch for fitted mounts. Orbit's frame rate is not measured on a real graphics card. Details: [19 December record](audits/2026-12-19-miniatures-ship.md#what-is-not-done).
+
+## Building MekStation
+
+- **Start the installed app before a release.** Every check stops at "the installer exists and holds the right server files". Nothing automatic opens the packaged app. _Where:_ `.github/workflows/release.yml`, `desktop-packs.yml`. _Source:_ roadmap ledger, `L2-GUI-SMOKE`.
+- **Finished parts that no screen uses.** Connect or delete: `CampaignAuditTab`, `CampaignLayout`, `AdvanceDayButton`, `RosterStateDisplay` (`src/components/campaign`); `CausalityGraph`, `StateDiffPanel`, `CheckpointSelector` (`src/components/audit`); `HexContextMenu`, `TokenContextMenu` (`src/components/gameplay/TacticalActionDock`). _Source:_ a search for each name outside its own file, tests and stories. Check once more before deleting.
+- **Look for unseeded dice in the engine too.** The check for `Math.random()` covers `src/utils/gameplay` and `src/simulation`, not `src/engine` or the multiplayer server. Neither uses it for dice today, so this only prevents a later mistake. _Where:_ `scripts/qc/audit-combat-determinism.mjs`. _Source:_ `docs/audits/2026-10-16-council-C-architecture.md`, point 5.
+- **Put the v2.2 warnings in the release notes.** The notes are generated from commits, so the "one machine only" and "do not expose the port" text will not appear unless someone adds it. _Where:_ `docs/releases/v2.2.0-topology.md`, "Generate release notes" in `.github/workflows/release.yml`.
+- **Split the repository.** Only the first step is done. _Where:_ [the plan](repository-split/2026-12-22-repository-split.md) and [the TypeScript page](repository-split/2026-12-22-typescript-organisation.md), which also lists the package updates.
+- **Use less memory.** `equipmentBVCatalogData.ts` loads 38 files at start, and `CanonicalUnitService` never drops a unit it has loaded.
+- **A slow miniature test runs too often.** `stockMounts.test.ts` re-runs when anything in `public/` or `scripts/` changes. Narrow what it reads. _Where:_ `scripts/jest/cached-tests.js`.
+- **Re-capture two co-op scenario packs.** `coop-host-review` and `coop-guest-proposal` have no approved generator, so the Nightly re-capture skips them. It stops skipping a pack when this entry no longer names it. _Where:_ `e2e/scenario-packs/quarantine.ts`.
+- **Browser proof for thirteen campaign areas.** `docs/qc/mekstation-subsystem-coverage.json` lists each with what it lacks: a seeded campaign, a test hook or the screen itself. Aging, random events and ranks with pay have no screen at all.
+
+## Not checked yet
+
+The old records mention these. Nobody has confirmed them in the code.
+
+- Guests may not confirm a full campaign snapshot, which could refuse the next day advance (`U105`).
+- A co-op mission may not start again after a failed local start (`FN-p1c-partial-success-rejoin`).
+- GM repair, salvage and parts corrections may not reach co-op guests; the live GM command carries money only.
+- Whether the co-op unit count should include destroyed units. The owner has not been asked.
+- Hyper-Assault Gauss 20, 30 and 40 show zero damage in the weapon catalog.
+- Phone layout faults from the July and September reviews.
+
+## Later
+
+The owner agreed to these on 22 December 2026, but not yet.
+
+- **Fight against ProtoMechs in a skirmish.** After the current rule fixes. _Source:_ `docs/audits/2026-12-12-mekstation-direction.md`.
+- **Choose how much you know about the opponent:** exact details, rough condition, last known position or nothing. Only a test page has this. Build it together with hidden information in shared battles. _Source:_ `openspec/changes/archive/2026-05-21-add-configurable-opponent-intel-ui`.
+
+### Playing online with people you do not know
+
+MekStation is mainly for local games between people who know each other, so everything here waits; see [Owner decisions](OWNER-DECISIONS.md#who-plays). All of it is needed before anyone hosts the app for strangers.
+
+- **Accounts and ownership.** Campaign records have no owner column, and some routes trust the caller because the server answers only on this machine.
+- **Private lobbies.** The lobby list shows co-op campaign lobbies, with room code, to any signed-in player (`joinableLobbies.ts`).
+- **Limits on guessing.** Looking up a room code has no limit. The limits on sign-in and creating a match live in memory and reset on restart. _Where:_ `src/pages/api/multiplayer/invites/[roomCode].ts`, `src/lib/api/security.ts`.
+- **Private battles.** Any signed-in player can list every running match and join it as a spectator. No invitation is checked. _Where:_ `getSpectatableMatches` in `src/lib/multiplayer/server/joinableLobbies.ts` and `src/pages/api/multiplayer/matches/[id]/spectate.ts`. _Source:_ roadmap ledger, `S5-02`.
+- **Sign-in tokens limited to one session.** The server can check a token against one match or campaign, but the sign-in route never adds that limit, so one token works everywhere. _Where:_ `src/pages/api/multiplayer/auth/token.ts`, `src/lib/multiplayer/server/auth.ts`. _Source:_ roadmap ledger, `U101`.
+- **Quick chat messages.** Five fixed messages: Good Game, Nice Shot, Thinking, Ready and Rematch. The owner does not want free typing. _Source:_ `openspec/changes/archive/2026-02-13-add-multiplayer-support`, DD-8.
+
+_Source for accounts, lobbies and limits:_ roadmap ledger, `OB-2`, `PRIV-1` and `b15Registration20261018`.
+
+## Open changes
+
+One line each for the folders in `openspec/changes`, judged from the code.
+
+### Built. Only the folder is still open
+
+| Folder                                                                                                             | What it added                                                             |
+| ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| `activate-replay-fidelity-writer`                                                                                  | New battles record which rules version produced them                      |
+| `prepare-replay-fidelity-readers`                                                                                  | Older readers refuse a newer recording with a clear request               |
+| `version-battle-turn-sequence`                                                                                     | Recordings state which turn order they used                               |
+| `activate-shared-campaign-battles`                                                                                 | Players review the saved rules before a shared battle                     |
+| `run-authoritative-campaign-encounters`                                                                            | One engine runs campaign encounters                                       |
+| `play-a-solo-campaign-battle`                                                                                      | A playable Solo campaign loop                                             |
+| `recover-between-solo-missions`                                                                                    | Repair, rest, clinic and training between Solo missions                   |
+| `add-contract-lifecycle-s1`, `add-contract-lifecycle-s1b`                                                          | The staged contract model and its reader. Off until the later steps exist |
+| `add-guided-battle-demo`                                                                                           | A battle to watch without setup                                           |
+| `add-playable-tabletop-battlefield`                                                                                | The raised tabletop map                                                   |
+| `immersive-mobile-battle`                                                                                          | Battle controls for phones                                                |
+| `compact-battle-header`                                                                                            | The larger emblem and wordmark                                            |
+| `show-movement-consequences`                                                                                       | What a move costs before you commit                                       |
+| `streamline-unit-setup`                                                                                            | Shorter unit setup                                                        |
+| `complete-designer-journey`                                                                                        | Compare, check and share a design                                         |
+| `fit-equipment-from-catalog`                                                                                       | The equipment catalog keeps your place                                    |
+| `unify-editor-build-feedback`                                                                                      | One place for build problems                                              |
+| `preserve-design-and-campaign-unit-identity`                                                                       | Designs and campaign units keep their identity                            |
+| `harden-unit-and-combat-rules`                                                                                     | Wider checks of construction and combat rules                             |
+| `verify-shared-unit-calculations`                                                                                  | The same calculation everywhere                                           |
+| `disable-gm-non-event-corrections`                                                                                 | Turned off six corrections that were silently lost                        |
+| `add-miniature-workshop`, `preview-equipped-miniatures`, `render-battle-miniatures`, `automate-gallery-hardpoints` | The workshop and the models in battle                                     |
+| `install-openspec-cli-from-lockfile`                                                                               | A pinned OpenSpec tool                                                    |
+
+### Partly built
+
+| Folder                                        | What it wants                                         | How far main is                                            |
+| --------------------------------------------- | ----------------------------------------------------- | ---------------------------------------------------------- |
+| `add-authoritative-history-branches`          | Corrections keep the old history beside the new       | Early steps only                                           |
+| `add-coop-hire-offer-authority`               | The host decides hires                                | Works; guests cannot see offers                            |
+| `adopt-combat-journal-cutover-and-gm-rewind`  | GM rewind in live matches                             | Code present, switched off                                 |
+| `align-runner-phase-damage-and-heat-psr`      | The simulator counts damage per phase as MegaMek does | Most fixes in                                              |
+| `close-combat-psr-parity-gaps`                | Piloting rolls match MegaMek                          | All but the last few                                       |
+| `complete-encounters-without-page`            | Encounters finish without an open page                | Fast-forward and co-op code present; closing checks open   |
+| `critical-slot-recovery-core`                 | One reader for critical slots                         | Most in                                                    |
+| `enable-saved-custom-unit-combat`             | Custom units can fight                                | Two-legged BattleMechs only                                |
+| `establish-all-unit-data-parity`              | Every published unit imports correctly                | Most families measured                                     |
+| `harden-gm-two-player-campaign-sessions`      | Durable GM and two-player campaigns                   | Large; most in. Final acceptance needs people              |
+| `preserve-combat-vehicle-turret-source-facts` | Vehicle turrets keep their source facts               | Omni turret allowances in; unknown equipment blocks remain |
+| `validate-combat-omni-turret-mechanisms`      | Check Omni vehicle turret weight                      | Fields in, check missing                                   |
+| `settle-turn-limit-outcome`                   | A turn limit ends in a clear result                   | The draw rule is in                                        |
+| `artist-model-hotswap-no-procedural-fallback` | Artist models only, no simple pieces                  | Most in                                                    |
+| `chassis-hardpoint-hierarchy-and-hotswap`     | Swap miniature weapons while playing                  | Most in                                                    |
+| `roll-out-prepared-weapon-mounts`             | Fitted weapons on every body                          | Three bodies                                               |
+
+### Not started
+
+| Folder                                     | What it wants                                       |
+| ------------------------------------------ | --------------------------------------------------- |
+| `add-cross-stream-effect-receipts`         | A battle's result reaches its campaign exactly once |
+| `prove-saved-custom-unit-campaign-journey` | Three people play a custom unit through a campaign  |
