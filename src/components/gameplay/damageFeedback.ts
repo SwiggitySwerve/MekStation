@@ -32,6 +32,10 @@ export function formatDamageEntry(
   const target = resolveUnitName(payload.unitId);
   const location = humanLocation(payload.location);
   const glyph = payload.locationDestroyed ? '✕' : '✓';
+  // A melee hit on a vehicle in an old recording: it took no damage then.
+  if (payload.structureRemaining === undefined) {
+    return `${target} was hit for ${payload.damage} damage, but this older recording did not apply it`;
+  }
   const base = `${glyph} ${target} took ${payload.damage} damage to ${location}`;
   if (payload.locationDestroyed) {
     return `${base} — location destroyed`;

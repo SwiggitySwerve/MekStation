@@ -26,6 +26,8 @@ import { z } from 'zod';
  * @spec openspec/changes/add-replay-schema-and-checkpoint-safety/specs/event-store/spec.md
  */
 
+import type { IGameUnit } from '@/types/gameplay';
+
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { UNIT_DESTROYED_CAUSES } from '@/types/gameplay/UnitDestroyedCause';
 
@@ -247,6 +249,50 @@ function combatDamageSchemaId(eventType: GameEventType): string {
   return eventType === GameEventType.DamageApplied
     ? `combat.${eventType}.v1.native-aerospace-1`
     : `combat.${eventType}.v1`;
+}
+
+const unrecordedMeleeBlowSchema = z
+  .object({
+    unitId: z.string(),
+    location: z.enum([
+      'head',
+      'center_torso',
+      'center_torso_rear',
+      'left_torso',
+      'left_torso_rear',
+      'right_torso',
+      'right_torso_rear',
+      'left_arm',
+      'right_arm',
+      'left_leg',
+      'right_leg',
+      'center_leg',
+    ]),
+    damage: finiteNumber,
+    phaseDamage: finiteNumber.optional(),
+    armorRemaining: finiteNumber.optional(),
+    locationDestroyed: z.literal(false),
+    sourceUnitId: z.string().optional(),
+  })
+  .strict();
+
+/**
+ * True for the event a melee hit on a unit that is not a 'Mech left before
+ * 2026-12-23. It names a 'Mech location the unit does not have, so no
+ * structure was found, no damage was applied and `structureRemaining` is
+ * missing. The unit's family comes from the battle's opening: the same gap on
+ * a 'Mech is a damaged file and stays refused.
+ */
+export function isUnrecordedMeleeBlow(
+  payload: unknown,
+  units: readonly IGameUnit[],
+): boolean {
+  const blow = unrecordedMeleeBlowSchema.safeParse(payload);
+  if (!blow.success) return false;
+  const unit = units.find(({ id }) => id === blow.data.unitId);
+  return Boolean(
+    unit?.vehicleInit ?? unit?.protoMechInit ?? unit?.aerospaceInit,
+  );
 }
 
 /** The twelve runtime discriminant values this pack registers. */

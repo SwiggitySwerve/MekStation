@@ -201,6 +201,13 @@ function rowParts(
       const hit = event.payload as IDamageAppliedPayload;
       const at = place(hit.location);
       if (!at || !finite(hit.damage)) return undefined;
+      // An old recording's melee hit on a vehicle, which took no damage then.
+      if (hit.structureRemaining === undefined)
+        return {
+          icon: 'damage',
+          actor: unit(hit.unitId),
+          text: `Hit for ${hit.damage}, not applied in this older recording`,
+        };
       const breached = hit.armorRemaining === 0 && hit.structureRemaining > 0;
       return {
         icon: 'damage',
