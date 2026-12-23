@@ -91,10 +91,14 @@ function assertJestStepsModeled(
   );
   const MODELED = {
     ...Object.fromEntries(
-      ['engine', 'play', 'server', 'web'].map((name) => [
-        `pr-checks.yml › ${name}-tests › Run package tests`,
-        [JOB_ENVS.packageTests],
-      ]),
+      ['engine', 'play', 'server', 'web'].flatMap((name) =>
+        ['Run package tests', 'Run campaign calendar tests west of UTC'].map(
+          (step) => [
+            `pr-checks.yml › ${name}-tests › ${step}`,
+            [JOB_ENVS.packageTests],
+          ],
+        ),
+      ),
     ),
     'pr-checks.yml › catalog-and-model-tests › Run corpus tests': [
       JOB_ENVS.corpus,

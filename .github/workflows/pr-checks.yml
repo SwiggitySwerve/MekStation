@@ -655,6 +655,8 @@ jobs:
           TZ: America/Denver
           # Most of these files belong to other packages.
           TEST_PACKAGE: ''
+          JEST_EXCLUDE_PERF_SENSITIVE: 'true'
+          JEST_SPLIT_CORPUS: 'true'
 
       # Saved straight after the tests, even if the run is then cancelled:
       # a PR's later pushes reuse its own passes, and PRs read main's.
