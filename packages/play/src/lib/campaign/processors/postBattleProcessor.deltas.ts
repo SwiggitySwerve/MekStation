@@ -20,6 +20,7 @@ import type { IUnitReport } from '@/utils/gameplay/postBattleReport';
 import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
 import { PilotFinalStatus } from '@/types/combat/CombatOutcome';
 import { battleResultForSide } from '@/types/gameplay/BattleResult';
+import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { logger } from '@/utils/logger';
 
 import type { IOutcomeUnitWritePlan } from '../battleUnitManifest';
@@ -109,6 +110,9 @@ export function applyOutcomeDeltas({
   );
 
   for (const delta of outcome.unitDeltas) {
+    // Opposing units stay in the report and the salvage. Their pilots are not
+    // on the roster, and one who is must not be credited for the other side.
+    if (delta.side !== GameSide.Player) continue;
     // Design D9 (`add-campaign-fast-forward-api`, `campaign-combat-loop`
     // ADDED requirement "Engine-Derived Outcome Pilot Attribution"):
     // prefer the delta's pilot linkage (the session unit's vault
@@ -171,8 +175,8 @@ export function applyOutcomeDeltas({
       }
     }
     // T1: campaign unit state is keyed by the ROSTER unit the write plan
-    // (`planOutcomeUnitWrites`) attributes. Opponent, not-on-roster and
-    // unattributed units are not written.
+    // (`planOutcomeUnitWrites`) attributes. Not-on-roster and unattributed
+    // units are not written.
     const rosterUnitId = rosterUnitIdOf.get(delta);
     if (rosterUnitId === undefined) continue;
     try {
