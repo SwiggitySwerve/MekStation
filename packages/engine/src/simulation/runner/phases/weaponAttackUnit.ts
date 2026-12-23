@@ -11,6 +11,11 @@ import {
 import { torsoTwistPayload } from '@/utils/gameplay/gameSessionTorsoTwist';
 import { applyFacingChanged } from '@/utils/gameplay/gameState/actionLocking';
 import { sensorsDestroyedReason } from '@/utils/gameplay/sensorDamage';
+import {
+  canClearTurretJam,
+  turretJamClearedEvent,
+  withTurretJamCleared,
+} from '@/utils/gameplay/vehicleTurretLifecycle';
 
 import type { IAttackEvent } from '../../ai/AIPlayerEvents';
 import type { IAIPlayer } from '../../ai/IAIPlayer';
@@ -60,6 +65,28 @@ function applyPlannedTorsoTwist(
   return applyFacingChanged(currentState, payload);
 }
 
+/** A unit with nothing to fire clears its jammed turrets instead. */
+function clearTurretJamInstead(
+  {
+    currentState,
+    events,
+    gameId,
+  }: Pick<
+    Parameters<typeof runWeaponAttackForUnit>[0],
+    'currentState' | 'events' | 'gameId'
+  >,
+  unit: IGameState['units'][string],
+): IGameState {
+  if (!canClearTurretJam(unit)) return currentState;
+  events.push(
+    turretJamClearedEvent(gameId, events.length, currentState.turn, unit.id),
+  );
+  return {
+    ...currentState,
+    units: { ...currentState.units, [unit.id]: withTurretJamCleared(unit) },
+  };
+}
+
 export function runWeaponAttackForUnit(options: {
   readonly currentState: IGameState;
   readonly unitId: string;
@@ -100,7 +127,7 @@ export function runWeaponAttackForUnit(options: {
         )
       : options.botPlayer.playAttackPhase(shooter, enemyUnits);
   if (!hasDeclaredWeaponAttackEvent(attackEvent)) {
-    return options.currentState;
+    return clearTurretJamInstead(options, unit);
   }
 
   const plannedState = applyPlannedTorsoTwist(options, attackEvent);

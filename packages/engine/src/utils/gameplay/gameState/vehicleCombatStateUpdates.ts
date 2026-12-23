@@ -13,7 +13,10 @@ import { VehicleLocation } from '@/types/construction/UnitLocation';
 
 import { applyMotiveDamageToState } from '../motiveDamage';
 import { stunCrew } from '../vehicleCrewStun';
-import { applyTurretLocked } from '../vehicleCriticalHitResolution';
+import {
+  applyTurretJam,
+  applyTurretLocked,
+} from '../vehicleCriticalHitResolution';
 import { updateUnitState } from './unitStatePatch';
 
 export function applyVehicleMotiveDamaged(
@@ -80,7 +83,7 @@ const VEHICLE_CRITICAL_EFFECT_HANDLERS: Readonly<
   rotor_damage: applyRotorDamage,
   rotor_destroyed: immobilizeVehicle,
   turret_destroyed: destroyVehicle('turret_destroyed'),
-  turret_jammed: lockTurret,
+  turret_jammed: jamTurret,
   turret_locked: lockTurret,
 };
 
@@ -215,6 +218,16 @@ function lockTurret(
   { location }: ICriticalHitResolvedPayload,
 ): IVehicleCombatState {
   return applyTurretLocked(vehicle, location === VehicleLocation.TURRET_2);
+}
+
+/** Battles recorded before jams could be cleared fold a jam as a lock. */
+function jamTurret(
+  vehicle: IVehicleCombatState,
+  payload: ICriticalHitResolvedPayload,
+): IVehicleCombatState {
+  return payload.clearableTurretJam
+    ? applyTurretJam(vehicle, payload.location === VehicleLocation.TURRET_2)
+    : lockTurret(vehicle, payload);
 }
 
 function applyRotorDamage(vehicle: IVehicleCombatState): IVehicleCombatState {

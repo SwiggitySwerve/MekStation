@@ -214,6 +214,7 @@ const COMBAT_DAMAGE_PAYLOAD_SCHEMAS = {
       explosionDamage: finiteNumber.optional(),
       effect: z.string(),
       destroyed: z.boolean(),
+      clearableTurretJam: z.boolean().optional(),
       missing: z.boolean().optional(),
       breached: z.boolean().optional(),
       edgePointsRemaining: finiteNumber.optional(),

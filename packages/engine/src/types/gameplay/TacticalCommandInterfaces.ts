@@ -135,6 +135,8 @@ export interface ITacticalCommandContext {
    * legacy attack plan.
    */
   readonly attackComposerActive?: boolean;
+  /** The active unit is a vehicle that may clear its jammed turret now. */
+  readonly activeUnitCanClearTurretJam?: boolean;
   /** Map cursor selection — used only by preview, never by availability. */
   readonly selectedUnitId: string | null;
   /** Target the player is aiming at (attack commands). */

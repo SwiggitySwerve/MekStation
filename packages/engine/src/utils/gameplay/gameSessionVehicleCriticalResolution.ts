@@ -38,6 +38,10 @@ import {
   rollVehicleCrit,
 } from './vehicleCriticalHitResolution';
 import { hasEngine } from './vehicleCriticalTables';
+import {
+  isPrimaryTurretLocked,
+  isSecondaryTurretLocked,
+} from './vehicleFiringArc';
 
 interface IVehicleCriticalDispatchInput {
   readonly output: INativeHitEventWriter;
@@ -179,11 +183,13 @@ function destroyedGun(
 }
 
 function turretIsLocked(
-  { turretLock }: IVehicleCombatState,
+  state: IVehicleCombatState,
   location: VehicleLocation | VTOLLocation,
 ): boolean {
-  if (location === VehicleLocation.TURRET) return turretLock.primaryLocked;
-  return location === VehicleLocation.TURRET_2 && turretLock.secondaryLocked;
+  if (location === VehicleLocation.TURRET) return isPrimaryTurretLocked(state);
+  return (
+    location === VehicleLocation.TURRET_2 && isSecondaryTurretLocked(state)
+  );
 }
 
 function emitVehicleCriticalEvents(
@@ -214,7 +220,14 @@ function emitVehicleCriticalEvents(
     undefined,
     gun?.id,
   );
-  output.emit(critical);
+  output.emit(
+    crit.kind === 'turret_jammed'
+      ? {
+          ...critical,
+          payload: { ...critical.payload, clearableTurretJam: true },
+        }
+      : critical,
+  );
 
   if (
     crit.kind === 'crew_stunned' ||

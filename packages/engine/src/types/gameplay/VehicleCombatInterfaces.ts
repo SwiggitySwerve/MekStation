@@ -140,6 +140,9 @@ export interface IVehicleCritRollResult {
 export interface ITurretLockState {
   readonly primaryLocked: boolean;
   readonly secondaryLocked: boolean;
+  /** `true` while jammed, `false` once cleared, absent if never jammed. */
+  readonly primaryJammed?: boolean;
+  readonly secondaryJammed?: boolean;
 }
 
 // =============================================================================

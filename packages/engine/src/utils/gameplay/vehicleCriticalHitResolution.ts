@@ -135,7 +135,6 @@ const noStateEffectKinds = new Set<VehicleCritKind>([
   'cargo_hit',
   'stabilizer_hit',
   'sensor_hit',
-  'turret_jammed',
   'flight_stabilizer',
 ]);
 
@@ -151,6 +150,9 @@ const vehicleCritEffectHandlers: Partial<
     state: { ...state, destroyed: true, destructionCause: 'crew_killed' },
   }),
   engine_hit: (state) => ({ state: applyEngineHit(state) }),
+  turret_jammed: (state, ctx) => ({
+    state: applyTurretJam(state, ctx.secondaryTurret === true),
+  }),
   turret_locked: (state, ctx) => ({
     state: applyTurretLocked(state, ctx.secondaryTurret === true),
   }),
@@ -264,6 +266,17 @@ export function applyTurretLocked(
       : { ...state.turretLock, primaryLocked: true },
     motive: secondary ? state.motive : { ...state.motive, turretLocked: true },
   };
+}
+
+/** A second jam of the same turret locks it (TWGameManager.java:22590). */
+export function applyTurretJam(
+  state: IVehicleCombatState,
+  secondary = false,
+): IVehicleCombatState {
+  const jammed = secondary ? 'secondaryJammed' : 'primaryJammed';
+  return state.turretLock[jammed] === undefined
+    ? { ...state, turretLock: { ...state.turretLock, [jammed]: true } }
+    : applyTurretLocked(state, secondary);
 }
 
 // =============================================================================

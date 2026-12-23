@@ -39,6 +39,7 @@ export function buildFacingCommands(
       ? []
       : [FacingRotateLeftCommand, FacingRotateRightCommand]),
     ...(attackComposerOwnsOrder ? [] : [FacingTorsoTwistCommand]),
+    ...(ctx?.activeUnitCanClearTurretJam ? [ClearTurretJamCommand] : []),
   ];
 }
 
@@ -82,4 +83,17 @@ const FacingTorsoTwistCommand: ITacticalCommand = {
   undoable: true,
   availability: activeUnitTurnAvailability,
   commit: commitStaticAction('torso-twist', { direction: 'left' }),
+};
+
+/** Stays beside the composer, which drafts fire and not this order. */
+const ClearTurretJamCommand: ITacticalCommand = {
+  id: 'facing.clear-turret-jam',
+  category: 'facing',
+  label: 'Clear Turret Jam',
+  phaseConstraints: [GamePhase.WeaponAttack],
+  requiresConfirmation: true,
+  confirmationDetail: 'This unit fires no weapons this turn.',
+  undoable: false,
+  availability: activeUnitTurnAvailability,
+  commit: commitStaticAction('clear-turret-jam'),
 };

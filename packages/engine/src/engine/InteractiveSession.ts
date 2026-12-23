@@ -50,13 +50,18 @@ import {
   type VibroClawDispatchResult,
 } from '@/utils/gameplay/battlearmor/vibroClawDispatch';
 import { assertBattleOpeningMatches } from '@/utils/gameplay/battleOpening';
-import { createGameSession, startGame } from '@/utils/gameplay/gameSession';
+import {
+  createGameSession,
+  lockAttack,
+  startGame,
+} from '@/utils/gameplay/gameSession';
 import {
   assertActiveUnit,
   getActivePhaseUnitId,
 } from '@/utils/gameplay/gameSessionActivation';
 import { passPhaseActivation } from '@/utils/gameplay/gameSessionCore';
 import { cloneRecoveredGameConfig } from '@/utils/gameplay/recoveredGameConfig';
+import { mayOrderTurretJamCleared } from '@/utils/gameplay/vehicleTurretLifecycle';
 
 import type { IVolleyGroup } from './InteractiveSession.actions';
 import type { IInteractiveSessionRuntimeContext } from './InteractiveSession.runtime';
@@ -761,6 +766,15 @@ export class InteractiveSession
     assertActiveUnit(this.session, unitId);
     this.assertActiveForAction();
     pivotInteractiveSessionTurret(this.runtimeContext, unitId, secondaryFacing);
+  };
+
+  /** The crew gives up this turn's fire to clear its jammed turrets. */
+  clearTurretJam = (unitId: string): void => {
+    assertActiveUnit(this.session, unitId);
+    this.assertActiveForAction();
+    if (!mayOrderTurretJamCleared(this.session, unitId)) return;
+    this.session = lockAttack(this.session, unitId, true);
+    tryFinalizeAndPublishInteractiveSession(this.runtimeContext);
   };
 
   torsoTwist = (unitId: string, secondaryFacing: Facing): void => {

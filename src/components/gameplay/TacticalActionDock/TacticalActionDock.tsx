@@ -38,6 +38,8 @@ import type {
 import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
 
 import { GM_TACTICAL_CORRECTIONS_UNAVAILABLE_REASON } from '@/lib/interventions/GmTacticalCommandPreviewAdapter';
+import { useGameplaySelector } from '@/stores/useGameplayStore';
+import { mayOrderTurretJamCleared } from '@/utils/gameplay/vehicleTurretLifecycle';
 
 import {
   AttackIntentComposer,
@@ -189,11 +191,16 @@ export function TacticalActionDock({
   // declare command into composer state.
   const onBoardShooter = useBattleSurface()?.shooting;
   const attackComposerIsActive = Boolean(attackComposer?.active);
+  const canClearTurretJam = useGameplaySelector(
+    ({ session }) =>
+      session !== null && mayOrderTurretJamCleared(session, ctx.activeUnitId),
+  );
   const effectiveCtx = useMemo<ITacticalCommandContext>(() => {
     const base: ITacticalCommandContext = {
       ...ctx,
       ...(composerActive ? { movementComposerActive: true } : {}),
       ...(attackComposerIsActive ? { attackComposerActive: true } : {}),
+      ...(canClearTurretJam ? { activeUnitCanClearTurretJam: true } : {}),
     };
     if (
       !previewInputs?.movementInfo &&
@@ -226,6 +233,7 @@ export function TacticalActionDock({
     ctx,
     composerActive,
     attackComposerIsActive,
+    canClearTurretJam,
     previewInputs?.movementInfo,
     previewInputs?.combatInfo,
     previewInputs?.combatInfoByTargetId,

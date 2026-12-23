@@ -326,4 +326,6 @@ export interface IRuntimeMovementStateChangedPayload {
 export interface IAttackLockedPayload {
   /** Unit whose attack was locked */
   readonly unitId: string;
+  /** The crew cleared its jammed turrets instead of firing. */
+  readonly clearTurretJam?: boolean;
 }

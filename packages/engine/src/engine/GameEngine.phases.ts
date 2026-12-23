@@ -23,6 +23,7 @@ import {
 import { isActivationComplete } from '@/utils/gameplay/gameSessionActivation';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
+import { mayOrderTurretJamCleared } from '@/utils/gameplay/vehicleTurretLifecycle';
 
 import { declareAuthoritativeAIAttack } from './aiAttackDeclaration';
 import { executeAuthoritativeAIMovement } from './aiMovementResolution';
@@ -193,7 +194,11 @@ export function runAttackPhase(
         compactRedundantEnrichment: true,
       });
     }
-    updatedSession = lockAttack(updatedSession, unitId);
+    updatedSession = lockAttack(
+      updatedSession,
+      unitId,
+      !atkEvt && mayOrderTurretJamCleared(updatedSession, unitId),
+    );
   }
 
   return updatedSession;
