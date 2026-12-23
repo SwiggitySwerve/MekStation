@@ -116,7 +116,14 @@ describe('the guns of a run against the list', () => {
 
   it('names the variant which has lost the armor behind it', () => {
     const rows = [row([hang(0.7)]), row([], [hang(0.3, 'a', true)], 'probe-2')];
-    expect(failures(rows, [listed(0.9)])[0]).toContain('probe-2');
+    // With its own distance, not with the greater one of a backed gun.
+    expect(failures(rows, [listed(0.9)])).toEqual([
+      'probe probe-2: Medium Laser on lt-front hangs 0.30 with no armor behind it, which its line does not say',
+    ]);
+    rows.push(row([hang(0.5, 'a', true)], [], 'probe-3'));
+    rows.push(row([hang(0.4, 'a', true)], [], 'probe-4'));
+    expect(failures(rows, [listed(0.9)])[0]).toContain('probe-3: Medium');
+    expect(failures(rows, [listed(0.9)])[0]).toContain('hangs 0.50 with no');
   });
 
   it('passes a gun which hangs less, or no longer', () => {

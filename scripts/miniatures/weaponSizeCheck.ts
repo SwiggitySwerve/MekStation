@@ -547,7 +547,8 @@ export function movedLines(
  * type taken from the gallery's builders would tie every caller to them. */
 interface IGalleryRecord {
   readonly modelId: string;
-  readonly referenceId: string;
+  /** The mech in the manifest. A hand-made or old record may lack it. */
+  readonly referenceId?: string;
   readonly tonnage: number;
   readonly levels: Readonly<
     Record<MountLevel, { readonly table: IChassisHardpointTable }>
@@ -604,18 +605,24 @@ export const recordRows = (record: IGalleryRecord): RosterlessRow[] =>
     };
   });
 
-/** The variants of its mech which a gallery run left out. */
-function missingVariants(
-  { referenceId, variants }: IGalleryRecord,
+/** Why a gallery record does not stand for every variant of its mech. */
+function partialRecord(
+  { modelId, referenceId, variants }: IGalleryRecord,
   bodies: readonly {
     readonly referenceId: string;
     readonly variantIds: readonly string[];
   }[],
 ): string[] {
+  if (!referenceId) return [`${modelId} was prepared for no mech`];
   const body = bodies.find((b) => b.referenceId === referenceId);
-  return (body?.variantIds ?? []).filter(
+  if (!body)
+    return [
+      `${modelId} was prepared for ${referenceId}, which the manifest lacks`,
+    ];
+  const left = body.variantIds.filter(
     (id) => !variants.some(({ stockId }) => stockId === id),
   );
+  return left.length ? [`${modelId} was prepared without ${left.join()}`] : [];
 }
 
 type RosterlessRow = Omit<IStockRow, 'loadout' | 'withheld'> & {
@@ -707,9 +714,7 @@ export async function main(argv: readonly string[]): Promise<void> {
         readFileSync(join(values.candidates, file), 'utf8'),
       );
       rows.push(...recordRows(record));
-      const left = missingVariants(record, manifest.bodies);
-      if (left.length)
-        partial.push(`${record.modelId} was prepared without ${left.join()}`);
+      partial.push(...partialRecord(record, manifest.bodies));
     }
   }
   const stock = await withRosters(rows);

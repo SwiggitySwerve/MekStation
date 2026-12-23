@@ -89,7 +89,11 @@ export function hangingReport(
   const failures = new Set<string>();
   const found = new Map<
     string,
-    IListedHang & { readonly variant: string; readonly bare?: string }
+    IListedHang & {
+      readonly variant: string;
+      /** The variant with the greatest gap which has no armor behind it. */
+      readonly bare?: { readonly variant: string; readonly gap: number };
+    }
   >();
   for (const { stockId: variant, table, loadout, hanging } of rows)
     for (const level of hanging ? LEVELS : [])
@@ -114,20 +118,23 @@ export function hangingReport(
           gap: Math.max(gap, before?.gap ?? 0),
           open: open || !!before?.open,
           variant: before && before.gap >= gap ? before.variant : variant,
-          bare: before?.bare ?? (open ? variant : undefined),
+          bare:
+            open && gap > (before?.bare?.gap ?? -1)
+              ? { variant, gap }
+              : before?.bare,
         });
       }
   const known = new Map(listed.map((hang) => [hangKey(hang), hang]));
   for (const [key, { variant, bare, ...hang }] of found) {
-    const { body, seat, gun, gap, open } = hang;
+    const { body, seat, gun, gap } = hang;
     const line = known.get(key);
     const at = `${body} ${variant}: ${gun} on ${seat} hangs ${gap.toFixed(2)}`;
     if (!line) failures.add(at + ' and is not listed');
     else if (gap > line.gap + NOISE)
       failures.add(`${at}, farther than the listed ${line.gap.toFixed(2)}`);
-    else if (open && !line.open)
+    else if (bare && !line.open)
       failures.add(
-        `${body} ${bare}: ${gun} on ${seat} hangs ${gap.toFixed(2)} with no armor behind it, which its line does not say`,
+        `${body} ${bare.variant}: ${gun} on ${seat} hangs ${bare.gap.toFixed(2)} with no armor behind it, which its line does not say`,
       );
   }
   return {

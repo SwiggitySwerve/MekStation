@@ -168,7 +168,7 @@ interface ISettleContext {
  * one covers a muzzle that the table's length shows, or the length of a lens
  * brings the gun a new fault. The board takes the studio's exceptions, so that
  * both levels draw one length, and names the guns (`lensFaults`) to which a
- * lens brings a new fault on its mesh alone. */
+ * lens still brings a new fault on the board. */
 export function settleLengths(
   placed: ISeatFit & { readonly sectionIssues: string[] },
   loadouts: readonly Loadout[],
