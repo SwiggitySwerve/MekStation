@@ -391,6 +391,7 @@ describe('special armor: runner mines', () => {
       unitId: 'target',
       damagePerLeg: 5,
       phase: GamePhase.Movement,
+      d6Roller: () => 1,
     }).units;
 
     expect(target.armor).toMatchObject({ left_leg: 17.5, right_leg: 17.5 });

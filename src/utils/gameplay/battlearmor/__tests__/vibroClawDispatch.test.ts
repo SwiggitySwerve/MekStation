@@ -47,7 +47,11 @@ function squadUnit(
   };
 }
 
-function mechUnit(id: string, side: GameSide): IGameUnit {
+function mechUnit(
+  id: string,
+  side: GameSide,
+  armor: Readonly<Record<string, number>> = {},
+): IGameUnit {
   return {
     id,
     name: `Mech ${id}`,
@@ -68,6 +72,7 @@ function mechUnit(id: string, side: GameSide): IGameUnit {
       right_arm: 10,
       left_leg: 12,
       right_leg: 12,
+      ...armor,
     },
     structureByLocation: {
       head: 3,
@@ -87,10 +92,10 @@ function mechUnit(id: string, side: GameSide): IGameUnit {
  * index 2 at (0, 5) — indices 0/1 and 1/2 are adjacent. The opponent row
  * is (-2, -5): far from every player unit.
  */
-function buildSession() {
+function buildSession(targetArmor: Readonly<Record<string, number>> = {}) {
   const session = createGameSession(CONFIG, [
     squadUnit('squad-armed', GameSide.Player, 2), // (-2, 5)
-    mechUnit('mech-target', GameSide.Player), // (-1, 5)
+    mechUnit('mech-target', GameSide.Player, targetArmor), // (-1, 5)
     squadUnit('squad-clawless', GameSide.Player, 0), // (0, 5)
     mechUnit('mech-far', GameSide.Opponent), // (-2, -5)
   ]);
@@ -104,6 +109,22 @@ function fixedRoller(values: readonly number[]): () => number {
 }
 
 describe('dispatchVibroClawAttack', () => {
+  it('rolls nothing outside the battle dice when a claw reaches structure', () => {
+    const session = buildSession({ center_torso: 0 });
+    const random = jest.spyOn(Math, 'random');
+    const result = dispatchVibroClawAttack({
+      session,
+      squadId: 'squad-armed',
+      targetUnitId: 'mech-target',
+      d6Roller: fixedRoller([3, 4]),
+    });
+    const unseeded = random.mock.calls.length;
+    random.mockRestore();
+
+    expect(result.ok).toBe(true);
+    expect(unseeded).toBe(0);
+  });
+
   it('resolves through the pipeline: record event + per-cluster DamageApplied', () => {
     const result = dispatchVibroClawAttack({
       session: buildSession(),

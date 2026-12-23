@@ -143,6 +143,9 @@ export function dispatchVibroClawAttack(
       buildDamageStateFromUnit(targetState),
       hitLocation as CombatLocation,
       clusterDamage,
+      input.d6Roller,
+      // Only the damage is recorded below, so no critical may be rolled for.
+      { rollCriticalHits: false },
     );
 
     for (const locationDamage of damageResult.result.locationDamages) {
