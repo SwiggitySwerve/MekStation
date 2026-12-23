@@ -23,6 +23,8 @@ export const ENGINE_WIRE_COMBAT_INTENT_KINDS = [
   'GoProne',
   'ActivateMovementEnhancement',
   'TorsoTwist',
+  'ClearTurretJam',
+  'SwitchStealthArmor',
   'Stand',
   'Withdraw',
 ] as const satisfies readonly IIntentPayload['kind'][];
@@ -94,6 +96,16 @@ export const WIRE_INTENT_KIND_ACTION_SUPPORT = {
       ...MEKSTATION_WIRE_INTENT_SOURCE_REFS.ActivateMovementEnhancement,
       ...MEGAMEK_MASC_SUPERCHARGER_ACTION_SOURCE_REFS,
     ],
+  ),
+  ClearTurretJam: integrated(
+    'ClearTurretJam',
+    'wire-intent',
+    'dispatchToEngine routes ClearTurretJam to InteractiveSession.clearTurretJam',
+  ),
+  SwitchStealthArmor: integrated(
+    'SwitchStealthArmor',
+    'wire-intent',
+    'dispatchToEngine routes SwitchStealthArmor to InteractiveSession.switchStealthArmor',
   ),
   TorsoTwist: integrated(
     'TorsoTwist',

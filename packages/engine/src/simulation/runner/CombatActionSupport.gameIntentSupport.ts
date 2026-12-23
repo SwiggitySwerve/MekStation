@@ -19,6 +19,8 @@ export const GAME_INTENT_TO_WIRE_KIND = {
   goProne: 'GoProne',
   activateMovementEnhancement: 'ActivateMovementEnhancement',
   torsoTwist: 'TorsoTwist',
+  clearTurretJam: 'ClearTurretJam',
+  switchStealthArmor: 'SwitchStealthArmor',
   declareAttack: 'Attack',
   declarePhysical: 'Physical',
   requestSpot: 'RequestSpot',
@@ -65,6 +67,16 @@ export const GAME_INTENT_ACTION_SUPPORT = {
       ...MEKSTATION_GAME_INTENT_SOURCE_REFS.activateMovementEnhancement,
       ...MEGAMEK_MASC_SUPERCHARGER_ACTION_SOURCE_REFS,
     ],
+  ),
+  clearTurretJam: integrated(
+    'clearTurretJam',
+    'game-intent',
+    'toServerIntent maps clearTurretJam to ClearTurretJam',
+  ),
+  switchStealthArmor: integrated(
+    'switchStealthArmor',
+    'game-intent',
+    'toServerIntent maps switchStealthArmor to SwitchStealthArmor',
   ),
   torsoTwist: integrated(
     'torsoTwist',

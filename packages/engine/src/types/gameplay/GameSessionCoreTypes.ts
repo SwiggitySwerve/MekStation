@@ -417,6 +417,8 @@ export const GAME_INTENT_TYPES = [
   'goProne',
   'activateMovementEnhancement',
   'torsoTwist',
+  'clearTurretJam',
+  'switchStealthArmor',
   'declareAttack',
   'declarePhysical',
   'requestSpot',

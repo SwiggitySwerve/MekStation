@@ -72,6 +72,8 @@ export const MEKSTATION_GAME_INTENT_SOURCE_REFS = {
       'L218-L307',
     ),
   ],
+  clearTurretJam: [],
+  switchStealthArmor: [],
   declareAttack: [
     mekstationDeviationSourceRef(
       'MekStation declareAttackIntent builds declareAttack game intents for ranged weapon attacks.',

@@ -55,6 +55,7 @@ import {
   NetworkedTurnOrders,
   type IMoveDraftControl,
 } from './NetworkedTurnOrders';
+import { UnitSystemOrders } from './NetworkedUnitSystemOrders';
 
 // =============================================================================
 // Types
@@ -194,6 +195,7 @@ export function NetworkedActionBar({
     const actor = activeLocalOrderId(session, ownership.localSide);
     return (
       <div className="flex flex-wrap items-center gap-2">
+        {actor && <UnitSystemOrders context={controlContext} id={actor} />}
         {actor && <EjectOrder context={controlContext} id={actor} />}
         {concede}
         <BranchRecoveryInstruction
@@ -257,6 +259,13 @@ export function NetworkedActionBar({
 
           {phase === GamePhase.PhysicalAttack && (
             <PhysicalAttackPhaseControls context={controlContext} />
+          )}
+
+          {controlContext.selectedUnitId && (
+            <UnitSystemOrders
+              context={controlContext}
+              id={controlContext.selectedUnitId}
+            />
           )}
 
           <CommonPhaseControls context={controlContext} />
