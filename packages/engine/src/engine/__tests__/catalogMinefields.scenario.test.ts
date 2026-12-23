@@ -1,6 +1,7 @@
 /** Minefields in a player's battle: catalog units moved as a player moves them. */
-import type { IRepresentedMinefieldState } from '@/types/gameplay';
+import type { IGameEvent, IRepresentedMinefieldState } from '@/types/gameplay';
 
+import { applyMovementMinefieldEffects } from '@/simulation/runner/phases/movementMines';
 import {
   GameEventType,
   GamePhase,
@@ -58,6 +59,10 @@ function expectReplayMatches(battle: ICatalogBattle): void {
   expect(replayed.units).toEqual(session.currentState.units);
   expect(replayed.minefields).toEqual(session.currentState.minefields);
 }
+
+const TRACKED = 'vehicles/Demolisher Heavy Tank (Defensive)';
+const HOVER = 'vehicles/Beagle Hover Scout';
+const VTOL = 'vehicles/Aeron Strike VTOL';
 
 describe('a minefield in a player battle', () => {
   it('rolls when a Mech walks in and damages both legs', () => {
@@ -171,5 +176,70 @@ describe('mines under units that are moved for them', () => {
     walkIn(Array<number>(40).fill(6));
     expect(state().units[battle.attacker.id].destroyed).toBe(true);
     expectReplayMatches(battle);
+  });
+});
+
+describe('vehicles in a minefield', () => {
+  const of = (events: readonly IGameEvent[], type: GameEventType) =>
+    events.filter((event) => event.type === type);
+
+  it('hurts a tracked tank and shakes its drive', () => {
+    const { battle, walkIn } = minedBattle(TRACKED);
+    const events = walkIn([6, 3]);
+    // 6 points: a blow of 5 and a blow of 1.
+    expect(
+      of(events, GameEventType.DamageApplied).map(
+        (event) => (event.payload as { damage: number }).damage,
+      ),
+    ).toEqual([5, 1]);
+    expect(of(events, GameEventType.MotiveDamaged).length).toBeGreaterThan(0);
+    expectReplayMatches(battle);
+  });
+
+  it.each([
+    [[6, 5], 0],
+    [[6, 6], 1],
+  ])('needs 12 under a hovercraft: %j', (dice, blasts) => {
+    const { battle, walkIn } = minedBattle(HOVER);
+    const events = walkIn(dice);
+    expect(of(events, GameEventType.DamageApplied).length > 0).toBe(
+      blasts === 1,
+    );
+    expectReplayMatches(battle);
+  });
+
+  it('is not set off by a flying VTOL', () => {
+    const { battle, walkIn } = minedBattle(VTOL);
+    const events = walkIn([6, 6]);
+    expect(of(events, GameEventType.MovementDeclared)).toHaveLength(1);
+    expect(of(events, GameEventType.DamageApplied)).toEqual([]);
+    expectReplayMatches(battle);
+  });
+
+  it('is the same mine in the simulator', () => {
+    const { battle, mined, state } = minedBattle(TRACKED);
+    const events: IGameEvent[] = [];
+    const dice = [6, 6];
+    const after = applyMovementMinefieldEffects({
+      currentState: state(),
+      events,
+      gameId: battle.session.getSession().id,
+      grid: battle.session.getGrid(),
+      unitId: battle.attacker.id,
+      steps: [
+        {
+          kind: 'forward',
+          index: 0,
+          from: state().units[battle.attacker.id].position,
+          to: mined,
+        },
+      ],
+      // The mine goes off on 6 + 6; every later die is a 3.
+      d6Roller: () => dice.shift() ?? 3,
+    });
+    expect(of(events, GameEventType.MotiveDamaged).length).toBeGreaterThan(0);
+    expect(after.units[battle.attacker.id].armor).not.toEqual(
+      state().units[battle.attacker.id].armor,
+    );
   });
 });

@@ -29,6 +29,11 @@ import { checkAndQueueDamagePSRs } from '../gameSessionPSR';
 import { coordToKey } from '../hexMath';
 import { enterMinedHex, enterMinedSteps, type IMineHost } from './mineEntry';
 import { revealRepresentedMinefield } from './mineState';
+import {
+  type IVehicleMineInput,
+  vehicleMineBlow,
+  vehicleMineMotive,
+} from './vehicleMineEvents';
 
 interface ISessionMineOptions {
   readonly grid: IHexGrid;
@@ -52,6 +57,17 @@ function runSessionMines(
       create(current.id, current.events.length, current.currentState.turn),
     );
   };
+
+  const vehicleInput = (unitId: string): IVehicleMineInput => ({
+    gameId: current.id,
+    turn: current.currentState.turn,
+    phase,
+    history: current.events,
+    roster: current.units,
+    unit: current.currentState.units[unitId],
+    d6Roller,
+    grid,
+  });
 
   run({
     state: () => current.currentState,
@@ -81,6 +97,18 @@ function runSessionMines(
     },
     settleMech: () => {
       current = checkAndQueueDamagePSRs(current);
+    },
+    strikeVehicle: (unitId, damage) => {
+      current = vehicleMineBlow(vehicleInput(unitId), damage).reduce(
+        appendEvent,
+        current,
+      );
+    },
+    shakeVehicleMotive: (unitId) => {
+      current = vehicleMineMotive(vehicleInput(unitId)).reduce(
+        appendEvent,
+        current,
+      );
     },
     queuePsr: (unitId, psr) =>
       append((gameId, sequence, turn) =>

@@ -8,6 +8,7 @@ import {
   type IHexCoordinate,
   type IHexGrid,
 } from '@/types/gameplay';
+import { applyEvent } from '@/utils/gameplay/gameState';
 import { applyEmpMinefieldEffectApplied } from '@/utils/gameplay/gameState/statusReplay';
 import { applyMinefieldChanged } from '@/utils/gameplay/gameState/terrainReducer';
 import { type D6Roller } from '@/utils/gameplay/hitLocation';
@@ -17,6 +18,11 @@ import {
   enterMinedSteps,
   type IMineHost,
 } from '@/utils/gameplay/minefields/mineEntry';
+import {
+  type IVehicleMineInput,
+  vehicleMineBlow,
+  vehicleMineMotive,
+} from '@/utils/gameplay/minefields/vehicleMineEvents';
 
 import {
   applyInfernoMinefieldExternalHeatToBattleMech,
@@ -73,6 +79,22 @@ function runRunnerMines(
     );
   };
 
+  const vehicleInput = (unitId: string): IVehicleMineInput => ({
+    gameId,
+    turn: currentState.turn,
+    phase,
+    history: events,
+    unit: currentState.units[unitId],
+    d6Roller: options.d6Roller ?? DEFAULT_D6_ROLLER,
+    grid: options.grid,
+  });
+  const record = (made: readonly IGameEvent[]): void => {
+    for (const event of made) {
+      events.push(event);
+      currentState = applyEvent(currentState, event);
+    }
+  };
+
   run({
     state: () => currentState,
     grid: grid ?? { config: { radius: 0 }, hexes: new Map() },
@@ -101,6 +123,12 @@ function runRunnerMines(
         unitId,
         phase,
       });
+    },
+    strikeVehicle: (unitId, damage) => {
+      record(vehicleMineBlow(vehicleInput(unitId), damage));
+    },
+    shakeVehicleMotive: (unitId) => {
+      record(vehicleMineMotive(vehicleInput(unitId)));
     },
     queuePsr: (unitId, psr) => {
       currentState = queueMinePSR({

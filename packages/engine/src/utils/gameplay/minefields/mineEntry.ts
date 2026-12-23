@@ -17,6 +17,7 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import {
   coordToKey,
   hexDistance,
@@ -52,6 +53,10 @@ export interface IMineHost {
   ) => readonly Pick<ILocationDamage, 'location' | 'structureDamage'>[];
   /** After a unit's last blow: the 20+ damage check and its destruction. */
   readonly settleMech: (unitId: string) => void;
+  /** One blow from the front on the vehicle's own tables. */
+  readonly strikeVehicle: (unitId: string, damage: number) => void;
+  /** The motive roll a mine makes a vehicle take, as from a side hit. */
+  readonly shakeVehicleMotive: (unitId: string) => void;
   readonly queuePsr: (unitId: string, psr: IPendingPSR) => void;
   readonly emp: (effect: IEmpMinefieldEffectAppliedPayload) => void;
   readonly infernoHeat: (
@@ -73,7 +78,10 @@ const DEFAULT_MINE_DETONATION_TARGET = 9;
 const EAGLE_EYES_MINE_DETONATION_TARGET_MODIFIER = 2;
 const EMP_BATTLEMECH_NO_EFFECT_MAX = 6;
 const EMP_BATTLEMECH_INTERFERENCE_MAX = 8;
-const VIBRABOMB_CLUSTER = 5;
+/** Damage comes in blows of five (TWGameManager.java:8152-8161). */
+const MINE_CLUSTER = 5;
+/** `Minefield.HOVER_WIGE_DETONATION_TARGET` (Minefield.java). */
+const HOVER_WIGE_DETONATION_TARGET = 12;
 
 export function isBattleMechLikeUnitType(
   unitType: string | undefined,
@@ -138,7 +146,12 @@ export function enterMinedHex(
   } = {},
 ): void {
   const unit = host.state().units[unitId];
-  if (!unit || !isMineableMech(unit)) return;
+  if (!unit) return;
+  if (unit.combatState?.kind === 'vehicle') {
+    enterMinedHexByVehicle(host, unit, to, entry);
+    return;
+  }
+  if (!isMineableMech(unit)) return;
 
   const minefield = minefieldAt(host.state(), host.grid, to, {
     isGroundEntry: entry.isGroundEntry ?? true,
@@ -153,6 +166,64 @@ export function enterMinedHex(
     changeAfterDetonation(
       host,
       unitId,
+      minefield.stateCoord,
+      minefield.stateMinefield,
+    );
+  }
+}
+
+/**
+ * A vehicle in a mined hex, as `TWGameManager.enterMinefield` at the pinned
+ * MegaMek 48fcb2f64: a flying unit sets nothing off (:7964-7966), a jump only
+ * an active field (:8051-8055), hover and WiGE need 12 whatever else applies
+ * (:8058-8079), and the field's strength comes in blows of five on the front
+ * table followed by one motive roll as from a side (:8152-8171). Inferno, EMP
+ * and vibrabomb fields do nothing to vehicles here.
+ */
+function enterMinedHexByVehicle(
+  host: IMineHost,
+  unit: IUnitGameState,
+  to: IHexCoordinate,
+  entry: {
+    readonly isGroundEntry?: boolean;
+    readonly terrainEntered?: string;
+  },
+): void {
+  if (unit.combatState?.kind !== 'vehicle') return;
+  const { motionType, altitude = 0 } = unit.combatState.state;
+  // A VTOL is flying unless it is recorded as landed.
+  const flying =
+    motionType === GroundMotionType.VTOL
+      ? unit.combatState.state.altitude !== 0
+      : altitude > 0;
+  if (flying) return;
+
+  const minefield = minefieldAt(host.state(), host.grid, to, {
+    isGroundEntry: entry.isGroundEntry ?? true,
+    terrainEntered: entry.terrainEntered,
+  });
+  if (!minefield || minefield.effect !== 'conventional-damage') return;
+  const skims =
+    motionType === GroundMotionType.HOVER ||
+    motionType === GroundMotionType.WIGE;
+  const triggered = skims
+    ? roll2d6(host.d6Roller).total >= HOVER_WIGE_DETONATION_TARGET
+    : detonates(unit, host.d6Roller, minefield.detonationTarget);
+  if (!triggered) return;
+
+  const strength = Math.trunc(
+    minefield.stateMinefield?.density ?? minefield.damagePerLeg ?? 0,
+  );
+  for (let left = strength; left > 0; left -= MINE_CLUSTER) {
+    if (host.state().units[unit.id].destroyed) break;
+    host.strikeVehicle(unit.id, Math.min(MINE_CLUSTER, left));
+  }
+  if (!host.state().units[unit.id].destroyed) host.shakeVehicleMotive(unit.id);
+
+  if (minefield.stateCoord && minefield.stateMinefield) {
+    changeAfterDetonation(
+      host,
+      unit.id,
       minefield.stateCoord,
       minefield.stateMinefield,
     );
@@ -307,13 +378,13 @@ function strikeByVibrabomb(
   unitId: string,
   damage: number,
 ): void {
-  for (let left = damage; left > 0; left -= VIBRABOMB_CLUSTER) {
+  for (let left = damage; left > 0; left -= MINE_CLUSTER) {
     const unit = host.state().units[unitId];
     if (!unit || unit.destroyed) break;
     const location = determinePhysicalHitLocation('kick', host.d6Roller, {
       isTripod: unit.isTripod,
     });
-    strike(host, unitId, location, Math.min(VIBRABOMB_CLUSTER, left));
+    strike(host, unitId, location, Math.min(MINE_CLUSTER, left));
   }
   host.settleMech(unitId);
 }
