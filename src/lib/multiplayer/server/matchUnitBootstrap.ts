@@ -38,6 +38,7 @@ import {
   RECORDED_BATTLE_RELEASE,
 } from '@/types/gameplay/ReplayFidelityVersion';
 import { seatLayoutSpec } from '@/types/multiplayer/Lobby';
+import { assertVehicleCanBattle } from '@/types/unit/CombatUnitFamily';
 import { validateBattleFlags } from '@/utils/gameplay/houseRules';
 import { logger } from '@/utils/logger';
 
@@ -190,6 +191,10 @@ async function adaptBootstrapUnit(
   if (!adapted) {
     throw new MatchUnitReferenceError(entry.unitRef);
   }
+  assertVehicleCanBattle(
+    entry.name ?? entry.unitRef,
+    adapted.vehicleInit?.armor,
+  );
   const adaptedWithRuntimeId: IAdaptedUnit = {
     ...adapted,
     id: entry.unitId,

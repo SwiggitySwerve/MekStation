@@ -28,6 +28,7 @@ import type {
 import type { IMovementCapability } from '@/types/gameplay/HexGridInterfaces';
 
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { assertVehicleCanBattle } from '@/types/unit/CombatUnitFamily';
 import { isAerospaceUnitType } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
 import { projectAdaptedUnits } from '@/utils/gameplay/adaptedUnitProjection';
 
@@ -134,6 +135,7 @@ function adaptedCombatSeedPatch(
   }
 
   if (adapted.vehicleInit !== undefined) {
+    assertVehicleCanBattle(unit.name, adapted.vehicleInit.armor);
     patch.unitType =
       unit.unitType ?? (adapted.unitType as IGameUnit['unitType']);
     patch.vehicleInit = unit.vehicleInit ?? adapted.vehicleInit;
