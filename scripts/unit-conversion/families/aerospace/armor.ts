@@ -6,7 +6,7 @@ import type { BlkTags } from '../../source';
 
 import {
   barArmorFields,
-  getText,
+  loadArmorCode,
   parseArmorArray,
   parseSourceInteger,
 } from '../../blk-fields';
@@ -58,11 +58,8 @@ export function aerospaceArmor(
 ): AerospaceArmor {
   const raw = tags.get('armor_type');
   const code = raw === undefined ? 0 : parseSourceInteger('armor_type', raw);
-  // BLKSmallCraftFile.java:154-161 reads legacy standard armor as aerospace.
-  const loaded =
-    code === 0 && getText(tags, 'UnitType') === 'SmallCraft' ? 41 : code;
   return {
-    type: blkArmorType(loaded),
+    type: blkArmorType(loadArmorCode(tags, code)),
     ...barArmorFields(tags, code, readsBarRating),
     typeByArc: typeByArc(tags),
   };

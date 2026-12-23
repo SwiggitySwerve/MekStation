@@ -21,8 +21,10 @@ import { STRICT_FOLDERS, exportStrict } from './strict-export';
 
 const CACHE = path.join(homedir(), '.cache/mekstation-toolchain');
 
+const REPO = path.resolve(__dirname, '../..');
+
 /** The committed units, whose ids the `catalog-keep-ids` recording kept. */
-const UNITS = path.resolve(__dirname, '../../public/data/units');
+const UNITS = path.join(REPO, 'public/data/units');
 
 /** The index time of the recording (`record-python.sh`). */
 const RECORDED_AT = '2026-12-22T00:00:00';
@@ -111,6 +113,29 @@ export function describeDifference(
   return `${count} row(s) differ; row ${first + 1}: ${detail}`;
 }
 
+/**
+ * The receipts with the `converterInputs` of the recording. That field hashes the
+ * converter files themselves, which are other files than those of Python; every
+ * other byte of a receipt is compared.
+ */
+function withRecordedInputs(
+  recording: string,
+  folder: string,
+  files: ReadonlyMap<string, string>,
+): ReadonlyMap<string, string> {
+  const inputs = /"converterInputs":\s*\{[^{}]*\}/;
+  return new Map(
+    [...files].map(([name, text]) => {
+      const file = path.join(recording, folder, name);
+      const recorded = existsSync(file) && name.endsWith('.manifest.json');
+      const [own] = recorded
+        ? (inputs.exec(readFileSync(file, 'utf8')) ?? [])
+        : [];
+      return [name, own ? text.replace(inputs, () => own) : text] as const;
+    }),
+  );
+}
+
 export interface Comparison {
   readonly compared: number;
   readonly problems: readonly string[];
@@ -165,8 +190,6 @@ export function recordedReports(
 interface Paths {
   readonly recording: string;
   readonly mekfiles: string;
-  /** The frozen checkout that Python ran from; its files are the ones the receipts hash. */
-  readonly root: string;
 }
 
 /** Runs every form of a family and compares each with its recording. */
@@ -201,16 +224,16 @@ export function compareFamily(family: Family, paths: Paths): Comparison {
   for (const [folder, objects] of [
     ['strict', false],
     ['objects', true],
-  ] as const)
-    add(
-      `${folder}/${family.strictName}`,
-      exportStrict([family], {
-        mekfiles: paths.mekfiles,
-        root: paths.root,
-        objects,
-        warn,
-      }),
-    );
+  ] as const) {
+    const scope = `${folder}/${family.strictName}`;
+    const files = exportStrict([family], {
+      mekfiles: paths.mekfiles,
+      root: REPO,
+      objects,
+      warn,
+    });
+    add(scope, withRecordedInputs(paths.recording, scope, files));
+  }
 
   const scopes = [
     `catalog/${family.name}`,
@@ -233,13 +256,14 @@ function compareFullExport(
   paths: Paths,
 ): Comparison {
   const files = exportStrict(families, {
-    ...paths,
+    mekfiles: paths.mekfiles,
+    root: REPO,
     objects: false,
     warn: () => undefined,
   });
-  const produced = [...files].map(
-    ([name, text]) => [`strict/full/${name}`, text] as const,
-  );
+  const produced = [
+    ...withRecordedInputs(paths.recording, 'strict/full', files),
+  ].map(([name, text]) => [`strict/full/${name}`, text] as const);
   return compareWithRecording(
     paths.recording,
     ['strict/full'],
@@ -265,11 +289,6 @@ function main(): number {
   const paths = {
     recording: values.recording,
     mekfiles: values.source,
-    root: path.join(
-      values.recording,
-      '../..',
-      `python-tree-${path.basename(values.recording)}`,
-    ),
   };
   let failed = false;
   const report = (name: string, { compared, problems }: Comparison) => {

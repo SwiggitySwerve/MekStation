@@ -13,11 +13,11 @@ import {
   dataSpecsForDiff,
   detect,
   flowSpecsForDiff,
-  importClosure,
   opensE2eCheckout,
   packagingServerInputsDrift,
   referencedFiles,
 } from './ci-changes.mjs';
+import { importClosure } from './import-closure.cjs';
 import { modelTestFiles, selectModelFiles } from './miniature-model-tests.mjs';
 
 const root = path.resolve(

@@ -6,6 +6,7 @@ import type { JsonObject, JsonValue } from '../json';
 import type { BlkTags } from '../source';
 
 import {
+  TECH_RATINGS,
   getText,
   readInteger,
   readNumber,
@@ -31,12 +32,7 @@ const TON_BLOCKS = [
 const WHOLE_NUMBER_BLOCKS: readonly (readonly [
   block: string,
   field: string,
-])[] = [
-  ['structural_tech_rating', 'structuralTechRating'],
-  ['engine_tech_rating', 'engineTechRating'],
-  ['armor_tech_rating', 'armorTechRating'],
-  ['internal_type', 'internalType'],
-];
+])[] = [...TECH_RATINGS, ['internal_type', 'internalType']];
 
 /** The block is read without regard to case (BLKTankFile.java:268-270). */
 function hasNoControlSystems(tags: BlkTags): boolean {

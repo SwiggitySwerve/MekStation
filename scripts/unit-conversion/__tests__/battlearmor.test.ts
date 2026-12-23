@@ -220,6 +220,11 @@ describe('battle armor conversion', () => {
     for (const value of values) expectRejected(replaced(BODY, name, value));
   });
 
+  it.each([1, 6])('accepts a squad of %d', (squadSize) => {
+    const body = replaced(BODY, 'Trooper Count', String(squadSize));
+    expect(convert(body)).toMatchObject({ squadSize });
+  });
+
   it('keeps zero movement and applies the Java defaults', () => {
     let body = replaced(BODY, 'cruiseMP', '0');
     for (const name of ['armor_type', 'jumpingMP', 'Model'])

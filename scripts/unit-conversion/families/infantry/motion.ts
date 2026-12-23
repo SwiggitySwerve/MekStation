@@ -3,6 +3,7 @@ import {
   INFANTRY_BEAST_SIZE_SPECS,
   INFANTRY_SAMPLE_MOUNTS,
 } from '@/utils/construction/infantry/infantryMounts';
+import { SPEC_SCUBA } from '@/utils/construction/infantry/libraryMappingHelpers';
 
 import { SourceError, parseFloatText, repr } from '../../python-values';
 import { infantryNumber } from './number';
@@ -14,8 +15,6 @@ export interface InfantryMotion {
   /** The specialization that the motion implies: SCUBA or none. */
   readonly specializations: number;
 }
-
-const SCUBA = 4096;
 
 // The app's lookupDeclaredInfantryMotion answers differently; see README.md.
 const MOTION_MODES: ReadonlyMap<string, string> = new Map(
@@ -59,7 +58,7 @@ function beast(beastDivisor: number, mountMode: string): InfantryMotion {
     motionType: 'BEAST',
     beastDivisor,
     specializations:
-      mountMode === 'SUBMARINE' || mountMode === 'INF_UMU' ? SCUBA : 0,
+      mountMode === 'SUBMARINE' || mountMode === 'INF_UMU' ? SPEC_SCUBA : 0,
   };
 }
 
@@ -95,7 +94,7 @@ export function infantryMotion(raw: string): InfantryMotion {
         motionType,
         beastDivisor: 1,
         specializations:
-          motionType === 'SUBMARINE' || motionType === 'UMU' ? SCUBA : 0,
+          motionType === 'SUBMARINE' || motionType === 'UMU' ? SPEC_SCUBA : 0,
       };
   }
   throw new SourceError(`Unsupported infantry motion_type: ${repr(raw)}`);

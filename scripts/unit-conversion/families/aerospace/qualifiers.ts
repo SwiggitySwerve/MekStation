@@ -3,6 +3,7 @@ import type { JsonObject, JsonValue } from '../../json';
 import type { BlkTags } from '../../source';
 
 import {
+  TECH_RATINGS,
   findTagName,
   getText,
   parseSourceInteger,
@@ -12,14 +13,10 @@ import {
 import { Float } from '../../json';
 import { SourceError, repr } from '../../python-values';
 
-// BLKFixedWingSupportFile.java:132-147; TechRating indices A=0 to F=5.
-const TECH_RATINGS = [
-  ['structural_tech_rating', 'structuralTechRating'],
-  ['engine_tech_rating', 'engineTechRating'],
-  ['armor_tech_rating', 'armorTechRating'],
-] as const;
-
-/** The tech ratings and Omni fire-control weight that only fixed-wing support units state. */
+/**
+ * The tech ratings, A = 0 to F = 5, and the Omni fire-control weight that only
+ * fixed-wing support units state (BLKFixedWingSupportFile.java:132-147).
+ */
 function supportQualifiers(tags: BlkTags): JsonObject {
   const result: Record<string, JsonValue> = {};
   for (const [tag, field] of TECH_RATINGS) {

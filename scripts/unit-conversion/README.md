@@ -40,8 +40,9 @@ If one source is rejected, or a parity check fails, nothing is written.
 
 A table that already exists in `src/` or as JSON is imported, not copied: armor
 and engine codes, the MTF vocabulary, movement modes, tech levels, ProtoMech
-weight classes, `strict-families.json`, `unit-index-rules.json`,
-`strict-provenance-inputs.json`.
+weight classes, `strict-families.json`, `unit-index-rules.json`. The receipt of a
+strict export names every file that `convert.ts` imports, directly or not
+(`scripts/ci/import-closure.cjs`).
 
 ### Schema check
 
@@ -67,6 +68,15 @@ The Python result stays, because the committed files hold it.
 | Battle armor motion | `JUMP`, `GROUND`, `UMU`, `MOTORIZED`                         | `parseBlkMovementMode` answers `INF_JUMP`, `INF_LEG`, `INF_UMU`, `INF_MOTORIZED`                |
 | BA manipulator      | The exact internal name                                      | `battleArmorArmManipulators` also takes aliases and ignores case                                |
 | Capital `UnitType`  | Also `DropShip`, `JumpShip`, `WarShip`                       | `BLK_UNIT_TYPE_MAP` has one spelling of each                                                    |
+
+### Intended differences from the Python converters
+
+No pinned source has these values.
+
+| Source                                                                                     | Python            | Here                   |
+| ------------------------------------------------------------------------------------------ | ----------------- | ---------------------- |
+| A support vehicle of 0 tons or less                                                        | `SMALL_SUPPORT`   | `MEDIUM_SUPPORT`       |
+| Small Craft cargo of `inf`, `nan` or `1e300` tons, and most totals between 0 and 1/256 ton | A number or `0.0` | The source is rejected |
 
 ## Porting a family
 
@@ -199,8 +209,3 @@ differences today.
 | `test_blk_battlearmor_fidelity.py` (14), battle armor cases of `test_blk_mixed_chassis.py` and `test_weapon_quirk_conversion.py` | `battlearmor.test.ts`; the technology strings are covered by `protomech.test.ts`, which uses the same reader                                                  |
 | `test_blk_capital_converter.py` (28), `_extended.py` (13), `_mixed_tech.py` (9)                                                  | `capital.test.ts`; dropped: output options of the Python command, the source-text check, and cases that regenerate from mm-data (`units:compare` covers them) |
 | `test_blk_aerospace_*.py` (7), `test_blk_small_craft_armor_weight.py`                                                            | `aerospace*.test.ts`, with the aircraft cases of the shared test files; the subprocess, source-text and module-identity cases cannot occur with imports       |
-
-## When Python goes
-
-`strict-provenance-inputs.json` must name this folder instead of the Python
-folder, or the receipts stop noticing changes in the converters.

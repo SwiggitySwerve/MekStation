@@ -33,9 +33,8 @@ payload SHA-256, source count, full scope, and hashes of the current converter
 and its data inputs must match. Native source hashes alone cannot detect an
 older converter's saved unit payload. Missing or stale receipts require a
 fresh export; there is no legacy bypass or command to bless old output.
-`unit-conversion/strict-provenance-inputs.json` names the converter inputs: every
-converter file and each file outside the folder that a converter imports
-directly. A test holds that list to the imports. Fingerprints normalize CRLF to
+The converter inputs are every file that `unit-conversion/convert.ts` imports,
+directly or through another file. Fingerprints normalize CRLF to
 LF for portable receipts. Changes to any inventoried helper invalidate
 old receipts even if that particular helper did not affect a row.
 The receipt establishes conversion provenance; the oracle still owns corpus

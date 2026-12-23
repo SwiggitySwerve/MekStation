@@ -6,6 +6,7 @@
  */
 import { parseBlkMovementMode } from '@/services/conversion/blkConstructionFields';
 import { BA_MANIPULATOR_ITEM_NAMES } from '@/utils/construction/battlearmor/manipulators';
+import { BA_MOTIVE_EQUIPMENT_BY_MOTION } from '@/utils/construction/battlearmor/propulsionSync';
 import { BATTLE_ARMOR_WEIGHT_CLASS_TABLE } from '@/utils/construction/battlearmor/weightClass';
 
 import type { Unit } from '../catalog';
@@ -73,11 +74,12 @@ const MOTION_NAMES: ReadonlyMap<string, string> = new Map([
 ]);
 
 /** The equipment a motion type needs; added when the file does not list it. */
-const PROPULSION: ReadonlyMap<string, string> = new Map([
-  ['JUMP', 'BAJumpJet'],
-  ['VTOL', 'BAVTOL'],
-  ['UMU', 'BAUMU'],
-]);
+const PROPULSION: ReadonlyMap<string, string> = new Map(
+  Object.entries(BA_MOTIVE_EQUIPMENT_BY_MOTION).map(([motion, name]) => [
+    motion.toUpperCase(),
+    name,
+  ]),
+);
 
 type Mount = JsonObject & {
   readonly id: string;

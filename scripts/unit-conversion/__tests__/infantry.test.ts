@@ -245,6 +245,20 @@ describe('infantry conversion', () => {
     expect(unit.armorKit).not.toBeNull();
   });
 
+  it('puts the legacy kit before the kit of the troopers', () => {
+    const blocks = {
+      armorKit: 'MyomerSuit',
+      'Troopers Equipment': 'BulletproofVest',
+    };
+    const { armorKit } = convert(
+      withBlocks(BODY, { ...blocks, 'Troopers Equipment': '' }),
+    );
+    expect(convert(withBlocks(BODY, blocks))).toMatchObject({
+      armorKit,
+      damageDivisor: new Float(2),
+    });
+  });
+
   it('takes every generated kit divisor from the catalog', () => {
     const kits = registry.items.flatMap((item) =>
       'damageDivisor' in item && typeof item.damageDivisor === 'number'

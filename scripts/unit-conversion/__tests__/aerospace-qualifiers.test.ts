@@ -207,4 +207,12 @@ describe('Small Craft fields', () => {
       lifeBoats: 1,
     });
   });
+
+  it.each(['inf', 'nan', '1e300', '0.0001'])(
+    'rejects only the unit with a cargo bay of %s tons',
+    (tons) => {
+      const body = aircraft('SmallCraft', { transporters: `cargobay:${tons}` });
+      expect(() => convert(body)).toThrow(SourceError);
+    },
+  );
 });

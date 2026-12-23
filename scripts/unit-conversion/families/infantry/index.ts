@@ -2,6 +2,7 @@
  * Conventional infantry platoons (BLKInfantryFile). A file has no tonnage; the
  * platoon is `squadn` squads of `squad_size` soldiers.
  */
+import { SPEC_TAG_TROOPS } from '@/utils/construction/infantry/libraryMappingHelpers';
 import { getInfantryKitDivisor } from '@/utils/construction/infantry/nativeArmorKits';
 
 import type { BlkFamily, Unit } from '../../catalog';
@@ -42,7 +43,6 @@ const TAG_WEAPONS: ReadonlySet<string> = new Set([
   'infantry tag',
   'tag (light, man-portable)',
 ]);
-const TAG_SPECIALIZATION = 1024;
 
 /** The lines of an `...Equipment` block; empty when the file has none. */
 function lines(tags: BlkTags, block: string): readonly string[] {
@@ -137,7 +137,7 @@ function convert({ tags }: BlkFile): Unit | undefined {
 
   // Java applies the specialization block after the motion and TAG defaults.
   const implied = TAG_WEAPONS.has(weapons.secondary?.name.toLowerCase() ?? '')
-    ? motion.specializations | TAG_SPECIALIZATION
+    ? motion.specializations | SPEC_TAG_TROOPS
     : motion.specializations;
   const specializations = infantryNumberOr(tags, 'specialization', implied);
 

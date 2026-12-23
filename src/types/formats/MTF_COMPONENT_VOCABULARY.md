@@ -75,8 +75,7 @@ contract's `catchall`, like `mtfSource.text`):
 Python is stricter on purpose: its converter output feeds the committed catalog,
 so an unlisted name there is an error rather than a guess (the R1 contract).
 
-The file is a converter input. `strict-provenance-inputs.json` lists it, so a
-change here invalidates old strict-export receipts.
+The file is a converter input: the converter imports it, so a change here invalidates old strict-export receipts.
 
 `criticalSlotMarkers` is also read by the unit loader's sole source-cell
 recogniser, `criticalSlotEquipment.ts`. The initial 20 spellings are the frozen

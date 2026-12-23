@@ -433,6 +433,17 @@ describe('the larger capital classes', () => {
       jumpRange: 15,
       hasSail: false,
     });
+    const silent = { kf_core: null, jump_range: null, sail: null };
+    for (const [body, driveCoreType, hasSail] of [
+      [comitatus.content, 0, true],
+      [aegis.content, 1, true],
+      [crucible.content, 3, false],
+    ] as const)
+      expect(convert(edit(body, silent))).toMatchObject({
+        driveCoreType,
+        jumpRange: 30,
+        hasSail,
+      });
     expect(convert(liberty.content)).toMatchObject({
       gravDecks: [45],
       dockingCollars: 4,

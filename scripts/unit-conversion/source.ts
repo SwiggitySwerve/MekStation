@@ -59,6 +59,11 @@ export function listFiles(
     .sort(comparePaths);
 }
 
+/** The extension of the unit files in a mekfiles folder. */
+export function sourceExtension(folder: string): '.mtf' | '.blk' {
+  return folder === 'meks' ? '.mtf' : '.blk';
+}
+
 /** Reads the source files of one mekfiles folder in order; a missing folder is an error. */
 export function* readSources(
   mekfiles: string,
@@ -67,8 +72,7 @@ export function* readSources(
   const root = path.join(mekfiles, folder);
   if (!existsSync(root))
     throw new SourceError(`Source folder not found: ${root}`);
-  const extension = folder === 'meks' ? '.mtf' : '.blk';
-  for (const name of listFiles(root, [extension])) {
+  for (const name of listFiles(root, [sourceExtension(folder)])) {
     const file = path.join(root, name);
     yield { path: `${folder}/${name}`, file, bytes: readFileSync(file) };
   }

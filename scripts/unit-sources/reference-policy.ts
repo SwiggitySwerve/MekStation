@@ -15,7 +15,8 @@ import type { Sources } from './reference-policy-sources';
 
 import { writeJson } from '../unit-conversion/json';
 import { strip } from '../unit-conversion/python-values';
-import { decodeUtf8 } from '../unit-conversion/source';
+import { decodeUtf8, sourceExtension } from '../unit-conversion/source';
+import { strictFolders } from '../unit-conversion/strict-export';
 import {
   completeProfile,
   optionProfiles,
@@ -30,21 +31,8 @@ const CONVERSION = path.join(REPO, 'scripts/megameklab-conversion');
 const PIN_NAMES = ['megamek', 'megameklab', 'mekhq', 'mm-data'] as const;
 
 /** The unit folders of mm-data and the extension that each one loads. */
-const SOURCE_EXTENSIONS = new Map(
-  [
-    'meks',
-    'vehicles',
-    'fighters',
-    'smallcraft',
-    'dropships',
-    'convfighter',
-    'jumpships',
-    'warship',
-    'spacestation',
-    'battlearmor',
-    'infantry',
-    'protomeks',
-  ].map((folder) => [folder, folder === 'meks' ? '.mtf' : '.blk']),
+const SOURCE_EXTENSIONS: ReadonlyMap<string, string> = new Map(
+  strictFolders('full').map((folder) => [folder, sourceExtension(folder)]),
 );
 
 type Pins = Record<(typeof PIN_NAMES)[number], string>;

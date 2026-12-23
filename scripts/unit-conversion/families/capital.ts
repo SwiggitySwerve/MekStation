@@ -14,6 +14,11 @@ import {
 import armorArcs from '@/types/formats/blk-aerospace-armor.json';
 import { BLK_UNIT_TYPE_MAP } from '@/types/formats/BlkFormat';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import {
+  DEFAULT_JUMP_RANGE,
+  hasSailByDefault,
+  resolveCapitalDriveCoreType,
+} from '@/utils/construction/aerospace/sourceFamily';
 import { calculateMaxThrust } from '@/utils/construction/aerospace/thrustCalculations';
 
 import type { Unit, Warn } from '../catalog';
@@ -211,6 +216,7 @@ function jumpShipFields(
 ): JsonObject {
   const station = unitType === UnitType.SPACE_STATION;
   const warship = unitType === UnitType.WARSHIP;
+  const family = station ? 'spaceStation' : warship ? 'warShip' : 'jumpShip';
   const decks = gravDecks(tags, reject);
   const legacyDocks = station ? 0 : optionalCount(tags, 'docking_collar');
   const collars = transporters.filter(
@@ -221,18 +227,14 @@ function jumpShipFields(
     driveCoreType:
       warship && tags.has('kf_core')
         ? requiredCount(tags, 'kf_core', reject)
-        : station
-          ? 3
-          : warship
-            ? 1
-            : 0,
+        : resolveCapitalDriveCoreType(family, {}),
     jumpRange:
       warship && tags.has('jump_range')
         ? requiredCount(tags, 'jump_range', reject)
-        : 30,
+        : DEFAULT_JUMP_RANGE,
     hasSail: tags.has('sail')
       ? requiredCount(tags, 'sail', reject) !== 0
-      : !station,
+      : hasSailByDefault(family),
     hasLFBattery: !station && tags.has('lithium-fusion'),
     hasHPG: tags.has('hpg'),
     gravDecks: decks,

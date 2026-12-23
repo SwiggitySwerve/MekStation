@@ -369,6 +369,17 @@ describe('technology, engines, equipment and quirks', () => {
     expect(mounts).toBe(11);
   });
 
+  it('reads the wings of a Small Craft as its sides', () => {
+    const body = aircraft('SmallCraft', {
+      'Left Wing Equipment': 'ISMediumLaser',
+      'Right Wing Equipment': 'ISLargeLaser',
+    });
+    expect(convert(body).equipment).toMatchObject([
+      { name: 'ISMediumLaser', location: 'LEFT_SIDE' },
+      { name: 'ISLargeLaser', location: 'RIGHT_SIDE' },
+    ]);
+  });
+
   it('states both sides of a Mixed unit', () => {
     const rows = mixed.filter((row) => row.family === 'aerospace');
     expect(rows).toHaveLength(2);
