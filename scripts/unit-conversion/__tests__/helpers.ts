@@ -22,10 +22,10 @@ export function setBlock(
   return value === null ? rest : `${rest}\n<${name}>\n${value}\n</${name}>\n`;
 }
 
-/** Runs `use` with a temporary folder that holds the given files. */
+/** Calls `run` with a temporary folder that holds the given files. */
 export function withFiles<T>(
   files: Readonly<Record<string, string | Buffer>>,
-  use: (folder: string) => T,
+  run: (folder: string) => T,
 ): T {
   const folder = mkdtempSync(path.join(tmpdir(), 'unit-conversion-'));
   try {
@@ -34,7 +34,7 @@ export function withFiles<T>(
       mkdirSync(path.dirname(file), { recursive: true });
       writeFileSync(file, content);
     }
-    return use(folder);
+    return run(folder);
   } finally {
     rmSync(folder, { recursive: true });
   }
