@@ -5,7 +5,6 @@ import type {
 } from '@/types/gameplay';
 
 import { MovementType } from '@/types/gameplay';
-import { isRepresentedTargetImmobile } from '@/utils/gameplay/combatImmobility';
 
 import type { IPhysicalAttackContext } from './gameSessionPhysicalHelpers';
 
@@ -32,6 +31,7 @@ import {
   type IPhysicalAttackInput,
   type PhysicalAttackType,
 } from './physicalAttacks';
+import { physicalAttackCircumstances } from './physicalAttacks/circumstances';
 import { physicalAttackUnitHeight } from './physicalAttacks/elevation';
 import { waterDepthAtPosition } from './waterDepth';
 
@@ -199,9 +199,8 @@ function buildTargetStateFields(
       : undefined,
     targetHasNativeHitTable: hasNativeHitTable(targetState),
     targetPilotingSkill: targetState?.piloting,
-    targetProne: targetState?.prone,
     targetMovementComplete: context.targetMovementComplete,
-    targetImmobile: isRepresentedTargetImmobile(targetState),
+    ...physicalAttackCircumstances(attackerState, targetState),
     targetExists: targetState !== undefined || targetObjectType !== undefined,
     targetDestroyed: targetState?.destroyed,
     targetRetreated: targetState?.hasRetreated,
@@ -226,7 +225,6 @@ function buildTargetStateFields(
       ? hexDistance(attackerState.position, targetState.position)
       : undefined,
     targetTonnage: context.targetTonnage,
-    targetMovementModifier: context.targetMovementModifier,
     targetEvading: targetState?.isEvading,
     targetEvasionBonus: targetState?.evasionBonus,
   };
@@ -252,7 +250,6 @@ function buildMovementFields(
 ): Partial<IPhysicalAttackInput> {
   const { attackerId, attackerState, context, session } = options;
   return {
-    attackerMovementModifier: context.attackerMovementModifier,
     retractableBladeExtended: context.retractableBladeExtended,
     attackerJumpedThisTurn:
       context.attackerJumpedThisTurn ??

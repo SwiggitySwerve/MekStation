@@ -1,5 +1,4 @@
 import { IGameState, IHexGrid } from '@/types/gameplay';
-import { isRepresentedTargetImmobile } from '@/utils/gameplay/combatImmobility';
 import { calculateFiringArc } from '@/utils/gameplay/firingArc';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import { hasNativeHitTable } from '@/utils/gameplay/nativeAttackHitEvents';
@@ -16,12 +15,9 @@ import {
   type PhysicalAttackLimb,
   type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
+import { physicalAttackCircumstances } from '@/utils/gameplay/physicalAttacks/circumstances';
 import { physicalAttackUnitHeight } from '@/utils/gameplay/physicalAttacks/elevation';
 import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/terrain';
-import {
-  calculateAttackerMovementModifier,
-  calculateTMM,
-} from '@/utils/gameplay/toHit/movementModifiers';
 import { waterDepthAtPosition } from '@/utils/gameplay/waterDepth';
 
 import type { PhysicalAttackSelection } from './physicalAttackSelection';
@@ -58,13 +54,6 @@ export function buildPhysicalAttackInput(options: {
 }): BuiltPhysicalAttackInput {
   const { grid, optionalRules, selection, unit } = options;
   const { attackType, target } = selection;
-  const targetMovementModifier = calculateTMM(
-    target.movementThisTurn,
-    target.hexesMovedThisTurn ?? 0,
-  ).value;
-  const attackerMovementModifier = calculateAttackerMovementModifier(
-    unit.movementThisTurn,
-  ).value;
   const elevationDifference = elevationDifferenceBetween(grid, unit, target);
   const targetHasINarcPods = targetHasBrushOffINarcPods(target);
   const targetIsAirborneVTOLorWIGE = isPhysicalAirborneVtolOrWigeTarget(
@@ -172,11 +161,10 @@ export function buildPhysicalAttackInput(options: {
       attackerWaterDepth: physicalAttackWaterDepth(grid, unit),
       targetWaterDepth: physicalAttackWaterDepth(grid, target),
       targetTonnage: DEFAULT_TONNAGE,
-      targetProne: target.prone ?? false,
       targetEvading: target.isEvading,
       targetEvasionBonus: target.evasionBonus,
       targetMovementComplete: true,
-      targetImmobile: isRepresentedTargetImmobile(target),
+      ...physicalAttackCircumstances(unit, target),
       targetExists: true,
       targetObjectType: physicalTargetObjectTypeForUnitType(target.unitType),
       targetDestroyed: target.destroyed,
@@ -204,8 +192,6 @@ export function buildPhysicalAttackInput(options: {
       targetIsSelf: unit.id === target.id,
       targetIsFriendly: unit.side === target.side,
       targetDistance: hexDistance(unit.position, target.position),
-      targetMovementModifier,
-      attackerMovementModifier,
       attackerRanThisTurn: selection.movement.attackerRanThisTurn,
       attackerMovedBackwardThisTurn: unit.movedBackwardThisTurn,
       attackerUsedMechanicalJumpBooster: unit.usedMechanicalJumpBoosterThisTurn,

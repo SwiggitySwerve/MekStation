@@ -26,14 +26,11 @@ import {
 } from './restrictions';
 import {
   AUTOMATIC_SUCCESS_TO_HIT,
-  appendAttackerSpotting,
+  appendCommonModifiers,
   appendEnvironmentalSpecialistPhysicalModifier,
   appendFrogmanPhysicalModifier,
   appendMeleeArmActuatorModifiers,
   appendMeleeSpecialist,
-  appendTMM,
-  appendTargetEvasion,
-  appendTargetTerrain,
   appendZweihanderOffArmActuatorModifiers,
   attackerHasActiveTsm,
   attackerIsMekForGrapple,
@@ -153,10 +150,7 @@ export function calculateGrappleToHit(
     }),
   );
 
-  appendTMM(modifiers, input.targetMovementModifier);
-  appendTargetTerrain(modifiers, input);
-  appendTargetEvasion(modifiers, input);
-  appendAttackerSpotting(modifiers, input);
+  appendCommonModifiers(modifiers, input);
   appendMeleeSpecialist(modifiers, input.pilotAbilities);
   appendEnvironmentalSpecialistPhysicalModifier(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
@@ -226,10 +220,7 @@ export function calculateBreakGrappleToHit(
     }),
   );
 
-  appendTMM(modifiers, input.targetMovementModifier);
-  appendTargetTerrain(modifiers, input);
-  appendTargetEvasion(modifiers, input);
-  appendAttackerSpotting(modifiers, input);
+  appendCommonModifiers(modifiers, input);
   appendMeleeSpecialist(modifiers, input.pilotAbilities);
   appendEnvironmentalSpecialistPhysicalModifier(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
@@ -295,10 +286,7 @@ export function calculateMeleeWeaponToHit(
     },
   ];
 
-  appendTMM(modifiers, input.targetMovementModifier);
-  appendTargetTerrain(modifiers, input);
-  appendTargetEvasion(modifiers, input);
-  appendAttackerSpotting(modifiers, input);
+  appendCommonModifiers(modifiers, input);
   appendMeleeSpecialist(modifiers, input.pilotAbilities);
   appendEnvironmentalSpecialistPhysicalModifier(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);

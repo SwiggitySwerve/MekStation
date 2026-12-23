@@ -12,14 +12,17 @@ import type {
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { runPhysicalAttackForUnit } from '@/simulation/runner/phases/physicalAttackTurn';
-import { GameEventType, GamePhase } from '@/types/gameplay';
+import { GameEventType, GamePhase, MovementType } from '@/types/gameplay';
 import { createUnitStuckEvent } from '@/utils/gameplay/gameEvents';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
+
+import type { InteractiveSession } from '../InteractiveSession';
 
 import { chooseAIPhysicalAttack } from '../aiPhysicalAttack';
 import { toAIUnitState } from '../GameEngine.helpers';
 import { catalogBattle, type ICatalogBattleSetting } from './catalogBattle';
 import { recordEvent } from './recordEvent';
+import { hasFallen, hasMoved, hasShutDown } from './unitCircumstances';
 
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 /** Walks 10, so it crosses the map while its target stays where it deploys. */
@@ -156,5 +159,45 @@ describe.each([
     const { player, simulator } = numbers(setting, stuck);
     expect(player).toBe(plain.player! + change);
     expect(simulator).toBe(plain.simulator! + change);
+  });
+});
+
+describe('what both units did this turn', () => {
+  const { Jump, Run, Stationary, Walk } = MovementType;
+  type Change = (session: InteractiveSession) => void;
+  const attackerMoved =
+    (type: MovementType): Change =>
+    (session) =>
+      hasMoved(session, 'attacker', type, 3);
+  const targetMoved =
+    (type: MovementType, hexes: number): Change =>
+    (session) =>
+      hasMoved(session, 'target', type, hexes);
+
+  /** The kick the player declares, and the one the simulator does. */
+  const numbers = (...changes: readonly Change[]) => {
+    const battle = closeQuarters(DASHER, ATLAS);
+    const stood = [
+      targetMoved(Stationary, 0),
+      (session: InteractiveSession) =>
+        hasMoved(session, 'attacker', Stationary, 0),
+    ];
+    for (const change of [...stood, ...changes]) change(battle.session);
+    const { simulated } = computerNumbers(battle);
+    return [declaredNumber(kick(battle, [1, 1])), declaredNumber(simulated)];
+  };
+
+  it.each<[string, readonly Change[], number]>([
+    ['nothing', [], 3],
+    ['the attacker walked', [attackerMoved(Walk)], 4],
+    ['the attacker ran', [attackerMoved(Run)], 5],
+    ['the attacker jumped', [attackerMoved(Jump)], 6],
+    ['the target ran 5 hexes', [targetMoved(Run, 5)], 5],
+    ['the target jumped 3 hexes', [targetMoved(Jump, 3)], 5],
+    ['the target lies prone', [(on) => hasFallen(on, 'target')], 1],
+    ['the target is shut down', [(on) => hasShutDown(on, 'target')], -1],
+    ['both ran', [attackerMoved(Run), targetMoved(Run, 5)], 7],
+  ])('%s: a kick on piloting 5', (_what, changes, number) => {
+    expect(numbers(...changes)).toEqual([number, number]);
   });
 });
