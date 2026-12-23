@@ -9,6 +9,11 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
+import {
+  locate,
+  locateAll,
+} from '../../../../../scripts/lib/package-roots.cjs';
+
 const DELIVERY_DIR = 'src/lib/campaign/delivery';
 
 /** Walks non-test TypeScript sources under the campaign delivery folder. */
@@ -26,7 +31,8 @@ function runtimeSourceFiles(): readonly string[] {
       }
     }
   }
-  walk(path.join(process.cwd(), DELIVERY_DIR));
+  for (const dir of locateAll(process.cwd(), DELIVERY_DIR))
+    walk(path.join(process.cwd(), dir));
   return files;
 }
 
@@ -62,7 +68,7 @@ describe('campaign delivery import boundary', () => {
     ];
     for (const name of publicFiles) {
       const text = fs.readFileSync(
-        path.join(process.cwd(), DELIVERY_DIR, name),
+        path.join(process.cwd(), locate(process.cwd(), DELIVERY_DIR), name),
         'utf8',
       );
       if (positionFields.test(text)) {
@@ -74,7 +80,11 @@ describe('campaign delivery import boundary', () => {
 
   it('does not reimplement grantAllowsScope in the snapshot builder', () => {
     const text = fs.readFileSync(
-      path.join(process.cwd(), DELIVERY_DIR, 'buildScopedCampaignSnapshot.ts'),
+      path.join(
+        process.cwd(),
+        locate(process.cwd(), DELIVERY_DIR),
+        'buildScopedCampaignSnapshot.ts',
+      ),
       'utf8',
     );
     expect(text.includes('grantAllowsScope')).toBe(false);

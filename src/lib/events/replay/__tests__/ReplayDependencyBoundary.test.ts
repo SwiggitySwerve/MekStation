@@ -23,6 +23,8 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
+import { locateAll } from '../../../../../scripts/lib/package-roots.cjs';
+
 const REPLAY_DIR = 'src/lib/events/replay';
 
 const FORBIDDEN_TOKENS: readonly RegExp[] = [
@@ -68,7 +70,8 @@ const runtimeSourceFiles = (): readonly string[] => {
       }
     }
   };
-  walk(path.join(process.cwd(), REPLAY_DIR));
+  for (const dir of locateAll(process.cwd(), REPLAY_DIR))
+    walk(path.join(process.cwd(), dir));
   return files;
 };
 

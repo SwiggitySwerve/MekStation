@@ -223,11 +223,6 @@ const nextConfig = (phase: string): NextConfig => ({
         ...(config.resolve.alias as Record<string, string | false | string[]>),
         ...browserNodeAliases,
         ...e2eHarnessAliases,
-        '@/services': './src/services',
-        '@/utils': './src/utils',
-        '@/components': './src/components',
-        '@/data': './src/data',
-        '@/types': './src/types',
       };
     }
 

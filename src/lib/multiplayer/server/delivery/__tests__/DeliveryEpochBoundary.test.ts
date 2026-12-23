@@ -9,6 +9,11 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
+import {
+  locate,
+  locateAll,
+} from '../../../../../../scripts/lib/package-roots.cjs';
+
 const DELIVERY_DIR = 'src/lib/multiplayer/server/delivery';
 
 /**
@@ -28,7 +33,8 @@ function runtimeSourceFiles(): readonly string[] {
       }
     }
   }
-  walk(path.join(process.cwd(), DELIVERY_DIR));
+  for (const dir of locateAll(process.cwd(), DELIVERY_DIR))
+    walk(path.join(process.cwd(), dir));
   return files;
 }
 
@@ -37,7 +43,7 @@ function runtimeSourceFiles(): readonly string[] {
  * result. Raw journal positions must not appear on this surface.
  */
 function publicContractFiles(): readonly string[] {
-  const root = path.join(process.cwd(), DELIVERY_DIR);
+  const root = path.join(process.cwd(), locate(process.cwd(), DELIVERY_DIR));
   return [
     path.join(root, 'IDeliveryEpochStore.ts'),
     path.join(root, 'projectWithDelivery.ts'),

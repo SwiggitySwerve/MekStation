@@ -25,6 +25,7 @@ import {
 } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
+import { locateAll, srcPath } from '../../../../scripts/lib/package-roots.cjs';
 import { acceptContract } from '../contractMarket';
 import { processContracts } from '../contractProcessing';
 import { contractProcessor } from '../processors/contractProcessor';
@@ -218,12 +219,20 @@ function walk(dir: string, out: string[] = []): string[] {
 }
 
 describe('one predicate owner (census)', () => {
-  const srcRoot = path.resolve(__dirname, '../../..');
+  const root = process.cwd();
+  const files = locateAll(root, 'src').flatMap((dir) =>
+    walk(path.join(root, dir)),
+  );
+  /** A file by its path under whichever source root holds it. */
+  const nameOf = (file: string): string =>
+    srcPath(path.relative(root, file).split(path.sep).join('/')).slice(
+      'src/'.length,
+    );
 
   it('every contract reader asks isContractInert or is allow-listed with a reason', () => {
     const offenders: string[] = [];
-    for (const file of walk(srcRoot)) {
-      const rel = path.relative(srcRoot, file).split(path.sep).join('/');
+    for (const file of files) {
+      const rel = nameOf(file);
       const text = fs.readFileSync(file, 'utf8');
       if (!/isContract\(|MissionStatus\.ACTIVE/.test(text)) continue;
       if (/isContractInert|contractInertReason/.test(text)) continue;
@@ -235,8 +244,8 @@ describe('one predicate owner (census)', () => {
 
   it('no file outside the owner compares the version against the reader level itself', () => {
     const offenders: string[] = [];
-    for (const file of walk(srcRoot)) {
-      const rel = path.relative(srcRoot, file).split(path.sep).join('/');
+    for (const file of files) {
+      const rel = nameOf(file);
       if (rel === 'types/campaign/ContractLifecycleRules.ts') continue;
       const text = fs.readFileSync(file, 'utf8');
       if (/LIFECYCLE_RULES_READER_MAX\s*[<>=]/.test(text)) offenders.push(rel);
@@ -255,8 +264,8 @@ describe('one predicate owner (census)', () => {
       'lib/campaign/persistence/lifecycleReaderGate.ts',
     ]);
     const offenders: string[] = [];
-    for (const file of walk(srcRoot)) {
-      const rel = path.relative(srcRoot, file).split(path.sep).join('/');
+    for (const file of files) {
+      const rel = nameOf(file);
       if (OWNERS.has(rel)) continue;
       const text = fs.readFileSync(file, 'utf8');
       if (

@@ -2,6 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
 
+import { locateAll } from '../../../../../scripts/lib/package-roots.cjs';
+
 /** This unused compatibility API appends to the live session before the store
  * guard. A production caller must first move acceptance before that append. */
 it('has no production reference to publishHostCommandResult', () => {
@@ -46,6 +48,7 @@ it('has no production reference to publishHostCommandResult', () => {
       visit(source);
     }
   }
-  scan(path.join(process.cwd(), 'src'));
+  for (const dir of locateAll(process.cwd(), 'src'))
+    scan(path.join(process.cwd(), dir));
   expect(references).toEqual([]);
 });

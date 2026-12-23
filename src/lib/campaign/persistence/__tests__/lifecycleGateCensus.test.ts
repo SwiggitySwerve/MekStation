@@ -11,7 +11,13 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-const SRC = path.resolve(__dirname, '../../../..');
+import {
+  locate,
+  locateAll,
+  srcPath,
+} from '../../../../../scripts/lib/package-roots.cjs';
+
+const ROOT = process.cwd();
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -29,8 +35,13 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
+/** A file by its path under whichever source root holds it, and back. */
 const rel = (file: string): string =>
-  path.relative(SRC, file).split(path.sep).join('/');
+  srcPath(path.relative(ROOT, file).split(path.sep).join('/')).slice(
+    'src/'.length,
+  );
+const fileOf = (name: string): string =>
+  path.join(ROOT, locate(ROOT, `src/${name}`));
 
 // One marker per URL that neither sends nor receives a campaign body.
 // Checking both the marker and the count keeps a new call in an existing
@@ -81,7 +92,10 @@ describe('reader gate census', () => {
   it('every fetch to a campaign route sends the reader header or is a no-body call', () => {
     const offenders: string[] = [];
     const perSite: Record<string, { fetches: number; headers: number }> = {};
-    for (const file of walk(SRC)) {
+    const files = locateAll(ROOT, 'src').flatMap((dir) =>
+      walk(path.join(ROOT, dir)),
+    );
+    for (const file of files) {
       const name = rel(file);
       // The routes themselves are the other side of the wire.
       if (
@@ -120,7 +134,7 @@ describe('reader gate census', () => {
   it.each(Object.entries(NO_BODY_CALLS))(
     'only the reviewed no-body calls occur in %s',
     (name, markers) => {
-      const text = code(path.join(SRC, name));
+      const text = code(fileOf(name));
       expect(text.match(CAMPAIGN_FETCH) ?? []).toHaveLength(markers.length);
       for (const marker of markers) expect(text).toContain(marker);
     },
@@ -133,7 +147,7 @@ describe('reader gate census', () => {
     'pages/api/campaigns/redeem.ts',
     'pages-modules/api/campaignAssignedDesignRoute.ts',
   ])('the route %s imports and calls the gate', (route) => {
-    const text = fs.readFileSync(path.join(SRC, route), 'utf8');
+    const text = fs.readFileSync(fileOf(route), 'utf8');
     expect(text).toMatch(/from '@\/pages-modules\/api\/campaignLifecycleGate'/);
     expect(text).toMatch(/refuseCampaignLifecycle\(/);
   });

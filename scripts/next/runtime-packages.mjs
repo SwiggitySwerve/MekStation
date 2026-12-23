@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import { createRequire, isBuiltin } from 'node:module';
 import path from 'node:path';
 
+import { SOURCE_ROOTS } from '../lib/package-roots.cjs';
+
 function packageName(request) {
   const name = request.startsWith('@')
     ? request.split('/').slice(0, 2).join('/')
@@ -241,9 +243,9 @@ export async function collectRuntimePackages(
       visit(name, path.resolve(root, input));
     }
   }
-  // src and public already have owning copy boundaries. Supplement them with
+  // The source roots and public already have owning copy boundaries. Supplement them with
   // imported repository files (for example catalog facts under scripts/).
-  const sourceRoots = ['src', 'public'].map((directory) =>
+  const copiedRoots = [...SOURCE_ROOTS, 'public'].map((directory) =>
     path.join(root, directory),
   );
   const files = Object.keys(metafile.inputs)
@@ -251,7 +253,7 @@ export async function collectRuntimePackages(
     .filter(
       (file) =>
         path.relative(root, file) !== 'server.js' &&
-        sourceRoots.every((directory) => isOutside(directory, file)),
+        copiedRoots.every((directory) => isOutside(directory, file)),
     )
     .sort();
   for (const file of files) preflightSource(file);

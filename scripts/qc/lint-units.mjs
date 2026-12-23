@@ -15,6 +15,8 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { SOURCE_ROOTS } from '../lib/package-roots.cjs';
+
 const moduleDirectory = path.dirname(fileURLToPath(import.meta.url));
 const UNITS_CONFIG = path.join(moduleDirectory, 'oxlint-units.json');
 const CEILING_FILE = path.join(moduleDirectory, 'lint-units.ceiling.json');
@@ -27,8 +29,9 @@ const CEILING_FILE = path.join(moduleDirectory, 'lint-units.ceiling.json');
 const DEFAULT_PATHS = ['e2e', 'scripts', 'src/pages/api', 'src-tests'];
 
 /**
- * Paths that are labels rather than directories. 'src-tests' is the src
- * files the root config ignores as tests: it lints src through
+ * Paths that are labels rather than directories. 'src-tests' is the
+ * product files the root config ignores as tests: it lints every source root
+ * (one that does not exist yet adds nothing) through
  * lint-units-src-tests.ignore. The ignore file is passed cwd-relative
  * because, measured on oxlint 1.43.0, the relative path lints all 3203
  * test files while the absolute path lints 2670 (its `**\/__tests__/**`
@@ -41,7 +44,7 @@ const LINT_ARGS_BY_PATH = {
       process.cwd(),
       path.join(moduleDirectory, 'lint-units-src-tests.ignore'),
     ),
-    'src',
+    ...SOURCE_ROOTS,
   ],
 };
 
@@ -69,6 +72,8 @@ const isCount = (value) => Number.isInteger(value) && value >= 0;
  * non-deterministic (three runs of `e2e scripts` walked 858, 170 and 170
  * files — the 170-file runs dropped e2e entirely, which is how the first
  * admission probe recorded e2e = 0). One path per invocation is stable.
+ * (Re-measured on 1.98.0: three runs of `src scripts` walked the same 5733
+ * files, so 'src-tests' passes its roots together.)
  */
 export function buildLintUnitsArgs({ paths, config, ceiling }) {
   assert(

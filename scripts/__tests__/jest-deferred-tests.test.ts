@@ -1,6 +1,8 @@
 import { execFileSync } from 'node:child_process';
 import * as path from 'node:path';
 
+import { srcPath } from '../lib/package-roots.cjs';
+
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const deferred = require('../../config/jest/deferred-tests') as {
   GROUPS: Record<string, { tests: RegExp[]; keepWhen: RegExp[] }>;
@@ -31,7 +33,9 @@ describe('test groups a pull request leaves to main', () => {
     const cut = testFiles.filter(deferred.deferredMatcher(groups.join(',')));
     expect(
       cut.filter((file) =>
-        /^src\/(engine|simulation|lib|stores|types|utils)\//.test(file),
+        /^src\/(engine|simulation|lib|stores|types|utils)\//.test(
+          srcPath(file),
+        ),
       ),
     ).toEqual([]);
   });

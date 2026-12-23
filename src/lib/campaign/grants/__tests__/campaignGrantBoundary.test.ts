@@ -8,6 +8,8 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
+import { locateAll } from '../../../../../scripts/lib/package-roots.cjs';
+
 const GRANTS_DIR = 'src/lib/campaign/grants';
 
 /**
@@ -27,7 +29,8 @@ function runtimeSourceFiles(): readonly string[] {
       }
     }
   }
-  walk(path.join(process.cwd(), GRANTS_DIR));
+  for (const dir of locateAll(process.cwd(), GRANTS_DIR))
+    walk(path.join(process.cwd(), dir));
   return files;
 }
 

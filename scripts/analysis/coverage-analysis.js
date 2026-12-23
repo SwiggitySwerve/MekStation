@@ -12,6 +12,8 @@
 const fs = require('fs');
 const path = require('path');
 
+const { isIn } = require('../lib/package-roots.cjs');
+
 const COVERAGE_FILE = path.join(
   __dirname,
   '../../coverage/coverage-final.json',
@@ -70,35 +72,27 @@ function getFileCoverage(fileData) {
  * Get category from file path
  */
 function getCategory(filePath) {
-  const relativePath = filePath.replace(/\\/g, '/');
+  const file = filePath.replace(/.*src[\\/]/, 'src/').replace(/\\/g, '/');
 
-  if (relativePath.includes('src/components/customizer'))
-    return 'components/customizer';
-  if (relativePath.includes('src/components/common'))
-    return 'components/common';
-  if (relativePath.includes('src/components/ui')) return 'components/ui';
-  if (relativePath.includes('src/components')) return 'components/other';
-  if (relativePath.includes('src/services/construction'))
-    return 'services/construction';
-  if (relativePath.includes('src/services/conversion'))
-    return 'services/conversion';
-  if (relativePath.includes('src/services/equipment'))
-    return 'services/equipment';
-  if (relativePath.includes('src/services/persistence'))
-    return 'services/persistence';
-  if (relativePath.includes('src/services/units')) return 'services/units';
-  if (relativePath.includes('src/services')) return 'services/other';
-  if (relativePath.includes('src/utils/construction'))
-    return 'utils/construction';
-  if (relativePath.includes('src/utils/validation')) return 'utils/validation';
-  if (relativePath.includes('src/utils/serialization'))
-    return 'utils/serialization';
-  if (relativePath.includes('src/utils/temporal')) return 'utils/temporal';
-  if (relativePath.includes('src/utils/physical')) return 'utils/physical';
-  if (relativePath.includes('src/utils/colors')) return 'utils/colors';
-  if (relativePath.includes('src/utils')) return 'utils/other';
-  if (relativePath.includes('src/pages/api/units')) return 'pages/api/units';
-  if (relativePath.includes('src/pages/api')) return 'pages/api';
+  if (isIn(file, 'src/components/customizer')) return 'components/customizer';
+  if (isIn(file, 'src/components/common')) return 'components/common';
+  if (isIn(file, 'src/components/ui')) return 'components/ui';
+  if (isIn(file, 'src/components')) return 'components/other';
+  if (isIn(file, 'src/services/construction')) return 'services/construction';
+  if (isIn(file, 'src/services/conversion')) return 'services/conversion';
+  if (isIn(file, 'src/services/equipment')) return 'services/equipment';
+  if (isIn(file, 'src/services/persistence')) return 'services/persistence';
+  if (isIn(file, 'src/services/units')) return 'services/units';
+  if (isIn(file, 'src/services')) return 'services/other';
+  if (isIn(file, 'src/utils/construction')) return 'utils/construction';
+  if (isIn(file, 'src/utils/validation')) return 'utils/validation';
+  if (isIn(file, 'src/utils/serialization')) return 'utils/serialization';
+  if (isIn(file, 'src/utils/temporal')) return 'utils/temporal';
+  if (isIn(file, 'src/utils/physical')) return 'utils/physical';
+  if (isIn(file, 'src/utils/colors')) return 'utils/colors';
+  if (isIn(file, 'src/utils')) return 'utils/other';
+  if (isIn(file, 'src/pages/api/units')) return 'pages/api/units';
+  if (isIn(file, 'src/pages/api')) return 'pages/api';
   return 'other';
 }
 
