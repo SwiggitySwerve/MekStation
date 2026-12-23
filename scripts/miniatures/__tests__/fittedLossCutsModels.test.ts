@@ -101,6 +101,7 @@ describeWithModels('fitted loss cuts on released prints', () => {
   it.each([
     ['hauptmann-ha1-od', 'left_torso', 'the dish'],
     ['shootist-st-9c', 'right_torso', 'the rim of the launcher'],
+    ['dark-crow-3', 'right_torso', 'the shoulder pod'],
   ])('%s without head and %s leaves nothing of %s', (id, torso) => {
     const [print] = releasedModels(id);
     const asset = assets.find((m) => m.id === id)!;
