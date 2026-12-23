@@ -11,6 +11,7 @@ import { useRouter } from 'next/router';
 import { useEffect, useMemo, useState } from 'react';
 
 import { MvpDisplay } from '@/components/gameplay/MvpDisplay';
+import { BattleLosses } from '@/components/gameplay/post-battle/BattleLosses';
 import { battleResultBanner } from '@/components/gameplay/post-battle/battleResultBanner';
 import {
   PostBattleResultLinks,
@@ -130,7 +131,7 @@ function UnitSummaryTable({
 }): React.ReactElement {
   return (
     <div
-      className="border-border-theme bg-surface-base overflow-hidden rounded-lg border"
+      className="border-border-theme bg-surface-base overflow-x-auto rounded-lg border"
       data-testid="match-report-units"
     >
       <table className="w-full text-sm">
@@ -328,6 +329,7 @@ export default function MatchReportPage(): React.ReactElement {
             mvpIds={mvpIds}
             showXp={!isActiveQuickGameMatch}
           />
+          <BattleLosses report={report} className="mt-6" />
           <EventLogSection
             report={report}
             eventLogOpen={eventLogOpen}

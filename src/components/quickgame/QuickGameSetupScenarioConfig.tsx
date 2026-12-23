@@ -8,6 +8,7 @@ import type {
 import { Button, Card, Select } from '@/components/ui';
 import { FACTION_OPTIONS } from '@/constants/scenario/rats';
 import { resolveQuickGameEnemyFaction } from '@/stores/quickGameEnemyFaction';
+import { expectedOpponentBV } from '@/stores/quickGameOpponent';
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';
 import { BiomeType } from '@/types/scenario';
 import { plural } from '@/utils/formatting/plural';
@@ -306,10 +307,8 @@ function ScenarioControlsCard({
 
 function ForceSummaryCard({
   game,
-  difficulty,
 }: {
   readonly game: IQuickGameInstance | null;
-  readonly difficulty: number;
 }): React.ReactElement {
   return (
     <Card className="bg-surface-base/50 mb-6">
@@ -329,8 +328,9 @@ function ForceSummaryCard({
             <p className="text-text-theme-muted">Expected Opposition</p>
             <p className="text-text-theme-primary">
               ~
-              {Math.round(
-                (game?.playerForce.totalBV ?? 0) * difficulty,
+              {expectedOpponentBV(
+                game?.playerForce.totalBV ?? 0,
+                game?.scenarioConfig,
               ).toLocaleString()}{' '}
               BV
             </p>
@@ -368,8 +368,6 @@ export function ScenarioConfigStep(): React.ReactElement {
     generateScenario();
   };
 
-  const difficulty = config?.difficulty ?? 1.0;
-
   // Per `polish-wave-6.2-gaps` (gaps #4 + #6): scenario archetype + AI tier
   // selectors. Both default to the pre-6.2 implicit value so users that
   // skip the controls get unchanged behavior.
@@ -390,7 +388,7 @@ export function ScenarioConfigStep(): React.ReactElement {
         setScenarioConfig={setScenarioConfig}
       />
 
-      <ForceSummaryCard game={game} difficulty={difficulty} />
+      <ForceSummaryCard game={game} />
 
       <div className="flex justify-between">
         <Button variant="secondary" onClick={previousStep}>

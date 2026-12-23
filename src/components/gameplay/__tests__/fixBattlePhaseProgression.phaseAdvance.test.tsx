@@ -40,6 +40,7 @@ import {
   useGameplaySelector,
   useGameplayStore,
 } from '@/stores/useGameplayStore';
+import { useTacticalSettingsStore } from '@/stores/useTacticalSettingsStore';
 import {
   Facing,
   GameEventType,
@@ -336,6 +337,10 @@ function reachAttackPhase(
   expect(host.getActiveUnitId()).toBe('atlas-as7-d');
   return host;
 }
+
+// These tests press each step themselves.
+beforeEach(() => useTacticalSettingsStore.getState().setAutomaticSteps(false));
+afterEach(() => useTacticalSettingsStore.getState().resetToDefaults());
 
 describe('fix-battle-phase-progression Task Group 2', () => {
   beforeEach(() => {

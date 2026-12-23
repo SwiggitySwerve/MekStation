@@ -35,6 +35,7 @@ interface UnitDestroyedContext {
   readonly state: DetectorTrackingState;
   readonly createMoment: MomentFactory;
   readonly payload: UnitDestroyedPayload;
+  readonly killerId: string | undefined;
 }
 
 /**
@@ -53,8 +54,16 @@ export function processUnitDestroyed(
   createMoment: MomentFactory,
 ): IKeyMoment[] {
   const payload = unitDestroyedPayload(event);
-  trackDestroyedUnit(payload, state);
-  const context = { event, battleState, state, createMoment, payload };
+  const killerId = state.killerBySequence.get(event.sequence);
+  trackDestroyedUnit(payload, killerId, state);
+  const context: UnitDestroyedContext = {
+    event,
+    battleState,
+    state,
+    createMoment,
+    payload,
+    killerId,
+  };
   const currentAdvantage = calculateBvAdvantage(
     battleState.units,
     state.destroyedUnits,
@@ -77,13 +86,14 @@ function unitDestroyedPayload(event: IGameEvent) {
 
 function trackDestroyedUnit(
   payload: UnitDestroyedPayload,
+  killerId: string | undefined,
   state: DetectorTrackingState,
 ): void {
   state.destroyedUnits.add(payload.unitId);
-  if (!payload.killerUnitId) return;
-  const kills = state.killsPerUnit.get(payload.killerUnitId) ?? [];
+  if (!killerId) return;
+  const kills = state.killsPerUnit.get(killerId) ?? [];
   kills.push(payload.unitId);
-  state.killsPerUnit.set(payload.killerUnitId, kills);
+  state.killsPerUnit.set(killerId, kills);
 }
 
 function detectFirstBlood({
@@ -92,22 +102,20 @@ function detectFirstBlood({
   state,
   createMoment,
   payload,
+  killerId,
 }: UnitDestroyedContext): IKeyMoment[] {
   if (state.firstBloodDetected) return [];
   state.firstBloodDetected = true;
-  const relatedUnits = payload.killerUnitId
-    ? [payload.killerUnitId, payload.unitId]
-    : [payload.unitId];
-  const killerName = payload.killerUnitId
-    ? getUnitName(battleState.units, payload.killerUnitId)
-    : 'Unknown';
+  const relatedUnits = killerId ? [killerId, payload.unitId] : [payload.unitId];
   const victimName = getUnitName(battleState.units, payload.unitId);
 
   return [
     createMoment(
       'first-blood',
       event,
-      `First blood: ${killerName} destroyed ${victimName}`,
+      killerId
+        ? `First blood: ${getUnitName(battleState.units, killerId)} destroyed ${victimName}`
+        : `First blood: ${victimName} destroyed, killer unknown`,
       relatedUnits,
       state,
     ),
@@ -315,25 +323,25 @@ function detectAceKill({
   battleState,
   state,
   createMoment,
-  payload,
+  killerId,
 }: UnitDestroyedContext): IKeyMoment[] {
-  if (!payload.killerUnitId) return [];
-  const kills = state.killsPerUnit.get(payload.killerUnitId) ?? [];
+  if (!killerId) return [];
+  const kills = state.killsPerUnit.get(killerId) ?? [];
   if (
     kills.length < ACE_KILL_THRESHOLD ||
-    state.aceKillDetected.has(payload.killerUnitId)
+    state.aceKillDetected.has(killerId)
   ) {
     return [];
   }
 
-  state.aceKillDetected.add(payload.killerUnitId);
-  const aceName = getUnitName(battleState.units, payload.killerUnitId);
+  state.aceKillDetected.add(killerId);
+  const aceName = getUnitName(battleState.units, killerId);
   return [
     createMoment(
       'ace-kill',
       event,
       `${aceName} achieves ace status with ${kills.length} kills`,
-      [payload.killerUnitId, ...kills],
+      [killerId, ...kills],
       state,
       { kills: kills.length },
     ),

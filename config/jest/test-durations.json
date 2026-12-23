@@ -1,4 +1,6 @@
 {
+  "packages/engine/src/engine/__tests__/catalogMmlFire.scenario.test.ts": 1800,
+  "packages/engine/src/utils/gameplay/__tests__/materialLoss.test.ts": 2800,
   "scripts/__tests__/app-completion-gate.test.ts": 1010,
   "scripts/__tests__/build-validation-gates.test.ts": 1400,
   "scripts/__tests__/camp01-anchor-authority.test.ts": 4670,
@@ -880,6 +882,8 @@
   "src/components/gameplay/AttackIntentComposer/__tests__/ShotSymbols.test.tsx": 1010,
   "src/components/gameplay/AttackIntentComposer/__tests__/WeaponWheel.desktop.test.tsx": 1310,
   "src/components/gameplay/AttackIntentComposer/__tests__/forecastBoardAgreement.test.ts": 1880,
+  "src/components/gameplay/automaticSteps/__tests__/campaignBattle.test.tsx": 11500,
+  "src/components/gameplay/automaticSteps/__tests__/skirmish.test.tsx": 15600,
   "src/components/gameplay/BattleView3D/__tests__/sculptGeometry.test.ts": 1180,
   "src/components/gameplay/HexMapDisplay/__tests__/CoverShotPreview.test.tsx": 1840,
   "src/components/gameplay/HexMapDisplay/__tests__/HexCell.compactMovementChip.test.tsx": 1320,
@@ -902,6 +906,7 @@
   "src/components/gameplay/HexMapDisplay/__tests__/HexMapDisplay.mpLegend.test.tsx": 1210,
   "src/components/gameplay/HexMapDisplay/__tests__/HexMapDisplay.nonColorIndicatorMatrix.test.tsx": 1460,
   "src/components/gameplay/HexMapDisplay/__tests__/HexMapDisplay.overlayAnimationGate.test.tsx": 1940,
+  "src/components/gameplay/HexMapDisplay/__tests__/HexMapDisplay.paintKey.test.tsx": 2100,
   "src/components/gameplay/HexMapDisplay/__tests__/HexMapDisplay.panRenders.test.tsx": 3210,
   "src/components/gameplay/HexMapDisplay/__tests__/HexMapDisplay.planningSight.test.tsx": 5070,
   "src/components/gameplay/HexMapDisplay/__tests__/HexMapDisplay.raisedArtHitPriority.test.tsx": 4190,

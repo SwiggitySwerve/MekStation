@@ -45,6 +45,7 @@ import {
 } from './projection';
 import { hexToPixel, hexPath, getTerrainFill } from './renderHelpers';
 import { useTabletopOccupied, useTabletopProjection } from './TabletopContext';
+import { useMapFillStrengths } from './useMapFillStrengths';
 
 const EMPTY_TERRAIN_LOOKUP: ReadonlyMap<string, IHexTerrain> = new Map();
 
@@ -222,8 +223,10 @@ export const HexCell = React.memo(function HexCell({
     terrainFeatures,
   });
 
+  const strengths = useMapFillStrengths();
   const overlayState = deriveHexOverlayState({
     combatInfo,
+    strengths,
     isHovered,
     isInAttackRange,
     isInPath,
@@ -233,7 +236,6 @@ export const HexCell = React.memo(function HexCell({
     tacticalProjectionSourceReferences,
   });
   const hasOverlay = overlayState.hasOverlay;
-  const overlayFill = overlayState.fill;
   const overlayOpacity = overlayState.opacity;
 
   const isLegacyAttackRangeFallback = overlayState.isLegacyAttackRangeFallback;
@@ -371,7 +373,7 @@ export const HexCell = React.memo(function HexCell({
         hex={hex}
         pathD={pathD}
         hasOverlay={hasOverlay}
-        overlayFill={overlayFill}
+        paint={overlayState.paint}
         overlayOpacity={overlayOpacity}
         overlayAttributes={overlayAttributes}
         isLegacyAttackRangeFallback={isLegacyAttackRangeFallback}

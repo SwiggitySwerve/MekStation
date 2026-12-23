@@ -82,6 +82,18 @@
   overflow: auto;
   pointer-events: auto;
 }
+.automaticSteps {
+  position: absolute;
+  top: calc(
+    max(var(--edge), env(safe-area-inset-top)) + var(--tool-step) + 6px
+  );
+  left: max(var(--edge), env(safe-area-inset-left));
+  z-index: 21;
+  display: flex;
+  width: min(20rem, 100% - 2 * (var(--edge) + var(--tool-step) + 4px));
+  max-height: 50%;
+  pointer-events: none;
+}
 .field {
   display: flex;
   flex: 1;
@@ -91,6 +103,33 @@
 }
 .field [data-testid='gameplay-main-content'] {
   min-height: 0;
+}
+/* The map key stands on the unit bar; portrait screens stack a second row.
+   While shooting, the target list has that corner and the key moves beside it. */
+.field [data-testid='map-paint-key'] {
+  --key-rows: 1;
+  bottom: calc(
+    max(var(--edge), env(safe-area-inset-bottom)) + var(--key-rows) *
+      var(--tool-step) + 6px
+  );
+  left: calc(
+    max(var(--edge), env(safe-area-inset-left)) + var(--targets-space, 0px)
+  );
+}
+.battle:has([data-testid='compact-targets']) {
+  --targets-space: 6.25rem;
+}
+@container battle (orientation: portrait) {
+  .field [data-testid='map-paint-key'] {
+    --key-rows: 2;
+    max-width: 7.25rem;
+  }
+  /* Below the camera buttons, which stand in a column here. */
+  .automaticSteps {
+    top: calc(
+      max(var(--edge), env(safe-area-inset-top)) + var(--camera-space) + 6px
+    );
+  }
 }
 /* Keep the Orbit fallback beside Map, clear of the phase and tool buttons. */
 .field [data-battle-view-3d-status] {

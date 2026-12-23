@@ -2,7 +2,7 @@
  * Tactical Settings Store
  *
  * User-facing settings for the tactical HUD shell: minimap size, tooltip delay,
- * panel density, auto-cycle, quick movement/combat animation, reduced motion,
+ * panel density, auto-cycle, automatic steps, quick movement/combat animation, reduced motion,
  * high contrast, and the opt-in 3D battle view.
  *
  * Persisted to localStorage under the key `tactical-settings:v1`. The store
@@ -70,6 +70,11 @@ export interface TacticalSettingsState {
    */
   autoCycleActiveUnit: boolean;
   /**
+   * Take battle steps with nothing to choose without a press, until the next
+   * choice, new injury or revealed enemy. Defaults to true.
+   */
+  automaticSteps: boolean;
+  /**
    * Replace movement animations with instant state transitions.
    * Defaults to false; overridden to true when `reducedMotion` is true.
    */
@@ -101,6 +106,7 @@ export interface TacticalSettingsState {
   setTooltipDelay: (ms: number) => void;
   setPanelDensity: (density: TacticalPanelDensity) => void;
   setAutoCycleActiveUnit: (enabled: boolean) => void;
+  setAutomaticSteps: (enabled: boolean) => void;
   setQuickMovement: (enabled: boolean) => void;
   setQuickCombat: (enabled: boolean) => void;
   setReducedMotion: (enabled: boolean) => void;
@@ -117,6 +123,7 @@ type ActionKeys =
   | 'setTooltipDelay'
   | 'setPanelDensity'
   | 'setAutoCycleActiveUnit'
+  | 'setAutomaticSteps'
   | 'setQuickMovement'
   | 'setQuickCombat'
   | 'setReducedMotion'
@@ -162,6 +169,7 @@ function buildDefaults(): Omit<TacticalSettingsState, ActionKeys> {
     tooltipDelay: 400,
     panelDensity: 'standard',
     autoCycleActiveUnit: false,
+    automaticSteps: true,
     // When reducedMotion is on, quickMovement + quickCombat default to true
     // so every animation surface is suppressed without requiring the user to
     // toggle three separate settings.
@@ -201,6 +209,7 @@ export const useTacticalSettingsStore = create<TacticalSettingsState>()(
       setPanelDensity: (density) => set({ panelDensity: density }),
       setAutoCycleActiveUnit: (enabled) =>
         set({ autoCycleActiveUnit: enabled }),
+      setAutomaticSteps: (enabled) => set({ automaticSteps: enabled }),
       setQuickMovement: (enabled) => set({ quickMovement: enabled }),
       setQuickCombat: (enabled) => set({ quickCombat: enabled }),
       setReducedMotion: (enabled) =>

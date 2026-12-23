@@ -197,10 +197,10 @@ it('loads using family and id, preserving the default mech lookup', async () => 
   await adaptUnit('same-id', { family: 'vehicles' });
   expect(getCanonicalUnitService().getById).toHaveBeenLastCalledWith(
     'same-id',
-    { family: 'vehicles' },
+    { family: 'vehicles', strict: true },
   );
   await adaptUnit('mech-id');
-  expect(lookup).toHaveBeenLastCalledWith('mech-id');
+  expect(lookup).toHaveBeenLastCalledWith('mech-id', { strict: true });
 });
 
 it.each(['DropShip', 'Infantry', 'BattleArmor', 'ProtoMech', 'UnknownChassis'])(

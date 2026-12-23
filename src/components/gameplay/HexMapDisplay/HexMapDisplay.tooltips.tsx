@@ -159,7 +159,11 @@ export function MapHtmlOverlays({
   onMovementModeSelect,
   compactTabletop = false,
   tokens,
-}: MapHtmlOverlaysProps): React.ReactElement {
+  paintKey,
+}: MapHtmlOverlaysProps & {
+  /** Folded into the movement legend when there is one. */
+  readonly paintKey?: React.ReactNode;
+}): React.ReactElement {
   return (
     <>
       {renderMapHoverTooltip({
@@ -180,6 +184,7 @@ export function MapHtmlOverlays({
           <MapMovementPointLegend
             {...mpLegend}
             onMovementModeSelect={onMovementModeSelect}
+            paintKey={paintKey}
           />
         </BattleOutlet>
       )}

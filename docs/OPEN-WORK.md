@@ -8,17 +8,6 @@ Take an item off when it is built. Add one when you leave something undone.
 
 **See also.** [Owner decisions](OWNER-DECISIONS.md) · [Campaign house rules](CAMPAIGN-HOUSE-RULES.md) · [Repository split plan](repository-split/2026-12-22-repository-split.md) · [Reusable miniature weapon connections](../openspec/planning/miniature-weapon-mounts.md)
 
-## Agreed next
-
-The owner said yes to each of these on 22 December 2026. "Playthrough" is `docs/audits/2026-12-16-mekstation-playthrough.md`; the number is its item.
-
-- **Step through automatic phases to the next choice.** A setting that can be switched off. It stops for a decision, a new injury or a reveal, and every skipped event can still be read. Campaign and skirmish share the order summary and side panel. The log matches stepping by hand. _Source:_ playthrough, 4.
-- **Another opponent without rebuilding the force.** Show the asked-for and actual Battle Value before the battle starts, with pilot quality and why the roster missed its target. A new opponent keeps the force, map and scenario. _Source:_ playthrough, 5.
-- **Damage taken, armor lost and excess damage shown separately,** with one rule for who gets a kill in the summary and the saved report. Say plainly when the killer is unknown. Older battles stay readable. _Source:_ playthrough, 6.
-- **A clearer crowded map.** Lighter overlays, a short key for them and a strong front marker. Changes to unit shapes belong to the miniature work. _Source:_ playthrough, 7.
-- **A surviving pilot can take over another unit** when their own is destroyed. Today only reserves can take another seat. _Source:_ `openspec/planning/ACTIVE-CHANGES-ROADMAP.md`, open work 4.
-- **Re-run a simulated battle from its saved result** (`--reproduce`), for developers. _Source:_ `openspec/changes/archive/2026-05-06-add-encounter-swarm-harness`.
-
 ## Playing together
 
 - **End a co-op campaign session.** Nothing in the app ends one. The server keeps the session live until it restarts, and until then refuses to delete the campaign with "end the live co-op session before deleting this campaign". The host needs an End Session control, and closing the match must also close the campaign's host. _Where:_ `dispose` in `packages/server/src/lib/multiplayer/server/CampaignHostRegistry.ts` has no caller; the DELETE branch of `src/pages/api/campaigns/[id].ts`; `src/pages/api/multiplayer/matches/[id].ts` closes only the battle host. _Source:_ roadmap ledger, `FN-u96-campaign-host-entries-never-disposed`.
@@ -78,6 +67,7 @@ The owner said yes to each of these on 22 December 2026. "Playthrough" is `docs/
 - **TAG marks do nothing.** A hit marks the target, but no weapon uses the mark. _Where:_ `packages/engine/src/simulation/runner/phases/weaponAttackDesignatorMarkers.ts`.
 - **Melee and movement in the simulator resolve one unit at a time.** Only its weapon phase resolves together, as MegaMek does.
 - **Rules left out of the December combat fixes.** The -1 thrust recorded after an aircraft's failed control roll is never applied, and MegaMek has no such rule. Also missing are the melee modifier for large targets and ProtoMech arm criticals.
+- **Show where a vehicle's turret points.** The vehicle token can draw a turned turret, but nothing in the running app sets `turretFacing`; only a story and tests do. It also counts eight directions, while the board has six. _Where:_ `src/components/gameplay/UnitToken/VehicleToken.tsx`, `cardinal8ToRotationDeg` in `packages/engine/src/lib/gameplay/facingRules.ts`.
 - **Two tactical settings do nothing.** `autoCycleActiveUnit` is saved but never read and has no control. `autoCenterOnActivation` exists only in a comment. Build or remove them. _Where:_ `src/stores/useTacticalSettingsStore.ts`.
 
 Smaller known limits are written beside the code in its `*.RULES.md` files: heat, line of sight, terrain cover, cluster weapons, ProtoMechs, vehicles, quirks and pilot status.

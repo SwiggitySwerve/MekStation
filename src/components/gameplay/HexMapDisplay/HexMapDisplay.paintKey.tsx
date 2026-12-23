@@ -1,0 +1,161 @@
+/**
+ * The short key for what the board is painting right now. It reads the
+ * `data-map-key` marks off the drawn SVG, so a layer that paints nothing is
+ * never listed.
+ * @spec openspec/specs/tactical-map-interface/spec.md
+ */
+import React, { useId, useLayoutEffect, useState } from 'react';
+
+import { mapKeyEntries, type IMapKeyEntry } from './mapPaintEntries';
+import { hexPath } from './renderHelpers';
+import { useMapFillStrengths } from './useMapFillStrengths';
+
+/** Narrower maps (phones) start with the key folded away. */
+const OPEN_FROM_WIDTH_PX = 640;
+
+function usePaintedIds(svgRef: React.RefObject<SVGSVGElement | null>): string {
+  const [painted, setPainted] = useState('');
+  useLayoutEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const read = (): void => {
+      const ids = new Set<string>();
+      svg
+        .querySelectorAll('[data-map-key]')
+        .forEach((node) => ids.add(node.getAttribute('data-map-key') ?? ''));
+      setPainted(Array.from(ids).sort().join(' '));
+    };
+    read();
+    const observer = new MutationObserver(read);
+    observer.observe(svg, {
+      subtree: true,
+      childList: true,
+      attributeFilter: ['data-map-key'],
+    });
+    return () => observer.disconnect();
+  }, [svgRef]);
+  return painted;
+}
+
+function Swatch({
+  entry,
+}: {
+  readonly entry: IMapKeyEntry;
+}): React.ReactElement {
+  const { shape = 'hex' } = entry;
+  const outline = hexPath(0, 0, 8, shape === 'partial' ? 0 : undefined);
+  return (
+    <svg
+      width={18}
+      height={16}
+      viewBox="-9 -8 18 16"
+      className="shrink-0"
+      aria-hidden="true"
+    >
+      {shape === 'dot' && <circle data-swatch r={4} fill={entry.fill} />}
+      {shape === 'chevron' && (
+        <path
+          data-swatch
+          d="M-6 3 L0 -5 L6 3"
+          fill="none"
+          stroke={entry.fill}
+          strokeWidth={2.5}
+        />
+      )}
+      {shape === 'bar' && (
+        <path data-swatch d="M-6 0 H6" stroke={entry.fill} strokeWidth={3} />
+      )}
+      {(shape === 'hex' || shape === 'partial') && (
+        <>
+          {entry.keyline && (
+            <path
+              d={outline}
+              fill="none"
+              stroke={entry.keyline}
+              strokeWidth={4}
+            />
+          )}
+          <path
+            data-swatch
+            d={outline}
+            fill={entry.fill ?? 'none'}
+            fillOpacity={entry.fillOpacity}
+            stroke={entry.edge}
+            strokeWidth={1.5}
+            strokeDasharray={entry.dash}
+          />
+          {entry.pattern && <path d={outline} fill={entry.pattern} />}
+        </>
+      )}
+      {shape === 'dot' && entry.edge && (
+        <path d={outline} fill="none" stroke={entry.edge} strokeWidth={1.5} />
+      )}
+    </svg>
+  );
+}
+
+export function MapPaintKey({
+  svgRef,
+  viewportWidth,
+  inMovementLegend = false,
+}: {
+  readonly svgRef: React.RefObject<SVGSVGElement | null>;
+  readonly viewportWidth?: number;
+  /** Rendered inside the movement legend, which already explains its bands. */
+  readonly inMovementLegend?: boolean;
+}): React.ReactElement | null {
+  const painted = usePaintedIds(svgRef).split(' ');
+  const strengths = useMapFillStrengths();
+  const [chosen, setOpen] = useState<boolean>();
+  const open =
+    chosen ??
+    (viewportWidth === undefined || viewportWidth >= OPEN_FROM_WIDTH_PX);
+  const listId = useId();
+  const entries = mapKeyEntries(strengths)
+    .filter(
+      (entry) =>
+        painted.includes(entry.id) &&
+        !(inMovementLegend && entry.inMovementLegend),
+    )
+    // A full fill and its bare mark share a label: keep the fill.
+    .filter(
+      (entry, index, all) =>
+        all.findIndex((other) => other.label === entry.label) === index,
+    );
+  if (entries.length === 0) return null;
+  return (
+    <div
+      role="group"
+      aria-label="Map Key"
+      data-testid="map-paint-key"
+      className={`text-text-theme-secondary pointer-events-none flex flex-col items-start gap-0.5 text-[11px] leading-tight ${
+        inMovementLegend
+          ? 'basis-full'
+          : 'bg-surface-base/85 absolute bottom-20 left-2 max-w-[calc(100%-12rem)] rounded px-1.5 py-1 shadow lg:bottom-2'
+      }`}
+    >
+      <button
+        type="button"
+        className="text-text-theme-primary focus-visible:ring-tactical-primary pointer-events-auto rounded px-1 py-0.5 font-semibold focus-visible:ring-2 focus-visible:outline-none"
+        aria-expanded={open}
+        aria-controls={listId}
+        onClick={() => setOpen(!open)}
+      >
+        Map Key <span aria-hidden="true">{open ? '▾' : '▸'}</span>
+      </button>
+      <ul
+        id={listId}
+        hidden={!open}
+        className={open ? 'flex flex-wrap items-center gap-x-2 gap-y-0.5' : ''}
+      >
+        {open &&
+          entries.map((entry) => (
+            <li key={entry.id} className="flex items-center gap-1">
+              <Swatch entry={entry} />
+              <span>{entry.label}</span>
+            </li>
+          ))}
+      </ul>
+    </div>
+  );
+}

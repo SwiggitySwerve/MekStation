@@ -78,13 +78,16 @@ it('says so when every unit has a pilot', () => {
   ).toBeInTheDocument();
 });
 
-it('lets a pilot leave a destroyed unit and take another', () => {
+it('lets the survivor of a destroyed unit take over another in one step', () => {
   addUnit('wreck', 'Destroyed');
   addUnit('one');
   roster().assignPilot('wreck', 'ann');
   render(<CrewAssignmentPanel pilotId="ann" />);
-  expect(screen.queryByTestId('available-slots')).not.toBeInTheDocument();
-  fireEvent.click(screen.getByTestId('unassign-button'));
+  expect(
+    screen.getByText(
+      'Atlas wreck is destroyed. ann can take over another unit.',
+    ),
+  ).toBeInTheDocument();
   fireEvent.click(screen.getByTestId('assign-button-one'));
   expect(screen.getByTestId('current-assignment-unit')).toHaveTextContent(
     'Atlas one',
@@ -93,6 +96,25 @@ it('lets a pilot leave a destroyed unit and take another', () => {
     undefined,
     'ann',
   ]);
+});
+
+it('offers nothing to a pilot who cannot deploy after losing their unit', () => {
+  addUnit('wreck', 'Destroyed');
+  addUnit('one');
+  roster().assignPilot('wreck', 'ann');
+  roster().applyPilotPatches(
+    new Map([['ann', { status: CampaignPilotStatus.KIA }]]),
+  );
+  render(<CrewAssignmentPanel pilotId="ann" />);
+  expect(screen.queryByTestId('available-slots')).not.toBeInTheDocument();
+});
+
+it('keeps a pilot whose unit still runs in it until they are unassigned', () => {
+  addUnit('mine');
+  addUnit('one');
+  roster().assignPilot('mine', 'ann');
+  render(<CrewAssignmentPanel pilotId="ann" />);
+  expect(screen.queryByTestId('available-slots')).not.toBeInTheDocument();
 });
 
 it('shows why an assignment was refused and changes nothing', () => {
