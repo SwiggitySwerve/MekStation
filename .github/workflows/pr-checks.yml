@@ -775,9 +775,9 @@ jobs:
     name: Unit Tests (${{ matrix.shard }}/4)
     needs: detect-changes
     runs-on: ubuntu-latest
-    # Pull requests reuse cached passes. Every other event runs every file
-    # uncached (see the shard step), so it gets the longer limit.
-    timeout-minutes: ${{ github.event_name == 'pull_request' && 12 || 20 }}
+    # A pull request reuses cached passes, but one that changes a shared input
+    # (tsconfig, lockfile, Jest config) runs every file, as main always does.
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
