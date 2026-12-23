@@ -39,7 +39,6 @@ export async function initializeDesktopServices({
   const localStorage = new LocalStorageService({
     dataPath: path.join(userDataPath, 'data'),
     enableCompression: true,
-    enableEncryption: false,
     maxFileSize: 10 * 1024 * 1024,
   });
   await localStorage.initialize();
