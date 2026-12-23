@@ -16,17 +16,20 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { ICampaign } from '@/types/campaign/Campaign';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
 import { IInjury } from '@/types/campaign/Person';
 
 import { HealedPersonEvent } from './dayReportTypes';
 import { getBestAvailableDoctor } from './medical/doctorCapacity';
 import { MedicalSystem } from './medical/medicalTypes';
 import { performMedicalCheck } from './medical/performMedicalCheck';
-import { canReturnToDuty } from './personnel/statusRules';
+import {
+  canReturnToDuty,
+  isRosterPilotRecovering,
+  RETURNED_TO_DUTY,
+} from './personnel/statusRules';
 
 /**
- * Process healing for all wounded roster entries.
+ * Process healing for all recovering roster entries.
  *
  * Per PR4 of `wire-iperson-hard-cutover`: this legacy function reads roster
  * entries directly (no personnel Map) and returns per-pilot patches that
@@ -35,13 +38,13 @@ import { canReturnToDuty } from './personnel/statusRules';
  * standalone function is a thin wrapper kept for the `advanceDay` legacy
  * path and direct unit tests.
  *
- * For each wounded entry:
+ * For each Wounded or Critical entry:
  * - Use selected medical system to process injuries
  * - Apply medical check results to reduce healing time
  * - Remove injuries where daysToHeal reaches 0
  * - Reduce recoveryTime by 1 (min 0)
- * - If entry is Wounded and all injuries healed + recoveryTime is 0,
- *   transition to Active
+ * - Once all injuries healed + recoveryTime is 0, return to Active with the
+ *   wounds cleared
  *
  * @param entries - All roster entries (typically `useCampaignRosterStore.getState().pilots`)
  * @param campaign - Campaign with options for doctor assignment
@@ -64,7 +67,7 @@ export function processHealing(
   const emptyPilots: ReadonlyMap<string, IPilot> = new Map<string, IPilot>();
 
   for (const entry of entries) {
-    if (entry.status !== CampaignPilotStatus.Wounded) continue;
+    if (!isRosterPilotRecovering(entry)) continue;
 
     // Process injuries: apply medical checks, track healed ones
     const healedInjuryIds: string[] = [];
@@ -126,7 +129,7 @@ export function processHealing(
     patches.set(entry.pilotId, {
       injuries: updatedInjuries,
       recoveryTime: newRecoveryTime,
-      status: returnedToActive ? CampaignPilotStatus.Active : entry.status,
+      ...(returnedToActive ? RETURNED_TO_DUTY : {}),
     });
 
     // Only emit a healing event when something user-visible happened

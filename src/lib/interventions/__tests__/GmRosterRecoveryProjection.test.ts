@@ -84,6 +84,31 @@ describe('GM roster recovery projection', () => {
     });
   });
 
+  it('returns a critical pilot to duty with the wounds cleared', () => {
+    const effects = projectRosterRecoveryExternalEffects({
+      campaignId: 'campaign-1',
+      days: 35,
+      rosterEntries: [
+        makeRosterEntry({
+          status: CampaignPilotStatus.Critical,
+          wounds: 5,
+          recoveryTime: 35,
+          injuries: [],
+        }),
+      ],
+    });
+
+    expect(effects[0].summary).toContain('Status: critical -> active.');
+    expect(
+      buildRosterRecoveryPatchesFromExternalEffects(effects).get('pilot-1'),
+    ).toEqual({
+      status: CampaignPilotStatus.Active,
+      recoveryTime: 0,
+      injuries: [],
+      wounds: 0,
+    });
+  });
+
   it('skips active pilots without recovery state', () => {
     const effects = projectRosterRecoveryExternalEffects({
       campaignId: 'campaign-1',
@@ -127,6 +152,7 @@ describe('GM roster recovery projection', () => {
       status: CampaignPilotStatus.Active,
       recoveryTime: 0,
       injuries: [],
+      wounds: 0,
     });
   });
 });

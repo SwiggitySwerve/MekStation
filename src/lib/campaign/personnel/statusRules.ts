@@ -16,6 +16,13 @@ export function canReturnToDuty(
   return recoveryTime === 0 && !injuries?.some((injury) => !injury.permanent);
 }
 
+/** What returning to duty writes: the wounds healed with the recovery clock. */
+export const RETURNED_TO_DUTY = {
+  status: CampaignPilotStatus.Active,
+  wounds: 0,
+  recoveryTime: 0,
+} as const;
+
 /** Employment departure, including legacy markers whose status stayed Active. */
 export function isRosterPilotDeparted(entry: RosterStatus): boolean {
   return (
@@ -35,6 +42,27 @@ export function isRosterPilotSalaryEligible(entry: RosterStatus): boolean {
 export function isRosterPilotDeployable(entry: RosterStatus): boolean {
   return (
     entry.status === CampaignPilotStatus.Active && !isRosterPilotDeparted(entry)
+  );
+}
+
+/** Wounded and Critical pilots recover; the missing, dead and departed do not. */
+export function isRosterPilotRecovering(entry: RosterStatus): boolean {
+  return (
+    !isRosterPilotDeparted(entry) &&
+    (entry.status === CampaignPilotStatus.Wounded ||
+      entry.status === CampaignPilotStatus.Critical)
+  );
+}
+
+/** Older saves returned a pilot to duty without clearing the wound count. */
+export function hasLeftoverWounds(
+  entry: RosterStatus &
+    Pick<ICampaignRosterEntry, 'wounds' | 'recoveryTime' | 'injuries'>,
+): boolean {
+  return (
+    isRosterPilotDeployable(entry) &&
+    entry.wounds > 0 &&
+    canReturnToDuty(entry.injuries, entry.recoveryTime)
   );
 }
 

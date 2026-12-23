@@ -119,9 +119,6 @@ function createTestOptions(): ICampaignOptions {
     turnoverCheckFrequency: 'monthly',
     turnoverCommanderImmune: true,
     turnoverPayoutMultiplier: 12,
-    turnoverUseSkillModifiers: true,
-    turnoverUseAgeModifiers: true,
-    turnoverUseMissionStatusModifiers: true,
     trackFactionStanding: true,
     regardChangeMultiplier: 1.0,
   };
