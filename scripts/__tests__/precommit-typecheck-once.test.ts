@@ -19,7 +19,9 @@ import { spawnHookShell } from './support/spawn-hook-shell';
 // forced and a counting stand-in for `npm run typecheck`.
 const repoRoot = path.resolve(__dirname, '../..');
 const hookPath = path.join(repoRoot, '.husky', 'pre-commit');
-const OLD_TASK = "bash -c 'npm run typecheck'";
+// The stand-in is named by path: lint-staged puts node's own directory ahead of
+// PATH for its tasks, so a bare `npm` there would be the real one.
+const OLD_TASK = "bash -c './bin/npm run typecheck'";
 const HOOK_TYPECHECK = /\n# Typecheck once per commit[\s\S]*?\nesac\n?$/;
 const posixPath = (value: string) => value.replaceAll('\\', '/');
 

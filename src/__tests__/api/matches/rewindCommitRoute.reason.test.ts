@@ -380,7 +380,7 @@ describe('POST /api/matches/[id]/rewind-commit private reason', () => {
     });
     await exportHandler(req, res);
     expect(res._getStatusCode()).toBe(200);
-    const json = res._getJSONData();
+    const json = res._getJSONData() as { stream: { facts: unknown } };
     expect(json.stream.facts).toEqual([
       {
         factType: 'public_notice',
