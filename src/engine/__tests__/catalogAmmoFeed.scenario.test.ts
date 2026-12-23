@@ -77,7 +77,8 @@ describe('ammunition of a catalog BattleMech weapon in battle', () => {
 });
 
 /** Ammunition in the unit files that the ammunition catalog does not hold. */
-const NO_AMMUNITION_RECORD = /^(?:fluid-gun|nail-rivet-gun|mech-mortar-4)$/;
+const NO_AMMUNITION_RECORD =
+  /^(?:fluid-gun|nail-rivet-gun|(?:clan-)?mech-mortar-4)$/;
 /** Launchers a unit file lists under the id of the ordinary launcher. */
 const FILE_LOST_THE_TYPE =
   /LRT|SRT|Torpedo|\((?:I-?)?OS\)|(?:\d|LRM|SRM)I?OS\b/i;

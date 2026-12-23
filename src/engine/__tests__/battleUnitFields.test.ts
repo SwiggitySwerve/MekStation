@@ -56,6 +56,10 @@ const SOURCE = {
   designatedRangeBracket: 'pilot',
   designatedEnvironment: 'pilot',
 
+  ecmSuites: { unit: 'battlemechs/2-star-league/advanced/Dragoon AEM-01' },
+  activeProbes: {
+    unit: 'battlemechs/2-star-league/advanced/Black Knight BL-6-KNT',
+  },
   unitType: { unit: ATLAS },
   tonnage: { unit: ATLAS },
   motionType: { unit: VEHICLE },
