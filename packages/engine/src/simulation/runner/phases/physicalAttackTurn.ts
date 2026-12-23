@@ -1,17 +1,25 @@
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 
 import {
+  GameEventType,
   type IEnvironmentalConditions,
   IGameEvent,
   IGameState,
   IHexGrid,
   IMovementCapability,
+  type IPhysicalAttackDeclaredPayload,
 } from '@/types/gameplay';
 import {
   calculatePhysicalToHit,
   resolvePhysicalAttack,
 } from '@/utils/gameplay/physicalAttacks';
 import { withHeadHitEdge } from '@/utils/gameplay/physicalAttacks/resolution';
+import {
+  allowedInPhysicalWindow,
+  canFightEarly,
+  isAdjacentEnemy,
+  movementAttack,
+} from '@/utils/gameplay/physicalTiming';
 
 import type { IAIPlayer } from '../../ai/IAIPlayer';
 
@@ -24,6 +32,22 @@ import {
   physicalAttackEnemyUnits,
   selectPhysicalAttack,
 } from './physicalAttackSelection';
+
+/**
+ * A Street Fighter may strike once before the weapon phase
+ * (`physicalTiming.ts`): standing, not withdrawing, next to an enemy.
+ */
+export function canStrikeBeforeShooting(
+  state: IGameState,
+  unit: IGameState['units'][string],
+): boolean {
+  return (
+    canFightEarly(unit) &&
+    !unit.isWithdrawing &&
+    !isInactivePhysicalAttackUnit(unit) &&
+    Object.values(state.units).some((target) => isAdjacentEnemy(unit, target))
+  );
+}
 
 export function runPhysicalAttackForUnit(options: {
   readonly currentState: IGameState;
@@ -41,6 +65,8 @@ export function runPhysicalAttackForUnit(options: {
   readonly optionalRules?: readonly string[];
   readonly manifestsByUnit?: Map<string, CriticalSlotManifest>;
   readonly environmentalConditions?: IEnvironmentalConditions;
+  /** The window before shooting, open to Street Fighters only. */
+  readonly early?: boolean;
 }): { readonly state: IGameState; readonly grid?: IHexGrid } {
   const stored = options.currentState.units[options.unitId];
   // The slots as this run has damaged them, which say what the arms still hold.
@@ -48,15 +74,33 @@ export function runPhysicalAttackForUnit(options: {
   const unit = manifest
     ? { ...stored, criticalSlotManifest: manifest }
     : stored;
-  if (isInactivePhysicalAttackUnit(unit)) {
+  if (
+    options.early
+      ? !canStrikeBeforeShooting(options.currentState, unit)
+      : isInactivePhysicalAttackUnit(unit) || struckEarly(options, unit)
+  ) {
     return { state: options.currentState, grid: options.grid };
   }
 
-  const enemies = physicalAttackEnemyUnits(options.currentState, unit);
+  const enemies = physicalAttackEnemyUnits(options.currentState, unit).filter(
+    (target) => !options.early || isAdjacentEnemy(unit, target),
+  );
   if (enemies.length === 0) {
     return { state: options.currentState, grid: options.grid };
   }
 
+  // A Street Fighter's attack types are those of the window it is in
+  // (a charge or Death From Above only before shooting). Other pilots fight in
+  // the one window after shooting, whatever the type.
+  const refused = (attackType: Parameters<typeof allowedInPhysicalWindow>[3]) =>
+    isPronePhysicalAttackBlocked(unit, attackType) ||
+    (canFightEarly(unit) &&
+      !allowedInPhysicalWindow(
+        options.early === true,
+        movementAttack(unit),
+        true,
+        attackType,
+      ));
   const selection = selectPhysicalAttack({
     unit,
     enemies,
@@ -68,7 +112,7 @@ export function runPhysicalAttackForUnit(options: {
     events: options.events,
     turn: options.currentState.turn,
     toHitFor: (candidate) => {
-      if (isPronePhysicalAttackBlocked(unit, candidate.attackType)) return null;
+      if (refused(candidate.attackType)) return null;
       const { allowed, finalToHit } = calculatePhysicalToHit(
         buildPhysicalAttackInput({
           state: options.currentState,
@@ -84,7 +128,7 @@ export function runPhysicalAttackForUnit(options: {
   if (!selection) {
     return { state: options.currentState, grid: options.grid };
   }
-  if (isPronePhysicalAttackBlocked(unit, selection.attackType)) {
+  if (refused(selection.attackType)) {
     return { state: options.currentState, grid: options.grid };
   }
 
@@ -124,4 +168,24 @@ export function runPhysicalAttackForUnit(options: {
     blockerStepOutDecision: selection.blockerStepOutDecision,
     targetHasINarcPods: builtAttack.targetHasINarcPods,
   });
+}
+
+/** An attack declared before shooting is the turn's one melee. */
+function struckEarly(
+  options: {
+    readonly events: readonly IGameEvent[];
+    readonly currentState: IGameState;
+  },
+  unit: IGameState['units'][string],
+): boolean {
+  return (
+    canFightEarly(unit) &&
+    options.events.some(
+      (event) =>
+        event.turn === options.currentState.turn &&
+        event.type === GameEventType.PhysicalAttackDeclared &&
+        (event.payload as IPhysicalAttackDeclaredPayload).attackerId ===
+          unit.id,
+    )
+  );
 }

@@ -14,7 +14,11 @@ import type { IAIPlayer } from '../../ai/IAIPlayer';
 import { SeededRandom } from '../../core/SeededRandom';
 import { InvariantRunner } from '../../invariants/InvariantRunner';
 import { IViolation } from '../../invariants/types';
-import { runPhysicalAttackForUnit } from './physicalAttackTurn';
+import {
+  canStrikeBeforeShooting,
+  runPhysicalAttackForUnit,
+} from './physicalAttackTurn';
+import { runPSRPhase } from './postCombatPsr';
 import { createD6Roller, resetPhaseDamage } from './utils';
 import { queuePhaseDamagePSRs } from './weaponAttackHitResolution.helpers';
 
@@ -31,6 +35,7 @@ export function runPhysicalAttackPhase(options: {
   optionalRules?: readonly string[];
   manifestsByUnit?: Map<string, CriticalSlotManifest>;
   environmentalConditions?: IEnvironmentalConditions;
+  early?: boolean;
 }): IGameState {
   const {
     botPlayer,
@@ -68,6 +73,7 @@ export function runPhysicalAttackPhase(options: {
       optionalRules,
       manifestsByUnit,
       environmentalConditions: options.environmentalConditions,
+      early: options.early,
     });
     currentState = turnResult.state;
     physicalGrid = turnResult.grid;
@@ -76,4 +82,23 @@ export function runPhysicalAttackPhase(options: {
   currentState = queuePhaseDamagePSRs(currentState);
   violations.push(...invariantRunner.runAll(currentState));
   return currentState;
+}
+
+/**
+ * Street Fighters strike before the weapon phase, then the piloting checks of
+ * that window are rolled. With no such pilot next to an enemy this returns the
+ * state as it was: no events and no dice.
+ */
+export function runEarlyPhysicalAttackPhase(
+  options: Parameters<typeof runPhysicalAttackPhase>[0],
+): IGameState {
+  const { state } = options;
+  const anyone = Object.values(state.units).some((unit) =>
+    canStrikeBeforeShooting(state, unit),
+  );
+  if (!anyone) return state;
+  return runPSRPhase({
+    ...options,
+    state: runPhysicalAttackPhase({ ...options, early: true }),
+  });
 }
