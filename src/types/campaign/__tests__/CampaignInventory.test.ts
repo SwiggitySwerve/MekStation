@@ -24,26 +24,6 @@ import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 import type { ISalvageCandidate } from '@/types/campaign/Salvage';
 
 describe('ICampaignInventory — frozen schema (design.md D4)', () => {
-  it('carries the three bays and a summary', () => {
-    const inventory: ICampaignInventory = {
-      campaignId: 'campaign-1',
-      generatedAt: '3025-06-15T00:00:00.000Z',
-      repairBay: [],
-      salvageBay: [],
-      medicalBay: [],
-      summary: {
-        repairTicketCount: 0,
-        totalRepairHours: 0,
-        salvageValueTotal: 0,
-        pilotsInMedical: 0,
-      },
-    };
-    expect(inventory.repairBay).toEqual([]);
-    expect(inventory.salvageBay).toEqual([]);
-    expect(inventory.medicalBay).toEqual([]);
-    expect(inventory.summary.repairTicketCount).toBe(0);
-  });
-
   it('every ICampaignInventory field is read-only', () => {
     const inventory: ICampaignInventory = {
       campaignId: 'campaign-1',

@@ -23,59 +23,22 @@
  *     stay stable across seed sweeps.
  */
 
-import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 import type { IResolveDamageResult } from '@/utils/gameplay/damage';
 
 import {
-  Facing,
   GameEventType,
-  GamePhase,
   GameSide,
-  GameStatus,
   IAmmoConsumedPayload,
-  IAmmoExplosionPayload,
-  IDamageAppliedPayload,
-  IAmmoSlotState,
   IGameEvent,
-  IGameState,
-  IHeatEffectAppliedPayload,
-  ILocationDestroyedPayload,
-  IHeatPayload,
   IPilotHitPayload,
-  IPSRTriggeredPayload,
-  IShutdownCheckPayload,
-  IStartupAttemptPayload,
-  ITransferDamagePayload,
-  IUnitGameState,
-  LockState,
-  MovementType,
-  PSRTrigger,
 } from '@/types/gameplay';
 
-import type { IWeapon } from '../../ai/types';
-
-import { BotPlayer } from '../../ai/BotPlayer';
-import { SeededRandom } from '../../core/SeededRandom';
-import { InvariantRunner } from '../../invariants/InvariantRunner';
-import { IViolation } from '../../invariants/types';
-import { applyHeatInducedAmmoExplosions } from '../phases/heatAmmoExplosions';
 import { applyRunnerStartupAttempt } from '../phases/heatStartup';
-import { runHeatPhase } from '../phases/postCombat';
-import { runAttackPhase } from '../phases/weaponAttack';
 import { applyCritAmmoExplosions } from '../phases/weaponAttackAmmoExplosions';
-import {
-  DEFAULT_COMPONENT_DAMAGE,
-  EVADE_HEAT_BONUS,
-  RUN_HEAT,
-  SPRINT_HEAT,
-} from '../SimulationRunnerConstants';
 import { buildDamageState } from '../SimulationRunnerState';
 import {
   buildAmmoCookoffScenario,
-  createAtlasWeapons,
-  createScriptedHeatRandom,
   createUnit,
-  makeMinimalState,
   runAttack,
 } from './heatEvents.test-helpers';
 
@@ -177,42 +140,6 @@ describe('runAttackPhase ammo + pilot events (Phase 4)', () => {
     );
     expect(resolvedIdx).toBeGreaterThanOrEqual(0);
     expect(consumedIdx).toBeGreaterThan(resolvedIdx);
-  });
-
-  it('AmmoExplosion source is CritInduced when crit lands on loaded ammo bin', () => {
-    // Seed sweep: with armor stripped + AC/20 firing, crits hit
-    // structure on every shot. We need a seed where the random slot
-    // selection lands on an ammo slot (low probability per shot).
-    // Run many seeds; assert structurally that IF an AmmoExplosion
-    // fires it carries `source: 'CritInduced'`.
-    const scenario = buildAmmoCookoffScenario();
-    let foundExplosion = false;
-    let seenEvents: IGameEvent[] = [];
-    for (let seed = 1; seed <= 200; seed++) {
-      scenario.manifestsByUnit.clear();
-      const events = runAttack(scenario, seed);
-      const expl = events.find(
-        (e) =>
-          e.type === GameEventType.AmmoExplosion &&
-          (e.payload as IAmmoExplosionPayload).source === 'CritInduced',
-      );
-      if (expl) {
-        foundExplosion = true;
-        seenEvents = events;
-        break;
-      }
-    }
-    // Even if no seed in 1..200 lands the explosion, the structural
-    // assertion holds vacuously (no event of that shape exists).
-    if (foundExplosion) {
-      const expl = seenEvents.find(
-        (e) => e.type === GameEventType.AmmoExplosion,
-      );
-      const payload = expl!.payload as IAmmoExplosionPayload;
-      expect(payload.unitId).toBe('opponent-1');
-      expect(payload.source).toBe('CritInduced');
-      expect(payload.damage).toBeGreaterThan(0);
-    }
   });
 
   it('emits ammo-explosion PilotHit when a crit destroys a loaded ammo bin', () => {

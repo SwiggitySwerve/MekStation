@@ -128,66 +128,6 @@ it('should have no case-insensitive key collisions', () => {
   expect(collisions).toHaveLength(0);
 });
 
-// IS→Clan cross-mapping is expected for Clan-only equipment (ATMs, etc.)
-// that has no IS equivalent and doesn't use "clan-" prefix in catalog IDs.
-// EC-8 fixed specific IS ammo→Clan variant data bugs; this test documents
-// the broader cross-mapping pattern without failing on expected behavior.
-it('should document IS-to-Clan cross-mapping patterns', () => {
-  const isKeyToClanTarget: Array<{ key: string; target: string }> = [];
-  const clanKeyToNonClanTarget: Array<{ key: string; target: string }> = [];
-
-  for (const [key, targetId] of Object.entries(mappings)) {
-    const hasISTag =
-      key.includes('[IS]') || /\bIS\b/.test(key) || key.startsWith('IS');
-    const hasClanTag =
-      key.includes('(Clan)') ||
-      key.startsWith('Clan ') ||
-      key.startsWith('CL') ||
-      key.includes('Clan');
-    const targetHasClanPrefix = targetId.startsWith('clan-');
-
-    if (hasISTag && !hasClanTag && targetHasClanPrefix) {
-      isKeyToClanTarget.push({ key, target: targetId });
-    }
-
-    if (hasClanTag && !hasISTag && !targetHasClanPrefix) {
-      clanKeyToNonClanTarget.push({ key, target: targetId });
-    }
-  }
-
-  // eslint-disable-next-line no-console
-  console.log(
-    `[name-mappings] IS-key → clan-target cross-mappings: ${isKeyToClanTarget.length}`,
-  );
-  if (isKeyToClanTarget.length > 0) {
-    // eslint-disable-next-line no-console
-    console.log(
-      `  Sample:`,
-      isKeyToClanTarget
-        .slice(0, 5)
-        .map((e) => `${e.key} → ${e.target}`)
-        .join(', '),
-    );
-  }
-
-  // eslint-disable-next-line no-console
-  console.log(
-    `[name-mappings] Clan-key → non-clan-target mappings: ${clanKeyToNonClanTarget.length}`,
-  );
-  if (clanKeyToNonClanTarget.length > 0) {
-    // eslint-disable-next-line no-console
-    console.log(
-      `  Sample:`,
-      clanKeyToNonClanTarget
-        .slice(0, 5)
-        .map((e) => `${e.key} → ${e.target}`)
-        .join(', '),
-    );
-  }
-
-  expect(true).toBe(true);
-});
-
 it('should have only string values in mappings', () => {
   const raw = JSON.parse(fs.readFileSync(NAME_MAPPINGS_PATH, 'utf-8'));
   const nonStringEntries: string[] = [];

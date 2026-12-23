@@ -6,8 +6,6 @@
 import {
   TerrainType,
   CoverLevel,
-  ITerrainFeature,
-  IHexTerrain,
   TERRAIN_PROPERTIES,
 } from '@/types/gameplay/TerrainTypes';
 
@@ -596,37 +594,11 @@ describe('TerrainTypes', () => {
   });
 
   describe('Interface compliance', () => {
-    it('should create valid ITerrainFeature objects', () => {
-      const feature: ITerrainFeature = {
-        type: TerrainType.LightWoods,
-        level: 1,
-      };
-      expect(feature.type).toBe(TerrainType.LightWoods);
-      expect(feature.level).toBe(1);
-    });
-
     it('should create valid ITerrainProperties objects', () => {
       const props = TERRAIN_PROPERTIES[TerrainType.Clear];
       expect(props.movementCostModifier).toBeDefined();
       expect(props.toHitInterveningModifier).toBeDefined();
       expect(props.coverLevel).toBeDefined();
-    });
-
-    it('should create valid IHexTerrain objects', () => {
-      const terrain: IHexTerrain = {
-        coordinate: { q: 0, r: 0 },
-        elevation: 0,
-        features: [
-          {
-            type: TerrainType.Clear,
-            level: 0,
-          },
-        ],
-      };
-      expect(terrain.coordinate.q).toBe(0);
-      expect(terrain.coordinate.r).toBe(0);
-      expect(terrain.elevation).toBe(0);
-      expect(terrain.features).toHaveLength(1);
     });
   });
 

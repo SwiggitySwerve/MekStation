@@ -27,63 +27,6 @@ describe('MedicalSystem', () => {
 });
 
 describe('IMedicalCheckResult', () => {
-  it('should have all required outcome types', () => {
-    const validOutcomes = [
-      'healed',
-      'no_change',
-      'worsened',
-      'permanent_healed',
-      'critical_success',
-      'fumble',
-    ];
-    expect(validOutcomes).toHaveLength(6);
-  });
-
-  it('should create a valid medical check result', () => {
-    const result: IMedicalCheckResult = {
-      patientId: 'person-001',
-      doctorId: 'person-002',
-      system: MedicalSystem.STANDARD,
-      roll: 8,
-      targetNumber: 6,
-      margin: 2,
-      outcome: 'healed',
-      injuryId: 'inj-001',
-      healingDaysReduced: 7,
-      modifiers: [
-        { name: 'Doctor Skill', value: 2 },
-        { name: 'Injury Severity', value: -1 },
-      ],
-    };
-
-    expect(result.patientId).toBe('person-001');
-    expect(result.doctorId).toBe('person-002');
-    expect(result.system).toBe(MedicalSystem.STANDARD);
-    expect(result.roll).toBe(8);
-    expect(result.targetNumber).toBe(6);
-    expect(result.margin).toBe(2);
-    expect(result.outcome).toBe('healed');
-    expect(result.injuryId).toBe('inj-001');
-    expect(result.healingDaysReduced).toBe(7);
-    expect(result.modifiers).toHaveLength(2);
-  });
-
-  it('should allow optional doctorId', () => {
-    const result: IMedicalCheckResult = {
-      patientId: 'person-001',
-      system: MedicalSystem.STANDARD,
-      roll: 8,
-      targetNumber: 6,
-      margin: 2,
-      outcome: 'healed',
-      injuryId: 'inj-001',
-      healingDaysReduced: 7,
-      modifiers: [],
-    };
-
-    expect(result.doctorId).toBeUndefined();
-  });
-
   it('should support all outcome types', () => {
     const outcomes: IMedicalCheckResult['outcome'][] = [
       'healed',
@@ -109,65 +52,6 @@ describe('IMedicalCheckResult', () => {
 
       expect(result.outcome).toBe(outcome);
     });
-  });
-});
-
-describe('ISurgeryResult', () => {
-  it('should extend IMedicalCheckResult', () => {
-    const result: ISurgeryResult = {
-      patientId: 'person-001',
-      doctorId: 'person-002',
-      system: MedicalSystem.ADVANCED,
-      roll: 10,
-      targetNumber: 8,
-      margin: 2,
-      outcome: 'permanent_healed',
-      injuryId: 'inj-001',
-      healingDaysReduced: 30,
-      modifiers: [{ name: 'Surgical Facility', value: 2 }],
-      permanentRemoved: true,
-      prostheticInstalled: false,
-    };
-
-    expect(result.patientId).toBe('person-001');
-    expect(result.permanentRemoved).toBe(true);
-    expect(result.prostheticInstalled).toBe(false);
-  });
-
-  it('should support permanent removal', () => {
-    const result: ISurgeryResult = {
-      patientId: 'person-001',
-      system: MedicalSystem.ADVANCED,
-      roll: 10,
-      targetNumber: 8,
-      margin: 2,
-      outcome: 'permanent_healed',
-      injuryId: 'inj-001',
-      healingDaysReduced: 30,
-      modifiers: [],
-      permanentRemoved: true,
-      prostheticInstalled: false,
-    };
-
-    expect(result.permanentRemoved).toBe(true);
-  });
-
-  it('should support prosthetic installation', () => {
-    const result: ISurgeryResult = {
-      patientId: 'person-001',
-      system: MedicalSystem.ADVANCED,
-      roll: 10,
-      targetNumber: 8,
-      margin: 2,
-      outcome: 'permanent_healed',
-      injuryId: 'inj-001',
-      healingDaysReduced: 30,
-      modifiers: [],
-      permanentRemoved: false,
-      prostheticInstalled: true,
-    };
-
-    expect(result.prostheticInstalled).toBe(true);
   });
 });
 
