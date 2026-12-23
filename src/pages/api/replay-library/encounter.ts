@@ -40,17 +40,17 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import type { IGameEvent } from '@/types/gameplay';
 
 import {
-  buildEncounterManifestEntry,
-  persistEncounterGame,
-  type IPersistEncounterGameInput,
-  type IPersistEncounterGameResult,
-} from '@/components/encounter/persistEncounterGame';
-import {
   rejectUnexpectedMethod,
   initializeApiDatabase,
   type ApiErrorResponse,
 } from '@/pages-modules/api/routeHelpers';
 import { readReplayIndex } from '@/replay-library/index-reader';
+import {
+  buildEncounterManifestEntry,
+  persistEncounterGame,
+  type IPersistEncounterGameInput,
+  type IPersistEncounterGameResult,
+} from '@/replay-library/persistEncounterGame';
 import {
   encounterSessionEvidenceError,
   encounterTransitionError,
