@@ -11,15 +11,23 @@ const MAX_JOB_PAGES = 10;
 // in `needs` (run 48351185634 attempt 1); the docs list only `cancelled`.
 const STOPPED_RESULTS = new Set(['cancelled', 'abandoned']);
 
+const REQUIRED_CHECK = 'Lint and Test';
 export const DRAFT_MESSAGE =
-  'Draft pull request: every check a draft runs passed, but the browser, simulation and build jobs wait. Mark it ready for review to run them';
+  'Draft pull request: every check a draft runs passed. The browser, simulation and build jobs wait; mark it ready for review to run them';
 
 /**
- * Throws unless every expected job passed or proved a gate false, and the run
- * is not a draft pull request's. The draft check comes last, so a draft's real
- * failure is named first.
+ * Throws unless every expected job passed or proved a gate false. A draft's
+ * partial run also throws when it would report as the required check: its job
+ * has another name (`checkName`), so that would mean the name and the draft
+ * fact disagree. Returns whether this was a draft's run.
  */
-export function assertJobResults(expected, gates, needs, retries = {}) {
+export function assertJobResults(
+  expected,
+  gates,
+  needs,
+  retries = {},
+  checkName = REQUIRED_CHECK,
+) {
   if (
     !Array.isArray(expected) ||
     !expected.length ||
@@ -75,7 +83,12 @@ export function assertJobResults(expected, gates, needs, retries = {}) {
     )
       throw new Error(`${id}=${result}: did not pass or prove a gate false`);
   }
-  if (outputs?.ready === 'false') throw new Error(DRAFT_MESSAGE);
+  const draft = outputs?.ready === 'false';
+  if (draft && checkName === REQUIRED_CHECK)
+    throw new Error(
+      `A draft's partial run must not report as ${REQUIRED_CHECK}. ${DRAFT_MESSAGE}`,
+    );
+  return draft;
 }
 
 export function isUnacquiredMacJob(job) {
@@ -197,13 +210,18 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       (id) => id !== 'lint-and-test',
     );
     parsedNeeds = JSON.parse(process.env.NEEDS_JSON);
-    assertJobResults(
+    const draft = assertJobResults(
       expected,
       JSON.parse(process.env.GATES_JSON),
       parsedNeeds,
       JSON.parse(process.env.RETRIES_JSON ?? '{}'),
+      process.env.CHECK_NAME,
     );
-    console.log('Every fan-out job passed or proved its gate false');
+    console.log(
+      draft
+        ? `::notice title=Draft::${DRAFT_MESSAGE}`
+        : 'Every fan-out job passed or proved its gate false',
+    );
   } catch (error) {
     // Red and the real cause first; the diagnosis below only adds a line.
     process.exitCode = 1;

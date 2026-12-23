@@ -1389,7 +1389,7 @@ describe('cache mode and sampling', () => {
         passthrough: [],
         env: { GITHUB_EVENT_NAME: 'push', GITHUB_REF: 'refs/heads/main' },
       },
-      'record',
+      'use',
     ],
     [
       {
