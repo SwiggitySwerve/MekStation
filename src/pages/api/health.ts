@@ -12,6 +12,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 
 import { BUILD_VERSION } from '@/constants/appVersion';
+import { logger } from '@/utils/logger';
 
 interface IHealthResponse {
   status: 'healthy' | 'unhealthy';
@@ -82,7 +83,7 @@ export default function handler(
 
     res.status(200).json(response);
   } catch (error) {
-    console.error('[Health API] Health check failed:', error);
+    logger.error('[Health API] Health check failed:', error);
     const errorResponse: IHealthResponse = {
       status: 'unhealthy',
       timestamp: new Date().toISOString(),

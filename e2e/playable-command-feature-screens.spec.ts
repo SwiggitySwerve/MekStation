@@ -147,7 +147,7 @@ function writeEvidenceManifest(screens: readonly EvidenceScreen[]): void {
         buildMode,
         proofMode,
         capturedAt,
-        captureCommand: 'npm.cmd run qc:command-evidence:capture',
+        captureCommand: 'npm run qc:command-evidence:capture',
         screens,
       },
       null,
