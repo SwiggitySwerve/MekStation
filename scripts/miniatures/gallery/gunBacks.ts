@@ -199,9 +199,16 @@ type Hang = (
 
 const rests = ({ gap, open }: IGap) => !open && gap === 0;
 const hangs = ({ gap, open }: IGap) => open || gap > HANG_LIMIT;
-/** A gun which hangs and which no heel could carry into the armor. */
-export const beyondHeel = (found: IGap) =>
-  hangs(found) && (found.open || found.gap + HEEL_SINK > HEEL_LIMIT);
+/** Whether a gun hangs and the longer heel it could get leaves it so. */
+export const hangsBeyondHeel = (
+  hang: Hang,
+  drawn: Parameters<Hang>[0],
+): boolean =>
+  hang(drawn).some((found) => {
+    if (!hangs(found)) return false;
+    const heel = found.gap + HEEL_SINK;
+    return found.open || heel > HEEL_LIMIT || !hang(drawn, heel).every(rests);
+  });
 
 export function createHang({ body, level }: IScene): Hang {
   const armor = new Map<

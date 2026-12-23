@@ -24,7 +24,7 @@ import {
 import type { ISeatPoint } from '../mounts/points';
 import type { IMech } from './mech';
 
-import { beyondHeel, createHang } from '../gallery/gunBacks';
+import { createHang, hangsBeyondHeel } from '../gallery/gunBacks';
 import { NICKED } from './face';
 import { gunShape, type IGunShape } from './gunShape';
 import {
@@ -169,8 +169,8 @@ export function createState(
       const seat = seats.find((s) => s.id === seatId)!;
       const known = seat.extraPoint && searched.get(seat.extraPoint);
       if (!known) return [];
-      const [back] = backs[level]({ seat, styles: [gun.style], sizing });
-      if (beyondHeel(back)) return [MISFIT + seatId];
+      const drawn = { seat, styles: [gun.style], sizing };
+      if (hangsBeyondHeel(backs[level], drawn)) return [MISFIT + seatId];
       if (known.has(gun.style)) return [];
       const { forward, up, origin } = seat.anchor.rest;
       const face = spots.face(level, { forward, up, angle: 0 });
