@@ -3,8 +3,13 @@ import { useEffect, useMemo, useState } from 'react';
 import type { IForceReference, IMapConfiguration } from '@/types/encounter';
 import type { IForce } from '@/types/force';
 
+import { BattleConditionsControls } from '@/components/gameplay/BattleConditionsControls';
 import { MAP_RADIUS_OPTIONS } from '@/components/gameplay/generatedEncounterMap';
 import { Badge, Card } from '@/components/ui';
+import {
+  battleConditions,
+  describeBattleConditions,
+} from '@/constants/scenario/battleConditions';
 import { TerrainPreset } from '@/types/encounter';
 import { normalizeUnitReferenceSafe } from '@/types/unit/UnitReference';
 
@@ -277,6 +282,12 @@ export function BattlefieldCard({
               {mapConfig.opponentDeploymentZone}
             </p>
           </div>
+          <div className="col-span-3">
+            <p className="text-text-theme-muted">Conditions</p>
+            <p className="text-text-theme-primary">
+              {describeBattleConditions(mapConfig.conditions)}
+            </p>
+          </div>
         </div>
       </div>
     </Card>
@@ -362,6 +373,15 @@ export function MapConfigEditor({
               ))}
             </select>
           </div>
+        </div>
+        <div className="mt-4">
+          <BattleConditionsControls
+            conditions={mapConfig.conditions}
+            disabled={disabled}
+            onChange={(chosen) =>
+              onChange({ conditions: battleConditions(chosen) })
+            }
+          />
         </div>
       </div>
     </Card>

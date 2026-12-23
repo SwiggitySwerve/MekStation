@@ -1,6 +1,9 @@
 import { hasRepresentedActiveEI } from '@/lib/spa/neuralInterface';
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
-import { calculateEnvironmentalSpecialistPhysicalToHitModifier } from '@/utils/gameplay/environmentalModifiers';
+import {
+  calculateEnvironmentalSpecialistPhysicalToHitModifier,
+  calculateNightPhysicalModifiers,
+} from '@/utils/gameplay/environmentalModifiers';
 import {
   getBattleFistPunchToHitModifier,
   hasOverheadArms,
@@ -218,10 +221,17 @@ export function appendFrogmanPhysicalModifier(
   });
 }
 
-export function appendEnvironmentalSpecialistPhysicalModifier(
+/** Darkness on a physical attack, then what a Light specialist takes off. */
+export function appendDarknessPhysicalModifiers(
   modifiers: IPhysicalModifier[],
   input: IPhysicalAttackInput,
 ): void {
+  for (const { name, value, source } of calculateNightPhysicalModifiers(
+    input.environmentalLight,
+    input,
+  )) {
+    modifiers.push({ name, value, source });
+  }
   const modifier = calculateEnvironmentalSpecialistPhysicalToHitModifier(
     input.environmentalLight,
     {

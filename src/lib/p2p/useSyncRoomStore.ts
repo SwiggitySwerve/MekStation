@@ -216,7 +216,7 @@ export const useSyncRoomStore = create<SyncRoomStore>()(
     },
     {
       name: 'mekstation-sync-room',
-      storage: createJSONStorage(() => localStorage),
+      storage: createJSONStorage(() => window.localStorage),
       partialize: (state) => ({
         localPeerName: state.localPeerName,
       }),

@@ -12,8 +12,10 @@ import { battleRuleEnabled } from '../battleOpening';
 import { buildConservativeC3NetworkStateFromUnits } from '../c3Network';
 import { readBattleDeployment } from '../deployPlacement';
 import { seedCrippleVictory } from '../objectives/crippleVictory';
-import { withPilotingWeather } from '../pilotingSkillRolls/weatherModifiers';
+import { seedRetreatVictory } from '../objectives/retreatVictory';
+import { withBattleConditions } from '../pilotingSkillRolls/weatherModifiers';
 import { withBattleQuirks } from '../quirkModifiers/battleQuirks';
+import { seedTurnLimitByDamage } from '../turnLimitOutcome';
 import { applyCarriedDamage } from './carriedDamage';
 import { createInitialUnitState } from './initialization';
 
@@ -47,7 +49,7 @@ export function applyGameCreated(
 
   const automaticC3Network = buildConservativeC3NetworkStateFromUnits(units);
 
-  const weathered = withPilotingWeather(
+  const weathered = withBattleConditions(
     units,
     payload.config?.environmentalConditions,
   );
@@ -62,6 +64,8 @@ export function applyGameCreated(
       ? { rangedRules: payload.config.houseRules.values }
       : {}),
     ...seedCrippleVictory(payload.config?.victoryConditions, units),
+    ...seedRetreatVictory(payload.config?.victoryConditions),
+    ...seedTurnLimitByDamage(payload.config?.optionalRules, units),
     status: GameStatus.Setup,
     units: weathered,
     // Per `add-scenario-objective-engine`: seed the objective map from

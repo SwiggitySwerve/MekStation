@@ -390,6 +390,12 @@ export function resolveRuntimeMovementCapability(
   capability: IMovementCapability | undefined,
 ): IMovementCapability | undefined {
   if (!capability) return undefined;
+  if (unit.gravity !== undefined && capability.gravity !== unit.gravity) {
+    return resolveRuntimeMovementCapability(unit, {
+      ...capability,
+      gravity: unit.gravity,
+    });
+  }
 
   const profile = capability.unitHeightProfile;
   const converted = movesInOtherMode(unit, profile);

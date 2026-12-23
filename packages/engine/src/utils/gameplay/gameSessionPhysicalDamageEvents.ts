@@ -59,6 +59,12 @@ interface IAppendDamageAppliedEventsOptions {
   readonly criticalHitModifier?: number;
   /** An Edge reroll that moved the damage here. */
   readonly edge?: IHitLocationEdgeSpend;
+  /**
+   * Set for damage that is not a melee hit, such as a mine: events carry this
+   * phase, and head hits, criticals and destruction are resolved in every
+   * battle, because no older producer recorded this damage without them.
+   */
+  readonly phase?: GamePhase;
 }
 
 interface IAppendPhysicalAttackDamageEventsOptions {
@@ -110,7 +116,10 @@ export function appendPhysicalLocationDamage(
   options: IAppendDamageAppliedEventsOptions,
 ): IGameSession {
   let currentSession = options.session;
-  const sequenced = currentSession.currentState.sequencedTurns === true;
+  const sequenced =
+    currentSession.currentState.sequencedTurns === true ||
+    options.phase !== undefined;
+  const phase = options.phase ?? GamePhase.PhysicalAttack;
 
   for (const [
     index,
@@ -123,7 +132,7 @@ export function appendPhysicalLocationDamage(
         sequence: currentSession.events.length,
         turn: options.turn,
         unitId: options.unitId,
-        ...(sequenced ? { phase: GamePhase.PhysicalAttack } : {}),
+        ...(sequenced ? { phase } : {}),
         location: locationDamage.location,
         damage: locationDamage.damage,
         phaseDamage: locationDamage.phaseDamage,
@@ -145,7 +154,7 @@ export function appendPhysicalLocationDamage(
     options.turn,
     options.unitId,
     {
-      phase: GamePhase.PhysicalAttack,
+      phase,
       sourceUnitId: options.sourceUnitId,
       emitCriticalHitPrelude: true,
     },
@@ -158,7 +167,7 @@ export function appendPhysicalLocationDamage(
     session: currentSession,
     turn: options.turn,
     targetId: options.unitId,
-    phase: GamePhase.PhysicalAttack,
+    phase,
     damageResult: options.damageResult,
   });
   return appendPhysicalCriticalChecks(currentSession, {
@@ -167,6 +176,7 @@ export function appendPhysicalLocationDamage(
     d6Roller: options.d6Roller,
     locations: criticalCheckLocations(options.damageResult),
     criticalHitModifier: options.criticalHitModifier,
+    phase,
   });
 }
 

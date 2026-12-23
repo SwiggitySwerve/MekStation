@@ -60,7 +60,6 @@ export const UNOFFICIAL_SPAS: readonly ISPADefinition[] = [
   }),
   support({
     id: 'weathered',
-    missingSystem: 'weather_light',
     displayName: 'Weathered',
     description: '-1 to-hit when weather makes a shot harder.',
     source: 'Unofficial',
@@ -68,7 +67,6 @@ export const UNOFFICIAL_SPAS: readonly ISPADefinition[] = [
   }),
   support({
     id: 'allweather',
-    missingSystem: 'weather_light',
     displayName: 'All Weather',
     description: 'Ignore weather-related PSR penalties.',
     source: 'Unofficial',
@@ -76,7 +74,6 @@ export const UNOFFICIAL_SPAS: readonly ISPADefinition[] = [
   }),
   support({
     id: 'blind_fighter',
-    missingSystem: 'weather_light',
     displayName: 'Blind Fighter',
     description: '-1 to-hit when darkness makes a shot harder.',
     source: 'Unofficial',

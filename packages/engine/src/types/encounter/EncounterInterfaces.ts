@@ -2,6 +2,7 @@
  * Encounter System Interfaces
  * Type definitions for encounter configuration and game setup.
  */
+import type { IEnvironmentalConditions } from '@/types/gameplay/EnvironmentalConditions';
 
 // =============================================================================
 // Enums
@@ -102,12 +103,11 @@ export interface IVictoryCondition {
 }
 
 /**
- * No battle can judge a retreat or a custom objective, so new encounters do
- * not offer them. An encounter saved with one still opens and shows this.
+ * No battle can judge a custom objective, so new encounters do not offer it.
+ * An encounter saved with one still opens and shows this.
  */
 export function unjudgedVictoryNote(type: VictoryConditionType): string | null {
-  return type === VictoryConditionType.Retreat ||
-    type === VictoryConditionType.Custom
+  return type === VictoryConditionType.Custom
     ? 'Battles do not judge this. The last side standing wins, and a turn limit ends the battle in a draw.'
     : null;
 }
@@ -124,6 +124,8 @@ export interface IMapConfiguration {
   readonly playerDeploymentZone: 'north' | 'south' | 'east' | 'west';
   /** Opponent deployment zone (opposite of player) */
   readonly opponentDeploymentZone: 'north' | 'south' | 'east' | 'west';
+  /** Light, weather, wind and gravity. Absent: a clear day at 1 G. */
+  readonly conditions?: IEnvironmentalConditions;
 }
 
 /**

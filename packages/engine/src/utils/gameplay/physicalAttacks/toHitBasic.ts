@@ -34,7 +34,7 @@ import {
   selectedPunchArm,
   appendPilotingDifferentialModifier,
   appendDfaTargetClassModifier,
-  appendEnvironmentalSpecialistPhysicalModifier,
+  appendDarknessPhysicalModifiers,
   appendFrogmanPhysicalModifier,
   appendPilotAdvantageModifiers,
   appendZweihanderOffArmActuatorModifiers,
@@ -108,7 +108,7 @@ export function calculatePunchToHit(
   appendPilotAdvantageModifiers(modifiers, input);
   appendBattleFistModifier(modifiers, input);
   appendOverheadArmsModifier(modifiers, input);
-  appendEnvironmentalSpecialistPhysicalModifier(modifiers, input);
+  appendDarknessPhysicalModifiers(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
 
   const totalMod = modifiers.reduce((sum, modifier) => sum + modifier.value, 0);
@@ -173,7 +173,7 @@ export function calculateKickToHit(
 
   appendCommonModifiers(modifiers, input);
   appendPilotAdvantageModifiers(modifiers, input);
-  appendEnvironmentalSpecialistPhysicalModifier(modifiers, input);
+  appendDarknessPhysicalModifiers(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
 
   const totalMod = modifiers.reduce((sum, modifier) => sum + modifier.value, 0);
@@ -212,7 +212,7 @@ export function calculateChargeToHit(
     input.targetPilotingSkill,
   );
   appendPilotAdvantageModifiers(modifiers, input);
-  appendEnvironmentalSpecialistPhysicalModifier(modifiers, input);
+  appendDarknessPhysicalModifiers(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
 
   const totalMod = modifiers.reduce((sum, modifier) => sum + modifier.value, 0);
@@ -254,7 +254,7 @@ export function calculateDFAToHit(
     input.targetPilotingSkill,
   );
   appendPilotAdvantageModifiers(modifiers, input);
-  appendEnvironmentalSpecialistPhysicalModifier(modifiers, input);
+  appendDarknessPhysicalModifiers(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
 
   const totalMod = modifiers.reduce((sum, modifier) => sum + modifier.value, 0);
@@ -287,7 +287,7 @@ export function calculatePushToHit(
 
   appendCommonModifiers(modifiers, input);
   appendPilotAdvantageModifiers(modifiers, input);
-  appendEnvironmentalSpecialistPhysicalModifier(modifiers, input);
+  appendDarknessPhysicalModifiers(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
   const totalMod = modifiers.reduce((sum, modifier) => sum + modifier.value, 0);
 
@@ -352,7 +352,7 @@ export function calculateTripToHit(
 
   appendCommonModifiers(modifiers, input);
   appendPilotAdvantageModifiers(modifiers, input);
-  appendEnvironmentalSpecialistPhysicalModifier(modifiers, input);
+  appendDarknessPhysicalModifiers(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
 
   const totalMod = modifiers.reduce((sum, modifier) => sum + modifier.value, 0);

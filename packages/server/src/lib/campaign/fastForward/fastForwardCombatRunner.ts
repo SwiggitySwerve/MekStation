@@ -556,9 +556,15 @@ export async function runFastForwardBattle(
     resolveCampaignSeed(campaign),
     handoff.scenarioId,
   );
-  // Flags from the read-back encounter; map and victory stay default (D2).
-  const { optionalRules } = materializedEncounter;
-  const engine = createLiveBattleEngine({ seed, houseRules, optionalRules });
+  // Flags and conditions from the read-back encounter; map and victory stay
+  // default (D2).
+  const { mapConfig, optionalRules } = materializedEncounter;
+  const engine = createLiveBattleEngine({
+    seed,
+    houseRules,
+    optionalRules,
+    environmentalConditions: mapConfig.conditions,
+  });
 
   const linkage: IBattleLaunchLinkage = {
     campaignId: bridged.campaignMeta?.campaignId ?? campaign.id,

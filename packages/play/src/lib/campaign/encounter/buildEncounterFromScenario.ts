@@ -25,7 +25,13 @@ import type {
   IOpForConfig,
   IVictoryCondition,
 } from '@/types/encounter';
+import type { IEnvironmentalConditions } from '@/types/gameplay';
 
+import {
+  battleConditions,
+  type BattleWeather,
+  WEATHER_OPTIONS,
+} from '@/constants/scenario/battleConditions';
 import {
   EncounterStatus,
   PilotSkillTemplate,
@@ -142,6 +148,37 @@ function deriveTerrain(conditions: IScenarioConditions): TerrainPreset {
   return TerrainPreset.Clear;
 }
 
+const WEATHER: Readonly<
+  Record<NonNullable<IScenarioConditions['weather']>, BattleWeather>
+> = {
+  clear: 'clear',
+  light_rain: 'light_rain',
+  heavy_rain: 'heavy_rain',
+  // MegaMek 48fcb2f64 PlanetaryConditions.java:340-350 gives sleet the same
+  // penalty as moderate snow.
+  sleet: 'snow',
+  snow: 'snow',
+  fog: 'heavy_fog',
+  sandstorm: 'blowing_sand',
+};
+
+/**
+ * The scenario's light, weather and gravity, as the battle uses them. Its
+ * temperatures are never extreme enough to matter, and its atmosphere does
+ * nothing in battle yet.
+ */
+function battleConditionsOf({
+  light,
+  weather = 'clear',
+  gravity = 1,
+}: IScenarioConditions): IEnvironmentalConditions {
+  return battleConditions({
+    ...(light && { light }),
+    ...WEATHER_OPTIONS.find(({ value }) => value === WEATHER[weather])?.sets,
+    gravity: Math.round(gravity * 100) / 100,
+  });
+}
+
 /**
  * Derive the encounter map configuration from scenario conditions.
  *
@@ -159,6 +196,7 @@ function deriveMapConfiguration(
     terrain: deriveTerrain(conditions),
     playerDeploymentZone: 'south',
     opponentDeploymentZone: 'north',
+    conditions: battleConditionsOf(conditions),
   };
 }
 

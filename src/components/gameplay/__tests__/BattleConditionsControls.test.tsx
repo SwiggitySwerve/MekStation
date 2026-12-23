@@ -1,0 +1,116 @@
+/** Light, weather, wind and gravity chosen before a battle. */
+import '@testing-library/jest-dom';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import React, { useState } from 'react';
+
+import type { IEnvironmentalConditions } from '@/types/gameplay';
+import type { IQuickGameScenarioConfig } from '@/types/quickgame';
+
+import { getModifierConditions } from '@/constants/scenario/modifiers';
+import { coopMissionMatchConfig } from '@/lib/campaign/coop/coopMissionMatchConfig';
+import { quickGameScenarioRequest } from '@/lib/quick-game/quickGameOpponent';
+import { scenarioGenerator } from '@/services/generators';
+import {
+  type IMapConfiguration,
+  TerrainPreset,
+  VictoryConditionType,
+} from '@/types/encounter';
+import { createQuickGameInstance } from '@/types/quickgame';
+
+import { MapConfigEditor } from '../../../pages-modules/gameplay/encounters/PreBattlePage.sections';
+import { BattleConditionsControls } from '../BattleConditionsControls';
+
+const pick = (name: string, option: string) =>
+  userEvent.selectOptions(screen.getByRole('combobox', { name }), option);
+
+function setUp(openLabel?: string) {
+  const kept: { conditions?: Partial<IEnvironmentalConditions> } = {};
+  function Host() {
+    const [conditions, setConditions] =
+      useState<Partial<IEnvironmentalConditions>>();
+    kept.conditions = conditions;
+    return (
+      <BattleConditionsControls
+        conditions={conditions}
+        onChange={setConditions}
+        openLabel={openLabel}
+      />
+    );
+  }
+  render(<Host />);
+  return kept;
+}
+
+it('keeps only what the player chose where modifiers decide the rest', async () => {
+  const kept = setUp('From Battle Modifiers');
+  await pick('Light', 'Moonless Night');
+  await pick('Weather', 'Heavy Fog');
+  expect(kept.conditions).toEqual({
+    light: 'moonless',
+    fog: 'heavy_fog',
+    precipitation: 'none',
+    blowingSand: false,
+  });
+  await pick('Weather', 'From Battle Modifiers');
+  expect(kept.conditions).toEqual({ light: 'moonless' });
+});
+
+it('keeps gravity in the range a battle accepts', async () => {
+  const kept = setUp();
+  const gravity = screen.getByRole('spinbutton', { name: 'Gravity (G)' });
+  await userEvent.clear(gravity);
+  await userEvent.type(gravity, '40');
+  await userEvent.tab();
+  expect(kept.conditions).toEqual({ gravity: 10 });
+});
+
+it('draws no battle modifier that would set a chosen condition', () => {
+  const drawnLight = (conditions?: IQuickGameScenarioConfig['conditions']) =>
+    Array.from({ length: 60 }, (_, seed) => {
+      const game = createQuickGameInstance();
+      const request = quickGameScenarioRequest(
+        {
+          ...game,
+          playerForce: { ...game.playerForce, totalBV: 4000 },
+          scenarioConfig: {
+            ...game.scenarioConfig,
+            modifierCount: 5,
+            allowNegativeModifiers: true,
+            conditions,
+          },
+        },
+        seed + 1,
+      );
+      return getModifierConditions(
+        scenarioGenerator.generate(request).modifiers,
+      )?.light;
+    }).filter((light) => light && light !== 'daylight');
+  expect(drawnLight()).not.toHaveLength(0);
+  expect(drawnLight({ light: 'dusk' })).toHaveLength(0);
+});
+
+it('sends what an encounter chose to its hosted battle', async () => {
+  let mapConfig: IMapConfiguration = {
+    radius: 8,
+    terrain: TerrainPreset.Clear,
+    playerDeploymentZone: 'south',
+    opponentDeploymentZone: 'north',
+  };
+  render(
+    <MapConfigEditor
+      mapConfig={mapConfig}
+      onChange={(change) => {
+        mapConfig = { ...mapConfig, ...change };
+      }}
+    />,
+  );
+  await pick('Weather', 'Blowing Sand');
+  expect(
+    coopMissionMatchConfig({
+      mapConfig,
+      victoryConditions: [{ type: VictoryConditionType.DestroyAll }],
+      optionalRules: [],
+    }).environmentalConditions,
+  ).toMatchObject({ blowingSand: true, wind: 'moderate', light: 'daylight' });
+});

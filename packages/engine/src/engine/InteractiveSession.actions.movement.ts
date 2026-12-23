@@ -319,6 +319,7 @@ export function applyInteractiveSessionMovement(
     unitId: input.unitId,
     fromFacing: unit.facing,
     capability: movementCapability,
+    d6Roller: d6RollerFromDice(input.diceRoller ?? roll2d6),
   });
   const automaticLandingPatch = automaticWigeLandingRuntimePatch(
     unit,

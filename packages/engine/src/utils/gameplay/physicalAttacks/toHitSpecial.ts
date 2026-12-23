@@ -27,7 +27,7 @@ import {
 import {
   AUTOMATIC_SUCCESS_TO_HIT,
   appendCommonModifiers,
-  appendEnvironmentalSpecialistPhysicalModifier,
+  appendDarknessPhysicalModifiers,
   appendFrogmanPhysicalModifier,
   appendMeleeArmActuatorModifiers,
   appendPilotAdvantageModifiers,
@@ -95,7 +95,7 @@ export function calculateBrushOffToHit(
   }
 
   appendPilotAdvantageModifiers(modifiers, input);
-  appendEnvironmentalSpecialistPhysicalModifier(modifiers, input);
+  appendDarknessPhysicalModifiers(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
 
   const totalMod = modifiers.reduce((sum, modifier) => sum + modifier.value, 0);
@@ -152,7 +152,7 @@ export function calculateGrappleToHit(
 
   appendCommonModifiers(modifiers, input);
   appendPilotAdvantageModifiers(modifiers, input);
-  appendEnvironmentalSpecialistPhysicalModifier(modifiers, input);
+  appendDarknessPhysicalModifiers(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
 
   const totalMod = modifiers.reduce((sum, modifier) => sum + modifier.value, 0);
@@ -222,7 +222,7 @@ export function calculateBreakGrappleToHit(
 
   appendCommonModifiers(modifiers, input);
   appendPilotAdvantageModifiers(modifiers, input);
-  appendEnvironmentalSpecialistPhysicalModifier(modifiers, input);
+  appendDarknessPhysicalModifiers(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
 
   const totalMod = modifiers.reduce((sum, modifier) => sum + modifier.value, 0);
@@ -288,7 +288,7 @@ export function calculateMeleeWeaponToHit(
 
   appendCommonModifiers(modifiers, input);
   appendPilotAdvantageModifiers(modifiers, input);
-  appendEnvironmentalSpecialistPhysicalModifier(modifiers, input);
+  appendDarknessPhysicalModifiers(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
   appendMeleeArmActuatorModifiers(modifiers, input);
   appendZweihanderOffArmActuatorModifiers(modifiers, input);
