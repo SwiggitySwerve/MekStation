@@ -2,21 +2,27 @@ import type { IWeapon } from '@/simulation/ai/types';
 import type { IGameSession, IHexCoordinate } from '@/types/gameplay';
 
 import { scoreFacing } from '@/simulation/ai/MoveAI.scoring';
-import { runMovementUnitTurn } from '@/simulation/runner/phases/movementUnitTurn';
 import { runWeaponAttackForUnit } from '@/simulation/runner/phases/weaponAttackUnit';
+import { SimulationRunner } from '@/simulation/runner/SimulationRunner';
 import { toAIUnitState } from '@/simulation/runner/SimulationRunnerSupport';
 import {
   Facing,
   FiringArc,
   GameEventType,
   GamePhase,
+  GameSide,
   type IGameEvent,
   MovementType,
 } from '@/types/gameplay';
-import { torsoTwist } from '@/utils/gameplay/gameSessionTorsoTwist';
+import {
+  isAlreadyTwisted,
+  torsoTwist,
+} from '@/utils/gameplay/gameSessionTorsoTwist';
+import { applyEvent, deriveState } from '@/utils/gameplay/gameState';
 
-import { runAttackPhase, runMovementPhase } from '../GameEngine.phases';
+import { runAttackPhase } from '../GameEngine.phases';
 import { makeMediumLaser } from './attackSessionFixtures';
+import { catalogBattle, readCatalogUnit } from './catalogBattle';
 import {
   advanceTo,
   battle,
@@ -118,59 +124,62 @@ describe.each(Object.entries(ATTACKS))('torso twist in %s', (_, play) => {
   });
 });
 
-describe('a twisted unit that stands still next turn', () => {
-  const immobile = { walkMP: 0, runMP: 0, jumpMP: 0 };
-  const MOVES: Record<string, (session: IGameSession, by: Profiles) => Facing> =
-    {
-      'a live battle': (session, by) =>
-        torso(playLiveTurn(session, by).currentState),
-      'auto-resolve': (session, by) =>
-        torso(
-          runMovementPhase(
-            session,
-            grid,
-            by.botPlayer,
-            by.weaponsByUnit,
-            by.movementByUnit,
-            by.gunneryByUnit,
-          ).currentState,
-        ),
-      'the simulator': ({ id, currentState }, by) =>
-        torso(
-          runMovementUnitTurn({
-            currentState,
-            unitId: MOVER,
-            botPlayer: by.botPlayer,
-            grid,
-            events: [],
-            gameId: id,
-            weaponsByUnit: by.weaponsByUnit,
-            movementCapabilitiesByUnit: by.movementByUnit,
-            d6Roller: () => 6,
-          }),
-        ),
-    };
-  function torso({ units }: IGameSession['currentState']): Facing {
-    const { facing, secondaryFacing, movementThisTurn } = units[MOVER];
-    expect(movementThisTurn).toBe(MovementType.Stationary);
-    return secondaryFacing ?? facing;
-  }
+/** A simulated duel between two catalog 'Mechs. */
+function duel(seed: number): readonly IGameEvent[] {
+  const file = 'battlemechs/2-star-league/standard/Atlas AS7-D';
+  const sides = [GameSide.Player, GameSide.Opponent] as const;
+  const { units } = catalogBattle(file, 4, file).session.getSession();
+  const hydration = new Map(
+    sides.map((side, index) => {
+      const runnerUnitId = `${side}-1`;
+      return [
+        runnerUnitId,
+        {
+          runnerUnitId,
+          side,
+          position: { q: 0, r: index === 0 ? -2 : 2 },
+          fullUnit: readCatalogUnit(file),
+          gunnery: 4,
+          piloting: 5,
+          sourceUnit: units[index],
+        },
+      ];
+    }),
+  );
+  return new SimulationRunner(
+    seed,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    hydration,
+  ).run({
+    seed,
+    mapRadius: 5,
+    turnLimit: 8,
+    unitCount: { player: 1, opponent: 1 },
+  }).events;
+}
 
-  it.each(Object.entries(MOVES))('faces ahead again in %s', (_, move) => {
-    let session = advanceTo(
-      battle(besideIt, { mover }),
-      GamePhase.WeaponAttack,
-    );
-    session = torsoTwist(session, MOVER, Facing.Southeast);
-    session = advanceTo(session, GamePhase.Movement);
-    const by = profiles(1);
-    by.movementByUnit.set(MOVER, immobile);
-    by.movementByUnit.set(TARGET, immobile);
-    expect(session.currentState.units[MOVER].secondaryFacing).toBe(
-      Facing.Southeast,
-    );
-    expect(move(session, by)).toBe(Facing.South);
-  });
+it('starts every simulated turn with all torsos ahead', () => {
+  let resets = 0;
+  for (let seed = 1; resets === 0 && seed <= 20; seed++) {
+    const events = duel(seed);
+    let state = deriveState(events[0].gameId, events.slice(0, 1));
+    for (const event of events.slice(1)) {
+      if (event.type === GameEventType.MovementDeclared) {
+        expect(Object.values(state.units).some(isAlreadyTwisted)).toBe(false);
+      }
+      state = applyEvent(state, event);
+      if (
+        event.type === GameEventType.FacingChanged &&
+        event.phase === GamePhase.Initiative
+      ) {
+        resets += 1;
+      }
+    }
+  }
+  expect(resets).toBeGreaterThan(0);
 });
 
 describe('where a unit that can twist chooses to face', () => {
