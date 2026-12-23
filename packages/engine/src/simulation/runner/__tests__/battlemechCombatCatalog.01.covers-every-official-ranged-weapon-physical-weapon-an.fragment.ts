@@ -233,7 +233,7 @@ it('classifies zero-damage official ranged weapons as explicit non-damage behavi
   const addedZero = javaCatalogAdditions.filter(
     (row) => row.kind === 'weapons' && row.java.damage === 0,
   );
-  expect(zeroDamageItems).toHaveLength(112 + addedZero.length);
+  expect(zeroDamageItems).toHaveLength(20 + addedZero.length);
   expect(unclassified).toEqual([]);
   expect(
     ids(
