@@ -82,12 +82,26 @@ function legPrice(mp: number): string {
   return `Leg ${mp} MP`;
 }
 
+interface ILegPriceChip {
+  readonly mp: number;
+  readonly anchor: IOverlayPoint;
+  readonly label: string;
+  readonly rect: ILabelRect;
+}
+
+interface IPivotPrice {
+  readonly label: string;
+  readonly baseline: number;
+  readonly fontSize: number;
+  readonly rect: ILabelRect;
+}
+
 /** The same local bounds drive the SVG and its projected label exclusions. */
 export function legPriceChip(
   leg: ILocomotionLeg,
   center: ITabletopOverlayProjection['center'],
   mode?: MovementType,
-) {
+): ILegPriceChip {
   const mp = legMpCostForMode(leg, mode);
   const label = legPrice(mp);
   const width = Math.max(30, label.length * 7);
@@ -99,7 +113,10 @@ export function legPriceChip(
   };
 }
 
-export function pivotPrice(leg: ILocomotionLeg, mode?: MovementType) {
+export function pivotPrice(
+  leg: ILocomotionLeg,
+  mode?: MovementType,
+): IPivotPrice | undefined {
   const mp = turnMpCostForMode(leg.to.facingChange, mode);
   if (!mp || mp <= 0) return undefined;
   const label = `↻ ${mp} MP`;

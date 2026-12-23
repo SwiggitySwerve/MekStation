@@ -781,7 +781,7 @@ export const useGameplayStore = create<GameplayStore>(gameplayStateCreator);
 export const BattleDraftContext = createContext<StoreApi<GameplayStore> | null>(
   null,
 );
-export function createBattleDraft() {
+export function createBattleDraft(): StoreApi<GameplayStore> {
   return createStore<GameplayStore>(gameplayStateCreator);
 }
 export function useBattleDraftStore(): StoreApi<GameplayStore> {
