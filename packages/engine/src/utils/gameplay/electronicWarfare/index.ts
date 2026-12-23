@@ -6,7 +6,11 @@ export {
   getFriendlyECMSources,
   isInECMBubble,
 } from './ecmSources';
-export { electronicWarfareFromUnits } from './fromUnits';
+export {
+  electronicWarfareFromUnits,
+  hasWorkingECM,
+  isStealthArmorActive,
+} from './fromUnits';
 export {
   addActiveProbe,
   addECMSuite,
@@ -31,7 +35,4 @@ export type {
   IECMSuiteMount,
   IElectronicWarfareState,
   ECMType,
-  IStealthArmor,
-  IStealthModifier,
-  StealthRangeBracket,
 } from './types';

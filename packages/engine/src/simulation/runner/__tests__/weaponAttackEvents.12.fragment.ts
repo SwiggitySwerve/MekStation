@@ -220,10 +220,10 @@ it('Sandblaster shifts designated cluster-table weapons by source-backed range b
   // blow, roll == to-hit or to-hit + 1 (MegaMek 48fcb2f64
   // WeaponHandler.java:2345-2346,2445-2449); quirk presence alone does not.
   expect(lowProfileResolved.payload.roll).toBe(12);
-  expect(lowProfileResolved.payload.toHitNumber).toBe(0);
+  expect(lowProfileResolved.payload.toHitNumber).toBe(-1);
   expect(lowProfileResolved.payload.projectileCount).toBe(6);
   expect(lowProfileGlancingResolved.payload.roll).toBe(8);
-  expect(lowProfileGlancingResolved.payload.toHitNumber).toBe(8);
+  expect(lowProfileGlancingResolved.payload.toHitNumber).toBe(7);
   expect(lowProfileGlancingResolved.payload.projectileCount).toBe(4);
   expect(SPA_COMBAT_SUPPORT.sandblaster).toMatchObject({
     level: 'integrated',

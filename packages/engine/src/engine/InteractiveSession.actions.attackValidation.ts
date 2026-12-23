@@ -226,11 +226,18 @@ export function noLineOfSightInvalidSession({
         combatState: input.session.currentState,
         attackerUnitId: input.attackerId,
         targetUnitId: input.targetId,
-        weaponIdsAvailable: usableWeaponAttacks
-          .map((weapon) => weapon.weaponId)
-          .filter((id) =>
-            canWeaponFireIndirectly(id, input.weaponModesByWeaponId?.[id]),
-          ),
+        indirectWeapons: usableWeaponAttacks
+          .filter(({ weaponId, weaponName }) =>
+            canWeaponFireIndirectly(
+              weaponId,
+              input.weaponModesByWeaponId?.[weaponId],
+              weaponName,
+            ),
+          )
+          .map(({ weaponId, weaponName }) => ({
+            id: weaponId,
+            name: weaponName,
+          })),
       });
   return appendAttackInvalid(
     input.session,
@@ -368,6 +375,7 @@ export function classifyInteractiveAttackWeapons({
           canWeaponFireIndirectly(
             weapon.weaponId,
             input.weaponModesByWeaponId?.[weapon.weaponId],
+            weapon.weaponName,
           ),
         )
       : undefined;

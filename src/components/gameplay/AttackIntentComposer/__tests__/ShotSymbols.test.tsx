@@ -55,6 +55,7 @@ const ranged = [
   'Jumping Jack',
   'LB-X cluster mode',
   'Light Conditions',
+  'Stealth Armor',
   'Low Profile',
   'Minimum Range',
   'Multi-Tasker',

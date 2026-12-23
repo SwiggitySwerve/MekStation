@@ -4,11 +4,10 @@ import {
   type IInitiativeEquipmentProfile,
 } from '@/types/gameplay';
 
-import type { IElectronicWarfareState } from './electronicWarfare';
-
 import {
   resolveECMStatus,
   electronicWarfareFromUnits,
+  hasWorkingECM,
 } from './electronicWarfare';
 import { calculateInitiativeQuirkModifier } from './quirkModifiers';
 import { hasSPA, unitAbilityIds } from './spaModifiers/canonicalize';
@@ -106,19 +105,6 @@ function hasTcpCommandEquipment(unit: IGameState['units'][string]): boolean {
   );
 }
 
-function hasOwnOperationalEcm(
-  unit: IGameState['units'][string],
-  ew: IElectronicWarfareState,
-): boolean {
-  return ew.ecmSuites.some(
-    (suite) =>
-      suite.operational &&
-      suite.mode === 'ecm' &&
-      suite.teamId === unit.side &&
-      suite.entityId.startsWith(`${unit.id}:`),
-  );
-}
-
 function hasTcpEcmPenalty(
   unit: IGameState['units'][string],
   state: IGameState,
@@ -126,7 +112,7 @@ function hasTcpEcmPenalty(
   const ew = electronicWarfareFromUnits(state.units);
   const status = resolveECMStatus(unit.position, unit.side, unit.id, ew);
 
-  return status.ecmDisrupted && !hasOwnOperationalEcm(unit, ew);
+  return status.ecmDisrupted && !hasWorkingECM(unit);
 }
 
 export function calculateTripleCoreProcessorInitiativeBonus(

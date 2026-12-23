@@ -153,16 +153,18 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
     id: UNIT_QUIRK_IDS.DISTRACTING,
     name: 'Distracting',
     category: 'defensive',
-    pipelines: ['to-hit'],
-    combatEffect: '+1 enemy to-hit against this unit',
+    // Quirks.java:90 defines it; no MegaMek rule reads it (48fcb2f64).
+    pipelines: [],
+    combatEffect: 'No effect in battle',
     isPositive: true,
   },
   [UNIT_QUIRK_IDS.LOW_PROFILE]: {
     id: UNIT_QUIRK_IDS.LOW_PROFILE,
     name: 'Low Profile',
     category: 'defensive',
-    pipelines: ['to-hit'],
-    combatEffect: 'Partial cover effect for hit location',
+    pipelines: ['damage', 'crit'],
+    combatEffect:
+      'A hit on the target number or one above glances: half damage, -2 critical roll, -4 cluster roll',
     isPositive: true,
   },
 

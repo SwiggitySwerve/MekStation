@@ -203,6 +203,8 @@ export interface ITargetState extends IRangedUnitIdentity {
   readonly partialCover: boolean;
   /** Whether the target is in hull-down position (shields legs from front arc). */
   readonly hullDown?: boolean;
+  /** The target has stealth armor and it is on. */
+  readonly stealthArmorActive?: boolean;
   readonly unitQuirks?: readonly string[];
   readonly weaponQuirks?: Readonly<Record<string, readonly string[]>>;
   readonly abilities?: readonly string[];

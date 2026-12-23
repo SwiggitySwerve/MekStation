@@ -138,19 +138,28 @@ export function filterEventForPlayer(
 
   if (event.type === GameEventType.GameCreated) {
     const payload = event.payload as IGameCreatedPayload;
-    // Construction secrets: saved design, per-slot critical layout, mounted
-    // weapon locations, and private ammo bin layout are owner-only. The server
-    // resolves crits, arm/leg legality, and ammo; fogged clients omit them.
-    if (payload.units.some(hasOwnerOnlyUnitConstruction)) {
+    const isOwned = (unitId: string) =>
+      isUnitOwnedByPlayer(playerId, unitId, state);
+    if (
+      payload.c3Network !== undefined ||
+      payload.units.some(hasOwnerOnlyUnitConstruction)
+    ) {
       return {
         ...event,
         payload: {
           ...payload,
           units: payload.units.map((unit) =>
-            isUnitOwnedByPlayer(playerId, unit.id, state)
-              ? unit
-              : redactNonOwnerGameCreatedUnit(unit),
+            isOwned(unit.id) ? unit : redactNonOwnerGameCreatedUnit(unit),
           ),
+          ...(payload.c3Network !== undefined
+            ? {
+                c3Network: {
+                  networks: payload.c3Network.networks.filter((network) =>
+                    network.members.some((member) => isOwned(member.entityId)),
+                  ),
+                },
+              }
+            : {}),
         },
       };
     }
@@ -228,29 +237,45 @@ interface IFilterContext {
 
 type GameCreatedUnit = IGameCreatedPayload['units'][number];
 
+/**
+ * What a unit carries that only its owner may know: the saved design, where
+ * everything is mounted, and the equipment and quirks the rules read. The
+ * server settles shots, criticals and ammo, so a fogged client plays on
+ * without them.
+ */
+const OWNER_ONLY_UNIT_FIELDS = [
+  'activeProbes',
+  'ammoConstruction',
+  'armorTypeByLocation',
+  'c3Equipment',
+  'caseProtection',
+  'criticalSlotManifest',
+  'customUnitDefinition',
+  'ecmSuites',
+  'hasIndustrialTSM',
+  'hasStealthArmor',
+  'hasTSM',
+  'leftArmHasClaw',
+  'leftArmHasTalons',
+  'leftLegHasTalons',
+  'rightArmHasClaw',
+  'rightArmHasTalons',
+  'rightLegHasTalons',
+  'targetingComputerEquipment',
+  'unitQuirks',
+  'weaponLocationById',
+  'weaponQuirks',
+] as const satisfies readonly (keyof GameCreatedUnit)[];
+
 function hasOwnerOnlyUnitConstruction(unit: GameCreatedUnit): boolean {
-  return (
-    unit.customUnitDefinition !== undefined ||
-    unit.criticalSlotManifest !== undefined ||
-    unit.weaponLocationById !== undefined ||
-    unit.ammoConstruction !== undefined ||
-    unit.ecmSuites !== undefined ||
-    unit.activeProbes !== undefined
-  );
+  return OWNER_ONLY_UNIT_FIELDS.some((field) => unit[field] !== undefined);
 }
 
 function redactNonOwnerGameCreatedUnit(unit: GameCreatedUnit): GameCreatedUnit {
-  const {
-    customUnitDefinition: _snapshot,
-    criticalSlotManifest: _manifest,
-    weaponLocationById: _weaponLocations,
-    weaponQuirks: _weaponQuirks,
-    caseProtection: _caseProtection,
-    ammoConstruction: _ammoConstruction,
-    ecmSuites: _ecmSuites,
-    activeProbes: _activeProbes,
-    ...publicUnit
-  } = unit;
+  const publicUnit: {
+    -readonly [Field in keyof GameCreatedUnit]: GameCreatedUnit[Field];
+  } = { ...unit };
+  for (const field of OWNER_ONLY_UNIT_FIELDS) delete publicUnit[field];
   return publicUnit;
 }
 

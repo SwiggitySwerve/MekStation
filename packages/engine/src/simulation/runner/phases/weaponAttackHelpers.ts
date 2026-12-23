@@ -1,4 +1,4 @@
-import { weaponTypeFromMountId } from '@/utils/gameplay/ammoTracking/weapons';
+import { weaponTypeFromMountId } from '@/utils/gameplay/weaponTypeText';
 export { weaponTypeFromMountId };
 import type { IToHitModifier } from '@/types/gameplay';
 import type { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
