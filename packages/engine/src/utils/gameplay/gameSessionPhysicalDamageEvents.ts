@@ -13,7 +13,6 @@ import {
 } from '@/types/gameplay';
 
 import {
-  phaseDamageField,
   resolveDamage as resolveDamagePipeline,
   resolveInternalDamage,
 } from './damage';
@@ -127,7 +126,8 @@ export function appendPhysicalLocationDamage(
         ...(sequenced ? { phase: GamePhase.PhysicalAttack } : {}),
         location: locationDamage.location,
         damage: locationDamage.damage,
-        ...phaseDamageField(locationDamage),
+        phaseDamage: locationDamage.phaseDamage,
+        cowlDamage: locationDamage.cowlDamage,
         armorRemaining: locationDamage.armorRemaining,
         structureRemaining: locationDamage.structureRemaining,
         locationDestroyed: locationDamage.destroyed,
