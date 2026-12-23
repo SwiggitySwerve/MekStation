@@ -387,6 +387,28 @@ export function readMissingList(list: MissingList): IStockGap[] {
   );
 }
 
+/** Why these bodies may not go into a pack the game assembles mechs from: a
+ * stock gun would be left off or stand in something. A reviewed pair on one
+ * point is drawn whole, so it does not count. */
+export function packGapErrors(
+  bodies: readonly string[],
+  listed: readonly IStockGap[],
+): string[] {
+  return bodies.flatMap((body) => {
+    const gaps = listed.filter(
+      (gap) => gap.body === body && gap.kind !== StockGapKind.Shared,
+    );
+    return gaps.length
+      ? [
+          `${body} has ${gaps.length} stock guns without a good place: ` +
+            gaps
+              .map((g) => `${g.variant} ${g.kind} ${g.gun} (${g.location})`)
+              .join('; '),
+        ]
+      : [];
+  });
+}
+
 /** One order whatever order the gaps were found in, laid out as the
  * formatter leaves it: an array stays on its line while it fits. */
 export function formatMissingList(gaps: readonly IStockGap[]): string {
@@ -542,7 +564,11 @@ export async function main(argv: readonly string[]): Promise<void> {
       'utf8',
     ),
   ) as {
-    bodies: { referenceId: string; variantIds: string[] }[];
+    bodies: {
+      referenceId: string;
+      variantIds: string[];
+      models: { id: string; designId?: string }[];
+    }[];
   };
   const rows: RosterlessRow[] = [];
   for (const recipe of readBodyRecipes()) {
@@ -550,9 +576,18 @@ export async function main(argv: readonly string[]): Promise<void> {
     const body = manifest.bodies.find(
       (b) => b.referenceId === recipe.body.referenceId,
     );
-    if (!table || !body || !recipe.approvals.length) continue;
+    if (!table || !body) continue;
+    // A body without approvals has a table in the game too. It stands for
+    // its own print and the designs it was drafted for, not for the chassis.
+    const own = body.models.find((m) => m.id === recipe.body.id)?.designId;
+    const stockIds = recipe.approvals.length
+      ? body.variantIds
+      : new Set([
+          ...(own ? [own] : []),
+          ...recipe.assemblies.map((a) => a.stockId),
+        ]);
     const { tonnage } = checkedGalleryUnit(recipe.body.referenceId);
-    for (const stockId of body.variantIds)
+    for (const stockId of stockIds)
       rows.push({
         variant: `${recipe.body.id} ${stockId}`,
         stockId,

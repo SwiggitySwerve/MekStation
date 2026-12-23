@@ -38,6 +38,7 @@ import {
   formatMissingList,
   main,
   movedLines,
+  packGapErrors,
   readMissingList,
   StockGapKind,
   weaponSizeFailures,
@@ -321,6 +322,16 @@ describe('the exact list of missing stock guns', () => {
     expect(
       weaponSizeReport([row([gun('a')])], [missing]).failures.join('\n'),
     ).toMatch(/size of laser\.s2 on arm/);
+  });
+
+  it('keeps a mech with a gap out of a pack, but not one with a pair', () => {
+    const pair = { ...missing, body: 'whole', kind: StockGapKind.Shared };
+    const blocked = { ...missing, kind: StockGapKind.Blocked };
+    expect(
+      packGapErrors(['probe', 'whole', 'clean'], [missing, pair, blocked]),
+    ).toEqual([
+      'probe has 2 stock guns without a good place: probe-1 missing Medium Laser (Right Arm); probe-1 blocked Medium Laser (Right Arm)',
+    ]);
   });
 
   it('is written in one order', () => {

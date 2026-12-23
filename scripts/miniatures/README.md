@@ -113,7 +113,7 @@ npm run miniatures:weapon-sizes
 npm run miniatures:weapon-sizes -- --candidates ../gallery-review/candidates
 ```
 
-After a gap is closed, or a new one is accepted, add `--write-missing` to write the list anew for the bodies of the run, and read the difference before committing it. `--list <file>` uses another list, for example for a trial.
+After a gap is closed, or a new one is accepted, add `--write-missing` to write the list anew for the bodies of the run, and read the difference before committing it. A mech with an entry other than `shared` is refused by name when a pack with bare bodies is built (`miniatures:mounts:build -- --parts`), the only pack from which the game assembles mechs itself. `--list <file>` uses another list, for example for a trial.
 
 These sizes apply to what the custom assembler and the gallery preparation draw. The approved mount files and gallery prints in the installed pack are unchanged. The installed mount pack has no bare bodies, so the game assembles no mech from it and shows none of the new sizes on released units. Some stock guns of the released bodies still have no connection point. The list above and the requirements name them.
 

@@ -6,6 +6,22 @@
       "missing: Rocket Launcher 20 (Right Arm)"
     ]
   },
+  "catapult-cplt-c3": {
+    "catapult-cplt-c3": ["missing: Medium Laser (Right Torso)"],
+    "catapult-cplt-c5": ["missing: ER Medium Laser (Right Torso)"]
+  },
+  "catapult-cplt-k3": {
+    "catapult-cplt-k2-kasigi": [
+      "missing: ER PPC (Left Arm)",
+      "missing: ER PPC (Right Arm)"
+    ],
+    "catapult-cplt-k3": [
+      "missing: ER PPC (Left Arm)",
+      "missing: Machine Gun (Left Torso)",
+      "missing: ER PPC (Right Arm)",
+      "missing: Machine Gun (Right Torso)"
+    ]
+  },
   "panther-alley-cat-1": {
     "panther-pnt-10k2": ["missing: SRM 4 (Center Torso)"],
     "panther-pnt-12a": ["missing: Medium Pulse Laser (Center Torso)"],
