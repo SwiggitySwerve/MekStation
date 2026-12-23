@@ -18,7 +18,7 @@ const perfSensitiveFrameBudgetTestPattern =
 // Writes 300 recordings (~1,500 small files) before it measures; a stalled
 // shard VM's disk pushed that setup past Jest's 30 s timeout (2.3.104).
 const perfSensitiveDiskCostTestPattern =
-  'src[/\\\\]replay-library[/\\\\]__tests__[/\\\\]storedBvRepair\\.cost\\.test\\.ts$';
+  'src[/\\\\]lib[/\\\\]replay-library[/\\\\]__tests__[/\\\\]storedBvRepair\\.cost\\.test\\.ts$';
 
 module.exports = {
   perfSensitiveTestPatterns: [
