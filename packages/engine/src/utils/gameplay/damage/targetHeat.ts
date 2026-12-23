@@ -17,7 +17,12 @@ import type { D6Roller } from '../diceTypes';
 import { isInfernoBin } from '../ammoTracking/state';
 import { isMissileWeapon } from '../specialWeaponMechanics/missileMechanics';
 import { weaponTypeText } from '../weaponTypeText';
-import { isPlasmaCannon, isPlasmaRifle, tracksHeat } from './plasmaCannon';
+import {
+  averagePlasmaDamage,
+  isPlasmaCannon,
+  isPlasmaRifle,
+  tracksHeat,
+} from './plasmaCannon';
 
 export const EXTERNAL_HEAT_CAP_PER_TURN = 15;
 
@@ -55,6 +60,23 @@ export function shotMode(
   if (chosen === 'Heat')
     return isFlamer(weapon.id, weapon.name) ? 'Heat' : undefined;
   return chosen === 'Direct' || chosen === 'Indirect' ? chosen : undefined;
+}
+
+/**
+ * The damage a preview counts for one hit: what `hitEffect` and
+ * `plasmaDamageGroups` do, with the average of their dice.
+ */
+export function averageHitDamage(
+  shot: {
+    readonly id: string;
+    readonly name: string;
+    readonly damage: number;
+    readonly mode?: WeaponFireMode;
+  },
+  target: Pick<IUnitGameState, 'combatState' | 'unitType'>,
+): number {
+  if (!tracksHeat(target)) return averagePlasmaDamage(shot) ?? shot.damage;
+  return shot.mode === 'Heat' ? 0 : shot.damage;
 }
 
 /**
