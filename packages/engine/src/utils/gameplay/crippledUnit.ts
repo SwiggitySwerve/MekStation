@@ -98,21 +98,20 @@ const VEHICLE_ARMORED_LOCATIONS = [
 ];
 
 /**
- * A location with structure and no armor left. The state does not hold the
- * starting armor, so a vehicle built with a bare location reads as crippled
- * from the start; the victory condition leaves such units out.
+ * A location that has lost all its armor. One built without armor has none to
+ * lose and never counts (Tank.java:2891-2907 asks for `getOArmor > 0`).
  */
 function isVehicleCrippled(
   unit: IUnitGameState,
   state: CombatStateOf<'vehicle'>,
 ): boolean {
   const armor: Readonly<Record<string, number | undefined>> = state.armor;
-  const structure: typeof armor = state.structure;
   return (
     VEHICLE_ARMORED_LOCATIONS.some(
       (location) =>
-        state.destroyedLocations.includes(location) ||
-        ((structure[location] ?? 0) > 0 && (armor[location] ?? 0) < 1),
+        !state.unarmoredLocations?.includes(location) &&
+        (state.destroyedLocations.includes(location) ||
+          (armor[location] ?? 1) < 1),
     ) || hasLostEveryWeapon(unit)
   );
 }

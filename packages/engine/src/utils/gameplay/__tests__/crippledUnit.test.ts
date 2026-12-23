@@ -142,7 +142,7 @@ describe('isUnitCrippled', () => {
       tank({ Front: 1, Left: 1, Right: 1, Rear: 1 }, { Front: 5, Left: 5 }),
     ],
     [
-      'a tank with one bare side',
+      'a tank with one side stripped',
       true,
       tank({ Front: 5, Left: 0 }, { Front: 5, Left: 5 }),
     ],
