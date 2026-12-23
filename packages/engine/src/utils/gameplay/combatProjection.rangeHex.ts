@@ -142,6 +142,7 @@ function buildCombatRangeHex(
     attackerIsRepresentedVehicle,
   });
   const mountState = deriveAvailableWeaponState({
+    distance: rangeArc.distance,
     grid,
     attackerPosition: attacker.position,
     targetPosition: hex,
@@ -183,7 +184,7 @@ function buildCombatRangeHex(
   const availableWeaponState =
     spottedShot &&
     indirectCandidates.length !== mountState.availableWeapons.length
-      ? availableWeaponStateFor(indirectCandidates)
+      ? availableWeaponStateFor(indirectCandidates, rangeArc.distance)
       : mountState;
   const weaponRuleBlockedReason = (weapon: IWeaponStatus) =>
     ruleBlocker(weapon) ??

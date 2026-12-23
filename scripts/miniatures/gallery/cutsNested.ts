@@ -2,7 +2,7 @@
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
+import { segmentBodySurfaces } from '../meshMemory';
 
 /** A nested cut must remove nothing else after its parent is severed. */
 export function retainsStump(

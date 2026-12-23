@@ -10,7 +10,6 @@ import {
   groupBounds,
   merge,
 } from '@/components/gameplay/miniatureAssets/surfaces';
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   SectionCutMode,
   type ISectionCut,
@@ -28,6 +27,7 @@ import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import type { IPairedPrint } from './pairedPrint';
 import type { IStripMesh } from './stripMesh';
 
+import { segmentBodySurfaces } from '../meshMemory';
 import { underNoseBattery, uprightSlices } from './shoulderContacts';
 import { backs, frontFace, type ISlicePiece } from './stripCandidates';
 import { galleryEyes, StripEdits, stripMesh } from './stripMesh';

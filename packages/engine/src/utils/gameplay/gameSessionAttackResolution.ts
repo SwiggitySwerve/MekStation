@@ -42,6 +42,7 @@ import {
 } from './gameSessionAttackResolutionValidation';
 import { appendEvent, canAdvancePhase } from './gameSessionCore';
 import { roll2d6 as rollDice } from './hitLocation';
+import { mmlAmmunition } from './mmlRounds';
 import { nativeDamageTargetBlockedReason } from './nativeDamageTarget';
 import { sessionCombatState } from './unitRosterTypes';
 
@@ -166,7 +167,9 @@ function processDeclaration(
       const drawn = consumeShotAmmo(
         ammoState,
         attackerId,
-        personal?.family ?? weaponName,
+        personal?.family ??
+          mmlAmmunition(weaponId, weaponName, weaponData.mode, ammoState) ??
+          weaponName,
         roundsPerShot(weaponId, weaponName),
         weaponId,
       );

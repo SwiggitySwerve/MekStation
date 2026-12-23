@@ -8,7 +8,6 @@ import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/lo
 
 import { groupBounds } from '@/components/gameplay/miniatureAssets/surfaces';
 import { weaponModuleStyle } from '@/components/gameplay/miniatureAssets/weaponStyle';
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   SectionCutMode as Mode,
   type ISectionCut,
@@ -26,6 +25,7 @@ import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
 import type { IRemoval } from './types';
 
+import { segmentBodySurfaces } from '../meshMemory';
 import { legContacts } from './cutsLegSeams';
 import { envelope } from './repairArm';
 import { backs } from './stripCandidates';

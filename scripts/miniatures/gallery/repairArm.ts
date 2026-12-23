@@ -9,7 +9,6 @@ import {
   groupBounds,
   surfaceDigest,
 } from '@/components/gameplay/miniatureAssets/surfaces';
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   SectionCutMode as Mode,
   type ISectionCut,
@@ -21,6 +20,7 @@ import { MechConfiguration as Config } from '@/types/unit/BattleMechInterfaces';
 
 import type { IFragmentRepair } from './repairFragments';
 
+import { segmentBodySurfaces } from '../meshMemory';
 import { crosses } from '../mounts/checks';
 import { selectsExactly } from './cutsShell';
 import { moveShells } from './moveShells';

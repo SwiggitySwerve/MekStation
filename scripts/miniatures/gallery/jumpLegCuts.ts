@@ -6,7 +6,6 @@
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { ISectionCut } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { SectionCutMode } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import {
   SectionId as S,
@@ -15,6 +14,7 @@ import {
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
+import { segmentBodySurfaces } from '../meshMemory';
 import { jumpContours } from './jumpCuts';
 import { soleLowerShell } from './soleShell';
 import { stripMesh } from './stripMesh';

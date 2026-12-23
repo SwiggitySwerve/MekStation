@@ -267,12 +267,12 @@ export const RUNNER_TO_HIT_MODIFIER_COMBAT_SUPPORT = {
   ),
   'sensor-damage': integrated(
     'sensor-damage',
-    'runAttackPhase passes attacker componentDamage.sensorHits into calculateToHit',
+    'runAttackPhase passes attacker sensor hits into calculateToHit; a unit whose sensors are destroyed declares nothing',
     MEGAMEK_SENSOR_DAMAGE_TO_HIT_SOURCE_REFS,
   ),
   'actuator-damage': integrated(
     'actuator-damage',
-    'runAttackPhase maps coarse arm actuator damage from componentDamage into calculateToHit',
+    'runAttackPhase passes the damage of the arm each weapon is in into calculateToHit',
     MEGAMEK_ACTUATOR_DAMAGE_TO_HIT_SOURCE_REFS,
   ),
   'attacker-prone': integrated(

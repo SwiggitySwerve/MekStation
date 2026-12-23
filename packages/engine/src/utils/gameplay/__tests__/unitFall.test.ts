@@ -15,6 +15,7 @@ import {
   type IGameUnit,
   type IHexGrid,
   type IPSRTriggeredPayload,
+  type IUnitDestroyedPayload,
   type IUnitFellPayload,
   PSRTrigger,
 } from '@/types/gameplay';
@@ -44,8 +45,12 @@ const FALLS = [1, 1, 1];
 const TORSO = [3, 4];
 const PILOT_SAFE = [6, 6];
 
-/** A check rolled 12, landing on the front; an unconscious pilot is hurt. */
-const OUT_COLD = [6, 6, 1, ...TORSO, 6, 6];
+/** A check rolled 12, landing on the front; a pilot who is out already makes
+ * no roll to stay awake. */
+const OUT_COLD = [6, 6, 1, ...TORSO];
+
+/** Ones fail the check and the pilot's own roll; the dead roll no further. */
+const LAST_WOUND = [...FALLS, ...TORSO, 1, 1];
 
 function script(values: readonly number[]) {
   let drawn = 0;
@@ -82,7 +87,12 @@ function battle(
   );
 }
 
-function knockedOut(session: IGameSession): IGameSession {
+/** A pilot with this many wounds, awake or out. */
+function wounded(
+  session: IGameSession,
+  wounds: number,
+  awake: boolean,
+): IGameSession {
   return appendEvent(
     session,
     createPilotHitEvent(
@@ -91,14 +101,16 @@ function knockedOut(session: IGameSession): IGameSession {
       session.currentState.turn,
       session.currentState.phase,
       'p',
-      2,
-      2,
+      wounds,
+      wounds,
       'heat',
       true,
-      false,
+      awake,
     ),
   );
 }
+
+const knockedOut = (session: IGameSession) => wounded(session, 2, false);
 
 function owesCheck(
   session: IGameSession,
@@ -333,6 +345,7 @@ describe('a fall after a failed check', () => {
 
   it('drops a unit whose pilot is out cold, whatever the dice say', () => {
     const { added, unit } = resolve(owesCheck(knockedOut(battle())), OUT_COLD);
+    expect(unit).toMatchObject({ pilotWounds: 3, pilotConscious: false });
     expect(payloadsOf(added, Event.PSRResolved)).toMatchObject([
       { automaticFailure: true, passed: false },
     ]);
@@ -412,28 +425,10 @@ describe('a fall after a failed check', () => {
   });
 
   it('kills the pilot on the sixth wound', () => {
-    const session = battle();
-    const wounded = appendEvent(
-      session,
-      createPilotHitEvent(
-        session.id,
-        session.events.length,
-        session.currentState.turn,
-        session.currentState.phase,
-        'p',
-        5,
-        5,
-        'heat',
-        true,
-        true,
-      ),
+    const { added, unit } = resolve(
+      owesCheck(wounded(battle(), 5, true)),
+      LAST_WOUND,
     );
-    // Five wounds make both checks harder; ones fail either way.
-    const { added, unit } = resolve(owesCheck(wounded), [
-      ...FALLS,
-      ...TORSO,
-      ...[1, 1],
-    ]);
     expect(unit).toMatchObject({ destroyed: true, pilotWounds: 6 });
     expect(payloadsOf(added, Event.UnitDestroyed)).toMatchObject([
       { unitId: 'p', cause: 'pilot_death' },
@@ -521,6 +516,8 @@ describe('the simulation runner', () => {
       ],
     ],
     ['out cold', knockedOut(battle()), undefined, OUT_COLD],
+    ['killed', wounded(battle(), 5, true), undefined, LAST_WOUND],
+    ['out cold and killed', wounded(battle(), 5, false), undefined, OUT_COLD],
   ])(
     'drops a unit with its pilot %s exactly as the session does with the same dice',
     (_pilot, standing, drop, dice) => {
@@ -542,6 +539,13 @@ describe('the simulation runner', () => {
         log(session.added),
       );
       expect(state.units.p).toEqual(session.unit);
+      const { pilotWounds } = before.currentState.units.p;
+      expect(state.units.p.pilotWounds).toBe(pilotWounds + 1);
+      expect(
+        payloadsOf<IUnitDestroyedPayload>(events, Event.UnitDestroyed).map(
+          ({ cause }) => cause,
+        ),
+      ).toEqual(pilotWounds === 5 ? ['pilot_death'] : []);
     },
   );
 });

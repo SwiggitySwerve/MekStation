@@ -81,10 +81,7 @@ export function runHeatPhase(options: {
       accounting,
     });
 
-    let heatPhaseUnit = wakePilotIfConsciousnessReturns({
-      unit: accounting.unitAfterHeatAccounting,
-      emission,
-    });
+    let heatPhaseUnit = accounting.unitAfterHeatAccounting;
     const action = getHeatStartupShutdownAction(
       heatPhaseUnit,
       accounting.newHeat,
@@ -151,7 +148,12 @@ export function runHeatPhase(options: {
     currentState = commitHeatPhaseUnit({
       state: currentState,
       unitId,
-      unit: criticalResult.unit,
+      // A pilot comes to after the heat of the turn is settled.
+      unit: wakePilotIfConsciousnessReturns({
+        unit: criticalResult.unit,
+        turn: currentState.turn,
+        emission,
+      }),
       heat: accounting.newHeat,
       shutdown: shutdownResult.shutdown,
       criticalEvents: criticalResult.criticalEvents,

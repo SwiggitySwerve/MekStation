@@ -7,14 +7,11 @@ import { isDeepStrictEqual } from 'node:util';
 
 import type { IGunSizing } from '@/components/gameplay/miniatureAssets/weaponSize';
 
-import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
-import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import {
   merge,
   surfaceDigest,
 } from '@/components/gameplay/miniatureAssets/surfaces';
 import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   ChassisSource,
   hardpointTableErrors,
@@ -30,6 +27,11 @@ import type { IHeldTool, IHeldToolInput } from './heldTool';
 import type { GalleryTable } from './refine';
 import type { rosterStatus } from './rosters';
 
+import {
+  assembleCustomMount,
+  seatHardware,
+  segmentBodySurfaces,
+} from '../meshMemory';
 import { galleryCutPlan } from './cuts';
 import { donorGaps, type IFittingGate } from './fittingIssues';
 import { attachTools, heldAssembly } from './heldAssembly';

@@ -31,6 +31,7 @@ import {
 } from './attackLegality';
 export { resolveLiveWeaponLegalityRoster } from './criticalWeaponIdentity';
 import { workingMachineGunArray } from './machineGunArrays';
+import { loadedWeapon } from './mmlRounds';
 import { isMissileWeapon } from './specialWeaponMechanics/missileMechanics';
 import { effectiveWeaponLocation } from './weaponMountArcProfile';
 
@@ -102,10 +103,15 @@ export function buildWeaponAttack(
     );
     return null;
   }
-  const wData = workingMachineGunArray(
-    mount,
-    unitWeapons,
-    options?.attackerUnit,
+  const mode = resolveWeaponFireMode(
+    mount.id,
+    weaponModesByWeaponId?.[mount.id],
+    mount.name,
+  );
+  const wData = loadedWeapon(
+    workingMachineGunArray(mount, unitWeapons, options?.attackerUnit),
+    mode,
+    options?.attackerUnit?.ammoState,
   );
   const guidance = wData.hasArtemisIV
     ? 'artemis-iv'
@@ -118,11 +124,7 @@ export function buildWeaponAttack(
     weaponId: wData.id,
     ...(guidance ? { guidance } : {}),
     weaponName: wData.name,
-    mode: resolveWeaponFireMode(
-      wData.id,
-      weaponModesByWeaponId?.[wData.id],
-      wData.name,
-    ),
+    mode,
     mountingArc: wData.mountingArc,
     mountingArcs: wData.mountingArcs,
     location: effectiveWeaponLocation(options?.attackerUnit, wData),

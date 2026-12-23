@@ -422,7 +422,12 @@ describe('Lock In turns: a tripod pays only the first of consecutive turns (Turn
         capability: { walkMP: 8, runMP: 12, jumpMP: 0 },
       });
 
-      expect(result).toMatchObject({ valid: true, mpCost: 4 });
+      // The leg also leaves 1 MP, so the move is priced but refused.
+      expect(result).toMatchObject({
+        valid: false,
+        reason: 'InsufficientMP',
+        mpCost: 4,
+      });
     },
   );
 

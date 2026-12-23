@@ -15,6 +15,7 @@ import type {
 import { groupBounds, merge } from '../miniatureAssets/surfaces';
 import { MechPartMaterial } from '../tabletop/mechKitParts';
 import { edgeSplits, pointKey, type SplitEdge } from './clipEdgeSplits';
+import { PointWeld } from './pointWeld';
 
 export interface IPlaneSplit {
   readonly caps?: WeakSet<IMiniatureSurface>;
@@ -62,16 +63,16 @@ function invertWall(surface: IMiniatureSurface): IMiniatureSurface {
 
 function sharesVertex(a: IMiniatureSurface, b: IMiniatureSurface): boolean {
   const [small, large] = a.indices.length <= b.indices.length ? [a, b] : [b, a];
-  const key = (p: Float32Array, i: number) =>
-    pointKey(p[3 * i], p[3 * i + 1], p[3 * i + 2]);
-  const xs = new Set<number>(),
-    keys = new Set<string>();
-  for (const i of small.indices) {
-    xs.add(small.positions[3 * i]);
-    keys.add(key(small.positions, i));
-  }
+  const weld = new PointWeld(small.positions.length / 3);
+  const add = (p: Float32Array, i: number) =>
+    weld.add(p[3 * i], p[3 * i + 1], p[3 * i + 2]);
+  for (const i of small.indices) add(small.positions, i);
+  // From here on, ids go to points that only the large surface has.
+  const known = weld.size;
+  const xs = new Set<number>();
+  for (const i of small.indices) xs.add(small.positions[3 * i]);
   return large.indices.some(
-    (i) => xs.has(large.positions[3 * i]) && keys.has(key(large.positions, i)),
+    (i) => xs.has(large.positions[3 * i]) && add(large.positions, i) < known,
   );
 }
 

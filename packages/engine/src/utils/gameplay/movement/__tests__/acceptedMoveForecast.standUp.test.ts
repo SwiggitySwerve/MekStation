@@ -30,6 +30,7 @@ import {
   type StandUpMode,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/componentDamage';
 import {
   advancePhase,
   createGameSession,
@@ -218,7 +219,7 @@ describe('forecastAcceptedMove: voluntary stand-up from prone', () => {
   it('does not promise terrain checks or a numeric roll when standing is impossible', () => {
     const base = sessionAtMovement({
       prone: true,
-      destroyedLocations: ['left_leg', 'left_arm', 'right_arm'],
+      componentDamage: { ...DEFAULT_COMPONENT_DAMAGE, gyroHits: 2 },
     });
     const { position, facing } = base.currentState.units.m1;
     const grid = makeGrid({

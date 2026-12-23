@@ -54,7 +54,6 @@ export {
   type ISemiGuidedTagToHitContext,
 } from './semiGuidedTagModifiers';
 export {
-  buildWeaponAttackActuatorDamage,
   combineAttackModifiers,
   buildWeaponAttackAttackerToHitState,
   buildWeaponAttackTargetToHitState,

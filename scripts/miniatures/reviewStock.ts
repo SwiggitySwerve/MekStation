@@ -8,7 +8,6 @@ import { isDeepStrictEqual } from 'node:util';
 import type { IMiniatureAsset } from '@/components/gameplay/miniatureAssets/pack';
 import type { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
-import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import {
   stockModel,
   armMountTrial,
@@ -22,7 +21,6 @@ import {
   LEVELS,
   type MountLevel,
 } from '@/components/gameplay/miniatureAssets/weaponGeometry';
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   omittedSectionsForLocations,
   sectionSubtree,
@@ -48,6 +46,7 @@ import { detailComparison } from './gallery/registration';
 import { prepareScorpion10M, SCORPION_10M } from './gallery/scorpion10M';
 import { createGalleryVerifier } from './gallery/verify';
 import { renderGalleryViews } from './gallery/views';
+import { assembleCustomMount, segmentBodySurfaces } from './meshMemory';
 import { checkedGalleryUnit } from './mounts/hardpoints';
 import { movedLines } from './weaponSizeCheck';
 

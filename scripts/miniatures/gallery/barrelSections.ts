@@ -40,23 +40,29 @@ export function section(
     x1 = -Infinity,
     z0 = Infinity,
     z1 = -Infinity;
+  const { max, min } = Math;
   const p = new Vector3();
-  for (const face of faces)
+  for (const face of faces) {
+    const u = normal.dot(face[0]) - depth,
+      v = normal.dot(face[1]) - depth,
+      w = normal.dot(face[2]) - depth;
+    if (u > 0 === v > 0 && v > 0 === w > 0) continue;
     for (let j = 0; j < 3; j++) {
       const a = face[j],
         b = face[(j + 1) % 3],
-        da = normal.dot(a) - depth,
-        db = normal.dot(b) - depth;
+        da = j === 0 ? u : j === 1 ? v : w,
+        db = j === 0 ? v : j === 1 ? w : u;
       if (da > 0 === db > 0) continue;
       p.lerpVectors(a, b, da / (da - db));
       const x = p.dot(right),
         z = p.dot(up);
       contour?.push([x, z]);
-      x0 = Math.min(x0, x);
-      x1 = Math.max(x1, x);
-      z0 = Math.min(z0, z);
-      z1 = Math.max(z1, z);
+      x0 = min(x0, x);
+      x1 = max(x1, x);
+      z0 = min(z0, z);
+      z1 = max(z1, z);
     }
+  }
   if (x1 > x0 && z1 > z0)
     return {
       x: (x0 + x1) / 2,

@@ -425,7 +425,11 @@ export interface IUnitGameState {
   readonly pilotSpas?: readonly string[];
   /** Represented construction gyro type copied from the session unit binding. */
   readonly gyroType?: string;
-  /** Set only for the cockpits that change a piloting roll (`cockpitPilotingModifiers`). */
+  /**
+   * Set only for the cockpits that change a piloting roll
+   * (`cockpitPilotingModifiers`); the torso-mounted one also changes what
+   * sensor hits do (`sensorDamage`).
+   */
   readonly cockpitType?: string;
   /** Total heat sinks on unit (default: 10 if omitted by legacy fixtures). */
   readonly heatSinks?: number;
@@ -438,6 +442,8 @@ export interface IUnitGameState {
    * never faster (MegaMek 48fcb2f64 Mek.java:1591-1612).
    */
   readonly hasIndustrialTSM?: boolean;
+  /** An IndustrialMech, whose sensors fail at the first hit. */
+  readonly hasIndustrialStructure?: boolean;
   /** MASC installed; activation is explicit per combat state/intent. */
   readonly hasMASC?: boolean;
   /** Supercharger installed; activation is explicit per combat state/intent. */

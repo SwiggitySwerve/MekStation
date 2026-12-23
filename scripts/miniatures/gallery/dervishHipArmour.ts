@@ -34,12 +34,12 @@ import {
   groupBounds,
   merge,
 } from '@/components/gameplay/miniatureAssets/surfaces';
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { pointKey } from '@/components/gameplay/miniatureHierarchy/bodySegmentationClip';
 import { SectionCutMode } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 
+import { segmentBodySurfaces } from '../meshMemory';
 import { BODY_SIDES, sideOf } from './bodySides';
 import { handOver, type MeasuredLegs } from './hipTops';
 import { clipToHalfPlane } from './launcherClearance';

@@ -16,8 +16,8 @@ import { decodeMiniature } from '@/components/gameplay/miniatureAssets/decode';
 import type { ILoadedSource } from './source';
 
 import { prepareSculpture, type IModelTreatment } from '../convert';
+import { hash } from '../digest';
 import { encodeMiniature } from '../encode';
-import { hash } from '../preview';
 import { sculptPrimitives } from './carriers';
 import {
   bodyPreparation,

@@ -7,7 +7,6 @@ import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/fo
 import type { ILegChain } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 
 import { groupBounds } from '@/components/gameplay/miniatureAssets/surfaces';
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { inBounds } from '@/components/gameplay/miniatureHierarchy/bodySegmentationClip';
 import {
   SectionCutMode as Mode,
@@ -16,6 +15,7 @@ import {
 } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 
+import { segmentBodySurfaces } from '../meshMemory';
 import { crosses } from '../mounts/checks';
 import { retainsStump } from './cutsNested';
 import { selectsExactly } from './cutsShell';

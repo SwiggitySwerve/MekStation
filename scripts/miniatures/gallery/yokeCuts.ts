@@ -5,7 +5,6 @@
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   SectionCutMode,
   type ISectionCut,
@@ -18,6 +17,7 @@ import { sectionSubtree } from '@/components/gameplay/miniatureHierarchy/section
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
+import { segmentBodySurfaces } from '../meshMemory';
 import { selectedShells } from './cutsShell';
 import { touchingShells } from './repairArm';
 import { stripMesh, type IStripMesh } from './stripMesh';

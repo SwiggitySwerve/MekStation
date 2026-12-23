@@ -3,7 +3,6 @@
  * tapered base or have a paint seam across one of the three shafts.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
 import {
   SectionCutMode,
@@ -20,6 +19,7 @@ import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 import type { rosterStatus } from './rosters';
 import type { IGalleryGeometry, IRemoval, IStripResult } from './types';
 
+import { segmentBodySurfaces } from '../meshMemory';
 import { barrelAxis, type IBarrelAxis } from './barrelAxis';
 import { pairedBarrel } from './barrels';
 import { pairedRemovals } from './registration';

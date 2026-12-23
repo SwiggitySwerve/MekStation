@@ -6,7 +6,6 @@
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { inBounds } from '@/components/gameplay/miniatureHierarchy/bodySegmentationClip';
 import {
   SectionCutMode as Mode,
@@ -20,6 +19,7 @@ import {
 
 import type { IStripMesh } from './stripMesh';
 
+import { segmentBodySurfaces } from '../meshMemory';
 import { armNeighbors, supportedShoulder } from './armLinks';
 import { independentLegs } from './cutsGunHousing';
 import { retainsStump } from './cutsNested';

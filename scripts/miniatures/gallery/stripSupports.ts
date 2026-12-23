@@ -39,19 +39,19 @@ export function boxesMeet(a: Box, b: Box): boolean {
   return a.lo.every((v, i) => v <= b.hi[i] && a.hi[i] >= b.lo[i]);
 }
 
+/** Many passes ask the same welded mesh which shells touch. */
+const contacts = new WeakMap<IStripMesh, Map<number, readonly number[]>>();
+
 /** Check only the neighborhood of a proposed whole-shell removal. A loose
  * ornament already disconnected in the print cannot invalidate a safe edit.
  * Partial trims and caps are checked separately against their cut contours. */
 export class ShellContacts {
-  private readonly contacts = new Map<number, number[]>();
-  private readonly trees = new Map<number, ReturnType<typeof shellTree>>();
+  private readonly contacts: Map<number, readonly number[]>;
 
-  constructor(protected readonly mesh: IStripMesh) {}
-
-  protected tree(id: number) {
-    let tree = this.trees.get(id);
-    if (!tree) this.trees.set(id, (tree = shellTree(this.mesh, id)));
-    return tree;
+  constructor(protected readonly mesh: IStripMesh) {
+    let known = contacts.get(mesh);
+    if (!known) contacts.set(mesh, (known = new Map()));
+    this.contacts = known;
   }
 
   neighbors(id: number): readonly number[] {
@@ -63,7 +63,7 @@ export class ShellContacts {
       if (
         other.id !== id &&
         boxesMeet(other, part) &&
-        crosses(this.tree(id), this.tree(other.id))
+        crosses(shellTree(this.mesh, id), shellTree(this.mesh, other.id))
       )
         result.push(other.id);
     }
@@ -86,7 +86,7 @@ export class StripSupports extends ShellContacts {
       hit = new Vector3();
     const first = this.mesh.indices[3 * a.triangles[0]];
     ray.origin.fromArray(this.mesh.positions, 3 * first);
-    const tree = this.tree(outer);
+    const tree = shellTree(this.mesh, outer);
     const cast = (v: Vector3) => {
       ray.direction.copy(v);
       return crossings(tree, ray, hit);

@@ -4,7 +4,6 @@
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { parseStyle } from '@/components/gameplay/miniatureAssets/weapons';
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import { SectionCutMode as Mode } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import {
   SectionId as S,
@@ -17,6 +16,7 @@ import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 import type { rosterStatus } from './rosters';
 import type { IGalleryGeometry, IStripResult } from './types';
 
+import { segmentBodySurfaces } from '../meshMemory';
 import { pairedBarrel } from './barrels';
 import { galleryCutPlan } from './cuts';
 import { selectsExactly } from './cutsShell';

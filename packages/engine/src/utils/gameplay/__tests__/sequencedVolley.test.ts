@@ -6,8 +6,10 @@ import {
   MovementType,
   RangeBracket,
   WeaponCategory,
+  type IGameEvent,
   type IGameUnit,
   type IGameSession,
+  type IPilotHitPayload,
   type IWeaponAttack,
 } from '@/types/gameplay';
 /**
@@ -202,23 +204,40 @@ it.each(['lock', 'eject'])(
 
     const fired = resolveAllAttacks(locked, () => createDiceRoll(6, 6));
     expect(fired.currentState.units.o).toMatchObject({
-      pilotConscious: true,
+      pilotConscious: false,
       pilotWounds: 2,
       destroyed: false,
     });
-    const recovered = hydrateGameSessionFromEvents(
-      fired.id,
-      JSON.parse(JSON.stringify(fired.events)),
-    );
+    const saved: IGameEvent[] = JSON.parse(JSON.stringify(fired.events));
+    const recovered = hydrateGameSessionFromEvents(fired.id, saved);
     expect(recovered.currentState).toEqual(fired.currentState);
-    for (const session of [fired, recovered]) {
+    // Battles recorded before 2026-12-23 let the hit itself wake the pilot.
+    const woken = hydrateGameSessionFromEvents(
+      fired.id,
+      saved.map((event) =>
+        event.type === Event.PilotHit && event.phase === Phase.WeaponAttack
+          ? {
+              ...event,
+              payload: {
+                ...event.payload,
+                consciousnessCheckRequired: true,
+                consciousnessCheckPassed: true,
+              } as IPilotHitPayload,
+            }
+          : event,
+      ),
+    );
+    expect(woken.currentState.units.o.pilotConscious).toBe(true);
+    for (const session of [fired, recovered, woken]) {
       expect(getPhaseActivationOrder(session)).toEqual(committedOrder);
       expect(getActivePhaseUnitId(session)).toBeNull();
       expect(canAdvancePhase(session)).toBe(true);
       expect(() => lockAttack(session, 'o')).toThrow('Only the active unit');
       const melee = advancePhase(session);
       expect(melee.currentState.phase).toBe(Phase.PhysicalAttack);
-      expect(getPhaseActivationOrder(melee)).toContain('o');
+      expect(getPhaseActivationOrder(melee).includes('o')).toBe(
+        session === woken,
+      );
     }
   },
 );

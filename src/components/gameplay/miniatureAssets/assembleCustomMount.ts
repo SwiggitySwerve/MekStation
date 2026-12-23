@@ -379,6 +379,7 @@ function atLevel(seat: ISeatHardpoint, level: MountLevel): ISeatHardpoint {
 export function assembleCustomMount(
   input: ICustomMountInput,
   resolveHardware: typeof seatHardware = seatHardware,
+  segment: typeof segmentBodySurfaces = segmentBodySurfaces,
 ): ICustomMountResult {
   const omitted = input.omittedSections ?? [];
   const omittedSet = new Set<SectionId>(omitted);
@@ -387,7 +388,7 @@ export function assembleCustomMount(
 
   // Segment bare body surfaces first when omittedSections is non-empty.
   // When empty, segmentBodySurfaces returns input.bodySurfaces by exact reference.
-  const { surfaces: bodyAfterCut } = segmentBodySurfaces(
+  const { surfaces: bodyAfterCut } = segment(
     input.bodySurfaces,
     omitted,
     input.table.sectionCuts,

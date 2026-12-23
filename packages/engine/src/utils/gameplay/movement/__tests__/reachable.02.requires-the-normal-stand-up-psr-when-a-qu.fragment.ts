@@ -143,14 +143,14 @@ it('blocks prone ground projection when destroyed leg plus both arms makes stand
   );
 
   expect(projected).toMatchObject({
-    mpCost: 2,
+    mpCost: 1,
     reachable: false,
     movementType: MovementType.Walk,
     movementInvalidReason: 'InvalidDestination',
     movementInvalidDetails:
       'Cannot stand with a destroyed leg and both arms destroyed',
     standUpRequired: true,
-    standUpCost: 2,
+    standUpCost: 1,
     standUpPsrRequired: true,
     standUpPsrImpossibleReason:
       'Cannot stand with a destroyed leg and both arms destroyed',

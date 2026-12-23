@@ -6,7 +6,6 @@
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   SectionCutMode as Mode,
   type ISectionCut,
@@ -25,6 +24,7 @@ import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import type { IStripMesh } from './stripMesh';
 import type { IRemoval } from './types';
 
+import { segmentBodySurfaces } from '../meshMemory';
 import { retryOpenCut } from './cutsSeams';
 import { uprightSlices } from './shoulderContacts';
 import { galleryBounds, stripMesh } from './stripMesh';

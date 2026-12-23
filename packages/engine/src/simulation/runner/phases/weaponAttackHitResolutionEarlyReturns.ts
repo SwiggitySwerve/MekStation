@@ -6,6 +6,10 @@ import {
   IHexGrid,
   type CombatLocation,
 } from '@/types/gameplay';
+import {
+  isPlasmaCannon,
+  tracksHeat,
+} from '@/utils/gameplay/damage/plasmaCannon';
 import { isLegLocation } from '@/utils/gameplay/hitLocation';
 import { resolveLowProfileGlancingHit } from '@/utils/gameplay/quirkModifiers';
 
@@ -29,10 +33,7 @@ import {
   consumeWeaponAmmo,
   emitCoveredLegMiss,
 } from './weaponAttackHitResolution.helpers';
-import {
-  applyPlasmaCannonTargetHeat,
-  isPlasmaCannonWeapon,
-} from './weaponAttackPlasmaCannon';
+import { applyPlasmaCannonTargetHeat } from './weaponAttackPlasmaCannon';
 
 type WeaponHitFiringArc = 'front' | 'left' | 'right' | 'rear';
 
@@ -363,7 +364,13 @@ function emitMarkerHit(
 function resolvePlasmaCannonHit(
   options: IResolveWeaponHitEarlyOptions,
 ): IGameState | undefined {
-  if (!isPlasmaCannonWeapon(options.weapon)) return undefined;
+  const { currentState: board, targetId, weapon } = options;
+  if (
+    !isPlasmaCannon(weapon.id, weapon.name) ||
+    !tracksHeat(board.units[targetId])
+  ) {
+    return undefined;
+  }
 
   const currentState = applyPlasmaCannonTargetHeat({
     currentState: options.currentState,

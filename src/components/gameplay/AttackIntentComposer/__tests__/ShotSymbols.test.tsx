@@ -87,6 +87,7 @@ const ranged = [
   'Target Terrain',
   'Targeting Computer',
   'VDNI',
+  'Weapon Accuracy',
   'Weapon Specialist',
   'Wind (Missiles)',
 ];

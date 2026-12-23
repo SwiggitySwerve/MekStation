@@ -20,7 +20,10 @@ import {
   launcherPivot,
   weaponLayout,
 } from '../miniatureHierarchy/weaponLayouts';
-import { MechPartMaterial as M } from '../tabletop/mechKitParts';
+import {
+  type MechPartGroup,
+  MechPartMaterial as M,
+} from '../tabletop/mechKitParts';
 import { coverPlateSurface } from './coverPlate';
 import {
   joinedPlate,
@@ -54,13 +57,45 @@ interface ISeatHardware {
   readonly slotFrames?: readonly IFrame[];
 }
 
+/** What a gun looks like before it stands anywhere. */
+interface IGunDrawing {
+  readonly level: MountLevel;
+  readonly group: MechPartGroup;
+  readonly style: ModuleStyle;
+  readonly across: number;
+  readonly along: number;
+  readonly recessedNozzle?: boolean;
+}
+
+/** The module in its own frame, at the given width and length. */
+export const drawGun = ({
+  level,
+  group,
+  style,
+  across,
+  along,
+  recessedNozzle,
+}: IGunDrawing): IMiniatureSurface[] =>
+  surfaces(
+    sculpt(level, (f) =>
+      sculptModule(
+        f.map('size', ([x, y, z]) => [x * across, y * along, z * across]),
+        style,
+        recessedNozzle ? { recessedNozzle } : undefined,
+      ),
+    ),
+    group,
+  );
+
+/** Offline tools can pass their own `drawing`, to keep guns they repeat. */
 export function seatHardware(
   seat: ISeatHardpoint,
   styles: readonly ModuleStyle[],
   level: MountLevel,
   sizing: IGunSizing,
+  drawing: typeof drawGun = drawGun,
 ): ISeatHardware {
-  const built = arrangeSeat(seat, styles, level, sizing);
+  const built = arrangeSeat(seat, styles, level, sizing, drawing);
   if (styles.length !== 1) return built;
   const added: IMiniatureSurface[] = [];
   const plate = coverPlateSurface(seat, styles[0], sizing);
@@ -94,6 +129,7 @@ function arrangeSeat(
   styles: readonly ModuleStyle[],
   level: MountLevel,
   sizing: IGunSizing,
+  drawing: typeof drawGun,
 ): ISeatHardware {
   const layout = weaponLayout(seat.weaponLayouts, styles);
   // The artist's muzzle plane, in body coordinates, for a gun alone here.
@@ -114,12 +150,12 @@ function arrangeSeat(
     // A box launcher lies flush on the sloped armor. Rotate about the
     // contact, not the buried heel. Guns and shared plates stay level.
     offset = launcherPivot(seat.launcherGrade, HEEL_INSET);
-  } else return buildSeat(seat, styles, level, sizing, muzzle, layout);
+  } else return buildSeat(seat, styles, level, sizing, drawing, muzzle, layout);
 
   const rest = composeFrames(seat.anchor.rest, offset);
   const moved = { ...seat, anchor: { ...seat.anchor, rest } };
   return {
-    ...buildSeat(moved, styles, level, sizing, muzzle),
+    ...buildSeat(moved, styles, level, sizing, drawing, muzzle),
     slotFrames: [rest],
   };
 }
@@ -129,6 +165,7 @@ function buildSeat(
   styles: readonly ModuleStyle[],
   level: MountLevel,
   sizing: IGunSizing,
+  drawing: typeof drawGun,
   muzzle?: FrameVec3,
   layout?: IWeaponLayout,
 ): ISeatHardware {
@@ -149,17 +186,11 @@ function buildSeat(
     front?: number,
   ) => {
     const { across, along } = gunFactors(style, sizing);
-    const draw = (long: number) =>
-      build((f) =>
-        sculptModule(
-          f.map('size', ([x, y, z]) => [x * across, y * long, z * across]),
-          style,
-          recessedNozzle ? { recessedNozzle } : undefined,
-        ),
-      );
-    const mesh = draw(along);
+    const look = { level, group: seat.group, style, across, recessedNozzle };
+    const mesh = drawing({ ...look, along });
     if (front === undefined || front <= 0) return mesh;
-    return draw((along * front) / groupBounds(mesh, seat.group).hi[1]);
+    const reach = groupBounds(mesh, seat.group).hi[1];
+    return drawing({ ...look, along: (along * front) / reach });
   };
   /** How far the artist's muzzle is in front of a point of a frame. */
   const front = (frame: IFrame, at: FrameVec3 = [0, 0, 0]) => {

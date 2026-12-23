@@ -46,8 +46,11 @@ export function rotation(frame: Pick<IFrame, 'forward' | 'up'>): FrameMatrix {
 export function determinant([a, b, c]: FrameMatrix): number {
   return dot(a, cross(b, c));
 }
-const times = (m: FrameMatrix, p: FrameVec3): FrameVec3 =>
-  added(added(scaled(m[0], p[0]), scaled(m[1], p[1])), scaled(m[2], p[2]));
+const times = ([a, b, c]: FrameMatrix, [x, y, z]: FrameVec3): FrameVec3 => [
+  a[0] * x + b[0] * y + c[0] * z,
+  a[1] * x + b[1] * y + c[1] * z,
+  a[2] * x + b[2] * y + c[2] * z,
+];
 
 export function frameErrors(frame: IFrame): string[] {
   const errors: string[] = [];
@@ -73,6 +76,34 @@ export function applyFrame(frame: IFrame, p: FrameVec3): FrameVec3 {
 /** Rotate a direction, without translation or scale. */
 export function rotateDirection(frame: IFrame, n: FrameVec3): FrameVec3 {
   return times(rotation(frame), n);
+}
+
+/** `applyFrame` for a packed list of points, or `rotateDirection` for a list
+ * of directions. The sums run in the same order, so every bit agrees. */
+export function applyFrameToAll(
+  frame: IFrame,
+  source: ArrayLike<number>,
+  kind: 'points' | 'directions',
+): Float32Array {
+  const [[ax, ay, az], [bx, by, bz], [cx, cy, cz]] = rotation(frame);
+  const {
+    origin: [ox, oy, oz],
+    scale,
+  } = frame;
+  const out = new Float32Array(source.length);
+  const directions = kind === 'directions';
+  for (let i = 0; i < out.length; i += 3) {
+    const x = source[i],
+      y = source[i + 1],
+      z = source[i + 2];
+    const px = ax * x + bx * y + cx * z,
+      py = ay * x + by * y + cy * z,
+      pz = az * x + bz * y + cz * z;
+    out[i] = directions ? px : ox + px * scale;
+    out[i + 1] = directions ? py : oy + py * scale;
+    out[i + 2] = directions ? pz : oz + pz * scale;
+  }
+  return out;
 }
 
 export const IDENTITY_FRAME: IFrame = {

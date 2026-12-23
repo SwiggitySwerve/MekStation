@@ -167,5 +167,7 @@ export function tryAdaptAerospaceUnit(
     walkMP: safeThrust,
     runMP: maxThrust,
     jumpMP: 0,
+    // Entity.java:3997-4055 (MegaMek 48fcb2f64a1b): only 'Mechs heat by moving.
+    movementHeatProfile: 'none',
   };
 }

@@ -5,7 +5,6 @@
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 
-import { segmentBodySurfaces } from '@/components/gameplay/miniatureHierarchy/bodySegmentation';
 import {
   SectionCutMode as Mode,
   type ISectionCut,
@@ -16,6 +15,7 @@ import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 import type { IFragmentRepair } from './repairFragments';
 import type { IFragment } from './verifyFragments';
 
+import { segmentBodySurfaces } from '../meshMemory';
 import { armNeighbors, supportedShoulder } from './armLinks';
 import { angledPlane } from './cutsReach';
 import { selectsExactly } from './cutsShell';
