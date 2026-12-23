@@ -70,6 +70,7 @@ export function ArmorDiagramQuickSettings({
       return () =>
         document.removeEventListener('mousedown', handleClickOutside);
     }
+    return undefined;
   }, [isOpen]);
 
   useEffect(() => {
@@ -83,6 +84,7 @@ export function ArmorDiagramQuickSettings({
       document.addEventListener('keydown', handleEscape);
       return () => document.removeEventListener('keydown', handleEscape);
     }
+    return undefined;
   }, [isOpen]);
 
   const handleSelect = (variant: ArmorDiagramVariant) => {

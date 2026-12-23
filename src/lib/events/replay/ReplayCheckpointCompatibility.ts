@@ -34,7 +34,7 @@ export type ReplayCheckpointErrorCode =
   | 'state-digest-mismatch';
 
 export class ReplayCheckpointError extends Error {
-  public readonly name = 'ReplayCheckpointError';
+  public override readonly name = 'ReplayCheckpointError';
   public constructor(
     public readonly code: ReplayCheckpointErrorCode,
     message: string,

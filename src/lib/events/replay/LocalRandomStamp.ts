@@ -11,7 +11,7 @@ export const LOCAL_RANDOM_STAMP_KEYS = [
 ] as const;
 
 export class LocalBattleRandomError extends Error {
-  readonly name = 'LocalBattleRandomError';
+  override readonly name = 'LocalBattleRandomError';
 }
 
 export interface ILocalRandomStamp {

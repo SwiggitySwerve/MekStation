@@ -1,0 +1,13 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node", "jest"]
+  },
+  "include": [
+    "**/__tests__/**/*.ts",
+    "**/*.test.ts",
+    "../src/types/svg-pathdata.d.ts",
+    "../e2e/types/window.d.ts"
+  ],
+  "exclude": ["node_modules", "miniatures/**"]
+}

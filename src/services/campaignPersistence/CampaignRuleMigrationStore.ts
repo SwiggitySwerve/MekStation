@@ -79,6 +79,7 @@ export function campaignRuleNotice(
   if (!selection) return decision.comparison;
   if (decision.comparison === 'equivalent' && selection.revision === 1)
     return 'equivalent' as const;
+  return undefined;
 }
 
 export function completeCampaignRuleDecision(

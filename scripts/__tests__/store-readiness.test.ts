@@ -1,5 +1,8 @@
 import type { Page } from '@playwright/test';
 
+// Declares window.__ZUSTAND_STORES__ for this file and the helper under test.
+import type {} from '../../e2e/types/window';
+
 import {
   getStoreState,
   isStoreExposed,

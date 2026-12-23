@@ -41,7 +41,7 @@ export type CampaignGrantErrorCode =
   | 'unknown-grant';
 
 export class CampaignGrantError extends Error {
-  public readonly name = 'CampaignGrantError';
+  public override readonly name = 'CampaignGrantError';
   /**
    * Typed store refusal. Codes stay closed so callers can branch
    * without parsing messages.
