@@ -11,6 +11,7 @@ import { CampaignAvailabilityFooter } from '@/components/campaign/CampaignAvaila
 import { CampaignNavigation } from '@/components/campaign/CampaignNavigation';
 import { PageLayout, Card, EmptyState, Badge } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import {
   getLoadedCampaign,
   renderPendingCampaignPage,
@@ -154,7 +155,7 @@ export function MissionCard({
             <div>
               <p className="text-text-theme-secondary">Start Date</p>
               <p className="text-text-theme-primary">
-                {new Date(contract.startDate).toLocaleDateString()}
+                {formatCampaignDate(new Date(contract.startDate))}
               </p>
             </div>
           )}
@@ -162,7 +163,7 @@ export function MissionCard({
             <div>
               <p className="text-text-theme-secondary">End Date</p>
               <p className="text-text-theme-primary">
-                {new Date(contract.endDate).toLocaleDateString()}
+                {formatCampaignDate(new Date(contract.endDate))}
               </p>
             </div>
           )}

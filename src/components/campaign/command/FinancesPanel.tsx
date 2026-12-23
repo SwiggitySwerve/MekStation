@@ -20,6 +20,7 @@ import type { ICampaignLoan } from '@/types/campaign/CampaignLoan';
 import type { Transaction } from '@/types/campaign/Transaction';
 
 import { Badge, Card } from '@/components/ui';
+import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { computeDailyRepayment } from '@/types/campaign/CampaignLoan';
 import { Money } from '@/types/campaign/Money';
 
@@ -114,7 +115,7 @@ function Ledger({ transactions }: LedgerProps): React.ReactElement {
               {tx.description}
             </p>
             <p className="text-text-theme-secondary mt-0.5 text-xs">
-              {new Date(tx.date).toLocaleDateString()} · {tx.type}
+              {formatCampaignDate(new Date(tx.date))} · {tx.type}
             </p>
           </div>
           <span className="text-text-theme-primary font-mono text-sm">
