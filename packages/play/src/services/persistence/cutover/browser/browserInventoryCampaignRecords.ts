@@ -8,7 +8,7 @@
  */
 
 import { parsePendingWrite } from '@/lib/campaign/persistence/campaignPendingWrite';
-import { CAMPAIGN_ROSTER_STORE_VERSION } from '@/stores/campaign/useCampaignRosterStore';
+import { CAMPAIGN_ROSTER_STORE_VERSION } from '@/services/persistence/browserStoreNames';
 import { parseRosterUnitSource } from '@/types/campaign/RosterUnitSource';
 import { isSavedDesignVersion } from '@/types/unit/UnitDefinition';
 import { hashState } from '@/utils/events/hashUtils';

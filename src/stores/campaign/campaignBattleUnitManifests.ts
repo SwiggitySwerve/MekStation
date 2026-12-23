@@ -5,12 +5,10 @@
  * maps its player units to roster units when the outcome is applied.
  */
 
-import type { BattleUnitManifest } from '@/types/campaign/BattleUnitManifest';
-
 import {
   completeLaunchManifest,
   prunePendingBattleUnitManifests,
-  type ILaunchPlayerUnit,
+  type ICampaignBattleUnitManifestRecord,
 } from '@/lib/campaign/battleUnitManifest';
 import { logger } from '@/utils/logger';
 
@@ -32,15 +30,7 @@ export function recordCampaignBattleUnitManifest({
   units,
   playerUnits,
   scenarioId,
-}: {
-  readonly campaignId: string | null | undefined;
-  readonly matchId: string;
-  /** The session builder's manifest (roster-linked units only). */
-  readonly units: BattleUnitManifest;
-  /** Every player session unit of the battle. */
-  readonly playerUnits: readonly ILaunchPlayerUnit[];
-  readonly scenarioId: string | null;
-}): boolean {
+}: ICampaignBattleUnitManifestRecord): boolean {
   // `useCampaignStore` is Zustand's lazy store accessor, not a React hook.
   // oxlint-disable-next-line react-hooks/rules-of-hooks
   const store = useCampaignStore();

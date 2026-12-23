@@ -34,7 +34,7 @@
 import type {
   AuthorityRecoveryBlockedReason,
   AuthorityRecoveryVerdict,
-} from '@/lib/events/checkpoints/AuthorityRecoveryPort';
+} from '@/lib/events/checkpoints/AuthorityRecovery';
 import type {
   IReplayAuthorityScope,
   IReplayQuarantineRecord,

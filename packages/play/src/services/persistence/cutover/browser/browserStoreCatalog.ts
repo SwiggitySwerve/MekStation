@@ -8,23 +8,23 @@
  * @spec openspec/specs/campaign-persistence/spec.md
  */
 
-import { getCustomizerDraftStorageKey } from '@/components/customizer/shared/customizerDraftStorage';
+import {
+  CAMPAIGN_STORE_PERSIST_NAME,
+  LIFECYCLE_SLOT_SUFFIX,
+} from '@/lib/campaign/persistence/lifecycleStorage';
 import {
   MATCH_LOG_DB_NAME,
   MATCH_LOG_DB_VERSION,
   MATCH_LOG_STORES,
 } from '@/lib/p2p/matchLogStorageSchema';
+import { CAMPAIGN_ROSTER_STORE_NAME } from '@/services/persistence/browserStoreNames';
+import { AWARD_STORE_PERSIST_NAME } from '@/services/persistence/browserStoreNames';
+import { getCustomizerDraftStorageKey } from '@/services/persistence/customizerDraftKeys';
 import {
   DB_NAME,
   DB_VERSION,
   STORES,
 } from '@/services/persistence/IndexedDBService';
-import { CAMPAIGN_ROSTER_STORE_NAME } from '@/stores/campaign/useCampaignRosterStore';
-import { AWARD_STORE_PERSIST_NAME } from '@/stores/useAwardStore';
-import {
-  CAMPAIGN_STORE_PERSIST_NAME,
-  LIFECYCLE_SLOT_SUFFIX,
-} from '@/stores/utils/lifecycleAwareStorage';
 import { QUICK_GAME_STORAGE_KEY } from '@/types/quickgame/QuickGameInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 

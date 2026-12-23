@@ -32,8 +32,8 @@ import type { EventHistoryArtifactKind } from '@/lib/events/journal/EventHistory
 import type {
   GmCombatRewindCommitRefusal,
   GmCombatRewindCommitResult,
-} from '@/lib/multiplayer/server/history/GmCombatRewindCommit';
-import type { GmCombatRewindPreviewResult } from '@/lib/multiplayer/server/history/GmCombatRewindPreview';
+} from '@/lib/multiplayer/server/history/GmCombatRewindResult';
+import type { GmCombatRewindPreviewResult } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 
 /**
  * A preview the surface could not get an answer to at all: the request

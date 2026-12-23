@@ -6,11 +6,10 @@
  * `simulation-reports/quick/<gameId>.jsonl` and append an
  * `IQuickReplayManifestEntry` to the central replay-index.json.
  *
- * Env-aware IO: this module is imported by a React component that runs
- * in the browser (and in Node test envs). Browser builds get a no-op
- * persistence layer for v1 — IndexedDB-backed implementation is a
- * follow-on PR. Node test envs go through the same `node:fs/promises`
- * + `appendManifestEntry` pipeline the swarm runner uses.
+ * Env-aware IO: only the replay-library API route and Node tests import
+ * this module. Both go through the same `node:fs/promises` +
+ * `appendManifestEntry` pipeline the swarm runner uses. Outside Node, and in
+ * tests that pass no `cwd`, nothing is written.
  *
  * Post-stamping `replaySource: ReplaySource.Quick` happens at the
  * boundary here (mirrors the SimulationRunner.run() pattern from PR 4):

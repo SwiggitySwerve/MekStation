@@ -4,12 +4,12 @@
  * @spec openspec/specs/campaign-authority/spec.md
  * @spec openspec/specs/campaign-combat-loop/spec.md
  */
-import type { ISoloBattleView } from '@/lib/campaign/battle/soloBattleView';
+import type { ISoloBattleView } from '@/lib/campaign/battle/soloBattleContract';
 import type {
   SoloCommand,
   SoloReply,
   SoloScreen,
-} from '@/pages-modules/api/soloCampaignCommands';
+} from '@/lib/campaign/battle/soloCommand';
 import type { SoloEnrollment } from '@/types/campaign/SoloEnrollment';
 import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';
 
@@ -19,10 +19,7 @@ import {
   type SoloSettlementReceipt,
 } from '@/types/campaign/SoloSettlement';
 
-export type {
-  SoloReply,
-  SoloScreen,
-} from '@/pages-modules/api/soloCampaignCommands';
+export type { SoloReply, SoloScreen } from '@/lib/campaign/battle/soloCommand';
 export type SoloChange = Exclude<SoloCommand, { kind: 'Begin' | 'Create' }>;
 
 export class SoloRequestError extends Error {

@@ -43,8 +43,8 @@ import type {
 
 import { applyCampaignEvent } from '@/lib/campaign/sync/applyCampaignEvent';
 import { freezeCampaignEvent } from '@/lib/campaign/sync/campaignEventScope';
+import { computeCampaignStateDigest } from '@/lib/campaign/sync/campaignStateDigest';
 import { CampaignProjectionDivergenceError } from '@/lib/campaign/sync/ICampaignEventStore';
-import { computeCampaignStateDigest } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import { ROOT_EVENT_BRANCH_ID } from '@/lib/events/journal/EventJournalContract';
 import { CampaignIntentIdentityConflictError } from '@/lib/multiplayer/server/campaignIntentIdentity';
 import { campaignStaleHeadRefusal } from '@/types/campaign/CampaignSync';

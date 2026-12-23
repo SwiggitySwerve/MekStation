@@ -24,10 +24,10 @@ import type { ICampaignEventStore } from '@/lib/campaign/sync/ICampaignEventStor
 import type { UnsequencedCampaignEvent } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 
+import { computeCampaignStateDigest } from '@/lib/campaign/sync/campaignStateDigest';
 import { InMemoryCampaignEventStore } from '@/lib/campaign/sync/InMemoryCampaignEventStore';
 import {
   appendCampaignCommandBatch,
-  computeCampaignStateDigest,
   JournalCampaignEventStore,
   type ICampaignJournalEnvelope,
 } from '@/lib/campaign/sync/JournalCampaignEventStore';

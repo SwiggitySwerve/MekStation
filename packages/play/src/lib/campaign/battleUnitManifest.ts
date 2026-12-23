@@ -232,6 +232,17 @@ export interface ILaunchPlayerUnit {
   readonly pilotRef?: string | null;
 }
 
+/** One battle's launch manifest, ready to be recorded on its campaign. */
+export interface ICampaignBattleUnitManifestRecord {
+  readonly campaignId: string | null | undefined;
+  readonly matchId: string;
+  /** The session builder's manifest (roster-linked units only). */
+  readonly units: BattleUnitManifest;
+  /** Every player session unit of the battle. */
+  readonly playerUnits: readonly ILaunchPlayerUnit[];
+  readonly scenarioId: string | null;
+}
+
 /**
  * Fill in a launch manifest at launch time (R4). Player units the session
  * builder had no roster link for (reused pre-upgrade encounters, cleared or

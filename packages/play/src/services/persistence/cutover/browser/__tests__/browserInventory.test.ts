@@ -3,11 +3,17 @@ import { deserialize, serialize } from 'node:v8';
 
 import type { ILegacyCombatStateQuarantineRecord } from '@/types/campaign/LegacyCombatStateMigration';
 
+import {
+  createLifecycleAwareStorage,
+  getOutdatedTabNotices,
+} from '@/lib/campaign/persistence/lifecycleStorage';
 import { MatchLogStorage } from '@/lib/p2p/matchLogStorage';
 import {
   MATCH_LOG_DB_NAME,
   MATCH_LOG_STORES,
 } from '@/lib/p2p/matchLogStorageSchema';
+import { CAMPAIGN_ROSTER_STORE_VERSION } from '@/services/persistence/browserStoreNames';
+import { AWARD_STORE_PERSIST_VERSION } from '@/services/persistence/browserStoreNames';
 import {
   getIndexedDBService,
   resetIndexedDBService,
@@ -18,12 +24,6 @@ import {
   getCustomUnitService,
   resetCustomUnitService,
 } from '@/services/units/CustomUnitService';
-import { CAMPAIGN_ROSTER_STORE_VERSION } from '@/stores/campaign/useCampaignRosterStore';
-import { AWARD_STORE_PERSIST_VERSION } from '@/stores/useAwardStore';
-import {
-  createLifecycleAwareStorage,
-  getOutdatedTabNotices,
-} from '@/stores/utils/lifecycleAwareStorage';
 import {
   GameSide,
   type IGameEvent,

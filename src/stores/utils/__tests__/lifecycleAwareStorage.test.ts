@@ -1,3 +1,10 @@
+import {
+  LIFECYCLE_SLOT_SUFFIX,
+  dismissOutdatedTabNotice,
+  getOutdatedTabNotices,
+  resetOutdatedTabNotices,
+} from '@/lib/campaign/persistence/lifecycleStorage';
+
 /**
  * S1b local-storage seam (matrix rows H, I and the outdated-tab rows).
  *
@@ -11,13 +18,7 @@
  *
  * @spec openspec/changes/add-contract-lifecycle-s1b/specs/mission-contracts/spec.md
  */
-import {
-  LIFECYCLE_SLOT_SUFFIX,
-  dismissOutdatedTabNotice,
-  getOutdatedTabNotices,
-  lifecycleAwareStorage,
-  resetOutdatedTabNotices,
-} from '../lifecycleAwareStorage';
+import { lifecycleAwareStorage } from '../lifecycleAwareStorage';
 
 function mission(id: string, version?: unknown): [string, unknown] {
   return [

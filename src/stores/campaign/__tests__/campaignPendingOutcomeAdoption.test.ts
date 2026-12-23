@@ -11,6 +11,7 @@ import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import { sourceCampaignAuthority } from '@/lib/campaign/authority/campaignAuthority';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
+import { CAMPAIGN_ROSTER_STORE_NAME } from '@/services/persistence/browserStoreNames';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { Money } from '@/types/campaign/Money';
@@ -31,10 +32,7 @@ import {
   __resetCampaignPersistenceCoordinationForTests,
   useCampaignPersistenceStore,
 } from '../useCampaignPersistenceStore';
-import {
-  CAMPAIGN_ROSTER_STORE_NAME,
-  useCampaignRosterStore,
-} from '../useCampaignRosterStore';
+import { useCampaignRosterStore } from '../useCampaignRosterStore';
 import { createCampaignStore } from '../useCampaignStore';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));

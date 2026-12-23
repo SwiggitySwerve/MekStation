@@ -18,7 +18,7 @@ import {
   MATCH_LOG_DB_VERSION,
   MATCH_LOG_STORES,
   OUTCOME_PUBLICATION_KEY_PATH,
-} from '../../src/lib/p2p/matchLogStorageSchema';
+} from '../../packages/play/src/lib/p2p/matchLogStorageSchema';
 
 /** Which side a seeded unit fields — mirrors `GameSide`'s string values. */
 export type SeededGameSide = 'player' | 'opponent';
@@ -217,8 +217,8 @@ export function asSeededMatchesRowFields(
 /**
  * Seeds the browser's `mekstation-match-log` IndexedDB directly via the
  * raw `indexedDB.open` transaction the production match-log storage
- * layer reads from (schema: `src/lib/p2p/matchLogStorageSchema.ts:3-38`;
- * store/keyPath/index definitions: `src/lib/p2p/matchLogStorage.helpers.ts`
+ * layer reads from (schema: `packages/play/src/lib/p2p/matchLogStorageSchema.ts:3-38`;
+ * store/keyPath/index definitions: `packages/play/src/lib/p2p/matchLogStorage.helpers.ts`
  * `migrateMatchLogDatabase` — `matchEvents` keyPath `['matchId',
  * 'sequence']` + `byMatchId`/`bySavedAt` indexes, `matches` keyPath
  * `'matchId'` + `byStatus`/`byLastActivity` indexes). This is the exact

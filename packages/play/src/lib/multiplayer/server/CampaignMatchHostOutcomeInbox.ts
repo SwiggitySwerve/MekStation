@@ -7,13 +7,13 @@ import type { ICoopBattleConsequences } from '@/types/campaign/CoopBattleConsequ
 
 import { applyCampaignEvent } from '@/lib/campaign/sync/applyCampaignEvent';
 import { freezeCampaignEvent } from '@/lib/campaign/sync/campaignEventScope';
+import { computeCampaignStateDigest } from '@/lib/campaign/sync/campaignStateDigest';
 import {
   CampaignEventSequenceCollisionError,
   CampaignProjectionDivergenceError,
   type ICampaignEventStore,
   type ICampaignOutcomeVersionConflict,
 } from '@/lib/campaign/sync/ICampaignEventStore';
-import { computeCampaignStateDigest } from '@/lib/campaign/sync/JournalCampaignEventStore';
 import { validateCampaignIntent } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
 import { nowIso } from '@/types/multiplayer/Protocol';
 

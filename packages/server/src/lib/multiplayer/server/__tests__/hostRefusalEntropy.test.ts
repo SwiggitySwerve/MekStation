@@ -16,7 +16,7 @@ import { createPersistedHost } from './matchHostPersistence.test-helpers';
 jest.mock('@/lib/multiplayer/server/ServerMatchHostEngineDispatch', () => {
   const actual = jest.requireActual<
     typeof import('@/lib/multiplayer/server/ServerMatchHostEngineDispatch')
-  >('../ServerMatchHostEngineDispatch');
+  >('@/lib/multiplayer/server/ServerMatchHostEngineDispatch');
   return { ...actual, dispatchToEngine: jest.fn(actual.dispatchToEngine) };
 });
 

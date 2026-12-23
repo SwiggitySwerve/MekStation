@@ -7,17 +7,16 @@
  * `simulation-reports/encounter/<gameId>.jsonl` and append an
  * `IEncounterReplayManifestEntry` to the central replay-index.json.
  *
- * Mirrors `src/components/quickgame/persistQuickGame.ts` line-for-line
+ * Mirrors `packages/server/src/replay-library/persistQuickGame.ts` line-for-line
  * where applicable. Per design.md decision: do NOT extract a shared
  * helper — the source-specific fields differ (encounter metadata vs
  * `aiVariant`) and the post-stamp uses a different `ReplaySource`
  * discriminator. Two parallel modules > one over-abstracted shared one.
  *
- * Env-aware IO: this module is imported by service code that runs in
- * the browser (and in Node test envs). Browser builds get a no-op
- * persistence layer for v1 — IndexedDB-backed implementation is a
- * follow-on PR. Node test envs go through the same `node:fs/promises`
- * + `appendManifestEntry` pipeline the swarm runner uses.
+ * Env-aware IO: only the replay-library API route and Node tests import
+ * this module. Both go through the same `node:fs/promises` +
+ * `appendManifestEntry` pipeline the swarm runner uses. Outside Node, and in
+ * tests that pass no `cwd`, nothing is written.
  *
  * Post-stamping `replaySource: ReplaySource.Encounter` happens at the
  * boundary here (mirrors the persistQuickGame pattern from PR 5 of

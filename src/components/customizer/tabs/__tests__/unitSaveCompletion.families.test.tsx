@@ -6,6 +6,7 @@ import {
   screen,
 } from '@testing-library/react';
 
+import { getCustomizerDraftStorageKey } from '@/services/persistence/customizerDraftKeys';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import {
   getEditorDraftFingerprint,
@@ -13,7 +14,6 @@ import {
 } from '@/stores/unitSaveStateAdapters';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 
-import { getCustomizerDraftStorageKey } from '../../shared/customizerDraftStorage';
 import { UnitSaveDetails } from '../../shared/UnitSaveSummary';
 import { serializeCustomLibraryState } from '../unitLibrarySave';
 import { useDialogHandlers } from '../useMultiUnitTabsController.dialogs';
