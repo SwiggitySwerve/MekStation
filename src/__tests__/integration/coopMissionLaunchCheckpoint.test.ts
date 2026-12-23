@@ -303,17 +303,21 @@ describe('K15 durable mission launch checkpoint', () => {
           campaignKey: id,
           missionKey: missionId,
           matchId: fixture.entry.matchId,
-          localForce: force,
-          localPlayerId: fixture.host.playerId,
           localChoice: 'deploy' as const,
-          otherRecord: {
-            matchId: fixture.entry.matchId,
-            missionId,
-            playerId: fixture.guest.playerId,
-            role: 'guest' as const,
-            choice: 'deploy' as const,
-            force: otherForce,
-          },
+          contributions: [
+            {
+              playerId: fixture.host.playerId,
+              role: 'host' as const,
+              participation: 'deploy' as const,
+              force,
+            },
+            {
+              playerId: fixture.guest.playerId,
+              role: 'guest' as const,
+              participation: 'deploy' as const,
+              force: otherForce,
+            },
+          ],
           readinessProjection: {
             canLaunch: true,
           } as IMissionReadinessProjection,

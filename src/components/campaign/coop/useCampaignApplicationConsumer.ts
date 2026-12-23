@@ -36,6 +36,7 @@ import {
   campaignEventFromMessage,
 } from '@/lib/campaign/coop/campaignSyncTransport';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
+import { applyBattleExperience } from '@/stores/campaign/guestBattleExperience';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { isCampaignWireEvent } from '@/types/campaign/CampaignSync';
 
@@ -238,6 +239,10 @@ function bindCampaignApplicationConsumer(
       else {
         if (binding.role === 'host') binding.fold.current = next;
         if (!project(next.state)) failure = 'projection-failed';
+        else if (binding.role === 'guest') {
+          const event = campaignEventFromMessage(offer);
+          if (event) applyBattleExperience(event);
+        }
       }
       if (
         !failure &&

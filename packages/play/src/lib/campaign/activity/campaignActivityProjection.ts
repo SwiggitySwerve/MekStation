@@ -202,6 +202,15 @@ function describeCampaignFact(
         category: 'battle',
         message: `Launched mission ${event.payload.missionId}`,
       };
+    case 'BattleResultRecorded': {
+      const { contractPay, pilots } = event.payload;
+      const paid =
+        contractPay > 0 ? `, contract paid ${formatCBills(contractPay)}` : '';
+      return {
+        category: 'battle',
+        message: `Battle recorded: ${pilots.length} ${pilots.length === 1 ? 'pilot' : 'pilots'} earned experience${paid}`,
+      };
+    }
     default: {
       const exhaustive: never = event;
       void exhaustive;

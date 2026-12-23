@@ -42,6 +42,7 @@ const INVENTORY_CAMPAIGN_DISCRIMINANTS = [
   'SalvageAllocated',
   'ParticipantRemoved',
   'MissionForceChosen',
+  'BattleResultRecorded',
   'CampaignSnapshotPublished',
 ] as const;
 
@@ -118,6 +119,11 @@ const MUTATIONS: Readonly<
     (p) => delete p['participantId'],
     (p) => (p['unexpected'] = true),
     (p) => (p['reason'] = 42),
+  ],
+  BattleResultRecorded: [
+    (p) => delete p['battleId'],
+    (p) => (p['unexpected'] = true),
+    (p) => (p['contractPay'] = '250000'),
   ],
   MissionForceChosen: [
     (p) => delete p['playerId'],

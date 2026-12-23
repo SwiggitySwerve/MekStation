@@ -36,6 +36,7 @@ export const CAMPAIGN_EVENT_DEFAULT_SCOPE = {
   ParticipantRemoved: 'campaign',
   CampaignMissionLaunched: 'campaign',
   MissionForceChosen: 'campaign',
+  BattleResultRecorded: 'campaign',
   CampaignSnapshotPublished: 'campaign',
 } as const satisfies Record<CampaignEventType, CampaignEventScope>;
 

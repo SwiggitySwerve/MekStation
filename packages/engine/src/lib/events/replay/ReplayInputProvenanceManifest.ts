@@ -84,6 +84,7 @@ export const REPLAY_INPUT_PROVENANCE_MANIFEST = {
   ParticipantRemoved: NONE,
   CampaignMissionLaunched: NONE,
   MissionForceChosen: NONE,
+  BattleResultRecorded: NONE,
   CampaignSnapshotPublished: provenance({ catalogRules: ['state'] }),
 
   // Combat lifecycle / initiative.

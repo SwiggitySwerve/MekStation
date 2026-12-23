@@ -45,6 +45,7 @@ import {
 import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
+import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
   resetCampaignStore,
   useCampaignStore,
@@ -395,6 +396,52 @@ describe('CampaignCoopRouteSurfaceConnected — host view folds its own stream',
     expect(hostBalance).toBe(820_000);
     expect(hostBalance).toBe(storedBalance());
     expect(hostDate).toBe(storedDate());
+  });
+
+  it('shows a guest the pay and the pilot experience of a recorded battle', async () => {
+    const guest = guestCampaign();
+    useCampaignStore().getState().switchCampaign(guest);
+    const pilot = { pilotId: 'pilot-ada', xp: 1, campaignXpEarned: 4 };
+    useCampaignRosterStore.setState({
+      campaignId: CAMPAIGN_ID,
+      pilots: [pilot] as never,
+    });
+    const socket = installTransport('guest');
+    render(
+      <CampaignCoopRouteSurfaceConnected
+        campaign={guest}
+        routeId="dashboard"
+      />,
+    );
+    await flush();
+    const paid = {
+      ...createEmptyCampaignState(CAMPAIGN_ID),
+      balance: START_BALANCE + 60_000,
+    };
+    const result = {
+      ...fundsChangedFrame(2, 0),
+      event: {
+        sequence: 2,
+        campaignId: CAMPAIGN_ID,
+        ts: '3025-01-01T00:00:00.000Z',
+        authorPlayerId: 'system',
+        type: 'BattleResultRecorded',
+        scope: 'campaign',
+        payload: {
+          battleId: 'battle-1',
+          contractPay: 60_000,
+          pilots: [{ pilotId: 'pilot-ada', xp: 6, campaignXpEarned: 9 }],
+        },
+      },
+    } as IServerMessage;
+    await act(async () => {
+      [baselineFrame(1, paid), result, result].forEach(socket.emit);
+    });
+
+    expect(storedBalance()).toBe(START_BALANCE + 60_000);
+    expect(useCampaignRosterStore.getState().pilots).toEqual([
+      { ...pilot, xp: 6, campaignXpEarned: 9 },
+    ]);
   });
 
   it('keeps standing metadata the ledger cannot carry when it folds', async () => {

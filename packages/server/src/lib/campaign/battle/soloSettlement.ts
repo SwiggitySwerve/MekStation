@@ -8,7 +8,6 @@ import type { SoloSettlementReceipt } from '@/types/campaign/SoloSettlement';
 
 import { soloDatabase } from '@/lib/campaign/authority/soloAuthority';
 import { saveSoloProgress } from '@/lib/campaign/authority/soloProgress';
-import { planAutoAwards } from '@/lib/campaign/awards/planAutoAwards';
 import { planSoloSettlement } from '@/lib/campaign/battle/planSoloSettlement';
 import { isBattleOutcomeApplied } from '@/lib/campaign/processors/planBattleOutcome';
 import {
@@ -24,6 +23,7 @@ import { findSoloWorkspace } from '@/services/campaignPersistence/SoloWorkspaceS
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
 
 import { campaignOutcome } from './campaignBattle';
+import { creditBattlePilots } from './creditBattlePilots';
 import { readSoloBattleForSettlement } from './soloEncounter';
 import { soloSettlementDesignDigest } from './soloSettlementDesign';
 
@@ -78,34 +78,15 @@ export function applySoloBattle(
         designs,
         new Date().toISOString(),
       );
-      const { plan, receipt } = settled;
-      const credited = pilots.map((pilot) => {
-        const record = plan.battleRecords.get(pilot.id);
-        if (!record) throw new Error('Missing pilot result');
-        return {
-          ...pilot,
-          battleRecords: [...(pilot.battleRecords ?? []), record],
-        };
-      });
-      const grant = plan.effects.awards;
-      const awards =
-        grant &&
-        planAutoAwards({
-          campaign: plan.campaign,
-          trigger: grant.trigger,
-          participantPilotIds: grant.pilotIds,
-          roster: settled.updatedRoster,
-          pilots: credited,
-        });
-      for (const pilot of credited) {
-        const granted = awards?.get(pilot.id);
-        const update = repository.update(pilot.id, {
-          battleRecords: pilot.battleRecords,
-          ...(granted && { awards: [...granted] }),
-        });
-        if (!update.success)
-          throw new Error(update.error ?? 'Failed to credit pilot');
-      }
+      const { receipt } = settled;
+      if (pilots.some((pilot) => !settled.plan.battleRecords.has(pilot.id)))
+        throw new Error('Missing pilot result');
+      creditBattlePilots(
+        repository,
+        pilots,
+        settled.plan,
+        settled.updatedRoster,
+      );
       saveSoloProgress(db, access, source, settled.body);
       if (findSoloWorkspace(db, access.campaignId)) {
         const staged = readSoloOperation(db, access.campaignId);

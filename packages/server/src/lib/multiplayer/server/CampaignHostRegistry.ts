@@ -501,7 +501,7 @@ export class CampaignHostRegistry {
     // unreachable the moment its invite expired - the members inside it
     // could not cold-recover after a restart. `null` rehydrates with
     // the invite already expired rather than minting a new one.
-    return this.register(
+    const entry = await this.register(
       matchId,
       {
         campaignId: meta.coopCampaign.campaignId,
@@ -514,6 +514,11 @@ export class CampaignHostRegistry {
       // gone - a restart, or an eviction - and nobody is connected to it.
       { rebuilt: true },
     );
+    // A server that stopped right after a battle ended has not put it on the
+    // campaign yet. Loaded on demand: settlement asks this registry back.
+    const { settleSessionMissions } = await import('./coopBattleSettlement');
+    await settleSessionMissions(this.matches(), matchId);
+    return entry;
   };
 
   /**

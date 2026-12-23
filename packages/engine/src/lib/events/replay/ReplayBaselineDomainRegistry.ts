@@ -95,6 +95,7 @@ const CANONICAL_CAMPAIGN_EVENT_TYPES = [
   'ParticipantRemoved',
   'CampaignMissionLaunched',
   'MissionForceChosen',
+  'BattleResultRecorded',
   'CampaignSnapshotPublished',
 ] as const satisfies readonly CampaignEventType[];
 

@@ -1,0 +1,151 @@
+/**
+ * How a finished co-op battle counts on the campaign it was launched from.
+ *
+ * Pure rules over the saved record, so any device holding it comes to the
+ * same answer. Whether a battle already counted is decided by its match id in
+ * the record's `processedBattleIds`, never by which machine asks.
+ */
+import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
+import type { IBattleResultRecordedPayload } from '@/types/campaign/CampaignSync';
+import type {
+  SerializedCampaign,
+  SerializedCampaignBody,
+} from '@/types/campaign/SerializedCampaign';
+import type { IAppliedCombatOutcome } from '@/types/combat/CombatOutcome';
+import type { IPilot } from '@/types/pilot';
+
+import { settledRoster } from '@/lib/campaign/battle/settledRoster';
+import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
+import {
+  deserializeCampaignBody,
+  serializeCampaign,
+} from '@/lib/campaign/persistence/serializeCampaign';
+import { isContractClosurePayment } from '@/lib/campaign/processors/contractClosure';
+import {
+  planBattleOutcome,
+  type IBattleOutcomePlan,
+} from '@/lib/campaign/processors/planBattleOutcome';
+import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
+
+/** A hosted battle names its units by their roster ids. */
+export function withRosterUnits(
+  outcome: IAppliedCombatOutcome,
+): IAppliedCombatOutcome {
+  return {
+    ...outcome,
+    unitManifest: Object.fromEntries(
+      outcome.unitDeltas
+        .filter((delta) => delta.side === GameSide.Player)
+        .map(({ unitId }) => [unitId, { rosterUnitId: unitId }]),
+    ),
+  };
+}
+
+export interface ICoopBattlePlan {
+  readonly body: SerializedCampaignBody;
+  readonly roster: readonly ICampaignRosterEntry[];
+  readonly plan: IBattleOutcomePlan;
+}
+
+/**
+ * The record's body with `outcome` applied by the planner every battle uses.
+ * Salvage and repairs follow with the next campaign day, as they do when the
+ * host's browser applies the battle. Throws when the battle cannot be put on
+ * the record as a whole.
+ */
+export function planCoopBattle(
+  record: SerializedCampaign,
+  outcome: IAppliedCombatOutcome,
+  pilots: readonly IPilot[],
+  nowIso: string,
+): ICoopBattlePlan {
+  const { body } = record;
+  const old = body.rosterProjection;
+  if (!old) throw new Error('The campaign record has no roster');
+  const before = old.pilots.map(deserializeRosterEntry);
+  const plan = planBattleOutcome({
+    campaign: deserializeCampaignBody(body),
+    outcome: withRosterUnits(outcome),
+    roster: before,
+    pilots,
+    nowIso,
+    writesVault: true,
+  });
+  if (plan.effects.quarantineRecords.length > 0)
+    throw new Error('A unit of the battle is not on the campaign roster');
+  const next = serializeCampaign(plan.campaign);
+  const roster = before.map((pilot) => ({
+    ...pilot,
+    ...plan.pilotPatches.get(pilot.pilotId),
+  }));
+  return {
+    body: {
+      ...body,
+      ...next,
+      rosterProjection: settledRoster(
+        old,
+        roster,
+        plan.summary.unitsUpdated,
+        next,
+      ),
+    },
+    roster,
+    plan,
+  };
+}
+
+/**
+ * The battles `after` counts and `before` did not, each with the final
+ * payments and the pilot experience that came with them. Two battles saved
+ * together report the experience twice and the pay once.
+ */
+export function newBattleResults(
+  before: SerializedCampaignBody,
+  after: SerializedCampaignBody,
+): readonly IBattleResultRecordedPayload[] {
+  const counted = new Set(before.processedBattleIds ?? []);
+  const battles = (after.processedBattleIds ?? []).filter(
+    (id) => !counted.has(id),
+  );
+  if (battles.length === 0) return [];
+  const known = new Set(before.finances.transactions.map(({ id }) => id));
+  const contractPay = after.finances.transactions
+    .filter(({ id }) => !known.has(id) && isContractClosurePayment(id))
+    .reduce((total, { amount }) => total + amount, 0);
+  const earned = new Map(
+    before.rosterProjection?.pilots.map((pilot) => [
+      pilot.pilotId,
+      pilot.campaignXpEarned,
+    ]),
+  );
+  const pilots = (after.rosterProjection?.pilots ?? [])
+    .filter(
+      ({ pilotId, campaignXpEarned }) =>
+        campaignXpEarned > (earned.get(pilotId) ?? 0),
+    )
+    .map(({ pilotId, xp, campaignXpEarned }) => ({
+      pilotId,
+      xp,
+      campaignXpEarned,
+    }));
+  return battles.map((battleId, index) => ({
+    battleId,
+    contractPay: index === 0 ? contractPay : 0,
+    pilots,
+  }));
+}
+
+/** The roster changes a battle result carries, keyed by pilot id. */
+export function experiencePatches({
+  pilots,
+}: IBattleResultRecordedPayload): ReadonlyMap<
+  string,
+  Pick<ICampaignRosterEntry, 'xp' | 'campaignXpEarned'>
+> {
+  return new Map(
+    pilots.map(({ pilotId, xp, campaignXpEarned }) => [
+      pilotId,
+      { xp, campaignXpEarned },
+    ]),
+  );
+}

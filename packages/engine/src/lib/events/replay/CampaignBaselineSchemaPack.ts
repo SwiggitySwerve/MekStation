@@ -106,6 +106,21 @@ const CAMPAIGN_BASELINE_PAYLOAD_SCHEMAS = {
       deployingPlayerIds: z.array(z.string()),
     })
     .strict(),
+  BattleResultRecorded: z
+    .object({
+      battleId: z.string(),
+      contractPay: z.number().finite(),
+      pilots: z.array(
+        z
+          .object({
+            pilotId: z.string(),
+            xp: z.number().finite(),
+            campaignXpEarned: z.number().finite(),
+          })
+          .strict(),
+      ),
+    })
+    .strict(),
   MissionForceChosen: z
     .object({
       missionId: z.string(),

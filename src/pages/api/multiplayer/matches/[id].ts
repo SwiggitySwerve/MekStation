@@ -21,6 +21,7 @@ import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import { rejectMissingQueryString } from '@/api-routes/routeHelpers';
 import { authenticateRequest } from '@/lib/multiplayer/server/auth';
 import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
+import { settleCoopMission } from '@/lib/multiplayer/server/coopBattleSettlement';
 import { readCoopMissionOutcome } from '@/lib/multiplayer/server/coopMissionOutcome';
 import {
   noPerViewerRevealProjection,
@@ -43,6 +44,8 @@ import {
 interface IGetMatchResponse {
   meta: IMatchMeta;
   outcome?: ICombatOutcome;
+  /** Whether the campaign record already counts the outcome. */
+  onCampaign?: boolean;
 }
 
 interface IDeleteMatchResponse {
@@ -113,7 +116,11 @@ export default async function handler(
         meta.hostPlayerId === auth.playerId
           ? await readCoopMissionOutcome(store, meta)
           : undefined;
-      res.status(200).json({ meta, ...(outcome ? { outcome } : {}) });
+      const onCampaign = outcome && (await settleCoopMission(store, meta));
+      res.status(200).json({
+        meta,
+        ...(outcome ? { outcome, onCampaign } : {}),
+      });
       return;
     } catch (e) {
       if (e instanceof MatchNotFoundError) {
