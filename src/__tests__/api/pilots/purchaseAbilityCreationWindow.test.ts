@@ -158,7 +158,7 @@ describe('pilot creation window', () => {
       const id = await createThroughWizardRoute();
       getPilotRepository().addAbility(
         id,
-        'cross_country',
+        'maneuvering_ace',
         undefined,
         undefined,
         20,
@@ -166,13 +166,13 @@ describe('pilot creation window', () => {
       age(id);
 
       const answer = await call('DELETE', id, {
-        spaId: 'cross_country',
+        spaId: 'maneuvering_ace',
         isCreationFlow: true,
       });
 
       expect(answer.status).toBe(400);
       expect(answer.error).toMatch(/after pilot creation/);
-      expect(stored(id)).toEqual({ xp: 0, abilities: ['cross_country'] });
+      expect(stored(id)).toEqual({ xp: 0, abilities: ['maneuvering_ace'] });
     },
   );
 
@@ -182,12 +182,12 @@ describe('pilot creation window', () => {
 
     expect((await call('POST', id, { spaId: FLAW })).status).toBe(200);
     expect(stored(id)).toEqual({ xp: 20 + FLAW_XP, abilities: [FLAW] });
-    expect((await call('POST', id, { spaId: 'cross_country' })).status).toBe(
+    expect((await call('POST', id, { spaId: 'maneuvering_ace' })).status).toBe(
       200,
     );
-    expect((await call('DELETE', id, { spaId: 'cross_country' })).status).toBe(
-      200,
-    );
+    expect(
+      (await call('DELETE', id, { spaId: 'maneuvering_ace' })).status,
+    ).toBe(200);
     expect(stored(id)).toEqual({ xp: 20 + FLAW_XP, abilities: [FLAW] });
   });
 
@@ -196,10 +196,10 @@ describe('pilot creation window', () => {
     saveCampaignNaming(id);
     getPilotRepository().addXp(id, 20);
 
-    expect((await call('POST', id, { spaId: 'cross_country' })).status).toBe(
+    expect((await call('POST', id, { spaId: 'maneuvering_ace' })).status).toBe(
       200,
     );
-    expect(stored(id)).toEqual({ xp: 0, abilities: ['cross_country'] });
+    expect(stored(id)).toEqual({ xp: 0, abilities: ['maneuvering_ace'] });
   });
 });
 

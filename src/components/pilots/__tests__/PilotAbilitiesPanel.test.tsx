@@ -115,7 +115,7 @@ describe('PilotAbilitiesPanel', () => {
     'disables an owned SPA with ample remaining XP (creation flow: %s)',
     (isCreationFlow) => {
       const owned: IPilotAbilityRef = {
-        abilityId: 'cross_country',
+        abilityId: 'maneuvering_ace',
         acquiredDate: new Date().toISOString(),
         xpSpent: 15,
       };
@@ -127,7 +127,7 @@ describe('PilotAbilitiesPanel', () => {
       );
       fireEvent.click(screen.getByTestId('add-ability-btn'));
 
-      const ownedRow = screen.getByTestId('spa-item-cross_country');
+      const ownedRow = screen.getByTestId('spa-item-maneuvering_ace');
       expect(ownedRow).toBeVisible();
       const ownedAction = within(ownedRow).getByRole('button', {
         name: 'Already owned',

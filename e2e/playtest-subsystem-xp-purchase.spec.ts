@@ -11,7 +11,7 @@
  * grants little spendable XP by itself, so the spec creates a Veteran (50 XP)
  * and takes a FLAW through the same picker UI — `clan_pilot_training`
  * (`xpCost: -15`, `unofficialSPAs.ts`) — which GRANTS 15 XP front-door
- * (`PilotAbilitiesPanel` flaw-grant path), then buys `cross_country`
+ * (`PilotAbilitiesPanel` flaw-grant path), then buys `maneuvering_ace`
  * (`xpCost: 20`, `pilotingSPAs.ts`). No store writes anywhere — every state
  * change flows through the rendered picker (the D6 ban on faking XP via store
  * injection).
@@ -24,7 +24,7 @@
  *
  * Hard invariants:
  *   - the flaw grants exactly 15 XP (pilot store read)
- *   - `owned-spa-cross_country` renders after the purchase
+ *   - `owned-spa-maneuvering_ace` renders after the purchase
  *   - the pilot's XP decremented by exactly the ability's cost (20) — the
  *     same math `spaAcquisition.test.ts` proves headlessly
  *   - owned SPAs remain visible with a disabled "Already owned" action
@@ -39,7 +39,7 @@ test.setTimeout(120_000);
 /** Catalog constants asserted exactly (packages/engine/src/lib/spa/catalog/). */
 const FLAW_ID = 'clan_pilot_training';
 const FLAW_GRANT = 15;
-const SPA_ID = 'cross_country';
+const SPA_ID = 'maneuvering_ace';
 const SPA_COST = 20;
 
 interface IPilotStoreState {

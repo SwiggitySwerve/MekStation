@@ -110,13 +110,13 @@ describe('SPAPicker', () => {
       expect(onSelect).not.toHaveBeenCalled();
 
       fireEvent.click(
-        within(screen.getByTestId('spa-item-cross_country')).getByRole(
+        within(screen.getByTestId('spa-item-maneuvering_ace')).getByRole(
           'button',
           { name: 'Select' },
         ),
       );
       expect(onSelect).toHaveBeenCalledWith(
-        expect.objectContaining({ id: 'cross_country' }),
+        expect.objectContaining({ id: 'maneuvering_ace' }),
         undefined,
       );
       expect(excludedIds).toEqual([alias, 'unknown-saved-option']);
