@@ -17,6 +17,12 @@
  * @spec openspec/specs/ammo-tracking/spec.md
  */
 
+/** Missiles made to follow a guidance system, as the catalog names them. */
+export type GuidedMunition =
+  | 'artemis-capable'
+  | 'artemis-v-capable'
+  | 'narc-capable';
+
 /**
  * Construction data for initializing a single ammo bin at session start.
  * One entry per ton of ammo carried; producers (catalog/MTF importers,
@@ -37,6 +43,8 @@ export interface IAmmoConstructionData {
   readonly isExplosive: boolean;
   /** The one-shot weapon this round belongs to. No other weapon can use it. */
   readonly weaponId?: string;
+  /** The guidance its missiles take. Absent on every other round. */
+  readonly munition?: GuidedMunition;
 }
 
 /**

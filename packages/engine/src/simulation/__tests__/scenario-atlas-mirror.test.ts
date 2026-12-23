@@ -46,6 +46,7 @@ import {
 import { ISimulationConfig, ISimulationResult } from '../core/types';
 import { SimulationRunner } from '../runner/SimulationRunner';
 import { type IHydratedUnitData } from '../runner/UnitHydration';
+import { expectDeclaredThenResolved } from './declaredThenResolved';
 
 jest.setTimeout(60_000);
 
@@ -219,44 +220,6 @@ describe('Scenario: Atlas-vs-Atlas mirror (P6b — task 6.6)', () => {
   });
 
   it('causal ordering — AttackDeclared precedes AttackResolved precedes DamageApplied (per shot)', async () => {
-    // Local invariant: between two successive AttackDeclared events
-    // for the same attacker, the events MUST follow:
-    //   AttackDeclared → (resolution chain) → AttackResolved →
-    //   (damage chain — DamageApplied / LocationDestroyed / TransferDamage)
-    // Damage events MUST appear AFTER AttackResolved, never before.
-    const result = await runAtlasMirror(5);
-
-    let pendingResolved = false;
-
-    for (const event of result.events) {
-      if (event.type === GameEventType.AttackDeclared) {
-        // The previous shot (if any) MUST have closed via AttackResolved
-        // before a new declaration opens. pendingResolved must be false
-        // here.
-        expect(pendingResolved).toBe(false);
-        pendingResolved = true;
-        continue;
-      }
-      if (event.type === GameEventType.AttackResolved) {
-        pendingResolved = false;
-        continue;
-      }
-      // Damage chain events emitted in the weapon-attack phase MUST be
-      // post-resolution (pendingResolved must be false). Physical-attack
-      // phase emits its own DamageApplied under PhysicalAttackDeclared/
-      // Resolved pairs — those are scoped to a different phase string.
-      if (
-        event.type === GameEventType.DamageApplied ||
-        event.type === GameEventType.LocationDestroyed ||
-        event.type === GameEventType.TransferDamage
-      ) {
-        if (event.phase === 'weapon_attack') {
-          expect(pendingResolved).toBe(false);
-        }
-      }
-    }
-
-    // End-of-run: every declared shot has its matching resolved.
-    expect(pendingResolved).toBe(false);
+    expectDeclaredThenResolved((await runAtlasMirror(5)).events);
   });
 });

@@ -12,17 +12,22 @@
  * - `TWGameManager.java:20885-20906`: hitting a slot damages only `cs.getMount()`.
  */
 
+import { getWeaponData } from '@/engine/adapters/CompendiumAdapter.weaponData';
 import { FiringArc } from '@/types/gameplay';
-import { WEAPON_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
 
 import type { IWeapon } from '../ai/types';
 
+import {
+  catalogCriticalSlotsForWeapon,
+  stripSlotTagMarkers,
+  TRAILING_SLOT_TAG_REGEX,
+} from './UnitHydrationCatalogSlots';
+import { runnerCriticalLocationFromCatalogLocation } from './UnitHydrationLocations';
 import {
   normalizeCriticalSlotText,
   normalizeEquipmentLocation,
   normalizedWithoutTechPrefix,
   runtimeWeaponCatalogId,
-  stripCriticalSlotRearMarker,
 } from './UnitHydrationText';
 
 export interface IWeaponCriticalSlotBindingOptions {
@@ -53,27 +58,23 @@ export interface IBindLocationCriticalSlotWeaponsOptions {
   readonly isExcludedSlot?: (slotText: string, slotIndex: number) => boolean;
 }
 
-interface ICatalogWeaponSlotIndex {
-  readonly exactId: ReadonlyMap<string, number>;
-  readonly exactName: ReadonlyMap<string, number>;
-  readonly unprefixed: ReadonlyMap<string, number | 'ambiguous'>;
-}
+export {
+  catalogCriticalSlotsForSlotText,
+  catalogCriticalSlotsForWeapon,
+} from './UnitHydrationCatalogSlots';
 
 const REAR_SLOT_MARKER_REGEX = /\s*\(r\)\s*$/i;
-const TRAILING_SLOT_TAG_REGEX = /\s*\((?:omnipod|armored|split)\)\s*$/i;
 
-let cachedCatalogWeaponSlotIndex: ICatalogWeaponSlotIndex | undefined;
+const resolvedSlotWeaponIds = new Map<string, string | undefined>();
 
-function stripSlotTagMarkers(slotText: string): string {
-  let cleaned = slotText.trim();
-  let previous = '';
-  while (cleaned !== previous) {
-    previous = cleaned;
-    cleaned = stripCriticalSlotRearMarker(
-      cleaned.replace(TRAILING_SLOT_TAG_REGEX, '').trim(),
+/** The catalog weapon a slot names, for MTF names such as `ISLBXAC10`. */
+function slotCatalogWeaponId(slotText: string): string | undefined {
+  if (!resolvedSlotWeaponIds.has(slotText))
+    resolvedSlotWeaponIds.set(
+      slotText,
+      getWeaponData(stripSlotTagMarkers(slotText))?.id,
     );
-  }
-  return cleaned;
+  return resolvedSlotWeaponIds.get(slotText);
 }
 
 export function isCriticalSlotRearMarked(slotText: string): boolean {
@@ -130,124 +131,53 @@ export function criticalSlotMatchesWeapon(
   const normalized = normalizeCriticalSlotText(stripSlotTagMarkers(slotText));
   if (normalized.includes('ammo')) return false;
   const normalizedWithoutPrefix = normalizedWithoutTechPrefix(normalized);
-  return weaponCriticalSlotAliases(weapon).some(
-    (alias) => alias === normalized || alias === normalizedWithoutPrefix,
-  );
-}
-
-function recordUnprefixedSlotCount(
-  map: Map<string, number | 'ambiguous'>,
-  key: string,
-  slots: number,
-): void {
-  if (key.length === 0) return;
-  const existing = map.get(key);
-  if (existing === undefined) map.set(key, slots);
-  else if (existing !== slots) map.set(key, 'ambiguous');
-}
-
-function catalogWeaponSlotIndex(): ICatalogWeaponSlotIndex {
-  if (cachedCatalogWeaponSlotIndex) return cachedCatalogWeaponSlotIndex;
-
-  const exactId = new Map<string, number>();
-  const exactName = new Map<string, number>();
-  const unprefixed = new Map<string, number | 'ambiguous'>();
-
-  for (const file of WEAPON_CATALOG_FILES) {
-    for (const raw of file.items ?? []) {
-      const { criticalSlots, id, name, techBase } = raw;
-      if (
-        typeof id !== 'string' ||
-        typeof criticalSlots !== 'number' ||
-        !Number.isInteger(criticalSlots) ||
-        criticalSlots <= 0
-      ) {
-        continue;
-      }
-
-      if (!exactId.has(id)) exactId.set(id, criticalSlots);
-      const normId = normalizeCriticalSlotText(id);
-      if (normId.length > 0 && !exactId.has(normId)) {
-        exactId.set(normId, criticalSlots);
-      }
-      if (normId.startsWith('clan')) {
-        const clAlias = `cl${normId.slice(4)}`;
-        if (!exactId.has(clAlias)) exactId.set(clAlias, criticalSlots);
-      }
-      if (techBase === 'INNER_SPHERE' && !normId.startsWith('is')) {
-        const isAlias = `is${normId}`;
-        if (!exactId.has(isAlias)) exactId.set(isAlias, criticalSlots);
-      }
-      recordUnprefixedSlotCount(
-        unprefixed,
-        normalizedWithoutTechPrefix(normId),
-        criticalSlots,
-      );
-
-      if (typeof name === 'string' && name.length > 0) {
-        if (!exactName.has(name)) exactName.set(name, criticalSlots);
-        const normName = normalizeCriticalSlotText(name);
-        if (normName.length > 0 && !exactName.has(normName)) {
-          exactName.set(normName, criticalSlots);
-        }
-        recordUnprefixedSlotCount(
-          unprefixed,
-          normalizedWithoutTechPrefix(normName),
-          criticalSlots,
-        );
-      }
-    }
-  }
-
-  cachedCatalogWeaponSlotIndex = { exactId, exactName, unprefixed };
-  return cachedCatalogWeaponSlotIndex;
-}
-
-export function catalogCriticalSlotsForSlotText(
-  slotText: string,
-): number | undefined {
-  const index = catalogWeaponSlotIndex();
-  const stripped = stripSlotTagMarkers(slotText);
-  const norm = normalizeCriticalSlotText(stripped);
   return (
-    index.exactId.get(norm) ??
-    index.exactName.get(stripped) ??
-    index.exactName.get(norm)
+    weaponCriticalSlotAliases(weapon).some(
+      (alias) => alias === normalized || alias === normalizedWithoutPrefix,
+    ) ||
+    (weapon.ammoWeaponType !== undefined &&
+      weapon.ammoWeaponType === slotCatalogWeaponId(slotText))
   );
 }
+
+/** The location a split weapon is mounted in when its other slots are here. */
+const SPLIT_MOUNT_LOCATION: Readonly<Record<string, string>> = {
+  head: 'center_torso',
+  left_torso: 'center_torso',
+  right_torso: 'center_torso',
+  left_arm: 'left_torso',
+  left_leg: 'left_torso',
+  right_arm: 'right_torso',
+  right_leg: 'right_torso',
+};
 
 /**
- * Resolve catalog critical-slot count for a hydrated weapon mount without
- * guessing when unknown or tech-ambiguous (e.g. IS vs Clan ER PPC).
+ * The split guns whose slots continue into `sourceLocation`. A gun of 8 or more
+ * slots may lie in two neighbouring locations and is mounted in the one nearer
+ * the centre (MegaMek 48fcb2f64 WeaponType.java:2619-2621,
+ * MtfFile.java:1086-1118).
  */
-export function catalogCriticalSlotsForWeapon(
-  weapon: Pick<IWeapon, 'id' | 'name'>,
-  slotText?: string,
-): number | undefined {
-  if (slotText !== undefined) {
-    const slotMatch = catalogCriticalSlotsForSlotText(slotText);
-    if (slotMatch !== undefined) return slotMatch;
-  }
-
-  const index = catalogWeaponSlotIndex();
-  const baseId = runtimeWeaponCatalogId(weapon.id);
-  const normBaseId = normalizeCriticalSlotText(baseId);
-  const normName = normalizeCriticalSlotText(weapon.name);
-  const exactMatch =
-    index.exactId.get(baseId) ??
-    index.exactId.get(normBaseId) ??
-    index.exactName.get(weapon.name) ??
-    index.exactName.get(normName);
-  if (exactMatch !== undefined) return exactMatch;
-
-  const unprefixedId = index.unprefixed.get(
-    normalizedWithoutTechPrefix(normBaseId),
+function splitWeaponsForCriticalSlot(
+  slotText: string,
+  sourceLocation: string,
+  aiWeapons: readonly IWeapon[],
+): readonly IWeapon[] {
+  const inner =
+    SPLIT_MOUNT_LOCATION[
+      runnerCriticalLocationFromCatalogLocation(sourceLocation) ?? ''
+    ];
+  return aiWeapons.filter(
+    (weapon) =>
+      inner !== undefined &&
+      runnerCriticalLocationFromCatalogLocation(weapon.location ?? '') ===
+        inner &&
+      (catalogCriticalSlotsForWeapon(weapon, slotText) ?? 0) >= 8 &&
+      criticalSlotMatchesWeapon(
+        slotText,
+        { ...weapon, location: undefined },
+        sourceLocation,
+      ),
   );
-  if (typeof unprefixedId === 'number') return unprefixedId;
-  const unprefixedName = index.unprefixed.get(
-    normalizedWithoutTechPrefix(normName),
-  );
-  return typeof unprefixedName === 'number' ? unprefixedName : undefined;
 }
 
 export function matchingWeaponsForCriticalSlot(
@@ -258,7 +188,9 @@ export function matchingWeaponsForCriticalSlot(
   const matches = aiWeapons.filter((weapon) =>
     criticalSlotMatchesWeapon(slotText, weapon, sourceLocation),
   );
-  if (matches.length <= 1) return matches;
+  if (matches.length === 0)
+    return splitWeaponsForCriticalSlot(slotText, sourceLocation, aiWeapons);
+  if (matches.length === 1) return matches;
 
   if (isCriticalSlotRearMarked(slotText)) {
     const rearOnly = matches.filter(isWeaponRearMounted);

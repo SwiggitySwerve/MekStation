@@ -58,8 +58,8 @@ export function armDamageByWeapon(
 }
 
 /**
- * Whether a weapon in a side torso has slots in the arm as well. Its slots
- * there carry its name but no weapon id.
+ * Whether a weapon in a side torso has slots in the arm as well. In battles
+ * started before those slots named their weapon, they carry only its name.
  */
 function isSplitInto(
   arm: Arm,
@@ -74,6 +74,8 @@ function isSplitInto(
       .map((slot) => slot.componentName),
   );
   return (manifest[arm] ?? []).some(
-    (slot) => slot.weaponId === undefined && names.has(slot.componentName),
+    (slot) =>
+      slot.weaponId === weaponId ||
+      (slot.weaponId === undefined && names.has(slot.componentName)),
   );
 }

@@ -94,6 +94,20 @@ export function withoutHiddenShooter(
   };
 }
 
+/** A critical hit names the unit that caused it; a hidden one is left out. */
+export function withoutHiddenSource(
+  event: IGameEvent,
+  isKnown: UnitKnownToViewer,
+): IGameEvent {
+  const { sourceUnitId } = event.payload as { readonly sourceUnitId?: string };
+  return redactHiddenCredit(
+    event,
+    sourceUnitId,
+    sourceUnitId !== undefined && isKnown(sourceUnitId),
+    ['sourceUnitId'],
+  );
+}
+
 /** Missile counts and cluster numbers are left out: they identify the launcher. */
 function redactAMSInterceptionPayload(
   payload: IAMSInterceptionPayload,

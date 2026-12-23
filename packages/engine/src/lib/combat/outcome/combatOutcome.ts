@@ -220,6 +220,7 @@ function lastingCriticalHits(
       byUnit.set(unitId, [...(byUnit.get(unitId) ?? []), ...hits]);
   };
   const lastStruck = new Map<string, string>();
+  const jammedTurrets = new Set<string>();
   for (const { type, payload } of events) {
     if (type === GameEventType.DamageApplied) {
       const damage = payload as IDamageAppliedPayload;
@@ -248,6 +249,13 @@ function lastingCriticalHits(
     if (type !== GameEventType.CriticalHitResolved) continue;
     const hit = payload as ICriticalHitResolvedPayload;
     if (PASSING_EFFECTS.has(hit.effect)) continue;
+    // A turret's first jam ends with the battle (Tank.java:1974); a second one
+    // locks it. A jam without the flag was recorded as a lock.
+    const turret = `${hit.unitId}:${hit.location}`;
+    if (hit.clearableTurretJam && !jammedTurrets.has(turret)) {
+      jammedTurrets.add(turret);
+      continue;
+    }
     // A mount missing or breached in the design was not lost in this battle.
     if (!hit.destroyed && (hit.missing || hit.breached)) continue;
     keep(hit.unitId, [

@@ -63,7 +63,7 @@ export interface IComponentDamageState {
   readonly sensorHits: number;
   /** Life support hits: 0-2. Enables pilot heat damage when damaged. */
   readonly lifeSupport: number;
-  /** Cockpit destroyed = pilot killed. */
+  /** A cockpit was hit: its pilot is dead, or one of two crew members. */
   readonly cockpitHit: boolean;
   /** Actuator destruction state per actuator type. */
   readonly actuators: Partial<Record<ActuatorType, boolean>>;
@@ -136,6 +136,8 @@ export interface IAmmoSlotState {
   readonly isExplosive: boolean;
   /** The one-shot weapon this round belongs to. No other weapon can use it. */
   readonly weaponId?: string;
+  /** The guidance its missiles take. Absent on every other round. */
+  readonly munition?: import('./AmmoTypes').GuidedMunition;
 }
 
 export type INarcPodType = 'homing' | 'ecm' | 'haywire' | 'nemesis';
@@ -512,6 +514,10 @@ export interface IUnitGameState {
   readonly carriedGroundObjectIds?: readonly string[];
   /** BattleMech stealth armor installed; active effects still require own ECM support. */
   readonly hasStealthArmor?: boolean;
+  /** How that armor is switched; absent means on. */
+  readonly stealthArmorOn?: boolean;
+  /** The ordered setting, until the next turn starts. */
+  readonly pendingStealthArmorOn?: boolean;
   /**
    * ECM suites and active probes built into the unit. Where they reach in the
    * battle is derived from them (`electronicWarfareFromUnits`).

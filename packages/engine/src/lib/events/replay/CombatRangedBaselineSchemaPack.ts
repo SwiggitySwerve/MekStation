@@ -238,7 +238,9 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
       details: z.string().optional(),
     })
     .strict(),
-  [GameEventType.AttackLocked]: z.object({ unitId: z.string() }).strict(),
+  [GameEventType.AttackLocked]: z
+    .object({ unitId: z.string(), clearTurretJam: z.boolean().optional() })
+    .strict(),
   [GameEventType.AttacksRevealed]: z
     .object({
       unitIds: z.array(z.string()),

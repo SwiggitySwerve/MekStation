@@ -1,14 +1,12 @@
 import {
+  IGameEvent,
   IGameState,
   IHexGrid,
   IMovementCapability,
   type IPhysicalDominoStepOutDecisionPayload,
   MovementType,
 } from '@/types/gameplay';
-import {
-  firedWeaponIdsFromMountedArm,
-  firedWeaponIdsFromMountedLeg,
-} from '@/utils/gameplay/gameSessionPhysicalHelpers';
+import { resolveRuntimePhysicalWeaponUsage } from '@/utils/gameplay/gameSessionPhysicalWeaponUsage';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import {
@@ -22,6 +20,7 @@ import {
   type PhysicalAttackLimb,
   type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
+import { physicalAttackCircumstances } from '@/utils/gameplay/physicalAttacks/circumstances';
 
 import type { IAIPlayer } from '../../ai/IAIPlayer';
 
@@ -117,12 +116,22 @@ export function selectPhysicalAttack(options: {
     IMovementCapability
   >;
   readonly optionalRules?: readonly string[];
+  /** This battle so far, for the weapons fired this turn. */
+  readonly events?: readonly IGameEvent[];
+  readonly turn?: number;
   /** The number a selected attack needs to hit, null when it is refused. */
   readonly toHitFor?: (selection: PhysicalAttackSelection) => number | null;
 }): PhysicalAttackSelection | undefined {
   const componentDamage =
     options.unit.componentDamage ?? DEFAULT_COMPONENT_DAMAGE;
-  const weaponUsage = physicalAttackWeaponUsage(options.unit);
+  // A Streak that found no lock still counts as fired (StreakHandler.java:181-185).
+  const weaponUsage: PhysicalAttackWeaponUsage =
+    resolveRuntimePhysicalWeaponUsage({
+      unit: options.unit,
+      unitId: options.unit.id,
+      events: options.events,
+      turn: options.turn,
+    });
   const movement = physicalAttackMovementContext({
     unit: options.unit,
     movementCapabilitiesByUnit: options.movementCapabilitiesByUnit,
@@ -156,21 +165,6 @@ function isEligiblePhysicalAttackTarget(
     target.side !== attacker.side &&
     hexDistance(attacker.position, target.position) <= 1
   );
-}
-
-function physicalAttackWeaponUsage(
-  unit: PhysicalAttackUnit,
-): PhysicalAttackWeaponUsage {
-  return {
-    weaponsFiredFromLeftArm: firedWeaponIdsFromMountedArm(unit, 'left'),
-    weaponsFiredFromRightArm: firedWeaponIdsFromMountedArm(unit, 'right'),
-    weaponsFiredFromEitherArm: firedWeaponIdsFromMountedArm(unit),
-    weaponsFiredThisTurn: unit.weaponsFiredThisTurn ?? [],
-    leftLegWeaponFiredThisTurn:
-      firedWeaponIdsFromMountedLeg(unit, 'left').length > 0,
-    rightLegWeaponFiredThisTurn:
-      firedWeaponIdsFromMountedLeg(unit, 'right').length > 0,
-  };
 }
 
 function physicalAttackMovementContext(options: {
@@ -278,6 +272,7 @@ function automaticPhysicalAttackSelection(options: {
     {
       attackerProne: options.unit.prone ?? false,
       attackerStuck: options.unit.isStuck ?? false,
+      attackerUnitType: options.unit.unitType,
       weaponsFiredFromLeftArm: options.weaponUsage.weaponsFiredFromLeftArm,
       weaponsFiredFromRightArm: options.weaponUsage.weaponsFiredFromRightArm,
       heat: options.unit.heat,
@@ -356,7 +351,8 @@ function automaticPhysicalAttackSelection(options: {
       thrashBlockingTerrains: thrashBlockingTerrainsForHexTerrain(
         terrainAtPosition(options.grid, options.unit.position),
       ),
-      targetIsAirborne: target.isAirborne,
+      targetIsAirborne: physicalAttackCircumstances(options.unit, target)
+        .targetIsAirborne,
       targetIsAirborneVTOLorWIGE: isPhysicalAirborneVtolOrWigeTarget(
         target.unitType,
         target.motionType,

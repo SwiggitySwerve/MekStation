@@ -1,0 +1,140 @@
+/**
+ * Clear Turret Jam and Stealth Armor beside the unit in a campaign battle and
+ * in an online one: shown only while allowed, asked about, then proposed.
+ * @spec openspec/specs/tactical-map-interface/spec.md
+ */
+import '@testing-library/jest-dom';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import React from 'react';
+
+import type { ICampaignBattle } from '@/lib/campaign/battle/campaignBattle';
+
+import { NetworkedGameSurface } from '@/components/multiplayer/NetworkedGameSurface';
+import { playerId } from '@/lib/campaign/battle/__tests__/campaignBattleFixture';
+import {
+  enemyStealthBattle,
+  jammedTankBattle,
+  stealthBattle,
+  tankBattle,
+} from '@/lib/campaign/battle/__tests__/systemOrders.test-helpers';
+import { resolveCampaignAction } from '@/lib/campaign/battle/campaignBattle';
+import { soloPlayerView } from '@/lib/campaign/battle/soloPlayerView';
+import { GameSide } from '@/types/gameplay';
+
+import { SoloBattleBoard } from '../../soloBattle/SoloBattleBoard';
+
+jest.mock('next/router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
+
+const JAM = { name: 'Clear Turret Jam' };
+const STEALTH = { name: /^Stealth Armor/ };
+const clear = { kind: 'ClearTurretJam', unitId: playerId };
+const off = { kind: 'SwitchStealthArmor', unitId: playerId, on: false };
+
+const onAction = jest.fn();
+const Campaign = ({
+  battle,
+  busy = false,
+}: {
+  readonly battle: ICampaignBattle;
+  readonly busy?: boolean;
+}) => (
+  <SoloBattleBoard
+    {...soloPlayerView(battle)}
+    busy={busy}
+    onAction={onAction}
+    onSimulate={jest.fn()}
+    onOpponent={jest.fn()}
+  />
+);
+const corner = () => within(screen.getByTestId('compact-unit-controls'));
+
+/** Press the button, read the question, and confirm it. */
+async function give(label: string, detail: string) {
+  await userEvent.click(corner().getByRole('button', { name: label }));
+  const question = corner().getByRole('group', { name: `${label}?` });
+  expect(question).toBeVisible();
+  expect(question).toHaveTextContent(detail);
+  expect(onAction).not.toHaveBeenCalled();
+  await userEvent.click(
+    within(question).getByRole('button', { name: `Confirm ${label}` }),
+  );
+}
+
+beforeEach(() => onAction.mockClear());
+
+describe('a campaign battle', () => {
+  it('proposes clearing a jammed turret, and then takes the button away', async () => {
+    const battle = await jammedTankBattle();
+    const view = render(<Campaign battle={battle} />);
+    await give('Clear Turret Jam', 'This unit fires no weapons this turn.');
+    expect(onAction.mock.calls).toEqual([[clear]]);
+    view.rerender(<Campaign battle={resolveCampaignAction(battle, clear)} />);
+    expect(screen.queryByRole('button', JAM)).toBeNull();
+  });
+
+  it('keeps the question open while the pointer crosses the map', async () => {
+    render(<Campaign battle={stealthBattle()} />);
+    await userEvent.click(
+      corner().getByRole('button', { name: 'Stealth Armor Off' }),
+    );
+    await userEvent.hover(screen.getByTestId('hex-1-0'));
+    await userEvent.hover(screen.getByTestId('hex-1-1'));
+    expect(
+      corner().getByRole('group', { name: 'Stealth Armor Off?' }),
+    ).toBeVisible();
+  });
+
+  it('proposes switching stealth armor off, and then offers it on', async () => {
+    const battle = stealthBattle();
+    const view = render(<Campaign battle={battle} />);
+    await give('Stealth Armor Off', 'Takes effect next turn.');
+    expect(onAction.mock.calls).toEqual([[off]]);
+    view.rerender(<Campaign battle={resolveCampaignAction(battle, off)} />);
+    expect(corner().getByRole('button', STEALTH)).toHaveTextContent(
+      'Stealth Armor On',
+    );
+    view.rerender(<Campaign battle={battle} busy />);
+    expect(corner().getByRole('button', STEALTH)).toBeDisabled();
+  });
+
+  it.each([
+    ['a tank whose turret turns freely', tankBattle],
+    ["the opponent's stealth unit", enemyStealthBattle],
+  ])('offers neither for %s', (_, battle) => {
+    render(<Campaign battle={battle()} />);
+    expect(screen.getByTestId('compact-unit-controls')).toBeVisible();
+    expect(screen.queryByRole('button', JAM)).toBeNull();
+    expect(screen.queryByRole('button', STEALTH)).toBeNull();
+  });
+});
+
+it('sends the same order from the board of an online battle', async () => {
+  const { session, deployment } = stealthBattle();
+  const onSendGameIntent = jest.fn(() => true);
+  render(
+    <NetworkedGameSurface
+      fitViewport
+      mirrorSession={session}
+      mirrorEvents={session.events}
+      verifiedLocalSide={GameSide.Player}
+      playerId="seat"
+      seats={[]}
+      status="ready"
+      pausedInfo={null}
+      closedInfo={null}
+      intentError={null}
+      onClearIntentError={jest.fn()}
+      onSendGameIntent={onSendGameIntent}
+      playerAdapted={deployment.playerAdapted}
+    />,
+  );
+  await give('Stealth Armor Off', 'Takes effect next turn.');
+  expect(onSendGameIntent).toHaveBeenCalledTimes(1);
+  expect(onSendGameIntent).toHaveBeenCalledWith(
+    expect.objectContaining({
+      type: 'switchStealthArmor',
+      payload: { unitId: playerId, on: false },
+    }),
+  );
+});

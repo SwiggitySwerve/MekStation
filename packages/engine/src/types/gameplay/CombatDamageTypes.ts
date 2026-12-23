@@ -168,6 +168,8 @@ export interface ICriticalEffect {
   readonly movementPenalty?: number;
   /** Weapon disabled */
   readonly weaponDisabled?: string;
+  /** A cockpit hit that left the other crew member to carry on. */
+  readonly crewSurvives?: boolean;
   /** Was ammo hit? */
   readonly ammoExplosion?: IAmmoExplosion;
   /**

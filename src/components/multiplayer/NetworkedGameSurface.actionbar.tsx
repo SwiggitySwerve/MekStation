@@ -55,6 +55,7 @@ import {
   NetworkedTurnOrders,
   type IMoveDraftControl,
 } from './NetworkedTurnOrders';
+import { UnitSystemOrders } from './NetworkedUnitSystemOrders';
 
 // =============================================================================
 // Types
@@ -257,6 +258,13 @@ export function NetworkedActionBar({
 
           {phase === GamePhase.PhysicalAttack && (
             <PhysicalAttackPhaseControls context={controlContext} />
+          )}
+
+          {controlContext.selectedUnitId && (
+            <UnitSystemOrders
+              context={controlContext}
+              id={controlContext.selectedUnitId}
+            />
           )}
 
           <CommonPhaseControls context={controlContext} />

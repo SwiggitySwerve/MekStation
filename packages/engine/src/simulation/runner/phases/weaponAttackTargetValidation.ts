@@ -5,6 +5,7 @@ import {
   type IGameState,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { stealthSecondaryTargetBlockedReason } from '@/utils/gameplay/electronicWarfare';
 import {
   getUnitLifecycle,
   getUnitOperability,
@@ -101,13 +102,20 @@ export function validateDeclaredAttackTarget(options: {
   gameId: string;
   unitId: string;
   targetId: string;
+  primaryTargetId?: string;
   declaredWeaponIds: readonly string[];
 }): { permitted: true; target: IUnitGameState } | { permitted: false } {
   const { currentState, declaredWeaponIds, events, gameId, targetId, unitId } =
     options;
   const attacker = currentState.units[unitId];
   const target = currentState.units[targetId];
-  const details = invalidTargetDetails(attacker, target, targetId);
+  const details =
+    invalidTargetDetails(attacker, target, targetId) ??
+    stealthSecondaryTargetBlockedReason(
+      target,
+      targetId,
+      options.primaryTargetId,
+    );
 
   if (details) {
     emitAttackInvalid({

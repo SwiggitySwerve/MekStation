@@ -7,8 +7,8 @@
  *   off-field/invalid rejections, precedence, and legal sibling resolution.
  * - Seam 5: Obsolete scalar helper `isTargetInAttackerFrontArc` stays removed
  *   from `weaponAttackC3.ts` while preserving live compatibility exports.
- * - Seam 6: `runAttackPhase` refreshes live ally/enemy `IAIUnitState` snapshots
- *   before each acting unit's action rather than reusing a pre-phase snapshot.
+ * - Seam 6: every unit in `runAttackPhase` declares before any fire resolves, so
+ *   none sees damage, jams or spent ammunition from the same phase.
  *
  * Pinned MegaMek (`config/reference-policy/derivation.json` `goalPins.megamek`
  * = `48fcb2f64a1b3f2d575707ce5653dad64927b587`):
@@ -879,8 +879,8 @@ describe('Seam 5: weaponAttackC3 obsolete scalar helper stays removed with compa
   });
 });
 
-describe('Seam 6: runAttackPhase refreshes live ally/enemy AI snapshots before each action', () => {
-  it('gives subsequent allies and opponents live post-action snapshots instead of pre-phase snapshots', () => {
+describe("Seam 6: runAttackPhase declares every unit's fire before resolving any", () => {
+  it("shows later allies and opponents the board as it was before the phase's fire", () => {
     const uac5 = makeUltraAC5('uac-5-0');
     const ac20 = makeAC20('ac-20-0');
     const enemyLaser = makeMediumLaser('enemy-ml-0', { location: 'left_arm' });
@@ -970,7 +970,7 @@ describe('Seam 6: runAttackPhase refreshes live ally/enemy AI snapshots before e
       invariantRunner: new InvariantRunner(),
       violations: [],
       events,
-      gameId: 'seam-6-live-snapshots',
+      gameId: 'seam-6-declared-together',
       random,
       weaponsByUnit: new Map<string, readonly IWeapon[]>([
         [player1.id, [uac5, ac20]],
@@ -989,7 +989,7 @@ describe('Seam 6: runAttackPhase refreshes live ally/enemy AI snapshots before e
       ]),
     });
 
-    // Sanity check that player-1's actions actually mutated live state mid-phase.
+    // Sanity check that player-1's actions changed the state once resolved.
     expect(finalState.units[player1.id].weaponsFiredThisTurn).toEqual(
       expect.arrayContaining([uac5.id, ac20.id]),
     );
@@ -997,23 +997,20 @@ describe('Seam 6: runAttackPhase refreshes live ally/enemy AI snapshots before e
     expect(finalState.units[opponent1.id].destroyedLocations).toContain(
       'left_arm',
     );
-    expect(finalState.units[opponent1.id].destroyed).toBe(false);
 
-    // When player-2 (ally of player-1) acts, it must see opponent-1's LIVE
-    // post-hit destroyedLocations and destroyed left_arm weapon (NOT stale pre-phase).
+    // player-2 declares against an undamaged opponent-1.
     const enemiesSeenByPlayer2 = bot.observedEnemiesByAttacker.get(player2.id);
     expect(enemiesSeenByPlayer2).toBeDefined();
     const opp1SeenByPlayer2 = enemiesSeenByPlayer2?.find(
       (enemy) => enemy.unitId === opponent1.id,
     );
     expect(opp1SeenByPlayer2).toBeDefined();
-    expect(opp1SeenByPlayer2?.destroyedLocations).toContain('left_arm');
+    expect(opp1SeenByPlayer2?.destroyedLocations ?? []).toEqual([]);
     expect(
       opp1SeenByPlayer2?.weapons.find((w) => w.id === enemyLaser.id)?.destroyed,
-    ).toBe(true);
+    ).toBe(false);
 
-    // When opponent-2 acts later in the same phase, it must see player-1's LIVE
-    // post-fire decremented ammo and jammed UAC/5 (NOT pre-phase full ammo/unjammed).
+    // opponent-2 declares before player-1's UAC/5 jams or any round is spent.
     const enemiesSeenByOpponent2 = bot.observedEnemiesByAttacker.get(
       opponent2.id,
     );
@@ -1024,8 +1021,8 @@ describe('Seam 6: runAttackPhase refreshes live ally/enemy AI snapshots before e
     expect(p1SeenByOpponent2).toBeDefined();
     expect(
       p1SeenByOpponent2?.weapons.find((w) => w.id === uac5.id)?.destroyed,
-    ).toBe(true);
-    expect(p1SeenByOpponent2?.ammo[ac20.id]).toBe(4);
-    expect(p1SeenByOpponent2?.ammo[uac5.id]).toBeLessThan(10);
+    ).toBe(false);
+    expect(p1SeenByOpponent2?.ammo[ac20.id]).toBe(5);
+    expect(p1SeenByOpponent2?.ammo[uac5.id]).toBe(10);
   });
 });

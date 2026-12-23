@@ -2,7 +2,7 @@ import type { IWeapon } from '@/simulation/ai/types';
 import type { IGameSession, IHexCoordinate } from '@/types/gameplay';
 
 import { scoreFacing } from '@/simulation/ai/MoveAI.scoring';
-import { runWeaponAttackForUnit } from '@/simulation/runner/phases/weaponAttackUnit';
+import { runWeaponAttackForUnit } from '@/simulation/runner/__tests__/unitWeaponFire';
 import { toAIUnitState } from '@/simulation/runner/SimulationRunnerSupport';
 import {
   Facing,

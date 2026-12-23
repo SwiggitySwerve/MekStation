@@ -426,13 +426,11 @@ describe('Simulation System Integration', () => {
       const runner2 = new SimulationRunner(22222);
       const result2 = runner2.run(config2);
 
-      // At least one property should differ
-      const isDifferent =
-        result1.winner !== result2.winner ||
-        result1.turns !== result2.turns ||
-        result1.events.length !== result2.events.length;
-
-      expect(isDifferent).toBe(true);
+      const rolls = ({ events }: typeof result1) =>
+        events.flatMap(({ payload }) =>
+          'roll' in payload ? [payload.roll] : [],
+        );
+      expect(rolls(result1)).not.toEqual(rolls(result2));
     });
 
     it('should allow replaying violations from saved snapshot', () => {

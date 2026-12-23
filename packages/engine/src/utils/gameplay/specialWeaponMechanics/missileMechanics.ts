@@ -48,7 +48,8 @@ export function isMissileWeapon(weaponId: string): boolean {
 export function isArtemisCompatibleMissileWeapon(weaponId: string): boolean {
   const id = weaponId.toLowerCase();
   if (id.includes('streak')) return false;
-  return id.includes('lrm') || id.includes('srm') || id.includes('mml');
+  // `torpedo` is the ammunition type of an LRT or SRT mount (LRTWeapon.java).
+  return ['lrm', 'srm', 'mml', 'torpedo'].some((kind) => id.includes(kind));
 }
 
 export function isNarcCompatibleMissileWeapon(weaponId: string): boolean {

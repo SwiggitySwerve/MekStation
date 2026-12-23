@@ -93,6 +93,8 @@ const WATER = terrainStringFromFeatures([
 export interface ICatalogBattleSetting {
   /** A second unit of the attacker's side, which stays where it deploys. */
   readonly friend?: string;
+  /** A second enemy, which stays where it deploys. */
+  readonly foe?: string;
   /** Hexes with heavy woods. */
   readonly woods?: readonly IHexCoordinate[];
   /** Hexes with water of depth 1. */
@@ -122,10 +124,11 @@ export function catalogBattle(
   optionalRules: readonly string[] = [],
   setting: ICatalogBattleSetting = {},
 ): ICatalogBattle {
-  const { friend } = setting;
+  const { friend, foe } = setting;
   const attacker = adapted(attackerSource, GameSide.Player, 'attacker');
   const target = adapted(targetSource, GameSide.Opponent, 'target');
   const friends = friend ? [adapted(friend, GameSide.Player, 'friend')] : [];
+  const foes = foe ? [adapted(foe, GameSide.Opponent, 'foe')] : [];
   const queue: number[] = [];
   let drawn = 0;
   const d6 = (): number => {
@@ -138,10 +141,10 @@ export function catalogBattle(
     new SeededRandom(7),
     gridWith(setting),
     [attacker, ...friends],
-    [target],
+    [target, ...foes],
     [
       ...[attacker, ...friends].map(({ id }) => pilot(id, GameSide.Player)),
-      pilot(target.id, GameSide.Opponent),
+      ...[target, ...foes].map(({ id }) => pilot(id, GameSide.Opponent)),
     ],
     {},
     d6,

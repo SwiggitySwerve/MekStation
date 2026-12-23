@@ -32,6 +32,7 @@ import {
   estimateAIAttackToHit,
   type IAITargetEstimateOptions,
 } from './AITargetToHitEstimate';
+import { damageAgainst } from './AIWeaponDamage';
 import { isAIWeaponReachableWithAmmo } from './AttackAIWeaponSelection';
 
 /**
@@ -68,7 +69,8 @@ export function expectedDamage(
   let totalExpected = 0;
 
   for (const weapon of attacker.weapons) {
-    if (weapon.damage <= 0) continue;
+    const damage = damageAgainst(weapon, target);
+    if (damage <= 0) continue;
     if (!isAIWeaponReachableWithAmmo(attacker, weapon, distance)) continue;
 
     const { linearKillProbability } = estimateAIAttackToHit(attacker, target, {
@@ -76,7 +78,7 @@ export function expectedDamage(
       weapon,
     });
     if (linearKillProbability <= 0) continue;
-    totalExpected += weapon.damage * linearKillProbability;
+    totalExpected += damage * linearKillProbability;
   }
 
   return totalExpected;

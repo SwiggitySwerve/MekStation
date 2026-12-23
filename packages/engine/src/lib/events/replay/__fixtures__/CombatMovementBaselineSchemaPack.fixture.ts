@@ -124,6 +124,10 @@ export const VALID_COMBAT_MOVEMENT_EVENT_PAYLOADS: Readonly<
     secondaryFacing: 3,
     torsoTwist: 'right',
   },
+  stealth_armor_switched: {
+    unitId: 'player-1-atlas-as7-d',
+    on: false,
+  },
 });
 
 /**

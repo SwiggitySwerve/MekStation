@@ -117,6 +117,8 @@ export const MEKSTATION_WIRE_INTENT_SOURCE_REFS = {
       'L42-L44',
     ),
   ],
+  ClearTurretJam: [],
+  SwitchStealthArmor: [],
   TorsoTwist: [
     wireDispatchSourceRef(
       'MekStation dispatchToEngine routes TorsoTwist wire intents to InteractiveSession.torsoTwist.',

@@ -115,6 +115,15 @@ const P2P_EJECT_SOURCE_REFS = [
   ),
 ] satisfies readonly ICombatFeatureSourceReference[];
 
+function unsupported(id: string): ICombatP2PActionSupportEntry {
+  return {
+    id,
+    layer: 'p2p-translation',
+    level: 'unsupported',
+    evidence: 'Peer-to-peer play is switched off and refuses this order',
+  };
+}
+
 const P2P_WITHDRAW_SOURCE_REFS = [
   mekstationDeviationSourceRef(
     'MekStation translateIntentToEvents routes withdraw into WithdrawalDeclared after ownership validation.',
@@ -184,6 +193,8 @@ export const P2P_INTENT_TRANSLATION_SUPPORT = {
     'translateIntentToEvents returns an activateMovementEnhancement host command and hostIntentRouter routes it to InteractiveSession.activateMovementEnhancement',
     P2P_ACTIVATE_MOVEMENT_ENHANCEMENT_SOURCE_REFS,
   ),
+  clearTurretJam: unsupported('clearTurretJam'),
+  switchStealthArmor: unsupported('switchStealthArmor'),
   torsoTwist: integrated(
     'torsoTwist',
     'translateIntentToEvents validates torso-twist ownership/phase/legality and emits FacingChanged with secondaryFacing',

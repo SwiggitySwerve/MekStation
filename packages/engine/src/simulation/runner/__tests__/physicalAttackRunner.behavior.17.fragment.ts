@@ -159,7 +159,8 @@ it('moves a missed charge attacker without queuing a normal charge-miss PSR', ()
   expect(resolvedPayload(events)).toMatchObject({
     attackType: 'charge',
     roll: 8,
-    toHitNumber: 14,
+    // Piloting 12 against 5 adds 7 (ChargeAttackAction.java:305).
+    toHitNumber: 21,
     hit: false,
   });
   expect(resolvedPayload(events).displacements).toEqual([
@@ -239,7 +240,7 @@ it('applies source-backed DFA Battle Armor target-class to-hit modifier', () => 
   expect(resolvedPayload(events)).toMatchObject({
     attackType: 'dfa',
     roll: 8,
-    toHitNumber: 9,
+    toHitNumber: 12,
     hit: false,
   });
 });

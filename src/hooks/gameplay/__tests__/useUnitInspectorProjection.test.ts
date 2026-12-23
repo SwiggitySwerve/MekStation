@@ -3,6 +3,7 @@ import type { IGameSession, IGameUnit, IUnitGameState } from '@/types/gameplay';
 import { GameSide } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/componentDamage';
 
 import { useUnitInspectorProjection } from '../useUnitInspectorProjection';
 
@@ -181,5 +182,42 @@ describe('useUnitInspectorProjection silhouette chassis class', () => {
       expected,
     );
     expect(silhouetteClass({ tonnage })).toBe(expected);
+  });
+});
+
+describe('useUnitInspectorProjection cockpit hit', () => {
+  function effectsAt(state: Partial<IUnitGameState>): readonly string[] {
+    const session = makeSession();
+    const { currentState } = session;
+    const units = {
+      ...currentState.units,
+      'player-1': makeUnitState({
+        id: 'player-1',
+        componentDamage: { ...DEFAULT_COMPONENT_DAMAGE, cockpitHit: true },
+        ...state,
+      }),
+    };
+    const view = useUnitInspectorProjection({
+      unitId: 'player-1',
+      session: { ...session, currentState: { ...currentState, units } },
+      viewerPlayerId: 'player-owner',
+      viewerSide: GameSide.Player,
+      fogContact: null,
+      opponentVisibilityScopes: {},
+    });
+    if (view?.kind !== 'friendly') throw new Error('Expected own unit');
+    return view.criticalEffects;
+  }
+
+  it('says who was lost while a two-seat cockpit still has its other crew', () => {
+    expect(effectsAt({ pilotWounds: 0 })).toEqual([
+      'Cockpit Hit, One Crew Member Killed',
+    ]);
+  });
+
+  it('says the cockpit is destroyed once nobody is left', () => {
+    expect(effectsAt({ pilotWounds: 6, destroyed: true })).toEqual([
+      'Cockpit Destroyed',
+    ]);
   });
 });

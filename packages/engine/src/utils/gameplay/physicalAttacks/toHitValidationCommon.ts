@@ -14,6 +14,7 @@ import {
 } from './constants';
 import { selectedArmActuatorDestroyed } from './restrictionLimbValidationHelpers';
 import { meleeWeaponIsArmMounted } from './restrictionMeleeWeaponValidationHelpers';
+import { appendBuildModifiers } from './toHitBuildModifiers';
 import {
   IPhysicalAttackInput,
   IPhysicalModifier,
@@ -112,6 +113,7 @@ export function appendCommonModifiers(
   }
   appendTargetEvasion(modifiers, input);
   appendAttackerSpotting(modifiers, input);
+  appendBuildModifiers(modifiers, input);
 }
 
 function appendTargetEvasion(
@@ -277,25 +279,19 @@ export function appendDfaTargetClassModifier(
   modifiers: IPhysicalModifier[],
   targetUnitType: string | undefined,
 ): void {
-  switch (normalizedUnitType(targetUnitType)) {
-    case 'infantry':
-      modifiers.push({
-        name: 'Infantry target',
-        value: 3,
-        source: 'target-class',
-      });
-      break;
-    case 'battlearmor':
-      modifiers.push({
-        name: 'Battle Armor target',
-        value: 1,
-        source: 'target-class',
-      });
-      break;
+  // Battle armor is infantry too (DfaAttackAction.java:336-343).
+  const type = normalizedUnitType(targetUnitType);
+  if (type === 'infantry' || type === 'battlearmor') {
+    modifiers.push({
+      name: 'Infantry target',
+      value: 3,
+      source: 'target-class',
+    });
   }
 }
 
-export function appendDfaPilotingDifferentialModifier(
+/** Charge and Death from Above (TWRulesPhysical.java:379). */
+export function appendPilotingDifferentialModifier(
   modifiers: IPhysicalModifier[],
   attackerPilotingSkill: number,
   targetPilotingSkill: number | undefined,

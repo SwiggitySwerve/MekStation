@@ -222,7 +222,6 @@ export function buildEligibilityBaseInput(options: {
     targetIsPushing: target.isPushing,
     targetDisplacementAttackTargetId: target.displacementAttackTargetId,
     targetedByDisplacementAttackerId: target.targetedByDisplacementAttackerId,
-    targetIsAirborne: target.isAirborne,
     targetIsAirborneVTOLorWIGE: targetAirborneVtolOrWigeReachable(
       target,
       context,

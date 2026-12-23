@@ -64,9 +64,9 @@ import { AttackAI } from '../ai/AttackAI';
 import { BotPlayer } from '../ai/BotPlayer';
 import { SeededRandom } from '../core/SeededRandom';
 import { InvariantRunner } from '../invariants/InvariantRunner';
+import { runWeaponAttackForUnit } from '../runner/__tests__/unitWeaponFire';
 import { runAttackPhase } from '../runner/phases/weaponAttack';
 import { isRunnerVehicleAttacker } from '../runner/phases/weaponAttackMountLegality';
-import { runWeaponAttackForUnit } from '../runner/phases/weaponAttackUnit';
 import {
   createMinimalUnitState,
   toAIUnitState,

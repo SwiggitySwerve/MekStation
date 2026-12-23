@@ -184,7 +184,6 @@ export function buildPhysicalAttackInput(options: {
       targetIsPushing: target.isPushing,
       targetDisplacementAttackTargetId: target.displacementAttackTargetId,
       targetedByDisplacementAttackerId: target.targetedByDisplacementAttackerId,
-      targetIsAirborne: target.isAirborne,
       targetIsAirborneVTOLorWIGE,
       attackerJumpMP: selection.movement.attackerJumpMP,
       attackerOccupiedBuildingId: unit.occupiedBuildingId,

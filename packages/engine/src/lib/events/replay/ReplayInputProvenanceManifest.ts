@@ -109,6 +109,7 @@ export const REPLAY_INPUT_PROVENANCE_MANIFEST = {
   [GameEventType.MovementLocked]: NONE,
   [GameEventType.RuntimeMovementStateChanged]: NONE,
   [GameEventType.MovementEnhancementActivated]: NONE,
+  [GameEventType.StealthArmorSwitched]: NONE,
   [GameEventType.FacingChanged]: NONE,
 
   // Combat ranged / indirect.

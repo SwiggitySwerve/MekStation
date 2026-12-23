@@ -84,6 +84,7 @@ export const MATCH_WIRE_V2_DECISIONS = {
   [GameEventType.RuntimeMovementStateChanged]: PUBLIC,
   [GameEventType.MovementEnhancementActivated]: PUBLIC,
   [GameEventType.FacingChanged]: PUBLIC,
+  [GameEventType.StealthArmorSwitched]: PUBLIC,
   [GameEventType.AttackDeclared]: SEALED_TO_ACTOR_UNTIL_REVEALED,
   [GameEventType.AttackLocked]: PUBLIC,
   [GameEventType.AttacksRevealed]: PUBLIC,

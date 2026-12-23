@@ -52,8 +52,8 @@ import { estimateAIAttackToHit } from '@/simulation/ai/AITargetToHitEstimate';
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SideKeyedAIPlayer } from '@/simulation/ai/SideKeyedAIPlayer';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
+import { runWeaponAttackForUnit } from '@/simulation/runner/__tests__/unitWeaponFire';
 import { createWeaponAttackManifestResolver } from '@/simulation/runner/phases/weaponAttackManifest';
-import { runWeaponAttackForUnit } from '@/simulation/runner/phases/weaponAttackUnit';
 import { toAIUnitState as toRunnerAIUnitState } from '@/simulation/runner/SimulationRunnerSupport';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import {

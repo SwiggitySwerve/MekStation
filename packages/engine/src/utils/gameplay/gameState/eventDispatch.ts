@@ -50,6 +50,7 @@ import {
   type IUnitRetreatedPayload,
   type IUnitStoodPayload,
   type IUnitStuckPayload,
+  type IStealthArmorSwitchedPayload,
   type IWithdrawalDeclaredPayload,
 } from '@/types/gameplay';
 
@@ -116,6 +117,7 @@ import {
   applyPhaseChanged,
   applyTurnStarted,
 } from './phaseManagement';
+import { applyStealthArmorSwitched } from './stealthArmorState';
 import { applyMinefieldChanged, applyTerrainChanged } from './terrainReducer';
 import { applyUnitControlChanged } from './unitControlState';
 import {
@@ -224,6 +226,8 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
     withPayload<IMovementEnhancementActivatedPayload>(
       applyMovementEnhancementActivated,
     ),
+  [GameEventType.StealthArmorSwitched]:
+    withPayload<IStealthArmorSwitchedPayload>(applyStealthArmorSwitched),
   [GameEventType.FacingChanged]:
     withPayload<IFacingChangedPayload>(applyFacingChanged),
   [GameEventType.AttackDeclared]:

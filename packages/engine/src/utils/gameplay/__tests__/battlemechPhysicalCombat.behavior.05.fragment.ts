@@ -61,7 +61,7 @@ describe('BattleMech physical combat behavior validation lane', () => {
     expect(
       battleArmorOptions.find((option) => option.attackType === 'dfa')?.toHit
         .finalToHit,
-    ).toBe(6);
+    ).toBe(9);
   });
 
   it('surfaces DFA piloting skill differential in eligibility projection', () => {

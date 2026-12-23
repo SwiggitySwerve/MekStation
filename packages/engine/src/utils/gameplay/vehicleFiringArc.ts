@@ -175,17 +175,23 @@ export function canVehicleWeaponReach(params: {
 // =============================================================================
 
 /**
- * True if the vehicle's primary turret is currently locked.
+ * True if the vehicle's primary turret cannot turn: locked, or jammed until
+ * the crew clears it (Tank.java:506).
  */
 export function isPrimaryTurretLocked(state: IVehicleCombatState): boolean {
-  return state.turretLock.primaryLocked;
+  return (
+    state.turretLock.primaryLocked || state.turretLock.primaryJammed === true
+  );
 }
 
 /**
- * True if the vehicle's secondary turret is currently locked.
+ * True if the vehicle's secondary turret is currently locked or jammed.
  */
 export function isSecondaryTurretLocked(state: IVehicleCombatState): boolean {
-  return state.turretLock.secondaryLocked;
+  return (
+    state.turretLock.secondaryLocked ||
+    state.turretLock.secondaryJammed === true
+  );
 }
 
 /** A represented primary turret with a surviving location. */

@@ -29,11 +29,17 @@ import {
   requestSpot,
   replayToSequence,
   rollInitiative,
+  lockAttack,
   torsoTwist,
 } from '@/utils/gameplay/gameSession';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 import { isSupportedPhysicalAttackType } from '@/utils/gameplay/physicalAttacks/types';
+import {
+  orderedStealthArmorOn,
+  orderStealthArmor,
+} from '@/utils/gameplay/stealthArmorSwitch';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
+import { mayOrderTurretJamCleared } from '@/utils/gameplay/vehicleTurretLifecycle';
 import { logger } from '@/utils/logger';
 
 // Benign module cycle (same shape as useGameplayStore.helpers): the
@@ -95,6 +101,8 @@ const GAMEPLAY_ACTION_HANDLERS: Readonly<
   'facing-right': handleFacingAction,
   'facing-left': handleFacingAction,
   'torso-twist': handleTorsoTwistAction,
+  'clear-turret-jam': handleClearTurretJamAction,
+  'switch-stealth-armor': handleSwitchStealthArmorAction,
   'request-spot': handleRequestSpotAction,
   'begin-round': handleBeginRoundAction,
   'choose-order': handleTurnChoice,
@@ -287,6 +295,31 @@ function handleTorsoTwistAction(context: GameplayActionContext): void {
   context.set({
     session: torsoTwist(session, selectedUnitId, secondaryFacing),
   });
+}
+
+function handleClearTurretJamAction(context: GameplayActionContext): void {
+  const { session, interactiveSession } = context;
+  const unitId = getActivePhaseUnitId(session);
+  if (!unitId || !mayOrderTurretJamCleared(session, unitId)) return;
+  if (interactiveSession) {
+    interactiveSession.clearTurretJam(unitId);
+    setSessionFromInteractive(context);
+    return;
+  }
+  context.set({ session: lockAttack(session, unitId, true) });
+}
+
+function handleSwitchStealthArmorAction(context: GameplayActionContext): void {
+  const { session, interactiveSession } = context;
+  const unitId = getActivePhaseUnitId(session);
+  if (!unitId) return;
+  const on = !orderedStealthArmorOn(session.currentState.units[unitId]);
+  if (interactiveSession) {
+    interactiveSession.switchStealthArmor(unitId, on);
+    setSessionFromInteractive(context);
+    return;
+  }
+  context.set({ session: orderStealthArmor(session, unitId, on) });
 }
 
 function handleRequestSpotAction(context: GameplayActionContext): void {
