@@ -9,9 +9,11 @@
 import { EngineType } from '@/types/construction/EngineType';
 import {
   IValidationContext,
+  ValidationCategory,
   ValidationSeverity,
 } from '@/types/validation/rules/ValidationRuleInterfaces';
 import {
+  ArmorLevelRule,
   TotalWeightRule,
   WeightRoundingRule,
   TotalSlotsRule,
@@ -85,6 +87,12 @@ describe('StandardValidationRules', () => {
 
       expect(result.errors[0].suggestion).toBeDefined();
       expect(result.errors[0].suggestion).toContain('5');
+    });
+
+    it('should have correct rule metadata', () => {
+      expect(TotalWeightRule.id).toBe('weight.total');
+      expect(TotalWeightRule.name).toBe('Total Weight');
+      expect(TotalWeightRule.category).toBe(ValidationCategory.WEIGHT);
     });
   });
 
@@ -482,7 +490,11 @@ describe('StandardValidationRules', () => {
 
       registerStandardRules(mockRegistry);
 
-      expect(registered.length).toBe(getStandardValidationRules().length);
+      expect(registered).toEqual(
+        getStandardValidationRules().map((rule) => rule.id),
+      );
+      expect(registered).toHaveLength(9);
+      expect(registered).toContain(ArmorLevelRule.id);
     });
   });
 });

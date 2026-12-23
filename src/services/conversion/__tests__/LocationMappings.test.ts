@@ -184,6 +184,12 @@ describe('LocationMappings', () => {
       expect(parseLocation('Invalid')).toBeUndefined();
       expect(parseLocation('')).toBeUndefined();
     });
+
+    it('should parse abbreviated (Rear) names', () => {
+      expect(parseLocation('CT (Rear)')?.isRear).toBe(true);
+      expect(parseLocation('LT (Rear)')?.isRear).toBe(true);
+      expect(parseLocation('RT (Rear)')?.isRear).toBe(true);
+    });
   });
 
   describe('convertArmorLocations', () => {
