@@ -66,7 +66,7 @@ function assertOpponentDecisionComplete(
   if (open) throw new Error('opponent-decision-incomplete');
 }
 
-function acceptedHead(ctx: IServerMatchHostIntentContext) {
+export function acceptedHead(ctx: IServerMatchHostIntentContext) {
   const head =
     hasHistoryBranchStore(ctx.store) && isHistoryBranchStoreReady(ctx.store)
       ? ctx.store.readEffectiveHead({
@@ -96,6 +96,8 @@ export async function driveCoopOpponent(input: {
   readonly context: () => IServerMatchHostIntentContext;
   readonly current: () => boolean;
   readonly connected: (playerId: string) => boolean;
+  /** Whether every player who commands a unit is here; null if unknown. */
+  readonly crewConnected: () => boolean | null;
   readonly bindCampaign: (sessionId: string) => Promise<void>;
   readonly halt: () => void;
 }): Promise<readonly IServerMessage[]> {
@@ -119,7 +121,9 @@ export async function driveCoopOpponent(input: {
     const participants =
       meta.coopMission.deployingPlayerIds ??
       meta.sideAssignments.map((side) => side.playerId);
-    const ready = () => input.current() && participants.every(input.connected);
+    const ready = () =>
+      input.current() &&
+      (input.crewConnected() ?? participants.every(input.connected));
     // No timers and no phase-loop: at most this phase's remaining units.
     for (
       let left = initial.session.getSession().units.length;

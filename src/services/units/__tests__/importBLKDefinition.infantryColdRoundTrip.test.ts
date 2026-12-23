@@ -626,7 +626,7 @@ describe('Infantry cold BLK import, detached edits, motion identity, and custom 
       );
     });
 
-    it('allows non-BV export and projection on catalog-derived state with editor-table secondary weapon while keeping BV fail-closed', () => {
+    it('allows non-BV export and projection on catalog-derived state with editor-table secondary weapon, and prices it', () => {
       const baseFoot = loadCatalogDoc('foot-platoon-dcms-rifle-2620+.json');
       const edited: InfantryState = {
         ...detach(openFromContract(baseFoot), true),
@@ -651,9 +651,25 @@ describe('Infantry cold BLK import, detached edits, motion identity, and custom 
         count: 2,
       });
 
-      // BV/offense path stays strictly fail-closed on unresolved MegaMek BV weapon name
+      // Two support weapons per squad cost the platoon its 1 MP
+      // (ConvInfantry.java:1133-1142, 48fcb2f64), so the speed factor is 0.44:
+      // 28 x 1.5 + (20 x 1.59 + 8 x 2.91) x 2 x 0.44 = 90.5 before rounding.
+      const bv = computeInfantryStateBV(edited);
+      expect(bv.secondaryBV * 28).toBeCloseTo(8 * 2.91, 6);
+      expect(bv.motiveMultiplier).toBe(0.44);
+      expect(bv.final).toBe(90);
+    });
+
+    it('keeps BV fail-closed for a weapon that names nothing', () => {
+      const baseFoot = loadCatalogDoc('foot-platoon-dcms-rifle-2620+.json');
+      const effective = resolveEffectiveInfantryFacts({
+        ...detach(openFromContract(baseFoot), true),
+        secondaryWeapon: 'Phaser',
+        secondaryWeaponCount: 2,
+      });
+      expect(effective.motion.ok).toBe(true);
       expect(() => effective.movement).toThrow(
-        /Unresolved infantry BV weapon: SRM Launcher/,
+        "Infantry weapon 'Phaser' is not an editor or catalog infantry weapon",
       );
     });
   });

@@ -38,7 +38,10 @@ import {
   infantrySpecializationModifier,
 } from './infantryBVFactors';
 import { assertValidInfantryCalculatorBVInputs } from './infantryBVInputGuard';
-import { getInfantryBVWeapon } from './weaponTable';
+import {
+  getInfantryBVWeapon,
+  resolveInfantryWeapon,
+} from './infantryWeaponResolver';
 
 // =============================================================================
 // Public Types
@@ -47,17 +50,15 @@ import { getInfantryBVWeapon } from './weaponTable';
 /**
  * A single trooper weapon reference — primary or secondary.
  *
- * `damageDivisor` is the infantry weapon damage divisor from the weapon table
- * (e.g. Rifle = 10, SRM Launcher = 6). The BV contribution of a weapon at
- * infantry scale is `bv / damageDivisor` because the damage divisor represents
- * how many troopers share one "weapon-worth" of BV per TechManual.
+ * Catalog weapon BV is already per shooter, so the adapter passes a
+ * `damageDivisor` of 1; the calculator divides by whatever a caller gives.
  */
 export interface InfantryWeaponRef {
   /** Catalog id (e.g. `inf-laser-rifle`). */
   id: string;
   /** Weapon BV override — if omitted the resolver provides it. */
   bvOverride?: number;
-  /** Damage divisor from the infantry weapon table. */
+  /** Divides the weapon BV; 1 for a catalog weapon. */
   damageDivisor: number;
   /**
    * For secondary weapons: troopers-per-weapon ratio (denominator only).
@@ -176,21 +177,18 @@ const ANTI_MECH_MULTIPLIER = 1.1;
 // =============================================================================
 
 /**
- * Resolve an infantry weapon's BV — prefers `bvOverride`, falls back to catalog.
- * Returns 0 on unresolvable ids (logged by resolver in non-test envs).
+ * An infantry weapon's BV per shooter: `bvOverride`, else its catalog weapon's.
+ * Throws `UnresolvedInfantryWeaponError` for an id that names no weapon.
  */
 function resolveWeaponBV(weapon: InfantryWeaponRef): number {
   if (typeof weapon.bvOverride === 'number') return weapon.bvOverride;
-  const result = resolveEquipmentBV(weapon.id);
-  return result.battleValue;
+  return resolveInfantryWeapon({ id: weapon.id }).battleValue;
 }
 
 /**
  * Primary weapon contribution = weaponBV / damageDivisor.
  *
- * A Laser Rifle (BV 12, divisor 1) contributes `12 / 1 = 12` per trooper.
- * A Rifle (BV 0 at catalog level) contributes 0 — per-trooper BV falls back to
- * the floor set by armor-kit additions in that case.
+ * A weapon BV of 12 with divisor 1 contributes `12 / 1 = 12` per trooper.
  */
 export function calculateInfantryPrimaryBV(weapon: InfantryWeaponRef): number {
   if (weapon.damageDivisor <= 0) return 0;

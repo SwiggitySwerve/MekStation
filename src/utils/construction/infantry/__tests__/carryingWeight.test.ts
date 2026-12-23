@@ -250,8 +250,12 @@ describe('computeInfantryCarryingWeightFromState — pinned TestInfantry parity'
     expect(calculateInfantryTransportWeight(clan)).toBe(2.5);
     expect(calculateInfantryTransportWeight(env)).toBe(2.5);
 
-    // BV still reflects kit protection.
-    expect(computeInfantryStateBV(flak).final).toBeGreaterThan(
+    // BV still reflects kit protection: the Clan kit's divisor is 2, Flak's is 1
+    // (MiscType.java, 48fcb2f64), so Flak adds nothing.
+    expect(computeInfantryStateBV(flak).final).toBe(
+      computeInfantryStateBV(bare).final,
+    );
+    expect(computeInfantryStateBV(clan).final).toBeGreaterThan(
       computeInfantryStateBV(bare).final,
     );
   });

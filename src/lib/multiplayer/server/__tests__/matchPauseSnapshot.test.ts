@@ -15,6 +15,24 @@ const pending = [
 ];
 
 describe('buildPauseSnapshot', () => {
+  it('lists a mission player past their reconnect time without a countdown', () => {
+    expect(
+      buildPauseSnapshot({
+        matchId: 'm',
+        pending: [],
+        unattended: ['pid_guest'],
+        gmAbsent: false,
+        opponentFaulted: false,
+      }),
+    ).toEqual({
+      kind: 'MatchPaused',
+      matchId: 'm',
+      ts: expect.any(String),
+      reason: 'peer-pending',
+      pendingSlots: ['coop:pid_guest'],
+    });
+  });
+
   beforeEach(() => jest.useFakeTimers().setSystemTime(1_000));
   afterEach(() => jest.useRealTimers());
 

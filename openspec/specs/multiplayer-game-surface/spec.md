@@ -67,7 +67,7 @@ The system SHALL encode each player action as an `IGameIntent` wrapped in an `In
 
 ### Requirement: Turn-Ownership Gate
 
-The system SHALL enable intent-producing controls only when the local player's side is the active side for a phase that accepts that side's intents. At all other times the surface SHALL render a passive "waiting for opponent" indicator.
+The system SHALL enable intent-producing controls only when the local player's side is the active side for a phase that accepts that side's intents. At all other times the surface SHALL render a passive "waiting for opponent" indicator. In a hosted co-op mission, the surface SHALL also disable them, with the reason, while the active unit is commanded by a teammate.
 
 #### Scenario: Controls enabled on the local side's turn
 
@@ -81,6 +81,16 @@ The system SHALL enable intent-producing controls only when the local player's s
 - **WHEN** the surface renders
 - **THEN** intent-producing controls SHALL be disabled
 - **AND** a "waiting for opponent" indicator SHALL be shown
+
+### Requirement: Unit Command Notice
+
+While a teammate commands another player's units in a hosted co-op mission, the surface SHALL tell every player whose units they are, by unit name, and who commands them. It SHALL derive the notice from the battle's state and events, so a reload or a late join shows it too. It SHALL NOT show raw player ids.
+
+#### Scenario: Players read who commands the missing player's units
+
+- **GIVEN** a host who took over a guest's units
+- **WHEN** the host, another player and the returned guest view the battle
+- **THEN** each SHALL read a sentence naming those units and who commands them now
 
 ### Requirement: Opponent Move Rendering Under Fog of War
 
@@ -220,7 +230,7 @@ status and grace facts so a later match does not inherit them.
 
 ### Requirement: Pause Reason Presentation
 
-The networked game surface SHALL name why a match is paused. The client SHALL keep the `MatchPaused` reason with its pause state and SHALL show one short sentence for a GM-absent or opponent-fault pause. It SHALL show the reconnect countdown and record a reconnect grace only while the snapshot names a pending seat. A later snapshot SHALL replace the earlier one, and a snapshot without pending seats SHALL drop the earlier peer grace. A timed-out match SHALL stay aborted whatever the reason.
+The networked game surface SHALL name why a match is paused. The client SHALL keep the `MatchPaused` reason with its pause state and SHALL show one short sentence for a GM-absent or opponent-fault pause. It SHALL show the reconnect countdown and record a reconnect grace only while the snapshot names a pending seat and carries its grace. A later snapshot SHALL replace the earlier one, and a snapshot without pending seats SHALL drop the earlier peer grace. A timed-out match SHALL stay aborted whatever the reason.
 
 #### Scenario: Non-peer pause shows no countdown
 

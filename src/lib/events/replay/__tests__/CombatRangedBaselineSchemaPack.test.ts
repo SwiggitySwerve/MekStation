@@ -171,6 +171,23 @@ describe('combat ranged/indirect baseline schema pack', () => {
     expect(result.payload).toEqual(REDACTED_ATTACK_RESOLVED_PAYLOAD);
   });
 
+  it('accepts what a fogged viewer now receives from a hidden attacker', () => {
+    const { toHitNumber: _withheld, ...shot } =
+      REDACTED_ATTACK_RESOLVED_PAYLOAD;
+    const interception = {
+      defenderId: 'player-1',
+      targetId: 'player-1',
+      amsWeaponId: 'ams-1',
+      projectilesIntercepted: 4,
+      ammoConsumed: 1,
+      roll: [3, 5],
+    };
+    expect(registry.upcast('attack_resolved', 1, shot).payload).toEqual(shot);
+    expect(
+      registry.upcast('ams_interception', 1, interception).payload,
+    ).toEqual(interception);
+  });
+
   it('rejects redacted-form mutations (missing/extra/ill-typed)', () => {
     const redactedMutations: readonly ((p: MutablePayload) => void)[] = [
       (p) => delete p['roll'],

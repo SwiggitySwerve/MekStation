@@ -60,7 +60,7 @@
     "@swc/core": "^1.15.30",
     "@swc/jest": "^0.2.39",
     "@types/jest": "^30.0.0",
-    "@types/node": "^20.10.0",
+    "@types/node": "^22.20.8",
     "concurrently": "^9.2.4",
     "cross-env": "^7.0.3",
     "electron": "^43.2.0",

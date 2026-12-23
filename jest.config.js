@@ -5,6 +5,7 @@ const {
   toIgnorePattern,
   toTestMatch,
 } = require('./config/jest/corpus-suites');
+const { deferredPatterns } = require('./config/jest/deferred-tests');
 const { perfSensitiveTestPatterns } = require('./config/jest/perf-sensitive');
 
 const createJestConfig = nextJest({
@@ -65,6 +66,8 @@ const sharedCoveragePathIgnorePatterns = [
 const unitTestPathIgnorePatterns = [
   ...sharedTestPathIgnorePatterns,
   '\\.a11y\\.test\\.(ts|tsx)$',
+  // Groups a pull request leaves to main during the rework; empty elsewhere.
+  ...deferredPatterns(process.env.DEFER_TEST_GROUPS),
 ];
 
 if (process.env.JEST_EXCLUDE_PERF_SENSITIVE === 'true') {

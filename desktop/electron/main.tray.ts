@@ -4,7 +4,6 @@ import { APP_IPC_CHANNELS, IRecentFile } from '../types/BaseTypes';
 
 interface ITrayMenuContext {
   readonly checkForUpdates: () => Promise<void>;
-  readonly createBackup: () => Promise<boolean>;
   readonly handleOpenRecent: (fileId: string) => void;
   readonly importUnitFile: () => Promise<void>;
   readonly recentFiles: readonly IRecentFile[];
@@ -14,7 +13,6 @@ interface ITrayMenuContext {
 
 export function buildTrayMenu({
   checkForUpdates,
-  createBackup,
   handleOpenRecent,
   importUnitFile,
   recentFiles,
@@ -68,12 +66,6 @@ export function buildTrayMenu({
       },
     },
     { type: 'separator' },
-    {
-      label: 'Backup Data',
-      click: () => {
-        void createBackup();
-      },
-    },
     {
       label: 'Check for Updates',
       click: () => {

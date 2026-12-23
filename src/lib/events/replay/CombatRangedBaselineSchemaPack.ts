@@ -136,11 +136,47 @@ const attackResolvedRedactedSchema = z
   .object({
     targetId: z.string(),
     roll: finiteNumber,
-    toHitNumber: finiteNumber,
+    // Recorded by older versions; the server no longer sends it.
+    toHitNumber: finiteNumber.optional(),
     hit: z.boolean(),
     location: z.string().optional(),
     damage: finiteNumber.optional(),
     rolls: z.array(finiteNumber).optional(),
+  })
+  .strict();
+
+const amsInterceptionPublicSchema = z
+  .object({
+    defenderId: z.string(),
+    targetId: z.string(),
+    attackerId: z.string(),
+    incomingWeaponId: z.string(),
+    amsWeaponId: z.string(),
+    resolution: z.enum(['cluster-table', 'single-missile']),
+    incomingProjectiles: finiteNumber,
+    projectilesIntercepted: finiteNumber,
+    projectilesRemaining: finiteNumber,
+    ammoConsumed: finiteNumber,
+    roll: z.array(finiteNumber),
+    clusterRoll: finiteNumber.optional(),
+    clusterModifier: finiteNumber.optional(),
+    modifiedClusterRoll: finiteNumber.optional(),
+    ammoBinId: z.string().optional(),
+    ammoRemaining: finiteNumber.optional(),
+  })
+  .strict();
+
+/** Fog-of-war redacted `IRedactedAMSInterceptionPayload` mirror. */
+const amsInterceptionRedactedSchema = z
+  .object({
+    defenderId: z.string(),
+    targetId: z.string(),
+    amsWeaponId: z.string(),
+    projectilesIntercepted: finiteNumber,
+    ammoConsumed: finiteNumber,
+    roll: z.array(finiteNumber),
+    ammoBinId: z.string().optional(),
+    ammoRemaining: finiteNumber.optional(),
   })
   .strict();
 
@@ -251,26 +287,10 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
       roundsRemaining: finiteNumber,
     })
     .strict(),
-  [GameEventType.AMSInterception]: z
-    .object({
-      defenderId: z.string(),
-      targetId: z.string(),
-      attackerId: z.string(),
-      incomingWeaponId: z.string(),
-      amsWeaponId: z.string(),
-      resolution: z.enum(['cluster-table', 'single-missile']),
-      incomingProjectiles: finiteNumber,
-      projectilesIntercepted: finiteNumber,
-      projectilesRemaining: finiteNumber,
-      ammoConsumed: finiteNumber,
-      roll: z.array(finiteNumber),
-      clusterRoll: finiteNumber.optional(),
-      clusterModifier: finiteNumber.optional(),
-      modifiedClusterRoll: finiteNumber.optional(),
-      ammoBinId: z.string().optional(),
-      ammoRemaining: finiteNumber.optional(),
-    })
-    .strict(),
+  [GameEventType.AMSInterception]: z.union([
+    amsInterceptionPublicSchema,
+    amsInterceptionRedactedSchema,
+  ]),
   [GameEventType.DesignatorMarkerApplied]: z
     .object({
       attackerId: z.string(),

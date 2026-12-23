@@ -27,7 +27,7 @@ import {
   getInfantryMountMovementTuple,
   parseInfantryMount,
 } from './infantryMounts';
-import { getInfantryBVWeapon } from './weaponTable';
+import { getInfantryBVWeapon } from './infantryWeaponResolver';
 
 // ============================================================================
 // Composition helpers

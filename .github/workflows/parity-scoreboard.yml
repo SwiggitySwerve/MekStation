@@ -1,9 +1,43 @@
 name: Parity Scoreboard
 
 # Independent observation only: never add a PR trigger or aggregator dependency.
+# A push runs it when it changes what the census reads: the converter, the BV
+# and construction code with its imports, equipment data, the references
+# (scripts/ci/push-paths.test.mjs checks `paths` against the import closure).
+# The daily run is the backstop for anything that list misses.
 on:
   push:
     branches: [main]
+    paths:
+      - '.github/workflows/parity-scoreboard.yml'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'tsconfig*.json'
+      - 'config/reference/**'
+      - 'config/reference-policy/**'
+      - 'public/data/equipment/**'
+      - 'scripts/*.ts'
+      - 'scripts/*.json'
+      - 'scripts/ci/parity-scoreboard*'
+      - 'scripts/ci/ci-report-github.mjs'
+      - 'scripts/ci/import-closure.cjs'
+      - 'scripts/ci/markdown.mjs'
+      - 'scripts/equipment-catalog/capital-bv.json'
+      - 'scripts/java-reference/**'
+      - 'scripts/unit-conversion/**'
+      - 'src/constants/**'
+      - 'src/hooks/**'
+      - 'src/services/**'
+      - 'src/stores/**'
+      - 'src/types/**'
+      - 'src/utils/**'
+      # Combat rules and tests are not part of the census.
+      - '!src/utils/gameplay/**'
+      - '!**/__tests__/**'
+      - '!**/*.test.*'
+  schedule:
+    # Daily at 09:30 UTC, with PR Checks' daily run.
+    - cron: '30 9 * * *'
   workflow_dispatch:
     inputs:
       ref:

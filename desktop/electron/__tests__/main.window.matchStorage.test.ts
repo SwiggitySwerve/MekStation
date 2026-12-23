@@ -61,10 +61,8 @@ async function launchedServerEnv(): Promise<NodeJS.ProcessEnv> {
     appPath: path.join(root, 'app'),
     config: {
       autoSaveInterval: 30000,
-      backupInterval: 300000,
       developmentMode: false,
       enableAutoUpdater: false,
-      enableBackups: true,
       enableSystemTray: false,
       updateCheckIntervalMs: 3600000,
       windowBounds: {
