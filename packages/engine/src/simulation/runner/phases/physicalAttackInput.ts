@@ -1,4 +1,5 @@
 import { IGameState, IHexGrid } from '@/types/gameplay';
+import { isRepresentedTargetImmobile } from '@/utils/gameplay/combatImmobility';
 import { calculateFiringArc } from '@/utils/gameplay/firingArc';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import { hasNativeHitTable } from '@/utils/gameplay/nativeAttackHitEvents';
@@ -174,7 +175,7 @@ export function buildPhysicalAttackInput(options: {
       targetEvading: target.isEvading,
       targetEvasionBonus: target.evasionBonus,
       targetMovementComplete: true,
-      targetImmobile: target.shutdown ?? false,
+      targetImmobile: isRepresentedTargetImmobile(target),
       targetExists: true,
       targetObjectType: physicalTargetObjectTypeForUnitType(target.unitType),
       targetDestroyed: target.destroyed,

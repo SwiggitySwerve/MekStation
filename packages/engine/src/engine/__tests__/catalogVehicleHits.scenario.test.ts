@@ -2,7 +2,12 @@
  * Shots at vehicles, fired in a player's battle between units of the catalog
  * (MegaMek 48fcb2f64a1b Tank.java, TWDamageManager.java).
  */
-import type { IDamageAppliedPayload, IGameEvent } from '@/types/gameplay';
+import type {
+  IAttackDeclaredPayload,
+  IDamageAppliedPayload,
+  IGameEvent,
+  IMotiveDamagedPayload,
+} from '@/types/gameplay';
 
 import { GameEventType } from '@/types/gameplay';
 
@@ -12,6 +17,7 @@ const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 /** Front armor 2, structure 5: a medium laser reaches the structure. */
 const THIN = 'vehicles/BattleMech Recovery Vehicle';
 const TWO_TURRETS = 'vehicles/Vidar Heavy Defense Tank';
+const ARMORED_MOTIVE = 'vehicles/Bellona Hover Tank (XL)';
 const DEMOLISHER = 'vehicles/Demolisher Heavy Tank (Defensive)';
 /** Attack roll 12. */
 const HIT = [6, 6];
@@ -75,5 +81,65 @@ describe('a shot at the front of a tank', () => {
       'driver_hit',
       'crew_stunned',
     ]);
+  });
+});
+
+const HIT_FRONT_AND_TRACKS = [1, 2];
+const motive = (events: readonly IGameEvent[]) =>
+  events
+    .filter((event) => event.type === GameEventType.MotiveDamaged)
+    .map(({ payload }) => (payload as IMotiveDamagedPayload).severity);
+
+/** The turn after a laser hit the tracks with these two motive dice. */
+function turnAfterMotiveRoll(target: string, [first, second]: number[]) {
+  const battle = shootAt(target, [
+    ...HIT_FRONT_AND_TRACKS,
+    first,
+    3,
+    second,
+    3,
+  ]);
+  return { ...battle, mp: battle.session.getMovementCapability('target') };
+}
+
+describe('motive damage', () => {
+  it('needs no hole in the armor, only the location roll', () => {
+    expect(motive(shootAt(DEMOLISHER, HIT_FRONT_AND_TRACKS).events)).toEqual([
+      'minor',
+    ]);
+    // A 7 hits the front and reaches the structure, but not the tracks.
+    expect(motive(shootAt(THIN, [3, 4]).events)).toEqual([]);
+  });
+
+  it.each([
+    ['minor', [3, 3], 3, 5],
+    ['moderate', [4, 4], 2, 3],
+    ['immobilized', [6, 6], 0, 0],
+  ])('%s leaves the Demolisher %i/%i MP', (severity, dice, cruise, flank) => {
+    const { events, mp } = turnAfterMotiveRoll(DEMOLISHER, dice as number[]);
+    expect(motive(events)).toEqual([severity]);
+    expect(mp).toMatchObject({ walkMP: cruise, runMP: flank });
+  });
+
+  it('makes an immobilized tank an easier target', () => {
+    const { attacker, session, nextWeaponPhase } = turnAfterMotiveRoll(
+      DEMOLISHER,
+      [6, 6],
+    );
+    nextWeaponPhase();
+    const laser = attacker.weapons.find((w) => /medium laser/i.test(w.name))!;
+    session.applyAttack('attacker', 'target', [laser.id]);
+    const declared = session
+      .getSession()
+      .events.findLast((event) => event.type === GameEventType.AttackDeclared);
+    expect(
+      (declared?.payload as IAttackDeclaredPayload).modifiers,
+    ).toContainEqual(expect.objectContaining({ value: -4 }));
+  });
+
+  it('is softened by an armored motive system', () => {
+    // Hovercraft add 3 and the armored system takes off 2: 4 + 1 does nothing.
+    const { events } = turnAfterMotiveRoll(ARMORED_MOTIVE, [2, 2]);
+    expect(motive(events)).toEqual(['none']);
   });
 });

@@ -38,6 +38,9 @@ export function emitVehicleAttackHit(
   vehicleState: IVehicleCombatState,
   output: INativeHitEventWriter,
 ): ReturnType<typeof mapVehicleDestructionCause> | undefined {
+  const targetDefinition = params.roster?.find(
+    (unit) => unit.id === params.targetId,
+  );
   const hitOptions = buildVehicleHitLocationOptions(
     params.targetState,
     vehicleState.motionType,
@@ -82,6 +85,7 @@ export function emitVehicleAttackHit(
     {
       diceRoller: params.d6Roller,
       armorTypeByLocation: params.targetState.armorTypeByLocation,
+      armoredMotiveSystem: targetDefinition?.vehicleInit?.armoredMotiveSystem,
     },
   );
 
@@ -186,9 +190,7 @@ export function emitVehicleAttackHit(
 
   const critical = resolveVehicleCriticalIfTriggered({
     output,
-    targetDefinition: params.roster?.find(
-      (unit) => unit.id === params.targetId,
-    ),
+    targetDefinition,
     targetId: params.targetId,
     location: armorLocation,
     hitLocation,

@@ -96,6 +96,25 @@ function isThroughArmor(roll: number, direction: VehicleAttackDirection) {
   return roll === 2 || roll === 12 || (roll === 8 && fromSide);
 }
 
+/** What the attacker's side adds to a motive roll (`Entity.java:13726-13739`). */
+const MOTIVE_SIDE_MODIFIER: Readonly<Record<VehicleAttackDirection, number>> = {
+  front: 0,
+  left: 2,
+  right: 2,
+  rear: 1,
+};
+
+/** A 3, 4, 5 or 9 damages the motive system (`Tank.java:1378-1420`). */
+function motiveModifier(
+  roll: number,
+  direction: VehicleAttackDirection,
+  { isVTOL }: IVehicleHitLocationOptions,
+): Pick<IVehicleHitLocationResult, 'motiveModifier'> {
+  return !isVTOL && [3, 4, 5, 9].includes(roll)
+    ? { motiveModifier: MOTIVE_SIDE_MODIFIER[direction] }
+    : {};
+}
+
 const HULL_DOWN_FIXED_DICE: readonly [number, number] = [0, 0];
 
 /**
@@ -180,5 +199,6 @@ export function determineVehicleHitLocationFromRoll(
     direction,
     location: tableLocation(roll, direction, options, d6),
     isTAC: isThroughArmor(roll, direction),
+    ...motiveModifier(roll, direction, options),
   };
 }

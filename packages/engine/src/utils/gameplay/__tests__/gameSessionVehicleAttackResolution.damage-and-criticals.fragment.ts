@@ -319,11 +319,11 @@ describe('resolveAttack vehicle target dispatch', () => {
     ]);
     const diceRoller = diceRollerFor([
       [6, 6],
-      [3, 3],
+      [2, 2],
     ]);
-    // Motive roll 4 + 4 = 8 is a moderate hit (-2 cruise MP); 1 + 1 then
-    // rolls the structure-exposure critical check to no effect.
-    const d6Roller = d6RollerFor([4, 4, 1, 1]);
+    // A 4 on the location table damages the motive system. 5 + 5 is heavy
+    // damage, half of the cruise MP; 1 + 1 is a critical roll without effect.
+    const d6Roller = d6RollerFor([5, 5, 1, 1]);
 
     const resolved = resolveAttack(
       session,

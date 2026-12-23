@@ -5,6 +5,7 @@ import type {
 } from '@/types/gameplay';
 
 import { MovementType } from '@/types/gameplay';
+import { isRepresentedTargetImmobile } from '@/utils/gameplay/combatImmobility';
 
 import type { IPhysicalAttackContext } from './gameSessionPhysicalHelpers';
 
@@ -200,7 +201,7 @@ function buildTargetStateFields(
     targetPilotingSkill: targetState?.piloting,
     targetProne: targetState?.prone,
     targetMovementComplete: context.targetMovementComplete,
-    targetImmobile: targetState?.shutdown,
+    targetImmobile: isRepresentedTargetImmobile(targetState),
     targetExists: targetState !== undefined || targetObjectType !== undefined,
     targetDestroyed: targetState?.destroyed,
     targetRetreated: targetState?.hasRetreated,

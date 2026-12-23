@@ -380,6 +380,8 @@ export interface IMovementCapability {
   readonly tsmWalkBonus?: number;
   /** Walking MP leg damage has already taken off `walkMP`. */
   readonly legDamageWalkMP?: number;
+  /** Cruise MP motive damage has already taken off `walkMP`. */
+  readonly motiveDamageWalkMP?: number;
 }
 
 /**

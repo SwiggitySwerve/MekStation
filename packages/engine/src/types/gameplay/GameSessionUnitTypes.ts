@@ -515,6 +515,8 @@ export interface IGameUnit {
     readonly armor: Partial<Record<VehicleLocation | VTOLLocation, number>>;
     readonly structure: Partial<Record<VehicleLocation | VTOLLocation, number>>;
     readonly altitude?: number;
+    /** Carries an armored motive system. */
+    readonly armoredMotiveSystem?: true;
     readonly criticalAvailability?: IVehicleCriticalAvailabilityProfile;
   };
 }

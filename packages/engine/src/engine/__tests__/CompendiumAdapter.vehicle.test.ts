@@ -268,7 +268,6 @@ it.each([
   'Tracked',
   'Wheeled',
   'Hover',
-  'VTOL',
   'Naval',
   'Hydrofoil',
   'Submarine',
@@ -366,7 +365,8 @@ it.each([
       }));
       session.applyAttack(player.id, target.id, [player.weapons[0].id]);
       // Vehicle D6 adaptation consumes a 2D6 pair for each die, taking its first.
-      dice.push(6, 6, 3, 3, 4, 1, 4, 1, 1, 1, 1, 1);
+      // A 4 on the location table also damages the motive system, by 4 + 4.
+      dice.push(6, 6, 2, 2, 4, 1, 4, 1, 1, 1, 1, 1);
       session.advancePhase();
     }
     const result = session.getSession();

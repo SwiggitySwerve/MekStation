@@ -1,15 +1,7 @@
 /**
- * Motive Damage Module
- *
- * Rolls on the vehicle motive-damage table (TW p. 193) and applies the
- * resulting cruise-MP penalty. Hover / Hydrofoil / Naval motion types roll on
- * any hit (not just structure-exposing); all other motion types roll only
- * when damage exposes structure at Front/Side/Rear.
- *
- * @spec openspec/changes/add-vehicle-combat-behavior/specs/combat-resolution/spec.md
- *   #requirement vehicle-motive-damage-roll
- * @spec openspec/changes/add-vehicle-combat-behavior/specs/vehicle-unit-system/spec.md
- *   #requirement motive-damage-state-tracking
+ * Damage to a vehicle's motive system (Total Warfare p. 193, MegaMek 48fcb2f64
+ * TWGameManager.java:31569-31735 and Tank.java:1990-2020). Which hits cause it
+ * is decided by the hit location roll, `vehicleHitLocation.ts`.
  */
 
 import {
@@ -21,67 +13,58 @@ import {
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { computeFlankMP } from '@/utils/construction/vehicle/engine';
 
-import { D6Roller, defaultD6Roller, roll2d6 } from './diceTypes';
+import { D6Roller, roll2d6 } from './diceTypes';
 
 // =============================================================================
 // Motive-Damage Table
 // =============================================================================
 
 /**
- * 2d6 motive-damage table per TW:
- *   2-5  = no effect
- *   6-7  = minor (-1 cruise MP)
- *   8-9  = moderate (-2)
- *   10-11 = heavy (-3)
- *   12   = immobilized
+ * Roll 2d6 on the motive system damage table.
+ *
+ * @param cruiseMP what earlier motive hits left of the cruise MP
  */
 export function rollMotiveDamage(
-  diceRoller: D6Roller = defaultD6Roller,
-  modifier = 0,
+  diceRoller: D6Roller,
+  modifier: number,
+  cruiseMP: number,
 ): IMotiveDamageRollResult {
-  const rolled = roll2d6(diceRoller);
-  return motiveDamageFromRoll([rolled.dice[0], rolled.dice[1]], modifier);
+  const { dice } = roll2d6(diceRoller);
+  return motiveDamageFromRoll([dice[0], dice[1]], modifier, cruiseMP);
 }
 
 /**
- * Resolve motive-damage outcome from a pre-determined 2d6 result.
+ * The outcome of a motive roll: to 5 nothing, to 7 minor, to 9 moderate, to 11
+ * heavy, from 12 immobilized. Minor damage only makes the vehicle harder to
+ * steer, moderate costs 1 cruise MP and heavy half of what is left, keeping
+ * the odd point (Tank.java:1990-2020).
  */
 export function motiveDamageFromRoll(
   dice: readonly [number, number],
-  modifier = 0,
+  modifier: number,
+  cruiseMP: number,
 ): IMotiveDamageRollResult {
-  const [d1, d2] = dice;
-  const roll = d1 + d2 + modifier;
-
-  let severity: MotiveDamageSeverity;
-  let mpPenalty: number;
-  let immobilized = false;
-
-  if (roll <= 5) {
-    severity = 'none';
-    mpPenalty = 0;
-  } else if (roll <= 7) {
-    severity = 'minor';
-    mpPenalty = 1;
-  } else if (roll <= 9) {
-    severity = 'moderate';
-    mpPenalty = 2;
-  } else if (roll <= 11) {
-    severity = 'heavy';
-    mpPenalty = 3;
-  } else {
-    severity = 'immobilized';
-    mpPenalty = 0; // immobilized supersedes MP penalty
-    immobilized = true;
-  }
-
+  const roll = dice[0] + dice[1] + modifier;
+  const severity = motiveSeverity(roll);
   return {
-    dice: [d1, d2],
+    dice: [dice[0], dice[1]],
     roll,
     severity,
-    mpPenalty,
-    immobilized,
+    mpPenalty:
+      severity === 'moderate'
+        ? 1
+        : severity === 'heavy'
+          ? Math.floor(cruiseMP / 2)
+          : 0,
+    immobilized: severity === 'immobilized',
   };
+}
+
+function motiveSeverity(roll: number): MotiveDamageSeverity {
+  if (roll <= 5) return 'none';
+  if (roll <= 7) return 'minor';
+  if (roll <= 9) return 'moderate';
+  return roll <= 11 ? 'heavy' : 'immobilized';
 }
 
 // =============================================================================
@@ -89,26 +72,8 @@ export function motiveDamageFromRoll(
 // =============================================================================
 
 /**
- * Whether this motion type rolls for motive damage on ANY hit (not just
- * structure-exposing). Per TW: Hover, Hydrofoil, Naval vehicles are
- * motive-fragile (task 4.6 / spec scenario "Hover motive sensitivity").
- */
-export function requiresMotiveRollOnAnyHit(
-  motionType: GroundMotionType,
-): boolean {
-  return (
-    motionType === GroundMotionType.HOVER ||
-    motionType === GroundMotionType.HYDROFOIL ||
-    motionType === GroundMotionType.NAVAL ||
-    motionType === GroundMotionType.SUBMARINE ||
-    motionType === GroundMotionType.WIGE
-  );
-}
-
-/**
  * Flat movement-mode modifier applied before the motive-damage table lookup.
- * Mirrors MegaMek TWGameManager.vehicleMotiveDamage lines 28241-28268 for
- * non-jump motive damage.
+ * Mirrors MegaMek TWGameManager.vehicleMotiveDamage (31571-31602).
  */
 export function motiveRollModifierForMotionType(
   motionType: GroundMotionType,
@@ -127,17 +92,6 @@ export function motiveRollModifierForMotionType(
     default:
       return 0;
   }
-}
-
-/**
- * Compatibility shim for older callers. Motive damage parity now applies flat
- * roll modifiers before table lookup instead of mutating heavy outcomes.
- */
-export function applyMotionTypeAggravation(
-  result: IMotiveDamageRollResult,
-  _motionType: GroundMotionType,
-): IMotiveDamageRollResult {
-  return result;
 }
 
 // =============================================================================

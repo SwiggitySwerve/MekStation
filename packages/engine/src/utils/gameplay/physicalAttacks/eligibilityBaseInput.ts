@@ -1,4 +1,5 @@
 import { type IUnitGameState, MovementType } from '@/types/gameplay';
+import { isRepresentedTargetImmobile } from '@/utils/gameplay/combatImmobility';
 
 import type { IEligibilityContext } from './eligibilityContext';
 
@@ -207,7 +208,7 @@ export function buildEligibilityBaseInput(options: {
     attackerStuck: attacker.isStuck,
     targetProne: target.prone,
     targetMovementComplete: context.targetMovementComplete,
-    targetImmobile: target.shutdown,
+    targetImmobile: isRepresentedTargetImmobile(target),
     targetExists: true,
     targetObjectType: physicalTargetObjectTypeForUnitType(target.unitType),
     targetDestroyed: target.destroyed,

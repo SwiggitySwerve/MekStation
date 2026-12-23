@@ -282,7 +282,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
         ? 'Motive system hit, no effect'
         : p.severity === 'immobilized'
           ? 'Motive system hit: immobilized'
-          : `Motive system hit: ${p.severity} damage, -${p.mpPenalty} MP`,
+          : `Motive system hit: ${p.severity} damage${p.mpPenalty > 0 ? `, -${p.mpPenalty} MP` : ''}`,
   ),
   [GameEventType.MotivePenaltyApplied]: condition<IMotivePenaltyAppliedPayload>(
     'Slowed',
