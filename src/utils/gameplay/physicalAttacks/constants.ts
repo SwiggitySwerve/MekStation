@@ -4,7 +4,6 @@ export {
 } from '../hitLocation';
 
 export const PUNCH_DAMAGE_DIVISOR = 10;
-export const CLAW_PUNCH_DAMAGE_DIVISOR = 7;
 export const KICK_DAMAGE_DIVISOR = 5;
 export const KICK_TO_HIT_BONUS = 2;
 export const PUSH_TO_HIT_BONUS = 1;
@@ -18,18 +17,10 @@ export const DFA_HIT_ATTACKER_PSR_MODIFIER = 4;
 /** The fall roll for landing on the back, turned to face the other way. */
 export const DFA_MISS_FALL_ROLL = 4;
 export const DFA_MISS_FALL_HEIGHT = 2;
-export const HATCHET_DAMAGE_DIVISOR = 5;
-export const SWORD_DAMAGE_DIVISOR = 10;
-export const SWORD_DAMAGE_BONUS = 1;
-export const MACE_DAMAGE_DIVISOR = 4;
-export const RETRACTABLE_BLADE_DAMAGE_DIVISOR = 10;
-// Per `implement-physical-attack-phase` task 9.4: lance damage baseline
-// is floor(weight / 5); doubled when the attacker is charging.
-export const LANCE_DAMAGE_DIVISOR = 5;
+// Lance damage is doubled when the attacker is charging. Base damage of every
+// hand weapon: src/types/equipment/physicalWeaponFormulas.json.
 export const LANCE_CHARGE_DAMAGE_MULTIPLIER = 2;
 export const LANCE_TO_HIT_MODIFIER = 1;
-export const FLAIL_DAMAGE = 9;
-export const WRECKING_BALL_DAMAGE = 8;
 export const FLAIL_TO_HIT_MODIFIER = 0;
 export const WRECKING_BALL_TO_HIT_MODIFIER = 1;
 

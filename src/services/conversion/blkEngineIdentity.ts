@@ -32,6 +32,7 @@ const constructionNames: Readonly<Record<VehicleEngineType, string>> = {
   [EngineType.XL_IS]: 'XL',
   [EngineType.XL_CLAN]: 'XL',
   [EngineType.XXL]: 'XXL',
+  [EngineType.XXL_CLAN]: 'XXL',
   [EngineType.LIGHT]: 'LIGHT',
   [EngineType.COMPACT]: 'COMPACT',
   [EngineType.FUEL_CELL]: 'FUEL_CELL',

@@ -516,6 +516,7 @@ export function buildEditableMechBVInput(mech: IEditableMech): UnitData {
   );
   if (engine === EngineType.XL_IS) engine = 'XL';
   if (engine === EngineType.XL_CLAN) engine = 'CLAN_XL';
+  if (engine === EngineType.XXL_CLAN) engine = 'XXL';
   return {
     id: source?.id ?? mech.id,
     ...(source?.riscHeatSinkOverrideKit === true && {
