@@ -11,6 +11,7 @@ import type { IMiniatureSurface } from '../miniatureAssets/format';
 import type { IMiniatureAsset } from '../miniatureAssets/pack';
 
 import { defaultBipedSectionCuts } from './bodySegmentation';
+import { reachesCut } from './boundedClip';
 import committed from './data/fittedLossCuts.json';
 import { SectionCutMode, type ISectionCut } from './hardpoints';
 import {
@@ -92,12 +93,9 @@ function boxErrors(box: unknown): string[] {
   const lo = corner(values, 6, -NO_WALL);
   const hi = corner(values, 9, NO_WALL);
   if (AXES.some((k) => lo[k] >= hi[k])) return ['empty box'];
-  // The corner farthest along the normal must lie past the plane.
-  const reach = AXES.reduce<number>(
-    (sum, k) => sum + normal[k] * ((normal[k] > 0 ? hi[k] : lo[k]) - point[k]),
-    0,
-  );
-  return reach > 0 ? [] : ['the box removes nothing'];
+  return reachesCut({ lo, hi }, { point, normal })
+    ? []
+    : ['the box removes nothing'];
 }
 
 /** Why an entry cannot be used; empty when it can. */

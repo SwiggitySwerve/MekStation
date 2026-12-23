@@ -138,6 +138,19 @@ describe('fitted loss cuts in the battle loader', () => {
     },
   );
 
+  it('takes a table with an empty list of cuts for one without cuts', async () => {
+    const id = 'catapult-cplt-c3';
+    const table = { ...PREPARED_HARDPOINTS.table(id)!, sectionCuts: [] };
+    const read = jest.spyOn(PREPARED_HARDPOINTS, 'table');
+    read.mockReturnValue(table);
+    resolveTo(id, 65, 'catapult-cplt-c1');
+    jest.mocked(fittedLossCuts).mockReturnValueOnce(fitted());
+    const parts = await loadBattleParts(request(id, 65), signal);
+    read.mockRestore();
+
+    expect(omittedParts(parts!, HEAD)).toEqual(headless(id, 65, fitted()));
+  });
+
   it('keeps the table of a prepared print, even against a fit', async () => {
     const id = 'catapult-cplt-c1';
     const table = PREPARED_HARDPOINTS.table(id)!;

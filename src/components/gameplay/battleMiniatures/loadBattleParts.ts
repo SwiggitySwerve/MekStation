@@ -171,7 +171,9 @@ async function loadSegmentedAsset(
       surfaces: rawSurfaces,
       // Cuts of a prepared table win over cuts fitted to the print. A table
       // without cuts leaves the print to its fit.
-      sectionCuts: table?.sectionCuts ?? fittedLossCuts(asset, rawSurfaces),
+      sectionCuts: table?.sectionCuts?.length
+        ? table.sectionCuts
+        : fittedLossCuts(asset, rawSurfaces),
       tonnage,
     });
   } catch {
