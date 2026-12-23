@@ -119,10 +119,13 @@ function fittedAfterMove(
       collarFront = seat.collarFront;
   }
   // The artist's length follows the gun unless the file measured the new
-  // place. Any gun style gives it: only a launcher has none.
+  // place. Any gun style gives it: only a launcher has none. An estimate
+  // describes the printed stub which stays behind.
   const muzzle =
     point.muzzle ??
-    (point.barrelFit ? undefined : artistReach(seat, 'laser.s2'));
+    (point.barrelFit || seat.barrelFit?.estimated
+      ? undefined
+      : artistReach(seat, 'laser.s2'));
   return {
     barrelFit: point.barrelFit,
     podFace,

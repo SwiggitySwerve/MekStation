@@ -6,7 +6,18 @@
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
+import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 
+import { groupBounds } from '@/components/gameplay/miniatureAssets/surfaces';
+import {
+  MountLevel,
+  sculpt,
+  surfaces,
+} from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { sculptModule } from '@/components/gameplay/miniatureAssets/weapons';
+import { isLauncherStyle } from '@/components/gameplay/miniatureAssets/weapons/layout';
+import { gunFactors } from '@/components/gameplay/miniatureAssets/weaponSize';
+import { weaponModuleStyle } from '@/components/gameplay/miniatureAssets/weaponStyle';
 import {
   cross,
   dot,
@@ -60,12 +71,46 @@ function facet(out: Mesh, corners: readonly FrameVec3[], normal: FrameVec3) {
     out.indices.push(base, base + k - 1, base + k);
 }
 
+interface IStockGuns {
+  readonly loadouts: readonly (readonly IMiniatureMount[])[];
+  readonly tonnage: number;
+}
+
+/** How far the housings of the stock guns on this arm reach below their
+ * axis. A launcher stands wholly in front of the plate. */
+function lowestHousing(
+  { loadouts, tonnage }: IStockGuns,
+  { location }: IArmOptic,
+  level: MountLevel,
+): number {
+  const styles = new Set(
+    loadouts
+      .flat()
+      .filter((m) => m.location === location && !m.isRearMounted)
+      .map(weaponModuleStyle),
+  );
+  let low = 0;
+  for (const style of styles) {
+    if (!style || isLauncherStyle(style)) continue;
+    const { lo } = groupBounds(
+      surfaces(sculpt(level, (f) => sculptModule(f, style))),
+      G.Upper,
+    );
+    low = Math.min(low, lo[2] * gunFactors(style, { tonnage }).across);
+  }
+  return low;
+}
+
 /** The armour plate fills the old lower lens bay: as wide as the trimmed
- * cap, from the cap's foot to just under the barrel's fit box, with its
+ * cap, from the cap's foot to just under the lowest stock gun, with its
  * back sunk into the cap and its face on the plane through both lens
- * apices, where the laser's muzzle also ends. Its corners take the lens
- * bezels' chamfer, about a quarter of the lens width. */
-function plated(level: Level, optic: IArmOptic): Level | undefined {
+ * apices, where the laser's muzzle also ends. Its lower corners take the
+ * lens bezels' chamfer, about a quarter of the lens width. */
+function plated(
+  level: Level,
+  optic: IArmOptic,
+  housing: number,
+): Level | undefined {
   const { origin, forward: f, up: u } = optic.frame;
   const { height } = optic;
   const face = origin[1] - optic.reach * f[1];
@@ -90,18 +135,20 @@ function plated(level: Level, optic: IArmOptic): Level | undefined {
       );
     }
   }
-  const top = -height / 2 - height / 20;
+  const top = Math.min(-height / 2, housing) - height / 50;
   const b = height / 4;
+  // The top edge meets the gun, so a wide chamfer would bare the socket.
+  const edge = height / 40;
   if (!(left < origin[0] - b && right > origin[0] + b && bottom < top - 2 * b))
     return;
   const outline: [number, number][] = [
     [left + b, bottom],
     [right - b, bottom],
     [right, bottom + b],
-    [right, top - b],
-    [right - b, top],
-    [left + b, top],
-    [left, top - b],
+    [right, top - edge],
+    [right - edge, top],
+    [left + edge, top],
+    [left, top - edge],
     [left, bottom + b],
   ];
   const back = face - height / 100;
@@ -145,10 +192,15 @@ function plated(level: Level, optic: IArmOptic): Level | undefined {
   };
 }
 
-export function urbanmechLensPlate(assetId: string, preview: Preview): Preview {
+export function urbanmechLensPlate(
+  assetId: string,
+  preview: Preview,
+  guns: IStockGuns,
+): Preview {
   const optic = preview && urbanmechUpperLens(assetId, preview.optic);
   if (!preview || !optic || optic === preview.optic) return preview;
-  const studio = plated(preview.studio, optic);
-  const board = studio && plated(preview.board, optic);
+  const [studio, board] = [MountLevel.Studio, MountLevel.Board].map((level) =>
+    plated(preview[level], optic, lowestHousing(guns, optic, level)),
+  );
   return studio && board ? { ...preview, studio, board } : preview;
 }

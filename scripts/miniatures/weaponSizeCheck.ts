@@ -46,9 +46,9 @@ import {
 } from '@/components/gameplay/miniatureAssets/weapons/layout';
 import { CELL_END_RADIUS } from '@/components/gameplay/miniatureAssets/weapons/rackCells';
 import {
+  artistReach,
   gunExtents,
   gunFactors,
-  gunReach,
   type IGunSizing,
 } from '@/components/gameplay/miniatureAssets/weaponSize';
 import { weaponModuleStyle } from '@/components/gameplay/miniatureAssets/weaponStyle';
@@ -192,7 +192,11 @@ function wrongSizes(
     }
     const { lo, hi } = groupBounds(local, seat.group);
     const table = gunExtents(style, level, sizing);
-    const reach = single ? gunReach(seat, style, sizing) : undefined;
+    // A gun as long as its twin has that length where it stands.
+    const reach =
+      single && sizing.twinReach === undefined
+        ? artistReach(seat, style)
+        : undefined;
     const sizes: [string, number, number][] = [
       ['width', hi[0] - lo[0], table.width],
       ['height', hi[2] - lo[2], table.height],
@@ -253,7 +257,6 @@ function inspect({
       `the roster cannot draw ${mount.name} (${place(mount)})`,
     );
   const guns = loadout.filter((m) => weaponModuleStyle(m));
-  const sizing = { tonnage, chassisId: studio.chassisId };
   for (const level of LEVELS) {
     const table = (level === MountLevel.Board && boardTable) || studio;
     const found = issues?.[level] ?? [];

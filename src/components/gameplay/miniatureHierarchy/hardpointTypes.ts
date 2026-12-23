@@ -114,6 +114,9 @@ export interface IBarrelFit {
   readonly sleeveWells?: number;
   /** Both meshes agree on size but do not establish an independent bore. */
   readonly estimated?: true;
+  /** The body covers the muzzle of a gun which ends at this estimate, so the
+   * estimate gives no length. */
+  readonly blocked?: true;
 }
 
 /** A flat patch of the body in seat coordinates and body units. */

@@ -149,12 +149,17 @@ A weapon SHALL have one size per weight class of the mech, taken from one table 
 
 ### Requirement: Artist's length on a printed barrel
 
-A gun alone on an ordinary seat with a printed barrel (a `barrelFit`, measured or estimated), or whose muzzle is recorded on the seat (`muzzle`), SHALL end at the artist's muzzle plane, longer or shorter than the table, with its width and height still from the table. The artist's own cut-out gun SHALL end there too, and SHALL take one factor across the bore, so that its bores stay round and its width times its height is the table's. A closed pod SHALL grow in depth by that same factor. A launcher takes no length from a barrel, and a face of several ports gives none. The artist's own cut-out gun on a face of several ports SHALL keep its own depth, except a launcher sized by its tubes, which takes one factor on all three axes. Every other gun, and every gun on an extra point or in a shared bracket, SHALL have the table's length, unless it follows a twin.
+A gun alone on an ordinary seat with a printed barrel (a `barrelFit`, measured or estimated), or whose muzzle is recorded on the seat (`muzzle`), SHALL end at the artist's muzzle plane, longer or shorter than the table, with its width and height still from the table. The artist's own cut-out gun SHALL end there too, and SHALL take one factor across the bore, so that its bores stay round and its width times its height is the table's. A closed pod SHALL grow in depth by that same factor. A launcher takes no length from a barrel, and a face of several ports gives none. The artist's own cut-out gun on a face of several ports SHALL keep its own depth, except a launcher sized by its tubes, which takes one factor on all three axes. An estimate is unusable when the muzzle of a gun with that length is covered and the table's length uncovers it: the studio seat SHALL be marked (`blocked`), the board SHALL take the mark, and the estimate SHALL give no length. Every other gun, and every gun on an extra point or in a shared bracket, SHALL have the table's length, unless it follows a twin.
 
 #### Scenario: A printed barrel
 
 - **WHEN** one gun is drawn on a seat with a measured or an estimated barrel
 - **THEN** its muzzle SHALL lie in the artist's muzzle plane at both detail levels
+
+#### Scenario: An estimate inside a hand
+
+- **WHEN** a gun at the estimated length ends with its muzzle behind the hand of the mech and at the table's length it does not
+- **THEN** the seat SHALL be marked, and the gun SHALL have the table's length at both detail levels
 
 #### Scenario: A print without a cut-out barrel
 
@@ -168,7 +173,7 @@ A gun alone on an ordinary seat with a printed barrel (a `barrelFit`, measured o
 
 ### Requirement: One length for one weapon on one mech
 
-Guns of the same drawn weapon alone on ordinary seats of one mech SHALL have one length, except where the artist measured different ones. A gun on a seat without a barrel, or on a face of ports, SHALL end as far from its seat as its twin on a measured barrel, else as its twin on an estimated one. A gun on an estimated barrel SHALL take the length of a twin on a measured one. A measured barrel, a flush lens and a recorded muzzle SHALL keep their own length. A lens, which stands out less than half the smaller of its width and height, and a recorded muzzle SHALL NOT give theirs to a twin. Of several twins the nearest to the seat, or to its place on the other side of the mech, gives the length. The rule SHALL read the guns of the intact mech, so that losing a part never changes a gun which remains.
+Guns of the same drawn weapon alone on ordinary seats of one mech SHALL have one length, except where the prints have barrels of different lengths: two measured or two estimated barrels each keep their own. A gun on a seat without a barrel, or on a face of ports, SHALL be as long as its twin on a measured barrel is from its seat to its muzzle, else as its twin on an estimated one. The length counts from where the gun stands, so that a gun on the plate of a rack or in a collar is not shortened by the plate's or the collar's depth. A gun on an estimated barrel SHALL take the length of a twin on a measured one. A measured barrel, a flush lens and a recorded muzzle SHALL keep their own length. A lens, which stands out less than half the smaller of its width and height, and a recorded muzzle SHALL NOT give theirs to a twin. Of several twins the nearest to the seat, or to its place on the other side of the mech, gives the length. The rule SHALL read the guns of the intact mech, so that losing a part never changes a gun which remains.
 
 #### Scenario: A twin without a measured barrel
 
@@ -179,6 +184,11 @@ Guns of the same drawn weapon alone on ordinary seats of one mech SHALL have one
 
 - **WHEN** the artist printed two barrels of the same weapon with different lengths
 - **THEN** each gun SHALL keep the length of its own barrel
+
+#### Scenario: A twin on a rack
+
+- **WHEN** a gun without a barrel stands on the plate of a rack or in a collar
+- **THEN** its length from there SHALL be its twin's
 
 #### Scenario: A lost arm
 

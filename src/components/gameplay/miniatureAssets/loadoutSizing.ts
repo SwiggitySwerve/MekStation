@@ -16,11 +16,12 @@ enum Source {
   None,
 }
 
-/** A flush lens has no length to give, and a recorded muzzle belongs to the
- * place it was recorded for. */
+/** A flush lens and an unusable estimate have no length to give, and a
+ * recorded muzzle belongs to the place it was recorded for. */
 function sourceOf(seat: ISeatHardpoint): Source {
   const fit = seat.barrelFit;
-  if (!fit || seat.muzzle !== undefined || isShallow(fit)) return Source.None;
+  if (!fit || fit.blocked || seat.muzzle !== undefined || isShallow(fit))
+    return Source.None;
   return fit.estimated ? Source.Estimated : Source.Measured;
 }
 

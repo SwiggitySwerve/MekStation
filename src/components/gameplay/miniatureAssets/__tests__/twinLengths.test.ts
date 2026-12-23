@@ -18,7 +18,10 @@ import {
   HardpointFacing,
 } from '../../miniatureHierarchy/hardpoints';
 import { SectionId as S } from '../../miniatureHierarchy/sectionHierarchy';
-import { MechPartGroup as G } from '../../tabletop/mechKitParts';
+import {
+  MechPartGroup as G,
+  MechPartMaterial as M,
+} from '../../tabletop/mechKitParts';
 import { assembleCustomMount } from '../assembleCustomMount';
 import { loadoutSizing } from '../loadoutSizing';
 import { seatHardware } from '../seatHardware';
@@ -37,6 +40,7 @@ type Place = keyof typeof PLACES;
 function seat(
   place: Place,
   more: Partial<ISeatHardpoint> = {},
+  { scale = 2, z = 30 } = {},
 ): ISeatHardpoint {
   const [location, section, x] = PLACES[place];
   return {
@@ -48,7 +52,7 @@ function seat(
     anchor: {
       kind: HardpointAnchorKind.SEAT,
       seatId: place,
-      rest: { ...IDENTITY_FRAME, origin: [x, 2, 30], scale: 2 },
+      rest: { ...IDENTITY_FRAME, origin: [x, 2, z], scale },
     },
     ...more,
   };
@@ -178,6 +182,60 @@ describe('the same weapon on one mech', () => {
     }
   });
 
+  it('follows a nearer gun on its own side', () => {
+    const got = muzzles(
+      [seat('la', measured(6), { z: 50 }), seat('rt', measured(3)), seat('ra')],
+      [...pair(LASER), ['rt', LASER]],
+    );
+    expect(got.ra).toBeCloseTo(6, 2);
+  });
+
+  it('counts the length in body units when the seats differ in scale', () => {
+    const got = muzzles(
+      [seat('ra', {}, { scale: 0.8 }), seat('la', measured(4))],
+      pair(LASER),
+    );
+    expect(got.la).toBeCloseTo(8, 2);
+    expect(got.ra).toBeCloseTo(8, 2);
+  });
+
+  it('gives a gun on a face of ports the length of its twin', () => {
+    const ports = measured(1, { sleeveWells: 5 });
+    const got = muzzles(
+      [seat('ra', ports), seat('la', measured(4))],
+      pair(LASER),
+    );
+    expect(got.ra).toBeCloseTo(8, 2);
+  });
+
+  it('keeps each of two estimated barrels', () => {
+    const got = muzzles(
+      [seat('ra', estimated(4)), seat('la', estimated(6))],
+      pair(LASER),
+    );
+    expect(got.ra).toBeCloseTo(8, 2);
+    expect(got.la).toBeCloseTo(12, 2);
+  });
+
+  it('takes nothing from an estimate whose muzzle is covered', () => {
+    const covered = measured(2, { estimated: true, blocked: true });
+    const alone = muzzles([seat('ra'), seat('la', covered)], pair(LASER));
+    expect(alone.la).toBeCloseTo(plainLength(), 4);
+    expect(alone.ra).toBeCloseTo(plainLength(), 4);
+    const led = muzzles(
+      [seat('ra', measured(6)), seat('la', covered)],
+      pair(LASER),
+    );
+    expect(led.la).toBeCloseTo(12, 2);
+    // A usable estimate farther away counts, for both.
+    const far = muzzles(
+      [seat('ra'), seat('la', covered), seat('rt', estimated(5))],
+      [...pair(LASER), ['rt', LASER]],
+    );
+    expect(far.ra).toBeCloseTo(10, 2);
+    expect(far.la).toBeCloseTo(10, 2);
+  });
+
   it('takes nothing from another weapon', () => {
     const got = muzzles(
       [seat('ra'), seat('la', measured(9))],
@@ -230,6 +288,38 @@ describe('the same weapon on one mech', () => {
       [...pair(LASER), ['ra', LASER]],
     );
     expect(got['ra-extra-1']).toBeCloseTo(plainLength(), 4);
+  });
+
+  // As on the Blackjack: the twin's muzzle, measured from the seat, would lie
+  // behind the plate of the rack this gun stands on.
+  it.each(LEVELS)('stands on the plate of a rack at full length on %s', (l) => {
+    const outline = [
+      [-2, -2],
+      [2, -2],
+      [2, 2],
+      [-2, 2],
+    ] as const;
+    const rack: Partial<ISeatHardpoint> = {
+      collarFront: 4,
+      podFace: { width: 4, height: 4, front: 4, profile: { outline } },
+      emptyCover: { width: 4, height: 4, depth: 5, material: M.Armor },
+    };
+    const got = muzzles(
+      [seat('ra', rack), seat('la', measured(2))],
+      pair(LASER),
+      l,
+    );
+    // 4 long from the plate, which is 4 seat units of 2 in front.
+    expect(got.ra).toBeGreaterThan(8 + 3.5);
+    expect(got.ra).toBeLessThan(8 + 4.01);
+  });
+
+  it('comes out of a collar as a gun of that length', () => {
+    const got = muzzles(
+      [seat('ra', { collarFront: 3 }), seat('la', measured(2))],
+      pair(LASER),
+    );
+    expect(got.ra).toBeCloseTo((3 + 0.65) * 2, 2);
   });
 
   it('leaves guns which share a bracket out', () => {

@@ -191,6 +191,47 @@ describe('launcher tubes in a printed bay', () => {
   });
 });
 
+describe('a gun as long as its twin', () => {
+  const barrelFit = { width: 3, height: 3, front: 4 };
+  const left: ISeatHardpoint = {
+    ...seat,
+    id: 'left-arm',
+    section: SectionId.LEFT_FOREARM,
+    location: MechLocation.LEFT_ARM,
+    anchor: {
+      kind: HardpointAnchorKind.SEAT,
+      seatId: 'left-arm',
+      rest: { ...rest, origin: [-4, 2, 30] },
+    },
+    barrelFit,
+  };
+  const guns = [gun('a'), { ...gun('b'), location: MechLocation.LEFT_ARM }];
+
+  it.each<[string, Partial<ISeatHardpoint>]>([
+    ['a plain seat', {}],
+    [
+      'an estimated barrel',
+      { barrelFit: { ...barrelFit, front: 9, estimated: true } },
+    ],
+    ['the plate of a panel', { podFace: { width: 5, height: 4, front: 3 } }],
+  ])('has the right size on %s', (_name, more) => {
+    const seats = [{ ...seat, ...more }, left];
+    expect(weaponSizeFailures(row(guns, seats))).toEqual([]);
+  });
+
+  it('is named when it is drawn at the length of the table', () => {
+    jest
+      .mocked(hardware.seatHardware)
+      .mockImplementation((at, styles, level) =>
+        realHardware(at, styles, level, { tonnage: 55 }),
+      );
+    const failures = weaponSizeFailures(row(guns, [seat, left]));
+    expect(failures).toHaveLength(2);
+    for (const failure of failures)
+      expect(failure).toMatch(/on arm at .*: length .* instead of/);
+  });
+});
+
 describe('a gun the assembler loses', () => {
   it('is named although it is not in leftOff', () => {
     jest

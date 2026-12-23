@@ -14,7 +14,6 @@ import {
   artistReach,
   gunExtents,
   gunFactors,
-  gunReach,
   isPortFace,
   type IGunSizing,
 } from '@/components/gameplay/miniatureAssets/weaponSize';
@@ -68,10 +67,8 @@ export function tableSized(
   const box = gunExtents(style, level, sizing);
   const ownDepth = seat.barrelFit && isPortFace(seat.barrelFit);
   // A face of ports and a disc have a depth of their own, no gun's length.
-  const reach =
-    ownDepth || piece.closedPod
-      ? artistReach(seat, style)
-      : gunReach(seat, style, sizing);
+  const twin = ownDepth || piece.closedPod ? undefined : sizing.twinReach;
+  const reach = twin ?? artistReach(seat, style);
   const across = Math.sqrt(
     (box.width / (hi[0] - lo[0])) * (box.height / (hi[2] - lo[2])),
   );

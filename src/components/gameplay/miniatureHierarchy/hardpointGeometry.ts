@@ -215,6 +215,9 @@ export function validateSeatGeometry(
       !isPositiveFinite(fit.height) ||
       !isPositiveFinite(fit.front) ||
       (fit.estimated !== undefined && fit.estimated !== true) ||
+      // Only an estimate can be unusable: a measured length is the artist's.
+      (fit.blocked !== undefined &&
+        (fit.blocked !== true || fit.estimated !== true)) ||
       [fit.width, fit.height, fit.front].some(
         (v) => !isPositiveFinite(Math.fround(v)),
       ) ||

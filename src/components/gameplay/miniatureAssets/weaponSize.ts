@@ -54,8 +54,9 @@ export interface IGunSizing {
   readonly tonnage: number;
   /** Table id of the body, for a length the owner kept on that mech. */
   readonly chassisId?: string;
-  /** Muzzle of the same weapon on another seat of the mech, as body units
-   * from the seat, for the one gun being drawn. See loadoutSizing.ts. */
+  /** Length of the same weapon on another seat of the mech, in body units
+   * from where it stands to its muzzle, for the one gun being drawn. It
+   * takes the place of the table's length. See loadoutSizing.ts. */
   readonly twinReach?: number;
 }
 
@@ -134,7 +135,7 @@ export function gunFactors(
 const natives = new Map<string, readonly number[]>();
 
 /** Width, height and length of a gun of one detail level, in body units:
- * the module of that level at its table factors. */
+ * the module of that level at its table factors, or at its twin's length. */
 export function gunExtents(
   style: ModuleStyle,
   level: MountLevel,
@@ -147,14 +148,15 @@ export function gunExtents(
       surfaces(sculpt(level, (f) => sculptModule(f, style))),
       G.Upper,
     );
-    size = [hi[0] - lo[0], hi[2] - lo[2], hi[1] - lo[1]];
+    size = [hi[0] - lo[0], hi[2] - lo[2], hi[1] - lo[1], hi[1]];
     natives.set(key, size);
   }
   const { across, along } = gunFactors(style, sizing);
+  const { twinReach } = sizing;
   return {
     width: size[0] * across,
     height: size[1] * across,
-    length: size[2] * along,
+    length: size[2] * (twinReach === undefined ? along : twinReach / size[3]),
   };
 }
 
@@ -182,8 +184,8 @@ export function isPortFace(fit: IBarrelFit): boolean {
 
 /** Body units from the seat origin to the artist's muzzle. A gun alone on a
  * seat with a printed barrel keeps it, longer or shorter than the table,
- * whether the barrel was measured or estimated. A face of ports, an extra
- * point and a launcher give none. */
+ * whether the barrel was measured or estimated. A face of ports, an estimate
+ * whose muzzle the body covers, an extra point and a launcher give none. */
 export function artistReach(
   seat: ISeatHardpoint,
   style: ModuleStyle,
@@ -191,16 +193,6 @@ export function artistReach(
   if (seat.extraPoint || isLauncherStyle(style)) return;
   if (seat.muzzle !== undefined) return seat.muzzle;
   const fit = seat.barrelFit;
-  if (!fit || isPortFace(fit)) return;
+  if (!fit || fit.blocked || isPortFace(fit)) return;
   return fit.front * seat.anchor.rest.scale;
-}
-
-/** Where the muzzle of a gun alone on this seat ends, or undefined for the
- * table's length: its twin's where it follows one, else the artist's. */
-export function gunReach(
-  seat: ISeatHardpoint,
-  style: ModuleStyle,
-  { twinReach }: IGunSizing,
-): number | undefined {
-  return twinReach ?? artistReach(seat, style);
 }

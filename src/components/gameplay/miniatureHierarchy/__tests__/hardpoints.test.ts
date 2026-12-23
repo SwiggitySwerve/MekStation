@@ -752,6 +752,15 @@ describe('hardpoints', () => {
       expect(errors({ ...seat, emptyCover: unpainted })).toEqual([]);
     });
 
+    it('accepts an unusable length only on an estimate', () => {
+      const blocked = { ...fit, blocked: true };
+      expect(errors({ ...seat, barrelFit: blocked })).toEqual([]);
+      for (const change of [{ estimated: undefined }, { blocked: false }])
+        expect(
+          errors({ ...seat, barrelFit: { ...blocked, ...change } }),
+        ).toEqual(dedicated);
+    });
+
     it.each([
       ['podFace', { podFace: { width: 1.89, height: 1.89, front: 0.3 } }],
       [

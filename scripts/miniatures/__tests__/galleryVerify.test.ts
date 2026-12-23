@@ -470,6 +470,37 @@ describe('gallery seam winding', () => {
   });
 });
 
+describe('a gun which takes the length of its twin', () => {
+  const pair = [laser, { ...laser, instanceId: 'r', location: L.RIGHT_TORSO }];
+  const twins = {
+    ...table,
+    sections: [...table.sections, S.RIGHT_TORSO],
+    hardpoints: [
+      seat(),
+      {
+        ...seat('stub', [3, -0.2, 12]),
+        section: S.RIGHT_TORSO,
+        location: L.RIGHT_TORSO,
+        barrelFit: { width: 2, height: 2, front: 3 },
+      },
+    ],
+  };
+  // Thin enough for the table's length to reach through it.
+  const wall = box(G.Upper, [-3, 4.2, 12], [2, 0.1, 2]);
+
+  it.each([MountLevel.Board, MountLevel.Studio])(
+    'is checked at the length it is drawn with at %s detail',
+    (level) => {
+      const check = (surfaces: readonly IMiniatureSurface[]) =>
+        createGalleryVerifier(surfaces, twins, level, TONNAGE).checkLoadout(
+          pair,
+        );
+      expect(check(body)).toEqual([]);
+      expect(check([...body, wall])).toEqual(['blocked:port[0]']);
+    },
+  );
+});
+
 describe('gallery section verification', () => {
   const mixed = {
     ...table,

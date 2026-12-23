@@ -49,6 +49,7 @@ import { fitBarrels } from './barrels';
 import { fitBaySideRails } from './baySideRails';
 import { fitBladeArm } from './bladeArm';
 import { fitBlankShoulders } from './blankShoulders';
+import { markBlockedEstimates } from './blockedEstimates';
 import { fitCabLasers } from './cabLasers';
 import { fitCheekBank, type ICheekBank } from './cheekBank';
 import { fitChestCollars, type IChestCollars } from './chestCollars';
@@ -517,7 +518,12 @@ export async function measureLevel(
         reference,
       ),
     );
-  const fit = refineSeats(initial, rows, verifier.checkLoadout, alternatives);
+  const fit = markBlockedEstimates(
+    refineSeats(initial, rows, verifier.checkLoadout, alternatives),
+    rows,
+    verifier.checkLoadout,
+    reference,
+  );
   let scene: ISeatScene | undefined;
   const contacts = {
     paired,
