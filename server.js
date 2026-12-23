@@ -25,7 +25,7 @@
 
 const { createPublicKey, verify: verifySignature } = require('node:crypto');
 const fs = require('node:fs');
-const { createServer } = require('node:http');
+const { createServer, get: httpGet } = require('node:http');
 const path = require('node:path');
 const { parse } = require('node:url');
 
@@ -1040,6 +1040,15 @@ app
           // eslint-disable-next-line no-console
           console.error('[mp-boot] deferred checkpoint writes failed', err);
         });
+      }
+      // The first BattleMech list computes about 4,300 live Battle Values.
+      // Ask for it now, so a player who opens a list does not wait for that;
+      // the work yields to other requests. A failure costs only the head start.
+      if (!dev) {
+        httpGet(
+          { host: '127.0.0.1', port, path: '/api/catalog', agent: false },
+          (res) => res.resume(),
+        ).on('error', () => {});
       }
     });
   })
