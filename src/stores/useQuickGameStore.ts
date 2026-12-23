@@ -382,7 +382,7 @@ export const useQuickGameStore = create<QuickGameStore>()(
     }),
     {
       name: QUICK_GAME_STORAGE_KEY,
-      storage: createJSONStorage(() => sessionStorage),
+      storage: createJSONStorage(() => window.sessionStorage),
       partialize: (state) => ({
         game: state.game,
       }),
