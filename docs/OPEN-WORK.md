@@ -171,7 +171,6 @@ This work moves to its own repository. Until then its records stay where its scr
 
 - **Packaged apps have no models.** The release, desktop-pack and Docker builds do not fetch them, and there is no in-app download. Those builds draw the simple built-in pieces.
 - **More bodies and mounts.** Panther and Wasp are covered; Catapult is partly done; the rest need work. _Where:_ [connection plan and open tasks](miniature-weapon-mounts.md), [classic list](audits/2026-12-20-classic-miniatures.md), [wish list](audits/2026-12-17-miniature-wishlist.md).
-- **Three mount tests fail since TAG fires as a weapon (932f87a86).** A stock roster now lists TAG, and the C3 master's TAG, among its weapons and no longer among its fittings. The Wasp WSP-3S and Panther PNT-CM recipes still expect the fitting. _Where:_ `mountDepicted.test.ts` and `mountRecipes.test.ts` in `scripts/miniatures/__tests__`.
 - **Smaller gaps.** The Wasp WSP-3S does not draw its TAG. Quick Game has no switch for fitted mounts. Orbit's frame rate is not measured on a real graphics card. Details: [19 December record](audits/2026-12-19-miniatures-ship.md#what-is-not-done).
 
 ## Building MekStation
