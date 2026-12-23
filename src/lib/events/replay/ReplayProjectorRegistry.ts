@@ -40,7 +40,7 @@ export type ReplayProjectionErrorCode =
   | 'missing-projector-decision';
 
 export class ReplayProjectionError extends Error {
-  public readonly name = 'ReplayProjectionError';
+  public override readonly name = 'ReplayProjectionError';
   public constructor(
     public readonly code: ReplayProjectionErrorCode,
     public readonly projectorId: string,

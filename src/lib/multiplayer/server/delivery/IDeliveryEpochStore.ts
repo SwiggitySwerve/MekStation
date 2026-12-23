@@ -37,7 +37,7 @@ export const DELIVERY_EPOCH_STALE_MESSAGE =
 export type DeliveryEpochErrorCode = 'not-a-viewer' | 'invalid-request';
 
 export class DeliveryEpochError extends Error {
-  public readonly name = 'DeliveryEpochError';
+  public override readonly name = 'DeliveryEpochError';
   /**
    * Typed store refusal. Messages stay constant and id-free so a
    * thrown error cannot name a foreign epoch or principal.

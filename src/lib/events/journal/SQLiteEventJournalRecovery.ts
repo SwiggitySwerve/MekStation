@@ -24,12 +24,12 @@ type HeadRow = Readonly<{
 }>;
 
 export class SQLiteEventJournalRecoveryError extends Error {
-  public readonly name = 'SQLiteEventJournalRecoveryError';
+  public override readonly name = 'SQLiteEventJournalRecoveryError';
   public readonly code = 'event-journal-recovery-verification-failed';
 
   public constructor(
     message: string,
-    public readonly cause?: unknown,
+    public override readonly cause?: unknown,
   ) {
     super(message);
   }
