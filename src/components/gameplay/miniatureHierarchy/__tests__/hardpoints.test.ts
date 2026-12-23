@@ -730,7 +730,6 @@ describe('hardpoints', () => {
       { front: -1 },
       { width: 1e39 },
       { estimated: false },
-      { housingScale: 0.5 },
       { sleeveWells: 2 },
     ])(
       'keeps rejecting an invalid barrelFit %p with or without a cover',

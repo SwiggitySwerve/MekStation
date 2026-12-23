@@ -106,14 +106,14 @@ node --import tsx scripts/miniatures/weaponSizes.ts --from <table.json> --check
 
 Extra points and corrected seat positions are measured per body into `mounts/points/<body>.json`, with the digests of the surfaces they were measured on. [points.ts](mounts/points.ts) merges them into the gallery tables and the prepared tables. A file for a changed body fails.
 
-The weapon size check assembles every stock variant at both detail levels and needs no model files. It reads the committed tables, and with `--candidates` also the records of a gallery run. It names each gun left off, each point with two guns, each weapon it cannot draw, each moved seat and each gun or printed-bay tube drawn at another size. The known gaps are committed in [missingStockGuns.json](mounts/missingStockGuns.json); the check fails on a gap that is not listed and on a listed one that is gone. A wrong size cannot be listed. It does not replay hand fits or the artist's cut-out guns. No CI step runs it yet.
+The weapon size check assembles every stock variant at both detail levels and needs no model files. It reads the committed tables, and with `--candidates` also the records of a gallery run. It names each gun left off, each point with two guns, each weapon it cannot draw, each moved seat and each gun or printed-bay tube drawn at another size. The known gaps are committed in [missingStockGuns.json](mounts/missingStockGuns.json); the check fails on a gap that is not listed and on a listed one that is gone. A gap is `missing` (no connection point), `shared` (a point that holds a reviewed pair) or `withheld` (no module to draw the weapon). A wrong size cannot be listed. It does not replay hand fits or the artist's cut-out guns. The unit tests run it on the released bodies.
 
 ```sh
 npm run miniatures:weapon-sizes
 npm run miniatures:weapon-sizes -- --candidates ../gallery-review/candidates
 ```
 
-After a gap is closed, or a new one is accepted, add `--write-missing` to write the list anew for the bodies of the run, and read the difference before committing it.
+After a gap is closed, or a new one is accepted, add `--write-missing` to write the list anew for the bodies of the run, and read the difference before committing it. `--list <file>` uses another list, for example for a trial.
 
 These sizes apply to what the custom assembler and the gallery preparation draw. The approved mount files and gallery prints in the installed pack are unchanged. The installed mount pack has no bare bodies, so the game assembles no mech from it and shows none of the new sizes on released units. Some stock guns of the released bodies still have no connection point. The list above and the requirements name them.
 
