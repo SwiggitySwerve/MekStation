@@ -1,4 +1,50 @@
-import { formatContractSalvageShare } from '../missionContractDisplay';
+import {
+  newContractRules,
+  recordContractResult,
+} from '@/lib/campaign/contracts/contractCompletion';
+import { createContract, type IContract } from '@/types/campaign/Mission';
+import { Money } from '@/types/campaign/Money';
+import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
+import { AtBMoraleLevel } from '@/types/campaign/scenario/scenarioTypes';
+
+import {
+  contractProgress,
+  formatContractSalvageShare,
+} from '../missionContractDisplay';
+
+const old = createContract({
+  id: 'c1',
+  name: 'Raid',
+  employerId: 'davion',
+  targetId: 'liao',
+  startDate: '3025-01-01T12:00:00.000Z',
+  endDate: '3025-04-01T12:00:00.000Z',
+  paymentTerms: createPaymentTerms({ basePayment: new Money(900) }),
+});
+
+const shown = (contract: IContract) =>
+  contractProgress(contract).map(({ label, value }) => `${label}: ${value}`);
+
+it('shows what a running contract has done and when it pays next', () => {
+  const contract = recordContractResult(
+    { ...old, ...newContractRules(old), moraleLevel: AtBMoraleLevel.WEAKENED },
+    { matchId: 'm1', appliedOn: '3025-01-05T12:00:00.000Z', result: 'victory' },
+  );
+  expect(shown(contract)).toEqual([
+    'Battles Won and Lost: 1 / 0',
+    'Enemy Morale: Weakened',
+    'Paid So Far: 0.00 C-bills',
+    expect.stringMatching(/^Next Payment: 300\.00 C-bills on .*3025/),
+  ]);
+  // Nothing monthly is left once a rout has moved the end date up.
+  expect(
+    shown({ ...contract, endDate: '3025-01-10T12:00:00.000Z' }).at(-1),
+  ).toBe('Next Payment: The rest, when the contract ends');
+});
+
+it('adds nothing to a contract on the old rules', () => {
+  expect(shown(old)).toEqual([]);
+});
 
 describe('formatContractSalvageShare', () => {
   it('displays None only for zero salvage share', () => {

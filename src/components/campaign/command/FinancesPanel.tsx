@@ -21,6 +21,7 @@ import type { Transaction } from '@/types/campaign/Transaction';
 import { Badge, Card } from '@/components/ui';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { computeDailyRepayment } from '@/types/campaign/CampaignLoan';
+import { displayTransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 
 import { CommandEmpty } from './CommandStates';
@@ -114,7 +115,8 @@ function Ledger({ transactions }: LedgerProps): React.ReactElement {
               {tx.description}
             </p>
             <p className="text-text-theme-secondary mt-0.5 text-xs">
-              {formatCampaignDate(new Date(tx.date))} · {tx.type}
+              {formatCampaignDate(new Date(tx.date))} ·{' '}
+              {displayTransactionType(tx.type)}
             </p>
           </div>
           <span className="text-text-theme-primary font-mono text-sm">

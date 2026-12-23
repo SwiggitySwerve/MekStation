@@ -45,7 +45,6 @@ Take an item off when it is built. Add one when you leave something undone.
 
 ## Campaign
 
-- **Contracts end properly.** The monthly morale check never runs in a campaign, so morale cannot reach "routed", and nothing would then end the contract early, pay it out or send reinforcements. _Where:_ `contractMoraleProcessor.ts`, `scenarioGenerationProcessor.ts` and `packages/play/src/lib/campaign/contracts/RULES.md`, which carries the design. The first two steps are on main and switched off.
 - **Campaign options screen.** The Custom preset says every option can be set by hand, but nothing edits them. About thirty saved options change nothing, among them healing rate, quirks, pilot death chance, ammunition tracking and lance limits. _Where:_ `packages/engine/src/types/campaign/CampaignOptions.ts`, `CampaignPreset.ts`.
 - **Weekly contract battles.** A contract never produces a battle, because the option is never on. The battles it would make are on no screen and are not saved, enemy strength is a placeholder, and every force counts as front line, never scout or reserve. _Where:_ `scenarioGenerationProcessor.ts`, `scenarioEncounterBridgeProcessor.ts`.
 - **Ordering parts.** The chance of finding a part ignores the planet and every other modifier, and stores never restock themselves. _Where:_ `acquisitionProcessor.ts`, `packages/play/src/lib/campaign/acquisition/`.

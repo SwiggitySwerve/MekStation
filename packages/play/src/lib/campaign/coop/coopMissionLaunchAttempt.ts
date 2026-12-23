@@ -59,6 +59,8 @@ const attempts = new WeakMap<object, Map<string, IAttempt>>();
 export async function readRecordedCoopEncounter(
   scenarioIds: readonly string[],
   fetchImpl: typeof fetch = fetch,
+  /** Battles already on the contract; the next one is a new encounter. */
+  foughtIds: readonly string[] = [],
 ): Promise<string | null> {
   for (const id of scenarioIds) {
     const response = await fetchImpl(encounterPath(id), {
@@ -81,7 +83,8 @@ export async function readRecordedCoopEncounter(
     if (
       'gameSessionId' in encounter &&
       typeof encounter.gameSessionId === 'string' &&
-      encounter.gameSessionId.trim()
+      encounter.gameSessionId.trim() &&
+      !foughtIds.includes(encounter.gameSessionId)
     )
       return id;
   }

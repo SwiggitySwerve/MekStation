@@ -2307,7 +2307,6 @@
   "packages/server/src/services/persistence/__tests__/SQLiteService.deliveryEpochs.migration.test.ts",
   "packages/server/src/services/persistence/__tests__/SQLiteService.eventJournal.migration.test.ts",
   "packages/server/src/services/persistence/__tests__/SQLiteService.historyBranches.migration.test.ts",
-  "packages/server/src/services/persistence/__tests__/SQLiteService.lifecycleMarker.test.ts",
   "packages/server/src/services/persistence/__tests__/SQLiteService.localSeatCredentials.migration.test.ts",
   "packages/server/src/services/persistence/__tests__/SQLiteService.matchAuthorityBaseline.migration.test.ts",
   "packages/server/src/services/persistence/__tests__/SQLiteService.matchRoomCodes.migration.test.ts",

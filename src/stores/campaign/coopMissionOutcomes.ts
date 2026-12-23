@@ -12,6 +12,7 @@ import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthToken
 import { coopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
 import { getCoopMatchId } from '@/types/campaign/CoopSession';
 import { isTerminalMissionStatus } from '@/types/campaign/enums/MissionStatus';
+import { contractBattleIds } from '@/types/campaign/Mission';
 import { assertCombatOutcomeCurrent } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
@@ -81,7 +82,12 @@ export async function recordCoopMissionOutcome(
   const campaign = hosted();
   const sessionId = getCoopMatchId(campaign?.coopSession);
   if (!campaign || !sessionId) return 'nothing-to-record';
-  const matchId = coopMissionMatchId(campaignId, sessionId, missionId);
+  const matchId = coopMissionMatchId(
+    campaignId,
+    sessionId,
+    missionId,
+    contractBattleIds(campaign.missions.get(missionId)).length,
+  );
   if (isOutcomeApplied(store.getState(), campaign, matchId))
     return 'nothing-to-record';
   const token = readCoopCampaignToken(sessionId);

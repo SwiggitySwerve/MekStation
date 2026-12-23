@@ -50,7 +50,10 @@ function campaignStoreValue(
   });
 }
 
-const V2 = (): [string, unknown][] => [mission('m-legacy'), mission('m-v2', 2)];
+const NEWER = (): [string, unknown][] => [
+  mission('m-legacy'),
+  mission('m-v3', 3),
+];
 const LEGACY = (): [string, unknown][] => [mission('m-legacy')];
 
 describe('lifecycleAwareStorage', () => {
@@ -85,7 +88,7 @@ describe('lifecycleAwareStorage', () => {
 
   describe('writer side (row H): a contract above the reader level', () => {
     it('keeps the payload in the slot and leaves a tombstone old code reads as empty (campaign-store)', () => {
-      const value = campaignStoreValue('c1', V2());
+      const value = campaignStoreValue('c1', NEWER());
       lifecycleAwareStorage.setItem('campaign-store', value);
 
       const slot = JSON.parse(
@@ -97,7 +100,7 @@ describe('lifecycleAwareStorage', () => {
 
       const old = localStorage.getItem('campaign-store') ?? '';
       expect(old).not.toContain('lifecycleRulesVersion');
-      expect(old).not.toContain('m-v2');
+      expect(old).not.toContain('m-v3');
       const tombstone = JSON.parse(old);
       // Exactly what shipped `merge` resets to an empty store on.
       expect(tombstone.state.campaign).toBeNull();
@@ -108,7 +111,7 @@ describe('lifecycleAwareStorage', () => {
 
     it('tombstones missions-<id> as an empty missions store', () => {
       const value = JSON.stringify({
-        state: { missions: V2(), scenarios: [['s1', { id: 's1' }]] },
+        state: { missions: NEWER(), scenarios: [['s1', { id: 's1' }]] },
         version: 0,
       });
       lifecycleAwareStorage.setItem('missions-c1', value);
@@ -123,7 +126,7 @@ describe('lifecycleAwareStorage', () => {
 
     it('tombstones campaign-<id> as a null state', () => {
       const value = JSON.stringify({
-        state: { id: 'c1', name: 'C1', missions: V2() },
+        state: { id: 'c1', name: 'C1', missions: NEWER() },
       });
       lifecycleAwareStorage.setItem('campaign-c1', value);
       expect(
@@ -148,7 +151,7 @@ describe('lifecycleAwareStorage', () => {
     });
 
     it('reads its own slot back through the tombstone, byte for byte', () => {
-      const value = campaignStoreValue('c1', V2());
+      const value = campaignStoreValue('c1', NEWER());
       lifecycleAwareStorage.setItem('campaign-store', value);
       expect(lifecycleAwareStorage.getItem('campaign-store')).toBe(value);
       expect(getOutdatedTabNotices()).toEqual([]);
@@ -165,7 +168,7 @@ describe('lifecycleAwareStorage', () => {
         });
       lifecycleAwareStorage.setItem(
         'campaign-store',
-        campaignStoreValue('c1', V2()),
+        campaignStoreValue('c1', NEWER()),
       );
       spy.mockRestore();
       expect(keys).toEqual([
@@ -187,7 +190,7 @@ describe('lifecycleAwareStorage', () => {
     beforeEach(() => {
       lifecycleAwareStorage.setItem(
         'campaign-store',
-        campaignStoreValue('c1', V2()),
+        campaignStoreValue('c1', NEWER()),
       );
     });
 
@@ -197,7 +200,7 @@ describe('lifecycleAwareStorage', () => {
       );
       clobber('c1');
       const read = lifecycleAwareStorage.getItem('campaign-store') ?? '';
-      expect(read).toContain('m-v2');
+      expect(read).toContain('m-v3');
       expect(
         localStorage.getItem(`campaign-store${LIFECYCLE_SLOT_SUFFIX}`),
       ).toBe(slotBefore);
@@ -262,7 +265,7 @@ describe('lifecycleAwareStorage', () => {
 
     it('missions-<id>: an older tab rewriting its empty store is overruled silently, one with content is announced', () => {
       const missions = JSON.stringify({
-        state: { missions: V2(), scenarios: [] },
+        state: { missions: NEWER(), scenarios: [] },
         version: 0,
       });
       lifecycleAwareStorage.setItem('missions-c1', missions);
@@ -291,11 +294,11 @@ describe('lifecycleAwareStorage', () => {
     beforeEach(() => {
       lifecycleAwareStorage.setItem(
         'campaign-store',
-        campaignStoreValue('c1', V2()),
+        campaignStoreValue('c1', NEWER()),
       );
     });
 
-    it('a new v2 write replaces the slot and restores the tombstone, ending any notice', () => {
+    it('a new version 3 write replaces the slot and restores the tombstone, ending any notice', () => {
       localStorage.setItem(
         'campaign-store',
         campaignStoreValue('c1', LEGACY()),
@@ -303,15 +306,15 @@ describe('lifecycleAwareStorage', () => {
       lifecycleAwareStorage.getItem('campaign-store');
       expect(getOutdatedTabNotices()).toHaveLength(1);
 
-      const next = campaignStoreValue('c1', [...V2(), mission('m-new')]);
+      const next = campaignStoreValue('c1', [...NEWER(), mission('m-new')]);
       lifecycleAwareStorage.setItem('campaign-store', next);
       resetOutdatedTabNotices();
       expect(lifecycleAwareStorage.getItem('campaign-store')).toBe(next);
       expect(getOutdatedTabNotices()).toEqual([]);
-      expect(localStorage.getItem('campaign-store')).not.toContain('m-v2');
+      expect(localStorage.getItem('campaign-store')).not.toContain('m-v3');
     });
 
-    it('a non-v2 write while a slot exists is a deliberate state: it is read back and does not resurrect the slot', () => {
+    it('a write without one while a slot exists is a deliberate state: it is read back and does not resurrect the slot', () => {
       const plain = campaignStoreValue('c1', LEGACY());
       lifecycleAwareStorage.setItem('campaign-store', plain);
       const read =

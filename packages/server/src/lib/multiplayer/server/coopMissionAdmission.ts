@@ -41,6 +41,7 @@ import {
 import { hasSoloBinding } from '@/services/campaignPersistence/SoloCampaignStore';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotRepository } from '@/services/pilots';
+import { contractBattleIds } from '@/types/campaign/Mission';
 import { battlePatchError } from '@/utils/gameplay/houseRules';
 
 import type { ICampaignHostRegistryEntry } from './CampaignHostRegistry';
@@ -96,6 +97,19 @@ function pilotSkills({
   return skills && { gunnery: skills.gunnery, piloting: skills.piloting };
 }
 
+/** How many battles the saved contract already counts. */
+export function coopBattlesFought(mission: {
+  readonly campaignId: string;
+  readonly missionId: string;
+}): number {
+  const stored = readCampaign(mission.campaignId);
+  if (stored.kind !== 'ok') return 0;
+  const entry = stored.record.body.missions.find(
+    ([id]) => id === mission.missionId,
+  );
+  return contractBattleIds(entry?.[1]).length;
+}
+
 export function admitCoopMission(
   body: CreateCoopMissionMatchBody,
   entry: ICampaignHostRegistryEntry,
@@ -111,6 +125,7 @@ export function admitCoopMission(
 } {
   const mission = body.coopCampaign;
   requireCoopMissionMember(mission, actorId);
+  const battlesFought = coopBattlesFought(mission);
   const current = resolveCampaignLaunchHead(
     campaignLaunchHeadPorts(),
     mission.campaignId,
@@ -311,7 +326,11 @@ export function admitCoopMission(
   }
   const opponents = selectOpponentUnits({
     count: owners.size,
-    seed: `${mission.campaignId}:${mission.missionId}`,
+    seed: [
+      mission.campaignId,
+      mission.missionId,
+      ...(battlesFought > 0 ? [battlesFought] : []),
+    ].join(':'),
   }).map(
     (unit, index): IMatchUnitBootstrapEntry => ({
       unitId: `coop-opponent:${createHash('sha256')
