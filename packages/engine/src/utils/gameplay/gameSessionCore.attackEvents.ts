@@ -39,6 +39,7 @@ function weaponAttackData(
       : {}),
     ...(weapon.guidance ? { guidance: weapon.guidance } : {}),
     ...(weapon.mode && weapon.mode !== 'Direct' ? { mode: weapon.mode } : {}),
+    ...(weapon.nemesisShots ? { nemesisShots: weapon.nemesisShots } : {}),
     ...toHit.weaponToHits?.[index],
   }));
 }

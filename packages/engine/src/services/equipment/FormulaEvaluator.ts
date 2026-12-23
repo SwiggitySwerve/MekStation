@@ -95,6 +95,9 @@ export class FormulaEvaluator implements IFormulaEvaluator {
     if (FIELD_REQUIRED_FORMULA_TYPES.has(formula.type) && formula.field) {
       fields.push(formula.field);
     }
+    if (formula.type === 'MULTIPLY' && formula.timesField) {
+      fields.push(formula.timesField);
+    }
     if (formula.type === 'EQUALS_WEIGHT') {
       fields.push('weight');
     }
@@ -178,7 +181,10 @@ export class FormulaEvaluator implements IFormulaEvaluator {
         'multiplier is required',
       ]);
     }
-    return fieldValue * formula.multiplier;
+    const times = formula.timesField
+      ? this.getFieldValue(formula.timesField, context)
+      : 1;
+    return fieldValue * formula.multiplier * times;
   }
 
   private evaluateMultiplyRound(

@@ -19,6 +19,8 @@ export interface IMechCostUnit {
   };
   readonly armor?: {
     readonly type: string;
+    /** Patchwork: MegaMek's armor type number of each location. */
+    readonly typeByLocation?: Readonly<Record<string, number>>;
     readonly allocation?: Readonly<
       Record<string, number | { readonly front: number; readonly rear: number }>
     >;
@@ -40,6 +42,8 @@ export interface IMechCostSlot {
   readonly key: string;
   readonly armored: boolean;
   readonly omniPod: boolean;
+  /** Mounted in a turret, marked "(T)". */
+  readonly turret: boolean;
   /** `:SIZE:` of a variable size item. */
   readonly size: number | undefined;
 }
@@ -57,6 +61,7 @@ export function mechCostSlots(unit: IMechCostUnit): readonly IMechCostSlot[] {
           key: token.toLowerCase().replace(/[^a-z0-9]/g, ''),
           armored: parsed.isArmored,
           omniPod: parsed.isOmniPodMounted,
+          turret: parsed.isTurretMounted,
           size: parsed.parameters.size?.value,
         };
       }),

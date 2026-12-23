@@ -21,6 +21,7 @@
 
 import { z } from 'zod';
 
+import { PHYSICAL_ATTACK_LIMBS } from '@/types/gameplay/GameSessionAttackEvents';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { Facing } from '@/types/gameplay/HexGridInterfaces';
 import { PSRTrigger } from '@/types/gameplay/PSRTriggerCodes';
@@ -47,7 +48,7 @@ const finiteNumber = z.number().finite();
 
 const psrTriggerSchema = z.nativeEnum(PSRTrigger);
 
-/** PhysicalAttackEventType — 18 total (11 core + 7 melee-weapon variants). */
+/** PhysicalAttackEventType: the core attacks, then the hand weapons. */
 const physicalAttackTypeSchema = z.enum([
   'punch',
   'kick',
@@ -67,6 +68,16 @@ const physicalAttackTypeSchema = z.enum([
   'retractable-blade',
   'flail',
   'wrecking-ball',
+  'backhoe',
+  'chainsaw',
+  'dual-saw',
+  'combine',
+  'mining-drill',
+  'pile-driver',
+  'rock-cutter',
+  'spot-welder',
+  'chain-whip',
+  'vibroblade',
 ]);
 
 /** PhysicalAttackINarcPodSelection — team + pod type, optional location. */
@@ -248,7 +259,7 @@ const COMBAT_PHYSICAL_PAYLOAD_SCHEMAS = {
       targetId: z.string(),
       attackType: physicalAttackTypeSchema,
       toHitNumber: finiteNumber,
-      limb: z.enum(['leftArm', 'rightArm', 'leftLeg', 'rightLeg']).optional(),
+      limb: z.enum(PHYSICAL_ATTACK_LIMBS).optional(),
       hitTable: z.enum(['punch', 'kick']).optional(),
       twoHandedZweihander: z.boolean().optional(),
       selectedINarcPod: iNarcPodSelectionSchema.optional(),

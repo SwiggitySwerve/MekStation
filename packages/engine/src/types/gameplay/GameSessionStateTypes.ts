@@ -544,6 +544,8 @@ export interface IUnitGameState {
   /** Turns the damper has run, which drive its failure roll. */
   readonly blueShieldTurns?: number;
   readonly blueShieldBurnedOut?: boolean;
+  /** The PPCs with a capacitor on a unit without critical slots. */
+  readonly capacitorWeaponIds?: readonly string[];
   /** Each PPC whose capacitor holds or takes a charge; absent is empty. */
   readonly ppcCapacitors?: Readonly<Record<string, PpcCapacitorCharge>>;
   /** The mode its ECM suites were switched to; absent means as built. */

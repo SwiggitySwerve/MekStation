@@ -167,13 +167,39 @@ describe('calculateMechCost', () => {
     expect(result).toEqual({ total: 9_531_000, unpriced: [] });
   });
 
-  it('counts a torpedo tube as the missile launcher it is built as', () => {
-    // MegaMek prices and sizes an SRT 6 as an SRM 6, so the total holds.
+  it('sizes an Inner Sphere torpedo tube as its own launcher, not the Clan one', () => {
+    // MegaMek prices and sizes an SRT 6 as an SRM 6, so the total holds
+    // (weapons/srts/innerSphere/ISSRT6.java: two slots, 80000).
     const atlas = withSlots(unit(ATLAS), 'SRM 6', 'SRT 6');
     expect(calculateMechCost(atlas, priceOf)).toEqual({
       total: 9_626_000,
       unpriced: [],
     });
+  });
+
+  it.each([
+    ['a null signature system', 'Mek Null Signature System', 1_400_000],
+    ['a void signature system', 'Mek Void Signature System', 2_000_000],
+    ['a chameleon shield', 'Chameleon Light Polarization Shield', 600_000],
+    ['a dumper', 'Dumper (Rear)', 5_000],
+    ['an ejection seat', 'Ejection Seat (Industrial Mech)', 25_000],
+    ['a sprayer', 'MechSprayer', 1_000],
+    ['an ER flamer', 'ER Flamer', 15_000],
+    ['fluid gun ammunition', 'ISFluidGun Ammo', 500],
+    ['nail gun ammunition', 'IS Ammo Nail/Rivet - Full', 300],
+    ['shaped-charge mortar shells', 'Clan Ammo SC Mortar-4', 28_000],
+  ])('prices %s', (_, name, price) => {
+    // Added to the Atlas's head: (4813000 + price) x 2
+    const atlas = unit(ATLAS);
+    const slots = atlas.criticalSlots ?? {};
+    const result = calculateMechCost(
+      {
+        ...atlas,
+        criticalSlots: { ...slots, HEAD: [...(slots.HEAD ?? []), name] },
+      },
+      priceOf,
+    );
+    expect(result).toEqual({ total: 9_626_000 + 2 * price, unpriced: [] });
   });
 
   it('adds the single shot of a one-shot launcher', () => {
@@ -200,7 +226,7 @@ describe('calculateMechCost', () => {
     expect(result).toEqual({ total: 9_026_000, unpriced: ['Autocannon/20'] });
   });
 
-  it('names a system whose catalog price is zero', () => {
+  it('names a system the price lookup does not know', () => {
     const atlas = unit(ATLAS);
     const result = calculateMechCost(
       {
@@ -210,9 +236,126 @@ describe('calculateMechCost', () => {
           HEAD: ['Mek Null Signature System'],
         },
       },
-      priceOf,
+      (id, kind) =>
+        id === 'mek-null-signature-system' ? undefined : priceOf(id, kind),
     );
     expect(result.unpriced).toEqual(['Mek Null Signature System']);
+  });
+
+  // Each total is (systems + structure + weapons and equipment) x weight
+  // multiplier; systems are listed as cockpit + life support + sensors +
+  // musculature + structure + actuators + engine + gyro + jets + sinks + armor.
+  it.each([
+    // 100000 + 50000 + 40000 + 40000 + 6000 + 23200 + 53333.33 + 300000
+    // + 0 + 0 + 4500 = 617033.33
+    // Large Laser 100000 + booby trap 100000 + drone operating system
+    // 30000 (MiscType.java:728: 20/10 + 0.5 = 2.5 t x 10000 + 5000)
+    // 847033.33 x 1.05 (industrial, 20 t)
+    [
+      'a drone operating system',
+      '4-clan-invasion/standard/Shugosha LAW-QM1 Q-Mech.json',
+      889_385,
+    ],
+    // 200000 + 50000 + 100000 + 100000 + 320000 + 70000 + 4000000 + 900000
+    // + 0 + 72000 + 180000 = 5992000
+    // 5 Clan ER medium 400000 + ram plate 50000 (MiscType.java:849: 5 t)
+    // + 3 spikes 7500 + Clan MASC 300 x 2 x 1000
+    // 7049500 x 1.50
+    ['a ram plate', '6-dark-age/standard/Rhino Unknown.json', 10_574_250],
+    // 200000 + 50000 + 100000 + 100000 + 80000 + 54000 + 4000000 + 900000
+    // + 0 + 66000 + 135000 = 5685000
+    // C3 launcher 400000 + 4 bins of C3 sensors 400000 + ER PPC 300000
+    // + pulse 60000 + probe 500000 + Angel ECM 750000 + TAG 50000
+    // 8145000 x 1.50
+    ['C3 sensors', '5-civil-war/standard/Tessen TSN-X-4.json', 12_217_500],
+    // 100000 + 50000 + 120000 + 120000 + 18000 + 84000 + 960000 + 900000
+    // + 0 + 0 + 95000 = 2447000
+    // 4 MG 20000 + ammo 1000 + 4 RL 20 180000 + their 4 shots 8000
+    // (AmmoType.java:10399-10428) + chainsaw 100000 + backhoe 50000
+    // + 2 ML 80000; 2886000 x 1.15 (industrial, 60 t)
+    [
+      'the shot of a prototype rocket launcher',
+      '3-succession-wars/standard/Daedalus GTX2 (Militarized).json',
+      3_318_900,
+    ],
+    // 200000 + 50000 + 70000 + 70000 + 56000 + 40600 + 571666.67 + 900000
+    // + 0 + 60000 + 130000 = 2148266.67
+    // 4 ER medium 320000 + probe 500000 + supercharger 245 x 10000
+    // + 2 shoulder turrets, each 2 t of weapons: 0.5 t x 10000
+    // (MiscType.java:544-567); 5428266.67 x 1.35
+    [
+      'shoulder turrets',
+      '5-civil-war/standard/Stiletto STO-6X.json',
+      7_328_160,
+    ],
+    // 175000 + 50000 + 140000 + 140000 + 112000 + 98000 + 1306666.67
+    // + 900000 + 0 + 60000 + 125000 = 3106666.67
+    // 2 light PPC 300000 + 2 capacitors 300000 + improved heavy gauss 700000
+    // + CASE II 175000 + 2 bins 40000 + C3 slave 250000 + quad turret with
+    // 6 t of weapons: 1 t x 10000; 4881666.67 x 1.70
+    [
+      'a quad turret',
+      '5-civil-war/experimental/Barghest BGS-4X.json',
+      8_298_833.34,
+    ],
+    // 750000 + 50000 + 120000 + 960000 + 96000 + 69600 + 1200000 + 1800000
+    // + 0 + 4000 + 600000 = 5649600
+    // hoist 50000 + 2 ML 80000 + ECM 200000 + PPC 200000 + TAG 50000
+    // + head turret, mounted in the center torso, with the 7 t head PPC:
+    // 1 t x 10000; 6239600 x 1.60
+    ['a head turret', '5-civil-war/standard/Quickdraw QKD-8X.json', 9_983_360],
+    // 200000 + 50000 + 60000 + 60000 + 9000 + 34800 + 240000 + 600000
+    // + 96000 (4 UMU) + 0 + armor by location (MekCostCalculator.java:139-142:
+    // reactive arms 16/16 t x 30000, reflective side torsos 16/16 t x 30000,
+    // heavy industrial rest 32/16 t x 10000) = 1429800
+    // sealing 6750 + ER small 11250 + SRT 6 (2 slots, one tube) 80000 + ammo 27000
+    // + HarJel 120000; 1674800 x 1.075 (industrial, 30 t)
+    [
+      'patchwork armor',
+      '5-civil-war/standard/Spindrift Aquatic SecurityMech SDT-1.json',
+      1_800_410,
+    ],
+    // One structure type in every location is priced on the unit's tonnage
+    // (MekCostCalculator.java:89; Mek.java:969-974).
+    // 200000 + 50000 + 120000 + 120000 + 24000 + 64800 + 960000 + 900000
+    // + 0 + 8000 + 90000 = 2536800
+    // 4 ML 160000 + PPC 200000 + LRM 20 250000 + 2 bins 60000
+    // 3206800 x 1.60
+    [
+      'locations of different tonnage with one structure type',
+      '3-succession-wars/standard/Hybrid Rifleman RFL-3N (Sneede).json',
+      5_130_880,
+    ],
+  ])('prices %s', (_, file, total) => {
+    expect(calculateMechCost(unit(file), priceOf)).toEqual({
+      total,
+      unpriced: [],
+    });
+  });
+
+  it('leaves locations with different structure types unpriced', () => {
+    const gustav = unit('5-civil-war/standard/Schwerer Gustav Unknown.json');
+    expect(calculateMechCost(gustav, priceOf).unpriced).toContain(
+      'mixed internal structure',
+    );
+  });
+
+  it('leaves patchwork ferro of unknown technology unpriced', () => {
+    // Zeus-X arms and legs are reactive (2); 1 is ferro-fibrous, whose points
+    // per ton differ between Inner Sphere and Clan.
+    const zeus = unit('4-clan-invasion/standard/Zeus-X ZEU-X.json');
+    const result = calculateMechCost(
+      {
+        ...zeus,
+        techBase: 'MIXED',
+        armor: {
+          ...zeus.armor!,
+          typeByLocation: { ...zeus.armor?.typeByLocation, HEAD: 1 },
+        },
+      },
+      priceOf,
+    );
+    expect(result.unpriced).toEqual(['armor PATCHWORK']);
   });
 
   it('names a component it cannot identify', () => {

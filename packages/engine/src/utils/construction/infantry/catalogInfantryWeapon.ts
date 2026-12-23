@@ -39,19 +39,6 @@ export interface ICatalogInfantryWeapon {
   readonly archaic: boolean;
 }
 
-/**
- * An entry with neither damage nor range carries no weapon facts: the curated
- * placeholders in `weapons/ballistic-other.json` (SMGs, sniper rifles). Every
- * pinned InfantryWeapon has one or the other; the only one at damage 0,
- * InfantryTAG, reaches 9 hexes.
- */
-function hasWeaponFacts(
-  damage: number,
-  ranges: Readonly<Record<string, number>>,
-): boolean {
-  return damage > 0 || Object.values(ranges).some((range) => range > 0);
-}
-
 /** The catalog infantry weapon a catalog id or name names, if any. */
 export function findCatalogInfantryWeapon(
   key: string | undefined,
@@ -65,8 +52,7 @@ export function findCatalogInfantryWeapon(
     allowed[0] !== 'Infantry' ||
     typeof entry.damage !== 'number' ||
     typeof entry.heat !== 'number' ||
-    !entry.ranges ||
-    !hasWeaponFacts(entry.damage, entry.ranges)
+    !entry.ranges
   )
     return undefined;
   const traits = getNativeInfantryWeaponTraits(entry.id);

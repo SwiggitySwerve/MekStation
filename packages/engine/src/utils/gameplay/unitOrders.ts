@@ -28,19 +28,19 @@ import {
 import { appendEvent, passPhaseActivation } from './gameSessionCore';
 import { infantryKind } from './infantry/identity';
 import { physicalAttackDeclarationsForTurn } from './physicalAttacks';
-import { isEarlyPhysical } from './physicalTiming';
-import { calculateDodgeManeuverModifier } from './spaModifiers/abilityModifiers';
-import { unitAbilityIds } from './spaModifiers/canonicalize';
+import { canDodge } from './physicalTiming';
 
 const ECM_ORDER_MODES = {
   ecm: 'ecm',
   eccm: 'eccm',
+  'ecm-eccm': 'ecm-eccm',
   'ecm-off': 'off',
 } as const satisfies Partial<Record<UnitOrder, ECMMode>>;
 
 const ECM_MODE_NAMES: Readonly<Record<ECMMode, string>> = {
   ecm: 'ECM',
   eccm: 'ECCM',
+  'ecm-eccm': 'ECM & ECCM',
   off: 'Off',
 };
 
@@ -51,15 +51,17 @@ function isECMOrder(order: UnitOrder): order is keyof typeof ECM_ORDER_MODES {
 /**
  * Whether the suite may be ordered to `mode`. MegaMek gives ECCM only with
  * TacOps ECCM, which is off by default (GameOptions.java:145); it is offered
- * here all the same. A Nova CEWS has none (Entity.java:14726), and a suite is
- * not switched off under stealth armor that is on or going on
- * (ServerHelper.java:444-453).
+ * here all the same, and so is "ECM & ECCM", which an Angel suite alone has
+ * under that option (Entity.java:14738-14744). A Nova CEWS has no ECCM
+ * (Entity.java:14726), and a suite is not switched off under stealth armor that
+ * is on or going on (ServerHelper.java:444-453).
  */
 function mayOrderECMMode(unit: IUnitGameState, mode: ECMMode): boolean {
   const [suite] = intactECMSuites(unit);
   if (!suite || unit.shutdown) return false;
   if (mode === (unit.pendingECMMode ?? ecmSuiteMode(unit, suite))) return false;
   if (mode === 'eccm') return !/nova|ncews/i.test(suite.sourceEquipmentId);
+  if (mode === 'ecm-eccm') return suite.type === 'angel';
   return !(
     mode === 'off' &&
     hasSwitchableStealthArmor(unit) &&
@@ -72,8 +74,8 @@ function mayOrderECMMode(unit: IUnitGameState, mode: ECMMode): boolean {
  *
  * Shutting down and starting up are the unit's movement
  * (MovementDisplay.java:4172-4197); infantry has neither, and nothing shuts
- * down in the air here, where no crash is played. A dodge is a standing
- * 'Mech's physical attack and needs Dodge Maneuver (PhysicalDisplay.java:504).
+ * down in the air here, where no crash is played. A dodge takes the place of the
+ * unit's physical attack, in either part of the physical phase.
  */
 export function mayGiveUnitOrder(
   session: IGameSession,
@@ -109,14 +111,7 @@ export function mayGiveUnitOrder(
     case 'dodge':
       return (
         phase === GamePhase.PhysicalAttack &&
-        !isEarlyPhysical(session.currentState) &&
-        !unit.prone &&
-        !unit.shutdown &&
-        calculateDodgeManeuverModifier(
-          unitAbilityIds(unit),
-          true,
-          unit.unitType,
-        ) !== null &&
+        canDodge(unit) &&
         physicalAttackDeclarationsForTurn(
           session.events,
           session.currentState.turn,

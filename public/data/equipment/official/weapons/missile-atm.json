@@ -309,7 +309,7 @@
       "weight": 1.5,
       "criticalSlots": 2,
       "ammoPerTon": 20,
-      "costCBills": 50000,
+      "costCBills": 100000,
       "battleValue": 83,
       "introductionYear": 3049,
       "special": ["iatm"],

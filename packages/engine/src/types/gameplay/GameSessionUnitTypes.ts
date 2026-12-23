@@ -322,6 +322,7 @@ export interface IGameUnit {
   readonly rightArmHasClaw?: IUnitGameState['rightArmHasClaw'];
   readonly hasStealthArmor?: IUnitGameState['hasStealthArmor'];
   readonly hasBlueShield?: IUnitGameState['hasBlueShield'];
+  readonly capacitorWeaponIds?: IUnitGameState['capacitorWeaponIds'];
   readonly ecmSuites?: IUnitGameState['ecmSuites'];
   readonly activeProbes?: IUnitGameState['activeProbes'];
   /** The mode a convertible unit starts the battle in. */

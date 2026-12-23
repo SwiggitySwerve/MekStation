@@ -150,7 +150,10 @@ function resolveStreakModeHit(options: {
   clusterContext?: IMissileClusterModifierContext;
 }): IResolvedShotWeapon {
   const { baseWeapon, clusterContext, shotWeapon } = options;
-  if (!isStreakLauncher(baseWeapon.id, baseWeapon.name))
+  if (
+    clusterContext?.streakLockBroken ||
+    !isStreakLauncher(baseWeapon.id, baseWeapon.name)
+  )
     return { weapon: shotWeapon };
 
   const projectileCount = missileRackSize(baseWeapon.id, baseWeapon.name);

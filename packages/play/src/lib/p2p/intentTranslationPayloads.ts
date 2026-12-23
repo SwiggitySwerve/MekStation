@@ -1,3 +1,4 @@
+import { PHYSICAL_ATTACK_LIMBS } from '@/types/gameplay/GameSessionAttackEvents';
 import {
   GamePhase,
   GameSide,
@@ -341,12 +342,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function isPhysicalAttackLimb(value: unknown): value is PhysicalAttackLimb {
-  return (
-    value === 'leftArm' ||
-    value === 'rightArm' ||
-    value === 'leftLeg' ||
-    value === 'rightLeg'
-  );
+  return (PHYSICAL_ATTACK_LIMBS as readonly unknown[]).includes(value);
 }
 
 function isWithdrawalEdge(value: unknown): value is WithdrawalEdge {

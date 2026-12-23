@@ -230,8 +230,9 @@ describe('equipment slots in manifest', () => {
       linkedCriticalWeaponName: 'Medium Laser',
       effect: 'Weapon destroyed: Medium Laser',
       destroyed: true,
+      // The module explodes (Mounted.java:1397, TWGameManager.java:24643).
+      explosionDamage: 2,
     });
-    expect(result.events[0].payload).not.toHaveProperty('explosionDamage');
   });
 
   it('keeps RISC Laser Pulse Module criticals generic without explicit linked-laser state', () => {

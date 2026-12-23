@@ -89,13 +89,14 @@ describe('Special Weapon Mechanics', () => {
       expect(isTargetTAGDesignated(target)).toBe(false);
     });
 
-    it('TAG should be nullified by ECM', () => {
+    // TAGHandler.java:61-92 marks the target with no ECM check.
+    it('TAG should not be nullified by ECM', () => {
       const target: ITargetStatusFlags = {
         tagDesignated: true,
         ecmProtected: true,
       };
 
-      expect(isTargetTAGDesignated(target)).toBe(false);
+      expect(isTargetTAGDesignated(target)).toBe(true);
     });
 
     it('does not expose TAG as a semi-guided cluster-table helper', () => {

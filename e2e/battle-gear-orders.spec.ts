@@ -266,12 +266,14 @@ test('a tank uses its supercharger and turns both its turrets @game', async ({
   const rear = page.getByTestId('turret-option-rear');
   const front = page.getByTestId('front-turret-option-right-front');
   await onBothScreens(page, info, 'turrets', async () => {
-    await rear.click();
-    await front.click();
-    await expect(rear).toHaveAttribute('aria-checked', 'true');
-    await expect(front).toHaveAttribute('aria-checked', 'true');
     const heat = (await page.getByTestId('attack-heat-ledger').boundingBox())!;
-    for (const name of ['turret', 'front-turret']) {
+    for (const [name, facingOption] of [
+      ['turret', rear],
+      ['front-turret', front],
+    ] as const) {
+      await page.getByTestId(`show-${name}`).click();
+      await facingOption.click();
+      await expect(facingOption).toHaveAttribute('aria-checked', 'true');
       const dial = (await page
         .getByTestId(`attack-${name}-control`)
         .boundingBox())!;
@@ -300,5 +302,91 @@ test('a tank uses its supercharger and turns both its turrets @game', async ({
       'data-turret-facing',
       String((facing + 1) % 6),
     );
+  });
+});
+
+test('a Silver Fox puts its Angel suite on ECM & ECCM @game', async ({
+  page,
+}, info) => {
+  await startMovement(page, 'silver-fox-svr-5x', 'Silver Fox SVR-5X');
+  await giveOrder(page, info, 'Switch to ECM & ECCM');
+});
+
+test('a Templar fires a laser in Pulse mode @game', async ({ page }, info) => {
+  await startMovement(page, 'templar-tlr1-orisc', 'Templar TLR1-ORISC');
+  await holdUntilShooting(page);
+  await openWeaponWheel(page);
+  await page
+    .getByRole('button', { name: /^Large Laser/ })
+    .first()
+    .click();
+  // The fixture skips the step that lets a tap on the board choose a target.
+  await page.evaluate(() => {
+    const gameplay = window.__ZUSTAND_STORES__!.gameplay.getState();
+    gameplay.focusAttackTarget(
+      gameplay.session!.units.find((unit) => unit.side === 'opponent')!.id,
+    );
+  });
+  const mode = page.getByRole('button', { name: /^Large Laser fire mode/ });
+  await expect(mode).toHaveText('Direct');
+  await mode.click();
+  const key = (await page.getByTestId('map-paint-key').boundingBox())!;
+  const modifiers = page.getByTestId('compact-shot-modifiers');
+  const column = (await modifiers.boundingBox())!;
+  expect(column.x + column.width).toBeLessThanOrEqual(key.x);
+  await onBothScreens(page, info, 'pulse', async () => {
+    await expect(mode).toHaveText('Pulse');
+    await expect(mode).toBeInViewport({ ratio: 1 });
+  });
+});
+
+test('a Hachiwara switches its vibroblade on and swings it @game', async ({
+  page,
+}, info) => {
+  await page.setViewportSize(DESKTOP);
+  await preparePhysicalLayout(
+    page,
+    'walk',
+    field('hachiwara-hca-3t', 'Hachiwara HCA-3T'),
+  );
+  await giveOrder(page, info, 'Vibroblade On (Right Arm)');
+  await page.setViewportSize(DESKTOP);
+  const key = (await page.getByTestId('map-paint-key').boundingBox())!;
+  const chips = page.getByTestId('focused-movement-effects');
+  expect(key.y + key.height).toBeLessThanOrEqual(
+    (await chips.boundingBox())!.y,
+  );
+  const blade = page
+    .locator('[data-testid^="physical-attack-declare-vibroblade-"]')
+    .first();
+  await onBothScreens(page, info, 'vibroblade', async () => {
+    const panel = await openOrders(page);
+    const target = panel.getByRole('radio', { name: /Awesome/ });
+    if (await target.isVisible()) await target.click();
+    await blade.scrollIntoViewIfNeeded();
+    await expect(blade).toBeInViewport({ ratio: 1 });
+    await expect(blade).toBeEnabled();
+  });
+});
+
+test('a Kiso is offered the tools in its torsos @game', async ({
+  page,
+}, info) => {
+  await page.setViewportSize(DESKTOP);
+  await preparePhysicalLayout(
+    page,
+    'walk',
+    field('kiso-k-3n-kr5-constructionmech', 'Kiso K-3N-KR5'),
+  );
+  const tools = page.locator(
+    '[data-testid^="physical-attack-declare-backhoe-"], [data-testid^="physical-attack-declare-dual-saw-"]',
+  );
+  await onBothScreens(page, info, 'tools', async () => {
+    const panel = await openOrders(page);
+    const target = panel.getByRole('radio', { name: /Awesome/ });
+    if (await target.isVisible()) await target.click();
+    await expect(tools).toHaveCount(2);
+    await tools.last().scrollIntoViewIfNeeded();
+    await expect(tools.last()).toBeInViewport({ ratio: 1 });
   });
 });

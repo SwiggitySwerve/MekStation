@@ -16,7 +16,6 @@ import { RangeBracket } from '@/types/gameplay';
 
 import type { IIndirectFireProjection } from './combatProjection.indirectFire';
 import type { ICombatLineOfSightContext } from './combatProjection.los';
-import type { ISemiGuidedTagToHitContext } from './toHit/semiGuidedTagModifiers';
 
 import { calculateGroundToAirAltitudeModifier } from './aerospace/groundToAir';
 import { buildSecondaryTargetState } from './attackTargets';
@@ -25,20 +24,13 @@ import {
   buildEnvironmentalAttackModifiers,
 } from './combatProjection.conditions';
 import {
-  boardINarcHomingModifiers,
+  boardINarcPodModifiers,
   isTagDesignatorWeapon,
 } from './designatorMarkers';
 import { loadedSemiGuided } from './indirectFireSemiGuided';
 import { impossibleRangeModifier } from './toHit/rangeModifiers';
-export {
-  deriveIndirectFireProjection,
-  deriveIndirectFireUnavailableReason,
-} from './combatProjection.indirectFire';
+export { deriveIndirectFireProjection } from './combatProjection.indirectFire';
 import { minimumRangeForWeapons } from './combatProjection.targeting';
-import {
-  getECMProtectedFlag,
-  electronicWarfareFromUnits,
-} from './electronicWarfare';
 import { isGroundToGroundGameAttack } from './groundToGround';
 import { terrainFeaturesAt } from './sessionTerrain';
 import { unitAbilityIds } from './spaModifiers/canonicalize';
@@ -49,6 +41,11 @@ import {
   calculateInterveningTerrainModifier,
   filterTargetTerrainModifierForTarget,
 } from './toHit/environmentModifiers';
+import {
+  applySemiGuidedTag,
+  semiGuidedTagPreviewNote,
+  type ISemiGuidedTagToHitContext,
+} from './toHit/semiGuidedTagModifiers';
 import {
   buildWeaponAttackAttackerToHitState,
   buildWeaponAttackTargetToHitState,
@@ -181,6 +178,7 @@ function buildProjectionAttackerState(
             ? { category: primaryWeapon.category }
             : {}),
           location: primaryWeapon.location,
+          ...(primaryWeapon.mode !== undefined && { mode: primaryWeapon.mode }),
         }
       : undefined,
     targetUnitId,
@@ -204,36 +202,10 @@ function buildProjectionAttackerState(
   };
 }
 
-function targetEcmProtectedForProjection({
-  attacker,
-  attackerUnit,
-  combatState,
-  targetUnit,
-  targetUnitId,
-}: Pick<
-  IResolvedProjectionInput,
-  'attacker' | 'attackerUnit' | 'combatState' | 'targetUnit' | 'targetUnitId'
->): boolean {
-  return getECMProtectedFlag(
-    attackerUnit.position,
-    attackerUnit.side as string,
-    attacker.unitId,
-    targetUnit.position,
-    targetUnit.side as string,
-    targetUnitId,
-    electronicWarfareFromUnits(combatState.units),
-  );
-}
-
 function buildProjectionSemiGuidedTagContext(
   input: Pick<
     IResolvedProjectionInput,
-    | 'attacker'
-    | 'attackerUnit'
-    | 'combatState'
-    | 'indirectFire'
-    | 'targetUnit'
-    | 'targetUnitId'
+    'attackerUnit' | 'indirectFire' | 'targetUnit'
   > & { readonly primaryWeapon?: IWeaponStatus },
 ): ISemiGuidedTagToHitContext | undefined {
   const { primaryWeapon, targetUnit, indirectFire } = input;
@@ -242,7 +214,6 @@ function buildProjectionSemiGuidedTagContext(
   return {
     isSemiGuided: loadedSemiGuided(input.attackerUnit.ammoState, primaryWeapon),
     targetTagDesignated: targetUnit.tagDesignated,
-    targetEcmProtected: targetEcmProtectedForProjection(input),
     isIndirectFire: indirectFire?.available === true,
     indirectFirePenalty: indirectFire?.toHitPenalty ?? 0,
   };
@@ -267,7 +238,7 @@ function calculateProjectionToHit(
     ...input,
     contextModifiers: [
       ...input.contextModifiers,
-      ...boardINarcHomingModifiers(
+      ...boardINarcPodModifiers(
         combatState.units,
         attacker.unitId,
         targetUnitId,
@@ -340,10 +311,7 @@ function calculateProjectionToHit(
 function modifiersWithIndirectFire(
   toHitCalc: VolleyResult['toHitCalc'],
   indirectFire?: IIndirectFireProjection,
-): {
-  readonly toHitNumber: number;
-  readonly modifiers: readonly IToHitModifier[];
-} {
+): readonly IToHitModifier[] {
   const modifiers: IToHitModifier[] = toHitCalc.modifiers.map((modifier) => ({
     name: modifier.name,
     value: modifier.value,
@@ -358,7 +326,7 @@ function modifiersWithIndirectFire(
     });
   }
 
-  return { toHitNumber: rangedTargetNumber(modifiers), modifiers };
+  return modifiers;
 }
 
 export function deriveToHitProjection(
@@ -402,10 +370,19 @@ export function deriveToHitProjection(
     }),
   });
   if (impossibleRangeModifier(toHitCalc.modifiers)) return undefined;
-  const { toHitNumber, modifiers } = modifiersWithIndirectFire(
-    toHitCalc,
-    input.indirectFire,
+  const tagContext = buildProjectionSemiGuidedTagContext({
+    attackerUnit,
+    targetUnit,
+    indirectFire: input.indirectFire,
+    primaryWeapon: weapons[0],
+  });
+  const marked: readonly IToHitModifier[] = applySemiGuidedTag(
+    tagContext,
+    modifiersWithIndirectFire(toHitCalc, input.indirectFire),
   );
+  const note = semiGuidedTagPreviewNote(tagContext, marked);
+  const modifiers = note ? [...marked, note] : marked;
+  const toHitNumber = rangedTargetNumber(modifiers);
 
   return {
     rangeBracket: c3Result?.bestBracket ?? rangeBracket,

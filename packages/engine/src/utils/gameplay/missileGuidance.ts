@@ -4,6 +4,7 @@ import type { GuidedMunition } from '@/types/gameplay/AmmoTypes';
 import {
   getECMProtectedFlag,
   electronicWarfareFromUnits,
+  isLineUnderAngelECM,
   isStealthArmorActive,
   resolveECMStatus,
 } from './electronicWarfare';
@@ -75,7 +76,11 @@ export function hasINarcPodType(
   unit: IGameState['units'][string] | undefined,
   podType: IINarcPodState['podType'],
 ): boolean {
-  return (unit?.iNarcPods ?? []).some((pod) => pod.podType === podType);
+  return (unit?.iNarcPods ?? []).some(
+    (pod) =>
+      pod.podType === podType &&
+      !(pod.shedsWithLocation && lostLocation(unit!, pod.location)),
+  );
 }
 
 /**
@@ -138,6 +143,14 @@ export function missileShotContext(
       attackerEcmAffected ||
       isFlightPathAffectedByINarcECM(attacker),
     attackerStealthActive: isStealthArmorActive(attacker),
+    // A Streak, or an improved ATM, then rolls on the cluster table
+    // (StreakHandler.java:201, CLIATMHandler.java:418).
+    streakLockBroken: isLineUnderAngelECM(
+      attacker.position,
+      attacker.side,
+      target.position,
+      ew,
+    ),
     targetLowProfile: hasLowProfile(target.unitQuirks ?? []),
     attackRoll,
     toHitNumber,
@@ -157,6 +170,8 @@ export interface IMissileShotContext {
   readonly hasArtemisV?: boolean;
   readonly isIndirectFire?: boolean;
   readonly attackerStealthActive?: boolean;
+  /** Angel ECM denies the all-missiles hit of a Streak or improved ATM. */
+  readonly streakLockBroken?: boolean;
   readonly targetLowProfile?: boolean;
   /** Final attack roll of the hit, for Low Profile glancing eligibility. */
   readonly attackRoll?: number;

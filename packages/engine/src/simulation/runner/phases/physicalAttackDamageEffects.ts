@@ -5,6 +5,10 @@ import {
   splitPhysicalDamageIntoClusters,
 } from '@/utils/gameplay/physicalAttacks';
 import {
+  CHAIN_WHIP_SNARE_PSR,
+  rollChainWhipSnare,
+} from '@/utils/gameplay/physicalAttacks/chainWhip';
+import {
   LANCE_PIERCE_CRITICAL_MODIFIER,
   LANCE_PIERCE_DAMAGE,
   rollLancePierce,
@@ -24,6 +28,7 @@ import {
   removeOneBrushOffINarcPod,
   zweihanderSelfCriticalLocations,
 } from './physicalAttackHelpers';
+import { queuePendingPSR } from './physicalAttackPsr';
 import { applyGrappleState } from './physicalAttackState';
 
 export function applyPhysicalDamageEffects(
@@ -38,6 +43,7 @@ export function applyPhysicalDamageEffects(
     { ...options, state: currentState },
     'target',
   );
+  currentState = applyChainWhipSnare({ ...options, state: currentState });
   currentState = applyBrushOffHitEffects({ ...options, state: currentState });
   currentState = applyGrappleHitEffects({ ...options, state: currentState });
   currentState = applyTwoHandedZweihanderCriticals({
@@ -111,6 +117,7 @@ function applyTargetPhysicalDamage(
     firstHitLocation: options.result.hitLocation,
     firstHitEdge: options.result.hitLocationEdge,
     manifestsByUnit: options.manifestsByUnit,
+    lance: options.attackType === 'lance',
   });
   return applyLancePierce({ ...options, state });
 }
@@ -139,6 +146,21 @@ function applyLancePierce(
     d6Roller,
     optionalRules: options.optionalRules,
     manifestsByUnit: options.manifestsByUnit,
+  });
+}
+
+function applyChainWhipSnare(
+  options: PhysicalAttackResolutionOptions,
+): IGameState {
+  const { attackInput, d6Roller, result, state, target } = options;
+  if (
+    !rollChainWhipSnare(attackInput, result, state.units[target.id], d6Roller)
+  ) {
+    return state;
+  }
+  return queuePendingPSR(state, target.id, {
+    entityId: target.id,
+    ...CHAIN_WHIP_SNARE_PSR,
   });
 }
 

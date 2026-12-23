@@ -215,6 +215,7 @@ function appendNativeMeleeDamage(
       hitArc,
       d6Roller: options.d6Roller,
       grid: options.grid,
+      lance: options.payload.attackType === 'lance',
     });
     if (events) currentSession = events.reduce(appendEvent, currentSession);
   }

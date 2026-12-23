@@ -3,6 +3,8 @@ import type {
   ICriticalHitResolvedPayload,
 } from '@/types/gameplay';
 
+import { isRiscPulseModuleName } from '../riscPulseModule';
+
 export function normalizeEquipmentText(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]+/g, '');
 }
@@ -14,7 +16,7 @@ export function isRiscLaserPulseModuleLinkedCritical(
 } {
   return (
     payload.destroyed === true &&
-    normalizeEquipmentText(payload.componentName) === 'risclaserpulsemodule' &&
+    isRiscPulseModuleName(payload.componentName) &&
     typeof payload.linkedCriticalWeaponId === 'string' &&
     payload.linkedCriticalWeaponId.length > 0
   );

@@ -34,6 +34,7 @@ import {
 import type { IApplyAttackInput } from './InteractiveSession.actions.attackTypes';
 
 import { buildSelectedAMSWeaponMounts } from './InteractiveSession.actions.attackAms';
+import { withNemesisShots } from './InteractiveSession.actions.attackNemesis';
 import {
   attackPreResolutionForInteractiveAttack,
   deriveCommittedAttackProjection,
@@ -222,7 +223,6 @@ export function declareInteractiveSessionAttackGroup(
   const losInvalid = noLineOfSightInvalidSession({
     input,
     directLos,
-    projection: committedAttackProjection,
     usableWeaponAttacks,
     indirectFireResolution,
   });
@@ -274,12 +274,15 @@ export function declareInteractiveSessionAttackGroup(
 
   // An automatic shot that elected a spotter must keep the same trajectory
   // on the companion events, damage calculation and recovered declaration.
-  const declaredWeapons = indirectFireResolution?.isIndirect
-    ? usableWeaponAttacks.map((weapon) => ({
-        ...weapon,
-        mode: 'Indirect' as const,
-      }))
-    : usableWeaponAttacks;
+  const declaredWeapons = withNemesisShots(
+    input,
+    indirectFireResolution?.isIndirect
+      ? usableWeaponAttacks.map((weapon) => ({
+          ...weapon,
+          mode: 'Indirect' as const,
+        }))
+      : usableWeaponAttacks,
+  );
   let session = declareAttack(
     input.session,
     input.attackerId,

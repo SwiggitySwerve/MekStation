@@ -1,4 +1,7 @@
-import type { IHitLocationEdgeSpend } from '@/types/gameplay/GameSessionAttackEvents';
+import type {
+  IHitLocationEdgeSpend,
+  PHYSICAL_ATTACK_LIMBS,
+} from '@/types/gameplay/GameSessionAttackEvents';
 
 import { type FiringArc, type IINarcPodState } from '@/types/gameplay';
 import { CombatLocation } from '@/types/gameplay';
@@ -25,6 +28,17 @@ export const SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES = [
   'retractable-blade',
   'flail',
   'wrecking-ball',
+  'backhoe',
+  'chainsaw',
+  'dual-saw',
+  'combine',
+  'mining-drill',
+  'pile-driver',
+  'rock-cutter',
+  'spot-welder',
+  'chain-whip',
+  // A switched on vibroblade; an inactive one swings as a sword.
+  'vibroblade',
 ] as const;
 
 export const SUPPORTED_PHYSICAL_ATTACK_TYPES = [
@@ -34,6 +48,38 @@ export const SUPPORTED_PHYSICAL_ATTACK_TYPES = [
 
 export type PhysicalAttackType =
   (typeof SUPPORTED_PHYSICAL_ATTACK_TYPES)[number];
+
+/** The one name of each hand weapon that screens and logs show. */
+const PHYSICAL_WEAPON_LABELS: Readonly<
+  Record<(typeof SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES)[number], string>
+> = {
+  hatchet: 'Hatchet',
+  sword: 'Sword',
+  mace: 'Mace',
+  lance: 'Lance',
+  'retractable-blade': 'Retractable Blade',
+  flail: 'Flail',
+  'wrecking-ball': 'Wrecking Ball',
+  backhoe: 'Backhoe',
+  chainsaw: 'Chainsaw',
+  'dual-saw': 'Dual Saw',
+  combine: 'Combine',
+  'mining-drill': 'Mining Drill',
+  'pile-driver': 'Pile Driver',
+  'rock-cutter': 'Rock Cutter',
+  'spot-welder': 'Spot Welder',
+  'chain-whip': 'Chain Whip',
+  vibroblade: 'Vibroblade',
+};
+
+/** A hand weapon's name, or the attack type itself for any other attack. */
+export function physicalAttackTypeLabel(attackType: string): string {
+  return (
+    (PHYSICAL_WEAPON_LABELS as Readonly<Partial<Record<string, string>>>)[
+      attackType
+    ] ?? attackType
+  );
+}
 
 const ZWEIHANDER_PHYSICAL_ATTACK_TYPE_SET = new Set<string>([
   'punch',
@@ -113,11 +159,7 @@ export interface IPhysicalAttackDeclaration {
  * for `punch` and `kick`. We model it as arm-only / leg-only /
  * either to keep the restriction validator narrow.
  */
-export type PhysicalAttackLimb =
-  | 'leftArm'
-  | 'rightArm'
-  | 'leftLeg'
-  | 'rightLeg';
+export type PhysicalAttackLimb = (typeof PHYSICAL_ATTACK_LIMBS)[number];
 
 export type PhysicalAttackINarcPodSelection = Pick<
   IINarcPodState,

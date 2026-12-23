@@ -103,12 +103,24 @@ export function weaponToHitModifier(
 export function calculateWeaponAccuracyModifiers(
   attacker: Pick<
     IAttackerState,
-    'weaponType' | 'firesClusterRound' | 'apolloGuided'
+    'weaponType' | 'firesClusterRound' | 'apolloGuided' | 'riscPulseShot'
   >,
   rangeBracket: RangeBracket,
 ): readonly IToHitModifierDetail[] {
   const modifiers: IToHitModifierDetail[] = [];
-  const value = weaponToHitModifier(attacker.weaponType, rangeBracket);
+  // LaserWeapon.java:132-141: the Pulse mode's -2 replaces the laser's own
+  // modifier. A targeting computer still helps (ComputeAttackerToHitMods.java:341).
+  const value = attacker.riscPulseShot
+    ? 0
+    : weaponToHitModifier(attacker.weaponType, rangeBracket);
+  if (attacker.riscPulseShot) {
+    modifiers.push({
+      name: 'RISC Laser Pulse Module',
+      value: -2,
+      source: 'equipment',
+      description: 'Pulse mode: -2',
+    });
+  }
   if (value !== 0) {
     modifiers.push({
       name: 'Weapon Accuracy',

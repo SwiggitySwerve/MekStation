@@ -58,9 +58,8 @@
       "type": "EQUALS_WEIGHT"
     },
     "cost": {
-      "type": "MULTIPLY",
-      "field": "weight",
-      "multiplier": 7500
+      "type": "FIXED",
+      "value": 130000
     },
     "damage": {
       "type": "CEIL_DIVIDE",
@@ -101,9 +100,10 @@
       "type": "EQUALS_WEIGHT"
     },
     "cost": {
-      "type": "MULTIPLY",
-      "field": "weight",
-      "multiplier": 15000
+      "type": "MULTIPLY_ROUND",
+      "field": "tonnage",
+      "multiplier": 150,
+      "roundTo": 1
     },
     "damage": {
       "type": "FLOOR_DIVIDE",
@@ -130,7 +130,7 @@
     "cost": {
       "type": "MULTIPLY",
       "field": "weight",
-      "multiplier": 6000
+      "multiplier": 300
     },
     "damage": {
       "type": "FLOOR_DIVIDE",
@@ -160,9 +160,14 @@
       "bonus": 1
     },
     "cost": {
-      "type": "MULTIPLY",
-      "field": "weight",
-      "multiplier": 10000
+      "type": "PLUS",
+      "base": {
+        "type": "MULTIPLY_ROUND",
+        "field": "tonnage",
+        "multiplier": 500,
+        "roundTo": 10000
+      },
+      "bonus": 10000
     },
     "damage": {
       "type": "CEIL_DIVIDE",
