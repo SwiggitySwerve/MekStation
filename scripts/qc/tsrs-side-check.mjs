@@ -9,6 +9,7 @@ import { stripVTControlCharacters } from 'node:util';
 export const PROJECTS = [
   ['root', ['--noEmit', '--skipLibCheck']],
   ['scripts', ['-p', 'scripts/tsconfig.json', '--noEmit']],
+  ['script tests', ['-p', 'scripts/tsconfig.test.json', '--noEmit']],
 ];
 const BLOCK_LIMIT = 64 * 1024;
 const SUMMARY_LIMIT = 900 * 1024;
