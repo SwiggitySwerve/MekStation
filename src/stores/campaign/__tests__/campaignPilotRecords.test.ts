@@ -3,8 +3,12 @@
  * buttons spend from. The day commit, stores, routes, pilot service and
  * SQLite are the real ones (campaignDayWorld, heldPilotRequests).
  */
+import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
+import type { IEncounter } from '@/types/encounter';
+import type { IForce } from '@/types/force';
 
+import { buildGameUnitsFromEncounter } from '@/services/encounter/encounterToGameSession';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import {
   drain,
@@ -12,12 +16,16 @@ import {
   serverPilot,
   vaultPilot,
 } from '@/stores/__tests__/heldPilotRequests.test-helpers';
+import { hireCandidate } from '@/stores/campaign/campaignCommandActions';
 import {
   resetCampaignPilotRecordsForTests,
   syncCampaignPilotRecords,
 } from '@/stores/campaign/campaignPilotRecords';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { usePilotStore } from '@/stores/usePilotStore';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
+import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
+import { Money } from '@/types/campaign/Money';
 
 import {
   buildBattleWorld,
@@ -156,6 +164,45 @@ it('credits the host of a shared campaign and sends nothing for a guest', async 
   store.setState({ campaign });
   await send(syncCampaignPilotRecords);
   expect(xpOf(pilotId)).toBe(OLD_VAULT_XP + OLD_ROSTER_XP);
+});
+
+it('sends a hired recruit into battle with the skills of the offer', async () => {
+  const { store, held } = await buildWorld();
+  const campaign = store.getState().campaign!;
+  store.getState().updateCampaign({
+    finances: { transactions: [], balance: new Money(100_000) },
+    personnelMarket: [
+      {
+        id: 'offer-1',
+        name: 'Ace',
+        role: CampaignPersonnelRole.PILOT,
+        experienceLevel: MarketExperienceLevel.ELITE,
+        skills: { gunnery: 2, piloting: 3 },
+        hireCost: 1_000,
+        expirationDate: campaign.currentDate.toISOString().slice(0, 10),
+      },
+    ],
+  } as Partial<ICampaignWithCommand>);
+  expect(hireCandidate('offer-1')).toEqual({ applied: true });
+  await drain(held);
+
+  const force = {
+    id: 'force',
+    name: 'Force',
+    assignments: [
+      { id: 'slot', unitId: 'atlas-as7-d', pilotId: 'hired-offer-1' },
+    ],
+  } as unknown as IForce;
+  const { units } = buildGameUnitsFromEncounter(
+    { playerForce: { forceId: 'force' } } as unknown as IEncounter,
+    {
+      getForceById: () => force,
+      getPilotById: (id) => vaultPilot(id) ?? null,
+    },
+  );
+  expect(units).toEqual([
+    expect.objectContaining({ name: 'Ace', gunnery: 2, piloting: 3 }),
+  ]);
 });
 
 it('gives a recruit a record with the skills of the offer, once', async () => {

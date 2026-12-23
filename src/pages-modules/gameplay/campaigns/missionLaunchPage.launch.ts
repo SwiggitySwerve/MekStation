@@ -24,6 +24,7 @@ import {
 import { readLaunchAssignedDesigns } from '@/lib/campaign/readiness/assignedDesignAdmission';
 import { fetchCanonicalCatalogSnapshot } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import { selectedRosterUnitsForLaunch } from '@/lib/campaign/readiness/missionReadinessProjection';
+import { syncCampaignPilotRecords } from '@/stores/campaign/campaignPilotRecords';
 import { recordFinishedCoopMissions } from '@/stores/campaign/coopMissionOutcomes';
 import {
   type CampaignPersistenceSaveResult,
@@ -163,6 +164,14 @@ function surfacePageLaunchFailure(
   setLaunchError(failure.message);
 }
 
+/** A battle reads skills from the pilot records, so recruits must be there. */
+async function requirePilotRecords(): Promise<void> {
+  if (!(await syncCampaignPilotRecords()))
+    throw new Error(
+      'The pilot records could not be updated, so nobody was sent out. Try again.',
+    );
+}
+
 async function launchCoopMissionFromPage(
   input: ICoopLaunchMissionInput,
 ): Promise<void> {
@@ -186,6 +195,7 @@ async function launchCoopMissionFromPage(
     prepare: async () => {
       // The server starts each unit from its saved record.
       await recordFinishedCoopMissions(missionKey);
+      await requirePilotRecords();
       return prepareCoopMission(input);
     },
     setIsLaunching,
@@ -269,6 +279,7 @@ async function launchSinglePlayerMissionFromPage({
       return;
     }
 
+    await requirePilotRecords();
     const rosterUnits = selectedRosterUnitsForLaunch(readinessProjection);
     const catalog = await fetchCanonicalCatalogSnapshot();
     const assignedDesigns = await readLaunchAssignedDesigns(

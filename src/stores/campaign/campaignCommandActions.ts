@@ -32,8 +32,6 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type { ICampaignLoan } from '@/types/campaign/CampaignLoan';
-import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
-import type { IPersonnelMarketOffer } from '@/types/campaign/markets/marketTypes';
 import type { IContract, IMission } from '@/types/campaign/Mission';
 
 import {
@@ -43,9 +41,9 @@ import {
   normalizeShoppingList,
 } from '@/lib/campaign/acquisition/shoppingList';
 import { acceptContract as acceptContractEngine } from '@/lib/campaign/contractMarket';
+import { recruitRosterEntry } from '@/lib/campaign/markets/hiredRecruit';
 import {
   contractOfferRefusal,
-  hiredPilotId,
   hireTransactionId,
   localMarketRefusal,
   marketFundsRefusal,
@@ -61,10 +59,10 @@ import { supplyKindOf, supplyPrice } from '@/lib/campaign/repair/supplyPrice';
 import { recordTransaction } from '@/lib/finances/FinanceService';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import { createCampaignLoan } from '@/types/campaign/CampaignLoan';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 
+import { syncCampaignPilotRecords } from './campaignPilotRecords';
 import { getCampaignStoreForRoster } from './campaignStoreAccessor';
 import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
@@ -294,38 +292,6 @@ export function removeAcquisitionRequest(
 // =============================================================================
 
 /**
- * Map a personnel-market offer onto a fresh `ICampaignRosterEntry` (an
- * inline-statblock NPC entry — hired recruits have no vault `IPilot`).
- *
- * @param offer - the market offer being hired
- * @param hireDate - the campaign's current date
- */
-function offerToRosterEntry(
-  offer: IPersonnelMarketOffer,
-  hireDate: Date,
-): ICampaignRosterEntry {
-  const { gunnery, piloting } = offer.skills;
-  return {
-    pilotId: hiredPilotId(offer.id),
-    pilotName: offer.name,
-    // Support staff have no combat skills to record.
-    ...(gunnery !== undefined && piloting !== undefined
-      ? { statblockData: { name: offer.name, gunnery, piloting } }
-      : {}),
-    status: CampaignPilotStatus.Active,
-    wounds: 0,
-    recoveryTime: 0,
-    xp: 0,
-    campaignXpEarned: 0,
-    campaignKills: 0,
-    campaignMissions: 0,
-    hireDate,
-    primaryRole: offer.role,
-    rankIndex: 0,
-  };
-}
-
-/**
  * Hire a personnel-market candidate by offer id.
  *
  * Re-reads the live personnel market, resolves the offer through the
@@ -373,7 +339,7 @@ export function hireCandidate(offerId: string): ICommandActionResult {
       finances,
       personnelMarket: market.filter((offer) => offer.id !== offerId),
     } as Partial<ICampaign>);
-    roster.addPilot(offerToRosterEntry(hired, campaign.currentDate));
+    roster.addPilot(recruitRosterEntry(hired, campaign.currentDate));
   } catch (error) {
     store.setState({ campaign });
     useCampaignRosterStore.setState({ pilots: roster.pilots });
@@ -386,6 +352,8 @@ export function hireCandidate(offerId: string): ICommandActionResult {
     };
   }
   useCampaignPersistenceStore.getState().markDirty();
+  // Gives the recruit a pilot record; a mission launch tries again if it fails.
+  void syncCampaignPilotRecords();
   return { applied: true };
 }
 

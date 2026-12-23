@@ -4,6 +4,7 @@ import {
   PRESET_STARTING_FUNDS,
 } from '@/types/campaign/CampaignPreset';
 import { CampaignType } from '@/types/campaign/CampaignType';
+import { PersonnelMarketStyle } from '@/types/campaign/markets/marketTypes';
 
 import {
   getPresetDefinition,
@@ -94,13 +95,17 @@ describe('presetService', () => {
       expect(options.useAcquisitionSystem).toBe(true);
     });
 
-    it('should return defaults for CUSTOM preset with MERCENARY type', () => {
+    it('should return defaults plus hiring for CUSTOM preset with MERCENARY type', () => {
       const options = applyPreset(
         CampaignPreset.CUSTOM,
         CampaignType.MERCENARY,
       );
-      const defaults = createDefaultCampaignOptions();
-      expect(options).toEqual(defaults);
+      // Hiring is on in every new campaign; a save without the setting reads
+      // the default, which is off.
+      expect(options).toEqual({
+        ...createDefaultCampaignOptions(),
+        personnelMarketStyle: PersonnelMarketStyle.MEKHQ,
+      });
     });
 
     it('should apply pirate type defaults with standard preset', () => {

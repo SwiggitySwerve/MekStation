@@ -7,6 +7,8 @@ import type {
   IMatchUnitBootstrapEntry,
 } from '@/lib/multiplayer/server/IMatchStore';
 import type { IAssignedCatalogUnit } from '@/types/campaign/AssignedDesign';
+import type { SerializedCampaignRosterEntry } from '@/types/campaign/SerializedCampaign';
+import type { IPilotSkills } from '@/types/pilot';
 
 import { resolveCampaignAuthorityMode } from '@/lib/campaign/authority/campaignAuthorityMode';
 import {
@@ -38,6 +40,7 @@ import {
 } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import { hasSoloBinding } from '@/services/campaignPersistence/SoloCampaignStore';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
+import { getPilotRepository } from '@/services/pilots';
 import { battlePatchError } from '@/utils/gameplay/houseRules';
 
 import type { ICampaignHostRegistryEntry } from './CampaignHostRegistry';
@@ -52,6 +55,8 @@ import {
 export type CoopUnitRecord = ICampaignUnitRecord & {
   /** Credits the battle's wounds, kills and experience to its pilot. */
   readonly pilotId?: string;
+  /** Absent for a unit without a known pilot, who fights as Regular. */
+  readonly skills?: IPilotSkills;
 };
 /** Keyed by roster unit id. */
 export type CoopUnitRecords = ReadonlyMap<string, CoopUnitRecord>;
@@ -80,6 +85,15 @@ export function requireCoopMissionMember(
   ) {
     throw new CoopMissionRefusal(403, 'COOP_MISSION_FORBIDDEN');
   }
+}
+
+/** The pilot's own record, or a recruit's offer when there is none yet. */
+function pilotSkills({
+  pilotId,
+  statblockData,
+}: SerializedCampaignRosterEntry): IPilotSkills | undefined {
+  const skills = getPilotRepository().getById(pilotId)?.skills ?? statblockData;
+  return skills && { gunnery: skills.gunnery, piloting: skills.piloting };
 }
 
 export function admitCoopMission(
@@ -240,6 +254,7 @@ export function admitCoopMission(
       state: campaign.record.body.unitCombatStates[unitId],
       pilotWounds: pilotBattleWounds(pilot && deserializeRosterEntry(pilot)),
       pilotId: pilot?.pilotId,
+      skills: pilot && pilotSkills(pilot),
     });
   }
   const playerUnits = body.unitBootstrap
