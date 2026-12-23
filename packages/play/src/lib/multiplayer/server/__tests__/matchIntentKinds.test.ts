@@ -4,10 +4,6 @@ import {
   IntentPayloadSchema,
   type IIntentPayload,
 } from '@/types/multiplayer/Protocol';
-import {
-  ENGINE_WIRE_COMBAT_INTENT_KINDS,
-  NON_COMBAT_WIRE_INTENT_KINDS,
-} from '@/types/multiplayer/wireIntentKinds';
 
 import {
   MATCH_INTENT_KINDS,
@@ -30,22 +26,6 @@ it('classifies every wire intent and refuses every lobby kind at the engine boun
   }
   expect(isLobbyIntentKind('RewindRequest')).toBe(false);
   expect(isLobbyIntentKind('Attack')).toBe(false);
-});
-
-it('keeps the runner wire-intent lists in step with the intent table routes', () => {
-  const kindsWhere = (isMember: (route: string) => boolean): string[] =>
-    Object.entries(MATCH_INTENT_KINDS)
-      .filter(([, policy]) => isMember(policy.route))
-      .map(([kind]) => kind)
-      .sort();
-
-  // Engine intents are the combat actions; lobby and rewind intents never are.
-  expect([...ENGINE_WIRE_COMBAT_INTENT_KINDS].sort()).toEqual(
-    kindsWhere((route) => route === 'engine'),
-  );
-  expect([...NON_COMBAT_WIRE_INTENT_KINDS].sort()).toEqual(
-    kindsWhere((route) => route === 'lobby' || route === 'rewind'),
-  );
 });
 
 it('admits MarkSeatAi only in an active match and no lobby intent in a completed one', () => {

@@ -5,7 +5,7 @@
  * with NO `ranges` block. convertWeapon used to do an unconditional
  * `ranges: raw.ranges`, producing an IWeapon whose `ranges` was `undefined`
  * while the type still claimed it was always present. That lying object
- * crashed every unguarded `.ranges` consumer (e.g. EquipmentRow.formatRange).
+ * crashed every unguarded `.ranges` consumer.
  *
  * These tests lock the boundary: a rangeless raw weapon must yield an IWeapon
  * with NO `ranges` key, and a ranged raw weapon must pass `ranges` through.

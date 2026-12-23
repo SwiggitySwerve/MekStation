@@ -26,7 +26,7 @@
  * (spec: "no fast-forward fixture or test SHALL rig roster pilot ids to
  * session-unit-id-shaped strings").
  *
- * @module lib/campaign/fastForward/invariants/xp
+ * @module lib/campaign/fastForward/invariants/__tests__/xp.test-helpers
  */
 
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';

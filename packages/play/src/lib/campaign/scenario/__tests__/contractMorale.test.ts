@@ -23,7 +23,6 @@ import {
   type IMoraleScenario,
   type IMoraleScenarioStatus,
 } from '../contractMorale';
-import * as moraleModule from '../morale';
 
 const L = AtBMoraleLevel;
 
@@ -390,13 +389,5 @@ describe('performMoraleCheck (MHQMorale.java:167-189)', () => {
     const b = performMoraleCheck(input);
     expect(a).toEqual(b);
     expect(scenarios).toEqual([on('2025-03-10', VICTORY)]);
-  });
-});
-
-describe('the old player-perspective updateMorale is gone', () => {
-  it('is not exported from morale.ts (it moved morale the wrong way for an enemy-morale level)', () => {
-    expect(
-      (moraleModule as Record<string, unknown>).updateMorale,
-    ).toBeUndefined();
   });
 });

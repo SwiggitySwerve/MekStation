@@ -63,16 +63,6 @@ export {
 } from './GmTimeCascadeProjection';
 
 export {
-  createGmUnitReloadInterventionImplementer,
-  registerGmUnitReloadInterventionImplementer,
-} from './GmUnitReloadInterventionImplementer';
-
-export {
-  applyGmUnitReloadProjectedEffects,
-  projectUnitReloadEffectsForRecord,
-} from './GmUnitReloadInterventionProjection';
-
-export {
   buildGmInterventionRedactionEnvelope,
   evaluateGmInterventionAuthority,
   logGmInterventionAuthorizationFailure,

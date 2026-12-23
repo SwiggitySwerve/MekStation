@@ -73,11 +73,8 @@ function resolveListenerHostname(packaged) {
  * Refuse to boot a non-test process that carries fault configuration
  * (umbrella task 20.2).
  *
- * This file is plain CommonJS and cannot import the TS module, so this
- * mirrors `assertNoFaultControlsConfigured` in
- * `src/lib/testing/faultControls.ts` — that module is the source of
- * truth and its unit tests own the semantics. The mirror can drift,
- * which is why a sibling test spawns server.js rather than trusting it.
+ * `src/lib/testing/__tests__/faultControlsStartup.test.ts` spawns
+ * server.js to prove the refusal.
  *
  * Exiting rather than ignoring is the point. A process that boots and
  * merely declines to honour fault config is one refactor away from

@@ -3,7 +3,7 @@
  * fast-forward suites (spec "Maintenance and Repair Invariants Across a
  * Fast-Forwarded Run").
  *
- * @module lib/campaign/fastForward/invariants/maintenance
+ * @module lib/campaign/fastForward/invariants/__tests__/maintenance.test-helpers
  */
 
 import type { IPartsInventory } from '@/types/campaign/PartsInventory';

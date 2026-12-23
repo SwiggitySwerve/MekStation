@@ -20,13 +20,13 @@ import {
   hydrateCampaignGrantFromSnapshot,
 } from '@/lib/campaign/delivery/foldCampaignGrantDelivery';
 
-import type { IProjectCampaignStreamDeps } from './projectCampaignStreamForGrant';
+import type { IProjectCampaignStreamDeps } from '../projectCampaignStreamForGrant';
 
-import { buildScopedCampaignSnapshot } from './buildScopedCampaignSnapshot';
+import { buildScopedCampaignSnapshot } from '../buildScopedCampaignSnapshot';
 import {
   campaignGrantPageView,
   projectCampaignStreamForGrant,
-} from './projectCampaignStreamForGrant';
+} from '../projectCampaignStreamForGrant';
 
 export class ScopedSnapshotEquivalenceError extends Error {
   public override readonly name = 'ScopedSnapshotEquivalenceError';
