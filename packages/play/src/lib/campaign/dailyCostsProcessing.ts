@@ -17,9 +17,9 @@
 
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type { ICampaignLoan } from '@/types/campaign/CampaignLoan';
+import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 
 import { isRosterPilotSalaryEligible } from '@/lib/campaign/personnel/statusRules';
-import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { ICampaign } from '@/types/campaign/Campaign';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { getAllUnits } from '@/types/campaign/Force';
@@ -95,9 +95,13 @@ function applyLoanRepayments(loans: readonly ICampaignLoan[] | undefined): {
  * Deducts from campaign balance and records transactions.
  *
  * @param campaign - The campaign to process
+ * @param rosterEntries - The roster as it stands now
  * @returns Updated finances, the updated loan ledger, and a cost breakdown
  */
-export function processDailyCosts(campaign: ICampaign): {
+export function processDailyCosts(
+  campaign: ICampaign,
+  rosterEntries: readonly ICampaignRosterEntry[],
+): {
   finances: ICampaign['finances'];
   loans: readonly ICampaignLoan[];
   costs: DailyCostBreakdown;
@@ -106,10 +110,9 @@ export function processDailyCosts(campaign: ICampaign): {
   const newTransactions: Transaction[] = [...campaign.finances.transactions];
   let currentBalance = campaign.finances.balance;
 
-  // Count billable personnel for salary — read from roster store
+  // Count billable personnel for salary — from the roster
   // (canonical source per PR4 of `wire-iperson-hard-cutover`).
   // Injury and MIA statuses still draw salary; deaths and departures do not.
-  const rosterEntries = useCampaignRosterStore.getState().pilots;
   const personnelCount = rosterEntries.filter(
     isRosterPilotSalaryEligible,
   ).length;

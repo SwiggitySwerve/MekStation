@@ -2,6 +2,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContract } from '@/types/campaign/Mission';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract } from '@/types/campaign/Mission';
@@ -112,6 +113,7 @@ it('settles FAILED once and ignores a later SUCCESS result with no second paymen
     const failed = applyPostBattle(
       outcome('match-loss', GameSide.Opponent),
       campaignFor(contract),
+      campaignDayStores,
     );
     const settledContract = failed.campaign.missions.get(contract.id);
     expect(settledContract?.status).toBe(MissionStatus.FAILED);
@@ -119,7 +121,11 @@ it('settles FAILED once and ignores a later SUCCESS result with no second paymen
     expect(failed.campaign.finances.transactions).toHaveLength(1);
     expect(fulfilled).toHaveBeenCalledTimes(1);
 
-    const laterWin = applyPostBattle(outcome('match-win'), failed.campaign);
+    const laterWin = applyPostBattle(
+      outcome('match-win'),
+      failed.campaign,
+      campaignDayStores,
+    );
 
     expect(laterWin.campaign.finances.balance.amount).toBe(450);
     expect(laterWin.campaign.finances).toBe(failed.campaign.finances);
@@ -163,6 +169,7 @@ it.each([
     const laterBattle = applyPostBattle(
       outcome('match-after-expiry', winner, endReason),
       expired.campaign,
+      campaignDayStores,
     );
     expect(laterBattle.campaign.missions.get(contract.id)).toBe(
       expired.campaign.missions.get(contract.id),

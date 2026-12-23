@@ -38,6 +38,7 @@ import {
   _resetBuiltinRegistration,
   registerBuiltinProcessors,
 } from '@/lib/campaign/processors';
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
   resetCampaignStore,
@@ -180,7 +181,7 @@ describe('fastForwardCampaign', () => {
 
   it('fails loud when a day processor throws, instead of skipping it and advancing (T6)', async () => {
     const fixture = buildFastForwardFixture({ useRoleBasedSalaries: false });
-    registerBuiltinProcessors();
+    registerBuiltinProcessors(campaignDayStores);
     const calls: string[] = [];
     getDayPipeline().register({
       id: 't6-throws',

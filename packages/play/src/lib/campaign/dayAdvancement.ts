@@ -82,7 +82,7 @@
  *       counters, not wound state or XP. Independent of healing.
  *
  *   turnoverProcessor (phase 100)
- *     READ : already reads from `useCampaignRosterStore` + `usePilotStore`
+ *     READ : already reads from the roster + vault stores
  *       (PR2 complete). No `campaign.personnel` read on the READ side.
  *     WRITE: returns spread with updated `personnel` map (departure status).
  *     DEPENDENCY ON PRIOR: none.
@@ -96,14 +96,15 @@
  * by processor N-1 as a precondition for its own read-phase logic. The
  * atomic repointing in PR3 can pre-build `(entries, pilotsByPilotId)` from
  * stores once per processor's `process()` call without correctness risk.
- * Each processor calls `useCampaignRosterStore.getState().pilots` and
- * `buildPilotLookup(usePilotStore.getState().pilots)` independently, which
+ * Each processor calls `stores.roster.getState().pilots` and
+ * `buildPilotLookup(stores.vault.getState().pilots)` independently, which
  * is consistent with the `turnoverProcessor` pattern proven in PR2.
  */
 
-import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { ICampaign } from '@/types/campaign/Campaign';
 import { Money } from '@/types/campaign/Money';
+
+import type { ICampaignDayStores } from './campaignDayStores';
 
 import { nextCampaignDay } from './campaignCalendar';
 import { processContracts } from './contractProcessing';
@@ -162,20 +163,24 @@ export { processDailyCosts } from './dailyCostsProcessing';
  * 4. Advance the date by one day
  *
  * Per PR4 of `wire-iperson-hard-cutover`: roster mutations go through
- * `useCampaignRosterStore.applyPilotPatches`. The returned `DayReport`
+ * `stores.roster` `applyPilotPatches`. The returned `DayReport`
  * carries the events; callers read updated roster state from the store.
  *
  * @param campaign - The campaign to advance
+ * @param stores - The live roster and vault
  * @returns DayReport with events and updated campaign
  */
-export function advanceDay(campaign: ICampaign): DayReport {
+export function advanceDay(
+  campaign: ICampaign,
+  stores: ICampaignDayStores,
+): DayReport {
   const processedDate = campaign.currentDate;
 
   // 1. Process healing — read entries from store, commit patches back.
-  const rosterEntries = useCampaignRosterStore.getState().pilots;
+  const rosterEntries = stores.roster.getState().pilots;
   const healingResult = processHealing(rosterEntries, campaign);
   if (healingResult.patches.size > 0) {
-    useCampaignRosterStore.getState().applyPilotPatches(healingResult.patches);
+    stores.roster.getState().applyPilotPatches(healingResult.patches);
   }
 
   // 2. Process contracts
@@ -186,7 +191,10 @@ export function advanceDay(campaign: ICampaign): DayReport {
     ...campaign,
     missions: contractResult.missions,
   };
-  const costResult = processDailyCosts(campaignWithContracts);
+  const costResult = processDailyCosts(
+    campaignWithContracts,
+    stores.roster.getState().pilots,
+  );
 
   // 4. Advance the date by one day
   const nextDate = nextCampaignDay(processedDate);
@@ -222,14 +230,19 @@ export function advanceDay(campaign: ICampaign): DayReport {
  *
  * @param campaign - The campaign to advance
  * @param count - Number of days to advance
+ * @param stores - The live roster and vault
  * @returns One DayReport per advanced day, in chronological order
  */
-export function advanceDays(campaign: ICampaign, count: number): DayReport[] {
+export function advanceDays(
+  campaign: ICampaign,
+  count: number,
+  stores: ICampaignDayStores,
+): DayReport[] {
   const reports: DayReport[] = [];
   let currentCampaign = campaign;
 
   for (let i = 0; i < count; i++) {
-    const report = advanceDay(currentCampaign);
+    const report = advanceDay(currentCampaign, stores);
     reports.push(report);
     currentCampaign = report.campaign;
   }

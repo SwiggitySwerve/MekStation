@@ -15,6 +15,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IInjury } from '@/types/campaign/Person';
 
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
   deserializeCampaign,
@@ -30,7 +31,9 @@ import { CampaignType } from '@/types/campaign/CampaignType';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { Money } from '@/types/campaign/Money';
 
-import { healingProcessor } from '../healingProcessor';
+import { createHealingProcessor } from '../healingProcessor';
+
+const healingProcessor = createHealingProcessor(campaignDayStores);
 
 /** Widened view of the campaign carrying the (new) persisted seed. */
 type ISeededCampaign = ICampaign & { readonly rngSeed?: number };

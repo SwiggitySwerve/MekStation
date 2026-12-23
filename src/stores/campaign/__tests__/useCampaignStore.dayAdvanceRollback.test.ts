@@ -33,6 +33,7 @@ import {
   registerBuiltinProcessors,
   _resetBuiltinRegistration,
 } from '@/lib/campaign/processors';
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import {
   installCampaignPersistenceWiring,
   uninstallCampaignPersistenceWiring,
@@ -295,7 +296,7 @@ const STUB_PROCESSORS: readonly IDayProcessor[] = [
 ];
 
 function installStubProcessors(extra: readonly IDayProcessor[] = []): void {
-  registerBuiltinProcessors();
+  registerBuiltinProcessors(campaignDayStores);
   const pipeline = getDayPipeline();
   pipeline.getProcessors().forEach((p) => pipeline.unregister(p.id));
   [...STUB_PROCESSORS, ...extra].forEach(pipeline.register);

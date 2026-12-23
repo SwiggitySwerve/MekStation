@@ -8,10 +8,9 @@ import {
 } from '@/lib/campaign/personnel/statusRules';
 import { createDailyRandom } from '@/lib/campaign/utils/campaignRng';
 import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
-import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
-import { usePilotStore } from '@/stores/usePilotStore';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 
+import type { ICampaignDayStores } from '../campaignDayStores';
 import type { TurnoverReport } from '../turnover/turnoverCheck';
 
 import {
@@ -61,6 +60,7 @@ export function applyTurnoverResults(
   campaign: ICampaign,
   report: TurnoverReport,
   date: Date,
+  stores: ICampaignDayStores,
 ): ICampaign {
   const departures = report.results.filter(
     (r) => !r.passed && r.departureType !== null,
@@ -71,9 +71,7 @@ export function applyTurnoverResults(
   const newTransactions: Transaction[] = [];
   const patches = new Map<string, Partial<ICampaignRosterEntry>>();
   const entries = new Map(
-    useCampaignRosterStore
-      .getState()
-      .pilots.map((entry) => [entry.pilotId, entry]),
+    stores.roster.getState().pilots.map((entry) => [entry.pilotId, entry]),
   );
 
   for (const departure of departures) {
@@ -101,7 +99,7 @@ export function applyTurnoverResults(
   }
 
   if (patches.size === 0) return campaign;
-  useCampaignRosterStore.getState().applyPilotPatches(patches);
+  stores.roster.getState().applyPilotPatches(patches);
 
   let updatedBalance = campaign.finances.balance;
   for (const tx of newTransactions) {
@@ -142,39 +140,48 @@ function departuresToEvents(report: TurnoverReport): IDayEvent[] {
     }));
 }
 
-export const turnoverProcessor: IDayProcessor = {
-  id: 'turnover',
-  phase: DayPhase.PERSONNEL,
-  displayName: 'Turnover Check',
+export function createTurnoverProcessor(
+  stores: ICampaignDayStores,
+): IDayProcessor {
+  return {
+    id: 'turnover',
+    phase: DayPhase.PERSONNEL,
+    displayName: 'Turnover Check',
 
-  process(campaign: ICampaign, date: Date): IDayProcessorResult {
-    if (!shouldRunTurnover(campaign.options, date)) {
-      return { events: [], campaign };
-    }
+    process(campaign: ICampaign, date: Date): IDayProcessorResult {
+      if (!shouldRunTurnover(campaign.options, date)) {
+        return { events: [], campaign };
+      }
 
-    // Pre-join vault once so each checkTurnover call is O(1) instead of O(N).
-    // NPC entries whose pilotId has no vault counterpart resolve to null.
-    // Per PR4: roster store is the canonical entry source.
-    const entries: readonly ICampaignRosterEntry[] =
-      useCampaignRosterStore.getState().pilots;
-    const vault = usePilotStore.getState().pilots;
-    const pilotsByPilotId = buildPilotLookup(vault);
+      // Pre-join vault once so each checkTurnover call is O(1) instead of O(N).
+      // NPC entries whose pilotId has no vault counterpart resolve to null.
+      // Per PR4: roster store is the canonical entry source.
+      const entries: readonly ICampaignRosterEntry[] =
+        stores.roster.getState().pilots;
+      const vault = stores.vault.getState().pilots;
+      const pilotsByPilotId = buildPilotLookup(vault);
 
-    const report = runTurnoverChecks(
-      entries,
-      pilotsByPilotId,
-      campaign,
-      // D-10 (2026-06-09 audit, W3.4): turnover target rolls draw from
-      // the campaign's seeded daily stream so days are replayable.
-      createDailyRandom(campaign, date, 'turnover'),
-    );
-    const updatedCampaign = applyTurnoverResults(campaign, report, date);
-    const events = departuresToEvents(report);
+      const report = runTurnoverChecks(
+        entries,
+        pilotsByPilotId,
+        campaign,
+        // D-10 (2026-06-09 audit, W3.4): turnover target rolls draw from
+        // the campaign's seeded daily stream so days are replayable.
+        createDailyRandom(campaign, date, 'turnover'),
+      );
+      const updatedCampaign = applyTurnoverResults(
+        campaign,
+        report,
+        date,
+        stores,
+      );
+      const events = departuresToEvents(report);
 
-    return { events, campaign: updatedCampaign };
-  },
-};
+      return { events, campaign: updatedCampaign };
+    },
+  };
+}
 
-export function registerTurnoverProcessor(): void {
-  getDayPipeline().register(turnoverProcessor);
+export function registerTurnoverProcessor(stores: ICampaignDayStores): void {
+  getDayPipeline().register(createTurnoverProcessor(stores));
 }

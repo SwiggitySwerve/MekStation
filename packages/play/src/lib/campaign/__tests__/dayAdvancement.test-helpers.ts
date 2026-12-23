@@ -378,7 +378,10 @@ describe('processDailyCosts', () => {
     });
 
     const campaign = createTestCampaign({});
-    const result = processDailyCosts(campaign);
+    const result = processDailyCosts(
+      campaign,
+      useCampaignRosterStore.getState().pilots,
+    );
 
     const expectedSalary = DEFAULT_DAILY_SALARY * 2;
     expect(result.costs.salaries.amount).toBe(expectedSalary);
@@ -402,7 +405,10 @@ describe('processDailyCosts', () => {
     });
 
     const campaign = createTestCampaign({});
-    const result = processDailyCosts(campaign);
+    const result = processDailyCosts(
+      campaign,
+      useCampaignRosterStore.getState().pilots,
+    );
 
     // Only p1 (ACTIVE) and p5 (WOUNDED) should be paid; p2 KIA excluded
     expect(result.costs.personnelCount).toBe(2);
@@ -425,7 +431,10 @@ describe('processDailyCosts', () => {
     };
 
     const campaign = createTestCampaign({ options });
-    const result = processDailyCosts(campaign);
+    const result = processDailyCosts(
+      campaign,
+      useCampaignRosterStore.getState().pilots,
+    );
 
     expect(result.costs.salaries.amount).toBe(DEFAULT_DAILY_SALARY * 2.0);
   });
@@ -437,7 +446,10 @@ describe('processDailyCosts', () => {
     };
 
     const campaign = createTestCampaign({ options });
-    const result = processDailyCosts(campaign);
+    const result = processDailyCosts(
+      campaign,
+      useCampaignRosterStore.getState().pilots,
+    );
 
     // payForSalaries=false skips the salary block entirely regardless of count
     expect(result.costs.salaries.amount).toBe(0);
@@ -451,7 +463,10 @@ describe('processDailyCosts', () => {
     );
 
     const campaign = createTestCampaign({ forces });
-    const result = processDailyCosts(campaign);
+    const result = processDailyCosts(
+      campaign,
+      useCampaignRosterStore.getState().pilots,
+    );
 
     const expectedMaintenance = DEFAULT_DAILY_MAINTENANCE * 3;
     expect(result.costs.maintenance.amount).toBe(expectedMaintenance);
@@ -468,7 +483,10 @@ describe('processDailyCosts', () => {
     };
 
     const campaign = createTestCampaign({ forces, options });
-    const result = processDailyCosts(campaign);
+    const result = processDailyCosts(
+      campaign,
+      useCampaignRosterStore.getState().pilots,
+    );
 
     expect(result.costs.maintenance.amount).toBe(
       DEFAULT_DAILY_MAINTENANCE * 1.5,
@@ -485,7 +503,10 @@ describe('processDailyCosts', () => {
     };
 
     const campaign = createTestCampaign({ forces, options });
-    const result = processDailyCosts(campaign);
+    const result = processDailyCosts(
+      campaign,
+      useCampaignRosterStore.getState().pilots,
+    );
 
     expect(result.costs.maintenance.amount).toBe(0);
   });
@@ -508,7 +529,10 @@ describe('processDailyCosts', () => {
       finances: { transactions: [], balance: new Money(10000) },
     });
 
-    const result = processDailyCosts(campaign);
+    const result = processDailyCosts(
+      campaign,
+      useCampaignRosterStore.getState().pilots,
+    );
 
     const expectedTotal = DEFAULT_DAILY_SALARY + DEFAULT_DAILY_MAINTENANCE;
     expect(result.finances.balance.amount).toBe(10000 - expectedTotal);
@@ -528,7 +552,10 @@ describe('processDailyCosts', () => {
     forces.set('force-root', createTestForce('force-root', ['unit-1']));
 
     const campaign = createTestCampaign({ forces });
-    const result = processDailyCosts(campaign);
+    const result = processDailyCosts(
+      campaign,
+      useCampaignRosterStore.getState().pilots,
+    );
 
     const expectedTotal = DEFAULT_DAILY_SALARY + DEFAULT_DAILY_MAINTENANCE;
     expect(result.costs.total.amount).toBe(expectedTotal);
@@ -537,7 +564,10 @@ describe('processDailyCosts', () => {
   it('should handle empty campaign (no personnel, no units)', () => {
     // Store is empty (cleared by afterEach) — personnelCount must be 0
     const campaign = createTestCampaign();
-    const result = processDailyCosts(campaign);
+    const result = processDailyCosts(
+      campaign,
+      useCampaignRosterStore.getState().pilots,
+    );
 
     expect(result.costs.salaries.amount).toBe(0);
     expect(result.costs.maintenance.amount).toBe(0);
@@ -560,7 +590,10 @@ describe('processDailyCosts', () => {
     forces.set('force-root', createTestForce('force-root', ['unit-1']));
 
     const campaign = createTestCampaign({ forces });
-    const result = processDailyCosts(campaign);
+    const result = processDailyCosts(
+      campaign,
+      useCampaignRosterStore.getState().pilots,
+    );
 
     // Should have 2 transactions: salary + maintenance
     expect(result.finances.transactions).toHaveLength(2);
@@ -584,7 +617,10 @@ describe('processDailyCosts', () => {
       finances: { transactions: [], balance: new Money(0) },
     });
 
-    const result = processDailyCosts(campaign);
+    const result = processDailyCosts(
+      campaign,
+      useCampaignRosterStore.getState().pilots,
+    );
 
     expect(result.finances.balance.isNegative()).toBe(true);
   });
@@ -608,7 +644,10 @@ describe('departed daily payroll exclusion', () => {
         }),
       ],
     });
-    const result = processDailyCosts(createTestCampaign());
+    const result = processDailyCosts(
+      createTestCampaign(),
+      useCampaignRosterStore.getState().pilots,
+    );
     expect(result.costs.personnelCount).toBe(4);
     expect(result.costs.salaries.amount).toBe(DEFAULT_DAILY_SALARY * 4);
   });

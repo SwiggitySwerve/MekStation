@@ -20,7 +20,7 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 
 import { getDayPipeline, _resetDayPipeline } from '@/lib/campaign/dayPipeline';
 import {
-  autoAwardsProcessor,
+  createAutoAwardsProcessor,
   persistDayAwardGrants,
   registerBuiltinProcessors,
   _resetBuiltinRegistration,
@@ -46,6 +46,7 @@ import {
   type Awards,
   type HeldRequest,
 } from '@/stores/__tests__/heldPilotRequests.test-helpers';
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
   resetCampaignStore,
@@ -57,6 +58,8 @@ import { clientSafeStorage } from '@/stores/utils/clientSafeStorage';
 import { createDefaultAutoAwardConfig } from '@/types/campaign/awards/autoAwardTypes';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
+
+const autoAwardsProcessor = createAutoAwardsProcessor(campaignDayStores);
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 
@@ -150,7 +153,7 @@ function buildWorld() {
       return pilot;
     }),
   });
-  registerBuiltinProcessors();
+  registerBuiltinProcessors(campaignDayStores);
   const pipeline = getDayPipeline();
   pipeline.getProcessors().forEach((p) => pipeline.unregister(p.id));
   pipeline.register(autoAwardsProcessor);
@@ -302,14 +305,17 @@ describe('row 2.3.20: pilot award saves under out-of-order responses', () => {
 
     // No retry: the award reaches SQLite with the next persist of that
     // pilot, which carries the whole vault awards array.
-    persistDayAwardGrants([
-      {
-        type: 'award_granted',
-        description: 'retry',
-        severity: 'info',
-        data: { personId: second },
-      },
-    ]);
+    persistDayAwardGrants(
+      [
+        {
+          type: 'award_granted',
+          description: 'retry',
+          severity: 'info',
+          data: { personId: second },
+        },
+      ],
+      campaignDayStores,
+    );
     await drain(held);
     expect(awardsOf(serverPilot(second))).toEqual(granted[second]);
     expect(awardsOf(vaultPilot(second))).toEqual(granted[second]);
@@ -400,14 +406,17 @@ describe('row 2.3.20: pilot award saves under out-of-order responses', () => {
 
     // June stood and its PUTs are in flight. A second save for `pilot`
     // queues behind its June PUT.
-    persistDayAwardGrants([
-      {
-        type: 'award_granted',
-        description: 'again',
-        severity: 'info',
-        data: { personId: pilot },
-      },
-    ]);
+    persistDayAwardGrants(
+      [
+        {
+          type: 'award_granted',
+          description: 'again',
+          severity: 'info',
+          data: { personId: pilot },
+        },
+      ],
+      campaignDayStores,
+    );
     await flush();
     const junePut = openPut(held, pilot);
     await answer(openPut(held, other));

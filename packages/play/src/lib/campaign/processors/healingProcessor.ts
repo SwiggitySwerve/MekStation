@@ -3,7 +3,7 @@
  *
  * Processes daily healing for all wounded personnel using the configured
  * medical system. Per PR4 of `wire-iperson-hard-cutover`: reads entries
- * from `useCampaignRosterStore` (canonical source) and commits per-pilot
+ * from `stores.roster` (canonical source) and commits per-pilot
  * patches via `applyPilotPatches`. The personnel Map is gone.
  *
  * For each Wounded or Critical entry:
@@ -35,8 +35,8 @@ import {
 } from '@/lib/campaign/personnel/statusRules';
 import { createDailyRandom } from '@/lib/campaign/utils/campaignRng';
 import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
-import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
-import { usePilotStore } from '@/stores/usePilotStore';
+
+import type { ICampaignDayStores } from '../campaignDayStores';
 
 import {
   IDayProcessor,
@@ -150,88 +150,92 @@ function processEntryHealing(context: IEntryHealingContext): {
 // Day Processor Implementation
 // =============================================================================
 
-export const healingProcessor: IDayProcessor = {
-  id: 'healing',
-  phase: DayPhase.PERSONNEL,
-  displayName: 'Personnel Healing',
+export function createHealingProcessor(
+  stores: ICampaignDayStores,
+): IDayProcessor {
+  return {
+    id: 'healing',
+    phase: DayPhase.PERSONNEL,
+    displayName: 'Personnel Healing',
 
-  process(campaign: ICampaign, date: Date): IDayProcessorResult {
-    // Pre-join vault once per run (O(N) build, O(1) lookups).
-    // Per PR4: roster store is the canonical entry source.
-    const rosterEntries = useCampaignRosterStore.getState().pilots;
-    const vault = usePilotStore.getState().pilots;
-    const pilotsByPilotId = buildPilotLookup(vault);
+    process(campaign: ICampaign, date: Date): IDayProcessorResult {
+      // Pre-join vault once per run (O(N) build, O(1) lookups).
+      // Per PR4: roster store is the canonical entry source.
+      const rosterEntries = stores.roster.getState().pilots;
+      const vault = stores.vault.getState().pilots;
+      const pilotsByPilotId = buildPilotLookup(vault);
 
-    const system = campaign.options.medicalSystem ?? MedicalSystem.STANDARD;
-    // D-10 (2026-06-09 audit, W3.4): one seeded stream per (campaign,
-    // day, processor) replaces raw Math.random — identical campaign
-    // state replays to identical healing outcomes.
-    const random = createDailyRandom(campaign, date, 'healing');
+      const system = campaign.options.medicalSystem ?? MedicalSystem.STANDARD;
+      // D-10 (2026-06-09 audit, W3.4): one seeded stream per (campaign,
+      // day, processor) replaces raw Math.random — identical campaign
+      // state replays to identical healing outcomes.
+      const random = createDailyRandom(campaign, date, 'healing');
 
-    const events: IDayEvent[] = [];
-    // Per PR4: collect roster patches and commit once via applyPilotPatches.
-    const patches = new Map<string, Partial<ICampaignRosterEntry>>();
+      const events: IDayEvent[] = [];
+      // Per PR4: collect roster patches and commit once via applyPilotPatches.
+      const patches = new Map<string, Partial<ICampaignRosterEntry>>();
 
-    for (const entry of rosterEntries) {
-      if (hasLeftoverWounds(entry)) {
-        patches.set(entry.pilotId, RETURNED_TO_DUTY);
-        continue;
-      }
-      if (!isRosterPilotRecovering(entry)) continue;
+      for (const entry of rosterEntries) {
+        if (hasLeftoverWounds(entry)) {
+          patches.set(entry.pilotId, RETURNED_TO_DUTY);
+          continue;
+        }
+        if (!isRosterPilotRecovering(entry)) continue;
 
-      const {
-        updatedInjuries,
-        healedInjuryIds,
-        newRecoveryTime,
-        returnedToActive,
-      } = processEntryHealing({
-        entry,
-        allEntries: rosterEntries,
-        pilotsByPilotId,
-        system,
-        campaign,
-        random,
-      });
-
-      // Commit when ANY field changes — recoveryTime decrements even
-      // when no injury cleared, so silent recovery-clock ticks must
-      // also produce a patch. Without this gate, wounded pilots would
-      // never see their recovery clock advance.
-      const recoveryChanged = newRecoveryTime !== (entry.recoveryTime ?? 0);
-      const injuriesChanged = healedInjuryIds.length > 0;
-      if (!injuriesChanged && !returnedToActive && !recoveryChanged) continue;
-
-      patches.set(entry.pilotId, {
-        injuries: updatedInjuries,
-        recoveryTime: newRecoveryTime,
-        ...(returnedToActive ? RETURNED_TO_DUTY : {}),
-      });
-
-      // Only emit a user-facing event when injuries cleared or status
-      // flipped — silent recovery ticks stay out of the event log.
-      if (injuriesChanged || returnedToActive) {
-        const evt: HealedPersonEvent = {
-          personId: entry.pilotId,
-          personName: entry.pilotName,
-          healedInjuries: healedInjuryIds,
+        const {
+          updatedInjuries,
+          healedInjuryIds,
+          newRecoveryTime,
           returnedToActive,
-        };
-
-        events.push({
-          type: 'healing',
-          description: returnedToActive
-            ? `${entry.pilotName} returned to active duty`
-            : `${entry.pilotName} healed ${healedInjuryIds.length} injury(s)`,
-          severity: 'info' as const,
-          data: asEventDataRecord(evt),
+        } = processEntryHealing({
+          entry,
+          allEntries: rosterEntries,
+          pilotsByPilotId,
+          system,
+          campaign,
+          random,
         });
+
+        // Commit when ANY field changes — recoveryTime decrements even
+        // when no injury cleared, so silent recovery-clock ticks must
+        // also produce a patch. Without this gate, wounded pilots would
+        // never see their recovery clock advance.
+        const recoveryChanged = newRecoveryTime !== (entry.recoveryTime ?? 0);
+        const injuriesChanged = healedInjuryIds.length > 0;
+        if (!injuriesChanged && !returnedToActive && !recoveryChanged) continue;
+
+        patches.set(entry.pilotId, {
+          injuries: updatedInjuries,
+          recoveryTime: newRecoveryTime,
+          ...(returnedToActive ? RETURNED_TO_DUTY : {}),
+        });
+
+        // Only emit a user-facing event when injuries cleared or status
+        // flipped — silent recovery ticks stay out of the event log.
+        if (injuriesChanged || returnedToActive) {
+          const evt: HealedPersonEvent = {
+            personId: entry.pilotId,
+            personName: entry.pilotName,
+            healedInjuries: healedInjuryIds,
+            returnedToActive,
+          };
+
+          events.push({
+            type: 'healing',
+            description: returnedToActive
+              ? `${entry.pilotName} returned to active duty`
+              : `${entry.pilotName} healed ${healedInjuryIds.length} injury(s)`,
+            severity: 'info' as const,
+            data: asEventDataRecord(evt),
+          });
+        }
       }
-    }
 
-    if (patches.size > 0) {
-      useCampaignRosterStore.getState().applyPilotPatches(patches);
-    }
+      if (patches.size > 0) {
+        stores.roster.getState().applyPilotPatches(patches);
+      }
 
-    return { events, campaign };
-  },
-};
+      return { events, campaign };
+    },
+  };
+}

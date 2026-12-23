@@ -99,7 +99,7 @@ import {
 } from '@/lib/campaign/fastForward/invariants/comparableRunState';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { deserializeCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
-import { postBattleProcessor } from '@/lib/campaign/processors/postBattleProcessor';
+import { createPostBattleProcessor } from '@/lib/campaign/processors/postBattleProcessor';
 import { repairProgressProcessor } from '@/lib/campaign/processors/repairProgressProcessor';
 import { deriveCombatOutcome } from '@/lib/combat/outcome/combatOutcome';
 import {
@@ -111,6 +111,7 @@ import {
   groupRepairBayByUnit,
   selectRepairBay,
 } from '@/stores/campaign/campaignBaySelectors';
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { usePilotStore } from '@/stores/usePilotStore';
@@ -123,6 +124,8 @@ import {
   buildFastForwardRosterProjectionSnapshot,
   dumpAndCanonicalizeFastForwardCampaign,
 } from '../mintFastForwardPack';
+
+const postBattleProcessor = createPostBattleProcessor(campaignDayStores);
 
 jest.mock('@/engine/adapters/CompendiumAdapter', () => ({
   adaptUnit: jest.fn(),

@@ -29,7 +29,7 @@ import {
   registerBuiltinProcessors,
   _resetBuiltinRegistration,
 } from '@/lib/campaign/processors';
-import { postBattleProcessor } from '@/lib/campaign/processors/postBattleProcessor';
+import { createPostBattleProcessor } from '@/lib/campaign/processors/postBattleProcessor';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -45,6 +45,7 @@ import {
   serverPilot,
   type HeldRequest,
 } from '@/stores/__tests__/heldPilotRequests.test-helpers';
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import {
   installCampaignPersistenceWiring,
   uninstallCampaignPersistenceWiring,
@@ -69,6 +70,8 @@ import {
   UnitFinalStatus,
 } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+
+const postBattleProcessor = createPostBattleProcessor(campaignDayStores);
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -297,7 +300,7 @@ export async function buildDayWorld(
     useCampaignPersistenceStore.getState().markDirty();
     await useCampaignPersistenceStore.getState().saveCampaign();
   }
-  registerBuiltinProcessors();
+  registerBuiltinProcessors(campaignDayStores);
   const pipeline = getDayPipeline();
   pipeline.getProcessors().forEach((p) => pipeline.unregister(p.id));
   pipeline.register(options.processor);

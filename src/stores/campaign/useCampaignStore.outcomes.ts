@@ -10,6 +10,7 @@ import {
   isOutcomeApplied,
   mergeBattleOutcomeState,
 } from './campaignBattleOutcomeState';
+import { campaignDayStores } from './campaignDayStores';
 import { appendContractPaymentActivityEntries } from './contractPaymentActivity';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 import {
@@ -179,7 +180,9 @@ export function retryCampaignOutcomeApplication(
   const { campaign, pendingBattleOutcomes } = get();
   const outcome = pendingBattleOutcomes.find((o) => o.matchId === matchId);
   const vaultLoad =
-    campaign && outcome ? loadPilotVaultFor(campaign, [outcome]) : null;
+    campaign && outcome
+      ? loadPilotVaultFor(campaign, [outcome], campaignDayStores)
+      : null;
   return vaultLoad
     ? vaultLoad.then(() => retryLoadedOutcome(get, set, matchId))
     : retryLoadedOutcome(get, set, matchId);
@@ -198,10 +201,14 @@ function retryLoadedOutcome(
   if (!outcome) return false;
 
   try {
-    const result = applyPostBattle(outcome, {
-      ...campaign,
-      ...mergeBattleOutcomeState(campaign, get()),
-    });
+    const result = applyPostBattle(
+      outcome,
+      {
+        ...campaign,
+        ...mergeBattleOutcomeState(campaign, get()),
+      },
+      campaignDayStores,
+    );
     const remaining = pendingBattleOutcomes.filter(
       (o) => o.matchId !== matchId,
     );

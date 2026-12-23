@@ -12,6 +12,7 @@ import type {
 } from '@/types/combat/CombatOutcome';
 import type { IUnitReport } from '@/utils/gameplay/postBattleReport';
 
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { usePilotStore } from '@/stores/usePilotStore';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
@@ -33,9 +34,11 @@ import { logger } from '@/utils/logger';
 
 import {
   applyPostBattle,
-  postBattleProcessor,
+  createPostBattleProcessor,
   type ICampaignWithBattleState,
 } from '../postBattleProcessor';
+
+const postBattleProcessor = createPostBattleProcessor(campaignDayStores);
 
 const mockQuarantinePut = jest.fn(async () => {});
 jest.mock('@/services/persistence/legacyCombatStateQuarantineStore', () => ({
@@ -367,6 +370,7 @@ describe('postBattleProcessor launch manifest (T1)', () => {
     const { campaign, summary, events } = applyPostBattle(
       battle,
       campaignWith({ battleUnitManifests: { [MATCH]: pending(fullManifest) } }),
+      campaignDayStores,
     );
     const state = campaign.unitCombatStates[ROSTER_ID];
     expect(state.currentArmorPerLocation.RT).toBe(0);
@@ -549,10 +553,14 @@ describe('postBattleProcessor legacy battles without a launch manifest (T1)', ()
       scenarioId: LEGACY_SCENARIO,
       contractId: contract.id,
     };
-    const { campaign, summary } = applyPostBattle(battle, {
-      ...teamCampaign([ROSTER_ID]),
-      missions: new Map([[contract.id, contract]]),
-    });
+    const { campaign, summary } = applyPostBattle(
+      battle,
+      {
+        ...teamCampaign([ROSTER_ID]),
+        missions: new Map([[contract.id, contract]]),
+      },
+      campaignDayStores,
+    );
 
     expect(campaign.unitCombatStates).toEqual({});
     expect(campaign.processedBattleIds).toContain(MATCH);

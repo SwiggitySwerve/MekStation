@@ -31,7 +31,7 @@ import {
   type IDayProcessor,
 } from '@/lib/campaign/dayPipeline';
 import {
-  autoAwardsProcessor,
+  createAutoAwardsProcessor,
   registerBuiltinProcessors,
   _resetBuiltinRegistration,
 } from '@/lib/campaign/processors';
@@ -46,6 +46,7 @@ import {
   resetPilotRepository,
   resetPilotService,
 } from '@/services/pilots';
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
   resetCampaignStore,
@@ -58,6 +59,8 @@ import { createDefaultAutoAwardConfig } from '@/types/campaign/awards/autoAwardT
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { PilotType } from '@/types/pilot/PilotInterfaces';
+
+const autoAwardsProcessor = createAutoAwardsProcessor(campaignDayStores);
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 
@@ -223,7 +226,7 @@ function buildWorld(extra: readonly IDayProcessor[] = []) {
   useCampaignRosterStore.getState().initRoster(campaign.id);
   useCampaignRosterStore.getState().addPilot(rosterEntry(pilotId));
   usePilotStore.setState({ pilots: [serverPilot(pilotId)!] });
-  registerBuiltinProcessors();
+  registerBuiltinProcessors(campaignDayStores);
   const pipeline = getDayPipeline();
   pipeline.getProcessors().forEach((p) => pipeline.unregister(p.id));
   [autoAwardsProcessor, ...extra].forEach(pipeline.register);
