@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach } from '@jest/globals';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ILoan } from '@/types/campaign/Loan';
 
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
@@ -12,8 +13,11 @@ import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 
 import { DayPhase, IDayEvent } from '../../dayPipeline';
-import { dailyCostsProcessor } from '../dailyCostsProcessor';
-import { financialProcessor } from '../financialProcessor';
+import { createDailyCostsProcessor } from '../dailyCostsProcessor';
+import { createFinancialProcessor } from '../financialProcessor';
+
+const financialProcessor = createFinancialProcessor(campaignDayStores);
+const dailyCostsProcessor = createDailyCostsProcessor(campaignDayStores);
 
 /**
  * Seed the roster store with a single test pilot so the financial

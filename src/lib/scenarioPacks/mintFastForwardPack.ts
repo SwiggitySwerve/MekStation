@@ -25,6 +25,7 @@
  * @spec openspec/changes/add-scenario-packs/design.md (D7 layer 1, D11)
  */
 
+import type { CampaignPackPayload } from '@/lib/scenarioPacks/packSchemas';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { SerializedCampaignRosterState } from '@/types/campaign/SerializedCampaign';
 
@@ -32,13 +33,10 @@ import {
   buildSerializedCampaign,
   getDeviceId,
 } from '@/lib/campaign/persistence';
+import { campaignPackSchema } from '@/lib/scenarioPacks/packSchemas';
+import { canonicalizePackPayload } from '@/lib/scenarioPacks/packStamping';
 import { snapshotCampaignRoster } from '@/stores/campaign/campaignRosterStore.helpers';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
-
-import type { CampaignPackPayload } from './packSchemas';
-
-import { campaignPackSchema } from './packSchemas';
-import { canonicalizePackPayload } from './packStamping';
 
 /**
  * Builds a `SerializedCampaignRosterState` snapshot from the LIVE

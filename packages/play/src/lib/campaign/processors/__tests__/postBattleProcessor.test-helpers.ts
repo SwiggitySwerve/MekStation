@@ -12,6 +12,7 @@ import type {
 } from '@/types/combat/CombatOutcome';
 import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
 
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { usePilotStore } from '@/stores/usePilotStore';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
@@ -37,9 +38,11 @@ import { PilotType, PilotStatus } from '@/types/pilot/PilotInterfaces';
 import { withIdentityManifest } from '../../__tests__/identityBattleUnitManifest';
 import {
   applyPostBattle,
-  postBattleProcessor,
+  createPostBattleProcessor,
   type ICampaignWithBattleState,
 } from '../postBattleProcessor';
+
+const postBattleProcessor = createPostBattleProcessor(campaignDayStores);
 
 // ----------------------------------------------------------------------------
 // Test Fixtures
@@ -238,7 +241,11 @@ describe('postBattleProcessor', () => {
         ],
       });
 
-      const { campaign: next } = applyPostBattle(outcome, campaign);
+      const { campaign: next } = applyPostBattle(
+        outcome,
+        campaign,
+        campaignDayStores,
+      );
       const state = next.unitCombatStates?.['unit-A'];
       expect(state).toBeDefined();
       expect(state?.destroyedLocations).toContain('CT');
@@ -251,7 +258,11 @@ describe('postBattleProcessor', () => {
       const outcome = createOutcome({
         unitDeltas: [createDelta('unit-A', { ammoRemaining: { 'lrm-1': 0 } })],
       });
-      const { campaign: next } = applyPostBattle(outcome, campaign);
+      const { campaign: next } = applyPostBattle(
+        outcome,
+        campaign,
+        campaignDayStores,
+      );
       expect(next.unitCombatStates?.['unit-A']?.ammoRemaining['lrm-1']).toBe(0);
     });
 
@@ -265,7 +276,11 @@ describe('postBattleProcessor', () => {
           }),
         ],
       });
-      const { campaign: next } = applyPostBattle(outcome, campaign);
+      const { campaign: next } = applyPostBattle(
+        outcome,
+        campaign,
+        campaignDayStores,
+      );
       expect(next.unitCombatStates?.['unit-A']?.combatReady).toBe(false);
     });
   });
@@ -290,7 +305,11 @@ describe('postBattleProcessor', () => {
       });
 
       seedRosterEntry('pilot-1');
-      const { campaign: next } = applyPostBattle(outcome, campaign);
+      const { campaign: next } = applyPostBattle(
+        outcome,
+        campaign,
+        campaignDayStores,
+      );
       void next;
       const updated = useCampaignRosterStore
         .getState()
@@ -317,7 +336,11 @@ describe('postBattleProcessor', () => {
         ],
       });
 
-      const { campaign: next } = applyPostBattle(outcome, campaign);
+      const { campaign: next } = applyPostBattle(
+        outcome,
+        campaign,
+        campaignDayStores,
+      );
       void next;
       const updated = useCampaignRosterStore
         .getState()
@@ -344,7 +367,11 @@ describe('postBattleProcessor', () => {
         ],
       });
 
-      const { campaign: next } = applyPostBattle(outcome, campaign);
+      const { campaign: next } = applyPostBattle(
+        outcome,
+        campaign,
+        campaignDayStores,
+      );
       void next;
       expect(
         useCampaignRosterStore
@@ -363,7 +390,11 @@ describe('postBattleProcessor', () => {
         unitDeltas: [createDelta('pilot-1')],
       });
 
-      const { campaign: next } = applyPostBattle(outcome, campaign);
+      const { campaign: next } = applyPostBattle(
+        outcome,
+        campaign,
+        campaignDayStores,
+      );
       void next;
       const updated = useCampaignRosterStore
         .getState()
@@ -403,7 +434,11 @@ describe('postBattleProcessor', () => {
         unitDeltas: [createDelta('pilot-1', { side: GameSide.Player })],
       });
 
-      const { campaign: next } = applyPostBattle(outcome, campaign);
+      const { campaign: next } = applyPostBattle(
+        outcome,
+        campaign,
+        campaignDayStores,
+      );
       const updated = useCampaignRosterStore
         .getState()
         .pilots.find((__p) => __p.pilotId === 'pilot-1');
@@ -431,7 +466,11 @@ describe('postBattleProcessor', () => {
         unitDeltas: [createDelta('unit-A')],
       });
 
-      const { campaign: next, summary } = applyPostBattle(outcome, campaign);
+      const { campaign: next, summary } = applyPostBattle(
+        outcome,
+        campaign,
+        campaignDayStores,
+      );
       expect(next.missions.get('contract-1')?.status).toBe(
         MissionStatus.SUCCESS,
       );
@@ -456,7 +495,11 @@ describe('postBattleProcessor', () => {
         unitDeltas: [createDelta('unit-A')],
       });
 
-      const { campaign: next } = applyPostBattle(outcome, campaign);
+      const { campaign: next } = applyPostBattle(
+        outcome,
+        campaign,
+        campaignDayStores,
+      );
       expect(next.missions.get('contract-1')?.status).toBe(
         MissionStatus.FAILED,
       );
@@ -473,7 +516,11 @@ describe('postBattleProcessor', () => {
       });
 
       // First apply increments XP.
-      const { campaign: c1 } = applyPostBattle(outcome, campaign);
+      const { campaign: c1 } = applyPostBattle(
+        outcome,
+        campaign,
+        campaignDayStores,
+      );
       const xpAfterFirst =
         useCampaignRosterStore
           .getState()
@@ -482,7 +529,11 @@ describe('postBattleProcessor', () => {
       expect(c1.processedBattleIds).toContain('match-1');
 
       // Second apply with same matchId is a no-op.
-      const { campaign: c2, summary } = applyPostBattle(outcome, c1);
+      const { campaign: c2, summary } = applyPostBattle(
+        outcome,
+        c1,
+        campaignDayStores,
+      );
       expect(summary.skippedDuplicate).toBe(true);
       expect(
         useCampaignRosterStore
@@ -499,7 +550,11 @@ describe('postBattleProcessor', () => {
         unitDeltas: [createDelta('ghost-pilot')],
       });
 
-      const { campaign: next, summary } = applyPostBattle(outcome, campaign);
+      const { campaign: next, summary } = applyPostBattle(
+        outcome,
+        campaign,
+        campaignDayStores,
+      );
       expect(summary.pilotsUpdated).toHaveLength(0);
       expect(summary.unitsUpdated).toContain('ghost-pilot');
       expect(next.unitCombatStates?.['ghost-pilot']).toBeDefined();
@@ -513,7 +568,7 @@ describe('postBattleProcessor', () => {
         unitDeltas: [createDelta('unit-A')],
       });
 
-      const { summary } = applyPostBattle(outcome, campaign);
+      const { summary } = applyPostBattle(outcome, campaign, campaignDayStores);
       expect(summary.contractUpdated).toBeNull();
     });
   });
@@ -663,7 +718,11 @@ describe('postBattleProcessor', () => {
         unitDeltas: [createDelta('unit-A')],
       });
 
-      const { campaign: next } = applyPostBattle(outcome, campaign);
+      const { campaign: next } = applyPostBattle(
+        outcome,
+        campaign,
+        campaignDayStores,
+      );
       expect(next.missions.get('contract-tl')?.status).toBe(
         MissionStatus.PARTIAL,
       );
@@ -690,7 +749,11 @@ describe('postBattleProcessor', () => {
         ],
       });
 
-      const { campaign: next } = applyPostBattle(outcome, campaign);
+      const { campaign: next } = applyPostBattle(
+        outcome,
+        campaign,
+        campaignDayStores,
+      );
       void next;
       expect(
         useCampaignRosterStore
@@ -716,7 +779,11 @@ describe('postBattleProcessor', () => {
         ],
       });
 
-      const { campaign: next } = applyPostBattle(outcome, campaign);
+      const { campaign: next } = applyPostBattle(
+        outcome,
+        campaign,
+        campaignDayStores,
+      );
       void next;
       expect(
         useCampaignRosterStore
@@ -742,7 +809,11 @@ describe('postBattleProcessor', () => {
         ],
       });
 
-      const { campaign: next } = applyPostBattle(outcome, campaign);
+      const { campaign: next } = applyPostBattle(
+        outcome,
+        campaign,
+        campaignDayStores,
+      );
       void next;
       // Active → roster status SHALL remain unchanged.
       expect(

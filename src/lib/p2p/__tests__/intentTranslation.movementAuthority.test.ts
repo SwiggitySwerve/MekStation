@@ -27,6 +27,7 @@ import { InteractiveSession } from '@/engine/InteractiveSession';
 import { applyInteractiveSessionMovement } from '@/engine/InteractiveSession.actions.movement';
 import { hydrateRecoverableSessionWithReport } from '@/engine/InteractiveSession.persistence';
 import { modeAvailability } from '@/lib/multiplayer/modeAvailability';
+import { createReplayStreamEnvelopes } from '@/lib/p2p/reconnectResponse';
 import { SeededD6Roller, SeededRandom } from '@/simulation/core';
 import {
   Facing,
@@ -71,7 +72,6 @@ import { coordToKey } from '@/utils/gameplay/hexMath';
 import {
   applyReplayStreamEvents,
   createGameSessionChannel,
-  createReplayStreamEnvelopes,
   GAME_SESSION_EVENTS_ARRAY,
 } from '../gameSessionChannel';
 import {

@@ -10,6 +10,7 @@
 import { toast } from '@/components/shared/Toast';
 import { applyPostBattle } from '@/lib/campaign/processors/postBattleProcessor';
 import { resetEventStore } from '@/services/events';
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { createCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { MissionStatus } from '@/types/campaign/enums';
 import { createContract, type IContract } from '@/types/campaign/Mission';
@@ -166,6 +167,7 @@ describe('a settled contract survives the save that follows an apply', () => {
     const result = applyPostBattle(
       outcome('match-win', GameSide.Player),
       state.campaign!,
+      campaignDayStores,
     );
     state.updateCampaign(result.campaign);
     state.markBattleReviewed('match-win');
@@ -187,6 +189,7 @@ describe('a settled contract survives the save that follows an apply', () => {
     const result = applyPostBattle(
       outcome('match-win', GameSide.Player),
       state.campaign!,
+      campaignDayStores,
     );
     state.updateCampaign(result.campaign);
     state.markBattleReviewed('match-win');

@@ -5,6 +5,7 @@ import type {
 } from '@/lib/multiplayer/server/IMatchStore';
 import type { ViewerDeliveryCursors } from '@/lib/multiplayer/server/projection/ViewerDeliveryCursors';
 import type { IMatchSocket } from '@/lib/multiplayer/server/ServerMatchSocketTypes';
+import type { IReconnectRequestEnvelope } from '@/lib/p2p/gameSessionEnvelope';
 import type {
   IGameEvent,
   IGameState,
@@ -39,13 +40,10 @@ import {
 } from '@/lib/multiplayer/server/reconnection/replayStream';
 import {
   answerReconnectRequest,
-  type IGameSessionChannel,
-  type IReconnectRequestEnvelope,
-} from '@/lib/p2p/gameSessionChannel';
-import {
-  matchLogStorage,
-  type MatchLogStorage,
-} from '@/lib/p2p/matchLogStorage';
+  type IReconnectChannel,
+  type IReconnectPeerMetadata,
+  type ReconnectResponseChannel,
+} from '@/lib/p2p/reconnectResponse';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import {
   LEGACY_REPLAY_FIDELITY_VERSION,
@@ -63,7 +61,12 @@ import {
   FOG_REFUSAL,
 } from './fogMatchAdmission';
 
-type ReconnectMetadataReader = Pick<MatchLogStorage, 'getMatchMetadata'>;
+/** Reads the peers a match was logged with. */
+interface IReconnectMetadataReader {
+  readonly getMatchMetadata: (
+    matchId: string,
+  ) => Promise<IReconnectPeerMetadata | undefined>;
+}
 
 export interface IServerMatchHostReplayContext {
   readonly matchId: string;
@@ -294,11 +297,8 @@ export async function handleReconnectRequest(
     'matchId' | 'store' | 'rewindReplayCeiling'
   >,
   request: IReconnectRequestEnvelope,
-  channel: Pick<
-    IGameSessionChannel,
-    'broadcastRejection' | 'broadcastReconnectReject' | 'broadcastReplayStream'
-  >,
-  metadataReader: ReconnectMetadataReader = matchLogStorage,
+  channel: ReconnectResponseChannel,
+  metadataReader: IReconnectMetadataReader,
 ): Promise<void> {
   const metadata =
     request.matchId === ctx.matchId
@@ -342,14 +342,8 @@ export function bindReconnectChannel(
     IServerMatchHostReplayContext,
     'matchId' | 'store' | 'rewindReplayCeiling'
   >,
-  channel: Pick<
-    IGameSessionChannel,
-    | 'broadcastRejection'
-    | 'broadcastReconnectReject'
-    | 'broadcastReplayStream'
-    | 'onReconnectRequest'
-  >,
-  metadataReader: ReconnectMetadataReader = matchLogStorage,
+  channel: IReconnectChannel,
+  metadataReader: IReconnectMetadataReader,
 ): () => void {
   return channel.onReconnectRequest((request) => {
     void handleReconnectRequest(ctx, request, channel, metadataReader);

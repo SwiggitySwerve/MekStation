@@ -68,7 +68,7 @@ import type { CapturedBattleOutcome } from '@/__tests__/integration/fastForwardT
 import type {
   FastForwardBattleRunner,
   FastForwardBridgedScenarioHandoff,
-} from '@/lib/campaign/fastForward/fastForwardCampaign';
+} from '@/lib/campaign/fastForward/fastForwardBattleRunner';
 import type { ICampaignWithBridgeState } from '@/lib/campaign/processors/scenarioEncounterBridgeProcessor';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContract } from '@/types/campaign/Mission';
@@ -99,14 +99,19 @@ import {
 } from '@/lib/campaign/fastForward/invariants/comparableRunState';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { deserializeCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
-import { postBattleProcessor } from '@/lib/campaign/processors/postBattleProcessor';
+import { createPostBattleProcessor } from '@/lib/campaign/processors/postBattleProcessor';
 import { repairProgressProcessor } from '@/lib/campaign/processors/repairProgressProcessor';
 import { deriveCombatOutcome } from '@/lib/combat/outcome/combatOutcome';
+import {
+  campaignPackSchema,
+  type CampaignPackPayload,
+} from '@/lib/scenarioPacks/packSchemas';
 import { reorderRepairTicketPriority } from '@/stores/campaign/campaignBayActions';
 import {
   groupRepairBayByUnit,
   selectRepairBay,
 } from '@/stores/campaign/campaignBaySelectors';
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { usePilotStore } from '@/stores/usePilotStore';
@@ -119,7 +124,8 @@ import {
   buildFastForwardRosterProjectionSnapshot,
   dumpAndCanonicalizeFastForwardCampaign,
 } from '../mintFastForwardPack';
-import { campaignPackSchema, type CampaignPackPayload } from '../packSchemas';
+
+const postBattleProcessor = createPostBattleProcessor(campaignDayStores);
 
 jest.mock('@/engine/adapters/CompendiumAdapter', () => ({
   adaptUnit: jest.fn(),
@@ -1102,7 +1108,7 @@ describe('a minted pack carries no retained-outcome history, and loses nothing d
 // =============================================================================
 
 const MINT_PACK_ID = process.env.MEKSTATION_MINT_FASTFORWARD_PACK_ID ?? null;
-const REPO_ROOT = path.resolve(__dirname, '../../../../../..');
+const REPO_ROOT = path.resolve(__dirname, '../../../..');
 
 interface MintProvenance {
   readonly genesisSource: string;

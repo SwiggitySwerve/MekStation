@@ -2,6 +2,7 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { usePilotStore } from '@/stores/usePilotStore';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
@@ -37,7 +38,7 @@ export function resetCampaignDays(
 ): void {
   _resetDayPipeline();
   _resetBuiltinRegistration();
-  registerBuiltinProcessors();
+  registerBuiltinProcessors(campaignDayStores);
   usePilotStore.setState({ pilots: [] });
   useCampaignRosterStore.setState({
     campaignId: null,

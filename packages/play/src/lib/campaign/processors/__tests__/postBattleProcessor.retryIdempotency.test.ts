@@ -22,6 +22,7 @@ import type {
   IUnitReport,
 } from '@/utils/gameplay/postBattleReport';
 
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { usePilotStore } from '@/stores/usePilotStore';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
@@ -47,10 +48,12 @@ import { applyOutcomePrestige } from '../../prestige/applyOutcomePrestige';
 import { contractProcessor } from '../contractProcessor';
 import {
   applyPostBattle,
-  postBattleProcessor,
+  createPostBattleProcessor,
   type ICampaignWithBattleState,
 } from '../postBattleProcessor';
 import * as battleHelpers from '../postBattleProcessor.helpers';
+
+const postBattleProcessor = createPostBattleProcessor(campaignDayStores);
 
 jest.mock('../postBattleProcessor.helpers', () => {
   const actual = jest.requireActual<
@@ -366,7 +369,11 @@ describe('campaign kill/mission counters (D-8)', () => {
     seedRosterEntry('unit-A');
     const outcome = createOutcome('match-kills', [makeUnitReport('unit-A', 2)]);
 
-    const { summary } = applyPostBattle(outcome, createTestCampaign());
+    const { summary } = applyPostBattle(
+      outcome,
+      createTestCampaign(),
+      campaignDayStores,
+    );
 
     expect(summary.skippedDuplicate).toBe(false);
     const entry = rosterEntry('unit-A');
@@ -380,7 +387,7 @@ describe('campaign kill/mission counters (D-8)', () => {
     seedRosterEntry('unit-A');
     const outcome = createOutcome('match-no-kills', []);
 
-    applyPostBattle(outcome, createTestCampaign());
+    applyPostBattle(outcome, createTestCampaign(), campaignDayStores);
 
     const entry = rosterEntry('unit-A');
     expect(entry.campaignKills).toBe(0);
@@ -414,7 +421,7 @@ describe('contract payout commit point (M4)', () => {
       contractId: contract.id,
     };
 
-    const result = applyPostBattle(outcome, campaign);
+    const result = applyPostBattle(outcome, campaign, campaignDayStores);
     const paymentTransactions = result.campaign.finances.transactions.filter(
       (transaction) =>
         transaction.id.startsWith(`tx-contract-close-${contract.id}-`),
@@ -470,6 +477,7 @@ describe('contract payout commit point (M4)', () => {
         missions: new Map([[contract.id, contract]]),
         finances: { transactions: [], balance: new Money(0), loans },
       }),
+      campaignDayStores,
     );
     const paymentTransactions = result.campaign.finances.transactions.filter(
       (transaction) =>
@@ -500,6 +508,7 @@ describe('contract payout commit point (M4)', () => {
         contractId: contract.id,
       },
       createTestCampaign({ missions: new Map([[contract.id, contract]]) }),
+      campaignDayStores,
     );
     const balanceAfterApply = applied.campaign.finances.balance.amount;
     const afterPostBattle = postBattleProcessor.process(

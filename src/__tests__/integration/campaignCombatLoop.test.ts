@@ -35,6 +35,7 @@ import {
   registerBuiltinProcessors,
 } from '@/lib/campaign/processors';
 import { applyScenarioEncounterBridge } from '@/lib/campaign/processors/scenarioEncounterBridgeProcessor';
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { usePilotStore } from '@/stores/usePilotStore';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
@@ -217,7 +218,7 @@ describe('Campaign combat loop — end-to-end round trip', () => {
 
   it('6.2 — advancing the day drains the enqueued outcome and the inventory projection reflects it', () => {
     seedRoster();
-    registerBuiltinProcessors();
+    registerBuiltinProcessors(campaignDayStores);
 
     const contract = createContract({
       id: 'contract-loop-1',
@@ -282,7 +283,7 @@ describe('Campaign combat loop — end-to-end round trip', () => {
 
   it('6.3 — the round trip is idempotent: re-running the day produces no duplicate encounters, outcomes, or inventory entries', () => {
     seedRoster();
-    registerBuiltinProcessors();
+    registerBuiltinProcessors(campaignDayStores);
 
     const contract = createContract({
       id: 'contract-loop-2',
@@ -369,7 +370,7 @@ describe('Campaign combat loop — end-to-end round trip', () => {
   });
 
   it('5.3 — the inventory projection runs strictly after the battle-effects block', () => {
-    registerBuiltinProcessors();
+    registerBuiltinProcessors(campaignDayStores);
     const processors = getDayPipeline().getProcessors();
     const order = processors.map((p) => p.id);
 
@@ -385,7 +386,7 @@ describe('Campaign combat loop — end-to-end round trip', () => {
   });
 
   it('2.3 — the bridge runs after scenario generation in the pipeline order', () => {
-    registerBuiltinProcessors();
+    registerBuiltinProcessors(campaignDayStores);
     const order = getDayPipeline()
       .getProcessors()
       .map((p) => p.id);

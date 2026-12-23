@@ -10,6 +10,7 @@ import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { getDeviceId } from '@/lib/campaign/persistence/deviceId';
 import { applyPostBattle } from '@/lib/campaign/processors/postBattleProcessor';
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { Money } from '@/types/campaign/Money';
@@ -104,7 +105,11 @@ async function settle(): Promise<void> {
 /** Apply the battle with the commit-point quarantine write failing. */
 async function applyWithFailedWrite(): Promise<ICampaign> {
   mockCommitPointPut.mockRejectedValueOnce(new Error('storage unavailable'));
-  const { campaign: applied } = applyPostBattle(outcome, campaign());
+  const { campaign: applied } = applyPostBattle(
+    outcome,
+    campaign(),
+    campaignDayStores,
+  );
   await settle();
   return applied;
 }
@@ -189,7 +194,11 @@ describe('unapplied legacy deltas survive until their quarantine is confirmed (N
 
   it('releases the marker once the commit-point write is confirmed', async () => {
     mockCommitPointPut.mockResolvedValueOnce(undefined);
-    const { campaign: applied } = applyPostBattle(outcome, campaign());
+    const { campaign: applied } = applyPostBattle(
+      outcome,
+      campaign(),
+      campaignDayStores,
+    );
     expect(applied.pendingQuarantineRecords).toEqual([quarantinedDelta()]);
     install(applied);
     await settle();

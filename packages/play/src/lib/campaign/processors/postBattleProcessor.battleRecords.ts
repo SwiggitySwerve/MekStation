@@ -1,7 +1,6 @@
 import type { IPilotBattleRecord } from '@/types/pilot';
 
-import { usePilotStore } from '@/stores/usePilotStore';
-import { markUnsavedPilotAwards } from '@/stores/usePilotStore.api';
+import type { ICampaignDayStores } from '../campaignDayStores';
 
 // The record is built by the pure core; this module only commits it.
 export { buildBattleRecord } from './postBattleProcessor.deltas';
@@ -14,10 +13,11 @@ export { buildBattleRecord } from './postBattleProcessor.deltas';
  */
 export function commitBattleRecords(
   records: ReadonlyMap<string, IPilotBattleRecord>,
+  stores: ICampaignDayStores,
 ): void {
   if (records.size === 0) return;
   const written: string[] = [];
-  usePilotStore.setState((state) => ({
+  stores.vault.setState((state) => ({
     pilots: state.pilots.map((pilot) => {
       const record = records.get(pilot.id);
       const held = pilot.battleRecords ?? [];
@@ -28,5 +28,5 @@ export function commitBattleRecords(
       return { ...pilot, battleRecords: [...held, record] };
     }),
   }));
-  markUnsavedPilotAwards(written);
+  stores.markUnsavedPilotAwards(written);
 }

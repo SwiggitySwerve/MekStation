@@ -15,6 +15,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
@@ -32,9 +33,12 @@ import {
   deserializeCampaignBody,
   serializeCampaign,
 } from '../persistence/serializeCampaign';
-import { dailyCostsProcessor } from '../processors/dailyCostsProcessor';
+import { createDailyCostsProcessor } from '../processors/dailyCostsProcessor';
 import { moraleProcessor } from '../processors/moraleProcessor';
-import { postBattleProcessor } from '../processors/postBattleProcessor';
+import { createPostBattleProcessor } from '../processors/postBattleProcessor';
+
+const postBattleProcessor = createPostBattleProcessor(campaignDayStores);
+const dailyCostsProcessor = createDailyCostsProcessor(campaignDayStores);
 
 const START = new Date('3025-02-01T00:00:00.000Z');
 

@@ -1,3 +1,4 @@
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 /**
  * D-2 seam tests — production registration of the financial, turnover,
  * faction-standing, and vocational-training day processors.
@@ -191,7 +192,7 @@ describe('D-2 seam — production registration of financial/turnover/faction-sta
   });
 
   it('registerBuiltinProcessors registers all four D-2 processors', () => {
-    registerBuiltinProcessors();
+    registerBuiltinProcessors(campaignDayStores);
     const ids = getDayPipeline()
       .getProcessors()
       .map((p) => p.id);
@@ -216,7 +217,7 @@ describe('D-2 seam — production registration of financial/turnover/faction-sta
       },
     });
 
-    registerBuiltinProcessors();
+    registerBuiltinProcessors(campaignDayStores);
     const result = getDayPipeline().processDay(campaign);
 
     // The financial processor ran exactly once and posted monthly salary.
@@ -239,7 +240,7 @@ describe('D-2 seam — production registration of financial/turnover/faction-sta
     seedStores([makeRosterEntry('t1')]);
     const campaign = makeCampaign({ currentDate: PAYDAY });
 
-    registerBuiltinProcessors();
+    registerBuiltinProcessors(campaignDayStores);
     const result = getDayPipeline().processDay(campaign);
 
     expect(result.processorsRun.filter((id) => id === 'turnover')).toHaveLength(
@@ -287,7 +288,7 @@ describe('D-2 seam — production registration of financial/turnover/faction-sta
       },
     });
 
-    registerBuiltinProcessors();
+    registerBuiltinProcessors(campaignDayStores);
     const result = getDayPipeline().processDay(campaign);
 
     expect(
@@ -315,7 +316,7 @@ describe('D-2 seam — production registration of financial/turnover/faction-sta
     ]);
     const campaign = makeCampaign({ currentDate: MID_MONTH });
 
-    registerBuiltinProcessors();
+    registerBuiltinProcessors(campaignDayStores);
     const result = getDayPipeline().processDay(campaign);
 
     expect(
@@ -340,8 +341,8 @@ describe('D-2 seam — production registration of financial/turnover/faction-sta
     seedStores([makeRosterEntry('p1')]);
     const campaign = makeCampaign({ currentDate: PAYDAY });
 
-    registerBuiltinProcessors();
-    registerBuiltinProcessors();
+    registerBuiltinProcessors(campaignDayStores);
+    registerBuiltinProcessors(campaignDayStores);
 
     const ids = getDayPipeline()
       .getProcessors()
@@ -365,7 +366,7 @@ describe('D-2 seam — production registration of financial/turnover/faction-sta
     // Default options: useRoleBasedSalaries=false, payForMaintenance=true.
     const campaign = makeCampaign({ currentDate: PAYDAY, forces });
 
-    registerBuiltinProcessors();
+    registerBuiltinProcessors(campaignDayStores);
     const result = getDayPipeline().processDay(campaign);
 
     const txs = result.campaign.finances.transactions;

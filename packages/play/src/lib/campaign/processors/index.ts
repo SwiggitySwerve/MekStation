@@ -1,8 +1,8 @@
-export { healingProcessor } from './healingProcessor';
+export { createHealingProcessor } from './healingProcessor';
 export { contractProcessor } from './contractProcessor';
 export { contractMoraleProcessor } from './contractMoraleProcessor';
 export {
-  postBattleProcessor,
+  createPostBattleProcessor,
   applyPostBattle,
   registerPostBattleProcessor,
 } from './postBattleProcessor';
@@ -11,14 +11,14 @@ export type {
   IPostBattleCampaignExtensions,
   ICampaignWithBattleState,
 } from './postBattleProcessor';
-export { dailyCostsProcessor } from './dailyCostsProcessor';
+export { createDailyCostsProcessor } from './dailyCostsProcessor';
 export { repairProgressProcessor } from './repairProgressProcessor';
 export { registerAcquisitionProcessor } from './acquisitionProcessor';
 export {
-  autoAwardsProcessor,
+  createAutoAwardsProcessor,
   persistDayAwardGrants,
 } from './autoAwardsProcessor';
-export { randomEventsProcessor } from './randomEventsProcessor';
+export { createRandomEventsProcessor } from './randomEventsProcessor';
 export {
   unitMarketProcessor,
   personnelMarketProcessor,

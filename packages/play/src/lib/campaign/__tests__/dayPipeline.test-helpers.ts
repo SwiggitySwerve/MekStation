@@ -20,6 +20,7 @@ jest.mock('@/utils/logger', () => ({
     error: jest.fn(),
   },
 }));
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 
 import {
@@ -496,7 +497,7 @@ describe('date helpers', () => {
 describe('advanceDays', () => {
   it('should return N DayReports for N days', () => {
     const campaign = createTestCampaign();
-    const reports = advanceDays(campaign, 7);
+    const reports = advanceDays(campaign, 7, campaignDayStores);
 
     expect(reports).toHaveLength(7);
   });
@@ -506,7 +507,7 @@ describe('advanceDays', () => {
       currentDate: new Date('3025-06-15T00:00:00Z'),
     });
 
-    const reports = advanceDays(campaign, 3);
+    const reports = advanceDays(campaign, 3, campaignDayStores);
 
     expect(reports[0].campaign.currentDate.getUTCDate()).toBe(16);
     expect(reports[1].campaign.currentDate.getUTCDate()).toBe(17);
@@ -545,7 +546,7 @@ describe('advanceDays', () => {
 
     const campaign = createTestCampaign({});
     // 5 days is enough to drain recoveryTime=3 to 0.
-    const reports = advanceDays(campaign, 5);
+    const reports = advanceDays(campaign, 5, campaignDayStores);
 
     const finalEntry = useCampaignRosterStore
       .getState()
@@ -562,7 +563,7 @@ describe('advanceDays', () => {
       finances: { transactions: [], balance: new Money(10) },
     });
 
-    const reports = advanceDays(campaign, 5);
+    const reports = advanceDays(campaign, 5, campaignDayStores);
 
     expect(reports).toHaveLength(5);
     expect(reports[4].campaign.finances.balance.isNegative()).toBe(true);
@@ -570,7 +571,7 @@ describe('advanceDays', () => {
 
   it('should return empty array for 0 days', () => {
     const campaign = createTestCampaign();
-    const reports = advanceDays(campaign, 0);
+    const reports = advanceDays(campaign, 0, campaignDayStores);
 
     expect(reports).toHaveLength(0);
   });

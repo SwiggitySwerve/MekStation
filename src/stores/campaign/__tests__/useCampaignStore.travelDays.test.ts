@@ -11,6 +11,7 @@ import { getDayPipeline } from '@/lib/campaign/dayPipeline';
 import { registerBuiltinProcessors } from '@/lib/campaign/processors';
 import { DEFAULT_UNIT_CONFIGURATION } from '@/lib/campaign/refit/unitConfiguration';
 import { createLoan } from '@/lib/finances/loanService';
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { usePilotStore } from '@/stores/usePilotStore';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
@@ -182,7 +183,7 @@ describe('travel days are campaign days', () => {
     localStorage.clear();
     usePilotStore.setState({ pilots: [] });
     useCampaignRosterStore.getState().reset();
-    registerBuiltinProcessors();
+    registerBuiltinProcessors(campaignDayStores);
     // Every die shows its top face: nobody quits on pay day, and two
     // companies that live the same days roll the same.
     jest.spyOn(Math, 'random').mockReturnValue(0.99);

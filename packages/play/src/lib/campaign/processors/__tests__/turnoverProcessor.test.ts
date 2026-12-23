@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach, jest } from '@jest/globals';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { TurnoverFrequency } from '@/types/campaign/Campaign';
 
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
@@ -15,11 +16,13 @@ import type { TurnoverReport } from '../../turnover/turnoverCheck';
 import { DayPhase, _resetDayPipeline, getDayPipeline } from '../../dayPipeline';
 import { runTurnoverChecks } from '../../turnover/turnoverCheck';
 import {
-  turnoverProcessor,
+  createTurnoverProcessor,
   shouldRunTurnover,
   applyTurnoverResults,
   registerTurnoverProcessor,
 } from '../turnoverProcessor';
+
+const turnoverProcessor = createTurnoverProcessor(campaignDayStores);
 
 function createTestCampaign(overrides: Partial<ICampaign> = {}): ICampaign {
   return {
@@ -184,7 +187,12 @@ describe('applyTurnoverResults', () => {
     };
 
     const date = new Date('3025-06-15T00:00:00Z');
-    const updated = applyTurnoverResults(campaign, report, date);
+    const updated = applyTurnoverResults(
+      campaign,
+      report,
+      date,
+      campaignDayStores,
+    );
     void updated;
     const person = useCampaignRosterStore
       .getState()
@@ -217,7 +225,12 @@ describe('applyTurnoverResults', () => {
     };
 
     const date = new Date('3025-06-15T00:00:00Z');
-    const updated = applyTurnoverResults(campaign, report, date);
+    const updated = applyTurnoverResults(
+      campaign,
+      report,
+      date,
+      campaignDayStores,
+    );
     void updated;
     const person = useCampaignRosterStore
       .getState()
@@ -249,7 +262,12 @@ describe('applyTurnoverResults', () => {
     };
 
     const date = new Date('3025-06-15T00:00:00Z');
-    const updated = applyTurnoverResults(campaign, report, date);
+    const updated = applyTurnoverResults(
+      campaign,
+      report,
+      date,
+      campaignDayStores,
+    );
     expect(updated.finances.transactions.length).toBe(1);
     expect(updated.finances.transactions[0].amount.amount).toBe(12000);
     expect(updated.finances.balance.amount).toBe(1000000 - 12000);
@@ -278,7 +296,12 @@ describe('applyTurnoverResults', () => {
     };
 
     const date = new Date('3025-06-15T00:00:00Z');
-    const updated = applyTurnoverResults(campaign, report, date);
+    const updated = applyTurnoverResults(
+      campaign,
+      report,
+      date,
+      campaignDayStores,
+    );
     void updated;
     void date;
     const person = useCampaignRosterStore
@@ -312,7 +335,12 @@ describe('applyTurnoverResults', () => {
     };
 
     const date = new Date('3025-06-15T00:00:00Z');
-    const updated = applyTurnoverResults(campaign, report, date);
+    const updated = applyTurnoverResults(
+      campaign,
+      report,
+      date,
+      campaignDayStores,
+    );
     void updated;
     const person = useCampaignRosterStore
       .getState()
@@ -343,7 +371,12 @@ describe('applyTurnoverResults', () => {
     };
 
     const date = new Date('3025-06-15T00:00:00Z');
-    const updated = applyTurnoverResults(campaign, report, date);
+    const updated = applyTurnoverResults(
+      campaign,
+      report,
+      date,
+      campaignDayStores,
+    );
     expect(updated.finances.transactions.length).toBe(0);
   });
 });
@@ -371,8 +404,18 @@ describe('departure settlement lifecycle', () => {
   beforeEach(() => seedRoster('p1'));
 
   it('does not pay again when the original departure report is replayed', () => {
-    const settled = applyTurnoverResults(createTestCampaign(), report, date);
-    const replayed = applyTurnoverResults(settled, report, nextMonth);
+    const settled = applyTurnoverResults(
+      createTestCampaign(),
+      report,
+      date,
+      campaignDayStores,
+    );
+    const replayed = applyTurnoverResults(
+      settled,
+      report,
+      nextMonth,
+      campaignDayStores,
+    );
     expect(replayed.finances.transactions).toHaveLength(1);
     expect(replayed.finances.balance.amount).toBe(988000);
   });
@@ -385,6 +428,7 @@ describe('departure settlement lifecycle', () => {
         results: [departure, departure],
       },
       date,
+      campaignDayStores,
     );
     expect(settled.finances.transactions).toHaveLength(1);
     expect(settled.finances.balance.amount).toBe(988000);
@@ -393,7 +437,9 @@ describe('departure settlement lifecycle', () => {
   it('ignores a missing roster entry', () => {
     useCampaignRosterStore.getState().removePilot('p1');
     const campaign = createTestCampaign();
-    expect(applyTurnoverResults(campaign, report, date)).toBe(campaign);
+    expect(
+      applyTurnoverResults(campaign, report, date, campaignDayStores),
+    ).toBe(campaign);
   });
 
   it.each(['retired', 'deserted'] as const)(
@@ -413,6 +459,7 @@ describe('departure settlement lifecycle', () => {
           ],
         },
         date,
+        campaignDayStores,
       );
       const random = jest.fn(() => 0);
       const nextReport = runTurnoverChecks(
@@ -436,7 +483,9 @@ describe('departure settlement lifecycle', () => {
       .getState()
       .applyPilotPatches(new Map([['p1', { departureReason: 'retired' }]]));
     const campaign = createTestCampaign();
-    expect(applyTurnoverResults(campaign, report, date)).toBe(campaign);
+    expect(
+      applyTurnoverResults(campaign, report, date, campaignDayStores),
+    ).toBe(campaign);
   });
 });
 
@@ -446,7 +495,7 @@ describe('registerTurnoverProcessor', () => {
   });
 
   it('should register the turnover processor in the pipeline', () => {
-    registerTurnoverProcessor();
+    registerTurnoverProcessor(campaignDayStores);
     const pipeline = getDayPipeline();
     const processors = pipeline.getProcessors();
     const turnover = processors.find((p) => p.id === 'turnover');
