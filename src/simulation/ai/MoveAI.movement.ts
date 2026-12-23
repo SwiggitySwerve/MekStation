@@ -25,7 +25,7 @@ import {
 } from '@/utils/gameplay/movement/movementAccess';
 import {
   createPathSearchSpace,
-  findPathInSearchSpace,
+  findRouteInSearchSpace,
   floodSearchSpace,
 } from '@/utils/gameplay/movement/pathfinding';
 import { TurnAwareGroundSearch } from '@/utils/gameplay/movement/turnAwareGroundSearch';
@@ -147,8 +147,10 @@ export function getValidMoveCandidates(
     grid.movementOccupancy ? position.unitId : undefined,
   );
   for (const destination of destinations) {
-    if (!isInBounds(grid, destination)) continue;
     const distance = hexDistance(position.coord, destination);
+    // Every hex entered costs at least 1 MP, jumps included.
+    if (distance > remainingMP) continue;
+    if (!isInBounds(grid, destination)) continue;
     if (
       distance > 0 &&
       (!canLeave ||
@@ -168,25 +170,32 @@ export function getValidMoveCandidates(
       continue;
     }
 
-    const path =
+    const route =
       groundSearch && distance > 0
-        ? findPathInSearchSpace(groundSearch, destination, Infinity)
+        ? findRouteInSearchSpace(groundSearch, destination)
         : null;
-    if (movementType !== MovementType.Jump && distance > 0 && !path) {
+    if (movementType !== MovementType.Jump && distance > 0 && !route) {
       continue;
     }
 
     const groundPathPrice =
-      path && groundMovementType !== null
+      route && groundMovementType !== null
         ? prepareGroundPathMpCost(
             grid,
-            path,
+            route.path,
             groundMovementType,
             position.facing,
             effectiveMovementContext,
             effectiveTurnOptions,
+            route.cost,
           )
         : undefined;
+    // Forward full capability heat state so motive-mode adjustments apply.
+    const heatGenerated = calculateMovementHeat(movementType, distance, {
+      movementMode: capability.movementMode,
+      movementHeatProfile: capability.movementHeatProfile,
+      partialWingJumpBonus: capability.partialWingJumpBonus,
+    });
 
     for (let facing = 0; facing < 6; facing++) {
       const typedFacing = facing as Facing;
@@ -216,12 +225,7 @@ export function getValidMoveCandidates(
         facing: typedFacing,
         movementType,
         mpCost,
-        // Forward full capability heat state so motive-mode adjustments apply.
-        heatGenerated: calculateMovementHeat(movementType, distance, {
-          movementMode: capability.movementMode,
-          movementHeatProfile: capability.movementHeatProfile,
-          partialWingJumpBonus: capability.partialWingJumpBonus,
-        }),
+        heatGenerated,
       });
     }
   }

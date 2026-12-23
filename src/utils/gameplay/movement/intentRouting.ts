@@ -54,8 +54,6 @@ import {
   type StandUpMode,
 } from '@/types/gameplay';
 
-import type { UnitMovementType } from './types';
-
 import { isInBounds } from '../hexGrid';
 import { coordToKey, hexDistance, hexEquals, hexLine } from '../hexMath';
 import {
@@ -81,11 +79,7 @@ import {
 } from './intentRoutingLateral';
 import { movementModeForPath } from './mode';
 import { canEndMovementAt, canLeaveMovementHex } from './movementAccess';
-import {
-  createPathSearchSpace,
-  findPath,
-  type IPathSearchSpace,
-} from './pathfinding';
+import { createPathSearchSpace, findPath } from './pathfinding';
 import { deriveReachableHexes } from './reachable';
 import {
   findCheaperTurnAwareGroundPath,
@@ -313,7 +307,7 @@ function routeGroundLeg(
 
   if (entryTurningCost > 0) {
     const search = new TurnAwareGroundSearch({
-      space: createLegSearchSpace(
+      space: createPathSearchSpace(
         grid,
         from.hex,
         unitMovementType,
@@ -376,25 +370,6 @@ function resolveLegMovementContext(
     request.capability,
     request.movementContext,
   );
-}
-
-function createLegSearchSpace(
-  grid: IHexGrid,
-  start: IHexCoordinate,
-  movementType: UnitMovementType,
-  context: IMovementCostContext,
-  startsMove: boolean,
-): IPathSearchSpace {
-  const baseSpace = createPathSearchSpace(grid, start, movementType, context);
-  if (startsMove) return baseSpace;
-  return {
-    grid: baseSpace.grid,
-    start: baseSpace.start,
-    movementType: baseSpace.movementType,
-    stepCost(from, fromKey, direction, to, _isFirstStep) {
-      return baseSpace.stepCost(from, fromKey, direction, to, false);
-    },
-  };
 }
 
 function movementCostContextKey(context: IMovementCostContext): string {
