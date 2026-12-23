@@ -11,7 +11,7 @@ fail decoding rather than silently discard bytes.
 For a new corpus, use the active converter:
 
 ```powershell
-npm.cmd run convert:mtf -- --source E:/Projects/Personal/mm-data/data/mekfiles/meks --output validation-output/converted-meks --generate-index
+npm run convert:mtf -- --source ../mm-data/data/mekfiles/meks --output validation-output/converted-meks --generate-index
 ```
 
 For the B7 release repair, regenerate only corrupt display text and filenames
@@ -19,8 +19,8 @@ from the UTF-8 sources. This preserves later construction/equipment corrections,
 all shipped IDs, index metadata, and existing newline styles:
 
 ```powershell
-npm.cmd run convert:mtf -- --source E:/Projects/Personal/mm-data/data/mekfiles/meks --output public/data/units/battlemechs --regenerate-text
-npm.cmd run convert:mtf -- --source E:/Projects/Personal/mm-data/data/mekfiles/meks --output public/data/units/battlemechs --regenerate-text --check
+npm run convert:mtf -- --source ../mm-data/data/mekfiles/meks --output public/data/units/battlemechs --regenerate-text
+npm run convert:mtf -- --source ../mm-data/data/mekfiles/meks --output public/data/units/battlemechs --regenerate-text --check
 python -m unittest discover -s scripts/__tests__ -p test_mtf_text_regeneration.py
 ```
 
