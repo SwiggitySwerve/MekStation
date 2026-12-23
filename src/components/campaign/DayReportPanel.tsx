@@ -100,6 +100,7 @@ interface DayReportDayBodyProps {
   expiredContracts: readonly ExpiredContractEvent[];
   turnoverDepartures: readonly TurnoverDepartureEvent[];
   battlesNotFought?: readonly string[];
+  personnelNews?: readonly string[];
   news?: readonly string[];
   balanceNegative: boolean;
   balance: Money;
@@ -111,6 +112,7 @@ function DayReportDayBody({
   expiredContracts,
   turnoverDepartures,
   battlesNotFought = [],
+  personnelNews = [],
   news = [],
   balanceNegative,
   balance,
@@ -121,6 +123,7 @@ function DayReportDayBody({
     costs.total.amount > 0 ||
     turnoverDepartures.length > 0 ||
     battlesNotFought.length > 0 ||
+    personnelNews.length > 0 ||
     news.length > 0;
 
   return (
@@ -209,6 +212,21 @@ function DayReportDayBody({
 
       <TurnoverReportPanel departures={turnoverDepartures} />
 
+      {personnelNews.length > 0 && (
+        <div className="mb-3">
+          <h4 className="text-text-theme-secondary mb-1 text-sm font-medium">
+            Personnel News
+          </h4>
+          <ul className="space-y-0.5 text-sm">
+            {personnelNews.map((sentence, index) => (
+              <li key={index} className="text-text-theme-primary">
+                {sentence}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {news.length > 0 && (
         <div className="mb-3">
           <h4 className="text-text-theme-secondary mb-1 text-sm font-medium">
@@ -265,6 +283,7 @@ function hasReportEvents(report: DayReport): boolean {
     report.expiredContracts.length > 0 ||
     report.turnoverDepartures.length > 0 ||
     (report.battlesNotFought?.length ?? 0) > 0 ||
+    (report.personnelNews?.length ?? 0) > 0 ||
     (report.news?.length ?? 0) > 0
   );
 }
@@ -291,6 +310,7 @@ export function DayReportPanel({
   const battlesNotFought = reports.flatMap(
     (report) => report.battlesNotFought ?? [],
   );
+  const personnelNews = reports.flatMap((report) => report.personnelNews ?? []);
   const lastReport = reports[reports.length - 1];
   const balanceNegative = lastReport.campaign.finances.balance.isNegative();
 
@@ -331,6 +351,7 @@ export function DayReportPanel({
           expiredContracts={expiredContracts}
           turnoverDepartures={turnoverDepartures}
           battlesNotFought={battlesNotFought}
+          personnelNews={personnelNews}
           news={reports.flatMap((report) => report.news ?? [])}
           balanceNegative={balanceNegative}
           balance={lastReport.campaign.finances.balance}
@@ -357,6 +378,7 @@ export function DayReportPanel({
                       expiredContracts={report.expiredContracts}
                       turnoverDepartures={report.turnoverDepartures}
                       battlesNotFought={report.battlesNotFought}
+                      personnelNews={report.personnelNews}
                       news={report.news}
                       balanceNegative={report.campaign.finances.balance.isNegative()}
                       balance={report.campaign.finances.balance}

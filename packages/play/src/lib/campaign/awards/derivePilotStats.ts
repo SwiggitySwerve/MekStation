@@ -41,8 +41,9 @@ export function derivePilotStats(
     combat.totalDamageReceived += record.damageReceived;
     career.missionsCompleted += 1;
     career.gamesPlayed += 1;
-    if (record.survived) {
-      career.missionsSurvived += 1;
+    if (record.survived) career.missionsSurvived += 1;
+    // A survival streak is battles lived through without ejecting.
+    if (record.survived && !record.ejected) {
       streak += 1;
       career.bestSurvivalStreak = Math.max(career.bestSurvivalStreak, streak);
     } else {

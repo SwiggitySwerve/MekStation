@@ -1,27 +1,2 @@
-export {
-  getFounderModifier,
-  getRecentPromotionModifier,
-  getAgeModifier,
-  getInjuryModifier,
-  getOfficerModifier,
-  getServiceContractModifier,
-  getSkillDesirabilityModifier,
-} from './personalModifiers';
-
-export {
-  getBaseTargetModifier,
-  getMissionStatusModifier,
-} from './campaignModifiers';
-
-export {
-  getFatigueModifier,
-  getHRStrainModifier,
-  getManagementSkillModifier,
-  getSharesModifier,
-  getUnitRatingModifier,
-  getHostileTerritoryModifier,
-  getLoyaltyModifier,
-  getFactionCampaignModifier,
-  getFactionOriginModifier,
-  getFamilyModifier,
-} from './stubModifiers';
+export * from './campaignModifiers';
+export * from './personalModifiers';

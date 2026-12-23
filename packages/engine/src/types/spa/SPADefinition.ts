@@ -119,8 +119,8 @@ export interface ISPADefinition {
   // ---- Acquisition-layer fields -----------------------------------------
 
   /** XP cost to purchase (negative for flaws that grant XP). `null` when
-   *  the ability is not purchasable via normal advancement (e.g. bioware,
-   *  edge triggers, origin-only abilities with no XP price). */
+   *  it has no experience price; only a pilot still being created may take
+   *  it for nothing (e.g. implants, which a campaign sells for C-bills). */
   readonly xpCost: number | null;
   /** Marks flaws — abilities the player takes for negative effects in
    *  exchange for XP. Excluded from positive-trait random rolls. */

@@ -110,7 +110,11 @@ import type { ICampaignDayStores } from './campaignDayStores';
 import { nextCampaignDay } from './campaignCalendar';
 import { processContracts } from './contractProcessing';
 import { processDailyCosts } from './dailyCostsProcessing';
-import { IDayPipelineCompleted, IDayEvent } from './dayPipeline';
+import {
+  IDayPipelineCompleted,
+  IDayEvent,
+  PERSONNEL_NEWS,
+} from './dayPipeline';
 import {
   DailyCostBreakdown,
   DayReport,
@@ -119,6 +123,8 @@ import {
   TurnoverDepartureEvent,
 } from './dayReportTypes';
 import { processHealing } from './healingProcessing';
+import { createDailyRandom } from './utils/campaignRng';
+import { buildPilotLookup } from './utils/pilotLookup';
 import { asEventDataShape } from './utils/processorHelpers';
 
 // =============================================================================
@@ -174,7 +180,13 @@ export function advanceDay(
 
   // 1. Process healing — read entries from store, commit patches back.
   const rosterEntries = stores.roster.getState().pilots;
-  const healingResult = processHealing(rosterEntries, campaign);
+  const healingResult = processHealing({
+    campaign,
+    date: processedDate,
+    entries: rosterEntries,
+    pilots: buildPilotLookup(stores.vault.getState().pilots),
+    random: createDailyRandom(campaign, processedDate, 'healing'),
+  });
   if (healingResult.patches.size > 0) {
     stores.roster.getState().applyPilotPatches(healingResult.patches);
   }
@@ -212,6 +224,7 @@ export function advanceDay(
     expiredContracts: contractResult.events,
     costs: costResult.costs,
     turnoverDepartures: [],
+    personnelNews: healingResult.news.map(({ text }) => text),
     campaign: updatedCampaign,
   };
 }
@@ -328,6 +341,9 @@ export function convertToLegacyDayReport(
     expiredContracts,
     costs,
     turnoverDepartures,
+    personnelNews: result.events
+      .filter(({ type }) => type === PERSONNEL_NEWS)
+      .map(({ description }) => description),
     campaign: result.campaign,
   };
 }

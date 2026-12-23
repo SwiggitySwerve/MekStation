@@ -10,6 +10,7 @@ import { customFormulaStorage } from '@/services/persistence/customFormulaStorag
 import { getIndexedDBService } from '@/services/persistence/IndexedDBService';
 import { logger } from '@/utils/logger';
 
+import { AwardNotices } from '../components/award/AwardNotices';
 import { ErrorBoundary } from '../components/common/ErrorBoundary';
 import Layout from '../components/common/Layout';
 import TopBar from '../components/common/TopBar';
@@ -110,6 +111,9 @@ function AppContent({
           {...(pageProps as AppProps['pageProps'])}
           servicesReady={servicesReady}
         />
+
+        {/* Awards a campaign day or battle review granted */}
+        <AwardNotices />
 
         {/* PWA Install Prompt */}
         {sw.isSupported && <InstallPrompt />}

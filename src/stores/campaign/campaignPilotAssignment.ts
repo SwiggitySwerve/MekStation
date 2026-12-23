@@ -7,13 +7,14 @@ import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 import { useCampaignStore as getCampaignStore } from './useCampaignStore';
 
-function rosterRefusal(): string | undefined {
+/** Why the player cannot change people on the roster now. */
+export function rosterRefusal(): string | undefined {
   const { campaign, dayAdvanceInFlight } = getCampaignStore().getState();
   if (!campaign) return 'No campaign loaded';
   if (campaign.id !== useCampaignRosterStore.getState().campaignId)
     return 'The roster belongs to another campaign.';
   if (campaign.coopSession?.mode === 'guest')
-    return 'Only the campaign host may assign pilots.';
+    return 'Only the campaign host may change the roster.';
   if (dayAdvanceInFlight)
     return 'Wait for the campaign clock to finish advancing.';
   return undefined;

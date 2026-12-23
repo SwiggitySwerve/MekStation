@@ -115,7 +115,7 @@ export function createRandomEventsProcessor(
 
       // Life events (daily)
       if (campaign.options.useLifeEvents !== false) {
-        allRandomEvents.push(...processLifeEvents(entries, dateStr, random));
+        allRandomEvents.push(...processLifeEvents(dateStr));
       }
 
       // Gray Monday (daily - checks specific dates)

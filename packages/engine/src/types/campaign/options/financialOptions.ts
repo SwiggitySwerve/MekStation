@@ -151,8 +151,8 @@ export const FINANCIAL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   payForSecondaryRole: {
     key: 'payForSecondaryRole',
     group: OptionGroupId.Financial,
-    label: 'Pay For Secondary Role',
-    description: 'Whether to pay for secondary role assignments',
+    label: 'Pay For A Second Job',
+    description: 'A second job adds half its salary.',
     type: 'boolean',
     defaultValue: defaults.payForSecondaryRole,
   },

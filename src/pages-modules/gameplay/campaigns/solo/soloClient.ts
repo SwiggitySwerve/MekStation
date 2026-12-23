@@ -12,6 +12,7 @@ import type { SoloEnrollment } from '@/types/campaign/SoloEnrollment';
 import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';
 
 import { soloApiPath } from '@/lib/campaign/soloRoutes';
+import { announceAwards } from '@/stores/campaign/useAwardNoticeStore';
 import {
   settlementReceiptSchema,
   type SoloSettlementReceipt,
@@ -148,6 +149,7 @@ export async function sendSoloCommand(
         receipt.data.matchId !== command.matchId
       )
         throw unreadable();
+      announceAwards(receipt.data.awards ?? []);
       return { receipt: receipt.data };
     }
     case 'Action':

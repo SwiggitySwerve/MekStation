@@ -25,6 +25,8 @@ interface IWorkingOption {
   /** What to pick from. A saved value not listed acts as the last choice. */
   readonly choices?: readonly IOptionChoice[];
   readonly appliesWhen?: (options: ICampaignOptions) => boolean;
+  /** What a campaign from before this option does; else the default. */
+  readonly whenAbsent?: CampaignOptionValue;
 }
 
 export interface ICampaignOptionField {
@@ -77,6 +79,12 @@ const SECTIONS: readonly {
       },
       { key: 'useLoanSystem' },
       { key: 'defaultLoanRate', appliesWhen: (o) => o.useLoanSystem },
+      { key: 'payForSecondaryRole', appliesWhen: byRole },
+      { key: 'useShareSystem', whenAbsent: false },
+      {
+        key: 'sharesPercent',
+        appliesWhen: (o) => o.useShareSystem === true,
+      },
     ],
   },
   {
@@ -136,6 +144,19 @@ const SECTIONS: readonly {
       { key: 'vocationalXPCheckFrequency', appliesWhen: trains },
       { key: 'xpCostMultiplier' },
       { key: 'healingRateMultiplier' },
+      { key: 'maxPatientsPerDoctor' },
+      { key: 'doctorsUseAdministration' },
+      { key: 'tougherHealing' },
+      { key: 'permanentInjuries', whenAbsent: false },
+      { key: 'taskXP' },
+      { key: 'nTasksXP', appliesWhen: (o) => o.taskXP !== 0 },
+      { key: 'adminXP' },
+      { key: 'adminXPPeriod', appliesWhen: (o) => !!o.adminXP },
+      { key: 'missionFailXP' },
+      { key: 'missionSuccessXP' },
+      { key: 'missionOutstandingXP' },
+      { key: 'awardVeterancyAbilities', whenAbsent: false },
+      { key: 'useAgingEffects', whenAbsent: false },
     ],
   },
   {
@@ -162,6 +183,8 @@ const SECTIONS: readonly {
       },
       { key: 'turnoverFixedTargetNumber', appliesWhen: leaves },
       { key: 'turnoverPayoutMultiplier', appliesWhen: leaves },
+      { key: 'automaticAwards', whenAbsent: false },
+      { key: 'useHRStrain', whenAbsent: false, appliesWhen: leaves },
     ],
   },
   {
@@ -183,10 +206,12 @@ const SECTIONS: readonly {
 
 function fieldOf(
   options: ICampaignOptions,
-  { key, choices }: IWorkingOption,
+  { key, choices, whenAbsent }: IWorkingOption,
 ): ICampaignOptionField {
   const meta = OPTION_META[key];
-  const value = (options[key] ?? meta.defaultValue) as CampaignOptionValue;
+  const value = (options[key] ??
+    whenAbsent ??
+    meta.defaultValue) as CampaignOptionValue;
   if (!choices) return { meta, value };
   return {
     meta,

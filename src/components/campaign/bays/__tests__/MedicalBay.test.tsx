@@ -1,9 +1,8 @@
 /**
  * Medical Bay — render tests
  *
- * Covers the scenarios "Medical Bay lists injured
- * pilots", "Medical Bay exposes no healing controls", "Medical Bay empty
- * state".
+ * The list, the recovery note and the empty state. The care controls are in
+ * PatientCare.test.tsx.
  */
 
 import { render, screen } from '@testing-library/react';
@@ -35,12 +34,6 @@ describe('MedicalBay', () => {
     expect(
       screen.getByTestId('medical-bay-recovery-pilot-2'),
     ).toHaveTextContent('Cleared for active duty');
-  });
-
-  it('exposes no healing control', () => {
-    render(<MedicalBay medicalBay={SAMPLE_MEDICAL_BAY} />);
-    // The Medical Bay is read-only — there are no buttons at all.
-    expect(screen.queryAllByRole('button')).toHaveLength(0);
   });
 
   it('shows recovery copy indicating healing happens on day advancement', () => {

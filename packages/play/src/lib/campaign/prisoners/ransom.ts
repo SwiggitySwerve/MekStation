@@ -32,18 +32,22 @@ export function prisonerSkills(prisoner: IPrisoner): {
  * Our rule: the best level whose template skills, added up, the prisoner
  * matches or beats; otherwise green.
  */
-function ransomValue(prisoner: IPrisoner): number {
+export function prisonerExperience(prisoner: IPrisoner): PilotExperienceLevel {
   const { gunnery, piloting } = prisonerSkills(prisoner);
-  const level = [
-    PilotExperienceLevel.Elite,
-    PilotExperienceLevel.Veteran,
-    PilotExperienceLevel.Regular,
-  ].find((one) => {
-    const { skills } = PILOT_TEMPLATES[one];
-    return gunnery + piloting <= skills.gunnery + skills.piloting;
-  });
-  return RANSOM_VALUES[level ?? PilotExperienceLevel.Green];
+  return (
+    [
+      PilotExperienceLevel.Elite,
+      PilotExperienceLevel.Veteran,
+      PilotExperienceLevel.Regular,
+    ].find((one) => {
+      const { skills } = PILOT_TEMPLATES[one];
+      return gunnery + piloting <= skills.gunnery + skills.piloting;
+    }) ?? PilotExperienceLevel.Green
+  );
 }
+
+const ransomValue = (prisoner: IPrisoner): number =>
+  RANSOM_VALUES[prisonerExperience(prisoner)];
 
 const totalValue = (prisoners: readonly IPrisoner[]): number =>
   prisoners.reduce((sum, one) => sum + ransomValue(one), 0);
