@@ -29,9 +29,11 @@ import {
   joinedPlate,
   cover,
   saddle,
+  framedLauncher,
   launcher,
   launcherSleeves,
   heelSurface,
+  ownFace,
   pairedFaces,
   sideBracket,
   sideRest,
@@ -351,6 +353,25 @@ function buildSeat(
     weapons.push(place(mesh, rest, at));
     const slotFrames = [{ ...rest, origin: applyFrame(rest, at) }];
     return { supports, weapons, slotFrames };
+  }
+
+  // A small launcher has a framed face of its own in front of the closed bay.
+  const own = podFace && emptyCover && ownFace(seat, style, sizing);
+  if (own) {
+    support(
+      (f) =>
+        cover(joinedPlate(f, seat), emptyCover, podFace.front, podFace.profile),
+      rest,
+    );
+    weapons.push(
+      transformByFrame(
+        build((f) =>
+          framedLauncher(f, seat, podFace, own, mouth(style, rest.scale)),
+        ),
+        rest,
+      ),
+    );
+    return { supports, weapons };
   }
 
   // The printed bay stays as body armour; its tubes take the table size.

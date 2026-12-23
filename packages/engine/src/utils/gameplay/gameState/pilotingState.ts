@@ -1,5 +1,4 @@
 import {
-  LockState,
   PSRTrigger,
   type IGameState,
   type IPhysicalAttackDeclaredPayload,
@@ -9,11 +8,13 @@ import {
   type IUnitGameState,
   type IUnitStoodPayload,
   type IUnitStuckPayload,
+  LockState,
 } from '@/types/gameplay';
 import { applyFallPosture } from '@/utils/gameplay/movement/fallPosture';
 import { clearStuck } from '@/utils/gameplay/movement/stuckState';
 import { projectPsrTriggerTarget } from '@/utils/gameplay/pilotingSkillRolls/eventTargets';
 
+import { lockStateAfter } from './actionLocking';
 import { updateUnitState } from './unitStatePatch';
 
 export function applyPSRTriggered(
@@ -162,6 +163,6 @@ export function applyPhysicalAttackDeclared(
 ): IGameState {
   return updateUnitState(state, payload.attackerId, (unit) => ({
     ...unit,
-    lockState: LockState.Planning,
+    lockState: lockStateAfter(state, unit, LockState.Planning),
   }));
 }

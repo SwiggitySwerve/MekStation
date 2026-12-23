@@ -83,3 +83,13 @@ describe('pickRandomSPA', () => {
     expect(spa).toBeNull();
   });
 });
+
+describe('rolled abilities', () => {
+  it('never rolls Edge, which a pilot only buys', () => {
+    expect(
+      getEligibleSPAs({ includeOriginOnly: true }).filter(
+        (spa) => spa.category === 'edge',
+      ),
+    ).toEqual([]);
+  });
+});

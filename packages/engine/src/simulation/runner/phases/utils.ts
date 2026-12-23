@@ -251,6 +251,7 @@ export function createRunnerTurnStartedEvent(
   gameId: string,
   sequence: number,
   turn: number,
+  sweptINarcPods: readonly string[] = [],
 ): IGameEvent {
   return createGameEvent(
     gameId,
@@ -258,6 +259,9 @@ export function createRunnerTurnStartedEvent(
     GameEventType.TurnStarted,
     turn,
     GamePhase.Initiative,
-    { _type: 'turn_started' as const },
+    {
+      _type: 'turn_started' as const,
+      ...(sweptINarcPods.length ? { sweptINarcPods } : {}),
+    },
   );
 }

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 
 import { AcquisitionsPanel } from '@/components/campaign/command/AcquisitionsPanel';
+import { useDayWarningGate } from '@/components/campaign/useDayWarningGate';
 import { calculateAcquisitionTN } from '@/lib/campaign/acquisition/acquisitionRoll';
 import { acquisitionModifiers } from '@/lib/campaign/acquisition/planetaryModifiers';
 import { useDayAdvanceInFlight } from '@/lib/campaign/hooks/useDayAdvanceInFlight';
@@ -31,6 +32,7 @@ export default function AcquisitionsPage(): React.ReactElement {
   const [, setActionTick] = useState(0);
   const [actionError, setActionError] = useState<string | null>(null);
   const isAdvancing = useDayAdvanceInFlight();
+  const dayWarnings = useDayWarningGate();
 
   const pendingPage = renderPendingCampaignPage(shell, ACQUISITIONS_LOADING);
   if (pendingPage) return pendingPage;
@@ -113,11 +115,14 @@ export default function AcquisitionsPage(): React.ReactElement {
           }
           onAddRequest={handleAddRequest}
           onRemoveRequest={handleRemoveRequest}
-          onAdvanceDay={() => void handleAdvanceDay()}
+          onAdvanceDay={() =>
+            dayWarnings.guard(1, () => void handleAdvanceDay())
+          }
           isAdvancing={isAdvancing}
           actionError={actionError}
         />
       )}
+      {dayWarnings.dialog}
     </CampaignPageFrameFromShell>
   );
 }

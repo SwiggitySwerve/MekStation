@@ -130,9 +130,21 @@ export function phaseDamageOf(
   );
 }
 
-/** The `phaseDamage` entry of a DamageApplied event, when the hit has one. */
-export function phaseDamageField(hit: { readonly phaseDamage?: number }): {
+/**
+ * The `phaseDamage` entry of a DamageApplied event, when what the location adds
+ * to the phase total differs from its `damage`. That includes what the location
+ * passes on, which the next location's event counts, so a location adds only
+ * what it keeps (TWDamageManager.java:1083).
+ */
+export function phaseDamageField(hit: {
+  readonly damage: number;
+  readonly transferredDamage: number;
+  readonly phaseDamage?: number;
+}): {
   readonly phaseDamage?: number;
 } {
-  return hit.phaseDamage === undefined ? {} : { phaseDamage: hit.phaseDamage };
+  if (hit.phaseDamage !== undefined) return { phaseDamage: hit.phaseDamage };
+  return hit.transferredDamage > 0
+    ? { phaseDamage: hit.damage - hit.transferredDamage }
+    : {};
 }

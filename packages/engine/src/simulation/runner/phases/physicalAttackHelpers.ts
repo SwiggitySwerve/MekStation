@@ -14,7 +14,10 @@ import {
   isZweihanderPhysicalAttackType,
   PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
-import { isPhysicalWeaponAttack } from '@/utils/gameplay/physicalAttacks/carriedWeapons';
+import {
+  isPhysicalWeaponAttack,
+  isTorsoLimb,
+} from '@/utils/gameplay/physicalAttacks/carriedWeapons';
 import { removeEquivalentINarcPod } from '@/utils/gameplay/specialWeaponMechanics';
 
 export function dfaMissDropsAttacker(
@@ -78,6 +81,7 @@ export function zweihanderSelfCriticalLocations(
 export function armForPhysicalLimb(
   limb: PhysicalAttackLimb | undefined,
 ): IPhysicalAttackInput['arm'] {
+  if (isTorsoLimb(limb)) return undefined;
   return limb === 'leftArm' ? 'left' : 'right';
 }
 
@@ -86,6 +90,7 @@ export function armWeaponsForPhysicalLimb(options: {
   readonly weaponsFiredFromLeftArm: readonly string[];
   readonly weaponsFiredFromRightArm: readonly string[];
 }): readonly string[] {
+  if (isTorsoLimb(options.limb)) return [];
   return options.limb === 'leftArm'
     ? options.weaponsFiredFromLeftArm
     : options.weaponsFiredFromRightArm;

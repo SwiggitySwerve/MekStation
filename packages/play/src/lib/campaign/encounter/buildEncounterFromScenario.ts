@@ -17,6 +17,7 @@
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';
+import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import type { IScenarioConditions } from '@/types/campaign/scenario/scenarioTypes';
 import type {
   IEncounter,
@@ -24,7 +25,13 @@ import type {
   IOpForConfig,
   IVictoryCondition,
 } from '@/types/encounter';
+import type { IEnvironmentalConditions } from '@/types/gameplay';
 
+import {
+  battleConditions,
+  type BattleWeather,
+  WEATHER_OPTIONS,
+} from '@/constants/scenario/battleConditions';
 import {
   EncounterStatus,
   PilotSkillTemplate,
@@ -140,6 +147,37 @@ function deriveTerrain(conditions: IScenarioConditions): TerrainPreset {
   return TerrainPreset.Clear;
 }
 
+const WEATHER: Readonly<
+  Record<NonNullable<IScenarioConditions['weather']>, BattleWeather>
+> = {
+  clear: 'clear',
+  light_rain: 'light_rain',
+  heavy_rain: 'heavy_rain',
+  // MegaMek 48fcb2f64 PlanetaryConditions.java:340-350 gives sleet the same
+  // penalty as moderate snow.
+  sleet: 'snow',
+  snow: 'snow',
+  fog: 'heavy_fog',
+  sandstorm: 'blowing_sand',
+};
+
+/**
+ * The scenario's light, weather and gravity, as the battle uses them. Its
+ * temperatures are never extreme enough to matter, and its atmosphere does
+ * nothing in battle yet.
+ */
+function battleConditionsOf({
+  light,
+  weather = 'clear',
+  gravity = 1,
+}: IScenarioConditions): IEnvironmentalConditions {
+  return battleConditions({
+    ...(light && { light }),
+    ...WEATHER_OPTIONS.find(({ value }) => value === WEATHER[weather])?.sets,
+    gravity: Math.round(gravity * 100) / 100,
+  });
+}
+
 /**
  * Derive the encounter map configuration from scenario conditions.
  *
@@ -157,6 +195,7 @@ function deriveMapConfiguration(
     terrain: deriveTerrain(conditions),
     playerDeploymentZone: 'south',
     opponentDeploymentZone: 'north',
+    conditions: battleConditionsOf(conditions),
   };
 }
 
@@ -245,9 +284,24 @@ export function buildEncounterFromScenario(
  * Turn an AtB scenario-type slug into a human-readable label
  * (`base_attack` → `Base Attack`).
  */
-function formatScenarioType(scenarioType: string): string {
+export function formatScenarioType(scenarioType: string): string {
   return scenarioType
     .split('_')
     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
     .join(' ');
+}
+
+/** The map and the goal of a contract battle. */
+export function battleSetup({
+  scenarioType,
+  conditions,
+}: Pick<IContractBattle, 'scenarioType' | 'conditions'>): Pick<
+  IEncounter,
+  'mapConfig' | 'victoryConditions'
+> {
+  return {
+    // Four to six units a side play on the middle board size.
+    mapConfig: { ...deriveMapConfiguration(conditions, 0), radius: 8 },
+    victoryConditions: deriveVictoryConditions(scenarioType),
+  };
 }

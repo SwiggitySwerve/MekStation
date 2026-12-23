@@ -326,6 +326,8 @@ export interface IMovementValidation {
  * Movement capabilities for a unit.
  */
 export interface IMovementCapability {
+  /** The battle's gravity, unless it is 1 G. `getMaxMP` applies it. */
+  readonly gravity?: number;
   /** Walking MP */
   readonly walkMP: number;
   /** Running MP (calculated: ceil(walkMP * 1.5), less 1 for hardened legs) */

@@ -42,3 +42,18 @@ it('leaves out a target it cannot name instead of printing the id', () => {
     'Aimed 1 weapon, needs 8+',
   );
 });
+
+it('names a laser fired in Pulse mode', () => {
+  const event = attackDeclared(['w1', 'w2']);
+  const payload = {
+    ...(event.payload as object),
+    weaponAttacks: [
+      { weaponId: 'w1', weaponName: 'Large Laser', mode: 'Pulse' },
+      { weaponId: 'w2', weaponName: 'ER Large Laser' },
+    ],
+  } as unknown as IGameEvent['payload'];
+
+  expect(formatEvent({ ...event, payload }).text).toBe(
+    'Aimed 2 weapons, needs 8+, Large Laser in Pulse mode',
+  );
+});

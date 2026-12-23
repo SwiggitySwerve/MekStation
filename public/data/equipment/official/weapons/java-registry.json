@@ -3376,7 +3376,7 @@
       "allowedUnitTypes": ["Battle Armor"],
       "costCBills": 200000,
       "subType": "ISBALaserVSPMedium",
-      "damage": "Java variable damage (-3)",
+      "damage": 9,
       "heat": 7,
       "ranges": {
         "long": 9,
@@ -4215,7 +4215,7 @@
       ],
       "costCBills": 650000,
       "subType": "LongTomCannon",
-      "damage": "Java variable damage (-5)",
+      "damage": 20,
       "heat": 20,
       "ranges": {
         "long": 20,
@@ -9680,7 +9680,7 @@
       ],
       "costCBills": 0,
       "subType": "BombISRLP10",
-      "damage": "Java variable damage (-2)",
+      "damage": 10,
       "heat": 0,
       "ranges": {
         "long": 18,
@@ -10403,7 +10403,7 @@
       "extinctionYear": 2505,
       "costCBills": 450000,
       "subType": "ISLongTomPrimitive",
-      "damage": "Java variable damage (-5)",
+      "damage": 25,
       "heat": 20,
       "ranges": {
         "long": 30,
@@ -10530,7 +10530,7 @@
       ],
       "costCBills": 100000,
       "subType": "ISLRM10Primitive",
-      "damage": "Java variable damage (-2)",
+      "damage": "1/missile",
       "heat": 4,
       "ranges": {
         "long": 21,
@@ -10572,7 +10572,7 @@
       ],
       "costCBills": 175000,
       "subType": "ISLRM15Primitive",
-      "damage": "Java variable damage (-2)",
+      "damage": "1/missile",
       "heat": 5,
       "ranges": {
         "long": 21,
@@ -10614,7 +10614,7 @@
       ],
       "costCBills": 250000,
       "subType": "ISLRM20Primitive",
-      "damage": "Java variable damage (-2)",
+      "damage": "1/missile",
       "heat": 6,
       "ranges": {
         "long": 21,
@@ -10656,7 +10656,7 @@
       ],
       "costCBills": 30000,
       "subType": "ISLRM5Primitive",
-      "damage": "Java variable damage (-2)",
+      "damage": "1/missile",
       "heat": 2,
       "ranges": {
         "long": 21,
@@ -10824,7 +10824,7 @@
       ],
       "costCBills": 10000,
       "subType": "ISSRM2Primitive",
-      "damage": "Java variable damage (-2)",
+      "damage": "2/missile",
       "heat": 2,
       "ranges": {
         "long": 9,
@@ -10866,7 +10866,7 @@
       ],
       "costCBills": 60000,
       "subType": "ISSRM4Primitive",
-      "damage": "Java variable damage (-2)",
+      "damage": "2/missile",
       "heat": 3,
       "ranges": {
         "long": 9,
@@ -10908,7 +10908,7 @@
       ],
       "costCBills": 80000,
       "subType": "ISSRM6Primitive",
-      "damage": "Java variable damage (-2)",
+      "damage": "2/missile",
       "heat": 4,
       "ranges": {
         "long": 9,
@@ -10993,7 +10993,7 @@
       "reintroductionYear": 3044,
       "costCBills": 1800000,
       "subType": "PrototypeArrowIV",
-      "damage": "Java variable damage (-5)",
+      "damage": 20,
       "heat": 10,
       "ranges": {
         "long": 8,

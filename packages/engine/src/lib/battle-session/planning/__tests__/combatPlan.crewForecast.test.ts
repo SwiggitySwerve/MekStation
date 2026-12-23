@@ -170,24 +170,24 @@ function valuesNamed(
 }
 
 describe('panel forecast crew and environment modifiers', () => {
-  // Gunnery 4 at short range; heavy rain +2; rain specialist -1.
+  // Gunnery 4 at short range; heavy rain +1; rain specialist -1.
   it.each([
     {
       family: 'fighter',
       penalty: 0,
       crew: 'Aerospace Pilot Hits',
       value: 2,
-      tn: 7,
+      tn: 6,
     },
     {
       family: 'fighter',
       penalty: 1,
       crew: 'Aerospace Pilot Hits',
       value: 2,
-      tn: 7,
+      tn: 6,
     },
-    { family: 'tank', penalty: 0, crew: 'Commander Hit', value: 1, tn: 6 },
-    { family: 'tank', penalty: 1, crew: 'Commander Hit', value: 1, tn: 6 },
+    { family: 'tank', penalty: 0, crew: 'Commander Hit', value: 1, tn: 5 },
+    { family: 'tank', penalty: 1, crew: 'Commander Hit', value: 1, tn: 5 },
   ] as const)(
     'keeps the $family $crew with rangedPenaltyPerWound $penalty',
     ({ family, penalty, crew, value, tn }) => {
@@ -195,15 +195,15 @@ describe('panel forecast crew and environment modifiers', () => {
 
       expect(valuesNamed(row, crew)).toEqual([value]);
       expect(valuesNamed(row, 'Pilot Wounds')).toEqual([]);
-      expect(valuesNamed(row, 'Precipitation')).toEqual([2]);
+      expect(valuesNamed(row, 'Precipitation')).toEqual([1]);
       expect(valuesNamed(row, 'Environmental Specialist (Rain)')).toEqual([-1]);
       expect(row.finalToHit).toBe(tn);
     },
   );
 
   it.each([
-    { penalty: 0, wounds: [] as number[], tn: 5 },
-    { penalty: 1, wounds: [2], tn: 7 },
+    { penalty: 0, wounds: [] as number[], tn: 4 },
+    { penalty: 1, wounds: [2], tn: 6 },
   ] as const)(
     'applies BattleMech pilot wounds only under rangedPenaltyPerWound $penalty',
     ({ penalty, wounds, tn }) => {
@@ -211,7 +211,7 @@ describe('panel forecast crew and environment modifiers', () => {
 
       expect(valuesNamed(row, 'Pilot Wounds')).toEqual(wounds);
       expect(valuesNamed(row, 'Aerospace Pilot Hits')).toEqual([]);
-      expect(valuesNamed(row, 'Precipitation')).toEqual([2]);
+      expect(valuesNamed(row, 'Precipitation')).toEqual([1]);
       expect(valuesNamed(row, 'Environmental Specialist (Rain)')).toEqual([-1]);
       expect(row.finalToHit).toBe(tn);
     },

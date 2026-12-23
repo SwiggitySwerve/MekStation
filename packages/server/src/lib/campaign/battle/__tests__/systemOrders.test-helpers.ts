@@ -26,7 +26,12 @@ const MANTICORE = 'vehicles/Manticore Heavy Tank';
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 const COLOSSUS = 'battlemechs/4-clan-invasion/standard/Colossus CLS-5S';
 
-function battleOf(player: string, opponent: string, seed = 1): ICampaignBattle {
+export function battleOf(
+  player: string,
+  opponent: string,
+  seed = 1,
+  abilities?: readonly string[],
+): ICampaignBattle {
   const { session, deployment } = open({
     sequencedTurns: true,
     damaged: false,
@@ -56,6 +61,7 @@ function battleOf(player: string, opponent: string, seed = 1): ICampaignBattle {
           pilotRef,
           gunnery,
           piloting,
+          ...(abilities ? { abilities } : {}),
         }),
       ),
     },

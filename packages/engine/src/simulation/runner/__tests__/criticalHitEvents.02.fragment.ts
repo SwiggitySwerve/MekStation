@@ -99,7 +99,7 @@ it('Artificial Pain Shunt suppresses VDNI neural feedback pilot damage', () => {
     roller,
   );
 
-  expect(neuralFeedbackPilotDamage).toBeUndefined();
+  expect(neuralFeedbackPilotDamage).toEqual([]);
   expect(after.pilotWounds).toBe(0);
 });
 

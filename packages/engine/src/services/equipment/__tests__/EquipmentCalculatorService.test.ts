@@ -191,6 +191,27 @@ describe('EquipmentCalculatorService', () => {
     });
   });
 
+  // MASC price: engine rating x MASC tons x 1000 (MiscType.java:959-966).
+  describe('MASC price', () => {
+    it.each([
+      ['masc-is', 75, 300, 4, 1_200_000],
+      ['masc-clan', 75, 300, 3, 900_000],
+    ])(
+      '%s at %d tons with a %d engine',
+      (id, tonnage, engineRating, weight, costCBills) => {
+        expect(
+          service.calculateProperties(id, { tonnage, engineRating }),
+        ).toMatchObject({ weight, costCBills });
+      },
+    );
+
+    it('sizes without an engine rating and states no price', () => {
+      const result = service.calculateProperties('masc-is', { tonnage: 75 });
+      expect(result.weight).toBe(4);
+      expect(result.costCBills).toBeUndefined();
+    });
+  });
+
   // ============================================================================
   // calculateProperties - Supercharger
   // ============================================================================
@@ -273,17 +294,24 @@ describe('EquipmentCalculatorService', () => {
   describe('calculateProperties - Supercharger', () => {
     // Weight = engineWeight × 0.1, rounded to 0.5 (multiplyRound)
     // Slots = 1 (fixed)
-    // Cost = engineWeight × 10000
+    // Cost = engineRating × 10000 (MiscType.java:949-958 at 48fcb2f64)
 
     it.each([
-      [8.5, 1, 1, 85000], // 8.5 × 0.1 = 0.85 → ceil to 1.0
-      [19, 2, 1, 190000], // 19 × 0.1 = 1.9 → ceil to 2.0
-      [52.5, 5.5, 1, 525000], // 52.5 × 0.1 = 5.25 → ceil to 5.5
+      [8.5, 100, 1, 1, 1_000_000], // 8.5 × 0.1 = 0.85 → ceil to 1.0
+      [19, 300, 2, 1, 3_000_000], // 19 × 0.1 = 1.9 → ceil to 2.0
+      [52.5, 400, 5.5, 1, 4_000_000], // 52.5 × 0.1 = 5.25 → ceil to 5.5
     ])(
-      'engine weight %d: %d ton, %d slot, %d cost',
-      (engineWeight, expectedWeight, expectedSlots, expectedCost) => {
+      'engine weight %d, rating %d: %d ton, %d slot, %d cost',
+      (
+        engineWeight,
+        engineRating,
+        expectedWeight,
+        expectedSlots,
+        expectedCost,
+      ) => {
         const result = service.calculateProperties('supercharger', {
           engineWeight,
+          engineRating,
         });
 
         expect(result.weight).toBe(expectedWeight);

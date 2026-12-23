@@ -11,6 +11,7 @@ import {
 import { GameSide } from '@/types/gameplay';
 import { torsoResetEvents } from '@/utils/gameplay/gameSessionTorsoTwist';
 import { applyEvent } from '@/utils/gameplay/gameState';
+import { vehiclesSweepingINarcPods } from '@/utils/gameplay/iNarcPodSweep';
 import { runObjectiveControlPass } from '@/utils/gameplay/objectives';
 
 import type { IAIPlayer, AIPlayerFactory } from '../ai/IAIPlayer';
@@ -27,12 +28,14 @@ import { determineMatchTerminalState } from './matchTerminalState';
 import {
   runAttackPhase,
   runControlRollPhase,
+  runEarlyPhysicalAttackPhase,
   runHeatPhase,
   runMovementPhase,
   runPhysicalAttackPhase,
   runPSRPhase,
 } from './phases';
 import { createGameEvent, createRunnerTurnStartedEvent } from './phases/utils';
+import { runWithdrawalPhase } from './phases/withdrawal';
 import {
   appendNativeRunnerDeploymentEvents,
   runnerConstruction,
@@ -254,6 +257,14 @@ export class SimulationRunner {
       manifestsByUnit,
     };
     const botPlayer: IAIPlayer = this.aiPlayerFactory(random, DEFAULT_BEHAVIOR);
+    const meleeContext = {
+      ...fallContext,
+      botPlayer,
+      invariantRunner: this.invariantRunner,
+      violations,
+      random,
+      movementCapabilitiesByUnit: this.movementCapabilitiesByUnit,
+    };
 
     let currentState = state;
     let turn = 1;
@@ -265,8 +276,11 @@ export class SimulationRunner {
 
     while (turn <= turnLimit) {
       currentState = { ...currentState, turn };
-      currentState = resetTurnState(currentState);
-      events.push(createRunnerTurnStartedEvent(gameId, events.length, turn));
+      const swept = vehiclesSweepingINarcPods(currentState, events, turn - 1);
+      currentState = resetTurnState(currentState, swept);
+      events.push(
+        createRunnerTurnStartedEvent(gameId, events.length, turn, swept),
+      );
       for (const event of torsoResetEvents(
         currentState,
         gameId,
@@ -290,6 +304,13 @@ export class SimulationRunner {
         movementCapabilitiesByUnit: this.movementCapabilitiesByUnit,
         random,
         manifestsByUnit,
+      });
+
+      currentState = runWithdrawalPhase(currentState, fallContext, settings);
+
+      currentState = runEarlyPhysicalAttackPhase({
+        ...meleeContext,
+        state: currentState,
       });
 
       currentState = runAttackPhase({
@@ -318,18 +339,8 @@ export class SimulationRunner {
       }
 
       currentState = runPhysicalAttackPhase({
+        ...meleeContext,
         state: currentState,
-        botPlayer,
-        invariantRunner: this.invariantRunner,
-        violations,
-        events,
-        gameId,
-        grid,
-        random,
-        movementCapabilitiesByUnit: this.movementCapabilitiesByUnit,
-        optionalRules: settings.optionalRules,
-        manifestsByUnit,
-        environmentalConditions: settings.environmentalConditions,
       });
 
       currentState = runPSRPhase({
@@ -369,6 +380,7 @@ export class SimulationRunner {
         gameId,
         random,
       });
+      currentState = runWithdrawalPhase(currentState, fallContext, settings);
       violations.push(...this.invariantRunner.runAll(currentState));
 
       // Per `add-scenario-objective-engine` (D7 / task 7.2): run the
@@ -429,7 +441,11 @@ export class SimulationRunner {
     }
 
     const durationMs = Date.now() - startTime;
-    const winner = determineWinner(currentState, settings.turnLimit);
+    const winner = determineWinner(
+      currentState,
+      settings.turnLimit,
+      haltedByCriticalAnomaly,
+    );
 
     // Phase 0.5 — engine-layer match terminal state. Survivor counts are
     // derived from the same `isUnitOperable` predicate used by

@@ -2,7 +2,7 @@ import type { EligibilityBaseInput } from './eligibilityBaseInput';
 import type { IEligibilityContext } from './eligibilityContext';
 import type { IPhysicalAttackInput, IPhysicalAttackOption } from './types';
 
-import { carriedPhysicalWeapons } from './carriedWeapons';
+import { carriedPhysicalWeapons, isTorsoLimb } from './carriedWeapons';
 import { buildOption } from './eligibilityOptionFactory';
 import {
   canBrushOffPhysical,
@@ -187,10 +187,15 @@ function appendMeleeWeaponOptions(
     const meleeInput: IPhysicalAttackInput = {
       ...baseInput,
       attackType,
-      arm: limb === 'leftArm' ? 'left' : 'right',
+      arm: isTorsoLimb(limb)
+        ? undefined
+        : limb === 'leftArm'
+          ? 'left'
+          : 'right',
       limb,
-      weaponsFiredFromArm:
-        limb === 'leftArm'
+      weaponsFiredFromArm: isTorsoLimb(limb)
+        ? undefined
+        : limb === 'leftArm'
           ? context.weaponsFiredFromLeftArm
           : context.weaponsFiredFromRightArm,
     };

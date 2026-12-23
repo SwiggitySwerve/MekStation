@@ -1,4 +1,48 @@
+import { reaches } from './ecmSources';
 import { IECMSuite } from './types';
+
+/** Only an Angel ECCM meets an Angel ECM. */
+function counters(eccm: IECMSuite, ecm: IECMSuite): boolean {
+  return ecm.type !== 'angel' || eccm.type === 'angel';
+}
+
+/** An Angel ECCM is not used up on a lesser suite. */
+function usedUpBy(eccm: IECMSuite, ecm: IECMSuite): boolean {
+  return eccm.type !== 'angel' || ecm.type === 'angel';
+}
+
+/**
+ * The suites left once ECCM over an enemy carrier's own hex has removed that
+ * carrier's whole field, and with it the ECCM unless `usedUpBy` spares it
+ * (ComputeECM.java:402-455, MegaMek 48fcb2f64a1b). Angel fields go first and
+ * later units before earlier ones (ComputeECM.java:399-400); the ECCM are
+ * tried in unit order.
+ */
+export function negateECMAtSource(
+  suites: readonly IECMSuite[],
+): readonly IECMSuite[] {
+  const gone = new Set<IECMSuite>();
+  const fields = suites
+    .filter((suite) => suite.mode === 'ecm')
+    .reverse()
+    .sort((a, b) => Number(b.type === 'angel') - Number(a.type === 'angel'));
+
+  for (const ecm of fields) {
+    const eccm = suites.find(
+      (suite) =>
+        suite.mode === 'eccm' &&
+        !gone.has(suite) &&
+        suite.teamId !== ecm.teamId &&
+        reaches(suite, ecm.position) &&
+        counters(suite, ecm),
+    );
+    if (!eccm) continue;
+    gone.add(ecm);
+    if (usedUpBy(eccm, ecm)) gone.add(eccm);
+  }
+
+  return suites.filter((suite) => !gone.has(suite));
+}
 
 /**
  * One ECCM suite cancels one ECM suite. Only Angel ECCM cancels an Angel; a
@@ -27,12 +71,10 @@ export function calculateECCMCountering(
 
   for (const enemy of sortedEnemies) {
     const counter = availableECCMs.find(
-      (eccm) =>
-        !usedECCMs.has(eccm.entityId) &&
-        (enemy.type !== 'angel' || eccm.type === 'angel'),
+      (eccm) => !usedECCMs.has(eccm.entityId) && counters(eccm, enemy),
     );
     if (!counter) continue;
-    if (counter.type !== 'angel' || enemy.type === 'angel') {
+    if (usedUpBy(counter, enemy)) {
       usedECCMs.add(counter.entityId);
     }
     counteredEnemyECMs.push(enemy);

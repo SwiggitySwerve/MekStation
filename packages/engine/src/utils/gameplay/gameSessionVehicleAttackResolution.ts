@@ -32,6 +32,11 @@ import {
 import { resolveVehicleCriticalIfTriggered } from './gameSessionVehicleCriticalResolution';
 import { computeEffectiveMP } from './motiveDamage';
 import {
+  LANCE_PIERCE_CRITICAL_MODIFIER,
+  LANCE_PIERCE_DAMAGE,
+  rollLancePierce,
+} from './physicalAttacks/lancePenetration';
+import {
   type IStruckVehicle,
   resolveAirborneConsequences,
   sinkStoppedHovercraft,
@@ -56,6 +61,8 @@ interface IVehicleBlow {
   readonly hitLocation: IVehicleHitLocationResult;
   readonly damage: number;
   readonly physical: boolean;
+  /** A lance's point, which goes past the armor to the structure. */
+  readonly pierce?: boolean;
 }
 
 interface IBlowResult extends IStruckVehicle {
@@ -103,17 +110,19 @@ export function emitVehicleAttackHit(
     ),
   );
 
-  const struck = strikeVehicle(
-    {
-      params,
-      definition,
-      hitLocation,
-      damage: params.weaponData.damage,
-      physical,
-    },
+  const blow: IVehicleBlow = {
+    params,
+    definition,
+    hitLocation,
+    damage: params.weaponData.damage,
+    physical,
+  };
+  const first = strikeVehicle(
+    blow,
     { vehicle: vehicleState, unit: targetState },
     output,
   );
+  const struck = params.lance ? pierceWithLance(blow, first, output) : first;
   const engineType =
     vehicleState.engineType ?? definition?.vehicleInit?.engineType;
   const landed = resolveAirborneConsequences({
@@ -160,6 +169,39 @@ export function emitVehicleAttackHit(
     : undefined;
 }
 
+/**
+ * A lance that leaves armor may send one more point to the structure, on the
+ * same hit: its through-armor and motive results roll again
+ * (TWGameManager.java:14606-14625).
+ */
+function pierceWithLance(
+  blow: IVehicleBlow,
+  struck: IBlowResult,
+  output: INativeHitEventWriter,
+): IBlowResult {
+  const { vehicle, unit } = struck;
+  const pierces = rollLancePierce(
+    'lance',
+    {
+      destroyed: vehicle.destroyed,
+      armor: vehicle.armor,
+      armorTypeByLocation: unit.armorTypeByLocation,
+    },
+    vehicleHitLocationToArmorKey(blow.hitLocation.location),
+    blow.params.d6Roller,
+  );
+  if (!pierces) return struck;
+  const pierced = strikeVehicle(
+    { ...blow, damage: LANCE_PIERCE_DAMAGE, pierce: true },
+    struck,
+    output,
+  );
+  return {
+    ...pierced,
+    criticals: [...struck.criticals, ...pierced.criticals],
+  };
+}
+
 /** Where falling damage lands; a rotor that is gone already is rolled again. */
 function rollFallLocation(
   side: VehicleAttackDirection,
@@ -190,7 +232,7 @@ function vehicleTonnage(
 
 /** Damage, motive damage and criticals of one blow, with their events. */
 function strikeVehicle(
-  { params, definition, hitLocation, damage, physical }: IVehicleBlow,
+  { params, definition, hitLocation, damage, physical, pierce }: IVehicleBlow,
   { vehicle, unit }: IStruckVehicle,
   output: INativeHitEventWriter,
 ): IBlowResult {
@@ -199,6 +241,7 @@ function strikeVehicle(
     armorTypeByLocation: unit.armorTypeByLocation,
     armoredMotiveSystem: definition?.vehicleInit?.armoredMotiveSystem,
     physical,
+    internal: pierce,
   });
   emitLocationDamage(params, damageResult.locationDamages, output);
   if (damageResult.motiveRoll) {
@@ -220,9 +263,11 @@ function strikeVehicle(
     targetState: unit,
     d6Roller: params.d6Roller,
     emitDamage: (damaged) => emitLocationDamage(params, [damaged], output),
-    rollBonus: physical
-      ? 0
-      : humanTroCriticalModifier(params.attackerState, unit),
+    rollBonus: pierce
+      ? LANCE_PIERCE_CRITICAL_MODIFIER
+      : physical
+        ? 0
+        : humanTroCriticalModifier(params.attackerState, unit),
   });
 }
 
@@ -262,7 +307,7 @@ function emitLocationDamage(
   }
 }
 
-function emitMotiveDamage(
+export function emitMotiveDamage(
   targetId: string,
   { dice, mpPenalty, severity }: IMotiveDamageResult,
   before: IMotiveDamageState,

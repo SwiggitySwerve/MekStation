@@ -6,8 +6,8 @@ import React, { useEffect, useCallback } from 'react';
 
 import { Badge, Button } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { checkAwardCriteria } from '@/lib/campaign/awards/awardCriteria';
 import { derivePilotStats } from '@/lib/campaign/awards/derivePilotStats';
-import { checkAwardCriteria } from '@/stores/awardStoreUtils';
 import {
   IAward,
   IPilotAward,

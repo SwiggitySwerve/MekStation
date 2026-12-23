@@ -76,7 +76,7 @@ export const VARIABLE_EQUIPMENT_FORMULAS: Readonly<
    * MASC (Inner Sphere)
    * Weight: tonnage / 20, rounded to nearest whole ton
    * Slots: = weight
-   * Cost: tonnage × 1,000
+   * Cost: engine rating × weight × 1,000 (MiscType.java:959-966)
    *
    * Examples: 85t → 4 tons (4.25 rounds to 4), 90t → 5 tons (4.5 rounds to 5)
    */
@@ -84,7 +84,7 @@ export const VARIABLE_EQUIPMENT_FORMULAS: Readonly<
     // MegaMek 48fcb2f64 MiscType.java:542. Both technologies have a one-ton floor.
     weight: max(fixed(1), roundDivide('tonnage', 20)),
     criticalSlots: equalsWeight(),
-    cost: multiply('tonnage', 1000),
+    cost: { ...multiply('engineRating', 1000), timesField: 'weight' },
     requiredContext: ['tonnage'],
   },
 
@@ -92,14 +92,14 @@ export const VARIABLE_EQUIPMENT_FORMULAS: Readonly<
    * MASC (Clan)
    * Weight: tonnage / 25, rounded to nearest whole ton
    * Slots: = weight
-   * Cost: tonnage × 1,000
+   * Cost: engine rating × weight × 1,000 (MiscType.java:959-966)
    *
    * Examples: 75t → 3 tons, 100t → 4 tons
    */
   'masc-clan': {
     weight: max(fixed(1), roundDivide('tonnage', 25)),
     criticalSlots: equalsWeight(),
-    cost: multiply('tonnage', 1000),
+    cost: { ...multiply('engineRating', 1000), timesField: 'weight' },
     requiredContext: ['tonnage'],
   },
 
@@ -112,12 +112,13 @@ export const VARIABLE_EQUIPMENT_FORMULAS: Readonly<
    * Weight: engineWeight × 10%, rounded up to nearest 0.5 ton
    * Values: 0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, etc.
    * Slots: 1
-   * Cost: engineWeight × 10,000
+   * Cost: engine rating × 10,000 (MiscType.java:949-958 at 48fcb2f64; a
+   * support vehicle's engine-weight price has no caller here)
    */
   supercharger: {
     weight: multiplyRound('engineWeight', 0.1, 0.5),
     criticalSlots: fixed(1),
-    cost: multiply('engineWeight', 10000),
+    cost: multiply('engineRating', 10000),
     requiredContext: ['engineWeight'],
   },
 

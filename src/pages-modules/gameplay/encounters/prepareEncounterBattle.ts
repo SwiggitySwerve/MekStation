@@ -24,7 +24,11 @@ import { linkedCampaignRoster } from './linkedCampaignRoster';
 
 export type EncounterBattleConfig = Pick<
   IGameConfig,
-  'mapRadius' | 'turnLimit' | 'victoryConditions' | 'optionalRules'
+  | 'mapRadius'
+  | 'turnLimit'
+  | 'victoryConditions'
+  | 'optionalRules'
+  | 'environmentalConditions'
 >;
 
 interface IEncounterBattleInput {
@@ -106,6 +110,7 @@ export async function prepareEncounterBattle({
       optionalRules:
         gameConfig?.optionalRules &&
         Object.freeze([...gameConfig.optionalRules]),
+      environmentalConditions: gameConfig?.environmentalConditions,
       grid: createGridFromTerrainPreset(mapRadius, mapConfig?.terrain),
     },
   };

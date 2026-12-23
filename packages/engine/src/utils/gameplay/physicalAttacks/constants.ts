@@ -39,5 +39,18 @@ export const SWORD_TO_HIT_MODIFIER = -2;
 export const MACE_TO_HIT_MODIFIER = 1;
 export const RETRACTABLE_BLADE_TO_HIT_MODIFIER = -2;
 export const DFA_MISS_PSR_MODIFIER = 4;
+// ClubAttackAction.java:228-262.
+export const TOOL_TO_HIT_MODIFIERS = {
+  backhoe: 1,
+  chainsaw: 0,
+  'dual-saw': 0,
+  combine: -2,
+  'mining-drill': -1,
+  'pile-driver': 2,
+  'rock-cutter': 1,
+  'spot-welder': -1,
+  'chain-whip': -2,
+  vibroblade: -2,
+} as const;
 
 export const TSM_ACTIVATION_HEAT = 9;

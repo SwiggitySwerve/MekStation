@@ -273,6 +273,29 @@ export function validateSeatGeometry(
       );
     }
   }
+  if (hp.launcherFace !== undefined) {
+    const own = hp.launcherFace;
+    const pair = (value: unknown) =>
+      Array.isArray(value) &&
+      value.length === 2 &&
+      value.every(Number.isFinite);
+    if (
+      !isRecord(own) ||
+      !Number.isInteger(own.most) ||
+      !isPositiveFinite(own.most) ||
+      !pair(own.center) ||
+      !Number.isFinite(own.roll) ||
+      !isRecord(own.foot) ||
+      !pair(own.foot.center) ||
+      !isPositiveFinite(own.foot.width) ||
+      !isPositiveFinite(own.foot.height) ||
+      !isRecord(hp.podFace) ||
+      !isRecord(hp.emptyCover)
+    )
+      errors.push(
+        `${where}: launcherFace needs a printed bay with a cover and a foot on it`,
+      );
+  }
   if (hp.podFace !== undefined) {
     const face = hp.podFace;
     if (

@@ -301,6 +301,7 @@ export async function buildDayWorld(
       currentDate: options.date,
       options: {
         ...campaign.options,
+        automaticAwards: true,
         autoAwardConfig: createDefaultAutoAwardConfig(),
       },
     },

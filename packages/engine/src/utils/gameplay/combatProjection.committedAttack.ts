@@ -18,6 +18,7 @@ import type {
 } from '@/types/gameplay';
 
 import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
+import { GameSide } from '@/types/gameplay';
 
 import { platoonAttackAmmoRemaining } from './ammoTracking/weapons';
 import { attackingUnitIdsForState } from './attackResolutionLifecycle';
@@ -44,6 +45,9 @@ export interface ICommittedAttackProjectionInput {
   readonly weaponModesByWeaponId?: Readonly<Record<string, WeaponFireMode>>;
 }
 
+const enemyOf = (side: GameSide): GameSide =>
+  side === GameSide.Player ? GameSide.Opponent : GameSide.Player;
+
 export function projectionTokensForSession(
   session: IGameSession,
   attackerId: string,
@@ -59,7 +63,12 @@ export function projectionTokensForSession(
       state,
       {
         name: unit?.name ?? unitId,
-        side: state.side,
+        // The named target reads as an enemy: missiles a Nemesis pod draws are
+        // projected at a friendly unit.
+        side:
+          unitId === targetId && state.side === attackerSide
+            ? enemyOf(state.side)
+            : state.side,
         unitType: unit?.unitType,
       },
       {

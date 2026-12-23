@@ -10,7 +10,7 @@ import {
   AUTOMATIC_SUCCESS_TO_HIT,
   THRASH_AUTOMATIC_HIT_REASON,
   appendCommonModifiers,
-  appendEnvironmentalSpecialistPhysicalModifier,
+  appendDarknessPhysicalModifiers,
   appendFrogmanPhysicalModifier,
   appendPilotAdvantageModifiers,
   jumpJetTargetObjectIsAutomaticSuccess,
@@ -93,7 +93,7 @@ export function calculateJumpJetAttackToHit(
   );
   appendCommonModifiers(modifiers, input);
   appendPilotAdvantageModifiers(modifiers, input);
-  appendEnvironmentalSpecialistPhysicalModifier(modifiers, input);
+  appendDarknessPhysicalModifiers(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
 
   const totalMod = modifiers.reduce((sum, modifier) => sum + modifier.value, 0);

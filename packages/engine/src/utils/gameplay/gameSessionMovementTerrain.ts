@@ -6,12 +6,14 @@ import type {
   IMovementCapability,
   IMovementDeclaredPayload,
 } from '@/types/gameplay';
+import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
 import { GameEventType, GamePhase, PSRTrigger } from '@/types/gameplay';
 import { projectPsrTriggerTarget } from '@/utils/gameplay/pilotingSkillRolls/eventTargets';
 
 import { createPSRTriggeredEvent, createUnitStuckEvent } from './gameEvents';
 import { appendEvent } from './gameSessionEvents';
+import { appendMovementMines } from './minefields/sessionMines';
 import {
   planInteractiveMovementChecks,
   type IInteractiveMovementTerrainInput,
@@ -101,7 +103,8 @@ export function forecastMovementChecks(
 }
 
 /**
- * Append the terrain events for the movement the session just declared. The
+ * Append the terrain events for the movement the session just declared, then
+ * set off the mines on its way, which is the only part that rolls dice. The
  * last event must be that unit's `MovementDeclared`; call this once, right
  * after `declareMovement` and before the movement is locked.
  */
@@ -112,6 +115,8 @@ export function appendInteractiveMovementTerrainEffects(
     readonly unitId: string;
     readonly fromFacing: Facing;
     readonly capability?: IMovementCapability;
+    /** The battle's dice; drawn only when the route enters a mined hex. */
+    readonly d6Roller: D6Roller;
   },
 ): IGameSession {
   const last = session.events[session.events.length - 1];
@@ -136,5 +141,13 @@ export function appendInteractiveMovementTerrainEffects(
     },
     session.events.length,
   );
-  return events.reduce((next, event) => appendEvent(next, event), session);
+  const moved = events.reduce(
+    (next, event) => appendEvent(next, event),
+    session,
+  );
+  return appendMovementMines(moved, {
+    grid: options.grid,
+    declared,
+    d6Roller: options.d6Roller,
+  });
 }

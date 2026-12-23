@@ -5,7 +5,6 @@ import { rangedTargetNumber } from './aggregation';
 export interface ISemiGuidedTagToHitContext {
   readonly isSemiGuided?: boolean;
   readonly targetTagDesignated?: boolean;
-  readonly targetEcmProtected?: boolean;
   readonly isIndirectFire?: boolean;
   readonly indirectFirePenalty?: number;
 }
@@ -13,11 +12,7 @@ export interface ISemiGuidedTagToHitContext {
 function isSemiGuidedTagActive(
   context: ISemiGuidedTagToHitContext | undefined,
 ): boolean {
-  return (
-    context?.isSemiGuided === true &&
-    context.targetTagDesignated === true &&
-    context.targetEcmProtected !== true
-  );
+  return context?.isSemiGuided === true && context.targetTagDesignated === true;
 }
 
 export function calculateSemiGuidedTagTargetMovementModifier(
@@ -52,30 +47,107 @@ export function calculateSemiGuidedTagIndirectFireModifier(
   };
 }
 
+/** Every spelling an indirect shot's terrain lines are declared under. */
+const TERRAIN_LINES =
+  /^(target terrain|intervening terrain|enhanced imaging)$/i;
+
+/**
+ * A shot's to-hit lines once its target carries a TAG mark: the one owner for
+ * the preview, the declaration, the roll and the simulator. Total Warfare
+ * (MegaMek 48fcb2f64a1b, TWRulesAmmo.java:134-152): a direct shot loses the
+ * target movement modifier, sprinting included (ComputeTargetToHitMods.java:
+ * 253-264). An indirect one also ignores the target's terrain
+ * (ComputeTerrainMods.java:164-191) and the intervening terrain
+ * (ComputeToHit.java:472-474), and takes -1 for the indirect +1 in place of
+ * every spotter modifier (ComputeToHit.java:1662-1689).
+ */
+export function applySemiGuidedTag<
+  T extends Pick<IToHitModifierDetail, 'name' | 'value'>,
+>(
+  context: ISemiGuidedTagToHitContext | undefined,
+  modifiers: readonly T[],
+): readonly (T | IToHitModifierDetail)[] {
+  if (!isSemiGuidedTagActive(context)) return modifiers;
+  const indirect = context?.isIndirectFire === true;
+  const movement = modifiers
+    .filter(
+      ({ name }) =>
+        name === 'Target Movement (TMM)' || name === 'Target Sprinted',
+    )
+    .reduce((sum, { value }) => sum + value, 0);
+  const relief = calculateSemiGuidedTagTargetMovementModifier(context, {
+    name: 'Target Movement (TMM)',
+    value: movement,
+    source: 'target_movement',
+  });
+  const kept = modifiers.filter(
+    ({ name }) =>
+      name !== 'Semi-guided TAG target movement' &&
+      !(
+        indirect &&
+        (name === 'Indirect fire' ||
+          name === 'Semi-guided TAG indirect fire' ||
+          TERRAIN_LINES.test(name))
+      ),
+  );
+  // A shot declared against the mark already carries no indirect line.
+  const penalised = modifiers.some(({ name }) => name === 'Indirect fire');
+  const arc: IToHitModifierDetail[] =
+    indirect && penalised
+      ? [
+          { name: 'Indirect fire', value: 1, source: 'other' },
+          calculateSemiGuidedTagIndirectFireModifier({
+            ...context,
+            indirectFirePenalty: 1,
+          })!,
+        ]
+      : [];
+  return [...kept, ...(relief ? [relief] : []), ...arc];
+}
+
+/**
+ * The preview of a semi-guided shot at a target without a mark: TAG rolls in
+ * the same phase, so the number after a hit is shown beside the one without.
+ * The line adds nothing to the shot.
+ */
+export function semiGuidedTagPreviewNote(
+  context: ISemiGuidedTagToHitContext | undefined,
+  modifiers: readonly Pick<IToHitModifierDetail, 'name' | 'value'>[],
+): IToHitModifierDetail | null {
+  if (!context?.isSemiGuided || context.targetTagDesignated) return null;
+  const marked = applySemiGuidedTag(
+    { ...context, targetTagDesignated: true },
+    modifiers,
+  );
+  const number = rangedTargetNumber(marked);
+  if (number === rangedTargetNumber(modifiers)) return null;
+  const changed = [
+    ...marked
+      .filter(({ name }) => name.startsWith('Semi-guided TAG'))
+      .map(({ name, value }) => `${name} ${value}`),
+    ...modifiers
+      .filter(({ name }) => TERRAIN_LINES.test(name) && context.isIndirectFire)
+      .map(({ name }) => `${name} ignored`),
+  ];
+  return {
+    name: `If TAG Hits: To-Hit ${number}`,
+    value: 0,
+    source: 'equipment',
+    description: `If a TAG hits this target first: ${changed.join(', ')}`,
+  };
+}
+
 /**
  * The number to roll when the mark came after the declaration: TAG fires first
- * in the same phase. Relief the declaration already had is not taken twice.
+ * in the same phase. A shot declared against a marked target is unchanged.
  */
 export function semiGuidedTagResolutionToHit(
   declared: number,
   modifiers: readonly Pick<IToHitModifierDetail, 'name' | 'value'>[],
   context: ISemiGuidedTagToHitContext,
 ): number {
-  const find = (name: string) => modifiers.find((m) => m.name === name);
-  const movement = find('Target Movement (TMM)');
-  const relief = [
-    movement &&
-      calculateSemiGuidedTagTargetMovementModifier(context, {
-        ...movement,
-        source: 'target_movement',
-        description: movement.name,
-      }),
-    calculateSemiGuidedTagIndirectFireModifier({
-      ...context,
-      indirectFirePenalty: find('Indirect fire')?.value ?? 0,
-    }),
-  ].flatMap((modifier) => (modifier && !find(modifier.name) ? [modifier] : []));
-  return relief.length
-    ? rangedTargetNumber([...modifiers, ...relief])
-    : declared;
+  const marked = applySemiGuidedTag(context, modifiers);
+  return rangedTargetNumber(marked) === rangedTargetNumber(modifiers)
+    ? declared
+    : rangedTargetNumber(marked);
 }

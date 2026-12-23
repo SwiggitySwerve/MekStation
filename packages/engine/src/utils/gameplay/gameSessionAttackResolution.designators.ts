@@ -5,10 +5,16 @@
  * the other shots of the same weapon phase, so a semi-guided missile fired in
  * it can use the mark.
  */
-import type { IGameEvent, IGameSession } from '@/types/gameplay';
+import type {
+  IGameEvent,
+  IGameSession,
+  IToHitModifier,
+  IWeaponAttackData,
+} from '@/types/gameplay';
 
 import { GameEventType } from '@/types/gameplay';
 
+import type { DiceRoller } from './diceTypes';
 import type { IResolveWeaponHitInput } from './gameSessionAttackResolution.hit';
 
 import {
@@ -16,13 +22,11 @@ import {
   isTagDesignatorWeapon,
   podAttachLocation,
 } from './designatorMarkers';
-import {
-  electronicWarfareFromUnits,
-  getECMProtectedFlag,
-} from './electronicWarfare';
+import { calculateFiringArc } from './firingArc';
 import { createAttackResolvedEvent } from './gameEvents';
 import { createEventBase } from './gameEvents/base';
 import { resolveBattleMechHitLocation } from './gameSessionAttackResolution.hitLocation';
+import { firingArcToString } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
 import { loadedSemiGuided } from './indirectFireSemiGuided';
 import { semiGuidedTagResolutionToHit } from './toHit/semiGuidedTagModifiers';
@@ -52,15 +56,6 @@ export function markedToHitNumber(
         name: weapon.weaponName,
       }),
       targetTagDesignated: true,
-      targetEcmProtected: getECMProtectedFlag(
-        attacker.position,
-        attacker.side,
-        payload.attackerId,
-        target.position,
-        target.side,
-        payload.targetId,
-        electronicWarfareFromUnits(units),
-      ),
       isIndirectFire: indirect,
     },
   );
@@ -145,4 +140,66 @@ export function resolveDesignatorHit(
     ),
     payload: { ...mark, ...(location !== undefined ? { location } : {}) },
   });
+}
+
+/**
+ * Roll the shots a Nemesis pod drew, in order (MissileWeaponHandler.java:
+ * 704-745): the first that hits takes the missiles. A miss is recorded, with no
+ * heat of its own, and the missiles fly on.
+ */
+export function rollNemesisShots(
+  session: IGameSession,
+  attackerId: string,
+  weapon: IWeaponAttackData,
+  ammoBinId: string | null,
+  roll: () => ReturnType<DiceRoller>,
+): {
+  session: IGameSession;
+  taken?: {
+    readonly targetId: string;
+    readonly toHitNumber: number;
+    readonly modifiers: readonly IToHitModifier[];
+    readonly roll: ReturnType<DiceRoller>;
+  };
+} {
+  let current = session;
+  for (const shot of weapon.nemesisShots ?? []) {
+    const { targetId, toHitNumber } = shot;
+    const { units } = current.currentState;
+    const target = units[targetId];
+    if (!target || target.destroyed) continue;
+    const thrown = roll();
+    if (thrown.total >= toHitNumber) {
+      return {
+        session: current,
+        taken: { ...shot, roll: thrown },
+      };
+    }
+    current = appendEvent(
+      current,
+      createAttackResolvedEvent(
+        current.id,
+        current.events.length,
+        current.currentState.turn,
+        attackerId,
+        targetId,
+        weapon.weaponId,
+        thrown.total,
+        toHitNumber,
+        false,
+        undefined,
+        undefined,
+        0,
+        firingArcToString(
+          calculateFiringArc(
+            units[attackerId].position,
+            target.position,
+            target.facing,
+          ),
+        ),
+        ammoBinId,
+      ),
+    );
+  }
+  return { session: current };
 }

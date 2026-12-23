@@ -4,7 +4,7 @@
  *
  * Covers the consolidated represented-spotter owner shared across:
  * - `packages/engine/src/engine/InteractiveSession.indirectFire.ts` (`computeIndirectFireContext`, `lineOfSightOptionsFromGameState`)
- * - `packages/engine/src/utils/gameplay/combatProjection.indirectFire.ts` (`deriveIndirectFireProjection`, `deriveIndirectFireUnavailableReason`)
+ * - `packages/engine/src/utils/gameplay/combatProjection.indirectFire.ts` (`deriveIndirectFireProjection`)
  * - `packages/engine/src/simulation/runner/phases/weaponAttackLineOfSight.ts` (`validateLineOfSightForAttack`)
  * - `packages/engine/src/utils/gameplay/indirectFire.ts` (`isEligibleSpotter`, `resolveIndirectFire`)
  *
@@ -56,10 +56,7 @@ import {
   type AerospaceAirborneState,
 } from '@/utils/gameplay/aerospace/state';
 import { deriveTurnWeaponUsageForAllUnits } from '@/utils/gameplay/attackResolutionLifecycle';
-import {
-  deriveIndirectFireProjection,
-  deriveIndirectFireUnavailableReason,
-} from '@/utils/gameplay/combatProjection.indirectFire';
+import { deriveIndirectFireProjection } from '@/utils/gameplay/combatProjection.indirectFire';
 import { resolveCombatLineOfSightContext } from '@/utils/gameplay/combatProjection.los';
 import {
   createAttackDeclaredEvent,
@@ -68,7 +65,6 @@ import {
 } from '@/utils/gameplay/gameEvents';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import {
-  ECM_NULLIFIED_TAG_INDIRECT_FIRE_BLOCKED_REASON,
   isEligibleSpotter,
   resolveIndirectFire,
   resolveIndirectFireWithSemiGuided,
@@ -1420,29 +1416,6 @@ describe('Consolidated indirect-fire spotter eligibility and LOS parity', () => 
         basis: 'semi-guided-tag',
         toHitPenalty: 0,
       });
-
-      // ECM-nullified TAG reports blocked reason when explicit semiGuidedEquipment is set.
-      const ecmTaggedState = makeGameState([
-        makeUnit('a1', GameSide.Player, { q: 0, r: 0 }),
-        makeUnit(
-          't1',
-          GameSide.Opponent,
-          { q: 4, r: 0 },
-          {
-            tagDesignated: true,
-            ecmSuites: [{ type: 'guardian', sourceEquipmentId: 'ecm' }],
-          },
-        ),
-      ]);
-      expect(
-        deriveIndirectFireUnavailableReason({
-          combatState: ecmTaggedState,
-          targetUnitId: 't1',
-          indirectWeapons: [{ id: 'lrm-15', name: 'LRM 15' }],
-          attackerUnitId: 'a1',
-          semiGuidedEquipment: { isSemiGuided: true },
-        }),
-      ).toBe(ECM_NULLIFIED_TAG_INDIRECT_FIRE_BLOCKED_REASON);
 
       // Explicit rosterUnits projects grounded DropShip when unit.unitType is omitted on state.
       const rawGrid = makeGrid();

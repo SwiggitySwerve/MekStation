@@ -51,6 +51,7 @@ export type CampaignPageId =
   | 'hiring'
   | 'finances'
   | 'contract-market'
+  | 'standing'
   | 'unit-market'
   | 'acquisitions'
   | 'prestige-morale'
@@ -154,6 +155,11 @@ export function CampaignNavigation({
       id: 'contract-market',
       label: 'Contract Market',
       href: `/gameplay/campaigns/${campaignId}/contract-market`,
+    },
+    {
+      id: 'standing',
+      label: 'Faction Standing',
+      href: `/gameplay/campaigns/${campaignId}/standing`,
     },
     {
       id: 'unit-market',

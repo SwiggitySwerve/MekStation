@@ -14,6 +14,7 @@ import {
  * @param reason The reason for the change
  * @param date The date of the change
  * @param regardMultiplier Optional multiplier to apply to delta (default 1)
+ * @param contractId The contract behind the change, kept on the history entry
  * @returns Updated standing with new regard, level, and history entry
  */
 export function adjustRegard(
@@ -22,6 +23,7 @@ export function adjustRegard(
   reason: string,
   date: Date,
   regardMultiplier: number = 1,
+  contractId?: string,
 ): IFactionStanding {
   const previousRegard = standing.regard;
   const previousLevel = standing.level;
@@ -40,6 +42,7 @@ export function adjustRegard(
     newRegard,
     previousLevel,
     newLevel,
+    ...(contractId === undefined ? {} : { contractId }),
   };
 
   // Return updated standing with new history
@@ -53,35 +56,26 @@ export function adjustRegard(
 }
 
 /**
- * Processes daily decay of regard toward zero.
- *
- * @param standing The current standing
- * @param date The date of decay
- * @returns Updated standing with decayed regard
+ * Moves regard one yearly step toward zero, scaled by the regard multiplier
+ * (MekHQ FactionStandings.java:1112-1147 at e7adc2c).
  */
 export function processRegardDecay(
   standing: IFactionStanding,
   date: Date,
+  regardMultiplier: number = 1,
 ): IFactionStanding {
   const { regard } = standing;
-
-  // No decay at zero
-  if (regard === 0) {
-    return standing;
-  }
-
-  let newRegard: number;
-
-  if (regard > 0) {
-    // Positive regard decays downward
-    newRegard = Math.max(0, regard - REGARD_DELTAS.DAILY_DECAY);
-  } else {
-    // Negative regard decays upward
-    newRegard = Math.min(0, regard + REGARD_DELTAS.DAILY_DECAY);
-  }
-
-  // Record decay as a change event
-  return adjustRegard(standing, newRegard - regard, 'Daily Decay', date);
+  const step = Math.min(
+    Math.abs(regard),
+    REGARD_DELTAS.YEARLY_DECAY * regardMultiplier,
+  );
+  if (step === 0) return standing;
+  return adjustRegard(
+    standing,
+    -Math.sign(regard) * step,
+    'Yearly decay',
+    date,
+  );
 }
 
 /**
@@ -92,6 +86,7 @@ export function processRegardDecay(
  * @param targetFactionId Optional target faction (if different from employer)
  * @param outcome The contract outcome
  * @param date The date of the contract
+ * @param change Scale for both factions, and the contract the history records
  * @returns Updated standings map
  */
 export function processContractOutcome(
@@ -100,8 +95,16 @@ export function processContractOutcome(
   targetFactionId: string | undefined,
   outcome: 'success' | 'partial' | 'failure' | 'breach',
   date: Date,
+  change: {
+    readonly multiplier?: number;
+    readonly contract?: { readonly id: string; readonly name: string };
+  } = {},
 ): Record<string, IFactionStanding> {
   const updated = { ...standings };
+  const { multiplier = 1, contract } = change;
+  const reason = contract
+    ? `Contract ${outcome}: ${contract.name}`
+    : `Contract ${outcome}`;
 
   // Get delta for outcome
   const delta =
@@ -119,8 +122,10 @@ export function processContractOutcome(
   updated[employerFactionId] = adjustRegard(
     employerStanding,
     delta,
-    `Contract ${outcome}`,
+    reason,
     date,
+    multiplier,
+    contract?.id,
   );
 
   // Adjust target standing if different from employer
@@ -132,8 +137,10 @@ export function processContractOutcome(
     updated[targetFactionId] = adjustRegard(
       targetStanding,
       targetDelta,
-      `Contract ${outcome} (opposing)`,
+      `${reason} (opposing)`,
       date,
+      multiplier,
+      contract?.id,
     );
   }
 

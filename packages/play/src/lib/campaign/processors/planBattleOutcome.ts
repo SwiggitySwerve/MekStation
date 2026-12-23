@@ -29,7 +29,12 @@ import type { ISkippedNonFiniteUnitLocation } from './postBattleProcessor.helper
 
 import { withAppliedOn, withoutStoredLog } from '../appliedOutcomes';
 import { planOutcomeUnitWrites } from '../battleUnitManifest';
+import {
+  applyContractStanding,
+  standingChangeEvents,
+} from '../factionStanding/contractStanding';
 import { applyOutcomePrestige } from '../prestige/applyOutcomePrestige';
+import { capturePrisoners } from '../prisoners/capture';
 import { unappliedDeltaEffects } from '../unappliedDeltaEffects';
 import { applyContractClosure } from './contractClosure';
 import { applyOutcomeDeltas } from './postBattleProcessor.deltas';
@@ -230,6 +235,10 @@ export function planBattleOutcome({
   } = {
     ...campaign,
     missions,
+    factionStandings: terminalContract
+      ? applyContractStanding(campaign, terminalContract, campaign.currentDate)
+          .factionStandings
+      : campaign.factionStandings,
     finances: contractClosure
       ? {
           ...campaign.finances,
@@ -243,6 +252,7 @@ export function planBattleOutcome({
     unitPrestige: updatedPrestige,
     recentlyAppliedOutcomes: recentlyApplied,
     ...unapplied.campaignFields,
+    ...capturePrisoners(campaign, outcome, wonByPlayer),
     ...(campaign.battleUnitManifests === undefined
       ? {}
       : { battleUnitManifests: pendingManifests }),
@@ -269,6 +279,17 @@ export function planBattleOutcome({
       },
     },
   ];
+  const taken =
+    (updatedCampaign.prisoners?.length ?? 0) -
+    (campaign.prisoners?.length ?? 0);
+  if (taken > 0) {
+    events.push({
+      type: 'prisoners_taken',
+      description: `${taken} enemy pilot(s) taken prisoner`,
+      severity: 'info',
+      data: { matchId: outcome.matchId, taken },
+    });
+  }
   if (contractDelta?.flippedToTerminal) {
     events.push({
       type: 'contract_fulfilled',
@@ -287,6 +308,7 @@ export function planBattleOutcome({
       severity: contractClosure!.event.severity,
       data: contractClosure!.event.data,
     });
+    events.push(...standingChangeEvents(campaign, updatedCampaign));
   }
   return {
     campaign: updatedCampaign,

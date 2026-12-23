@@ -49,12 +49,8 @@ export function purchasePilotSPA(
     return validationError(`Pilot already has SPA: ${spa.displayName}`);
   }
 
-  const creationOnly = spa.isOriginOnly || spa.isFlaw;
-  const refusal = spaCreationRefusal(
-    spa,
-    !creationOnly || repo.isInCreation(pilotId),
-  );
-  if (refusal) return validationError(refusal);
+  const refusal = spaCreationRefusal(spa, false);
+  if (refusal && !repo.isInCreation(pilotId)) return validationError(refusal);
 
   const designationError = validateDesignation(spa, options?.designation);
   if (designationError) return validationError(designationError);
@@ -93,8 +89,8 @@ export function removePilotSPA(
   const ref = pilot.abilities.find((a) => a.abilityId === spaId);
   if (!ref) return validationError(`Pilot does not have SPA: ${spaId}`);
 
-  const fallback = getSPADefinition(spaId)?.xpCost ?? 0;
-  const recorded = ref.xpSpent ?? fallback;
+  // Nothing is given back for an ability that has no recorded price.
+  const recorded = ref.xpSpent ?? 0;
   const removeResult = repo.removeAbility(pilotId, spaId);
   if (!removeResult.success) return removeResult;
 

@@ -24,7 +24,10 @@ import {
   calculateRetractableBladeDamage,
   calculateSwordDamage,
   calculateThrashDamage,
+  calculateToolDamage,
+  calculateVibrobladeDamage,
   calculateWreckingBallDamage,
+  type ToolAttackType,
 } from './damage';
 import { selectPhysicalHitTable } from './physicalHitTable';
 
@@ -47,6 +50,13 @@ function noDamageResult(
     ...overrides,
   };
 }
+
+const toolResolver =
+  (tool: ToolAttackType): PhysicalDamageResolver =>
+  (input) =>
+    noDamageResult(input, {
+      targetDamage: calculateToolDamage(input, tool),
+    });
 
 const PHYSICAL_DAMAGE_RESOLVERS = {
   punch: (input) =>
@@ -128,6 +138,19 @@ const PHYSICAL_DAMAGE_RESOLVERS = {
   'wrecking-ball': (input) =>
     noDamageResult(input, {
       targetDamage: calculateWreckingBallDamage(input),
+    }),
+  backhoe: toolResolver('backhoe'),
+  chainsaw: toolResolver('chainsaw'),
+  'dual-saw': toolResolver('dual-saw'),
+  combine: toolResolver('combine'),
+  'mining-drill': toolResolver('mining-drill'),
+  'pile-driver': toolResolver('pile-driver'),
+  'rock-cutter': toolResolver('rock-cutter'),
+  'spot-welder': toolResolver('spot-welder'),
+  'chain-whip': toolResolver('chain-whip'),
+  vibroblade: (input) =>
+    noDamageResult(input, {
+      targetDamage: calculateVibrobladeDamage(input),
     }),
 } satisfies Record<PhysicalAttackType, PhysicalDamageResolver>;
 

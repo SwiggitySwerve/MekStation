@@ -5,6 +5,7 @@ import { type IFormula } from '@/types/equipment/VariableEquipment';
 import { getMeleeSpecialistDamageBonus } from '@/utils/gameplay/spaModifiers';
 import { hasSPA } from '@/utils/gameplay/spaModifiers/canonicalize';
 
+import { vibrobladeIn, weaponLocationOfLimb } from './carriedWeapons';
 import {
   CHARGE_DAMAGE_DIVISOR,
   DFA_ATTACKER_DAMAGE_DIVISOR,
@@ -19,7 +20,10 @@ import {
   type JumpJetAttackSelectedLeg,
 } from './jumpJetAttackEligibility';
 import { getThrashAttackDamageForWeight } from './thrashEligibility';
-import { attackerHasActiveTsm } from './toHitValidationCommon';
+import {
+  attackerHasActiveTsm,
+  normalizedUnitType,
+} from './toHitValidationCommon';
 import { IPhysicalAttackInput, isZweihanderPhysicalAttackType } from './types';
 
 const weaponFormulas = physicalWeaponFormulas as Readonly<
@@ -108,15 +112,22 @@ function upperBodyWet(input: IPhysicalAttackInput): boolean {
   return depth === undefined ? input.isUnderwater === true : depth > 1;
 }
 
-/** Halved in a wet arm, then Melee Specialist (ClubAttackAction.java:206-214). */
+/**
+ * Halved in a wet arm, a tenth against conventional infantry (at least 1),
+ * then Melee Specialist (ClubAttackAction.java:206-218). The d6 MegaMek rolls
+ * for a saw or combine against infantry cannot change that tenth, so it is
+ * not rolled.
+ */
 function finishedWeaponDamage(
   input: IPhysicalAttackInput,
   damage: number,
 ): number {
-  return (
-    applyUnderwaterModifier(damage, upperBodyWet(input)) +
-    physicalDamageBonus(input)
-  );
+  const wet = applyUnderwaterModifier(damage, upperBodyWet(input));
+  const dealt =
+    normalizedUnitType(input.targetUnitType) === 'infantry'
+      ? Math.max(1, Math.floor(wet / 10))
+      : wet;
+  return dealt + physicalDamageBonus(input);
 }
 
 function footActuatorWorksForLeg(
@@ -394,6 +405,50 @@ export function calculateWreckingBallDamage(
     input,
     handWeaponBaseDamage('wrecking-ball', input.attackerTonnage) +
       twoHandedZweihanderDamageBonus(input),
+  );
+}
+
+/**
+ * Damage that does not grow with the attacker's weight
+ * (ClubAttackAction.java:120-170). TSM strengthens only the backhoe
+ * (:185-199).
+ */
+const TOOL_DAMAGE = {
+  backhoe: { damage: 6, strengthened: true },
+  chainsaw: { damage: 5, strengthened: false },
+  'dual-saw': { damage: 7, strengthened: false },
+  combine: { damage: 3, strengthened: false },
+  'mining-drill': { damage: 4, strengthened: false },
+  'pile-driver': { damage: 10, strengthened: false },
+  'rock-cutter': { damage: 5, strengthened: false },
+  'spot-welder': { damage: 5, strengthened: false },
+  'chain-whip': { damage: 3, strengthened: false },
+} as const;
+
+export type ToolAttackType = keyof typeof TOOL_DAMAGE;
+
+export function calculateToolDamage(
+  input: IPhysicalAttackInput,
+  tool: ToolAttackType,
+): number {
+  const { damage, strengthened } = TOOL_DAMAGE[tool];
+  return strengthened
+    ? strengthenedWeaponDamage(input, damage)
+    : finishedWeaponDamage(
+        input,
+        damage + twoHandedZweihanderDamageBonus(input),
+      );
+}
+
+/** An active vibroblade: by its size, no TSM (ClubAttackAction.java:132-140). */
+export function calculateVibrobladeDamage(input: IPhysicalAttackInput): number {
+  const blade = vibrobladeIn(
+    input.attackerCriticalSlots,
+    weaponLocationOfLimb(input.limb),
+  );
+  return finishedWeaponDamage(
+    input,
+    (blade?.damage ?? 0) + twoHandedZweihanderDamageBonus(input),
   );
 }
 

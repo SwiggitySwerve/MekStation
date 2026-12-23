@@ -58,6 +58,7 @@ export function physicalCriticalLocationEvents(input: {
   readonly turn: number;
   readonly unitId: string;
   readonly location: CombatLocation;
+  readonly phase?: GamePhase;
   readonly result: Pick<
     ICriticalResolutionResult,
     'locationBlownOff' | 'headDestroyed'
@@ -67,7 +68,7 @@ export function physicalCriticalLocationEvents(input: {
   const context = {
     gameId: input.gameId,
     turn: input.turn,
-    phase: GamePhase.PhysicalAttack,
+    phase: input.phase ?? GamePhase.PhysicalAttack,
     unitId: input.unitId,
     location: input.location,
   };
@@ -97,8 +98,11 @@ export function appendPhysicalCriticalChecks(
     readonly locations: readonly CombatLocation[];
     readonly d6Roller: D6Roller;
     readonly criticalHitModifier?: number;
+    /** The physical phase when left out. */
+    readonly phase?: GamePhase;
   },
 ): IGameSession {
+  const phase = options.phase ?? GamePhase.PhysicalAttack;
   let current = session;
   for (const location of options.locations) {
     const unit = current.currentState.units[options.unitId];
@@ -126,7 +130,7 @@ export function appendPhysicalCriticalChecks(
       current.currentState.turn,
       options.unitId,
       {
-        phase: GamePhase.PhysicalAttack,
+        phase,
         sourceUnitId: options.sourceUnitId,
         emitCriticalHitPrelude: true,
       },
@@ -137,6 +141,7 @@ export function appendPhysicalCriticalChecks(
       turn: current.currentState.turn,
       unitId: options.unitId,
       location,
+      phase,
       result,
     }).reduce(appendEvent, current);
     current = appendCritInducedAmmoExplosionEvents({
@@ -144,7 +149,7 @@ export function appendPhysicalCriticalChecks(
       criticalEvents: result.events,
       targetId: options.unitId,
       d6Roller: options.d6Roller,
-      phase: GamePhase.PhysicalAttack,
+      phase,
     });
   }
   return current;

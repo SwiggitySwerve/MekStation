@@ -39,7 +39,7 @@ export interface ISemiGuidedContext {
   readonly weaponName?: string;
   /** Weapon equipment flags */
   readonly equipment: IWeaponEquipmentFlags;
-  /** Target status flags (TAG designation, ECM) */
+  /** Target status flags (TAG designation) */
   readonly targetStatus: ITargetStatusFlags;
 }
 
@@ -55,9 +55,6 @@ export interface ISemiGuidedResult {
   readonly description: string;
 }
 
-export const ECM_NULLIFIED_TAG_INDIRECT_FIRE_BLOCKED_REASON =
-  'TAG designation is nullified by ECM; semi-guided indirect fire is unavailable';
-
 function isSemiGuidedContext(context: ISemiGuidedContext): boolean {
   return (
     isSemiGuidedLRM(weaponTypeText(context.weaponId, context.weaponName)) ||
@@ -65,25 +62,13 @@ function isSemiGuidedContext(context: ISemiGuidedContext): boolean {
   );
 }
 
-export function semiGuidedTagIndirectFireBlockedReason(
-  context: ISemiGuidedContext,
-): string | undefined {
-  if (!isSemiGuidedContext(context)) return undefined;
-  if (
-    context.targetStatus.tagDesignated === true &&
-    context.targetStatus.ecmProtected === true
-  ) {
-    return ECM_NULLIFIED_TAG_INDIRECT_FIRE_BLOCKED_REASON;
-  }
-  return undefined;
-}
-
 /**
  * Resolve semi-guided LRM behavior.
  *
  * Semi-guided LRMs against TAG-designated targets:
  * - Use standard to-hit (no indirect fire penalty when TAG active)
- * - TAG must be active on the target (not nullified by ECM)
+ * - ECM does not cancel a TAG mark (TAGHandler.java:61-92, MegaMek
+ *   48fcb2f64a1b)
  *
  * Without TAG designation, semi-guided LRMs fire as standard LRMs.
  */
@@ -96,16 +81,6 @@ export function resolveSemiGuidedLRM(
       tagActive: false,
       useStandardToHit: false,
       description: 'Not a semi-guided LRM',
-    };
-  }
-
-  const blockedReason = semiGuidedTagIndirectFireBlockedReason(context);
-  if (blockedReason) {
-    return {
-      isSemiGuided: true,
-      tagActive: false,
-      useStandardToHit: false,
-      description: blockedReason,
     };
   }
 

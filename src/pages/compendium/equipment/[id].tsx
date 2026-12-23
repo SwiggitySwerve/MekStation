@@ -19,7 +19,6 @@ import {
   StatGrid,
 } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
-import { displayCatalogDamage } from '@/services/equipment/catalogWeaponDamage';
 import { TechBase } from '@/types/enums/TechBase';
 
 interface EquipmentData {
@@ -162,11 +161,7 @@ function CombatStatsGrid({
       <StatCard title="Combat Stats" icon={<FlameIcon />} variant="rose">
         <StatList>
           {equipment.damage !== undefined && (
-            <StatRow
-              label="Damage"
-              value={displayCatalogDamage(equipment.damage, equipment.id)}
-              highlight
-            />
+            <StatRow label="Damage" value={equipment.damage} highlight />
           )}
           {equipment.heat !== undefined && (
             <StatRow label="Heat" value={equipment.heat} />

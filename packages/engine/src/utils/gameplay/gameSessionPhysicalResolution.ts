@@ -33,11 +33,13 @@ import {
   appendInvalidPhysicalResolution,
   selectedINarcPodForBrushOff,
 } from './gameSessionPhysicalSupport';
+import { appendDisplacementMines } from './minefields/sessionMines';
 import {
   physicalTargetObjectInvalidReason,
   resolvePhysicalAttack,
   sourceContainsGroundedDropShip,
 } from './physicalAttacks';
+import { rollChainWhipSnare } from './physicalAttacks/chainWhip';
 import { withHeadHitEdge } from './physicalAttacks/resolution';
 import { physicalWindowStart } from './physicalTiming';
 
@@ -185,7 +187,14 @@ export function resolvePhysicalAttackDeclaration(options: {
     d6Roller,
     grid,
   });
+  const targetSnared = rollChainWhipSnare(
+    input,
+    result,
+    currentSession.currentState.units[payload.targetId],
+    d6Roller,
+  );
   currentSession = appendPhysicalAttackPsrEvents({
+    targetSnared,
     session: currentSession,
     turn,
     payload,
@@ -214,6 +223,12 @@ export function resolvePhysicalAttackDeclaration(options: {
       grid,
     });
   }
+
+  currentSession = appendDisplacementMines(currentSession, {
+    grid,
+    displacements,
+    d6Roller,
+  });
 
   return appendImpossibleDisplacementDestruction({
     session: currentSession,

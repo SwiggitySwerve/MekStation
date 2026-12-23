@@ -44,6 +44,10 @@ export const UNIT_ORDER_TEXT: Readonly<
 > = {
   ecm: { label: 'Switch to ECM', detail: 'Takes effect next turn.' },
   eccm: { label: 'Switch to ECCM', detail: 'Takes effect next turn.' },
+  'ecm-eccm': {
+    label: 'Switch to ECM & ECCM',
+    detail: 'Takes effect next turn.',
+  },
   'ecm-off': { label: 'Switch ECM Off', detail: 'Takes effect next turn.' },
   'shut-down': {
     label: 'Shut Down',

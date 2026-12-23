@@ -413,6 +413,8 @@ export interface IPhysicalAttackInput {
    */
   readonly designatedEnvironment?: string;
   readonly environmentalLight?: LightCondition;
+  /** The target's heat, which gives it away in the dark. */
+  readonly targetHeat?: number;
   readonly targetIlluminated?: boolean;
   /**
    * Target elevation minus attacker elevation. Positive values mean the

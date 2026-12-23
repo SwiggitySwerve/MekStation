@@ -6,7 +6,7 @@ export const HEAVY_FOG = defineBattleModifier({
   id: 'heavy_fog',
   name: 'Heavy Fog',
   descriptionParts: [
-    'Dense fog blankets the battlefield. All ranged attacks suffer a +2 to-hit modifier.',
+    'Dense fog blankets the battlefield. Energy weapon attacks suffer a +1 to-hit modifier and ground movement costs 2 extra MP per hex.',
   ],
   effect: ModifierEffect.Neutral,
   applicability: {
@@ -30,7 +30,7 @@ export const NIGHT_BATTLE = defineBattleModifier({
   id: 'night_battle',
   name: 'Night Battle',
   descriptionParts: [
-    'The battle takes place at night. Attacks suffer a +2 to-hit modifier and ground movement costs 2 extra MP per hex.',
+    'The battle takes place at night. Attacks suffer a +2 to-hit modifier and ground movement costs 1 extra MP per hex.',
   ],
   effect: ModifierEffect.Neutral,
   applicability: {
@@ -87,7 +87,7 @@ export const DUST_STORM = defineBattleModifier({
   id: 'dust_storm',
   name: 'Dust Storm',
   descriptionParts: [
-    'Blowing sand scatters energy fire. Energy weapon attacks suffer a +1 to-hit modifier.',
+    'A gale drives blowing sand across the field. Energy weapon and missile attacks suffer a +1 to-hit modifier.',
   ],
   effect: ModifierEffect.Neutral,
   applicability: {
@@ -98,7 +98,7 @@ export const DUST_STORM = defineBattleModifier({
   implementation: {
     type: 'terrain_effect',
     parameters: {},
-    conditions: { blowingSand: true },
+    conditions: { blowingSand: true, wind: 'moderate' },
   },
   tags: ['weather', 'visibility', 'neutral'],
 });

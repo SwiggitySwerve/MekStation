@@ -121,34 +121,6 @@ describe('calculateToHit', () => {
     );
   });
 
-  it('should not cancel target movement when ECM suppresses TAG guidance', () => {
-    const attacker = createTestAttackerState({ gunnery: 4 });
-    const target = createTestTargetState({
-      movementType: MovementType.Walk,
-      hexesMoved: 5,
-    });
-    const result = calculateToHit(
-      attacker,
-      target,
-      RangeBracket.Short,
-      3,
-      0,
-      undefined,
-      {
-        isSemiGuided: true,
-        targetTagDesignated: true,
-        targetEcmProtected: true,
-      },
-    );
-
-    expect(result.finalToHit).toBe(6);
-    expect(
-      result.modifiers.some((modifier) =>
-        modifier.name.includes('Semi-guided TAG'),
-      ),
-    ).toBe(false);
-  });
-
   it('should include target evasion modifier for explicit evading targets', () => {
     const attacker = createTestAttackerState({ gunnery: 4 });
     const target = createTestTargetState({ isEvading: true });

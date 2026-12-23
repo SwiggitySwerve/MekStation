@@ -32,6 +32,10 @@ import type {
   IUnitPrestige,
   MoraleState,
 } from '@/types/campaign/Prestige';
+import type {
+  IPrisoner,
+  IPrisonerRansomOffer,
+} from '@/types/campaign/Prisoner';
 import type { IUnitMaintenance } from '@/types/campaign/quality/IUnitQuality';
 import type { IRefitOrder } from '@/types/campaign/Refit';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
@@ -196,6 +200,9 @@ export interface SerializedCampaignState {
   owedJourney?: IOwedJourney;
   /** Starmap "you are here" pin (`wire-starmap-into-campaign`; D-1 sweep). */
   currentSystemId?: string;
+  /** Prisoners of war and the ransom offer open on them. */
+  prisoners?: readonly IPrisoner[];
+  prisonerRansomOffer?: IPrisonerRansomOffer;
   /**
    * Co-op session metadata round-trip (`wire-coop-campaign-route`, Wave 6.1).
    * Absent on single-player campaigns; present on host or guest mirror
@@ -352,6 +359,8 @@ export function serializeCampaign(
     moraleTransitions: campaign.moraleTransitions,
     moraleCountedMatchIds: campaign.moraleCountedMatchIds,
     currentSystemId: campaign.currentSystemId,
+    prisoners: campaign.prisoners,
+    prisonerRansomOffer: campaign.prisonerRansomOffer,
     // Audit D-10 (W3.4): the replayability seed travels with the campaign.
     rngSeed: campaign.rngSeed,
     // Per `wire-coop-campaign-route` Wave 6.1: the coopSession bit is
@@ -462,6 +471,8 @@ export function deserializeCampaign(
     moraleTransitions: serialized.moraleTransitions,
     moraleCountedMatchIds: serialized.moraleCountedMatchIds,
     currentSystemId: serialized.currentSystemId,
+    prisoners: serialized.prisoners,
+    prisonerRansomOffer: serialized.prisonerRansomOffer,
     // Audit D-10 (W3.4): rehydrate the replayability seed. Absent on
     // pre-fix snapshots — daily RNG falls back to an id-derived seed.
     rngSeed: serialized.rngSeed,

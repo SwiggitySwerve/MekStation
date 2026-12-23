@@ -19,6 +19,7 @@ import {
   applyRunnerGroundObjectPickup,
   applyRunnerGroundObjectThrow,
 } from '../phases/groundObjectActions';
+import { resetTurnState } from '../SimulationRunnerState';
 
 function createUnit(overrides: Partial<IUnitGameState> = {}): IUnitGameState {
   return {
@@ -79,6 +80,22 @@ function createState(
 }
 
 describe('runner ground object actions', () => {
+  it('a new turn ends the loading a pickup started', () => {
+    const state = createState();
+    const pickedUp = applyRunnerGroundObjectPickup({
+      state,
+      events: [],
+      gameId: state.gameId,
+      unitId: 'player-1',
+      objectId: 'girder-1',
+    });
+
+    const unit = resetTurnState({ ...pickedUp, turn: 4 }).units['player-1'];
+
+    expect(unit.isLoadingOrUnloadingCargo).toBe(false);
+    expect(unit.carriedGroundObjectIds).toEqual(['girder-1']);
+  });
+
   it('applies represented pickup and drop events through runner reducer plumbing', () => {
     const events: IGameEvent[] = [];
     const state = createState();

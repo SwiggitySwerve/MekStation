@@ -124,4 +124,21 @@ export interface ICampaignOptions {
   readonly unitMarketMethod?: 'none' | 'atb_monthly';
   readonly personnelMarketStyle?: PersonnelMarketStyle;
   readonly contractMarketMethod?: 'none' | 'atb_monthly' | 'cam_ops';
+
+  /**
+   * An injury that heals without a doctor can stay for good, which gives
+   * surgery something to do. Absent in older saves, where none does.
+   */
+  readonly permanentInjuries?: boolean;
+
+  /** People on the roster get a share of every contract payment. */
+  readonly useShareSystem?: boolean;
+  /** Percent of a contract payment that is shared out. */
+  readonly sharesPercent?: number;
+  /** Awards are given when someone earns them, without the player. */
+  readonly automaticAwards?: boolean;
+  /** A pilot who becomes a veteran gains an ability. */
+  readonly awardVeterancyAbilities?: boolean;
+  /** People leave sooner when there are too few administrators. */
+  readonly useHRStrain?: boolean;
 }

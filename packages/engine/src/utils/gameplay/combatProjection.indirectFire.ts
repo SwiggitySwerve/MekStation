@@ -12,12 +12,8 @@ import type { IWeaponEquipmentFlags } from '@/utils/gameplay/specialWeaponMechan
 
 import type { ICombatLineOfSightContext } from './combatProjection.los';
 
-import {
-  isIndirectFireCapable,
-  semiGuidedTagIndirectFireBlockedReason,
-} from './indirectFire';
+import { isIndirectFireCapable } from './indirectFire';
 import { resolveRepresentedIndirectFire } from './indirectFireResolution';
-import { extractTargetIndirectBeaconStatus } from './indirectFireSpotters';
 
 export interface IIndirectFireProjection {
   readonly available: true;
@@ -146,42 +142,4 @@ export function deriveIndirectFireProjection({
       commImplantApplied: result.commImplantApplied,
     }),
   };
-}
-
-export function deriveIndirectFireUnavailableReason({
-  combatState,
-  targetUnitId,
-  indirectWeapons,
-  attackerUnitId,
-  semiGuidedEquipment,
-}: {
-  readonly combatState?: IGameState | null;
-  readonly targetUnitId?: string;
-  readonly indirectWeapons: readonly Pick<IWeaponStatus, 'id' | 'name'>[];
-  readonly attackerUnitId?: string;
-  readonly semiGuidedEquipment?: IWeaponEquipmentFlags;
-}): string | undefined {
-  if (!combatState) return undefined;
-  const indirectWeapon = indirectWeapons.find((weapon) =>
-    isIndirectFireCapable(weapon.id, weapon.name),
-  );
-  if (!indirectWeapon) return undefined;
-
-  const attackerUnit = attackerUnitId
-    ? combatState.units[attackerUnitId]
-    : undefined;
-  const targetStatus = extractTargetIndirectBeaconStatus(
-    combatState,
-    targetUnitId,
-    attackerUnit,
-  );
-  return semiGuidedTagIndirectFireBlockedReason({
-    weaponId: indirectWeapon.id,
-    weaponName: indirectWeapon.name,
-    equipment: semiGuidedEquipment ?? { isSemiGuided: false },
-    targetStatus: {
-      tagDesignated: targetStatus.tagDesignated,
-      ecmProtected: targetStatus.ecmProtected,
-    },
-  });
 }

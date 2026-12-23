@@ -4,7 +4,7 @@ Quick guide to setting up and running the MekStation locally.
 
 ## Prerequisites
 
-- **Node.js 24** (the version in [`.nvmrc`](../../.nvmrc)) - [Download](https://nodejs.org/)
+- **Node.js 26** (the version in [`.nvmrc`](../../.nvmrc); the desktop app brings its own Node 24, so code and `@types/node` stay with what 24 has) - [Download](https://nodejs.org/)
 - **npm** - Included with Node.js
 - **Git** - [Download](https://git-scm.com/)
 

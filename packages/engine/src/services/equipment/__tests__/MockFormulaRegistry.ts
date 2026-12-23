@@ -12,9 +12,7 @@ import {
   floorDivide,
   equalsWeight,
   multiply,
-  fixed,
   plus,
-  multiplyRound,
 } from '@/types/equipment/VariableEquipment';
 
 /**
@@ -32,16 +30,7 @@ const TEST_FORMULAS: Map<string, IVariableFormulas> = new Map([
   ],
   ['masc-is', VARIABLE_EQUIPMENT_FORMULAS['masc-is']],
   ['masc-clan', VARIABLE_EQUIPMENT_FORMULAS['masc-clan']],
-  [
-    'supercharger',
-    {
-      // Weight = engineWeight × 10%, rounded up to nearest 0.5 ton
-      weight: multiplyRound('engineWeight', 0.1, 0.5),
-      criticalSlots: fixed(1),
-      cost: multiply('engineWeight', 10000),
-      requiredContext: ['engineWeight'],
-    },
-  ],
+  ['supercharger', VARIABLE_EQUIPMENT_FORMULAS['supercharger']],
   [
     'hatchet',
     {

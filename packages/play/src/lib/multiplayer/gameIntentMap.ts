@@ -19,11 +19,8 @@
 
 import type { IVolleyGroup } from '@/engine/InteractiveSession.actions.attack';
 import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
-import type {
-  PhysicalAttackLimb,
-  PhysicalAttackType,
-} from '@/utils/gameplay/physicalAttacks/types';
 
+import { PHYSICAL_ATTACK_LIMBS } from '@/types/gameplay/GameSessionAttackEvents';
 import {
   GameSide,
   type GameIntentType,
@@ -39,6 +36,10 @@ import {
   MoveIntentSchema,
   type IIntentPayload,
 } from '@/types/multiplayer/Protocol';
+import {
+  type PhysicalAttackLimb,
+  type PhysicalAttackType,
+} from '@/utils/gameplay/physicalAttacks/types';
 import { isSupportedPhysicalAttackType } from '@/utils/gameplay/physicalAttacks/types';
 
 // =============================================================================
@@ -471,7 +472,7 @@ function toPhysicalIntent(payload: unknown): IIntentPayload | null {
   if (!isSupportedPhysicalAttackType(attackType)) return null;
   if (
     limb !== undefined &&
-    !['leftArm', 'rightArm', 'leftLeg', 'rightLeg'].includes(String(limb))
+    !(PHYSICAL_ATTACK_LIMBS as readonly string[]).includes(String(limb))
   ) {
     return null;
   }

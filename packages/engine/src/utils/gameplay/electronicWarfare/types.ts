@@ -2,7 +2,8 @@ import { IHexCoordinate } from '@/types/gameplay';
 
 export type ECMType = 'guardian' | 'angel' | 'clan';
 
-export type ECMMode = 'ecm' | 'eccm' | 'off';
+/** 'ecm-eccm' is an Angel suite's "ECM & ECCM"; no board suite carries it. */
+export type ECMMode = 'ecm' | 'eccm' | 'ecm-eccm' | 'off';
 
 export interface IECMSuite {
   readonly type: ECMType;

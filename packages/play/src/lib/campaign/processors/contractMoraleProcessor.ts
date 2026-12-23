@@ -21,9 +21,8 @@
  *    per-contract enemy skill (`targetId` is a bare id). OPEN limitation.
  *  - Performance counts the applied outcomes recorded for the contract
  *    (`appliedOn`, the in-game application day). No code writes a scenario's
- *    victory or defeat status, so applied outcomes are the only source.
- *    MekStation cannot represent decisive, Pyrrhic, refused-engagement or
- *    fleet-in-being results, so only plain victories and defeats count.
+ *    victory or defeat status, so applied outcomes and refused contract battles are the only sources.
+ *    MekStation cannot represent decisive, Pyrrhic or fleet-in-being results.
  *  - Contracts without an `atbContractType` are checked too: the pin iterates
  *    every active contract, and scenario generation does the same.
  *
@@ -49,6 +48,7 @@ import {
 } from '@/types/campaign/contracts/contractTypes';
 import { AtBMoraleLevel } from '@/types/campaign/scenario/scenarioTypes';
 
+import { refusedBattles } from '../contracts/contractBattles';
 import { randomTarget } from '../contracts/contractSelection';
 import {
   DayPhase,
@@ -87,6 +87,19 @@ function scenariosFor(
       },
     });
   }
+  for (const { refusedOn } of refusedBattles(contract))
+    scenarios.push({
+      date: refusedOn!,
+      status: {
+        decisiveDefeat: false,
+        refusedEngagement: true,
+        decisiveVictory: false,
+        pyrrhicVictory: false,
+        fleetInBeing: false,
+        overallVictory: false,
+        overallDefeat: true,
+      },
+    });
   return scenarios;
 }
 

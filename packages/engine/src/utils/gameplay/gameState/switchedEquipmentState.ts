@@ -12,21 +12,50 @@ import type {
   IEquipmentSwitchedPayload,
 } from '@/types/gameplay/GameSessionStatusEvents';
 
+import { vibrobladeOrderArm } from '@/types/gameplay/GameSessionStatusEvents';
+
 import type { ICriticalSlotEntry } from '../criticalHitResolution/types';
+
+import {
+  vibrobladeIn,
+  withVibrobladeSwitched,
+} from '../physicalAttacks/carriedWeapons';
 
 type Gear = Pick<
   IUnitGameState,
+  | 'capacitorWeaponIds'
   | 'criticalSlotManifest'
   | 'destroyedLocations'
   | 'blueShieldOn'
   | 'blueShieldBurnedOut'
   | 'ppcCapacitors'
   | 'shutdown'
+  | 'weaponLocationById'
 >;
+
+export const VIBROBLADE_ARMS = ['right_arm', 'left_arm'] as const;
+
+/** The arm's vibroblade while it and the arm are whole. */
+export function workingVibroblade(
+  unit: Gear,
+  location: string,
+): ReturnType<typeof vibrobladeIn> {
+  return unit.destroyedLocations?.some((lost) => lost === location)
+    ? undefined
+    : vibrobladeIn(unit.criticalSlotManifest, location);
+}
+
+/** 3, 5 or 7 heat a turn for each switched on blade (HeatResolver.java:429-442). */
+export function vibrobladeHeat(unit: Gear): number {
+  return VIBROBLADE_ARMS.reduce((total, location) => {
+    const blade = workingVibroblade(unit, location);
+    return total + (blade?.active ? blade.heat : 0);
+  }, 0);
+}
 
 /** PPCWeapon.java damage and heat of a charge (PPCHandler.java:105-107). */
 const CAPACITOR_DAMAGE = 5;
-const CAPACITOR_HEAT = 5;
+export const CAPACITOR_HEAT = 5;
 
 const isNamed = (entry: ICriticalSlotEntry, name: string): boolean =>
   entry.componentName
@@ -48,9 +77,17 @@ export interface IPpcCapacitorMount {
 
 /**
  * Each capacitor slot with the PPC it feeds: the PPCs and the capacitors of a
- * location pair up in slot order (MekFileParser.java:472-487).
+ * location pair up in slot order (MekFileParser.java:472-487). A vehicle or a
+ * fighter has no slots, so no critical finds its capacitor.
  */
 export function ppcCapacitorMounts(unit: Gear): readonly IPpcCapacitorMount[] {
+  if (unit.capacitorWeaponIds)
+    return unit.capacitorWeaponIds.map((weaponId) => ({
+      weaponId,
+      location: unit.weaponLocationById?.[weaponId] ?? '',
+      slotIndex: -1,
+      working: true,
+    }));
   return Object.entries(unit.criticalSlotManifest ?? {}).flatMap(
     ([location, entries]) => {
       const ppcs = Array.from(
@@ -130,6 +167,17 @@ export function blueShieldActive(unit: Gear): boolean {
   );
 }
 
+/** Half of a PPC hit against an active Blue Shield, never less than 1. */
+export function damageThroughBlueShield(
+  damage: number,
+  weaponName: string,
+  shielded: boolean,
+): number {
+  return shielded && isPpcWeapon(weaponName)
+    ? Math.max(1, Math.floor(damage / 2))
+    : damage;
+}
+
 /**
  * What a PPC hit does: 5 more from a charge, then half against an active Blue
  * Shield, never less than 1 (PPCHandler.java:105-133).
@@ -142,9 +190,11 @@ export function ppcHitDamage(
 ): number {
   if (!isPpcWeapon(weaponName)) return damage;
   const full = damage + (charged ? CAPACITOR_DAMAGE : 0);
-  return target && blueShieldActive(target)
-    ? Math.max(1, Math.floor(full / 2))
-    : full;
+  return damageThroughBlueShield(
+    full,
+    weaponName,
+    target !== undefined && blueShieldActive(target),
+  );
 }
 
 function withoutCharge(entry: ICriticalSlotEntry): ICriticalSlotEntry {
@@ -234,6 +284,18 @@ export function applyEquipmentSwitched(
   { unitId, weaponId, on }: IEquipmentSwitchedPayload,
 ): IGameState {
   return changeUnit(state, unitId, (unit) => {
+    // A vibroblade switches at once (MiscType.java:4347, Mounted.java:540).
+    const arm = vibrobladeOrderArm(weaponId);
+    if (arm) {
+      return {
+        ...unit,
+        criticalSlotManifest: withVibrobladeSwitched(
+          unit.criticalSlotManifest ?? {},
+          arm,
+          on,
+        ),
+      };
+    }
     if (weaponId === undefined) {
       const present = unit.blueShieldOn === true;
       return {

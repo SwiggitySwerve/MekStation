@@ -20,7 +20,4 @@ export interface TurnoverModifierResult {
 
   /** Numeric modifier value (positive = harder to retain, negative = easier) */
   readonly value: number;
-
-  /** Whether this modifier is a stub (not yet fully implemented) */
-  readonly isStub: boolean;
 }

@@ -11,8 +11,6 @@ import {
   calculateFogModifier,
   calculateBlowingSandModifier,
   calculateWindMissileModifier,
-  getWindJumpReduction,
-  scaleJumpDistance,
   scaleFallDamage,
   getAtmosphereHeatModifier,
   getTemperatureHeatModifier,
