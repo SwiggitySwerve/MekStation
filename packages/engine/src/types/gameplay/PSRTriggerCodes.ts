@@ -34,6 +34,7 @@ export enum PSRTrigger {
   DFATarget = 'dfa_target',
   Pushed = 'pushed',
   DominoEffect = 'domino_effect',
+  FallenOn = 'fallen_on',
 
   // Physical attack miss triggers (attacker)
   KickMiss = 'kick_miss',

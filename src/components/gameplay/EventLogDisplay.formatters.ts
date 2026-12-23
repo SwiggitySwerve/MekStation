@@ -19,6 +19,7 @@ import {
   type IComponentDestroyedPayload,
   type IDamageAppliedPayload,
   type IAttackLockedPayload,
+  type IFallOnUnit,
   type IFormattedEvent,
   type IHeatPayload,
   type IHitGroup,
@@ -288,7 +289,25 @@ function formatPhysicalAttackDeclared(
   };
 }
 
-function formatPhysicalAttackResolved(event: IGameEvent): IEventFormatParts {
+/** Who the attack dropped on whom. A hidden unit is not named. */
+function fallOnUnitNote(
+  { damage, hit, roll, targetId, toHitNumber, unitId }: IFallOnUnit,
+  unitName: IEventFormatContext['unitName'],
+): string {
+  const [faller, below] = [unitId, targetId].map((id) =>
+    unitName(id) === id ? 'an unidentified unit' : unitName(id),
+  );
+  const comparison =
+    roll === undefined ? ' (automatic)' : rollComparison(roll, toHitNumber);
+  return hit
+    ? `. ${faller} falls on ${below}${comparison} for ${damage} damage`
+    : `. ${faller} falls past ${below}${comparison}`;
+}
+
+function formatPhysicalAttackResolved(
+  event: IGameEvent,
+  { unitName }: IEventFormatContext,
+): IEventFormatParts {
   const payload = event.payload as IPhysicalAttackResolvedPayload;
   const text = payload.hit
     ? formatPhysicalAttackHit(payload)
@@ -298,7 +317,12 @@ function formatPhysicalAttackResolved(event: IGameEvent): IEventFormatParts {
 
   return {
     unitId: payload.attackerId,
-    text,
+    text: [
+      text,
+      ...(payload.fallsOnUnits ?? []).map((fall) =>
+        fallOnUnitNote(fall, unitName),
+      ),
+    ].join(''),
     icon: payload.hit ? 'attack' : 'miss',
   };
 }

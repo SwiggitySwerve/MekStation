@@ -90,6 +90,7 @@ const PSR_REASON_CATEGORY_BY_TRIGGER = {
   [PSRTrigger.DFATarget]: 'movement',
   [PSRTrigger.Pushed]: 'movement',
   [PSRTrigger.DominoEffect]: 'movement',
+  [PSRTrigger.FallenOn]: 'movement',
   [PSRTrigger.KickMiss]: 'movement',
   [PSRTrigger.ChargeMiss]: 'movement',
   [PSRTrigger.DFAMiss]: 'movement',

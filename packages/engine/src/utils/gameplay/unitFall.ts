@@ -8,6 +8,7 @@ import type {
   GamePhase,
   IGameEvent,
   IGameSession,
+  IGameUnit,
   IHexGrid,
   IPendingPSR,
   IUnitFellPayload,
@@ -121,6 +122,19 @@ export function pilotingTargetFor(
   ).reduce((target, modifier) => target + modifier.value, piloting);
 }
 
+/** What a unit weighs: its state, else the roster, else the fallback. */
+export function unitMass(
+  unit: Pick<IUnitGameState, 'id' | 'tonnage'>,
+  roster?: readonly IGameUnit[],
+  fallback = UNKNOWN_TONNAGE,
+): number {
+  return (
+    unit.tonnage ??
+    roster?.find(({ id }) => id === unit.id)?.tonnage ??
+    fallback
+  );
+}
+
 /** Append a fall to a session. */
 export function appendUnitFall(
   session: IGameSession,
@@ -151,10 +165,7 @@ export function unitFallEvents(
   const waterDepth =
     fall.drop?.waterDepth ?? standingWaterDepth(session, unit, fall.grid);
   const result = resolveFall(
-    unit.tonnage ??
-      session.units?.find((entry) => entry.id === unitId)?.tonnage ??
-      fall.tonnage ??
-      UNKNOWN_TONNAGE,
+    unitMass(unit, session.units, fall.tonnage),
     unit.facing,
     d6Roller,
     {

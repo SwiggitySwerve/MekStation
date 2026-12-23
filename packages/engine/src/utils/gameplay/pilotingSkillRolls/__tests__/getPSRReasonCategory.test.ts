@@ -28,7 +28,7 @@ describe('getPSRReasonCategory', () => {
     });
   });
 
-  describe('exhaustive partitioning over all 35 codes', () => {
+  describe('exhaustive partitioning over all 36 codes', () => {
     const allTriggers = Object.values(PSRTrigger) as readonly PSRTrigger[];
 
     it('enumerates the canonical PSRTrigger codes', () => {
@@ -39,11 +39,12 @@ describe('getPSRReasonCategory', () => {
       // family) and a source-backed domino-effect physical displacement
       // PSR, plus AirMek landing, swamp bog-down, represented
       // controlled-sideslip checks, represented flanking-and-turning
-      // pending checks, represented out-of-control movement checks, and
-      // the movement-start swamp recovery roll, for a total of 35. These counts
+      // pending checks, represented out-of-control movement checks, the
+      // movement-start swamp recovery roll, and being fallen on, for a
+      // total of 36. These counts
       // are stable; if either changes the
       // test fails and forces a spec / enum reconciliation.
-      expect(allTriggers).toHaveLength(35);
+      expect(allTriggers).toHaveLength(36);
     });
 
     it('every PSRTrigger value maps to exactly one of the four buckets', () => {
@@ -76,7 +77,7 @@ describe('getPSRReasonCategory', () => {
     });
 
     it('matches the canonical partition documented in the spec', () => {
-      // 24 movement + 8 damage + 1 heat + 2 recovery = 35
+      // 25 movement + 8 damage + 1 heat + 2 recovery = 36
       // (8 + 21 + 1 + 1; the spec text mentions 27 but the enum carries
       // 32 — the bucket helper treats every enum member, regardless).
       const buckets: Record<PSRReasonCategory, number> = {
@@ -89,7 +90,7 @@ describe('getPSRReasonCategory', () => {
         buckets[getPSRReasonCategory(trigger)] += 1;
       }
       expect(buckets.damage).toBe(8);
-      expect(buckets.movement).toBe(24);
+      expect(buckets.movement).toBe(25);
       expect(buckets.heat).toBe(1);
       expect(buckets.recovery).toBe(2);
     });

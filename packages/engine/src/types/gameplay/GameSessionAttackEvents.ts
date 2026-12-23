@@ -811,7 +811,21 @@ export interface IPhysicalDisplacement {
     | 'dfa_miss'
     | 'break-grapple'
     | 'domino_step_out'
-    | 'domino';
+    | 'domino'
+    /** Pushed out of its hex by a unit that fell on it. */
+    | 'fallen_on';
+}
+
+/** A unit shoved off a ledge onto another, and the roll that decided it. */
+export interface IFallOnUnit {
+  readonly unitId: string;
+  readonly targetId: string;
+  /** Left out when the fall hits without a roll, as on a vehicle. */
+  readonly toHitNumber?: number;
+  readonly roll?: number;
+  readonly hit: boolean;
+  /** What the unit below takes; 0 on a miss. */
+  readonly damage: number;
 }
 
 export interface IPhysicalAttackResolvedPayload {
@@ -839,6 +853,8 @@ export interface IPhysicalAttackResolvedPayload {
    * when the destination is legal.
    */
   readonly displacements?: readonly IPhysicalDisplacement[];
+  /** Units the attack dropped on another unit. */
+  readonly fallsOnUnits?: readonly IFallOnUnit[];
   readonly automaticHit?: boolean;
   readonly automaticHitReason?: string;
   readonly selectedINarcPod?: PhysicalAttackINarcPodSelection;

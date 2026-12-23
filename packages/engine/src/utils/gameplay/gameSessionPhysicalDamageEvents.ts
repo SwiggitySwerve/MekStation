@@ -3,6 +3,7 @@ import type {
   IPhysicalAttackDeclaredPayload,
 } from '@/types/gameplay';
 import type { IHitLocationEdgeSpend } from '@/types/gameplay/GameSessionAttackEvents';
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
 import {
   CombatLocation,
@@ -47,8 +48,8 @@ type SessionUnitState = IGameSession['currentState']['units'][string];
 
 type PhysicalDamageResult = ReturnType<typeof resolveDamagePipeline>;
 
-interface IAppendDamageAppliedEventsOptions {
-  readonly session: IGameSession;
+interface IAppendDamageAppliedEventsOptions<Log extends ICombatLog> {
+  readonly session: Log;
   readonly turn: number;
   readonly unitId: string;
   readonly damageResult: PhysicalDamageResult;
@@ -87,7 +88,7 @@ interface IAppendPhysicalAttackDamageEventsOptions {
  * The hit is an impact unless the caller says otherwise with `null`.
  */
 export function resolvePhysicalLocationDamage(
-  session: IGameSession,
+  session: ICombatLog,
   unitState: SessionUnitState,
   location: CombatLocation,
   damage: number,
@@ -114,9 +115,9 @@ function criticalCheckLocations(
     .map((damage) => damage.location as CombatLocation);
 }
 
-export function appendPhysicalLocationDamage(
-  options: IAppendDamageAppliedEventsOptions,
-): IGameSession {
+export function appendPhysicalLocationDamage<Log extends ICombatLog>(
+  options: IAppendDamageAppliedEventsOptions<Log>,
+): Log {
   let currentSession = options.session;
   const sequenced =
     currentSession.currentState.sequencedTurns === true ||
@@ -182,7 +183,7 @@ export function appendPhysicalLocationDamage(
 }
 
 /** The unit as its damage rolls see it, after a location's Edge reroll. */
-function withEdgeSpent(
+export function withEdgeSpent(
   unit: SessionUnitState,
   edge: IHitLocationEdgeSpend | undefined,
 ): SessionUnitState {
