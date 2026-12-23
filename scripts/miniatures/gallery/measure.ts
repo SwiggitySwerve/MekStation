@@ -61,6 +61,7 @@ import { protectHipSockets } from './cutsHip';
 import { fitPairedFlankSeats } from './cutsPairedFlanks';
 import { clearArmShards } from './cutsShard';
 import { registerGrilleWalls } from './cutsShoulderWalls';
+import { dervishHipArmour } from './dervishHipArmour';
 import { finalizeLimbCuts } from './finalizeLimbCuts';
 import {
   measureStock,
@@ -571,12 +572,22 @@ export async function measureLevel(
   // galleryOrionFlankFaces.test.ts repeats them all on the closed
   // body. Every other model gets back the array it gave.
   const closed = closeOrionFlanks(asset.id, surfaces, table.sectionCuts ?? []);
-  const base = { ...source, bodySurfaces: closed, table };
+  // Then the Dervish's hip armour is cut free and handed to the legs, under
+  // the same cuts. It too ships a body the checks above did not see;
+  // galleryDervishHipArmour.test.ts repeats them on it. Every other model
+  // gets back the array it gave.
+  const handed = dervishHipArmour(
+    asset.id,
+    level,
+    closed,
+    table.sectionCuts ?? [],
+  );
+  const base = { ...source, bodySurfaces: handed, table };
   const { stockFit, artistStock, grip, evidence } = measureStock(input, {
     level,
     table,
     original,
-    surfaces: closed,
+    surfaces: handed,
     paired,
     heldTool,
     secondTool,
@@ -622,7 +633,7 @@ export async function measureLevel(
           : stockId,
         loss: L.LEFT_TORSO,
         original: partsFromSurfaces(asset.id, original),
-        stripped: partsFromSurfaces(asset.id, closed),
+        stripped: partsFromSurfaces(asset.id, handed),
         stock: stockFit.parts,
         custom: fitted.parts,
         damaged: damaged.parts,
@@ -630,10 +641,10 @@ export async function measureLevel(
     : undefined;
   const frame = sheet && frameGalleryViews(sheet);
   return {
-    surfaces: closed,
+    surfaces: handed,
     record: {
       input: asset[level],
-      surfaceHash: surfaceDigest(closed),
+      surfaceHash: surfaceDigest(handed),
       table,
       removals,
       ...(input.armOptic ? { armOptic: input.armOptic } : {}),

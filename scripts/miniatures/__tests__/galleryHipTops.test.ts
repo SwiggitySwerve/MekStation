@@ -21,6 +21,7 @@ import {
   checkHipTops,
   handOver,
   handOverHipTops,
+  type MeasuredLegs,
 } from '../gallery/hipTops';
 import { newlyLoose } from '../gallery/loosePieces';
 import { moveShells } from '../gallery/moveShells';
@@ -702,6 +703,167 @@ describe('handing the hip tops to the legs', () => {
     const plan = cuts(4, 6);
     expect(() => checkHipTops(body, body, plan, 'test studio')).toThrow(
       /test studio: too many vertices/,
+    );
+  });
+
+  /** A pelvis cast in one piece with both legs, drawn in x and z and two
+   * units deep: two columns up to the waist at x 3 to 5, and a bridge between
+   * them. */
+  function pelvisAndLegs(): V[][] {
+    const heights = [0, 5, 8, 10];
+    const quads: [number, number, number, number][] = [];
+    for (const { sign } of BODY_SIDES) {
+      for (const [k, z] of heights.slice(1).entries())
+        quads.push([...mirrored(sign, [3, 5]), heights[k], z]);
+      quads.push([...mirrored(sign, [2, 3]), 5, 8]);
+    }
+    quads.push([-2, 2, 5, 8]);
+    const around = ([x0, x1, z0, z1]: (typeof quads)[number]) =>
+      [
+        [x0, z0],
+        [x1, z0],
+        [x1, z1],
+        [x0, z1],
+      ] as const;
+    const side = (a: readonly number[], b: readonly number[]) =>
+      [String(a), String(b)].sort().join();
+    const sides = quads.flatMap((q) => {
+      const c = around(q);
+      return c.map((a, i) => side(a, c[(i + 1) % 4]));
+    });
+    return quads.flatMap((quad) => {
+      const c = around(quad);
+      const at = (i: number, y: number): V => [c[i][0], y, c[i][1]];
+      const flat = [
+        [at(0, -1), at(1, -1), at(2, -1)],
+        [at(0, -1), at(2, -1), at(3, -1)],
+        [at(0, 1), at(2, 1), at(1, 1)],
+        [at(0, 1), at(3, 1), at(2, 1)],
+      ];
+      // A side shared by two quads lies inside the casting.
+      const walls = c.flatMap((a, i) => {
+        const j = (i + 1) % 4;
+        return sides.filter((k) => k === side(a, c[j])).length > 1
+          ? []
+          : [
+              [at(i, -1), at(i, 1), at(j, 1)],
+              [at(i, -1), at(j, 1), at(j, -1)],
+            ];
+      });
+      return [...flat, ...walls];
+    });
+  }
+
+  /** Takes what lies below `z` outboard of x 2 on one side. */
+  const knife = (section: S, sign: number, z: number): ISectionCut => {
+    const [near, far] = mirrored(sign, [2, 20]);
+    return {
+      section,
+      group: G.Lower,
+      mode: Mode.CLIP_AND_CAP,
+      clipBounds: true,
+      plane: { point: [0, 0, z], normal: [0, 0, -1] },
+      bounds: { lo: [near, -5, -1], hi: [far, 5, 15] },
+    };
+  };
+  const [left, right] = BODY_SIDES;
+  const walls = plan.filter((c) => c.group === G.Upper);
+  const legs = (z: number) => [
+    ...walls,
+    knife(left.thigh, -1, z),
+    knife(right.thigh, 1, z),
+  ];
+  // It reaches down over the bridge and into the tops, so a leg cut that severs
+  // a casting does not also leave it loose: only the hip rules can refuse it.
+  const chest = box([-8, 8], [-2, 2], [7.9, 20]);
+  /** Hand over onto the one-piece casting and ship these cuts. */
+  const shipped =
+    (cuts: readonly ISectionCut[], measured?: MeasuredLegs) => () =>
+      handOver(
+        [
+          surface(G.Lower, pelvisAndLegs()),
+          surface(G.Upper, top(-1), top(1), chest),
+        ],
+        legs(4),
+        'test studio',
+        () => cuts,
+        measured,
+      );
+
+  /** The legs that each loss leaves under these cuts, as the refusals name
+   * them. */
+  function measure(cuts: readonly ISectionCut[]): MeasuredLegs {
+    const found = { left: '', right: '', both: '' };
+    for (;;)
+      try {
+        shipped(cuts, found)();
+        return found;
+      } catch (error) {
+        const [, leg, other, legs] =
+          /(left|right)-thigh(\+right-thigh)?: not the measured legs, but (\w+)/.exec(
+            String(error),
+          ) ?? [];
+        const loss = other ? 'both' : leg;
+        if (
+          (loss !== 'left' && loss !== 'right' && loss !== 'both') ||
+          found[loss]
+        )
+          throw error;
+        found[loss] = legs;
+      }
+  }
+  const unmeasured = (loss: string) =>
+    new RegExp(`${loss}: not the measured legs, but \\w{64}$`);
+
+  it('refuses to cut a leg off a pelvis cast in one with both legs', () => {
+    expect(shipped(legs(4))).toThrow(
+      /test studio centre: losing left-thigh cuts a hip top or its casting$/,
+    );
+  });
+
+  it('lets a leg be cut off such a pelvis as it was measured', () => {
+    const measured = measure(legs(4));
+    expect(new Set(Object.values(measured)).size).toBe(3);
+    expect(shipped(legs(4), measured)).not.toThrow();
+  });
+
+  it('refuses a leg cut off such a pelvis that differs from the measured one', () => {
+    const measured = measure(legs(4));
+    expect(shipped(legs(4.001), measured)).toThrow(unmeasured('left-thigh'));
+    // A bore up the right leg, under a surface that stays whole.
+    const bore: ISectionCut = {
+      ...knife(right.thigh, 1, 9.75),
+      bounds: { lo: [3.125, -0.875, -1], hi: [4.875, 0.875, 15] },
+    };
+    expect(shipped([...legs(4), bore], measured)).toThrow(
+      unmeasured('right-thigh'),
+    );
+  });
+
+  it('refuses the legs that were measured for another leg loss', () => {
+    const measured = measure(legs(4));
+    const [one, two] = legs(4).slice(-2);
+    const swapped = [
+      ...walls,
+      { ...one, section: right.thigh },
+      { ...two, section: left.thigh },
+    ];
+    // Losing the left leg takes both, takes the right one, or takes nothing.
+    for (const cuts of [
+      [...legs(4), { ...two, section: left.thigh }],
+      swapped,
+      [...walls, two],
+    ])
+      expect(shipped(cuts, measured)).toThrow(unmeasured('left-thigh'));
+  });
+
+  it.each([
+    ['arm', right.arm],
+    ['torso', right.torso],
+  ])('refuses an %s loss that cuts off the measured leg', (_, section) => {
+    const measured = measure(legs(4));
+    expect(shipped([...legs(4), knife(section, 1, 4)], measured)).toThrow(
+      new RegExp(`losing ${section} cuts a hip top or its casting`),
     );
   });
 
