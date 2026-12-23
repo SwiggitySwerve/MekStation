@@ -80,5 +80,3 @@ export function SPATooltip({
     </span>
   );
 }
-
-export default SPATooltip;

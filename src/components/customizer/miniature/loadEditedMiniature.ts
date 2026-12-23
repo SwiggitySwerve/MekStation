@@ -7,7 +7,6 @@
 import type React from 'react';
 
 import type { IEditedMiniatureProps } from '@/components/gameplay/miniatureWorkshop/loadout/types';
-export type { IEditedMiniatureProps } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 
 export function loadEditedMiniature(): Promise<{
   default: React.ComponentType<IEditedMiniatureProps>;

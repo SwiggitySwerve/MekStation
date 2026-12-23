@@ -112,7 +112,7 @@ async function verifyPrimaryVaultPassword(
 }
 
 /** Fixed route-wide window; one instance per guarded route. */
-export class AttemptWindow {
+class AttemptWindow {
   private startMs: number | null = null;
   private count = 0;
   constructor(private readonly max: number) {}

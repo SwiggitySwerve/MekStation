@@ -40,7 +40,7 @@ import type {
 } from '../dayPipeline';
 import type { ICampaignWithBattleState } from './postBattleProcessor';
 
-import { DayPhase, getDayPipeline } from '../dayPipeline';
+import { DayPhase } from '../dayPipeline';
 import { computeSalvage, summarizeAllocation } from '../salvage/salvageEngine';
 
 // =============================================================================
@@ -381,11 +381,3 @@ export const salvageProcessor: IDayProcessor = {
     return { events, campaign: working };
   },
 };
-
-/**
- * Register the salvage processor with the day pipeline. Used by
- * `processorRegistration.ts`.
- */
-export function registerSalvageProcessor(): void {
-  getDayPipeline().register(salvageProcessor);
-}

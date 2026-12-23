@@ -165,5 +165,3 @@ export function RepairPreviewPanel({
     </Card>
   );
 }
-
-export default RepairPreviewPanel;

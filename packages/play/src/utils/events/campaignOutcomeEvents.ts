@@ -6,9 +6,6 @@ export const CampaignOutcomeEventTypes = {
   PendingOutcomeAdded: 'PendingOutcomeAdded',
 } as const;
 
-export type CampaignOutcomeEventType =
-  (typeof CampaignOutcomeEventTypes)[keyof typeof CampaignOutcomeEventTypes];
-
 export interface IPendingOutcomeAddedPayload {
   readonly campaignId: string;
   readonly matchId: string;

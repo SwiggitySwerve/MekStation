@@ -22,7 +22,6 @@ import {
 
 import { getEquipmentLoader } from '../EquipmentLoaderService';
 import { getEquipmentLookupService } from '../EquipmentLookupService';
-import { EquipmentNameMapper } from '../EquipmentNameMapper';
 import { getEquipmentRegistry } from '../EquipmentRegistry';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () => ({
@@ -55,7 +54,6 @@ const cases = [
 ];
 const loader = getEquipmentLoader();
 const registry = getEquipmentRegistry();
-const mapper = new EquipmentNameMapper();
 const conversion = new EquipmentNameResolver();
 const weapons = buildWeaponLookupFromCatalogFiles(WEAPON_CATALOG_FILES);
 const ammo = buildAmmoLookupFromCatalogFiles(AMMUNITION_CATALOG_FILES);
@@ -75,7 +73,6 @@ it.each(cases)('%s retains its Java identity (%s)', (name, target) => {
   expect(normalizeEquipmentId(name)).toBe(target);
   expect(registry.lookup(name).equipment?.id).toBe(target);
   for (const tech of [undefined, TechBase.INNER_SPHERE, TechBase.CLAN]) {
-    expect(mapper.mapName(name, tech).equipmentId).toBe(target);
     expect(conversion.resolve(name, name, tech).equipmentId).toBe(target);
   }
   for (const mode of Object.values(TechBaseMode)) {
@@ -113,26 +110,3 @@ it.each(['NovaCEWS:OMNI', 'ISERFlamer:OMNI', 'CLERFlamer:OMNI'])(
     );
   },
 );
-
-it('preserves an explicitly registered custom mapping', () => {
-  const custom = new EquipmentNameMapper();
-  custom.addMapping('ISERFlamer', 'custom-er-flamer');
-  expect(custom.mapName('ISERFlamer').equipmentId).toBe('custom-er-flamer');
-});
-
-it('preserves custom mappings loaded from a file', async () => {
-  const saved = global.fetch;
-  global.fetch = jest.fn().mockResolvedValue({
-    ok: true,
-    json: async () => ({ 'IS Machine Gun Ammo': 'custom-ammo' }),
-  });
-  try {
-    const custom = new EquipmentNameMapper();
-    expect(await custom.loadMappings('/custom-aliases.json')).toBe(1);
-    expect(custom.mapName('IS Machine Gun Ammo').equipmentId).toBe(
-      'custom-ammo',
-    );
-  } finally {
-    global.fetch = saved;
-  }
-});

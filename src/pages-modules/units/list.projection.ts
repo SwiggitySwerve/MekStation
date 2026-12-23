@@ -68,7 +68,7 @@ export function customUnitDesignCacheKey(unit: UnitEntry): string {
  * Project verified base BV for a custom unit list row.
  * Never fabricates `0` on missing, loading, or incomplete designs.
  */
-export function projectCustomUnitListBV(
+function projectCustomUnitListBV(
   design: unknown,
   loading: boolean,
 ): CustomUnitListBV {
@@ -97,7 +97,7 @@ export function projectCustomUnitListBV(
  * Project a concise movement summary when the full design provides finite MP
  * facts; returns `null` when movement data is absent rather than `0/0/0`.
  */
-export function projectCustomUnitListMovement(design: unknown): string | null {
+function projectCustomUnitListMovement(design: unknown): string | null {
   const record = asDict(design);
   if (!record) return null;
 

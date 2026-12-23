@@ -63,8 +63,6 @@ export {
   resolveEffectiveSpecializationMask,
   syncMountedInstallationsAntiMek,
   syncMountedInstallationsArmorKit,
-  type DeclaredInfantryMotion,
-  type EffectiveInfantryMotionResolution,
 } from './infantryMotionFacts';
 
 export interface EffectiveInfantryFacts {

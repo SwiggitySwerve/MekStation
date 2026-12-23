@@ -17,7 +17,7 @@ import { SHEET_NUMBER, SHEET_TONE } from './RecordSheetPanels.styles';
  * `HEAT_THRESHOLDS` so they stay in sync with the combat engine's
  * canonical table rather than drifting into a local literal.
  */
-export const HEAT_TICK_THRESHOLDS: ReadonlyArray<{
+const HEAT_TICK_THRESHOLDS: ReadonlyArray<{
   readonly value: number;
   readonly label: string;
   readonly modifier: string;

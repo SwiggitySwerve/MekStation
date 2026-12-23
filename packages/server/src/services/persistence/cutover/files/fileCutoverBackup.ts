@@ -58,7 +58,7 @@ export type RestoreResult = FileCutoverResult<
   IFileCopyOutcome & { readonly inventory: IFileInventory }
 >;
 
-export function serializeReceipt(receipt: IFileBackupReceipt): Uint8Array {
+function serializeReceipt(receipt: IFileBackupReceipt): Uint8Array {
   return new TextEncoder().encode(`${JSON.stringify(receipt, null, 2)}\n`);
 }
 

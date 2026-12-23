@@ -98,11 +98,3 @@ export function UnitStoreProvider({
     </UnitStoreContext.Provider>
   );
 }
-
-/**
- * Hook to check if we're inside a UnitStoreProvider with a valid store
- */
-export function useHasUnitStore(): boolean {
-  const store = React.useContext(UnitStoreContext);
-  return store !== null;
-}

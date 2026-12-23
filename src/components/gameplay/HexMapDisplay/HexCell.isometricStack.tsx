@@ -62,22 +62,6 @@ export function getIsometricElevationStackMetrics({
   };
 }
 
-export function getIsometricElevationLayerCount({
-  isIsometricTile,
-  elevation,
-  terrainFeatures = [],
-}: {
-  readonly isIsometricTile: boolean;
-  readonly elevation: number;
-  readonly terrainFeatures?: readonly ITerrainFeature[];
-}): number {
-  return getIsometricElevationStackMetrics({
-    isIsometricTile,
-    elevation,
-    terrainFeatures,
-  }).renderedLayerCount;
-}
-
 export function IsometricElevationStack({
   x,
   y,

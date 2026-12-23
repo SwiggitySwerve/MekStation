@@ -157,16 +157,14 @@ npm run storybook
 
 - **UI Components**: Button, Card, Badge, Input, StatDisplay, etc.
 - **Common Components**: ControlledInput, ErrorBoundary, Pagination
-- **Armor Components**: ArmorLocation with interactive controls
-- **Gameplay Components**: AmmoCounter, HeatTracker, ArmorPip
-- **Shared Components**: Toast notifications, ActionSheet
+- **Shared Components**: Toast notifications
 - **Design System Docs**: Colors, Typography, Spacing reference
 
 ## Development URLs
 
 - `/` - Home page
 - `/compendium` - Unit browser
-- `/equipment` - Equipment database
+- `/compendium/equipment` - Equipment database
 
 ## Understanding the Codebase
 

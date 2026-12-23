@@ -17,13 +17,13 @@ import {
 import { getInfantryKitDivisor } from './infantryBVAdapter';
 import { infantryBVArmorFlags } from './infantryBVFactors';
 
-export const SPEC_COMBAT_ENGINEERS = 63;
-export const SPEC_BRIDGE_ENGINEERS = 1;
-export const SPEC_MARINES = 64;
-export const SPEC_MOUNTAIN_TROOPS = 128;
-export const SPEC_PARATROOPS = 512;
+const SPEC_COMBAT_ENGINEERS = 63;
+const SPEC_BRIDGE_ENGINEERS = 1;
+const SPEC_MARINES = 64;
+const SPEC_MOUNTAIN_TROOPS = 128;
+const SPEC_PARATROOPS = 512;
 export const SPEC_TAG_TROOPS = 1024;
-export const SPEC_XCT = 2048;
+const SPEC_XCT = 2048;
 export const SPEC_SCUBA = 4096;
 
 export const EDITOR_ARMOR_KIT_TO_MEGAMEK: Readonly<

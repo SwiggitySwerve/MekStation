@@ -215,5 +215,3 @@ export function ContractMarketPanel({
     </div>
   );
 }
-
-export default ContractMarketPanel;

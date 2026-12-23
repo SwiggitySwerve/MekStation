@@ -170,24 +170,6 @@ export const RESPONSIVE_SLOT_PROFILES: Record<
 };
 
 /**
- * Default input mode per breakpoint.
- *
- * Fingerprint heuristics (touch events, hover capability) in `useTacticalViewport`
- * may override these defaults at runtime.
- */
-export const DEFAULT_INPUT_MODE_PER_BREAKPOINT: Record<
-  TacticalBreakpoint,
-  InputMode
-> = {
-  phone: 'touch',
-  tablet: 'touch',
-  laptop: 'mouse',
-  desktop: 'mouse',
-  ultrawide: 'mouse',
-  'constrained-height': 'mouse',
-};
-
-/**
  * Default panel density per breakpoint.
  *
  * User preference (from `useTacticalSettingsStore`) takes precedence; these

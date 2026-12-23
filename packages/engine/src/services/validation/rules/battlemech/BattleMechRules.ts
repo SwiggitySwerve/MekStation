@@ -346,5 +346,3 @@ export const BATTLEMECH_RULES: readonly IUnitValidationRuleDefinition[] = [
   BattleMechAmmoTechLevel,
   BattleMechArmorLimits,
 ];
-
-export { BattleMechArmorLimits };

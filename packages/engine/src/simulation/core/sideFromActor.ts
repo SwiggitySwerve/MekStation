@@ -13,7 +13,7 @@
  * `player-` / `opponent-` prefix (e.g., test fixtures with synthetic ids).
  *
  * Extracted to a dedicated module so consumers in
- * `packages/engine/src/simulation/core/` (e.g., `EventLogQuery`) can reuse the lookup
+ * `packages/engine/src/simulation/core/` can reuse the lookup
  * without importing the heavier `MetricsCollector` module — keeps the
  * core directory free of metrics-layer dependencies and sidesteps any
  * future circular-import risk between query / metrics surfaces.

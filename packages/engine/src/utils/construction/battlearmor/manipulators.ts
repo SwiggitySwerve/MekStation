@@ -75,7 +75,7 @@ export function manipulatorMassKg(
  * Heavy weapons (weaponWeight === 'heavy') require a manipulator that
  * has allowsHeavyWeapon === true (Battle Claw or Heavy Claw).
  */
-export function validateWeaponManipulatorCompatibility(
+function validateWeaponManipulatorCompatibility(
   weapon: IBAWeaponMount,
   leftManipulator: BAManipulator,
   rightManipulator: BAManipulator,
@@ -330,9 +330,7 @@ export function manipulatorTypeToInternalName(
  * (`BattleArmor.java:112-120`, pin `48fcb2f64a1b3f2d575707ce5653dad64927b587`),
  * emitting `null` for `NONE` (never legacy `"None"`) and refusing unknown types.
  */
-export function manipulatorTypeToContractName(
-  type: ManipulatorType,
-): string | null {
+function manipulatorTypeToContractName(type: ManipulatorType): string | null {
   if (type === ManipulatorType.NONE) return null;
   if (type === ManipulatorType.CARGO_LIFTER) return 'BACargoLifter';
   const internal = FIXED_MANIPULATOR_INTERNAL_NAMES[type];

@@ -35,16 +35,7 @@ import {
   type IStarmapTravelRules,
 } from './starmapTravelRules';
 
-export type {
-  IStarmapRouteLeg,
-  StarmapRouteLegStatus,
-} from './starmapTravelRoute';
-export type {
-  IStarmapDeadlineWarning,
-  IStarmapProgressSummary,
-  IStarmapTravelPreview,
-  StarmapTravelPreviewStatus,
-} from './starmapTravelTypes';
+export type { IStarmapTravelPreview } from './starmapTravelTypes';
 
 export interface IBuildStarmapTravelPreviewOptions {
   readonly rules?: IStarmapTravelRules;

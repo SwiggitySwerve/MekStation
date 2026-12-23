@@ -33,7 +33,7 @@ function quote(name: string, columns: readonly string[]): string {
     : `"${name.replace(/"/g, '""')}"`;
 }
 
-export function readKeyedRows(
+function readKeyedRows(
   db: Database.Database,
   table: ISqliteTableInventory | undefined,
 ): Map<string, ITableRow> {

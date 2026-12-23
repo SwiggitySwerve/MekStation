@@ -1,5 +1,5 @@
 /**
- * Focused tonnage-precision tests for CalculationService and ValidationService.
+ * Focused tonnage-precision tests for CalculationService.
  *
  * Local contract: MekStation applies 0.01 t (10 kg) precision at construction
  * decision and presentation boundaries while preserving raw additive component
@@ -20,7 +20,6 @@ import { TechBase } from '@/types/enums/TechBase';
 import { CalculationService } from '../CalculationService';
 import { calculateEditableComponentWeight } from '../CalculationService.calculations';
 import { IEditableMech } from '../editableMech.types';
-import { ValidationService } from '../ValidationService';
 
 let armorWeightOverride: number | undefined;
 let heatSinkWeightOverride: number | undefined;
@@ -92,7 +91,6 @@ function createMech(overrides: Partial<IEditableMech> = {}): IEditableMech {
 
 describe('Construction services hundredths-of-a-ton precision', () => {
   const calculationService = new CalculationService();
-  const validationService = new ValidationService();
 
   afterEach(() => {
     armorWeightOverride = undefined;
@@ -105,41 +103,20 @@ describe('Construction services hundredths-of-a-ton precision', () => {
     const mech = createMech();
 
     expect(calculateEditableComponentWeight(mech)).toBeGreaterThan(50);
-    expect(validationService.validateWeight(mech)).toEqual([]);
 
     const totals = calculationService.calculateTotals(mech);
     expect(totals.totalWeight).toBe(50);
     expect(totals.remainingWeight).toBe(0);
   });
 
-  it('rejects a real +0.01 t overage and displays 0.01 tons instead of 0.0 tons', () => {
+  it('reports a real +0.01 t overage', () => {
     // 18.5 + 31.51 = 50.01
     armorWeightOverride = 31.51;
     const mech = createMech();
 
-    const errors = validationService.validateWeight(mech);
-    expect(errors).toHaveLength(1);
-    expect(errors[0].code).toBe('OVERWEIGHT');
-    expect(errors[0].message).toBe('Mech exceeds maximum tonnage by 0.01 tons');
-    expect(errors[0].details).toEqual({ totalWeight: 50.01, maxWeight: 50 });
-
     const totals = calculationService.calculateTotals(mech);
     expect(totals.totalWeight).toBe(50.01);
     expect(totals.remainingWeight).toBe(-0.01);
-  });
-
-  it('preserves one decimal place for whole-ton and half-ton diagnostic overages', () => {
-    const mech = createMech();
-
-    armorWeightOverride = 32.5; // 18.5 + 32.5 = 51.0 -> +1.0 tons
-    expect(validationService.validateWeight(mech)[0].message).toBe(
-      'Mech exceeds maximum tonnage by 1.0 tons',
-    );
-
-    armorWeightOverride = 32; // 18.5 + 32.0 = 50.5 -> +0.5 tons
-    expect(validationService.validateWeight(mech)[0].message).toBe(
-      'Mech exceeds maximum tonnage by 0.5 tons',
-    );
   });
 
   it('sums raw component contributions before rounding rather than quantizing each part', () => {
@@ -149,10 +126,6 @@ describe('Construction services hundredths-of-a-ton precision', () => {
     const mech = createMech();
 
     expect(calculateEditableComponentWeight(mech)).toBeCloseTo(50.008, 12);
-
-    const errors = validationService.validateWeight(mech);
-    expect(errors).toHaveLength(1);
-    expect(errors[0].message).toBe('Mech exceeds maximum tonnage by 0.01 tons');
 
     const totals = calculationService.calculateTotals(mech);
     expect(totals.totalWeight).toBe(50.01);
@@ -165,12 +138,6 @@ describe('Construction services hundredths-of-a-ton precision', () => {
       armorWeightOverride = badWeight;
       const mech = createMech();
 
-      const errors = validationService.validateWeight(mech);
-      expect(errors).toHaveLength(1);
-      expect(errors[0].code).toBe('OVERWEIGHT');
-      expect(errors[0].message).toContain('—');
-      expect(errors[0].message).not.toMatch(/NaN|Infinity/);
-
       const totals = calculationService.calculateTotals(mech);
       expect(Number.isNaN(totals.totalWeight)).toBe(true);
       expect(Number.isNaN(totals.remainingWeight)).toBe(true);
@@ -181,12 +148,6 @@ describe('Construction services hundredths-of-a-ton precision', () => {
     'fails closed on unavailable mech tonnage (%s) without forging zero',
     (badTonnage) => {
       const mech = createMech({ tonnage: badTonnage });
-
-      const errors = validationService.validateWeight(mech);
-      expect(errors).toHaveLength(1);
-      expect(errors[0].code).toBe('OVERWEIGHT');
-      expect(errors[0].message).toContain('—');
-      expect(errors[0].message).not.toMatch(/NaN|Infinity/);
 
       const totals = calculationService.calculateTotals(mech);
       expect(Number.isNaN(totals.remainingWeight)).toBe(true);

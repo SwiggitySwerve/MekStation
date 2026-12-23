@@ -30,7 +30,7 @@ import { resolveAerospaceSourceArmor } from '@/utils/construction/aerospace/sour
 import { getSupportArmorBarRating } from '@/utils/construction/vehicle/armor';
 
 /** Single-owner patchwork check shared across aerospace armor actions. */
-export function isPatchworkAerospaceArmor(
+function isPatchworkAerospaceArmor(
   state: Pick<AerospaceStore, 'armorType' | 'armorTypeByArc'>,
 ): boolean {
   return isFwsArmorStatePatchwork(state);
@@ -41,7 +41,7 @@ export function isPatchworkAerospaceArmor(
  * (`projectAerospaceEditorMassDocument` -> `resolveAerospaceSourceArmor`,
  * `TestAero.java:1105-1107`, `TestEntity.java:600-616`, `ASStructureTab.java:751-753`).
  */
-export function resolvePatchworkAerospaceArmorTonnage(
+function resolvePatchworkAerospaceArmorTonnage(
   state: AerospaceStore,
   armorAllocation: IAerospaceArmorAllocation,
 ): number | undefined {
@@ -61,7 +61,7 @@ export function resolvePatchworkAerospaceArmorTonnage(
  * Resolve uniform fighter/FWS maximum useful armor tonnage after an armor type
  * change (`ASStructureTab.java:481-484`, `SVArmorTab.java:141-144`).
  */
-export function resolveUniformAerospaceMaxArmorTonnage(
+function resolveUniformAerospaceMaxArmorTonnage(
   state: AerospaceStore,
 ): number | undefined {
   if (isPatchworkAerospaceArmor(state)) return undefined;

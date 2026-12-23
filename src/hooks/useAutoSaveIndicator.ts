@@ -9,7 +9,6 @@ import {
 import { subscribeToStorageWriteReceipts } from '@/stores/utils/clientSafeStorage';
 
 export { getCustomizerDraftStorageKey } from '@/services/persistence/customizerDraftKeys';
-export type { CustomizerDraftTarget as AutoSaveIndicatorTarget } from '@/services/persistence/customizerDraftKeys';
 
 /**
  * Reports failed browser-draft writes for the active customizer unit.

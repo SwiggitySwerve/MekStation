@@ -76,7 +76,7 @@ export type EquipmentColumns = {
   lng: number;
 };
 
-export function renderEquipmentColumnHeaders(
+function renderEquipmentColumnHeaders(
   cols: EquipmentColumns,
   hdrY: number,
 ): string {
@@ -90,7 +90,7 @@ export function renderEquipmentColumnHeaders(
   <text x="${cols.lng}" y="${hdrY}" font-family="${FONT}" font-size="6" font-weight="bold" fill="#000">Lng</text>`;
 }
 
-export function renderEquipmentRows(
+function renderEquipmentRows(
   equipment: readonly IRecordSheetEquipment[],
   cols: EquipmentColumns,
   hdrY: number,

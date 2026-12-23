@@ -281,5 +281,3 @@ export function TimelineDatePicker({
     </div>
   );
 }
-
-export default TimelineDatePicker;

@@ -64,10 +64,8 @@ import {
   type ViewBox,
 } from './useMapInteraction.camera';
 import {
-  CENTER_EASE_MS,
   COMPACT_ZOOM_MAX,
   FOCUS_BUMP_ZOOM,
-  FOCUS_MIN_ZOOM,
   ZOOM_MAX,
   ZOOM_MIN,
 } from './useMapInteraction.constants';
@@ -92,17 +90,7 @@ import {
   type IMapLayerInteractionState,
 } from './useMapLayerState';
 
-export { CENTER_EASE_MS, FOCUS_BUMP_ZOOM, FOCUS_MIN_ZOOM, ZOOM_MAX, ZOOM_MIN };
-export type {
-  ITouchEventLike,
-  ITouchPointLike,
-  IWheelEventLike,
-} from './useMapInteraction.events';
-
-export {
-  worldToScreen,
-  type CameraState as ICameraState,
-} from './useMapInteraction.camera';
+export { FOCUS_BUMP_ZOOM, ZOOM_MAX, ZOOM_MIN };
 
 export interface MapInteractionState
   extends IMapLayerInteractionState, MapInteractionHandlers {

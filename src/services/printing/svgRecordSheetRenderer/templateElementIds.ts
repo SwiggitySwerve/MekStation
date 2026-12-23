@@ -31,7 +31,7 @@
  * These mirror the mech `ELEMENT_IDS` header block (see `constants.ts`)
  * and the corresponding `IdConstants` fields.
  */
-export const SHARED_TEMPLATE_IDS = {
+const SHARED_TEMPLATE_IDS = {
   /** IdConstants.TYPE — chassis + model line. */
   type: 'type',
   /** IdConstants.TONNAGE — unit tonnage. */
@@ -493,19 +493,3 @@ export const BATTLEARMOR_TEMPLATE_IDS = {
  * `battle_armor_squad` template; a squad fields 4–6 troopers.
  */
 export const BATTLEARMOR_MAX_TROOPERS = 6;
-
-/** Vehicle / VTOL template element ID type. */
-export type VehicleTemplateId =
-  (typeof VEHICLE_TEMPLATE_IDS)[keyof typeof VEHICLE_TEMPLATE_IDS];
-/** Aerospace / conventional-fighter template element ID type. */
-export type AerospaceTemplateId =
-  (typeof AEROSPACE_TEMPLATE_IDS)[keyof typeof AEROSPACE_TEMPLATE_IDS];
-/** ProtoMech template element ID type. */
-export type ProtoMechTemplateId =
-  (typeof PROTOMECH_TEMPLATE_IDS)[keyof typeof PROTOMECH_TEMPLATE_IDS];
-/** Conventional Infantry template element ID type. */
-export type InfantryTemplateId =
-  (typeof INFANTRY_TEMPLATE_IDS)[keyof typeof INFANTRY_TEMPLATE_IDS];
-/** Battle Armor template element ID type. */
-export type BattleArmorTemplateId =
-  (typeof BATTLEARMOR_TEMPLATE_IDS)[keyof typeof BATTLEARMOR_TEMPLATE_IDS];

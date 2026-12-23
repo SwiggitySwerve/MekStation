@@ -32,8 +32,6 @@ import { createFluffSlice } from './useUnitFluffStore';
 import { createStructureSlice } from './useUnitStructureStore';
 import { createTechBaseSlice } from './useUnitTechBaseStore';
 
-export type { UnitStore } from '@/stores/unitState';
-
 function pickPersistedUnitState(state: UnitStore): UnitState {
   return {
     ...getEditableUnitSnapshot(state),

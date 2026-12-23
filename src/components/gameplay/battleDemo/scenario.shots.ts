@@ -24,7 +24,6 @@ import {
 } from './scenario.cast';
 import { fail, sum, type IShotScript } from './scenario.script';
 import { DemoImpact, type IDemoShot, type IDemoStep } from './types';
-export type { IShotScript } from './scenario.script';
 
 /** Missiles per damage group for the racks this lesson fires. Each group
  * rolls its own hit location (MegaMek 48fcb2f64 MissileWeaponHandler.java:1019-1046

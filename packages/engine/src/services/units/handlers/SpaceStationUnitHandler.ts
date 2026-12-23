@@ -49,7 +49,6 @@ import {
 // `./SpaceStationUnitHandler.types` to break the orchestrator <->
 // leaf circular import.
 export { SpaceStationType };
-export type { ISpaceStation };
 
 // ============================================================================
 // Space Station Unit Handler

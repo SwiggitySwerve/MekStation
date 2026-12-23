@@ -207,5 +207,3 @@ export function CombatPlanningPanel({
 
   return null;
 }
-
-export default CombatPlanningPanel;

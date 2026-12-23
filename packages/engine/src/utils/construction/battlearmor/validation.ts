@@ -19,15 +19,7 @@ import { isArmLocation, isLegLocation } from './chassis';
 import { validateAllManipulatorCompatibility } from './manipulators';
 import { computeTrooperMass, validateTrooperMass } from './mass';
 import { validateMovement } from './movement';
-import {
-  getBattleArmorMountSlotCapacities,
-  validateBattleArmorSourceCriticals,
-  validateBattleArmorUnitCriticals,
-  type BattleArmorCriticalIssue,
-  type BattleArmorCriticalRuleCode,
-  type BattleArmorLocationCapacities,
-  type BattleArmorSourceCriticalResult,
-} from './sourceCritical';
+import { validateBattleArmorUnitCriticals } from './sourceCritical';
 import {
   battleArmorIntroductionErrors,
   type BattleArmorIntroUnit,
@@ -38,18 +30,6 @@ import {
   validateAllHeavyWeaponClasses,
 } from './weaponGates';
 import { getBattleArmorMaxArmorPoints } from './weightClass';
-
-export {
-  battleArmorIntroductionErrors,
-  getBattleArmorMountSlotCapacities,
-  validateBattleArmorSourceCriticals,
-  validateBattleArmorUnitCriticals,
-  type BattleArmorCriticalIssue,
-  type BattleArmorCriticalRuleCode,
-  type BattleArmorIntroUnit,
-  type BattleArmorLocationCapacities,
-  type BattleArmorSourceCriticalResult,
-};
 
 // ============================================================================
 // Result types

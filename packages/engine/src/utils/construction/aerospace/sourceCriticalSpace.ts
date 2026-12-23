@@ -30,7 +30,7 @@ import {
 export type TestAeroFiringArc = 'Nose' | 'Left Wing' | 'Right Wing' | 'Aft';
 
 /** Exact `Aero.java:86-89` firing arc order (`LOC_NOSE=0 .. LOC_AFT=3`). */
-export const TEST_AERO_FIRING_ARCS: readonly TestAeroFiringArc[] = [
+const TEST_AERO_FIRING_ARCS: readonly TestAeroFiringArc[] = [
   'Nose',
   'Left Wing',
   'Right Wing',

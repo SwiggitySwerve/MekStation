@@ -102,5 +102,3 @@ export function ProtoMechMainGunTab({
     </div>
   );
 }
-
-export default ProtoMechMainGunTab;

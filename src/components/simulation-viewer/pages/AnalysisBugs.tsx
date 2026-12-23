@@ -207,5 +207,3 @@ export const AnalysisBugs: React.FC<IAnalysisBugsProps> = ({
     </main>
   );
 };
-
-export default AnalysisBugs;

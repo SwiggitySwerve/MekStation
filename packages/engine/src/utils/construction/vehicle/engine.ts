@@ -36,7 +36,7 @@ import supportSizeClass from './supportSizeClass.json';
 import suspensionTable from './suspension.json';
 
 // Maximum engine rating for combat vehicles (TechManual rule)
-export const VEHICLE_MAX_ENGINE_RATING = 400;
+const VEHICLE_MAX_ENGINE_RATING = 400;
 
 /**
  * Non-fusion engines for engine classification and motion restrictions; the

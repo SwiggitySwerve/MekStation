@@ -209,7 +209,7 @@ export function getVariantStyle(
 /**
  * Status color mappings for legend
  */
-export const LEGEND_COLORS = {
+const LEGEND_COLORS = {
   healthy: ARMOR_STATUS.HEALTHY.color,
   moderate: ARMOR_STATUS.MODERATE.color,
   low: ARMOR_STATUS.LOW.color,

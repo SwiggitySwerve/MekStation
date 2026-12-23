@@ -179,16 +179,12 @@ export function buildGmTimeCascadeProjectedEffect(
   };
 }
 
-export function campaignRef(campaignId: string): string {
+function campaignRef(campaignId: string): string {
   return `campaign:${campaignId}`;
 }
 
 export function campaignFieldRef(campaignId: string, field: string): string {
   return `campaign:${campaignId}:${field}`;
-}
-
-export function externalRef(campaignId: string, ref: string): string {
-  return ref.startsWith('campaign:') ? ref : `campaign:${campaignId}:${ref}`;
 }
 
 function projectDays(

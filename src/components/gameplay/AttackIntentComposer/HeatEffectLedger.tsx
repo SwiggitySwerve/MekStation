@@ -155,5 +155,3 @@ export function HeatEffectLedger({
     </div>
   );
 }
-
-export default HeatEffectLedger;

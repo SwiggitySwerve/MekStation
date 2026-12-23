@@ -50,7 +50,7 @@ const OUTCOME_TONE = {
   draw: 'text-text-theme-secondary',
 } as const;
 
-export const BATTLE_RULES_TITLE = 'Rules used in this battle';
+const BATTLE_RULES_TITLE = 'Rules used in this battle';
 
 /**
  * The battle can end while the page is scrolled down to the orders, so the

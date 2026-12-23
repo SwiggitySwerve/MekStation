@@ -86,9 +86,7 @@ export const TERRAIN_ART_BASE_FILLS: Readonly<
  * performance; this URL exists to satisfy the spec contract and as a
  * fallback loader.
  */
-export const TERRAIN_VISUAL_ASSET_URLS: Readonly<
-  Record<TerrainVisualKey, string>
-> = {
+const TERRAIN_VISUAL_ASSET_URLS: Readonly<Record<TerrainVisualKey, string>> = {
   clear: '/sprites/terrain/clear.svg',
   'light-woods': '/sprites/terrain/light-woods.svg',
   'heavy-woods': '/sprites/terrain/heavy-woods.svg',

@@ -22,23 +22,3 @@ export enum EquipmentType {
   /** Miscellaneous equipment (heat sinks, jump jets, MASC, etc.) */
   MISCELLANEOUS = 'Miscellaneous',
 }
-
-/**
- * Array of all EquipmentType values for iteration
- */
-export const ALL_EQUIPMENT_TYPES: readonly EquipmentType[] = Object.freeze([
-  EquipmentType.WEAPON,
-  EquipmentType.AMMUNITION,
-  EquipmentType.ELECTRONICS,
-  EquipmentType.MISCELLANEOUS,
-]);
-
-/**
- * Type guard to check if a value is a valid EquipmentType
- */
-export function isEquipmentType(value: unknown): value is EquipmentType {
-  return (
-    typeof value === 'string' &&
-    Object.values(EquipmentType).includes(value as EquipmentType)
-  );
-}

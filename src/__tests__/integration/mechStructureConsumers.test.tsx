@@ -12,16 +12,10 @@ import { createDefaultUnitState, type UnitState } from '@/stores/unitState';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 import { TechBase } from '@/types/enums/TechBase';
-import {
-  calculateInternalStructure,
-  calculateStructuralWeight as buildWeight,
-  validateConstruction,
-} from '@/utils/construction/constructionRules';
+import { calculateInternalStructure } from '@/utils/construction/constructionRules/components';
+import { calculateStructuralWeight as buildWeight } from '@/utils/construction/constructionRules/tonnage';
+import { validateConstruction } from '@/utils/construction/constructionRules/validation';
 import { calculateStructureWeight } from '@/utils/construction/structureCalculations';
-import {
-  calculateStructuralWeight as validationWeight,
-  getStructureWeight,
-} from '@/utils/validation/weightValidationUtils';
 
 // Spy on the real owning rule; consumers must retain its native result.
 jest.mock('@/utils/construction/structureCalculations', () => ({
@@ -274,12 +268,6 @@ test('a map-only props edit refreshes the editor-statistics memo', () => {
   expectContext(changed);
 });
 
-test('the public validation weight aggregate forwards context', () => {
-  const state = stateFor();
-  validationWeight(state);
-  expectContext(state);
-});
-
 test('legacy selections forward configuration without inventing donor metadata', () => {
   const state = { ...stateFor(), frankenStructure: undefined };
   renderHook(() => useUnitCalculations(50, state, 0, state.configuration));
@@ -307,12 +295,6 @@ test.each([
     ).toBe(expected);
   },
 );
-
-test('the public structure lookup forwards context', () => {
-  const state = stateFor();
-  getStructureWeight(50, state.internalStructureType, state);
-  expectContext(state);
-});
 
 test('the construction step forwards context and preserves the owner mass', () => {
   const state = stateFor();

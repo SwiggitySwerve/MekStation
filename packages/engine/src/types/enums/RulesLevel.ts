@@ -59,26 +59,6 @@ export function compareRulesLevels(a: RulesLevel, b: RulesLevel): number {
 }
 
 /**
- * Check if a rules level is at or below a maximum level
- */
-export function isWithinRulesLevel(
-  level: RulesLevel,
-  maxLevel: RulesLevel,
-): boolean {
-  return RULES_LEVEL_ORDER[level] <= RULES_LEVEL_ORDER[maxLevel];
-}
-
-/**
- * Get all rules levels up to and including the specified level
- */
-export function getRulesLevelsUpTo(maxLevel: RulesLevel): RulesLevel[] {
-  const maxOrder = RULES_LEVEL_ORDER[maxLevel];
-  return ALL_RULES_LEVELS.filter(
-    (level) => RULES_LEVEL_ORDER[level] <= maxOrder,
-  );
-}
-
-/**
  * Decode a stored rules level: the contract tag the unit index and saved
  * records carry ("STANDARD") or the enum value ("Standard"). Undefined when the
  * text is empty or names no level.

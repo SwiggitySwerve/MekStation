@@ -91,5 +91,3 @@ export function GlobalStyleProvider({
 
   return <>{children}</>;
 }
-
-export default GlobalStyleProvider;

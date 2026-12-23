@@ -80,9 +80,7 @@ export function getStatusDisplayName(status: PilotStatus): string {
  * @param unitData - Full unit card data
  * @returns Mech data for pilot-mech card display
  */
-export function extractMechData(
-  unitData: IUnitCardData,
-): IPilotMechCardMechData {
+function extractMechData(unitData: IUnitCardData): IPilotMechCardMechData {
   return {
     unitId: unitData.id,
     name: unitData.name,

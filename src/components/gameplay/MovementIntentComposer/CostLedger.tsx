@@ -280,5 +280,3 @@ export function CostLedger({
     </div>
   );
 }
-
-export default CostLedger;

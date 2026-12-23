@@ -73,17 +73,7 @@ import {
   recoverDistributedEnhancement,
   sizeListedDistributedEnhancement,
 } from './distributedEnhancementRecovery';
-export type {
-  CriticalEntryEffect,
-  CriticalEntryKind,
-  CriticalSlotSystemContext,
-  ICriticalSlotRecognitionInput,
-  ICriticalSlotRecognitionResult,
-  ICriticalSlotRecoveryInput,
-  IRecognizedCriticalEntry,
-  ISourceOnlyCriticalSlot,
-  UnitCriticalSlots,
-} from './criticalSlotRecognitionTypes';
+export type { CriticalSlotSystemContext } from './criticalSlotRecognitionTypes';
 import {
   parseCriticalSlotToken,
   resolveEquipmentId,

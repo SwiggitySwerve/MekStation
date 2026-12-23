@@ -84,7 +84,7 @@ export function openFreshOrSameVersion(
   });
 }
 
-export function keyPathOf(
+function keyPathOf(
   keyPath: string | string[] | null,
 ): string | readonly string[] | null {
   if (keyPath === null || typeof keyPath === 'string') return keyPath;

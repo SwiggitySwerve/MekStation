@@ -14,7 +14,7 @@
 import { renderHook } from '@testing-library/react';
 
 import { useUnitCalculations } from '@/hooks/useUnitCalculations';
-import { IComponentSelections } from '@/stores/useMultiUnitStore';
+import { IComponentSelections } from '@/stores/useMultiUnitStore.types';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { CockpitType } from '@/types/construction/CockpitType';
 import { EngineType } from '@/types/construction/EngineType';

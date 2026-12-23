@@ -1,16 +1,17 @@
 # MTF armor coverage
 
 `MTFVocabulary.ts` owns the native armor names used by the MTF reader and
-writer. `MTFArmorClassification.ts` classifies the canonical loader identities
-by export family; it contains no second spelling or code table.
+writer. The `armor` section of the shared vocabulary file (read by
+`types/formats/ArmorIdentity.ts`) gives each canonical loader identity its
+export family.
 
 The loader accepts `standardArmorType` from
 `public/data/equipment/_schema/unit-schema.json` through generated
-`UnitContract`. The coverage test compares the complete enum with the
-classification, validates each value through that contract, and requires exact
-equality between the classified mech identities and the MTF vocabulary.
-Deliberate legacy export aliases remain separate from canonical identities.
-An added loader identity must be classified before this test can pass.
+`UnitContract`. `types/formats/__tests__/armorIdentity.test.ts` requires exactly
+one owner row per enum value, and `MTFExportService.armor-coverage.test.ts`
+validates each value through that contract. Deliberate legacy export aliases
+remain separate from canonical identities. An added loader identity must get an
+owner row before those tests can pass.
 
 MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
 

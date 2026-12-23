@@ -183,7 +183,7 @@ interface OptionListProps {
 }
 
 /** `<attackType>-<limb|body>`, the suffix of a row's test ids and control id. */
-export function physicalAttackOptionKey(
+function physicalAttackOptionKey(
   option: Pick<IPhysicalAttackOption, 'attackType' | 'limb'>,
 ): string {
   return `${option.attackType}-${option.limb ?? 'body'}`;

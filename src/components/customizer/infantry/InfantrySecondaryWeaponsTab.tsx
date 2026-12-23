@@ -17,5 +17,3 @@ export function InfantrySecondaryWeaponsTab({
     </div>
   );
 }
-
-export default InfantrySecondaryWeaponsTab;

@@ -11,7 +11,5 @@ export * from './fixtures.test-helpers';
 export {
   MockVaultFolderRepository,
   MockVersionHistoryRepository,
-  MockOfflineQueueRepository,
   MockPermissionService,
-  MockP2PTransport,
 } from './mockRepositories.test-helpers';

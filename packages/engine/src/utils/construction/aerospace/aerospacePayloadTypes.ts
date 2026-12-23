@@ -7,11 +7,6 @@ import type {
   AerospaceVerifierFamily,
 } from './sourceFamily';
 
-export type {
-  AerospaceChassisFamily as AerospacePayloadFamily,
-  AerospaceVerifierFamily,
-} from './sourceFamily';
-
 /** Optional service-layer registry mass lookup (same seam as `SupportRegistryMass`). */
 export type AerospaceRegistryMass = (
   equipmentId: string,

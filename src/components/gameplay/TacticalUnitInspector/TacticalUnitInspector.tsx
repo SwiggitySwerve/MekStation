@@ -118,5 +118,3 @@ export function TacticalUnitInspector({
     </div>
   );
 }
-
-export default TacticalUnitInspector;

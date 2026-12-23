@@ -137,14 +137,12 @@ export function protoMountTakesSlot(equipmentId: string): boolean {
   return !NON_SLOT.test(compact(equipmentId));
 }
 
-export { getProtoMountWeight } from './weight';
-
 /**
  * True only when the catalog describes the weapon and excludes ProtoMechs
  * (TestProtoMek.java:309-313, the F_PROTO_WEAPON test). Most plain catalog
  * entries carry no unit-type list; an absent list is unknown, not illegal.
  */
-export function isProtoMechExcludedWeapon(equipmentId: string): boolean {
+function isProtoMechExcludedWeapon(equipmentId: string): boolean {
   const allowed = getEquipmentEntry(equipmentId)?.allowedUnitTypes;
   return allowed !== undefined && !allowed.includes('ProtoMech');
 }

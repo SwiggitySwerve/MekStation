@@ -89,8 +89,8 @@ export function UnitGridView({ units }: ViewProps): React.ReactElement {
  * Compact custom-unit list view.
  *
  * `UnitEntry` (from `GET /api/units/custom`) intentionally omits full design
- * payloads and cached BV, and `UnitCardCompact` requires numeric BV/MP props.
- * Rather than fabricating `0` BV or `0/0/0` movement, this view loads full
+ * payloads and cached BV. Rather than fabricating `0` BV or `0/0/0` movement,
+ * this view loads full
  * saved designs for the visible page via `customUnitApiService.getById` and
  * projects verified BV (`bvAdapter.calculateUnitBV`) or explicit `Unavailable`.
  */

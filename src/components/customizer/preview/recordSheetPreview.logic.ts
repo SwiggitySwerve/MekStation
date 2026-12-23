@@ -7,21 +7,11 @@ import { calculateRunMP } from '@/utils/construction/movementCalculations';
 import { logger } from '@/utils/logger';
 
 import {
-  buildCriticalSlotsFromEquipment,
-  buildEditableArmorAllocation,
   buildEditableMech,
   buildPreviewUnitConfig,
-  buildPreviewMechNameParts,
   type PreviewUnitState,
 } from '../tabs/PreviewTab.builders';
 
-export {
-  buildCriticalSlotsFromEquipment,
-  buildEditableArmorAllocation,
-  buildEditableMech,
-  buildPreviewUnitConfig,
-  buildPreviewMechNameParts,
-};
 export type { PreviewUnitState };
 
 export interface BattleMechPreviewProjection {

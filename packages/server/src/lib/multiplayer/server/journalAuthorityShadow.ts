@@ -34,7 +34,7 @@ import {
   digestCommandPostState,
 } from './ServerMatchHostDecision';
 
-export class ShadowRollExhaustedError extends Error {
+class ShadowRollExhaustedError extends Error {
   override readonly name = 'ShadowRollExhaustedError';
 
   constructor() {

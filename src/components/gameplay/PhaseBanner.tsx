@@ -315,5 +315,3 @@ export function PhaseBanner({
     </div>
   );
 }
-
-export default PhaseBanner;

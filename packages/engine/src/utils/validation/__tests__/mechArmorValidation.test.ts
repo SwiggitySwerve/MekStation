@@ -15,7 +15,6 @@ import {
   resolveEffectiveBattleMechArmorType,
   validateBattleMechArmorLimits,
 } from '@/utils/validation/mechArmorValidation';
-import { ArmorMaximumRule } from '@/utils/validation/rules/StandardValidationRules.armor';
 
 describe('BattleMech armor limits and validation owner', () => {
   describe('getMaxHeadArmor and getMaxArmorForLocation', () => {
@@ -153,7 +152,7 @@ describe('BattleMech armor limits and validation owner', () => {
     });
   });
 
-  describe('validateBattleMechArmorLimits and ArmorMaximumRule', () => {
+  describe('validateBattleMechArmorLimits', () => {
     it('flags native-only armor over-allocation (Primitive 10.72 pts/t) and skips missing inputs', () => {
       // 10t Primitive = 107 pts available
       expect(
@@ -190,44 +189,6 @@ describe('BattleMech armor limits and validation owner', () => {
           armorTonnage: 1,
         }),
       ).toEqual([]);
-    });
-
-    it('enforces over-allocation in legacy ArmorMaximumRule when armorTonnage + armorType are present', () => {
-      const result = ArmorMaximumRule.validate({
-        unit: {
-          tonnage: 50,
-          armorTonnage: 5,
-          armorType: ArmorTypeEnum.STANDARD, // 5 * 16 = 80 pts
-          armorAllocation: {
-            head: 9,
-            centerTorso: 24,
-            centerTorsoRear: 8,
-            leftTorso: 18,
-            leftTorsoRear: 6,
-            rightTorso: 18,
-            rightTorsoRear: 6, // total = 89 > 80
-          },
-          structure: {
-            points: {
-              head: 3,
-              centerTorso: 16,
-              leftTorso: 12,
-              rightTorso: 12,
-            },
-          },
-        },
-        options: {},
-        cache: new Map(),
-      });
-      expect(result.passed).toBe(false);
-      expect(result.errors).toEqual([
-        expect.objectContaining({
-          ruleId: 'construction.armor_max',
-          path: 'armorTonnage',
-          expected: '<= 80',
-          actual: '89',
-        }),
-      ]);
     });
   });
 });

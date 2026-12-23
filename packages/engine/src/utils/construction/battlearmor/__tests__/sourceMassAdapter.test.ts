@@ -4,7 +4,7 @@ import {
   ceilComponentTons,
 } from '@/utils/physical/weightUtils';
 
-import { deriveBattleArmorSourceMass as deriveFromBarrel } from '../index';
+import { deriveBattleArmorSourceMass as deriveFromBarrel } from '../sourceMassAdapter';
 import {
   computeBattleArmorStructureWeightTons,
   computeBattleArmorTurretWeightTons,

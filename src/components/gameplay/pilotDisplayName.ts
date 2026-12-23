@@ -6,7 +6,7 @@
  * unresolved pilot reads "Unknown Pilot" on both surfaces.
  */
 
-export const UNKNOWN_PILOT_NAME = 'Unknown Pilot';
+const UNKNOWN_PILOT_NAME = 'Unknown Pilot';
 
 export function pilotDisplayName(
   pilotNames: Readonly<Record<string, string>> | undefined,

@@ -457,5 +457,3 @@ export function CampaignCoopRouteSurfaceConnected({
     </>
   );
 }
-
-export default CampaignCoopRouteSurfaceConnected;

@@ -261,8 +261,6 @@ export const INF_VALIDATION_RULE_IDS = [
   'VAL-INF-ANTI-MECH',
 ] as const;
 
-export type InfValidationRuleId = (typeof INF_VALIDATION_RULE_IDS)[number];
-
 // ============================================================================
 // Composite validator
 // ============================================================================

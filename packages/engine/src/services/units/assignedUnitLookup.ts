@@ -158,7 +158,7 @@ function normalizeLoadedUnit(
   bareId: string,
 ): IFullUnit {
   const hasId = typeof design.id === 'string' && design.id.trim().length > 0;
-  return (hasId ? design : { ...design, id: bareId }) as unknown as IFullUnit;
+  return (hasId ? design : { ...design, id: bareId }) as IFullUnit;
 }
 
 async function loadCanonicalUnitForFamily(

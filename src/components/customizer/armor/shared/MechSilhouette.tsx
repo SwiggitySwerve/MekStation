@@ -9,12 +9,7 @@ export type {
   SilhouetteConfig,
 } from './MechSilhouette.types';
 
-export {
-  REALISTIC_SILHOUETTE,
-  BATTLEMECH_SILHOUETTE,
-  MEGAMEK_SILHOUETTE,
-  GEOMETRIC_SILHOUETTE,
-} from './MechSilhouette.biped';
+export { REALISTIC_SILHOUETTE } from './MechSilhouette.biped.realistic';
 
 export { QUAD_SILHOUETTE } from './MechSilhouette.quad';
 
@@ -27,13 +22,7 @@ export {
   QUAD_LOCATION_LABELS,
   FIGHTER_LOCATION_LABELS,
   TRIPOD_LOCATION_LABELS,
-  LAM_LOCATION_LABELS,
   getLocationLabel,
 } from './MechSilhouette.labels';
 
-export {
-  getLocationCenter,
-  getTorsoSplit,
-  TORSO_LOCATIONS,
-  hasTorsoRear,
-} from './MechSilhouette.utils';
+export { getLocationCenter, hasTorsoRear } from './MechSilhouette.utils';

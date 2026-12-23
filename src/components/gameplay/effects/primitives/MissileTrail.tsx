@@ -92,5 +92,3 @@ export function MissileTrail({
     </g>
   );
 }
-
-export default MissileTrail;

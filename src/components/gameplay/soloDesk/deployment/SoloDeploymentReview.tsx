@@ -21,7 +21,7 @@ import {
 } from './soloDeploymentModel';
 import { OfferTerms, subPanelClass } from './SoloDeploymentSections';
 
-export const DEPLOYMENT_RULES_TITLE = 'Rules for this battle';
+const DEPLOYMENT_RULES_TITLE = 'Rules for this battle';
 
 type ReviewStatus = Extract<SoloOperationStatus, { kind: 'review' }>;
 

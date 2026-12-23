@@ -44,7 +44,7 @@ export const TRIPOD_LOCATION_LABELS: Partial<Record<MechLocation, string>> = {
   [MechLocation.CENTER_LEG]: 'CL',
 };
 
-export const LAM_LOCATION_LABELS: Partial<Record<MechLocation, string>> = {
+const LAM_LOCATION_LABELS: Partial<Record<MechLocation, string>> = {
   [MechLocation.HEAD]: 'HD',
   [MechLocation.CENTER_TORSO]: 'CT',
   [MechLocation.LEFT_TORSO]: 'LT',

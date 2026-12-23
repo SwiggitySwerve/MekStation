@@ -16,7 +16,7 @@ import {
   assertNoDuplicateRepairTickets,
   assertRepairQueueIdempotentAcrossRerun,
   assertRepairsWithinMaxCaps,
-} from '../maintenance';
+} from './maintenance.test-helpers';
 
 function makeTicket(overrides: Partial<IRepairTicket> = {}): IRepairTicket {
   return {

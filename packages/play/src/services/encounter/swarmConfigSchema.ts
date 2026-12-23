@@ -153,8 +153,6 @@ export const SwarmSideConfigSchema = z.object({
   ),
 });
 
-export type SwarmSideConfig = z.infer<typeof SwarmSideConfigSchema>;
-
 // =============================================================================
 // Top-level swarm configuration schema
 // =============================================================================

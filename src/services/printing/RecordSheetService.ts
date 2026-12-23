@@ -564,7 +564,3 @@ const recordSheetServiceFactory: SingletonFactory<RecordSheetService> =
 export function getRecordSheetService(): RecordSheetService {
   return recordSheetServiceFactory.get();
 }
-
-export function resetRecordSheetService(): void {
-  recordSheetServiceFactory.reset();
-}

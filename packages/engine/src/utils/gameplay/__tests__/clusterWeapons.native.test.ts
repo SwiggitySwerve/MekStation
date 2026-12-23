@@ -1,16 +1,13 @@
 import type { IWeapon } from '@/simulation/ai/types';
 
 import { resolveSpecialProjectileHit } from '@/simulation/runner/phases/weaponAttackFiringModeProjectiles';
-import {
-  CLUSTER_HIT_TABLE as validationTable,
-  getClusterHits,
-} from '@/types/validation/DamageSystem';
 
 import {
   CLUSTER_HIT_TABLE,
   getNearestClusterSize,
   lookupClusterHits,
 } from '../clusterWeapons';
+import { lookupClusterHitsFloor as getClusterHits } from '../clusterWeapons/hitTable';
 import { lookupClusterHits as resolutionLookup } from '../clusterWeapons/resolution';
 import { expectedClusterHits } from '../damage/expectedDamage';
 
@@ -57,7 +54,6 @@ function launcher(rack: number): IWeapon {
 
 describe('native cluster counts for integer racks 1-20', () => {
   it('shares the pure table and lookup through existing public exports', () => {
-    expect(validationTable).toBe(CLUSTER_HIT_TABLE);
     expect(resolutionLookup).toBe(lookupClusterHits);
   });
 

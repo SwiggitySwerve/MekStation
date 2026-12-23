@@ -21,31 +21,12 @@ export {
   SqliteCopyError,
   SqliteCopyErrorCode,
 } from '@/services/persistence/cutover/sqlite/sqliteCopyErrors';
-export {
-  SqliteCopyStage,
-  SqliteOriginalRole,
-} from '@/services/persistence/cutover/sqlite/sqliteCopy.types';
+export { SqliteCopyStage } from '@/services/persistence/cutover/sqlite/sqliteCopy.types';
 export type {
   ICreateSqliteCopyRunOptions,
-  ICreateSqliteStagingCopyOptions,
-  IRestoreSqliteCopyRunOptions,
-  ISqliteCopyDatabaseEntry,
-  ISqliteCopyHooks,
-  ISqliteCopyManifest,
   ISqliteCopyRunResult,
-  ISqliteCopySource,
   ISqliteDatabaseInventory,
-  ISqliteEdgeInventory,
-  ISqliteFileRecord,
-  ISqliteOriginalRecord,
-  ISqliteRestoredDatabase,
-  ISqliteRestoreResult,
-  ISqliteRunVerification,
   ISqliteSchemaEntry,
-  ISqliteStagingResult,
   ISqliteTableInventory,
   ISqliteVerificationScope,
-  ISqliteWriteQuiescence,
-  IVerifySqliteCopyRunOptions,
-  SqliteTableKeys,
 } from '@/services/persistence/cutover/sqlite/sqliteCopy.types';

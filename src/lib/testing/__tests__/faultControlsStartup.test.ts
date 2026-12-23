@@ -2,11 +2,8 @@
  * The startup refusal, proven against the REAL server entrypoint
  * (umbrella task 20.2; plan item 28 "production config fails startup").
  *
- * The pure guard is unit-tested next door. This asserts the thing that
- * actually protects a deploy: `server.js` refuses to come up. A guard
- * that exists in a module nothing calls protects nothing, and `server.js`
- * is CommonJS so it cannot import the TS module — the mirror can drift,
- * and only spawning the real process notices.
+ * This asserts the thing that actually protects a deploy: `server.js`
+ * refuses to come up.
  */
 
 import { spawnSync } from 'node:child_process';
@@ -55,6 +52,31 @@ describe('server startup rejects fault configuration', () => {
 
     expect(result.status).toBe(1);
     expect(result.stderr).toContain('FAULT_CONTROLS_IN_PRODUCTION');
+  });
+
+  it.each(['', '   '])(
+    'does not refuse a boot whose fault configuration is blank (%j)',
+    (value) => {
+      const result = boot({
+        NODE_ENV: 'production',
+        MEKSTATION_FAULT_CONTROLS: value,
+      });
+
+      expect(result.stderr).not.toContain('FAULT_CONTROLS_IN_PRODUCTION');
+    },
+  );
+
+  it('lets a test process carry fault configuration', () => {
+    // The unusable HOSTNAME ends the boot at the next guard, so reaching
+    // it proves the fault guard let the process through.
+    const result = boot({
+      NODE_ENV: 'test',
+      MEKSTATION_FAULT_CONTROLS: 'store.commit',
+      HOSTNAME: '10.0.0.1',
+    });
+
+    expect(result.stderr).toContain('invalid HOSTNAME');
+    expect(result.stderr).not.toContain('FAULT_CONTROLS_IN_PRODUCTION');
   });
 
   it('does not refuse a boot carrying no fault configuration', () => {

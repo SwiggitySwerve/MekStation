@@ -369,5 +369,3 @@ export function MobileLoadoutList({
     </ModalOverlay>
   );
 }
-
-export default MobileLoadoutList;

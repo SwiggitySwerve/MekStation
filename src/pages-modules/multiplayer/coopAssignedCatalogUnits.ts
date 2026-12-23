@@ -32,7 +32,7 @@ function isAddressableEntry(value: unknown): value is IAssignedCatalogUnit {
   );
 }
 
-export function parseCoopAssignedCatalogUnits(
+function parseCoopAssignedCatalogUnits(
   body: unknown,
 ): AssignedCatalogKnowledge {
   const meta = isRecord(body) ? body.meta : undefined;

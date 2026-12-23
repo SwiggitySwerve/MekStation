@@ -427,5 +427,3 @@ export function BudgetResolver({
     </div>
   );
 }
-
-export default BudgetResolver;

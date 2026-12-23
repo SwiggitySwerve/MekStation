@@ -69,5 +69,3 @@ export function TacticalLifecycleStateBanner({
     </p>
   );
 }
-
-export default TacticalLifecycleStateBanner;

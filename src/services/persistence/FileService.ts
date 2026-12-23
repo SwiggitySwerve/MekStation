@@ -278,12 +278,3 @@ const fileServiceFactory: SingletonFactory<FileService> = createSingleton(
 export function getFileService(): FileService {
   return fileServiceFactory.get();
 }
-
-export function resetFileService(): void {
-  fileServiceFactory.reset();
-}
-
-/** @internal Legacy alias */
-export function _resetFileService(): void {
-  fileServiceFactory.reset();
-}

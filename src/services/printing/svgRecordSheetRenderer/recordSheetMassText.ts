@@ -40,7 +40,7 @@ export function recordSheetMassContext(
 }
 
 /** What a vehicle or aerospace sheet prints when mass is missing, non-positive, or sub-displayable. */
-export const RECORD_SHEET_MASS_UNAVAILABLE_TEXT = 'unavailable';
+const RECORD_SHEET_MASS_UNAVAILABLE_TEXT = 'unavailable';
 
 /**
  * Format the `TONNAGE` SVG template field (`PrintEntity.java:433-438`).

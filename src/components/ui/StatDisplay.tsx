@@ -156,5 +156,3 @@ export function SimpleStatCard({
     </div>
   );
 }
-
-export default StatRow;

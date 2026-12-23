@@ -42,7 +42,6 @@ interface ContextMenuState {
 export type {
   LoadoutEquipmentItem,
   AvailableLocation,
-  GlobalLoadoutTrayProps,
 } from './GlobalLoadoutTray.types';
 
 export function GlobalLoadoutTray({
@@ -398,5 +397,3 @@ export function GlobalLoadoutTray({
     </>
   );
 }
-
-export default GlobalLoadoutTray;

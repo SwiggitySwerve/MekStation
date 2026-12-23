@@ -156,5 +156,3 @@ export function TimelineSearch({
     </div>
   );
 }
-
-export default TimelineSearch;

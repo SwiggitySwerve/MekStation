@@ -1,6 +1,6 @@
 import React from 'react';
 
-import type { ICombatRangeHex, IMovementRangeHex } from '@/types/gameplay';
+import type { ICombatRangeHex } from '@/types/gameplay';
 import type { ITacticalMapHexProjection } from '@/utils/gameplay/tacticalMapProjection';
 
 import {
@@ -11,12 +11,6 @@ import {
 
 export interface CombatContextRowsProps {
   readonly combatInfo: ICombatRangeHex;
-  readonly projection?: ITacticalMapHexProjection;
-  readonly testId: string;
-}
-
-export interface MovementContextRowsProps {
-  readonly movementInfo: IMovementRangeHex;
   readonly projection?: ITacticalMapHexProjection;
   readonly testId: string;
 }

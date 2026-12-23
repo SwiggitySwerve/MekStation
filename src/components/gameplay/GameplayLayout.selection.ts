@@ -5,7 +5,6 @@ import type {
   IHex,
   IHexGrid,
   IMovementCapability,
-  IMovementRangeHex,
   IUnitGameState,
 } from '@/types/gameplay';
 import type { IGameplaySessionPort } from '@/types/gameplay/GameplaySessionPort';
@@ -30,20 +29,6 @@ export interface SelectedUnitModel {
    * are null, so no panel can read its live state or live hex.
    */
   readonly selectedUnitFogContact: IFoggedContact | null;
-}
-
-export function buildMovementProjectionByHex(
-  movementRange: readonly IMovementRangeHex[],
-  hoverMovementInfo: IMovementRangeHex | undefined,
-): Record<string, IMovementRangeHex> {
-  const byHex: Record<string, IMovementRangeHex> = {};
-  for (const projection of movementRange) {
-    byHex[coordToKey(projection.hex)] = projection;
-  }
-  if (hoverMovementInfo) {
-    byHex[coordToKey(hoverMovementInfo.hex)] = hoverMovementInfo;
-  }
-  return byHex;
 }
 
 export function buildSelectedUnitModel({

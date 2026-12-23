@@ -51,8 +51,6 @@ export interface ISoloCampaignSubmit {
   readonly submit: (derivation: SoloEnrollmentDerivation) => Promise<void>;
 }
 
-export { soloOperationsPath };
-
 export function useSoloCampaignSubmit({
   router,
   showToast,

@@ -305,9 +305,7 @@ test.describe('Audit Timeline Page', () => {
     await expect(advancedBtn).toBeVisible();
     await advancedBtn.click();
 
-    // PT-009: previously asserted `text=Save Query` which lives in a hidden
-    // modal that only opens on a separate Save click (SavedQueries.tsx
-    // line ~340). Clicking the page-level Advanced button renders the
+    // PT-009: clicking the page-level Advanced button renders the
     // QueryBuilder component (QueryBuilder.tsx:223) with a "Category"
     // Select, "From Time" / "To Time" Inputs, etc. Assert against the
     // Category Select via its `<label>` — Select.placeholder ("All

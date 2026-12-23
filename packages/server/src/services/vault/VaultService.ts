@@ -20,12 +20,6 @@ import {
 import * as bulkOps from './VaultService.bulk';
 import * as sharingOps from './VaultService.sharing';
 
-export interface IVaultItem {
-  itemId: string;
-  itemType: ShareableContentType;
-  folders: IVaultFolder[];
-}
-
 export interface IFolderWithPermissions extends IVaultFolder {
   sharedWith: Array<{
     contactId: string;
@@ -412,4 +406,3 @@ export class VaultService {
 
 const vaultServiceFactory = createSingleton(() => new VaultService());
 export const getVaultService = (): VaultService => vaultServiceFactory.get();
-export const resetVaultService = (): void => vaultServiceFactory.reset();

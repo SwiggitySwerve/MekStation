@@ -79,9 +79,7 @@ export interface IMatchCustomRosterSeatRow extends IMatchCustomRosterSeatInput {
   readonly unitName: string;
 }
 
-export function matchRosterPresetById(
-  id: MatchRosterPresetId,
-): IMatchRosterPreset {
+function matchRosterPresetById(id: MatchRosterPresetId): IMatchRosterPreset {
   return (
     MATCH_ROSTER_PRESETS.find((preset) => preset.id === id) ??
     MATCH_ROSTER_PRESETS[0]

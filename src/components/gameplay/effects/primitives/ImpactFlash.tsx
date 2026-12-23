@@ -76,5 +76,3 @@ export function ImpactFlash({
     </g>
   );
 }
-
-export default ImpactFlash;

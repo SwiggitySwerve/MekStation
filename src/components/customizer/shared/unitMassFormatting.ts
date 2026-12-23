@@ -11,5 +11,4 @@ export {
   getNativeMassLabel,
   smallSupportMassContextFromRecord,
   usesSmallSupportKilogramReadout,
-  type SmallSupportMassContext,
 } from '@/utils/physical/unitMassFormatting';

@@ -6,30 +6,17 @@
  */
 export { inventorySqliteLinks } from './inventorySqliteLinks';
 export {
-  ConstructionLibraryState,
-  EncounterLinkState,
   SQLITE_LINK_INVENTORY_FORMAT,
-  SqliteLinkFindingCode,
   SqliteLinkKind,
-  SqliteLinkSeverity,
   SqliteLinkStatus,
   SqliteLinkStore,
 } from './sqliteLinkTypes';
 export type {
   IBattleIdentity,
   ICampaignIdentity,
-  ICampaignRosterUnitIdentity,
-  IConstructionIdentity,
   IDesignIdentity,
-  IDesignVersionIdentity,
-  IEncounterOpeningRecord,
-  IHostedEncounterLinkRecord,
-  IPilotInstanceIdentity,
   ISqliteLink,
-  ISqliteLinkFinding,
-  ISqliteLinkHandles,
   ISqliteLinkInventory,
   ISqliteLinkTableDigest,
   ISqliteRecordRef,
-  IUnitInstanceIdentity,
 } from './sqliteLinkTypes';

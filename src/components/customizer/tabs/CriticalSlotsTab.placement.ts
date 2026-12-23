@@ -25,7 +25,7 @@ import type { LocationData } from '../critical-slots';
  * slots, or flagged by a placement issue. The editor shell uses the same
  * answer to avoid repeating the banner's message in the tab issue notice.
  */
-export function selectEquipmentNeedingPlacement(
+function selectEquipmentNeedingPlacement(
   equipment: readonly IMountedEquipmentInstance[],
   placementIssues: readonly ICriticalSlotIssue[],
 ): readonly IMountedEquipmentInstance[] {

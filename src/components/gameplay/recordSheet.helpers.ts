@@ -1,16 +1,5 @@
 import { SHEET_TONE } from './RecordSheetPanels.styles';
 
-export const LOCATION_ORDER = [
-  'head',
-  'center_torso',
-  'left_torso',
-  'right_torso',
-  'left_arm',
-  'right_arm',
-  'left_leg',
-  'right_leg',
-];
-
 export const LOCATION_NAMES: Record<string, string> = {
   head: 'Head',
   center_torso: 'Center Torso',
@@ -21,20 +10,6 @@ export const LOCATION_NAMES: Record<string, string> = {
   left_leg: 'Left Leg',
   right_leg: 'Right Leg',
 };
-
-export const REAR_ARMOR_LOCATIONS = [
-  'center_torso',
-  'left_torso',
-  'right_torso',
-];
-
-/**
- * @internal Reserved for future damage visualization
- */
-export function _getDamagePercent(current: number, max: number): number {
-  if (max === 0) return 0;
-  return Math.round((1 - current / max) * 100);
-}
 
 /**
  * Tone for a remaining/max readout on the dark tactical record sheet:

@@ -23,11 +23,6 @@ export interface ErrorResponse {
   error: string;
 }
 
-export interface ActionState {
-  contactId: string | null;
-  type: 'edit' | 'trust' | 'delete' | null;
-}
-
 // =============================================================================
 // Display Helpers
 // =============================================================================

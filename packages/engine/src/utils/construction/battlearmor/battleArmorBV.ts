@@ -367,9 +367,9 @@ export function calculateBAOffensiveBV(
 }
 
 /** Section labels as the Java probe names them (BattleArmorBVCalculator.java:156-159). */
-export const BA_SECTION_WEAPONS = 'Weapons:';
-export const BA_SECTION_SQUAD_SUPPORT = 'Squad Support:';
-export const BA_SECTION_ANTI_MEK = 'Anti-Mek:';
+const BA_SECTION_WEAPONS = 'Weapons:';
+const BA_SECTION_SQUAD_SUPPORT = 'Squad Support:';
+const BA_SECTION_ANTI_MEK = 'Anti-Mek:';
 
 /**
  * What one mount adds to each pinned pass for one trooper

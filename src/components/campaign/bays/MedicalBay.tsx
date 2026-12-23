@@ -69,9 +69,7 @@ interface MedicalBayRowProps {
  * One Medical Bay row — a single injured pilot. Read-only: shows the
  * injury, recovery time, and status with no mutation control.
  */
-export function MedicalBayRow({
-  item,
-}: MedicalBayRowProps): React.ReactElement {
+function MedicalBayRow({ item }: MedicalBayRowProps): React.ReactElement {
   return (
     <CampaignListCard
       testId={`medical-bay-row-${item.pilotId}`}
@@ -150,5 +148,3 @@ export function MedicalBay({
     </div>
   );
 }
-
-export default MedicalBay;

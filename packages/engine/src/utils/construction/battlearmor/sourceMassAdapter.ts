@@ -24,7 +24,6 @@ import {
   computeBattleArmorTurretWeightTons,
   parseBattleArmorBlkHeader,
   type BattleArmorBlkSource,
-  type BattleArmorMotionMode,
 } from './sourceHeader';
 import { battleArmorCodeToBAWeightClass } from './weightClass';
 
@@ -32,7 +31,6 @@ export {
   computeBattleArmorStructureWeightTons,
   computeBattleArmorTurretWeightTons,
   type BattleArmorBlkSource,
-  type BattleArmorMotionMode,
 };
 
 export type BattleArmorSourceQuantityKey =

@@ -59,7 +59,7 @@ function stillStands(
   );
 }
 
-/** One approval boundary for dock buttons and both context menus. */
+/** One approval boundary for dock buttons. */
 export function useTacticalCommandDispatch(
   inputs: Omit<ITacticalCommandDispatchInputs, 'onConfirmCommand'>,
 ): ITacticalCommandDispatchSurface {

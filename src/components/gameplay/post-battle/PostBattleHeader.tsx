@@ -104,5 +104,3 @@ export function PostBattleHeader({
     </div>
   );
 }
-
-export default PostBattleHeader;

@@ -68,19 +68,19 @@ import { fastForwardCampaign } from '@/lib/campaign/fastForward/fastForwardCampa
 import { buildFastForwardFixture } from '@/lib/campaign/fastForward/fastForwardFixture';
 import { initializeInProcessApiDatabase } from '@/lib/campaign/fastForward/inProcessApiRouter';
 import {
-  assertContractPayoutExactlyOnce,
-  assertLedgerReconciles,
-  assertSalaryPathMutualExclusion,
-} from '@/lib/campaign/fastForward/invariants/ledger';
-import {
   assertNoDuplicateRepairTickets,
   assertRepairsWithinMaxCaps,
-} from '@/lib/campaign/fastForward/invariants/maintenance';
+} from '@/lib/campaign/fastForward/invariants/__tests__/maintenance.test-helpers';
 import {
   assertAwardsMatchParticipation,
   assertXpApplicationUnchangedByDuplicate,
   assertXpNonDecreasing,
-} from '@/lib/campaign/fastForward/invariants/xp';
+} from '@/lib/campaign/fastForward/invariants/__tests__/xp.test-helpers';
+import {
+  assertContractPayoutExactlyOnce,
+  assertLedgerReconciles,
+  assertSalaryPathMutualExclusion,
+} from '@/lib/campaign/fastForward/invariants/ledger';
 import { prepareCampaignUnitMaxStates } from '@/stores/campaign/campaignUnitMaxStates';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';

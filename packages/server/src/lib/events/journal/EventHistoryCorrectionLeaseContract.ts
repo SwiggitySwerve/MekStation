@@ -32,11 +32,7 @@
 import { randomBytes } from 'node:crypto';
 
 /** Storage states a lease row may hold. `active` is the only non-terminal one. */
-export const CORRECTION_LEASE_STATES = [
-  'active',
-  'released',
-  'expired',
-] as const;
+const CORRECTION_LEASE_STATES = ['active', 'released', 'expired'] as const;
 
 export type CorrectionLeaseState = (typeof CORRECTION_LEASE_STATES)[number];
 

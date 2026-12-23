@@ -75,7 +75,7 @@ export function getHeatVisualMap(heat: number): HeatVisualState {
   return NEUTRAL_HEAT;
 }
 
-export function getHeatVisualThreshold(heat: number): HeatVisualThreshold {
+function getHeatVisualThreshold(heat: number): HeatVisualThreshold {
   return getHeatVisualMap(heat).threshold;
 }
 
@@ -123,5 +123,3 @@ export function getHeatTransitionFromPayload(
       payload.ammoExplosionRisk ?? isAmmoExplosionDangerHeat(currentHeat),
   };
 }
-
-export default getHeatVisualMap;

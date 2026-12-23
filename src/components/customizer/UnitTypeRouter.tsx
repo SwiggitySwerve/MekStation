@@ -52,5 +52,3 @@ export function UnitTypeRouter({
     />
   );
 }
-
-export default UnitTypeRouter;

@@ -31,11 +31,6 @@ import { getUnitIndexWeightClass } from './unitWeightClass';
 // =============================================================================
 
 /**
- * Parser function type - takes string input, returns typed enum value
- */
-type EnumParser<T> = (value: string) => T;
-
-/**
  * Registry for enum parsers
  */
 interface IEnumParserRegistry {
@@ -340,39 +335,30 @@ class EnumParserRegistryImpl implements IEnumParserRegistry {
 const enumParserRegistryFactory: SingletonFactory<EnumParserRegistryImpl> =
   createSingleton((): EnumParserRegistryImpl => new EnumParserRegistryImpl());
 
-export function getEnumParserRegistry(): IEnumParserRegistry {
+function getEnumParserRegistry(): IEnumParserRegistry {
   return enumParserRegistryFactory.get();
-}
-
-export function resetEnumParserRegistry(): void {
-  enumParserRegistryFactory.reset();
-}
-
-/** @internal Legacy alias */
-export function _resetEnumParserRegistry(): void {
-  enumParserRegistryFactory.reset();
 }
 
 // =============================================================================
 // Convenience Exports (direct parser functions)
 // =============================================================================
 
-export const parseEngineType = (value: string): EngineType =>
+const parseEngineType = (value: string): EngineType =>
   getEnumParserRegistry().parseEngineType(value);
 
-export const parseGyroType = (value: string): GyroType =>
+const parseGyroType = (value: string): GyroType =>
   getEnumParserRegistry().parseGyroType(value);
 
-export const parseCockpitType = (value: string): CockpitType =>
+const parseCockpitType = (value: string): CockpitType =>
   getEnumParserRegistry().parseCockpitType(value);
 
-export const parseStructureType = (value: string): InternalStructureType =>
+const parseStructureType = (value: string): InternalStructureType =>
   getEnumParserRegistry().parseStructureType(value);
 
 export const parseArmorType = (value: string): ArmorTypeEnum =>
   getEnumParserRegistry().parseArmorType(value);
 
-export const parseHeatSinkType = (value: string): HeatSinkType =>
+const parseHeatSinkType = (value: string): HeatSinkType =>
   getEnumParserRegistry().parseHeatSinkType(value);
 
 export const parseTechBase = (value: string): TechBase =>
@@ -381,7 +367,7 @@ export const parseTechBase = (value: string): TechBase =>
 export const parseRulesLevel = (value: string): RulesLevel =>
   getEnumParserRegistry().parseRulesLevel(value);
 
-export const parseEra = (value: string): Era =>
+const parseEra = (value: string): Era =>
   getEnumParserRegistry().parseEra(value);
 
 /**
@@ -401,14 +387,11 @@ export function findEra(value: string, year?: number): Era | undefined {
   return ERA_MAP.get(key);
 }
 
-export const parseMechConfiguration = (value: string): MechConfiguration =>
+const parseMechConfiguration = (value: string): MechConfiguration =>
   getEnumParserRegistry().parseMechConfiguration(value);
 
-export const parseMechLocation = (value: string): MechLocation =>
+const parseMechLocation = (value: string): MechLocation =>
   getEnumParserRegistry().parseMechLocation(value);
 
 export const getWeightClass = (tonnage: number): WeightClass =>
   getEnumParserRegistry().getWeightClass(tonnage);
-
-// Export types
-export type { IEnumParserRegistry, EnumParser };

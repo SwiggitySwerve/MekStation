@@ -65,7 +65,7 @@ export interface ILocationDamage {
 /**
  * Damage thresholds for status determination.
  */
-export const DAMAGE_THRESHOLDS = {
+const DAMAGE_THRESHOLDS = {
   /** Light damage threshold */
   DAMAGED: 0.25,
   /** Heavy damage threshold */

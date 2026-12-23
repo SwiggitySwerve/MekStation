@@ -39,7 +39,7 @@ export interface UnitWeightClassStep {
   readonly weightClass: WeightClass;
 }
 
-export function getThresholdWeightClass(
+function getThresholdWeightClass(
   tonnage: number,
   steps: readonly UnitWeightClassStep[],
   fallback: WeightClass,

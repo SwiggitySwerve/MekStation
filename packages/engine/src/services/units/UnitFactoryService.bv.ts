@@ -75,7 +75,7 @@ function hasRequiredMechBVStructure(data: ISerializedUnit): boolean {
  * factory configurations. Returns `Number.NaN` when required facts are missing,
  * invalid, or unresolved.
  */
-export function computeSerializedUnitBV(
+function computeSerializedUnitBV(
   data: ISerializedUnit,
   engine: Pick<IEngineConfiguration, 'type' | 'rating'>,
   gyro: Pick<IGyroConfiguration, 'type' | 'weight'>,
@@ -112,8 +112,8 @@ export function computeSerializedUnitBV(
 
 /**
  * Compute base Battle Value directly from a serialized BattleMech payload
- * without instantiating a full `IBattleMech`. Shares the exact same
- * completeness guard and verified `calculateUnitBV` path as `UnitFactoryService`.
+ * without instantiating a full `IBattleMech`. Applies the required-structure
+ * completeness guard and the verified `calculateUnitBV` path.
  */
 export function computeSerializedMechBV(data: ISerializedUnit): number {
   if (!hasRequiredMechBVStructure(data)) {

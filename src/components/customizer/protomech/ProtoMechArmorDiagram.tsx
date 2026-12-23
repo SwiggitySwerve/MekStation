@@ -188,5 +188,3 @@ export function ProtoMechArmorDiagram({
     </div>
   );
 }
-
-export default ProtoMechArmorDiagram;

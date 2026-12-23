@@ -224,7 +224,7 @@ export function projectCapitalConstructionDocument(
   definition: IUnitContract,
   tonnage: number,
 ): CapitalConstructionProjection {
-  const raw = definition as unknown as Record<string, unknown>;
+  const raw = definition as Record<string, unknown>;
   if (typeof raw.crew !== 'number' || !Array.isArray(raw.transporters)) {
     return { kind: 'absent' };
   }

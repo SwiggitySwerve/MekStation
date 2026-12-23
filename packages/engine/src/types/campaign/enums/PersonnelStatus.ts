@@ -147,19 +147,3 @@ export const ALL_PERSONNEL_STATUSES: readonly PersonnelStatus[] = Object.freeze(
     PersonnelStatus.MIA,
   ],
 );
-
-/**
- * Check if a value is a valid PersonnelStatus
- */
-export function isValidPersonnelStatus(
-  value: unknown,
-): value is PersonnelStatus {
-  return Object.values(PersonnelStatus).includes(value as PersonnelStatus);
-}
-
-/**
- * Display name for PersonnelStatus
- */
-export function displayPersonnelStatus(status: PersonnelStatus): string {
-  return status;
-}

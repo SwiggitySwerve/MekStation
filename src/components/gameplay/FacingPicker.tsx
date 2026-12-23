@@ -158,5 +158,3 @@ export function FacingPicker({
     </div>
   );
 }
-
-export default FacingPicker;

@@ -10,7 +10,7 @@
  */
 import type { CoopParticipationChoice } from '@/types/campaign/CoopCampaign';
 
-export enum ParticipationRefusalReason {
+enum ParticipationRefusalReason {
   ConflictingChoice = 'conflicting-choice',
   ForeignForce = 'foreign-force',
   StaleRevision = 'stale-revision',

@@ -12,21 +12,15 @@ import type {
   IImportSource,
   ShareableContentType,
   IImportHandlers,
-  ExistsChecker,
-  NameChecker,
-  ItemSaver,
 } from '@/types/vault';
 
 import { logger } from '@/utils/logger';
 
 import {
   parseBundle,
-  parseBundleFromBytes,
   parseAndVerifyBundle,
   validateBundleMetadata,
 } from './BundleService';
-
-export type { IImportHandlers, ExistsChecker, NameChecker, ItemSaver };
 
 // =============================================================================
 // Import Processing
@@ -42,28 +36,6 @@ export async function importFromString<T>(
 ): Promise<IImportResult> {
   try {
     const bundle = parseBundle(data);
-    return importBundle<T>(bundle, handlers, options);
-  } catch (error) {
-    return {
-      success: false,
-      error: {
-        message:
-          error instanceof Error ? error.message : 'Failed to parse bundle',
-      },
-    };
-  }
-}
-
-/**
- * Import a bundle from bytes
- */
-export async function importFromBytes<T>(
-  data: Uint8Array,
-  handlers: IImportHandlers<T>,
-  options: IImportOptions = { conflictResolution: 'ask' },
-): Promise<IImportResult> {
-  try {
-    const bundle = parseBundleFromBytes(data);
     return importBundle<T>(bundle, handlers, options);
   } catch (error) {
     return {

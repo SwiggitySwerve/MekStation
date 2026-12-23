@@ -84,8 +84,6 @@ export function resolveMovementCapability(
   );
 }
 
-export { viewerKnownSessionUnits as viewerKnownMovementUnits } from '@/utils/gameplay/viewerVisibility';
-
 export function buildMovementGrid(
   interactiveSession: IGameplaySessionPort | null,
   session: IGameSession | null,
