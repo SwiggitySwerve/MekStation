@@ -104,6 +104,39 @@ describe('hardpoints', () => {
     }
   });
 
+  it.each([
+    [{}, true],
+    [{ board: [14, 2, 0] }, true],
+    [{ board: [14, 2] }, false],
+    [{ studio: [14, 2, Infinity] }, false],
+    [{ far: [14, 2, 0] }, false],
+    ['14, 2, 0', false],
+  ])('takes %j as the origins of a seat: %s', (origins, valid) => {
+    const table = validPreparedTable();
+    const [seat, ...rest] = table.hardpoints;
+    const errors = hardpointTableErrors({
+      ...table,
+      hardpoints: [{ ...seat, anchor: { ...seat.anchor, origins } }, ...rest],
+    });
+    expect(errors).toEqual(valid ? [] : [expect.stringMatching(/origins/)]);
+  });
+
+  it.each([
+    [{ points: [0, 1, 0, 1, 1, 0, 0, 1, 1], triangles: [0, 1, 2] }, true],
+    [{ points: [0, 1, 0, 1, 1, 0, 0, 1], triangles: [0, 1, 2] }, false],
+    [{ points: [0, 1, 0, 1, 1, 0, 0, 1, NaN], triangles: [0, 1, 2] }, false],
+    [{ points: [0, 1, 0, 1, 1, 0, 0, 1, 1], triangles: [0, 1, 3] }, false],
+    [{ points: [0, 1, 0, 1, 1, 0, 0, 1, 1], triangles: [0, 1] }, false],
+  ])('takes %j as a cover plate: %s', (coverPlate, valid) => {
+    const table = validPreparedTable();
+    const [seat, ...rest] = table.hardpoints;
+    const errors = hardpointTableErrors({
+      ...table,
+      hardpoints: [{ ...seat, coverPlate }, ...rest],
+    });
+    expect(errors).toEqual(valid ? [] : [expect.stringMatching(/coverPlate/)]);
+  });
+
   it('rejects inconsistent cut groups even when no seat uses the affected section', () => {
     const base = {
       ...validPreparedTable(),

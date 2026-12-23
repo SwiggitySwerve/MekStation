@@ -429,14 +429,17 @@ interface IChestPlate {
   readonly sizing: IGunSizing;
 }
 
-/** The outer bevel can leave two corners of the laser heel in the air.
- * Try only the next inboard sample on this same row of left torso armor.
- * Take it when the heel hangs less there and the drawn gun ends before the
- * center torso seam. */
+/** How far a longer heel ends behind the deepest armor under it. */
+const HEEL_SINK = 0.05;
+
+/** The outer bevel can leave corners of the laser heel in the air. Try only
+ * the next inboard sample on this same row of left torso armor. Take it when
+ * the heel hangs less there and the drawn gun ends before the center torso
+ * seam. What still hangs at the chosen place gets a longer heel. */
 function seatOnPlate(
   seat: ISeatHardpoint,
   { surfaces, geometry, cuts, level, sizing }: IChestPlate,
-) {
+): ISeatHardpoint {
   const { forward, up, scale } = seat.anchor.rest;
   if (forward[1] !== 1 || up[2] !== 1) return seat;
   const mesh = stripMesh(surfaces, G.Upper);
@@ -469,11 +472,14 @@ function seatOnPlate(
   };
   const gap = heelGap(seat);
   if (gap < 0) return seat;
+  const backed = (s: ISeatHardpoint, hang: number) =>
+    hang >= 0 && hang < Infinity ? { ...s, heelDepth: hang + HEEL_SINK } : s;
+  const kept = backed(seat, gap);
   const view = seatScene(surfaces, geometry, cuts)?.along(seat.anchor.rest);
   const point = view?.visible
     .get(seat.location)
     ?.find((p) => distance(p.at, contact) < 1e-4);
-  if (!view || !point) return seat;
+  if (!view || !point) return kept;
   const next = view.samples[point.pixel + 1];
   const seam = edge(cuts, S.LEFT_TORSO, -1);
   if (
@@ -484,16 +490,16 @@ function seatOnPlate(
     next.at[2] !== z ||
     seam === undefined
   )
-    return seat;
+    return kept;
   const { anchor } = makeSeat(
     { sample: next, score: 0, forward, up, scale },
     seat.id,
   );
   const shifted = { ...seat, anchor };
-  return heelGap(shifted) < gap &&
-    groupBounds(drawn(shifted), G.Upper).hi[0] < seam
-    ? shifted
-    : seat;
+  const less = heelGap(shifted);
+  return less < gap && groupBounds(drawn(shifted), G.Upper).hi[0] < seam
+    ? backed(shifted, less)
+    : kept;
 }
 
 /** How far the cover reaches past the trimmed cap on every side, so that its

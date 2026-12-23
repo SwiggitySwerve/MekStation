@@ -1,7 +1,10 @@
 /** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
-import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
+import {
+  groupBounds,
+  surfaceDigest,
+} from '@/components/gameplay/miniatureAssets/surfaces';
 import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import { gunExtents } from '@/components/gameplay/miniatureAssets/weaponSize';
 import {
@@ -25,12 +28,12 @@ import { selectGalleryPrint } from '../gallery/selection';
 import { stripGalleryWeapons } from '../gallery/strip';
 import { frontFace } from '../gallery/stripCandidates';
 import { stripMesh } from '../gallery/stripMesh';
-import { contactPoints, meshTree } from '../mounts/checks';
+import { crosses, meshTree } from '../mounts/checks';
 import { checkedGalleryUnit } from '../mounts/hardpoints';
 import { expectListedGaps, listedVariants } from './listedGaps.test-support';
 
-/** The farthest the back of the left laser stands in front of the plate. */
-const HEEL_HANG = { studio: 0.557, board: 0.628 };
+/** How far the back of the left laser is carried into the armor. */
+const HEEL_DEPTH = { studio: 0.607, board: 0.678 };
 
 /** A barrel fit in body units: width, height and reach past the armor. */
 function envelope({ anchor, barrelFit }: ISeatHardpoint) {
@@ -208,29 +211,42 @@ itWithModels(
       const bare = stripMesh(print[lv].strip.surfaces, G.Upper);
       const contact = seatContact(left);
       const { rest } = left.anchor;
-      const gun = seatHardware(left, ['laser.s2'], lv, sizing).weapons[0];
-      const { positions } = stripMesh(gun, G.Upper);
+      const {
+        weapons: [gun],
+        supports: heel,
+      } = seatHardware(left, ['laser.s2'], lv, sizing);
+      const { positions } = stripMesh([...gun, ...heel], G.Upper);
+      const back = Math.min(...positions.filter((_, i) => i % 3 === 1));
       const insets: number[] = [];
       for (let i = 0; i < positions.length; i += 3) {
-        const y = positions[i + 1];
-        if (Math.abs(y - rest.origin[1]) > 0.00001) continue;
-        const hit = frontFace(
-          bare,
-          undefined,
-          positions[i],
-          positions[i + 2],
-          1,
-        );
-        insets.push(hit.depth - y);
+        const [x, y, z] = positions.subarray(i, i + 3);
+        if (y - back > 0.00001) continue;
+        insets.push(frontFace(bare, undefined, x, z, 1).depth - y);
+        // It does not come out behind the torso either.
+        expect(-frontFace(bare, undefined, x, z, -1).depth).toBeLessThan(y);
       }
-      // The gun at table size is wider than the flat plate: the armor holds
-      // five corners of its back and the outer four hang over the bevel.
+      // The center alone passed on the old perch. Two outer corners
+      // hung beyond the bevel. Check the entire back of the stock laser.
       expect(insets).toHaveLength(9);
-      expect(insets.filter((inset) => inset > 0)).toHaveLength(5);
-      expect(-Math.min(...insets)).toBeCloseTo(HEEL_HANG[lv], 2);
+      expect(Math.min(...insets)).toBeGreaterThan(0);
+      // The heel stays inside the gun's outline and clear of the other one.
+      const outline = groupBounds(gun, G.Upper);
+      const drawnHeel = groupBounds(heel, G.Upper);
+      for (const axis of [0, 2]) {
+        expect(drawnHeel.lo[axis]).toBeGreaterThan(outline.lo[axis] - 1e-4);
+        expect(drawnHeel.hi[axis]).toBeLessThan(outline.hi[axis] + 1e-4);
+      }
+      const seam = table.sectionCuts!.find(
+        (c) => c.section === S.LEFT_TORSO && c.plane.normal[0] === -1,
+      )!;
+      expect(drawnHeel.hi[0]).toBeLessThan(seam.plane.point[0]);
+      const center = seatHardware(chest, ['laser.s2'], lv, sizing);
       expect(
-        contactPoints(meshTree(gun), meshTree(print[lv].strip.surfaces)).length,
-      ).toBeGreaterThan(0);
+        crosses(
+          meshTree(heel),
+          meshTree([...center.supports, ...center.weapons.flat()]),
+        ),
+      ).toBe(false);
       expect(contact[0]).toBeCloseTo(-6.45, 3);
       expect(contact[2]).toBeCloseTo(38.85, 3);
       expect(contact[1]).toBeCloseTo(
@@ -265,8 +281,13 @@ itWithModels(
           sizing,
         })[0];
       const end = -6.15 + size.width / 2;
-      expect(seatContact(refit(end + 0.05))[0]).toBeCloseTo(-6.15, 3);
+      const inboard = refit(end + 0.05);
+      expect(seatContact(inboard)[0]).toBeCloseTo(-6.15, 3);
+      // Less hangs there, so the heel is shorter.
+      expect(inboard.heelDepth).toBeLessThan(left.heelDepth!);
       expect(refit(end - 0.05).anchor).toEqual(initial.anchor);
+      expect(left.heelDepth).toBeCloseTo(HEEL_DEPTH[lv], 2);
+      expect(chest.heelDepth).toBeUndefined();
       expect(record.levels[lv].removals.map((r) => r.location).sort()).toEqual([
         L.CENTER_TORSO,
         L.RIGHT_ARM,

@@ -1,7 +1,8 @@
 /**
  * Build a disclosed seat's hardware. Plates and supports are fitted in seat
- * coordinates; every gun is drawn at its table size in body units. This path
- * does not change approved stock assemblies.
+ * coordinates, a longer heel on the drawn gun; every gun is drawn at its
+ * table size in body units. This path does not change approved stock
+ * assemblies.
  * @spec openspec/changes/artist-model-hotswap-no-procedural-fallback/specs/unit-sprite-system/spec.md
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
@@ -27,6 +28,7 @@ import {
   saddle,
   launcher,
   launcherSleeves,
+  heelSurface,
 } from './seatParts';
 import { groupBounds } from './surfaces';
 import {
@@ -59,9 +61,32 @@ export function seatHardware(
   sizing: IGunSizing,
 ): ISeatHardware {
   const built = arrangeSeat(seat, styles, level, sizing);
-  const plate =
-    styles.length === 1 && coverPlateSurface(seat, styles[0], sizing);
-  return plate ? { ...built, supports: [...built.supports, plate] } : built;
+  if (styles.length !== 1) return built;
+  const added: IMiniatureSurface[] = [];
+  const plate = coverPlateSurface(seat, styles[0], sizing);
+  if (plate) added.push(plate);
+  if (seat.heelDepth) {
+    const { forward } = built.slotFrames?.[0] ?? seat.anchor.rest;
+    added.push(
+      heelSurface(built.weapons[0], forward, seat.heelDepth, seat.group),
+    );
+  }
+  return added.length
+    ? { ...built, supports: [...built.supports, ...added] }
+    : built;
+}
+
+/** Whether the guns here take only a layout's pose, not its slot: a gun alone
+ * on a measured wrist or a sloped seat. */
+export function takesOnlyPose(
+  seat: ISeatHardpoint,
+  styles: readonly ModuleStyle[],
+): boolean {
+  return (
+    styles.length === 1 &&
+    (!!seat.barrelFit ||
+      (seat.launcherGrade !== undefined && isLauncherStyle(styles[0])))
+  );
 }
 
 function arrangeSeat(
@@ -78,12 +103,12 @@ function arrangeSeat(
       ? undefined
       : applyFrame({ ...seat.anchor.rest, scale: 1 }, [0, reach, 0]);
   let offset: IFrame;
-  if (layout && seat.barrelFit && styles.length === 1) {
+  if (layout && seat.barrelFit && takesOnlyPose(seat, styles)) {
     // A measured wrist translates the existing single replacement.
     offset = layout.slots[0].frame;
   } else if (
     seat.launcherGrade !== undefined &&
-    styles.length === 1 &&
+    takesOnlyPose(seat, styles) &&
     isLauncherStyle(styles[0])
   ) {
     // A box launcher lies flush on the sloped armor. Rotate about the

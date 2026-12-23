@@ -33,6 +33,7 @@ const FITTED = [
   'saddle',
   'coverPlate',
   'muzzle',
+  'heelDepth',
   'weaponLayouts',
 ] as const;
 /** What an extra seat is made of; anything else was never measured. */
@@ -88,7 +89,7 @@ export function checkPointsSurface(
   for (const [level, hash] of Object.entries(hashes))
     if (file.surfaceHash?.[level as MountLevel] !== hash)
       throw Error(
-        `Stale points file for ${body}: the ${level} surface is ${hash}`,
+        `Stale points file for ${body}: the ${level} surface is ${hash}, so measure ${file.seats.map((s) => s.id).join(', ')} again`,
       );
 }
 
@@ -130,6 +131,7 @@ function fittedAfterMove(
     saddle: point.saddle,
     coverPlate: point.coverPlate,
     muzzle,
+    heelDepth: point.heelDepth,
     weaponLayouts,
   };
 }

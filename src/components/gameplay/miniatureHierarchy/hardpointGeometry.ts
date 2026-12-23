@@ -132,6 +132,21 @@ function validateExtraPoint(
     );
 }
 
+function isCoverPlate(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  const { points, triangles } = value;
+  return (
+    Array.isArray(points) &&
+    points.length % 3 === 0 &&
+    points.every(Number.isFinite) &&
+    Array.isArray(triangles) &&
+    triangles.length % 3 === 0 &&
+    triangles.every(
+      (n) => Number.isInteger(n) && n >= 0 && n < points.length / 3,
+    )
+  );
+}
+
 export function validateSeatGeometry(
   hp: Record<string, unknown>,
   where: string,
@@ -144,6 +159,12 @@ export function validateSeatGeometry(
   }
   if (hp.muzzle !== undefined && !isPositiveFinite(hp.muzzle)) {
     errors.push(`${where}: muzzle must be a positive finite number`);
+  }
+  if (hp.coverPlate !== undefined && !isCoverPlate(hp.coverPlate)) {
+    errors.push(`${where}: coverPlate needs whole points and triangles`);
+  }
+  if (hp.heelDepth !== undefined && !isPositiveFinite(hp.heelDepth)) {
+    errors.push(`${where}: heelDepth must be a positive finite number`);
   }
   if (hp.weaponLayouts !== undefined)
     validateLayouts(
