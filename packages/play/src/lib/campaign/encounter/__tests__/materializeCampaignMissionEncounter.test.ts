@@ -206,6 +206,52 @@ describe('materializeCampaignMissionEncounter', () => {
     disableDiagnosticCapture(true);
   });
 
+  it('makes a new encounter against other units once the last one was fought', async () => {
+    const opponents = async (fought: readonly string[]) => {
+      const calls: FetchCall[] = [];
+      const make = makeMaterializationFetch(calls, 'enc-next');
+      const fetchImpl = jest.fn(async (input, init) =>
+        requestUrl(input) === '/api/encounters/enc-1'
+          ? jsonResponse({ encounter: { id: 'enc-1', gameSessionId: 'm1' } })
+          : make(input, init),
+      ) as unknown as typeof fetch;
+      const campaign = makeCampaign(fought.length ? ['enc-1'] : []);
+      const contract = campaign.missions.get('contract-1');
+      const result = await materializeCampaignMissionEncounter({
+        campaign: {
+          ...campaign,
+          missions: new Map([
+            [
+              'contract-1',
+              {
+                ...contract!,
+                lifecycleRulesVersion: 2,
+                lifecycle: {
+                  termDays: 90,
+                  results: fought.map((matchId) => ({
+                    matchId,
+                    appliedOn: '3025-01-05T12:00:00.000Z',
+                    result: 'victory' as const,
+                  })),
+                  installments: { paidThrough: 0, creditedCents: 0 },
+                },
+              },
+            ],
+          ]),
+        },
+        missionId: 'contract-1',
+        rosterUnits: makeRoster(4),
+        catalog: readyCatalog,
+        fetchImpl,
+      });
+      expect(result).toMatchObject({ encounterId: 'enc-next', reused: false });
+      return assignmentBodies(calls).slice(4);
+    };
+    const first = await opponents([]);
+    expect(first).toHaveLength(4);
+    expect(await opponents(['m1'])).not.toEqual(first);
+  });
+
   it('reuses an existing mission scenario encounter when it still exists', async () => {
     const calls: FetchCall[] = [];
     const fetchImpl = jest.fn(async (input, init) => {

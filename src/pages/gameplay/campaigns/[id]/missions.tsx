@@ -15,7 +15,10 @@ import {
   renderPendingCampaignPage,
   useCampaignPageShell,
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
-import { formatContractSalvageShare } from '@/pages-modules/gameplay/campaigns/missionContractDisplay';
+import {
+  contractProgress,
+  formatContractSalvageShare,
+} from '@/pages-modules/gameplay/campaigns/missionContractDisplay';
 import { contractInertReason } from '@/types/campaign/ContractLifecycleRules';
 import { MissionStatus } from '@/types/campaign/enums';
 import { IMission, IContract } from '@/types/campaign/Mission';
@@ -124,6 +127,13 @@ export function MissionCard({
                 )}
               </p>
             </div>
+            {inertReason === null &&
+              contractProgress(contract).map(({ label, value }) => (
+                <div key={label}>
+                  <p className="text-text-theme-secondary">{label}</p>
+                  <p className="text-text-theme-primary">{value}</p>
+                </div>
+              ))}
           </>
         )}
 

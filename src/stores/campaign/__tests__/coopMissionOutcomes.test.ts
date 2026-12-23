@@ -4,6 +4,10 @@
  */
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
+import {
+  newContractRules,
+  recordContractResult,
+} from '@/lib/campaign/contracts/contractCompletion';
 import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { coopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
 import {
@@ -11,6 +15,7 @@ import {
   createHostCoopSession,
   type ICoopSession,
 } from '@/types/campaign/CoopSession';
+import { createContract } from '@/types/campaign/Mission';
 import {
   COMBAT_OUTCOME_VERSION,
   CombatEndReason,
@@ -100,6 +105,47 @@ it('records a finished mission once', async () => {
   expect(campaignStore().getState().saveCampaign).toHaveBeenCalledTimes(1);
   expect(await record()).toBe('nothing-to-record');
   expect(fetchImpl).toHaveBeenCalledTimes(1);
+});
+
+it('looks for the next battle once a contract already counts one', async () => {
+  const campaignId = open(createHostCoopSession('ROOM', SESSION));
+  const first = coopMissionMatchId(campaignId, SESSION, MISSION);
+  const contract = createContract({
+    id: MISSION,
+    name: 'Raid',
+    employerId: 'davion',
+    targetId: 'liao',
+    startDate: '3025-01-01T12:00:00.000Z',
+    endDate: '3025-04-01T12:00:00.000Z',
+  });
+  campaignStore()
+    .getState()
+    .updateCampaign({
+      missions: new Map([
+        [
+          MISSION,
+          recordContractResult(
+            { ...contract, ...newContractRules(contract) },
+            {
+              matchId: first,
+              appliedOn: '3025-01-05T12:00:00.000Z',
+              result: 'victory',
+            },
+          ),
+        ],
+      ]),
+    });
+  const second = coopMissionMatchId(campaignId, SESSION, MISSION, 1);
+  expect(second).not.toBe(first);
+  const fetchImpl = answering(200, { outcome: outcomeOf(second) });
+  expect(await recordCoopMissionOutcome(campaignId, MISSION, fetchImpl)).toBe(
+    'recorded',
+  );
+  expect(fetchImpl).toHaveBeenCalledWith(
+    expect.stringContaining(second),
+    expect.anything(),
+  );
+  expect(campaignStore().getState().processedBattleIds).toEqual([second]);
 });
 
 it.each([

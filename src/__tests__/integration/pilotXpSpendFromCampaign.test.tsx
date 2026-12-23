@@ -66,7 +66,11 @@ jest.mock('@/components/shared/Toast', () => {
 // ICampaign (Date objects, Money, nested Maps, etc.). The page only
 // reads `getState().getCampaign()` for breadcrumbs + the not-found
 // guard, so a minimal stub is sufficient for this integration test.
-const mockCampaign = { id: 'campaign-test-1', name: 'Test Campaign' };
+const mockCampaign = {
+  id: 'campaign-test-1',
+  name: 'Test Campaign',
+  options: { xpCostMultiplier: 1 },
+};
 jest.mock('@/stores/campaign/useCampaignStore', () => ({
   useCampaignStore: () => ({
     getState: () => ({
@@ -108,10 +112,9 @@ function makeVaultPilot(overrides?: Partial<IPilot>): IPilot {
       totalKills: 0,
       killRecords: [],
       missionHistory: [],
-      // 250 XP affords a gunnery 4 → 3 upgrade (cost 200 per
-      // GUNNERY_IMPROVEMENT_COSTS) and leaves 50 XP after.
-      xp: 250,
-      totalXpEarned: 250,
+      // The campaign's price for gunnery 4 → 3 is 12 XP, which leaves 8.
+      xp: 20,
+      totalXpEarned: 20,
       rank: 'MechWarrior',
     },
     createdAt: now,
@@ -170,7 +173,7 @@ beforeEach(() => {
         pilotName: 'Phoenix Hawk Pilot',
         status: CampaignPilotStatus.Active,
         wounds: 0,
-        xp: 250,
+        xp: 20,
         campaignXpEarned: 0,
         campaignKills: 0,
         campaignMissions: 0,
@@ -232,17 +235,20 @@ describe('Pilot XP spend from campaign — integration', () => {
     expect(screen.getByRole('tab', { name: 'Abilities' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Assignment' })).toBeInTheDocument();
     // The Progression tab body shows the vault pilot's available XP.
-    expect(screen.getByText('250')).toBeInTheDocument();
+    expect(screen.getAllByText('20')[0]).toBeInTheDocument();
   });
 
   it('Improve Gunnery: rendered DOM updates after the API + refresh succeed', async () => {
     // Sequence the fetch handler to return success on improve-gunnery, then
-    // a refreshed pilots list with gunnery 3 + 50 XP.
-    fetchHandler = ({ url, method }) => {
+    // a refreshed pilots list with gunnery 3 + 8 XP.
+    fetchHandler = ({ url, method, body }) => {
       if (
         url === '/api/pilots/pilot-vault-1/improve-gunnery' &&
         method === 'POST'
       ) {
+        expect(JSON.parse(body ?? '{}')).toEqual({
+          campaign: { xpCostMultiplier: 1 },
+        });
         return { success: true };
       }
       if (url === '/api/pilots' && method === 'GET') {
@@ -258,8 +264,8 @@ describe('Pilot XP spend from campaign — integration', () => {
                 totalKills: 0,
                 killRecords: [],
                 missionHistory: [],
-                xp: 50,
-                totalXpEarned: 250,
+                xp: 8,
+                totalXpEarned: 20,
                 rank: 'MechWarrior',
               },
             }),
@@ -277,7 +283,7 @@ describe('Pilot XP spend from campaign — integration', () => {
     // Pre-condition: gunnery 4 visible. The `4/5` badge is the most
     // surgical anchor since the bare "4" appears in multiple places.
     expect(screen.getByText('4/5')).toBeInTheDocument();
-    expect(screen.getByText('250')).toBeInTheDocument();
+    expect(screen.getAllByText('20')[0]).toBeInTheDocument();
 
     // Click the Gunnery row's Upgrade button. Multiple "Upgrade" buttons
     // exist (Gunnery + Piloting); the first is Gunnery.
@@ -288,10 +294,10 @@ describe('Pilot XP spend from campaign — integration', () => {
     });
 
     // After the POST + loadPilots refresh, the Progression tab's badge
-    // updates to the new gunnery (3) and the XP card shows 50.
+    // updates to the new gunnery (3) and the XP card shows 8.
     await waitFor(() => {
       expect(screen.getByText('3/5')).toBeInTheDocument();
-      expect(screen.getByText('50')).toBeInTheDocument();
+      expect(screen.getAllByText('8')[0]).toBeInTheDocument();
     });
   });
 });

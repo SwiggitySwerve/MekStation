@@ -681,7 +681,7 @@ describe('semantic browser inventory', () => {
     const local = memoryStorage();
     const owner = createLifecycleAwareStorage(local, () => 42);
     const inert = campaignBody({
-      missions: [['m1', { id: 'm1', lifecycleRulesVersion: 2 }]],
+      missions: [['m1', { id: 'm1', lifecycleRulesVersion: 3 }]],
     });
     owner.setItem(`campaign-${CAMPAIGN}`, envelope(inert));
     expect(local.getItem(`campaign-${CAMPAIGN}.lifecycle`)).not.toBeNull();
@@ -728,7 +728,7 @@ describe('semantic browser inventory', () => {
     createLifecycleAwareStorage(local, () => 42).setItem(
       `campaign-${CAMPAIGN}`,
       envelope(
-        campaignBody({ missions: [['m1', { lifecycleRulesVersion: 2 }]] }),
+        campaignBody({ missions: [['m1', { lifecycleRulesVersion: 3 }]] }),
       ),
     );
     local.setItem(`campaign-${CAMPAIGN}`, envelope(campaignBody()));

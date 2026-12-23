@@ -1004,7 +1004,7 @@ describe('useCampaignPersistenceStore', () => {
       // No bearer; the reader level (S1b) is the only other header.
       expect(lastPutHeaders(fetchMock)).toEqual({
         'Content-Type': 'application/json',
-        'X-MekStation-Lifecycle-Rules': '1',
+        'X-MekStation-Lifecycle-Rules': '2',
       });
 
       window.sessionStorage.clear();
@@ -1017,7 +1017,7 @@ describe('useCampaignPersistenceStore', () => {
       // No bearer; the reader level (S1b) is the only other header.
       expect(lastPutHeaders(fetchMock)).toEqual({
         'Content-Type': 'application/json',
-        'X-MekStation-Lifecycle-Rules': '1',
+        'X-MekStation-Lifecycle-Rules': '2',
       });
     });
 

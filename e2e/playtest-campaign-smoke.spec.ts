@@ -7,7 +7,7 @@
  *     the multi-step create wizard)
  *   - Walks every campaign sub-route (dashboard / personnel / forces /
  *     missions / mech-bay / repair-bay / medical-bay / salvage / hiring /
- *     finances / contract-market / prestige-morale)
+ *     finances / contract-market / prestige-morale / options)
  *   - Asserts each surface mounts without a critical console error and
  *     without an unhandled rejection
  *   - Deletes the test campaign on teardown so reruns are clean
@@ -29,7 +29,7 @@ import { createTestCampaign, deleteCampaign } from './fixtures/campaign';
 // Configuration
 // =============================================================================
 
-// Campaign route compilation in dev mode + the 12-route walk are the
+// Campaign route compilation in dev mode + the 13-route walk are the
 // main cost; allow generous time.
 test.setTimeout(120_000);
 
@@ -67,6 +67,7 @@ const CAMPAIGN_SUBROUTES: readonly ICampaignSubRoute[] = [
     label: 'Prestige & Morale',
     headingPattern: /prestige|morale/i,
   },
+  { path: '/options', label: 'Options', headingPattern: /options/i },
 ];
 
 // =============================================================================

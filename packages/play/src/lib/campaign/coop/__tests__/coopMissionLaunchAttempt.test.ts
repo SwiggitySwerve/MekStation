@@ -83,6 +83,27 @@ function fixture() {
   };
 }
 
+it('does not return an encounter whose battle the contract already counts', async () => {
+  const fetchImpl = jest.fn(
+    async (input: RequestInfo | URL) =>
+      ({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          encounter: {
+            id: String(input).split('/').pop(),
+            gameSessionId: String(input).endsWith('enc-1') ? 'm1' : 'm2',
+          },
+        }),
+      }) as Response,
+  );
+  const read = (fought: readonly string[]) =>
+    readRecordedCoopEncounter(['enc-1', 'enc-2'], fetchImpl, fought);
+  expect(await read([])).toBe('enc-1');
+  expect(await read(['m1'])).toBe('enc-2');
+  expect(await read(['m1', 'm2'])).toBeNull();
+});
+
 describe('co-op mission launch attempt', () => {
   it('takes the mission guard synchronously before preparation can yield', async () => {
     const input = fixture();

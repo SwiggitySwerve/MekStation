@@ -46,6 +46,7 @@ import type {
 
 import { restoreBattleOutcomeState } from './campaignBattleOutcomeState';
 import { campaignDayStores } from './campaignDayStores';
+import { syncCampaignPilotRecords } from './campaignPilotRecords';
 import { appendContractPaymentActivityEntries } from './contractPaymentActivity';
 import {
   captureDayAdvanceSnapshot,
@@ -348,6 +349,7 @@ export function commitDay(
       toast({ message, variant: 'error' }),
     );
     persistDayAwardGrants(day.events, campaignDayStores);
+    void syncCampaignPilotRecords();
     return result.committed ? day.committedReport : null;
   };
   return isPromiseLike(saveResult)

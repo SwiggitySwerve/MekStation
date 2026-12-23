@@ -12,6 +12,7 @@ import {
   ALL_PRESETS,
 } from '@/types/campaign/CampaignPreset';
 import { CampaignType } from '@/types/campaign/CampaignType';
+import { PersonnelMarketStyle } from '@/types/campaign/markets/marketTypes';
 
 export function getPresetDefinition(preset: CampaignPreset): IPresetDefinition {
   switch (preset) {
@@ -50,6 +51,7 @@ export function getCampaignTypeDefaults(
   }
 }
 
+/** The options a new campaign starts with. */
 export function applyPreset(
   preset: CampaignPreset,
   campaignType: CampaignType,
@@ -57,7 +59,14 @@ export function applyPreset(
   const defaults = createDefaultCampaignOptions();
   const typeDefaults = getCampaignTypeDefaults(campaignType);
   const presetDef = getPresetDefinition(preset);
-  return { ...defaults, ...typeDefaults, ...presetDef.overrides };
+  return {
+    ...defaults,
+    // Only new campaigns hire from the start. The defaults keep hiring off,
+    // because a save without the setting reads as off.
+    personnelMarketStyle: PersonnelMarketStyle.MEKHQ,
+    ...typeDefaults,
+    ...presetDef.overrides,
+  };
 }
 
 export function exportPreset(options: ICampaignOptions): string {

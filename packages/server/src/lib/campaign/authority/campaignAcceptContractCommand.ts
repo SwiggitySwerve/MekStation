@@ -27,6 +27,7 @@ import {
   parseCampaignAuthority,
 } from '@/lib/campaign/authority/campaignAuthority';
 import { buildCampaignSourcePrivateEnvelope } from '@/lib/campaign/authority/campaignSourcePrivateEnvelope';
+import { newContractRules } from '@/lib/campaign/contracts/contractCompletion';
 import { authoritativeContractOfferOf } from '@/lib/campaign/markets/authoritativeOffers';
 import { rehydrateContractMarket } from '@/lib/campaign/persistence/missionSerialization';
 import { replayCampaignEvents } from '@/lib/campaign/sync/applyCampaignEvent';
@@ -336,9 +337,9 @@ export function readCampaignSourceMarket(
  * The `campaigns` row the source record becomes once the acceptance commits.
  *
  * Built from the RAW stored offer rather than the rehydrated one, so the
- * mission the row gains is byte-for-byte the offer it already held with the
- * one field acceptance changes - `status: ACTIVE`, exactly what the client's
- * `acceptContractOffer` writes through `acceptContract`. The market loses
+ * mission the row gains is byte-for-byte the offer it already held plus what
+ * acceptance adds - `status: ACTIVE` and the contract rules, exactly what the
+ * client's `acceptContractOffer` writes through `acceptContract`. The market loses
  * that offer and keeps everything else, including `declinedOfferIds`.
  *
  * Any prior entry under this id is dropped before the accepted one is
@@ -372,7 +373,14 @@ function nextSourceRecordAfterAccept(
     ...source.storedBody,
     missions: [
       ...source.storedMissions.filter((entry) => entry[0] !== contractId),
-      [contractId, { ...acceptedOffer, status: MissionStatus.ACTIVE }],
+      [
+        contractId,
+        {
+          ...acceptedOffer,
+          ...newContractRules(acceptedOffer),
+          status: MissionStatus.ACTIVE,
+        },
+      ],
     ],
     contractMarket: {
       ...source.storedMarket,
