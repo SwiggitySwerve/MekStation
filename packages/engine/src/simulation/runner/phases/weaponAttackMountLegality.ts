@@ -43,6 +43,7 @@ import {
   calculateOccupiedLOS,
   resolveOccupiedLineOfSightContext,
 } from '@/utils/gameplay/lineOfSight.occupied';
+import { loadedWeapon } from '@/utils/gameplay/mmlRounds';
 import { nativeDamageTargetBlockedReason } from '@/utils/gameplay/nativeDamageTarget';
 import {
   getWeaponRangeBracket,
@@ -398,7 +399,11 @@ export function legalDeclaredTargetIdsForPrimarySelection(options: {
       continue;
     }
 
-    const baseWeapon = hydratedWeapon ?? createMinimalWeapon(weaponId);
+    const fireMode = requestedWeaponFireMode(weaponId, attackEvent.payload);
+    const baseWeapon = loadedWeapon(
+      hydratedWeapon ?? createMinimalWeapon(weaponId),
+      fireMode,
+    );
     const selectedModeId = attackEvent.payload.weaponModes?.[weaponId];
     const selectedMode = getSelectedFiringMode(baseWeapon, selectedModeId);
     const ammoWeaponType = selectedAmmoWeaponType(baseWeapon, selectedMode);
@@ -417,7 +422,6 @@ export function legalDeclaredTargetIdsForPrimarySelection(options: {
       continue;
     }
 
-    const fireMode = requestedWeaponFireMode(weaponId, attackEvent.payload);
     const preShot = evaluateRunnerMountPreShotLegality({
       currentState,
       manifestsByUnit: options.manifestsByUnit,

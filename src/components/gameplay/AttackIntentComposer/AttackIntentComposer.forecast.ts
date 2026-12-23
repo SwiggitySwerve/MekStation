@@ -22,6 +22,7 @@ import { combatStateForProjection } from '@/utils/gameplay/combatProjection.stat
 import { weaponBracketAtDistance } from '@/utils/gameplay/combatProjection.targeting';
 import { deriveToHitProjection } from '@/utils/gameplay/combatProjection.toHit';
 import { weaponImpactForStatus } from '@/utils/gameplay/combatProjection.weaponOptions';
+import { loadedStatus } from '@/utils/gameplay/mmlRounds';
 import { recordedSessionGrid } from '@/utils/gameplay/sessionTerrain';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 import { resolveWeaponFireMode } from '@/utils/gameplay/weaponAttackBuilder';
@@ -296,7 +297,8 @@ function projectVolleyGroups(
               ),
             }
           : weapon,
-      );
+      )
+      .map((weapon) => loadedStatus(weapon, unit.ammoState));
     if (weapons.length === 0) continue;
     const { attacker, tokens, combatState } = buildComposerProjectionInputs({
       session,

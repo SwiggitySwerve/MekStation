@@ -39,6 +39,10 @@ import {
 import { getTwistedFacing } from '@/utils/gameplay/firingArc';
 import { standingHeat } from '@/utils/gameplay/heat';
 import { isIndirectFireCapable } from '@/utils/gameplay/indirectFire';
+import {
+  isMultiMissileLauncher,
+  loadedStatus,
+} from '@/utils/gameplay/mmlRounds';
 
 import type {
   IAttackComposerContext,
@@ -244,16 +248,27 @@ export function buildWeaponPaletteRows(
   const focusedUnit = intent.focusedTargetId
     ? viewState.units[intent.focusedTargetId]
     : undefined;
-  const legalityByWeaponId = new Map(
+  const inReach = (weapons: readonly IWeaponStatus[]) =>
     focusedUnit && grid
       ? deriveWeaponLegalityForTarget({
-          weapons: context.weapons,
+          weapons: weapons.map((weapon) =>
+            loadedStatus(weapon, unit.ammoState),
+          ),
           ...geometry.forTarget(focusedUnit),
           composedTwist: intent.composedTwist,
           grid,
           minimumRangeApplies: true,
-        }).map((option) => [option.weaponId, option])
-      : [],
+        })
+      : [];
+  // An MML fired indirectly reaches farther than with the missiles it has now.
+  const lobbed = context.weapons
+    .filter((weapon) => isMultiMissileLauncher(weapon.id, weapon.name))
+    .map((weapon) => ({ ...weapon, mode: 'Indirect' as const }));
+  const legalityByWeaponId = new Map(
+    [
+      ...inReach(context.weapons),
+      ...inReach(lobbed).filter((option) => option.available),
+    ].map((option) => [option.weaponId, option]),
   );
   const primaryTargetId = selectPrimaryTargetId(intent);
   const assignmentByWeaponId = new Map(
