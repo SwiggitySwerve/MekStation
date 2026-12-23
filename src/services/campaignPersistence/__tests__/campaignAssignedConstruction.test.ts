@@ -1,10 +1,12 @@
 import type { ICampaignJournalEnvelope } from '@/lib/campaign/sync/JournalCampaignEventStore';
+import type { IRefitOrder } from '@/types/campaign/Refit';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
 import { getOrCreateHostInstanceId } from '@/lib/campaign/authority/campaignHostInstance';
 import { saveCampaignRecordThroughJournal } from '@/lib/campaign/authority/campaignRecordJournalSave';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
+import { DEFAULT_UNIT_CONFIGURATION } from '@/lib/campaign/refit/unitConfiguration';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import {
   getSQLiteService,
@@ -19,6 +21,7 @@ import {
   getVersionRepository,
   resetVersionRepository,
 } from '@/services/units/VersionRepository';
+import { RefitClass } from '@/types/campaign/Refit';
 
 import atlas from '../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import {
@@ -167,6 +170,72 @@ it('freezes each built-in at enrollment and ignores client-supplied construction
     design: { tonnage: 95 },
   });
   expect(read).toHaveBeenCalledTimes(2);
+});
+
+it('gives a unit its refit design through the journal, and only with a finished order', async () => {
+  const created = getUnitRepository().create({
+    chassis: 'Atlas',
+    variant: 'Refit',
+    data: { ...atlas, id: 'editor-tab', tonnage: 95 },
+  });
+  if (!created.success || !created.data) throw new Error('create failed');
+  const refitted = unit('a', created.data.id);
+  const order: IRefitOrder = {
+    id: 'refit-a',
+    unitId: 'a',
+    targetConfiguration: DEFAULT_UNIT_CONFIGURATION,
+    targetDesign: {
+      unitRef: created.data.id,
+      sourceVersion: 1,
+      chassis: 'Atlas',
+      variant: 'Refit',
+      limits: {
+        unitId: 'a',
+        maxArmorPerLocation: {},
+        maxStructurePerLocation: {},
+        maxAmmoPerBin: {},
+      },
+    },
+    refitClass: RefitClass.EquipmentSwap,
+    estimatedCost: 0,
+    estimatedHours: 8,
+    hoursCompleted: 0,
+    status: 'in-progress',
+    createdAt: now,
+  };
+  const journal = new SQLiteEventJournal<ICampaignJournalEnvelope>(
+    db(),
+    () => now,
+  );
+  const write = (
+    baseVersion: number,
+    entry: IRosterUnitProjection,
+    status: IRefitOrder['status'],
+  ) => {
+    const record = envelope(entry);
+    return saveCampaignRecordThroughJournal(journal, {
+      purpose: baseVersion ? 'checkpoint' : 'genesis',
+      hostInstanceId: getOrCreateHostInstanceId(),
+      occurredAt: now,
+      envelope: {
+        ...record,
+        body: { ...record.body, refitOrders: [{ ...order, status }] },
+      },
+      baseVersion,
+    });
+  };
+  expect((await write(0, unit('a'), 'in-progress')).kind).toBe('ok');
+  expect(assigned('refit:refit-a')?.unitRef).toBe(created.data.id);
+  await expect(write(1, refitted, 'in-progress')).rejects.toThrow(
+    /cannot change its assigned design/,
+  );
+  await expect(write(1, refitted, 'cancelled')).rejects.toThrow(
+    /cannot change its assigned design/,
+  );
+  expect((await write(1, refitted, 'completed')).kind).toBe('ok');
+  expect(JSON.parse(assigned('a')!.data).tonnage).toBe(95);
+  expect(assigned('refit:refit-a')).toBeNull();
+  expect((await write(2, refitted, 'completed')).kind).toBe('ok');
 });
 
 it('refuses missing or mismatched copies without a lookup of the current design', () => {

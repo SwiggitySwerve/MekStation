@@ -822,6 +822,7 @@ test.describe('Campaign Flow - Damage Carry-Forward', () => {
         await expect(page.getByTestId('salvage-panel')).toBeVisible({
           timeout: 20_000,
         });
+        await page.getByTestId('salvage-accept-salvage-medium-laser').click();
         await expect(page.getByTestId('salvage-value-total')).toContainText(
           '250,000 C-Bills',
         );
@@ -902,7 +903,8 @@ test.describe('Campaign Flow - Damage Carry-Forward', () => {
         }, seeded.campaignId);
         expect(serverRecord).toEqual({
           campaignId: seeded.campaignId,
-          version: saved.version,
+          // Accepting the salvaged part above is saved too.
+          version: saved.version + 1,
           repairTicketCount: 1,
           salvageReportValue: 250_000,
           auditEntryCount: 1,

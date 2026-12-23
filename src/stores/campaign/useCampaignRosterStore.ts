@@ -38,6 +38,7 @@ import {
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 
 import { reviveRosterEntrySalary } from '@/lib/campaign/persistence/rosterEntry';
+import { seatPilot, unseatPilot } from '@/lib/campaign/personnel/pilotSeats';
 import { normalizeRosterPilotDeparture } from '@/lib/campaign/personnel/statusRules';
 import { selectUnitReadiness } from '@/lib/campaign/readiness/selectUnitReadiness';
 import { backfillLegacyRosterUnitRefs } from '@/lib/campaign/wizard/legacyRosterUnitBackfill';
@@ -153,14 +154,11 @@ export const useCampaignRosterStore = create<CampaignRosterStore>()(
       },
 
       assignPilot: (unitId, pilotId) => {
-        set((state) => ({
-          units: state.units.map((u) =>
-            u.unitId === unitId ? { ...u, pilotId } : u,
-          ),
-          pilots: state.pilots.map((p) =>
-            p.pilotId === pilotId ? { ...p, assignedUnitId: unitId } : p,
-          ),
-        }));
+        set((state) => seatPilot(state, unitId, pilotId));
+      },
+
+      unassignPilot: (pilotId) => {
+        set((state) => unseatPilot(state, pilotId));
       },
 
       // ===================================================================

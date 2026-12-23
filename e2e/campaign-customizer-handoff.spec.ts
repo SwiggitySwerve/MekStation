@@ -158,8 +158,17 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
     const baseURL = testInfo.project.use.baseURL ?? 'http://localhost:3600';
     const ctx = await playwrightRequest.newContext({ baseURL });
     for (const campaignId of Array.from(persistedCampaignIds)) {
+      const path = `/api/campaigns/${encodeURIComponent(campaignId)}`;
       try {
-        await ctx.delete(`/api/campaigns/${encodeURIComponent(campaignId)}`);
+        // Each refit order saved its design to the library.
+        const record = (await (await ctx.get(path)).json()) as {
+          body?: {
+            refitOrders?: readonly { targetDesign?: { unitRef: string } }[];
+          };
+        };
+        for (const { targetDesign } of record.body?.refitOrders ?? [])
+          if (targetDesign) persistedDesignIds.add(targetDesign.unitRef);
+        await ctx.delete(path);
       } catch {
         // Cleanup is best-effort; the campaign may already be deleted.
       }
@@ -253,6 +262,12 @@ test.describe('campaign customizer handoff @campaign @customizer', () => {
       await page.request.get(`/api/campaigns/${encodeURIComponent(campaignId)}`)
     ).json()) as { body: { refitOrders?: readonly unknown[] } };
     expect(serverRecord.body.refitOrders).toHaveLength(1);
+    expect(serverRecord.body.refitOrders?.[0]).toMatchObject({
+      targetDesign: {
+        unitRef: expect.stringMatching(/^custom-/),
+        sourceVersion: 1,
+      },
+    });
   });
 
   test('refuses a refit for a roster projection without campaign force ownership', async ({

@@ -21,6 +21,7 @@ import { useUnitStore, useUnitStoreApi } from '@/stores/useUnitStore';
 import { validateConstruction } from '@/utils/construction/constructionRules/validation';
 
 import { useCampaignCustomizerSession } from './CampaignCustomizerSessionContext';
+import { saveRefitDesign } from './saveRefitDesign';
 
 function validationTabFor(message: string): CustomizerTabId {
   const lower = message.toLowerCase();
@@ -126,6 +127,7 @@ export function CampaignRefitCommandBar({
           unitId: session.route.unitId,
           currentConfiguration: session.currentConfiguration,
           targetConfiguration: latestTarget,
+          saveDesign: () => saveRefitDesign(store.getState().id),
         });
         if (!result.applied || !result.order) {
           setSaveError(

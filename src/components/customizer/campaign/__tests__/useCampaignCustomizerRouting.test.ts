@@ -50,15 +50,15 @@ jest.mock('@/lib/campaign/refit/unitConfiguration', () => ({
 jest.mock('@/lib/campaign/customizer/campaignCustomizerSession', () => ({
   buildCampaignEditorUnitState: (input: unknown) => input,
   campaignEditorSessionKey: (...parts: string[]) => parts.join(':'),
+  extractMechBuildConfigFromUnitState: (state: { tonnage: number }) => ({
+    from: state,
+  }),
 }));
-// Unbound units keep the legacy template; bound units load their assigned copy.
+// Units without a design keep the legacy template; others load their own.
 const mockLoadCampaignRefitDesign = jest.fn();
-const mockResolveAssignedRefitBaseline = jest.fn();
 jest.mock('@/lib/campaign/customizer/campaignRefitAssignedDesign', () => ({
   loadCampaignRefitDesign: (input: unknown) =>
     mockLoadCampaignRefitDesign(input),
-  resolveAssignedRefitBaseline: (...args: unknown[]) =>
-    mockResolveAssignedRefitBaseline(...args),
 }));
 const mockCreateUnitFromFullState = jest.fn();
 jest.mock('@/stores/unitStoreRegistry', () => ({
@@ -121,7 +121,6 @@ describe('useCampaignCustomizerRouting campaign load', () => {
     mockLoadCampaignRefitDesign.mockReset().mockResolvedValue({
       kind: 'legacy',
     });
-    mockResolveAssignedRefitBaseline.mockReset();
     mockRosterUnits.length = 0;
     mockPersistenceState.baseVersion = 0;
     mockPersistenceState.dirty = false;
@@ -318,7 +317,6 @@ describe('useCampaignCustomizerRouting assigned designs', () => {
     mockLoadCampaign.mockReset().mockResolvedValue(true);
     mockCreateUnitFromFullState.mockReset();
     mockLoadCampaignRefitDesign.mockReset();
-    mockResolveAssignedRefitBaseline.mockReset();
     mockRosterUnits.length = 0;
     mockRosterUnits.push(boundUnit as never);
     mockPersistenceState.baseVersion = 2;
@@ -338,10 +336,6 @@ describe('useCampaignCustomizerRouting assigned designs', () => {
       kind: 'assigned',
       state: assignedState,
     });
-    mockResolveAssignedRefitBaseline.mockReturnValue({
-      kind: 'ready',
-      currentConfiguration: appliedRefit,
-    });
 
     const { result } = renderRouting({ editorUnitId: EDITOR_UNIT_ID });
 
@@ -356,13 +350,10 @@ describe('useCampaignCustomizerRouting assigned designs', () => {
         unit: boundUnit,
       }),
     );
-    expect(mockResolveAssignedRefitBaseline).toHaveBeenCalledWith(
-      assignedState,
-      appliedRefit,
-    );
-    expect(result.current.campaignSession?.currentConfiguration).toBe(
-      appliedRefit,
-    );
+    // An older refit that never reached the design is not the current build.
+    expect(result.current.campaignSession?.currentConfiguration).toEqual({
+      from: assignedState,
+    });
     expect(result.current.unavailableUnitId).toBeNull();
   });
 
@@ -391,25 +382,6 @@ describe('useCampaignCustomizerRouting assigned designs', () => {
       expect(result.current.unavailableUnitId).toBe('unit-atlas'),
     );
     expect(result.current.isCampaignLoading).toBe(false);
-    expect(result.current.campaignSession).toBeNull();
-    expect(mockCreateUnitFromFullState).not.toHaveBeenCalled();
-  });
-
-  it('shows the unit as unavailable when an applied refit conflicts with the copy', async () => {
-    mockLoadCampaignRefitDesign.mockResolvedValue({
-      kind: 'assigned',
-      state: assignedState,
-    });
-    mockResolveAssignedRefitBaseline.mockReturnValue({
-      kind: 'refused',
-      message: 'conflict',
-    });
-
-    const { result } = renderRouting({ editorUnitId: EDITOR_UNIT_ID });
-
-    await waitFor(() =>
-      expect(result.current.unavailableUnitId).toBe('unit-atlas'),
-    );
     expect(result.current.campaignSession).toBeNull();
     expect(mockCreateUnitFromFullState).not.toHaveBeenCalled();
   });

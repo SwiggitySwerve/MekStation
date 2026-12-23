@@ -34,6 +34,7 @@ import {
   persistDayAwardGrants,
   registerBuiltinProcessors,
 } from '@/lib/campaign/processors';
+import { rosterAfterRefits } from '@/lib/campaign/refit/refitDesign';
 import { ICampaign } from '@/types/campaign/Campaign';
 
 import type { IDayAdvanceSnapshot } from './dayAdvanceSnapshot';
@@ -51,6 +52,7 @@ import {
   recordStoredCampaign,
   rollbackDayAdvance,
 } from './dayAdvanceSnapshot';
+import { useCampaignRosterStore } from './useCampaignRosterStore';
 import {
   snapshotRosterPilots,
   withBattleQueueAttached,
@@ -456,6 +458,25 @@ function computeDay(
 }
 
 /**
+ * Move each unit whose refit finished on any of the advance's days to its new
+ * design in the live roster, noted on `snapshot` so a rollback takes it back.
+ */
+function installFinishedRefits(
+  snapshot: IDayAdvanceSnapshot,
+  campaign: ICampaign,
+): void {
+  const { units, replaceUnitsForCampaign } = useCampaignRosterStore.getState();
+  const refitted = rosterAfterRefits(
+    units,
+    snapshot.campaign.refitOrders,
+    campaign.refitOrders,
+  );
+  if (refitted === units) return;
+  replaceUnitsForCampaign(campaign.id, refitted);
+  snapshot.appliedRosterUnits = refitted;
+}
+
+/**
  * Write computed days to the stores, up to the save: the state the last one
  * left, and every day's activity entries. An outcome queued since the days
  * were computed (in the store, or in `laterQueued`) is not theirs: it stays
@@ -498,6 +519,7 @@ export function installDays(
     outcomeApplyErrors: day.outcomeApplyErrors,
   });
   recordStoredCampaign(snapshot, campaign);
+  installFinishedRefits(snapshot, campaign);
   syncReportMissions(get, day.report.campaign);
   days.forEach((each) =>
     emitDailyActivityEntries(get, each.report, each, each.events),

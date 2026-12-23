@@ -6,13 +6,13 @@
  * @spec openspec/specs/campaign-combat-loop/spec.md
  * @spec openspec/specs/campaign-authority/spec.md
  */
-import type { SerializedCampaignRosterEntry } from '@/types/campaign/SerializedCampaign';
 import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
 
 import { readSoloOperation } from '@/services/campaignPersistence/SoloOperationStore';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { soloAssignmentSchema } from '@/types/campaign/SoloAssignment';
 
+import { seatPilot } from '../personnel/pilotSeats';
 import { isRosterPilotDeployable } from '../personnel/statusRules';
 import {
   readSoloSource,
@@ -27,15 +27,6 @@ import {
   soloRoster,
 } from './soloRoster';
 import { assertSoloWorkspace } from './soloWorkspace';
-
-/** Assignment is the unit's pilotId mirrored by the entry's assignedUnitId;
- * unitRef caches the assigned design and leaves with the unit. */
-function unseated(
-  pilot: SerializedCampaignRosterEntry,
-): SerializedCampaignRosterEntry {
-  const { assignedUnitId: _unit, unitRef: _design, ...rest } = pilot;
-  return rest;
-}
 
 export function assignSoloPilot(
   access: ISoloCampaignAccess,
@@ -87,14 +78,7 @@ export function assignSoloPilot(
       updatedAt: new Date().toISOString(),
       rosterProjection: {
         ...roster,
-        units: units.map((u) => (u.unitId === unitId ? { ...u, pilotId } : u)),
-        pilots: pilots.map((p) =>
-          p.pilotId === pilotId
-            ? { ...unseated(p), assignedUnitId: unitId }
-            : p === prior
-              ? unseated(p)
-              : p,
-        ),
+        ...seatPilot(roster, unitId, pilotId),
       },
     });
   }).immediate();

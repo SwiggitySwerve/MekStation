@@ -37,6 +37,8 @@ import {
   registerBuiltinProcessors,
   _resetBuiltinRegistration,
 } from '@/lib/campaign/processors';
+import { refitProcessor } from '@/lib/campaign/processors/refitProcessor';
+import { DEFAULT_UNIT_CONFIGURATION } from '@/lib/campaign/refit/unitConfiguration';
 import {
   installCampaignPersistenceWiring,
   uninstallCampaignPersistenceWiring,
@@ -53,6 +55,7 @@ import { usePilotStore } from '@/stores/usePilotStore';
 import { resetPilotRequestsForTests } from '@/stores/usePilotStore.api';
 import { clientSafeStorage } from '@/stores/utils/clientSafeStorage';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
+import { RefitClass } from '@/types/campaign/Refit';
 import {
   CombatEndReason,
   COMBAT_OUTCOME_VERSION,
@@ -697,6 +700,71 @@ describe('T6 co-op host computes the day before the host commits it', () => {
     expect(vaultAwards()).toBe(0);
     expect(campaignPuts(server)).toEqual([]);
     expect(store.getState().campaign!.id).toBe('campaign-elsewhere');
+  });
+
+  it('(C7) a refit that finishes on the day moves the unit only once the host commits', async () => {
+    const { store, server, host } = await buildWorld();
+    getDayPipeline().register(refitProcessor);
+    const unit = {
+      unitId: 'u1',
+      unitRef: 'atlas-as7-d',
+      unitSource: 'canonical' as const,
+      unitName: 'Atlas AS7-D',
+      chassisVariant: 'AS7-D',
+      readiness: 'Ready' as const,
+    };
+    useCampaignRosterStore.getState().addUnit(unit);
+    const limits = {
+      unitId: 'u1',
+      maxArmorPerLocation: { left_arm: 30 },
+      maxStructurePerLocation: { left_arm: 17 },
+      maxAmmoPerBin: {},
+    };
+    store.getState().updateCampaign({
+      refitOrders: [
+        {
+          id: 'refit-1',
+          unitId: 'u1',
+          targetConfiguration: DEFAULT_UNIT_CONFIGURATION,
+          targetDesign: {
+            unitRef: 'custom-atlas',
+            sourceVersion: 1,
+            chassis: 'Atlas',
+            variant: 'Refit',
+            limits,
+          },
+          refitClass: RefitClass.VariantUpgrade,
+          estimatedCost: 1,
+          estimatedHours: 1,
+          hoursCompleted: 0,
+          status: 'in-progress',
+          createdAt: '3025-01-01T00:00:00.000Z',
+        },
+      ],
+    });
+    const units = () => useCampaignRosterStore.getState().units;
+
+    host.onIntent = () => host.refuse('not now');
+    expect(await store.getState().advanceDay()).toBeNull();
+    expect(units()).toEqual([unit]);
+    expect(store.getState().campaign!.refitOrders?.[0].status).toBe(
+      'in-progress',
+    );
+
+    host.onIntent = () => host.commit();
+    expect(await store.getState().advanceDay()).not.toBeNull();
+    const refitted = {
+      unitId: 'u1',
+      unitRef: 'custom-atlas',
+      unitSource: 'custom',
+      sourceVersion: 1,
+    };
+    expect(units()).toEqual([expect.objectContaining(refitted)]);
+    // The day's save carries the finished order and the moved unit together.
+    expect(server.record!.body.refitOrders?.[0].status).toBe('completed');
+    expect(server.record!.body.rosterProjection?.units).toEqual([
+      expect.objectContaining(refitted),
+    ]);
   });
 });
 

@@ -5,7 +5,7 @@
  * Surfaces three tabs:
  *   - Progression — wraps the existing PilotProgressionPanel
  *   - Abilities   — wraps the existing PilotAbilitiesPanel
- *   - Assignment  — new CrewAssignmentPanel calling useForceStore
+ *   - Assignment  — CrewAssignmentPanel, over this campaign's roster
  *
  * Resolves the vault `IPilot` via the existing `usePilotById` selector hook.
  * If the pilot does not exist in vault (e.g., stale campaign reference), the

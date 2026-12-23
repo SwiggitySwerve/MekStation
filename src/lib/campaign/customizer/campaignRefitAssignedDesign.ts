@@ -8,10 +8,14 @@
  * identities and positions and pinned custom version are kept; nothing from
  * the live library or catalog, and no template, stands in for it.
  *
- * - `legacy`: the unit has no design reference, or the server reports no
- *   assignment. Only these keep the legacy template editor.
- * - `assigned`: an editor state built from the copy.
- * - `refused`: the copy is missing, invalid or of a family the refit editor
+ * A unit from a save older than the copies has a reference but no copy. It
+ * opens the catalog or library design a battle would load for it: a finished
+ * refit becomes the unit's design, so a template would strip its weapons.
+ *
+ * - `legacy`: the unit has no design reference. Only these keep the legacy
+ *   template editor.
+ * - `assigned`: an editor state built from the unit's design.
+ * - `refused`: the design is missing, invalid or of a family the refit editor
  *   cannot open. Nothing is built and nothing is written.
  *
  * @spec openspec/changes/preserve-design-and-campaign-unit-identity/specs/unit-entity-model/spec.md
@@ -26,12 +30,13 @@ import type {
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { RulesLevel } from '@/types/enums/RulesLevel';
 import type { IUnitDefinitionReference } from '@/types/unit/UnitDefinition';
-import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
 import { fetchAssignedDesign } from '@/services/campaignPersistence/fetchAssignedDesign';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { EquipmentRegistryNotReadyError } from '@/services/equipment/EquipmentRegistryNotReadyError';
+import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
+import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import {
   unitLoaderService,
   type IRawSerializedUnit,
@@ -41,21 +46,9 @@ import { loadUnitDefinition } from '@/services/units/unitLoaderService/loadUnitD
 import { isSavedDesignVersion } from '@/types/unit/UnitDefinition';
 import { parseUnitReference, type UnitFamily } from '@/types/unit/UnitIndex';
 
-import {
-  countRefitConfigurationChanges,
-  extractMechBuildConfigFromUnitState,
-} from './campaignCustomizerSession';
-
 export type CampaignRefitDesignLoad =
   | { readonly kind: 'legacy' }
   | { readonly kind: 'assigned'; readonly state: UnitState }
-  | { readonly kind: 'refused'; readonly message: string };
-
-export type AssignedRefitBaseline =
-  | {
-      readonly kind: 'ready';
-      readonly currentConfiguration: MechBuildConfig;
-    }
   | { readonly kind: 'refused'; readonly message: string };
 
 export interface LoadCampaignRefitDesignParams {
@@ -68,6 +61,11 @@ export interface LoadCampaignRefitDesignParams {
     unit: AssignedDesignUnit,
   ) => Promise<AssignedDesignResult>;
   readonly prepareEquipment?: () => Promise<void>;
+}
+
+interface EditorDesign {
+  readonly unitSource: 'canonical' | 'custom';
+  readonly design: unknown;
 }
 
 function refused(message: string): CampaignRefitDesignLoad {
@@ -99,9 +97,29 @@ function familyOf(unitRef: string): UnitFamily | null {
   }
 }
 
-async function mapBoundDesign(
+/** The design a battle would load for a unit that has no stored copy. */
+async function readUnboundDesign(
   unit: IRosterUnitProjection,
-  bound: Extract<AssignedDesignResult, { kind: 'bound' }>,
+  family: UnitFamily,
+): Promise<EditorDesign> {
+  const { id } = parseUnitReference(unit.unitRef ?? '', family);
+  if (unit.unitSource !== 'custom')
+    return {
+      unitSource: 'canonical',
+      design: await getCanonicalUnitService().getById(id, {
+        family,
+        strict: true,
+      }),
+    };
+  const saved = isSavedDesignVersion(unit.sourceVersion)
+    ? await customUnitApiService.getVersion(id, unit.sourceVersion)
+    : null;
+  return { unitSource: 'custom', design: saved?.data ?? null };
+}
+
+async function mapDesign(
+  unit: IRosterUnitProjection,
+  bound: EditorDesign,
   family: UnitFamily,
   params: LoadCampaignRefitDesignParams,
 ): Promise<CampaignRefitDesignLoad> {
@@ -120,7 +138,6 @@ async function mapBoundDesign(
       `The assigned design for ${unit.unitName} is invalid: ${loaded.error}`,
     );
   }
-  // The server verified the copy against this pinned revision.
   const sourceDefinition: IUnitDefinitionReference =
     bound.unitSource === 'custom' && isSavedDesignVersion(unit.sourceVersion)
       ? { ...loaded.reference, version: unit.sourceVersion }
@@ -142,7 +159,7 @@ async function mapBoundDesign(
   };
 }
 
-/** Read and map the unit's assigned copy, or say why the editor cannot open it. */
+/** Read and map the unit's own design, or say why the editor cannot open it. */
 export async function loadCampaignRefitDesign(
   params: LoadCampaignRefitDesignParams,
 ): Promise<CampaignRefitDesignLoad> {
@@ -173,44 +190,14 @@ export async function loadCampaignRefitDesign(
     return refused(`assigned design request failed: ${errorMessage(error)}`);
   }
 
-  switch (result.kind) {
-    case 'unbound':
-      return { kind: 'legacy' };
-    case 'refused':
-      return refused(result.message);
-    case 'bound':
-      try {
-        return await mapBoundDesign(unit, result, family, params);
-      } catch (error) {
-        return refused(
-          `The assigned design for ${unit.unitName} could not be opened: ${errorMessage(error)}`,
-        );
-      }
-    default: {
-      const exhaustive: never = result;
-      return exhaustive;
-    }
+  if (result.kind === 'refused') return refused(result.message);
+  try {
+    const design =
+      result.kind === 'bound' ? result : await readUnboundDesign(unit, family);
+    return await mapDesign(unit, design, family, params);
+  } catch (error) {
+    return refused(
+      `The design for ${unit.unitName} could not be opened: ${errorMessage(error)}`,
+    );
   }
-}
-
-/**
- * The refit baseline for an assigned copy. A completed refit is stored only
- * as a build configuration; it is kept when the copy records the same build.
- * Otherwise the editor would have to guess armor placement and equipment, so
- * it refuses instead of replacing either the refit or the copy.
- */
-export function resolveAssignedRefitBaseline(
-  state: UnitState,
-  appliedRefit: MechBuildConfig | undefined,
-): AssignedRefitBaseline {
-  const assigned = extractMechBuildConfigFromUnitState(state);
-  if (!appliedRefit) return { kind: 'ready', currentConfiguration: assigned };
-  if (countRefitConfigurationChanges(appliedRefit, assigned) === 0) {
-    return { kind: 'ready', currentConfiguration: appliedRefit };
-  }
-  return {
-    kind: 'refused',
-    message:
-      'The applied refit differs from the assigned design, and the editor cannot place its armor and equipment without guessing.',
-  };
 }
