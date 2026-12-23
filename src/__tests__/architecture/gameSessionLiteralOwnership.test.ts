@@ -239,6 +239,19 @@ function enclosingFunctionName(node: ts.Node): string {
   return '<module>';
 }
 
+/** `probe`, asked at most once for each path. */
+function onceEach(probe: (at: string) => boolean): (at: string) => boolean {
+  const answers = new Map<string, boolean>();
+  return (at) => {
+    let answer = answers.get(at);
+    if (answer === undefined) {
+      answer = probe(at);
+      answers.set(at, answer);
+    }
+    return answer;
+  };
+}
+
 interface IScan {
   readonly nonTestFiles: readonly string[];
   readonly hits: SessionLiteralHits;
@@ -273,9 +286,15 @@ function scanSessionLiterals(): IScan {
     ROOT,
   );
   const sessionTypesFile = path.join(ROOT, SESSION_TYPES);
+  const programOptions = { ...options, noEmit: true, incremental: false };
+  // Module resolution asks for the same few thousand paths many times over.
+  const host = ts.createCompilerHost(programOptions);
+  const fileExists = onceEach(host.fileExists);
+  const directoryExists = onceEach(ts.sys.directoryExists);
   const program = ts.createProgram({
     rootNames: [...candidates, sessionTypesFile],
-    options: { ...options, noEmit: true, incremental: false },
+    options: programOptions,
+    host: { ...host, fileExists, directoryExists },
   });
   const checker = program.getTypeChecker();
   let sessionType: ts.Type | undefined;

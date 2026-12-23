@@ -386,9 +386,19 @@ export function auditDomainOwnership({
     }
     return entry;
   };
+  // Most rules share their scope folders: walk each folder once per audit.
+  const listings = new Map<string, string[]>();
+  const codeFiles = (scope: string): string[] => {
+    let files = listings.get(scope);
+    if (!files) {
+      files = listCodeFiles(root, scope);
+      listings.set(scope, files);
+    }
+    return files;
+  };
   for (const rule of RULES) {
     const allow = new Set(rule.allow);
-    const files = new Set(rule.scope.flatMap((s) => listCodeFiles(root, s)));
+    const files = new Set(rule.scope.flatMap(codeFiles));
     for (const rel of files) {
       if (allow.has(rel) || isTestFile(rel)) continue;
       // Skip the parse when neither pre-test hits. (A `{` or `}` inside a
@@ -422,7 +432,7 @@ export function auditDomainOwnership({
     const allow = new Set(rule.allow);
     const symbols = new Set(rule.symbols);
     const quickPattern = new RegExp(`\\b(?:${rule.symbols.join('|')})\\b`);
-    const files = new Set(rule.scope.flatMap((s) => listCodeFiles(root, s)));
+    const files = new Set(rule.scope.flatMap(codeFiles));
     for (const rel of files) {
       if (allow.has(rel) || isTestFile(rel)) continue;
       if (!quickPattern.test(text(rel))) continue;
@@ -451,7 +461,7 @@ export function auditDomainOwnership({
       }
     }
     const excepted = new Set(unmatched.keys());
-    const files = new Set(rule.scope.flatMap((s) => listCodeFiles(root, s)));
+    const files = new Set(rule.scope.flatMap(codeFiles));
     for (const rel of files) {
       if (isTestFile(rel)) continue;
       for (const { specifier, line } of importSpecifiers(read(rel).sf)) {
@@ -484,7 +494,7 @@ export function auditDomainOwnership({
       });
     }
   }
-  const facadeFiles = listCodeFiles(root, BATTLE_FACADE_RULE.scope).filter(
+  const facadeFiles = codeFiles(BATTLE_FACADE_RULE.scope).filter(
     (rel) => !isTestFile(rel),
   );
   if (facadeFiles.length > 0) {
