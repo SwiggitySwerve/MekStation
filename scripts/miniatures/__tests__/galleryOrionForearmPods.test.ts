@@ -1,245 +1,320 @@
-/** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
-import type { ModuleStyle } from '@/components/gameplay/miniatureAssets/weapons';
+/**
+ * The Orion's launchers on its real body. Those of the arms lie beside and on
+ * top of the forearms, on stock and custom builds alike, at full size and on
+ * the armor. Those of the left torso stand on its two printed bays.
+ * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
+ */
+import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
+import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
-import {
-  groupBounds,
-  surfaceDigest,
-} from '@/components/gameplay/miniatureAssets/surfaces';
+import { groupBounds } from '@/components/gameplay/miniatureAssets/surfaces';
 import {
   LEVELS,
-  transformByFrame,
+  MountLevel,
 } from '@/components/gameplay/miniatureAssets/weaponGeometry';
+import { isLauncherStyle } from '@/components/gameplay/miniatureAssets/weapons/layout';
+import { gunExtents } from '@/components/gameplay/miniatureAssets/weaponSize';
 import {
-  gunExtents,
-  gunFactors,
-} from '@/components/gameplay/miniatureAssets/weaponSize';
-import {
-  invertFrame,
-  rotation,
-} from '@/components/gameplay/miniatureHierarchy/frames';
+  GunSide,
+  type ISeatHardpoint,
+} from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import {
   sectionSubtree,
   SectionId as S,
 } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
+import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { isArmLocation } from '@/types/construction/mechConfigHelpers';
-import { MechConfiguration as C } from '@/types/unit/BattleMechInterfaces';
 
-import { readGalleryJobs } from '../gallery/inputs';
-import { prepareBody } from '../gallery/prepare';
-import { verifyGalleryResult } from '../gallery/results';
-import { readGalleryRoster, type IGalleryRoster } from '../gallery/rosters';
-import { selectGalleryPrint } from '../gallery/selection';
-import { forearmPodTable } from '../gallery/variantForearmPods';
-
-/** The mech's tonnage sets every gun's size. */
-const TONNAGE = 75;
-const SIZING = { tonnage: TONNAGE };
+import { measureLevel } from '../gallery/measure';
+import { createGalleryVerifier } from '../gallery/verify';
+import {
+  exactGalleryPrint,
+  galleryPrintFixture,
+} from './galleryPrint.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
 
-const ids = [
-  'orion-on1-k',
-  'orion-on1-kb',
-  'orion-on1-m',
-  'orion-on1-ma',
-  'orion-on1-v',
-  'orion-on1-va',
+const id = 'orion-on1-k';
+/** The mech's tonnage sets every gun's size. */
+const TONNAGE = 75;
+const ARMS = [
+  [L.LEFT_ARM, S.LEFT_FOREARM, 'la'],
+  [L.RIGHT_ARM, S.RIGHT_FOREARM, 'ra'],
+] as const;
+/** Racks of every width, height and length the table has. */
+const RACKS = [
+  'SRM 2',
+  'SRM 6',
+  'LRM 5',
+  'LRM 20',
+  'Extended LRM 20',
+  'MRM 10',
+  'MRM 30',
+  'MRM 40',
+  'ATM 12',
+  'Thunderbolt 5',
+  'Rocket Launcher 10',
 ];
-// The arm launchers and the guns that stay in the measured wrist bores.
-const arms: Record<
-  string,
-  readonly (readonly [L, ModuleStyle, ModuleStyle])[]
-> = {
-  'orion-on1-m': [[L.LEFT_ARM, 'missile.lrm.s3.r20', 'laser.s2']],
-  'orion-on1-ma': [[L.LEFT_ARM, 'missile.lrm.s3.r20', 'pulse.s2']],
-  'orion-on1-v': [
-    [L.LEFT_ARM, 'missile.srm.s1.r4', 'laser.s2'],
-    [L.RIGHT_ARM, 'missile.srm.s1.r4', 'laser.s2'],
-  ],
-  'orion-on1-va': [
-    [L.LEFT_ARM, 'missile.srm.s1.r4', 'laser.s2'],
-    [L.RIGHT_ARM, 'missile.srm.s1.r4', 'laser.s2'],
-  ],
-};
+/** Two in one arm: the widest and tallest that fit its slots. */
+const PAIRS = [
+  ['SRM 2', 'SRM 2'],
+  ['LRM 20', 'LRM 20'],
+  ['MRM 30', 'MRM 30'],
+  ['ATM 12', 'ATM 12'],
+  ['ATM 12', 'MRM 30'],
+  ['MRM 40', 'LRM 15'],
+  ['MRM 40', 'MRM 20'],
+];
 
-async function read() {
-  const {
-    jobs: [job],
-    recipes,
-    directory,
-  } = readGalleryJobs([], ids);
-  const rosters = new Map<string, IGalleryRoster>();
-  for (const id of ids) rosters.set(id, await readGalleryRoster(id, C.BIPED));
-  const print = selectGalleryPrint(job, recipes, rosters, directory);
-  const result = await prepareBody(job, recipes, directory, false);
-  verifyGalleryResult(job, result, false);
-  return { job, rosters, print, result };
+const load = galleryPrintFixture(id);
+async function measure() {
+  const { body } = exactGalleryPrint(id).job;
+  const print = await load();
+  const { geometry, asset, stockId, stock } = print;
+  const loadouts = stock.map((row) => row.roster.loadout);
+  const input = { asset, geometry, body, stockId, loadouts, views: false };
+  const studio = await measureLevel(input, MountLevel.Studio, print.studio);
+  const board = await measureLevel(
+    input,
+    MountLevel.Board,
+    print.board,
+    studio.record.table.hardpoints,
+  );
+  return { stock, [MountLevel.Studio]: studio, [MountLevel.Board]: board };
 }
-let cached: ReturnType<typeof read> | undefined;
-const load = () => (cached ??= read());
+let cached: ReturnType<typeof measure> | undefined;
+const measured = () => (cached ??= measure());
+
+const mount = (location: L, name: string, index: number): IMiniatureMount => ({
+  instanceId: `${location}:${index}:${name}`,
+  equipmentId: name,
+  name,
+  location,
+  isRearMounted: false,
+});
+
+type Point = readonly number[];
+/** The outermost body point under a box, along `axis`. A sampled ray can
+ * pass beside a ridge, so clip the triangles instead. */
+function skin(
+  surfaces: readonly IMiniatureSurface[],
+  axis: number,
+  sign: number,
+  lo: Point,
+  hi: Point,
+): number {
+  const clip = (points: Point[], d: number, s: number, bound: number) =>
+    points.flatMap((p, i) => {
+      const q = points[(i + 1) % points.length];
+      const [a, b] = [s * (p[d] - bound), s * (q[d] - bound)];
+      const cut = p.map((v, k) => v + ((q[k] - v) * a) / (a - b));
+      return [...(a >= 0 ? [p] : []), ...(a >= 0 !== b >= 0 ? [cut] : [])];
+    });
+  let best = -Infinity;
+  for (const { group, positions, indices } of surfaces) {
+    if (group !== G.Upper) continue;
+    for (let t = 0; t < indices.length; t += 3) {
+      let points: Point[] = [0, 1, 2].map((k) =>
+        [0, 1, 2].map((d) => positions[indices[t + k] * 3 + d]),
+      );
+      for (const d of [0, 1, 2].filter((d) => d !== axis)) {
+        points = clip(points, d, 1, lo[d]);
+        points = clip(points, d, -1, hi[d]);
+      }
+      // The other arm and the torso lie on the far side of the gun's face.
+      points = clip(points, 0, Math.sign(lo[0]), Math.sign(lo[0]) * 13);
+      for (const p of points) best = Math.max(best, sign * p[axis]);
+    }
+  }
+  return best;
+}
 
 for (const level of LEVELS) {
   itWithModels(
-    'mounts each Orion arm launcher in an outboard forearm pod sized like the printed torso rack of its kind on ' +
+    'shows every gun of every stock Orion, each arm launcher beside its forearm on ' +
       level,
     async () => {
-      const { print, job, result, rosters } = await load();
-      const { record } = result;
-      expect(record.approved).toBe(false);
-      expect(
-        record.variants.filter((v) => v.forearmPods).map((v) => v.stockId),
-      ).toEqual(Object.keys(arms));
-      const source = record.levels[level].table;
-      // K and KB keep the measured table object itself.
-      for (const v of record.variants)
-        if (!arms[v.stockId])
-          expect(forearmPodTable(record, v, level)).toBe(source);
-      for (const [stockId, launchers] of Object.entries(arms)) {
-        const variant = record.variants.find((v) => v.stockId === stockId)!;
-        expect(variant).toMatchObject({ clear: true, studio: [], board: [] });
-        const proof = variant.forearmPods![level];
-        const table = forearmPodTable(record, variant, level);
-        expect(table.sectionCuts).toBe(source.sectionCuts);
-        // Every printed seat is unchanged; only the pods are new.
-        expect(table.hardpoints.slice(0, source.hardpoints.length)).toEqual(
-          source.hardpoints,
-        );
-        const pods = table.hardpoints.slice(source.hardpoints.length);
-        expect(pods).toEqual(proof.seats);
-        expect(pods.map((s) => s.location)).toEqual(launchers.map(([l]) => l));
-        const loadout = rosters.get(stockId)!.loadout;
-        const input = {
-          tonnage: TONNAGE,
-          assetId: record.modelId,
+      const { stock, [level]: found } = await measured();
+      const { table } = found.record;
+      expect(stock).toHaveLength(22);
+      expect(found.stockIssues).toEqual(stock.map(() => []));
+      expect(found.stockBacks).toEqual(stock.map(() => []));
+      const verifier = createGalleryVerifier(
+        found.surfaces,
+        table,
+        level,
+        TONNAGE,
+      );
+      expect(verifier.checkSections()).toEqual([]);
+      let racks = 0;
+      for (const { roster } of stock) {
+        const { placements, leftOff } = assembleCustomMount({
+          assetId: id,
           level,
-          bodySurfaces: print[level].strip.surfaces,
+          bodySurfaces: [],
           table,
-          loadout,
-        };
-        const assembled = assembleCustomMount(input);
-        // The Orion body is refined after stripping, so the proof hashes
-        // belong to the measured carrier rather than to this strip.
-        expect(proof.carrierHash).toBe(record.levels[level].surfaceHash);
-        expect(proof.stockHash).not.toBe(proof.carrierHash);
-        expect(surfaceDigest(assembled.surfaces)).not.toBe(
-          surfaceDigest(
-            assembleCustomMount({ ...input, table: source }).surfaces,
-          ),
-        );
-        expect(assembled.placements.map((p) => p.instanceId)).toEqual(
-          variant.weapons.map((w) => w.instanceId),
-        );
-        for (const [location, rack, gun] of launchers) {
-          const pod = pods.find((s) => s.location === location)!;
-          const wrist = source.hardpoints.find(
-            (s) => s.location === location && s.barrelFit,
-          )!;
-          expect(pod.section).toBe(wrist.section);
-          expect(pod.anchor.rest.forward).toEqual(wrist.anchor.rest.forward);
-          const here = assembled.placements.filter(
-            (p) =>
-              table.hardpoints.find((s) => s.id === p.hardpointId)?.location ===
-              location,
-          );
-          // The launcher takes the pod; the gun stays alone in the bore.
-          expect(here.map((p) => [p.style, p.hardpointId])).toEqual(
-            expect.arrayContaining([
-              [rack, pod.id],
-              [gun, wrist.id],
-            ]),
-          );
-          expect(here).toHaveLength(2);
-          const mesh = seatHardware(pod, [rack], level, SIZING).weapons[0];
-          const frame = { ...wrist.anchor.rest, scale: 1 };
-          const { lo, hi } = groupBounds(
-            transformByFrame(mesh, invertFrame(frame)),
-            pod.group,
-          );
-          const outboard = Math.sign(wrist.anchor.rest.origin[0]);
-          const [near, far] =
-            outboard * rotation(frame)[0][0] > 0
-              ? [lo[0], hi[0]]
-              : [-hi[0], -lo[0]];
-          // The pod rack has its table size. Its tubes match the torso
-          // rack of its kind, so an LRM-20 face is larger than an LRM-15.
-          expect(pod.anchor.rest.scale).toBe(1);
-          const box = gunExtents(rack, level, SIZING);
-          expect(far - near).toBeCloseTo(box.width, 3);
-          expect(hi[2] - lo[2]).toBeCloseTo(box.height, 3);
-          const lrm = rack === 'missile.lrm.s3.r20';
-          const torsoRack = lrm ? 'missile.lrm.s2.r15' : 'missile.srm.s1.r4';
-          expect(gunFactors(rack, SIZING).mouth).toBeCloseTo(
-            gunFactors(torsoRack, SIZING).mouth!,
-            6,
-          );
-          if (lrm) {
-            const smaller = gunExtents(torsoRack, level, SIZING);
-            expect((hi[2] - lo[2]) * (far - near)).toBeGreaterThan(
-              smaller.width * smaller.height,
-            );
+          loadout: roster.loadout,
+          tonnage: TONNAGE,
+        });
+        expect(leftOff).toEqual([]);
+        for (const [location, section, arm] of ARMS)
+          for (const p of placements) {
+            const gun = roster.loadout.find(
+              (m) => m.instanceId === p.instanceId,
+            )!;
+            if (gun.location !== location) continue;
+            const rack = isLauncherStyle(p.style);
+            racks += Number(rack);
+            expect(p.hardpointId).toBe(arm + (rack ? '-side' : '-front'));
+            expect(p.section).toBe(section);
           }
-          // Outboard of the forearm skin, centred on the bore height, with
-          // the muzzles level with the wrist collar.
-          expect(near).toBeGreaterThan(2);
-          expect(near).toBeLessThan(3.4);
-          expect(Math.abs(hi[2] + lo[2])).toBeLessThan(0.5);
-          // The board module is a little shorter than the studio one.
-          expect(
-            Math.abs(
-              hi[1] - (wrist.collarFront ?? 0) * wrist.anchor.rest.scale,
-            ),
-          ).toBeLessThan(0.1);
-        }
-        for (const section of [
-          S.LEFT_FOREARM,
-          S.RIGHT_FOREARM,
-          S.LEFT_UPPER_ARM,
-          S.LEFT_TORSO,
-        ]) {
-          const omittedSections = sectionSubtree(section, record.configuration);
-          const damaged = assembleCustomMount({ ...input, omittedSections });
-          expect(damaged.placements).toEqual(
-            assembled.placements.filter(
-              (p) => !omittedSections.includes(p.section),
-            ),
-          );
-          for (const pod of pods)
-            expect(
-              damaged.placements.some((p) => p.hardpointId === pod.id),
-            ).toBe(!omittedSections.includes(pod.section));
-        }
-        const moved = {
-          ...proof,
-          seats: proof.seats.map((s) => ({
-            ...s,
-            anchor: {
-              ...s.anchor,
-              rest: { ...s.anchor.rest, scale: s.anchor.rest.scale * 0.8 },
-            },
-          })),
-        };
-        const variants = record.variants.map((v) =>
-          v === variant
-            ? { ...v, forearmPods: { ...variant.forearmPods!, [level]: moved } }
-            : v,
-        );
-        expect(() =>
-          verifyGalleryResult(
-            job,
-            { ...result, record: { ...record, variants } },
-            false,
-          ),
-        ).toThrow(/forearm pod/);
       }
-      expect(
-        source.hardpoints.filter((s) => isArmLocation(s.location)),
-      ).toHaveLength(2);
+      expect(racks).toBe(16);
+    },
+    240_000,
+  );
+
+  itWithModels(
+    'lays custom launchers of any size on the armor of either forearm on ' +
+      level,
+    async () => {
+      const { [level]: found } = await measured();
+      const { surfaces, record } = found;
+      const { table } = record;
+      const verifier = createGalleryVerifier(surfaces, table, level, TONNAGE);
+      const seats = new Map(
+        table.hardpoints.map((s) => [s.id, s as ISeatHardpoint]),
+      );
+      for (const [location, , arm] of ARMS) {
+        const wrist = seats.get(arm + '-front')!;
+        const builds = [
+          ...RACKS.flatMap((name) => [[name], [name, 'Medium Laser']]),
+          ...PAIRS.flatMap(([a, b]) => [
+            [a, b],
+            [b, a, 'Medium Laser'],
+          ]),
+        ];
+        for (const names of builds) {
+          const loadout = names.map((name, i) => mount(location, name, i));
+          const label = arm + ' ' + names.join(' + ');
+          expect([label, verifier.checkLoadout(loadout)]).toEqual([label, []]);
+          const { placements } = assembleCustomMount({
+            assetId: id,
+            level,
+            bodySurfaces: [],
+            table,
+            loadout,
+            tonnage: TONNAGE,
+          });
+          const racks = placements.filter((p) => isLauncherStyle(p.style));
+          expect(racks.map((p) => p.hardpointId).sort()).toEqual(
+            [arm + '-side', arm + '-top'].slice(0, racks.length),
+          );
+          for (const p of placements)
+            if (!racks.includes(p)) expect(p.hardpointId).toBe(wrist.id);
+          for (const { hardpointId, style } of racks) {
+            const seat = seats.get(hardpointId)!;
+            const { weapons } = seatHardware(seat, [style], level, {
+              tonnage: TONNAGE,
+              chassisId: id,
+            });
+            const { lo, hi } = groupBounds(weapons[0], seat.group);
+            const size = gunExtents(style, level, { tonnage: TONNAGE });
+            expect(hi[0] - lo[0]).toBeCloseTo(size.width, 3);
+            expect(hi[1] - lo[1]).toBeCloseTo(size.length, 3);
+            expect(hi[2] - lo[2]).toBeCloseTo(size.height, 3);
+            // The face which rests on the arm: just inside its highest point.
+            const top = seat.extraPoint!.side === GunSide.Bottom;
+            const outward = top ? 1 : Math.sign(seat.anchor.rest.origin[0]);
+            const face = top ? lo[2] : outward > 0 ? lo[0] : -hi[0];
+            const deep = skin(surfaces, top ? 2 : 0, outward, lo, hi) - face;
+            expect([label, hardpointId, deep > 0, deep < 0.45]).toEqual([
+              label,
+              hardpointId,
+              true,
+              true,
+            ]);
+            // Every muzzle is level with the end of the forearm.
+            const { rest } = wrist.anchor;
+            const end = rest.origin[1] + wrist.collarFront! * rest.scale;
+            expect(Math.abs(hi[1] - end)).toBeLessThan(0.05);
+          }
+        }
+      }
+    },
+    240_000,
+  );
+
+  itWithModels(
+    'holds two launchers of any size on the left torso bays on ' + level,
+    async () => {
+      const { [level]: found } = await measured();
+      const { surfaces, record } = found;
+      const { table } = record;
+      const verifier = createGalleryVerifier(surfaces, table, level, TONNAGE);
+      // An MRM 40 on the lower bay is wider than the gap beside the chest.
+      const names = [...RACKS, 'SRM 4', 'LRM 10', 'LRM 15', 'MML 7'].filter(
+        (name) => name !== 'MRM 40',
+      );
+      for (const a of names)
+        for (const b of names) {
+          const loadout = [a, b].map((n, i) => mount(L.LEFT_TORSO, n, i));
+          const label = a + ' + ' + b;
+          expect([label, verifier.checkLoadout(loadout)]).toEqual([label, []]);
+        }
+    },
+    240_000,
+  );
+
+  itWithModels(
+    'takes the launchers of a lost forearm along and leaves the rest on ' +
+      level,
+    async () => {
+      const { [level]: found } = await measured();
+      const { table } = found.record;
+      const loadout = ARMS.flatMap(([location]) =>
+        ['LRM 20', 'SRM 6', 'Medium Laser'].map((name, i) =>
+          mount(location, name, i),
+        ),
+      );
+      const input = {
+        assetId: id,
+        level,
+        bodySurfaces: found.surfaces,
+        table,
+        loadout,
+        tonnage: TONNAGE,
+      };
+      const whole = assembleCustomMount(input);
+      expect(whole.placements).toHaveLength(6);
+      for (const [section, kept] of [
+        [S.LEFT_FOREARM, L.RIGHT_ARM],
+        [S.LEFT_UPPER_ARM, L.RIGHT_ARM],
+        [S.RIGHT_FOREARM, L.LEFT_ARM],
+        [S.RIGHT_TORSO, L.LEFT_ARM],
+      ] as const) {
+        const omittedSections = sectionSubtree(section, table.configuration);
+        const lost = assembleCustomMount({ ...input, omittedSections });
+        expect(lost.placements).toEqual(
+          whole.placements.filter((p) => p.instanceId.startsWith(kept)),
+        );
+        expect(lost.placements).toHaveLength(3);
+      }
+      const extra = table.hardpoints.filter(
+        (s) => isArmLocation(s.location) && s.extraPoint,
+      );
+      expect(extra.map((s) => s.id)).toEqual([
+        'la-side',
+        'la-top',
+        'ra-side',
+        'ra-top',
+      ]);
     },
     240_000,
   );

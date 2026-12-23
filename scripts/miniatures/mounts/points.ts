@@ -53,6 +53,8 @@ const EXTRA_KEYS = [
   'existing',
   'origins',
 ] as const;
+/** Stated for a seat of the body without moving it. */
+const ADDED = 'launcherFace';
 const NEAR = 0.02;
 
 type Origins = NonNullable<ISeatAnchor['origins']>;
@@ -152,11 +154,13 @@ function fittedAfterMove(
 }
 
 function moveSeat(
-  seat: IHardpoint,
+  body: IHardpoint,
   point: ISeatPoint,
   level: MountLevel | undefined,
   where: string,
 ): IHardpoint {
+  const { launcherFace } = point;
+  const seat = launcherFace ? { ...body, launcherFace } : body;
   if (seat.anchor.kind !== 'seat') throw Error(where + 'has no seat anchor');
   if (point.anchor.seatId !== point.id)
     throw Error(where + 'its anchor names another seat');
@@ -166,7 +170,8 @@ function moveSeat(
   )
     throw Error(where + 'is moved without a "why"');
   for (const [key, value] of Object.entries(point)) {
-    if (['anchor', 'existing', 'origins', 'moved'].includes(key)) continue;
+    if (['anchor', 'existing', 'origins', 'moved', ADDED].includes(key))
+      continue;
     if (point.moved && (FITTED as readonly string[]).includes(key)) continue;
     if (!isDeepStrictEqual(value, seat[key as keyof IHardpoint]))
       throw Error(where + key + ' differs from the seat of the body');

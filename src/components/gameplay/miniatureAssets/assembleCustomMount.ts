@@ -38,6 +38,7 @@ import { groupBounds, merge } from './surfaces';
 import { LEVELS, MountLevel, transformByFrame } from './weaponGeometry';
 import { isLauncherStyle, launcherOpenings } from './weapons/layout';
 import { parseStyle } from './weapons/styles';
+import { gunExtents } from './weaponSize';
 import { weaponModuleStyle } from './weaponStyle';
 
 export interface ICustomWeaponPlacement {
@@ -174,6 +175,7 @@ function takeLargerBore(
 
 function socketPriority(seat: ISeatHardpoint, style: ModuleStyle): number {
   if (isLauncherStyle(style)) {
+    if (seat.extraPoint) return 2;
     if (seat.podFace?.profile?.wells?.length === launcherOpenings(style))
       return EXACT_OPENINGS;
     if (seat.podFace) return 1;
@@ -249,17 +251,23 @@ function assignSeats(
         .sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true }));
     const own = ordinary.filter((s) => s.facing === facing);
     const fallback = !!mount.isRearMounted && !own.length;
+    const aft = fallback ? extraPoints(HardpointFacing.REAR) : [];
+    const extras = fallback
+      ? [...aft, ...extraPoints(HardpointFacing.FRONT)]
+      : extraPoints(facing);
+    // A rack on a spare gun bore hangs off the end of the arm. Where the arm
+    // has a point beside or on top of it, the rack lies there instead.
+    const beside = isLauncherStyle(style)
+      ? extras.filter((s) => s.extraPoint?.side && holds(s, style, sizing))
+      : [];
     const ranked = (
       fallback
         ? ordinary.filter((s) => s.facing === HardpointFacing.FRONT)
         : own
     )
+      .concat(beside)
       .map((seat) => ({ seat, priority: socketPriority(seat, style) }))
       .sort((a, b) => a.priority - b.priority);
-    const aft = fallback ? extraPoints(HardpointFacing.REAR) : [];
-    const extras = fallback
-      ? [...aft, ...extraPoints(HardpointFacing.FRONT)]
-      : extraPoints(facing);
     const seat = ranked[0]?.seat ?? extras[0];
     if (!seat) {
       leftOff.push(mount);
@@ -300,8 +308,15 @@ function assignSeats(
   // is a last resort for a launcher even if its original match was exact.
   const priority = ({ ranked }: (typeof requests)[number]) =>
     (ranked.find(({ seat }) => !used.has(seat)) ?? ranked[0])?.priority ?? 0;
+  // Of two racks on one arm the taller lies on top, where none is above it.
+  const rise = ({ ranked, style }: (typeof requests)[number]) =>
+    ranked.some(({ seat }) => seat.extraPoint)
+      ? gunExtents(style, MountLevel.Studio, sizing).height
+      : 0;
   const overflow: typeof requests = [];
-  for (const request of pending.sort((a, b) => priority(a) - priority(b))) {
+  for (const request of pending.sort(
+    (a, b) => priority(a) - priority(b) || rise(a) - rise(b),
+  )) {
     const open = request.ranked.find(({ seat }) => !used.has(seat));
     if (open) take(request, open.seat);
     else overflow.push(request);

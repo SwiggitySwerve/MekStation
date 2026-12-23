@@ -7,6 +7,7 @@
 
 import { applyFrame, cross, type FrameVec3 } from './frames';
 import { validateLayouts } from './hardpointLayouts';
+import { GunSide } from './hardpointTypes';
 import {
   MATERIAL_VALUES,
   isRecord,
@@ -139,6 +140,11 @@ function validateExtraPoint(
     errors.push(
       `${where}: extraPoint needs a positive width, height and length on a plain seat`,
     );
+  else if (
+    room.side !== undefined &&
+    !Object.values(GunSide).some((side) => side === room.side)
+  )
+    errors.push(`${where}: extraPoint names an unknown side of the gun`);
 }
 
 /** A seat may stand somewhere else at one detail level. */
@@ -266,6 +272,29 @@ export function validateSeatGeometry(
         `${where}: saddle requires a lateral offset, finite center and positive finite size`,
       );
     }
+  }
+  if (hp.launcherFace !== undefined) {
+    const own = hp.launcherFace;
+    const pair = (value: unknown) =>
+      Array.isArray(value) &&
+      value.length === 2 &&
+      value.every(Number.isFinite);
+    if (
+      !isRecord(own) ||
+      !Number.isInteger(own.most) ||
+      !isPositiveFinite(own.most) ||
+      !pair(own.center) ||
+      !Number.isFinite(own.roll) ||
+      !isRecord(own.foot) ||
+      !pair(own.foot.center) ||
+      !isPositiveFinite(own.foot.width) ||
+      !isPositiveFinite(own.foot.height) ||
+      !isRecord(hp.podFace) ||
+      !isRecord(hp.emptyCover)
+    )
+      errors.push(
+        `${where}: launcherFace needs a printed bay with a cover and a foot on it`,
+      );
   }
   if (hp.podFace !== undefined) {
     const face = hp.podFace;

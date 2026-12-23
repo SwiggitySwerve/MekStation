@@ -37,7 +37,6 @@ import { stripMesh } from '../gallery/stripMesh';
 import { wellGraph } from '../gallery/stripWells';
 import { countOpenSeams } from '../gallery/verifySeams';
 import { galleryPrintFixture } from './galleryPrint.test-support';
-import { missingArmRacks } from './orionArmRacks.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -93,23 +92,8 @@ function shoulderRows(
   }
   const custom = mouths('missile.lrm.s3.r20');
   expect(custom).toHaveLength(20);
-  // A torso LRM 5 uses five across. The artist bank already has a row
-  // that meets this rule, even though the shield slopes across it.
-  const five = mouths('missile.lrm.s1.r5');
-  expect(five).toHaveLength(5);
-  expect(
-    Math.max(...five.map((p) => p.z)) - Math.min(...five.map((p) => p.z)),
-  ).toBeLessThan(0.002);
-  for (const { x, z } of five)
-    expect(stock.some((p) => Math.hypot(x - p.x, z - p.z) < 1e-5)).toBe(true);
-  const small = mouths('missile.srm.s1.r2');
-  expect(small).toHaveLength(2);
-  expect(Math.abs(small[0].z - small[1].z)).toBeLessThan(0.002);
-  const ten = mouths('missile.lrm.s2.r10');
-  expect(ten).toHaveLength(10);
-  expect(
-    ten.some((a) => ten.filter((b) => Math.abs(a.z - b.z) < 0.002).length >= 3),
-  ).toBe(true);
+  // Up to ten tubes have a framed face of their own in front of this plate:
+  // galleryOrionTorsoRacks checks their count, level rows, middle and size.
   // The shield's highest point is 0.11967 model units behind the
   // replacement lip. The dark ends must clear it even on the larger grid.
   for (const style of ['missile.mrm.s3.r30', 'missile.mrm.s3.r40'] as const) {
@@ -374,9 +358,7 @@ itWithModels(
         ...record.probeIssues,
       ]).toEqual([]);
       expect(stockIssues).toHaveLength(body.variantIds.length);
-      const racks = missingArmRacks(stock);
-      expect(racks.flat()).toHaveLength(16);
-      expect(stockIssues).toEqual(racks);
+      expect(stockIssues).toEqual(stock.map(() => []));
       reference = table.hardpoints;
     }
     expect(banks).toEqual([

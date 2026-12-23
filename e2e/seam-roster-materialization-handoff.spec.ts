@@ -214,8 +214,11 @@ test.describe('Roster Materialization Handoff Trust Anchor', () => {
     await expect
       .poll(
         async () => {
+          // The contract follows the level 2 rules, which only a reader that
+          // declares them may load.
           campaignResponse = await page.request.get(
             `/api/campaigns/${encodeURIComponent(campaign.campaignId)}`,
+            { headers: { 'X-MekStation-Lifecycle-Rules': '2' } },
           );
           return campaignResponse.status();
         },

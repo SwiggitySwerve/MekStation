@@ -44,7 +44,6 @@ import { selectGalleryPrint } from '../gallery/selection';
 import { stripMesh } from '../gallery/stripMesh';
 import { ShellContacts } from '../gallery/stripSupports';
 import { createGalleryVerifier } from '../gallery/verify';
-import { missingArmRacks } from './orionArmRacks.test-support';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
@@ -324,11 +323,9 @@ itWithModels(
       );
       expect(verifier.checkLoadout(record.customLoadout)).toEqual([]);
       // Closing the windows adds no issue to any stock build.
-      const racks = missingArmRacks(stock);
-      expect(racks.flat()).toHaveLength(6);
-      for (const [i, { roster }] of stock.entries()) {
-        expect(before.checkLoadout(roster.loadout)).toEqual(racks[i]);
-        expect(verifier.checkLoadout(roster.loadout)).toEqual(racks[i]);
+      for (const { roster } of stock) {
+        expect(before.checkLoadout(roster.loadout)).toEqual([]);
+        expect(verifier.checkLoadout(roster.loadout)).toEqual([]);
       }
       const rear = assembleCustomMount({
         tonnage: body.tonnage,
