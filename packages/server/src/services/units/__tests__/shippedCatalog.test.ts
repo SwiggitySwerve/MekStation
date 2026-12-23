@@ -1,9 +1,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { NodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
+import type { RawUnitIndexEntry } from '@/services/units/unitIndexMapper';
 
-import type { RawUnitIndexEntry } from '../unitIndexMapper';
+import { NodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 
 it.each([
   ['vehicles', 1444],

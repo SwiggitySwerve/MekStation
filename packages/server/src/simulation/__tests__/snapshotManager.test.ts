@@ -6,12 +6,11 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+import { ISimulationConfig } from '@/simulation/core/types';
+import { IViolation } from '@/simulation/invariants/types';
+import { ISimulationRunResult } from '@/simulation/runner/types';
 import { SnapshotManager } from '@/simulation/snapshot/SnapshotManager';
 import { ISnapshot } from '@/simulation/snapshot/SnapshotManager';
-
-import { ISimulationConfig } from '../core/types';
-import { IViolation } from '../invariants/types';
-import { ISimulationRunResult } from '../runner/types';
 
 // Test directory
 const TEST_SNAPSHOT_DIR = 'src/simulation/__snapshots__/test';

@@ -9,7 +9,8 @@
 import {
   REPLICA_INVALID_INTENT_REASON,
   REPLICA_OFFLINE_REFUSAL_REASON,
-} from '../campaignReplicaTypes';
+} from '@/lib/campaign/replica/campaignReplicaTypes';
+
 import {
   CAMPAIGN_ID,
   EPOCH_A,

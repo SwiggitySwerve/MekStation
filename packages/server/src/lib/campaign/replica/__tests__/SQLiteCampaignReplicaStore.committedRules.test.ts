@@ -10,19 +10,18 @@
  */
 
 import type { ICampaignGrantDeliveryItem } from '@/lib/campaign/delivery/campaignDeliveryTypes';
+import type { ICampaignReplicaCommittedRules } from '@/lib/campaign/replica/campaignReplicaTypes';
 import type { CampaignHouseRules } from '@/types/gameplay/HouseRules';
 
 import { foldCampaignGrantDeliveryItems } from '@/lib/campaign/delivery/foldCampaignGrantDelivery';
-import { getSQLiteService } from '@/services/persistence/SQLiteService';
-import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
-
-import type { ICampaignReplicaCommittedRules } from '../campaignReplicaTypes';
-
 import {
   campaignReplicaRulesStreamId,
   latestCampaignReplicaRules,
-} from '../campaignReplicaCommittedRules';
-import { CAMPAIGN_REPLICA_STREAM_TYPE } from '../campaignReplicaTypes';
+} from '@/lib/campaign/replica/campaignReplicaCommittedRules';
+import { CAMPAIGN_REPLICA_STREAM_TYPE } from '@/lib/campaign/replica/campaignReplicaTypes';
+import { getSQLiteService } from '@/services/persistence/SQLiteService';
+import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
+
 import {
   CAMPAIGN_ID,
   EPOCH_A,
