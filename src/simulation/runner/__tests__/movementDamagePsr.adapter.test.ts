@@ -26,6 +26,8 @@ import path from 'node:path';
 
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 
+import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
+import { runnerConstruction } from '@/simulation/runner/SimulationRunner.nativeUnits';
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import {
   Facing,
@@ -43,14 +45,13 @@ import {
   type IPSRTriggeredPayload,
   type IUnitGameState,
 } from '@/types/gameplay';
+import { toMovementCapability } from '@/utils/gameplay/adaptedUnitProjection';
 import { createDefaultComponentDamage } from '@/utils/gameplay/gameSessionPSRResolution';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 
 import { commitValidatedMovement } from '../phases/movementCommit';
 import { queueMovementDamagePSRs } from '../phases/movementDamagePsr';
 import { createMinimalUnitState } from '../SimulationRunnerSupport';
-import { hydrateMovementCapabilityFromFullUnit } from '../UnitHydrationMovement';
-import { createHydratedUnitState } from '../UnitHydrationState';
 
 const UNITS_ROOT = path.resolve(process.cwd(), 'public/data/units');
 const ARION_PATH = 'battlemechs/6-dark-age/experimental/Arion Unknown.json';
@@ -99,7 +100,7 @@ function makeCatalogRunnerUnit(
   catalog: IFullUnit,
   overrides: Partial<IUnitGameState> = {},
 ): IUnitGameState {
-  const hydrated = createHydratedUnitState({
+  const hydrated = runnerConstruction({
     runnerUnitId: unitId,
     side: GameSide.Player,
     position: ORIGIN,
@@ -107,7 +108,7 @@ function makeCatalogRunnerUnit(
     aiWeapons: [],
     gunnery: 4,
     piloting: 5,
-  });
+  }).state;
   return {
     ...hydrated,
     facing: Facing.North,
@@ -166,11 +167,12 @@ describe('runner queueMovementDamagePSRs capability & convertingNow handoff', ()
   const atlasCatalog = loadCatalogUnit(ATLAS_PATH);
   const aresCatalog = loadCatalogUnit(ARES_PATH);
 
-  const arionCapability = hydrateMovementCapabilityFromFullUnit(arionCatalog)!;
-  const goliathCapability =
-    hydrateMovementCapabilityFromFullUnit(goliathCatalog)!;
-  const atlasCapability = hydrateMovementCapabilityFromFullUnit(atlasCatalog)!;
-  const aresCapability = hydrateMovementCapabilityFromFullUnit(aresCatalog)!;
+  const arionCapability = toMovementCapability(adaptUnitFromData(arionCatalog));
+  const goliathCapability = toMovementCapability(
+    adaptUnitFromData(goliathCatalog),
+  );
+  const atlasCapability = toMovementCapability(adaptUnitFromData(atlasCatalog));
+  const aresCapability = toMovementCapability(adaptUnitFromData(aresCatalog));
 
   describe('direct queueMovementDamagePSRs adapter forwarding', () => {
     it('forwards unitHeightProfile and convertingNow for numeric QuadVee mode 1 (settled vs converting)', () => {

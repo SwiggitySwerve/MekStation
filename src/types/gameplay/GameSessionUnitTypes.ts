@@ -19,6 +19,7 @@ import type { TurretType } from '../unit/VehicleInterfaces';
 import type { IAmmoConstructionInit } from './AmmoTypes';
 import type { IEnvironmentalConditions } from './EnvironmentalConditions';
 import type { GameSide } from './GameSessionCoreTypes';
+import type { IUnitGameState } from './GameSessionStateTypes';
 import type { MovementMotiveMode, RangeBracket } from './HexGridInterfaces';
 import type { RecordedHouseRules } from './HouseRules';
 
@@ -288,6 +289,17 @@ export interface IGameUnit {
    * arm-fired legality checks.
    */
   readonly weaponLocationById?: Readonly<Record<string, string>>;
+  /** Mounted equipment the rules read from the unit's battle state. */
+  readonly partialWingJumpBonus?: IUnitGameState['partialWingJumpBonus'];
+  readonly leftLegHasTalons?: IUnitGameState['leftLegHasTalons'];
+  readonly rightLegHasTalons?: IUnitGameState['rightLegHasTalons'];
+  readonly leftArmHasTalons?: IUnitGameState['leftArmHasTalons'];
+  readonly rightArmHasTalons?: IUnitGameState['rightArmHasTalons'];
+  readonly leftArmHasClaw?: IUnitGameState['leftArmHasClaw'];
+  readonly rightArmHasClaw?: IUnitGameState['rightArmHasClaw'];
+  readonly hasStealthArmor?: IUnitGameState['hasStealthArmor'];
+  /** The mode a convertible unit starts the battle in. */
+  readonly conversionMode?: IUnitGameState['conversionMode'];
   /**
    * Ammo bin construction data (one entry per ton of ammo carried).
    * When present, `createGameSession` seeds this unit's `ammoState` so

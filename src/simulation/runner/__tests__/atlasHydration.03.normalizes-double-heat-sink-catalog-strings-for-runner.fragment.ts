@@ -19,7 +19,7 @@ import {
   WEAPON_CATALOG_FILES,
   buildWeaponLookupFromCatalogFiles,
   calculateCommandConsoleInitiativeBonus,
-  createHydratedUnitState,
+  runnerConstruction,
   createMinimalUnitState,
   getNodeCanonicalUnitService,
   hydrateAIWeaponsFromFullUnit,
@@ -38,7 +38,8 @@ import {
   hydrateHasTSMFromFullUnit,
   hydrateHeatSinksFromFullUnit,
   hydrateInitiativeEquipmentFromFullUnit,
-  hydrateMovementCapabilityFromFullUnit,
+  adaptUnitFromData,
+  toMovementCapability,
   hydratePartialWingJumpBonusFromFullUnit,
   hydratePilotAbilitiesFromFullUnit,
   hydrateStructureFromFullUnit,
@@ -99,7 +100,7 @@ it('hydrates source-backed pilot abilities and generic Edge points from full uni
   expect(hydrateEdgePointsFromFullUnit(genericEdgeUnit)).toBe(1);
   expect(hydrateEdgePointsFromFullUnit(triggerOnlyEdgeUnit)).toBeUndefined();
 
-  const unitState = createHydratedUnitState({
+  const unitState = runnerConstruction({
     runnerUnitId: 'player-1',
     side: GameSide.Player,
     position: { q: 0, r: 0 },
@@ -107,7 +108,7 @@ it('hydrates source-backed pilot abilities and generic Edge points from full uni
     aiWeapons: [],
     gunnery: 4,
     piloting: 5,
-  });
+  }).state;
 
   expect(unitState.abilities).toEqual(['edge']);
   expect(unitState.edgePointsRemaining).toBe(1);
@@ -143,7 +144,7 @@ it('hydrates TSM movement enhancements into runner physical damage state', async
   expect(hydrateHasTSMFromFullUnit(booleanTsmUnit)).toBe(true);
 
   const aiWeapons = hydrateAIWeaponsFromFullUnit(tsmUnit, weaponLookup);
-  const unitState = createHydratedUnitState({
+  const unitState = runnerConstruction({
     runnerUnitId: 'player-1',
     side: GameSide.Player,
     position: { q: 0, r: 0 },
@@ -151,7 +152,7 @@ it('hydrates TSM movement enhancements into runner physical damage state', async
     aiWeapons,
     gunnery: 4,
     piloting: 5,
-  });
+  }).state;
 
   expect(unitState.hasTSM).toBe(true);
 });
@@ -187,7 +188,7 @@ it('hydrates installed MASC and Supercharger without implicitly activating them'
   expect(hydrateHasMASCFromFullUnit(boosterUnit)).toBe(true);
   expect(hydrateHasSuperchargerFromFullUnit(boosterUnit)).toBe(true);
 
-  const unitState = createHydratedUnitState({
+  const unitState = runnerConstruction({
     runnerUnitId: 'player-1',
     side: GameSide.Player,
     position: { q: 0, r: 0 },
@@ -195,12 +196,12 @@ it('hydrates installed MASC and Supercharger without implicitly activating them'
     aiWeapons: hydrateAIWeaponsFromFullUnit(boosterUnit, weaponLookup),
     gunnery: 4,
     piloting: 5,
-  });
+  }).state;
 
   expect(unitState.hasMASC).toBe(true);
   expect(unitState.hasSupercharger).toBe(true);
-  expect(unitState.activeMASC).toBeUndefined();
-  expect(unitState.activeSupercharger).toBeUndefined();
+  expect(unitState.activeMASC).toBe(false);
+  expect(unitState.activeSupercharger).toBe(false);
 });
 
 it('hydrates BattleMech Partial Wing jump bonus by weight class', async () => {
@@ -257,7 +258,7 @@ it('hydrates BattleMech Partial Wing jump bonus by weight class', async () => {
     hydratePartialWingJumpBonusFromFullUnit(protoMechWingUnit),
   ).toBeUndefined();
 
-  const unitState = createHydratedUnitState({
+  const unitState = runnerConstruction({
     runnerUnitId: 'player-1',
     side: GameSide.Player,
     position: { q: 0, r: 0 },
@@ -265,7 +266,7 @@ it('hydrates BattleMech Partial Wing jump bonus by weight class', async () => {
     aiWeapons: [],
     gunnery: 4,
     piloting: 5,
-  });
+  }).state;
 
   expect(unitState.partialWingJumpBonus).toBe(2);
 });
@@ -283,7 +284,7 @@ it('hydrates BattleMech talons from leg critical slots into unit state', async (
     rightArmHasTalons: false,
   });
 
-  const unitState = createHydratedUnitState({
+  const unitState = runnerConstruction({
     runnerUnitId: 'player-1',
     side: GameSide.Player,
     position: { q: 0, r: 0 },
@@ -291,12 +292,12 @@ it('hydrates BattleMech talons from leg critical slots into unit state', async (
     aiWeapons: hydrateAIWeaponsFromFullUnit(fullUnit, weaponLookup),
     gunnery: 4,
     piloting: 5,
-  });
+  }).state;
 
   expect(unitState.leftLegHasTalons).toBe(true);
   expect(unitState.rightLegHasTalons).toBe(true);
-  expect(unitState.leftArmHasTalons).toBe(false);
-  expect(unitState.rightArmHasTalons).toBe(false);
+  expect(unitState.leftArmHasTalons).toBeUndefined();
+  expect(unitState.rightArmHasTalons).toBeUndefined();
 });
 
 it('hydrates quad front-leg talons from arm critical slots into unit state', () => {
@@ -321,7 +322,7 @@ it('hydrates quad front-leg talons from arm critical slots into unit state', () 
     rightArmHasTalons: true,
   });
 
-  const unitState = createHydratedUnitState({
+  const unitState = runnerConstruction({
     runnerUnitId: 'player-1',
     side: GameSide.Player,
     position: { q: 0, r: 0 },
@@ -329,7 +330,7 @@ it('hydrates quad front-leg talons from arm critical slots into unit state', () 
     aiWeapons: [],
     gunnery: 4,
     piloting: 5,
-  });
+  }).state;
 
   expect(unitState.leftArmHasTalons).toBe(true);
   expect(unitState.rightArmHasTalons).toBe(true);
@@ -346,7 +347,7 @@ it('hydrates BattleMech claws from arm critical slots into unit state', async ()
     rightArmHasClaw: true,
   });
 
-  const unitState = createHydratedUnitState({
+  const unitState = runnerConstruction({
     runnerUnitId: 'player-1',
     side: GameSide.Player,
     position: { q: 0, r: 0 },
@@ -354,7 +355,7 @@ it('hydrates BattleMech claws from arm critical slots into unit state', async ()
     aiWeapons: hydrateAIWeaponsFromFullUnit(fullUnit, weaponLookup),
     gunnery: 4,
     piloting: 5,
-  });
+  }).state;
 
   expect(unitState.leftArmHasClaw).toBe(true);
   expect(unitState.rightArmHasClaw).toBe(true);

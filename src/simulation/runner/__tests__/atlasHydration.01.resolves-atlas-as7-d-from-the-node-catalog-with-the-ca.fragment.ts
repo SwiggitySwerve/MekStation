@@ -19,7 +19,7 @@ import {
   WEAPON_CATALOG_FILES,
   buildWeaponLookupFromCatalogFiles,
   calculateCommandConsoleInitiativeBonus,
-  createHydratedUnitState,
+  runnerConstruction,
   createMinimalUnitState,
   getNodeCanonicalUnitService,
   hydrateAIWeaponsFromFullUnit,
@@ -38,7 +38,8 @@ import {
   hydrateHasTSMFromFullUnit,
   hydrateHeatSinksFromFullUnit,
   hydrateInitiativeEquipmentFromFullUnit,
-  hydrateMovementCapabilityFromFullUnit,
+  adaptUnitFromData,
+  toMovementCapability,
   hydratePartialWingJumpBonusFromFullUnit,
   hydratePilotAbilitiesFromFullUnit,
   hydrateStructureFromFullUnit,
@@ -71,19 +72,21 @@ it('hydrates BattleMech movement capability from canonical walk and jump MP', as
   expect(fullUnit).not.toBeNull();
   if (!fullUnit) return;
 
-  expect(hydrateMovementCapabilityFromFullUnit(fullUnit)).toEqual({
+  expect(toMovementCapability(adaptUnitFromData(fullUnit))).toMatchObject({
     walkMP: 3,
     runMP: 5,
     jumpMP: 0,
   });
 
   expect(
-    hydrateMovementCapabilityFromFullUnit({
-      ...fullUnit,
-      id: 'jump-capability-test',
-      movement: { walk: 5, jump: 3 },
-    }),
-  ).toEqual({
+    toMovementCapability(
+      adaptUnitFromData({
+        ...fullUnit,
+        id: 'jump-capability-test',
+        movement: { walk: 5, jump: 3 },
+      }),
+    ),
+  ).toMatchObject({
     walkMP: 5,
     runMP: 8,
     jumpMP: 3,
@@ -172,13 +175,13 @@ it('hydrates mounted weapon locations and rear-facing arcs into AI weapons and u
     ['ac-20-1', 'RIGHT_TORSO', FiringArc.Rear, [FiringArc.Rear]],
   ]);
 
-  const state = createHydratedUnitState({
+  const state = runnerConstruction({
     runnerUnitId: 'player-1',
     side: GameSide.Player,
     position: { q: 0, r: 0 },
     fullUnit,
     aiWeapons: weapons,
-  });
+  }).state;
   expect(state.weaponLocationById).toEqual({
     'medium-laser-0': 'LEFT_ARM',
     'ac-20-1': 'RIGHT_TORSO',
@@ -201,13 +204,13 @@ it('feeds hydrated mounting arcs into AI weapon selection', () => {
   };
   const weapons = hydrateAIWeaponsFromFullUnit(fullUnit, weaponLookup);
   const attackerState = {
-    ...createHydratedUnitState({
+    ...runnerConstruction({
       runnerUnitId: 'attacker-1',
       side: GameSide.Player,
       position: { q: 0, r: 0 },
       fullUnit,
       aiWeapons: weapons,
-    }),
+    }).state,
     facing: Facing.North,
     secondaryFacing: Facing.North,
   };
@@ -282,13 +285,13 @@ it('selects hydrated arm weapons for side-arc targets while torso mounts stay ex
   };
   const weapons = hydrateAIWeaponsFromFullUnit(fullUnit, weaponLookup);
   const attackerState = {
-    ...createHydratedUnitState({
+    ...runnerConstruction({
       runnerUnitId: 'attacker-1',
       side: GameSide.Player,
       position: { q: 0, r: 0 },
       fullUnit,
       aiWeapons: weapons,
-    }),
+    }).state,
     facing: Facing.North,
     secondaryFacing: Facing.North,
   };

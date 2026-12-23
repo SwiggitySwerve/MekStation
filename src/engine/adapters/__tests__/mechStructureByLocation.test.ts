@@ -10,7 +10,7 @@ import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
-import { createHydratedUnitState } from '@/simulation/runner/UnitHydrationState';
+import { runnerConstruction } from '@/simulation/runner/SimulationRunner.nativeUnits';
 import { GameSide } from '@/types/gameplay';
 import { createDamageState } from '@/utils/gameplay/damage';
 
@@ -54,13 +54,13 @@ const enginePaths: readonly [
   [
     'simulation runner',
     (unit) =>
-      createHydratedUnitState({
+      runnerConstruction({
         runnerUnitId: 'u1',
         side: GameSide.Player,
         position: { q: 0, r: 0 },
         fullUnit: unit,
         aiWeapons: [],
-      }).structure,
+      }).state.structure,
   ],
 ];
 

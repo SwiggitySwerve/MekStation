@@ -37,46 +37,61 @@ import { facingForPositionedUnit } from '../deployment';
 import { createGameEvent } from './phases/utils';
 import { consumeWeaponAmmo } from './phases/weaponAttackHitResolution.helpers';
 import { DEFAULT_GUNNERY, DEFAULT_PILOTING } from './SimulationRunnerConstants';
+import {
+  hydrateEdgePointsFromFullUnit,
+  hydratePilotAbilitiesFromFullUnit,
+} from './UnitHydrationMovement';
+
 export type IRunnerHydratedUnitData = IHydratedUnitData & {
   readonly sourceUnit?: IGameUnit;
 };
 
-export function nativeRunnerConstruction(data: IRunnerHydratedUnitData): {
+/**
+ * A runner unit, built the way a player's battle builds one: the compendium
+ * adapter, the seeds recorded with the battle, then the shared fold. The
+ * catalog entry may carry its pilot's abilities and Edge.
+ */
+export function runnerConstruction(data: IRunnerHydratedUnitData): {
   unit: IGameUnit;
   movement: ReturnType<typeof toMovementCapability>;
   state: ReturnType<typeof createInitialUnitState>;
-} | null {
-  const vehicle = isVehicleDefinition(data.fullUnit);
-  if (!vehicle && !isAerospaceUnitType(data.fullUnit)) return null;
+} {
+  const { fullUnit, runnerUnitId: id, side } = data;
+  const family = isVehicleDefinition(fullUnit)
+    ? 'vehicles'
+    : isAerospaceUnitType(fullUnit)
+      ? 'aerospace'
+      : undefined;
   const adapted = {
-    ...adaptUnitFromData(data.fullUnit, { side: data.side }),
-    id: data.runnerUnitId,
+    ...adaptUnitFromData(fullUnit, {
+      side,
+      // A 'Mech's critical slots and ammo name the weapons the runner fires.
+      ...(family ? {} : { weapons: data.aiWeapons }),
+    }),
+    id,
   };
+  const abilities = hydratePilotAbilitiesFromFullUnit(fullUnit);
+  const edgePointsRemaining = hydrateEdgePointsFromFullUnit(fullUnit);
   const base: IGameUnit = {
-    id: data.runnerUnitId,
-    name: data.fullUnit.chassis,
-    side: data.side,
-    unitRef: formatUnitReference(
-      data.fullUnit.id,
-      vehicle ? 'vehicles' : 'aerospace',
-    ),
-    pilotRef: runnerPilotRef(data.runnerUnitId),
+    name: [fullUnit.chassis, fullUnit.model].filter(Boolean).join(' ') || id,
+    unitRef: family ? formatUnitReference(fullUnit.id, family) : fullUnit.id,
+    pilotRef: runnerPilotRef(id),
     gunnery: data.gunnery ?? DEFAULT_GUNNERY,
     piloting: data.piloting ?? DEFAULT_PILOTING,
+    ...(abilities ? { abilities } : {}),
+    ...(edgePointsRemaining !== undefined ? { edgePointsRemaining } : {}),
     ...data.sourceUnit,
+    id,
+    side,
   };
-  const [unit] = gameUnitsWithAdaptedCombatSeeds(
-    [{ ...base, id: data.runnerUnitId, side: data.side }],
-    [adapted],
-    [],
-  );
+  const [unit] = gameUnitsWithAdaptedCombatSeeds([base], [adapted], []);
   return {
     unit,
     movement: toMovementCapability(adapted),
     state: createInitialUnitState(
       unit,
       data.position,
-      facingForPositionedUnit(data.side),
+      facingForPositionedUnit(side),
     ),
   };
 }

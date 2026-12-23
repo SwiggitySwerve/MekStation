@@ -1,19 +1,6 @@
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
-import type { IMovementCapability } from '@/types/gameplay';
 
-import {
-  movementUnitHeightProfileFromUnitData,
-  unitHeightFromUnitData,
-} from '@/engine/adapters/CompendiumAdapter.movementHeight';
-import {
-  movementModeFromUnitData,
-  standUpCapabilityFromUnitData,
-} from '@/engine/adapters/CompendiumAdapter.movementProfiles';
-import { mekChassisIdentityFromUnitData } from '@/engine/adapters/CompendiumAdapter.unitIdentity';
-import {
-  calculateMechRunMP,
-  getPartialWingJumpWeightClassBonus,
-} from '@/utils/construction/mechMovement';
+import { getPartialWingJumpWeightClassBonus } from '@/utils/construction/mechMovement';
 import { deriveEdgePointCountFromPilotAbilities } from '@/utils/gameplay/spaModifiers';
 
 import type {
@@ -22,7 +9,6 @@ import type {
   IHydratedTalonState,
 } from './UnitHydrationTypes';
 
-import { hasHardenedLegArmor } from './UnitHydrationArmor';
 import {
   criticalSlotsFromFullUnit,
   equipmentSignalsFromFullUnit,
@@ -188,89 +174,6 @@ export function hydrateTargetingComputerEquipmentFromFullUnit(
   return equipmentSignalsFromFullUnit(fullUnit).some((signal) =>
     isTargetingComputerSignal(signal.id),
   );
-}
-
-function normalizeMovementMP(value: unknown): number | undefined {
-  if (typeof value !== 'number' || !Number.isFinite(value)) {
-    return undefined;
-  }
-
-  return Math.max(0, Math.floor(value));
-}
-
-export function hydrateMovementCapabilityFromFullUnit(
-  fullUnit: IFullUnit,
-): IMovementCapability | undefined {
-  const movement = (
-    fullUnit as {
-      movement?: {
-        walk?: unknown;
-        walkMP?: unknown;
-        cruiseMP?: unknown;
-        run?: unknown;
-        runMP?: unknown;
-        flankMP?: unknown;
-        jump?: unknown;
-        jumpMP?: unknown;
-      };
-    }
-  ).movement;
-  if (!movement) return undefined;
-
-  const walkMP = normalizeMovementMP(
-    movement.walk ?? movement.walkMP ?? movement.cruiseMP,
-  );
-  if (walkMP === undefined) return undefined;
-
-  const jumpMP = normalizeMovementMP(movement.jump ?? movement.jumpMP) ?? 0;
-  const explicitRunMP = normalizeMovementMP(
-    movement.run ?? movement.runMP ?? movement.flankMP,
-  );
-
-  const unitData = fullUnit as Record<string, unknown>;
-  const chassisIdentity = mekChassisIdentityFromUnitData(unitData);
-  const quadVeeProfile =
-    chassisIdentity === 'quadvee'
-      ? movementUnitHeightProfileFromUnitData(unitData)
-      : undefined;
-  const quadVeeUnitHeight =
-    chassisIdentity === 'quadvee'
-      ? unitHeightFromUnitData(unitData)
-      : undefined;
-  const quadVeeMovementMode =
-    chassisIdentity === 'quadvee'
-      ? movementModeFromUnitData(unitData)
-      : undefined;
-  const standUpCapability =
-    chassisIdentity === 'quad'
-      ? standUpCapabilityFromUnitData(unitData)
-      : undefined;
-
-  const hardenedLegArmor = hasHardenedLegArmor(fullUnit);
-
-  return {
-    walkMP,
-    runMP:
-      explicitRunMP ??
-      calculateMechRunMP(walkMP, { hardenedArmor: hardenedLegArmor }),
-    jumpMP,
-    ...(hardenedLegArmor ? { hardenedLegArmor } : {}),
-    ...(quadVeeMovementMode ? { movementMode: quadVeeMovementMode } : {}),
-    ...(quadVeeUnitHeight !== undefined
-      ? { unitHeight: quadVeeUnitHeight }
-      : {}),
-    ...(quadVeeProfile ? { unitHeightProfile: quadVeeProfile } : {}),
-    ...(standUpCapability ? { standUpCapability } : {}),
-  };
-}
-
-export function hydrateMotionTypeFromFullUnit(
-  fullUnit: IFullUnit,
-): string | undefined {
-  const motionType = (fullUnit as { motionType?: unknown }).motionType;
-  return typeof motionType === 'string' && motionType.trim().length > 0
-    ? motionType
-    : undefined;
 }
 
 function isBattleMechPartialWingHost(fullUnit: IFullUnit): boolean {

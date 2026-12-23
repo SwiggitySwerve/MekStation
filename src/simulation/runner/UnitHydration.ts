@@ -60,18 +60,12 @@ export {
   hydrateHasSuperchargerFromFullUnit,
   hydrateHasTSMFromFullUnit,
   hydrateHeatSinksFromFullUnit,
-  hydrateMotionTypeFromFullUnit,
-  hydrateMovementCapabilityFromFullUnit,
   hydratePartialWingJumpBonusFromFullUnit,
   hydratePilotAbilitiesFromFullUnit,
   hydrateTalonStateFromFullUnit,
   hydrateTargetingComputerEquipmentFromFullUnit,
   hydrateUnitQuirksFromFullUnit,
 } from './UnitHydrationMovement';
-export {
-  createHydratedUnitState,
-  weaponLocationByIdFromWeapons,
-} from './UnitHydrationState';
 export {
   hydrateAIWeaponsFromFullUnit,
   hydrateAIWeaponsFromFullUnitStrict,

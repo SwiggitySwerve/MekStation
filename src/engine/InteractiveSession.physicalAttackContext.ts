@@ -6,9 +6,9 @@ import type {
   PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
 
-import { weaponLocationByIdFromWeapons } from '@/simulation/runner/UnitHydrationState';
 import { elevationDifferenceBetween } from '@/utils/gameplay/physicalAttacks/elevation';
 import { waterDepthAtPosition } from '@/utils/gameplay/waterDepth';
+import { weaponLocationByIdFromWeapons } from '@/utils/gameplay/weaponLocationById';
 
 export function buildEnginePhysicalContext({
   unit,

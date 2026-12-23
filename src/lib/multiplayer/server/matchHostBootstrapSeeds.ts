@@ -8,8 +8,6 @@ import type {
 import { detachCustomCombatSnapshot } from '@/engine/InteractiveSession.recovery';
 import { gameUnitsWithAdaptedCombatSeeds } from '@/engine/InteractiveSession.setup';
 import { environmentalConditionsSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
-import { weaponLocationByIdFromWeapons } from '@/simulation/runner/UnitHydrationState';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import type { IMatchUnitBootstrapEntry } from './IMatchStore';
 
@@ -37,84 +35,6 @@ export function parseBootstrapEnvironmentalConditions(
 }
 
 /**
- * Resolve a represented `UnitType` enum value from an adapted unit without
- * assuming unsupported unit families or stamping non-Mech types whose required
- * family initialization payload is absent.
- */
-function resolvedRepresentedUnitType(
-  unit: IGameUnit,
-  adapted: IAdaptedUnit,
-): UnitType | undefined {
-  if (unit.unitType !== undefined) {
-    return undefined;
-  }
-  switch (adapted.unitType) {
-    case UnitType.BATTLEMECH:
-    case UnitType.OMNIMECH:
-    case UnitType.INDUSTRIALMECH:
-      return adapted.unitType;
-    case UnitType.VEHICLE:
-    case UnitType.SUPPORT_VEHICLE:
-    case UnitType.VTOL:
-      return unit.vehicleInit !== undefined ? adapted.unitType : undefined;
-    case UnitType.AEROSPACE:
-    case UnitType.CONVENTIONAL_FIGHTER:
-    case UnitType.SMALL_CRAFT:
-      return unit.aerospaceInit !== undefined ? adapted.unitType : undefined;
-    default:
-      return undefined;
-  }
-}
-
-/**
- * Splice adapted combat seeds, represented `unitType`, and mounted
- * `weaponLocationById` onto host `IGameUnit` records without mutating inputs.
- *
- * Delegates armor/structure/ammo/manifest/family-init seeding to the existing
- * `gameUnitsWithAdaptedCombatSeeds` owner and weapon-location projection to
- * `weaponLocationByIdFromWeapons`. Under fog of war, `fogOfWar.ts` redacts
- * `weaponLocationById` alongside `customUnitDefinition`, `criticalSlotManifest`,
- * and `ammoConstruction` for all non-owners including spectators.
- */
-export function seedHostGameUnitsFromAdapted(
-  gameUnits: readonly IGameUnit[],
-  playerUnits: readonly IAdaptedUnit[],
-  opponentUnits: readonly IAdaptedUnit[],
-): readonly IGameUnit[] {
-  const baseSeeded = gameUnitsWithAdaptedCombatSeeds(
-    gameUnits,
-    playerUnits,
-    opponentUnits,
-  );
-  const adaptedById = new Map<string, IAdaptedUnit>(
-    [...playerUnits, ...opponentUnits].map((unit) => [unit.id, unit]),
-  );
-
-  return baseSeeded.map((unit) => {
-    const adapted = adaptedById.get(unit.id);
-    if (!adapted) {
-      return unit;
-    }
-
-    const unitType = resolvedRepresentedUnitType(unit, adapted);
-    const weaponLocationById =
-      unit.weaponLocationById === undefined
-        ? weaponLocationByIdFromWeapons(adapted.weapons)
-        : undefined;
-
-    if (unitType === undefined && weaponLocationById === undefined) {
-      return unit;
-    }
-
-    return {
-      ...unit,
-      ...(unitType !== undefined ? { unitType } : {}),
-      ...(weaponLocationById !== undefined ? { weaponLocationById } : {}),
-    };
-  });
-}
-
-/**
  * Build the base `IGameUnit` record from a durable bootstrap entry and its
  * runtime-adapted unit before combat-seed projection.
  */
@@ -131,13 +51,6 @@ export function buildBaseHostGameUnit(
     pilotRef: entry.pilotRef ?? `${entry.unitId}-pilot`,
     gunnery: entry.gunnery ?? 4,
     piloting: entry.piloting ?? 5,
-    heatSinks: adapted.heatSinks,
-    heatSinkType: adapted.heatSinkType,
-    movementMode: adapted.movementMode,
-    gyroType: adapted.gyroType,
-    tonnage: adapted.tonnage,
-    initiativeEquipment: adapted.initiativeEquipment,
-    c3Equipment: adapted.c3Equipment,
     ...(adapted.customUnitDefinition
       ? {
           customUnitDefinition: detachCustomCombatSnapshot(
@@ -160,5 +73,5 @@ export function buildHostGameUnitFromAdapted(
   adapted: IAdaptedUnit,
 ): IGameUnit {
   const base = buildBaseHostGameUnit(entry, side, adapted);
-  return seedHostGameUnitsFromAdapted([base], [adapted], [])[0];
+  return gameUnitsWithAdaptedCombatSeeds([base], [adapted], [])[0];
 }

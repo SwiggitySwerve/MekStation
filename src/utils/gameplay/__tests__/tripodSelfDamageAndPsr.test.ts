@@ -28,8 +28,8 @@ import { applyMineDamageToBattleMech } from '@/simulation/runner/phases/movement
 import { applyDfaAttackerLegDamage } from '@/simulation/runner/phases/physicalAttackDamage';
 import { resolveRunnerPSRs } from '@/simulation/runner/phases/psrEdgeRerolls';
 import { applyRunnerCombatLog } from '@/simulation/runner/phases/runnerUnitFall';
+import { runnerConstruction } from '@/simulation/runner/SimulationRunner.nativeUnits';
 import { hydrateCriticalSlotManifestFromFullUnit } from '@/simulation/runner/UnitHydrationCriticalSlots';
-import { createHydratedUnitState } from '@/simulation/runner/UnitHydrationState';
 import {
   Facing,
   GameEventType,
@@ -88,13 +88,13 @@ function cyclingD6(values: readonly number[]): () => number {
 }
 
 function runnerTripod(id = 'tripod'): IUnitGameState {
-  return createHydratedUnitState({
+  return runnerConstruction({
     runnerUnitId: id,
     side: GameSide.Player,
     position: { q: 0, r: 0 },
     fullUnit: loadCatalogUnit('battle-tripod-r-h3l-2x'),
     aiWeapons: [],
-  });
+  }).state;
 }
 
 function runnerState(units: Record<string, IUnitGameState>): IGameState {
@@ -490,13 +490,13 @@ describe('Round 2: interactive self-damage clusters build on each other', () => 
 
     const runner = applyDfaAttackerLegDamage({
       state: runnerState({
-        attacker: createHydratedUnitState({
+        attacker: runnerConstruction({
           runnerUnitId: 'attacker',
           side: GameSide.Player,
           position: { q: 0, r: 0 },
           fullUnit: loadCatalogUnit('ares-ars-v1-zeus'),
           aiWeapons: [],
-        }),
+        }).state,
       }),
       events: [],
       gameId: 'tripod-round2',

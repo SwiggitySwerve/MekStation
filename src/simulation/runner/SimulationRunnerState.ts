@@ -6,7 +6,6 @@ import type {
 import type { IUnitDamageState } from '@/utils/gameplay/damage';
 import type { IElectronicWarfareState } from '@/utils/gameplay/electronicWarfare';
 
-import { mekChassisIdentityFromUnitData } from '@/engine/adapters/CompendiumAdapter.unitIdentity';
 import {
   CombatLocation,
   type CombatLocationValues,
@@ -33,30 +32,22 @@ import type { ISimulationConfig } from '../core/types';
 
 import { simulationDeployment } from '../deployment';
 import {
-  nativeRunnerConstruction,
+  runnerConstruction,
   runnerUnitId,
-  runnerPilotRef,
   type IRunnerHydratedUnitData,
 } from './SimulationRunner.nativeUnits';
 import { DEFAULT_GUNNERY, DEFAULT_PILOTING } from './SimulationRunnerConstants';
 import { createMinimalUnitState } from './SimulationRunnerSupport';
 import {
-  createHydratedUnitState,
-  hydrateC3EquipmentFromFullUnit,
   hydrateActiveProbesFromFullUnit,
-  hydrateEdgePointsFromFullUnit,
   hydrateECMSuitesFromFullUnit,
-  hydrateHeatSinksFromFullUnit,
   hydratePilotAbilitiesFromFullUnit,
-  hydrateTargetingComputerEquipmentFromFullUnit,
-  weaponLocationByIdFromWeapons,
 } from './UnitHydration';
-import { hydratePilotingCockpitFromFullUnit } from './UnitHydrationCockpit';
 
 /**
  * Hydration map keyed by runner unit id (`player-1`, `opponent-2`, …).
  * Per `add-combat-fidelity-suite` Phase 1: when present, `createInitialState`
- * routes per-slot construction through `createHydratedUnitState` so units
+ * routes per-slot construction through `runnerConstruction` so units
  * carry real catalog armor + structure (and pilot skills); when absent,
  * the legacy synthetic `createMinimalUnitState` path is used.
  */
@@ -135,7 +126,7 @@ export function createInitialState(
     const hydrated = hydration?.get(id);
     const data = hydrated && { ...hydrated, runnerUnitId: id, side, position };
     const unit = data
-      ? (nativeRunnerConstruction(data)?.state ?? createHydratedUnitState(data))
+      ? runnerConstruction(data).state
       : createMinimalUnitState(id, side, position);
     units[id] = { ...unit, facing, secondaryFacing: facing };
   });
@@ -162,8 +153,7 @@ export function createInitialState(
  * from the runner's allocation walk so `SimulationRunner.run()` can emit
  * `GameCreated` as `events[0]`. This same roster drives live placement.
  *
- * Hydrated path: pulls `name`, `unitRef`, `pilotRef`, `gunnery`, `piloting`
- * from `IHydratedUnitData` (chassis + model joined for the display name).
+ * Hydrated path: the recorded unit `runnerConstruction` builds.
  *
  * Synthetic path (no hydration map): name = id, unitRef / pilotRef
  * synthetic placeholders, skills fall back to `DEFAULT_GUNNERY` /
@@ -186,62 +176,9 @@ export function synthesizeGameUnits(
       const id = runnerUnitId(side, i);
       const hydrated = hydration?.get(id);
       if (hydrated !== undefined) {
-        const native = nativeRunnerConstruction({
-          ...hydrated,
-          runnerUnitId: id,
-          side,
-        });
-        if (native) {
-          result.push(native.unit);
-          continue;
-        }
-        // Hydrated path: real catalog data on the unit.
-        const fullUnit = hydrated.fullUnit as {
-          chassis?: string;
-          model?: string;
-          unitRef?: string;
-        };
-        const chassis = fullUnit.chassis ?? id;
-        const model = fullUnit.model ?? '';
-        const name = model.length > 0 ? `${chassis} ${model}` : chassis;
-        const heatSinks = hydrateHeatSinksFromFullUnit(hydrated.fullUnit);
-        const abilities = hydratePilotAbilitiesFromFullUnit(hydrated.fullUnit);
-        const edgePointsRemaining = hydrateEdgePointsFromFullUnit(
-          hydrated.fullUnit,
+        result.push(
+          runnerConstruction({ ...hydrated, runnerUnitId: id, side }).unit,
         );
-        const c3Equipment = hydrateC3EquipmentFromFullUnit(hydrated.fullUnit);
-        const targetingComputerEquipment =
-          hydrateTargetingComputerEquipmentFromFullUnit(hydrated.fullUnit);
-        const chassisIdentity = mekChassisIdentityFromUnitData(
-          hydrated.fullUnit as Record<string, unknown>,
-        );
-        const cockpitType = hydratePilotingCockpitFromFullUnit(
-          hydrated.fullUnit,
-        );
-        const isQuad = chassisIdentity === 'quad';
-        const isTripod = chassisIdentity === 'tripod';
-        result.push({
-          ...hydrated.sourceUnit,
-          id,
-          name: hydrated.sourceUnit?.name ?? name,
-          side,
-          ...(isQuad && hydrated.sourceUnit?.isQuad === undefined
-            ? { isQuad: true }
-            : {}),
-          ...(isTripod ? { isTripod: true } : {}),
-          ...(cockpitType ? { cockpitType } : {}),
-          unitRef: hydrated.sourceUnit?.unitRef ?? fullUnit.unitRef ?? id,
-          pilotRef: hydrated.sourceUnit?.pilotRef ?? runnerPilotRef(id),
-          gunnery: hydrated.gunnery ?? DEFAULT_GUNNERY,
-          piloting: hydrated.piloting ?? DEFAULT_PILOTING,
-          heatSinks: heatSinks.count,
-          heatSinkType: heatSinks.kind,
-          ...(abilities !== undefined ? { abilities } : {}),
-          ...(edgePointsRemaining !== undefined ? { edgePointsRemaining } : {}),
-          ...(c3Equipment.length > 0 ? { c3Equipment } : {}),
-          ...(targetingComputerEquipment ? { targetingComputerEquipment } : {}),
-          weaponLocationById: weaponLocationByIdFromWeapons(hydrated.aiWeapons),
-        });
       } else {
         // Synthetic minimal-unit fallback path: no catalog data
         // available. Use the slot id as both the display name and the

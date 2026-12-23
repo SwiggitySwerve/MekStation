@@ -620,6 +620,17 @@ const vehicleInitSchema = z
 // Game unit (IGameUnit)
 // =============================================================================
 
+export const movementConversionModeSchema = z.enum([
+  'mek',
+  'mech',
+  'airmek',
+  'airmech',
+  'fighter',
+  'vehicle',
+  'tracked',
+  'wheeled',
+]);
+
 export const gameUnitSchema = z
   .object({
     id: z.string(),
@@ -682,6 +693,17 @@ export const gameUnitSchema = z
     initiativeEquipment: initiativeEquipmentProfileSchema.optional(),
     c3Equipment: z.array(c3EquipmentMountStateSchema).optional(),
     weaponLocationById: z.record(z.string(), z.string()).optional(),
+    partialWingJumpBonus: finiteNumber.optional(),
+    leftLegHasTalons: z.boolean().optional(),
+    rightLegHasTalons: z.boolean().optional(),
+    leftArmHasTalons: z.boolean().optional(),
+    rightArmHasTalons: z.boolean().optional(),
+    leftArmHasClaw: z.boolean().optional(),
+    rightArmHasClaw: z.boolean().optional(),
+    hasStealthArmor: z.boolean().optional(),
+    conversionMode: z
+      .union([movementConversionModeSchema, finiteNumber])
+      .optional(),
     ammoConstruction: z.array(ammoConstructionInitSchema).optional(),
     criticalSlotManifest: criticalSlotManifestSchema.optional(),
     armorTypeByLocation: z.record(z.string(), z.string()).optional(),

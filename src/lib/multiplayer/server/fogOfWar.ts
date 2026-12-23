@@ -242,6 +242,8 @@ function redactNonOwnerGameCreatedUnit(unit: GameCreatedUnit): GameCreatedUnit {
     customUnitDefinition: _snapshot,
     criticalSlotManifest: _manifest,
     weaponLocationById: _weaponLocations,
+    weaponQuirks: _weaponQuirks,
+    caseProtection: _caseProtection,
     ammoConstruction: _ammoConstruction,
     ...publicUnit
   } = unit;

@@ -10,9 +10,9 @@ import {
   CATALOG_CRITICAL_SLOT_HYDRATION_GAPS,
   CRITICAL_SLOT_HYDRATION_COMBAT_SUPPORT,
 } from '../CombatCriticalSlotHydrationSupport';
+import { runnerConstruction } from '../SimulationRunner.nativeUnits';
 import {
   buildWeaponLookupFromCatalogFiles,
-  createHydratedUnitState,
   hydrateCASEProtectionFromFullUnit,
   hydrateCriticalSlotManifestFromFullUnit,
   hydrateAIWeaponsFromFullUnit,
@@ -43,7 +43,7 @@ describe('catalog critical-slot hydration boundary', () => {
     expect(aiWeapons).toHaveLength(7);
     expect(aiWeapons.some((weapon) => weapon.ammoPerTon > 0)).toBe(true);
 
-    const unitState = createHydratedUnitState({
+    const unitState = runnerConstruction({
       runnerUnitId: 'player-1',
       side: GameSide.Player,
       position: { q: 0, r: 0 },
@@ -51,7 +51,7 @@ describe('catalog critical-slot hydration boundary', () => {
       aiWeapons,
       gunnery: 4,
       piloting: 5,
-    });
+    }).state;
 
     expect(unitState.heatSinks).toBe(20);
     expect(Object.keys(unitState.ammoState ?? {})).toHaveLength(5);
@@ -92,15 +92,12 @@ describe('catalog critical-slot hydration boundary', () => {
         isExplosive: true,
       },
     });
-    expect(
-      (unitState as unknown as Record<string, unknown>).criticalSlotManifest,
-    ).toBeUndefined();
-
     const manifest = hydrateCriticalSlotManifestFromFullUnit(
       fullUnit,
       aiWeapons,
     );
     expect(manifest).toBeDefined();
+    expect(unitState.criticalSlotManifest).toEqual(manifest);
     if (!manifest) return;
 
     expect(
@@ -172,7 +169,7 @@ describe('catalog critical-slot hydration boundary', () => {
       right_torso: 'case',
     });
 
-    const unitState = createHydratedUnitState({
+    const unitState = runnerConstruction({
       runnerUnitId: 'player-1',
       side: GameSide.Player,
       position: { q: 0, r: 0 },
@@ -180,7 +177,7 @@ describe('catalog critical-slot hydration boundary', () => {
       aiWeapons: [],
       gunnery: 4,
       piloting: 5,
-    });
+    }).state;
 
     expect(unitState.caseProtection).toEqual({
       left_torso: 'case',
@@ -204,7 +201,7 @@ describe('catalog critical-slot hydration boundary', () => {
       location: 'RIGHT_ARM',
     });
 
-    const unitState = createHydratedUnitState({
+    const unitState = runnerConstruction({
       runnerUnitId: 'player-1',
       side: GameSide.Player,
       position: { q: 0, r: 0 },
@@ -212,7 +209,7 @@ describe('catalog critical-slot hydration boundary', () => {
       aiWeapons,
       gunnery: 4,
       piloting: 5,
-    });
+    }).state;
 
     expect(unitState.ammoState).toMatchObject({
       'right_arm-5-clan-plasma-cannon-ammo': {
