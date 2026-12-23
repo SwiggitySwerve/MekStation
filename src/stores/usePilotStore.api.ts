@@ -29,6 +29,11 @@ import type {
   UpdatePilotResponse,
 } from './usePilotStore.types';
 
+import {
+  keepUnsavedRecords,
+  restoreUnsavedRecords,
+} from './unsavedPilotRecords';
+
 /**
  * A pilot request not answered by then is aborted and fails like any other:
  * an award PUT, so the pilot's next save can go, and a list GET, so the
@@ -69,7 +74,8 @@ const loadsInFlight = new Set<Set<string>>();
  * A pilot whose award save may have landed after the server handled the
  * load, or whose vault holds a grant or battle record not yet saved, keeps the
  * vault's awards and battle records: the vault is their authoritative record,
- * and award PUTs carry nothing else.
+ * and award PUTs carry nothing else. Records an earlier page could not save
+ * are put back the same way, and sent again.
  */
 export function loadPilotsLogic(
   set: PilotSetFn,
@@ -100,7 +106,7 @@ async function applyPilotList(
     if (load < lastApplied) return latestLoad;
     lastApplied = load;
     const vault = new Map(get().pilots.map((p) => [p.id, p]));
-    const pilots = data.pilots.map((p) => {
+    const merged = data.pilots.map((p) => {
       const kept = awardsChanging.has(p.id) ? vault.get(p.id) : undefined;
       if (!kept) return p;
       return {
@@ -109,11 +115,11 @@ async function applyPilotList(
         battleRecords: kept.battleRecords ?? p.battleRecords,
       };
     });
-    if (load !== loadsSent) {
-      set({ pilots, vaultLoaded: true });
-      return latestLoad;
-    }
-    set({ pilots, vaultLoaded: true, isLoading: false });
+    const { pilots, restored } = restoreUnsavedRecords(merged, awardsChanging);
+    set({ pilots, vaultLoaded: true });
+    for (const id of restored) void savePilotAwardsLogic(id, set, get);
+    if (load !== loadsSent) return latestLoad;
+    set({ isLoading: false });
   } catch (error) {
     if (load !== loadsSent) return latestLoad;
     const message =
@@ -362,7 +368,8 @@ export function resetPilotRequestsForTests(): void {
  * day that is still uncommitted and may be rolled back. Each PUT is aborted
  * after PILOT_REQUEST_TIMEOUT_MS, so a hung request fails like any other and
  * does not hold that pilot's later saves. False, without a request, when the
- * pilot is not in the vault.
+ * pilot is not in the vault. What it sends is also kept in the browser until
+ * the server has it (unsavedPilotRecords).
  */
 export function savePilotAwardsLogic(
   id: string,
@@ -371,14 +378,19 @@ export function savePilotAwardsLogic(
 ): Promise<boolean> {
   const pilot = get().pilots.find((p) => p.id === id);
   const { awards, battleRecords } = pilot ?? {};
-  const send = (): Promise<boolean> => {
-    if (!awards && !battleRecords) return Promise.resolve(false);
-    return putPilot(
+  const records = { awards, battleRecords };
+  const saved =
+    awards || battleRecords ? keepUnsavedRecords(id, records) : null;
+  const send = async (): Promise<boolean> => {
+    if (!saved) return false;
+    const stored = await putPilot(
       id,
-      { awards, battleRecords },
+      records,
       set,
       AbortSignal.timeout(PILOT_REQUEST_TIMEOUT_MS),
     );
+    if (stored) saved();
+    return stored;
   };
   const change = awardChange(id);
   // This save carries what was unsaved; the pilot stays until it settles.
