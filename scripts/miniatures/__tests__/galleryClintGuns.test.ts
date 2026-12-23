@@ -2,6 +2,8 @@
  * Stock Clint outlets and the extra forearm, chest and roof mounts.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
+import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
+import type { IGunBox } from '@/components/gameplay/miniatureAssets/weaponSize';
 import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
@@ -47,11 +49,20 @@ const SECOND: Readonly<Record<string, readonly string[]>> = {
   'clint-clnt-6s': ['lt-lower=laser.er.s2', 'ra-side=laser.er.s3'],
 };
 const PLACES = [
-  [L.LEFT_ARM, 'la'],
-  [L.RIGHT_ARM, 'ra'],
-  [L.LEFT_TORSO, 'lt'],
-  [L.RIGHT_TORSO, 'rt'],
+  [L.LEFT_ARM, 'la', 8],
+  [L.RIGHT_ARM, 'ra', 8],
+  [L.LEFT_TORSO, 'lt', 12],
+  [L.RIGHT_TORSO, 'rt', 12],
 ] as const;
+/** Open weapon slots with standard actuators. This is a geometry stress case. */
+const BATTERY = [
+  [L.HEAD, 1],
+  [L.CENTER_TORSO, 2],
+  [L.LEFT_LEG, 2],
+  [L.RIGHT_LEG, 2],
+  ...PLACES.map(([location, , slots]) => [location, slots] as const),
+] as const;
+
 /** Two in one place, small to large. */
 const PAIRS = [
   ['Small Laser', 'Machine Gun'],
@@ -94,6 +105,21 @@ const mount = (location: L, name: string, index: number): IMiniatureMount => ({
   location,
   isRearMounted: false,
 });
+
+/** Compare in the seat's own axes, including for the guns rolled on the roof. */
+function expectTableSize(
+  seat: ISeatHardpoint,
+  gun: readonly IMiniatureSurface[],
+  size: IGunBox,
+) {
+  const { lo, hi } = groupBounds(
+    transformByFrame(gun, invertFrame(seat.anchor.rest)),
+    seat.group,
+  );
+  expect(hi[0] - lo[0]).toBeCloseTo(size.width, 3);
+  expect(hi[1] - lo[1]).toBeCloseTo(size.length, 3);
+  expect(hi[2] - lo[2]).toBeCloseTo(size.height, 3);
+}
 
 for (const level of LEVELS) {
   itWithModels(
@@ -219,14 +245,11 @@ for (const level of LEVELS) {
             tonnage: TONNAGE,
             chassisId: id,
           });
-          const { lo, hi } = groupBounds(
-            transformByFrame(weapons[0], invertFrame(seat.anchor.rest)),
-            seat.group,
+          expectTableSize(
+            seat,
+            weapons[0],
+            gunExtents(style, level, { tonnage: TONNAGE }),
           );
-          const size = gunExtents(style, level, { tonnage: TONNAGE });
-          expect(hi[0] - lo[0]).toBeCloseTo(size.width, 3);
-          expect(hi[1] - lo[1]).toBeCloseTo(size.length, 3);
-          expect(hi[2] - lo[2]).toBeCloseTo(size.height, 3);
           // A muzzle can be clear even when a rack wall cuts into the helmet.
           const contacts = contactPoints(
             meshTree([...weapons[0], ...supports]),
@@ -391,6 +414,92 @@ for (const level of LEVELS) {
               [],
             ]);
           }
+    },
+    240_000,
+  );
+
+  itWithModels(
+    'fills every open slot with a separate Medium Laser on ' + level,
+    async () => {
+      const { [level]: found } = await measured();
+      const { table } = found.record;
+      const verifier = createGalleryVerifier(
+        found.surfaces,
+        table,
+        level,
+        TONNAGE,
+      );
+      const full: IMiniatureMount[] = [];
+      for (const [location, slots] of BATTERY) {
+        const row: IMiniatureMount[] = [];
+        for (let i = 0; i < slots; i++) {
+          row.push(mount(location, 'Medium Laser', i));
+          expect([location, i + 1, verifier.checkLoadout(row)]).toEqual([
+            location,
+            i + 1,
+            [],
+          ]);
+        }
+        full.push(...row);
+      }
+      expect(verifier.checkLoadout(full)).toEqual([]);
+      const size = gunExtents('laser.s2', level, { tonnage: TONNAGE });
+      const { placements } = assembleCustomMount(
+        {
+          assetId: id,
+          level,
+          bodySurfaces: [],
+          table,
+          loadout: full,
+          tonnage: TONNAGE,
+        },
+        (seat, styles, at, sizing) => {
+          const built = seatHardware(seat, styles, at, sizing);
+          // Printed bores keep their measured lengths.
+          if (seat.extraPoint && styles.length) {
+            expect(styles).toEqual(['laser.s2']);
+            expectTableSize(seat, built.weapons[0], size);
+          }
+          return built;
+        },
+      );
+      expect(new Set(placements.map((p) => p.hardpointId)).size).toBe(47);
+    },
+    240_000,
+  );
+
+  itWithModels(
+    'fits four launchers and mixed rows of SRM 4s and Medium Lasers on ' +
+      level,
+    async () => {
+      const { [level]: found } = await measured();
+      const verifier = createGalleryVerifier(
+        found.surfaces,
+        found.record.table,
+        level,
+        TONNAGE,
+      );
+      const combined: IMiniatureMount[] = [];
+      for (const [location, , slots] of PLACES) {
+        // One bit per weapon covers every ordering, including four launchers.
+        for (let mask = 0; mask < 16; mask++) {
+          const guns = [0, 1, 2, 3].map((i) =>
+            mount(location, mask & (1 << i) ? 'SRM 4' : 'Medium Laser', i),
+          );
+          expect([location, mask, verifier.checkLoadout(guns)]).toEqual([
+            location,
+            mask,
+            [],
+          ]);
+        }
+        const full = Array.from({ length: slots }, (_, i) =>
+          mount(location, i < 4 ? 'SRM 4' : 'Medium Laser', i),
+        );
+        combined.push(...full);
+        expect([location, verifier.checkLoadout(full)]).toEqual([location, []]);
+      }
+      // A launcher on the right forearm must also clear the torso muzzle.
+      expect(verifier.checkLoadout(combined)).toEqual([]);
     },
     240_000,
   );
