@@ -5,16 +5,16 @@ import path from 'node:path';
 
 import type { IAdaptedUnit } from '@/engine/types';
 
-import { buildEncounterPersistBody } from '@/components/encounter/persistEncounterFromSession';
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { GameEngine } from '@/engine/GameEngine';
 import { buildPreparedBattleData } from '@/lib/battle-session/preBattleSessionBuilder';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
+import { buildPreBattleLaunchLinkage } from '@/lib/campaign/encounter/preBattleLaunchLinkage';
 import { readyCanonicalCatalog } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import { scanReplayDirectory } from '@/lib/replay-library/backfill-scan';
 import { readReplayIndex } from '@/lib/replay-library/index-reader';
 import { persistEncounterGame } from '@/lib/replay-library/persistEncounterGame';
-import { buildPreBattleLaunchLinkage } from '@/pages-modules/gameplay/encounters/preBattleLaunchLinkage';
+import { buildEncounterPersistBody } from '@/pages-modules/gameplay/games/persistEncounterFromSession';
 import { createContract } from '@/types/campaign/Mission';
 import {
   EncounterStatus,

@@ -28,6 +28,7 @@ import React, {
 
 import type { CoopParticipationChoice } from '@/types/campaign/CoopCampaign';
 
+import { selectRepairBay } from '@/lib/campaign/bays/campaignBaySelectors';
 import { connectStoredCampaignSyncTransport } from '@/lib/campaign/coop/campaignSyncTransport';
 import {
   boundCampaignSyncTransport,
@@ -71,7 +72,6 @@ import {
   CoopMissionLaunchSurface,
   SinglePlayerMissionLaunchSurface,
 } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.surfaces';
-import { selectRepairBay } from '@/stores/campaign/campaignBaySelectors';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 
 function launchSeat(

@@ -25,8 +25,8 @@ import {
   SPA_CATEGORY_LABELS,
 } from '@/components/spa/SPAPicker';
 import { getOwnedSPADefinition, spaNoEffect } from '@/lib/spa';
+import { formatDesignation } from '@/lib/spa/formatDesignation';
 
-import { formatDesignation } from './formatDesignation';
 import { SPATooltip } from './SPATooltip';
 
 // =============================================================================

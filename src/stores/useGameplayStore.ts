@@ -32,6 +32,34 @@ import type { VehicleTurret } from '@/utils/gameplay/vehicleTurretLifecycle';
 import { recoverInteractiveSession } from '@/engine/InteractiveSession';
 import { runSpectatorTurn } from '@/engine/spectatorTurn';
 import {
+  clearAttackIntentReducer,
+  focusTargetReducer,
+  INITIAL_ATTACK_INTENT_STATE,
+  setAssignmentModeReducer,
+  setComposedTwistReducer,
+  toggleWeaponAssignmentReducer,
+  undoLastWeaponReducer,
+} from '@/lib/battle-session/planning/attackIntent';
+import {
+  addPostureActionReducer,
+  appendWaypointReducer,
+  INITIAL_MOVEMENT_INTENT_STATE,
+  intentToMovementDeclaration,
+  lockInReducer,
+  popWaypointReducer,
+  removeIntentItemReducer,
+  resetCompositionReducer,
+  setFinalFacingReducer,
+} from '@/lib/battle-session/planning/movementIntent';
+import {
+  type IAttackPlan,
+  type IPlannedMovement,
+} from '@/lib/battle-session/planning/plannedOrders';
+import {
+  projectSelectedUnit,
+  type ISelectedUnitProjection,
+} from '@/lib/battle-session/planning/selectedUnit';
+import {
   DEFAULT_UI_STATE,
   GamePhase,
   IGameSession,
@@ -52,15 +80,8 @@ import { logger } from '@/utils/logger';
 
 import {
   clearAttackComposerState,
-  clearAttackIntentReducer,
   commitComposedVolleyLogic,
-  focusTargetReducer,
   holdFireLogic,
-  INITIAL_ATTACK_INTENT_STATE,
-  setAssignmentModeReducer,
-  setComposedTwistReducer,
-  toggleWeaponAssignmentReducer,
-  undoLastWeaponReducer,
 } from './useGameplayStore.attackIntent';
 import {
   clearAttackPlanLogic,
@@ -77,8 +98,6 @@ import {
   standActiveUnitLogic,
   togglePlannedWeaponLogic,
   usePhysicalAttackPlanStore,
-  type IAttackPlan,
-  type IPlannedMovement,
 } from './useGameplayStore.combatFlows';
 import {
   advanceInteractivePhaseLogic,
@@ -102,22 +121,9 @@ import {
 } from './useGameplayStore.interactions';
 import { withMirrorDiceNotice } from './useGameplayStore.mirrorDice';
 import {
-  addPostureActionReducer,
-  appendWaypointReducer,
-  INITIAL_MOVEMENT_INTENT_STATE,
-  intentToMovementDeclaration,
-  lockInReducer,
-  popWaypointReducer,
-  removeIntentItemReducer,
-  resetCompositionReducer,
-  setFinalFacingReducer,
-} from './useGameplayStore.movementIntent';
-import {
-  projectSelectedUnit,
   selectIsGameCompleted,
   selectLocalMatchGraceRemainingMs,
   selectLocalMatchStatus,
-  type ISelectedUnitProjection,
 } from './useGameplayStore.selectors';
 import {
   loadSessionLogic,
@@ -128,7 +134,7 @@ import {
 
 export { InteractivePhase, selectIsGameCompleted };
 export { selectLocalMatchGraceRemainingMs, selectLocalMatchStatus };
-export type { IPlannedMovement, ISelectedUnitProjection, SpectatorMode };
+export type { SpectatorMode };
 
 // =============================================================================
 // Types

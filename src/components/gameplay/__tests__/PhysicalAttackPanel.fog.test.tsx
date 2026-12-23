@@ -12,6 +12,7 @@ import React from 'react';
 import type { InteractiveSession } from '@/engine/GameEngine';
 import type { IGameSession, IUnitGameState } from '@/types/gameplay';
 
+import { buildPhysicalAttackOptionsByTargetId } from '@/lib/battle-session/planning/physicalAttackOptions';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.combatFlows';
 import {
@@ -23,7 +24,6 @@ import {
   MovementType,
 } from '@/types/gameplay';
 
-import { buildPhysicalAttackOptionsByTargetId } from '../GameplayLayout.physicalAttacks';
 import { PhysicalAttackPanel } from '../PhysicalAttackPanel';
 
 const ATTACKER = 'attacker';

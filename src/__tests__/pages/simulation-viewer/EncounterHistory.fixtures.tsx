@@ -3,12 +3,12 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import type {
   IEncounterHistoryProps,
   IBattle,
-} from '@/components/simulation-viewer/pages/EncounterHistory';
+} from '@/pages-modules/simulation-viewer/EncounterHistory';
 
 import {
   EncounterHistory,
   formatDuration,
-} from '@/components/simulation-viewer/pages/EncounterHistory';
+} from '@/pages-modules/simulation-viewer/EncounterHistory';
 
 /* ========================================================================== */
 /*  Mock Data                                                                  */

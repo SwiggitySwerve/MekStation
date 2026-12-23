@@ -8,13 +8,20 @@ import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { hexTerrainFromGrid } from '@/engine/GameEngine.helpers';
 import { usePhaseQueueProjection } from '@/hooks/gameplay';
 import { revealedWeaponNames } from '@/lib/battle-session/battleWeaponNames';
-import { computeMovementHeat } from '@/simulation/runner/phases/heatPhaseCalculations';
-import { useAnimationQueue } from '@/stores/useAnimationQueue';
-import { useGameplaySelector } from '@/stores/useGameplayStore';
+import { buildEventWeaponLookup } from '@/lib/battle-session/battleWeaponNames';
+import { buildEventActorLookup } from '@/lib/battle-session/gameplayTokens';
+import { deriveAttackInfeasibleReasons } from '@/lib/battle-session/planning/attackFeasibility';
 import {
   selectPrimaryTargetId,
   selectSecondaryTargetIds,
-} from '@/stores/useGameplayStore.attackIntent';
+} from '@/lib/battle-session/planning/attackIntent';
+import {
+  buildPhysicalAttackOptionsByTargetId,
+  deriveValidPhysicalTargetIds,
+} from '@/lib/battle-session/planning/physicalAttackOptions';
+import { computeMovementHeat } from '@/simulation/runner/phases/heatPhaseCalculations';
+import { useAnimationQueue } from '@/stores/useAnimationQueue';
+import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.combatFlows';
 import {
   Facing,
@@ -41,17 +48,12 @@ import { useBattleAutomaticSteps } from './automaticSteps/useAutomaticSteps';
 import { useBattlePresentation } from './compactBattle/BattleLayoutToggle';
 import { fogContactFromToken } from './fogVisibility';
 import { buildTacticalActionContext } from './GameplayLayout.actionContext';
-import { deriveAttackInfeasibleReasons } from './GameplayLayout.attackFeasibility';
 import { buildCommandPreviewInputs } from './GameplayLayout.commandPreview';
 import { useGameplayLayoutControls } from './GameplayLayout.controls';
 import { useFogRedactedEvents } from './GameplayLayout.fogEvents';
 import { useGameplayLayoutHover } from './GameplayLayout.hover';
 import { useGameplayLayoutPanelState } from './GameplayLayout.layoutState';
 import { buildPhaseAdvanceControl } from './GameplayLayout.phaseAdvance';
-import {
-  buildPhysicalAttackOptionsByTargetId,
-  deriveValidPhysicalTargetIds,
-} from './GameplayLayout.physicalAttacks';
 import { GameplayLayoutView } from './GameplayLayout.render';
 import { useResponsiveRecordSheet } from './GameplayLayout.sections';
 import {
@@ -64,10 +66,6 @@ import {
   buildGameplayTokenProjection,
   resolveFogContactMemory,
 } from './GameplayLayout.tokens';
-import {
-  buildEventActorLookup,
-  buildEventWeaponLookup,
-} from './GameplayLayout.viewModel';
 import {
   liveFiringWeapons,
   recordSheetHeatDissipation,

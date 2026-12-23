@@ -3,6 +3,7 @@ import React, { useRef, useState } from 'react';
 import type { IWeaponStatus } from '@/types/gameplay';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { readShotCover } from '@/lib/battle-session/planning/shotCover';
 import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 
@@ -13,7 +14,6 @@ import type { IResolverGroupLine, IWeaponPaletteRow } from './composer.types';
 import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { useUnitCycle } from '../compactBattle/useUnitCycle';
 import { requiredRoll } from '../rollReadout';
-import { readShotCover } from '../shotCover';
 import styles from './CompactShooting.module.css';
 import { rankTargets, signedModifier, weaponStamp } from './compactShotFlow';
 import { ShotIcon, shotModifierSymbol, ShotReading } from './ShotSymbols';

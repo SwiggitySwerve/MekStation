@@ -7,8 +7,8 @@ import type {
 
 import { Button, Card, Select } from '@/components/ui';
 import { FACTION_OPTIONS } from '@/constants/scenario/rats';
-import { resolveQuickGameEnemyFaction } from '@/stores/quickGameEnemyFaction';
-import { expectedOpponentBV } from '@/stores/quickGameOpponent';
+import { resolveQuickGameEnemyFaction } from '@/lib/quick-game/quickGameEnemyFaction';
+import { expectedOpponentBV } from '@/lib/quick-game/quickGameOpponent';
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';
 import { BiomeType } from '@/types/scenario';
 import { plural } from '@/utils/formatting/plural';

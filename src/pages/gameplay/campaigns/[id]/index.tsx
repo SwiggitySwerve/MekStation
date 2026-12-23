@@ -1,1 +1,1 @@
-export { default as default } from '@/components/gameplay/pages/campaigns/dashboard/CampaignDashboardPage';
+export { default as default } from '@/pages-modules/gameplay/campaigns/dashboard/CampaignDashboardPage';

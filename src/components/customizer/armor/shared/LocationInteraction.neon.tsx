@@ -1,8 +1,14 @@
 import { useId, type ReactElement } from 'react';
 
+import {
+  getArmorStatusColor,
+  getTorsoFrontStatusColor,
+  getTorsoRearStatusColor,
+  lightenColor,
+} from '@/utils/armor/armorColors';
+
 import type { LocationContentProps } from './LocationTypes';
 
-import * as ArmorFills from './ArmorFills';
 import { ProgressRing } from './LocationRenderer';
 
 type ArmorPosition = LocationContentProps['pos'];
@@ -48,9 +54,9 @@ function getNeonLocationColors({
   fillOpacity: number;
 } {
   const frontColor = showRear
-    ? ArmorFills.getTorsoFrontStatusColor(current, maximum)
-    : ArmorFills.getArmorStatusColor(current, maximum);
-  const rearColor = ArmorFills.getTorsoRearStatusColor(rear, maximum);
+    ? getTorsoFrontStatusColor(current, maximum)
+    : getArmorStatusColor(current, maximum);
+  const rearColor = getTorsoRearStatusColor(rear, maximum);
 
   return {
     frontColor,
@@ -201,9 +207,7 @@ function NeonSplitLocationContent({
         cy={sections.frontCenterY + 4}
         radius={sections.frontRingRadius}
         progress={frontPercent}
-        color={
-          isHovered ? ArmorFills.lightenColor(frontColor, 0.2) : frontColor
-        }
+        color={isHovered ? lightenColor(frontColor, 0.2) : frontColor}
         strokeWidth={isHovered ? 4 : 3}
       />
       <text
@@ -239,7 +243,7 @@ function NeonSplitLocationContent({
         cy={sections.rearCenterY + 2}
         radius={sections.rearRingRadius}
         progress={rearPercent}
-        color={isHovered ? ArmorFills.lightenColor(rearColor, 0.2) : rearColor}
+        color={isHovered ? lightenColor(rearColor, 0.2) : rearColor}
         strokeWidth={isHovered ? 3 : 2}
       />
       <text

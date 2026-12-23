@@ -80,7 +80,7 @@ jest.mock('@/pages-modules/gameplay/encounters/encounterForecast', () => ({
   }),
 }));
 
-jest.mock('@/components/gameplay/pages/preBattle/EncounterBattleRules', () => ({
+jest.mock('@/pages-modules/gameplay/encounters/EncounterBattleRules', () => ({
   useEncounterBattleRules: () => ({
     ready: true,
     review: undefined,
@@ -117,8 +117,8 @@ jest.mock('@/utils/gameplay/forceSummaryBuilder', () => ({
 }));
 
 import { ToastProvider } from '@/components/shared/Toast';
+import * as routeIdentity from '@/lib/encounters/encounterRouteIdentity';
 import * as detailHelpers from '@/pages-modules/gameplay/encounters/encounterDetailPage.helpers';
-import * as routeIdentity from '@/pages-modules/gameplay/encounters/encounterRouteIdentity';
 import { buildQuickSimBreadcrumbs } from '@/pages-modules/gameplay/encounters/quickSimPage.helpers';
 import EncounterDetailPage, {
   buildEncounterPreBattleHref as pageBuildEncounterPreBattleHref,

@@ -10,6 +10,10 @@ import type { IForce } from '@/types/campaign/Force';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 import type { ISalvageAllocation } from '@/types/campaign/Salvage';
 
+import {
+  selectRepairBay,
+  selectSalvageBay,
+} from '@/lib/campaign/bays/campaignBaySelectors';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { prepareSalvageUnitRecovery } from '@/lib/campaign/salvage/salvageUnitRecovery';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
@@ -26,7 +30,6 @@ import {
   reorderRepairTicketPriority,
   setSalvageItemStatus,
 } from '../campaignBayActions';
-import { selectRepairBay, selectSalvageBay } from '../campaignBaySelectors';
 import { useCampaignPersistenceStore } from '../useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '../useCampaignRosterStore';
 import {

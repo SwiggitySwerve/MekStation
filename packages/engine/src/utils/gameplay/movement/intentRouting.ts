@@ -162,7 +162,7 @@ export function remainingMpForMode(
  * no-op). The returned `ILocomotionLeg` carries:
  *
  *  - `path`: the hex sequence INCLUSIVE of `to`, EXCLUSIVE of `from`, exactly
- *    the shape the intent slice concatenates (`useGameplayStore.movementIntent`
+ *    the shape the intent slice concatenates (`movementIntent`
  *    `intentToMovementDeclaration`).
  *  - `mpCost`: for ground modes, terrain-adjusted per-hex MP + facing-change
  *    MP via `calculatePathMovementCost` + `calculateGroundPathTurningMpCost`

@@ -1,3 +1,4 @@
+import { normalizedCommandConversionMode } from '@/lib/battle-session/planning/runtimeConversionRules';
 import {
   GamePhase,
   TerrainType,
@@ -9,7 +10,6 @@ import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 import { lowestAltitude } from '@/utils/gameplay/vehicleAltitude';
 
 import { lamAirMekLandingControlPatch } from './runtimeAirMekLandingControl';
-import { normalizedCommandConversionMode } from './runtimeConversionRules';
 import { runtimeStateUnavailableReason } from './runtimeMovementStateAvailability';
 
 export function buildRuntimeAltitudeCommands(

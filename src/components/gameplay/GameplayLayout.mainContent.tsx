@@ -12,15 +12,15 @@ import type {
   IUnitToken,
   IWeaponStatus,
 } from '@/types/gameplay';
+import type {
+  MapMovementKind,
+  MapMovementPointLegendState,
+} from '@/types/gameplay/MapMovementLegend';
 import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapProjection';
 
 import type { IFoggedContact } from './fogVisibility';
 import type { GameplayLayoutControls } from './GameplayLayout.controls';
 import type { IntentComposerMapProps } from './GameplayLayout.types';
-import type {
-  MapMovementKind,
-  MapMovementPointLegendState,
-} from './HexMapDisplay/HexMapDisplay.types';
 import type { MapInteractionState } from './HexMapDisplay/useMapInteraction';
 import type { PhysicalAttackIntent } from './PhysicalAttackPanel';
 

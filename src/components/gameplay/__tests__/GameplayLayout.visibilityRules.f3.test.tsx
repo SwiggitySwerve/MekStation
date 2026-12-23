@@ -46,10 +46,7 @@ import {
   buildGameplayTokenProjection,
   buildGameplayVisibilityState,
 } from '@/components/gameplay/GameplayLayout.tokens';
-import {
-  buildUnitInfoLookup,
-  type IFogContactObservation,
-} from '@/components/gameplay/GameplayLayout.viewModel';
+import { type IFogContactObservation } from '@/lib/battle-session/gameplayTokens';
 import {
   Facing,
   GameEventType,
@@ -76,6 +73,7 @@ import {
 } from '@/utils/gameplay/gameSessionCore';
 import { appendEvent } from '@/utils/gameplay/gameSessionEvents';
 import { coordToKey } from '@/utils/gameplay/hexMath';
+import { buildUnitInfoLookup } from '@/utils/gameplay/viewerVisibility';
 
 const PLAYER_ID = 'pid_player';
 const OPPONENT_ID = 'pid_opponent';

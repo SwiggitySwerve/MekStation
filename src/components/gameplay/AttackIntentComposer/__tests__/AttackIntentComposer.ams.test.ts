@@ -1,13 +1,12 @@
 /** The planner shows an anti-missile system but never lets the player aim it. */
 import { expect, it } from '@jest/globals';
 
+import type { IAttackComposerContext } from '@/lib/battle-session/planning/attackComposerContext';
 import type { IAttackIntentState } from '@/types/gameplay';
 
 import { catalogBattle } from '@/engine/__tests__/catalogBattle';
 import { createRecoveredGridFromSession } from '@/engine/InteractiveSession.recovery';
 import { deriveSupplementalDisplayData } from '@/stores/useGameplayStore.session';
-
-import type { IAttackComposerContext } from '../composer.types';
 
 import { buildWeaponPaletteRows } from '../AttackIntentComposer.model';
 import { readyMount } from '../compactShotFlow';

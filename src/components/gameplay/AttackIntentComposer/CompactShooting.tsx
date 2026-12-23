@@ -4,6 +4,7 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 
+import type { IAttackComposerContext } from '@/lib/battle-session/planning/attackComposerContext';
 import type { Facing } from '@/types/gameplay';
 import type {
   IAttackIntentState,
@@ -20,11 +21,7 @@ import type {
   ILedgerModel,
   ITurretControl,
 } from './AttackIntentComposer.model';
-import type {
-  IAttackComposerContext,
-  IResolverGroupLine,
-  IWeaponPaletteRow,
-} from './composer.types';
+import type { IResolverGroupLine, IWeaponPaletteRow } from './composer.types';
 import type { TwistControlProps } from './TwistControl';
 
 import { useBattleSurface } from '../compactBattle/BattleSurface';

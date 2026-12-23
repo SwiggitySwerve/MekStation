@@ -1,13 +1,14 @@
 import React from 'react';
 
-import type { LocationContentProps } from './LocationTypes';
-
 import {
   getArmorStatusColor,
   getTorsoFrontStatusColor,
   getTorsoRearStatusColor,
   darkenColor,
-} from './ArmorFills';
+} from '@/utils/armor/armorColors';
+
+import type { LocationContentProps } from './LocationTypes';
+
 import { NumberBadge, DotIndicator } from './LocationRenderer';
 
 type ArmorPosition = LocationContentProps['pos'];

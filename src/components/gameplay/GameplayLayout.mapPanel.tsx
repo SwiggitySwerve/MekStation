@@ -10,18 +10,19 @@ import type {
   IUnitGameState,
   IUnitToken,
 } from '@/types/gameplay';
+import type {
+  MapMovementKind,
+  MapMovementPointLegendState,
+} from '@/types/gameplay/MapMovementLegend';
 import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapProjection';
 
-import { movementLegPath } from '@/stores/useGameplayStore.movementIntent.composition';
+import { buildMovementBands } from '@/lib/battle-session/planning/movementBands';
+import { movementLegPath } from '@/lib/battle-session/planning/movementIntent.composition';
 import { GamePhase } from '@/types/gameplay';
 
 import type { IBattleMapEquipment } from './battleMiniatures/mapEquipment';
 import type { GameplayLayoutControls } from './GameplayLayout.controls';
 import type { IntentComposerMapProps } from './GameplayLayout.types';
-import type {
-  MapMovementKind,
-  MapMovementPointLegendState,
-} from './HexMapDisplay/HexMapDisplay.types';
 import type { MapInteractionState } from './HexMapDisplay/useMapInteraction';
 import type { PhysicalAttackIntent } from './PhysicalAttackPanel';
 
@@ -46,7 +47,6 @@ import { FacingPickerOverlay } from './overlays/FacingPickerOverlay';
 import { PhysicalAttackIntentArrow } from './overlays/PhysicalAttackIntentArrow';
 import { PhaseChangeAnnouncer } from './PhaseChangeAnnouncer';
 import { ShellSlot } from './TacticalCommandShell';
-import { buildMovementBands } from './turnSequence/movementBands';
 import { MovementBands } from './turnSequence/MovementBandsLayer';
 import { MovementCheckMarkers } from './turnSequence/MovementCheckMarkers';
 import { visibleMovementTraces } from './turnSequence/movementTraceModel';

@@ -11,6 +11,11 @@ import type { IGameIntent } from '@/types/gameplay/GameSessionInterfaces';
 
 import { FACING_ORDER } from '@/components/gameplay/FacingPicker.model';
 import { toServerIntent } from '@/lib/multiplayer/gameIntentMap';
+import {
+  networkedMoverContext,
+  previewNetworkedMove,
+  type NetworkedMovePreview,
+} from '@/lib/multiplayer/hostedMovementPlan';
 import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
 import { Facing, GameSide, MovementType } from '@/types/gameplay';
 
@@ -18,11 +23,6 @@ import type { INetworkedMovePlanner } from '../NetworkedGameSurface.movePlanner'
 
 import { NetworkedGameSurface } from '../NetworkedGameSurface';
 import { NetworkedMovePanel } from '../NetworkedGameSurface.moveLayers';
-import {
-  networkedMoverContext,
-  previewNetworkedMove,
-  type NetworkedMovePreview,
-} from '../NetworkedGameSurface.movementPlan';
 import {
   hostedMovementSession,
   CAPABILITY as GROUND,

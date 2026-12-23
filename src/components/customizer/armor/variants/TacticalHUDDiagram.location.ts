@@ -2,15 +2,15 @@ import type { LocationArmorData } from '@/types/construction/LocationArmorData';
 import type { MechConfigType } from '@/types/construction/MechConfigType';
 
 import { MechLocation } from '@/types/construction';
-
-import type { ResolvedPosition } from '../shared/layout';
-
 import {
   darkenColor,
   getArmorStatusColor,
   getTorsoFrontStatusColor,
   getTorsoRearStatusColor,
-} from '../shared/ArmorFills';
+} from '@/utils/armor/armorColors';
+
+import type { ResolvedPosition } from '../shared/layout';
+
 import { getLocationLabel, hasTorsoRear } from '../shared/MechSilhouette';
 
 const SELECTED_ARMOR_COLOR = '#3b82f6';

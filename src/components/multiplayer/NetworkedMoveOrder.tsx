@@ -11,6 +11,10 @@ import {
   standIntent,
 } from '@/lib/multiplayer/gameIntentMap';
 import {
+  isJumpRefused,
+  offeredMovementModes,
+} from '@/lib/multiplayer/hostedMovementModes';
+import {
   MovementType,
   type Facing,
   type IMovementCapability,
@@ -19,10 +23,6 @@ import { validateCommitReadiness } from '@/utils/gameplay/movement/commitValidat
 
 import type { IActionControlContext } from './NetworkedGameSurface.actionContext';
 
-import {
-  isJumpRefused,
-  offeredMovementModes,
-} from './NetworkedGameSurface.moveModes';
 import { OrderSelect } from './NetworkedOrderSelect';
 
 /** Mode and facing owned by the surface, which forecasts the chosen move. */

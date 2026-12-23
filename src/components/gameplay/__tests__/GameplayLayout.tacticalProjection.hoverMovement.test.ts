@@ -11,6 +11,7 @@ import type {
   IMovementRangeHex,
 } from '@/types/gameplay';
 
+import { withSameHexMovementOptions } from '@/lib/battle-session/planning/movementRangeOptions';
 import { GamePhase, GameSide, MovementType } from '@/types/gameplay';
 
 import { buildGameplayTacticalProjectionFrame } from '../GameplayLayout.tacticalProjection';
@@ -19,7 +20,6 @@ import {
   movementOptionStatesAttribute,
   movementOptionTerrainCostsAttribute,
   movementOptionsForBadge,
-  withSameHexMovementOptions,
 } from '../HexMapDisplay/HexCell.movementOptionSummaries';
 
 const FIRST: IHexCoordinate = { q: -2, r: -4 };

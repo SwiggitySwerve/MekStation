@@ -11,6 +11,7 @@
  */
 
 import type { InteractiveSession } from '@/engine/GameEngine';
+import type { IAttackPlan } from '@/lib/battle-session/planning/plannedOrders';
 
 import { Facing, GamePhase, GameSide, MovementType } from '@/types/gameplay';
 import {
@@ -22,8 +23,6 @@ import {
   buildViewerVisibility,
   isUnitHiddenFromViewer,
 } from '@/utils/gameplay/viewerVisibility';
-
-import type { IAttackPlan } from './useGameplayStore.combatFlows';
 
 import { finishCommit } from './useGameplayStore.attackIntent';
 import { InteractivePhase } from './useGameplayStore.helpers';

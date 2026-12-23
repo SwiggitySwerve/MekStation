@@ -27,9 +27,10 @@ import type {
 
 import { calculateMovement } from '@/engine/adapters/CompendiumAdapter.movement';
 import { deriveHexMapStateFromEvents } from '@/hooks/replay/useHexMapStateFromEvents';
+import { hostedOpeningUnits } from '@/lib/multiplayer/hostedMovementCapabilities';
+import { networkedMoverContext } from '@/lib/multiplayer/hostedMovementPlan';
 import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
 import { filterEventForPlayer } from '@/lib/multiplayer/server/fogOfWar';
-import { hostedOpeningUnits } from '@/pages-modules/multiplayer/hostedMovementCapabilities';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { GameSide } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
@@ -46,8 +47,6 @@ import {
   chooseFirstMover,
   rollInitiative,
 } from '@/utils/gameplay/turnSequence';
-
-import { networkedMoverContext } from '../NetworkedGameSurface.movementPlan';
 
 const VIEWER = 'pid_host';
 const VTOL_ID = 'player-vtol';

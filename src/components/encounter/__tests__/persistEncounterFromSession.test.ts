@@ -1,7 +1,7 @@
 import {
   buildEncounterPersistBody,
   persistEncounterFromSession,
-} from '@/components/encounter/persistEncounterFromSession';
+} from '@/pages-modules/gameplay/games/persistEncounterFromSession';
 import {
   linkEncounterSession,
   completeEncounterSession,
@@ -14,7 +14,7 @@ import {
  * session reaches a terminal state. The persist firing point lives on
  * the gameplay games page (`src/pages/gameplay/games/[id].tsx`); the
  * body-derivation logic is extracted to
- * `src/components/encounter/persistEncounterFromSession.ts` so this
+ * `src/pages-modules/gameplay/games/persistEncounterFromSession.ts` so this
  * suite can pin the contract without mounting the full page.
  *
  * Coverage:

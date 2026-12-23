@@ -24,8 +24,6 @@
 
 import type { InteractiveSession } from '@/engine/GameEngine';
 
-import { useAnimationQueue } from '@/stores/useAnimationQueue';
-import { useGameplayStore } from '@/stores/useGameplayStore';
 import {
   addPostureActionReducer,
   appendWaypointReducer,
@@ -33,7 +31,9 @@ import {
   selectAffordableBudgets,
   selectBudgetOptions,
   selectLedgerTotalMp,
-} from '@/stores/useGameplayStore.movementIntent';
+} from '@/lib/battle-session/planning/movementIntent';
+import { useAnimationQueue } from '@/stores/useAnimationQueue';
+import { useGameplayStore } from '@/stores/useGameplayStore';
 import {
   Facing,
   GameEventType,

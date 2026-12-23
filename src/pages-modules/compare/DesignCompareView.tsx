@@ -11,14 +11,14 @@ import {
   LoadErrorNotice,
   NeedsBaseNotice,
   StockBaseNotice,
-} from '@/components/compare/DesignCompareNotice';
+} from '@/pages-modules/compare/DesignCompareNotice';
 import {
   DesignComparePickers,
   type ISavedDesignOption,
   type Listing,
   type PickerState,
-} from '@/components/compare/DesignComparePickers';
-import { DesignDiffView } from '@/components/compare/DesignDiffView';
+} from '@/pages-modules/compare/DesignComparePickers';
+import { DesignDiffView } from '@/pages-modules/compare/DesignDiffView';
 import { logger } from '@/utils/logger';
 
 import type { DesignCompareBase, ISavedDesignRef } from './designCompareRoute';

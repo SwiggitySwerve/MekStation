@@ -1,1 +1,1 @@
-export { default as default } from '@/components/gameplay/pages/campaigns/create/CreateCampaignPage';
+export { default as default } from '@/pages-modules/gameplay/campaigns/create/CreateCampaignPage';

@@ -48,7 +48,7 @@ jest.mock('next/router', () => ({
   useRouter: () => ({ query: { matchId: 'match-1' }, reload: mockReload }),
 }));
 
-jest.mock('@/pages-modules/multiplayer/multiplayerPage.helpers', () => ({
+jest.mock('@/lib/multiplayer/client/playerToken', () => ({
   mintToken: jest.fn(async () => ({
     wireToken: 'wire-token',
     token: { playerId: 'pid_watch' },

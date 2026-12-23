@@ -161,7 +161,7 @@ const NOT_COVERED: readonly { item: string; reason: string }[] = [
   {
     item: 'P7 occupancy clone per event on the play page',
     reason:
-      'the per-event clone is driven by a React effect (GameSessionPage.movement.ts); the harness calls gridWithUnitOccupants once per overlay, as the helper does',
+      'the per-event clone is driven by a React effect (useGameMovementPlanning.ts); the harness calls gridWithUnitOccupants once per overlay, as the helper does',
   },
   {
     item: 'P9 fog-of-war join replay at 10,000 events',

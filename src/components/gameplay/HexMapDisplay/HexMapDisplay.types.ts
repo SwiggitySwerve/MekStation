@@ -13,28 +13,16 @@ import type {
   MapProjectionMode,
 } from '@/types/gameplay';
 import type { GameSide } from '@/types/gameplay';
+import type {
+  MapMovementKind,
+  MapMovementPointLegendState,
+} from '@/types/gameplay/MapMovementLegend';
 import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapProjection';
 
 import type { WaypointLayerProps } from '../overlays/WaypointLayer';
 import type { IOverlayLayerAvailability } from './HexMapDisplay.optionalLayers';
 import type { MapInteractionState } from './useMapInteraction';
-
-export type MapMovementKind = 'walk' | 'run' | 'jump';
-
-export interface MapMovementPointLegendState {
-  readonly active: MapMovementKind;
-  readonly jumpAvailable: boolean;
-  readonly movementMode?: string;
-  readonly walkMP?: number;
-  readonly runMP?: number;
-  readonly jumpMP?: number;
-  /**
-   * Render a compact, passive colour key with no current, pressed or
-   * selectable state (another control owns the movement choice).
-   */
-  readonly keyOnly?: boolean;
-}
 
 /** Opt-in "3D View" toggle shown in the map controls when provided. */
 export interface MapView3dToggleState {

@@ -66,7 +66,7 @@ jest.mock('@/stores/campaign/useCampaignRosterStore', () => ({
   ) => selector(mockRosterState),
 }));
 
-jest.mock('@/stores/campaign/campaignBaySelectors', () => ({
+jest.mock('@/lib/campaign/bays/campaignBaySelectors', () => ({
   selectRepairBay: () => [],
 }));
 

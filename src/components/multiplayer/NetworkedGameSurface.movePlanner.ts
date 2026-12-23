@@ -6,7 +6,7 @@
  */
 import { useMemo } from 'react';
 
-import type { IMovementBandCell } from '@/components/gameplay/turnSequence/movementBands';
+import type { IMovementBandCell } from '@/lib/battle-session/planning/movementBands';
 import type {
   Facing,
   GameSide,
@@ -16,11 +16,7 @@ import type {
   IUnitToken,
 } from '@/types/gameplay';
 
-import { MovementType } from '@/types/gameplay';
-import { logger } from '@/utils/logger';
-
-import type { IMoveDraftControl } from './NetworkedMoveOrder';
-
+import { offeredMovementType } from '@/lib/multiplayer/hostedMovementModes';
 import {
   activeLocalMoverId,
   networkedGroundRange,
@@ -31,8 +27,12 @@ import {
   type INetworkedMoverContext,
   type NetworkedMovementCapabilities,
   type NetworkedMovePreview,
-} from './NetworkedGameSurface.movementPlan';
-import { offeredMovementType } from './NetworkedGameSurface.moveModes';
+} from '@/lib/multiplayer/hostedMovementPlan';
+import { MovementType } from '@/types/gameplay';
+import { logger } from '@/utils/logger';
+
+import type { IMoveDraftControl } from './NetworkedMoveOrder';
+
 import {
   sequencedActivationKey,
   useActivationScoped,

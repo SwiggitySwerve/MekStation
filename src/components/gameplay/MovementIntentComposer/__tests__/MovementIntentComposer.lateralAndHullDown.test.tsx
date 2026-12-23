@@ -19,13 +19,13 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
-import { useIntentComposerMap } from '@/components/gameplay/pages/gameSession/GameSessionPage.movementIntent.hook';
-import { useGameplayStore } from '@/stores/useGameplayStore';
+import { useIntentComposerMap } from '@/components/gameplay/battleMovement/useIntentComposerMap';
 import {
   appendWaypointReducer,
   INITIAL_MOVEMENT_INTENT_STATE,
   setFinalFacingReducer,
-} from '@/stores/useGameplayStore.movementIntent';
+} from '@/lib/battle-session/planning/movementIntent';
+import { useGameplayStore } from '@/stores/useGameplayStore';
 import {
   Facing,
   GamePhase,

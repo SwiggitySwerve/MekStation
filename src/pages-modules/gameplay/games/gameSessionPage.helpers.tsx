@@ -7,9 +7,9 @@ import type { IGameplayActionPayload } from '@/stores/useGameplayStore.helpers';
 import type { IGameSession, TacticalActionPayload } from '@/types/gameplay';
 import type { IRuntimeMovementStateChangedPayload } from '@/types/gameplay/GameSessionMovementEvents';
 
-import { buildMovementModeSeedPlanFromCommandPayload } from '@/components/gameplay/pages/gameSession/GameSessionPage.movementPlanning';
-import { planningWeaponsForSelectedUnit } from '@/components/gameplay/pages/gameSession/GameSessionPage.weaponPlanning';
-import { CompletedGame } from '@/components/gameplay/pages/GameSessionPage.states';
+import { buildMovementModeSeedPlanFromCommandPayload } from '@/lib/battle-session/planning/movementPlan';
+import { planningWeaponsForSelectedUnit } from '@/lib/battle-session/planning/planningWeapons';
+import { CompletedGame } from '@/pages-modules/gameplay/games/GameSessionPage.states';
 import { InteractivePhase } from '@/stores/useGameplayStore';
 import { GamePhase, GameSide, GameStatus } from '@/types/gameplay';
 

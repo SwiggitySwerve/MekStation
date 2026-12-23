@@ -5,12 +5,12 @@ import { useEffect, useState, useCallback } from 'react';
 
 import type { IUnitDetails } from '@/types/pages';
 
+import { Input } from '@/components/ui';
 import {
   ComparisonGrid,
   CompareSearchResults,
   CompareSlotsHint,
-} from '@/components/pages/compare/ComparePage.components';
-import { Input } from '@/components/ui';
+} from '@/pages-modules/compare/ComparePage.components';
 import { logger } from '@/utils/logger';
 
 import { loadComparisonCatalog, type ComparisonUnit } from './compareFetch';

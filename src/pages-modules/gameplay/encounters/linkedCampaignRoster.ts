@@ -1,4 +1,5 @@
 import type { CampaignRosterBinding } from '@/lib/battle-session/preBattleSessionBuilder';
+import type { IResolvedLaunchCampaign } from '@/lib/campaign/encounter/preBattleLaunchLinkage';
 import type { IForce } from '@/types/force';
 
 import { installCampaignPersistenceWiring } from '@/stores/campaign/campaignPersistenceWiring';
@@ -8,8 +9,6 @@ import {
 } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore as getCampaignStore } from '@/stores/campaign/useCampaignStore';
-
-import type { IResolvedLaunchCampaign } from './preBattleLaunchLinkage';
 
 /**
  * The roster of the campaign this launch is linked to, so roster-linked

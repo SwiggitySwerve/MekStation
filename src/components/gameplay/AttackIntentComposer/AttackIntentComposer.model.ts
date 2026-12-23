@@ -15,6 +15,7 @@
  *   - ledger totals → `deriveVolleyLedgerTotals` (phase 1).
  */
 
+import type { IAttackComposerContext } from '@/lib/battle-session/planning/attackComposerContext';
 import type {
   Facing,
   IAttackIntentState,
@@ -26,16 +27,20 @@ import type {
 
 import { getAmmoExplosionTN, getShutdownTN } from '@/constants/heat';
 import {
+  projectComposerAssignments,
+  projectFocusedTargetPreview,
+} from '@/lib/battle-session/planning/attackForecast';
+import {
   selectPrimaryTargetId,
   selectVolleyGroups,
-} from '@/stores/useGameplayStore.attackIntent';
+} from '@/lib/battle-session/planning/attackIntent';
 import {
   deriveSecondaryTargetContext,
   deriveVolleyLedgerTotals,
   deriveWeaponLegalityForTarget,
   intentWeaponGeometry,
   type IVolleyLedgerTotals,
-} from '@/stores/useGameplayStore.attackIntent.derive';
+} from '@/lib/battle-session/planning/attackIntent.derive';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { isAMSMount } from '@/utils/gameplay/amsEligibility';
 import { getTwistedFacing } from '@/utils/gameplay/firingArc';
@@ -50,22 +55,16 @@ import {
   turretMayTurn,
   type VehicleTurret,
 } from '@/utils/gameplay/vehicleTurretLifecycle';
+import { viewerKnownCombatState } from '@/utils/gameplay/viewerTokenVisibility';
 import { weaponFireModes } from '@/utils/gameplay/weaponAttackBuilder';
 import { isVehicleTurretMount } from '@/utils/gameplay/weaponMountFiringArc';
 
 import type {
-  IAttackComposerContext,
   IListedWeaponStats,
   IResolverGroupLine,
   IThresholdChip,
   IWeaponPaletteRow,
 } from './composer.types';
-
-import { viewerKnownCombatState } from '../fogVisibility';
-import {
-  projectComposerAssignments,
-  projectFocusedTargetPreview,
-} from './AttackIntentComposer.forecast';
 
 function unitName(
   context: IAttackComposerContext,

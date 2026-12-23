@@ -1,6 +1,7 @@
 import type { IHexTerrain } from '@/types/gameplay';
 
 import { Facing, TerrainType } from '@/types/gameplay';
+import { isFacing } from '@/utils/gameplay/hexMath';
 import {
   getFacingAbbreviation,
   getFacingName,
@@ -74,14 +75,6 @@ export function terrainBuildingDetailLabel(
     formatTerrainBuildingDetail,
   );
   return details.length > 0 ? details.join('; ') : undefined;
-}
-
-function isFacing(value: number): value is Facing {
-  return (
-    Number.isInteger(value) &&
-    value >= Facing.North &&
-    value <= Facing.Northwest
-  );
 }
 
 function terrainCliffExitDirectionsForFeatures(

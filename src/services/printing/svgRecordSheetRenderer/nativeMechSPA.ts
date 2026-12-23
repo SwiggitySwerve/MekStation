@@ -1,4 +1,4 @@
-import type { ISPASectionData } from '../recordsheet/spaSection';
+import type { ISPASectionData } from '@/services/printing/recordsheet/spaSection';
 
 import { SVG_NS } from './constants';
 import { wrapMultilineText } from './multilineText';

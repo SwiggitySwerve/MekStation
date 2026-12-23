@@ -24,10 +24,10 @@ import Link from 'next/link';
 
 import type { ICoopSession } from '@/types/campaign/CoopSession';
 
+import { CoopCredentialRenewal } from '@/components/campaign/coop/LocalSeatCredentialPanel';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
 import { canUseCampaignGmControls } from '@/lib/campaign/campaignAuthority';
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
-import { CoopCredentialRenewal } from '@/pages-modules/gameplay/campaigns/LocalSeatCredentialPanel';
 
 import { campaignAvailabilitySentenceId } from './CampaignAvailabilityFooter';
 import { CampaignSaveIndicator } from './CampaignSaveIndicator';

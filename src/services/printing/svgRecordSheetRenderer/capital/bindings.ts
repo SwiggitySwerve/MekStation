@@ -1,4 +1,5 @@
-import type { ICapitalRecordSheetData } from '../../recordsheet/dataExtractors.capital';
+import type { ICapitalRecordSheetData } from '@/services/printing/recordsheet/dataExtractors.capital';
+
 import type { PipFill } from '../templateRecordSheetRenderer';
 
 import { BATTLE_VALUE_UNAVAILABLE_TEXT } from '../battleValueText';

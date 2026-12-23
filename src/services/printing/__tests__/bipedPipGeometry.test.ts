@@ -5,7 +5,7 @@ import sharp from 'sharp';
 import {
   SVG_TEMPLATES,
   SVG_TEMPLATES_A4,
-} from '@/services/printing/recordsheet/constants';
+} from '@/services/printing/recordSheetTemplates';
 import { drawBipedPips } from '@/services/printing/svgRecordSheetRenderer/bipedPips';
 import { layoutPipsInGroup } from '@/services/printing/svgRecordSheetRenderer/pipEngine';
 import { parseSVGTemplate } from '@/services/printing/svgRecordSheetRenderer/template';

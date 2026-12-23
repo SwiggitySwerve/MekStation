@@ -12,15 +12,15 @@
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 
 import { InteractiveSession } from '@/engine/InteractiveSession';
-import { SeededRandom } from '@/simulation/core';
-import { useAnimationQueue } from '@/stores/useAnimationQueue';
-import { useGameplayStore } from '@/stores/useGameplayStore';
-import { InteractivePhase } from '@/stores/useGameplayStore.helpers';
 import {
   appendWaypointReducer,
   INITIAL_MOVEMENT_INTENT_STATE,
   lockInReducer,
-} from '@/stores/useGameplayStore.movementIntent';
+} from '@/lib/battle-session/planning/movementIntent';
+import { SeededRandom } from '@/simulation/core';
+import { useAnimationQueue } from '@/stores/useAnimationQueue';
+import { useGameplayStore } from '@/stores/useGameplayStore';
+import { InteractivePhase } from '@/stores/useGameplayStore.helpers';
 import {
   Facing,
   GameEventType,

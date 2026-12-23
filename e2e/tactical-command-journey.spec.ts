@@ -1269,7 +1269,7 @@ test.describe('tactical command journey @game @command-screen', () => {
 
 /**
  * Isolated, non-live board: the default `/e2e/tactical-map` harness scenario
- * (`src/testing/tactical-map.fixtures.ts`). Relief: building hex (1,0) at
+ * (`packages/engine/src/testing/tactical-map.fixtures.ts`). Relief: building hex (1,0) at
  * elevation 4 beside level-0 ground, (-1,0) at 5, water at -1. Visible units
  * and their fixture facings below; two fogged contacts: `hidden-contact`
  * (live -2,1, no last-known hex) and `last-known-contact` (live -3,1, shown

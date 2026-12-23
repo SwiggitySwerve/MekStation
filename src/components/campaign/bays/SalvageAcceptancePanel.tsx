@@ -20,8 +20,8 @@ import type { ISalvageBayItem } from '@/types/campaign/CampaignInventory';
 
 import { CampaignListCard } from '@/components/campaign/CampaignListCard';
 import { Badge, Card } from '@/components/ui';
+import { computeAcceptedSalvageValue } from '@/lib/campaign/bays/campaignBaySelectors';
 import { type SalvageDecision } from '@/stores/campaign/campaignBayActions';
-import { computeAcceptedSalvageValue } from '@/stores/campaign/campaignBaySelectors';
 
 import { BayEmpty } from './BayStates';
 

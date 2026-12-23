@@ -20,12 +20,12 @@ import { MechBay } from '@/components/campaign/bays/MechBay';
 import { MedicalBay } from '@/components/campaign/bays/MedicalBay';
 import { RepairBay } from '@/components/campaign/bays/RepairBay';
 import { SalvageAcceptancePanel } from '@/components/campaign/bays/SalvageAcceptancePanel';
-import { attachCampaignInventory } from '@/lib/campaign/processors/inventoryProjectionProcessor';
 import {
   selectMedicalBay,
   selectRepairBay,
   selectSalvageBay,
-} from '@/stores/campaign/campaignBaySelectors';
+} from '@/lib/campaign/bays/campaignBaySelectors';
+import { attachCampaignInventory } from '@/lib/campaign/processors/inventoryProjectionProcessor';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { DamageLevel } from '@/types/campaign/Salvage';

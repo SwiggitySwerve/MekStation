@@ -58,15 +58,12 @@ jest.mock('next/router', () => ({
     replace: jest.fn(),
   }),
 }));
-jest.mock(
-  '@/components/gameplay/pages/gameSession/GameSessionPage.lifecycle',
-  () => ({
-    ...jest.requireActual(
-      '@/components/gameplay/pages/gameSession/GameSessionPage.lifecycle',
-    ),
-    useGameSessionLifecycle: jest.fn(),
-  }),
-);
+jest.mock('@/pages-modules/gameplay/games/GameSessionPage.lifecycle', () => ({
+  ...jest.requireActual(
+    '@/pages-modules/gameplay/games/GameSessionPage.lifecycle',
+  ),
+  useGameSessionLifecycle: jest.fn(),
+}));
 jest.mock('@/hooks/useP2PCommandGate', () => ({
   useP2PCommandGate: () => undefined,
 }));

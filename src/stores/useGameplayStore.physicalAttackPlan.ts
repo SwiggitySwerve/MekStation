@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 
 import type { InteractiveSession } from '@/engine/GameEngine';
+import type { IPhysicalAttackPlan } from '@/lib/battle-session/planning/plannedOrders';
 import type { IWeaponLocationSource } from '@/utils/gameplay/gameSessionPhysicalWeaponUsage';
 import type {
   IPhysicalAttackInput,
@@ -8,6 +9,7 @@ import type {
   PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks/types';
 
+import { selectPhysicalWeaponUsage } from '@/lib/battle-session/planning/selectPhysicalWeaponUsage';
 import {
   GameEventType,
   IGameSession,
@@ -17,10 +19,6 @@ import {
   type PhysicalAttackINarcPodSelection,
 } from '@/types/gameplay';
 import { isZweihanderPhysicalAttackType } from '@/utils/gameplay/physicalAttacks/types';
-
-import type { IPhysicalAttackPlan } from './useGameplayStore.combatFlowTypes';
-
-import { selectPhysicalWeaponUsage } from './selectPhysicalWeaponUsage';
 
 export interface IPhysicalAttackPlanState {
   readonly physicalAttackPlan: IPhysicalAttackPlan;

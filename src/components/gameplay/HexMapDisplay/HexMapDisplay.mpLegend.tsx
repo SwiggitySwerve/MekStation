@@ -1,11 +1,11 @@
 import React from 'react';
 
-import { HEX_COLORS } from '@/constants/hexMap';
-
 import type {
   MapMovementKind,
   MapMovementPointLegendState,
-} from './HexMapDisplay.types';
+} from '@/types/gameplay/MapMovementLegend';
+
+import { HEX_COLORS } from '@/constants/hexMap';
 
 import { GAIT_CHEVRONS } from '../turnSequence/movementTraceModel';
 import { formatMovementModeLabel } from './HexCell.labels';

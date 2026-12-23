@@ -6,11 +6,11 @@ import type {
 } from '@/types/gameplay';
 import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapProjection';
 
+import { withSameHexMovementOptions } from '@/lib/battle-session/planning/movementRangeOptions';
 import { MovementType, RangeBracket, TerrainType } from '@/types/gameplay';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { buildTacticalMapHexProjectionLookup } from '@/utils/gameplay/tacticalMapProjection';
 
-import { withSameHexMovementOptions } from '../HexCell.movementOptionSummaries';
 import { generateHexesInRadius } from '../renderHelpers';
 import * as H from './HexMapDisplay.movementAnimation.test-helpers';
 

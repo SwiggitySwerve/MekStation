@@ -13,7 +13,7 @@ import type {
 } from '@/components/settings/useElectron';
 
 import { loadUnitIntoTab } from '@/components/customizer/tabs/useMultiUnitTabsController.helpers';
-import { findLibraryEntry } from '@/pages-modules/units/findLibraryEntry';
+import { findLibraryEntry } from '@/components/units/findLibraryEntry';
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
 
 import { DesktopBridge } from '../DesktopBridge';
@@ -25,14 +25,14 @@ jest.mock('next/router', () => ({ useRouter: () => ({ push: mockPush }) }));
 jest.mock('@/components/shared/Toast', () => ({
   useToast: () => ({ showToast: mockShowToast }),
 }));
-jest.mock('@/pages-modules/units/findLibraryEntry', () => ({
+jest.mock('@/components/units/findLibraryEntry', () => ({
   findLibraryEntry: jest.fn(),
 }));
 jest.mock(
   '@/components/customizer/tabs/useMultiUnitTabsController.helpers',
   () => ({ hydrateTabs: async () => undefined, loadUnitIntoTab: jest.fn() }),
 );
-jest.mock('@/pages-modules/units/UnitImportDialog', () => ({
+jest.mock('@/components/units/UnitImportDialog', () => ({
   UNIT_IMPORTED_EVENT: 'mekstation:unit-imported',
   UnitImportDialog: ({ initialFiles }: { initialFiles: readonly File[] }) => (
     <p>Import: {initialFiles.map((file) => file.name).join() || 'none'}</p>

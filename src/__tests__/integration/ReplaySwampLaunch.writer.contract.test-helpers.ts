@@ -10,7 +10,6 @@ import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IMatchJournalEnvelope } from '@/lib/multiplayer/server/MatchStreamJournalMirror';
 import type { IIntent } from '@/types/multiplayer/Protocol';
 
-import { buildEncounterPersistBody } from '@/components/encounter/persistEncounterFromSession';
 import { GameEngine } from '@/engine/GameEngine';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { persistInteractiveLaunchRecoveryLog } from '@/engine/InteractiveSession.persistence';
@@ -35,6 +34,7 @@ import { ServerMatchHost } from '@/lib/multiplayer/server/ServerMatchHost';
 import { dispatchToEngine } from '@/lib/multiplayer/server/ServerMatchHostEngineDispatch';
 import { matchLogStorage } from '@/lib/p2p/matchLogStorage';
 import { persistEncounterGame } from '@/lib/replay-library/persistEncounterGame';
+import { buildEncounterPersistBody } from '@/pages-modules/gameplay/games/persistEncounterFromSession';
 import {
   getSQLiteService,
   resetSQLiteService,

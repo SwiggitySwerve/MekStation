@@ -1,17 +1,17 @@
-import type { IAttackComposerContext } from '@/components/gameplay/AttackIntentComposer/composer.types';
+import type { IAttackComposerContext } from '@/lib/battle-session/planning/attackComposerContext';
 import type { IGameSession } from '@/types/gameplay';
 
-import { forecastByWeaponId } from '@/components/gameplay/AttackIntentComposer/AttackIntentComposer.forecast';
+import { forecastByWeaponId } from '@/lib/battle-session/planning/attackForecast';
 import {
   focusTargetReducer,
   INITIAL_ATTACK_INTENT_STATE,
   setComposedTwistReducer,
   toggleWeaponAssignmentReducer,
-} from '@/stores/useGameplayStore.attackIntent';
+} from '@/lib/battle-session/planning/attackIntent';
 import {
   deriveSecondaryTargetContext,
   deriveWeaponLegalityForTarget,
-} from '@/stores/useGameplayStore.attackIntent.derive';
+} from '@/lib/battle-session/planning/attackIntent.derive';
 import { Facing, GameSide } from '@/types/gameplay';
 import {
   leftArm,

@@ -6,10 +6,9 @@ import type {
 } from '@/types/gameplay';
 import type { ITacticalMapHexProjection } from '@/utils/gameplay/tacticalMapProjection';
 
-import {
-  movementOptionBlockedDetail,
-  movementOptionsForBadge,
-} from './HexCell.movementOptionSummaries';
+import { movementOptionBlockedDetail } from '@/utils/gameplay/tacticalMapProjection.movementFormatting';
+
+import { movementOptionsForBadge } from './HexCell.movementOptionSummaries';
 import { movementReasonText } from './HexMapDisplay.movementReasonContext';
 import { MovementStandUpContextRows } from './HexMapDisplay.movementStandUpContext';
 import {

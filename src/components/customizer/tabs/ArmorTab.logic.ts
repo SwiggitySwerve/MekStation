@@ -5,13 +5,13 @@ import type {
 import type { IArmorAllocation } from '@/types/construction/ArmorAllocation';
 import type { LocationArmorData } from '@/types/construction/LocationArmorData';
 
-import { getArmorFaceMaximums } from '@/components/customizer/armor/shared/ArmorFaceMaximums';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import {
   MechConfiguration,
   getLocationsForConfig,
   hasRearArmor,
 } from '@/types/construction/MechConfigurationSystem';
+import { getArmorFaceMaximums } from '@/utils/armor/armorFaceMaximums';
 import { getMaxArmorForLocation } from '@/utils/construction/armorCalculations';
 import { formatTons } from '@/utils/formatting';
 import { tonnageDifference } from '@/utils/physical/tonnage';

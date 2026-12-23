@@ -22,10 +22,10 @@ import type {
 
 import { buildWeaponPaletteRows } from '@/components/gameplay/AttackIntentComposer/AttackIntentComposer.model';
 import { GameplayLayout } from '@/components/gameplay/GameplayLayout';
-import { deriveAttackInfeasibleReasons } from '@/components/gameplay/GameplayLayout.attackFeasibility';
 import { createRecoveredGridFromSession } from '@/engine/InteractiveSession.recovery';
+import { deriveAttackInfeasibleReasons } from '@/lib/battle-session/planning/attackFeasibility';
+import { INITIAL_ATTACK_INTENT_STATE } from '@/lib/battle-session/planning/attackIntent';
 import { useGameplayStore } from '@/stores/useGameplayStore';
-import { INITIAL_ATTACK_INTENT_STATE } from '@/stores/useGameplayStore.attackIntent';
 import {
   Facing,
   FiringArc,

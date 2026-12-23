@@ -15,7 +15,7 @@
 
 import React from 'react';
 
-import { locomotionCostsForMode } from '@/stores/useGameplayStore.movementIntent.composition';
+import { locomotionCostsForMode } from '@/lib/battle-session/planning/movementIntent.composition';
 import {
   MovementType,
   type IBudgetOption,

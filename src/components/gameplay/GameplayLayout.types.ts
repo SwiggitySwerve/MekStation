@@ -1,7 +1,3 @@
-import type {
-  MapMovementKind,
-  MapMovementPointLegendState,
-} from '@/components/gameplay/HexMapDisplay/HexMapDisplay.types';
 import type { PhysicalAttackIntent } from '@/components/gameplay/PhysicalAttackPanel';
 import type { IGmTacticalInterventionSurface } from '@/components/gameplay/TacticalActionDock';
 import type { InteractivePhase } from '@/stores/useGameplayStore';
@@ -22,6 +18,10 @@ import type {
   IGameplaySessionIntents,
   IGameplaySessionPort,
 } from '@/types/gameplay/GameplaySessionPort';
+import type {
+  MapMovementKind,
+  MapMovementPointLegendState,
+} from '@/types/gameplay/MapMovementLegend';
 import type { CommandAvailability } from '@/types/gameplay/TacticalCommandInterfaces';
 import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
 

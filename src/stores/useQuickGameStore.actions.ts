@@ -4,6 +4,10 @@ import { getModifierConditions } from '@/constants/scenario/modifiers';
 import { createLiveBattleEngine } from '@/engine/createLiveBattleEngine';
 import { createGridFromGeneratedMap } from '@/engine/GameEngine.helpers';
 import { persistInteractiveLaunchRecoveryLog } from '@/engine/InteractiveSession.persistence';
+import {
+  quickGameOpponentForce,
+  quickGameScenarioRequest,
+} from '@/lib/quick-game/quickGameOpponent';
 import { scenarioGenerator } from '@/services/generators';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import {
@@ -22,10 +26,6 @@ import {
 
 import type { QuickGameStore } from './useQuickGameStore.types';
 
-import {
-  quickGameOpponentForce,
-  quickGameScenarioRequest,
-} from './quickGameOpponent';
 import {
   adaptUnits,
   completeQuickGame,

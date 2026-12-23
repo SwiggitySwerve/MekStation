@@ -8,8 +8,8 @@
 import React from 'react';
 
 import { MedicalBay } from '@/components/campaign/bays/MedicalBay';
+import { selectMedicalBay } from '@/lib/campaign/bays/campaignBaySelectors';
 import * as CampaignShell from '@/pages-modules/gameplay/campaigns/campaignPageShell';
-import { selectMedicalBay } from '@/stores/campaign/campaignBaySelectors';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 
 const MEDICAL_BAY_LOADING = {

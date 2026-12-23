@@ -1,0 +1,135 @@
+import type {
+  IHexGrid,
+  IHexTerrain,
+  IMovementCapability,
+  IMovementRangeHex,
+  IUnitGameState,
+  IUnitToken,
+} from '@/types/gameplay';
+import type { MapMovementPointLegendState } from '@/types/gameplay/MapMovementLegend';
+import type { ICommittedMovementValidationInput } from '@/utils/gameplay/movement/commitValidation';
+
+import { Facing, GameSide, MovementType } from '@/types/gameplay';
+import {
+  applyBattlefieldWreckTerrainToGrid,
+  TAC_OPS_BATTLE_WRECK_OPTIONAL_RULE_KEY,
+} from '@/utils/gameplay/battlefieldWreckTerrain';
+import { createHexGrid } from '@/utils/gameplay/hexGrid';
+import { coordToKey } from '@/utils/gameplay/hexMath';
+import { deriveMovementRangeHexForDestination } from '@/utils/gameplay/movement/reachable';
+import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
+
+import {
+  createTacticalMapUnitState,
+  facingForTacticalMapProjection,
+  overrideTacticalMapTokens,
+  requireTacticalMapMovementProjection,
+} from './tactical-map.fixture-helpers';
+import { tacticalMapTokens } from './tactical-map.fixtures';
+
+const battlefieldWreckOrigin = { q: 0, r: 0 } as const;
+export const tacticalMapBattlefieldWreckDestination = { q: 1, r: 0 } as const;
+
+const battlefieldWreckCapability: IMovementCapability = {
+  walkMP: 4,
+  runMP: 6,
+  jumpMP: 0,
+  movementHeatProfile: 'mek',
+};
+
+const battlefieldWreckUnit: IUnitGameState = createTacticalMapUnitState({
+  id: 'attacker',
+  side: GameSide.Player,
+  position: battlefieldWreckOrigin,
+  facing: Facing.Southeast,
+});
+
+export const tacticalMapBattlefieldWreckSelectedHex = battlefieldWreckOrigin;
+
+export const tacticalMapBattlefieldWreckTokens: readonly IUnitToken[] =
+  overrideTacticalMapTokens(tacticalMapTokens, {
+    attacker: { position: battlefieldWreckOrigin },
+    occluded: {
+      position: { q: 3, r: -1 },
+      isActiveTarget: false,
+    },
+  });
+
+function tacticalMapBattlefieldWreckGrid(): IHexGrid {
+  const grid = createHexGrid({ radius: 3 });
+  const result = applyBattlefieldWreckTerrainToGrid(
+    grid,
+    {
+      unitId: 'destroyed-heavy-wreck',
+      position: tacticalMapBattlefieldWreckDestination,
+      weightTons: 50,
+    },
+    [TAC_OPS_BATTLE_WRECK_OPTIONAL_RULE_KEY],
+  );
+
+  if (!result.changed) {
+    throw new Error(`Expected battlefield wreck terrain, got ${result.reason}`);
+  }
+
+  return grid;
+}
+
+const battlefieldWreckGrid = tacticalMapBattlefieldWreckGrid();
+const battlefieldWreckHexKey = coordToKey(
+  tacticalMapBattlefieldWreckDestination,
+);
+const battlefieldWreckHex = battlefieldWreckGrid.hexes.get(
+  battlefieldWreckHexKey,
+);
+
+if (!battlefieldWreckHex) {
+  throw new Error(`Missing battlefield wreck hex ${battlefieldWreckHexKey}`);
+}
+
+export const tacticalMapBattlefieldWreckHexTerrain: readonly IHexTerrain[] = [
+  {
+    coordinate: tacticalMapBattlefieldWreckDestination,
+    elevation: battlefieldWreckHex.elevation,
+    features: terrainFeaturesFromString(battlefieldWreckHex.terrain),
+  },
+];
+
+export const tacticalMapBattlefieldWreckMovementRange: readonly IMovementRangeHex[] =
+  [
+    requireTacticalMapMovementProjection(
+      deriveMovementRangeHexForDestination(
+        battlefieldWreckUnit,
+        MovementType.Walk,
+        battlefieldWreckGrid,
+        battlefieldWreckCapability,
+        tacticalMapBattlefieldWreckDestination,
+      ),
+      'battlefield wreck',
+    ),
+  ];
+
+export function tacticalMapBattlefieldWreckCommitInput(): ICommittedMovementValidationInput {
+  return {
+    grid: battlefieldWreckGrid,
+    unit: battlefieldWreckUnit,
+    to: tacticalMapBattlefieldWreckDestination,
+    facing: facingForTacticalMapProjection(
+      tacticalMapBattlefieldWreckMovementRange[0],
+      battlefieldWreckUnit.facing,
+    ),
+    movementType: MovementType.Walk,
+    capability: battlefieldWreckCapability,
+    path: tacticalMapBattlefieldWreckMovementRange[0]?.path,
+    optionalRules: [TAC_OPS_BATTLE_WRECK_OPTIONAL_RULE_KEY],
+  };
+}
+
+export const tacticalMapBattlefieldWreckMpLegend: MapMovementPointLegendState =
+  {
+    active: 'walk',
+    movementMode: 'walk',
+    walkMP: battlefieldWreckCapability.walkMP,
+    runMP: battlefieldWreckCapability.runMP,
+    jumpMP: battlefieldWreckCapability.jumpMP,
+    jumpAvailable: false,
+  };

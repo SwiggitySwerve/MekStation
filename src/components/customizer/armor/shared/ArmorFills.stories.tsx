@@ -4,20 +4,20 @@ import React from 'react';
 
 import {
   FRONT_ARMOR_COLOR,
-  GradientDefs,
   REAR_ARMOR_COLOR,
   SELECTED_COLOR,
-  TankFillClipPath,
   darkenColor,
   getArmorGradientId,
   getArmorStatusColor,
   getMegaMekStatusColor,
   lightenColor,
-} from './ArmorFills';
+} from '@/utils/armor/armorColors';
+
+import { GradientDefs, TankFillClipPath } from './ArmorFills';
 
 /**
- * ArmorFills exports SVG gradient definitions, helper colour utilities, and
- * tank-style clip paths used by the armor diagrams. These stories surface the
+ * ArmorFills exports SVG gradient definitions and tank-style clip paths, and
+ * the armorColors helpers colour them in the armor diagrams. These stories surface the
  * visual fragments so designers can review palette and gradient changes
  * without spinning up a full mech configurator.
  */

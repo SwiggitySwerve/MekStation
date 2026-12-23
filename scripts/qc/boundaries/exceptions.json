@@ -1,4 +1,3 @@
 [
-  "pages-modules/gameplay/miniatureWorkshopCatalog.ts -> services/units/NodeCanonicalUnitService.ts",
-  "pages/gameplay/games/index.tsx -> services/matchLog/MatchLogService.ts"
+  "pages-modules/gameplay/miniatureWorkshopCatalog.ts -> services/units/NodeCanonicalUnitService.ts"
 ]

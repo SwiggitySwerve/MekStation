@@ -6,11 +6,6 @@
 import type { IAttackDeclaredPayload } from '@/types/gameplay';
 
 import {
-  attackerStateForSelected,
-  forecastOptionsForAttackPlan,
-  targetStateForAttackPlan,
-} from '@/components/gameplay/CombatPlanningPanel.model';
-import {
   catalogBattle,
   readCatalogUnit,
   type CatalogUnitFile,
@@ -24,6 +19,11 @@ import {
   payloads,
   reach,
 } from '@/engine/__tests__/catalogQuirks.test-helpers';
+import {
+  attackerStateForSelected,
+  forecastOptionsForAttackPlan,
+  targetStateForAttackPlan,
+} from '@/lib/battle-session/planning/combatPlan';
 import { GameEventType, GamePhase, MovementType } from '@/types/gameplay';
 import { buildToHitForecast } from '@/utils/gameplay/toHit/forecast';
 
