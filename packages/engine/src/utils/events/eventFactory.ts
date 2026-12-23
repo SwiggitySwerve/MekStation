@@ -1,8 +1,6 @@
 /**
  * Event Factory Functions
  * Utilities for creating events in the unified event store.
- *
- * @spec openspec/changes/add-unified-event-store/specs/event-store/spec.md
  */
 
 import { v4 as uuidv4 } from 'uuid';

@@ -1,7 +1,6 @@
 /**
  * The assignment control offers only deployable reserves, sends one
  * proposal, and stays locked while an operation is pending or a send runs.
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';

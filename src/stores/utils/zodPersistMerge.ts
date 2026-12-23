@@ -30,8 +30,6 @@
  *
  * The boundary type is `z.infer` of the schema (per project convention) so the
  * persisted shape and its TypeScript type cannot drift.
- *
- * @see openspec/specs/validation-patterns/spec.md
  */
 
 import type { z } from 'zod';

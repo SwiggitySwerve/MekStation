@@ -4,8 +4,6 @@
  * Pins: gate-first refusals before any store read; history byte parity
  * with projectWithCursor; hidden-gap sequences; timeline redaction;
  * export deny-by-default; projection-failure with no partial export.
- *
- * @spec openspec/changes/add-authority-audit-and-privacy-proof/specs/gm-authority-redaction/spec.md
  */
 
 import type Database from 'better-sqlite3';

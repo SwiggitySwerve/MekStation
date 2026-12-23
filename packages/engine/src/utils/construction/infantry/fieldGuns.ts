@@ -6,8 +6,6 @@
  * do NOT fire personal weapons while operating the gun.
  *
  * Field guns are only available to Foot and Motorized platoons.
- *
- * @spec openspec/changes/add-infantry-construction/specs/infantry-unit-system/spec.md
  */
 
 import {

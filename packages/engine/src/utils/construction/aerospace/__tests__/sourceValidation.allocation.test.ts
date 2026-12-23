@@ -20,7 +20,6 @@ import {
  *   - `TestEntity.java:1078-1087` (`correctWeight`: `weight + getMaxOverweight() < weightSum`)
  *   - `TestXMLOption.java:54-55,148-150`, `EntityVerifier.java:88` (`aeroOption.maxOverweight = 0.25`)
  *   - `TestAero.java:793,1099-1119`, `TestSmallCraft.java:560,837-855`, `TestAdvancedAerospace.java:661,982-1006`
- * - Policy: `openspec/changes/harden-unit-and-combat-rules/design.md:15,23,31-35`
  */
 describe('F3: aerospace source validation separates native verifier half-ton from local 0.01 t allocation', () => {
   // Exact F3 reproducer from phase2-rounding-review-neon.md §3:

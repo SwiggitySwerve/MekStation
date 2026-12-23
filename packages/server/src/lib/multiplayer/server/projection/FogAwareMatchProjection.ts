@@ -48,9 +48,6 @@
  * without a match event, a branch path that does not verify, or a
  * projection failure refuses the whole request with the constant
  * `projection-failed`. A partially fogged history is a leak.
- *
- * @spec openspec/specs/fog-of-war/spec.md
- * @spec openspec/specs/multiplayer-sync/spec.md
  */
 
 import type { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';

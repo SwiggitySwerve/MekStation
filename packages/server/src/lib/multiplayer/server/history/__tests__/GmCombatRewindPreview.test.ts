@@ -16,8 +16,6 @@
  * - **A preview reports what activation would report.** Proven against
  *   the SEALING path for the same truncation, not against a restatement
  *   of the preview's own arithmetic.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/gm-combat-interventions/spec.md
  */
 
 import type Database from 'better-sqlite3';

@@ -1,7 +1,6 @@
 /**
  * Catalog names and abbreviations mapped to combat locations.
  * Quad legs use the arm and leg slots (MegaMek 48fcb2f64 QuadMek.java:66-70,88-96,570-578).
- * @spec openspec/specs/armor-diagram/spec.md
  */
 export const CATALOG_TO_RUNNER_LOC: Readonly<Record<string, string>> = {
   HEAD: 'head',

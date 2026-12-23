@@ -1,6 +1,5 @@
 /**
  * Admission shared by the GM preview and commit, after authority checks.
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/gm-combat-interventions/spec.md
  */
 import type Database from 'better-sqlite3';
 

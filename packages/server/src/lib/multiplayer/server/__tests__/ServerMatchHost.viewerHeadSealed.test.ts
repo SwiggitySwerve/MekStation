@@ -24,8 +24,6 @@
  * with a connection key) and `handleSessionJoin` are real; nothing mocks
  * the publication boundary, fog or disclosure policy. Every frame is
  * recorded as raw JSON.
- * @spec openspec/specs/multiplayer-server/spec.md
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
  */
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';

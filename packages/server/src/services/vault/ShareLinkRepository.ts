@@ -2,8 +2,6 @@
  * Share Link Repository
  *
  * Handles persistence of share links to SQLite.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type {

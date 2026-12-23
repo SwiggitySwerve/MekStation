@@ -16,8 +16,6 @@
  * The reads that need no rules context (the drafted same-hex turn, ledger
  * totals and the commit declaration) live in
  * `useGameplayStore.movementIntent.composition` and are re-exported here.
- *
- * @spec openspec/specs/tactical-movement-intent/spec.md
  */
 
 import { getHeatMovementPenalty } from '@/constants/heat';

@@ -1,8 +1,6 @@
 /**
  * Tests for structure.ts - Structure Pip Rendering Utilities
  *
- * @spec openspec/specs/record-sheet-export/spec.md
- *
  * Tests the structure pip rendering functions which handle loading pre-made
  * structure pip SVGs for bipeds and generating dynamic pips for non-biped mechs.
  */

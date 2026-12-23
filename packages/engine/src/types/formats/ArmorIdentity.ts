@@ -9,8 +9,6 @@
  * This module only reads the rows; it imports no enum, so the construction
  * types can read it without a cycle. Consumers derive from it or are
  * equality-tested against it (`__tests__/armorIdentity.test.ts`).
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/armor-system/spec.md
  */
 import vocabulary from './mtf-component-vocabulary.json';
 

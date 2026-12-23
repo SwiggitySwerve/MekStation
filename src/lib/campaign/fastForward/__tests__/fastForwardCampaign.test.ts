@@ -8,8 +8,6 @@
  * `pendingBattleOutcomes` before returning (design D5 rule 2), and fails
  * loud on a declared expectation miss instead of returning a quietly
  * empty "green" run.
- *
- * @spec openspec/specs/campaign-fast-forward-api/spec.md
  */
 
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';

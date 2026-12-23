@@ -2,8 +2,6 @@
  * Aerospace Customizer Components
  *
  * Exports all aerospace customizer tab components and utilities.
- *
- * @spec openspec/changes/add-multi-unit-type-support/tasks.md Phase 4
  */
 
 // Main customizer

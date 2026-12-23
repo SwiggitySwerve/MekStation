@@ -17,8 +17,6 @@
  * nothing here decides what is legal. Readout items are a presentation tier:
  * they are listed and counted with the warnings, but they never come from or
  * change the validator.
- *
- * @spec openspec/specs/unit-info-banner/spec.md
  */
 
 import type { CustomizerTabId } from '@/hooks/useCustomizerRouter';

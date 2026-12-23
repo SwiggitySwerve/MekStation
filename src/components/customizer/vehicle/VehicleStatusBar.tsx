@@ -3,8 +3,6 @@
  *
  * Displays key vehicle statistics in a compact bar format.
  * Shows tonnage allocation, movement points, armor coverage, and validation status.
- *
- * @spec openspec/specs/vehicle-unit-system/spec.md
  */
 
 import React, { useMemo, useState } from 'react';
@@ -337,7 +335,6 @@ function useVehicleStatusViewState(storeState: VehicleStatusStoreState) {
     [storeState],
   );
 
-  // @spec openspec/changes/add-vehicle-battle-value/specs/vehicle-unit-system/spec.md
   const bvBreakdown = useMemo(
     () => (catalogFailed ? null : computeBvBreakdown(storeState)),
     [catalogFailed, storeState],

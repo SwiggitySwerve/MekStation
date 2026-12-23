@@ -1,4 +1,3 @@
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/vehicle-unit-system/spec.md */
 import { TurretType } from '@/types/unit/VehicleInterfaces';
 
 import { computeTurretWeight, validateTurretWeight } from '../turret';

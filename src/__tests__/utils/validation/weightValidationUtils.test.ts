@@ -1,7 +1,5 @@
 /**
  * Tests for Weight Validation Utilities
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 import { CockpitType } from '@/types/construction/CockpitType';

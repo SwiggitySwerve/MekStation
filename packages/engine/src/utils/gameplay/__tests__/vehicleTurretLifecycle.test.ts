@@ -5,9 +5,6 @@
  * `IVehicleCombatState`. The flag drives the +1 chin-turret pivot to-hit
  * penalty (see `calculateChinTurretPivotModifier`), and the spec
  * requires it to be cleared at the start of each turn.
- *
- * @spec openspec/specs/firing-arc-calculation/spec.md
- *   Requirement: Vehicle Chin Turret Pivot Penalty
  */
 
 import { describe, expect, it } from '@jest/globals';

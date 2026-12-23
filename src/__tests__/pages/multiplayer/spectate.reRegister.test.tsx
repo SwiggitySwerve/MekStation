@@ -1,5 +1,4 @@
 /**
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  * A spectator watching across a server restart resumes without a page reload.
  *
  * The REAL page, session hook and client run over a mock socket. A restart

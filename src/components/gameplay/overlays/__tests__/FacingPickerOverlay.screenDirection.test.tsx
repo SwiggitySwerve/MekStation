@@ -4,9 +4,6 @@
  * hex appears on screen, so aiming at a direction on the board commits the
  * matching world facing. The oracle is the projection's `screen()` of the
  * real neighbour hex, not the dial's heading helper.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md (Tabletop shows a projected dial)
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md (Expand a desktop battle)
  */
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';

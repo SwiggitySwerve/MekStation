@@ -37,8 +37,6 @@ import { calculateStructureWeight } from '../structureCalculations';
 /**
  * Determine if a unit is a Superheavy BattleMech based on tonnage.
  * All superheavy-specific rules are gated on this classification.
- *
- * @spec openspec/specs/superheavy-mech-system/spec.md
  */
 export function isSuperHeavy(tonnage: number): boolean {
   return tonnage > 100;
@@ -47,8 +45,6 @@ export function isSuperHeavy(tonnage: number): boolean {
 /**
  * Calculate the number of critical entries consumed by equipment on a superheavy mech.
  * Standard mechs use criticalSlots directly; superheavy mechs use ceil(N/2).
- *
- * @spec openspec/specs/superheavy-mech-system/spec.md
  */
 export function getEquipmentCritEntries(
   criticalSlots: number,
@@ -62,8 +58,6 @@ export function getEquipmentCritEntries(
  * Step 1: Choose tonnage
  * Valid tonnages: 10-200 in 5-ton increments
  * (10-15 ultralight, 20-100 standard, 105-200 superheavy)
- *
- * @spec openspec/specs/superheavy-mech-system/spec.md
  */
 export function validateTonnage(tonnage: number): ConstructionStepResult {
   const errors: string[] = [];

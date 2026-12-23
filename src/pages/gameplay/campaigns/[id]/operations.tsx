@@ -1,6 +1,5 @@
 import type { ReactElement } from 'react';
 
-/** @spec openspec/specs/campaign-combat-loop/spec.md */
 import { useRouter } from 'next/router';
 
 import { PageLayout } from '@/components/ui';

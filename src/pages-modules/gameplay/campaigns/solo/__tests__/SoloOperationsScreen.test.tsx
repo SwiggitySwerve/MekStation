@@ -1,7 +1,3 @@
-/**
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/campaign-presets/spec.md
- */
 import { act, render, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 

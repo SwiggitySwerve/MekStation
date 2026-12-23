@@ -1,4 +1,3 @@
-/** @spec openspec/specs/replay-library/spec.md */
 import type { NextApiRequest, NextApiResponse } from 'next';
 /**
  * Replay Library encounter-game persist API route — handler tests.

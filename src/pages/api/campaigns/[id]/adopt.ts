@@ -21,8 +21,6 @@
  * the server holds is either this campaign already adopted or a different
  * campaign wearing the same id, and neither is something an import may
  * silently replace.
- *
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

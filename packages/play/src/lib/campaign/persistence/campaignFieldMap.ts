@@ -10,9 +10,6 @@
  * When `ICampaign` gains a new `Map` or `Date` field, add it here AND to
  * `SerializedCampaignBody` — the type-level test (campaignFieldMap.test)
  * enforces the pairing.
- *
- * @spec openspec/changes/add-campaign-persistence/specs/campaign-persistence/spec.md
- * @spec openspec/changes/add-campaign-persistence/design.md (D3)
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';

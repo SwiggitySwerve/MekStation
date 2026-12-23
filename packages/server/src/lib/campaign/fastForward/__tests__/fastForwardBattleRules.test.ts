@@ -1,8 +1,6 @@
 /**
  * Fast-forward battles take their rules only from a campaign this host can
  * prove, and a synthetic campaign gets them only by explicit harness pinning.
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/campaign-fast-forward-api/spec.md
  */
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 

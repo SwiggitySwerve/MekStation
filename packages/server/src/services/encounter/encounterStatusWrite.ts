@@ -1,4 +1,3 @@
-/** @spec openspec/specs/encounter-system/spec.md */
 import type Database from 'better-sqlite3';
 
 import type { EncounterStatus } from '@/types/encounter';

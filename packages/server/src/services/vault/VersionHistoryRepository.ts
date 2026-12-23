@@ -3,8 +3,6 @@
  *
  * Handles persistence of version snapshots for shared items.
  * Enables rollback and version comparison functionality.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type {

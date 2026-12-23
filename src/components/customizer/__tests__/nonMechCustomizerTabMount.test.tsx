@@ -22,10 +22,6 @@
  * Because the suite is data-driven off the registry, a new tab added to any
  * non-mech tab set is covered automatically with zero extra test code — the
  * "iterative coverage and discovery" requirement from the bug report.
- *
- * @spec openspec/changes/wire-non-mech-customizer-preview/specs/customizer-tabs/spec.md
- *        Requirement: Overview Tab Non-Mech Crash Guard
- *        Requirement: Preview Tab
  */
 
 // PreviewTab (mech) and the per-type preview tabs transitively import jspdf,

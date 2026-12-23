@@ -1,4 +1,3 @@
-/** @spec openspec/specs/game-session-management/spec.md */
 import {
   GamePhase,
   GameStatus,

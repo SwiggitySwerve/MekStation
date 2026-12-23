@@ -13,8 +13,6 @@
  * a `setTechBase` action, and editing tech base after construction is a
  * deeper change than this panel covers. Weight-bearing families supply their
  * own Structure field so Overview cannot bypass its limits or refusal messages.
- *
- * @spec openspec/specs/customizer-tabs/spec.md
  */
 
 import React, { useCallback } from 'react';

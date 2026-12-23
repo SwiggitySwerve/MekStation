@@ -10,8 +10,6 @@
  * adapted on its own, so one unit's missing data leaves only that unit
  * without a capability; the planner then shows its unavailable fallback.
  * Runtime effects (damage, heat, prone) are applied later by the planner.
- *
- * @spec openspec/changes/show-movement-consequences/specs/tactical-movement-intent/spec.md
  */
 import type { NetworkedMovementCapabilities } from '@/components/multiplayer/NetworkedGameSurface.movementPlan';
 import type { IAdaptedUnit } from '@/engine/types';

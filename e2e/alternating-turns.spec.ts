@@ -1,6 +1,5 @@
 /**
  * Play a full Quick Game turn using the public controls. The store is read only.
- * @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
  */
 import { expect, test, type Page } from '@playwright/test';
 

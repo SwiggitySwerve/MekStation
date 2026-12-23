@@ -2,8 +2,6 @@
  * Value Mappings for Unit Conversion
  *
  * Maps string values from MegaMekLab JSON format to typed enums.
- *
- * @spec unit-json.plan.md
  */
 
 import {

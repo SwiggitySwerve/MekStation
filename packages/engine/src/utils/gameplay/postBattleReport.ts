@@ -5,8 +5,6 @@
  * after-action report (per-unit damage dealt/received, kills, heat
  * problems, MVP nomination). Schema is versioned so Phase 3 campaign
  * integration can extend it without losing stored Phase 1 records.
- *
- * @spec openspec/changes/add-victory-and-post-battle-summary/tasks.md sec 4, sec 8
  */
 
 import type {

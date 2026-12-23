@@ -2,9 +2,6 @@
  * Single-owner contract for tactical shortcuts: posture keys never share a
  * key with a board camera/overlay key, every posture has exactly one key, and
  * the dock's Evade command shows the same key the composer listens for.
- *
- * @spec openspec/specs/tactical-movement-intent/spec.md
- * @spec openspec/specs/camera-controls/spec.md
  */
 
 import { describe, expect, it } from '@jest/globals';

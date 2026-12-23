@@ -6,8 +6,6 @@
  * DeploymentZonePreview) into a fully-formed `IGameSession`. The helper
  * validates the config first and throws a precise error string when a
  * required piece is missing, so the UI can display the message verbatim.
- *
- * @spec openspec/specs/game-session-management/spec.md
  */
 
 import {

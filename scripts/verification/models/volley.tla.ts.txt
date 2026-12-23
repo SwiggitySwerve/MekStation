@@ -1,4 +1,3 @@
-// @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
 // One shooter, a last actor who can lock or eject, and a skipped pilot.
 // A hit can wake that pilot. A restart reconstructs the closed volley
 // from the shot event even when no AttacksRevealed event exists.

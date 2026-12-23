@@ -9,8 +9,6 @@
  *
  * Mocks fetch with a route-aware handler so each click triggers the same
  * POST + refresh-GET pair the production code does in the browser.
- *
- * @spec openspec/changes/add-pilot-xp-spend-from-campaign/specs/campaign-ui/spec.md
  */
 
 import '@testing-library/jest-dom';

@@ -2,7 +2,6 @@
  * Compact control to seat a reserve pilot, or the survivor of a
  * destroyed unit, in a roster unit. The replaced pilot stays on the roster. The caller sends the proposal and
  * reloads the desk on any refusal.
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import {
   useId,

@@ -2,8 +2,6 @@
  * Critical Slot Toolbar Component
  *
  * Toolbar with auto-mode toggles and manual actions.
- *
- * @spec openspec/specs/critical-slots-display/spec.md
  */
 
 import React from 'react';

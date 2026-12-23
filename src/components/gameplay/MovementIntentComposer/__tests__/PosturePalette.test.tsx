@@ -2,8 +2,6 @@
  * PosturePalette component tests (task 4.2). Proves rules-derived MP labels, the
  * non-color-only disabled encoding (glyph + sr-only reason), the add-posture
  * dispatch, and that disabled entries do not dispatch.
- *
- * @spec openspec/changes/tactical-movement-intent-composer/specs/tactical-movement-intent/spec.md
  */
 
 import '@testing-library/jest-dom';

@@ -6,8 +6,6 @@
  * - Keep Local: Use the local version, discard remote changes
  * - Accept Remote: Use the remote version, discard local changes
  * - Fork: Keep both versions by creating a copy
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import React, { useState, useCallback } from 'react';

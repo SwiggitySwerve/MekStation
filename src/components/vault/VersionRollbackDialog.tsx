@@ -3,8 +3,6 @@
  *
  * Confirmation dialog for rolling back to a previous version, showing
  * current vs target version comparison and warning about the operation.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import React, { useState, useCallback } from 'react';

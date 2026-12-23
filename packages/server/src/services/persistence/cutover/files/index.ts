@@ -2,8 +2,7 @@
  * Copy-only cutover adapter for replay logs, replay indexes, simulation
  * snapshots and vault exports kept as files. See RULES.md.
  *
- * @spec packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
- * @spec openspec/specs/campaign-persistence/spec.md
+ * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
 
 export {

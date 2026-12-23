@@ -1203,8 +1203,7 @@
   }
 }
 
-/* Keep the space between stats instead of around their slashes.
-   @spec openspec/specs/unit-info-banner/spec.md */
+/* Keep the space between stats instead of around their slashes. */
 @media (max-width: 380px) {
   .compactMetrics .readoutGroupKey > div {
     column-gap: 4px;

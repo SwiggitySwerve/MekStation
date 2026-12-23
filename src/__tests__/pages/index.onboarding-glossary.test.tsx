@@ -1,4 +1,3 @@
-/** @spec openspec/specs/unit-services/spec.md */
 import { render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 

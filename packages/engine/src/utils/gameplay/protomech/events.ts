@@ -4,9 +4,6 @@
  * Discriminated-union event types emitted by the proto combat pipeline.
  * The combat engine is expected to collect these from resolver return values
  * and fan them out onto whatever event bus / replay log is in use.
- *
- * @spec openspec/changes/add-protomech-combat-behavior/specs/combat-resolution/spec.md
- * @spec openspec/changes/add-protomech-combat-behavior/specs/protomech-unit-system/spec.md
  */
 
 import { ProtoLocation } from '@/types/unit/ProtoMechInterfaces';

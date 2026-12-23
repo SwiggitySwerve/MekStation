@@ -1,4 +1,3 @@
-/** @spec openspec/specs/tactical-map-interface/spec.md */
 import React from 'react';
 
 import type { InteractivePhase } from '@/stores/useGameplayStore';
@@ -196,7 +195,6 @@ export function GameplayLayoutView(
     onEventLogCollapsedChange,
   } = view;
   // useBattlePresentation owns the live session eligibility check.
-  // @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
   const { compact } = view;
   const liveControls = compact || !!controls.battleLayout;
   const fullscreen = useBattleFullscreen(liveControls ? session.id : null);

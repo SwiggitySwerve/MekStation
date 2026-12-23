@@ -1,11 +1,9 @@
 /**
  * Campaign Bay Selectors — unit tests
  *
- * Covers tasks.md 1.3: selectors return the expected projections from a
+ * Covers: selectors return the expected projections from a
  * populated campaign and empty arrays / a zeroed summary from a
  * battle-free campaign.
- *
- * @spec openspec/changes/add-campaign-bay-ui/specs/campaign-bay-ui/spec.md
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';

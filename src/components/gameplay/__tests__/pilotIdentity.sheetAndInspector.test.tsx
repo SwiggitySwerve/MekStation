@@ -6,8 +6,6 @@
  * `pilotRef` is a vault or builder id (`pilot-<uuid>`, `synthetic-pilot-*`,
  * the quick-game 'Unknown' marker), never a display name, so neither surface
  * may print it.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';

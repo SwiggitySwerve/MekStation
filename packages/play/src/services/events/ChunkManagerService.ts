@@ -1,8 +1,6 @@
 /**
  * Chunk Manager Service
  * Manages event chunks and checkpoints.
- *
- * @spec openspec/changes/add-unified-event-store/specs/event-store/spec.md
  */
 
 import {

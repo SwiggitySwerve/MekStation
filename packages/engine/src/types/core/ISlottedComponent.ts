@@ -1,8 +1,6 @@
 /**
  * ISlottedComponent - Critical slot interface
  * Components that occupy critical slots SHALL implement this interface.
- *
- * @spec core-entity-types/spec.md
  */
 
 /**

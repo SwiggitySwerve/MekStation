@@ -17,8 +17,6 @@
  *
  * Pure rendering test — no real store, no real session, just inert
  * spies + the component contracts.
- *
- * @spec openspec/changes/add-what-if-to-hit-preview/specs/*\/spec.md
  */
 
 import { fireEvent, render, screen } from '@testing-library/react';

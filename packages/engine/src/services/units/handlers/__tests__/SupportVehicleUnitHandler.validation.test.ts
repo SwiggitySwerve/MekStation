@@ -2,8 +2,6 @@
  * SupportVehicleUnitHandler Tests
  *
  * Tests for Support Vehicle BLK parsing, validation, and calculations
- *
- * @see openspec/changes/add-multi-unit-type-support/tasks.md
  */
 
 import { barArmorTypeCode } from '@/types/construction/SupportArmorCodes';

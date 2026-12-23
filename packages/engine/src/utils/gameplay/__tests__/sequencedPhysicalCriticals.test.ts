@@ -2,7 +2,6 @@ import { applyPhysicalDamage } from '@/simulation/runner/phases/physicalAttackDa
 /**
  * Version-4 physical damage records every critical, pilot and destruction
  * outcome it rolls, in the physical phase, with the injected dice.
- * @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
  */
 import {
   Facing,

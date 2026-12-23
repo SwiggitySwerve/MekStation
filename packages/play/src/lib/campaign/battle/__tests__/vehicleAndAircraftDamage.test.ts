@@ -1,7 +1,6 @@
 /**
  * Damage to a vehicle's crew and motive system and to an aircraft's systems:
  * out of one battle, through the repair list, into the next.
- * @spec openspec/specs/campaign-unit-combat-state/spec.md
  */
 import type { IAdaptedUnit } from '@/engine/types';
 import type { IUnitCombatState } from '@/types/campaign/UnitCombatState';

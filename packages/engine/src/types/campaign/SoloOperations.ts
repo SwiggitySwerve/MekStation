@@ -1,7 +1,6 @@
 /**
  * The browser proposes roster selections and actions. Money, pilots, design
  * data, authority and battle results always come from the server.
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import { z } from 'zod';
 

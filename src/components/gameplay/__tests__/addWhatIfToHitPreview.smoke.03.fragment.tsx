@@ -20,8 +20,8 @@ type ITargetState = H.ITargetState;
 type IWeapon = H.IWeapon;
 describe('Preview recomputes on target switch (§ 11.5)', () => {
   it('updates Exp. Dmg / stddev / crit when the parent swaps target mid-phase', () => {
-    // Spec scenario: "Memo miss when target changes" —
-    // weapon-resolution-system/spec.md. A new `target` reference
+    // Spec scenario: "Memo miss when target changes".
+    // A new `target` reference
     // passed into the memoization key MUST force
     // `previewAttackOutcome` to re-run and produce different output.
     //

@@ -14,8 +14,6 @@ export const FOG_REFUSAL = 'fog-projection-unavailable';
  * available for this match". Fog-on private reads are served only through a
  * per-viewer projection, and none exists yet, so fog-on and unknown
  * configuration refuse. A known config that omits the legacy flag is fog-off.
- *
- * @spec openspec/specs/fog-of-war/spec.md
  */
 export function noPerViewerRevealProjection(
   config: IMatchConfig | undefined,

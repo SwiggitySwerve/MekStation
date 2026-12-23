@@ -233,8 +233,7 @@ function assignmentsToGameUnits(
  * / `Battle` / `Custom`) or `null` for free-form encounters that never
  * had a template applied.
  *
- * Why a string-shape contract instead of structured fields: per
- * design.md decision "playerForceSummary / opponentSummary as strings,
+ * Why a string-shape contract instead of structured fields: "playerForceSummary / opponentSummary as strings,
  * not structured objects" — the Library row renders text directly, the
  * source forces may have been deleted by the time the user opens the
  * replay, and keeping the snapshot self-contained means the row never

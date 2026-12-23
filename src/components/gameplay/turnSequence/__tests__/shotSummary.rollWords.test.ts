@@ -6,8 +6,6 @@
  * declined before any roll keeps its existing "declined (no roll)" copy.
  * Only ordinary 2d6 thresholds (2..12) are asserted here; wording for
  * thresholds outside that range is deliberately left unspecified.
- *
- * @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
  */
 
 import { formatEvent } from '@/components/gameplay/EventLogDisplay.formatters';

@@ -3,9 +3,6 @@
  *
  * Tests for equipment placement location restrictions.
  * Ensures equipment can only be placed in valid locations.
- *
- * @spec openspec/specs/equipment-placement/spec.md
- * @spec openspec/specs/critical-slot-allocation/spec.md
  */
 
 import { MechLocation } from '@/types/construction';

@@ -10,13 +10,6 @@
  * Test asserts the empirical trigger rate over 10000 seed-pinned rolls
  * lies within ±3σ of the analytic probability. 3σ tolerance per project
  * MEMORY anti-flake rule.
- *
- * Spec contract:
- *   openspec/changes/add-combat-fidelity-suite/specs/simulation-system/spec.md
- *     - "Deterministic D6 Roller Adapter for Test Pyramid" — covers any
- *       seeded distribution test exercising the gameplay-layer dice path.
- *   openspec/changes/add-combat-resolution/specs/combat-resolution/spec.md
- *     - critical-hit table (re-asserted as a distribution invariant).
  */
 
 import { SeededD6Roller } from '@/simulation/core/SeededD6Roller';

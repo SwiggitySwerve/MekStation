@@ -2,8 +2,6 @@
  * Unit Import API - Import JSON, MTF, or supported BLK source
  *
  * POST /api/units/import - Import JSON or { sourceFormat: 'mtf' | 'blk', sourceText }
- *
- * @spec openspec/specs/unit-services/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

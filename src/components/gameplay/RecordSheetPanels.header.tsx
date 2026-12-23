@@ -1,8 +1,6 @@
 /**
  * Identity header of the friendly gameplay record sheet: unit name, side
  * badge, destroyed state and the designation · chassis · tonnage line.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import React from 'react';
 

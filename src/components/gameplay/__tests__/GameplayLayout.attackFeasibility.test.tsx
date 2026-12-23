@@ -1,7 +1,4 @@
 /**
- * @spec openspec/specs/tactical-map-interface/spec.md
- * @spec openspec/specs/tactical-attack-intent/spec.md
- *
  * Map "no weapon can engage" markers follow the Attack Intent Composer's
  * legality inputs: roster-typed attacker context (zero-range infantry and
  * battle armor), real-unit range endpoints (grounded DropShip footprints)

@@ -1,4 +1,3 @@
-/** @spec openspec/specs/multi-unit-tabs/spec.md */
 import { useRouter } from 'next/router';
 import { useEffect, useRef, useState } from 'react';
 

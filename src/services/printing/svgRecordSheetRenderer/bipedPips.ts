@@ -1,5 +1,4 @@
 /**
- * @spec openspec/specs/record-sheet-export/spec.md
  * MegaMekLab 62bf19360382049e2e6a1e8f24e859e27bdc5878,
  * PrintMek.java:397-425,541-562,575-604,636-639.
  */

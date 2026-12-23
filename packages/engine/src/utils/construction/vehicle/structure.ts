@@ -64,7 +64,6 @@ export function computeVehicleBVStructurePoints(
 /**
  * Tank.autoSetInternal assigns this to each installed non-body location.
  * MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 Tank.java:1607-1615.
- * @spec openspec/specs/record-sheet-export/spec.md
  */
 export function computeVehicleLocationStructurePoints(tonnage: number): number {
   return Math.ceil(tonnage / 10);

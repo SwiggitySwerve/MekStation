@@ -1,8 +1,6 @@
 /**
  * Seating a reserve pilot between operations, after a settled battle and
  * before the next deployment, across a real restart and refused proposals.
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import type { SoloMode } from '@/services/campaignPersistence/SoloCampaignStore';
 

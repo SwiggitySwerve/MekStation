@@ -88,7 +88,6 @@ test('catalog copies mount, move and persist independently @customizer', async (
   await page.getByRole('button', { name: 'Load Unit', exact: true }).click();
   await page.getByRole('dialog').waitFor({ state: 'hidden' });
   await page.getByRole('tab', { name: 'Equipment', exact: true }).click();
-  // @spec openspec/specs/equipment-browser/spec.md — Per-unit browsing
   await expect(search).toHaveValue('');
   await search.fill('Medium Laser');
   await expect(

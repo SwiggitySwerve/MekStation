@@ -2,8 +2,6 @@
  * Stat Cell Component
  *
  * Displays a single statistic with label and value.
- *
- * @spec openspec/specs/unit-info-banner/spec.md
  */
 
 import React from 'react';

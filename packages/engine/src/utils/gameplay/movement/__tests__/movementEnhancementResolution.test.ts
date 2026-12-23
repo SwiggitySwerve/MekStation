@@ -9,8 +9,6 @@
  * L259-L285, L299-L310). Edge rerolls once (`TWGameManager.java` L6568-L6678).
  * MASC is checked first and the Supercharger check is skipped after a MASC
  * failure (`MovePathHandler.java` L2467-L2468).
- *
- * @spec openspec/changes/close-combat-psr-parity-gaps/specs/piloting-skill-rolls/spec.md
  */
 
 import type { D6Roller } from '@/utils/gameplay/diceTypes';

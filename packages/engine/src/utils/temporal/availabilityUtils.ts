@@ -2,8 +2,6 @@
  * Temporal Availability Utilities
  *
  * Functions for filtering components and equipment by temporal availability.
- *
- * @spec openspec/specs/era-temporal-system/spec.md
  */
 
 import {

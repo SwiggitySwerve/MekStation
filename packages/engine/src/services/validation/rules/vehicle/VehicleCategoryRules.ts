@@ -4,8 +4,6 @@
  * Rules that apply to Vehicle category units (Vehicle, VTOL, SupportVehicle).
  * VAL-VEH-001, VAL-VEH-002, VAL-VEH-004 and VAL-VEH-005.
  * VAL-VEH-003 is retired: only total vehicle weight limits a turret (owner ruling 5).
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 import {

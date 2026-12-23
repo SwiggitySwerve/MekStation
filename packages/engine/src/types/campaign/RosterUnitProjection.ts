@@ -5,8 +5,7 @@
  * and derived display fields — NEVER the canonical post-deploy combat state
  * fields (`currentArmorPerLocation`, `destroyedComponents`, etc.). Those
  * live on `IUnitCombatState` under `ICampaign.unitCombatStates[unitId]`,
- * the single source of truth per
- * `openspec/specs/campaign-unit-combat-state/spec.md`.
+ * the single source of truth.
  *
  * ## Cleavage
  *
@@ -43,10 +42,6 @@
  *
  * `IRosterUnitProjection` is unambiguous and accurately describes the
  * shape: it's a projection of the roster onto display fields.
- *
- * @see openspec/specs/campaign-unit-combat-state/spec.md — canonical spec.
- * @see openspec/changes/canonicalize-unit-combat-state/design.md — PR-B
- *   selector memoization decision.
  *
  * @module types/campaign/RosterUnitProjection
  */

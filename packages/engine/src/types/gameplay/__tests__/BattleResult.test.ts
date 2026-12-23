@@ -1,4 +1,3 @@
-/** @spec openspec/specs/campaign-combat-loop/spec.md */
 import { battleResultForSide, BATTLE_RESULT_LABEL } from '../BattleResult';
 import { GameSide } from '../GameSessionCoreTypes';
 

@@ -17,8 +17,6 @@
  * AdvanceDay check reads (the required revision and, when refused, each
  * behind participant's id and acknowledged revision). The performance
  * pack waits on it before issuing each command.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/tasks.md (23.1)
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

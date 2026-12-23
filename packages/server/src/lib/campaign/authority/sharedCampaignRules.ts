@@ -1,8 +1,6 @@
 /**
  * Shared rule changes use the same command as local changes, with the live
  * campaign host's lock and durable session seat in place of the solo owner.
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 import type Database from 'better-sqlite3';
 

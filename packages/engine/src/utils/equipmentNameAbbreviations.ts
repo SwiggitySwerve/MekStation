@@ -48,7 +48,6 @@ export function abbreviateEquipmentName(name: string): string {
 
 /** The action column has room for a weapon code. Match whole names only
  * so ammunition and modified weapons keep their distinguishing terms.
- * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
  */
 export function abbreviateBattleWeapon(name: string): string {
   switch (name) {

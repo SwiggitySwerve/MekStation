@@ -2,8 +2,6 @@
  * Shared hover label owners: the weapon label lists raw ids for the detailed
  * views and counts for the compact tabletop view from one branch order, and
  * the compact target label never falls back to a raw unit id.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import type { ICombatRangeHex } from '@/types/gameplay';
 

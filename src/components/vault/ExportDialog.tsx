@@ -3,8 +3,6 @@
  *
  * Dialog for exporting units, pilots, or forces as shareable bundles.
  * Requires password for server-side signing.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import React, { useState, useCallback, useEffect } from 'react';

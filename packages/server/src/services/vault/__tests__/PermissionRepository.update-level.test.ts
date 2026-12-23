@@ -2,8 +2,6 @@
  * Permission Repository Tests
  *
  * Tests for the vault permission persistence layer using SQLite.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type {

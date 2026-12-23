@@ -13,7 +13,6 @@
  * fails to rebuild reopens on every restart, and nothing in the suite
  * would have noticed, because the window's own unit tests keep passing
  * regardless of whether anything wires them up.
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import type { IServerMessage } from '@/types/multiplayer/Protocol';

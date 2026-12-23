@@ -2,7 +2,6 @@
  * Inventories the immutable mm-data Git objects; never converts or publishes a
  * catalog.
  *
- * @spec unit-services: Immutable source inventory (establish-all-unit-data-parity)
  * Format discovery follows MegaMek MekFileParser.parse at
  * 48fcb2f64a1b3f2d575707ce5653dad64927b587. An inventoried file is no evidence
  * of a loadable entity or a correct calculation.

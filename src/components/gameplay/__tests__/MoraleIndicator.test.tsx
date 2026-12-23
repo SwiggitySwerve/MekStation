@@ -1,8 +1,6 @@
 /**
  * Render tests for the MoraleIndicator + ForcedWithdrawalNotice
  * components.
- *
- * @spec openspec/changes/add-combat-morale-and-withdrawal/tasks.md § 4.4
  */
 
 import { render, screen } from '@testing-library/react';

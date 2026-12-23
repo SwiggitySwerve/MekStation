@@ -11,8 +11,6 @@
  * `ISpectatableMatch`) carrying only what a joiner / spectator needs —
  * no leaked internal detail. The projection shape is exactly what the
  * match browser renders and what the REST endpoint serializes.
- *
- * @spec openspec/changes/add-matchmaking-and-spectator/specs/multiplayer-matchmaking/spec.md
  */
 
 import type { TeamLayout } from '@/types/multiplayer/Lobby';

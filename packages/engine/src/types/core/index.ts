@@ -1,8 +1,6 @@
 /**
  * Core Types barrel export
  * Central export point for all core interfaces.
- *
- * @spec core-entity-types/spec.md
  */
 
 // Base entity interfaces

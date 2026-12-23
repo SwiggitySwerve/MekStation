@@ -2,9 +2,6 @@
  * Real archive round trip. The only authored combat inputs are the enrollment,
  * deployment and commands. The campaign seed is the first whose two battles
  * damage the two units differently. No saved damage or replay edits.
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/campaign-persistence/spec.md
- * @spec openspec/specs/campaign-unit-combat-state/spec.md
  */
 import { mkdtempSync, mkdirSync, rmSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

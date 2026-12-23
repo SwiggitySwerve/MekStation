@@ -2,8 +2,6 @@
  * Database Schema Types
  *
  * Defines database schema for equipment and unit templates.
- *
- * @spec openspec/specs/database-schema/spec.md
  */
 
 import { TechBase, RulesLevel, Era } from '../enums';

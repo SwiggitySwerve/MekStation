@@ -6,9 +6,6 @@ import {
   MovementType,
   type IGameUnit,
 } from '@/types/gameplay';
-/**
- * @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
- */
 import { turnUnit } from '@/utils/gameplay/__tests__/sequencedRoster';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';

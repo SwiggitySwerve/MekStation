@@ -6,8 +6,6 @@
  * (inline units, no catalog reads). A `<Profiler>` counts React commits;
  * `counted` wrappers count real body executions of the page, the layout,
  * the map, the event log and its rows.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import '@/lib/p2p/localBattleHost';
 import 'fake-indexeddb/auto';

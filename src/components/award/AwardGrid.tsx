@@ -3,8 +3,6 @@
  * Grid display of awards for pilot profile view.
  * Reads the pilot's awards from the pilot vault and displays them in a
  * responsive grid.
- *
- * @spec openspec/changes/add-awards-system/specs/awards/spec.md
  */
 import React, { useMemo, useState } from 'react';
 

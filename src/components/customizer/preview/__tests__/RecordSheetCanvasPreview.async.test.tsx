@@ -123,7 +123,6 @@ describe('record sheet preview async rendering and print', () => {
     expect(screen.getByTestId('preview-canvas')).toHaveProperty('width', 222);
   });
 
-  /** @spec openspec/specs/record-sheet-export/spec.md */
   it('explains a failed drawing and retries the same draft without a page reload', async () => {
     const user = userEvent.setup();
     render(<PreviewWithRenderer unitObject={unit('draft')} />);

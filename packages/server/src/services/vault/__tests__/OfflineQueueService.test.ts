@@ -3,8 +3,6 @@
  *
  * Tests for offline message queue management.
  * Handles queuing, retry logic, and expiry management.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import {

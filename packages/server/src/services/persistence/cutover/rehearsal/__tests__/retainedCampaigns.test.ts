@@ -1,7 +1,6 @@
 /**
  * References in auxiliary stores can outlive the campaign and every
  * journal stream. Rehearsal must still identify the missing owner.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import Database from 'better-sqlite3';
 import { readFileSync } from 'node:fs';

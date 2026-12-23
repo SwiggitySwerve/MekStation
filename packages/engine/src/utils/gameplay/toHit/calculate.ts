@@ -6,7 +6,6 @@ import {
   IToHitCalculation,
   IToHitModifierDetail,
 } from '@/types/gameplay';
-/** @spec openspec/specs/to-hit-resolution/spec.md */
 import {
   DEFAULT_HOUSE_RULES,
   type RangedRules,

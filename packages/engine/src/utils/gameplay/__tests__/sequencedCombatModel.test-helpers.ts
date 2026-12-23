@@ -1,6 +1,4 @@
 /**
- * @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
- *
  * Bounded casualty model of version 4 (alternating) turns, explored with
  * the repository's breadth-first checker. The commands module drives the
  * production commands; hits, destroyed units and knocked-out pilots reach

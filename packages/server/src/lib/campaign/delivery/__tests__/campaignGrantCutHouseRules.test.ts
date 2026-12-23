@@ -7,8 +7,6 @@
  * empty-ledger cut (0) carries no rules committed after it. At the head the
  * cut is the whole page, so the late-join snapshot still names the current
  * rules. Snapshot-plus-tail keeps agreeing with the full replay at every cut.
- * @spec openspec/specs/coop-campaign-sync/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
  */
 
 import type {

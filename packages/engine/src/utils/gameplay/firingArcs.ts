@@ -1,8 +1,6 @@
 /**
  * Firing Arc Calculations
  * Determine firing arcs based on unit facing and target position.
- *
- * @spec openspec/changes/add-hex-grid-system/specs/hex-grid-system/spec.md
  */
 
 import {

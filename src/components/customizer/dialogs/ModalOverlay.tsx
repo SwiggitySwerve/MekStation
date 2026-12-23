@@ -1,7 +1,5 @@
 /**
  * Modal Overlay Component
- *
- * @spec openspec/specs/confirmation-dialogs/spec.md
  */
 
 import React, { useEffect, useLayoutEffect, useRef } from 'react';

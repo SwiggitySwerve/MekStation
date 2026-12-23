@@ -11,8 +11,6 @@
  * real module and pins each guard plus the happy-path projection a guest
  * mirrors (`campaignId`, `rosterUnits[id].unitSource` /
  * `.unitRef`, and the exact `forceUnits` membership map).
- *
- * @spec openspec/changes/add-saved-custom-unit-campaign-roster/tasks.md (task 2.1)
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';

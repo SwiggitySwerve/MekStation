@@ -1,8 +1,6 @@
 /**
  * Every recorded event reads as a sentence about a named unit, and an event
  * missing its details still says what happened.
- *
- * @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
  */
 import { formatEvent } from '@/components/gameplay/EventLogDisplay.formatters';
 import { GameEventType, GamePhase, type IGameEvent } from '@/types/gameplay';

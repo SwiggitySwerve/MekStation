@@ -1,6 +1,5 @@
 /**
  * Structure pip rendering utilities
- * @spec openspec/specs/record-sheet-export/spec.md
  */
 
 import { hasBipedPipAsset } from '@/services/assets/bipedPipAssets';

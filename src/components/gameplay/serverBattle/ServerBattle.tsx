@@ -1,7 +1,6 @@
 /**
  * Project a sequenced server battle into the same board as a
  * local skirmish. The caller owns authority, the seat and the visible log.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 import React, { useCallback, useMemo } from 'react';
 

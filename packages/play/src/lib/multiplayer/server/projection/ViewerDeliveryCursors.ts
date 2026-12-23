@@ -20,8 +20,6 @@
  * consume its number, and that is deliberate: the resulting hole is a
  * true signal that something was lost, which is precisely the signal
  * the authority sequence could never give.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/multiplayer-sync/spec.md
  */
 
 import { logger } from '@/utils/logger';

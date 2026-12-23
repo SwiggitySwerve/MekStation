@@ -22,8 +22,6 @@ import { z } from 'zod';
  * clock, or RNG lookup (the contract test pins the import surface).
  *
  * Not wired to production replay until the task-11 composition proof.
- *
- * @spec openspec/changes/add-replay-schema-and-checkpoint-safety/specs/event-store/spec.md
  */
 
 import type { IGameUnit } from '@/types/gameplay';

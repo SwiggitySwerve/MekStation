@@ -1,7 +1,5 @@
 /**
  * Aerospace Category Validation Rules
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 import { IUnitValidationRuleDefinition } from '@/types/validation/UnitValidationInterfaces';

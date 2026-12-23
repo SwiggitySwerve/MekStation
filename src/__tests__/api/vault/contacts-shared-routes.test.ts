@@ -1,7 +1,5 @@
 /**
  * Tests for vault contacts/shared API routes.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

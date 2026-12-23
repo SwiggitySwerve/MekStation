@@ -5,8 +5,6 @@
  *   - Objective Marker Data Model (markerless → destroy)
  *   - Objective Control Detection (sole occupancy / contested / vacated)
  *   - Objective-Based Victory Evaluation (Capture / Defend / Breakthrough)
- *
- * @spec openspec/specs/scenario-objectives/spec.md
  */
 
 import type { IGameState, IUnitGameState } from '@/types/gameplay';
@@ -284,7 +282,6 @@ describe('evaluateObjectiveOutcome — Defend', () => {
     expect(outcome?.objectiveType).toBe(ScenarioObjectiveType.Defend);
   });
 
-  // @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
   it('keeps a defended objective contestable during the final alternating round', () => {
     const last = {
       ...state(

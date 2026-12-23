@@ -6,8 +6,6 @@
  * selector, the MechSprite component, and the armor-pip ring). Grouping
  * them here keeps `GameplayUIInterfaces.ts` from ballooning while still
  * re-exporting through `@/types/gameplay`.
- *
- * @spec openspec/changes/add-mech-silhouette-sprite-set/specs/unit-sprite-system/spec.md
  */
 
 import { WeightClass } from '@/types/enums/WeightClass';

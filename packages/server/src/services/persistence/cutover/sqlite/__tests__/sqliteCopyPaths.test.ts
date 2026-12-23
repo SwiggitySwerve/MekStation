@@ -2,8 +2,7 @@
  * Path validation, standalone database sidecar checks, and single-call work
  * bounds for the offline SQLite copy boundary.
  *
- * @spec packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
- * @spec openspec/specs/campaign-persistence/spec.md
+ * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
 import fs, {
   linkSync,

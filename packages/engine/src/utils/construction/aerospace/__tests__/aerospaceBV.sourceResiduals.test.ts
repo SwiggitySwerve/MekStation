@@ -5,7 +5,6 @@ import { hasBVTargetingComputer } from '@/utils/construction/battleValueWeapons'
 
 import { resolveAerospaceArmorTypeKey } from '../aerospaceBVUnitAdapter';
 
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/battle-value-system/spec.md */
 const cases = [
   {
     name: 'Kublai E',

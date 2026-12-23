@@ -2,7 +2,6 @@
  * The short key for what the board is painting right now. It reads the
  * `data-map-key` marks off the drawn SVG, so a layer that paints nothing is
  * never listed.
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import React, { useId, useLayoutEffect, useState } from 'react';
 

@@ -1,9 +1,5 @@
 /**
  * Unit tests for the in-battle morale-shift rules.
- *
- * @spec openspec/changes/add-combat-morale-and-withdrawal/spec.md
- *   — Requirement: Morale Shift Rules
- * @spec openspec/changes/add-combat-morale-and-withdrawal/tasks.md § 1.4
  */
 
 import { describe, it, expect } from '@jest/globals';

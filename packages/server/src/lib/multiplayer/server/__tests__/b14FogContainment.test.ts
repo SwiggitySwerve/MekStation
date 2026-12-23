@@ -6,8 +6,6 @@
  * baseline, event or replay byte, with the fixed fog-projection-unavailable
  * reason and WS 1008. Membership is verified first; fog-off delivery,
  * including two same-side players plus a non-playing GM, is unchanged.
- *
- * @spec openspec/specs/fog-of-war/spec.md
  */
 
 import { readdirSync, readFileSync } from 'node:fs';
@@ -507,7 +505,7 @@ describe('B14-0 fog containment', () => {
       }
     };
     // Every Jest root (jest.config.js roots), not only src (review F8/R4).
-    for (const root of [...locateAll(repo, 'src'), 'scripts', 'openspec']) {
+    for (const root of [...locateAll(repo, 'src'), 'scripts']) {
       walk(path.join(repo, root), false);
     }
     for (const file of B14_SEAM_ALLOWLIST) {

@@ -22,8 +22,6 @@
  * infrastructure failures propagate as MembershipSourceUnavailableError.
  * Resolver integrity failures propagate as AuthorizedViewerError.
  * Human-facing refusals are HumanActionAuthorizationError.
- *
- * @spec openspec/changes/add-authority-audit-and-privacy-proof/specs/multiplayer-server/spec.md
  */
 
 import {

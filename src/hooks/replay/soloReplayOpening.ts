@@ -7,9 +7,6 @@
  * map records) and folding
  * the visible events from it reproduces the session's final state exactly.
  * Nothing is filled in: anything else is reported as not replayable.
- *
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/replay-library/spec.md
  */
 import type {
   IGameCreatedPayload,

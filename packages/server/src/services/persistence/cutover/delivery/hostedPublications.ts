@@ -9,7 +9,6 @@
  * revision twice. Published and pending rows may interleave (a drain marks
  * only what it sent), and rows a rewind moved aside are history: neither is
  * an issue. Matches with neither outbox nor receipts predate them.
- * @spec openspec/specs/campaign-replication/spec.md
  */
 import type { ISqliteLinkRow } from '../links/sqliteLinkReader';
 import type { IHostedDeliveryCounts } from './deliveryTypes';

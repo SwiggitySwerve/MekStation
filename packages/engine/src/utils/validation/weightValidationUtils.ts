@@ -3,8 +3,6 @@
  *
  * Pure functions for calculating structural weight for validation.
  * Normalizes string inputs for the shared construction calculation.
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 import type { EditorWeightSelections } from '@/utils/construction/editorMechWeight';

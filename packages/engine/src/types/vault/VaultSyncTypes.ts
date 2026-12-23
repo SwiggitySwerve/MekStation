@@ -2,8 +2,6 @@
  * Vault Sync Types
  *
  * Change log, sync state, P2P transport type definitions.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type { ShareableContentType } from './VaultCoreTypes';

@@ -3,8 +3,6 @@
  * Only the campaign start date is fixed, and the seed is the first whose
  * battle wounds the pilot twice. No injected
  * wounds, repair tickets, pilot XP, supplies or purchases.
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/personnel-progression/spec.md
  */
 import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
 import type { ISoloRecoveryQuote } from '@/types/campaign/SoloRecovery';

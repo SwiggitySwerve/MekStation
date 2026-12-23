@@ -9,8 +9,6 @@
  * disagrees with the table fails on its own line. The default state has a
  * fixed cruise of 4, where floor and ceil agree, so that site is pinned at
  * cruise 4 only.
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/vehicle-unit-system/spec.md
  */
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';

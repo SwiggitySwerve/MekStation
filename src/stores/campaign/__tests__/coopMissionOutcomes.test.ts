@@ -1,7 +1,6 @@
 /**
  * The campaign host records a finished hosted mission once, and a launch
  * settles the battles still waiting for a review.
- * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 

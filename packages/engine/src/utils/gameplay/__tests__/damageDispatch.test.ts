@@ -1,10 +1,5 @@
 /**
  * Damage-dispatch tests (unit-type routing).
- *
- * @spec openspec/changes/add-vehicle-combat-behavior/specs/combat-resolution/spec.md
- *   #requirement vehicle-combat-dispatch
- * @spec openspec/changes/add-battlearmor-combat-behavior/specs/combat-resolution/spec.md
- *   #requirement battlearmor-combat-dispatch
  */
 
 import {

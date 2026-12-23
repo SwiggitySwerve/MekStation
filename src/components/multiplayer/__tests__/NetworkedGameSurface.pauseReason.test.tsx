@@ -6,8 +6,6 @@
  * dock - the initiative decision included - with no description, so a
  * screen-reader user met dead buttons and no reason. The lifecycle gate
  * already had a resolvable refusal description; a pause now uses it.
- *
- * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';

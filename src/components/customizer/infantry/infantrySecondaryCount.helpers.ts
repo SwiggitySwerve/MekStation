@@ -1,8 +1,6 @@
 /**
  * Pure editor rules for the infantry secondary weapon pick, its per-squad
  * default count and the Troopers / Squad refusal.
- *
- * @spec openspec/specs/infantry-unit-system/spec.md
  */
 import type { InfantryState } from '@/stores/infantryState';
 import type { IInfantryWeaponEntry } from '@/types/unit/InfantryInterfaces';

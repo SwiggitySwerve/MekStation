@@ -1,7 +1,7 @@
 /**
  * Task 6.10 — Schema-version migration test.
  *
- * Spec contract: combat-analytics/spec.md
+ * Covers:
  *   Requirement: "Schema-Version-Gated Rollups"
  *   Scenario: "Backward compatibility for schemaVersion 1 inputs"
  *   Scenario: "Mixed-schema-version inputs"

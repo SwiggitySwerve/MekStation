@@ -2,8 +2,6 @@
  * VTOLUnitHandler Tests
  *
  * Tests for VTOL BLK parsing, validation, and serialization
- *
- * @see openspec/changes/add-multi-unit-type-support/tasks.md Phase 2.2.8
  */
 
 import { VTOLLocation } from '@/types/construction/UnitLocation';

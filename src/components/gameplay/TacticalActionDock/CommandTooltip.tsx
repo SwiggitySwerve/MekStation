@@ -7,9 +7,6 @@
  * disabled reason MUST surface in a tooltip OR detail pane. This
  * component is the tooltip surface; the dock's per-command button
  * shows it on hover/focus.
- *
- * @spec openspec/changes/add-tactical-action-menu-system/specs/tactical-map-interface/spec.md
- * @see openspec/changes/add-tactical-action-menu-system/tasks.md §2.3
  */
 
 import React from 'react';

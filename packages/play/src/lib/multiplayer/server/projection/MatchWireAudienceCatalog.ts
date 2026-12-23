@@ -14,8 +14,6 @@
  * (`satisfies Record<GameEventType, IPublicAudienceDecision>`).
  * Lobby / Error / Pong / Heartbeat control frames are not events and
  * stay outside this catalog.
- *
- * @spec openspec/changes/add-authority-audit-and-privacy-proof/specs/gm-authority-redaction/spec.md
  */
 
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';

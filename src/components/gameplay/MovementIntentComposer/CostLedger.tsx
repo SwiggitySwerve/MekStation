@@ -11,8 +11,6 @@
  * `overBudgetUnderEveryBudget`, blocks Lock-In (the resolver reads the same
  * signal). All MP values originate from `movement-system` — the ledger performs
  * no cost math beyond summing the rules-derived per-item costs into a total.
- *
- * @spec openspec/specs/tactical-movement-intent/spec.md
  */
 
 import React from 'react';

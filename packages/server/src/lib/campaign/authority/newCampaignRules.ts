@@ -5,8 +5,6 @@
  * `saveCampaign(..., 0)` (historical import), legacy adoption, cutover
  * conversion, replica redemption and explicit solo creation keep their own
  * paths, and an id with any earlier trace is never pinned.
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/campaign-presets/spec.md
  */
 import type Database from 'better-sqlite3';
 

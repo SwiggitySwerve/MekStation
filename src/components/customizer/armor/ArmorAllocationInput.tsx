@@ -7,9 +7,6 @@
  *   - keyboard arrow-key navigation between sibling inputs
  *     (`data-armor-input` cursor — see ArmorDiagramForType.tsx)
  *   - styling so all diagrams look identical
- *
- * @spec openspec/changes/add-per-type-armor-diagrams/specs/armor-diagram/spec.md
- *        Requirement: Shared Armor Pip Primitive
  */
 
 import React, { useCallback, useRef } from 'react';

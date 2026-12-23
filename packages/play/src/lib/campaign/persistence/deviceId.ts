@@ -8,8 +8,6 @@
  *
  * SSR-safe: on the server (no `localStorage`) a stable sentinel is
  * returned so server-side envelope builds never throw.
- *
- * @spec openspec/changes/add-campaign-persistence/design.md (D6, Open Questions)
  */
 
 const DEVICE_ID_STORAGE_KEY = 'mekstation:campaign-device-id';

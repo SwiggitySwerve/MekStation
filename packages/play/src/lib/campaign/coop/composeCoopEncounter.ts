@@ -26,8 +26,6 @@
  * produces an identical composition, preserving the determinism the
  * campaign-combat-loop bridge guarantees.
  *
- * @spec openspec/changes/add-coop-campaign-play/specs/coop-campaign-sync/spec.md
- * @spec openspec/changes/add-coop-campaign-play/design.md (D1, D2)
  * @module lib/campaign/coop/composeCoopEncounter
  */
 

@@ -5,9 +5,6 @@
  * Kept separate from the construction-side `IInfantry` interface (which lives
  * in `packages/engine/src/types/unit/PersonnelInterfaces.ts`) so the construction types stay
  * pure — the combat engine owns this struct.
- *
- * @spec openspec/changes/add-infantry-combat-behavior/specs/infantry-unit-system/spec.md
- * @spec openspec/changes/add-infantry-combat-behavior/specs/combat-resolution/spec.md
  */
 
 import type { IInfantry } from '../../../types/unit/PersonnelInterfaces';

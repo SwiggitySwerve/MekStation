@@ -1,4 +1,3 @@
-/** @spec openspec/changes/complete-designer-journey/specs/unit-services/spec.md */
 import {
   act,
   fireEvent,

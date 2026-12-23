@@ -9,8 +9,6 @@
  * so unrelated campaign-store writes don't trigger re-renders. The damage
  * figure itself is diffed against the unit's `IUnitMaxState` companion on
  * `campaign.unitMaxStates[unitId]`.
- *
- * @spec openspec/specs/campaign-unit-combat-state/spec.md
  */
 import React, { useMemo } from 'react';
 import { useStore } from 'zustand';
@@ -213,7 +211,7 @@ function computeDamageBarData(
  * re-rendering when only unrelated campaign-store fields change (day
  * advance, pending outcomes queue, finance transactions, etc.).
  *
- * Per design.md decision "Selector memoization for damage bar".
+ * Memoized selector for the damage bar.
  */
 function useDamageBarData(unitId: string): IDamageBarData {
   const storeApi = useCampaignStore();

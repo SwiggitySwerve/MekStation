@@ -45,9 +45,6 @@
  * `loadCampaignPack` at LOAD time and hard-asserted by the pack's own
  * parity spec — this is where "front-door, fail-loud, parity-proven"
  * actually gets proven for the standalone pilot, not at mint time.
- *
- * @spec openspec/changes/add-scenario-packs/specs/scenario-packs/spec.md
- * @spec openspec/changes/add-scenario-packs/design.md (D7, D11, R10)
  */
 
 import { expect, test, type Page } from '@playwright/test';

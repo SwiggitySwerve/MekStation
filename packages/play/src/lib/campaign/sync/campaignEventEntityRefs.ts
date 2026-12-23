@@ -15,8 +15,6 @@
  * are reserved here and MUST be stamped by whichever future event type
  * first carries them (recorded in the task receipt — no events are
  * invented for them now).
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/specs/coop-campaign-sync/spec.md
  */
 
 import type { IEntityEventRef } from '@/lib/events/journal/EventJournalContract';

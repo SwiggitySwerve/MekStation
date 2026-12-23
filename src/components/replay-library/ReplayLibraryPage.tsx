@@ -4,8 +4,6 @@
  * On mount, fetches `/api/replay-library` and renders the manifest
  * entries as a card grid. Each row shows shared fields (id, createdAt,
  * turns, winner, bvTotal) plus source-specific metadata.
- *
- * @spec openspec/specs/replay-library/spec.md
  */
 
 import dynamic from 'next/dynamic';

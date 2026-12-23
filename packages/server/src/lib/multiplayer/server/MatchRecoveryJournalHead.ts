@@ -4,8 +4,8 @@
  *
  * Before this seam `recoverActiveMatches` had two paths — a rewound
  * stream (`tryFoldActivatedRewindBranch`) and everything else, rebuilt
- * from `mp_match_events` with no journal read at all. design.md's S4
- * says that second path must stop being "the legacy event table alone",
+ * from `mp_match_events` with no journal read at all. That
+ * second path must stop being "the legacy event table alone",
  * and this module is the consult that ends it.
  *
  * WHAT THE JOURNAL DECIDES HERE. Whether the stream is journal-started
@@ -40,8 +40,6 @@
  * quarantined: a mirror that fell behind is a desynchronized copy, not
  * authority data that is wrong, and `quarantineAuthorityCorruption`
  * draws that same line.
- *
- * @spec openspec/changes/adopt-combat-journal-cutover-and-gm-rewind/design.md (S4)
  */
 
 import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';

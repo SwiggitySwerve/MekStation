@@ -5,8 +5,6 @@
  * ergonomic visibility rule. Every command commits a GM intervention preview
  * intent; the intervention service still owns authority, redaction, and
  * approval.
- *
- * @spec openspec/changes/wave-05-gm-combat-intervention-controls/specs/gm-tactical-command-surface/spec.md
  */
 
 import type { CommandAvailability, ITacticalCommand } from '@/types/gameplay';

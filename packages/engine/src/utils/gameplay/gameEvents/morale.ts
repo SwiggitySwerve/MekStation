@@ -4,8 +4,6 @@
  * Factory functions for the three event types added by
  * `add-combat-morale-and-withdrawal`: `MoraleShifted`,
  * `WithdrawalDeclared`, and `ForcedWithdrawalTriggered`.
- *
- * @spec openspec/changes/add-combat-morale-and-withdrawal/design.md D8
  */
 
 import {

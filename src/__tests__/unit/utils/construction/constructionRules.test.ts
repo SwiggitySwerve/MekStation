@@ -1,7 +1,5 @@
 /**
  * Tests for Construction Rules Core
- *
- * @spec openspec/specs/construction-rules-core/spec.md
  */
 
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';

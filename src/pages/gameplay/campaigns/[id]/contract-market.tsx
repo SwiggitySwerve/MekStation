@@ -4,8 +4,6 @@
  * Lists the current contract-market offers with accept / decline actions.
  * The page seeds an initial market from the existing AtB contract engine when
  * a campaign has no market state yet.
- *
- * @spec openspec/changes/add-campaign-command-ui/specs/campaign-command-ui/spec.md
  */
 
 import React, { useEffect, useState } from 'react';

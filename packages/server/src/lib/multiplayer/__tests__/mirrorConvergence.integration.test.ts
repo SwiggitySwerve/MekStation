@@ -14,8 +14,6 @@
  * asserted on the player streams themselves: same event ids, in the
  * same order, with no authority sequence on the wire. Player-mirror
  * hydration off delivery numbering is a follow-up outside this slice.
- *
- * @spec openspec/changes/complete-multiplayer-game-surface/specs/multiplayer-game-surface/spec.md
  */
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';

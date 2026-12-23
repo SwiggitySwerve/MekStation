@@ -10,7 +10,6 @@ import {
 import { calculateVehicleDefensiveBV } from '../vehicleBV';
 import { baseInput } from './vehicleBV.test.helpers';
 
-/** @spec establish-all-unit-data-parity/battle-value-system */
 describe('Pinned vehicle armor BV', () => {
   // mm-data 50f7efef: original locations and armor types, including installed turret.
   it.each([

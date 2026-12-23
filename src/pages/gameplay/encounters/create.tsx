@@ -2,8 +2,6 @@ import { useRouter } from 'next/router';
 /**
  * Create Encounter Page
  * Wizard for setting up a new encounter configuration.
- *
- * @spec openspec/specs/encounter-system/spec.md
  */
 import { useState, useCallback } from 'react';
 

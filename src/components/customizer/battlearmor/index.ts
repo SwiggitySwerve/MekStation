@@ -2,8 +2,6 @@
  * Battle Armor Customizer Components
  *
  * Exports all Battle Armor customizer components.
- *
- * @spec openspec/changes/add-multi-unit-type-support/tasks.md Phase 5.1
  */
 
 // Main customizer

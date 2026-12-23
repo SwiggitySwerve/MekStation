@@ -2,8 +2,6 @@
  * Folder Manager Type Definitions
  *
  * All type interfaces for folder management components.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type {

@@ -6,8 +6,6 @@
  * and that a pre-CP2b campaign with no `loans` field deserializes cleanly
  * (the migration plan: `loans` is a new optional field, absent on
  * existing campaigns).
- *
- * @spec openspec/changes/add-campaign-command-ui/specs/campaign-command-ui/spec.md
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';

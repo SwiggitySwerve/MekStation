@@ -1,7 +1,6 @@
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import nativeSources from '@/services/units/handlers/__tests__/fixtures/source-load-legality.json';
 import { ProtoMechUnitHandler } from '@/services/units/handlers/ProtoMechUnitHandler';
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/protomech-unit-system/spec.md */
 import { ProtoMechLocation as L } from '@/types/construction/UnitLocation';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 

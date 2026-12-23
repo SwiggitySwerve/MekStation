@@ -3,9 +3,6 @@
  *
  * Integrates URL routing with the unit customizer.
  * Handles navigation between units and tabs via URL.
- *
- * @spec openspec/specs/customizer-tabs/spec.md
- * @spec openspec/specs/unit-store-architecture/spec.md
  */
 
 import { useRouter as useNextRouter } from 'next/router';

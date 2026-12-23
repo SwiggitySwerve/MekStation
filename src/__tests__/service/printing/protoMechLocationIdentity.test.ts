@@ -1,4 +1,3 @@
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/customizer-tabs/spec.md */
 import fs from 'fs';
 import path from 'path';
 

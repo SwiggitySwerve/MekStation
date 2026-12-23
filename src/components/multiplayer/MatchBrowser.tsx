@@ -13,8 +13,6 @@ import React, { useCallback, useEffect, useState } from 'react';
  * The list is a snapshot at fetch time (design D7): it refreshes on an
  * interval and on an explicit user refresh, so a lobby that fills up or
  * launches drops off the list.
- *
- * @spec openspec/changes/add-matchmaking-and-spectator/specs/multiplayer-matchmaking/spec.md
  */
 
 import type { IJoinableLobby } from '@/lib/multiplayer/server/joinableLobbies';

@@ -8,8 +8,6 @@
  *
  * Future `add-battlearmor-construction` work should evolve this component
  * directly; the alias approach avoids a breaking rename of the existing tab.
- *
- * @spec openspec/specs/multi-unit-tabs/spec.md
  */
 
 export { BattleArmorStructureTab as BattleArmorChassisTab } from './BattleArmorStructureTab';

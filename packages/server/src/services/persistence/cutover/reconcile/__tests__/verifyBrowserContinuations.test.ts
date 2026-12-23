@@ -43,8 +43,7 @@ import {
  * the on-disk catalog; the snapshot is written by the live match-log owner
  * into a fake-indexeddb factory and captured by the browser rehearsal.
  *
- * @spec packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
- * @spec openspec/specs/campaign-persistence/spec.md
+ * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
 import { memoryStorage } from '@/services/persistence/cutover/browser/__tests__/memoryStorage';
 import {

@@ -1,6 +1,5 @@
 /** A short explanation of the paused frame. Keep results behind the same
  * clock boundary as the board.
- * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
  */
 import type { IDemoSheetControls } from './DemoSheet';
 import type { IDemoClock, IDemoStep } from './types';

@@ -181,7 +181,6 @@ export function deriveTacticalLifecyclePosture(
  * Reads actor-visible declaration/reveal facts from the mirror. A player's
  * own move can lock before phase close in a sequenced game. That commits
  * the unit's move without claiming that the whole phase has finalized.
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
  */
 export function deriveTacticalWireFacts(
   events: readonly ITacticalLifecycleWireEvent[],

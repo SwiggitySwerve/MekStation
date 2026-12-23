@@ -5,7 +5,6 @@
  * baseline law withholds that snapshot from a player once anything before it
  * was withheld, so these rows pin that the validated rules still reach the
  * player's state while the snapshot's other material does not.
- * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 
 import type {

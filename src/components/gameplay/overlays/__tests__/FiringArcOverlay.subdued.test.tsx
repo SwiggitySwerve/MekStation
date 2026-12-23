@@ -2,8 +2,6 @@
  * Subdued firing arcs: while a movement range owns the cell colours, the arc
  * overlay keeps a few directional shapes per arc and drops its fills and
  * text badges, so movement-cost chips stay readable.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import '@testing-library/jest-dom';

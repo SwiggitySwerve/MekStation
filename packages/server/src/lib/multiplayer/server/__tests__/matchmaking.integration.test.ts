@@ -9,8 +9,6 @@
  * These exercise the durable store query, the lobby launch path, and
  * the spectator broadcast path end-to-end against the production
  * `ServerMatchHost` wiring.
- *
- * @spec openspec/changes/add-matchmaking-and-spectator/specs/multiplayer-matchmaking/spec.md
  */
 
 import type {

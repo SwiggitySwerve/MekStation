@@ -1,8 +1,6 @@
 /**
  * Base Event Interfaces
  * Core type definitions for the unified event store system.
- *
- * @spec openspec/changes/add-unified-event-store/specs/event-store/spec.md
  */
 
 // =============================================================================

@@ -1,7 +1,5 @@
 /**
  * Zustand mirror for the Yjs-backed networked 1v1 lobby.
- *
- * @spec openspec/changes/add-game-session-invite-and-lobby-1v1/specs/multiplayer-sync/spec.md
  */
 
 import { create } from 'zustand';

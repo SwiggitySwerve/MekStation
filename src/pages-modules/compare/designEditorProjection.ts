@@ -7,9 +7,6 @@
  *
  * Needs the equipment catalog ready (`EquipmentRegistry`); the comparison
  * loader readies it first. Browser-safe.
- *
- * @spec openspec/specs/unit-comparison/spec.md
- * @spec openspec/changes/complete-designer-journey/specs/unit-comparison/spec.md
  */
 import type { IRawSerializedUnit } from '@/services/units/unitLoaderService/types';
 

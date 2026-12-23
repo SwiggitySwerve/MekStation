@@ -1,8 +1,5 @@
 /**
  * VTOL combat helpers tests.
- *
- * @spec openspec/changes/add-vehicle-combat-behavior/specs/combat-resolution/spec.md
- *   #requirement vehicle-hit-location-tables (VTOL rotor)
  */
 
 import {

@@ -2,8 +2,6 @@
  * Equipment Row Component
  *
  * Table row for equipment in the browser.
- *
- * @spec openspec/specs/equipment-browser/spec.md
  */
 
 import React, { memo, useMemo } from 'react';

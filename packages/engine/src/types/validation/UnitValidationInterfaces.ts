@@ -4,8 +4,6 @@
  * Defines the hierarchical validation framework for all MekStation unit types.
  * Provides universal validation rules applicable to every unit, category-specific
  * rules for related unit groups, and unit-type-specific rules.
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 import type { TechBaseMode } from '../construction/TechBaseConfiguration';

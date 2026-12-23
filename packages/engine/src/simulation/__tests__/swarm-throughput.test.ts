@@ -10,7 +10,6 @@
  * to keep each individual run fast while exercising the sequential-loop path
  * that the swarm CLI runner uses.
  *
- * @spec openspec/changes/add-encounter-swarm-harness/specs/quick-session/spec.md
  * @design D10 — sequential execution (no worker_threads)
  */
 

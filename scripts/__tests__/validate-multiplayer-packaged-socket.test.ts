@@ -118,14 +118,7 @@ describe('packaged listener', () => {
   it('keeps the container opt-in out of everything but the Dockerfile', () => {
     const FLAG = 'MEKSTATION_CONTAINER_LISTEN';
     const offenders: string[] = [];
-    const skip = new Set([
-      'node_modules',
-      '.next',
-      'out',
-      '.git',
-      'public',
-      'openspec',
-    ]);
+    const skip = new Set(['node_modules', '.next', 'out', '.git', 'public']);
     const visit = (dir: string) => {
       for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
         if (skip.has(entry.name)) continue;

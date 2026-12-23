@@ -1,5 +1,4 @@
 /** Interpret a recorded winner without deciding combat, contract terms or rewards.
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import { GameSide } from './GameSessionCoreTypes';
 

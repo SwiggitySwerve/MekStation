@@ -1,5 +1,4 @@
 /**
- * @spec openspec/changes/verify-shared-unit-calculations/specs/battle-value-system/spec.md
  * MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587
  * BVCalculator.java:651-687,889-895,1128-1137, MekBVCalculator.java:273-295,571-579,
  * Compute.java:3124-3145 and HeatTrackingBVCalculator.java:108-147.

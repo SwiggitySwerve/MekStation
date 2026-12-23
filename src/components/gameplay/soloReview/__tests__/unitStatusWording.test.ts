@@ -1,7 +1,6 @@
 /**
  * One status ladder for a unit's recorded end state, worded and toned the
  * way the victory screen's unit table already shows it.
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import type { IUnitGameState } from '@/types/gameplay';
 

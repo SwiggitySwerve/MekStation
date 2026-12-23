@@ -2,8 +2,6 @@
  * AwardSummary Component
  * Post-game summary displaying awards earned during a session.
  * Shows newly earned awards, progress toward next awards, and stats.
- *
- * @spec openspec/changes/add-awards-system/specs/awards/spec.md
  */
 import React, { useMemo, useState } from 'react';
 

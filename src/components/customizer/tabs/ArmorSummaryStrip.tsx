@@ -5,8 +5,6 @@
  * plain-words line explaining why the allocated total can sit below the
  * chassis maximum. The armor type, its points per ton and its slots live once,
  * in the inspector's Armor Type field.
- *
- * @spec openspec/specs/customizer-tabs/spec.md
  */
 
 import React from 'react';

@@ -1,4 +1,3 @@
-/** @spec openspec/specs/unit-entity-model/spec.md */
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { AssignedDesignResult } from '@/types/campaign/AssignedDesign';
 

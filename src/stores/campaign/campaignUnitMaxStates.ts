@@ -17,8 +17,6 @@
  * assigned design copy (task 1.2.2), so library and catalog changes cannot
  * move its limits. The creation wizard resolves before that row exists and
  * keeps the exact-version path.
- *
- * @spec openspec/specs/campaign-unit-combat-state/spec.md
  */
 
 import type { IMaxStateRosterUnit } from '@/lib/campaign/maxState/unitMaxStateResolver';

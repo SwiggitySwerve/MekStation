@@ -15,8 +15,6 @@
  *   - Purple: Gyro
  *   - Blue: Actuator
  *   - Slate-400: Cockpit/Life support/Sensors
- *
- * @spec openspec/specs/color-system/spec.md
  */
 
 import { EquipmentCategory } from '@/types/equipment';

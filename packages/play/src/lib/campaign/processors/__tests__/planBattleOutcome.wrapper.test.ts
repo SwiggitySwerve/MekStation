@@ -3,7 +3,6 @@
  * every representative scenario its campaign, summary and events equal the
  * plan's, the roster store holds the plan's patches, the vault holds the
  * plan's records, and each planned effect is performed once.
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';

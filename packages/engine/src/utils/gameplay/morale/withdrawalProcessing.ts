@@ -18,8 +18,6 @@
  * next `IGameSession`. They reuse the existing `appendEvent` +
  * `RetreatAI.hasReachedEdge` machinery — no parallel retreat code path
  * (design D6).
- *
- * @spec openspec/changes/add-combat-morale-and-withdrawal/spec.md
  */
 
 import { hasReachedEdge } from '@/simulation/ai/RetreatAI';

@@ -2,9 +2,6 @@
  * An illegal physical attack can emit a resolution diagnostic without a
  * declaration. A refusal leaves the activation and dice intact so automation
  * can submit one legal Pass through the same decision path.
- * @spec openspec/specs/game-engine-orchestration/spec.md
- * @spec openspec/specs/game-session-management/spec.md
- * @spec openspec/specs/physical-attack-system/spec.md
  */
 
 import {

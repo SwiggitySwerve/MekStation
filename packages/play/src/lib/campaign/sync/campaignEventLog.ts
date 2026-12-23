@@ -17,9 +17,6 @@
  * the gap-free read both live in the underlying store. The facade adds
  * the host-facing ergonomics (sequence assignment, replay) so the host
  * never re-implements them.
- *
- * @spec openspec/changes/add-shared-campaign-state/specs/coop-campaign-sync/spec.md
- * @spec openspec/changes/add-shared-campaign-state/tasks.md (tasks 2.1-2.3)
  */
 
 import type { AuthorityRecoveryPort } from '@/lib/events/checkpoints/AuthorityRecovery';

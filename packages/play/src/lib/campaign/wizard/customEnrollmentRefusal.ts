@@ -7,8 +7,6 @@ import { isSavedDesignVersion } from '@/types/unit/UnitDefinition';
  * design that cannot prove that revision is refused instead of enrolling
  * as version 1. Canonical and source-less enrollments keep their existing
  * pinning; stored roster records are read elsewhere and are unaffected.
- *
- * @spec openspec/changes/preserve-design-and-campaign-unit-identity/specs/unit-entity-model/spec.md
  */
 export function customEnrollmentRefusal(unit: {
   readonly name: string;

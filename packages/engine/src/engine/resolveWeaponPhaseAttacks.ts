@@ -1,4 +1,3 @@
-/** @spec openspec/specs/game-engine-orchestration/spec.md */
 import type { IGameSession, IHexGrid } from '@/types/gameplay';
 import type { DiceRoller } from '@/utils/gameplay/diceTypes';
 import type { WeaponRostersByUnit } from '@/utils/gameplay/gameSessionAttackResolution';

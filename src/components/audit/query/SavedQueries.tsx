@@ -1,8 +1,6 @@
 /**
  * SavedQueries Component
  * List and management of saved query presets with localStorage persistence.
- *
- * @spec openspec/changes/add-audit-timeline/specs/audit-timeline/spec.md
  */
 
 import React, { useState, useCallback, useEffect, useMemo } from 'react';

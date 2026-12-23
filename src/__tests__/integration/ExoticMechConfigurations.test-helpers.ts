@@ -6,8 +6,6 @@
  * - Configuration validation
  * - Armor diagram data handling
  * - Mode switching for transformable units
- *
- * @spec openspec/specs/mech-configuration-system/spec.md
  */
 
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';

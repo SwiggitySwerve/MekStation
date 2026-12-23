@@ -3,8 +3,8 @@
  * `swarmAggregation.internals.ts` to keep that file under the 400-line
  * max-lines lint cap. Pure function with no state.
  *
- * Spec contract:
- *   `combat-analytics/spec.md` — "Per-Chassis Aggregation Surfaces
+ * Covers:
+ *   "Per-Chassis Aggregation Surfaces
  *   Combat Fidelity Metrics"
  *
  * Counters returned here flow into the chassisMatrix per-cell averages

@@ -2,8 +2,6 @@
  * Color Legend Component
  *
  * Collapsible color reference panel explaining the color system.
- *
- * @spec openspec/specs/color-system/spec.md
  */
 
 import React, { useId, useState } from 'react';

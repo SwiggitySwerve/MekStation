@@ -2,8 +2,6 @@
  * Battle Armor vibro-claw attack tests — MegaMek cluster model
  * (`missilesHit(shootingStrength) × vibroClaws`, applied in claw-sized
  * clusters), per `wire-vibroclaw-attack-dispatch`.
- *
- * @spec openspec/specs/battle-armor-combat/spec.md (Requirement: Vibroclaw Attack)
  */
 
 import { createBattleArmorCombatState, killTrooper } from '../state';

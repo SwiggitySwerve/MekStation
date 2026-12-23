@@ -8,8 +8,6 @@
  * `useCampaignStore.campaign.unitCombatStates` by `RosterStateCards.tsx`
  * via a `useShallow` selector — this list-level component only renders
  * identity + readiness.
- *
- * @spec openspec/specs/campaign-unit-combat-state/spec.md
  */
 import React, { useState } from 'react';
 import { useStore } from 'zustand';

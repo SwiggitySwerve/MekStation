@@ -10,8 +10,6 @@
  *   - IGroundUnit (mechs, vehicles)
  *   - IAerospaceUnit (fighters, capital ships)
  *   - ISquadUnit (battle armor, infantry)
- *
- * @see openspec/changes/add-multi-unit-type-support/tasks.md Phase 1.1
  */
 
 import type { IUnitTechnologyIdentity } from '../../utils/construction/unitTechnology';
@@ -261,9 +259,6 @@ export interface IAerospaceUnit extends IBaseUnit {
    *
    * Type imported via `type`-only import avoids a runtime cycle with the
    * aerospace BV calculator, which imports types from this module.
-   *
-   * @spec openspec/changes/add-aerospace-battle-value/specs/aerospace-unit-system/spec.md
-   *       — Requirement: Aerospace BV Breakdown on Unit State
    */
   readonly bvBreakdown?: IAerospaceBVBreakdown;
 }

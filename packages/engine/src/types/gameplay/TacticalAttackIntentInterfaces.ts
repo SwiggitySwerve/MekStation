@@ -8,8 +8,6 @@
  * `assignments` + `composedTwist` + live unit state, mirroring the
  * movement-intent slice's single-source-of-truth rule
  * (`tactical-movement-intent-composer` design D5 precedent).
- *
- * @spec openspec/changes/attack-phase-intent-composer/specs/tactical-attack-intent/spec.md
  */
 
 import type { Facing } from './HexGridInterfaces';

@@ -1,4 +1,3 @@
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/protomech-unit-system/spec.md */
 import { createHash } from 'node:crypto';
 
 import { BlkParserService } from '@/services/conversion/BlkParserService';

@@ -4,13 +4,12 @@
  * Per `add-campaign-combat-loop` D5: `projectCampaignInventory` is a
  * pure function that reads the campaign's repair tickets, salvage
  * allocations, and roster pilot injury state and assembles the frozen
- * `ICampaignInventory` (design.md D4) the bay UI (CP2a) renders.
+ * `ICampaignInventory` the bay UI (CP2a) renders.
  *
  * The projection is derived and recomputed each day — it is never an
  * independently-mutated store. A campaign with no battles fought
  * produces an empty inventory with a zeroed summary.
  *
- * @spec openspec/changes/add-campaign-combat-loop/specs/campaign-combat-loop/spec.md
  * @module lib/campaign/inventory/projectCampaignInventory
  */
 
@@ -94,7 +93,7 @@ function mapSalvageDisposition(
  *
  * Only the mercenary award's candidates land in the bay — the bay
  * tracks what the player's unit recovered. The summary's
- * `salvageValueTotal` is the mercenary-share total (design.md D4).
+ * `salvageValueTotal` is the mercenary-share total.
  */
 function projectSalvageBay(
   campaign: ICampaign,

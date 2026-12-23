@@ -14,8 +14,6 @@
  *     mean / median / p90 overlays from the percentile stats.
  *   - sim.tsx route mounts and renders without crashing for an
  *     encounter with both forces configured.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import '@testing-library/jest-dom';

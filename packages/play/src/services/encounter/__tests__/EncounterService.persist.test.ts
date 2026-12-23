@@ -22,8 +22,6 @@ import {
  *   4. winner derivation: player / opponent / draw / null
  *   5. Missing encounterMeta falls back to empty strings + null template
  *   6. Network errors surface as `{ ok: false, error }` (helper never throws)
- *
- * @spec openspec/changes/link-encounters-to-replays/specs/game-session-management/spec.md
  */
 import {
   GamePhase,

@@ -3,8 +3,6 @@
  *
  * Detects equipment that must be unallocated when system configuration
  * changes require slots currently occupied by equipment.
- *
- * @spec openspec/specs/critical-slot-allocation/spec.md
  */
 
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';

@@ -30,8 +30,6 @@
  * to agree with itself later; `verifyArtifactManifest` recomputes both from
  * the rows, so a header written against rows it does not cover is caught
  * rather than believed.
- *
- * @spec openspec/changes/add-authoritative-history-branches/specs/event-store/spec.md
  */
 
 import type Database from 'better-sqlite3';

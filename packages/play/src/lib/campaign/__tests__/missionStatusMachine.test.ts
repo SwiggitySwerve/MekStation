@@ -1,4 +1,3 @@
-/** @spec openspec/specs/mission-contracts/spec.md */
 import { createCampaign } from '@/types/campaign/Campaign';
 import { ALL_MISSION_STATUSES, MissionStatus } from '@/types/campaign/enums';
 import { createContract } from '@/types/campaign/Mission';

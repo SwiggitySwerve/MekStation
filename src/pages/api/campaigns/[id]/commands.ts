@@ -31,8 +31,6 @@
  * this route refuses every caller on one - which is correct here and is
  * the single-player boundary recorded as finding #29, not a gap to
  * paper over with a weaker gate.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D4, D10)
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

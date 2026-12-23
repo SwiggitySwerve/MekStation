@@ -2,7 +2,6 @@
  * Keyboard focus after choosing a settled volley shot in the Units panel: the
  * chosen button leaves the DOM when its review opens, so focus must move to
  * the narrated current action instead of falling back to the document body.
- * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
  */
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen, within } from '@testing-library/react';

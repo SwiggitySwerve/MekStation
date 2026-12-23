@@ -3,8 +3,6 @@
  * ProtoMekUtil.isProtoMekEquipment(eq, proto) (ProtoMekUtil.java:46-67), the
  * two-argument form UnitUtil.isEntityEquipment uses for the Equipment tab
  * (AbstractEquipmentDatabaseView.java:615, UnitUtil.java:1295).
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/protomech-unit-system/spec.md
  */
 
 import { EquipmentCategory } from '@/types/equipment';

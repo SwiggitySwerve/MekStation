@@ -10,8 +10,6 @@
  *
  * A route with a bend consumes more of the route allowance than the
  * engine charges for the landing. The player needs both figures.
- *
- * @spec openspec/specs/tactical-movement-intent/spec.md
  */
 
 import { describe, expect, it } from '@jest/globals';

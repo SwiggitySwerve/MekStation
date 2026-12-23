@@ -6,8 +6,6 @@
  * armour, structure, heat, ammo, posture, the live hex or its terrain. The
  * panels say plainly that the contact is out of sight. Own units, visible
  * enemies and fog-off matches keep their full panels.
- * @spec openspec/specs/fog-of-war/spec.md
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 import '@testing-library/jest-dom';
 import {

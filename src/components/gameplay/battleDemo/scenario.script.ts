@@ -1,7 +1,6 @@
 /**
  * Shared authoring contract for the guided battle. Scripts supply unit actions
  * and known rolls. The ledger validates them and records each resulting frame.
- * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
  */
 import {
   GameSide,

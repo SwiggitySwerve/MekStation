@@ -1,5 +1,4 @@
 /**
- * @spec openspec/specs/to-hit-resolution/spec.md
  * F3 regression suite: cover eligibility and weaponCategory projection parity
  * between UI projections (`unitStateToToken`, `useGameplayStore` weapon
  * projection, `deriveTargetCoverState`, `deriveCombatRangeHexes`) and

@@ -6,8 +6,6 @@
  * - Unlock identity with correct/incorrect password
  * - Sign messages with identity
  * - Verify signatures
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type { IStoredIdentity, IVaultIdentity } from '@/types/vault';

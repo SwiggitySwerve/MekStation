@@ -4,8 +4,6 @@ import { createContext, useContext } from 'react';
  *
  * Creates isolated Zustand stores for individual Infantry platoons.
  * Each platoon has its own store instance with independent persistence.
- *
- * @spec openspec/changes/add-multi-unit-type-support/tasks.md Phase 5.2
  */
 import { create, StoreApi, useStore } from 'zustand';
 import { persist } from 'zustand/middleware';
@@ -55,9 +53,7 @@ export function createInfantryStore(
 ): StoreApi<InfantryStore> {
   // Compute the initial bvBreakdown so consumers have a value before the
   // first BV-affecting action fires. A breakdown carried in (an import, a
-  // draft) is recomputed, never trusted. See @spec
-  // .../infantry-unit-system/spec.md — "unit.bvBreakdown SHALL contain
-  // perTrooper, motiveMultiplier, ...".
+  // draft) is recomputed, never trusted.
   const normalizedInitialState = normalizeInfantryState(initialState);
   const seededState: InfantryState = {
     ...normalizedInitialState,

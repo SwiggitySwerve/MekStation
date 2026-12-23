@@ -12,7 +12,6 @@
  * (no market generated, no transactions, no loans) renders an empty state
  * rather than crashing (design D7).
  *
- * @spec openspec/changes/add-campaign-command-ui/specs/campaign-command-ui/spec.md
  * @module stores/campaign/campaignCommandSelectors
  */
 

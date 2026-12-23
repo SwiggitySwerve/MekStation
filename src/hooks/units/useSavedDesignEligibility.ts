@@ -5,8 +5,6 @@
  * decided here. Each change of design, saved version or retry starts a new
  * uncached request and aborts the previous one, so a late answer for an
  * earlier design or version is never shown.
- *
- * @spec openspec/changes/enable-saved-custom-unit-combat/specs/custom-unit-combat/spec.md
  */
 import { useCallback, useEffect, useState } from 'react';
 

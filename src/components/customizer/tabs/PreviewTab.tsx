@@ -1,8 +1,5 @@
 /**
  * Live BattleMech record-sheet preview and export actions.
- *
- * @spec openspec/specs/record-sheet-export/spec.md
- * @spec openspec/specs/customizer-tabs/spec.md
  */
 
 import React, { useMemo, useState } from 'react';

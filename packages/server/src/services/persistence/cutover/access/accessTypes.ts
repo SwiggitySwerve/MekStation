@@ -3,8 +3,7 @@
  * a fixed code, the store and table, and a sha256 of the row key, never a
  * row value, id, key, credential or timestamp.
  *
- * @spec docs/CAMPAIGN-HOUSE-RULES.md (Phase 5)
- * @spec openspec/specs/campaign-authority/spec.md
+ * @see docs/CAMPAIGN-HOUSE-RULES.md (Phase 5)
  */
 import type Database from 'better-sqlite3';
 

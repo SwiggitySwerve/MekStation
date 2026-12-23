@@ -3,8 +3,6 @@
  *
  * Shows toast notifications when new critical/error validation issues appear.
  * Provides action buttons to navigate to the relevant tab.
- *
- * @spec openspec/specs/validation-patterns/spec.md
  */
 
 import { useEffect, useRef } from 'react';

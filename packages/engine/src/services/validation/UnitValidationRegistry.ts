@@ -3,8 +3,6 @@
  *
  * Hierarchical registry for unit validation rules. Manages universal rules,
  * category rules, and unit-type-specific rules with inheritance support.
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 import { UnitType } from '../../types/unit/BattleMechInterfaces';

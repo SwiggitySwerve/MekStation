@@ -170,7 +170,6 @@ function restoreVehicleDraft(sample: DraftCase, rawDraft = sample.rawDraft) {
 const saveState = (state: VehicleState) =>
   getEditorSaveState({ store: 'vehicle', state });
 
-/** @spec openspec/specs/vehicle-unit-system/spec.md */
 it.each([undefined, false, true])(
   'keeps hasNoControlSystems=%s distinct on duplicate and draft restoration',
   (hasNoControlSystems) => {
@@ -201,7 +200,6 @@ it.each([undefined, false, true])(
   },
 );
 
-/** @spec openspec/specs/vehicle-unit-system/spec.md */
 it('restores a rail draft with a stale hull flag without inventing an edit or losing a real one', () => {
   const vehicle = mapToVehicleState(
     JSON.parse(

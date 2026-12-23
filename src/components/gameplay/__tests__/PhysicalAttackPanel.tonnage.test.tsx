@@ -8,9 +8,6 @@
  *
  * The panel is rendered without an `attackerTonnage` prop, as
  * `GameSessionPage` mounts it through `CombatPlanningPanel`.
- *
- * @spec openspec/specs/physical-attack-system/spec.md
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen, within } from '@testing-library/react';

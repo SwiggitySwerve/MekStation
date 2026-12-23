@@ -2,8 +2,6 @@
  * Browser launch entry: a campaign-linked pre-battle launch binds each
  * roster-linked slot to its assigned revision through the real session
  * builder and adapter, and the launched session recovers that revision.
- *
- * @spec openspec/changes/preserve-design-and-campaign-unit-identity/specs/unit-entity-model/spec.md
  */
 
 import type { NextRouter } from 'next/router';

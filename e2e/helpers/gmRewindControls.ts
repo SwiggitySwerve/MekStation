@@ -2,9 +2,6 @@
  * Reach the host GM's rewind control on the networked surface.
  *
  * Open Match details from the shared battle menu before looking for host controls.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/tasks.md
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 
 import { expect, type Locator, type Page } from '@playwright/test';

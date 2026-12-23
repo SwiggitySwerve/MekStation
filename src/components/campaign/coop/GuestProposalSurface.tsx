@@ -19,9 +19,6 @@
  * The surface is presentational — the proposal lifecycle is owned by
  * the `useGuestProposals` hook the caller supplies. It introduces no
  * transport (design D7).
- *
- * @spec openspec/changes/add-coop-campaign-play/specs/coop-campaign-sync/spec.md
- * @spec openspec/changes/add-coop-campaign-play/design.md (D4, D7)
  */
 
 import React from 'react';

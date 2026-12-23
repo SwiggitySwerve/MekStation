@@ -1,7 +1,6 @@
 /**
  * Only the database already created by the current Playwright dev server.
  * A refusal never creates a file or falls back to an application database.
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import { realpathSync, statSync } from 'node:fs';
 import { join } from 'node:path';

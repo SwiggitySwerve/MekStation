@@ -14,7 +14,6 @@ const documents = [
 ];
 
 describe('multiplayer availability owner and documentation contract', () => {
-  // @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
   it('warns about hosted match completion without denying target selection', () => {
     expect(modeAvailability.hosted.sentence).not.toMatch(
       /cannot.*select.*target/i,

@@ -1,8 +1,5 @@
 /**
  * ProtoMech heat tests.
- *
- * @spec openspec/changes/add-protomech-combat-behavior/specs/protomech-unit-system/spec.md
- *   #requirement protomech-heat-rules
  */
 
 import {

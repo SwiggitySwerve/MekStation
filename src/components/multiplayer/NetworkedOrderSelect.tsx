@@ -1,4 +1,3 @@
-// @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
 import React from 'react';
 
 // The global select rule paints a background caret; `bg-none` clears it so

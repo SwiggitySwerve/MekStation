@@ -5,8 +5,6 @@
  *
  * scripts/server/build-api-server.mjs lists the route files and bundles this;
  * `npm run start:server` builds and starts it.
- *
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';

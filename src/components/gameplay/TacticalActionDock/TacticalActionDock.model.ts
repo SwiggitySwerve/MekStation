@@ -5,8 +5,6 @@
  * module only sorts them for display: orders the player can give now, orders
  * locked with a reason, and irreversible orders kept apart. It also writes
  * the one-line instruction. It adds no rules and reads no hidden state.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import type {
@@ -127,7 +125,6 @@ const PHASE_COMPLETE_INSTRUCTION: Partial<Record<GamePhase, string>> = {
 /**
  * Sequenced completion copy naming the rail's own advance. Declared shots
  * resolve together only when shooting locks, so Weapon Attack says so.
- * @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
  */
 const SEQUENCED_COMPLETE_INSTRUCTION: Partial<
   Record<GamePhase, (advance: string) => string>

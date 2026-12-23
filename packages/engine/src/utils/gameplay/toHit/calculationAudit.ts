@@ -20,8 +20,6 @@
  *   (upstream pilot wounds and partial-cover/hull-down behavior; MekStation v1
  *   defaults retain BattleMech +1/wound and hull-down +2 replacing +1 partial
  *   cover per `docs/CAMPAIGN-HOUSE-RULES.md:22,26`).
- *
- * @spec openspec/changes/harden-unit-and-combat-rules/specs/to-hit-resolution/spec.md
  */
 import type {
   IAttackDeclaredPayload,

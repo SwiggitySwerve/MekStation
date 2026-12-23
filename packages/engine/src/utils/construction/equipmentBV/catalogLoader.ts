@@ -1,4 +1,3 @@
-/** @spec openspec/specs/unit-services/spec.md */
 import type { EquipmentCatalogEntry, RawCatalogFile } from './types';
 /**
  * Equipment BV Resolver - Catalog Loading

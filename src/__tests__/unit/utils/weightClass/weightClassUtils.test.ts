@@ -1,7 +1,5 @@
 /**
  * Tests for Weight Class Utilities
- *
- * @spec openspec/specs/weight-class-system/spec.md
  */
 
 import {

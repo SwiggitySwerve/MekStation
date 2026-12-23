@@ -3,8 +3,6 @@
  *
  * Tests the full handler registration and parsing flow across all unit types.
  * Validates that all 13 handlers work correctly with the UnitTypeRegistry.
- *
- * @see openspec/changes/add-multi-unit-type-support/tasks.md
  */
 
 import { IBlkDocument } from '@/types/formats/BlkFormat';

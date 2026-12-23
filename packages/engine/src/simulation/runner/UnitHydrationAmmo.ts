@@ -262,7 +262,6 @@ export function oneShotAmmoState(
 }
 
 /** One equipment occurrence is one physical bin; retain native location keys.
- * @spec openspec/specs/ammo-tracking/spec.md (Per-Bin Ammo State)
  */
 function hydrateNativeAmmo(
   fullUnit: IFullUnit,

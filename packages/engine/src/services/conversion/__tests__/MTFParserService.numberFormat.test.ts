@@ -3,8 +3,6 @@
  * MegaMek 48fcb2f64 does: Integer.parseInt or a substring throws in getEntity
  * (MtfFile.java:633-636) or while reading lines (MtfFile.java:234-243). Each
  * field is read from the substring Java reads, trimmed only where Java trims.
- *
- * @spec openspec/specs/mtf-parity-validation/spec.md
  */
 
 import { MTFParserService } from '@/services/conversion/MTFParserService';

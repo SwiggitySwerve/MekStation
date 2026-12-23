@@ -8,10 +8,6 @@
  *  - `renderTemplated` dispatch for the two Wave-2 unit types;
  *  - the silent-fallback guard — the rendered SVG carries a
  *    canonical-template marker absent from skeleton-renderer output.
- *
- * @spec openspec/changes/add-templated-infantry-battlearmor-record-sheets/specs/record-sheet-export/spec.md
- *   (Requirements: Wave-2 Pip-Count Fidelity Gate, Templated-Path
- *    Exercise Guard, Per-Type SVG Renderers)
  */
 
 import type {
@@ -190,7 +186,6 @@ beforeEach(() => {
   resetMmDataAssetService();
 });
 
-/** @spec openspec/specs/record-sheet-export/spec.md */
 it.each(['Jump', 'Leg'])(
   'makes only occupied movement lines visible for %s infantry',
   async (declaration) => {

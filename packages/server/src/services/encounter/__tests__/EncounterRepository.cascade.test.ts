@@ -16,8 +16,6 @@
  * Uses a separate test-DB filename (`./data/test-encounter-repository-cascade.db`)
  * so concurrent runs of this suite + the existing EncounterRepository.test.ts
  * don't collide on file locks.
- *
- * @spec openspec/changes/repair-broken-encounter-drafts/specs/game-session-management/spec.md
  */
 
 import fs from 'fs';

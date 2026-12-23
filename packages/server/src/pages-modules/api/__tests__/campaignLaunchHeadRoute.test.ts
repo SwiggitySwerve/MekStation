@@ -13,9 +13,6 @@
  * Every row here therefore builds a world where the write version and
  * the journal revision are DIFFERENT numbers, so a route that returns
  * the wrong one cannot pass.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/campaign-management/spec.md
- *   ("Scenario Materialization Uses Authoritative Owned Forces")
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

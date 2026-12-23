@@ -6,8 +6,6 @@
  * effects) requires 2 hits to destroy life support. This suite guards
  * against silent re-regression and also documents the other well-known
  * hitsToDestroy values for the same-shape canonical reference.
- *
- * @spec openspec/changes/fix-combat-rule-accuracy/specs/critical-hit-system/spec.md
  */
 
 import {

@@ -9,12 +9,6 @@
  * Solo campaign enrollment refuses saved non-BattleMech designs. A catalog
  * vehicle in the same company still enrolls, so the refusal is the saved
  * custom family rule, not the vehicle itself.
- *
- * @spec openspec/specs/custom-unit-combat/spec.md
- * @spec openspec/changes/complete-designer-journey/specs/custom-unit-combat/spec.md
- * @spec openspec/specs/unit-entity-model/spec.md
- * @spec openspec/specs/game-session-management/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import type { SoloEnrollment } from '@/types/campaign/SoloEnrollment';
 

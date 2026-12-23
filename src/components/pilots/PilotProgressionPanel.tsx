@@ -4,9 +4,6 @@
  * Displays pilot XP, skills, and upgrade options. Hosts the SPA editor
  * via `<PilotAbilitiesPanel>` (Phase 5 Wave 2a) — the legacy
  * `AbilityPurchaseModal` was retired so we don't ship two SPA UIs.
- *
- * @spec openspec/changes/add-pilot-system/specs/pilot-system/spec.md
- * @spec openspec/changes/add-pilot-spa-editor-integration/proposal.md
  */
 
 import React, { useState } from 'react';

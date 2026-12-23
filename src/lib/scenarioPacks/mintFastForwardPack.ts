@@ -20,9 +20,6 @@
  *     `canonicalizePackPayload` (design D11, task 2.2) so every fast-forward
  *     pack payload becomes a true id-template exactly like the
  *     flow-checkpoint packs (groups 3/4).
- *
- * @spec openspec/changes/add-scenario-packs/specs/scenario-packs/spec.md
- * @spec openspec/changes/add-scenario-packs/design.md (D7 layer 1, D11)
  */
 
 import type { CampaignPackPayload } from '@/lib/scenarioPacks/packSchemas';

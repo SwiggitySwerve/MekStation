@@ -8,8 +8,6 @@
  * - SimpleTechLevel.java:46-51,98-122 (compound <-> simple conversions)
  * - TechConstants.java:57-71,90-94,394-399 (T_* codes and isClan)
  * - Entity.java:1978-1983,2001-2008 (isClan, getTechBase, isMixedTech)
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/serialization-formats/spec.md
  */
 
 import {

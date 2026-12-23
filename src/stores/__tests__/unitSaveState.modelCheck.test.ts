@@ -30,7 +30,6 @@ import {
  *   remain'): saveUnitToLibrary through getEditorLibrarySavePatch.
  * - src/stores/__tests__/nonMechSaveState.test.ts ('retains edits arriving
  *   during a save'): getEditorLibrarySavePatch for each non-mech family.
- * @spec openspec/specs/customizer-edit-recovery/spec.md
  */
 import {
   formatModelCheckFailure,

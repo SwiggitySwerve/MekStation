@@ -1,6 +1,5 @@
 /**
  * The library page selects a file format here. unitDesignExport.ts writes it.
- * @spec openspec/changes/complete-designer-journey/specs/unit-services/spec.md
  */
 
 import { isUnitFamily, type UnitFamily } from '@/types/unit/UnitIndex';

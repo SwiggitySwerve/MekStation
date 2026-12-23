@@ -55,7 +55,6 @@ function previewCost(
  * The draft already shows leg and turn prices along its path. Remove reach
  * prices from those cells for both drawing and label placement. The full
  * projection still owns the hex hit path and accessible description.
- * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
  */
 export function tabletopReachPrices(
   lookup: RenderHexCellInput['tacticalMapProjectionLookup'],
@@ -72,7 +71,6 @@ export function tabletopReachPrices(
 /**
  * Paint compact costs above the ground overlays and below unit and waypoint
  * controls.
- * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
  */
 export const TabletopMovementPrices = React.memo(
   function TabletopMovementPrices({

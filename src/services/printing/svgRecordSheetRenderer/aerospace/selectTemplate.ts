@@ -5,9 +5,6 @@
  * `templateKey`, mirroring MegaMekLab `PrintAero.getSVGFileName()`:
  * small craft select their hull-specific sheet, a `ConvFighter` selects
  * `fighter_conventional`, and aerospace fighters select `fighter_aerospace`.
- *
- * @spec openspec/changes/add-templated-vehicle-aero-proto-record-sheets/specs/record-sheet-export/spec.md
- *   (Requirement: Per-Family Record Sheet Adapters — aerospace keys)
  */
 
 import type { IAerospaceRecordSheetData } from '@/types/printing';

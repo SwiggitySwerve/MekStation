@@ -20,12 +20,6 @@
  * the silhouette plus optional selection ring and shape overlay). It is
  * meant to be composed inside the parent hex-cell `<g transform="translate"/>`
  * just like the original `MechToken`.
- *
- * @spec openspec/specs/unit-sprite-system/spec.md
- *        §Homemade Silhouette Sprite Catalog
- *        §Built-in Facing Indicator
- *        §Sprite Scaling
- *        §Side Tint and Selection Ring
  */
 
 import React from 'react';
@@ -125,9 +119,6 @@ interface SideShapeProps {
  * Colorblind-safe shape overlay. Small marker drawn at the top of the
  * sprite — triangle for Player, square for Opponent, circle for Neutral.
  * Combined with the facing notch this gives two independent shape cues.
- *
- * @spec openspec/specs/unit-sprite-system/spec.md
- *        §Side Tint and Selection Ring → Scenario: Colorblind-safe distinction
  */
 function SideShape({ side, tint }: SideShapeProps): React.ReactElement | null {
   // Place the shape above the sprite center (just above the sprite)

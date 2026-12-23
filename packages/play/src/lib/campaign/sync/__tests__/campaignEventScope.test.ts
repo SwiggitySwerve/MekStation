@@ -6,8 +6,6 @@
  * scope inside the journal envelope; freeze/no-mutator immutability;
  * and the QC sweep failing a deliberately unstamped snippet while
  * passing the real tree.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D3)
  */
 
 import { spawnSync } from 'node:child_process';

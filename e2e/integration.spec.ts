@@ -4,7 +4,6 @@
  * Tests that verify multiple features working together in realistic
  * user workflows.
  *
- * @spec openspec/specs/e2e-testing/spec.md
  * @tags @integration
  */
 

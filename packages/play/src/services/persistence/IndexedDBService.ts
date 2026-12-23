@@ -2,8 +2,6 @@
  * IndexedDB Service
  *
  * Low-level IndexedDB operations for persistent browser storage.
- *
- * @spec openspec/specs/persistence-services/spec.md
  */
 
 import { StorageError } from '@/services/common/errors';

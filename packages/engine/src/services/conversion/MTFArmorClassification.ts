@@ -1,5 +1,4 @@
 /** Armor export families, not a second armor-name table.
- * @spec openspec/changes/establish-all-unit-data-parity/specs/armor-system/spec.md
  * MegaMek 48fcb2f64: Mek.java:5385-5403 owns mech MTF armor;
  * BLKFile.java:919-975,1060-1061 owns the other families' BLK armor.
  * Family readers: BLKBattleArmorFile.java:141-146,

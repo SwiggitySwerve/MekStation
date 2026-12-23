@@ -2,8 +2,6 @@
  * Version Diff API
  *
  * GET /api/vault/versions/diff?itemId=X&contentType=Y&from=1&to=2 - Compare versions
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

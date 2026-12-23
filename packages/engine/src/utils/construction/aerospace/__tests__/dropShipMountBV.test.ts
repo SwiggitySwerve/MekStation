@@ -5,7 +5,6 @@ import { contractUnitToBVUnit } from '@/utils/construction/contractBVUnitAdapter
 import { resolveDropShipMountBV } from '../dropShipMountBV';
 import { calculateLargeAerospaceFirePool } from '../largeAerospaceFirePool';
 
-/** @spec establish-all-unit-data-parity: DropShip mount valuation */
 describe('DropShip raw mount valuation (MegaMek 48fcb2f64)', () => {
   it('derives Union (2708) offense 2339.75 from the pinned raw mounts', () => {
     const mounts = ['NOSE', 'LEFT_SIDE', 'RIGHT_SIDE'].flatMap((location) => {

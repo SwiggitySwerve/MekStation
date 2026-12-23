@@ -21,8 +21,6 @@
  * narrowing on the local co-op role is what keeps a guest from issuing a
  * guaranteed-refused request whose answer the panel already knows. A
  * replica is excluded by the authority alone, as before.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/specs/campaign-replication/spec.md
  */
 
 import React, { useCallback, useEffect, useState } from 'react';

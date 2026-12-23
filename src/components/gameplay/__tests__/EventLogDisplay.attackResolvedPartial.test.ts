@@ -2,8 +2,6 @@
  * Attack-resolved rows state only the facts the payload carries. Fog
  * redaction (`IRedactedAttackResolvedPayload`) drops the attacker and weapon
  * and may omit damage or location, so a hit must never read "undefined".
- *
- * @spec openspec/specs/combat-resolution/spec.md
  */
 
 import { formatEvent } from '@/components/gameplay/EventLogDisplay.formatters';

@@ -8,10 +8,6 @@
  * "undefined" or "null", and slot or ammo-bin metadata never reaches text.
  *
  * Events come from the real factories and pass through the real filter.
- *
- * @spec openspec/specs/fog-of-war/spec.md (Event Visibility Classes)
- * @spec openspec/specs/fog-of-war/spec.md (Event Redaction Rules)
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import { formatEvent } from '@/components/gameplay/EventLogDisplay.formatters';

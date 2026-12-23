@@ -5,9 +5,6 @@
  * navigation hides only while a match is live; pregame lobby states never
  * render it and keep their navigation. Controls respect safe area insets
  * while the board itself extends all the way to the screen edges.
- *
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
  */
 import Link from 'next/link';
 import { useId } from 'react';

@@ -4,8 +4,6 @@
  * name, type, weight, live position, heading and status; none of it may be
  * drawn or announced. Only the displayed (last known) hex survives, behind a
  * neutral stale-contact symbol.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import React from 'react';
 

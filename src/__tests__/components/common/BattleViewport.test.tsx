@@ -1,6 +1,3 @@
-/**
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
- */
 import '@testing-library/jest-dom';
 import { act, render, screen } from '@testing-library/react';
 import React, { useEffect, useState } from 'react';

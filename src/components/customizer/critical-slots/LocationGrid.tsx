@@ -3,8 +3,6 @@
  *
  * Grid of critical slots for a single location.
  * Matches MegaMekLab's visual style with full location names.
- *
- * @spec openspec/specs/critical-slots-display/spec.md
  */
 
 import React from 'react';

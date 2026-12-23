@@ -14,7 +14,6 @@
  * Commands that resolve in no store are listed for review: the live
  * accepted-command wiring is later work and a match command may live only
  * in the match store. No payload, principal or reason text is read out.
- * @spec openspec/specs/campaign-replication/spec.md
  */
 import type { ISqliteLinkRow } from '../links/sqliteLinkReader';
 

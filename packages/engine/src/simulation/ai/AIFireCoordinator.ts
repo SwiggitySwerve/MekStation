@@ -19,9 +19,6 @@
  *
  * No `SeededRandom` is consumed — ties break on canonical unit-id order
  * (design D6).
- *
- * @spec openspec/changes/add-ai-coordination-tactics/specs/simulation-system/spec.md
- *   Requirement: Focus-Fire Coordination
  */
 import { weaponAttackDistance } from '@/utils/gameplay/weaponAttackDistance';
 

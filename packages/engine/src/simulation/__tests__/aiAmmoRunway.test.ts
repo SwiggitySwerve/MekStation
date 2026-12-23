@@ -4,9 +4,6 @@
  * Covers `add-ai-resource-planning` Requirement "Ammo-Runway Projection":
  * scenarios "Scarce ammo lowers selection priority", "Abundant ammo is
  * neutral", and "Energy weapons are unaffected".
- *
- * @spec openspec/changes/add-ai-resource-planning/specs/simulation-system/spec.md
- *   Requirement: Ammo-Runway Projection
  */
 
 import type { IWeapon } from '../ai/types';

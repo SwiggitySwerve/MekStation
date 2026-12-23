@@ -1,6 +1,5 @@
 /**
- * The first declaration fixes the primary target for this attacker's turn
- * (openspec/specs/secondary-target-tracking/spec.md). When choosing the
+ * The first declaration fixes the primary target for this attacker's turn. When choosing the
  * order for an autonomous volley, prefer the first forward target, per
  * MegaMek 48fcb2f64 Compute.java:2648-2655,2674-2699,2721-2785.
  */

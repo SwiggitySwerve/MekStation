@@ -1,8 +1,6 @@
 /**
  * `prepareFastForwardDesigns` — assigned constructions (task 1.2.2) with
  * injected sources, so each rule is checked without SQLite or the catalog.
- *
- * @spec openspec/changes/preserve-design-and-campaign-unit-identity/specs/unit-entity-model/spec.md
  */
 
 import { describe, expect, it } from '@jest/globals';

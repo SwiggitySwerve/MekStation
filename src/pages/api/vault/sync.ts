@@ -2,8 +2,6 @@
  * Vault Sync API
  *
  * POST /api/vault/sync - Report local sync status for the shared-items page.
- *
- * @spec openspec/specs/unit-sharing/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

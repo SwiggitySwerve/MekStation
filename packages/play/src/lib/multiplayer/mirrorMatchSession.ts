@@ -24,8 +24,6 @@
  * contiguous range, so an omitted event simply leaves the affected unit
  * at its last-known state — exactly the "last seen" contract. Redacted
  * payloads (`{ unitId }` stubs) pass through `deriveState` untouched.
- *
- * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
 
 import {

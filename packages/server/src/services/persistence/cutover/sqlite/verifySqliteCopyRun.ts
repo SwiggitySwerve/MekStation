@@ -3,8 +3,7 @@
  * hash, and a fresh inventory of each snapshot against the recorded one.
  * Reports problems instead of throwing, so a caller sees all of them.
  *
- * @spec packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
- * @spec openspec/specs/campaign-persistence/spec.md
+ * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
 import Database from 'better-sqlite3';
 

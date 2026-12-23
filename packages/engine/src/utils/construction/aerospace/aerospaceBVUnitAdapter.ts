@@ -285,9 +285,6 @@ export function buildAerospaceBVInputFromUnit(
  * Equivalent to `calculateAerospaceBV(buildAerospaceBVInputFromUnit(unit))` —
  * exposed as a dedicated helper so callers don't need to import the input
  * builder separately.
- *
- * @spec openspec/changes/add-aerospace-battle-value/specs/battle-value-system/spec.md
- *       — Requirement: Aerospace BV Dispatch
  */
 export function calculateAerospaceBVFromUnit(
   unit: AerospaceBVDispatchInput,

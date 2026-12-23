@@ -5,9 +5,6 @@
  * `add-ai-advanced-systems` — scenarios "Bot repositions to scout an
  * unspotted enemy", "Bot values breaking an enemy's spotting line", and
  * "Vision awareness does not modify fog-of-war".
- *
- * @spec openspec/changes/add-ai-advanced-systems/specs/simulation-system/spec.md
- *   Requirement: AI Spotting and Vision Awareness
  */
 
 import { readFileSync } from 'fs';

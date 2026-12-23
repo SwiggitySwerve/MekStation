@@ -2,8 +2,6 @@
  * Unit Store Tests
  *
  * Tests for the isolated unit store factory and state management.
- *
- * @spec openspec/specs/unit-store-architecture/spec.md
  */
 
 import {

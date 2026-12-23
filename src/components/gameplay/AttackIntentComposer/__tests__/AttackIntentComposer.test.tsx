@@ -472,7 +472,6 @@ describe('AttackIntentComposer', () => {
     ).toHaveTextContent('out of range');
   });
 
-  // @spec openspec/specs/tactical-attack-intent/spec.md (Target Assignment with Primary/Secondary Surfacing; Weapon Palette Legality at Source)
   describe('before a target is focused', () => {
     const weapons = [
       weapon('operable'),
@@ -857,8 +856,6 @@ describe('AttackIntentComposer', () => {
       ).toBeTruthy();
     });
 
-    // @spec openspec/specs/tactical-attack-intent/spec.md (Volley Resolver and Explicit Fire)
-    // @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md (Act from the compact layout; Expand a desktop battle)
     describe('compact commit footer', () => {
       function renderInCommitHost(ctx: IAttackComposerContext) {
         const commit = document.createElement('div');
@@ -1062,7 +1059,6 @@ describe('AttackIntentComposer', () => {
   });
 });
 
-/** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
 describe('compact shooting on the board', () => {
   beforeEach(() => {
     useGameplayStore.getState().reset();

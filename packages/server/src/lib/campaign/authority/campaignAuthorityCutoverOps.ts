@@ -21,8 +21,6 @@
  * API route, a cron, or a socket handler, and a parity run that fired
  * itself on a request would be exactly the unreviewed cutover D10's
  * `shadowing` state exists to prevent.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D10)
  */
 
 import type {

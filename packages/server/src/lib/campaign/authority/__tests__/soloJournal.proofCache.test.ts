@@ -1,7 +1,3 @@
-/**
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/event-store/spec.md
- */
 import type Database from 'better-sqlite3';
 
 import { mkdtempSync, rmSync } from 'node:fs';

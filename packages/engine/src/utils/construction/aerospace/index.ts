@@ -1,7 +1,5 @@
 /**
  * Aerospace Construction Utilities — Barrel Export
- *
- * @spec openspec/changes/add-aerospace-construction/specs/aerospace-unit-system/spec.md
  */
 
 export * from './aerospaceBV';

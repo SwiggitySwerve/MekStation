@@ -5,9 +5,6 @@
  * rating and weight. The editor's input limits are in `movementLimits.ts` and the
  * verifier's movement rules in `movementRules.ts`; there is no weight-class walk or
  * jump cap, because the pinned verifier and MegaMekLab have none.
- *
- * @spec openspec/changes/add-protomech-construction/specs/protomech-unit-system/spec.md
- * @spec openspec/changes/add-protomech-construction/tasks.md §4, §7, §8
  */
 
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';

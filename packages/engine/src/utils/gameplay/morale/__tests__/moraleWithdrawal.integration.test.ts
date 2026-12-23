@@ -8,8 +8,6 @@
  *     rule withdraws a third (tasks § 6.1).
  *   - A player declares withdrawal, the unit exits the map, and the
  *     game-over check resolves correctly (tasks § 6.2).
- *
- * @spec openspec/changes/add-combat-morale-and-withdrawal/tasks.md § 6
  */
 
 import { describe, it, expect } from '@jest/globals';

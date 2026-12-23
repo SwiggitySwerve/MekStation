@@ -10,8 +10,6 @@
  * CampaignGmArbiter.commitProposal is private and reachable only through
  * submitProposal and decide, both under those arms, so gating them is
  * the whole LIVE door.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/campaign-persistence/spec.md
  */
 
 import type { StreamRebuildRefusal } from '@/lib/events/journal/EventHistoryCommandAdmission';

@@ -30,8 +30,6 @@
  * The issuer's PRIVATE key never reaches this route: the client signs
  * the token with its unlocked vault identity and this endpoint only pins
  * the public half at issue time.
- *
- * @spec openspec/specs/campaign-replication/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

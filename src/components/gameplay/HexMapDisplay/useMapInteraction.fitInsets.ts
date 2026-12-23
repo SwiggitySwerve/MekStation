@@ -120,7 +120,6 @@ export function measureFitInsets(
 /** A hosted order can grow without a viewport resize. Watch the edge
  * controls, including the layer row when it is restored. The camera's
  * moving SVG is a sibling, so its subtree never triggers the observer.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 export function observeFitInsets(
   root: Element,

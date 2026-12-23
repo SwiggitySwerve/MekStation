@@ -1,7 +1,5 @@
 /**
  * MvpDisplay empty-state copy.
- *
- * @spec openspec/specs/combat-analytics/spec.md
  */
 
 import { render, screen } from '@testing-library/react';

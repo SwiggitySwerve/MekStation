@@ -2,8 +2,6 @@
  * Compare a completed settlement with its own battle. For an unsettled
  * battle, check the inputs the settlement owner will need on this copy.
  * No result is published and no campaign state is advanced.
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import { isDeepStrictEqual } from 'node:util';
 

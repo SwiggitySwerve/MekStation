@@ -8,8 +8,6 @@
  * - On miss (kick): PSRTriggered (kick_miss) for attacker
  * - Restriction: punching with arm that fired weapons → no
  *   PhysicalAttackDeclared (rejected with hit:false roll:0)
- *
- * @spec openspec/changes/implement-physical-attack-phase/tasks.md § 12
  */
 
 import { describe, it, expect } from '@jest/globals';

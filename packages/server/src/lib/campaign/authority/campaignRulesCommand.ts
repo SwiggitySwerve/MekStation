@@ -2,8 +2,6 @@
  * One SetHouseRules transition for a verified local owner or live GM.
  * The caller authenticates before receipt lookup and retains its write lock
  * through projection verification. Only creation supplies an already planned row.
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/campaign-presets/spec.md
  */
 import type Database from 'better-sqlite3';
 

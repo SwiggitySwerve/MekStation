@@ -20,8 +20,6 @@
  * The reader is loaded inside its own rows (`loadReader`) so that, while
  * the module does not exist, only those rows fail and the commit rows
  * still show their own answer.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/gm-combat-interventions/spec.md
  */
 
 import type Database from 'better-sqlite3';

@@ -14,7 +14,6 @@ const compiler = 'node node_modules/tsrs/bin/tsrs';
 const installedVersion = (name: string): string =>
   JSON.parse(read(`node_modules/${name}/package.json`)).version;
 
-/** @spec openspec/specs/typescript-toolchain/spec.md */
 describe('TypeScript compiler gates', () => {
   it('runs a TypeScript 7 compiler from the pinned tsrs package', () => {
     // An exact pin: a new checker release is a reviewed change, never a range.

@@ -6,8 +6,6 @@ import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupS
  *
  * Functions for resolving equipment IDs and variants from serialized units.
  * Handles ID normalization, alias resolution, and tech-base variant selection.
- *
- * @spec openspec/specs/unit-services/spec.md
  */
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';

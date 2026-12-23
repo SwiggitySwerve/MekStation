@@ -2,11 +2,6 @@
  * Phase 2 of `add-combat-fidelity-suite` — per-event-type unit tests for
  * `runAttackPhase`'s lifecycle event chain.
  *
- * Spec contract:
- *   openspec/changes/add-combat-fidelity-suite/specs/combat-resolution/spec.md
- *     - "Weapon Attack Lifecycle Events"
- *     - "Location Destruction and Damage Transfer Events"
- *
  * Each test constructs a synthetic minimal scenario (1v1 mech mirror or
  * skewed armor budget) and asserts the discriminated-union payload
  * shape of the events produced by `runAttackPhase`. Determinism is

@@ -4,7 +4,7 @@
  * Combined panel showing component selections and tech base toggles.
  * Supports Inner Sphere, Clan, and Mixed Tech modes.
  *
- * @spec Based on BattleTech TechManual mixed tech rules
+ * Based on BattleTech TechManual mixed tech rules
  */
 
 import React from 'react';

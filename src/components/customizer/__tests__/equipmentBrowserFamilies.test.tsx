@@ -75,7 +75,6 @@ const options = {
   techBase: TechBase.INNER_SPHERE,
 };
 
-/** @spec openspec/specs/record-sheet-export/spec.md */
 it.each([
   [UnitType.SMALL_CRAFT, 'Left Side', 'Right Side', 'Hull'],
   [UnitType.AEROSPACE, 'Left Wing', 'Right Wing', 'Fuselage'],

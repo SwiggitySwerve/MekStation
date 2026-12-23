@@ -8,8 +8,6 @@
  * as terrain rather than cover, and a small mark at a known blocker when
  * line of sight is blocked and no attack exists. Badges stay upright at
  * their lifted hexes, avoid units and labels, and never take pointer events.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import React from 'react';
@@ -341,7 +339,7 @@ export function CoverShotPreview({
 /** Match the short labels on the ranked edge buttons. At overview zoom,
  * leave a contact unlabelled if it would obscure another contact or price.
  * The complete list remains available without zooming the map.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
+ */
 export function TargetOdds({
   targets,
   occupied,

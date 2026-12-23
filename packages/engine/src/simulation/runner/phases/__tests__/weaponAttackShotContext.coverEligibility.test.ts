@@ -8,8 +8,6 @@
  * - `megamek/src/megamek/common/PartialCover.java:83-93` (`isInPartialWater`: gated on `canReceive`)
  * - `megamek/src/megamek/common/LosEffects.java:717,1771-1780` (horizontal cover gated on `ai.targetIsMek`)
  * - `megamek/src/megamek/common/actions/compute/ComputeTerrainMods.java:242-246,287-291`
- *
- * @spec openspec/changes/harden-unit-and-combat-rules/specs/to-hit-resolution/spec.md
  */
 
 import type { IAdaptedUnit } from '@/engine/types';

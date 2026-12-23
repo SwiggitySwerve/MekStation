@@ -5,8 +5,6 @@
  * Allocation Details ledger. Leftover, over-allocated and wasted points are a
  * status, so they take the warning or error colour with its icon, never the
  * amber accent.
- *
- * @spec openspec/specs/armor-diagram/spec.md
  */
 
 import React from 'react';

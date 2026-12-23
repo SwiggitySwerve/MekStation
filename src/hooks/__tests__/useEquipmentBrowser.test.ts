@@ -3,8 +3,6 @@
  *
  * Tests for the equipment browser hook that provides filtering,
  * sorting, and pagination functionality.
- *
- * @spec openspec/specs/equipment-browser/spec.md
  */
 
 import { act, renderHook, waitFor } from '@testing-library/react';

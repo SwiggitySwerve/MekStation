@@ -2,9 +2,6 @@
  * Review of a prepared solo operation: both lineups, the battle settings,
  * the offered terms and the campaign's current rules. Launch sends back the
  * server's own request unchanged.
- *
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/campaign-presets/spec.md
  */
 import { useId, type ReactElement } from 'react';
 

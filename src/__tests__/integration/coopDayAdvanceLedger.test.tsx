@@ -7,8 +7,6 @@
  * guest projection; transport/fetch are in-process adapters, not TCP/browser
  * proof. The closure row uses the existing synthetic fulfillment seam and does
  * not launch a co-op mission.
- *
- * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 import { renderHook, waitFor } from '@testing-library/react';
 

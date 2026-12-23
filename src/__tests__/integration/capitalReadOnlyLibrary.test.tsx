@@ -620,7 +620,6 @@ describe('capital custom-record read-only lifecycle', () => {
     const opened = tabs[1];
     expect(mockPush).toHaveBeenCalledWith(`/customizer/${opened.id}/overview`);
     expect(opened.id).not.toBe(dirtyTabId);
-    // @spec openspec/changes/complete-designer-journey/specs/unit-comparison/spec.md
     // This saved record has no original. Its identity belongs to the receipt.
     const editor = getUnitStore(opened.id)!.getState();
     expect(editor).toMatchObject({

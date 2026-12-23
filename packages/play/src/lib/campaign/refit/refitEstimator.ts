@@ -7,7 +7,6 @@
  * (design D3). The estimate is deterministic for a given diff so it can
  * be fixed when the order is committed.
  *
- * @spec openspec/changes/add-campaign-refit-and-prestige/specs/campaign-refit-and-prestige/spec.md
  * @module lib/campaign/refit/refitEstimator
  */
 

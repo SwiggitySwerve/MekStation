@@ -1,7 +1,6 @@
 /**
  * An offline process obtains a conversion handle only by verifying the backup
  * and creating a fresh staging directory. No in-place migration entry point.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import { realpathSync } from 'node:fs';
 

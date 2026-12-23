@@ -1,8 +1,5 @@
 # Target cover and hull-down defense
 
-@spec openspec/specs/to-hit-resolution/spec.md
-@spec openspec/specs/hull-down-position/spec.md
-
 [The cover resolver](targetCoverDefense.ts) supplies the modifier rows for ranged attacks and map projections. [BattleMech eligibility](../terrainCover.ts) excludes explicit non-BattleMech types, prone targets and targets marked ineligible. Missing legacy classification fields retain the BattleMech defaults.
 
 | Eligible BattleMech target               | `replace` (MekStation v1 default) | `stack`                           |

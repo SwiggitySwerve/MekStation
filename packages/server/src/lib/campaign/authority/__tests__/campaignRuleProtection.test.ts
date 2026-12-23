@@ -1,8 +1,4 @@
 import { diffCampaignFields } from '@/lib/campaign/authority/campaignCommandFieldSet';
-/**
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/coop-campaign-sync/spec.md
- */
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import {

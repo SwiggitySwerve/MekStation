@@ -12,8 +12,6 @@
  * Before this slice a gapped log was not corruption to anything:
  * hydration folds whatever it is handed, so the match was rebuilt and
  * served as though its history were whole.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/event-store/spec.md
  */
 
 import { ReplayQuarantineRegistry } from '@/lib/events/replay/ReplayQuarantineRegistry';

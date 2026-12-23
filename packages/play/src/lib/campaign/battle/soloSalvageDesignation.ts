@@ -2,7 +2,6 @@
  * Label solo salvage with the opponent's design after allocation. The session
  * unit name is the pilot's label, so only the launch-verified canonical design
  * reference names a unit. Values, shares and order are never recomputed.
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import type {
   ISalvageAllocation,

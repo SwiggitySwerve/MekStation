@@ -3,8 +3,6 @@
  *
  * Rules that apply to Mech category units (BattleMech, OmniMech, IndustrialMech, ProtoMech).
  * VAL-MECH-001 through VAL-MECH-007.
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 import { mapEngineType } from '@/services/units/unitLoaderService/componentMappers';

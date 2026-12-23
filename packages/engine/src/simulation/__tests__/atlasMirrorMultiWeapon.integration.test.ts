@@ -1,9 +1,6 @@
 /**
  * Phase 1 of `add-combat-fidelity-suite` — integration test for task 1.5.
  *
- * Spec contract: openspec/changes/add-combat-fidelity-suite/specs/
- *   simulation-system/spec.md → "Catalog-Hydrated Unit State" requirement
- *
  * Goal: a 5-turn 1v1 Atlas-vs-Atlas seeded fight produces AttackDeclared
  * payloads that reference ALL of the Atlas's catalog weapons (4× Medium
  * Laser + AC/20 + LRM-20 + SRM-6) — not the synthetic single medium

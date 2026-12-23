@@ -123,7 +123,6 @@ function makeLedger(): InterventionLedger<IGmCombatInterventionState> {
 }
 
 describe('GmTacticalCommandPreviewAdapter', () => {
-  // @spec openspec/changes/disable-gm-non-event-corrections/specs/gm-tactical-command-surface/spec.md - Interim correction availability
   it.each([
     'gm.set-position-facing',
     'gm.set-damage',
@@ -157,7 +156,6 @@ describe('GmTacticalCommandPreviewAdapter', () => {
     expect(GM_TACTICAL_PREVIEW_ACTION_ID).toBe('gm-intervention.preview');
   });
 
-  // @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
   it('previews the early window for an adjacent Street Fighter in a new game', () => {
     const base = startGame(
       createGameSession(
@@ -242,7 +240,6 @@ describe('GmTacticalCommandPreviewAdapter', () => {
         ctx: makeCtx({ phase: GamePhase.Initiative, activeUnitId: null }),
       });
 
-    // @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md - Winner chooses the alternating order
     it('previews an initiative roll, not movement, before anyone has rolled', () => {
       const preview = previewFor(freshSession());
 
@@ -255,7 +252,6 @@ describe('GmTacticalCommandPreviewAdapter', () => {
       );
     });
 
-    // @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md - Winner chooses the alternating order
     it('blocks while the initiative winner has not chosen the order', () => {
       const rolled = rollInitiative(freshSession(), undefined, playerWins());
       expect(rolled.currentState.initiativeWinner).toBe(GameSide.Player);
@@ -270,7 +266,6 @@ describe('GmTacticalCommandPreviewAdapter', () => {
       expect(preview.projectedEvents).toEqual([]);
     });
 
-    // @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md - Defer after winning initiative
     it('previews movement once the winner has chosen the order', () => {
       const chosen = chooseFirstMover(
         rollInitiative(freshSession(), undefined, playerWins()),
@@ -286,7 +281,6 @@ describe('GmTacticalCommandPreviewAdapter', () => {
       });
     });
 
-    // @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md - Pending commitments
     it('blocks while an alternating activation is pending', () => {
       const moving = advancePhase(
         chooseFirstMover(

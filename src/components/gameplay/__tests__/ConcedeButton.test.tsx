@@ -2,8 +2,6 @@
  * Focused render tests for the Concede control: it reads as a match-level
  * destructive action distinct from unit withdrawal, and its inline confirmation
  * never lands keyboard focus on the commit button.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md (Command Preview Lifecycle — irreversible outcomes previewed before commit)
  */
 
 import '@testing-library/jest-dom';

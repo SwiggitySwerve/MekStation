@@ -2,12 +2,9 @@
  * Unit tests for `expectedDamage`, `damageVariance`, `clusterHitStats`,
  * and the cached `expectedClusterHits` table.
  *
- * Anchored to `add-what-if-to-hit-preview/specs/damage-system/spec.md`
- * — every scenario asserts a specific spec requirement (single-shot,
+ * Every scenario asserts a specific spec requirement (single-shot,
  * cluster integration, Streak all-or-nothing, zero hit prob, one-shot
  * exhaustion, stddev clamping at extremes, cluster variance > Bernoulli).
- *
- * @spec openspec/changes/add-what-if-to-hit-preview/specs/damage-system/spec.md
  */
 
 import type { IWeapon } from '@/simulation/ai/types';

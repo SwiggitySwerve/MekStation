@@ -19,8 +19,6 @@
  * Revocation writes a timestamp. Deleting the row would lose the fact
  * that the participant was ever a member - what the audit timeline needs
  * - and would make revoke-then-rejoin look like never having left.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/tasks.md (6.1)
  */
 
 import type {

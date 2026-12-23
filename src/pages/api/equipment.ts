@@ -15,8 +15,6 @@
  * - rulesLevel: Filter by rules level
  * - maxWeight: Maximum weight in tons
  * - maxSlots: Maximum critical slots
- *
- * @spec openspec/specs/equipment-services/spec.md
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 

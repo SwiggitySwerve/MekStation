@@ -1,8 +1,5 @@
 /**
  * Field gun firing tests.
- *
- * @spec openspec/changes/add-infantry-combat-behavior/specs/combat-resolution/spec.md
- *       #requirement Field Gun Firing
  */
 
 import { InfantryArmorKit } from '../../../../types/unit/PersonnelInterfaces';

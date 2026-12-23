@@ -1,4 +1,3 @@
-/** @spec establish-all-unit-data-parity/vehicle-unit-system */
 import { getNativeWeightLookupToken } from '../normalization';
 
 // One guarded owner for the native machine-gun-array weight token. The combat

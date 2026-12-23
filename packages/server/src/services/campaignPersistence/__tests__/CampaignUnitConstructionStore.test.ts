@@ -10,8 +10,6 @@
  * tampered rows throw on read and on write; invalid records write
  * nothing; delete is per campaign; no campaigns foreign key, so a
  * campaign save by INSERT OR REPLACE keeps the constructions.
- *
- * @spec openspec/changes/preserve-design-and-campaign-unit-identity/specs/unit-entity-model/spec.md
  */
 
 import Database from 'better-sqlite3';

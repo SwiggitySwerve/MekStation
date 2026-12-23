@@ -4,8 +4,6 @@
  * Profiles capture the construction-level effects requested by
  * add-infantry-construction: per-trooper modifiers, environment deployment
  * flags, and transport mass per trooper.
- *
- * @spec openspec/changes/add-infantry-construction/specs/infantry-unit-system/spec.md
  */
 
 import { InfantryArmorKitType } from '@/types/unit/InfantryInterfaces';

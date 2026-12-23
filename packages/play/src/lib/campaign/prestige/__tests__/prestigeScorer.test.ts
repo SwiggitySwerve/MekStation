@@ -1,7 +1,5 @@
 /**
  * Tests for the prestige scorer.
- *
- * @spec openspec/changes/add-campaign-refit-and-prestige/specs/campaign-refit-and-prestige/spec.md
  */
 
 import type { IUnitPrestige } from '@/types/campaign/Prestige';

@@ -19,9 +19,6 @@
  *
  * Usage:
  *   node scripts/qc/recapture-scenario-packs.mjs [--pack <id>[,<id>...]] [--json]
- *
- * @spec openspec/changes/add-scenario-packs/specs/scenario-packs/spec.md
- * @spec openspec/changes/add-scenario-packs/design.md (D7, R6, R9)
  */
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';

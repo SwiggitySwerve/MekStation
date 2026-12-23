@@ -1,8 +1,6 @@
 /**
  * Record Sheet Display Component
  * Shows unit status in traditional record sheet format.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import React, { useMemo } from 'react';

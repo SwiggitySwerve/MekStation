@@ -3,8 +3,6 @@
  *
  * Tests for exporting unit state objects to BLK (Building Block) format strings.
  * Covers vehicles, aerospace, battle armor, infantry, and protomechs.
- *
- * @spec openspec/specs/serialization-formats/spec.md
  */
 
 import type { AerospaceState } from '@/stores/aerospaceState';

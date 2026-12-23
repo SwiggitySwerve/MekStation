@@ -7,8 +7,6 @@
  * The chip keeps a readable on-screen size: its font holds 10 to 13 screen
  * pixels across camera zoom. When that size no longer fits inside the hex,
  * the cell shows no chip and the movement band outlines carry the range.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import type {
   IMovementRangeHex,

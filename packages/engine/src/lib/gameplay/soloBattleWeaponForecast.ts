@@ -1,7 +1,6 @@
 /**
  * Weapon forecast for the solo battle board: the projection the engine
  * stamps on a declared attack, shown before the player proposes it.
- * @spec openspec/specs/game-engine-orchestration/spec.md
  */
 import type { ISoloCombatProfile } from '@/lib/gameplay/soloRoster';
 import type {

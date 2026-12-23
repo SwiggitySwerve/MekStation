@@ -3,8 +3,6 @@
  * is placed: `useIntentComposerMap` exposes the unit's current or picked
  * facing for a ready unit, prices the turn with the shared turning owner, and
  * Lock In declares it through the real `InteractiveSession`.
- *
- * @spec openspec/specs/tactical-movement-intent/spec.md
  */
 
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';

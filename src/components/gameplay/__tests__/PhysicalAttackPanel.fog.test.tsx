@@ -4,8 +4,6 @@
  * early and the ordinary melee window, and a concealed adjacent enemy (and
  * any pod it carries) never surfaces. Rejected-order notices belong to the
  * attacker they were raised for.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen } from '@testing-library/react';

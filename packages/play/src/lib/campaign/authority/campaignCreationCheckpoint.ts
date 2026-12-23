@@ -39,9 +39,6 @@
  * Creation-time ownership is recorded under the reserved mission id
  * below, so it can never collide with a real mission's per-mission
  * claims - a player claiming a force for mission M is a different row.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/campaign-management/spec.md
- *   ("Campaign Creation Has an Awaited Authority Checkpoint")
  */
 
 import type { ICampaignCutoverMarker } from '@/lib/campaign/authority/campaignCutoverMarker';

@@ -5,8 +5,6 @@ import { getEquipmentCalculatorService } from '@/services/equipment/EquipmentCal
  * Physical Weapon Type Definitions
  *
  * Defines melee and physical weapons for BattleMechs.
- *
- * @spec openspec/specs/physical-weapons-system/spec.md
  */
 
 import { RulesLevel } from '../enums/RulesLevel';

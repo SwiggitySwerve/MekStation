@@ -6,8 +6,6 @@
  * On a full desktop battle, which uses the round battle controls, opening
  * and closing the Map flyout moves its tools off the board and back while
  * the camera lens stays put; an untouched live camera stays still.
- *
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 import { act, render, screen, within } from '@testing-library/react';
 

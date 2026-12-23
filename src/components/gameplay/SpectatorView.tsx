@@ -85,7 +85,7 @@ export function SpectatorView(): React.ReactElement {
           flag that filters mode-restricted slot owners (per spec
           `Shell Mode Ownership`). Note that no action-dock slot owner
           is registered here — spectator gets no private commands by
-          construction, satisfying tasks.md §3.2. PlaybackControls
+          construction. PlaybackControls
           remain because they are public (observer-controlled) not
           private (combat-actor-controlled). */}
       <TacticalCommandShell

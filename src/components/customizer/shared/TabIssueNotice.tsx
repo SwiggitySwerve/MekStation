@@ -6,8 +6,6 @@
  * Cooling"), with a link that opens the build status panel for everything.
  * Wording comes from `getTabIssueNotice`; the editor renders it once for the
  * active tab, so no tab shows its own copy.
- *
- * @spec openspec/specs/customizer-tabs/spec.md
  */
 
 import React from 'react';

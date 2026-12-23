@@ -1,5 +1,4 @@
 /**
- * @spec openspec/specs/campaign-authority/spec.md
  * Shared trust boundary for solo settings, preview, launch and retry.
  */
 import type Database from 'better-sqlite3';

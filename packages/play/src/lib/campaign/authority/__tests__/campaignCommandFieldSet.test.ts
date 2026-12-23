@@ -1,5 +1,4 @@
 /**
- * @spec openspec/specs/campaign-authority/spec.md
  * The field vocabulary a conflict decision is made in (umbrella 8.4).
  *
  * Disjointness is only as trustworthy as the paths it compares. Pins:

@@ -10,7 +10,6 @@ import { TechBase } from '@/types/enums/TechBase';
 import { computeVehicleMountedWeightBreakdown } from '../mountedWeight';
 import { resolveVehicleAccessoryMass } from '../variableEquipmentMass';
 
-/** @spec establish-all-unit-data-parity/vehicle-unit-system */
 // MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587:
 // MiscType.java:660-666,10270-10281; RoundWeight.java:56-68;
 // TestEntity.java:631-667. mm-data 50f7efe's 19 frozen sealing rows.

@@ -4,7 +4,7 @@
  * Emits a focus request when the active unit changes so that camera
  * consumers (minimap, camera controls) can pan to the newly-active unit.
  *
- * Design (per add-tactical-turn-order-and-phase-rail design.md):
+ * Design:
  * - This adapter is intentionally decoupled from the camera. It emits a
  *   typed `IFocusRequest` value; the camera consumer decides whether and
  *   how to act on it (e.g. honouring the `autoCenterOnActivation` setting).
@@ -12,9 +12,6 @@
  *   the live activeUnit. The shell's `inspectedUnit` carries the cursor
  *   unit in replay, so we read that when shellMode === 'replay'.
  * - Returns `null` when there is no active unit or no position data.
- *
- * @spec openspec/changes/add-tactical-turn-order-and-phase-rail/specs/game-session-management/spec.md
- *   "Activation Focus Requests" ADDED requirement
  */
 
 import { useRef } from 'react';

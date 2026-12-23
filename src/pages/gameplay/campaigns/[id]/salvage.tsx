@@ -5,8 +5,6 @@
  * running mercenary-share value total (CP2a, design D5). Accept/decline
  * flips the item `status` on the campaign's `salvageAllocations` via the
  * persistence store.
- *
- * @spec openspec/changes/add-campaign-bay-ui/specs/campaign-bay-ui/spec.md
  */
 
 import React, { useState } from 'react';

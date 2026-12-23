@@ -1,8 +1,6 @@
 /**
  * Physical attack command family — availability + commit dispatch
  * tests.
- *
- * @spec openspec/changes/add-tactical-action-menu-system/specs/tactical-map-interface/spec.md
  */
 
 import type {

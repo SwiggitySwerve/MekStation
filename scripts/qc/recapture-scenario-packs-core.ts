@@ -76,9 +76,6 @@ import { execFileSync } from 'node:child_process';
  * Usage:
  *   npx tsx scripts/qc/recapture-scenario-packs-core.ts [--pack <id>[,<id>...]] [--json]
  *   (normally invoked via `node scripts/qc/recapture-scenario-packs.mjs`)
- *
- * @spec openspec/changes/add-scenario-packs/specs/scenario-packs/spec.md
- * @spec openspec/changes/add-scenario-packs/design.md (D7, R6, R9)
  */
 import fs from 'node:fs';
 import path from 'node:path';

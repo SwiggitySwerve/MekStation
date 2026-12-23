@@ -182,7 +182,6 @@ async function broadcastEventInMode(
   // The lock is already committed. Check its audience at that boundary, but
   // number the move before its lock, just as reconnect reads the two rows.
   // Phase-wide reveals keep their existing publication order.
-  // @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
   const releaseAtLock =
     revealEvent.type === GameEventType.MovementLocked &&
     declarations.length > 0;

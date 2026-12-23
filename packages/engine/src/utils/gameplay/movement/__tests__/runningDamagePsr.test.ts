@@ -7,8 +7,6 @@
  * gyro ignores its first hit, a hip and a gyro together are still one roll,
  * and walking or jumping never rolls. An evade step counts as a run
  * (`MoveStep.java` L2257-L2260).
- *
- * @spec openspec/changes/close-combat-psr-parity-gaps/specs/piloting-skill-rolls/spec.md
  */
 
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';

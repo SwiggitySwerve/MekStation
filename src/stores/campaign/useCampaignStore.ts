@@ -5,7 +5,6 @@
  * roster concern. Standalone deployment / force-builder state remains owned by
  * `src/stores/useForceStore.ts`; this store references campaign forces through
  * its nested forces store rather than duplicating that UI concern.
- * @spec openspec/specs/campaign-system/spec.md
  */
 
 import { create, StoreApi } from 'zustand';

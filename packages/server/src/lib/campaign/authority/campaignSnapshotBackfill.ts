@@ -28,9 +28,6 @@
  * so a second run without the marker check would happily rewrite when the
  * import happened. Nothing here deletes or edits the snapshot it imported
  * from - the migration is additive, exactly as the requirement says.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/campaign-persistence/spec.md
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/design.md (Migration Plan step 5)
  */
 
 import type { ICampaignCutoverMarker } from '@/lib/campaign/authority/campaignCutoverMarker';

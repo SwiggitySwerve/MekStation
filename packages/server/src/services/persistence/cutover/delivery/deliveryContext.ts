@@ -2,7 +2,6 @@
  * Shared state for one delivery verification: read-only readers on the
  * copies, the owner link inventory for the same handles, and the issue
  * list. Readers prepare only statements SQLite reports as read-only.
- * @spec openspec/specs/campaign-replication/spec.md
  */
 import type { ISqliteLinkInventory, ISqliteRecordRef } from '../links';
 import type { IBrowserRecordRef } from '../reconcile';

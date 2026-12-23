@@ -28,8 +28,6 @@
  * stored beside the number and an acknowledgement naming a different one
  * is refused as foreign - reusing the task-3.3 fault vocabulary rather
  * than minting a second one.
- *
- * @spec openspec/specs/campaign-replication/spec.md
  */
 
 import type { Database } from 'better-sqlite3';

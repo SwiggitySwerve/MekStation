@@ -8,8 +8,7 @@ import type {
  * today's catalog or the global campaign store, and a producer-3 session
  * recovered without a roller never draws on its public `config.seed`.
  * Explicit local rollers (a verifier's dice) are honored as given.
- * @spec packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
- * @spec openspec/specs/game-session-management/spec.md
+ * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 

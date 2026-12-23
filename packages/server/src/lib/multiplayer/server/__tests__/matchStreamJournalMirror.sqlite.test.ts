@@ -15,8 +15,6 @@
  * here with the real machinery - a candidate anchored below the head,
  * a sealed manifest, a held lease, `activateCandidateBranch`, and the
  * store tail moved into `mp_match_events_superseded`.
- *
- * @spec openspec/changes/adopt-combat-journal-cutover-and-gm-rewind/design.md (S1, S5)
  */
 
 import Database from 'better-sqlite3';

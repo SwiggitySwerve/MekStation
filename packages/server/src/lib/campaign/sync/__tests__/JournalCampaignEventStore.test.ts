@@ -10,9 +10,6 @@
  * recovery of the whole envelope. The cutover flag is on: the production
  * factory returns the journal store to a caller that passes a journal
  * factory and the in-memory store to one that passes none.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D1, D10)
- * @spec openspec/changes/design-campaign-authority-and-sync/specs/coop-campaign-sync/spec.md
  */
 
 import Database from 'better-sqlite3';

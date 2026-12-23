@@ -6,8 +6,6 @@
  * - resolvePendingPSRs rolls 2d6 vs TN, emits PSRResolved
  * - Failure → UnitFell + PilotHit chain
  * - attemptStandUp: prone unit success → UnitStood; failure → still prone
- *
- * @spec openspec/changes/wire-piloting-skill-rolls/tasks.md § 11
  */
 
 import { describe, it, expect } from '@jest/globals';

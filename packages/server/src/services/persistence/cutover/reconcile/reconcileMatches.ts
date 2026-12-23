@@ -4,7 +4,6 @@
  * carried file history of the same match by its replay surface identity.
  * SQLite keeps no comparable digest for a match log, so a browser log
  * whose id SQLite also stores a history for blocks.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import {
   block,

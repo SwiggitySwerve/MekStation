@@ -5,9 +5,6 @@
  * `IProtoMechRecordSheetUnitInput` shape consumed by
  * `RecordSheetService.extractData`. The `unitType` hint resolves via
  * `dispatchTargetFromUnit` to the `'protomech'` dispatch kind.
- *
- * @spec openspec/changes/wire-non-mech-customizer-preview/specs/record-sheet-export/spec.md
- *        Requirement: Customizer Non-Mech Preview And Export Path
  */
 
 import type { IProtoMechRecordSheetUnitInput } from '@/services/printing/recordsheet/dispatchTarget';

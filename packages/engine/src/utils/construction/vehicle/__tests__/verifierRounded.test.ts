@@ -126,7 +126,7 @@ function makeCombatState(
 describe('VehicleWeightBreakdown.verifierRounded', () => {
   it.each([
     // 50 t tracked fusion 100: engine 4.5 + controls 2.5 + structure 5 = 12 t fixed.
-    // SM1A example (design.md): 49.75 t exact -> 0.25 t free locally, 50 t verifier.
+    // SM1A example: 49.75 t exact -> 0.25 t free locally, 50 t verifier.
     [37.75, 49.75, 50, 0.25, true],
     // Exact half-ton boundary: local and verifier agree at 50 t.
     [38, 50, 50, 0, true],
@@ -134,9 +134,9 @@ describe('VehicleWeightBreakdown.verifierRounded', () => {
     [38.0004, 50.0004, 50, 0, true],
     // 500g (50.0005 t): nearest-kg rounds to 50.001 -> half-ton ceil 50.5 t; local stays 0 t free.
     [38.0005, 50.0005, 50.5, 0, true],
-    // design.md strict 50 t example: 50.004 t reads 50.00 locally (0 free), 50.5 t in verifier.
+    // Strict 50 t example: 50.004 t reads 50.00 locally (0 free), 50.5 t in verifier.
     [38.004, 50.004, 50.5, 0, true],
-    // design.md 50.005 t: local charges 50.01 (-0.01 free), verifier returns 50.5 t.
+    // 50.005 t: local charges 50.01 (-0.01 free), verifier returns 50.5 t.
     [38.005, 50.005, 50.5, -0.01, false],
     // Clearly overweight fractional load: 50.25 t -> -0.25 free locally, 50.5 t verifier.
     [38.25, 50.25, 50.5, -0.25, false],

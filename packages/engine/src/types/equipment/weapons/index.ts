@@ -2,8 +2,6 @@
  * Weapons Barrel Export
  *
  * Central export for weapon types only.
- *
- * @spec openspec/specs/weapon-system/spec.md
  */
 
 // Interfaces and Enums

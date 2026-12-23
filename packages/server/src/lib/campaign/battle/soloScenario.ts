@@ -1,7 +1,3 @@
-/**
- * @spec openspec/specs/encounter-system/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
- */
 import type Database from 'better-sqlite3';
 
 import type { IMission } from '@/types/campaign/Mission';

@@ -1,8 +1,5 @@
 # Battle outcome application
 
-@spec openspec/specs/campaign-combat-loop/spec.md
-@spec openspec/specs/awards/spec.md
-
 [planBattleOutcome](planBattleOutcome.ts) owns the calculation for one match. It takes the campaign, outcome, roster, vault pilots, time and vault-write permission as data. It reads no browser store. An applied match produces no effects. A failed calculation throws before any caller commits. The launch manifest maps session units back to campaign instances. The resulting plan contains the campaign, roster patches, career records, events and proposed effects.
 
 ## Pilot tallies

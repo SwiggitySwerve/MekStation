@@ -2,7 +2,6 @@
  * Mission history reads saved reports as plain language: counts agree with
  * their nouns, saved codes become labels, and a zero recovered value is
  * explained only when the wreck was destroyed.
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import { render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom';

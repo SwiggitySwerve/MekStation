@@ -9,7 +9,7 @@
  * negative assertion is absence-safe.
  *
  * PROVEN HERE (letters quoted from
- * openspec/changes/harden-gm-two-player-campaign-sessions/specs/e2e-testing/spec.md):
+ * e2e/gm-two-player-acceptance-scenarios.md):
  *
  * E2E-20: "WHEN Player 1 submits a sealed choice THEN Player 1 and the
  *   GM MAY see it while Player 2 artifacts SHALL contain neither the
@@ -160,8 +160,6 @@
  * public deploy hex, so the board clause cannot pass on an unmoved
  * token. Every other row keeps radius 4, where the hosted packs already
  * measure both units in weapon range.
- *
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
  *
  * @tags @privacy-pack @tactical @E2E-19 @E2E-20 @E2E-21 @E2E-22 @E2E-23
  * @tags @E2E-24 @E2E-25 @E2E-26 @E2E-27 @E2E-28

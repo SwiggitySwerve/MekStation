@@ -5,8 +5,6 @@
  * Covers: host open issues a room code; join receives a snapshot + the
  * full log; resync streams only the missing tail; large-gap resync
  * receives a fresh snapshot; host disconnect pauses the session.
- *
- * @spec openspec/changes/add-shared-campaign-state/specs/coop-campaign-sync/spec.md
  */
 
 import type {

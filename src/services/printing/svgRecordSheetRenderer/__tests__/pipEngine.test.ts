@@ -3,9 +3,6 @@
  *
  * Covers region-geometry pip layout, the `grouped`-layout
  * element-lookup fallback, and the alternate-clustering flag.
- *
- * @spec openspec/changes/add-templated-vehicle-aero-proto-record-sheets/specs/record-sheet-export/spec.md
- *   (Requirement: Shared Dynamic Pip Engine)
  */
 
 import { layoutPips, layoutPipsInGroup, resolvePipGroup } from '../pipEngine';

@@ -1,8 +1,6 @@
 /**
  * Read the selected campaign force and attach each instance's condition.
  * No display value can overwrite a construction, pilot or journal identity.
- * @spec openspec/specs/encounter-system/spec.md
- * @spec openspec/specs/campaign-unit-combat-state/spec.md
  */
 import type { ISoloSource } from '@/lib/campaign/authority/soloAuthority';
 import type { IEncounter } from '@/types/encounter';

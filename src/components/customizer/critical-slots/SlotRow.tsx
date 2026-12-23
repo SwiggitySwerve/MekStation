@@ -3,8 +3,6 @@
  *
  * Single critical slot display with drag-and-drop support.
  * Matches MegaMekLab's visual style.
- *
- * @spec openspec/specs/critical-slots-display/spec.md
  */
 
 import React, { useState, useEffect, memo } from 'react';

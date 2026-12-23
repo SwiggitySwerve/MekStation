@@ -14,7 +14,6 @@
  * These are PURE functions of an `ICampaign` — no store subscription, no
  * mutation. Bay pages call them against `getCampaign()`.
  *
- * @spec openspec/changes/add-campaign-bay-ui/specs/campaign-bay-ui/spec.md
  * @module stores/campaign/campaignBaySelectors
  */
 

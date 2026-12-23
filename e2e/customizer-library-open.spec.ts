@@ -340,7 +340,6 @@ function statusItem(shell: Page | Locator, label: string) {
     .locator('..');
 }
 
-/** @spec openspec/specs/customizer-responsive-layout/spec.md */
 async function expectStatsFit(bar: Locator) {
   // A clipped row can leave the document's own scrollWidth unchanged.
   const clipped = await bar.evaluate((node) => {
@@ -361,7 +360,6 @@ async function expectStatsFit(bar: Locator) {
   expect(clipped).toEqual([]);
 }
 
-/** @spec openspec/specs/customizer-responsive-layout/spec.md */
 async function expectPersonnelStats(page: Page, expectedRows: number[]) {
   const bar = page.getByRole('group', { name: 'Unit statistics' });
   await expectStatsFit(bar);
@@ -449,7 +447,6 @@ for (const viewport of VIEWPORTS) {
   test.describe(`library open, ${viewport.name} layout`, () => {
     test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
-    /** @spec openspec/specs/multi-unit-tabs/spec.md */
     test('an unsupported configuration explains the refusal inside Add Unit and lets the player choose again @customizer', async ({
       page,
     }, info) => {
@@ -1472,7 +1469,6 @@ test.describe('library persistence and printing', () => {
     return svg;
   }
 
-  /** @spec openspec/specs/vehicle-unit-system/spec.md */
   async function expectRailcarSheet(page: Page, svg: string) {
     const shell = page.getByTestId('vehicle-customizer');
     const bv = (
@@ -1612,7 +1608,6 @@ test.describe('library persistence and printing', () => {
     test.describe(`library flows ${viewport.width}`, () => {
       test.use({ viewport });
 
-      /** @spec openspec/specs/multi-unit-tabs/spec.md */
       for (const design of [
         {
           chassis: 'AA Jump Infantry',
@@ -1797,7 +1792,6 @@ test.describe('library persistence and printing', () => {
         });
       }
 
-      /** @spec openspec/specs/customizer-responsive-layout/spec.md */
       test('vehicle checks show every reason, navigate and recover @customizer', async ({
         page,
       }) => {
@@ -1879,7 +1873,6 @@ test.describe('library persistence and printing', () => {
         await expect(ok).toBeFocused();
       });
 
-      /** @spec openspec/specs/vehicle-unit-system/spec.md */
       test('vehicle checks let the player correct only the Air Car fuel error @customizer', async ({
         page,
       }) => {
@@ -1908,7 +1901,6 @@ test.describe('library persistence and printing', () => {
         await expect(dialog.getByText(/Armor allocated \(32\)/)).toBeVisible();
       });
 
-      /** @spec openspec/specs/customizer-tabs/spec.md */
       for (const unit of [
         {
           chassis: 'HTE Micro-Copter',

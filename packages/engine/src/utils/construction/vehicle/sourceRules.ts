@@ -1,6 +1,5 @@
 /**
  * Vehicle validation rule owner. The Tank, VTOL and support-vehicle handlers pass their parsed source facts.
- * @spec openspec/specs/vehicle-unit-system/spec.md
  */
 import {
   getTankMaxTonnage,

@@ -386,7 +386,6 @@ function formatPilotHit(
   };
 }
 
-// @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
 function formatMoraleShift(event: IGameEvent): IEventFormatParts {
   const { side, from, to, cause } = event.payload as IMoraleShiftedPayload;
   // Older or partially disclosed entries may only have the event name.

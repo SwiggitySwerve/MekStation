@@ -678,7 +678,6 @@ export class InteractiveSession
   /**
    * The existing accessor returns [] for both an unarmed unit and an
    * unknown id. Display projections must preserve that distinction.
-   * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
    */
   hasUnitWeaponRoster = (unitId: string): boolean =>
     this.weaponsByUnit.has(unitId);
@@ -686,7 +685,6 @@ export class InteractiveSession
   /**
    * Read-only view of the engine tonnage map (`projectAdaptedUnits`) that the
    * physical command resolves the attacker with. `undefined` for unknown ids.
-   * @spec openspec/specs/physical-attack-system/spec.md
    */
   getUnitTonnage = (unitId: string): number | undefined =>
     this.tonnageByUnit.get(unitId);
@@ -719,8 +717,6 @@ export class InteractiveSession
    * @param targetHex  - Hex coordinate of the target.
    * @returns `IIndirectFireResolution` with `permitted`, `isIndirect`, `spotterId`,
    *          `basis`, `toHitPenalty`, and optionally `reason`.
-   *
-   * @spec openspec/specs/indirect-fire-system/spec.md
    */
   computeIndirectFireContext = (
     attackerId: string,

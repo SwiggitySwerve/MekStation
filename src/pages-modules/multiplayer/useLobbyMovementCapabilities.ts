@@ -2,8 +2,6 @@
  * Planner capabilities for a hosted lobby match: the seat this identity
  * occupies names the side, and a lobby match records no campaign
  * assignments, so built-ins adapt as the host adapts them.
- *
- * @spec openspec/changes/show-movement-consequences/specs/tactical-movement-intent/spec.md
  */
 import { useMemo } from 'react';
 

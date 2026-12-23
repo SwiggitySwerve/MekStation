@@ -1,8 +1,6 @@
 /**
  * Gameplay Layout Component
  * Main split-view layout for the gameplay interface.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import React, { useCallback, useMemo, useRef, useState } from 'react';

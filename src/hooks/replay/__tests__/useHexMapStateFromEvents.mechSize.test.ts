@@ -2,8 +2,6 @@
  * Replays and online matches build their map tokens from the event log. Each
  * mech keeps the weight class its recorded tonnage implies, as in a local
  * battle, so a light mech is not drawn at the default medium size.
- *
- * @spec openspec/specs/unit-sprite-system/spec.md
  */
 import type { IGameUnit, IMechToken, IUnitGameState } from '@/types/gameplay';
 

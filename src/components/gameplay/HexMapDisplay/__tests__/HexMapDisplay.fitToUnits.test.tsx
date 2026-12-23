@@ -212,7 +212,6 @@ describe('HexMapDisplay fit-to-units default camera', () => {
     expect(interaction().zoom).toBeGreaterThan(1);
   });
 
-  // @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
   it.each(['pan', 'zoom'])(
     'refits on a new order until a manual %s, then respects Reset',
     (action) => {
@@ -278,7 +277,6 @@ describe('HexMapDisplay fit-to-units default camera', () => {
       global.ResizeObserver = RealResizeObserver;
     });
 
-    // @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
     it('publishes control bounds only once a fit has both a viewport and a unit', () => {
       sizerBox = { width: 0, height: 0 };
       const { interaction, rerender } = renderMap(TOKENS, 'opening', true);
@@ -346,7 +344,6 @@ describe('HexMapDisplay fit-to-units default camera', () => {
     // phone and kept the desktop framing, with the units under the overlays.
     const PHONE = { width: 375, height: 224 };
 
-    // @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
     it('keeps one fit when entering battle before the resize observer catches up', () => {
       const { interaction, rerender } = renderMap(TOKENS, 'desk');
       sizerBox = { ...PHONE };

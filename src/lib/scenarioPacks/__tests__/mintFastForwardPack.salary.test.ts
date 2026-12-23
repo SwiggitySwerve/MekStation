@@ -1,8 +1,5 @@
 /**
  * Fast-forward packs and campaign saves share the roster projection.
- *
- * @spec openspec/specs/scenario-packs/spec.md
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 

@@ -1,10 +1,8 @@
 /**
  * Repair Bay — render tests
  *
- * Covers tasks.md 3.5 and the spec scenarios "Repair Bay lists tickets
+ * Covers the scenarios "Repair Bay lists tickets
  * grouped by unit", "Priority reorder persists", "Repair Bay empty state".
- *
- * @spec openspec/changes/add-campaign-bay-ui/specs/campaign-bay-ui/spec.md
  */
 
 import { fireEvent, render, screen } from '@testing-library/react';

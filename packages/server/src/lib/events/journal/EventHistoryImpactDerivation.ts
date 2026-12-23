@@ -41,8 +41,6 @@
  * revision-carrying index. Also not claimed: the concrete campaign and
  * combat viewer digesters. The probe is injected so this stays out of the
  * live projection surfaces; adopting them is their owners' work.
- *
- * @spec openspec/changes/add-authoritative-history-branches/specs/event-store/spec.md
  */
 
 import type Database from 'better-sqlite3';

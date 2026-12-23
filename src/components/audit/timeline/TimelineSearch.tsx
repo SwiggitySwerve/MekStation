@@ -1,8 +1,6 @@
 /**
  * TimelineSearch Component
  * Debounced search input for full-text event search.
- *
- * @spec openspec/changes/add-audit-timeline/specs/audit-timeline/spec.md
  */
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';

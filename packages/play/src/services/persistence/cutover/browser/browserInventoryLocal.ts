@@ -6,7 +6,6 @@
  * value this build would hydrate, and both the key and its slot stay
  * listed. The owner publishes an "outdated tab" notice when it detects an
  * overwrite; that notice is recorded as an issue and withdrawn again.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 
 import type { StateStorage } from 'zustand/middleware';

@@ -29,8 +29,6 @@
  * Projector compatibility is the fifth check the spec names; it belongs to
  * the checkpoint contract and lands with candidate verification (PR 2). It
  * is deliberately NOT claimed here.
- *
- * @spec openspec/changes/add-authoritative-history-branches/specs/event-store/spec.md
  */
 
 import type {

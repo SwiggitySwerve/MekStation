@@ -1,6 +1,0 @@
-{
-  "name": "fit-equipment-from-catalog",
-  "status": "implemented",
-  "reason": "Catalog context follows the open unit and placement choices use the same rule. See docs/audits/2026-12-14-editor-catalog.md for checks.",
-  "lastReviewed": "2026-12-14"
-}

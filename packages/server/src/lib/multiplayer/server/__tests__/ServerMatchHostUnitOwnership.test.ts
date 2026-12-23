@@ -256,7 +256,6 @@ describe('ServerMatchHost unit ownership', () => {
   });
 });
 
-// @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
 it('checks the authenticated seat before accepting an order or passing a unit', async () => {
   const { host, matchId } = await makeHost(false, true);
   const read = () => host.getSessionForTests();

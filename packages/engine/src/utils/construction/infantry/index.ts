@@ -1,7 +1,5 @@
 /**
  * Infantry Construction — Barrel Export
- *
- * @spec openspec/changes/add-infantry-construction/specs/infantry-unit-system/spec.md
  */
 
 export {

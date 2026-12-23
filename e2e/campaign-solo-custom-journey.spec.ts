@@ -11,11 +11,6 @@
  * first battle produced and checks the rules for that outcome: an intact
  * unit is Ready, a worn one Damaged, and an unfit pilot is replaced by the
  * reserve through the desk, which changes crew but not the unit.
- *
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/campaign-unit-combat-state/spec.md
- * @spec openspec/specs/record-sheet-export/spec.md
  */
 import { test, expect } from '@playwright/test';
 

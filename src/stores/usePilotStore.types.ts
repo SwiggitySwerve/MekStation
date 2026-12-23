@@ -3,8 +3,6 @@
  * store file under the per-file line budget. Imported by the store
  * itself and by the per-domain slice modules so each slice can typecheck
  * its `set` / `get` signatures against the same shared shape.
- *
- * @spec openspec/changes/add-pilot-system/specs/pilot-system/spec.md
  */
 
 import {

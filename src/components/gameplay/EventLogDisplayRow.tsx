@@ -15,9 +15,6 @@ interface EventRowProps {
   /**
    * Called when the user clicks this row to focus the map on the
    * relevant unit or hex.
-   *
-   * @spec openspec/specs/tactical-map-interface/spec.md
-   *   "Feed row focuses event participants" scenario
    */
   readonly onRowFocus?: (eventId: string, unitId?: string) => void;
 }
@@ -72,7 +69,6 @@ export function rowActor({
 }
 
 // Keep the search index in the same reading order as the rendered fields.
-// @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
 function eventRowFields(
   event: IFormattedEventWithGrouping,
   actorLookup?: Record<string, string>,

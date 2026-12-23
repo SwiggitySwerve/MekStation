@@ -7,7 +7,6 @@
  * `mergeLiveAmmoIntoWeaponStatuses` for ammunition, `getLiveWeaponLegality`
  * for destroyed or jammed mounts, `workingHeatSinkCapacity` for dissipation
  * and the `hitLocation` location list and labels. It adds no rule of its own.
- * @spec openspec/specs/record-sheet-export/spec.md
  */
 
 import type {

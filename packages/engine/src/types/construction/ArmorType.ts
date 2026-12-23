@@ -2,8 +2,6 @@
  * Armor Type Definitions
  *
  * Defines all standard BattleTech armor types.
- *
- * @spec openspec/specs/armor-system/spec.md
  */
 
 import { RulesLevel } from '../enums/RulesLevel';

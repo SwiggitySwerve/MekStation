@@ -1,5 +1,4 @@
 /** Applied damage at the current frame of the lesson.
- * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
  */
 import { damageLocationShortLabel } from '@/components/gameplay/effects/damageEffectHelpers';
 import { AppIcon } from '@/components/ui/AppIcon';

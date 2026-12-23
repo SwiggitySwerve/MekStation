@@ -12,8 +12,6 @@
  *
  * Java walks the locations Head, Torso, Right Arm, Left Arm, Legs, Main Gun
  * (ProtoMek.java:102-108; firstArmorIndex() is LOC_HEAD).
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/protomech-unit-system/spec.md
  */
 
 import { createNewProtoMechStore } from '@/stores/useProtoMechStore';

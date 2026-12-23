@@ -7,8 +7,6 @@
  * next shooter must choose again, even if the server later returns to
  * that activation. Ordinary rerenders of the same
  * activation keep it. Legacy simultaneous play keeps one unscoped choice.
- *
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
  */
 import { useCallback, useState } from 'react';
 

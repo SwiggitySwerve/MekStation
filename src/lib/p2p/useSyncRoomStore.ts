@@ -3,8 +3,6 @@
  *
  * Zustand store for managing P2P sync room state.
  * Wraps the SyncProvider for React integration.
- *
- * @spec openspec/changes/add-p2p-vault-sync/specs/vault-sync/spec.md
  */
 
 import { create } from 'zustand';

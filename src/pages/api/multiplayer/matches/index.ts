@@ -4,9 +4,6 @@
  * `POST /api/multiplayer/matches` creates a new match. The host id is
  * always derived from the verified bearer token; any client-supplied
  * host id is ignored to prevent impersonation.
- *
- * @spec openspec/specs/player-identity/spec.md
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

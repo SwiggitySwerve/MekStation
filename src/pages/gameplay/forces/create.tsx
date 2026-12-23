@@ -2,8 +2,6 @@ import { useRouter } from 'next/router';
 /**
  * Force Creation Page
  * Create a new force with name, type, and affiliation.
- *
- * @spec openspec/changes/add-force-management/proposal.md
  */
 import { useState, useCallback } from 'react';
 

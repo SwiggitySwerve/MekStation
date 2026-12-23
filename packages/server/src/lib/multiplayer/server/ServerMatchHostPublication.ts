@@ -18,8 +18,6 @@ import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
  *
  * The module owns four passes: resume a previous run's undelivered
  * records, commit, publish, record the delivery.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/multiplayer-server/spec.md
  */
 import type {
   IEventMessage,

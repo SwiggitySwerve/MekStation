@@ -17,9 +17,6 @@
  * This module is a pure deterministic function of numeric heat state — it
  * never consumes `SeededRandom`, so SimulationRunner seed sequences stay
  * stable (design D6).
- *
- * @spec openspec/changes/add-ai-resource-planning/specs/simulation-system/spec.md
- *   Requirement: Multi-Turn Heat Projection
  */
 
 /**

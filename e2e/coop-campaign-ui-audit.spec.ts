@@ -1,7 +1,7 @@
 /**
  * Co-op campaign UI audit proof.
  *
- * Covers the OpenSpec UI audit requirement for the live co-op campaign
+ * Covers the UI audit of the live co-op campaign
  * journey: create, join, host dashboard, guest dashboard, guest proposal,
  * and mission launch. The test writes a per-run evidence bundle with
  * screenshots and a compact report while also asserting screen fit,
@@ -278,7 +278,6 @@ function writeEvidenceReport(): void {
       {
         auditId: AUDIT_ID,
         generatedAt: new Date().toISOString(),
-        spec: 'openspec/changes/prove-live-coop-campaign-journey/specs/e2e-testing/spec.md',
         entries: evidenceEntries,
       },
       null,

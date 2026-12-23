@@ -8,8 +8,6 @@
  *
  * Per TechManual p.113: adjacent attacker vs. prone target → -2 (easier);
  * ranged attacker vs. prone target → +1 (harder).
- *
- * @spec openspec/changes/fix-combat-rule-accuracy/specs/to-hit-resolution/spec.md
  */
 
 import { calculateProneModifier } from '@/utils/gameplay/toHit/damageModifiers';

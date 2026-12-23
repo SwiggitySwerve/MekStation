@@ -27,11 +27,6 @@
  * verified playerId into `joinMember` / `joinGuest` / `resyncGuest`,
  * records `CampaignAck` frames via `noteParticipantAcknowledged`, and
  * consults `evaluateScenarioLaunch` before committing `AdvanceDay`.
- *
- * @spec openspec/changes/add-shared-campaign-state/specs/coop-campaign-sync/spec.md
- * @spec openspec/changes/add-shared-campaign-state/design.md (D6)
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/coop-campaign-sync/spec.md
- *       (Campaign Progression Requires Convergence)
  */
 
 import type { CampaignMatchHost } from '@/lib/multiplayer/server/CampaignMatchHost';

@@ -3,8 +3,6 @@ import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjectio
  * One owner for whether a solo roster unit can deploy. The desk shows these
  * reasons and the launch preview refuses on the first blocker, so a unit the
  * desk offers is one the preview accepts on the same saved roster.
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/campaign-unit-combat-state/spec.md
  */
 import type { SerializedCampaignRosterEntry } from '@/types/campaign/SerializedCampaign';
 

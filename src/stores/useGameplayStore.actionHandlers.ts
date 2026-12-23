@@ -401,7 +401,6 @@ function handleContinueAction(context: GameplayActionContext): void {
   context.set({ session: advancePhase(session) });
 }
 
-// @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
 function handleTurnChoice(context: GameplayActionContext): void {
   const { interactiveSession: host, payload } = context;
   if (!host || !context.session.currentState.sequencedTurns) return;

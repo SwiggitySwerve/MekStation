@@ -20,8 +20,6 @@
  *   inferring it from whether a socket happens to be connected.
  * - It never claims source authority. A redeemed record is a replica,
  *   full stop; the D2 command gate then refuses local mutation.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D2)
  */
 
 import type { ICampaignGrantToken } from '@/lib/campaign/grants/ICampaignGrantStore';

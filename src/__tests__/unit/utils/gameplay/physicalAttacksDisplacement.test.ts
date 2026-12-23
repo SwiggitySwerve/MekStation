@@ -1,9 +1,5 @@
 /**
  * Tests for `physicalAttacks/displacement.ts` — charge miss + push helpers.
- *
- * @spec openspec/changes/implement-physical-attack-phase/specs/physical-attack-system/spec.md
- *  - Requirement "Charge Miss Displaces Attacker To Side Hex"
- *  - Requirement "Push Resolution"
  */
 
 import { describe, it, expect } from '@jest/globals';

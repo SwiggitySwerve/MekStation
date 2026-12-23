@@ -29,9 +29,6 @@
  * (`MMConstants.INFANTRY_PRIMARY_WEAPON_DAMAGE_CAP`, per the 09/2021
  * errata) — and adds the `DAMAGE+j` row generator the record sheet
  * needs. It is a transcription, not a design: do not alter the formula.
- *
- * @spec openspec/changes/add-templated-infantry-battlearmor-record-sheets/specs/record-sheet-export/spec.md
- *   (Requirement: Infantry Damage-Per-Trooper Formula)
  */
 
 import { INFANTRY_PRIMARY_WEAPON_DAMAGE_CAP } from '@/utils/construction/infantry/primaryWeaponDamage';

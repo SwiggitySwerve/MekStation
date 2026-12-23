@@ -15,8 +15,7 @@
  * read other than the two handles are out of reach, so a unit that would
  * need them is refused rather than read from the live process.
  *
- * @spec packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
- * @spec openspec/specs/game-session-management/spec.md
+ * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IGameEvent, IGameSession } from '@/types/gameplay';

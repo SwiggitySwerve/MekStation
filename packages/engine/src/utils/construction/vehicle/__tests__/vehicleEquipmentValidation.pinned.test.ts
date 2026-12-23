@@ -1,4 +1,3 @@
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/unit-entity-model/spec.md */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 

@@ -6,8 +6,6 @@
  * - compact: Single-row list item (~60px height)
  * - standard: Two-column detail view
  * - gameplay: Active game variant with damage/wound controls
- *
- * @spec Phase 2 - Gameplay Roadmap
  */
 
 import React from 'react';

@@ -8,8 +8,6 @@
  * own opening (`historicalBattleEvents`), through the decision seam the
  * journal host commits, so the historical digest stays asserted exactly. The
  * comparison then allows only the approved opening and placement differences.
- * @spec openspec/specs/game-session-management/spec.md
- * @spec openspec/specs/replay-library/spec.md
  */
 import type { IIntent } from '@/types/multiplayer/Protocol';
 

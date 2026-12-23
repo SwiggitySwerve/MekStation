@@ -10,8 +10,6 @@
  * typed and cannot borrow/convert into viewer authority; membership
  * revision changes invalidate the revision-bound cache; and a healthy
  * authorized control resolves throughout.
- *
- * @spec openspec/changes/add-authority-audit-and-privacy-proof/specs/authority-history/spec.md
  */
 
 import {

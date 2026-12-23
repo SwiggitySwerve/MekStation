@@ -6,8 +6,6 @@
  *   - `aggregateBatchOutcomes` (reducer)
  *   - `useQuickResolve` hook + downstream UI (Sub-Branch B's
  *     `QuickSimResultPanel` etc.)
- *
- * @spec openspec/changes/add-quick-resolve-monte-carlo/specs/after-combat-report/spec.md
  */
 
 import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';

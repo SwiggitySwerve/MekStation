@@ -4,9 +4,6 @@
  * Asserts every weapon entry carries a usable canonical per-trooper
  * damage value, the data input the record-sheet damage-per-trooper
  * formula consumes.
- *
- * @spec openspec/changes/add-templated-infantry-battlearmor-record-sheets/specs/infantry-unit-system/spec.md
- *   (Requirement: Primary Weapon Types — infantryDamage field)
  */
 
 import { getInfantryWeaponTable } from '../weaponTable';

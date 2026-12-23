@@ -7,11 +7,6 @@
  *  - ARIA labels for each location input are correct
  *  - Armor inputs reflect armorByLocation values from the store
  *  - setLocationArmor is called when an input changes
- *
- * @spec openspec/changes/add-per-type-armor-diagrams/specs/armor-diagram/spec.md
- *       Requirement: ProtoMech 5-Location Compact Diagram
- *       Scenario: Main Gun location conditional on hasMainGun
- *       Scenario: Compact layout fits 5 ProtoMechs side-by-side
  */
 
 import { fireEvent, render, screen } from '@testing-library/react';

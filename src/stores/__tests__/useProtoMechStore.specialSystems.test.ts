@@ -11,8 +11,6 @@
  * - MegaMekLab 62bf19360382049e2e6a1e8f24e859e27bdc5878:
  *   - PMStructureTab.java:568-624 (walkChanged, jumpChanged), 754-784 (setEnhancement)
  *   - MovementView.java:216-222, 370-371, 493-494
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/protomech-unit-system/spec.md
  */
 
 import fs from 'node:fs';

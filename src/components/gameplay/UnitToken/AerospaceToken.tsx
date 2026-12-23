@@ -6,11 +6,6 @@
  *   - Velocity vector arrow: length proportional to velocity, oriented along heading
  *   - Altitude badge: "ALT:N" in a stable corner of the token
  *   - Landed visual distinction: velocity vector omitted, token desaturated
- *
- * @spec openspec/changes/add-per-type-hex-tokens/specs/tactical-map-interface/spec.md
- *        §Per-Type Token Rendering — Aerospace renders aerospace token
- *        §Per-Type Facing Rules — Aerospace uses velocity vector
- *        §Aerospace Velocity + Altitude Indicators
  */
 
 import React from 'react';

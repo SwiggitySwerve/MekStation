@@ -3,8 +3,6 @@
  * that omit tonnage. The session's own tonnage wins, the fallback never
  * reaches a unit outside the session roster, and fogged contacts still carry
  * no size.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';

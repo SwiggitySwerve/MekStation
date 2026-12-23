@@ -10,9 +10,6 @@
  * number `projectStandUpPsr` reports, keep the later checks after it, and
  * announce no stand-up roll when the unit is already standing or the rule
  * owner says no roll is needed (all-legs quad).
- *
- * @spec openspec/changes/show-movement-consequences/specs/movement-system/spec.md
- * @spec openspec/changes/show-movement-consequences/specs/tactical-movement-intent/spec.md
  */
 
 import { describe, expect, it } from '@jest/globals';

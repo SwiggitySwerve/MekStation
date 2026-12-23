@@ -3,8 +3,6 @@
  *
  * Data access layer for pilots stored in SQLite.
  * Handles CRUD operations for persistent pilots.
- *
- * @spec openspec/specs/pilot-system/spec.md
  */
 
 import { v4 as uuidv4 } from 'uuid';

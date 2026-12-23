@@ -1,4 +1,3 @@
-/** @spec openspec/specs/game-engine-orchestration/spec.md */
 import { describe, expect, it, jest } from '@jest/globals';
 
 import type { BotPlayer } from '@/simulation/ai/BotPlayer';

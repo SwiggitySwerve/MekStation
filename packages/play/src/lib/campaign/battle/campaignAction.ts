@@ -1,6 +1,5 @@
 /**
  * The closed action vocabulary shared by solo player, AI and simulation.
- * @spec openspec/specs/game-engine-orchestration/spec.md
  */
 import { z } from 'zod';
 

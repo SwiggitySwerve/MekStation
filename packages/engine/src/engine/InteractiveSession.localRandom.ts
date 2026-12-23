@@ -3,7 +3,6 @@
  * resumes both streams where the log stops (see recoverLocalBattleRandom).
  * Only GameEngine's local sessions and their browser recoveries own one:
  * hosted, solo and scratch sessions are stamped by their own capture.
- * @spec openspec/specs/game-session-management/spec.md
  */
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 import type { D6Roller } from '@/utils/gameplay/diceTypes';

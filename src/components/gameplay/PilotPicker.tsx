@@ -6,8 +6,6 @@
  * + special abilities, and lets the user assign or swap a pilot for any
  * unit slot. If a pilot is already on a different unit (same side or
  * the opposing side), assigning them MOVES them rather than duplicating.
- *
- * @spec openspec/changes/add-skirmish-setup-ui/tasks.md § 3 (Per-side Pilot Picker)
  */
 
 import { useMemo } from 'react';

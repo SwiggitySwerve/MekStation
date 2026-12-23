@@ -24,8 +24,6 @@ import {
  * Compare with the same round trip a reload performs so those defaults
  * alone never trigger another write. Browser-only review stamps aren't
  * part of the outgoing campaign.
- *
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 export function matchesFlushedCopy(
   live: ICampaign,

@@ -9,8 +9,6 @@
  * This guard lists the only non-test source files whose CODE mentions
  * `capturedAt`. A new mention fails here, so the question is asked again
  * instead of a reader being patched in quietly.
- *
- * @spec openspec/specs/campaign-refit-and-prestige/spec.md
  */
 import { readdirSync, readFileSync, statSync } from 'fs';
 import { join, relative, sep } from 'path';

@@ -12,7 +12,6 @@
  * All returned pilots are PilotType.Statblock so they do not touch the
  * persistent store.
  *
- * @spec openspec/changes/add-encounter-swarm-harness/specs/random-force-generator/spec.md
  * @design D6 — vault-sample + template-synthesis, no store writes
  */
 

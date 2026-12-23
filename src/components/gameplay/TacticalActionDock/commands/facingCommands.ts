@@ -4,10 +4,6 @@
  * The map and dock share this list. A confirmed legacy turn ends the
  * activation. With the composer open, the map's facing picker drafts
  * the turn and the player confirms it through Lock In.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
- * @spec openspec/specs/tactical-movement-intent/spec.md
- * @spec openspec/specs/tactical-attack-intent/spec.md
  */
 
 import {

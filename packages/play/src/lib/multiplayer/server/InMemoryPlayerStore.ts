@@ -6,8 +6,6 @@
  * can each construct their own store without bleed; process-global
  * singleton accessor so REST handlers + the WS upgrade share one store
  * within a Node process, even across dev module graphs.
- *
- * @spec openspec/changes/add-player-identity-and-auth/specs/player-identity/spec.md
  */
 
 import type { IPlayerProfile } from '@/types/multiplayer/Player';

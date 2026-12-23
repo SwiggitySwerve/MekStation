@@ -17,7 +17,7 @@
  *    representative refs the fast-forward fixture deploys
  *    (`fastForwardFixture.ts`'s `CANONICAL_UNIT_REFS`). This mocked
  *    boundary — and the resulting bound on what this battery certifies —
- *    is recorded as an explicit spec delta (W3 review-fix): spec.md's
+ *    is deliberate: the
  *    "Battles Run Through the Real Handlers and the Real Engine"
  *    requirement's "Catalog-lookup bound" paragraph + its "The
  *    catalog-lookup boundary is the only sanctioned mock" scenario.

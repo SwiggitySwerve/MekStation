@@ -14,8 +14,6 @@
  * The day pipeline is exercised directly (registered builtin
  * processors) so the bridge → battle-effects → inventory ordering is
  * the genuine production phase ordering.
- *
- * @spec openspec/changes/add-campaign-combat-loop/specs/campaign-combat-loop/spec.md
  */
 
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';

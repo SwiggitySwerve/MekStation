@@ -2,8 +2,6 @@
  * Armor Legend Component
  *
  * Color legend for the armor diagram.
- *
- * @spec openspec/specs/armor-diagram/spec.md
  */
 
 import React from 'react';

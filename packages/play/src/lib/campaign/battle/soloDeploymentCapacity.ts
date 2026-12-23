@@ -4,8 +4,6 @@
  * deployment halves. Client-safe: the deployment form and the server's
  * review share these checks, so the form never proposes a review that the
  * formation or the launch placement must refuse.
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/game-session-management/spec.md
  */
 import { ForceType, getDefaultSlotCount } from '@/types/force';
 import { GameSide } from '@/types/gameplay';

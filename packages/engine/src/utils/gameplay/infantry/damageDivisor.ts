@@ -12,10 +12,6 @@
  * is a best-effort heuristic for the common weapon names / types but is
  * intentionally conservative — when in doubt it returns `'other'` which
  * resolves to a ×1 multiplier.
- *
- * @spec openspec/changes/add-infantry-combat-behavior/specs/combat-resolution/spec.md
- *       #requirement Infantry Damage Divisor
- * @spec openspec/changes/add-infantry-combat-behavior/tasks.md §3
  */
 
 // ============================================================================

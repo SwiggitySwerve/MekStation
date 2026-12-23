@@ -2,9 +2,6 @@
  * Phase 1 of `add-combat-fidelity-suite` — Atlas AS7-D & Locust LCT-1V
  * hydration anchor tests.
  *
- * Spec contract: openspec/changes/add-combat-fidelity-suite/specs/
- *   simulation-system/spec.md → "Catalog-Hydrated Unit State" requirement
- *
  *   GIVEN an Atlas AS7-D participant with `unitId: 'atlas-as7-d'`
  *   WHEN the runner hydrates initial unit state
  *   THEN IUnitGameState.weapons MUST include 1× AC/20, 1× LRM-20,

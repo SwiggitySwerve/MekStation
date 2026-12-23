@@ -2,9 +2,6 @@
  * Hosted co-op encounter completion (complete-encounters-without-page 4.3-4.4).
  * A committed `GameEnded` for the linked match completes the encounter; host
  * teardown without one never does.
- *
- * @spec openspec/changes/complete-encounters-without-page/tasks.md
- * @spec openspec/specs/encounter-system/spec.md
  */
 import { readFileSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';

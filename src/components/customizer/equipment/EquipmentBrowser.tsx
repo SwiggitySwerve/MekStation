@@ -7,7 +7,6 @@ import { SortColumn } from '@/stores/useEquipmentStore';
 import { IEquipmentItem } from '@/types/equipment';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
-/** @spec openspec/specs/equipment-browser/spec.md */
 import workbenchStyles from '../CustomizerWorkbench.module.css';
 import { MoreBelowCue } from '../shared/MoreBelowCue';
 import { CompactFilterBar } from './CompactFilterBar';

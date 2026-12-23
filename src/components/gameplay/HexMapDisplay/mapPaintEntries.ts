@@ -1,4 +1,3 @@
-/** @spec openspec/specs/tactical-map-interface/spec.md */
 import {
   MAP_ARC_PAINT,
   MAP_COVER_RIM,

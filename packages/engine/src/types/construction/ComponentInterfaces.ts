@@ -3,8 +3,6 @@
  *
  * Defines interfaces for mech construction components.
  * All interfaces extend from core entity types.
- *
- * @spec openspec/specs/construction-rules-core/spec.md
  */
 
 import {

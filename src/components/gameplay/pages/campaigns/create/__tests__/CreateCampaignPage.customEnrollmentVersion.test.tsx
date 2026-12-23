@@ -3,8 +3,6 @@
  * A design whose index row cannot prove that revision (missing or
  * malformed `currentVersion`) is refused before any write, instead of
  * silently enrolling as version 1.
- *
- * @spec openspec/changes/preserve-design-and-campaign-unit-identity/specs/unit-entity-model/spec.md
  */
 import '@testing-library/jest-dom';
 import type { NextRouter } from 'next/router';

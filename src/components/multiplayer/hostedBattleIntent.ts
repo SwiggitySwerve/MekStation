@@ -1,4 +1,3 @@
-/** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
 import type { CampaignAction } from '@/lib/campaign/battle/campaignAction';
 import type { IGameIntent } from '@/types/gameplay';
 

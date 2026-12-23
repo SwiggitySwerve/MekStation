@@ -3,9 +3,6 @@
  *
  * Covers `selectVehicleTemplate` (all 5 Wave-1 keys) and `bindVehicle`
  * (`PipCounts` for a tracked tank and a VTOL).
- *
- * @spec openspec/changes/add-templated-vehicle-aero-proto-record-sheets/specs/record-sheet-export/spec.md
- *   (Requirement: Per-Family Record Sheet Adapters)
  */
 
 import fs from 'fs';
@@ -251,7 +248,7 @@ describe('bindVehicle — PipCounts', () => {
     expect(counts.FT).toBe(20);
   });
 
-  /** @spec openspec/specs/record-sheet-export/spec.md
+  /**
    * MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 Tank.java:1607-1615.
    */
   it('draws internals for each installed location even at zero armor, excluding the body', () => {
@@ -342,7 +339,6 @@ async function renderTurretAnchors(
 }
 
 describe('vehicle turret SVG identity', () => {
-  // @spec openspec/changes/establish-all-unit-data-parity/specs/record-sheet-export/spec.md
   it.each([
     ['TU', 7],
     ['TU', 0],

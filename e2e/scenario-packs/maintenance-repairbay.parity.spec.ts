@@ -14,9 +14,6 @@
  * the post-load action makes the repair-bay assertion fail"). Blocking
  * `expect`s only — no capture-tolerant findings, no `@smoke` tag (spec:
  * Parity Binding).
- *
- * @spec openspec/changes/add-scenario-packs/specs/scenario-packs/spec.md
- * @spec openspec/changes/add-scenario-packs/design.md (D6, D8, D9)
  */
 
 import { expect, test } from '@playwright/test';

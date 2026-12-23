@@ -144,7 +144,6 @@ describe('attackIntent selectors (primary/secondary + volley grouping)', () => {
     expect(selectSecondaryTargetIds(state)).toEqual([]);
   });
 });
-/** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
 it('undo last shot preserves target, primary, fire mode and locked twist across split fire', () => {
   let state = setComposedTwistReducer(
     INITIAL_ATTACK_INTENT_STATE,

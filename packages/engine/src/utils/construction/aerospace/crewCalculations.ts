@@ -5,7 +5,6 @@
  * Standard quarters: 5 tons per crew member.
  * Steerage quarters: 3 tons per passenger/marine.
  *
- * @spec openspec/changes/add-aerospace-construction/specs/aerospace-unit-system/spec.md
  * Requirement: Small Craft Crew Quarters
  */
 

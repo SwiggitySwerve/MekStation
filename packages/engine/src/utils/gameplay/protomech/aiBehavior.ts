@@ -8,8 +8,6 @@
  *
  * Pure functions — no direct coupling to the GameEngine. The bot AI layer
  * calls these when scoring candidate moves / attacks.
- *
- * @spec openspec/changes/add-protomech-combat-behavior/tasks.md §10
  */
 
 import type { IProtoMechCombatState } from './state';

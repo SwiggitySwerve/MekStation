@@ -275,7 +275,6 @@ function LineOfSightOverlayComponent({
     combatProjectionDataAttributes(combatProjection);
   // Fade in line + annotations together on mount/target change. Reduced
   // motion users get the overlay rendered fully opaque without animation.
-  // @spec openspec/changes/add-los-and-firing-arc-overlays/tasks.md §7.4
   const fadeStyle: React.CSSProperties | undefined = prefersReducedMotion
     ? undefined
     : {

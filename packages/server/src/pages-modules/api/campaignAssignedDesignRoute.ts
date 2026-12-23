@@ -22,8 +22,6 @@
  * Like the campaign GET, this route has no caller authentication: the
  * campaign record itself is served on the same terms. The copy can
  * outlive its library source, so campaign access includes that design.
- *
- * @spec openspec/changes/preserve-design-and-campaign-unit-identity/specs/unit-entity-model/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

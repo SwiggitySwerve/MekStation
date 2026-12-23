@@ -1,8 +1,6 @@
 /**
  * IPlaceableComponent - Composition interface
  * Components with both weight and slots SHALL use IPlaceableComponent composition.
- *
- * @spec core-entity-types/spec.md
  */
 
 import { ISlottedComponent } from './ISlottedComponent';

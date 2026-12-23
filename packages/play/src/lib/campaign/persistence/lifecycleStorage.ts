@@ -20,9 +20,6 @@
  * content of the same campaign is a write by an outdated tab that the server
  * never accepted, so the slot wins and the user is told. A slot is never
  * deleted here: orphans are kept and ignored.
- *
- * @spec openspec/specs/mission-contracts/spec.md
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import type { StateStorage } from 'zustand/middleware';
 

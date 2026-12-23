@@ -2,9 +2,6 @@
  * Tests for `getPSRReasonCategory` — the bucket helper that partitions
  * the 35-code `PSRTrigger` taxonomy into the four `PSRReasonCategory`
  * buckets (movement / damage / heat / recovery).
- *
- * @spec openspec/changes/structure-psr-reason-as-discriminated-code/specs/piloting-skill-rolls/spec.md
- *   Requirement: PSR Reason Category Bucket Helper
  */
 import { PSRTrigger, PSRReasonCategory, getPSRReasonCategory } from '../types';
 

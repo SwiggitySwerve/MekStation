@@ -2,7 +2,6 @@
  * Camera choices only. The turn queue continues to own the acting unit.
  * One tab stop: arrows, Home, End and a typed first letter move between
  * allies without moving the camera; Enter or a tap focuses the camera.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 import React, { useEffect, useRef, useState } from 'react';
 

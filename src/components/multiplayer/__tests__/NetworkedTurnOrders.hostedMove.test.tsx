@@ -2,9 +2,6 @@
  * Hosted alternating-turn move order: Jump offered only when the supplied
  * capability has jump jets, and Hold position as a stationary declaration
  * at the actor's own hex and facing, gated on the shared commit readiness.
- *
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
- * @spec openspec/changes/show-movement-consequences/specs/tactical-movement-intent/spec.md
  */
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen, within } from '@testing-library/react';

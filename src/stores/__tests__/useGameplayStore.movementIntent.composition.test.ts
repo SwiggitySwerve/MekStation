@@ -3,8 +3,6 @@
  * re-exports the same functions, and a Jump budget's ledger leaves out the
  * final-facing turn (MegaMek 48fcb2f64 `TurnStep.java:76-79`, `isJumping`)
  * while ground budgets pay it.
- *
- * @spec openspec/specs/tactical-movement-intent/spec.md
  */
 
 import { describe, expect, it } from '@jest/globals';

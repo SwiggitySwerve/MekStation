@@ -1,8 +1,6 @@
 /**
  * Tests: tactical cartography upgrade for the terrain art layer.
  *
- * @spec openspec/specs/terrain-rendering/spec.md
- *
  * Covers the illustrated board: deterministic symbol ids, building
  * rooftop variants, road continuity toward neighbouring roads, drawn
  * textures for terrain without a dedicated visual key, elevation relief

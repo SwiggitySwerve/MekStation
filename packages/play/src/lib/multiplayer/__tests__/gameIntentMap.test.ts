@@ -4,8 +4,6 @@
  * Per `complete-multiplayer-game-surface` task 2.2 / 2.4: each tactical
  * action maps to the correct server `IIntentPayload`, and a malformed
  * payload maps to `null` so the surface never sends garbage.
- *
- * @spec openspec/changes/complete-multiplayer-game-surface/specs/multiplayer-game-surface/spec.md
  */
 
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';

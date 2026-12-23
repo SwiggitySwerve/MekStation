@@ -2,8 +2,6 @@
  * SyncBadge Component
  * Small icon badge indicating sync state for vault items.
  * Shows visual state with tooltip for detailed description.
- *
- * @spec openspec/changes/add-p2p-vault-sync/specs/vault-sync/spec.md
  */
 import React, { useState, useCallback } from 'react';
 

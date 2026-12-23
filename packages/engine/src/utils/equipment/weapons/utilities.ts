@@ -10,8 +10,6 @@ import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService'
  * (`@/services/equipment/EquipmentLoaderService`) into the type layer,
  * violating the rule that `packages/engine/src/types/` should not depend on runtime
  * services. Import these helpers from this runtime module directly.
- *
- * @spec openspec/specs/weapon-system/spec.md
  */
 import { TechBase } from '@/types/enums/TechBase';
 import { IWeapon, WeaponCategory } from '@/types/equipment/weapons/interfaces';

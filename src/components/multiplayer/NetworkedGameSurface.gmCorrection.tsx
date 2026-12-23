@@ -28,8 +28,6 @@
  * refuses the second of two clicks that land before React re-renders,
  * and state drives the `disabled` attribute. The reason field stops at
  * the commit route's reason bound.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/e2e-testing/spec.md
  */
 
 import React, { useCallback, useId, useRef, useState } from 'react';

@@ -6,8 +6,6 @@
  * Surfaces every field on IVehicleBVBreakdown so players can audit how the
  * final BV was computed (required by spec: defensive, offensive, pilot
  * multiplier, turret modifier, final + supporting components).
- *
- * @spec openspec/changes/add-vehicle-battle-value/specs/vehicle-unit-system/spec.md
  */
 
 import React from 'react';

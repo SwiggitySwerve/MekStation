@@ -6,9 +6,6 @@
  * keeps the exact stock id (the saved document's own validated `family` names
  * the catalog), keeps a recorded saved revision on copies, records the revision
  * a copy came from, and never invents an original from names.
- *
- * @spec openspec/specs/unit-comparison/spec.md
- * @spec openspec/changes/complete-designer-journey/specs/unit-comparison/spec.md
  */
 import type { UnitFamily } from '@/types/unit/UnitIndex';
 

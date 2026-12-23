@@ -1,7 +1,5 @@
 /**
  * Tests for Armor Validation Utilities
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';

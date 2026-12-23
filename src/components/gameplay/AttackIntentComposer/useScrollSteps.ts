@@ -1,7 +1,6 @@
 /**
  * Turn a mouse wheel or trackpad scroll over one compact control into whole
  * steps. The scroll never reaches the page or the map underneath.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 import { useEffect, useLayoutEffect, useRef } from 'react';
 

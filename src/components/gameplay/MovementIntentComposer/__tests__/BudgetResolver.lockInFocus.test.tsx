@@ -5,9 +5,6 @@
  * same anchor the inspector returns focus to. A held Enter's repeats then land
  * on the map, where the turn rail ignores repeats. Pointer activation, a
  * declined order and focus the player already moved are left alone.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
- * @spec openspec/specs/tactical-movement-intent/spec.md
  */
 
 import '@testing-library/jest-dom';

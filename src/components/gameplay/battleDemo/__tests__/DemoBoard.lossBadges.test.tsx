@@ -2,7 +2,6 @@
  * Melee loss badges sit in the map foreground and place themselves around
  * the name plates the map drew; every other demo effect keeps its layer
  * beneath the plates.
- * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
  */
 import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';

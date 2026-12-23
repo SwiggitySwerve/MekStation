@@ -1,8 +1,6 @@
 /**
  * Phase Banner Component
  * Displays the current game phase and turn information.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import React from 'react';

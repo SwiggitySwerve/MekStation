@@ -6,7 +6,6 @@ import {
 /**
  * In alternating play, every unit can act during the last numbered round.
  * Earlier recordings retain each original consumer's boundary.
- * @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
  */
 export function hasReachedTurnLimit(
   state: Pick<IGameState, 'turn' | 'phase' | 'sequencedTurns'>,

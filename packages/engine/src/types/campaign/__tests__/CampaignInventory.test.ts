@@ -6,8 +6,6 @@
  * `ISalvageCandidate`) cover every `IRepairBayItem` / `ISalvageBayItem`
  * field. The read-only checks are compile-time (`@ts-expect-error` on a
  * mutation attempt); a passing typecheck IS the assertion.
- *
- * @spec openspec/changes/add-campaign-combat-loop/specs/campaign-combat-loop/spec.md
  */
 
 import { describe, expect, it } from '@jest/globals';
@@ -23,7 +21,7 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 import type { ISalvageCandidate } from '@/types/campaign/Salvage';
 
-describe('ICampaignInventory — frozen schema (design.md D4)', () => {
+describe('ICampaignInventory — frozen schema', () => {
   it('every ICampaignInventory field is read-only', () => {
     const inventory: ICampaignInventory = {
       campaignId: 'campaign-1',

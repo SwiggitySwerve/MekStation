@@ -1,8 +1,6 @@
 /**
  * QueryResults Component
  * Displays search results with event list, loading state, and empty state.
- *
- * @spec openspec/changes/add-audit-timeline/specs/audit-timeline/spec.md
  */
 
 import React from 'react';

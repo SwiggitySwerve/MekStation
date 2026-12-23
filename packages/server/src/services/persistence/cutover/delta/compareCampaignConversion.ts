@@ -4,8 +4,6 @@
  * Every table outside the conversion's write set must be identical. Inside
  * it, every removed or changed existing row is an issue and every added or
  * changed row must be explained by a verified campaign step.
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import { readHostInstanceId } from '@/lib/campaign/authority/campaignHostInstance';
 

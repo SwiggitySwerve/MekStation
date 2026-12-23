@@ -9,7 +9,6 @@ import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { computeNativeVTOLWeight } from '../vehicleHandlerWeight';
 import { VTOLUnitHandler } from '../VTOLUnitHandler';
 
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/vehicle-unit-system/spec.md */
 // Source bytes: mm-data 50f7efef0c9f775b0258f8283525ed4f906e1985.
 // Expectations: original MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587
 // TestTank / TestEntity, independently probed with UnitVerifierOptions.xml.

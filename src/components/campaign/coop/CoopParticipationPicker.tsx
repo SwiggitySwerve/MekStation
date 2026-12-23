@@ -11,9 +11,6 @@
  * The component is presentational — the choice is owned by the caller.
  * It renders the two options and, when given the OTHER player's choice,
  * shows whether the current selection would block the launch.
- *
- * @spec openspec/changes/add-coop-campaign-play/specs/coop-campaign-sync/spec.md
- * @spec openspec/changes/add-coop-campaign-play/design.md (D2)
  */
 
 import React from 'react';

@@ -5,8 +5,6 @@
  * derived once from the Overview build summary data. The Build summary card
  * and the phone issue summary both read it, so the two never disagree. It adds
  * no rules: the rows and counts come from `buildReadiness`.
- *
- * @spec openspec/specs/unit-info-banner/spec.md
  */
 
 import { useMemo } from 'react';

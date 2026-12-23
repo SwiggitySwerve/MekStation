@@ -8,8 +8,6 @@
  * Wire law: delivery frames carry deliverySequence plus the projected
  * event (no source sequence) and the epoch baseline. They MUST NOT
  * carry journal position, revision, commitPosition, or eventDigest.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D5)
  */
 
 import { z } from 'zod';

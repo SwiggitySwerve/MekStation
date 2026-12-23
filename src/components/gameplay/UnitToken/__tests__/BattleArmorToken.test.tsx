@@ -7,10 +7,6 @@
  *   - Jump/UMU active ring appears only when jumpActive set
  *   - Mounted badge variant renders compact layout with "BA×N" label
  *   - Destroyed overlay
- *
- * @spec openspec/changes/add-per-type-hex-tokens/specs/tactical-map-interface/spec.md
- *        §Per-Type Token Rendering — BattleArmor mounted renders as badge
- *        §Selection + Range Scaling — BA selection ring scales down
  */
 
 import { render, screen } from '@testing-library/react';

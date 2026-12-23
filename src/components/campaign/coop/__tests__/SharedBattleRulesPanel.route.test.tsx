@@ -3,10 +3,6 @@
  * battle-rules route, a disposable campaign host and real GM and guest
  * session tokens. Only the network hop is replaced, so a lost request or a
  * lost reply can be staged; every body crosses as JSON text both ways.
- *
- * @spec openspec/specs/coop-campaign-sync/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/campaign-presets/spec.md
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 

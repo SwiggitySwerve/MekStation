@@ -10,8 +10,6 @@
  * The preview is intentionally simple: it does not load tokens, does
  * not respond to clicks, and uses a self-contained SVG so it can sit
  * beside the main `HexMapDisplay` without sharing interactive state.
- *
- * @spec openspec/changes/add-skirmish-setup-ui/specs/tactical-map-interface/spec.md
  */
 
 import { useMemo, useState } from 'react';

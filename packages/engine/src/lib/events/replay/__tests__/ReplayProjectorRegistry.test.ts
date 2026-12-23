@@ -10,8 +10,6 @@
  * SAME state reference; apply handlers never mutate their input
  * (frozen-state proof); and the completeness gate names EVERY missing
  * discriminant against the canonical 88-member supported set.
- *
- * @spec openspec/changes/add-replay-schema-and-checkpoint-safety/specs/event-store/spec.md
  */
 
 import type { ICurrentReplayPayload } from '../ReplaySchemaRegistry';

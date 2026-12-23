@@ -8,7 +8,6 @@
  *
  * Actions are scripted against a fixed catalog. Nothing here reads a game session, rolls dice or
  * writes logs, so each call returns the same frames.
- * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
  */
 import {
   GRAVEL,

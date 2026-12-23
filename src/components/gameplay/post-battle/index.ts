@@ -5,8 +5,6 @@
  * page. Bridges the tactical session and the campaign queue by
  * showing casualties, pilot XP / wounds, salvage allocation, contract
  * status flip, and the auto-generated repair preview.
- *
- * @spec openspec/changes/add-post-battle-review-ui/specs/post-battle-ui/spec.md
  */
 
 export { PostBattleHeader } from './PostBattleHeader';

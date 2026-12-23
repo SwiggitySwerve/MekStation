@@ -5,11 +5,6 @@
  * opponent who can currently see the moving unit, and never to one who
  * cannot: not at the lock, not when the phase closes, and not on
  * reconnect or replay.
- *
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
- * @spec openspec/specs/fog-of-war/spec.md
- * @spec openspec/specs/multiplayer-server/spec.md
- * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
  */
 import type { IAdaptedUnit } from '@/engine/types';
 import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';

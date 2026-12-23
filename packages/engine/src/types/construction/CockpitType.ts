@@ -2,8 +2,6 @@
  * Cockpit Type Definitions
  *
  * Defines all standard BattleTech cockpit types.
- *
- * @spec openspec/specs/cockpit-system/spec.md
  */
 
 import { RulesLevel } from '../enums/RulesLevel';

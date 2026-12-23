@@ -5,8 +5,6 @@
  * clustered features (woods, water, rough), structures (buildings, roads), and
  * pavement auto-fill onto the generated grid. Placement is fully seeded, so the
  * whole map stays a deterministic function of the generation seed.
- *
- * @spec openspec/changes/add-procedural-map-variety/specs/terrain-generation/spec.md
  */
 
 import {
@@ -308,8 +306,6 @@ function traceRoad(width: number, height: number, rng: SeededRandom): number[] {
  * regardless of input order: natural features first, then buildings, then
  * roads, then pavement auto-fill — so structures override natural terrain and
  * the result is independent of how the preset lists its features.
- *
- * @spec openspec/changes/add-procedural-map-variety/specs/terrain-generation/spec.md
  */
 export function applyPresetFeatures(
   grid: readonly IHexTerrain[],
@@ -477,8 +473,6 @@ function presetFeatureTypeToTerrain(
  * Features with no terrain-overlay representation (`'elevation'`) are
  * dropped. The relative order of the remaining features is preserved, though
  * {@link applyPresetFeatures} re-orders by fixed phase regardless.
- *
- * @spec openspec/changes/add-procedural-map-variety/specs/terrain-generation/spec.md
  */
 export function presetFeaturesToDirectives(
   features: readonly IPresetFeature[],

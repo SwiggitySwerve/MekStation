@@ -1,9 +1,7 @@
 /**
  * Tests for useTacticalViewport
  *
- * Covers §1.1 breakpoint resolution and §1.2 hook behaviour per:
- *   openspec/changes/add-responsive-tactical-hud-accessibility/specs/
- *     mobile-interaction-patterns/spec.md
+ * Covers §1.1 breakpoint resolution and §1.2 hook behaviour.
  *
  * Strategy:
  *   - `window.innerWidth` / `window.innerHeight` are set via Object.defineProperty

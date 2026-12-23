@@ -1,4 +1,3 @@
-/** @spec openspec/specs/multi-unit-tabs/spec.md */
 import {
   DEFAULT_UNIT_TEMPLATE,
   type IMechTemplate,

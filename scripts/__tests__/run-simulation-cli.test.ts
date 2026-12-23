@@ -1,8 +1,6 @@
 /**
  * The simulation runner rejects a flag it cannot honour, and command line
  * overrides for a swarm run obey the config file's validation.
- *
- * @spec openspec/specs/quick-session/spec.md
  */
 import { spawnSync } from 'child_process';
 import * as fs from 'fs';

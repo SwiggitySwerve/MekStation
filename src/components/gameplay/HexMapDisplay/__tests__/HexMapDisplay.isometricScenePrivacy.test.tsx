@@ -2,9 +2,6 @@
  * The isometric scene wrapper around each token must not leak what fog
  * withholds: a contact the viewer cannot see exposes only the hex it is
  * drawn at, and one with no known hex gets no wrapper at all.
- *
- * @spec openspec/specs/fog-of-war/spec.md
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import { render } from '@testing-library/react';
 import React from 'react';

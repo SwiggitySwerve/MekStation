@@ -4,8 +4,6 @@
  * whole tickets against stock on hand plus purchases of the exact deficit.
  * Work that cannot be verified against a recorded maximum, or that would
  * restore more than is missing, is blocked rather than charged.
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/repair-maintenance/spec.md
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IPartsInventoryItem } from '@/types/campaign/PartsInventory';

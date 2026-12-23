@@ -7,8 +7,6 @@
  * Player repro: a WVR-6R (Walk 5 / Run 8 / Jump 5) jumps 5 hexes from
  * (-1,1) to (-3,-2) over obstacles; the composer offered Walk 5 (0 left),
  * Run 8 (3 left) and Jump 5 (0 left), and Lock In rejected Walk and Run.
- *
- * @spec openspec/specs/tactical-movement-intent/spec.md
  */
 
 import { describe, expect, it } from '@jest/globals';

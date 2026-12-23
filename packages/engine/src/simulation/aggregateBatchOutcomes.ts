@@ -8,9 +8,6 @@
  * For a given `outcomes` array (in the same order, with the same
  * payloads), the returned `IBatchResult` MUST be deeply equal across
  * invocations.
- *
- * @spec openspec/changes/add-quick-resolve-monte-carlo/specs/combat-resolution/spec.md
- * @spec openspec/changes/add-quick-resolve-monte-carlo/specs/after-combat-report/spec.md
  */
 
 import type {

@@ -4,7 +4,6 @@
  * delta itself (review N3). Pure: no store, no persistence, no clock. The
  * pure post-battle core plans these; the browser wrapper writes the records
  * to the device-local store at its commit point (quarantineUnappliedDeltas).
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';

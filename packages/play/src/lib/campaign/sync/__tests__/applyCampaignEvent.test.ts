@@ -4,8 +4,6 @@
  * Each event type advances the authoritative state correctly; the
  * reducer is pure (input never mutated); a snapshot replaces state
  * wholesale.
- *
- * @spec openspec/changes/add-shared-campaign-state/specs/coop-campaign-sync/spec.md
  */
 
 import type {

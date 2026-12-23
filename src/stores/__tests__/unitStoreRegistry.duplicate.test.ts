@@ -6,8 +6,6 @@
  * - Entity.java:351,710,17365-17370,17917-17926 (`hasOriginalBuildYear`, `failedEquipmentList`)
  * - TestEntity.java:1612-1622 (`getIntroYearValidationYears`)
  * - Mek.java:1720-1734 (`calculateWalk`)
- *
- * @spec openspec/specs/unit-store-architecture/spec.md
  */
 
 import { readFileSync } from 'node:fs';

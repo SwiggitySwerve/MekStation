@@ -4,8 +4,6 @@
  * Renders a superheavy CritEntry as a split row when both primary and
  * secondary mounts are present. When only primary is filled, shows
  * a subtle indicator that a compatible item can be paired.
- *
- * @spec openspec/specs/superheavy-mech-system/spec.md
  */
 
 import React, { useState, memo } from 'react';

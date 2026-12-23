@@ -1,11 +1,9 @@
 /**
  * Contract Market Panel — render tests
  *
- * Covers tasks.md 4.6 and the spec scenarios "Contract Market lists
+ * Covers the scenarios "Contract Market lists
  * offers", "Declining a contract hides the offer", and "Contract Market
  * empty state".
- *
- * @spec openspec/changes/add-campaign-command-ui/specs/campaign-command-ui/spec.md
  */
 
 import { fireEvent, render, screen } from '@testing-library/react';

@@ -8,9 +8,6 @@
  *
  * The standalone replay page accepts local event files. This panel
  * already has the selected recording.
- *
- * @spec openspec/specs/quick-session/spec.md
- * @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
  */
 
 import React, { useMemo } from 'react';

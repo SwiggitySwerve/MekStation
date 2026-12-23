@@ -1,6 +1,3 @@
-/** @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/campaign-combat-loop/spec.md
- */
 import type {
   SerializedCampaignBody,
   SerializedCampaignRosterState,

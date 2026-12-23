@@ -62,7 +62,7 @@ interface ForceGetResponse {
   };
 }
 
-// Roster-source shapes for the pilot-IDENTITY cross-check (spec.md:96
+// Roster-source shapes for the pilot-IDENTITY cross-check (
 // "pilot identity itself SHALL be verified at the data layer"). Every
 // campaign save persists a `rosterProjection` snapshot of the live
 // roster store (`readLiveRosterSnapshot`,
@@ -203,8 +203,7 @@ test.describe('Roster Materialization Handoff Trust Anchor', () => {
     // regression (e.g. an off-by-one slot shift, or every unit stamped
     // with the first roster pilot) that a `pilotId !== null` presence
     // check cannot see, and that the pre-battle DOM cannot assert either
-    // (it renders only the assignment marker, never a pilot name —
-    // design.md D2 / R5).
+    // (it renders only the assignment marker, never a pilot name).
     //
     // Bounded poll, not a fixed sleep: the wizard's save is debounced
     // (`AUTO_SAVE_DEBOUNCE_MS`, `useCampaignPersistenceStore.ts`) and

@@ -1,7 +1,5 @@
 /**
  * Tests for the company morale state machine.
- *
- * @spec openspec/changes/add-campaign-refit-and-prestige/specs/campaign-refit-and-prestige/spec.md
  */
 
 import type { IMoraleSignals } from '@/types/campaign/Prestige';

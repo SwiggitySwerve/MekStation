@@ -10,9 +10,6 @@
  *   - Infantry: up to 4 platoons per hex (stack indicator shows "×N")
  *   - ProtoMechs: 1 point (up to 5 protos) per hex; the cluster renders
  *       inside a single token
- *
- * @spec openspec/changes/add-per-type-hex-tokens/specs/tactical-map-interface/spec.md
- *        §Per-Type Stacking Rules
  */
 
 import { TokenUnitType } from '@/types/gameplay';

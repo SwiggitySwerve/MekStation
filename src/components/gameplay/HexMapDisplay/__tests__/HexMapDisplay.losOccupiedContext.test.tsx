@@ -1,5 +1,4 @@
 /**
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  * Movement sight and shooting traces use the same occupied grid as combat.
  * Grounded DropShips the viewer can currently see block
  * as seven-hex footprints, and the observer and target are excluded by id.

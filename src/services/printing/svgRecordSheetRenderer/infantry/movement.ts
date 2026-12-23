@@ -1,4 +1,3 @@
-/** @spec openspec/specs/record-sheet-export/spec.md */
 import type { IInfantryRecordSheetData } from '@/types/printing';
 
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';

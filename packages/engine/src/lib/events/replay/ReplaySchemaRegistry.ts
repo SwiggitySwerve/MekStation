@@ -1,4 +1,3 @@
-/** @spec openspec/specs/event-store/spec.md */
 import { canonicalizeJsonV1 } from '../journal/EventJournalCanonicalizer';
 import {
   canonicalImage,

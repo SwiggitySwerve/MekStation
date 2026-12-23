@@ -1,8 +1,6 @@
 /**
  * Audit Timeline Components
  * Barrel export for timeline view components.
- *
- * @spec openspec/changes/add-audit-timeline/specs/audit-timeline/spec.md
  */
 
 // Individual event display

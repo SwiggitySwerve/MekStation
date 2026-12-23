@@ -3,8 +3,6 @@
  * sheet draw their colours from the shared tactical-* tokens in
  * globals.css, never from hard-coded hex values, and keep 44px controls
  * for coarse pointers with the dense 36px sizing behind `pointer-fine:`.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import '@testing-library/jest-dom';

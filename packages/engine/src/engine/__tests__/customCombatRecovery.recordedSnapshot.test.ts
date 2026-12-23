@@ -7,8 +7,6 @@
  * A producer 2 save (the shared historical owner) reaches the recovery
  * reader as stored. A current opening is validated when it is read, so a
  * stored current log altered afterwards is refused by that reader.
- *
- * @spec openspec/changes/enable-saved-custom-unit-combat/specs/custom-unit-combat/spec.md
  */
 
 import { parseCustomCombatDefinition } from '@/services/units/customCombatDefinition';

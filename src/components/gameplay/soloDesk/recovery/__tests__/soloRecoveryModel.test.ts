@@ -1,6 +1,5 @@
 /**
  * Recovery wording reads quote figures as sent and never derives new ones.
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import {
   groupRecoveryQuotes,

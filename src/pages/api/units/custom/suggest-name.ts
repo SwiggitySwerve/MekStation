@@ -2,8 +2,6 @@
  * Suggest Clone Name API
  *
  * POST /api/units/custom/suggest-name - Get a unique name suggestion for a unit clone
- *
- * @spec openspec/specs/unit-services/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

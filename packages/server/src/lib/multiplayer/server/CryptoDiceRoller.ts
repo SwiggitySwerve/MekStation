@@ -17,8 +17,6 @@
  *   - The roller exposes BOTH a `d6()` method and a `D6Roller` callback so
  *     it slots cleanly into the existing engine signatures (`D6Roller =
  *     () => number`).
- *
- * @spec openspec/changes/add-authoritative-roll-arbitration/specs/multiplayer-server/spec.md
  */
 
 import { randomBytes } from 'node:crypto';

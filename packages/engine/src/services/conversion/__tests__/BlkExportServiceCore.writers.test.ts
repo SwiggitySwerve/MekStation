@@ -197,7 +197,6 @@ describe('BlkExportServiceCore.writers', () => {
   // writeBattleArmorEquipment() — single Squad Equipment tag block
   // ============================================================================
   describe('writeBattleArmorEquipment()', () => {
-    // @spec openspec/changes/complete-designer-journey/specs/unit-services/spec.md
     it('retains the original trooper digits in the legacy text writer', () => {
       const unit = {
         equipment: [

@@ -3,8 +3,6 @@
  *
  * Per-location armor allocation for BattleMechs.
  * Supports all mech configurations: Biped, Quad, Tripod, LAM, QuadVee.
- *
- * @spec openspec/specs/construction-rules-core/spec.md
  */
 
 import { MechConfiguration } from '../unit/BattleMechInterfaces';

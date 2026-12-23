@@ -5,10 +5,6 @@
  * an ordered ladder of steps runs until the snapshot matches
  * `CURRENT_CAMPAIGN_SCHEMA_VERSION`. v1 is the original envelope. v2
  * stamps D2 `instanceId` + `authority` onto records that lack them.
- *
- * @spec openspec/changes/add-campaign-persistence/specs/campaign-persistence/spec.md
- * @spec openspec/changes/add-campaign-persistence/design.md (D4)
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D2)
  */
 
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';

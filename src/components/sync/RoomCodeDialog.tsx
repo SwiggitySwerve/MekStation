@@ -2,8 +2,6 @@
  * RoomCodeDialog Component
  * Modal dialog for creating or joining P2P sync rooms.
  * Features tabbed interface with room code display/input and optional password.
- *
- * @spec openspec/changes/add-p2p-vault-sync/specs/vault-sync/spec.md
  */
 import React, { useState, useCallback, useEffect } from 'react';
 

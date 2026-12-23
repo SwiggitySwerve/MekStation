@@ -10,7 +10,7 @@
  * - `megamek/src/megamek/common/actions/compute/ComputeToHit.java:359-385,458-477,1673-1708`
  * - `megamek/src/megamek/common/compute/Compute.java:1135-1191`
  * - `megamek/src/megamek/common/LosEffects.java:686-695,1536-1548`
- * - `openspec/specs/aerospace-deployment/spec.md:232`
+ * - `aerospace/groundToAir.ts` (local rule for airborne targets)
  */
 
 import type {

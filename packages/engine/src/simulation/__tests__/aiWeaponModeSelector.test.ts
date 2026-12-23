@@ -5,9 +5,6 @@
  * scenarios "LB-X picks cluster against an exposed target", "LB-X picks slug
  * against a fresh target", "Rate-of-fire weapon drops to single fire under
  * heat pressure", and "Single-mode weapon passes through unchanged".
- *
- * @spec openspec/changes/add-ai-resource-planning/specs/simulation-system/spec.md
- *   Requirement: Multi-Mode Weapon Selection
  */
 
 import type {

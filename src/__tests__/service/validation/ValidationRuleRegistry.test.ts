@@ -2,8 +2,6 @@
  * Validation Rule Registry Tests
  *
  * Tests for validation rule registration and management.
- *
- * @spec openspec/specs/validation-rules-master/spec.md
  */
 
 import {

@@ -20,8 +20,7 @@
  * below — it is NOT fast-forward orchestration, it is the group-4 damage
  * guard (its own module, its own dedicated test suite), reused so the
  * live-equivalent's battles are held to the same standing tripwire a real
- * player session would be. This fourth shared item is sanctioned by an
- * explicit spec delta (W3 review-fix) — spec.md's "Live-Parity Acceptance
+ * player session would be. This fourth shared item is allowed on purpose: the "Live-Parity Acceptance
  * on Seam Invariants" requirement's shared-surface enumeration and its
  * "The live-equivalent does not reuse the code under test" scenario both
  * now name it explicitly, matching design D7 rule 1 — rather than living
@@ -41,7 +40,6 @@
  * whole acceptance exists to catch, per design D7's anti-tautology framing.
  *
  * @module __tests__/integration/fastForwardLiveEquivalent
- * @spec openspec/specs/campaign-fast-forward-api/spec.md
  */
 
 import type { ICampaignWithBridgeState } from '@/lib/campaign/processors/scenarioEncounterBridgeProcessor';

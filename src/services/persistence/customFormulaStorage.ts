@@ -1,7 +1,5 @@
 /**
  * Keeps custom equipment formulas in the browser's IndexedDB.
- *
- * @spec openspec/specs/equipment-services/spec.md
  */
 import type { ICustomFormulaStorage } from '@/services/equipment/FormulaRegistry';
 import type { IStoredFormula } from '@/types/equipment/VariableEquipment';

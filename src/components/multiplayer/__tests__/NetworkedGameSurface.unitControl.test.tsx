@@ -1,8 +1,6 @@
 /**
  * Co-op mission: each player reads who commands whose units, and orders are
  * offered only for a unit this player commands.
- *
- * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
 import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';

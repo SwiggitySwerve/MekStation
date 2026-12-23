@@ -8,7 +8,7 @@
  * A test belongs to the package its folder is in. The tests of the API routes
  * stay in src/, but the routes count as server
  * (scripts/qc/boundaries/packages.json), so their tests do too. Everything
- * else, scripts and openspec included, is web: each file is in one package.
+ * else, scripts included, is web: each file is in one package.
  */
 const TEST_FOLDERS = {
   engine: ['packages/engine/src'],

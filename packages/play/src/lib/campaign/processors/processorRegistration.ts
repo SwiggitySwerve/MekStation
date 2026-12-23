@@ -35,9 +35,7 @@ let registered = false;
  * The pipeline executes processors sorted by `phase` (ascending), so
  * registration order here is purely cosmetic — the canonical execution
  * order is determined by each processor's `phase` value. The Wave 5
- * round-trip spec
- * (`wire-encounter-to-campaign-round-trip/specs/game-session-management/spec.md`,
- * "Day Advancement Applies Pending Outcomes") requires:
+ * rule "Day Advancement Applies Pending Outcomes" requires:
  *
  *   1. postBattleProcessor       (phase = MISSIONS - 50 = 350)
  *   2. salvageProcessor          (phase = MISSIONS - 25 = 375)

@@ -1,4 +1,3 @@
-/** @spec openspec/specs/encounter-system/spec.md */
 import { useEffect, useRef, useState } from 'react';
 
 import type { IBatchResult } from '@/simulation/batchOutcome';

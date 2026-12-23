@@ -1,8 +1,6 @@
 /**
  * Range Tests
  * Tests for range calculations.
- *
- * @spec openspec/changes/add-hex-grid-system/specs/hex-grid-system/spec.md
  */
 
 import { describe, it, expect } from '@jest/globals';

@@ -20,8 +20,6 @@
  *     - `units/Entity.java:17139-17147`: `Math.floor(armor.getPointsPerTon(this) * armorTonnage)`.
  *     - `units/Entity.java:4632-4643`: `getTotalOArmor()` sums positive front + rear points.
  *     - `equipment/ArmorType.java:301-331`: `BASE_POINTS_PER_TON * pptMultiplier` for Mechs.
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 import type { ISerializedStructure } from '@/types/unit/UnitSerialization';

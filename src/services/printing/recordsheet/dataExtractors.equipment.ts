@@ -1,4 +1,3 @@
-/** @spec openspec/specs/record-sheet-export/spec.md */
 import { resolveCatalogDamage } from '@/services/equipment/catalogWeaponDamage';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';

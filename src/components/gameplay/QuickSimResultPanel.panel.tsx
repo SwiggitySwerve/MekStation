@@ -15,8 +15,6 @@
  * the header. Optional `unitMeta` enriches the per-unit survival rows
  * with human designations and side ownership; without it the rows fall
  * back to the unit id and merge under "Player" by default.
- *
- * @spec openspec/changes/add-quick-sim-result-display/specs/tactical-map-interface/spec.md
  */
 import React, { useMemo } from 'react';
 

@@ -27,8 +27,6 @@
  * this port's campaign binding is replaced by
  * `BranchCheckpointCache.recover`, and the fold seam below becomes dead
  * weight rather than a second path.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/event-store/spec.md
  */
 
 import type { AuthorityRecoveryPort } from '@/lib/events/checkpoints/AuthorityRecovery';

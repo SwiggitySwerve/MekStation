@@ -5,8 +5,6 @@
  * Layer 1: Standard formulas (variableEquipmentFormulas.ts, read-only)
  * Layer 2: Custom formulas (read-write, overrides standard), kept in the
  * storage the app passes in; see customFormulaStorage.ts
- *
- * @spec openspec/specs/equipment-services/spec.md
  */
 
 import {

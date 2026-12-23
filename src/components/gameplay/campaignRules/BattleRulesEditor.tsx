@@ -2,8 +2,6 @@
  * Controlled editor for a campaign's battle-rule draft. It emits drafts only;
  * the parent owns validation on save, cancel and publishing. It renders no
  * form, so it can live inside the parent's campaign form.
- *
- * @spec openspec/specs/campaign-presets/spec.md
  */
 import { useId, useRef, useState, type ReactElement } from 'react';
 

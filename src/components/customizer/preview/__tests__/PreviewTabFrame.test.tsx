@@ -83,7 +83,6 @@ function Harness({
 }
 
 describe('PreviewTabFrame', () => {
-  /** @spec openspec/specs/toast-notifications/spec.md */
   it('withdraws the load confirmation on entry even without a routed subtab', () => {
     installViewport(390, 844);
     const dismiss = jest.fn();
@@ -170,7 +169,6 @@ describe('PreviewTabFrame', () => {
     expect(screen.queryByRole('radio', { name: 'Quick Sheet' })).toBeNull();
   });
 
-  /** @spec openspec/specs/record-sheet-export/spec.md */
   describe('phone preview', () => {
     const initialMatchMedia = window.matchMedia;
     beforeEach(() => {

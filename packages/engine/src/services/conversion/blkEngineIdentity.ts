@@ -11,7 +11,6 @@ import { isClanSourceChassis } from './ValueMappings';
 
 /** Serialized facts: MegaMek 48fcb2f6 BLKFile.java:80-93,538-568.
  * These are neither Engine ordinals nor generic MTF numeric aliases.
- * @spec openspec/changes/establish-all-unit-data-parity/specs/unit-entity-model/spec.md
  */
 export function blkEngineName(code: number): string {
   const name = Object.entries(codes).find(([key]) => Number(key) === code)?.[1];

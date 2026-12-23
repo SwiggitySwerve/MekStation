@@ -19,8 +19,6 @@
  * and the token itself is signed by the holder of the unlocked vault
  * identity on the client. A server that could sign grants would be able
  * to mint access without the owner present.
- *
- * @spec openspec/specs/campaign-replication/spec.md
  */
 
 import type Database from 'better-sqlite3';

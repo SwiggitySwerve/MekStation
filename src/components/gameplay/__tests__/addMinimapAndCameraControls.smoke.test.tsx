@@ -1,8 +1,7 @@
 /**
  * Per-change smoke tests for `add-minimap-and-camera-controls`.
  *
- * Satisfies task list § 10 in
- * `openspec/changes/add-minimap-and-camera-controls/tasks.md`:
+ * Covers:
  *
  *  - 10.1 Unit: `zoomTo(scale, cursorPoint)` keeps hex under cursor
  *         stable within 1px (via the pure cursor-anchor math)

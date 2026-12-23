@@ -2,8 +2,6 @@
  * Encounters API - Clone
  *
  * POST /api/encounters/[id]/clone - Clone an encounter
- *
- * @spec openspec/changes/add-encounter-system/specs/encounter-system/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

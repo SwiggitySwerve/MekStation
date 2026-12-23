@@ -9,9 +9,6 @@
  * - Unit configurations are valid
  * - Critical slot assignments are correct
  * - Tech base compatibility
- *
- * @spec openspec/specs/equipment-services/spec.md
- * @spec openspec/specs/construction-services/spec.md
  */
 
 import * as fs from 'fs';

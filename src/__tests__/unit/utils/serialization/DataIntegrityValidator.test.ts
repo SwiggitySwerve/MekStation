@@ -2,8 +2,6 @@
  * Data Integrity Validator Tests
  *
  * Tests for validating and repairing unit data integrity.
- *
- * @spec openspec/specs/data-integrity-validation/spec.md
  */
 
 import {

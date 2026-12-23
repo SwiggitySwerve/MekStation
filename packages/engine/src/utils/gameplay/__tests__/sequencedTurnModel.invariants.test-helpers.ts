@@ -1,6 +1,4 @@
 /**
- * @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
- *
  * Invariants for the bounded version 4 turn model. Each check reads facts
  * back from the event log (phase entries, slot events, declarations, sides)
  * and compares them with the production scheduler, or compares the live

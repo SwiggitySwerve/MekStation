@@ -5,8 +5,6 @@
  * Verifies the spec's `Active unit command set follows phase` and
  * `Disabled command explains invalidity` requirements for the
  * movement family.
- *
- * @spec openspec/changes/add-tactical-action-menu-system/specs/tactical-map-interface/spec.md
  */
 
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';

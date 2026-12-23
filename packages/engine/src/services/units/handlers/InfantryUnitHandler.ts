@@ -2,8 +2,6 @@
  * Infantry Unit Handler
  *
  * Handler for parsing, validating, and serializing conventional Infantry units.
- *
- * @see openspec/changes/add-multi-unit-type-support/tasks.md Phase 2.5
  */
 
 import {
@@ -396,8 +394,6 @@ export class InfantryUnitHandler extends AbstractUnitTypeHandler<IInfantry> {
    * Delegates to `calculateInfantryBVFromUnit` (adapter over
    * `calculateInfantryBV`), including pinned Java defensive structure and the
    * legacy offensive approximation. Full source BV parity remains pending.
-   *
-   * @spec openspec/changes/add-infantry-battle-value/specs/battle-value-system/spec.md
    */
   protected calculateTypeSpecificBV(unit: IInfantry): number {
     return calculateInfantryBVFromUnit(unit).final;

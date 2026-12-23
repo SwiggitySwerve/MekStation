@@ -1,8 +1,6 @@
 /**
  * A saved swarm output can be re-run battle by battle, and any difference from
  * what was saved is reported.
- *
- * @spec openspec/specs/quick-session/spec.md
  */
 import * as fs from 'fs';
 import * as os from 'os';

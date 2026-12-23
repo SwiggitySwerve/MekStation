@@ -3,8 +3,6 @@ import type { IDesignTechnology } from '@/lib/finances/equipmentPrice';
 /**
  * Quote and apply the same projected day. The browser receives only the
  * quote. The service re-derives the order from the current source at commit.
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/repair-maintenance/spec.md
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type {

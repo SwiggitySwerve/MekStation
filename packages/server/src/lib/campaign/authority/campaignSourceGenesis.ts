@@ -15,9 +15,6 @@
  * record checkpoint; the PUT route appends either in the same transaction
  * as the row write (`campaignRecordJournalSave`), taking the genesis on a
  * create only while `isCampaignJournalAuthorityEnabled()` is true.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/specs/campaign-authority/spec.md
- * @spec openspec/changes/design-campaign-authority-and-sync/specs/campaign-persistence/spec.md
  */
 
 import type { ICampaignCutoverMarker } from '@/lib/campaign/authority/campaignCutoverMarker';

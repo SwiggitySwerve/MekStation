@@ -1,8 +1,6 @@
 /**
  * Event Store Service
  * In-memory event storage with query capabilities.
- *
- * @spec openspec/changes/add-unified-event-store/specs/event-store/spec.md
  */
 
 import {

@@ -3,9 +3,6 @@
  *
  * Tests that unit data loads correctly from JSON files.
  * Validates era-based directory structure, file format, and index integrity.
- *
- * @spec openspec/specs/data-loading-architecture/spec.md
- * @spec openspec/specs/unit-services/spec.md
  */
 
 import * as fs from 'fs';

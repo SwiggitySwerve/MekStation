@@ -2,8 +2,6 @@
  * Critical Slot Allocation Types
  *
  * Defines critical slot counts and allocation rules.
- *
- * @spec openspec/specs/critical-slot-allocation/spec.md
  */
 
 /**
@@ -15,8 +13,6 @@
  * - Tripod: HEAD, CT, LT, RT, LA, RA, LL, RL, CL (9 locations)
  * - LAM Mech: Same as Biped
  * - LAM Fighter: NOSE, LW, RW, AFT, FUSELAGE (5 locations, for armor mapping)
- *
- * @spec openspec/specs/mech-configuration-system/spec.md
  */
 export enum MechLocation {
   // Universal locations (all configurations)
@@ -102,7 +98,6 @@ export const TOTAL_CRITICAL_SLOTS = 78;
  * Equipment slot consumption is calculated via ceil(N/2) for crit entries.
  *
  * @see getLocationSlotCount in MechConfigurationSystem.ts for config-based lookup
- * @spec openspec/specs/superheavy-mech-system/spec.md
  */
 
 /**

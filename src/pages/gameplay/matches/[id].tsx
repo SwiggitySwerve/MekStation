@@ -2,7 +2,6 @@
  * Post-Battle Match Report Viewer
  *
  * Renders a stored IPostBattleReport fetched via GET /api/matches/[id].
- * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
 
 import Head from 'next/head';

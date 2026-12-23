@@ -1,6 +1,5 @@
 /**
  * BattleMech presets shared by both tab stores.
- * @spec openspec/specs/multi-unit-tabs/spec.md
  */
 import { TechBase } from '@/types/enums/TechBase';
 import { getWalkMPRange } from '@/utils/construction/mechWalkRange';

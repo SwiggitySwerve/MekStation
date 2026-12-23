@@ -5,8 +5,6 @@ import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';
 /**
  * The desk and the launch preview read the same saved roster. A unit the desk
  * offers must launch, and a refused unit must show the refusal as a blocker.
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/campaign-unit-combat-state/spec.md
  */
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import {

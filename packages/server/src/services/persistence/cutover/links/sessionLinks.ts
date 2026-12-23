@@ -1,7 +1,6 @@
 /**
  * Every seat and force claim belongs to a recorded session. A force claim
  * records either creation-time ownership or a mission in the campaign.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import {
   CAMPAIGN_CREATION_MISSION_ID,

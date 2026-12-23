@@ -1,4 +1,3 @@
-/** @spec openspec/specs/multiplayer-server/spec.md */
 import './reconnectPersistence.integration.test-helpers';
 import { randomUUID } from 'node:crypto';
 import { unlinkSync } from 'node:fs';

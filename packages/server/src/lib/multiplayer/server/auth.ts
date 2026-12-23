@@ -15,8 +15,6 @@
  *      retargeted to a different identity.
  *   5. Ed25519 signature over the canonical payload validates under the
  *      embedded `publicKey`.
- *
- * @spec openspec/changes/add-player-identity-and-auth/specs/player-identity/spec.md
  */
 
 import type { NextApiRequest } from 'next';

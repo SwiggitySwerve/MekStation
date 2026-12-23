@@ -17,8 +17,6 @@ import { useRouter } from 'next/router';
  * The picker publishes the local participation choice into the co-op
  * runtime session and subscribes to the other player's choice before
  * allowing the composed co-op encounter launch.
- *
- * @spec openspec/changes/wire-coop-campaign-route/specs/coop-campaign-sync/spec.md
  */
 import React, {
   useCallback,

@@ -13,7 +13,6 @@
  * owner and read back by the hydration reader. A current local battle comes
  * from `GameEngine`, whose recorder stamps its dice: its reloads continue
  * on the recorded stream, never the ambient one.
- * @spec openspec/specs/game-session-management/spec.md
  */
 
 // The catalog adapter is mocked as in InteractiveSession.recovery.test.ts:

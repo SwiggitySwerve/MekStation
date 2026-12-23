@@ -8,10 +8,6 @@
  *   - Glider-mode wings overlay toggles on/off based on isGlider
  *   - Main-gun indicator toggles on/off based on hasMainGun
  *   - Destroyed overlay
- *
- * @spec openspec/changes/add-per-type-hex-tokens/specs/tactical-map-interface/spec.md
- *        §Per-Type Token Rendering — ProtoMech point clusters in one hex
- *        §Per-Type Facing Rules — ProtoMech uses 6-hex facing
  */
 
 import { render, screen } from '@testing-library/react';

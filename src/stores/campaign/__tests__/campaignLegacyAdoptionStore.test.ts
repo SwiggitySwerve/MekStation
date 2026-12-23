@@ -10,8 +10,6 @@
  *
  * A campaign created this session is deliberately NOT treated as legacy —
  * it has no prior history to import and must keep its ordinary create.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D8)
  */
 
 import type { StoreApi } from 'zustand';

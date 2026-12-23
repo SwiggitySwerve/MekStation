@@ -1,4 +1,3 @@
-/** @spec openspec/specs/record-sheet-export/spec.md */
 import React from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';

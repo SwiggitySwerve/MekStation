@@ -4,8 +4,6 @@
  * waypoint marker. Per-leg chips, the pivot price and the route total own the
  * route's prices, so a reach total there reads as a second, conflicting
  * price. Cells off the route keep their prices and every cell stays clickable.
- *
- * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
  */
 import { fireEvent, render, screen } from '@testing-library/react';
 

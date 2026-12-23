@@ -2,8 +2,6 @@
  * Contact Service Tests
  *
  * Tests for contact management including adding, updating, and removing contacts.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type { IContact } from '@/types/vault';

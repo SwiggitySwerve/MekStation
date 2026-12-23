@@ -3,8 +3,6 @@
  *
  * Rules that apply to Personnel category units (Infantry, BattleArmor).
  * VAL-PERS-001 through VAL-PERS-003.
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 import { UnitType } from '@/types/unit/BattleMechInterfaces';

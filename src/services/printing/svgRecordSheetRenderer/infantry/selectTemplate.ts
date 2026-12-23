@@ -12,9 +12,6 @@
  * page) is registered as an asset but is NOT selected here — the
  * multi-unit composite is a deferred follow-up. See the change's
  * Non-Goals.
- *
- * @spec openspec/changes/add-templated-infantry-battlearmor-record-sheets/specs/record-sheet-export/spec.md
- *   (Requirement: Infantry and Battle Armor Record Sheet Adapters)
  */
 
 import type { IInfantryRecordSheetData } from '@/types/printing';

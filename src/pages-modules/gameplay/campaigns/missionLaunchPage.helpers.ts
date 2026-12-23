@@ -1,4 +1,3 @@
-/** @spec openspec/specs/encounter-system/spec.md */
 import type { NextRouter } from 'next/router';
 
 import type { ICampaign } from '@/types/campaign/Campaign';

@@ -1,8 +1,6 @@
 /**
  * Quick Game Page
  * Entry point for quick session mode - standalone games without campaign persistence.
- *
- * @spec openspec/changes/add-quick-session-mode/proposal.md
  */
 
 import Head from 'next/head';

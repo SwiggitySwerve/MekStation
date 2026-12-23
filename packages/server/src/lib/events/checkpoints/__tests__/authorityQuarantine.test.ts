@@ -12,8 +12,6 @@
  * quarantine registry isolates the scope that failed and leaves a
  * healthy scope operational; and the first diagnosis wins so a later
  * symptom cannot overwrite the original evidence.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/event-store/spec.md
  */
 
 import type { IAuthorityEventIntegrity } from '@/lib/events/checkpoints/AuthorityQuarantine';

@@ -3,9 +3,6 @@
  * sequenced Eject) move into a host-supplied menu outlet, once each, with
  * their confirmations intact, while every acting control stays in the bar.
  * Without a host the bar is unchanged.
- *
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
- * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen, within } from '@testing-library/react';

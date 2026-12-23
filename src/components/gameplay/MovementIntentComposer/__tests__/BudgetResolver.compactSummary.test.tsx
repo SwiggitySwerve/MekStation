@@ -5,9 +5,6 @@
  * mode rows sit beside Lock In and no summary is added. Mode rows state the
  * route's cost against the mode's capacity, visibly and in their
  * description. Every figure is read from `IBudgetOption`.
- *
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/show-movement-consequences/specs/tactical-movement-intent/spec.md
  */
 
 import '@testing-library/jest-dom';

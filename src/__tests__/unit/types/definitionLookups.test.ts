@@ -36,11 +36,6 @@ import {
  * Definition Lookup Tests
  *
  * Tests for type definition lookup functions and data integrity.
- *
- * @spec openspec/specs/engine-system/spec.md
- * @spec openspec/specs/gyro-system/spec.md
- * @spec openspec/specs/armor-system/spec.md
- * @spec openspec/specs/heat-sink-system/spec.md
  */
 import {
   HeatSinkType,

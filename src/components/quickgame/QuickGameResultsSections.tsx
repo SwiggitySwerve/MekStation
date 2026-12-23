@@ -1,6 +1,5 @@
 /**
  * Quick Game Results Sub-Components
- * @spec openspec/specs/quick-game-ui/spec.md (Results Verdict Explanation)
  * Extracted sections: ResultBanner, BattleSummary, UnitStatusRow, TimelineEventRow.
  */
 

@@ -4,8 +4,6 @@
  * clip it). Opening focuses the search box; Escape, the close button, the
  * native cancel request and a click on the backdrop all close it, and a
  * close from inside returns focus to the trigger.
- *
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 import React, { useId, useLayoutEffect, useRef } from 'react';
 

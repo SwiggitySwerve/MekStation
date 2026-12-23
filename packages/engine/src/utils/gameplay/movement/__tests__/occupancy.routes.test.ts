@@ -272,7 +272,6 @@ it('still permits reaching the occupied search endpoint on a legacy scalar grid,
   ).toBe(false);
 });
 
-/** @spec openspec/changes/show-movement-consequences/specs/movement-system/spec.md */
 describe('new battles keep independent ground units in separate hexes', () => {
   it.each(['Vehicle', 'Infantry', 'ProtoMech'])(
     'allows crossing a friendly %s, never a shared stop or landing',

@@ -9,7 +9,7 @@
  * `HostGmReviewSurface` is the artifact under test.
  *
  * PROVEN HERE (letter quoted from
- * openspec/changes/harden-gm-two-player-campaign-sessions/specs/e2e-testing/spec.md):
+ * e2e/gm-two-player-acceptance-scenarios.md):
  *
  * E2E-30: "WHEN both players submit proposals concurrently THEN the GM
  *   SHALL see two actor-specific review items and resolving one SHALL

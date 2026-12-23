@@ -18,7 +18,6 @@
  * compute ticket content and recovered value; this module only records the
  * player's work-order and accept/decline decisions.
  *
- * @spec openspec/changes/add-campaign-bay-ui/specs/campaign-bay-ui/spec.md
  * @module stores/campaign/campaignBayActions
  */
 

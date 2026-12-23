@@ -7,8 +7,6 @@
  * grant does not start empty), persists into the replica, and keeps
  * the client's CampaignSnapshot / CampaignEvent kinds so the existing
  * intent, veto, and arbitration frames stay on the same socket.
- *
- * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 
 import type { ICampaignGrantLiveSource } from '@/lib/campaign/delivery/campaignGrantChannelSession';

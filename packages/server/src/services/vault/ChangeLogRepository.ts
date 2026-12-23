@@ -2,8 +2,6 @@
  * Change Log Repository
  *
  * Handles persistence of change log entries for sync operations.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type {

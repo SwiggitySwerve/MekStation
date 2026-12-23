@@ -177,9 +177,3 @@ The entry is appended to `campaign.dailyBattleAudit`, persisted alongside the ca
 - **Idempotency** is enforced at multiple layers: the bus publisher (one publish per session), the store enqueue (matchId dedupe vs queue + processed ledger), and the processor (skip if `processedBattleIds.includes(matchId)`).
 - **Phase ordering** is the single source of truth for "what runs when" — never call processors directly from one another. Use `recentlyAppliedOutcomes` and `pendingFulfilledContractIds` as transient hand-off fields.
 - **Linkage** (`encounterId / contractId / scenarioId`) flows top-down from contract → encounter → session config → outcome. Each layer rejects partial linkage from a contract source.
-
-## Related Specs
-
-- `openspec/specs/scenario-generation` — Wave-5 delta added scenario+contract id linkage.
-- `openspec/specs/game-session-management` — Wave-5 delta added bus contract + queue idempotency.
-- `openspec/specs/contract-types` — Wave-5 delta added the `ContractFulfilled` event + contractProcessor closure.

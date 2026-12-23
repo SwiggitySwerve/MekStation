@@ -3,9 +3,6 @@
  * A unified replay player that works with both:
  * - Campaign, demo and hosted recordings from the selected replay source
  * - Quick games (events from in-memory array/Zustand store)
- *
- * @spec openspec/specs/quick-session/spec.md
- * @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
  */
 
 import { useState, useCallback, useRef, useEffect, useMemo } from 'react';

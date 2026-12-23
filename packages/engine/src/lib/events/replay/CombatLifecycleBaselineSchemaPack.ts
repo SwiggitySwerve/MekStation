@@ -18,8 +18,6 @@
  *
  * Not wired to production replay: per the change law, packs stay unwired
  * until the task-11 exhaustive-composition proof.
- *
- * @spec openspec/specs/event-store/spec.md
  */
 
 import { z } from 'zod';

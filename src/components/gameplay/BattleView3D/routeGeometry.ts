@@ -10,9 +10,6 @@
  * an explicit walk. A committed route also gets a hex endpoint mark; a pending
  * (draft) route instead puts its shaft into `flow`, with the distance along
  * the route per vertex, so the scene can march dashes along it.
- *
- * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
  */
 
 import { coordToKey } from '@/utils/gameplay/hexMath';

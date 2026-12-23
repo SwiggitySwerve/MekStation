@@ -2,8 +2,6 @@
  * Tests for Unit Export API
  *
  * GET /api/units/custom/:id/export
- *
- * @spec openspec/specs/unit-services/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

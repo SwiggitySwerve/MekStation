@@ -13,7 +13,6 @@
  * (`scenarioGenerationProcessor` builds it from contract/team/date), so
  * a re-run of the same day produces an identical encounter.
  *
- * @spec openspec/changes/add-campaign-combat-loop/specs/campaign-combat-loop/spec.md
  * @module lib/campaign/encounter/buildEncounterFromScenario
  */
 
@@ -167,7 +166,7 @@ export function deriveMapConfiguration(
 
 /**
  * Build the OpFor generation config. The force is BV-matched to the
- * scenario's `opForBV` (design.md D2 / open question — BV-matched force
+ * scenario's `opForBV` (BV-matched force
  * for this change; richer composition deferred). Pilot skill defaults
  * to Regular.
  */

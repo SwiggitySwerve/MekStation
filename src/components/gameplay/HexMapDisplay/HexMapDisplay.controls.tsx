@@ -6,8 +6,6 @@
  * toolbar (a phone row, a column from lg); full-window hosted matches and
  * replays keep the slim translucent edge strip (View, Layers, Zoom in, Zoom
  * out), which switches to a row on a short map.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import React, { useId, useLayoutEffect, useRef, useState } from 'react';
 
@@ -97,7 +95,6 @@ function useMapControlFocus(): React.FocusEventHandler<HTMLElement> {
 }
 
 /** Keep a single owner for camera actions as the tool groups change.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 export function MapControls(props: MapControlsProps): React.ReactElement {
   const surface = useBattleSurface();

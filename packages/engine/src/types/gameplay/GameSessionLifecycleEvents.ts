@@ -24,7 +24,7 @@ import type { IHexTerrain } from './TerrainTypes';
  * Read by `packages/server/src/replay-library/backfill-scan.ts` when rebuilding the
  * manifest from disk so an Encounter row can render its encounter
  * name + template + force summaries without resolving any external
- * references (per design.md decision: "the manifest entry is a
+ * references ("the manifest entry is a
  * snapshot — the source forces may have been deleted by the time the
  * user opens the replay").
  *
@@ -88,7 +88,7 @@ export interface IGameCreatedPayload {
   /** Recorded Quick Game force BV, retained for Replay Library index rebuilds. */
   readonly quickMeta?: { readonly bvTotal: number };
   /**
-   * Per `add-scenario-objective-engine`: scenario objective markers
+   * Scenario objective markers
    * placed at generation time, keyed by canonical `"q,r"` hex key.
    * Carried on the seed event so `deriveState` can reconstruct the
    * objective map from the event log alone. Omitted for destruction-

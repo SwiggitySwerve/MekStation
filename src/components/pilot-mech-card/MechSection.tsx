@@ -3,8 +3,6 @@
  *
  * Displays assigned mech information or empty state.
  * Uses UnitCardCompact for mech display when assigned.
- *
- * @spec Phase 2 - Gameplay Roadmap
  */
 
 import React from 'react';

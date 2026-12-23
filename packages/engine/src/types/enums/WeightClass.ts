@@ -1,8 +1,6 @@
 /**
  * WeightClass - Mech weight classification enumeration
  * Defines the weight class categories for mechs.
- *
- * @spec core-enumerations/spec.md
  */
 
 /**

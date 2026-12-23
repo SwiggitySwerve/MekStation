@@ -8,8 +8,6 @@
  *
  * Each store is re-imported with `jest.isolateModules` after `localStorage`
  * is seeded, because `persist` reads `localStorage` at store-creation time.
- *
- * @spec openspec/specs/validation-patterns/spec.md
  */
 
 describe('Persisted store hydration boundary', () => {

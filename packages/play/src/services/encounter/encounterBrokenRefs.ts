@@ -13,9 +13,6 @@
  *
  * The shape of `rawForceIds` mirrors what `EncounterRepository.getEncounterWithRawIds`
  * (and the list variant) returns — `string | null` for each side.
- *
- * @spec openspec/changes/repair-broken-encounter-drafts/specs/game-session-management/spec.md
- *       (Requirement: Broken-Reference Detection Helper)
  */
 
 import type { IEncounter } from '@/types/encounter';

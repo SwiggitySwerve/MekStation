@@ -3,7 +3,6 @@
  * draws no route on the 2D board or in Orbit: a delivered move only proves
  * the unit is visible after it. A move the viewer saw start keeps its route.
  */
-// @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
 import { render, screen } from '@testing-library/react';
 import React from 'react';
 

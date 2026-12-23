@@ -8,9 +8,6 @@
  *   - --manifest-only flag skips deletes
  *   - Manifest schema completeness (all required fields per spec)
  *   - Status-gated deletion (non-Draft empty rows classify as still-valid)
- *
- * Spec: openspec/changes/repair-broken-encounter-drafts/specs/game-session-management/spec.md
- *       (Requirement: One-Time Cleanup Script for Existing Broken Drafts)
  */
 
 import * as fs from 'fs';

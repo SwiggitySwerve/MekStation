@@ -2,7 +2,6 @@
  * Fetch a fresh owner view on navigation and serialize proposals. A late
  * response cannot update another screen. The launch response already has
  * the verified opening, so the URL change needs no second server load.
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import { useEffect, useRef, useState } from 'react';
 

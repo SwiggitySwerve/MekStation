@@ -103,7 +103,6 @@ describe('event-log ownership (isOwnedGameSession)', () => {
     expect(isOwnedGameSession(next)).toBe(true);
   });
 
-  /** @spec openspec/specs/replay-library/spec.md */
   it('retains verified historical rules across a refold but drops a JSON lookalike', () => {
     // Producer 3 records its rules, so only a retained producer-2 opening
     // can reach the verified historical branch.

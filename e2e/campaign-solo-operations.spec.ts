@@ -1,10 +1,3 @@
-/**
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/campaign-presets/spec.md
- * @spec openspec/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
- */
 import { test, expect, type Page } from '@playwright/test';
 
 import { convertedCompany } from './helpers/convertedSoloCompany';

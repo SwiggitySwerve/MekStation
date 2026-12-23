@@ -1,4 +1,3 @@
-/** @spec openspec/specs/campaign-authority/spec.md */
 import Database from 'better-sqlite3';
 import { createHash } from 'node:crypto';
 

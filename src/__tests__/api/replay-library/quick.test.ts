@@ -1,5 +1,4 @@
 /**
- * @spec openspec/specs/replay-library/spec.md
  * Replay Library quick-game persist API route — handler tests.
  *
  * Covers the four contract scenarios for `POST /api/replay-library/quick`:

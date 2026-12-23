@@ -11,8 +11,6 @@
  * - Streak SRM: All-or-nothing (verification)
  *
  * This module re-exports from focused subdirectory modules for better organization.
- *
- * @spec openspec/changes/full-combat-parity/specs/weapon-system/spec.md
  */
 
 export { type DiceRoller } from './diceTypes';

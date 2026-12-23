@@ -2,8 +2,6 @@
  * WarShipUnitHandler Tests
  *
  * Tests for WarShip BLK parsing and validation
- *
- * @see openspec/changes/add-multi-unit-type-support/tasks.md
  */
 
 import { TechBase, RulesLevel } from '@/types/enums';

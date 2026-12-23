@@ -1,7 +1,5 @@
 /**
  * VAL-UNIV-006: Introduction Year Valid
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';

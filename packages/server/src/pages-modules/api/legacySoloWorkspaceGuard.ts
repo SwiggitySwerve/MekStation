@@ -13,8 +13,6 @@
  * A pilot named by an enrolled workspace roster, deployed or in reserve,
  * is written only by that workspace's settlement, so the public pilot
  * routes refuse to edit, train or delete it.
- *
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import type Database from 'better-sqlite3';
 

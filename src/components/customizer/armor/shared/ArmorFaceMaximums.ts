@@ -4,8 +4,6 @@
  * Owns how much armor one face (front or rear) of a location can hold given
  * the location's total cap and what the other face already uses. The location
  * editor sliders and the diagram cells both read this so they never disagree.
- *
- * @spec openspec/specs/armor-diagram/spec.md
  */
 
 export interface IArmorFaceMaximums {

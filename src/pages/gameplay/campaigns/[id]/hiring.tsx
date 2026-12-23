@@ -9,8 +9,6 @@
  * Creation initializes the pool before the first save. The day pipeline
  * adds new recruits, and local old saves without a pool use the same
  * domain initializer on first open.
- *
- * @spec openspec/changes/add-campaign-command-ui/specs/campaign-command-ui/spec.md
  */
 
 import React, { useEffect, useState } from 'react';

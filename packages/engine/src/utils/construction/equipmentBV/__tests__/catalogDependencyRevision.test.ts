@@ -1,9 +1,6 @@
 /**
  * Focused tests for the single passive equipment dependency revision owner
  * in `catalogLoader.ts`.
- *
- * @spec openspec/specs/equipment-services/spec.md
- * @spec openspec/specs/battle-value-system/spec.md
  */
 
 import type { EquipmentCatalogEntry } from '../types';

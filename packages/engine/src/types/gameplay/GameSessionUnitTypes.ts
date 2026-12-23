@@ -1,5 +1,4 @@
 /**
- * @spec openspec/specs/game-session-management/spec.md
  * Game session configuration and unit binding types
  * Extracted from GameSessionInterfaces.ts to keep focused type modules under the lint line cap.
  */

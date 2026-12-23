@@ -6,8 +6,6 @@
  * - Phase-change markers render at every TurnStarted and PhaseChanged
  * - Tooltip on hover reveals "Turn N — <phase>"
  * - Empty-log test
- *
- * @spec openspec/changes/add-replay-timeline-markers/specs/combat-analytics/spec.md
  */
 
 import { render, screen } from '@testing-library/react';

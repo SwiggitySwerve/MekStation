@@ -6,8 +6,6 @@
  * The harness wires the timeline and `useReplayKeyboardShortcuts` the way
  * `src/pages/gameplay/games/[id]/replay.tsx` does, so assertions read the
  * player's actual event index rather than a raw progress fraction.
- *
- * @spec openspec/specs/audit-timeline/spec.md
  */
 
 import { act, fireEvent, render, screen } from '@testing-library/react';
@@ -188,7 +186,6 @@ function clientXForIndex(index: number): number {
 const touch = { pointerType: 'touch', pointerId: 7, isPrimary: true };
 
 describe('ReplayTimeline scrubber input', () => {
-  // @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
   it('aligns ordinary, turn and damage markers with the visible events when sequences have gaps', () => {
     const recording = [
       { ...events[0], sequence: 10 },
@@ -359,7 +356,6 @@ describe('ReplayTimeline scrubber input', () => {
   });
 });
 
-// @spec openspec/specs/audit-timeline/spec.md
 it('leaves Space and navigation keys with focused replay controls', () => {
   const { spies } = renderHarness();
   const button = screen.getByRole('button', { name: 'Select replay speed' });

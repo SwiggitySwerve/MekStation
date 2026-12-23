@@ -1,7 +1,5 @@
 /**
  * Shared simulation setup for generated scenarios and autonomous runs.
- * @spec openspec/specs/simulation-system/spec.md
- * @spec openspec/specs/scenario-objectives/spec.md
  */
 import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
 

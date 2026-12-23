@@ -5,8 +5,6 @@
  * Cooling"). The note carries the DOM id of that section; this module owns the
  * ids and the one behavior that follows a link to them: scroll the section
  * into view and focus its control.
- *
- * @spec openspec/specs/customizer-tabs/spec.md
  */
 
 import { getPrefersReducedMotion } from '@/hooks/useReducedMotion';

@@ -1,12 +1,6 @@
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
 
 import { pipeFilteredOutput } from './lib/known-validation-output.mjs';
-
-const CHANGE_ID = 'add-battlemech-combat-validation-suite';
-const CHANGE_PATH = `openspec/changes/${CHANGE_ID}`;
-const SPEC_ID = 'combat-resolution';
-const OPENSPEC_ARGS = ['tools/openspec/run.mjs', '1.14.0'];
 
 const COMBAT_VALIDATION_TESTS = [
   'packages/engine/src/simulation/__tests__/knownLimitations.test.ts',
@@ -121,21 +115,3 @@ await run('Jest equipment data and behavior coverage', process.execPath, [
   '--runTestsByPath',
   ...COMBAT_VALIDATION_TESTS,
 ]);
-
-if (existsSync(CHANGE_PATH)) {
-  await run('OpenSpec strict validation', process.execPath, [
-    ...OPENSPEC_ARGS,
-    'validate',
-    CHANGE_ID,
-    '--strict',
-  ]);
-} else {
-  await run('OpenSpec strict validation', process.execPath, [
-    ...OPENSPEC_ARGS,
-    'validate',
-    SPEC_ID,
-    '--type',
-    'spec',
-    '--strict',
-  ]);
-}

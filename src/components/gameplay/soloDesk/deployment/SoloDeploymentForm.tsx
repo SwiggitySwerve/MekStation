@@ -1,8 +1,6 @@
 /**
  * Proposal form for a new solo operation. It collects identifiers and map
  * settings within the shared battle limits; the server decides the rest.
- *
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import { useId, useState, type FormEvent, type ReactElement } from 'react';
 

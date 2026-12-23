@@ -18,13 +18,6 @@
  * runs via `<animate>`, the destroyed cross renders over the top, and
  * damage-feedback overlays (CritHit, PilotWound, DamageFloater) compose in
  * the same order.
- *
- * @spec openspec/specs/unit-sprite-system/spec.md
- *        §Side Tint and Selection Ring
- *        §Armor Pip Damage Overlay
- *        §Sprite Scaling
- * @spec openspec/specs/tactical-map-interface/spec.md
- *        §Mech silhouette replaces flat disc marker
  */
 
 import React from 'react';

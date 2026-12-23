@@ -1,4 +1,3 @@
-/** @spec openspec/specs/construction-rules-core/spec.md */
 import { calculateEngineRating } from './engineCalculations';
 
 /** Maximum engine rating per BattleTech TechManual */

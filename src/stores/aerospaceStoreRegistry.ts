@@ -3,8 +3,6 @@
  *
  * Manages all active aerospace store instances.
  * Parallels vehicleStoreRegistry.ts for Combat Vehicles.
- *
- * @spec openspec/changes/add-aerospace-customizer/tasks.md
  */
 
 import { StoreApi } from 'zustand';

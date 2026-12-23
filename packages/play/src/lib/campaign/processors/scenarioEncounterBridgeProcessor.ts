@@ -26,7 +26,6 @@
  * A scenario already bridged is skipped — re-running a day or replaying
  * the pipeline produces no duplicate encounters.
  *
- * @spec openspec/changes/add-campaign-combat-loop/specs/campaign-combat-loop/spec.md
  * @module lib/campaign/processors/scenarioEncounterBridgeProcessor
  */
 
@@ -64,7 +63,7 @@ export interface IBridgeCampaignExtensions {
   readonly bridgedEncounters?: Readonly<Record<string, IEncounter>>;
   /**
    * Set of `scenarioId`s already bridged to an encounter — the
-   * idempotency key (design.md D3). A re-run skips known ids.
+   * idempotency key. A re-run skips known ids.
    */
   readonly bridgedScenarioIds?: readonly string[];
 }

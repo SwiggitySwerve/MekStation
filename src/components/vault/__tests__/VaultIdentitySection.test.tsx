@@ -1,8 +1,6 @@
 /**
  * Vault identity creation copy: the password cannot be recovered, so the
  * create form must warn about that before the password is set.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 import { render, screen } from '@testing-library/react';
 import React from 'react';

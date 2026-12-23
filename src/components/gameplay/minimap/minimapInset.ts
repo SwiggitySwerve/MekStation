@@ -12,8 +12,6 @@
  * line instead, and when even that leaves no readable room it yields.
  *
  * Design: .review/guided-battle-20261216/644-cover-and-controls (#mini).
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import {

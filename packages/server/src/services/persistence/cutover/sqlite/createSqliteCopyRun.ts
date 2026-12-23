@@ -9,8 +9,7 @@
  * The caller must stop every writer first. The run fingerprints each
  * source before and after copying and refuses if any content file changed.
  *
- * @spec packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
- * @spec openspec/specs/campaign-persistence/spec.md
+ * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
 import Database from 'better-sqlite3';
 import { randomBytes } from 'node:crypto';

@@ -7,7 +7,6 @@
  * input. Anything it cannot reproduce exactly (Blob, Map, typed arrays,
  * shared or cyclic references, sparse arrays, class instances, BigInt) is
  * refused with its path instead of being approximated.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 
 type Tagged =

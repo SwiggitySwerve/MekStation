@@ -1,4 +1,3 @@
-/** @spec openspec/specs/vehicle-unit-system/spec.md */
 import React, { useCallback, useId } from 'react';
 
 import {

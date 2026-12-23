@@ -8,9 +8,6 @@
  *   - each descriptor wires the SAME component the pre-refactor `switch`
  *     selected for that type (component-identity regression guard);
  *   - unmapped types fall back to the BattleMech descriptor.
- *
- * @spec openspec/changes/refactor-customizer-type-descriptors/specs/customizer-routing/spec.md
- *        Requirement: Unit-Type Customizer Resolution
  */
 
 // PreviewTab transitively imports jspdf (ESM-only). Stub it so the descriptor

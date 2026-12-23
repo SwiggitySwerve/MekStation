@@ -1,6 +1,5 @@
 /**
  * Geometry of the original default biped artwork, in each pip group's coordinates.
- * @spec openspec/specs/record-sheet-export/spec.md
  * mm-data 50f7efef0c9f775b0258f8283525ed4f906e1985
  * templates_us/mek_biped_default.svg:2901-2938,6041-6200 and
  * templates_iso/mek_biped_default.svg:2903-2956,6050-6209.

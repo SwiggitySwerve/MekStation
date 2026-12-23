@@ -11,8 +11,6 @@
  * Process-local on purpose: these are live sockets, not durable state.
  * The durable half is the replica journal, which is what a restart
  * resumes from - so losing this registry costs a reconnect, never data.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D6)
  */
 
 import type { CampaignReplicaSyncClient } from './CampaignReplicaSyncClient';

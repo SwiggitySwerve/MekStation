@@ -2,9 +2,6 @@
  * Saved design eligibility reads the real combat and Solo enrollment owners,
  * so each verdict is cross-checked here against the combat catalog and an
  * actual Solo enrollment of the same design.
- *
- * @spec openspec/changes/enable-saved-custom-unit-combat/specs/custom-unit-combat/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';

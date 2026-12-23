@@ -1,8 +1,6 @@
 /**
  * Display projections for the solo battle review. Every value is read from
  * a recorded state or report; nothing here decides a game rule.
- *
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import type { IGameState, IGameUnit, IUnitGameState } from '@/types/gameplay';
 import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';

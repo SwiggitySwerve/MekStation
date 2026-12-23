@@ -3,8 +3,6 @@
  *
  * Defines the contract for unit type handlers that provide type-specific
  * parsing, validation, and conversion logic for each unit type.
- *
- * @see openspec/changes/add-multi-unit-type-support/tasks.md Phase 1.3
  */
 
 import type { ResultType } from '@/types/common/result';

@@ -366,9 +366,6 @@ export interface IBattleArmorToken extends IUnitTokenBase {
   /**
    * ID of the unit this BA is mounted on. When set, the BA token renders
    * as a passenger badge on the host mech rather than a standalone token.
-   *
-   * @spec openspec/specs/battle-armor-combat/spec.md
-   *       Mounted-Trooper Passenger Badge
    */
   readonly mountedOn?: string;
   /**

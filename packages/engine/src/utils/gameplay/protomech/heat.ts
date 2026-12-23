@@ -8,10 +8,6 @@
  *   - Extra heat sinks are the only configurable additions.
  *
  * This module returns a policy descriptor the combat engine consults.
- *
- * @spec openspec/changes/add-protomech-combat-behavior/specs/protomech-unit-system/spec.md
- *   #requirement protomech-heat-rules
- * @spec openspec/changes/add-protomech-combat-behavior/tasks.md §9
  */
 
 // =============================================================================

@@ -35,9 +35,6 @@
  * player cannot compose an intent no budget affords — follows by construction:
  * `placeableWaypointHexes` never returns a hex whose reach cost exceeds every
  * remaining budget, so appending it is impossible.
- *
- * @spec openspec/changes/tactical-movement-intent-composer/specs/tactical-movement-intent/spec.md
- * @spec openspec/changes/tactical-movement-intent-composer/specs/tactical-map-interface/spec.md
  */
 
 import { getHeatMovementPenalty } from '@/constants/heat';

@@ -1,8 +1,6 @@
 /**
  * Tests for RecordSheetTypes - Location Mappings and Constants
  *
- * @spec openspec/changes/integrate-mm-data-assets/specs/record-sheet-export/spec.md
- *
  * Verifies that all mech locations have correct abbreviations and names
  * for use in record sheet rendering.
  */

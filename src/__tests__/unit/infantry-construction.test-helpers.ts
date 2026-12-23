@@ -3,8 +3,6 @@
  *
  * Covers all 11 spec scenarios from the infantry-unit-system delta spec plus
  * the 6 VAL-INF-* rule ID registration requirement.
- *
- * @spec openspec/changes/add-infantry-construction/specs/infantry-unit-system/spec.md
  */
 
 import {

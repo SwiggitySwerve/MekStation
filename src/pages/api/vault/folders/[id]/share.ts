@@ -4,8 +4,6 @@
  * GET /api/vault/folders/[id]/share - List who folder is shared with
  * POST /api/vault/folders/[id]/share - Share folder with contact(s)
  * DELETE /api/vault/folders/[id]/share - Unshare folder from contact
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

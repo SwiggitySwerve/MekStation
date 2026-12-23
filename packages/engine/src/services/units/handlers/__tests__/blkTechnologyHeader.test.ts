@@ -5,7 +5,6 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { decodeBlkTechnologyHeader } from '../unitHandlerShared';
 
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/serialization-formats/spec.md */
 describe('BLK binary technology boundary: pure compatibility', () => {
   it.each([
     [UnitType.VEHICLE, RulesLevel.STANDARD, RulesLevel.EXPERIMENTAL],

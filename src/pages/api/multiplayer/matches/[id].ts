@@ -12,9 +12,6 @@
  * `playerId === meta.hostPlayerId`. On a co-op campaign match it ends the
  * session: everybody connected is told, and the campaign can be hosted
  * again. Answers 409 while a battle launched from it is being fought.
- *
- * @spec openspec/specs/player-identity/spec.md
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

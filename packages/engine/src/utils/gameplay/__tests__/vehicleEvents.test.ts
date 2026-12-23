@@ -1,7 +1,5 @@
 /**
  * Vehicle event factory tests.
- *
- * @spec openspec/changes/add-vehicle-combat-behavior/specs/combat-resolution/spec.md
  */
 
 import { GameEventType, GamePhase } from '@/types/gameplay';

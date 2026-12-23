@@ -15,9 +15,6 @@
  * vehicle, etc.) through the normal cross-unit damage pipeline; the infantry
  * damage divisor table described in `damageDivisor.ts` only applies when
  * infantry is the TARGET, not the attacker.
- *
- * @spec openspec/changes/add-infantry-combat-behavior/specs/combat-resolution/spec.md
- * @spec openspec/changes/add-infantry-combat-behavior/tasks.md §6 (Platoon Fire Resolution)
  */
 
 import type { IInfantryCombatState } from './state';

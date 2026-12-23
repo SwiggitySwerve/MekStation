@@ -3,8 +3,6 @@
  *
  * Tests for share link persistence to SQLite including CRUD operations,
  * token generation, and atomic redemption.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type {

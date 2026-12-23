@@ -14,8 +14,6 @@
  *
  * PR 8 owns live socket and route adoption. This module does not
  * import the private-record storage class or journal row types.
- *
- * @spec openspec/changes/add-authority-audit-and-privacy-proof/specs/gm-authority-redaction/spec.md
  */
 
 import type { IAuthorizedViewer } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';

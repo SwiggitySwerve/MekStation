@@ -3,8 +3,6 @@
  *
  * Toolbar with paper size, zoom, Print and Download PDF controls for the
  * record sheet preview.
- *
- * @spec openspec/specs/record-sheet-export/spec.md
  */
 
 import React, { useCallback, useState } from 'react';

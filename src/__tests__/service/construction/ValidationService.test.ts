@@ -2,8 +2,6 @@
  * Validation Service Tests
  *
  * Tests for mech build validation.
- *
- * @spec openspec/specs/construction-services/spec.md
  */
 
 import {

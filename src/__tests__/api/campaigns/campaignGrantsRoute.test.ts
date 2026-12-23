@@ -14,8 +14,6 @@
  *    could read every grantee's principal id (measured in Chromium by
  *    `e2e/authority-privacy-three-context.spec.ts`), issue itself a
  *    grant, or revoke another participant's access.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/specs/campaign-replication/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

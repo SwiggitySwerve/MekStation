@@ -5,8 +5,6 @@ import { createContext, useContext } from 'react';
  * Creates isolated Zustand stores for individual aerospace fighters.
  * Each aerospace has its own store instance with independent persistence.
  * Parallels useVehicleStore.ts but for aerospace units.
- *
- * @spec openspec/changes/add-multi-unit-type-support/tasks.md Phase 4.1
  */
 import { create, StoreApi, useStore } from 'zustand';
 import { persist } from 'zustand/middleware';

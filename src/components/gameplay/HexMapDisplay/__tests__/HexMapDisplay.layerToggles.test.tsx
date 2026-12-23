@@ -2,8 +2,6 @@
  * Map layer toggles: Objectives and Sensors join the five rules overlays
  * only when the board has that content, each toggles its own layer, and
  * the board draws those layers only while their layer is visible.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';

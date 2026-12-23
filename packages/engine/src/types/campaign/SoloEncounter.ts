@@ -1,7 +1,6 @@
 /**
  * Owner credentials travel separately. A request contains only identifiers,
  * reviewed evidence and an optimistic concurrency token.
- * @spec openspec/specs/encounter-system/spec.md
  */
 import { z } from 'zod';
 

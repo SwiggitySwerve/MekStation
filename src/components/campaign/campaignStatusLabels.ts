@@ -3,7 +3,6 @@
  * status. One owner for these tables so roster, solo desk and post-battle
  * views cannot drift. Pure data and lookups; badge styles stay with each
  * view.
- * @spec openspec/specs/campaign-unit-combat-state/spec.md
  */
 import type {
   RepairTicketKind,

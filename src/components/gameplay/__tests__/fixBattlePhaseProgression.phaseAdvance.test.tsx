@@ -491,8 +491,6 @@ describe('fix-battle-phase-progression Task Group 2', () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
-  // @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
-  // @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
   it('shows the winning decision, waits for both movements and clears arrows only once movement locks', () => {
     atWindow(WIDE, 900, () => {
       const host = makeInteractiveSession(true);
@@ -593,8 +591,6 @@ describe('fix-battle-phase-progression Task Group 2', () => {
       );
     });
   });
-  // @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
-  // @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
   it.each([
     [PHONE, GamePhase.WeaponAttack],
     [WIDE, GamePhase.WeaponAttack],
@@ -669,7 +665,6 @@ describe('fix-battle-phase-progression Task Group 2', () => {
     },
   );
 
-  // @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
   it.each([WIDE, PHONE])(
     'fires from the weapon wheel and a chosen target at %ipx, then reviews the shots without a modal',
     (width) => {

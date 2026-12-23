@@ -1,9 +1,6 @@
 /**
  * Real stock records against copies saved through the editor's own
  * load and save path, with the real equipment catalog.
- *
- * @spec openspec/specs/unit-comparison/spec.md
- * @spec openspec/changes/complete-designer-journey/specs/unit-comparison/spec.md
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

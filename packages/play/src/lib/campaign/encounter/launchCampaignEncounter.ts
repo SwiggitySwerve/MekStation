@@ -14,7 +14,6 @@
  * so `InteractiveSession.getOutcome()` stamps the `ICombatOutcome` with
  * the contract/scenario ids the post-battle processors need.
  *
- * @spec openspec/changes/add-campaign-combat-loop/specs/campaign-combat-loop/spec.md
  * @module lib/campaign/encounter/launchCampaignEncounter
  */
 

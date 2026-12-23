@@ -2,9 +2,6 @@
  * B9: full match metadata is private to players and the host. Exercise the
  * real bearer verifier and durable seat shape, including the lobby-invitee
  * and spectator cases that must not unlock bootstrap/campaign secrets.
- *
- * @spec openspec/specs/player-identity/spec.md
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 

@@ -3,8 +3,6 @@
  *
  * Utilities for OmniMech-specific operations including pod mounting
  * determination, pod space calculation, and equipment categorization.
- *
- * @spec openspec/specs/omnimech-system/spec.md
  */
 
 import { UnitState } from '@/stores/unitState';

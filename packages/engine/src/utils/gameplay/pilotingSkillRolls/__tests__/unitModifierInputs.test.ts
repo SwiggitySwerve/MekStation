@@ -2,8 +2,6 @@
  * One owner for the unit facts PSR modifiers read: the session's batched
  * resolution and the pre-lock movement forecast both build them here, so the
  * forecast target number cannot drift from the rolled one.
- *
- * @spec openspec/changes/show-movement-consequences/specs/movement-system/spec.md
  */
 
 import { describe, expect, it } from '@jest/globals';

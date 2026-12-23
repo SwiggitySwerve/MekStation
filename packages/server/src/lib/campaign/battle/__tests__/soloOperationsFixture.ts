@@ -1,4 +1,3 @@
-/** @spec openspec/specs/campaign-combat-loop/spec.md */
 import { randomBytes } from 'node:crypto';
 
 import type { SoloMode } from '@/services/campaignPersistence/SoloCampaignStore';

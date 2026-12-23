@@ -73,7 +73,6 @@ export function sumLocationValues(
  * construction with only a front structure entry has one repairable pool.
  * Preserve every other value for the ordinary construction checks, including
  * conflicting mirrors. The recorded battle and its armor arcs stay intact.
- * @spec openspec/specs/campaign-unit-combat-state/spec.md
  */
 export function structureForConstruction(
   structure: Readonly<Record<string, number>>,

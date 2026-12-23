@@ -1,4 +1,3 @@
-/** @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md */
 import { useRouter } from 'next/router';
 
 import { ReplayLoading } from '@/components/audit/replay/GameReplayPage.states';

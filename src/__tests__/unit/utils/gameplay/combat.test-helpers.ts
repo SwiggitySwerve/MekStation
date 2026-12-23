@@ -1,8 +1,6 @@
 /**
  * Combat Resolution Tests
  * Tests for to-hit calculation, hit location, damage, and cluster weapons.
- *
- * @spec openspec/changes/add-combat-resolution/specs/combat-resolution/spec.md
  */
 
 import { describe, it, expect } from '@jest/globals';

@@ -1,5 +1,4 @@
 /** Live roster for both teams in the guided battle inspector.
- * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
  */
 import React, { useLayoutEffect, useRef } from 'react';
 

@@ -3,8 +3,6 @@
  *
  * Provides in-memory implementations of vault repositories
  * for unit testing without database dependencies.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type {

@@ -2,7 +2,6 @@
  * A wide live battle hosts the same edge controls, menus and overlays as a
  * small screen. Only the root name, the full unit name and an always
  * reachable Pass differ.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 import '@testing-library/jest-dom';
 import {

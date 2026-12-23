@@ -2,8 +2,6 @@
  * Bundle Service Tests
  *
  * Tests for bundle creation, parsing, and validation.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type { IShareableBundle, IBundleMetadata } from '@/types/vault';

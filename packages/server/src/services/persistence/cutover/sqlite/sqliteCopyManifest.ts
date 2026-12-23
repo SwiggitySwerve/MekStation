@@ -3,7 +3,6 @@
  * run directory is named from the logical content, so a repeat of an
  * unchanged source resolves to the same run. The manifest hash seals the
  * rest of the manifest; keep it outside the run to detect a rewrite.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import { readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';

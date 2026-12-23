@@ -30,8 +30,6 @@
  * command path calls it yet - the same shape PR 1 shipped
  * `validateExpectedBranchHead` in, and wiring it into the live match and
  * campaign command paths is the adoption step that lands with PR 3.
- *
- * @spec openspec/changes/add-authoritative-history-branches/specs/gm-combat-interventions/spec.md
  */
 
 import type {

@@ -1,8 +1,6 @@
 /**
  * One source transaction owns the private campaign body and the public
  * checkpoint. Both are derived from the same verified solo source.
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import type Database from 'better-sqlite3';
 

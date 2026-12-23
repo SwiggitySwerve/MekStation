@@ -22,8 +22,6 @@
  *     consume rolls in a different order than they arrived.
  *   - It also makes "rolls already consumed" diagnosable — you can ask the
  *     buffer "do you have rolls for event X?" before driving the engine.
- *
- * @spec openspec/changes/add-p2p-game-session-sync/specs/multiplayer-sync/spec.md § 3
  */
 
 import type { IServerDiceRoller } from '@/lib/multiplayer/server/IServerDiceRoller';

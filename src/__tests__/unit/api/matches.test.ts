@@ -12,9 +12,6 @@
  * Next.js dev server. We DO use a real in-memory SQLite database
  * (the same `better-sqlite3` instance the production code uses) so
  * the migration actually runs.
- *
- * @spec openspec/changes/add-victory-and-post-battle-summary/specs/after-combat-report/spec.md
- * @spec openspec/changes/add-victory-and-post-battle-summary/specs/game-session-management/spec.md
  */
 
 import { describe, it, expect, beforeAll, afterAll } from '@jest/globals';

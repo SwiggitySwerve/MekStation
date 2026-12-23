@@ -6,8 +6,6 @@
  *
  * Wave 1 keeps the registry process-local. Production (multi-replica
  * server) needs sticky routing or a shared registry — out of scope here.
- *
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';

@@ -10,8 +10,6 @@
  * Loads the session from the in-memory `useGameplayStore` (same
  * source the gameplay page wrote to) — mirrors `replay.tsx`'s
  * client-only hydration pattern so SSR builds cleanly.
- *
- * @spec openspec/specs/combat-analytics/spec.md
  */
 
 import Head from 'next/head';
@@ -248,9 +246,6 @@ export function VictoryScreen({
  * loader the reload-safe `/gameplay/matches/<id>` report uses) and hand
  * off to that route; only fall back to the no-session guidance when
  * nothing was persisted.
- *
- * @spec openspec/specs/game-session-management/spec.md "Session Publishes
- *   Outcome Ready Event" (completed outcome is POSTed to /api/matches)
  */
 function usePersistedReportRecovery(
   needsRecovery: boolean,

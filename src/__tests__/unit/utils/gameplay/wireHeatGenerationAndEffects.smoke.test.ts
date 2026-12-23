@@ -5,8 +5,6 @@
  * (movement / firing / engine_hit) and that shut-down units attempt a
  * startup roll after dissipation brings heat below the auto-shutdown
  * threshold.
- *
- * @spec openspec/changes/wire-heat-generation-and-effects/tasks.md § 14
  */
 
 import { describe, it, expect } from '@jest/globals';

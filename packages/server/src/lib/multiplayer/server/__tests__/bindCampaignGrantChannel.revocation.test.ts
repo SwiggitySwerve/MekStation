@@ -10,8 +10,6 @@
  * "At the boundary" is the load-bearing phrase - the check has to sit at
  * the delivery edge, because that is what decides what leaves the
  * process, not merely in a membership lookup some other path consults.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/specs/campaign-replication/spec.md
  */
 
 import {

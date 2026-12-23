@@ -2,8 +2,6 @@
  * Vault Test Fixtures
  *
  * Mock data for vault sharing system tests.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type {

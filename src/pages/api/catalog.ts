@@ -9,9 +9,6 @@
  * GET /api/catalog?search=<query> - Search units by name
  * GET /api/catalog?countOnly=true - Get exact unit count without BV enrichment
  * GET /api/catalog?includeBV=false - Return index entries without computing or including BV
- *
- * @spec openspec/specs/unit-services/spec.md
- * @spec openspec/changes/complete-designer-journey/specs/unit-comparison/spec.md
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 

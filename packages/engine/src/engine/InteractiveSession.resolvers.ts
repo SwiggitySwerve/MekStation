@@ -9,7 +9,6 @@
  *
  * Every helper is a pure function of its arguments — no class state is
  * touched. Behaviour is preserved exactly.
- * @spec openspec/specs/game-engine-orchestration/spec.md
  */
 
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';

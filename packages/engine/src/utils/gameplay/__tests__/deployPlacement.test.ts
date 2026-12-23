@@ -1,9 +1,6 @@
 /**
  * deployPlacementsFor: the one GameCreated deploy rule shared by the
  * engine reducer (applyGameCreated) and the replay hex-map projection.
- *
- * @spec openspec/specs/game-state-management/spec.md (GameCreated Event Handler)
- * @spec openspec/changes/show-movement-consequences/specs/movement-system/spec.md
  */
 
 import {

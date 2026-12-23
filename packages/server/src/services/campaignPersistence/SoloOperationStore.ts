@@ -1,7 +1,6 @@
 /**
  * A campaign has at most one deployment under review, in play, or awaiting
  * settlement. Its opaque command id also identifies the launch retry.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import type Database from 'better-sqlite3';
 

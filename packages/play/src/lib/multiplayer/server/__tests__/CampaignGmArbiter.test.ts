@@ -7,8 +7,6 @@
  * host step; host-review waits for the host; a vetoed proposal commits
  * nothing; an over-balance proposal is rejected before review in both
  * modes; CO1 mechanical validation runs first.
- *
- * @spec openspec/changes/add-coop-campaign-play/specs/coop-campaign-sync/spec.md
  */
 
 import type { ICampaignIntentContext } from '@/lib/multiplayer/server/CampaignMatchHostIntent';

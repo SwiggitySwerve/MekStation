@@ -1,6 +1,4 @@
 /**
- * @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
- *
  * Exhaustive bounded exploration of version 4 (alternating) turns with the
  * repository's breadth-first checker over the production session commands.
  * Every command boundary is compared with a rebuild from serialized events,

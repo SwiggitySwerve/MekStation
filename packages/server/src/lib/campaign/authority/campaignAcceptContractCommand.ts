@@ -8,9 +8,6 @@
  * the caller sent. Everything that ordering needs - the market read, the
  * refusal taxonomy, and the prepared-transaction plumbing - lives here, so
  * the shared pipeline keeps describing the shared path.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D13)
- * @spec openspec/changes/design-campaign-authority-and-sync/specs/campaign-authority/spec.md
  */
 
 import type Database from 'better-sqlite3';

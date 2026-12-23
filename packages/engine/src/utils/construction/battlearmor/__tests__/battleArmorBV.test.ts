@@ -4,9 +4,6 @@
  * Covers the formula tables, defensive/offensive component math, squad scaling,
  * pilot multiplier application, and public breakdown shape. Canonical archetype
  * scenarios live in battleArmorBV.archetypes.test.ts.
- *
- * @spec openspec/changes/add-battlearmor-battle-value/specs/battle-value-system/spec.md
- * @spec openspec/changes/add-battlearmor-battle-value/specs/battle-armor-unit-system/spec.md
  */
 
 import { createHash } from 'node:crypto';

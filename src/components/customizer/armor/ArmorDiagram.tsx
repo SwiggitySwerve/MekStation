@@ -3,8 +3,6 @@
  *
  * SVG-based interactive armor visualization for BattleMechs.
  * Supports two display modes: Schematic (CSS grid) and Silhouette (SVG).
- *
- * @spec openspec/specs/armor-diagram/spec.md
  */
 
 import React, { useState } from 'react';

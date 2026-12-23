@@ -10,8 +10,6 @@
  *
  * Reproduce mode:
  *   npx tsx scripts/run-simulation.ts --reproduce=<swarm output> [--run=N]
- *
- * @spec openspec/changes/add-encounter-swarm-harness/specs/quick-session/spec.md
  */
 
 import { loadSwarmConfig, parseSwarmArgs } from './run-simulation-cli';

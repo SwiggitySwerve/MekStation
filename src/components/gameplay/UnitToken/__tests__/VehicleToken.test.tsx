@@ -4,10 +4,6 @@
  * Focuses on behaviours not already exercised by the UnitTokenForType
  * dispatcher suite: motion-type label mapping, turret indicator toggle,
  * independent turret rotation, destroyed overlay, and designation text.
- *
- * @spec openspec/changes/add-per-type-hex-tokens/specs/tactical-map-interface/spec.md
- *        §Per-Type Token Rendering — Vehicle renders vehicle token
- *        §Per-Type Facing Rules — Vehicle uses 8-direction facing
  */
 
 import { render, screen } from '@testing-library/react';

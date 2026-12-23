@@ -6,8 +6,6 @@
  * contract, where focus lands after a decision or a refusal, and the two
  * halves of the confirm arm - disabled while no producer can apply a
  * rewind, enabled once one exists.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/tasks.md
  */
 
 import '@testing-library/jest-dom';

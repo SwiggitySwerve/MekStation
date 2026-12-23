@@ -1,7 +1,6 @@
 /**
  * Names and 24-unit outlines for the shot breakdown, board and compact Help.
  * Keys follow canonicalModifierKey. A shared app drawing uses its own owner.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 type Drawing =
   | `M${string}`

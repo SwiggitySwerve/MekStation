@@ -10,8 +10,6 @@
  *   - Esc must close modal overlays and clear hover state even while
  *     other keys are suppressed. A single handler sees the whole
  *     state bag and can act accordingly.
- *
- * @spec openspec/specs/camera-controls/spec.md
  */
 
 import { useEffect } from 'react';

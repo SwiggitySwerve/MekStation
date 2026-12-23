@@ -1,4 +1,3 @@
-/** @spec openspec/specs/replay-library/spec.md */
 import { GameSide, type IGameCreatedPayload } from '@/types/gameplay';
 import {
   RECORDED_BATTLE_RELEASE,
@@ -94,7 +93,6 @@ it('reuses only openings this reader detached and sealed', () => {
   ).toThrow(/settings/);
 });
 
-// @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
 it.each([true, false])(
   'refuses a runtime whose turn rules disagree with its live flag (%s)',
   (sequencedTurns) => {

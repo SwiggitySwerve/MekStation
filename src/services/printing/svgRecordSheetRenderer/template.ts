@@ -154,7 +154,6 @@ function setCopyrightYear(svgDoc: Document): Element | null {
 /**
  * Clear demonstration text before any real unit or crew name is inserted.
  * Keep parent text and sibling spans intact, including the original footer layout.
- * @spec openspec/specs/record-sheet-export/spec.md
  */
 export function prepareTemplateText(svgDoc: Document): void {
   for (const field of svgDoc.querySelectorAll('text, tspan')) {

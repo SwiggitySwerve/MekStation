@@ -2,8 +2,6 @@
  * Superheavy Mech Validation Rules
  *
  * Validates construction constraints specific to superheavy BattleMechs (>100 tons).
- *
- * @spec openspec/specs/superheavy-mech-system/spec.md
  */
 
 import {

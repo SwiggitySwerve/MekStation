@@ -2,8 +2,6 @@
  * Critical Hit System Types
  *
  * Defines critical hit tables, effects, and resolution.
- *
- * @spec openspec/specs/critical-hit-system/spec.md
  */
 
 import { MechLocation } from '../construction/CriticalSlotAllocation';

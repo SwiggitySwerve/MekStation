@@ -3,8 +3,6 @@
  *
  * Aggregates pilot and mech data into a unified format for PilotMechCard display.
  * Handles calculation of effective combat statistics.
- *
- * @spec Phase 2 - Gameplay Roadmap
  */
 
 import { IUnitCardData } from '@/services/unit-card';

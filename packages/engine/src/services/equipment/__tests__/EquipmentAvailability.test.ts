@@ -57,7 +57,6 @@ const probeIntroduction = (id: string): number => {
   return row.year;
 };
 
-/** @spec equipment-database source-backed catalog availability */
 it.each([
   ['beagle-active-probe', 2576, 2835, 3045],
   ['active-probe-beagle', 2576, 2835, 3045],

@@ -31,8 +31,6 @@ Catalog admission and mission-size limits belong to mission readiness.
 
 ## Solo operations
 
-@spec openspec/specs/campaign-unit-combat-state/spec.md
-
 [The solo selector](../battle/soloUnitReadiness.ts) adds reciprocal seat checks and the engine's condition limits to the shared verdict. The desk displays the reasons and the deployment reader refuses the first blocker. A returning damaged unit needs a saved condition. Destroyed locations and components that this opening cannot represent prevent deployment. A first-time Ready unit can deploy from its assigned construction.
 
 ## Authority transport and launch

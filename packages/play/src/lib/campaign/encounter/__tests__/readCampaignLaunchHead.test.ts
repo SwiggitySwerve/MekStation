@@ -6,8 +6,6 @@
  * a stale client - the guess is plausible today precisely because
  * production is genesis-only. Every failure path here therefore lands on
  * `unavailable` rather than on a default head.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/campaign-management/spec.md
  */
 
 import { readCampaignLaunchHead } from '@/lib/campaign/encounter/readCampaignLaunchHead';

@@ -6,8 +6,6 @@
  * unit index the Add unit dialog already uses and open through the same load
  * path as a catalog selection; a unit missing from the index is simply not
  * shown.
- *
- * @spec openspec/specs/multi-unit-tabs/spec.md
  */
 
 import React, { useEffect, useState } from 'react';

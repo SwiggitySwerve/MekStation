@@ -6,9 +6,6 @@
  * same 2d6 total to different vehicle critical effects. When represented
  * availability state is supplied, unavailable entries fall through the table in
  * the same shape as MegaMek's Tank / VTOL getCriticalEffect implementations.
- *
- * @spec openspec/changes/align-vehicle-critical-location-tables/specs/combat-resolution/spec.md
- * @spec openspec/changes/align-vehicle-critical-availability-fallthrough/specs/combat-resolution/spec.md
  */
 
 import { EngineType } from '@/types/construction/EngineType';

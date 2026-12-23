@@ -214,7 +214,6 @@ it('retries a failed catalog and shows no saved choices when none qualify', asyn
   ).not.toBeInTheDocument();
 });
 
-/** @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md */
 it('loads stock model choices on demand, uses the catalog id and permits local appearance selection on the roster', async () => {
   const service = getCanonicalUnitService();
   const index = jest.spyOn(service, 'getIndex').mockResolvedValue([]);

@@ -8,8 +8,6 @@
  * A file belongs to the design and revision it was prepared for: when the
  * page moves to another design or revision, or unmounts, a file still being
  * prepared is dropped and a file under review is no longer offered.
- *
- * @spec openspec/changes/complete-designer-journey/specs/unit-services/spec.md
  */
 import { useEffect, useRef, useState } from 'react';
 

@@ -1,5 +1,4 @@
 /** Side inspector for the guided battle: a step timeline and a live roster.
- * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
  */
 import React, { useRef, useState } from 'react';
 

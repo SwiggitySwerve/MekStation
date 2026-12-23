@@ -1,9 +1,6 @@
 /**
  * Between missions the local source owns the work, the date, the expense
  * and any pilot skill change. They share the campaign checkpoint transaction.
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/changes/recover-between-solo-missions/specs/campaign-combat-loop/spec.md
  */
 
 import type { IDesignTechnology } from '@/lib/finances/equipmentPrice';

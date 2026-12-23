@@ -11,8 +11,6 @@
  *
  * Generated ids without a request fingerprint keep their old behaviour so
  * nothing that legitimately re-mints an id after a rewind starts failing.
- *
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import Database from 'better-sqlite3';

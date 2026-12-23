@@ -4,8 +4,6 @@
  * a restart publishes the old result and the one-row-per-match outbox blocks
  * the replacement battle's terminal command. Uses both SQLite databases,
  * a real host and the in-process outcome bus.
- * @spec openspec/specs/multiplayer-server/spec.md
- * @spec openspec/changes/adopt-combat-journal-cutover-and-gm-rewind/specs/gm-combat-interventions/spec.md
  */
 
 import {

@@ -1,6 +1,5 @@
 /**
  * The phone reading view. Only the explicit Paper view mounts a canvas.
- * @spec openspec/specs/record-sheet-export/spec.md
  */
 import React, { useMemo } from 'react';
 

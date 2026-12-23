@@ -11,8 +11,6 @@
  * this one `await` without standing up an engine the commit does not
  * own. R3 therefore injects a probe that reads the lease store and the
  * shipped rebuild consult between steps 3 and 8.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/gm-combat-interventions/spec.md
  */
 
 import type Database from 'better-sqlite3';

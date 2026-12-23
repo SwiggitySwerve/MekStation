@@ -4,8 +4,6 @@
  * GET /api/encounters/[id] - Get an encounter by ID
  * PATCH /api/encounters/[id] - Update an encounter
  * DELETE /api/encounters/[id] - Delete an encounter
- *
- * @spec openspec/changes/add-encounter-system/specs/encounter-system/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

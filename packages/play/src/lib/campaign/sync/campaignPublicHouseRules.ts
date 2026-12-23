@@ -5,8 +5,6 @@
  * baseline law may withhold that snapshot from a restricted viewer because the
  * rest of its state can carry hidden effects. Only the validated rules cross:
  * the latest snapshot the viewer's scope admits is the committed selection.
- * @spec openspec/specs/coop-campaign-sync/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
  */
 
 import type {

@@ -6,8 +6,6 @@
  * Why a class even though state is just a Map: lets multiple instances
  * coexist in tests (each test makes its own store, so cross-test bleed
  * is structurally impossible).
- *
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import type { IBranchCreationSeam } from '@/lib/events/journal/EventHistoryBranchContract';

@@ -1,8 +1,6 @@
 /**
  * Scenario Generator Component
  * UI for generating scenarios with configurable difficulty and modifiers.
- *
- * @spec openspec/changes/add-scenario-generators/spec.md
  */
 import { useState, useCallback } from 'react';
 

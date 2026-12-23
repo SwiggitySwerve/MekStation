@@ -1,5 +1,4 @@
 /** Parse a single recorded critical slot without initializing the equipment catalog.
- * @spec openspec/specs/unit-services/spec.md
  */
 import { parseEquipmentSizeNumber } from '@/utils/equipmentSize';
 

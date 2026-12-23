@@ -11,9 +11,6 @@ import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';
  *
  * The campaign date is pinned at enrollment, and the seed is the first whose
  * battle holds that casualty.
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/campaign-unit-combat-state/spec.md
- * @spec openspec/specs/pilot-system/spec.md
  */
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import {

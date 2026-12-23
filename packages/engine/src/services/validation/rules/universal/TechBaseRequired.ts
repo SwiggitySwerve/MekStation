@@ -1,7 +1,5 @@
 /**
  * VAL-UNIV-004: Tech Base Required
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 import { isValidTechBase } from '@/types/enums/TechBase';

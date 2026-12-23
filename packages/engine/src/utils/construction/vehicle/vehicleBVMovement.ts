@@ -74,7 +74,6 @@ export function getVehicleJumpMP(
 }
 
 /** The editor and the sheet both use the current equipment identities.
- * @spec openspec/specs/vehicle-unit-system/spec.md
  */
 export function getEditorVehicleJumpMP(input: {
   readonly jumpMP?: number;

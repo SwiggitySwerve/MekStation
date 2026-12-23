@@ -17,8 +17,6 @@
  * which standard base64 emits. The transform is on the base64 TEXT, not
  * a second round of encoding, so what the server hands to the verifier
  * is byte-for-byte the wire token the client held.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/tasks.md (6.3)
  */
 
 /** Offered and echoed. Carries no secret. */

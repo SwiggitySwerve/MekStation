@@ -1,8 +1,5 @@
 /**
  * Validation Types Barrel Export
- *
- * @spec openspec/specs/validation-patterns/spec.md
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 export * from './BattleValue';

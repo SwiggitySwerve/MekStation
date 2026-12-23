@@ -1,7 +1,3 @@
-/**
- * @spec openspec/specs/multiplayer-server/spec.md
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
- */
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
 import {

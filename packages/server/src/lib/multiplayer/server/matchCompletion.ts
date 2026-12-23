@@ -1,4 +1,3 @@
-/** @spec openspec/specs/multiplayer-server/spec.md */
 /** Match lifecycle completion is a projection of committed terminal events. */
 import type Database from 'better-sqlite3';
 

@@ -4,9 +4,6 @@
  * Build overview for the current unit: a build summary with readiness checks
  * beside the identity fields and component technology.
  * Uses the contextual unit store - no tabId prop needed.
- *
- * @spec openspec/specs/customizer-tabs/spec.md
- * @spec openspec/specs/unit-store-architecture/spec.md
  */
 
 import React, { useCallback } from 'react';

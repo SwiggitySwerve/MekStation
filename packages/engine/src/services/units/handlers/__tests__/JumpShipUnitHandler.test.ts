@@ -2,8 +2,6 @@
  * JumpShipUnitHandler Tests
  *
  * Tests for JumpShip BLK parsing and validation
- *
- * @see openspec/changes/add-multi-unit-type-support/tasks.md
  */
 
 import { CapitalShipLocation } from '@/types/construction/UnitLocation';

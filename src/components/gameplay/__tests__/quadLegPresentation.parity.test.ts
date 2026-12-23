@@ -7,9 +7,6 @@
  * The expected tables below were recorded from the code before the two
  * presentation copies were folded into one owner, so this file proves the
  * consolidation left every output unchanged.
- *
- * @spec openspec/specs/unit-sprite-system/spec.md
- * @spec openspec/specs/armor-diagram/spec.md
  */
 import { describe, expect, it } from '@jest/globals';
 

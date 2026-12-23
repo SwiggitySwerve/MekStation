@@ -11,7 +11,6 @@
  * Both functions are pure with respect to their inputs. Behaviour is
  * preserved exactly — the Phase 1 tonnage stand-in (65t) and the
  * `victoryConditions: ['elimination']` default are unchanged.
- * @spec openspec/specs/game-session-management/spec.md
  */
 
 import type { IWeapon } from '@/simulation/ai/types';

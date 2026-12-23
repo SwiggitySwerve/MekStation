@@ -4,7 +4,6 @@
  * Verifies that the Zod schema correctly accepts valid configs, applies
  * defaults, and rejects invalid inputs with descriptive errors.
  *
- * @spec openspec/changes/add-encounter-swarm-harness/specs/quick-session/spec.md
  * @design D9 — JSON config is primary input; Zod validates at parse time
  */
 
@@ -326,7 +325,7 @@ describe('SwarmConfigSchema', () => {
 });
 
 // =============================================================================
-// replace-biome-none-placeholder (closes playtest gap #5)
+// The 'none' biome is gone
 // =============================================================================
 //
 // The placeholder 'none' is no longer a valid terrainBiome value. Legacy
@@ -364,9 +363,7 @@ describe("normalizeTerrainBiome — biome 'none' migration", () => {
 
   it("rejects an unknown non-'none' biome with a migration-path error", () => {
     expect(() => normalizeTerrainBiome('lunar')).toThrow(/no longer supported/);
-    expect(() => normalizeTerrainBiome('lunar')).toThrow(
-      /replace-biome-none-placeholder/,
-    );
+    expect(() => normalizeTerrainBiome('lunar')).toThrow(/omit terrainBiome/);
   });
 });
 

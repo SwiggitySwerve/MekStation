@@ -1,4 +1,3 @@
-/** @spec openspec/changes/route-campaign-save-writers/specs/campaign-persistence/spec.md */
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
 

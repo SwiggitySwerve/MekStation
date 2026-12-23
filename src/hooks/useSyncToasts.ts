@@ -1,8 +1,6 @@
 /**
  * useSyncToasts Hook
  * Connects P2P sync events to the toast notification system.
- *
- * @spec openspec/changes/add-p2p-vault-sync/specs/vault-sync/spec.md
  */
 import { useEffect } from 'react';
 

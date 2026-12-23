@@ -239,7 +239,6 @@ export interface VehicleTurretMechanismContext {
 /**
  * Keep assigned Omni mechanism mass separate from required mechanism mass.
  * Legacy capacity/usage fields have no authority.
- * @spec openspec/changes/validate-combat-omni-turret-mechanisms/specs/vehicle-unit-system/spec.md
  */
 export function computeVehicleTurretMechanismWeight(
   context: VehicleTurretMechanismContext,

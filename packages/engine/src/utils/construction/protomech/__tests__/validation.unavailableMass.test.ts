@@ -6,8 +6,6 @@
  *   - `loaders/BLKProtoMekFile.java:216-247` (drops unknown located mounts without `addFailedEquipment`)
  *   - `verifier/TestProtoMek.java:135-177,246-294` (verifies completed ProtoMech mass)
  * - mm-data `50f7efef0c9f775b0258f8283525ed4f906e1985` (embedded in `native-protomek.json`)
- * - `openspec/changes/harden-unit-and-combat-rules/design.md:31`
- * - `openspec/changes/harden-unit-and-combat-rules/specs/construction-rules-core/spec.md:44`
  */
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import nativeProtoFixtures from '@/services/units/handlers/__tests__/fixtures/native-protomek.json';

@@ -2,8 +2,6 @@
  * Fall Mechanics
  * Implements BattleTech fall damage, fall direction,
  * prone state management, and pilot damage from falls.
- *
- * @spec openspec/changes/full-combat-parity/specs/fall-mechanics/spec.md
  */
 
 import type { IFallDrop } from '@/types/gameplay/GameSessionStateTypes';

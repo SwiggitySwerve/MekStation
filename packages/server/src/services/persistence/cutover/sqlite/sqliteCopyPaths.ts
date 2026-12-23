@@ -3,7 +3,6 @@
  * caller and absolute. Nothing falls back to a default, and the files this
  * process would open itself (the configured campaign and match databases,
  * and anything under `<cwd>/data`) are refused as sources and targets.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import { type BigIntStats, lstatSync, realpathSync } from 'node:fs';
 import path from 'node:path';

@@ -1,6 +1,4 @@
 /**
- * @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
- *
  * Roster, choices and production commands of the bounded casualty model.
  * Three mutually adjacent BattleMechs, p and p2 for the Player and o for the
  * Opponent, shoot and punch, and the host resolves each closed window with

@@ -1,7 +1,5 @@
 /**
  * Infantry combat-state tests.
- *
- * @spec openspec/changes/add-infantry-combat-behavior/specs/infantry-unit-system/spec.md
  */
 
 import { InfantryArmorKit } from '../../../../types/unit/PersonnelInterfaces';

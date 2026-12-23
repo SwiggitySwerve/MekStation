@@ -3,8 +3,6 @@
  *
  * Comprehensive tests for the OfflineQueueRepository class covering
  * message queuing, status management, and statistics operations.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type {

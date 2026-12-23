@@ -2,8 +2,6 @@
  * Type Guards Tests
  *
  * Tests for type guard implementations for safe type narrowing.
- *
- * @spec openspec/specs/core-entity-types/spec.md
  */
 
 import { RulesLevel } from '@/types/enums/RulesLevel';

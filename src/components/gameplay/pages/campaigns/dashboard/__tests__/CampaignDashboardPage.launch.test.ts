@@ -11,8 +11,6 @@
  * need the campaign store, the roster store, the route loader and the
  * catalog fetch all stood up, and would still be asserting on these same
  * two functions through several layers of indirection.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/campaign-management/spec.md
  */
 
 import type { CampaignLaunchHeadRead } from '@/lib/campaign/encounter/readCampaignLaunchHead';

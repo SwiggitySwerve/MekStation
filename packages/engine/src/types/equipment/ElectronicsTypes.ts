@@ -6,8 +6,6 @@ import type { ITemporalEntity } from '@/types/core/ITemporalEntity';
  *
  * NOTE: Actual electronics data is now loaded from JSON files at runtime.
  * This file only contains type exports and empty arrays for backwards compatibility.
- *
- * @spec openspec/specs/electronics-system/spec.md
  */
 
 import { EquipmentFlag } from '../enums/EquipmentFlag';

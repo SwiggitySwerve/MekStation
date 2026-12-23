@@ -3,8 +3,6 @@ import { TechBase } from '@/types/enums/TechBase';
  * Equipment Name Resolver for Unit Conversion
  *
  * Maps MegaMekLab equipment names and item_type values to internal equipment IDs.
- *
- * @spec unit-json.plan.md
  */
 
 import { MTF_CRITICAL_SLOT_SYSTEM_NAMES } from './MTFVocabulary';

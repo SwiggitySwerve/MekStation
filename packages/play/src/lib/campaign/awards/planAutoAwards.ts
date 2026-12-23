@@ -6,7 +6,6 @@
  * into a vault pilot's `awards`). `processAutoAwards` and `grantAutoAwards`
  * read the stores and call these; a server settlement passes its own roster
  * and vault to `planAutoAwards` and writes the result itself.
- * @spec openspec/specs/awards/spec.md
  */
 import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
 import { getAutoGrantableAwards } from '@/types/award/AwardCatalog';

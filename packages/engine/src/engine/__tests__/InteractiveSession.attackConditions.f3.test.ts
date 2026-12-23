@@ -1,6 +1,4 @@
 /**
- * @spec openspec/specs/game-session-management/spec.md
- * @spec openspec/specs/to-hit-resolution/spec.md
  * F3 item 3 regression suite: `optionalRules` (TacOps LOS1 direct/indirect
  * LOS, PLAYTEST_3 C3 spotter LOS) and `environmentalConditions` (light,
  * precipitation, fog, energy blowing sand, missile wind, Environmental

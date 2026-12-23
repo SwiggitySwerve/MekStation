@@ -1,8 +1,6 @@
 /**
  * Tests for Critical Slots Rendering Utilities
  *
- * @spec openspec/specs/record-sheet-export/spec.md
- *
  * Tests the renderCriticalSlots function and internal helper functions
  * for rendering critical hit tables on record sheets.
  */

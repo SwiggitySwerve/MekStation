@@ -3,8 +3,6 @@
  *
  * Covers the `scenario-objectives` delta-spec scenarios for Objective
  * Lifecycle Events (emit on capture, deterministic, event-log replay).
- *
- * @spec openspec/changes/add-scenario-objective-engine/specs/scenario-objectives/spec.md
  */
 
 import type {

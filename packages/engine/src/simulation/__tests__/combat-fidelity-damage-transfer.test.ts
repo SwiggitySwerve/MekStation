@@ -20,7 +20,7 @@
  * 3 damage transferred to next location in chain (5 - 1 armor - 1
  * structure = 3 overflow).
  *
- * Spec anchor: `damage-system/spec.md` "Damage Transfer Chain" Requirement.
+ * Covers "Damage Transfer Chain".
  * MegaMek reference: `Mek.getTransferLocation`.
  */
 

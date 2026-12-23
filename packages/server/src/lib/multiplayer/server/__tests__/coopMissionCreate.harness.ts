@@ -1,4 +1,3 @@
-/** @spec openspec/specs/coop-campaign-sync/spec.md */
 import type { NextApiRequest, NextApiResponse } from 'next';
 
 import Database from 'better-sqlite3';

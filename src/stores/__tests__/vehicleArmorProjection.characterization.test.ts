@@ -3,8 +3,6 @@
  * compatibility export. The arithmetic moved from `vehicleState` to the
  * construction armor owner without changing; these figures held before the
  * move and must hold after it.
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/vehicle-unit-system/spec.md
  */
 
 import {

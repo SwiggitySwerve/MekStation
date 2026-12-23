@@ -2,9 +2,6 @@
  * Phase 4 converted-copy fixture: an older schema-1 campaign save becomes a
  * solo campaign through the public migration ladder and `createSoloCampaign`
  * in a throwaway workspace.
- *
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/campaign-unit-combat-state/spec.md
  */
 import { createHash, randomBytes } from 'node:crypto';
 import {

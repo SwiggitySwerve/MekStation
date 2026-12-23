@@ -15,8 +15,6 @@
  * `add-authoritative-history-branches` (verified: its proposal owns
  * immutable branch records, activation CAS, and correction leases) -
  * `broken-root-continuity` remains a first-class reason today.
- *
- * @spec openspec/changes/add-replay-schema-and-checkpoint-safety/specs/event-store/spec.md
  */
 
 import { ReplayProjector } from '../ReplayProjectorRegistry';

@@ -1,7 +1,5 @@
 /**
  * Campaign rewind-impact preview module (seam 16.1-a), red-first.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/audit-timeline/spec.md
  */
 
 import type Database from 'better-sqlite3';

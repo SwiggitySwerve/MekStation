@@ -6,7 +6,6 @@
  * `SessionJoin.replayFidelityReaderMaxVersion`.
  *
  * Every other answer must stay byte-identical to the stored report.
- * @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
  */
 
 import { afterAll, beforeAll, describe, expect, it } from '@jest/globals';

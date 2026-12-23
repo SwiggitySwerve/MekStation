@@ -1,8 +1,7 @@
 /**
  * Real `InteractiveSession.pivotTurret` lifecycle for a chin-turret vehicle.
  *
- * Local rule (not Java parity): `openspec/specs/firing-arc-calculation/spec.md`
- * Requirement "Vehicle Chin Turret Pivot Penalty" charges +1
+ * Local rule (not Java parity), in `weaponAttackBuilder.RULES.md`: charges +1
  * `Chin Turret Pivot` only to weapons in a chin turret that pivoted this turn,
  * never to body weapons. The pivot is the current turn's recorded
  * `FacingChanged` event, so it must survive reconstruction from the log and

@@ -1,8 +1,6 @@
 /**
  * The C3 spotter range keeps its singular/plural wording through the shared
  * plural owner.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import type { ICombatRangeHex } from '@/types/gameplay';

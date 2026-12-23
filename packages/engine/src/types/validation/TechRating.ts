@@ -2,8 +2,6 @@
  * Tech Rating System Types
  *
  * Defines technology availability and rating classifications.
- *
- * @spec openspec/specs/tech-rating-system/spec.md
  */
 
 /**

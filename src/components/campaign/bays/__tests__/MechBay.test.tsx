@@ -1,10 +1,8 @@
 /**
  * Mech Bay — render tests
  *
- * Covers tasks.md 2.5 and the spec scenarios "Mech Bay lists every roster
+ * Covers the scenarios "Mech Bay lists every roster
  * unit" and "Mech Bay empty state".
- *
- * @spec openspec/changes/add-campaign-bay-ui/specs/campaign-bay-ui/spec.md
  */
 
 import { render, screen } from '@testing-library/react';

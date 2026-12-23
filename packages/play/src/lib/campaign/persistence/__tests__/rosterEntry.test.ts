@@ -6,8 +6,6 @@
  * back that number where the entry type says `Money`. Both forms are a
  * salary, and zero is a salary: only an absent value means "use the role
  * default".
- *
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { SerializedCampaignRosterEntry } from '@/types/campaign/SerializedCampaign';

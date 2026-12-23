@@ -2,8 +2,6 @@
  * Unit Export API - Export Unit as JSON
  *
  * GET /api/units/custom/:id/export - Export a custom unit as JSON file
- *
- * @spec openspec/specs/unit-services/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

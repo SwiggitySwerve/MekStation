@@ -13,7 +13,6 @@ import { BattleArmorLocation } from '@/types/construction/UnitLocation';
  * BLKFile.java:1039-1059 and BattleArmor.java:274-276 distinguish the shared
  * squad/point block, slotless gear and each numbered trooper. Only the legacy
  * text writer preserves the original digits. Squad size is checked by callers.
- * @spec openspec/changes/complete-designer-journey/specs/unit-services/spec.md
  */
 export function battleArmorEquipmentBlock(unitLocation?: string):
   | { readonly kind: 'squad' | 'slotless' }

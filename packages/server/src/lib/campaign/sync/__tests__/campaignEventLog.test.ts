@@ -4,8 +4,6 @@
  * Covers: append ordering, ascending gap-free sequence,
  * sequence-collision rejection (transactional all-or-nothing), and
  * replay reconstructing identical campaign state.
- *
- * @spec openspec/changes/add-shared-campaign-state/specs/coop-campaign-sync/spec.md
  */
 
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';

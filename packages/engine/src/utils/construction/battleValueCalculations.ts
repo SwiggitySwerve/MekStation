@@ -5,9 +5,6 @@
  * Non-mech unit paths (Vehicle, Aerospace, BattleArmor, Infantry, ProtoMech)
  * are dispatched via {@link calculateBattleValueForUnit}, which selects the
  * per-type calculator based on the unit shape.
- *
- * @spec openspec/specs/battle-value-system/spec.md
- * @spec openspec/changes/add-protomech-battle-value/specs/battle-value-system/spec.md
  */
 
 import type { BattleArmorState } from '@/stores/battleArmorState';
@@ -77,7 +74,6 @@ export * from './battleValuePilot';
 // Vehicle BV — separate calculator for combat vehicles, VTOLs, and support vehicles.
 // Callers use `calculateVehicleBV(input)` for vehicle units; the existing
 // `calculateTotalBV(config)` remains the mech/battlemech entry point.
-// @spec openspec/changes/add-vehicle-battle-value/specs/battle-value-system/spec.md
 export {
   calculateVehicleBV,
   calculateVehicleDefensiveBV,
@@ -112,7 +108,6 @@ export type {
 // Battle Armor BV — per-type dispatch for BA squads.
 // Callers use `calculateBattleArmorBV(input)` for BA units; the existing
 // mech calculator remains the default entry point for BattleMechs.
-// @spec openspec/changes/add-battlearmor-battle-value/specs/battle-value-system/spec.md
 export {
   calculateBattleArmorBV,
   calculateBADefensiveBV,
@@ -142,7 +137,6 @@ export {
 // in the adapter, which builds a well-typed `InfantryBVInput` and calls
 // `calculateInfantryBV`. The existing `calculateTotalBV(config)` remains the
 // mech/battlemech entry point.
-// @spec openspec/changes/add-infantry-battle-value/specs/battle-value-system/spec.md
 export {
   calculateInfantryBV,
   calculateInfantryPerTrooperBV,
@@ -176,7 +170,6 @@ export type {
 // Craft. Re-exported so the unified per-unit dispatcher and downstream tools
 // (status bar, parity harness) can import from the same barrel as the mech
 // BV utilities.
-// @spec openspec/changes/add-aerospace-battle-value/specs/battle-value-system/spec.md
 export {
   calculateAerospaceBV,
   calculateAerospaceBVFromUnit,
@@ -248,11 +241,6 @@ export interface IUnitBVOptions extends IProtoMechBVOptions {
  * Vehicle (combat / VTOL / support), and Aerospace (ASF / Conventional
  * Fighter / Small Craft), plus defensive-only large aerospace; BattleMech units go through the
  * existing `CalculationService` path.
- *
- * @spec openspec/changes/add-vehicle-battle-value/specs/battle-value-system/spec.md
- *       — Requirement: Vehicle BV Dispatch
- * @spec openspec/changes/add-aerospace-battle-value/specs/battle-value-system/spec.md
- *       — Requirement: Aerospace BV Dispatch
  */
 export type UnitBVResult =
   | {
@@ -426,8 +414,6 @@ export function calculateBattleValueForUnit(
   // Aerospace dispatch: routes ASF / Conventional Fighter / Small Craft into
   // the aerospace BV path. The guard uses the discriminant on `unitType` so
   // we never accidentally treat a mech-shaped value as aerospace.
-  // @spec openspec/changes/add-aerospace-battle-value/specs/battle-value-system/spec.md
-  //       — Requirement: Aerospace BV Dispatch
   if (_isAerospaceUnitType(unit)) {
     const breakdown = _calculateAerospaceBVFromUnit(
       unit as AerospaceDispatchUnit,

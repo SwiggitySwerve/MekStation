@@ -6,9 +6,6 @@
  * carries no per-type `switch`/`if` ladder. Each descriptor's `Shell` owns its
  * own store hydration and store-context provider, so adding a unit type is one
  * descriptor registration with zero changes here.
- *
- * @spec openspec/changes/refactor-customizer-type-descriptors/specs/customizer-routing/spec.md
- *        Requirement: Unit-Type Customizer Resolution
  */
 
 import React from 'react';

@@ -12,7 +12,6 @@
  *
  * Every key and password is generated per run and never written to a
  * receipt.
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';

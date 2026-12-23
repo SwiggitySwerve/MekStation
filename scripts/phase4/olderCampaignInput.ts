@@ -12,9 +12,6 @@
  * field set, not a byte image of a file written in August 2026.
  *
  * The save predates battle rule selection: it has no `houseRules`.
- *
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/campaign-unit-combat-state/spec.md
  */
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';

@@ -1,8 +1,6 @@
 /**
  * Quick Game Review Component
  * Displays scenario summary and allows starting the game.
- *
- * @spec openspec/changes/add-quick-session-mode/proposal.md
  */
 
 import { Button, Card } from '@/components/ui';

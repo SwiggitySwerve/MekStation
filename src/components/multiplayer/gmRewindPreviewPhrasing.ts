@@ -24,8 +24,6 @@
  * a disabled button is a no-op in the browser and in jsdom either way. The
  * enable decision lives here as a value, the dispatch consults it before
  * calling anything, and the rows call both directly.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/tasks.md
  */
 
 import type { EventHistoryArtifactKind } from '@/lib/events/journal/EventHistoryArtifactTypes';

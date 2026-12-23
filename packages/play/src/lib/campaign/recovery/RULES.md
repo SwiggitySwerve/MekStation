@@ -1,11 +1,5 @@
 # Between Solo missions
 
-@spec openspec/specs/campaign-combat-loop/spec.md
-@spec openspec/changes/recover-between-solo-missions/specs/campaign-combat-loop/spec.md
-@spec openspec/specs/campaign-authority/spec.md
-@spec openspec/specs/repair-maintenance/spec.md
-@spec openspec/specs/personnel-progression/spec.md
-
 ## Player guide
 
 1. Save a supported custom BattleMech in the editor. Reopen it from the library and use the Solo campaign wizard to add it to a company. The company keeps that revision even if you later change the library copy.

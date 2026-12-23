@@ -1,8 +1,6 @@
 /**
  * PeerItemList Component
  * Displays items shared by peers with options to import (one-time copy).
- *
- * @spec openspec/changes/add-p2p-vault-sync/specs/vault-sync/spec.md
  */
 import React, { useState, useCallback } from 'react';
 

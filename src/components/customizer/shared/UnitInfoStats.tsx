@@ -3,8 +3,6 @@
  *
  * The readout cells used by UnitInfoBanner: a value-only cell, the combined
  * walk / run / jump movement cell, and the budget cell with its fill bar.
- *
- * @spec openspec/specs/unit-info-banner/spec.md
  */
 
 import React, { useId } from 'react';

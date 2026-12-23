@@ -25,9 +25,7 @@ import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidel
  * vault exports through the bundle owner, over synthetic trees in a fresh
  * temp directory.
  *
- * @spec openspec/specs/replay-library/spec.md
- * @spec openspec/specs/vault-sync/spec.md
- * @spec packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
+ * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
 import { hashState } from '@/utils/events/hashUtils';
 import { historicalBattleOpening } from '@/utils/gameplay/__tests__/historicalBattle';

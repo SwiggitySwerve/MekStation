@@ -2,8 +2,6 @@
  * Share Link Redeem API
  *
  * POST - Redeem a share link by token or URL
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

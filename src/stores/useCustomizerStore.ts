@@ -5,8 +5,6 @@
  * - Currently selected equipment for placement
  * - Selection modes (click-to-assign vs drag-and-drop)
  * - UI preferences and settings
- *
- * @spec openspec/specs/critical-slots-display/spec.md
  */
 
 import { create } from 'zustand';

@@ -8,11 +8,6 @@
  *     unit wander ahead.
  *   - `Veteran`-tier decisions are byte-identical with and without the
  *     coordination wiring present — the determinism contract (task 6.3).
- *
- * @spec openspec/changes/add-ai-coordination-tactics/specs/simulation-system/spec.md
- *   Requirement: Focus-Fire Coordination
- *   Requirement: Formation Cohesion Movement
- *   Requirement: Per-Lance Turn Plan
  */
 
 import type { IHex, IHexGrid, IMovementCapability } from '@/types/gameplay';

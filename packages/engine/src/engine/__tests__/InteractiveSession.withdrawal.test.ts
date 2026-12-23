@@ -9,9 +9,6 @@ import type { IWeapon } from '@/simulation/ai/types';
  * `isWithdrawing` flag, and the unit exits via the existing
  * `UnitRetreated` machinery when it reaches its edge during a phase
  * advance.
- *
- * @spec openspec/specs/combat-morale-and-withdrawal/spec.md
- *   — Requirement: Player Withdrawal Declaration
  */
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';

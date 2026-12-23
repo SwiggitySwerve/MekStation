@@ -2,8 +2,6 @@
  * Which vault pilots a campaign still names. The pilot repository has no
  * lookup from a pilot to the campaigns that use it, so this one query owns
  * the answer for every caller.
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import type Database from 'better-sqlite3';
 

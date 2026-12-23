@@ -21,8 +21,6 @@
  * units are genuinely disjoint, and a vocabulary that reported
  * `rosterUnits` for both would manufacture a conflict out of the shape of
  * the state rather than out of anything either of them did.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/coop-campaign-sync/spec.md
  */
 
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';

@@ -2,8 +2,6 @@
  * Hosted move budget: the chosen route's MP against the commit check's own
  * allowance for the drafted mode, the posture MP it reserves, and the facing
  * it was priced for. No total is shown that the commit check did not produce.
- *
- * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
  */
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';

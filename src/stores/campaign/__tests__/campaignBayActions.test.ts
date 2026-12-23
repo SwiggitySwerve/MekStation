@@ -1,11 +1,8 @@
 /**
  * Campaign Bay Actions — integration tests
  *
- * Covers tasks.md 5.6 (accept/decline persists status), 3.5 (priority
- * reorder persists the ordinal), and 6.2 (bay mutations mark the campaign
- * dirty so the persistence store auto-saves).
- *
- * @spec openspec/changes/add-campaign-bay-ui/specs/campaign-bay-ui/spec.md
+ * Covers: accept and decline persist the status, a priority reorder persists
+ * the ordinal, and bay changes mark the campaign dirty so it auto-saves.
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';

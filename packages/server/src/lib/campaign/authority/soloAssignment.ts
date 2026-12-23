@@ -3,8 +3,6 @@
  * reserve, or the survivor of a destroyed unit. The replaced pilot stays on the roster without a unit and
  * keeps every campaign and vault record. Battles, injuries and XP are not
  * touched. The roster, record and any journal checkpoint commit together.
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
 

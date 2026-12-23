@@ -11,7 +11,6 @@
  *   linearly-ordered state machine. The morale processor applies at most
  *   one step transition per day. See design D8.
  *
- * @spec openspec/changes/add-campaign-refit-and-prestige/specs/campaign-refit-and-prestige/spec.md
  * @module types/campaign/Prestige
  */
 

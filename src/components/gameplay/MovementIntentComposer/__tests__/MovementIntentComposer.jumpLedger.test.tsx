@@ -7,8 +7,6 @@
  *
  * Budget options are controlled here with the ledger totals the pricing owner
  * (`selectLedgerTotalMpForMode` / `IBudgetOption.ledgerMp`) reports.
- *
- * @spec openspec/specs/tactical-movement-intent/spec.md
  */
 
 import '@testing-library/jest-dom';

@@ -6,8 +6,6 @@
  * current morale state, recent morale transitions, and per-unit prestige
  * scores. Morale and prestige change through day processors and the
  * post-battle prestige step - the page exposes no mutation controls.
- *
- * @spec openspec/changes/add-campaign-refit-and-prestige/specs/campaign-refit-and-prestige/spec.md
  */
 
 import React from 'react';

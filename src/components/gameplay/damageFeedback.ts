@@ -9,8 +9,6 @@
  * Per `add-damage-feedback-ui` task 4 + task 9.5: includes leading
  * glyphs (✓ hit, ⚠ critical, ✕ kill) on every entry so colorblind
  * users can distinguish entry types without relying on color.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import type {

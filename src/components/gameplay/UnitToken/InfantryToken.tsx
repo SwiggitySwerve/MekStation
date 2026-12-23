@@ -10,11 +10,6 @@
  * platoonCount > 1 (set by the parent based on stacking rules).
  *
  * Counter decrements as troopers are lost (infantryCount drives the label).
- *
- * @spec openspec/changes/add-per-type-hex-tokens/specs/tactical-map-interface/spec.md
- *        §Per-Type Token Rendering — Infantry renders stack icon with count
- *        §Per-Type Facing Rules — Infantry has no facing
- *        §Per-Type Stacking Rules — Infantry platoons stack to 4
  */
 
 import React from 'react';

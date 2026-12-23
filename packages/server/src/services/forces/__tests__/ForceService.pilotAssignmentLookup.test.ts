@@ -6,8 +6,6 @@
  * hydrating unrelated forces or recalculating their unit BV/stats, while
  * preserving exact duplicate, slot-order, same-slot, cross-force, and
  * missing-assignment semantics.
- *
- * @spec openspec/specs/force-management/spec.md
  */
 
 import {

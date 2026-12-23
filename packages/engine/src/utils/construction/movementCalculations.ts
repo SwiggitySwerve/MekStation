@@ -2,8 +2,6 @@
  * Movement Calculations
  *
  * Functions for calculating movement points and related values.
- *
- * @spec openspec/specs/movement-system/spec.md
  */
 
 import { RulesLevel } from '../../types/enums/RulesLevel';

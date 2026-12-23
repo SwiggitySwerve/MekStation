@@ -3,8 +3,6 @@
  *
  * Business logic layer for managing shareable links.
  * Handles link generation, redemption, and URL building.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type {

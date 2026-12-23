@@ -9,9 +9,6 @@
  * ends the match once as a draw; every seat receives each shot, each
  * destruction and the end exactly once; and a fresh rejoin after the end
  * replays the same entitled history.
- *
- * @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
  */
 import type { IWeapon } from '@/simulation/ai/types';
 import type { IIntent } from '@/types/multiplayer/Protocol';

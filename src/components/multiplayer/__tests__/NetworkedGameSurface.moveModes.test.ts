@@ -1,9 +1,6 @@
 /**
  * The single owner of the hosted move order's offered modes and the
  * planner's Jump-to-Walk fallback.
- *
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
- * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
  */
 import { MovementType, type IMovementCapability } from '@/types/gameplay';
 

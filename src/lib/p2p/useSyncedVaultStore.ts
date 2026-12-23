@@ -13,9 +13,6 @@
  * server-authoritative `CampaignMatchHost` instead — see
  * `packages/play/src/lib/multiplayer/server/CampaignMatchHost.ts` and the
  * `coop-campaign-sync` spec. Do NOT add a campaign `SyncableItemType`.
- *
- * @spec openspec/changes/add-p2p-vault-sync/specs/vault-sync/spec.md
- * @spec openspec/changes/add-shared-campaign-state/specs/coop-campaign-sync/spec.md
  */
 
 import * as Y from 'yjs';

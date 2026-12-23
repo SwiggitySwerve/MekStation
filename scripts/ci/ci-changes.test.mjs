@@ -239,7 +239,6 @@ test('a change runs the tests of its package and of those that may import it', (
     ['scripts/__tests__/x.test.ts', ['web']],
     // Outside the packages: what no lower package reads is web, the rest all.
     ['docs/README.md', ['web']],
-    ['openspec/specs/x/spec.md', ['web']],
     ['e2e/customizer.spec.ts', ['web']],
     ['e2e/helpers/matchLogSeeding.ts', all],
     ['docs/data/examples/x.json', all],
@@ -264,33 +263,14 @@ test('one switch turns tests on, a manual run always has them, and failing open 
   assert.ok(!GATES.includes('tests'));
 });
 
-test('documentation and OpenSpec changes skip every code gate', () => {
-  const { gates } = decide(root, [
-    'docs/readme.md',
-    'openspec/specs/x/spec.md',
-  ]);
+test('documentation changes skip every code gate', () => {
+  const { gates } = decide(root, ['docs/readme.md']);
   assert.equal(gates.code, false);
   assert.equal(gates.e2e, false);
   assert.equal(gates.desktop, false);
   assert.equal(gates.equipment, false);
   assert.equal(gates.storybook, false);
-  // Validate Combat Suite reads openspec specs/changes (next test).
-  assert.equal(decide(root, ['docs/readme.md']).gates.combat, false);
-});
-
-test('an OpenSpec-only change to the combat spec runs Validate Combat Suite', () => {
-  const { gates } = decide(root, ['openspec/specs/combat-resolution/spec.md']);
-  assert.equal(gates.code, false);
-  assert.equal(gates.combat, true);
-});
-
-test('a change to the pinned OpenSpec CLI runs Validate Combat Suite', () => {
-  for (const file of [
-    'tools/openspec/package-lock.json',
-    'tools/openspec/run.mjs',
-  ]) {
-    assert.equal(decide(root, [file]).gates.combat, true, file);
-  }
+  assert.equal(gates.combat, false);
 });
 
 test('deleting a file a check imports or cites still runs the check', () => {
@@ -435,7 +415,7 @@ test('source, data and documentation changes leave the packaging gate off', () =
     ['src/components/x/New.stories.tsx'],
     ['public/data/units/vehicles/Scapha Hovertank (A).json'],
     ['public/data/units/units-manifest.json'],
-    ['docs/readme.md', 'openspec/specs/x/spec.md'],
+    ['docs/readme.md'],
     ['e2e/some.spec.ts'],
     ['desktop/docs/notes.md'],
   ]) {
@@ -548,10 +528,9 @@ test('the miniature model tests run for the pack manifests, the pin, the builder
     'src/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support.ts',
   );
   on('src/components/gameplay/miniatureAssets/catalog.ts');
-  // Unrelated code, specs and docs leave the pack unfetched.
+  // Unrelated code and docs leave the pack unfetched.
   off('src/not-imported-by-any-check.ts');
   off('packages/engine/src/simulation/runner/SimulationRunner.ts');
-  off('openspec/specs/x/spec.md');
   off('docs/readme.md');
 });
 

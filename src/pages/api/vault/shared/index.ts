@@ -3,8 +3,6 @@
  *
  * GET /api/vault/shared - List items shared with this vault and items this
  * vault has shared with contacts.
- *
- * @spec openspec/specs/unit-sharing/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

@@ -13,10 +13,6 @@
  *
  * Heavy weapons may only be the primary weapon for Mechanized or Motorized
  * motive platoons (VAL-INF-WEAPON).
- *
- * @spec openspec/changes/add-infantry-construction/specs/infantry-unit-system/spec.md
- * @spec openspec/changes/add-templated-infantry-battlearmor-record-sheets/specs/infantry-unit-system/spec.md
- *   (Requirement: Primary Weapon Types — infantryDamage field)
  */
 
 import { IInfantryWeaponEntry } from '@/types/unit/InfantryInterfaces';

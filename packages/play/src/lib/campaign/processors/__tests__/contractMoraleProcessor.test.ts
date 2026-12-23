@@ -4,8 +4,6 @@ import type { IContract } from '@/types/campaign/Mission';
 /**
  * Unit tests for the monthly contract morale processor in isolation.
  * Pin: MekHQ e7adc2c `CampaignNewDayManager.java:475-477, 1264-1271`; rules in `scenario/contractMorale.ts`.
- *
- * @spec openspec/changes/add-contract-morale-monthly-check/specs/mission-contracts/spec.md
  */
 import { DayPhase } from '@/lib/campaign/dayPipeline';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';

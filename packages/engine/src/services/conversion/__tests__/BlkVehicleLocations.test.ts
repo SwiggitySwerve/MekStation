@@ -4,7 +4,6 @@
  *
  * Fixtures are pinned mm-data sources; the expected per-location armor is
  * MegaMek's own `Entity.getOArmor(i)` at the pinned commit (see the JSON).
- * @spec openspec/changes/establish-all-unit-data-parity/specs/unit-entity-model/spec.md
  */
 
 import {

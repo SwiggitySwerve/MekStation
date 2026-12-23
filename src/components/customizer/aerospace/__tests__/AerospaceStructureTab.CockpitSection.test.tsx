@@ -2,8 +2,6 @@
  * Structural integrity stepper: read-only for fighters, whose SI is derived
  * (MegaMek Aero.java:804-808), editable for small craft, which keep an
  * explicit value (BLKSmallCraftFile.java:125-128).
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/aerospace-unit-system/spec.md
  */
 
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';

@@ -15,8 +15,6 @@
  *
  * Requirement "Atomic solo settlement": an interrupted application, a lost
  * reply and inconsistent access.
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import { createHash } from 'node:crypto';
 import { copyFileSync, rmSync } from 'node:fs';

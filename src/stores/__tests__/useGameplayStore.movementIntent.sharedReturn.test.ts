@@ -8,8 +8,6 @@
  *
  * MegaMek 48fcb2f64 `Compute.java:567-727` (stacking); alternating battles use
  * the stricter one-unit-per-ground-position house rule.
- *
- * @spec openspec/changes/show-movement-consequences/specs/movement-system/spec.md
  */
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 

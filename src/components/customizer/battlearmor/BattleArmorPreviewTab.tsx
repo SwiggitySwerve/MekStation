@@ -4,9 +4,6 @@
  * Battle armor equivalent of the mech `PreviewTab`: reads ONLY the battle
  * armor store, builds an `IBattleArmorRecordSheetUnitInput` object, and wires
  * the Download-PDF / Print toolbar actions to `RecordSheetService`.
- *
- * @spec openspec/changes/wire-non-mech-customizer-preview/specs/record-sheet-export/spec.md
- *        Requirement: Customizer Non-Mech Preview And Export Path
  */
 
 import React, { useMemo, useState } from 'react';

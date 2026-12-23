@@ -13,9 +13,6 @@
  * - `megamek/src/megamek/common/loaders/BLKBattleArmorFile.java:90` and
  *   `megamek/src/megamek/common/verifier/TestInfantry.java:550`
  *   (BattleArmor and Conventional Infantry carry no chassis `<tonnage>` tag)
- *
- * @spec openspec/specs/persistence-services/spec.md
- * @spec openspec/specs/unit-versioning/spec.md
  */
 
 import type { ResultType } from '@/types/common/result';

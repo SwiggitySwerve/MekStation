@@ -14,8 +14,6 @@
  * We mock `HexMapDisplay` AND mount a minimal `AttackEffectsLayer`
  * proxy inside the mock so the assertion can target both forwarding
  * paths at once.
- *
- * @spec openspec/changes/add-replay-step-and-effect-animations/specs/tactical-map-interface/spec.md
  */
 
 import { render, screen } from '@testing-library/react';

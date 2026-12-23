@@ -6,8 +6,6 @@
  * selection reacts exactly as it does on a truly empty hex. A visible
  * occupant, or any occupant with fog off, still keeps the selection, and a
  * fogged contact selected for inspection stays selected on an occupied hex.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import { describe, expect, it, jest } from '@jest/globals';
 

@@ -1,7 +1,6 @@
 /**
  * State shared by a committed move and its replay. Movement ends any
  * previous torso twist. Costs, heat and posture belong to their own phases.
- * @spec openspec/specs/game-session-management/spec.md
  */
 import {
   MovementType,

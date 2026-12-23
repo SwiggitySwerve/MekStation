@@ -3,8 +3,6 @@
  * the hosted board: MP, heat, its own to-hit modifier, the defensive
  * modifier it would earn and the piloting checks the route queues. Shown
  * only as a forecast; the server's resolution stands.
- *
- * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
  */
 import React from 'react';
 

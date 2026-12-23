@@ -2,8 +2,6 @@
  * Auto-Grant Injury Awards
  *
  * Awards automatically granted based on injuries sustained.
- *
- * @spec openspec/changes/add-awards-system/specs/awards/spec.md
  */
 
 import { AutoAwardCategory } from '../../campaign/awards/autoAwardTypes';

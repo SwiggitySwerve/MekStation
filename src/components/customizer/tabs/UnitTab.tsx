@@ -11,8 +11,6 @@ import React, { useState, useRef, useEffect } from 'react';
  * tab's accessible name and tooltip keep the full name, and the Overview
  * Identity card shows it in full. Phones drop the tech base badge so the
  * name fits; the tooltip still names the tech base.
- *
- * @spec openspec/specs/multi-unit-tabs/spec.md
  */
 
 import { AppIcon } from '@/components/ui/AppIcon';

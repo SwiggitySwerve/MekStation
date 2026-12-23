@@ -3,8 +3,6 @@
  *
  * Comprehensive tests for the ChangeLogRepository class covering
  * all CRUD operations, conflict management, and query methods.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type {

@@ -55,7 +55,6 @@ describe('co-op mission create refusals leave durable state unchanged', () => {
     jest.restoreAllMocks();
   });
 
-  /** @spec openspec/specs/coop-campaign-sync/spec.md */
   it('refuses a typed flag and rejects a stored selection that conflicts with the verified journal', async () => {
     const before = fixture.census();
     const request = fixture.request;
@@ -94,7 +93,6 @@ describe('co-op mission create refusals leave durable state unchanged', () => {
     expect(getMatchHostRegistry().size()).toBe(0);
   });
 
-  /** @spec openspec/specs/coop-campaign-sync/spec.md */
   it('refuses a solo-bound campaign even after participant review', async () => {
     const db = getSQLiteService().getDatabase();
     db.transaction(() =>
@@ -115,7 +113,6 @@ describe('co-op mission create refusals leave durable state unchanged', () => {
     expect(getMatchHostRegistry().size()).toBe(0);
   });
 
-  /** @spec openspec/specs/coop-campaign-sync/spec.md */
   it('refuses a live selection that diverges from the reviewed settings', async () => {
     const host = fixture.entry.host;
     const real = host.getState;

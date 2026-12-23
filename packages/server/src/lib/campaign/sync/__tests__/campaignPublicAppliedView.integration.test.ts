@@ -1,4 +1,3 @@
-/** @spec openspec/specs/coop-campaign-sync/spec.md */
 import type Database from 'better-sqlite3';
 
 import { mkdtempSync, rmSync } from 'node:fs';

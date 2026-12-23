@@ -10,8 +10,7 @@ import { type IAITierResourceParameters } from './AITierRegistry';
  * Per `improve-bot-basic-combat-competence` task 2: score a target
  * for the attacker. Higher = more attractive to fire on.
  *
- * Formula (per `specs/simulation-system/spec.md` Requirement "Bot Target
- * Prioritization by Threat and Kill Probability"):
+ * Formula:
  *
  *   threat = totalWeaponDamagePerTurn * remainingHpFraction / max(gunnery, 1)
  *   killProbability = clamp(1 - (toHitTN / 12), 0, 1)

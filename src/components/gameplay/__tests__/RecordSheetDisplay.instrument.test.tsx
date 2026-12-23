@@ -3,8 +3,6 @@
  * a named region, a heat meter, an aligned armor/structure table with a
  * rear column, and a numeric wound readout. Values come from the same
  * props and live projection as before; only their presentation changed.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import '@testing-library/jest-dom';
 import { render, screen, within } from '@testing-library/react';

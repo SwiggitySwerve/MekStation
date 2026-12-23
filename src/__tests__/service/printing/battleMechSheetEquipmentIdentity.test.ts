@@ -6,8 +6,6 @@
  * from the display name: an Enhanced PPC printed as a PPC, a Primitive
  * Prototype PPC lost its extra heat and artillery such as the Sniper vanished.
  * The catalog weapon entry owns heat, damage and ranges.
- *
- * @spec openspec/specs/record-sheet-export/spec.md
  */
 import fs from 'fs';
 import path from 'path';

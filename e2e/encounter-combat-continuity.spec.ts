@@ -8,9 +8,6 @@
  * from the post-battle review screen.
  *
  * @tags @campaign @encounter @combat @smoke
- * @spec openspec/specs/encounter-system/spec.md
- * @spec openspec/specs/simulation-system/spec.md
- * @spec openspec/specs/replay-library/spec.md
  */
 
 import { expect, test, type Page } from '@playwright/test';

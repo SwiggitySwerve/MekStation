@@ -4,9 +4,6 @@
  * Wraps a serialized campaign body in a `SerializedCampaign` envelope —
  * stamping the schema version, ids, save timestamp, origin device, and
  * the monotonic write `version` used for conflict detection (design D5).
- *
- * @spec openspec/changes/add-campaign-persistence/specs/campaign-persistence/spec.md
- * @spec openspec/changes/add-campaign-persistence/design.md (D2, D5)
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';
@@ -26,9 +23,6 @@ import { serializeCampaign } from './serializeCampaign';
 /**
  * Only SetHouseRules can change the stored selection. An ordinary write
  * carries the other fields unchanged, including any roster projection.
- *
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/changes/activate-shared-campaign-battles/specs/campaign-persistence/spec.md
  */
 export function withoutCampaignHouseRules(
   body: SerializedCampaignBody,

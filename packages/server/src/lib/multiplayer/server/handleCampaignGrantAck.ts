@@ -14,8 +14,6 @@
  * Beyond that gate the cursor module re-derives authorization itself -
  * the bound-grant map is a session fact and can be stale the moment a
  * revocation lands, which is precisely when the answer must change.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D4, D5)
  */
 
 import type { Database } from 'better-sqlite3';

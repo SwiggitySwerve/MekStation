@@ -4,11 +4,6 @@ import type {
   IGameSession,
 } from '@/types/gameplay';
 
-/**
- * @spec openspec/specs/encounter-system/spec.md
- * @spec openspec/specs/game-engine-orchestration/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
- */
 import { executeSoloCampaignCommand } from '@/lib/campaign/authority/campaignCommandPipeline';
 import { readSoloRules } from '@/lib/campaign/authority/soloCampaign';
 import { campaignActivation } from '@/lib/campaign/battle/campaignAction';

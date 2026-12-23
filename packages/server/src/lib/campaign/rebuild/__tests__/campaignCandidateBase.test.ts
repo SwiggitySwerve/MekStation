@@ -18,8 +18,6 @@
  * Fencing is deliberately UNCHANGED. The lease still has to name the
  * live head, and B3 pins that a base above it is refused: the point is
  * to separate two numbers that were one, not to loosen the guard.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/event-store/spec.md
  */
 
 import type Database from 'better-sqlite3';

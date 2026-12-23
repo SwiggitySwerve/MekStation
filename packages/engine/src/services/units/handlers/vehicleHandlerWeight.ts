@@ -119,7 +119,6 @@ export function computeNativeTankWeight(
 /**
  * Native VTOL fields use the same construction owners as Tank.
  * TestTank.java:229-239 (48fcb2f64): rotor mass is the existing lifting term.
- * @spec openspec/changes/establish-all-unit-data-parity/specs/vehicle-unit-system/spec.md
  */
 export function computeNativeVTOLWeight(
   source: IBlkDocument,
@@ -227,7 +226,6 @@ function withNativeVehicleWeight<
 
 /**
  * The number-only legacy handler API cannot represent construction completeness.
- * @spec openspec/changes/reject-incomplete-combat-vehicle-handler-weight/specs/vehicle-unit-system/spec.md
  */
 export function rejectIncompleteCombatVehicleWeight(): never {
   throw new Error(

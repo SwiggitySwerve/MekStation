@@ -6,8 +6,6 @@
  * and `AbstractContract`, so they cannot be run as an oracle here; the tables
  * are instead checked against the pin's own source text by the M1 evidence
  * script (`w4-k2/m1/pin-table-check.ts`).
- *
- * @spec openspec/changes/add-contract-morale-rules/specs/mission-contracts/spec.md
  */
 import { AtBMoraleLevel } from '@/types/campaign/scenario/scenarioTypes';
 

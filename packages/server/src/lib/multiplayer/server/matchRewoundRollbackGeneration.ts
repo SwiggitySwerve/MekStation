@@ -22,8 +22,6 @@
  * This decides the generation only: the head's revision and post-state
  * digest are still held to the command receipt by
  * `selectMatchRollbackReader`, unchanged. Reads only.
- *
- * @spec openspec/changes/add-authoritative-history-branches/specs/event-store/spec.md
  */
 
 import type { IMatchStore } from '@/lib/multiplayer/server/IMatchStore';

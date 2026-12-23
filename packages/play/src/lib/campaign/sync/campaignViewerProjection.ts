@@ -24,9 +24,6 @@
  * neither and cannot drift toward one. It imports only the closed event
  * vocabulary and `applyCampaignEvent`, the ONE reducer, so a projected
  * fold can never be a second reducer's opinion.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/gm-authority-redaction/spec.md
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/audit-timeline/spec.md
  */
 
 import type {

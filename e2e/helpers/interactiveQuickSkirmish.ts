@@ -1,5 +1,4 @@
 /** Shared UI setup for command, movement and targeting journeys.
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import { expect, type Page } from '@playwright/test';
 
@@ -78,7 +77,6 @@ export async function readBattleDraft(page: Page) {
 }
 
 /** Select a real destination through the visible board after its camera settles.
- * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
  */
 export async function plotGroundRoute(
   page: Page,
@@ -115,7 +113,6 @@ export async function plotGroundRoute(
 }
 
 /** A human can go first after winning. An automated winner defers.
- * @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
  */
 export async function beginPlayerMovement(page: Page) {
   const advance = page.getByTestId('sp-advance-phase-button');
@@ -164,7 +161,6 @@ export async function holdAllForShooting(page: Page): Promise<void> {
  * `contact: 'run'` makes the player's last one-hex step into contact a Run,
  * after the enemy has finished moving, so the engine opens early melee for
  * a charge. The setup stops before that window resolves.
- * @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
  */
 export async function preparePhysicalLayout(
   page: Page,

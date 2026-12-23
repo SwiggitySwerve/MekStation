@@ -15,8 +15,6 @@
  * campaigns row that answers a GET with its record and a PUT with the
  * compare-and-swap the item route performs; a co-op commit is modelled as
  * U35e's rewrite of that row plus the frame the server broadcasts.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/specs/campaign-authority/spec.md
  */
 
 import { act, cleanup, render } from '@testing-library/react';

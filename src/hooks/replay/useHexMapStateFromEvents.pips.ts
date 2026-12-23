@@ -16,7 +16,6 @@
  * - `megamek/src/megamek/common/units/QuadMek.java:66-70,88-96` (quad legs in arm/leg slots)
  * - `megamek/src/megamek/common/units/TripodMek.java:63-66` (tripod `CL` / Center Leg)
  * - `megamek/src/megamek/common/units/Entity.java:4658-4674` (shared torso internal structure)
- * @spec openspec/specs/replay-library/spec.md
  */
 
 import type { IDamageAppliedPayload } from '@/types/gameplay';

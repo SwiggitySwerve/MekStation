@@ -110,7 +110,6 @@ export function calculateFrankenStructurePoints(
 }
 
 /** BattleMech structure mass; callers retain their own admission checks.
- * @spec openspec/specs/internal-structure-system/spec.md
  */
 export function calculateStructureWeight(
   tonnage: number,

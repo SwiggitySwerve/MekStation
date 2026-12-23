@@ -327,7 +327,6 @@ describe('projectUnitPerformance', () => {
 
 // =============================================================================
 // Damage credit for legacy sourceless DamageApplied events
-// @spec openspec/specs/combat-analytics/spec.md (Damage Matrix Projection)
 // =============================================================================
 
 function createAttackResolvedEvent(

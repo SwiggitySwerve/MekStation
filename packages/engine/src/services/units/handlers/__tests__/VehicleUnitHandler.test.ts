@@ -2,8 +2,6 @@
  * VehicleUnitHandler Tests
  *
  * Tests for vehicle BLK parsing and validation
- *
- * @see openspec/changes/add-multi-unit-type-support/tasks.md Phase 2.2.8
  */
 
 import { VehicleLocation } from '@/types/construction/UnitLocation';

@@ -1,8 +1,6 @@
 /**
  * Duplicating an aerospace unit keeps what makes it that kind of unit
  * (follow-up 57: FixedWingSupport flag; follow-up 61: small craft).
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/aerospace-unit-system/spec.md
  */
 
 import { TechBase } from '@/types/enums/TechBase';

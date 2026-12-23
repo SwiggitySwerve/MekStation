@@ -2,7 +2,6 @@
  * Passive, direct sight while planning. A sight line is a necessary
  * condition for ordinary direct fire. The combat projection still owns
  * range, arcs, indirect attacks and target eligibility.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 import React, { useId, useMemo } from 'react';
 

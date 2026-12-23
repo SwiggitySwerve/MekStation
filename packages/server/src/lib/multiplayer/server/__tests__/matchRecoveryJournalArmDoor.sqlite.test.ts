@@ -22,8 +22,6 @@
  *
  * Fixture modes are explicit: seed in shadow, then exercise the recovery
  * door with mirroring off. The shipped default does not select either.
- *
- * @spec openspec/changes/adopt-combat-journal-cutover-and-gm-rewind/design.md (S4)
  */
 
 import { mkdtemp, rm } from 'node:fs/promises';

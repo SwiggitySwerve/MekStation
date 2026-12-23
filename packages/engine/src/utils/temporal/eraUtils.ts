@@ -2,8 +2,6 @@
  * Era Utility Functions
  *
  * Functions for determining era from year and working with era boundaries.
- *
- * @spec openspec/specs/era-temporal-system/spec.md
  */
 
 import {

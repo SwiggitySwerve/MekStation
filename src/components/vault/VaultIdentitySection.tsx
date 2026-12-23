@@ -3,8 +3,6 @@
  *
  * Settings section for managing vault identity - create, view, unlock.
  * Integrates with the identity store and API endpoints.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import React, { useEffect, useState, useCallback } from 'react';

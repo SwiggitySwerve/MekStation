@@ -2,7 +2,6 @@
  * Every part is a skinned unit cube, so the mean of its vertices is its
  * centre. Expected points come from placeOnGround's own part centres, not
  * from the code under test.
- * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
  */
 import type { IBattleMiniature } from '@/components/gameplay/battleMiniatures/types';
 import type { IMechToken } from '@/types/gameplay';

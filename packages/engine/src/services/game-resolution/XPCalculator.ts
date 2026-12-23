@@ -1,8 +1,6 @@
 /**
  * XP Calculator
  * Shared logic for calculating experience points across quick games and campaign games.
- *
- * @spec openspec/changes/add-quick-session-mode/proposal.md
  */
 
 // =============================================================================

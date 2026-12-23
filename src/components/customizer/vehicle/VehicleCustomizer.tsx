@@ -4,9 +4,6 @@
  * Main component for customizing combat vehicles and VTOLs.
  * Tab set is data-driven from the VEHICLE_TABS registry — construction
  * proposals wire real content by updating the registry, not this file.
- *
- * @spec openspec/specs/multi-unit-tabs/spec.md
- * @spec openspec/changes/add-multi-unit-type-support/tasks.md Phase 3
  */
 
 import React, { useEffect } from 'react';

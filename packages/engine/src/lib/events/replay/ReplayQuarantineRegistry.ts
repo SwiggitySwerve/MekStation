@@ -36,8 +36,6 @@
  * through this same registry, per session, with no second registry and
  * no durable table. `broken-root-continuity` keeps its existing
  * meaning for the fixed-root identity checks.
- *
- * @spec openspec/changes/add-replay-schema-and-checkpoint-safety/specs/event-store/spec.md
  */
 
 import type { ReplayProjector } from './ReplayProjectorRegistry';

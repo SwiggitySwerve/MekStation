@@ -11,9 +11,6 @@
  *  - Small Craft inherited armor factor
  *  - Breakdown shape (spec scenario: "Breakdown shape")
  *  - Arc contributions exposed (spec scenario: "Arc contributions exposed")
- *
- * @spec openspec/changes/add-aerospace-battle-value/specs/battle-value-system/spec.md
- * @spec openspec/changes/add-aerospace-battle-value/specs/aerospace-unit-system/spec.md
  */
 
 import {

@@ -4,8 +4,6 @@
  * from the seeded opening; the review checks it against this session and
  * opening, then replays the visible events from it. Anything that does not
  * match is refused exactly like a log with no opening state.
- * @spec openspec/specs/campaign-combat-loop/spec.md
- * @spec openspec/specs/replay-library/spec.md
  */
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom';

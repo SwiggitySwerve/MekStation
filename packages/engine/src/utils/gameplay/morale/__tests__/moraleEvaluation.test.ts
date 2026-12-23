@@ -1,10 +1,6 @@
 /**
  * Unit tests for the morale evaluation pass and the `MoraleShifted`
  * reducer — including event-log replay determinism.
- *
- * @spec openspec/changes/add-combat-morale-and-withdrawal/spec.md
- *   — Requirement: In-Battle Morale State / Morale Shift Rules
- * @spec openspec/changes/add-combat-morale-and-withdrawal/tasks.md § 1.3, § 1.4
  */
 
 import { describe, it, expect } from '@jest/globals';

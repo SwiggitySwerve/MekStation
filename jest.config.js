@@ -28,7 +28,7 @@ const createJestConfig = nextJest({
 
 // Jest refuses a root that does not exist, and a package has none until its
 // first file moves.
-const sharedRoots = [...locateAll(__dirname, 'src'), 'scripts', 'openspec'].map(
+const sharedRoots = [...locateAll(__dirname, 'src'), 'scripts'].map(
   (dir) => `<rootDir>/${dir}`,
 );
 

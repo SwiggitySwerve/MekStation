@@ -2,7 +2,6 @@ import { locateAll, srcPath } from '../../../scripts/lib/package-roots.cjs';
 /**
  * The unowned-append test-file allow-list (A6) may only shrink, and every
  * entry names a real test file with a category and a reason.
- * @spec openspec/specs/game-session-management/spec.md
  */
 import {
   UNOWNED_APPEND_ALLOWED_TEST_FILES,

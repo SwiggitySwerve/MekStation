@@ -5,8 +5,6 @@
  * - Walk/Run/Jump MP derivation
  * - Engine rating constraints
  * - Movement enhancement effects
- *
- * @spec openspec/specs/construction-rules-core/spec.md
  */
 
 import { useMemo } from 'react';

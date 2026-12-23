@@ -134,8 +134,6 @@ export interface IHexTerrain {
  *
  * Recorded by the procedural terrain generator so a generated map can be
  * reproduced and debugged from the preset it came from.
- *
- * @spec openspec/changes/add-procedural-map-variety/specs/terrain-generation/spec.md
  */
 export interface IGeneratedMap {
   /** The generated hex grid (base pass plus optional feature overlay). */

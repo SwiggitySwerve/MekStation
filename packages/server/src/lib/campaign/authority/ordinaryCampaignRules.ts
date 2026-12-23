@@ -1,7 +1,6 @@
 /**
  * Server authority for ordinary encounters and the headless runner.
  * A local campaign must have a verified, committed selection.
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import type Database from 'better-sqlite3';
 

@@ -6,8 +6,6 @@ import { axe } from 'jest-axe';
  * Covers the spec scenario "Bay surfaces are reachable": the campaign
  * navigation exposes a "Bays" group linking to the four post-battle bay
  * surfaces (CP2a — `add-campaign-bay-ui`).
- *
- * @spec openspec/changes/add-campaign-bay-ui/specs/campaign-bay-ui/spec.md
  */
 import React from 'react';
 
@@ -86,8 +84,6 @@ describe('CampaignNavigation — Bays group', () => {
  * Covers the spec scenario "Command surfaces are reachable": the campaign
  * navigation exposes a "Command" group linking to the three command-tier
  * surfaces (CP2b — `add-campaign-command-ui`).
- *
- * @spec openspec/changes/add-campaign-command-ui/specs/campaign-command-ui/spec.md
  */
 describe('CampaignNavigation — Command group', () => {
   it('renders a "Command" navigation group', () => {

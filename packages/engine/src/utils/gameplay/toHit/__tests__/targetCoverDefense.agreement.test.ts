@@ -8,8 +8,7 @@
  * - `LosEffects.java:1142-1157` + `ComputeTerrainMods.java:155` (+1 partial cover)
  * - `ComputeTerrainMods.java:283-291` (+2 hull-down only when LOS cover > COVER_NONE)
  *
- * Deliberate MekStation v1 default (`docs/CAMPAIGN-HOUSE-RULES.md:22,26`,
- * `openspec/specs/hull-down-position/spec.md:32-48`):
+ * Deliberate MekStation v1 default (`docs/CAMPAIGN-HOUSE-RULES.md:22,26`):
  * - Hull-down requires real partial cover (`+0` without cover).
  * - Hull-down with partial cover applies `+2` in place of `+1` partial cover
  *   (`+2` total), while raw `partialCover` and `coverLevel` remain true/partial

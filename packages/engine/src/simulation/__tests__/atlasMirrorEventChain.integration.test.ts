@@ -3,11 +3,6 @@
  * task 2.7. Asserts that the full event chain emitted by the Phase 2
  * runner survives a 5-turn Atlas-vs-Atlas mirror match.
  *
- * Spec contract:
- *   openspec/changes/add-combat-fidelity-suite/specs/combat-resolution/spec.md
- *     - "Weapon Attack Lifecycle Events" (count invariant)
- *     - "Location Destruction and Damage Transfer Events"
- *
  * Builds on the Phase 1 hydration plumbing (`atlasMirrorMultiWeapon.
  * integration.test.ts`) — the same Atlas → 7-mount catalog flows through
  * the runner and now produces real per-mount AttackDeclared / Resolved

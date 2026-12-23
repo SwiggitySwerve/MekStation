@@ -7,8 +7,6 @@
  * campaign journal (full log vs prefix), then projected onto
  * `CAMPAIGN_ROOT_FIELDS` so `declareAffectedFamilies` remains the only
  * classifier. The letter's ten underivable families are named, never omitted.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/audit-timeline/spec.md
  */
 
 import type { ICampaignJournalEnvelope } from '@/lib/campaign/sync/JournalCampaignEventStore';

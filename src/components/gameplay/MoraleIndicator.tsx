@@ -8,9 +8,6 @@
  *
  * This shows IN-BATTLE morale only — it is independent of campaign-layer
  * `Contract Morale Tracking` (design D3).
- *
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
- * @spec openspec/specs/combat-morale-and-withdrawal/spec.md
  */
 
 import React from 'react';

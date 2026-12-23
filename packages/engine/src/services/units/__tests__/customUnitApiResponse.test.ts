@@ -1,7 +1,3 @@
-/**
- * @spec openspec/specs/unit-services/spec.md
- * @spec openspec/changes/complete-designer-journey/specs/unit-services/spec.md
- */
 import { parseUnitImportResponse } from '../customUnitApiResponse';
 import { customUnitApiService } from '../CustomUnitApiService';
 

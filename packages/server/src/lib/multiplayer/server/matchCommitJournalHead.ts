@@ -11,7 +11,7 @@
  * commit-time check reads `MAX(sequence)` over `mp_match_events`; S5
  * named that step (`nextMatchSequenceAfter`) and named the translation
  * to a journal revision (`journalHeadRevisionForNextMatchSequence`),
- * but the VALUE still originated in the legacy log. design.md's S5 says
+ * but the VALUE still originated in the legacy log. The rule is that
  * the expected revision comes from the journal head, and this module is
  * where it starts doing so.
  *
@@ -34,8 +34,6 @@
  * journal head is the authority for this stream; `off` (the production
  * const) and `shadow` keep the store-derived answer, byte for byte.
  * Nothing here flips a cutover.
- *
- * @spec openspec/changes/adopt-combat-journal-cutover-and-gm-rewind/design.md (S5)
  */
 
 import type Database from 'better-sqlite3';

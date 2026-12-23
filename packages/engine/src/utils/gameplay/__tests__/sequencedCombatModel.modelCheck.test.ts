@@ -1,6 +1,4 @@
 /**
- * @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
- *
  * Exhaustive bounded exploration of version 4 turns in which shots and
  * punches really land. sequencedTurnModel.modelCheck.test.ts covers turn
  * shapes with two units that never take damage; here three adjacent units

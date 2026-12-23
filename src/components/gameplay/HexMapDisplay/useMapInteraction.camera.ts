@@ -329,7 +329,6 @@ export function fitCameraToHexes({
   if (fitZoom <= 1) {
     // A landscape dock can hide a reachable cell even at whole-board zoom.
     // Keep the scale and slide into free space between the actual controls.
-    // @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
     const whole = { pan: { x: 0, y: 0 }, zoom: 1 };
     if (!compact || !insets.length) return whole;
     const preferred = {
@@ -420,7 +419,6 @@ export function fitCameraToHexes({
  * A fresh phone camera may turn one hexside in either direction. This moves
  * opposing deployments onto the long axis without turning the home force
  * upside down. Ties favor north. Keep a player's own heading once they turn.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 export type BoardFraming = 'standard' | 'adaptive' | 'fixed' | 'focus';
 interface IBoardFit {

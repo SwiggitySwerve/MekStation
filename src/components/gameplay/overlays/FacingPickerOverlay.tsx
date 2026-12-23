@@ -1,7 +1,6 @@
 /**
  * On a live board the camera-relative facing hex turns the selected unit at
  * its last waypoint or in place. Standalone maps keep the facing picker.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 
 import React, { useState } from 'react';

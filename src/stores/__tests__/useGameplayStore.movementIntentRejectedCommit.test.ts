@@ -6,8 +6,6 @@
  * unit stays selected, and the authoritative rejection event stays in the
  * session. An accepted Lock-In still clears the draft and the selection, and
  * an earlier `MovementDeclared` in the log never counts as this commit's.
- *
- * @spec openspec/specs/tactical-movement-intent/spec.md
  */
 import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 

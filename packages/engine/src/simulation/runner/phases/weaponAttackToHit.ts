@@ -1,4 +1,3 @@
-/** @spec openspec/specs/to-hit-resolution/spec.md */
 import type { IC3NetworkState } from '@/utils/gameplay/c3Network';
 
 import {

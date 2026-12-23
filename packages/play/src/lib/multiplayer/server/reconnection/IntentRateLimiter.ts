@@ -22,8 +22,6 @@
  * gets two buckets — that is intentional. The defense is against a
  * single abusive socket, and a legitimate two-tab player still cannot
  * out-click two generous budgets combined.
- *
- * @spec openspec/changes/harden-multiplayer-transport/specs/multiplayer-server/spec.md
  */
 
 import {

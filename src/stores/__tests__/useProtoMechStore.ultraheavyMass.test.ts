@@ -6,8 +6,6 @@
  * `tonnage > TestProtoMek.MAX_STD_TONNAGE` (PMChassisView.java:205-207). A tonnage edit
  * keeps the walk MP and is refused when the engine rating would be invalid
  * (PMStructureTab.java:446-456, recalculateEngineRating :264-276); it never rewrites walk.
- *
- * @spec openspec/changes/establish-all-unit-data-parity/specs/protomech-unit-system/spec.md
  */
 
 import fs from 'node:fs';

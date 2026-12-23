@@ -172,7 +172,7 @@ export async function commitCampaignEventsInSequence(
 
 /** A rules-bearing checkpoint has the revision of its own assigned event.
  * Keep prior snapshots without rules byte-compatible.
- * @spec openspec/specs/campaign-authority/spec.md */
+ */
 function sequenceCampaignEvent(
   event: UnsequencedCampaignEvent,
   sequence: number,

@@ -1,7 +1,5 @@
 /**
  * Tests for the graph-aware id-templating stamper (design D4 + D11).
- *
- * @spec openspec/changes/add-scenario-packs/specs/scenario-packs/spec.md
  */
 
 import type {

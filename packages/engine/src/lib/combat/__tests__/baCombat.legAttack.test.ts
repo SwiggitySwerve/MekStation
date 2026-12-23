@@ -12,8 +12,6 @@
  *
  * Distinct from swarm-fire — leg attack has NO per-weapon damage and
  * the vibroclaw bonus is FLAT (not multiplied by troopers).
- *
- * @spec openspec/changes/add-battle-armor-combat/specs/battle-armor-combat/spec.md
  */
 
 import { describe, expect, it } from '@jest/globals';

@@ -128,7 +128,6 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
       intent.attackType,
       intent.limb,
     );
-    // @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
     if (
       before.currentState.sequencedTurns &&
       session.getSession().events.length === before.events.length

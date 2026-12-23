@@ -6,8 +6,6 @@
  *
  * MegaMek 48fcb2f64: `MovePathHandler.java` L1282-L1286, `TWRulesPSR.java`
  * L62-L77.
- *
- * @spec openspec/changes/close-combat-psr-parity-gaps/specs/piloting-skill-rolls/spec.md
  */
 
 import { describe, expect, it, jest } from '@jest/globals';

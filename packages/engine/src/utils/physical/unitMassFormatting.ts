@@ -16,7 +16,7 @@
  *   - `megameklab/src/megameklab/printing/PrintEntity.java:433-438`
  *     (`WEIGHT_SMALL_SUPPORT` formats tonnage in integer kilograms with `" kg"`)
  *
- * Precision policy (`openspec/changes/harden-unit-and-combat-rules/design.md:15`):
+ * Precision policy:
  * a 4.999 t small support vehicle or fixed-wing support stays below 5 t and
  * uses kilograms for both its native readout and its finished capacity.
  */

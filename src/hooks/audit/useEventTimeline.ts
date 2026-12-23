@@ -1,8 +1,6 @@
 /**
  * Event Timeline Hook
  * Provides paginated event loading with filtering capabilities.
- *
- * @spec openspec/changes/add-audit-timeline/specs/audit-timeline/spec.md
  */
 
 import { useState, useCallback, useMemo, useEffect, useRef } from 'react';

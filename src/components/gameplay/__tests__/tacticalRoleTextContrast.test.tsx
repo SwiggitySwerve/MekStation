@@ -4,9 +4,6 @@
  * and on the light print surface, measured from the real token values in
  * `src/styles/globals.css` and Tailwind's palette. Force and hit-chance cues
  * also carry accessible text, so colour is never the only signal.
- *
- * @spec openspec/specs/accessibility-system/spec.md (Tactical High Contrast and Non-Color Encoding)
- * @spec openspec/specs/tactical-map-interface/spec.md (Tactical Unit Inspector)
  */
 
 import { describe, it, expect } from '@jest/globals';

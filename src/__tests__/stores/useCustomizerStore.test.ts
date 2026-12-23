@@ -1,7 +1,5 @@
 /**
  * Tests for useCustomizerStore
- *
- * @spec openspec/specs/critical-slots-display/spec.md
  */
 
 import { act, renderHook } from '@testing-library/react';

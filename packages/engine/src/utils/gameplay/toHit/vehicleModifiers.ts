@@ -5,9 +5,6 @@
  * separate from the generic mech / unit modifiers in `movementModifiers.ts`,
  * `equipmentModifiers.ts`, etc. — so the vehicle pipeline stays
  * surgically scoped.
- *
- * @spec openspec/specs/firing-arc-calculation/spec.md
- *   Requirement: Vehicle Chin Turret Pivot Penalty
  */
 
 import {

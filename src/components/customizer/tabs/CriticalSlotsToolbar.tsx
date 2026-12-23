@@ -32,7 +32,6 @@ export interface CriticalSlotsToolbarProps {
 /**
  * The toolbar's secondary buttons: the standard secondary border with cream
  * text, so enabled tools never read as disabled grey chips.
- * @spec openspec/specs/critical-slots-display/spec.md
  */
 const TOOL_BUTTON_CLASS =
   '!h-11 shrink-0 !px-3 !py-0 !text-text-theme-primary max-sm:!px-1';

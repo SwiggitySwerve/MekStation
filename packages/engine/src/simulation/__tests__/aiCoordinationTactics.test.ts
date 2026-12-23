@@ -4,11 +4,6 @@
  *
  * Covers `add-ai-coordination-tactics` Requirements "Multi-Unit Threat
  * Aggregation", "Focus-Fire Coordination", and "Per-Lance Turn Plan".
- *
- * @spec openspec/changes/add-ai-coordination-tactics/specs/simulation-system/spec.md
- *   Requirement: Multi-Unit Threat Aggregation
- *   Requirement: Focus-Fire Coordination
- *   Requirement: Per-Lance Turn Plan
  */
 
 import { Facing, MovementType } from '@/types/gameplay';

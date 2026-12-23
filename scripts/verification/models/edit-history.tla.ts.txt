@@ -1,4 +1,3 @@
-// @spec openspec/specs/customizer-edit-recovery/spec.md
 // The baseline A has been edited to B. Saving B is in flight. The user
 // can undo to A, redo B or replace B with C. History depth is one.
 let draft = 'B';

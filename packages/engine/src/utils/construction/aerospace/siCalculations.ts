@@ -5,7 +5,6 @@
  * Additional SI above default costs extra tonnage.
  * Each sub-type has a hard maximum.
  *
- * @spec openspec/changes/add-aerospace-construction/specs/aerospace-unit-system/spec.md
  * Requirement: Structural Integrity Calculation
  */
 

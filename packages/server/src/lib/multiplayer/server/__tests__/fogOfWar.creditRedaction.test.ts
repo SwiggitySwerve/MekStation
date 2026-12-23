@@ -9,9 +9,6 @@
  *   (`sourceUnitId`, `attackId`, `killerUnitId`, or an `actorId` naming it).
  * - Legacy BattleMech payloads, fog-off delivery and spectators keep their
  *   prior result.
- *
- * @spec openspec/specs/fog-of-war/spec.md (Event Redaction Rules)
- * @spec openspec/specs/fog-of-war/spec.md (Combat-State Redaction for Hidden Units)
  */
 
 import { formatEvent } from '@/components/gameplay/EventLogDisplay.formatters';

@@ -4,7 +4,6 @@
  * painted figure: camera turn, body facing, torso twist and posture. A unit
  * without fitted parts is drawn as the tactical marker, so its effects meet
  * the marker plate. No procedural model is ever built here.
- * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
  */
 import type { IMechToken } from '@/types/gameplay';
 

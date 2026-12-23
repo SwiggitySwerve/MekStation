@@ -2,7 +2,6 @@
  * Real day/travel actions, post-battle processing, rollback and persist reload.
  * HTTP alone holds and rejects the co-op commit; unrelated processors are left
  * out so the assertions measure outcome preservation and exactly-once effects.
- * @spec openspec/changes/adopt-pending-campaign-write/specs/campaign-persistence/spec.md
  */
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 

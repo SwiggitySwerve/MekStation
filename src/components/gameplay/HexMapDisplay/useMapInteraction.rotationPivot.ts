@@ -64,7 +64,6 @@ function subjectLift(
  * same zoom, after the board turns from one heading to another. The subject
  * is the ground point under the centre, on the drawn top of the hex there
  * (lift does not depend on heading). The pan stays within the map bounds.
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 export function rotationPivotCamera({
   camera,

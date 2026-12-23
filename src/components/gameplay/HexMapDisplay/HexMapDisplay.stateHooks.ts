@@ -137,7 +137,6 @@ export function useMovementAnimationsByUnit(
 /**
  * Raised boards paint from back to front. Selection and animation break
  * depth ties only. A withheld contact (no known hex) gets no entry.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 export function useOrderedTokens({
   tokens,

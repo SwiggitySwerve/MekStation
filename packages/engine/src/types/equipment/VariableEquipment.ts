@@ -5,8 +5,6 @@
  * that depend on mech configuration.
  *
  * Supports arithmetic operations and MIN/MAX/PLUS combinators.
- *
- * @spec openspec/specs/equipment-services/spec.md
  */
 
 import { TechBase } from '@/types/enums/TechBase';

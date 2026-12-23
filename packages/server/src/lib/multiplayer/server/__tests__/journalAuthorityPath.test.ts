@@ -3,7 +3,6 @@
  * task 2.3). Flag OFF is the 2.1 digest lock; this file owns flag ON.
  * A producer 3 launch reaches the lock digest through the producer 2
  * control in `commandDigestLock.test-helpers`.
- * @spec openspec/specs/game-session-management/spec.md
  */
 
 import type { IAdaptedUnit } from '@/engine/types';

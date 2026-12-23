@@ -1,8 +1,6 @@
 /**
  * Hosted orders for a unit's own systems: clearing a jammed turret and
  * switching stealth armor. The server decides whether the unit may.
- *
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { IIntent } from '@/types/multiplayer/Protocol';

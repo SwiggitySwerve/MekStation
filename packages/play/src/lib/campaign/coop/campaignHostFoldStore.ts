@@ -8,8 +8,6 @@
  * another campaign) starts a fresh cell at EMPTY, which a writer still
  * holding the old cell cannot reach. Cached view state only: never receipt
  * authority, readiness or durable proof.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/design.md (D4, D9)
  */
 
 import {

@@ -1,6 +1,5 @@
 /** Pure board rules for the scripted battle demo: which units stand where,
  * and where the moving unit is at a normalized cue progress.
- * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
  */
 import type {
   MovementTweenFrame,
@@ -92,7 +91,7 @@ export function demoBoardTokens(
 
 /** This turn's routes so far. A unit's move commits when its own step
  * resolves (the live game's per-unit lock); until then it stays pending.
- * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md */
+ */
 export function demoMovementTraces(
   scenario: IDemoScenario,
   step: IDemoStep,

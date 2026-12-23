@@ -8,9 +8,6 @@
  * The mech `RecordSheetPreview` hard-calls `useUnitStore`; the registry wires
  * it only into the mech descriptor, so it is rendered only inside the mech
  * `UnitStoreProvider`.
- *
- * @spec openspec/changes/refactor-customizer-type-descriptors/specs/customizer-routing/spec.md
- *        Requirement: Unit-Type Customizer Resolution
  */
 
 import React from 'react';

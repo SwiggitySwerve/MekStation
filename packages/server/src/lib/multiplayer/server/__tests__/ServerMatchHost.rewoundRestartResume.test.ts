@@ -11,8 +11,6 @@
  * cut inside a command batch leaves no recorded post-state digest for the
  * head, and a changed log or supersession row leaves the generation
  * unexplained.
- * @spec openspec/changes/add-authoritative-history-branches/specs/event-store/spec.md
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/gm-combat-interventions/spec.md
  */
 
 import { readFileSync } from 'node:fs';

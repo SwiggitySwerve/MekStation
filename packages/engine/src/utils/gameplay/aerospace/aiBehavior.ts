@@ -5,8 +5,6 @@
  *  - Prefer strafe targets sorted by BV (highest-BV ground unit first)
  *  - Withdraw (fly off the board) when SI ≤ 30% or fuel < 2 turns' worth
  *  - Heat-safe attack cadence (skip the hottest alpha when heat ≥ 9)
- *
- * @spec openspec/changes/add-aerospace-combat-behavior/tasks.md (section 12)
  */
 
 import { AERO_HEAT_THRUST_PENALTY_THRESHOLD } from './heat';

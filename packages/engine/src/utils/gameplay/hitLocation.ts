@@ -1,8 +1,6 @@
 /**
  * Hit Location Module
  * Implements BattleTech hit location tables and damage location determination.
- *
- * @spec openspec/changes/add-combat-resolution/specs/combat-resolution/spec.md
  */
 
 import { FiringArc } from '@/types/gameplay';

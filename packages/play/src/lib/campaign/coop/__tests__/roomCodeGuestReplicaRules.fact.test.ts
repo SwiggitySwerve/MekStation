@@ -6,7 +6,6 @@
  * without a head), clears when it holds none, and a snapshot row stored
  * after it still decides through the single rules owner. Only the rules
  * move: every other field is the plain fold.
- * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 
 import type { ICampaignGrantDeliveryItem } from '@/lib/campaign/delivery/campaignDeliveryTypes';

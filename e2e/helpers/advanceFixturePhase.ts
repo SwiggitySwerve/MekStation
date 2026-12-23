@@ -2,7 +2,6 @@
  * Browser-side fixture driver. Every hold uses the public host command.
  * The encounter and layout proofs can retain this function as a JSHandle
  * to execute multiple commands atomically with respect to React effects.
- * @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
  */
 export function makeAdvanceFixturePhase() {
   return function advanceFixturePhase(mode?: 'pass-only'): void {

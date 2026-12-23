@@ -3,8 +3,6 @@
  * page has made the equipment registry ready. The loader must make it ready
  * through the registry's own `initialize()` before diffing, or each side is
  * compared as recorded and an untouched copy reports every mount changed.
- *
- * @spec openspec/specs/unit-comparison/spec.md
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

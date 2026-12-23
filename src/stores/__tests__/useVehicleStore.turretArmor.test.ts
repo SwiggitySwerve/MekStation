@@ -1,5 +1,4 @@
 import { createDefaultVehicleState } from '@/stores/vehicleState';
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/vehicle-unit-system/spec.md */
 import {
   VehicleLocation,
   VTOLLocation,

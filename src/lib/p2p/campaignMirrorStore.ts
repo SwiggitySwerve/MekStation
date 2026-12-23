@@ -19,9 +19,6 @@
  * mirror when a host peer is recorded, a local guest peer is recorded,
  * and they differ. A solo campaign records no host peer and is never a
  * mirror — its local mutations proceed normally.
- *
- * @spec openspec/changes/add-shared-campaign-state/specs/coop-campaign-sync/spec.md
- * @spec openspec/changes/add-shared-campaign-state/design.md (D5)
  */
 
 import { create } from 'zustand';

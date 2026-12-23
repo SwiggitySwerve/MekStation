@@ -1,8 +1,5 @@
 /**
  * Battle Armor swarm attack tests.
- *
- * @spec openspec/changes/add-battlearmor-combat-behavior/specs/combat-resolution/spec.md
- *   (Section 6)
  */
 
 import type { D6Roller } from '../../diceTypes';

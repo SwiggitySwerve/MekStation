@@ -2,8 +2,6 @@
  * Campaign Awards
  *
  * Awards for completing campaign missions and campaigns.
- *
- * @spec openspec/changes/add-awards-system/specs/awards/spec.md
  */
 
 import { AutoAwardCategory } from '../../campaign/awards/autoAwardTypes';

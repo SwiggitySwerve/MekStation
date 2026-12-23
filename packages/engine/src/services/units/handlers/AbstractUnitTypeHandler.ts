@@ -4,8 +4,6 @@
  * Base class for unit type handlers that provides common logic for
  * parsing, validation, and conversion. Concrete handlers extend this
  * class to implement unit-type-specific behavior.
- *
- * @see openspec/changes/add-multi-unit-type-support/tasks.md Phase 1.3.4
  */
 
 import { IBlkDocument, BLK_UNIT_TYPE_MAP } from '@/types/formats/BlkFormat';

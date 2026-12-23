@@ -11,8 +11,6 @@
  * Free functions with an explicit deps object rather than host methods
  * so the host file keeps its modularity budget for orchestration; the
  * host passes its own campaignId and event store.
- *
- * @spec openspec/changes/harden-gm-two-player-campaign-sessions/specs/multiplayer-sync/spec.md
  */
 
 import { sha256 } from 'js-sha256';

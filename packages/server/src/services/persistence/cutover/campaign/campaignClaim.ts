@@ -2,8 +2,6 @@
  * Stored facts that decide who may claim a campaign during conversion, and
  * the auto-pin command identity. The converter and its read-only proof both
  * read them here, each through an explicit database handle.
- * @spec openspec/specs/campaign-authority/spec.md
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import type Database from 'better-sqlite3';
 

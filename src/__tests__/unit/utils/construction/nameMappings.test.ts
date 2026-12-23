@@ -2,7 +2,6 @@
  * Name Mappings Validation Tests (EC-8)
  *
  * Validates integrity of public/data/equipment/name-mappings.json.
- * @spec openspec/specs/equipment-services/spec.md
  */
 
 import * as fs from 'fs';

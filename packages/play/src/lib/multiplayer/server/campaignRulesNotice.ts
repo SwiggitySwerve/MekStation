@@ -12,8 +12,6 @@
  * A checkpoint that keeps the public rules is silent, so the notice cannot
  * reveal that a withheld snapshot landed. It carries no sequence, so it
  * advances no delivery or receipt bookkeeping.
- *
- * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 
 import type {

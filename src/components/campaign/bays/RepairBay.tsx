@@ -10,7 +10,6 @@
  * campaign's `repairQueue` tickets via `reorderRepairTicketPriority`. The
  * displayed `expectedHours` and `partsReady` are read-only projections.
  *
- * @spec openspec/changes/add-campaign-bay-ui/specs/campaign-bay-ui/spec.md
  * @module components/campaign/bays/RepairBay
  */
 

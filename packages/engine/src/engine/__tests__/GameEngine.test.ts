@@ -45,7 +45,6 @@ import {
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { BiomeType, ScenarioObjectiveType } from '@/types/scenario';
 import { Era } from '@/types/temporal/Era';
-/** @spec openspec/specs/game-session-management/spec.md */
 import { historicalBattleOpening } from '@/utils/gameplay/__tests__/historicalBattle';
 import { readBattleDeployment } from '@/utils/gameplay/deployPlacement';
 import { createEnvironmentalConditions } from '@/utils/gameplay/environmentalModifiers';
@@ -324,10 +323,6 @@ describe('GameEngine', () => {
       },
     );
 
-    /**
-     * @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
-     * @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
-     */
     it('opens recorded battles at v4 for both interactive and automatic play and preserves standalone simulation', () => {
       const engine = new GameEngine({
         seed: 21,

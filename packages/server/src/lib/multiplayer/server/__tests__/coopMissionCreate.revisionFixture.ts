@@ -2,7 +2,6 @@
  * Shared fixture for co-op launches of assigned designs: a library design
  * with three saved revisions, a server-persisted campaign roster (which
  * captures each unit's assigned construction) and a registered vessel.
- * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

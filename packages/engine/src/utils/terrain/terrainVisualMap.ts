@@ -4,9 +4,6 @@
  * Resolves a terrain `(type, level)` pair to a visual key identifying the
  * art asset and to the public URL of the homemade SVG asset.
  *
- * @spec openspec/changes/add-terrain-rendering/specs/terrain-rendering/spec.md
- * @spec openspec/changes/add-terrain-rendering/specs/terrain-system/spec.md
- *
  * Design note (D1): the `TerrainType` enum has single `Building` and
  * `Water` entries with a numeric `level` field; we derive density-based
  * visual keys from (type, level) so we don't have to widen the enum.

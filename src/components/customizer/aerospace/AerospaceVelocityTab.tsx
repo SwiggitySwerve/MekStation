@@ -1,9 +1,6 @@
 /**
  * Aerospace Velocity tab. Shares the working engine and movement form with
  * Structure so both surfaces use the same store actions and domain results.
- *
- * @spec openspec/specs/multi-unit-tabs/spec.md
- * @spec openspec/changes/establish-all-unit-data-parity/specs/customizer-tabs/spec.md
  */
 
 import React from 'react';

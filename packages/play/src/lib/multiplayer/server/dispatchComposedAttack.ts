@@ -1,7 +1,6 @@
 /**
  * Hosted and campaign decisions run in a validated command or a scratch
  * session. Throwing on refusal rolls back the twist together with the shots.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { IVolleyGroup } from '@/engine/InteractiveSession.actions.attack';

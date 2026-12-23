@@ -5,8 +5,6 @@
  * that are not passing, each with its link to the tab that fixes it, above
  * Identity. It reuses the Build readiness rows and counts; with nothing to
  * fix it renders nothing and Identity stays first.
- *
- * @spec openspec/specs/customizer-tabs/spec.md
  */
 
 import React from 'react';

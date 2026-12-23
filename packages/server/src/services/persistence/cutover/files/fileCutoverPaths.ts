@@ -3,8 +3,7 @@
  * relative path with no segment the host filesystem could reinterpret, so
  * one path names one file on Windows and POSIX alike. See RULES.md §Paths.
  *
- * @spec packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
- * @spec openspec/specs/campaign-persistence/spec.md
+ * @see packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  */
 
 import path from 'node:path';

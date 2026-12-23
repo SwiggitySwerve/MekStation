@@ -6,8 +6,6 @@
  *       configuration is swapped.
  * 9.2 — a sequence of victories and defeats moves the company morale state
  *       and updates per-unit prestige.
- *
- * @spec openspec/changes/add-campaign-refit-and-prestige/specs/campaign-refit-and-prestige/spec.md
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';

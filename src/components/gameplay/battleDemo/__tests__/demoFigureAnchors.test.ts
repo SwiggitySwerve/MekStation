@@ -1,4 +1,3 @@
-/** @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md */
 import { generateHexesInRadius } from '@/components/gameplay/HexMapDisplay/renderHelpers';
 import {
   createTabletopProjection,

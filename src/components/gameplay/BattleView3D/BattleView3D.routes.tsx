@@ -11,8 +11,6 @@
  * dashes hold still (still dashed, so pending stays distinct from committed)
  * and it requests none. Route buffers are keyed on `routeSignature`, so a
  * caller that rebuilds an unchanged trace list uploads nothing.
- *
- * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
  */
 
 import { useFrame, useThree } from '@react-three/fiber';

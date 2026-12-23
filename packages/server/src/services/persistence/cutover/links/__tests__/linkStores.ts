@@ -6,7 +6,6 @@
  * `DurableMatchStore` creates the hosted match. Tables those owners fill
  * only through gameplay are filled with plain rows that satisfy their
  * constraints. Everything lives in one temporary directory.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import Database from 'better-sqlite3';
 import { copyFileSync } from 'node:fs';

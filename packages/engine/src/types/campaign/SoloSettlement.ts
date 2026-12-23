@@ -1,4 +1,3 @@
-/** @spec openspec/specs/campaign-combat-loop/spec.md */
 import { z } from 'zod';
 
 import { BATTLE_RESULTS } from '@/types/gameplay/BattleResult';

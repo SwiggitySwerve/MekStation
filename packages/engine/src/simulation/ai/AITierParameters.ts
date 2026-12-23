@@ -16,9 +16,6 @@
  * `getTierParameters(name)` mirrors `getBehaviorVariant` from
  * `behaviorVariants.ts`: it throws an explicit, diagnostic error on an
  * unknown tier name rather than returning `undefined`.
- *
- * @spec openspec/changes/add-ai-terrain-aware-movement/specs/simulation-system/spec.md
- *   Requirement: AI Difficulty Tier Registry
  */
 
 /** Union of valid AI difficulty tier names. */

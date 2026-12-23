@@ -2,8 +2,6 @@
  * Vault Contact Types
  *
  * Contact management and vault folder type definitions.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type { ResultType } from '@/types/common/result';

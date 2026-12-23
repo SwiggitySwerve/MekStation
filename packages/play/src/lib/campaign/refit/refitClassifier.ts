@@ -13,7 +13,6 @@
  *   - an identical target → EquipmentSwap (the cheapest class; refit is a
  *     no-op but still classifiable for a deterministic estimate)
  *
- * @spec openspec/changes/add-campaign-refit-and-prestige/specs/campaign-refit-and-prestige/spec.md
  * @module lib/campaign/refit/refitClassifier
  */
 

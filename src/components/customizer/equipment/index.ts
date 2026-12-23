@@ -2,9 +2,6 @@
  * Equipment Components
  *
  * Equipment browser and tray components.
- *
- * @spec openspec/specs/equipment-browser/spec.md
- * @spec openspec/specs/equipment-tray/spec.md
  */
 
 export { EquipmentBrowser } from './EquipmentBrowser';

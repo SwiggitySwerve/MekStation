@@ -1,7 +1,6 @@
 /**
  * The installed service worker can recover the cached base sheet after a
  * disconnect. No route interception or seeded cache entries.
- * @spec openspec/specs/record-sheet-export/spec.md
  */
 import { expect, test as base, type Locator } from '@playwright/test';
 import { once } from 'node:events';

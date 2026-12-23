@@ -6,8 +6,6 @@
  * - Serialize and parse bundles
  * - Verify signatures during import
  * - Handle conflicts and resolutions
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type {

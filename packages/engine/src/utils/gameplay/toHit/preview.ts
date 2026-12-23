@@ -10,8 +10,6 @@
  * no DiceRoller advance, no event emission, no state mutation. Every
  * helper here is a pure function of its inputs. Two consecutive calls
  * with the same `IAttackPreviewInput` return deeply equal results.
- *
- * @spec openspec/changes/add-what-if-to-hit-preview/specs/to-hit-resolution/spec.md
  */
 
 import type { IWeapon } from '@/simulation/ai/types';
@@ -36,8 +34,6 @@ import {
  * Probability fields are in `[0, 1]` (NOT percentages — the UI
  * formatter converts to percent strings); damage fields are in raw
  * damage points.
- *
- * @spec § 1 — IAttackPreview shape
  */
 export interface IAttackPreview {
   /** P(hit) in [0, 1] — equals `getTwoD6HitProbability(finalTn) / 100`. */
@@ -105,8 +101,6 @@ export const ZERO_PREVIEW: IAttackPreview = {
  * `pLocationZeroArmor` and `pCritOn2d6` are intentionally exposed so
  * future spec deltas can plug in target-specific armor maps without
  * forking this helper.
- *
- * @spec § 5 — Crit probability derivation
  */
 export interface ICritProbabilityOptions {
   /**
@@ -145,8 +139,6 @@ const DEFAULT_P_CRIT_ON_2D6 = 15 / 36;
 /**
  * Public crit-probability helper — usable directly by the preview
  * modal or by future tooling that wants the bare number.
- *
- * @spec § 5 (also tested via the integration test in § 11.4)
  */
 export function critProbability(
   hitProbability: number,
@@ -183,8 +175,6 @@ export function critProbability(
  *      to the [0, 1] range the damage helpers expect.
  *   3. Compose `expectedDamage`, `damageVariance`, `clusterHitStats`,
  *      and `critProbability` into the `IAttackPreview`.
- *
- * @spec § 2 — Attack preview projection
  */
 export function previewAttackOutcome(
   input: IAttackPreviewInput,

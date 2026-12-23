@@ -2,8 +2,6 @@
  * Quick Game Play Component
  * Launches auto-resolved battle via GameEngine and displays progress.
  * Transitions to Results step when battle completes.
- *
- * @spec openspec/changes/add-quick-session-mode/proposal.md
  */
 
 import { useRouter } from 'next/router';

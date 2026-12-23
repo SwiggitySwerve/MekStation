@@ -14,8 +14,6 @@
  *   4. The guest applies the same event into a sibling session
  *      created with the same id / config / units. Derived state
  *      MUST be JSON-equal (byte-identical after JSON round-trip).
- *
- * @spec openspec/changes/add-p2p-game-session-sync/specs/multiplayer-sync/spec.md § 3
  */
 
 import { SeededDiceRoller } from '@/lib/multiplayer/server/RollCapture';

@@ -3,8 +3,6 @@
  *
  * Main entry point for the UnitLoaderService module.
  * This file barrel-exports all functionality from the modularized implementation.
- *
- * @spec openspec/specs/unit-services/spec.md
  */
 
 // Type definitions

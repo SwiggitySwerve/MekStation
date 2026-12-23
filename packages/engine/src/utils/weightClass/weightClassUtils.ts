@@ -3,8 +3,6 @@
  *
  * The core weight class functionality is defined in the enum file.
  * This file provides additional utilities and re-exports for convenience.
- *
- * @spec openspec/specs/weight-class-system/spec.md
  */
 
 // Re-export everything from the enum file

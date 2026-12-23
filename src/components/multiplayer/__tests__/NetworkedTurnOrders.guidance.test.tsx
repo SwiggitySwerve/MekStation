@@ -1,9 +1,6 @@
 /**
  * Local and hosted turns share one early-melee explanation, and the hosted
  * shooting declaration says when declared shots take effect.
- *
- * @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
  */
 import '@testing-library/jest-dom';
 import { render, screen } from '@testing-library/react';

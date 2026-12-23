@@ -11,8 +11,6 @@
  * reconnect) while a healthy authorized member stays attached and a
  * reconnect attempt by the revoked member is refused; membership
  * derives from durable seats/roster only.
- *
- * @spec openspec/changes/add-authority-audit-and-privacy-proof/specs/authority-history/spec.md
  */
 
 import type { IGameUnit } from '@/types/gameplay';

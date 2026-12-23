@@ -7,9 +7,6 @@
  * `IntentSchema` in `packages/engine/src/types/multiplayer/Protocol.ts` — the host
  * trusts a parsed intent's shape and only re-checks it against
  * authoritative state (balance, standing, salvage pool).
- *
- * @spec openspec/changes/add-shared-campaign-state/specs/coop-campaign-sync/spec.md
- * @spec openspec/changes/add-shared-campaign-state/tasks.md (task 1.3)
  */
 
 import { z } from 'zod';

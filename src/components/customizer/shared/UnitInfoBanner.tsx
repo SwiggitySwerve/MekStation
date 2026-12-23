@@ -6,8 +6,6 @@
  * their caps; movement (walk / run / jump in one cell), engine and BV show the
  * value alone. On phones the status chip sits in the strip beside the key
  * readouts; the detailed readouts expand without displacing the editor.
- *
- * @spec openspec/specs/unit-info-banner/spec.md
  */
 
 import React, { useId, useState } from 'react';

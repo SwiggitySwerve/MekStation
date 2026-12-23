@@ -4,8 +4,6 @@
  * MegaMek routes normal-cockpit BattleMech head hits through the same armor
  * and internal-structure damage path as other locations. The head hit wounds
  * the pilot once, but incoming damage is not capped to 3.
- *
- * @spec openspec/changes/fix-combat-damage-crit-parity/specs/combat-resolution/spec.md
  */
 
 import type { CombatLocation } from '@/types/gameplay';

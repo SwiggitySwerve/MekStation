@@ -6,7 +6,6 @@
  * Fixtures are pinned mm-data sources; the expected values are the pinned
  * MegaMek runtime's own (`Entity.getOArmor`, `getEquipment()` by location and
  * `TestSupportVehicle.maxArmorFactor`), see the JSON.
- * @spec openspec/changes/establish-all-unit-data-parity/specs/unit-entity-model/spec.md
  */
 
 import type { IBlkDocument } from '@/types/formats/BlkFormat';

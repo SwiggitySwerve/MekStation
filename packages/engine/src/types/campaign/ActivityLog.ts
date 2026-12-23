@@ -20,8 +20,6 @@
  * 9-category log has 3 more (politics, skill, diplomacy) — those
  * categories don't emit events yet in MekStation and are intentionally
  * absent from this enum (no empty tabs).
- *
- * @spec openspec/changes/add-campaign-command-center/specs/campaign-system/spec.md
  */
 
 // =============================================================================

@@ -1,8 +1,6 @@
 /**
  * Every read checks the stored row again: who may read it, its checksum and
  * commands, and that its encounter names the same match.
- * @spec openspec/specs/game-session-management/spec.md
- * @spec openspec/specs/campaign-authority/spec.md
  */
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { EncounterStatus } from '@/types/encounter';

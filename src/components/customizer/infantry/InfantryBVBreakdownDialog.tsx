@@ -6,8 +6,6 @@
  * Surfaces every field on `IInfantryBVBreakdown` so players can audit how the
  * final BV was computed (required by spec: perTrooper, motiveMultiplier,
  * antiMechMultiplier, fieldGunBV, platoonBV, pilotMultiplier, final).
- *
- * @spec openspec/changes/add-infantry-battle-value/specs/infantry-unit-system/spec.md
  */
 
 import React from 'react';

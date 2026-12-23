@@ -1,4 +1,3 @@
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/vehicle-unit-system/spec.md */
 import { act, render, screen, within } from '@testing-library/react';
 import React from 'react';
 

@@ -18,8 +18,6 @@
  *     intents, Wave 4 will add reconnect-resume framing). Adding a new
  *     variant is a non-breaking change for older clients only if the
  *     server keeps emitting the variants the older client already knows.
- *
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 
 import { z } from 'zod';
@@ -1251,7 +1249,7 @@ export const RECONNECT_MULTIPLIER = 2;
  * the host gets the SeatTimedOut prompt. Configurable per-match in a
  * follow-up; for now this is the constant the server uses.
  *
- * 60s = the reconnect-persistence OpenSpec default; long enough for a
+ * 60s is long enough for a
  * browser refresh or wifi roam, short enough that a hung match doesn't
  * waste the other players' evening.
  */

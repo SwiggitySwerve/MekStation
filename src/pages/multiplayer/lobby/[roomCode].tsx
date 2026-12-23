@@ -1,7 +1,5 @@
 /**
  * Multiplayer lobby room-code surface.
- *
- * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
 import { useRouter } from 'next/router';
 import { useEffect, useMemo, useState } from 'react';

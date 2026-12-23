@@ -1,4 +1,3 @@
-/** @spec openspec/changes/preserve-combat-vehicle-turret-source-facts/specs/vehicle-unit-system/spec.md */
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import {
   SuperHeavyVehicleLocation,

@@ -4489,7 +4489,6 @@ describe('P2CG1D guarded progression doors (installed receipt port)', () => {
 /**
  * Phase 3 keeps SetHouseRules off every co-op socket path: host intents,
  * guest proposals in either arbitration mode, and GM approval.
- * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 describe('bindCampaignSyncConnection — SetHouseRules stays off shared paths', () => {
   const RULES_INTENT = {

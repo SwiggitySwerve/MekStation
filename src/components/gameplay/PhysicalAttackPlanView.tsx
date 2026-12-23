@@ -1,5 +1,4 @@
 /** The target picker, roll and damage rows for every live battle.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 import React from 'react';
 

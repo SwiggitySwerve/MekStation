@@ -3,9 +3,6 @@
  * never overlaps the value, a compact six-button facing dial once a hex is
  * planned, the route group on its own row, and short visible labels that
  * keep full accessible names and 44px targets.
- *
- * @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
- * @spec openspec/specs/mobile-interaction-patterns/spec.md
  */
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen, within } from '@testing-library/react';

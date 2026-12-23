@@ -39,7 +39,6 @@ import {
 } from './renderHelpers';
 
 // Terrain surcharges sit off centre, leaving the route price and facing clear.
-// @spec openspec/specs/tactical-map-interface/spec.md
 const TERRAIN_SLOT_X = 14;
 const TERRAIN_SLOT_Y = 16;
 const INK = '#0a1823';

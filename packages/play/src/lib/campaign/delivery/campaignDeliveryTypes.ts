@@ -7,8 +7,6 @@
  * the projected campaign event; journal positions, global revision,
  * commitPosition, and eventDigest stay off this surface so withheld
  * activity cannot be counted or timed.
- *
- * @spec openspec/specs/campaign-replication/spec.md
  */
 
 import type {

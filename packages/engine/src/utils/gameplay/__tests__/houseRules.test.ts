@@ -1,4 +1,3 @@
-/** @spec openspec/specs/campaign-presets/spec.md */
 import {
   houseRulesDraftSchema,
   recordedHouseRulesSchema,

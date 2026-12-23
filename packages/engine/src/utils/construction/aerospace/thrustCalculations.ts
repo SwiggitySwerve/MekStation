@@ -5,7 +5,6 @@
  * Max thrust is ceil(safeThrust × 1.5), the upward-rounded run MP of pinned
  * MegaMek.
  *
- * @spec openspec/changes/add-aerospace-construction/specs/aerospace-unit-system/spec.md
  * Requirement: Aerospace Thrust Derivation
  */
 

@@ -1,7 +1,5 @@
 # Damage between battles
 
-@spec openspec/specs/campaign-unit-combat-state/spec.md
-
 A campaign unit fights with the damage it has. Two functions own that, and no launch or settlement works it out for itself:
 
 - [battleCondition](battleCondition.ts) turns the campaign record into the unit that starts a battle. The result is stored in the battle's opening (`campaignCondition`), so a replay needs no campaign.

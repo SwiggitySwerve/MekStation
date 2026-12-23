@@ -3,8 +3,6 @@
  *
  * Defines MASC, TSM, Supercharger, and other movement enhancers.
  * Static metadata only - for weight/slot calculations use EquipmentCalculatorService.
- *
- * @spec openspec/specs/movement-system/spec.md
  */
 
 import { RulesLevel } from '../enums/RulesLevel';

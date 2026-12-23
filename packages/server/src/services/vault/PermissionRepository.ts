@@ -2,8 +2,6 @@
  * Permission Repository
  *
  * Handles persistence of vault permissions to SQLite.
- *
- * @spec openspec/changes/add-vault-sharing/specs/vault-sharing/spec.md
  */
 
 import type {

@@ -276,9 +276,6 @@ export interface IStructuralCriticalSlotOptions {
  * Engine-aware fixed slots (L0-06): engine fills CT 0-2, the gyro follows,
  * remaining CT engine slots follow the gyro; only XL/Light/XXL engines occupy
  * side-torso slots. Head and limb actuators match the legacy default.
- *
- * @spec openspec/specs/engine-system/spec.md (Engine Type Classification)
- * @spec openspec/specs/critical-slot-allocation/spec.md (Fixed Component Placement; Side Torso Engine Slots)
  */
 export function buildStructuralCriticalSlotManifest(
   options: IStructuralCriticalSlotOptions,

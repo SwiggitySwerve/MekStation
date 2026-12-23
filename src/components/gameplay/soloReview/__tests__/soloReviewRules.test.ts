@@ -2,8 +2,6 @@
  * The review reads rules from the player's copy of the opening, which has
  * the server-held seed removed. Historical and published openings keep
  * their limits: nothing is filled in and private fields stay refused.
- * @spec openspec/specs/campaign-presets/spec.md
- * @spec openspec/specs/replay-library/spec.md
  */
 import type { IGameCreatedPayload, IGameEvent } from '@/types/gameplay';
 

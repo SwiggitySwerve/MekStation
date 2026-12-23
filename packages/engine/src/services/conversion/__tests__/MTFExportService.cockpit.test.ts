@@ -1,4 +1,3 @@
-/** @spec openspec/changes/establish-all-unit-data-parity/specs/serialization-formats/spec.md */
 import { MTFExportService } from '@/services/conversion/MTFExportService';
 import {
   COCKPIT_DEFINITIONS,

@@ -1,8 +1,6 @@
 /**
  * Who commands which unit in a co-op mission. The server and the client
  * both read it here, so an order the client offers is one the server takes.
- *
- * @spec openspec/specs/multiplayer-server/spec.md
  */
 import type { IGameState } from '@/types/gameplay/GameSessionInterfaces';
 

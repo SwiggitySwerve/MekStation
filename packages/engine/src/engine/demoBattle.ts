@@ -1,7 +1,6 @@
 /**
  * The playable example and its recording start from one seeded stock duel.
  * Neither creates a player match, publishes an outcome or writes a recovery log.
- * @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md
  */
 import { GameSide, type IGameEvent, type IGameUnit } from '@/types/gameplay';
 

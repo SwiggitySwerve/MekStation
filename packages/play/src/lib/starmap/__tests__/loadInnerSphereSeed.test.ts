@@ -6,8 +6,6 @@
  * keeps `packages/play/src/lib/starmap/seed/inner-sphere-seed.json` honest — any future
  * commit that breaks the shape, drops a canonical capital, or adds a
  * duplicate id surfaces here rather than in the canvas at runtime.
- *
- * @spec openspec/changes/wire-starmap-into-campaign/specs/starmap-interface/spec.md
  */
 
 import { KNOWN_FACTIONS } from '@/types/starmap/StarSystem';

@@ -2,8 +2,6 @@ import type { GetServerSideProps } from 'next';
 /**
  * Games List Page
  * Browse active and completed game sessions.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import type { MouseEvent } from 'react';
 

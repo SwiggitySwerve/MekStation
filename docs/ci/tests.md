@@ -2,13 +2,13 @@
 
 ## Run one package's tests
 
-| Command               | Runs                                                                      |
-| --------------------- | ------------------------------------------------------------------------- |
-| `npm run test:engine` | Tests in `packages/engine`                                                |
-| `npm run test:play`   | Tests in `packages/play`                                                  |
-| `npm run test:server` | Tests in `packages/server`, and the tests of the API routes               |
-| `npm run test:web`    | Everything else: `src/`, `scripts/`, `openspec/` and the rest of the root |
-| `npm test`            | All four                                                                  |
+| Command               | Runs                                                         |
+| --------------------- | ------------------------------------------------------------ |
+| `npm run test:engine` | Tests in `packages/engine`                                   |
+| `npm run test:play`   | Tests in `packages/play`                                     |
+| `npm run test:server` | Tests in `packages/server`, and the tests of the API routes  |
+| `npm run test:web`    | Everything else: `src/`, `scripts/` and the rest of the root |
+| `npm test`            | All four                                                     |
 
 Add Jest options after `--`, for example `npm run test:engine -- --listTests`. Each test file belongs to one package; [`test-packages.js`](../../config/jest/test-packages.js) decides which. Put a test in the highest package it imports.
 

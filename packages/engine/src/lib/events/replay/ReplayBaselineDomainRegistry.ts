@@ -25,8 +25,6 @@
  * Not wired to production replay: composition here only proves
  * exhaustiveness; production integration stays disabled until the
  * checkpoint/quarantine tasks land.
- *
- * @spec openspec/changes/add-replay-schema-and-checkpoint-safety/specs/event-store/spec.md
  */
 
 import type { CampaignEventType } from '@/types/campaign/CampaignSync';

@@ -3,8 +3,6 @@
  *
  * Focused hook for weight-related validation data.
  * Calculates structural weight and equipment weight for validation.
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 import { useMemo } from 'react';

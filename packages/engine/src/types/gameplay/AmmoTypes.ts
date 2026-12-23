@@ -13,8 +13,6 @@
  * actually exist (the types package never imports from utils), so the
  * duplication is now collapsed into this leaf module which both sides
  * re-export.
- *
- * @spec openspec/specs/ammo-tracking/spec.md
  */
 
 /** Missiles made to follow a guidance system, as the catalog names them. */
@@ -60,7 +58,6 @@ export type IAmmoConstructionInit = IAmmoConstructionData;
 /**
  * Only physical bins have capacity. Mount totals can count the same rounds
  * more than once when launchers share a supply.
- * @spec openspec/specs/campaign-unit-combat-state/spec.md
  */
 export function ammoCapacityByBin(
   bins: readonly IAmmoConstructionData[] = [],

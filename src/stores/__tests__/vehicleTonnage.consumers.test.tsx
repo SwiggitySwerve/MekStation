@@ -1,4 +1,3 @@
-/** @spec openspec/specs/vehicle-unit-system/spec.md — Motion Type System */
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 

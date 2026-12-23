@@ -5,8 +5,6 @@
  * Covers: a co-op mission routes the composed encounter through the
  * existing campaign encounter launch path; a zero-`deploy` launch is
  * blocked before any encounter is created.
- *
- * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 
 import type { CreateCoopMissionMatchBody } from '@/lib/api/securitySchemas';

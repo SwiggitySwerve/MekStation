@@ -2,8 +2,6 @@
  * Artillery & Capital Weapon Type Definitions
  *
  * Defines artillery, capital, and support weapons.
- *
- * @spec openspec/specs/weapon-system/spec.md
  */
 
 import { RulesLevel } from '../enums/RulesLevel';

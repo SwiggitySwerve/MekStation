@@ -2,8 +2,6 @@
  * Forces API - Clone Force
  *
  * POST /api/forces/[id]/clone - Clone a force
- *
- * @spec openspec/specs/force-management/spec.md
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';

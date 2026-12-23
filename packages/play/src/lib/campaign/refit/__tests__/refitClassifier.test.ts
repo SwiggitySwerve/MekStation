@@ -1,7 +1,5 @@
 /**
  * Tests for the refit classifier.
- *
- * @spec openspec/changes/add-campaign-refit-and-prestige/specs/campaign-refit-and-prestige/spec.md
  */
 
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';

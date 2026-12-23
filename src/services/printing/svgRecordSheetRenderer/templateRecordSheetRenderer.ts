@@ -15,9 +15,6 @@
  * verbatim, and resolves templates through `MmDataAssetService.loadParsedSVG`
  * so the three-source fallback chain applies — no fork of the proven
  * mech logic.
- *
- * @spec openspec/changes/add-templated-vehicle-aero-proto-record-sheets/specs/record-sheet-export/spec.md
- *   (Requirement: Shared Template Record Sheet Renderer)
  */
 
 import { getMmDataAssetService } from '@/services/assets/MmDataAssetService';

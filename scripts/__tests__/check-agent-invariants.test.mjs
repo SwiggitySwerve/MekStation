@@ -596,8 +596,8 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
       ),
       // test:coverage is `jest --coverage`.
       'planted `npm run test:coverage`': plant('npm run test:coverage'),
-      // verify:rules → … && npm run validate:combat && …
-      'planted `npm run verify:rules`': plant('npm run verify:rules'),
+      // verify:full → … && npm run validate:combat && …
+      'planted `npm run verify:full`': plant('npm run verify:full'),
       'planted `npx tsx` of a script that spawns Jest': plant(
         'npx tsx scripts/jest/run-jest-lane.mjs stable',
       ),

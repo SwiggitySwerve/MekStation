@@ -18,7 +18,6 @@ import { MekStationBrand } from './MekStationBrand';
 
 export { PROJECT_REPOSITORY_URL };
 
-/** @spec openspec/changes/compact-battle-header/specs/app-navigation/spec.md */
 export function MobileMenu({
   isOpen,
   onClose,

@@ -8,7 +8,6 @@ import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
  * What a GM Advance Phase approval will make the engine do in a sequenced
  * battle. Approval calls `InteractiveSession.advancePhase()` without a
  * first-side choice, so the preview mirrors `advanceInteractiveSessionPhase`.
- * @spec openspec/changes/version-battle-turn-sequence/specs/game-engine-orchestration/spec.md
  */
 export type GmSequencedAdvancePhasePlan =
   | { readonly kind: 'advance'; readonly phase: GamePhase }

@@ -2,8 +2,6 @@
  * Quick Resolve Monte Carlo batch result DTOs, produced by
  * `aggregateBatchOutcomes` and rendered by the quick-sim result panels
  * (re-exported from `packages/engine/src/simulation/batchOutcome`).
- *
- * @spec openspec/changes/add-quick-resolve-monte-carlo/specs/after-combat-report/spec.md
  */
 
 import type { GameSide } from '@/types/gameplay/GameSessionInterfaces';

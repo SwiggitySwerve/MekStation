@@ -26,7 +26,6 @@
  * `applied: false` result rather than corrupting campaign state
  * (design D7 — "Error state on a stale action").
  *
- * @spec openspec/changes/add-campaign-command-ui/specs/campaign-command-ui/spec.md
  * @module stores/campaign/campaignCommandActions
  */
 

@@ -2,8 +2,6 @@
  * The shared battle rules mount on the co-op dashboard only, for the session
  * the campaign belongs to, and re-read after each saved campaign frame. The
  * panel itself is stubbed; its own behavior is covered beside it.
- *
- * @spec openspec/specs/coop-campaign-sync/spec.md
  */
 import { act, cleanup, render, screen } from '@testing-library/react';
 

@@ -3,8 +3,6 @@
  * hex and facing on GameCreated (roadmap unit U37), so a networked or
  * replayed board shows every unit where the engine placed it before any
  * MovementDeclared arrives.
- *
- * @spec openspec/specs/game-state-management/spec.md (GameCreated Event Handler)
  */
 
 import '@testing-library/jest-dom';
@@ -59,7 +57,6 @@ const MIRRORED_2V2_DEPLOYMENT = {
 } as const;
 
 describe('GameCreated seeds tokens at the engine deploy hex and facing', () => {
-  /** @spec openspec/specs/replay-library/spec.md */
   it('uses only the validated campaign deployment for a small recorded map', () => {
     const { units, config } = makeMirrored2v2GameCreatedEvent()
       .payload as IGameCreatedPayload;

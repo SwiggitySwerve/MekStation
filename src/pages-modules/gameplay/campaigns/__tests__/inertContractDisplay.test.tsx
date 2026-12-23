@@ -2,8 +2,6 @@
  * S1b inert display (matrix row K): a contract this build cannot process is
  * shown with its stored fields and a reason, never with a Launch link or an
  * enabled Accept.
- *
- * @spec openspec/changes/add-contract-lifecycle-s1b/specs/mission-contracts/spec.md
  */
 import { cleanup, render, screen } from '@testing-library/react';
 import React from 'react';

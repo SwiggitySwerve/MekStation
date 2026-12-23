@@ -2,7 +2,6 @@
  * Map overlays for the active local mover on Solo Operations. Bands and
  * contours come from the shared turn-sequence model; this module only picks
  * which unit and which reachable sets feed it.
- * @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md
  */
 import React, { useMemo } from 'react';
 

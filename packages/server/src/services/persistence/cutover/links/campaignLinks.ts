@@ -4,7 +4,6 @@
  * outcomes and the co-op session. The envelope is parsed but never
  * migrated, because migration needs a host identity and may rewrite it;
  * an older schema is reported as `needsMigration`.
- * @spec openspec/specs/campaign-persistence/spec.md
  */
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 

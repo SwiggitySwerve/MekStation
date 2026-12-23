@@ -8,8 +8,6 @@
  * Spec scenario "Illegal and unaffordable posture actions are gated":
  *  - a STANDING unit is not offered Stand Up / Careful Stand;
  *  - a legal posture costing more than the remaining budget is disabled.
- *
- * @spec openspec/changes/tactical-movement-intent-composer/specs/tactical-movement-intent/spec.md
  */
 
 import { describe, expect, it } from '@jest/globals';

@@ -15,8 +15,6 @@ import { axe } from 'jest-axe';
  *   - rejected-intent toast surfaces without breaking the surface (2.4)
  *   - fog-on rendering never crashes (task 5.3)
  *   - pause overlay / resume / terminal panel (task 6.4)
- *
- * @spec openspec/specs/multiplayer-game-surface/spec.md
  */
 import '@testing-library/jest-dom';
 import type { IClientLifecycleState } from '@/lib/multiplayer/client';
@@ -549,7 +547,6 @@ describe('NetworkedGameSurface — lifecycle', () => {
     expect(screen.queryByTestId('match-pause-overlay')).not.toBeInTheDocument();
   });
 
-  // @spec openspec/changes/version-battle-turn-sequence/specs/tactical-map-interface/spec.md
   it.each(['ready', 'closed'] as const)(
     'keeps the last delivered volley readable on a completed %s match',
     (status) => {
@@ -728,7 +725,6 @@ it('keeps the standalone hosted board notice accessible', async () => {
   ).toEqual([]);
 });
 
-// @spec openspec/changes/version-battle-turn-sequence/specs/multiplayer-game-surface/spec.md
 describe('hosted alternating turns', () => {
   function pending() {
     const dice = [6, 6, 1, 1];

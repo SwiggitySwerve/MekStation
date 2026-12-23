@@ -15,7 +15,6 @@ import {
 } from '../vehicleBVMovement';
 import { baseInput } from './vehicleBV.test.helpers';
 
-/** @spec establish-all-unit-data-parity/battle-value-system */
 describe('Pinned MegaMek vehicle defensive TMM', () => {
   it.each([
     [0, 0],

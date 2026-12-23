@@ -5,8 +5,8 @@
  * match and that those metrics reconcile against direct event-log
  * enumeration.
  *
- * Spec contract:
- *   `combat-analytics/spec.md` — "MetricsCollector Hydrates From Event Log"
+ * Covers:
+ *   "MetricsCollector Hydrates From Event Log"
  *   Scenario: "Atlas-vs-Atlas mirror records non-zero damage"
  *     - GIVEN a seeded Atlas-vs-Atlas mirror match running for 10 turns
  *     - THEN metrics.totalDamageDealt MUST equal sum of DamageApplied.damage

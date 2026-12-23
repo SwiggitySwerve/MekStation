@@ -16,8 +16,6 @@
  * users land on the explanation, not a dead surface. The layout is a
  * single stacked column with wrapped monospace identity values, so it
  * reads identically on desktop and mobile widths.
- *
- * @spec openspec/changes/add-replay-schema-and-checkpoint-safety/specs/replay-library/spec.md
  */
 
 import React, { useEffect, useRef } from 'react';

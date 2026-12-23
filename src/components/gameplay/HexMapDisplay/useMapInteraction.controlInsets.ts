@@ -30,7 +30,6 @@ interface IControlInsets {
 /**
  * Labels follow the live controls. The camera reserves the space occupied
  * by the permanent controls even when Map moves them into a temporary menu.
- * @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md
  */
 export function useMapControlInsets(
   {

@@ -62,8 +62,9 @@ state, landing in progress, a fighter and a DropShip all leave that modifier
 absent. See `ComputeTargetToHitMods.java:313–319`, `SmallCraft.java:157–160`
 and `Dropship.java:149–152`. Space combat is outside this calculation.
 The occupied sight and minimum range checks both use the flight lifecycle.
-Altitude tiers for attacks from the ground remain the local
-[deployment rule](../../../../../openspec/specs/aerospace-deployment/spec.md).
+Altitude tiers for attacks from the ground are a local rule in
+[ground-to-air fire](aerospace/groundToAir.ts): altitude 1-3 adds 1, 4-6 adds 2
+and 7-10 adds 3. Indirect fire cannot engage an airborne target.
 
 The [crew injury calculation](toHit/damageModifiers.ts) uses the actual
 pilot hits for ordinary aerospace units and a single point for an injured

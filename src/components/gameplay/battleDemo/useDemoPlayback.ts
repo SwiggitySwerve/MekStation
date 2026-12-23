@@ -3,8 +3,6 @@
  * React state changes only on step, play-state, loop or speed changes. The
  * per-frame moment lives in an external clock, and each step gets a fresh
  * clock, so `index` and `clock` from one render always describe the same step.
- *
- * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
  */
 import {
   useCallback,

@@ -1,9 +1,6 @@
 /**
  * The sheet calls out the first item in Build Status. Its button opens that
  * same panel so fixes and individual equipment targets stay in one place.
- *
- * @spec openspec/specs/record-sheet-export/spec.md
- * @spec openspec/specs/unit-info-banner/spec.md
  */
 import React from 'react';
 

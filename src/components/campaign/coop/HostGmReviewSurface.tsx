@@ -17,9 +17,6 @@
  * caller-supplied `onDecide` callback, which wires them to
  * `CampaignGmArbiter.decide`. The surface introduces no transport
  * (design D7).
- *
- * @spec openspec/changes/add-coop-campaign-play/specs/coop-campaign-sync/spec.md
- * @spec openspec/changes/add-coop-campaign-play/design.md (D5, D7)
  */
 
 import React, { useEffect, useRef, useState } from 'react';

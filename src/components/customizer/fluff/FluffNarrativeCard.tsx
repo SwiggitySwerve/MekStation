@@ -6,8 +6,6 @@
  * field grows to show its full text. The tab renders two of these: the main
  * history card, and a shorter Variants and Notable Units card in the side
  * column so the two columns end near each other.
- *
- * @spec openspec/specs/customizer-tabs/spec.md
  */
 
 import React from 'react';

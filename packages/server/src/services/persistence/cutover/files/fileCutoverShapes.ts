@@ -5,10 +5,6 @@
  * `deserializeEvent` for event lines, the `ReplaySource` enum for index
  * entries, and `parseBundle` / `isBundleVersionCompatible` for vault exports.
  * See RULES.md §Shapes.
- *
- * @spec openspec/specs/replay-library/spec.md
- * @spec openspec/specs/vault-sync/spec.md
- * @spec openspec/specs/simulation-system/spec.md
  */
 
 import path from 'node:path';

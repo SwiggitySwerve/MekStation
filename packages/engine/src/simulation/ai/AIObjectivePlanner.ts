@@ -21,10 +21,6 @@
  * unit-id order (design D6). The planner only *reads* the objective markers;
  * it never writes them — placement, control detection, and victory
  * evaluation stay owned by the objective engine.
- *
- * @spec openspec/changes/add-ai-objective-awareness/specs/simulation-system/spec.md
- *   Requirement: Objective Ingestion and Classification
- *   Requirement: Objective-Aware Lance Planning
  */
 
 import type { IGameSession, IHexCoordinate } from '@/types/gameplay';
@@ -125,8 +121,6 @@ export type ObjectiveCostFn = (
  *     `hold` when it is the defender and `take` when it is the attacker.
  *
  * Pure deterministic function — never mutates a marker.
- *
- * @spec simulation-system — Objective Ingestion and Classification
  */
 export function classifyObjectives(
   session: IGameSession,
@@ -209,8 +203,6 @@ interface UnitCost {
  * When `classified` is empty (a `Destroy` scenario) every unit is `screen`
  * and `targetHexes` is empty — the caller treats this as "no objective
  * layer" and the bot plays pure A3a.
- *
- * @spec simulation-system — Objective-Aware Lance Planning
  */
 export function assignObjectiveRoles(
   friendly: readonly IAIUnitState[],
@@ -316,8 +308,6 @@ function byUnitId(a: IAIUnitState, b: IAIUnitState): number {
  * this as "no objective layer" and the bot plays pure A3a.
  *
  * Pure deterministic function — no `SeededRandom` consumption.
- *
- * @spec simulation-system — Objective-Aware Lance Planning
  */
 export function planObjectives(
   session: IGameSession,

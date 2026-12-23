@@ -11,8 +11,6 @@
  * - megamek/src/megamek/common/units/Entity.java:1819-1829,1884-1886,1906-1918
  * - megamek/src/megamek/common/units/ProtoMek.java:345-355
  * - megamek/src/megamek/common/verifier/TestEntity.java:1512-1554
- *
- * @spec openspec/specs/armor-system/spec.md
  */
 
 import { RulesLevel } from '../enums/RulesLevel';

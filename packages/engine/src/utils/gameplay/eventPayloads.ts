@@ -1,8 +1,6 @@
 /**
  * Type-Safe Event Payload Extractors
  * Utility functions for extracting typed payloads from game events.
- *
- * @spec openspec/changes/add-gameplay-roadmap/proposal.md (Phase 5 prep)
  */
 
 import {

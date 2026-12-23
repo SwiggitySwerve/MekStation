@@ -1,7 +1,6 @@
 /**
  * The one front marker for every unit token: a dart with a light halo around a
  * dark outline, so its shape reads on dark and light ground without colour.
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import React from 'react';
 

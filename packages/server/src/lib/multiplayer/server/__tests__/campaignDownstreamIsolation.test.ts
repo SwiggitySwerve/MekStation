@@ -10,8 +10,6 @@
  * This is the property that makes sharing safe to offer at all: without
  * it, handing someone a grant would hand them a way to damage your
  * campaign.
- *
- * @spec openspec/changes/design-campaign-authority-and-sync/specs/campaign-authority/spec.md
  */
 
 import {

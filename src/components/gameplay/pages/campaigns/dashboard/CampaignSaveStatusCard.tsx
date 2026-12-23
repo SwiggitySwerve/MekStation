@@ -36,9 +36,6 @@
  * a stale head has exactly one honest move, which is to resync to the
  * head the authority holds. Offering "Keep My Version" for a branch
  * head would invite insisting on a world that no longer exists.
- *
- * @spec openspec/changes/add-campaign-persistence/specs/campaign-persistence/spec.md
- * @spec openspec/changes/add-campaign-persistence/design.md (D5, D6)
  */
 
 import React, { useCallback, useSyncExternalStore } from 'react';

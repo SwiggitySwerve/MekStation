@@ -18,9 +18,6 @@
  * `submit` callback that the caller wires to the real proposal
  * transport (the CO1 campaign-broadcast channel). It introduces no
  * transport of its own (design D7).
- *
- * @spec openspec/changes/add-coop-campaign-play/specs/coop-campaign-sync/spec.md
- * @spec openspec/changes/add-coop-campaign-play/design.md (D4, D7)
  */
 
 import { useCallback, useMemo, useState } from 'react';

@@ -1,6 +1,5 @@
 /**
  * What a battle leaves on a unit that entered it damaged.
- * @spec openspec/specs/campaign-unit-combat-state/spec.md
  */
 import type { IUnitCombatState } from '@/types/campaign/UnitCombatState';
 import type { IUnitCombatDelta } from '@/types/combat/CombatOutcome';

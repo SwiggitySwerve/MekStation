@@ -3,7 +3,6 @@
  * Melee loss badges sit in the foreground, around the drawn name plates.
  * The board reads one boolean from the clock (has the step's result
  * landed?), so it re-renders once per result; DemoMovingUnit paints frames.
- * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
  */
 import React, { useCallback, useMemo } from 'react';
 

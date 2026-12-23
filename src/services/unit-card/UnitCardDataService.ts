@@ -3,8 +3,6 @@
  *
  * Aggregates unit data into a standardized format for display in unit cards.
  * Supports all unit types: BattleMechs, Vehicles, Aerospace, Battle Armor, Infantry, ProtoMechs.
- *
- * @spec openspec/changes/add-unit-card-view/proposal.md
  */
 
 import { RulesLevel } from '@/types/enums/RulesLevel';

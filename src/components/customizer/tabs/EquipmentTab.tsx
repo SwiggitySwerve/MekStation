@@ -4,8 +4,6 @@
  * Shows the equipment database for adding items to the unit.
  * Equipped items are displayed in the GlobalLoadoutTray sidebar (desktop)
  * or BottomSheetTray (mobile), not duplicated here.
- *
- * @spec openspec/specs/equipment-browser/spec.md
  */
 
 import React, { useCallback, useEffect, useState } from 'react';

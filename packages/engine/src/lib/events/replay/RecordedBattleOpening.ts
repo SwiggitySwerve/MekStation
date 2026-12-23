@@ -1,7 +1,6 @@
 /**
  * Deterministic validation of a recorded opening. Only this reader can
  * establish that a detached payload can be reused by another projection.
- * @spec openspec/specs/replay-library/spec.md
  */
 import type { IGameCreatedPayload } from '@/types/gameplay/GameSessionInterfaces';
 

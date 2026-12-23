@@ -27,8 +27,6 @@
  * - **Every refusal is typed and appends nothing.** A stale head, a held
  *   lease, a stranger's renewal and a taken-over owner each get their own
  *   code, and each is raised before any write.
- *
- * @spec openspec/changes/add-authoritative-history-branches/specs/event-store/spec.md
  */
 
 import type Database from 'better-sqlite3';

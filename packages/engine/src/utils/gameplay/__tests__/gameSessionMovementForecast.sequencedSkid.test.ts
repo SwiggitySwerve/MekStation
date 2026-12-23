@@ -9,8 +9,6 @@
  * - `megamek/src/megamek/common/units/Entity.java:9478-9480` (no skid after
  *   `hasJustStood`), `megamek/src/megamek/common/moves/GetUpStep.java:63`,
  *   `megamek/src/megamek/common/moves/MoveStep.java:575,1002`
- *
- * @spec openspec/changes/show-movement-consequences/specs/movement-system/spec.md
  */
 
 import { describe, expect, it } from '@jest/globals';

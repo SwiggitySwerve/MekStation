@@ -21,9 +21,6 @@
  *
  * The catalog converter calls it too. 86-unit catalog parity test:
  * `packages/engine/src/utils/construction/protomech/__tests__/weightClass.parity.test.tsx`.
- *
- * @spec openspec/changes/add-protomech-construction/specs/protomech-unit-system/spec.md
- * @spec openspec/changes/add-protomech-construction/tasks.md §2
  */
 
 import { WeightClass } from '@/types/enums/WeightClass';

@@ -22,8 +22,6 @@
  * (composed twist → volley groups → single lock) or Hold Fire calls
  * `holdFire`. All rules values arrive through the pure view-model
  * builders in `AttackIntentComposer.model.ts`.
- *
- * @spec openspec/specs/tactical-attack-intent/spec.md
  */
 
 import React, { useMemo, useState } from 'react';

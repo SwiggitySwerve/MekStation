@@ -1,8 +1,6 @@
 /**
  * Join histories by their original entries, including the opening. A
  * matching final board does not identify the history that produced it.
- * @spec openspec/specs/replay-library/spec.md
- * @spec openspec/specs/campaign-combat-loop/spec.md
  */
 import type { MatchStatus } from '@/types/multiplayer/MatchStatus';
 

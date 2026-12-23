@@ -15,8 +15,6 @@
  *   TestSupportVehicle.java:1213, TestAero.java:825, TestSmallCraft.java:575,
  *   TestAdvancedAerospace.java:676, TestBattleArmor.java:1084
  * - verifier/TestInfantry.java:176-307 (does not check showFailedEquip / hasFailedEquipment)
- *
- * @spec openspec/specs/unit-validation-framework/spec.md
  */
 
 import { UnitType } from '@/types/unit/BattleMechInterfaces';

@@ -7,10 +7,6 @@
  *   - Front marker at the body's six-way hex facing
  *   - Optional turret arrow (rotated separately from body facing)
  *   - Destroyed state: cross overlay on a grey body
- *
- * @spec openspec/changes/add-per-type-hex-tokens/specs/tactical-map-interface/spec.md
- *        §Per-Type Token Rendering — Vehicle renders vehicle token
- *        §Per-Type Facing Rules — Vehicle uses 8-direction facing
  */
 
 import React from 'react';

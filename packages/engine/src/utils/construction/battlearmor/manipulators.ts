@@ -3,7 +3,6 @@
  *
  * Validates manipulator selection and weapon/manipulator compatibility.
  *
- * @spec openspec/changes/add-battlearmor-construction/specs/battle-armor-unit-system/spec.md
  * Requirement: Weapon / Manipulator Compatibility
  */
 

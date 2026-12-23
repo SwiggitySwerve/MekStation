@@ -1,6 +1,3 @@
-/**
- * @spec openspec/specs/battlemech-chassis-index/spec.md
- */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';

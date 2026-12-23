@@ -8,8 +8,8 @@
  *   O — Other (range bracket — short / medium / long / extreme / out)
  *   R — terRain (light woods / heavy woods / urban / partial cover)
  *
- * Spec anchor: `combat-resolution/spec.md` "GATOR Modifier Matrix"
- * Requirement (and the to-hit pipeline at `packages/engine/src/utils/gameplay/toHit/`).
+ * Covers "GATOR Modifier Matrix"
+ *  (and the to-hit pipeline at `packages/engine/src/utils/gameplay/toHit/`).
  *
  * **API under test**: the production GATOR utility is `calculateToHit`
  * at `packages/engine/src/utils/gameplay/toHit/calculate.ts:46` plus its constituent

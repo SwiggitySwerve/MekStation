@@ -2,7 +2,6 @@
  * Project only the player's disclosed roster. Read the same movement
  * profiles and represented tonnage as the interactive session, once per
  * roster, without supplying any inferred opponent facts.
- * @spec openspec/specs/game-engine-orchestration/spec.md
  */
 import type { IWeapon } from '@/types/gameplay/CombatWeaponTypes';
 import type { IMovementCapability } from '@/types/gameplay/HexGridInterfaces';

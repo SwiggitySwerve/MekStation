@@ -11,8 +11,6 @@
  *
  * Live action, rejection, reconnect, replay, DOM, and browser storage
  * are covered by e2e/authority-privacy-three-context.spec.ts.
- *
- * @spec openspec/changes/add-authority-audit-and-privacy-proof/specs/gm-authority-redaction/spec.md
  */
 
 import type Database from 'better-sqlite3';

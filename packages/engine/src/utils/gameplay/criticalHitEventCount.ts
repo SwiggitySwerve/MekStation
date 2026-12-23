@@ -7,8 +7,6 @@
  *
  * Imports are type-only and relative so the CLI simulation runner and
  * browser bundles can both load it.
- *
- * @spec openspec/specs/combat-resolution/spec.md
  */
 
 import type { ICriticalHitPayload } from '../../types/gameplay/GameSessionStatusEvents';

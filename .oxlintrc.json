@@ -30,7 +30,6 @@
     "**/scripts/**",
     "**/.github/**",
     "**/.worktrees/**",
-    "**/openspec/**",
     "**/.storybook/**",
     "**/storybook-static/**",
     "**/*.stories.tsx",

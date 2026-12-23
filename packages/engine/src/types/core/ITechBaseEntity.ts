@@ -1,8 +1,6 @@
 /**
  * ITechBaseEntity - Tech base classification interface
  * All components and equipment SHALL implement ITechBaseEntity to declare their tech base.
- *
- * @spec core-entity-types/spec.md
  */
 
 import { RulesLevel } from '../enums/RulesLevel';

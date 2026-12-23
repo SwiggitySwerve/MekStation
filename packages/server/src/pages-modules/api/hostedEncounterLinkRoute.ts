@@ -10,9 +10,6 @@
  * the encounter Launched. A retry of the same accepted link succeeds without a
  * write. If the match already ended, the linked encounter completes here,
  * because match completion ran before this link existed.
- *
- * @spec openspec/changes/complete-encounters-without-page/tasks.md
- * @spec openspec/specs/encounter-system/spec.md
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 

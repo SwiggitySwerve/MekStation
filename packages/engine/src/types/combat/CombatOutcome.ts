@@ -12,8 +12,6 @@
  * `report` rather than duplicating its fields, so the UI's after-action
  * screen keeps working unchanged. New campaign-specific data lives on
  * the outer outcome and on the per-unit `IUnitCombatDelta` array.
- *
- * @spec openspec/changes/add-combat-outcome-model/specs/after-combat-report/spec.md
  */
 
 import type { BattleUnitManifest } from '@/types/campaign/BattleUnitManifest';

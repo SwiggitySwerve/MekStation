@@ -38,8 +38,13 @@ and download comparison use the trooper number. Native weapon BV and fallback
 mass retain their own stricter input requirements.
 
 MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`, `BLKFile.java:1039-1059`
-and `BattleArmor.java:274-276`. See the
-[download checks](../../../../../../openspec/changes/complete-designer-journey/specs/unit-services/spec.md).
+and `BattleArmor.java:274-276`.
+
+The download reads its own file back before offering it. A weapon on another
+trooper or a lost anti-personnel mount is a difference the player sees first.
+The names Squad and Point count as the same shared block, and trooper labels
+that the writer maps to one number count as the same trooper. Moving a slotless
+item into the shared block is a change.
 
 ## Native weapon diagnostics
 

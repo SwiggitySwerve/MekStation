@@ -10,8 +10,6 @@
  *   LOC_SQUAD; `Trooper N` is location N.
  * - `BLKBattleArmorFile.java:197-236,278-289`: `:APM` on a weapon line marks
  *   it AP-mounted.
- *
- * @spec openspec/changes/complete-designer-journey/specs/unit-services/spec.md
  */
 import fs from 'fs';
 
