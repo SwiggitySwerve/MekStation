@@ -6,6 +6,8 @@
  * rules for related unit groups, and unit-type-specific rules.
  */
 
+import type { MechLocation } from '../construction/CriticalSlotAllocation';
+import type { MechConfiguration } from '../construction/MechConfigurationSystem';
 import type { TechBaseMode } from '../construction/TechBaseConfiguration';
 import type { IEquipmentItem } from '../equipment/EquipmentItem';
 import type { IMountedEquipmentInstance } from '../equipment/MountedEquipment';
@@ -103,6 +105,34 @@ export interface IValidatableUnit {
    * MtfFile.java:1193,1239).
    */
   readonly failedEquipment?: readonly string[];
+  /** 'Mech frame facts the special-frame rules read; absent when unknown. */
+  readonly mechFrame?: IMechFrameFacts;
+}
+
+/** Track and talon cells counted in one leg. */
+export interface ILegGear {
+  readonly location: MechLocation;
+  readonly tracks: number;
+  readonly talons: number;
+}
+
+export interface IMechFrameFacts {
+  readonly configuration: MechConfiguration;
+  /** One entry per leg of the configuration. */
+  readonly legs: readonly ILegGear[];
+  /** The two arms; empty for a configuration without arms. */
+  readonly arms: readonly IArmGear[];
+}
+
+/** One arm's optional actuators and the gear mounted in it. */
+export interface IArmGear {
+  readonly location: MechLocation;
+  readonly lowerArm: boolean;
+  readonly hand: boolean;
+  readonly mounts: readonly {
+    readonly equipmentId: string;
+    readonly name: string;
+  }[];
 }
 
 /**

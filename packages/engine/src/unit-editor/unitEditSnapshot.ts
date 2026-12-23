@@ -36,6 +36,8 @@ type CompleteUnitEditSnapshot = UnitEditSnapshot &
 export function getEditableUnitSnapshot(state: UnitState): UnitEditSnapshot {
   const snapshot: CompleteUnitEditSnapshot = {
     name: state.name,
+    quirks: state.quirks,
+    namedWeaponQuirks: state.namedWeaponQuirks,
     chassis: state.chassis,
     clanName: state.clanName,
     model: state.model,

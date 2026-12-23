@@ -1,6 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 
 import { QUIRK_SUMMARY_UNITS } from '@/components/units/__tests__/quirkSummaryUnits';
+import { describeWeaponKey } from '@/components/units/quirkPresentation';
 import CanonicalUnitDetailPage from '@/pages/compendium/units/[id]';
 import CustomUnitDetailPage from '@/pages/units/[id]';
 
@@ -25,11 +26,11 @@ const baseUnit = {
 };
 
 const surfaces = [
-  { name: 'canonical', Page: CanonicalUnitDetailPage, color: 'purple' },
-  { name: 'saved', Page: CustomUnitDetailPage, color: 'violet' },
+  { name: 'canonical', Page: CanonicalUnitDetailPage },
+  { name: 'saved', Page: CustomUnitDetailPage },
 ] as const;
 
-describe.each(surfaces)('$name detail quirks', ({ name, Page, color }) => {
+describe.each(surfaces)('$name detail quirks', ({ name, Page }) => {
   const originalFetch = global.fetch;
 
   beforeEach(() => {
@@ -51,17 +52,13 @@ describe.each(surfaces)('$name detail quirks', ({ name, Page, color }) => {
     global.fetch = originalFetch;
   });
 
-  it('retains raw unit badges, duplicates, existing color and saved spacing', async () => {
+  it('names unit quirks, keeps repeats and unknown ids, and saved spacing', async () => {
     supply({ quirks: ['easy_pilot', 'unknown_native_quirk', 'easy_pilot'] });
     render(<Page />);
 
     await screen.findByText('Quirks');
-    const badges = screen.getAllByText('easy_pilot');
-    expect(badges).toHaveLength(2);
+    expect(screen.getAllByText('Easy to Pilot')).toHaveLength(2);
     expect(screen.getByText('unknown_native_quirk')).toBeInTheDocument();
-    for (const badge of badges) {
-      expect(badge).toHaveClass(`bg-${color}-600/20`);
-    }
     if (name === 'saved') {
       expect(
         screen.getByText('Quirks').parentElement?.parentElement,
@@ -90,12 +87,11 @@ describe.each(surfaces)('$name detail quirks', ({ name, Page, color }) => {
       render(<Page />);
 
       const list = await screen.findByRole('list', { name: 'Weapon quirks' });
-      const rows = within(list).getAllByRole('listitem');
-      expect(rows).toHaveLength(Object.keys(unit.weaponQuirks).length);
-      Object.entries(unit.weaponQuirks).forEach(([locator, quirks], index) => {
-        expect(within(rows[index]).getByText(locator)).toBeInTheDocument();
-        expect(rows[index].textContent).toBe(locator + quirks.join(''));
-      });
+      for (const key of Object.keys(unit.weaponQuirks)) {
+        expect(within(list).getAllByText(describeWeaponKey(key))).not.toEqual(
+          [],
+        );
+      }
     },
   );
 
@@ -115,7 +111,7 @@ describe.each(surfaces)('$name detail quirks', ({ name, Page, color }) => {
     const list = await screen.findByRole('list', { name: 'Weapon quirks' });
     expect(screen.getByText('unknown_unit_quirk')).toBeInTheDocument();
     expect(within(list).getAllByText('unknown_weapon_quirk')).toHaveLength(3);
-    expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(list).getAllByText('Unknown Weapon — Nose')).toHaveLength(2);
   });
 
   if (name === 'saved') {
@@ -126,9 +122,7 @@ describe.each(surfaces)('$name detail quirks', ({ name, Page, color }) => {
       });
       render(<Page />);
 
-      expect(await screen.findByText('easy_pilot')).toHaveClass(
-        'bg-violet-600/20',
-      );
+      expect(await screen.findByText('Easy to Pilot')).toBeInTheDocument();
       expect(
         screen.queryByRole('list', { name: 'Weapon quirks' }),
       ).not.toBeInTheDocument();

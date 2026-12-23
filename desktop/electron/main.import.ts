@@ -1,0 +1,357 @@
+/**
+ * Importing an export back, in the main process.
+ *
+ * Nothing is replaced while the app runs. The page asks to inspect a file,
+ * then confirms; the current data is exported as a backup, a journal is
+ * written and the app restarts. The next start moves the files before anything
+ * opens them (`resumeImport`), and a bare page writes the browser storage
+ * before the app's own screens load. A failure at any step puts the old data
+ * back.
+ */
+import { app, BrowserWindow, dialog } from 'electron';
+import * as fs from 'fs/promises';
+import * as path from 'path';
+
+import type {
+  IDesktopSettings,
+  IImportInspection,
+  IImportStartResult,
+} from '../types/BaseTypes';
+
+import { exportUserData, IExportDatabases } from '../services/local/dataExport';
+import {
+  countStored,
+  IDatabaseVersions,
+  MAIN_DB,
+  MATCHES_DB,
+  STAGED_BROWSER_DATA,
+  STAGED_SETTINGS,
+  stageImport,
+} from '../services/local/dataImport';
+import {
+  clearImport,
+  IImportJournal,
+  planSwap,
+  readJournal,
+  STAGING_DIR,
+  swapBack,
+  swapIn,
+  writeJournal,
+} from '../services/local/dataSwap';
+import { DEFAULT_DESKTOP_SETTINGS } from '../types/BaseTypes';
+
+const BACKUPS_DIR = 'import-backups';
+const OLD_BROWSER_DATA = 'old-browser-data.json';
+
+/** Settings that describe this computer, so an import leaves them alone. */
+const MACHINE_SETTINGS: readonly string[] = [
+  'version',
+  'windowBounds',
+  'dataDirectory',
+  'defaultSaveDirectory',
+];
+
+export interface IDataImportContext {
+  readonly appVersion: string;
+  /** Null while the server that owns the databases is not running. */
+  readonly databases: () => Promise<IExportDatabases | null>;
+  readonly getMainWindow: () => BrowserWindow | null;
+  readonly getSettings: () => IDesktopSettings | null;
+  readonly applySettings: (
+    settings: Partial<IDesktopSettings>,
+  ) => Promise<void>;
+  /** Why the server cannot open databases of these versions, or null. */
+  readonly versionRefusal: (
+    versions: IDatabaseVersions,
+  ) => Promise<string | null>;
+  readonly userDataPath: string;
+}
+
+/** Restarts the app, so that files can be moved while nothing has them open. */
+export function restartApp(): void {
+  app.relaunch();
+  app.quit();
+}
+
+/** Asks the running server, which owns the database versions it can open. */
+export async function serverVersionRefusal(
+  origin: string,
+  { main, matches }: IDatabaseVersions,
+): Promise<string | null> {
+  const response = await fetch(
+    `${origin}/api/database-version?main=${main}&matches=${matches}`,
+  );
+  if (!response.ok) {
+    throw new Error('MekStation could not check the database version.');
+  }
+  return ((await response.json()) as { refusal: string | null }).refusal;
+}
+
+export class DataImport {
+  private busy = false;
+  private inspected = false;
+
+  constructor(
+    private readonly context: IDataImportContext,
+    private readonly restart: () => void = restartApp,
+  ) {}
+
+  /** Lets the player pick a file, checks it and says what both sides hold. */
+  async inspect(): Promise<IImportInspection> {
+    return this.once(async () => {
+      this.inspected = false;
+      const { userDataPath } = this.context;
+      const window = this.context.getMainWindow();
+      await this.replaceableDatabases();
+      if (!window) throw new Error(STARTING);
+      const { canceled, filePaths } = await dialog.showOpenDialog(window, {
+        title: 'Import Data',
+        properties: ['openFile'],
+        filters: [{ name: 'Zip Files', extensions: ['zip'] }],
+      });
+      if (canceled || !filePaths[0]) return { status: 'cancelled' } as const;
+      const staged = await stageImport(filePaths[0], this.staging, {
+        versionRefusal: this.context.versionRefusal,
+      });
+      this.inspected = true;
+      return {
+        status: 'ready',
+        fileName: path.basename(filePaths[0]),
+        appVersion: staged.appVersion,
+        exportedAt: staged.exportedAt,
+        browserData: staged.browserData,
+        incoming: staged.counts,
+        current: await countStored(userDataPath),
+      } as const;
+    });
+  }
+
+  /**
+   * The player said to replace everything. `browserData` is the page's
+   * current storage, for the backup and for undoing.
+   */
+  async apply(browserData: unknown): Promise<IImportStartResult> {
+    return this.once(async () => {
+      const { appVersion, userDataPath } = this.context;
+      const settings = this.context.getSettings();
+      const databases = await this.replaceableDatabases();
+      if (!this.inspected) throw new Error('Choose the file to import again.');
+      if (typeof browserData !== 'string' || !settings) {
+        throw new Error('The page data could not be read.');
+      }
+
+      const folder = path.join(userDataPath, BACKUPS_DIR);
+      await fs.mkdir(folder, { recursive: true, mode: 0o700 });
+      const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+      const backup = path.join(folder, `before-import-${stamp}.zip`);
+      await exportUserData(
+        { appVersion, browserData, databases, settings, userDataPath },
+        backup,
+        { ownBackup: true },
+      );
+      await fs.writeFile(
+        path.join(this.staging, OLD_BROWSER_DATA),
+        browserData,
+      );
+      await writeJournal(userDataPath, {
+        state: 'apply',
+        items: await planSwap(userDataPath),
+        previous: `previous-data-${stamp}`,
+        backup,
+      });
+      this.restart();
+      return { status: 'restarting' } as const;
+    });
+  }
+
+  /** Drops a checked file that the player decided not to import. */
+  async cancel(): Promise<void> {
+    if (this.busy || (await readJournal(this.context.userDataPath))) return;
+    this.inspected = false;
+    await fs.rm(this.staging, { recursive: true, force: true });
+  }
+
+  /** The browser storage the restore page has to write, or null. */
+  async pendingPageData(): Promise<string | null> {
+    return pendingPageData(this.context.userDataPath);
+  }
+
+  /** The restore page is done; `error` says why it could not write. */
+  async finishPageData(error: unknown): Promise<void> {
+    const { userDataPath } = this.context;
+    const journal = await readJournal(userDataPath);
+    const failure = typeof error === 'string' ? error : null;
+    if (journal?.state === 'page-data') {
+      if (failure !== null) {
+        await undoImport(userDataPath, failure);
+        this.restart();
+        return;
+      }
+      await this.applyStagedSettings();
+      await clearImport(userDataPath);
+      report(
+        'info',
+        'Your data was imported.',
+        `What you had before was saved to:\n${journal.backup}\n\nThe replaced files, including keys and sign-ins, are kept in:\n${path.join(userDataPath, journal.previous)}`,
+      );
+    } else if (journal?.state === 'old-page-data') {
+      if (failure !== null) {
+        report(
+          'error',
+          'Some page data could not be put back.',
+          `${failure}\n\nMekStation tries again at the next start. A backup is at:\n${journal.backup}`,
+        );
+        return;
+      }
+      await clearImport(userDataPath);
+      reportFailedImport(journal);
+    }
+  }
+
+  private get staging(): string {
+    return path.join(this.context.userDataPath, STAGING_DIR);
+  }
+
+  private async applyStagedSettings(): Promise<void> {
+    try {
+      const staged = JSON.parse(
+        await fs.readFile(path.join(this.staging, STAGED_SETTINGS), 'utf8'),
+      ) as Record<string, unknown>;
+      const wanted = Object.keys(DEFAULT_DESKTOP_SETTINGS).filter(
+        (key) => key in staged && !MACHINE_SETTINGS.includes(key),
+      );
+      await this.context.applySettings(
+        Object.fromEntries(wanted.map((key) => [key, staged[key]])),
+      );
+    } catch (error) {
+      // The data is in place; settings are not worth undoing it for.
+      console.error('Imported settings were not applied:', error);
+    }
+  }
+
+  /**
+   * The server's databases, when they lie where an import puts its files.
+   * A database chosen elsewhere cannot be replaced this way.
+   */
+  private async replaceableDatabases(): Promise<IExportDatabases> {
+    const databases = await this.context.databases();
+    if (!databases) throw new Error(STARTING);
+    const at = (file: string) => path.resolve(this.context.userDataPath, file);
+    if (
+      path.resolve(databases.main) !== at(MAIN_DB) ||
+      path.resolve(databases.matches) !== at(MATCHES_DB)
+    ) {
+      throw new Error(
+        "MekStation is using a database outside its own folders, so it can't import here.",
+      );
+    }
+    return databases;
+  }
+
+  private async once<T>(
+    step: () => Promise<T>,
+  ): Promise<T | { status: 'failed'; error: string }> {
+    if (this.busy) {
+      return { status: 'failed', error: 'An import is already running.' };
+    }
+    this.busy = true;
+    try {
+      return await step();
+    } catch (error) {
+      console.error('Data import failed:', error);
+      return {
+        status: 'failed',
+        error: error instanceof Error ? error.message : String(error),
+      };
+    } finally {
+      this.busy = false;
+    }
+  }
+}
+
+const STARTING = 'MekStation is still starting. Try again in a moment.';
+
+/**
+ * Runs at start, before anything opens the data: moves the files of a
+ * confirmed import into place, or back out of it. False means the files are
+ * in neither state and the app must not start on them.
+ */
+export async function resumeImport(userDataPath: string): Promise<boolean> {
+  try {
+    await moveImportedFiles(userDataPath);
+    return true;
+  } catch (error) {
+    console.error('Data import could not be finished or undone:', error);
+    dialog.showErrorBox(
+      'Import Data',
+      `MekStation could not finish or undo an import, so it has not started. Nothing was deleted. Close anything that is using the folder and start MekStation again.\n\n${userDataPath}\n\n${String(error)}`,
+    );
+    return false;
+  }
+}
+
+async function moveImportedFiles(userDataPath: string): Promise<void> {
+  const journal = await readJournal(userDataPath);
+  if (journal?.state === 'apply') {
+    try {
+      await swapIn(userDataPath, journal);
+      await writeJournal(userDataPath, { ...journal, state: 'page-data' });
+    } catch (error) {
+      console.error('Data import failed:', error);
+      await swapBack(userDataPath, journal);
+      await clearImport(userDataPath);
+      reportFailedImport({ ...journal, error: String(error) });
+    }
+  } else if (journal?.state === 'rollback') {
+    await swapBack(userDataPath, journal);
+    await writeJournal(userDataPath, { ...journal, state: 'old-page-data' });
+  }
+}
+
+/** Marks an import whose files are in place to be undone at the next start. */
+export async function undoImport(
+  userDataPath: string,
+  error: string,
+): Promise<boolean> {
+  const journal = await readJournal(userDataPath);
+  if (journal?.state !== 'page-data') return false;
+  await writeJournal(userDataPath, { ...journal, state: 'rollback', error });
+  return true;
+}
+
+export async function pendingPageData(
+  userDataPath: string,
+): Promise<string | null> {
+  const state = (await readJournal(userDataPath))?.state;
+  const file =
+    state === 'page-data'
+      ? STAGED_BROWSER_DATA
+      : state === 'old-page-data'
+        ? OLD_BROWSER_DATA
+        : null;
+  return file
+    ? fs.readFile(path.join(userDataPath, STAGING_DIR, file), 'utf8')
+    : null;
+}
+
+function reportFailedImport({ error, backup }: IImportJournal): void {
+  report(
+    'error',
+    'The import failed. Your data is as it was.',
+    `${error ?? ''}\n\nA backup made before the import is at:\n${backup}`,
+  );
+}
+
+/** Not awaited: the app keeps starting behind the message. */
+function report(type: 'info' | 'error', message: string, detail: string): void {
+  void app.whenReady().then(() =>
+    dialog.showMessageBox({
+      type,
+      title: 'Import Data',
+      message,
+      detail,
+      buttons: ['OK'],
+      noLink: true,
+    }),
+  );
+}

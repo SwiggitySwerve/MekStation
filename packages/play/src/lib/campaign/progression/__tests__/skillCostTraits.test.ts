@@ -103,7 +103,6 @@ function makeOptions(
     pilotDeathChance: 0.1,
     autoEject: true,
     trackAmmunition: true,
-    useQuirks: true,
     maxUnitsPerLance: 4,
     maxLancesPerCompany: 4,
     enforceFormationRules: false,

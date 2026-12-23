@@ -73,6 +73,18 @@ export interface IMountedEquipmentInstance {
    * Only set when the unit is a superheavy mech.
    */
   readonly critEntries?: number;
+  /** Design quirks of this mounted weapon; see serialization/designQuirks. */
+  readonly weaponQuirks?: IMountedWeaponQuirks;
+}
+
+export interface IMountedWeaponQuirks {
+  readonly ids: readonly string[];
+  /** The weapon as a unit file names it. */
+  readonly weapon: string;
+  /** The item the quirks were given to. */
+  readonly equipmentId: string;
+  /** The unit file's `LOCATION:SLOT:WEAPON` entry, when it was read from one. */
+  readonly key?: string;
 }
 
 export type IEquipmentSlotAllocation = Pick<

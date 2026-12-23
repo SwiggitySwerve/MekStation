@@ -47,18 +47,18 @@ const POINT_CLUSTER_TABLE: Readonly<
 // Helpers
 // =============================================================================
 
-export interface IProtoPointAttackInput {
+interface IProtoPointAttackInput {
   readonly pointId: string;
   readonly protoIds: readonly string[];
   readonly totalDamage: number;
 }
 
-export interface IProtoPointAttackDistribution {
+interface IProtoPointAttackDistribution {
   readonly protoId: string;
   readonly damage: number;
 }
 
-export interface IProtoPointAttackResult {
+interface IProtoPointAttackResult {
   readonly pointId: string;
   readonly protoIds: readonly string[];
   readonly totalDamage: number;

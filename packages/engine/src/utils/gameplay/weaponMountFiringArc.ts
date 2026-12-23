@@ -36,10 +36,13 @@ import type {
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { FiringArc, TokenUnitType } from '@/types/gameplay';
 
-import type { IWeaponIdentityCandidate } from './criticalWeaponManifestStatus';
 import type { TorsoTwistDirection } from './firingArc';
 import type { IWeaponMountArcProfile } from './weaponMountArcs';
 
+import {
+  candidateWeaponId,
+  type IWeaponIdentityCandidate,
+} from './criticalWeaponManifestStatus';
 import { calculateFiringArc, recordedTorsoTwistFacing } from './firingArc';
 import { determineArc } from './firingArcs';
 import { hexEquals } from './hexMath';
@@ -54,6 +57,8 @@ export interface IAttackerArcContext {
   readonly facing: Facing;
   /** A 'Mech's torso, or a vehicle's main turret. */
   readonly secondaryFacing?: Facing;
+  /** Turned directional torso mounts, in hexsides, by weapon id. */
+  readonly mountFacings?: Readonly<Record<string, number>>;
   /** A dual-turret vehicle's front turret. */
   readonly frontTurretFacing?: Facing;
   /** A saved battle's label; only read when `secondaryFacing` is absent. */
@@ -79,7 +84,7 @@ export interface IWeaponMountFacingProfile
   readonly vehicleIsTurretMounted?: boolean;
 }
 
-export interface IWeaponMountArcEvaluation {
+interface IWeaponMountArcEvaluation {
   readonly facing: Facing;
   readonly usesSecondaryFacing: boolean;
   readonly targetArc: FiringArc | null;
@@ -144,6 +149,7 @@ export function attackerArcContextFromUnitState(
     position: unit.position,
     facing: unit.facing,
     secondaryFacing: unit.secondaryFacing,
+    ...(unit.mountFacings ? { mountFacings: unit.mountFacings } : {}),
     frontTurretFacing: frontTurretFacingOf(unit),
     torsoTwist: unit.torsoTwist,
     composedTwist: options?.composedTwist,
@@ -170,6 +176,7 @@ export function attackerArcContextFromToken(
           frontTurretFacing: token.frontTurretFacing,
         }
       : { secondaryFacing: token.secondaryFacing }),
+    ...(token.mountFacings ? { mountFacings: token.mountFacings } : {}),
     composedTwist: options?.composedTwist,
     prone: token.isProne === true,
     tokenUnitType: token.unitType,
@@ -328,6 +335,7 @@ export function resolveWeaponMountFacing(
     | 'torsoTwist'
     | 'composedTwist'
     | 'composedFrontTurret'
+    | 'mountFacings'
     | 'prone'
     | 'unitType'
     | 'tokenUnitType'
@@ -335,7 +343,11 @@ export function resolveWeaponMountFacing(
   >,
   weapon: Pick<
     IWeaponMountFacingProfile,
-    'location' | 'vehicleMountLocation' | 'vehicleIsTurretMounted'
+    | 'id'
+    | 'weaponId'
+    | 'location'
+    | 'vehicleMountLocation'
+    | 'vehicleIsTurretMounted'
   >,
 ): Facing {
   if (weapon.vehicleMountLocation === VehicleLocation.TURRET_2)
@@ -348,9 +360,12 @@ export function resolveWeaponMountFacing(
     return normalizeArcFacing(
       attacker.composedTwist ?? attacker.secondaryFacing ?? attacker.facing,
     );
-  return weaponUsesSecondaryFacing(attacker, weapon)
+  const facing = weaponUsesSecondaryFacing(attacker, weapon)
     ? resolveAttackerTorsoFacing(attacker)
     : normalizeArcFacing(attacker.facing);
+  // A directional mount turns on top of the torso (TurretFacing.java:76-78).
+  const turned = attacker.mountFacings?.[candidateWeaponId(weapon)] ?? 0;
+  return normalizeArcFacing((facing + turned) as Facing);
 }
 
 /**

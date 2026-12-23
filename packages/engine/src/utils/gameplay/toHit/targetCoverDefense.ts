@@ -12,19 +12,19 @@ import {
   calculatePartialCoverModifier,
 } from './environmentModifiers';
 
-export interface ITargetCoverDefenseEligibility {
+interface ITargetCoverDefenseEligibility {
   readonly rules?: RangedRules;
   readonly targetUnitType?: string;
   readonly targetProne?: boolean;
   readonly targetEligible?: boolean;
 }
 
-export interface ITargetCoverDefenseInput extends ITargetCoverDefenseEligibility {
+interface ITargetCoverDefenseInput extends ITargetCoverDefenseEligibility {
   readonly partialCover: boolean;
   readonly hullDown: boolean;
 }
 
-export interface ITargetCoverDefenseModifiers {
+interface ITargetCoverDefenseModifiers {
   readonly partialCoverModifier: IToHitModifierDetail | null;
   readonly hullDownModifier: IToHitModifierDetail | null;
   readonly appliedModifiers: readonly IToHitModifierDetail[];
@@ -67,7 +67,7 @@ export function isTargetEligibleForMekCoverDefense({
   return isMekCoverUnitType(targetUnitType);
 }
 
-export function stripSuppressedPartialCoverModifierSuffix(
+function stripSuppressedPartialCoverModifierSuffix(
   reason: string | undefined,
 ): string | undefined {
   return reason?.replace(TRAILING_PARTIAL_COVER_PLUS_ONE_PATTERN, '');

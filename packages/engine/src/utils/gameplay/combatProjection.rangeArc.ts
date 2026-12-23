@@ -22,7 +22,7 @@ import {
   resolveAttackerSummaryFacing,
 } from './weaponMountFiringArc';
 
-export interface IRangeArcState {
+interface IRangeArcState {
   readonly distance: number;
   readonly targetArc: ReturnType<typeof determineArc>['arc'] | null;
   readonly firingArc: CombatFiringArc;

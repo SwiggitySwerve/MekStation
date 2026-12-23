@@ -23,7 +23,7 @@ import {
   createGameEvent,
 } from './utils';
 
-export interface IRunnerMaxTechHeatCriticalDamageResult {
+interface IRunnerMaxTechHeatCriticalDamageResult {
   readonly unit: IUnitGameState;
   readonly manifest: CriticalSlotManifest;
   readonly resolution?: IMaxTechHeatCriticalDamageResult;

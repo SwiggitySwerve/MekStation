@@ -32,9 +32,9 @@ import { getSurvivingTroopers } from './state';
  * target-agnostic (cluster hits × claws); the type gates which damage
  * pipeline the dispatch layer routes into.
  */
-export type VibroClawTargetType = 'mech' | 'vehicle' | 'protomech';
+type VibroClawTargetType = 'mech' | 'vehicle' | 'protomech';
 
-export interface IResolveVibroClawParams {
+interface IResolveVibroClawParams {
   readonly state: IBattleArmorCombatState;
   /** Target unit class. */
   readonly targetType: VibroClawTargetType;

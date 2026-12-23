@@ -35,10 +35,10 @@ export interface IDeclaredConversionEvidence {
   readonly conversionMpCost?: number;
 }
 
-export type LateralShiftDirection = 'left' | 'right';
+type LateralShiftDirection = 'left' | 'right';
 export type LateralShiftSurcharge = 0 | 1;
 
-export interface ILateralShiftEligibilityInput {
+interface ILateralShiftEligibilityInput {
   readonly from: IHexCoordinate;
   readonly to: IHexCoordinate;
   readonly fromFacing: Facing;
@@ -98,7 +98,7 @@ function canonicalUnitTypeToken(value: string | undefined): string | undefined {
   return value?.toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
-export type LateralShiftUnitInput = Pick<
+type LateralShiftUnitInput = Pick<
   IUnitGameState,
   | 'unitType'
   | 'combatState'
@@ -408,29 +408,6 @@ function hasForwardLateralGeometry(
   );
 }
 
-export function canUseManeuveringAceBipedLateralShift(
-  params: Omit<ILateralShiftEligibilityInput, 'path' | 'startsAfterStanding'>,
-): boolean {
-  if (
-    !hasForwardLateralGeometry(params) ||
-    !params.movementContext ||
-    !hasSPA(params.movementContext.pilotAbilities ?? [], 'maneuvering_ace')
-  ) {
-    return false;
-  }
-  const turnRules = resolveGroundTurnRules(
-    params.movementCapability,
-    params.turnRules,
-  );
-  return (
-    authoritativeLateralShiftRawSurcharge(
-      params.movementCapability,
-      turnRules,
-      params.movementContext,
-    ) !== null
-  );
-}
-
 /**
  * Sole pure eligibility and surcharge owner for single-step forward lateral
  * shifts per pinned MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`
@@ -470,7 +447,7 @@ export function resolveSingleForwardLateralShiftSurcharge(
   return lateralSurcharge < normalTurningCost ? lateralSurcharge : null;
 }
 
-export interface ILateralShiftCostParams {
+interface ILateralShiftCostParams {
   readonly grid: IHexGrid;
   readonly from: IHexCoordinate;
   readonly to: IHexCoordinate;

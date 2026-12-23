@@ -71,7 +71,7 @@ export function isDmgModerate(state: IBASquadCombatState): boolean {
  * A single damage point allocated to one trooper, including whether the
  * Tactical Operations crit-slot rule triggered on this hit.
  */
-export interface IBATrooperAllocation {
+interface IBATrooperAllocation {
   readonly trooperIndex: number;
   readonly damage: number;
   readonly criticalHit: boolean;
@@ -80,7 +80,7 @@ export interface IBATrooperAllocation {
 /**
  * Options controlling `allocateSquadDamage` behaviour.
  */
-export interface IAllocateSquadDamageOptions {
+interface IAllocateSquadDamageOptions {
   /**
    * When true, each hit rolls a SECOND confirmation d6 after trooper
    * selection; the hit is `criticalHit: true` when the confirmation matches
@@ -116,7 +116,7 @@ export interface IAllocateSquadDamageOptions {
  * The returned `squad` is the mutated copy — callers MUST replace the
  * session's squad state with this value.
  */
-export interface IAllocateSquadDamageResult {
+interface IAllocateSquadDamageResult {
   /** Updated squad state after all damage has been applied. */
   readonly squad: IBASquadCombatState;
   /** One entry per damage point in `totalDamage`. */
@@ -265,7 +265,7 @@ function selectAliveTrooper(
  * formula multiplies it by the squad's active-trooper count (shootingStrength)
  * to scale with squad health.
  */
-export interface IBASwarmFireWeapon {
+interface IBASwarmFireWeapon {
   /** Catalog weapon id (used only for event attribution; not for math). */
   readonly weaponId: string;
   /** Per-shot damage value. */

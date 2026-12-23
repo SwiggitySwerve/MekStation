@@ -1,7 +1,6 @@
 export {
   applyDamageToLocation,
   applyDamageWithTransfer,
-  applyInternalDamageToLocation,
   applyInternalDamageWithTransfer,
 } from './location';
 export { checkCriticalHitTrigger, getCriticalHitCount } from './critical';
@@ -24,10 +23,7 @@ export {
   getLocationDamageCapacity,
   getLocationHealthPercent,
 } from './utilities';
-export {
-  FATAL_LOCATION_DESTRUCTION,
-  PILOT_DEATH_WOUND_THRESHOLD,
-} from './constants';
+export { PILOT_DEATH_WOUND_THRESHOLD } from './constants';
 export {
   clusterHitStats,
   clusterHitsVariance,
@@ -35,7 +31,6 @@ export {
   expectedClusterHits,
   expectedDamage,
   TWO_D6_PROBABILITY_MASS,
-  type IClusterHitStats,
   type IExpectedDamageOptions,
 } from './expectedDamage';
 export type {
@@ -44,7 +39,6 @@ export type {
   ILocationDamageResult,
   IPilotDamageResultWithState,
   IResolveDamageResult,
-  ITerrainDamageResult,
   IUnitDamageState,
   PilotDamageSource,
   RearArmorLocation,

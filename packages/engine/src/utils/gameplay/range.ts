@@ -265,31 +265,9 @@ export function calculateWeaponRange(
 // Line of Sight (Basic)
 // =============================================================================
 
-/**
- * Check if there's a clear line of sight between two hexes.
- * Currently a simple check - future will include terrain blocking.
- */
-export function hasLineOfSight(
-  _from: IHexCoordinate,
-  _to: IHexCoordinate,
-): boolean {
-  // Basic implementation - always true (no terrain blocking)
-  // In the future, this would check for intervening terrain
-  return true;
-}
-
 // =============================================================================
 // Range Helpers
 // =============================================================================
-
-/**
- * Get the standard range modifier for a distance.
- * Uses standard BattleTech range brackets.
- */
-export function getStandardRangeModifier(distance: number): number {
-  const bracket = getRangeBracket(distance);
-  return getRangeModifier(bracket);
-}
 
 /**
  * Check if two positions are adjacent (distance 1).

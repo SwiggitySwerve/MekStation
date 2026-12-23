@@ -50,6 +50,7 @@ import {
   loadedStatus,
   mmlOutOfIndirectRounds,
 } from '@/utils/gameplay/mmlRounds';
+import { combatComputerCooling } from '@/utils/gameplay/quirkModifiers';
 import { riscPulseShotHeat } from '@/utils/gameplay/riscPulseModule';
 import { hasTwoTurrets } from '@/utils/gameplay/vehicleFiringArc';
 import {
@@ -372,6 +373,10 @@ export function buildLedgerModel(
     (context.unit?.heat ?? 0) +
       standing +
       totals.weaponHeat -
+      combatComputerCooling(
+        context.unit ?? {},
+        context.movementHeat + standing + totals.weaponHeat,
+      ) -
       context.heatDissipation,
   );
 

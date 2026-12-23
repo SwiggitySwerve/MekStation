@@ -40,6 +40,11 @@ export interface IElectronAPI {
   onMenuCommand(callback: (command: PageMenuCommand) => void): void;
   serviceCall(method: string, ...args: unknown[]): Promise<IServiceResult>;
   exportData(browserData: string): Promise<IExportDataResult>;
+  inspectImport(): Promise<IImportInspection>;
+  applyImport(browserData: string): Promise<IImportStartResult>;
+  cancelImport(): Promise<void>;
+  getPendingPageData(): Promise<string | null>;
+  finishPageData(error: string | null): Promise<void>;
   onOpenUnit(callback: (unitId: string) => void): void;
   onOpenSettings(callback: () => void): void;
   removeAllListeners(channel: string): void;
@@ -87,6 +92,32 @@ export type IExportDataResult =
       readonly leftOut: readonly string[];
     }
   | { readonly status: 'cancelled' }
+  | { readonly status: 'failed'; readonly error: string };
+
+export interface IDataCounts {
+  readonly customUnits: number;
+  readonly campaigns: number;
+  readonly pilots: number;
+  readonly forces: number;
+  readonly encounters: number;
+  readonly matches: number;
+}
+
+export type IImportInspection =
+  | {
+      readonly status: 'ready';
+      readonly fileName: string;
+      readonly appVersion: string;
+      readonly exportedAt: string;
+      readonly browserData: string;
+      readonly incoming: IDataCounts;
+      readonly current: IDataCounts;
+    }
+  | { readonly status: 'cancelled' }
+  | { readonly status: 'failed'; readonly error: string };
+
+export type IImportStartResult =
+  | { readonly status: 'restarting' }
   | { readonly status: 'failed'; readonly error: string };
 
 export interface IWindowBounds {

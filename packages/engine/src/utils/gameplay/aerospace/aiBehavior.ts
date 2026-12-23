@@ -15,14 +15,14 @@ import { type IAerospaceCombatState } from './state';
 // Inputs
 // ============================================================================
 
-export interface IGroundTargetRef {
+interface IGroundTargetRef {
   readonly unitId: string;
   readonly bv: number;
   /** True when the unit is still a valid target (not destroyed / off-map). */
   readonly alive: boolean;
 }
 
-export interface IAerospaceBotTurn {
+interface IAerospaceBotTurn {
   readonly state: IAerospaceCombatState;
   /** Ground target pool this turn. */
   readonly groundTargets: readonly IGroundTargetRef[];
@@ -38,7 +38,7 @@ export interface IAerospaceBotTurn {
 // Decisions
 // ============================================================================
 
-export interface IAerospaceBotDecision {
+interface IAerospaceBotDecision {
   /** True when the bot should withdraw / fly off-map this turn. */
   readonly shouldWithdraw: boolean;
   /** Why the bot chose (or didn't choose) to withdraw. */
@@ -141,14 +141,4 @@ export function decideAerospaceBotTurn(
     firingPlan,
     predictedHeat,
   };
-}
-
-/**
- * Suggested piloting skill the bot should use for the control-roll TN display.
- * Just a pass-through here — kept as a separate export so callers can swap in
- * scenario-specific skill adjustments later.
- */
-export function aerospaceBotPilotSkill(defaultSkill: number): number {
-  // Reserved for future adjustments (fatigue, heat, etc.).
-  return defaultSkill;
 }

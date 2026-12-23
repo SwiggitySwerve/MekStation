@@ -18,12 +18,16 @@ interface ICombatEventContext {
   readonly turn: number;
 }
 
-export interface ICreateDamageAppliedEventInput
+interface ICreateDamageAppliedEventInput
   extends
     ICombatEventContext,
     Pick<
       IDamageAppliedPayload,
-      'aerospaceState' | 'aerospaceEvents' | 'sourceUnitId' | 'phaseDamage'
+      | 'aerospaceState'
+      | 'aerospaceEvents'
+      | 'sourceUnitId'
+      | 'phaseDamage'
+      | 'cowlDamage'
     > {
   readonly unitId: string;
   readonly location: string;
@@ -89,6 +93,7 @@ export function createDamageAppliedEvent(
 ): IGameEvent {
   const {
     armorRemaining,
+    cowlDamage,
     aerospaceState,
     aerospaceEvents,
     criticals,
@@ -112,6 +117,7 @@ export function createDamageAppliedEvent(
     location,
     damage,
     ...(phaseDamage !== undefined ? { phaseDamage } : {}),
+    ...(cowlDamage !== undefined ? { cowlDamage } : {}),
     armorRemaining,
     structureRemaining,
     locationDestroyed,
@@ -132,7 +138,7 @@ export function createDamageAppliedEvent(
   };
 }
 
-export interface ICreateLocationDestroyedEventInput extends ICombatEventContext {
+interface ICreateLocationDestroyedEventInput extends ICombatEventContext {
   readonly unitId: string;
   readonly location: string;
   readonly cascadedTo?: string;
@@ -213,7 +219,7 @@ export function createLocationDestroyedEvent(
   };
 }
 
-export interface ICreateTransferDamageEventInput extends ICombatEventContext {
+interface ICreateTransferDamageEventInput extends ICombatEventContext {
   readonly unitId: string;
   readonly fromLocation: string;
   readonly toLocation: string;
@@ -290,7 +296,7 @@ export function createTransferDamageEvent(
   };
 }
 
-export interface ICreateComponentDestroyedEventInput extends ICombatEventContext {
+interface ICreateComponentDestroyedEventInput extends ICombatEventContext {
   readonly unitId: string;
   readonly location: string;
   readonly componentType: string;

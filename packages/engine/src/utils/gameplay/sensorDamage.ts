@@ -25,7 +25,7 @@ export interface ISensorFacts {
   readonly sensorHits?: number;
 }
 
-export interface ISensorDamage {
+interface ISensorDamage {
   readonly hits: number;
   /** Added to every weapon attack; Infinity once the unit cannot fire. */
   readonly toHitModifier: number;

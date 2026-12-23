@@ -113,17 +113,6 @@ export function hexDistance(a: IHexCoordinate, b: IHexCoordinate): number {
   return Math.max(dq, dr, ds);
 }
 
-/**
- * Calculate the distance in cube coordinates (equivalent result).
- */
-export function cubeDistance(a: ICubeCoordinate, b: ICubeCoordinate): number {
-  return Math.max(
-    Math.abs(a.x - b.x),
-    Math.abs(a.y - b.y),
-    Math.abs(a.z - b.z),
-  );
-}
-
 // =============================================================================
 // Neighbor Calculation
 // =============================================================================

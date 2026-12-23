@@ -13,6 +13,7 @@ import type { IShareLink } from '@/types/vault';
 
 import { PageLayout, PageLoading, Card, Button } from '@/components/ui';
 import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
+import { DesignHandOverNote } from '@/components/vault/DesignHandOverNote';
 
 // =============================================================================
 // Types
@@ -309,6 +310,7 @@ export default function ShareLinkPage(): React.JSX.Element {
           </div>
 
           <div className="mt-6">
+            <DesignHandOverNote />
             <Button variant="primary" className="w-full" onClick={handleGoHome}>
               Go Home
             </Button>

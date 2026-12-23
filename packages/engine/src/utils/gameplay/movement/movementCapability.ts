@@ -18,7 +18,7 @@ export { calculateRunMP };
  * Calculate TacOps Sprint MP from walking MP.
  * Base Sprint MP = walk MP * 2.
  */
-export function calculateSprintMP(walkMP: number): number {
+function calculateSprintMP(walkMP: number): number {
   return walkMP * 2;
 }
 
@@ -312,7 +312,7 @@ function getRawMaxMP(
 }
 
 /** Walking MP active Triple Strength Myomer adds (BipedMek.java:200). */
-export const TSM_WALK_MP_BONUS = 2;
+const TSM_WALK_MP_BONUS = 2;
 
 /**
  * Walk MP at a heat level, with or without standard Triple Strength Myomer. The

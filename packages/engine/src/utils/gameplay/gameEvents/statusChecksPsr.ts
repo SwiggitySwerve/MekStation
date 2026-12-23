@@ -30,7 +30,7 @@ type PSRTriggeredEventArgs = [
   fixedTargetNumber?: number,
 ];
 
-export type ICreatePSRTriggeredEventInput =
+type ICreatePSRTriggeredEventInput =
   statusCheckCommon.IStatusCheckEventContext &
     IPSRTriggerTarget & {
       readonly reason: string;
@@ -52,23 +52,22 @@ type PSRResolvedEventArgs = [
   reasonCode?: PSRTrigger,
 ];
 
-export type ICreatePSRResolvedEventInput =
-  statusCheckCommon.IStatusCheckEventContext &
-    IPSRResolutionTarget & {
-      readonly roll: number;
-      readonly modifiers: number;
-      readonly passed: boolean;
-      readonly reason: string;
-      readonly reasonCode?: PSRTrigger;
-    } & Pick<
-      IPSRResolvedPayload,
-      | 'edgeReroll'
-      | 'edgeSuperseded'
-      | 'edgeTrigger'
-      | 'edgePointsRemaining'
-      | 'rolls'
-      | 'outOfControl'
-    >;
+type ICreatePSRResolvedEventInput = statusCheckCommon.IStatusCheckEventContext &
+  IPSRResolutionTarget & {
+    readonly roll: number;
+    readonly modifiers: number;
+    readonly passed: boolean;
+    readonly reason: string;
+    readonly reasonCode?: PSRTrigger;
+  } & Pick<
+    IPSRResolvedPayload,
+    | 'edgeReroll'
+    | 'edgeSuperseded'
+    | 'edgeTrigger'
+    | 'edgePointsRemaining'
+    | 'rolls'
+    | 'outOfControl'
+  >;
 
 export function createPSRTriggeredEvent(
   ...args: [ICreatePSRTriggeredEventInput] | PSRTriggeredEventArgs

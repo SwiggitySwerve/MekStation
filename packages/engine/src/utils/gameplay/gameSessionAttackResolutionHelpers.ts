@@ -9,6 +9,7 @@ import {
   GamePhase,
   type IGameEvent,
   IGameSession,
+  type IHexCoordinate,
   IUnitGameState,
 } from '@/types/gameplay';
 
@@ -20,6 +21,7 @@ import {
   type CriticalHitEvent,
 } from './criticalHitResolution';
 import { type IUnitDamageState } from './damage';
+import { cowlArmorAgainst } from './damage/cowl';
 import {
   createComponentDestroyedEvent,
   createCriticalHitEvent,
@@ -265,6 +267,7 @@ const DEFAULT_REAR_ARMOR: Record<
  */
 export function buildDamageStateFromUnit(
   unit: IUnitGameState,
+  attackerPosition?: IHexCoordinate,
 ): IUnitDamageState {
   const armorRecord = unit.armor as CombatLocationValues;
   const structureRecord = unit.structure as CombatLocationValues;
@@ -281,6 +284,7 @@ export function buildDamageStateFromUnit(
     structure: structureRecord,
     destroyedLocations: unit.destroyedLocations as CombatLocation[],
     armorTypeByLocation: unit.armorTypeByLocation,
+    ...cowlArmorAgainst(unit, attackerPosition),
     pilotWounds: unit.pilotWounds,
     pilotToughness: unit.pilotToughness,
     pilotConscious: unit.pilotConscious,

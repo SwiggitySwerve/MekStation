@@ -2,7 +2,11 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import type { TabContentProps } from '../DesktopSettingsDialog.tabs';
-import type { IElectronAPI, IExportDataResult } from '../useElectron';
+import type {
+  IElectronAPI,
+  IExportDataResult,
+  IImportInspection,
+} from '../useElectron';
 
 import { DataTab } from '../DesktopSettingsDialog.tabs';
 
@@ -10,6 +14,10 @@ const mockCapture = jest.fn();
 jest.mock('@/services/persistence/cutover/browser', () => ({
   captureBrowserStores: (...args: unknown[]) => mockCapture(...args),
   serializeBrowserSnapshot: (snapshot: unknown) => JSON.stringify(snapshot),
+  readImportableSnapshot: () => ({
+    localStorage: { entries: [] },
+    databases: [],
+  }),
 }));
 
 function show(result: IExportDataResult) {
@@ -40,13 +48,6 @@ describe('Export Data', () => {
     expect(exportData).toHaveBeenCalledWith('{"units":["atlas"]}');
   });
 
-  it('says that the file cannot be imported yet', () => {
-    show({ status: 'cancelled' });
-    expect(
-      screen.getByText(/MekStation cannot import this file back yet\./),
-    ).toBeInTheDocument();
-  });
-
   it('claims nothing after a cancelled save dialog', async () => {
     show({ status: 'cancelled' });
     expect(
@@ -73,5 +74,64 @@ describe('Export Data', () => {
       'mekstation/pilots could not be read: unsupported Blob',
     );
     expect(exportData).not.toHaveBeenCalled();
+  });
+});
+
+describe('Import Data', () => {
+  const counts = {
+    customUnits: 1,
+    campaigns: 2,
+    pilots: 0,
+    forces: 0,
+    encounters: 0,
+    matches: 0,
+  };
+
+  function open(inspection: IImportInspection) {
+    mockCapture.mockResolvedValue({ ok: true, snapshot: { now: true } });
+    const api = {
+      inspectImport: jest.fn(async () => inspection),
+      applyImport: jest.fn(async () => ({ status: 'restarting' as const })),
+      cancelImport: jest.fn(async () => undefined),
+    };
+    render(<DataTab {...({ api } as unknown as TabContentProps)} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Import Data' }));
+    return api;
+  }
+
+  const ready: IImportInspection = {
+    status: 'ready',
+    fileName: 'mine.zip',
+    appVersion: '1.0.0',
+    exportedAt: '2026-12-23T00:00:00.000Z',
+    browserData: '{}',
+    incoming: counts,
+    current: { ...counts, campaigns: 5 },
+  };
+
+  it('shows both sides and replaces only when told to', async () => {
+    const api = open(ready);
+    expect(
+      await screen.findByRole('row', { name: 'Campaigns 2 5' }),
+    ).toBeInTheDocument();
+    expect(api.applyImport).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Replace Everything' }));
+    expect(api.applyImport).toHaveBeenCalledWith('{"now":true}');
+  });
+
+  it('drops the file when the player cancels', async () => {
+    const api = open(ready);
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect(api.cancelImport).toHaveBeenCalled();
+    expect(api.applyImport).not.toHaveBeenCalled();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  });
+
+  it('shows why a file was refused', async () => {
+    open({ status: 'failed', error: 'The file is damaged.' });
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Nothing was imported. The file is damaged.',
+    );
   });
 });

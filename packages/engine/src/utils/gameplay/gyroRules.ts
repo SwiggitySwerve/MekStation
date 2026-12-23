@@ -2,7 +2,7 @@ import type { IComponentDamageState } from '@/types/gameplay';
 
 export type RepresentedGyroType = string | undefined;
 
-export interface IGyroRuleOptions {
+interface IGyroRuleOptions {
   readonly optionalRules?: readonly string[];
 }
 
@@ -34,7 +34,7 @@ export function isHeavyDutyGyro(gyroType: RepresentedGyroType): boolean {
   return normalized === 'heavyduty' || normalized === 'heavydutygyro';
 }
 
-export function gyroDestroyedHitThreshold(
+function gyroDestroyedHitThreshold(
   gyroType: RepresentedGyroType,
   options: IGyroRuleOptions = {},
 ): number {

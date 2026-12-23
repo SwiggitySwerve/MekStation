@@ -342,7 +342,7 @@ export function getTemperatureHeatModifier(
 /**
  * Options for calculating environmental modifiers.
  */
-export interface IEnvironmentalModifierOptions {
+interface IEnvironmentalModifierOptions {
   /** Whether the weapon is an energy weapon (for blowing sand effects) */
   readonly isEnergyWeapon?: boolean;
   /** Whether the weapon is a missile weapon (for wind effects) */

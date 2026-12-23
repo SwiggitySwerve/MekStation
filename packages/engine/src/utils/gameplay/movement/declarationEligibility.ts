@@ -2,7 +2,7 @@ import type { IMovementInvalidPayload } from '@/types/gameplay';
 
 import { LockState } from '@/types/gameplay';
 
-export interface IMovementDeclarationInvalidState {
+interface IMovementDeclarationInvalidState {
   readonly reason: IMovementInvalidPayload['reason'];
   readonly details: string;
 }

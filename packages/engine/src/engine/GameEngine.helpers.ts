@@ -90,7 +90,7 @@ export function createGridFromTerrainPreset(
   return { config: { radius }, hexes };
 }
 
-export interface IToAIUnitStateOptions {
+interface IToAIUnitStateOptions {
   /**
    * True when the unit stood up (`UnitStood`) earlier in the current turn's
    * Movement phase without yet declaring movement (`hasJustStood`, MegaMek

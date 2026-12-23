@@ -17,7 +17,7 @@ import {
   getJumpElevationDelta,
 } from './calculations';
 
-export interface IJumpRangeHexInput {
+interface IJumpRangeHexInput {
   readonly unit: IUnitGameState;
   readonly grid: IHexGrid;
   readonly origin: IHexCoordinate;

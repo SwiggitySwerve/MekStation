@@ -29,7 +29,7 @@ import { wigeBuildingClimbModeCost } from './wigeClimbModeCost';
 
 type TerrainFeature = ReturnType<typeof terrainFeaturesFromString>[number];
 
-export interface IMovementTerrainSummary {
+interface IMovementTerrainSummary {
   readonly terrainFeatures: readonly TerrainFeature[];
   readonly hasWaterFeature: boolean;
   readonly waterLevel: number;
@@ -37,13 +37,6 @@ export interface IMovementTerrainSummary {
   readonly bridgeLevel: number | null;
   readonly hasSurfaceIce: boolean;
   readonly hasWoodsFeature: boolean;
-}
-
-export interface IMovementElevationStepCost {
-  readonly terrainCost: number;
-  readonly elevationCost: number;
-  readonly elevationDelta: number;
-  readonly blockedReason?: string;
 }
 
 export interface IMutableMovementTerrainSummary {
@@ -270,7 +263,7 @@ function pilotTerrainRelief(
   }
 }
 
-export interface IMovementElevationStepCostInput {
+interface IMovementElevationStepCostInput {
   readonly grid: IHexGrid;
   readonly fromCoord: IHexCoordinate | undefined;
   readonly toCoord: IHexCoordinate;

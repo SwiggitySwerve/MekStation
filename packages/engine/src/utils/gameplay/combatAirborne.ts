@@ -29,7 +29,7 @@ export function isRepresentedAerospaceAirborne(
  * Represented VTOL/WiGE airborne check (`Entity.isAirborneVTOLorWIGE()`).
  * MegaMek 48fcb2f64 `Entity.java:14126-14146`.
  */
-export function isRepresentedAirborneVTOLOrWiGE(
+function isRepresentedAirborneVTOLOrWiGE(
   unit: RepresentedAirborneUnit,
   terrainFeatures: readonly ITerrainFeature[] = [],
 ): boolean | undefined {

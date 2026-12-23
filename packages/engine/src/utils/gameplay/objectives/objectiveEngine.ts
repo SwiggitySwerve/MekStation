@@ -34,7 +34,7 @@ export function gameSideToObjectiveSide(side: GameSide): ObjectiveSide {
  * Maps an `ObjectiveSide` back onto a `GameSide`. Returns `null` for
  * the `neutral` controller (no winning side).
  */
-export function objectiveSideToGameSide(side: ObjectiveSide): GameSide | null {
+function objectiveSideToGameSide(side: ObjectiveSide): GameSide | null {
   if (side === 'player') return GameSide.Player;
   if (side === 'opponent') return GameSide.Opponent;
   return null;
@@ -100,7 +100,7 @@ export function detectObjectiveControl(
  * pass — the updated marker plus what changed, so callers can emit the
  * matching lifecycle events without recomputing the diff.
  */
-export interface IObjectiveControlChange {
+interface IObjectiveControlChange {
   /** Marker after control + hold-progress advancement. */
   readonly marker: IObjectiveMarker;
   /** `controlSide` changed to a non-neutral side this turn. */
@@ -180,7 +180,7 @@ export function advanceObjectiveControl(
  * single-objective model.
  */
 export const ATTACKER_SIDE: ObjectiveSide = 'player';
-export const DEFENDER_SIDE: ObjectiveSide = 'opponent';
+const DEFENDER_SIDE: ObjectiveSide = 'opponent';
 
 /**
  * Counts participating (alive, non-withdrawn) units on a side.

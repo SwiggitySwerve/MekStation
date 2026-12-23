@@ -12,9 +12,7 @@ import {
   FiringArc,
   IHexCoordinate,
   IHexGrid,
-  type IPhysicalDominoStepOutContextPayload,
   type IPhysicalDominoStepOutDecisionPayload,
-  type IPhysicalDominoStepOutOptionPayload,
   IPhysicalDisplacement,
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -56,7 +54,7 @@ export interface IBreakGrappleDisplacementOutcome {
   readonly displacements: readonly IPhysicalDisplacement[];
 }
 
-export interface IDisplacementLegalityOptions {
+interface IDisplacementLegalityOptions {
   readonly excludeUnitId?: string;
   readonly source?: IHexCoordinate;
   readonly maxElevationChange?: number;
@@ -70,18 +68,14 @@ export interface IValidDisplacementSearchOptions {
   readonly sourceContainsGroundedDropShip?: boolean;
 }
 
-export type IDisplacementBlockerStepOutOption =
-  IPhysicalDominoStepOutOptionPayload;
-export type IDisplacementBlockerStepOutContext =
-  IPhysicalDominoStepOutContextPayload;
 export type IDisplacementBlockerStepOutDecision =
   IPhysicalDominoStepOutDecisionPayload;
 
-export interface IDisplacementDominoResolutionOptions {
+interface IDisplacementDominoResolutionOptions {
   readonly blockerStepOutDecision?: IDisplacementBlockerStepOutDecision;
 }
 
-export interface IDisplacementSourceUnit {
+interface IDisplacementSourceUnit {
   readonly id: string;
   readonly unitType?: string;
   readonly isAirborne?: boolean;

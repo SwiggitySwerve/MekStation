@@ -36,6 +36,7 @@ import { appendHeatSourcesAndDissipation } from './gameSessionHeat.sources';
 import { resolveMaxTechHeatCriticalDamage } from './heatCriticalDamage';
 import { hasPilotingAptitude, rollSkillCheck } from './naturalAptitude';
 import { createShutdownPSR } from './pilotingSkillRolls/environmentFactories';
+import { lifeSupportHeat } from './quirkModifiers';
 import {
   canAttemptHeatStartup,
   canRollHeatStartup,
@@ -246,7 +247,10 @@ function appendPilotHeatDamageIfNeeded(
   maxTechHeatScale: boolean,
 ): IGameSession {
   const lifeSupportHits = context.unitState.componentDamage?.lifeSupport ?? 0;
-  const defaultPilotDamage = getPilotHeatDamage(finalHeat, lifeSupportHits);
+  const defaultPilotDamage = getPilotHeatDamage(
+    lifeSupportHeat(context.unitState, finalHeat),
+    lifeSupportHits,
+  );
   const pilotDamage =
     defaultPilotDamage > 0 || !maxTechHeatScale
       ? defaultPilotDamage
