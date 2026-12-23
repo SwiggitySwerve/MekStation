@@ -222,7 +222,7 @@ describe('lobbyStateMachine + spectatorSeats exhaustive BFS model check', () => 
           check: (seats) => {
             const playing = seats.filter(isPlayingSeat);
             const expected =
-              playing.length > 0 &&
+              playing.some((s) => s.kind === 'human') &&
               playing.every(
                 (s) => s.kind === 'ai' || (s.occupant !== null && s.ready),
               );

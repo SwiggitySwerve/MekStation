@@ -1498,7 +1498,11 @@ export class ServerMatchHost {
       );
       if (
         messages.some((message) => message.kind === 'Error') ||
-        !messages.some((message) => message.kind === 'Event')
+        // A seat handed to the computer mid-battle may already be due to act.
+        !messages.some(
+          (message) =>
+            message.kind === 'Event' || message.kind === 'LobbyUpdated',
+        )
       )
         return messages;
       return [...messages, ...(await this.driveOpponent())];

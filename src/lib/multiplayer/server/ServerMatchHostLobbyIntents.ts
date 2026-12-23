@@ -35,7 +35,7 @@ import {
   MATCH_INTENT_KINDS,
   type LobbyIntentKind,
 } from './matchIntentKinds';
-import { sideOfPlayer } from './sideAssignments';
+import { battleSidesOfSeats, sideOfPlayer } from './sideAssignments';
 
 export interface IServerMatchHostLobbyContext extends IServerMatchHostCaptureContext {
   readonly matchId: string;
@@ -108,10 +108,9 @@ const LOBBY_INTENT_HANDLERS: LobbyIntentHandlers = {
     const nextSeats = seats.slice();
     if (!canLaunch(nextSeats)) {
       throw new LobbyStateError(
-        'Cannot launch: not all seats are filled and ready',
+        'Cannot launch: every seat must be filled and ready, with at least one player',
       );
     }
-    logAiSeats(ctx.matchId, nextSeats);
     return { seats: nextSeats, status: 'active', clearRoomCode: true };
   },
   MarkSeatAi: (ctx, seats, _envelope, intent) => {
@@ -397,34 +396,17 @@ function lobbyPlayerIds(seats: readonly IMatchSeat[]): string[] {
 }
 
 function lobbySideAssignments(seats: readonly IMatchSeat[]): ISideAssignment[] {
-  const sideNames = Array.from(new Set(seats.map((seat) => seat.side))).sort(
-    (left, right) => left.localeCompare(right),
-  );
+  const battleSides = battleSidesOfSeats(seats);
   const assignments: ISideAssignment[] = [];
   const assigned = new Set<string>();
 
   for (const seat of seats) {
     const playerId = seat.kind === 'human' ? seat.occupant?.playerId : null;
-    if (!playerId || assigned.has(playerId)) continue;
+    const side = battleSides.get(seat.side);
+    if (!playerId || !side || assigned.has(playerId)) continue;
     assigned.add(playerId);
-    assignments.push({
-      playerId,
-      side:
-        sideNames.indexOf(seat.side) <= 0
-          ? ('player' as const)
-          : ('opponent' as const),
-    });
+    assignments.push({ playerId, side });
   }
 
   return assignments;
-}
-
-function logAiSeats(matchId: string, seats: readonly IMatchSeat[]): void {
-  for (const seat of seats) {
-    if (seat.kind === 'ai') {
-      logger.info(
-        `[ServerMatchHost ${matchId}] AI seat would run BotPlayer here (slotId=${seat.slotId}, profile=${seat.aiProfile ?? 'basic'})`,
-      );
-    }
-  }
 }
