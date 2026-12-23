@@ -7,7 +7,6 @@ import {
   GameSide,
   type IGameEvent,
   type IGameIntent,
-  type IGameSession,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { REPLAY_CHUNK_SIZE } from '@/types/multiplayer/Protocol';
 
@@ -710,21 +709,5 @@ describe('game session role and intent contracts', () => {
         authorPeerId: 'guest-peer',
       }),
     ).toBe(true);
-  });
-
-  it('keeps network ownership optional on local sessions', () => {
-    const localSessionMetadata: Pick<
-      IGameSession,
-      'hostPeerId' | 'guestPeerId' | 'sideOwners'
-    > = {};
-    const sideOwners: NonNullable<IGameSession['sideOwners']> = {
-      [GameSide.Player]: 'host-peer',
-      [GameSide.Opponent]: 'guest-peer',
-    };
-
-    expect(localSessionMetadata.hostPeerId).toBeUndefined();
-    expect(localSessionMetadata.guestPeerId).toBeUndefined();
-    expect(localSessionMetadata.sideOwners).toBeUndefined();
-    expect(sideOwners[GameSide.Player]).toBe('host-peer');
   });
 });

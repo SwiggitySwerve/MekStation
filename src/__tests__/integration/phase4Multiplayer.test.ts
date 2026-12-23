@@ -281,11 +281,9 @@ describe('Phase 4 capstone — multiplayer end-to-end', () => {
     // We assert at minimum the host's intent dispatcher accepted the
     // intent and broadcast events (or an Error envelope without
     // crashing).
-    const advance = await host.handleIntent(
+    await host.handleIntent(
       envelope('match-capstone-1', HOST_PID, { kind: 'AdvancePhase' }),
     );
-    // Host should not crash while advancing through the setup phase.
-    expect(advance.length).toBeGreaterThanOrEqual(0);
 
     // -- Stage 3: Drop opponent + reconnect with lastSeq ---------------------
     expect((await store.getMatchMeta('match-capstone-1')).status).toBe(

@@ -37,7 +37,6 @@ const corpusSuites = [
   'src/services/units/__tests__/realCatalog.battlemechs.3.test.ts',
   'src/services/units/__tests__/realCatalog.families.test.ts',
   'src/utils/construction/__tests__/bvAdapter.catalog.test.ts',
-  'src/types/contracts/__tests__/unit.tonnage.contract.test.ts',
   'src/types/contracts/__tests__/unit.contract.test.ts',
   'src/lib/campaign/wizard/__tests__/representativeUnits.dataTest.test.ts',
   'src/services/units/handlers/__tests__/AerospaceSourceValidity.test.ts',
