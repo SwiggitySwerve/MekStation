@@ -43,6 +43,7 @@ import {
   combineAttackModifiers,
 } from '@/utils/gameplay/toHit/stateHydration';
 import { c3TargetingForAttack } from '@/utils/gameplay/weaponAttackRange';
+import { weaponTypeText } from '@/utils/gameplay/weaponTypeText';
 
 import { viewerKnownCombatState } from './fogVisibility';
 
@@ -278,8 +279,9 @@ export function forecastOptionsForAttackPlan({
       };
     },
     semiGuidedTagContext: (weapon) => ({
-      isSemiGuided:
-        isSemiGuidedLRM(weapon.weaponId) || isSemiGuidedLRM(weapon.weaponName),
+      isSemiGuided: isSemiGuidedLRM(
+        weaponTypeText(weapon.weaponId, weapon.weaponName),
+      ),
       targetTagDesignated: targetUnit.tagDesignated,
       targetEcmProtected,
       isIndirectFire,

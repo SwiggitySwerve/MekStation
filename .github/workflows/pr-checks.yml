@@ -5,7 +5,7 @@ on:
     branches:
       - main
     # Drafts run the cheap checks only (Detect Changes, Static Checks and the
-    # unit shards); E2E, Simulation/Linux Pack, Web Build and win/mac Build
+    # package tests); E2E, Simulation/Linux Pack, Web Build and win/mac Build
     # Test wait until the PR is ready. A draft's last job is named "Draft
     # checks (...)", never "Lint and Test", so the required check stays
     # "Expected" and a partial run can never count as it. Marking the PR ready
@@ -44,12 +44,11 @@ env:
 jobs:
   # ---------------------------------------------------------------
   # detect-changes gates the jobs that a PR may not need at all
-  # (scripts/ci/ci-changes.mjs). Static Checks, the unit shards and E2E always
-  # start at once and run the same script themselves (about 2 s) to gate their
-  # steps: waiting for this job put about 30 s on every PR's longest path.
+  # (scripts/ci/ci-changes.mjs). Static Checks and E2E run the same script
+  # themselves (about 2 s) to gate their steps.
   # Docs/openspec-only PRs no-op the build, browser, and code-only checks;
-  # lint, format, unit shards (some read openspec/docs files), and desktop
-  # tests always run. `pr-desktop` limits the win/mac packaging legs to PRs
+  # lint, format, the web package's tests (some read openspec/docs files) and
+  # desktop tests always run. `pr-desktop` limits the win/mac packaging legs to PRs
   # that change desktop packaging inputs, and is 'false' outside pull
   # requests: Desktop Packs (desktop-packs.yml) packs win/mac there, outside
   # this workflow's concurrency group. Linux packs on every code change.
@@ -71,11 +70,17 @@ jobs:
       code: ${{ steps.filter.outputs.code }}
       pr-desktop: ${{ github.event_name == 'pull_request' && steps.filter.outputs.desktop || 'false' }}
       ready: ${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}
-      # Tests are off during the repository split (owner, 2026-12-23: "skip
-      # tests altogether for now"). Only a manual run runs them. To turn them
-      # on again, make this 'true' and drop the same condition in
-      # static-checks.mjs and the triggers cut from camp01-live-adversarial.yml.
-      tests: ${{ github.event_name == 'workflow_dispatch' }}
+      # Whether this run runs tests at all: TESTS_ON in ci-changes.mjs, which
+      # docs/ci/tests.md says how to turn on. A manual run always does.
+      tests: ${{ steps.filter.outputs.tests }}
+      engine: ${{ steps.filter.outputs.engine }}
+      play: ${{ steps.filter.outputs.play }}
+      server: ${{ steps.filter.outputs.server }}
+      web: ${{ steps.filter.outputs.web }}
+      suites: ${{ steps.filter.outputs.suites }}
+      corpus: ${{ steps.filter.outputs.corpus }}
+      combat: ${{ steps.filter.outputs.combat }}
+      miniatures: ${{ steps.filter.outputs.miniatures }}
       packaging: ${{ steps.filter.outputs.packaging }}
       compilers: ${{ steps.filter.outputs.compilers }}
     steps:
@@ -231,7 +236,9 @@ jobs:
           node-version: '22'
           fetch-assets: 'true'
 
+      # The two simulation steps and the coverage floors test the engine alone.
       - name: Run CI-sized perf-sensitive simulation tests
+        if: needs.detect-changes.outputs.engine == 'true'
         run: >-
           npx jest --selectProjects unit --ci --runInBand --runTestsByPath
           packages/engine/src/simulation/__tests__/integration.test.ts
@@ -286,7 +293,7 @@ jobs:
       # coverage, not time (JEST_EXCLUDE_PERF_SENSITIVE). The floors step
       # below prints its log and fails when it failed.
       - name: Generate combat/simulation coverage summary
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && needs.detect-changes.outputs.engine == 'true' }}
         run: >-
           node scripts/ci/background-step.mjs start combat-coverage --
           "npx jest --selectProjects unit --ci --coverage
@@ -316,7 +323,7 @@ jobs:
         run: npm run build
 
       - name: Enforce combat/simulation coverage floors
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && needs.detect-changes.outputs.engine == 'true' }}
         timeout-minutes: 5
         run: |
           node scripts/ci/background-step.mjs wait combat-coverage
@@ -525,41 +532,39 @@ jobs:
         timeout-minutes: 10
         run: node scripts/qc/tsrs-side-check.mjs
 
-  # Eight shards. jest.config.js uses every vCPU in CI (Lane B), and
-  # JEST_SPLIT_CORPUS moves the whole-catalog suites to the `corpus` project
-  # (config/jest/corpus-suites.js). Some shards carry one more suite:
-  #   - shards 1 and 2 each run half of the corpus project after the unit
-  #     shard, when a changed file is in its import closure or is
-  #     catalog/converter data (always on main and daily);
-  #   - shard 3 runs the Validate Combat Suite when combat inputs changed;
-  #   - shard 8 fetches the miniature model pack and runs the pr part of the
-  #     model tests when the miniatures gate is on.
-  # The shard planner gives each shard less Jest work for that extra work
-  # (SHARD_PRELOAD_MS['unit/8'] in config/jest/shard-planner.js).
+  # One job per package (config/jest/test-packages.js), and a change runs the
+  # packages it can break: its own and those that may import it
+  # (testPackagesFor in scripts/ci/ci-changes.mjs). Every test file is in
+  # exactly one of them; `npm run test:engine` runs the same files locally.
+  # The shard counts follow the recorded durations
+  # (config/jest/test-durations.json): about 5 minutes of tests a shard when no
+  # saved result holds. The four jobs share one list of steps.
+  # Every timeout here is a safety stop, not a target: a run that finds no saved
+  # result (new Jest config, the daily run) must be able to finish.
   # The Jest transform cache is restored from main's newest snapshot: its
   # entries are keyed by file content and transformer config, so a stale
   # entry can never stand in for changed source. The Actions key names only
   # what changes a transform (the lockfile's swc and jest.config.js) plus the
   # UTC day: main pushes and the daily run save one snapshot per shard per
   # day, not one per commit (per-commit keys were 3 GB of the 10 GB cache).
-  unit-test-shards:
-    name: Unit Tests (${{ matrix.shard }}/8)
+  engine-tests:
+    name: Engine Tests (${{ matrix.shard }}/2)
     needs: detect-changes
-    if: needs.detect-changes.outputs.tests == 'true'
+    if: needs.detect-changes.outputs.engine == 'true' && needs.detect-changes.outputs.tests == 'true'
     runs-on: ubuntu-latest
-    # A safety stop, not a target: a run that finds no saved result (new Jest
-    # config, the daily run) must be able to finish.
     timeout-minutes: 20
+    env:
+      TEST_PACKAGE: engine
+      SHARDS: 2
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
-
-    steps:
+        shard: [1, 2]
+    steps: &package-test-steps
       - name: Checkout code
         uses: actions/checkout@v6
         with:
-          # HEAD^1 is the base that change detection compares with.
+          # HEAD^1 is the base that the deferred groups compare with.
           fetch-depth: 2
 
       - name: Setup Node + caches + install deps
@@ -567,37 +572,31 @@ jobs:
         with:
           node-version: '22'
           build-caches: 'false'
-          # The Validate Combat Suite (shard 3) reads the record-sheet assets.
-          fetch-assets: ${{ matrix.shard == 3 && 'true' || 'false' }}
-
-      - name: Detect changes
-        id: changes
-        run: node scripts/ci/ci-changes.mjs --no-annotations
+          # The record-sheet tests, all in the web package, read the assets.
+          fetch-assets: ${{ env.TEST_PACKAGE == 'web' && 'true' || 'false' }}
 
       - name: Pick the Jest transform cache day
         id: jest-transform-day
         run: echo "day=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
 
-      # Newest snapshot of this shard, else of any shard (they share the
-      # transformed src).
+      # The newest snapshot of this shard, else of any test job (they share the
+      # transformed source).
       - name: Restore Jest transform cache
         id: jest-transform
         uses: actions/cache/restore@v5
         with:
           path: .jest-cache
-          key: ${{ runner.os }}-jest-transform-${{ hashFiles('package-lock.json', 'jest.config.js') }}-unit-${{ matrix.shard }}-${{ steps.jest-transform-day.outputs.day }}
+          key: ${{ runner.os }}-jest-transform-${{ hashFiles('package-lock.json', 'jest.config.js') }}-${{ env.TEST_PACKAGE }}-${{ matrix.shard }}-${{ steps.jest-transform-day.outputs.day }}
           restore-keys: |
-            ${{ runner.os }}-jest-transform-${{ hashFiles('package-lock.json', 'jest.config.js') }}-unit-${{ matrix.shard }}-
-            ${{ runner.os }}-jest-transform-${{ hashFiles('package-lock.json', 'jest.config.js') }}-unit-
+            ${{ runner.os }}-jest-transform-${{ hashFiles('package-lock.json', 'jest.config.js') }}-${{ env.TEST_PACKAGE }}-${{ matrix.shard }}-
+            ${{ runner.os }}-jest-transform-${{ hashFiles('package-lock.json', 'jest.config.js') }}-
 
-      # 4 workers on the runner's 4 vCPUs: Lane B measured 10-20% faster unit
-      # shards than Jest's default 3 (JOBS.md 0a); corpus keeps 3.
-      # Lane B's per-file result cache (scripts/jest/cached-tests.js): on a
-      # pull request a test file whose inputs (import closure, snapshot, data
-      # it reads, env, config) match an earlier pass is skipped, and 3
-      # sampled skips are re-run to prove the cache honest. Any doubt runs the
-      # file. Main pushes do the same; the daily run and manual runs execute
-      # every file and record the passes.
+      # The per-file result cache (scripts/jest/cached-tests.js): on a pull
+      # request a test file whose inputs (import closure, snapshot, data it
+      # reads, env, config) match an earlier pass is skipped, and 3 sampled
+      # skips are re-run to prove the cache honest. Any doubt runs the file.
+      # Main pushes do the same; the daily run and manual runs execute every
+      # file and record the passes.
       # Main's newest seed, then (on a PR) the PR's own earlier passes on
       # top. Entries are files named by their key, so the two merge. The
       # `main`/`pr` prefixes keep a PR's own entry from shadowing a newer
@@ -606,18 +605,18 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: .jest-result-cache
-          key: ${{ runner.os }}-jest-results-unit-${{ matrix.shard }}-main-${{ github.run_id }}
+          key: ${{ runner.os }}-jest-results-${{ env.TEST_PACKAGE }}-${{ matrix.shard }}-main-${{ github.run_id }}
           restore-keys: |
-            ${{ runner.os }}-jest-results-unit-${{ matrix.shard }}-main-
+            ${{ runner.os }}-jest-results-${{ env.TEST_PACKAGE }}-${{ matrix.shard }}-main-
 
       - name: Restore this PR's Jest results
         if: ${{ github.event_name == 'pull_request' }}
         uses: actions/cache/restore@v5
         with:
           path: .jest-result-cache
-          key: ${{ runner.os }}-jest-results-unit-${{ matrix.shard }}-pr-${{ github.run_id }}
+          key: ${{ runner.os }}-jest-results-${{ env.TEST_PACKAGE }}-${{ matrix.shard }}-pr-${{ github.run_id }}
           restore-keys: |
-            ${{ runner.os }}-jest-results-unit-${{ matrix.shard }}-pr-
+            ${{ runner.os }}-jest-results-${{ env.TEST_PACKAGE }}-${{ matrix.shard }}-pr-
 
       # During the engine rework (config/jest/deferred-tests.js). Main pushes
       # and the daily run skip this step, so they run every group.
@@ -625,12 +624,14 @@ jobs:
         if: ${{ github.event_name == 'pull_request' }}
         run: node config/jest/deferred-tests.js >> "$GITHUB_ENV"
 
-      - name: Run unit test shard
+      # 4 workers on the runner's 4 vCPUs measured 10-20% faster than Jest's
+      # default 3.
+      - name: Run package tests
         run: >-
           node scripts/jest/cached-tests.js --project unit
-          --shard ${{ matrix.shard }}/8 --verify-hits 3
+          --shard ${{ matrix.shard }}/${{ env.SHARDS }} --verify-hits 3
           ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--uncached' || '' }}
-          --report jest-results-unit-${{ matrix.shard }}.json
+          --report jest-results-unit.json
           -- --ci --cacheDirectory=.jest-cache --maxWorkers=4
         env:
           JEST_EXCLUDE_PERF_SENSITIVE: 'true'
@@ -645,86 +646,169 @@ jobs:
         uses: actions/cache/save@v5
         with:
           path: .jest-result-cache
-          key: ${{ runner.os }}-jest-results-unit-${{ matrix.shard }}-${{ github.event_name == 'pull_request' && 'pr' || 'main' }}-${{ github.run_id }}
+          key: ${{ runner.os }}-jest-results-${{ env.TEST_PACKAGE }}-${{ matrix.shard }}-${{ github.event_name == 'pull_request' && 'pr' || 'main' }}-${{ github.run_id }}
 
       - name: Save Jest transform cache
         if: ${{ !cancelled() && github.event_name != 'pull_request' && steps.jest-transform.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@v5
         with:
           path: .jest-cache
-          key: ${{ runner.os }}-jest-transform-${{ hashFiles('package-lock.json', 'jest.config.js') }}-unit-${{ matrix.shard }}-${{ steps.jest-transform-day.outputs.day }}
+          key: ${{ steps.jest-transform.outputs.cache-primary-key }}
 
-      # Corpus half (shards 1 and 2): the whole-catalog suites replay the
-      # committed catalog, with their own result store. The keys match the
-      # former corpus-tests shards, but the new path changes the cache
-      # version, so the first main run after this change seeds it again.
+      - name: Upload actual Jest timing and cache observations
+        if: ${{ always() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ci-budget-jest-${{ env.TEST_PACKAGE }}-${{ matrix.shard }}
+          path: jest-results-*.json
+          if-no-files-found: warn
+          retention-days: 7
+
+  play-tests:
+    name: Play Tests (${{ matrix.shard }}/1)
+    needs: detect-changes
+    if: needs.detect-changes.outputs.play == 'true' && needs.detect-changes.outputs.tests == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TEST_PACKAGE: play
+      SHARDS: 1
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1]
+    steps: *package-test-steps
+
+  server-tests:
+    name: Server Tests (${{ matrix.shard }}/2)
+    needs: detect-changes
+    if: needs.detect-changes.outputs.server == 'true' && needs.detect-changes.outputs.tests == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TEST_PACKAGE: server
+      SHARDS: 2
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps: *package-test-steps
+
+  web-tests:
+    name: Web Tests (${{ matrix.shard }}/4)
+    needs: detect-changes
+    if: needs.detect-changes.outputs.web == 'true' && needs.detect-changes.outputs.tests == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TEST_PACKAGE: web
+      SHARDS: 4
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps: *package-test-steps
+
+  # The suites that replay the whole catalog, check the combat rules against
+  # their specs, or read miniature model bytes. They have their own job, not a
+  # package's, because each has its own trigger: a change in its import
+  # closure or in the data it reads (CLOSURE_GATES in ci-changes.mjs).
+  catalog-and-model-tests:
+    name: Catalog, Combat and Model Tests
+    needs: detect-changes
+    if: needs.detect-changes.outputs.suites == 'true' && needs.detect-changes.outputs.tests == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      - name: Setup Node + caches + install deps
+        uses: ./.github/actions/setup-node-and-install
+        with:
+          node-version: '22'
+          build-caches: 'false'
+          fetch-assets: 'true'
+
+      - name: Restore Jest transform cache
+        uses: actions/cache/restore@v5
+        with:
+          path: .jest-cache
+          key: ${{ runner.os }}-jest-transform-${{ hashFiles('package-lock.json', 'jest.config.js') }}-suites
+          restore-keys: |
+            ${{ runner.os }}-jest-transform-${{ hashFiles('package-lock.json', 'jest.config.js') }}-
+
+      # The whole-catalog suites (config/jest/corpus-suites.js), with the same
+      # per-file result cache as the package tests.
       - name: Restore corpus Jest result seed from main
-        if: ${{ !cancelled() && matrix.shard <= 2 && steps.changes.outputs.corpus == 'true' }}
+        if: ${{ needs.detect-changes.outputs.corpus == 'true' }}
         uses: actions/cache/restore@v5
         with:
           path: .jest-result-cache-corpus
-          key: ${{ runner.os }}-jest-results-corpus-${{ matrix.shard }}-main-${{ github.run_id }}
+          key: ${{ runner.os }}-jest-results-corpus-main-${{ github.run_id }}
           restore-keys: |
-            ${{ runner.os }}-jest-results-corpus-${{ matrix.shard }}-main-
+            ${{ runner.os }}-jest-results-corpus-main-
 
       - name: Restore this PR's corpus Jest results
-        if: ${{ !cancelled() && matrix.shard <= 2 && steps.changes.outputs.corpus == 'true' && github.event_name == 'pull_request' }}
+        if: ${{ needs.detect-changes.outputs.corpus == 'true' && github.event_name == 'pull_request' }}
         uses: actions/cache/restore@v5
         with:
           path: .jest-result-cache-corpus
-          key: ${{ runner.os }}-jest-results-corpus-${{ matrix.shard }}-pr-${{ github.run_id }}
+          key: ${{ runner.os }}-jest-results-corpus-pr-${{ github.run_id }}
           restore-keys: |
-            ${{ runner.os }}-jest-results-corpus-${{ matrix.shard }}-pr-
+            ${{ runner.os }}-jest-results-corpus-pr-
 
-      - name: Run corpus test shard
-        if: ${{ !cancelled() && matrix.shard <= 2 && steps.changes.outputs.corpus == 'true' }}
+      - name: Run corpus tests
+        if: ${{ needs.detect-changes.outputs.corpus == 'true' }}
         run: >-
           node scripts/jest/cached-tests.js --project corpus
-          --shard ${{ matrix.shard }}/2 --verify-hits 1
+          --verify-hits 1
           --cache-dir .jest-result-cache-corpus
           ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--uncached' || '' }}
-          --report jest-results-corpus-${{ matrix.shard }}.json
-          -- --ci
+          --report jest-results-corpus.json
+          -- --ci --cacheDirectory=.jest-cache
         env:
           JEST_SPLIT_CORPUS: 'true'
 
       - name: Save corpus Jest result cache
-        if: ${{ always() && matrix.shard <= 2 && steps.changes.outputs.corpus == 'true' }}
+        if: ${{ always() && needs.detect-changes.outputs.corpus == 'true' }}
         uses: actions/cache/save@v5
         with:
           path: .jest-result-cache-corpus
-          key: ${{ runner.os }}-jest-results-corpus-${{ matrix.shard }}-${{ github.event_name == 'pull_request' && 'pr' || 'main' }}-${{ github.run_id }}
+          key: ${{ runner.os }}-jest-results-corpus-${{ github.event_name == 'pull_request' && 'pr' || 'main' }}-${{ github.run_id }}
 
-      # Shard 3: combat catalog/test/spec consistency
-      # (scripts/validate-combat-suite.mjs) when combat inputs changed.
+      # Combat catalog, test and spec consistency
+      # (scripts/validate-combat-suite.mjs).
       - name: Install pinned OpenSpec CLI
-        if: ${{ !cancelled() && matrix.shard == 3 && steps.changes.outputs.combat == 'true' }}
+        if: ${{ !cancelled() && needs.detect-changes.outputs.combat == 'true' }}
         uses: ./.github/actions/setup-openspec-cli
 
       - name: Validate Combat Suite
-        if: ${{ !cancelled() && matrix.shard == 3 && steps.changes.outputs.combat == 'true' }}
+        if: ${{ !cancelled() && needs.detect-changes.outputs.combat == 'true' }}
         run: npm run validate:combat
 
-      # Shard 8: the Jest files that read miniature model bytes. Git holds
-      # only the two pack manifests, so the unit step above runs without the
-      # model files and skips those tests. Here the pack is downloaded from
-      # the release pinned in config/miniature-packs.json (every file checked
-      # against the manifests) and the tests run with the pack required:
+      # The Jest files that read miniature model bytes. Git holds only the two
+      # pack manifests, so the package tests run without the model files and
+      # skip those tests. Here the pack is downloaded from the release pinned
+      # in config/miniature-packs.json (every file checked against the
+      # manifests) and the tests run with the pack required:
       # scripts/ci/miniature-model-tests.mjs fails if a file did not run or a
       # test was skipped. It runs the pr part only: the gallery tests under
       # scripts/miniatures rebuild model bodies for hours, so Nightly
       # Validation runs them (gallery-model-tests). No Actions cache: the pack
-      # is 1.7 GB and the cache holds 10 GB for the whole repository.
+      # is 1.7 GB and the cache holds 10 GB for the whole repository. Last, so
+      # nothing before it sees the pack.
       - name: Fetch the miniature model pack
-        if: ${{ !cancelled() && matrix.shard == 8 && steps.changes.outputs.miniatures == 'true' }}
+        if: ${{ !cancelled() && needs.detect-changes.outputs.miniatures == 'true' }}
         run: npm run miniatures:fetch
 
       - name: Miniature model tests
-        if: ${{ !cancelled() && matrix.shard == 8 && steps.changes.outputs.miniatures == 'true' }}
+        if: ${{ !cancelled() && needs.detect-changes.outputs.miniatures == 'true' }}
         run: >-
           node scripts/ci/miniature-model-tests.mjs --part pr
           -- --ci --cacheDirectory=.jest-cache --maxWorkers=4
-        # The same env as "Run unit test shard": these are unit files run a
+        # The same env as "Run package tests": these are unit files run a
         # second time with the model pack present.
         env:
           JEST_EXCLUDE_PERF_SENSITIVE: 'true'
@@ -734,9 +818,9 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@v7
         with:
-          name: ci-budget-jest-${{ matrix.shard }}
+          name: ci-budget-jest-suites
           path: jest-results-*.json
-          if-no-files-found: warn
+          if-no-files-found: ignore
           retention-days: 7
 
   # ---------------------------------------------------------------
@@ -953,7 +1037,11 @@ jobs:
       [
         detect-changes,
         static-checks,
-        unit-test-shards,
+        engine-tests,
+        play-tests,
+        server-tests,
+        web-tests,
+        catalog-and-model-tests,
         simulation-checks,
         web-build,
         build-test,
@@ -981,7 +1069,7 @@ jobs:
           NEEDS_JSON: ${{ toJSON(needs) }}
           # Job id -> the detect-changes gates its `if:` requires; any one
           # 'false' allows a skip.
-          GATES_JSON: '{"simulation-checks":["code","ready","tests"],"unit-test-shards":["tests"],"e2e":["ready","tests"],"web-build":["pr-desktop","ready"],"build-test":["pr-desktop","ready"],"build-test-mac-retry":["pr-desktop","ready"]}'
+          GATES_JSON: '{"simulation-checks":["code","ready","tests"],"engine-tests":["engine","tests"],"play-tests":["play","tests"],"server-tests":["server","tests"],"web-tests":["web","tests"],"catalog-and-model-tests":["suites","tests"],"e2e":["ready","tests"],"web-build":["pr-desktop","ready"],"build-test":["pr-desktop","ready"],"build-test-mac-retry":["pr-desktop","ready"]}'
           # Retry job id -> the job it retries. The pair passes when the job
           # succeeds and its retry skips, or when the job was cancelled and
           # the retry succeeds; nothing else.

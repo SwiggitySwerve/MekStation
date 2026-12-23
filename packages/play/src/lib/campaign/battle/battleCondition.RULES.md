@@ -1,0 +1,27 @@
+# Damage between battles
+
+@spec openspec/specs/campaign-unit-combat-state/spec.md
+
+A campaign unit fights with the damage it has. Two functions own that, and no launch or settlement works it out for itself:
+
+- [battleCondition](battleCondition.ts) turns the campaign record into the unit that starts a battle. The result is stored in the battle's opening (`campaignCondition`), so a replay needs no campaign.
+- [applyUnitDelta](../processors/postBattleProcessor.helpers.ts) turns a finished battle into the campaign record. It takes off only what this battle cost, measured from the recorded opening. An unhurt unit keeps its earlier damage, and a repair made while the battle ran is kept.
+
+## What is carried
+
+- Armor, structure and ammunition for each location and bin, lost locations, critical hits on systems and mounted items, and pilot wounds.
+- Heat only in Solo, where the campaign clock cools machines. Elsewhere machines start cool.
+- A unit without a record starts whole.
+- A record older than `IDestroyedComponent.hits` names a damaged part without its slot. Its repair ticket stays, but no battle can place that damage.
+- Vehicle motive and crew hits, and aerospace internal critical hits, are not recorded.
+- Opponents are made for one mission and have no record.
+
+## Battles from before this was recorded
+
+An opening without `campaignCondition` keeps its meaning: the unit started whole. Its loss is measured from the construction maxima, so a battle that was still waiting when the app was updated adds its damage to the record.
+
+## Waiting results
+
+A finished battle waits in a queue until its review, the day advance or the next launch applies it. An encounter launch and its forecast [apply the queue](../../../../../../src/stores/campaign/settleQueuedBattles.ts) first; otherwise the unit would start from before that battle. The campaign host's browser [records a finished co-op mission](../../../../../../src/stores/campaign/coopMissionOutcomes.ts), because only that browser holds and saves the campaign.
+
+Fast-forward applies results at the day advance. A unit it sends into two battles on one day starts the second in the condition of that morning; both losses still reach the record.

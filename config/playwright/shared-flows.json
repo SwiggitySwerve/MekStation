@@ -454,7 +454,11 @@
     {
       "id": "multiplayer-session",
       "owner": "C4",
-      "paths": ["server.js", "src/lib/multiplayer/server/**"],
+      "paths": [
+        "server.js",
+        "src/lib/server/**",
+        "src/lib/multiplayer/server/**"
+      ],
       "specs": [
         "e2e/authority-privacy-three-context.spec.ts",
         "e2e/campaign-journal-two-process-convergence.spec.ts",
@@ -528,6 +532,7 @@
       "paths": [
         "src/lib/multiplayer/**",
         "server.js",
+        "src/lib/server/**",
         "src/pages/api/multiplayer/**",
         "src/pages/api/matches/**",
         "src/lib/p2p/**",

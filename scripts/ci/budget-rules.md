@@ -24,8 +24,9 @@ tree, a missing/unknown census, an unsupported workflow shape, a
 representative profile missing or reclassified, a manifest/lockfile disagreement and malformed PR labels.
 
 A job's `timeout-minutes` is `ceil(2 * median / 60)` of its recorded samples, and
-at least its minimum in `budget-config.mjs` (`timeoutMinutes`). `unit-test-shards`
-has a minimum of 20 on every event: a pull request usually skips tests whose
+at least its minimum in `budget-config.mjs` (`timeoutMinutes`). The five test
+jobs have a minimum of 20 on every event, and carry the samples of the unit shards
+they replaced until they have run: a pull request usually skips tests whose
 saved result still holds, so the median is far below a run that finds none, and
 that run must finish instead of being cut off.
 

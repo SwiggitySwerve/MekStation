@@ -61,12 +61,6 @@ export interface IPostBattleApplied {
 }
 
 export interface IPlanBattleOutcomeInput {
-  /**
-   * A verified deployment supplies the opening wounds of every participating
-   * roster pilot. Only manifest-attributed player units earn campaign credit.
-   * Legacy outcomes without this map keep their original pilot lookup.
-   */
-  readonly openingWounds?: ReadonlyMap<string, number>;
   readonly campaign: ICampaignWithBattleState;
   readonly outcome: ICombatOutcome;
   /** The campaign's roster entries, which the pilot patches are computed from. */
@@ -130,7 +124,6 @@ const NO_EFFECTS: IBattleOutcomeEffects = {
 export function planBattleOutcome({
   campaign,
   outcome,
-  openingWounds,
   roster,
   pilots,
   nowIso,
@@ -175,7 +168,6 @@ export function planBattleOutcome({
   } = applyOutcomeDeltas({
     campaign,
     outcome,
-    openingWounds,
     plan,
     wonByPlayer,
     unitStates,

@@ -304,6 +304,8 @@ export interface IWeaponStatus {
   readonly vehicleMountLocation?: VehicleLocation | VTOLLocation;
   /** True when the weapon is mounted in the vehicle primary turret. */
   readonly vehicleIsTurretMounted?: boolean;
+  /** The guns a machine gun array fires together. */
+  readonly linkedGunIds?: readonly string[];
   /** Is weapon destroyed? */
   readonly destroyed: boolean;
   /** Was weapon fired this turn? */

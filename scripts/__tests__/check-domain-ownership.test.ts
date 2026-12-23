@@ -1183,7 +1183,7 @@ describe('battle-facade-no-engine-leak', () => {
       'scripts/_probe/globals.ts':
         "interface Window {\n  probeSession?: import('@/engine/InteractiveSession').InteractiveSession;\n}\n",
       'node_modules/@types/probe/index.d.ts':
-        "declare var probeEngine: import('../../../src/engine/InteractiveSession').InteractiveSession;\n",
+        "declare var probeEngine: import('../../../packages/engine/src/engine/InteractiveSession').InteractiveSession;\n",
     };
     it.each([
       [

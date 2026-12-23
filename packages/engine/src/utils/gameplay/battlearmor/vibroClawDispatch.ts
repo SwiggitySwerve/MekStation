@@ -27,7 +27,11 @@ import { CombatLocation, FiringArc } from '@/types/gameplay';
 import { resolveDamage } from '../damage';
 import { createDamageAppliedEvent } from '../gameEvents';
 import { createVibroClawAttackResolvedEvent } from '../gameEvents/battleArmorVibroClaw';
-import { buildDamageStateFromUnit } from '../gameSessionAttackResolutionHelpers';
+import {
+  appendUnitDestroyedEvent,
+  buildDamageStateFromUnit,
+  emitCriticalEvents,
+} from '../gameSessionAttackResolutionHelpers';
 import { appendEvent } from '../gameSessionCore';
 import { hexDistance } from '../hexMath';
 import { determineHitLocation } from '../hitLocation';
@@ -144,7 +148,7 @@ export function dispatchVibroClawAttack(
       hitLocation as CombatLocation,
       clusterDamage,
       input.d6Roller,
-      // Only the damage is recorded below, so no critical may be rolled for.
+      // No rolled critical is recorded below, so none may be rolled for.
       { rollCriticalHits: false },
     );
 
@@ -164,6 +168,23 @@ export function dispatchVibroClawAttack(
           locationDestroyed: locationDamage.destroyed,
         }),
       );
+    }
+
+    // Engine slots that went with a side torso, and the loss they add up to.
+    session = emitCriticalEvents(
+      session,
+      damageResult.criticalEvents ?? [],
+      turn,
+      input.targetUnitId,
+      { phase },
+    );
+    if (damageResult.result.unitDestroyed) {
+      session = appendUnitDestroyedEvent(session, {
+        turn,
+        phase,
+        unitId: input.targetUnitId,
+        cause: damageResult.result.destructionCause ?? 'damage',
+      });
     }
   }
 

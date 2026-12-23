@@ -70,8 +70,7 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
       session,
       unitId,
       unit,
-      weapons,
-      gunnery,
+      ...maps,
       botPlayer,
       grid: gridWithUnitOccupants(
         grid,

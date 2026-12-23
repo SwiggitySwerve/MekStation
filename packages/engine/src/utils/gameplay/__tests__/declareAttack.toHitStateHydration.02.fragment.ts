@@ -166,7 +166,6 @@ describe('declareAttack to-hit state hydration', () => {
             ...session.currentState.units.target,
             abilities: ['dodge-maneuver'],
             isDodging: true,
-            unitQuirks: ['distracting'],
           },
         },
       },
@@ -182,7 +181,7 @@ describe('declareAttack to-hit state hydration', () => {
     );
 
     const payload = latestAttackDeclaredPayload(result);
-    expect(payload.toHitNumber).toBe(3);
+    expect(payload.toHitNumber).toBe(2);
     expect(payload.modifiers).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -203,11 +202,6 @@ describe('declareAttack to-hit state hydration', () => {
         expect.objectContaining({
           name: 'Accurate Weapon',
           value: -1,
-          source: 'quirk',
-        }),
-        expect.objectContaining({
-          name: 'Distracting',
-          value: 1,
           source: 'quirk',
         }),
       ]),

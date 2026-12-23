@@ -1,4 +1,3 @@
-import type { UnitDestroyedCause } from '@/types/gameplay/UnitDestroyedCause';
 import type {
   CriticalHitEvent,
   CriticalSlotManifest,
@@ -29,12 +28,6 @@ export interface IRunnerMaxTechHeatCriticalDamageResult {
   readonly manifest: CriticalSlotManifest;
   readonly resolution?: IMaxTechHeatCriticalDamageResult;
   readonly criticalEvents?: readonly CriticalHitEvent[];
-}
-
-function mapCriticalDestructionCause(cause: string): UnitDestroyedCause {
-  return cause === 'damage'
-    ? 'engine_destroyed'
-    : (cause as UnitDestroyedCause);
 }
 
 function applyCriticalEventsToRunnerUnit(
@@ -191,7 +184,7 @@ function emitRunnerHeatCriticalEvents(options: {
         turn,
         phase: GamePhase.Heat,
         unitId,
-        cause: mapCriticalDestructionCause(event.payload.cause),
+        cause: event.payload.cause,
         actorId: unitId,
       });
     }

@@ -42,7 +42,7 @@ export function applyEngineHit(
       type: 'unit_destroyed',
       payload: {
         unitId,
-        cause: 'damage',
+        cause: 'engine_destroyed',
       },
     });
   }

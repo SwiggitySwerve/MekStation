@@ -32,7 +32,7 @@ describe('HomePage onboarding entry', () => {
         if (url === '/api/catalog?countOnly=true') {
           return { json: async () => ({ success: true, count: 3025 }) };
         }
-        if (url === '/api/equipment/catalog') {
+        if (url === '/api/equipment/catalog?countOnly=true') {
           return { json: async () => ({ count: 812 }) };
         }
         throw new Error(`Unexpected fetch ${url}`);

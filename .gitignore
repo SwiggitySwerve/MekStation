@@ -200,7 +200,6 @@ validation-output/
 *-validation-report.json
 *-equipment-report.json
 eslint-output.json
-dependency-analysis.json
 
 # Pip distribution comparison output (development research)
 pip-comparison-output/
@@ -286,7 +285,6 @@ output/
 .omo/
 release-upload*/
 .review/
-/file-analysis-report.txt
 *.tmp.[0-9]*
 
 # Verified Electron native bindings, keyed by source and toolchain

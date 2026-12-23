@@ -9,7 +9,9 @@
 
 - The roster entry holds campaign kills and missions. Each resolved participating pilot can gain a campaign tally, including a roster-only pilot. Award checks read these tallies.
 - A vault pilot can receive one career record per match. Career statistics derive from that pilot's battle records across campaigns. A campaign casualty affects campaign availability. The career record reports survival and keeps the vault's independent status.
-- The assigned pilot reference determines credit. Session unit IDs identify the after-action report rows for kill attribution. A solo opening also supplies starting wounds so carrying an earlier injury into a new battle cannot award it twice.
+- The assigned pilot reference determines credit. Session unit IDs identify the after-action report rows for kill attribution. The recorded opening also supplies starting wounds, so carrying an earlier injury into a new battle cannot award it twice.
+
+Unit damage follows [the rules for damage between battles](../battle/battleCondition.RULES.md).
 
 ## Browser and day processing
 

@@ -123,6 +123,47 @@ const once = <T>(make: () => T): (() => T) => {
   let value: T | undefined;
   return () => (value ??= make());
 };
+const parseSchema1 = once(() => z.literal('PATCHWORK'));
+const parseSchema2 = once(() => z.literal('BAR'));
+const parseSchema3 = once(() =>
+  z.object({ HEAD: z.enum(['INNER_SPHERE', 'CLAN']) }),
+);
+const parseSchema4 = once(() =>
+  z.object({ CENTER_TORSO: z.enum(['INNER_SPHERE', 'CLAN']) }),
+);
+const parseSchema5 = once(() =>
+  z.object({ LEFT_TORSO: z.enum(['INNER_SPHERE', 'CLAN']) }),
+);
+const parseSchema6 = once(() =>
+  z.object({ RIGHT_TORSO: z.enum(['INNER_SPHERE', 'CLAN']) }),
+);
+const parseSchema7 = once(() =>
+  z.object({ LEFT_ARM: z.enum(['INNER_SPHERE', 'CLAN']) }),
+);
+const parseSchema8 = once(() =>
+  z.object({ RIGHT_ARM: z.enum(['INNER_SPHERE', 'CLAN']) }),
+);
+const parseSchema9 = once(() =>
+  z.object({ LEFT_LEG: z.enum(['INNER_SPHERE', 'CLAN']) }),
+);
+const parseSchema10 = once(() =>
+  z.object({ RIGHT_LEG: z.enum(['INNER_SPHERE', 'CLAN']) }),
+);
+const parseSchema11 = once(() =>
+  z.object({ FRONT_LEFT_LEG: z.enum(['INNER_SPHERE', 'CLAN']) }),
+);
+const parseSchema12 = once(() =>
+  z.object({ FRONT_RIGHT_LEG: z.enum(['INNER_SPHERE', 'CLAN']) }),
+);
+const parseSchema13 = once(() =>
+  z.object({ REAR_LEFT_LEG: z.enum(['INNER_SPHERE', 'CLAN']) }),
+);
+const parseSchema14 = once(() =>
+  z.object({ REAR_RIGHT_LEG: z.enum(['INNER_SPHERE', 'CLAN']) }),
+);
+const parseSchema15 = once(() =>
+  z.object({ CENTER_LEG: z.enum(['INNER_SPHERE', 'CLAN']) }),
+);
 const unionBranches1 = once(() => [
   z.number().int().gte(0),
   z
@@ -137,7 +178,7 @@ const schemaClauses1 = once((): [z.ZodType, string][] => [
         type: z
           .any()
           .refine(
-            (value) => !safeParseIssues(z.literal('PATCHWORK'), value).success,
+            (value) => !safeParseIssues(parseSchema1(), value).success,
             'Invalid input: Should NOT be valid against schema',
           )
           .optional(),
@@ -155,7 +196,7 @@ const schemaClauses1 = once((): [z.ZodType, string][] => [
         type: z
           .any()
           .refine(
-            (value) => !safeParseIssues(z.literal('BAR'), value).success,
+            (value) => !safeParseIssues(parseSchema2(), value).success,
             'Invalid input: Should NOT be valid against schema',
           )
           .optional(),
@@ -189,11 +230,7 @@ const schemaClauses1 = once((): [z.ZodType, string][] => [
         techBaseByLocation: z
           .any()
           .refine(
-            (value) =>
-              !safeParseIssues(
-                z.object({ HEAD: z.enum(['INNER_SPHERE', 'CLAN']) }),
-                value,
-              ).success,
+            (value) => !safeParseIssues(parseSchema3(), value).success,
             'Invalid input: Should NOT be valid against schema',
           )
           .optional(),
@@ -208,11 +245,7 @@ const schemaClauses1 = once((): [z.ZodType, string][] => [
         techBaseByLocation: z
           .any()
           .refine(
-            (value) =>
-              !safeParseIssues(
-                z.object({ CENTER_TORSO: z.enum(['INNER_SPHERE', 'CLAN']) }),
-                value,
-              ).success,
+            (value) => !safeParseIssues(parseSchema4(), value).success,
             'Invalid input: Should NOT be valid against schema',
           )
           .optional(),
@@ -229,11 +262,7 @@ const schemaClauses1 = once((): [z.ZodType, string][] => [
         techBaseByLocation: z
           .any()
           .refine(
-            (value) =>
-              !safeParseIssues(
-                z.object({ LEFT_TORSO: z.enum(['INNER_SPHERE', 'CLAN']) }),
-                value,
-              ).success,
+            (value) => !safeParseIssues(parseSchema5(), value).success,
             'Invalid input: Should NOT be valid against schema',
           )
           .optional(),
@@ -248,11 +277,7 @@ const schemaClauses1 = once((): [z.ZodType, string][] => [
         techBaseByLocation: z
           .any()
           .refine(
-            (value) =>
-              !safeParseIssues(
-                z.object({ RIGHT_TORSO: z.enum(['INNER_SPHERE', 'CLAN']) }),
-                value,
-              ).success,
+            (value) => !safeParseIssues(parseSchema6(), value).success,
             'Invalid input: Should NOT be valid against schema',
           )
           .optional(),
@@ -267,11 +292,7 @@ const schemaClauses1 = once((): [z.ZodType, string][] => [
         techBaseByLocation: z
           .any()
           .refine(
-            (value) =>
-              !safeParseIssues(
-                z.object({ LEFT_ARM: z.enum(['INNER_SPHERE', 'CLAN']) }),
-                value,
-              ).success,
+            (value) => !safeParseIssues(parseSchema7(), value).success,
             'Invalid input: Should NOT be valid against schema',
           )
           .optional(),
@@ -286,11 +307,7 @@ const schemaClauses1 = once((): [z.ZodType, string][] => [
         techBaseByLocation: z
           .any()
           .refine(
-            (value) =>
-              !safeParseIssues(
-                z.object({ RIGHT_ARM: z.enum(['INNER_SPHERE', 'CLAN']) }),
-                value,
-              ).success,
+            (value) => !safeParseIssues(parseSchema8(), value).success,
             'Invalid input: Should NOT be valid against schema',
           )
           .optional(),
@@ -305,11 +322,7 @@ const schemaClauses1 = once((): [z.ZodType, string][] => [
         techBaseByLocation: z
           .any()
           .refine(
-            (value) =>
-              !safeParseIssues(
-                z.object({ LEFT_LEG: z.enum(['INNER_SPHERE', 'CLAN']) }),
-                value,
-              ).success,
+            (value) => !safeParseIssues(parseSchema9(), value).success,
             'Invalid input: Should NOT be valid against schema',
           )
           .optional(),
@@ -324,11 +337,7 @@ const schemaClauses1 = once((): [z.ZodType, string][] => [
         techBaseByLocation: z
           .any()
           .refine(
-            (value) =>
-              !safeParseIssues(
-                z.object({ RIGHT_LEG: z.enum(['INNER_SPHERE', 'CLAN']) }),
-                value,
-              ).success,
+            (value) => !safeParseIssues(parseSchema10(), value).success,
             'Invalid input: Should NOT be valid against schema',
           )
           .optional(),
@@ -343,11 +352,7 @@ const schemaClauses1 = once((): [z.ZodType, string][] => [
         techBaseByLocation: z
           .any()
           .refine(
-            (value) =>
-              !safeParseIssues(
-                z.object({ FRONT_LEFT_LEG: z.enum(['INNER_SPHERE', 'CLAN']) }),
-                value,
-              ).success,
+            (value) => !safeParseIssues(parseSchema11(), value).success,
             'Invalid input: Should NOT be valid against schema',
           )
           .optional(),
@@ -364,11 +369,7 @@ const schemaClauses1 = once((): [z.ZodType, string][] => [
         techBaseByLocation: z
           .any()
           .refine(
-            (value) =>
-              !safeParseIssues(
-                z.object({ FRONT_RIGHT_LEG: z.enum(['INNER_SPHERE', 'CLAN']) }),
-                value,
-              ).success,
+            (value) => !safeParseIssues(parseSchema12(), value).success,
             'Invalid input: Should NOT be valid against schema',
           )
           .optional(),
@@ -385,11 +386,7 @@ const schemaClauses1 = once((): [z.ZodType, string][] => [
         techBaseByLocation: z
           .any()
           .refine(
-            (value) =>
-              !safeParseIssues(
-                z.object({ REAR_LEFT_LEG: z.enum(['INNER_SPHERE', 'CLAN']) }),
-                value,
-              ).success,
+            (value) => !safeParseIssues(parseSchema13(), value).success,
             'Invalid input: Should NOT be valid against schema',
           )
           .optional(),
@@ -406,11 +403,7 @@ const schemaClauses1 = once((): [z.ZodType, string][] => [
         techBaseByLocation: z
           .any()
           .refine(
-            (value) =>
-              !safeParseIssues(
-                z.object({ REAR_RIGHT_LEG: z.enum(['INNER_SPHERE', 'CLAN']) }),
-                value,
-              ).success,
+            (value) => !safeParseIssues(parseSchema14(), value).success,
             'Invalid input: Should NOT be valid against schema',
           )
           .optional(),
@@ -427,11 +420,7 @@ const schemaClauses1 = once((): [z.ZodType, string][] => [
         techBaseByLocation: z
           .any()
           .refine(
-            (value) =>
-              !safeParseIssues(
-                z.object({ CENTER_LEG: z.enum(['INNER_SPHERE', 'CLAN']) }),
-                value,
-              ).success,
+            (value) => !safeParseIssues(parseSchema15(), value).success,
             'Invalid input: Should NOT be valid against schema',
           )
           .optional(),

@@ -13,7 +13,6 @@ import {
   STALE_REF_REMEDY,
 } from './budget-approval.mjs';
 import { reconcileBudgetStatuses } from './budget-reconcile.mjs';
-import { READY_IF } from './budget-workflow.mjs';
 import { BUDGET_RAISE_LABEL } from './garden-approval.mjs';
 import {
   approvedRaise,
@@ -397,7 +396,7 @@ test('reconciliation never upgrades a draft-scope run to success', async () => {
   );
 });
 
-test('E2E is the PR Checks job gated on `ready` alone, so its skip marks a draft-scope run', () => {
+test('E2E is the PR Checks job held only by a draft or the test switch, so its skip marks a partial run', () => {
   const { jobs } = parse(
     readFileSync('.github/workflows/pr-checks.yml', 'utf8'),
   );
@@ -408,7 +407,10 @@ test('E2E is the PR Checks job gated on `ready` alone, so its skip marks a draft
     e2e.map(([id]) => id),
     ['e2e'],
   );
-  assert.equal(jobs.e2e.if, READY_IF);
+  assert.equal(
+    jobs.e2e.if,
+    "needs.detect-changes.outputs.ready == 'true' && needs.detect-changes.outputs.tests == 'true'",
+  );
   assert.equal(
     jobs['detect-changes'].outputs.ready,
     "${{ github.event_name != 'pull_request' || !github.event.pull_request.draft }}",

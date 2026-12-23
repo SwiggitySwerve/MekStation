@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 import {
   GATES,
+  TESTS_ON,
   PACKAGING_SERVER_INPUTS,
   decide,
   dataSpecsForDiff,
@@ -16,6 +17,7 @@ import {
   opensE2eCheckout,
   packagingServerInputsDrift,
   referencedFiles,
+  testsRun,
 } from './ci-changes.mjs';
 import { importClosure } from './import-closure.cjs';
 import { modelTestFiles, selectModelFiles } from './miniature-model-tests.mjs';
@@ -217,6 +219,49 @@ test('dependency, compiler, test-config and CI changes turn every gate on', () =
       file,
     );
   }
+});
+
+test('a change runs the tests of its package and of those that may import it', () => {
+  const all = ['engine', 'play', 'server', 'web'];
+  for (const [file, expected] of [
+    ['packages/engine/src/utils/uuid.ts', all],
+    [
+      'packages/play/src/lib/campaign/battleUnitManifest.ts',
+      ['play', 'server', 'web'],
+    ],
+    ['packages/server/src/services/persistence/SQLiteService.ts', ['server']],
+    ['src/pages/api/units/index.ts', ['server']],
+    ['src/pages/settings.tsx', ['web']],
+    ['src/components/Nav.tsx', ['web']],
+    // A test file is read by its own package only.
+    ['packages/engine/src/engine/__tests__/x.test.ts', ['engine']],
+    ['src/__tests__/api/vault/x.test.ts', ['server']],
+    ['scripts/__tests__/x.test.ts', ['web']],
+    // Outside the packages: what no lower package reads is web, the rest all.
+    ['docs/README.md', ['web']],
+    ['openspec/specs/x/spec.md', ['web']],
+    ['e2e/customizer.spec.ts', ['web']],
+    ['e2e/helpers/matchLogSeeding.ts', all],
+    ['docs/data/examples/x.json', all],
+    ['public/data/units/battlemechs/x.json', all],
+    ['config/jest/perf-sensitive.js', all],
+    ['scripts/lib/statistics.mjs', all],
+    ['some-new-folder/x.ts', all],
+  ]) {
+    const { gates } = decide(root, [file]);
+    assert.deepEqual(
+      all.filter((name) => gates[name]),
+      expected,
+      file,
+    );
+  }
+});
+
+test('one switch turns tests on, a manual run always has them, and failing open does not', () => {
+  assert.equal(testsRun({ GITHUB_EVENT_NAME: 'workflow_dispatch' }), true);
+  for (const event of ['pull_request', 'push', 'schedule', undefined])
+    assert.equal(testsRun({ GITHUB_EVENT_NAME: event }), TESTS_ON, event);
+  assert.ok(!GATES.includes('tests'));
 });
 
 test('documentation and OpenSpec changes skip every code gate', () => {

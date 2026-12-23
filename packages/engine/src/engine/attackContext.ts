@@ -53,6 +53,7 @@ export interface IPrepareAttackContextInput {
   readonly attackingUnitIds?: ReadonlySet<string>;
   readonly losContext?: import('@/utils/gameplay/lineOfSight.occupied').IOccupiedLineOfSightContext;
   readonly weaponIds: readonly string[];
+  readonly weaponNames?: readonly string[];
   readonly targetId: string;
   readonly gameState: IGameState;
   readonly grid: IHexGrid;
@@ -132,6 +133,7 @@ export function prepareAttackContext(
     attackingUnitIds,
     losContext,
     weaponIds,
+    weaponNames,
     targetId,
     gameState,
     grid,
@@ -145,12 +147,13 @@ export function prepareAttackContext(
   }
   const targetHex = targetUnit.position;
 
-  for (const weaponId of weaponIds) {
+  for (const [index, weaponId] of weaponIds.entries()) {
     const result = computeIndirectFireContext({
       attackerId,
       attackingUnitIds,
       losContext,
       weaponId,
+      weaponName: weaponNames?.[index],
       targetHex,
       gameState,
       grid,

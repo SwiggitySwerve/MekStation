@@ -156,7 +156,7 @@ test('committed generated entries conform to schemas and preserve every baseline
     ['miscellaneous', 'misc-equipment', 'MiscEquipmentContract'],
   ]) {
     const schema = require(
-      `../../src/types/contracts/generated/${stem}.zod.ts`,
+      `../../packages/engine/src/types/contracts/generated/${stem}.zod.ts`,
     )[contract];
     for (const entry of read(root + kind + '/java-registry.json').items) {
       schema.parse(entry);

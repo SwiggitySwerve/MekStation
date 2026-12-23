@@ -23,6 +23,8 @@ A second battle with no additional damage creates no duplicate work, in Solo or 
 
 The [Solo workshop](../recovery/RULES.md) uses the same ticket completion and stock rules. A generated component ticket identifies a single destroyed slot. Manual tickets without a slot replace one matching component. Reconciliation and completion use the same matcher. The [shift processor](../processors/repairProgressProcessor.ts) absorbs only subtraction noise at a shift boundary. For example, two armor jobs of 14 and 26 points plus one replacement finish in eight hours. One additional point needs another shift.
 
+Rebuilding a location restores `combatReady` only when that location is the center torso. Any other repair leaves the flag as it was, so an arm cannot bring back a unit with a destroyed engine.
+
 ## Lifecycle and pruning
 
 Active work is queued, in-progress or parts-needed. Completed and cancelled tickets are terminal. Terminal work is excluded from active bay rows, counts, totals and warnings immediately.

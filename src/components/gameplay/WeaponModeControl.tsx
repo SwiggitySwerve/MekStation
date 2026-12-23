@@ -27,7 +27,7 @@ export function WeaponModeControl({
   mode,
   onModeChange,
 }: WeaponModeControlProps): React.ReactElement {
-  const indirectEligible = isIndirectFireCapable(weaponId);
+  const indirectEligible = isIndirectFireCapable(weaponId, weaponName);
 
   return (
     <div

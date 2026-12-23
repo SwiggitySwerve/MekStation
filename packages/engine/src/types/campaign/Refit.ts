@@ -16,6 +16,7 @@
  */
 
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
+import type { ICriticalSlotEntry } from '@/utils/gameplay/criticalHitResolution/types';
 
 import type { IUnitMaxState } from './UnitCombatState';
 
@@ -76,10 +77,25 @@ export interface ISavedRefitDesign {
   readonly variant: string;
 }
 
+/** One critical slot of a design and the part that fills it. */
+export type RefitDesignPart = Pick<
+  ICriticalSlotEntry,
+  'slotIndex' | 'componentType' | 'componentName' | 'weaponId' | 'ammoBinId'
+> & {
+  readonly location: string;
+  /** Set when the design before the refit had another part or none here. */
+  readonly added?: true;
+};
+
 /** The complete unit a refit produces: weapons, armor placement and all. */
 export interface IRefitTargetDesign extends ISavedRefitDesign {
   /** Full-health points of the design, for repairs after the refit. */
   readonly limits: IUnitMaxState;
+  /**
+   * What fills each critical slot, so the refit can tell which damaged parts
+   * it removed. Orders from before this was recorded keep all damaged parts.
+   */
+  readonly parts?: readonly RefitDesignPart[];
 }
 
 // =============================================================================

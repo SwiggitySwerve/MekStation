@@ -1,6 +1,6 @@
 /**
  * Jest test files that JEST_EXCLUDE_PERF_SENSITIVE=true removes from the
- * `unit` project (see jest.config.js). PR unit shards, the Simulation Checks
+ * `unit` project (see jest.config.js). PR package tests, the Simulation Checks
  * coverage step and the Nightly coverage job set that variable; the files run
  * for real in the perf lanes (Simulation Checks, Nightly full-statistical-proofs,
  * `npm run test:perf-sensitive`). `qc:agent-invariants` reads the same patterns
