@@ -62,6 +62,10 @@ import {
   type IWithdrawalDeclaredPayload,
 } from '@/types/gameplay';
 import { plural } from '@/utils/formatting/plural';
+import {
+  isMountOrder,
+  mountOrderText,
+} from '@/utils/gameplay/directionalTorsoMounts';
 
 import { humanLocation } from './damageFeedback';
 import { rollComparison } from './rollReadout';
@@ -167,9 +171,11 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.EquipmentSwitched]: condition<IEquipmentSwitchedPayload>(
     'Equipment order',
     (p, name) =>
-      p.weaponId
-        ? `${name(p.unitId)} ${p.on ? 'charges a PPC capacitor' : 'lets a PPC capacitor charge go'}`
-        : `${name(p.unitId)} switches its Blue Shield ${p.on ? 'on' : 'off'} from next turn`,
+      p.weaponId && isMountOrder(p.weaponId)
+        ? `${name(p.unitId)} ${mountOrderText(p.weaponId, p.on)}`
+        : p.weaponId
+          ? `${name(p.unitId)} ${p.on ? 'charges a PPC capacitor' : 'lets a PPC capacitor charge go'}`
+          : `${name(p.unitId)} switches its Blue Shield ${p.on ? 'on' : 'off'} from next turn`,
   ),
   [GameEventType.BlueShieldChecked]: condition<IBlueShieldCheckedPayload>(
     'Blue Shield',

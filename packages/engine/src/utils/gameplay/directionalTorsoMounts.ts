@@ -1,0 +1,171 @@
+/**
+ * Directional Torso Mounts: which of a 'Mech's weapons can be turned, and the
+ * orders that turn them. A mount holds every such weapon of one location, so
+ * they turn together; a two-way mount faces front or rear, a four-legged
+ * 'Mech's 360 mount any hexside (DirectionalTorsoMountRules.java:118-195,
+ * TurretFacing.java:76-78,141-145). MegaMek 48fcb2f64.
+ *
+ * Not built: the roll of 9+ on a hit that locks the mount
+ * (DirectionalTorsoMountRules.java:64-107).
+ */
+import type { IEquipmentOrder, IUnitGameState } from '@/types/gameplay';
+
+/** The `weaponId` of a mount order: `mount:<location>[:<facing>]`. */
+const ORDER_PREFIX = 'mount:';
+
+const LOCATION_CODE: Readonly<Record<string, readonly string[]>> = {
+  head: ['H', 'HD', 'HEAD'],
+  center_torso: ['CT'],
+  left_torso: ['LT'],
+  right_torso: ['RT'],
+};
+
+const LOCATION_LABEL: Readonly<Record<string, string>> = {
+  head: 'Head',
+  center_torso: 'Center Torso',
+  left_torso: 'Left Torso',
+  right_torso: 'Right Torso',
+  left_arm: 'Left Arm',
+  right_arm: 'Right Arm',
+};
+
+const FACING_LABEL = [
+  'Front',
+  'Front Right',
+  'Rear Right',
+  'Rear',
+  'Rear Left',
+  'Front Left',
+] as const;
+
+type Carrier = Pick<
+  IUnitGameState,
+  | 'criticalSlotManifest'
+  | 'unitQuirks'
+  | 'weaponQuirks'
+  | 'isQuad'
+  | 'mountFacings'
+>;
+
+interface IDirectionalWeapon {
+  readonly weaponId: string;
+  readonly location: string;
+  /** Turns to any hexside, not only front and rear. */
+  readonly allRound: boolean;
+}
+
+/**
+ * The locations a chassis quirk makes mounts of. A bare quirk is the older
+ * two-way form and covers all three torsos (Entity.java:17222-17229).
+ */
+function chassisMounts(unit: Carrier, quirk: string): readonly string[] {
+  const value = (unit.unitQuirks ?? []).find(
+    (entry) => entry === quirk || entry.startsWith(`${quirk}:`),
+  );
+  if (value === undefined) return [];
+  const listed =
+    value === 'directional_torso_mount'
+      ? 'LT RT CT'
+      : value.slice(quirk.length + 1);
+  const codes = listed.toUpperCase().split(/[ ,]+/);
+  return Object.keys(LOCATION_CODE).filter((location) =>
+    LOCATION_CODE[location].some((code) => codes.includes(code)),
+  );
+}
+
+/**
+ * The weapons in a directional mount (Mounted.java:1752-1801). A weapon split
+ * over two locations and a Heavy Gauss Rifle never are (WeaponQuirks.java:252).
+ */
+export function directionalWeapons(
+  unit: Carrier,
+): readonly IDirectionalWeapon[] {
+  const carried = new Map<string, { name: string; locations: Set<string> }>();
+  for (const [location, slots] of Object.entries(
+    unit.criticalSlotManifest ?? {},
+  )) {
+    for (const slot of slots) {
+      if (slot.componentType !== 'weapon' || !slot.weaponId) continue;
+      const weapon = carried.get(slot.weaponId) ?? {
+        name: slot.componentName,
+        locations: new Set<string>(),
+      };
+      weapon.locations.add(location);
+      carried.set(slot.weaponId, weapon);
+    }
+  }
+  const twoWay = chassisMounts(unit, 'directional_torso_mount');
+  const allRound = unit.isQuad
+    ? chassisMounts(unit, 'directional_torso_mount_360')
+    : [];
+  return Array.from(carried).flatMap(([weaponId, { name, locations }]) => {
+    if (locations.size !== 1 || /heavy\s*gauss/i.test(name)) return [];
+    const [location] = Array.from(locations);
+    const quirks = unit.weaponQuirks?.[weaponId] ?? [];
+    const all =
+      allRound.includes(location) ||
+      (unit.isQuad === true && quirks.includes('direct_torso_mount_quad'));
+    return all ||
+      twoWay.includes(location) ||
+      quirks.includes('direct_torso_mount')
+      ? [{ weaponId, location, allRound: all }]
+      : [];
+  });
+}
+
+export function isMountOrder(weaponId: string): boolean {
+  return weaponId.startsWith(ORDER_PREFIX);
+}
+
+/**
+ * Every turn the unit's mounts may be given. `declared` holds the weapons that
+ * already have a target this turn; their mount stays as it is.
+ */
+export function mountOrders(
+  unit: Carrier,
+  declared: readonly string[],
+): readonly IEquipmentOrder[] {
+  const weapons = directionalWeapons(unit);
+  const locations = Array.from(new Set(weapons.map((w) => w.location)));
+  return locations.flatMap((location): IEquipmentOrder[] => {
+    const mount = weapons.filter((w) => w.location === location);
+    if (mount.some((w) => declared.includes(w.weaponId))) return [];
+    const present = unit.mountFacings?.[mount[0].weaponId] ?? 0;
+    const allRound = mount.some((w) => w.allRound);
+    const facings = (allRound ? [0, 1, 2, 3, 4, 5] : [0, 3]).filter(
+      (facing) => facing !== present,
+    );
+    return facings.map((facing) => ({
+      weaponId: `${ORDER_PREFIX}${location}${allRound ? `:${facing}` : ''}`,
+      on: facing !== 0,
+      label: `Turn Mount ${FACING_LABEL[facing]} (${LOCATION_LABEL[location] ?? location})`,
+      detail:
+        'Every weapon in this directional mount fires that way until turned again.',
+    }));
+  });
+}
+
+/** Each weapon's facing after a mount order, as the order's event records it. */
+export function mountFacingsAfter(
+  unit: Carrier,
+  order: string,
+  on: boolean,
+): Readonly<Record<string, number>> {
+  const [location, chosen] = order.slice(ORDER_PREFIX.length).split(':');
+  const facings: Record<string, number> = { ...unit.mountFacings };
+  for (const weapon of directionalWeapons(unit)) {
+    if (weapon.location !== location) continue;
+    const facing = chosen === undefined ? (on ? 3 : 0) : Number(chosen);
+    // A two-way weapon sharing a 360 mount takes only front and rear.
+    if (!weapon.allRound && facing !== 0 && facing !== 3) continue;
+    facings[weapon.weaponId] = facing;
+  }
+  return facings;
+}
+
+/** What an order reads as in the event log. */
+export function mountOrderText(order: string, on: boolean): string {
+  const [location, chosen] = order.slice(ORDER_PREFIX.length).split(':');
+  const facing = FACING_LABEL[Number(chosen ?? (on ? 3 : 0))] ?? 'Front';
+  return `turns its ${(LOCATION_LABEL[location] ?? location).toLowerCase()} mount to the ${facing.toLowerCase()}`;
+}

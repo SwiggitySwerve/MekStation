@@ -119,6 +119,7 @@ export function projectAIUnit(
     ...(unit.secondaryFacing !== undefined && (supportsTorsoTwist || vehicle)
       ? { secondaryFacing: unit.secondaryFacing }
       : {}),
+    ...(unit.mountFacings ? { mountFacings: unit.mountFacings } : {}),
     ...(frontTurretFacingOf(unit) !== undefined
       ? {
           frontTurretFacing: frontTurretFacingOf(unit),

@@ -378,6 +378,11 @@ export interface IUnitGameState {
    */
   readonly secondaryFacing?: Facing;
   /**
+   * Hexsides each weapon in a directional torso mount is turned from the
+   * front, by weapon id. It stays until the mount is turned again.
+   */
+  readonly mountFacings?: Readonly<Record<string, number>>;
+  /**
    * Hexsides clockwise from the hull to a dual-turret vehicle's front turret.
    * It keeps this bearing until turned again (Tank.java:583-585).
    */

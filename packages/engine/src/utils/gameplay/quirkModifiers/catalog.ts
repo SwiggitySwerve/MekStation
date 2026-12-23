@@ -95,8 +95,6 @@ const WITHOUT_EFFECT: readonly (readonly [
   category?: IQuirkCatalogEntry['category'],
 ])[] = [
   ['compact_mech', "Compact 'Mech", true],
-  ['directional_torso_mount', 'Directional Torso Mount', true],
-  ['directional_torso_mount_360', 'Directional Torso Mount (360)', true],
   ['docking_arms', 'Docking Arms', true],
   ['fast_reload', 'Fast Reload', true],
   ['fine_manipulators', 'Fine Manipulators', true],
@@ -139,8 +137,6 @@ const WITHOUT_EFFECT: readonly (readonly [
   ['weak_head_4', 'Weak Head Armor (4)', false],
   ['weak_head_5', 'Weak Head Armor (5)', false],
   ['weak_undercarriage', 'Weak Undercarriage', false],
-  ['direct_torso_mount', 'Directional Torso Mount', true, 'weapon'],
-  ['direct_torso_mount_quad', 'Directional Torso Mount (360)', true, 'weapon'],
   ['jettison_capable', 'Jettison-Capable Weapon', true, 'weapon'],
   ['mod_weapons', 'Modular Weapon', true, 'weapon'],
   ['ammo_feed_problems', 'Ammo Feed Problem', false, 'weapon'],
@@ -211,6 +207,24 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
     combatEffect: 'Sells for 1.25 times the price in a campaign',
     isPositive: true,
   },
+  ...Object.fromEntries(
+    [
+      ['directional_torso_mount', '', 'to the front or the rear', 'combat'],
+      ['directional_torso_mount_360', ' (360)', 'to any hexside', 'combat'],
+      ['direct_torso_mount', '', 'to the front or the rear', 'weapon'],
+      ['direct_torso_mount_quad', ' (360)', 'to any hexside', 'weapon'],
+    ].map(([id, suffix, reach, category]) => [
+      id,
+      {
+        id,
+        name: `Directional Torso Mount${suffix}`,
+        category: category as IQuirkCatalogEntry['category'],
+        pipelines: ['to-hit' as const],
+        combatEffect: `Its weapons can be turned ${reach} before firing`,
+        isPositive: true,
+      },
+    ]),
+  ),
   animalistic: {
     id: 'animalistic',
     name: 'Animalistic',

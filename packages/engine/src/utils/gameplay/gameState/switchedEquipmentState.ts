@@ -14,6 +14,8 @@ import type {
 
 import type { ICriticalSlotEntry } from '../criticalHitResolution/types';
 
+import { isMountOrder, mountFacingsAfter } from '../directionalTorsoMounts';
+
 type Gear = Pick<
   IUnitGameState,
   | 'criticalSlotManifest'
@@ -254,6 +256,8 @@ export function applyEquipmentSwitched(
         pendingBlueShieldOn: on === present ? undefined : on,
       };
     }
+    if (isMountOrder(weaponId))
+      return { ...unit, mountFacings: mountFacingsAfter(unit, weaponId, on) };
     const charge = unit.ppcCapacitors?.[weaponId];
     if (on) return withCharge(unit, weaponId, charge ? 'charged' : 'charging');
     return withCharge(

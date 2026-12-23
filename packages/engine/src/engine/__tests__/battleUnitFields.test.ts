@@ -36,6 +36,7 @@ const SOURCE = {
   position: 'scenario',
   facing: 'scenario',
   secondaryFacing: 'scenario',
+  mountFacings: 'battle',
   boardId: 'nothing yet',
   controllerPlayerId: 'battle',
   isIlluminated: 'nothing yet',
