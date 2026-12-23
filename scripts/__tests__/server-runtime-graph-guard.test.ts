@@ -1,7 +1,8 @@
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 
 // Hydration bundles the custom server's TypeScript into server-runtime/*.cjs.
@@ -23,13 +24,57 @@ afterEach(() => {
   }
 });
 
+// One Node process bundles every fixture, one per input line: loading the
+// bundler (esbuild and TypeScript) costs far more than bundling a fixture.
+const WORKER = `
+  import { createInterface } from 'node:readline';
+  import { bundleServerRuntime } from ${JSON.stringify(bundlerUrl)};
+  for await (const line of createInterface({ input: process.stdin })) {
+    const [sourceDir, outDir, options] = JSON.parse(line);
+    let refusal = null;
+    try {
+      await bundleServerRuntime(sourceDir, outDir, options);
+    } catch (error) {
+      refusal = error.message;
+    }
+    console.log(JSON.stringify({ refusal }));
+  }`;
+
+function startWorker() {
+  const child = spawn(process.execPath, ['--input-type=module', '-e', WORKER], {
+    cwd: repoRoot,
+  });
+  let stderr = '';
+  child.stderr.on('data', (chunk) => {
+    stderr += chunk;
+  });
+  return {
+    child,
+    lines: createInterface({ input: child.stdout })[Symbol.asyncIterator](),
+    closed: new Promise((resolve) => child.on('close', resolve)),
+    stderr: () => stderr,
+  };
+}
+
+let worker: ReturnType<typeof startWorker>;
+
+beforeAll(() => {
+  worker = startWorker();
+});
+
+afterAll(async () => {
+  worker.child.stdin.end();
+  expect(await worker.closed).toBe(0);
+  expect(worker.stderr()).toBe('');
+});
+
 // Bundles a fixture whose entry is entry.ts through the hydration bundler and
 // returns its refusal, or null when it bundled.
-function bundleFixture(
+async function bundleFixture(
   files: Record<string, string>,
   // unknown: the malformed-entry tests pass shapes the guard must refuse.
   allowlist?: unknown[],
-): string | null {
+): Promise<string | null> {
   const sourceDir = fs.mkdtempSync(
     path.join(os.tmpdir(), 'mekstation-graph-guard-'),
   );
@@ -43,24 +88,13 @@ function bundleFixture(
     bundles: { fixture: { entry: 'entry.ts', output: 'fixture.cjs' } },
     ...(allowlist ? { allowlist } : {}),
   };
-  const result = spawnSync(
-    process.execPath,
-    [
-      '--input-type=module',
-      '-e',
-      `import { bundleServerRuntime } from ${JSON.stringify(bundlerUrl)};
-       try {
-         await bundleServerRuntime(${JSON.stringify(sourceDir)}, ${JSON.stringify(path.join(sourceDir, 'out'))}, ${JSON.stringify(options)});
-         console.log(JSON.stringify({ refusal: null }));
-       } catch (error) {
-         console.log(JSON.stringify({ refusal: error.message }));
-       }`,
-    ],
-    { cwd: repoRoot, encoding: 'utf8' },
+  worker.child.stdin.write(
+    `${JSON.stringify([sourceDir, path.join(sourceDir, 'out'), options])}\n`,
   );
-  expect(result.stderr).toBe('');
-  expect(result.status).toBe(0);
-  return JSON.parse(result.stdout).refusal;
+  const response = await worker.lines.next();
+  expect(worker.stderr()).toBe('');
+  if (response.done) throw new Error('the bundling worker exited');
+  return JSON.parse(response.value).refusal;
 }
 
 const NAME = "const name = process.env.MEK_FIXTURE ?? 'a';\n";
@@ -324,8 +358,8 @@ describe('server runtime bundle graph guard', () => {
     ],
   ])(
     'refuses %s, naming the file, line and construct',
-    (_, entry, line, construct) => {
-      const refusal = bundleFixture({
+    async (_, entry, line, construct) => {
+      const refusal = await bundleFixture({
         'entry.ts': entry,
         'd/a.ts': 'export {};',
       });
@@ -339,8 +373,8 @@ describe('server runtime bundle graph guard', () => {
     },
   );
 
-  it('refuses a construct in a module the entry reaches, not only in the entry', () => {
-    const refusal = bundleFixture({
+  it('refuses a construct in a module the entry reaches, not only in the entry', async () => {
+    const refusal = await bundleFixture({
       'entry.ts': "export { load } from './lib/hop';",
       'lib/hop.ts': "export { load } from './loader';",
       'lib/loader.ts': '\nexport const load = (name: string) => require(name);',
@@ -352,18 +386,18 @@ describe('server runtime bundle graph guard', () => {
     expect(refusal).not.toMatch(/hop\.ts/);
   });
 
-  it('ignores files outside the bundled graph', () => {
+  it('ignores files outside the bundled graph', async () => {
     expect(
-      bundleFixture({
+      await bundleFixture({
         'entry.ts': 'export const ok = 1;',
         'unbundled.ts': 'export default require(process.argv[2]) + __dirname;',
       }),
     ).toBeNull();
   });
 
-  it('accepts literal requires and imports, and the names inside strings, comments and member names', () => {
+  it('accepts literal requires and imports, and the names inside strings, comments and member names', async () => {
     expect(
-      bundleFixture({
+      await bundleFixture({
         'entry.ts': [
           "import fs = require('node:fs');",
           "const local = require('./d/a');",
@@ -387,11 +421,11 @@ describe('server runtime bundle graph guard', () => {
     ).toBeNull();
   });
 
-  it('accepts a use with an allowlist entry for its file and construct', () => {
+  it('accepts a use with an allowlist entry for its file and construct', async () => {
     const files = { 'entry.ts': 'export default __dirname;' };
 
     expect(
-      bundleFixture(files, [
+      await bundleFixture(files, [
         {
           file: 'entry.ts',
           construct: '__dirname',
@@ -400,7 +434,7 @@ describe('server runtime bundle graph guard', () => {
       ]),
     ).toBeNull();
     expect(
-      bundleFixture(files, [
+      await bundleFixture(files, [
         {
           file: 'entry.ts',
           construct: '__filename',
@@ -420,15 +454,15 @@ describe('server runtime bundle graph guard', () => {
       { file: 'entry.ts', construct: '__dirname', reason: 5 },
     ],
     ['that is null', null],
-  ])('refuses an allowlist entry %s', (_, entry) => {
+  ])('refuses an allowlist entry %s', async (_, entry) => {
     expect(
-      bundleFixture({ 'entry.ts': 'export default __dirname;' }, [entry]),
+      await bundleFixture({ 'entry.ts': 'export default __dirname;' }, [entry]),
     ).toMatch(/allowlist entry needs a file, a construct and a reason/);
   });
 
   // A stale entry would silently pre-approve the next use of its construct.
-  it('refuses an allowlist entry whose file is no longer in the bundled graph', () => {
-    const refusal = bundleFixture(
+  it('refuses an allowlist entry whose file is no longer in the bundled graph', async () => {
+    const refusal = await bundleFixture(
       {
         'entry.ts': 'export default __dirname;',
         'gone.ts': 'export default __filename;',
@@ -445,10 +479,11 @@ describe('server runtime bundle graph guard', () => {
     expect(refusal).not.toMatch(/entry\.ts/);
   });
 
-  it('refuses an allowlist entry whose file no longer uses its construct', () => {
-    const refusal = bundleFixture({ 'entry.ts': 'export const ok = 1;' }, [
-      { file: 'entry.ts', construct: '__dirname', reason: 'fixture: stale' },
-    ]);
+  it('refuses an allowlist entry whose file no longer uses its construct', async () => {
+    const refusal = await bundleFixture(
+      { 'entry.ts': 'export const ok = 1;' },
+      [{ file: 'entry.ts', construct: '__dirname', reason: 'fixture: stale' }],
+    );
 
     expect(refusal).toMatch(
       /^\s+entry\.ts __dirname: the file no longer uses the construct$/m,

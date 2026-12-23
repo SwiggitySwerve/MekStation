@@ -416,6 +416,46 @@ describe('browser diagnostics helper', () => {
     ).toBe(false);
   });
 
+  it.each(['get', 'HEAD', 'head', 'OPTIONS', 'options'])(
+    'treats an aborted API %s as a cancelled read',
+    (method) => {
+      expect(
+        isFatalBrowserDiagnosticEvent({
+          type: 'requestfailed',
+          timestamp: '3025-01-01T00:00:00.000Z',
+          pageUrl: 'http://localhost:3600/gameplay/campaigns',
+          method,
+          url: 'http://localhost:3600/api/campaigns',
+          resourceType: 'fetch',
+          failureText: 'net::ERR_ABORTED',
+        }),
+      ).toBe(false);
+    },
+  );
+
+  it('keeps page errors and console errors fatal', () => {
+    const common = {
+      timestamp: '3025-01-01T00:00:00.000Z',
+      pageUrl: 'http://localhost:3600/gameplay/campaigns/campaign-1',
+    };
+    expect(
+      isFatalBrowserDiagnosticEvent({
+        ...common,
+        type: 'pageerror',
+        message: 'Failed to fetch',
+      }),
+    ).toBe(true);
+    expect(
+      isFatalBrowserDiagnosticEvent({
+        ...common,
+        type: 'console',
+        consoleType: 'error',
+        text: 'save failed',
+        location: {},
+      }),
+    ).toBe(true);
+  });
+
   it('formats page, request, and console diagnostics with triage details', () => {
     const events: BrowserDiagnosticEvent[] = [
       {

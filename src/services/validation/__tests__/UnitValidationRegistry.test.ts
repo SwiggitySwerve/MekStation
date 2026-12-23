@@ -452,6 +452,39 @@ describe('UnitValidationRegistry', () => {
       expect(executionLog).toContain('extend');
     });
   });
+
+  describe('rule applicability', () => {
+    it('should respect applicableUnitTypes for category rules', () => {
+      registry.registerCategoryRule(
+        UnitCategory.MECH,
+        createTestRule('VAL-MECH-ONLY', {
+          applicableUnitTypes: [UnitType.BATTLEMECH],
+        }),
+      );
+      const rule = registry.getRule('VAL-MECH-ONLY');
+
+      expect(rule?.canValidate(createTestContext())).toBe(true);
+      // OmniMech shares the MECH category, but the rule names BattleMech only
+      expect(
+        rule?.canValidate(createTestContext({ unitType: UnitType.OMNIMECH })),
+      ).toBe(false);
+    });
+
+    it('should respect a custom canValidate function', () => {
+      registry.registerUniversalRule(
+        createTestRule('VAL-CUSTOM', {
+          canValidate: (context) => context.unit.weight >= 50,
+        }),
+      );
+      const rule = registry.getRule('VAL-CUSTOM');
+      const heavy = createTestContext();
+
+      expect(rule?.canValidate(heavy)).toBe(true);
+      expect(
+        rule?.canValidate({ ...heavy, unit: { ...heavy.unit, weight: 20 } }),
+      ).toBe(false);
+    });
+  });
 });
 
 // =============================================================================

@@ -31,7 +31,6 @@ import { readCampaignLaunchHead } from '@/lib/campaign/encounter/readCampaignLau
  * (design D2 / spec "Per-Mission Participation Choice").
  *
  * @spec openspec/specs/coop-campaign-sync/spec.md
- * @see openspec/changes/archive/2026-05-19-add-coop-campaign-play/design.md (D1, D2)
  * @module lib/campaign/coop/launchCoopMission
  */
 import { resolveLaunchForces } from '@/lib/campaign/encounter/requestLaunchAuthority';

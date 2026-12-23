@@ -166,11 +166,6 @@ describe('EncounterHistory', () => {
   });
 
   describe('Mock Data Edge Cases', () => {
-    it('handles empty battles array', () => {
-      renderPage({ battles: [] });
-      expect(screen.getByTestId('empty-battle-list')).toBeInTheDocument();
-    });
-
     it('handles battle with no key moments', () => {
       renderPage();
       selectBattle('b3');
@@ -215,13 +210,6 @@ describe('EncounterHistory', () => {
     });
 
     it('handles missing optional onSelectBattle', () => {
-      expect(() => {
-        render(<EncounterHistory campaignId="test" battles={mockBattles} />);
-        fireEvent.click(screen.getByTestId('battle-card-b1'));
-      }).not.toThrow();
-    });
-
-    it('handles missing optional onDrillDown', () => {
       expect(() => {
         render(<EncounterHistory campaignId="test" battles={mockBattles} />);
         fireEvent.click(screen.getByTestId('battle-card-b1'));

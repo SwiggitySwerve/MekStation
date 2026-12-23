@@ -80,6 +80,32 @@ function compilerOptions(root: string): ts.CompilerOptions {
   };
 }
 
+/** Parsed and bound `lib.*.d.ts` files of this TypeScript, by file and parse options. */
+const libFiles = new Map<string, ts.SourceFile>();
+
+/**
+ * The default compiler host, except that TypeScript's own lib files are parsed
+ * once per process: they cannot change under it, and they are most of the cost
+ * of a program over a few facade files. Every other file is read each time.
+ */
+function compilerHost(options: ts.CompilerOptions): ts.CompilerHost {
+  const host = ts.createCompilerHost(options);
+  const libDir = path.dirname(ts.getDefaultLibFilePath(options));
+  const read = host.getSourceFile.bind(host);
+  host.getSourceFile = (fileName, parse, ...rest) => {
+    if (path.dirname(fileName) !== libDir)
+      return read(fileName, parse, ...rest);
+    const key = `${fileName}\0${JSON.stringify(parse)}`;
+    let file = libFiles.get(key);
+    if (!file) {
+      file = read(fileName, parse, ...rest);
+      if (file) libFiles.set(key, file);
+    }
+    return file;
+  };
+  return host;
+}
+
 const NAMED_TYPE =
   ts.SymbolFlags.Interface |
   ts.SymbolFlags.Class |
@@ -147,9 +173,11 @@ export function auditBattleFacadeSurface(
     return false;
   });
   const local = new Set(checkable);
+  const options = compilerOptions(root);
   const program = ts.createProgram(
     checkable.map((rel) => path.join(root, rel)),
-    compilerOptions(root),
+    options,
+    compilerHost(options),
   );
   const checker = program.getTypeChecker();
   const repoPath = (node: ts.Node): string =>

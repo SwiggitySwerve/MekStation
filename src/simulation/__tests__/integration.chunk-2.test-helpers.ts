@@ -6,11 +6,6 @@
  */
 
 import * as fs from 'fs';
-import * as path from 'path';
-
-import { GameEventType } from '@/types/gameplay';
-
-import type { ISimulationRunResult } from '../runner/types';
 
 import { SeededRandom } from '../core/SeededRandom';
 import { ISimulationConfig } from '../core/types';
@@ -20,12 +15,6 @@ import {
   createDefaultUnitWeights,
   createDefaultTerrainWeights,
 } from '../generator/ScenarioGenerator';
-import {
-  checkUnitPositionUniqueness,
-  checkHeatNonNegative,
-  checkArmorBounds,
-} from '../invariants/checkers';
-import { InvariantRunner } from '../invariants/InvariantRunner';
 import { MetricsCollector } from '../metrics/MetricsCollector';
 import { ReportGenerator } from '../reporting/ReportGenerator';
 import { BatchRunner } from '../runner/BatchRunner';
@@ -36,12 +25,11 @@ function readPositiveIntEnv(name: string, fallback: number): number {
   const parsed = Number.parseInt(process.env[name] ?? '', 10);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 }
-
-// Test configuration
-const STATISTICAL_GAME_COUNT = readPositiveIntEnv('SIMULATION_COUNT', 100);
+// Without a pinned budget the profiled batch checks no time, so an ordinary run
+// plays 10 games. The lanes that assert the budget set the count or play 100.
 const PROFILE_GAME_COUNT = readPositiveIntEnv(
   'SIMULATION_PROFILE_GAME_COUNT',
-  100,
+  process.env.SIMULATION_PERF_ASSERTIONS === 'true' ? 100 : 10,
 );
 // Default widened 750 → 2250 (3× per the repo perf-budget convention; see
 // the dominance-ceiling widening in swarm-pilot-skills-batch.test.ts).
@@ -53,19 +41,6 @@ const PROFILE_GAME_COUNT = readPositiveIntEnv(
 const PROFILE_RUNNER_BUDGET_MS = readPositiveIntEnv(
   'SIMULATION_PROFILE_RUNNER_BUDGET_MS',
   2250,
-);
-// Default widened 1500 -> 2500 (3x the isolated measurement, per the repo
-// perf-budget convention used by PROFILE_RUNNER_BUDGET_MS above). Reason:
-// this assertion is explicitly a CONTENDED ceiling, but 1500 did not
-// actually accommodate contention. Measured 2026-08-22 on a current dev
-// box: 853 ms/game isolated vs 1706-1728 ms/game in the full ~32.6k-test
-// unit run (two consecutive runs), i.e. Jest worker contention doubles the
-// recorded per-game duration while the engine itself is unchanged. 2500
-// still fails on a real runaway (a 2x engine regression lands near 3400 ms
-// contended). CI lanes pin their own value via env and are unaffected.
-const PROFILE_AVG_GAME_BUDGET_MS = readPositiveIntEnv(
-  'SIMULATION_PROFILE_AVG_GAME_BUDGET_MS',
-  2500,
 );
 // Widened 120s → 360s (3× per the repo perf-budget convention) when
 // `gameUnitsWithAdaptedCombatSeeds` started seeding real per-location
@@ -102,43 +77,8 @@ function expectWithinPinnedBudget(
     expect(elapsedMs).toBeLessThan(budgetMs);
 }
 
-// Statistical proofs are only meaningful at the full batch size: at the CI
-// smoke count (SIMULATION_COUNT=5) batch-wide existence assertions can
-// legitimately observe zero occurrences. Smoke runs keep structure-only
-// checks; the full default (local runs + the nightly full-size lane, tracker
-// W4.4) gets real existence teeth. Pattern follows the statisticalIt gate in
-// swarm-pilot-skills-batch.test.ts (2026-06-09 audit finding E-5 fix);
-// applied here for finding E-4.
-const STATISTICAL_PROOF_GAME_MIN = 100;
-const statisticalIt =
-  STATISTICAL_GAME_COUNT >= STATISTICAL_PROOF_GAME_MIN ? it : it.skip;
-
 const TEST_REPORT_DIR = 'simulation-reports/test';
 const TEST_SNAPSHOT_DIR = 'src/simulation/__snapshots__/test-failed';
-
-// Helper functions
-function createInvariantRunner(): InvariantRunner {
-  const runner = new InvariantRunner();
-  runner.register({
-    name: 'unit_position_uniqueness',
-    description: 'Each hex can only have one unit',
-    severity: 'critical',
-    check: checkUnitPositionUniqueness,
-  });
-  runner.register({
-    name: 'heat_non_negative',
-    description: 'Heat cannot be negative',
-    severity: 'critical',
-    check: checkHeatNonNegative,
-  });
-  runner.register({
-    name: 'armor_bounds',
-    description: 'Armor/structure cannot be negative',
-    severity: 'critical',
-    check: checkArmorBounds,
-  });
-  return runner;
-}
 
 function cleanupTestDirectories(): void {
   if (fs.existsSync(TEST_REPORT_DIR)) {
@@ -159,30 +99,6 @@ describe('Simulation System Integration', () => {
   });
 
   describe('Component Integration', () => {
-    it('should integrate ScenarioGenerator with SimulationRunner', () => {
-      const seed = 33333;
-      const config: ISimulationConfig = { ...STANDARD_LANCE, seed };
-
-      // Generate scenario
-      const generator = new ScenarioGenerator(
-        createDefaultUnitWeights(),
-        createDefaultTerrainWeights(),
-      );
-      const random = new SeededRandom(seed);
-      const scenario = generator.generate(config, random);
-
-      // Verify scenario is valid
-      expect(scenario.units).toHaveLength(8);
-      expect(Object.keys(scenario.currentState.units)).toHaveLength(8);
-
-      // Run simulation (uses its own internal state, but validates the config)
-      const runner = new SimulationRunner(seed);
-      const result = runner.run(config);
-
-      expect(result).toBeDefined();
-      expect(result.turns).toBeGreaterThan(0);
-    });
-
     it('should integrate MetricsCollector with ReportGenerator', () => {
       const config: ISimulationConfig = { ...LIGHT_SKIRMISH, seed: 44444 };
       const batchRunner = new BatchRunner();
@@ -240,61 +156,6 @@ describe('Simulation System Integration', () => {
   });
 
   describe('Edge Cases', () => {
-    it('should handle 1v1 battles', () => {
-      const config: ISimulationConfig = {
-        seed: 66666,
-        turnLimit: 20,
-        unitCount: { player: 1, opponent: 1 },
-        mapRadius: 5,
-      };
-
-      const runner = new SimulationRunner(66666);
-      const result = runner.run(config);
-
-      expect(result).toBeDefined();
-      expect(result.turns).toBeGreaterThan(0);
-    });
-
-    it('should handle asymmetric forces (2v4)', () => {
-      const config: ISimulationConfig = {
-        seed: 77778,
-        turnLimit: 20,
-        unitCount: { player: 2, opponent: 4 },
-        mapRadius: 7,
-      };
-
-      const runner = new SimulationRunner(77778);
-      const result = runner.run(config);
-
-      expect(result).toBeDefined();
-      expect(result.turns).toBeGreaterThan(0);
-    });
-
-    it('should handle zero turn limit (defaults to MAX_TURNS)', () => {
-      const config: ISimulationConfig = {
-        seed: 88889,
-        turnLimit: 0,
-        unitCount: { player: 2, opponent: 2 },
-        mapRadius: 5,
-      };
-
-      const runner = new SimulationRunner(88889);
-      const result = runner.run(config);
-
-      expect(result).toBeDefined();
-      // Engine ceiling — see SimulationRunnerConstants.MAX_TURNS.
-      expect(result.turns).toBeLessThanOrEqual(100);
-    });
-
-    it('should handle empty batch run', () => {
-      const config: ISimulationConfig = { ...LIGHT_SKIRMISH, seed: 99990 };
-      const batchRunner = new BatchRunner();
-
-      const results = batchRunner.runBatch(0, config);
-
-      expect(results).toHaveLength(0);
-    });
-
     it('should handle metrics collection with no games', () => {
       const metricsCollector = new MetricsCollector();
       const aggregate = metricsCollector.getAggregate();

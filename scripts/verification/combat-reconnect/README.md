@@ -1,6 +1,6 @@
 # Combat reconnect design models
 
-These four optional design models grew out of the [TLA-ts audit](../../../docs/audits/2026-12-18-tla-ts.md). Run them offline to compare possible reconnect and publication policies. The application, Jest and CI do not load the checker.
+These four optional design models grew out of the TLA-ts audit of 18 December 2026 (`git show 718d1917c:docs/audits/2026-12-18-tla-ts.md`). Run them offline to compare possible reconnect and publication policies. The application, Jest and CI do not load the checker.
 
 | Model                                   | Question                                                                                                                                                                                         | Specs                                                                                                                                 |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |

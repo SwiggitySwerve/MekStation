@@ -13,8 +13,6 @@
  * path (tight-budget catalog fixture from the generator's own test
  * suite) and prove the derivation now follows the actual assignments,
  * not the configured count.
- *
- * @see docs/audits/2026-06-09-full-codebase-review.md (E-8)
  */
 
 import { generateRandomForce } from '@/services/encounter/randomForceGenerator';

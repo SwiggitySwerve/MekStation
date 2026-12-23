@@ -718,9 +718,7 @@ export interface IUnitGameState {
   /**
    * Per-type combat-behavior envelope.
    *
-   * Per Council #1 (`openspec/council-decisions/2026-05-02-cluster-F-combat-
-   * behavior-wiring.md`) and openspec change `wire-combat-behavior-dispatch`,
-   * aerospace / protomech / infantry / BA units carry their per-type combat
+   * Aerospace / protomech / infantry / BA units carry their per-type combat
    * struct here so renderers and fog redaction read a single channel. Mech
    * and vehicle units leave this `undefined` until the `kind: 'vehicle'`
    * variant lands in PR9+.

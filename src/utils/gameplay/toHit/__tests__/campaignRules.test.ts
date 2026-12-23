@@ -1,6 +1,6 @@
 /**
  * @spec openspec/specs/to-hit-resolution/spec.md
- * MekStation v1 examples in openspec/planning/CAMPAIGN-HOUSE-RULES.md.
+ * MekStation v1 examples in docs/CAMPAIGN-HOUSE-RULES.md.
  * MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587
  * ComputeAttackerToHitMods.java:424-430, LosEffects.java:1142-1157,
  * ComputeTerrainMods.java:155,287-291 describe the two alternatives.

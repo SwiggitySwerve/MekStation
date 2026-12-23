@@ -25,7 +25,6 @@
  *     unavailable (`undefined`, omitted) and are counted as skipped.
  *   - Calculation and service errors propagate instead of recording `0`.
  *
- * @see openspec/changes/archive/2026-05-06-add-encounter-swarm-harness/design.md D2
  * @see src/utils/construction/bvAdapter.ts (shared BV owner)
  * @see src/services/encounter/randomForceGenerator.ts (consumer)
  */

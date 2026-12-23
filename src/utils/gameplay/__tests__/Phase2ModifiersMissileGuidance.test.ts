@@ -1,7 +1,6 @@
 /**
  * Phase 2.1 independent examples: missile cluster-roll guidance and modifier
- * combination (audit docs/audits/2026-12-12-mekstation-direction.md, "Where
- * the app and reference differ", missile bullet).
+ * combination.
  *
  * Source: MegaMek goalPin 48fcb2f64a1b3f2d575707ce5653dad64927b587
  * (config/reference-policy/derivation.json). No rulebook page was verified.

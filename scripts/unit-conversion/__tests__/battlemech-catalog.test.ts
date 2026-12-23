@@ -2,7 +2,7 @@
  * The BattleMech catalog: pinned files, folders, ids and index.
  */
 import { createHash } from 'node:crypto';
-import { cpSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import type { Unit } from '../catalog';
@@ -362,6 +362,47 @@ describe('BattleMech catalog', () => {
           .mockImplementation(() => undefined);
         expect(run('--check')).toBe(1);
         error.mockRestore();
+      });
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  const convertAt = (folder: string, time: string) =>
+    main([
+      ...['--family', 'battlemechs', '--out', path.join(folder, 'out')],
+      ...['--source', path.join(folder, 'mekfiles')],
+      ...['--reports', path.join(folder, 'reports')],
+      ...['--generated-at', time],
+    ]);
+  const source = { 'mekfiles/meks/a.mtf': mtf('Gùn', 'GN-2O') };
+
+  it.each(['banana', '', '2026-02-30', '11/01/2026', '2026-11-01T25:00:00'])(
+    'rejects --generated-at %j and writes nothing',
+    (time) => {
+      withFiles(source, (folder) => {
+        expect(() => convertAt(folder, time)).toThrow(
+          '--generated-at must be an ISO 8601 date',
+        );
+        expect(existsSync(path.join(folder, 'out'))).toBe(false);
+      });
+    },
+  );
+
+  it.each([
+    '2026-11-01',
+    '2026-11-01T15:37:07.069017',
+    '2026-11-01T00:00:00Z',
+    '2026-11-01T00:00:00+02:00',
+  ])('writes --generated-at %s to the index', (time) => {
+    const log = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    try {
+      withFiles(source, (folder) => {
+        expect(convertAt(folder, time)).toBe(0);
+        const index = path.join(folder, 'out/battlemechs/index.json');
+        expect(JSON.parse(readFileSync(index, 'utf8'))).toMatchObject({
+          generatedAt: time,
+        });
       });
     } finally {
       log.mockRestore();

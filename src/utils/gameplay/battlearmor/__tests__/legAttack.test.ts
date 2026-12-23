@@ -87,7 +87,6 @@ describe('resolveLegAttack — failure path', () => {
     expect(attack.selfDamage).toBe(3);
     expect(selfDamageResult).toBeDefined();
     // 3 damage distributed as 3 × 1-damage hits
-    expect(selfDamageResult!.hits.length).toBeGreaterThanOrEqual(0);
     expect(selfDamageResult!.hits.length).toBeLessThanOrEqual(3);
   });
 

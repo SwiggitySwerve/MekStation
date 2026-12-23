@@ -16,7 +16,6 @@
  *
  * Loader pattern lifted from `scripts/validate-bv.ts:4648-5193`.
  *
- * @see openspec/changes/archive/2026-05-06-add-encounter-swarm-harness/design.md D2
  * @spec openspec/specs/unit-services/spec.md
  */
 

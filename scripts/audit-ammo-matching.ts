@@ -99,7 +99,7 @@ interface UnitData {
 // Replicate normalizeWeaponKey from validate-bv.ts (lines 608-649)
 // ---------------------------------------------------------------------------
 function normalizeWeaponKey(id: string): string {
-  let s = id
+  const s = id
     .toLowerCase()
     .replace(/^clan-/, '')
     .replace(/^\d+-/, '');
@@ -898,7 +898,6 @@ function main() {
 
   let unitsWithAmmo = 0;
   let unitsWithMismatch = 0;
-  let totalMismatchedBV = 0;
   let totalOrphanedBV = 0;
   const mismatchDetails: Array<{
     unit: string;
@@ -1071,7 +1070,6 @@ function main() {
     if (hasMismatch) {
       unitsWithMismatch++;
       totalOrphanedBV += unitOrphanedBV;
-      totalMismatchedBV += unitOrphanedBV;
       mismatchDetails.push({
         unit: `${result.chassis} ${result.model}`,
         ammoEntries: ammoResults,

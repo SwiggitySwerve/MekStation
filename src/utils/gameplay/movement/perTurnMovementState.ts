@@ -58,59 +58,82 @@ function shouldTrackSupercharger(unit: IUnitGameState): boolean {
 }
 
 /**
+ * The fields a movement reset writes, in the order it writes them. Spread them
+ * over a unit once instead of copying the unit per step.
+ *
  * MegaMek 48fcb2f64 Entity.incrementMASCAndSuperchargerLevels (16388–16414),
  * called by Mek.newRound (1240), advances use before clearing activation.
  * Movement entry also resets movement, but must not advance counters twice.
  */
-export function resetPerTurnMovementState(
+export function perTurnMovementFields(
   unit: IUnitGameState,
   options: { readonly advanceBoosterCounters?: boolean } = {},
-): IUnitGameState {
-  let updatedUnit: IUnitGameState = clearPendingAltitudeControlMovementCost(
-    clearPendingConversionMovementCost({
-      ...unit,
-      movementThisTurn: MovementType.Stationary,
-      hexesMovedThisTurn: 0,
-      movedBackwardThisTurn: false,
-      usedMechanicalJumpBoosterThisTurn: false,
-      isEvading: false,
-      evasionBonus: undefined,
-      // Preserve absence for dormant units in existing replay digests.
-      sprintedThisTurn: unit.sprintedThisTurn === undefined ? undefined : false,
-    }),
-  );
-  if (options.advanceBoosterCounters === false) return updatedUnit;
+): Partial<IUnitGameState> {
+  const movement: Partial<IUnitGameState> = {
+    movementThisTurn: MovementType.Stationary,
+    hexesMovedThisTurn: 0,
+    movedBackwardThisTurn: false,
+    usedMechanicalJumpBoosterThisTurn: false,
+    isEvading: false,
+    evasionBonus: undefined,
+    // Preserve absence for dormant units in existing replay digests.
+    sprintedThisTurn: unit.sprintedThisTurn === undefined ? undefined : false,
+  };
+  if (options.advanceBoosterCounters === false) return movement;
 
-  const mascCounter = advanceBoosterTurnCounter({
+  return {
+    ...movement,
+    ...(shouldTrackMASC(unit) ? advancedMASCFields(unit) : {}),
+    ...(shouldTrackSupercharger(unit) ? advancedSuperchargerFields(unit) : {}),
+  };
+}
+
+function advancedMASCFields(unit: IUnitGameState): Partial<IUnitGameState> {
+  const counter = advanceBoosterTurnCounter({
     active: unit.activeMASC,
     turnsUsed: unit.mascTurnsUsed,
     failureLevelIncreasedLastTurn: unit.mascFailureLevelIncreasedLastTurn,
   });
-  const superchargerCounter = advanceBoosterTurnCounter({
+  return {
+    activeMASC: false,
+    mascTurnsUsed: counter.turnsUsed,
+    mascFailureLevelIncreasedLastTurn: counter.failureLevelIncreasedLastTurn,
+  };
+}
+
+function advancedSuperchargerFields(
+  unit: IUnitGameState,
+): Partial<IUnitGameState> {
+  const counter = advanceBoosterTurnCounter({
     active: unit.activeSupercharger,
     turnsUsed: unit.superchargerTurnsUsed,
     failureLevelIncreasedLastTurn:
       unit.superchargerFailureLevelIncreasedLastTurn,
   });
+  return {
+    activeSupercharger: false,
+    superchargerTurnsUsed: counter.turnsUsed,
+    superchargerFailureLevelIncreasedLastTurn:
+      counter.failureLevelIncreasedLastTurn,
+  };
+}
 
-  if (shouldTrackMASC(unit)) {
-    updatedUnit = {
-      ...updatedUnit,
-      activeMASC: false,
-      mascTurnsUsed: mascCounter.turnsUsed,
-      mascFailureLevelIncreasedLastTurn:
-        mascCounter.failureLevelIncreasedLastTurn,
-    };
-  }
-  if (shouldTrackSupercharger(unit)) {
-    updatedUnit = {
-      ...updatedUnit,
-      activeSupercharger: false,
-      superchargerTurnsUsed: superchargerCounter.turnsUsed,
-      superchargerFailureLevelIncreasedLastTurn:
-        superchargerCounter.failureLevelIncreasedLastTurn,
-    };
-  }
+/** `unit` without the pending costs a movement reset clears. */
+export function clearPendingMovementCosts(
+  unit: IUnitGameState,
+): IUnitGameState {
+  return clearPendingAltitudeControlMovementCost(
+    clearPendingConversionMovementCost(unit),
+  );
+}
 
-  return updatedUnit;
+/** A copy of `unit` reset for a new turn's movement. */
+export function resetPerTurnMovementState(
+  unit: IUnitGameState,
+  options: { readonly advanceBoosterCounters?: boolean } = {},
+): IUnitGameState {
+  return clearPendingMovementCosts({
+    ...unit,
+    ...perTurnMovementFields(unit, options),
+  });
 }

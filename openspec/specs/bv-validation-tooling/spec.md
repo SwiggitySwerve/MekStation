@@ -178,7 +178,7 @@ The validation tooling SHALL support a systematic methodology for improving BV a
 
 **GIVEN** validation report shows 50 units undercalculated by 1-2%
 **WHEN** developer runs `npx tsx scripts/trace-1pct-band.ts` to sample units
-**AND** developer runs `npx tsx scripts/analyze-1to5-range.js` to identify common pattern (e.g., missing cockpit modifier)
+**AND** developer runs `node scripts/analyze-1to5-range.mjs` to identify common pattern (e.g., missing cockpit modifier)
 **AND** developer implements the production calculation or dispatch fix in `src/utils/construction/battleValueCalculations.ts` (or the JSON adapter in `src/utils/construction/bvAdapter.ts` when the adapter is the defect)
 **AND** developer runs `npm run validate:bv` to regenerate report
 **THEN** 45 of 50 units move to "exact" or "within 1%" status

@@ -615,12 +615,8 @@ describe('R2: explicit later-step isFirstStep=false preserved while keeping genu
       'run',
       laterContext,
     );
-    expect(
-      space.stepCost({ q: 0, r: 0 }, '0,0', 0, { q: 0, r: -1 }, true),
-    ).toBe(Infinity);
-    expect(
-      space.stepCost({ q: 0, r: 0 }, '0,0', 0, { q: 0, r: -1 }, false),
-    ).toBe(Infinity);
+    expect(space.stepCost(space.startHex, 0, true)).toBe(Infinity);
+    expect(space.stepCost(space.startHex, 0, false)).toBe(Infinity);
     expect(findPathInSearchSpace(space, { q: 0, r: -1 })).toBeNull();
     expect(floodSearchSpace(space, 6).has('0,-1')).toBe(false);
 

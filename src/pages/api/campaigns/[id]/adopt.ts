@@ -22,7 +22,6 @@
  * campaign wearing the same id, and neither is something an import may
  * silently replace.
  *
- * @see openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/design.md (D8, D10)
  * @spec openspec/specs/campaign-persistence/spec.md
  */
 

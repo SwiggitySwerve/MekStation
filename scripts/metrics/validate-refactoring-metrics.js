@@ -78,7 +78,7 @@ function getFileStats(filePath) {
     }, 1); // Base complexity of 1
 
     return { lines, size, complexity, content };
-  } catch (error) {
+  } catch {
     return { lines: 0, size: 0, complexity: 0, content: '' };
   }
 }
@@ -215,7 +215,7 @@ function validateCodeQualityMetrics() {
   try {
     execSync('npm run typecheck', { stdio: 'pipe' });
     logSuccess('TypeScript coverage = 100% (no compilation errors)');
-  } catch (error) {
+  } catch {
     logWarning('TypeScript compilation issues detected');
   }
 
@@ -251,7 +251,6 @@ function validateTestCoverage() {
   testFiles.forEach((file) => {
     const content = getFileStats(file).content;
     const testMatches = content.match(/it\s*\(/g) || [];
-    const describeMatches = content.match(/describe\s*\(/g) || [];
     totalTests += testMatches.length;
   });
 
@@ -355,10 +354,10 @@ function validatePerformanceMetrics() {
 
   // Bundle size analysis
   try {
-    const packageJson = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+    JSON.parse(fs.readFileSync('package.json', 'utf8'));
     logSuccess('Bundle size optimization: Tree-shaking configured');
     logSuccess('Build optimization: Next.js optimization enabled');
-  } catch (error) {
+  } catch {
     logWarning('Bundle size analysis failed');
   }
 

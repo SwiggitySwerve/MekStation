@@ -13,7 +13,7 @@
 
 Both choices preserve actual cover for hit location. When hull-down replaces ordinary cover, the map retains `partialCover: true`, sets the ordinary cover modifier to zero and removes its trailing ` (+1)` label. An ineligible target has no BattleMech cover, modifier or reason. Vehicles and a QuadVee in vehicle mode have their own posture and arc rules.
 
-At [pinned MegaMek](../../../../config/reference-policy/derivation.json) `48fcb2f64a1b3f2d575707ce5653dad64927b587`, `PartialCover.java:62–64` and `ComputeTerrainMods.java:283–291` give the eligibility and cover requirements. `LosEffects.java:1142–1157` and `ComputeTerrainMods.java:155,287–291` add both terms. The [MekStation v1 default](../../../../openspec/planning/CAMPAIGN-HOUSE-RULES.md#first-two-settings) deliberately replaces the ordinary term. See `ComputeTerrainMods.java:294–308` for vehicles.
+At [pinned MegaMek](../../../../config/reference-policy/derivation.json) `48fcb2f64a1b3f2d575707ce5653dad64927b587`, `PartialCover.java:62–64` and `ComputeTerrainMods.java:283–291` give the eligibility and cover requirements. `LosEffects.java:1142–1157` and `ComputeTerrainMods.java:155,287–291` add both terms. The [MekStation v1 default](../../../../docs/CAMPAIGN-HOUSE-RULES.md#first-two-settings) deliberately replaces the ordinary term. See `ComputeTerrainMods.java:294–308` for vehicles.
 
 Only the [verified historical reader](../battleOpening.ts) selects the original interactive behavior at `d5b4184e848829c6f087996691178522d7d90f72`. That build applied +2 for posture alone (`toHit/calculate.ts:185–193`) and left leg hits unchanged (`gameSessionAttackResolution.hit.ts:116–137`). The historical value is unavailable as a campaign setting.
 

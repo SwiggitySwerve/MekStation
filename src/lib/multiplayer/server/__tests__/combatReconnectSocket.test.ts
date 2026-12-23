@@ -3,8 +3,7 @@
  * Combat reconnect over a real loopback WebSocket, with journal authority
  * enabled.
  *
- * The follow-up to docs/audits/2026-12-18-tla-ts.md ("Extend coverage to
- * a real socket reconnect"). The audit's probe bypassed the WebSocket
+ * The model-checking probe that found the reconnect faults bypassed the WebSocket
  * upgrade and simulated sockets; here every frame crosses TCP between a
  * real `connect()` client and the production socket binder, the client
  * reconnects on its own timer, and a fault is only ever injected at the

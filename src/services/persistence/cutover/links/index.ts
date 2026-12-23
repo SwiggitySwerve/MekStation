@@ -2,7 +2,7 @@
  * Read-only semantic link inventory of the campaign and match SQLite
  * stores for the Phase 5 cutover. See README.md in this folder.
  *
- * @spec openspec/planning/ACTIVE-CHANGES-ROADMAP.md (Phase 5)
+ * @spec src/services/persistence/cutover/RULES.md (Phase 5)
  * @spec openspec/specs/campaign-persistence/spec.md
  */
 export { inventorySqliteLinks } from './inventorySqliteLinks';
