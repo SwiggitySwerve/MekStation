@@ -10,6 +10,10 @@ import React, { useState } from 'react';
 
 import { Badge, Button, Card } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
+import {
+  campaignSkillUpgradeCost,
+  type CampaignSkillTerms,
+} from '@/lib/campaign/progression/combatSkillUpgrade';
 import { usePilotSelector } from '@/stores/usePilotStore';
 import {
   IPilot,
@@ -30,6 +34,8 @@ interface PilotProgressionPanelProps {
   pilot: IPilot;
   /** Optional callback when pilot is updated */
   onUpdate?: () => void;
+  /** The campaign the pilot serves in sets the price of an upgrade. */
+  campaignTerms?: CampaignSkillTerms;
 }
 
 // =============================================================================
@@ -203,6 +209,7 @@ function SkillUpgradeRow({
 export function PilotProgressionPanel({
   pilot,
   onUpdate,
+  campaignTerms,
 }: PilotProgressionPanelProps): React.ReactElement {
   const improveGunnery = usePilotSelector((state) => state.improveGunnery);
   const improvePiloting = usePilotSelector((state) => state.improvePiloting);
@@ -213,13 +220,18 @@ export function PilotProgressionPanel({
   // Calculate XP and costs
   const availableXp = pilot.career?.xp ?? 0;
   const totalXpEarned = pilot.career?.totalXpEarned ?? 0;
-  const gunneryCost = getGunneryImprovementCost(pilot.skills.gunnery);
-  const pilotingCost = getPilotingImprovementCost(pilot.skills.piloting);
+  const { gunnery, piloting } = pilot.skills;
+  const gunneryCost = campaignTerms
+    ? (campaignSkillUpgradeCost('gunnery', gunnery, campaignTerms) ?? null)
+    : getGunneryImprovementCost(gunnery);
+  const pilotingCost = campaignTerms
+    ? (campaignSkillUpgradeCost('piloting', piloting, campaignTerms) ?? null)
+    : getPilotingImprovementCost(piloting);
 
   // Handlers
   const handleUpgradeGunnery = async () => {
     setIsUpgradingGunnery(true);
-    const success = await improveGunnery(pilot.id);
+    const success = await improveGunnery(pilot.id, campaignTerms);
     setIsUpgradingGunnery(false);
     if (success) {
       onUpdate?.();
@@ -228,7 +240,7 @@ export function PilotProgressionPanel({
 
   const handleUpgradePiloting = async () => {
     setIsUpgradingPiloting(true);
-    const success = await improvePiloting(pilot.id);
+    const success = await improvePiloting(pilot.id, campaignTerms);
     setIsUpgradingPiloting(false);
     if (success) {
       onUpdate?.();

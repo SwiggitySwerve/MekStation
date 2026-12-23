@@ -25,6 +25,7 @@ import { Badge } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
 import { selectUnitReadiness } from '@/lib/campaign/readiness/selectUnitReadiness';
 import { useReadinessAuthority } from '@/lib/campaign/readiness/useReadinessAuthority';
+import { useSpendableXp } from '@/stores/campaign/campaignPilotRecords';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { CampaignPilotStatus } from '@/types/campaign';
@@ -386,6 +387,7 @@ export function RosterPilotCard({
   pilot,
   onClick,
 }: PilotCardProps): React.ReactElement {
+  const xp = useSpendableXp(pilot);
   const statusStyles = getPilotStatusStyles(pilot.status);
   const isAvailable = pilot.status === CampaignPilotStatus.Active;
   const isDeceased = pilot.status === CampaignPilotStatus.KIA;
@@ -442,7 +444,7 @@ export function RosterPilotCard({
       {!isDeceased && (
         <div className="mb-3 grid grid-cols-3 gap-2">
           <div className="bg-surface-raised rounded p-2 text-center">
-            <div className="text-accent text-lg font-bold">{pilot.xp}</div>
+            <div className="text-accent text-lg font-bold">{xp}</div>
             <div className="text-text-theme-muted text-[10px] uppercase">
               XP
             </div>
