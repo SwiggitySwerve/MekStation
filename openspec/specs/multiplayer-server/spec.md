@@ -828,7 +828,7 @@ When the connection of the player holding `hostPlayerId` is lost, the server SHA
 
 ### Requirement: Graceful Degradation on Host-Connection Loss
 
-The server SHALL route a host-connection loss through the existing pending/grace mechanism so the match pauses rather than aborting. The match SHALL resume on host reconnect within the grace window and SHALL complete cleanly through the normal outcome path on grace expiry, never via the legacy abort path.
+The server SHALL route a host-connection loss through the existing pending/grace mechanism so the match pauses rather than aborting. The match SHALL resume on host reconnect within the grace window and SHALL complete cleanly through the normal outcome path on grace expiry, never via the legacy abort path. A co-op mission SHALL NOT complete on grace expiry; it follows Co-op Mission Unit Takeover.
 
 #### Scenario: Host blip pauses then resumes
 
@@ -839,10 +839,49 @@ The server SHALL route a host-connection loss through the existing pending/grace
 
 #### Scenario: Grace expiry completes the match cleanly
 
-- **GIVEN** a paused match whose host has not reconnected
+- **GIVEN** a paused match that is not a co-op mission, whose host has not reconnected
 - **WHEN** the grace timer expires
 - **THEN** the match SHALL complete through the normal outcome path
 - **AND** the match SHALL NOT end with the legacy `reason: 'aborted'` abort
+
+### Requirement: Co-op Mission Unit Takeover
+
+When a player's reconnect grace expires in a co-op mission, the server SHALL hand every on-field unit that player commands to one connected teammate instead of conceding. The stand-in SHALL be the campaign host when they own a unit in the battle, otherwise the longest-connected player who does; a spectator or a GM without units SHALL NOT qualify. With no eligible teammate connected the match SHALL stay paused, and the first one to join SHALL take over at once. The server SHALL NOT end the mission because of a lost connection.
+
+Each handover SHALL be one `UnitControlChanged` event naming the unit, its owner, its new commander and the reason, committed before it takes effect. The unit's owner SHALL NOT change, so campaign results stay with the original units and pilots. Locked declarations SHALL stand, and the stand-in SHALL continue from what the server had recorded.
+
+A returned owner SHALL command their units again from the start of the next phase, or at once when the stand-in is not connected.
+
+In a co-op mission the server SHALL refuse a unit-scoped intent unless its verified sender commands that unit when the intent is processed. Intent ids starting with `coop-control:` SHALL be refused from clients.
+
+A player who commands no on-field unit SHALL NOT pause the match by dropping. A campaign GM who deployed but commands no on-field unit SHALL NOT hold the battle with `gm-absent`; a GM who did not deploy still does.
+
+#### Scenario: The host takes over a missing guest's units
+
+- **GIVEN** an active co-op mission whose host owns a unit and is connected
+- **WHEN** a guest's reconnect grace expires
+- **THEN** the server SHALL append `UnitControlChanged` for each of the guest's on-field units, naming the host as commander
+- **AND** the match SHALL resume without a `GameEnded` event or a `SeatTimedOut` frame
+
+#### Scenario: The owner and the stand-in order the same unit
+
+- **GIVEN** a guest who has rejoined while the host commands their units
+- **WHEN** both send an order for one of those units
+- **THEN** the server SHALL accept only the host's order until the next phase starts
+- **AND** only the guest's order from then on
+
+#### Scenario: The server restarts during a takeover
+
+- **GIVEN** a host commanding a missing guest's units
+- **WHEN** the server recovers the match from its event log
+- **THEN** the host SHALL still command those units
+
+#### Scenario: Nobody is left
+
+- **GIVEN** a co-op mission every player has dropped out of
+- **WHEN** every reconnect grace has expired
+- **THEN** the match SHALL stay paused with no `GameEnded` event
+- **AND** the first deploying player to join SHALL command the missing players' units
 
 ### Requirement: Intent Rate-Limiting
 
@@ -1357,7 +1396,7 @@ New spectators SHALL receive an unoccupied slot id even after a middle seat leav
 
 ### Requirement: Match Pause Reasons
 
-The authoritative server SHALL tell every attached socket why a match is paused. `MatchPaused` SHALL carry a required `reason` of `peer-pending`, `gm-absent` or `opponent-fault`, chosen as the active cause with the highest precedence, from `opponent-fault` down to `peer-pending`. It SHALL list every pending seat in `pendingSlots` and SHALL carry the grace fields only while a seat is pending. The server SHALL broadcast a new `MatchPaused` snapshot whenever the set of active causes changes and SHALL broadcast `MatchResumed` only when no cause remains. The server SHALL send the current snapshot to each socket that joins a paused match. A refused engine intent SHALL name the active cause. Pause frames SHALL NOT be persisted or replayed.
+The authoritative server SHALL tell every attached socket why a match is paused. `MatchPaused` SHALL carry a required `reason` of `peer-pending`, `gm-absent` or `opponent-fault`, chosen as the active cause with the highest precedence, from `opponent-fault` down to `peer-pending`. It SHALL list every pending seat in `pendingSlots` and SHALL carry the grace fields only while a seat is pending. In a co-op mission it SHALL also list, without grace fields, each player whose grace is over while no teammate can take over. The server SHALL broadcast a new `MatchPaused` snapshot whenever the set of active causes changes and SHALL broadcast `MatchResumed` only when no cause remains. The server SHALL send the current snapshot to each socket that joins a paused match. A refused engine intent SHALL name the active cause. Pause frames SHALL NOT be persisted or replayed.
 
 #### Scenario: Opponent fault is announced
 
