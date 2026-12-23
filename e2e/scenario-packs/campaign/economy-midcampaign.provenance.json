@@ -1,7 +1,7 @@
 {
   "genesisSource": "fast-forward:economy-midcampaign",
-  "mintedAt": "2026-12-23T20:50:02.954Z",
-  "baseCommit": "6e2c61d2bb4824c92ab18635468c45ccb7b471fe",
+  "mintedAt": "2026-12-23T23:16:07.901Z",
+  "baseCommit": "0665c3149e5a60518bc1d3ab06212d102bdb26e7",
   "invariantSummary": {
     "battles": [
       {
@@ -76,29 +76,29 @@
     "xpCounters": [
       {
         "unitId": "ff-roster-unit-1",
-        "xp": 1,
-        "campaignXpEarned": 1,
+        "xp": 4,
+        "campaignXpEarned": 4,
         "campaignKills": 0,
         "campaignMissions": 1
       },
       {
         "unitId": "ff-roster-unit-2",
-        "xp": 0,
-        "campaignXpEarned": 0,
+        "xp": 3,
+        "campaignXpEarned": 3,
         "campaignKills": 0,
         "campaignMissions": 0
       },
       {
         "unitId": "ff-roster-unit-3",
-        "xp": 0,
-        "campaignXpEarned": 0,
+        "xp": 3,
+        "campaignXpEarned": 3,
         "campaignKills": 0,
         "campaignMissions": 0
       },
       {
         "unitId": "ff-roster-unit-4",
-        "xp": 0,
-        "campaignXpEarned": 0,
+        "xp": 3,
+        "campaignXpEarned": 3,
         "campaignKills": 0,
         "campaignMissions": 0
       }
