@@ -75,13 +75,22 @@ describe('planShards', () => {
     expect([...a.entries()].sort()).toEqual([...b.entries()].sort());
   });
 
-  it('keeps the heaviest suites in different shards and balances load', () => {
-    const { shardOf, loads } = planner.planShards(files, durations, 6);
-    const heavyShards = Object.keys(heavy).map((f) => shardOf.get(f));
-    expect(new Set(heavyShards).size).toBe(6);
-    // LPT bound: the slowest shard is never far above the average.
+  it('balances load', () => {
+    const { loads } = planner.planShards(files, durations, 6);
     const average = loads.reduce((a, b) => a + b, 0) / loads.length;
     expect(Math.max(...loads)).toBeLessThan(average * 1.1);
+  });
+
+  it('leaves nearly every file on its shard when tests are added or re-weighed', () => {
+    // Each CI shard restores only its own saved passes, so a moved file runs again.
+    const before = planner.planShards(files, durations, 6).shardOf;
+    const after = planner.planShards(
+      [...files, 'src/a/new.test.ts', 'src/b/small1b.test.ts'],
+      { ...durations, 'src/a/catalog3.test.ts': 150000 },
+      6,
+    ).shardOf;
+    const kept = files.filter((f) => before.get(f) === after.get(f));
+    expect(kept.length).toBeGreaterThan(0.9 * files.length);
   });
 
   it('weighs a file with no recorded duration at the default, never zero', () => {

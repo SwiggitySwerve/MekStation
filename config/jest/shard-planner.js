@@ -8,6 +8,7 @@
  * same file list and the same committed durations, so the shards partition the
  * run with no gaps and no overlap without talking to each other.
  */
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
@@ -107,9 +108,43 @@ function weightOf(file, durations) {
 }
 
 /**
- * Longest-processing-time-first bin packing: heaviest file first, each onto
- * the currently lightest shard. Ties break on path then shard index so the
- * result never depends on input order.
+ * The file's shards in its own fixed order of preference (rendezvous hashing):
+ * the order depends on nothing but the path and the shard count.
+ */
+function preferredShards(file, shardCount) {
+  return Array.from({ length: shardCount }, (_, shard) => ({
+    shard,
+    rank: crypto.createHash('sha1').update(`${file}\0${shard}`).digest('hex'),
+  }))
+    .sort((a, b) => (a.rank < b.rank ? -1 : 1))
+    .map(({ shard }) => shard);
+}
+
+/**
+ * The load every shard ends at when the items spread evenly. A shard that starts
+ * above it takes none of them, so it is left out of the average.
+ */
+function levelLoad(loads, items) {
+  let open = loads;
+  for (;;) {
+    const level =
+      [...open, ...items.map(({ weight }) => weight)].reduce(
+        (sum, ms) => sum + ms,
+        0,
+      ) / open.length;
+    const below = open.filter((load) => load <= level);
+    if (below.length === open.length) return level;
+    open = below;
+  }
+}
+
+/**
+ * Heaviest file first, each onto the first of its preferred shards that still has
+ * room under the level load, or onto the lightest shard when none has. So the
+ * shards end level, and one new or re-weighed file moves few others. That matters
+ * because each CI shard keeps its own saved passes: always taking the lightest shard
+ * moved 9 of 10 files when main gained two test files, and all of them ran again
+ * (run 51282292819). Ties break on path, so the result never depends on input order.
  *
  * `preload` is each shard's work outside this plan (see SHARD_PRELOAD_MS): the shards
  * start at those loads, so `loads` includes them.
@@ -139,12 +174,16 @@ function planShards(files, durations, shardCount, preload, fixed) {
       loads[target] += weight;
     }
   }
+  const level = levelLoad(
+    loads,
+    items.filter(({ file }) => !shardOf.has(file)),
+  );
   for (const { file, weight } of items) {
     if (shardOf.has(file)) continue;
-    let target = 0;
-    for (let i = 1; i < shardCount; i += 1) {
-      if (loads[i] < loads[target]) target = i;
-    }
+    const target =
+      preferredShards(file, shardCount).find(
+        (shard) => loads[shard] + weight <= level,
+      ) ?? loads.indexOf(Math.min(...loads));
     shardOf.set(file, target);
     loads[target] += weight;
   }
