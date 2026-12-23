@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 
 import { cachePlatform } from '../../.github/actions/setup-node-and-install/cache-platform.mjs';
-import { expandJob, readWorkflow } from './budget-workflow.mjs';
+import { expandJob, readWorkflow } from './workflow-graph.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const readYaml = (file) =>

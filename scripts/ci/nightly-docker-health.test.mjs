@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import { parse } from 'yaml';
 
 import { SERVER_RUNTIME_BUNDLES } from '../../packages/play/src/lib/server/serverRuntimeBundles.js';
-import { inducedWorkflowCensus } from './budget-workflow.mjs';
+import { inducedWorkflowCensus } from './workflow-graph.mjs';
 
 const workflowFile = '.github/workflows/nightly-validation.yml';
 const script = path.resolve('scripts/ci/nightly-docker-health.sh');

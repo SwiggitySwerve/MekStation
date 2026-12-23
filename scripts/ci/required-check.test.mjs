@@ -4,8 +4,8 @@ import http from 'node:http';
 import { test } from 'node:test';
 import { promisify } from 'node:util';
 
-import * as aggregate from './budget-aggregate.mjs';
-import { readWorkflow } from './budget-workflow.mjs';
+import * as aggregate from './required-check.mjs';
+import { readWorkflow } from './workflow-graph.mjs';
 
 const execFileAsync = promisify(execFile);
 const root = process.cwd();
@@ -14,7 +14,7 @@ async function runCli(env) {
   try {
     const { stdout, stderr } = await execFileAsync(
       process.execPath,
-      ['scripts/ci/budget-aggregate.mjs'],
+      ['scripts/ci/required-check.mjs'],
       { cwd: root, encoding: 'utf8', env },
     );
     return { status: 0, stdout, stderr };
@@ -317,10 +317,10 @@ test('CLI prints the macOS infra message while staying red on an unacquired mac 
   const baseEnv = {
     ...process.env,
     GATES_JSON: readWorkflow(root).jobs['lint-and-test'].steps.find(
-      (entry) => entry.run === 'node scripts/ci/budget-aggregate.mjs',
+      (entry) => entry.run === 'node scripts/ci/required-check.mjs',
     ).env.GATES_JSON,
     RETRIES_JSON: readWorkflow(root).jobs['lint-and-test'].steps.find(
-      (entry) => entry.run === 'node scripts/ci/budget-aggregate.mjs',
+      (entry) => entry.run === 'node scripts/ci/required-check.mjs',
     ).env.RETRIES_JSON,
     GITHUB_REPOSITORY: 'SwiggitySwerve/MekStation',
     GITHUB_RUN_ID: '48351185634',
@@ -410,7 +410,7 @@ test('Lint and Test grants actions: read and supplies GH_TOKEN for unacquired-le
   const aggregator = workflow.jobs['lint-and-test'];
   assert.equal(aggregator.permissions?.actions, 'read');
   const step = aggregator.steps.find(
-    (entry) => entry.run === 'node scripts/ci/budget-aggregate.mjs',
+    (entry) => entry.run === 'node scripts/ci/required-check.mjs',
   );
   assert.equal(step?.env?.GH_TOKEN, '${{ github.token }}');
 });
