@@ -20,7 +20,7 @@ A root gate SHALL invoke the TypeScript 7 entry point by explicit path, or throu
 
 The root `typecheck` script SHALL run `tsrs`, pinned to one exact version, in its default mode. It SHALL NOT use `--fast`, which does not promise the same errors as Microsoft's compiler for every program. Microsoft's TypeScript 7 SHALL stay installed as `typescript7`, at the TypeScript version `tsrs` reports, and a blocking CI check SHALL compare the two compilers' diagnostics.
 
-The comparison SHALL run on pushes to main, on the nightly schedule, and on pull requests that change the root `package.json`, `package-lock.json` or any `tsconfig*.json`. Other pull requests SHALL NOT run it. It SHALL fail its job when both compilers run properly on a project and their diagnostics differ, when the installed `tsrs` is not the pinned version, or when a compiler is missing or cannot start. A run that times out, crashes or prints unusable output SHALL be retried once; if it still fails, the check SHALL emit a warning annotation naming the project and SHALL NOT fail for that project.
+The comparison SHALL run on pushes to main, on the nightly schedule, and on pull requests that change the root `package.json`, `package-lock.json`, any `tsconfig*.json` or `scripts/qc/tsrs-side-check.mjs`. Other pull requests SHALL NOT run it. It SHALL fail its job when both compilers run properly on a project and their diagnostics differ, when the installed `tsrs` is not the pinned version, or when a compiler is missing or cannot start. A run that times out, crashes or prints unusable output SHALL be retried once; all runs SHALL share one two-minute limit, after which none starts. If a project still could not be compared, the check SHALL emit a warning annotation naming the project and SHALL NOT fail for that project.
 
 A repository test SHALL fail when any of these gates resolves a compiler whose major version is not 7.
 
@@ -68,7 +68,7 @@ The root `typecheck` script SHALL check three projects: the root, scripts and sc
 
 #### Scenario: A pull request that cannot change the compilers
 
-- **GIVEN** a pull request that changes none of the root `package.json`, `package-lock.json` or a `tsconfig*.json`
+- **GIVEN** a pull request that changes none of the root `package.json`, `package-lock.json`, a `tsconfig*.json` or the comparison script
 - **WHEN** PR Checks runs
 - **THEN** the comparison SHALL NOT run.
 
