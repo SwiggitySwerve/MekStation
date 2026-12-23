@@ -67,7 +67,7 @@ and `server.js` keeps the literal source requires that discovery follows. The
 exception holds only while three checks stand. (a) Hydration fails when a bundle
 imports a package that discovery did not find. (b) A standalone server that
 falls back to `tsx` because a bundle is missing logs a warning, and the
-packaged-socket validator (`scripts/validate-multiplayer-packaged-socket.mjs`)
+packaged-socket validator (`scripts/server/validate-multiplayer-packaged-socket.mjs`)
 fails when a bundle is missing. (c) Hydration fails when a module in the
 bundles' own graph (their esbuild metafile inputs) uses a construct that
 resolves from `server-runtime/` once bundled: a non-literal `require` or

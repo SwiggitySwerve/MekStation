@@ -11,7 +11,7 @@ import { parseArgs } from 'node:util';
 import {
   DEFAULT_FAMILY,
   isFamilyId,
-} from '../lib/runtime-parity/family-names.mjs';
+} from '../runtime-parity/shared/family-names.mjs';
 
 export { DEFAULT_FAMILY };
 

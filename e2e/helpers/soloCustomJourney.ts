@@ -8,7 +8,7 @@ import { expect, type Page } from '@playwright/test';
 import Database from 'better-sqlite3';
 
 import atlas from '../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
-import { playwrightDatabase } from '../../scripts/phase4/playwrightDatabase';
+import { playwrightDatabase } from '../../scripts/e2e/solo-copy/playwrightDatabase';
 import { resolveServerDatabase } from './campaignJournalTwoProcess';
 import { loadStock } from './customizerStock';
 import { expectQuickSheet } from './recordSheetViews';

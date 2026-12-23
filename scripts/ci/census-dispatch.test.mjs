@@ -11,7 +11,7 @@ import {
   familyDeriverFile,
   familyDeriverSha,
   gitBlobSha,
-} from '../lib/runtime-parity/fingerprints.mjs';
+} from '../runtime-parity/shared/fingerprints.mjs';
 import {
   CENSUS_WORKFLOW,
   MAX_IN_FLIGHT,
@@ -469,9 +469,9 @@ test('the pre-check runs only at the ref head with unchanged inputs, and only in
       'inputs changed locally',
       {
         localHead: () => HEAD,
-        changed: () => ['scripts/lib/runtime-parity/facts-core.mjs'],
+        changed: () => ['scripts/runtime-parity/shared/facts-core.mjs'],
       },
-      /^deriver fingerprint not pre-checked: scripts\/lib\/runtime-parity\/facts-core\.mjs changed in this checkout, so it doesn't speak for lane\/branch/m,
+      /^deriver fingerprint not pre-checked: scripts\/runtime-parity\/shared\/facts-core\.mjs changed in this checkout, so it doesn't speak for lane\/branch/m,
       false,
     ],
     [
@@ -521,7 +521,7 @@ test('the pre-check runs only at the ref head with unchanged inputs, and only in
 test('the pre-check inputs are the deriver files and the enabled baselines, read through real git status', async (t) => {
   const registry = readRegistry();
   // The deriver file names are fingerprints.mjs's own, not a copy.
-  const dir = 'scripts/lib/runtime-parity';
+  const dir = 'scripts/runtime-parity/shared';
   assert.deepEqual(precheckInputs(registry), [
     `${dir}/${CORE_DERIVER_FILE}`,
     `${dir}/${familyDeriverFile('battlemechs')}`,

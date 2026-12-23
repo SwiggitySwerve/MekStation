@@ -37,4 +37,4 @@ BattleMech BV owner. It does not implement CASE, heat, or BV arithmetic.
   The Battle Value rules stand beside the calculator, in the `battleValue*.RULES.md`
   files and `mechBV/` under `packages/engine/src/utils/construction/`. The accuracy
   gates (95% of Mechs within 1% of the reference value, 99.5% within 3%) are in
-  `scripts/validate-bv-reporting.ts`.
+  `scripts/validate-units/validate-bv-reporting.ts`.

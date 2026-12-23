@@ -6,7 +6,7 @@ Take an item off when it is built. Add one when you leave something undone.
 
 **Reading an old source.** The records were deleted after this list was made. Read one with `git show 718d1917c:<path>`. "Roadmap ledger" below means `openspec/planning/2026-09-12-roadmap-completion/units.json`; its narrative is `PROGRESS.md` beside it.
 
-**See also.** [Owner decisions](OWNER-DECISIONS.md) · [Campaign house rules](CAMPAIGN-HOUSE-RULES.md) · [Repository split plan](repository-split/2026-12-22-repository-split.md) · [Reusable miniature weapon connections](miniature-weapon-mounts.md)
+**See also.** [Owner decisions](OWNER-DECISIONS.md) · [Campaign house rules](CAMPAIGN-HOUSE-RULES.md) · [Reusable miniature weapon connections](miniature-weapon-mounts.md)
 
 ## Playing together
 
@@ -173,9 +173,11 @@ This work moves to its own repository. Until then its records stay where its scr
 ## Building MekStation
 
 - **Start the installed app before a release.** Every check stops at "the installer exists and holds the right server files". Nothing automatic opens the packaged app. _Where:_ `.github/workflows/release.yml`, `desktop-packs.yml`. _Source:_ roadmap ledger, `L2-GUI-SMOKE`.
-- **Finished code that only a test page or a script runs.** The simulation viewer (`src/components/simulation-viewer/`) is shown only by `src/pages/e2e/simulation-viewer.tsx`. The MegaMek board parser (`packages/engine/src/services/conversion/megaMekBoard.ts`) is used only by `scripts/audit-megamek-board-import.ts`. Give each a screen or remove it with its page or script.
+- **Finished code that only a test page or a script runs.** The simulation viewer (`src/components/simulation-viewer/`) is shown only by `src/pages/e2e/simulation-viewer.tsx`. The MegaMek board parser (`packages/engine/src/services/conversion/megaMekBoard.ts`) is used only by `scripts/mm-data/audit-megamek-board-import.ts`. Give each a screen or remove it with its page or script.
 - **Put the v2.2 warnings in the release notes.** The notes are generated from commits, so the "one machine only" and "do not expose the port" text will not appear unless someone adds it. _Where:_ `docs/releases/v2.2.0-topology.md`, "Generate release notes" in `.github/workflows/release.yml`.
 - **Use less memory.** `equipmentBVCatalogData.ts` loads 38 files at start, and `CanonicalUnitService` never drops a unit it has loaded.
+- **Stricter TypeScript options.** Next is `noImplicitReturns` for the whole app; some of its errors are in miniature screens, so it waits for the miniature work to move out. Then `verbatimModuleSyntax` and `noUncheckedIndexedAccess`, one package at a time, engine first. A package also needs its own `tsconfig.json` without browser types, so that engine code cannot use the browser. _Where:_ [TypeScript setup](development/coding-standards.md#typescript-setup).
+- **Large package updates.** Storybook, better-sqlite3 13, three, uuid 14, svg-pathdata 9, esbuild and xmldom 0.9 each change drawing, saved data, native builds or bundling, so each needs its own change and proof.
 - **A slow miniature test runs too often.** `stockMounts.test.ts` re-runs when anything in `public/` or `scripts/` changes. Narrow what it reads. _Where:_ `scripts/jest/cached-tests.js`.
 - **Re-capture two co-op scenario packs.** `coop-host-review` and `coop-guest-proposal` have no approved generator, so the Nightly re-capture skips them. It stops skipping a pack when this entry no longer names it. _Where:_ `e2e/scenario-packs/quarantine.ts`.
 - **Browser proof for thirteen campaign areas.** No browser test plays these through.

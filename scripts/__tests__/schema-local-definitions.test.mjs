@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { require as tsxRequire } from 'tsx/cjs/api';
 import { z } from 'zod';
 
-import { prepareSchemaDefinitions } from '../schema-local-definitions.mjs';
+import { prepareSchemaDefinitions } from '../schema/schema-local-definitions.mjs';
 
 const { validate } = tsxRequire(
   '../unit-conversion/schema.ts',

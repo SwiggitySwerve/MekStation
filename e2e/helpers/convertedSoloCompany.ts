@@ -15,7 +15,7 @@ import { changedRules } from './soloCampaign';
 function conversion<T>(request: object): T {
   const result = spawnSync(
     process.execPath,
-    ['--import', 'tsx', 'scripts/phase4/convertedSoloCopy.stdin.ts'],
+    ['--import', 'tsx', 'scripts/e2e/solo-copy/convertedSoloCopy.stdin.ts'],
     {
       input: JSON.stringify(request),
       encoding: 'utf8',

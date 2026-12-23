@@ -74,7 +74,7 @@ ammunition state. That correction must be independently verified after this
 preserving extraction.
 
 Defensive AMS/screen caps are a different rule and remain separate, including
-the defensive AMS calculation in `scripts/validate-bv-calculator.ts`. The ammo
+the defensive AMS calculation in `scripts/validate-units/validate-bv-calculator.ts`. The ammo
 matching audit uses the shared matcher and accumulation helper for its dummy
 BV=1 groups; it does not calculate this cap. Its normalization and Set-based
 deduplication remain unchanged.

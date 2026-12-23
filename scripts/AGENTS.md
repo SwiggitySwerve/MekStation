@@ -1,5 +1,7 @@
 # Script Surface Guide
 
+[`README.md`](./README.md) says what each folder is for. A new script goes in the folder for its purpose.
+
 - Keep executable contracts deterministic and compatible with `../package.json` and `../.github/workflows/`.
 - `qc/`: checks of code and product data only, never of whether a document or script name exists; never replace real API/engine proof with synthetic projections or mocks. Flow audits and UX walkthroughs are review evidence only, never merge authority; target one project/flow (`npm run qc:flow`), never all flows unfiltered. Scenario-pack recapture is generator-mined only; never hand-author packs or broaden comparators.
 - `next/run-next.mjs`: preserve build memory settings and known-output filtering.

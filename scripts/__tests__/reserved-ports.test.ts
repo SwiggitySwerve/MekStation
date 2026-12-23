@@ -102,8 +102,8 @@ describe('every entry point that lets the caller choose a port refuses 3773', ()
   });
 
   it.each([
-    'scripts/validate-multiplayer-dev-socket.mjs',
-    'scripts/validate-multiplayer-packaged-socket.mjs',
+    'scripts/server/validate-multiplayer-dev-socket.mjs',
+    'scripts/server/validate-multiplayer-packaged-socket.mjs',
   ])('%s (PORT)', (script) => {
     const result = runWithPort([script], { PORT: '3773' });
     expect(result.status).not.toBe(0);
@@ -120,8 +120,9 @@ const GUARDED: Record<string, RegExp> = {
   'playwright.config.ts':
     /assertPortNotReserved\(e2ePort, 'MEKSTATION_E2E_PORT'\)/,
   'scripts/next/run-dev.mjs': /resolveDevPort\(process\.env\.PORT\)/,
-  'scripts/validate-multiplayer-dev-socket.mjs': /assertPortNotReserved\(/,
-  'scripts/validate-multiplayer-packaged-socket.mjs':
+  'scripts/server/validate-multiplayer-dev-socket.mjs':
+    /assertPortNotReserved\(/,
+  'scripts/server/validate-multiplayer-packaged-socket.mjs':
     /avoidReservedPort\(3700[\s\S]*assertPortNotReserved\(/,
   'e2e/campaign-two-device-drive.spec.ts':
     /assertPortNotReserved\(\s*process\.env\.MEKSTATION_E2E_SECOND_PORT/,

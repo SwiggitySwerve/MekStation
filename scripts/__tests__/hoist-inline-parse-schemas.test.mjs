@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { hoistInlineParseSchemas } from '../hoist-inline-parse-schemas.mjs';
-import { ONCE_DECLARATION } from '../hoist-union-branches.js';
+import { hoistInlineParseSchemas } from '../schema/hoist-inline-parse-schemas.mjs';
+import { ONCE_DECLARATION } from '../schema/hoist-union-branches.js';
 
 test('moves inline schemas out, innermost first, and shares identical ones', () => {
   const { source, declarations } = hoistInlineParseSchemas(

@@ -2,7 +2,7 @@
  * Default invariant runner factory.
  *
  * Builds the canonical `InvariantRunner` used by the simulation CLI
- * (`scripts/run-simulation.ts`) in BOTH operating modes (preset and
+ * (`scripts/simulation/run-simulation.ts`) in BOTH operating modes (preset and
  * swarm). Registers the three core per-turn state invariants:
  *
  *   - `unit_position_uniqueness` — no two live units share a hex
@@ -10,7 +10,7 @@
  *   - `armor_bounds`             — armor/structure never go negative
  *
  * Why this lives in `src/` and not the script: audit 2026-06-09 finding
- * E-7 found the factory defined inline in `scripts/run-simulation.ts`
+ * E-7 found the factory defined inline in `scripts/simulation/run-simulation.ts`
  * and NEVER called — both CLI modes constructed `SimulationRunner`
  * without it, so the runner defaulted to an EMPTY `InvariantRunner`,
  * `runAll` always returned `[]`, and the CLI's "Total Violations"

@@ -42,8 +42,8 @@ export const JOB_ENVS = {
   combatSuite: {},
 };
 export const BV_PROVENANCE_FILES = [
-  'scripts/__tests__/unit-bv-provenance.test.ts',
-  'scripts/__tests__/unit-bv-cache-provenance.test.ts',
+  'scripts/unit-parity/__tests__/unit-bv-provenance.test.ts',
+  'scripts/unit-parity/__tests__/unit-bv-cache-provenance.test.ts',
 ];
 
 /** The string array `name` declared at the top level of script `file`. */
@@ -73,7 +73,7 @@ function readStringArray(file, name) {
 /** COMBAT_VALIDATION_TESTS, the files "Validate Combat Suite" runs. */
 export const COMBAT_SUITE_FILES = new Set(
   readStringArray(
-    fileURLToPath(new URL('../validate-combat-suite.mjs', import.meta.url)),
+    fileURLToPath(new URL('./validate-combat-suite.mjs', import.meta.url)),
     'COMBAT_VALIDATION_TESTS',
   ),
 );

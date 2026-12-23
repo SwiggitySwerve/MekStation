@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 /**
- * The package boundary gate (step 4 of
- * docs/repository-split/2026-12-22-repository-split.md).
+ * The package boundary gate; packages/README.md describes the packages.
  *
  * packages.json maps folders and files to engine, play, server and web (the
  * longest matching path wins), says what each may import, and lists the
@@ -217,7 +216,7 @@ function mayImportText(map, name) {
 
 /** Runs every check on `root`; with `write`, first rewrites the exception list. */
 export async function checkBoundaries(root, { write = false } = {}) {
-  // Loaded here so that survey.mjs can import the two helpers above without
+  // Loaded here so that the helpers above can be imported without
   // this repository's TypeScript.
   const { collectAstSignals } = await import('../agent-invariant-helpers.mjs');
   const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
