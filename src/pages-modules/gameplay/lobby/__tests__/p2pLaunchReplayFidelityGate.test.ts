@@ -12,6 +12,7 @@
  * reason. If this test fails because P2P was enabled, build B2 before
  * shipping.
  */
+import '@/lib/p2p/localBattleHost';
 import {
   isModeLaunchDisabled,
   modeAvailability,

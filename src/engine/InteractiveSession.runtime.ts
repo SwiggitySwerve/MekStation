@@ -31,7 +31,9 @@ export interface IInteractiveSessionRuntimeContext {
   readonly getSession: () => IGameSession;
   readonly setSession: (session: IGameSession) => void;
   readonly outcomeJournal: CombatOutcomeJournal;
-  readonly getOutcomePublicationStorage: () => IOutcomePublicationStorage;
+  readonly getOutcomePublicationStorage: () =>
+    | IOutcomePublicationStorage
+    | undefined;
   readonly getSuppressOutcomePublication: () => boolean;
   readonly getDeferCommandEffects?: () => boolean;
   readonly markMatchLogDiverged: () => void;

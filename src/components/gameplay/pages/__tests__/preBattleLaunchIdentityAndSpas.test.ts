@@ -8,6 +8,7 @@
 
 import type { NextRouter } from 'next/router';
 
+import '@/lib/p2p/localBattleHost';
 import { act, renderHook } from '@testing-library/react';
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';

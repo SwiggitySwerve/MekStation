@@ -18,6 +18,7 @@
 
 import type { IGameEvent } from '@/types/gameplay';
 
+import '@/lib/p2p/localBattleHost';
 import {
   hydrateRecoverableSessionWithReport,
   InteractiveSessionRecoveryCorruptError,

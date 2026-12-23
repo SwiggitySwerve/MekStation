@@ -1,4 +1,5 @@
 /** @spec openspec/specs/replay-library/spec.md */
+import '@/lib/p2p/localBattleHost';
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { createHash } from 'node:crypto';

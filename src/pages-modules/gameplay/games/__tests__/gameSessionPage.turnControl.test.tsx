@@ -1,3 +1,4 @@
+import '@/lib/p2p/localBattleHost';
 import 'fake-indexeddb/auto';
 import '@testing-library/jest-dom';
 import {

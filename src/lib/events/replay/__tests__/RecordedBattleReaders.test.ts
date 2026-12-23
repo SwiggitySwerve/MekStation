@@ -1,5 +1,6 @@
 /** @spec openspec/specs/replay-library/spec.md */
 /** @spec openspec/changes/version-battle-turn-sequence/specs/replay-library/spec.md */
+import '@/lib/p2p/localBattleHost';
 import { hydrateRecoverableSessionWithReport } from '@/engine/InteractiveSession.persistence';
 import { buildMirrorSessionGated } from '@/lib/multiplayer/mirrorMatchSession';
 import {

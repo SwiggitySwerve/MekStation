@@ -1,4 +1,5 @@
 /** @spec openspec/specs/multiplayer-server/spec.md */
+import '@/lib/p2p/localBattleHost';
 import { createHash } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';

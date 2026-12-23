@@ -12,6 +12,7 @@
  * by fake-indexeddb, including earlier openings that lack a seed.
  */
 
+import '@/lib/p2p/localBattleHost';
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 

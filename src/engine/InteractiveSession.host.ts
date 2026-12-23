@@ -1,0 +1,92 @@
+/**
+ * What a local battle borrows from the app around it: somewhere to save the
+ * match log, and a way to tell the player that a save failed. The engine has
+ * neither. The web app passes them in once, from `lib/p2p/localBattleHost.ts`,
+ * before any page runs. With none, as on the server, nothing is saved.
+ *
+ * @spec openspec/specs/game-session-management/spec.md
+ */
+import type { IAssignedCatalogUnit } from '@/types/campaign/AssignedDesign';
+
+import {
+  GameEventType,
+  type IGameEvent,
+} from '@/types/gameplay/GameSessionInterfaces';
+
+import type {
+  IOutcomePublicationRecord,
+  IPendingOutcomePublication,
+} from './combatOutcomeJournal';
+
+/** The parts of a saved match log that a session reads and writes. */
+export interface IInteractiveMatchLog {
+  appendEvent(
+    matchId: string,
+    event: IGameEvent,
+    outcomePublication?: IPendingOutcomePublication,
+  ): Promise<unknown>;
+  flushPendingWrites(): Promise<void>;
+  getEventsForMatch(matchId: string): Promise<IGameEvent[]>;
+  getLastSequence(matchId: string): Promise<number | null>;
+  getMatchMetadata(matchId: string): Promise<
+    | {
+        readonly assignedCatalogUnits?: readonly IAssignedCatalogUnit[];
+      }
+    | undefined
+  >;
+  upsertMatchMetadata(metadata: {
+    readonly matchId: string;
+    readonly status?: 'active' | 'completed';
+    readonly assignedCatalogUnits?: readonly IAssignedCatalogUnit[];
+  }): Promise<unknown>;
+  markMatchCompleted(matchId: string, completedAt?: string): Promise<unknown>;
+  getOutcomePublication(
+    matchId: string,
+    terminalEventId: string,
+  ): Promise<IOutcomePublicationRecord | undefined>;
+  acknowledgeOutcomePublication(
+    matchId: string,
+    terminalEventId: string,
+  ): Promise<void>;
+}
+
+export interface IInteractiveSessionHost {
+  readonly matchLog: IInteractiveMatchLog;
+  readonly showError: (message: string) => void;
+}
+
+let host: IInteractiveSessionHost | undefined;
+
+export function setInteractiveSessionHost(next: IInteractiveSessionHost): void {
+  host = next;
+}
+
+export function getInteractiveSessionHost():
+  | IInteractiveSessionHost
+  | undefined {
+  return host;
+}
+
+/** The app's match log, for a caller that named no storage of its own. */
+export function requireHostMatchLog(): IInteractiveMatchLog {
+  if (!host) throw new Error('No match log was passed to the battle engine');
+  return host.matchLog;
+}
+
+/** Saves one event, and marks the match completed once its last one is in. */
+export function persistMatchEvent(
+  matchId: string,
+  event: IGameEvent,
+  storage: Pick<IInteractiveMatchLog, 'appendEvent'> &
+    Partial<Pick<IInteractiveMatchLog, 'markMatchCompleted'>>,
+  outcomePublication?: IPendingOutcomePublication,
+): Promise<unknown> {
+  const append =
+    outcomePublication === undefined
+      ? storage.appendEvent(matchId, event)
+      : storage.appendEvent(matchId, event, outcomePublication);
+  return append.then(() => {
+    if (event.type !== GameEventType.GameEnded) return;
+    return storage.markMatchCompleted?.(matchId, event.timestamp);
+  });
+}

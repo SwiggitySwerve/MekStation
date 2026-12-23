@@ -24,7 +24,6 @@ import type {
 } from '@/utils/gameplay/physicalAttacks';
 
 import { type IDeriveCombatOutcomeOptions } from '@/lib/combat/outcome/combatOutcome';
-import { matchLogStorage } from '@/lib/p2p/matchLogStorage';
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededD6Roller, SeededRandom } from '@/simulation/core';
 import {
@@ -92,6 +91,10 @@ import {
   type ApplyMovementArgs,
   type IInteractiveSessionPhysicalAttackOptions,
 } from './InteractiveSession.commands';
+import {
+  getInteractiveSessionHost,
+  requireHostMatchLog,
+} from './InteractiveSession.host';
 import {
   abortInteractiveSession,
   advanceInteractiveSession,
@@ -217,8 +220,8 @@ export class InteractiveSession
   private readonly d6Roller?: D6Roller;
   private startedAt: string;
   private readonly outcomeJournal = new CombatOutcomeJournal();
-  private outcomePublicationStorage: OutcomePublicationStorage =
-    matchLogStorage;
+  private outcomePublicationStorage: OutcomePublicationStorage | undefined =
+    getInteractiveSessionHost()?.matchLog;
 
   /** Scratch flag: finalize state on game-over but never touch the bus. */
   private suppressOutcomePublication = false;
@@ -410,7 +413,7 @@ export class InteractiveSession
 
   static async fromMatchLog(
     matchId: string,
-    storage: MatchLogHydrationStorage = matchLogStorage,
+    storage: MatchLogHydrationStorage = requireHostMatchLog(),
   ): Promise<IGameSession> {
     return hydrateSessionFromMatchLog(matchId, storage);
   }
@@ -611,7 +614,8 @@ export class InteractiveSession
       opponentAdapted,
       local?.recorder,
     );
-    instance.outcomePublicationStorage = publicationStorage ?? matchLogStorage;
+    instance.outcomePublicationStorage =
+      publicationStorage ?? getInteractiveSessionHost()?.matchLog;
     instance.outcomeJournal.adopt(
       session,
       await loadSessionOutcomePublication(
@@ -983,7 +987,7 @@ export class InteractiveSession
 
 export async function recoverInteractiveSession(
   matchId: string,
-  storage: MatchLogHydrationStorage = matchLogStorage,
+  storage: MatchLogHydrationStorage = requireHostMatchLog(),
   readCustom?: ReadCustomCombatDefinition,
 ): Promise<InteractiveSession> {
   const session = await hydrateRecoverableSessionFromMatchLog(matchId, storage);

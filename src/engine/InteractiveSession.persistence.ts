@@ -1,15 +1,10 @@
 import type { IAssignedCatalogUnit } from '@/types/campaign/AssignedDesign';
 
-import { toast } from '@/components/shared/Toast';
 import {
   gateReplaySurfaceHistory,
   type IReplaySurfaceBlockedEvent,
   type IReplaySurfaceReport,
 } from '@/lib/events/replay/ReplaySurfaceGate';
-import {
-  matchLogStorage,
-  type MatchLogStorage,
-} from '@/lib/p2p/matchLogStorage';
 import {
   GameEventType,
   type IGameSession,
@@ -26,21 +21,31 @@ import {
   type IOutcomePublicationRecord,
   type IOutcomePublicationStorage,
 } from './combatOutcomeJournal';
+import {
+  getInteractiveSessionHost,
+  requireHostMatchLog,
+  type IInteractiveMatchLog,
+} from './InteractiveSession.host';
 
 export type OutcomePublicationStorage = IOutcomePublicationStorage;
 
+/** Whether `storage` is the app's own match log, outside a browser. */
+function isHostLogWithoutBrowser(storage: OutcomePublicationStorage): boolean {
+  return (
+    storage === getInteractiveSessionHost()?.matchLog &&
+    (typeof window === 'undefined' ||
+      typeof globalThis.indexedDB === 'undefined')
+  );
+}
+
 export async function loadSessionOutcomePublication(
   session: IGameSession,
-  storage: OutcomePublicationStorage = matchLogStorage,
+  storage: OutcomePublicationStorage | undefined = getInteractiveSessionHost()
+    ?.matchLog,
 ): Promise<IOutcomePublicationRecord | undefined> {
   const terminal = getSessionTerminalEvent(session);
   if (!terminal) return undefined;
-  if (
-    storage === matchLogStorage &&
-    (typeof window === 'undefined' ||
-      typeof globalThis.indexedDB === 'undefined')
-  )
-    return undefined;
+  if (!storage || isHostLogWithoutBrowser(storage)) return undefined;
   return storage.getOutcomePublication(
     session.matchId ?? session.id,
     terminal.id,
@@ -52,12 +57,7 @@ export function persistInteractiveOutcomeAcknowledgement(
   pending: IPendingOutcomePublication,
 ): void {
   const storage = context.getOutcomePublicationStorage();
-  if (
-    storage === matchLogStorage &&
-    (typeof window === 'undefined' ||
-      typeof globalThis.indexedDB === 'undefined')
-  )
-    return;
+  if (!storage || isHostLogWithoutBrowser(storage)) return;
   if (!storage.acknowledgeOutcomePublication) {
     context.outcomeJournal.retry(pending);
     reportMatchLogDivergence(
@@ -113,12 +113,12 @@ export class InteractiveSessionLaunchPersistenceError extends Error {
 }
 
 export type MatchLogHydrationStorage = Pick<
-  MatchLogStorage,
+  IInteractiveMatchLog,
   'getEventsForMatch'
 > &
   Partial<
     Pick<
-      MatchLogStorage,
+      IInteractiveMatchLog,
       | 'getLastSequence'
       | 'getMatchMetadata'
       | 'getOutcomePublication'
@@ -127,13 +127,13 @@ export type MatchLogHydrationStorage = Pick<
   >;
 
 type InteractiveLaunchRecoveryStorage = Pick<
-  MatchLogStorage,
+  IInteractiveMatchLog,
   'appendEvent' | 'flushPendingWrites' | 'upsertMatchMetadata'
 >;
 
 export async function persistInteractiveLaunchRecoveryLog(
   session: IGameSession,
-  storage: InteractiveLaunchRecoveryStorage = matchLogStorage,
+  storage: InteractiveLaunchRecoveryStorage = requireHostMatchLog(),
   assignedCatalogUnits?: readonly IAssignedCatalogUnit[],
 ): Promise<void> {
   const matchId = session.matchId ?? session.id;
@@ -160,7 +160,7 @@ export async function persistInteractiveLaunchRecoveryLog(
 
 export async function hydrateSessionFromMatchLog(
   matchId: string,
-  storage: MatchLogHydrationStorage = matchLogStorage,
+  storage: MatchLogHydrationStorage = requireHostMatchLog(),
 ): Promise<IGameSession> {
   const events = await storage.getEventsForMatch(matchId);
   const session = hydrateGameSessionFromEvents(matchId, events);
@@ -172,7 +172,7 @@ export async function hydrateSessionFromMatchLog(
 
 export async function hydrateRecoverableSessionFromMatchLog(
   matchId: string,
-  storage: MatchLogHydrationStorage = matchLogStorage,
+  storage: MatchLogHydrationStorage = requireHostMatchLog(),
 ): Promise<IGameSession> {
   const { session } = await hydrateRecoverableSessionWithReport(
     matchId,
@@ -195,7 +195,7 @@ export async function hydrateRecoverableSessionFromMatchLog(
  */
 export async function hydrateRecoverableSessionWithReport(
   matchId: string,
-  storage: MatchLogHydrationStorage = matchLogStorage,
+  storage: MatchLogHydrationStorage = requireHostMatchLog(),
 ): Promise<{ session: IGameSession; report: IReplaySurfaceReport }> {
   const events = await storage.getEventsForMatch(matchId);
   if (events.length === 0) {
@@ -269,10 +269,7 @@ async function reportTailDivergenceIfNeeded(
 }
 
 export function showMatchLogDivergenceToast(): void {
-  toast({
-    message: MATCH_LOG_DIVERGENCE_MESSAGE,
-    variant: 'error',
-  });
+  getInteractiveSessionHost()?.showError(MATCH_LOG_DIVERGENCE_MESSAGE);
 }
 
 export function reportMatchLogDivergence(error: unknown): void {
