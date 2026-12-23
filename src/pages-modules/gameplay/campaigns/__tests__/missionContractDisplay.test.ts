@@ -5,9 +5,13 @@ import {
 import { createContract, type IContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
-import { AtBMoraleLevel } from '@/types/campaign/scenario/scenarioTypes';
+import {
+  AtBMoraleLevel,
+  CombatRole,
+} from '@/types/campaign/scenario/scenarioTypes';
 
 import {
+  battleFacts,
   contractProgress,
   formatContractSalvageShare,
 } from '../missionContractDisplay';
@@ -40,6 +44,27 @@ it('shows what a running contract has done and when it pays next', () => {
   expect(
     shown({ ...contract, endDate: '3025-01-10T12:00:00.000Z' }).at(-1),
   ).toBe('Next Payment: The rest, when the contract ends');
+});
+
+it('tells the player what a battle will be fought in', () => {
+  const facts = battleFacts(
+    {
+      id: 'b',
+      forceId: 'f',
+      role: CombatRole.PATROL,
+      enemy: 'Liao',
+      scenarioType: 'probe',
+      conditions: { light: 'moonless', wind: 'moderate', gravity: 0.8 },
+      strengthPercent: 100,
+      offeredOn: '3025-01-03',
+      dueOn: '3025-01-10',
+    },
+    new Map(),
+  );
+  expect(facts).toContainEqual({
+    label: 'Conditions',
+    value: 'Moonless Night, Clear, Moderate Gale, 0.8 G',
+  });
 });
 
 it('adds nothing to a contract on the old rules', () => {

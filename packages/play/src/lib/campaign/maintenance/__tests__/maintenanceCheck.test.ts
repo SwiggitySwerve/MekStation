@@ -1,6 +1,10 @@
 import { PartQuality } from '@/types/campaign/quality/PartQuality';
 
-import { checkMaintenance, maintenanceTarget } from '../maintenanceCheck';
+import {
+  checkMaintenance,
+  maintenanceDamage,
+  maintenanceTarget,
+} from '../maintenanceCheck';
 
 const { A, B, C, D, E, F } = PartQuality;
 
@@ -20,6 +24,35 @@ describe('maintenanceTarget', () => {
     ['no money', { quality: D, techSkill: 7, unpaid: true }, 7],
   ])('with %s', (_what, input, target) => {
     expect(maintenanceTarget(input)).toBe(target);
+  });
+});
+
+describe('maintenanceDamage', () => {
+  // The margins of Maintenance.java:580-659, each side of every edge.
+  it.each([
+    [A, -1, 0],
+    [A, -2, 1],
+    [A, -3, 1],
+    [A, -4, 2],
+    [A, -5, 3],
+    [A, -6, 3],
+    [A, -7, 4],
+    [B, -2, 0],
+    [B, -3, 1],
+    [B, -6, 1],
+    [B, -7, 2],
+    [C, -3, 0],
+    [C, -4, 1],
+    [C, -6, 1],
+    [C, -7, 2],
+    [D, -4, 0],
+    [D, -5, 1],
+    [E, -5, 0],
+    [E, -6, 1],
+    [F, -6, 0],
+    [F, -7, 1],
+  ])('quality %s with a margin of %i does %i', (quality, margin, points) => {
+    expect(maintenanceDamage(quality, margin)).toBe(points);
   });
 });
 

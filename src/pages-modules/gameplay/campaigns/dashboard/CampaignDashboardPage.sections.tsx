@@ -117,14 +117,14 @@ export function CampaignHeaderContent({
   isAdvancing = false,
 }: CampaignHeaderContentProps): React.ReactElement {
   return (
-    <div className="flex items-center gap-4">
+    <div className="flex flex-wrap items-center gap-4">
       <div className="text-right">
         <p className="text-text-theme-secondary text-sm">Current Date</p>
         <p className="text-text-theme-primary text-lg font-semibold">
           {formatCampaignDate(currentDate)}
         </p>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Button
           variant="primary"
           onClick={onAdvanceDay}

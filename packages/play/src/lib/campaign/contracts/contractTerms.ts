@@ -1,0 +1,370 @@
+/**
+ * The terms of a contract: what an employer offers and what bargaining can
+ * make of it. Rules: contracts/RULES.md.
+ *
+ * Each term stands on a step from 1 to 17 that sets its worth. From MekHQ at
+ * e7adc2c: the steps are ChaosContractStepsTable, the first offer is
+ * ChaosContractDeterminationTerms, bargaining and haggling are
+ * ContractNegotiationDialog.java:927-1000 and :1238-1331.
+ */
+import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
+import type { CommandRights, IContract } from '@/types/campaign/Mission';
+
+import { isRosterPilotDeployable } from '@/lib/campaign/personnel/statusRules';
+import {
+  administrationSkill,
+  isAdministrator,
+  SUPPORT_SKILL_LEVEL,
+} from '@/lib/campaign/personnel/supportSkills';
+import {
+  CONTRACT_TERMS,
+  type ContractTerm,
+  type IContractTerms,
+  type IContractTermSteps,
+} from '@/types/campaign/contracts/contractTerms';
+import { AtBContractType } from '@/types/campaign/contracts/contractTypes';
+import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
+import { Money } from '@/types/campaign/Money';
+
+import { MERCENARY_EMPLOYERS } from './contractMarketConstants';
+import { buildOutcomePaymentTerms } from './contractPayment';
+import { pickRandom, type RandomFn } from './contractRandomHelpers';
+
+const LAST_STEP = 17;
+
+/** The step whose pay is the full amount; every offer starts here. */
+const FULL_PAY_STEP = 7;
+
+const PAY = [
+  0.5, 0.55, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9,
+  2,
+];
+/** Battle-loss compensation, from step 9 on, is not modelled. */
+const SUPPORT = [0, 0.2, 0.4, 0.6, 0.7, 0.8, 0.9];
+const TRANSPORT = [0, 0, 0, 0, 0, 0.25, 0.5, 0.75];
+const SALVAGE = [0, 0, 0.25, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9];
+/** The one step that pays the share in cash and leaves the wrecks. */
+const EXCHANGE_STEP = 3;
+
+const SHARES = {
+  pay: PAY,
+  support: SUPPORT,
+  transport: TRANSPORT,
+  salvage: SALVAGE,
+};
+
+/** The share, 0 to 2, a money term is worth on a step. */
+export const termShare = (
+  term: Exclude<ContractTerm, 'command'>,
+  step: number,
+): number => SHARES[term][step - 1] ?? 1;
+
+function commandRightsAt(step: number): CommandRights {
+  if (step <= 3) return 'Integrated';
+  if (step <= 7) return 'House';
+  return step <= 10 ? 'Liaison' : 'Independent';
+}
+
+/** What a term is worth on a step, as the player reads it. */
+export function describeTerm(term: ContractTerm, step: number): string {
+  if (term === 'command') return commandRightsAt(step);
+  const share = termShare(term, step);
+  if (!share) return 'None';
+  const percent = `${Math.round(share * 100)}%`;
+  return term === 'salvage' && step === EXCHANGE_STEP
+    ? `${percent} in Cash`
+    : percent;
+}
+
+/** The nearest step in a direction where the term is worth something else. */
+function differentStep(
+  term: ContractTerm,
+  from: number,
+  direction: 1 | -1,
+): number | undefined {
+  const now = describeTerm(term, from);
+  for (
+    let step = from + direction;
+    step >= 1 && step <= LAST_STEP;
+    step += direction
+  )
+    if (describeTerm(term, step) !== now) return step;
+  return undefined;
+}
+
+// Offers ---------------------------------------------------------------------
+
+/** Steps by the total of two dice: 2-5, 6-7, 8-9, 10-11 and 12. */
+const OFFERED: Record<Exclude<ContractTerm, 'pay'>, readonly number[]> = {
+  support: [3, 4, 5, 6, 7],
+  transport: [5, 6, 7, 8, 9],
+  salvage: [3, 4, 5, 6, 7],
+  command: [3, 7, 8, 11, 11],
+};
+const ROLLED_TERMS = ['command', 'salvage', 'support', 'transport'] as const;
+
+type TermShift = Partial<Record<Exclude<ContractTerm, 'pay'>, number>>;
+const GARRISON: TermShift = { support: 1, salvage: 1, command: -2 };
+const RAID: TermShift = { command: -1 };
+const EXPEDITION: TermShift = { transport: 1 };
+const INVASION: TermShift = {
+  support: -1,
+  transport: 2,
+  salvage: -1,
+  command: 1,
+};
+
+/**
+ * What the kind of work adds to an offer (ContractObjectiveType.java:44-121).
+ * Its pay change is left out: our base pay already differs by kind of work.
+ */
+const WORK_SHIFT: Record<AtBContractType, TermShift> = {
+  [AtBContractType.GARRISON_DUTY]: GARRISON,
+  [AtBContractType.CADRE_DUTY]: GARRISON,
+  [AtBContractType.SECURITY_DUTY]: GARRISON,
+  [AtBContractType.RIOT_DUTY]: GARRISON,
+  [AtBContractType.RETAINER]: GARRISON,
+  [AtBContractType.DIVERSIONARY_RAID]: RAID,
+  [AtBContractType.OBJECTIVE_RAID]: RAID,
+  [AtBContractType.RECON_RAID]: RAID,
+  [AtBContractType.EXTRACTION_RAID]: RAID,
+  [AtBContractType.OBSERVATION_RAID]: RAID,
+  [AtBContractType.ASSASSINATION]: RAID,
+  [AtBContractType.GUERRILLA_WARFARE]: RAID,
+  [AtBContractType.PIRATE_HUNTING]: RAID,
+  [AtBContractType.ESPIONAGE]: EXPEDITION,
+  [AtBContractType.SABOTAGE]: EXPEDITION,
+  [AtBContractType.TERRORISM]: EXPEDITION,
+  [AtBContractType.MOLE_HUNTING]: EXPEDITION,
+  [AtBContractType.PLANETARY_ASSAULT]: INVASION,
+  [AtBContractType.RELIEF_DUTY]: INVASION,
+};
+
+const roll2d6 = (random: RandomFn): number =>
+  Math.floor(random() * 6) + Math.floor(random() * 6) + 2;
+
+function offeredStep(steps: readonly number[], roll: number): number {
+  if (roll <= 5) return steps[0];
+  if (roll <= 7) return steps[1];
+  if (roll <= 9) return steps[2];
+  return roll <= 11 ? steps[3] : steps[4];
+}
+
+/** What an employer offers; `modifier` is its standing with the company. */
+export function rollContractTerms(
+  work: AtBContractType,
+  fullPay: Money,
+  modifier: number,
+  random: RandomFn,
+): IContractTerms {
+  const steps = { pay: FULL_PAY_STEP } as Record<ContractTerm, number>;
+  for (const term of ROLLED_TERMS) {
+    const step =
+      offeredStep(OFFERED[term], roll2d6(random) + modifier) +
+      (WORK_SHIFT[work][term] ?? 0);
+    steps[term] = Math.max(1, Math.min(LAST_STEP, step));
+  }
+  return { offered: steps, agreed: steps, fullPay: fullPay.amount };
+}
+
+/** The contract fields its terms decide. */
+export function contractFieldsFromTerms(
+  terms: IContractTerms,
+): Required<
+  Pick<
+    IContract,
+    | 'terms'
+    | 'paymentTerms'
+    | 'salvagePercent'
+    | 'salvageRights'
+    | 'commandRights'
+  >
+> {
+  const { agreed, fullPay } = terms;
+  const salvage = termShare('salvage', agreed.salvage);
+  const salvagePercent = Math.round(salvage * 100);
+  return {
+    terms,
+    paymentTerms: buildOutcomePaymentTerms(
+      new Money(fullPay).multiply(termShare('pay', agreed.pay)),
+      salvagePercent,
+    ),
+    salvagePercent,
+    salvageRights: !salvage
+      ? 'None'
+      : agreed.salvage === EXCHANGE_STEP
+        ? 'Exchange'
+        : 'Integrated',
+    commandRights: commandRightsAt(agreed.command),
+  };
+}
+
+// Bargaining -----------------------------------------------------------------
+
+const MOST_TERMS_LOWERED = 2;
+const MOST_STEPS_LOWERED = 4;
+const STEPS_FOR_A_RAISE = 2;
+const MOST_RAISES = 2;
+
+/** What the company gave up and took, against the offer. */
+export function stepsInHand(
+  { offered }: IContractTerms,
+  to: IContractTermSteps,
+): {
+  readonly termsLowered: number;
+  readonly givenUp: number;
+  readonly raises: number;
+  /** Steps given up and not yet spent on a raise. */
+  readonly inHand: number;
+} {
+  const moves = CONTRACT_TERMS.map((term) => to[term] - offered[term]);
+  const lowered = moves.filter((move) => move < 0);
+  const givenUp = -lowered.reduce((sum, move) => sum + move, 0);
+  const raises = moves.reduce((sum, move) => sum + Math.max(0, move), 0);
+  return {
+    termsLowered: lowered.length,
+    givenUp,
+    raises,
+    inHand: givenUp - raises * STEPS_FOR_A_RAISE,
+  };
+}
+
+/** Why the employer refuses these terms, if it does. */
+export function bargainRefusal(
+  terms: IContractTerms,
+  to: IContractTermSteps,
+): string | undefined {
+  if (
+    CONTRACT_TERMS.some(
+      (term) =>
+        !Number.isInteger(to[term]) || to[term] < 1 || to[term] > LAST_STEP,
+    )
+  )
+    return 'These terms cannot be read.';
+  const { termsLowered, givenUp, raises, inHand } = stepsInHand(terms, to);
+  if (termsLowered > MOST_TERMS_LOWERED)
+    return `You can give ground on ${MOST_TERMS_LOWERED} terms at most.`;
+  if (givenUp > MOST_STEPS_LOWERED)
+    return `You can give up ${MOST_STEPS_LOWERED} steps at most.`;
+  if (raises > MOST_RAISES)
+    return `The employer agrees to ${MOST_RAISES} raises at most.`;
+  if (inHand < 0)
+    return `Every raise costs ${STEPS_FOR_A_RAISE} steps given up on another term.`;
+  return undefined;
+}
+
+/** Moves one term up or down as the employer allows, or says why it does not. */
+export function moveTerm(
+  terms: IContractTerms,
+  from: IContractTermSteps,
+  term: ContractTerm,
+  direction: 1 | -1,
+): IContractTermSteps | string {
+  const offered = terms.offered[term];
+  const now = from[term];
+  let step: number | undefined;
+  if (direction === -1) {
+    step = now > offered ? now - 1 : differentStep(term, now, -1);
+    if (step === undefined) return 'This term cannot go lower.';
+  } else if (now < offered) {
+    // Back up the way it came down.
+    step = offered;
+    for (
+      let below = differentStep(term, step, -1);
+      below !== undefined && below > now;
+      below = differentStep(term, step, -1)
+    )
+      step = below;
+  } else {
+    if (differentStep(term, now, 1) === undefined)
+      return 'This term cannot go higher.';
+    step = now + 1;
+  }
+  const to = { ...from, [term]: step };
+  return bargainRefusal(terms, to) ?? to;
+}
+
+/** Steps up from `now` until the term is worth more: 1 for most. */
+export const stepsToBetter = (
+  term: ContractTerm,
+  now: number,
+): number | undefined => {
+  const next = differentStep(term, now, 1);
+  return next === undefined ? undefined : next - now;
+};
+
+// Haggling -------------------------------------------------------------------
+
+/** What a level 0 negotiator needs on two dice (SkillType.java:2343-2345). */
+const NEGOTIATION_BASE = 10;
+
+/** Mercenary employers send a Regular, the powers a Veteran (EmployerNegotiator). */
+function employerLevel(employer: string): number {
+  return SUPPORT_SKILL_LEVEL[
+    MERCENARY_EMPLOYERS.includes(employer)
+      ? MarketExperienceLevel.REGULAR
+      : MarketExperienceLevel.VETERAN
+  ];
+}
+
+/** The best administrator on duty. Our staff have one skill, used here too. */
+export function bestNegotiator(
+  roster: readonly ICampaignRosterEntry[],
+): ICampaignRosterEntry | undefined {
+  return roster
+    .filter((entry) => isAdministrator(entry) && isRosterPilotDeployable(entry))
+    .sort((a, b) => administrationSkill(b) - administrationSkill(a))[0];
+}
+
+/** Steps for a check's margin: 1-2 is one, 3-4 two, up to four either way. */
+function marginSteps(margin: number): number {
+  return Math.sign(margin) * Math.min(4, Math.ceil(Math.abs(margin) / 2));
+}
+
+/** Why the company cannot haggle over this offer, if it cannot. */
+export function haggleRefusal(
+  terms: IContractTerms,
+  negotiator: ICampaignRosterEntry | undefined,
+): string | undefined {
+  if (terms.haggle) return 'You have haggled over this offer already.';
+  if (!negotiator) return 'Haggling takes an administrator on duty.';
+  return CONTRACT_TERMS.some(
+    (term) => terms.agreed[term] !== terms.offered[term],
+  )
+    ? 'Put every term back to the offer before you haggle.'
+    : undefined;
+}
+
+/**
+ * One opposed Negotiation check. Each step won improves a random term, each
+ * step lost lowers one, and the result is the employer's new offer.
+ */
+export function haggle(
+  terms: IContractTerms,
+  employer: string,
+  negotiator: ICampaignRosterEntry,
+  random: RandomFn,
+): IContractTerms {
+  const check = (level: number) =>
+    marginSteps(roll2d6(random) - (NEGOTIATION_BASE - level));
+  const margin =
+    check(administrationSkill(negotiator)) - check(employerLevel(employer));
+  const direction = margin > 0 ? 1 : -1;
+  const steps: Record<ContractTerm, number> = { ...terms.offered };
+  const moved: ContractTerm[] = [];
+  for (let left = Math.abs(margin); left > 0; left--) {
+    const open = CONTRACT_TERMS.filter(
+      (term) => differentStep(term, steps[term], direction) !== undefined,
+    );
+    if (!open.length) break;
+    const term = pickRandom(open, random);
+    steps[term] = differentStep(term, steps[term], direction) ?? steps[term];
+    moved.push(term);
+  }
+  return {
+    ...terms,
+    offered: steps,
+    agreed: steps,
+    haggle: { negotiator: negotiator.pilotName, margin, moved },
+  };
+}

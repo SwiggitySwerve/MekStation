@@ -7,6 +7,13 @@
  */
 import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 
+import {
+  RANK_SYSTEM_CLAN,
+  RANK_SYSTEM_COMSTAR,
+  RANK_SYSTEM_GENERIC_HOUSE,
+  RANK_SYSTEM_MERCENARY,
+  RANK_SYSTEM_SLDF,
+} from '@/lib/campaign/ranks/rankSystems';
 import { PersonnelMarketStyle } from '@/types/campaign/markets/marketTypes';
 
 import type { ICampaignOptionMeta } from './campaignOptionMeta';
@@ -42,6 +49,7 @@ const paysParts = (o: ICampaignOptions) =>
   o.payForRepairs || o.payForAmmunition;
 const weeklyBattles = (o: ICampaignOptions) => o.useAtBScenarios === true;
 const trains = (o: ICampaignOptions) => o.vocationalXP !== 0;
+const hasEvents = (o: ICampaignOptions) => o.useRandomEvents;
 const tracksStanding = (o: ICampaignOptions) => o.trackFactionStanding;
 
 const SECTIONS: readonly {
@@ -185,6 +193,17 @@ const SECTIONS: readonly {
       { key: 'turnoverPayoutMultiplier', appliesWhen: leaves },
       { key: 'automaticAwards', whenAbsent: false },
       { key: 'useHRStrain', whenAbsent: false, appliesWhen: leaves },
+      {
+        key: 'rankSystemCode',
+        // An unknown code uses the mercenary ranks, so they come last.
+        choices: [
+          RANK_SYSTEM_GENERIC_HOUSE,
+          RANK_SYSTEM_SLDF,
+          RANK_SYSTEM_COMSTAR,
+          RANK_SYSTEM_CLAN,
+          RANK_SYSTEM_MERCENARY,
+        ].map(({ code, name }) => ({ value: code, label: name })),
+      },
     ],
   },
   {
@@ -200,6 +219,26 @@ const SECTIONS: readonly {
       { key: 'usePrisonerEvents' },
       { key: 'trackFactionStanding' },
       { key: 'regardChangeMultiplier', appliesWhen: tracksStanding },
+      {
+        key: 'contractMarketMethod',
+        whenAbsent: 'none',
+        choices: [
+          { value: 'atb_monthly', label: 'On' },
+          { value: 'none', label: 'Off' },
+        ],
+      },
+    ],
+  },
+  {
+    title: 'Events',
+    options: [
+      { key: 'useRandomEvents' },
+      { key: 'useLifeEvents', appliesWhen: hasEvents },
+      {
+        key: 'simulateGrayMonday',
+        whenAbsent: false,
+        appliesWhen: hasEvents,
+      },
     ],
   },
   {

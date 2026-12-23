@@ -35,6 +35,7 @@ const { units } = read<{
     chassis: string;
     model: string;
     year: number;
+    techBase: string;
     path: string;
   }[];
 }>('units/battlemechs/index.json');
@@ -43,9 +44,13 @@ it.each(UNIT_MARKET_DESIGNS)('$name', (design) => {
   const entry = units.find(({ id }) => id === design.id)!;
   expect({
     id: entry.id,
-    name: `${entry.chassis} ${entry.model}`,
-    variant: entry.model,
+    name:
+      entry.model === 'Unknown'
+        ? entry.chassis
+        : `${entry.chassis} ${entry.model}`,
+    variant: entry.model === 'Unknown' ? 'Standard' : entry.model,
     year: entry.year,
+    clan: entry.techBase === 'CLAN',
     ...calculateMechCost(
       read<IMechCostUnit>(`units/battlemechs/${entry.path}`),
       priceOf,
@@ -55,6 +60,7 @@ it.each(UNIT_MARKET_DESIGNS)('$name', (design) => {
     name: design.name,
     variant: design.variant,
     year: design.year,
+    clan: design.clan,
     total: design.baseCost,
     unpriced: [],
   });

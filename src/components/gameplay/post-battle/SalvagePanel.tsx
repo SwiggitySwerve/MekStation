@@ -137,15 +137,12 @@ export function SalvagePanel({
           </div>
         </div>
 
-        {report.auctionRequired ? (
-          <div
-            className="mb-3 text-xs text-amber-400"
-            data-testid="salvage-auction-flag"
-          >
-            Auction draft required — candidates marked `auction-*` are still
-            contested.
-          </div>
-        ) : null}
+        {report.exchangePaid !== undefined && (
+          <p className="text-text-theme-secondary mb-3 text-sm">
+            The employer keeps the salvage and pays{' '}
+            {formatCBills(report.exchangePaid)} for your share.
+          </p>
+        )}
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div data-testid="salvage-mercenary-list">

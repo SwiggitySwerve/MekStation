@@ -140,8 +140,9 @@ export const PERSONNEL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   rankSystemCode: {
     key: 'rankSystemCode',
     group: OptionGroupId.Personnel,
-    label: 'Rank System Code',
-    description: 'Code of the active rank system',
+    label: 'Rank System',
+    description:
+      'What ranks are called, who counts as an officer and what a rank pays.',
     type: 'string',
     defaultValue: defaults.rankSystemCode,
   },

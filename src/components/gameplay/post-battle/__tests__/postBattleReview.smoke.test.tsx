@@ -99,7 +99,6 @@ function makeSalvageReport(empty = false): ISalvageReport {
       totalValueEmployer: 0,
       totalValueMercenary: 0,
       hostileTerritoryPenalty: 1,
-      auctionRequired: false,
     };
   }
   return {
@@ -124,7 +123,6 @@ function makeSalvageReport(empty = false): ISalvageReport {
     totalValueEmployer: 0,
     totalValueMercenary: 200_000,
     hostileTerritoryPenalty: 1,
-    auctionRequired: false,
   };
 }
 

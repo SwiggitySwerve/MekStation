@@ -3,7 +3,11 @@ import type { IStarSystem } from '@/types/starmap/StarSystem';
 
 import { isTerminalMissionStatus } from '@/types/campaign/enums/MissionStatus';
 
-import { findSystemById, loadInnerSphereSeed } from './loadInnerSphereSeed';
+import {
+  findSystemById,
+  loadInnerSphereSeed,
+  resolveSystemId,
+} from './loadInnerSphereSeed';
 import { distanceBetweenSystems } from './starmapTravelRoute';
 import {
   DEFAULT_STARMAP_TRAVEL_RULES,
@@ -46,7 +50,7 @@ export function buildStarmapSystemLenses(
         : Math.max(1, Math.ceil(directDistanceLy / rules.maxJumpDistanceLy));
     const contracts = Array.from(campaign.missions.values()).filter(
       (mission) =>
-        mission.systemId === system.id &&
+        resolveSystemId(mission.systemId) === system.id &&
         !isTerminalMissionStatus(mission.status),
     );
     const nearestDeadlineDate = contracts
