@@ -260,6 +260,7 @@ describe('gameSessionMovementTerrain preserves movement facts during decompositi
       unitId: 'm1',
       fromFacing: facing,
       capability,
+      d6Roller: () => 1,
     });
 
     expect(psrRecords(afterTerrain.events.slice(beforeTerrain))).toEqual([
@@ -383,6 +384,7 @@ describe('gameSessionMovementTerrain preserves movement facts during decompositi
       unitId: 'm1',
       fromFacing: facing,
       capability,
+      d6Roller: () => 1,
     });
 
     expect(psrRecords(afterTerrain.events.slice(beforeTerrain))).toEqual([
@@ -437,6 +439,7 @@ describe('gameSessionMovementTerrain preserves movement facts during decompositi
       unitId: 'm1',
       fromFacing: facing,
       capability: rawLamCapability,
+      d6Roller: () => 1,
     });
 
     expect(psrRecords(afterTerrain.events.slice(beforeTerrain))).toEqual([]);
@@ -479,6 +482,7 @@ describe('gameSessionMovementTerrain preserves movement facts during decompositi
       unitId: 'm1',
       fromFacing: facing,
       capability,
+      d6Roller: () => 1,
     });
 
     expect(psrRecords(afterTerrain.events.slice(beforeTerrain))).toEqual([]);
@@ -516,6 +520,7 @@ describe('gameSessionMovementTerrain preserves movement facts during decompositi
       unitId: 'm1',
       fromFacing: facing,
       capability,
+      d6Roller: () => 1,
     });
 
     expect(
@@ -573,6 +578,7 @@ describe('gameSessionMovementTerrain preserves movement facts during decompositi
         unitId: 'm1',
         fromFacing: facing,
         capability: rawQuadCapability,
+        d6Roller: () => 1,
       },
     );
     expect(psrRecords(combinedAfter.events.slice(combinedBefore))).toEqual([]);
@@ -608,6 +614,7 @@ describe('gameSessionMovementTerrain preserves movement facts during decompositi
         unitId: 'm1',
         fromFacing: facing,
         capability: rawQuadCapability,
+        d6Roller: () => 1,
       },
     );
     expect(psrRecords(standaloneAfter.events.slice(standaloneBefore))).toEqual(
@@ -638,6 +645,7 @@ describe('gameSessionMovementTerrain preserves movement facts during decompositi
         unitId: 'm1',
         fromFacing: facing,
         capability: rawQuadCapability,
+        d6Roller: () => 1,
       },
     );
     expect(psrRecords(hullDownAfter.events.slice(hullDownBefore))).toEqual([]);
@@ -666,6 +674,7 @@ describe('gameSessionMovementTerrain preserves movement facts during decompositi
         unitId: 'm1',
         fromFacing: facing,
         capability: rawQuadCapability,
+        d6Roller: () => 1,
       },
     );
     expect(psrRecords(conversionAfter.events.slice(conversionBefore))).toEqual(
@@ -703,6 +712,7 @@ describe('gameSessionMovementTerrain preserves movement facts during decompositi
       unitId: 'm1',
       fromFacing: facing,
       capability: rawQuadCapability,
+      d6Roller: () => 1,
     });
     expect(psrRecords(bipedAfter.events.slice(bipedBefore))).toEqual([
       {

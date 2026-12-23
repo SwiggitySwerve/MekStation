@@ -1,6 +1,7 @@
 import {
   GameEventType,
   GamePhase,
+  IEmpMinefieldEffectAppliedPayload,
   IGameEvent,
   IMinefieldChangedPayload,
   ISpottingDeclaredPayload,
@@ -94,6 +95,26 @@ export function createMinefieldChangedEvent(
       turn,
       phase,
       payload.sourceUnitId,
+    ),
+    payload,
+  };
+}
+
+export function createEmpMinefieldEffectAppliedEvent(
+  gameId: string,
+  sequence: number,
+  turn: number,
+  phase: GamePhase,
+  payload: IEmpMinefieldEffectAppliedPayload,
+): IGameEvent {
+  return {
+    ...createEventBase(
+      gameId,
+      sequence,
+      GameEventType.EmpMinefieldEffectApplied,
+      turn,
+      phase,
+      payload.unitId,
     ),
     payload,
   };

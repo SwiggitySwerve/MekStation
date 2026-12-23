@@ -7,6 +7,7 @@ import type { IAdaptedUnit } from '@/engine/types';
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type {
   IEnvironmentalConditions,
+  IGameCreatedPayload,
   IGameEvent,
   IGameUnit,
   IHexCoordinate,
@@ -111,6 +112,8 @@ export interface ICatalogBattleSetting {
   readonly conditions?: IEnvironmentalConditions;
   /** The last turn of the battle; none when left out. */
   readonly turnLimit?: number;
+  /** Minefields on the map from the opening, by `q,r`. */
+  readonly minefields?: IGameCreatedPayload['minefields'];
 }
 
 function gridWith({ woods = [], water = [] }: ICatalogBattleSetting): IHexGrid {
@@ -169,6 +172,8 @@ export function catalogBattle(
     ['elimination'],
     7,
     setting.conditions,
+    undefined,
+    { minefields: setting.minefields },
   );
   const reach = (phase: GamePhase): void => {
     let phases = 0;

@@ -577,6 +577,8 @@ export interface IMinefieldChangedPayload {
     | 'test_fixture';
   readonly sourceEventId?: string;
   readonly sourceUnitId?: string;
+  /** With `reveal`: inferno heat left on `sourceUnitId`. */
+  readonly externalHeat?: number;
 }
 
 export interface IEmpMinefieldEffectAppliedPayload {
