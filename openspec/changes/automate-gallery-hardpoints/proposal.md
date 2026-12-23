@@ -10,7 +10,7 @@ The gallery represents 173 chassis and weight combinations. Three have reviewed 
 - Represent the real leg layout of quads, QuadVees and tripods. Preserve rigid models' single motion group.
 - Compare original and replacement parts at fixed scale. Report yaw, pitch, roll, width, height and depth for each depicted stock weapon and identify uncertain axes.
 - Keep the axes and spacing of reviewed brackets when their loadouts are assembled on a prepared artist body. Preserve stock approvals and distinguish local measurements from release approval.
-- Draw every weapon at one size per weight class of the mech, from one table, keeping the artist's length on a measured barrel.
+- Draw every weapon at one size per weight class of the mech, from one table, keeping the artist's length on a printed barrel and one length for the same weapon on one mech.
 - Hold one gun per connection point, except reviewed pairs that fit both at full size. Add measured extra points and corrected seat positions. Name every gun left off and fail a check when a stock variant misses one.
 - Close the cut face that a thinner replacement would expose.
 - Correct the Wasp torso and thigh cuts and the Catapult C1 head, thigh and right-foot cuts used for battle damage.

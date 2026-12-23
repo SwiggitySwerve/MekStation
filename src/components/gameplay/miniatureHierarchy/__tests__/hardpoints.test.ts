@@ -752,6 +752,16 @@ describe('hardpoints', () => {
       expect(errors({ ...seat, emptyCover: unpainted })).toEqual([]);
     });
 
+    it('names each seat with a covered length once', () => {
+      const named = (coveredLengths: unknown) =>
+        errors({ ...seat, coveredLengths });
+      expect(named(['ct-front', 'la-front'])).toEqual([]);
+      for (const bad of [[], [''], [3], ['a', 'a'], 'ct-front'])
+        expect(named(bad)).toEqual([
+          'Hardpoint ct-front: coveredLengths must name seats, each once',
+        ]);
+    });
+
     it.each([
       ['podFace', { podFace: { width: 1.89, height: 1.89, front: 0.3 } }],
       [

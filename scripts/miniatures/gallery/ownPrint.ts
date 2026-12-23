@@ -13,6 +13,7 @@ import type { ModuleStyle } from '@/components/gameplay/miniatureAssets/weapons'
 import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 
 import { stockModel } from '@/components/gameplay/miniatureAssets/catalog';
+import { loadoutSizing } from '@/components/gameplay/miniatureAssets/loadoutSizing';
 import {
   merge,
   surfaceDigest,
@@ -127,10 +128,13 @@ export function assembleOwnPrint(
   const { chassisId: assetId, configuration } = table;
   const errors = hardpointTableErrors(table);
   if (errors.length) throw Error(name + ' invalid seats ' + errors.join(', '));
-  const sizing = { tonnage, chassisId: assetId };
+  const sizingAt = loadoutSizing(
+    printed.map((p) => [p.seat, [p.style]]),
+    { tonnage, chassisId: assetId },
+  );
   const selected = printed.map((p) => ({
     ...p,
-    ...tableSized(p, p.seat, p.style, level, sizing),
+    ...tableSized(p, p.seat, p.style, level, sizingAt(p.seat)),
   }));
   const library = candidateLibrary({ bodyId: assetId, level }, body, selected);
   const hardware = stockPieceHardware(
