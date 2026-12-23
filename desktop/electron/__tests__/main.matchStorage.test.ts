@@ -1,0 +1,150 @@
+import * as fs from 'fs';
+import * as fsPromises from 'fs/promises';
+import * as os from 'os';
+import * as path from 'path';
+
+import {
+  adoptSavedMatches,
+  MATCH_DB_FILE,
+  RESCUED_MATCHES_DIR,
+} from '../main.matchStorage';
+
+jest.mock('fs/promises', () => ({
+  __esModule: true,
+  ...jest.requireActual<typeof fsPromises>('fs/promises'),
+}));
+
+let root: string;
+let rescued: string;
+let installed: string;
+let target: string;
+
+function save(dir: string, files: Record<string, string>): void {
+  fs.mkdirSync(dir, { recursive: true });
+  for (const [suffix, text] of Object.entries(files)) {
+    fs.writeFileSync(path.join(dir, MATCH_DB_FILE + suffix), text);
+  }
+}
+
+/** Every match file in a folder, by suffix. */
+function saved(dir: string): Record<string, string> {
+  return Object.fromEntries(
+    fs
+      .readdirSync(dir)
+      .map((name) => [
+        name.replace(MATCH_DB_FILE, ''),
+        fs.readFileSync(path.join(dir, name), 'utf8'),
+      ]),
+  );
+}
+
+const adopt = () => adoptSavedMatches(target, [rescued, installed]);
+const OLD = { '': 'old', '-wal': 'old wal', '-shm': 'old shm' };
+
+describe('adopting matches saved by earlier versions', () => {
+  beforeEach(() => {
+    jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'adopt-matches-'));
+    rescued = path.join(root, RESCUED_MATCHES_DIR);
+    installed = path.join(root, 'install');
+    target = path.join(root, 'data', MATCH_DB_FILE);
+    fs.mkdirSync(path.dirname(target));
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  it('uses the new location when nothing was saved before', async () => {
+    await expect(adopt()).resolves.toBe(target);
+    expect(saved(path.dirname(target))).toEqual({});
+  });
+
+  it('copies the database with -wal and -shm, keeps the source, and is repeatable', async () => {
+    save(installed, OLD);
+    await expect(adopt()).resolves.toBe(target);
+    expect(saved(path.dirname(target))).toEqual(OLD);
+    expect(saved(installed)).toEqual(OLD);
+
+    fs.writeFileSync(target, 'played since');
+    await expect(adopt()).resolves.toBe(target);
+    expect(fs.readFileSync(target, 'utf8')).toBe('played since');
+  });
+
+  it('prefers the copy the installer rescued', async () => {
+    save(rescued, { '': 'rescued' });
+    save(installed, OLD);
+    await adopt();
+    expect(saved(path.dirname(target))).toEqual({ '': 'rescued' });
+  });
+
+  it('never touches an existing database', async () => {
+    save(installed, OLD);
+    save(path.dirname(target), { '': 'current', '-wal': 'current wal' });
+    await expect(adopt()).resolves.toBe(target);
+    expect(saved(path.dirname(target))).toEqual({
+      '': 'current',
+      '-wal': 'current wal',
+    });
+  });
+
+  it('drops leftover sidecars that would corrupt the adopted database', async () => {
+    save(installed, { '': 'old' });
+    save(path.dirname(target), { '-wal': 'stale' });
+    await adopt();
+    expect(saved(path.dirname(target))).toEqual({ '': 'old' });
+  });
+
+  it.each([
+    ['copyFile', MATCH_DB_FILE],
+    ['rename', MATCH_DB_FILE],
+    ['rename', `${MATCH_DB_FILE}-wal`],
+  ] as const)(
+    'keeps using the old database when %s of %s fails, then adopts it next time',
+    async (operation, file) => {
+      save(installed, OLD);
+      const real: (from: fs.PathLike, to: fs.PathLike) => Promise<void> =
+        fsPromises[operation];
+      const failing = jest
+        .spyOn(fsPromises, operation)
+        .mockImplementation(
+          async (from: fs.PathLike, to: fs.PathLike, _mode?: number) => {
+            const name = path.basename(String(from)).replace('.tmp', '');
+            if (name === file) throw new Error('disk full');
+            return real(from, to);
+          },
+        );
+      await expect(adopt()).resolves.toBe(path.join(installed, MATCH_DB_FILE));
+      expect(fs.existsSync(target)).toBe(false);
+      expect(saved(installed)).toEqual(OLD);
+
+      failing.mockRestore();
+      await expect(adopt()).resolves.toBe(target);
+      expect(saved(path.dirname(target))).toEqual(OLD);
+    },
+  );
+
+  it('rejects a copy taken while the old database was changing', async () => {
+    save(installed, OLD);
+    const real = fsPromises.copyFile;
+    jest.spyOn(fsPromises, 'copyFile').mockImplementation(async (from, to) => {
+      await real(from, to);
+      fs.appendFileSync(path.join(installed, `${MATCH_DB_FILE}-wal`), '+');
+    });
+    await expect(adopt()).resolves.toBe(path.join(installed, MATCH_DB_FILE));
+    expect(saved(path.dirname(target))).toEqual({});
+  });
+
+  it('reads the folder the Windows installer writes', () => {
+    const script = fs.readFileSync(
+      path.join(__dirname, '../../installer/preserve-matches.nsh'),
+      'utf8',
+    );
+    expect(script).toContain(
+      `"$APPDATA\\\${APP_PACKAGE_NAME}\\${RESCUED_MATCHES_DIR}"`,
+    );
+    expect(script).toContain(`$matchesSource\\${MATCH_DB_FILE}*`);
+  });
+});

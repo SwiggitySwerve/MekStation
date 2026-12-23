@@ -7,6 +7,11 @@ import type { EmbeddedServer } from './main.server';
 import { RecentFilesService } from '../services/local/RecentFilesService';
 import { SettingsService } from '../services/local/SettingsService';
 import { IDesktopAppConfig } from './main.config';
+import {
+  adoptSavedMatches,
+  MATCH_DB_FILE,
+  RESCUED_MATCHES_DIR,
+} from './main.matchStorage';
 import { getEmbeddedServer, SERVER_READY_TIMEOUT_MS } from './main.server';
 import { buildSecurityHeaders } from './securityPolicy';
 
@@ -218,23 +223,52 @@ function packagedServer(
     : path.join(appPath, '..', '.next', 'standalone');
   const dataDir = path.join(userDataPath, 'data');
 
-  const server = getEmbeddedServer({
-    cwd: serverCwd,
-    env: {
-      ...process.env,
-      ELECTRON_RUN_AS_NODE: '1',
-      PORT: '3001',
-      HOSTNAME: '127.0.0.1',
-      DATABASE_PATH: path.join(dataDir, 'mekstation.db'),
-    },
-    serverPath: path.join(serverCwd, 'server.js'),
-  });
   return {
     waitUntilReady: async (timeoutMs) => {
       await fs.mkdir(dataDir, { recursive: true });
+      const server = getEmbeddedServer({
+        cwd: serverCwd,
+        env: {
+          ...process.env,
+          ELECTRON_RUN_AS_NODE: '1',
+          PORT: '3001',
+          HOSTNAME: '127.0.0.1',
+          DATABASE_PATH: path.join(dataDir, 'mekstation.db'),
+          MULTIPLAYER_DB_PATH: await resolveMatchDatabase(
+            path.join(dataDir, MATCH_DB_FILE),
+            [
+              path.join(userDataPath, RESCUED_MATCHES_DIR),
+              // Earlier versions saved matches inside the install folder.
+              path.join(serverCwd, 'data'),
+            ],
+          ),
+        },
+        serverPath: path.join(serverCwd, 'server.js'),
+      });
       await server.waitUntilReady(timeoutMs);
     },
   };
+}
+
+let matchDatabase: Promise<string> | null = null;
+
+/**
+ * Resolved once per app run, before the first server start: a retry or a
+ * re-created window (macOS) must not copy a database the server has open.
+ */
+function resolveMatchDatabase(
+  targetPath: string,
+  sourceDirs: readonly string[],
+): Promise<string> {
+  const chosen = process.env.MULTIPLAYER_DB_PATH;
+  if (chosen) return Promise.resolve(chosen);
+  matchDatabase ??= adoptSavedMatches(targetPath, sourceDirs).catch(
+    (error: unknown) => {
+      matchDatabase = null;
+      throw error;
+    },
+  );
+  return matchDatabase;
 }
 
 interface ILoadPackagedUiOptions {
