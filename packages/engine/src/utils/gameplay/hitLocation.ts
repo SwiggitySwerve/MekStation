@@ -147,7 +147,7 @@ export function createDiceRoll(die1: number, die2: number): IDiceRoll {
  * MegaMek 48fcb2f64 `TripodMek.java:432-440` (front), `461-468` (left: d6+1),
  * `497-504` (right: d6-1), `567-574` (rear), `685-718` (kick).
  */
-export function resolveTripodLegHitFromRoll(
+function resolveTripodLegHitFromRoll(
   arc: FiringArc,
   d6Roll: number,
 ): 'right_leg' | 'center_leg' | 'left_leg' {

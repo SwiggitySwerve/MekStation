@@ -10,8 +10,8 @@ import { MovementType } from '@/types/gameplay';
 
 import { getStandingCost } from './validation';
 
-export const STANDING_HULL_DOWN_ENTRY_MP_COST = 2;
-export const PRONE_HULL_DOWN_ENTRY_BASE_MP_COST = 1;
+const STANDING_HULL_DOWN_ENTRY_MP_COST = 2;
+const PRONE_HULL_DOWN_ENTRY_BASE_MP_COST = 1;
 export const HULL_DOWN_DESTROYED_SUPPORT_LOCATION_MP_PENALTY = 99;
 
 type HullDownEntryUnitState = Pick<
@@ -77,7 +77,7 @@ export function getHullDownExitCost(
   return getStandingCost(capability);
 }
 
-export function getStandingHullDownEntryCost(
+function getStandingHullDownEntryCost(
   unit: HullDownEntryUnitState,
   capability: IMovementCapability,
 ): number {

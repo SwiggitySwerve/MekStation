@@ -19,6 +19,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import type { MatchStatus } from '@/types/multiplayer/MatchStatus';
 
+import { refuseNewerMatchData } from '@/api-routes/refuseNewerMatchData';
 import { authenticateRequest } from '@/lib/multiplayer/server/auth';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { isValidRoomCode, normalizeRoomCode } from '@/lib/p2p/roomCodes';
@@ -36,7 +37,7 @@ interface IErrorResponse {
   error: string;
 }
 
-export default async function handler(
+async function handler(
   req: NextApiRequest,
   res: NextApiResponse<IResolveResponse | IErrorResponse>,
 ): Promise<void> {
@@ -108,3 +109,5 @@ export default async function handler(
     layout: meta.layout,
   });
 }
+
+export default refuseNewerMatchData(handler);

@@ -11,12 +11,14 @@ import {
   GameSide,
   GameStatus,
   IGameState,
+  IHexCoordinate,
   IMovementStep,
   IUnitGameState,
   MovementType,
 } from '@/types/gameplay';
 import { clearAttackLinks } from '@/utils/gameplay/attackLinks';
 import { buildConservativeC3NetworkStateFromUnits } from '@/utils/gameplay/c3Network';
+import { addCowlDamage, cowlArmorAgainst } from '@/utils/gameplay/damage/cowl';
 import { sweepINarcPods } from '@/utils/gameplay/iNarcPodSweep';
 import { declaredMovementState } from '@/utils/gameplay/movement/declaredMovementState';
 import { applyJumpUnstick } from '@/utils/gameplay/movement/stuckState';
@@ -67,7 +69,7 @@ export function createInitialState(
     const hydrated = hydration?.get(id);
     const data = hydrated && { ...hydrated, runnerUnitId: id, side, position };
     const unit = data
-      ? runnerConstruction(data).state
+      ? runnerConstruction(data, config.optionalRules).state
       : createMinimalUnitState(id, side, position);
     units[id] = { ...unit, facing, secondaryFacing: facing };
   });
@@ -205,7 +207,10 @@ export function applyMovementEvent(
   };
 }
 
-export function buildDamageState(unit: IUnitGameState): IUnitDamageState {
+export function buildDamageState(
+  unit: IUnitGameState,
+  attackerPosition?: IHexCoordinate,
+): IUnitDamageState {
   const armorRecord = unit.armor as CombatLocationValues;
   const rearArmor: Record<
     'center_torso' | 'left_torso' | 'right_torso',
@@ -222,6 +227,7 @@ export function buildDamageState(unit: IUnitGameState): IUnitDamageState {
     structure: unit.structure as CombatLocationValues,
     destroyedLocations: unit.destroyedLocations as CombatLocation[],
     armorTypeByLocation: unit.armorTypeByLocation,
+    ...cowlArmorAgainst(unit, attackerPosition),
     pilotWounds: unit.pilotWounds,
     pilotToughness: unit.pilotToughness,
     pilotConscious: unit.pilotConscious,
@@ -244,6 +250,7 @@ export function applyDamageResultToState(
       readonly armorRemaining: number;
       readonly structureRemaining: number;
       readonly destroyed: boolean;
+      readonly cowlDamage?: number;
     }[];
     readonly unitDestroyed: boolean;
     readonly destructionCause?: IUnitGameState['destructionCause'];
@@ -320,6 +327,7 @@ export function applyDamageResultToState(
         armor: newArmor,
         structure: newStructure,
         destroyedLocations: newDestroyedLocations,
+        ...addCowlDamage(target, damageResult.locationDamages),
         pilotWounds: damageState.pilotWounds,
         pilotConscious: damageState.pilotConscious,
         edgePointsRemaining:

@@ -107,6 +107,7 @@ import {
 } from './CustomUnitSerializer.sourceCells';
 import { sourceOnlyFacts } from './CustomUnitSerializer.sourceFacts';
 import { ARMOR_TYPE, ENGINE_TYPE } from './CustomUnitSerializer.tags';
+import { designQuirkFacts } from './designQuirks';
 import { cloneSerializedStructure } from './structureMetadata';
 
 const GYRO_TYPE = {
@@ -444,7 +445,11 @@ export function serializeCustomUnitState(
         : undefined,
     ...crewSeatSaveFields(state),
   };
-  return { ...written, ...sourceOnlyFacts(state) };
+  return {
+    ...written,
+    ...designQuirkFacts(state),
+    ...sourceOnlyFacts(state),
+  };
 }
 
 /** Vehicle store -> catalog contract; editor-only facts use a validated extension. */

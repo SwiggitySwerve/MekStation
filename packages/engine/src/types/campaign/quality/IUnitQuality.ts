@@ -11,6 +11,8 @@ export interface IMaintenanceRecord {
   readonly roll: number;
   readonly targetNumber: number;
   readonly qualityBefore: PartQuality;
+  /** The quirk modifiers in the target number, as the player reads them. */
+  readonly quirks?: readonly string[];
 }
 
 /** How well a unit has been kept. A unit without one has standard quality. */
@@ -21,6 +23,8 @@ export interface IUnitMaintenance {
   /** The last day counted, so a repeated day counts once. */
   readonly countedOn?: string;
   readonly lastCheck?: IMaintenanceRecord;
+  /** Days between checks, only where a quirk lengthens the cycle. */
+  readonly cycleLength?: number;
 }
 
 /** How a unit is kept before its first day of maintenance. */

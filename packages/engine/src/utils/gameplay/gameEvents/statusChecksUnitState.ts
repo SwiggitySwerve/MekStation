@@ -22,7 +22,7 @@ type UnitFellEventArgs = [
   reasonCode?: PSRTrigger,
 ];
 
-export interface ICreateUnitFellEventInput
+interface ICreateUnitFellEventInput
   extends
     statusCheckCommon.IStatusCheckEventContext,
     Omit<IUnitFellPayload, 'rolls'> {}
@@ -33,7 +33,7 @@ type UnitStuckEventArgs = [
   reasonCode?: PSRTrigger,
 ];
 
-export interface ICreateUnitStuckEventInput
+interface ICreateUnitStuckEventInput
   extends statusCheckCommon.IStatusCheckEventContext {
   readonly reason?: string;
   readonly reasonCode?: PSRTrigger;
@@ -48,14 +48,14 @@ type UnitStoodEventArgs = [
   automaticSuccessReason?: string,
 ];
 
-export interface ICreateUnitStoodEventInput
+interface ICreateUnitStoodEventInput
   extends statusCheckCommon.IStatusCheckEventContext {
   readonly roll: number;
   readonly targetNumber: number;
   readonly automaticSuccessReason?: string;
 }
 
-export function buildUnitFellPayload(
+function buildUnitFellPayload(
   input: Omit<IUnitFellPayload, 'rolls'>,
 ): IUnitFellPayload {
   return {

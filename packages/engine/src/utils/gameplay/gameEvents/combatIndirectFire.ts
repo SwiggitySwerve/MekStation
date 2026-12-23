@@ -24,7 +24,7 @@ interface IIndirectFireDispatchInput extends ICombatEventContext {
   readonly ammoId?: string;
 }
 
-export interface ICreateIndirectFireSpotterSelectedEventInput extends IIndirectFireDispatchInput {
+interface ICreateIndirectFireSpotterSelectedEventInput extends IIndirectFireDispatchInput {
   readonly spotterId: string;
   readonly spotterAttackedThisTurn?: boolean;
 }
@@ -116,7 +116,7 @@ export function createIndirectFireSpotterSelectedEvent(
   };
 }
 
-export interface ICreateIndirectFireNarcOverrideEventInput extends IIndirectFireDispatchInput {
+interface ICreateIndirectFireNarcOverrideEventInput extends IIndirectFireDispatchInput {
   readonly basis: 'narc' | 'inarc';
 }
 
@@ -201,7 +201,7 @@ export function createIndirectFireNarcOverrideEvent(
   };
 }
 
-export type ICreateIndirectFireForwardObserverEventInput =
+type ICreateIndirectFireForwardObserverEventInput =
   ICreateIndirectFireSpotterSelectedEventInput;
 
 /**
@@ -249,7 +249,7 @@ export function createIndirectFireForwardObserverEvent(
   };
 }
 
-export interface ICreateIndirectFireSpotterLostEventInput extends ICombatEventContext {
+interface ICreateIndirectFireSpotterLostEventInput extends ICombatEventContext {
   readonly attackerId: string;
   readonly spotterId: string;
   readonly weaponId: string;

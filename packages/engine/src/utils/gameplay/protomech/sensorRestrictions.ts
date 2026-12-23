@@ -22,8 +22,7 @@ import { normalizedKey } from '@/utils/unit/mekUnitTypeTokens';
 import { PROTO_CRITICAL_SLOTS } from './criticalHits';
 
 /** Head critical slots on a ProtoMech (ProtoMek.NUM_OF_SLOTS[LOC_HEAD]). */
-export const PROTOMECH_HEAD_SENSOR_SLOTS =
-  PROTO_CRITICAL_SLOTS[ProtoLocation.HEAD];
+const PROTOMECH_HEAD_SENSOR_SLOTS = PROTO_CRITICAL_SLOTS[ProtoLocation.HEAD];
 
 const PROTOMECH_UNIT_TYPE_KEYS: ReadonlySet<string> = new Set([
   'protomech',
@@ -34,7 +33,7 @@ const PROTOMECH_UNIT_TYPE_KEYS: ReadonlySet<string> = new Set([
  * Accepts an `IUnitGameState` or an `IAttackerState`. Sensor hits come from
  * `componentDamage.sensorHits` (game state) or `sensorHits` (attacker state).
  */
-export interface IProtoSensorUnit {
+interface IProtoSensorUnit {
   readonly unitType?: string;
   readonly combatStateKind?: string;
   readonly combatState?: { readonly kind: string };

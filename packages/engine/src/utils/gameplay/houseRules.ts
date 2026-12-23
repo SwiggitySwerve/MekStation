@@ -63,7 +63,7 @@ export function resolveHouseRules(input: unknown): Resolution {
   };
 }
 
-export class InvalidHouseRulesError extends Error {
+class InvalidHouseRulesError extends Error {
   constructor(readonly errors: readonly IHouseRuleIssue[]) {
     super(errors.map((issue) => `${issue.field}: ${issue.message}`).join(', '));
   }

@@ -61,7 +61,7 @@ import { applyMovementMinefieldEffects } from './movementMines';
 import { queueMovementTerrainPSRs } from './movementTerrainPsr';
 import { createGameEvent } from './utils';
 
-export function buildRunnerMovementPosition(
+function buildRunnerMovementPosition(
   unitId: string,
   unit: Pick<
     IGameState['units'][string],
@@ -85,7 +85,7 @@ export function buildRunnerMovementPosition(
  * non-Mek hull-down units (e.g. tracked vehicles) exit when displacing out of
  * the hull-down hex on non-stationary movement.
  */
-export function isRunnerHullDownExit(options: {
+function isRunnerHullDownExit(options: {
   readonly unit: Pick<IGameState['units'][string], 'position' | 'hullDown'>;
   readonly to: IHexCoordinate;
   readonly movementType: MovementType;
@@ -237,7 +237,7 @@ export function planRunnerMovementLeg(options: {
   return { ...legContext, validation };
 }
 
-export interface ICommitValidatedMovementOptions {
+interface ICommitValidatedMovementOptions {
   currentState: IGameState;
   events: IGameEvent[];
   gameId: string;

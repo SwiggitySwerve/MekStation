@@ -65,20 +65,6 @@ export function applyPhysicalDisplacementsToGrid(
   return nextGrid;
 }
 
-export function computePhysicalDisplacements(options: {
-  grid?: IHexGrid;
-  attackType: PhysicalAttackType;
-  attacker: IGameState['units'][string];
-  target: IGameState['units'][string];
-  hit: boolean;
-  d6Roller: () => number;
-  targetFriendlyUnitIds?: readonly string[];
-  targetSourceContainsGroundedDropShip?: boolean;
-  blockerStepOutDecision?: IDisplacementBlockerStepOutDecision;
-}): readonly IPhysicalDisplacement[] {
-  return computePhysicalDisplacementOutcome(options).displacements;
-}
-
 export function computePhysicalDisplacementOutcome(options: {
   grid?: IHexGrid;
   attackType: PhysicalAttackType;

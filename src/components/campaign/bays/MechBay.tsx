@@ -80,14 +80,18 @@ interface MechBayRowProps {
 }
 
 function maintenanceText(kept: IUnitMaintenance): string {
-  const quality = `Quality: ${getQualityDisplayName(kept.quality)}`;
+  const rugged = kept.cycleLength
+    ? ` | Rugged: checked every ${kept.cycleLength} days`
+    : '';
+  const quality = `Quality: ${getQualityDisplayName(kept.quality)}${rugged}`;
   const check = kept.lastCheck;
   if (!check) return `${quality} | Not checked yet`;
+  const quirks = check.quirks ? ` | Quirks: ${check.quirks.join(', ')}` : '';
   const outcome =
     kept.quality === check.qualityBefore
       ? 'no change'
       : `was ${check.qualityBefore}`;
-  return `${quality} | Last Check: ${check.date}, rolled ${check.roll} against ${check.targetNumber}, ${outcome}${check.maintained ? '' : ', no technician had time'}`;
+  return `${quality} | Last Check: ${check.date}, rolled ${check.roll} against ${check.targetNumber}, ${outcome}${check.maintained ? '' : ', no technician had time'}${quirks}`;
 }
 
 /**

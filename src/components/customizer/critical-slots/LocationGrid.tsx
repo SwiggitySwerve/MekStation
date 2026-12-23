@@ -45,6 +45,8 @@ interface LocationGridProps {
   className?: string;
   /** The phone selector already identifies the location. */
   hideHeader?: boolean;
+  /** Controls below the slots, such as the arm actuator buttons. */
+  footer?: React.ReactNode;
 }
 
 /**
@@ -63,6 +65,7 @@ export function LocationGrid({
   isOmni = false,
   className = '',
   hideHeader = false,
+  footer,
 }: LocationGridProps): React.ReactElement {
   const slotCount = LOCATION_SLOT_COUNTS[location];
   const label = location;
@@ -166,6 +169,7 @@ export function LocationGrid({
           ),
         )}
       </div>
+      {footer}
     </div>
   );
 }

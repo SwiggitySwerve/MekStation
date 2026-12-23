@@ -441,10 +441,10 @@ test.describe('Demo Replay @game', () => {
       view.getByRole('region', { name: 'Current event' });
     const summary = shotDetails(page);
     await expect(summary).toContainText(
-      /Hunchback HBK-4G.*AC\/20 hit Atlas AS7-D/,
+      /Hunchback HBK-4G.*Small Laser hit Atlas AS7-D/,
     );
-    await expect(summary).toContainText('rolled 7, needed 7+');
-    await expect(summary).toContainText('20 damage to Right Torso');
+    await expect(summary).toContainText('rolled 9, needed 6+');
+    await expect(summary).toContainText(' 3 damage to Right Torso');
     await expectDemoSource(page, total);
     await expect(summary).not.toContainText(
       /attackerId|weaponId|targetId|unit-opponent-1/,

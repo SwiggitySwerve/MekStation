@@ -1,8 +1,8 @@
 /**
  * Design quirks of catalog units in a player's battle. Each quirked unit is
- * compared with the same unit read without its quirks. MegaMek applies them
- * with its quirks option on (off by default, GameOptions.java:168);
- * MekStation has no such option and always applies them.
+ * compared with the same unit read without its quirks. Quirks are on here
+ * unless a battle turns them off (`catalogQuirksOff.scenario.test.ts`);
+ * MegaMek's option is off by default (GameOptions.java:168).
  */
 import type {
   IInitiativeRolledPayload,

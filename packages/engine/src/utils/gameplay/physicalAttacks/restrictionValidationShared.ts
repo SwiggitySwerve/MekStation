@@ -14,13 +14,13 @@ export function blocked(
   return { allowed: false, reason, reasonCode };
 }
 
-export const INVALID_PHYSICAL_TARGET_OBJECT_TYPES = new Set([
+const INVALID_PHYSICAL_TARGET_OBJECT_TYPES = new Set([
   'buildingIgnite',
   'hexClear',
   'hexIgnite',
 ]);
 
-export const CHARGE_DFA_NON_ENTITY_TARGET_OBJECT_TYPES = new Set([
+const CHARGE_DFA_NON_ENTITY_TARGET_OBJECT_TYPES = new Set([
   'building',
   'fuelTank',
 ]);
@@ -29,7 +29,7 @@ export const PUSH_BLOCKED_TARGET_OBJECT_TYPES = new Set([
   'building',
   'fuelTank',
 ]);
-export const THRASH_NON_ENTITY_TARGET_OBJECT_TYPES = new Set([
+const THRASH_NON_ENTITY_TARGET_OBJECT_TYPES = new Set([
   'building',
   'fuelTank',
   'buildingIgnite',
@@ -51,7 +51,7 @@ export const TACOPS_GRAPPLING_OPTIONS = new Set([
   'advanced_combat_tac_ops_grappling',
   'grappling',
 ]);
-export const CHARGE_CAPABLE_UNIT_TYPES = new Set([
+const CHARGE_CAPABLE_UNIT_TYPES = new Set([
   'battlemech',
   'mek',
   'mech',
@@ -108,7 +108,7 @@ export function limbConflict(
   return usedThisTurn.includes(limb);
 }
 
-export function targetExistenceRestriction(
+function targetExistenceRestriction(
   input: IPhysicalAttackInput,
 ): IPhysicalAttackRestriction | undefined {
   if (input.targetExists === false) {
@@ -131,7 +131,7 @@ export function targetExistenceRestriction(
   return undefined;
 }
 
-export function targetLifecycleRestriction(
+function targetLifecycleRestriction(
   input: IPhysicalAttackInput,
 ): IPhysicalAttackRestriction | undefined {
   if (input.targetDestroyed) {
@@ -158,7 +158,7 @@ export function targetLifecycleRestriction(
   return undefined;
 }
 
-export function attackerPhysicalStateRestriction(
+function attackerPhysicalStateRestriction(
   input: IPhysicalAttackInput,
 ): IPhysicalAttackRestriction | undefined {
   if (
@@ -189,7 +189,7 @@ export function attackerPhysicalStateRestriction(
   return undefined;
 }
 
-export function targetPhysicalStateRestriction(
+function targetPhysicalStateRestriction(
   input: IPhysicalAttackInput,
 ): IPhysicalAttackRestriction | undefined {
   if (input.targetIsPassenger) {
@@ -226,7 +226,7 @@ export function targetPhysicalStateRestriction(
   return undefined;
 }
 
-export function targetRelationshipRestriction(
+function targetRelationshipRestriction(
   input: IPhysicalAttackInput,
 ): IPhysicalAttackRestriction | undefined {
   if (
@@ -253,7 +253,7 @@ export function targetRelationshipRestriction(
   return undefined;
 }
 
-export function thrashTargetRestriction(
+function thrashTargetRestriction(
   input: IPhysicalAttackInput,
 ): IPhysicalAttackRestriction | undefined {
   if (
@@ -270,7 +270,7 @@ export function thrashTargetRestriction(
   return undefined;
 }
 
-export function targetDistanceRestriction(
+function targetDistanceRestriction(
   input: IPhysicalAttackInput,
 ): IPhysicalAttackRestriction {
   if (input.targetDistance !== undefined && input.attackType === 'thrash') {
@@ -360,9 +360,9 @@ export const MEK_UNIT_TYPES = new Set([
   'omnimech',
   'industrialmech',
 ]);
-export const PROTOMEK_UNIT_TYPES = new Set(['protomek']);
-export const INFANTRY_UNIT_TYPES = new Set(['infantry', 'battlearmor']);
-export const DROPSHIP_UNIT_TYPES = new Set(['dropship']);
+const PROTOMEK_UNIT_TYPES = new Set(['protomek']);
+const INFANTRY_UNIT_TYPES = new Set(['infantry', 'battlearmor']);
+const DROPSHIP_UNIT_TYPES = new Set(['dropship']);
 export const DEFAULT_STANDING_MEK_HEIGHT = 1;
 
 export function canonicalUnitType(

@@ -63,11 +63,13 @@ export function applyDamageToLocationCore(
   }
 
   const context = createDamageLocationContext(location);
+  const cowlDamage =
+    location === 'head' ? Math.min(state.cowlArmor ?? 0, damage) : 0;
   const armorApplication = applyArmorDamage(
     createWorkingState(state),
     context,
     getCurrentArmor(state, context),
-    damage,
+    damage - cowlDamage,
     state.armorTypeByLocation?.[location],
   );
   const structureApplication = applyStructureDamage(
@@ -77,7 +79,12 @@ export function applyDamageToLocationCore(
   );
 
   return {
-    state: createUpdatedDamageState(state, structureApplication.workingState),
+    state: {
+      ...createUpdatedDamageState(state, structureApplication.workingState),
+      ...(cowlDamage > 0
+        ? { cowlArmor: (state.cowlArmor ?? 0) - cowlDamage }
+        : {}),
+    },
     result: {
       location,
       damage,
@@ -93,10 +100,12 @@ export function applyDamageToLocationCore(
       ...(armorApplication.armorPhaseDamage !== undefined
         ? {
             phaseDamage:
+              cowlDamage +
               armorApplication.armorPhaseDamage +
               structureApplication.structureDamage,
           }
         : {}),
+      ...(cowlDamage > 0 ? { cowlDamage } : {}),
       destroyed: structureApplication.destroyed,
       transferredDamage: structureApplication.transferredDamage,
       transferLocation:

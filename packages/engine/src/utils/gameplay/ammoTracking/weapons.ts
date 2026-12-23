@@ -127,7 +127,7 @@ interface IWeaponAmmoData {
 }
 
 /** Missing capacity on a known missile cannot imply an unlimited energy supply. */
-export function requiresExplicitAmmo(weapon: IWeaponAmmoData): boolean {
+function requiresExplicitAmmo(weapon: IWeaponAmmoData): boolean {
   return !(weapon.ammoPerTon > 0) && isMissileWeapon(weapon.name);
 }
 

@@ -43,7 +43,7 @@ import { jumpPostureBlockedReason } from './standaloneStandUp';
 import { isStuckMovementBlocked } from './stuckState';
 import { getStandingCost } from './validation';
 
-export interface IPrePathBlockedRangeHexInput {
+interface IPrePathBlockedRangeHexInput {
   readonly unit: IUnitGameState;
   readonly mpType: MovementType;
   readonly grid: IHexGrid;

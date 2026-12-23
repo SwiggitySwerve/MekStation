@@ -36,21 +36,6 @@ export function stringField(
   return undefined;
 }
 
-export function stringArrayField(
-  source: Record<string, unknown> | undefined,
-  ...fieldNames: readonly string[]
-): readonly string[] {
-  for (const fieldName of fieldNames) {
-    const value = source?.[fieldName];
-    if (Array.isArray(value)) {
-      return value.filter(
-        (entry): entry is string => typeof entry === 'string',
-      );
-    }
-  }
-  return [];
-}
-
 export function booleanField(
   source: Record<string, unknown> | undefined,
   ...fieldNames: readonly string[]

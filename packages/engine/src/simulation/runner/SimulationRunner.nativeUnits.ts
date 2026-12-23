@@ -28,6 +28,7 @@ import { roll2d6 } from '@/utils/gameplay/diceTypes';
 import { applyEvent, createInitialUnitState } from '@/utils/gameplay/gameState';
 import { applyHeatChange } from '@/utils/gameplay/gameState/damageResolution';
 import { resolveNativeAttackHitEvents } from '@/utils/gameplay/nativeAttackHitEvents';
+import { withBattleQuirks } from '@/utils/gameplay/quirkModifiers';
 
 import type { IWeapon } from '../ai/types';
 import type { resolveWeaponHit } from './phases/weaponAttackHitResolution';
@@ -52,7 +53,10 @@ export type IRunnerHydratedUnitData = IHydratedUnitData & {
  * adapter, the seeds recorded with the battle, then the shared fold. The
  * catalog entry may carry its pilot's abilities and Edge.
  */
-export function runnerConstruction(data: IRunnerHydratedUnitData): {
+export function runnerConstruction(
+  data: IRunnerHydratedUnitData,
+  optionalRules?: readonly string[],
+): {
   unit: IGameUnit;
   movement: ReturnType<typeof toMovementCapability>;
   state: ReturnType<typeof createInitialUnitState>;
@@ -87,7 +91,7 @@ export function runnerConstruction(data: IRunnerHydratedUnitData): {
     unit,
     movement: toMovementCapability(adapted),
     state: createInitialUnitState(
-      unit,
+      withBattleQuirks(unit, optionalRules),
       data.position,
       facingForPositionedUnit(side),
     ),
@@ -255,6 +259,6 @@ export function runnerUnitId(side: GameSide, index: number): string {
   return `${side === GameSide.Player ? 'player' : 'opponent'}-${index + 1}`;
 }
 
-export function runnerPilotRef(id: string): string {
+function runnerPilotRef(id: string): string {
   return `pilot-${id}`;
 }

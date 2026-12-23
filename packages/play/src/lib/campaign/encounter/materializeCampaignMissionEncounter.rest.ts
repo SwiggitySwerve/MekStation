@@ -22,6 +22,7 @@ import type { IForce } from '@/types/force';
 import { encounterPath } from '@/services/encounter/encounterApiPath';
 import { TerrainPreset, VictoryConditionType } from '@/types/encounter';
 import { ForceType, getForceTypeName } from '@/types/force';
+import { campaignOptionalRules } from '@/utils/gameplay/quirkModifiers';
 
 import type { AssignedForceUnit } from './materializeCampaignMissionEncounter.forceUnits';
 
@@ -35,7 +36,8 @@ import {
   readApiJson,
 } from './materializeCampaignMissionEncounter.api';
 
-type CampaignMissionSource = Pick<ICampaign, 'id' | 'name' | 'missions'>;
+type CampaignMissionSource = Pick<ICampaign, 'id' | 'name' | 'missions'> &
+  Partial<Pick<ICampaign, 'options'>>;
 interface ForceApiResponse extends ApiFailurePayload {
   readonly id?: string;
   readonly force?: Pick<IForce, 'id' | 'assignments'>;
@@ -177,7 +179,7 @@ export async function createConfiguredEncounter({
             },
             victoryConditions: [{ type: VictoryConditionType.DestroyAll }],
           }),
-      optionalRules: [],
+      optionalRules: campaignOptionalRules(campaign.options),
     }),
   });
   const patched = await readApiJson<ApiFailurePayload>(

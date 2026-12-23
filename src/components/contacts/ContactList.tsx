@@ -253,7 +253,7 @@ export function ContactList({
           <UsersIcon size="hero" className="text-text-theme-muted mx-auto" />
         }
         title="No contacts yet"
-        message="Add contacts to share vault content and sync with other MekStation users."
+        message="Contacts are kept on this computer. MekStation cannot send them anything."
         action={
           <Button
             variant="primary"

@@ -14,7 +14,7 @@ import {
   type TakeLocalDraws,
 } from '@/utils/gameplay/gameSessionEvents';
 
-export interface ILocalRandomCheckpoint {
+interface ILocalRandomCheckpoint {
   readonly dice: number;
   readonly pending: number;
 }

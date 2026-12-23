@@ -59,14 +59,14 @@ import { determineProtoHitLocationFromRoll } from './protomech/hitLocation';
 import { isSupportedProtoMechDamageState } from './protomech/structure';
 
 /** `componentType` of non-Head ProtoMech system criticals. */
-export const PROTO_SYSTEM_CRITICAL_COMPONENT = 'proto_system';
+const PROTO_SYSTEM_CRITICAL_COMPONENT = 'proto_system';
 /** `componentType` of Head criticals; folded into `sensorHits`. */
-export const PROTO_HEAD_CRITICAL_COMPONENT = 'sensor';
+const PROTO_HEAD_CRITICAL_COMPONENT = 'sensor';
 
 const PROTO_LOCATIONS: readonly ProtoLocation[] = Object.values(ProtoLocation);
 
 /** Live view of a ProtoMech assembled from authoritative state. */
-export interface IProtoMechLiveState {
+interface IProtoMechLiveState {
   readonly armor: Partial<Record<ProtoLocation, number>>;
   readonly structure: Partial<Record<ProtoLocation, number>>;
   readonly destroyed: ReadonlySet<ProtoLocation>;

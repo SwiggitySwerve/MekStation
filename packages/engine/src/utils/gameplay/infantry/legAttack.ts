@@ -36,7 +36,7 @@ export const LEG_ATTACK_DAMAGE_PER_TROOPER = 2;
 // Input / result
 // ============================================================================
 
-export interface IDeclareLegAttackParams {
+interface IDeclareLegAttackParams {
   readonly unitId: string;
   readonly targetUnitId: string;
   readonly state: IInfantryCombatState;
@@ -47,14 +47,14 @@ export interface IDeclareLegAttackParams {
   readonly diceRoller?: D6Roller;
 }
 
-export type LegAttackDenyReason =
+type LegAttackDenyReason =
   | 'no_training'
   | 'pinned'
   | 'routed'
   | 'destroyed'
   | 'already_committed';
 
-export type ILegAttackResult =
+type ILegAttackResult =
   | {
       readonly declared: true;
       readonly state: IInfantryCombatState;

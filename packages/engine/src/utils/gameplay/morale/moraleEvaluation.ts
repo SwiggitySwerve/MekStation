@@ -37,7 +37,7 @@ export const DEFAULT_BATTLE_MORALE: Readonly<Record<GameSide, MoraleLevel>> = {
  * A morale shift the log implies but that has not yet been emitted as a
  * `MoraleShifted` event — the engine appends these in order.
  */
-export interface IPendingMoraleEvent {
+interface IPendingMoraleEvent {
   readonly side: GameSide;
   readonly from: MoraleLevel;
   readonly to: MoraleLevel;

@@ -29,7 +29,7 @@ interface IObjectiveLifecycleEventInput {
   readonly phase?: GamePhase;
 }
 
-export interface ICreateObjectiveCapturedEventInput extends IObjectiveLifecycleEventInput {
+interface ICreateObjectiveCapturedEventInput extends IObjectiveLifecycleEventInput {
   readonly capturingSide: ObjectiveSide;
 }
 
@@ -37,7 +37,7 @@ export interface ICreateObjectiveCapturedEventInput extends IObjectiveLifecycleE
  * Builds an `ObjectiveCaptured` event. Emitted when a marker's
  * `controlSide` changes to a concrete side.
  */
-export function createObjectiveCapturedEvent(
+function createObjectiveCapturedEvent(
   input: ICreateObjectiveCapturedEventInput | string,
   ...legacy:
     | []
@@ -89,7 +89,7 @@ export function createObjectiveCapturedEvent(
   };
 }
 
-export interface ICreateObjectiveLostEventInput extends IObjectiveLifecycleEventInput {
+interface ICreateObjectiveLostEventInput extends IObjectiveLifecycleEventInput {
   readonly losingSide: ObjectiveSide;
 }
 
@@ -97,7 +97,7 @@ export interface ICreateObjectiveLostEventInput extends IObjectiveLifecycleEvent
  * Builds an `ObjectiveLost` event. Emitted when a marker a side
  * controlled becomes contested / neutral / flips.
  */
-export function createObjectiveLostEvent(
+function createObjectiveLostEvent(
   input: ICreateObjectiveLostEventInput | string,
   ...legacy:
     | []
@@ -152,7 +152,7 @@ export function createObjectiveLostEvent(
  * Builds an `ObjectiveProgress` event. Emitted when a marker's
  * `holdProgress` changes during the control-detection pass.
  */
-export function createObjectiveProgressEvent(
+function createObjectiveProgressEvent(
   gameId: string,
   sequence: number,
   turn: number,
@@ -184,7 +184,7 @@ export function createObjectiveProgressEvent(
  * pass: the updated objective map plus the lifecycle events to append
  * to the game event log.
  */
-export interface IObjectiveControlPassResult {
+interface IObjectiveControlPassResult {
   /** Objective map after control + hold-progress advancement. */
   readonly objectives: Record<string, IObjectiveMarker>;
   /** Lifecycle events produced this pass, in deterministic order. */

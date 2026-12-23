@@ -17,8 +17,8 @@ import { createStandingUpPSR } from './environmentFactories';
  * (TWGameManager.java:17851-17854): 20 damage in a phase, or 30 for a dual
  * cockpit Mek with an active dedicated pilot.
  */
-export const PHASE_DAMAGE_PSR_THRESHOLD = 20;
-export const DUAL_COCKPIT_PHASE_DAMAGE_PSR_THRESHOLD = 30;
+const PHASE_DAMAGE_PSR_THRESHOLD = 20;
+const DUAL_COCKPIT_PHASE_DAMAGE_PSR_THRESHOLD = 30;
 
 /**
  * Check if a unit has accumulated 20+ damage this phase (30+ for a dual

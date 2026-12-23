@@ -79,7 +79,7 @@ function calculateEnteringWaterModifier(
  * `additionalModifier`, so pending PSRs rebuilt from recorded events
  * (which carry 0) resolve the same way.
  */
-export const REACTOR_SHUTDOWN_PSR_MODIFIER = 3;
+const REACTOR_SHUTDOWN_PSR_MODIFIER = 3;
 
 /** Trigger-keyed modifier added to a PSR's own `additionalModifier`. */
 export function reactorShutdownPSRModifier(

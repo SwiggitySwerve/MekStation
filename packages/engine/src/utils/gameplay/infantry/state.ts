@@ -82,7 +82,7 @@ export interface IInfantryCombatState {
  * `fieldGunCrew` and `fieldGunAmmo` are optional (zero when absent); when
  * both are > 0 the field gun starts operational.
  */
-export interface ICreateInfantryCombatStateParams {
+interface ICreateInfantryCombatStateParams {
   readonly startingTroopers: number;
   readonly armorKit: InfantryArmorKit;
   readonly hasAntiMechTraining: boolean;

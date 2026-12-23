@@ -42,7 +42,7 @@ const STRING_CONVERSION_MODES: Readonly<
 
 export type RuntimeConversionMode = 'mek' | 'airmek' | 'fighter' | 'vehicle';
 
-export interface IQuadVeeRuntimeModeInput {
+interface IQuadVeeRuntimeModeInput {
   readonly conversionMode?: MovementConversionMode | number;
   readonly unitType?: string;
   readonly movementMode?: MovementMotiveMode;
@@ -132,6 +132,21 @@ export function isRuntimeConversionInProgress(
 ): boolean {
   if (!unit) return false;
   return hasPendingConversionMovementCost(pendingConversionMovementCost(unit));
+}
+
+/** The jump MP a converted unit is left with; undefined leaves it as it was. */
+export function conversionModeJumpMP(
+  unit: IUnitGameState,
+  profile: MovementUnitHeightProfile,
+): number | undefined {
+  const mode = normalizedConversionMode(unit.conversionMode, profile);
+  if (profile.kind === 'lam' && mode === 'fighter') return 0;
+  // MegaMek 48fcb2f64 `QuadVee.getJumpMP` (QuadVee.java:266-273): no jumping
+  // in vehicle mode or while `convertingNow`.
+  return profile.kind === 'quadvee' &&
+    (mode === 'vehicle' || isRuntimeConversionInProgress(unit))
+    ? 0
+    : undefined;
 }
 
 /**

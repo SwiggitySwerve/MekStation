@@ -15,6 +15,7 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import { refuseNewerMatchData } from '@/api-routes/refuseNewerMatchData';
 import { authenticateRequest } from '@/lib/multiplayer/server/auth';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import {
@@ -48,7 +49,7 @@ interface IErrorResponse {
 // Handler
 // =============================================================================
 
-export default async function handler(
+async function handler(
   req: NextApiRequest,
   res: NextApiResponse<ILobbiesResponse | IErrorResponse>,
 ): Promise<void> {
@@ -89,3 +90,5 @@ export default async function handler(
     });
   }
 }
+
+export default refuseNewerMatchData(handler);

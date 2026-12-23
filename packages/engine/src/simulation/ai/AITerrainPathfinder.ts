@@ -58,7 +58,7 @@ export interface IAIPath {
 }
 
 /** A request to find the cheapest path to a single destination hex. */
-export interface IAIPathfindRequest {
+interface IAIPathfindRequest {
   readonly grid: IHexGrid;
   readonly origin: IHexCoordinate;
   readonly destination: IHexCoordinate;

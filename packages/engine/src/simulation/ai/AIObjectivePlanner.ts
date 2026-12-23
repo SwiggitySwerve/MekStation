@@ -48,10 +48,10 @@ import type { IAIUnitState } from './types';
  *   - `deny` — a marker the bot must keep the enemy off (an attacker's
  *     `capture` / `breakthrough` marker the bot is defending against).
  */
-export type ObjectiveIntent = 'take' | 'hold' | 'deny';
+type ObjectiveIntent = 'take' | 'hold' | 'deny';
 
 /** One objective marker paired with the bot's intent toward it. */
-export interface IClassifiedObjective {
+interface IClassifiedObjective {
   readonly marker: IObjectiveMarker;
   readonly intent: ObjectiveIntent;
 }

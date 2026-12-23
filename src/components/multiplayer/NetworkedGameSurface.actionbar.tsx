@@ -37,6 +37,7 @@ import {
 } from '@/lib/multiplayer/turnOwnership';
 import { GamePhase, GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { MovementType } from '@/types/gameplay/HexGridInterfaces';
+import { hasEjectionSystem } from '@/utils/gameplay/ejection';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 
 import { ConfirmedOrder } from './NetworkedConfirmedOrder';
@@ -392,6 +393,11 @@ function CommonPhaseControls({
 }: {
   readonly context: IActionControlContext;
 }): React.ReactElement {
+  const canEject =
+    context.selectedUnitId === null ||
+    hasEjectionSystem(
+      context.session.currentState.units[context.selectedUnitId],
+    );
   return (
     <>
       <button
@@ -407,20 +413,22 @@ function CommonPhaseControls({
         End phase
       </button>
 
-      <ConfirmedOrder
-        testId="eject-button"
-        label="Eject"
-        enabled={context.enabled && context.selectedUnitId !== null}
-        describedBy={context.describedBy}
-        authorityKey={context.session.id + ':' + context.selectedUnitId}
-        title="Eject the selected unit?"
-        body="The pilot abandons this unit for the rest of the battle. This cannot be undone."
-        confirmLabel="Eject pilot"
-        triggerClassName={controlClass(
-          context.enabled && context.selectedUnitId !== null,
-        )}
-        onConfirm={() => sendEjectIntent(context)}
-      />
+      {canEject && (
+        <ConfirmedOrder
+          testId="eject-button"
+          label="Eject"
+          enabled={context.enabled && context.selectedUnitId !== null}
+          describedBy={context.describedBy}
+          authorityKey={context.session.id + ':' + context.selectedUnitId}
+          title="Eject the selected unit?"
+          body="The pilot abandons this unit for the rest of the battle. This cannot be undone."
+          confirmLabel="Eject pilot"
+          triggerClassName={controlClass(
+            context.enabled && context.selectedUnitId !== null,
+          )}
+          onConfirm={() => sendEjectIntent(context)}
+        />
+      )}
     </>
   );
 }

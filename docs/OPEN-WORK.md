@@ -52,7 +52,7 @@ Take an item off when it is built. Add one when you leave something undone.
   - Contract battles and events: `useCombatTeams`, `useRandomEvents`, `simulateGrayMonday`, `contractMarketMethod` (turning it off still makes a first set of offers).
   - Force rules that forbid instead of warn: `maxUnitsPerLance`, `maxLancesPerCompany`, `enforceFormationRules`, `allowMixedFormations`.
   - A parts list to order from, in place of a typed name: `techLevel`, `limitByYear`, `allowClanEquipment`, `useFactionRules`.
-  - Campaign rules inside a battle: `useQuirks`, `trackAmmunition`, `useAutoResolve`, `autoResolveCasualtyRate`.
+  - Campaign rules inside a battle: `trackAmmunition`, `useAutoResolve`, `autoResolveCasualtyRate`.
   - Nothing to build: `startingFunds` is spent when the campaign starts, `maxLoanPercent` has no rule in MekHQ, and dates already follow the reader's own format (`dateFormat`).
 - **Planet ratings.** Finding parts counts the planet where the campaign turns it on, but the star map has no technology, industry or output ratings, so every planet takes MekHQ's rating for one nobody has rated. _Where:_ `packages/play/src/lib/campaign/acquisition/planetaryModifiers.ts`, the starmap seed.
 - **The other medical systems.** Only the standard medical rules can be used. The advanced and alternate ones are unfinished (every doctor counts as Medicine 70, nobody has a Body score), so the Options page does not offer them. _Where:_ `advancedMedical.ts` and `alternateMedical.ts` in `packages/play/src/lib/campaign/medical/`.
@@ -130,13 +130,22 @@ Smaller known limits are written beside the code in its `*.RULES.md` files: heat
 
 ## Units, sheets and designs
 
-- **Set quirks on a design.** Quirks show on the unit page and affect every battle, but some still do nothing (barrel fists, combat computer, overhead arms, low arms, variable-range targeting, and exposed or protected actuators), and the customizer has no control to add or remove them, for a unit or for a weapon. _Where:_ nothing under `src/components/customizer` handles quirks; the read-only card is `src/components/units/UnitQuirkSummary.tsx`. _Source:_ `docs/audits/2026-10-18-unit-type-coverage.md`, "Unit and mounted-weapon quirks" and G9.
-- **Share a design with a link.** The Share page lists links, but the dialog that makes one is never shown, and no menu leads to Share, Shared Items or Contacts. _Where:_ `ShareDialog.tsx`, `ShareDialogViews.tsx` and `vaultDialogApi.ts` in `src/components/vault/`; `src/pages/share.tsx`, `shared.tsx`, `contacts.tsx`.
+- **Quirks that still do nothing.** Every other quirk works; these need a rule or an order the battle does not have yet, and the unit page says they have no effect. MegaMek itself gives many others no effect. _Where:_ `WITHOUT_EFFECT` in `packages/engine/src/utils/gameplay/quirkModifiers/catalog.ts`.
+  - Improved Sensors (201 units): an active probe does nothing in a battle.
+  - Exposed or Protected Actuators (about 410): only leg and swarm attacks ask about them, and no player can order those.
+  - Searchlight (153): a battle has no searchlights.
+  - Hyper-Extending Actuators (144): arms cannot be flipped to the rear.
+  - Difficult Ejection (100): ejecting takes no roll.
+  - Ammo Feed Problem and Static Ammo Feed (41 weapons): a player's battle has no weapon jams.
+  - Non-Standard Parts and Ubiquitous: a campaign does not price spare parts by unit.
+  - Power Reverse (vehicles): a unit cannot move backward at running speed.
+  - Directional Torso Mount works, but a hit never jams the mount in place, and the computer never turns one.
+  - Overhead Arms work, but the computer does not count the extra height when it looks for a target.
+  - Oversized works, but the +1 to its piloting roll when it enters a building is missing.
+- **Edit quirks on units other than 'Mechs.** The customizer adds and removes them only on a 'Mech, and does not offer weapon quirks for a TAG. Obsolete and the all-round torso mount need a year or a location, so it can only remove those. _Where:_ `designQuirks.ts` and `designQuirkRules.ts` in `packages/engine/src/utils/serialization/`.
+- **Share a design with a link.** A link cannot reach another computer, because the server answers only its own, so none is offered; the Share page points to the design's file. The dialog that made links is unused: build it with shared games between devices, or delete it. _Where:_ `ShareDialog.tsx`, `ShareDialogViews.tsx` and `vaultDialogApi.ts` in `src/components/vault/`.
 - **Capital ship record sheets.** Auxiliary rule sheets and exact PDF appearance are also unchecked. _Where:_ `packages/engine/src/services/printing/recordsheet/RULES.md`.
 - **Export or import many units at once.** The file service can; the screens offer one at a time. _Where:_ `src/services/persistence/FileService.ts`.
-- **Torso-mounted cockpit with an XL gyro.** The customizer accepts the pair, which the app's old rules text forbade. Confirm it in the rulebook before blocking it. _Where:_ `isGyroCompatibleWithCockpit` in `packages/engine/src/utils/construction/gyroCalculations.ts`.
-- **Special 'Mech designs that should be refused.** The customizer checks none of these: a LandAirMech over 55 tons, with an engine, structure or armor it may not have, or without landing gear and avionics; a QuadVee without conversion gear or tracks in all four legs; a tripod with talons or tracks in fewer than three legs; a 'Mech over 100 tons without the superheavy cockpit and gyro. Check each limit in MegaMek first; the old, never used rules are at `c8c01f0dc:packages/engine/src/utils/validation/rules/`. _Where:_ `packages/engine/src/services/validation/rules/battlemech/`, `packages/engine/src/types/construction/lamConfig.ts`.
-- **Melee weapons need a hand or lower arm.** The weapon list says which ones do, but nothing reads it, so a hatchet can be mounted on an arm without a hand. Check against MegaMek. _Where:_ `requiresHand` and `requiresLowerArm` in `packages/engine/src/types/equipment/PhysicalWeaponTypes.ts`.
 - **Older versions and folders for saved items.** The server keeps both; no screen shows them. _Where:_ `src/pages/api/vault/versions/`, `src/pages/api/vault/folders/`.
 - **Show how an infantry platoon's Battle Value is made up.** Other unit types have a breakdown. _Where:_ `src/components/customizer/infantry/InfantryCustomizer.tsx`.
 - **Drag equipment by touch.** Dragging needs a mouse; tapping to place works. Low value.
@@ -160,8 +169,7 @@ Smaller known limits are written beside the code in its `*.RULES.md` files: heat
 
 ## Desktop app and data
 
-- **Import an exported file.** Export Data writes one zip with everything of the player's, but nothing can read it back in yet. _Where:_ `desktop/services/local/dataExport.ts`.
-- **Refuse a match database from a newer version.** The main database already does this with a clear message (`SQLiteService.ts`). The match database has no such check (`DurableMatchStore.ts`). _Source:_ roadmap ledger, `DESKTOP-GUARDS-1`.
+- **Solo campaigns on another computer.** Import Data brings back everything an export holds, but exports leave out sign-ins, so a solo campaign cannot be opened on a computer that never had it. _Where:_ `desktop/services/local/dataImport.ts`, `carryOverSecrets` in `dataExport.ts`.
 - **Switch live data to the new format.** The conversion is rehearsed on copies only; no player's data has been switched. One fault is known: an interrupted rehearsal leaves a partly written file, because `fileCutoverIo.ts` writes straight to the final name. _Where:_ [the cutover rules](../packages/server/src/services/persistence/cutover/RULES.md).
 - **Finish or remove the "applied view" receipts.** `installApplicationReceipts` in `CampaignHostRegistry.ts` has no production caller. The old roadmap marks this work done, but no player reaches it.
 

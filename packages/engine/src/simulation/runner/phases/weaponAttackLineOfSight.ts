@@ -1,8 +1,4 @@
 import type { IIndirectFireResolution } from '@/types/gameplay/IndirectFireInterfaces';
-import type {
-  ILOSResult,
-  ILOSCalculationOptions,
-} from '@/utils/gameplay/lineOfSight';
 
 import {
   type IGameEvent,
@@ -13,7 +9,13 @@ import {
   canWeaponFireIndirectly,
   indirectTrajectoryBlockedReason,
 } from '@/utils/gameplay/attackLegality';
+import {
+  calculateLOS,
+  type ILOSResult,
+  type ILOSCalculationOptions,
+} from '@/utils/gameplay/lineOfSight';
 import { isMultiMissileLauncher } from '@/utils/gameplay/mmlRounds';
+import { overheadArmsSight } from '@/utils/gameplay/overheadArms';
 import {
   prepareWeaponSight,
   type IWeaponSightInput,
@@ -47,11 +49,22 @@ export function evaluateRunnerShotSight(
     return { permitted: true, indirectFireResolution: null };
   }
 
-  const { directLosResult, directLosOptions, indirectForWeapon } =
-    prepareWeaponSight({
-      ...options,
-      grid,
-    });
+  const prepared = prepareWeaponSight({ ...options, grid });
+  const { directLosOptions, indirectForWeapon } = prepared;
+  const directLosResult = overheadArmsSight(
+    options.currentState.units[options.unitId],
+    options.location,
+    prepared.directLosResult,
+    () =>
+      calculateLOS(
+        options.attackerPosition,
+        options.targetPosition,
+        grid,
+        undefined,
+        undefined,
+        { ...directLosOptions, attackerHeightBonus: 1 },
+      ),
+  );
   if (directLosResult.hasLOS) {
     const invalidTrajectory = indirectTrajectoryBlockedReason(
       options.currentState.units[options.unitId],

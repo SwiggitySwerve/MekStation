@@ -19,7 +19,7 @@ import type {
 /**
  * Parameters to initialize a fresh BA combat state at battle start.
  */
-export interface ICreateBattleArmorCombatStateParams {
+interface ICreateBattleArmorCombatStateParams {
   readonly unitId: string;
   readonly squadSize: number;
   readonly armorPointsPerTrooper: number;

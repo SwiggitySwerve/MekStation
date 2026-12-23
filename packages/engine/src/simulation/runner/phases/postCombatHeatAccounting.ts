@@ -21,6 +21,7 @@ import {
   engineHitHeat,
   stealthArmorHeat,
 } from '@/utils/gameplay/heat';
+import { combatComputerCooling } from '@/utils/gameplay/quirkModifiers';
 import { getHotDogHeatTargetNumberModifier } from '@/utils/gameplay/spaModifiers';
 
 import type { IWeapon } from '../../ai/types';
@@ -44,7 +45,7 @@ export interface IHeatEmissionContext {
   readonly d6Roller: D6Roller;
 }
 
-export interface IHeatAccounting {
+interface IHeatAccounting {
   readonly componentDamage: IComponentDamageState;
   readonly externalHeat: number;
   readonly externalHeatThisTurn: number;
@@ -156,7 +157,6 @@ export function computeHeatAccounting(options: {
     environmentalConditions !== undefined
       ? calculateEnvironmentalHeatModifier(environmentalConditions)
       : 0;
-  const heatGenerationReduction = 0;
   const hotDogTargetNumberModifier = getHotDogHeatTargetNumberModifier(
     unit.abilities ?? [],
   );
@@ -164,6 +164,14 @@ export function computeHeatAccounting(options: {
   const externalHeatThisTurn =
     Math.max(0, unit.externalHeatThisTurn ?? 0) + externalHeat;
 
+  const generated =
+    weaponHeat +
+    movementHeat +
+    engineHeat +
+    stealthHeat +
+    environmentHeat +
+    externalHeat;
+  const heatGenerationReduction = combatComputerCooling(unit, generated);
   const dissipation = Math.max(
     0,
     baseDissipation +
@@ -177,13 +185,6 @@ export function computeHeatAccounting(options: {
       heatGenerationReduction,
   );
 
-  const generated =
-    weaponHeat +
-    movementHeat +
-    engineHeat +
-    stealthHeat +
-    environmentHeat +
-    externalHeat;
   const previousHeat = unit.heat;
   const newHeat = Math.max(0, previousHeat + generated - dissipation);
 

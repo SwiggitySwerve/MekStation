@@ -28,7 +28,7 @@ import {
   normalizeMovementEventPath,
 } from '@/utils/gameplay/movement/eventPath';
 
-export interface IMovementDeclaredPlaybackPayload extends Omit<
+interface IMovementDeclaredPlaybackPayload extends Omit<
   IMovementDeclaredPayload,
   'mode' | 'path'
 > {

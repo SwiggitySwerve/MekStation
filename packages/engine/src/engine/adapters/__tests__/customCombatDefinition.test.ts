@@ -2,6 +2,7 @@ import { parseCustomCombatDefinition } from '@/services/units/customCombatDefini
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { customCombatSnapshotSchema } from '@/types/contracts/CustomCombatSnapshot';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+import { FiringArc } from '@/types/gameplay/HexGridInterfaces';
 
 import atlas from '../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 import { adaptUnit } from '../CompendiumAdapter';
@@ -47,6 +48,48 @@ it('uses the saved construction and exact custom identity instead of a stock fal
   });
   expect(adapted?.customUnitDefinition).not.toHaveProperty('fluff');
   expect(customUnitApiService.getById).toHaveBeenCalledWith(saved.id);
+});
+
+it('fires the arm weapons of a saved design to their own side', async () => {
+  // The editor saves the location names, the catalog the enum keys. An arm
+  // fires in front and to its own side: Mek.java:2654-2663 (48fcb2f64).
+  const names: Readonly<Record<string, string>> = {
+    HEAD: 'Head',
+    LEFT_ARM: 'Left Arm',
+    RIGHT_ARM: 'Right Arm',
+    LEFT_TORSO: 'Left Torso',
+    RIGHT_TORSO: 'Right Torso',
+    CENTER_TORSO: 'Center Torso',
+    LEFT_LEG: 'Left Leg',
+    RIGHT_LEG: 'Right Leg',
+  };
+  jest.mocked(customUnitApiService.getById).mockResolvedValue({
+    ...saved,
+    equipment: atlas.equipment.map((item) => ({
+      ...item,
+      location: names[item.location],
+    })),
+    criticalSlots: Object.fromEntries(
+      Object.entries(atlas.criticalSlots).map(([location, slots]) => [
+        names[location],
+        slots,
+      ]),
+    ),
+  } as never);
+  const adapted = await adaptUnit(saved.id);
+  const arcs = new Map(
+    adapted?.weapons.map((weapon) => [weapon.id, weapon.mountingArcs]),
+  );
+  expect(arcs.get(`${saved.id}-medium-laser-1`)).toEqual([
+    FiringArc.Front,
+    FiringArc.Left,
+  ]);
+  expect(arcs.get(`${saved.id}-medium-laser-2`)).toEqual([
+    FiringArc.Front,
+    FiringArc.Right,
+  ]);
+  expect(arcs.get(`${saved.id}-ac-20-1`)).toEqual([FiringArc.Front]);
+  expect(arcs.get(`${saved.id}-medium-laser-4`)).toEqual([FiringArc.Rear]);
 });
 
 it.each([

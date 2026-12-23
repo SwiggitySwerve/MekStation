@@ -16,7 +16,7 @@ import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 // Attack kinds
 // =============================================================================
 
-export type ProtoPhysicalAttackKind = 'kick' | 'punch';
+type ProtoPhysicalAttackKind = 'kick' | 'punch';
 
 // =============================================================================
 // Damage formulas
@@ -47,14 +47,12 @@ export function protoPunchDamage(tonnage: number): number {
 /**
  * Reasons a proto physical attack would be rejected by `canProtoPhysicalAttack`.
  */
-export type ProtoPhysicalAttackRejection =
-  | 'quad_cannot_punch'
-  | 'no_main_gun_melee';
+type ProtoPhysicalAttackRejection = 'quad_cannot_punch' | 'no_main_gun_melee';
 
 /**
  * Legality + damage descriptor for a proto physical attack.
  */
-export interface IProtoPhysicalAttackOutcome {
+interface IProtoPhysicalAttackOutcome {
   readonly kind: ProtoPhysicalAttackKind;
   readonly legal: boolean;
   readonly damage: number;

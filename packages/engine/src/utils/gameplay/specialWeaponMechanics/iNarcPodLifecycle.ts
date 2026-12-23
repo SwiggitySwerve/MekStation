@@ -3,7 +3,7 @@ import type { IINarcPodState } from '@/types/gameplay';
 type INarcPodIdentity = Pick<IINarcPodState, 'teamId' | 'podType'> &
   Partial<Pick<IINarcPodState, 'location'>>;
 
-export interface INarcPodBrushOffTargetOption {
+interface INarcPodBrushOffTargetOption {
   readonly id: string;
   readonly carrierUnitId: string;
   readonly name: string;

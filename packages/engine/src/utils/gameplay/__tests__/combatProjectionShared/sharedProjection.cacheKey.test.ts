@@ -317,6 +317,7 @@ describe('shared projection cache key (perf P5)', () => {
       lastKnownPosition: { q: 2, r: 1 },
       facing: Facing.North,
       secondaryFacing: Facing.Southeast,
+      mountFacings: { 'er-large-laser-1': 3 },
       fogStatus: 'hidden',
       sensorRange: 7,
       isDestroyed: true,

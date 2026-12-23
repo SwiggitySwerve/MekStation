@@ -271,6 +271,8 @@ export interface IAIUnitState {
    * stacking `torsoTwist` on top of it.
    */
   readonly secondaryFacing?: Facing;
+  /** As `IUnitGameState.mountFacings`. */
+  readonly mountFacings?: Readonly<Record<string, number>>;
   /** A dual-turret vehicle's front turret, and whether it may still turn. */
   readonly frontTurretFacing?: Facing;
   readonly frontTurretMayTurn?: boolean;
@@ -376,6 +378,8 @@ export interface IAIEstimatedShotContext {
     | 'unitHeight'
     | 'conversionMode'
     | 'lamAirMekAltitude'
+    | 'unitQuirks'
+    | 'hullDown'
   >;
 }
 

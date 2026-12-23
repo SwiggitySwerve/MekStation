@@ -4,6 +4,7 @@ import { MovementType } from '@/types/gameplay';
 
 import { clearPendingAltitudeControlMovementCost } from './altitudeControlAccounting';
 import { clearPendingConversionMovementCost } from './conversionAccounting';
+import { hasPoorPerformance } from './poorPerformance';
 
 const MAX_STANDARD_BOOSTER_FAILURE_LEVEL = 6;
 
@@ -84,6 +85,12 @@ export function perTurnMovementFields(
 
   return {
     ...movement,
+    ...(hasPoorPerformance(unit)
+      ? {
+          movementMpLastTurn: unit.movementMpThisTurn ?? 0,
+          movementMpThisTurn: 0,
+        }
+      : {}),
     ...(shouldTrackMASC(unit) ? advancedMASCFields(unit) : {}),
     ...(shouldTrackSupercharger(unit) ? advancedSuperchargerFields(unit) : {}),
   };

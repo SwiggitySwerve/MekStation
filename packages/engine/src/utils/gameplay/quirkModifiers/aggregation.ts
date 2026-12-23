@@ -16,6 +16,7 @@ import {
 import {
   calculateAntiAirQuirkModifier,
   calculateTargetingQuirkModifier,
+  calculateVariableRangeModifier,
 } from './targetingQuirks';
 import {
   calculateAccurateWeaponModifier,
@@ -55,6 +56,13 @@ export function calculateAttackerQuirkModifiers(
     rangeBracket,
   );
   if (targetingMod) modifiers.push(targetingMod);
+
+  const variableRangeMod = calculateVariableRangeModifier(
+    attackerQuirks,
+    rangeBracket,
+    attacker.variableRangeMode,
+  );
+  if (variableRangeMod) modifiers.push(variableRangeMod);
 
   // Sensor Ghosts (attacker penalty)
   const sensorMod = calculateSensorGhostsModifier(attackerQuirks);

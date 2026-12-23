@@ -16,6 +16,7 @@ import { vibrobladeOrderArm } from '@/types/gameplay/GameSessionStatusEvents';
 
 import type { ICriticalSlotEntry } from '../criticalHitResolution/types';
 
+import { isMountOrder, mountFacingsAfter } from '../directionalTorsoMounts';
 import {
   vibrobladeIn,
   withVibrobladeSwitched,
@@ -303,6 +304,8 @@ export function applyEquipmentSwitched(
         pendingBlueShieldOn: on === present ? undefined : on,
       };
     }
+    if (isMountOrder(weaponId))
+      return { ...unit, mountFacings: mountFacingsAfter(unit, weaponId, on) };
     const charge = unit.ppcCapacitors?.[weaponId];
     if (on) return withCharge(unit, weaponId, charge ? 'charged' : 'charging');
     return withCharge(

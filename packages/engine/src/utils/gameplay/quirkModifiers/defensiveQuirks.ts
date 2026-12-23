@@ -11,7 +11,7 @@ import type { PhysicalAttackType } from '../physicalAttacks';
 
 import { UNIT_QUIRK_IDS, hasQuirk } from './catalog';
 
-export interface IWeakLegsCriticalContext {
+interface IWeakLegsCriticalContext {
   readonly attackType: PhysicalAttackType;
   readonly role: 'attacker' | 'target';
   readonly hit: boolean;
@@ -74,6 +74,29 @@ export function getBattleFistPunchToHitModifier(
     return -1;
   }
   return 0;
+}
+
+/** A barrel fist needs no hand to punch (PunchAttackAction.java:323-329). */
+export function hasBarrelFist(
+  unitQuirks: readonly string[],
+  arm: 'left' | 'right',
+): boolean {
+  return hasQuirk(
+    unitQuirks,
+    arm === 'left'
+      ? UNIT_QUIRK_IDS.BARREL_FISTS_LA
+      : UNIT_QUIRK_IDS.BARREL_FISTS_RA,
+  );
+}
+
+/** PunchAttackAction.java:341, ClubAttackAction.java:551 (48fcb2f64). */
+export function hasOverheadArms(unitQuirks: readonly string[]): boolean {
+  return hasQuirk(unitQuirks, UNIT_QUIRK_IDS.OVERHEAD_ARMS);
+}
+
+/** TWGameManager.java:17189 (48fcb2f64). */
+export function hasReinforcedLegs(unitQuirks: readonly string[]): boolean {
+  return hasQuirk(unitQuirks, UNIT_QUIRK_IDS.REINFORCED_LEGS);
 }
 
 /**
