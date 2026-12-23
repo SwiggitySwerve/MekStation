@@ -134,4 +134,5 @@ export function encounterOpeningError(
     campaignId,
     first: events[0],
   });
+  return undefined;
 }

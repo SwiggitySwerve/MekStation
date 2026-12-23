@@ -25,16 +25,27 @@ const native = { getWeightEngine: 10, getWeightArmor: 40 };
 const fields = { path: 'meks/probe.mtf', sha256: 'a'.repeat(64) };
 
 function measure({
-  terms = native as Record<string, number>,
+  terms = native,
   exact = 50,
   rounded = 50,
   design = 50,
-  ours = {} as Partial<ILocalWeights>,
+  ours = {},
   verifierClass = 'TestMek',
   localExact = ours.total ?? exact,
   localRounded = ours.roundedTotal ?? rounded,
   armorUnit = 'points',
   slots = 78,
+}: {
+  terms?: Record<string, number>;
+  exact?: number;
+  rounded?: number;
+  design?: number;
+  ours?: Partial<ILocalWeights>;
+  verifierClass?: string;
+  localExact?: number;
+  localRounded?: number;
+  armorUnit?: string;
+  slots?: number;
 } = {}) {
   const local: IComputedRow = {
     ...fields,

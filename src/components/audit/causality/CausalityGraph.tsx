@@ -253,6 +253,7 @@ export function CausalityGraph({
       const timer = setTimeout(handleFit, LAYOUT_FIT_DELAY_MS);
       return () => clearTimeout(timer);
     }
+    return undefined;
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [chain?.focusEvent.id]); // Intentionally only trigger on chain change, not position recalcs
 

@@ -71,6 +71,7 @@ function useActionSheetVisibility(isOpen: boolean): {
       }, ANIMATION_DURATION);
       return () => clearTimeout(timer);
     }
+    return undefined;
   }, [isOpen, isVisible]);
 
   return { isAnimating, isVisible };

@@ -141,6 +141,7 @@ function seatFor(
     case L.RIGHT_LEG:
       return back ? s.rightLegBack : s.rightLeg;
   }
+  return undefined;
 }
 
 /** Opposite directions use a half turn, maintaining a right-handed local

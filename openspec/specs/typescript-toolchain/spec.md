@@ -22,6 +22,8 @@ The root `typecheck` script SHALL run `tsrs`, pinned to one exact version, in it
 
 A repository test SHALL fail when any of these gates resolves a compiler whose major version is not 7.
 
+The root `typecheck` script SHALL check three projects: the root, scripts and script-test configurations. Every tracked TypeScript file outside `desktop/` and `scripts/miniatures/__tests__/` SHALL belong to at least one of them, and a repository test SHALL fail when one does not.
+
 #### Scenario: Root type check resolves TypeScript 7
 
 - **GIVEN** the root package installs the TypeScript 6 compatibility package under the `typescript` name and TypeScript 7 as `tsrs`
