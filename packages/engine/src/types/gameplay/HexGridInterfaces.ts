@@ -326,6 +326,8 @@ export interface IMovementValidation {
  * Movement capabilities for a unit.
  */
 export interface IMovementCapability {
+  /** Set while a backward move is planned (see `backwardMove.ts`). */
+  readonly backward?: true;
   /** The battle's gravity, unless it is 1 G. `getMaxMP` applies it. */
   readonly gravity?: number;
   /** Walking MP */

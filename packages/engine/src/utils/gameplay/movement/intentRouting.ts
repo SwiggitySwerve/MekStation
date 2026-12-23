@@ -376,6 +376,7 @@ function movementCostContextKey(context: IMovementCostContext): string {
   return JSON.stringify([
     context.declaredMovementType ?? null,
     context.isFirstStep ?? null,
+    Boolean(context.backward),
     context.movementTerrainProfile ?? null,
     context.pavementRoadBonusProfile ?? null,
     context.unitHeight ?? null,

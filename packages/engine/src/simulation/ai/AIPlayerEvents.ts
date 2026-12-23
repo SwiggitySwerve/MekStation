@@ -19,6 +19,8 @@ export interface IMovementEvent {
     to: { q: number; r: number };
     facing: number;
     movementType: MovementType;
+    /** The unit walks there backwards. */
+    backward?: true;
     mpUsed: number;
     heatGenerated: number;
     steps?: readonly IMovementStep[];

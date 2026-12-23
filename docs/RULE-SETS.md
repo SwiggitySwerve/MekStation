@@ -92,7 +92,7 @@ Source: MegaMek 48fcb2f64a1b, `common/rules/core` against `common/rules/totalwar
 | 60  | Four-legged 'Mech loses legs           | -1, then 1, then 0; two lost: +5  | -1 each, down to 1; +1, +2, +4 | Quads last longer          | TW                                                 | Keep                             |
 | 61  | Running in water                       | not allowed                       | 'Mechs may, with a roll        | More options               | TW                                                 | Ask with 52                      |
 | 62  | Water of depth 2 or more               | 3 MP                              | 2 MP                           | Faster                     | TW                                                 | Keep                             |
-| 63  | Backwards up or down a level           | Only with an option               | Allowed for 'Mechs             | More options               | Not built: nobody can walk backwards               | Option                           |
+| 63  | Backwards up or down a level           | Only with an option               | Allowed for 'Mechs             | More options               | TW, without the option                             | Option                           |
 | 64  | Steep road                             | nothing                           | one extra level, +1 MP         | Better roads               | TW                                                 | Keep                             |
 | 65  | MASC and supercharger failure          | 3, 5, 7, 11, fails                | 3, 5, 7, 10, 11                | Safer in long use          | TW                                                 | Keep                             |
 | 66  | MASC failure damage                    | One critical in every leg         | 1-3 criticals in one leg       | Different                  | TW                                                 | Keep                             |
@@ -151,4 +151,4 @@ Source: MegaMek 48fcb2f64a1b, `common/rules/core` against `common/rules/totalwar
 - **Adopt from Core, because it is clearer or saves dice:** 5 with 94 (active probes get a use), 6 (melee), 17, 45, 59 and 85.
 - **Offer as house rules:** 18, 22, 27, 46, 63, 76, 81 and 89.
 - **Decisions:** 4, 12, 15, 29 with 30, 48, 49, 52 with 61, 57 with 58, 75 and 91.
-- **Build in either case,** because neither rule set is met today: rate of fire and jams in played battles (16, 17), aimed shots (2), walking backwards (63) and armor-piercing rounds (10, 11).
+- **Build in either case,** because neither rule set is met today: rate of fire and jams in played battles (16, 17), aimed shots (2) and armor-piercing rounds (10, 11).

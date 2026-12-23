@@ -220,6 +220,7 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
       movementType: movementTypeSchema,
       mode: movementAnimationModeSchema.optional(),
       path: z.array(hexCoordinateSchema).optional(),
+      backward: z.literal(true).optional(),
       mpUsed: finiteNumber,
       heatGenerated: finiteNumber,
       standUpAttempt: z.boolean().optional(),
