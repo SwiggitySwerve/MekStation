@@ -37,7 +37,6 @@ import {
 } from '@/utils/construction/infantry';
 import { computeInfantryBVFromState } from '@/utils/construction/infantry/infantryBVAdapter';
 import { infantryLibraryBVInput } from '@/utils/construction/infantry/libraryMapping';
-import { UnresolvedInfantryBVWeaponError } from '@/utils/construction/infantry/weaponTable';
 import { composeUnitName } from '@/utils/unit/composeUnitName';
 import { generateUUID } from '@/utils/uuid';
 
@@ -471,23 +470,7 @@ export function calculateInfantryTransportWeight(state: InfantryState): number {
 export function computeInfantryStateBV(
   state: InfantryState,
 ): IInfantryBVBreakdown {
-  return computeInfantryBVFromState(
-    infantryLibraryBVInput(state) ?? {
-      ...(state.beastMount !== undefined
-        ? { damageDivisor: state.damageDivisor }
-        : {}),
-      infantryMotive: state.infantryMotive,
-      platoonComposition: state.platoonComposition,
-      armorKit: state.armorKit,
-      hasAntiMechTraining: state.hasAntiMechTraining,
-      primaryWeapon: state.primaryWeapon,
-      primaryWeaponId: state.primaryWeaponId,
-      secondaryWeapon: state.secondaryWeapon,
-      secondaryWeaponId: state.secondaryWeaponId,
-      secondaryWeaponCount: state.secondaryWeaponCount,
-      fieldGuns: state.fieldGuns,
-    },
-  );
+  return computeInfantryBVFromState(infantryLibraryBVInput(state));
 }
 
 export enum InfantryBVWeaponField {
@@ -499,14 +482,11 @@ export interface IInfantryBVUnavailableWeapon {
   readonly field: InfantryBVWeaponField;
 }
 
-/** A weapon BV cannot price: the editor or catalog resolver, or the source BV table. */
+/** A weapon BV cannot price, because it resolves nowhere. */
 export function isInfantryBVWeaponError(
   error: unknown,
-): error is UnresolvedInfantryWeaponError | UnresolvedInfantryBVWeaponError {
-  return (
-    error instanceof UnresolvedInfantryWeaponError ||
-    error instanceof UnresolvedInfantryBVWeaponError
-  );
+): error is UnresolvedInfantryWeaponError {
+  return error instanceof UnresolvedInfantryWeaponError;
 }
 
 function sameWeapon(reference: string | undefined, value: string | undefined) {
@@ -520,12 +500,9 @@ function sameWeapon(reference: string | undefined, value: string | undefined) {
 /** Which selected weapon field the typed error's reference names, if any. */
 function unavailableWeaponField(
   state: InfantryState,
-  error: UnresolvedInfantryWeaponError | UnresolvedInfantryBVWeaponError,
+  error: UnresolvedInfantryWeaponError,
 ): IInfantryBVUnavailableWeapon | undefined {
-  const references: readonly (string | undefined)[] =
-    error instanceof UnresolvedInfantryBVWeaponError
-      ? [error.weaponName]
-      : [error.reference.id, error.reference.name];
+  const references = [error.reference.id, error.reference.name];
   const fields = [
     [InfantryBVWeaponField.Primary, state.primaryWeaponId, state.primaryWeapon],
     [

@@ -1,6 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 
 import { createMocks } from 'node-mocks-http';
+import { randomUUID } from 'node:crypto';
 
 import type { IAdaptedUnit } from '@/engine/types';
 import type { IWeapon } from '@/simulation/ai/types';
@@ -13,6 +14,7 @@ import { InteractiveSession } from '@/engine/InteractiveSession';
 import { _resetRateLimitBucketsForTests } from '@/lib/api/security';
 import { createSealedChoiceReveal } from '@/lib/gameplay/sealedChoices';
 import { filterSealedChoices } from '@/lib/gameplay/sealedChoices';
+import { readUnitOwners } from '@/lib/multiplayer/coopUnitControl';
 import spectateHandler from '@/pages/api/multiplayer/matches/[id]/spectate';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
@@ -742,31 +744,49 @@ describe('mission match membership after spectating', () => {
       expect(close).not.toHaveBeenCalled();
       expect(await host.admitSocket(socket(), actor.playerId)).not.toBeNull();
     }
-    // Both teammates must be online for the AI to answer a won roll.
-    for (const actor of [fixture.host, fixture.guest]) {
-      // The second participant either chooses the order, or takes the
-      // opening activation if the server opponent won and deferred.
-      const live = host.getSessionForTests();
-      const active = getActivePhaseUnitId(live);
-      const next: IIntent['intent'] = pendingInitiativeWinner(live)
-        ? { kind: 'AdvancePhase', firstMover: GameSide.Player }
-        : active
-          ? { kind: 'Pass', unitId: active }
-          : { kind: 'AdvancePhase' };
+    const owners = readUnitOwners(
+      (await fixture.store.getMatchMeta(matchId)).unitBootstrap,
+    );
+    const act = async (playerId: string, intent: IIntent['intent']) => {
       const result = await host.handleIntent(
         {
           kind: 'Intent',
           matchId,
           ts: nowIso(),
-          playerId: actor.playerId,
-          intentId: `after-spectate-${actor.playerId}`,
-          intent: next,
+          playerId,
+          intentId: `after-spectate-${randomUUID()}`,
+          intent,
         },
         'test',
-        actor.playerId,
+        playerId,
       );
       expect(result.filter((m) => m.kind === 'Error')).toEqual([]);
       expect(result.some((m) => m.kind === 'Event')).toBe(true);
+    };
+    const active = () => getActivePhaseUnitId(host.getSessionForTests());
+    // Both teammates must be online for the AI to answer a won roll.
+    for (const { playerId } of [fixture.host, fixture.guest]) {
+      // The second participant either chooses the order, or takes their
+      // activation if the server opponent won and deferred. Each unit obeys
+      // only its own player, so a teammate whose unit is first goes first.
+      if (pendingInitiativeWinner(host.getSessionForTests())) {
+        await act(playerId, {
+          kind: 'AdvancePhase',
+          firstMover: GameSide.Player,
+        });
+        continue;
+      }
+      for (
+        let unitId = active();
+        unitId && owners.get(unitId) !== playerId;
+        unitId = active()
+      )
+        await act(owners.get(unitId) ?? '', { kind: 'Pass', unitId });
+      const unitId = active();
+      await act(
+        playerId,
+        unitId ? { kind: 'Pass', unitId } : { kind: 'AdvancePhase' },
+      );
     }
     expect(eventFrames(liveWatcher).length).toBeGreaterThan(0);
     const result = await host.handleIntent(

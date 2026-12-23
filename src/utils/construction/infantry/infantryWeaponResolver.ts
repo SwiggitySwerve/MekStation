@@ -4,17 +4,14 @@
  * The one owner that turns an infantry weapon reference into its stats, for
  * the record sheet and the BV adapter.
  *
- * - Editor weapons (`inf-*` ids, and their display names) come from
- *   `INFANTRY_WEAPON_TABLE`, the editor's own option list.
- * - Catalog weapons come from the equipment catalog. Its infantry weapons are
- *   the entries pinned MegaMek allows only on infantry; their facts are
- *   generated from 48fcb2f64 (`EquipmentFacts.java`: damage =
- *   `InfantryWeapon.getInfantryDamage()`, ranges = `getMinimumRange()` /
- *   `getShortRange()` / `getMediumRange()` / `getLongRange()`).
+ * Every fact comes from the catalog (`catalogInfantryWeapon.ts`, checked
+ * against pinned MegaMek 48fcb2f64). Editor weapons (`inf-*` ids and their
+ * display names, from `getInfantryWeaponTable()`) are views over one catalog
+ * weapon each; they add only the editor-scale fields.
  *
  * Lookup order: editor id, catalog id, editor name (case-insensitive), catalog
- * name. Catalog ids never collide with editor ids; a bare name prefers the
- * editor table, as both earlier lookups did.
+ * name. Because an editor weapon carries its catalog weapon's facts, the order
+ * decides only whether the editor fields come along, never a number.
  *
  * A reference that resolves nowhere is an `UnresolvedInfantryWeaponError`,
  * never a zero and never a rifle.
@@ -22,8 +19,11 @@
 
 import type { IInfantryWeaponEntry } from '@/types/unit/InfantryInterfaces';
 
-import { getEquipmentEntry } from '../equipmentBVResolver';
-import { findWeaponById, INFANTRY_WEAPON_TABLE } from './weaponTable';
+import {
+  findCatalogInfantryWeapon,
+  type ICatalogInfantryWeapon,
+} from './catalogInfantryWeapon';
+import { findWeaponById, getInfantryWeaponTable } from './weaponTable';
 
 export interface InfantryWeaponReference {
   readonly id?: string;
@@ -41,6 +41,10 @@ export interface IResolvedInfantryWeapon {
   readonly shortRange: number;
   readonly mediumRange: number;
   readonly longRange: number;
+  /** `getBV()`: BV per shooter. */
+  readonly battleValue: number;
+  readonly support: boolean;
+  readonly archaic: boolean;
   /** The editor table entry; absent for catalog weapons. */
   readonly editor?: IInfantryWeaponEntry;
 }
@@ -48,64 +52,44 @@ export interface IResolvedInfantryWeapon {
 export class UnresolvedInfantryWeaponError extends Error {
   readonly reference: InfantryWeaponReference;
 
-  constructor(
-    reference: InfantryWeaponReference,
-    reason = 'is not an editor or catalog infantry weapon',
-  ) {
+  constructor(reference: InfantryWeaponReference) {
     const label = [reference.id, reference.name]
       .filter((part) => part !== undefined && part !== '')
       .map((part) => `'${part}'`)
       .join(' / ');
-    super(`Infantry weapon ${label || '(none)'} ${reason}`);
+    super(
+      `Infantry weapon ${label || '(none)'} is not an editor or catalog infantry weapon`,
+    );
     this.name = 'UnresolvedInfantryWeaponError';
     this.reference = reference;
   }
 }
 
-function fromEditor(entry: IInfantryWeaponEntry): IResolvedInfantryWeapon {
+function facts(weapon: ICatalogInfantryWeapon) {
   return {
-    id: entry.id,
-    name: entry.name,
-    infantryDamage: entry.infantryDamage,
-    minimumRange: 0,
-    shortRange: entry.rangeShort,
-    mediumRange: entry.rangeMedium,
-    longRange: entry.rangeLong,
-    editor: entry,
+    infantryDamage: weapon.infantryDamage,
+    minimumRange: weapon.minimumRange,
+    shortRange: weapon.shortRange,
+    mediumRange: weapon.mediumRange,
+    longRange: weapon.longRange,
+    battleValue: weapon.battleValue,
+    support: weapon.support,
+    archaic: weapon.archaic,
   };
 }
 
-/**
- * An entry with neither damage nor range carries no weapon facts: the curated
- * placeholders in `weapons/ballistic-other.json` (SMGs, sniper rifles). Every
- * pinned InfantryWeapon has one or the other; the only one at damage 0,
- * InfantryTAG, reaches 9 hexes.
- */
-function hasWeaponFacts(
-  damage: number,
-  ranges: Readonly<Record<string, number>>,
-): boolean {
-  return damage > 0 || Object.values(ranges).some((range) => range > 0);
-}
-
-function catalogWeapon(key: string | undefined) {
-  if (!key) return undefined;
-  const entry = getEquipmentEntry(key);
-  const allowed = entry?.allowedUnitTypes;
-  return entry &&
-    allowed?.length === 1 &&
-    allowed[0] === 'Infantry' &&
-    typeof entry.damage === 'number' &&
-    entry.ranges &&
-    hasWeaponFacts(entry.damage, entry.ranges)
-    ? { entry, damage: entry.damage, ranges: entry.ranges }
-    : undefined;
+function fromEditor(entry: IInfantryWeaponEntry): IResolvedInfantryWeapon {
+  const weapon = findCatalogInfantryWeapon(entry.catalogId);
+  if (!weapon) throw new UnresolvedInfantryWeaponError(entry);
+  return { id: entry.id, name: entry.name, ...facts(weapon), editor: entry };
 }
 
 function editorByName(name: string | undefined) {
   const key = name?.trim().toLowerCase();
   return key
-    ? INFANTRY_WEAPON_TABLE.find((weapon) => weapon.name.toLowerCase() === key)
+    ? getInfantryWeaponTable().find(
+        (weapon) => weapon.name.toLowerCase() === key,
+      )
     : undefined;
 }
 
@@ -123,18 +107,24 @@ export function findInfantryWeapon(
 ): IResolvedInfantryWeapon | undefined {
   const editorById = reference.id ? findWeaponById(reference.id) : undefined;
   if (editorById) return fromEditor(editorById);
-  const byId = catalogWeapon(reference.id);
+  const byId = findCatalogInfantryWeapon(reference.id);
   const editorName = byId ? undefined : editorByName(reference.name);
   if (editorName) return fromEditor(editorName);
-  const catalog = byId ?? catalogWeapon(reference.name);
+  const catalog = byId ?? findCatalogInfantryWeapon(reference.name);
   if (!catalog) return undefined;
   return {
-    id: catalog.entry.id,
-    name: reference.name ?? catalog.entry.name,
-    infantryDamage: catalog.damage,
-    minimumRange: catalog.ranges.minimum,
-    shortRange: catalog.ranges.short,
-    mediumRange: catalog.ranges.medium,
-    longRange: catalog.ranges.long,
+    id: catalog.id,
+    name: reference.name ?? catalog.name,
+    ...facts(catalog),
   };
+}
+
+/** BV per shooter and BV flags of a trooper weapon, by its BLK, catalog or editor name. */
+export function getInfantryBVWeapon(name: string): {
+  readonly bv: number;
+  readonly support: boolean;
+  readonly archaic: boolean;
+} {
+  const { battleValue, support, archaic } = resolveInfantryWeapon({ name });
+  return { bv: battleValue, support, archaic };
 }

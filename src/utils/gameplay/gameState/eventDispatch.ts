@@ -113,6 +113,7 @@ import {
   applyTurnStarted,
 } from './phaseManagement';
 import { applyMinefieldChanged, applyTerrainChanged } from './terrainReducer';
+import { applyUnitControlChanged } from './unitControlState';
 import { applyVehicleMotiveDamaged } from './vehicleCombatStateUpdates';
 
 type EventHandler = (state: IGameState, event: IGameEvent) => IGameState;
@@ -304,6 +305,7 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
   [GameEventType.CriticalHit]: noStateChange,
   [GameEventType.AmmoExplosion]: noStateChange,
   [GameEventType.ForcedWithdrawalTriggered]: noStateChange,
+  [GameEventType.UnitControlChanged]: applyUnitControlChanged,
 };
 
 export function applyEvent(state: IGameState, event: IGameEvent): IGameState {

@@ -195,6 +195,19 @@ export interface IAMSInterceptionPayload {
   readonly ammoRemaining?: number;
 }
 
+/** The defender's own part of an interception whose shooter is hidden by fog. */
+export type IRedactedAMSInterceptionPayload = Pick<
+  IAMSInterceptionPayload,
+  | 'defenderId'
+  | 'targetId'
+  | 'amsWeaponId'
+  | 'projectilesIntercepted'
+  | 'ammoConsumed'
+  | 'roll'
+  | 'ammoBinId'
+  | 'ammoRemaining'
+>;
+
 export interface IDesignatorMarkerAppliedPayload {
   readonly attackerId: string;
   readonly targetId: string;
@@ -477,6 +490,26 @@ export interface IForcedWithdrawalTriggeredPayload {
 }
 
 /**
+ * Names the player who commands a co-op mission unit from this event on.
+ * `ownerPlayerId` is the player who deployed it and never changes, so
+ * campaign results stay with the owner's unit and pilot.
+ */
+export interface IUnitControlChangedPayload {
+  readonly unitId: string;
+  readonly ownerPlayerId: string;
+  readonly controllerPlayerId: string;
+  /**
+   * `owner-disconnected`: the owner's reconnect time ran out.
+   * `controller-disconnected`: the teammate standing in dropped as well.
+   * `owner-returned`: the owner is back and commands the unit again.
+   */
+  readonly reason:
+    | 'owner-disconnected'
+    | 'controller-disconnected'
+    | 'owner-returned';
+}
+
+/**
  * Event-sourced terrain mutation. Carries the resolved terrain string rather
  * than asking replay/hydration consumers to recompute rules from prior combat
  * context.
@@ -578,6 +611,7 @@ export type GameEventPayload =
   | IStartupAttemptPayload
   | IAmmoConsumedPayload
   | IAMSInterceptionPayload
+  | IRedactedAMSInterceptionPayload
   | IDesignatorMarkerAppliedPayload
   | ISpottingDeclaredPayload
   | IAttackInvalidPayload
@@ -611,6 +645,7 @@ export type GameEventPayload =
   | IMoraleShiftedPayload
   | IWithdrawalDeclaredPayload
   | IForcedWithdrawalTriggeredPayload
+  | IUnitControlChangedPayload
   // Wave 8 PR-K4: indirect-fire dispatch events.
   | IIndirectFireSpotterSelectedPayload
   | IIndirectFireSpotterLostPayload

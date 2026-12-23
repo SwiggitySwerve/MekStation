@@ -10,52 +10,38 @@ import { SettingsService } from '../services/local/SettingsService';
 import {
   APP_IPC_CHANNELS,
   IDesktopSettings,
+  IExportDataResult,
   MENU_IPC_CHANNELS,
   RECENT_FILES_IPC_CHANNELS,
   SETTINGS_IPC_CHANNELS,
 } from '../types/BaseTypes';
 import { MenuManager } from './MenuManager';
-import {
-  PATH_OUTSIDE_SANDBOX_ERROR,
-  resolveWithinSandbox,
-} from './pathSandbox';
+import { resolveWithinSandbox } from './pathSandbox';
 
 interface IMainIpcContext {
   readonly checkForUpdates: () => Promise<void>;
-  readonly createBackup: () => Promise<boolean>;
   readonly developmentMode: boolean;
+  readonly exportData: (browserData: unknown) => Promise<IExportDataResult>;
   readonly getMainWindow: () => BrowserWindow | null;
   readonly getMenuManager: () => MenuManager | null;
   readonly getRecentFilesService: () => RecentFilesService | null;
   readonly getSettingsService: () => SettingsService | null;
-  readonly restoreBackup: (backupPath: string) => Promise<boolean>;
   readonly userDataPath: string;
 }
 
 export function setupIpcHandlers({
   checkForUpdates,
-  createBackup,
   developmentMode,
+  exportData,
   getMainWindow,
   getMenuManager,
   getRecentFilesService,
   getSettingsService,
-  restoreBackup,
   userDataPath,
 }: IMainIpcContext): void {
   console.log('Setting up IPC handlers...');
 
-  const getDataRoots = (): readonly string[] => [
-    path.join(userDataPath, 'data'),
-    getBackupRoot(),
-  ];
-  const getBackupRoots = (): readonly string[] => [getBackupRoot()];
-  const getBackupRoot = (): string => {
-    const backupDirectory = getSettingsService()?.getAll().backupDirectory;
-    return backupDirectory && backupDirectory.trim().length > 0
-      ? backupDirectory
-      : path.join(userDataPath, 'backups');
-  };
+  const dataRoots = [path.join(userDataPath, 'data')];
 
   ipcMain.handle(SETTINGS_IPC_CHANNELS.GET, () => {
     return getSettingsService()?.getAll() ?? null;
@@ -171,7 +157,7 @@ export function setupIpcHandlers({
 
   ipcMain.handle('read-file', async (_event, filePath: string) => {
     try {
-      const safePath = await resolveWithinSandbox(filePath, getDataRoots(), {
+      const safePath = await resolveWithinSandbox(filePath, dataRoots, {
         targetMustExist: true,
       });
       const data = await fs.readFile(safePath, 'utf-8');
@@ -186,9 +172,13 @@ export function setupIpcHandlers({
 
   ipcMain.handle(
     'write-file',
-    async (_event, filePath: string, data: string) => {
+    async (_event, filePath: string, data: unknown) => {
       try {
-        const safePath = await resolveWithinSandbox(filePath, getDataRoots());
+        // Text only: the settings are stored compressed, so a page that could
+        // write bytes could replace them unchecked.
+        if (typeof data !== 'string')
+          throw new Error('Only text can be written');
+        const safePath = await resolveWithinSandbox(filePath, dataRoots);
         await fs.writeFile(safePath, data, 'utf-8');
         return { success: true };
       } catch (error) {
@@ -262,29 +252,8 @@ export function setupIpcHandlers({
     }
   });
 
-  ipcMain.handle('create-backup', async () => {
-    return await createBackup();
-  });
-
-  ipcMain.handle('restore-backup', async (_event, backupPath: string) => {
-    try {
-      const safePath = await resolveWithinSandbox(
-        backupPath,
-        getBackupRoots(),
-        {
-          targetMustExist: true,
-        },
-      );
-      return await restoreBackup(safePath);
-    } catch (error) {
-      if (
-        error instanceof Error &&
-        error.message === PATH_OUTSIDE_SANDBOX_ERROR
-      ) {
-        return false;
-      }
-      return false;
-    }
+  ipcMain.handle('export-data', async (_event, browserData: unknown) => {
+    return await exportData(browserData);
   });
 
   console.log('IPC handlers setup complete');

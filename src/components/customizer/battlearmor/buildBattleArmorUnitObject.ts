@@ -24,6 +24,7 @@ import {
   resolveBattleArmorSourceArmorTech,
 } from '@/utils/construction/battlearmor/armorSelection';
 import { battleArmorCapabilities } from '@/utils/construction/battlearmor/battleArmorCapabilities';
+import { battleArmorManipulatorSheetNames } from '@/utils/construction/battlearmor/manipulators';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 
 import {
@@ -79,10 +80,11 @@ export function buildBattleArmorUnitObject(
     armorType: source && armorLabel(source),
     capabilities: source && battleArmorCapabilities(source),
     equipment: source && battleArmorInventory(source.equipment),
-    manipulators: {
-      left: String(input.leftManipulator),
-      right: String(input.rightManipulator),
-    },
+    manipulators: battleArmorManipulatorSheetNames({
+      leftManipulator: input.leftManipulator,
+      rightManipulator: input.rightManipulator,
+      equipment: source?.equipment ?? [],
+    }),
     walkMP: input.groundMP,
     jumpMP: input.jumpMP,
     umuMP: input.umuMP,

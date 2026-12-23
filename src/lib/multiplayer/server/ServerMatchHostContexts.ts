@@ -71,6 +71,8 @@ export interface IServerMatchHostInternals extends IServerMatchHostCaptureContex
   readonly safeSend: (socket: IMatchSocket, message: IServerMessage) => void;
   readonly closeMatch: () => Promise<void>;
   readonly maybeResume: () => boolean;
+  /** Co-op missions: a teammate takes over instead of a concession. */
+  readonly takeOverUnits: (playerId: string) => boolean;
   readonly tryPublishOutcome: () => void;
   /** M-H3: current pause snapshot across every cause (live, not captured). */
   readonly pauseSnapshot: () => IMatchPaused | null;
@@ -122,6 +124,7 @@ export function buildReconnectContext(
     stampRollsOnNewEvents: host.stampRollsOnNewEvents,
     tryPublishOutcome: host.tryPublishOutcome,
     pauseSnapshot: host.pauseSnapshot,
+    takeOverUnits: host.takeOverUnits,
   };
 }
 

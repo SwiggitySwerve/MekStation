@@ -673,6 +673,12 @@ export interface IUnitGameState {
    */
   readonly isWithdrawing?: boolean;
   /**
+   * The player who commands this co-op mission unit after the last
+   * `UnitControlChanged` event. Absent until a first change; its owner
+   * commands it then.
+   */
+  readonly controllerPlayerId?: string;
+  /**
    * Runtime override for MegaMek-style entity height() above elevation.
    * Movement projection/commit reads this before import-time movement
    * capability height so conversion or mount-state events can affect bridge

@@ -609,6 +609,16 @@ describe('P9 fog join replay: fold forward == frozen base derivation', () => {
       expect(host.length).toBeLessThan(effective.length);
       expect(opp.length).toBeLessThan(effective.length);
 
+      // A joiner's stored shots never say what a hidden attacker needed.
+      const shots = [...host, ...opp]
+        .map((item) => item as IGameEvent)
+        .filter((item) => item.type === GameEventType.AttackResolved)
+        .map((item) => item.payload);
+      const hidden = shots.filter((shot) => !('attackerId' in shot));
+      expect(hidden.length).toBeGreaterThan(0);
+      expect(hidden.length).toBeLessThan(shots.length);
+      for (const shot of hidden) expect(shot).not.toHaveProperty('toHitNumber');
+
       // Non-vacuity: a state one event early or late changes the stream.
       for (const playerId of ['pid_host', 'pid_opp']) {
         for (const wrong of ['lag', 'lead'] as const) {
