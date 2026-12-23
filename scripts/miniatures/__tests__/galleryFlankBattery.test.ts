@@ -6,10 +6,7 @@ import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
 import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import { gunExtents } from '@/components/gameplay/miniatureAssets/weaponSize';
 import { applyFrame } from '@/components/gameplay/miniatureHierarchy/frames';
-import {
-  HardpointFacing,
-  HEEL_INSET,
-} from '@/components/gameplay/miniatureHierarchy/hardpoints';
+import { HardpointFacing } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import {
   sectionSubtree,
   SectionId as S,
@@ -138,7 +135,7 @@ itWithModels(
           const { scale } = s.anchor.rest;
           expect(s.barrelFit.width * scale).toBeCloseTo(axis.width, 4);
           expect(s.barrelFit.height * scale).toBeCloseTo(axis.height, 4);
-          // The barrel is estimated, so the gun has the whole table size.
+          // The table sets the thickness, the printed sleeve the length.
           const gun = gunExtents(
             stockPlacements.find((p) => p.hardpointId === s.id)!.style,
             level as MountLevel,
@@ -146,8 +143,8 @@ itWithModels(
           );
           expect(entry.width).toBeCloseTo(gun.width, 4);
           expect(entry.height).toBeCloseTo(gun.height, 4);
-          expect(entry.depth).toBeCloseTo(gun.length - HEEL_INSET * scale, 3);
           const printed = distance(tip, seatContact(s));
+          expect(entry.depth).toBeCloseTo(printed, 3);
           expect(entry.issue).not.toContain('No matching socket');
           if (tip[2] < 35) {
             expect(entry.pitch).toBeGreaterThan(-26);

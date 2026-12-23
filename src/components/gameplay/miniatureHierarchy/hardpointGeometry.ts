@@ -23,6 +23,15 @@ import {
 export { isRecord, isFiniteVec3, validateFrame } from './hardpointValues';
 export { wristRadius } from './hardpointLayouts';
 
+function isIdList(value: unknown): boolean {
+  return (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.every((id) => typeof id === 'string' && id) &&
+    new Set(value).size === value.length
+  );
+}
+
 /** A round opening describes its inscribed square; a sleeve has several
  * wells. Both are measurements, so neither can also be estimated. */
 function validBarrelOpening(fit: Record<string, unknown>, width: number) {
@@ -198,6 +207,9 @@ export function validateSeatGeometry(
   }
   if (hp.heelDepth !== undefined && !isPositiveFinite(hp.heelDepth)) {
     errors.push(`${where}: heelDepth must be a positive finite number`);
+  }
+  if (hp.coveredLengths !== undefined && !isIdList(hp.coveredLengths)) {
+    errors.push(`${where}: coveredLengths must name seats, each once`);
   }
   if (hp.weaponLayouts !== undefined)
     validateLayouts(

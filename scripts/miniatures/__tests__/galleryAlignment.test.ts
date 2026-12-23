@@ -387,6 +387,24 @@ describe('stock alignment from final weapon geometry', () => {
     expect(measurement.width).toBeCloseTo(table.width, 4);
     expect(measurement.height).toBeCloseTo(table.height, 4);
     expect(measurement.depth).toBeCloseTo(6, 4);
+    // Its twin on a plain seat is reported at the length it is drawn with.
+    const twin = {
+      ...seat,
+      id: 'ra-front',
+      section: SectionId.RIGHT_FOREARM,
+      location: MechLocation.RIGHT_ARM,
+    };
+    const other = { ...laser, instanceId: 'twin', location: twin.location };
+    const { id: hardpointId, section } = twin;
+    const [, second] = stockAlignment({
+      ...input,
+      seats: [gun, twin],
+      placements: [placed(laser), { ...placed(other), hardpointId, section }],
+      loadout: [laser, other],
+      details: detailComparison([gun, twin], [gun, twin]),
+    });
+    expect(second.seat).toBe(hardpointId);
+    expect(second.depth).toBeCloseTo(6, 4);
     const envelope = {
       ...gun,
       barrelFit: { ...gun.barrelFit!, estimated: true as const },

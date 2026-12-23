@@ -123,6 +123,7 @@ async function fitPrint(
   const arm = urbanmechLensPlate(
     asset.id,
     pairedArmOptics(choice) ?? pairedArmCradle(choice),
+    { loadouts, tonnage },
   );
   const input = {
     asset,
