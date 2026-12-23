@@ -196,6 +196,16 @@
     bottom: calc(100% + var(--tool-step));
     max-width: min(16rem, 100cqw - 2 * (var(--edge) + var(--tool-step) + 1rem));
   }
+  /* The unit's own orders fill the left half above its name. Moving the
+     route higher would cover the mover, so it takes the right half. */
+  .battle:has(.systems:not([hidden]) button)
+    .field
+    [data-testid='battle-view-3d-route-total'] {
+    --route-edge: calc(var(--edge) + var(--tool-step) + 4px);
+    right: calc(50% - 50cqw + var(--route-edge));
+    transform: none;
+    max-width: min(16rem, 50cqw - var(--route-edge));
+  }
 }
 @container battle (orientation: landscape) and (width < 820px) {
   /* Use the space opposite the readouts, above the commitment buttons.
