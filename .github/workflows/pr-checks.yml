@@ -59,7 +59,7 @@ jobs:
   # `ready` is 'false' only on a draft pull request's run; E2E, Simulation
   # and Linux Pack, Web Build and Build Test wait for it, so drafts take few
   # of the 20 hosted runners, and Lint and Test fails while it is 'false'.
-  # `equipment`, `combat`, `corpus`, `roadmap`, `miniatures` and `storybook`
+  # `equipment`, `combat`, `corpus`, `miniatures` and `storybook`
   # run their check only when a changed file is in the check's import closure
   # or is a data file it reads. `compilers` (the tsrs/TS7 comparison) is on
   # only for package.json, package-lock.json, tsconfig*.json and its own script.
@@ -82,7 +82,6 @@ jobs:
       miniatures: ${{ steps.filter.outputs.miniatures }}
       packaging: ${{ steps.filter.outputs.packaging }}
       corpus: ${{ steps.filter.outputs.corpus }}
-      roadmap: ${{ steps.filter.outputs.roadmap }}
       storybook: ${{ steps.filter.outputs.storybook }}
       compilers: ${{ steps.filter.outputs.compilers }}
     steps:
@@ -108,14 +107,13 @@ jobs:
 
   # ---------------------------------------------------------------
   # static-checks runs the short checks that used to take a runner
-  # each (lint, format, roadmap ledger, determinism, typecheck, desktop
+  # each (lint, format, determinism, typecheck, desktop
   # typecheck and tests, a11y, BV parity, Storybook) on one
   # runner, so a PR run needs far fewer of the 20 concurrent jobs the
   # repository gets. Every check step runs even when an earlier one
   # fails (`!cancelled()`), so one run reports every failure. Gated
   # steps keep their old change-detection gates. It always runs: lint,
-  # format, the roadmap ledger and typecheck cover docs/openspec-only
-  # PRs too.
+  # format and typecheck cover docs/openspec-only PRs too.
   # ---------------------------------------------------------------
   static-checks:
     name: Static Checks
@@ -132,7 +130,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v6
         with:
-          # The roadmap ledger validator reads history.
+          # The package boundary check compares with main's history.
           fetch-depth: 0
           persist-credentials: false
 
@@ -210,7 +208,6 @@ jobs:
           else
             node scripts/ci/background-step.mjs start bv-provenance -- npx jest --selectProjects unit --ci --runInBand --cacheDirectory="$RUNNER_TEMP/jest-cache-bv-provenance" --runTestsByPath scripts/__tests__/unit-bv-provenance.test.ts scripts/__tests__/unit-bv-cache-provenance.test.ts
           fi
-          node scripts/ci/background-step.mjs start ledger-tests --after bv-provenance -- node --test openspec/planning/2026-09-12-roadmap-completion/validate-roadmap.test.mjs
 
       - name: Enforce deterministic CI budgets and their red paths
         if: ${{ !cancelled() }}
@@ -250,17 +247,9 @@ jobs:
         if: ${{ !cancelled() && github.event_name != 'pull_request' }}
         run: npm run format:check
 
-      - name: Check generated work list after formatting
-        if: ${{ !cancelled() }}
-        run: node --test scripts/__tests__/v220-format.test.mjs
-
       - name: Check jest-dom skip list safety
         if: ${{ !cancelled() }}
         run: node scripts/jest/jest-dom-usage.js --check
-
-      - name: Validate roadmap ledger
-        if: ${{ !cancelled() }}
-        run: node openspec/planning/2026-09-12-roadmap-completion/validate-roadmap.mjs
 
       # Delta specs change in docs/openspec-only PRs too: no code path gate.
       - name: Install pinned OpenSpec CLI
@@ -281,13 +270,6 @@ jobs:
         run: |
           node --test scripts/qc/openspec-delta-headers.test.mjs
           npm run qc:openspec-ci:validate
-
-      - name: Check v2.2.0 step map and fixtures
-        if: ${{ !cancelled() }}
-        run: |
-          node scripts/qc/generate-v220-steps.mjs --check
-          node --test scripts/__tests__/v220-steps.test.mjs
-          node --test scripts/__tests__/v220-evidence.test.mjs
 
       # Per add-combat-fidelity-suite (Phase 0, Requirement: Audit of
       # Unseeded Dice in Combat Pipeline), `Math.random()` is forbidden
@@ -354,11 +336,6 @@ jobs:
         if: ${{ !cancelled() }}
         timeout-minutes: 10
         run: node scripts/ci/background-step.mjs wait bv-provenance
-
-      - name: Validate ledger validator tests
-        if: ${{ !cancelled() }}
-        timeout-minutes: 10
-        run: node scripts/ci/background-step.mjs wait ledger-tests
 
       - name: Desktop Tests
         if: ${{ !cancelled() }}
@@ -752,17 +729,14 @@ jobs:
 
   # Four shards. jest.config.js uses every vCPU in CI (Lane B), and
   # JEST_SPLIT_CORPUS moves the whole-catalog suites to the `corpus` project
-  # and the roadmap tooling suites to the `roadmap` project
   # (config/jest/corpus-suites.js). Folded in (CI-SPEED round 2), so a PR
   # needs fewer runners:
   #   - shards 1 and 2 each run half of the corpus project after the unit
   #     shard, when a changed file is in its import closure or is
   #     catalog/converter data (always on main and nightly);
   #   - shard 3 runs the Validate Combat Suite when combat inputs changed;
-  #   - shard 4 runs the roadmap project when the roadmap gate is on (moved
-  #     from Static Checks, its critical path, in P1b lever 2), then fetches
-  #     the miniature model pack and runs the pr part of the model tests when
-  #     the miniatures gate is on.
+  #   - shard 4 fetches the miniature model pack and runs the pr part of the
+  #     model tests when the miniatures gate is on.
   # The shard planner gives each shard less Jest work for that extra work
   # (SHARD_PRELOAD_MS['unit/4'] in config/jest/shard-planner.js).
   # The Jest transform cache is restored from main's newest snapshot: its
@@ -812,7 +786,7 @@ jobs:
             ${{ runner.os }}-jest-transform-${{ hashFiles('package-lock.json', 'jest.config.js') }}-unit-
 
       # 4 workers on the runner's 4 vCPUs: Lane B measured 10-20% faster unit
-      # shards than Jest's default 3 (JOBS.md 0a); corpus/roadmap keep 3.
+      # shards than Jest's default 3 (JOBS.md 0a); corpus keeps 3.
       # Lane B's per-file result cache (scripts/jest/cached-tests.js): on a
       # pull request a test file whose inputs (import closure, snapshot, data
       # it reads, env, config) match an earlier pass is skipped, and 3
@@ -919,15 +893,6 @@ jobs:
       - name: Validate Combat Suite
         if: ${{ !cancelled() && matrix.shard == 3 && needs.detect-changes.outputs.combat == 'true' }}
         run: npm run validate:combat
-
-      # Shard 4: the roadmap Jest project (config/jest/corpus-suites.js),
-      # tooling tests that spawn the scripts/qc roadmap tools and read
-      # openspec/ files, when the roadmap gate is on.
-      - name: Roadmap tooling tests
-        if: ${{ !cancelled() && matrix.shard == 4 && needs.detect-changes.outputs.roadmap == 'true' }}
-        run: npx jest --selectProjects roadmap --ci
-        env:
-          JEST_SPLIT_CORPUS: 'true'
 
       # Shard 4: the Jest files that read miniature model bytes. Git holds
       # only the two pack manifests, so the unit step above runs without the

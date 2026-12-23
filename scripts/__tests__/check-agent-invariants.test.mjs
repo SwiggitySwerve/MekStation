@@ -88,10 +88,7 @@ function assertJestStepsModeled(workflows, scripts, readFile) {
       JOB_ENVS.unitShard,
     ],
     'pr-checks.yml › unit-test-shards › Run corpus test shard': [
-      JOB_ENVS.corpusRoadmap,
-    ],
-    'pr-checks.yml › unit-test-shards › Roadmap tooling tests': [
-      JOB_ENVS.corpusRoadmap,
+      JOB_ENVS.corpus,
     ],
     'pr-checks.yml › unit-test-shards › Validate Combat Suite': [
       JOB_ENVS.combatSuite,
@@ -405,7 +402,7 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
     ]);
   });
 
-  it('rejects budgets in a11y, corpus and roadmap jobs, which set no JEST_EXCLUDE_PERF_SENSITIVE', () => {
+  it('rejects budgets in a11y and corpus jobs, which set no JEST_EXCLUDE_PERF_SENSITIVE', () => {
     // simulation.test.ts's perfIt: closed where JEST_EXCLUDE_PERF_SENSITIVE is
     // true, open where nothing perf-related is set.
     const orPerfIt =
@@ -421,15 +418,15 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
       ].join('\n'),
       'src/services/units/__tests__/realCatalog.families.test.ts':
         orPerfIt + gatedBudget, // 7
-      'scripts/__tests__/roadmap-loop-scripts.test.ts': clocked([
+      'src/types/contracts/__tests__/unit.contract.test.ts': clocked([
         "if (process.env.JEST_EXCLUDE_PERF_SENSITIVE !== 'true') expect(elapsed).toBeLessThan(5);", // 5
       ]),
       // The same gate in an ordinary unit file is closed in its jobs.
       'src/sim/__tests__/unit.test.ts': orPerfIt + gatedBudget,
     });
     assert.deepEqual(hits, [
-      'scripts/__tests__/roadmap-loop-scripts.test.ts:5',
       'src/services/units/__tests__/realCatalog.families.test.ts:7',
+      'src/types/contracts/__tests__/unit.contract.test.ts:5',
       'src/ui/__tests__/panel.a11y.test.tsx:5',
     ]);
   });

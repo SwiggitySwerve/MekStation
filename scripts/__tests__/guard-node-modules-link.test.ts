@@ -19,8 +19,7 @@
  * Windows machine refuses every symlink type with EPERM and PowerShell's
  * `New-Item -ItemType SymbolicLink` answers "Administrator privilege
  * required", so the win32 fallback is a junction; on POSIX the 'junction'
- * type is itself an ordinary symlink, the same convention
- * scripts/__tests__/preserve-run-logs.test.ts records. Between the two
+ * type is itself an ordinary symlink. Between the two
  * platforms both kinds are exercised, and on either one lstat reports a
  * symbolic link, which is the property the guard reads.
  */

@@ -81,7 +81,7 @@ This work moves to its own repository. Until then its records stay where its scr
 - **Split the repository.** Only the first step is done. _Where:_ [the plan](repository-split/2026-12-22-repository-split.md) and [the TypeScript page](repository-split/2026-12-22-typescript-organisation.md), which also lists the package updates.
 - **Use less memory.** `equipmentBVCatalogData.ts` loads 38 files at start, and `CanonicalUnitService` never drops a unit it has loaded.
 - **Two slow miniature tests** (`stockMounts.test.ts`, `bodyDetail.test.ts`) run on every code pull request. They only need to run when their inputs change.
-- **Re-capture two co-op scenario packs.** `coop-host-review` and `coop-guest-proposal` have no approved generator, so the Nightly re-capture skips them. _Where:_ `e2e/scenario-packs/quarantine.ts`.
+- **Re-capture two co-op scenario packs.** `coop-host-review` and `coop-guest-proposal` have no approved generator, so the Nightly re-capture skips them. It stops skipping a pack when this entry no longer names it. _Where:_ `e2e/scenario-packs/quarantine.ts`.
 - **Browser proof for thirteen campaign areas.** `docs/qc/mekstation-subsystem-coverage.json` lists each with what it lacks: a seeded campaign, a test hook or the screen itself. Aging, random events and ranks with pay have no screen at all.
 
 ## Maybe still wanted

@@ -2,7 +2,6 @@ const nextJest = require('next/jest');
 
 const {
   corpusSuites,
-  roadmapSuites,
   toIgnorePattern,
   toTestMatch,
 } = require('./config/jest/corpus-suites');
@@ -72,16 +71,13 @@ if (process.env.JEST_EXCLUDE_PERF_SENSITIVE === 'true') {
   unitTestPathIgnorePatterns.push(...perfSensitiveTestPatterns);
 }
 
-// JEST_SPLIT_CORPUS=true moves the whole-catalog `corpus` suites and the
-// `roadmap` tooling suites out of `unit` into their own projects (see
-// config/jest/corpus-suites.js). Default (unset) leaves every suite in `unit`
+// JEST_SPLIT_CORPUS=true moves the whole-catalog `corpus` suites out of `unit`
+// into their own project (see config/jest/corpus-suites.js). Default (unset) leaves every suite in `unit`
 // and registers no extra project, so a bare `jest` runs each file exactly once
 // either way.
 const splitCorpus = process.env.JEST_SPLIT_CORPUS === 'true';
 if (splitCorpus) {
-  unitTestPathIgnorePatterns.push(
-    ...[...corpusSuites, ...roadmapSuites].map(toIgnorePattern),
-  );
+  unitTestPathIgnorePatterns.push(...corpusSuites.map(toIgnorePattern));
 }
 
 // =============================================================================
@@ -108,10 +104,10 @@ const unitJestConfig = {
 };
 
 // =============================================================================
-// Corpus + roadmap projects (only registered when JEST_SPLIT_CORPUS=true)
+// Corpus project (only registered when JEST_SPLIT_CORPUS=true)
 //
-// Same environment as `unit`; they differ only in which files they select.
-// `--selectProjects corpus` / `--selectProjects roadmap` run them alone.
+// Same environment as `unit`; it differs only in which files it selects.
+// `--selectProjects corpus` runs it alone.
 // =============================================================================
 
 const splitProject = (displayName, suites) => ({
@@ -159,12 +155,7 @@ module.exports = createJestConfig({
   projects: [
     unitJestConfig,
     a11yJestConfig,
-    ...(splitCorpus
-      ? [
-          splitProject('corpus', corpusSuites),
-          splitProject('roadmap', roadmapSuites),
-        ]
-      : []),
+    ...(splitCorpus ? [splitProject('corpus', corpusSuites)] : []),
   ],
   // Duration-weighted `--shard` plus slowest-first ordering; weights are the
   // committed config/jest/test-durations.json (refresh: `npm run test:durations`).
