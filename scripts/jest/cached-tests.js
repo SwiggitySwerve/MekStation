@@ -51,11 +51,11 @@
  * resolution candidate (.js and .ts) of an import joins the closure. Reads that
  * the scan cannot see (a path built from a variable in a closure that also names
  * a directory) are the one residual gap; --verify-hits and the always-uncached
- * main/nightly runs are the backstops for it.
+ * daily run are the backstops for it.
  *
  * MODES. `use` (PR default) skips hits. `record` runs every file and still
- * records passes; it is forced on main pushes, scheduled runs and --coverage,
- * so main/nightly are always uncached and keep the cache seeded. `off` (any
+ * records passes; it is forced on scheduled runs and --coverage, so the daily run
+ * is always uncached and keeps the cache seeded. A push to main skips hits too. `off` (any
  * pass-through option that can change a result or pull in extra files, such as
  * --testTimeout or --setupFilesAfterEnv) runs everything and neither reads nor
  * writes the cache. Passes are recorded only from a jest run that exited 0.
@@ -71,6 +71,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync, spawnSync } = require('node:child_process');
+const { deferredMatcher } = require('../../config/jest/deferred-tests');
 
 const KEY_VERSION = 1;
 const SOURCE_EXTENSIONS = /\.(?:[cm]?[jt]sx?)$/;
@@ -1263,8 +1264,6 @@ function resolveMode({ uncached, passthrough, env }) {
   if (passthrough.some(isUnsupportedJestOption)) return 'off';
   if (uncached) return 'record';
   if (env.GITHUB_EVENT_NAME === 'schedule') return 'record';
-  if (env.GITHUB_EVENT_NAME === 'push' && env.GITHUB_REF === 'refs/heads/main')
-    return 'record';
   if (
     passthrough.some((arg) => arg === '--coverage' || arg === '--coverage=true')
   )
@@ -1386,6 +1385,9 @@ function listTests({ root, baseArgs }) {
       encoding: 'utf8',
       maxBuffer: 64 * 1024 * 1024,
       stdio: ['ignore', 'pipe', 'inherit'],
+      // Shard the whole list and drop deferred files afterwards. Dropping them
+      // first moves other files to a shard that lacks their saved passes.
+      env: { ...process.env, DEFER_TEST_GROUPS: '' },
     },
   );
   const line = stdout
@@ -1437,8 +1439,9 @@ async function main(argv) {
     passthrough,
   });
   const filter = values.filter ? new RegExp(values.filter) : null;
+  const isDeferred = deferredMatcher(process.env.DEFER_TEST_GROUPS);
   const files = listTests({ root, baseArgs }).filter(
-    (file) => !filter || filter.test(file),
+    (file) => (!filter || filter.test(file)) && !isDeferred(file),
   );
   const store = createStore(path.resolve(root, values['cache-dir']));
   const started = Date.now();

@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import * as guard from './lint-and-test-guard.mjs';
 import {
   AGGREGATOR,
+  DRAFT_AGGREGATOR,
   aggregatorMissing,
   shouldReportMissing,
 } from './lint-and-test-guard.mjs';
@@ -27,6 +28,16 @@ test('a run without the aggregator job is reported as failed', () => {
     true,
   );
   assert.equal(aggregatorMissing([]), true);
+});
+
+test("a draft's run posts nothing and clears nothing: its check has another name", async () => {
+  const f = fixture({
+    snapshots: [[realJob({ name: DRAFT_AGGREGATOR })]],
+    statuses: [priorFailure],
+  });
+  await f.run();
+  assert.equal(writes(f).length, 0);
+  assert.match(f.logs.join('\n'), /draft's run/);
 });
 
 test('only the exact required check name counts', () => {

@@ -75,13 +75,22 @@ describe('planShards', () => {
     expect([...a.entries()].sort()).toEqual([...b.entries()].sort());
   });
 
-  it('keeps the heaviest suites in different shards and balances load', () => {
-    const { shardOf, loads } = planner.planShards(files, durations, 6);
-    const heavyShards = Object.keys(heavy).map((f) => shardOf.get(f));
-    expect(new Set(heavyShards).size).toBe(6);
-    // LPT bound: the slowest shard is never far above the average.
+  it('balances load', () => {
+    const { loads } = planner.planShards(files, durations, 6);
     const average = loads.reduce((a, b) => a + b, 0) / loads.length;
     expect(Math.max(...loads)).toBeLessThan(average * 1.1);
+  });
+
+  it('leaves nearly every file on its shard when tests are added or re-weighed', () => {
+    // Each CI shard restores only its own saved passes, so a moved file runs again.
+    const before = planner.planShards(files, durations, 6).shardOf;
+    const after = planner.planShards(
+      [...files, 'src/a/new.test.ts', 'src/b/small1b.test.ts'],
+      { ...durations, 'src/a/catalog3.test.ts': 150000 },
+      6,
+    ).shardOf;
+    const kept = files.filter((f) => before.get(f) === after.get(f));
+    expect(kept.length).toBeGreaterThan(0.9 * files.length);
   });
 
   it('weighs a file with no recorded duration at the default, never zero', () => {
@@ -122,39 +131,39 @@ describe('shard preload (work a CI job does besides its Jest shard)', () => {
 
   it('looks the preload up by project name and shard count only', () => {
     const unit = { name: 'unit', color: 'x' };
-    expect(planner.preloadFor([unit, unit], 4)).toEqual(
-      planner.SHARD_PRELOAD_MS['unit/4'],
+    expect(planner.preloadFor([unit, unit], 8)).toEqual(
+      planner.SHARD_PRELOAD_MS['unit/8'],
     );
-    expect(planner.preloadFor(['unit'], 4)).toEqual(
-      planner.SHARD_PRELOAD_MS['unit/4'],
+    expect(planner.preloadFor(['unit'], 8)).toEqual(
+      planner.SHARD_PRELOAD_MS['unit/8'],
     );
     expect(planner.preloadFor(['unit'], 3)).toBeUndefined();
-    expect(planner.preloadFor(['corpus'], 4)).toBeUndefined();
-    expect(planner.preloadFor([undefined], 4)).toBeUndefined();
+    expect(planner.preloadFor(['corpus'], 8)).toBeUndefined();
+    expect(planner.preloadFor([undefined], 8)).toBeUndefined();
     // a run that mixes projects is never loaded, whatever the order
-    expect(planner.preloadFor([unit, 'a11y'], 4)).toBeUndefined();
-    expect(planner.preloadFor(['a11y', unit], 4)).toBeUndefined();
+    expect(planner.preloadFor([unit, 'a11y'], 8)).toBeUndefined();
+    expect(planner.preloadFor(['a11y', unit], 8)).toBeUndefined();
     for (const [key, preload] of Object.entries(planner.SHARD_PRELOAD_MS)) {
       expect(preload).toHaveLength(Number(key.split('/')[1]));
     }
   });
 
   it('gives the preloaded shard less Jest work and still runs every file exactly once', () => {
-    const preload = planner.SHARD_PRELOAD_MS['unit/4'];
-    const even = planner.planShards(files, durations, 4);
-    const loaded = planner.planShards(files, durations, 4, preload);
+    const preload = planner.SHARD_PRELOAD_MS['unit/8'];
+    const even = planner.planShards(files, durations, 8);
+    const loaded = planner.planShards(files, durations, 8, preload);
     expect([...loaded.shardOf.keys()].sort()).toEqual([...files].sort());
     const jest = (plan: typeof even) =>
       plan.loads.map((load, i) => load - (plan === loaded ? preload[i] : 0));
-    // shard 4, which carries the roadmap tooling and miniature model tests, takes
-    // about 524,000 committed ms less (about 157 s of Jest wall time at 3,330
-    // committed ms per second), and shard 1, with the lightest extra work, about
-    // 234,000 more
-    expect(jest(even)[3] - jest(loaded)[3]).toBeGreaterThan(450000);
-    expect(jest(loaded)[0] - jest(even)[0]).toBeGreaterThan(200000);
-    // and the totals, preload included, end up level
-    const spread = Math.max(...loaded.loads) - Math.min(...loaded.loads);
-    expect(spread).toBeLessThan(0.02 * Math.max(...loaded.loads));
+    // shard 8, which carries the miniature model tests, takes far less Jest work,
+    // and a shard with no extra suite takes more
+    expect(jest(even)[7] - jest(loaded)[7]).toBeGreaterThan(450000);
+    expect(jest(loaded)[3] - jest(even)[3]).toBeGreaterThan(100000);
+    // and the totals of the others, preload included, end up level: shard 8
+    // is over that level already when only the recorded files are planned
+    const others = loaded.loads.slice(0, 7);
+    const spread = Math.max(...others) - Math.min(...others);
+    expect(spread).toBeLessThan(0.02 * Math.max(...others));
   });
 
   it('an unloaded plan is unchanged by an empty or wrong-length preload', () => {
@@ -198,11 +207,11 @@ describe('DurationSequencer', () => {
       return test;
     });
     const seen: string[] = [];
-    for (let shardIndex = 1; shardIndex <= 4; shardIndex++) {
+    for (let shardIndex = 1; shardIndex <= 8; shardIndex++) {
       const assigned = new DurationSequencer()
         .shard(shardIndex % 2 ? tests : [...tests].reverse(), {
           shardIndex,
-          shardCount: 4,
+          shardCount: 8,
         })
         .map((item) => item.path);
       expect(assigned.filter((p) => suitePaths.includes(p)).sort()).toEqual(

@@ -4,7 +4,8 @@ name: Lint and Test Guard
 # decides it. If GitHub ever finishes a PR Checks run without creating that
 # job (run 41817202190), this posts a failed `Lint and Test` commit status on
 # the run's head, so a missing report can never look mergeable, even to an
-# admin merge. A later push or pull-request run on the same head whose real
+# admin merge. A draft's run names that job "Draft checks (...)" on purpose, so
+# it reports nothing here and the required check stays "Expected". A later push or pull-request run on the same head whose real
 # job passes clears that failure. Cancelled and skipped runs are ignored: they
 # were superseded or never started. scripts/ci/lint-and-test-guard.mjs holds
 # the decision.

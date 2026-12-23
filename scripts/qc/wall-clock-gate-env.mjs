@@ -31,9 +31,10 @@ export const JOB_ENVS = {
   corpus: { JEST_SPLIT_CORPUS: 'true' },
   // PR Checks › Static Checks › "A11y Tests": the `a11y` project, no perf env.
   a11y: {},
-  // The same step's "bv-provenance" lane: BV_PROVENANCE_FILES, `unit` project.
+  // PR Checks › Static Checks › "Test BV converted-input provenance gate":
+  // BV_PROVENANCE_FILES, `unit` project.
   bvProvenance: {},
-  // PR Checks › Unit Tests (3/4) › "Validate Combat Suite": `npm run
+  // PR Checks › Unit Tests (3/8) › "Validate Combat Suite": `npm run
   // validate:combat` runs Jest over COMBAT_SUITE_FILES, perf-sensitive included.
   combatSuite: {},
 };

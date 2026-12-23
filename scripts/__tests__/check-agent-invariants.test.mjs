@@ -6,6 +6,7 @@ import path from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { parse } from 'yaml';
 
+import { STATIC_CHECKS } from '../ci/static-checks.mjs';
 import { auditAgentInvariants } from '../qc/check-agent-invariants.mjs';
 import {
   BV_PROVENANCE_FILES,
@@ -75,7 +76,12 @@ function startsJest(command, scripts, readFile, seen = new Set()) {
  * Asserts every workflow step that starts Jest is a perf lane or is modeled in
  * JOB_ENVS, with its MODELED_ENV_VARS env exactly as modeled.
  */
-function assertJestStepsModeled(workflows, scripts, readFile) {
+function assertJestStepsModeled(
+  workflows,
+  scripts,
+  readFile,
+  staticChecks = STATIC_CHECKS,
+) {
   const jestSteps = Object.entries(workflows).flatMap(([file, workflow]) =>
     Object.entries(workflow.jobs ?? {}).flatMap(([jobName, job]) =>
       (job.steps ?? [])
@@ -95,7 +101,7 @@ function assertJestStepsModeled(workflows, scripts, readFile) {
     ],
     // The model tests are ordinary unit files, run again with the model
     // pack present, so they keep the unit shard's env: the PR part on unit
-    // shard 4, the gallery part in Nightly Validation.
+    // shard 8, the gallery part in Nightly Validation.
     'pr-checks.yml › unit-test-shards › Miniature model tests': [
       JOB_ENVS.unitShard,
     ],
@@ -106,7 +112,7 @@ function assertJestStepsModeled(workflows, scripts, readFile) {
       [JOB_ENVS.coverage],
     'pr-checks.yml › simulation-checks › Generate combat/simulation coverage summary':
       [JOB_ENVS.coverage],
-    'pr-checks.yml › static-checks › Start parallel background checks': [
+    'pr-checks.yml › static-checks › Run static checks': [
       JOB_ENVS.a11y,
       JOB_ENVS.bvProvenance,
     ],
@@ -141,23 +147,24 @@ function assertJestStepsModeled(workflows, scripts, readFile) {
     steps['Run unit tests with coverage thresholds'],
     /--selectProjects unit\b/,
   );
-  const background = steps['Start parallel background checks'];
-  const jestLines = background
-    .split('\n')
-    .filter((line) => /\bnpx jest\b/.test(line));
-  for (const line of jestLines)
-    assert.match(line, /start (a11y-tests|bv-provenance) /, line);
-  const a11yLines = jestLines.filter((line) => /start a11y-tests /.test(line));
-  const bvLines = jestLines.filter((line) => /start bv-provenance /.test(line));
-  assert.ok(a11yLines.length > 0 && bvLines.length > 0);
-  for (const line of a11yLines) assert.match(line, /--selectProjects a11y\b/);
-  for (const line of bvLines) {
-    assert.match(line, /--selectProjects unit\b/);
-    assert.deepEqual(
-      line.split('--runTestsByPath ')[1].trim().split(/\s+/),
-      BV_PROVENANCE_FILES,
-    );
-  }
+  // The static check list starts Jest in two checks, neither with an env.
+  const jestChecks = staticChecks.filter(({ run }) =>
+    startsJest(run.join('\n'), scripts, readFile),
+  );
+  assert.deepEqual(
+    jestChecks.map(({ name, env }) => ({ name, env })),
+    [
+      { name: 'Test BV converted-input provenance gate', env: undefined },
+      { name: 'A11y Tests', env: undefined },
+    ],
+  );
+  const [bvProvenance, a11y] = jestChecks.map(({ run }) => run.join('\n'));
+  assert.match(a11y, /--selectProjects a11y\b/);
+  assert.match(bvProvenance, /--selectProjects unit\b/);
+  assert.deepEqual(
+    bvProvenance.split('--runTestsByPath ')[1].trim().split(/\s+/),
+    BV_PROVENANCE_FILES,
+  );
   // The combat step runs Jest over exactly COMBAT_SUITE_FILES.
   assert.equal(
     steps['Validate Combat Suite'].trim(),
