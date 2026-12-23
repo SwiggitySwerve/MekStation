@@ -10,12 +10,14 @@ import { support } from './builders';
 export const MISC_SPAS: readonly ISPADefinition[] = [
   support({
     id: 'eagle_eyes',
+    missingSystem: 'minefields',
     displayName: "Eagle's Eyes",
     description: 'Extended sensor range and minefield detection.',
     pipelines: ['sensors'],
   }),
   support({
     id: 'env_specialist',
+    missingSystem: 'weather_light',
     displayName: 'Environmental Specialist',
     description:
       'Designate Fog, Light, Rain, Snow, or Wind; represented BattleMech combat applies source-backed weather/light ranged to-hit relief and Light physical to-hit relief.',
@@ -33,7 +35,8 @@ export const MISC_SPAS: readonly ISPADefinition[] = [
   support({
     id: 'human_tro',
     displayName: 'Human TRO',
-    description: '+1 column on the critical hit table vs designated unit type.',
+    description:
+      '+1 on the critical hit roll of weapon hits on the chosen unit type.',
     pipelines: ['critical-hit'],
     requiresDesignation: true,
     designationType: 'unit_type',
@@ -48,7 +51,7 @@ export const MISC_SPAS: readonly ISPADefinition[] = [
   support({
     id: 'pain_resistance',
     displayName: 'Pain Resistance',
-    description: '+1 consciousness rolls; ignore first wound penalty.',
+    description: '+1 consciousness rolls.',
     source: 'MaxTech',
     category: 'toughness',
     pipelines: ['consciousness', 'to-hit'],
@@ -65,6 +68,7 @@ export const MISC_SPAS: readonly ISPADefinition[] = [
 export const INFANTRY_SPAS: readonly ISPADefinition[] = [
   {
     id: 'foot_cav',
+    missingSystem: 'infantry',
     displayName: 'Foot Cavalry',
     description: '+1 MP on foot; can support dual-weapon carry.',
     category: 'infantry',
@@ -77,6 +81,7 @@ export const INFANTRY_SPAS: readonly ISPADefinition[] = [
   },
   {
     id: 'urban_guerrilla',
+    missingSystem: 'infantry',
     displayName: 'Urban Guerrilla',
     description: 'Bonuses to urban concealment, defense, and local support.',
     category: 'infantry',
@@ -92,6 +97,7 @@ export const INFANTRY_SPAS: readonly ISPADefinition[] = [
 export const ATOW_SPAS: readonly ISPADefinition[] = [
   {
     id: 'atow_combat_sense',
+    missingSystem: 'force_commander',
     displayName: 'Combat Sense',
     description:
       'Commander rolls 3d6 keep best 2 on initiative; improved situational awareness.',
@@ -105,6 +111,7 @@ export const ATOW_SPAS: readonly ISPADefinition[] = [
   },
   {
     id: 'atow_combat_paralysis',
+    missingSystem: 'force_commander',
     displayName: 'Combat Paralysis',
     description:
       'Commander rolls 3d6 keep lowest 2 on initiative; a battlefield flaw.',

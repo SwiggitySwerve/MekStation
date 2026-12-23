@@ -11,18 +11,29 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
-import { getAllSPAs } from '@/lib/spa';
+import { getAllSPAs, isOfferedSPA } from '@/lib/spa';
 
 import { SPAPicker } from '../SPAPicker';
 
-const allSpas = getAllSPAs();
+const allSpas = getAllSPAs().filter(isOfferedSPA);
 
 describe('SPAPicker', () => {
-  it('renders every catalog entry by default', () => {
+  it.each(['browse', 'purchase'] as const)(
+    'does not offer an ability no battle can run yet (%s mode)',
+    (mode) => {
+      render(<SPAPicker onSelect={jest.fn()} mode={mode} availableXP={1000} />);
+
+      for (const id of ['golden_goose', 'foot_cav', 'weathered']) {
+        expect(screen.queryByTestId(`spa-item-${id}`)).toBeNull();
+      }
+      expect(screen.getByTestId('spa-item-sniper')).toBeInTheDocument();
+    },
+  );
+
+  it('renders every offered catalog entry by default', () => {
     render(<SPAPicker onSelect={jest.fn()} />);
 
     const items = screen.getAllByTestId(/^spa-item-/);
-    expect(allSpas).toHaveLength(92);
     expect(items.map((item) => item.dataset.testid).sort()).toEqual(
       allSpas.map((spa) => `spa-item-${spa.id}`).sort(),
     );
@@ -99,13 +110,13 @@ describe('SPAPicker', () => {
       expect(onSelect).not.toHaveBeenCalled();
 
       fireEvent.click(
-        within(screen.getByTestId('spa-item-dodge_maneuver')).getByRole(
+        within(screen.getByTestId('spa-item-cross_country')).getByRole(
           'button',
           { name: 'Select' },
         ),
       );
       expect(onSelect).toHaveBeenCalledWith(
-        expect.objectContaining({ id: 'dodge_maneuver' }),
+        expect.objectContaining({ id: 'cross_country' }),
         undefined,
       );
       expect(excludedIds).toEqual([alias, 'unknown-saved-option']);

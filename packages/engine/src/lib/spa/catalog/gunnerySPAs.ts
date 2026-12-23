@@ -10,6 +10,7 @@ import { gunnery } from './builders';
 export const GUNNERY_SPAS: readonly ISPADefinition[] = [
   gunnery({
     id: 'blood_stalker',
+    missingSystem: 'target_choice',
     displayName: 'Blood Stalker',
     description: '-1 to-hit vs designated target, +2 vs all others.',
     requiresDesignation: true,
@@ -30,6 +31,7 @@ export const GUNNERY_SPAS: readonly ISPADefinition[] = [
   }),
   gunnery({
     id: 'golden_goose',
+    missingSystem: 'bombing',
     displayName: 'Golden Goose',
     description: 'Reduced bombing to-hit penalty and scatter distance.',
     pipelines: ['to-hit'],
@@ -48,6 +50,7 @@ export const GUNNERY_SPAS: readonly ISPADefinition[] = [
   }),
   gunnery({
     id: 'oblique_artillery',
+    missingSystem: 'artillery',
     displayName: 'Oblique Artilleryman',
     description: 'Reduced artillery scatter (-2 hexes).',
     pipelines: ['damage'],
@@ -62,7 +65,7 @@ export const GUNNERY_SPAS: readonly ISPADefinition[] = [
     id: 'range_master',
     displayName: 'Range Master',
     description:
-      'Swap designated range bracket with another — medium for short, long for medium, etc.',
+      'The chosen range bracket costs nothing to hit; short range takes its penalty instead.',
     requiresDesignation: true,
     designationType: 'range_bracket',
   }),

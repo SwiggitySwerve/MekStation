@@ -66,9 +66,7 @@ export function EffectiveStatsSection({
   // Check for abilities that might modify combat stats
   // These would be resolved from ability definitions in a full implementation
   const hasRelevantAbilities = abilities.some((a) =>
-    ['marksman', 'iron-will', 'melee-specialist', 'dodge'].includes(
-      a.toLowerCase(),
-    ),
+    ['iron-will', 'melee-specialist', 'dodge'].includes(a.toLowerCase()),
   );
 
   return (

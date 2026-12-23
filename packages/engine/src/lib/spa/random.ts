@@ -9,7 +9,7 @@
 
 import type { ISPADefinition } from '@/types/spa/SPADefinition';
 
-import { getAllSPAs } from './index';
+import { getAllSPAs, isOfferedSPA } from './index';
 
 /** Injectable random source. Must return a value in [0, 1). */
 export type RandomFn = () => number;
@@ -39,7 +39,7 @@ export function getEligibleSPAs(
   const excluded = new Set(options.excludeIds ?? []);
 
   return catalog.filter((spa) => {
-    if (excluded.has(spa.id)) return false;
+    if (excluded.has(spa.id) || !isOfferedSPA(spa)) return false;
     if (!options.includeFlaws && spa.isFlaw) return false;
     if (!options.includeOriginOnly && spa.isOriginOnly) return false;
     if (spa.xpCost === null && !options.includeOriginOnly) return false;

@@ -36,8 +36,7 @@ export const DEFAULT_PILOTING = 5;
 export type HeatSinkKind = 'single' | 'double';
 
 /**
- * Active SPA reference attached to a pilot. Matches the abstract shape
- * used by `SPECIAL_ABILITIES` and the pilot's `abilities` list.
+ * One owned ability of a pilot: the stored id and the name to show.
  */
 export interface IForcePilotSpa {
   readonly spaId: string;

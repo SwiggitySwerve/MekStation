@@ -158,12 +158,11 @@ describe('rollVeterancySPA', () => {
     }
   });
 
-  it('should have 1/40 chance of flaw when random() * 40 === 0', () => {
-    const entry = makeEntry();
-    const pilot = makePilot();
+  // Every flaw here is stored as Combat Paralysis, which needs a force
+  // commander the game does not have, so a flaw roll gives nothing.
+  it('gives nothing on a flaw roll while no flaw has an effect', () => {
     // random() = 0 → Math.floor(0 * 40) = 0 → flaw path
-    const result = rollVeterancySPA(entry, pilot, randomFor(0));
-    expect(result?.isFlaw).toBe(true);
+    expect(rollVeterancySPA(makeEntry(), makePilot(), randomFor(0))).toBeNull();
   });
 
   it('should select from benefit pool when not a flaw roll', () => {
@@ -282,27 +281,24 @@ describe('purchaseSPA', () => {
     expect(delta.reason).toContain('already has');
   });
 
-  it('should handle flaw purchase — xpDelta is positive (flaw grants XP)', () => {
-    // slow_learner has xpCost = -10 → xpDelta = -(-10) = +10
-    const entry = makeEntry({ xp: 100 });
-    const pilot = makePilot();
-    const delta = purchaseSPA(entry, pilot, 'slow_learner', '3025-01-15');
+  it.each(['slow_learner', 'glass_jaw', 'gremlins'])(
+    'refuses %s, which has no effect in battle',
+    (flaw) => {
+      const delta = purchaseSPA(
+        makeEntry({ xp: 0 }),
+        makePilot(),
+        flaw,
+        '3025-01-15',
+      );
 
-    expect(delta.success).toBe(true);
-    expect(delta.vault?.newAbility.abilityId).toBe('slow_learner');
-    expect(delta.vault?.newAbility.xpSpent).toBe(-10);
-    expect(delta.roster?.xpDelta).toBe(10); // -(-10) = 10
-  });
-
-  it('should allow flaw purchase even with 0 XP (flaw grants XP)', () => {
-    // newXp = 0 - (-10) = 10 >= 0 — should succeed
-    const entry = makeEntry({ xp: 0 });
-    const pilot = makePilot();
-    const delta = purchaseSPA(entry, pilot, 'slow_learner', '3025-01-15');
-
-    expect(delta.success).toBe(true);
-    expect(delta.roster?.xpDelta).toBe(10);
-  });
+      expect(delta).toMatchObject({
+        success: false,
+        vault: null,
+        roster: null,
+      });
+      expect(delta.reason).toContain('force commander');
+    },
+  );
 
   it('should not mutate entry or pilot (immutable delta pattern)', () => {
     const entry = makeEntry({ xp: 100 });

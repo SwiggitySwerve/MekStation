@@ -24,6 +24,7 @@ export const PILOTING_SPAS: readonly ISPADefinition[] = [
   }),
   piloting({
     id: 'dodge_maneuver',
+    missingSystem: 'dodge_order',
     displayName: 'Dodge',
     description:
       'Forfeit attack to impose +2 to-hit on physical attacks against this unit.',
@@ -33,6 +34,7 @@ export const PILOTING_SPAS: readonly ISPADefinition[] = [
   }),
   piloting({
     id: 'hvy_lifter',
+    missingSystem: 'lifting',
     displayName: 'Heavy Lifter',
     description: '+50% cargo/lift capacity for physical attacks and carries.',
     pipelines: ['special'],
@@ -116,6 +118,7 @@ export const PILOTING_SPAS: readonly ISPADefinition[] = [
   }),
   piloting({
     id: 'tm_nightwalker',
+    missingSystem: 'weather_light',
     displayName: 'Terrain Master: Nightwalker',
     description: 'Ignore darkness movement and gunnery penalties.',
     pipelines: ['movement', 'to-hit'],
@@ -135,6 +138,7 @@ export const PILOTING_SPAS: readonly ISPADefinition[] = [
   }),
   piloting({
     id: 'atow_g_tolerance',
+    missingSystem: 'aircraft_maneuvers',
     displayName: 'G-Tolerance',
     description: '+1 aerospace/VTOL control rolls under high-G maneuvers.',
     source: 'ATOW',

@@ -13,6 +13,9 @@ import type {
   SPASource,
 } from '@/types/spa/SPADefinition';
 
+import { RETIRED_PILOT_ABILITIES } from '@/types/pilot/SpecialAbilities';
+import { SPA_MISSING_SYSTEM_LABELS } from '@/types/spa/SPADefinition';
+
 import {
   CANONICAL_SPA_CATALOG,
   CANONICAL_SPA_LIST,
@@ -42,6 +45,72 @@ export function getSPADefinition(rawId: string): ISPADefinition | null {
   const canonicalId = resolveSPAId(rawId);
   if (!canonicalId) return null;
   return CANONICAL_SPA_CATALOG[canonicalId] ?? null;
+}
+
+/** True when a pilot may be given this ability; owners of the rest keep them. */
+export function isOfferedSPA(spa: ISPADefinition): boolean {
+  return spa.missingSystem === undefined;
+}
+
+/**
+ * The definition to show for an ability a pilot owns: the catalog entry, or a
+ * stand-in for a removed ability so a saved pilot still reads by name.
+ */
+export function getOwnedSPADefinition(rawId: string): ISPADefinition | null {
+  if (!Object.hasOwn(RETIRED_PILOT_ABILITIES, rawId)) {
+    return getSPADefinition(rawId);
+  }
+  return {
+    id: rawId,
+    displayName: RETIRED_PILOT_ABILITIES[rawId],
+    description: 'An old ability that was removed from the game.',
+    category: 'miscellaneous',
+    source: 'Legacy',
+    xpCost: null,
+    isFlaw: false,
+    isOriginOnly: false,
+    pipelines: [],
+    requiresDesignation: false,
+  };
+}
+
+/**
+ * What to tell the owner of an ability that does nothing in battle: a short
+ * mark for tight places and a sentence with the reason. Null when this rule has
+ * nothing to say about the id.
+ */
+export function spaNoEffect(rawId: string): {
+  readonly mark: 'No Effect' | 'No Effect Yet';
+  readonly note: string;
+} | null {
+  if (Object.hasOwn(RETIRED_PILOT_ABILITIES, rawId)) {
+    return {
+      mark: 'No Effect',
+      note: 'No effect in battle: this ability was removed from the game.',
+    };
+  }
+  const system = getSPADefinition(rawId)?.missingSystem;
+  return system
+    ? {
+        mark: 'No Effect Yet',
+        note: `No effect in battle yet: the game has no ${SPA_MISSING_SYSTEM_LABELS[system]}.`,
+      }
+    : null;
+}
+
+/**
+ * Why nobody can be given this stored id now; null when this rule allows it.
+ * Unknown ids are left to the caller.
+ */
+export function spaOfferRefusal(rawId: string): string | null {
+  const spa = getOwnedSPADefinition(rawId);
+  if (!spa) return null;
+  if (Object.hasOwn(RETIRED_PILOT_ABILITIES, rawId)) {
+    return `${spa.displayName} was removed from the game.`;
+  }
+  return spa.missingSystem
+    ? `${spa.displayName} cannot be taken yet: the game has no ${SPA_MISSING_SYSTEM_LABELS[spa.missingSystem]}.`
+    : null;
 }
 
 /** All SPA definitions in catalog order. */
@@ -138,4 +207,5 @@ export type {
   SPAPipeline,
   SPASource,
   SPADesignationType,
+  SPAMissingSystem,
 } from '@/types/spa/SPADefinition';

@@ -1,7 +1,7 @@
 /**
  * Pure assigned-pilot SPA projection for new encounter and skirmish launches.
  *
- * Reuses the canonical SPA registry (`@/lib/spa`), legacy pilot SPA table
+ * Reuses the canonical SPA registry (`@/lib/spa`), the removed-ability ids
  * (`@/types/pilot/SpecialAbilities`), and typed designation bridge
  * (`collectAttackerDesignations`) without dragging in services, API clients,
  * Zustand stores, or SQLite.
@@ -18,7 +18,8 @@ import type { IPilot, IPilotAbilityRef } from '@/types/pilot';
 import { CANONICAL_SPA_CATALOG, resolveSPAId } from '@/lib/spa';
 import { RangeBracket, type IGameUnit } from '@/types/gameplay';
 import { SPA_UNIT_TYPES } from '@/types/pilot/SPADesignation';
-import { SPECIAL_ABILITIES } from '@/types/pilot/SpecialAbilities';
+import { RETIRED_PILOT_ABILITIES } from '@/types/pilot/SpecialAbilities';
+import { deriveEdgePointCountFromPilotAbilities } from '@/utils/gameplay/spaModifiers/edgeTriggers';
 import { collectAttackerDesignations } from '@/utils/gameplay/spaModifiers/integration';
 
 export type PilotAbilityProjection = Pick<
@@ -31,6 +32,7 @@ export type PilotAbilityProjection = Pick<
   | 'designatedEnvironment'
   | 'designatedClusterWeaponType'
   | 'designatedUnitType'
+  | 'edgePointsRemaining'
 >;
 
 const VALID_RANGE_BRACKETS: ReadonlySet<string> = new Set(
@@ -51,10 +53,13 @@ function validRangeBracket(value: unknown): RangeBracket | undefined {
 
 /** The choices made for a pilot's abilities, without blank or unknown values. */
 function checkedChoices(
-  from: Omit<PilotAbilityProjection, 'abilities' | 'designatedRangeBracket'> & {
+  from: Omit<
+    PilotAbilityProjection,
+    'abilities' | 'designatedRangeBracket' | 'edgePointsRemaining'
+  > & {
     readonly designatedRangeBracket?: string;
   },
-): Omit<PilotAbilityProjection, 'abilities'> {
+): Omit<PilotAbilityProjection, 'abilities' | 'edgePointsRemaining'> {
   const choices = {
     designatedWeaponType: nonEmptyString(from.designatedWeaponType),
     designatedWeaponCategory: nonEmptyString(from.designatedWeaponCategory),
@@ -75,7 +80,8 @@ function checkedChoices(
 
 /**
  * True when `rawId` is a recognized SPA id in either the canonical SPA catalog
- * (including registered compatibility aliases) or the pilot-system SPA table.
+ * (including registered compatibility aliases) or a removed ability a saved
+ * pilot may still own.
  * Rejects blank strings, unknown ids, and `Object.prototype` keys.
  */
 export function isTrustedPilotAbilityId(rawId: unknown): rawId is string {
@@ -85,7 +91,7 @@ export function isTrustedPilotAbilityId(rawId: unknown): rawId is string {
   if (Object.hasOwn(CANONICAL_SPA_CATALOG, rawId)) {
     return true;
   }
-  if (Object.hasOwn(SPECIAL_ABILITIES, rawId)) {
+  if (Object.hasOwn(RETIRED_PILOT_ABILITIES, rawId)) {
     return true;
   }
   return (
@@ -115,6 +121,14 @@ export function projectTrustedPilotAbilityIds(
     out.push(rawId);
   }
   return out.length > 0 ? out : undefined;
+}
+
+/** The Edge points these abilities give for the battle being set up. */
+function newBattleEdge(
+  abilities: readonly string[],
+): Pick<PilotAbilityProjection, 'edgePointsRemaining'> {
+  const points = deriveEdgePointCountFromPilotAbilities(abilities);
+  return points === undefined ? {} : { edgePointsRemaining: points };
 }
 
 /**
@@ -150,6 +164,7 @@ export function projectAssignedPilotAbilities(
 
   return {
     abilities,
+    ...newBattleEdge(abilities),
     ...checkedChoices(collectAttackerDesignations(trustedRefs)),
   };
 }
@@ -168,5 +183,5 @@ export function projectSkirmishPilotAbilities(
   if (!abilities) {
     return {};
   }
-  return { abilities, ...checkedChoices(pilot) };
+  return { abilities, ...newBattleEdge(abilities), ...checkedChoices(pilot) };
 }

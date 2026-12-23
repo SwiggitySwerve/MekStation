@@ -32,14 +32,6 @@ export const SPA_CATALOG: Record<string, ISPACatalogEntry> = {
     requiresDesignation: true,
     designationType: 'weapon_category',
   },
-  marksman: {
-    id: 'marksman',
-    name: 'Marksman',
-    category: 'gunnery',
-    pipelines: ['to-hit'],
-    combatEffect: '-1 to-hit for aimed/called shots',
-    requiresDesignation: false,
-  },
   sniper: {
     id: 'sniper',
     name: 'Sniper',
@@ -160,14 +152,6 @@ export const SPA_CATALOG: Record<string, ISPACatalogEntry> = {
     combatEffect: '-1 PSR for terrain and skidding',
     requiresDesignation: false,
   },
-  'terrain-master': {
-    id: 'terrain-master',
-    name: 'Terrain Master',
-    category: 'piloting',
-    pipelines: ['psr'],
-    combatEffect: 'Ignores +1 piloting modifier for difficult terrain',
-    requiresDesignation: false,
-  },
   tm_frogman: {
     id: 'tm_frogman',
     name: 'Terrain Master: Frogman',
@@ -201,14 +185,6 @@ export const SPA_CATALOG: Record<string, ISPACatalogEntry> = {
     combatEffect: '+1 enemy to-hit when running in mud or swamp',
     requiresDesignation: false,
   },
-  acrobat: {
-    id: 'acrobat',
-    name: 'Acrobat',
-    category: 'piloting',
-    pipelines: ['psr'],
-    combatEffect: '-1 DFA piloting roll',
-    requiresDesignation: false,
-  },
   'cross-country': {
     id: 'cross-country',
     name: 'Cross-Country',
@@ -235,14 +211,6 @@ export const SPA_CATALOG: Record<string, ISPACatalogEntry> = {
     category: 'defensive',
     pipelines: ['to-hit'],
     combatEffect: '+1 enemy to-hit when airborne and attacked from ground',
-    requiresDesignation: false,
-  },
-  evasive: {
-    id: 'evasive',
-    name: 'Evasive',
-    category: 'defensive',
-    pipelines: ['to-hit'],
-    combatEffect: '+1 TMM when running or jumping',
     requiresDesignation: false,
   },
   'natural-grace': {
@@ -274,14 +242,6 @@ export const SPA_CATALOG: Record<string, ISPACatalogEntry> = {
       '-1 consciousness target number and -1 ammunition-explosion pilot damage',
     requiresDesignation: false,
   },
-  edge: {
-    id: 'edge',
-    name: 'Edge',
-    category: 'toughness',
-    pipelines: ['special'],
-    combatEffect: 'MegaMek-style trigger-specific Edge options',
-    requiresDesignation: false,
-  },
   toughness: {
     id: 'toughness',
     name: 'Toughness',
@@ -301,14 +261,6 @@ export const SPA_CATALOG: Record<string, ISPACatalogEntry> = {
     category: 'tactical',
     pipelines: ['initiative'],
     combatEffect: 'initiative reroll gate; no flat roll bonus',
-    requiresDesignation: false,
-  },
-  'speed-demon': {
-    id: 'speed-demon',
-    name: 'Speed Demon',
-    category: 'tactical',
-    pipelines: ['special'],
-    combatEffect: '+1 hex when running (at +1 heat)',
     requiresDesignation: false,
   },
   'combat-intuition': {
@@ -331,28 +283,12 @@ export const SPA_CATALOG: Record<string, ISPACatalogEntry> = {
     combatEffect: '-1 heat check target number',
     requiresDesignation: false,
   },
-  'cool-under-fire': {
-    id: 'cool-under-fire',
-    name: 'Cool Under Fire',
-    category: 'miscellaneous',
-    pipelines: ['heat'],
-    combatEffect: '-1 heat generated per turn',
-    requiresDesignation: false,
-  },
   'some-like-it-hot': {
     id: 'some-like-it-hot',
     name: 'Some Like it Hot',
     category: 'miscellaneous',
     pipelines: ['heat'],
     combatEffect: '-1 heat to-hit penalty at all thresholds',
-    requiresDesignation: false,
-  },
-  'multi-target': {
-    id: 'multi-target',
-    name: 'Multi-Target',
-    category: 'gunnery',
-    pipelines: ['to-hit'],
-    combatEffect: 'Reduced multi-target penalty',
     requiresDesignation: false,
   },
   'iron-will': {
@@ -423,11 +359,7 @@ export function getObliqueAttackerBonus(abilities: readonly string[]): number {
 }
 
 export function getSharpshooterBonus(abilities: readonly string[]): number {
-  // 'sharpshooter' is a System-B-only legacy alias. The local campaign SPA
-  // with the same called-shot effect is Marksman; MegaMek source does not
-  // validate either id as a called-shot reducer.
-  return hasCanonicalSPA(abilities, 'marksman') ||
-    abilities.includes('sharpshooter')
-    ? -1
-    : 0;
+  // 'sharpshooter' is a System-B-only legacy alias; MegaMek source does not
+  // validate it as a called-shot reducer.
+  return abilities.includes('sharpshooter') ? -1 : 0;
 }

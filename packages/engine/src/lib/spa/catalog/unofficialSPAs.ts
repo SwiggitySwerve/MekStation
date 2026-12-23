@@ -59,13 +59,15 @@ export const UNOFFICIAL_SPAS: readonly ISPADefinition[] = [
   }),
   support({
     id: 'weathered',
+    missingSystem: 'weather_light',
     displayName: 'Weathered',
-    description: 'Ignore weather-related gunnery penalties.',
+    description: '-1 to-hit when weather makes a shot harder.',
     source: 'Unofficial',
     pipelines: ['to-hit'],
   }),
   support({
     id: 'allweather',
+    missingSystem: 'weather_light',
     displayName: 'All Weather',
     description: 'Ignore weather-related PSR penalties.',
     source: 'Unofficial',
@@ -73,13 +75,15 @@ export const UNOFFICIAL_SPAS: readonly ISPADefinition[] = [
   }),
   support({
     id: 'blind_fighter',
+    missingSystem: 'weather_light',
     displayName: 'Blind Fighter',
-    description: 'Ignore darkness-related gunnery penalties.',
+    description: '-1 to-hit when darkness makes a shot harder.',
     source: 'Unofficial',
     pipelines: ['to-hit'],
   }),
   support({
     id: 'sensor_geek',
+    missingSystem: 'sensors',
     displayName: 'Sensor Geek',
     description: '-2 bonus on sensor detection checks.',
     source: 'Unofficial',
