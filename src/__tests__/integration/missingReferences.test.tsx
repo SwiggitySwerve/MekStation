@@ -2,16 +2,15 @@ import { render, screen } from '@testing-library/react';
 
 import { ForceBuilder } from '@/components/force/ForceBuilder';
 import { ForceCard } from '@/components/force/ForceCard';
+import { ForceRepository } from '@/services/forces/ForceRepository';
+import { calculateUnitStats } from '@/services/forces/ForceRepository.helpers';
+import { resolveNodeCanonicalUnitStats } from '@/services/forces/ForceRepository.helpers.server';
 import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { ForceType } from '@/types/force';
-
-import { ForceRepository } from '../ForceRepository';
-import { calculateUnitStats } from '../ForceRepository.helpers';
-import { resolveNodeCanonicalUnitStats } from '../ForceRepository.helpers.server';
 
 jest.mock('@/utils/construction/bvAdapter', () => ({
   calculateUnitBV: () => 1897,

@@ -32,12 +32,26 @@ import type { IVaultIdentity } from '@/types/vault';
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { issuePlayerToken } from '@/lib/multiplayer/client/issuePlayerToken';
+import { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
+import {
+  _resetDefaultMatchStore,
+  _setDefaultMatchStoreForTests,
+} from '@/lib/multiplayer/server/getDefaultMatchStore';
+import { commitGmCombatRewind } from '@/lib/multiplayer/server/history/GmCombatRewindCommit';
+import { matchStreamRef } from '@/lib/multiplayer/server/history/GmCombatRewindPreview';
 import { GmPrivatePreviewRecordWriter } from '@/lib/multiplayer/server/history/GmPrivatePreviewRecordWriter';
 import { revisionForMatchSequence } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
 import { MATCH_BASELINE_BRANCH_ID } from '@/lib/multiplayer/server/matchAuthorityBaseline';
+import {
+  _resetMatchHostRegistry,
+  getMatchHostRegistry,
+} from '@/lib/multiplayer/server/MatchHostRegistry';
 import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
+import { recoverActiveMatches } from '@/lib/multiplayer/server/MatchRecovery';
 import { foldMatchSession } from '@/lib/multiplayer/server/MatchSessionProjector';
+import { recoverServerInteractiveSession } from '@/lib/multiplayer/server/matchUnitBootstrap';
 import { SeededDiceRoller } from '@/lib/multiplayer/server/RollCapture';
+import { ServerMatchHost } from '@/lib/multiplayer/server/ServerMatchHost';
 import { buildGmCombatRewindCommitDeps } from '@/pages-modules/api/rewindCommitDeps';
 import commitHandler from '@/pages/api/matches/[id]/rewind-commit';
 import {
@@ -66,20 +80,6 @@ import {
 } from '@/utils/gameplay/gameSession';
 import { logger } from '@/utils/logger';
 
-import { DurableMatchStore } from '../DurableMatchStore';
-import {
-  _resetDefaultMatchStore,
-  _setDefaultMatchStoreForTests,
-} from '../getDefaultMatchStore';
-import { commitGmCombatRewind } from '../history/GmCombatRewindCommit';
-import { matchStreamRef } from '../history/GmCombatRewindPreview';
-import {
-  _resetMatchHostRegistry,
-  getMatchHostRegistry,
-} from '../MatchHostRegistry';
-import { recoverActiveMatches } from '../MatchRecovery';
-import { recoverServerInteractiveSession } from '../matchUnitBootstrap';
-import { ServerMatchHost } from '../ServerMatchHost';
 import {
   joinViewer,
   wireViewer,

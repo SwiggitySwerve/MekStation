@@ -14,6 +14,10 @@ import type {
   IClientWebSocket,
 } from '@/lib/multiplayer/client';
 import type {
+  IMatchSocket,
+  ServerMatchHost,
+} from '@/lib/multiplayer/server/ServerMatchHost';
+import type {
   GameEventType,
   GamePhase,
   IGameEvent,
@@ -24,8 +28,6 @@ import type { IServerMessage } from '@/types/multiplayer/Protocol';
 import { connectMultiplayerSession } from '@/hooks/useMultiplayerSession.helpers';
 import { buildMirrorSessionGated } from '@/lib/multiplayer/mirrorMatchSession';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
-
-import type { IMatchSocket, ServerMatchHost } from '../ServerMatchHost';
 
 export interface IWiredViewer {
   readonly serverSocket: IMatchSocket;

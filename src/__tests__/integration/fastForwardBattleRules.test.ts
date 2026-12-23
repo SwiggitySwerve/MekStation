@@ -7,7 +7,13 @@ import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 import { createLegacyMarker } from '@/lib/campaign/authority/campaignAuthorityMigration';
 import { getOrCreateHostInstanceId } from '@/lib/campaign/authority/campaignHostInstance';
 import { saveCampaignRecordThroughJournal } from '@/lib/campaign/authority/campaignRecordJournalSave';
+import {
+  establishFastForwardCampaign,
+  FastForwardRulesRefused,
+  readFastForwardBattleRules,
+} from '@/lib/campaign/fastForward/fastForwardBattleRules';
 import { buildFastForwardFixture } from '@/lib/campaign/fastForward/fastForwardFixture';
+import { initializeInProcessApiDatabase } from '@/lib/campaign/fastForward/inProcessApiRouter';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { writeCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
@@ -21,13 +27,6 @@ import {
   DEFAULT_HOUSE_RULES,
   MEKSTATION_V1,
 } from '@/types/gameplay/HouseRules';
-
-import {
-  establishFastForwardCampaign,
-  FastForwardRulesRefused,
-  readFastForwardBattleRules,
-} from '../fastForwardBattleRules';
-import { initializeInProcessApiDatabase } from '../inProcessApiRouter';
 
 beforeEach(() => {
   resetSQLiteService();

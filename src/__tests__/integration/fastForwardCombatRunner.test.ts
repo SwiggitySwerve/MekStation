@@ -45,8 +45,21 @@ import { _resetCombatOutcomeBus } from '@/engine/combatOutcomeBus';
 import { _resetContractFulfilledBus } from '@/lib/campaign/contractFulfillmentBus';
 import { _resetDayPipeline } from '@/lib/campaign/dayPipeline';
 import { deriveBattleSeed } from '@/lib/campaign/fastForward/deriveBattleSeed';
+import {
+  establishFastForwardCampaign,
+  FastForwardRulesRefused,
+} from '@/lib/campaign/fastForward/fastForwardBattleRules';
 import { fastForwardCampaign } from '@/lib/campaign/fastForward/fastForwardCampaign';
+import {
+  createFastForwardCombatRunner,
+  runFastForwardBattle as runBattleWithStores,
+  type FastForwardCombatRunnerOptions,
+} from '@/lib/campaign/fastForward/fastForwardCombatRunner';
 import { buildFastForwardFixture } from '@/lib/campaign/fastForward/fastForwardFixture';
+import {
+  createInProcessApiFetch,
+  initializeInProcessApiDatabase,
+} from '@/lib/campaign/fastForward/inProcessApiRouter';
 import { _resetBuiltinRegistration } from '@/lib/campaign/processors';
 import { resolveCampaignSeed } from '@/lib/campaign/utils/campaignRng';
 import { writeCampaignUnitConstruction } from '@/services/campaignPersistence/CampaignUnitConstructionStore';
@@ -85,20 +98,7 @@ import { Facing, GameSide, LockState, MovementType } from '@/types/gameplay';
 import { LIVE_TURN_RELEASE } from '@/types/gameplay/ReplayFidelityVersion';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
 
-import atlas from '../../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
-import {
-  establishFastForwardCampaign,
-  FastForwardRulesRefused,
-} from '../fastForwardBattleRules';
-import {
-  createFastForwardCombatRunner,
-  runFastForwardBattle as runBattleWithStores,
-  type FastForwardCombatRunnerOptions,
-} from '../fastForwardCombatRunner';
-import {
-  createInProcessApiFetch,
-  initializeInProcessApiDatabase,
-} from '../inProcessApiRouter';
+import atlas from '../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 
 jest.mock('@/engine/adapters/CompendiumAdapter', () => {
   const real = jest.requireActual<

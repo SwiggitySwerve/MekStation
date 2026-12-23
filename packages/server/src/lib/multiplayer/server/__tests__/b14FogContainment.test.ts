@@ -69,7 +69,7 @@ const B14_SEAM_ALLOWLIST = [
   'packages/server/src/lib/multiplayer/server/__tests__/customConstructionTransport.test.ts',
   'packages/server/src/lib/multiplayer/server/__tests__/ServerMatchHost.fogOfWarIntegration.test.ts',
   'packages/server/src/lib/multiplayer/server/__tests__/viewerFrameRawNegativeSweep.test.ts',
-  'packages/server/src/lib/multiplayer/server/__tests__/ServerMatchHost.rewindLiveReplay.test.ts',
+  'src/__tests__/integration/ServerMatchHost.rewindLiveReplay.test.ts',
   'src/__tests__/integration/clientAgainstFogServer.integration.test.ts',
   'packages/server/src/lib/multiplayer/server/__tests__/viewerFrameAuthorityFieldLeak.test.ts',
   'packages/server/src/lib/multiplayer/server/__tests__/ServerMatchHostCommandResults.test.ts',

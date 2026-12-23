@@ -2,7 +2,7 @@
  * The records at either end of a disputed link can each be valid. Exercise
  * the join with independently checked receipts, logs and folded histories.
  */
-import '@/lib/p2p/localBattleHost';
+import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
 import { IDBFactory, IDBKeyRange } from 'fake-indexeddb';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

@@ -832,7 +832,7 @@ const B14_SEAM_ALLOWLIST: Readonly<Record<string, B14SeamOwner>> = {
     'B14-0A',
   'packages/server/src/lib/multiplayer/server/__tests__/viewerFrameRawNegativeSweep.test.ts':
     'B14-0B',
-  'packages/server/src/lib/multiplayer/server/__tests__/ServerMatchHost.rewindLiveReplay.test.ts':
+  'src/__tests__/integration/ServerMatchHost.rewindLiveReplay.test.ts':
     'B14-0B',
   'src/__tests__/integration/clientAgainstFogServer.integration.test.ts':
     'B14-0B',

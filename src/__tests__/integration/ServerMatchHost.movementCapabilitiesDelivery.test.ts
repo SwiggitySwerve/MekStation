@@ -40,6 +40,16 @@ import {
   networkedMoverContext,
   previewNetworkedMove,
 } from '@/components/multiplayer/NetworkedGameSurface.movementPlan';
+import { publicCatalogFetch } from '@/lib/multiplayer/server/__tests__/publicCatalogFetch.test-helpers';
+import { InMemoryMatchStore } from '@/lib/multiplayer/server/InMemoryMatchStore';
+import {
+  buildDefaultMatchUnitBootstrap,
+  buildMatchHostBootstrapFromMeta,
+} from '@/lib/multiplayer/server/matchUnitBootstrap';
+import {
+  ServerMatchHost,
+  type IMatchSocket,
+} from '@/lib/multiplayer/server/ServerMatchHost';
 import { localSideFromSeats } from '@/lib/multiplayer/turnOwnership';
 import {
   deriveHostedMovementCapabilities,
@@ -56,18 +66,11 @@ import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { nowIso, type IIntent } from '@/types/multiplayer/Protocol';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
-import { InMemoryMatchStore } from '../InMemoryMatchStore';
-import {
-  buildDefaultMatchUnitBootstrap,
-  buildMatchHostBootstrapFromMeta,
-} from '../matchUnitBootstrap';
-import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
 import {
   joinViewer,
   wireViewer,
   type IWiredViewer,
 } from './lobbyWiredViewer.test-helpers';
-import { publicCatalogFetch } from './publicCatalogFetch.test-helpers';
 
 const MATCH_ID = 'v4-movement-capabilities-delivery';
 const HOST_PLAYER = 'pid_host';

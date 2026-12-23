@@ -13,7 +13,7 @@
  * serialized command queue instead of counting microtask turns.
  */
 
-import '@/lib/p2p/localBattleHost';
+import '@/lib/p2p/__tests__/battleMatchLog.test-helpers';
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { setImmediate as drainMicrotasks } from 'node:timers/promises';

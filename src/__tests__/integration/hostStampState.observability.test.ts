@@ -3,7 +3,15 @@ import type { IIntent } from '@/types/multiplayer/Protocol';
 
 import { formatEvent } from '@/components/gameplay/EventLogDisplay.formatters';
 import { buildMirrorSessionGated } from '@/lib/multiplayer/mirrorMatchSession';
+import { createPersistedHost } from '@/lib/multiplayer/server/__tests__/matchHostPersistence.test-helpers';
+import { InMemoryMatchStore } from '@/lib/multiplayer/server/InMemoryMatchStore';
 import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
+import {
+  buildDefaultMatchUnitBootstrap,
+  buildMatchHostBootstrapFromMeta,
+} from '@/lib/multiplayer/server/matchUnitBootstrap';
+import { ServerMatchHost } from '@/lib/multiplayer/server/ServerMatchHost';
+import { digestCommandPostState } from '@/lib/multiplayer/server/ServerMatchHostDecision';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { GamePhase, GameSide, MovementType } from '@/types/gameplay';
@@ -11,15 +19,6 @@ import { canAdvancePhase } from '@/utils/gameplay/gameSession';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 import { generateGameLog } from '@/utils/gameplay/gameSessionReplay';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
-
-import { InMemoryMatchStore } from '../InMemoryMatchStore';
-import {
-  buildDefaultMatchUnitBootstrap,
-  buildMatchHostBootstrapFromMeta,
-} from '../matchUnitBootstrap';
-import { ServerMatchHost } from '../ServerMatchHost';
-import { digestCommandPostState } from '../ServerMatchHostDecision';
-import { createPersistedHost } from './matchHostPersistence.test-helpers';
 
 it('exposes the raw pre-existing stamp residue while actual display, activation and command digests agree', async () => {
   _setCombatJournalAuthorityModeForTests('off');
