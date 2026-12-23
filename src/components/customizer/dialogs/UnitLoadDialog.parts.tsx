@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef, type RefObject } from 'react';
 
 import { UNIT_FAMILY_LABELS } from '@/components/compendium/units/units.constants';
 import { AppIcon } from '@/components/ui/AppIcon';
@@ -12,6 +12,7 @@ import {
 } from '../shared/unitMassFormatting';
 import { customizerStyles as cs } from '../styles';
 import { CheckIcon, SpinnerIcon } from './dialogPresentation';
+import { useShownRows } from './shownRows';
 
 export type UnitSource = 'all' | 'canonical' | 'custom';
 
@@ -49,12 +50,14 @@ export function UnitTableState({
   filteredUnits,
   handleDoubleClick,
   isLoading,
+  listRef,
   selectedUnit,
   setSelectedUnit,
 }: {
   filteredUnits: UnitWithSource[];
   handleDoubleClick: (unit: UnitWithSource) => void;
   isLoading: boolean;
+  listRef: RefObject<HTMLElement | null>;
   selectedUnit: UnitWithSource | null;
   setSelectedUnit: (unit: UnitWithSource) => void;
 }): React.ReactElement {
@@ -75,6 +78,7 @@ export function UnitTableState({
     <UnitTable
       filteredUnits={filteredUnits}
       handleDoubleClick={handleDoubleClick}
+      listRef={listRef}
       selectedUnit={selectedUnit}
       setSelectedUnit={setSelectedUnit}
     />
@@ -101,54 +105,67 @@ function NoUnitsFound() {
 function UnitTable({
   filteredUnits,
   handleDoubleClick,
+  listRef,
   selectedUnit,
   setSelectedUnit,
 }: {
   filteredUnits: UnitWithSource[];
   handleDoubleClick: (unit: UnitWithSource) => void;
+  listRef: RefObject<HTMLElement | null>;
   selectedUnit: UnitWithSource | null;
   setSelectedUnit: (unit: UnitWithSource) => void;
 }) {
+  const tableRef = useRef<HTMLTableElement>(null);
+  const { count, restHeight } = useShownRows(listRef, tableRef, filteredUnits);
+
   return (
-    <table
-      role="table"
-      aria-label="Available units"
-      className={`${cs.dialog.table} block sm:table`}
-    >
-      <thead
-        className={`${cs.dialog.tableHeader} z-10 hidden sm:table-header-group`}
+    <>
+      <table
+        ref={tableRef}
+        role="table"
+        aria-label="Available units"
+        aria-rowcount={filteredUnits.length + 1}
+        className={`${cs.dialog.table} block sm:table`}
       >
-        <tr>
-          <th className="px-3 py-2">Chassis</th>
-          <th className="px-3 py-2">Model</th>
-          <th className="hidden px-3 py-2 sm:table-cell">Family</th>
-          <th className="px-3 py-2 text-right">Weight</th>
-          {/* 32px before Year so it reads apart from the right-aligned
+        <thead
+          className={`${cs.dialog.tableHeader} z-10 hidden sm:table-header-group`}
+        >
+          <tr>
+            <th className="px-3 py-2">Chassis</th>
+            <th className="px-3 py-2">Model</th>
+            <th className="hidden px-3 py-2 sm:table-cell">Family</th>
+            <th className="px-3 py-2 text-right">Weight</th>
+            {/* 32px before Year so it reads apart from the right-aligned
               Weight column beside it. */}
-          <th className="hidden py-2 pr-3 pl-8 text-right sm:table-cell">
-            Year
-          </th>
-          <th className="hidden px-3 py-2 sm:table-cell">Tech</th>
-          <th className="hidden px-3 py-2 md:table-cell">Role</th>
-          <th className="hidden px-3 py-2 sm:table-cell">Era</th>
-          <th className="w-8"></th>
-        </tr>
-      </thead>
-      <tbody
-        role="rowgroup"
-        className={`${cs.dialog.tableBody} block sm:table-row-group`}
-      >
-        {filteredUnits.map((unit) => (
-          <UnitTableRow
-            key={`${unit.source}:${unit.family ?? 'battlemechs'}:${unit.id}`}
-            onDoubleClick={handleDoubleClick}
-            selectedUnit={selectedUnit}
-            setSelectedUnit={setSelectedUnit}
-            unit={unit}
-          />
-        ))}
-      </tbody>
-    </table>
+            <th className="hidden py-2 pr-3 pl-8 text-right sm:table-cell">
+              Year
+            </th>
+            <th className="hidden px-3 py-2 sm:table-cell">Tech</th>
+            <th className="hidden px-3 py-2 md:table-cell">Role</th>
+            <th className="hidden px-3 py-2 sm:table-cell">Era</th>
+            <th className="w-8"></th>
+          </tr>
+        </thead>
+        <tbody
+          role="rowgroup"
+          className={`${cs.dialog.tableBody} block sm:table-row-group`}
+        >
+          {filteredUnits.slice(0, count).map((unit, index) => (
+            <UnitTableRow
+              rowIndex={index + 2}
+              key={`${unit.source}:${unit.family ?? 'battlemechs'}:${unit.id}`}
+              onDoubleClick={handleDoubleClick}
+              selectedUnit={selectedUnit}
+              setSelectedUnit={setSelectedUnit}
+              unit={unit}
+            />
+          ))}
+        </tbody>
+      </table>
+      {restHeight > 0 && (
+        <div aria-hidden="true" style={{ height: restHeight }} />
+      )}
+    </>
   );
 }
 
@@ -162,11 +179,14 @@ const SELECTED_ROW_BAR =
 
 function UnitTableRow({
   onDoubleClick,
+  rowIndex,
   selectedUnit,
   setSelectedUnit,
   unit,
 }: {
   onDoubleClick: (unit: UnitWithSource) => void;
+  /** 1-based place in the whole list; the header is row 1. */
+  rowIndex: number;
   selectedUnit: UnitWithSource | null;
   setSelectedUnit: (unit: UnitWithSource) => void;
   unit: UnitWithSource;
@@ -176,6 +196,7 @@ function UnitTableRow({
   return (
     <tr
       role="row"
+      aria-rowindex={rowIndex}
       tabIndex={0}
       aria-selected={isSelected}
       onClick={() => setSelectedUnit(unit)}

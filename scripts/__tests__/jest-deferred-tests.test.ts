@@ -40,6 +40,14 @@ describe('test groups a pull request leaves to main', () => {
     ).toEqual([]);
   });
 
+  it.each([
+    'jest.setup.js',
+    'config/jest/lazy-swc-transform.js',
+    'package.json',
+  ])('defers nothing when %s changes', (file) => {
+    expect(deferred.deferredGroups([file])).toEqual([]);
+  });
+
   it('keeps the tooling tests that check product source', () => {
     const isDeferred = deferred.deferredMatcher('all');
     expect(
