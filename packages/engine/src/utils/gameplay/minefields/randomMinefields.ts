@@ -13,8 +13,8 @@ import { coordToKey } from '@/utils/gameplay/hexMath';
  *
  * `amount` is a number of hexes, or a share from 0 to 1 of the hexes left after
  * `leaveOut`; pass every deployment hex there. `density` is the field's strength
- * as MegaMek counts it: a vehicle takes that much, and each leg of a 'Mech
- * takes half of it.
+ * as MegaMek counts it: whoever sets it off takes that much, in blows of five.
+ * Nobody knows where a field is until it goes off.
  */
 export function randomMinefields(
   grid: IHexGrid,
@@ -38,8 +38,9 @@ export function randomMinefields(
     const [key] = free.splice(Math.floor(random.next() * free.length), 1);
     fields[key] = {
       type: 'conventional',
-      damagePerLeg: Math.ceil(density / 2),
+      damagePerLeg: 0,
       density,
+      hidden: true,
       source: 'scenario',
     };
   }

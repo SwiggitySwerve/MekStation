@@ -83,6 +83,26 @@ describe('a minefield in a player battle', () => {
     expectReplayMatches(battle);
   });
 
+  it('deals a random field’s strength in blows of five and shows the field', () => {
+    const { battle, mined, state, walkIn } = minedBattle(LOCUST, {
+      type: 'conventional',
+      damagePerLeg: 0,
+      density: 10,
+      hidden: true,
+      source: 'scenario',
+    });
+    const blows = walkIn([6, 6, 1, 6])
+      .filter((event) => event.type === GameEventType.DamageApplied)
+      .map((event) => event.payload as { location: string; damage: number });
+    expect(blows.map(({ location, damage }) => [location, damage])).toEqual([
+      ['right_leg', 5],
+      ['left_leg', 5],
+    ]);
+    const field = state().minefields?.[`${mined.q},${mined.r}`];
+    expect(field).toMatchObject({ hidden: false, revealed: true });
+    expectReplayMatches(battle);
+  });
+
   it('does nothing when the detonation roll misses', () => {
     const { battle, walkIn } = minedBattle(LOCUST);
     const events = walkIn([3, 3]);

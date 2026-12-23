@@ -1,4 +1,8 @@
-import type { IEnvironmentalConditions } from '@/types/gameplay';
+import type {
+  IEnvironmentalConditions,
+  IGameCreatedPayload,
+  IHexGrid,
+} from '@/types/gameplay';
 /**
  * The enemy force of a Quick Game: what is asked of the generator, the force
  * built from its answer, and how the two compare.
@@ -10,7 +14,10 @@ import type {
 } from '@/types/quickgame';
 
 import { battleConditions } from '@/constants/scenario/battleConditions';
-import { getModifierConditions } from '@/constants/scenario/modifiers';
+import {
+  getModifierById,
+  getModifierConditions,
+} from '@/constants/scenario/modifiers';
 import { type Faction, FACTION_NAMES } from '@/constants/scenario/rats';
 import { getScenarioTemplatesByObjective } from '@/constants/scenario/templates';
 import {
@@ -28,6 +35,11 @@ import {
 } from '@/types/scenario';
 import { getEraDefinition } from '@/types/temporal/Era';
 import { plural } from '@/utils/formatting/plural';
+import {
+  OPPONENT_DEPLOY_ROW,
+  PLAYER_DEPLOY_ROW,
+} from '@/utils/gameplay/deployPlacement';
+import { randomMinefields } from '@/utils/gameplay/minefields/randomMinefields';
 
 import { resolveQuickGameEnemy } from './quickGameEnemyFaction';
 
@@ -95,6 +107,31 @@ export function quickGameConditions({
   return drawn || Object.keys(chosen).length > 0
     ? battleConditions({ ...drawn, ...chosen })
     : undefined;
+}
+
+/** The mines this game's modifiers lay, clear of both deployment rows. */
+export function quickGameMinefields(
+  { scenario }: Pick<IQuickGameInstance, 'scenario'>,
+  grid: IHexGrid,
+  seed: number,
+): IGameCreatedPayload['minefields'] {
+  const laid = (scenario?.modifiers ?? [])
+    .map(({ id }) => getModifierById(id)?.implementation.minefields)
+    .find(Boolean);
+  if (!laid) return undefined;
+  const nearDeployment = Array.from(
+    grid.hexes.values(),
+    ({ coord }) => coord,
+  ).filter(
+    ({ r }) => r >= PLAYER_DEPLOY_ROW - 1 || r <= OPPONENT_DEPLOY_ROW + 1,
+  );
+  return randomMinefields(
+    grid,
+    seed,
+    laid.density,
+    { count: laid.count },
+    nearDeployment,
+  );
 }
 
 /** The generated enemy force as Quick Game units, valued with their pilots. */

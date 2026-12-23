@@ -167,6 +167,8 @@ export interface IQuickGameScenarioConfig {
    * left to the scenario's battle modifiers.
    */
   readonly conditions?: Partial<IEnvironmentalConditions>;
+  /** Ids of the `BATTLE_SETUP_RULES` switched on. */
+  readonly optionalRules?: readonly string[];
   /** Biome preference */
   readonly biome?: string;
   /** Campaign year for unit filtering (optional). When set, units are filtered by introduction/extinction dates. Defaults to 3025 (Late Succession Wars). See isAvailableInYear() in availabilityUtils for filtering logic. */

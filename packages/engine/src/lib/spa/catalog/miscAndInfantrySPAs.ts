@@ -12,7 +12,7 @@ export const MISC_SPAS: readonly ISPADefinition[] = [
     id: 'eagle_eyes',
     missingSystem: 'minefields',
     displayName: "Eagle's Eyes",
-    description: 'Extended sensor range and minefield detection.',
+    description: 'Mines go off under this unit on 2 more than usual.',
     pipelines: ['sensors'],
   }),
   support({

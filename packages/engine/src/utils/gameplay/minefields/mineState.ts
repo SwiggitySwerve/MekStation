@@ -59,7 +59,16 @@ export function minefieldAfterDetonation(options: {
           ...detonation,
         };
   }
-  if (hasRepresentedMinefieldDensity(minefield)) return undefined;
+  if (hasRepresentedMinefieldDensity(minefield)) {
+    // It stays as strong as it was, but now everyone knows where it is.
+    return minefield.hidden && !minefield.detonated
+      ? {
+          operation: 'set',
+          minefield: revealRepresentedMinefield(minefield),
+          ...detonation,
+        }
+      : undefined;
+  }
   return {
     operation: 'detonate',
     minefield: {
@@ -235,8 +244,11 @@ function representedMinefieldEntry(
 
   if (!isRepresentedConventionalMinefieldType(minefield.type)) return undefined;
 
+  // A field with no damage of its own per leg deals its density, as MegaMek's.
   const damagePerLeg = Math.trunc(minefield.damagePerLeg);
-  if (damagePerLeg <= 0 || !Number.isFinite(damagePerLeg)) return undefined;
+  const dealsDensity = damagePerLeg === 0 && (minefield.density ?? 0) > 0;
+  if (!dealsDensity && !(damagePerLeg > 0 && Number.isFinite(damagePerLeg)))
+    return undefined;
   return {
     effect: 'conventional-damage',
     damagePerLeg,

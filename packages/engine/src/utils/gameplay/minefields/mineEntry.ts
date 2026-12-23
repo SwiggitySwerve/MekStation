@@ -260,7 +260,11 @@ function applyMinefieldToMech(
     applyEmp(host, unitId, hex);
     return;
   }
-  blastMechLegs(host, unitId, minefield.damagePerLeg ?? 0);
+  if (minefield.damagePerLeg) {
+    blastMechLegs(host, unitId, minefield.damagePerLeg);
+    return;
+  }
+  strikeByDensity(host, unitId, minefield.stateMinefield?.density ?? 0);
 }
 
 /** A conventional blast: the same damage to every leg. */
@@ -367,13 +371,14 @@ function fireVibrabombs(
       mineCoord,
       distance === 0,
     )) {
-      strikeByVibrabomb(host, target, density);
+      strikeByDensity(host, target, density);
     }
     changeAfterDetonation(host, unitId, mineCoord, minefield);
   }
 }
 
-function strikeByVibrabomb(
+/** The field's strength in blows of five on the kick table. */
+function strikeByDensity(
   host: IMineHost,
   unitId: string,
   damage: number,

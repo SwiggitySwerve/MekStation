@@ -26,8 +26,9 @@ describe('random minefields', () => {
       expect(grid.hexes.has(key)).toBe(true);
       expect(field).toEqual({
         type: 'conventional',
-        damagePerLeg: 10,
+        damagePerLeg: 0,
         density: 20,
+        hidden: true,
         source: 'scenario',
       });
     }
