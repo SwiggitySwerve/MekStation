@@ -88,6 +88,7 @@ export type LiveWeaponLegalityUnitState = Partial<
     | 'weaponLocationById'
     | 'criticalSlotManifest'
     | 'ammoState'
+    | 'destroyedArtemisFcs'
   >
 >;
 

@@ -21,7 +21,7 @@ import { projectAIUnit } from '../ai/AIUnitProjection';
 import { facingForPositionedUnit } from '../deployment';
 import { createGridFromMapPreset } from '../presetTerrain';
 
-export { applyDestroyedArtemisFcsToWeapons } from '../ai/AIUnitProjection';
+export { applyDestroyedArtemisFcsToWeapons } from '@/utils/gameplay/fireControlLoss';
 export { createMinimalGrid };
 import {
   MEDIUM_LASER_DAMAGE,

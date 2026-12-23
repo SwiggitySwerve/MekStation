@@ -52,3 +52,7 @@ it('adds 2 to the cluster roll of Artemis-capable rounds', () => {
   // 15 column: a 7 brings 9 missiles, a 9 brings 12.
   expect(volley(false)).toBe(12);
 });
+
+it('gives nothing once the Artemis system is destroyed', () => {
+  expect(volley(true)).toBe(9);
+});
