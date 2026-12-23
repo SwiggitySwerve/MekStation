@@ -402,6 +402,7 @@ function resolveShotOnBoard(
         heat: isFirstHit ? shotWeapon.heat * shotsFired : 0,
       },
       ammoWeaponType,
+      roundBin: bin ?? undefined,
       ammoSpent: !isBurst && !isFirstHit,
       projectileCount: isBurst ? 1 : resolvedShot.projectileCount,
       mode,

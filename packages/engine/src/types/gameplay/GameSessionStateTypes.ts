@@ -143,7 +143,7 @@ export interface IAmmoSlotState {
   /** The one-shot weapon this round belongs to. No other weapon can use it. */
   readonly weaponId?: string;
   /** The guidance its missiles take. Absent on every other round. */
-  readonly munition?: import('./AmmoTypes').GuidedMunition;
+  readonly munition?: import('./AmmoTypes').AmmoMunition;
 }
 
 export type INarcPodType = 'homing' | 'ecm' | 'haywire' | 'nemesis';

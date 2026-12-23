@@ -172,6 +172,8 @@ export interface IAttackerState extends IRangedUnitIdentity {
   readonly weaponType?: string;
   /** An LB-X autocannon firing its cluster round instead of a slug. */
   readonly firesClusterRound?: boolean;
+  /** The bin the shot draws from holds armor-piercing rounds. */
+  readonly firesArmorPiercingRound?: boolean;
   /** A working Apollo system aims the weapon. */
   readonly apolloGuided?: boolean;
   /** A laser fired in the Pulse mode of its RISC laser pulse module. */

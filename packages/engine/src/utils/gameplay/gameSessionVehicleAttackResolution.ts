@@ -267,6 +267,10 @@ function strikeVehicle(
     targetState: unit,
     d6Roller: params.d6Roller,
     emitDamage: (damaged) => emitLocationDamage(params, [damaged], output),
+    roundBin:
+      physical || pierce
+        ? undefined
+        : params.attackerState?.ammoState?.[params.ammoBinId ?? ''],
     rollBonus: pierce
       ? LANCE_PIERCE_CRITICAL_MODIFIER
       : physical

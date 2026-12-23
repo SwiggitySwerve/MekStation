@@ -7,7 +7,10 @@ import {
   IGameState,
   IHexGrid,
   type IAttackResolvedPayload,
+  type CombatLocation,
+  IAmmoSlotState,
 } from '@/types/gameplay';
+import { armorPiercingCriticalModifier } from '@/utils/gameplay/armorPiercing';
 import {
   checkTACTrigger,
   processTAC,
@@ -82,6 +85,8 @@ export function resolveWeaponHit(options: {
   weaponId: string;
   weapon: IWeapon;
   ammoWeaponType?: string;
+  /** The bin the shot's round came from. */
+  roundBin?: IAmmoSlotState;
   /** The shot already drew its round for an earlier group of projectiles. */
   ammoSpent?: boolean;
   projectileCount?: number;
@@ -285,10 +290,23 @@ export function resolveWeaponHit(options: {
   const [firstHit] = damageResult.result.locationDamages;
   // A hit without damage lists no location and scores no critical
   // (TWDamageManager.java:796).
-  if (tacLocation && firstHit && !armorNegatedHit(firstHit)) {
+  const extraRolls: (readonly [CombatLocation, number])[] = [];
+  if (tacLocation && firstHit && !armorNegatedHit(firstHit))
+    extraRolls.push([
+      tacLocation,
+      hardenedCriticalModifier(firstHit, targetBefore.armorTypeByLocation),
+    ]);
+  const armorPiercing = armorPiercingCriticalModifier(
+    options.roundBin,
+    firstHit,
+    targetBefore.armorTypeByLocation,
+  );
+  if (firstHit && armorPiercing !== undefined)
+    extraRolls.push([firstHit.location as CombatLocation, armorPiercing]);
+  for (const [rollLocation, modifier] of extraRolls) {
     const tacResult = processTAC(
       targetId,
-      tacLocation,
+      rollLocation,
       manifestAfterCriticals,
       componentDamageAfterCriticals,
       d6Roller,
@@ -298,9 +316,7 @@ export function resolveWeaponHit(options: {
         edgePointsRemaining: damageStateAfterCriticals.edgePointsRemaining,
         turn: currentState.turn,
         unitId: targetId,
-        criticalHitModifier:
-          criticalHitModifier +
-          hardenedCriticalModifier(firstHit, targetBefore.armorTypeByLocation),
+        criticalHitModifier: criticalHitModifier + modifier,
         optionalRules,
       },
     );

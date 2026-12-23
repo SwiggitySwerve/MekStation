@@ -472,6 +472,10 @@ function applyHitGroup(
     hitLocationRollTotal: hitLocationResult.roll.total,
     d6Roller,
     buildTargetCriticalEdgeOptions,
+    roundBin:
+      currentSession.currentState.units[input.attackerId]?.ammoState?.[
+        input.ammoBinIdForResolved ?? ''
+      ],
   });
   currentSession = emitDamagePsrEvents({
     session: criticals.session,

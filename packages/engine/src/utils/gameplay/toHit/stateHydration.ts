@@ -10,8 +10,10 @@ import type { IRecordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts'
 
 import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
+import { findAvailableAmmoBin } from '../ammoTracking/state';
 import { isApolloGuided } from '../apolloGuidance';
 import { armDamageByWeapon } from '../armDamage';
+import { isArmorPiercingBin } from '../armorPiercing';
 import { deriveTargetIsAirborne } from '../combatAirborne';
 import { isRepresentedTargetImmobile } from '../combatImmobility';
 import { isStealthArmorActive } from '../electronicWarfare/fromUnits';
@@ -130,6 +132,15 @@ export function buildWeaponAttackAttackerToHitState(
     weaponType: weapon?.name ?? weapon?.id,
     ...(isApolloGuided(unit, weapon?.id) && { apolloGuided: true }),
     ...(weapon?.mode === 'Pulse' && { riscPulseShot: true }),
+    // The round of the bin this weapon would draw from now.
+    ...(weapon &&
+      isArmorPiercingBin(
+        findAvailableAmmoBin(
+          unit.ammoState ?? {},
+          weapon.name ?? weapon.id,
+          weapon.id,
+        ),
+      ) && { firesArmorPiercingRound: true }),
     ...(calledShotOptions.firingFacts?.infantrySecondary && {
       infantrySecondary: calledShotOptions.firingFacts.infantrySecondary,
     }),

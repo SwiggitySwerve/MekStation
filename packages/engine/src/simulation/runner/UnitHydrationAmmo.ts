@@ -1,6 +1,6 @@
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IAmmoSlotState } from '@/types/gameplay';
-import type { GuidedMunition } from '@/types/gameplay/AmmoTypes';
+import type { AmmoMunition } from '@/types/gameplay/AmmoTypes';
 
 import { UNIT_DEFINITION_FAMILIES } from '@/services/units/unitLoaderService/definitionTypes';
 import {
@@ -46,12 +46,16 @@ export function isAmmunitionCriticalSlot(slotText: string): boolean {
   );
 }
 
-/** The guidance a missile bin's name says its rounds take. */
-function guidedMunition(name: string): GuidedMunition | undefined {
+/**
+ * What the bin's rounds are made to do: armor-piercing by their catalog record,
+ * the guidance of missiles by the bin's name.
+ */
+function binMunition(name: string, ammoId: string): AmmoMunition | undefined {
+  if (/^ac-\d+-ap-ammo$/.test(ammoId)) return 'armor-piercing';
   if (/semi-?guided/i.test(name)) return 'semi-guided';
   const match = /(artemis[ -]v|artemis|narc)-capable/i.exec(name);
   return match
-    ? (`${match[1].toLowerCase().replace(' ', '-')}-capable` as GuidedMunition)
+    ? (`${match[1].toLowerCase().replace(' ', '-')}-capable` as AmmoMunition)
     : undefined;
 }
 
@@ -148,14 +152,14 @@ export function ammoBinsForCriticalSlot(
 ): readonly {
   readonly binId: string;
   readonly ammo: ICatalogAmmoStats;
-  readonly munition?: GuidedMunition;
+  readonly munition?: AmmoMunition;
 }[] {
   return parsePipeSeparatedCritEntry(slotText).flatMap((name, bin) => {
     const ammo = ammoStatsForCriticalSlot(name, ammoLookup);
     const binId =
       ammo && ammoBinIdForCriticalSlot(sourceLocation, slotIndex, ammo.id, bin);
     return ammo && binId
-      ? [{ binId, ammo, munition: guidedMunition(name) }]
+      ? [{ binId, ammo, munition: binMunition(name, ammo.id) }]
       : [];
   });
 }
@@ -302,7 +306,7 @@ function hydrateNativeAmmo(
         : mount.id;
     const location = mount.location.toLowerCase();
     const binId = `${location}-${index}-${bin.ammoId}`;
-    const munition = guidedMunition(`${mount.id} ${mount.name ?? ''}`);
+    const munition = binMunition(`${mount.id} ${mount.name ?? ''}`, ammo.id);
     state[binId] = {
       binId,
       weaponType: ownType,

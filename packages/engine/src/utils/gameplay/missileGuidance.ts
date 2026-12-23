@@ -1,5 +1,5 @@
 import type { IGameState, IINarcPodState } from '@/types/gameplay';
-import type { GuidedMunition } from '@/types/gameplay/AmmoTypes';
+import type { AmmoMunition } from '@/types/gameplay/AmmoTypes';
 
 import {
   getECMProtectedFlag,
@@ -90,8 +90,8 @@ export function hasINarcPodType(
  */
 export function missileRoundsTake(
   binId: string | undefined,
-  munition: GuidedMunition | undefined,
-  wanted: GuidedMunition,
+  munition: AmmoMunition | undefined,
+  wanted: AmmoMunition,
 ): boolean {
   const id = binId?.toLowerCase();
   const known =
@@ -180,7 +180,7 @@ export interface IMissileShotContext {
   readonly attackerAbilities?: readonly string[];
   readonly designatedClusterWeaponType?: string;
   readonly ammoBinId?: string;
-  readonly munition?: GuidedMunition;
+  readonly munition?: AmmoMunition;
 }
 
 export function missileHitModifier(
@@ -189,7 +189,7 @@ export function missileHitModifier(
   context?: IMissileShotContext,
   pilotBonus = 0,
 ): number {
-  const takes = (wanted: GuidedMunition): boolean =>
+  const takes = (wanted: AmmoMunition): boolean =>
     missileRoundsTake(context?.ammoBinId, context?.munition, wanted);
   const artemisIV = takes('artemis-capable');
   const artemisV = takes('artemis-v-capable');

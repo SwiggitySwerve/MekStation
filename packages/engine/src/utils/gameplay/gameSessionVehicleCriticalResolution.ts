@@ -19,6 +19,7 @@ import {
 
 import type { INativeHitEventWriter } from './nativeAttackHitEvents';
 
+import { armorPiercingCriticalModifier } from './armorPiercing';
 import { selectSlotFromLocation } from './criticalHitResolution/selection';
 import {
   armorNegatedHit,
@@ -62,6 +63,8 @@ interface IVehicleCriticalDispatchInput {
   readonly emitDamage: (damage: IVehicleLocationDamage) => void;
   /** The shooter's bonus to the critical roll (Human TRO). */
   readonly rollBonus?: number;
+  /** The bin the hit's round came from. */
+  readonly roundBin?: IAmmoSlotState;
 }
 
 interface IVehicleCriticalDispatchResult {
@@ -72,17 +75,31 @@ interface IVehicleCriticalDispatchResult {
 }
 
 /**
- * Critical rolls of one hit: one for a through-armor result of the location
- * table and one for reaching the structure, so a hit can roll twice (MegaMek
- * 48fcb2f64 TWDamageManager.java:273-283, :1763, :1777, :3153-3160).
+ * The modifier of each critical roll of one hit: one for a through-armor result
+ * of the location table, one for reaching the structure and one for an
+ * armor-piercing round that did not, so a hit can roll twice (MegaMek
+ * 48fcb2f64 TWDamageManager.java:273-283, :1763, :1777, :3153-3186).
  */
-function criticalRolls(input: IVehicleCriticalDispatchInput): number {
+function criticalRolls(input: IVehicleCriticalDispatchInput): number[] {
   const [hit] = input.damageResult.locationDamages;
+  if (!hit) return [];
   const throughArmor =
     input.hitLocation.isTAC &&
-    hit !== undefined &&
     !armorNegatedHit({ ...hit, transferredDamage: 0 });
-  return (throughArmor ? 1 : 0) + (hit?.structureExposed ? 1 : 0);
+  const rolls = [
+    ...(throughArmor ? [0] : []),
+    ...(hit.structureExposed ? [0] : []),
+  ];
+  const armorPiercing = armorPiercingCriticalModifier(
+    input.roundBin,
+    {
+      location: input.location,
+      armorDamage: hit.armorDamage,
+      structureDamage: hit.structureExposed ? 1 : 0,
+    },
+    input.targetState.armorTypeByLocation,
+  );
+  return armorPiercing === undefined ? rolls : [...rolls, armorPiercing];
 }
 
 /** Roll the hit's criticals in turn, each on the vehicle the last one left. */
@@ -92,17 +109,14 @@ export function resolveVehicleCriticalIfTriggered(
   let vehicle = input.damageResult.state;
   let unit = input.targetState;
   const criticals: VehicleCritKind[] = [];
-  for (
-    let left = criticalRolls(input);
-    left > 0 && !vehicle.destroyed;
-    left -= 1
-  ) {
-    const applied = resolveOneVehicleCritical(input, vehicle, unit);
+  const rolls = criticalRolls(input);
+  for (let at = 0; at < rolls.length && !vehicle.destroyed; at += 1) {
+    const applied = resolveOneVehicleCritical(input, vehicle, unit, rolls[at]);
     vehicle = applied.vehicle;
     unit = applied.unit;
     criticals.push(...applied.kinds);
     // Structure lost to an explosion is one more critical.
-    left += applied.moreRolls;
+    for (let more = 0; more < applied.moreRolls; more += 1) rolls.push(0);
   }
   return { vehicle, unit, criticals };
 }
@@ -111,6 +125,7 @@ function resolveOneVehicleCritical(
   input: IVehicleCriticalDispatchInput,
   state: IVehicleCombatState,
   unit: IUnitGameState,
+  roundModifier: number,
 ): {
   readonly vehicle: IVehicleCombatState;
   readonly unit: IUnitGameState;
@@ -130,6 +145,7 @@ function resolveOneVehicleCritical(
   );
   const rolledCrit = rollVehicleCrit(input.d6Roller, {
     rollModifier:
+      roundModifier +
       hardenedCriticalModifier(hit, unit.armorTypeByLocation) +
       (input.rollBonus ?? 0),
     location: input.location,

@@ -1,5 +1,8 @@
 import type { IUnitDestroyedPayload } from '@/types/gameplay/GameSessionInterfaces';
-import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
+import type {
+  IAmmoSlotState,
+  ICombatLog,
+} from '@/types/gameplay/GameSessionStateTypes';
 
 import {
   CombatLocation,
@@ -10,6 +13,7 @@ import {
 
 import type { CriticalHitEvent } from './criticalHitResolution/types';
 
+import { armorPiercingCriticalModifier } from './armorPiercing';
 import {
   checkTACTrigger,
   processTAC,
@@ -204,6 +208,8 @@ export function emitDamageCriticalEvents(input: {
   readonly hitLocationRollTotal: number;
   readonly d6Roller: D6Roller;
   readonly buildTargetCriticalEdgeOptions: CriticalEdgeOptionsFactory;
+  /** The bin the hit's round came from. */
+  readonly roundBin?: IAmmoSlotState;
 }): { session: IGameSession; damageResult: AttackDamageResult } {
   let currentSession = input.session;
   const slotHits: CriticalHitEvent[] = [];
@@ -264,6 +270,38 @@ export function emitDamageCriticalEvents(input: {
     }
   }
 
+  // One more critical roll on a location the damage did not open.
+  const rollUnopened = (location: CombatLocation, modifier: number): void => {
+    const edgeOptions = criticalEdgeOptions();
+    const result = processTAC(
+      input.targetId,
+      location,
+      manifest,
+      targetComponentDamage,
+      input.d6Roller,
+      undefined,
+      {
+        ...edgeOptions,
+        criticalHitModifier: (edgeOptions?.criticalHitModifier ?? 0) + modifier,
+      },
+    );
+    manifest = result.updatedManifest;
+    targetComponentDamage = result.updatedComponentDamage;
+    slotHits.push(...result.events);
+    currentSession = emitCriticalEvents(
+      currentSession,
+      result.events,
+      input.turn,
+      input.targetId,
+    );
+    currentSession = appendCritInducedAmmoExplosionEvents({
+      session: currentSession,
+      criticalEvents: result.events,
+      targetId: input.targetId,
+      d6Roller: input.d6Roller,
+    });
+  };
+
   const [firstHit] = input.damageResult.result.locationDamages;
   // A hit without damage lists no location and scores no critical
   // (TWDamageManager.java:796).
@@ -273,40 +311,22 @@ export function emitDamageCriticalEvents(input: {
     !armorNegatedHit(firstHit)
   ) {
     const tacLocation = checkTACTrigger(2, input.arcString);
-    if (tacLocation) {
-      const edgeOptions = criticalEdgeOptions();
-      const tacResult = processTAC(
-        input.targetId,
+    if (tacLocation)
+      rollUnopened(
         tacLocation,
-        manifest,
-        targetComponentDamage,
-        input.d6Roller,
-        undefined,
-        {
-          ...edgeOptions,
-          criticalHitModifier:
-            (edgeOptions?.criticalHitModifier ?? 0) +
-            hardenedCriticalModifier(
-              firstHit,
-              input.targetStateForDamage.armorTypeByLocation,
-            ),
-        },
+        hardenedCriticalModifier(
+          firstHit,
+          input.targetStateForDamage.armorTypeByLocation,
+        ),
       );
-      slotHits.push(...tacResult.events);
-      currentSession = emitCriticalEvents(
-        currentSession,
-        tacResult.events,
-        input.turn,
-        input.targetId,
-      );
-      currentSession = appendCritInducedAmmoExplosionEvents({
-        session: currentSession,
-        criticalEvents: tacResult.events,
-        targetId: input.targetId,
-        d6Roller: input.d6Roller,
-      });
-    }
   }
+  const armorPiercing = armorPiercingCriticalModifier(
+    input.roundBin,
+    firstHit,
+    input.targetStateForDamage.armorTypeByLocation,
+  );
+  if (firstHit && armorPiercing !== undefined)
+    rollUnopened(firstHit.location as CombatLocation, armorPiercing);
 
   return {
     session: currentSession,
