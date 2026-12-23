@@ -13,23 +13,33 @@ import { ToastProvider } from '../components/shared/Toast';
 import { useOfflineIndicator } from '../hooks/useOfflineIndicator';
 import { useServiceWorker } from '../hooks/useServiceWorker';
 import { initializeE2EStores } from '../lib/initializeE2EStores';
-import { installMatchLogMaintenance } from '../lib/p2p/matchLogMaintenance';
-// Import only browser-safe services directly to avoid Node.js-only SQLite
-import { getEquipmentRegistry } from '../services/equipment/EquipmentRegistry';
-import { getIndexedDBService } from '../services/persistence/IndexedDBService';
 import { logger } from '../utils/logger';
 
 /**
  * Initialize browser-safe services
- * This avoids importing SQLite which is Node.js-only
+ * This avoids importing SQLite which is Node.js-only.
+ *
+ * No page waits for these services, so their code is loaded here and not with
+ * the page: the equipment registry alone brings 2.6 MB of script.
  */
 async function initializeBrowserServices(): Promise<void> {
+  const [
+    { getIndexedDBService },
+    { getEquipmentRegistry },
+    { installMatchLogMaintenance },
+  ] = await Promise.all([
+    import('../services/persistence/IndexedDBService'),
+    import('../services/equipment/EquipmentRegistry'),
+    import('../lib/p2p/matchLogMaintenance'),
+  ]);
+
   // Initialize IndexedDB (browser-safe)
   await getIndexedDBService().initialize();
 
   // Initialize equipment registry (browser-safe)
   const registry = getEquipmentRegistry();
   await registry.initialize();
+  installMatchLogMaintenance();
 }
 
 function useProductionRouteTransitionRecovery(): void {
@@ -118,10 +128,7 @@ export default function App({
   // Initialize browser services on app mount
   useEffect(() => {
     initializeBrowserServices()
-      .then(() => {
-        installMatchLogMaintenance();
-        setServicesReady(true);
-      })
+      .then(() => setServicesReady(true))
       .catch((error) => {
         logger.error('Browser service initialization failed', error);
       });

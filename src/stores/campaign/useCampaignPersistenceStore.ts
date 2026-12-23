@@ -65,6 +65,7 @@ import type {
 import { ensureCampaignCombatStateMigration } from './campaignCombatStateMigration';
 import { matchesFlushedCopy } from './campaignFlushedCopy';
 import { snapshotCampaignRoster } from './campaignRosterStore.helpers';
+import { registerCampaignSaveSource } from './campaignSaveSource';
 import {
   INITIAL_CAMPAIGN_SAVE_STATE as INITIAL_STATE,
   isPendingWriteConflict,
@@ -1731,6 +1732,8 @@ export const useCampaignPersistenceStore = create<CampaignPersistenceStore>()(
     ...createPersistenceActions(set, get),
   }),
 );
+
+registerCampaignSaveSource(useCampaignPersistenceStore);
 
 // The unsaved-edit marker follows the persistence state from module load, not
 // from any page's wiring: an edit made on a page that never installed the
