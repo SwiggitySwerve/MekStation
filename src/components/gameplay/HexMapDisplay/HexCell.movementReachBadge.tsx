@@ -70,7 +70,7 @@ export function formatMovementModeTitle(
   return movementInfo.movementType;
 }
 
-export function formatMovementReachBadgeTitle(
+function formatMovementReachBadgeTitle(
   movementInfo: IMovementRangeHex,
 ): string {
   const conversion =

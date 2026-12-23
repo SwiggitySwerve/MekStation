@@ -30,11 +30,7 @@ import {
 } from './techBaseValidation.types';
 
 // Re-export shared types/registry so existing consumers keep working.
-export {
-  COMPONENT_VALIDATORS,
-  type ComponentSelections,
-  type ComponentValidator,
-} from './techBaseValidation.types';
+export { type ComponentSelections } from './techBaseValidation.types';
 
 export {
   getValidatedSelectionUpdates,
@@ -47,41 +43,9 @@ export {
 
 /** Get valid engine types for a tech base */
 export const getValidEngineTypes = COMPONENT_VALIDATORS.engine.getValidTypes;
-/** Check if engine type is valid for a tech base */
-export const isEngineTypeValid = COMPONENT_VALIDATORS.engine.isValid;
-/** Get default engine type for a tech base */
-export const getDefaultEngineType = COMPONENT_VALIDATORS.engine.getDefault;
 
-/** Get valid gyro types for a tech base */
-export const getValidGyroTypes = COMPONENT_VALIDATORS.gyro.getValidTypes;
-/** Check if gyro type is valid for a tech base */
-export const isGyroTypeValid = COMPONENT_VALIDATORS.gyro.isValid;
-/** Get default gyro type for a tech base */
-export const getDefaultGyroType = COMPONENT_VALIDATORS.gyro.getDefault;
-
-/** Get valid structure types for a tech base */
-export const getValidStructureTypes =
-  COMPONENT_VALIDATORS.structure.getValidTypes;
-/** Check if structure type is valid for a tech base */
-export const isStructureTypeValid = COMPONENT_VALIDATORS.structure.isValid;
-/** Get default structure type for a tech base */
-export const getDefaultStructureType =
-  COMPONENT_VALIDATORS.structure.getDefault;
-
-/** Get valid cockpit types for a tech base */
-export const getValidCockpitTypes = COMPONENT_VALIDATORS.cockpit.getValidTypes;
-/** Check if cockpit type is valid for a tech base */
-export const isCockpitTypeValid = COMPONENT_VALIDATORS.cockpit.isValid;
-/** Get default cockpit type for a tech base */
-export const getDefaultCockpitType = COMPONENT_VALIDATORS.cockpit.getDefault;
-
-/** Get valid heat sink types for a tech base */
-export const getValidHeatSinkTypes =
-  COMPONENT_VALIDATORS.heatSink.getValidTypes;
 /** Check if heat sink type is valid for a tech base */
 export const isHeatSinkTypeValid = COMPONENT_VALIDATORS.heatSink.isValid;
-/** Get default heat sink type for a tech base */
-export const getDefaultHeatSinkType = COMPONENT_VALIDATORS.heatSink.getDefault;
 
 /** Get valid armor types for a tech base */
 export const getValidArmorTypes = COMPONENT_VALIDATORS.armor.getValidTypes;

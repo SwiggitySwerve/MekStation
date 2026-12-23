@@ -24,9 +24,6 @@ import {
 import {
   evaluateBattleArmorCriticalsCore,
   getBattleArmorMountSlotCapacities,
-  type BattleArmorCriticalIssue,
-  type BattleArmorCriticalRuleCode,
-  type BattleArmorLocationCapacities,
   type BattleArmorSourceCriticalResult,
 } from './sourceCriticalRules';
 import {
@@ -44,13 +41,7 @@ import {
   battleArmorWeightClassToCode,
 } from './weightClass';
 
-export {
-  getBattleArmorMountSlotCapacities,
-  type BattleArmorCriticalIssue,
-  type BattleArmorCriticalRuleCode,
-  type BattleArmorLocationCapacities,
-  type BattleArmorSourceCriticalResult,
-};
+export { getBattleArmorMountSlotCapacities };
 
 /** Parse one `<slotless_equipment>` line (`BLKFile.java:425-475`) at `LOC_NONE` (-1). */
 function parseSlotlessBattleArmorLine(rawLine: string): ParsedBAMountLine {

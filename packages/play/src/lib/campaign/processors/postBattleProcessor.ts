@@ -23,7 +23,7 @@ import {
   type IPostBattleApplied,
 } from './planBattleOutcome';
 import { commitBattleRecords } from './postBattleProcessor.battleRecords';
-export type { ISkippedNonFiniteUnitLocation } from './postBattleProcessor.helpers';
+
 export type {
   ICampaignWithBattleState,
   IPostBattleApplied,

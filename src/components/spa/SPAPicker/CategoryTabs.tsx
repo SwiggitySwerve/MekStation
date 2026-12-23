@@ -127,5 +127,3 @@ export function CategoryTabs({
     </div>
   );
 }
-
-export default CategoryTabs;

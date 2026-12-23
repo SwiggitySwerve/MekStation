@@ -15,7 +15,6 @@ import {
 export {
   formatMovementModeTitle,
   formatMovementReachBadgeLabel,
-  formatMovementReachBadgeTitle,
   MovementReachBadge,
 } from './HexCell.movementReachBadge';
 

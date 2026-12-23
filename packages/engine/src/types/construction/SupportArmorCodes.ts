@@ -3,7 +3,7 @@
  * and BLKFile.java:487-525. A material code is separate from the rating
  * stored on a location. In particular, an absent source rating is not BAR 5.
  */
-export const JAVA_SV_BAR_MIN_CODE = 43;
+const JAVA_SV_BAR_MIN_CODE = 43;
 export const JAVA_SV_BAR_MAX_CODE = 51;
 const MIN_BAR = 2;
 const BAR_CODE_OFFSET = JAVA_SV_BAR_MIN_CODE - MIN_BAR;

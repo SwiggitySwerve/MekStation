@@ -26,7 +26,7 @@ import {
 } from '@/types/unit/AerospaceArcTypes';
 
 /** Inclusive upper bound on events stored for one aerospace hit. */
-export const MAX_AEROSPACE_EVENTS_PER_HIT = 8;
+const MAX_AEROSPACE_EVENTS_PER_HIT = 8;
 
 const amount = z.number().finite().min(0);
 const count = z.number().int().finite().min(0);

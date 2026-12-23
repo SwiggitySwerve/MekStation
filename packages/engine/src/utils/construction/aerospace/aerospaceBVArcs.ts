@@ -66,7 +66,7 @@ const LEGACY_ARC_LOCATION_MAP: Readonly<Partial<Record<string, AerospaceArc>>> =
  * ASF and Conventional Fighter use NOSE/LEFT_WING/RIGHT_WING/AFT.
  * Small Craft uses NOSE/LEFT_SIDE/RIGHT_SIDE/AFT.
  */
-export function getMainArcsForSubType(
+function getMainArcsForSubType(
   subType: AerospaceSubType,
 ): readonly AerospaceArc[] {
   if (subType === AerospaceSubType.SMALL_CRAFT) {

@@ -13,7 +13,7 @@ import {
   tacticalProjectionSourceMetadata,
 } from './HexMapDisplay.tacticalProjectionAttributes';
 
-export function formatCombatLosContextLabel(
+function formatCombatLosContextLabel(
   combatInfo: ICombatRangeHex,
 ): string | null {
   const blocker = combatInfo.lineOfSightBlocker;

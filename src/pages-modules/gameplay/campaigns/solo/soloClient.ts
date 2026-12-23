@@ -17,7 +17,7 @@ import {
   type SoloSettlementReceipt,
 } from '@/types/campaign/SoloSettlement';
 
-export type { SoloReply, SoloScreen } from '@/lib/campaign/battle/soloCommand';
+export type { SoloScreen } from '@/lib/campaign/battle/soloCommand';
 export type SoloChange = Exclude<SoloCommand, { kind: 'Begin' | 'Create' }>;
 
 export class SoloRequestError extends Error {

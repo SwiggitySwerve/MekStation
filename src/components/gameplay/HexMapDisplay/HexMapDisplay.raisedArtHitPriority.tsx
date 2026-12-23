@@ -75,7 +75,7 @@ export function raisedArtYieldClipPath(
 }
 
 /** Keys of cells whose projected movement is a legal (reachable) move. */
-export function legalDestinationKeys(
+function legalDestinationKeys(
   lookup: ReadonlyMap<string, ITacticalMapHexProjection> | undefined,
 ): readonly string[] {
   if (!lookup) return [];

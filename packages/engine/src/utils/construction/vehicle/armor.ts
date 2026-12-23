@@ -446,7 +446,7 @@ export function clampLocationArmor(
 }
 
 /** Null is an unlimited installed armored location, as in pinned MML. */
-export function getVehicleLocationMaxArmor(
+function getVehicleLocationMaxArmor(
   tonnage: number,
   location: string,
   hasTurret: boolean,

@@ -22,5 +22,3 @@ export function InfantrySpecializationTab({
     </div>
   );
 }
-
-export default InfantrySpecializationTab;

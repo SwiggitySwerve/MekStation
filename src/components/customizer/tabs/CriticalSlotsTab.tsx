@@ -389,5 +389,3 @@ export function CriticalSlotsTab({
     </div>
   );
 }
-
-export default CriticalSlotsTab;

@@ -54,7 +54,7 @@ const PLANTED: Record<string, { file: string; line: string }> = {
     line: 'const result = await customUnitApiService.save(overwriteId, unitData);',
   },
   'retired-mtf-importer': {
-    file: 'packages/engine/src/services/conversion/index.ts',
+    file: 'packages/engine/src/services/conversion/MTFParserService.ts',
     line: "export { MTFImportService } from './MTFImportService';",
   },
   'pause-frames-transport-only': {

@@ -428,5 +428,3 @@ export function ProtoMechStatusBar({
     </UnitStatusBar>
   );
 }
-
-export default ProtoMechStatusBar;

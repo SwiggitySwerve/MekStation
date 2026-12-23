@@ -323,5 +323,3 @@ export function VehicleArmorTab({
     </div>
   );
 }
-
-export default VehicleArmorTab;

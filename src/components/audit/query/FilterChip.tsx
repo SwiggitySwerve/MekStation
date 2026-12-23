@@ -132,5 +132,3 @@ export function FilterChip({
     </span>
   );
 }
-
-export default FilterChip;

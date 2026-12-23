@@ -143,7 +143,7 @@ export const encounterMetaSchema = z
 
 const c3UnitRoleSchema = z.enum(['master', 'slave', 'c3i', 'nova']);
 
-export const c3EquipmentMountStateSchema = z
+const c3EquipmentMountStateSchema = z
   .object({
     role: c3UnitRoleSchema,
     sourceEquipmentId: z.string(),

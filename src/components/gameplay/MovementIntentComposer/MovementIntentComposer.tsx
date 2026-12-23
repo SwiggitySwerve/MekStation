@@ -153,6 +153,9 @@ export function MovementIntentComposer({
     hasJustStood,
   ]);
 
+  // `pendingMode` is what the player picked; `effectivePendingMode` is that pick
+  // while the draft can pay for it. Lock-In only sees the second, so undoing an
+  // edit that cost too much brings the pick back.
   const {
     affordableBudgets,
     preview,
@@ -224,14 +227,6 @@ export function MovementIntentComposer({
       ),
     [movementIntent, retainedStandingCost, implicitStandingRow, ledgerMode],
   );
-
-  // Keep the pending mode valid: if a world change makes it unaffordable, clear
-  // it so Lock-In cannot fire against a stale choice (never re-pick for them).
-  useEffect(() => {
-    if (pendingMode !== null && effectivePendingMode === null) {
-      setPendingMode(null);
-    }
-  }, [pendingMode, effectivePendingMode, setPendingMode]);
 
   const handleAddPosture = useCallback(
     (action: PostureActionType, mpCost: number) => {
@@ -377,5 +372,3 @@ export function MovementIntentComposer({
     </div>
   );
 }
-
-export default MovementIntentComposer;

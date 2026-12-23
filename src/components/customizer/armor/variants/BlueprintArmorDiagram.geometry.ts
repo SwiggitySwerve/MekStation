@@ -50,7 +50,7 @@ const PLATE_INSET = 0.83;
 /** Focus ring centre line, outside the plate edge: about a 2px clear gap. */
 const RING_OFFSET = 1.9;
 
-export const BLUEPRINT_CODES: Readonly<Record<string, string>> = {
+const BLUEPRINT_CODES: Readonly<Record<string, string>> = {
   [MechLocation.HEAD]: 'HD',
   [MechLocation.CENTER_TORSO]: 'CT',
   [MechLocation.LEFT_TORSO]: 'LT',
@@ -96,7 +96,7 @@ function signedArea(points: Polygon): number {
  * corners. A mitre that would reach more than three offsets from its corner
  * (the arm's shoulder spikes when grown outward) is bevelled instead.
  */
-export function offsetPolygon(points: Polygon, distance: number): Point[] {
+function offsetPolygon(points: Polygon, distance: number): Point[] {
   const sign = signedArea(points) > 0 ? 1 : -1;
   const n = points.length;
   const edges = points.map((a, i) => {
@@ -147,7 +147,7 @@ export function offsetPolygon(points: Polygon, distance: number): Point[] {
   return out;
 }
 
-export function polygonPath(points: Polygon): string {
+function polygonPath(points: Polygon): string {
   return `M${points.map(([x, y]) => `${round(x)} ${round(y)}`).join('L')}Z`;
 }
 

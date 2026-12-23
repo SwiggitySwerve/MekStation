@@ -90,7 +90,7 @@ export type EffectiveSmallCraftPaidTonnageResult =
  * 3. Absent own `armorTonnage` property: reads `nativeDoc` `<armorWeight>`
  *    only when armor-affecting facts are unchanged (failing closed if invalid).
  */
-export function resolveEffectiveSmallCraftPaidTonnage(input: {
+function resolveEffectiveSmallCraftPaidTonnage(input: {
   readonly hasOwnArmorTonnage: boolean;
   readonly armorTonnage: unknown;
   readonly nativeRawTags: BlkRawTagMap | undefined;
@@ -136,7 +136,7 @@ export function resolveEffectiveSmallCraftPaidTonnage(input: {
  * True when all armor-affecting Small Craft facts on `unit` still match the
  * attached native BLK `nativeDoc` (`BLKFile.java:1371-1373`, `SmallCraft.java:783-796`).
  */
-export function isNativeSmallCraftArmorUnchanged(
+function isNativeSmallCraftArmorUnchanged(
   unit: ISmallCraft,
   nativeDoc: IBlkDocument,
   isClanChassis?: boolean,

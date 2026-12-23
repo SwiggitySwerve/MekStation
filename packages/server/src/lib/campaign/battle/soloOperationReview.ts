@@ -88,7 +88,7 @@ function acceptSoloOffer(
   return scenarioId;
 }
 
-export function reviewedLaunch(
+function reviewedLaunch(
   access: ISoloCampaignAccess,
   stage: SavedSoloOperation,
 ): SoloLaunch {

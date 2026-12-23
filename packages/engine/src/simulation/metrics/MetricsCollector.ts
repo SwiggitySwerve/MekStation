@@ -38,7 +38,7 @@ import { IAggregateMetrics, ISimulationMetrics } from './types';
  * Per `add-event-log-query-and-unified-readable-format` (combat-analytics
  * delta): the canonical `sideFromUnitId` lookup lives at
  * `packages/engine/src/simulation/core/sideFromActor.ts` so consumers in
- * `packages/engine/src/simulation/core/` (e.g. `EventLogQuery`) can reuse it without
+ * `packages/engine/src/simulation/core/` can reuse it without
  * pulling the metrics module. Re-exported here so the documented
  * `MetricsCollector.sideFromUnitId` surface stays stable for downstream
  * consumers (specs, scenario tests, future UI replays).

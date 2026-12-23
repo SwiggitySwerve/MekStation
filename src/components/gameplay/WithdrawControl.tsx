@@ -269,5 +269,3 @@ export function WithdrawDisclosure({
     </div>
   );
 }
-
-export default WithdrawControl;

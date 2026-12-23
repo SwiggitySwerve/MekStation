@@ -30,7 +30,7 @@ import {
 import { MiniatureProfile } from './mechMiniatureProfiles';
 import { quadParts, striderParts } from './mechMiniatureWalkers';
 
-export type { IMiniFacet, IMiniPart, Pt } from './mechMiniatureParts';
+export type { IMiniPart, Pt } from './mechMiniatureParts';
 export { MiniTone } from './mechMiniatureParts';
 
 // =============================================================================

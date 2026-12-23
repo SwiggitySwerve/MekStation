@@ -232,7 +232,7 @@ export const BATTLEMECH_LAM_LAYOUT: MechLayoutConfig = layoutConfig({
 // All LAM Layouts
 // ============================================================================
 
-export const LAM_LAYOUTS: MechLayoutConfig[] = [
+const LAM_LAYOUTS: MechLayoutConfig[] = [
   GEOMETRIC_LAM_LAYOUT,
   BATTLEMECH_LAM_LAYOUT,
 ];

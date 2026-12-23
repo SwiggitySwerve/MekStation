@@ -157,5 +157,3 @@ export function CampaignSharePanel(
     </section>
   );
 }
-
-export default CampaignSharePanel;

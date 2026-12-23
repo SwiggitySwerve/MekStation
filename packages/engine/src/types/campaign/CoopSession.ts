@@ -35,11 +35,6 @@
  */
 export type CoopSessionMode = 'host' | 'guest';
 
-/** True iff `value` is one of the two `CoopSessionMode` strings. */
-export function isCoopSessionMode(value: unknown): value is CoopSessionMode {
-  return value === 'host' || value === 'guest';
-}
-
 // =============================================================================
 // Co-op session
 // =============================================================================

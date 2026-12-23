@@ -3,12 +3,11 @@
 `hitTable.ts` owns cluster counts and both lookup policies. `resolution.ts`
 preserves its public lookup export by forwarding to that owner, and the
 `clusterWeapons.ts` facade re-exports the `clusterWeapons/index.ts` barrel
-instead of keeping a second export list. The legacy validation module
-re-exports the table and `lookupClusterHitsFloor` as `getClusterHits`; the
-owner imports no types or consumers. Validation retains floor selection and
-invalid-roll zero, while gameplay keeps its ceiling fallback and integer-roll
-clamping. Each refactor precedes numerical corrections and has separate
-unchanged-output evidence.
+instead of keeping a second export list. The owner imports no types or
+consumers. `lookupClusterHitsFloor` has floor selection and invalid-roll zero,
+while gameplay keeps its ceiling fallback and integer-roll clamping. Each
+refactor precedes numerical corrections and has separate unchanged-output
+evidence.
 
 ## What kind of weapon a mount is
 

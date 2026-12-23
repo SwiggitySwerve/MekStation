@@ -19,7 +19,7 @@ import {
 } from '@/types/campaign/ContractLifecycleRules';
 
 /** Response header naming why a read-only response was served. */
-export const LIFECYCLE_DIAGNOSTIC_HEADER = 'X-MekStation-Lifecycle-Diagnostic';
+const LIFECYCLE_DIAGNOSTIC_HEADER = 'X-MekStation-Lifecycle-Diagnostic';
 
 function preventLifecycleCaching(res: NextApiResponse): void {
   res.setHeader('Cache-Control', 'no-store');

@@ -351,5 +351,3 @@ export function VaultIdentitySection(): React.ReactElement {
   // Identity unlocked - show status
   return <UnlockedIdentityDisplay />;
 }
-
-export default VaultIdentitySection;

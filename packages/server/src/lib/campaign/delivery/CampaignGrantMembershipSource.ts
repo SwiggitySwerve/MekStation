@@ -108,7 +108,7 @@ function grantFingerprint(
  * the safe-integer range while remaining collision-resistant for change
  * detection, matching MatchSeatMembershipSource.
  */
-export function membershipRevisionFromGrants(
+function membershipRevisionFromGrants(
   grants: readonly ICampaignGrant[],
   nowIso: string,
 ): number {

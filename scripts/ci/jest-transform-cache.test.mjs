@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { readWorkflow } from './budget-workflow.mjs';
+import { readWorkflow } from './workflow-graph.mjs';
 
 // The package jobs' Jest transform cache (.jest-cache). Jest keys every
 // transform by file content and transformer config, so a restored entry can

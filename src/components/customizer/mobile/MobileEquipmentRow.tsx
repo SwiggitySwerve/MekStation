@@ -429,5 +429,3 @@ export function MobileEquipmentRow({
     </div>
   );
 }
-
-export default MobileEquipmentRow;

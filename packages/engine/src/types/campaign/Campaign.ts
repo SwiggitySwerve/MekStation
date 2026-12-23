@@ -25,7 +25,6 @@ import type {
   ILegacyCombatStateFlag,
   IUnappliedDeltaQuarantineRecord,
 } from './LegacyCombatStateMigration';
-import type { SalvageRights, CommandRights } from './Mission';
 import type { IPartsInventoryItem } from './PartsInventory';
 import type { IMoraleTransition, IUnitPrestige, MoraleState } from './Prestige';
 import type { IRefitOrder } from './Refit';
@@ -43,15 +42,14 @@ import {
   IMission,
   IContract,
   isMission as isMissionGuard,
-  isContract,
   createMission as createMissionEntity,
   createContract,
 } from './Mission';
 import { Money } from './Money';
 
 // Re-export Mission types for backwards compatibility
-export type { IMission, IContract, SalvageRights, CommandRights };
-export { isContract, createContract };
+export type { IMission, IContract };
+export { createContract };
 export type { ICampaignOptions, TurnoverFrequency } from './CampaignOptions';
 export { createDefaultCampaignOptions } from './createDefaultCampaignOptions';
 

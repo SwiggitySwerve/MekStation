@@ -171,5 +171,3 @@ export function AwardRibbon({
     </div>
   );
 }
-
-export default AwardRibbon;

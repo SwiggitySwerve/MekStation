@@ -340,8 +340,6 @@ export const AERO_VALIDATION_RULE_IDS = [
   'VAL-AERO-BOMB-BAY',
 ] as const;
 
-export type AeroValidationRuleId = (typeof AERO_VALIDATION_RULE_IDS)[number];
-
 // ============================================================================
 // Full Validation Runner
 // ============================================================================

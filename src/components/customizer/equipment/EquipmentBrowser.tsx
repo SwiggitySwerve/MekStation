@@ -341,5 +341,3 @@ function EquipmentBrowserContent({
     </section>
   );
 }
-
-export default EquipmentBrowser;

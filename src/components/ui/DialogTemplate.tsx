@@ -146,5 +146,3 @@ export function DialogTemplate({
     </ModalOverlay>
   );
 }
-
-export default DialogTemplate;

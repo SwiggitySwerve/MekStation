@@ -12,7 +12,7 @@ export { CostNonNegative } from './CostNonNegative';
 export { BattleValueNonNegative } from './BattleValueNonNegative';
 export { EraAvailability } from './EraAvailability';
 export { RulesLevelCompliance } from './RulesLevelCompliance';
-export { ArmorAllocationValidation } from './ArmorAllocationValidation';
+
 export { WeightOverflowValidation } from './WeightOverflowValidation';
 export { CriticalSlotOverflowValidation } from './CriticalSlotOverflowValidation';
 export { FailedEquipmentValidation } from './FailedEquipmentValidation';

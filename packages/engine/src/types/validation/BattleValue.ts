@@ -9,18 +9,10 @@ import { getTMMByUpperBound } from '@/constants/movement';
 import { EngineType } from '../construction/EngineType';
 
 /**
- * Battle Value calculation version
- */
-export enum BVVersion {
-  BV1 = 'BV1',
-  BV2 = 'BV2',
-}
-
-/**
  * Speed factor lookup table for BV2 - indexed by TMM (Target Movement Modifier)
  * Per TechManual BV2 rules
  */
-export const BV2_SPEED_FACTORS_BY_TMM: Record<number, number> = {
+const BV2_SPEED_FACTORS_BY_TMM: Record<number, number> = {
   0: 1.0,
   1: 1.1,
   2: 1.2,
@@ -47,7 +39,7 @@ export function calculateTMM(runMP: number, jumpMP: number = 0): number {
  * Armor type BV multipliers
  * MegaMek 48fcb2f64 BVCalculator.java:1489-1497
  */
-export const ARMOR_BV_MULTIPLIERS: Record<string, number> = {
+const ARMOR_BV_MULTIPLIERS: Record<string, number> = {
   hardened: 2.0,
   reactive: 1.5,
   reflective: 1.5,
@@ -62,7 +54,7 @@ export const ARMOR_BV_MULTIPLIERS: Record<string, number> = {
  * Structure type BV multipliers
  * Per MegaMek MekBVCalculator.java:88-123
  */
-export const STRUCTURE_BV_MULTIPLIERS: Record<string, number> = {
+const STRUCTURE_BV_MULTIPLIERS: Record<string, number> = {
   industrial: 0.5,
   composite: 0.5,
   'endo-composite': 1.0,
@@ -92,7 +84,7 @@ export const GYRO_BV_MULTIPLIERS: Record<string, number> = {
  *   0 crits → 1.0  (Standard, Compact, ICE, etc.)
  * Formula: structureBV = totalStructure × 1.5 × structureMultiplier × engineMultiplier
  */
-export const ENGINE_BV_MULTIPLIERS: Record<EngineType, number> = {
+const ENGINE_BV_MULTIPLIERS: Record<EngineType, number> = {
   [EngineType.STANDARD]: 1.0,
   [EngineType.XL_IS]: 0.5, // 3 side torso crits
   [EngineType.XL_CLAN]: 0.75, // 2 side torso crits
@@ -113,7 +105,7 @@ export const ENGINE_BV_MULTIPLIERS: Record<EngineType, number> = {
  *   Light:   2 → 1 crit  → 0.75 → 1.0
  *   IS XXL:  6 → 3 crits → 0.25 → 0.5
  */
-export const SUPERHEAVY_ENGINE_BV_MULTIPLIERS: Record<EngineType, number> = {
+const SUPERHEAVY_ENGINE_BV_MULTIPLIERS: Record<EngineType, number> = {
   [EngineType.STANDARD]: 1.0,
   [EngineType.XL_IS]: 0.75, // 2 side torso crits (reduced from 3)
   [EngineType.XL_CLAN]: 1.0, // 1 side torso crit (reduced from 2)
@@ -132,7 +124,7 @@ export const SUPERHEAVY_ENGINE_BV_MULTIPLIERS: Record<EngineType, number> = {
  * Per MegaMek BVCalculator.java:1265-1274
  * Baseline (4/5): 1.0
  */
-export const PILOT_SKILL_MULTIPLIERS: number[][] = [
+const PILOT_SKILL_MULTIPLIERS: number[][] = [
   [2.42, 2.31, 2.21, 2.1, 1.93, 1.75, 1.68, 1.59, 1.5], // gunnery 0
   [2.21, 2.11, 2.02, 1.92, 1.76, 1.6, 1.54, 1.46, 1.38], // gunnery 1
   [1.93, 1.85, 1.76, 1.68, 1.54, 1.4, 1.35, 1.28, 1.21], // gunnery 2
@@ -229,50 +221,6 @@ export function getPilotSkillModifier(
   const p = Math.max(0, Math.min(8, Math.floor(piloting)));
 
   return PILOT_SKILL_MULTIPLIERS[g][p];
-}
-
-/**
- * Defensive BV components
- */
-export interface DefensiveBVComponents {
-  readonly armorBV: number;
-  readonly structureBV: number;
-  readonly defensiveModifier: number;
-  readonly totalDefensiveBV: number;
-}
-
-/**
- * Offensive BV components
- */
-export interface OffensiveBVComponents {
-  readonly weaponsBV: number;
-  readonly ammoBV: number;
-  readonly heatAdjustment: number;
-  readonly speedFactor: number;
-  readonly totalOffensiveBV: number;
-}
-
-/**
- * BV modifiers
- */
-export interface BVModifiers {
-  readonly pilotSkillModifier: number;
-  readonly c3Modifier: number;
-  readonly targetingComputerModifier: number;
-  readonly otherModifiers: number;
-  readonly totalModifier: number;
-}
-
-/**
- * Complete BV breakdown
- */
-export interface BVCalculation {
-  readonly version: BVVersion;
-  readonly defensive: DefensiveBVComponents;
-  readonly offensive: OffensiveBVComponents;
-  readonly modifiers: BVModifiers;
-  readonly baseBV: number;
-  readonly finalBV: number;
 }
 
 /**

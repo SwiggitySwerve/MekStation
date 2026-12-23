@@ -31,7 +31,7 @@ export const ROOM_CODE_GUEST_GRANT_SCOPES = canonicalizeGrantScopes([
  * clock, is the off switch until the share UI can set a real TTL.
  * The string is a literal so this module never constructs a Date.
  */
-export const ROOM_CODE_GUEST_GRANT_EXPIRES_AT = '9999-12-31T00:00:00.000Z';
+const ROOM_CODE_GUEST_GRANT_EXPIRES_AT = '9999-12-31T00:00:00.000Z';
 
 export interface IResolveOrIssueRoomCodeGuestGrantInput {
   readonly grantStore: ICampaignGrantStore;

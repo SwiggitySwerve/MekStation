@@ -781,10 +781,3 @@ export interface IMatchStore
 // =============================================================================
 // Factory type (so production stores can swap in transparently)
 // =============================================================================
-
-/**
- * Factory shape for swapping store implementations. Wave 1 wires
- * `InMemoryMatchStore` via `createInMemoryMatchStore`; production picks
- * its own factory and the call sites only depend on `IMatchStore`.
- */
-export type MatchStoreFactory = () => IMatchStore;

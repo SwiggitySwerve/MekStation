@@ -24,7 +24,7 @@ import { IInjury } from '@/types/campaign/Person';
 
 export type RandomFn = () => number;
 
-export function roll2d6(random: RandomFn): number {
+function roll2d6(random: RandomFn): number {
   const die1 = Math.floor(random() * 6) + 1;
   const die2 = Math.floor(random() * 6) + 1;
   return die1 + die2;

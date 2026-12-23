@@ -146,5 +146,3 @@ export function QuickSimResultSummary({
     </div>
   );
 }
-
-export default QuickSimResultSummary;

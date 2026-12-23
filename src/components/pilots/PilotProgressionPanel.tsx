@@ -360,5 +360,3 @@ export function PilotProgressionPanel({
     </div>
   );
 }
-
-export default PilotProgressionPanel;

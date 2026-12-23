@@ -48,13 +48,6 @@ export class DeliveryEpochError extends Error {
   }
 }
 
-/** True only for DeliveryEpochError instances, not structural copies. */
-export function isDeliveryEpochError(
-  candidate: unknown,
-): candidate is DeliveryEpochError {
-  return candidate instanceof DeliveryEpochError;
-}
-
 export const DELIVERY_EPOCH_MESSAGES = {
   notAViewer: 'Delivery epoch requires an authorized viewer',
   invalidRequest: 'Delivery epoch request is invalid',

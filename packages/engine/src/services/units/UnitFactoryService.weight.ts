@@ -26,7 +26,6 @@ import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipme
 import type {
   IEngineConfiguration,
   IGyroConfiguration,
-  IHeatSinkConfiguration,
 } from '@/types/unit/BattleMechInterfaces';
 import type {
   ISerializedArmor,
@@ -41,19 +40,13 @@ import {
 } from '@/types/construction/ArmorAllocation';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
-import { getEditorMechWeight } from '@/utils/construction/editorMechWeight';
 import { validateEngineRating } from '@/utils/construction/engineCalculations';
-import { getEquipmentPayloadWeight } from '@/utils/equipment/equipmentWeightAccounting';
 import { isValidWeight } from '@/utils/physical/weightUtils';
 import { filterUnignoredFailedEquipment } from '@/utils/validation/failedEquipmentPolicy';
 
 import type { IRawSerializedUnit } from './unitLoaderService/types';
 
-import {
-  computeUninitializedCriticalSlotWeight,
-  resolveEquipmentWeightsOrFail,
-} from './UnitFactoryService.weightCatalog';
-import { calculateArmorTonnage } from './unitLoaderService/armorCalculations';
+import { resolveEquipmentWeightsOrFail } from './UnitFactoryService.weightCatalog';
 import {
   mapMechLocation,
   REAR_ARMOR_FIELD_BY_LOCATION,
@@ -265,95 +258,4 @@ export function prepareSerializedMechFacts(
     mapped,
     resolvedEquipment,
   };
-}
-
-/**
- * Compute exact unrounded BattleMech total weight in tons from serialized data
- * and parsed component configurations, preserving raw ingredient precision for
- * downstream `assessUnitWeight` 0.01 t classification.
- *
- * Returns `Number.NaN` whenever any required mass fact is missing, unknown, or
- * non-finite so callers fail closed without forging zero.
- */
-export function computeSerializedUnitWeight(
-  data: ISerializedUnit,
-  engine: IEngineConfiguration,
-  gyro: IGyroConfiguration,
-  heatSinks: IHeatSinkConfiguration,
-  armorType: ArmorTypeEnum,
-): number {
-  const prepared = prepareSerializedMechFacts(
-    data,
-    engine,
-    gyro,
-    heatSinks.total,
-    armorType,
-  );
-  if (!prepared) {
-    return Number.NaN;
-  }
-  const { movementConfig, normalized, mapped, resolvedEquipment } = prepared;
-
-  const armorTonnage = calculateArmorTonnage(
-    normalized.armorAllocation,
-    armorType,
-    normalized.configuration,
-    data.armor,
-    data.criticalSlots,
-  );
-  if (!isValidWeight(armorTonnage)) {
-    return Number.NaN;
-  }
-
-  const sourceOnlySlots = normalized.bvContext
-    ? mapped.sourceOnlyCriticalSlots
-    : [];
-
-  const uninitializedCritWeight = computeUninitializedCriticalSlotWeight(
-    sourceOnlySlots,
-    data.tonnage,
-  );
-  if (!isValidWeight(uninitializedCritWeight)) {
-    return Number.NaN;
-  }
-
-  const { weights } = getEditorMechWeight(
-    data.tonnage,
-    {
-      engineType: engine.type,
-      engineRating: engine.rating,
-      gyroType: gyro.type,
-      cockpitType: normalized.cockpitType,
-      internalStructureType: normalized.internalStructureType,
-      frankenStructure: normalized.frankenStructure,
-      heatSinkType: heatSinks.type,
-      heatSinkCount: heatSinks.total,
-      jumpMP: movementConfig.jumpMP,
-      jumpJetType: movementConfig.jumpJetType,
-      lamType: normalized.lamType,
-      techBase: normalized.techBase,
-      equipment: resolvedEquipment,
-      bvContext: normalized.bvContext
-        ? {
-            ...normalized.bvContext,
-            equipment: resolvedEquipment,
-            ...(sourceOnlySlots.length > 0 ? { sourceOnlySlots } : {}),
-          }
-        : undefined,
-    },
-    armorTonnage,
-    normalized.configuration,
-  );
-
-  // Honor explicit gyro.weight if a direct calculateTotalWeight caller
-  // supplied a custom override different from the derived gyro weight.
-  const gyroDelta = gyro.weight - weights.gyroWeight;
-  const equipmentWeight = getEquipmentPayloadWeight(resolvedEquipment);
-  const rawTotalWeight =
-    weights.totalStructuralWeight +
-    gyroDelta +
-    equipmentWeight +
-    uninitializedCritWeight;
-
-  return Number.isFinite(rawTotalWeight) ? rawTotalWeight : Number.NaN;
 }

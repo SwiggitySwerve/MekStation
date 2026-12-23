@@ -60,36 +60,3 @@ export function CommandTooltip({
     </div>
   );
 }
-
-/**
- * Inline detail-pane variant of the tooltip — used by the right-tray
- * inspector to show the focused command's full reason without
- * requiring hover. Identical content, different layout container.
- */
-export function CommandDetailPane({
-  command,
-  availability,
-}: CommandTooltipProps): React.ReactElement {
-  const tooltip = buildCommandTooltip(command, availability);
-  return (
-    <div
-      data-testid={`command-detail-${command.id}`}
-      className="border-border-theme bg-surface-raised rounded border p-3"
-    >
-      <div className="text-text-theme-primary font-medium">{tooltip.label}</div>
-      {tooltip.hotkey && (
-        <div className="text-text-theme-secondary mt-1 text-sm">
-          Hotkey: <kbd className="font-mono">{tooltip.hotkey}</kbd>
-        </div>
-      )}
-      {tooltip.disabledReason && (
-        <div
-          className="text-warning mt-2 text-sm"
-          data-testid={`command-detail-reason-${command.id}`}
-        >
-          {tooltip.disabledReason}
-        </div>
-      )}
-    </div>
-  );
-}

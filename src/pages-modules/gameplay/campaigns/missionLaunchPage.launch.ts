@@ -58,11 +58,7 @@ export {
   defaultParticipationChoice,
   coopLaunchReadiness,
 } from '@/lib/campaign/coop/coopMissionLaunchAttempt';
-export type {
-  CoopCampaign,
-  ICoopIdentity,
-  ICoopLaunchReadiness,
-} from '@/lib/campaign/coop/coopMissionLaunchAttempt';
+export type { CoopCampaign } from '@/lib/campaign/coop/coopMissionLaunchAttempt';
 export interface ILaunchMissionInput {
   readonly campaign: ICampaign | null;
   readonly campaignKey: string | null;

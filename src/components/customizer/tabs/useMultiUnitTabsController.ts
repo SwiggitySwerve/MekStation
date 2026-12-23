@@ -42,8 +42,6 @@ import {
   type HistoryDialogState,
 } from './useSavedHistoryDialog';
 
-export type { CloseDialogState, SaveDialogState, HistoryDialogState };
-
 export interface ExportSession {
   readonly tabId: string;
   readonly data: IExportableUnit;

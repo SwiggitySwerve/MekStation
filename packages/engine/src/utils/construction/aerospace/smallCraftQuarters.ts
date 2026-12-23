@@ -17,15 +17,13 @@
  * Maximum Small Craft tonnage exempt from standard crew/quarters requirements
  * (`TestSmallCraft.java:69`).
  */
-export const SMALL_CRAFT_MINIMUM_CREW_AND_QUARTERS_THRESHOLD_TONS = 25;
+const SMALL_CRAFT_MINIMUM_CREW_AND_QUARTERS_THRESHOLD_TONS = 25;
 
 /**
  * True when a Small Craft exceeds the emergency-scale threshold and requires
  * standard crew and quarters allocation (`TestSmallCraft.java:340-342`).
  */
-export function smallCraftRequiresMinimumCrewAndQuarters(
-  tonnage: number,
-): boolean {
+function smallCraftRequiresMinimumCrewAndQuarters(tonnage: number): boolean {
   return (
     Number.isFinite(tonnage) &&
     tonnage > SMALL_CRAFT_MINIMUM_CREW_AND_QUARTERS_THRESHOLD_TONS

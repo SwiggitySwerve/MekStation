@@ -53,16 +53,6 @@ import {
   TokenUnitType,
 } from '@/types/gameplay';
 
-// Mock haptics so ArmorPip / token-internal hooks don't crash in jsdom.
-jest.mock('@/hooks/useHaptics', () => ({
-  useHaptics: () => ({
-    vibrate: jest.fn(),
-    vibrateCustom: jest.fn(),
-    cancel: jest.fn(),
-    isSupported: false,
-  }),
-}));
-
 // Helper: wrap an SVG-fragment component in an <svg> root so jsdom
 // renders it. Tests that target SVG `<g>` children need this.
 function svgRender(node: React.ReactElement): ReturnType<typeof render> {

@@ -41,7 +41,7 @@ export interface ICampaignAccessEntry {
   readonly instanceId: string | null;
 }
 
-export class AccessIssues {
+class AccessIssues {
   private readonly byKey = new Map<string, IAccessIssue>();
 
   /** Records an issue against one row, addressed by a hash of its key. */

@@ -265,5 +265,3 @@ export function ReplayTimeline({
     </div>
   );
 }
-
-export default ReplayTimeline;

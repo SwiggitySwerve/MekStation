@@ -8,9 +8,3 @@ export {
   getEventStore,
   resetEventStore,
 } from './EventStoreService';
-
-export {
-  ChunkManagerService,
-  getChunkManager,
-  resetChunkManager,
-} from './ChunkManagerService';

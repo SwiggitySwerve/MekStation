@@ -37,7 +37,7 @@ function pressIntentId(prefix: string, offerId: string): string {
 }
 
 /** The intent a host's Hire of `offerId` sends: the offer id, nothing else. */
-export function hireOfferIntent(
+function hireOfferIntent(
   campaign: Pick<ICampaign, 'id'>,
   offerId: string,
 ): Extract<ICampaignIntent, { kind: 'HireOffer' }> {
@@ -55,7 +55,7 @@ export function hireOfferIntent(
  * authority uses only `contractId` and takes the name and employer from the
  * market it holds (K14b PR3), never from this payload.
  */
-export function acceptContractIntent(
+function acceptContractIntent(
   campaign: Pick<ICampaign, 'id'>,
   offer: Pick<IContract, 'id' | 'name' | 'employerId'>,
 ): Extract<ICampaignIntent, { kind: 'AcceptContract' }> {

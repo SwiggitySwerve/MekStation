@@ -221,5 +221,3 @@ export function accumulatorToToken(acc: UnitAccumulator): IUnitToken {
     }
   }
 }
-
-export { applyComponentDestroyedToPips } from './useHexMapStateFromEvents.pips';

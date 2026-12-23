@@ -250,13 +250,3 @@ export function isParticipantStoreReady<T extends object>(store: T): boolean {
   }
   return candidate.isCapabilityDbAvailable();
 }
-
-export function hasDeliveryCursorStore<T extends object>(
-  store: T,
-): store is T & IParticipantDeliveryCursorPort {
-  const candidate = store as Partial<IParticipantDeliveryCursorPort>;
-  return (
-    typeof candidate.readParticipantDeliveryCursor === 'function' &&
-    typeof candidate.recordParticipantAcknowledgement === 'function'
-  );
-}

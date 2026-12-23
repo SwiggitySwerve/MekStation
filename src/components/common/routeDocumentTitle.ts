@@ -4,7 +4,7 @@
  * keep their more specific title; this table only fills the gap.
  */
 
-export const APP_DOCUMENT_TITLE = 'MekStation';
+const APP_DOCUMENT_TITLE = 'MekStation';
 
 /** Route pattern (as in `router.pathname`) to its Title Case label. */
 const ROUTE_TITLE_LABELS: Readonly<Record<string, string>> = {
@@ -55,7 +55,7 @@ const ROUTE_TITLE_LABELS: Readonly<Record<string, string>> = {
   '/gameplay/matches/[id]': 'Match',
 };
 
-export function formatDocumentTitle(label: string): string {
+function formatDocumentTitle(label: string): string {
   return `${label} | ${APP_DOCUMENT_TITLE}`;
 }
 

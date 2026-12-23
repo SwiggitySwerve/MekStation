@@ -11,19 +11,9 @@
  */
 
 /** Public compatibility facade; implementations are split by responsibility. */
+export { resolveLargeAerospaceMountBV } from './dropShipMountBV';
+
 export {
-  resolveDropShipMountBV,
-  resolveLargeAerospaceMountBV,
-} from './dropShipMountBV';
-export type { IDropShipMountBV } from './dropShipMountBV';
-export { calculateLargeAerospaceFirePool } from './largeAerospaceFirePool';
-export type {
-  ILargeAerospaceArcBV,
-  ILargeAerospaceFirePool,
-  ILargeAerospaceFirePoolInput,
-} from './largeAerospaceFirePool';
-export {
-  getMainArcsForSubType,
   normalizeArcLocation,
   calculateAerospaceArcContributions,
 } from './aerospaceBVArcs';
@@ -34,7 +24,6 @@ export {
   getAerospaceSubTypeMultiplier,
   calculateAerospaceBV,
   getAerospacePilotMultiplier,
-  sumAerospaceWeaponBV,
 } from './aerospaceBVCalculator';
 export type { AerospaceBVDispatchInput } from './aerospaceBVUnitAdapter';
 export {

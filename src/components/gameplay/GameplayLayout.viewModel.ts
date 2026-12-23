@@ -20,10 +20,7 @@ import {
 
 export { buildEventWeaponLookup } from '@/lib/gameplay/battleWeaponNames';
 
-export {
-  buildUnitInfoLookup,
-  isUnitHiddenFromViewer,
-} from '@/utils/gameplay/viewerVisibility';
+export { buildUnitInfoLookup } from '@/utils/gameplay/viewerVisibility';
 
 const DEFAULT_FOG_SENSOR_RANGE = 10;
 

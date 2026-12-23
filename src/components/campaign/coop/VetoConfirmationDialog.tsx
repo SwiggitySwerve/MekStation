@@ -117,5 +117,3 @@ export function VetoConfirmationDialog({
     </div>
   );
 }
-
-export default VetoConfirmationDialog;

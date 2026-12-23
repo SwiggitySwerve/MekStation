@@ -92,14 +92,6 @@ export function consultCampaignArtifactUse(
   });
 }
 
-/** Bind stores+stream so a door can consult without knowing activation. */
-export function bindCampaignArtifactUseConsult(
-  stores: ICampaignArtifactUseStores,
-  stream: IEventHistoryStreamRef,
-): CampaignArtifactUseConsult {
-  return (artifact) => consultCampaignArtifactUse(stores, stream, artifact);
-}
-
 /**
  * Launch and materialize share one draft list. A scenario id and its
  * `enc-<scenario>` twin both have to be checked; consulting after the

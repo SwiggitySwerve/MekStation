@@ -78,7 +78,7 @@ export function requiredLifecycleReaderVersion(
 }
 
 /** Whether a required rules level is above what this build's processors implement. */
-export function exceedsReaderLevel(required: number): boolean {
+function exceedsReaderLevel(required: number): boolean {
   return required > LIFECYCLE_RULES_READER_MAX;
 }
 

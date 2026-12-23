@@ -33,13 +33,12 @@ export interface ICampaignActivityFeedNotice {
   readonly keepsEntries?: true;
 }
 
-export const SHARED_ACTIVITY_LOG_LOADING_MESSAGE =
-  'Loading the shared campaign log.';
+const SHARED_ACTIVITY_LOG_LOADING_MESSAGE = 'Loading the shared campaign log.';
 
 export const SHARED_ACTIVITY_LOG_EMPTY_MESSAGE =
   'The shared log has nothing yet.';
 
-export const SHARED_ACTIVITY_LOG_ERROR_FALLBACK =
+const SHARED_ACTIVITY_LOG_ERROR_FALLBACK =
   'The shared campaign log could not be loaded.';
 
 /** Authoritative journal row → the four fields the surfaces render. */
@@ -55,7 +54,7 @@ export function toCampaignActivityDisplayRow(
 }
 
 /** Solo FIFO row → the same four fields, dropping timestamp and payload. */
-export function toLocalActivityDisplayRow(
+function toLocalActivityDisplayRow(
   entry: IActivityLogEntry,
 ): ICampaignActivityDisplayRow {
   return {
@@ -76,7 +75,7 @@ export function toCampaignActivityDisplayRows(
   return entries.map(toCampaignActivityDisplayRow);
 }
 
-export function toLocalActivityDisplayRows(
+function toLocalActivityDisplayRows(
   entries: readonly IActivityLogEntry[],
 ): readonly ICampaignActivityDisplayRow[] {
   return entries.map(toLocalActivityDisplayRow);

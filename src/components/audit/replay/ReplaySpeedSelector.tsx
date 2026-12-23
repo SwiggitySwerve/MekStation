@@ -238,5 +238,3 @@ export function ReplaySpeedSelector({
     </div>
   );
 }
-
-export default ReplaySpeedSelector;

@@ -8,8 +8,6 @@
  * reverse dependency (these functions import from categoryRegistry).
  */
 import { convertWeapon } from '@/services/equipment/EquipmentConverters';
-import { RulesLevel } from '@/types/enums/RulesLevel';
-import { TechBase } from '@/types/enums/TechBase';
 import { ALL_AMMUNITION, IAmmunition } from '@/types/equipment/AmmunitionTypes';
 import {
   ARTILLERY_WEAPONS,
@@ -32,7 +30,6 @@ import {
 } from '@/types/equipment/PhysicalWeaponTypes';
 import { IWeapon } from '@/types/equipment/weapons';
 import { ALL_STANDARD_WEAPONS } from '@/utils/equipment/weapons/utilities';
-import { isAvailableInYear } from '@/utils/temporal/availabilityUtils';
 
 import ballisticOther from '../../../../../public/data/equipment/official/weapons/ballistic-other.json';
 import registryWeapons from '../../../../../public/data/equipment/official/weapons/java-registry.json';
@@ -75,125 +72,8 @@ export function getAllMiscEquipment(): readonly IMiscEquipment[] {
   return ALL_MISC_EQUIPMENT;
 }
 
-export function getAllPhysicalWeapons(): readonly IPhysicalWeapon[] {
+function getAllPhysicalWeapons(): readonly IPhysicalWeapon[] {
   return PHYSICAL_WEAPON_DEFINITIONS;
-}
-
-/**
- * Get ALL equipment as unified items (for conversion/lookup purposes)
- * Includes Jump Jets and Heat Sinks that are excluded from browsing.
- */
-export function getAllEquipmentItemsForLookup(): IEquipmentItem[] {
-  const items: IEquipmentItem[] = [];
-
-  // Weapons - use centralized category registry
-  for (const weapon of getAllWeapons()) {
-    const category = weaponCategoryToEquipmentCategory(weapon.category);
-
-    const additionalCategories = AMS_WEAPON_IDS.includes(weapon.id)
-      ? [EquipmentCategory.MISC_EQUIPMENT]
-      : undefined;
-
-    items.push({
-      id: weapon.id,
-      name: weapon.name,
-      ammoPerTon: weapon.ammoPerTon,
-      flags: weapon.flags,
-      special: weapon.special,
-      category,
-      additionalCategories,
-      techBase: weapon.techBase,
-      rulesLevel: weapon.rulesLevel,
-      weight: weapon.weight,
-      heat: weapon.heat,
-      criticalSlots: weapon.criticalSlots,
-      costCBills: weapon.costCBills,
-      battleValue: weapon.battleValue,
-      introductionYear: weapon.introductionYear,
-      extinctionYear: weapon.extinctionYear,
-      reintroductionYear: weapon.reintroductionYear,
-    });
-  }
-
-  // Ammunition
-  for (const ammo of getAllAmmunition()) {
-    items.push({
-      id: ammo.id,
-      name: ammo.name,
-      category: EquipmentCategory.AMMUNITION,
-      techBase: ammo.techBase,
-      rulesLevel: ammo.rulesLevel,
-      weight: ammo.weight,
-      criticalSlots: ammo.criticalSlots,
-      costCBills: ammo.costPerTon,
-      compatibleWeaponIds: ammo.compatibleWeaponIds,
-      battleValue: ammo.battleValue,
-      introductionYear: ammo.introductionYear,
-      extinctionYear: ammo.extinctionYear,
-      reintroductionYear: ammo.reintroductionYear,
-    });
-  }
-
-  // Electronics (including targeting computers with variable properties)
-  for (const electronics of getAllElectronics()) {
-    items.push({
-      id: electronics.id,
-      name: electronics.name,
-      category: EquipmentCategory.ELECTRONICS,
-      techBase: electronics.techBase,
-      rulesLevel: electronics.rulesLevel,
-      weight: electronics.weight,
-      criticalSlots: electronics.criticalSlots,
-      costCBills: electronics.costCBills,
-      battleValue: electronics.battleValue,
-      introductionYear: electronics.introductionYear,
-      extinctionYear: electronics.extinctionYear,
-      reintroductionYear: electronics.reintroductionYear,
-      variableEquipmentId: electronics.variableEquipmentId,
-    });
-  }
-
-  // ALL Misc Equipment (including Jump Jets and Heat Sinks for lookup)
-  for (const misc of getAllMiscEquipment()) {
-    items.push({
-      id: misc.id,
-      name: misc.name,
-      category: EquipmentCategory.MISC_EQUIPMENT,
-      techBase: misc.techBase,
-      rulesLevel: misc.rulesLevel,
-      weight: misc.weight,
-      criticalSlots: misc.criticalSlots,
-      costCBills: misc.costCBills,
-      battleValue: misc.battleValue,
-      introductionYear: misc.introductionYear,
-      extinctionYear: misc.extinctionYear,
-      reintroductionYear: misc.reintroductionYear,
-      variableEquipmentId: misc.variableEquipmentId,
-    });
-  }
-
-  // Physical Weapons (melee weapons - for lookup/conversion)
-  for (const physicalWeapon of getAllPhysicalWeapons()) {
-    const id = physicalWeapon.type.toLowerCase().replace(/\s+/g, '-');
-
-    items.push({
-      id,
-      name: physicalWeapon.name,
-      category: EquipmentCategory.PHYSICAL_WEAPON,
-      techBase: physicalWeapon.techBase,
-      rulesLevel: physicalWeapon.rulesLevel,
-      weight: 0, // Variable: depends on mech tonnage
-      criticalSlots: 0, // Variable: depends on mech tonnage
-      costCBills: 0, // Variable
-      battleValue: 0, // Variable
-      introductionYear: physicalWeapon.introductionYear,
-      extinctionYear: physicalWeapon.extinctionYear,
-      reintroductionYear: physicalWeapon.reintroductionYear,
-      variableEquipmentId: id, // Physical weapons use their ID as the formula ID
-    });
-  }
-
-  return items;
 }
 
 /**
@@ -323,26 +203,4 @@ export function getAllEquipmentItems(): IEquipmentItem[] {
 
 export function getEquipmentById(id: string): IEquipmentItem | undefined {
   return getAllEquipmentItems().find((e) => e.id === id);
-}
-
-export function filterEquipmentByTechBase(
-  techBase: TechBase,
-): IEquipmentItem[] {
-  return getAllEquipmentItems().filter((e) => e.techBase === techBase);
-}
-
-export function filterEquipmentByRulesLevel(
-  rulesLevel: RulesLevel,
-): IEquipmentItem[] {
-  return getAllEquipmentItems().filter((e) => e.rulesLevel === rulesLevel);
-}
-
-export function filterEquipmentByYear(year: number): IEquipmentItem[] {
-  return getAllEquipmentItems().filter((e) => isAvailableInYear(e, year));
-}
-
-export function filterEquipmentByCategory(
-  category: EquipmentCategory,
-): IEquipmentItem[] {
-  return getAllEquipmentItems().filter((e) => e.category === category);
 }

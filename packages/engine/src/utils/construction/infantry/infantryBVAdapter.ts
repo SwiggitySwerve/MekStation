@@ -308,7 +308,7 @@ export function calculateInfantryBVFromUnit(
             crew: gun.crew,
             ammoRounds: 1,
           }))
-        : (unit.fieldGuns as unknown as readonly IInfantryFieldGun[]);
+        : (unit.fieldGuns as readonly IInfantryFieldGun[]);
 
   const state: InfantryStateLike = {
     bvArmorFlags: unit.bvArmorFlags,

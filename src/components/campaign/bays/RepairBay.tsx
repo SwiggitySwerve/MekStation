@@ -74,7 +74,7 @@ interface RepairTicketRowProps {
  * shows as queued rather than parts-needed, without changing what is saved.
  * The up/down controls are the only mutation (priority reorder, design D3).
  */
-export function RepairTicketRow({
+function RepairTicketRow({
   ticket,
   inStores,
   isFirst,
@@ -190,7 +190,7 @@ interface RepairUnitGroupProps {
  * One unit's repair-ticket group. Reorder swaps adjacent tickets and
  * hands the full new order up to the page, which persists it.
  */
-export function RepairUnitGroup({
+function RepairUnitGroup({
   unitId,
   unitName,
   tickets,
@@ -298,5 +298,3 @@ export function RepairBay({
     </div>
   );
 }
-
-export default RepairBay;

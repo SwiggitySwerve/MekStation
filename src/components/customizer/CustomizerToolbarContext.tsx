@@ -1,5 +1,4 @@
-import React, { createContext, useContext } from 'react';
-import { createPortal } from 'react-dom';
+import React, { createContext } from 'react';
 
 interface CustomizerToolbarLayout {
   target: HTMLElement | null;
@@ -8,13 +7,3 @@ interface CustomizerToolbarLayout {
 
 export const CustomizerToolbarContext =
   createContext<CustomizerToolbarLayout | null>(null);
-
-export function CustomizerTools({
-  children,
-}: {
-  children: React.ReactNode;
-}): React.ReactElement | null {
-  const layout = useContext(CustomizerToolbarContext);
-  if (!layout) return <>{children}</>;
-  return layout.target ? createPortal(children, layout.target) : null;
-}

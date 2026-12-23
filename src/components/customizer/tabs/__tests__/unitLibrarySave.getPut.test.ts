@@ -9,7 +9,6 @@ import { join } from 'node:path';
 import type { IRawSerializedUnit } from '@/services/units/unitLoaderService/types';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
-import { getEquipmentNameMapper } from '@/services/equipment/EquipmentNameMapper';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { findEra } from '@/services/units/EnumParserRegistry';
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
@@ -253,7 +252,7 @@ describe('an unedited save keeps installed movement equipment', () => {
       })
       .sort();
 
-  const tsmId = () => getEquipmentNameMapper().mapName(TSM_TOKEN).equipmentId;
+  const tsmId = () => 'tsm';
 
   /** The editor's view of one Triple Strength Myomer system. */
   const tsm = (state: State) => ({

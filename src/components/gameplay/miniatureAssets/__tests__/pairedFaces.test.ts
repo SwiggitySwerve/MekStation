@@ -163,6 +163,8 @@ describe.each(LEVELS)('two equal launchers on a plain bay, %s', (level) => {
       srm6,
     ]);
     refused({ ...pods, podFace: undefined }, [srm6, srm6]);
+    // A tilted launcher stands on its own contact, which a pair has not.
+    refused({ ...pods, launcherGrade: 0.2 }, [srm6, srm6]);
   });
 
   it('draws a reviewed layout where the bay has one for the pair', () => {

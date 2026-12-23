@@ -8,8 +8,8 @@ import { isDamageAppliedEvent } from '@/components/gameplay/effects/damageEffect
 import { visibleUnitIds } from '@/components/gameplay/fogVisibility';
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 
-export const SCREEN_SHAKE_DAMAGE_THRESHOLD = 10;
-export const SCREEN_SHAKE_MAX_INTENSITY = 8;
+const SCREEN_SHAKE_DAMAGE_THRESHOLD = 10;
+const SCREEN_SHAKE_MAX_INTENSITY = 8;
 export const SCREEN_SHAKE_DURATION_MS = 300;
 
 const DAMAGE_TO_INTENSITY_SCALE =

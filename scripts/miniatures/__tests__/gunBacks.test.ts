@@ -224,6 +224,28 @@ describe.each(LEVELS)('the back of a gun at %s detail', (level) => {
     expect(backs(level, [around])).toEqual([]);
     expect(backs(level, [around, second])).toEqual([]);
     expect(backs(level, [insideOut(around)])).toEqual([]);
+    // The inner wall of a hollow print faces the other way, as on the Eyrie.
+    expect(backs(level, [around, insideOut(second)])).toEqual([]);
+  });
+
+  it('rests in armor which only its separate plates close', () => {
+    // Each plate alone surrounds less than half of what the corner sees. A
+    // hair apart, they are no single shell.
+    const plate = (from: number, count: number, off: number) => {
+      const box = armor([-20 - off, 20 + off], [-4 - off, 0.5 + off], [-5, 30]);
+      return {
+        ...box,
+        indices: box.indices.slice(6 * from, 6 * (from + count)),
+      };
+    };
+    const [sides, front, back, ends] = [
+      plate(0, 2, 0),
+      plate(2, 1, 0.001),
+      plate(3, 1, 0.002),
+      plate(4, 2, 0.003),
+    ];
+    expect(backs(level, [sides, front, back, ends])).toEqual([]);
+    expect(backs(level, [front])).toEqual(['port a']);
   });
 
   it('takes no armor of another motion group', () => {

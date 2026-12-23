@@ -18,7 +18,6 @@ import type { CampaignHouseRules } from '@/types/gameplay/HouseRules';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 
 import { buildScopedCampaignSnapshot } from '../buildScopedCampaignSnapshot';
-import { verifyScopedSnapshotEquivalenceAtEveryCut } from '../verifyScopedSnapshotEquivalence';
 import {
   appendCampaignEvent,
   closeCampaignDeliveryHarness,
@@ -29,6 +28,7 @@ import {
   openCampaignDeliveryHarness,
   PARTICIPANT_PLAYER,
 } from './grantProjectionHarness';
+import { verifyScopedSnapshotEquivalenceAtEveryCut } from './verifyScopedSnapshotEquivalence.test-helpers';
 
 const CAMPAIGN_ID = 'campaign-grant-cut-rules';
 const GM_ID = 'gm-player';

@@ -74,7 +74,7 @@ export interface IScenarioGeneratedPayload {
  * mapping is deterministic so re-running a day yields identical
  * conditions.
  */
-export function deriveVictoryConditions(
+function deriveVictoryConditions(
   scenarioType: string,
 ): readonly IVictoryCondition[] {
   return (
@@ -146,7 +146,7 @@ function deriveTerrain(conditions: IScenarioConditions): TerrainPreset {
  * The radius scales with the OpFor BV (bigger forces need more board);
  * the player always deploys south, opponent north. Deterministic.
  */
-export function deriveMapConfiguration(
+function deriveMapConfiguration(
   conditions: IScenarioConditions,
   opForBV: number,
 ): IMapConfiguration {
@@ -170,7 +170,7 @@ export function deriveMapConfiguration(
  * for this change; richer composition deferred). Pilot skill defaults
  * to Regular.
  */
-export function deriveOpForConfig(opForBV: number): IOpForConfig {
+function deriveOpForConfig(opForBV: number): IOpForConfig {
   return {
     targetBV: Math.max(0, Math.round(opForBV)),
     pilotSkillTemplate: PilotSkillTemplate.Regular,

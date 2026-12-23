@@ -31,7 +31,7 @@ import { logger } from '@/utils/logger';
  * campaign is left alone; the records then stay pending until a load
  * writes them again.
  */
-export function releasePendingQuarantineRecords(
+function releasePendingQuarantineRecords(
   campaignId: string,
   confirmed: readonly IUnappliedDeltaQuarantineRecord[],
 ): void {

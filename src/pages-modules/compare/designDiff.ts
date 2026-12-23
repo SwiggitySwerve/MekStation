@@ -158,7 +158,7 @@ export function toComparableDesign(
   const saved = projectEditorSave(recorded);
   const raw = saved ?? recorded;
   // The owner reads only `parsedData`; the record columns are not needed.
-  const fields = parseUnitFields({ parsedData: raw } as unknown as UnitData);
+  const fields = parseUnitFields({ parsedData: raw } as UnitData);
   const movement = asDict(raw.movement);
   const family = recordFamily(raw);
   const battleArmor = family === 'battlearmor' ? raw : undefined;

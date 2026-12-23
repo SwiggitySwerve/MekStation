@@ -301,7 +301,3 @@ const mtfParserServiceFactory: SingletonFactory<MTFParserService> =
 export function getMTFParserService(): MTFParserService {
   return mtfParserServiceFactory.get();
 }
-
-export function resetMTFParserService(): void {
-  mtfParserServiceFactory.reset();
-}

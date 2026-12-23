@@ -18,7 +18,7 @@ export interface ApiDataResponse {
   count?: number;
 }
 
-export function apiErrorMessage(error: unknown, fallback: string): string {
+function apiErrorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
 }
 
@@ -54,7 +54,7 @@ export function rejectUnexpectedMethod(
   return true;
 }
 
-export function rejectUnlessGet(
+function rejectUnlessGet(
   req: NextApiRequest,
   res: NextApiResponse,
   buildBody: () => JsonBody = () => ({ message: 'Method not allowed' }),
@@ -114,7 +114,7 @@ export function sendLoggedApiError(
   });
 }
 
-export function sendLoggedMessageApiError(
+function sendLoggedMessageApiError(
   res: NextApiResponse,
   label: string,
   error: unknown,

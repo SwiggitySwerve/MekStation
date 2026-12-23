@@ -318,8 +318,3 @@ export function getIndexedDBService(): IndexedDBService {
 export function resetIndexedDBService(): void {
   indexedDBServiceFactory.reset();
 }
-
-/** @internal Legacy alias */
-export function _resetIndexedDBService(): void {
-  indexedDBServiceFactory.reset();
-}

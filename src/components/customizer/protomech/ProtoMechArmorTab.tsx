@@ -48,5 +48,3 @@ export function ProtoMechArmorTab({
     </div>
   );
 }
-
-export default ProtoMechArmorTab;

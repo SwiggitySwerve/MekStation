@@ -21,7 +21,7 @@ function formatCoverModifier(combatInfo: ICombatRangeHex): string {
   return appliedModifier > 0 ? `+${appliedModifier}` : '+0';
 }
 
-export function combatProjectionHasCover(
+function combatProjectionHasCover(
   combatInfo: ICombatRangeHex | undefined,
 ): boolean {
   if (!combatInfo) return false;

@@ -177,5 +177,3 @@ export function PilotWoundFlash({
     </g>
   );
 }
-
-export default PilotWoundFlash;

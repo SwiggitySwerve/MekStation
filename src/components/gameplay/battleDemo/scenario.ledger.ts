@@ -42,8 +42,6 @@ import {
   type IDemoUnitState,
 } from './scenario.units';
 
-export type { IDemoLedger } from './scenario.script';
-
 const DURATION = {
   phase: 3500,
   move: 4000,

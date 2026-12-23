@@ -202,7 +202,7 @@ export function getHeatReadout(
 }
 
 /** Heat generated at full fire beyond dissipation; zero when in budget or unavailable. */
-export function getHeatExcess(
+function getHeatExcess(
   generated: number | undefined,
   dissipation: number,
 ): number {
@@ -210,7 +210,7 @@ export function getHeatExcess(
   return Math.max(0, generated - dissipation);
 }
 
-export function getHeatStatus(
+function getHeatStatus(
   generated: number | undefined,
   dissipation: number,
 ): StatStatus {
@@ -236,7 +236,7 @@ export function describeHeatSources(generation: IHeatGeneration): string {
 }
 
 /** What the generated and dissipated heat numbers include. */
-export function describeHeatBalance(
+function describeHeatBalance(
   generated: number,
   dissipation: number,
   generation?: IHeatGeneration,
@@ -246,7 +246,7 @@ export function describeHeatBalance(
 }
 
 /** Plain-language explanation of running hot, shared by tooltip and panel. */
-export function describeHeatExcess(excess: number): string {
+function describeHeatExcess(excess: number): string {
   return `${excess} over: legal; add heat sinks to run cool.`;
 }
 

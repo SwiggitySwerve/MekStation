@@ -38,8 +38,6 @@
  *   - Outcome bus passthrough (Wave 5 wires it).
  */
 
-export type { WebSocket as WsWebSocket } from 'ws';
-
 import type { IAdaptedUnit } from '@/engine/types';
 import type { CampaignSyncSession } from '@/lib/multiplayer/server/CampaignSyncSession';
 import type { IServerDiceRoller } from '@/lib/multiplayer/server/IServerDiceRoller';
@@ -216,15 +214,6 @@ export type { IMatchSocket } from './ServerMatchSocketTypes';
 // =============================================================================
 // Engine bootstrap input — Wave 1 keeps it minimal
 // =============================================================================
-
-/**
- * Everything `ServerMatchHost.create()` needs to spin up an
- * `InteractiveSession`. Wave 1 lets the caller pass a constructed
- * session OR a factory blob — tests typically pass the pre-built
- * session, the production REST `POST /matches` route would pass the
- * factory blob.
- */
-export type { IMatchHostBootstrap } from './ServerMatchHostBootstrap';
 
 // =============================================================================
 // Host

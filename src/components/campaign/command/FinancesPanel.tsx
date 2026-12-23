@@ -367,5 +367,3 @@ export function FinancesPanel({
     </div>
   );
 }
-
-export default FinancesPanel;

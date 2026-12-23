@@ -22,7 +22,7 @@ export const MATCH_STATUS_TRANSITIONS = {
 } as const satisfies Record<MatchStatus, readonly MatchStatus[]>;
 
 /** No production path creates a finished match; a lobby or a co-op mission. */
-export const MATCH_CREATE_STATUSES = [
+const MATCH_CREATE_STATUSES = [
   'lobby',
   'active',
 ] as const satisfies readonly MatchStatus[];

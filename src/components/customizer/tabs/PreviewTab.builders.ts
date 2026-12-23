@@ -25,7 +25,6 @@ import {
 import { joinPairedSlotTexts } from '@/utils/construction/superheavyAmmoPairs';
 
 import {
-  buildRecordSheetNameParts,
   buildRecordSheetUnitIdentity,
   type RecordSheetUnitIdentityInput,
 } from '../preview/recordSheetUnitIdentity';
@@ -52,15 +51,6 @@ type CriticalSlot = {
   isSystem?: boolean;
   equipmentId?: string;
 } | null;
-
-export function buildPreviewMechNameParts(state: PreviewUnitState): {
-  chassis: string;
-  model: string;
-} {
-  return buildRecordSheetNameParts(state);
-}
-
-export { buildEditableArmorAllocation };
 
 export function buildEditableMech(
   state: PreviewUnitState,

@@ -2,7 +2,6 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 
-import { ArmorDiagramProps } from '@/components/customizer/armor/ArmorDiagram';
 import { ArmorTab } from '@/components/customizer/tabs/ArmorTab';
 import { useUnitStore } from '@/stores/useUnitStore';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
@@ -47,27 +46,13 @@ jest.mock('@/hooks/useTechBaseSync', () => ({
   })),
 }));
 
-jest.mock('@/components/customizer/armor/ArmorDiagram', () => ({
-  ArmorDiagram: ({
-    onLocationClick,
-  }: Pick<ArmorDiagramProps, 'onLocationClick'>) => (
-    <div data-testid="armor-diagram">
-      <button
-        onClick={(): void => {
-          (onLocationClick as (location: string) => void)('Head');
-        }}
-      >
-        Head
-      </button>
-    </div>
-  ),
-}));
+type DiagramMockProps = {
+  onLocationClick: (location: MechLocation) => void;
+};
 
 // Mock the variant diagrams used by ArmorTab
 jest.mock('@/components/customizer/armor/variants', () => ({
-  CleanTechDiagram: ({
-    onLocationClick,
-  }: Pick<ArmorDiagramProps, 'onLocationClick'>) => (
+  CleanTechDiagram: ({ onLocationClick }: DiagramMockProps) => (
     <div data-testid="clean-tech-diagram">
       <button
         onClick={(): void => {
@@ -78,9 +63,7 @@ jest.mock('@/components/customizer/armor/variants', () => ({
       </button>
     </div>
   ),
-  NeonOperatorDiagram: ({
-    onLocationClick,
-  }: Pick<ArmorDiagramProps, 'onLocationClick'>) => (
+  NeonOperatorDiagram: ({ onLocationClick }: DiagramMockProps) => (
     <div data-testid="neon-operator-diagram">
       <button
         onClick={(): void => {
@@ -91,9 +74,7 @@ jest.mock('@/components/customizer/armor/variants', () => ({
       </button>
     </div>
   ),
-  TacticalHUDDiagram: ({
-    onLocationClick,
-  }: Pick<ArmorDiagramProps, 'onLocationClick'>) => (
+  TacticalHUDDiagram: ({ onLocationClick }: DiagramMockProps) => (
     <div data-testid="tactical-hud-diagram">
       <button
         onClick={(): void => {
@@ -104,9 +85,7 @@ jest.mock('@/components/customizer/armor/variants', () => ({
       </button>
     </div>
   ),
-  PremiumMaterialDiagram: ({
-    onLocationClick,
-  }: Pick<ArmorDiagramProps, 'onLocationClick'>) => (
+  PremiumMaterialDiagram: ({ onLocationClick }: DiagramMockProps) => (
     <div data-testid="premium-material-diagram">
       <button
         onClick={(): void => {
@@ -117,9 +96,7 @@ jest.mock('@/components/customizer/armor/variants', () => ({
       </button>
     </div>
   ),
-  MegaMekDiagram: ({
-    onLocationClick,
-  }: Pick<ArmorDiagramProps, 'onLocationClick'>) => (
+  MegaMekDiagram: ({ onLocationClick }: DiagramMockProps) => (
     <div data-testid="megamek-diagram">
       <button
         onClick={(): void => {

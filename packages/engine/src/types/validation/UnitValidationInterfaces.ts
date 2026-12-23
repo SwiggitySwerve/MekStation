@@ -46,18 +46,6 @@ export enum UnitValidationSeverity {
 }
 
 /**
- * Rule inheritance mode
- */
-export enum RuleInheritanceMode {
-  /** Rule applies as-is from parent level */
-  INHERIT = 'inherit',
-  /** Rule completely replaces parent rule with same ID */
-  OVERRIDE = 'override',
-  /** Rule runs after parent rule, can add/modify results */
-  EXTEND = 'extend',
-}
-
-/**
  * Base unit interface for validation
  * Represents the minimal fields all units must have for validation
  */

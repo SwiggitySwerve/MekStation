@@ -21,8 +21,6 @@ function isAbortError(err: unknown): boolean {
   return err instanceof Error && err.name === 'AbortError';
 }
 
-export const MAX_STOCK_COMPARE = MAX_COMPARE;
-
 export function StockCompareView(): React.ReactElement {
   const [catalog, setCatalog] = useState<
     readonly ComparisonUnit[] | 'loading' | 'error'

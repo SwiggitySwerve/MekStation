@@ -45,24 +45,7 @@ import {
 export { isNativeAdvancedAerospaceSource };
 export type {
   AdvancedAerospaceEquipmentTechResolver,
-  AdvancedAerospaceTechBase,
-  AdvancedAerospaceTechEvaluation,
-  AdvancedAerospaceTechFamily,
-  AdvancedAerospaceTechVerifier,
-  AdvancedAerospaceTechViolationKind,
-  AdvancedAerospaceTechViolationReason,
-  EquipmentTechFactResolution,
   IAdvancedAerospaceEquipmentTechFact,
-  IAdvancedAerospaceEquipmentTechQuery,
-  IAdvancedAerospaceTechCoverage,
-  IAdvancedAerospaceTechInvalidResult,
-  IAdvancedAerospaceTechNotApplicableResult,
-  IAdvancedAerospaceTechOptions,
-  IAdvancedAerospaceTechPartialResult,
-  IAdvancedAerospaceTechUnsupportedResult,
-  IAdvancedAerospaceTechValidResult,
-  IAdvancedAerospaceTechViolation,
-  IUnavailableEquipmentTechDiagnostic,
 } from './advancedTechnology.types';
 
 const EQUIPMENT_FACT_REMAINING_NEED =

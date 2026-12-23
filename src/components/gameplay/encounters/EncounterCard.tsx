@@ -142,5 +142,3 @@ export function EncounterCard({
     </Card>
   );
 }
-
-export default EncounterCard;

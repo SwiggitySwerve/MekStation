@@ -318,10 +318,3 @@ const permissionServiceFactory = createSingleton(() => new PermissionService());
 export function getPermissionService(): PermissionService {
   return permissionServiceFactory.get();
 }
-
-/**
- * Reset the singleton (for testing)
- */
-export function resetPermissionService(): void {
-  permissionServiceFactory.reset();
-}

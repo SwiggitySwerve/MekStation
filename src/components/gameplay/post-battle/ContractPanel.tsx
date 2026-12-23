@@ -132,5 +132,3 @@ export function ContractPanel({
     </Card>
   );
 }
-
-export default ContractPanel;

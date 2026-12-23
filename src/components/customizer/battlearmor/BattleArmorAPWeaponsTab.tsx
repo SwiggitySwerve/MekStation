@@ -47,5 +47,3 @@ export function BattleArmorAPWeaponsTab({
     </div>
   );
 }
-
-export default BattleArmorAPWeaponsTab;

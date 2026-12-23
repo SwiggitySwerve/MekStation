@@ -1,8 +1,6 @@
 import type { IUnitContract } from '@/types/contracts';
 import type { IVehicleAllowanceSourceContext } from '@/types/unit/VehicleInterfaces';
 
-export type { IVehicleAllowanceSourceContext } from '@/types/unit/VehicleInterfaces';
-
 type AllowanceTag = keyof Pick<
   IUnitContract,
   | 'baseChassisTurretWeight'

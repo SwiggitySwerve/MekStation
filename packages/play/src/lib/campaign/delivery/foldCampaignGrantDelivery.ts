@@ -56,7 +56,7 @@ export function foldCampaignGrantDeliveryItems(
  * on IScopedCampaignSnapshot, so a leak scan of the snapshot record
  * never sees a `sequence` key.
  */
-export function scopedSnapshotHydrationEvent(
+function scopedSnapshotHydrationEvent(
   snapshot: IScopedCampaignSnapshot,
 ): ICampaignEvent<'CampaignSnapshotPublished'> {
   return {

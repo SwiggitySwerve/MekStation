@@ -23,7 +23,7 @@ export const UNREADABLE_RULES =
 const UNREACHABLE =
   'Could not reach the campaign server. Refresh to try again.';
 
-export function battleRulesUrl(campaignId: string, sessionId: string): string {
+function battleRulesUrl(campaignId: string, sessionId: string): string {
   return `/api/campaigns/${encodeURIComponent(campaignId)}/battle-rules?sessionId=${encodeURIComponent(sessionId)}`;
 }
 

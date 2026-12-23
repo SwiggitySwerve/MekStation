@@ -8,10 +8,6 @@
 export { MobileLoadoutHeader } from './MobileLoadoutHeader';
 export type { MobileLoadoutStats } from './MobileLoadoutHeader';
 
-export { MobileEquipmentRow } from './MobileEquipmentRow';
-export type {
-  MobileEquipmentItem,
-  AvailableLocationOption,
-} from './MobileEquipmentRow';
+export type { MobileEquipmentItem } from './MobileEquipmentRow';
 
 export { MobileLoadoutList } from './MobileLoadoutList';

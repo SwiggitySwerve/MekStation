@@ -157,7 +157,7 @@ export function joinMockSyncRoom(
   return createMockSyncRoom({ roomCode, password });
 }
 
-export function destroyMockSyncRoom(): void {
+function destroyMockSyncRoom(): void {
   if (!mockRoom) return;
 
   // Announce leave
@@ -251,10 +251,6 @@ export function getMockActiveRoom(): ISyncRoom | null {
   };
 }
 
-export function hasMockActiveRoom(): boolean {
-  return mockRoom !== null;
-}
-
 export function getMockConnectionState(): ConnectionState {
   return connectionState;
 }
@@ -265,10 +261,6 @@ export function getMockConnectedPeerCount(): number {
 
 export function getMockLocalPeerId(): string {
   return localPeerId;
-}
-
-export function getMockYDoc(): Y.Doc | null {
-  return mockRoom?.doc ?? null;
 }
 
 export function getMockYMap<T>(name: string): Y.Map<T> | null {

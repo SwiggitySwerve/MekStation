@@ -12,43 +12,20 @@ export {
   restoreFiles,
   verifyBackup,
 } from './fileCutoverBackup';
-export type {
-  BackupResult,
-  IBackupFilesInput,
-  IRestoreFilesInput,
-  RestoreResult,
-} from './fileCutoverBackup';
-export {
-  inventoryFiles,
-  reconcileInventories,
-  requestsFor,
-} from './fileCutoverInventory';
+
+export { inventoryFiles, reconcileInventories } from './fileCutoverInventory';
 export {
   FileCutoverFailureCode,
   FileRecordKind,
 } from '@/services/persistence/cutover/files/fileCutoverTypes';
 export type {
-  FileCutoverResult,
-  FileShapeSummary,
-  IFileBackupReceipt,
-  IFileCopyOutcome,
   IFileCutoverFailure,
   IFileInventory,
-  IFileReconciliation,
-  IFileRecord,
   IFileRecordRequest,
 } from '@/services/persistence/cutover/files/fileCutoverTypes';
-export { FILE_HISTORY_LIMITS, analyzeFileHistory } from './fileHistoryAnalysis';
+export { analyzeFileHistory } from './fileHistoryAnalysis';
 export { FileHistoryStatus } from '@/services/persistence/cutover/files/fileHistoryTypes';
 export type {
-  FileHistoryInput,
   FileHistoryRecord,
-  HistoryOutcome,
-  IFileHistoryIssue,
   IFileHistoryReport,
-  IReplayIndexHistory,
-  IReplayLogHistory,
-  IReplayStreamIdentity,
-  ISnapshotHistory,
-  IVaultExportHistory,
 } from '@/services/persistence/cutover/files/fileHistoryTypes';

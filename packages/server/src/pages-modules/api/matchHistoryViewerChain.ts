@@ -180,7 +180,7 @@ export function createViewerHistoryService(): ViewerHistoryService {
  * handle and one branch store. Match seats never stamp role `gm`, so
  * the host principal is the GM audience for this HTTP surface.
  */
-export function createViewerHistoryLineageStores(): IViewerHistoryLineageStores {
+function createViewerHistoryLineageStores(): IViewerHistoryLineageStores {
   const db = getSQLiteService().getDatabase();
   const branches = new SQLiteEventHistoryBranchStore(db);
   return {

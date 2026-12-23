@@ -8,11 +8,7 @@ import type {
   INoticeKindRule,
 } from './criticalSlotNoticeTypes';
 import type { CriticalEntryKind } from './criticalSlotRecognitionTypes';
-export type {
-  ICriticalSlotNoticeIdentity,
-  ICriticalSlotEntryClassification,
-  ICriticalSlotNoticeEffect,
-} from './criticalSlotNoticeTypes';
+export type { ICriticalSlotNoticeEffect } from './criticalSlotNoticeTypes';
 
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 

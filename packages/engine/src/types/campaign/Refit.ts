@@ -41,16 +41,6 @@ export enum RefitClass {
 }
 
 /**
- * Ordered list of refit classes, cheapest first. Used by `classifyRefit`
- * to express "the least-disruptive covering class".
- */
-export const REFIT_CLASS_ORDER: readonly RefitClass[] = [
-  RefitClass.EquipmentSwap,
-  RefitClass.VariantUpgrade,
-  RefitClass.ChassisConversion,
-];
-
-/**
  * Lifecycle status of a refit order.
  *
  * - `proposed` — created, not yet validated against construction rules

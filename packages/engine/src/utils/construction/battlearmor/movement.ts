@@ -104,7 +104,7 @@ export interface MovementValidationResult {
  * - VTOL requires Light or Medium class (VAL-BA-MOVE-TYPE)
  * - JUMP with mp > 0 is forbidden for Assault (VAL-BA-MP via maxJumpMP = 0)
  */
-export function validateMovementType(
+function validateMovementType(
   movementType: BAMovementType,
   weightClass: BAWeightClass,
 ): MovementValidationResult {

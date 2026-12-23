@@ -5,10 +5,10 @@ import React, { useEffect, useState } from 'react';
  * (HexMapDisplay.controls) and any host control marked
  * `data-minimap-avoid` (the compact rails and phase band).
  */
-export const MINIMAP_AVOID_SELECTOR =
+const MINIMAP_AVOID_SELECTOR =
   '[data-testid="zoom-controls"], [data-minimap-avoid]';
 /** Clear px kept between the minimap and a control it avoids. */
-export const MINIMAP_AVOID_GAP = 8;
+const MINIMAP_AVOID_GAP = 8;
 
 export interface IHostSize {
   readonly width: number;

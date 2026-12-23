@@ -65,7 +65,7 @@ function subjectLift(
  * is the ground point under the centre, on the drawn top of the hex there
  * (lift does not depend on heading). The pan stays within the map bounds.
  */
-export function rotationPivotCamera({
+function rotationPivotCamera({
   camera,
   viewBox,
   projectionMode,

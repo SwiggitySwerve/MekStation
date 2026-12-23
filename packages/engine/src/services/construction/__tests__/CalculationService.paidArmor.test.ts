@@ -23,7 +23,6 @@ import {
   buildEditableMechProjectionInput,
   projectEditableMech,
 } from '@/services/construction/editableMechProjection';
-import { ValidationService } from '@/services/construction/ValidationService';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
@@ -92,14 +91,13 @@ function createMech(overrides: Partial<IEditableMech> = {}): IEditableMech {
 
 describe('CalculationService.calculations — uniform paid armor vs patchwork allocated armor', () => {
   const calculationService = new CalculationService();
-  const validationService = new ValidationService();
 
   beforeAll(async () => {
     await getEquipmentRegistry().initialize();
     await getEquipmentLookupService().initialize();
   });
 
-  it('uses explicit live armorTonnage (including 0) for uniform BattleMechs in mass and overweight validation', () => {
+  it('uses explicit live armorTonnage (including 0) for uniform BattleMechs in mass', () => {
     // Under-allocated: 128 pts (8 t allocated), but 32.0 t paid -> 18.5 + 32.0 = 50.5 t (OVERWEIGHT).
     const underAllocatedOverweight = createMech({ armorTonnage: 32 });
     expect(calculateEditableArmorWeight(underAllocatedOverweight)).toBe(32);
@@ -109,17 +107,12 @@ describe('CalculationService.calculations — uniform paid armor vs patchwork al
     expect(
       calculationService.calculateTotals(underAllocatedOverweight).totalWeight,
     ).toBe(50.5);
-    const errors = validationService.validateWeight(underAllocatedOverweight);
-    expect(errors).toHaveLength(1);
-    expect(errors[0].code).toBe('OVERWEIGHT');
-    expect(errors[0].message).toBe('Mech exceeds maximum tonnage by 0.5 tons');
 
     // Explicit 0 t paid with 128 allocated pts -> armor weight is 0 t (total 18.5 t), NOT 8.0 t.
     const zeroPaid = createMech({ armorTonnage: 0 });
     expect(calculateEditableArmorWeight(zeroPaid)).toBe(0);
     expect(calculateEditableComponentWeight(zeroPaid)).toBe(18.5);
     expect(calculationService.calculateTotals(zeroPaid).totalWeight).toBe(18.5);
-    expect(validationService.validateWeight(zeroPaid)).toEqual([]);
 
     // Over-allocated non-zero paid: 5.0 t paid with 128 pts -> armor weight is 5.0 t (total 23.5 t).
     const overAllocatedPaid = createMech({ armorTonnage: 5 });
@@ -228,10 +221,6 @@ describe('CalculationService.calculations — uniform paid armor vs patchwork al
       expect(
         Number.isNaN(calculationService.calculateTotals(mech).totalWeight),
       ).toBe(true);
-      const errors = validationService.validateWeight(mech);
-      expect(errors).toHaveLength(1);
-      expect(errors[0].code).toBe('OVERWEIGHT');
-      expect(errors[0].message).toContain('—');
     },
   );
 });

@@ -52,13 +52,6 @@ export class CampaignGrantError extends Error {
   }
 }
 
-/** True only for CampaignGrantError instances, not structural copies. */
-export function isCampaignGrantError(
-  candidate: unknown,
-): candidate is CampaignGrantError {
-  return candidate instanceof CampaignGrantError;
-}
-
 /**
  * Durable grant row. participantId is the participant identity the
  * grant is issued to (task 2.1 participantIdentity). revokedAt is

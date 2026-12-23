@@ -67,5 +67,3 @@ export function TwistControl({
     </div>
   );
 }
-
-export default TwistControl;

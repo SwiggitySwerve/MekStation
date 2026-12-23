@@ -355,5 +355,3 @@ export function TacticalTurnRail({
     </div>
   );
 }
-
-export default TacticalTurnRail;

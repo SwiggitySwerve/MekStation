@@ -194,5 +194,3 @@ function MovementCommitSummary({
     </dl>
   );
 }
-
-export default CommitMoveButton;

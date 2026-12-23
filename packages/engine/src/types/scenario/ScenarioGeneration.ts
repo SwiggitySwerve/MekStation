@@ -9,7 +9,6 @@ import {
   BiomeType,
   OpForSkillLevel,
 } from './ScenarioEnums';
-import { isScenarioTemplate } from './ScenarioTemplates';
 
 // =============================================================================
 // Complete Scenario Configuration
@@ -69,19 +68,4 @@ export interface IScenarioGeneratorConfig {
   readonly allowNegativeModifiers: boolean;
   /** Random seed for reproducibility */
   readonly seed?: number;
-}
-
-/**
- * Type guard for IGeneratedScenario.
- */
-export function isGeneratedScenario(obj: unknown): obj is IGeneratedScenario {
-  if (typeof obj !== 'object' || obj === null) return false;
-  const scenario = obj as IGeneratedScenario;
-  return (
-    typeof scenario.id === 'string' &&
-    isScenarioTemplate(scenario.template) &&
-    typeof scenario.mapPreset === 'object' &&
-    typeof scenario.opFor === 'object' &&
-    Array.isArray(scenario.modifiers)
-  );
 }

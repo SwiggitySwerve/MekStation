@@ -63,7 +63,7 @@ const FAILED_EQUIPMENT_PROFILE_BY_UNIT_TYPE: Readonly<
   [UnitType.BATTLE_ARMOR]: 'ba',
 };
 
-export function resolveFailedEquipmentProfile(
+function resolveFailedEquipmentProfile(
   unitType: UnitType,
 ): FailedEquipmentProfile | undefined {
   return FAILED_EQUIPMENT_PROFILE_BY_UNIT_TYPE[unitType];

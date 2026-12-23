@@ -281,7 +281,7 @@ export async function applyRosterUnitChangeLocked(
   return resultOfCommit(outcome);
 }
 
-export class CampaignMissionLaunchRefusal extends Error {
+class CampaignMissionLaunchRefusal extends Error {
   readonly status = 409;
   constructor(
     readonly code:

@@ -100,8 +100,6 @@ test('Desktop Packs runs for every packaging input a pull request packs win/mac 
 
 test('the parity scoreboard runs for every file its census imports', () => {
   const { paths } = triggers('parity-scoreboard.yml').push;
-  // parity-scoreboard-github.mjs only compares and publishes, so its own
-  // imports count and what the shared report transport imports does not.
   const files = [
     ...importClosure(root, [
       'scripts/ci/parity-scoreboard.mjs',
@@ -109,8 +107,7 @@ test('the parity scoreboard runs for every file its census imports', () => {
       'scripts/vehicle-aero-bv-delta-cli.ts',
     ]),
     'scripts/ci/parity-scoreboard-github.mjs',
-    'scripts/ci/ci-report-github.mjs',
-    'scripts/ci/markdown.mjs',
+    'scripts/ci/github-api.mjs',
     'config/reference/parity-scoreboard.json',
     'config/reference-policy/expected-reference-policy.json',
     'scripts/unit-conversion/strict-families.json',

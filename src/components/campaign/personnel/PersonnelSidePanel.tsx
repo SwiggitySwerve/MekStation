@@ -178,5 +178,3 @@ function TabButton({
     </button>
   );
 }
-
-export default PersonnelSidePanel;

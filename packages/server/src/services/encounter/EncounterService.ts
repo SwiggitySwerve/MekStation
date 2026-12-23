@@ -104,11 +104,6 @@ async function resolveEncounterCustomCombatReader(
 // Service Interface
 // =============================================================================
 
-/** Public service contract; private hydration/persistence details stay hidden. */
-export type IEncounterService = Pick<EncounterService, keyof EncounterService>;
-
-export type { IEncounterWithForces } from './encounterHydration';
-
 // =============================================================================
 // Service Implementation
 // =============================================================================

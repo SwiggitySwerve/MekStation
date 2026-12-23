@@ -6,13 +6,12 @@
  *
  * @example
  * ```tsx
- * import { useSyncRoom, useSyncedVaultStore } from '@/lib/p2p';
+ * import { useSyncRoomStore } from '@/lib/p2p';
  *
  * function SyncPanel() {
- *   const { roomCode, isConnected, createRoom, joinRoom, leaveRoom } = useSyncRoom();
- *   const { items, addItem, toggleSync } = useSyncedVaultStore();
+ *   const createRoom = useSyncRoomStore((state) => state.createRoom);
  *
- *   // Create or join a room, then sync items
+ *   // Create or join a room
  * }
  * ```
  */
@@ -78,17 +77,6 @@ export {
 } from './useSyncRoomStore';
 
 export {
-  useSyncedVaultStore,
-  useSyncedItems,
-  useSyncedItemsByType,
-  useSyncedUnits,
-  useSyncedPilots,
-  useSyncedForces,
-  useSyncedItem,
-  useItemSyncState,
-} from './useSyncedVaultStore';
-
-export {
   GAME_SESSION_EVENTS_ARRAY,
   applyReplayStreamEvents,
   broadcastEvent,
@@ -147,28 +135,6 @@ export {
   type LobbyRejectionReason,
   type LobbyStateCallback,
 } from './lobbyChannel';
-
-export {
-  ReplayDiceRoller,
-  createReplayDiceRoller,
-  type IReplayDiceRoller,
-} from './replayDiceRoller';
-
-export {
-  embedRollsIntoEvent,
-  extractRollsFromEvent,
-} from './hostRollEmbedding';
-
-export {
-  applyMirrorEvent,
-  assertMirrorAppendForbidden,
-  createMirrorSession,
-  describeMirrorAppendRejection,
-  isMirrorSession,
-  MirrorAppendForbiddenError,
-  type ICreateMirrorSessionOptions,
-  type MirrorAppendRejection,
-} from './mirrorSession';
 
 export {
   buildActivateMovementEnhancementIntent,
@@ -244,6 +210,3 @@ export {
   type MatchLogPrefixStorage,
   type MatchLogPrefixVerdict,
 } from './matchLogPrefix';
-
-// Hooks
-export { useSyncRoom, type UseSyncRoomReturn } from './useSyncRoom';

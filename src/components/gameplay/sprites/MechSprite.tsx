@@ -90,9 +90,6 @@ const SIDE_TINT: Record<GameSide, string> = {
   [GameSide.Opponent]: '#ef4444', // red
 };
 
-/** Grey fallback exposed for callers that need a "neutral" tint. */
-export const NEUTRAL_TINT = '#9ca3af';
-
 // =============================================================================
 // Facing helpers
 // =============================================================================

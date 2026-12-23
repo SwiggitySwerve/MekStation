@@ -239,5 +239,3 @@ export function ReplayControls({
     </div>
   );
 }
-
-export default ReplayControls;

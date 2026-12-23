@@ -87,5 +87,3 @@ export function LaserBeam({
     </g>
   );
 }
-
-export default LaserBeam;

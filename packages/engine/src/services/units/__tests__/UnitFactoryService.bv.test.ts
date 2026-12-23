@@ -1,10 +1,9 @@
 /**
- * Battle Value tests for UnitFactoryService.
+ * Battle Value tests for computeSerializedMechBV (UnitFactoryService.bv).
  *
- * Verifies UnitFactoryService.createFromSerialized computes battleValue via the
- * single verified BV path (bvAdapter.calculateUnitBV) on complete BattleMech
- * designs and reports unavailable honestly (Number.NaN + warning, never a
- * fabricated 0) on incomplete or invalid data.
+ * Verifies it returns the single verified BV path (bvAdapter.calculateUnitBV)
+ * on complete BattleMech designs and reports unavailable honestly (Number.NaN,
+ * never a fabricated 0) on incomplete or invalid data.
  *
  * Pinned upstream references (`config/reference-policy/derivation.json` `goalPins`):
  * - MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
@@ -21,8 +20,7 @@ import * as path from 'path';
 
 import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
 
-import { UnitFactoryService } from '@/services/units/UnitFactoryService';
-import { isValuedComponent } from '@/types/core/IValuedComponent';
+import { computeSerializedMechBV } from '@/services/units/UnitFactoryService.bv';
 import { MechConfiguration, UnitType } from '@/types/unit/BattleMechInterfaces';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 
@@ -79,9 +77,7 @@ function createSyntheticUnit(
   };
 }
 
-describe('UnitFactoryService Battle Value calculation', () => {
-  const factory = new UnitFactoryService();
-
+describe('computeSerializedMechBV', () => {
   describe('complete BattleMech designs use the single verified BV path', () => {
     it.each([
       '2-star-league/standard/Atlas AS7-D.json',
@@ -94,13 +90,9 @@ describe('UnitFactoryService Battle Value calculation', () => {
       const data = loadLiveFixture(fixturePath);
       const expectedBV = calculateUnitBV(data);
 
-      const result = factory.createFromSerialized(data);
-
-      expect(result.success).toBe(true);
-      expect(result.unit).not.toBeNull();
+      const bv = computeSerializedMechBV(data);
       expect(expectedBV).toBeGreaterThan(0);
-      expect(result.unit?.battleValue).toBe(expectedBV);
-      expect(isValuedComponent(result.unit)).toBe(true);
+      expect(bv).toBe(expectedBV);
     });
 
     it('recomputes verified BV when a custom BattleMech design is edited', () => {
@@ -118,11 +110,9 @@ describe('UnitFactoryService Battle Value calculation', () => {
       };
       const expectedEditedBV = calculateUnitBV(edited);
 
-      const result = factory.createFromSerialized(edited);
-
-      expect(result.success).toBe(true);
+      const bv = computeSerializedMechBV(edited);
       expect(expectedEditedBV).not.toBe(stockBV);
-      expect(result.unit?.battleValue).toBe(expectedEditedBV);
+      expect(bv).toBe(expectedEditedBV);
     });
 
     it('computes verified positive BV for a complete zero-armor, zero-jump design', () => {
@@ -133,12 +123,9 @@ describe('UnitFactoryService Battle Value calculation', () => {
       });
       const expectedBV = calculateUnitBV(unit);
 
-      const result = factory.createFromSerialized(unit);
-
-      expect(result.success).toBe(true);
-      expect(result.unit?.isValid).toBe(true);
+      const bv = computeSerializedMechBV(unit);
       expect(expectedBV).toBeGreaterThan(0);
-      expect(result.unit?.battleValue).toBe(expectedBV);
+      expect(bv).toBe(expectedBV);
     });
 
     it('preserves default engine-type fallback while computing verified BV', () => {
@@ -148,34 +135,22 @@ describe('UnitFactoryService Battle Value calculation', () => {
         engine: { type: 'INVALID_ENGINE', rating: 300 },
       };
 
-      const result = factory.createFromSerialized(fallbackEngineData);
-
-      expect(result.success).toBe(true);
-      expect(result.unit).not.toBeNull();
-      expect(result.unit?.battleValue).toBe(
-        calculateUnitBV(fallbackEngineData),
-      );
+      const bv = computeSerializedMechBV(fallbackEngineData);
+      expect(bv).toBe(calculateUnitBV(fallbackEngineData));
     });
   });
 
   describe('incomplete or invalid designs report unavailable honestly (NaN, never 0)', () => {
-    it('returns NaN (not 0) and a warning on unresolved equipment ID', () => {
+    it('returns NaN (not 0) on unresolved equipment ID', () => {
       const unit = createSyntheticUnit({
         equipment: [
           { id: 'totally-nonexistent-cannon-9000', location: 'LEFT_TORSO' },
         ],
       });
 
-      const result = factory.createFromSerialized(unit);
-
-      expect(result.success).toBe(true);
-      expect(result.unit).not.toBeNull();
-      expect(Number.isNaN(result.unit?.battleValue)).toBe(true);
-      expect(result.unit?.battleValue).not.toBe(0);
-      expect(isValuedComponent(result.unit)).toBe(false);
-      expect(
-        result.warnings.some((w) => /battle value.*unavailable/i.test(w)),
-      ).toBe(true);
+      const bv = computeSerializedMechBV(unit);
+      expect(Number.isNaN(bv)).toBe(true);
+      expect(bv).not.toBe(0);
     });
 
     it('returns NaN (not 0) on unknown equipment token in criticalSlots', () => {
@@ -185,83 +160,66 @@ describe('UnitFactoryService Battle Value calculation', () => {
         },
       });
 
-      const result = factory.createFromSerialized(unit);
-
-      expect(result.success).toBe(true);
-      expect(Number.isNaN(result.unit?.battleValue)).toBe(true);
-      expect(isValuedComponent(result.unit)).toBe(false);
+      const bv = computeSerializedMechBV(unit);
+      expect(Number.isNaN(bv)).toBe(true);
     });
 
     it.each([Number.NaN, Number.POSITIVE_INFINITY, 0, -100, 303])(
       'returns NaN (not 0) on invalid engine rating (%s)',
       (rating) => {
-        const result = factory.createFromSerialized(
+        const bv = computeSerializedMechBV(
           createSyntheticUnit({ engine: { type: 'STANDARD', rating } }),
         );
-
-        expect(result.success).toBe(true);
-        expect(Number.isNaN(result.unit?.battleValue)).toBe(true);
+        expect(Number.isNaN(bv)).toBe(true);
       },
     );
 
     it.each([Number.NaN, Number.POSITIVE_INFINITY, 0, -50])(
       'returns NaN (not 0) on invalid tonnage (%s)',
       (tonnage) => {
-        const result = factory.createFromSerialized(
-          createSyntheticUnit({ tonnage }),
-        );
-
-        expect(result.success).toBe(true);
-        expect(Number.isNaN(result.unit?.battleValue)).toBe(true);
+        const bv = computeSerializedMechBV(createSyntheticUnit({ tonnage }));
+        expect(Number.isNaN(bv)).toBe(true);
       },
     );
 
     it.each([Number.NaN, -1, Number.POSITIVE_INFINITY])(
       'returns NaN (not 0) on invalid heat sink count (%s)',
       (count) => {
-        const result = factory.createFromSerialized(
+        const bv = computeSerializedMechBV(
           createSyntheticUnit({ heatSinks: { type: 'SINGLE', count } }),
         );
-
-        expect(result.success).toBe(true);
-        expect(Number.isNaN(result.unit?.battleValue)).toBe(true);
+        expect(Number.isNaN(bv)).toBe(true);
       },
     );
 
     it.each([Number.NaN, -1, 2.5])(
       'returns NaN (not 0) on invalid jump MP (%s)',
       (jump) => {
-        const result = factory.createFromSerialized(
+        const bv = computeSerializedMechBV(
           createSyntheticUnit({ movement: { walk: 4, jump } }),
         );
-
-        expect(result.success).toBe(true);
-        expect(Number.isNaN(result.unit?.battleValue)).toBe(true);
+        expect(Number.isNaN(bv)).toBe(true);
       },
     );
 
     it('returns NaN (not 0) on negative walk MP', () => {
-      const result = factory.createFromSerialized(
+      const bv = computeSerializedMechBV(
         createSyntheticUnit({ movement: { walk: -1, jump: 0 } }),
       );
-
-      expect(result.success).toBe(true);
-      expect(Number.isNaN(result.unit?.battleValue)).toBe(true);
+      expect(Number.isNaN(bv)).toBe(true);
     });
 
     it('returns NaN (not 0) on unknown jumpJetType when jump > 0', () => {
-      const result = factory.createFromSerialized(
+      const bv = computeSerializedMechBV(
         createSyntheticUnit({
           movement: { walk: 4, jump: 3, jumpJetType: 'ANTIGRAV_BOOSTER' },
         }),
       );
-
-      expect(result.success).toBe(true);
-      expect(Number.isNaN(result.unit?.battleValue)).toBe(true);
+      expect(Number.isNaN(bv)).toBe(true);
     });
 
     it('returns NaN (not 0) on incomplete Patchwork armor without Standard fallback', () => {
-      const result = factory.createFromSerialized(
+      const bv = computeSerializedMechBV(
         createSyntheticUnit({
           armor: {
             type: 'PATCHWORK',
@@ -269,13 +227,11 @@ describe('UnitFactoryService Battle Value calculation', () => {
           },
         }),
       );
-
-      expect(result.success).toBe(true);
-      expect(Number.isNaN(result.unit?.battleValue)).toBe(true);
+      expect(Number.isNaN(bv)).toBe(true);
     });
 
     it('returns NaN (not 0) on negative armor allocation values', () => {
-      const result = factory.createFromSerialized(
+      const bv = computeSerializedMechBV(
         createSyntheticUnit({
           armor: {
             type: 'STANDARD',
@@ -283,9 +239,7 @@ describe('UnitFactoryService Battle Value calculation', () => {
           },
         }),
       );
-
-      expect(result.success).toBe(true);
-      expect(Number.isNaN(result.unit?.battleValue)).toBe(true);
+      expect(Number.isNaN(bv)).toBe(true);
     });
   });
 });

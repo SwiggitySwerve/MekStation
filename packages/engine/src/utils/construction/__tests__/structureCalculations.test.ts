@@ -3,24 +3,22 @@ import { renderHook } from '@testing-library/react';
 import type { ISerializedStructure } from '@/types/unit/UnitSerialization';
 
 import { useUnitCalculations } from '@/hooks/useUnitCalculations';
-import { createDefaultComponentSelections } from '@/stores/useMultiUnitStore.helpers';
+import { ArmorTypeEnum } from '@/types/construction/ArmorType';
+import { CockpitType } from '@/types/construction/CockpitType';
+import { EngineType } from '@/types/construction/EngineType';
+import { GyroType } from '@/types/construction/GyroType';
+import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import {
   InternalStructureType,
   INTERNAL_STRUCTURE_DEFINITIONS,
 } from '@/types/construction/InternalStructureType';
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
-import {
-  calculateInternalStructure,
-  calculateStructuralWeight as constructionWeight,
-} from '@/utils/construction/constructionRules';
+import { calculateInternalStructure } from '@/utils/construction/constructionRules/components';
+import { calculateStructuralWeight as constructionWeight } from '@/utils/construction/constructionRules/tonnage';
 import {
   calculateStructureWeight,
   calculateVerifierStructureWeight,
 } from '@/utils/construction/structureCalculations';
-import {
-  calculateStructuralWeight as validationWeight,
-  getStructureWeight,
-} from '@/utils/validation/weightValidationUtils';
 
 const tonnages = [10, 15, 35, 50, 55, 100, 105, 200];
 const cases: readonly [InternalStructureType, readonly number[]][] = [
@@ -38,9 +36,14 @@ function measure(
   internalStructureType: InternalStructureType,
 ) {
   const selections = {
-    ...createDefaultComponentSelections(tonnage),
+    engineType: EngineType.STANDARD,
     engineRating: 200,
+    gyroType: GyroType.STANDARD,
     internalStructureType,
+    cockpitType: CockpitType.STANDARD,
+    heatSinkType: HeatSinkType.SINGLE,
+    heatSinkCount: 10,
+    armorType: ArmorTypeEnum.STANDARD,
   };
   const { result, unmount } = renderHook(() =>
     useUnitCalculations(tonnage, selections),
@@ -50,8 +53,6 @@ function measure(
   return {
     hookWeight,
     step: calculateInternalStructure(tonnage, internalStructureType),
-    lookup: getStructureWeight(tonnage, internalStructureType),
-    validation: validationWeight({ ...selections, tonnage, armorTonnage: 0 }),
     construction: constructionWeight({
       ...selections,
       tonnage,
@@ -70,13 +71,13 @@ describe('structure mass caller characterization', () => {
         const actual = measure(tonnage, type);
         const standard = measure(tonnage, InternalStructureType.STANDARD);
         const expected = weights[index];
-        const delta = expected - standard.lookup;
+        const delta =
+          expected -
+          calculateStructureWeight(tonnage, InternalStructureType.STANDARD);
         expect(actual.hookWeight).toBe(expected);
         expect(calculateStructureWeight(tonnage, type)).toBe(expected);
-        expect(actual.lookup).toBe(expected);
         expect(actual.step.weight).toBe(expected);
         expect(actual.step.isValid).toBe(true);
-        expect(actual.validation).toBe(standard.validation + delta);
         expect(actual.construction).toBe(standard.construction + delta);
       }
     },
@@ -94,8 +95,6 @@ describe('structure mass caller characterization', () => {
     });
     expect(actual.hookWeight).toBe(5);
     expect(calculateStructureWeight(50, unknown)).toBe(5);
-    expect(actual.lookup).toBe(5);
-    expect(actual.validation).toBe(standard.validation);
     expect(actual.construction).toBe(standard.construction);
   });
 });
@@ -660,7 +659,6 @@ describe('single structure-mass owner for contextless callers', () => {
           configuration: MechConfiguration.BIPED,
         });
         expect(calculateStructureWeight(tonnage, type)).toBe(expected);
-        expect(getStructureWeight(tonnage, type)).toBe(expected);
         expect(calculateInternalStructure(tonnage, type).weight).toBe(expected);
       }
     },

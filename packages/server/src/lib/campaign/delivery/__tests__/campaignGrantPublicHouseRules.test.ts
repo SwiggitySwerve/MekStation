@@ -37,7 +37,6 @@ import { createGmGrantScopes } from '../../grants/campaignGrantGuards';
 import { buildScopedCampaignSnapshot } from '../buildScopedCampaignSnapshot';
 import { startCampaignGrantChannelSession } from '../campaignGrantChannelSession';
 import { projectCampaignStreamForGrant } from '../projectCampaignStreamForGrant';
-import { verifyScopedSnapshotEquivalenceAtEveryCut } from '../verifyScopedSnapshotEquivalence';
 import {
   appendCampaignEvent,
   closeCampaignDeliveryHarness,
@@ -49,6 +48,7 @@ import {
   PARTICIPANT_GM,
   PARTICIPANT_PLAYER,
 } from './grantProjectionHarness';
+import { verifyScopedSnapshotEquivalenceAtEveryCut } from './verifyScopedSnapshotEquivalence.test-helpers';
 
 const CAMPAIGN_ID = 'campaign-grant-public-rules';
 const GM_ID = 'gm-player';

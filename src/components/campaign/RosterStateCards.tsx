@@ -13,7 +13,6 @@
 import React, { useMemo } from 'react';
 import { useStore } from 'zustand';
 
-import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type {
   IUnitCombatState,
@@ -25,10 +24,9 @@ import { Badge } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
 import { selectUnitReadiness } from '@/lib/campaign/readiness/selectUnitReadiness';
 import { useReadinessAuthority } from '@/lib/campaign/readiness/useReadinessAuthority';
-import { useSpendableXp } from '@/stores/campaign/campaignPilotRecords';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
-import { CampaignPilotStatus } from '@/types/campaign';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 
 // =============================================================================
 // Status Helpers
@@ -41,7 +39,7 @@ import { CampaignPilotStatus } from '@/types/campaign';
  * projection only carries the three derived readiness values. Repair-bay
  * flow surfaces those states via its own component.
  */
-export function getReadinessStyles(unit: IRosterUnitProjection): {
+function getReadinessStyles(unit: IRosterUnitProjection): {
   badge: 'success' | 'warning' | 'red' | 'muted';
   label: string;
 } {
@@ -377,127 +375,3 @@ export function RosterUnitCard({
 // =============================================================================
 // Pilot Card
 // =============================================================================
-
-interface PilotCardProps {
-  pilot: ICampaignRosterEntry;
-  onClick?: () => void;
-}
-
-export function RosterPilotCard({
-  pilot,
-  onClick,
-}: PilotCardProps): React.ReactElement {
-  const xp = useSpendableXp(pilot);
-  const statusStyles = getPilotStatusStyles(pilot.status);
-  const isAvailable = pilot.status === CampaignPilotStatus.Active;
-  const isDeceased = pilot.status === CampaignPilotStatus.KIA;
-
-  return (
-    <div
-      className={`bg-surface-deep border-border-theme-subtle rounded-lg border p-4 transition-all ${
-        onClick
-          ? 'hover:border-accent/50 hover:bg-surface-raised/50 cursor-pointer'
-          : ''
-      } ${isDeceased ? 'opacity-50' : ''}`}
-      onClick={onClick}
-    >
-      <div className="mb-3 flex items-start justify-between">
-        <div className="flex items-center gap-3">
-          <div
-            className={`flex h-10 w-10 items-center justify-center rounded-full ${
-              isAvailable
-                ? 'bg-emerald-500/20 text-emerald-400'
-                : isDeceased
-                  ? 'bg-red-500/20 text-red-400'
-                  : 'bg-surface-raised text-text-theme-muted'
-            }`}
-          >
-            <SvgIcon
-              size="control"
-              className="h-5 w-5"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
-              />
-            </SvgIcon>
-          </div>
-          <div className="min-w-0">
-            <h4 className="text-text-theme-primary truncate font-semibold">
-              {pilot.pilotName}
-            </h4>
-            <p className="text-text-theme-muted text-xs">
-              {pilot.campaignMissions} missions
-            </p>
-          </div>
-        </div>
-        <Badge variant={statusStyles.badge} size="sm">
-          {statusStyles.label}
-        </Badge>
-      </div>
-
-      {!isDeceased && (
-        <div className="mb-3 grid grid-cols-3 gap-2">
-          <div className="bg-surface-raised rounded p-2 text-center">
-            <div className="text-accent text-lg font-bold">{xp}</div>
-            <div className="text-text-theme-muted text-[10px] uppercase">
-              XP
-            </div>
-          </div>
-          <div className="bg-surface-raised rounded p-2 text-center">
-            <div className="text-lg font-bold text-emerald-400">
-              {pilot.campaignKills}
-            </div>
-            <div className="text-text-theme-muted text-[10px] uppercase">
-              Kills
-            </div>
-          </div>
-          <div className="bg-surface-raised rounded p-2 text-center">
-            <div
-              className={`text-lg font-bold ${pilot.wounds > 0 ? 'text-red-400' : 'text-text-theme-secondary'}`}
-            >
-              {pilot.wounds}
-            </div>
-            <div className="text-text-theme-muted text-[10px] uppercase">
-              Wounds
-            </div>
-          </div>
-        </div>
-      )}
-
-      {pilot.wounds > 0 && !isDeceased && (
-        <div className="flex items-center gap-1.5 text-red-400">
-          <SvgIcon
-            size="inline"
-            className="h-4 w-4"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-            />
-          </SvgIcon>
-          <span className="text-xs font-medium">
-            {pilot.wounds} wound{pilot.wounds !== 1 ? 's' : ''}
-          </span>
-        </div>
-      )}
-
-      {pilot.recoveryTime > 0 && (
-        <div className="mt-2 text-xs text-cyan-400">
-          <span className="font-medium">Recovery:</span> {pilot.recoveryTime}{' '}
-          mission(s)
-        </div>
-      )}
-    </div>
-  );
-}

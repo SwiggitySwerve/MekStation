@@ -23,15 +23,3 @@ export interface ITechBaseEntity {
    */
   readonly rulesLevel: RulesLevel;
 }
-
-/**
- * Type guard to check if an object implements ITechBaseEntity
- */
-export function isTechBaseEntity(obj: unknown): obj is ITechBaseEntity {
-  return (
-    typeof obj === 'object' &&
-    obj !== null &&
-    typeof (obj as ITechBaseEntity).techBase === 'string' &&
-    typeof (obj as ITechBaseEntity).rulesLevel === 'string'
-  );
-}

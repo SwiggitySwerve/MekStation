@@ -124,37 +124,37 @@ export function getRecordSheetDispatchKind(
   );
 }
 
-export function isMechUnitInput(
+function isMechUnitInput(
   unit: IRecordSheetUnitInput,
 ): unit is IMechRecordSheetUnitInput {
   return getRecordSheetDispatchKind(unit) === 'mech';
 }
 
-export function isVehicleUnitInput(
+function isVehicleUnitInput(
   unit: IRecordSheetUnitInput,
 ): unit is IVehicleRecordSheetUnitInput {
   return getRecordSheetDispatchKind(unit) === 'vehicle';
 }
 
-export function isAerospaceUnitInput(
+function isAerospaceUnitInput(
   unit: IRecordSheetUnitInput,
 ): unit is IAerospaceRecordSheetUnitInput {
   return getRecordSheetDispatchKind(unit) === 'aerospace';
 }
 
-export function isBattleArmorUnitInput(
+function isBattleArmorUnitInput(
   unit: IRecordSheetUnitInput,
 ): unit is IBattleArmorRecordSheetUnitInput {
   return getRecordSheetDispatchKind(unit) === 'battlearmor';
 }
 
-export function isInfantryUnitInput(
+function isInfantryUnitInput(
   unit: IRecordSheetUnitInput,
 ): unit is IInfantryRecordSheetUnitInput {
   return getRecordSheetDispatchKind(unit) === 'infantry';
 }
 
-export function isProtoMechUnitInput(
+function isProtoMechUnitInput(
   unit: IRecordSheetUnitInput,
 ): unit is IProtoMechRecordSheetUnitInput {
   return getRecordSheetDispatchKind(unit) === 'protomech';

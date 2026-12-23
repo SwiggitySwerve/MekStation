@@ -38,7 +38,7 @@ export function parseBootstrapEnvironmentalConditions(
  * Build the base `IGameUnit` record from a durable bootstrap entry and its
  * runtime-adapted unit before combat-seed projection.
  */
-export function buildBaseHostGameUnit(
+function buildBaseHostGameUnit(
   entry: IMatchUnitBootstrapEntry,
   side: GameSide,
   adapted: IAdaptedUnit,

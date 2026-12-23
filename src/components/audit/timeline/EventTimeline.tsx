@@ -201,5 +201,3 @@ export function EventTimeline({
     </div>
   );
 }
-
-export default EventTimeline;

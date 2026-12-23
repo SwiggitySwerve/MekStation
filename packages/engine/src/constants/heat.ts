@@ -176,9 +176,7 @@ export const AMMO_EXPLOSION_TN_TABLE: readonly {
  * Optional MaxTech/TacOps heat scale: +2 to the ammunition avoid number at
  * each of heat 35, 40 and 45 (HeatResolver.java:807-811).
  */
-export const MAXTECH_AMMO_EXPLOSION_STEP_HEATS: readonly number[] = [
-  35, 40, 45,
-];
+const MAXTECH_AMMO_EXPLOSION_STEP_HEATS: readonly number[] = [35, 40, 45];
 
 /**
  * Get ammo explosion avoidance TN for a given heat level.

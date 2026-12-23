@@ -36,7 +36,7 @@ export type BattleArmorGuidanceInput = Pick<
 >;
 
 /** Controls in the Battle Armor tabs (`BATTLE_ARMOR_TABS`). */
-export const BA_FIELDS = {
+const BA_FIELDS = {
   squadSize: {
     tabId: 'squad',
     tabLabel: 'Squad',

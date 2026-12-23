@@ -35,7 +35,7 @@ import {
 } from './postBattleProcessor.helpers';
 
 /** What one applied campaign battle did for one vault pilot. */
-export function buildBattleRecord(
+function buildBattleRecord(
   campaign: ICampaign,
   outcome: ICombatOutcome,
   delta: IUnitCombatDelta,

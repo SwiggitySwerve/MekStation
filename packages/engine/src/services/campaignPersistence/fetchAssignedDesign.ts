@@ -54,7 +54,7 @@ function parseAnswer(
     ? {
         kind: 'bound',
         unitSource: source,
-        design: design as unknown as IFullUnit,
+        design: design as IFullUnit,
         digest,
       }
     : { kind: 'bound', unitSource: source, design, digest };

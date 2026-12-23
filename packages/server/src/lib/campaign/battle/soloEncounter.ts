@@ -68,7 +68,6 @@ export {
   previewSoloEncounter,
   previewSoloDeployment,
   StaleBattleReviewError,
-  type ISoloEncounterPreview,
 } from './soloEncounterPlan';
 
 function recover(record: ISoloBattleRecord) {

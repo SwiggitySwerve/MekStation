@@ -25,7 +25,7 @@ function formatIntent(intent: PhaseGatedIntent): string {
   return intent === 'movement' ? 'Movement' : 'Attack';
 }
 
-export function notifyOutOfPhaseIntent(
+function notifyOutOfPhaseIntent(
   intent: PhaseGatedIntent,
   currentPhase: GamePhase,
 ): void {
