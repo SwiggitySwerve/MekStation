@@ -58,7 +58,6 @@
  *    fail") is therefore real, not simulated.
  *
  * @spec openspec/specs/scenario-packs/spec.md
- * @see openspec/changes/archive/2026-07-11-add-scenario-packs/design.md (D7 layer 1, D11)
  */
 
 import { execSync } from 'node:child_process';

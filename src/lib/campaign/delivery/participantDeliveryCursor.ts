@@ -29,7 +29,6 @@
  * is refused as foreign - reusing the task-3.3 fault vocabulary rather
  * than minting a second one.
  *
- * @see openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/design.md (D4, D5)
  * @spec openspec/specs/campaign-replication/spec.md
  */
 

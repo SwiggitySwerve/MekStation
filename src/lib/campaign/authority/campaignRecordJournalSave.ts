@@ -8,7 +8,6 @@
  * and then appends. The writer forbids nesting `saveCampaign` there, so the
  * service exposes its plan and its row write separately.
  *
- * @see openspec/changes/archive/2026-12-09-design-campaign-authority-and-sync/design.md (D1, D10)
  * @spec openspec/specs/campaign-authority/spec.md
  */
 

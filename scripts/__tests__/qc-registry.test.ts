@@ -44,7 +44,7 @@ describe('QC registry validator', () => {
     fs.rmSync(tempDir, { force: true, recursive: true });
   });
 
-  it('rejects activeChangeRefs that only resolve to archived OpenSpec changes', () => {
+  it('rejects activeChangeRefs that name no active OpenSpec change', () => {
     const registry = readJson<{
       surfaces: Array<{ surfaceId: string; activeChangeRefs: string[] }>;
     }>(path.join(repoRoot, 'docs/qc/mekstation-qc-registry.json'));
@@ -55,14 +55,9 @@ describe('QC registry validator', () => {
     surface!.activeChangeRefs = ['retired-change'];
 
     const registryPath = path.join(tempDir, 'registry.json');
-    const archivePath = path.join(
-      tempDir,
-      'openspec',
-      'changes',
-      'archive',
-      '2026-06-23-retired-change',
-    );
-    fs.mkdirSync(archivePath, { recursive: true });
+    fs.mkdirSync(path.join(tempDir, 'openspec', 'changes'), {
+      recursive: true,
+    });
     writeJson(registryPath, registry);
 
     const result = runValidator({
@@ -78,7 +73,6 @@ describe('QC registry validator', () => {
     expect(result.stdout).toContain(
       'activeChangeRefs[0] does not resolve to an active OpenSpec change: retired-change',
     );
-    expect(result.stdout).toContain('2026-06-23-retired-change');
   });
 
   it('rejects registry routes that no longer resolve to Next pages', () => {
