@@ -48,6 +48,8 @@ scripts/**
 !scripts/miniatures/**
 !scripts/unit-conversion/
 !scripts/unit-conversion/**
+!scripts/java-reference/
+!scripts/java-reference/**
 !scripts/
 !scripts/phase4/
 !scripts/phase4/**
