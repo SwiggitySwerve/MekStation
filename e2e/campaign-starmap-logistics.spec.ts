@@ -17,6 +17,11 @@ interface SeededCampaign {
 
 test.setTimeout(120_000);
 
+// The browser keeps UTC, as CI does. Campaign days step by the player's local
+// calendar while this screen shows the UTC date, so a midnight-UTC date that
+// crosses a clock change would show a day early.
+test.use({ timezoneId: 'UTC' });
+
 const persistedCampaignIds = new Set<string>();
 
 async function waitForCampaignStoresReady(page: Page): Promise<void> {
@@ -115,6 +120,7 @@ interface IPayDayStores {
         readonly status: string;
         readonly recoveryTime: number;
       }[];
+      readonly initRoster: (campaignId: string) => void;
       readonly addPilot: (pilot: Record<string, unknown>) => void;
     };
   };
@@ -125,38 +131,42 @@ async function seedPayDayCompany(page: Page): Promise<SeededCampaign> {
   const seeded = await seedTravelCampaign(page);
   // 25 January: the 30 days to Outreach cross one pay day, 1 February.
   const initialDate = '3025-01-25T00:00:00.000Z';
-  await page.evaluate((date) => {
-    const { campaign: exposed, campaignRoster } = (
-      window as unknown as { __ZUSTAND_STORES__: IPayDayStores }
-    ).__ZUSTAND_STORES__;
-    const campaignState = (
-      'getState' in exposed ? exposed : exposed()
-    ).getState();
-    campaignState.updateCampaign({
-      currentDate: new Date(date),
-      options: {
-        ...campaignState.getCampaign()?.options,
-        payForSalaries: true,
-        useRoleBasedSalaries: true,
-        // Pay day is also when a pilot may roll to quit.
-        turnoverCheckFrequency: 'never',
-      },
-    });
-    campaignRoster.getState().addPilot({
-      pilotId: 'e2e-travel-patient',
-      pilotName: 'Travel Patient',
-      status: 'Wounded',
-      wounds: 1,
-      recoveryTime: 5,
-      xp: 0,
-      campaignXpEarned: 0,
-      campaignKills: 0,
-      campaignMissions: 0,
-      hireDate: new Date('3020-01-01T00:00:00.000Z'),
-      primaryRole: 'Pilot',
-      rankIndex: 0,
-    });
-  }, initialDate);
+  await page.evaluate(
+    ({ campaignId, date }) => {
+      const { campaign: exposed, campaignRoster } = (
+        window as unknown as { __ZUSTAND_STORES__: IPayDayStores }
+      ).__ZUSTAND_STORES__;
+      const campaignState = (
+        'getState' in exposed ? exposed : exposed()
+      ).getState();
+      campaignState.updateCampaign({
+        currentDate: new Date(date),
+        options: {
+          ...campaignState.getCampaign()?.options,
+          payForSalaries: true,
+          useRoleBasedSalaries: true,
+          // Pay day is also when a pilot may roll to quit.
+          turnoverCheckFrequency: 'never',
+        },
+      });
+      campaignRoster.getState().initRoster(campaignId);
+      campaignRoster.getState().addPilot({
+        pilotId: 'e2e-travel-patient',
+        pilotName: 'Travel Patient',
+        status: 'wounded',
+        wounds: 1,
+        recoveryTime: 5,
+        xp: 0,
+        campaignXpEarned: 0,
+        campaignKills: 0,
+        campaignMissions: 0,
+        hireDate: new Date('3020-01-01T00:00:00.000Z'),
+        primaryRole: 'Pilot',
+        rankIndex: 0,
+      });
+    },
+    { campaignId: seeded.campaignId, date: initialDate },
+  );
   return { ...seeded, initialDate };
 }
 
@@ -417,7 +427,7 @@ test.describe('campaign starmap logistics', () => {
           balance: seeded.startingFunds,
           salaries: 0,
           travelFees: 0,
-          patient: { status: 'Wounded', recoveryTime: 5 },
+          patient: { status: 'wounded', recoveryTime: 5 },
         });
 
         const travelSaved = page.waitForResponse(
@@ -437,7 +447,7 @@ test.describe('campaign starmap logistics', () => {
           date: '3025-02-24T00:00:00.000Z',
           salaries: 1,
           travelFees: 1,
-          patient: { status: 'Active', recoveryTime: 0 },
+          patient: { status: 'active', recoveryTime: 0 },
         });
         expect(arrived.balance).toBeLessThan(seeded.startingFunds);
 
