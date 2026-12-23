@@ -38,7 +38,7 @@
   "anubis-abs-3r": {
     "mesh": "23a89b3bb4beea61",
     "cuts": {
-      "head": [0, 5, 38, 0, 0.866025, 0.5, -2, null, 33, 3, null, 40.6],
+      "head": [0, 5.1, 38.2, 0, 0.838671, 0.544639, -5.2, null, 32, 3.2, null, 40.6],
       "left-upper-arm": [-11.062, 0, 0, -1, 0, 0, null, null, null, -11.062, null, null],
       "left-forearm": [-0.406, 0, 33.817, 0, 0, -1, null, null, null, -8.554, null, null],
       "left-hand": [-0.406, 0, 24.229, 0, 0, -1, null, null, null, -8.554, null, null],
@@ -53,7 +53,7 @@
   "anubis-abs-3t": {
     "mesh": "c88413d80ad499d3",
     "cuts": {
-      "head": [0, 3, 41, 0, 0.707107, 0.707107, -5.5, null, 34, 5.5, null, null],
+      "head": [0, 6.6, 43, 0, 0.906308, 0.422618, -4.9, null, null, 4.4, null, null],
       "left-upper-arm": [-8.4, 0, 0, -1, 0, 0, null, null, null, -8.4, null, null],
       "left-forearm": [0, 0, 32.6, 0, 0, -1, null, null, null, -7.3, null, null],
       "left-hand": [0, 0, 25.9, 0, 0, -1, null, null, null, -7.3, null, null]
@@ -651,7 +651,7 @@
   "bandersnatch-bndr-01a": {
     "mesh": "7c585ffae2090d2e",
     "cuts": {
-      "head": [0, 12, 34, 0, 0.707107, 0.707107, -4, null, null, 4, null, null],
+      "head": [0, 10.2, 40, 0, 0.927184, 0.374607, -3.3, null, null, 3.3, null, null],
       "left-upper-arm": [-12.2, 0, 0, -1, 0, 0, null, null, 30, -12.2, null, null],
       "left-forearm": [0, 0, 30.1, 0, 0, -1, null, null, null, -14.6, null, null],
       "left-hand": [0, 0, 25.6, 0, 0, -1, null, null, 21.45, -13.6, null, null],
@@ -666,7 +666,7 @@
   "bandersnatch-bndr-01ar": {
     "mesh": "81e754b41b2d5b8d",
     "cuts": {
-      "head": [0, 12, 33, 0, 0.707107, 0.707107, -4, null, null, 4, null, null],
+      "head": [0, 10.2, 40, 0, 0.927184, 0.374607, -3.3, null, null, 3.3, null, null],
       "left-upper-arm": [-12.2, 0, 0, -1, 0, 0, null, null, 30, -12.2, null, null],
       "left-forearm": [0, 0, 30.1, 0, 0, -1, null, null, null, -14.6, null, null],
       "left-hand": [0, 0, 25.6, 0, 0, -1, null, null, 21.45, -13.6, null, null],
@@ -681,7 +681,7 @@
   "bandersnatch-bndr-01b": {
     "mesh": "6708cd79d3d32c07",
     "cuts": {
-      "head": [0, 12, 34, 0, 0.707107, 0.707107, -4, null, null, 4, null, null],
+      "head": [0, 10.2, 40, 0, 0.927184, 0.374607, -3.3, null, null, 3.3, null, null],
       "left-upper-arm": [-12.2, 0, 0, -1, 0, 0, null, null, 30, -12.2, null, null],
       "left-forearm": [0, 0, 30.1, 0, 0, -1, null, null, null, -14.6, null, null],
       "left-hand": [0, 0, 30.1, 0, 0, -1, null, 6, null, -13.6, null, null],
@@ -1018,7 +1018,7 @@
   "blackjack-bj2-od": {
     "mesh": "03cf97e1196c9bf2",
     "cuts": {
-      "head": [0, 0, 44.007, 0, 0.5, 0.866025, -4.752, null, null, 4.752, null, null],
+      "head": [0, 0, 46.05, 0, 0.642788, 0.766044, -5, null, null, 5, null, null],
       "left-upper-arm": [-11.712, 0, 0, -1, 0, 0, null, null, null, -11.712, null, null],
       "left-forearm": [-0.258, 0, 39.827, 0, 0, -1, null, null, null, -11.712, null, null],
       "left-hand": [-0.258, 0, 35.594, 0, 0, -1, null, null, null, -11.712, null, null],
@@ -1036,7 +1036,7 @@
   "blackjack-bj2-oe": {
     "mesh": "57400ee9e6f356ad",
     "cuts": {
-      "head": [0, 0, 43.917, 0, 0.5, 0.866025, -5.048, null, null, 5.048, null, null],
+      "head": [0, 0, 46.05, 0, 0.642788, 0.766044, -5, null, null, 5, null, null],
       "left-upper-arm": [-11.9, 0, 0, -1, 0, 0, null, null, null, -11.9, null, null],
       "left-forearm": [0, 0, 39.445, 0, 0, -1, null, null, null, -11.9, null, null],
       "left-hand": [0, 0, 35.035, 0, 0, -1, null, null, null, -11.9, null, null],
@@ -1054,7 +1054,7 @@
   "blackjack-bj2-of": {
     "mesh": "2679e18ec3f822ce",
     "cuts": {
-      "head": [-0.98, 0, 43.693, 0, 0.34202, 0.939693, -5.725, null, null, 2.888, null, null],
+      "head": [0, 0, 46, 0, 0.642788, 0.766044, -5.7, null, null, 2.9, null, null],
       "left-upper-arm": [-12.9, 0, 0, -1, 0, 0, null, null, null, -12.9, null, null],
       "left-forearm": [-1.383, 0, 39.572, 0, 0, -1, null, null, null, -12.9, null, null],
       "left-hand": [-1.383, 0, 35.221, 0, 0, -1, null, null, null, -12.9, null, null],
@@ -1090,7 +1090,7 @@
   "blackjack-bj2-or": {
     "mesh": "f58627a075166e0e",
     "cuts": {
-      "head": [0, 0, 43.969, 0, 0.5, 0.866025, -4.708, null, null, 4.708, null, null],
+      "head": [0, 0, 46.05, 0, 0.642788, 0.766044, -5, null, null, 5, null, null],
       "left-upper-arm": [-11.076, 0, 0, -1, 0, 0, null, null, null, -11.076, null, null],
       "left-forearm": [0, 0, 39.7, 0, 0, -1, null, null, null, -11.076, null, null],
       "left-hand": [0, 0, 35.407, 0, 0, -1, null, null, null, -11.076, null, null],
@@ -1126,7 +1126,7 @@
   "blackjack-bj2-ox": {
     "mesh": "eb4afd1b04647534",
     "cuts": {
-      "head": [-0.98, 0, 45.308, 0, 0.5, 0.866025, -5.677, null, null, 2.872, null, null],
+      "head": [0, 0, 47.4, 0, 0.642788, 0.766044, -5.7, null, null, 2.9, null, null],
       "left-upper-arm": [-12.243, 0, 0, -1, 0, 0, null, null, null, -12.243, null, null],
       "left-forearm": [-1.264, 0, 40.082, 0, 0, -1, null, null, null, -12.243, null, null],
       "left-hand": [-1.264, 0, 35.966, 0, 0, -1, null, null, null, -12.243, null, null],
@@ -1288,7 +1288,7 @@
   "blue-flame-blf-21": {
     "mesh": "eec899c50af72069",
     "cuts": {
-      "head": [0, 19, 32.4, 0, 0.422618, 0.906308, -7.6, 17, 26, 7.6, null, null],
+      "head": [0, 15.8, 34.6, 0, 0.45399, 0.891007, -7.6, 15.8, 26, 7.6, null, 36],
       "left-upper-arm": [-5.2, 0, 0, -1, 0, 0, null, 1, 32.8, -5.2, null, null],
       "left-forearm": [-5.2, 0, 0, -1, 0, 0, null, 1, 32.8, -5.2, null, null],
       "left-hand": [-5.2, 0, 0, -1, 0, 0, null, 1, 32.8, -5.2, null, null],
@@ -1317,7 +1317,7 @@
   "blue-flame-blf-40": {
     "mesh": "0075ddf5d3559529",
     "cuts": {
-      "head": [0, 19, 29, 0, 0.422618, 0.906308, -7.6, 17, 26, 7.6, null, null],
+      "head": [0, 15.4, 31.6, 0, 0.48481, 0.87462, -7.6, 15.2, 24, 7.6, null, 32.3],
       "left-upper-arm": [-4, 0, 0, -1, 0, 0, null, 2, 31.8, -4, null, null],
       "left-forearm": [-4, 0, 0, -1, 0, 0, null, 2, 31.8, -4, null, null],
       "left-hand": [-4, 0, 0, -1, 0, 0, null, 2, 31.8, -4, null, null],
@@ -1382,7 +1382,7 @@
   "buccaneer-bcn-3r": {
     "mesh": "e040c0e1bcd008fe",
     "cuts": {
-      "head": [0, 0, 41.721, 0, 0.34202, 0.939693, -5.391, null, null, 4.699, null, null],
+      "head": [0, 0, 41.9, 0, 0.309017, 0.951057, -5, -7.1, null, 5, null, null],
       "left-upper-arm": [-15.066, 0, 0, -1, 0, 0, null, null, null, -15.066, null, null],
       "left-forearm": [-1.926, 0, 33.165, 0, 0, -1, null, null, null, -7.459, null, null],
       "left-hand": [0, 8.5, 0, 0, 1, 0, null, 8.5, null, -6, null, null],
@@ -1400,7 +1400,8 @@
   "buccaneer-bcn-5w": {
     "mesh": "4e54ef52bc038ed1",
     "cuts": {
-      "head": [0, 0, 40.3, 0, 0.34202, 0.939693, -6.2, null, null, 5.3, null, null],
+      "head": [0, 0, 41.2, 0, 0.325568, 0.945519, -4.9, -8, null, 5.6, null, null],
+      "left-torso": [-4.75, 0, 0, -1, 0, 0, null, null, null, -4.75, null, null],
       "left-upper-arm": [-13.52, 0, 0, -1, 0, 0, null, null, null, -13.52, null, null],
       "left-forearm": [-1.179, 0, 35.653, 0, 0, -1, null, null, null, -8.583, null, null],
       "left-hand": [-1.179, 0, 20.268, 0, 0, -1, null, null, null, -8.583, null, null],
@@ -1418,7 +1419,7 @@
   "buccaneer-bcn-6w": {
     "mesh": "deac0c7aa8bb6eb8",
     "cuts": {
-      "head": [0, 0, 42.027, 0, 0.5, 0.866025, -5.24, null, null, 5.24, null, null],
+      "head": [0, 0, 41.5, 0, 0.390731, 0.920505, -4.78, null, null, 4.78, null, null],
       "left-upper-arm": [-13.029, 0, 0, -1, 0, 0, null, null, null, -13.029, null, null],
       "left-forearm": [-0.707, 0, 35.948, 0, 0, -1, null, null, null, -8.489, null, null],
       "left-hand": [-0.707, 0, 29.693, 0, 0, -1, null, null, null, -8.489, null, null],
@@ -1460,7 +1461,7 @@
   "catapult-cplt-c3": {
     "mesh": "a3758a2b3e3f70d0",
     "cuts": {
-      "head": [0, 14.93, 29.56, 0, 0.777146, 0.62932, -4.5, 6.8, 26.85, 4.5, 30, 51],
+      "head": [0, 21, 26.95, 0, 0.507538, 0.861629, -6.9, 6.8, null, 6.9, null, null],
       "left-upper-arm": [-10, 0, 0, -1, 0, 0, null, null, null, -10, null, null],
       "left-forearm": [0, 0, 36.5, 0, 0, -1, null, null, null, -10, null, null],
       "left-hand": [0, 0, 23.272, 0, 0, -1, null, null, null, -5.9, null, null],
@@ -1475,7 +1476,7 @@
   "catapult-cplt-c4": {
     "mesh": "a0ca7b6ed571bcc0",
     "cuts": {
-      "head": [0, 14.93, 28.26, 0, 0.777146, 0.62932, -4.5, 6.8, 25.55, 4.5, 30, 51],
+      "head": [0, 20.2, 25.65, 0, 0.507538, 0.861629, -6.9, 6.8, null, 6.9, null, null],
       "left-upper-arm": [-10, 0, 0, -1, 0, 0, null, null, null, -10, null, null],
       "left-forearm": [0, 0, 32.8, 0, 0, 1, null, null, null, -9.45, null, null],
       "left-hand": [0, 0, 22.262, 0, 0, -1, null, null, null, -5.9, null, null],
@@ -1490,7 +1491,7 @@
   "catapult-cplt-c4c": {
     "mesh": "b5d93d46d78f0e0a",
     "cuts": {
-      "head": [0, 14.93, 28.26, 0, 0.777146, 0.62932, -4.5, 6.8, 25.55, 4.5, 30, 51],
+      "head": [0, 20.2, 25.75, 0, 0.515038, 0.857167, -6.9, 6.8, null, 6.9, null, null],
       "left-upper-arm": [-10, 0, 0, -1, 0, 0, null, null, null, -10, null, null],
       "left-forearm": [0, 0, 32.8, 0, 0, 1, null, null, null, -9.45, null, null],
       "left-hand": [0, 0, 22.262, 0, 0, -1, null, null, null, -5.9, null, null],
@@ -1538,7 +1539,7 @@
   "catapult-cplt-k2": {
     "mesh": "a66ce685d3f63a26",
     "cuts": {
-      "head": [0, 14.93, 29.56, 0, 0.777146, 0.62932, -4.1, 6.8, 26.85, 4.1, 30, 51],
+      "head": [0, 20.5, 26.2, 0, 0.62932, 0.777146, -4.6, 7, null, 4.6, null, null],
       "left-upper-arm": [-11.601, 0, 0, -1, 0, 0, null, null, 25, -11.601, null, null],
       "left-forearm": [-0.217, 0, 36.582, 0, 0, -1, null, null, 25, -10.788, null, null],
       "left-hand": [-0.217, 0, 30.159, 0, 0, -1, null, null, 25, -10.788, null, null],
@@ -1902,7 +1903,7 @@
   "dark-crow-3": {
     "mesh": "e00a47dccf5211b6",
     "cuts": {
-      "head": [-0.276, 0, 47.407, 0, 0.642788, 0.766044, -3.669, null, null, 3.116, null, null],
+      "head": [0, 0, 49, 0, 0.669131, 0.743145, -4.65, null, null, 2.3, null, null],
       "left-upper-arm": [-13.612, 0, 0, -1, 0, 0, null, null, null, -13.612, null, null],
       "left-forearm": [-0.359, 0, 35.521, 0, 0, -1, null, null, null, -8.973, null, null],
       "left-hand": [-0.359, 0, 31.127, 0, 0, -1, null, null, null, -8.973, null, null],
@@ -2138,7 +2139,7 @@
   "dig-lord-standard": {
     "mesh": "bfad6af153288a84",
     "cuts": {
-      "head": [0, 0, 41.8, 0, 0.573576, 0.819152, -5.7, null, null, 3.9, null, null],
+      "head": [0, 0, 42.8, 0, 0.615661, 0.788011, -6.2, null, null, 8.4, null, null],
       "left-upper-arm": [-10, 0, 0, -1, 0, 0, null, null, null, -10, null, null],
       "left-forearm": [-8, 0, 0, -1, 0, 0, null, 9, null, -8, null, 34],
       "left-hand": [-8, 0, 0, -1, 0, 0, null, 9, null, -8, null, 34],
@@ -2153,7 +2154,7 @@
   "excalibur-standard": {
     "mesh": "7adca1308f5325d8",
     "cuts": {
-      "head": [0, 0, 33.593, 0, 0.5, 0.866025, -3.219, null, null, 3.219, null, null],
+      "head": [0, 0, 36, 0, 0.139173, 0.990268, -4.3, null, null, 3.5, null, null],
       "left-upper-arm": [-16.3, 0, 0, -1, 0, 0, null, null, null, -16.3, null, null],
       "left-forearm": [-4.759, 0, 27.246, 0, 0, -1, null, null, null, -16.3, null, null],
       "left-hand": [-4.759, 0, 19.836, 0, 0, -1, null, null, null, -16.3, null, null],
@@ -2165,7 +2166,7 @@
   "eyrie-standard": {
     "mesh": "095a75098edafc48",
     "cuts": {
-      "head": [0, 5, 29, 0, 0.866025, 0.5, -6.6, null, null, 3, null, null],
+      "head": [0, 2.4, 32.2, 0, 0.707107, 0.707107, -2.05, null, null, 1.6, null, null],
       "left-upper-arm": [-17.746, 0, 0, -1, 0, 0, null, null, null, -17.746, null, null],
       "left-forearm": [0, 0, 25.545, 0, 0, -1, null, null, null, -15.379, null, null],
       "left-hand": [0, 0, 21.278, 0, 0, -1, null, null, null, -15.379, null, null],
@@ -2275,7 +2276,7 @@
   "firestarter-fs9-ob": {
     "mesh": "ae07847cb0a5794c",
     "cuts": {
-      "head": [0, 2.9, 35.442, 0, 0.573576, 0.819152, -4.332, null, null, 3.847, 4.4, null],
+      "head": [0, 2.4, 36.1, 0, 0.559193, 0.829038, -4.2, null, null, 3.85, 3, null],
       "left-torso": [-4.5, 0, 34, -0.947878, -0.293842, -0.123224, null, null, null, -1.9, null, null],
       "right-torso": [3.55, 0, 34, 0.936504, -0.290316, -0.196666, 1.4, null, null, null, null, null],
       "left-upper-arm": [80, 0, 0, -1, 0, 0, -18.041, -3.819, 22.56, -10.654, 9.974, 30.612],
@@ -2295,7 +2296,7 @@
   "firestarter-fs9-oc": {
     "mesh": "9a1f63f436e2851b",
     "cuts": {
-      "head": [0, 4.495, 34.427, 0, 0.573576, 0.819152, -4.954, null, null, 4.683, 5.995, null],
+      "head": [0, 3, 36.1, 0, 0.45399, 0.891007, -4.4, null, null, 4, 5.1, null],
       "left-upper-arm": [80, 0, 0, -1, 0, 0, -18.799, -6.01, 25.051, -9.198, 4.919, 40.409],
       "left-forearm": [80, 0, 0, -1, 0, 0, -19.538, -4.836, 34.203, -16.629, 3.814, 38.098],
       "left-hand": [80, 0, 0, -1, 0, 0, -17.622, -0.317, 22.048, -10.365, 20.686, 30.201],
@@ -2331,7 +2332,7 @@
   "firestarter-fs9-oe": {
     "mesh": "bd9babf326ece04a",
     "cuts": {
-      "head": [0, 2, 29.5, 0, 0.515038, 0.857167, -4.1, null, null, 3.5, 2.6, null],
+      "head": [0, 0, 30.1, 0, 0.515038, 0.857167, -4.1, null, null, 4.4, null, null],
       "left-torso": [-4.15, 0, 33, -0.984708, -0.118165, -0.128012, null, null, 21.35, null, null, null],
       "left-upper-arm": [-7.65, 0, 0, -1, 0, 0, null, null, null, -7.65, null, null],
       "left-forearm": [-5.4, 0, 0, -1, 0, 0, null, 5.7, null, -5.4, null, null],
@@ -2584,7 +2585,7 @@
   "harpagos-walker-configuration": {
     "mesh": "40e65e5f8ca37170",
     "cuts": {
-      "head": [0, 0, 37, 0, 0.422618, 0.906308, -4.7, null, null, 4.7, null, null],
+      "head": [0, 0, 39.6, 0, 0.241922, 0.970296, -4.7, null, null, 4.7, null, null],
       "left-upper-arm": [-5, 0, 0, -1, 0, 0, null, -10.7, 32.7, -5, 22, 42],
       "left-forearm": [-5.3, 0, 0, -1, 0, 0, null, -10.7, 32.7, -5.3, 22, 42],
       "left-hand": [-5.3, 0, 0, -1, 0, 0, null, -10.7, 32.7, -5.3, 22, 42],
@@ -2637,7 +2638,7 @@
   "hatamoto-mizo-htm-27y": {
     "mesh": "9593a5261b4ee0f0",
     "cuts": {
-      "head": [-1.04, 0, 37, 0, 0.5, 0.866025, -6.81, null, 39.4, 6.9, null, null],
+      "head": [0, 4.6, 40.2, 0, 0.514496, 0.857493, -7.6, null, 39.6, 7.6, null, null],
       "left-upper-arm": [-7.335, 0, 0, -1, 0, 0, null, null, null, -7.335, null, null],
       "left-forearm": [0.661, 0, 36.288, 0, 0, -1, null, null, null, -7.335, null, null],
       "left-hand": [0.661, 0, 29.036, 0, 0, -1, null, null, null, -7.335, null, null],
@@ -2673,7 +2674,7 @@
   "hauptmann-ha1-o": {
     "mesh": "2af284d8cd4fd50d",
     "cuts": {
-      "head": [-0.007, 0, 44.939, 0, 0.34202, 0.939693, -5.255, null, null, 3.434, null, null],
+      "head": [0, 0, 46.3, 0, 0.45399, 0.891007, -4.95, -3.5, null, 4.4, null, null],
       "left-upper-arm": [-14.235, 0, 0, -1, 0, 0, null, null, null, -14.235, null, null],
       "left-forearm": [0.221, 0, 35.993, 0, 0, -1, null, null, null, -12.428, null, null],
       "left-hand": [0.221, 0, 31.325, 0, 0, -1, null, null, null, -12.428, null, null],
@@ -2691,7 +2692,7 @@
   "hauptmann-ha1-oa": {
     "mesh": "16c1aa0570efbc5b",
     "cuts": {
-      "head": [0, 0, 46.01, 0, 0.5, 0.866025, -4.426, null, null, 3.473, null, null],
+      "head": [0, 0, 46, 0, 0.5, 0.866025, -4.8, -3, null, 4.3, null, 45.75],
       "left-upper-arm": [-14.367, 0, 0, -1, 0, 0, null, null, null, -14.367, null, null],
       "left-forearm": [-0.064, 0, 36.858, 0, 0, -1, null, null, null, -13.414, null, null],
       "left-hand": [-0.064, 0, 29.177, 0, 0, -1, null, null, null, -13.414, null, null],
@@ -2726,7 +2727,7 @@
   "hauptmann-ha1-oc": {
     "mesh": "7c6417581ee0d473",
     "cuts": {
-      "head": [-0.027, 0, 45.725, 0, 0.5, 0.866025, -3.48, null, null, 3.426, null, null],
+      "head": [0, 0, 45.7, 0, 0.5, 0.866025, -4.3, -4, null, 4.05, null, 46.6],
       "left-upper-arm": [-13.969, 0, 0, -1, 0, 0, null, null, null, -13.969, null, null],
       "left-forearm": [0.555, 0, 34.182, 0, 0, -1, null, null, null, -13.001, null, null],
       "left-hand": [0.555, 0, 25.266, 0, 0, -1, null, null, null, -13.001, null, null],
@@ -2738,7 +2739,7 @@
   "hauptmann-ha1-od": {
     "mesh": "2c4e9d9dd25b220d",
     "cuts": {
-      "head": [0.135, 0, 46.678, 0, 0.5, 0.866025, -3.211, null, null, 3.481, null, null],
+      "head": [0, 0, 46.4, 0, 0.469472, 0.882948, -4, -4, null, 4.85, null, 47.75],
       "left-upper-arm": [-13.341, 0, 0, -1, 0, 0, null, null, null, -13.341, null, null],
       "left-forearm": [1.223, 0, 37.553, 0, 0, -1, null, null, null, -13.341, null, null],
       "left-hand": [1.223, 0, 30.193, 0, 0, -1, null, null, null, -13.341, null, null],
@@ -2808,7 +2809,7 @@
   "hauptmann-ha1-ot": {
     "mesh": "982a57e825a20863",
     "cuts": {
-      "head": [0, 0, 44.14, 0, 0.5, 0.866025, -4.226, null, null, 4.226, null, null],
+      "head": [0, 0, 44.14, 0, 0.5, 0.866025, -4.3, -4, null, 4.3, null, null],
       "left-torso": [-4.3, 0, 41, -1, 0, 0, null, null, null, null, null, null],
       "right-torso": [4.3, 0, 41, 1, 0, 0, null, null, null, null, null, null],
       "left-upper-arm": [-12.648, 0, 0, -1, 0, 0, null, null, null, -12.648, null, null],
@@ -2822,7 +2823,7 @@
   "hermit-crab-reinforced-joints": {
     "mesh": "a33dbfaf58048619",
     "cuts": {
-      "head": [0, 0, 41.073, 0, 0.642788, 0.766044, -5.92, null, null, 5.92, null, null],
+      "head": [0, 10.5, 33.65, 0, 0.544639, 0.838671, -5.5, null, null, 5.5, null, null],
       "left-upper-arm": [0, 0, 24, 0, 0, -1, null, -2, null, -3, null, 24],
       "left-forearm": [0, 0, 27, 0, 0, -1, null, 13, null, -3, null, 27],
       "left-hand": [0, 0, 27, 0, 0, -1, null, 15, null, -3, null, 27],
@@ -2834,7 +2835,7 @@
   "hitotsume-kozo-hkz-1f": {
     "mesh": "13cd29cd66e65612",
     "cuts": {
-      "head": [0, 0, 33.8, 0, 0.5, 0.866025, -4.6, -13, 31.6, 4.8, null, null],
+      "head": [0, 0, 35.3, 0, 0.615661, 0.788011, -4.5, null, null, 4.1, null, null],
       "left-upper-arm": [-8, 0, 0, -1, 0, 0, null, null, null, -8, null, null],
       "left-forearm": [-7.4, 0, 28.5, 0, 0, -1, null, null, null, -7.4, null, null],
       "left-hand": [-7.4, 0, 18.8, 0, 0, -1, null, null, null, -7.4, null, null],
@@ -2852,7 +2853,7 @@
   "hitotsume-kozo-hkz-1p": {
     "mesh": "4a51f1742aa0f0d9",
     "cuts": {
-      "head": [0, 0, 33.8, 0, 0.5, 0.866025, -4.6, -13, 30.5, 4.8, null, null],
+      "head": [0, 0, 35.5, 0, 0.642788, 0.766044, -3.6, null, null, 4.1, null, null],
       "left-upper-arm": [-8, 0, 0, -1, 0, 0, null, null, null, -8, null, null],
       "left-forearm": [0, 0, 28.5, 0, 0, -1, null, null, null, -7.4, null, 28.5],
       "left-hand": [0, 0, 18.8, 0, 0, -1, null, null, null, -7.4, null, 18.8],
@@ -2899,7 +2900,7 @@
   "initiate-ini-04": {
     "mesh": "18666e1bef38753a",
     "cuts": {
-      "head": [0, 2, 36.5, 0, 0.668965, 0.743294, -3.6, 1, 33, 3.4, null, 39.8],
+      "head": [0, 2, 36.6, 0, 0.642788, 0.766044, -4, null, 33, 1.75, null, null],
       "left-upper-arm": [-9, 0, 31.5, -0.819152, 0, -0.573576, null, null, null, -4, null, null],
       "left-forearm": [-9, 0, 31.5, -0.819152, 0, -0.573576, null, null, null, -4, null, null],
       "left-hand": [-9, 0, 31.5, -0.819152, 0, -0.573576, null, null, null, -4, null, null],
@@ -2987,7 +2988,7 @@
   "kheper-khp-7r": {
     "mesh": "c5c099145d45e78e",
     "cuts": {
-      "head": [0, 0, 36.6, 0, 0.642788, 0.766044, -2.2, null, null, 2.6, 6.5, null],
+      "head": [0, 7, 31, 0, 0.707107, 0.707107, -2.1, null, null, 2, null, null],
       "left-upper-arm": [-14.292, 0, 0, -1, 0, 0, null, null, null, -14.292, null, null],
       "left-forearm": [-2.231, 0, 29.699, 0, 0, -1, null, null, null, -11.076, null, null],
       "left-hand": [-2.231, 0, 26.17, 0, 0, -1, null, null, null, -11.076, null, null],
@@ -3043,7 +3044,7 @@
   "lu-wei-bing-standard": {
     "mesh": "f62814993931b94a",
     "cuts": {
-      "head": [0, 0, 41.7, 0, 0.292372, 0.956305, -7.75, -1.7, null, 1.7, null, null],
+      "head": [-2.5, 6, 41, 0, 0.544988, 0.838444, -7.1, null, null, 2.2, null, null],
       "left-upper-arm": [-10.3, 0, 0, -1, 0, 0, null, null, null, -10.3, null, null],
       "left-forearm": [-10.3, 0, 0, -1, 0, 0, null, null, null, -10.3, null, null],
       "left-hand": [-6.9, 0, 0, -1, 0, 0, null, 0.8, null, -6.9, null, 27.4],
@@ -3089,7 +3090,7 @@
   "malak-c-mk-o-invictus": {
     "mesh": "c963f7c31ab359cd",
     "cuts": {
-      "head": [0, 0, 39.5, 0, 0.642788, 0.766044, -3.158, null, null, 3.158, null, null],
+      "head": [0, 4.9, 37.15, 0, 0.544639, 0.838671, -3.85, null, null, 3.15, null, null],
       "right-upper-arm": [10.83, 0, 0, 1, 0, 0, 10.83, null, null, null, null, null],
       "right-forearm": [-1.414, 0, 25.574, 0, 0, -1, 9.956, null, null, null, null, null],
       "right-hand": [-1.414, 0, 16.451, 0, 0, -1, 9.956, null, null, null, null, null],
@@ -3101,7 +3102,7 @@
   "malak-c-mk-oa-dominus": {
     "mesh": "bd656c9990203c95",
     "cuts": {
-      "head": [0, 0, 39.5, 0, 0.642788, 0.766044, -3.477, null, null, 3.477, null, null],
+      "head": [0, 3, 38.07, 0, 0.525472, 0.850811, -3.95, null, null, 3.95, null, null],
       "left-upper-arm": [-15.2, 0, 0, -1, 0, 0, null, null, null, -15.2, null, null],
       "left-forearm": [0, 0, 34.762, 0, 0, -1, null, null, null, -11.822, null, null],
       "left-hand": [0, 0, 29.114, 0, 0, -1, null, null, null, -11.822, null, null],
@@ -3113,7 +3114,7 @@
   "malak-c-mk-ob-infernus": {
     "mesh": "29c39bc442cfbf2d",
     "cuts": {
-      "head": [0, 0, 40.262, 0, 0.642788, 0.766044, -3.197, null, null, 3.197, null, null],
+      "head": [0, 5.5, 37.9, 0, 0.523986, 0.851727, -3.85, null, null, 3.85, null, null],
       "left-upper-arm": [-12.171, 0, 0, -1, 0, 0, null, null, null, -12.171, null, null],
       "left-forearm": [0, 0, 34.713, 0, 0, -1, null, null, null, -11.359, null, null],
       "left-hand": [0, 0, 31.564, 0, 0, -1, null, null, null, -11.359, null, null],
@@ -3125,7 +3126,7 @@
   "malak-c-mk-oc-comminus": {
     "mesh": "aeead8c47d2a9705",
     "cuts": {
-      "head": [0, 0, 40.234, 0, 0.642788, 0.766044, -3.217, null, null, 3.217, null, null],
+      "head": [0, 5.4, 38.5, 0, 0.523986, 0.851727, -3.85, null, null, 3.85, null, null],
       "left-upper-arm": [-11.468, 0, 0, -1, 0, 0, null, null, null, -11.468, null, null],
       "left-forearm": [1.222, 0, 30.847, 0, 0, -1, null, null, null, -5.916, null, null],
       "left-hand": [1.222, 0, 23.392, 0, 0, -1, null, null, null, -5.916, null, null],
@@ -3137,7 +3138,7 @@
   "malak-c-mk-od-luminos": {
     "mesh": "443954ae2a8b2fbf",
     "cuts": {
-      "head": [0, 0, 39.473, 0, 0.642788, 0.766044, -3.216, null, null, 3.216, null, null],
+      "head": [0, 5.4, 38.55, 0, 0.529919, 0.848048, -3.85, null, null, 3.85, null, null],
       "left-upper-arm": [-14.239, 0, 0, -1, 0, 0, null, null, null, -14.239, null, null],
       "left-forearm": [0, 0, 36.305, 0, 0, -1, null, null, null, -11.075, null, null],
       "left-hand": [0, 0, 31.369, 0, 0, -1, null, null, null, -11.075, null, null],
@@ -3152,7 +3153,7 @@
   "malak-c-mk-oe-eminus": {
     "mesh": "cac02aae7b27cabf",
     "cuts": {
-      "head": [0, 0, 40.315, 0, 0.642788, 0.766044, -3.263, null, null, 3.263, null, null],
+      "head": [0, 5.4, 38.78, 0, 0.559193, 0.829038, -3.95, null, null, 3.95, null, null],
       "right-upper-arm": [11.477, 0, 0, 1, 0, 0, 11.477, null, null, null, null, null],
       "right-forearm": [-3.57, 0, 31.518, 0, 0, -1, 7.937, null, null, null, null, null],
       "right-hand": [-3.57, 0, 20.259, 0, 0, -1, 7.937, null, null, null, null, null],
@@ -3164,7 +3165,7 @@
   "malak-c-mk-os-caelestis": {
     "mesh": "53e24a7ffb115826",
     "cuts": {
-      "head": [0, 0, 36.5, 0, 0.642788, 0.766044, -3.58, null, null, 3.58, null, null],
+      "head": [0, 2.8, 35.4, 0, 0.523986, 0.851727, -3.85, null, null, 3.85, null, null],
       "left-upper-arm": [-12.569, 0, 0, -1, 0, 0, null, null, null, -12.569, null, null],
       "left-forearm": [0, 0, 28.536, 0, 0, -1, null, null, null, -12.569, null, null],
       "left-hand": [0, 0, 21.527, 0, 0, -1, null, null, null, -12.569, null, null]
@@ -3173,7 +3174,7 @@
   "marauder-leaning": {
     "mesh": "cf320961ce6a1cf2",
     "cuts": {
-      "head": [0, 0, 47.6, 0, 0.529919, 0.848048, -4.85, 0, null, 2.95, null, null],
+      "head": [0, 0, 47.9, 0, 0.544639, 0.838671, -4.7, 1.9, null, 2.88, null, null],
       "left-upper-arm": [-12.2, 0, 0, -1, 0, 0, null, null, null, -12.2, null, null],
       "left-forearm": [0, 0, 36.994, 0, 0, -1, null, null, null, -12.2, null, null],
       "left-hand": [0, 0, 30.299, 0, 0, -1, null, null, null, -12.2, null, null],
@@ -3203,7 +3204,7 @@
   "mongoose-ii-mon-266": {
     "mesh": "0b39bad561d3ad75",
     "cuts": {
-      "head": [-1.44, 0, 42, 0, 0.573576, 0.819152, -6, null, 37.6, 3, null, null],
+      "head": [-1, 5.7, 38.7, 0, 0.544988, 0.838444, -8.4, null, null, 3.1, null, null],
       "left-upper-arm": [-12.351, 0, 0, -1, 0, 0, null, null, null, -12.351, null, null],
       "left-forearm": [-2.94, 0, 31.156, 0, 0, -1, null, null, null, -12.351, null, null],
       "left-hand": [-2.94, 0, 23.382, 0, 0, -1, null, null, null, -12.351, null, null],
@@ -3481,7 +3482,7 @@
   "orochi-or-2i": {
     "mesh": "630765a86d88dd75",
     "cuts": {
-      "head": [0.007, 0, 46.32, 0, 0.5, 0.866025, -3.867, null, null, 3.881, null, null],
+      "head": [0, 5.25, 46.2, 0, 0.766044, 0.642788, -5.1, 5.25, null, 5.1, null, null],
       "left-upper-arm": [-10.76, 0, 0, -1, 0, 0, null, null, null, -10.76, null, null],
       "left-forearm": [0, 0, 45.812, 0, 0, -1, null, null, null, -8.804, null, null],
       "left-hand": [0, 0, 37.824, 0, 0, -1, null, null, null, -8.804, null, null],
@@ -3499,7 +3500,7 @@
   "orochi-or-3k": {
     "mesh": "e0d9ce7cd68858f9",
     "cuts": {
-      "head": [0.004, 0, 48.574, 0, 0.34202, 0.939693, -4.044, null, null, 4.053, null, null],
+      "head": [0, 5.5, 49.4, 0, 0.766044, 0.642788, -5.3, 5.5, null, 5.3, null, null],
       "left-upper-arm": [-10.778, 0, 0, -1, 0, 0, null, null, null, -10.778, null, null],
       "left-forearm": [0, 0, 44.043, 0, 0, -1, null, null, null, -10.778, null, null],
       "left-hand": [0, 0, 39.909, 0, 0, -1, null, null, null, -10.778, null, null],
@@ -3714,7 +3715,7 @@
   "penetrator-ptr-8d": {
     "mesh": "17d212ee773c0774",
     "cuts": {
-      "head": [0, 0, 39.4, 0, 0.34202, 0.939693, -4.2, null, null, 4.2, null, null],
+      "head": [0, 10, 36.1, 0, 0.48481, 0.87462, -3, null, 34.8, 4.05, null, null],
       "left-upper-arm": [-17.133, 0, 0, -1, 0, 0, null, null, null, -17.133, null, null],
       "left-forearm": [1.592, 0, 32.165, 0, 0, -1, null, null, null, -11.931, null, null],
       "left-hand": [1.592, 0, 24.49, 0, 0, -1, null, null, null, -11.931, null, null],
@@ -3990,7 +3991,7 @@
   "seraph-c-srp-oa-dominus-earlier-sculpt": {
     "mesh": "42204e495d5f59ed",
     "cuts": {
-      "head": [0, 0, 41.2, 0, 0.029987, 0.99955, -7.5, null, 36, 7.5, null, null],
+      "head": [0, -10, 45.5, 0, 0.374607, 0.927184, -7.5, null, 36, 7.5, null, null],
       "left-upper-arm": [-13.2, 0, 0, -1, 0, 0, null, null, null, -13.2, null, null],
       "left-forearm": [-1.925, 0, 35.308, 0, 0, -1, null, null, null, -14.787, null, null],
       "left-hand": [0, 0, 40, 0, 0, -1, null, -9.5, null, -12.4, -0.5, 40],
@@ -4044,7 +4045,7 @@
   "seraph-c-srp-oc-comminus": {
     "mesh": "1ca6d1eaea32da77",
     "cuts": {
-      "head": [0, 0, 43, 0, 0.139173, 0.990268, -5.2, null, 40, 3.4, null, null],
+      "head": [0, 0, 44.8, 0, 0.052336, 0.99863, -5.05, null, 40, 3.05, null, null],
       "left-upper-arm": [-14.141, 0, 0, -1, 0, 0, null, null, null, -14.141, null, null],
       "left-forearm": [0, 0, 38.807, 0, 0, -1, null, null, null, -14.141, null, null],
       "left-hand": [0, 0, 32.488, 0, 0, -1, null, null, null, -14.141, null, null],
@@ -4098,7 +4099,7 @@
   "seraph-c-srp-od-luminos-earlier-sculpt": {
     "mesh": "fef68cb7a1baa565",
     "cuts": {
-      "head": [0, 0, 40.91, -0.10934, 0, 0.994004, -8.4, null, 36, 8.4, null, null],
+      "head": [0, -10, 45.5, 0, 0.309017, 0.951057, -7.5, null, 36, 7.5, null, null],
       "left-upper-arm": [-13.5, 0, 0, -1, 0, 0, null, null, null, -13.5, null, null],
       "left-forearm": [0, 0, 38.365, 0, 0, -1, null, null, null, -14.715, null, null],
       "left-hand": [-11, 0, 0, -1, 0, 0, null, null, 40.3, -11, null, null],
@@ -4152,7 +4153,7 @@
   "seraph-c-srp-os-caelestis": {
     "mesh": "e4fe882bf575e591",
     "cuts": {
-      "head": [0, 0, 43, 0, 0.069756, 0.997564, -5.2, null, 40, 5.2, null, null],
+      "head": [0, 3, 45.1, 0, -0.043619, 0.999048, -5.05, null, 40, 4.93, null, null],
       "left-upper-arm": [-16.29, 0, 0, -1, 0, 0, null, null, null, -16.29, null, null],
       "left-forearm": [0, 0, 43.89, 0, 0, -1, null, null, null, -14.118, null, null],
       "left-hand": [0, 0, 34.324, 0, 0, -1, null, null, null, -14.118, null, null],
@@ -4269,7 +4270,7 @@
   "shadow-cat-iii-b": {
     "mesh": "abb5111ee9819c05",
     "cuts": {
-      "head": [0, 0, 50.818, 0, 0.5, 0.866025, -3.305, null, null, 4.484, null, null],
+      "head": [0, 14, 43, 0, 0.573576, 0.819152, -5.6, null, null, 5.9, null, null],
       "left-upper-arm": [-15.5, 0, 0, -1, 0, 0, null, null, null, -15.5, null, null],
       "left-forearm": [0, 0, 39.925, 0, 0, -1, null, null, null, -15.5, null, null],
       "left-hand": [0, 0, 35.968, 0, 0, -1, null, null, null, -15.5, null, null],
@@ -4461,7 +4462,7 @@
   "shrike-2": {
     "mesh": "9a1691aad36ab82b",
     "cuts": {
-      "head": [0, 0, 39.11, 0, 0.642788, 0.766044, -4.76, -6.78, null, 3.56, null, null],
+      "head": [0, 4.7, 35.65, 0, 0.573576, 0.819152, -4.76, -6.78, 35.65, 3.56, null, null],
       "left-upper-arm": [-8.4, 0, 0, -1, 0, 0, null, -8, null, -8.4, null, null],
       "left-forearm": [-8.4, 0, 0, -1, 0, 0, null, 6, null, -8.4, null, null],
       "left-hand": [0, 0, 25, 0, 0, -1, null, null, null, -7.5, null, 25],
@@ -4473,7 +4474,7 @@
   "shrike-3": {
     "mesh": "9e633dcf8e32d6f5",
     "cuts": {
-      "head": [0, 0, 37.23, 0, 0.642788, 0.766044, -3.95, -6.44, null, 3.94, null, null],
+      "head": [0, 4.4, 34, 0, 0.573576, 0.819152, -3.95, -6.44, 34, 3.94, null, null],
       "left-upper-arm": [-9.6, 0, 0, -1, 0, 0, null, -8, null, -9.6, null, null],
       "left-forearm": [-7.5, 0, 0, -1, 0, 0, null, 4, null, -7.5, null, null],
       "left-hand": [0, 0, 29.2, 0, 0, -1, null, null, null, -7.4, null, 29.2],
@@ -4488,7 +4489,7 @@
   "shrike-build-1": {
     "mesh": "f8e1058e68f13fd3",
     "cuts": {
-      "head": [0, 0, 43.98, 0, 0.642788, 0.766044, -4.59, -7.21, null, 4.49, null, null],
+      "head": [0, 5.1, 39.62, 0, 0.573576, 0.819152, -4.59, -7.21, 39.62, 4.49, null, null],
       "left-upper-arm": [-9, 0, 0, -1, 0, 0, null, -9.6, null, -9, null, null],
       "left-forearm": [-6, 0, 0, -1, 0, 0, null, 6, null, -6, null, null],
       "left-hand": [0, 0, 33, 0, 0, -1, null, null, null, -8, null, 33],
@@ -4533,7 +4534,7 @@
   "silver-fox-svr-5x": {
     "mesh": "75134f6d8faf9208",
     "cuts": {
-      "head": [0, 0, 44.282, 0, 0.5, 0.866025, -4.616, null, null, 4.616, null, null],
+      "head": [0, 11, 37.4, -0.071633, 0.809017, 0.583404, -7.7, null, 38.05, 5.85, null, null],
       "left-upper-arm": [-10.873, 0, 0, -1, 0, 0, null, null, null, -10.873, null, null],
       "left-forearm": [0.286, 0, 37.161, 0, 0, -1, null, null, null, -10.873, null, null],
       "left-hand": [0.286, 0, 32.389, 0, 0, -1, null, null, null, -10.873, null, null],
@@ -4548,7 +4549,7 @@
   "silver-fox-svr-5y": {
     "mesh": "ac040fd05630e8af",
     "cuts": {
-      "head": [0, 0, 42.6, 0, 0.5, 0.866025, -5.6, null, null, 5.6, null, null],
+      "head": [0, 9.8, 35.6, 0, 0.951057, 0.309017, -8, null, 35.2, 8, null, null],
       "left-upper-arm": [-8.35, 0, 0, -1, 0, 0, null, null, 31, -8.35, null, null],
       "left-forearm": [-8.35, 0, 0, -1, 0, 0, null, null, 31, -8.35, null, null],
       "left-hand": [-8.35, 0, 0, -1, 0, 0, null, null, 31, -8.35, null, null],
@@ -4619,7 +4620,8 @@
   "stormwolf-a": {
     "mesh": "f22f55ff3206defd",
     "cuts": {
-      "head": [0, 0, 46.7, 0, 0.642788, 0.766044, -4.2, null, null, 6.35, null, 45.2],
+      "head": [0, 6.9, 43.7, 0, 0.866025, 0.5, -4.2, 6.65, null, 4.6, null, null],
+      "right-torso": [6, 0, 0, 1, 0, 0, null, null, null, null, null, null],
       "left-upper-arm": [-10.661, 0, 0, -1, 0, 0, null, null, null, -10.661, null, null],
       "left-forearm": [-0.185, 0, 33.728, 0, 0, -1, null, null, null, -9.855, null, null],
       "left-hand": [-0.185, 0, 26.68, 0, 0, -1, null, null, null, -9.855, null, null],
@@ -4637,7 +4639,8 @@
   "stormwolf-b": {
     "mesh": "1cd2795d49e8c011",
     "cuts": {
-      "head": [0, 0, 49.074, 0.249016, 0.741914, 0.622539, -6.45, null, null, 3.804, null, 46.2],
+      "head": [0, 5.4, 43.4, 0, 0.766044, 0.642788, -4.6, 5.6, null, 4.6, null, null],
+      "left-torso": [-6.6, 0, 0, -1, 0, 0, null, null, null, null, null, null],
       "left-upper-arm": [-10.144, 0, 0, -1, 0, 0, null, null, null, -10.144, null, null],
       "left-forearm": [-0.411, 0, 32.772, 0, 0, -1, null, null, null, -7.898, null, null],
       "left-hand": [-0.411, 0, 30.863, 0, 0, -1, null, null, null, -7.898, null, null],
@@ -4655,7 +4658,7 @@
   "stormwolf-c": {
     "mesh": "78e0afda1fc9bf77",
     "cuts": {
-      "head": [0, 0, 46.449, 0, 0.642788, 0.766044, -4.628, null, null, 3.829, null, null],
+      "head": [0, 5.6, 43.2, 0, 0.766044, 0.642788, -4.6, 5.6, null, 4.6, null, null],
       "left-upper-arm": [-10.4, 0, 0, -1, 0, 0, null, null, null, -10.4, null, null],
       "left-forearm": [-0.185, 0, 33.728, 0, 0, -1, null, null, null, -9.855, null, null],
       "left-hand": [-0.185, 0, 26.68, 0, 0, -1, null, null, null, -9.855, null, null],
@@ -4673,7 +4676,7 @@
   "stormwolf-d": {
     "mesh": "d1c67d6c13382e1e",
     "cuts": {
-      "head": [0, 0, 46.449, 0, 0.642788, 0.766044, -4.628, null, null, 3.829, null, null],
+      "head": [0, 6.7, 40.8, 0, 0.707107, 0.707107, -4.25, 6.8, null, 4.6, null, null],
       "left-upper-arm": [-10.661, 0, 0, -1, 0, 0, null, null, null, -10.661, null, null],
       "left-forearm": [-0.185, 0, 33.728, 0, 0, -1, null, null, null, -9.855, null, null],
       "left-hand": [0, 0, 27.5, 0, 0, -1, null, -5, null, -5.8, 5, null],
@@ -4691,7 +4694,7 @@
   "stormwolf-prime": {
     "mesh": "1397f7d14491e7c5",
     "cuts": {
-      "head": [0, 0, 46.449, 0, 0.642788, 0.766044, -4.628, null, null, 3.829, null, null],
+      "head": [0, 6, 43.5, 0, 0.819152, 0.573576, -4.6, 6.75, null, 4.6, null, null],
       "left-upper-arm": [-10.661, 0, 0, -1, 0, 0, null, null, null, -10.661, null, null],
       "left-forearm": [-0.185, 0, 33.728, 0, 0, -1, null, null, null, -9.855, null, null],
       "left-hand": [0, 0, 27.5, 0, 0, -1, null, -5, null, -5.8, 5, null],
@@ -4778,7 +4781,7 @@
   "sunder-sd1-od": {
     "mesh": "c8af2e8354a67bca",
     "cuts": {
-      "head": [0, 0, 51.839, 0, 0.642788, 0.766044, -3.901, null, null, 3.901, null, null],
+      "head": [0, 11.6, 40.8, 0, 0.766044, 0.642788, -5.2, null, null, 5.2, null, null],
       "left-upper-arm": [-15.261, 0, 0, -1, 0, 0, null, null, null, -15.261, null, null],
       "left-forearm": [0, 0, 43.216, 0, 0, -1, null, null, null, -15.261, null, null],
       "left-hand": [0, 0, 38.701, 0, 0, -1, null, null, null, -15.261, null, null],
@@ -4811,7 +4814,7 @@
   "sunder-sd1-of": {
     "mesh": "cc1bac3ecb16f70a",
     "cuts": {
-      "head": [0, 0, 47.8, 0, 0.642788, 0.766044, -4.4, null, null, 4.4, null, null],
+      "head": [0, 9.8, 40.6, 0, 0.766044, 0.642788, -5.9, null, null, 4.6, null, null],
       "left-upper-arm": [-16.211, 0, 0, -1, 0, 0, null, null, null, -16.211, null, null],
       "left-forearm": [-0.53, 0, 42.941, 0, 0, -1, null, null, null, -16.211, null, null],
       "left-hand": [-7.6, 0, 0, -1, 0, 0, -9.1, -1.4, 33, -7.6, 6.4, 34.68],
@@ -4823,7 +4826,7 @@
   "sunder-sd1-og": {
     "mesh": "0b374da3fc21b07e",
     "cuts": {
-      "head": [0, 0, 47.8, 0, 0.573576, 0.819152, -3.9, null, null, 3.9, null, null],
+      "head": [0, 11, 39.2, 0, 0.766044, 0.642788, -5.2, null, 39.4, 5.2, null, null],
       "left-upper-arm": [-14.741, 0, 0, -1, 0, 0, null, null, null, -14.741, null, null],
       "left-forearm": [0, 0, 41.067, 0, 0, -1, null, null, null, -12.776, null, null],
       "left-hand": [0, 0, 36.57, 0, 0, -1, null, null, null, -12.776, null, null],
@@ -4841,7 +4844,7 @@
   "sunder-sd1-or": {
     "mesh": "e3913e869e04a40b",
     "cuts": {
-      "head": [0, 0, 49.098, 0, 0.5, 0.866025, -3.921, null, null, 4.979, null, null],
+      "head": [0, 11.6, 40.8, 0, 0.766044, 0.642788, -5.2, null, 41.1, 5.2, null, null],
       "left-upper-arm": [-15.261, 0, 0, -1, 0, 0, null, null, null, -15.261, null, null],
       "left-forearm": [0, 0, 43.216, 0, 0, -1, null, null, null, -15.261, null, null],
       "left-hand": [0, 0, 38.701, 0, 0, -1, null, null, null, -15.261, null, null],
@@ -4877,7 +4880,7 @@
   "tenshi-tn-10-o": {
     "mesh": "bd940f3fc8478a4a",
     "cuts": {
-      "head": [0, 0, 43.5, 0, 0.766044, 0.642788, -3.2, null, null, 3.2, null, null],
+      "head": [0, 13.4, 29, 0, 0.707107, 0.707107, -4.4, null, 29.2, 4.4, null, null],
       "left-upper-arm": [-16.897, 0, 0, -1, 0, 0, null, null, null, -16.897, null, null],
       "left-forearm": [0, 0, 39, 0, 0, -1, null, null, null, -13.8, null, null],
       "left-hand": [0, 0, 34, 0, 0, -1, null, -8, null, -11.5, null, null],
@@ -4895,7 +4898,7 @@
   "tenshi-tn-10-oa": {
     "mesh": "16c67c23ed75c980",
     "cuts": {
-      "head": [0, 0, 41.396, 0, 0.642788, 0.766044, -2.969, null, null, 2.969, null, null],
+      "head": [0, 13.4, 30, 0, 0.707107, 0.707107, -4.4, null, 30, 4.4, null, null],
       "left-upper-arm": [-16.897, 0, 0, -1, 0, 0, null, null, null, -16.897, null, null],
       "left-forearm": [0, 0, 36.815, 0, 0, -1, null, null, null, -15.02, null, null],
       "left-hand": [0, 0, 35.6, 0, 0, -1, null, -14, null, -11.6, null, null],
@@ -4925,7 +4928,7 @@
   "tenshi-tn-10-or": {
     "mesh": "597694c66b3e1460",
     "cuts": {
-      "head": [0, 0, 46.762, 0, 0.766044, 0.642788, -3.017, null, null, 3.017, null, null],
+      "head": [0, 13.4, 30.4, 0, 0.766044, 0.642788, -4.2, null, 30.9, 4.2, null, null],
       "left-upper-arm": [-16.897, 0, 0, -1, 0, 0, null, null, null, -16.897, null, null],
       "left-forearm": [0, 0, 36.815, 0, 0, -1, null, null, null, -15.02, null, null],
       "left-hand": [0, 0, 36.2, 0, 0, -1, null, -14, null, -11, null, null],
@@ -4958,7 +4961,7 @@
   "thorn-the-n1": {
     "mesh": "5e002778b4b03284",
     "cuts": {
-      "head": [0, 0, 38.6, 0, 0.707107, 0.707107, -4.4, null, null, 2.6, null, null],
+      "head": [0, 2, 38, 0, 0.34202, 0.939693, -4.9, null, 37.9, 2.45, null, 43.2],
       "left-upper-arm": [-8.6, 0, 0, -1, 0, 0, null, null, null, -8.6, null, null],
       "left-forearm": [-6.5, 0, 0, -1, 0, 0, null, 7.5, null, -6.5, null, null],
       "left-hand": [-6.5, 0, 0, -1, 0, 0, null, 7.5, null, -6.5, null, null],
@@ -4982,7 +4985,7 @@
   "thorn-the-nb": {
     "mesh": "1108dfae01632dfd",
     "cuts": {
-      "head": [0, 0, 39.5, 0, 0.573576, 0.819152, -2.7, null, null, 5.4, null, null],
+      "head": [0, 2.2, 38.8, 0, 0.34202, 0.939693, -2.1, null, 38.9, 5.2, null, 43.8],
       "left-upper-arm": [-9.2, 0, 0, -1, 0, 0, null, null, null, -9.2, null, null],
       "left-forearm": [-9.2, 0, 0, -1, 0, 0, null, null, null, -9.2, null, null],
       "left-hand": [-9.2, 0, 0, -1, 0, 0, null, null, null, -9.2, null, null],
@@ -4997,7 +5000,7 @@
   "thorn-the-t": {
     "mesh": "eab4b37a1ff89815",
     "cuts": {
-      "head": [0, 0, 39, 0, 0.573576, 0.819152, -3.2, null, null, 3.6, null, null],
+      "head": [0, 2.2, 38.7, 0, 0.34202, 0.939693, -3.2, null, 38.7, 3.85, null, 43.8],
       "left-upper-arm": [-8.5, 0, 0, -1, 0, 0, null, null, null, -8.5, null, null],
       "left-forearm": [-8.5, 0, 0, -1, 0, 0, null, null, null, -8.5, null, null],
       "left-hand": [-8.5, 0, 0, -1, 0, 0, null, null, null, -8.5, null, null],
@@ -5104,7 +5107,7 @@
   "thunder-thr-c4": {
     "mesh": "36314caba9c6b353",
     "cuts": {
-      "head": [0, 5.005, 40.962, 0, 0.34202, 0.939693, -6, null, null, 6, null, null],
+      "head": [0, 6, 43.1, 0, 0.34202, 0.939693, -5.7, null, 43.15, 5.7, null, null],
       "left-upper-arm": [-10.72, 0, 0, -1, 0, 0, null, null, null, -10.72, null, null],
       "left-forearm": [-1.165, 0, 36.177, 0, 0, -1, null, null, null, -10.722, null, null],
       "left-hand": [-1.165, 0, 32.224, 0, 0, -1, null, null, null, -10.722, null, null],
@@ -5140,7 +5143,7 @@
   "thunderbolt-primitive": {
     "mesh": "3b885306d9661995",
     "cuts": {
-      "head": [0, 0, 45.8, 0, 0.707107, 0.707107, -5.4, 2, 36.3, 2.7, null, null],
+      "head": [0, 9.5, 36.2, 0, 0.906308, 0.422618, -4.45, null, 36, 2.95, null, null],
       "left-upper-arm": [-12.301, 0, 0, -1, 0, 0, null, null, null, -12.301, null, null],
       "left-forearm": [2.023, 0, 35.801, 0, 0, -1, null, null, null, -12.301, null, null],
       "left-hand": [2.023, 0, 29.017, 0, 0, -1, null, null, null, -12.301, null, null],
@@ -5202,7 +5205,7 @@
   "toyama-standard": {
     "mesh": "e304128b04fdf8a2",
     "cuts": {
-      "head": [0, 0, 42.541, 0, 0.642788, 0.766044, -2.625, null, null, 2.625, null, null],
+      "head": [0, 4.3, 37.6, 0, 0.906308, 0.422618, -3.1, null, 37.3, 3.1, null, null],
       "left-upper-arm": [-12.8, 0, 0, -1, 0, 0, null, null, null, -12.8, null, null],
       "left-forearm": [0, 0, 40.8, 0, 0, -1, null, null, null, -12.8, null, null],
       "left-hand": [0, 0, 35.4, 0, 0, -1, null, null, null, -12.8, null, null],
@@ -5238,7 +5241,7 @@
   "toyama-tym-1b": {
     "mesh": "ab0c368f500e20ff",
     "cuts": {
-      "head": [0, 0, 41.91, 0, 0.5, 0.866025, -2.856, null, null, 2.856, null, null],
+      "head": [0, 7.5, 38, 0, 0.766044, 0.642788, -2.7, null, null, 2.7, null, null],
       "left-upper-arm": [-12.302, 0, 0, -1, 0, 0, null, null, null, -12.302, null, null],
       "left-forearm": [0, 0, 39.181, 0, 0, -1, null, null, null, -12.302, null, null],
       "left-hand": [0, 0, 33.496, 0, 0, -1, null, null, null, -12.302, null, null],
@@ -5441,7 +5444,7 @@
   "uraeus-uae-7r": {
     "mesh": "17744bc1b59a7910",
     "cuts": {
-      "head": [0, 0, 38.6, 0, 0.766044, 0.642788, -2.95, null, 35.5, 3.3, null, 43.5],
+      "head": [0, 4.5, 34.6, 0, 0.743145, 0.669131, -2.7, null, 35.5, 2.75, null, 43.5],
       "left-upper-arm": [-18.276, 0, 0, -1, 0, 0, null, null, null, -18.276, null, null],
       "left-forearm": [-0.751, 0, 34.315, 0, 0, -1, null, null, null, -13.408, null, null],
       "left-hand": [-8.35, 0, 0, -1, 0, 0, -8.65, -11.8, 42.8, -8.35, -10.3, 43.7],
@@ -5848,7 +5851,7 @@
   "warhammer-primitive": {
     "mesh": "1c6a9ee8ce7917ef",
     "cuts": {
-      "head": [0, 0, 42.311, 0, 0.5, 0.866025, -3.317, null, null, 3.317, null, null],
+      "head": [0, 11, 35.3, 0, 0.766044, 0.642788, -2.75, null, null, 2.75, null, null],
       "left-upper-arm": [-11.066, 0, 0, -1, 0, 0, null, null, null, -11.066, null, null],
       "left-forearm": [0, 0, 35.082, 0, 0, -1, null, null, null, -10.215, null, null],
       "left-hand": [0, 0, 27.735, 0, 0, -1, null, null, null, -10.215, null, null],
@@ -5953,7 +5956,7 @@
   "whitworth-standing": {
     "mesh": "c8c6bdbfbc7c09f6",
     "cuts": {
-      "head": [0, 0, 39.587, 0, 0.34202, 0.939693, -6.01, null, null, 5.421, null, null],
+      "head": [0, 0, 40.7, 0, 0.104528, 0.994522, -5.6, null, 40.1, 5.6, null, null],
       "left-upper-arm": [-8.833, 0, 0, -1, 0, 0, null, null, null, -8.833, null, null],
       "left-forearm": [0, 0, 37.267, 0, 0, -1, null, null, null, -8.833, null, null],
       "left-hand": [0, 0, 32.314, 0, 0, -1, null, null, null, -8.833, null, null],
@@ -5982,7 +5985,7 @@
   "yeoman-redesign": {
     "mesh": "7c803215c5f9d961",
     "cuts": {
-      "head": [-0.8, 0, 44.683, 0, 0.5, 0.866025, -6.22, null, null, 2.031, null, null],
+      "head": [0, 10.9, 34.4, 0, 0.866025, 0.5, -6.2, null, 35.4, 3.7, null, null],
       "left-upper-arm": [-8.6, 0, 0, -1, 0, 0, null, null, null, null, null, null],
       "left-forearm": [-8.6, 0, 0, -1, 0, 0, null, null, null, null, null, null],
       "left-hand": [-8.6, 0, 0, -1, 0, 0, null, null, null, null, null, null],
@@ -6009,7 +6012,7 @@
   "yeoman-ymn-6y": {
     "mesh": "11ad3b138e8c6d76",
     "cuts": {
-      "head": [0, 0, 51.923, 0, 0.5, 0.866025, -2.693, null, null, 2.693, null, null],
+      "head": [0, 16.7, 41.5, 0, 0.642788, 0.766044, -4.95, null, null, 4.95, null, null],
       "left-upper-arm": [-13.95, 0, 0, -1, 0, 0, null, null, null, null, null, null],
       "left-forearm": [-13.95, 0, 0, -1, 0, 0, null, null, null, null, null, null],
       "left-hand": [-13.95, 0, 0, -1, 0, 0, null, null, null, null, null, null],

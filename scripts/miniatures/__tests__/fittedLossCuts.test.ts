@@ -343,6 +343,16 @@ describe('runFittedLossCuts', () => {
     ).toThrow('out of date');
   });
 
+  it.each(['{}', '[]', '42', 'null'])(
+    'fails --check on data without a print: %s',
+    (data) => {
+      writeFileSync(out, data);
+      expect(() => runFittedLossCuts(['--check'], out, models)).toThrow(
+        'holds no prints',
+      );
+    },
+  );
+
   it('fails --check on other bytes and leaves the file alone', () => {
     twoBatches();
     runFittedLossCuts([folder], out, models);

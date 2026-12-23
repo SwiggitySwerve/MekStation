@@ -265,10 +265,11 @@ export function runFittedLossCuts(
     return `Wrote the fitted cuts of ${Object.keys(prints).length} prints to ${outputFile}.`;
   }
   const actual = readFileSync(outputFile, 'utf8');
-  const committed = JSON.parse(actual) as Record<string, unknown>;
+  const committed = (JSON.parse(actual) ?? {}) as Record<string, unknown>;
+  const count = Object.keys(committed).length;
+  if (count === 0) throw Error(`${outputFile} holds no prints.`);
   const faults = committedFaults(committed, models, rejected);
   if (faults.length > 0) throw Error(faults.join('\n'));
-  const count = Object.keys(committed).length;
   if (!folder || !existsSync(folder))
     return `Validated ${count} prints in ${outputFile}; no fit folder to compare with.`;
   const select = only.length > 0 ? only : Object.keys(committed);

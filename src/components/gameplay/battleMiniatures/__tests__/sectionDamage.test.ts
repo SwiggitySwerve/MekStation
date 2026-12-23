@@ -159,7 +159,7 @@ it('loads every cut table, and each table has a model here', () => {
   for (const { chassisId, sectionCuts } of designs) {
     expect(bases).toContain(chassisId);
     // A table with cuts is proved on the plain print and on a mount.
-    if (!sectionCuts) continue;
+    if (!sectionCuts?.length) continue;
     expect(assets).toContain(chassisId);
     expect(
       bases.filter((base) => base === chassisId).length,
@@ -225,7 +225,7 @@ function cutsInUse(
   intact: readonly ITriangle[],
 ): readonly ISectionCut[] {
   const table = designs.find((t) => t.chassisId === baseOf(shown.id));
-  if (table?.sectionCuts) return table.sectionCuts;
+  if (table?.sectionCuts?.length) return table.sectionCuts;
   // Only the bounds of the drawn triangles count here.
   const drawn = intact.map(({ group, points }) => ({
     group: group as MechPartGroup,
