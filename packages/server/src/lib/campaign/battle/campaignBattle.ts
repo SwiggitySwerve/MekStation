@@ -19,6 +19,7 @@ import type {
 } from '@/types/gameplay';
 
 import { gameUnitsWithAdaptedCombatSeeds } from '@/engine/InteractiveSession.setup';
+import { deriveCombatOutcome } from '@/lib/battle-session/outcome/combatOutcome';
 import {
   type CampaignAction,
   CampaignActionRefused,
@@ -31,7 +32,6 @@ import {
   saveCampaignBattle,
   type ICampaignBattleSave,
 } from '@/lib/campaign/battle/campaignBattleRecord';
-import { deriveCombatOutcome } from '@/lib/combat/outcome/combatOutcome';
 import { eventStorageCopy } from '@/lib/events/replay/eventValues';
 import { SeededDiceRoller } from '@/lib/multiplayer/server/RollCapture';
 import {

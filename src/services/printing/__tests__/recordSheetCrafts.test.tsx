@@ -15,7 +15,6 @@ import { getRecordSheetService } from '@/services/printing/RecordSheetService';
 import { bindAerospace } from '@/services/printing/svgRecordSheetRenderer/aerospace/bindings';
 import { selectAerospaceTemplate } from '@/services/printing/svgRecordSheetRenderer/aerospace/selectTemplate';
 import { renderAerospaceTemplated } from '@/services/printing/svgRecordSheetRenderer/renderTemplated';
-import { createDefaultAerospaceState } from '@/stores/aerospaceState';
 import {
   AerospaceStoreContext,
   createNewAerospaceStore,
@@ -29,6 +28,7 @@ import {
   AerospaceSubType,
 } from '@/types/unit/AerospaceInterfaces';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
 import { normalizeArcLocation } from '@/utils/construction/aerospace/aerospaceBVArcs';
 
 import manifest from '../../../../config/mm-data-assets.json';

@@ -35,10 +35,7 @@ describe('UnitReference — neutral dependency-free owner & pure UI isolation', 
         jest.doMock('@/services/units/CustomUnitApiService', failOnImport);
         jest.doMock('@/services/units/UnitSearchService', failOnImport);
         jest.doMock('@/services/units/NodeCanonicalUnitService', failOnImport);
-        jest.doMock(
-          '@/services/campaignPersistence/fetchAssignedDesign',
-          failOnImport,
-        );
+        jest.doMock('@/lib/campaign/fetchAssignedDesign', failOnImport);
         jest.doMock('@/services/persistence/SQLiteService', failOnImport);
         jest.doMock('@/stores/useForceStore', failOnImport);
         jest.doMock('@/stores/usePilotStore', failOnImport);
@@ -141,7 +138,7 @@ describe('UnitReference — neutral dependency-free owner & pure UI isolation', 
       jest.dontMock('@/services/units/CustomUnitApiService');
       jest.dontMock('@/services/units/UnitSearchService');
       jest.dontMock('@/services/units/NodeCanonicalUnitService');
-      jest.dontMock('@/services/campaignPersistence/fetchAssignedDesign');
+      jest.dontMock('@/lib/campaign/fetchAssignedDesign');
       jest.dontMock('@/services/persistence/SQLiteService');
       jest.dontMock('@/stores/useForceStore');
       jest.dontMock('@/stores/usePilotStore');

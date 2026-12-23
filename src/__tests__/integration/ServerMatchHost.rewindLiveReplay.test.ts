@@ -29,6 +29,7 @@ import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 import type { IVaultIdentity } from '@/types/vault';
 
+import { buildGmCombatRewindCommitDeps } from '@/api-routes/rewindCommitDeps';
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { issuePlayerToken } from '@/lib/multiplayer/client/issuePlayerToken';
@@ -52,7 +53,6 @@ import { foldMatchSession } from '@/lib/multiplayer/server/MatchSessionProjector
 import { recoverServerInteractiveSession } from '@/lib/multiplayer/server/matchUnitBootstrap';
 import { SeededDiceRoller } from '@/lib/multiplayer/server/RollCapture';
 import { ServerMatchHost } from '@/lib/multiplayer/server/ServerMatchHost';
-import { buildGmCombatRewindCommitDeps } from '@/pages-modules/api/rewindCommitDeps';
 import commitHandler from '@/pages/api/matches/[id]/rewind-commit';
 import {
   getSQLiteService,

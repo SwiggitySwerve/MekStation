@@ -23,10 +23,10 @@ import {
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
-import { createDefaultInfantryState } from '@/stores/infantryState';
 import { UnitContract } from '@/types/contracts';
 import { ForceType, type IForce } from '@/types/force';
 import { Era } from '@/types/temporal/Era';
+import { createDefaultInfantryState } from '@/unit-editor/infantryState';
 import * as bvAdapter from '@/utils/construction/bvAdapter';
 import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapping';
 import {

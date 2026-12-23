@@ -26,13 +26,13 @@ import {
 } from '@/services/units/handlers/vehicleHandlerWeight';
 import { VehicleUnitHandler } from '@/services/units/handlers/VehicleUnitHandler';
 import { VTOLUnitHandler } from '@/services/units/handlers/VTOLUnitHandler';
-import { createDefaultVehicleState } from '@/stores/vehicleState';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { RulesLevel, TechBase } from '@/types/enums';
 import { EquipmentCategory as C } from '@/types/equipment/EquipmentCategory';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
+import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 
 import { classifyTestTankMount } from '../mountedEquipmentTerms';
 import {

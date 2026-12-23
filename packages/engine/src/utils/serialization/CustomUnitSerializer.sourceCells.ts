@@ -1,6 +1,6 @@
 import type { ISourceOnlyCriticalSlot } from '@/services/units/unitLoaderService/criticalSlotRecognitionTypes';
-import type { UnitState } from '@/stores/unitState';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
+import type { UnitState } from '@/unit-editor/unitState';
 
 import {
   isSourceMarkerRemoved,

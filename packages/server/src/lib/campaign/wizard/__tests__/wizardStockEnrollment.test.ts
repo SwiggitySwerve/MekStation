@@ -10,7 +10,7 @@ import type { SoloEnrollment } from '@/types/campaign/SoloEnrollment';
 
 import { buildSoloEnrollment } from '@/lib/campaign/authority/soloEnrollment';
 import { WIZARD_REPRESENTATIVE_UNITS } from '@/lib/campaign/wizard/representativeUnits';
-import { CANONICAL_LIBRARY_SOURCE_VERSION } from '@/lib/kernelPlugin/mekstation/mekstationGamePlugin';
+import { CANONICAL_LIBRARY_SOURCE_VERSION } from '@/lib/game-plugin/mekstationGamePlugin';
 import {
   getSQLiteService,
   resetSQLiteService,

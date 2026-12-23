@@ -12,7 +12,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 
-import type { IMechTemplate as UnitTemplate } from '@/stores/unitTemplates';
+import type { IMechTemplate as UnitTemplate } from '@/unit-editor/unitTemplates';
 
 import { releaseCapitalShipView } from '@/services/units/unitLoaderService/capitalShipViewRegistry';
 import { getStoreForUnitType } from '@/services/units/unitLoaderService/definitionTypes';
@@ -51,8 +51,8 @@ export interface TabInfo {
   lastSubTab?: string;
 }
 
-export { UNIT_TEMPLATES } from '@/stores/unitTemplates';
-export type { IMechTemplate as UnitTemplate } from '@/stores/unitTemplates';
+export { UNIT_TEMPLATES } from '@/unit-editor/unitTemplates';
+export type { IMechTemplate as UnitTemplate } from '@/unit-editor/unitTemplates';
 
 // =============================================================================
 // Store Interface

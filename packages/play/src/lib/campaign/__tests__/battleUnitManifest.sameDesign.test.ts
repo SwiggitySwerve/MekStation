@@ -17,7 +17,7 @@ import type { IForce } from '@/types/force';
 import type { IPilot } from '@/types/pilot';
 
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
-import { buildPreparedBattleData } from '@/lib/gameplay/preBattleSessionBuilder';
+import { buildPreparedBattleData } from '@/lib/battle-session/preBattleSessionBuilder';
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { ForceRole, FormationLevel } from '@/types/campaign/enums';

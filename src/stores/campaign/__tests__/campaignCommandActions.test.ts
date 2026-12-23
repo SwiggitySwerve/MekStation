@@ -12,16 +12,16 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type { ILoan } from '@/types/campaign/Loan';
 
+import {
+  selectActiveLoans,
+  selectBalance,
+  selectVisibleContractOffers,
+} from '@/lib/campaign/campaignCommandSelectors';
 import { createLoan } from '@/lib/finances/loanService';
 import {
   SAMPLE_CANDIDATES,
   SAMPLE_OFFERS,
 } from '@/stores/campaign/__fixtures__/commandFixtures';
-import {
-  selectActiveLoans,
-  selectBalance,
-  selectVisibleContractOffers,
-} from '@/stores/campaign/campaignCommandSelectors';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import {
   createHostCoopSession,

@@ -8,10 +8,6 @@ import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { mapBattleArmorDefinitionToState } from '@/services/units/unitLoaderService/smallUnitDefinitionMapper';
 import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 import { UnitRepository } from '@/services/units/UnitRepository';
-import {
-  createDefaultBattleArmorState,
-  type BattleArmorState,
-} from '@/stores/battleArmorState';
 import { createBattleArmorStore } from '@/stores/useBattleArmorStore';
 import { BattleArmorLocation } from '@/types/construction/UnitLocation';
 import { UnitContract } from '@/types/contracts';
@@ -22,6 +18,10 @@ import {
   BattleArmorWeightClass,
   ManipulatorType,
 } from '@/types/unit/PersonnelInterfaces';
+import {
+  createDefaultBattleArmorState,
+  type BattleArmorState,
+} from '@/unit-editor/battleArmorState';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import { serializeCustomSmallUnitState } from '@/utils/serialization/CustomUnitSerializer';
 

@@ -5,6 +5,7 @@
  */
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
+import { projectSoloRoster } from '@/lib/battle-session/soloRoster';
 import {
   open,
   opponentId,
@@ -15,7 +16,6 @@ import {
   resolveCampaignAction,
   type ICampaignBattle,
 } from '@/lib/campaign/battle/campaignBattle';
-import { projectSoloRoster } from '@/lib/gameplay/soloRoster';
 import { Facing, GamePhase, GameSide, MovementType } from '@/types/gameplay';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';

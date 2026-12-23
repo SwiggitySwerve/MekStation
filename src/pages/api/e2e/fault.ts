@@ -4,4 +4,4 @@
  * and the guard/one-shot logic deserves unit coverage.
  */
 
-export { default } from '@/pages-modules/api/e2eFaultRoute';
+export { default } from '@/api-routes/e2eFaultRoute';

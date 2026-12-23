@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState, type ChangeEvent } from 'react';
 
-import type { InfantryBVWeaponField } from '@/stores/infantryState';
+import type { InfantryBVWeaponField } from '@/unit-editor/infantryState';
 
 import { useInfantryStore } from '@/stores/useInfantryStore';
 import { TechBase } from '@/types/enums/TechBase';

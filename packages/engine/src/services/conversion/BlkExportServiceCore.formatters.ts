@@ -1,6 +1,6 @@
-import type { ProtoMechState } from '@/stores/protoMechState';
 import type { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import type { VehicleEngineType } from '@/types/construction/EngineType';
+import type { ProtoMechState } from '@/unit-editor/protoMechState';
 
 import {
   AerospaceLocation,

@@ -24,11 +24,11 @@ import path from 'node:path';
 
 import type { IGameEvent } from '@/types/gameplay';
 
+import { type ApiErrorResponse } from '@/api-routes/routeHelpers';
 import {
   loadReplayLibraryNdjson,
   type IReplayLibraryBlockedLine,
 } from '@/lib/events/replay/ReplayLibraryLoadPipeline';
-import { type ApiErrorResponse } from '@/pages-modules/api/routeHelpers';
 import { ReplaySource } from '@/types/gameplay';
 import {
   isReplayLogAboveReaderMax,

@@ -4,18 +4,18 @@
  * Export JSON and prepare JSON or native source files for unit import.
  */
 
-import { FileError } from '@/services/common/errors';
+import {
+  createSingleton,
+  type SingletonFactory,
+} from '@/services/core/createSingleton';
+import { FileError } from '@/services/core/errors';
 import {
   IImportResult,
   IValidationResult,
   validResult,
   invalidResult,
   ValidationSeverity,
-} from '@/services/common/types';
-import {
-  createSingleton,
-  type SingletonFactory,
-} from '@/services/core/createSingleton';
+} from '@/services/core/types';
 
 /**
  * File service interface

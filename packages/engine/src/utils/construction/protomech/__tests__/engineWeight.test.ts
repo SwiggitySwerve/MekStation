@@ -1,11 +1,11 @@
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { ProtoMechUnitHandler } from '@/services/units/handlers/ProtoMechUnitHandler';
+import { createProtoMechStore } from '@/stores/useProtoMechStore';
+import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import {
   createDefaultProtoMechState,
   computeProtoMechBVFromState,
-} from '@/stores/protoMechState';
-import { createProtoMechStore } from '@/stores/useProtoMechStore';
-import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
+} from '@/unit-editor/protoMechState';
 import { computeProtoEngineWeight } from '@/utils/construction/protomech';
 import { calculateProtoMechBV } from '@/utils/construction/protomech/protoMechBV';
 

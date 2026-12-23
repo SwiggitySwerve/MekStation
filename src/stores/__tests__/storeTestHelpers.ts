@@ -7,13 +7,6 @@
 
 import { StoreApi } from 'zustand';
 
-import {
-  UnitState,
-  UnitStore,
-  CreateUnitOptions,
-  createDefaultUnitState,
-} from '@/stores/unitState';
-import { IComponentSelections } from '@/stores/useMultiUnitStore.types';
 import { createUnitStore } from '@/stores/useUnitStore';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { CockpitType } from '@/types/construction/CockpitType';
@@ -27,6 +20,13 @@ import {
   createDefaultComponentTechBases,
 } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
+import { IComponentSelections } from '@/unit-editor/multiUnitTabs';
+import {
+  UnitState,
+  UnitStore,
+  CreateUnitOptions,
+  createDefaultUnitState,
+} from '@/unit-editor/unitState';
 
 // =============================================================================
 // LocalStorage Mock

@@ -1,6 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 
-import { respondToStaticGetRequest as respondToEquipmentTechBasesGet } from '@/pages-modules/api/routeHelpers';
+import { respondToStaticGetRequest as respondToEquipmentTechBasesGet } from '@/api-routes/routeHelpers';
 import { ALL_TECH_BASES } from '@/types/enums/TechBase';
 
 export default async function handler(

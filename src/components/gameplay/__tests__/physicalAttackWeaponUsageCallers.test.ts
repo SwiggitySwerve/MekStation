@@ -10,7 +10,7 @@ import type { IPhysicalAttackContext } from '@/utils/gameplay/gameSessionPhysica
 
 import { withRuntimePhysicalWeaponLocationById } from '@/engine/InteractiveSession.physicalAttackContext';
 import { physicalContextByUnit } from '@/engine/InteractiveSession.resolvers';
-import { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
+import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.physicalAttackPlan';
 import {
   Facing,

@@ -5,10 +5,6 @@
  * the 6 VAL-INF-* rule ID registration requirement.
  */
 
-import {
-  createDefaultInfantryState,
-  calculateInfantryTransportWeight,
-} from '@/stores/infantryState';
 import { createInfantryStore } from '@/stores/useInfantryStore';
 import {
   InfantryMotive,
@@ -27,6 +23,10 @@ import {
 } from '@/types/unit/InfantryInterfaces';
 import { IInfantryFieldGun } from '@/types/unit/InfantryInterfaces';
 import { InfantryArmorKit } from '@/types/unit/PersonnelInterfaces';
+import {
+  createDefaultInfantryState,
+  calculateInfantryTransportWeight,
+} from '@/unit-editor/infantryState';
 import {
   FIELD_GUN_CATALOG,
   buildFieldGun,

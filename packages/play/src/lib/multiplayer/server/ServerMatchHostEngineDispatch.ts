@@ -1,7 +1,7 @@
 import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { IIntent } from '@/types/multiplayer/Protocol';
 
-import { weaponOptions } from '@/lib/gameplay/soloBattleWeaponForecast';
+import { weaponOptions } from '@/lib/battle-session/soloBattleWeaponForecast';
 import {
   GameSide,
   type IGameEvent,

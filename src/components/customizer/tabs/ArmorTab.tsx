@@ -24,12 +24,12 @@ import {
   type UnitValidationState,
 } from '@/hooks/useUnitValidation';
 import { selectArmorMassType } from '@/stores/unit/useUnitArmorStore';
-import { getTotalAllocatedArmor } from '@/stores/unitState';
 import { useCustomizerSettingsStore } from '@/stores/useCustomizerSettingsStore';
 import { useUnitStore } from '@/stores/useUnitStore';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
+import { getTotalAllocatedArmor } from '@/unit-editor/unitState';
 import { getArmorLocationIssues } from '@/utils/armor/armorLocationIssues';
 import {
   calculateArmorPoints,

@@ -1,1 +1,1 @@
-export { default } from '@/pages-modules/api/soloCampaignRoute';
+export { default } from '@/api-routes/soloCampaignRoute';

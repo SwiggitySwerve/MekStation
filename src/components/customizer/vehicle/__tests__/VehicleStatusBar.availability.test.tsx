@@ -1,8 +1,8 @@
 import { act, render, screen } from '@testing-library/react';
 import React from 'react';
 
-import type { VehicleState } from '@/stores/vehicleState';
 import type { IEquipmentItem } from '@/types/equipment';
+import type { VehicleState } from '@/unit-editor/vehicleState';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
@@ -10,15 +10,15 @@ import {
   createVehicleStore,
   VehicleStoreContext,
 } from '@/stores/useVehicleStore';
-import {
-  createDefaultVehicleState,
-  createEmptyVehicleArmorAllocation,
-} from '@/stores/vehicleState';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { RulesLevel, TechBase } from '@/types/enums';
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
+import {
+  createDefaultVehicleState,
+  createEmptyVehicleArmorAllocation,
+} from '@/unit-editor/vehicleState';
 import { computeSupportStructureWeight } from '@/utils/construction/vehicle/supportWeight';
 
 import { getBattleValueReadout } from '../../shared/unitStatStatus';

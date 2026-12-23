@@ -1,4 +1,4 @@
-import { ServiceError } from '@/services/common/errors';
+import { ServiceError } from '@/services/core/errors';
 
 import type { RecordSheetPrintableData } from './dispatchTarget';
 

@@ -21,6 +21,7 @@ import type {
   IGameUnit,
 } from '@/types/gameplay/GameSessionInterfaces';
 
+import { buildGmCombatRewindCommitDeps } from '@/api-routes/rewindCommitDeps';
 import { AUTHORITY_HISTORY_START } from '@/lib/events/checkpoints/AuthorityRecovery';
 import { BranchCheckpointCache } from '@/lib/events/checkpoints/BranchCheckpointCache';
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
@@ -38,7 +39,6 @@ import {
   foldMatchSession,
   matchAuthoritativePipeline,
 } from '@/lib/multiplayer/server/MatchSessionProjector';
-import { buildGmCombatRewindCommitDeps } from '@/pages-modules/api/rewindCommitDeps';
 import {
   getSQLiteService,
   resetSQLiteService,

@@ -1,6 +1,6 @@
 /** Parse a single recorded critical slot without initializing the equipment catalog.
  */
-import { parseEquipmentSizeNumber } from '@/utils/equipmentSize';
+import { parseEquipmentSizeNumber } from '@/utils/equipment/equipmentSize';
 
 export interface ICriticalSlotTokenParameters {
   /** Native :SIZE: value; invalid values retain their raw evidence. */

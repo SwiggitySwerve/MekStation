@@ -13,7 +13,7 @@ import type Database from 'better-sqlite3';
 
 import type { CampaignPilotRecords } from '@/lib/campaign/personnel/campaignPilotRecords';
 
-import { pilotHeldBySoloWorkspace } from '@/pages-modules/api/legacySoloWorkspaceGuard';
+import { pilotHeldBySoloWorkspace } from '@/api-routes/legacySoloWorkspaceGuard';
 import { PilotStatus, PilotType } from '@/types/pilot';
 
 /**

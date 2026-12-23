@@ -28,6 +28,7 @@ import type {
 import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 import type { IIntent } from '@/types/multiplayer/Protocol';
 
+import { buildGmCombatRewindCommitDeps } from '@/api-routes/rewindCommitDeps';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
@@ -37,7 +38,6 @@ import {
   RollCapture,
   SeededDiceRoller,
 } from '@/lib/multiplayer/server/RollCapture';
-import { buildGmCombatRewindCommitDeps } from '@/pages-modules/api/rewindCommitDeps';
 import { writeCampaignUnitConstruction } from '@/services/campaignPersistence/CampaignUnitConstructionStore';
 import { readAssignedDesign } from '@/services/campaignPersistence/readAssignedDesign';
 import {

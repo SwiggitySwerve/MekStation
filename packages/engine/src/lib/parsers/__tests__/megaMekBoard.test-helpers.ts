@@ -6,7 +6,7 @@ import { describe, expect, it } from '@jest/globals';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 
-import { parseMegaMekBoard } from '@/lib/parsers/megaMekBoard';
+import { parseMegaMekBoard } from '@/services/conversion/megaMekBoard';
 import { Facing } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 

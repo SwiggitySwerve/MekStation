@@ -5,7 +5,7 @@
  * and placement rules, and the single-unit weight assessment).
  */
 
-import type { ProtoMechState } from '@/stores/protoMechState';
+import type { ProtoMechState } from '@/unit-editor/protoMechState';
 
 import { ProtoMechLocation } from '@/types/construction/UnitLocation';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';

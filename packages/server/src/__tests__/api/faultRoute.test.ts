@@ -13,6 +13,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import handler from '@/api-routes/e2eFaultRoute';
 import {
   DurableMatchStore,
   clearStaleE2EFaultSentinels,
@@ -24,7 +25,6 @@ import {
   _setFailAtHeadUpdateForTests,
 } from '@/lib/multiplayer/server/DurableMatchStore';
 import { commitThenPublish } from '@/lib/multiplayer/server/ServerMatchHostPublication';
-import handler from '@/pages-modules/api/e2eFaultRoute';
 
 function stubRes() {
   const record: { status?: number; body?: unknown } = {};

@@ -7,13 +7,13 @@
 
 import { StoreApi } from 'zustand';
 
+import { pickUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
 import {
   VehicleStore,
   VehicleState,
   createDefaultVehicleState,
   CreateVehicleOptions,
-} from '@/stores/vehicleState';
-import { pickUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
+} from '@/unit-editor/vehicleState';
 import { logger } from '@/utils/logger';
 
 import { createVehicleStore, createNewVehicleStore } from './useVehicleStore';

@@ -1,4 +1,4 @@
-import type { ProtoMechState } from '@/stores/protoMechState';
+import type { ProtoMechState } from '@/unit-editor/protoMechState';
 
 import { ConventionalFighterUnitHandler } from '@/services/units/handlers/ConventionalFighterUnitHandler';
 /**

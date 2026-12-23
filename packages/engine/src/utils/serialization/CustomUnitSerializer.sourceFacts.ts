@@ -1,5 +1,5 @@
-import type { UnitState } from '@/stores/unitState';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
+import type { UnitState } from '@/unit-editor/unitState';
 
 import { mapLocation } from '@/services/conversion/LocationMappings';
 import {

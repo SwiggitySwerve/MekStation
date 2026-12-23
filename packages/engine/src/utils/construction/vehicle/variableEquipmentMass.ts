@@ -3,7 +3,7 @@ import { VARIABLE_EQUIPMENT_FORMULAS } from '@/services/equipment/variableEquipm
 import { TechBase, parseTechBase } from '@/types/enums/TechBase';
 import { isInfantrySupportWeapon } from '@/utils/equipment/ammunitionCompatibility';
 import { AMS_WEAPON_IDS } from '@/utils/equipment/equipmentConstants';
-import { parseMountSourceSize } from '@/utils/equipmentSize';
+import { parseMountSourceSize } from '@/utils/equipment/equipmentSize';
 
 import { isVariableCatalogWeight } from '../catalogWeight';
 import { hasNativeWeaponBVFlag } from '../equipmentBV/nativeWeaponFlags';

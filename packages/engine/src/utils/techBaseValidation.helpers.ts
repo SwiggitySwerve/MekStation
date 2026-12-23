@@ -1,7 +1,7 @@
-import { ISelectionMemory } from '@/stores/unitState';
 import { resolveXXLEngineSide } from '@/types/construction/EngineType';
 import { TechBaseComponent } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
+import { ISelectionMemory } from '@/unit-editor/unitState';
 
 import { COMPONENT_AFFECTED_SELECTIONS } from './techBaseValidation.mapping';
 import {

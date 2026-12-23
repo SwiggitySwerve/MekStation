@@ -9,7 +9,7 @@
  * opponent view.
  *
  * This route exists to close the orphan-rot gap raised by OMO Heavy Council
- * audit Phase 2 / Oracle seat: `packages/play/src/services/intel/intelGuardrails.ts` is
+ * audit Phase 2 / Oracle seat: `packages/engine/src/lib/battle-session/intelGuardrails.ts` is
  * reachable only through `useUnitInspectorProjection → TacticalUnitInspector
  * → GameplayLayout`, with no CI-enforced consumer route exercising the 4
  * opponent tiers end-to-end. Without this harness, a future refactor could

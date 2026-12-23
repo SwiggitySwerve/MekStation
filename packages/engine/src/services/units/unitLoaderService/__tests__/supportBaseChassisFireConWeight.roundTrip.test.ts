@@ -18,7 +18,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-import type { VehicleState } from '@/stores/vehicleState';
+import type { VehicleState } from '@/unit-editor/vehicleState';
 
 import { exportVehicleUnit } from '@/services/conversion/BlkExportVehicle';
 import { BlkParserService } from '@/services/conversion/BlkParserService';
@@ -31,8 +31,6 @@ import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { createSupportRegistryMass } from '@/services/units/handlers/supportRegistryMass';
 import { SupportVehicleUnitHandler } from '@/services/units/handlers/SupportVehicleUnitHandler';
 import { importBLKDefinition } from '@/services/units/importBLKDefinition';
-import { pickPersistedVehicleState } from '@/stores/unitDraftPersistence';
-import { createDefaultVehicleState } from '@/stores/vehicleState';
 import {
   clearAllVehicleStores,
   createVehicleFromFullState,
@@ -44,6 +42,8 @@ import { TechBase } from '@/types/enums/TechBase';
 import { Era } from '@/types/temporal/Era';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { pickPersistedVehicleState } from '@/unit-editor/unitDraftPersistence';
+import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 import smallSupportSources from '@/utils/construction/vehicle/__tests__/supportSmallVehicle.pinned.json';
 import { computeVehicleMountedWeightFigures } from '@/utils/construction/vehicle/mountedWeight';
 import { computeSupportVehicleWeight } from '@/utils/construction/vehicle/supportWeight';

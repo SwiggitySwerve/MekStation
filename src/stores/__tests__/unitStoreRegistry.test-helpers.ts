@@ -5,7 +5,6 @@
  * lookup, hydration, and cleanup operations.
  */
 
-import { createDefaultUnitState } from '@/stores/unitState';
 import {
   getUnitStore,
   hasUnitStore,
@@ -30,6 +29,7 @@ import {
   TechBaseComponent,
 } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
+import { createDefaultUnitState } from '@/unit-editor/unitState';
 import { isValidUUID } from '@/utils/uuid';
 
 import {

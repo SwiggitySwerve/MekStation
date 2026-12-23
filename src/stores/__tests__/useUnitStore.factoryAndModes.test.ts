@@ -3,11 +3,6 @@
  * The action groups are covered in useUnitStore.test.ts.
  */
 
-import {
-  createDefaultUnitState,
-  generateUnitId,
-  CreateUnitOptions,
-} from '@/stores/unitState';
 import { createUnitStore, createNewUnitStore } from '@/stores/useUnitStore';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { CockpitType } from '@/types/construction/CockpitType';
@@ -21,6 +16,11 @@ import {
   TechBaseComponent,
 } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
+import {
+  createDefaultUnitState,
+  generateUnitId,
+  CreateUnitOptions,
+} from '@/unit-editor/unitState';
 
 import {
   setupMockLocalStorage,

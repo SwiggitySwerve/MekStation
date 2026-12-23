@@ -5,8 +5,8 @@ import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IEncounter } from '@/types/encounter';
 import type { IForce } from '@/types/force';
 
+import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
 import PreBattlePage from '@/pages/gameplay/encounters/[id]/pre-battle';
-import { fetchAssignedDesign } from '@/services/campaignPersistence/fetchAssignedDesign';
 import { resetCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
@@ -83,7 +83,7 @@ jest.mock('@/stores/useGameplayStore', () => ({
     selector(gameplayState),
 }));
 
-jest.mock('@/services/campaignPersistence/fetchAssignedDesign', () => ({
+jest.mock('@/lib/campaign/fetchAssignedDesign', () => ({
   fetchAssignedDesign: jest.fn(),
 }));
 

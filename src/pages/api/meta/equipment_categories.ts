@@ -1,6 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 
-import { respondToStaticGetRequest as respondToEquipmentCategoriesGet } from '@/pages-modules/api/routeHelpers';
+import { respondToStaticGetRequest as respondToEquipmentCategoriesGet } from '@/api-routes/routeHelpers';
 import { EquipmentCategory } from '@/types/equipment';
 
 export default async function handler(

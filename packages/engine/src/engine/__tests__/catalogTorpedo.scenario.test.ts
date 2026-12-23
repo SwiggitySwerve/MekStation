@@ -11,7 +11,7 @@ import type {
   IGameEvent,
 } from '@/types/gameplay';
 
-import { weaponOptions } from '@/lib/gameplay/soloBattleWeaponForecast';
+import { weaponOptions } from '@/lib/battle-session/soloBattleWeaponForecast';
 import { GameEventType } from '@/types/gameplay';
 
 import { catalogBattle } from './catalogBattle';

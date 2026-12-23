@@ -14,7 +14,7 @@ import type {
 } from '@/types/gameplay';
 
 import { DENSE_FOREST } from '@/constants/scenario/mapPresets';
-import { SnapshotManager } from '@/simulation/snapshot/SnapshotManager';
+import { SnapshotManager } from '@/lib/simulation-files/SnapshotManager';
 import { GamePhase, GameSide } from '@/types/gameplay';
 import { STANDALONE_HOUSE_RULES } from '@/types/gameplay/HouseRules';
 import { ScenarioObjectiveType } from '@/types/scenario/ScenarioInterfaces';

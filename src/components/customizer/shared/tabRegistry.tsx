@@ -64,10 +64,10 @@ import { VehicleEquipmentTab } from '@/components/customizer/vehicle/VehicleEqui
 import { VehicleStructureTab } from '@/components/customizer/vehicle/VehicleStructureTab';
 import { VehicleTurretTab } from '@/components/customizer/vehicle/VehicleTurretTab';
 import { SvgIcon } from '@/components/ui/SvgIcon';
-import { AerospaceState } from '@/stores/aerospaceState';
-import { InfantryState } from '@/stores/infantryState';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { InfantryMotive } from '@/types/unit/InfantryInterfaces';
+import { AerospaceState } from '@/unit-editor/aerospaceState';
+import { InfantryState } from '@/unit-editor/infantryState';
 
 import { TabSpec } from './TabSpec';
 

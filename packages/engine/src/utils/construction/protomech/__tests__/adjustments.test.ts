@@ -1,13 +1,13 @@
 import {
-  computeProtoMechBVFromState,
-  createDefaultProtoMechState,
-} from '@/stores/protoMechState';
-import {
   clearAllProtoMechStores,
   hydrateOrCreateProtoMech,
 } from '@/stores/protoMechStoreRegistry';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import { getPilotSkillModifier } from '@/types/validation/BattleValue';
+import {
+  computeProtoMechBVFromState,
+  createDefaultProtoMechState,
+} from '@/unit-editor/protoMechState';
 
 import { calculateProtoMechBV, calculateProtoPointBV } from '../protoMechBV';
 import * as defense from '../protoMechBVDefensive';

@@ -21,7 +21,7 @@ let mockSelectedRosterUnits: readonly {
 let mockRouteCampaignId = 'campaign-alpha';
 // Stored copies have their own suite (*.assignedDesign.test.ts); these
 // units are unbound, so launch keeps the catalog rules this suite pins.
-jest.mock('@/services/campaignPersistence/fetchAssignedDesign', () => ({
+jest.mock('@/lib/campaign/fetchAssignedDesign', () => ({
   fetchAssignedDesign: jest.fn(async () => ({ kind: 'unbound' })),
 }));
 
@@ -471,7 +471,7 @@ describe('CampaignDashboardPage reactivity', () => {
   it('re-reads stored copies at launch and stops on a refusal before materializing', async () => {
     const { fetchAssignedDesign } = jest.requireMock<{
       fetchAssignedDesign: jest.Mock;
-    }>('@/services/campaignPersistence/fetchAssignedDesign');
+    }>('@/lib/campaign/fetchAssignedDesign');
     fetchAssignedDesign.mockClear();
     fetchAssignedDesign.mockResolvedValueOnce({
       kind: 'refused',

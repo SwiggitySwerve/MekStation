@@ -1,1 +1,1 @@
-export { default } from '@/pages-modules/api/encounterBattleRulesRoute';
+export { default } from '@/api-routes/encounterBattleRulesRoute';

@@ -7,7 +7,7 @@ import React, { useCallback, useMemo, useRef, useState } from 'react';
 
 import { hexTerrainFromGrid } from '@/engine/GameEngine.helpers';
 import { usePhaseQueueProjection } from '@/hooks/gameplay';
-import { revealedWeaponNames } from '@/lib/gameplay/battleWeaponNames';
+import { revealedWeaponNames } from '@/lib/battle-session/battleWeaponNames';
 import { computeMovementHeat } from '@/simulation/runner/phases/heatPhaseCalculations';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import { useGameplaySelector } from '@/stores/useGameplayStore';

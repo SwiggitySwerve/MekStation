@@ -1,10 +1,10 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import handler from '@/api-routes/e2ePerformanceProbeRoute';
 import {
   _resetCampaignHostRegistry,
   getCampaignHostRegistry,
 } from '@/lib/multiplayer/server/CampaignHostRegistry';
-import handler from '@/pages-modules/api/e2ePerformanceProbeRoute';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 
 const RUN_ID = 'performance-probe-suite-run';

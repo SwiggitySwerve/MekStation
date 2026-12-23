@@ -9,7 +9,7 @@ import '@/lib/p2p/localBattleHost';
 import { act, renderHook } from '@testing-library/react';
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';
-import type { CampaignRosterBinding } from '@/lib/gameplay/preBattleSessionBuilder';
+import type { CampaignRosterBinding } from '@/lib/battle-session/preBattleSessionBuilder';
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { IEncounter } from '@/types/encounter';
@@ -19,11 +19,11 @@ import type { ISkirmishLaunchConfig } from '@/utils/gameplay/preBattleSessionBui
 
 import { GameEngine } from '@/engine/GameEngine';
 import { deriveAdaptedUnitsFromSession } from '@/engine/InteractiveSession.recovery';
+import { buildPreparedBattleData } from '@/lib/battle-session/preBattleSessionBuilder';
+import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
-import { buildPreparedBattleData } from '@/lib/gameplay/preBattleSessionBuilder';
 import { usePreBattleLaunch } from '@/pages-modules/gameplay/encounters/usePreBattleLaunch';
 import { usePreBattleSkirmish } from '@/pages-modules/gameplay/encounters/usePreBattleSkirmish';
-import { fetchAssignedDesign } from '@/services/campaignPersistence/fetchAssignedDesign';
 import { buildGameUnitsFromEncounter } from '@/services/encounter/encounterToGameSession';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { uninstallCampaignPersistenceWiring } from '@/stores/campaign/campaignPersistenceWiring';
@@ -70,7 +70,7 @@ jest.mock('@/services/units/CustomUnitApiService', () => ({
   },
 }));
 
-jest.mock('@/services/campaignPersistence/fetchAssignedDesign', () => ({
+jest.mock('@/lib/campaign/fetchAssignedDesign', () => ({
   fetchAssignedDesign: jest.fn(),
 }));
 
@@ -814,10 +814,7 @@ describe('G6: Trusted assigned-pilot SPA projection into combat launches', () =>
       };
       jest.doMock('@/services/units/CanonicalUnitService', failOnImport);
       jest.doMock('@/services/units/CustomUnitApiService', failOnImport);
-      jest.doMock(
-        '@/services/campaignPersistence/fetchAssignedDesign',
-        failOnImport,
-      );
+      jest.doMock('@/lib/campaign/fetchAssignedDesign', failOnImport);
       jest.doMock('@/services/persistence/SQLiteService', failOnImport);
       jest.doMock('@/stores/useGameplayStore', failOnImport);
       jest.doMock('@/stores/campaign/useCampaignStore', failOnImport);

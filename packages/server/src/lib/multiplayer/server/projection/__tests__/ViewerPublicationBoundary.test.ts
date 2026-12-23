@@ -12,7 +12,7 @@ import type { IGameEvent, IGameState, IGameUnit } from '@/types/gameplay';
 import type { IEventMessage, IIntent } from '@/types/multiplayer/Protocol';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
-import { MATCH_WIRE_SEALED_DECLARATION_TYPES } from '@/lib/gameplay/sealedChoices';
+import { MATCH_WIRE_SEALED_DECLARATION_TYPES } from '@/lib/battle-session/sealedChoices';
 import {
   AuthorizedViewerResolver,
   mintVerifiedPrincipal,

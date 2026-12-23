@@ -3,6 +3,6 @@
  *
  * Combat and Solo enrollment eligibility of one saved custom design.
  */
-import { handleCustomDesignEligibility } from '@/pages-modules/api/customDesignEligibilityRoute';
+import { handleCustomDesignEligibility } from '@/api-routes/customDesignEligibilityRoute';
 
 export default handleCustomDesignEligibility;

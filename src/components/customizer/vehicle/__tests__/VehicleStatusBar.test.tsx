@@ -12,15 +12,15 @@ import React from 'react';
 
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
 import { useVehicleStore, type VehicleStore } from '@/stores/useVehicleStore';
-import {
-  createDefaultVehicleState,
-  createEmptyVehicleArmorAllocation,
-} from '@/stores/vehicleState';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
+import {
+  createDefaultVehicleState,
+  createEmptyVehicleArmorAllocation,
+} from '@/unit-editor/vehicleState';
 
 import bellonaLaser from '../../../../../public/data/units/vehicles/Bellona Hover Tank (Laser).json';
 import { VehicleStatusBar } from '../VehicleStatusBar';

@@ -8,14 +8,6 @@ import {
   readBlkProtoBooster,
 } from '@/services/conversion/BlkProtoEquipment';
 import { readBlkProtoEquipmentEntry } from '@/services/conversion/BlkProtoEquipmentEntry';
-import {
-  type BattleArmorState,
-  createDefaultBattleArmorState,
-} from '@/stores/battleArmorState';
-import {
-  type ProtoMechState,
-  createDefaultProtoMechState,
-} from '@/stores/protoMechState';
 import { resolveUnitChassisTechBase } from '@/types/construction/TechBaseConfiguration';
 import {
   BattleArmorLocation,
@@ -33,6 +25,14 @@ import {
   protoMechEditorSchema,
   renewSmallUnitMounts,
 } from '@/types/unit/SmallUnitSerialization';
+import {
+  type BattleArmorState,
+  createDefaultBattleArmorState,
+} from '@/unit-editor/battleArmorState';
+import {
+  type ProtoMechState,
+  createDefaultProtoMechState,
+} from '@/unit-editor/protoMechState';
 import { mapBattleArmorContractArmor } from '@/utils/construction/battlearmor/battleArmorBVAdapter';
 import { isBAPersonnelMountItem } from '@/utils/construction/battlearmor/battleArmorCapabilities';
 import { placeBattleArmorContractMount } from '@/utils/construction/battlearmor/libraryMapping';

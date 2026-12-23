@@ -10,7 +10,7 @@ import {
   rejectUnexpectedMethod,
   sendLoggedApiError,
   type ApiErrorResponse,
-} from '@/pages-modules/api/routeHelpers';
+} from '@/api-routes/routeHelpers';
 import { getSyncEngine } from '@/services/vault/SyncEngine';
 
 interface SyncResponse {

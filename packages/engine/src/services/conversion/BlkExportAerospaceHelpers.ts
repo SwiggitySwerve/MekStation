@@ -4,7 +4,6 @@
  * export (`BlkExportAerospace.ts`).
  */
 
-import type { AerospaceState } from '@/stores/aerospaceState';
 import type { VehicleEngineType } from '@/types/construction/EngineType';
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
 import type {
@@ -15,6 +14,7 @@ import type {
   ISmallCraftMountedEquipment,
 } from '@/types/unit/AerospaceInterfaces';
 import type { ITransportBay } from '@/types/unit/CapitalShipInterfaces';
+import type { AerospaceState } from '@/unit-editor/aerospaceState';
 
 import {
   barRatingFromArmorCode,

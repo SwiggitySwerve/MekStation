@@ -1,13 +1,13 @@
-import {
-  createDefaultVehicleState,
-  type VehicleState,
-} from '@/stores/vehicleState';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { SuperHeavyVehicleLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
+import {
+  createDefaultVehicleState,
+  type VehicleState,
+} from '@/unit-editor/vehicleState';
 
 import { createVehicleStore } from '../useVehicleStore';
 

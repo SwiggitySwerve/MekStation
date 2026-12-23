@@ -1,4 +1,4 @@
-import type { UnitSaveEditor } from '@/stores/unitSaveStateAdapters';
+import type { UnitSaveEditor } from '@/unit-editor/unitSaveStateAdapters';
 
 import {
   clearAllAerospaceStores,

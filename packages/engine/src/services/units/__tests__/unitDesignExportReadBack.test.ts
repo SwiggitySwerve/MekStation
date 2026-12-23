@@ -13,9 +13,9 @@
  */
 import fs from 'fs';
 
-import type { BattleArmorState } from '@/stores/battleArmorState';
 import type { IUnitContract } from '@/types/contracts';
 import type { IBattleArmorMountedEquipment } from '@/types/unit/PersonnelInterfaces';
+import type { BattleArmorState } from '@/unit-editor/battleArmorState';
 
 import { exportBattleArmorUnit } from '@/services/conversion/BlkExportBattleArmor';
 

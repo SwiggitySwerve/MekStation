@@ -1,11 +1,11 @@
-import {
-  DEFAULT_UNIT_TEMPLATE,
-  type IMechTemplate,
-} from '@/stores/unitTemplates';
 import { TechBase } from '@/types/enums/TechBase';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { InfantryMotive } from '@/types/unit/InfantryInterfaces';
 import { BattleArmorWeightClass } from '@/types/unit/PersonnelInterfaces';
+import {
+  DEFAULT_UNIT_TEMPLATE,
+  type IMechTemplate,
+} from '@/unit-editor/unitTemplates';
 
 export type UnitSetup =
   | { unitType: UnitType.BATTLEMECH; template: IMechTemplate }

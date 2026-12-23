@@ -27,10 +27,10 @@ import { FixedWingSupportUnitHandler } from '@/services/units/handlers/FixedWing
 import { initializeUnitTypeHandlers } from '@/services/units/handlers/initializeHandlers';
 import { SupportVehicleUnitHandler } from '@/services/units/handlers/SupportVehicleUnitHandler';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
-import { createDefaultAerospaceState } from '@/stores/aerospaceState';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
+import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
 
 import { validateFixedWingSupport } from '../../aerospace/fixedWingSupport';
 import { validateFixedWingSupportEditorArmor } from '../../aerospace/fixedWingSupportValidation';
