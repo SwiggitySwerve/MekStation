@@ -63,7 +63,8 @@ jobs:
   # run their check only when a changed file is in the check's import closure
   # or is a data file it reads. `compilers` (the tsrs/TS7 comparison) is on
   # only for package.json, package-lock.json and tsconfig*.json changes.
-  # Detection fails open, and every gate is on outside pull requests, so main and the nightly schedule run every check.
+  # Detection fails open, and every gate is on outside pull requests, so main
+  # and the nightly schedule run every check.
   # ---------------------------------------------------------------
   detect-changes:
     name: Detect Changes
