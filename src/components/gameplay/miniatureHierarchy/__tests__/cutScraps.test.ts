@@ -71,6 +71,41 @@ it('keeps a thin shell that the cut closed without the repair', () => {
   expect(dropScraps(mesh, cut, [...scrap, ...open(other)])).toEqual(scrap);
 });
 
+it.each([
+  [3.5, 0],
+  [3.7, 12],
+])('asks for nearly the whole face (%s of 4 closed)', (width, left) => {
+  // Without the repair the cap reaches only so far up the face.
+  const scrap = box([0.5, 0, 0], [1, 4, 4]);
+  const cap: IMiniatureSurface = {
+    group: G.Upper,
+    material: M.Frame,
+    positions: new Float32Array([1, 0, 0, 1, 4, 0, 1, 4, width, 1, 0, width]),
+    normals: new Float32Array(12).fill(1),
+    indices: new Uint32Array([0, 1, 2, 0, 2, 3]),
+  };
+  expect(triangles(dropScraps(scrap, cut, [...open(scrap), cap]))).toBe(left);
+});
+
+it('keeps a hull that another cut left open', () => {
+  // Without its roof, and without its left side, behind a tilted cut as well.
+  const hull = box([-4, 0, 0], [1, 4, 9]);
+  const without = (mesh: readonly IMiniatureSurface[], k: number, at: number) =>
+    mesh.map((s) => ({
+      ...s,
+      indices: s.indices.filter((_, i) => {
+        const corners = s.indices.subarray(i - (i % 3), i - (i % 3) + 3);
+        return corners.some((v) => s.positions[3 * v + k] !== at);
+      }),
+    }));
+  const roofless = without(hull, 2, 9);
+  for (const mesh of [roofless, without(roofless, 0, -4)])
+    for (const z of [0, 9, 40]) {
+      const plane = { ...cut.plane, point: [1, 0, z] as const };
+      expect(dropScraps(mesh, { ...cut, plane }, open(mesh))).toEqual(mesh);
+    }
+});
+
 it('leaves a thin shell alone when it does not end at the plane', () => {
   const plate = box([0, 0, 0], [0.5, 4, 4]);
   expect(dropScraps(plate, cut, open(plate))).toEqual(plate);

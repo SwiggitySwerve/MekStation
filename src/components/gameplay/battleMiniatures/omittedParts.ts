@@ -42,7 +42,9 @@ export type ArtistSurfaceSource =
 /** Losses that look worse with a repaired cut. The guessed plane slices a part
  * lengthwise that is one piece with the hull, or a gun beside the head. A print
  * leaves this list when it gets cuts of its own. */
-const UNREPAIRED: Readonly<Record<string, readonly SectionId[] | undefined>> = {
+export const UNREPAIRED: Readonly<
+  Record<string, readonly SectionId[] | undefined>
+> = {
   'anzu-zu-g60': [SectionId.HEAD],
   'assassin-asn-22': [SectionId.LEFT_UPPER_ARM],
   'hauptmann-ha1-od': [SectionId.HEAD],
