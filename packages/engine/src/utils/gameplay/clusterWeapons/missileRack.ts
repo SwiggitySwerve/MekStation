@@ -20,6 +20,8 @@ const MISSILE_RACK = new RegExp(
 );
 const HAG_RACK = /(?<![a-z])hag[\s/-]?(20|30|40)(?!\d)/i;
 
+// ISSilverBulletGauss.java:80: the pellets of every shot.
+const SILVER_BULLET_PELLETS = 15;
 const MACHINE_GUN_ARRAY = /machine gun array \((\d)\)/i;
 
 function rackIn(
@@ -55,6 +57,17 @@ function hyperAssaultGaussRack(
   return rackIn(HAG_RACK, weaponId, weaponName);
 }
 
+/**
+ * The Silver Bullet Gauss rifle, which only fires cluster rounds: LB-X pellets
+ * from a gun with a single kind of round (ISSilverBulletGauss.java:123).
+ */
+export function isSilverBulletGauss(
+  weaponId: string,
+  weaponName: string,
+): boolean {
+  return /silver bullet|^sbgr\b/i.test(weaponTypeText(weaponId, weaponName));
+}
+
 /** Guns a machine gun array fires together (`linkMachineGunArrays`). */
 export function machineGunArraySize(
   weaponId: string,
@@ -70,7 +83,8 @@ export function roundsPerShot(weaponId: string, weaponName: string): number {
 
 /**
  * Projectiles a weapon rolls on the cluster table with every shot: a missile
- * rack, the guns of a machine gun array, or the slugs of a Hyper-Assault Gauss rifle (HAGWeaponHandler.java,
+ * rack, the guns of a machine gun array, the pellets of a Silver Bullet Gauss
+ * rifle, or the slugs of a Hyper-Assault Gauss rifle (HAGWeaponHandler.java,
  * 48fcb2f64), which is no missile and which an anti-missile system ignores.
  */
 export function clusterRackSize(
@@ -80,6 +94,7 @@ export function clusterRackSize(
   const guns = machineGunArraySize(weaponId, weaponName);
   // An array down to one gun hits with it (MGAWeaponHandler.java:140).
   if (guns !== undefined) return guns > 1 ? guns : undefined;
+  if (isSilverBulletGauss(weaponId, weaponName)) return SILVER_BULLET_PELLETS;
   return (
     missileRackSize(weaponId, weaponName) ??
     hyperAssaultGaussRack(weaponId, weaponName)

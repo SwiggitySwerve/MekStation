@@ -1,5 +1,5 @@
 import { weaponTypeText } from '../weaponTypeText';
-import { machineGunArraySize } from './missileRack';
+import { isSilverBulletGauss, machineGunArraySize } from './missileRack';
 
 /**
  * Hydrated missile weapons carry the whole launcher's damage in
@@ -27,7 +27,8 @@ const PROJECTILES_PER_GROUP = 5;
  * StreakLRMHandler.java:90); SRMs, which do two points, land one by one
  * (SRMHandler.java:82, StreakHandler.java:92); an ATM salvo is split by damage
  * (ATMHandler.java:123-125); the guns of an array all hit one location
- * (MGAWeaponHandler.java:178-184).
+ * (MGAWeaponHandler.java:178-184), and Silver Bullet pellets each find
+ * their own (LBXHandler.java, WeaponHandler.calculateNumCluster).
  */
 export function projectileDamageGroups(input: {
   readonly weaponId: string;
@@ -42,7 +43,10 @@ export function projectileDamageGroups(input: {
   let groupDamage = perProjectile * PROJECTILES_PER_GROUP;
   if (/atm/i.test(weaponTypeText(input.weaponId, input.weaponName))) {
     groupDamage = ATM_GROUP_DAMAGE;
-  } else if (perProjectile > 1) {
+  } else if (
+    perProjectile > 1 ||
+    isSilverBulletGauss(input.weaponId, input.weaponName)
+  ) {
     groupDamage = perProjectile;
   }
   if (!(landedDamage > 0)) return [landedDamage];
