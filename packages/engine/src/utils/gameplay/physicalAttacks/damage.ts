@@ -19,6 +19,7 @@ import {
   getJumpJetAttackDamage,
   type JumpJetAttackSelectedLeg,
 } from './jumpJetAttackEligibility';
+import { spikeChargeDamage } from './spikes';
 import { getThrashAttackDamageForWeight } from './thrashEligibility';
 import {
   attackerHasActiveTsm,
@@ -278,16 +279,19 @@ export function calculateBrushOffAttackDamage(
  * MegaMek's operation order so floating-point results match. The weight is
  * the raw tonnage: TSM and Melee Specialist do not apply to charges
  * (only `ClubAttackAction.java:214`, `KickAttackAction.java:134` and
- * `PunchAttackAction.java:425` add the Melee Specialist bonus).
+ * `PunchAttackAction.java:425` add the Melee Specialist bonus). The attacker's
+ * torso spikes are added afterwards (`TWGameManager.java:16167-16185`).
  */
 export function calculateChargeDamageToTarget(
   input: IPhysicalAttackInput,
 ): number {
   const hexesMoved = Math.max(1, input.hexesMoved ?? 0);
-  return Math.ceil(
-    (input.attackerTonnage / CHARGE_DAMAGE_DIVISOR) *
-      (hexesMoved - 1) *
-      chargeWaterFactor(input),
+  return (
+    Math.ceil(
+      (input.attackerTonnage / CHARGE_DAMAGE_DIVISOR) *
+        (hexesMoved - 1) *
+        chargeWaterFactor(input),
+    ) + spikeChargeDamage(input.attackerCriticalSlots)
   );
 }
 

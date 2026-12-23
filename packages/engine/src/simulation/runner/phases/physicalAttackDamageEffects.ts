@@ -3,6 +3,7 @@ import { applyEvent } from '@/utils/gameplay/gameState';
 import {
   chargeAttackerHitArc,
   isZweihanderPhysicalAttackType,
+  rollMeleeHitLocation,
   splitPhysicalDamageIntoClusters,
 } from '@/utils/gameplay/physicalAttacks';
 import {
@@ -15,6 +16,7 @@ import {
   rollLancePierce,
 } from '@/utils/gameplay/physicalAttacks/lancePenetration';
 import { rollRetractableBladeBreak } from '@/utils/gameplay/physicalAttacks/retractableBlade';
+import { hasWorkingSpikes } from '@/utils/gameplay/physicalAttacks/spikes';
 import { getWeakLegsCriticalLocations } from '@/utils/gameplay/quirkModifiers';
 
 import type { PhysicalAttackResolutionOptions } from './physicalAttackResolutionTypes';
@@ -24,6 +26,7 @@ import {
   applyDfaAttackerLegDamage,
   applyPhysicalCriticalHits,
   applyPhysicalDamageClusters,
+  applySpikeRetaliation,
 } from './physicalAttackDamage';
 import { applyPhysicalDamage } from './physicalAttackDamageApplication';
 import {
@@ -42,6 +45,7 @@ export function applyPhysicalDamageEffects(
   },
 ): IGameState {
   let currentState = applyTargetPhysicalDamage(options);
+  currentState = applyPushSpikes({ ...options, state: currentState });
   currentState = applyBladeBreak({ ...options, state: currentState });
   currentState = applyWeakLegsChecks(
     { ...options, state: currentState },
@@ -122,6 +126,11 @@ function applyTargetPhysicalDamage(
     firstHitEdge: options.result.hitLocationEdge,
     manifestsByUnit: options.manifestsByUnit,
     lance: options.attackType === 'lance',
+    spikes: {
+      attackType: options.attackType,
+      otherId: options.unitId,
+      limb: options.effectiveLimb,
+    },
   });
   return applyLancePierce({ ...options, state });
 }
@@ -298,7 +307,34 @@ function applyChargeAttackerDamage(
     d6Roller: options.d6Roller,
     optionalRules: options.optionalRules,
     manifestsByUnit: options.manifestsByUnit,
+    spikes: { attackType: 'charge', otherId: options.target.id },
   });
+}
+
+/** A push does no damage, but the spikes it lands on still hurt the arms. */
+function applyPushSpikes(options: PhysicalAttackResolutionOptions): IGameState {
+  const { attackType, result, state, target, unitId } = options;
+  const unit = state.units[target.id];
+  const manifest =
+    options.manifestsByUnit?.get(target.id) ?? unit?.criticalSlotManifest;
+  if (!result.hit || attackType !== 'push' || !hasWorkingSpikes(manifest)) {
+    return state;
+  }
+  const { location } = rollMeleeHitLocation('punch', {
+    defender: unit,
+    turn: state.turn,
+    d6Roller: options.d6Roller,
+    arc: result.hitArc,
+  });
+  return applySpikeRetaliation(
+    {
+      ...options,
+      unitId: target.id,
+      spikes: { attackType, otherId: unitId },
+    },
+    location,
+    0,
+  ).state;
 }
 
 function applyDfaAttackerLegDamageEffects(

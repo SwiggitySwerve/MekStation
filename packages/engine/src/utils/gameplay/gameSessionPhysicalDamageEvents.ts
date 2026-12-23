@@ -17,6 +17,7 @@ import {
   resolveDamage as resolveDamagePipeline,
   resolveInternalDamage,
 } from './damage';
+import { SPIKES_BROKEN } from './damage/spikeBreakage';
 import { type D6Roller } from './diceTypes';
 import { createDamageAppliedEvent } from './gameEvents';
 import { appendDumpingAmmoExplosions } from './gameSessionAttackResolution.ammoExplosions';
@@ -44,6 +45,7 @@ import {
   rollLancePierce,
 } from './physicalAttacks/lancePenetration';
 import { rollRetractableBladeBreak } from './physicalAttacks/retractableBlade';
+import { hasWorkingSpikes, spikedBlow } from './physicalAttacks/spikes';
 import { getWeakLegsCriticalLocations } from './quirkModifiers';
 
 type SessionUnitState = IGameSession['currentState']['units'][string];
@@ -160,7 +162,21 @@ export function appendPhysicalLocationDamage<Log extends ICombatLog>(
     d6Roller: options.d6Roller,
   });
 
-  if (!sequenced) return currentSession;
+  // Spikes that broke are recorded in every battle: the damage that broke
+  // them is new to it.
+  if (!sequenced) {
+    return emitCriticalEvents(
+      currentSession,
+      (options.damageResult.criticalEvents ?? []).filter(
+        (event) =>
+          event.type === 'critical_hit_resolved' &&
+          event.payload.effect === SPIKES_BROKEN,
+      ),
+      options.turn,
+      options.unitId,
+      { phase },
+    );
+  }
 
   // Engine slots that went with a side torso.
   currentSession = emitCriticalEvents(
@@ -276,6 +292,14 @@ function appendTargetPhysicalDamageEvents(
             },
           );
 
+    const spiked = appendSpikeRetaliation(
+      { ...options, session: currentSession },
+      payload.targetId,
+      location,
+      clusterDamage,
+    );
+    currentSession = spiked.session;
+
     currentSession = appendPhysicalLocationDamage({
       session: currentSession,
       turn: options.turn,
@@ -290,7 +314,7 @@ function appendTargetPhysicalDamageEvents(
           edge,
         ),
         location,
-        clusterDamage,
+        spiked.damage,
         options.d6Roller,
       ),
     });
@@ -326,6 +350,71 @@ function appendLancePierceEvents(
       { rollCriticalHits: false },
     ),
   });
+}
+
+/**
+ * What the spikes of `wearerId` do before a blow reaches it: damage to the
+ * other unit, and the damage left over. The charger wears them too when its
+ * own charge damage lands.
+ */
+function appendSpikeRetaliation(
+  options: IAppendPhysicalAttackDamageEventsOptions,
+  wearerId: string,
+  location: CombatLocation,
+  damage: number,
+): { readonly session: IGameSession; readonly damage: number } {
+  const { payload } = options;
+  const strikerId =
+    wearerId === payload.targetId ? payload.attackerId : payload.targetId;
+  const { units } = options.session.currentState;
+  const blow = spikedBlow({
+    attackType: payload.attackType,
+    wearer: units[wearerId]?.criticalSlotManifest,
+    location,
+    damage,
+    striker: units[strikerId]?.criticalSlotManifest,
+    limb: payload.limb,
+  });
+  let { session } = options;
+  for (const hurt of blow.retaliation) {
+    session = appendPhysicalLocationDamage({
+      session,
+      turn: options.turn,
+      unitId: strikerId,
+      sourceUnitId: wearerId,
+      d6Roller: options.d6Roller,
+      damageResult: resolvePhysicalLocationDamage(
+        session,
+        session.currentState.units[strikerId],
+        hurt.location,
+        hurt.damage,
+        options.d6Roller,
+      ),
+    });
+  }
+  return { session, damage: blow.damage };
+}
+
+/** A push does no damage, but the spikes it lands on still hurt the arms. */
+function appendPushSpikeEvents(
+  options: IAppendPhysicalAttackDamageEventsOptions,
+): IGameSession {
+  const { payload, result, session } = options;
+  const target = session.currentState.units[payload.targetId];
+  if (
+    !result.hit ||
+    payload.attackType !== 'push' ||
+    !hasWorkingSpikes(target?.criticalSlotManifest)
+  ) {
+    return session;
+  }
+  const { location } = rollMeleeHitLocation('punch', {
+    defender: target,
+    turn: options.turn,
+    d6Roller: options.d6Roller,
+    arc: result.hitArc,
+  });
+  return appendSpikeRetaliation(options, payload.targetId, location, 0).session;
 }
 
 /** A missed brush-off or own flail or wrecking ball hits the attacker. */
@@ -419,7 +508,7 @@ function appendChargeAttackerDamageEvents(
   );
   if (native) return native;
   for (const clusterDamage of attackerClusters) {
-    const attacker = currentSession.currentState.units[payload.attackerId];
+    let attacker = currentSession.currentState.units[payload.attackerId];
     const { location, edge } = rollMeleeHitLocation(
       result.hitTable ?? 'punch',
       {
@@ -429,6 +518,14 @@ function appendChargeAttackerDamageEvents(
         arc,
       },
     );
+    const spiked = appendSpikeRetaliation(
+      { ...options, session: currentSession },
+      payload.attackerId,
+      location,
+      clusterDamage,
+    );
+    currentSession = spiked.session;
+    attacker = currentSession.currentState.units[payload.attackerId];
     currentSession = appendPhysicalLocationDamage({
       session: currentSession,
       turn: options.turn,
@@ -440,7 +537,7 @@ function appendChargeAttackerDamageEvents(
         currentSession,
         withEdgeSpent(attacker, edge),
         location,
-        clusterDamage,
+        spiked.damage,
         options.d6Roller,
       ),
     });
@@ -453,6 +550,10 @@ export function appendPhysicalAttackDamageEvents(
   options: IAppendPhysicalAttackDamageEventsOptions,
 ): IGameSession {
   let currentSession = appendTargetPhysicalDamageEvents(options);
+  currentSession = appendPushSpikeEvents({
+    ...options,
+    session: currentSession,
+  });
   currentSession = appendBladeBreakEvents({
     ...options,
     session: currentSession,
