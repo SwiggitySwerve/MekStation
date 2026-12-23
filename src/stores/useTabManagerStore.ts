@@ -14,6 +14,8 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 
+import type { IMechTemplate as UnitTemplate } from '@/stores/unitTemplates';
+
 import { releaseCapitalShipView } from '@/services/units/unitLoaderService/capitalShipViewRegistry';
 import { getStoreForUnitType } from '@/services/units/unitLoaderService/definitionTypes';
 import { clientSafeStorage } from '@/stores/utils/clientSafeStorage';
@@ -21,8 +23,6 @@ import { parseTechBase, TechBase } from '@/types/enums/TechBase';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { logger } from '@/utils/logger';
 import { isValidUUID, generateUUID } from '@/utils/uuid';
-
-import type { IMechTemplate as UnitTemplate } from './unitTemplates';
 
 import {
   createAndRegisterUnit,
@@ -53,8 +53,8 @@ export interface TabInfo {
   lastSubTab?: string;
 }
 
-export { UNIT_TEMPLATES } from './unitTemplates';
-export type { IMechTemplate as UnitTemplate } from './unitTemplates';
+export { UNIT_TEMPLATES } from '@/stores/unitTemplates';
+export type { IMechTemplate as UnitTemplate } from '@/stores/unitTemplates';
 
 // =============================================================================
 // Store Interface

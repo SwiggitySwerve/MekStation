@@ -13,6 +13,21 @@ import { persist } from 'zustand/middleware';
 
 import { aerospaceStructuralIntegrity } from '@/services/conversion/BlkParserService.helpers';
 import {
+  AerospaceState,
+  AerospaceActions,
+  AerospaceStore,
+  type AerospaceStoreSet,
+  CreateAerospaceOptions,
+  aerospaceEngineRatingForDesign,
+  aerospaceEngineTypeForEngine,
+  aerospaceHeatSinkPool,
+  aerospaceSafeThrustForRating,
+  createDefaultAerospaceState,
+  createAerospaceMountedEquipment,
+  engineTypeForAerospaceEngine,
+  unitTypeForAerospaceSubType,
+} from '@/stores/aerospaceState';
+import {
   addGeneratedMountedEquipment,
   clearMountedEquipment,
   linkMountedAmmo,
@@ -20,11 +35,15 @@ import {
   updateMountedEquipment,
 } from '@/stores/equipmentStoreActions';
 import {
-  createUnitStorePersistOptions,
+  pickPersistedAerospaceState,
+  withUnitLibraryReceipt,
+} from '@/stores/unitDraftPersistence';
+import {
   createUnitIdentityActions,
   modificationPatch,
   modifiedPatch,
 } from '@/stores/unitStoreIdentityActions';
+import { createUnitStorePersistOptions } from '@/stores/unitStorePersistOptions';
 import { IEquipmentItem } from '@/types/equipment';
 import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
 import {
@@ -41,28 +60,9 @@ import { calculateMaxThrust } from '@/utils/construction/aerospace/thrustCalcula
 import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightClass';
 
 import { createAerospaceArmorActions } from './aerospaceArmorActions';
-import {
-  AerospaceState,
-  AerospaceActions,
-  AerospaceStore,
-  type AerospaceStoreSet,
-  CreateAerospaceOptions,
-  aerospaceEngineRatingForDesign,
-  aerospaceEngineTypeForEngine,
-  aerospaceHeatSinkPool,
-  aerospaceSafeThrustForRating,
-  createDefaultAerospaceState,
-  createAerospaceMountedEquipment,
-  engineTypeForAerospaceEngine,
-  unitTypeForAerospaceSubType,
-} from './aerospaceState';
-import {
-  pickPersistedAerospaceState,
-  withUnitLibraryReceipt,
-} from './unitDraftPersistence';
 
 // Re-export types for convenience
-export type { AerospaceStore } from './aerospaceState';
+export type { AerospaceStore } from '@/stores/aerospaceState';
 
 // =============================================================================
 // Helper Functions

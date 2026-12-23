@@ -1,12 +1,13 @@
 import type { ChangeEvent, CSSProperties, ReactElement } from 'react';
 
+import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
+
 import type {
   ArmorAllocationType,
   ArmorData,
   ArmorFacing,
 } from './ArmorDiagram.types';
 
-import { MechLocation } from '../../types/construction/CriticalSlotAllocation';
 import { ArmorLocation } from './ArmorLocation';
 
 interface FacingToggleProps {

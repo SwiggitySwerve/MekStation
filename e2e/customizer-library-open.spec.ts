@@ -1678,7 +1678,7 @@ test.describe('library persistence and printing', () => {
               }
               await expect(primary).toHaveValue('inf-rifle');
               await expect(primary.locator('option:checked')).toHaveText(
-                'Rifle (no BV)',
+                'Rifle',
               );
               await expect(
                 primary.getByRole('option', {
@@ -1694,9 +1694,7 @@ test.describe('library persistence and printing', () => {
               }
               await expect(secondary).toHaveValue('inf-srm2');
               await expect(secondaryPanel).toContainText('1 per squad');
-              await expect(secondaryPanel.getByRole('note')).toContainText(
-                /SRM Launcher.*Choose a secondary weapon with BV or select None/i,
-              );
+              await expect(secondaryPanel.getByRole('note')).toHaveCount(0);
               if (edit) await capture('secondary');
               await move('Specialization');
               const specialization = combo('Specialization');
@@ -1790,7 +1788,7 @@ test.describe('library persistence and printing', () => {
               );
               if (design.infantry) {
                 await expect(quick).toContainText('SRM Launcher');
-                await expect(quick).toContainText(/BV\s*unavailable/i);
+                await expect(quick).not.toContainText(/BV\s*unavailable/i);
               }
             }
           } finally {

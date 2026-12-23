@@ -155,7 +155,7 @@ test('reporting checks completion before writing a numeric first-line summary an
   write('run-provenance.json', {
     head,
     reportMode: true,
-    pythonVersion: 'Python 3.12.13',
+    node: 'v22.23.5',
     extraSha256: null,
   });
   const summaryFile = path.join(out, 'step-summary.md');

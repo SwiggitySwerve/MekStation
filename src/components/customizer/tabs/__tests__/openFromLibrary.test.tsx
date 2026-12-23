@@ -472,7 +472,7 @@ it.each([
     const [source] = (
       JSON.parse(
         fs.readFileSync(
-          'src/services/units/__tests__/fixtures/battle-armor-manipulators.pinned.json',
+          'packages/engine/src/services/units/__tests__/fixtures/battle-armor-manipulators.pinned.json',
           'utf8',
         ),
       ) as { fixtures: { blk: string }[] }

@@ -51,11 +51,11 @@ test('stable forwards a test path and -t name in order', () => {
   );
 });
 
-test('roadmap with no extras keeps its args unchanged', () => {
-  const plan = buildLaneInvocations('roadmap', []);
+test('corpus with no extras keeps its args unchanged', () => {
+  const plan = buildLaneInvocations('corpus', []);
   assert.deepEqual(
     plan.invocations.map((i) => i.args),
-    [['jest', '--selectProjects', 'roadmap', '--watchAll=false']],
+    [['jest', '--selectProjects', 'corpus', '--watchAll=false']],
   );
 });
 
@@ -78,11 +78,11 @@ test('perf-sensitive with no extras runs one invocation per isolated path', () =
   }
   assert.equal(
     plan.invocations[0].label,
-    'src/simulation/__tests__/simulation.test.ts',
+    'packages/engine/src/simulation/__tests__/simulation.test.ts',
   );
   assert.equal(
     plan.invocations.at(-1).label,
-    'src/replay-library/__tests__/storedBvRepair.cost.test.ts',
+    'packages/server/src/replay-library/__tests__/storedBvRepair.cost.test.ts',
   );
 });
 
@@ -92,7 +92,7 @@ test('an unknown lane keeps its error and exit 1', () => {
     assert.equal(plan.exitCode, 1);
     assert.equal(
       plan.error,
-      `Unknown Jest lane "${lane ?? ''}". Expected one of: stable, corpus, roadmap, perf-sensitive`,
+      `Unknown Jest lane "${lane ?? ''}". Expected one of: stable, corpus, perf-sensitive`,
     );
   }
 });
@@ -149,11 +149,11 @@ test('perf-sensitive.js excludes exactly these lane files from the shards', () =
     .invocations.map(({ label }) => label)
     .filter((file) => patterns.some((p) => p.test(file)));
   assert.deepEqual(excluded, [
-    'src/simulation/__tests__/integration.test.ts',
-    'src/simulation/__tests__/simulation-combat-integration.test.ts',
-    'src/simulation/__tests__/swarm-pilot-skills-batch.test.ts',
-    'src/simulation/__tests__/swarm-throughput.test.ts',
+    'packages/engine/src/simulation/__tests__/integration.test.ts',
+    'packages/engine/src/simulation/__tests__/simulation-combat-integration.test.ts',
+    'packages/engine/src/simulation/__tests__/swarm-pilot-skills-batch.test.ts',
+    'packages/engine/src/simulation/__tests__/swarm-throughput.test.ts',
     'src/components/gameplay/__tests__/perfBudgets.test.tsx',
-    'src/replay-library/__tests__/storedBvRepair.cost.test.ts',
+    'packages/server/src/replay-library/__tests__/storedBvRepair.cost.test.ts',
   ]);
 });

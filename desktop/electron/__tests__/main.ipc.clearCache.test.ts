@@ -46,14 +46,12 @@ function serviceCall(mainWindow: IWindowDouble | null): Handler {
   });
   const context = {
     checkForUpdates: jest.fn(),
-    createBackup: jest.fn(async () => true),
     developmentMode: false,
     getLocalStorage: jest.fn(() => localStorage),
     getMainWindow: jest.fn(() => mainWindow),
     getMenuManager: jest.fn(() => null),
     getRecentFilesService: jest.fn(() => null),
     getSettingsService: jest.fn(() => null),
-    restoreBackup: jest.fn(async () => true),
     userDataPath: 'unused-user-data',
   };
   setupIpcHandlers(context as never);

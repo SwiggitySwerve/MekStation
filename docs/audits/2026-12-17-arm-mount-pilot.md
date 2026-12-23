@@ -11,7 +11,7 @@ The revision identifies the starting point. The pilot code, assets, plan and mea
 
 **Keep the nine prepared appearances optional. Leave the 610 gallery appearances and their defaults in place.** The Panther's external cradle and the Wasp's replacement arm read well up close. At normal battle zoom a change from a missile pod to a barrel is easier to see than a change between two similar lasers. The Catapult's launcher pattern is easiest to compare head-on. Use the unit record for exact weapons.
 
-On this date the [wider mount system](../../openspec/planning/ACTIVE-CHANGES-ROADMAP.md#configurable-weapon-mounts-for-battle-miniatures) was shelved. It resumed on 18 December. The [connection plan](../../openspec/planning/miniature-weapon-mounts.md) explains how to reuse the method on other bodies. The [earlier inventory](2026-12-17-miniature-weapon-quality.md) explains why a construction location alone cannot define a joint.
+On this date the wider mount system was shelved. It resumed on 18 December. The [connection plan](../../openspec/planning/miniature-weapon-mounts.md) explains how to reuse the method on other bodies. The [earlier inventory](2026-12-17-miniature-weapon-quality.md) explains why a construction location alone cannot define a joint.
 
 ## Try it
 

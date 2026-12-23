@@ -3,7 +3,7 @@
 import type { IMatchConfig } from '@/lib/multiplayer/server/IMatchStore';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
-import { buildCampaignAuthoritativeState } from './campaignAuthoritativeState';
+import { buildCampaignAuthoritativeState } from '@/lib/campaign/coop/campaignAuthoritativeState';
 
 const COOP_MATCH_CONFIG: IMatchConfig = {
   mapRadius: 8,

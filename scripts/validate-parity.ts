@@ -20,9 +20,9 @@
 
 import * as path from 'path';
 
-import { getParityReportWriter } from '../src/services/conversion/ParityReportWriter';
-import { getParityValidationService } from '../src/services/conversion/ParityValidationService';
-import { IParityValidationOptions } from '../src/services/conversion/types/ParityValidation';
+import { IParityValidationOptions } from '../packages/engine/src/services/conversion/types/ParityValidation';
+import { getParityReportWriter } from '../packages/server/src/services/conversion/ParityReportWriter';
+import { getParityValidationService } from '../packages/server/src/services/conversion/ParityValidationService';
 
 interface CLIOptions {
   mmDataPath: string;

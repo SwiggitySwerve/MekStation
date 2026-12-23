@@ -16,11 +16,13 @@ const require = createRequire(import.meta.url);
 require('tsx/cjs/api').register();
 const {
   EquipmentLoaderService,
-} = require('../../src/services/equipment/EquipmentLoaderService.ts');
-const { UnitType } = require('../../src/types/unit/BattleMechInterfaces.ts');
+} = require('../../packages/engine/src/services/equipment/EquipmentLoaderService.ts');
+const {
+  UnitType,
+} = require('../../packages/engine/src/types/unit/BattleMechInterfaces.ts');
 const {
   isUnitTypeAllowed,
-} = require('../../src/services/validation/rules/equipment/EquipmentUnitTypeRuleTypes.ts');
+} = require('../../packages/engine/src/services/validation/rules/equipment/EquipmentUnitTypeRuleTypes.ts');
 const read = (file) => JSON.parse(readFileSync(file, 'utf8'));
 const root = resolve('public/data/equipment/official');
 const baseline = read(new URL('./baseline.json', import.meta.url));

@@ -107,54 +107,6 @@ describe('techBaseValidation', () => {
       expect(updates.engineType).toBeDefined();
     });
 
-    it('should update gyro type when invalid', () => {
-      const selections = createSelections();
-      const updates = getValidatedSelectionUpdates(
-        TechBaseComponent.GYRO,
-        TechBase.INNER_SPHERE,
-        selections,
-      );
-
-      expect(updates).toBeDefined();
-    });
-
-    it('should update structure type when invalid', () => {
-      const selections = createSelections({
-        internalStructureType: InternalStructureType.ENDO_STEEL_CLAN, // Clan structure
-      });
-      const updates = getValidatedSelectionUpdates(
-        TechBaseComponent.CHASSIS,
-        TechBase.INNER_SPHERE,
-        selections,
-      );
-
-      expect(updates).toBeDefined();
-    });
-
-    it('should update heat sink type when invalid', () => {
-      const selections = createSelections({
-        heatSinkType: HeatSinkType.DOUBLE_CLAN, // Clan heat sink
-      });
-      const updates = getValidatedSelectionUpdates(
-        TechBaseComponent.HEATSINK,
-        TechBase.INNER_SPHERE,
-        selections,
-      );
-
-      expect(updates).toBeDefined();
-    });
-
-    it('should update armor type when invalid', () => {
-      const selections = createSelections();
-      const updates = getValidatedSelectionUpdates(
-        TechBaseComponent.ARMOR,
-        TechBase.INNER_SPHERE,
-        selections,
-      );
-
-      expect(updates).toBeDefined();
-    });
-
     it('should return empty object for components without mapped selections', () => {
       const updates = getValidatedSelectionUpdates(
         TechBaseComponent.TARGETING,
@@ -164,6 +116,55 @@ describe('techBaseValidation', () => {
 
       expect(updates).toEqual({});
     });
+  });
+
+  it.each([
+    [
+      TechBaseComponent.GYRO,
+      { gyroType: 'unknown' as GyroType },
+      { gyroType: GyroType.STANDARD },
+    ],
+    [
+      TechBaseComponent.CHASSIS,
+      { internalStructureType: InternalStructureType.ENDO_STEEL_CLAN },
+      { internalStructureType: InternalStructureType.STANDARD },
+    ],
+    [
+      TechBaseComponent.HEATSINK,
+      { heatSinkType: HeatSinkType.DOUBLE_CLAN },
+      { heatSinkType: HeatSinkType.SINGLE },
+    ],
+    [
+      TechBaseComponent.ARMOR,
+      { armorType: ArmorTypeEnum.FERRO_FIBROUS_CLAN },
+      { armorType: ArmorTypeEnum.STANDARD },
+    ],
+  ])(
+    'replaces a %s selection the Inner Sphere cannot use',
+    (component, selection, expected) => {
+      expect(
+        getValidatedSelectionUpdates(
+          component,
+          TechBase.INNER_SPHERE,
+          createSelections(selection),
+        ),
+      ).toEqual(expected);
+    },
+  );
+
+  it.each([
+    TechBaseComponent.GYRO,
+    TechBaseComponent.CHASSIS,
+    TechBaseComponent.HEATSINK,
+    TechBaseComponent.ARMOR,
+  ])('leaves a legal %s selection alone', (component) => {
+    expect(
+      getValidatedSelectionUpdates(
+        component,
+        TechBase.INNER_SPHERE,
+        createSelections(),
+      ),
+    ).toEqual({});
   });
 
   describe('component filtering helpers', () => {
@@ -185,7 +186,7 @@ describe('techBaseValidation', () => {
       expect(clanEngines).toEqual([
         EngineType.STANDARD,
         EngineType.XL_CLAN,
-        EngineType.XXL,
+        EngineType.XXL_CLAN,
         EngineType.COMPACT,
       ]);
     });

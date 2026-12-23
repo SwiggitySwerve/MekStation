@@ -388,7 +388,7 @@ Playwright browser tests in `e2e/simulation-viewer.spec.ts`:
 
 ### Detector Tests
 
-Per-detector test suites in `src/simulation/detectors/__tests__/`:
+Per-detector test suites in `packages/engine/src/simulation/detectors/__tests__/`:
 
 - `KeyMomentDetector.test.ts`
 - `HeatSuicideDetector.test.ts`
@@ -411,7 +411,7 @@ npx jest src/components/simulation-viewer/ src/__tests__/pages/simulation-viewer
 npx playwright test e2e/simulation-viewer.spec.ts --project=chromium
 
 # Detector tests
-npx jest src/simulation/detectors/
+npx jest packages/engine/src/simulation/detectors/
 ```
 
 ### Storybook
@@ -427,16 +427,16 @@ Stories available for: KPICard, TrendChart, AnomalyAlertCard, TabNavigation, Dri
 
 ### Adding a New Detector
 
-1. Create detector class in `src/simulation/detectors/`
-2. Add anomaly type to `AnomalyType` in `src/types/simulation-viewer/IAnomaly.ts`
+1. Create detector class in `packages/engine/src/simulation/detectors/`
+2. Add anomaly type to `AnomalyType` in `packages/engine/src/types/simulation-viewer/IAnomaly.ts`
 3. Add threshold field to `IAnomalyThresholds`
 4. Add detector type to `DetectorType` in `AnalysisBugs.tsx`
 5. Add filter option in `useFilterStore.ts`
-6. Write tests in `src/simulation/detectors/__tests__/`
+6. Write tests in `packages/engine/src/simulation/detectors/__tests__/`
 
 ### Adding a New Key Moment Type
 
-1. Add type to `KeyMomentType` union in `src/types/simulation-viewer/IKeyMoment.ts`
+1. Add type to `KeyMomentType` union in `packages/engine/src/types/simulation-viewer/IKeyMoment.ts`
 2. Implement detection logic in `KeyMomentDetector.ts`
 3. Assign appropriate tier (1-3)
-4. Write tests in `src/simulation/detectors/__tests__/KeyMomentDetector.test.ts`
+4. Write tests in `packages/engine/src/simulation/detectors/__tests__/KeyMomentDetector.test.ts`

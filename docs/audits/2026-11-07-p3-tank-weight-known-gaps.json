@@ -1,9 +1,0 @@
-{
-  "schemaVersion": 1,
-  "scope": "No remaining frozen negative Tank weight gaps; every available Tank total must match pinned Java exactly",
-  "integratedMain": "61145e3e11295cfa1d8ba74605a7bfd73d2b2946",
-  "referenceSha256": "4e19c56b957de2a8fc70dbfd131e76b64caa05adf8ba145b1610cc6b3ec37d87",
-  "historicalProofHead": "9f0f855545d3c86e082a7bdecd5ab5e2ec3f864f",
-  "acceptance": "The post-fix mismatch set must be empty and every local validity must equal Java. Any new mismatch or validity disagreement fails. All source-hash, cohort, BV, trust and load gates remain unchanged. Rows 2.2/2.3 remain open for their other obligations.",
-  "rows": []
-}

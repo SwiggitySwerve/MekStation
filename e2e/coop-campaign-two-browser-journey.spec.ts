@@ -568,6 +568,13 @@ test.describe('live co-op campaign two-browser journey', () => {
         advancedDate,
       );
 
+      // Seeding the guest made it this server's active identity; the host signs
+      // in with their own password.
+      const reactivated = await request.delete('/api/e2e/vault-identity', {
+        headers: { [RUN_ID_HEADER]: e2eRunId() },
+        data: { ids: [], restoreActiveId: hostIdentity.id },
+      });
+      expect((await reactivated.json()).restored).toBe(true);
       await hostPage.getByTestId('host-coop-session-btn').click();
       await hostPage.getByLabel('Vault Password').fill(HOST_PASSWORD);
       const rehosted = hostPage.waitForResponse(

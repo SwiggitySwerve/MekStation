@@ -19,7 +19,7 @@ const SCHEMA_DIR = 'public/data/equipment/_schema/';
 // Evidence runs point this at another generated file (the 14-union output, main's file).
 const GENERATED =
   process.env.UNIT_ZOD_PATH ??
-  `${root}src/types/contracts/generated/unit.zod.ts`;
+  `${root}packages/engine/src/types/contracts/generated/unit.zod.ts`;
 
 /**
  * The structural rule: the inferred type must not carry a chain of more than one union.

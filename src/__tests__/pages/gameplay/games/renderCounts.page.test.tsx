@@ -9,6 +9,7 @@
  *
  * @spec openspec/specs/tactical-map-interface/spec.md
  */
+import '@/lib/p2p/localBattleHost';
 import 'fake-indexeddb/auto';
 import {
   act,

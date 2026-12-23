@@ -6,19 +6,17 @@ construction or BV rules. It never changes PR Checks or branch protection.
 
 ## Workflow and inputs
 
-`parity-scoreboard.yml` runs on main pushes and manual dispatch with a required
-`ref` input. Separate checkouts keep the workflow's tooling and pinned oracle
+`parity-scoreboard.yml` runs on a main push that changes what the census reads
+(its `paths`, checked by `push-paths.test.mjs`), daily, and on manual dispatch
+with a required `ref` input. Separate checkouts keep the workflow's tooling and pinned oracle
 available when the target ref predates this workflow. The recorded census HEAD
 is the target checkout's actual HEAD. Inputs, outputs and mm-data stay under
 runner temp, outside that checkout.
 
-Python is pinned to the 3.12 minor, with C1's six packages locked by wheel hashes
-in `parity-scoreboard-requirements.txt`. `run-provenance.json` records the exact
-interpreter version. Local compatibility proof uses C1's Python 3.12.13; if a
-hosted runner selects another 3.12 patch, its output establishes the CI baseline.
-The first hosted run, 42765086632, used Python 3.12.16; that hosted version and
-output establish the CI baseline. No cross-patch or cross-platform byte identity
-is claimed.
+`run-provenance.json` records the Node version. The conversion is TypeScript of
+the target checkout. A target from before the TypeScript converters needs the
+Python setup of its time: dispatch the workflow from that ref instead of from main.
+GitHub dispatches only from a branch or tag, so create a branch at a bare commit first.
 
 `config/reference/parity-scoreboard.json` owns the input checksums. Preparation
 verifies the compressed reference, decompressed reference and unchanged sidecar.
@@ -38,7 +36,7 @@ will reject it before conversion rather than silently canonicalizing the hash.
 
 The existing source checks have a different contract: `sourceHash` in
 `vehicle-aero-bv-delta.ts` removes CR in CRLF before comparing source hashes.
-The Python producer likewise hashes CRLF-to-LF bytes. Reference trust checks the
+The converter likewise hashes CRLF-to-LF bytes. Reference trust checks the
 oracle and its provenance, and converter receipts validate the serialized
 payload and converter inputs. None of these proves raw LF mekfile bytes.
 `--verify-hits` applies to cache hits; this workflow runs uncached.
@@ -94,12 +92,12 @@ for 30 days. `parity-scoreboard-rows` retains gzipped detailed rows and
 The completeness manifest and producer source receipt are retained for 30 days.
 
 The baseline is the latest successful main-push run of this workflow, excluding
-the current run, with a retained report artifact. Dispatches never become main
-baselines. Run and artifact lists are paginated. No retained baseline means
+the current run, with a retained report artifact. Dispatches and daily runs never
+become main baselines. Run and artifact lists are paginated. No retained baseline means
 `baseline: null`, with unavailable differences rather than invented zeros.
 API/download errors and mismatched artifact identities are errors.
 
-Snapshot schema version 1 records run ID, attempt, actual target SHA, interpreter,
+Snapshot schema version 1 records run ID, attempt, actual target SHA, Node version,
 per-family BV/validity/weight/settings counts and row hashes. A row key is
 `[family, path]`; a source edit changes that row. Duplicate keys are rejected.
 Hashes cover the serialized row, so the four row-file comparisons count added,
@@ -127,7 +125,7 @@ node /path/to/tooling/scripts/ci/parity-scoreboard.mjs verify-mekfiles \
 node /path/to/tooling/scripts/ci/parity-scoreboard.mjs run \
   --reference /scratch/inputs/reference-full.jsonl \
   --mekfiles /scratch/mm-data/data/mekfiles \
-  --python /path/to/python3.12 --out /scratch/census
+  --out /scratch/census
 node /path/to/tooling/scripts/ci/parity-scoreboard-github.mjs --out /scratch/census --local
 ```
 
@@ -137,7 +135,7 @@ be reused: the runner removes prior detailed outputs before executing so stale
 files cannot masquerade as a completed census.
 
 For the compatibility proof, run unmodified `combined.cjs` and this runner on
-the same clean commit with identical reference, mekfiles, Python and optional W2
+the same clean commit with identical reference, mekfiles and optional W2
 input. Compare all nine detailed files (four reports, four row files and
 reference provenance), `sources.ndjson`, and `RESULTS.json` excluding only
 head/tree. Runtime paths, harness hashes, command metadata and timestamps in
@@ -171,5 +169,5 @@ co-located test checks the original SHA-256 and CRLF bytes. Git detects the gzip
 as binary automatically.
 
 Run the co-located `node --test scripts/ci/parity-scoreboard*.test.mjs` tests and
-the complete CI test directory. The workflow tests enforce Python 3.12,
+the complete CI test directory. The workflow tests enforce
 permissions, retention, dispatch checkout, and exclusion from the PR census.

@@ -1,5 +1,6 @@
 import type { NextRouter } from 'next/router';
 
+import '@/lib/p2p/localBattleHost';
 import { act, renderHook } from '@testing-library/react';
 import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';

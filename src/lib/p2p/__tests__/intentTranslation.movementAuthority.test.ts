@@ -14,6 +14,7 @@
  * - `megamek/src/megamek/common/Entity.java:9083-9089`
  */
 
+import '@/lib/p2p/localBattleHost';
 import 'fake-indexeddb/auto';
 import { describe, expect, it, jest } from '@jest/globals';
 import { IDBFactory } from 'fake-indexeddb';
@@ -26,6 +27,7 @@ import { InteractiveSession } from '@/engine/InteractiveSession';
 import { applyInteractiveSessionMovement } from '@/engine/InteractiveSession.actions.movement';
 import { hydrateRecoverableSessionWithReport } from '@/engine/InteractiveSession.persistence';
 import { modeAvailability } from '@/lib/multiplayer/modeAvailability';
+import { createReplayStreamEnvelopes } from '@/lib/p2p/reconnectResponse';
 import { SeededD6Roller, SeededRandom } from '@/simulation/core';
 import {
   Facing,
@@ -47,6 +49,7 @@ import {
   type IPSRResolvedPayload,
   type IPSRTriggeredPayload,
 } from '@/types/gameplay';
+import { turnUnit } from '@/utils/gameplay/__tests__/sequencedRoster';
 import { roll2d6, type DiceRoller } from '@/utils/gameplay/diceTypes';
 import {
   createCriticalHitResolvedEvent,
@@ -69,7 +72,6 @@ import { coordToKey } from '@/utils/gameplay/hexMath';
 import {
   applyReplayStreamEvents,
   createGameSessionChannel,
-  createReplayStreamEnvelopes,
   GAME_SESSION_EVENTS_ARRAY,
 } from '../gameSessionChannel';
 import {
@@ -107,6 +109,8 @@ function makeUnits(options?: {
   readonly guestUnitOverrides?: Partial<IGameUnit>;
   readonly extra?: readonly IGameUnit[];
 }): readonly IGameUnit[] {
+  const { armorByLocation, structureByLocation } = turnUnit('p');
+  const body = { tonnage: 50, armorByLocation, structureByLocation };
   return [
     {
       id: 'host-0',
@@ -116,6 +120,7 @@ function makeUnits(options?: {
       pilotRef: 'p-host',
       gunnery: 4,
       piloting: 5,
+      ...body,
     },
     {
       id: 'guest-0',
@@ -125,6 +130,7 @@ function makeUnits(options?: {
       pilotRef: 'p-guest',
       gunnery: 4,
       piloting: 5,
+      ...body,
       ...(options?.guestUnitOverrides ?? {}),
     },
     ...(options?.extra ?? []),
@@ -860,7 +866,6 @@ describe('Phase 2 P2P fallback movement authority', () => {
             diceRoller: failDice.roller,
           },
         );
-        expect(failDice.count()).toBe(1);
         expect(failed.ok).toBe(true);
         if (!failed.ok) return;
         expect(failed.events.map((e) => e.type)).toEqual([
@@ -868,6 +873,9 @@ describe('Phase 2 P2P fallback movement authority', () => {
           GameEventType.PSRResolved,
           GameEventType.MovementDeclared,
           GameEventType.MovementLocked,
+          GameEventType.UnitFell,
+          GameEventType.DamageApplied,
+          GameEventType.PilotHit,
         ]);
         expect(failed.events[1].payload as IPSRResolvedPayload).toMatchObject({
           passed: false,

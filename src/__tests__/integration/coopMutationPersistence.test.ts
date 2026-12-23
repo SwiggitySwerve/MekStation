@@ -20,6 +20,7 @@ import { DEFAULT_UNIT_CONFIGURATION } from '@/lib/campaign/refit/unitConfigurati
 import { bindCampaignSyncConnection } from '@/lib/multiplayer/server/bindCampaignSyncConnection';
 import { CampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
+import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import {
   commitRefitOrder,
   cancelCampaignRefitOrder,
@@ -36,6 +37,8 @@ import { Money } from '@/types/campaign/Money';
 import { RefitClass, type IRefitOrder } from '@/types/campaign/Refit';
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 import { RulesLevel } from '@/types/enums';
+
+import atlas from '../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 
 const ROOM_CODE = 'COOP12';
 const MATCH_ID = 'match-coop-persistence';
@@ -228,7 +231,23 @@ describe('co-op host mutation persistence', () => {
     unitId: 'unit-refit',
     currentConfiguration: DEFAULT_UNIT_CONFIGURATION,
     targetConfiguration: { ...DEFAULT_UNIT_CONFIGURATION, totalHeatSinks: 12 },
+    saveDesign: async () => ({
+      unitRef: 'custom-refit',
+      sourceVersion: 1,
+      chassis: 'Atlas',
+      variant: 'Refit',
+    }),
   };
+
+  beforeEach(() => {
+    jest.spyOn(customUnitApiService, 'getVersion').mockResolvedValue({
+      version: 1,
+      savedAt: '',
+      notes: null,
+      revertSource: null,
+      data: { ...atlas, id: 'custom-refit' } as never,
+    });
+  });
 
   it.each(['save', 'cancel'] as const)(
     'reopens a pre-context in-progress refit save fixture and can %s the exact order',

@@ -1,8 +1,8 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
-import { BlkParserService } from '../../src/services/conversion/BlkParserService';
-import { assessAerospaceSource } from '../../src/utils/construction/aerospace/sourceValidation';
+import { BlkParserService } from '../../packages/engine/src/services/conversion/BlkParserService';
+import { assessAerospaceSource } from '../../packages/engine/src/utils/construction/aerospace/sourceValidation';
 import {
   ADVANCED_YEAR_CELL_IDS,
   ADVANCED_YEAR_DESIGN_SPECS,

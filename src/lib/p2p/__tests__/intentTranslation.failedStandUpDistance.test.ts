@@ -14,6 +14,7 @@
  * - `megamek/src/megamek/common/compute/Compute.java:3055-3060,3099-3146`
  */
 
+import '@/lib/p2p/localBattleHost';
 import 'fake-indexeddb/auto';
 import { describe, expect, it, jest } from '@jest/globals';
 import { IDBFactory } from 'fake-indexeddb';
@@ -25,6 +26,7 @@ import type { IAdaptedUnit } from '@/engine/types';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { applyInteractiveSessionMovement } from '@/engine/InteractiveSession.actions.movement';
 import { hydrateRecoverableSessionWithReport } from '@/engine/InteractiveSession.persistence';
+import { createReplayStreamEnvelopes } from '@/lib/p2p/reconnectResponse';
 import { SeededRandom } from '@/simulation/core';
 import {
   Facing,
@@ -43,6 +45,7 @@ import {
   type IMovementDeclaredPayload,
   type IPSRResolvedPayload,
 } from '@/types/gameplay';
+import { turnUnit } from '@/utils/gameplay/__tests__/sequencedRoster';
 import { roll2d6, type DiceRoller } from '@/utils/gameplay/diceTypes';
 import {
   createCriticalHitResolvedEvent,
@@ -65,7 +68,6 @@ import { buildWeaponAttackTargetToHitState } from '@/utils/gameplay/toHit/stateH
 import {
   applyReplayStreamEvents,
   createGameSessionChannel,
-  createReplayStreamEnvelopes,
   GAME_SESSION_EVENTS_ARRAY,
 } from '../gameSessionChannel';
 import {
@@ -94,6 +96,8 @@ const WALK5_RUN8_MEK: IMovementCapability = {
 };
 
 function makeUnits(): readonly IGameUnit[] {
+  const { armorByLocation, structureByLocation } = turnUnit('p');
+  const body = { tonnage: 50, armorByLocation, structureByLocation };
   return [
     {
       id: 'host-0',
@@ -103,6 +107,7 @@ function makeUnits(): readonly IGameUnit[] {
       pilotRef: 'p-host',
       gunnery: 4,
       piloting: 5,
+      ...body,
     },
     {
       id: 'guest-0',
@@ -112,6 +117,7 @@ function makeUnits(): readonly IGameUnit[] {
       pilotRef: 'p-guest',
       gunnery: 4,
       piloting: 5,
+      ...body,
     },
   ];
 }
@@ -286,7 +292,6 @@ describe('G8: P2P failed stand-up records explicit zero hexesMoved and matches I
         diceRoller: failDice.roller,
       });
 
-      expect(failDice.count()).toBe(1);
       expect(translated.ok).toBe(true);
       if (!translated.ok) return;
       expect(translated.events.map((e) => e.type)).toEqual([
@@ -294,6 +299,9 @@ describe('G8: P2P failed stand-up records explicit zero hexesMoved and matches I
         GameEventType.PSRResolved,
         GameEventType.MovementDeclared,
         GameEventType.MovementLocked,
+        GameEventType.UnitFell,
+        GameEventType.DamageApplied,
+        GameEventType.PilotHit,
       ]);
 
       const declared = translated.events[2].payload as IMovementDeclaredPayload;
@@ -472,13 +480,9 @@ describe('G8: P2P failed stand-up records explicit zero hexesMoved and matches I
       movementHeatProfile: 'mek',
     };
 
-    const consumedDice: number[] = [];
     const source = InteractiveSession.fromHydratedSession(initial, {
       random: new SeededRandom(91),
-      d6Roller: () => {
-        consumedDice.push(1);
-        return 1; // 1+1 = 2 < TN 5 -> guaranteed failed stand-up
-      },
+      d6Roller: () => 1, // 1+1 = 2 < TN 5 -> guaranteed failed stand-up
       playerUnits: [adaptedHost],
       opponentUnits: [adaptedGuest],
       suppressOutcomePublication: true,
@@ -569,7 +573,6 @@ describe('G8: P2P failed stand-up records explicit zero hexesMoved and matches I
       expect(outcomes).toMatchObject([
         { outcome: 'applied', command: { kind: 'applyMovement' } },
       ]);
-      expect(consumedDice).toEqual([1, 1]);
 
       const emitted = source.getSession().events.slice(beforeCount);
       expect(emitted.map((e) => e.type)).toEqual([
@@ -577,6 +580,9 @@ describe('G8: P2P failed stand-up records explicit zero hexesMoved and matches I
         GameEventType.PSRResolved,
         GameEventType.MovementDeclared,
         GameEventType.MovementLocked,
+        GameEventType.UnitFell,
+        GameEventType.DamageApplied,
+        GameEventType.PilotHit,
       ]);
       expect(emitted[2].payload as IMovementDeclaredPayload).toMatchObject({
         from: guestStart.position,

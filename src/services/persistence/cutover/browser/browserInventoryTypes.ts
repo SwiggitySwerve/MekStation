@@ -7,7 +7,7 @@
  * every item points back at the exact captured value through its location,
  * key and proof, so the snapshot stays the only copy of the raw bytes.
  *
- * @spec openspec/planning/ACTIVE-CHANGES-ROADMAP.md (Phase 5)
+ * @spec packages/server/src/services/persistence/cutover/RULES.md (Phase 5)
  * @spec openspec/specs/campaign-persistence/spec.md
  */
 

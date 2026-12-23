@@ -10,7 +10,8 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 
-import { isValidRoomCode, normalizeRoomCode } from './roomCodes';
+import { isValidRoomCode, normalizeRoomCode } from '@/lib/p2p/roomCodes';
+
 import {
   ISyncRoomState,
   ISyncRoomActions,

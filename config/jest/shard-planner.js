@@ -8,6 +8,7 @@
  * same file list and the same committed durations, so the shards partition the
  * run with no gaps and no overlap without talking to each other.
  */
+const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 
@@ -42,20 +43,19 @@ function loadDurations(
  * (committed ms), so the Jest share of the busiest job is smaller. Keyed
  * `<project>/<shardCount>`; a project and count with no entry get an even plan.
  *
- * `unit/4` follows the pr-checks.yml job layout: shards 1 and 2 also run a corpus
- * shard (46 s and 60 s), shard 3 the Validate Combat Suite (75 s), measured on main
- * pushes 44380502881 to 44389999021 (2026-11-18) and weighed at 4,157 committed ms
- * per second. Shard 4 runs the roadmap tooling tests, the miniature pack fetch and
- * the model tests: 362, 300, 239, 285 and 233 s together, median 285 s, on PR runs
- * 51051958824, 51078614140, 51085403974 and main runs 51028797668, 51099997776
- * (2026-12-22). Those runs' planned unit weight per measured unit second was 2,900
- * on main, which runs every file, and 4,700 on PRs, which skip cached passes.
- * 950,000 (285 s at 3,330) keeps each predicted cached PR job under 670 s; more
- * would lengthen shards 1 and 2, already main's slowest in 51099997776.
+ * `unit/8` follows the pr-checks.yml job layout. On main run 51260205785 and PR run
+ * 51262466655 (2026-12-23) the corpus halves on shards 1 and 2 took 31 to 47 s, the
+ * Validate Combat Suite on shard 3 took 75 to 79 s, and the pack fetch and miniature
+ * model tests on shard 8 took 157 to 223 s. One hosted second is about 3,200 committed
+ * ms when every file runs, and about twice that on a run that skips cached passes,
+ * so the extra suites weigh a little more than their uncached share. 850,000 leaves
+ * shard 8 almost no unit files: the model tests alone fill it.
  * Each preload is weighed whether or not its gate is on. Re-measure these when
  * the job layout or the model tests change.
  */
-const SHARD_PRELOAD_MS = { 'unit/4': [191000, 249000, 312000, 950000] };
+const SHARD_PRELOAD_MS = {
+  'unit/8': [200000, 200000, 330000, 0, 0, 0, 0, 850000],
+};
 
 /**
  * The preload for a shard plan over tests of the given projects (their display
@@ -97,7 +97,7 @@ const PAPER_SUITES = new Map([
 ]);
 
 function fixedShardsFor(displayNames, shardCount) {
-  return projectKey(displayNames, shardCount) === 'unit/4'
+  return projectKey(displayNames, shardCount) === 'unit/8'
     ? PAPER_SUITES
     : undefined;
 }
@@ -108,9 +108,43 @@ function weightOf(file, durations) {
 }
 
 /**
- * Longest-processing-time-first bin packing: heaviest file first, each onto
- * the currently lightest shard. Ties break on path then shard index so the
- * result never depends on input order.
+ * The file's shards in its own fixed order of preference (rendezvous hashing):
+ * the order depends on nothing but the path and the shard count.
+ */
+function preferredShards(file, shardCount) {
+  return Array.from({ length: shardCount }, (_, shard) => ({
+    shard,
+    rank: crypto.createHash('sha1').update(`${file}\0${shard}`).digest('hex'),
+  }))
+    .sort((a, b) => (a.rank < b.rank ? -1 : 1))
+    .map(({ shard }) => shard);
+}
+
+/**
+ * The load every shard ends at when the items spread evenly. A shard that starts
+ * above it takes none of them, so it is left out of the average.
+ */
+function levelLoad(loads, items) {
+  let open = loads;
+  for (;;) {
+    const level =
+      [...open, ...items.map(({ weight }) => weight)].reduce(
+        (sum, ms) => sum + ms,
+        0,
+      ) / open.length;
+    const below = open.filter((load) => load <= level);
+    if (below.length === open.length) return level;
+    open = below;
+  }
+}
+
+/**
+ * Heaviest file first, each onto the first of its preferred shards that still has
+ * room under the level load, or onto the lightest shard when none has. So the
+ * shards end level, and one new or re-weighed file moves few others. That matters
+ * because each CI shard keeps its own saved passes: always taking the lightest shard
+ * moved 9 of 10 files when main gained two test files, and all of them ran again
+ * (run 51282292819). Ties break on path, so the result never depends on input order.
  *
  * `preload` is each shard's work outside this plan (see SHARD_PRELOAD_MS): the shards
  * start at those loads, so `loads` includes them.
@@ -140,12 +174,16 @@ function planShards(files, durations, shardCount, preload, fixed) {
       loads[target] += weight;
     }
   }
+  const level = levelLoad(
+    loads,
+    items.filter(({ file }) => !shardOf.has(file)),
+  );
   for (const { file, weight } of items) {
     if (shardOf.has(file)) continue;
-    let target = 0;
-    for (let i = 1; i < shardCount; i += 1) {
-      if (loads[i] < loads[target]) target = i;
-    }
+    const target =
+      preferredShards(file, shardCount).find(
+        (shard) => loads[shard] + weight <= level,
+      ) ?? loads.indexOf(Math.min(...loads));
     shardOf.set(file, target);
     loads[target] += weight;
   }

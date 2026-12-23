@@ -36,7 +36,7 @@ import { getStoreState } from './helpers/store';
 
 test.setTimeout(120_000);
 
-/** Catalog constants asserted exactly (src/lib/spa/catalog/miscAndInfantrySPAs.ts). */
+/** Catalog constants asserted exactly (packages/engine/src/lib/spa/catalog/miscAndInfantrySPAs.ts). */
 const FLAW_ID = 'atow_combat_paralysis';
 const FLAW_GRANT = 25;
 const SPA_ID = 'foot_cav';

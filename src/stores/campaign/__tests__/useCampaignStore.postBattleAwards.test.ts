@@ -23,10 +23,10 @@ import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 import type { IPilot } from '@/types/pilot';
 
 import { DayPhase, getDayPipeline } from '@/lib/campaign/dayPipeline';
-import { autoAwardsProcessor } from '@/lib/campaign/processors/autoAwardsProcessor';
+import { createAutoAwardsProcessor } from '@/lib/campaign/processors/autoAwardsProcessor';
 import {
   applyPostBattle,
-  postBattleProcessor,
+  createPostBattleProcessor,
 } from '@/lib/campaign/processors/postBattleProcessor';
 import {
   answer,
@@ -37,6 +37,7 @@ import {
   vaultPilot,
   type HeldRequest,
 } from '@/stores/__tests__/heldPilotRequests.test-helpers';
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { usePilotStore } from '@/stores/usePilotStore';
 
@@ -50,6 +51,9 @@ import {
   pilotPuts,
   resetDayWorld,
 } from './campaignDayWorld.test-helpers';
+
+const postBattleProcessor = createPostBattleProcessor(campaignDayStores);
+const autoAwardsProcessor = createAutoAwardsProcessor(campaignDayStores);
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 
@@ -219,7 +223,7 @@ describe('PR3b G3/G4: outside the pipeline the grant is saved at once, and a re-
     const { store, held, outcome, pilotId } = world;
 
     // What review.tsx handleApply does.
-    applyPostBattle(outcome, store.getState().campaign!);
+    applyPostBattle(outcome, store.getState().campaign!, campaignDayStores);
     expect(openPut(held, pilotId)).toBeDefined();
     await drain(held);
     expect(both(pilotId)).toEqual({
@@ -230,7 +234,7 @@ describe('PR3b G3/G4: outside the pipeline the grant is saved at once, and a re-
     await reloadAfterFailedCampaignSave(world);
     expect(earned(vaultPilot(pilotId))).toEqual(BATTLE_GRANTS);
 
-    applyPostBattle(outcome, store.getState().campaign!);
+    applyPostBattle(outcome, store.getState().campaign!, campaignDayStores);
     await drain(held);
 
     expect(both(pilotId)).toEqual({

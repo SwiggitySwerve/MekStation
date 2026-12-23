@@ -1,0 +1,49 @@
+# Hosted combat orders and recovery
+
+@spec [Multiplayer server](../../../../../../openspec/specs/multiplayer-server/spec.md)
+
+[Admission](matchIntentIdentity.ts) decides whether a human combat request is new, already committed or refused. [The match host](ServerMatchHost.ts) serializes commands, joins and history changes. Lobby messages and generated opponent commands have separate handlers.
+
+## Which history the player saw
+
+[The viewer head](matchViewerHead.ts) pairs an opaque generation with the last contiguous delivery number for a single seat. The empty cursor is `-1`. A sealed declaration consumes no delivery number for a player who cannot see it. A generation identifies the match, seat and immutable branch. It grants no authority.
+
+1. The server verifies socket identity, membership, permission to act and the branch the host serves. It applies the connection rate limit.
+2. On journal-authoritative and rewound histories the client quotes the generation, delivery cursor and order id. The server checks the generation before looking for a receipt. Clients on an unrewound legacy host can still omit the head.
+3. A live receipt can answer an exact retry even after the cursor, active unit or phase changes. The server compares the match, actor, branch, id and canonical intent, including kind and payload. It ignores the socket, transmission time and cursor. Conflicting requests get `INVALID_INTENT`. If an old receipt lacks request identity, a same-actor retry receives `DUPLICATE_INTENT` and the player can resync to see the committed events. Legacy dispatch keeps its duplicate refusal.
+4. For a new order the cursor must equal the last delivery issued to that viewer. Archived ids are stale even with a current head. The journal also reserves server commands and checks for another match's claim on the id. The SQLite transaction repeats the ownership check before writing.
+5. The host validates the new action against current game rules. An action producing no event is refused. A stale order gets a private `STALE_BRANCH` and a resync instruction. The next authorized replay supplies the new viewer head.
+
+[The client](../../../../../play/src/lib/multiplayer/client.ts) keeps the original envelope until settlement. A change of generation discards prior history, receipts and pending orders. A delivery map rebuilt on the same known generation resets the projection and keeps pending work. After replay the client resends outstanding envelopes in order. A matching live event, private `IntentAck` or terminal refusal settles only its own order. An acknowledgement carries the match, timestamp and intent id. Receipt internals stay on the server.
+
+## If persistence is interrupted
+
+[The durable store](DurableMatchStore.ts) commits the match events, receipt and outbox together. The journal lives in a separate SQLite file. The two writes can finish at different times.
+
+| Interruption                                                                                 | Recovery                                                                                                                                                                                                    |
+| -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The match transaction fails                                                                  | Return `STORE_FAILURE` without an automatic retry. The engine and viewers stay at the old head. A later submission is a new decision.                                                                       |
+| The transaction commits and the journal is temporarily unavailable                           | Send only the author `retry-committed-order`. Keep the exact envelope pending. Retry on a server heartbeat after catch-up, or at replay end. A temporary pause, rebuild or rate limit preserves this state. |
+| The author disconnects during that gap                                                       | A queued join or different order can resume the saved batch. A fresh decision waits for adoption. Replays stop at the applied head. No private reply goes to the other seat.                                |
+| The journal is complete and the reply was lost                                               | Verify the stored receipt and range, resume only outstanding publications and acknowledge the exact retry. Never rerun the decision or rewind a newer live state.                                           |
+| The mirror reports an explicit conflict, or a stored range, branch or digest is inconsistent | Withhold success and preserve the records for investigation. A confirmed commit followed by a conflict blocks new decisions and tells the author to verify history. No automatic retry is requested.        |
+
+[Journal recovery](ServerMatchHostJournalAuthority.ts) verifies the event fingerprint, contiguous range and retained post-state digest. It adopts only the next missing batch, using the live dice source. The outbox goes through the usual audience checks. A later replay covers a lost broadcast. Progress assumes that the journal becomes available and a heartbeat, join, retry or restart occurs.
+
+If live application disagrees with the receipt, the host withholds the publication and checks a fresh rebuild against the saved batch and digest. A failed rebuild leaves the previous live head in place. A successful rebuild still has a pending publication. Before releasing it, a later request verifies that exact receipt and the already rebuilt state without folding the batch again. [SQLite fault tests](./__tests__/journalMirrorFailClosed.sqlite.test.ts) cover both fresh commits and a mismatch during outage recovery.
+
+If the membership service is temporarily unavailable, a journal host returns a private `INTERNAL_ERROR` with `retry-pending-admission`. This tells the client nothing about a seat or a receipt. Only an order already confirmed as committed keeps its automatic retry.
+
+### Delivery to several connections
+
+Every connected tab entitled to the same reveal receives it once. The server assigns one delivery number per seat and uses it for every connection in the current broadcast. When resuming a publication, the server skips seats that had already received a delivery number before this broadcast. A viewer without access consumes no number.
+
+## Receipt compatibility
+
+The [rewind boundary](history/CombatRewindBoundary.ts) checks authority first through its callers. A campaign inbox receipt closes combat-only rewind, including legacy delivery under the match id. Completion also closes rewind. Both checks run before preview or commit, and again before branch activation. The final inbox read shares the journal activation transaction. The match status is refreshed from a separate database immediately beforehand.
+
+An active match can have a committed ending awaiting journal publication. If a rewind removes that ending before campaign delivery, [the match store](DurableMatchStore.supersede.ts) archives the outcome alongside the cut events and receipts. The archive preserves the payload, notification timestamp, cut sequence and time. Only a new terminal command can fill the vacated live slot. A cut that retains the ending leaves the result in place. [Coordinated correction](history/CoordinatedOutcomeCorrectionSaga.ts) handles a delivered slot separately by adopting or updating it in its own transaction.
+
+The [receipt schema](DurableMatchStore.commandReceipts.ts) adds nullable `intent_fingerprint` and `served_branch_id` to live and archived rows. Each missing column is added independently. Earlier rows still read in their original shape. Only a receipt that names the activated branch can extend that replacement during recovery. The stored event payloads and game digests keep their existing formats.
+
+The [warm client](./__tests__/ServerMatchHost.warmReconnect.test.ts), [restart](./__tests__/ServerMatchHost.generationRecovery.test.ts), [outage](./__tests__/ServerMatchHost.journalPublicationRecovery.test.ts), [sealed weapon](./__tests__/ServerMatchHost.viewerHeadSealed.test.ts) and [socket](./__tests__/combatReconnectSocket.test.ts) suites exercise these rules.

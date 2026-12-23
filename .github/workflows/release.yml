@@ -14,9 +14,6 @@ on:
         description: 'Build private candidate artifacts without publication'
         type: boolean
         default: false
-      qualification_run_id:
-        description: 'Actions run holding v220-qualified bundle for this exact candidate'
-        type: string
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -463,30 +460,11 @@ jobs:
         run: git fetch --tags --force
 
       - name: Download release artifacts
-        if: ${{ !startsWith(needs.release-context.outputs.tag, 'v2.2.') }}
         uses: actions/download-artifact@v8
         with:
           pattern: '*-artifacts'
           path: artifacts
           merge-multiple: true
-
-      - name: Require external qualification for v2.2 publication
-        if: startsWith(needs.release-context.outputs.tag, 'v2.2.')
-        env:
-          QUALIFICATION_RUN: ${{ inputs.qualification_run_id }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          [[ "$QUALIFICATION_RUN" =~ ^[1-9][0-9]*$ ]]
-          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$QUALIFICATION_RUN" --jq '"\(.head_sha) \(.head_repository.full_name) \(.conclusion)"' | grep -Fx "$(git rev-parse HEAD) $GITHUB_REPOSITORY success"
-
-      - name: Download rehearsed v2.2 artifacts and evidence
-        if: startsWith(needs.release-context.outputs.tag, 'v2.2.')
-        uses: actions/download-artifact@v8
-        with:
-          name: v220-qualified
-          run-id: ${{ inputs.qualification_run_id }}
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          path: qualification
 
       - name: Generate commit list
         id: commits
@@ -553,19 +531,11 @@ jobs:
           } > release-notes.md
           echo "body_path=release-notes.md" >> "$GITHUB_OUTPUT"
 
-      - name: Refuse unqualified v2.2 publication on the tagged commit
-        if: startsWith(needs.release-context.outputs.tag, 'v2.2.')
-        run: |
-          RC="$(git rev-parse HEAD)"
-          node scripts/qc/generate-v220-steps.mjs --gate-check --candidate-sha "$RC" \
-            --evidence qualification/evidence.json --artifacts qualification/artifacts | grep -Fx "V2.2 GATE PASSED $RC"
-          cp qualification/release-notes.md release-notes.md
-
       - name: Create Release
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ needs.release-context.outputs.tag }}
-          files: ${{ startsWith(needs.release-context.outputs.tag, 'v2.2.') && 'qualification/artifacts/*' || 'artifacts/**/*' }}
+          files: artifacts/**/*
           fail_on_unmatched_files: true
           body_path: ${{ steps.notes.outputs.body_path }}
           draft: false

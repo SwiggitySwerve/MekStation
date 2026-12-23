@@ -412,7 +412,7 @@ export class MatchLogStorage {
 }
 
 export { migrateMatchLogDatabase } from './matchLogStorage.helpers';
-export { persistMatchEvent } from './matchLogStorage.helpers';
+export { persistMatchEvent } from '@/engine/InteractiveSession.host';
 
 const defaultMatchLogStorage = new MatchLogStorage();
 

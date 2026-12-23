@@ -406,14 +406,14 @@ describe('FormulaEvaluator', () => {
   // PLUS Formula
   // ============================================================================
   describe('PLUS formula', () => {
-    // Sword damage: floor(tonnage / 10) + 1
+    // Sword damage: ceil(tonnage / 10) + 1 (MegaMek 48fcb2f64 ClubAttackAction.java:115-116)
     describe('Sword damage calculation', () => {
-      const formula = plus(floorDivide('tonnage', 10), 1);
+      const formula = plus(ceilDivide('tonnage', 10), 1);
 
       it.each([
-        [50, 6], // floor(50/10) + 1 = 5 + 1 = 6
-        [75, 8], // floor(75/10) + 1 = 7 + 1 = 8
-        [100, 11], // floor(100/10) + 1 = 10 + 1 = 11
+        [50, 6], // ceil(50/10) + 1 = 5 + 1 = 6
+        [75, 9], // ceil(75/10) + 1 = 8 + 1 = 9
+        [100, 11], // ceil(100/10) + 1 = 10 + 1 = 11
       ])('%d ton mech = %d damage sword', (tonnage, expected) => {
         expect(evaluator.evaluate(formula, { tonnage })).toBe(expected);
       });

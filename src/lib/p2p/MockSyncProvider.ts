@@ -9,9 +9,9 @@
 
 import * as Y from 'yjs';
 
+import { generateRoomCode } from '@/lib/p2p/roomCodes';
 import { logger } from '@/utils/logger';
 
-import { generateRoomCode } from './roomCodes';
 import {
   ConnectionState,
   type ISyncRoom,

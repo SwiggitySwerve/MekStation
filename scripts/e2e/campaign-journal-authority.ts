@@ -57,24 +57,24 @@
 
 import * as fs from 'fs';
 
-import { createJournalNativeMarker } from '../../src/lib/campaign/authority/campaignAuthorityMigration';
-import { appendCampaignGenesis } from '../../src/lib/campaign/authority/campaignSourceGenesis';
-import { isCampaignJournalAuthorityEnabled } from '../../src/lib/campaign/sync/campaignJournalAuthorityEnabled';
+import { createJournalNativeMarker } from '../../packages/server/src/lib/campaign/authority/campaignAuthorityMigration';
+import { appendCampaignGenesis } from '../../packages/server/src/lib/campaign/authority/campaignSourceGenesis';
+import { isCampaignJournalAuthorityEnabled } from '../../packages/server/src/lib/campaign/sync/campaignJournalAuthorityEnabled';
 import {
   CAMPAIGN_JOURNAL_AUTHORITY_ENABLED,
   JournalCampaignEventStore,
   type ICampaignJournalEnvelope,
-} from '../../src/lib/campaign/sync/JournalCampaignEventStore';
-import { SQLiteEventJournal } from '../../src/lib/events/journal/SQLiteEventJournal';
+} from '../../packages/server/src/lib/campaign/sync/JournalCampaignEventStore';
+import { SQLiteEventJournal } from '../../packages/server/src/lib/events/journal/SQLiteEventJournal';
 import {
   readCampaignMigrationMarker,
   writeCampaignMigrationMarker,
-} from '../../src/services/campaignPersistence/CampaignMigrationMarkerStore';
-import { readCampaign } from '../../src/services/campaignPersistence/CampaignPersistenceService';
+} from '../../packages/server/src/services/campaignPersistence/CampaignMigrationMarkerStore';
+import { readCampaign } from '../../packages/server/src/services/campaignPersistence/CampaignPersistenceService';
 import {
   getSQLiteService,
   resetSQLiteService,
-} from '../../src/services/persistence/SQLiteService';
+} from '../../packages/server/src/services/persistence/SQLiteService';
 
 type Command = 'cutover' | 'marker' | 'flags' | 'stream';
 

@@ -6,7 +6,7 @@
  * the in-progress plans (`plannedMovement` / `attackPlan`) from
  * `useGameplayStore` and stitches together:
  *
- *   - Movement phase: MovementTypeSwitcher + FacingPicker + CommitMoveButton
+ *   - Movement phase: FacingPicker + CommitMoveButton
  *     (plus the existing MovementHeatPreview chip, wired through
  *     CommitMoveButton).
  *   - Physical-attack phase: PhysicalAttackPlanningSection.

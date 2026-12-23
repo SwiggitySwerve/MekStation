@@ -8,7 +8,6 @@ const {
   GameSide,
   MovementType,
   PhysicalAttackPreview,
-  PhysicalAttackTypePicker,
   React,
   buildAttackInput,
   buildFakeInteractiveSession,

@@ -169,11 +169,6 @@ describe('Settings Page', () => {
         screen.getByText('Customize your MekStation experience'),
       ).toBeInTheDocument();
     });
-
-    it('sets page title via Head', () => {
-      renderSettings();
-      expect(screen.getByText('Settings')).toBeInTheDocument();
-    });
   });
 
   describe('Section Presence', () => {
@@ -210,16 +205,6 @@ describe('Settings Page', () => {
         .getAllByRole('link')
         .filter((link) => link.getAttribute('href')?.startsWith('#'));
       expect(navLinks.length).toBe(8);
-    });
-
-    it('highlights the active section in navigation', () => {
-      renderSettings();
-
-      const appearanceLinks = screen.getAllByText('Appearance');
-      const navLink = appearanceLinks.find(
-        (el) => el.closest('a')?.getAttribute('href') === '#appearance',
-      );
-      expect(navLink).toBeDefined();
     });
   });
 

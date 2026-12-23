@@ -1,11 +1,11 @@
-import type { UnitData } from '../validate-bv-types';
+import type { UnitData } from '../../packages/engine/src/utils/construction/validate-bv-types';
 
-import { calculateUnitBV } from '../validate-bv-calculator';
 import {
   applyWeaponPostScanModifiers,
   type WeaponEntry,
-} from '../validate-bv-calculator-weapons';
-import { createEmptyCritScan } from '../validate-bv-crit-scan-types';
+} from '../../packages/engine/src/utils/construction/validate-bv-calculator-weapons';
+import { createEmptyCritScan } from '../../packages/engine/src/utils/construction/validate-bv-crit-scan-types';
+import { calculateUnitBV } from '../validate-bv-calculator';
 
 const unit: UnitData = {
   id: 'facing',

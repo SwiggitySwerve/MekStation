@@ -1,4 +1,4 @@
-import definitions from '../megameklab-conversion/java-reference/bv-stages.json';
+import definitions from '../java-reference/bv-stages.json';
 import {
   assertReportProvenanceInvariants,
   classifyBattleValueStageProvenance,

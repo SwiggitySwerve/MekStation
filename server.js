@@ -74,7 +74,7 @@ if (isStandaloneRuntime) {
 // loopback-only rule. Electron always passes HOSTNAME=127.0.0.1, so an
 // inherited flag cannot widen its listener. Any other value, or the flag
 // without HOSTNAME=0.0.0.0, is ignored and the loopback rule applies. The
-// same-host guard (src/lib/api/sameHostGuard.ts) is unchanged in both modes.
+// same-host guard (packages/server/src/lib/api/sameHostGuard.ts) is unchanged in both modes.
 const CONTAINER_LISTEN_FLAG = 'MEKSTATION_CONTAINER_LISTEN';
 const CONTAINER_LISTEN_VALUE = 'all-interfaces';
 
@@ -182,10 +182,10 @@ const next = require('next');
 const { WebSocketServer } = require('ws');
 const {
   serveDevClientMiddlewareManifest,
-} = require('./src/lib/server/devClientMiddlewareManifest.js');
+} = require('./packages/server/src/lib/server/devClientMiddlewareManifest.js');
 
 // =============================================================================
-// Inlined Wave 2 token verification (mirror of src/lib/multiplayer/server/auth.ts)
+// Inlined Wave 2 token verification (mirror of packages/server/src/lib/multiplayer/server/auth.ts)
 //
 // server.js is plain CommonJS so it can't import the TS verification path
 // directly. The logic below is intentionally a small mirror of `auth.ts`
@@ -302,7 +302,7 @@ function decodeWireToken(wire) {
   };
 }
 
-// Inlined mirror of src/lib/multiplayer/socketCredentialProtocol.ts.
+// Inlined mirror of packages/play/src/lib/multiplayer/socketCredentialProtocol.ts.
 // server.js is plain CommonJS at the repo root and cannot import the
 // TypeScript module, so the constants and the decode are duplicated
 // here and pinned by a test that reads BOTH files.
@@ -422,7 +422,7 @@ const port = parseInt(process.env.PORT ?? '3600', 10);
 try {
   // Required here, not at the top: validate-multiplayer-packaged-socket's Jest
   // test runs the host checks above with server.js copied alone, without src/.
-  require('./src/lib/server/reservedPorts.js').assertPortNotReserved(
+  require('./packages/play/src/lib/server/reservedPorts.js').assertPortNotReserved(
     port,
     'PORT',
   );
@@ -483,7 +483,7 @@ let multiplayerRuntime = null;
 
 /**
  * A standalone image carries the TypeScript this server loads prebuilt by
- * hydration (src/lib/server/serverRuntimeBundles.js): compiling about 1,100
+ * hydration (packages/play/src/lib/server/serverRuntimeBundles.js): compiling about 1,100
  * modules through tsx at start held the first start in a fresh image past
  * its readiness window under CPU load. Returns null without one, as under
  * `npm run dev`, and the caller loads the sources through tsx.
@@ -493,7 +493,7 @@ function requirePrebuiltServerRuntime(name) {
   const {
     SERVER_RUNTIME_BUNDLE_DIR,
     SERVER_RUNTIME_BUNDLES,
-  } = require('./src/lib/server/serverRuntimeBundles.js');
+  } = require('./packages/play/src/lib/server/serverRuntimeBundles.js');
   const file = path.join(
     __dirname,
     SERVER_RUNTIME_BUNDLE_DIR,
@@ -524,7 +524,7 @@ function loadMultiplayerRuntime() {
   let runtimeModule = requirePrebuiltServerRuntime('multiplayerRuntime');
   if (!runtimeModule) {
     require('tsx/cjs');
-    runtimeModule = require('./src/lib/server/customServerRuntime.ts');
+    runtimeModule = require('./packages/server/src/lib/server/customServerRuntime.ts');
   }
   // The socket graph holds its OWN copy of the SQLite singleton - it is
   // a module graph separate from Next's API bundle, and only the API
@@ -560,7 +560,7 @@ let sameHostGuard = null;
 
 /**
  * The Host/Origin/Sec-Fetch-Site rule has one owner,
- * src/lib/api/sameHostGuard.ts; this file only asks it. A server that cannot
+ * packages/server/src/lib/api/sameHostGuard.ts; this file only asks it. A server that cannot
  * load the rule cannot enforce its boundary, so a load failure stops the
  * boot and a later failure surfaces as a 500, never as an unguarded request.
  */
@@ -569,7 +569,7 @@ function loadSameHostGuard() {
   sameHostGuard = requirePrebuiltServerRuntime('sameHostGuard');
   if (!sameHostGuard) {
     require('tsx/cjs');
-    sameHostGuard = require('./src/lib/api/sameHostGuard.ts');
+    sameHostGuard = require('./packages/server/src/lib/api/sameHostGuard.ts');
   }
   return sameHostGuard;
 }
@@ -840,7 +840,7 @@ app
     });
 
     // Cache Next.js's upgrade handler so we can delegate non-MP WS upgrades
-    // to it (HMR uses /_next/webpack-hmr in dev). PT-005: without this,
+    // to it (HMR uses /_next/hmr in dev). PT-005: without this,
     // every browser-loaded page in `npm run dev` logged a critical
     // WebSocket connection failure, which broke the e2e baseline gate
     // `app-routes.spec.ts:4` ("homepage loads without errors").
@@ -850,12 +850,12 @@ app
         : null;
 
     // Path-prefix whitelist for upgrades that we should pass through to
-    // Next.js instead of destroying. Currently just the webpack-HMR endpoint
-    // (`/_next/webpack-hmr`). Keep this list tight — anything not on it
+    // Next.js instead of destroying. Currently just the hot-reload endpoint
+    // (`/_next/hmr`). Keep this list tight — anything not on it
     // still gets `socket.destroy()` so a hostile path can't open a long-
     // lived socket on the multiplayer port.
     function isNextInternalUpgradePath(pathname) {
-      return pathname === '/_next/webpack-hmr';
+      return pathname === '/_next/hmr';
     }
 
     /**

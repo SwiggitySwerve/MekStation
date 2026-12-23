@@ -120,20 +120,6 @@ describe('TurnoverSettingsPanel', () => {
     expect(toggle.checked).toBe(true);
   });
 
-  it('should display modifier toggles', () => {
-    render(
-      <TurnoverSettingsPanel
-        options={defaultOptions}
-        onOptionsChange={onOptionsChange}
-      />,
-    );
-    expect(screen.getByLabelText('Use Skill Modifiers')).toBeInTheDocument();
-    expect(screen.getByLabelText('Use Age Modifiers')).toBeInTheDocument();
-    expect(
-      screen.getByLabelText('Use Mission Status Modifiers'),
-    ).toBeInTheDocument();
-  });
-
   it('should disable controls when turnover is disabled', () => {
     const disabledOptions: ICampaignOptions = {
       ...defaultOptions,

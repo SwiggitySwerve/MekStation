@@ -14,6 +14,7 @@ import {
   type IAttackIntentState,
   type MovementEnhancementActivationKind,
 } from '@/types/gameplay';
+import { getTwistedFacing } from '@/utils/gameplay/firingArc';
 import { createUnitEjectedEvent } from '@/utils/gameplay/gameEvents';
 import {
   advancePhase,
@@ -273,7 +274,10 @@ function handleTorsoTwistAction(context: GameplayActionContext): void {
 
   const secondaryFacing =
     payload?.secondaryFacing ??
-    rotateFacing(selectedUnit.facing, payload?.direction === 'right' ? -1 : 1);
+    getTwistedFacing(
+      selectedUnit.facing,
+      payload?.direction === 'right' ? 'right' : 'left',
+    );
   if (interactiveSession) {
     interactiveSession.torsoTwist(selectedUnitId, secondaryFacing);
     setSessionFromInteractive(context);

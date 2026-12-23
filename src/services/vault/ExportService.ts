@@ -16,7 +16,7 @@ import type {
   IExportableForce,
 } from '@/types/vault';
 
-import { createBundle, serializeBundle } from './BundleService';
+import { createBundle, serializeBundle } from '@/services/vault/BundleService';
 
 export type { IExportableUnit, IExportablePilot, IExportableForce };
 

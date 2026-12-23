@@ -12,6 +12,7 @@ import type * as ts from 'typescript';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
+import { inEveryRoot, locate, srcPath } from '../lib/package-roots.cjs';
 import { auditBattleFacadeSurface } from './battle-facade-surface';
 import {
   GAMEPLAY_VIEW_BOUNDARY_EXCEPTIONS,
@@ -24,6 +25,17 @@ import {
   parseSource,
   stripParsedComments,
 } from './source-scanner';
+
+/**
+ * Rules name product files and folders by their `src/` path. `scopeFiles` finds
+ * them in every package root, and comparisons go through `srcPath`; violations
+ * name the file where it is.
+ */
+function scopeFiles(root: string, scope: readonly string[]): Set<string> {
+  return new Set(
+    scope.flatMap(inEveryRoot).flatMap((s) => listCodeFiles(root, s)),
+  );
+}
 
 interface IOwnershipRule {
   readonly id: string;
@@ -131,7 +143,7 @@ export const RULES: readonly IOwnershipRule[] = [
     why: 'Only seatUpdate (updateMatchSeats) calls the compare-and-swap primitive, so a concurrent writer is re-derived, not overwritten.',
     scope: ['src/'],
     pattern: /\.updateMatchMetaIf\s*\(/,
-    allow: ['src/lib/multiplayer/server/lobby/seatUpdate.ts'],
+    allow: ['packages/server/src/lib/multiplayer/server/lobby/seatUpdate.ts'],
   },
   {
     id: 'auto-release-rule-callers',
@@ -139,8 +151,8 @@ export const RULES: readonly IOwnershipRule[] = [
     scope: ['src/'],
     pattern: /\bisAutoReleasableSpectatorSeat\b/,
     allow: [
-      'src/lib/multiplayer/server/lobby/spectatorSeats.ts',
-      'src/lib/multiplayer/server/lobby/spectatorBootSweep.ts',
+      'packages/play/src/lib/multiplayer/server/lobby/spectatorSeats.ts',
+      'packages/server/src/lib/multiplayer/server/lobby/spectatorBootSweep.ts',
     ],
   },
   {
@@ -148,7 +160,9 @@ export const RULES: readonly IOwnershipRule[] = [
     why: 'The match store is process-global; construct it only in getDefaultMatchStore, never per request.',
     scope: ['src/', 'server.js', 'scripts/'],
     pattern: /\bnew\s+(DurableMatchStore|InMemoryMatchStore)\s*\(/,
-    allow: ['src/lib/multiplayer/server/getDefaultMatchStore.ts'],
+    allow: [
+      'packages/server/src/lib/multiplayer/server/getDefaultMatchStore.ts',
+    ],
   },
   {
     id: 'campaign-persistence-named-actions',
@@ -178,23 +192,31 @@ export const RULES: readonly IOwnershipRule[] = [
   {
     id: 'pause-frames-transport-only',
     why: 'MatchPaused/MatchResumed are transport snapshots: they never enter event types, replay schema packs or gameplay utils.',
-    scope: ['src/lib/events/', 'src/types/gameplay/', 'src/utils/gameplay/'],
+    scope: [
+      'src/lib/events/',
+      'packages/engine/src/types/gameplay/',
+      'src/utils/gameplay/',
+    ],
     pattern: /\b(MatchPaused|MatchResumed)\b/,
     allow: [],
   },
   {
     id: 'default-roller-seam',
     why: 'Seeded engine, server and simulation paths thread an injected roller; the Math.random default stays in its existing seams.',
-    scope: ['src/engine/', 'src/lib/multiplayer/server/', 'src/simulation/'],
+    scope: [
+      'packages/engine/src/engine/',
+      'src/lib/multiplayer/server/',
+      'src/simulation/',
+    ],
     pattern: /\bdefaultD6Roller\b/,
     allow: [
-      'src/engine/GameEngine.phases.ts',
-      'src/engine/legacyUnseededRecoveryD6Roller.ts',
+      'packages/engine/src/engine/GameEngine.phases.ts',
+      'packages/engine/src/engine/legacyUnseededRecoveryD6Roller.ts',
     ],
   },
   {
     id: 'retired-construction-tech-base-validation',
-    why: 'src/utils/construction/techBaseValidation.ts is retired; tech-base selection validation lives in src/utils/techBaseValidation.ts.',
+    why: 'src/utils/construction/techBaseValidation.ts is retired; tech-base selection validation lives in packages/engine/src/utils/techBaseValidation.ts.',
     scope: ['src/'],
     pattern:
       // A module specifier naming the retired file, or a new definition of one of its exports.
@@ -203,49 +225,49 @@ export const RULES: readonly IOwnershipRule[] = [
   },
   {
     id: 'aerospace-weight-class-owner',
-    why: 'Aerospace and capital weight class derivation has one TypeScript owner (mirrored in scripts/megameklab-conversion/blk_aerospace_converter.py and pinned by weightClass.parity.test.ts).',
+    why: 'Aerospace and capital weight class derivation has one owner, which the catalog converter calls too.',
     scope: ['src/'],
     pattern: /\bfunction\s+getAerospaceWeightClass\b/,
-    allow: ['src/utils/construction/aerospace/weightClass.ts'],
+    allow: ['packages/engine/src/utils/construction/aerospace/weightClass.ts'],
   },
   {
     id: 'vehicle-weight-class-owner',
-    why: 'Vehicle weight class derivation (tank bands, Super Heavy, support sizes) has one TypeScript owner (mirrored in scripts/megameklab-conversion/blk_vehicle_converter.py and pinned by vehicle weightClass.parity.test.ts).',
+    why: 'Vehicle weight class derivation (tank bands, Super Heavy, support sizes) has one owner, which the catalog converter calls too.',
     scope: ['src/', 'scripts/'],
     pattern:
       /\bfunction\s+getVehicleWeightClass\b|\b(?:const|let|var)\s+getVehicleWeightClass\s*[=:]/,
-    allow: ['src/utils/construction/vehicle/weightClass.ts'],
+    allow: ['packages/engine/src/utils/construction/vehicle/weightClass.ts'],
   },
   {
     id: 'vehicle-weight-class-bands',
-    why: 'The vehicle bands (Light to 39 t, Medium to 59 t, Heavy to 79 t) and the per-mode support Medium ceilings in a motion-mode map or switch belong to utils/construction/vehicle/weightClass.ts and supportSizeClass.json; a renamed copy fails here. The Python mirror is not scanned and is held by weightClass.parity.test.ts.',
+    why: 'The vehicle bands (Light to 39 t, Medium to 59 t, Heavy to 79 t) and the per-mode support Medium ceilings in a motion-mode map or switch belong to utils/construction/vehicle/weightClass.ts and supportSizeClass.json; a renamed copy fails here.',
     scope: ['src/', 'scripts/'],
     pattern: VEHICLE_BAND_PATTERN,
     filePattern: {
       pattern: VEHICLE_CEILING_TABLE_PATTERN,
       gate: /\b(?:hover|vtol|wheeled|wige|tracked)\b/i,
     },
-    allow: ['src/utils/construction/vehicle/weightClass.ts'],
+    allow: ['packages/engine/src/utils/construction/vehicle/weightClass.ts'],
   },
   {
     id: 'small-support-vehicle-threshold',
     why: 'The small support-vehicle cut (under 5 t, EntityWeightClass) has one owner: isSmallSupportVehicle / getSupportVehicleSizeClass in engine.ts.',
     scope: [
-      'src/utils/construction/vehicle/',
-      'src/utils/construction/aerospace/',
+      'packages/engine/src/utils/construction/vehicle/',
+      'packages/engine/src/utils/construction/aerospace/',
       'src/services/units/',
       'src/stores/',
       'src/components/customizer/vehicle/',
     ],
     pattern: /\btonnage\s*(<=?|>=?)\s*5(?:\.0+)?(?![\d.])/,
-    allow: ['src/utils/construction/vehicle/engine.ts'],
+    allow: ['packages/engine/src/utils/construction/vehicle/engine.ts'],
   },
   {
     id: 'vehicle-crew-formula',
     why: 'Vehicle crew (Compute.getFullCrewSize, ceil(tonnage / 15) for combat vehicles) has one owner: utils/construction/vehicle/crew.ts.',
     scope: ['src/'],
     pattern: /\btonnage\s*\/\s*15(?![\d.])/,
-    allow: ['src/utils/construction/vehicle/crew.ts'],
+    allow: ['packages/engine/src/utils/construction/vehicle/crew.ts'],
   },
 ];
 
@@ -253,61 +275,65 @@ export const SINGLE_OWNER_DEFINITION_RULES: readonly IDefinitionOwnershipRule[] 
   [
     {
       id: 'construction-run-mp-owner',
-      why: 'calculateRunMP has one owner in src/utils/construction/movementCalculations.ts (MegaMek 48fcb2f64 Entity.java:4015-4017, MPBoosters.java:79-87, Mek.java:1748-1762).',
+      why: 'calculateRunMP has one owner in packages/engine/src/utils/construction/movementCalculations.ts (MegaMek 48fcb2f64 Entity.java:4015-4017, MPBoosters.java:79-87, Mek.java:1748-1762).',
       scope: ['src/', 'scripts/'],
       symbols: ['calculateRunMP'],
-      allow: ['src/utils/construction/movementCalculations.ts'],
+      allow: ['packages/engine/src/utils/construction/movementCalculations.ts'],
     },
     {
       id: 'construction-walk-mp-owner',
-      why: 'calculateWalkMP and its inverse calculateEngineRating have one owner in src/utils/construction/engineCalculations.ts (MegaMek 48fcb2f64 Mek.java:1720-1734; MegaMekLab 62bf193 BMStructureTab.java:618-622).',
+      why: 'calculateWalkMP and its inverse calculateEngineRating have one owner in packages/engine/src/utils/construction/engineCalculations.ts (MegaMek 48fcb2f64 Mek.java:1720-1734; MegaMekLab 62bf193 BMStructureTab.java:618-622).',
       scope: ['src/', 'scripts/'],
       symbols: ['calculateWalkMP', 'calculateEngineRating'],
-      allow: ['src/utils/construction/engineCalculations.ts'],
+      allow: ['packages/engine/src/utils/construction/engineCalculations.ts'],
     },
     {
       id: 'construction-gyro-weight-owner',
-      why: 'calculateGyroWeight has one owner in src/utils/construction/gyroCalculations.ts (MegaMek 48fcb2f64 TestMek.java:249-263).',
+      why: 'calculateGyroWeight has one owner in packages/engine/src/utils/construction/gyroCalculations.ts (MegaMek 48fcb2f64 TestMek.java:249-263).',
       scope: ['src/', 'scripts/'],
       symbols: ['calculateGyroWeight'],
-      allow: ['src/utils/construction/gyroCalculations.ts'],
+      allow: ['packages/engine/src/utils/construction/gyroCalculations.ts'],
     },
     {
       id: 'construction-armor-weight-owner',
-      why: 'calculateArmorWeight has one owner in src/utils/construction/armorCalculations/weight.ts (MegaMek 48fcb2f64 TestEntity.java:588-598).',
+      why: 'calculateArmorWeight has one owner in packages/engine/src/utils/construction/armorCalculations/weight.ts (MegaMek 48fcb2f64 TestEntity.java:588-598).',
       scope: ['src/', 'scripts/'],
       symbols: ['calculateArmorWeight'],
-      allow: ['src/utils/construction/armorCalculations/weight.ts'],
+      allow: [
+        'packages/engine/src/utils/construction/armorCalculations/weight.ts',
+      ],
     },
     {
       id: 'construction-franken-structure-owner',
-      why: 'FrankenMek donor tonnage and per-location structure rules have one owner in src/utils/construction/structureCalculations.ts (MegaMek 48fcb2f64 Mek.java:655-657, 676, 1052-1128).',
+      why: 'FrankenMek donor tonnage and per-location structure rules have one owner in packages/engine/src/utils/construction/structureCalculations.ts (MegaMek 48fcb2f64 Mek.java:655-657, 676, 1052-1128).',
       scope: ['src/', 'scripts/'],
       symbols: [
         'calcFrankenStructure',
         'defaultFrankenTonnage',
         'calculateFrankenStructurePoints',
       ],
-      allow: ['src/utils/construction/structureCalculations.ts'],
+      allow: [
+        'packages/engine/src/utils/construction/structureCalculations.ts',
+      ],
     },
   ];
 
 export const IMPORT_BOUNDARY_RULES: readonly IImportBoundaryRule[] = [
   {
     id: 'gameplay-view-model-boundary',
-    why: 'Gameplay views render the view-model (src/types/**, src/stores/**, projection selectors) and never reach into the engine, simulation, session reducers or combat resolution, so a second renderer can draw the same state.',
+    why: 'Gameplay views render the view-model (packages/engine/src/types/**, src/stores/**, projection selectors) and never reach into the engine, simulation, session reducers or combat resolution, so a second renderer can draw the same state.',
     scope: ['src/components/gameplay/'],
     forbidden: [
-      'src/engine',
+      'packages/engine/src/engine',
       'src/simulation',
-      'src/utils/gameplay/gameSession*',
-      'src/utils/gameplay/gameState',
-      'src/utils/gameplay/gameEvents',
-      'src/utils/gameplay/gamePhaseTransitions',
-      'src/lib/combat/combatResolution',
+      'packages/engine/src/utils/gameplay/gameSession*',
+      'packages/engine/src/utils/gameplay/gameState',
+      'packages/engine/src/utils/gameplay/gameEvents',
+      'packages/engine/src/utils/gameplay/gamePhaseTransitions',
+      'packages/engine/src/lib/combat/combatResolution',
       'src/lib/combat/acar',
-      'src/lib/combat/baCombat',
-      'src/lib/combat/outcome/combatOutcome',
+      'packages/engine/src/lib/combat/baCombat',
+      'packages/engine/src/lib/combat/outcome/combatOutcome',
     ],
     exceptions: GAMEPLAY_VIEW_BOUNDARY_EXCEPTIONS,
   },
@@ -334,7 +360,7 @@ export const BATTLE_FACADE_RULE = {
   forbiddenTypeNames: ['IAdaptedUnit'],
 } as const;
 
-/** Repo path of a `@/` or relative import, or null for a package import. */
+/** The `src/` path of a `@/` or relative import, or null for a package import. */
 export function resolveImportTarget(
   importer: string,
   specifier: string,
@@ -343,8 +369,10 @@ export function resolveImportTarget(
     return path.posix.normalize(`src/${specifier.slice(2)}`);
   }
   if (specifier.startsWith('.')) {
-    return path.posix.normalize(
-      path.posix.join(path.posix.dirname(importer), specifier),
+    return srcPath(
+      path.posix.normalize(
+        path.posix.join(path.posix.dirname(importer), specifier),
+      ),
     );
   }
   return null;
@@ -352,11 +380,11 @@ export function resolveImportTarget(
 
 /** See IImportBoundaryRule for what a root matches. */
 export function matchesRoot(target: string, root: string): boolean {
-  const glob = root
+  const glob = srcPath(root)
     .replace(/\/$/, '')
     .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
     .replace(/\*/g, '[^/]*');
-  return new RegExp(`^${glob}(\\.[cm]?[jt]sx?)?(/.*)?$`).test(target);
+  return new RegExp(`^${glob}(\\.[cm]?[jt]sx?)?(/.*)?$`).test(srcPath(target));
 }
 
 export function auditDomainOwnership({
@@ -387,10 +415,10 @@ export function auditDomainOwnership({
     return entry;
   };
   for (const rule of RULES) {
-    const allow = new Set(rule.allow);
-    const files = new Set(rule.scope.flatMap((s) => listCodeFiles(root, s)));
+    const allow = new Set(rule.allow.map(srcPath));
+    const files = scopeFiles(root, rule.scope);
     for (const rel of files) {
-      if (allow.has(rel) || isTestFile(rel)) continue;
+      if (allow.has(srcPath(rel)) || isTestFile(rel)) continue;
       // Skip the parse when neither pre-test hits. (A `{` or `}` inside a
       // comment can still split a file-pattern match.)
       const raw = text(rel);
@@ -419,12 +447,12 @@ export function auditDomainOwnership({
     }
   }
   for (const rule of SINGLE_OWNER_DEFINITION_RULES) {
-    const allow = new Set(rule.allow);
+    const allow = new Set(rule.allow.map(srcPath));
     const symbols = new Set(rule.symbols);
     const quickPattern = new RegExp(`\\b(?:${rule.symbols.join('|')})\\b`);
-    const files = new Set(rule.scope.flatMap((s) => listCodeFiles(root, s)));
+    const files = scopeFiles(root, rule.scope);
     for (const rel of files) {
-      if (allow.has(rel) || isTestFile(rel)) continue;
+      if (allow.has(srcPath(rel)) || isTestFile(rel)) continue;
       if (!quickPattern.test(text(rel))) continue;
       for (const { name, line } of declaredSymbolNames(read(rel).sf)) {
         if (symbols.has(name)) {
@@ -443,7 +471,7 @@ export function auditDomainOwnership({
     for (const group of rule.exceptions) {
       for (const [file, targets] of Object.entries(group.imports)) {
         for (const target of targets) {
-          unmatched.set(`${file} -> ${target}`, {
+          unmatched.set(`${srcPath(file)} -> ${srcPath(target)}`, {
             file,
             request: group.request,
           });
@@ -451,7 +479,7 @@ export function auditDomainOwnership({
       }
     }
     const excepted = new Set(unmatched.keys());
-    const files = new Set(rule.scope.flatMap((s) => listCodeFiles(root, s)));
+    const files = scopeFiles(root, rule.scope);
     for (const rel of files) {
       if (isTestFile(rel)) continue;
       for (const { specifier, line } of importSpecifiers(read(rel).sf)) {
@@ -459,7 +487,7 @@ export function auditDomainOwnership({
         if (!target || !rule.forbidden.some((r) => matchesRoot(target, r))) {
           continue;
         }
-        const key = `${rel} -> ${target}`;
+        const key = `${srcPath(rel)} -> ${target}`;
         if (excepted.has(key)) {
           unmatched.delete(key);
           continue;
@@ -473,7 +501,7 @@ export function auditDomainOwnership({
       }
     }
     for (const [key, { file, request }] of unmatched) {
-      const reason = fs.existsSync(path.join(root, file))
+      const reason = fs.existsSync(path.join(root, locate(root, file)))
         ? `${file} no longer imports ${key.split(' -> ')[1]}`
         : `${file} does not exist`;
       violations.push({
@@ -484,7 +512,7 @@ export function auditDomainOwnership({
       });
     }
   }
-  const facadeFiles = listCodeFiles(root, BATTLE_FACADE_RULE.scope).filter(
+  const facadeFiles = [...scopeFiles(root, [BATTLE_FACADE_RULE.scope])].filter(
     (rel) => !isTestFile(rel),
   );
   if (facadeFiles.length > 0) {

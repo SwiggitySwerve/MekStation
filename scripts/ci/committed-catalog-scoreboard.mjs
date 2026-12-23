@@ -14,7 +14,7 @@ import { readCensusResults } from './parity-scoreboard.mjs';
 
 const directory = path.dirname(fileURLToPath(import.meta.url));
 const catalogNames = readJson(
-  path.join(directory, '../megameklab-conversion/catalog-families.json'),
+  path.join(directory, '../unit-conversion/catalog-families.json'),
 );
 const sourceFamily = (family) =>
   Object.entries(catalogNames).find(([, catalog]) => catalog === family)?.[0] ??

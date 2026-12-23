@@ -283,3 +283,21 @@ describe('Jump ledger prices legs by hex distance', () => {
     expect(selectLedgerTotalMpForMode(sameHexTurn, MovementType.Jump)).toBe(0);
   });
 });
+
+describe('Jump heat with a partial wing', () => {
+  // MegaMek 48fcb2f64 Mek.java:2041-2046: the wing's MP generate no heat.
+  it('leaves the wing bonus out of the heat, as the commit does', () => {
+    const hexes = Array.from({ length: 6 }, (_, i) => ({ q: 0, r: -i - 1 }));
+    const composed = appendWaypointReducer(
+      INITIAL_MOVEMENT_INTENT_STATE,
+      groundLeg({ q: 0, r: 0 }, hexes, 6),
+      Facing.North,
+    );
+    const options = budgets(composed, {
+      ...wolverine,
+      jumpMP: 7,
+      partialWingJumpBonus: 2,
+    });
+    expect(options[MovementType.Jump].heat).toBe(4);
+  });
+});

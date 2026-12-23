@@ -7,7 +7,7 @@ import {
   T3_MCP_PORT,
   assertPortNotReserved,
   avoidReservedPort,
-} from '../../src/lib/server/reservedPorts.js';
+} from '../../packages/play/src/lib/server/reservedPorts.js';
 import { resolveDevPort } from '../next/dev-port.cjs';
 
 const root = path.resolve(__dirname, '../..');
@@ -139,8 +139,6 @@ const EXEMPT: Record<string, string> = {
     'listen(0) for its own stub observer, not the app; OS ephemeral ranges exclude 3773',
   'scripts/qc/camp01-live-browser-adversarial.mjs':
     'listen(0) for its own stub server, not the app; OS ephemeral ranges exclude 3773',
-  'scripts/release/run-l1-built-server-smoke.mjs':
-    'listen(0) probe (OS ephemeral range, never 3773) for a standalone server.js, which refuses 3773 itself',
   'scripts/qc/gm-two-player-campaign-core.cjs':
     'derives 20000-29999 and passes it as MEKSTATION_E2E_PORT to playwright.config.ts',
 };

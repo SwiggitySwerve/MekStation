@@ -722,13 +722,5 @@ describe('CalculationService', () => {
       expect(base).toBe(668.5);
       expect(defensiveBV).toBeCloseTo(802.2, 1);
     });
-
-    it('should calculate weight bonus correctly', () => {
-      // Weight bonus = tonnage
-      // 75-ton mech gets +75 weight bonus to offensive BV
-      const tonnage = 75;
-      const weightBonus = tonnage;
-      expect(weightBonus).toBe(75);
-    });
   });
 });

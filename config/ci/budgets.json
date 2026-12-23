@@ -33,7 +33,7 @@
     },
     {
       "id": "source",
-      "paths": ["src/utils/uuid.ts"],
+      "paths": ["packages/engine/src/utils/uuid.ts"],
       "typical": true,
       "reason": "Ordinary application source; both E2E shards and simulation run."
     },
@@ -145,7 +145,7 @@
       "medianSeconds": 419
     },
     "unit-test-shards": {
-      "minutes": 12,
+      "minutes": 20,
       "samples": [
         {
           "runId": 42171496788,

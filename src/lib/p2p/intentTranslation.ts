@@ -39,7 +39,6 @@ import {
   type IGameSession,
   canLocalPeerControlUnit,
 } from '@/types/gameplay/GameSessionInterfaces';
-import { getTorsoTwistFromSecondaryFacing } from '@/utils/gameplay/firingArc';
 import { createWithdrawalDeclaredEvent } from '@/utils/gameplay/gameEvents/morale';
 import { createFacingChangedEvent } from '@/utils/gameplay/gameEvents/movement';
 import {
@@ -51,6 +50,7 @@ import {
   COMMITTED_DECLARATION_REASON,
   isActivationComplete,
 } from '@/utils/gameplay/gameSessionActivation';
+import { torsoTwistPayload } from '@/utils/gameplay/gameSessionTorsoTwist';
 import {
   getAllowedPhysicalAttackCount,
   physicalAttackDeclarationsForTurn,
@@ -186,8 +186,8 @@ export interface IIntentTranslationAuthorityContext {
   readonly weaponsByUnit?: ReadonlyMap<string, readonly IWeapon[]>;
   /**
    * Optional authoritative dice roller used when movement translation needs to
-   * resolve a prone stand-up PSR inline. When omitted, prone moves that require
-   * a PSR roll route through the host-owned `applyMovement` command instead of
+   * resolve a prone stand-up or MASC/Supercharger check inline. When omitted,
+   * moves that may need one route through the host-owned `applyMovement` command instead of
    * rolling uncontrolled randomness.
    */
   readonly diceRoller?: DiceRoller;
@@ -285,21 +285,16 @@ function translateTorsoTwist(
     };
   }
 
-  const unit = session.currentState.units[payload.unitId];
-  const twist = getTorsoTwistFromSecondaryFacing(
-    unit.facing,
-    legality.secondaryFacing,
-  );
   const event = createFacingChangedEvent(
     session.id,
     session.events.length,
     session.currentState.turn,
     GamePhase.WeaponAttack,
     payload.unitId,
-    {
-      secondaryFacing: legality.secondaryFacing,
-      ...(twist ? { torsoTwist: twist } : {}),
-    },
+    torsoTwistPayload(
+      session.currentState.units[payload.unitId].facing,
+      legality.secondaryFacing,
+    ),
   );
 
   return { ok: true, events: [event] };

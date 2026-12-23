@@ -3,14 +3,14 @@ import { join } from 'node:path';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server.node';
 
-import { useUnitValidation } from '../../src/hooks/useUnitValidation';
-import { getEquipmentLookupService } from '../../src/services/equipment/EquipmentLookupService';
-import { getEquipmentRegistry } from '../../src/services/equipment/EquipmentRegistry';
+import { getEquipmentLookupService } from '../../packages/engine/src/services/equipment/EquipmentLookupService';
+import { getEquipmentRegistry } from '../../packages/engine/src/services/equipment/EquipmentRegistry';
 import {
   UnitLoaderService,
   type IRawSerializedUnit,
-} from '../../src/services/units/unitLoaderService';
-import { validateUnit } from '../../src/services/validation/UnitValidationOrchestrator';
+} from '../../packages/engine/src/services/units/unitLoaderService';
+import { validateUnit } from '../../packages/engine/src/services/validation/UnitValidationOrchestrator';
+import { useUnitValidation } from '../../src/hooks/useUnitValidation';
 import {
   createUnitStore,
   UnitStoreContext,
@@ -29,7 +29,7 @@ jest.mock('@/services/equipment/EquipmentFileReader', () => ({
 
 jest.mock('@/services/validation/UnitValidationOrchestrator', () => {
   const actual = jest.requireActual<
-    typeof import('../../src/services/validation/UnitValidationOrchestrator')
+    typeof import('../../packages/engine/src/services/validation/UnitValidationOrchestrator')
   >('@/services/validation/UnitValidationOrchestrator');
   return { ...actual, validateUnit: jest.fn(actual.validateUnit) };
 });

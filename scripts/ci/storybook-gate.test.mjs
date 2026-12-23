@@ -7,7 +7,9 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import { readWorkflow } from './budget-workflow.mjs';
-import { CLOSURE_GATES, decide, importClosure } from './ci-changes.mjs';
+import { CLOSURE_GATES, decide } from './ci-changes.mjs';
+import { importClosure } from './import-closure.cjs';
+import { runChecks, STATIC_CHECKS } from './static-checks.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 
@@ -102,8 +104,8 @@ test('Storybook retains unrelated PR skips and never skips runtime BV inputs', (
     assert.equal(decide(root, [file]).gates.storybook, false, file);
   }
   for (const file of [
-    'src/utils/construction/battleValueEquipment.ts',
-    'src/utils/construction/equipmentBV/normalization.ts',
+    'packages/engine/src/utils/construction/battleValueEquipment.ts',
+    'packages/engine/src/utils/construction/equipmentBV/normalization.ts',
     'src/styles/globals.css',
     '.storybook/mocks/useDeviceCapabilities.tsx',
   ]) {
@@ -111,93 +113,63 @@ test('Storybook retains unrelated PR skips and never skips runtime BV inputs', (
   }
 });
 
-test('production Storybook failure fails Static Checks and the required aggregator', () => {
-  const workflow = fs.readFileSync(
-    path.join(root, '.github/workflows/pr-checks.yml'),
-    'utf8',
+test('production Storybook failure fails Static Checks and the required aggregator', async () => {
+  const storybook = STATIC_CHECKS.find(
+    ({ name }) => name === 'Build Storybook',
   );
-  const staticJob = workflow
-    .split('\n  static-checks:')[1]
-    .split('\n  simulation-checks:')[0];
-  const buildStep = staticJob
-    .split('- name: Build Storybook')[1]
-    .split('\n      - name:')[0];
-  assert.match(buildStep, /outputs\.storybook == 'true'/);
-  assert.doesNotMatch(buildStep, /continue-on-error/);
-  assert.match(
-    buildStep,
-    /run: node scripts\/ci\/background-step\.mjs wait storybook/,
-  );
+  assert.deepEqual(storybook.run, ['npm run storybook:build']);
+  assert.deepEqual(storybook.gates, ['storybook']);
+  const [failed] = await runChecks([{ ...storybook, run: ['exit 23'] }]);
+  assert.equal(failed.code, 23);
 
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'storybook-failure-'));
-  try {
-    fs.writeFileSync(path.join(dir, 'storybook.started'), 'fixture\n');
-    fs.writeFileSync(path.join(dir, 'storybook.rc'), '23\n');
-    fs.writeFileSync(
-      path.join(dir, 'storybook.log'),
-      'required Storybook failure\n',
-    );
-    const storybook = spawnSync(
-      process.execPath,
-      ['scripts/ci/background-step.mjs', 'wait', 'storybook'],
-      {
-        cwd: root,
-        env: { ...process.env, BACKGROUND_STEP_DIR: dir },
-        encoding: 'utf8',
-        timeout: 10000,
+  const aggregator = readWorkflow(root).jobs['lint-and-test'];
+  assert.equal(aggregator.if, 'always()');
+  assert.ok(aggregator.needs.includes('static-checks'));
+  const step = aggregator.steps.find((entry) =>
+    entry.run?.includes('scripts/ci/budget-aggregate.mjs'),
+  );
+  assert.ok(step, 'execute the current production aggregator entry point');
+  const [command, ...args] = step.run.trim().split(/\s+/);
+  assert.equal(command, 'node');
+  for (const [result, expectedStatus] of [
+    ['success', 0],
+    ['failure', 1],
+    ['skipped', 1],
+    ['cancelled', 1],
+  ]) {
+    const needs = {
+      'detect-changes': {
+        result: 'success',
+        outputs: {
+          storybook: 'true',
+          code: 'false',
+          'pr-desktop': 'false',
+          ready: 'true',
+        },
       },
+      'static-checks': { result },
+      'unit-test-shards': { result: 'success' },
+      e2e: { result: 'success' },
+      'simulation-checks': { result: 'skipped' },
+      'web-build': { result: 'skipped' },
+      'build-test': { result: 'skipped' },
+      'build-test-mac-retry': { result: 'skipped' },
+    };
+    const check = spawnSync(process.execPath, args, {
+      cwd: root,
+      env: {
+        ...process.env,
+        ...step.env,
+        NEEDS_JSON: JSON.stringify(needs),
+        CHECK_NAME: 'Lint and Test',
+      },
+      encoding: 'utf8',
+      timeout: 10000,
+    });
+    assert.equal(
+      check.status,
+      expectedStatus,
+      `${result}: ${check.stdout}\n${check.stderr}`,
     );
-    assert.equal(storybook.status, 23, storybook.stderr);
-
-    const aggregator = readWorkflow(root).jobs['lint-and-test'];
-    assert.equal(aggregator.if, 'always()');
-    assert.ok(aggregator.needs.includes('static-checks'));
-    const step = aggregator.steps.find((entry) =>
-      entry.run?.includes('scripts/ci/budget-aggregate.mjs'),
-    );
-    assert.ok(step, 'execute the current production aggregator entry point');
-    const [command, ...args] = step.run.trim().split(/\s+/);
-    assert.equal(command, 'node');
-    for (const [result, expectedStatus] of [
-      ['success', 0],
-      ['failure', 1],
-      ['skipped', 1],
-      ['cancelled', 1],
-    ]) {
-      const needs = {
-        'detect-changes': {
-          result: 'success',
-          outputs: {
-            storybook: 'true',
-            code: 'false',
-            'pr-desktop': 'false',
-          },
-        },
-        'static-checks': { result },
-        'unit-test-shards': { result: 'success' },
-        e2e: { result: 'success' },
-        'simulation-checks': { result: 'skipped' },
-        'web-build': { result: 'skipped' },
-        'build-test': { result: 'skipped' },
-        'build-test-mac-retry': { result: 'skipped' },
-      };
-      const check = spawnSync(process.execPath, args, {
-        cwd: root,
-        env: {
-          ...process.env,
-          ...step.env,
-          NEEDS_JSON: JSON.stringify(needs),
-        },
-        encoding: 'utf8',
-        timeout: 10000,
-      });
-      assert.equal(
-        check.status,
-        expectedStatus,
-        `${result}: ${check.stdout}\n${check.stderr}`,
-      );
-    }
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
   }
 });

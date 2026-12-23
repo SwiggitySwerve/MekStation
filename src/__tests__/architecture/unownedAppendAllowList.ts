@@ -46,39 +46,42 @@ export const UNOWNED_APPEND_ALLOWED_TEST_FILES: Readonly<
     reason:
       'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: declarePhysicalAttack (gameSessionPhysical.ts)',
   },
-  'src/engine/__tests__/interactiveRunningDamagePsr.wiring.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: src/engine/__tests__/interactiveRunningDamagePsr.wiring.test.ts:582:35',
-  },
-  'src/engine/__tests__/InteractiveSession.ai.activation.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: runInteractiveSessionWeaponAI (InteractiveSession.ai.ts)',
-  },
-  'src/engine/__tests__/InteractiveSession.attackProjectionAgreement.scenario.test.ts':
+  'packages/engine/src/engine/__tests__/interactiveRunningDamagePsr.wiring.test.ts':
+    {
+      category: 'fixture-fold-diverges',
+      reason:
+        'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: packages/engine/src/engine/__tests__/interactiveRunningDamagePsr.wiring.test.ts:582:35',
+    },
+  'packages/engine/src/engine/__tests__/InteractiveSession.ai.activation.test.ts':
+    {
+      category: 'fixture-fold-diverges',
+      reason:
+        'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: runInteractiveSessionWeaponAI (InteractiveSession.ai.ts)',
+    },
+  'packages/engine/src/engine/__tests__/InteractiveSession.attackProjectionAgreement.scenario.test.ts':
     {
       category: 'fixture-fold-diverges',
       reason:
         'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: declareInteractiveSessionAttackGroup (InteractiveSession.actions.attack.ts)',
     },
-  'src/engine/__tests__/InteractiveSession.attackProjectionHistory.scenario.test.ts':
+  'packages/engine/src/engine/__tests__/InteractiveSession.attackProjectionHistory.scenario.test.ts':
     {
       category: 'fixture-fold-diverges',
       reason:
         'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: declareInteractiveSessionAttackGroup (InteractiveSession.actions.attack.ts)',
     },
-  'src/engine/__tests__/InteractiveSession.matchLog.test.ts': {
+  'packages/engine/src/engine/__tests__/InteractiveSession.matchLog.test.ts': {
     category: 'fixture-fold-diverges',
     reason:
       'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: appendAndPersistInteractiveSessionEvent (InteractiveSession.sessionEvents.ts)',
   },
-  'src/engine/__tests__/InteractiveSession.torsoTwist.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: torsoTwist (gameSessionTorsoTwist.ts)',
-  },
-  'src/engine/__tests__/interactiveTerrainPsr.wiring.test.ts': {
+  'packages/engine/src/engine/__tests__/InteractiveSession.torsoTwist.test.ts':
+    {
+      category: 'fixture-fold-diverges',
+      reason:
+        'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: torsoTwist (gameSessionTorsoTwist.ts)',
+    },
+  'packages/engine/src/engine/__tests__/interactiveTerrainPsr.wiring.test.ts': {
     category: 'fixture-fold-diverges',
     reason:
       'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: appendInteractiveMovementInvalid (InteractiveSession.actions.movementPosture.ts)',
@@ -93,12 +96,13 @@ export const UNOWNED_APPEND_ALLOWED_TEST_FILES: Readonly<
     reason:
       'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: translateDeclareAttack (intentTranslationCombatTranslators.ts)',
   },
-  'src/simulation/runner/__tests__/heatEnvironmentParity.behavior.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: appendHeatSourcesAndDissipation (gameSessionHeat.sources.ts)',
-  },
-  'src/simulation/runner/__tests__/perTurnReset.parity.characterization.test.ts':
+  'packages/engine/src/simulation/runner/__tests__/heatEnvironmentParity.behavior.test.ts':
+    {
+      category: 'fixture-fold-diverges',
+      reason:
+        'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: appendHeatSourcesAndDissipation (gameSessionHeat.sources.ts)',
+    },
+  'packages/engine/src/simulation/runner/__tests__/perTurnReset.parity.characterization.test.ts':
     {
       category: 'fixture-fold-diverges',
       reason:
@@ -119,170 +123,195 @@ export const UNOWNED_APPEND_ALLOWED_TEST_FILES: Readonly<
     reason:
       'hand-built fixture sets state outside events (via the tactical-map scenario harness); append refolds (main and P1 unowned path); dominant: declareInteractiveSessionAttackGroup (InteractiveSession.actions.attack.ts)',
   },
-  'src/utils/gameplay/__tests__/battlemechPhysicalCombat.behavior.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: declarePhysicalAttack (gameSessionPhysical.ts)',
-  },
-  'src/utils/gameplay/__tests__/combatAirborne.transport.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: payload (combatAirborne.transport.test.ts)',
-  },
-  'src/utils/gameplay/__tests__/combatProjectionShared/sharedProjection.scenarioCorpus.test.ts':
+  'packages/engine/src/utils/gameplay/__tests__/battlemechPhysicalCombat.behavior.test.ts':
+    {
+      category: 'fixture-fold-diverges',
+      reason:
+        'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: declarePhysicalAttack (gameSessionPhysical.ts)',
+    },
+  'packages/engine/src/utils/gameplay/__tests__/combatAirborne.transport.test.ts':
+    {
+      category: 'fixture-fold-diverges',
+      reason:
+        'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: payload (combatAirborne.transport.test.ts)',
+    },
+  'packages/engine/src/utils/gameplay/__tests__/combatProjectionShared/sharedProjection.scenarioCorpus.test.ts':
     {
       category: 'fixture-fold-diverges',
       reason:
         'hand-built fixture sets state outside events (via the tactical-map scenario harness); append refolds (main and P1 unowned path); dominant: declareInteractiveSessionAttackGroup (InteractiveSession.actions.attack.ts)',
     },
-  'src/utils/gameplay/__tests__/declareAttack.gunnerySpecialist.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: declaration (declareAttack.gunnerySpecialist.test.ts)',
-  },
-  'src/utils/gameplay/__tests__/declareAttack.invalidTarget.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: src/utils/gameplay/gameSessionAttackResolutionValidation.ts:70:18',
-  },
-  'src/utils/gameplay/__tests__/declareAttack.toHitInputs.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: Object.<anonymous> (declareAttack.toHitInputs.test.ts)',
-  },
-  'src/utils/gameplay/__tests__/declareAttack.toHitStateHydration.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: Object.<anonymous> (declareAttack.toHitStateHydration.02.fragment.ts)',
-  },
-  'src/utils/gameplay/__tests__/gameSession.test.ts': {
+  'packages/engine/src/utils/gameplay/__tests__/declareAttack.gunnerySpecialist.test.ts':
+    {
+      category: 'fixture-fold-diverges',
+      reason:
+        'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: declaration (declareAttack.gunnerySpecialist.test.ts)',
+    },
+  'packages/engine/src/utils/gameplay/__tests__/declareAttack.invalidTarget.test.ts':
+    {
+      category: 'fixture-fold-diverges',
+      reason:
+        'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: packages/engine/src/utils/gameplay/gameSessionAttackResolutionValidation.ts:70:18',
+    },
+  'packages/engine/src/utils/gameplay/__tests__/declareAttack.toHitInputs.test.ts':
+    {
+      category: 'fixture-fold-diverges',
+      reason:
+        'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: Object.<anonymous> (declareAttack.toHitInputs.test.ts)',
+    },
+  'packages/engine/src/utils/gameplay/__tests__/declareAttack.toHitStateHydration.test.ts':
+    {
+      category: 'fixture-fold-diverges',
+      reason:
+        'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: Object.<anonymous> (declareAttack.toHitStateHydration.02.fragment.ts)',
+    },
+  'packages/engine/src/utils/gameplay/__tests__/gameSession.test.ts': {
     category: 'fixture-fold-diverges',
     reason:
       'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: Object.<anonymous> (gameSession.09.fragment.ts)',
   },
-  'src/utils/gameplay/__tests__/gameSessionGoProne.test.ts': {
+  'packages/engine/src/utils/gameplay/__tests__/gameSessionGoProne.test.ts': {
     category: 'fixture-fold-diverges',
     reason:
       'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: goProne (gameSessionProne.ts)',
   },
-  'src/utils/gameplay/__tests__/gameSessionMovementEnhancements.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: activateMovementEnhancement (gameSessionMovementEnhancements.ts)',
-  },
-  'src/utils/gameplay/__tests__/gameSessionPhysicalRange.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: declarePhysicalAttack (gameSessionPhysical.ts)',
-  },
-  'src/utils/gameplay/__tests__/gameSessionPSR.automaticFailure.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: appendPsrResolved (gameSessionPSRResolution.ts)',
-  },
-  'src/utils/gameplay/__tests__/gameSessionPSR.quirks.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: appendPsrResolved (gameSessionPSRResolution.ts)',
-  },
-  'src/utils/gameplay/__tests__/gameSessionTorsoTwist.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: torsoTwist (gameSessionTorsoTwist.ts)',
-  },
-  'src/utils/gameplay/__tests__/missileAmmoReadiness.test.ts': {
+  'packages/engine/src/utils/gameplay/__tests__/gameSessionMovementEnhancements.test.ts':
+    {
+      category: 'fixture-fold-diverges',
+      reason:
+        'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: activateMovementEnhancement (gameSessionMovementEnhancements.ts)',
+    },
+  'packages/engine/src/utils/gameplay/__tests__/gameSessionPhysicalRange.test.ts':
+    {
+      category: 'fixture-fold-diverges',
+      reason:
+        'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: declarePhysicalAttack (gameSessionPhysical.ts)',
+    },
+  'packages/engine/src/utils/gameplay/__tests__/gameSessionPSR.automaticFailure.test.ts':
+    {
+      category: 'fixture-fold-diverges',
+      reason:
+        'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: appendPsrResolved (gameSessionPSRResolution.ts)',
+    },
+  'packages/engine/src/utils/gameplay/__tests__/gameSessionPSR.quirks.test.ts':
+    {
+      category: 'fixture-fold-diverges',
+      reason:
+        'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: appendPsrResolved (gameSessionPSRResolution.ts)',
+    },
+  'packages/engine/src/utils/gameplay/__tests__/gameSessionTorsoTwist.test.ts':
+    {
+      category: 'fixture-fold-diverges',
+      reason:
+        'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: torsoTwist (gameSessionTorsoTwist.ts)',
+    },
+  'packages/engine/src/utils/gameplay/__tests__/missileAmmoReadiness.test.ts': {
     category: 'fixture-fold-diverges',
     reason:
       'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: resolveAttack (gameSessionAttackResolution.ts)',
   },
-  'src/utils/gameplay/__tests__/nativeNeuralInterfaceTransport.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: appendPsrResolved (gameSessionPSRResolution.ts)',
-  },
-  'src/utils/gameplay/__tests__/quirkModifiers.nativeHardPilot.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: appendPsrResolved (gameSessionPSRResolution.ts)',
-  },
-  'src/utils/gameplay/__tests__/quirkModifiers.nativePiloting.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: appendPsrResolved (gameSessionPSRResolution.ts)',
-  },
-  'src/utils/gameplay/__tests__/requestSpot.test.ts': {
+  'packages/engine/src/utils/gameplay/__tests__/nativeNeuralInterfaceTransport.test.ts':
+    {
+      category: 'fixture-fold-diverges',
+      reason:
+        'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: appendPsrResolved (gameSessionPSRResolution.ts)',
+    },
+  'packages/engine/src/utils/gameplay/__tests__/quirkModifiers.nativeHardPilot.test.ts':
+    {
+      category: 'fixture-fold-diverges',
+      reason:
+        'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: appendPsrResolved (gameSessionPSRResolution.ts)',
+    },
+  'packages/engine/src/utils/gameplay/__tests__/quirkModifiers.nativePiloting.test.ts':
+    {
+      category: 'fixture-fold-diverges',
+      reason:
+        'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: appendPsrResolved (gameSessionPSRResolution.ts)',
+    },
+  'packages/engine/src/utils/gameplay/__tests__/requestSpot.test.ts': {
     category: 'fixture-fold-diverges',
     reason:
       'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: Object.<anonymous> (requestSpot.test.ts)',
   },
-  'src/utils/gameplay/__tests__/unitLifecycle.characterization.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: declarePlayerWithdrawal (withdrawalProcessing.ts)',
-  },
-  'src/utils/gameplay/morale/__tests__/withdrawalProcessing.onField.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: applyWithdrawalEdgeExits (withdrawalProcessing.ts)',
-  },
+  'packages/engine/src/utils/gameplay/__tests__/unitLifecycle.characterization.test.ts':
+    {
+      category: 'fixture-fold-diverges',
+      reason:
+        'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: declarePlayerWithdrawal (withdrawalProcessing.ts)',
+    },
+  'packages/engine/src/utils/gameplay/morale/__tests__/withdrawalProcessing.onField.test.ts':
+    {
+      category: 'fixture-fold-diverges',
+      reason:
+        'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: applyWithdrawalEdgeExits (withdrawalProcessing.ts)',
+    },
   // P1 (incremental append) measurement correction: these setups edited an
   // owned state in place, which kept its stamp, so the A6 collector never saw
   // them. The P1 freeze exposed them; each setup now builds a new state.
-  'src/engine/__tests__/CompendiumAdapter.vehicle.test.ts': {
+  'packages/engine/src/engine/__tests__/CompendiumAdapter.vehicle.test.ts': {
     category: 'fixture-fold-diverges',
     reason:
       'setup edited an owned state in place (unseen by the A6 collector; exposed by the P1 freeze), now a new unstamped state; append refolds (main and P1 unowned path); dominant: declareInteractiveSessionAttackGroup (InteractiveSession.actions.attack.ts)',
   },
-  'src/engine/__tests__/InteractiveSession.indirectFire.scenario.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'setup edited an owned state in place (unseen by the A6 collector; exposed by the P1 freeze), now a new unstamped state; append refolds (main and P1 unowned path); dominant: declareInteractiveSessionAttackGroup (InteractiveSession.actions.attack.ts)',
-  },
-  'src/engine/__tests__/InteractiveSession.missileCluster.scenario.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'setup edited an owned state in place (unseen by the A6 collector; exposed by the P1 freeze), now a new unstamped state; append refolds (main and P1 unowned path); dominant: declareInteractiveSessionAttackGroup (InteractiveSession.actions.attack.ts)',
-  },
-  'src/engine/__tests__/InteractiveSession.movement.scenario.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'setup edited an owned state in place (unseen by the A6 collector; exposed by the P1 freeze), now a new unstamped state; append refolds (main and P1 unowned path); dominant: applyInteractiveSessionMovement (InteractiveSession.actions.movement.ts)',
-  },
-  'src/engine/__tests__/InteractiveSession.physicalAttack.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'setup edited an owned state in place (unseen by the A6 collector; exposed by the P1 freeze), now a new unstamped state; append refolds (main and P1 unowned path); dominant: declarePhysicalAttack (gameSessionPhysical.ts)',
-  },
-  'src/engine/__tests__/InteractiveSession.runtimeMovementState.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'setup edited an owned state in place (unseen by the A6 collector; exposed by the P1 freeze), now a new unstamped state; append refolds (main and P1 unowned path); dominant: setupSessionAtMovement (InteractiveSession.runtimeMovementState.test.ts)',
-  },
-  'src/engine/__tests__/InteractiveSession.swarmFire.scenario.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'setup edited an owned state in place (unseen by the A6 collector; exposed by the P1 freeze), now a new unstamped state; append refolds (main and P1 unowned path); dominant: applyInteractiveSessionSwarmFire (InteractiveSession.actions.battleArmor.ts)',
-  },
-  'src/engine/__tests__/InteractiveSession.volley.scenario.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'setup edited an owned state in place (unseen by the A6 collector; exposed by the P1 freeze), now a new unstamped state; append refolds (main and P1 unowned path); dominant: declareInteractiveSessionAttackGroup (InteractiveSession.actions.attack.ts)',
-  },
-  'src/engine/__tests__/interactiveSideslipFlanking.wiring.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'setup edited an owned state in place (unseen by the A6 collector; exposed by the P1 freeze), now a new unstamped state; append refolds (main and P1 unowned path); dominant: applyInteractiveSessionMovement (InteractiveSession.actions.movement.ts)',
-  },
+  'packages/engine/src/engine/__tests__/InteractiveSession.indirectFire.scenario.test.ts':
+    {
+      category: 'fixture-fold-diverges',
+      reason:
+        'setup edited an owned state in place (unseen by the A6 collector; exposed by the P1 freeze), now a new unstamped state; append refolds (main and P1 unowned path); dominant: declareInteractiveSessionAttackGroup (InteractiveSession.actions.attack.ts)',
+    },
+  'packages/engine/src/engine/__tests__/InteractiveSession.missileCluster.scenario.test.ts':
+    {
+      category: 'fixture-fold-diverges',
+      reason:
+        'setup edited an owned state in place (unseen by the A6 collector; exposed by the P1 freeze), now a new unstamped state; append refolds (main and P1 unowned path); dominant: declareInteractiveSessionAttackGroup (InteractiveSession.actions.attack.ts)',
+    },
+  'packages/engine/src/engine/__tests__/InteractiveSession.movement.scenario.test.ts':
+    {
+      category: 'fixture-fold-diverges',
+      reason:
+        'setup edited an owned state in place (unseen by the A6 collector; exposed by the P1 freeze), now a new unstamped state; append refolds (main and P1 unowned path); dominant: applyInteractiveSessionMovement (InteractiveSession.actions.movement.ts)',
+    },
+  'packages/engine/src/engine/__tests__/InteractiveSession.physicalAttack.test.ts':
+    {
+      category: 'fixture-fold-diverges',
+      reason:
+        'setup edited an owned state in place (unseen by the A6 collector; exposed by the P1 freeze), now a new unstamped state; append refolds (main and P1 unowned path); dominant: declarePhysicalAttack (gameSessionPhysical.ts)',
+    },
+  'packages/engine/src/engine/__tests__/InteractiveSession.runtimeMovementState.test.ts':
+    {
+      category: 'fixture-fold-diverges',
+      reason:
+        'setup edited an owned state in place (unseen by the A6 collector; exposed by the P1 freeze), now a new unstamped state; append refolds (main and P1 unowned path); dominant: setupSessionAtMovement (InteractiveSession.runtimeMovementState.test.ts)',
+    },
+  'packages/engine/src/engine/__tests__/InteractiveSession.swarmFire.scenario.test.ts':
+    {
+      category: 'fixture-fold-diverges',
+      reason:
+        'setup edited an owned state in place (unseen by the A6 collector; exposed by the P1 freeze), now a new unstamped state; append refolds (main and P1 unowned path); dominant: applyInteractiveSessionSwarmFire (InteractiveSession.actions.battleArmor.ts)',
+    },
+  'packages/engine/src/engine/__tests__/InteractiveSession.volley.scenario.test.ts':
+    {
+      category: 'fixture-fold-diverges',
+      reason:
+        'setup edited an owned state in place (unseen by the A6 collector; exposed by the P1 freeze), now a new unstamped state; append refolds (main and P1 unowned path); dominant: declareInteractiveSessionAttackGroup (InteractiveSession.actions.attack.ts)',
+    },
+  'packages/engine/src/engine/__tests__/interactiveSideslipFlanking.wiring.test.ts':
+    {
+      category: 'fixture-fold-diverges',
+      reason:
+        'setup edited an owned state in place (unseen by the A6 collector; exposed by the P1 freeze), now a new unstamped state; append refolds (main and P1 unowned path); dominant: applyInteractiveSessionMovement (InteractiveSession.actions.movement.ts)',
+    },
   'src/stores/__tests__/useGameplayStore.movementIntentCommit.test.ts': {
     category: 'fixture-fold-diverges',
     reason:
       'setup edited an owned state in place (unseen by the A6 collector; exposed by the P1 freeze), now a new unstamped state; append refolds (main and P1 unowned path); dominant: applyInteractiveSessionMovement (InteractiveSession.actions.movement.ts)',
   },
-  'src/utils/gameplay/__tests__/resolveAttack.spotterLost.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'setup edited an owned state in place (unseen by the A6 collector; exposed by the P1 freeze), now a new unstamped state; append refolds (main and P1 unowned path); dominant: declareInteractiveSessionAttackGroup (InteractiveSession.actions.attack.ts)',
-  },
+  'packages/engine/src/utils/gameplay/__tests__/resolveAttack.spotterLost.test.ts':
+    {
+      category: 'fixture-fold-diverges',
+      reason:
+        'setup edited an owned state in place (unseen by the A6 collector; exposed by the P1 freeze), now a new unstamped state; append refolds (main and P1 unowned path); dominant: declareInteractiveSessionAttackGroup (InteractiveSession.actions.attack.ts)',
+    },
   'src/__tests__/unit/utils/gameplay/implementPhysicalAttackPhase.smoke.test.ts':
     {
       category: 'fixture-fold-equal',
@@ -306,34 +335,39 @@ export const UNOWNED_APPEND_ALLOWED_TEST_FILES: Readonly<
     category: 'fixture-fold-equal',
     reason: 'hand-built fixture; state equals fold(events)',
   },
-  'src/lib/combat/outcome/__tests__/combatOutcome.test.ts': {
+  'packages/engine/src/lib/combat/outcome/__tests__/combatOutcome.test.ts': {
     category: 'fixture-fold-equal',
     reason: 'hand-built fixture; state equals fold(events)',
   },
-  'src/lib/multiplayer/server/__tests__/scratchDecisionProjection.test.ts': {
+  'packages/server/src/lib/multiplayer/server/__tests__/scratchDecisionProjection.test.ts':
+    {
+      category: 'fixture-fold-equal',
+      reason: 'hand-built fixture; state equals fold(events)',
+    },
+  'packages/server/src/lib/multiplayer/server/__tests__/shadowOutcomeSuppression.test.ts':
+    {
+      category: 'fixture-fold-equal',
+      reason: 'hand-built fixture; state equals fold(events)',
+    },
+  'packages/engine/src/utils/gameplay/__tests__/heatSystem.test.ts': {
     category: 'fixture-fold-equal',
     reason: 'hand-built fixture; state equals fold(events)',
   },
-  'src/lib/multiplayer/server/__tests__/shadowOutcomeSuppression.test.ts': {
-    category: 'fixture-fold-equal',
-    reason: 'hand-built fixture; state equals fold(events)',
-  },
-  'src/utils/gameplay/__tests__/heatSystem.test.ts': {
-    category: 'fixture-fold-equal',
-    reason: 'hand-built fixture; state equals fold(events)',
-  },
-  'src/utils/gameplay/__tests__/quirkModifiers.nativeAntiAir.test.ts': {
-    category: 'fixture-fold-equal',
-    reason: 'hand-built fixture; state equals fold(events)',
-  },
-  'src/utils/gameplay/__tests__/quirkModifiers.prototypeRanged.test.ts': {
-    category: 'fixture-fold-equal',
-    reason: 'hand-built fixture; state equals fold(events)',
-  },
-  'src/utils/gameplay/__tests__/quirkModifiers.weakLegs.test.ts': {
-    category: 'fixture-fold-equal',
-    reason: 'hand-built fixture; state equals fold(events)',
-  },
+  'packages/engine/src/utils/gameplay/__tests__/quirkModifiers.nativeAntiAir.test.ts':
+    {
+      category: 'fixture-fold-equal',
+      reason: 'hand-built fixture; state equals fold(events)',
+    },
+  'packages/engine/src/utils/gameplay/__tests__/quirkModifiers.prototypeRanged.test.ts':
+    {
+      category: 'fixture-fold-equal',
+      reason: 'hand-built fixture; state equals fold(events)',
+    },
+  'packages/engine/src/utils/gameplay/__tests__/quirkModifiers.weakLegs.test.ts':
+    {
+      category: 'fixture-fold-equal',
+      reason: 'hand-built fixture; state equals fold(events)',
+    },
 };
 
 /** Today's count per category; each may only go down. */

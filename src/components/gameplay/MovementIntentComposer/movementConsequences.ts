@@ -10,6 +10,7 @@
 import type { IBudgetOption } from '@/types/gameplay';
 
 import { MOVEMENT_TYPE_LABEL } from '../movementTypeLabels';
+import { boosterCheckName } from '../pilotingReadout';
 
 export type IBudgetCheckForecast = NonNullable<IBudgetOption['checks']>[number];
 
@@ -58,5 +59,8 @@ export function formatCheckWarning(
       : check.additionalModifier !== 0
         ? ` (${signed(check.additionalModifier)})`
         : '';
+  const booster = boosterCheckName(check.reasonCode);
+  if (booster)
+    return `${MOVEMENT_TYPE_LABEL[budget.mode]}: ${booster} before moving${odds}`;
   return `${MOVEMENT_TYPE_LABEL[budget.mode]}: piloting roll at hex ${check.hex.q},${check.hex.r}${odds} — ${check.reason}`;
 }

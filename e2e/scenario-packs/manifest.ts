@@ -5,7 +5,7 @@
  * load so a malformed registry crashes any consumer immediately).
  *
  * Every entry is re-validated at module load against `manifestEntrySchema`
- * (`src/lib/scenarioPacks/packSchemas.ts`, task 2.1) — a hand-edited entry
+ * (`packages/play/src/lib/scenarioPacks/packSchemas.ts`, task 2.1) — a hand-edited entry
  * that drifts from the closed shape fails loud here, before any loader or
  * minter ever reads it. `MANIFEST_VERSION` below is asserted equal to the
  * pack library's own exported `MANIFEST_VERSION` constant by a guard test
@@ -21,7 +21,7 @@ import {
   manifestEntrySchema,
   MANIFEST_VERSION,
   type ManifestEntry,
-} from '../../src/lib/scenarioPacks/packSchemas';
+} from '../../packages/play/src/lib/scenarioPacks/packSchemas';
 
 /** Re-exported under the loader's own name (`scenarioPackLoading.ts` imports this type). */
 export type ScenarioPackManifestEntry = ManifestEntry;
@@ -126,8 +126,8 @@ export const SCENARIO_PACK_MANIFEST: readonly ManifestEntry[] = [
     payloadPath: 'campaign/economy-midcampaign.campaign.json',
     provenance: {
       genesisSource: 'fast-forward:economy-midcampaign',
-      mintedAt: '2026-12-19T19:59:20.541Z',
-      baseCommit: '6d81093c40e022807631282fdcd8672894182545',
+      mintedAt: '2026-12-23T08:00:23.592Z',
+      baseCommit: '55f144a696147f5bb8e3c9a06c57b4f0431d27c7',
     },
     pins: { schemaVersion: 2 },
     postLoadActions: [],
@@ -144,8 +144,8 @@ export const SCENARIO_PACK_MANIFEST: readonly ManifestEntry[] = [
     payloadPath: 'campaign/maintenance-repairbay.campaign.json',
     provenance: {
       genesisSource: 'fast-forward:maintenance-repairbay',
-      mintedAt: '2026-12-19T20:00:01.903Z',
-      baseCommit: '6d81093c40e022807631282fdcd8672894182545',
+      mintedAt: '2026-12-23T08:00:30.869Z',
+      baseCommit: '55f144a696147f5bb8e3c9a06c57b4f0431d27c7',
     },
     pins: { schemaVersion: 2 },
     // Design D8 — the repair-bay projection is populated only by the

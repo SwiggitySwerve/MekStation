@@ -2,7 +2,7 @@
  * Base Types for Desktop Services
  *
  * Local copy of core types needed by Electron services.
- * These match the types in src/services/core/types/BaseTypes.ts
+ * These match the types in packages/engine/src/services/core/types/BaseTypes.ts
  */
 
 // ============================================================================
@@ -73,16 +73,6 @@ export interface IDesktopSettings {
   /** Last known window bounds */
   readonly windowBounds: IWindowBounds;
 
-  // Backup Settings
-  /** Enable automatic backups */
-  readonly enableAutoBackup: boolean;
-  /** Minutes between auto-backups */
-  readonly backupIntervalMinutes: number;
-  /** Maximum number of backups to retain */
-  readonly maxBackupCount: number;
-  /** Custom backup directory (empty = default) */
-  readonly backupDirectory: string;
-
   // Update Settings
   /** Automatically check for updates */
   readonly checkForUpdatesAutomatically: boolean;
@@ -122,12 +112,6 @@ export const DEFAULT_DESKTOP_SETTINGS: IDesktopSettings = {
     isMaximized: false,
   },
 
-  // Backups
-  enableAutoBackup: true,
-  backupIntervalMinutes: 5,
-  maxBackupCount: 10,
-  backupDirectory: '',
-
   // Updates
   checkForUpdatesAutomatically: true,
   updateChannel: 'stable',
@@ -139,6 +123,21 @@ export const DEFAULT_DESKTOP_SETTINGS: IDesktopSettings = {
   dataDirectory: '',
   enableDevTools: false,
 };
+
+// ============================================================================
+// DATA EXPORT TYPES
+// ============================================================================
+
+/** Outcome of exporting the player's data to one file */
+export type IExportDataResult =
+  | {
+      readonly status: 'saved';
+      readonly filePath: string;
+      /** What the file does not contain, in words for the player */
+      readonly leftOut: readonly string[];
+    }
+  | { readonly status: 'cancelled' }
+  | { readonly status: 'failed'; readonly error: string };
 
 // ============================================================================
 // RECENT FILES TYPES

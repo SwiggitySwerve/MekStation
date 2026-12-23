@@ -1,15 +1,14 @@
 import { createStore, type StoreApi } from 'zustand/vanilla';
 
-import { isUnitDraftModified } from '@/stores/unitSaveState';
-
-import type { UnitActions, UnitStore } from '../unitState';
+import type { UnitActions, UnitStore } from '@/stores/unitState';
 
 import {
   getEditableUnitSnapshot,
   getUnitEditFingerprint,
   getUnitDraftFingerprint,
   type UnitEditSnapshot,
-} from './unitEditSnapshot';
+} from '@/stores/unit/unitEditSnapshot';
+import { isUnitDraftModified } from '@/stores/unitSaveState';
 
 export interface IUnitEditHistoryState {
   canUndo: boolean;

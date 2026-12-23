@@ -1,11 +1,11 @@
-import personnel from '../../src/services/units/handlers/__tests__/fixtures/personnel-validity.json';
-import protoSources from '../../src/utils/construction/protomech/__tests__/fixtures/bv-residual-sources.json';
+import personnel from '../../packages/engine/src/services/units/handlers/__tests__/fixtures/personnel-validity.json';
+import protoSources from '../../packages/engine/src/utils/construction/protomech/__tests__/fixtures/bv-residual-sources.json';
 import {
   isCalculationFinding,
   summarizeCalculations,
   type ICalculationStage,
-} from '../../src/utils/validation/calculationAudit';
-import bvStages from '../megameklab-conversion/java-reference/bv-stages.json';
+} from '../../packages/engine/src/utils/validation/calculationAudit';
+import bvStages from '../java-reference/bv-stages.json';
 import {
   buildDeltaReport,
   type IComputedRow,
@@ -226,8 +226,8 @@ describe('unit-numeric-bv', () => {
 
   test('separates accumulator-scaled binary64 noise from real sub-1e-9 drift', () => {
     // Modeled on ProtoMech ammoBV extracted from a ~160 BV accumulator
-    // (java_bv_terms.py:28) and Capital ammo.arc extracted from ~2000 BV
-    // offensiveValue (java_bv_terms.py:60-62).
+    // (scripts/java-reference/bv-terms.ts) and Capital ammo.arc extracted from ~2000 BV
+    // offensiveValue (scripts/java-reference/bv-terms.ts).
     const noisy = auditBattleValue(
       makeDeltaRow({
         family: 'capital',

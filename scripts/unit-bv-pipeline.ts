@@ -1,10 +1,9 @@
 /** Full strict corpus runner: bounded family work, disposable cache, one authoritative report. */
-import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { parseArgs } from 'node:util';
 
-import families from './megameklab-conversion/strict-families.json';
+import { locateAll } from './lib/package-roots.cjs';
 import { decodeComputedRows } from './unit-bv-artifacts';
 import { boundedMap, fingerprint, runCachedFamily } from './unit-bv-execution';
 import { runCommand } from './unit-bv-family-worker';
@@ -17,6 +16,7 @@ import {
   validateSourceManifest,
   writeSourceManifest,
 } from './unit-bv-source-manifest';
+import families from './unit-conversion/strict-families.json';
 import {
   buildDeltaReport,
   FAMILIES,
@@ -31,34 +31,11 @@ interface IPipelineOptions {
   referencePolicy?: string;
   referenceTrust?: IReferenceTrustMode;
   out: string;
-  python: string;
   workers: number;
   cacheDir?: string;
   verifyHits: number;
   uncached: boolean;
   perTerm: boolean;
-}
-
-function runtimeKey(python: string): string | null {
-  try {
-    // Include the actual Python interpreter and loaded stdlib/extensions, not just its version.
-    return execFileSync(
-      python,
-      [
-        '-B',
-        '-c',
-        "import sys,json,hashlib;from pathlib import Path;sys.path.insert(0,'scripts/megameklab-conversion');import export_vehicle_aero_json,blk_capital_converter,mtf_converter;files=sorted(set([sys.executable]+[f for m in list(sys.modules.values()) for f in [getattr(m,'__file__',None),getattr(m,'__cached__',None)] if f and Path(f).exists()]));print(json.dumps([sys.version,sys.path,[(f,hashlib.sha256(Path(f).read_bytes()).hexdigest()) for f in files]]))",
-      ],
-      {
-        encoding: 'utf8',
-        timeout: 30000,
-        windowsHide: true,
-        stdio: ['ignore', 'pipe', 'pipe'],
-      },
-    );
-  } catch {
-    return null;
-  }
 }
 
 function requireScratch(directory: string): void {
@@ -79,7 +56,7 @@ function requireScratch(directory: string): void {
 
 export async function runPipeline(options: IPipelineOptions): Promise<boolean> {
   const deadline = Date.now() + 780000;
-  const { mekfiles, reference, out, python } = options;
+  const { mekfiles, reference, out } = options;
   if (!Number.isInteger(options.verifyHits) || options.verifyHits < 0)
     throw new Error('verify-hits must be a non-negative integer');
   if (
@@ -101,20 +78,17 @@ export async function runPipeline(options: IPipelineOptions): Promise<boolean> {
     !['push', 'schedule'].includes(process.env.GITHUB_EVENT_NAME ?? '');
   // Custom loaders/import roots can hide inputs outside the audited runtime.
   const runtimeKnown =
-    !['NODE_OPTIONS', 'NODE_PATH', 'PYTHONPATH', 'PYTHONHOME'].some(
-      (key) => process.env[key],
-    ) &&
+    !process.env.NODE_OPTIONS &&
+    !process.env.NODE_PATH &&
     JSON.stringify(process.execArgv) ===
       JSON.stringify(['--require', 'tsx/cjs']);
-  const pythonIdentity =
-    cacheEnabled && runtimeKnown ? runtimeKey(python) : null;
   const environment = Object.fromEntries(
     Object.entries(process.env)
       .filter(([key]) => !key.startsWith('HEAVY_'))
       .sort(([a], [b]) => a.localeCompare(b)),
   );
   const inputs = [
-    'src',
+    ...locateAll('.', 'src'),
     'scripts',
     'public/data/equipment',
     'config',
@@ -138,16 +112,16 @@ export async function runPipeline(options: IPipelineOptions): Promise<boolean> {
         }),
     ),
   ];
-  const sharedKey = pythonIdentity
-    ? fingerprint(inputs, {
-        version: 1,
-        pythonIdentity,
-        node: process.version,
-        platform: process.platform,
-        arch: process.arch,
-        environment,
-      })
-    : null;
+  const sharedKey =
+    cacheEnabled && runtimeKnown
+      ? fingerprint(inputs, {
+          version: 2,
+          node: process.version,
+          platform: process.platform,
+          arch: process.arch,
+          environment,
+        })
+      : null;
   fs.mkdirSync(out, { recursive: true });
   const working = fs.mkdtempSync(path.join(out, '.families-'));
   try {
@@ -171,13 +145,7 @@ export async function runPipeline(options: IPipelineOptions): Promise<boolean> {
           verify,
           validate: ({ sources, manifest }) => {
             if (!manifest) throw new Error(`Missing family receipt: ${family}`);
-            validateSourceManifest(
-              'cached-family',
-              sources,
-              family,
-              python,
-              manifest,
-            );
+            validateSourceManifest('cached-family', sources, family, manifest);
           },
           produce: async () => {
             const familyOut = path.join(working, family);
@@ -190,7 +158,6 @@ export async function runPipeline(options: IPipelineOptions): Promise<boolean> {
                 family,
                 mekfiles,
                 familyOut,
-                python,
               ],
               Math.max(1, deadline - Date.now()),
             );
@@ -242,13 +209,7 @@ export async function runPipeline(options: IPipelineOptions): Promise<boolean> {
         throw new Error(`Invalid computed family: ${result.family}`);
       return rows as IComputedRow[];
     });
-    writeSourceManifest(
-      path.join(out, 'sources.ndjson'),
-      sources,
-      Object.values(families).flat(),
-      'full',
-      python,
-    );
+    writeSourceManifest(path.join(out, 'sources.ndjson'), sources);
     const report = buildDeltaReport(computed, refs, undefined, options.perTerm);
     writeDeltaReport(report, out);
     fs.writeFileSync(
@@ -283,7 +244,6 @@ if (require.main === module) {
       'reference-policy': { type: 'string' },
       'reference-trust': { type: 'string' },
       out: { type: 'string' },
-      python: { type: 'string', default: 'python' },
       workers: { type: 'string', default: '2' },
       'cache-dir': { type: 'string' },
       'verify-hits': { type: 'string', default: '0' },
@@ -301,7 +261,6 @@ if (require.main === module) {
       : undefined,
     referenceTrust: ReferenceTrustMode.parse(values['reference-trust']),
     out: path.resolve(values.out),
-    python: values.python,
     workers: Number(values.workers),
     cacheDir: values['cache-dir'],
     verifyHits: Number(values['verify-hits']),

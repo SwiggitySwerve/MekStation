@@ -11,7 +11,7 @@
  *     `ISecondaryTarget` context injected through
  *     `buildWeaponAttackAttackerToHitState`;
  *   - threshold chips → `getShutdownTN` / `getAmmoExplosionTN`
- *     (`src/constants/heat.ts`, the heat SSOT);
+ *     (`packages/engine/src/constants/heat.ts`, the heat SSOT);
  *   - ledger totals → `deriveVolleyLedgerTotals` (phase 1).
  *
  * @spec openspec/specs/tactical-attack-intent/spec.md
@@ -403,7 +403,7 @@ export interface ITwistOption {
 /**
  * The three twist states (D7). Facing values come from the canonical
  * `getTwistedFacing` so the composed intent matches what `torsoTwist`
- * will declare at Fire exactly.
+ * will declare at Fire exactly; left is the unit's own left.
  */
 export function buildTwistOptions(
   baseFacing: Facing,

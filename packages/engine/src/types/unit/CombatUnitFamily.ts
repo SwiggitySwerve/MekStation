@@ -1,0 +1,61 @@
+import { SuperHeavyVehicleLocation } from '@/types/construction/UnitLocation';
+
+import { parseUnitReference, type UnitFamily } from './UnitIndex';
+
+/** Families with construction adapters shared by campaign and skirmish. */
+export const SKIRMISH_UNIT_FAMILIES = [
+  'battlemechs',
+  'vehicles',
+  'aerospace',
+] as const;
+
+export function isSkirmishFamily(family: UnitFamily = 'battlemechs'): boolean {
+  return SKIRMISH_UNIT_FAMILIES.some((supported) => supported === family);
+}
+
+export function assertCombatFamily(family?: UnitFamily): void {
+  if (!isSkirmishFamily(family)) {
+    throw new Error(`Unsupported combat unit family: ${family}`);
+  }
+}
+
+export function assertSkirmishUnitReference(reference: string): void {
+  const { family } = parseUnitReference(reference);
+  if (!isSkirmishFamily(family))
+    throw new Error(
+      'This unit family is not supported in combat. Pick a BattleMech, vehicle or aerospace unit; capital ships are read-only.',
+    );
+}
+
+/** A unit the player may own but no battle can use yet. */
+export class UnsupportedBattleUnitError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'UnsupportedBattleUnitError';
+  }
+}
+
+/**
+ * Why a battle cannot use this vehicle, or undefined. MegaMek gives superheavy
+ * tanks and large support vehicles six armor sides, each with its own attack
+ * direction, hit table, firing arc and criticals (SuperHeavyTank.java:134-330,
+ * LargeSupportTank.java:122-275, 48fcb2f64). Our battles know four sides, so a
+ * hit could not land where it should.
+ */
+export function vehicleBattleRefusal(
+  name: string,
+  armor: Readonly<Record<string, number | undefined>> | undefined,
+): string | undefined {
+  if (armor?.[SuperHeavyVehicleLocation.FRONT_RIGHT] === undefined)
+    return undefined;
+  return `${name} has six armor sides, and battles cannot use vehicles that large yet. Choose another unit.`;
+}
+
+/** Every battle start calls this, so no path meets a half-supported vehicle. */
+export function assertVehicleCanBattle(
+  name: string,
+  armor: Readonly<Record<string, number | undefined>> | undefined,
+): void {
+  const refusal = vehicleBattleRefusal(name, armor);
+  if (refusal) throw new UnsupportedBattleUnitError(refusal);
+}

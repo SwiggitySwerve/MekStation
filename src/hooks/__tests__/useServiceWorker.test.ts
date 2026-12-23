@@ -286,21 +286,22 @@ describe('useServiceWorker', () => {
       );
       expect(result.current).toHaveProperty('cacheUrls', expect.any(Function));
     });
+  });
 
-    it('should have skipWaiting method that does not throw', async () => {
-      const { result } = await mountServiceWorker();
-
-      expect(() => {
-        result.current.skipWaiting();
-      }).not.toThrow();
+  it('asks the active worker to cache the given URLs', async () => {
+    const postMessage = jest.fn();
+    mockNavigator.serviceWorker.register.mockResolvedValueOnce({
+      active: workerDouble({ postMessage }),
+      addEventListener: jest.fn(),
     });
+    const { result } = await mountServiceWorker();
+    postMessage.mockClear();
 
-    it('should have cacheUrls method that does not throw', async () => {
-      const { result } = await mountServiceWorker();
+    act(() => result.current.cacheUrls(['/test']));
 
-      expect(() => {
-        result.current.cacheUrls(['/test']);
-      }).not.toThrow();
+    expect(postMessage).toHaveBeenCalledWith({
+      type: 'CACHE_URLS',
+      urls: ['/test'],
     });
   });
 

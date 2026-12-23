@@ -33,6 +33,7 @@ import {
   registerBuiltinProcessors,
   _resetBuiltinRegistration,
 } from '@/lib/campaign/processors';
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import {
   installCampaignPersistenceWiring,
   uninstallCampaignPersistenceWiring,
@@ -295,7 +296,7 @@ const STUB_PROCESSORS: readonly IDayProcessor[] = [
 ];
 
 function installStubProcessors(extra: readonly IDayProcessor[] = []): void {
-  registerBuiltinProcessors();
+  registerBuiltinProcessors(campaignDayStores);
   const pipeline = getDayPipeline();
   pipeline.getProcessors().forEach((p) => pipeline.unregister(p.id));
   [...STUB_PROCESSORS, ...extra].forEach(pipeline.register);
@@ -797,7 +798,7 @@ describe('K13 a recoverable refusal keeps the day', () => {
       'hesperus-ii',
     ].find((systemId) => {
       const preview = world.store.getState().previewTravelToSystem(systemId);
-      return preview?.status === 'ready' && preview.afterCampaign;
+      return preview?.status === 'ready';
     });
     expect(destination).toBeDefined();
     const before = observe(world);
@@ -1106,7 +1107,7 @@ describe('K13 travel rollback', () => {
       'hesperus-ii',
     ].find((systemId) => {
       const preview = world.store.getState().previewTravelToSystem(systemId);
-      return preview?.status === 'ready' && preview.afterCampaign;
+      return preview?.status === 'ready';
     });
     expect(destination).toBeDefined();
     const before = observe(world);

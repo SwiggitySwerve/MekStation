@@ -1,16 +1,16 @@
 import type { UnitState } from '@/stores/unitState';
 
-import { clearAllStores } from '@/stores/unitStoreRegistry';
-import { EquipmentCategory } from '@/types/equipment';
-import { Era } from '@/types/temporal/Era';
-import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
-
 import {
   getUnitDraftFingerprint,
   getUnitEditFingerprint,
   getUnitLibraryFingerprint,
   recordUnitLibrarySave,
-} from '../unitEditSnapshot';
+} from '@/stores/unit/unitEditSnapshot';
+import { clearAllStores } from '@/stores/unitStoreRegistry';
+import { EquipmentCategory } from '@/types/equipment';
+import { Era } from '@/types/temporal/Era';
+import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
+
 import { createUnitStore } from '../useUnitStore';
 import fixture from './fixtures/unit-save-fingerprints-7c8579e19.json';
 

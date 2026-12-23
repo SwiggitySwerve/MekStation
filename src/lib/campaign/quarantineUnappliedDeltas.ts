@@ -19,12 +19,11 @@
 import type { ILegacyCombatStateQuarantineStore } from '@/services/persistence/legacyCombatStateQuarantineStore';
 import type { IUnappliedDeltaQuarantineRecord } from '@/types/campaign/LegacyCombatStateMigration';
 
+import { getDeviceId } from '@/lib/campaign/persistence/deviceId';
 import { createIndexedDbLegacyCombatStateQuarantineStore } from '@/services/persistence/legacyCombatStateQuarantineStore';
 import { getCampaignStoreForRoster } from '@/stores/campaign/campaignStoreAccessor';
 import { pendingQuarantineKey } from '@/types/campaign/LegacyCombatStateMigration';
 import { logger } from '@/utils/logger';
-
-import { getDeviceId } from './persistence/deviceId';
 
 /**
  * Drop `confirmed` from the live campaign's pending records (the drop is an

@@ -111,7 +111,7 @@ Each check SHALL expose all 19 modifiers with id, display name, and value, marki
 
 ### Requirement: Configurable Turnover Options
 
-The system SHALL support `useTurnover` (false: no processor run), `turnoverFixedTargetNumber` (the base modifier), `turnoverUseSkillModifiers` (false: skill desirability = 0), `turnoverPayoutMultiplier`, and frequency.
+The system SHALL support `useTurnover` (false: no processor run), `turnoverFixedTargetNumber` (the base modifier), `turnoverPayoutMultiplier`, and frequency.
 
 #### Scenario: Disable turnover system
 
@@ -120,10 +120,6 @@ The system SHALL support `useTurnover` (false: no processor run), `turnoverFixed
 #### Scenario: Adjust base target number
 
 - **THEN** `turnoverFixedTargetNumber` 5 contributes +5 before other modifiers
-
-#### Scenario: Toggle skill modifiers
-
-- **THEN** `turnoverUseSkillModifiers` false zeroes skill desirability only
 
 #### Scenario: Configure payout multiplier
 

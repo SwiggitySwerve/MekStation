@@ -1,0 +1,115 @@
+import {
+  GamePhase,
+  IGameEvent,
+  IGameState,
+  IInitiativeOrderSetPayload,
+  IInitiativeRolledPayload,
+  IPhaseChangedPayload,
+  LockState,
+} from '@/types/gameplay';
+import {
+  clearPendingMovementCosts,
+  perTurnMovementFields,
+} from '@/utils/gameplay/movement/perTurnMovementState';
+import { resetPerTurnUnitFields } from '@/utils/gameplay/perTurnUnitFields';
+import { advanceVehicleCrewStun } from '@/utils/gameplay/vehicleCrewStun';
+
+export function applyPhaseChanged(
+  state: IGameState,
+  event: IGameEvent,
+  payload: IPhaseChangedPayload,
+): IGameState {
+  const startsNextTurn =
+    payload.toPhase === GamePhase.Initiative && event.turn > state.turn;
+  const phaseState = startsNextTurn ? applyTurnStarted(state, event) : state;
+  const entersMovement = payload.toPhase === GamePhase.Movement;
+  const units = { ...phaseState.units };
+  for (const unitId of Object.keys(units)) {
+    const unit = units[unitId];
+    units[unitId] = entersMovement
+      ? clearPendingMovementCosts({
+          ...unit,
+          lockState: LockState.Pending,
+          pendingAction: undefined,
+          damageThisPhase: 0,
+          ...perTurnMovementFields(unit, { advanceBoosterCounters: false }),
+          isSpotting: false,
+          spotTargetId: undefined,
+        })
+      : {
+          ...unit,
+          lockState: LockState.Pending,
+          pendingAction: undefined,
+          damageThisPhase: 0,
+        };
+  }
+
+  return {
+    ...phaseState,
+    phase: payload.toPhase,
+    activationIndex: 0,
+    units,
+    turnEvents: startsNextTurn
+      ? phaseState.turnEvents
+      : [...state.turnEvents, event],
+  };
+}
+
+export function applyTurnStarted(
+  state: IGameState,
+  event: IGameEvent,
+): IGameState {
+  if (event.turn <= state.turn) return state;
+
+  const units = { ...state.units };
+  for (const unitId of Object.keys(units)) {
+    // Per `wire-piloting-skill-rolls` task 1.3: clear any PSRs that
+    // survived the prior turn's End phase (a defensive reset — the
+    // End phase's `resolvePendingPSRs` should have drained them, but
+    // if a caller advanced past End without resolving, a stale queue
+    // would carry into a fresh turn). TW p.52: PSRs do not persist
+    // across turn boundaries.
+    // advanceVehicleCrewStun (C14) is its own once-per-round step, not part of
+    // the shared per-turn unit fields.
+    units[unitId] = advanceVehicleCrewStun(
+      resetPerTurnUnitFields(units[unitId], { presence: 'explicit' }),
+    );
+  }
+
+  return {
+    ...state,
+    turn: event.turn,
+    ...(state.sequencedTurns
+      ? { firstMover: undefined, initiativeWinner: undefined }
+      : {}),
+    phase: GamePhase.Initiative,
+    activationIndex: 0,
+    units,
+    turnEvents: [event],
+  };
+}
+
+export function applyInitiativeRolled(
+  state: IGameState,
+  payload: IInitiativeRolledPayload,
+): IGameState {
+  return {
+    ...state,
+    initiativeWinner: payload.winner,
+    // In release 4 the roll records the default order for automation. Only
+    // InitiativeOrderSet commits a side, including when the winner defers.
+    firstMover: state.sequencedTurns ? undefined : payload.movesFirst,
+  };
+}
+
+export function applyInitiativeOrderSet(
+  state: IGameState,
+  payload: IInitiativeOrderSetPayload,
+): IGameState {
+  return {
+    ...state,
+    initiativeWinner: payload.winner,
+    firstMover: payload.firstMover,
+    activationIndex: 0,
+  };
+}

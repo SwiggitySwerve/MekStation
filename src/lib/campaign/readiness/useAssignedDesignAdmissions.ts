@@ -1,15 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 
+import type { CanonicalCombatCatalogSnapshot } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import type { AssignedDesignUnit } from '@/types/campaign/AssignedDesign';
-
-import type { CanonicalCombatCatalogSnapshot } from './canonicalCatalogAdmission';
 
 import {
   type IAssignedDesignAdmissions,
   needsAssignedDesign,
   pendingAssignedDesignAdmissions,
   resolveAssignedDesignAdmissions,
-} from './assignedDesignAdmission';
+} from '@/lib/campaign/readiness/assignedDesignAdmission';
 
 type RequestKey = string;
 

@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -9,6 +8,8 @@ import {
   validateSourceManifest,
   writeSourceManifest,
 } from '../unit-bv-source-manifest';
+import { main as convertUnits } from '../unit-conversion/convert';
+import { strictFolders } from '../unit-conversion/strict-export';
 import { main } from '../vehicle-aero-bv-delta-cli';
 
 describe('reference runtime/settings trust before numerical work', () => {
@@ -65,20 +66,7 @@ describe('reference runtime/settings trust before numerical work', () => {
       JSON.stringify({ ...make().reference, unit: null }) + '\n',
     );
     fs.writeFileSync(path.join(root, 'sources.ndjson'), sources);
-    writeSourceManifest(path.join(root, 'sources.ndjson'), sources, [
-      'meks',
-      'vehicles',
-      'fighters',
-      'convfighter',
-      'smallcraft',
-      'dropships',
-      'jumpships',
-      'warship',
-      'spacestation',
-      'battlearmor',
-      'infantry',
-      'protomeks',
-    ]);
+    writeSourceManifest(path.join(root, 'sources.ndjson'), sources);
     process.argv = [
       'node',
       'comparator',
@@ -478,23 +466,19 @@ it('refuses an unversioned converted payload even when its source hash still mat
   }
 });
 
-it('accepts a real Python receipt and rejects stale converter bytes, payload changes and family subsets', () => {
+it('accepts the receipt of a real export and rejects stale converter bytes, payload changes and family subsets', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'bv-receipt-'));
   try {
-    fs.mkdirSync(path.join(root, 'meks'));
+    for (const folder of strictFolders('full'))
+      fs.mkdirSync(path.join(root, folder));
     fs.writeFileSync(path.join(root, 'meks/unit.mtf'), 'Cockpit:Industrial\n');
     const out = path.join(root, 'out');
-    execFileSync(
-      'python',
-      [
-        '-B',
-        'scripts/megameklab-conversion/export_vehicle_aero_json.py',
-        root,
-        out,
-        '--strict',
-      ],
-      { timeout: 30000, stdio: ['ignore', 'pipe', 'pipe'] },
-    );
+    expect(
+      convertUnits([
+        ...['--family', 'all', '--form', 'strict'],
+        ...['--source', root, '--out', out],
+      ]),
+    ).toBe(0);
     const file = path.join(out, 'sources.ndjson');
     const bytes = fs.readFileSync(file);
     const manifestFile = file + '.manifest.json';
@@ -505,11 +489,8 @@ it('accepts a real Python receipt and rejects stale converter bytes, payload cha
       sourceCount: number;
     } = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
     expect(() => validateSourceManifest(file, bytes)).not.toThrow();
-    // The trusted pipeline wrapper calls the same writer as the Python exporter.
-    const fullReceipt: { folders: string[] } = JSON.parse(
-      originalReceipt.toString('utf8'),
-    );
-    writeSourceManifest(file, bytes, fullReceipt.folders);
+    // The pipeline publishes the same receipt as the export command.
+    writeSourceManifest(file, bytes);
     expect(fs.readFileSync(manifestFile)).toEqual(originalReceipt);
     expect(() =>
       validateSourceManifest(file, Buffer.concat([bytes, Buffer.from('\n')])),
@@ -534,7 +515,7 @@ it('accepts a real Python receipt and rejects stale converter bytes, payload cha
         ...receipt,
         converterInputs: {
           ...receipt.converterInputs,
-          'scripts/megameklab-conversion/mtf_parser.py': '0'.repeat(64),
+          'scripts/unit-conversion/source.ts': '0'.repeat(64),
         },
       }),
     );

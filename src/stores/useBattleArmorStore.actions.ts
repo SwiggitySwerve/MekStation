@@ -3,9 +3,13 @@
  *
  * Pure action-group builders for `useBattleArmorStore.ts`, delegating domain
  * synchronization to the single Battle Armor owners in
- * `src/utils/construction/battlearmor/`.
+ * `packages/engine/src/utils/construction/battlearmor/`.
  */
 
+import {
+  BattleArmorStore,
+  createBattleArmorMountedEquipment,
+} from '@/stores/battleArmorState';
 import {
   addMountedEquipment,
   clearMountedEquipment,
@@ -37,11 +41,6 @@ import {
 } from '@/utils/construction/battlearmor/propulsionSync';
 import { toPersonnelBattleArmorWeightClass } from '@/utils/construction/battlearmor/weightClass';
 import { generateUUID } from '@/utils/uuid';
-
-import {
-  BattleArmorStore,
-  createBattleArmorMountedEquipment,
-} from './battleArmorState';
 
 export type BattleArmorStoreSet = (
   partial:

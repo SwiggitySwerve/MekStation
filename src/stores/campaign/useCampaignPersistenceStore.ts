@@ -6,12 +6,12 @@
  * save-state machine. Campaign content stays in `useCampaignStore`.
  *
  * @spec openspec/specs/campaign-persistence/spec.md
- * @see openspec/changes/archive/2026-05-19-add-campaign-persistence/design.md (D5, D6)
  * @spec openspec/specs/campaign-authority/spec.md
  */
 
 import { create, type StateCreator } from 'zustand';
 
+import type { ICampaignLaunchConflict } from '@/lib/campaign/encounter/requestLaunchAuthority';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type {
@@ -57,7 +57,6 @@ import type { CampaignPendingOutcomeSource } from './campaignBattleOutcomeState'
 import type {
   CampaignSaveEvent,
   CampaignSaveSnapshot,
-  ICampaignLaunchConflict,
   ICampaignSaveConflict,
   ICampaignSaveRefusal,
 } from './campaignSaveState';
@@ -85,7 +84,6 @@ export type {
   CampaignFlushSkipReason,
   CampaignSaveState,
   ICampaignFlushSkip,
-  ICampaignLaunchConflict,
   ICampaignSaveConflict,
   ICampaignSaveRefusal,
 } from './campaignSaveState';

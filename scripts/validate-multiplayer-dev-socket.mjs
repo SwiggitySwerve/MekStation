@@ -8,7 +8,7 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import WebSocket from 'ws';
 
-import { assertPortNotReserved } from '../src/lib/server/reservedPorts.js';
+import { assertPortNotReserved } from '../packages/play/src/lib/server/reservedPorts.js';
 
 const BASE58_ALPHABET =
   '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';

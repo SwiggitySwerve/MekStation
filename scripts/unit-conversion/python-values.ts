@@ -84,12 +84,11 @@ export function truncate(value: number): number {
 
 /** Python's `round(value, digits)`: exact binary value, halves to the even digit. */
 export function roundHalfEven(value: number, digits = 0): number {
-  if (!Number.isFinite(value)) return value;
   // 1 / 2 ** 60 divides every double with a magnitude from 2 ** -8 exactly.
   const scale = 2n ** 60n;
   const scaled = value * 2 ** 60;
   if (!Number.isInteger(scaled) || digits < 0 || digits > 15)
-    throw new Error(`Cannot round ${value} to ${digits} digits`);
+    throw new SourceError(`Cannot round ${value} to ${digits} digits`);
   const total = BigInt(scaled) * 10n ** BigInt(digits);
   const size = total < 0n ? -total : total;
   const whole = size / scale;

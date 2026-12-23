@@ -1,10 +1,12 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 
 // Hash the actual native build inputs, not checkout paths or package versions
-// alone. Runner/kernel/libc changes and custom compiler flags invalidate reuse.
+// alone. Runner image, libc and custom compiler flag changes invalidate reuse.
+// The running kernel is not an input: hosted Linux machines of one image boot
+// different kernels, and naming it made most restored bindings miss. The
+// caller loads every restored binding under Electron before using it.
 /** @param {string} moduleDir @param {readonly string[]} buildSources @param {string} electronVersion @param {object} toolchain */
 function nativeBindingCacheKey(
   moduleDir,
@@ -16,14 +18,13 @@ function nativeBindingCacheKey(
   const header = process.report.getReport().header;
   hash.update(
     JSON.stringify({
-      format: 1,
+      format: 2,
       electronVersion,
       nodeVersion: process.versions.node,
       runnerImage: process.env.ImageVersion ?? null,
       toolchain,
       platform: process.platform,
       arch: process.arch,
-      kernel: os.release(),
       libc: header.glibcVersionRuntime ?? null,
       flags: Object.fromEntries(
         [

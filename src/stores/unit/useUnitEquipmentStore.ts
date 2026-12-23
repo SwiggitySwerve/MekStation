@@ -5,6 +5,8 @@
  * Handles targeting computer recalculation on weapon changes.
  */
 
+import type { UnitEquipmentActions } from '@/stores/unit/unitEquipmentTypes';
+import type { UnitState } from '@/stores/unitState';
 import type {
   ICriticalSlotPart,
   IEquipmentSlotAllocation,
@@ -18,6 +20,10 @@ import {
   retainMountedEquipment,
   updateMountedEquipment,
 } from '@/stores/equipmentStoreActions';
+import {
+  createCalculatedEquipment,
+  recalculateTargetingComputers,
+} from '@/stores/unit/unitEquipmentAddition';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { IEquipmentItem } from '@/types/equipment';
 import { createMountedEquipment } from '@/types/equipment/MountedEquipment';
@@ -30,44 +36,9 @@ import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 import { logger } from '@/utils/logger';
 import { generateUUID } from '@/utils/uuid';
 
-import type { UnitState } from '../unitState';
 import type { UnitSliceGetFn, UnitSliceSetFn } from './unitSliceTypes';
 
-import {
-  previewCatalogEquipmentPlacement,
-  type AddEquipmentAtLocationResult,
-} from './catalogEquipmentPlacement';
-import {
-  createCalculatedEquipment,
-  recalculateTargetingComputers,
-} from './unitEquipmentAddition';
-
-// =============================================================================
-// Types
-// =============================================================================
-
-export interface UnitEquipmentActions {
-  addEquipment: (item: IEquipmentItem) => string;
-  addEquipmentAtLocation: (
-    item: IEquipmentItem,
-    location: MechLocation,
-  ) => AddEquipmentAtLocationResult;
-  removeEquipment: (instanceId: string) => void;
-  updateEquipmentLocation: (
-    instanceId: string,
-    location: MechLocation,
-    slots: readonly number[],
-    splitSlots?: ICriticalSlotPart,
-  ) => void;
-  bulkUpdateEquipmentLocations: (updates: readonly SlotAssignment[]) => void;
-  clearEquipmentLocation: (instanceId: string) => void;
-  setEquipmentRearMounted: (instanceId: string, isRearMounted: boolean) => void;
-  linkAmmo: (
-    weaponInstanceId: string,
-    ammoInstanceId: string | undefined,
-  ) => void;
-  clearAllEquipment: () => void;
-}
+import { previewCatalogEquipmentPlacement } from './catalogEquipmentPlacement';
 
 function conflictsWithFixedMount(
   state: UnitState,
