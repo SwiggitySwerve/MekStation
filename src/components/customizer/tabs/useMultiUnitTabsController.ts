@@ -108,6 +108,7 @@ export function useMultiUnitTabsController(): UseMultiUnitTabsControllerResult {
   const isLoading = useTabManagerStore((s) => s.isLoading);
   const isNewTabModalOpen = useTabManagerStore((s) => s.isNewTabModalOpen);
 
+  const storeSelectTab = useTabManagerStore((s) => s.selectTab);
   const storeCloseTab = useTabManagerStore((s) => s.closeTab);
   const renameTab = useTabManagerStore((s) => s.renameTab);
   const createTab = useTabManagerStore((s) => s.createTab);
@@ -135,6 +136,9 @@ export function useMultiUnitTabsController(): UseMultiUnitTabsControllerResult {
 
   const selectTab = useCallback(
     (tabId: string) => {
+      // At once: a click that follows belongs to the new unit, and the address
+      // takes a moment to change.
+      storeSelectTab(tabId);
       const lastSubTab = getLastSubTab(tabId);
       const tabToNavigate: CustomizerTabId =
         lastSubTab && isValidTabId(lastSubTab) ? lastSubTab : DEFAULT_TAB;
@@ -146,7 +150,7 @@ export function useMultiUnitTabsController(): UseMultiUnitTabsControllerResult {
         },
       );
     },
-    [router, getLastSubTab],
+    [router, getLastSubTab, storeSelectTab],
   );
 
   const performCloseTab = useCallback(
