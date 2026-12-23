@@ -37,7 +37,7 @@ import { assertUnitShape } from '@/services/units/unitShapeGuard';
 import { UnitContract, type IUnitContract } from '@/types/contracts';
 import { UNIT_FAMILIES, type UnitFamily } from '@/types/unit/UnitIndex';
 
-// cwd is the repo root under Jest (as unit.tonnage.contract.test.ts relies on).
+// cwd is the repo root under Jest.
 // Climbing out of __dirname with `..` made the cache key cover the whole repo,
 // so this 76 s suite re-ran on every change anywhere; it reads only public/data.
 const REPO_ROOT = process.cwd();

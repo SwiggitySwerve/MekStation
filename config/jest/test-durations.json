@@ -742,7 +742,6 @@
   "src/types/contracts/__tests__/portable-unit-migration.test.ts": 4700,
   "src/types/contracts/__tests__/unit.contract.test.ts": 4080,
   "src/types/contracts/__tests__/unit.infantry.contract.test.ts": 1170,
-  "src/types/contracts/__tests__/unit.tonnage.contract.test.ts": 6320,
   "src/utils/construction/__tests__/bvAdapter.catalog.test.ts": 39940,
   "src/utils/construction/__tests__/equipmentBV.artemisFlags.test.ts": 1010,
   "src/utils/construction/__tests__/equipmentBVResolver.nativeClan.test.ts": 1830,
