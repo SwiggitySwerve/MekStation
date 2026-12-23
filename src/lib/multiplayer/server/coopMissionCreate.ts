@@ -15,6 +15,7 @@ import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import { coopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
+import { UnsupportedBattleUnitError } from '@/types/unit/CombatUnitFamily';
 
 import type {
   IMatchMeta,
@@ -337,6 +338,13 @@ async function runCoopMissionCreate(
       } catch (error) {
         if (error instanceof MatchUnitReferenceError) {
           throw new CoopMissionRefusal(400, 'COOP_MISSION_INVALID_UNIT_REF');
+        }
+        if (error instanceof UnsupportedBattleUnitError) {
+          throw new CoopMissionRefusal(
+            400,
+            'COOP_MISSION_UNSUPPORTED_UNIT',
+            error.message,
+          );
         }
         throw error;
       }

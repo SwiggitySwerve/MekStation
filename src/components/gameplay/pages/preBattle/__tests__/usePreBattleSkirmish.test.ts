@@ -172,6 +172,38 @@ describe('usePreBattleSkirmish recovery persistence', () => {
     mockPersistInteractiveLaunchRecoveryLog.mockReset();
   });
 
+  it('takes a picked vehicle with six armor sides out again and says why', async () => {
+    mockAdaptUnit.mockImplementation(async (unitRef: string) => ({
+      ...makeAdaptedUnit(unitRef, GameSide.Player),
+      vehicleInit: {
+        armor: unitRef.includes('devastator')
+          ? { Front: 40, 'Front Right': 30, 'Front Left': 30 }
+          : { Front: 40, Left: 30, Right: 30 },
+      },
+    }));
+    const showToast = jest.fn();
+    const { result } = renderHook(() =>
+      usePreBattleSkirmish({
+        encounter: makeEncounter(),
+        router: { push: jest.fn() } as unknown as NextRouter,
+        setInteractiveSession: jest.fn(),
+        showToast,
+      }),
+    );
+    const ordinary = makeSelection('vehicles:demolisher');
+    await act(async () => {
+      result.current.addPlayerUnit(ordinary);
+      result.current.addPlayerUnit(makeSelection('vehicles:devastator-ii'));
+      result.current.addOpponentUnit(makeSelection('vehicles:devastator-ii'));
+    });
+    expect(result.current.playerUnits).toEqual([ordinary]);
+    expect(result.current.opponentUnits).toEqual([]);
+    expect(showToast).toHaveBeenCalledWith({
+      message: expect.stringContaining('has six armor sides'),
+      variant: 'error',
+    });
+  });
+
   it('guards skirmish preparation and pending navigation against repeat launches', async () => {
     let finishNavigation!: (value: boolean) => void;
     const push = jest.fn(

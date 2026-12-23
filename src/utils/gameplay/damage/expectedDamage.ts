@@ -19,15 +19,22 @@ import type { IWeapon } from '@/simulation/ai/types';
 import { hasAmmoForDamagePreview } from '@/utils/gameplay/ammoTracking/weapons';
 
 import {
-  CLUSTER_HIT_TABLE,
   CLUSTER_SIZES,
   clusterParts,
+  lookupClusterHits,
   type ClusterSize,
 } from '../clusterWeapons/hitTable';
-import { missileRackSize } from '../clusterWeapons/missileRack';
+import {
+  clusterRackSize,
+  weaponClusterModifier,
+} from '../clusterWeapons/missileRack';
 import { damageForProjectiles } from '../clusterWeapons/projectileDamage';
 import { isStreakWeapon } from '../clusterWeapons/streak';
 import { getClusterSizeForWeapon } from '../clusterWeapons/weaponSizes';
+import {
+  getATMClusterBonus,
+  getMRMClusterModifier,
+} from '../specialWeaponMechanics/missileMechanics';
 
 /**
  * 2d6 probability mass (rolls 2..12). Hard-coded as the canonical
@@ -60,12 +67,13 @@ export const TWO_D6_PROBABILITY_MASS: Readonly<Record<number, number>> = {
  * Pure function — kept separate so the cached lookup table can build
  * itself eagerly at module-load.
  */
-function computeExpectedClusterHits(clusterSize: ClusterSize): number {
+function computeExpectedClusterHits(
+  clusterSize: ClusterSize,
+  modifier = 0,
+): number {
   let sum = 0;
   for (let roll = 2; roll <= 12; roll++) {
-    const row = CLUSTER_HIT_TABLE[roll];
-    if (!row) continue;
-    const hits = row[clusterSize] ?? 0;
+    const hits = lookupClusterHits(roll + modifier, clusterSize);
     const pmf = TWO_D6_PROBABILITY_MASS[roll] ?? 0;
     sum += hits * pmf;
   }
@@ -79,16 +87,17 @@ function computeExpectedClusterHits(clusterSize: ClusterSize): number {
  *
  * Variance formula: Var(X) = E[X²] − (E[X])²
  */
-function computeClusterHitsVariance(clusterSize: ClusterSize): number {
+function computeClusterHitsVariance(
+  clusterSize: ClusterSize,
+  modifier = 0,
+): number {
   let eXSquared = 0;
   for (let roll = 2; roll <= 12; roll++) {
-    const row = CLUSTER_HIT_TABLE[roll];
-    if (!row) continue;
-    const hits = row[clusterSize] ?? 0;
+    const hits = lookupClusterHits(roll + modifier, clusterSize);
     const pmf = TWO_D6_PROBABILITY_MASS[roll] ?? 0;
     eXSquared += hits * hits * pmf;
   }
-  const mean = computeExpectedClusterHits(clusterSize);
+  const mean = computeExpectedClusterHits(clusterSize, modifier);
   // Reasoning: rounding errors can push var slightly negative when
   // the table is degenerate (all-same hits). Clamp to zero so callers
   // can take sqrt safely.
@@ -138,17 +147,6 @@ export const clusterHitsVariance: Readonly<Record<number, number>> =
   CLUSTER_HITS_VARIANCE_INTERNAL;
 
 /**
- * Rack size of a missile launcher, identified by the shared `missileRackSize`
- * owner (it only matches LRM/SRM/MRM/ATM/MML ids and names, Streak included) so
- * a hydrated `lrm-16-0` previews the rack the runner will actually roll.
- * `IWeapon.damage` on these weapons is the launcher total, never per missile.
- * Returns `undefined` for non-missiles.
- */
-function resolveMissileRack(weapon: IWeapon): number | undefined {
-  return missileRackSize(weapon.id, weapon.name);
-}
-
-/**
  * Resolve the cluster rack size for an arbitrary weapon. Falls back
  * to the catalog's `getClusterSizeForWeapon` (matches the canonical
  * id list), then to common name patterns, then to `null` for plain
@@ -182,19 +180,28 @@ function resolveClusterSize(weapon: IWeapon): number | null {
 
 /**
  * Rack, damage per projectile and all-hit (Streak) total for a cluster weapon.
- * Missile launchers use the firing side's rack and the total ÷ rack share;
- * LB-X keeps the legacy name/id lookup and its damage unchanged. Ultra and
- * Rotary autocannons are not listed: a player fires them one shot at a time.
+ * Missile launchers and Hyper-Assault Gauss rifles use the firing side's rack
+ * (`clusterRackSize`), its cluster modifier and the total ÷ rack share; LB-X
+ * keeps the legacy name/id lookup and its damage unchanged. Ultra and Rotary
+ * autocannons are not listed: a player fires them one shot at a time.
  */
-function clusterProfile(weapon: IWeapon): {
+function clusterProfile(
+  weapon: IWeapon,
+  range?: number,
+): {
   rackSize: number;
+  modifier: number;
   perProjectile: number;
   allHitDamage: number;
 } | null {
-  const missileRack = resolveMissileRack(weapon);
+  const missileRack = clusterRackSize(weapon.id, weapon.name);
   if (missileRack !== undefined) {
     return {
       rackSize: missileRack,
+      modifier:
+        weaponClusterModifier(weapon.id, weapon.name, range) +
+        getMRMClusterModifier(weapon.id) +
+        getATMClusterBonus(weapon.id, {}),
       perProjectile: damageForProjectiles(weapon.damage, missileRack, 1),
       allHitDamage: weapon.damage,
     };
@@ -204,6 +211,7 @@ function clusterProfile(weapon: IWeapon): {
     ? null
     : {
         rackSize,
+        modifier: 0,
         perProjectile: weapon.damage,
         allHitDamage: rackSize * weapon.damage,
       };
@@ -236,9 +244,16 @@ function isOneShot(weapon: IWeapon): boolean {
  * Look up the expected cluster hits for an arbitrary rack size.
  * Independent rolls contribute additive means and variances.
  */
-function expectedClusterHitsForSize(rackSize: number): number {
+function expectedClusterHitsForSize(
+  rackSize: number,
+  modifier: number,
+): number {
   return clusterParts(rackSize).reduce(
-    (sum, column) => sum + EXPECTED_CLUSTER_HITS_INTERNAL[column],
+    (sum, column) =>
+      sum +
+      (modifier === 0
+        ? EXPECTED_CLUSTER_HITS_INTERNAL[column]
+        : computeExpectedClusterHits(column, modifier)),
     0,
   );
 }
@@ -246,9 +261,16 @@ function expectedClusterHitsForSize(rackSize: number): number {
 /**
  * Look up the cluster-hit variance for an arbitrary rack size.
  */
-function clusterHitsVarianceForSize(rackSize: number): number {
+function clusterHitsVarianceForSize(
+  rackSize: number,
+  modifier: number,
+): number {
   return clusterParts(rackSize).reduce(
-    (sum, column) => sum + CLUSTER_HITS_VARIANCE_INTERNAL[column],
+    (sum, column) =>
+      sum +
+      (modifier === 0
+        ? CLUSTER_HITS_VARIANCE_INTERNAL[column]
+        : computeClusterHitsVariance(column, modifier)),
     0,
   );
 }
@@ -266,6 +288,8 @@ export interface IExpectedDamageOptions {
    * the preview to zero so the UI can render "—".
    */
   readonly remainingShots?: number;
+  /** Hexes to the target; a Hyper-Assault Gauss rifle depends on it. */
+  readonly range?: number;
 }
 
 /**
@@ -297,7 +321,7 @@ export function expectedDamage(
   }
 
   const damage = weapon.damage;
-  const cluster = clusterProfile(weapon);
+  const cluster = clusterProfile(weapon, options.range);
 
   if (cluster !== null) {
     if (isStreak(weapon)) {
@@ -306,7 +330,10 @@ export function expectedDamage(
     }
     // Cluster: integrate the 2d6 cluster-table expectation over the damage
     // of one projectile (a hydrated missile total is the whole rack).
-    const meanHits = expectedClusterHitsForSize(cluster.rackSize);
+    const meanHits = expectedClusterHitsForSize(
+      cluster.rackSize,
+      cluster.modifier,
+    );
     return p * meanHits * cluster.perProjectile;
   }
 
@@ -345,11 +372,17 @@ export function damageVariance(
   }
 
   const damage = weapon.damage;
-  const cluster = clusterProfile(weapon);
+  const cluster = clusterProfile(weapon, options.range);
 
   if (cluster !== null && !isStreak(weapon)) {
-    const meanHits = expectedClusterHitsForSize(cluster.rackSize);
-    const varianceHits = clusterHitsVarianceForSize(cluster.rackSize);
+    const meanHits = expectedClusterHitsForSize(
+      cluster.rackSize,
+      cluster.modifier,
+    );
+    const varianceHits = clusterHitsVarianceForSize(
+      cluster.rackSize,
+      cluster.modifier,
+    );
     const d = cluster.perProjectile;
     // Var(D) = d² × (p × Var(C) + p × (1−p) × E[C]²), d = damage per projectile
     const variance =
@@ -379,8 +412,11 @@ export interface IClusterHitStats {
   readonly stddev: number;
 }
 
-export function clusterHitStats(weapon: IWeapon): IClusterHitStats {
-  const rackSize = clusterProfile(weapon)?.rackSize ?? null;
+export function clusterHitStats(
+  weapon: IWeapon,
+  range?: number,
+): IClusterHitStats {
+  const { rackSize = null, modifier = 0 } = clusterProfile(weapon, range) ?? {};
   if (rackSize === null || isStreak(weapon)) {
     if (isStreak(weapon) && rackSize !== null) {
       // Streak: all missiles hit on a lock — mean = rackSize, stddev = 0.
@@ -388,7 +424,7 @@ export function clusterHitStats(weapon: IWeapon): IClusterHitStats {
     }
     return { mean: 1, stddev: 0 };
   }
-  const mean = expectedClusterHitsForSize(rackSize);
-  const variance = clusterHitsVarianceForSize(rackSize);
+  const mean = expectedClusterHitsForSize(rackSize, modifier);
+  const variance = clusterHitsVarianceForSize(rackSize, modifier);
   return { mean, stddev: Math.sqrt(variance) };
 }

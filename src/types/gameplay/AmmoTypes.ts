@@ -35,6 +35,8 @@ export interface IAmmoConstructionData {
   readonly damagePerRound: number;
   /** Whether this ammo is explosive */
   readonly isExplosive: boolean;
+  /** The one-shot weapon this round belongs to. No other weapon can use it. */
+  readonly weaponId?: string;
 }
 
 /**

@@ -19,7 +19,11 @@ export function meleeWeaponIsArmMounted(
   return attackType !== 'wrecking-ball';
 }
 
-/** Whether the melee weapon requires a working hand actuator. */
+/**
+ * Whether the melee weapon requires a working hand actuator. A retractable
+ * blade does: MegaMek exempts the flail, lance and wrecking ball but not the
+ * blade (ClubAttackAction.java:364-379, 48fcb2f64).
+ */
 export function meleeWeaponNeedsHand(
   attackType: IPhysicalAttackInput['attackType'],
 ): boolean {
@@ -89,7 +93,11 @@ export function meleeWeaponPriorActionRestriction(
   return undefined;
 }
 
-/** Limb and actuator integrity for arm-mounted melee weapons. */
+/**
+ * Limb and actuator integrity for arm-mounted melee weapons. A destroyed upper
+ * or lower arm only makes the attack harder (`appendMeleeArmActuatorModifiers`;
+ * ClubAttackAction.java:409-431, 48fcb2f64).
+ */
 export function meleeWeaponArmRestriction(
   input: IPhysicalAttackInput,
   armMounted: boolean,
@@ -104,13 +112,6 @@ export function meleeWeaponArmRestriction(
     selectedArmActuatorDestroyed(input, ActuatorType.SHOULDER)
   ) {
     return blocked('Shoulder actuator destroyed', 'ShoulderDestroyed');
-  }
-
-  if (
-    armMounted &&
-    selectedArmActuatorDestroyed(input, ActuatorType.LOWER_ARM)
-  ) {
-    return blocked('Lower arm actuator destroyed', 'MissingActuator');
   }
 
   if (

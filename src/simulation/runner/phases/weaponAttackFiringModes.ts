@@ -83,6 +83,7 @@ export function shotsFiredThisAttack(
   const rounds = getTotalAmmo(
     unit.ammoState ?? {},
     selectedAmmoWeaponType(weapon, mode),
+    weapon.id,
   );
   return Math.max(1, Math.min(shots, rounds));
 }
@@ -114,6 +115,7 @@ export function isSemiGuidedAmmoSelectedForWeapon(
   const selectedBin = findAvailableAmmoBin(
     ammoState,
     selectedAmmoWeaponType(weapon, mode),
+    weapon.id,
   );
   return selectedBin !== null && isSemiGuidedLRM(selectedBin.weaponType);
 }

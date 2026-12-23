@@ -8,7 +8,10 @@ import type { IHydratedUnitData } from './UnitHydrationTypes';
 
 import { facingForPositionedUnit } from '../deployment';
 import { DEFAULT_COMPONENT_DAMAGE } from './SimulationRunnerConstants';
-import { hydrateAmmoStateFromFullUnit } from './UnitHydrationAmmo';
+import {
+  hydrateAmmoStateFromFullUnit,
+  oneShotAmmoState,
+} from './UnitHydrationAmmo';
 import {
   hydrateArmorFromFullUnit,
   hydrateArmorTypeByLocationFromFullUnit,
@@ -51,7 +54,10 @@ export function createHydratedUnitState(
   const initiativeEquipment = hydrateInitiativeEquipmentFromFullUnit(fullUnit);
   const targetingComputerEquipment =
     hydrateTargetingComputerEquipmentFromFullUnit(fullUnit);
-  const ammoState = hydrateAmmoStateFromFullUnit(fullUnit);
+  const ammoState = {
+    ...hydrateAmmoStateFromFullUnit(fullUnit),
+    ...oneShotAmmoState(hydrated.aiWeapons),
+  };
   const caseProtection = hydrateCASEProtectionFromFullUnit(fullUnit);
   const abilities = hydratePilotAbilitiesFromFullUnit(fullUnit);
   const edgePointsRemaining = hydrateEdgePointsFromFullUnit(fullUnit);
@@ -108,7 +114,7 @@ export function createHydratedUnitState(
     destroyedLocations: [],
     destroyedEquipment: [],
     ammo: {},
-    ...(ammoState !== undefined ? { ammoState } : {}),
+    ...(Object.keys(ammoState).length > 0 ? { ammoState } : {}),
     ...(caseProtection !== undefined ? { caseProtection } : {}),
     ...startingArmorForCaseII(caseProtection, armor),
     pilotWounds: 0,

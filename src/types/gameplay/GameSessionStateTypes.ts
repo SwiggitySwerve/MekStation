@@ -131,6 +131,8 @@ export interface IAmmoSlotState {
   readonly caseProtection?: 'none' | 'case' | 'case_ii';
   /** Whether this ammo is explosive (for CASE interactions) */
   readonly isExplosive: boolean;
+  /** The one-shot weapon this round belongs to. No other weapon can use it. */
+  readonly weaponId?: string;
 }
 
 export type INarcPodType = 'homing' | 'ecm' | 'haywire' | 'nemesis';

@@ -1,10 +1,13 @@
 import {
+  clusterRackSize,
   damageForProjectiles,
   isMissileClusterWeapon,
   lookupClusterHits,
+  projectileDamageGroups,
   rollClusterParts,
   countClusterHits,
   missileRackSize,
+  weaponClusterModifier,
 } from '@/utils/gameplay/clusterWeapons';
 
 import type { IWeapon, IWeaponFiringMode } from '../../ai/types';
@@ -30,7 +33,32 @@ import { weaponTypeFromMountId } from './weaponAttackHelpers';
 export interface IResolvedShotWeapon {
   readonly weapon: IWeapon;
   readonly projectileCount?: number;
+  /** Damage of each group of projectiles, when they strike separately. */
+  readonly damageGroups?: readonly number[];
   readonly amsInterception?: IResolvedAMSInterception;
+}
+
+function landedShot(
+  baseWeapon: IWeapon,
+  shotWeapon: IWeapon,
+  rackSize: number,
+  projectileCount: number,
+): IResolvedShotWeapon {
+  const damage = damageForProjectiles(
+    shotWeapon.damage,
+    rackSize,
+    projectileCount,
+  );
+  return {
+    weapon: { ...shotWeapon, damage },
+    projectileCount,
+    damageGroups: projectileDamageGroups({
+      weaponId: baseWeapon.id,
+      weaponName: baseWeapon.name,
+      perProjectile: shotWeapon.damage / rackSize,
+      landedDamage: damage,
+    }),
+  };
 }
 
 function clusterSizeForLBX(weapon: IWeapon): number {
@@ -69,6 +97,9 @@ export function resolveClusterModeHit(options: {
       damage: projectileCount,
     },
     projectileCount,
+    // One pellet per location (WeaponHandler.calculateNumCluster,
+    // which LBXHandler.java keeps).
+    damageGroups: Array.from({ length: projectileCount }, () => 1),
   };
 }
 
@@ -115,10 +146,7 @@ function resolveMissileClusterHit(options: {
   clusterContext?: IMissileClusterModifierContext;
 }): IResolvedShotWeapon {
   const { baseWeapon, clusterContext, d6Roller, shotWeapon } = options;
-  if (!isMissileClusterWeapon(baseWeapon.id, baseWeapon.name))
-    return { weapon: shotWeapon };
-
-  const rackSize = missileRackSize(baseWeapon.id, baseWeapon.name);
+  const rackSize = clusterRackSize(baseWeapon.id, baseWeapon.name);
   if (rackSize === undefined) return { weapon: shotWeapon };
 
   const clusterDice: number[] = [];
@@ -129,32 +157,28 @@ function resolveMissileClusterHit(options: {
     return a + b;
   });
   const clusterRoll = parts[0].roll;
-  const clusterModifier = missileClusterModifier({
-    weapon: baseWeapon,
-    context: clusterContext,
-  });
+  const clusterModifier =
+    weaponClusterModifier(
+      baseWeapon.id,
+      baseWeapon.name,
+      clusterContext?.attackRange,
+    ) + missileClusterModifier({ weapon: baseWeapon, context: clusterContext });
   const clusterHits = countClusterHits(parts, clusterModifier);
-  const amsInterception = resolveAMSInterception({
-    parts,
-    incomingProjectiles: clusterHits,
-    rackSize,
-    clusterRoll,
-    clusterModifier,
-    clusterDice,
-    ...amsContextFromCluster(clusterContext),
-  });
+  const amsInterception = isMissileClusterWeapon(baseWeapon.id, baseWeapon.name)
+    ? resolveAMSInterception({
+        parts,
+        incomingProjectiles: clusterHits,
+        rackSize,
+        clusterRoll,
+        clusterModifier,
+        clusterDice,
+        ...amsContextFromCluster(clusterContext),
+      })
+    : undefined;
   const projectileCount = amsInterception?.projectilesRemaining ?? clusterHits;
 
   return {
-    weapon: {
-      ...shotWeapon,
-      damage: damageForProjectiles(
-        shotWeapon.damage,
-        rackSize,
-        projectileCount,
-      ),
-    },
-    projectileCount,
+    ...landedShot(baseWeapon, shotWeapon, rackSize, projectileCount),
     ...(amsInterception !== undefined ? { amsInterception } : {}),
   };
 }
@@ -184,15 +208,12 @@ function resolveStreakModeHit(options: {
     amsInterception?.projectilesRemaining ?? projectileCount;
 
   return {
-    weapon: {
-      ...shotWeapon,
-      damage: damageForProjectiles(
-        shotWeapon.damage,
-        projectileCount,
-        remainingProjectiles,
-      ),
-    },
-    projectileCount: remainingProjectiles,
+    ...landedShot(
+      baseWeapon,
+      shotWeapon,
+      projectileCount,
+      remainingProjectiles,
+    ),
     ...(amsInterception !== undefined ? { amsInterception } : {}),
   };
 }

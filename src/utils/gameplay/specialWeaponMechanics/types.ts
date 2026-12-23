@@ -73,6 +73,8 @@ export interface IClusterModifiers {
   readonly clusterHitterBonus: number;
   /** MRM penalty (-1) */
   readonly mrmPenalty: number;
+  /** ATM self-guidance (+2) */
+  readonly atmBonus: number;
   /** Total modifier */
   readonly total: number;
 }

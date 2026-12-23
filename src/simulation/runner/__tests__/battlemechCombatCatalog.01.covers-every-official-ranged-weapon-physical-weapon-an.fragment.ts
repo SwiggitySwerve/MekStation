@@ -223,9 +223,15 @@ it('maps every official ranged weapon into a non-synthetic AI weapon', () => {
     if (!Number.isFinite(aiWeapon.damage)) {
       failures.push(`${item.id}: non-finite damage ${aiWeapon.damage}`);
     }
-    if (typeof item.damage === 'number' && aiWeapon.damage !== item.damage) {
+    // MegaMek computes these in the weapon handler: the size of the weapon.
+    const handlerDamage = /^(?:rl|hag|thunderbolt)-?(\d+)/.exec(
+      String(item.id),
+    )?.[1];
+    const damage =
+      item.damage === 0 && handlerDamage ? Number(handlerDamage) : item.damage;
+    if (typeof damage === 'number' && aiWeapon.damage !== damage) {
       failures.push(
-        `${item.id}: numeric damage drift ${item.damage} -> ${aiWeapon.damage}`,
+        `${item.id}: numeric damage drift ${damage} -> ${aiWeapon.damage}`,
       );
     }
     if (typeof added?.java.damage === 'number' && added.java.damage < 0) {

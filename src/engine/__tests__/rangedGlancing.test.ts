@@ -81,6 +81,24 @@ const streak4 = makeLrm10('streak-srm-4-1', {
   minRange: 0,
   ammoPerTon: 25,
 });
+const rocket10 = makeLrm10('rl10-1', {
+  ammoWeaponType: 'rl10',
+  name: 'Rocket Launcher 10',
+  minRange: 0,
+});
+const hag20 = makeLrm10('hag-20-1', {
+  name: 'HAG/20',
+  damage: 20,
+  shortRange: 8,
+  mediumRange: 16,
+  longRange: 24,
+  minRange: 0,
+  ammoPerTon: 6,
+});
+const thunderbolt10 = makeLrm10('thunderbolt-10-1', {
+  name: 'Thunderbolt 10',
+  minRange: 0,
+});
 // Missile family by name but no rack size: no cluster roll on either path.
 const racklessLrm = makeLrm10('lrm-launcher-1', {
   name: 'LRM Launcher',
@@ -96,6 +114,9 @@ const ammo: Partial<IGameUnit> = {
       ['lrm-10', 12, 10],
       ['srm-6', 15, 12],
       ['streak-srm-4', 25, 8],
+      ['rl10', 1, 10],
+      ['hag-20', 6, 20],
+      ['thunderbolt-10', 6, 10],
     ] as const
   ).map(([weaponType, maxRounds, damagePerRound]) => ({
     binId: `b-${weaponType}`,
@@ -104,6 +125,8 @@ const ammo: Partial<IGameUnit> = {
     maxRounds,
     damagePerRound,
     isExplosive: true,
+    // A one-shot launcher fires the round it came with.
+    ...(weaponType === 'rl10' ? { weaponId: 'rl10-1' } : {}),
   })),
 };
 const FILL = Array.from({ length: 40 }, (_, i) => [3, 4, 2, 5][i % 4]);
@@ -206,22 +229,51 @@ function resolveGlancing(
   return { session, runner: simulated };
 }
 
+describe('ordinary cluster hits agree on both paths', () => {
+  it.each([
+    ['LRM 10', lrm10, [3, 4], [5, 1]],
+    ['SRM 6', srm6, [3, 4], [2, 2, 2, 2]],
+    ['Rocket Launcher 10', rocket10, [3, 4], [5, 1]],
+    ['Streak SRM 4', streak4, [], [2, 2, 2, 2]],
+    ['HAG/20 at short range (7 counts as 9)', hag20, [3, 4], [5, 5, 5, 1]],
+    ['Thunderbolt 10 in one block', thunderbolt10, [], [10]],
+  ] as const)('%s', (_label, weapon, cluster, groups) => {
+    const grid = grids.open();
+    const { events, runner, die } = resolveBoth(
+      battle('open', grid, []),
+      [6, 6, ...cluster, ...FILL],
+      [weapon],
+      grid,
+    );
+    const session = summarize(events);
+    expect(session.damage.map((hit) => hit.damage)).toEqual(groups);
+    expect(session).toEqual(summarize(runner.events));
+    expect(die.mock.calls.length).toBe(runner.d6Roller.mock.calls.length);
+  });
+});
+
 describe('Low Profile glancing hits agree on both paths', () => {
   it.each([
-    ['LRM 5 (one group of 3)', lrm5, true, 3],
-    ['LRM 10 (5 + 1)', lrm10, true, 6],
-    ['SRM 6 (four 2-point missiles)', srm6, true, 8],
-    ['Streak SRM 4 (every missile lands)', streak4, false, 8],
+    ['LRM 5 (one group of 3)', lrm5, true, [3]],
+    ['LRM 10 (5 + 1)', lrm10, true, [5, 1]],
+    ['SRM 6 (four 2-point missiles)', srm6, true, [2, 2, 2, 2]],
+    ['Streak SRM 4 (every missile lands)', streak4, false, [2, 2, 2, 2]],
   ] as const)(
     'keeps %s missile damage after the -4 cluster shift',
-    (_label, weapon, rollsCluster, damage) => {
+    (_label, weapon, rollsCluster, groups) => {
       const { session, runner } = resolveGlancing('open', weapon, rollsCluster);
+      const damage = groups.reduce<number>((sum, group) => sum + group, 0);
       expect(session.resolved).toEqual([
         { hit: true, location: 'right_leg', damage },
       ]);
-      expect(session.damage).toEqual([
-        { unitId: 'e1', location: 'right_leg', damage },
-      ]);
+      // The first group rolls the right leg, each later one the center torso.
+      expect(session.damage).toEqual(
+        groups.map((group, index) => ({
+          unitId: 'e1',
+          location: index === 0 ? 'right_leg' : 'center_torso',
+          damage: group,
+        })),
+      );
       expect(session).toEqual(runner);
     },
   );
@@ -278,10 +330,13 @@ describe('Low Profile glancing shots absorbed by partial cover', () => {
     expect(session).toEqual(runner);
   });
 
-  it('keeps the whole covered missile salvo at cluster damage (CF 40 -> 34)', () => {
-    // Documented limitation: the whole landed salvo goes to one location.
+  it('stops only the missile group that strikes the covered leg (CF 40 -> 35)', () => {
+    // WeaponHandler.java:1682-1692 asks the cover question for each group.
     const { session, runner } = resolveGlancing('bldg', lrm10, true);
-    expect(session.cover).toEqual([34]);
+    expect(session.cover).toEqual([35]);
+    expect(session.resolved).toEqual([
+      { hit: true, location: 'center_torso', damage: 1 },
+    ]);
     expect(session).toEqual(runner);
   });
 });

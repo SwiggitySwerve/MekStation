@@ -25,6 +25,10 @@ import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import { calculateRatedWalkMP } from '@/utils/construction/engineCalculations';
 import { mountedCriticalName } from '@/utils/construction/equipmentBVCatalogData';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
+import {
+  joinPairedSlotTexts,
+  pairedSlotTexts,
+} from '@/utils/construction/superheavyAmmoPairs';
 
 import type { UnitData } from '../../../scripts/validate-bv-types';
 import type {
@@ -405,11 +409,28 @@ export function buildEditableMechBVInput(mech: IEditableMech): UnitData {
     liveSlotParts,
   );
   const kept = new Set<IEquipmentSlot>();
+  const seenAt = (seen: Set<string>, location: string, slot: number) => {
+    const key = `${critLocation(location)}:${slot}`;
+    const before = seen.has(key);
+    seen.add(key);
+    return before;
+  };
+  const originalCells = new Set<string>();
+  const liveCells = new Set<string>();
   context?.equipment.forEach((original, index) => {
     const live = matches[index];
+    // The second ammunition bin of a superheavy slot owns the second half of
+    // the slot's text; every other mount owns the whole text.
+    const secondHalf = getSlotParts(original)
+      .flatMap((part) =>
+        part.slots.map((slot) => seenAt(originalCells, part.location, slot)),
+      )
+      .includes(true);
     // A changed rear flag rewrites the mount: source cells carry the old marker.
     if (live && live.isRearMounted === original.isRearMounted) {
       kept.add(live);
+      for (const part of getSlotParts(original))
+        for (const slot of part.slots) seenAt(liveCells, part.location, slot);
       const raw = source?.equipment?.[index];
       // Old saves defaulted facing to false even for rear-mounted lasers.
       // Keep their assigned cells intact. Only an unplaced source mount
@@ -440,7 +461,12 @@ export function buildEditableMechBVInput(mech: IEditableMech): UnitData {
       // Split and spread mounts fill cells outside their primary location.
       for (const part of getSlotParts(original)) {
         const cells = criticalSlots[critLocation(part.location)];
-        for (const slot of part.slots) if (cells) cells[slot] = null;
+        for (const slot of part.slots) {
+          if (!cells) continue;
+          const halves = pairedSlotTexts(cells[slot] ?? '');
+          cells[slot] =
+            halves.length > 1 ? (halves[secondHalf ? 0 : 1] ?? null) : null;
+        }
       }
     }
   });
@@ -467,7 +493,12 @@ export function buildEditableMechBVInput(mech: IEditableMech): UnitData {
     ) {
       const slot = item.slots?.[i];
       if (slot === undefined) slots.push(name);
-      else slots[slot] = name;
+      else {
+        const first = seenAt(liveCells, item.location, slot)
+          ? slots[slot]
+          : null;
+        slots[slot] = first ? joinPairedSlotTexts(first, name) : name;
+      }
     }
     for (const part of liveSlotParts(item).slice(1)) {
       const cells = (criticalSlots[critLocation(part.location)] ??= []);

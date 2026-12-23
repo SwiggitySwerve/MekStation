@@ -25,10 +25,6 @@ import {
   toAIWeapon,
 } from '@/simulation/runner/UnitHydration';
 import { WEAPON_CATALOG_FILES } from '@/utils/construction/equipmentBVCatalogData';
-import {
-  damageForProjectiles,
-  lookupClusterHits,
-} from '@/utils/gameplay/clusterWeapons';
 
 import {
   clusterHitStats,
@@ -45,6 +41,8 @@ const LAUNCHERS: readonly (readonly [string, number, number, boolean])[] = [
   ...[10, 20, 30, 40].map((n) => [`mrm-${n}`, n, n, false] as const),
   ...[3, 6, 9, 12].map((n) => [`atm-${n}`, n, 2 * n, false] as const),
   ...[3, 5, 7, 9].map((n) => [`mml-${n}`, n, 2 * n, false] as const),
+  ...[10, 15, 20].map((n) => [`rl${n}`, n, n, false] as const),
+  ...[20, 30, 40].map((n) => [`hag${n}`, n, n, false] as const),
   ...[2, 4, 6].map((n) => [`streak-srm-${n}`, n, 2 * n, true] as const),
   ...[2, 4, 6].map((n) => [`clan-streak-srm-${n}`, n, 2 * n, true] as const),
 ];
@@ -62,33 +60,13 @@ function hydrateProtoLrm(rack: number): IWeapon {
   return toAIWeapon(stats, 0);
 }
 
-/**
- * The runner adds MRM's -1 cluster column modifier to every roll
- * (`missileClusterModifier`), a situational-modifier concern the previews do
- * not model. MRM rows therefore use the pinned table without the modifier here,
- * and the gap against the runner is pinned in its own test below. Racks 30
- * and 40 have their own rows. ATM's built-in +2 cluster modifier
- * (`ATMHandler.java:236-250`) remains open.
- */
-function isMrm(weapon: IWeapon): boolean {
-  return /mrm/i.test(weapon.id);
-}
-
 /** Damage and landed missiles a real shot yields per 2d6 roll, via the firing side. */
-function firedByRoll(weapon: IWeapon): { damage: number; hits: number }[] {
+function firedByRoll(
+  weapon: IWeapon,
+  attackRange?: number,
+): { damage: number; hits: number }[] {
   const out: { damage: number; hits: number }[] = [];
-  const rack = Number(
-    /(\d+)(?!.*\d)/.exec(weapon.id.replace(/-\d+$/, ''))?.[1],
-  );
   for (let roll = 2; roll <= 12; roll++) {
-    if (isMrm(weapon)) {
-      const hits = lookupClusterHits(roll, rack);
-      out.push({
-        damage: damageForProjectiles(weapon.damage, rack, hits),
-        hits,
-      });
-      continue;
-    }
     const first = Math.min(6, roll - 1);
     const dice = [first, roll - first];
     let n = 0;
@@ -97,6 +75,7 @@ function firedByRoll(weapon: IWeapon): { damage: number; hits: number }[] {
       shotWeapon: weapon,
       selectedMode: undefined,
       d6Roller: () => dice[n++],
+      clusterContext: { attackRange },
     });
     out.push({
       damage: result.weapon.damage,
@@ -106,10 +85,14 @@ function firedByRoll(weapon: IWeapon): { damage: number; hits: number }[] {
   return out;
 }
 
-function firedStats(weapon: IWeapon, p: number): { mean: number; sd: number } {
+function firedStats(
+  weapon: IWeapon,
+  p: number,
+  attackRange?: number,
+): { mean: number; sd: number } {
   let mean = 0;
   let second = 0;
-  firedByRoll(weapon).forEach(({ damage }, index) => {
+  firedByRoll(weapon, attackRange).forEach(({ damage }, index) => {
     const w = (6 - Math.abs(index + 2 - 7)) / 36;
     mean += w * damage;
     second += w * damage * damage;
@@ -189,30 +172,18 @@ describe('expectedDamage / damageVariance on hydrated missile launchers', () => 
     },
   );
 
-  it('MRM previews omit the -1 column modifier the runner applies (known gap)', () => {
-    const stats = lookup('mrm-10');
-    if (!stats) throw new Error('mrm-10 missing');
-    const mrm10 = toAIWeapon(stats, 0);
-    let mean = 0;
-    for (let roll = 2; roll <= 12; roll++) {
-      const first = Math.min(6, roll - 1);
-      const dice = [first, roll - first];
-      let n = 0;
-      const fired = resolveSpecialProjectileHit({
-        baseWeapon: mrm10,
-        shotWeapon: mrm10,
-        selectedMode: undefined,
-        d6Roller: () => dice[n++],
-      });
-      mean += ((6 - Math.abs(roll - 7)) / 36) * fired.weapon.damage;
-    }
-    // Runner: 5.6667 damage per landed attack; preview: 6.3056 (pinned table).
-    expect(0.5 * mean).toBeCloseTo(2.8333333333333335, 10);
-    expect(expectedDamage(mrm10, 0.5, OPTS)).toBeCloseTo(
-      3.1527777777777777,
-      10,
-    );
-  });
+  it.each([5, 12, 20])(
+    'a Hyper-Assault Gauss rifle at %i hexes previews its range modifier',
+    (range) => {
+      const stats = lookup('hag20');
+      if (!stats) throw new Error('hag20 missing');
+      const hag = toAIWeapon(stats, 0);
+      const fired = firedStats(hag, 0.5, range);
+      const options = { ...OPTS, range };
+      expect(expectedDamage(hag, 0.5, options)).toBeCloseTo(fired.mean, 10);
+      expect(damageVariance(hag, 0.5, options)).toBeCloseTo(fired.sd, 10);
+    },
+  );
 
   it('LRM 16 at p = 0.5 previews 5.2083, not 83.33 (ProtoMek probe case)', () => {
     const lrm16 = hydrateProtoLrm(16);

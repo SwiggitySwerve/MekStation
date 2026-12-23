@@ -74,6 +74,8 @@ export function resolveWeaponHit(options: {
   weaponId: string;
   weapon: IWeapon;
   ammoWeaponType?: string;
+  /** The shot already drew its round for an earlier group of projectiles. */
+  ammoSpent?: boolean;
   projectileCount?: number;
   attackRoll: number;
   toHitNumber: number;
@@ -171,6 +173,7 @@ export function resolveWeaponHit(options: {
     weaponId,
     weapon,
     ammoWeaponType,
+    ammoSpent: options.ammoSpent,
     projectileCount,
     attackRoll,
     toHitNumber,
@@ -345,6 +348,7 @@ export function resolveWeaponHit(options: {
     attackerId: unitId,
     weapon,
     ammoWeaponType,
+    ammoSpent: options.ammoSpent,
   });
 
   // Walk the ordered `locationDamages` chain and emit `DamageApplied` →

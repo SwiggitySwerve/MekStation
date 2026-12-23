@@ -5,6 +5,7 @@ import {
   MechConfiguration,
   getLocationsForConfig,
 } from '@/types/construction/MechConfigurationSystem';
+import { EquipmentCategory } from '@/types/equipment';
 import { isValidLocationForEquipment } from '@/types/equipment/EquipmentPlacement';
 import { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 import {
@@ -14,6 +15,8 @@ import {
 
 import type { ArmActuatorConfig } from './topology';
 
+import { isSuperHeavy } from '../constructionRules/tonnage';
+import { canShareSuperheavySlot } from '../superheavyAmmoPairs';
 import { getSlotParts } from './parts';
 import { getFixedSlotIndices } from './queries';
 export { getSlotParts } from './parts';
@@ -57,6 +60,27 @@ export interface ISlotPlacementSummary {
   readonly unplacedItems: number;
 }
 
+/** Slots the equipment needs, a shared superheavy ammunition slot once. */
+export function countEquipmentSlots(
+  equipment: readonly IMountedEquipmentInstance[],
+): number {
+  const placed = new Set<string>();
+  let total = 0;
+  for (const item of equipment) {
+    if (item.category !== EquipmentCategory.AMMUNITION) {
+      total += item.criticalSlots;
+      continue;
+    }
+    const cells = getSlotParts(item).flatMap((part) =>
+      part.slots.map((slot) => `${part.location}:${slot}`),
+    );
+    const shared = cells.filter((cell) => placed.has(cell)).length;
+    cells.forEach((cell) => placed.add(cell));
+    total += item.criticalSlots - shared;
+  }
+  return total;
+}
+
 export function getSlotPlacementSummary(
   equipment: readonly IMountedEquipmentInstance[],
 ): ISlotPlacementSummary {
@@ -81,10 +105,13 @@ export function getEquipmentSlotIssues(
   gyroType: GyroType,
   armActuators?: ArmActuatorConfig,
   cockpitType?: string,
+  tonnage?: number,
 ): ICriticalSlotIssue[] {
   const issues: ICriticalSlotIssue[] = [];
   const locations = getLocationsForConfig(configuration);
   const occupants = new Map<string, IMountedEquipmentInstance>();
+  const paired = new Set<string>();
+  const superheavy = tonnage !== undefined && isSuperHeavy(tonnage);
   const add = (item: IMountedEquipmentInstance, message: string): void => {
     if (
       !issues.some(
@@ -143,7 +170,14 @@ export function getEquipmentSlotIssues(
           );
         const key = `${partLocation}:${index}`;
         const other = occupants.get(key);
-        if (other && other.instanceId !== item.instanceId) {
+        if (
+          other &&
+          superheavy &&
+          !paired.has(key) &&
+          canShareSuperheavySlot(other, item)
+        )
+          paired.add(key);
+        else if (other && other.instanceId !== item.instanceId) {
           const message = `${item.name} and ${other.name} overlap in ${partLocation}, slot ${index + 1}.`;
           add(item, message);
           add(other, message);

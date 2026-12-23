@@ -1,0 +1,137 @@
+/**
+ * What a cluster weapon of a catalog unit does in a player's battle: it rolls
+ * the cluster table and each group of projectiles strikes its own location
+ * (WeaponHandler.java:1126-1236, MegaMek 48fcb2f64).
+ */
+import type { IAttackResolvedPayload, IGameEvent } from '@/types/gameplay';
+
+import { GameEventType } from '@/types/gameplay';
+
+import { adaptUnitFromData } from '../adapters/CompendiumAdapter';
+import {
+  catalogBattle,
+  catalogUnitFiles,
+  readCatalogUnit,
+} from './catalogBattle';
+
+const HIT = [6, 5];
+const SEVEN = [3, 4];
+
+function find(name: string, family = 'battlemechs'): string {
+  const file = catalogUnitFiles(family).find((path) =>
+    path.endsWith(`/${name}`),
+  );
+  if (!file) throw new Error(`No unit file ${name}`);
+  return file;
+}
+
+/** Fire the first mount of a weapon; `dice` follow the attack roll. */
+function shoot(
+  unit: string,
+  weaponName: string,
+  distance: number,
+  dice: readonly number[],
+  target?: string,
+) {
+  const battle = catalogBattle(find(unit), distance, target);
+  const weapon = battle.attacker.weapons.find((w) => w.name === weaponName);
+  if (!weapon) throw new Error(`No ${weaponName} on ${unit}`);
+  const { events } = battle.fire([weapon.id], [...HIT, ...dice]);
+  const of = (type: GameEventType): readonly IGameEvent[] =>
+    events.filter((event) => event.type === type);
+  const shots = of(GameEventType.AttackResolved);
+  expect(shots).toHaveLength(1);
+  return {
+    weapon,
+    shot: shots[0].payload as IAttackResolvedPayload,
+    applied: of(GameEventType.DamageApplied).map(
+      (event) => event.payload as { location: string; damage: number },
+    ),
+    spent: of(GameEventType.AmmoConsumed).length,
+  };
+}
+
+describe('cluster weapons of a catalog unit in battle', () => {
+  it('lands a Rocket Launcher 10 in groups of five rockets', () => {
+    // Cluster roll 7 on the 10 column: six rockets.
+    const { shot, applied, spent } = shoot(
+      'Anubis ABS-3R',
+      'Rocket Launcher 10',
+      3,
+      [...SEVEN, 3, 3, 4, 4],
+    );
+    expect(shot).toMatchObject({ hit: true, damage: 6, heat: 3 });
+    expect(shot.hitGroups).toEqual([
+      { location: 'right_torso', damage: 5 },
+      { location: 'left_torso', damage: 1 },
+    ]);
+    expect(applied).toMatchObject([
+      { location: 'right_torso', damage: 5 },
+      { location: 'left_torso', damage: 1 },
+    ]);
+    expect(spent).toBe(1);
+  });
+
+  it('lands a Thunderbolt 10 in one block without a cluster roll', () => {
+    const { shot, applied } = shoot('Phoenix PX-1KT', 'Thunderbolt 10', 6, [
+      ...[4, 4],
+    ]);
+    expect(shot).toMatchObject({ location: 'left_torso', damage: 10 });
+    expect(shot.hitGroups).toBeUndefined();
+    expect(applied).toMatchObject([{ location: 'left_torso', damage: 10 }]);
+  });
+
+  // On the 20 column a 9 lands 16 slugs, a 7 lands 12 and a 2 lands 6: a roll
+  // of 7 counts as 9 at short range, and one of 4 as 2 beyond medium range.
+  it.each([
+    [6, SEVEN, [5, 5, 5, 1]],
+    [12, SEVEN, [5, 5, 2]],
+    [18, [1, 3], [5, 1]],
+  ])(
+    'shifts a Hyper-Assault Gauss rifle by its range at %i hexes',
+    (distance, cluster, groups) => {
+      const { shot, applied } = shoot('Balius A', 'HAG/20', distance, cluster);
+      expect(applied.map((hit) => hit.damage)).toEqual(groups);
+      expect(shot.damage).toBe(groups.reduce((sum, n) => sum + n, 0));
+    },
+  );
+
+  it('splits an ATM 6 by six points of damage', () => {
+    // Roll 7, two better for its own guidance: five missiles of two points.
+    const { applied } = shoot('Cougar E', 'ATM 6', 6, SEVEN);
+    expect(applied.map((hit) => hit.damage)).toEqual([6, 4]);
+  });
+
+  it('spreads the groups over a vehicle as well', () => {
+    const { shot, applied } = shoot(
+      'Anubis ABS-3R',
+      'Rocket Launcher 10',
+      3,
+      SEVEN,
+      find('Scorpion Light Tank', 'vehicles'),
+    );
+    expect(applied.map((hit) => hit.damage)).toEqual([5, 1]);
+    expect(shot.hitGroups?.map((group) => group.damage)).toEqual([5, 1]);
+  });
+});
+
+/** MegaMek gives these no damage of their own; each has another effect. */
+const WITHOUT_DAMAGE =
+  /narc|anti-missile|\bams\b|tag|plasma cannon|tsemp|grenade launcher|c3 remote|centurion/i;
+/** Damage a unit file or catalog record cannot tell yet (catalog changes). */
+const RECORD_IS_WRONG = /^(?:Fluid Gun|Nail\/Rivet Gun)$/;
+
+it('gives every weapon of a catalog BattleMech the damage it does', () => {
+  const zero = new Set<string>();
+  for (const file of catalogUnitFiles('battlemechs')) {
+    for (const weapon of adaptUnitFromData(readCatalogUnit(file))?.weapons ??
+      []) {
+      if (weapon.damage > 0) continue;
+      zero.add(weapon.name);
+    }
+  }
+  const unexplained = [...zero].filter(
+    (name) => !WITHOUT_DAMAGE.test(name) && !RECORD_IS_WRONG.test(name),
+  );
+  expect(unexplained).toEqual([]);
+});

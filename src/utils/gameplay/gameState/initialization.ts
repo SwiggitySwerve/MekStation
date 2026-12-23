@@ -42,6 +42,7 @@ export function createInitialUnitState(
         maxRounds: bin.maxRounds,
         damagePerRound: bin.damagePerRound,
         isExplosive: bin.isExplosive,
+        ...(bin.weaponId !== undefined ? { weaponId: bin.weaponId } : {}),
       };
     }
   }

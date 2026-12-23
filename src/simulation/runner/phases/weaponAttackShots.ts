@@ -10,6 +10,7 @@ import {
   RangeBracket,
 } from '@/types/gameplay';
 import { findAvailableAmmoBin } from '@/utils/gameplay/ammoTracking';
+import { mergeHitGroupEvents } from '@/utils/gameplay/hitGroups';
 import { missileShotContext } from '@/utils/gameplay/missileGuidance';
 import { hasSPA } from '@/utils/gameplay/spaModifiers';
 
@@ -214,6 +215,7 @@ export function runWeaponAttackShots(options: {
     ammoBinId: findAvailableAmmoBin(
       attackerBefore.ammoState ?? {},
       ammoWeaponType,
+      baseWeapon.id,
     )?.binId,
     isIndirectFire:
       indirectFireResolution?.permitted === true &&
@@ -248,19 +250,35 @@ export function runWeaponAttackShots(options: {
     defenderManifest: targetManifest,
   });
 
-  const hits = rateOfFireHits({
-    weapon: baseWeapon,
-    shotsFired,
-    d6Roller,
-    clusterContext,
-  });
-  let landed = 0;
-  // Each hit rolls its own location. Later hits stop once the target is gone.
-  while (
-    landed < hits &&
-    !isInactiveWeaponPhaseUnit(currentState.units[unitId]) &&
-    !isUnavailableWeaponAttackTarget(currentState.units[targetId])
-  ) {
+  // A burst puts each hit on its own location and spends a round for each. A
+  // cluster shot spends one round and splits into groups. No weapon does both.
+  const isBurst = shotsFired > 1;
+  const { damageGroups = [resolvedShot.weapon.damage] } = resolvedShot;
+  const hitDamages = isBurst
+    ? Array.from(
+        {
+          length: rateOfFireHits({
+            weapon: baseWeapon,
+            shotsFired,
+            d6Roller,
+            clusterContext,
+          }),
+        },
+        () => resolvedShot.weapon.damage,
+      )
+    : damageGroups;
+  const firstEvent = events.length;
+  let resolvedHits = 0;
+  // Later hits stop once the target is gone.
+  for (const damage of hitDamages) {
+    const isFirstHit = resolvedHits === 0;
+    if (
+      !isFirstHit &&
+      (isInactiveWeaponPhaseUnit(currentState.units[unitId]) ||
+        isUnavailableWeaponAttackTarget(currentState.units[targetId]))
+    ) {
+      break;
+    }
     currentState = resolveWeaponHit({
       currentState,
       events,
@@ -268,13 +286,15 @@ export function runWeaponAttackShots(options: {
       unitId,
       targetId,
       weaponId,
-      // The first hit reports the heat of the whole burst.
+      // The first hit reports the heat of the whole attack.
       weapon: {
         ...resolvedShot.weapon,
-        heat: landed === 0 ? shotWeapon.heat * shotsFired : 0,
+        damage,
+        heat: isFirstHit ? shotWeapon.heat * shotsFired : 0,
       },
       ammoWeaponType,
-      projectileCount: shotsFired > 1 ? 1 : resolvedShot.projectileCount,
+      ammoSpent: !isBurst && !isFirstHit,
+      projectileCount: isBurst ? 1 : resolvedShot.projectileCount,
       attackRoll,
       toHitNumber: declaredAttack.toHitNumber,
       firingArc,
@@ -288,11 +308,16 @@ export function runWeaponAttackShots(options: {
       manifestsByUnit,
       weaponsByUnit,
     });
-    landed += 1;
+    resolvedHits += 1;
+  }
+  if (!isBurst && resolvedHits > 1) {
+    const shotEvents = mergeHitGroupEvents(events.splice(firstEvent));
+    for (const { gameId: id, ...event } of shotEvents)
+      events.push(createGameEvent({ gameId: id, ...event }));
   }
 
-  // `resolveWeaponHit` spent one round per hit; spend the shots that missed.
-  return consumeWeaponRounds(shotsFired - landed, {
+  // Every hit of a burst spent its round; spend the shots that missed.
+  return consumeWeaponRounds(isBurst ? shotsFired - resolvedHits : 0, {
     currentState,
     events,
     gameId,

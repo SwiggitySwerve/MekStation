@@ -176,14 +176,14 @@ function buildCatalogFiringModes(
           damage,
           heat: catalogWeapon.heat,
           shotsPerTurn: 1,
-          ammoWeaponType: `srm-${rackSize}`,
+          ammoWeaponType: `mml-${rackSize}-srm`,
         },
         {
           id: 'lrm',
           damage: rackSize,
           heat: catalogWeapon.heat,
           shotsPerTurn: 1,
-          ammoWeaponType: `lrm-${rackSize}`,
+          ammoWeaponType: `mml-${rackSize}-lrm`,
         },
       ],
     };

@@ -111,9 +111,12 @@ export function consumeWeaponAmmo(options: {
   attackerId: string;
   weapon: IWeapon;
   ammoWeaponType?: string;
+  /** Set for the later groups of a cluster hit: the shot drew its round. */
+  ammoSpent?: boolean;
 }): IGameState {
   const { ammoWeaponType, events, gameId, attackerId, weapon } = options;
   let { currentState } = options;
+  if (options.ammoSpent) return currentState;
 
   const attackerForAmmo = currentState.units[attackerId];
   const ammoStateBefore = attackerForAmmo.ammoState;
@@ -126,7 +129,13 @@ export function consumeWeaponAmmo(options: {
   ) {
     const baseWeaponType =
       personal?.family ?? ammoWeaponType ?? weaponTypeFromMountId(weapon.id);
-    const ammoResult = consumeAmmo(ammoStateBefore, attackerId, baseWeaponType);
+    const ammoResult = consumeAmmo(
+      ammoStateBefore,
+      attackerId,
+      baseWeaponType,
+      1,
+      weapon.id,
+    );
     if (ammoResult) {
       currentState = {
         ...currentState,

@@ -98,6 +98,10 @@ const selectedAMSWeaponMountDataSchema = z
   })
   .strict();
 
+const hitGroupsSchema = z.array(
+  z.object({ location: z.string().optional(), damage: finiteNumber }).strict(),
+);
+
 /** Public `IAttackResolvedPayload` mirror. */
 const attackResolvedPublicSchema = z
   .object({
@@ -117,6 +121,7 @@ const attackResolvedPublicSchema = z
       .optional(),
     visualSubtype: z.string().optional(),
     projectileCount: finiteNumber.optional(),
+    hitGroups: hitGroupsSchema.optional(),
     rolls: z.array(finiteNumber).optional(),
     edgeReroll: z.boolean().optional(),
     edgeSuperseded: z.boolean().optional(),
@@ -140,6 +145,7 @@ const attackResolvedRedactedSchema = z
     hit: z.boolean(),
     location: z.string().optional(),
     damage: finiteNumber.optional(),
+    hitGroups: hitGroupsSchema.optional(),
     rolls: z.array(finiteNumber).optional(),
   })
   .strict();
