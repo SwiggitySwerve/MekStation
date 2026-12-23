@@ -24,9 +24,10 @@ const e2eTimeoutMinutes: number = JSON.parse(
 const GATE_JOB = 'e2e';
 const CHANGE_GATE_IF =
   "steps.changes.outputs.code == 'true' || steps.changes.outputs.e2e == 'true'";
-// Drafts hold the shards until the PR is ready (Lint and Test accepts it).
+// Drafts hold the shards until the PR is ready (Lint and Test accepts it), and
+// TESTS_ON in ci-changes.mjs turns every test job on or off (#3753).
 const DRAFT_HOLD_IF =
-  "github.event_name != 'pull_request' || !github.event.pull_request.draft";
+  "needs.detect-changes.outputs.ready == 'true' && needs.detect-changes.outputs.tests == 'true'";
 const GATE_COMMAND =
   'run: node scripts/playwright/run-ci-e2e.mjs test ' +
   'e2e/active-session-recovery.spec.ts ' +

@@ -53,7 +53,7 @@ const MEKSTATION_SOURCE_REF_ANCHOR_REMAP: Readonly<Record<string, string>> = {
   'packages/engine/src/simulation/runner/__tests__/criticalHitEvents.test.ts#L2818-L2907':
     'packages/engine/src/simulation/runner/__tests__/criticalHitEvents.14.fragment.ts#L94-L160',
   'packages/engine/src/simulation/runner/__tests__/criticalHitEvents.test.ts#L2851-L2934':
-    'packages/engine/src/simulation/runner/__tests__/criticalHitEvents.14.fragment.ts#L177-L227',
+    'packages/engine/src/simulation/runner/__tests__/criticalHitEvents.14.fragment.ts#L159-L223',
   'packages/engine/src/simulation/runner/__tests__/criticalHitEvents.test.ts#L2897-L2948':
     'packages/engine/src/simulation/runner/__tests__/criticalHitEvents.15.fragment.ts#L174-L224',
   'packages/engine/src/simulation/runner/__tests__/criticalHitEvents.test.ts#L316-L365':
@@ -179,19 +179,19 @@ const MEKSTATION_SOURCE_REF_ANCHOR_REMAP: Readonly<Record<string, string>> = {
   'packages/engine/src/simulation/runner/UnitHydration.ts#L1832-L1879':
     'packages/engine/src/simulation/runner/UnitHydrationCriticalSlotClassification.ts#L192-L215',
   'packages/engine/src/simulation/runner/UnitHydration.ts#L1843-L2049':
-    'packages/engine/src/simulation/runner/UnitHydrationCriticalSlotSupport.ts#L286-L315',
+    'packages/engine/src/simulation/runner/UnitHydrationCriticalSlotSupport.ts#L78-L153',
   'packages/engine/src/simulation/runner/UnitHydration.ts#L1878-L1912':
     'packages/engine/src/simulation/runner/UnitHydrationAmmo.ts#L115-L143',
   'packages/engine/src/simulation/runner/UnitHydration.ts#L209-L238':
-    'src/simulation/runner/UnitHydrationState.ts#L54-L72',
+    'packages/engine/src/simulation/runner/UnitHydrationMovement.ts#L51-L83',
   'packages/engine/src/simulation/runner/UnitHydration.ts#L2132-L2148':
-    'src/simulation/runner/UnitHydrationState.ts#L54-L72',
+    'packages/engine/src/simulation/runner/SimulationRunner.nativeUnits.ts#L56-L97',
   'packages/engine/src/simulation/runner/UnitHydration.ts#L2246-L2302':
     'packages/engine/src/simulation/runner/UnitHydrationCatalogLookup.ts#L214-L236',
   'packages/engine/src/simulation/runner/UnitHydration.ts#L2497-L2498':
     'packages/engine/src/simulation/runner/UnitHydrationAmmo.ts#L61-L69',
   'packages/engine/src/simulation/runner/UnitHydration.ts#L296-L316':
-    'src/simulation/runner/UnitHydrationState.ts#L52-L79',
+    'packages/engine/src/simulation/runner/UnitHydrationMovement.ts#L181-L187',
   'packages/engine/src/simulation/runner/UnitHydration.ts#L402-L430':
     'packages/engine/src/simulation/runner/UnitHydrationWeapons.ts#L26-L43',
   'packages/engine/src/simulation/runner/UnitHydration.ts#L458-L480':

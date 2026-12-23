@@ -105,7 +105,7 @@ test('the parity scoreboard runs for every file its census imports', () => {
   assert.throws(
     () =>
       assertCovers(
-        paths.filter((path) => path !== 'src/services/**'),
+        paths.filter((path) => path !== 'packages/*/src/services/**'),
         files,
       ),
     /files missed/,

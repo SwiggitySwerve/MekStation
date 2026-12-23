@@ -644,7 +644,7 @@ describe('committed capital data', () => {
     'behemoth-c-arcship',
   ])('keeps the contract fixture of %s schema-valid', (name) => {
     const fixture = read(
-      `src/types/contracts/__tests__/fixtures/dropship-${name}.json`,
+      `packages/engine/src/types/contracts/__tests__/fixtures/dropship-${name}.json`,
     );
     expect(validate('unit', fixture)).toStrictEqual([]);
   });

@@ -145,7 +145,7 @@ function assertJestStepsModeled(
     for (const expected of envs) assert.deepEqual(modeled, expected, key);
     steps[stepName] = step.run;
   }
-  assert.match(steps['Run unit test shard'], /--project unit\b/);
+  assert.match(steps['Run package tests'], /--project unit\b/);
   assert.match(
     steps['Run unit tests with coverage thresholds'],
     /--selectProjects unit\b/,
@@ -323,7 +323,7 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
       // Allowed: only perf-sensitive test files load this helper.
       'packages/engine/src/simulation/__tests__/integration.test.ts':
         "import './integration.chunk.test-helpers';\n",
-      'src/simulation/__tests__/integration.chunk.test-helpers.ts': `it('slow', () => {\n${timed('expect(elapsed).toBeLessThan(10);')}});\n`,
+      'packages/engine/src/simulation/__tests__/integration.chunk.test-helpers.ts': `it('slow', () => {\n${timed('expect(elapsed).toBeLessThan(10);')}});\n`,
       // Not a measurement: timestamp bracketing and earlier timestamps.
       'src/sim/__tests__/stamps.test.ts':
         "it('s', () => {\nconst before = Date.now();\nconst sent = Date.now() - 50;\nconst after = Date.now();\nexpect(stamp()).toBeLessThanOrEqual(after);\nexpect(sent).toBeLessThan(before);\n});\n",
@@ -490,8 +490,8 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
       'src/sim/__tests__/loaded.test-helpers.ts': orPerfIt + gatedBudget,
     });
     assert.deepEqual(hits, [
-      'scripts/__tests__/unit-bv-provenance.test.ts:7',
       'packages/engine/src/services/units/__tests__/realCatalog.battlemechs.1.test.ts:5',
+      'scripts/__tests__/unit-bv-provenance.test.ts:7',
       'src/sim/__tests__/orphan.test-helpers.ts:7',
       'src/ui/__tests__/perf.a11y.test.tsx:7',
     ]);

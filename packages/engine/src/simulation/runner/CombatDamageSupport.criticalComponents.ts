@@ -106,7 +106,7 @@ export const CRITICAL_COMPONENT_COMBAT_SUPPORT = {
   ),
   ammo: integrated(
     'ammo',
-    'hydrateCriticalSlotManifestFromFullUnit maps catalog ammo slots to ammoBinId, createHydratedUnitState seeds ammoState from catalog ammo critical slots, and weaponAttackAmmoExplosions targets crit-induced cookoffs at the resolved bin',
+    'hydrateCriticalSlotManifestFromFullUnit maps catalog ammo slots to ammoBinId, createInitialUnitState seeds ammoState from catalog ammo critical slots, and weaponAttackAmmoExplosions targets crit-induced cookoffs at the resolved bin',
     [
       ...MEGAMEK_MTF_EQUIPMENT_CRITICAL_SOURCE_REFS,
       ...MEGAMEK_AMMO_CRITICAL_EFFECT_SOURCE_REFS,

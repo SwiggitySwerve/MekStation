@@ -147,7 +147,7 @@ export const MEKSTATION_ARTEMIS_FCS_EQUIPMENT_CRITICAL_EFFECT_SOURCE_REFS = [
   ),
   explosiveEquipmentMekStationRef(
     'MekStation replay records destroyed Artemis FCS kind, location, and explicit linked launcher id when CriticalHitResolved carries it.',
-    'packages/engine/src/utils/gameplay/gameState/criticalHitEquipmentState.ts#L94-L131',
+    'packages/engine/src/utils/gameplay/gameState/criticalHitEquipmentState.ts#L47-L85',
   ),
   explosiveEquipmentMekStationRef(
     'MekStation runner snapshots remove Artemis IV, prototype Artemis IV, or Artemis V guidance from explicitly linked or same-location launchers after represented FCS critical destruction.',
