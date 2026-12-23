@@ -213,6 +213,11 @@ export interface IAppliedCombatOutcome extends ICombatOutcome {
    * existed unless the legacy migration resolved them.
    */
   readonly unitManifest?: BattleUnitManifest;
+  /**
+   * Set by a battle runner that stores the event log nowhere else
+   * (fast-forward). Applying any other outcome drops `report.log`.
+   */
+  readonly onlyLogCopy?: true;
 }
 
 /**

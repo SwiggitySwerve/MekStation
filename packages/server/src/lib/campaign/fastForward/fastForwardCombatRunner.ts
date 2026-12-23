@@ -53,6 +53,7 @@ import type { IExpectedBranchHead } from '@/lib/events/journal/EventHistoryExpec
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
+import type { IAppliedCombatOutcome } from '@/types/combat/CombatOutcome';
 import type { IEncounter } from '@/types/encounter';
 import type { IForce } from '@/types/force';
 import type { IGameSession } from '@/types/gameplay';
@@ -572,7 +573,12 @@ export async function runFastForwardBattle(
     );
   }
 
-  const delivered = publishCombatOutcome({ matchId: outcome.matchId, outcome });
+  // No page saves this battle's match log, so the campaign holds the only copy.
+  const published: IAppliedCombatOutcome = { ...outcome, onlyLogCopy: true };
+  const delivered = publishCombatOutcome({
+    matchId: outcome.matchId,
+    outcome: published,
+  });
   if (!delivered) {
     throw new Error(
       `fastForwardCombatRunner: publishCombatOutcome for match ${outcome.matchId} reached no subscriber — the campaign store's bus subscription must be live before any battle (design D5 rule 1)`,
