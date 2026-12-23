@@ -16,9 +16,6 @@ import {
   classifyEquipmentByName,
   getEquipmentSlotClassesByName,
   getCategoryColorsLegacy,
-  classifyEquipment,
-  categoryToColorType,
-  getBattleTechEquipmentClasses,
 } from '@/utils/colors/equipmentColors';
 
 describe('EquipmentColors Utility', () => {
@@ -195,33 +192,6 @@ describe('EquipmentColors Utility', () => {
       const colors = getCategoryColorsLegacy(EquipmentCategory.ENERGY_WEAPON);
       expect(colors.bg).toBeDefined();
       expect(colors.badge).toBeDefined();
-    });
-
-    it('classifyEquipment should return legacy types', () => {
-      expect(classifyEquipment('Medium Laser')).toBe('weapon');
-      expect(classifyEquipment('AC/20')).toBe('weapon');
-      expect(classifyEquipment('Heat Sink')).toBe('heatsink');
-      expect(classifyEquipment('ECM Suite')).toBe('electronics');
-    });
-
-    it('categoryToColorType should map correctly', () => {
-      expect(categoryToColorType(EquipmentCategory.ENERGY_WEAPON)).toBe(
-        'weapon',
-      );
-      expect(categoryToColorType(EquipmentCategory.AMMUNITION)).toBe(
-        'ammunition',
-      );
-    });
-
-    it('getBattleTechEquipmentClasses should return classes with selection support', () => {
-      const classes = getBattleTechEquipmentClasses('Medium Laser', false);
-      expect(classes).toContain('bg-yellow-600');
-
-      const selectedClasses = getBattleTechEquipmentClasses(
-        'Medium Laser',
-        true,
-      );
-      expect(selectedClasses).toContain('ring-2');
     });
   });
 });

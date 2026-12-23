@@ -278,9 +278,6 @@ describe('Phase 4 capstone — multiplayer end-to-end', () => {
 
     // -- Stage 2: Run a few engine intents -----------------------------------
     // AdvancePhase ticks the engine forward with both sides surviving.
-    // We assert at minimum the host's intent dispatcher accepted the
-    // intent and broadcast events (or an Error envelope without
-    // crashing).
     await host.handleIntent(
       envelope('match-capstone-1', HOST_PID, { kind: 'AdvancePhase' }),
     );

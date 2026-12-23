@@ -301,7 +301,7 @@
   "src/__tests__/pages/gameplay/games/replay.attackEffects.test.tsx": 1330,
   "src/__tests__/pages/gameplay/miniatureWorkshop.test.tsx": 9030,
   "src/__tests__/pages/gameplay/miniatureWorkshopStock.test.tsx": 8230,
-  "src/__tests__/pages/gameplay/pilots/[id].part05.test.tsx": 1280,
+  "src/__tests__/pages/gameplay/pilots/[id].test.tsx": 1820,
   "src/__tests__/pages/gameplay/quick.repeatGame.test.tsx": 3540,
   "src/__tests__/pages/multiplayer/lobby-roomcode.test.tsx": 5110,
   "src/__tests__/pages/settings.test.tsx": 5290,
