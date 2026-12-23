@@ -39,7 +39,7 @@ mass retain their own stricter input requirements.
 
 MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`, `BLKFile.java:1039-1059`
 and `BattleArmor.java:274-276`. See the
-[download checks](../../../../openspec/changes/complete-designer-journey/specs/unit-services/spec.md).
+[download checks](../../../../../../openspec/changes/complete-designer-journey/specs/unit-services/spec.md).
 
 ## Native weapon diagnostics
 

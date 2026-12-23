@@ -13,6 +13,11 @@
 import type { IBranchCreationSeam } from '@/lib/events/journal/EventHistoryBranchContract';
 import type { IMatchRecord } from '@/lib/multiplayer/server/InMemoryMatchStore.record';
 import type {
+  IMatchCommandBatch,
+  IMatchCommandReceipt,
+  MatchBatchAppendResult,
+} from '@/lib/multiplayer/server/matchCommandBatchTypes';
+import type {
   IMatchJournalAuthorityBaseline,
   IMatchJournalAuthorityStarted,
 } from '@/lib/multiplayer/server/matchJournalAuthority';
@@ -37,12 +42,6 @@ import { hasCommittedGameEnded } from '@/lib/multiplayer/server/matchTerminalEve
 import { normalizeRoomCode } from '@/lib/p2p/roomCodes';
 import { assertMatchCreateStatus } from '@/types/multiplayer/MatchStatus';
 import { logger } from '@/utils/logger';
-
-import type {
-  IMatchCommandBatch,
-  IMatchCommandReceipt,
-  MatchBatchAppendResult,
-} from './matchCommandBatch';
 
 import {
   firstNonContiguousSequence,

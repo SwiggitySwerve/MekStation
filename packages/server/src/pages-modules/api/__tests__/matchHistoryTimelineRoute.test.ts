@@ -12,7 +12,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import type { IAffectedArtifact } from '@/lib/events/journal/EventHistoryArtifactManifest';
+import type { IAffectedArtifact } from '@/lib/events/journal/EventHistoryArtifactTypes';
 import type { IViewerHistoryLineage } from '@/lib/multiplayer/server/history/ViewerHistoryLineage';
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IVaultIdentity } from '@/types/vault';

@@ -5,6 +5,7 @@
  */
 import type Database from 'better-sqlite3';
 
+import type { ICampaignCutoverMarker } from '@/lib/campaign/authority/campaignCutoverMarker';
 import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
 
 import { applyCampaignEvent } from '@/lib/campaign/sync/applyCampaignEvent';
@@ -29,10 +30,7 @@ import {
   computeCampaignStateDigest,
   type ICampaignJournalEnvelope,
 } from '../sync/JournalCampaignEventStore';
-import {
-  createJournalNativeMarker,
-  type ICampaignCutoverMarker,
-} from './campaignAuthorityMigration';
+import { createJournalNativeMarker } from './campaignAuthorityMigration';
 import { campaignStreamRef } from './campaignLaunchHead';
 import {
   getSoloSnapshotProofCache,

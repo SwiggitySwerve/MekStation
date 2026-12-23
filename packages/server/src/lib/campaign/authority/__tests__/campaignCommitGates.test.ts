@@ -28,6 +28,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import type { CampaignAuthorityMode } from '@/lib/campaign/authority/campaignAuthorityMode';
+import type { ICampaignCutoverMarker } from '@/lib/campaign/authority/campaignCutoverMarker';
 import type { ICampaignIntent } from '@/types/campaign/CampaignSync';
 import type { IContract } from '@/types/campaign/Mission';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
@@ -55,8 +56,6 @@ import { Money } from '@/types/campaign/Money';
 import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
 import { AtBMoraleLevel } from '@/types/campaign/scenario/scenarioTypes';
 import { logger } from '@/utils/logger';
-
-import type { ICampaignCutoverMarker } from '../campaignAuthorityMigration';
 
 import {
   CAMPAIGN_STREAM_TYPE,

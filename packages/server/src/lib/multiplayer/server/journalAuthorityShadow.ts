@@ -9,6 +9,7 @@ import type {
   IShadowAudienceDigestComparison,
   ShadowComparisonRecord,
 } from '@/lib/multiplayer/server/matchJournalAuthority';
+import type { IDecideCommandBatchDeps } from '@/lib/multiplayer/server/matchJournalAuthority';
 import type {
   IGameEvent,
   IGameState,
@@ -27,8 +28,6 @@ import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { sha256Sync } from '@/utils/events/hashUtils';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 import { logger } from '@/utils/logger';
-
-import type { IDecideCommandBatchDeps } from './ServerMatchHostDecision';
 
 import {
   decideCommandBatch,

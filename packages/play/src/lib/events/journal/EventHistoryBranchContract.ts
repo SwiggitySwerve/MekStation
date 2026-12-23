@@ -123,6 +123,13 @@ export interface IEventHistoryEffectiveHead {
   readonly installedAt: string;
 }
 
+/** The journal head the effective branch answers from. */
+export interface IEventHistoryEffectiveStreamHead {
+  readonly branchId: string;
+  readonly revision: number;
+  readonly digest: string;
+}
+
 /** One immutable supersession fact binding a generation step. */
 export interface IEventHistorySupersession {
   readonly streamType: string;

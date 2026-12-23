@@ -29,7 +29,7 @@ const SOLO_MODULES = [
 ];
 const INTERNALS = /^src\/(engine|simulation)\//;
 /** Its `playerAdapted` is the engine's IAdaptedUnit. */
-const PLAYER_VIEW = 'packages/play/src/lib/campaign/battle/soloPlayerView.ts';
+const PLAYER_VIEW = 'packages/server/src/lib/campaign/battle/soloPlayerView.ts';
 
 interface IImportEdge {
   readonly target: string;

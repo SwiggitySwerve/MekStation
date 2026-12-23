@@ -25,7 +25,7 @@ import type {
 import type {
   CoordinatedCorrectionSagaState,
   ICoordinatedCorrectionSagaKey,
-} from '@/lib/multiplayer/server/history/CoordinatedOutcomeCorrectionSaga';
+} from '@/lib/multiplayer/server/history/CoordinatedCorrectionSagaTypes';
 
 import { EXPECTED_HEAD_RESYNC_ACTION } from '@/lib/events/journal/EventHistoryExpectedHead';
 import {

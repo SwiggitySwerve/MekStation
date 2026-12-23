@@ -9,6 +9,8 @@
  * inventing its own idea of "same command".
  */
 
+import type { IMatchCommandBatch } from '@/lib/multiplayer/server/matchCommandBatchTypes';
+
 import {
   GameEventType,
   GamePhase,
@@ -18,7 +20,6 @@ import {
 import {
   firstNonContiguousSequence,
   matchCommandFingerprint,
-  type IMatchCommandBatch,
 } from '../matchCommandBatch';
 
 function event(sequence: number, overrides: Partial<IGameEvent> = {}) {

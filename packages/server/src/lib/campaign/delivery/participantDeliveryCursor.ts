@@ -34,13 +34,18 @@
 
 import type { Database } from 'better-sqlite3';
 
+import type {
+  ParticipantAckResult,
+  IParticipantDeliveryCursor,
+  IParticipantAckRequest,
+} from '@/lib/events/storeCapabilityPorts';
 import type { IAuthorizedViewer } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 
 import { CAMPAIGN_GRANT_PROJECTOR_VERSION } from '@/lib/campaign/delivery/campaignDeliveryTypes';
+import { PARTICIPANT_CURSOR_NOT_AUTHORIZED } from '@/lib/events/storeCapabilityPorts';
 import {
   AuthorizedViewerError,
   isAuthorizedViewer,
-  type IVerifiedPrincipal,
 } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 
 import type { IProjectCampaignStreamDeps } from './projectCampaignStreamForGrant';
@@ -50,39 +55,6 @@ import {
   isCampaignGrantActive,
   MembershipSourceUnavailableError,
 } from './CampaignGrantMembershipSource';
-
-/** One participant's durable place in a grant's delivery stream. */
-export interface IParticipantDeliveryCursor {
-  readonly campaignId: string;
-  readonly grantId: string;
-  readonly participantId: string;
-  readonly deliveryEpochId: string;
-  readonly ackedSequence: number;
-}
-
-/**
- * The one refusal an unauthorized caller ever sees. Deliberately carries
- * no detail: any variation here would answer questions the caller is not
- * entitled to ask.
- */
-export const PARTICIPANT_CURSOR_NOT_AUTHORIZED = 'not-authorized';
-
-export type ParticipantAckResult =
-  | { readonly kind: 'applied'; readonly cursor: IParticipantDeliveryCursor }
-  | { readonly kind: 'stale'; readonly cursor: IParticipantDeliveryCursor }
-  | { readonly kind: 'gap'; readonly highestAssigned: number }
-  | { readonly kind: 'foreign-epoch'; readonly currentEpochId: string }
-  | {
-      readonly kind: 'not-authorized';
-      readonly reason: typeof PARTICIPANT_CURSOR_NOT_AUTHORIZED;
-    };
-
-export interface IParticipantAckRequest {
-  readonly principal: IVerifiedPrincipal;
-  readonly grantId: string;
-  readonly deliveryEpochId: string;
-  readonly ackedSequence: number;
-}
 
 interface ICursorRow {
   readonly campaign_id: string;

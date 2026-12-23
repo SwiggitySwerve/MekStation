@@ -4,11 +4,11 @@
  */
 import { createHash } from 'node:crypto';
 
+import type { IMatchCommandReceipt } from '@/lib/multiplayer/server/matchCommandBatchTypes';
 import type { IIntent } from '@/types/multiplayer/Protocol';
 
 import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
 
-import type { IMatchCommandReceipt } from './matchCommandBatch';
 import type { IServerMatchHostIntentContext } from './ServerMatchHostIntent';
 
 import { withoutUndefinedProperties } from './MatchStreamJournalMirror';

@@ -72,11 +72,11 @@
  * @spec openspec/specs/multiplayer-server/spec.md
  */
 
+import type { IMatchCommandReceipt } from '@/lib/multiplayer/server/matchCommandBatchTypes';
 import type { IIntent } from '@/types/multiplayer/Protocol';
 
 import { GameSide } from '@/types/gameplay';
 
-import type { IMatchCommandReceipt } from '../matchCommandBatch';
 import type {
   IAdmittedViewer,
   IViewerHead,

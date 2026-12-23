@@ -1,6 +1,6 @@
 # Splitting MekStation into smaller projects, and cutting the CI
 
-Council decision, 2026-12-22. Status: **plan agreed by the owner on 2026-12-22, no split work started.**
+Council decision, 2026-12-22, agreed by the owner that day. Status on 2026-12-23: **steps 1, 4 and 7 are done, and the engine, play and server code is in `packages/`** (steps 8 and 9, moved in one pass). Still open: the imports in `exceptions.json`, unit test jobs per package (step 6) and a server that starts without Next. [`packages/README.md`](../../packages/README.md) describes the result. The text below is the plan as it was agreed.
 
 The work happens on another machine. This page, [`survey.mjs`](./survey.mjs) and the package map in [`scripts/qc/boundaries/`](../../scripts/qc/boundaries/) are everything it needs. All counts are for main at `90b9321ecf`. The council's own notes stayed on the owner's PC and are not needed.
 

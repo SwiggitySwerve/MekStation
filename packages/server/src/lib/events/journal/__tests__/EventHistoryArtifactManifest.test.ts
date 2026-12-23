@@ -3,13 +3,12 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { IAffectedArtifact } from '@/lib/events/journal/EventHistoryArtifactTypes';
+
 import { EVENT_HISTORY_GENESIS_DIGEST } from '@/lib/events/journal/EventHistoryBranchContract';
 import { SQLiteService } from '@/services/persistence/SQLiteService';
 
-import type {
-  EventHistoryArtifactManifestErrorCode,
-  IAffectedArtifact,
-} from '../EventHistoryArtifactManifest';
+import type { EventHistoryArtifactManifestErrorCode } from '../EventHistoryArtifactManifest';
 
 import {
   EventHistoryArtifactManifestError,

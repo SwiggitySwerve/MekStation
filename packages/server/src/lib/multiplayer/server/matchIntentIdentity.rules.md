@@ -1,6 +1,6 @@
 # Hosted combat orders and recovery
 
-@spec [Multiplayer server](../../../../openspec/specs/multiplayer-server/spec.md)
+@spec [Multiplayer server](../../../../../../openspec/specs/multiplayer-server/spec.md)
 
 [Admission](matchIntentIdentity.ts) decides whether a human combat request is new, already committed or refused. [The match host](ServerMatchHost.ts) serializes commands, joins and history changes. Lobby messages and generated opponent commands have separate handlers.
 
@@ -14,7 +14,7 @@
 4. For a new order the cursor must equal the last delivery issued to that viewer. Archived ids are stale even with a current head. The journal also reserves server commands and checks for another match's claim on the id. The SQLite transaction repeats the ownership check before writing.
 5. The host validates the new action against current game rules. An action producing no event is refused. A stale order gets a private `STALE_BRANCH` and a resync instruction. The next authorized replay supplies the new viewer head.
 
-[The client](../client.ts) keeps the original envelope until settlement. A change of generation discards prior history, receipts and pending orders. A delivery map rebuilt on the same known generation resets the projection and keeps pending work. After replay the client resends outstanding envelopes in order. A matching live event, private `IntentAck` or terminal refusal settles only its own order. An acknowledgement carries the match, timestamp and intent id. Receipt internals stay on the server.
+[The client](../../../../../play/src/lib/multiplayer/client.ts) keeps the original envelope until settlement. A change of generation discards prior history, receipts and pending orders. A delivery map rebuilt on the same known generation resets the projection and keeps pending work. After replay the client resends outstanding envelopes in order. A matching live event, private `IntentAck` or terminal refusal settles only its own order. An acknowledgement carries the match, timestamp and intent id. Receipt internals stay on the server.
 
 ## If persistence is interrupted
 

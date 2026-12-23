@@ -34,9 +34,6 @@
  * @spec openspec/changes/add-authoritative-history-branches/specs/gm-combat-interventions/spec.md
  */
 
-import type { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
-import type { SQLiteEventHistoryCorrectionLeaseStore } from '@/lib/events/journal/SQLiteEventHistoryCorrectionLeaseStore';
-
 import type {
   EventHistoryBranchStatus,
   IEventHistoryStreamRef,
@@ -44,6 +41,7 @@ import type {
 import type {
   ExpectedHeadRefusalCode,
   IActiveBranchHead,
+  IBranchHeadReader,
   IExpectedBranchHead,
 } from './EventHistoryExpectedHead';
 
@@ -91,6 +89,15 @@ export type StreamRebuildRefusal = Extract<
   { kind: 'rebuilding' }
 >;
 
+/** The one lease read admission needs: who is rebuilding this stream now. */
+export interface ILiveLeaseReader {
+  readLiveLease(stream: IEventHistoryStreamRef): {
+    readonly leaseId: string;
+    readonly owner: string;
+    readonly fencingEpoch: number;
+  } | null;
+}
+
 /**
  * The rebuild arm on its own: is a correction lease live on this stream?
  *
@@ -104,8 +111,8 @@ export type StreamRebuildRefusal = Extract<
  * "admitted": a caller that can compare an expected head still has to.
  */
 export function readRebuildRefusal(
-  branches: SQLiteEventHistoryBranchStore,
-  leases: SQLiteEventHistoryCorrectionLeaseStore,
+  branches: IBranchHeadReader,
+  leases: ILiveLeaseReader,
   stream: IEventHistoryStreamRef,
   currentRevision: number,
 ): StreamRebuildRefusal | null {
@@ -137,8 +144,8 @@ export function readRebuildRefusal(
  * this decision's.
  */
 export function admitStreamCommand(
-  branches: SQLiteEventHistoryBranchStore,
-  leases: SQLiteEventHistoryCorrectionLeaseStore,
+  branches: IBranchHeadReader,
+  leases: ILiveLeaseReader,
   stream: IEventHistoryStreamRef,
   currentRevision: number,
   expected: IExpectedBranchHead,

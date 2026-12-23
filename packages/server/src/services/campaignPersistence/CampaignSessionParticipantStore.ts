@@ -23,35 +23,17 @@
  * @spec openspec/changes/harden-gm-two-player-campaign-sessions/tasks.md (6.1)
  */
 
+import type {
+  CampaignSeat,
+  ICampaignSessionMembership,
+  BindParticipantResult,
+} from '@/lib/events/storeCapabilityPorts';
+
 import { isSqliteUniqueConstraintError } from '@/services/persistence/sqliteConstraintErrors';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 
-/** Seats the program admits: one GM, two tactical players. */
-export type CampaignSeat = 'gm' | 'player';
-
 /** Tactical seats available per session (the program's "exactly two"). */
 export const TACTICAL_SEAT_LIMIT = 2;
-
-export interface ICampaignSessionMembership {
-  readonly campaignId: string;
-  readonly sessionId: string;
-  readonly participantId: string;
-  readonly seat: CampaignSeat;
-  readonly boundAt: string;
-  readonly revokedAt: string | null;
-}
-
-export type BindParticipantResult =
-  | { readonly kind: 'bound'; readonly membership: ICampaignSessionMembership }
-  /** Same participant, same seat, already active. Not an error. */
-  | {
-      readonly kind: 'already-bound';
-      readonly membership: ICampaignSessionMembership;
-    }
-  | { readonly kind: 'gm-seat-taken' }
-  | { readonly kind: 'tactical-seats-full'; readonly limit: number }
-  /** Bound before, then revoked. Rejoining is a decision, not a retry. */
-  | { readonly kind: 'revoked' };
 
 interface IRow {
   readonly campaign_id: string;

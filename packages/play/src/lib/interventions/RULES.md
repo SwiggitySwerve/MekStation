@@ -31,7 +31,7 @@ successful approvals.
   Attack correction, unit reload and resource grants retain their existing
   unsupported/deferred boundaries. Pure domain projection previews remain
   available to their owning modules; they do not authorize live state edits.
-- Re-enable the six controls only after [D-8 R10 correction events](../../../openspec/changes/disable-gm-non-event-corrections/proposal.md#d-8-r10-follow-up)
+- Re-enable the six controls only after [D-8 R10 correction events](../../../../../openspec/changes/disable-gm-non-event-corrections/proposal.md#d-8-r10-follow-up)
   preserve approved effects through subsequent actions and replay, with the
   schema and privacy contracts approved separately.
 

@@ -2,9 +2,10 @@
  * Combat journal-authority types and consume-apply seam (task 2.3).
  */
 
-import type { IDecideCommandBatchDeps } from '@/lib/multiplayer/server/ServerMatchHostDecision';
+import type { IAdaptedUnit } from '@/engine/types';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
+import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
@@ -169,6 +170,21 @@ export interface IMatchJournalAuthorityStarted {
   readonly lastRevision: number;
   readonly head: IMatchJournalAuthorityHead;
   readonly committedAt: string;
+}
+
+export interface IDecideCommandBatchDeps {
+  readonly randomSeed: number;
+  readonly diceSeed: number;
+  readonly playerUnits?: readonly IAdaptedUnit[];
+  readonly opponentUnits?: readonly IAdaptedUnit[];
+  /**
+   * When set, the scratch session consumes this roller instead of
+   * re-seeding from `diceSeed`. The journal-authority host passes the
+   * live capture so decide continues the match dice cursor (L1).
+   * Server-owned commands (the co-op opponent) must pass it too: a
+   * `diceSeed` derived from public facts would make their rolls predictable.
+   */
+  readonly d6Roller?: D6Roller;
 }
 
 /** Hydrate a journal-authority session with the host's RNG, dice roller, and adapted units. */

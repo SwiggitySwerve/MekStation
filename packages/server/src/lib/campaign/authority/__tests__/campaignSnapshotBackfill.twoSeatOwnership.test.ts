@@ -8,6 +8,8 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { ICampaignCutoverMarker } from '@/lib/campaign/authority/campaignCutoverMarker';
+
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import {
   readCampaignMigrationMarker,
@@ -22,7 +24,6 @@ import {
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 
 import type { ICampaignJournalEnvelope } from '../../sync/JournalCampaignEventStore';
-import type { ICampaignCutoverMarker } from '../campaignAuthorityMigration';
 
 import { readCampaignJournalHighestSequence } from '../../sync/campaignJournalReads';
 import {

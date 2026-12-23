@@ -10,30 +10,69 @@
  */
 
 import type {
-  IParticipantAckRequest,
-  IParticipantDeliveryCursor,
-  ParticipantAckResult,
-} from '@/lib/campaign/delivery/participantDeliveryCursor';
-import type {
   EventHistoryBranchStatus,
   IEventHistoryBranch,
   IEventHistoryEffectiveHead,
   IEventHistoryStreamRef,
 } from '@/lib/events/journal/EventHistoryBranchContract';
-import type {
-  BindParticipantResult,
-  CampaignSeat,
-  ICampaignSessionMembership,
-} from '@/services/campaignPersistence/CampaignSessionParticipantStore';
+import type { IVerifiedPrincipal } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 
-export type {
-  BindParticipantResult,
-  CampaignSeat,
-  ICampaignSessionMembership,
-  IParticipantAckRequest,
-  IParticipantDeliveryCursor,
-  ParticipantAckResult,
-};
+/** Seats the program admits: one GM, two tactical players. */
+export type CampaignSeat = 'gm' | 'player';
+
+export interface ICampaignSessionMembership {
+  readonly campaignId: string;
+  readonly sessionId: string;
+  readonly participantId: string;
+  readonly seat: CampaignSeat;
+  readonly boundAt: string;
+  readonly revokedAt: string | null;
+}
+
+export type BindParticipantResult =
+  | { readonly kind: 'bound'; readonly membership: ICampaignSessionMembership }
+  /** Same participant, same seat, already active. Not an error. */
+  | {
+      readonly kind: 'already-bound';
+      readonly membership: ICampaignSessionMembership;
+    }
+  | { readonly kind: 'gm-seat-taken' }
+  | { readonly kind: 'tactical-seats-full'; readonly limit: number }
+  /** Bound before, then revoked. Rejoining is a decision, not a retry. */
+  | { readonly kind: 'revoked' };
+
+/** One participant's durable place in a grant's delivery stream. */
+export interface IParticipantDeliveryCursor {
+  readonly campaignId: string;
+  readonly grantId: string;
+  readonly participantId: string;
+  readonly deliveryEpochId: string;
+  readonly ackedSequence: number;
+}
+
+/**
+ * The one refusal an unauthorized caller ever sees. Deliberately carries
+ * no detail: any variation here would answer questions the caller is not
+ * entitled to ask.
+ */
+export const PARTICIPANT_CURSOR_NOT_AUTHORIZED = 'not-authorized';
+
+export type ParticipantAckResult =
+  | { readonly kind: 'applied'; readonly cursor: IParticipantDeliveryCursor }
+  | { readonly kind: 'stale'; readonly cursor: IParticipantDeliveryCursor }
+  | { readonly kind: 'gap'; readonly highestAssigned: number }
+  | { readonly kind: 'foreign-epoch'; readonly currentEpochId: string }
+  | {
+      readonly kind: 'not-authorized';
+      readonly reason: typeof PARTICIPANT_CURSOR_NOT_AUTHORIZED;
+    };
+
+export interface IParticipantAckRequest {
+  readonly principal: IVerifiedPrincipal;
+  readonly grantId: string;
+  readonly deliveryEpochId: string;
+  readonly ackedSequence: number;
+}
 
 /** History-branch surface mirrored from SQLiteEventHistoryBranchStore. */
 export interface IEventHistoryBranchPort {
