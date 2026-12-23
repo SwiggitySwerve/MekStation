@@ -137,6 +137,8 @@ export interface ITacticalCommandContext {
   readonly attackComposerActive?: boolean;
   /** The active unit is a vehicle that may clear its jammed turret now. */
   readonly activeUnitCanClearTurretJam?: boolean;
+  /** Set when the active unit may switch its stealth armor: what it would order. */
+  readonly activeUnitStealthArmorOrder?: 'on' | 'off';
   /** Map cursor selection — used only by preview, never by availability. */
   readonly selectedUnitId: string | null;
   /** Target the player is aiming at (attack commands). */

@@ -10,6 +10,9 @@ export {
   electronicWarfareFromUnits,
   hasWorkingECM,
   isStealthArmorActive,
+  isStealthArmorSwitchedOn,
+  hasSwitchableStealthArmor,
+  hasECMSuiteForStealth,
   stealthSecondaryTargetBlockedReason,
 } from './fromUnits';
 export {

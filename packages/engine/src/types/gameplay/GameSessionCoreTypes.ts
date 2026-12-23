@@ -92,6 +92,7 @@ export enum GameEventType {
   RuntimeMovementStateChanged = 'runtime_movement_state_changed',
   MovementEnhancementActivated = 'movement_enhancement_activated',
   FacingChanged = 'facing_changed',
+  StealthArmorSwitched = 'stealth_armor_switched',
 
   // Combat events
   AttackDeclared = 'attack_declared',

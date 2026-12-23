@@ -61,6 +61,7 @@ import {
 } from '@/utils/gameplay/gameSessionActivation';
 import { passPhaseActivation } from '@/utils/gameplay/gameSessionCore';
 import { cloneRecoveredGameConfig } from '@/utils/gameplay/recoveredGameConfig';
+import { orderStealthArmor } from '@/utils/gameplay/stealthArmorSwitch';
 import { mayOrderTurretJamCleared } from '@/utils/gameplay/vehicleTurretLifecycle';
 
 import type { IVolleyGroup } from './InteractiveSession.actions';
@@ -775,6 +776,13 @@ export class InteractiveSession
     if (!mayOrderTurretJamCleared(this.session, unitId)) return;
     this.session = lockAttack(this.session, unitId, true);
     tryFinalizeAndPublishInteractiveSession(this.runtimeContext);
+  };
+
+  /** Takes effect next turn; the unit's activation goes on. */
+  switchStealthArmor = (unitId: string, on: boolean): void => {
+    assertActiveUnit(this.session, unitId);
+    this.assertActiveForAction();
+    this.session = orderStealthArmor(this.session, unitId, on);
   };
 
   torsoTwist = (unitId: string, secondaryFacing: Facing): void => {

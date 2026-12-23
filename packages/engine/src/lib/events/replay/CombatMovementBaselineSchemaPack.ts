@@ -34,14 +34,15 @@ import {
   movementConversionModeSchema,
 } from './CombatLifecycleSharedSchemas';
 
-/** The six movement discriminants this pack owns. */
+/** The seven movement discriminants this pack owns. */
 export type CombatMovementEventType =
   | GameEventType.MovementDeclared
   | GameEventType.MovementInvalid
   | GameEventType.MovementLocked
   | GameEventType.RuntimeMovementStateChanged
   | GameEventType.MovementEnhancementActivated
-  | GameEventType.FacingChanged;
+  | GameEventType.FacingChanged
+  | GameEventType.StealthArmorSwitched;
 
 const finiteNumber = z.number().finite();
 const finiteInt = z.number().int().finite();
@@ -299,6 +300,9 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
       enhancement: z.enum(['MASC', 'Supercharger']),
     })
     .strict(),
+  [GameEventType.StealthArmorSwitched]: z
+    .object({ unitId: z.string(), on: z.boolean() })
+    .strict(),
   [GameEventType.FacingChanged]: z
     .object({
       unitId: z.string(),
@@ -310,7 +314,7 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
     .strict(),
 } satisfies Record<CombatMovementEventType, z.ZodType>;
 
-/** The six runtime discriminant values this pack registers. */
+/** The seven runtime discriminant values this pack registers. */
 export const COMBAT_MOVEMENT_EVENT_TYPES: readonly GameEventType[] =
   Object.freeze(
     Object.keys(COMBAT_MOVEMENT_PAYLOAD_SCHEMAS) as GameEventType[],

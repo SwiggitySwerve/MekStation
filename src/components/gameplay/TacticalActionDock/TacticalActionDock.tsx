@@ -39,6 +39,10 @@ import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
 
 import { GM_TACTICAL_CORRECTIONS_UNAVAILABLE_REASON } from '@/lib/interventions/GmTacticalCommandPreviewAdapter';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
+import {
+  mayOrderStealthArmorSwitch,
+  orderedStealthArmorOn,
+} from '@/utils/gameplay/stealthArmorSwitch';
 import { mayOrderTurretJamCleared } from '@/utils/gameplay/vehicleTurretLifecycle';
 
 import {
@@ -195,12 +199,23 @@ export function TacticalActionDock({
     ({ session }) =>
       session !== null && mayOrderTurretJamCleared(session, ctx.activeUnitId),
   );
+  const stealthArmorOrder = useGameplaySelector(({ session }) => {
+    const unitId = ctx.activeUnitId;
+    if (!session || !unitId) return undefined;
+    if (!mayOrderStealthArmorSwitch(session, unitId)) return undefined;
+    return orderedStealthArmorOn(session.currentState.units[unitId])
+      ? 'off'
+      : 'on';
+  });
   const effectiveCtx = useMemo<ITacticalCommandContext>(() => {
     const base: ITacticalCommandContext = {
       ...ctx,
       ...(composerActive ? { movementComposerActive: true } : {}),
       ...(attackComposerIsActive ? { attackComposerActive: true } : {}),
       ...(canClearTurretJam ? { activeUnitCanClearTurretJam: true } : {}),
+      ...(stealthArmorOrder
+        ? { activeUnitStealthArmorOrder: stealthArmorOrder }
+        : {}),
     };
     if (
       !previewInputs?.movementInfo &&
@@ -234,6 +249,7 @@ export function TacticalActionDock({
     composerActive,
     attackComposerIsActive,
     canClearTurretJam,
+    stealthArmorOrder,
     previewInputs?.movementInfo,
     previewInputs?.combatInfo,
     previewInputs?.combatInfoByTargetId,

@@ -37,11 +37,11 @@ export function electronicWarfareFromUnits(
     if (!unit.ecmSuites && !unit.activeProbes) continue;
     if (!canRunElectronics(unit)) continue;
     const lost = lostEquipment(unit);
-    const stealthOn = isStealthArmorActive(unit);
+    const stealthOn = isStealthArmorSwitchedOn(unit);
     const at = { teamId: unit.side, position: unit.position };
 
     unit.ecmSuites?.forEach((mount, index) => {
-      // The suite of a unit with its stealth armor on covers nobody else.
+      // A unit with its stealth armor on covers nobody (ComputeECM.java:608).
       if (stealthOn || isECMSuiteLost(mount, lost)) return;
       ecmSuites.push({
         ...at,
@@ -96,24 +96,49 @@ export function hasWorkingECM(unit: IUnitGameState): boolean {
   );
 }
 
-/**
- * Whether a 'Mech, vehicle or fighter has its stealth armor on. MegaMek lets
- * the player switch the armor and starts it off (ArmorType.java:964). This
- * game has no switch, so the armor is on while the unit's own ECM suite works
- * and off when it cannot (Mek.java:4251-4266, 48fcb2f64a1b).
- *
- * While it is on, attackers get a penalty (`calculateStealthArmorModifier`),
- * the unit makes 10 heat (`stealthArmorHeat`), its Artemis and C3 stop
- * working and its ECM suite covers no one (Entity.java:6812-6815,7970-7975).
- */
-export function isStealthArmorActive(unit: IUnitGameState): boolean {
+/** A 'Mech, vehicle or fighter; battle armor's stealth is a different rule. */
+export function hasSwitchableStealthArmor(unit: IUnitGameState): boolean {
   return (
     unit.hasStealthArmor === true &&
     !infantryKind({
       unitType: unit.unitType,
       combatStateKind: unit.combatState?.kind,
-    }) &&
-    hasWorkingECM(unit)
+    })
+  );
+}
+
+/**
+ * Switched on, working or not (Mek.java:4278-4293, Tank.java:2563-2578, MegaMek
+ * 48fcb2f64a1b). It starts on, unlike MegaMek (ArmorType.java:964). Losing the
+ * ECM suite switches it off (TWGameManager.java:20933-20945), and so does a
+ * shutdown here, where a shut-down unit takes no orders.
+ */
+export function isStealthArmorSwitchedOn(unit: IUnitGameState): boolean {
+  return (
+    hasSwitchableStealthArmor(unit) &&
+    unit.stealthArmorOn !== false &&
+    unit.shutdown !== true &&
+    hasECMSuiteForStealth(unit)
+  );
+}
+
+/**
+ * On and supported by the unit's own working ECM (Mek.java:4251-4266). Then
+ * attackers get a penalty (`calculateStealthArmorModifier`), and its Artemis
+ * and C3 stop working (Entity.java:7970-7975).
+ */
+export function isStealthArmorActive(unit: IUnitGameState): boolean {
+  return isStealthArmorSwitchedOn(unit) && hasWorkingECM(unit);
+}
+
+/**
+ * Whether an ECM suite is left that stealth armor can run on
+ * (EquipmentActivation.java `hasEcmAvailableForStealth`).
+ */
+export function hasECMSuiteForStealth(unit: IUnitGameState): boolean {
+  const lost = lostEquipment(unit);
+  return (unit.ecmSuites ?? []).some(
+    (mount) => mount.mode !== 'off' && !isECMSuiteLost(mount, lost),
   );
 }
 

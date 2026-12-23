@@ -228,6 +228,12 @@ export interface IMovementEnhancementActivatedPayload {
   readonly enhancement: MovementEnhancementActivationKind;
 }
 
+/** The order given; the armor changes when the next turn starts. */
+export interface IStealthArmorSwitchedPayload {
+  readonly unitId: string;
+  readonly on: boolean;
+}
+
 export interface IFacingChangedPayload {
   readonly unitId: string;
   /** Chassis facing after a same-hex turn or fall rotation. */

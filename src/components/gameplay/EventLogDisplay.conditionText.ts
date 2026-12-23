@@ -21,6 +21,7 @@ import {
   type IDesignatorMarkerAppliedPayload,
   type IEmpMinefieldEffectAppliedPayload,
   type IFacingChangedPayload,
+  type IStealthArmorSwitchedPayload,
   type IForcedWithdrawalTriggeredPayload,
   type IGameEvent,
   type IGroundObjectDroppedPayload,
@@ -150,6 +151,13 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
     ),
   [GameEventType.MovementEnhancementActivated]: condition(
     'Movement boost activated',
+  ),
+  [GameEventType.StealthArmorSwitched]: condition<IStealthArmorSwitchedPayload>(
+    'Stealth armor order',
+    (p) =>
+      p.on
+        ? 'Stealth armor on from next turn'
+        : 'Stealth armor off from next turn',
   ),
   [GameEventType.FacingChanged]: condition<IFacingChangedPayload>(
     'Turned',
