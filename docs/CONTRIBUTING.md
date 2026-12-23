@@ -50,7 +50,7 @@ npm ci --prefix tools/openspec
 node tools/openspec/run.mjs 1.5.0 list --specs
 
 # Create a change proposal
-mkdir -p openspec/changes/your-change-id/specs
+node tools/openspec/run.mjs 1.5.0 new change your-change-id
 
 # Validate your proposal
 node tools/openspec/run.mjs 1.5.0 validate your-change-id --strict

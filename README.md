@@ -162,7 +162,7 @@ See [Getting Started](docs/development/getting-started.md) for detailed setup in
 | Getting Started  | `docs/development/getting-started.md`  |
 | Architecture     | `docs/architecture/`                   |
 | Coding Standards | `docs/development/coding-standards.md` |
-| OpenSpec Guide   | `openspec/config.yaml`                 |
+| OpenSpec Guide   | `openspec/AGENTS.md`                   |
 | BattleTech Rules | `openspec/specs/`                      |
 | Contributing     | `docs/CONTRIBUTING.md`                 |
 
@@ -173,13 +173,9 @@ See [Getting Started](docs/development/getting-started.md) for detailed setup in
 MekStation uses [OpenSpec](https://github.com/Fission-AI/OpenSpec) as the single source of truth for BattleTech construction rules. All game mechanics, formulas, and validation logic are defined in machine-readable specifications.
 
 ```bash
-# OPSX Workflow Commands (in AI coding assistant)
-/opsx:new          # Start a new change
-/opsx:ff           # Fast-forward - create all planning artifacts
-/opsx:apply        # Implement tasks
-/opsx:archive      # Archive completed change
-
-# CLI Commands (pinned CLI; install once with: npm ci --prefix tools/openspec)
+# Pinned CLI; install once with: npm ci --prefix tools/openspec
+node tools/openspec/run.mjs 1.5.0 new change <name>  # Start a new change
+node tools/openspec/run.mjs 1.5.0 archive <name>     # Archive a completed change
 node tools/openspec/run.mjs 1.5.0 list --specs        # List all specifications
 node tools/openspec/run.mjs 1.5.0 show engine-system  # View a specification
 npm run openspec:validate                          # Validate all specs and changes (strict)

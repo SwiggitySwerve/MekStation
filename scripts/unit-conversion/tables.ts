@@ -16,6 +16,7 @@ import {
 } from '@/utils/construction/unitTechnologyDecoder';
 
 import type { JsonObject } from './json';
+import type { BlkValue } from './source';
 
 import { SourceError, parseIntText, repr, strip } from './python-values';
 
@@ -61,11 +62,15 @@ export const BAR_ARMOR_CODES: readonly number[] = [...ARMOR_BY_CODE]
   .filter(([, name]) => name === 'BAR')
   .map(([code]) => code);
 
-/** Decodes a BLK armor code (EquipmentType.java:85-136); only an absent code is Standard. */
-export function blkArmorType(code: string | number | undefined): string {
+/**
+ * Decodes a BLK armor code (EquipmentType.java:85-136); only an absent code is
+ * Standard. Pass the block itself: `getText` makes an empty block look absent.
+ */
+export function blkArmorType(code: BlkValue | number | undefined): string {
   if (code === undefined) return 'STANDARD';
-  const number = typeof code === 'number' ? code : parseIntText(code);
-  const name = number === undefined ? undefined : ARMOR_BY_CODE.get(number);
+  const number = typeof code === 'string' ? parseIntText(code) : code;
+  const name =
+    typeof number === 'number' ? ARMOR_BY_CODE.get(number) : undefined;
   if (name === undefined)
     throw new SourceError(`Unsupported BLK armor_type code: ${repr(code)}`);
   return name;
@@ -75,10 +80,14 @@ const ENGINE_BY_CODE: ReadonlyMap<string, string> = new Map(
   Object.entries(engineCodes),
 );
 
-/** Decodes a BLK engine code (BLKFile.java:538-568); only an absent code is Fusion. */
-export function blkEngineType(code: string | undefined): string {
+/**
+ * Decodes a BLK engine code (BLKFile.java:538-568); only an absent code is
+ * Fusion. Pass the block itself, as for `blkArmorType`.
+ */
+export function blkEngineType(code: BlkValue | undefined): string {
   if (code === undefined) return 'FUSION';
-  const name = ENGINE_BY_CODE.get(strip(code));
+  const name =
+    typeof code === 'string' ? ENGINE_BY_CODE.get(strip(code)) : undefined;
   if (name === undefined)
     throw new SourceError(`Unsupported BLK engine_type code: ${repr(code)}`);
   return name;
