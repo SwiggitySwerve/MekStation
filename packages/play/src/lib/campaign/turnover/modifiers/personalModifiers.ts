@@ -3,6 +3,7 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { calculateAge } from '@/lib/campaign/events/eventProbability';
+import { birthDateOf } from '@/lib/campaign/progression/aging';
 
 const MONTHS_FOR_RECENT_PROMOTION = 6;
 
@@ -72,16 +73,15 @@ export function getRecentPromotionModifier(
 /**
  * Returns an age-based modifier per MekHQ bracket thresholds.
  *
- * Only the vault pilot has a birth date. An unknown age (no birth date, or an
- * NPC without a vault pilot) changes nothing.
+ * An unknown age (no birth date yet) changes nothing.
  */
 export function getAgeModifier(
-  _entry: ICampaignRosterEntry,
+  entry: ICampaignRosterEntry,
   pilot: IPilot | null,
   campaign: ICampaign,
 ): number {
   const now = toDate(campaign.currentDate);
-  const birth = toDate(pilot?.birthDate);
+  const birth = toDate(birthDateOf(entry, pilot));
   if (!now || !birth) return 0;
   const age = calculateAge(birth, now.toISOString());
 

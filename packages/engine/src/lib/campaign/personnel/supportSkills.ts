@@ -10,8 +10,10 @@
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
+import { PILOT_TEMPLATES } from '@/constants/PilotConstants';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
+import { PilotExperienceLevel } from '@/types/pilot/PilotInterfaces';
 
 /** Skill level of each experience level. */
 export const SUPPORT_SKILL_LEVEL: Record<MarketExperienceLevel, number> = {
@@ -28,6 +30,25 @@ export const EXPERIENCE_RANK: Record<MarketExperienceLevel, number> = {
   [MarketExperienceLevel.VETERAN]: 3,
   [MarketExperienceLevel.ELITE]: 4,
 };
+
+/**
+ * Green 1 to Elite 4: the level they were hired at, else the best pilot
+ * template both their skills reach, else (no skills known) Regular.
+ */
+export function experienceRank(
+  entry: ICampaignRosterEntry,
+  pilot: IPilot | null,
+): number {
+  if (entry.experienceLevel) return EXPERIENCE_RANK[entry.experienceLevel];
+  const skills = pilot?.skills ?? entry.statblockData;
+  if (!skills) return EXPERIENCE_RANK[MarketExperienceLevel.REGULAR];
+  const reaches = (level: PilotExperienceLevel) =>
+    skills.gunnery <= PILOT_TEMPLATES[level].skills.gunnery &&
+    skills.piloting <= PILOT_TEMPLATES[level].skills.piloting;
+  if (reaches(PilotExperienceLevel.Elite)) return 4;
+  if (reaches(PilotExperienceLevel.Veteran)) return 3;
+  return reaches(PilotExperienceLevel.Regular) ? 2 : 1;
+}
 
 const SURGERY_BASE = 11;
 

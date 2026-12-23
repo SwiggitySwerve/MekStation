@@ -123,4 +123,13 @@ export interface ICampaignOptions {
    * surgery something to do. Absent in older saves, where none does.
    */
   readonly permanentInjuries?: boolean;
+
+  /** People on the roster get a share of every contract payment. */
+  readonly useShareSystem?: boolean;
+  /** Percent of a contract payment that is shared out. */
+  readonly sharesPercent?: number;
+  /** Awards are given when someone earns them, without the player. */
+  readonly automaticAwards?: boolean;
+  /** A pilot who becomes a veteran gains an ability. */
+  readonly awardVeterancyAbilities?: boolean;
 }

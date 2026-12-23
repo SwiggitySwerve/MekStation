@@ -23,7 +23,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     killXPAward: 1,
     killsForXP: 1,
     taskXP: 1,
-    nTasksXP: 1,
+    nTasksXP: 25,
     vocationalXP: 1,
     vocationalXPTargetNumber: 7,
     vocationalXPCheckFrequency: 30,
@@ -32,7 +32,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     missionFailXP: 1,
     missionSuccessXP: 3,
     missionOutstandingXP: 5,
-    useAgingEffects: true,
+    useAgingEffects: false,
 
     startingFunds: 0,
     maintenanceCostMultiplier: 1.0,
@@ -107,5 +107,9 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     contractMarketMethod: 'atb_monthly',
 
     permanentInjuries: true,
+    useShareSystem: false,
+    sharesPercent: 20,
+    automaticAwards: false,
+    awardVeterancyAbilities: false,
   };
 }

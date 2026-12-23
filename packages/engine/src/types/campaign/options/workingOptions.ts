@@ -75,6 +75,12 @@ const SECTIONS: readonly {
       },
       { key: 'useLoanSystem' },
       { key: 'defaultLoanRate', appliesWhen: (o) => o.useLoanSystem },
+      { key: 'payForSecondaryRole', appliesWhen: byRole },
+      { key: 'useShareSystem', whenAbsent: false },
+      {
+        key: 'sharesPercent',
+        appliesWhen: (o) => o.useShareSystem === true,
+      },
     ],
   },
   {
@@ -113,6 +119,15 @@ const SECTIONS: readonly {
       { key: 'doctorsUseAdministration' },
       { key: 'tougherHealing' },
       { key: 'permanentInjuries', whenAbsent: false },
+      { key: 'taskXP' },
+      { key: 'nTasksXP', appliesWhen: (o) => o.taskXP !== 0 },
+      { key: 'adminXP' },
+      { key: 'adminXPPeriod', appliesWhen: (o) => !!o.adminXP },
+      { key: 'missionFailXP' },
+      { key: 'missionSuccessXP' },
+      { key: 'missionOutstandingXP' },
+      { key: 'awardVeterancyAbilities', whenAbsent: false },
+      { key: 'useAgingEffects', whenAbsent: false },
     ],
   },
   {
@@ -139,6 +154,7 @@ const SECTIONS: readonly {
       },
       { key: 'turnoverFixedTargetNumber', appliesWhen: leaves },
       { key: 'turnoverPayoutMultiplier', appliesWhen: leaves },
+      { key: 'automaticAwards', whenAbsent: false },
     ],
   },
   {

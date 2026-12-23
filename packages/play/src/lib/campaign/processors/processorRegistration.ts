@@ -2,6 +2,7 @@ import type { ICampaignDayStores } from '../campaignDayStores';
 
 import { getDayPipeline } from '../dayPipeline';
 import { registerAcquisitionProcessor } from './acquisitionProcessor';
+import { createAgingProcessor } from './agingProcessor';
 import { createAutoAwardsProcessor } from './autoAwardsProcessor';
 import { contractMoraleProcessor } from './contractMoraleProcessor';
 import { contractProcessor } from './contractProcessor';
@@ -73,6 +74,7 @@ export function registerBuiltinProcessors(stores: ICampaignDayStores): void {
   pipeline.register(repairQueueBuilderProcessor);
   pipeline.register(repairProgressProcessor);
   pipeline.register(createHealingProcessor(stores));
+  pipeline.register(createAgingProcessor(stores));
   pipeline.register(contractProcessor);
   // Monthly enemy-morale check (phase MISSIONS + 10): after post-battle and the
   // expiry pass, before scenario generation reads the level. CampaignNewDayManager

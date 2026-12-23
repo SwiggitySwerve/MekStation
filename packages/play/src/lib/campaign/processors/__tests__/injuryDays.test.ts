@@ -31,6 +31,7 @@ function campaignWith(
       ...options,
     }),
     id: 'medical-co',
+    rngSeed: 1,
   };
 }
 
@@ -107,7 +108,7 @@ describe('injuries over campaign days', () => {
       let total = 0;
       for (let run = 0; run < 12; run++) {
         resetCampaignDays([makeRosterPilot('p1'), ...staff]);
-        let campaign = fight({ ...campaignWith(), id: `run-${run}` }, 4);
+        let campaign = fight({ ...campaignWith(), rngSeed: run }, 4);
         while (rosterPilot('p1').status !== CampaignPilotStatus.Active) {
           campaign = playDay(campaign).campaign;
           total += 1;
@@ -166,9 +167,9 @@ describe('injuries over campaign days', () => {
         makeRosterPilot('p1', {
           injuries: [{ ...brokenArm, surgeryOrdered: true }],
         }),
-        doctor(),
+        doctor(MarketExperienceLevel.ELITE),
       ]);
-      const day = playDay({ ...campaignWith(), id: `surgery-${run}` });
+      const day = playDay({ ...campaignWith(), rngSeed: run });
       const news = convertToLegacyDayReport(day).personnelNews ?? [];
       expect(news).toHaveLength(1);
       const [injury] = rosterPilot('p1').injuries ?? [];
