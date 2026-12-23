@@ -139,11 +139,12 @@ export const UNOWNED_APPEND_ALLOWED_TEST_FILES: Readonly<
       reason:
         'hand-built fixture sets state outside events; append refolds (main and P1 unowned path); dominant: payload (combatAirborne.transport.test.ts)',
     },
-  'src/testing/__tests__/sharedProjection.scenarioCorpus.test.ts': {
-    category: 'fixture-fold-diverges',
-    reason:
-      'hand-built fixture sets state outside events (via the tactical-map scenario harness); append refolds (main and P1 unowned path); dominant: declareInteractiveSessionAttackGroup (InteractiveSession.actions.attack.ts)',
-  },
+  'packages/engine/src/testing/__tests__/sharedProjection.scenarioCorpus.test.ts':
+    {
+      category: 'fixture-fold-diverges',
+      reason:
+        'hand-built fixture sets state outside events (via the tactical-map scenario harness); append refolds (main and P1 unowned path); dominant: declareInteractiveSessionAttackGroup (InteractiveSession.actions.attack.ts)',
+    },
   'packages/engine/src/utils/gameplay/__tests__/declareAttack.gunnerySpecialist.test.ts':
     {
       category: 'fixture-fold-diverges',
@@ -274,7 +275,7 @@ export const UNOWNED_APPEND_ALLOWED_TEST_FILES: Readonly<
       reason:
         'setup edited an owned state in place (unseen by the A6 collector; exposed by the P1 freeze), now a new unstamped state; append refolds (main and P1 unowned path); dominant: applyInteractiveSessionMovement (InteractiveSession.actions.movement.ts)',
     },
-  'src/components/gameplay/pages/gameSession/__tests__/GameSessionPage.movementPlanning.InteractiveSession.movement.scenario.test.ts':
+  'src/components/gameplay/battleMovement/__tests__/GameSessionPage.movementPlanning.InteractiveSession.movement.scenario.test.ts':
     {
       category: 'fixture-fold-diverges',
       reason:
