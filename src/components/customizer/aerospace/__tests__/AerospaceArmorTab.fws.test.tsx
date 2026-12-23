@@ -25,10 +25,6 @@ import React from 'react';
 
 import { useArmorTonnageInput } from '@/components/customizer/shared/useArmorTonnageInput';
 import {
-  createDefaultAerospaceState,
-  type AerospaceState,
-} from '@/stores/aerospaceState';
-import {
   AerospaceStoreContext,
   createAerospaceStore,
 } from '@/stores/useAerospaceStore';
@@ -38,6 +34,10 @@ import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
 import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
+import {
+  createDefaultAerospaceState,
+  type AerospaceState,
+} from '@/unit-editor/aerospaceState';
 import { getFwsArmorEditorFigures } from '@/utils/construction/aerospace/fwsEditorArmor';
 
 import { AerospaceArmorTab } from '../AerospaceArmorTab';

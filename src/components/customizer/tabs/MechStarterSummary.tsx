@@ -1,10 +1,10 @@
 import React, { useMemo } from 'react';
 
-import type { IMechTemplate } from '@/stores/unitTemplates';
+import type { IMechTemplate } from '@/unit-editor/unitTemplates';
 
 import { useUnitCalculations } from '@/hooks/useUnitCalculations';
-import { createDefaultUnitState } from '@/stores/unitState';
 import { getWeightClass } from '@/types/enums/WeightClass';
+import { createDefaultUnitState } from '@/unit-editor/unitState';
 import { formatTons } from '@/utils/formatting';
 import { tonnageDifference } from '@/utils/physical/tonnage';
 

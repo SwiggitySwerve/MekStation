@@ -16,8 +16,8 @@ import type {
 } from '@/types/gameplay/MapMovementLegend';
 import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapProjection';
 
-import { buildMovementBands } from '@/lib/gameplay/planning/movementBands';
-import { movementLegPath } from '@/lib/gameplay/planning/movementIntent.composition';
+import { buildMovementBands } from '@/lib/battle-session/planning/movementBands';
+import { movementLegPath } from '@/lib/battle-session/planning/movementIntent.composition';
 import { GamePhase } from '@/types/gameplay';
 
 import type { IBattleMapEquipment } from './battleMiniatures/mapEquipment';

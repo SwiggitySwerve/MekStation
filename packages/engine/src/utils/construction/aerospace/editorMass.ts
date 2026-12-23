@@ -13,7 +13,7 @@
  * - `TestSupportVehicle.java:773-774`
  */
 
-import type { AerospaceState } from '@/stores/aerospaceState';
+import type { AerospaceState } from '@/unit-editor/aerospaceState';
 
 import { assessUnitWeight } from '@/utils/validation/unitWeight';
 

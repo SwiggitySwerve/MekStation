@@ -32,8 +32,8 @@ import {
   addPostureActionReducer,
   appendWaypointReducer,
   INITIAL_MOVEMENT_INTENT_STATE,
-} from '@/lib/gameplay/planning/movementIntent';
-import { buildIntentEnvelopeHexes } from '@/lib/gameplay/planning/movementIntentRoutes';
+} from '@/lib/battle-session/planning/movementIntent';
+import { buildIntentEnvelopeHexes } from '@/lib/battle-session/planning/movementIntentRoutes';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import {
   Facing,

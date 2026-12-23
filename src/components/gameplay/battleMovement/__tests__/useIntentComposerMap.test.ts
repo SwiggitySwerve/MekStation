@@ -21,8 +21,8 @@ import {
   INITIAL_MOVEMENT_INTENT_STATE,
   appendWaypointReducer,
   selectLedgerTotalMp,
-} from '@/lib/gameplay/planning/movementIntent';
-import { deriveHoveredMovementProjection } from '@/lib/gameplay/planning/movementRange';
+} from '@/lib/battle-session/planning/movementIntent';
+import { deriveHoveredMovementProjection } from '@/lib/battle-session/planning/movementRange';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import {
   Facing,

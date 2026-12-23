@@ -15,8 +15,8 @@ import type {
   IWeaponStatus,
 } from '../../packages/engine/src/types/gameplay';
 
+import { unitStateToToken } from '../../packages/engine/src/lib/battle-session/unitStateToToken';
 import { gateReplaySurfaceHistory } from '../../packages/engine/src/lib/events/replay/ReplaySurfaceGate';
-import { unitStateToToken } from '../../packages/engine/src/lib/gameplay/unitStateToToken';
 import { SeededRandom } from '../../packages/engine/src/simulation/core';
 import { TerrainPreset } from '../../packages/engine/src/types/encounter';
 import {

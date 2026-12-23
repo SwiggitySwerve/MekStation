@@ -5,7 +5,7 @@ import type {
 } from '@/lib/multiplayer/server/IMatchStore';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
-import { deriveCombatOutcome } from '@/lib/combat/outcome/combatOutcome';
+import { deriveCombatOutcome } from '@/lib/battle-session/outcome/combatOutcome';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 
 import {

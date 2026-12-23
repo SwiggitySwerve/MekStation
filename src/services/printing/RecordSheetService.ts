@@ -8,11 +8,11 @@
 
 import type { IPilotAbilityRef } from '@/types/pilot';
 
-import { ServiceError } from '@/services/common/errors';
 import {
   createSingleton,
   type SingletonFactory,
 } from '@/services/core/createSingleton';
+import { ServiceError } from '@/services/core/errors';
 import { assertPrintableArmor } from '@/services/printing/recordsheet/armorValueGuard';
 import {
   extractHeader,

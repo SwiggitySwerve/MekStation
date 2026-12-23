@@ -1,4 +1,4 @@
-import type { IGameOutcome } from '@/services/game-resolution/GameOutcomeCalculator';
+import type { IGameOutcome } from '@/lib/battle-session/GameOutcomeCalculator';
 
 import type {
   GameSide,

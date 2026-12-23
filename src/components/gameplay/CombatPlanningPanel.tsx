@@ -36,7 +36,7 @@ import {
   isMovementPlanReady,
   movementPlanMetrics,
   selectedWeaponModesForUnit,
-} from '@/lib/gameplay/planning/combatPlan';
+} from '@/lib/battle-session/planning/combatPlan';
 import {
   useGameplaySelector,
   useSelectedUnit,

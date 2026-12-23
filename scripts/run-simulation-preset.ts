@@ -4,8 +4,8 @@ import * as path from 'path';
 import { createDefaultInvariantRunner } from '../packages/engine/src/simulation/invariants/createDefaultInvariantRunner';
 import { MetricsCollector } from '../packages/engine/src/simulation/metrics/MetricsCollector';
 import { BatchRunner } from '../packages/engine/src/simulation/runner/BatchRunner';
-import { ReportGenerator } from '../packages/server/src/simulation/reporting/ReportGenerator';
-import { SnapshotManager } from '../packages/server/src/simulation/snapshot/SnapshotManager';
+import { ReportGenerator } from '../packages/server/src/lib/simulation-files/ReportGenerator';
+import { SnapshotManager } from '../packages/server/src/lib/simulation-files/SnapshotManager';
 import { getPresetConfig, parsePresetArgs } from './run-simulation-cli';
 
 export async function runPresetMode(): Promise<void> {

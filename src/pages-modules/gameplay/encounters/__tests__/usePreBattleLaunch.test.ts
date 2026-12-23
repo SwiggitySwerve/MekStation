@@ -62,7 +62,7 @@ jest.mock('@/engine/GameEngine', () => ({
     runToCompletion: mockRunToCompletion,
   })),
 }));
-jest.mock('@/lib/gameplay/preBattleSessionBuilder', () => ({
+jest.mock('@/lib/battle-session/preBattleSessionBuilder', () => ({
   getAssignedUnitIds: () => ['unit'],
   buildPreparedBattleData: async () => ({
     playerAdapted: [{ id: 'player' }],

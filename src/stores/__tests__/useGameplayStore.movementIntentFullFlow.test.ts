@@ -31,7 +31,7 @@ import {
   selectAffordableBudgets,
   selectBudgetOptions,
   selectLedgerTotalMp,
-} from '@/lib/gameplay/planning/movementIntent';
+} from '@/lib/battle-session/planning/movementIntent';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import {

@@ -20,12 +20,12 @@ import { exportBattleArmorUnit } from '@/services/conversion/BlkExportBattleArmo
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { projectBattleArmorDefinition } from '@/services/units/unitLoaderService/battleArmorDefinitionProjection';
 import { mapBattleArmorDefinitionToState } from '@/services/units/unitLoaderService/smallUnitDefinitionMapper';
+import { UnitContract, type IUnitContract } from '@/types/contracts';
+import { BAArmorType } from '@/types/unit/BattleArmorInterfaces';
 import {
   createDefaultBattleArmorState,
   type BattleArmorState,
-} from '@/stores/battleArmorState';
-import { UnitContract, type IUnitContract } from '@/types/contracts';
-import { BAArmorType } from '@/types/unit/BattleArmorInterfaces';
+} from '@/unit-editor/battleArmorState';
 import {
   getEditorSaveEra,
   serializeCustomSmallUnitState,

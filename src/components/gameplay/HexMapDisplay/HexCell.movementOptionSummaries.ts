@@ -4,7 +4,7 @@ import type {
   MovementTravelMode,
 } from '@/types/gameplay';
 
-import { movementRangeOptionFor } from '@/lib/gameplay/planning/movementRangeOptions';
+import { movementRangeOptionFor } from '@/lib/battle-session/planning/movementRangeOptions';
 import { MovementType } from '@/types/gameplay';
 import { movementOptionBlockedDetail } from '@/utils/gameplay/tacticalMapProjection.movementFormatting';
 

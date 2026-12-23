@@ -8,10 +8,13 @@ import { useUnitEditorRoutingStats } from '@/components/customizer/UnitEditorWit
 import { useUnitCalculations } from '@/hooks/useUnitCalculations';
 import { useWeightValidation } from '@/hooks/validation/useWeightValidation';
 import { UnitStoreContext, createUnitStore } from '@/stores/unit/useUnitStore';
-import { createDefaultUnitState, type UnitState } from '@/stores/unitState';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 import { TechBase } from '@/types/enums/TechBase';
+import {
+  createDefaultUnitState,
+  type UnitState,
+} from '@/unit-editor/unitState';
 import { calculateInternalStructure } from '@/utils/construction/constructionRules/components';
 import { calculateStructuralWeight as buildWeight } from '@/utils/construction/constructionRules/tonnage';
 import { validateConstruction } from '@/utils/construction/constructionRules/validation';

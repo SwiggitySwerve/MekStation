@@ -17,7 +17,7 @@ import type {
 import {
   readShotCover,
   ShotCoverKind,
-} from '@/lib/gameplay/planning/shotCover';
+} from '@/lib/battle-session/planning/shotCover';
 
 import { appliedCombatCoverModifier } from './HexCell.combatBadgeSummaries';
 

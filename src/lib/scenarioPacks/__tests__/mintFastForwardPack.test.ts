@@ -81,6 +81,7 @@ import {
   resetWorld,
 } from '@/__tests__/integration/fastForwardTestSupport';
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
+import { deriveCombatOutcome } from '@/lib/battle-session/outcome/combatOutcome';
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
 import {
   battleUnitManifestFor,
@@ -103,7 +104,6 @@ import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnve
 import { deserializeCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
 import { createPostBattleProcessor } from '@/lib/campaign/processors/postBattleProcessor';
 import { repairProgressProcessor } from '@/lib/campaign/processors/repairProgressProcessor';
-import { deriveCombatOutcome } from '@/lib/combat/outcome/combatOutcome';
 import {
   campaignPackSchema,
   type CampaignPackPayload,

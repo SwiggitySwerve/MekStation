@@ -12,6 +12,7 @@ import type { IGameEvent, IGameState, IGameUnit } from '@/types/gameplay';
 import type { IEventMessage, IIntent } from '@/types/multiplayer/Protocol';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
+import { MATCH_WIRE_SEALED_DECLARATION_TYPES } from '@/lib/battle-session/sealedChoices';
 import { InMemoryMatchStore } from '@/lib/multiplayer/server/InMemoryMatchStore';
 import {
   ServerMatchHost,
@@ -23,7 +24,6 @@ import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
 import { locateAll } from '../../../../../../../../scripts/lib/package-roots.cjs';
-import { MATCH_WIRE_SEALED_DECLARATION_TYPES } from '../../../../../../../engine/src/lib/gameplay/sealedChoices';
 import {
   AuthorizedViewerResolver,
   mintVerifiedPrincipal,

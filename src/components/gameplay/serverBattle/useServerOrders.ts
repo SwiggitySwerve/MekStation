@@ -6,8 +6,8 @@ import { useLayoutEffect, useState } from 'react';
 import type { CampaignAction } from '@/lib/campaign/battle/campaignAction';
 import type { IGameSession } from '@/types/gameplay';
 
-import { selectVolleyGroups } from '@/lib/gameplay/planning/attackIntent';
-import { intentToMovementDeclaration } from '@/lib/gameplay/planning/movementIntent';
+import { selectVolleyGroups } from '@/lib/battle-session/planning/attackIntent';
+import { intentToMovementDeclaration } from '@/lib/battle-session/planning/movementIntent';
 import { createBattleDraft } from '@/stores/useGameplayStore';
 import { GamePhase } from '@/types/gameplay';
 

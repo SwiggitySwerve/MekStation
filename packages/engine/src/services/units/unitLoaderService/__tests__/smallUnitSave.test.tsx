@@ -21,9 +21,7 @@ import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { createBattleArmorHandler } from '@/services/units/handlers/BattleArmorUnitHandler';
 import { createProtoMechHandler } from '@/services/units/handlers/ProtoMechUnitHandler';
 import { UnitRepository } from '@/services/units/UnitRepository';
-import { createDefaultBattleArmorState } from '@/stores/battleArmorState';
 import { getBattleArmorStore } from '@/stores/battleArmorStoreRegistry';
-import { createDefaultProtoMechState } from '@/stores/protoMechState';
 import { getProtoMechStore } from '@/stores/protoMechStoreRegistry';
 import { createBattleArmorStore } from '@/stores/useBattleArmorStore';
 import { createProtoMechStore } from '@/stores/useProtoMechStore';
@@ -31,6 +29,8 @@ import { UnitContract } from '@/types/contracts';
 import { Era } from '@/types/temporal/Era';
 import { BAArmorType } from '@/types/unit/BattleArmorInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { createDefaultBattleArmorState } from '@/unit-editor/battleArmorState';
+import { createDefaultProtoMechState } from '@/unit-editor/protoMechState';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 import { isProtoEDPArmorMount } from '@/utils/construction/protomech/armorType';
 import {

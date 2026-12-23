@@ -3,7 +3,7 @@ import React, { useRef, useState } from 'react';
 import type { IWeaponStatus } from '@/types/gameplay';
 
 import { AppIcon } from '@/components/ui/AppIcon';
-import { readShotCover } from '@/lib/gameplay/planning/shotCover';
+import { readShotCover } from '@/lib/battle-session/planning/shotCover';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 
 import type { ICompactShooting } from '../compactBattle/useBattleShots';

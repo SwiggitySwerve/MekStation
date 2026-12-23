@@ -1,6 +1,6 @@
 import type { InteractiveSession } from '@/engine/GameEngine';
-import type { IPhysicalAttackPlan } from '@/lib/gameplay/planning/plannedOrders';
-import type { ISelectedUnitProjection } from '@/lib/gameplay/planning/selectedUnit';
+import type { IPhysicalAttackPlan } from '@/lib/battle-session/planning/plannedOrders';
+import type { ISelectedUnitProjection } from '@/lib/battle-session/planning/selectedUnit';
 import type {
   IGameSession,
   IUnitGameState,
@@ -10,8 +10,8 @@ import type { IPhysicalAttackContext } from '@/utils/gameplay/gameSessionPhysica
 
 import { withRuntimePhysicalWeaponLocationById } from '@/engine/InteractiveSession.physicalAttackContext';
 import { physicalContextByUnit } from '@/engine/InteractiveSession.resolvers';
-import { buildPhysicalAttackOptionsByTargetId } from '@/lib/gameplay/planning/physicalAttackOptions';
-import { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
+import { buildPhysicalAttackOptionsByTargetId } from '@/lib/battle-session/planning/physicalAttackOptions';
+import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.physicalAttackPlan';
 import {
   Facing,

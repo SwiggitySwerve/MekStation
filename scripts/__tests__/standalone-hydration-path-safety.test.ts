@@ -43,7 +43,7 @@ function prepareFixture(root: string): void {
   );
   writeFile(path.join(root, 'tsconfig.json'), '{}');
   writeFile(path.join(root, 'src/index.ts'), 'export {};');
-  // Hydration prebuilds these entries (packages/play/src/lib/server/serverRuntimeBundles.js).
+  // Hydration prebuilds these entries (packages/server/src/lib/server/serverRuntimeBundles.js).
   writeFile(
     path.join(root, 'packages/server/src/lib/api/sameHostGuard.ts'),
     'export {};',

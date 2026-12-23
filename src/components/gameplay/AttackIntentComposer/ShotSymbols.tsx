@@ -9,7 +9,7 @@ import { SvgIcon } from '@/components/ui/SvgIcon';
 import {
   readShotCover,
   ShotCoverKind,
-} from '@/lib/gameplay/planning/shotCover';
+} from '@/lib/battle-session/planning/shotCover';
 import { canonicalModifierKey } from '@/utils/gameplay/toHit/calculationAudit.modifiers';
 
 import {

@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 
 import type { InteractiveSession } from '@/engine/GameEngine';
-import type { IPhysicalAttackPlan } from '@/lib/gameplay/planning/plannedOrders';
+import type { IPhysicalAttackPlan } from '@/lib/battle-session/planning/plannedOrders';
 import type { IWeaponLocationSource } from '@/utils/gameplay/gameSessionPhysicalWeaponUsage';
 import type {
   IPhysicalAttackInput,
@@ -9,7 +9,7 @@ import type {
   PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks/types';
 
-import { selectPhysicalWeaponUsage } from '@/lib/gameplay/planning/selectPhysicalWeaponUsage';
+import { selectPhysicalWeaponUsage } from '@/lib/battle-session/planning/selectPhysicalWeaponUsage';
 import {
   GameEventType,
   IGameSession,

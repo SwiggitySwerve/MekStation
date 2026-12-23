@@ -8,13 +8,13 @@ import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjectio
 import type { IAppliedCombatOutcome } from '@/types/combat/CombatOutcome';
 
 import {
+  selectActiveContract,
+  selectDailyCostProjection,
+} from '@/lib/campaign/campaignCommandSelectors';
+import {
   extractForceSnapshot,
   useCampaignDashboardSummary,
 } from '@/lib/campaign/hooks/useCampaignDashboardSummary';
-import {
-  selectActiveContract,
-  selectDailyCostProjection,
-} from '@/stores/campaign/campaignCommandSelectors';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
   resetCampaignStore,

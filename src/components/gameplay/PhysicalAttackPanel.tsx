@@ -38,7 +38,7 @@ import type {
   PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks/types';
 
-import { type IPhysicalAttackPlan } from '@/lib/gameplay/planning/plannedOrders';
+import { type IPhysicalAttackPlan } from '@/lib/battle-session/planning/plannedOrders';
 import {
   useGameplaySelector,
   useSelectedUnit,

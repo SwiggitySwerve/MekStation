@@ -1,4 +1,4 @@
-import type { IMovementBandCell } from '@/lib/gameplay/planning/movementBands';
+import type { IMovementBandCell } from '@/lib/battle-session/planning/movementBands';
 /**
  * Placement of the +N evasion marks on the movement band thresholds. Each
  * mark looks for a spot along a threshold side it labels that leaves every

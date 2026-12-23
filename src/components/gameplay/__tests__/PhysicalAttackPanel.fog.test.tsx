@@ -12,7 +12,7 @@ import React from 'react';
 import type { InteractiveSession } from '@/engine/GameEngine';
 import type { IGameSession, IUnitGameState } from '@/types/gameplay';
 
-import { buildPhysicalAttackOptionsByTargetId } from '@/lib/gameplay/planning/physicalAttackOptions';
+import { buildPhysicalAttackOptionsByTargetId } from '@/lib/battle-session/planning/physicalAttackOptions';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { usePhysicalAttackPlanStore } from '@/stores/useGameplayStore.combatFlows';
 import {

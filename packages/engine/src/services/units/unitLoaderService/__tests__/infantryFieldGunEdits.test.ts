@@ -1,13 +1,13 @@
 import fs from 'fs';
 
+import { createInfantryStore } from '@/stores/useInfantryStore';
+import { UnitContract, type IUnitContract } from '@/types/contracts';
+import { Era } from '@/types/temporal/Era';
 import {
   computeInfantryStateBV,
   createDefaultInfantryState,
   type InfantryState,
-} from '@/stores/infantryState';
-import { createInfantryStore } from '@/stores/useInfantryStore';
-import { UnitContract, type IUnitContract } from '@/types/contracts';
-import { Era } from '@/types/temporal/Era';
+} from '@/unit-editor/infantryState';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import {
   FIELD_GUN_CATALOG,

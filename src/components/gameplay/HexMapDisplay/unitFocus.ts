@@ -1,6 +1,6 @@
 import type { GameSide, IMovementRangeHex, IUnitToken } from '@/types/gameplay';
 
-import { resolveMovementBandMode } from '@/lib/gameplay/planning/movementBands';
+import { resolveMovementBandMode } from '@/lib/battle-session/planning/movementBands';
 import { TokenUnitType } from '@/types/gameplay';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 

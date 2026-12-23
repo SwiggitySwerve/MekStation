@@ -37,6 +37,11 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import type { CampaignShareRefusalReason } from '@/lib/campaign/grants/campaignShareService';
 import type { ICampaignGrant } from '@/lib/campaign/grants/ICampaignGrantStore';
 
+import {
+  initializeApiDatabase,
+  queryStringParam,
+  sendCaughtApiError,
+} from '@/api-routes/routeHelpers';
 import { expectedScopeForCampaign } from '@/lib/campaign/authority/campaignSessionScope';
 import {
   issueShareGrant,
@@ -44,11 +49,6 @@ import {
   revokeShareGrant,
 } from '@/lib/campaign/grants/campaignShareService';
 import { authenticateRequest } from '@/lib/multiplayer/server/auth';
-import {
-  initializeApiDatabase,
-  queryStringParam,
-  sendCaughtApiError,
-} from '@/pages-modules/api/routeHelpers';
 import { campaignHasAnyActiveSeat } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 

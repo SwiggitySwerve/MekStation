@@ -1,10 +1,10 @@
-import type { UnitState } from '@/stores/unitState';
 import type { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import type { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import type { TechBase } from '@/types/enums/TechBase';
 import type { IEquipmentItem } from '@/types/equipment';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 import type { IUnrecoveredCriticalSlot } from '@/types/unit/UnitLoadDiagnostics';
+import type { UnitState } from '@/unit-editor/unitState';
 
 import type { parseCriticalSlotToken } from './equipmentResolution';
 import type { ISourceCriticalWeapon } from './sourceWeaponMounts';

@@ -11,7 +11,7 @@ import type { IVersionDiff, ShareableContentType } from '@/types/vault';
 import {
   sendLoggedApiError,
   type ApiErrorResponse,
-} from '@/pages-modules/api/routeHelpers';
+} from '@/api-routes/routeHelpers';
 import { getVersionHistoryService } from '@/services/vault/VersionHistoryService';
 
 // =============================================================================

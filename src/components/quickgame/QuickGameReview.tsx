@@ -7,7 +7,7 @@ import { Button, Card } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
 import { getAppliedModifiers } from '@/constants/scenario/modifiers';
 import { FACTION_NAMES } from '@/constants/scenario/rats';
-import { resolveQuickGameEnemyFaction } from '@/stores/quickGameEnemyFaction';
+import { resolveQuickGameEnemyFaction } from '@/lib/quick-game/quickGameEnemyFaction';
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';
 
 import { QuickGameForceBalance } from './QuickGameForceBalance';

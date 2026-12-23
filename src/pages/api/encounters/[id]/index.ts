@@ -14,7 +14,7 @@ import {
   sendCaughtApiError,
   sendOperationFailure,
   type ApiErrorResponse,
-} from '@/pages-modules/api/routeHelpers';
+} from '@/api-routes/routeHelpers';
 import { IEncounterOperationResult } from '@/services/encounter/EncounterRepository';
 import { getEncounterService } from '@/services/encounter/EncounterService';
 import { IEncounter, IUpdateEncounterInput } from '@/types/encounter';

@@ -11,7 +11,7 @@ import type {
 import {
   attackerStateForSelected,
   targetStateForAttackPlan,
-} from '@/lib/gameplay/planning/combatPlan';
+} from '@/lib/battle-session/planning/combatPlan';
 import { GameEventType } from '@/types/gameplay';
 import { buildToHitForecast } from '@/utils/gameplay/toHit/forecast';
 

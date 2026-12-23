@@ -12,7 +12,7 @@
  * owns the mapping.
  */
 
-import type { BattleArmorState } from '@/stores/battleArmorState';
+import type { BattleArmorState } from '@/unit-editor/battleArmorState';
 
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import {

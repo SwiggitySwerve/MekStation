@@ -17,7 +17,7 @@ import type { IMovementCapability } from '@/types/gameplay/HexGridInterfaces';
 import {
   buildMovementBands,
   type IMovementBandCell,
-} from '@/lib/gameplay/planning/movementBands';
+} from '@/lib/battle-session/planning/movementBands';
 import { GameSide, MovementType } from '@/types/gameplay';
 
 import { MovementBands } from '../turnSequence/MovementBandsLayer';

@@ -5,10 +5,6 @@ import React from 'react';
 
 import { RecordSheetService } from '@/services/printing/RecordSheetService';
 import { mapBattleArmorDefinitionToState } from '@/services/units/unitLoaderService/smallUnitDefinitionMapper';
-import {
-  createDefaultInfantryState,
-  InfantryBVWeaponField,
-} from '@/stores/infantryState';
 import { createBattleArmorStore } from '@/stores/useBattleArmorStore';
 import {
   createInfantryStore,
@@ -21,6 +17,10 @@ import {
   InfantrySpecialization,
   ManipulatorType,
 } from '@/types/unit/PersonnelInterfaces';
+import {
+  createDefaultInfantryState,
+  InfantryBVWeaponField,
+} from '@/unit-editor/infantryState';
 import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapping';
 import { serializeCustomSmallUnitState } from '@/utils/serialization/CustomUnitSerializer';
 

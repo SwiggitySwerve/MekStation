@@ -30,10 +30,10 @@ import {
 } from '@/lib/multiplayer/server/matchUnitBootstrap';
 import { ServerMatchHost } from '@/lib/multiplayer/server/ServerMatchHost';
 import { matchLogStorage } from '@/lib/p2p/matchLogStorage';
+import { persistEncounterGame } from '@/lib/replay-library/persistEncounterGame';
+import { persistQuickGame } from '@/lib/replay-library/persistQuickGame';
 import { usePreBattleLaunch } from '@/pages-modules/gameplay/encounters/usePreBattleLaunch';
 import { buildEncounterPersistBody } from '@/pages-modules/gameplay/games/persistEncounterFromSession';
-import { persistEncounterGame } from '@/replay-library/persistEncounterGame';
-import { persistQuickGame } from '@/replay-library/persistQuickGame';
 import {
   getSQLiteService,
   resetSQLiteService,

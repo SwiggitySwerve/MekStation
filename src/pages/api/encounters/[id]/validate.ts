@@ -12,7 +12,7 @@ import {
   rejectUnexpectedMethod as rejectValidateMethod,
   sendCaughtApiError as sendValidateEncounterError,
   type ApiErrorResponse,
-} from '@/pages-modules/api/routeHelpers';
+} from '@/api-routes/routeHelpers';
 import { getEncounterService } from '@/services/encounter/EncounterService';
 import { IEncounterValidationResult } from '@/types/encounter';
 

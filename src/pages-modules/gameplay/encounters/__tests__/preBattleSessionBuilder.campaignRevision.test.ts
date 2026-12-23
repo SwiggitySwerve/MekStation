@@ -8,7 +8,7 @@ import 'fake-indexeddb/auto';
 import { IDBFactory } from 'fake-indexeddb';
 import { deserialize, serialize } from 'node:v8';
 
-import type { CampaignRosterBinding } from '@/lib/gameplay/preBattleSessionBuilder';
+import type { CampaignRosterBinding } from '@/lib/battle-session/preBattleSessionBuilder';
 import type { IFullUnit } from '@/services/units/CanonicalUnitService';
 import type { IForce } from '@/types/force';
 
@@ -18,10 +18,10 @@ import { recoverInteractiveSession } from '@/engine/InteractiveSession';
 import { persistInteractiveLaunchRecoveryLog } from '@/engine/InteractiveSession.persistence';
 import { deriveAdaptedUnitsFromSession } from '@/engine/InteractiveSession.recovery';
 import { gameUnitsWithAdaptedCombatSeeds } from '@/engine/InteractiveSession.setup';
+import { buildPreparedBattleData } from '@/lib/battle-session/preBattleSessionBuilder';
+import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
 import { refMatchesRecordedSource } from '@/lib/campaign/readiness/rosterDesignReference';
-import { buildPreparedBattleData } from '@/lib/gameplay/preBattleSessionBuilder';
 import { MatchLogStorage } from '@/lib/p2p/matchLogStorage';
-import { fetchAssignedDesign } from '@/services/campaignPersistence/fetchAssignedDesign';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { ForcePosition, ForceStatus, ForceType } from '@/types/force';
 import { GameSide } from '@/types/gameplay';
@@ -43,7 +43,7 @@ jest.mock('@/services/units/CustomUnitApiService', () => ({
 }));
 
 const DESIGN = 'custom-campaign-atlas';
-jest.mock('@/services/campaignPersistence/fetchAssignedDesign', () => ({
+jest.mock('@/lib/campaign/fetchAssignedDesign', () => ({
   fetchAssignedDesign: jest.fn(),
 }));
 const getById = jest.mocked(customUnitApiService.getById);

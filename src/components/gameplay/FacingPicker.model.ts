@@ -2,7 +2,7 @@
  * Facing picker tables shared by the grid and dial layouts, so the world
  * compass names and arrow glyphs have one owner.
  */
-import { HEX6_LABELS } from '@/lib/gameplay/facingRules';
+import { HEX6_LABELS } from '@/lib/battle-session/facingRules';
 import { Facing } from '@/types/gameplay';
 
 /** World compass name of each facing, shared by every picker layout. */

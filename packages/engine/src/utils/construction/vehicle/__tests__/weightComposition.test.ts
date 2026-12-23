@@ -11,13 +11,13 @@ import { SupportVehicleUnitHandler } from '@/services/units/handlers/SupportVehi
 import vehicleSources from '@/services/units/unitLoaderService/__tests__/fixtures/vehicles.pinned.json';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
 import { createVehicleStore } from '@/stores/useVehicleStore';
-import { createDefaultVehicleState } from '@/stores/vehicleState';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
 import { Era } from '@/types/temporal/Era';
 import { GroundMotionType as M } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
+import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 import { serializeCustomVehicleState } from '@/utils/serialization/CustomUnitSerializer';
 
 import {

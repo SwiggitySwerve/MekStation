@@ -29,7 +29,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import type { InteractiveSession } from '@/engine/InteractiveSession';
-import type { ISelectedUnitProjection } from '@/lib/gameplay/planning/selectedUnit';
+import type { ISelectedUnitProjection } from '@/lib/battle-session/planning/selectedUnit';
 import type { IWeapon } from '@/simulation/ai/types';
 import type {
   IAttackDeclaredPayload,
@@ -49,8 +49,8 @@ import { declareInteractiveSessionAttackGroup } from '@/engine/InteractiveSessio
 import {
   combatProjectionForAttackTarget,
   forecastOptionsForAttackPlan,
-} from '@/lib/gameplay/planning/combatPlan';
-import { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
+} from '@/lib/battle-session/planning/combatPlan';
+import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import {
   Facing,
   GameEventType,

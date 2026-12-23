@@ -46,7 +46,7 @@ import {
   buildGameplayTokenProjection,
   buildGameplayVisibilityState,
 } from '@/components/gameplay/GameplayLayout.tokens';
-import { type IFogContactObservation } from '@/lib/gameplay/gameplayTokens';
+import { type IFogContactObservation } from '@/lib/battle-session/gameplayTokens';
 import {
   Facing,
   GameEventType,

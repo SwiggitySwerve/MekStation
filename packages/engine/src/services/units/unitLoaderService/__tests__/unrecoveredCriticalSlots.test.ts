@@ -1,23 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { UnitState } from '@/stores/unitState';
 import type { IUnrecoveredCriticalSlot } from '@/types/unit/UnitLoadDiagnostics';
+import type { UnitState } from '@/unit-editor/unitState';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
-import {
-  createLibrarySaveReceipt,
-  getEditableUnitSnapshot,
-  getUnitDraftFingerprint,
-  getUnitLibraryFingerprint,
-} from '@/stores/unit/unitEditSnapshot';
-import {
-  normalizeUnitSaveEquipmentIds,
-  stringifyUnitSaveFingerprint,
-} from '@/stores/unitSaveFingerprints';
-import { LIBRARY_WRITER_VERSION } from '@/stores/unitSaveState';
-import { getEditorSaveState } from '@/stores/unitSaveStateAdapters';
 import {
   clearAllStores,
   hydrateOrCreateUnit,
@@ -25,6 +13,18 @@ import {
 import { createUnitStore } from '@/stores/useUnitStore';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { Era } from '@/types/temporal/Era';
+import {
+  createLibrarySaveReceipt,
+  getEditableUnitSnapshot,
+  getUnitDraftFingerprint,
+  getUnitLibraryFingerprint,
+} from '@/unit-editor/unitEditSnapshot';
+import {
+  normalizeUnitSaveEquipmentIds,
+  stringifyUnitSaveFingerprint,
+} from '@/unit-editor/unitSaveFingerprints';
+import { LIBRARY_WRITER_VERSION } from '@/unit-editor/unitSaveState';
+import { getEditorSaveState } from '@/unit-editor/unitSaveStateAdapters';
 import {
   SOURCE_ONLY_FACTS,
   serializeCustomUnitState,

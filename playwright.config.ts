@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 import path from 'node:path';
 
-import { assertPortNotReserved } from './packages/play/src/lib/server/reservedPorts.js';
+import { assertPortNotReserved } from './packages/server/src/lib/server/reservedPorts.js';
 
 const e2ePort = Number.parseInt(process.env.MEKSTATION_E2E_PORT ?? '3600', 10);
 if (!Number.isInteger(e2ePort) || e2ePort < 1 || e2ePort > 65535) {

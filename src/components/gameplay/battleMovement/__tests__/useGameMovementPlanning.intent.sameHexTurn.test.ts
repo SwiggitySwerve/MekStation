@@ -20,7 +20,7 @@ import {
   selectBudgetOptions,
   selectLedgerTotalMp,
   selectRouteCheckedAffordableBudgets,
-} from '@/lib/gameplay/planning/movementIntent';
+} from '@/lib/battle-session/planning/movementIntent';
 import { SeededD6Roller, SeededRandom } from '@/simulation/core';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import { useGameplayStore } from '@/stores/useGameplayStore';

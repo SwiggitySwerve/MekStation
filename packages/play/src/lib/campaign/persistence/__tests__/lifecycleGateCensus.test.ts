@@ -96,10 +96,7 @@ describe('reader gate census', () => {
     for (const file of files) {
       const name = rel(file);
       // The routes themselves are the other side of the wire.
-      if (
-        name.startsWith('pages/api/') ||
-        name.startsWith('pages-modules/api/')
-      ) {
+      if (name.startsWith('pages/api/') || name.startsWith('api-routes/')) {
         continue;
       }
       const text = code(file);
@@ -122,7 +119,7 @@ describe('reader gate census', () => {
         fetches: 4,
         headers: 4,
       },
-      'services/campaignPersistence/fetchAssignedDesign.ts': {
+      'lib/campaign/fetchAssignedDesign.ts': {
         fetches: 1,
         headers: 1,
       },
@@ -143,10 +140,10 @@ describe('reader gate census', () => {
     'pages/api/campaigns/[id]/adopt.ts',
     'pages/api/campaigns/[id]/commands.ts',
     'pages/api/campaigns/redeem.ts',
-    'pages-modules/api/campaignAssignedDesignRoute.ts',
+    'api-routes/campaignAssignedDesignRoute.ts',
   ])('the route %s imports and calls the gate', (route) => {
     const text = fs.readFileSync(fileOf(route), 'utf8');
-    expect(text).toMatch(/from '@\/pages-modules\/api\/campaignLifecycleGate'/);
+    expect(text).toMatch(/from '@\/api-routes\/campaignLifecycleGate'/);
     expect(text).toMatch(/refuseCampaignLifecycle\(/);
   });
 });

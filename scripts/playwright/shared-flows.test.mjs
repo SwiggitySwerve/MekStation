@@ -49,8 +49,8 @@ test('Solo campaign changes select the operations, custom design and recovery jo
     'src/pages/gameplay/campaigns/[id]/operations.tsx',
     'src/pages/api/campaigns/[id]/solo.ts',
     'src/pages-modules/gameplay/campaigns/solo/useSoloOperations.ts',
-    'packages/server/src/pages-modules/api/soloCampaignCommands.ts',
-    'packages/server/src/pages-modules/api/legacySoloWorkspaceGuard.ts',
+    'packages/server/src/api-routes/soloCampaignCommands.ts',
+    'packages/server/src/api-routes/legacySoloWorkspaceGuard.ts',
     'src/components/gameplay/soloDesk/deployment/SoloDeploymentForm.tsx',
     'src/components/gameplay/soloBattle/SoloBattleBoard.tsx',
     'src/components/gameplay/overlays/FiringArcOverlay.tsx',
@@ -87,11 +87,11 @@ test('solo modules moved out of the solo folders select the journey from either 
   // path and a move lists both, so each old and new path must select alone.
   for (const file of [
     'src/components/gameplay/soloBattle/soloBattleWeaponForecast.ts',
-    'packages/engine/src/lib/gameplay/soloBattleWeaponForecast.ts',
+    'packages/engine/src/lib/battle-session/soloBattleWeaponForecast.ts',
     'src/components/gameplay/soloReview/soloReplayOpening.ts',
     'src/hooks/replay/soloReplayOpening.ts',
     'src/components/gameplay/soloBattle/soloBattleBoard.model.ts',
-    'packages/engine/src/lib/gameplay/soloRoster.ts',
+    'packages/engine/src/lib/battle-session/soloRoster.ts',
   ]) {
     assert.deepEqual(
       flowSpecsForChanges(map, [file]),
@@ -104,7 +104,7 @@ test('solo modules moved out of the solo folders select the journey from either 
     );
   }
   for (const file of [
-    'packages/engine/src/lib/gameplay/preBattleSessionBuilder.ts',
+    'packages/engine/src/lib/battle-session/preBattleSessionBuilder.ts',
     'src/hooks/replay/useSharedReplayPlayer.ts',
   ])
     assert.ok(!flowSpecsForChanges(map, [file]).specs.includes(spec), file);
@@ -176,9 +176,9 @@ test('each #3611 runtime change independently selects the three movement journey
     'e2e/tactical-command-journey.spec.ts',
   ];
   for (const file of [
-    'packages/engine/src/lib/gameplay/planning/movementIntentRoutes.ts',
+    'packages/engine/src/lib/battle-session/planning/movementIntentRoutes.ts',
     'packages/engine/src/engine/adapters/CompendiumAdapter.turnRules.ts',
-    'packages/engine/src/lib/gameplay/planning/movementIntent.ts',
+    'packages/engine/src/lib/battle-session/planning/movementIntent.ts',
   ]) {
     assert.deepEqual(flowSpecsForChanges(map, [file]), {
       flows: [{ id: 'movement-rules', file }],
@@ -421,8 +421,8 @@ test('saved-design comparison, files, eligibility and fighter guidance select th
     'src/pages/compare/index.tsx',
     'src/pages/api/catalog.ts',
     'src/pages/compendium/units/[id].tsx',
-    'packages/server/src/pages-modules/api/catalogRoute.ts',
-    'packages/server/src/pages-modules/api/customDesignEligibilityRoute.ts',
+    'packages/server/src/api-routes/catalogRoute.ts',
+    'packages/server/src/api-routes/customDesignEligibilityRoute.ts',
     'src/pages-modules/compare/compareFetch.ts',
     'src/pages-modules/compare/designCompareLoader.ts',
     'src/pages-modules/units/OpenDesignButton.tsx',
@@ -457,7 +457,7 @@ test('saved-design comparison, files, eligibility and fighter guidance select th
     'packages/engine/src/services/conversion/BlkExportVehicle.ts',
     'packages/engine/src/services/conversion/BlkExportServiceCore.writers.ts',
     'packages/engine/src/types/unit/SavedDesignEligibility.ts',
-    'packages/engine/src/stores/unitSaveLineage.ts',
+    'packages/engine/src/unit-editor/unitSaveLineage.ts',
     'packages/server/src/lib/campaign/authority/soloEnrollment.ts',
     'src/components/customizer/aerospace/AerospaceArmorTab.tsx',
     'src/components/customizer/aerospace/AerospaceArmorTabSections.tsx',
@@ -509,7 +509,7 @@ test('guided battle and shared layout helpers select their browser journeys', ()
     'src/components/gameplay/battleDemo/DemoDamageTable.tsx',
     'src/pages/gameplay/demo.tsx',
     'src/pages-modules/gameplay/GuidedBattlePage.tsx',
-    'packages/engine/src/utils/equipmentNameAbbreviations.ts',
+    'packages/engine/src/utils/equipment/equipmentNameAbbreviations.ts',
     'e2e/helpers/guideLayout.ts',
   ])
     assert.ok(
@@ -687,7 +687,7 @@ test('the flush comparison, roster reload and reader gate select the recovery jo
     'src/stores/campaign/campaignFlushedCopy.ts',
     'src/stores/campaign/campaignRosterStore.helpers.ts',
     'src/stores/campaign/useCampaignRosterStore.ts',
-    'packages/server/src/pages-modules/api/campaignLifecycleGate.ts',
+    'packages/server/src/api-routes/campaignLifecycleGate.ts',
     'e2e/helpers/campaignUnload.ts',
   ]) {
     const { specs } = flowSpecsForChanges(map, [file]);

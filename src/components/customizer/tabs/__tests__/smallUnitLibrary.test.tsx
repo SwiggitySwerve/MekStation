@@ -20,13 +20,13 @@ import {
   getBattleArmorStore,
   clearAllBattleArmorStores,
 } from '@/stores/battleArmorStoreRegistry';
-import { computeProtoMechBVFromState } from '@/stores/protoMechState';
 import {
   getProtoMechStore,
   clearAllProtoMechStores,
 } from '@/stores/protoMechStoreRegistry';
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
 import { UnitContract } from '@/types/contracts';
+import { computeProtoMechBVFromState } from '@/unit-editor/protoMechState';
 import { calculateBattleArmorBVFromState } from '@/utils/construction/battlearmor/battleArmorBVAdapter';
 
 import { TargetedSaveUnitDialog } from '../MultiUnitTabs';

@@ -12,7 +12,7 @@ import type { GameplayVisibilityState } from '@/utils/gameplay/viewerVisibility'
 import {
   buildGameplayTokens,
   type IFogContactObservation,
-} from '@/lib/gameplay/gameplayTokens';
+} from '@/lib/battle-session/gameplayTokens';
 import { GamePhase } from '@/types/gameplay';
 import { deriveValidWeaponTargetIds } from '@/utils/gameplay/combatTargetIds';
 import { viewerKnownCombatState } from '@/utils/gameplay/viewerTokenVisibility';

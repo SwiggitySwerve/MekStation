@@ -27,7 +27,7 @@ import {
   selectLedgerTotalMp,
   selectLedgerTotalMpForMode,
   selectSameHexTurn,
-} from '@/lib/gameplay/planning/movementIntent';
+} from '@/lib/battle-session/planning/movementIntent';
 import {
   useGameplaySelector,
   useBattleDraftStore,

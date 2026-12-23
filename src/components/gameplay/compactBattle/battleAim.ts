@@ -10,7 +10,7 @@ import {
   composerReadings,
   previewWeaponAtTarget,
   type IComposerReadings,
-} from '@/lib/gameplay/planning/attackForecast';
+} from '@/lib/battle-session/planning/attackForecast';
 
 import type { IAttackComposerContext } from '../AttackIntentComposer';
 

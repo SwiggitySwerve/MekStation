@@ -12,7 +12,7 @@ import { Button, disabledButtonClasses } from '@/components/ui/Button';
 import {
   legalPhysicalOptions,
   physicalOptionsByTarget,
-} from '@/lib/gameplay/planning/physicalAttackOptions';
+} from '@/lib/battle-session/planning/physicalAttackOptions';
 import {
   ALL_AVAILABLE_WEAPONS,
   declareAttackIntent,

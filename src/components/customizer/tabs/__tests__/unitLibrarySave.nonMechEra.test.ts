@@ -6,8 +6,8 @@ import {
   clearNonMechSaveCases,
   nonMechSaveCases,
 } from '@/stores/__tests__/nonMechSaveState.test-support';
-import { getEditorLibraryFingerprint } from '@/stores/unitSaveStateAdapters';
 import { Era } from '@/types/temporal/Era';
+import { getEditorLibraryFingerprint } from '@/unit-editor/unitSaveStateAdapters';
 import { getEditorSaveEra } from '@/utils/serialization/CustomUnitSerializer';
 
 import { getLibrarySaveEditor } from '../MultiUnitTabsUnitState';

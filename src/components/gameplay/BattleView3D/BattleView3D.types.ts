@@ -1,4 +1,4 @@
-import type { IMovementBandCell } from '@/lib/gameplay/planning/movementBands';
+import type { IMovementBandCell } from '@/lib/battle-session/planning/movementBands';
 import type {
   IHexCoordinate,
   IHexTerrain,

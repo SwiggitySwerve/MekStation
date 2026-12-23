@@ -5,7 +5,7 @@ import type { IGameEvent, IGameSession } from '@/types/gameplay';
 import { EventLogDisplay } from '@/components/gameplay/EventLogDisplay';
 import { displayMovementRejections } from '@/components/gameplay/GameplayLayout.fogEvents';
 import { revealedWeaponNames } from '@/components/gameplay/turnSequence/shotSummary';
-import { buildEventActorLookup } from '@/lib/gameplay/gameplayTokens';
+import { buildEventActorLookup } from '@/lib/battle-session/gameplayTokens';
 
 export interface INetworkedBattleHistoryProps {
   /** The mirrored session; read only for unit names and the fog setting. */

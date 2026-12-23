@@ -2,7 +2,7 @@
  * units did this turn, as the declared one does (PhysicalAttackAction.java:
  * 206-272, Compute.java:3184-3337, MegaMek 48fcb2f64a1b). */
 import type { InteractiveSession } from '@/engine/InteractiveSession';
-import type { ISelectedUnitProjection } from '@/lib/gameplay/planning/selectedUnit';
+import type { ISelectedUnitProjection } from '@/lib/battle-session/planning/selectedUnit';
 import type { IHexGrid } from '@/types/gameplay';
 
 import { catalogBattle } from '@/engine/__tests__/catalogBattle';
@@ -11,7 +11,7 @@ import {
   hasMoved,
   hasShutDown,
 } from '@/engine/__tests__/unitCircumstances';
-import { physicalOptionsByTarget } from '@/lib/gameplay/planning/physicalAttackOptions';
+import { physicalOptionsByTarget } from '@/lib/battle-session/planning/physicalAttackOptions';
 import {
   GameEventType,
   GamePhase,

@@ -1,4 +1,4 @@
-import { normalizedCommandConversionMode } from '@/lib/gameplay/planning/runtimeConversionRules';
+import { normalizedCommandConversionMode } from '@/lib/battle-session/planning/runtimeConversionRules';
 import {
   GamePhase,
   TerrainType,

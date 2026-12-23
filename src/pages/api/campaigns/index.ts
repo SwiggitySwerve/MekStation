@@ -15,13 +15,13 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import type { ICampaignSummary } from '@/types/campaign/SerializedCampaign';
 
 import {
+  initializeApiDatabase,
+  sendCaughtApiError,
+} from '@/api-routes/routeHelpers';
+import {
   CAMPAIGN_LIST_OMISSIONS_HEADER,
   encodeCampaignListOmissions,
 } from '@/lib/campaign/persistence';
-import {
-  initializeApiDatabase,
-  sendCaughtApiError,
-} from '@/pages-modules/api/routeHelpers';
 import { listCampaignSummaries } from '@/services/campaignPersistence/CampaignPersistenceService';
 
 type ErrorResponse = { error: string };

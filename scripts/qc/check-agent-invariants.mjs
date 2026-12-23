@@ -131,8 +131,7 @@ function checkAgentDocLinks(root, add) {
 function isBrowserSurface(relFile) {
   return (
     isIn(relFile, 'src/components/') ||
-    (isIn(relFile, 'src/pages-modules/') &&
-      !isIn(relFile, 'src/pages-modules/api/')) ||
+    isIn(relFile, 'src/pages-modules/') ||
     (isIn(relFile, 'src/pages/') && !isIn(relFile, 'src/pages/api/'))
   );
 }
@@ -173,7 +172,7 @@ function checkSrcImport(relFile, imp, add) {
 
   const isServerSurface =
     isIn(relFile, 'src/lib/multiplayer/server/') ||
-    isIn(relFile, 'packages/server/src/pages-modules/api/');
+    isIn(relFile, 'packages/server/src/api-routes/');
   if (isServerSurface && isBrowserOnlySpecifier(relFile, imp.specifier)) {
     add(
       'no-browser-imports-in-server',

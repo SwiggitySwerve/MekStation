@@ -19,7 +19,7 @@ import {
   type UnitLookupOptions,
 } from '@/types/unit/UnitIndex';
 
-import { IUnitIndexEntry, IUnitQueryCriteria } from '../common/types';
+import { IUnitIndexEntry, IUnitQueryCriteria } from '../core/types';
 import { mapRawIndexRows, type RawUnitIndexEntry } from './unitIndexMapper';
 import { assertUnitShape } from './unitShapeGuard';
 

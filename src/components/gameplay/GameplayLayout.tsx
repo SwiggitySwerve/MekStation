@@ -7,18 +7,18 @@ import React, { useCallback, useMemo, useRef, useState } from 'react';
 
 import { hexTerrainFromGrid } from '@/engine/GameEngine.helpers';
 import { usePhaseQueueProjection } from '@/hooks/gameplay';
-import { revealedWeaponNames } from '@/lib/gameplay/battleWeaponNames';
-import { buildEventWeaponLookup } from '@/lib/gameplay/battleWeaponNames';
-import { buildEventActorLookup } from '@/lib/gameplay/gameplayTokens';
-import { deriveAttackInfeasibleReasons } from '@/lib/gameplay/planning/attackFeasibility';
+import { revealedWeaponNames } from '@/lib/battle-session/battleWeaponNames';
+import { buildEventWeaponLookup } from '@/lib/battle-session/battleWeaponNames';
+import { buildEventActorLookup } from '@/lib/battle-session/gameplayTokens';
+import { deriveAttackInfeasibleReasons } from '@/lib/battle-session/planning/attackFeasibility';
 import {
   selectPrimaryTargetId,
   selectSecondaryTargetIds,
-} from '@/lib/gameplay/planning/attackIntent';
+} from '@/lib/battle-session/planning/attackIntent';
 import {
   buildPhysicalAttackOptionsByTargetId,
   deriveValidPhysicalTargetIds,
-} from '@/lib/gameplay/planning/physicalAttackOptions';
+} from '@/lib/battle-session/planning/physicalAttackOptions';
 import { computeMovementHeat } from '@/simulation/runner/phases/heatPhaseCalculations';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import { useGameplaySelector } from '@/stores/useGameplayStore';

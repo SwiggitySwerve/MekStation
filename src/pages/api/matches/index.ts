@@ -18,7 +18,7 @@ import type { MatchLogSummary } from '@/types/gameplay/MatchLogSummary';
 import {
   initializeApiDatabase,
   sendCaughtApiError,
-} from '@/pages-modules/api/routeHelpers';
+} from '@/api-routes/routeHelpers';
 import {
   listMatchLogs,
   persistMatchLog,

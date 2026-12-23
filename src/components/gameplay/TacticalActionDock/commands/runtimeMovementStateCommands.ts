@@ -3,7 +3,7 @@ import {
   runtimeLamAirMekAutomaticLandingPatch,
   runtimeConversionActionUnavailableReason,
   runtimeConversionCommandMetadata,
-} from '@/lib/gameplay/planning/runtimeConversionRules';
+} from '@/lib/battle-session/planning/runtimeConversionRules';
 import {
   GamePhase,
   type ITacticalCommand,

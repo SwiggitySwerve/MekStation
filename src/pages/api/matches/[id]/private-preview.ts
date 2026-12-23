@@ -1,1 +1,1 @@
-export { default } from '@/pages-modules/api/matchPrivatePreviewRoute';
+export { default } from '@/api-routes/matchPrivatePreviewRoute';

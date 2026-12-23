@@ -18,7 +18,7 @@ import type { IWeapon } from '@/simulation/ai/types';
 
 import { createDemoWeapons } from '@/__fixtures__/gameplay/demoSession';
 import { extractWeapons } from '@/engine/adapters/CompendiumAdapter.weapons';
-import { weaponStatusToPlanningWeapon } from '@/lib/gameplay/planning/planningWeapons';
+import { weaponStatusToPlanningWeapon } from '@/lib/battle-session/planning/planningWeapons';
 import { resolveSpecialProjectileHit } from '@/simulation/runner/phases/weaponAttackFiringModeProjectiles';
 import {
   buildWeaponLookupFromCatalogFiles,

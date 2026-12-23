@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { Button, Card } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
-import { navigateToGameSession } from '@/lib/gameplay/tacticalNavigation';
+import { navigateToGameSession } from '@/lib/battle-session/tacticalNavigation';
 import GameSessionPage from '@/pages/gameplay/games/[id]';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';

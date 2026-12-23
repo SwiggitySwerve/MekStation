@@ -12,7 +12,7 @@ import type { ICommittedMovementValidationInput } from '@/utils/gameplay/movemen
 import {
   buildMovementPlan,
   mergeRunMovementRangeHexes,
-} from '@/lib/gameplay/planning/movementPlan';
+} from '@/lib/battle-session/planning/movementPlan';
 import { Facing, GameSide, MovementType, TerrainType } from '@/types/gameplay';
 import { deriveMovementRangeHexForDestination } from '@/utils/gameplay/movement/reachable';
 

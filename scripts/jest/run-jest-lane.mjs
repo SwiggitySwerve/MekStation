@@ -23,7 +23,7 @@ const perfSensitiveTests = [
   'packages/server/src/lib/multiplayer/server/__tests__/campaignHostIntentServerTime.test.ts',
   'packages/server/src/lib/multiplayer/server/__tests__/MatchStoreStress.test.ts',
   'src/__tests__/performance.test.tsx',
-  'packages/server/src/replay-library/__tests__/storedBvRepair.cost.test.ts',
+  'packages/server/src/lib/replay-library/__tests__/storedBvRepair.cost.test.ts',
 ];
 
 const lanes = {

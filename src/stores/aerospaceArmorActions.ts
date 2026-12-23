@@ -1,11 +1,3 @@
-import {
-  createEmptyAerospaceArmorAllocation,
-  type AerospaceActions,
-  type AerospaceStore,
-  type AerospaceStoreSet,
-  type IAerospaceArmorAllocation,
-} from '@/stores/aerospaceState';
-import { modifiedPatch } from '@/stores/unitStoreIdentityActions';
 /** Single store boundary for aerospace armor and support rating edits. */
 import {
   editSupportArmorType,
@@ -14,6 +6,14 @@ import {
 } from '@/types/construction/supportArmorEdit';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
+import {
+  createEmptyAerospaceArmorAllocation,
+  type AerospaceActions,
+  type AerospaceStore,
+  type AerospaceStoreSet,
+  type IAerospaceArmorAllocation,
+} from '@/unit-editor/aerospaceState';
+import { modifiedPatch } from '@/unit-editor/unitStoreIdentityActions';
 import { smallCraftArmor } from '@/utils/construction/aerospace/armor';
 import { fighterArmor } from '@/utils/construction/aerospace/armorArcCalculations';
 import { projectAerospaceEditorMassDocument } from '@/utils/construction/aerospace/editorMassDocument';

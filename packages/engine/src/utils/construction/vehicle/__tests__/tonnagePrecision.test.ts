@@ -14,7 +14,6 @@
 
 import type { IEquipmentItem } from '@/types/equipment';
 
-import { createDefaultVehicleState } from '@/stores/vehicleState';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import {
   EngineType,
@@ -25,6 +24,7 @@ import { TechBase } from '@/types/enums/TechBase';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
+import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 
 import { isSmallSupportVehicle } from '../engine';
 import {

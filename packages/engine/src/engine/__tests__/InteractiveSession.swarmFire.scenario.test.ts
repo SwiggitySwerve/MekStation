@@ -13,7 +13,7 @@
  * the exact same mutation a successful SwarmAttack would perform.
  */
 
-import type { IBASwarmFireSquadDef } from '@/lib/combat/baCombat';
+import type { IBASwarmFireSquadDef } from '@/utils/gameplay/battlearmor/baCombat';
 import type { IResolveSwarmFireOptions } from '@/utils/gameplay/battlearmor/swarmFireResolver';
 
 import { withUnitState } from '@/__tests__/helpers/sessionState';

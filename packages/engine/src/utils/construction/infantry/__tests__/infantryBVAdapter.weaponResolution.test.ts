@@ -4,10 +4,10 @@
  * a rifle, and one weapon reference means the same weapon on both.
  */
 import { RecordSheetService } from '@/services/printing/RecordSheetService';
-import { createDefaultInfantryState } from '@/stores/infantryState';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { InfantryMotive } from '@/types/unit/InfantryInterfaces';
 import { InfantryArmorKit } from '@/types/unit/PersonnelInterfaces';
+import { createDefaultInfantryState } from '@/unit-editor/infantryState';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 
 import {

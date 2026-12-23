@@ -23,13 +23,7 @@ import {
   getUnitEditHistory,
   runUnitEditTransaction,
 } from '@/stores/unit/unitEditHistory';
-import {
-  getUnitDraftFingerprint,
-  getUnitLibraryFingerprint,
-  recordUnitLibrarySave,
-} from '@/stores/unit/unitEditSnapshot';
 import { createUnitStore } from '@/stores/unit/useUnitStore';
-import { type UnitState } from '@/stores/unitState';
 import {
   clearAllStores,
   createUnitFromFullState,
@@ -44,6 +38,12 @@ import { TechBase } from '@/types/enums/TechBase';
 import { Era } from '@/types/temporal/Era';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import { type ISerializedStructure } from '@/types/unit/UnitSerialization';
+import {
+  getUnitDraftFingerprint,
+  getUnitLibraryFingerprint,
+  recordUnitLibrarySave,
+} from '@/unit-editor/unitEditSnapshot';
+import { type UnitState } from '@/unit-editor/unitState';
 import { getEquipmentPayloadWeight } from '@/utils/equipment/equipmentWeightAccounting';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 

@@ -14,7 +14,7 @@ import type {
 } from '@/utils/gameplay/physicalAttacks/types';
 import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapProjection';
 
-import { buildPhysicalAttackOptionsByTargetId } from '@/lib/gameplay/planning/physicalAttackOptions';
+import { buildPhysicalAttackOptionsByTargetId } from '@/lib/battle-session/planning/physicalAttackOptions';
 import { GamePhase } from '@/types/gameplay';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
 import {

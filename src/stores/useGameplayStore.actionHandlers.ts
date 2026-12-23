@@ -6,7 +6,7 @@ import type {
 
 // Benign module cycle (same shape as useGameplayStore.helpers): the
 // attackIntent module never touches this file during module evaluation.
-import { focusTargetReducer } from '@/lib/gameplay/planning/attackIntent';
+import { focusTargetReducer } from '@/lib/battle-session/planning/attackIntent';
 import {
   Facing,
   GamePhase,

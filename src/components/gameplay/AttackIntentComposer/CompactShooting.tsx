@@ -4,7 +4,7 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 
-import type { IAttackComposerContext } from '@/lib/gameplay/planning/attackComposerContext';
+import type { IAttackComposerContext } from '@/lib/battle-session/planning/attackComposerContext';
 import type {
   IAttackIntentState,
   IUnitGameState,

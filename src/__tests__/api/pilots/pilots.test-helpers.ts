@@ -35,8 +35,8 @@ import {
 jest.mock('@/services/persistence/SQLiteService');
 jest.mock('@/services/pilots');
 // No enrolled solo workspace here; soloWorkspaceLegacyIsolation covers one.
-jest.mock('@/pages-modules/api/legacySoloWorkspaceGuard', () => ({
-  ...jest.requireActual('@/pages-modules/api/legacySoloWorkspaceGuard'),
+jest.mock('@/api-routes/legacySoloWorkspaceGuard', () => ({
+  ...jest.requireActual('@/api-routes/legacySoloWorkspaceGuard'),
   pilotHeldBySoloWorkspace: () => false,
 }));
 jest.mock('@/types/pilot', () => {

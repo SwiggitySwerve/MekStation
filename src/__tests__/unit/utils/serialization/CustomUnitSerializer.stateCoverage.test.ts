@@ -1,6 +1,5 @@
 import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
 
-import { createDefaultUnitState, type UnitState } from '@/stores/unitState';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
@@ -8,6 +7,10 @@ import { UnitContract } from '@/types/contracts';
 import { TechBase } from '@/types/enums/TechBase';
 import { Era } from '@/types/temporal/Era';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import {
+  createDefaultUnitState,
+  type UnitState,
+} from '@/unit-editor/unitState';
 import {
   SOURCE_ONLY_FACTS,
   serializeCustomUnitState,

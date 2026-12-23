@@ -22,12 +22,12 @@
 import type { IMaxStateRosterUnit } from '@/lib/campaign/maxState/unitMaxStateResolver';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
+import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
 import {
   matchesAssignedMaxima,
   reconcileAssignedUnitMaxStates,
   resolveMissingUnitMaxStates,
 } from '@/lib/campaign/maxState/unitMaxStateResolver';
-import { fetchAssignedDesign } from '@/services/campaignPersistence/fetchAssignedDesign';
 
 import {
   getCampaignStoreForRoster,

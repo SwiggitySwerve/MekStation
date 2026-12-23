@@ -12,8 +12,6 @@ import {
   parseUnit,
   UnitLoaderService,
 } from '@/services/units/unitLoaderService';
-import { getUnitLibraryFingerprint } from '@/stores/unit/unitEditSnapshot';
-import { createDefaultUnitState, type UnitState } from '@/stores/unitState';
 import {
   CockpitType,
   getCockpitSourceTag,
@@ -31,6 +29,11 @@ import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
 import { Era } from '@/types/temporal/Era';
+import { getUnitLibraryFingerprint } from '@/unit-editor/unitEditSnapshot';
+import {
+  createDefaultUnitState,
+  type UnitState,
+} from '@/unit-editor/unitState';
 import { calculateUnitBV } from '@/utils/construction/mechBV/calculator';
 import { JumpJetType } from '@/utils/construction/movementCalculations';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';

@@ -1,30 +1,30 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-import type { VehicleState } from '@/stores/vehicleState';
+import type { VehicleState } from '@/unit-editor/vehicleState';
 import type { serializeCustomVehicleState } from '@/utils/serialization/CustomUnitSerializer';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
+import { TechBase } from '@/types/enums/TechBase';
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import {
   createDefaultAerospaceState,
   type AerospaceState,
-} from '@/stores/aerospaceState';
-import { stringifyUnitSaveFingerprint } from '@/stores/unitSaveFingerprints';
+} from '@/unit-editor/aerospaceState';
+import { stringifyUnitSaveFingerprint } from '@/unit-editor/unitSaveFingerprints';
 import {
   createEditorLibrarySaveReceipt,
   getEditorDraftFingerprint,
   getEditorLibraryFingerprint,
   getEditorLibrarySavePatch,
   getEditorSaveState,
-} from '@/stores/unitSaveStateAdapters';
+} from '@/unit-editor/unitSaveStateAdapters';
 import {
   rederiveVehicleCrew,
   withDerivedVehicleCrew,
-} from '@/stores/vehicleCrewDerivation';
-import { TechBase } from '@/types/enums/TechBase';
-import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+} from '@/unit-editor/vehicleCrewDerivation';
 
 import { hydrateOrCreateAerospace } from '../aerospaceStoreRegistry';
 import {

@@ -26,9 +26,9 @@
 
 import React, { useMemo, useState } from 'react';
 
-import type { IAttackComposerContext } from '@/lib/gameplay/planning/attackComposerContext';
+import type { IAttackComposerContext } from '@/lib/battle-session/planning/attackComposerContext';
 
-import { composerReadings } from '@/lib/gameplay/planning/attackForecast';
+import { composerReadings } from '@/lib/battle-session/planning/attackForecast';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import {
   Facing,

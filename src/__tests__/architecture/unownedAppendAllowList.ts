@@ -335,10 +335,11 @@ export const UNOWNED_APPEND_ALLOWED_TEST_FILES: Readonly<
     category: 'fixture-fold-equal',
     reason: 'hand-built fixture; state equals fold(events)',
   },
-  'packages/engine/src/lib/combat/outcome/__tests__/combatOutcome.test.ts': {
-    category: 'fixture-fold-equal',
-    reason: 'hand-built fixture; state equals fold(events)',
-  },
+  'packages/engine/src/lib/battle-session/outcome/__tests__/combatOutcome.test.ts':
+    {
+      category: 'fixture-fold-equal',
+      reason: 'hand-built fixture; state equals fold(events)',
+    },
   'packages/server/src/lib/multiplayer/server/__tests__/scratchDecisionProjection.test.ts':
     {
       category: 'fixture-fold-equal',

@@ -1,6 +1,6 @@
 import type { ICapitalRecordSheetData } from '@/services/printing/recordsheet/dataExtractors.capital';
 
-import { ServiceError } from '@/services/common/errors';
+import { ServiceError } from '@/services/core/errors';
 import {
   capitalBayLabel,
   selectCapitalTemplate,

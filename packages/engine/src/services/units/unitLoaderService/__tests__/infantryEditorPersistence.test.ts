@@ -1,14 +1,14 @@
 import { readFileSync } from 'fs';
 
+import { createInfantryStore } from '@/stores/useInfantryStore';
+import { UnitContract, type IUnitContract } from '@/types/contracts';
+import { Era } from '@/types/temporal/Era';
 import {
   computeInfantryStateBV,
   createDefaultInfantryState,
   type InfantryState,
-} from '@/stores/infantryState';
-import { pickPersistedInfantryState } from '@/stores/unitDraftPersistence';
-import { createInfantryStore } from '@/stores/useInfantryStore';
-import { UnitContract, type IUnitContract } from '@/types/contracts';
-import { Era } from '@/types/temporal/Era';
+} from '@/unit-editor/infantryState';
+import { pickPersistedInfantryState } from '@/unit-editor/unitDraftPersistence';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import { computeInfantryCarryingWeightFromState } from '@/utils/construction/infantry/carryingWeight';
 import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapping';

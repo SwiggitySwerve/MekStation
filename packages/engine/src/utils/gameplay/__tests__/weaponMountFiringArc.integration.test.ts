@@ -1,4 +1,4 @@
-import type { IAttackComposerContext } from '@/lib/gameplay/planning/attackComposerContext';
+import type { IAttackComposerContext } from '@/lib/battle-session/planning/attackComposerContext';
 import type {
   IGameSession,
   IHex,
@@ -7,18 +7,18 @@ import type {
   IWeaponStatus,
 } from '@/types/gameplay';
 
-import { forecastByWeaponId } from '@/lib/gameplay/planning/attackForecast';
+import { forecastByWeaponId } from '@/lib/battle-session/planning/attackForecast';
 import {
   focusTargetReducer,
   INITIAL_ATTACK_INTENT_STATE,
   setComposedTwistReducer,
   toggleWeaponAssignmentReducer,
-} from '@/lib/gameplay/planning/attackIntent';
+} from '@/lib/battle-session/planning/attackIntent';
 import {
   deriveSecondaryTargetContext,
   deriveWeaponLegalityForTarget,
-} from '@/lib/gameplay/planning/attackIntent.derive';
-import { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
+} from '@/lib/battle-session/planning/attackIntent.derive';
+import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import {
   Facing,
   FiringArc,

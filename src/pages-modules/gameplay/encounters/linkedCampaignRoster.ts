@@ -1,5 +1,5 @@
+import type { CampaignRosterBinding } from '@/lib/battle-session/preBattleSessionBuilder';
 import type { IResolvedLaunchCampaign } from '@/lib/campaign/encounter/preBattleLaunchLinkage';
-import type { CampaignRosterBinding } from '@/lib/gameplay/preBattleSessionBuilder';
 import type { IForce } from '@/types/force';
 
 import { installCampaignPersistenceWiring } from '@/stores/campaign/campaignPersistenceWiring';

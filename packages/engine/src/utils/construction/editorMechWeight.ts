@@ -1,5 +1,5 @@
-import type { UnitState } from '@/stores/unitState';
-import type { IComponentSelections } from '@/stores/useMultiUnitStore.types';
+import type { IComponentSelections } from '@/unit-editor/multiUnitTabs';
+import type { UnitState } from '@/unit-editor/unitState';
 
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 

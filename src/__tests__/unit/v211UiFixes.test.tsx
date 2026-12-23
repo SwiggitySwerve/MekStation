@@ -11,7 +11,7 @@ import type { MatchLogSummary } from '@/types/gameplay/MatchLogSummary';
 
 import { EventLogDisplay } from '@/components/gameplay/EventLogDisplay';
 import { extractWeapons } from '@/engine/adapters/CompendiumAdapter.weapons';
-import { buildEventActorLookup } from '@/lib/gameplay/gameplayTokens';
+import { buildEventActorLookup } from '@/lib/battle-session/gameplayTokens';
 import GamesListPage from '@/pages/gameplay/games';
 import CustomUnitDetailPage from '@/pages/units/[id]';
 import {

@@ -1,9 +1,9 @@
+import type { IInfantryWeaponEntry } from '@/types/unit/InfantryInterfaces';
 /**
  * Pure editor rules for the infantry secondary weapon pick, its per-squad
  * default count and the Troopers / Squad refusal.
  */
-import type { InfantryState } from '@/stores/infantryState';
-import type { IInfantryWeaponEntry } from '@/types/unit/InfantryInterfaces';
+import type { InfantryState } from '@/unit-editor/infantryState';
 
 import { resolveEffectiveInfantryFacts } from '@/utils/construction/infantry/infantryEffectiveFacts';
 import { secondaryWeaponCount as countSecondaryWeapons } from '@/utils/construction/infantry/platoonComposition';

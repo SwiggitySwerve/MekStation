@@ -1,4 +1,4 @@
-import type { IAttackPlan } from '@/lib/gameplay/planning/plannedOrders';
+import type { IAttackPlan } from '@/lib/battle-session/planning/plannedOrders';
 
 export function getAttackPlanFor(
   plan: IAttackPlan,

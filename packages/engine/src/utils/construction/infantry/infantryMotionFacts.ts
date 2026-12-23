@@ -7,7 +7,7 @@
  * - `ConvInfantry.java:106-125,1980-2105,2890-2893`
  */
 
-import type { InfantryState } from '@/stores/infantryState';
+import type { InfantryState } from '@/unit-editor/infantryState';
 
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';

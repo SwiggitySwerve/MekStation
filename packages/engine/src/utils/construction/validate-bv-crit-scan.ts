@@ -1,5 +1,5 @@
 import { isMTFCriticalSlotSystemName } from '@/services/conversion/MTFVocabulary';
-import { parseEquipmentSizeNumber } from '@/utils/equipmentSize';
+import { parseEquipmentSizeNumber } from '@/utils/equipment/equipmentSize';
 
 import type { UnitData } from './validate-bv-types';
 

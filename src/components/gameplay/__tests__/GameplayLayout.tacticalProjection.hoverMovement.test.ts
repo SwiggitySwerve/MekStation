@@ -11,7 +11,7 @@ import type {
   IMovementRangeHex,
 } from '@/types/gameplay';
 
-import { withSameHexMovementOptions } from '@/lib/gameplay/planning/movementRangeOptions';
+import { withSameHexMovementOptions } from '@/lib/battle-session/planning/movementRangeOptions';
 import { GamePhase, GameSide, MovementType } from '@/types/gameplay';
 
 import { buildGameplayTacticalProjectionFrame } from '../GameplayLayout.tacticalProjection';

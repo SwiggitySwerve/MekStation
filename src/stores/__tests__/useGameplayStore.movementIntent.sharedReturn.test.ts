@@ -16,7 +16,7 @@ import {
   appendWaypointReducer,
   INITIAL_MOVEMENT_INTENT_STATE,
   lockInReducer,
-} from '@/lib/gameplay/planning/movementIntent';
+} from '@/lib/battle-session/planning/movementIntent';
 import { SeededRandom } from '@/simulation/core';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import { useGameplayStore } from '@/stores/useGameplayStore';

@@ -12,7 +12,6 @@
 
 import { describe, it, expect } from '@jest/globals';
 
-import { createDefaultProtoMechState } from '@/stores/protoMechState';
 import { createProtoMechStore } from '@/stores/useProtoMechStore';
 import { TechBase } from '@/types/enums/TechBase';
 import {
@@ -20,6 +19,7 @@ import {
   ProtoWeightClass,
 } from '@/types/unit/ProtoMechInterfaces';
 import { ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
+import { createDefaultProtoMechState } from '@/unit-editor/protoMechState';
 import {
   getProtoWeightClass,
   PROTO_VALIDATION_RULE_IDS,

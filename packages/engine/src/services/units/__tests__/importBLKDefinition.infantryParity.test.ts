@@ -21,14 +21,14 @@ import fs from 'node:fs';
 
 import { getBlkExportService } from '@/services/conversion/BlkExportService';
 import { BlkParserService } from '@/services/conversion/BlkParserService';
+import { UnitContract } from '@/types/contracts';
+import { Era } from '@/types/temporal/Era';
+import { InfantryArmorKit } from '@/types/unit/PersonnelInterfaces';
 import {
   computeInfantryStateBV,
   createDefaultInfantryState,
   type InfantryState,
-} from '@/stores/infantryState';
-import { UnitContract } from '@/types/contracts';
-import { Era } from '@/types/temporal/Era';
-import { InfantryArmorKit } from '@/types/unit/PersonnelInterfaces';
+} from '@/unit-editor/infantryState';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import { calculateInfantryBVFromUnit } from '@/utils/construction/infantry/infantryBVAdapter';
 import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapping';

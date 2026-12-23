@@ -19,7 +19,7 @@ import type { IAttackResolvedPayload } from '@/types/gameplay/GameSessionAttackE
 import type { IMovementCapability } from '@/types/gameplay/HexGridInterfaces';
 import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/types';
 
-import { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
+import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import { GameEventType, GameSide, MovementType } from '@/types/gameplay';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import {
@@ -271,9 +271,9 @@ export function enemyTargets(
 export {
   legalPhysicalOptions,
   physicalOptionsByTarget,
-} from '@/lib/gameplay/planning/physicalAttackOptions';
+} from '@/lib/battle-session/planning/physicalAttackOptions';
 
-export { filterSealedChoices as publicEvents } from '@/lib/gameplay/sealedChoices';
+export { filterSealedChoices as publicEvents } from '@/lib/battle-session/sealedChoices';
 
 const LEADING_GLYPH = /^[✓✕⚠]\s+/u;
 

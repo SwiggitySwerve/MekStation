@@ -20,10 +20,6 @@
  */
 
 import {
-  createDefaultAerospaceState,
-  type AerospaceState,
-} from '@/stores/aerospaceState';
-import {
   buildDuplicateAerospaceState,
   clearAllAerospaceStores,
   createAerospaceFromFullState,
@@ -31,16 +27,20 @@ import {
   hydrateOrCreateAerospace,
   mergeAerospaceDraftState,
 } from '@/stores/aerospaceStoreRegistry';
-import { pickPersistedAerospaceState } from '@/stores/unitDraftPersistence';
+import { EngineType } from '@/types/construction/EngineType';
+import { TechBase } from '@/types/enums/TechBase';
+import { AerospaceEngineType } from '@/types/unit/AerospaceInterfaces';
+import {
+  createDefaultAerospaceState,
+  type AerospaceState,
+} from '@/unit-editor/aerospaceState';
+import { pickPersistedAerospaceState } from '@/unit-editor/unitDraftPersistence';
 import {
   createEditorLibrarySaveReceipt,
   getEditorDraftFingerprint,
   getEditorLibrarySavePatch,
   getEditorSaveState,
-} from '@/stores/unitSaveStateAdapters';
-import { EngineType } from '@/types/construction/EngineType';
-import { TechBase } from '@/types/enums/TechBase';
-import { AerospaceEngineType } from '@/types/unit/AerospaceInterfaces';
+} from '@/unit-editor/unitSaveStateAdapters';
 
 function makeFwsState(overrides: Partial<AerospaceState> = {}): AerospaceState {
   return {

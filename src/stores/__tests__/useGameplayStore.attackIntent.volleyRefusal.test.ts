@@ -24,7 +24,7 @@ import {
   makeMediumLaser,
 } from '@/engine/__tests__/attackSessionFixtures';
 import { applyInteractiveSessionVolley } from '@/engine/InteractiveSession.actions.attack';
-import { INITIAL_ATTACK_INTENT_STATE } from '@/lib/gameplay/planning/attackIntent';
+import { INITIAL_ATTACK_INTENT_STATE } from '@/lib/battle-session/planning/attackIntent';
 import { Facing, GameEventType, GameSide } from '@/types/gameplay';
 import { torsoTwist } from '@/utils/gameplay/gameSessionTorsoTwist';
 

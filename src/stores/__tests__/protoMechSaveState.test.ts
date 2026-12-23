@@ -1,11 +1,11 @@
-import type { ProtoMechState } from '@/stores/protoMechState';
+import type { ProtoMechState } from '@/unit-editor/protoMechState';
 
-import { createDefaultProtoMechState } from '@/stores/protoMechState';
+import { createDefaultProtoMechState } from '@/unit-editor/protoMechState';
 import {
   createEditorLibrarySaveReceipt,
   getEditorDraftFingerprint,
   getEditorLibrarySavePatch,
-} from '@/stores/unitSaveStateAdapters';
+} from '@/unit-editor/unitSaveStateAdapters';
 import { PROTO_ARMOR_CODES } from '@/utils/construction/protomech/armorType';
 
 import { createProtoMechStore } from '../useProtoMechStore';

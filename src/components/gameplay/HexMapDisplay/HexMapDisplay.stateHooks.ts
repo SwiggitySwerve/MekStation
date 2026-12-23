@@ -15,7 +15,7 @@ import type {
 } from '@/types/gameplay';
 
 import { viewerKnownTokenPosition } from '@/components/gameplay/fogVisibility';
-import { withSameHexMovementOptions } from '@/lib/gameplay/planning/movementRangeOptions';
+import { withSameHexMovementOptions } from '@/lib/battle-session/planning/movementRangeOptions';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import { GamePhase, GameSide, TerrainType } from '@/types/gameplay';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';

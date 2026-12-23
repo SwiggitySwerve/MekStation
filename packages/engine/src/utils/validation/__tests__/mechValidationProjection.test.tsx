@@ -5,12 +5,15 @@ import { useUnitCalculations } from '@/hooks/useUnitCalculations';
 import { useMechValidationInput } from '@/hooks/validation/useMechValidationInput';
 import { useWeightValidation } from '@/hooks/validation/useWeightValidation';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
-import { createDefaultUnitState, type UnitState } from '@/stores/unitState';
 import { createUnitStore, UnitStoreContext } from '@/stores/useUnitStore';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums';
+import {
+  createDefaultUnitState,
+  type UnitState,
+} from '@/unit-editor/unitState';
 
 import {
   getMechConstructionSelections,

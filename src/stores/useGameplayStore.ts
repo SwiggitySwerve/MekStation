@@ -38,7 +38,7 @@ import {
   setComposedTwistReducer,
   toggleWeaponAssignmentReducer,
   undoLastWeaponReducer,
-} from '@/lib/gameplay/planning/attackIntent';
+} from '@/lib/battle-session/planning/attackIntent';
 import {
   addPostureActionReducer,
   appendWaypointReducer,
@@ -49,15 +49,15 @@ import {
   removeIntentItemReducer,
   resetCompositionReducer,
   setFinalFacingReducer,
-} from '@/lib/gameplay/planning/movementIntent';
+} from '@/lib/battle-session/planning/movementIntent';
 import {
   type IAttackPlan,
   type IPlannedMovement,
-} from '@/lib/gameplay/planning/plannedOrders';
+} from '@/lib/battle-session/planning/plannedOrders';
 import {
   projectSelectedUnit,
   type ISelectedUnitProjection,
-} from '@/lib/gameplay/planning/selectedUnit';
+} from '@/lib/battle-session/planning/selectedUnit';
 import {
   DEFAULT_UI_STATE,
   GamePhase,

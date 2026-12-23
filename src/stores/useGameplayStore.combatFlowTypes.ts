@@ -2,7 +2,7 @@ import type { InteractiveSession } from '@/engine/GameEngine';
 import type {
   IAttackPlan,
   IPlannedMovement,
-} from '@/lib/gameplay/planning/plannedOrders';
+} from '@/lib/battle-session/planning/plannedOrders';
 import type {
   IAttackIntentState,
   IGameSession,

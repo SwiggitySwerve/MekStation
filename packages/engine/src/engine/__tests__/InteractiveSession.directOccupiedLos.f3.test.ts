@@ -37,7 +37,7 @@ import type {
   IWeaponStatus,
 } from '@/types/gameplay';
 
-import { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
+import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import {
   Facing,
   GameEventType,

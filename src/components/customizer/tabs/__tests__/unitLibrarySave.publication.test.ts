@@ -7,11 +7,6 @@ import { mapAerospaceDefinitionToState } from '@/services/units/unitLoaderServic
 import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
 import { buildDuplicateAerospaceState } from '@/stores/aerospaceStoreRegistry';
-import {
-  pickPersistedAerospaceState,
-  pickPersistedVehicleState,
-} from '@/stores/unitDraftPersistence';
-import { getEditorLibraryFingerprint } from '@/stores/unitSaveStateAdapters';
 import { createAerospaceStore } from '@/stores/useAerospaceStore';
 import { createVehicleStore } from '@/stores/useVehicleStore';
 import {
@@ -22,6 +17,11 @@ import {
 import { UnitContract } from '@/types/contracts';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { Era, getEraForYear } from '@/types/temporal/Era';
+import {
+  pickPersistedAerospaceState,
+  pickPersistedVehicleState,
+} from '@/unit-editor/unitDraftPersistence';
+import { getEditorLibraryFingerprint } from '@/unit-editor/unitSaveStateAdapters';
 
 import { getLibrarySaveEditor } from '../MultiUnitTabsUnitState';
 import { serializeCustomLibraryState } from '../unitLibrarySave';

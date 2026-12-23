@@ -55,7 +55,7 @@ Take an item off when it is built. Add one when you leave something undone.
 - **Turnover ignores most of its reasons.** Ten of nineteen modifiers count for nothing, and a payout assumes a salary of 1,000 C-bills. _Where:_ `packages/play/src/lib/campaign/turnover/modifiers/stubModifiers.ts`, `turnoverCheck.ts`.
 - **Contract events.** The monthly events of a contract are written but never happen. _Where:_ `packages/play/src/lib/campaign/contracts/contractEvents.ts`.
 - **Award messages.** Earning an award shows no message, and eleven automatic award categories never award anything. _Where:_ `src/components/award/AwardEarnedToast.tsx`, `packages/play/src/lib/campaign/awards/categoryCheckers.ts`.
-- **The Timeline page is almost empty.** Its list is kept in memory, and the one thing added to it is that a battle result is waiting. _Where:_ `src/pages/audit/timeline.tsx`, `packages/play/src/services/events/EventStoreService.ts`.
+- **The Timeline page is almost empty.** Its list is kept in memory, and the one thing added to it is that a battle result is waiting. _Where:_ `src/pages/audit/timeline.tsx`, `packages/play/src/lib/events/EventStoreService.ts`.
 - **Look closer at the timeline.** Nothing shows why an event happened, compares two moments or saves a search. _Where:_ `src/components/audit/timeline/`.
 - **Warn before the day advances.** The dashboard lists what needs attention, but advancing the day asks nothing. _Where:_ `src/lib/campaign/hooks/useCampaignDashboardSummary.ts`.
 - **Finance summary and second jobs.** The Finances page shows no income, costs and net result for a period, and a second job is never paid. _Where:_ `src/components/campaign/command/FinancesPanel.tsx`.
@@ -105,7 +105,7 @@ Take an item off when it is built. Add one when you leave something undone.
 - **Pushing a unit into a landed DropShip.** A push looks only at the ship's centre hex, not at the six hexes around it. _Where:_ `packages/engine/src/utils/gameplay/physicalAttacks/displacementValidationCore.ts`.
 - **The Stabilize button does nothing.** It is shown in the movement phase, but nothing handles its `stabilize` action. Remove it or give it a rule. _Where:_ `src/components/gameplay/TacticalActionDock/commands/movementCommands.ts`.
 - **Six GM battle corrections.** Position, damage, heat, initiative, rescue and objective edits stay disabled until each writes an event, because the next event would erase them.
-- **Turn a vehicle's turret, and show where it points.** `pivotTurret` in `packages/engine/src/engine/InteractiveSession.ts` has no caller, so there is no order for it. The vehicle token can draw a turned turret, but nothing in the running app sets `turretFacing`; only a story and tests do. It also counts eight directions, while the board has six. _Where:_ `src/components/gameplay/UnitToken/VehicleToken.tsx`, `cardinal8ToRotationDeg` in `packages/engine/src/lib/gameplay/facingRules.ts`.
+- **Turn a vehicle's turret, and show where it points.** `pivotTurret` in `packages/engine/src/engine/InteractiveSession.ts` has no caller, so there is no order for it. The vehicle token can draw a turned turret, but nothing in the running app sets `turretFacing`; only a story and tests do. It also counts eight directions, while the board has six. _Where:_ `src/components/gameplay/UnitToken/VehicleToken.tsx`, `cardinal8ToRotationDeg` in `packages/engine/src/lib/battle-session/facingRules.ts`.
 - **RISC laser pulse module.** It can be mounted but changes nothing in a battle.
 - **Missile and ECM choices.** The player cannot choose which ammunition an MML fires indirectly, iATMs have no indirect fire or special rounds, and Angel ECM does not break missile locks.
 - **Vehicle and aircraft damage without effect.** A vehicle's "weapon jammed" critical does nothing, its Gauss rifles do not explode, and an aircraft never flies out of control. _Where:_ `packages/engine/src/utils/gameplay/vehicleHeatModel.ts` for a vehicle's heat, `criticalHitResolution/` beside it.
@@ -120,7 +120,7 @@ Take an item off when it is built. Add one when you leave something undone.
 - **A right-click menu on the map.** Right-clicking a hex or a unit offers no orders. _Where:_ `src/components/gameplay/HexMapDisplay/`.
 - **Show a map preset's real terrain.** The skirmish preview paints a preset in one terrain, while the battle mixes several. _Where:_ `src/components/gameplay/DeploymentZonePreview.tsx`.
 - **Copy an encounter or a force.** The server and the stores can; there is no button. _Where:_ `src/stores/useEncounterStore.apiActions.ts`.
-- **Campaign and PvP tabs in the replay library.** Always empty: only Quick Game and encounter battles are saved there, and campaign battles are not filed as such. _Where:_ `packages/server/src/replay-library/persistEncounterGame.ts`.
+- **Campaign and PvP tabs in the replay library.** Always empty: only Quick Game and encounter battles are saved there, and campaign battles are not filed as such. _Where:_ `packages/server/src/lib/replay-library/persistEncounterGame.ts`.
 
 Smaller known limits are written beside the code in its `*.RULES.md` files: heat, line of sight, terrain cover, cluster weapons, ProtoMechs, vehicles, quirks and pilot status.
 
@@ -172,7 +172,7 @@ This work moves to its own repository. Until then its records stay where its scr
 ## Building MekStation
 
 - **Start the installed app before a release.** Every check stops at "the installer exists and holds the right server files". Nothing automatic opens the packaged app. _Where:_ `.github/workflows/release.yml`, `desktop-packs.yml`. _Source:_ roadmap ledger, `L2-GUI-SMOKE`.
-- **Finished code that only a test page or a script runs.** The simulation viewer (`src/pages-modules/simulation-viewer/` and `src/components/simulation-viewer/`) is shown only by `src/pages/e2e/simulation-viewer.tsx`. The MegaMek board parser (`packages/engine/src/lib/parsers/megaMekBoard.ts`) is used only by `scripts/audit-megamek-board-import.ts`. Give each a screen or remove it with its page or script.
+- **Finished code that only a test page or a script runs.** The simulation viewer (`src/pages-modules/simulation-viewer/` and `src/components/simulation-viewer/`) is shown only by `src/pages/e2e/simulation-viewer.tsx`. The MegaMek board parser (`packages/engine/src/services/conversion/megaMekBoard.ts`) is used only by `scripts/audit-megamek-board-import.ts`. Give each a screen or remove it with its page or script.
 - **Put the v2.2 warnings in the release notes.** The notes are generated from commits, so the "one machine only" and "do not expose the port" text will not appear unless someone adds it. _Where:_ `docs/releases/v2.2.0-topology.md`, "Generate release notes" in `.github/workflows/release.yml`.
 - **Use less memory.** `equipmentBVCatalogData.ts` loads 38 files at start, and `CanonicalUnitService` never drops a unit it has loaded.
 - **A slow miniature test runs too often.** `stockMounts.test.ts` re-runs when anything in `public/` or `scripts/` changes. Narrow what it reads. _Where:_ `scripts/jest/cached-tests.js`.

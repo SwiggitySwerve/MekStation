@@ -6,19 +6,19 @@
  * `packages/engine/src/utils/construction/battlearmor/`.
  */
 
+import { BattleArmorLocation } from '@/types/construction/UnitLocation';
+import { IEquipmentItem } from '@/types/equipment';
 import {
   BattleArmorStore,
   createBattleArmorMountedEquipment,
-} from '@/stores/battleArmorState';
+} from '@/unit-editor/battleArmorState';
 import {
   addMountedEquipment,
   clearMountedEquipment,
   removeMountedEquipment,
   updateMountedEquipment,
-} from '@/stores/equipmentStoreActions';
-import { modifiedPatch } from '@/stores/unitStoreIdentityActions';
-import { BattleArmorLocation } from '@/types/construction/UnitLocation';
-import { IEquipmentItem } from '@/types/equipment';
+} from '@/unit-editor/equipmentStoreActions';
+import { modifiedPatch } from '@/unit-editor/unitStoreIdentityActions';
 import {
   stripBattleArmorMountQualifiers,
   syncBattleArmorChassisType,

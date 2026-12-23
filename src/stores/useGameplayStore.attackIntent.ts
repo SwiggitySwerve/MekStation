@@ -1,7 +1,7 @@
 /**
  * Commits the composed volley, or holds fire, from the gameplay store
  * (design D2). The volley itself is composed by
- * `lib/gameplay/planning/attackIntent`.
+ * `lib/battle-session/planning/attackIntent`.
  */
 
 import type { InteractiveSession } from '@/engine/GameEngine';
@@ -15,7 +15,7 @@ import type {
 import {
   INITIAL_ATTACK_INTENT_STATE,
   selectVolleyGroups,
-} from '@/lib/gameplay/planning/attackIntent';
+} from '@/lib/battle-session/planning/attackIntent';
 import { GameEventType, GamePhase } from '@/types/gameplay';
 import { isActivationComplete } from '@/utils/gameplay/gameSessionActivation';
 

@@ -12,16 +12,16 @@ import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { classifyCriticalSlotNoticeEntry } from '@/services/units/unitLoaderService/criticalSlotNoticeGroups';
 import { CriticalSlotEntrySubkind } from '@/services/units/unitLoaderService/criticalSlotNoticeTypes';
-import { getLibrarySaveLineage } from '@/stores/unitSaveLineage';
+import { getLibrarySaveLineage } from '@/unit-editor/unitSaveLineage';
 import {
   createUnitLibrarySaveReceipt,
   isUnitDraftModified,
-} from '@/stores/unitSaveState';
+} from '@/unit-editor/unitSaveState';
 import {
   getEditorDraftFingerprint,
   getEditorLibraryFingerprint,
   getEditorLibrarySavePatch,
-} from '@/stores/unitSaveStateAdapters';
+} from '@/unit-editor/unitSaveStateAdapters';
 import { logger } from '@/utils/logger';
 import {
   type CustomUnitSaveIdentity,

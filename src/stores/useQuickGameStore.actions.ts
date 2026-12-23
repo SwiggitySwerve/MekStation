@@ -4,11 +4,11 @@ import { getModifierConditions } from '@/constants/scenario/modifiers';
 import { createLiveBattleEngine } from '@/engine/createLiveBattleEngine';
 import { createGridFromGeneratedMap } from '@/engine/GameEngine.helpers';
 import { persistInteractiveLaunchRecoveryLog } from '@/engine/InteractiveSession.persistence';
-import { scenarioGenerator } from '@/services/generators';
 import {
   quickGameOpponentForce,
   quickGameScenarioRequest,
-} from '@/stores/quickGameOpponent';
+} from '@/lib/quick-game/quickGameOpponent';
+import { scenarioGenerator } from '@/services/generators';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import {
   GameStatus,

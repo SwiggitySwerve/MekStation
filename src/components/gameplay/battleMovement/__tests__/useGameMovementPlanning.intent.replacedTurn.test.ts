@@ -30,13 +30,13 @@ import {
   selectLedgerTotalMp,
   setFinalFacingReducer,
   type IBudgetProjectionContext,
-} from '@/lib/gameplay/planning/movementIntent';
+} from '@/lib/battle-session/planning/movementIntent';
 import {
   buildIntentEnvelopeHexes,
   finalFacingTurningMpCost,
   resolveIntentHoverPreview,
   resolveWaypointClick,
-} from '@/lib/gameplay/planning/movementIntentRoutes';
+} from '@/lib/battle-session/planning/movementIntentRoutes';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import {

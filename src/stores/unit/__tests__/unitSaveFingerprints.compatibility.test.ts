@@ -1,14 +1,5 @@
-import type { UnitState } from '@/stores/unitState';
+import type { UnitState } from '@/unit-editor/unitState';
 
-import {
-  getEditableUnitSnapshot,
-  getUnitDraftFingerprint,
-  getUnitEditFingerprint,
-  getUnitLibraryFingerprint,
-  recordUnitLibrarySave,
-} from '@/stores/unit/unitEditSnapshot';
-import { stringifyUnitSaveFingerprint } from '@/stores/unitSaveFingerprints';
-import { LIBRARY_WRITER_VERSION } from '@/stores/unitSaveState';
 import {
   clearAllStores,
   getUnitStore,
@@ -18,6 +9,15 @@ import { CockpitType } from '@/types/construction/CockpitType';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { TechBase } from '@/types/enums/TechBase';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import {
+  getEditableUnitSnapshot,
+  getUnitDraftFingerprint,
+  getUnitEditFingerprint,
+  getUnitLibraryFingerprint,
+  recordUnitLibrarySave,
+} from '@/unit-editor/unitEditSnapshot';
+import { stringifyUnitSaveFingerprint } from '@/unit-editor/unitSaveFingerprints';
+import { LIBRARY_WRITER_VERSION } from '@/unit-editor/unitSaveState';
 
 import { getUnitEditHistory } from '../unitEditHistory';
 import { createUnitStore } from '../useUnitStore';

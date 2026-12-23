@@ -24,7 +24,7 @@ import {
   appendWaypointReducer,
   INITIAL_MOVEMENT_INTENT_STATE,
   setFinalFacingReducer,
-} from '@/lib/gameplay/planning/movementIntent';
+} from '@/lib/battle-session/planning/movementIntent';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import {
   Facing,

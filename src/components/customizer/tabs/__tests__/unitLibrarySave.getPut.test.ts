@@ -13,7 +13,6 @@ import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { findEra } from '@/services/units/EnumParserRegistry';
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
-import { getUnitLibraryFingerprint } from '@/stores/unit/unitEditSnapshot';
 import {
   clearAllStores,
   createUnitFromFullState,
@@ -23,6 +22,7 @@ import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { Era } from '@/types/temporal/Era';
+import { getUnitLibraryFingerprint } from '@/unit-editor/unitEditSnapshot';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
 
 import { serializeCustomLibraryState } from '../unitLibrarySave';

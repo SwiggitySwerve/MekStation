@@ -11,7 +11,7 @@
  */
 
 import type { InteractiveSession } from '@/engine/GameEngine';
-import type { IAttackPlan } from '@/lib/gameplay/planning/plannedOrders';
+import type { IAttackPlan } from '@/lib/battle-session/planning/plannedOrders';
 
 import { Facing, GamePhase, GameSide, MovementType } from '@/types/gameplay';
 import {

@@ -27,8 +27,8 @@ import {
   intentToMovementDeclaration,
   popWaypointReducer,
   selectLedgerTotalMp,
-} from '@/lib/gameplay/planning/movementIntent';
-import { resolveWaypointClick } from '@/lib/gameplay/planning/movementIntentRoutes';
+} from '@/lib/battle-session/planning/movementIntent';
+import { resolveWaypointClick } from '@/lib/battle-session/planning/movementIntentRoutes';
 import {
   Facing,
   MovementType,

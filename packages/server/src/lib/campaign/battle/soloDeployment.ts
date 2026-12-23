@@ -9,6 +9,7 @@ import type { IGameUnit } from '@/types/gameplay';
 import type { IPilot } from '@/types/pilot';
 
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
+import { buildPreparedBattleData } from '@/lib/battle-session/preBattleSessionBuilder';
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
 import { battleCondition } from '@/lib/campaign/battle/battleCondition';
 import {
@@ -21,7 +22,6 @@ import {
   readyCanonicalCatalog,
 } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import { projectReadinessAuthority } from '@/lib/campaign/readiness/selectUnitReadiness';
-import { buildPreparedBattleData } from '@/lib/gameplay/preBattleSessionBuilder';
 import {
   hydrateEncounter,
   type IEncounterWithForces,

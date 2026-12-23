@@ -9,7 +9,7 @@ import {
   MAP_HEX_PAINT,
   type MapFillStrengths,
 } from '@/constants/mapOverlays';
-import { resolveMovementBandMode } from '@/lib/gameplay/planning/movementBands';
+import { resolveMovementBandMode } from '@/lib/battle-session/planning/movementBands';
 
 export type HexOverlayKind =
   | 'selected'

@@ -1,9 +1,9 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import { rejectUnexpectedMethod } from '@/api-routes/routeHelpers';
 import { rejectUnlessSameHost } from '@/lib/api/sameHostGuard';
 import { applySecurityHeaders } from '@/lib/api/security';
 import { LocalSeatBodySchema } from '@/lib/api/securitySchemas';
-import { rejectUnexpectedMethod } from '@/pages-modules/api/routeHelpers';
 import {
   getLocalSeatCredentialService,
   LocalSeatCredentialError,

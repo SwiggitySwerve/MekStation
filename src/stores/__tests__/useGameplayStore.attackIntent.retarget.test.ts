@@ -16,7 +16,7 @@ import {
   INITIAL_ATTACK_INTENT_STATE,
   selectPrimaryTargetId,
   selectSecondaryTargetIds,
-} from '@/lib/gameplay/planning/attackIntent';
+} from '@/lib/battle-session/planning/attackIntent';
 import { Facing, GamePhase, GameSide } from '@/types/gameplay';
 import { createGameSession } from '@/utils/gameplay/gameSession';
 import { baseGameUnit } from '@/utils/gameplay/gameState/__tests__/initialization.combatState.fixtures';

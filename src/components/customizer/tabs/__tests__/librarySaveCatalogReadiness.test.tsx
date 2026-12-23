@@ -30,20 +30,20 @@ import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 import { unitNameValidator } from '@/services/units/UnitNameValidator';
-import { getEditorSaveState } from '@/stores/unitSaveStateAdapters';
 import {
   clearAllStores,
   createUnitFromFullState,
 } from '@/stores/unitStoreRegistry';
 import { useTabManagerStore, type TabInfo } from '@/stores/useTabManagerStore';
 import { createVehicleStore } from '@/stores/useVehicleStore';
-import { createDefaultVehicleState } from '@/stores/vehicleState';
 import {
   clearAllVehicleStores,
   registerVehicleStore,
 } from '@/stores/vehicleStoreRegistry';
 import { TechBase } from '@/types/enums/TechBase';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { getEditorSaveState } from '@/unit-editor/unitSaveStateAdapters';
+import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 
 import madCat from '../../../../../public/data/units/battlemechs/6-dark-age/experimental/Mad Cat Mk IV (Prime).json';
 

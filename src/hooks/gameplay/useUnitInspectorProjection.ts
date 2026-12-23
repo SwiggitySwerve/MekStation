@@ -30,7 +30,7 @@ import type {
 } from '@/types/gameplay/TacticalShellInterfaces';
 
 import { pilotDisplayName } from '@/components/gameplay/pilotDisplayName';
-import { assertNoLeakedSecrets } from '@/services/intel/intelGuardrails';
+import { assertNoLeakedSecrets } from '@/lib/battle-session/intelGuardrails';
 import { GameSide } from '@/types/gameplay';
 import { sumLocationValues as sumValues } from '@/types/gameplay/CombatLocationHelpers';
 import {

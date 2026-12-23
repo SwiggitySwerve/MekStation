@@ -1,6 +1,6 @@
 import React from 'react';
 
-import { buildEventActorLookup } from '@/lib/gameplay/gameplayTokens';
+import { buildEventActorLookup } from '@/lib/battle-session/gameplayTokens';
 import {
   GameSide,
   type IGameSession,

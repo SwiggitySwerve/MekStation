@@ -1,6 +1,6 @@
 import { GameEngine } from '@/engine/GameEngine';
-import { INITIAL_ATTACK_INTENT_STATE } from '@/lib/gameplay/planning/attackIntent';
-import { INITIAL_MOVEMENT_INTENT_STATE } from '@/lib/gameplay/planning/movementIntent';
+import { INITIAL_ATTACK_INTENT_STATE } from '@/lib/battle-session/planning/attackIntent';
+import { INITIAL_MOVEMENT_INTENT_STATE } from '@/lib/battle-session/planning/movementIntent';
 import { Facing, GamePhase, GameSide } from '@/types/gameplay';
 import { turnUnit } from '@/utils/gameplay/__tests__/sequencedRoster';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';

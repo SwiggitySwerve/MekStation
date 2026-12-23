@@ -13,7 +13,6 @@ import {
 import React from 'react';
 
 import { CustomizerConfirmationProvider } from '@/components/customizer/dialogs/CustomizerConfirmationProvider';
-import { createDefaultAerospaceState } from '@/stores/aerospaceState';
 import {
   AerospaceStoreContext,
   createAerospaceStore,
@@ -23,6 +22,7 @@ import { EngineType } from '@/types/construction/EngineType';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
 import { AerospaceEngineType } from '@/types/unit/AerospaceInterfaces';
+import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
 import { FWS_FUEL_REQUIRED_ERROR } from '@/utils/construction/aerospace/fixedWingSupportFuel';
 
 import { AerospaceStructureTab } from '../AerospaceStructureTab';

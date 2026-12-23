@@ -8,7 +8,7 @@ import type {
 } from '@/types/gameplay/MapMovementLegend';
 
 import { projectActiveUnitId } from '@/hooks/gameplay/phaseQueueProjection';
-import { composerHoverMovementInfo } from '@/lib/gameplay/planning/movementIntentRoutes.followOn';
+import { composerHoverMovementInfo } from '@/lib/battle-session/planning/movementIntentRoutes.followOn';
 import {
   appendHoveredMovementProjection,
   buildMovementLegendState,
@@ -16,7 +16,7 @@ import {
   getEffectiveMovementMps,
   getPlannedMovementForSelectedUnit,
   type IEffectiveMovementMps,
-} from '@/lib/gameplay/planning/movementPlan';
+} from '@/lib/battle-session/planning/movementPlan';
 import {
   buildMovementGrid,
   buildMovementRangeLookup,
@@ -34,7 +34,7 @@ import {
   resolveMovementCapability,
   selectMovementPlan,
   shouldClearPlannedMovement,
-} from '@/lib/gameplay/planning/movementRange';
+} from '@/lib/battle-session/planning/movementRange';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import {
   Facing,

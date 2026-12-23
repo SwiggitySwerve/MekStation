@@ -7,8 +7,8 @@
 
 import React from 'react';
 
-import { computeInfantryStateCarryingWeight } from '@/stores/infantryState';
 import { useInfantryStore } from '@/stores/useInfantryStore';
+import { computeInfantryStateCarryingWeight } from '@/unit-editor/infantryState';
 
 import {
   useInfantryFieldGunControls,

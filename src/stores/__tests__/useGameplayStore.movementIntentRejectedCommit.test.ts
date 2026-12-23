@@ -15,7 +15,7 @@ import { applyInteractiveSessionMovement } from '@/engine/InteractiveSession.act
 import {
   appendWaypointReducer,
   lockInReducer,
-} from '@/lib/gameplay/planning/movementIntent';
+} from '@/lib/battle-session/planning/movementIntent';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { InteractivePhase } from '@/stores/useGameplayStore.helpers';

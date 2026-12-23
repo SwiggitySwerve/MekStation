@@ -11,14 +11,14 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import {
   pilotHeldBySoloWorkspace,
   SOLO_WORKSPACE_REFUSAL,
-} from '@/pages-modules/api/legacySoloWorkspaceGuard';
+} from '@/api-routes/legacySoloWorkspaceGuard';
 import {
   initializeApiDatabase as initPilotDb,
   rejectMissingQueryString as readPilotId,
   sendCaughtApiError as sendPilotError,
   sendOperationFailure as sendPilotFailure,
   type ApiErrorResponse,
-} from '@/pages-modules/api/routeHelpers';
+} from '@/api-routes/routeHelpers';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotService, IPilotOperationResult } from '@/services/pilots';
 import {

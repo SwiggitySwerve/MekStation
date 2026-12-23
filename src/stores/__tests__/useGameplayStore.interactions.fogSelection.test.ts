@@ -10,7 +10,7 @@
 import { describe, expect, it, jest } from '@jest/globals';
 
 import type { InteractiveSession } from '@/engine/GameEngine';
-import type { IAttackPlan } from '@/lib/gameplay/planning/plannedOrders';
+import type { IAttackPlan } from '@/lib/battle-session/planning/plannedOrders';
 import type { IGameSession } from '@/types/gameplay';
 
 import { createRecoveredGridFromSession } from '@/engine/InteractiveSession.recovery';

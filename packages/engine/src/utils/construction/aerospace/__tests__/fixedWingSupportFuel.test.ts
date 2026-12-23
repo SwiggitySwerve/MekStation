@@ -33,12 +33,12 @@ import { BlkParserService } from '@/services/conversion/BlkParserService';
 import fwsFixtures from '@/services/units/handlers/__tests__/fixtures/fixed-wing-support.json';
 import { FixedWingSupportUnitHandler } from '@/services/units/handlers/FixedWingSupportUnitHandler';
 import { initializeUnitTypeHandlers } from '@/services/units/handlers/initializeHandlers';
-import { createDefaultAerospaceState } from '@/stores/aerospaceState';
 import { EngineType } from '@/types/construction/EngineType';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
 import { AerospaceEngineType } from '@/types/unit/AerospaceInterfaces';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
 
 import { projectAerospaceEditorMassDocument } from '../editorMassDocument';
 import {

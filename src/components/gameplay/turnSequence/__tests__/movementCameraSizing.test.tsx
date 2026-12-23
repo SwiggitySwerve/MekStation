@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import React from 'react';
 
 import { HEX_COLORS } from '@/constants/hexMap';
-import { buildMovementBands } from '@/lib/gameplay/planning/movementBands';
+import { buildMovementBands } from '@/lib/battle-session/planning/movementBands';
 import { MovementType } from '@/types/gameplay';
 
 import { TileGlyph } from '../../HexMapDisplay/HexMapDisplay.mpLegendGlyphs';

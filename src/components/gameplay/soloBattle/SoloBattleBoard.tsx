@@ -6,14 +6,14 @@ import React, {
   useState,
 } from 'react';
 
+import type { ISoloCombatProfile } from '@/lib/battle-session/soloRoster';
 import type { CampaignAction } from '@/lib/campaign/battle/campaignAction';
-import type { ISoloCombatProfile } from '@/lib/gameplay/soloRoster';
 import type { IGameSession, IHexCoordinate } from '@/types/gameplay';
 
-import { revealedWeaponNames } from '@/lib/gameplay/battleWeaponNames';
-import { soloPlayerEvents } from '@/lib/gameplay/sealedChoices';
-import { weaponOptions } from '@/lib/gameplay/soloBattleWeaponForecast';
-import { projectSoloRoster } from '@/lib/gameplay/soloRoster';
+import { revealedWeaponNames } from '@/lib/battle-session/battleWeaponNames';
+import { soloPlayerEvents } from '@/lib/battle-session/sealedChoices';
+import { weaponOptions } from '@/lib/battle-session/soloBattleWeaponForecast';
+import { projectSoloRoster } from '@/lib/battle-session/soloRoster';
 import { GamePhase, GameSide, GameStatus } from '@/types/gameplay';
 import { hexTerrainFromGrid } from '@/utils/gameplay/sessionTerrain';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';

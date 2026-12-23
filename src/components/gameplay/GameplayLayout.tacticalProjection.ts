@@ -15,7 +15,7 @@ import type {
 } from '@/types/gameplay';
 import type { ITacticalMapProjectionFrame } from '@/utils/gameplay/tacticalMapProjection';
 
-import { withSameHexMovementOptions } from '@/lib/gameplay/planning/movementRangeOptions';
+import { withSameHexMovementOptions } from '@/lib/battle-session/planning/movementRangeOptions';
 import { GamePhase } from '@/types/gameplay';
 import { deriveSharedCombatRangeHexes } from '@/utils/gameplay/combatProjection.shared';
 import {

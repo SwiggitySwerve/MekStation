@@ -1,4 +1,4 @@
-import type { IPlannedMovement } from '@/lib/gameplay/planning/plannedOrders';
+import type { IPlannedMovement } from '@/lib/battle-session/planning/plannedOrders';
 import type {
   IHex,
   IMovementCapability,

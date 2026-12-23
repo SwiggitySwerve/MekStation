@@ -26,7 +26,7 @@ import {
 import {
   selectIntentWithoutSameHexTurn,
   type IBudgetProjectionContext,
-} from '@/lib/gameplay/planning/movementIntent';
+} from '@/lib/battle-session/planning/movementIntent';
 import {
   buildIntentEnvelopeHexes,
   finalFacingTurningMpCost,
@@ -37,7 +37,7 @@ import {
   selectIntentBudgetOptions,
   selectIntentForNextWaypoint,
   type IIntentHoverPreview,
-} from '@/lib/gameplay/planning/movementIntentRoutes';
+} from '@/lib/battle-session/planning/movementIntentRoutes';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import {
   Facing,

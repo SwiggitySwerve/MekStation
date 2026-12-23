@@ -17,9 +17,9 @@ import type { IGameSession, IUnitToken, IWeaponStatus } from '@/types/gameplay';
 
 import { declareInteractiveSessionAttackGroup } from '@/engine/InteractiveSession.actions.attack';
 import { createRecoveredGridFromSession } from '@/engine/InteractiveSession.recovery';
-import { forecastByWeaponId } from '@/lib/gameplay/planning/attackForecast';
-import { combatProjectionForAttackTarget } from '@/lib/gameplay/planning/combatPlan';
-import { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
+import { forecastByWeaponId } from '@/lib/battle-session/planning/attackForecast';
+import { combatProjectionForAttackTarget } from '@/lib/battle-session/planning/combatPlan';
+import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import {
   Facing,
   GameEventType,

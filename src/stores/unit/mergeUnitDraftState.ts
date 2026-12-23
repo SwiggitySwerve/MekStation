@@ -1,4 +1,4 @@
-import type { UnitState } from '@/stores/unitState';
+import type { UnitState } from '@/unit-editor/unitState';
 
 import { resolveXXLEngineSide } from '@/types/construction/EngineType';
 

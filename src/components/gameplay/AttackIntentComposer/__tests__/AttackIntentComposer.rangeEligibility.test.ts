@@ -5,7 +5,7 @@
  * (grounded DropShips measure from their closest occupied hex).
  */
 
-import type { IAttackComposerContext } from '@/lib/gameplay/planning/attackComposerContext';
+import type { IAttackComposerContext } from '@/lib/battle-session/planning/attackComposerContext';
 import type {
   IAttackIntentState,
   IGameSession,
@@ -17,7 +17,7 @@ import type {
 import { makeGrid } from '@/engine/__tests__/attackSessionFixtures';
 import { battle } from '@/engine/__tests__/rangedProtoMechFixtures';
 import { createRecoveredGridFromSession } from '@/engine/InteractiveSession.recovery';
-import { forecastByWeaponId } from '@/lib/gameplay/planning/attackForecast';
+import { forecastByWeaponId } from '@/lib/battle-session/planning/attackForecast';
 import { Facing, FiringArc, GameSide } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { createGameSession, startGame } from '@/utils/gameplay/gameSession';

@@ -1,12 +1,12 @@
 import { readJsonFile } from '@/services/equipment/EquipmentFileReader';
-import { createDefaultBattleArmorState } from '@/stores/battleArmorState';
-import { createDefaultProtoMechState } from '@/stores/protoMechState';
 import { createBattleArmorStore } from '@/stores/useBattleArmorStore';
 import { createProtoMechStore } from '@/stores/useProtoMechStore';
 import { WeaponContract } from '@/types/contracts/generated/weapon.zod';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { createDefaultBattleArmorState } from '@/unit-editor/battleArmorState';
+import { createDefaultProtoMechState } from '@/unit-editor/protoMechState';
 import { getEquipmentEntry } from '@/utils/construction/equipmentBVResolver';
 
 import lrmCatalog from '../../../../../../public/data/equipment/official/weapons/missile-lrm.json';

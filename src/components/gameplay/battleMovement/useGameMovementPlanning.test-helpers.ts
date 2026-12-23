@@ -22,7 +22,7 @@ import {
   movementTypeFromCommandPayload,
   movementTypeFromLegendSelection,
   movementPathFromRangeHex,
-} from '@/lib/gameplay/planning/movementPlan';
+} from '@/lib/battle-session/planning/movementPlan';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import {
   MovementType,

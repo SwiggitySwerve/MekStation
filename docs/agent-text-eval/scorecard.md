@@ -138,7 +138,7 @@ Per pre-registered **Rule 3** and Working Invariant 3 (`config/reference-policy/
 - `src/services/units/unitLoaderService/armActuators.RULES.md`
 - `src/services/units/unitLoaderService/criticalSlotEquipment.RULES.md`
 - `src/services/units/unitLoaderService/vrrpCockpit.RULES.md`
-- `src/stores/unitSaveState.rules.md`
+- `packages/engine/src/unit-editor/unitSaveState.rules.md`
 - `src/types/construction/CockpitType.RULES.md`
 - `src/types/construction/introductionDates.RULES.md`
 - `src/types/formats/BLK_ENGINE_CODES.md`

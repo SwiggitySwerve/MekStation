@@ -7,8 +7,8 @@ import type { CampaignAction } from '@/lib/campaign/battle/campaignAction';
 import type { IGameSession } from '@/types/gameplay';
 import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/types';
 
-import { legalPhysicalOptions } from '@/lib/gameplay/planning/physicalAttackOptions';
-import { projectSelectedUnit } from '@/lib/gameplay/planning/selectedUnit';
+import { legalPhysicalOptions } from '@/lib/battle-session/planning/physicalAttackOptions';
+import { projectSelectedUnit } from '@/lib/battle-session/planning/selectedUnit';
 import { GamePhase } from '@/types/gameplay';
 
 import type { PhysicalAttackIntent } from '../PhysicalAttackPanel';

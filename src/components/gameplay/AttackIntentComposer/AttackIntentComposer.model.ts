@@ -15,7 +15,7 @@
  *   - ledger totals → `deriveVolleyLedgerTotals` (phase 1).
  */
 
-import type { IAttackComposerContext } from '@/lib/gameplay/planning/attackComposerContext';
+import type { IAttackComposerContext } from '@/lib/battle-session/planning/attackComposerContext';
 import type {
   Facing,
   IAttackIntentState,
@@ -27,18 +27,18 @@ import { getAmmoExplosionTN, getShutdownTN } from '@/constants/heat';
 import {
   projectComposerAssignments,
   projectFocusedTargetPreview,
-} from '@/lib/gameplay/planning/attackForecast';
+} from '@/lib/battle-session/planning/attackForecast';
 import {
   selectPrimaryTargetId,
   selectVolleyGroups,
-} from '@/lib/gameplay/planning/attackIntent';
+} from '@/lib/battle-session/planning/attackIntent';
 import {
   deriveSecondaryTargetContext,
   deriveVolleyLedgerTotals,
   deriveWeaponLegalityForTarget,
   intentWeaponGeometry,
   type IVolleyLedgerTotals,
-} from '@/lib/gameplay/planning/attackIntent.derive';
+} from '@/lib/battle-session/planning/attackIntent.derive';
 import { getTwistedFacing } from '@/utils/gameplay/firingArc';
 import { standingHeat } from '@/utils/gameplay/heat';
 import {

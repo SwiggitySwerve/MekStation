@@ -1,7 +1,7 @@
 import type {
   IMovementBandCell,
   MovementBandEdgeKind,
-} from '@/lib/gameplay/planning/movementBands';
+} from '@/lib/battle-session/planning/movementBands';
 import type { IHexCoordinate } from '@/types/gameplay';
 
 import { HEX_COLORS } from '@/constants/hexMap';

@@ -1,8 +1,8 @@
-import type { IPhysicalAttackPlan } from '@/lib/gameplay/planning/plannedOrders';
-import type { ISelectedUnitProjection } from '@/lib/gameplay/planning/selectedUnit';
+import type { IPhysicalAttackPlan } from '@/lib/battle-session/planning/plannedOrders';
+import type { ISelectedUnitProjection } from '@/lib/battle-session/planning/selectedUnit';
 import type { ICommitPhysicalAttackArgs } from '@/stores/useGameplayStore.combatFlows';
 
-import { selectPhysicalWeaponUsage } from '@/lib/gameplay/planning/selectPhysicalWeaponUsage';
+import { selectPhysicalWeaponUsage } from '@/lib/battle-session/planning/selectPhysicalWeaponUsage';
 import {
   classifyPhysicalCommit,
   PhysicalCommitOutcome,

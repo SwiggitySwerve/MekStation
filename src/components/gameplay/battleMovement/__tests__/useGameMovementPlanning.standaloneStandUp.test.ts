@@ -17,11 +17,11 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
-import { INITIAL_MOVEMENT_INTENT_STATE } from '@/lib/gameplay/planning/movementIntent';
+import { INITIAL_MOVEMENT_INTENT_STATE } from '@/lib/battle-session/planning/movementIntent';
 import {
   deriveBaseMovementRangeHexes,
   deriveHoveredMovementProjection,
-} from '@/lib/gameplay/planning/movementRange';
+} from '@/lib/battle-session/planning/movementRange';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import {
   Facing,

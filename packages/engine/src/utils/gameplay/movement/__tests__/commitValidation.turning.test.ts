@@ -16,7 +16,7 @@ import {
   selectBudgetOptions,
   selectLedgerTotalMp,
   setFinalFacingReducer,
-} from '@/lib/gameplay/planning/movementIntent';
+} from '@/lib/battle-session/planning/movementIntent';
 import { GameSide, type ILocomotionLeg } from '@/types/gameplay';
 import {
   advancePhase,

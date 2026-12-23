@@ -22,11 +22,11 @@ import { unitHeightFromUnitData } from '@/engine/adapters/CompendiumAdapter.move
 import {
   buildMovementBands,
   type IMovementBandCell,
-} from '@/lib/gameplay/planning/movementBands';
+} from '@/lib/battle-session/planning/movementBands';
 import {
   mergeJumpMovementRangeHexes,
   mergeRunMovementRangeHexes,
-} from '@/lib/gameplay/planning/movementPlan';
+} from '@/lib/battle-session/planning/movementPlan';
 import { activeLocalOrderId } from '@/lib/multiplayer/turnOwnership';
 import { GamePhase, MovementType } from '@/types/gameplay';
 import { hexEquals } from '@/utils/gameplay/hexMath';

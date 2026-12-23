@@ -10,7 +10,7 @@
 import { GameEngine } from '@/engine/GameEngine';
 import { canUnitAct, canUnitBeTargeted } from '@/engine/GameEngine.phaseGuards';
 import { getAvailableActionsForState } from '@/engine/InteractiveSession.queries';
-import { isGameEnded } from '@/services/game-resolution/GameOutcomeCalculator';
+import { isGameEnded } from '@/lib/battle-session/GameOutcomeCalculator';
 import {
   isGameOver as isRunnerGameOver,
   isUnitOperable,

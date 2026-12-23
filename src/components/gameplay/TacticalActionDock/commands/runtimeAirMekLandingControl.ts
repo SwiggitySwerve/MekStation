@@ -3,7 +3,7 @@ import type {
   IRuntimeMovementStateChangedPayload,
 } from '@/types/gameplay';
 
-import { normalizedCommandConversionMode } from '@/lib/gameplay/planning/runtimeConversionRules';
+import { normalizedCommandConversionMode } from '@/lib/battle-session/planning/runtimeConversionRules';
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import { isHeavyDutyGyro } from '@/utils/gameplay/gyroRules';
 

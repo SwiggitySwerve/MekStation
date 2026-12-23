@@ -16,7 +16,7 @@ import React from 'react';
 
 import type { IMovementIntentState } from '@/types/gameplay';
 
-import { INITIAL_MOVEMENT_INTENT_STATE } from '@/lib/gameplay/planning/movementIntent';
+import { INITIAL_MOVEMENT_INTENT_STATE } from '@/lib/battle-session/planning/movementIntent';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import {
   Facing,

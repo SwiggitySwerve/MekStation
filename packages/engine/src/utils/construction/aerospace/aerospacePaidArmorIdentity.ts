@@ -17,10 +17,10 @@
  * - `largeAero/DSStructureTab.java:536-543`
  */
 
-import type { AerospaceState } from '@/stores/aerospaceState';
 import type { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import type { TechBase } from '@/types/enums/TechBase';
 import type { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
+import type { AerospaceState } from '@/unit-editor/aerospaceState';
 
 import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
 import { computeVehicleArmorWeight } from '@/utils/construction/vehicle/armor';

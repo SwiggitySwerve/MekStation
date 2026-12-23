@@ -10,7 +10,7 @@
 
 import type { InteractiveSession } from '@/engine/GameEngine';
 
-import { INITIAL_ATTACK_INTENT_STATE } from '@/lib/gameplay/planning/attackIntent';
+import { INITIAL_ATTACK_INTENT_STATE } from '@/lib/battle-session/planning/attackIntent';
 import { GamePhase, GameSide } from '@/types/gameplay';
 import {
   FLAG_DOMAIN,

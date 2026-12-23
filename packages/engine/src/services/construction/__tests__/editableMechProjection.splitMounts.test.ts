@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { UnitState } from '@/stores/unitState';
+import type { UnitState } from '@/unit-editor/unitState';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
-import { normalizeUnitSaveEquipmentIds } from '@/stores/unitSaveFingerprints';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
+import { normalizeUnitSaveEquipmentIds } from '@/unit-editor/unitSaveFingerprints';
 import { calculateUnitBV } from '@/utils/construction/mechBV/calculator';
 
 import {

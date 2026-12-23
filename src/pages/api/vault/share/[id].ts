@@ -8,7 +8,7 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
-import { rejectMissingQueryString } from '@/pages-modules/api/routeHelpers';
+import { rejectMissingQueryString } from '@/api-routes/routeHelpers';
 import { getShareLinkService } from '@/services/vault/ShareLinkService';
 import { normalizeVaultExpiry } from '@/services/vault/vaultExpiry';
 import { logger } from '@/utils/logger';
