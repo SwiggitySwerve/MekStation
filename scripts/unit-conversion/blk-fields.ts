@@ -3,7 +3,7 @@ import { isClanTechLevel } from '@/types/formats/ArmorTechSide';
 import vocabulary from '@/types/formats/mtf-component-vocabulary.json';
 
 import type { JsonObject } from './json';
-import type { BlkTags } from './source';
+import type { BlkTags, BlkValue } from './source';
 
 import {
   SourceError,
@@ -21,7 +21,6 @@ import {
   techSide,
 } from './tables';
 
-type BlkValue = string | readonly string[];
 type Side = ReturnType<typeof techSide>;
 
 function valueText(value: BlkValue): string {
@@ -86,11 +85,6 @@ export function parseArmorArray(value: BlkValue | undefined): number[] {
     .map(parseFloatText)
     .filter((number) => number !== undefined && !Number.isNaN(number))
     .map((number) => truncate(number ?? 0));
-}
-
-/** Base aerospace maximum thrust. */
-export function maximumThrust(safeThrust: number): number {
-  return Math.ceil(safeThrust * 1.5);
 }
 
 export function parseMulId(tags: BlkTags): number | undefined {
@@ -313,7 +307,8 @@ export function sourceQualifiers(tags: BlkTags): JsonObject {
 }
 
 /**
- * The BAR armor fields (EquipmentType.java:128-136, BLKFile.java:501-513). The
+ * The BAR rating fields (EquipmentType.java:128-136, BLKFile.java:501-513);
+ * `blkArmorType` gives the type. The
  * rating comes only from `barrating`; a rating that the armor code implies but
  * the file does not state is written as `barMaterialRating`.
  */
@@ -329,7 +324,6 @@ export function barArmorFields(
   const barRating =
     stated !== undefined && stated > 0 ? truncate(stated) : undefined;
   return {
-    type: material >= 0 ? 'BAR' : undefined,
     barRating,
     barMaterialRating:
       readsBarRating && material >= 0 && material + 2 !== barRating
