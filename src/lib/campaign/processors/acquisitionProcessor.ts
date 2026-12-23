@@ -12,7 +12,11 @@ import {
   performAcquisitionRoll,
   type RandomFn,
 } from '../acquisition/acquisitionRoll';
-import { calculateDeliveryTime } from '../acquisition/deliveryTime';
+import {
+  deliveryDateFrom,
+  rollTransitUnits,
+  type TransitUnit,
+} from '../acquisition/deliveryTime';
 import {
   getPendingRequests,
   getInTransitRequests,
@@ -71,10 +75,16 @@ function createAcquisitionEvent(
   };
 }
 
+/**
+ * Roll for each request that may be attempted today. A success fixes the
+ * delivery date for good: an order already in transit keeps the date it was
+ * given, whatever rule or option set it.
+ */
 function processPendingAcquisitions(
   shoppingList: IShoppingList,
   currentDate: Date,
   random: RandomFn,
+  transitUnit: TransitUnit | undefined,
 ): { updatedList: IShoppingList; events: IDayEvent[] } {
   const pending = getPendingRequests(shoppingList);
   const events: IDayEvent[] = [];
@@ -91,13 +101,10 @@ function processPendingAcquisitions(
     );
 
     if (result.success) {
-      const deliveryDays = calculateDeliveryTime(
-        request.availability,
-        'month',
-        random,
-      );
-      const deliveryDate = new Date(
-        currentDate.getTime() + deliveryDays * 24 * 60 * 60 * 1000,
+      const deliveryDate = deliveryDateFrom(
+        currentDate,
+        rollTransitUnits(request.availability, random),
+        transitUnit,
       );
 
       updatedList = updateRequest(updatedList, request.id, {
@@ -210,7 +217,12 @@ export const acquisitionProcessor: IDayProcessor & {
     // oxlint-disable-next-line @typescript-eslint/no-unsafe-assignment
     let updatedList = shoppingList;
 
-    const pendingResult = processPendingAcquisitions(updatedList, date, rolls);
+    const pendingResult = processPendingAcquisitions(
+      updatedList,
+      date,
+      rolls,
+      campaign.options.acquisitionTransitUnit,
+    );
     updatedList = pendingResult.updatedList;
     allEvents.push(...pendingResult.events);
 
