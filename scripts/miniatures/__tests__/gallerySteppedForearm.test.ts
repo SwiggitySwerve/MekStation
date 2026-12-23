@@ -144,12 +144,13 @@ itWithModels(
       const { lo, hi } = groupBounds(nozzle, G.Upper);
       const table = gunExtents('flamer.s1', level, sizing);
       expect(hi[0] - lo[0]).toBeCloseTo(table.width, 4);
+      expect(lo[1]).toBeCloseTo(0, 4);
       expect(hi[1]).toBeCloseTo(
         lower.barrelFit!.front * lower.anchor.rest.scale,
         4,
       );
       // The pilot jet extends beyond the main bell. Probe the center and
-      // both lips separately so a buried nozzle cannot pass on tip length.
+      // both lips, because the tip length alone does not show the bell.
       const mesh = stripMesh(nozzle, G.Upper);
       const front = (x: number) => frontFace(mesh, undefined, x, 0, 1).depth;
       const center = front(0);

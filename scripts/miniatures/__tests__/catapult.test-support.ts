@@ -27,7 +27,7 @@ import {
   MechPartMaterial as M,
 } from '@/components/gameplay/tabletop/mechKitParts';
 
-import type { IMeasuredMouth } from '../gallery/stockPieces';
+import type { IMeasuredMouth } from '../gallery/measuredMouth';
 
 import { BODY_SIDES, sideOf } from '../gallery/bodySides';
 import { HIP_LOSSES, onWaist } from '../gallery/hipTops';

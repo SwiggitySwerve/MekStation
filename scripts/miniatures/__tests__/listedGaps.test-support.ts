@@ -4,6 +4,11 @@
  * is gone.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
+import {
+  LEVELS,
+  type MountLevel,
+} from '@/components/gameplay/miniatureAssets/weaponGeometry';
+
 import type { prepareBody } from '../gallery/prepare';
 
 import list from '../mounts/missingStockGuns.json';
@@ -14,35 +19,21 @@ import {
   weaponSizeReport,
   withRosters,
 } from '../weaponSizeCheck';
+import faults from './galleryFaults.json';
 
 const listed = readMissingList(list);
 
-/** Mechs where a custom trial gun at table size meets armor or another part.
- * On every other mech all custom trials fit. The list is exact both ways. */
-const CUSTOM_BLOCKED: ReadonlySet<string> = new Set([
-  'ares-ars-v1b-hades',
-  'celerity-clr-03-oc',
-  'cossack-standing',
-  'crimson-hawk-3',
-  'excalibur-standard',
-  'falconer-flc-8r',
-  'fire-falcon-prime',
-  'hatamoto-kaeru-htm-35k',
-  'hauptmann-ha1-of',
-  'juggernaut-build-1',
-  'lightray-lgh-4y',
-  'mongoose-ii-mon-266',
-  'penetrator-ptr-4d',
-  'shootist-st-9c',
-  'silver-fox-svr-5y',
-  'super-wasp-standard',
-  'titan-ti-1aj',
-  'tundra-wolf-4',
-  'ursa-ura-2a',
-  'viking-vkg-2g',
-]);
-/** The one print whose torso seats have no collar match between its meshes. */
-const UNREGISTERED = 'vulture-twin-pods';
+/** The known faults of a print, apart from its stock guns. */
+interface IKnownFaults {
+  readonly removals?: false;
+  readonly registration?: false;
+  readonly review?: readonly string[];
+  /** Custom trial guns at table size that meet armor or another part. */
+  readonly custom?: Readonly<Record<MountLevel, readonly string[]>>;
+}
+/** Exact both ways. A print that is not named here has none. */
+const FAULTS: Readonly<Record<string, IKnownFaults | undefined>> =
+  faults as Readonly<Record<string, IKnownFaults>>;
 
 type GalleryRecord = Awaited<ReturnType<typeof prepareBody>>['record'];
 
@@ -76,16 +67,24 @@ export async function expectListedGaps(record: GalleryRecord): Promise<void> {
       .map((v) => v.stockId)
       .sort(),
   ).toEqual(wanted);
-  // State each flag here: read from the record alone, a broken one would only
-  // lower what is expected of `geometry`.
-  const { modelId, checks, review } = record;
+  // State each fault here: read from the record alone, a broken flag would
+  // only lower what is expected of `geometry`.
+  const { checks, review } = record;
+  const known = FAULTS[record.modelId] ?? {};
   expect(checks).toMatchObject({
     sections: true,
-    custom: !CUSTOM_BLOCKED.has(modelId),
-    registration: modelId !== UNREGISTERED,
+    custom: !known.custom,
+    registration: known.registration ?? true,
+    removals: known.removals ?? true,
   });
-  if (checks.removals)
-    expect(review.filter((note) => note.startsWith('strip-'))).toEqual([]);
+  expect([...review].sort()).toEqual(known.review ?? []);
+  for (const level of LEVELS) {
+    const { issues, customIssues, probeIssues } = record.levels[level];
+    expect(issues).toEqual([]);
+    expect(
+      Array.from(new Set([...customIssues, ...probeIssues])).sort(),
+    ).toEqual(known.custom?.[level] ?? []);
+  }
   // Nothing but the listed gaps may keep the mech from being clear.
   const { removals, sections, custom, registration, geometry } = checks;
   const sound = removals && sections && custom && registration;

@@ -1,6 +1,7 @@
 /**
- * The Mongoose II has one shallow lens, tilted down in its chest ring. No gun
- * at table size clears the ring on the board mesh, so its lasers are listed.
+ * The Mongoose II has one shallow lens, tilted down in its chest ring. At
+ * table size its stock medium and large lasers do not clear the ring on the
+ * board mesh, so they are listed. Small lasers and plain launchers do.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';

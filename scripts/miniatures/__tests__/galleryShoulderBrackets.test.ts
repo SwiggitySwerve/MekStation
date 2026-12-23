@@ -393,6 +393,11 @@ itWithModels(
               record.levels.studio.moved.includes(id),
           );
           if (moved.length) {
+            expect(moved).toEqual(['rt-front-3']);
+            // Its place, on both levels: inboard of the mirrored seat, above it.
+            [6.2156, 4.9843, 40.6406].forEach((v, i) =>
+              expect(seatContact(opposite)[i]).toBeCloseTo(v, 3),
+            );
             const issues = record.variants.flatMap((v) => v[detail]);
             expect(
               issues.filter((issue) =>

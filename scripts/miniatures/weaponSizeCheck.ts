@@ -60,7 +60,6 @@ import {
 } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
-import type { prepareBody } from './gallery/prepare';
 import type { IGalleryRoster } from './gallery/rosters';
 
 import { CONTACT_KINDS, StockGapKind } from './gallery/fittingIssues';
@@ -498,10 +497,34 @@ export function movedLines(
   return Array.from(new Set(tables.flatMap(movedSeats)));
 }
 
-type GalleryRecord = Awaited<ReturnType<typeof prepareBody>>['record'];
+/** What this check reads of a gallery record. It is stated here, because a
+ * type taken from the gallery's builders would tie every caller to them. */
+interface IGalleryRecord {
+  readonly modelId: string;
+  readonly tonnage: number;
+  readonly levels: Readonly<
+    Record<MountLevel, { readonly table: IChassisHardpointTable }>
+  >;
+  readonly variants: readonly IGalleryVariant[];
+}
+
+interface IGalleryVariant
+  extends
+    Pick<IGalleryRoster, 'unresolved' | 'warnings'>,
+    Readonly<Record<MountLevel, readonly string[]>> {
+  readonly stockId: string;
+  readonly weapons: readonly Pick<
+    IMiniatureMount & { readonly style: ModuleStyle },
+    'instanceId' | 'location' | 'style'
+  >[];
+  readonly armLaunchers?: unknown;
+  readonly forearmPods?: {
+    readonly studio: { readonly seats: readonly { readonly location: L }[] };
+  };
+}
 
 /** The arm launchers which a hand fit holds where the table has no seat. */
-function handFitted(variant: GalleryRecord['variants'][number]): string[] {
+function handFitted(variant: IGalleryVariant): string[] {
   const arms = [
     ...(variant.armLaunchers ? [L.LEFT_ARM, L.RIGHT_ARM] : []),
     ...(variant.forearmPods?.studio.seats.map((s) => s.location) ?? []),
@@ -514,7 +537,7 @@ function handFitted(variant: GalleryRecord['variants'][number]): string[] {
 }
 
 /** The variants of one gallery record, without their loadouts. */
-export const recordRows = (record: GalleryRecord): RosterlessRow[] =>
+export const recordRows = (record: IGalleryRecord): RosterlessRow[] =>
   record.variants.map((variant) => {
     const { stockId, studio, board, unresolved, warnings } = variant;
     return {

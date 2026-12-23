@@ -1,0 +1,581 @@
+{
+  "arana-standard": {
+    "removals": false,
+    "review": ["strip-paired:0/3", "strip-unlabeled:arana-standard"]
+  },
+  "archer-primitive": {
+    "removals": false,
+    "review": ["strip-paired:4/6", "strip-unlabeled:archer-primitive"]
+  },
+  "ares-ars-v1b-hades": {
+    "custom": {
+      "studio": [
+        "blocked:ct-front[0]",
+        "blocked:ra-front[0]",
+        "blocked:rt-front[0]"
+      ],
+      "board": [
+        "blocked:ct-front[0]",
+        "blocked:ra-front[0]",
+        "blocked:rt-front[0]"
+      ]
+    }
+  },
+  "arion-walker-configuration": {
+    "removals": false,
+    "review": ["strip-unlabeled:arion-walker-configuration"]
+  },
+  "atlas-r3": {
+    "removals": false,
+    "review": ["strip-paired:0/7", "strip-unlabeled:atlas-r3"]
+  },
+  "bakeneko-bkn-1k": {
+    "removals": false,
+    "review": ["strip-paired:4/5"]
+  },
+  "balius-u": {
+    "removals": false,
+    "review": [
+      "board:source-outlet:Right Torso:unmatched",
+      "strip-paired:4/6",
+      "studio:source-outlet:Right Torso:unmatched"
+    ]
+  },
+  "black-hawk-ku-bhku-oa": {
+    "removals": false,
+    "review": ["strip-paired:2/4"]
+  },
+  "buccaneer-bcn-5w": {
+    "removals": false,
+    "review": ["strip-paired:5/6"]
+  },
+  "celerity-clr-03-oc": {
+    "custom": {
+      "studio": [
+        "shoulder-clearance:lt-front@missile.atm.s1.r3",
+        "shoulder-clearance:lt-front@missile.atm.s1.r6",
+        "shoulder-clearance:lt-front@missile.atm.s2.r12",
+        "shoulder-clearance:lt-front@missile.atm.s2.r9",
+        "shoulder-clearance:lt-front@missile.extended.s2.r10",
+        "shoulder-clearance:lt-front@missile.extended.s2.r15",
+        "shoulder-clearance:lt-front@missile.extended.s3.r20",
+        "shoulder-clearance:lt-front@missile.lrm.s2.r10",
+        "shoulder-clearance:lt-front@missile.lrm.s2.r15",
+        "shoulder-clearance:lt-front@missile.lrm.s3.r20",
+        "shoulder-clearance:lt-front@missile.mml.s2.r7",
+        "shoulder-clearance:lt-front@missile.mml.s2.r9",
+        "shoulder-clearance:lt-front@missile.mrm.s2.r10",
+        "shoulder-clearance:lt-front@missile.mrm.s3.r20",
+        "shoulder-clearance:lt-front@missile.mrm.s3.r30",
+        "shoulder-clearance:lt-front@missile.mrm.s3.r40",
+        "shoulder-clearance:lt-front@missile.srm.s1.r4",
+        "shoulder-clearance:lt-front@missile.srm.s1.r6",
+        "shoulder-clearance:lt-front@missile.thunderbolt.s3.r20",
+        "shoulder-clearance:lt-front@missile.torpedo.s1.r4",
+        "shoulder-clearance:lt-front@missile.torpedo.s1.r5",
+        "shoulder-clearance:lt-front@missile.torpedo.s1.r6",
+        "shoulder-clearance:lt-front@missile.torpedo.s2.r10",
+        "shoulder-clearance:lt-front@missile.torpedo.s2.r15",
+        "shoulder-clearance:lt-front@rocket.s2.r10",
+        "shoulder-clearance:lt-front@rocket.s2.r15",
+        "shoulder-clearance:lt-front@rocket.s3.r20",
+        "shoulder-clearance:lt-front@streak.lrm.s2.r10",
+        "shoulder-clearance:lt-front@streak.lrm.s2.r15",
+        "shoulder-clearance:lt-front@streak.lrm.s3.r20",
+        "shoulder-clearance:lt-front@streak.srm.s1.r4",
+        "shoulder-clearance:lt-front@streak.srm.s1.r6"
+      ],
+      "board": [
+        "shoulder-clearance:lt-front@missile.atm.s1.r3",
+        "shoulder-clearance:lt-front@missile.atm.s1.r6",
+        "shoulder-clearance:lt-front@missile.atm.s2.r12",
+        "shoulder-clearance:lt-front@missile.atm.s2.r9",
+        "shoulder-clearance:lt-front@missile.extended.s2.r10",
+        "shoulder-clearance:lt-front@missile.extended.s2.r15",
+        "shoulder-clearance:lt-front@missile.extended.s3.r20",
+        "shoulder-clearance:lt-front@missile.lrm.s2.r10",
+        "shoulder-clearance:lt-front@missile.lrm.s2.r15",
+        "shoulder-clearance:lt-front@missile.lrm.s3.r20",
+        "shoulder-clearance:lt-front@missile.mml.s2.r7",
+        "shoulder-clearance:lt-front@missile.mml.s2.r9",
+        "shoulder-clearance:lt-front@missile.mrm.s2.r10",
+        "shoulder-clearance:lt-front@missile.mrm.s3.r20",
+        "shoulder-clearance:lt-front@missile.mrm.s3.r30",
+        "shoulder-clearance:lt-front@missile.mrm.s3.r40",
+        "shoulder-clearance:lt-front@missile.srm.s1.r4",
+        "shoulder-clearance:lt-front@missile.srm.s1.r6",
+        "shoulder-clearance:lt-front@missile.thunderbolt.s3.r20",
+        "shoulder-clearance:lt-front@missile.torpedo.s1.r4",
+        "shoulder-clearance:lt-front@missile.torpedo.s1.r5",
+        "shoulder-clearance:lt-front@missile.torpedo.s1.r6",
+        "shoulder-clearance:lt-front@missile.torpedo.s2.r10",
+        "shoulder-clearance:lt-front@missile.torpedo.s2.r15",
+        "shoulder-clearance:lt-front@rocket.s2.r10",
+        "shoulder-clearance:lt-front@rocket.s2.r15",
+        "shoulder-clearance:lt-front@rocket.s3.r20",
+        "shoulder-clearance:lt-front@streak.lrm.s2.r10",
+        "shoulder-clearance:lt-front@streak.lrm.s2.r15",
+        "shoulder-clearance:lt-front@streak.lrm.s3.r20",
+        "shoulder-clearance:lt-front@streak.srm.s1.r4",
+        "shoulder-clearance:lt-front@streak.srm.s1.r6"
+      ]
+    }
+  },
+  "clint-clnt-2-3t": {
+    "removals": false,
+    "review": [
+      "board:source-outlet:Right Torso:unmatched",
+      "strip-paired:2/3",
+      "studio:source-outlet:Right Torso:unmatched"
+    ]
+  },
+  "cossack-standing": {
+    "removals": false,
+    "review": ["strip-paired:2/4", "strip-unlabeled:cossack-standing"],
+    "custom": {
+      "studio": [
+        "raised-arm-clearance:lt-front@missile.atm.s1.r6",
+        "raised-arm-clearance:lt-front@missile.atm.s2.r12",
+        "raised-arm-clearance:lt-front@missile.atm.s2.r9",
+        "raised-arm-clearance:lt-front@missile.extended.s2.r10",
+        "raised-arm-clearance:lt-front@missile.extended.s2.r15",
+        "raised-arm-clearance:lt-front@missile.extended.s3.r20",
+        "raised-arm-clearance:lt-front@missile.lrm.s2.r10",
+        "raised-arm-clearance:lt-front@missile.lrm.s2.r15",
+        "raised-arm-clearance:lt-front@missile.lrm.s3.r20",
+        "raised-arm-clearance:lt-front@missile.mml.s2.r9",
+        "raised-arm-clearance:lt-front@missile.mrm.s2.r10",
+        "raised-arm-clearance:lt-front@missile.mrm.s3.r20",
+        "raised-arm-clearance:lt-front@missile.mrm.s3.r30",
+        "raised-arm-clearance:lt-front@missile.mrm.s3.r40",
+        "raised-arm-clearance:lt-front@missile.srm.s1.r6",
+        "raised-arm-clearance:lt-front@missile.thunderbolt.s2.r15",
+        "raised-arm-clearance:lt-front@missile.thunderbolt.s3.r20",
+        "raised-arm-clearance:lt-front@missile.torpedo.s1.r6",
+        "raised-arm-clearance:lt-front@missile.torpedo.s2.r10",
+        "raised-arm-clearance:lt-front@missile.torpedo.s2.r15",
+        "raised-arm-clearance:lt-front@rocket.s2.r10",
+        "raised-arm-clearance:lt-front@rocket.s2.r15",
+        "raised-arm-clearance:lt-front@rocket.s3.r20",
+        "raised-arm-clearance:lt-front@streak.lrm.s2.r10",
+        "raised-arm-clearance:lt-front@streak.lrm.s2.r15",
+        "raised-arm-clearance:lt-front@streak.lrm.s3.r20",
+        "raised-arm-clearance:lt-front@streak.srm.s1.r6"
+      ],
+      "board": [
+        "raised-arm-clearance:lt-front@missile.atm.s1.r6",
+        "raised-arm-clearance:lt-front@missile.atm.s2.r12",
+        "raised-arm-clearance:lt-front@missile.atm.s2.r9",
+        "raised-arm-clearance:lt-front@missile.extended.s2.r10",
+        "raised-arm-clearance:lt-front@missile.extended.s2.r15",
+        "raised-arm-clearance:lt-front@missile.extended.s3.r20",
+        "raised-arm-clearance:lt-front@missile.lrm.s2.r10",
+        "raised-arm-clearance:lt-front@missile.lrm.s2.r15",
+        "raised-arm-clearance:lt-front@missile.lrm.s3.r20",
+        "raised-arm-clearance:lt-front@missile.mml.s2.r9",
+        "raised-arm-clearance:lt-front@missile.mrm.s2.r10",
+        "raised-arm-clearance:lt-front@missile.mrm.s3.r20",
+        "raised-arm-clearance:lt-front@missile.mrm.s3.r30",
+        "raised-arm-clearance:lt-front@missile.mrm.s3.r40",
+        "raised-arm-clearance:lt-front@missile.srm.s1.r6",
+        "raised-arm-clearance:lt-front@missile.thunderbolt.s2.r15",
+        "raised-arm-clearance:lt-front@missile.thunderbolt.s3.r20",
+        "raised-arm-clearance:lt-front@missile.torpedo.s1.r6",
+        "raised-arm-clearance:lt-front@missile.torpedo.s2.r10",
+        "raised-arm-clearance:lt-front@missile.torpedo.s2.r15",
+        "raised-arm-clearance:lt-front@rocket.s2.r10",
+        "raised-arm-clearance:lt-front@rocket.s2.r15",
+        "raised-arm-clearance:lt-front@rocket.s3.r20",
+        "raised-arm-clearance:lt-front@streak.lrm.s2.r10",
+        "raised-arm-clearance:lt-front@streak.lrm.s2.r15",
+        "raised-arm-clearance:lt-front@streak.lrm.s3.r20",
+        "raised-arm-clearance:lt-front@streak.srm.s1.r6"
+      ]
+    }
+  },
+  "crimson-hawk-3": {
+    "removals": false,
+    "review": ["strip-paired:1/2"],
+    "custom": {
+      "studio": ["collision:ra-front[0]/printed-hand"],
+      "board": ["collision:ra-front[0]/printed-hand"]
+    }
+  },
+  "cyllaros-walker-configuration": {
+    "removals": false,
+    "review": ["strip-unlabeled:cyllaros-walker-configuration"]
+  },
+  "defiance-dfn-3c": {
+    "removals": false,
+    "review": ["strip-paired:6/10"]
+  },
+  "dervish-dv-6m": {
+    "removals": false,
+    "review": ["strip-paired:4/6"]
+  },
+  "deva-c-dva-ob-infernus": {
+    "removals": false,
+    "review": ["strip-paired:2/4"]
+  },
+  "dig-lord-standard": {
+    "removals": false,
+    "review": ["strip-paired:0/6", "strip-unlabeled:dig-lord-standard"]
+  },
+  "duan-gung-short-bow": {
+    "removals": false,
+    "review": [
+      "board:source-open-mirrored-limbs",
+      "strip-paired:1/3",
+      "strip-unlabeled:duan-gung-short-bow",
+      "studio:source-open-mirrored-limbs"
+    ]
+  },
+  "excalibur-standard": {
+    "removals": false,
+    "review": ["strip-paired:2/4", "strip-unlabeled:excalibur-standard"],
+    "custom": {
+      "studio": ["collision:ra-front[0]/printed-blade"],
+      "board": ["collision:ra-front[0]/printed-blade"]
+    }
+  },
+  "eyrie-standard": {
+    "removals": false,
+    "review": ["strip-paired:0/9", "strip-unlabeled:eyrie-standard"]
+  },
+  "falconer-flc-8r": {
+    "removals": false,
+    "review": ["strip-paired:2/6"],
+    "custom": {
+      "studio": ["twist:hd-front@-2", "twist:hd-front@2"],
+      "board": ["twist:hd-front@-2", "twist:hd-front@2"]
+    }
+  },
+  "fire-falcon-prime": {
+    "removals": false,
+    "custom": {
+      "studio": [
+        "blocked:lt-front[0]",
+        "collision:lt-front[0]/lt-front-2[plate0]"
+      ],
+      "board": [
+        "blocked:lt-front[0]",
+        "collision:lt-front[0]/lt-front-2[plate0]"
+      ]
+    }
+  },
+  "gallant-glt-10-0": {
+    "removals": false,
+    "review": ["strip-paired:3/4"]
+  },
+  "grigori-c-grg-oa-dominus": {
+    "removals": false,
+    "review": ["strip-paired:5/6"]
+  },
+  "harpagos-walker-configuration": {
+    "removals": false,
+    "review": ["strip-unlabeled:harpagos-walker-configuration"]
+  },
+  "hatamoto-kaeru-htm-35k": {
+    "custom": {
+      "studio": ["collision:rt-front[plate0]/rt-front-2[0]"],
+      "board": ["collision:rt-front[plate0]/rt-front-2[0]"]
+    }
+  },
+  "hatamoto-suna-htm-30s": {
+    "removals": false,
+    "review": ["strip-paired:3/4"]
+  },
+  "hauptmann-ha1-of": {
+    "custom": {
+      "studio": [],
+      "board": ["blocked:la-front[0]"]
+    }
+  },
+  "hermes-ii-her-4k": {
+    "review": [
+      "board:source-open-shoulder-yoke",
+      "studio:source-open-shoulder-yoke"
+    ]
+  },
+  "hermit-crab-reinforced-joints": {
+    "removals": false,
+    "review": [
+      "strip-paired:0/2",
+      "strip-unlabeled:hermit-crab-reinforced-joints"
+    ]
+  },
+  "hornet-hnt-171": {
+    "removals": false,
+    "review": ["strip-paired:2/3"]
+  },
+  "jagermech-rangefinder": {
+    "removals": false,
+    "review": ["strip-paired:4/6", "strip-unlabeled:jagermech-rangefinder"]
+  },
+  "jaguar-2": {
+    "removals": false,
+    "review": ["strip-paired:10/12"]
+  },
+  "juggernaut-build-1": {
+    "removals": false,
+    "review": ["strip-paired:19/26", "strip-unlabeled:juggernaut-build-1"],
+    "custom": {
+      "studio": [],
+      "board": ["blocked:la-front-3[0]"]
+    }
+  },
+  "kheper-khp-7r": {
+    "removals": false,
+    "review": ["strip-paired:4/5"]
+  },
+  "lightray-lgh-4y": {
+    "custom": {
+      "studio": [
+        "wrist-clearance:ra-front@missile.atm.s2.r12",
+        "wrist-clearance:ra-front@missile.atm.s2.r9",
+        "wrist-clearance:ra-front@missile.extended.s2.r15",
+        "wrist-clearance:ra-front@missile.extended.s3.r20",
+        "wrist-clearance:ra-front@missile.lrm.s2.r15",
+        "wrist-clearance:ra-front@missile.lrm.s3.r20",
+        "wrist-clearance:ra-front@missile.mrm.s3.r20",
+        "wrist-clearance:ra-front@missile.mrm.s3.r30",
+        "wrist-clearance:ra-front@missile.mrm.s3.r40",
+        "wrist-clearance:ra-front@missile.torpedo.s2.r10",
+        "wrist-clearance:ra-front@missile.torpedo.s2.r15",
+        "wrist-clearance:ra-front@rocket.s3.r20",
+        "wrist-clearance:ra-front@streak.lrm.s2.r15",
+        "wrist-clearance:ra-front@streak.lrm.s3.r20"
+      ],
+      "board": [
+        "wrist-clearance:ra-front@missile.atm.s2.r12",
+        "wrist-clearance:ra-front@missile.atm.s2.r9",
+        "wrist-clearance:ra-front@missile.extended.s2.r15",
+        "wrist-clearance:ra-front@missile.extended.s3.r20",
+        "wrist-clearance:ra-front@missile.lrm.s2.r15",
+        "wrist-clearance:ra-front@missile.lrm.s3.r20",
+        "wrist-clearance:ra-front@missile.mrm.s3.r20",
+        "wrist-clearance:ra-front@missile.mrm.s3.r30",
+        "wrist-clearance:ra-front@missile.mrm.s3.r40",
+        "wrist-clearance:ra-front@missile.torpedo.s2.r10",
+        "wrist-clearance:ra-front@missile.torpedo.s2.r15",
+        "wrist-clearance:ra-front@streak.lrm.s2.r15",
+        "wrist-clearance:ra-front@streak.lrm.s3.r20"
+      ]
+    }
+  },
+  "locust-primitive": {
+    "removals": false,
+    "review": ["strip-unlabeled:locust-primitive"]
+  },
+  "lu-wei-bing-standard": {
+    "removals": false,
+    "review": ["strip-unlabeled:lu-wei-bing-standard"]
+  },
+  "mad-cat-iii-standard": {
+    "removals": false,
+    "review": ["strip-paired:6/10", "strip-unlabeled:mad-cat-iii-standard"]
+  },
+  "mad-cat-pathfinder": {
+    "removals": false,
+    "review": ["strip-paired:0/9", "strip-unlabeled:mad-cat-pathfinder"]
+  },
+  "malak-c-mk-ob-infernus": {
+    "removals": false,
+    "review": ["strip-paired:2/3"]
+  },
+  "malice-mal-yz": {
+    "removals": false,
+    "review": ["strip-paired:4/6"]
+  },
+  "marauder-neutral": {
+    "removals": false,
+    "review": ["strip-unlabeled:marauder-neutral"]
+  },
+  "mongoose-ii-mon-266": {
+    "custom": {
+      "studio": [],
+      "board": ["blocked:ct-front[0]"]
+    }
+  },
+  "omega-standard": {
+    "removals": false,
+    "review": ["strip-unlabeled:omega-standard"]
+  },
+  "ostscout-mid-jump": {
+    "removals": false,
+    "review": ["strip-unlabeled:ostscout-mid-jump"]
+  },
+  "penetrator-ptr-4d": {
+    "custom": {
+      "studio": [],
+      "board": ["blocked:rt-front[0]"]
+    }
+  },
+  "powerman-standard": {
+    "removals": false,
+    "review": ["strip-unlabeled:powerman-standard"]
+  },
+  "raptor-raptor-omni": {
+    "removals": false,
+    "review": ["strip-paired:0/9", "strip-unlabeled:raptor-raptor-omni"]
+  },
+  "reconquista-standard": {
+    "removals": false,
+    "review": ["strip-paired:2/3", "strip-unlabeled:reconquista-standard"]
+  },
+  "rhino-standard": {
+    "removals": false,
+    "review": ["strip-paired:0/8", "strip-unlabeled:rhino-standard"]
+  },
+  "rifleman-primitive-50-t": {
+    "removals": false,
+    "review": ["strip-unlabeled:rifleman-primitive-50-t"]
+  },
+  "scarecrow-ucu-f4r-hobbled-scarecrow": {
+    "removals": false,
+    "review": ["strip-paired:10/12"]
+  },
+  "seraph-c-srp-o-invictus": {
+    "removals": false,
+    "review": ["strip-paired:5/6"]
+  },
+  "shadow-cat-prime": {
+    "removals": false,
+    "review": [
+      "board:source-arm-count:Right Arm:2/1",
+      "strip-paired:0/3",
+      "studio:source-arm-count:Right Arm:2/1"
+    ]
+  },
+  "shootist-st-9c": {
+    "custom": {
+      "studio": ["blocked:ra-front[0]", "blocked:rt-front[0]"],
+      "board": ["blocked:ra-front[0]", "blocked:rt-front[0]"]
+    }
+  },
+  "shugenja-sja-8h": {
+    "removals": false,
+    "review": [
+      "board:source-unassigned:Right Leg:anti-personnel-pod",
+      "studio:source-unassigned:Right Leg:anti-personnel-pod"
+    ]
+  },
+  "silver-fox-svr-5y": {
+    "custom": {
+      "studio": ["blocked:ra-front[0]"],
+      "board": ["blocked:ra-front[0]"]
+    }
+  },
+  "stormwolf-b": {
+    "removals": false,
+    "review": ["strip-paired:4/5"]
+  },
+  "super-wasp-standard": {
+    "removals": false,
+    "review": ["strip-unlabeled:super-wasp-standard"],
+    "custom": {
+      "studio": ["blocked:ra-front[0]"],
+      "board": ["blocked:ra-front[0]"]
+    }
+  },
+  "surtur-standard": {
+    "removals": false,
+    "review": [
+      "board:source-preview:unlabelled-sword",
+      "strip-paired:9/10",
+      "strip-unlabeled:surtur-standard",
+      "studio:source-preview:unlabelled-sword"
+    ]
+  },
+  "swordsman-primitive": {
+    "removals": false,
+    "review": ["strip-unlabeled:swordsman-primitive"]
+  },
+  "tenshi-tn-10-o": {
+    "removals": false,
+    "review": ["strip-paired:6/8"]
+  },
+  "thunder-thr-3l": {
+    "removals": false,
+    "review": ["strip-paired:3/4"]
+  },
+  "thunderbolt-iic-standard": {
+    "removals": false,
+    "review": ["strip-unlabeled:thunderbolt-iic-standard"]
+  },
+  "thunderbolt-primitive": {
+    "removals": false,
+    "review": ["strip-unlabeled:thunderbolt-primitive"]
+  },
+  "titan-ii-ti-2pa": {
+    "removals": false,
+    "review": ["strip-paired:14/17"]
+  },
+  "titan-ti-1aj": {
+    "custom": {
+      "studio": ["blocked:la-front[0]", "blocked:ra-front[0]"],
+      "board": ["blocked:la-front[0]"]
+    }
+  },
+  "tolva-standard": {
+    "removals": false,
+    "review": ["strip-paired:0/3", "strip-unlabeled:tolva-standard"]
+  },
+  "tsunami-ts-p1d": {
+    "removals": false,
+    "review": ["strip-paired:3/6"]
+  },
+  "tundra-wolf-4": {
+    "custom": {
+      "studio": ["blocked:rt-front[0]"],
+      "board": ["blocked:rt-front[0]"]
+    }
+  },
+  "urbanmech-metro-1": {
+    "removals": false,
+    "review": [
+      "board:source-arm-optics:Left Arm:2/1",
+      "strip-paired:1/2",
+      "strip-unlabeled:urbanmech-metro-1",
+      "studio:source-arm-optics:Left Arm:2/1"
+    ]
+  },
+  "ursa-ura-2a": {
+    "custom": {
+      "studio": ["blocked:lt-front[0]"],
+      "board": ["blocked:lt-front[0]"]
+    }
+  },
+  "vanquisher-vqr-7u": {
+    "removals": false,
+    "review": ["strip-paired:6/8"]
+  },
+  "viking-vkg-2g": {
+    "custom": {
+      "studio": ["blocked:ra-front[0]"],
+      "board": []
+    }
+  },
+  "vulture-twin-pods": {
+    "removals": false,
+    "registration": false,
+    "review": [
+      "board:source-bank-count:Left Torso:28/20",
+      "board:source-bank-count:Right Torso:28/20",
+      "strip-incompatible:2",
+      "strip-paired:4/6",
+      "strip-unlabeled:vulture-twin-pods",
+      "studio:source-bank-count:Left Torso:28/20",
+      "studio:source-bank-count:Right Torso:28/20"
+    ]
+  },
+  "warhammer-primitive": {
+    "removals": false,
+    "review": [
+      "board:source-chest-housings: Two measured collars. Weapon placement is provisional.",
+      "strip-paired:3/9",
+      "strip-unlabeled:warhammer-primitive",
+      "studio:source-chest-housings: Two measured collars. Weapon placement is provisional."
+    ]
+  }
+}

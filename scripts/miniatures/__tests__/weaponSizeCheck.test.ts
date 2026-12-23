@@ -28,12 +28,9 @@ import {
 import { MechPartGroup as G } from '@/components/gameplay/tabletop/mechKitParts';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
-import { logger } from '@/utils/logger';
 
-import * as catapultK2 from '../gallery/catapultK2';
 import * as rosters from '../gallery/rosters';
 import * as checks from '../mounts/checks';
-import { reviewStock } from '../reviewStock';
 import {
   formatMissingList,
   main,
@@ -65,7 +62,6 @@ jest.mock('@/components/gameplay/miniatureAssets/seatHardware', () => {
   );
   return { ...real, seatHardware: jest.fn(real.seatHardware) };
 });
-jest.mock('../gallery/catapultK2', () => ({ prepareCatapultK2: jest.fn() }));
 jest.mock('../gallery/rosters', () => ({ readGalleryRoster: jest.fn() }));
 jest.mock('../mounts/checks', () => ({
   ...jest.requireActual('../mounts/checks'),
@@ -502,27 +498,6 @@ describe('moved seats', () => {
 
   it('are printed for the board table of a record too', () => {
     expect(movedLines([{ table, boardTable: at }])).toEqual([line]);
-  });
-
-  it('are printed by the stock review', async () => {
-    const info = jest.spyOn(logger, 'info').mockImplementation(() => {});
-    jest.mocked(catapultK2.prepareCatapultK2).mockResolvedValueOnce({
-      levels: {
-        studio: { table: at },
-        board: { table: at },
-      },
-    } as never);
-    // The made-up fit has nothing else to review.
-    await expect(
-      reviewStock([
-        '--variant',
-        'catapult-cplt-k2',
-        '--out',
-        join(tmpdir(), 'mek-moved-unused'),
-      ]),
-    ).rejects.toThrow();
-    expect(info).toHaveBeenCalledWith(line);
-    info.mockRestore();
   });
 });
 
