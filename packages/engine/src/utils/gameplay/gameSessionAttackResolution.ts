@@ -27,6 +27,7 @@ import {
   createAttackInvalidEvent,
   createAttackResolvedEvent,
   createIndirectFireSpotterLostEvent,
+  createPSRTriggeredEvent,
 } from './gameEvents';
 import { assignPhaseAMS } from './gameSessionAttackResolution.ams';
 import {
@@ -49,6 +50,7 @@ import {
   invalidateSameHexAttack,
 } from './gameSessionAttackResolutionValidation';
 import { appendEvent, canAdvancePhase } from './gameSessionCore';
+import { heavyGaussRecoilPsr } from './heavyGaussRecoil';
 import { roll2d6 as rollDice } from './hitLocation';
 import { mmlAmmunition } from './mmlRounds';
 import { nativeDamageTargetBlockedReason } from './nativeDamageTarget';
@@ -258,6 +260,11 @@ function processDeclaration(
     const attackRoll =
       nemesis.taken?.roll ?? attackRolls?.get(weaponId) ?? skillRoll();
     let hit = attackRoll.total >= weaponToHitNumber;
+    currentSession = queueHeavyGaussRecoil(
+      currentSession,
+      attackerId,
+      weaponName,
+    );
     currentSession = loseChargedPpcOnTwo(
       currentSession,
       attackerId,
@@ -410,6 +417,32 @@ function processDeclaration(
   }
 
   return currentSession;
+}
+
+/** Records the piloting roll a heavy Gauss rifle's recoil asks of its firer. */
+function queueHeavyGaussRecoil(
+  session: IGameSession,
+  attackerId: string,
+  weaponName: string,
+): IGameSession {
+  const attacker = session.currentState.units[attackerId];
+  const psr = heavyGaussRecoilPsr(attacker, weaponName);
+  if (!psr) return session;
+  return appendEvent(
+    session,
+    createPSRTriggeredEvent(
+      session.id,
+      session.events.length,
+      session.currentState.turn,
+      GamePhase.WeaponAttack,
+      attackerId,
+      psr.reason,
+      psr.additionalModifier,
+      psr.reasonCode ?? psr.triggerSource,
+      session.units.find((unit) => unit.id === attackerId)?.piloting,
+      psr.reasonCode,
+    ),
+  );
 }
 
 export function resolveAllAttacks(

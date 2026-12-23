@@ -67,4 +67,7 @@ export enum PSRTrigger {
   BuildingCollapse = 'building_collapse',
   MASCFailure = 'masc_failure',
   SuperchargerFailure = 'supercharger_failure',
+
+  // Weapon fire
+  HeavyGaussRecoil = 'heavy_gauss_recoil',
 }

@@ -48,6 +48,7 @@ import { appendWeaponAttackIndirectFireEvents } from './weaponAttackIndirectFire
 import { validateLineOfSightForAttack } from './weaponAttackLineOfSight';
 import { resolveWeaponAttackMiss } from './weaponAttackMiss';
 import { buildWeaponAttackModifierPayload } from './weaponAttackModifierPayload';
+import { applyHeavyGaussRecoilPSR } from './weaponAttackPsrTriggers';
 import { withShotsFired } from './weaponAttackShotsFired';
 
 /** One weapon's fire as declared; damage taken since does not change it. */
@@ -257,6 +258,14 @@ function resolveShotOnBoard(
   if (attackRoll <= autocannonJamThreshold(baseWeapon, shotsFired)) {
     currentState = markWeaponJammed(currentState, unitId, baseWeapon.id);
   }
+
+  currentState = applyHeavyGaussRecoilPSR({
+    currentState,
+    events,
+    gameId,
+    attackerId: unitId,
+    weaponName: baseWeapon.name,
+  });
 
   const spotterLost = hasLostSpotter(currentState, shot);
   if (spotterLost || attackRoll < declaredAttack.toHitNumber) {
