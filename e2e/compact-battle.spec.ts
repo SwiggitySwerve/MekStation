@@ -486,10 +486,13 @@ test('plans sight from each leg, turns to aim and commits one run @game', async 
   page,
 }, info) => {
   await page.setViewportSize(viewport(720, 320));
+  // No battle modifiers: drawn weather and ground change what a run can reach.
   await startInteractiveQuickSkirmish(
     page,
     [/Wolverine WVR-6R/i, /Marauder MAD-3R/i],
     987,
+    undefined,
+    0,
   );
   await beginPlayerMovement(page);
   await page.getByTestId('compact-focus').tap();
