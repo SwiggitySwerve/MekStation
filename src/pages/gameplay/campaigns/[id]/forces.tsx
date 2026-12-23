@@ -10,6 +10,7 @@ import {
   CampaignPageFrame,
   useCampaignPageShell,
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
+import { ForceAssignments } from '@/pages-modules/gameplay/campaigns/ForceAssignments';
 import { FormationLevel } from '@/types/campaign/enums';
 import { IForce } from '@/types/campaign/Force';
 
@@ -50,7 +51,7 @@ function ForceNode({
   return (
     <div>
       <div
-        className="hover:bg-surface-raised/50 flex cursor-pointer items-center gap-3 rounded p-3 transition-colors"
+        className="hover:bg-surface-raised/50 flex cursor-pointer flex-wrap items-center gap-3 rounded p-3 transition-colors"
         style={{ paddingLeft: `${indent + 12}px` }}
         onClick={() => hasChildren && setIsExpanded(!isExpanded)}
       >
@@ -91,7 +92,7 @@ function ForceNode({
         </SvgIcon>
 
         {/* Force Name */}
-        <span className="text-text-theme-primary flex-1 font-semibold">
+        <span className="text-text-theme-primary min-w-0 flex-1 basis-32 font-semibold">
           {force.name}
         </span>
 
@@ -107,7 +108,7 @@ function ForceNode({
 
         {/* Unit Count */}
         <span className="text-text-theme-secondary text-sm">
-          {force.unitIds.length} units
+          {force.unitIds.length} {force.unitIds.length === 1 ? 'unit' : 'units'}
         </span>
       </div>
 
@@ -246,6 +247,7 @@ export default function ForcesPage(): React.ReactElement {
           </div>
         </Card>
       )}
+      {rootForce && <ForceAssignments campaign={campaign} />}
     </CampaignPageFrame>
   );
 }
