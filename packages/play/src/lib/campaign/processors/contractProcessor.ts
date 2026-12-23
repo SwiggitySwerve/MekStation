@@ -14,10 +14,8 @@
  *   - `processedFulfilledContractIds`: ledger of contracts already
  *     closed, so re-emitted bus events don't double-pay.
  *
- * Faction standing is intentionally left as a follow-up — the standing
- * system is in its own change (`add-faction-standing`). The hook is
- * present (we emit a `contract_closed` event with the success modifier)
- * so the standing processor can pick it up downstream.
+ * A contract that ends here also moves faction standing
+ * (`applyContractStanding` counts each contract once).
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';
@@ -36,6 +34,10 @@ import {
   DayPhase,
   IDayEvent,
 } from '../dayPipeline';
+import {
+  applyContractStanding,
+  standingChangeEvents,
+} from '../factionStanding/contractStanding';
 import { asEventDataRecord } from '../utils/processorHelpers';
 import { applyContractClosure } from './contractClosure';
 
@@ -163,6 +165,16 @@ export const contractProcessor: IDayProcessor = {
       } satisfies IFulfillmentExtensions),
     } as ICampaign;
 
-    return { events, campaign: updatedExtended };
+    // Contracts that ended today, by date, by settlement or from the queue.
+    let ended = updatedExtended;
+    for (const [id, mission] of Array.from(workingMissions)) {
+      if (!isContract(mission)) continue;
+      const before = campaign.missions.get(id)?.status;
+      if (mission.status === before && !closedThisRun.includes(id)) continue;
+      ended = applyContractStanding(ended, mission, campaign.currentDate);
+    }
+    events.push(...standingChangeEvents(campaign, ended));
+
+    return { events, campaign: ended };
   },
 };

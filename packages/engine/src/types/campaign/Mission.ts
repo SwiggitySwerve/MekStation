@@ -11,7 +11,10 @@
 
 import type { IContractBattle } from './ContractBattle';
 import type { IContractLifecycleState } from './ContractLifecycleRules';
-import type { AtBContractType } from './contracts/contractTypes';
+import type {
+  AtBContractType,
+  IContractClause,
+} from './contracts/contractTypes';
 import type { IScenario } from './Scenario';
 import type { AtBMoraleLevel } from './scenario/scenarioTypes';
 
@@ -50,9 +53,12 @@ export type SalvageRights = 'None' | 'Exchange' | 'Integrated';
  *
  * - Independent: Unit has full tactical autonomy
  * - House: Employer provides strategic direction, unit handles tactics
+ * - Liaison: A liaison officer coordinates with the employer
  * - Integrated: Unit is fully integrated into employer's command structure
+ *
+ * Recorded on the contract only: no rule reads it yet.
  */
-export type CommandRights = 'Independent' | 'House' | 'Integrated';
+export type CommandRights = 'Independent' | 'House' | 'Liaison' | 'Integrated';
 
 // =============================================================================
 // Mission Interface
@@ -193,6 +199,9 @@ export interface IContract extends IMission {
 
   /** AtB contract type (optional) */
   readonly atbContractType?: AtBContractType;
+
+  /** Negotiated clauses; absent on an offer made before they were kept. */
+  readonly clauses?: readonly IContractClause[];
 
   /** Weekly battles; absent on a contract signed without them. */
   readonly battles?: readonly IContractBattle[];

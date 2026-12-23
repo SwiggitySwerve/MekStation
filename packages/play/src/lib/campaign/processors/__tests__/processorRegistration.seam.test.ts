@@ -267,9 +267,9 @@ describe('D-2 seam — production registration of financial/turnover/faction-sta
     ).toBe(true);
   });
 
-  it('faction-standing seam: a mid-month day-advance decays nonzero regard toward zero', () => {
+  it('faction-standing seam: the new-year day-advance decays nonzero regard toward zero', () => {
     const campaign = makeCampaign({
-      currentDate: MID_MONTH,
+      currentDate: new Date('3026-01-01T00:00:00.000Z'),
       factionStandings: {
         'faction-pos': {
           factionId: 'faction-pos',

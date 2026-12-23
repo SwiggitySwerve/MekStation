@@ -161,6 +161,7 @@
         "/gameplay/campaigns/[id]/prestige-morale",
         "/gameplay/campaigns/[id]/repair-bay",
         "/gameplay/campaigns/[id]/salvage",
+        "/gameplay/campaigns/[id]/standing",
         "/gameplay/campaigns/[id]/starmap"
       ],
       "proofTests": [

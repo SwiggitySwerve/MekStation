@@ -9,6 +9,7 @@ import {
   battleSetup,
   formatScenarioType,
 } from '@/lib/campaign/encounter/buildEncounterFromScenario';
+import { resolveSalvagePercent } from '@/lib/campaign/salvage/salvageEngine.allocation';
 import { hasContractLifecycleRule } from '@/types/campaign/ContractLifecycleRules';
 import { Money } from '@/types/campaign/Money';
 import {
@@ -23,6 +24,11 @@ export function formatContractSalvageShare(salvagePercent: number): string {
   }
 
   return `${Math.round(salvagePercent)}%`;
+}
+
+/** The salvage share the salvage engine will use for this contract. */
+export function contractSalvageShare(contract: IContract): string {
+  return formatContractSalvageShare(resolveSalvagePercent(contract));
 }
 
 const MORALE_LABEL: Readonly<Record<AtBMoraleLevel, string>> = {
