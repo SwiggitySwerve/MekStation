@@ -25,6 +25,7 @@ import {
   resolvePSR,
 } from '@/utils/gameplay/pilotingSkillRolls';
 import { projectPsrResolutionTarget } from '@/utils/gameplay/pilotingSkillRolls/eventTargets';
+import { buildPsrUnitModifierInputs } from '@/utils/gameplay/pilotingSkillRolls/unitModifierInputs';
 import { projectStandUpPsr } from '@/utils/gameplay/standUpRules';
 
 import {
@@ -159,17 +160,11 @@ export function resolveRunnerStandUpAttempt(
     unit.componentDamage ?? DEFAULT_COMPONENT_DAMAGE,
     unit.pilotWounds,
     d6Roller,
-    {
-      unitQuirks: unit.unitQuirks ?? [],
-      pilotAbilities: unit.abilities ?? [],
-      neuralInterfaceActive: unit.neuralInterfaceActive,
-      neuralInterfaceMode: unit.neuralInterfaceMode,
-      hasDNICockpitMod: unit.hasDNICockpitMod,
-      isQuadMek: unit.isQuad ?? false,
-      isTripodMek: unit.isTripod,
-      destroyedLocations: unit.destroyedLocations,
-      unitType: unit.unitType,
-    },
+    buildPsrUnitModifierInputs({
+      ...unit,
+      criticalSlotManifest:
+        options.manifestsByUnit?.get(unitId) ?? unit.criticalSlotManifest,
+    }),
   );
   const modifiers = result.modifiers.reduce(
     (total, modifier) => total + modifier.value,

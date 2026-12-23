@@ -334,6 +334,8 @@ export interface IMovementCapability {
   readonly runMP: number;
   /** Hardened leg armor: run and sprint MP are 1 lower, after any booster. */
   readonly hardenedLegArmor?: boolean;
+  /** Running MP without boosters, set while `runMP` counts an armed MASC or Supercharger. */
+  readonly unboostedRunMP?: number;
   /** Optional TacOps Sprint MP (calculated from walk MP and boosters) */
   readonly sprintMP?: number;
   /** Jump MP (0 if no jump jets) */

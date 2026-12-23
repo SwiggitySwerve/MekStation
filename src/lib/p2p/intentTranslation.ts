@@ -186,8 +186,8 @@ export interface IIntentTranslationAuthorityContext {
   readonly weaponsByUnit?: ReadonlyMap<string, readonly IWeapon[]>;
   /**
    * Optional authoritative dice roller used when movement translation needs to
-   * resolve a prone stand-up PSR inline. When omitted, prone moves that require
-   * a PSR roll route through the host-owned `applyMovement` command instead of
+   * resolve a prone stand-up or MASC/Supercharger check inline. When omitted,
+   * moves that may need one route through the host-owned `applyMovement` command instead of
    * rolling uncontrolled randomness.
    */
   readonly diceRoller?: DiceRoller;

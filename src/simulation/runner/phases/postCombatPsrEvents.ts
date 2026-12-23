@@ -1,3 +1,5 @@
+import type { IPSRResult } from '@/utils/gameplay/pilotingSkillRolls';
+
 import {
   GameEventType,
   type IGameEvent,
@@ -8,10 +10,8 @@ import {
   projectPsrResolutionTarget,
 } from '@/utils/gameplay/pilotingSkillRolls/eventTargets';
 
-import {
-  type IRunnerPSRBatchResult,
-  type IRunnerPSRResult,
-} from './psrEdgeRerolls';
+import type { IRunnerPSRBatchResult } from './psrEdgeRerolls';
+
 import { createGameEvent } from './utils';
 
 interface IPsrEventRuntime {
@@ -21,7 +21,7 @@ interface IPsrEventRuntime {
 
 function psrResolvedPayload(
   unitId: string,
-  psrResult: IRunnerPSRResult,
+  psrResult: IPSRResult,
 ): IGameEvent['payload'] {
   const target = projectPsrResolutionTarget(psrResult);
   const details = {
@@ -31,18 +31,6 @@ function psrResolvedPayload(
       0,
     ),
     passed: psrResult.passed,
-    ...(psrResult.edgeReroll !== undefined
-      ? { edgeReroll: psrResult.edgeReroll }
-      : {}),
-    ...(psrResult.edgeSuperseded !== undefined
-      ? { edgeSuperseded: psrResult.edgeSuperseded }
-      : {}),
-    ...(psrResult.edgeTrigger !== undefined
-      ? { edgeTrigger: psrResult.edgeTrigger }
-      : {}),
-    ...(psrResult.edgePointsRemaining !== undefined
-      ? { edgePointsRemaining: psrResult.edgePointsRemaining }
-      : {}),
     ...(psrResult.psr.reasonCode !== undefined
       ? { reasonCode: psrResult.psr.reasonCode }
       : {}),

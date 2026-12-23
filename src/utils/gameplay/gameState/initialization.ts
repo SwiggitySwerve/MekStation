@@ -90,6 +90,7 @@ export function createInitialUnitState(
     piloting: unit.piloting,
     pilotSpas: unit.pilotSpas,
     ...(unit.gyroType ? { gyroType: unit.gyroType } : {}),
+    ...(unit.cockpitType ? { cockpitType: unit.cockpitType } : {}),
     heatSinks: unit.heatSinks,
     heatSinkType: unit.heatSinkType,
     hasTSM: unit.hasTSM ?? false,

@@ -30,7 +30,21 @@ export function applyRunnerUnitFall(
   context: IRunnerFallContext,
   fall: Omit<IUnitFall, 'grid'>,
 ): IGameState {
-  const { unitId } = fall;
+  return applyRunnerCombatLog(state, context, fall.unitId, (log) =>
+    unitFallEvents(log, { ...fall, grid: context.grid }),
+  );
+}
+
+/**
+ * Let a shared rule write events against the runner's log, then log them and
+ * apply them to the runner's state and the unit's critical slots.
+ */
+export function applyRunnerCombatLog(
+  state: IGameState,
+  context: IRunnerFallContext,
+  unitId: string,
+  write: (log: ICombatLog) => readonly IGameEvent[],
+): IGameState {
   const { events, manifestsByUnit } = context;
   const unit = state.units[unitId];
   if (!unit) return state;
@@ -45,12 +59,9 @@ export function applyRunnerUnitFall(
         },
       }
     : { ...state };
-  const fallEvents = unitFallEvents(runnerCombatLog(before, context), {
-    ...fall,
-    grid: context.grid,
-  });
-  events.push(...fallEvents);
-  const after = fallEvents.reduce(applyEvent, before);
+  const written = write(runnerCombatLog(before, context));
+  events.push(...written);
+  const after = written.reduce(applyEvent, before);
 
   const nextManifest = after.units[unitId].criticalSlotManifest;
   if (nextManifest) manifestsByUnit?.set(unitId, nextManifest);

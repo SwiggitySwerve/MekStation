@@ -184,7 +184,7 @@ const MEGAMEK_PARTIAL_WING_MOVEMENT_SOURCE_REFS = [
 export const MOVEMENT_ENHANCEMENT_COMBAT_SUPPORT = {
   [MovementEnhancementType.MASC]: integrated(
     MovementEnhancementType.MASC,
-    'UnitHydration detects installed MASC, runMovementPhase consumes explicit active MASC run and sprint MP, movementEnhancementPsr queues createMASCFailurePSR before MovementDeclared with source-backed standard, alternate_masc, and alternate_masc_enhanced fixed failure target numbers, runPSRPhase consumes edge_when_masc_fails rerolls and applies one critical hit to each leg when the final check fails, resetTurnState advances/decays prior-use counters and clears active use, and construction helpers expose sprint_masc formula support',
+    'UnitHydration detects installed MASC, runMovementPhase consumes explicit active MASC run and sprint MP, appendMovementBoosterChecks rolls createMASCFailurePSR before MovementDeclared with source-backed standard, alternate_masc, and alternate_masc_enhanced fixed failure target numbers, consumes edge_when_masc_fails rerolls and applies one critical hit to each leg when the final check fails, resetTurnState advances/decays prior-use counters and clears active use, and construction helpers expose sprint_masc formula support',
     MEGAMEK_MASC_SUPERCHARGER_MOVEMENT_SOURCE_REFS,
   ),
   'masc-battlemech-represented-side-paths': integrated(
@@ -199,7 +199,7 @@ export const MOVEMENT_ENHANCEMENT_COMBAT_SUPPORT = {
   ),
   [MovementEnhancementType.SUPERCHARGER]: integrated(
     MovementEnhancementType.SUPERCHARGER,
-    'UnitHydration detects installed Supercharger, runMovementPhase consumes explicit active Supercharger run and sprint MP, movementEnhancementPsr queues createSuperchargerFailurePSR before MovementDeclared with source-backed standard, alternate_masc, and alternate_masc_enhanced fixed failure target numbers, runPSRPhase consumes edge_when_masc_fails rerolls and destroys the Supercharger slot plus applies the source-backed engine critical table when the final check fails, resetTurnState advances/decays prior-use counters and clears active use, and construction helpers expose sprint_combined formula support',
+    'UnitHydration detects installed Supercharger, runMovementPhase consumes explicit active Supercharger run and sprint MP, appendMovementBoosterChecks rolls createSuperchargerFailurePSR before MovementDeclared with source-backed standard, alternate_masc, and alternate_masc_enhanced fixed failure target numbers, consumes edge_when_masc_fails rerolls and destroys the Supercharger slot plus applies the source-backed engine critical table when the final check fails, resetTurnState advances/decays prior-use counters and clears active use, and construction helpers expose sprint_combined formula support',
     MEGAMEK_MASC_SUPERCHARGER_MOVEMENT_SOURCE_REFS,
   ),
   'supercharger-battlemech-represented-side-paths': integrated(

@@ -8,6 +8,7 @@ import { createPSRResolvedEvent, createPSRTriggeredEvent } from './gameEvents';
 import { appendEvent } from './gameSessionCore';
 import { defaultD6Roller } from './hitLocation';
 import { createAirMekLandingPSR, resolvePSR } from './pilotingSkillRolls';
+import { buildPsrUnitModifierInputs } from './pilotingSkillRolls/unitModifierInputs';
 import { appendUnitFall } from './unitFall';
 
 export function applyAirMekLandingControlPSR(
@@ -55,6 +56,7 @@ export function applyAirMekLandingControlPSR(
     unitState.pilotWounds,
     diceRoller,
     {
+      ...buildPsrUnitModifierInputs(unitState, unit),
       gyroType: unitState.gyroType ?? unit?.gyroType,
       optionalRules: session.config.optionalRules,
     },

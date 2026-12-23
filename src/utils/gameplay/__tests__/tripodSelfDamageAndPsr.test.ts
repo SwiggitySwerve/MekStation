@@ -24,10 +24,10 @@ import { standUpCapabilityFromUnitData } from '@/engine/adapters/CompendiumAdapt
 import { gameUnitsWithAdaptedCombatSeeds } from '@/engine/InteractiveSession.setup';
 import { gameUnitSchema } from '@/lib/events/replay/CombatLifecycleSharedSchemas';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
-import { applyMASCFailureCriticalDamage } from '@/simulation/runner/phases/movementEnhancementFailureDamage';
 import { applyMineDamageToBattleMech } from '@/simulation/runner/phases/movementMineDamage';
 import { applyDfaAttackerLegDamage } from '@/simulation/runner/phases/physicalAttackDamage';
 import { resolveRunnerPSRs } from '@/simulation/runner/phases/psrEdgeRerolls';
+import { applyRunnerCombatLog } from '@/simulation/runner/phases/runnerUnitFall';
 import { hydrateCriticalSlotManifestFromFullUnit } from '@/simulation/runner/UnitHydrationCriticalSlots';
 import { createHydratedUnitState } from '@/simulation/runner/UnitHydrationState';
 import {
@@ -36,6 +36,7 @@ import {
   GamePhase,
   GameSide,
   GameStatus,
+  MovementType,
   PSRTrigger,
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -55,6 +56,7 @@ import { deriveState } from '@/utils/gameplay/gameState';
 import { baseGameUnit } from '@/utils/gameplay/gameState/__tests__/initialization.combatState.fixtures';
 import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/gameState/initialization';
 import { rollStuckRecoveryPSR } from '@/utils/gameplay/movement/stuckRecovery';
+import { appendMovementBoosterChecks } from '@/utils/gameplay/movementBoosterCheck';
 import {
   createDamagePSR,
   resolveAllPSRs,
@@ -350,18 +352,30 @@ describe('Center-leg coverage: MASC failure, mines, replay shape', () => {
     const manifest = hydrateCriticalSlotManifestFromFullUnit(fullUnit);
     if (!manifest) throw new Error('battle tripod has no critical manifest');
     expect(manifest.center_leg?.length).toBeGreaterThan(0);
-    const result = applyMASCFailureCriticalDamage({
-      unit: runnerTripod(),
-      unitId: 'tripod',
-      manifest,
-      componentDamage: DEFAULT_COMPONENT_DAMAGE,
-      slotRoller: cyclingD6([1, 1]),
-    });
-    expect(result.manifest.center_leg.some((slot) => slot.destroyed)).toBe(
-      true,
+    const slots = new Map([['tripod', manifest]]);
+    const unit = { ...runnerTripod(), hasMASC: true, activeMASC: true };
+    applyRunnerCombatLog(
+      runnerState({ tripod: unit }),
+      { events: [], gameId: 'tripod-round1', manifestsByUnit: slots },
+      'tripod',
+      (log) =>
+        appendMovementBoosterChecks(
+          log,
+          {
+            unit,
+            capability: { walkMP: 3, runMP: 6, unboostedRunMP: 5, jumpMP: 0 },
+            movementType: MovementType.Run,
+            mpUsed: 6,
+            heatPenalty: 0,
+          },
+          () => cyclingD6([1, 1]),
+        ).session.events,
     );
-    expect(result.manifest.left_leg.some((slot) => slot.destroyed)).toBe(true);
-    expect(result.manifest.right_leg.some((slot) => slot.destroyed)).toBe(true);
+    for (const leg of ['left_leg', 'right_leg', 'center_leg']) {
+      expect(slots.get('tripod')?.[leg].some((slot) => slot.destroyed)).toBe(
+        true,
+      );
+    }
   });
 
   it('a minefield damages all three tripod legs and queues the leg-damage PSR from the center leg', () => {
@@ -578,12 +592,10 @@ describe('Round 2: the tripod PSR bonus reaches both PSR batches', () => {
     const batch = (unit: IUnitGameState) =>
       resolveRunnerPSRs({
         unit,
-        unitId: 'tripod',
         pendingPSRs: [psr],
         componentDamage: DEFAULT_COMPONENT_DAMAGE,
         pilotingSkill: 5,
         d6Roller: scriptedD6([6, 6]),
-        turn: 1,
       }).results[0].targetNumber;
     expect(batch(runnerTripod())).toBe(4);
     expect(

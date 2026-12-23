@@ -10,6 +10,8 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import { isGyroDestroyedForType } from '@/utils/gameplay/gyroRules';
 
+import { hasWorkingMASC, hasWorkingSupercharger } from './movementBoosterState';
+import { applyActiveMPBoosters } from './movementCapability';
 import {
   applyRuntimeCapabilityAdjustments,
   runtimeCapabilityHasChanges,
@@ -402,11 +404,35 @@ export function resolveRuntimeMovementCapability(
     profile,
   );
 
-  if (!runtimeCapabilityHasChanges(capability, adjustments)) {
-    return capability;
-  }
+  return withArmedBoosters(
+    unit,
+    runtimeCapabilityHasChanges(capability, adjustments)
+      ? applyRuntimeCapabilityAdjustments(capability, profile, adjustments)
+      : capability,
+    profile,
+  );
+}
 
-  return applyRuntimeCapabilityAdjustments(capability, profile, adjustments);
+/**
+ * Count an armed MASC or Supercharger. A converted QuadVee (QuadVee.java:
+ * 301-308) or LAM moves by its other mode's MP, which no booster raises.
+ */
+function withArmedBoosters(
+  unit: IUnitGameState,
+  capability: IMovementCapability,
+  profile: MovementUnitHeightProfile | undefined,
+): IMovementCapability {
+  if (profile?.kind === 'quadvee' || profile?.kind === 'lam') {
+    const mode = normalizedConversionMode(unit.conversionMode, profile);
+    if (mode === 'vehicle' || mode === 'airmek' || mode === 'fighter') {
+      return capability;
+    }
+  }
+  return applyActiveMPBoosters(
+    capability,
+    unit.activeMASC && hasWorkingMASC(unit),
+    unit.activeSupercharger && hasWorkingSupercharger(unit),
+  );
 }
 
 function runtimeMovementCapabilityAdjustments(

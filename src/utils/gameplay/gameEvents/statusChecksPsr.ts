@@ -59,7 +59,14 @@ export type ICreatePSRResolvedEventInput =
       readonly passed: boolean;
       readonly reason: string;
       readonly reasonCode?: PSRTrigger;
-    };
+    } & Pick<
+      IPSRResolvedPayload,
+      | 'edgeReroll'
+      | 'edgeSuperseded'
+      | 'edgeTrigger'
+      | 'edgePointsRemaining'
+      | 'rolls'
+    >;
 
 export function createPSRTriggeredEvent(
   ...args: [ICreatePSRTriggeredEventInput] | PSRTriggeredEventArgs
@@ -95,6 +102,15 @@ export function createPSRResolvedEvent(
     passed: input.passed,
     reason: input.reason,
     ...(input.reasonCode !== undefined ? { reasonCode: input.reasonCode } : {}),
+    ...(input.edgeReroll ? { edgeReroll: true } : {}),
+    ...(input.edgeSuperseded ? { edgeSuperseded: true } : {}),
+    ...(input.edgeTrigger !== undefined
+      ? {
+          edgeTrigger: input.edgeTrigger,
+          edgePointsRemaining: input.edgePointsRemaining,
+        }
+      : {}),
+    ...(input.rolls ? { rolls: input.rolls } : {}),
   };
   const payload: IPSRResolvedPayload = buildPsrResolvedPayload(
     input,

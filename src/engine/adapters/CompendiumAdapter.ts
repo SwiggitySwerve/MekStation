@@ -23,10 +23,15 @@ import {
   hydrateArmorTypeByLocationFromFullUnit,
   mechStructureByLocation,
 } from '@/simulation/runner/UnitHydrationArmor';
+import { hydratePilotingCockpitFromFullUnit } from '@/simulation/runner/UnitHydrationCockpit';
 import { hydrateCriticalSlotManifestFromFullUnit } from '@/simulation/runner/UnitHydrationCriticalSlots';
 import { hydrateC3EquipmentFromFullUnit } from '@/simulation/runner/UnitHydrationElectronics';
 import { hydrateInitiativeEquipmentFromFullUnit } from '@/simulation/runner/UnitHydrationInitiative';
-import { hydrateHeatSinksFromFullUnit } from '@/simulation/runner/UnitHydrationMovement';
+import {
+  hydrateHasMASCFromFullUnit,
+  hydrateHasSuperchargerFromFullUnit,
+  hydrateHeatSinksFromFullUnit,
+} from '@/simulation/runner/UnitHydrationMovement';
 import { hydrateDNICockpitModFromFullUnit } from '@/simulation/runner/UnitHydrationNeuralInterface';
 import { GameSide, LockState } from '@/types/gameplay/GameSessionInterfaces';
 import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
@@ -111,6 +116,18 @@ function adaptedUnitOptionalState(
   };
 }
 
+/** The MP boosters of a Mek. A vehicle's failure damage is not built yet. */
+function mekBoosters(
+  fullUnit: IFullUnit,
+): Pick<IAdaptedUnit, 'hasMASC' | 'hasSupercharger'> {
+  return {
+    ...(hydrateHasMASCFromFullUnit(fullUnit) ? { hasMASC: true } : {}),
+    ...(hydrateHasSuperchargerFromFullUnit(fullUnit)
+      ? { hasSupercharger: true }
+      : {}),
+  };
+}
+
 /**
  * Synchronously adapt pre-loaded unit data to an IAdaptedUnit.
  */
@@ -146,6 +163,8 @@ export function adaptUnitFromData(
   const chassisIdentity = !vehicle
     ? mekChassisIdentityFromUnitData(unitData)
     : undefined;
+  const cockpitType = hydratePilotingCockpitFromFullUnit(fullUnit);
+  const boosters = chassisIdentity ? mekBoosters(fullUnit) : {};
   const isQuad = chassisIdentity === 'quad';
   const isTripod = chassisIdentity === 'tripod';
   const explicitConversionMode =
@@ -204,6 +223,8 @@ export function adaptUnitFromData(
     unitType: vehicle?.unitType ?? fullUnit.unitType,
     ...(isQuad ? { isQuad: true } : {}),
     ...(isTripod ? { isTripod: true } : {}),
+    ...(cockpitType ? { cockpitType } : {}),
+    ...boosters,
     ...(explicitConversionMode !== undefined
       ? { conversionMode: explicitConversionMode }
       : {}),

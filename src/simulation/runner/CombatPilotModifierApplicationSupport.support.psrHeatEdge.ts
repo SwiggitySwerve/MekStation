@@ -156,7 +156,7 @@ export const PILOT_MODIFIER_RESOLVER_PSR_HEAT_EDGE_SUPPORT = {
   ),
   'edge-masc-supercharger-reroll-application': integrated(
     'edge-masc-supercharger-reroll-application',
-    'runPSRPhase consumes source-backed edge_when_masc_fails for represented BattleMech MASCFailure and SuperchargerFailure PSRs, spends one Edge point, emits superseded/reroll PSRResolved metadata, and suppresses fall, critical-hit, and destruction aftermath when the reroll passes',
+    'resolveMovementEnhancementChecks consumes source-backed edge_when_masc_fails for represented BattleMech MASCFailure and SuperchargerFailure checks, spends one Edge point, emits superseded/reroll PSRResolved metadata, and suppresses the failure damage when the reroll passes',
     [
       ...MEGAMEK_EDGE_TRIGGER_SOURCE_REFS,
       ...MEKSTATION_EDGE_MASC_SUPERCHARGER_SOURCE_REFS,

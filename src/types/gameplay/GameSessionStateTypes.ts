@@ -422,6 +422,8 @@ export interface IUnitGameState {
   readonly pilotSpas?: readonly string[];
   /** Represented construction gyro type copied from the session unit binding. */
   readonly gyroType?: string;
+  /** Set only for the cockpits that change a piloting roll (`cockpitPilotingModifiers`). */
+  readonly cockpitType?: string;
   /** Total heat sinks on unit (default: 10 if omitted by legacy fixtures). */
   readonly heatSinks?: number;
   /** Heat-sink rating used for dissipation and destroyed-sink debits. */
@@ -444,6 +446,10 @@ export interface IUnitGameState {
   readonly activeMASC?: boolean;
   /** Supercharger active for this movement declaration. */
   readonly activeSupercharger?: boolean;
+  /** A MASC check was rolled this turn; it is not rolled again, and the use counts. */
+  readonly mascUsedThisTurn?: boolean;
+  /** A Supercharger check was rolled this turn. */
+  readonly superchargerUsedThisTurn?: boolean;
   /** Consecutive previous turns of MASC use, for source-backed failure TNs. */
   readonly mascTurnsUsed?: number;
   /** Consecutive previous turns of Supercharger use, for source-backed failure TNs. */

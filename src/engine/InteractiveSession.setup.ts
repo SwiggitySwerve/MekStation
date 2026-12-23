@@ -137,6 +137,15 @@ function adaptedCombatSeedPatch(
   if (unit.isTripod === undefined && adapted.isTripod === true) {
     patch.isTripod = true;
   }
+  if (unit.cockpitType === undefined && adapted.cockpitType !== undefined) {
+    patch.cockpitType = adapted.cockpitType;
+  }
+  if (unit.hasMASC === undefined && adapted.hasMASC === true) {
+    patch.hasMASC = true;
+  }
+  if (unit.hasSupercharger === undefined && adapted.hasSupercharger === true) {
+    patch.hasSupercharger = true;
+  }
 
   if (adapted.vehicleInit !== undefined) {
     assertVehicleCanBattle(unit.name, adapted.vehicleInit.armor);

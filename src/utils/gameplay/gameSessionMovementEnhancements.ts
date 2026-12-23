@@ -8,6 +8,10 @@ import {
 
 import { createMovementEnhancementActivatedEvent } from './gameEvents';
 import { appendEvent } from './gameSessionCore';
+import {
+  hasWorkingMASC,
+  hasWorkingSupercharger,
+} from './movement/movementBoosterState';
 
 export function activateMovementEnhancement(
   session: IGameSession,
@@ -31,8 +35,8 @@ export function activateMovementEnhancement(
   }
 
   if (enhancement === 'MASC') {
-    if (!unit.hasMASC || unit.activeMASC) return session;
-  } else if (!unit.hasSupercharger || unit.activeSupercharger) {
+    if (!hasWorkingMASC(unit) || unit.activeMASC) return session;
+  } else if (!hasWorkingSupercharger(unit) || unit.activeSupercharger) {
     return session;
   }
 

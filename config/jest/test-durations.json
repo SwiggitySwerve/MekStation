@@ -493,6 +493,7 @@
   "src/engine/__tests__/interactiveSessionDeterminism.test.ts": 2730,
   "src/engine/__tests__/interactiveSideslipFlanking.wiring.test.ts": 1550,
   "src/engine/__tests__/interactiveStuckRecovery.test.ts": 3140,
+  "src/engine/__tests__/movementBoosters.test.ts": 4000,
   "src/engine/__tests__/runToCompletionPsrDrain.test.ts": 3020,
   "src/engine/__tests__/seededBattles.test.ts": 32520,
   "src/engine/__tests__/sixSideVehicleBattle.scenario.test.ts": 1420,

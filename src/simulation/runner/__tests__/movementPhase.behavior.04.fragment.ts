@@ -88,7 +88,7 @@ import {
   expectSingleMovementInvalid,
 } from './movementPhase.behavior.test-helpers';
 
-it('applies explicit active MASC run MP and queues a failure PSR', () => {
+it('applies explicit active MASC run MP after its failure check', () => {
   const target = { q: 8, r: 0 };
   const { next, events } = runScriptedMove(
     createMinimalGrid(9),
@@ -110,13 +110,7 @@ it('applies explicit active MASC run MP and queues a failure PSR', () => {
     mpUsed: 8,
   });
   expect(next.units['player-1'].position).toEqual(target);
-  expect(next.units['player-1'].pendingPSRs).toContainEqual(
-    expect.objectContaining({
-      fixedTargetNumber: 3,
-      reasonCode: PSRTrigger.MASCFailure,
-      triggerSource: PSRTrigger.MASCFailure,
-    }),
-  );
+  expect(next.units['player-1'].pendingPSRs).toEqual([]);
   expect(payloads).toContainEqual(
     expect.objectContaining({
       fixedTargetNumber: 3,
@@ -173,7 +167,33 @@ it('applies explicit active MASC run MP and queues a failure PSR', () => {
     RUNNER_PSR_TRIGGER_COMBAT_SUPPORT[PSRTrigger.MASCFailure],
   ).toMatchObject({
     level: 'integrated',
-    evidence: expect.stringContaining('movementEnhancementPsr'),
+    evidence: expect.stringContaining('appendMovementBoosterChecks'),
+  });
+});
+
+it('damages the legs and plans again when an active MASC fails its check', () => {
+  const { next, events } = runScriptedMove(
+    createMinimalGrid(9),
+    { q: 8, r: 0 },
+    { hasMASC: true, activeMASC: true },
+    {
+      movementType: MovementType.Run,
+      capability: { walkMP: 4, runMP: 6, jumpMP: 0 },
+      random: fixedRandom(0),
+    },
+  );
+  expect(
+    events
+      .filter((event) => event.type === GameEventType.CriticalHitResolved)
+      .map((event) => (event.payload as { location: string }).location),
+  ).toEqual(['left_leg', 'right_leg']);
+  // Hip or leg hits left too little MP for the same move, so nothing moves.
+  expect(psrPayloads(events)[0]).toMatchObject({
+    reasonCode: PSRTrigger.MASCFailure,
+  });
+  expect(next.units['player-1']).toMatchObject({
+    mascUsedThisTurn: true,
+    prone: false,
   });
 });
 

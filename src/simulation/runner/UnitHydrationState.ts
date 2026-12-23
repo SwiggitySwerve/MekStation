@@ -19,6 +19,7 @@ import {
   hydrateStructureFromFullUnit,
 } from './UnitHydrationArmor';
 import { hydrateCASEProtectionFromFullUnit } from './UnitHydrationCase';
+import { hydratePilotingCockpitFromFullUnit } from './UnitHydrationCockpit';
 import { hydrateC3EquipmentFromFullUnit } from './UnitHydrationElectronics';
 import { hydrateInitiativeEquipmentFromFullUnit } from './UnitHydrationInitiative';
 import {
@@ -70,6 +71,7 @@ export function createHydratedUnitState(
   const caseProtection = hydrateCASEProtectionFromFullUnit(fullUnit);
   const abilities = hydratePilotAbilitiesFromFullUnit(fullUnit);
   const edgePointsRemaining = hydrateEdgePointsFromFullUnit(fullUnit);
+  const cockpitType = hydratePilotingCockpitFromFullUnit(fullUnit);
   const unitData = fullUnit as Record<string, unknown>;
   const chassisIdentity = mekChassisIdentityFromUnitData(unitData);
   const isQuad = chassisIdentity === 'quad';
@@ -85,6 +87,7 @@ export function createHydratedUnitState(
     motionType: hydrateMotionTypeFromFullUnit(fullUnit),
     ...(isQuad ? { isQuad: true } : {}),
     ...(isTripod ? { isTripod: true } : {}),
+    ...(cockpitType ? { cockpitType } : {}),
     ...(explicitConversionMode !== undefined
       ? { conversionMode: explicitConversionMode }
       : {}),

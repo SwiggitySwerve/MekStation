@@ -1,3 +1,4 @@
+import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 import type { D6Roller } from '@/utils/gameplay/hitLocation';
 
 import {
@@ -9,12 +10,7 @@ import {
   type IGameState,
   type IHexGrid,
   type IUnitGameState,
-  PSRTrigger,
 } from '@/types/gameplay';
-import {
-  buildDefaultCriticalSlotManifest,
-  type CriticalSlotManifest,
-} from '@/utils/gameplay/criticalHitResolution';
 import { failedBogDownGrantsJumpUnstick } from '@/utils/gameplay/movement/stuckState';
 import { canFall } from '@/utils/gameplay/movement/terrainPsrTriggers';
 
@@ -23,14 +19,9 @@ import {
   DEFAULT_COMPONENT_DAMAGE,
   DEFAULT_PILOTING,
 } from '../SimulationRunnerConstants';
-import {
-  applyMASCFailureCriticalDamage,
-  applySuperchargerFailureCriticalDamage,
-} from './movementEnhancementFailureDamage';
 import { emitPsrResolvedEvents } from './postCombatPsrEvents';
 import {
   type IRunnerPSRBatchResult,
-  type IRunnerPSRResult,
   resolveRunnerPSRs,
 } from './psrEdgeRerolls';
 import { applyRunnerUnitFall, type IRunnerFallContext } from './runnerUnitFall';
@@ -40,24 +31,6 @@ type CriticalSlotManifestsByUnit = Map<string, CriticalSlotManifest>;
 
 interface IPsrPhaseRuntime extends IRunnerFallContext {
   readonly d6Roller: D6Roller;
-}
-
-function getOrSeedCriticalSlotManifest(
-  id: string,
-  manifestsByUnit: CriticalSlotManifestsByUnit | undefined,
-): CriticalSlotManifest {
-  if (!manifestsByUnit) {
-    return buildDefaultCriticalSlotManifest();
-  }
-
-  const existing = manifestsByUnit.get(id);
-  if (existing) {
-    return existing;
-  }
-
-  const seeded = buildDefaultCriticalSlotManifest();
-  manifestsByUnit.set(id, seeded);
-  return seeded;
 }
 
 function componentDamageFor(unit: IUnitGameState): IComponentDamageState {
@@ -111,52 +84,6 @@ function applyPsrStuckResult(options: {
   return nextState;
 }
 
-function applyMovementEnhancementFailureDamage(options: {
-  readonly unit: IUnitGameState;
-  readonly unitId: string;
-  readonly failedPsr: IRunnerPSRResult | undefined;
-  readonly runtime: IPsrPhaseRuntime;
-  readonly turn: number;
-  readonly phase: GamePhase;
-}): IUnitGameState {
-  const { failedPsr, phase, runtime, turn, unit, unitId } = options;
-  const failureReason = failedPsr?.psr.reasonCode;
-
-  if (failureReason === PSRTrigger.MASCFailure) {
-    const mascDamage = applyMASCFailureCriticalDamage({
-      unit,
-      unitId,
-      manifest: getOrSeedCriticalSlotManifest(unitId, runtime.manifestsByUnit),
-      componentDamage: componentDamageFor(unit),
-      slotRoller: runtime.d6Roller,
-      events: runtime.events,
-      gameId: runtime.gameId,
-      turn,
-      phase,
-    });
-    runtime.manifestsByUnit?.set(unitId, mascDamage.manifest);
-    return mascDamage.unit;
-  }
-
-  if (failureReason === PSRTrigger.SuperchargerFailure) {
-    const superchargerDamage = applySuperchargerFailureCriticalDamage({
-      unit,
-      unitId,
-      manifest: getOrSeedCriticalSlotManifest(unitId, runtime.manifestsByUnit),
-      componentDamage: componentDamageFor(unit),
-      d6Roller: runtime.d6Roller,
-      events: runtime.events,
-      gameId: runtime.gameId,
-      turn,
-      phase,
-    });
-    runtime.manifestsByUnit?.set(unitId, superchargerDamage.manifest);
-    return superchargerDamage.unit;
-  }
-
-  return unit;
-}
-
 function applyPsrFallResult(options: {
   readonly state: IGameState;
   readonly runtime: IPsrPhaseRuntime;
@@ -165,14 +92,7 @@ function applyPsrFallResult(options: {
 }): IGameState {
   const { batchResult, runtime, state, unitId } = options;
   const failedPsr = batchResult.failedResult;
-  const currentUnit = applyMovementEnhancementFailureDamage({
-    unit: batchResult.unit,
-    unitId,
-    failedPsr,
-    runtime,
-    turn: state.turn,
-    phase: state.phase,
-  });
+  const currentUnit = batchResult.unit;
 
   return applyRunnerUnitFall(
     { ...state, units: { ...state.units, [unitId]: currentUnit } },
@@ -256,12 +176,11 @@ export function runPSRPhase(options: {
 
     const batchResult = resolveRunnerPSRs({
       unit,
-      unitId,
       pendingPSRs,
       componentDamage: componentDamageFor(unit),
       pilotingSkill: unit.piloting ?? DEFAULT_PILOTING,
       d6Roller: runtime.d6Roller,
-      turn: currentState.turn,
+      manifest: runtime.manifestsByUnit?.get(unitId),
     });
 
     emitPsrResolvedEvents({
