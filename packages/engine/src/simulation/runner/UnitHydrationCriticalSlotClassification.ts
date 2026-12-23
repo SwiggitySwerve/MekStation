@@ -82,7 +82,8 @@ const SYSTEM_COMPONENT_CLASSIFIERS: readonly {
     componentType: 'life_support',
   },
   {
-    matches: (normalized) => normalized.includes('sensor'),
+    // Not the C3 Remote Sensor Launcher or the Remote Sensor Dispenser.
+    matches: (normalized) => normalized.startsWith('sensor'),
     componentType: 'sensor',
   },
   {
@@ -94,7 +95,9 @@ const SYSTEM_COMPONENT_CLASSIFIERS: readonly {
     componentType: 'gyro',
   },
   {
-    matches: (normalized) => normalized.includes('engine'),
+    // Not a Re-engineered Laser, which is a weapon.
+    matches: (normalized) =>
+      normalized.includes('engine') && !normalized.includes('reengineered'),
     componentType: 'engine',
   },
   {
