@@ -167,7 +167,6 @@ export function emitCommittedCatalog(options: {
   mekfiles?: string;
   reference?: string;
   out: string;
-  python: string;
   allowIdentityOnly: boolean;
   regenerated?: string;
   referenceOnly?: boolean;
@@ -283,14 +282,7 @@ export function emitCommittedCatalog(options: {
           2,
         ) + '\n',
       );
-    else
-      writeSourceManifest(
-        file,
-        payload,
-        Object.values(folders).flat(),
-        'full',
-        options.python,
-      );
+    else writeSourceManifest(file, payload);
     const manifest: unknown = JSON.parse(
       fs.readFileSync(file + '.manifest.json', 'utf8'),
     );
@@ -326,7 +318,6 @@ if (require.main === module) {
       reference: { type: 'string' },
       out: { type: 'string' },
       regenerated: { type: 'string' },
-      python: { type: 'string', default: 'python' },
       'source-only-families-identity-only': { type: 'boolean', default: false },
       'reference-only': { type: 'boolean', default: false },
     },
@@ -344,7 +335,6 @@ if (require.main === module) {
     mekfiles: values.mekfiles,
     reference: values.reference,
     out: values.out,
-    python: values.python,
     allowIdentityOnly: values['source-only-families-identity-only'],
     regenerated: values.regenerated,
     referenceOnly: values['reference-only'],

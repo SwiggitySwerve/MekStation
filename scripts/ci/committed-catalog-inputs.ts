@@ -63,7 +63,7 @@ export function resolveCommit(repo: string, commit: string): string {
     .trim();
 }
 
-/** Fixture membership has one JSON owner, also consumed by Python's index generator. */
+/** Fixture membership has one JSON owner, which the unit converter also reads. */
 const indexRules = z
   .object({
     fixtures: z.record(z.string(), z.array(z.string())),

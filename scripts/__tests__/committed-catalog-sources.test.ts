@@ -228,7 +228,6 @@ it('emits byte-identical manifests across two runs and CRLF/LF copies, excluding
       commit: 'HEAD',
       mekfiles,
       reference: ref,
-      python: 'python',
       allowIdentityOnly: true,
     };
     for (const label of ['first', 'second'])
@@ -388,7 +387,7 @@ it('emits byte-identical manifests across two runs and CRLF/LF copies, excluding
       '-m',
       'committed reference fixture',
     );
-    // CI has no source tree or Python executable. Only Git may be spawned.
+    // CI has no source tree. Only Git may be spawned.
     fs.renameSync(mekfiles, mekfiles + '-hidden');
     try {
       const native =
@@ -403,7 +402,6 @@ it('emits byte-identical manifests across two runs and CRLF/LF copies, excluding
               repo,
               commit: 'HEAD',
               out: path.join(root, label),
-              python: 'python-does-not-exist',
               allowIdentityOnly: true,
               referenceOnly: true,
             }),
@@ -426,8 +424,6 @@ it('emits byte-identical manifests across two runs and CRLF/LF copies, excluding
           '--reference-only',
           '--out',
           path.join(cliInputs, 'ci-cli'),
-          '--python',
-          'python-does-not-exist',
           '--source-only-families-identity-only',
         ],
         { cwd: cliCwd, timeout: 30000, windowsHide: true },

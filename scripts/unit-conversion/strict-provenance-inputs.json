@@ -1,6 +1,6 @@
 {
-  "directory": "scripts/megameklab-conversion",
-  "extensions": [".py", ".json"],
+  "directory": "scripts/unit-conversion",
+  "extensions": [".ts", ".json"],
   "files": [
     "src/types/formats/blk-armor-codes.json",
     "src/types/formats/blk-aerospace-armor.json",
@@ -54,6 +54,32 @@
     "public/data/equipment/official/miscellaneous/jump-jets.json",
     "public/data/equipment/official/miscellaneous/movement.json",
     "public/data/equipment/official/miscellaneous/myomer.json",
-    "public/data/equipment/official/miscellaneous/other.json"
+    "public/data/equipment/official/miscellaneous/other.json",
+    "scripts/megameklab-conversion/strict-families.json",
+    "scripts/megameklab-conversion/unit-index-rules.json",
+    "src/services/conversion/MTFParser.mapping.ts",
+    "src/services/conversion/blkVehicleArmorLayout.ts",
+    "src/services/equipment/FormulaEvaluator.ts",
+    "src/services/units/unitLoaderService/capitalShipConstructionSource.ts",
+    "src/services/units/unitLoaderService/sourceWeaponMounts.ts",
+    "src/types/construction/CriticalSlotAllocation.ts",
+    "src/types/formats/BlkFormat.ts",
+    "src/types/formats/blk-engine-codes.json",
+    "src/types/unit/BattleMechInterfaces.ts",
+    "src/types/unit/InfantryInterfaces.ts",
+    "src/utils/construction/aerospace/thrustCalculations.ts",
+    "src/utils/construction/aerospace/weightClass.ts",
+    "src/utils/construction/battlearmor/manipulators.ts",
+    "src/utils/construction/battlearmor/weightClass.ts",
+    "src/utils/construction/constructionRules/tonnage.ts",
+    "src/utils/construction/equipmentBVCatalogData.ts",
+    "src/utils/construction/infantry/infantryBVFactors.ts",
+    "src/utils/construction/infantry/infantryMounts.ts",
+    "src/utils/construction/infantry/nativeArmorKits.ts",
+    "src/utils/construction/protomech/weightClass.ts",
+    "src/utils/construction/slotOperations/splitAllocation.ts",
+    "src/utils/construction/unitTechnologyDecoder.ts",
+    "src/utils/construction/vehicle/engine.ts",
+    "src/utils/construction/vehicle/weightClass.ts"
   ]
 }

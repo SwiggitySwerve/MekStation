@@ -332,7 +332,6 @@ export function runCensus({
   out,
   reference,
   mekfiles,
-  python,
   extra,
   reportMode = false,
 }) {
@@ -377,11 +376,6 @@ export function runCensus({
     tree: git(root, 'rev-parse', 'HEAD^{tree}'),
     node: process.version,
     reportMode,
-    python,
-    pythonVersion: execFileSync(python, ['--version'], {
-      encoding: 'utf8',
-      windowsHide: true,
-    }).trim(),
     reference,
     referenceSha256: hash(reference),
     sidecarSha256: hash(reference + '.provenance.json'),
@@ -392,8 +386,6 @@ export function runCensus({
     pins: config.pins,
     harnessSha256: hash(fileURLToPath(import.meta.url)),
   };
-  if (!/^Python 3\.12\./.test(run.pythonVersion))
-    throw new Error(`Python 3.12 required: ${run.pythonVersion}`);
   const provenance = () => save(path.join(out, 'run-provenance.json'), run);
   const execute = (name, args) => {
     const fd = fs.openSync(path.join(out, name + '.log'), 'w'),
@@ -402,7 +394,6 @@ export function runCensus({
     try {
       result = spawnSync(process.execPath, args, {
         cwd: root,
-        env: { ...process.env, PYTHONDONTWRITEBYTECODE: '1' },
         stdio: ['ignore', fd, fd],
         windowsHide: true,
         timeout: 2400000,
@@ -451,8 +442,6 @@ export function runCensus({
       ...trust,
       '--out',
       out,
-      '--python',
-      python,
       '--workers',
       '2',
       '--uncached',
@@ -534,15 +523,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     allowPositionals: true,
     options: {
       ...Object.fromEntries(
-        [
-          'root',
-          'out',
-          'reference',
-          'mekfiles',
-          'python',
-          'extra',
-          'archive',
-        ].map((key) => [key, { type: 'string' }]),
+        ['root', 'out', 'reference', 'mekfiles', 'extra', 'archive'].map(
+          (key) => [key, { type: 'string' }],
+        ),
       ),
       'report-mode': { type: 'boolean', default: false },
     },
@@ -590,7 +573,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
       ...values,
       reportMode: values['report-mode'],
       root: values.root ?? process.cwd(),
-      python: values.python ?? 'python',
     });
   } else
     throw new Error(

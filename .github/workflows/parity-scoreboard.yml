@@ -56,16 +56,6 @@ jobs:
         working-directory: census-target
         run: npm ci --prefer-offline --no-audit --no-fund
 
-      - name: Setup census Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-          cache: pip
-          cache-dependency-path: scoreboard-tools/scripts/ci/parity-scoreboard-requirements.txt
-
-      - name: Install locked census packages
-        run: python -m pip install --require-hashes -r scoreboard-tools/scripts/ci/parity-scoreboard-requirements.txt
-
       - name: Verify and decompress oracle reference
         id: inputs
         run: node scoreboard-tools/scripts/ci/parity-scoreboard.mjs prepare --out "$PARITY_INPUTS"
@@ -100,7 +90,7 @@ jobs:
           node "$GITHUB_WORKSPACE/scoreboard-tools/scripts/ci/parity-scoreboard.mjs" run \
             --reference "$PARITY_INPUTS/reference-full.jsonl" \
             --mekfiles "$PARITY_INPUTS/mm-data/data/mekfiles" \
-            --python "$(command -v python)" --out "$PARITY_OUTPUT" --report-mode
+            --out "$PARITY_OUTPUT" --report-mode
 
       - name: Compare previous main and write summary
         env:

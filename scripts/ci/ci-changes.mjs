@@ -189,7 +189,7 @@ export const CLOSURE_GATES = {
     },
     data: [
       /^public\/data\//,
-      /^scripts\/megameklab-conversion\//,
+      /^scripts\/unit-conversion\//,
       /^scripts\/equipment-catalog\//,
       /^scripts\/validate-bv-[^/]*\.ts$/,
       /^config\/jest\//,

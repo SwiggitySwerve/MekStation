@@ -35,7 +35,10 @@ export interface StrictOptions {
   readonly warn: Warn;
 }
 
-/** The hash of every converter file and table (`strict-provenance-inputs.json`), by path. */
+/**
+ * The hash of every converter file and table, by path. `strict-provenance-inputs.json`
+ * names this folder and each file outside it that a converter imports directly.
+ */
 export function converterInputs(root: string): ReadonlyMap<string, string> {
   const spec: {
     readonly directory: string;
@@ -43,14 +46,14 @@ export function converterInputs(root: string): ReadonlyMap<string, string> {
     readonly files: readonly string[];
   } = JSON.parse(
     readFileSync(
-      path.join(
-        root,
-        'scripts/megameklab-conversion/strict-provenance-inputs.json',
-      ),
+      path.join(root, 'scripts/unit-conversion/strict-provenance-inputs.json'),
       'utf8',
     ),
   );
-  const own = listFiles(path.join(root, spec.directory), spec.extensions);
+  const own = listFiles(
+    path.join(root, spec.directory),
+    spec.extensions,
+  ).filter((name) => !name.startsWith('__tests__/'));
   const names = new Set([
     ...own.map((name) => `${spec.directory}/${name}`),
     ...spec.files,
@@ -60,6 +63,40 @@ export function converterInputs(root: string): ReadonlyMap<string, string> {
       .sort(comparePaths)
       .map((name) => [name, sourceHash(readFileSync(path.join(root, name)))]),
   );
+}
+
+/** The receipt of `sources.ndjson`: its scope, its hash and the converter inputs. */
+export function sourceReceipt(
+  payload: Buffer | string,
+  scope: string,
+  root: string,
+): string {
+  const folders = strictFolders(scope);
+  return receiptText({ scope, folders }, payload, root);
+}
+
+/** The mekfiles folders of one strict family, or of `full`. */
+export function strictFolders(scope: string): readonly string[] {
+  if (scope === 'full') return [...STRICT_FOLDERS.values()].flat();
+  const folders = STRICT_FOLDERS.get(scope);
+  if (!folders) throw new Error(`Unknown strict family ${scope}`);
+  return folders;
+}
+
+function receiptText(
+  head: JsonObject,
+  payload: Buffer | string,
+  root: string,
+): string {
+  const rows = Buffer.from(payload);
+  const receipt: JsonObject = {
+    version: 1,
+    ...head,
+    sourceCount: rows.toString('utf8').split('\n').filter(Boolean).length,
+    sourcesSha256: createHash('sha256').update(rows).digest('hex'),
+    converterInputs: converterInputs(root),
+  };
+  return `${writeJson(receipt, { indent: 2 })}\n`;
 }
 
 function strictRow(
@@ -90,7 +127,6 @@ export function exportStrict(
 ): Files {
   const [only] = families;
   const scope = families.length === 1 && only ? only.strictName : undefined;
-  const folders: string[] = [];
   const lines: string[] = [];
   for (const [name, familyFolders] of STRICT_FOLDERS) {
     const family = families.find((item) => item.strictName === name);
@@ -98,27 +134,23 @@ export function exportStrict(
       if (scope === undefined) throw new Error(`The family ${name} is missing`);
       continue;
     }
-    for (const folder of familyFolders) {
-      folders.push(folder);
+    for (const folder of familyFolders)
       for (const source of readSources(options.mekfiles, folder))
         lines.push(
           `${writeJson(strictRow(family, source, options), { sortKeys: true })}\n`,
         );
-    }
   }
   const rows = lines.join('');
   const file = options.objects ? 'catalog-objects.ndjson' : 'sources.ndjson';
-  const receipt: JsonObject = {
-    version: 1,
-    ...(options.objects
-      ? { kind: 'catalog-objects-only', family: scope ?? null }
-      : { scope: scope ?? 'full', folders }),
-    sourceCount: lines.length,
-    sourcesSha256: createHash('sha256').update(rows).digest('hex'),
-    converterInputs: converterInputs(options.root),
-  };
+  const receipt = options.objects
+    ? receiptText(
+        { kind: 'catalog-objects-only', family: scope ?? null },
+        rows,
+        options.root,
+      )
+    : sourceReceipt(rows, scope ?? 'full', options.root);
   return new Map([
     [file, rows],
-    [`${file}.manifest.json`, `${writeJson(receipt, { indent: 2 })}\n`],
+    [`${file}.manifest.json`, receipt],
   ]);
 }

@@ -260,7 +260,7 @@ test('trusted reporter imports from its sparse contract with no node_modules', (
       fs.mkdirSync(path.join(fixture, directory), { recursive: true });
       for (const file of fs
         .readdirSync(directory)
-        .filter((name) => /\.(mjs|py)$/.test(name)))
+        .filter((name) => /\.(mjs|cjs)$/.test(name)))
         fs.copyFileSync(
           path.join(directory, file),
           path.join(fixture, directory, file),

@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -54,11 +53,6 @@ it.each([
   'keeps exact BV report bytes on $event with $referenceTrust trust',
   async ({ event, referenceTrust, positive }) => {
     process.env.GITHUB_EVENT_NAME = event;
-    const python = execFileSync(
-      'python',
-      ['-c', 'import sys;print(sys.executable)'],
-      { encoding: 'utf8' },
-    ).trim();
     const validate = jest.mocked(sourceManifest.validateSourceManifest);
     const publish = jest.mocked(sourceManifest.writeSourceManifest);
     const reference = path.join(root, 'oracle.jsonl');
@@ -125,9 +119,7 @@ it.each([
         sourceManifest.writeSourceManifest(
           path.join(out, 'sources.ndjson'),
           fs.readFileSync(path.join(out, 'sources.ndjson')),
-          families[family as keyof typeof families],
           family,
-          args[6],
         );
       });
     const out = path.join(root, 'report');
@@ -138,7 +130,6 @@ it.each([
         referencePolicy: path.join(root, 'expected.json'),
         referenceTrust,
         out,
-        python,
         workers: 2,
         cacheDir: path.join(root, 'cache'),
         verifyHits: 7,
@@ -165,23 +156,17 @@ it.each([
         'cached-family',
         expect.any(Buffer),
         family,
-        python,
         expect.any(Buffer),
       );
     }
     expect(publish).toHaveBeenCalledWith(
       path.join(out, 'sources.ndjson'),
       expect.any(Buffer),
-      Object.values(families).flat(),
-      'full',
-      python,
     );
     expect(() =>
       sourceManifest.validateSourceManifest(
         path.join(out, 'sources.ndjson'),
         fs.readFileSync(path.join(out, 'sources.ndjson')),
-        'full',
-        python,
       ),
     ).not.toThrow();
     expect(fs.readFileSync(path.join(out, 'sources.ndjson'), 'utf8')).toBe(
@@ -226,7 +211,6 @@ it('rejects protected output and invalid options before spawning family work', a
     reference: 'unused',
     referencePolicy: 'unused',
     out: path.resolve('public/data/forbidden'),
-    python: 'unused',
     workers: 2,
     verifyHits: 0,
     uncached: true,
@@ -251,7 +235,6 @@ it('rejects reference configuration before any family work or cache use', async 
       referencePolicy: 'approved-policy',
       referenceTrust: 'blocking',
       out: path.join(root, 'report'),
-      python: 'unused',
       workers: 2,
       verifyHits: 0,
       uncached: true,

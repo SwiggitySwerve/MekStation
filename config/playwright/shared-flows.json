@@ -45,7 +45,7 @@
         "src/services/conversion/**",
         "src/pages/api/units/import*",
         "src/pages-modules/units/{UnitImportDialog.tsx,useUnitImport.ts}",
-        "scripts/megameklab-conversion/**",
+        "scripts/unit-conversion/**",
         "src/components/**/*Import*",
         "src/services/units/unitLoaderService/**",
         "src/types/formats/**"
