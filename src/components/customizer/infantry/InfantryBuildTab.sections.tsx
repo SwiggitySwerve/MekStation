@@ -98,6 +98,7 @@ export function InfantryPlatoonConfigurationSection({
           </label>
           <select
             id={motive}
+            data-build-field="inf-motive"
             value={controls.infantryMotive}
             onChange={controls.handleMotiveChange}
             disabled={readOnly}
@@ -116,6 +117,7 @@ export function InfantryPlatoonConfigurationSection({
           </label>
           <input
             id={squads}
+            data-build-field="inf-squads"
             type="number"
             value={controls.platoonComposition.squads}
             onChange={controls.handleSquadsChange}
@@ -131,6 +133,7 @@ export function InfantryPlatoonConfigurationSection({
           </label>
           <input
             id={size}
+            data-build-field="inf-troopers-per-squad"
             type="number"
             value={controls.platoonComposition.troopersPerSquad}
             onChange={controls.handleTroopersPerSquadChange}
@@ -232,6 +235,7 @@ export function InfantryWeaponsSection({
               </label>
               <select
                 id={id}
+                data-build-field={primary ? 'inf-primary-weapon' : undefined}
                 value={value}
                 onChange={
                   primary

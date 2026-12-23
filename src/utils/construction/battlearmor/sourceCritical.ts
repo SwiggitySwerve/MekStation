@@ -30,8 +30,9 @@ import {
   type BattleArmorSourceCriticalResult,
 } from './sourceCriticalRules';
 import {
+  battleArmorEquipmentBlock,
+  battleArmorLocationMountLoc,
   parseBattleArmorEquipmentLine,
-  type BAMountLoc,
   type ParsedBAMountLine,
 } from './sourceEquipment';
 import {
@@ -49,19 +50,6 @@ export {
   type BattleArmorCriticalRuleCode,
   type BattleArmorLocationCapacities,
   type BattleArmorSourceCriticalResult,
-};
-
-const BA_LOCATION_TO_MOUNT_LOC: Readonly<
-  Record<BattleArmorLocation, BAMountLoc>
-> = {
-  [BattleArmorLocation.SQUAD]: 'NONE',
-  [BattleArmorLocation.BODY]: 'BODY',
-  [BattleArmorLocation.LEFT_ARM]: 'LA',
-  [BattleArmorLocation.RIGHT_ARM]: 'RA',
-  [BattleArmorLocation.TURRET]: 'TU',
-  // BLKBattleArmorFile.java:202-242 has no leg mount token.
-  [BattleArmorLocation.LEFT_LEG]: 'NONE',
-  [BattleArmorLocation.RIGHT_LEG]: 'NONE',
 };
 
 /** Parse one `<slotless_equipment>` line (`BLKFile.java:425-475`) at `LOC_NONE` (-1). */
@@ -264,23 +252,17 @@ export function validateBattleArmorUnitCriticals(
 
   for (const mount of unit.equipment) {
     let entityLocation: number | undefined;
-    if (mount.unitLocation === undefined) {
+    const block = battleArmorEquipmentBlock(mount.unitLocation);
+    if (block?.kind === 'squad') {
       entityLocation = 0;
-    } else {
-      const locLower = mount.unitLocation.trim().toLowerCase();
-      if (locLower === 'squad' || locLower === 'point') {
-        entityLocation = 0;
-      } else if (locLower === 'none') {
-        entityLocation = -1;
-      } else {
-        const trooperMatch = /^trooper\s+(\d+)$/.exec(locLower);
-        if (trooperMatch) {
-          const trooperNum = Number.parseInt(trooperMatch[1], 10);
-          if (trooperNum >= 1 && trooperNum <= squadSize) {
-            entityLocation = trooperNum;
-          }
-        }
-      }
+    } else if (block?.kind === 'slotless') {
+      entityLocation = -1;
+    } else if (
+      block?.kind === 'trooper' &&
+      block.index >= 1 &&
+      block.index <= squadSize
+    ) {
+      entityLocation = block.index;
     }
 
     // Ignore non-MegaMek block keys (e.g. legacy mock helpers with literal "Squad Equipment").
@@ -299,7 +281,8 @@ export function validateBattleArmorUnitCriticals(
     ) {
       parsedLine = {
         ...parsedLine,
-        mountLoc: BA_LOCATION_TO_MOUNT_LOC[mount.location],
+        // BLKBattleArmorFile.java:215-227 has no leg mount token.
+        mountLoc: battleArmorLocationMountLoc(mount.location),
       };
     }
 

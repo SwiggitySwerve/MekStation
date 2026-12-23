@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
 
 import { useToast } from '@/components/shared/Toast';
@@ -14,10 +15,12 @@ export function UnitImportDialog({
   onImported: (id: string) => void;
 }): React.ReactElement {
   const { showToast } = useToast();
-  const { state, selectFile, submit, reset } = useUnitImport((id) => {
-    showToast({ message: 'Unit imported', variant: 'success' });
-    onImported(id);
-  });
+  const { state, selectFile, selectFiles, submit, reset } = useUnitImport(
+    (id) => {
+      showToast({ message: 'Unit imported', variant: 'success' });
+      onImported(id);
+    },
+  );
   const [variant, setVariant] = useState<string | null>(null);
   const [fileInputKey, setFileInputKey] = useState(0);
   const fileInputId = useId();
@@ -45,12 +48,15 @@ export function UnitImportDialog({
       Boolean((variant ?? state.suggestion).trim())) ||
     (state.status === 'error' && Boolean(state.selection));
   const warnings = 'warnings' in state ? state.warnings : undefined;
+  const constructionWarnings = success ? state.constructionWarnings : undefined;
+  const needsReview = Boolean(constructionWarnings?.length);
+  const noticesId = useId();
   return (
     <DialogTemplate
       isOpen
       onClose={close}
       title="Import Unit"
-      subtitle="Select or drop a JSON, MTF or BLK file. Unsupported units will show a reason."
+      subtitle="Select or drop a JSON, MTF or BLK file. Unsupported units will show a reason. MTF and JSON imports do not check construction rules; BLK imports list the construction issues the BLK reader finds."
       footer={
         <>
           <Button onClick={close} variant="secondary">
@@ -88,10 +94,10 @@ export function UnitImportDialog({
         onDragOver={(event) => event.preventDefault()}
         onDrop={(event) => {
           event.preventDefault();
-          const file = event.dataTransfer.files[0];
-          if (file && !busy && !success) {
+          const files = Array.from(event.dataTransfer.files);
+          if (files.length && !busy && !success) {
             setVariant(null);
-            void selectFile(file);
+            void selectFiles(files);
           }
         }}
       >
@@ -139,14 +145,51 @@ export function UnitImportDialog({
         )}
         {success && (
           <p role="status" ref={successMessage} tabIndex={-1}>
-            Imported. The unit is now in your library.
+            {needsReview
+              ? 'Imported with construction issues. The unit is in your library; review it before using it.'
+              : 'Imported. The unit is now in your library.'}
           </p>
         )}
-        {warnings?.map((warning, index) => (
-          <p key={`${index}-${warning}`} className="break-words">
-            {warning}
-          </p>
-        ))}
+        {success && needsReview && (
+          <section
+            aria-labelledby={`${noticesId}-construction`}
+            className="space-y-2"
+          >
+            <h3 id={`${noticesId}-construction`} className="font-semibold">
+              Construction issues
+            </h3>
+            <ul className="list-disc space-y-1 pl-5">
+              {constructionWarnings!.map((warning, index) => (
+                <li key={`${index}-${warning}`} className="break-words">
+                  {warning}
+                </li>
+              ))}
+            </ul>
+            <Link
+              href={`/units/${encodeURIComponent(state.id)}`}
+              className="text-accent inline-block underline"
+            >
+              Review saved unit
+            </Link>
+          </section>
+        )}
+        {warnings?.length ? (
+          <section
+            aria-labelledby={needsReview ? `${noticesId}-notes` : undefined}
+            className="space-y-1"
+          >
+            {needsReview && (
+              <h3 id={`${noticesId}-notes`} className="font-semibold">
+                Import notes
+              </h3>
+            )}
+            {warnings.map((warning, index) => (
+              <p key={`${index}-${warning}`} className="break-words">
+                {warning}
+              </p>
+            ))}
+          </section>
+        ) : null}
       </form>
     </DialogTemplate>
   );

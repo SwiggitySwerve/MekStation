@@ -1,0 +1,51 @@
+/* @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md */
+/* One track for the action, shared by every row irrespective of label length.
+   Only the step number and the short trailing detail sit outside this trio. */
+.row,
+.pair {
+  --action-columns: minmax(0, 1fr) 28px minmax(0, 1fr);
+  display: grid;
+  align-items: center;
+  column-gap: 4px;
+}
+.row {
+  grid-template-columns: 20px var(--action-columns) minmax(0, 30%);
+  font-size: min(0.875rem, 4.5cqi);
+  line-height: 1.15;
+}
+.row > .pair {
+  display: contents;
+}
+.pair {
+  grid-template-columns: var(--action-columns);
+  margin-inline: auto;
+  width: min(100%, 26rem);
+}
+.pair > :first-child {
+  justify-self: end;
+  text-align: right;
+}
+.pair > :last-child {
+  justify-self: start;
+  text-align: left;
+}
+.pair > svg {
+  justify-self: center;
+}
+.row > :last-child:not(.pair) {
+  min-width: 0;
+  text-align: right;
+  font-size: min(0.8125rem, 3.95cqi);
+  font-variant-numeric: tabular-nums;
+}
+.pair > [data-combatant]:first-child {
+  flex-direction: row-reverse;
+}
+@container (width < 310px) {
+  .row {
+    column-gap: 2px;
+  }
+  .pair {
+    column-gap: 2px;
+  }
+}

@@ -115,6 +115,18 @@ function clampPlatoonCount(value: number): number {
   return Math.max(1, Math.min(10, value));
 }
 
+/** Shown on the Armor Kit control and in Build Status. */
+export const SNEAK_SUIT_MOTIVE_ERROR =
+  'Sneak suits require Foot movement. Choose another armor kit or change Motive Type on the Platoon tab.';
+
+/** Whether the motive may wear the kit (sneak suits are Foot only). */
+export function isInfantryArmorKitAvailable(
+  infantryMotive: InfantryMotive,
+  armorKit: InfantryArmorKit,
+): boolean {
+  return getArmorKitOptions(infantryMotive).includes(armorKit);
+}
+
 function getArmorKitOptions(
   infantryMotive: InfantryMotive,
 ): InfantryArmorKit[] {
@@ -378,7 +390,10 @@ export function useInfantryProtectionControls(
     () => getArmorKitOptions(infantryMotive),
     [infantryMotive],
   );
-  const showSneakSuitError = !armorKitOptions.includes(armorKit);
+  const showSneakSuitError = !isInfantryArmorKitAvailable(
+    infantryMotive,
+    armorKit,
+  );
 
   return {
     armorKit,

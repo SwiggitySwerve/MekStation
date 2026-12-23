@@ -1,43 +1,50 @@
+/** @spec openspec/changes/complete-designer-journey/specs/unit-comparison/spec.md */
+import type { ComparisonUnit } from '@/pages-modules/compare/compareFetch';
+
+import { NoStockMatches } from '@/components/compare/DesignCompareNotice';
 import { Card, EmptyState } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { SvgIcon } from '@/components/ui/SvgIcon';
-import { IUnitEntry, IUnitDetails, calculateTotalArmor } from '@/types/pages';
+import { IUnitDetails, calculateTotalArmor } from '@/types/pages';
 
-interface CompareSearchResultsProps {
-  catalogLoading: boolean;
-  filteredCatalog: IUnitEntry[];
+interface ICompareSearchResultsProps {
+  catalogStatus: 'loading' | 'ready' | 'error';
+  filteredCatalog: ComparisonUnit[];
   loadingUnits: Set<string>;
-  onAddUnit: (unit: IUnitEntry) => void;
+  onAddUnit: (unit: ComparisonUnit) => void;
   searchTerm: string;
   selectedUnits: IUnitDetails[];
 }
 
 export function CompareSearchResults({
-  catalogLoading,
+  catalogStatus,
   filteredCatalog,
   loadingUnits,
   onAddUnit,
   searchTerm,
   selectedUnits,
-}: CompareSearchResultsProps): React.ReactElement | null {
+}: ICompareSearchResultsProps): React.ReactElement | null {
+  if (catalogStatus !== 'ready') {
+    const failed = catalogStatus === 'error';
+    return (
+      <p
+        role={failed ? 'alert' : 'status'}
+        className="text-text-theme-secondary mt-1 text-sm"
+      >
+        {failed ? 'Could not load units. Refresh to retry.' : 'Loading units…'}
+      </p>
+    );
+  }
   if (!searchTerm) {
     return null;
   }
 
-  if (filteredCatalog.length === 0 && !catalogLoading) {
-    return (
-      <div className="bg-surface-base border-border-theme text-text-theme-secondary absolute top-full right-0 left-0 mt-2 rounded-xl border p-4 text-center">
-        No units found matching &quot;{searchTerm}&quot;
-      </div>
-    );
-  }
-
   if (filteredCatalog.length === 0) {
-    return null;
+    return <NoStockMatches />;
   }
 
   return (
-    <div className="bg-surface-base border-border-theme absolute top-full right-0 left-0 z-10 mt-2 overflow-hidden rounded-xl border shadow-xl">
+    <div className="bg-surface-base border-border-theme mt-2 max-h-[45dvh] overflow-y-auto rounded-xl border">
       <ul className="divide-border-theme/50 divide-y">
         {filteredCatalog.map((unit) => {
           const isLoading = loadingUnits.has(unit.id);
@@ -51,8 +58,8 @@ export function CompareSearchResults({
                 className="hover:bg-surface-raised/50 active:bg-surface-raised min-h-[44px] w-full px-4 py-3 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-50"
                 aria-label={`Add ${unit.name} to comparison`}
               >
-                <div className="flex items-center justify-between">
-                  <div>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0 [overflow-wrap:anywhere]">
                     <div className="text-text-theme-primary font-medium">
                       {unit.name}
                     </div>
@@ -63,9 +70,13 @@ export function CompareSearchResults({
                   {isLoading ? (
                     <div className="loading-spinner loading-spinner-sm" />
                   ) : isAdded ? (
-                    <span className="text-sm text-emerald-400">Added</span>
+                    <span className="shrink-0 text-sm text-emerald-400">
+                      Added
+                    </span>
                   ) : (
-                    <span className="text-sm text-violet-400">+ Add</span>
+                    <span className="shrink-0 text-sm text-violet-400">
+                      + Add
+                    </span>
                   )}
                 </div>
               </button>
@@ -85,13 +96,14 @@ interface ComparisonGridProps {
 export function ComparisonGrid({
   onRemoveUnit,
   selectedUnits,
-}: ComparisonGridProps): React.ReactElement {
+  maxCompare,
+}: ComparisonGridProps & { maxCompare: number }): React.ReactElement {
   if (selectedUnits.length === 0) {
     return (
       <EmptyState
         icon={<CompareIcon />}
         title="No Units Selected"
-        message="Use the search bar above to add units to compare"
+        message={`Compare up to ${maxCompare} units`}
       />
     );
   }
@@ -139,9 +151,13 @@ function MobileComparisonCards({
   return (
     <div className="space-y-4 md:hidden">
       {selectedUnits.map((unit) => (
-        <Card key={unit.id} variant="dark" className="overflow-hidden">
-          <div className="bg-surface-base border-border-theme/50 flex items-start justify-between border-b p-4">
-            <div>
+        <Card
+          key={unit.id}
+          variant="dark"
+          className="overflow-hidden p-0! [overflow-wrap:anywhere]"
+        >
+          <div className="bg-surface-base border-border-theme/50 flex items-start justify-between gap-2 border-b p-3">
+            <div className="min-w-0">
               <h3 className="text-text-theme-primary text-lg font-semibold">
                 {unit.name || `${unit.chassis} ${unit.model}`}
               </h3>
@@ -305,7 +321,7 @@ function RemoveUnitButton({
   return (
     <button
       onClick={() => onRemoveUnit(unit.id)}
-      className="text-text-theme-muted -mt-2 -mr-2 flex min-h-[44px] min-w-[44px] items-center justify-center transition-colors hover:text-red-400 active:text-red-500"
+      className="text-text-theme-muted -mt-2 -mr-2 flex size-[44px] shrink-0 items-center justify-center p-0! transition-colors hover:text-red-400 active:text-red-500"
       aria-label={`Remove ${unit.name || unit.chassis} from comparison`}
     >
       <CloseIcon />
@@ -353,7 +369,7 @@ function MobileStatRow({
   value,
 }: MobileStatRowProps): React.ReactElement {
   return (
-    <div className="flex items-center justify-between px-4 py-3">
+    <div className="flex flex-wrap items-baseline justify-between gap-x-2 px-3 py-1.5 text-sm">
       <span className="text-text-theme-secondary">{label}</span>
       <span className={`text-text-theme-primary ${mono ? 'font-mono' : ''}`}>
         {value}

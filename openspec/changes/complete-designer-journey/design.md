@@ -1,0 +1,16 @@
+## Decisions
+
+1. **Lineage is recorded, never inferred.** The library save (`unitLibrarySave.ts`) records the original in `sourceDefinition` across editable families. A copy keeps the stock original when available. A copy of a design with no earlier original records the exact saved revision. A tab's own library unit is never its own original. The comparison base defaults to that record (`resolveDesignLineage`). Without a readable record the page asks for a base. A stock original recorded without a family is read in the saved document's own family, because stock ids repeat across families. Lineage is metadata and never enters a draft or library fingerprint.
+2. **Both sides pass through the editor before diffing.** Stock records and saved designs list the same facts differently, so each side is projected through the editor's open-and-save path (`designEditorProjection`) and read through the saved-unit field owner (`parseUnitFields`). Armor keeps front and rear apart. Mounts are keyed by catalog id, location and facing and counted as a multiset. A side the editor cannot read is compared as recorded, with a warning.
+3. **Eligibility reuses its owners.** Combat eligibility is whatever `readServerCustomCombatDefinition` accepts, the same reader the combat catalog lists from. Solo eligibility is whatever `soloEnrollmentDesignRefusal` returns, a write-free call into enrollment's own check. The service only explains refusals, reading the accepted unit types and configurations from the recorded snapshot schemas. The route inherits the same-host guard and adds no other access rule.
+4. **Guidance maps typed results to controls.** Each family helper reads its existing rule owners and maps the rule id and category, never the message wording, to a tab and control. `familyBuildGuidance.ts` owns the issue shape, the status text and the focus behavior. Guidance changes nothing in the design.
+5. **Downloads check what MekStation reads back.** The writer runs only for the revision on screen. The file is imported by the library importer, compared with the saved design and written again. A difference becomes a caveat, a failure becomes a refusal, and a clean result still says other programs may read the file differently.
+6. **Import diagnostics are retained verdicts.** `constructionWarnings` repeats the BLK handler's saved diagnostics. No new check runs, and the import is never refused for them. JSON imports pass the same `loadUnitDefinition` admission that reopens a saved row.
+
+## Limits
+
+- Combat eligibility accepts saved biped BattleMechs and the vehicle and aerospace snapshot families. The integration tests exercise one ground-map engine turn after restart with an edited Manticore and Stuka. They do not exercise aerospace flight. Solo enrolls saved BattleMechs only.
+- Eligibility applies to the saved version. Quick Game's saved design picker accepts only BattleMechs, even when the combat engine accepts a vehicle or fighter. Launch and enrollment check again.
+- Only MekStation's importer reads downloads back. MTF read-back covers slots. BLK files omit slot numbers. Item names compare by letters and digits. Battle Armor comparisons retain suit locations, trooper assignments and anti-personnel flags.
+- MTF and JSON imports report no construction diagnostics because none are computed.
+- Capital ships stay view-only.

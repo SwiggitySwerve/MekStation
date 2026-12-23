@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import customHandler from '@/pages/api/units/custom/[id]';
+import exportHandler from '@/pages/api/units/custom/[id]/export';
 import handler from '@/pages/api/units/import';
 import fixtures from '@/services/conversion/__tests__/MTFParser.pinned-sources.json';
 import { MTFParserService } from '@/services/conversion/MTFParserService';
@@ -440,6 +441,78 @@ it('retains unsupported source diagnostics rather than admitting substituted fie
   });
   expect(getUnitRepository().list()).toHaveLength(0);
 });
+
+it('round-trips an exported envelope and an edited raw export through JSON import', async () => {
+  const first = await post({ sourceFormat: 'mtf', sourceText: text });
+  const id = parseImportResponse(first).data?.unitId;
+  if (!id) throw new Error('Expected imported unit');
+  const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+    method: 'GET',
+    query: { id },
+  });
+  await exportHandler(req, res);
+  expect(res._getStatusCode()).toBe(200);
+  const envelope = JSON.parse(res._getData());
+  // The dialog renames a conflicting JSON import in both variant and model.
+  const renamed = {
+    ...envelope,
+    unit: { ...envelope.unit, variant: 'Backup', model: 'Backup' },
+  };
+  const imported = await post(renamed);
+  expect(imported._getStatusCode()).toBe(201);
+  const copyId = parseImportResponse(imported).data?.unitId;
+  if (!copyId) throw new Error('Expected imported envelope');
+  expect(JSON.parse(getUnitRepository().getById(copyId)!.data)).toEqual(
+    renamed.unit,
+  );
+  const raw = await post({ ...envelope.unit, variant: 'Raw', model: 'Raw' });
+  expect(raw._getStatusCode()).toBe(201);
+  expect(getUnitRepository().list()).toHaveLength(3);
+});
+
+it.each([
+  [
+    'envelope with a non-numeric tonnage',
+    (unit: Record<string, unknown>) => ({
+      formatVersion: '1.0.0',
+      unit: { ...unit, variant: 'Bad', model: 'Bad', tonnage: 'heavy' },
+    }),
+    'tonnage',
+  ],
+  [
+    'raw file without a unit type',
+    (unit: Record<string, unknown>) => {
+      const { unitType: _unitType, ...rest } = unit;
+      return { ...rest, variant: 'Bad', model: 'Bad' };
+    },
+    'unitType',
+  ],
+  [
+    'raw file whose family does not own its unit type',
+    (unit: Record<string, unknown>) => ({
+      ...unit,
+      family: 'vehicles',
+      variant: 'Bad',
+      model: 'Bad',
+    }),
+    'unitType',
+  ],
+])(
+  'refuses a malformed JSON %s with field diagnostics and no write',
+  async (_label, malform, field) => {
+    const first = await post({ sourceFormat: 'mtf', sourceText: text });
+    const id = parseImportResponse(first).data?.unitId;
+    if (!id) throw new Error('Expected imported unit');
+    const unit = JSON.parse(getUnitRepository().getById(id)!.data);
+    const before = getUnitRepository().list();
+    const res = await post(malform(unit));
+    expect(res._getStatusCode()).toBe(400);
+    const error = parseImportResponse(res).error;
+    expect(error?.message).toBe('Validation failed');
+    expect(error?.validationErrors?.join('; ')).toContain(field);
+    expect(getUnitRepository().list()).toEqual(before);
+  },
+);
 
 it('retains structurally representable construction-invalid armor without a new validity gate', async () => {
   const overArmored = text.replace(/^HD armor:.*$/m, 'HD armor:99');

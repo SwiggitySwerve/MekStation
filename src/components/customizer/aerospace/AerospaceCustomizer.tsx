@@ -6,12 +6,13 @@
  * automatically hidden for conventional fighters via a visibleWhen predicate.
  *
  * @spec openspec/specs/multi-unit-tabs/spec.md
- * @spec openspec/changes/add-multi-unit-type-support/tasks.md Phase 4
+ * @spec openspec/changes/complete-designer-journey/specs/unit-info-banner/spec.md
  */
 
 import React from 'react';
 import { StoreApi } from 'zustand';
 
+import { focusFamilyBuildField } from '@/components/customizer/shared/familyBuildGuidance';
 import { AEROSPACE_TABS } from '@/components/customizer/shared/tabRegistry';
 import {
   editorStatsClass,
@@ -84,7 +85,13 @@ function AerospaceCustomizerInner({
   return (
     <div className="flex h-full flex-col" data-testid="aerospace-customizer">
       {/* Status Bar */}
-      <AerospaceStatusBar className={editorStatsClass(activeTab)} />
+      <AerospaceStatusBar
+        className={editorStatsClass(activeTab)}
+        onNavigate={(field) => {
+          tabBarProps.onTabChange(field.tabId);
+          focusFamilyBuildField(field);
+        }}
+      />
 
       {/* Tab Bar */}
       <CustomizerTabs

@@ -168,6 +168,13 @@
       "reason": "Custom unit detail routes need a generated saved unit before page identity and action recovery are meaningful."
     },
     {
+      "label": "guided battle tutorial",
+      "patterns": ["/gameplay/demo"],
+      "proofCommand": "node scripts/playwright/run-playwright.mjs test --project=chromium e2e/guided-battle.spec.ts --workers=1",
+      "proofTests": ["e2e/guided-battle.spec.ts"],
+      "reason": "The interactive tutorial fills the battle viewport. Its focused spec covers entry, playback, narrow layouts, keyboard review and isolation from live games."
+    },
+    {
       "label": "miniature workshop showcase route",
       "patterns": ["/gameplay/miniatures"],
       "proofCommand": "node scripts/playwright/run-playwright.mjs test --project=chromium e2e/miniature-workshop.spec.ts --workers=1",
@@ -216,6 +223,7 @@
       "label": "Gameplay",
       "items": [
         { "label": "Quick Game", "path": "/gameplay/quick" },
+        { "label": "Guided Battle", "path": "/gameplay/demo" },
         { "label": "Miniature Workshop", "path": "/gameplay/miniatures" },
         { "label": "Pilots", "path": "/gameplay/pilots" },
         { "label": "Forces", "path": "/gameplay/forces" },

@@ -33,6 +33,7 @@ export function renderFogMarker(token: IUnitToken): React.ReactElement | null {
     <g
       data-testid={`fog-marker-${token.unitId}`}
       pointerEvents="none"
+      role="img"
       aria-label={title}
     >
       <title>{title}</title>

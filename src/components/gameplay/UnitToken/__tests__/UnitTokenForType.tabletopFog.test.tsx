@@ -114,6 +114,8 @@ describe('UnitTokenForType tabletop placement', () => {
     );
 
     const wrapper = screen.getByTestId('unit-token-walker');
+    expect(wrapper).toHaveRole('group');
+    expect(wrapper).toHaveAccessibleName(/id walker/);
     expect(wrapper).toHaveAttribute('data-animating', 'true');
     const start = liftedCenter({ q: 0, r: 0 });
     expect(translateOf(wrapper)).toContain(`translate(${start.x}, ${start.y})`);
@@ -226,7 +228,12 @@ describe('UnitTokenForType fogged contacts', () => {
       expect(label).not.toContain('opponent');
       expect(label).toContain('Unknown contact');
       expect(label).toContain('last known position 1,0');
+      expect(wrapper).toHaveRole('group');
       expect(wrapper).toHaveAccessibleName(label);
+      expect(screen.getByTestId('fog-marker-contact')).toHaveAccessibleName(
+        'Last known contact',
+      );
+      expect(screen.getByTestId('fog-marker-contact')).toHaveRole('img');
 
       expect(wrapper).not.toHaveAttribute('data-unit-type');
       expect(wrapper).not.toHaveAttribute('data-vehicle-motion-type');

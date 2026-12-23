@@ -107,7 +107,7 @@ export function UnitTab({
   return (
     <div
       ref={tabRef}
-      className={`group flex min-h-11 max-w-[220px] min-w-[140px] shrink-0 items-center gap-1 rounded-t border-b-2 pl-2 transition-colors lg:max-w-[320px] ${isActive ? 'max-sm:w-full max-sm:max-w-full max-sm:min-w-0' : ''} ${
+      className={`group flex min-h-11 max-w-[220px] min-w-[140px] shrink-0 items-center gap-1 rounded-t border-b-2 pl-2 transition-colors lg:max-w-[320px] ${isActive ? 'max-sm:w-full max-sm:max-w-full max-sm:min-w-0 max-sm:gap-0 max-sm:pl-1' : ''} ${
         isActive
           ? 'border-accent bg-surface-raised text-text-theme-primary'
           : 'text-text-theme-secondary [@media(hover:hover)]:hover:text-text-theme-primary border-transparent bg-transparent'

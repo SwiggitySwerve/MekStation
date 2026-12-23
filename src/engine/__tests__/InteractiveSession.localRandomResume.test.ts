@@ -249,7 +249,8 @@ describe('local GameEngine battle reload continuation', () => {
       }
     }
     expect(reloads).toBeGreaterThan(20);
-  });
+    // About 25 s in the hosted coverage job, 34 s on a slow runner.
+  }, 120_000);
 
   it('reloads twice mid-battle and continues the uninterrupted battle exactly', async () => {
     const reference = await launch();

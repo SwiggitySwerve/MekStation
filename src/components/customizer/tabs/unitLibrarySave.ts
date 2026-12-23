@@ -12,6 +12,7 @@ import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { classifyCriticalSlotNoticeEntry } from '@/services/units/unitLoaderService/criticalSlotNoticeGroups';
 import { CriticalSlotEntrySubkind } from '@/services/units/unitLoaderService/criticalSlotNoticeTypes';
+import { getLibrarySaveLineage } from '@/stores/unitSaveLineage';
 import {
   createUnitLibrarySaveReceipt,
   isUnitDraftModified,
@@ -38,6 +39,9 @@ import {
   getLibrarySaveEditor,
   getLibrarySaveStore,
 } from './MultiUnitTabsUnitState';
+
+/** The one lineage rule, re-exported for existing callers of the save owner. */
+export { getLibrarySaveLineage };
 
 export type GetTabById = (tabId: string) => TabInfo | undefined;
 
@@ -234,7 +238,15 @@ export async function saveUnitToLibrary(request: {
       draft: getEditorDraftFingerprint(savedEditor),
       library: getEditorLibraryFingerprint(savedEditor),
     };
-    const unitData = serializeCustomLibraryState(state, identity);
+    // The tab keeps the original it wrote, so later saves from it record the
+    // same one. Lineage never enters either fingerprint.
+    const lineage = getLibrarySaveLineage(state, overwriteId);
+    const lineagePatch =
+      lineage !== state.sourceDefinition ? { sourceDefinition: lineage } : {};
+    const unitData = serializeCustomLibraryState(
+      { ...state, ...lineagePatch },
+      identity,
+    );
 
     // The legacy API type names persisted data as IFullUnit even though
     // this path writes the canonical ISerializedUnit contract.
@@ -332,6 +344,7 @@ export async function saveUnitToLibrary(request: {
       // confirmed receipt in memory even when browser persistence throws.
       unitStore.setState({
         ...identityPatch,
+        ...lineagePatch,
         ...getEditorLibrarySavePatch(
           getLibrarySaveEditor({
             ...unitStore.getState(),

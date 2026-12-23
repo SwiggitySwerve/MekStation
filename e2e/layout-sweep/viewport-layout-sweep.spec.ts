@@ -2,7 +2,7 @@
  * Viewport layout sweep (design D5/D6/D9/D10, tasks 3.3/5.1).
  *
  * Three groups of screens, one `test()` per screen:
- *  - The 33 swept-now literal-goto screens (standalone + recovery +
+ *  - The directly navigable screens (standalone + recovery +
  *    static-catalog): each test navigates once, then loops the four
  *    canonical sweep viewports (`SWEEP_VIEWPORTS`).
  *  - The 17 navigation-pack-seeded campaign screens (task 5.1, design D5/D10a):
@@ -82,8 +82,8 @@ import {
 const VIEWPORT_SETTLE_MS = 300;
 
 /**
- * Contrasted-pixel bar for the canvas check. The only `canvasLocator` today
- * is the combat hex map, measured with `hexMapNonBoardMask` so only the board
+ * Guided Battle and live combat share the hex map. The canvas check
+ * measures it with `hexMapNonBoardMask` so only the board
  * counts. Its board alone is smaller than the helper's default 150 at this
  * sweep's map panel sizes. Board-only numbers, CI (Linux) Chromium, row
  * 2.7.34 phase 1 (battle-campaign/nonblank/PHASE1.md):
@@ -180,7 +180,7 @@ async function runViewportChecks(
   );
   // Design D9 rule 1 enforces that every swept entry has an applicable
   // primary affordance at every sweep viewport -- the inventory guard now
-  // proves this statically for both the 33 literal-goto entries and the 18
+  // proves this statically for both the directly navigable entries and the
   // pack-seeded entries (screenInventory.guard.spec.ts's `ALL_SWEPT_ENTRIES`
   // union). This runtime throw stays as a defensive re-assertion for both.
   if (!applicablePrimaryAffordance) {
@@ -236,7 +236,7 @@ async function runViewportChecks(
 }
 
 // =============================================================================
-// Group 1: the 33 swept-now literal-goto screens (task 3.3, unchanged).
+// Group 1: directly navigable screens.
 // =============================================================================
 
 test.describe('Viewport layout sweep', () => {

@@ -9,7 +9,7 @@
  *   Sparrowhawk SPR-H5 — 30t Conventional Fighter, ICE, thrust 7
  *   Seeker (shuttle) — 100t Small Craft, Fusion, crew 3
  *
- * @spec openspec/changes/add-aerospace-construction/specs/aerospace-unit-system/spec.md
+ * @spec openspec/specs/aerospace-unit-system/spec.md
  */
 
 import {
@@ -656,7 +656,7 @@ describe('VAL-AERO-FUEL', () => {
 
 describe('VAL-AERO-ARC-MAX', () => {
   it('Shilone: valid arc allocations — no errors', () => {
-    // maxArcArmorPoints(NOSE, 65, ASF) = 18; allocating 10 is fine
+    // Valid arcs have no independent clamp (MegaMekLab 62bf1936 UnitUtil.java:900-916).
     expect(
       validateArcArmor(
         {

@@ -11,7 +11,10 @@ import {
   type ISectionCut,
   type ISectionCutBounds,
 } from '@/components/gameplay/miniatureHierarchy/hardpoints';
-import { SectionId as S } from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
+import {
+  isSideTorso,
+  SectionId as S,
+} from '@/components/gameplay/miniatureHierarchy/sectionHierarchy';
 import {
   MechPartMaterial as M,
   MechPartGroup as G,
@@ -31,7 +34,7 @@ function clearsTorso(
   return !cuts.some(
     (c) =>
       c.group === head.group &&
-      (c.section === S.LEFT_TORSO || c.section === S.RIGHT_TORSO) &&
+      isSideTorso(c.section) &&
       reachesCut(bounds, c.plane),
   );
 }
