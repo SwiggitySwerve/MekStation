@@ -63,6 +63,9 @@ export interface IAIPlayer {
    * Choose a movement destination for `unit`. Returns a `MovementDeclared`
    * event the caller applies to simulation state, or `null` to stand still.
    *
+   * Every other unit in `allUnits` is scored as an opponent, so pass only the
+   * enemies this side can see.
+   *
    * Positional optional parameters mirror `BotPlayer.playMovementPhase` so
    * wrappers (such as `SideKeyedAIPlayer`) and custom `IAIPlayer`
    * implementations can forward or consume `allUnits`, `lanceContext`,
@@ -152,12 +155,16 @@ export function buildAIMovementContext(options: {
   };
 }
 
-/** Non-lance callers in the engine and runner share the same request shape. */
+/**
+ * Every battle path asks for a move here. `opponents` are the enemies the
+ * mover's side can see; an empty list means none is in sight.
+ */
 export function requestAIMovement(
   player: IAIPlayer,
   unit: IAIUnitState,
   grid: IHexGrid,
   capability: IMovementCapability,
+  opponents: readonly IAIUnitState[],
   options: Pick<
     IMovementCostContext,
     'environmentalConditions' | 'optionalRules'
@@ -173,10 +180,10 @@ export function requestAIMovement(
         unit,
         grid,
         capability,
-        undefined,
+        opponents,
         undefined,
         undefined,
         context,
       )
-    : player.playMovementPhase(unit, grid, capability);
+    : player.playMovementPhase(unit, grid, capability, opponents);
 }

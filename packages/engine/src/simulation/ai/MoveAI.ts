@@ -23,7 +23,11 @@ import {
   inferMapRadiusFromMoves,
   selectRetreatMove,
 } from './MoveAI.retreat';
-import { scoreMove, type IScoreMoveContext } from './MoveAI.scoring';
+import {
+  scoreDestination,
+  scoreFacing,
+  type IScoreMoveContext,
+} from './MoveAI.scoring';
 
 export type { IAIMoveTurnOptions } from './MoveAI.movement';
 export { scoreMove } from './MoveAI.scoring';
@@ -69,11 +73,22 @@ export class MoveAI {
 
     if (ctx) {
       const scoringCtx = enrichScoreContext(this.behavior, ctx, moves);
+      // The six facings of a hex follow each other, and only the facing part
+      // of their score differs.
+      let previous: IMove | undefined;
+      let destinationScore = 0;
 
       let bestScore = -Infinity;
       let bestMoves: IMove[] = [];
       for (const move of moves) {
-        const score = scoreMove(move, scoringCtx);
+        if (
+          move.destination !== previous?.destination ||
+          move.movementType !== previous.movementType
+        ) {
+          destinationScore = scoreDestination(move, scoringCtx);
+          previous = move;
+        }
+        const score = destinationScore + scoreFacing(move, scoringCtx);
         if (score > bestScore) {
           bestScore = score;
           bestMoves = [move];

@@ -117,7 +117,7 @@ The old records mention these. Nobody has confirmed them in the code.
 - Whether the co-op unit count should include destroyed units. The owner has not been asked.
 - Hyper-Assault Gauss 20, 30 and 40 show zero damage in the weapon catalog.
 - Phone layout faults from the July and September reviews.
-- Ideas nobody has decided on: campaigns where players fight each other; and a stronger computer opponent that plans several turns ahead, moves a lance together, and uses ECM and spotters. The scoring for that exists, but a battle never tells the computer player where the other units are when it asks for a move, so it picks among its legal moves at random. _Where:_ `requestAIMovement` in `packages/engine/src/simulation/ai/IAIPlayer.ts`. _Source:_ `playtest/ROADMAP_POST_WAVE_6.md` at `718d1917c`.
+- Ideas nobody has decided on: campaigns where players fight each other; and a stronger computer opponent that plans several turns ahead, moves a lance together, and uses ECM and spotters. The scoring for that exists but is off: battles run at the `Regular` tier, and no caller passes the lance to the computer player. _Where:_ `packages/engine/src/simulation/ai/AITierRegistry.ts`. _Source:_ `playtest/ROADMAP_POST_WAVE_6.md` at `718d1917c`.
 
 ## Later
 
