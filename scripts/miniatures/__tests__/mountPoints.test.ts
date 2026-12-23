@@ -533,9 +533,23 @@ describe('a moved seat', () => {
     expect(now.muzzle).toBeUndefined();
   });
 
+  it('leaves behind which lengths were covered at the old place', () => {
+    const from = { ...seat, coveredLengths: ['ra-front'] };
+    expect(moveOne(from).now.coveredLengths).toBeUndefined();
+    const { now } = moveOne(from, { coveredLengths: ['la-front'] });
+    expect(now.coveredLengths).toEqual(['la-front']);
+  });
+
   it('gives no length from an estimated barrel', () => {
     const barrelFit = { ...seat.barrelFit!, estimated: true as const };
     expect(moveOne({ ...seat, barrelFit }).now.muzzle).toBeUndefined();
+    // A recorded muzzle and a flush lens are no estimates of a length.
+    const recorded = { ...seat, barrelFit, muzzle: 11 };
+    expect(moveOne(recorded).now.muzzle).toBe(11);
+    const lens = { ...barrelFit, front: 0.5 };
+    expect(moveOne({ ...seat, barrelFit: lens }).now.muzzle).toBe(
+      0.5 * rest.scale,
+    );
   });
 
   it.each([

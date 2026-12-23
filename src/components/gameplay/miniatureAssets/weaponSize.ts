@@ -54,6 +54,10 @@ export interface IGunSizing {
   readonly tonnage: number;
   /** Table id of the body, for a length the owner kept on that mech. */
   readonly chassisId?: string;
+  /** Length of the same weapon on another seat of the mech, in body units
+   * from where it stands to its muzzle, for the one gun being drawn. It
+   * takes the place of the table's length. See loadoutSizing.ts. */
+  readonly twinReach?: number;
 }
 
 /** Factors on the module at scale 1, giving body units. */
@@ -131,7 +135,7 @@ export function gunFactors(
 const natives = new Map<string, readonly number[]>();
 
 /** Width, height and length of a gun of one detail level, in body units:
- * the module of that level at its table factors. */
+ * the module of that level at its table factors, or at its twin's length. */
 export function gunExtents(
   style: ModuleStyle,
   level: MountLevel,
@@ -144,14 +148,15 @@ export function gunExtents(
       surfaces(sculpt(level, (f) => sculptModule(f, style))),
       G.Upper,
     );
-    size = [hi[0] - lo[0], hi[2] - lo[2], hi[1] - lo[1]];
+    size = [hi[0] - lo[0], hi[2] - lo[2], hi[1] - lo[1], hi[1]];
     natives.set(key, size);
   }
   const { across, along } = gunFactors(style, sizing);
+  const { twinReach } = sizing;
   return {
     width: size[0] * across,
     height: size[1] * across,
-    length: size[2] * along,
+    length: size[2] * (twinReach === undefined ? along : twinReach / size[3]),
   };
 }
 
@@ -166,8 +171,11 @@ export function gunBox(style: ModuleStyle, sizing: IGunSizing): IGunBox {
   };
 }
 
+/** Two sizes within this share of each other are the same size. */
+export const SIZE_TOLERANCE = 0.01;
+
 /** The face stands out less than half its smaller side. */
-function isShallow(fit: IBarrelFit): boolean {
+export function isShallow(fit: IBarrelFit): boolean {
   return fit.front - HEEL_INSET < Math.min(fit.width, fit.height) / 2;
 }
 
@@ -178,10 +186,9 @@ export function isPortFace(fit: IBarrelFit): boolean {
 }
 
 /** Body units from the seat origin to the artist's muzzle. A gun alone on a
- * seat whose printed barrel was measured keeps it, longer or shorter than
- * the table. An estimated barrel gives none unless it is a flush lens, which
- * is shallow and keeps its front. A face of ports, an extra point and a
- * launcher give none. */
+ * seat with a printed barrel keeps it, longer or shorter than the table,
+ * whether the barrel was measured or estimated. A face of ports, an estimate
+ * whose muzzle would be covered, an extra point and a launcher give none. */
 export function artistReach(
   seat: ISeatHardpoint,
   style: ModuleStyle,
@@ -189,6 +196,7 @@ export function artistReach(
   if (seat.extraPoint || isLauncherStyle(style)) return;
   if (seat.muzzle !== undefined) return seat.muzzle;
   const fit = seat.barrelFit;
-  if (!fit || isPortFace(fit) || (fit.estimated && !isShallow(fit))) return;
+  if (!fit || isPortFace(fit)) return;
+  if (fit.estimated && seat.coveredLengths?.includes(seat.id)) return;
   return fit.front * seat.anchor.rest.scale;
 }

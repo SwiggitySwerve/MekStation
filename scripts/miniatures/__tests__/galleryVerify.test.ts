@@ -12,6 +12,10 @@ import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assem
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
 import { MountLevel } from '@/components/gameplay/miniatureAssets/weaponGeometry';
 import {
+  gunExtents,
+  type IGunSizing,
+} from '@/components/gameplay/miniatureAssets/weaponSize';
+import {
   composeFrames,
   IDENTITY_FRAME,
 } from '@/components/gameplay/miniatureHierarchy/frames';
@@ -34,7 +38,7 @@ import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
 import { createGalleryVerifier } from '../gallery/verify';
-import { muzzleRays } from '../gallery/verifyClearance';
+import { createClearanceCheck, muzzleRays } from '../gallery/verifyClearance';
 import { countOpenSeams } from '../gallery/verifySeams';
 import { createSectionGeometryCheck } from '../gallery/verifySections';
 
@@ -467,6 +471,83 @@ describe('gallery seam winding', () => {
     expect(
       countOpenSeams([tangent], after, [cut, { ...cut, group: G.Upper }]),
     ).toBe(1);
+  });
+});
+
+describe('a gun which takes the length of its twin', () => {
+  const pair = [laser, { ...laser, instanceId: 'r', location: L.RIGHT_TORSO }];
+  const twins = {
+    ...table,
+    sections: [...table.sections, S.RIGHT_TORSO],
+    hardpoints: [
+      seat(),
+      {
+        ...seat('stub', [3, -0.2, 12]),
+        section: S.RIGHT_TORSO,
+        location: L.RIGHT_TORSO,
+        barrelFit: { width: 2, height: 2, front: 3 },
+      },
+    ],
+  };
+  // Thin enough for the table's length to reach through it.
+  const wall = box(G.Upper, [-3, 4.2, 12], [2, 0.1, 2]);
+
+  it.each([MountLevel.Board, MountLevel.Studio])(
+    'is checked at the length it is drawn with at %s detail',
+    (level) => {
+      const check = (surfaces: readonly IMiniatureSurface[]) =>
+        createGalleryVerifier(surfaces, twins, level, TONNAGE).checkLoadout(
+          pair,
+        );
+      expect(check(body)).toEqual([]);
+      expect(check([...body, wall])).toEqual(['blocked:port[0]']);
+      // The same seat without its twin is another gun, not a stored result.
+      const both = createGalleryVerifier(
+        [...body, wall],
+        twins,
+        level,
+        TONNAGE,
+      );
+      expect(both.checkLoadout(pair)).toEqual(['blocked:port[0]']);
+      expect(both.checkLoadout([laser])).toEqual([]);
+    },
+  );
+
+  it('is not taken for the gun of a mech of another weight', () => {
+    const [plain] = twins.hardpoints;
+    const styles = ['laser.s2'] as const;
+    const [light, heavy] = [35, 100].map((tonnage) => ({ tonnage }));
+    const [short, long] = [light, heavy]
+      .map((s) => gunExtents(styles[0], MountLevel.Board, s).length)
+      .sort((a, b) => a - b);
+    // The shorter gun ends in front of the wall, the longer one behind it.
+    const between = box(
+      G.Upper,
+      [-3, (short + long) / 2 - 0.5, 12],
+      [2, 0.1, 2],
+    );
+    const clearance = () =>
+      createClearanceCheck([...body, between], MountLevel.Board, SIZING);
+    const alone = (sizing: IGunSizing) =>
+      clearance().inspect({ seat: plain, styles, sizing }).issues;
+    expect(alone(light)).not.toEqual(alone(heavy));
+    const { inspect } = clearance();
+    for (const sizing of [heavy, light])
+      expect(inspect({ seat: plain, styles, sizing }).issues).toEqual(
+        alone(sizing),
+      );
+  });
+
+  it('is the same gun for the damage probes and on the damaged mech', () => {
+    // The probe of a right torso is a PPC, that of a left one a launcher.
+    const [plain, stub] = twins.hardpoints;
+    const { section, location } = stub;
+    const near = {
+      ...twins,
+      hardpoints: [{ ...plain, section, location }, stub],
+    };
+    const verify = createGalleryVerifier(body, near, MountLevel.Board, TONNAGE);
+    expect(verify.checkSections()).not.toContain('probe-hardware');
   });
 });
 

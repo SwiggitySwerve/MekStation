@@ -190,19 +190,19 @@ describe('unlabeled stacked arm optics', () => {
         )!;
         expect(fit.pitch).toBeCloseTo(-5.625, 2);
         expect(fit.yaw).toBeCloseTo(0, 2);
-        const { width, length } = gunExtents('laser.s1', level, {
+        const { width } = gunExtents('laser.s1', level, {
           tonnage: job.body.tonnage,
           chassisId: table.chassisId,
         });
         expect(fit.width).toBeCloseTo(width, 2);
         // The lens stands out further than half its face, so it is no flush
-        // lens: the laser has the table length from the trimmed face.
+        // lens. The laser ends where the print did, from the trimmed face.
         const face = seat.barrelFit!;
         expect(face.front - HEEL_INSET).toBeGreaterThan(
           Math.min(face.width, face.height) / 2,
         );
         expect(fit.depth).toBeCloseTo(
-          length - HEEL_INSET * seat.anchor.rest.scale,
+          (face.front - HEEL_INSET) * seat.anchor.rest.scale,
           2,
         );
         expect(fit.issue).toBe('Original axis unmeasured');

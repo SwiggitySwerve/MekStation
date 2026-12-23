@@ -31,6 +31,11 @@ import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/lo
 
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import {
+  lengthGiver,
+  placedSizing,
+} from '@/components/gameplay/miniatureAssets/loadoutSizing';
+import {
+  customMountSeats,
   seatHardware,
   takesOnlyPose,
 } from '@/components/gameplay/miniatureAssets/seatHardware';
@@ -49,6 +54,7 @@ import {
   artistReach,
   gunExtents,
   gunFactors,
+  SIZE_TOLERANCE as TOLERANCE,
   type IGunSizing,
 } from '@/components/gameplay/miniatureAssets/weaponSize';
 import { weaponModuleStyle } from '@/components/gameplay/miniatureAssets/weaponStyle';
@@ -65,9 +71,6 @@ import type { IGalleryRoster } from './gallery/rosters';
 import { CONTACT_KINDS, StockGapKind } from './gallery/fittingIssues';
 import { stripMesh } from './gallery/stripMesh';
 import { movedSeats } from './mounts/points';
-
-/** How far a drawn size may be from the table's. */
-const TOLERANCE = 0.01;
 
 export { StockGapKind };
 
@@ -155,18 +158,22 @@ function straight(seat: ISeatHardpoint): ISeatHardpoint {
   return { ...seat, podFace: { ...podFace, profile } };
 }
 
-/** What is wrong with the guns on one seat as drawn, in their own axes. */
+/** What is wrong with the guns on one seat as drawn, in their own axes. The
+ * size to expect comes from the rule and from the seat of the table, never
+ * from the caller who drew them. */
 function wrongSizes(
   seat: ISeatHardpoint,
   styles: readonly ModuleStyle[],
   level: MountLevel,
+  drawnWith: IGunSizing,
+  printed: ISeatHardpoint,
   sizing: IGunSizing,
 ): { style: ModuleStyle; text: string }[] {
   const single = styles.length === 1;
   const bracket = takesOnlyPose(seat, styles)
     ? undefined
     : weaponLayout(seat.weaponLayouts, styles);
-  const hardware = seatHardware(straight(seat), styles, level, sizing);
+  const hardware = seatHardware(straight(seat), styles, level, drawnWith);
   return hardware.weapons.flatMap((weapon, i) => {
     const style = styles[i];
     const frame = hardware.slotFrames?.[i] ?? seat.anchor.rest;
@@ -192,7 +199,11 @@ function wrongSizes(
     }
     const { lo, hi } = groupBounds(local, seat.group);
     const table = gunExtents(style, level, sizing);
-    const reach = single ? artistReach(seat, style) : undefined;
+    // A gun as long as its twin has that length where it stands.
+    const reach =
+      single && sizing.twinReach === undefined
+        ? artistReach(printed, style)
+        : undefined;
     const sizes: [string, number, number][] = [
       ['width', hi[0] - lo[0], table.width],
       ['height', hi[2] - lo[2], table.height],
@@ -253,11 +264,15 @@ function inspect({
       `the roster cannot draw ${mount.name} (${place(mount)})`,
     );
   const guns = loadout.filter((m) => weaponModuleStyle(m));
-  const sizing = { tonnage, chassisId: studio.chassisId };
+  /** The guns whose barrel gives a gun its length at the first level. */
+  const givers = new Map<string, string>();
   for (const level of LEVELS) {
     const table = (level === MountLevel.Board && boardTable) || studio;
     const found = issues?.[level] ?? [];
-    const drawn = new Map<string, [ISeatHardpoint, ModuleStyle[]]>();
+    const drawn = new Map<
+      string,
+      [ISeatHardpoint, ModuleStyle[], IGunSizing]
+    >();
     const { placements } = assembleCustomMount(
       {
         assetId: table.chassisId,
@@ -268,7 +283,7 @@ function inspect({
         tonnage,
       },
       (seat, styles, at, size) => {
-        drawn.set(seat.id, [seat, [...styles]]);
+        drawn.set(seat.id, [seat, [...styles], size]);
         return seatHardware(seat, styles, at, size);
       },
     );
@@ -334,7 +349,26 @@ function inspect({
         `${kind} of ${gun} (${at.join(', ')})`,
       );
     }
-    for (const [seatId, [seat, styles]] of drawn) {
+    const seats = customMountSeats(table);
+    for (const { instanceId, hardpointId } of placements) {
+      const giver = lengthGiver(
+        seats.find((s) => s.id === hardpointId)!,
+        seats,
+        placements,
+      );
+      const from = giver === undefined ? 'the table' : onSeat(giver).join();
+      const first = givers.get(instanceId) ?? from;
+      givers.set(instanceId, first);
+      if (first !== from)
+        wrong.add(
+          `${variant}: length of ${name(instanceId)} on ${hardpointId} comes from ${first} at ${LEVELS[0]} and from ${from} at ${level}`,
+        );
+    }
+    const sizingAt = placedSizing(seats, placements, {
+      tonnage,
+      chassisId: table.chassisId,
+    });
+    for (const [seatId, [seat, styles, size]] of drawn) {
       if (styles.length > 1) {
         const ids = onSeat(seatId);
         const each = ids.map(
@@ -349,7 +383,9 @@ function inspect({
         );
       }
       if (!styles.length) continue;
-      for (const { style, text } of wrongSizes(seat, styles, level, sizing))
+      const own = seats.find((s) => s.id === seatId)!;
+      const off = wrongSizes(seat, styles, level, size, own, sizingAt(own));
+      for (const { style, text } of off)
         wrong.add(
           `${variant}: size of ${style} on ${seatId} at ${level}: ${text}`,
         );

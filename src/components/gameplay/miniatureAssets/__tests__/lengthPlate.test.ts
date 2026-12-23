@@ -1,5 +1,5 @@
 /**
- * The artist's length on a measured barrel and a seat moved by a points file.
+ * The artist's length on a printed barrel and a seat moved by a points file.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
@@ -98,12 +98,14 @@ describe('length', () => {
   );
 
   it.each([2, 9])(
-    'takes the table length from an estimated barrel with front %d',
+    'keeps the estimated length of a printed barrel with front %d',
     (front) => {
       const estimated = { ...barrel(front), estimated: true as const };
-      expect(drawn(seat({ barrelFit: estimated }), 'laser.s2')).toEqual(
-        drawn(seat(), 'laser.s2'),
-      );
+      const got = drawn(seat({ barrelFit: estimated }), 'laser.s2');
+      expect(got.muzzle).toBeCloseTo(front * 2, 2);
+      // Everything but the length is as on a seat without a barrel.
+      const { width, height } = drawn(seat(), 'laser.s2');
+      expect(got).toEqual({ width, height, muzzle: got.muzzle });
     },
   );
 

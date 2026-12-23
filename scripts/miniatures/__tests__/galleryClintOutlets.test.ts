@@ -184,11 +184,11 @@ itWithModels(
       const housing = record.alignment.find(
         (a) => a.level === lv && a.seat === 'ct-front',
       );
-      // Both lasers are drawn at the table size of the mech.
+      // Both lasers have the table's thickness and the printed length.
       const size = gunExtents('laser.s2', lv, sizing);
       const chest = table.hardpoints.find((s) => s.id === 'ct-front')!;
       const reach = (s: ISeatHardpoint) =>
-        size.length - HEEL_INSET * s.anchor.rest.scale;
+        (s.barrelFit!.front - HEEL_INSET) * s.anchor.rest.scale;
       expect(housing?.depth).toBeCloseTo(reach(chest), 3);
       expect(housing?.width).toBeCloseTo(size.width, 3);
       expect(housing?.issue).toBe('Original axis unmeasured');
