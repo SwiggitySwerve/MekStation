@@ -1,6 +1,6 @@
 import type { NextRouter } from 'next/router';
 
-import { resolveSpectatorRouteMode } from '@/lib/gameplay/tacticalNavigation';
+import { resolveSpectatorRouteMode } from '@/lib/battle-session/tacticalNavigation';
 
 import { resolveGameSessionRouteId } from './GameSessionPage.lifecycle';
 

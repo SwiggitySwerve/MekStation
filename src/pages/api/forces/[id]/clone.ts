@@ -9,7 +9,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import {
   forceHoldsSoloLink,
   SOLO_WORKSPACE_REFUSAL,
-} from '@/pages-modules/api/legacySoloWorkspaceGuard';
+} from '@/api-routes/legacySoloWorkspaceGuard';
 import {
   initializeApiDatabase as initCloneForceDb,
   rejectMissingQueryString as readCloneForceId,
@@ -17,7 +17,7 @@ import {
   sendCaughtApiError as sendCloneForceError,
   sendOperationFailure as sendCloneForceFailure,
   type ApiErrorResponse,
-} from '@/pages-modules/api/routeHelpers';
+} from '@/api-routes/routeHelpers';
 import { IForceOperationResult } from '@/services/forces/ForceRepository';
 import { getForceService } from '@/services/forces/ForceService';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';

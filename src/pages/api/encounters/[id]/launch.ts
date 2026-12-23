@@ -13,7 +13,7 @@ import {
   sendCaughtApiError as sendLaunchEncounterError,
   sendOperationFailure as sendLaunchEncounterFailure,
   type ApiErrorResponse,
-} from '@/pages-modules/api/routeHelpers';
+} from '@/api-routes/routeHelpers';
 import { IEncounterOperationResult } from '@/services/encounter/EncounterRepository';
 import {
   getEncounterService,

@@ -13,4 +13,4 @@ export {
   useUnitStoreApi,
 } from './unit/useUnitStore';
 
-export type { UnitStore } from '@/stores/unitState';
+export type { UnitStore } from '@/unit-editor/unitState';

@@ -1,9 +1,10 @@
-import type { ILibrarySaveReceipt } from '@/stores/unitSaveState';
+import type { ILibrarySaveReceipt } from '@/unit-editor/unitSaveState';
 
+import { TechBase } from '@/types/enums/TechBase';
 import {
   getUnitDraftFingerprint,
   getUnitLibraryFingerprint,
-} from '@/stores/unit/unitEditSnapshot';
+} from '@/unit-editor/unitEditSnapshot';
 import {
   createEditorLibrarySaveReceipt,
   getEditorDraftFingerprint,
@@ -11,9 +12,8 @@ import {
   getEditorLibrarySavePatch,
   getEditorSaveState,
   type UnitSaveEditor,
-} from '@/stores/unitSaveStateAdapters';
-import { createDefaultUnitState } from '@/stores/unitState';
-import { TechBase } from '@/types/enums/TechBase';
+} from '@/unit-editor/unitSaveStateAdapters';
+import { createDefaultUnitState } from '@/unit-editor/unitState';
 
 import {
   clearNonMechSaveCases,

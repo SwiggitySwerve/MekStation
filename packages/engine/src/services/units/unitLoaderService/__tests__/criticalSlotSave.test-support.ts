@@ -1,5 +1,5 @@
-import type { UnitState } from '@/stores/unitState';
 import type { IUnrecoveredCriticalSlot } from '@/types/unit/UnitLoadDiagnostics';
+import type { UnitState } from '@/unit-editor/unitState';
 
 import { equipmentNameResolver } from '@/services/conversion/EquipmentNameResolver';
 

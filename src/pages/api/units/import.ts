@@ -12,7 +12,7 @@ import {
   initializeApiDatabase,
   rejectUnexpectedMethod,
   type ApiErrorResponse,
-} from '@/pages-modules/api/routeHelpers';
+} from '@/api-routes/routeHelpers';
 import { importBLKDefinition } from '@/services/units/importBLKDefinition';
 import { importMTFDefinition } from '@/services/units/importMTFDefinition';
 import {

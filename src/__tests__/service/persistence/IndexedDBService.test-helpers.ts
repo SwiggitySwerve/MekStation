@@ -1,4 +1,4 @@
-import { StorageError } from '@/services/common/errors';
+import { StorageError } from '@/services/core/errors';
 import {
   IndexedDBService,
   STORES,

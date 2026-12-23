@@ -12,7 +12,7 @@ import React, { useEffect, useState } from 'react';
 
 import type { LoadUnitSource } from '@/components/customizer/dialogs/UnitLoadDialog';
 
-import { IUnitIndexEntry } from '@/services/common/types';
+import { IUnitIndexEntry } from '@/services/core/types';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { formatTons } from '@/utils/formatting';
 

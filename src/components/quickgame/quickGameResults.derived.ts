@@ -1,5 +1,5 @@
-import type { IGameOutcome, ICombatStats } from '@/services/game-resolution';
-import type { IDamageAssessment } from '@/services/game-resolution/DamageCalculator';
+import type { IGameOutcome, ICombatStats } from '@/lib/battle-session';
+import type { IDamageAssessment } from '@/lib/battle-session/DamageCalculator';
 import type { IGameSession, IUnitGameState } from '@/types/gameplay';
 import type {
   IQuickGameInstance,
@@ -13,7 +13,7 @@ import {
   calculateCombatStats,
   calculateGameOutcome,
   assessUnitDamage,
-} from '@/services/game-resolution';
+} from '@/lib/battle-session';
 import { GameEventType, GameSide } from '@/types/gameplay';
 import { sumLocationValues } from '@/types/gameplay/CombatLocationHelpers';
 import { calculateForceTotals } from '@/types/quickgame/QuickGameInterfaces';

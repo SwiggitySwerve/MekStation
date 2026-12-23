@@ -5,7 +5,7 @@
  * battle back into the record. See battleCondition.RULES.md.
  */
 import type { IAdaptedUnit } from '@/engine/types';
-import type { IPreparedBattleData } from '@/lib/gameplay/preBattleSessionBuilder';
+import type { IPreparedBattleData } from '@/lib/battle-session/preBattleSessionBuilder';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IUnitCombatState } from '@/types/campaign/UnitCombatState';
 import type { IGameUnit } from '@/types/gameplay';

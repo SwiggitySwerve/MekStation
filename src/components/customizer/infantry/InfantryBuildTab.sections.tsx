@@ -1,7 +1,7 @@
 import React from 'react';
 
-import { InfantryBVWeaponField } from '@/stores/infantryState';
 import { TechBase } from '@/types/enums/TechBase';
+import { InfantryBVWeaponField } from '@/unit-editor/infantryState';
 import { smallUnitEquipmentName } from '@/utils/construction/smallUnitEquipmentName';
 
 import { customizerStyles as cs } from '../styles';

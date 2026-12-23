@@ -16,6 +16,7 @@ import {
 } from './gameEvents';
 import { appendEvent } from './gameSessionCore';
 import { roll2d6 as rollDice } from './hitLocation';
+import { hasPilotingAptitude, rollSkillCheck } from './naturalAptitude';
 import { checkPhaseDamagePSR, createStandingUpPSR } from './pilotingSkillRolls';
 import { projectRosterStandUpPsr } from './standUpRules';
 import { appendUnitFall } from './unitFall';
@@ -165,7 +166,7 @@ export function attemptStandUp(
   const tn = standUpPsr.targetNumber ?? unit.piloting;
   const roll = standUpPsr.impossibleReason
     ? { total: 0, dice: [0, 0] as const }
-    : diceRoller();
+    : rollSkillCheck(diceRoller, hasPilotingAptitude(unitState.abilities));
   const passed = !standUpPsr.impossibleReason && roll.total >= tn;
 
   const resolvedSeq = currentSession.events.length;

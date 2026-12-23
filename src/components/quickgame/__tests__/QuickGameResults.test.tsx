@@ -2,7 +2,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import '@testing-library/jest-dom';
-import type { IGameOutcome } from '@/services/game-resolution';
+import type { IGameOutcome } from '@/lib/battle-session';
 import type { IGameEvent, IGameSession } from '@/types/gameplay';
 import type { IQuickGameInstance } from '@/types/quickgame/QuickGameInterfaces';
 import type { IKeyMoment } from '@/types/simulation-viewer/IKeyMoment';

@@ -32,5 +32,18 @@ canonical identity; no native aliases or XP prices are inferred from Java.
 These identity helpers do not implement native option values. Native vectors,
 integer Edge points and crew-slot aptitude arrays require their own verified
 value/persistence contracts. The existing single designation does not establish
-vector or slot parity. The separate legacy `SPECIAL_ABILITIES` purchase path
-retains its own prices and prerequisites; identity projection does not migrate it.
+vector or slot parity.
+
+## Abilities that cannot work yet, and removed abilities
+
+- `missingSystem` on a definition names the system no player battle has
+  (`SPA_MISSING_SYSTEM_LABELS`, `types/spa/SPADefinition.ts`). `isOfferedSPA`
+  keeps such an ability out of the picker and random pilots; `spaOfferRefusal`
+  is the reason the pilot service and campaign acquisition give when they
+  refuse it. Delete the field when the system is built.
+- A pilot who already owns one keeps it, can have it removed during creation,
+  and is told through `spaNoEffect`. `getAllSPAs` and `getSPADefinition` keep
+  every entry.
+- Nine older abilities were removed (`RETIRED_PILOT_ABILITIES`,
+  `types/pilot/SpecialAbilities.ts`). `getOwnedSPADefinition` gives a saved
+  owner a name to show; `getSPADefinition` returns null for them.

@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import type { RosterUnitSource } from '@/types/campaign/RosterUnitSource';
 
 import { wizardPilotName } from '@/lib/campaign/wizard/wizardEnrollment';
-import { pinSourceVersion } from '@/lib/kernelPlugin/mekstation/mapRosterInstanceProvenance';
+import { pinSourceVersion } from '@/lib/game-plugin/mapRosterInstanceProvenance';
 
 import type {
   PilotAssignments,

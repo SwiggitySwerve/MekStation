@@ -1,11 +1,11 @@
 import { act, render, screen } from '@testing-library/react';
 
-import { createLibrarySaveReceipt } from '@/stores/unit/unitEditSnapshot';
 import { getUnitStore } from '@/stores/unitStoreRegistry';
 import { createNewUnitStore } from '@/stores/useUnitStore';
 import { clientSafeStorage } from '@/stores/utils/clientSafeStorage';
 import { TechBase } from '@/types/enums/TechBase';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { createLibrarySaveReceipt } from '@/unit-editor/unitEditSnapshot';
 
 import { BrowserDraftStatus, DRAFT_SAVE_PULSE_MS } from '../BrowserDraftStatus';
 import {

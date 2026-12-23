@@ -4,7 +4,6 @@ import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { AerospaceUnitHandler } from '@/services/units/handlers/AerospaceUnitHandler';
 import { mapAerospaceDefinitionToState } from '@/services/units/unitLoaderService/aerospaceDefinitionMapper';
 import { isDefinitionForFamily } from '@/services/units/unitLoaderService/definitionTypes';
-import { createDefaultAerospaceState } from '@/stores/aerospaceState';
 import {
   clearAllAerospaceStores,
   hydrateOrCreateAerospace,
@@ -16,6 +15,7 @@ import { TechBase } from '@/types/enums/TechBase';
 import { AerospaceCockpitType } from '@/types/unit/AerospaceInterfaces';
 import { serializeAerospaceArmorIdentity } from '@/types/unit/AerospaceSerialization';
 import { getArmorBVMultiplier } from '@/types/validation/BattleValue';
+import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 import { getNativeArmorBVMultiplier } from '@/utils/construction/battleValueDefensive';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';

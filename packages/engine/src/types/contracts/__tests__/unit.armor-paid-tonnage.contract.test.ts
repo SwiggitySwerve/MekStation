@@ -27,9 +27,6 @@ import type { ISerializedArmor } from '@/types/unit/UnitSerialization';
 import { VALID_COMBAT_LIFECYCLE_EVENT_PAYLOADS } from '@/lib/events/replay/__fixtures__/CombatLifecycleBaselineSchemaPack.fixture';
 import { COMBAT_LIFECYCLE_BASELINE_SCHEMA_PACK } from '@/lib/events/replay/CombatLifecycleBaselineSchemaPack';
 import { ReplaySchemaRegistry } from '@/lib/events/replay/ReplaySchemaRegistry';
-import { createDefaultAerospaceState } from '@/stores/aerospaceState';
-import { createDefaultUnitState } from '@/stores/unitState';
-import { createDefaultVehicleState } from '@/stores/vehicleState';
 import { type IUnitContract, UnitContract } from '@/types/contracts';
 import {
   type CustomCombatSnapshot,
@@ -41,6 +38,9 @@ import { TechBase } from '@/types/enums/TechBase';
 import { Era } from '@/types/temporal/Era';
 import { AerospaceSubType } from '@/types/unit/AerospaceInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
+import { createDefaultUnitState } from '@/unit-editor/unitState';
+import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 import {
   serializeCustomAerospaceState,
   serializeCustomUnitState,

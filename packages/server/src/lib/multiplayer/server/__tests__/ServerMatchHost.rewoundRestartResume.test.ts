@@ -26,12 +26,12 @@ import type {
 } from '@/types/gameplay/GameSessionInterfaces';
 import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 
+import { buildGmCombatRewindCommitDeps } from '@/api-routes/rewindCommitDeps';
 import { InteractiveSession } from '@/engine/InteractiveSession';
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { revisionForMatchSequence } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
 import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
-import { buildGmCombatRewindCommitDeps } from '@/pages-modules/api/rewindCommitDeps';
 import {
   getSQLiteService,
   resetSQLiteService,

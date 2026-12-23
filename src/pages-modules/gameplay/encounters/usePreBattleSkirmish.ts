@@ -21,7 +21,10 @@ import { GameSide, type IGameUnit } from '@/types/gameplay';
 import { vehicleBattleRefusal } from '@/types/unit/CombatUnitFamily';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
 import { sameNormalizedUnitIdentity } from '@/types/unit/UnitReference';
-import { projectAssignedPilotAbilities } from '@/utils/gameplay/pilotAbilityProjection';
+import {
+  projectAssignedPilotAbilities,
+  projectSkirmishPilotAbilities,
+} from '@/utils/gameplay/pilotAbilityProjection';
 import {
   buildFromSkirmishConfig,
   resolveSkirmishLaunchSeed,
@@ -169,22 +172,7 @@ function buildGameUnits(
     gunnery: unit.gunnery,
     piloting: unit.piloting,
     pilotToughness: unit.pilotToughness,
-    ...(unit.abilities !== undefined ? { abilities: unit.abilities } : {}),
-    ...(unit.designatedWeaponType !== undefined
-      ? { designatedWeaponType: unit.designatedWeaponType }
-      : {}),
-    ...(unit.designatedWeaponCategory !== undefined
-      ? { designatedWeaponCategory: unit.designatedWeaponCategory }
-      : {}),
-    ...(unit.designatedTargetId !== undefined
-      ? { designatedTargetId: unit.designatedTargetId }
-      : {}),
-    ...(unit.designatedRangeBracket !== undefined
-      ? { designatedRangeBracket: unit.designatedRangeBracket }
-      : {}),
-    ...(unit.designatedEnvironment !== undefined
-      ? { designatedEnvironment: unit.designatedEnvironment }
-      : {}),
+    ...projectSkirmishPilotAbilities(unit),
   }));
 }
 

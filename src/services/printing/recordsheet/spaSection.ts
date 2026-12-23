@@ -13,7 +13,7 @@
 import type { IPilotAbilityRef } from '@/types/pilot';
 
 import { formatSPALine } from '@/components/spa/formatDesignation';
-import { getSPADefinition } from '@/lib/spa';
+import { getOwnedSPADefinition, spaNoEffect } from '@/lib/spa';
 
 // =============================================================================
 // Types
@@ -87,15 +87,22 @@ export function buildSPASection(
   const resolved: ISPASectionEntry[] = [];
 
   for (const ref of refs) {
-    const spa = getSPADefinition(ref.abilityId);
+    const spa = getOwnedSPADefinition(ref.abilityId);
     if (!spa) continue; // Defensive — see helper-skip rule above.
 
+    const noEffect = spaNoEffect(ref.abilityId);
     resolved.push({
       abilityId: ref.abilityId,
       displayName: spa.displayName,
       category: spa.category,
       headline: formatSPALine(spa.displayName, ref.designation ?? null),
-      truncatedDescription: truncate(spa.description),
+      // The sheet has one short line each, so an ability that does nothing
+      // says that there instead of describing an effect.
+      truncatedDescription: noEffect
+        ? noEffect.mark === 'No Effect Yet'
+          ? 'No effect in battle yet'
+          : 'No effect in battle'
+        : truncate(spa.description),
       xpSpent: ref.xpSpent,
     });
   }

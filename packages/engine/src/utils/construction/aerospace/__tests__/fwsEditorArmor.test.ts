@@ -16,15 +16,15 @@
  * - `mm-data` `50f7efef0c9f775b0258f8283525ed4f906e1985` (canonical FWS BLKs)
  */
 
-import {
-  createDefaultAerospaceState,
-  createEmptyAerospaceArmorAllocation,
-  type IAerospaceArmorAllocation,
-} from '@/stores/aerospaceState';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
+import {
+  createDefaultAerospaceState,
+  createEmptyAerospaceArmorAllocation,
+  type IAerospaceArmorAllocation,
+} from '@/unit-editor/aerospaceState';
 
 import {
   autoAllocateFwsArmor,

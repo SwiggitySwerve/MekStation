@@ -37,10 +37,10 @@ import { GameEventType } from '@/types/gameplay';
 // explicit cwd `persistEncounterGame` is a no-op under NODE_ENV=test, which
 // would hide the write this suite is checking for.
 let mockReports = '';
-jest.mock('@/replay-library/persistQuickGame', () => {
+jest.mock('@/lib/replay-library/persistQuickGame', () => {
   const actual = jest.requireActual<
-    typeof import('@/replay-library/persistQuickGame')
-  >('@/replay-library/persistQuickGame');
+    typeof import('@/lib/replay-library/persistQuickGame')
+  >('@/lib/replay-library/persistQuickGame');
   return {
     ...actual,
     persistQuickGame: jest.fn(
@@ -49,10 +49,10 @@ jest.mock('@/replay-library/persistQuickGame', () => {
     ),
   };
 });
-jest.mock('@/replay-library/persistEncounterGame', () => {
+jest.mock('@/lib/replay-library/persistEncounterGame', () => {
   const actual = jest.requireActual<
-    typeof import('@/replay-library/persistEncounterGame')
-  >('@/replay-library/persistEncounterGame');
+    typeof import('@/lib/replay-library/persistEncounterGame')
+  >('@/lib/replay-library/persistEncounterGame');
   return {
     ...actual,
     persistEncounterGame: jest.fn(
@@ -61,10 +61,10 @@ jest.mock('@/replay-library/persistEncounterGame', () => {
     ),
   };
 });
-jest.mock('@/replay-library/index-reader', () => {
+jest.mock('@/lib/replay-library/index-reader', () => {
   const actual = jest.requireActual<
-    typeof import('@/replay-library/index-reader')
-  >('@/replay-library/index-reader');
+    typeof import('@/lib/replay-library/index-reader')
+  >('@/lib/replay-library/index-reader');
   return {
     ...actual,
     readReplayIndex: jest.fn(
@@ -75,9 +75,9 @@ jest.mock('@/replay-library/index-reader', () => {
 });
 
 // eslint-disable-next-line import/first
-import handler from '@/pages/api/replay-library/encounter';
+import { persistEncounterGame } from '@/lib/replay-library/persistEncounterGame';
 // eslint-disable-next-line import/first
-import { persistEncounterGame } from '@/replay-library/persistEncounterGame';
+import handler from '@/pages/api/replay-library/encounter';
 
 withSoloDatabase();
 beforeEach(() => {

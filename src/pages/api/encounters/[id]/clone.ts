@@ -13,7 +13,7 @@ import {
   sendCaughtApiError as sendCloneEncounterError,
   sendOperationFailure as sendCloneEncounterFailure,
   type ApiErrorResponse,
-} from '@/pages-modules/api/routeHelpers';
+} from '@/api-routes/routeHelpers';
 import { IEncounterOperationResult } from '@/services/encounter/EncounterRepository';
 import { getEncounterService } from '@/services/encounter/EncounterService';
 import { IEncounter } from '@/types/encounter';

@@ -124,7 +124,7 @@ aliases to the native kit, its flags and registry divisor before applying
 augmentations or beast effects. The generic editor preset and a named native
 kit can have different divisors. A native Ablative, Standard kit has divisor
 1.0. The editor's generic presets use the local defaults in
-`packages/engine/src/stores/infantryStatePatches.ts`: 1.5 for Ablative, 2 for
+`packages/engine/src/unit-editor/infantryStatePatches.ts`: 1.5 for Ablative, 2 for
 Clan and 1 for every other preset.
 
 `legacyInfantryUpgrade.ts` reconciles documents missing mounted installations

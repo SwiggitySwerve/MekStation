@@ -121,6 +121,9 @@ const COMBAT_DAMAGE_PAYLOAD_SCHEMAS = {
       attackId: z.string().optional(),
       aerospaceState: aerospaceCombatStateSchema.optional(),
       aerospaceEvents: aerospaceDamageEventsSchema.optional(),
+      edgeTrigger: z.string().optional(),
+      edgePointsRemaining: finiteNumber.optional(),
+      edgeSupersededLocation: z.string().optional(),
     })
     .strict()
     .superRefine(refineDamageAppliedAerospace),

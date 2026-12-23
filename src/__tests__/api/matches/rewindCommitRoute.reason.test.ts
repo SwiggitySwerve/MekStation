@@ -18,6 +18,7 @@ import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import type { IVaultIdentity } from '@/types/vault';
 
+import { HostAsGmMembershipSource } from '@/api-routes/hostAsGmMembershipSource';
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
@@ -32,7 +33,6 @@ import {
 } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { MATCH_BASELINE_BRANCH_ID } from '@/lib/multiplayer/server/matchAuthorityBaseline';
 import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
-import { HostAsGmMembershipSource } from '@/pages-modules/api/hostAsGmMembershipSource';
 import exportHandler from '@/pages/api/matches/[id]/export';
 import commitHandler from '@/pages/api/matches/[id]/rewind-commit';
 import timelineHandler from '@/pages/api/matches/[id]/timeline';

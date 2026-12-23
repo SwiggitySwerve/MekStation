@@ -17,7 +17,7 @@ import {
   rejectUnexpectedMethod,
   sendLoggedApiError,
   type ApiErrorResponse,
-} from '@/pages-modules/api/routeHelpers';
+} from '@/api-routes/routeHelpers';
 import { getIdentityRepository } from '@/services/vault/IdentityRepository';
 import { getPermissionService } from '@/services/vault/PermissionService';
 import { getVaultService } from '@/services/vault/VaultService';

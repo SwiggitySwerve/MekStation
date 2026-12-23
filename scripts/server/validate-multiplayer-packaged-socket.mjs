@@ -13,11 +13,11 @@ import WebSocket from 'ws';
 import {
   assertPortNotReserved,
   avoidReservedPort,
-} from '../../packages/play/src/lib/server/reservedPorts.js';
+} from '../../packages/server/src/lib/server/reservedPorts.js';
 import {
   SERVER_RUNTIME_BUNDLE_DIR,
   SERVER_RUNTIME_BUNDLES,
-} from '../../packages/play/src/lib/server/serverRuntimeBundles.js';
+} from '../../packages/server/src/lib/server/serverRuntimeBundles.js';
 import { locate } from '../lib/package-roots.cjs';
 import { REPLAY_READER_VERSION } from '../lib/replay-reader-version.mjs';
 

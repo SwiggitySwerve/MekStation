@@ -61,6 +61,7 @@ export function directTerrainBlockedStep(input: {
   readonly environmentalConditions?: IEnvironmentalConditions;
   readonly optionalRules?: readonly string[] | undefined;
   readonly pilotAbilities?: readonly string[];
+  readonly animalMimicGait?: boolean;
 }): { readonly blockedReason: string; readonly mpCost: number } | null {
   if (input.movementType === MovementType.Jump) return null;
   if (hexDistance(input.from, input.to) !== 1) return null;
@@ -76,6 +77,7 @@ export function directTerrainBlockedStep(input: {
       environmentalConditions: input.environmentalConditions,
       optionalRules: input.optionalRules,
       pilotAbilities: input.pilotAbilities,
+      animalMimicGait: input.animalMimicGait,
     },
   );
   const step = getMovementStepCostBreakdown(
@@ -115,6 +117,7 @@ export function validateSuppliedMovementPath(input: {
   readonly optionalRules?: readonly string[];
   /** Terrain-master abilities change entry MP, as in the projection. */
   readonly pilotAbilities?: readonly string[];
+  readonly animalMimicGait?: boolean;
   /** Explicit typed unit/chassis facts for lateral shift legality. */
   readonly lateralShiftUnit?: ILateralShiftUnitContext;
 }): ISuppliedMovementPathValidation {
@@ -172,6 +175,7 @@ export function validateSuppliedMovementPath(input: {
       environmentalConditions: input.environmentalConditions,
       optionalRules: input.optionalRules,
       pilotAbilities: input.pilotAbilities,
+      animalMimicGait: input.animalMimicGait,
       lateralShiftUnit: input.lateralShiftUnit,
     },
   );

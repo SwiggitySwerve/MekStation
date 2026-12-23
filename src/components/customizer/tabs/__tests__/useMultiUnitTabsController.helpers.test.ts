@@ -1,4 +1,4 @@
-import type { IUnitIndexEntry } from '@/services/common/types';
+import type { IUnitIndexEntry } from '@/services/core/types';
 
 import { unitLoaderService } from '@/services/units/unitLoaderService';
 import { createUnitFromFullState } from '@/stores/unitStoreRegistry';

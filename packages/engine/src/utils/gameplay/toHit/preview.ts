@@ -202,9 +202,13 @@ export function previewAttackOutcome(
   const damageOpts: IExpectedDamageOptions = {
     remainingShots: input.remainingShots,
     range: input.range,
+    pilot: {
+      abilities: input.attacker.abilities,
+      designatedClusterWeaponType: input.attacker.designatedClusterWeaponType,
+    },
   };
 
-  const cluster = clusterHitStats(input.weapon, input.range);
+  const cluster = clusterHitStats(input.weapon, input.range, damageOpts.pilot);
   const expDmg = expectedDamage(input.weapon, hitProbability, damageOpts);
   const stddev = damageVariance(input.weapon, hitProbability, damageOpts);
   const crit = critProbability(hitProbability, {

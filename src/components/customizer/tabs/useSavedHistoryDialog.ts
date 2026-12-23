@@ -2,8 +2,8 @@ import type { StoreApi } from 'zustand';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { UnitStore } from '@/stores/unitState';
 import type { TabInfo } from '@/stores/useTabManagerStore';
+import type { UnitStore } from '@/unit-editor/unitState';
 
 import { useToast } from '@/components/shared/Toast';
 import { getUnitStore } from '@/stores/unitStoreRegistry';

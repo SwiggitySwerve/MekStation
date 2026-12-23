@@ -15,8 +15,8 @@
 
 import { describe, expect, it } from '@jest/globals';
 
-import type { IBALegAttackSquadDef } from '@/lib/combat/baCombat';
 import type { IBASquadCombatState } from '@/types/gameplay';
+import type { IBALegAttackSquadDef } from '@/utils/gameplay/battlearmor/baCombat';
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
 import { EngineType } from '@/types/construction/EngineType';

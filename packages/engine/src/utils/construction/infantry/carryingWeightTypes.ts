@@ -1,7 +1,7 @@
-import type { InfantryState } from '@/stores/infantryState';
 import type { IUnitContract } from '@/types/contracts';
 import type { IPlatoonComposition } from '@/types/unit/InfantryInterfaces';
 import type { IInfantry } from '@/types/unit/PersonnelInterfaces';
+import type { InfantryState } from '@/unit-editor/infantryState';
 
 import type { IInfantryMountedInstallation } from './infantrySourceMounts';
 import type { ILegacyInfantryEdits } from './legacyInfantryUpgrade';

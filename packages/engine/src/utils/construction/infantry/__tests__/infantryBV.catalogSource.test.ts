@@ -11,7 +11,7 @@ import type { IUnitContract } from '@/types/contracts';
 import {
   computeInfantryStateBV,
   createDefaultInfantryState,
-} from '@/stores/infantryState';
+} from '@/unit-editor/infantryState';
 
 import { mapInfantryDefinition } from '../libraryMapping';
 

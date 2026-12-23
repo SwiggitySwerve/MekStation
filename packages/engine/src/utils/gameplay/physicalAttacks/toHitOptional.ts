@@ -12,7 +12,7 @@ import {
   appendCommonModifiers,
   appendEnvironmentalSpecialistPhysicalModifier,
   appendFrogmanPhysicalModifier,
-  appendMeleeSpecialist,
+  appendPilotAdvantageModifiers,
   jumpJetTargetObjectIsAutomaticSuccess,
 } from './toHitValidationCommon';
 
@@ -92,7 +92,7 @@ export function calculateJumpJetAttackToHit(
     }),
   );
   appendCommonModifiers(modifiers, input);
-  appendMeleeSpecialist(modifiers, input.pilotAbilities);
+  appendPilotAdvantageModifiers(modifiers, input);
   appendEnvironmentalSpecialistPhysicalModifier(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
 

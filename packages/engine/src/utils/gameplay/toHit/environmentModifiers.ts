@@ -1,5 +1,6 @@
 import type { IHex, IUnitGameState } from '@/types/gameplay';
 
+import { hasRepresentedActiveEI } from '@/lib/spa/neuralInterface';
 import { IToHitModifierDetail } from '@/types/gameplay';
 import {
   TerrainType,
@@ -292,6 +293,47 @@ export function getTerrainToHitModifier(
 
 function formatTerrainName(terrain: string): string {
   return terrain.replace(/_/g, ' ');
+}
+
+/**
+ * Enhanced imaging takes one off each hex of heavy woods or heavy smoke, in the
+ * target's hex and on the way (Compute.java:3262-3290,
+ * LosEffects.java:1116-1140). `abilities` must be the shooter's.
+ */
+export function calculateEnhancedImagingTerrainModifier({
+  abilities,
+  neuralInterfaceActive,
+  targetTerrain,
+  target,
+  interveningEffects,
+}: {
+  readonly abilities: readonly string[];
+  readonly neuralInterfaceActive?: boolean;
+  readonly targetTerrain: readonly ITerrainFeature[];
+  readonly target?: TargetTerrainUnitContext;
+  readonly interveningEffects: readonly IInterveningTerrainModifierInput[];
+}): IToHitModifierDetail | null {
+  if (!hasRepresentedActiveEI(abilities, neuralInterfaceActive)) return null;
+
+  const heavy = (modifierOf: (feature: ITerrainFeature) => number) =>
+    targetTerrain.some((feature) => modifierOf(feature) >= 2) ? 1 : 0;
+  const inTargetHex =
+    (isTargetAboveWoods(target) ? 0 : heavy(targetWoodsModifier)) +
+    (isTargetAboveSmoke(target) ? 0 : heavy(targetSmokeModifier));
+  const onTheWay = interveningEffects.filter(
+    ({ terrain, modifier }) =>
+      modifier >= 2 &&
+      (terrain === TerrainType.HeavyWoods || terrain === TerrainType.Smoke),
+  ).length;
+  const reduction = inTargetHex + onTheWay;
+  if (reduction === 0) return null;
+
+  return {
+    name: 'Enhanced Imaging',
+    value: -reduction,
+    source: 'spa',
+    description: `Enhanced Imaging: -${reduction} for woods and smoke`,
+  };
 }
 
 export function calculateInterveningTerrainModifier(

@@ -34,14 +34,14 @@ import { clearAllAerospaceStores } from '@/stores/aerospaceStoreRegistry';
 import { clearAllBattleArmorStores } from '@/stores/battleArmorStoreRegistry';
 import { clearAllInfantryStores } from '@/stores/infantryStoreRegistry';
 import { clearAllProtoMechStores } from '@/stores/protoMechStoreRegistry';
+import { useTabManagerStore } from '@/stores/useTabManagerStore';
+import { clearAllVehicleStores } from '@/stores/vehicleStoreRegistry';
+import { UnitContract, type IUnitContract } from '@/types/contracts';
 import {
   getEditorDraftFingerprint,
   getEditorLibraryFingerprint,
   getEditorSaveState,
-} from '@/stores/unitSaveStateAdapters';
-import { useTabManagerStore } from '@/stores/useTabManagerStore';
-import { clearAllVehicleStores } from '@/stores/vehicleStoreRegistry';
-import { UnitContract, type IUnitContract } from '@/types/contracts';
+} from '@/unit-editor/unitSaveStateAdapters';
 
 /** Fixture HTTP only; definition admission, stores, save hook, routes and SQLite are real. */
 export async function roundTripNonMechLibrary(

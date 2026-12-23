@@ -11,11 +11,11 @@ import { reproduce } from '../run-simulation-reproduce';
 import { runSwarmMode } from '../run-simulation-swarm';
 
 // A real swarm run without writes into the repository's simulation-reports/.
-jest.mock('../../../packages/server/src/replay-library', () => ({
+jest.mock('../../../packages/server/src/lib/replay-library', () => ({
   appendManifestEntry: jest.fn(),
 }));
 jest.mock(
-  '../../../packages/server/src/simulation/runner/eventLogPersistence',
+  '../../../packages/server/src/lib/simulation-files/eventLogPersistence',
   () => ({ writeSwarmEventLog: jest.fn() }),
 );
 

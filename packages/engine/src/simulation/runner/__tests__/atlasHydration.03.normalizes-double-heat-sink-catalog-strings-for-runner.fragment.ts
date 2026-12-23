@@ -78,11 +78,6 @@ it('hydrates source-backed pilot abilities and generic Edge points from full uni
     abilities: ['edge', 'edge_when_headhit'],
     edgePointsRemaining: 2,
   };
-  const genericEdgeUnit: IFullUnit = {
-    ...fullUnit,
-    id: 'generic-edge-hydration-test',
-    abilities: ['edge'],
-  };
   const triggerOnlyEdgeUnit: IFullUnit = {
     ...fullUnit,
     id: 'trigger-only-edge-hydration-test',
@@ -94,19 +89,19 @@ it('hydrates source-backed pilot abilities and generic Edge points from full uni
     'edge_when_headhit',
   ]);
   expect(hydrateEdgePointsFromFullUnit(edgeUnit)).toBe(2);
-  expect(hydrateEdgePointsFromFullUnit(genericEdgeUnit)).toBe(1);
-  expect(hydrateEdgePointsFromFullUnit(triggerOnlyEdgeUnit)).toBeUndefined();
+  // One point for each owned trigger that works in a battle.
+  expect(hydrateEdgePointsFromFullUnit(triggerOnlyEdgeUnit)).toBe(1);
 
   const unitState = runnerConstruction({
     runnerUnitId: 'player-1',
     side: GameSide.Player,
     position: { q: 0, r: 0 },
-    fullUnit: genericEdgeUnit,
+    fullUnit: triggerOnlyEdgeUnit,
     gunnery: 4,
     piloting: 5,
   }).state;
 
-  expect(unitState.abilities).toEqual(['edge']);
+  expect(unitState.abilities).toEqual(['edge_when_headhit']);
   expect(unitState.edgePointsRemaining).toBe(1);
 });
 

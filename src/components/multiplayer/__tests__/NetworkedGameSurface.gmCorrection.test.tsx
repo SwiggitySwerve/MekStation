@@ -24,7 +24,7 @@ import userEvent from '@testing-library/user-event';
 import type { GmRewindPreviewOutcome } from '@/components/multiplayer/gmRewindPreviewPhrasing';
 import type { GmCombatRewindCommitResult } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 
-import { isRewindCommitBody } from '@/pages-modules/api/rewindCommitDeps';
+import { isRewindCommitBody } from '@/api-routes/rewindCommitDeps';
 
 import { NetworkedHostGmControls } from '../NetworkedGameSurface.gmCorrection';
 

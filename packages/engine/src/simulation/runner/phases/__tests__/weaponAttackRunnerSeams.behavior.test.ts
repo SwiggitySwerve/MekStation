@@ -321,7 +321,7 @@ describe('Seam 1: buildWeaponAttackShotContext refuses an illegal shot before an
       {
         facing: Facing.Northeast,
         abilities: ['sandblaster'],
-        designatedWeaponType: 'Ultra AC/5',
+        designatedClusterWeaponType: 'Ultra AC/5',
         ammoState: makeAmmoBin('uac-5', 10),
       },
     );
@@ -377,7 +377,7 @@ describe('Seam 1: buildWeaponAttackShotContext refuses an illegal shot before an
       {
         facing: Facing.Northeast,
         abilities: ['sandblaster'],
-        designatedWeaponType: 'Ultra AC/5',
+        designatedClusterWeaponType: 'Ultra AC/5',
         jammedWeapons: [uac5.id],
         ammoState: makeAmmoBin('uac-5', 10),
       },
@@ -420,7 +420,7 @@ describe('Seam 1: buildWeaponAttackShotContext refuses an illegal shot before an
       {
         facing: Facing.Northeast,
         abilities: ['sandblaster'],
-        designatedWeaponType: 'Ultra AC/5',
+        designatedClusterWeaponType: 'Ultra AC/5',
         ammoState: makeAmmoBin('uac-5', 10),
       },
     );
@@ -466,7 +466,7 @@ describe('Seam 1: buildWeaponAttackShotContext refuses an illegal shot before an
       {
         facing: Facing.Northeast,
         abilities: ['sandblaster'],
-        designatedWeaponType: 'Ultra AC/5',
+        designatedClusterWeaponType: 'Ultra AC/5',
         ammoState: makeAmmoBin('uac-5', 10),
       },
     );

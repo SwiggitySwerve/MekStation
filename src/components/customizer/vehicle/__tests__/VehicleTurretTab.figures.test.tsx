@@ -1,8 +1,8 @@
 import { act, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
-import type { VehicleState } from '@/stores/vehicleState';
 import type { IEquipmentItem } from '@/types/equipment';
+import type { VehicleState } from '@/unit-editor/vehicleState';
 
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
@@ -10,13 +10,13 @@ import {
   createVehicleStore,
   VehicleStoreContext,
 } from '@/stores/useVehicleStore';
-import { createDefaultVehicleState } from '@/stores/vehicleState';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { RulesLevel, TechBase } from '@/types/enums';
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
+import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 
 import { VehicleTurretTab } from '../VehicleTurretTab';
 

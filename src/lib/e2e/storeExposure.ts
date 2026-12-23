@@ -6,7 +6,7 @@
  */
 
 import { getActiveCampaignSyncTransport } from '@/lib/campaign/coop/campaignSyncTransport';
-import { getEventStore } from '@/services/events';
+import { getEventStore } from '@/lib/events/EventStoreService';
 import * as aerospaceRegistry from '@/stores/aerospaceStoreRegistry';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';

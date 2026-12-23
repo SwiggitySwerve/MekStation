@@ -54,14 +54,7 @@
               "type": "object",
               "properties": {
                 "bv": {
-                  "anyOf": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
+                  "type": ["number", "null"]
                 },
                 "validity": {
                   "type": "string",
@@ -128,14 +121,7 @@
                     "type": "string"
                   },
                   "field": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
+                    "type": ["string", "null"]
                   },
                   "message": {
                     "type": "string"
@@ -326,14 +312,7 @@
               "type": "object",
               "properties": {
                 "bv": {
-                  "anyOf": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
+                  "type": ["number", "null"]
                 },
                 "validity": {
                   "type": "string",
@@ -389,14 +368,7 @@
               "type": "object",
               "properties": {
                 "bv": {
-                  "anyOf": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
+                  "type": ["number", "null"]
                 },
                 "validity": {
                   "type": "string",
@@ -751,14 +723,7 @@
                     "type": "string"
                   },
                   "equipmentCategory": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
+                    "type": ["string", "null"]
                   }
                 },
                 "required": [
@@ -967,14 +932,7 @@
                     "type": "string"
                   },
                   "equipmentCategory": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
+                    "type": ["string", "null"]
                   }
                 },
                 "required": [
@@ -1161,14 +1119,7 @@
                   "type": "boolean"
                 },
                 "armorSaveLossSourceType": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
+                  "type": ["string", "null"]
                 },
                 "confirmation": {
                   "type": "boolean"
@@ -1253,14 +1204,7 @@
                   "type": "boolean"
                 },
                 "armorSaveLossSourceType": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
+                  "type": ["string", "null"]
                 },
                 "confirmation": {
                   "type": "boolean"
@@ -1497,14 +1441,7 @@
               "type": "object",
               "properties": {
                 "bv": {
-                  "anyOf": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
+                  "type": ["number", "null"]
                 },
                 "validity": {
                   "type": "string",
@@ -1520,14 +1457,7 @@
                   }
                 },
                 "weight": {
-                  "anyOf": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
+                  "type": ["number", "null"]
                 },
                 "mp": {
                   "type": "object",
@@ -1539,14 +1469,7 @@
                       "type": "number"
                     },
                     "jump": {
-                      "anyOf": [
-                        {
-                          "type": "number"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
+                      "type": ["number", "null"]
                     }
                   },
                   "required": ["cruise", "flank", "jump"],
@@ -1591,14 +1514,7 @@
                 "type": "object",
                 "properties": {
                   "ruleId": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
+                    "type": ["string", "null"]
                   },
                   "channel": {
                     "type": "string",
@@ -1703,14 +1619,7 @@
               "type": "object",
               "properties": {
                 "bv": {
-                  "anyOf": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
+                  "type": ["number", "null"]
                 },
                 "validity": {
                   "type": "string",
@@ -1726,14 +1635,7 @@
                   }
                 },
                 "weight": {
-                  "anyOf": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
+                  "type": ["number", "null"]
                 },
                 "mp": {
                   "type": "object",
@@ -1745,14 +1647,7 @@
                       "type": "number"
                     },
                     "jump": {
-                      "anyOf": [
-                        {
-                          "type": "number"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
+                      "type": ["number", "null"]
                     }
                   },
                   "required": ["cruise", "flank", "jump"],
@@ -1796,14 +1691,7 @@
               "type": "object",
               "properties": {
                 "bv": {
-                  "anyOf": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
+                  "type": ["number", "null"]
                 },
                 "validity": {
                   "type": "string",
@@ -1819,14 +1707,7 @@
                   }
                 },
                 "weight": {
-                  "anyOf": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
+                  "type": ["number", "null"]
                 },
                 "mp": {
                   "type": "object",
@@ -1838,14 +1719,7 @@
                       "type": "number"
                     },
                     "jump": {
-                      "anyOf": [
-                        {
-                          "type": "number"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
+                      "type": ["number", "null"]
                     }
                   },
                   "required": ["cruise", "flank", "jump"],

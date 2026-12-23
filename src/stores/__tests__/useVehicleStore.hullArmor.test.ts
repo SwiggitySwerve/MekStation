@@ -1,4 +1,3 @@
-import { createDefaultVehicleState, VehicleState } from '@/stores/vehicleState';
 import {
   SuperHeavyVehicleLocation,
   VehicleLocation,
@@ -6,6 +5,10 @@ import {
 import { TechBase } from '@/types/enums/TechBase';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import {
+  createDefaultVehicleState,
+  VehicleState,
+} from '@/unit-editor/vehicleState';
 import { getTotalVehicleArmor } from '@/utils/construction/vehicle/armor';
 import {
   getVehicleArmoredLocations,

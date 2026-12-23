@@ -23,9 +23,9 @@
  *   caller threads it in explicitly — the helper does not guess.
  */
 
-// `ISwarmReplayManifestEntry` lives in `@/replay-library/types`. The runtime
+// `ISwarmReplayManifestEntry` lives in `@/lib/replay-library/types`. The runtime
 // imports from `@/types/gameplay` come through the gameplay barrel.
-import type { ISwarmReplayManifestEntry } from '@/replay-library/types';
+import type { ISwarmReplayManifestEntry } from '@/lib/replay-library/types';
 
 import {
   GameEventType,

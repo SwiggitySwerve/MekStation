@@ -1,6 +1,6 @@
-import type { InfantryState } from '@/stores/infantryState';
 import type { IPlatoonComposition } from '@/types/unit/InfantryInterfaces';
 import type { IInfantry } from '@/types/unit/PersonnelInterfaces';
+import type { InfantryState } from '@/unit-editor/infantryState';
 
 import {
   hasExplicitInfantryCatalogFacts,

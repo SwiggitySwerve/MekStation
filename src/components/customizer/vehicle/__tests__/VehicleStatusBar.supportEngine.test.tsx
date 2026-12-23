@@ -5,9 +5,9 @@ import {
   createVehicleStore,
   VehicleStoreContext,
 } from '@/stores/useVehicleStore';
-import { createDefaultVehicleState } from '@/stores/vehicleState';
 import { TechBase } from '@/types/enums/TechBase';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 import * as validation from '@/utils/construction/vehicle/vehicleValidation';
 
 import { VehicleStatusBar } from '../VehicleStatusBar';

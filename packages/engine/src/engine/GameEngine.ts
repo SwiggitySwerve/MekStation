@@ -9,7 +9,7 @@ import {
   calculateGameOutcome,
   isGameEnded,
   type IGameOutcome,
-} from '@/services/game-resolution/GameOutcomeCalculator';
+} from '@/lib/battle-session/GameOutcomeCalculator';
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededRandom } from '@/simulation/core';
 import { MAX_TURNS } from '@/simulation/runner/SimulationRunnerConstants';

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { UnitState } from '@/stores/unitState';
+import type { UnitState } from '@/unit-editor/unitState';
 import type { WeaponEntry } from '@/utils/construction/validate-bv-calculator-weapons';
 import type { UnitData } from '@/utils/construction/validate-bv-types';
 

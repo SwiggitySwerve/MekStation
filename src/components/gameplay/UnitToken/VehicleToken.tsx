@@ -17,7 +17,7 @@ import { HEX_SIZE } from '@/constants/hexMap';
 import {
   cardinal8ToRotationDeg,
   hex6ToRotationDeg,
-} from '@/lib/gameplay/facingRules';
+} from '@/lib/battle-session/facingRules';
 import { VehicleMotionType } from '@/types/gameplay';
 
 import type { ITokenSharedProps } from './tokenTypes';

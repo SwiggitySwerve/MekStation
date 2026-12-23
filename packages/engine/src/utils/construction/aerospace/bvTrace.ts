@@ -3,11 +3,11 @@ import type {
   IAerospaceBVWeaponMount,
 } from '@/types/unit/BVBreakdownTypes';
 
-import { getAerospaceEquipmentLocationAbbr } from '@/services/printing/recordsheet/equipmentLocations';
 import {
   AerospaceArc,
   AerospaceSubType,
 } from '@/types/unit/AerospaceInterfaces';
+import { getAerospaceEquipmentLocationAbbr } from '@/utils/equipment/equipmentLocations';
 
 import type { IAerospaceAmmoBVPools } from './aerospaceBVCalculations';
 

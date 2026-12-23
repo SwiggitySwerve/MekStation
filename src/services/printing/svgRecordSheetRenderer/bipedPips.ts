@@ -6,7 +6,7 @@ import {
   AssetLoadError,
   getMmDataAssetService,
 } from '@/services/assets/MmDataAssetService';
-import { ServiceError } from '@/services/common/errors';
+import { ServiceError } from '@/services/core/errors';
 import { logger } from '@/utils/logger';
 
 import { SVG_NS } from './constants';

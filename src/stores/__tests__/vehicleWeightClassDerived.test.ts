@@ -7,18 +7,18 @@
  */
 
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
-import { selectVehicleWeightClass } from '@/stores/useVehicleStore.helpers';
-import {
-  createDefaultVehicleState,
-  type CreateVehicleOptions,
-  type VehicleState,
-} from '@/stores/vehicleState';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
 import { Era } from '@/types/temporal/Era';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { vehicleEditorSchema } from '@/types/unit/VehicleSerialization';
+import { selectVehicleWeightClass } from '@/unit-editor/vehicleSelectors';
+import {
+  createDefaultVehicleState,
+  type CreateVehicleOptions,
+  type VehicleState,
+} from '@/unit-editor/vehicleState';
 import { serializeCustomVehicleState } from '@/utils/serialization/CustomUnitSerializer';
 
 import { createNewVehicleStore } from '../useVehicleStore';

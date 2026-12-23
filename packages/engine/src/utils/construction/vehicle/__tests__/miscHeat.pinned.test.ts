@@ -7,7 +7,6 @@ import type { IVehicleMountedEquipment } from '@/types/unit/VehicleInterfaces';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
-import { createDefaultVehicleState } from '@/stores/vehicleState';
 import {
   EngineType,
   type VehicleEngineType,
@@ -15,6 +14,7 @@ import {
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { RulesLevel, TechBase } from '@/types/enums';
 import { EquipmentCategory as C } from '@/types/equipment/EquipmentCategory';
+import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 
 import { computeVehicleMountedWeightFigures } from '../mountedWeight';
 import { computeVehicleWeightBreakdown } from '../weightComposition';

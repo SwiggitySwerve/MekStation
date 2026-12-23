@@ -20,7 +20,8 @@ import type { IAssignment, IForce } from '@/types/force';
 import type { IPilot } from '@/types/pilot';
 
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
-import { fetchAssignedDesign } from '@/services/campaignPersistence/fetchAssignedDesign';
+import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
+import { getOwnedSPADefinition, spaNoEffect } from '@/lib/spa';
 import {
   type CampaignDesignReader,
   resolveBrowserDesignFamily,
@@ -35,7 +36,6 @@ import {
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore as getCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { GameSide } from '@/types/gameplay';
-import { SPECIAL_ABILITIES } from '@/types/pilot/SpecialAbilities';
 import { isSkirmishFamily } from '@/types/unit/CombatUnitFamily';
 import { toKnownNonNegativeStat } from '@/types/unit/UnitReference';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
@@ -81,14 +81,20 @@ export interface IBuildForceSummaryArgs {
 // Helpers
 // =============================================================================
 
-/** Assigned pilot SPAs → display-friendly entries. */
+/** Assigned pilot SPAs → names, marked when no battle reads them. */
 function pilotSpas(pilot: IPilot | undefined): IForcePilotSpa[] {
   if (!pilot) return [];
   const out: IForcePilotSpa[] = [];
   for (const ref of pilot.abilities) {
-    const ability = SPECIAL_ABILITIES[ref.abilityId];
-    if (!ability) continue;
-    out.push({ spaId: ability.id, name: ability.name });
+    const spa = getOwnedSPADefinition(ref.abilityId);
+    if (!spa) continue;
+    const noEffect = spaNoEffect(ref.abilityId);
+    out.push({
+      spaId: ref.abilityId,
+      name: noEffect
+        ? `${spa.displayName} (${noEffect.mark})`
+        : spa.displayName,
+    });
   }
   return out;
 }

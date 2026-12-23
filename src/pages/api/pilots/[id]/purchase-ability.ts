@@ -1,25 +1,15 @@
 /**
  * Pilots API - Purchase / Remove Ability
  *
- * POST   /api/pilots/[id]/purchase-ability  — purchase an ability or SPA
+ * POST   /api/pilots/[id]/purchase-ability  — purchase an SPA
  * DELETE /api/pilots/[id]/purchase-ability  — remove an SPA (creation flow only)
  *
- * Phase 5 Wave 2a (add-pilot-spa-editor-integration) extended this route
- * with two things:
- *   1. Optional `spaId` body field — selects the unified SPA path
- *      (PilotService.purchaseSPA) which handles flaws + origin-only
- *      gating + designation persistence. The legacy `abilityId` field
- *      keeps the pre-Phase-5 catalog path working.
- *   2. Optional `designation` body field — passed through to the SPA
- *      service when the picker confirms a Weapon Specialist / Range
- *      Master / etc. selection.
+ * `designation` carries the choice the picker confirmed (Weapon Specialist,
+ * Range Master and so on).
  *
  * Flaws, origin-only SPAs and removal are for a pilot still being created.
  * The repository decides that from the stored records
  * (PilotRepository.isInCreation); the body has no say in it.
- *
- * Backward compatibility: clients posting only `{ abilityId }` keep
- * working exactly as before.
  */
 
 import type { NextApiRequest, NextApiResponse } from 'next';
@@ -27,23 +17,15 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import {
   pilotHeldBySoloWorkspace,
   SOLO_WORKSPACE_REFUSAL,
-} from '@/pages-modules/api/legacySoloWorkspaceGuard';
+} from '@/api-routes/legacySoloWorkspaceGuard';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
-import { getPilotRepository, getPilotService } from '@/services/pilots';
-import {
-  IPilotAbilityDesignation,
-  getAbility,
-  meetsPrerequisites,
-} from '@/types/pilot';
+import { getPilotService } from '@/services/pilots';
+import { IPilotAbilityDesignation } from '@/types/pilot';
 
 interface PurchaseRequestBody {
-  /** Legacy SPECIAL_ABILITIES id — uses the pre-Phase-5 catalog path. */
-  abilityId?: string;
-  /** Phase 5 unified SPA id — uses the SPA editor path with designation
-   *  + flaw + origin-only gating. */
+  /** Unified SPA id. */
   spaId?: string;
-  /** Optional designation payload chosen in the picker (Wave 2a stub
-   *  shape — Wave 2b replaces with a typed discriminated union). */
+  /** Designation chosen in the picker. */
   designation?: IPilotAbilityDesignation;
 }
 
@@ -55,9 +37,7 @@ interface RemoveRequestBody {
 type Response = {
   success: boolean;
   error?: string;
-  abilityId?: string;
   spaId?: string;
-  xpSpent?: number;
   xpRemaining?: number;
 };
 
@@ -98,9 +78,8 @@ export default async function handler(
 }
 
 /**
- * POST handler — supports both the legacy ability path and the new
- * unified SPA path. The branch is selected by which of `spaId` /
- * `abilityId` is present in the body.
+ * POST handler — PilotService.purchaseSPA decides whether the pilot may have
+ * the ability.
  */
 async function handlePurchase(
   req: NextApiRequest,
@@ -108,122 +87,29 @@ async function handlePurchase(
   pilotId: string,
 ): Promise<void> {
   const body = req.body as PurchaseRequestBody;
+  if (!body.spaId) {
+    return res
+      .status(400)
+      .json({ success: false, error: 'Missing spaId in request body' });
+  }
 
   const pilotService = getPilotService();
-  const pilotRepository = getPilotRepository();
+  const result = pilotService.purchaseSPA(pilotId, body.spaId, {
+    designation: body.designation,
+  });
 
-  // -------------------------------------------------------------------------
-  // SPA path (Phase 5 Wave 2a)
-  // -------------------------------------------------------------------------
-  if (body.spaId) {
-    const result = pilotService.purchaseSPA(pilotId, body.spaId, {
-      designation: body.designation,
-    });
-
-    if (!result.success) {
-      return res.status(400).json({
-        success: false,
-        error: result.error || 'Failed to purchase SPA',
-      });
-    }
-
-    const updated = pilotService.getPilot(pilotId);
-    return res.status(200).json({
-      success: true,
-      spaId: body.spaId,
-      xpRemaining: updated?.career?.xp ?? 0,
-    });
-  }
-
-  // -------------------------------------------------------------------------
-  // Legacy ability path — preserved for the pre-Phase-5 catalog UI.
-  // -------------------------------------------------------------------------
-  if (!body.abilityId) {
-    return res
-      .status(400)
-      .json({ success: false, error: 'Missing abilityId or spaId in body' });
-  }
-
-  // Get pilot
-  const pilot = pilotService.getPilot(pilotId);
-  if (!pilot) {
-    return res
-      .status(404)
-      .json({ success: false, error: `Pilot ${pilotId} not found` });
-  }
-
-  // Get ability
-  const ability = getAbility(body.abilityId);
-  if (!ability) {
-    return res
-      .status(400)
-      .json({ success: false, error: `Unknown ability: ${body.abilityId}` });
-  }
-
-  // Check if already owned
-  const alreadyOwned = pilot.abilities.some(
-    (a) => a.abilityId === body.abilityId,
-  );
-  if (alreadyOwned) {
+  if (!result.success) {
     return res.status(400).json({
       success: false,
-      error: `Pilot already has ability: ${ability.name}`,
+      error: result.error || 'Failed to purchase SPA',
     });
   }
 
-  // Check prerequisites
-  const ownedAbilityIds = pilot.abilities.map((a) => a.abilityId);
-  const prereqCheck = meetsPrerequisites(
-    body.abilityId,
-    pilot.skills.gunnery,
-    pilot.skills.piloting,
-    ownedAbilityIds,
-  );
-
-  if (!prereqCheck.meets) {
-    return res.status(400).json({
-      success: false,
-      error: `Prerequisites not met: ${prereqCheck.missing.join(', ')}`,
-    });
-  }
-
-  // Check XP
-  const availableXp = pilot.career?.xp ?? 0;
-  if (availableXp < ability.xpCost) {
-    return res.status(400).json({
-      success: false,
-      error: `Insufficient XP. Need ${ability.xpCost}, have ${availableXp}`,
-    });
-  }
-
-  // Spend XP
-  const spendResult = pilotRepository.spendXp(pilotId, ability.xpCost);
-  if (!spendResult.success) {
-    return res.status(400).json({
-      success: false,
-      error: spendResult.error || 'Failed to spend XP',
-    });
-  }
-
-  // Add ability
-  const addResult = pilotRepository.addAbility(pilotId, body.abilityId);
-  if (!addResult.success) {
-    // Refund XP if ability add failed
-    pilotRepository.addXp(pilotId, ability.xpCost);
-    return res.status(400).json({
-      success: false,
-      error: addResult.error || 'Failed to add ability',
-    });
-  }
-
-  // Get updated pilot for response
-  const updatedPilot = pilotService.getPilot(pilotId);
-
+  const updated = pilotService.getPilot(pilotId);
   return res.status(200).json({
     success: true,
-    abilityId: body.abilityId,
-    xpSpent: ability.xpCost,
-    xpRemaining: updatedPilot?.career?.xp ?? 0,
+    spaId: body.spaId,
+    xpRemaining: updated?.career?.xp ?? 0,
   });
 }
 

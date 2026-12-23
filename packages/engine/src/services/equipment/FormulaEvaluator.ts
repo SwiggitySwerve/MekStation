@@ -11,7 +11,7 @@ import {
 } from '@/types/equipment/VariableEquipment';
 import { ceilComponentTons } from '@/utils/physical/weightUtils';
 
-import { ValidationError } from '../common/errors';
+import { ValidationError } from '../core/errors';
 
 /**
  * Context for formula evaluation

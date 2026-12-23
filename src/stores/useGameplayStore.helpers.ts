@@ -1,6 +1,6 @@
 import type { InteractiveSession } from '@/engine/GameEngine';
 
-import { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
+import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import {
   IGameSession,
   IGameplayUIState,

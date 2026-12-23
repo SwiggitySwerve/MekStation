@@ -21,7 +21,7 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
-import { initializeApiDatabase } from '@/pages-modules/api/routeHelpers';
+import { initializeApiDatabase } from '@/api-routes/routeHelpers';
 import { getEncounterRepository } from '@/services/encounter/EncounterRepository';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { ScenarioTemplateType } from '@/types/encounter';

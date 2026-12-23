@@ -19,7 +19,6 @@
 
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
-import { type IBALegAttackSquadDef } from '@/lib/combat/baCombat';
 import { EngineType } from '@/types/construction/EngineType';
 import {
   VehicleLocation,
@@ -36,6 +35,7 @@ import {
 } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { type IBALegAttackSquadDef } from '@/utils/gameplay/battlearmor/baCombat';
 import {
   applyVehicleLegAttackCrit,
   resolveMekLegAttack,

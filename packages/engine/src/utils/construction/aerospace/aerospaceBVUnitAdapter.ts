@@ -1,4 +1,4 @@
-import type { AerospaceState } from '@/stores/aerospaceState';
+import type { AerospaceState } from '@/unit-editor/aerospaceState';
 
 import type {
   IAerospace,

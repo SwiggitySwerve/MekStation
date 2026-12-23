@@ -7,13 +7,13 @@
 
 import { StoreApi } from 'zustand';
 
+import { pickUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
 import {
   BattleArmorStore,
   BattleArmorState,
   createDefaultBattleArmorState,
   CreateBattleArmorOptions,
-} from '@/stores/battleArmorState';
-import { pickUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
+} from '@/unit-editor/battleArmorState';
 import { logger } from '@/utils/logger';
 
 import {

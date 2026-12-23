@@ -135,16 +135,16 @@ describe('Special Weapon Mechanics', () => {
       const equipment: IWeaponEquipmentFlags = { hasArtemisIV: true };
       const target: ITargetStatusFlags = { narcedTarget: true };
 
-      const mods = calculateClusterModifiers('lrm-10', equipment, target, true);
+      const mods = calculateClusterModifiers('lrm-10', equipment, target, 1);
 
       expect(mods.artemisBonus).toBe(2);
       expect(mods.narcBonus).toBe(0);
-      expect(mods.clusterHitterBonus).toBe(1);
+      expect(mods.pilotBonus).toBe(1);
       expect(mods.mrmPenalty).toBe(0);
       expect(mods.total).toBe(3);
     });
 
-    it('should apply source-backed Sandblaster range bonuses and override Cluster Hitter', () => {
+    it('should apply source-backed Sandblaster range bonuses and fill the pilot bonus', () => {
       const shortBonus = getSandblasterClusterModifier({
         hasSandblaster: true,
         weaponId: 'lb-10-x-ac',
@@ -181,14 +181,13 @@ describe('Special Weapon Mechanics', () => {
         shortRange: 6,
         mediumRange: 12,
       });
-      const mods = calculateClusterModifiers('lb-10-x-ac', {}, {}, true, 4);
+      const mods = calculateClusterModifiers('lb-10-x-ac', {}, {}, 4);
 
       expect(shortBonus).toBe(4);
       expect(mediumBonus).toBe(3);
       expect(longBonus).toBe(2);
       expect(mismatchBonus).toBe(0);
-      expect(mods.sandblasterBonus).toBe(4);
-      expect(mods.clusterHitterBonus).toBe(0);
+      expect(mods.pilotBonus).toBe(4);
       expect(mods.total).toBe(4);
     });
 

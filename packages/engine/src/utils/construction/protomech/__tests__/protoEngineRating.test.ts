@@ -1,12 +1,12 @@
 import { ProtoMechUnitHandler } from '@/services/units/handlers/ProtoMechUnitHandler';
-import {
-  computeProtoMechBVFromState,
-  createDefaultProtoMechState,
-} from '@/stores/protoMechState';
 import { createProtoMechStore } from '@/stores/useProtoMechStore';
 import { IBlkDocument } from '@/types/formats/BlkFormat';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
+import {
+  computeProtoMechBVFromState,
+  createDefaultProtoMechState,
+} from '@/unit-editor/protoMechState';
 
 import {
   computeProtoEngineRating,

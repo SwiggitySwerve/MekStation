@@ -7,7 +7,6 @@
  * per-type calculator based on the unit shape.
  */
 
-import type { BattleArmorState } from '@/stores/battleArmorState';
 import type {
   IAerospace,
   IConventionalFighter,
@@ -21,17 +20,18 @@ import type {
 } from '@/types/unit/PersonnelInterfaces';
 import type { IProtoMechUnit } from '@/types/unit/ProtoMechInterfaces';
 import type { IVehicleUnit } from '@/types/unit/VehicleInterfaces';
+import type { BattleArmorState } from '@/unit-editor/battleArmorState';
 
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { isVehicleUnitShape } from '@/types/unit/VehicleInterfaces';
 import {
   computeInfantryStateBV,
   type InfantryState,
-} from '@/stores/infantryState';
+} from '@/unit-editor/infantryState';
 import {
   computeProtoMechBVFromState,
   type ProtoMechState,
-} from '@/stores/protoMechState';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { isVehicleUnitShape } from '@/types/unit/VehicleInterfaces';
+} from '@/unit-editor/protoMechState';
 
 import type { IBABreakdown } from './battlearmor/battleArmorBV';
 import type { IInfantryBVBreakdown } from './infantry/infantryBV';

@@ -16,8 +16,8 @@ import type {
   AssignedDesignUnit,
 } from '@/types/campaign/AssignedDesign';
 
+import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
 import { refMatchesRecordedSource } from '@/lib/campaign/readiness/rosterDesignReference';
-import { fetchAssignedDesign } from '@/services/campaignPersistence/fetchAssignedDesign';
 import { parseRosterUnitSource } from '@/types/campaign/RosterUnitSource';
 
 import type { CanonicalCombatCatalogSnapshot } from './canonicalCatalogAdmission';

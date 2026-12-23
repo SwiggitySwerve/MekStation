@@ -24,10 +24,6 @@ export function roll2d6(diceRoller: D6Roller = defaultD6Roller): number {
   return diceRoller() + diceRoller();
 }
 
-export interface IInitiativeRollOptions {
-  readonly tacticalGeniusRerollSide?: GameSide;
-}
-
 /** Winner awaiting a choice. A roll alone never fixes the order in a live turn. */
 export function pendingInitiativeWinner({
   currentState: state,
@@ -66,7 +62,6 @@ export function rollInitiative(
   session: IGameSession,
   movesFirst?: GameSide,
   diceRoller: D6Roller = defaultD6Roller,
-  options: IInitiativeRollOptions = {},
 ): IGameSession {
   if (session.currentState.phase !== GamePhase.Initiative) {
     throw new Error('Not in initiative phase');
@@ -83,24 +78,10 @@ export function rollInitiative(
   // Per `add-quick-resolve-monte-carlo`: accept an injectable D6 roller
   // so the Monte Carlo wrapper can drive initiative deterministically
   // from a SeededRandom. Default preserves prior behavior (Math.random).
-  const initialPlayerRoll = roll2d6(diceRoller);
-  const initialOpponentRoll = roll2d6(diceRoller);
-  let playerRoll = initialPlayerRoll;
-  let opponentRoll = initialOpponentRoll;
-  const tacticalGeniusRerollSide =
-    options.tacticalGeniusRerollSide &&
-    hasSideTacticalGeniusInitiativeReroll(
-      session.currentState,
-      options.tacticalGeniusRerollSide,
-    )
-      ? options.tacticalGeniusRerollSide
-      : undefined;
-
-  if (tacticalGeniusRerollSide === GameSide.Player) {
-    playerRoll = roll2d6(diceRoller);
-  } else if (tacticalGeniusRerollSide === GameSide.Opponent) {
-    opponentRoll = roll2d6(diceRoller);
-  }
+  const rolls = {
+    [GameSide.Player]: roll2d6(diceRoller),
+    [GameSide.Opponent]: roll2d6(diceRoller),
+  };
   const playerModifier = calculateSideInitiativeModifier(
     session.currentState,
     GameSide.Player,
@@ -109,18 +90,41 @@ export function rollInitiative(
     session.currentState,
     GameSide.Opponent,
   );
+  const lead = () =>
+    rolls[GameSide.Player] +
+    playerModifier -
+    (rolls[GameSide.Opponent] + opponentModifier);
   // Tied sides both roll again, keeping their bonuses, until one is ahead
   // (MegaMek 48fcb2f64a1b TurnOrdered.java:512-547). The event records the
   // deciding roll.
-  for (
-    let tie = 0;
-    tie < MAX_TIE_REROLLS &&
-    playerRoll + playerModifier === opponentRoll + opponentModifier;
-    tie++
-  ) {
-    playerRoll = roll2d6(diceRoller);
-    opponentRoll = roll2d6(diceRoller);
+  const breakTies = () => {
+    for (let tie = 0; tie < MAX_TIE_REROLLS && lead() === 0; tie++) {
+      rolls[GameSide.Player] = roll2d6(diceRoller);
+      rolls[GameSide.Opponent] = roll2d6(diceRoller);
+    }
+  };
+  breakTies();
+
+  // A side that is behind and has Tactical Genius rolls its own dice again,
+  // once a turn, and the new roll stands (Game.java:813,
+  // TurnOrdered.java:498-509). The other side may then answer the same way.
+  const rerolled: GameSide[] = [];
+  const beforeReroll = { ...rolls };
+  for (;;) {
+    const behind = lead() < 0 ? GameSide.Player : GameSide.Opponent;
+    if (
+      lead() === 0 ||
+      rerolled.includes(behind) ||
+      !hasSideTacticalGeniusInitiativeReroll(session.currentState, behind)
+    )
+      break;
+    if (rerolled.length === 0) Object.assign(beforeReroll, rolls);
+    rerolled.push(behind);
+    rolls[behind] = roll2d6(diceRoller);
+    breakTies();
   }
+  const playerRoll = rolls[GameSide.Player];
+  const opponentRoll = rolls[GameSide.Opponent];
   const playerTotal = playerRoll + playerModifier;
   const opponentTotal = opponentRoll + opponentModifier;
 
@@ -140,11 +144,12 @@ export function rollInitiative(
     winner,
     actualMovesFirst,
     { playerModifier, opponentModifier },
-    tacticalGeniusRerollSide
+    rerolled.length > 0
       ? {
-          side: tacticalGeniusRerollSide,
-          originalPlayerRoll: initialPlayerRoll,
-          originalOpponentRoll: initialOpponentRoll,
+          side: rerolled[0],
+          secondSide: rerolled[1],
+          originalPlayerRoll: beforeReroll[GameSide.Player],
+          originalOpponentRoll: beforeReroll[GameSide.Opponent],
         }
       : undefined,
   );

@@ -11,7 +11,7 @@ const SERVER_FILES = [
   'server.js',
   'packages/server/src/lib/server/multiplayerHttpServer.js',
   'packages/server/src/lib/server/socketCredential.js',
-  'packages/play/src/lib/server/reservedPorts.js',
+  'packages/server/src/lib/server/reservedPorts.js',
 ];
 const SENTINEL = 'NEXT_IMPORT_SENTINEL';
 const READY = 'MEKSTATION_LISTENER_READY';

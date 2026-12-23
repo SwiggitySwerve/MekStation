@@ -8,24 +8,24 @@
  * task-1.4 baseline): the pilot creation wizard at /gameplay/pilots/create
  * redirects on success to /gameplay/pilots/{id}?creating=1, where the
  * detail page opens `PilotAbilitiesPanel` in creation flow. Fresh creation
- * grants no spendable XP by itself, so the spec first takes a FLAW through
- * the same picker UI — `atow_combat_paralysis` (`xpCost: -25`,
- * `miscAndInfantrySPAs.ts`) — which GRANTS 25 XP front-door
- * (`PilotAbilitiesPanel` flaw-grant path). That covers the cheapest
- * positive SPA (`foot_cav`, `xpCost: 15`, same catalog file) with XP to
- * spare. No store writes anywhere — every state change flows through the
- * rendered picker (the D6 ban on faking XP via store injection).
+ * grants little spendable XP by itself, so the spec creates a Veteran (50 XP)
+ * and takes a FLAW through the same picker UI — `clan_pilot_training`
+ * (`xpCost: -15`, `unofficialSPAs.ts`) — which GRANTS 15 XP front-door
+ * (`PilotAbilitiesPanel` flaw-grant path), then buys `maneuvering_ace`
+ * (`xpCost: 20`, `pilotingSPAs.ts`). No store writes anywhere — every state
+ * change flows through the rendered picker (the D6 ban on faking XP via store
+ * injection).
  *
  * PACK UPGRADE VERDICT (W6 task 7.2, 2026-08-21): the W4 experience pack
  * (pilot-xp-progression@xp-surface-viewed) does NOT hold spendable XP --
  * every pilot in experience-pilot.campaign.json carries xp: 0, below the
- * cheapest SPA cost (15). Per design D6 path 3, the pack start-state
+ * cheapest SPA cost. Per design D6 path 3, the pack start-state
  * upgrade is rejected and this front-door path stands.
  *
  * Hard invariants:
- *   - the flaw grants exactly 25 XP (pilot store read)
- *   - `owned-spa-foot_cav` renders after the purchase
- *   - the pilot's XP decremented by exactly the ability's cost (15) — the
+ *   - the flaw grants exactly 15 XP (pilot store read)
+ *   - `owned-spa-maneuvering_ace` renders after the purchase
+ *   - the pilot's XP decremented by exactly the ability's cost (20) — the
  *     same math `spaAcquisition.test.ts` proves headlessly
  *   - owned SPAs remain visible with a disabled "Already owned" action
  */
@@ -36,11 +36,11 @@ import { getStoreState } from './helpers/store';
 
 test.setTimeout(120_000);
 
-/** Catalog constants asserted exactly (packages/engine/src/lib/spa/catalog/miscAndInfantrySPAs.ts). */
-const FLAW_ID = 'atow_combat_paralysis';
-const FLAW_GRANT = 25;
-const SPA_ID = 'foot_cav';
-const SPA_COST = 15;
+/** Catalog constants asserted exactly (packages/engine/src/lib/spa/catalog/). */
+const FLAW_ID = 'clan_pilot_training';
+const FLAW_GRANT = 15;
+const SPA_ID = 'maneuvering_ace';
+const SPA_COST = 20;
 
 interface IPilotStoreState {
   readonly pilots: ReadonlyArray<{
@@ -87,6 +87,7 @@ test.describe(
       await expect(
         page.getByRole('heading', { name: 'Select Experience Level' }),
       ).toBeVisible({ timeout: 10_000 });
+      await page.getByRole('button', { name: /Veteran/ }).click();
       await page.getByRole('button', { name: 'Continue' }).click();
       await page.getByRole('button', { name: 'Create Pilot' }).click();
       // The negative lookahead excludes the wizard's own /create route —
@@ -128,7 +129,7 @@ test.describe(
       ).toBe(FLAW_GRANT);
       expect(
         xpAfterFlaw,
-        'the pilot SHALL now afford the cheapest SPA',
+        'the pilot SHALL now afford the SPA',
       ).toBeGreaterThanOrEqual(SPA_COST);
 
       // ------------------------------------------------------------------

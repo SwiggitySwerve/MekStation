@@ -21,11 +21,6 @@ import fs from 'fs';
 import path from 'path';
 import React from 'react';
 
-import {
-  computeInfantryStateCarryingWeight,
-  createDefaultInfantryState,
-  type InfantryState,
-} from '@/stores/infantryState';
 import * as useInfantryStoreModule from '@/stores/useInfantryStore';
 import {
   createInfantryStore,
@@ -33,6 +28,11 @@ import {
 } from '@/stores/useInfantryStore';
 import { UnitContract, type IUnitContract } from '@/types/contracts';
 import { Era } from '@/types/temporal/Era';
+import {
+  computeInfantryStateCarryingWeight,
+  createDefaultInfantryState,
+  type InfantryState,
+} from '@/unit-editor/infantryState';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import { FIELD_GUN_CATALOG } from '@/utils/construction/infantry/fieldGuns';
 import { resolveEffectiveInfantryFacts } from '@/utils/construction/infantry/infantryEffectiveFacts';

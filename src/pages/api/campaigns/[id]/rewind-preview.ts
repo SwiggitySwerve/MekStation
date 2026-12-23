@@ -17,6 +17,11 @@ import type {
   IMembershipSource,
 } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 
+import {
+  initializeApiDatabase,
+  rejectMissingQueryString,
+  sendCaughtApiError,
+} from '@/api-routes/routeHelpers';
 import { expectedScopeForCampaign } from '@/lib/campaign/authority/campaignSessionScope';
 import { SQLitePrivateRecordRepository } from '@/lib/events/privacy/SQLitePrivateRecordRepository';
 import {
@@ -26,11 +31,6 @@ import {
 import { authenticateRequest } from '@/lib/multiplayer/server/auth';
 import { AuthorizedViewerResolver } from '@/lib/multiplayer/server/authorization/AuthorizedViewer';
 import { GmPrivatePreviewRecordWriter } from '@/lib/multiplayer/server/history/GmPrivatePreviewRecordWriter';
-import {
-  initializeApiDatabase,
-  rejectMissingQueryString,
-  sendCaughtApiError,
-} from '@/pages-modules/api/routeHelpers';
 import { isActiveCampaignGm } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 

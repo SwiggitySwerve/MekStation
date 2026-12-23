@@ -19,7 +19,7 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 
-import type { IReplayManifestEntry } from '@/replay-library/types';
+import type { IReplayManifestEntry } from '@/lib/replay-library/types';
 
 import { ScenarioTemplateType } from '@/types/encounter';
 import { GameSide, ReplaySource } from '@/types/gameplay';

@@ -1,17 +1,17 @@
 import { writeFileSync } from 'node:fs';
 
-import type { UnitState } from '@/stores/unitState';
+import type { UnitState } from '@/unit-editor/unitState';
 
 import { extractMechBuildConfigFromUnitState } from '@/lib/campaign/customizer/campaignCustomizerSession';
-import {
-  armorResultToAllocation,
-  createDefaultUnitState,
-} from '@/stores/unitState';
 import { CockpitType } from '@/types/construction/CockpitType';
 import { GyroType } from '@/types/construction/GyroType';
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums';
+import {
+  armorResultToAllocation,
+  createDefaultUnitState,
+} from '@/unit-editor/unitState';
 import { calculateOptimalArmorAllocation } from '@/utils/construction/armorCalculations';
 import { validateConstruction } from '@/utils/construction/constructionRules/validation';
 import { JumpJetType } from '@/utils/construction/movementCalculations';

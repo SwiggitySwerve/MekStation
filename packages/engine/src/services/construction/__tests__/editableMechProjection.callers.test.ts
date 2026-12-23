@@ -26,8 +26,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
 
-import { createDefaultUnitState } from '@/stores/unitState';
 import { TechBase } from '@/types/enums/TechBase';
+import { createDefaultUnitState } from '@/unit-editor/unitState';
 
 import {
   aliasPaths,

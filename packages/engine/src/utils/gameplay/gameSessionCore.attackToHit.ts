@@ -32,6 +32,8 @@ import {
   weaponRangeProfile,
 } from './range';
 import { recordedFiringFacts } from './recordedFiringFacts';
+import { terrainFeaturesAt } from './sessionTerrain';
+import { unitAbilityIds } from './spaModifiers/canonicalize';
 import { isSemiGuidedLRM } from './specialWeaponMechanics';
 import {
   buildWeaponAttackAttackerToHitState,
@@ -40,7 +42,10 @@ import {
 } from './toHit';
 import { modifiersEqual, rangedTargetNumber } from './toHit/aggregation';
 import { calculateVolleyToHit } from './toHit/c3';
-import { filterTargetTerrainModifierForTarget } from './toHit/environmentModifiers';
+import {
+  calculateEnhancedImagingTerrainModifier,
+  filterTargetTerrainModifierForTarget,
+} from './toHit/environmentModifiers';
 import { sessionCombatState } from './unitRosterTypes';
 import { weaponTypeText } from './weaponTypeText';
 
@@ -206,7 +211,7 @@ function buildBaseToHit(
 function addTerrainModifiers(
   modifiers: IToHitModifier[],
   context: IDeclareAttackContext,
-  targetUnit: IAttackParticipants['targetUnit'],
+  { attackerUnit, targetUnit }: IAttackParticipants,
 ): void {
   for (const terrainEffect of context.interveningTerrainEffects) {
     if (terrainEffect.modifier === 0) continue;
@@ -230,6 +235,15 @@ function addTerrainModifiers(
       description: effectiveTargetTerrainModifier.description,
     });
   }
+
+  const imagingModifier = calculateEnhancedImagingTerrainModifier({
+    abilities: unitAbilityIds(attackerUnit),
+    neuralInterfaceActive: attackerUnit.neuralInterfaceActive,
+    targetTerrain: terrainFeaturesAt(context.grid, targetUnit.position),
+    target: targetUnit,
+    interveningEffects: context.interveningTerrainEffects,
+  });
+  if (imagingModifier) modifiers.push(imagingModifier);
 }
 
 function addIndirectFireModifier(
@@ -269,7 +283,7 @@ function buildAttackToHit(
     source: modifier.source,
     description: modifier.description,
   }));
-  addTerrainModifiers(modifiers, context, participants.targetUnit);
+  addTerrainModifiers(modifiers, context, participants);
   addIndirectFireModifier(modifiers, indirectFireResolution);
   return {
     finalToHit: rangedTargetNumber(modifiers),

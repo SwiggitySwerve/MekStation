@@ -15,7 +15,7 @@ import {
   bindInfantry,
   computeDamagePerTrooper,
 } from '@/services/printing/svgRecordSheetRenderer/infantry/bindings';
-import { createDefaultInfantryState } from '@/stores/infantryState';
+import { createDefaultInfantryState } from '@/unit-editor/infantryState';
 import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapping';
 
 import pinned from './fixtures/infantryDamagePerTrooper.pinned.json';

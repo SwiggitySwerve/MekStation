@@ -21,9 +21,9 @@ import {
 import { RecordSheetService } from '@/services/printing/RecordSheetService';
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
-import { type UnitState } from '@/stores/unitState';
 import { EquipmentCategory, WeaponCategory } from '@/types/equipment';
 import { Era } from '@/types/temporal/Era';
+import { type UnitState } from '@/unit-editor/unitState';
 import { getEquipmentEntry } from '@/utils/construction/equipmentBVResolver';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 

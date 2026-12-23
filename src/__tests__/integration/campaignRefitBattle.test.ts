@@ -8,13 +8,13 @@ import type { IAppliedCombatOutcome } from '@/types/combat/CombatOutcome';
 import type { IForce } from '@/types/force';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
+import { buildPreparedBattleData } from '@/lib/battle-session/preBattleSessionBuilder';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { serializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import { refitProcessor } from '@/lib/campaign/processors/refitProcessor';
 import { DEFAULT_UNIT_CONFIGURATION } from '@/lib/campaign/refit/unitConfiguration';
 import { partsNeeded } from '@/lib/campaign/repair/partsNeeded';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
-import { buildPreparedBattleData } from '@/lib/gameplay/preBattleSessionBuilder';
 import { saveCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { readAssignedDesign } from '@/services/campaignPersistence/readAssignedDesign';
 import {

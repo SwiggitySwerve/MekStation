@@ -7,7 +7,7 @@ import {
   T3_MCP_PORT,
   assertPortNotReserved,
   avoidReservedPort,
-} from '../../packages/play/src/lib/server/reservedPorts.js';
+} from '../../packages/server/src/lib/server/reservedPorts.js';
 import { resolveDevPort } from '../next/dev-port.cjs';
 
 const root = path.resolve(__dirname, '../..');

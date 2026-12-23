@@ -12,6 +12,7 @@ import {
   checkTACTrigger,
   processTAC,
 } from '@/utils/gameplay/criticalHitResolution';
+import { humanTroCriticalModifier } from '@/utils/gameplay/criticalHitResolution/humanTro';
 import {
   armorNegatedHit,
   hardenedCriticalModifier,
@@ -30,6 +31,7 @@ import {
   applyDamageResultToState,
   buildDamageState,
 } from '../SimulationRunnerState';
+import { emitNeuralFeedbackPilotEvent } from './neuralFeedbackEvents';
 import { appendAttackResolvedEvent } from './utils';
 import { applyCritAmmoExplosions } from './weaponAttackAmmoExplosions';
 import { emitCritEvents, toFiringArc } from './weaponAttackHelpers';
@@ -39,7 +41,6 @@ import {
   consumeWeaponAmmo,
   emitDamageChainEvents,
   emitHeadHitPilotEvent,
-  emitNeuralFeedbackPilotEvent,
   emitUnitDestroyedEvent,
 } from './weaponAttackHitResolution.helpers';
 import {
@@ -229,6 +230,7 @@ export function resolveWeaponHit(options: {
     targetBefore.componentDamage ?? buildDefaultComponentDamageState();
   const criticalHitModifier =
     lowProfileCriticalHitModifier +
+    humanTroCriticalModifier(currentState.units[unitId], targetBefore) +
     getPrototypeCriticalHitModifier(
       targetBefore.unitQuirks,
       targetBefore.unitType,
@@ -465,6 +467,7 @@ export function resolveWeaponHit(options: {
     attackerId: unitId,
     targetId,
     damageResult: damageResultForCriticals,
+    target: currentState.units[targetId],
   });
 
   // Emit `UnitDestroyed` once if the shot killed the target, sourcing

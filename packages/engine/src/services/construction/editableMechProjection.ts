@@ -1,6 +1,5 @@
 import type { ISourceOnlyCriticalSlot } from '@/services/units/unitLoaderService/criticalSlotRecognitionTypes';
 import type { IRawSerializedUnit } from '@/services/units/unitLoaderService/types';
-import type { UnitState } from '@/stores/unitState';
 import type { IArmorAllocation } from '@/types/construction/ArmorAllocation';
 import type {
   IComponentTechBases,
@@ -11,6 +10,7 @@ import type {
   IMountedEquipmentInstance,
 } from '@/types/equipment/MountedEquipment';
 import type { Era } from '@/types/temporal/Era';
+import type { UnitState } from '@/unit-editor/unitState';
 import type { UnitData } from '@/utils/construction/validate-bv-types';
 
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';

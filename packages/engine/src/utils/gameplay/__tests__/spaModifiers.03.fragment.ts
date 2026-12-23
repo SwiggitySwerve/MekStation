@@ -30,7 +30,6 @@ import {
   getEffectiveWounds,
   getIronManModifier,
   getHotDogHeatTargetNumberModifier,
-  getCoolUnderFireHeatReduction,
   getSomeLikeItHotHeatPenaltyReduction,
   createEdgeState,
   canUseEdge,
@@ -40,6 +39,7 @@ import {
   IEdgeState,
   EdgeTriggerType,
   EDGE_TRIGGERS,
+  BATTLE_EDGE_TRIGGERS,
   OUT_OF_SCOPE_AEROSPACE_EDGE_TRIGGERS,
   REPRESENTED_BATTLEMECH_EDGE_TRIGGERS,
   SPA_CATALOG,
@@ -87,17 +87,22 @@ describe('spaModifiers', () => {
         'edge_when_explosion',
         'edge_when_masc_fails',
       ]);
+      // The knock-out roll exists for every unit; the other aircraft rolls
+      // do not.
+      expect(BATTLE_EDGE_TRIGGERS).toEqual([
+        ...REPRESENTED_BATTLEMECH_EDGE_TRIGGERS,
+        'edge_when_aero_ko',
+      ]);
       expect(OUT_OF_SCOPE_AEROSPACE_EDGE_TRIGGERS).toEqual([
         'edge_when_aero_alt_loss',
         'edge_when_aero_explosion',
-        'edge_when_aero_ko',
         'edge_when_aero_lucky_crit',
         'edge_when_aero_nuke_crit',
         'edge_when_aero_unit_cargo_lost',
       ]);
 
       const partitionedTriggers = [
-        ...REPRESENTED_BATTLEMECH_EDGE_TRIGGERS,
+        ...BATTLE_EDGE_TRIGGERS,
         ...OUT_OF_SCOPE_AEROSPACE_EDGE_TRIGGERS,
       ].sort();
 
@@ -114,8 +119,9 @@ describe('spaModifiers', () => {
       expect(state.usageHistory).toHaveLength(0);
     });
 
-    it('derives generic Edge point count from explicit points or the generic edge ability only', () => {
-      expect(deriveEdgePointCountFromPilotAbilities(['edge'])).toBe(1);
+    it('derives the Edge point count from explicit points, else the triggers owned', () => {
+      // The removed plain `edge` ability owns no trigger to spend a point on.
+      expect(deriveEdgePointCountFromPilotAbilities(['edge'])).toBeUndefined();
       expect(
         deriveEdgePointCountFromPilotAbilities(
           ['edge_when_headhit', 'edge_when_tac'],
@@ -123,7 +129,13 @@ describe('spaModifiers', () => {
         ),
       ).toBe(3);
       expect(
-        deriveEdgePointCountFromPilotAbilities(['edge_when_headhit']),
+        deriveEdgePointCountFromPilotAbilities([
+          'edge_when_headhit',
+          'edge_when_tac',
+        ]),
+      ).toBe(2);
+      expect(
+        deriveEdgePointCountFromPilotAbilities(['edge_when_aero_alt_loss']),
       ).toBeUndefined();
     });
 
@@ -301,7 +313,6 @@ describe('spaModifiers', () => {
         'pain-resistance',
         'iron-man',
         'hot-dog',
-        'edge',
       ];
       for (const id of requiredSPAs) {
         expect(SPA_CATALOG[id]).toBeDefined();

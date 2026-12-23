@@ -21,7 +21,7 @@ import {
 } from '@testing-library/react';
 import React from 'react';
 
-import type { VehicleState } from '@/stores/vehicleState';
+import type { VehicleState } from '@/unit-editor/vehicleState';
 
 import { CustomizerConfirmationProvider } from '@/components/customizer/dialogs/CustomizerConfirmationProvider';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
@@ -141,8 +141,8 @@ describe('VehicleArmorDiagram app confirmation with the real store', () => {
     typeof import('@/stores/useVehicleStore')
   >('@/stores/useVehicleStore');
   const { createDefaultVehicleState, createEmptyVehicleArmorAllocation } =
-    jest.requireActual<typeof import('@/stores/vehicleState')>(
-      '@/stores/vehicleState',
+    jest.requireActual<typeof import('@/unit-editor/vehicleState')>(
+      '@/unit-editor/vehicleState',
     );
   const originalShow = Object.getOwnPropertyDescriptor(
     HTMLDialogElement.prototype,

@@ -1,21 +1,21 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { UnitState } from '@/stores/unitState';
+import type { UnitState } from '@/unit-editor/unitState';
 
 import { mapCockpitType as convertCockpit } from '@/services/conversion/ValueMappings';
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
+import { getCockpitDefinition } from '@/types/construction/CockpitType';
+import { Era } from '@/types/temporal/Era';
 import {
   createLibrarySaveReceipt,
   getUnitDraftFingerprint,
   getUnitLibraryFingerprint,
-} from '@/stores/unit/unitEditSnapshot';
-import { stringifyUnitSaveFingerprint } from '@/stores/unitSaveFingerprints';
-import { LIBRARY_WRITER_VERSION } from '@/stores/unitSaveState';
-import { getEditorSaveState } from '@/stores/unitSaveStateAdapters';
-import { getCockpitDefinition } from '@/types/construction/CockpitType';
-import { Era } from '@/types/temporal/Era';
+} from '@/unit-editor/unitEditSnapshot';
+import { stringifyUnitSaveFingerprint } from '@/unit-editor/unitSaveFingerprints';
+import { LIBRARY_WRITER_VERSION } from '@/unit-editor/unitSaveState';
+import { getEditorSaveState } from '@/unit-editor/unitSaveStateAdapters';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
 
 import lumberjack from '../../../../../../../public/data/units/battlemechs/1-age-of-war/standard/Lumberjack LM1-A.json';

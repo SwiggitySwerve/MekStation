@@ -17,8 +17,9 @@ import { VTOLLocation } from '@/types/construction/UnitLocation';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
-import { type D6Roller, roll2d6 } from './diceTypes';
+import { type D6Roller } from './diceTypes';
 import { computeEffectiveMP, steeringPenalty } from './motiveDamage';
+import { hasPilotingAptitude, rollSkillDice } from './naturalAptitude';
 import { terrainFeaturesAt } from './sessionTerrain';
 import { lowestAltitude } from './vehicleAltitude';
 
@@ -234,6 +235,10 @@ function destroyed(
     : { unit, vehicle: { ...vehicle, destroyed: true, destructionCause } };
 }
 
+function drivingRoll(flight: IFlight, { unit }: IStruckVehicle): number {
+  return rollSkillDice(flight.d6, hasPilotingAptitude(unit.abilities)).total;
+}
+
 /** Set down at once: a driving roll, 4 harder for a VTOL, or a crash. */
 function forceLanding(flight: IFlight, struck: IStruckVehicle): IStruckVehicle {
   const { unit, vehicle } = struck;
@@ -245,7 +250,7 @@ function forceLanding(flight: IFlight, struck: IStruckVehicle): IStruckVehicle {
   if (!canRollToLand(features, isWiGE)) return crash(flight, struck, {}, true);
 
   const targetNumber = drivingTarget(struck) + (isWiGE ? 0 : 4);
-  const roll = roll2d6(flight.d6).total;
+  const roll = drivingRoll(flight, struck);
   if (roll < targetNumber) {
     return crash(flight, struck, { targetNumber, roll }, true);
   }
@@ -269,7 +274,7 @@ function forceLanding(flight: IFlight, struck: IStruckVehicle): IStruckVehicle {
 function steadyFlight(flight: IFlight, struck: IStruckVehicle): IStruckVehicle {
   const altitude = struck.vehicle.altitude ?? 0;
   const targetNumber = drivingTarget(struck);
-  const roll = roll2d6(flight.d6).total;
+  const roll = drivingRoll(flight, struck);
   if (roll >= targetNumber) return struck;
   const canSinkFrom = (height: number) =>
     height >

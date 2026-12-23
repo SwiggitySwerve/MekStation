@@ -14,13 +14,13 @@
 import { renderHook } from '@testing-library/react';
 
 import { useUnitCalculations } from '@/hooks/useUnitCalculations';
-import { IComponentSelections } from '@/stores/useMultiUnitStore.types';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { CockpitType } from '@/types/construction/CockpitType';
 import { EngineType } from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
+import { IComponentSelections } from '@/unit-editor/multiUnitTabs';
 
 import {
   createISComponentSelections,

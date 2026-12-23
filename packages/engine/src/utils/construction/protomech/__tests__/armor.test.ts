@@ -1,12 +1,12 @@
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { ProtoMechUnitHandler } from '@/services/units/handlers/ProtoMechUnitHandler';
-import {
-  createDefaultProtoMechState,
-  computeProtoMechBVFromState,
-} from '@/stores/protoMechState';
 import { createProtoMechStore } from '@/stores/useProtoMechStore';
 import { ProtoMechLocation as L } from '@/types/construction/UnitLocation';
 import { ProtoChassis as C } from '@/types/unit/ProtoMechInterfaces';
+import {
+  createDefaultProtoMechState,
+  computeProtoMechBVFromState,
+} from '@/unit-editor/protoMechState';
 
 import {
   computeProtoArmorLimits,

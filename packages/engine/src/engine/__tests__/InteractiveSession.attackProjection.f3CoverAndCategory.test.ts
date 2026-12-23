@@ -29,7 +29,7 @@ import type {
   IWeaponStatus,
 } from '@/types/gameplay';
 
-import { unitStateToToken } from '@/lib/gameplay/unitStateToToken';
+import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import { setInteractiveSessionLogic } from '@/stores/useGameplayStore.session';
 import { WeaponCategory } from '@/types/equipment/weapons/interfaces';
 import {

@@ -1,3 +1,5 @@
+import type { IHitLocationEdgeSpend } from '@/types/gameplay/GameSessionAttackEvents';
+
 import {
   CombatLocation,
   GameEventType,
@@ -26,6 +28,7 @@ import {
   applyDamageResultToState,
   buildDamageState,
 } from '../SimulationRunnerState';
+import { emitNeuralFeedbackPilotEvent } from './neuralFeedbackEvents';
 import { emitPhysicalCriticalEvents } from './physicalAttackCriticalEvents';
 import { appendUnitDestroyedEvent, createGameEvent } from './utils';
 import { applyCritAmmoExplosions } from './weaponAttackAmmoExplosions';
@@ -42,6 +45,8 @@ export interface IApplyPhysicalDamageOptions {
   optionalRules?: readonly string[];
   sourceUnitId?: string;
   manifestsByUnit?: Map<string, CriticalSlotManifest>;
+  /** An Edge reroll that moved the damage to `hitLocation`. */
+  edge?: IHitLocationEdgeSpend;
 }
 
 type PhysicalDamageResult = ReturnType<typeof resolveDamage>;
@@ -134,8 +139,12 @@ function emitPhysicalDamageAppliedEvents(options: {
   unitId: string;
   sourceUnitId?: string;
   damageResult: PhysicalDamageResult;
+  edge?: IHitLocationEdgeSpend;
 }): void {
-  for (const locationDamage of options.damageResult.result.locationDamages) {
+  for (const [
+    index,
+    locationDamage,
+  ] of options.damageResult.result.locationDamages.entries()) {
     options.events.push(
       createGameEvent(
         options.gameId,
@@ -154,6 +163,7 @@ function emitPhysicalDamageAppliedEvents(options: {
           ...(options.sourceUnitId !== undefined
             ? { sourceUnitId: options.sourceUnitId }
             : {}),
+          ...(index === 0 ? options.edge : {}),
         },
         options.sourceUnitId ?? options.unitId,
       ),
@@ -301,6 +311,16 @@ export function applyPhysicalDamage(
     ...options,
     state: nextState,
     criticalEvents: damageResult.criticalEvents,
+  });
+  emitNeuralFeedbackPilotEvent({
+    events: options.events,
+    gameId: options.gameId,
+    turn: nextState.turn,
+    attackerId: options.sourceUnitId ?? options.unitId,
+    targetId: options.unitId,
+    damageResult,
+    target: nextState.units[options.unitId],
+    phase: GamePhase.PhysicalAttack,
   });
   emitPhysicalUnitDestroyedEvent({
     ...options,

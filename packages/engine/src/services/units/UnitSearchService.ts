@@ -14,7 +14,7 @@ import {
   type UnitFamily,
 } from '@/types/unit/UnitIndex';
 
-import { IUnitIndexEntry, ISearchOptions } from '../common/types';
+import { IUnitIndexEntry, ISearchOptions } from '../core/types';
 import { getCanonicalUnitService } from './CanonicalUnitService';
 import { customUnitApiService } from './CustomUnitApiService';
 import { getFamilyForUnitType } from './unitLoaderService/definitionTypes';

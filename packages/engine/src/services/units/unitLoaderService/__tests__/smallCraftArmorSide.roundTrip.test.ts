@@ -11,12 +11,12 @@ import {
   buildDuplicateAerospaceState,
   mergeAerospaceDraftState,
 } from '@/stores/aerospaceStoreRegistry';
-import { pickPersistedAerospaceState } from '@/stores/unitDraftPersistence';
 import { createAerospaceStore } from '@/stores/useAerospaceStore';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { UnitContract } from '@/types/contracts';
 import { TechBase } from '@/types/enums/TechBase';
 import { getEraForYear } from '@/types/temporal/Era';
+import { pickPersistedAerospaceState } from '@/unit-editor/unitDraftPersistence';
 import { smallCraftArmor } from '@/utils/construction/aerospace/armor';
 import { computeAerospaceEditorMass } from '@/utils/construction/aerospace/editorMass';
 import { serializeCustomAerospaceState } from '@/utils/serialization/CustomUnitSerializer';

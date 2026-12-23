@@ -27,10 +27,10 @@ import { GameSide } from '../../packages/engine/src/types/gameplay';
 import { generateRandomForce } from '../../packages/play/src/services/encounter/randomForceGenerator';
 import { generateRandomPilots } from '../../packages/play/src/services/encounter/randomPilotGenerator';
 import { SwarmConfig } from '../../packages/play/src/services/encounter/swarmConfigSchema';
-import { appendManifestEntry } from '../../packages/server/src/replay-library';
+import { appendManifestEntry } from '../../packages/server/src/lib/replay-library';
+import { writeSwarmEventLog } from '../../packages/server/src/lib/simulation-files/eventLogPersistence';
 import { prewarmCatalogBV } from '../../packages/server/src/services/encounter/bvCatalogPrewarmer';
 import { getNodeCanonicalUnitService } from '../../packages/server/src/services/units/NodeCanonicalUnitService';
-import { writeSwarmEventLog } from '../../packages/server/src/simulation/runner/eventLogPersistence';
 import { pilotSkillBandToTemplate } from './run-simulation-cli';
 
 interface ISwarmOutputFile {

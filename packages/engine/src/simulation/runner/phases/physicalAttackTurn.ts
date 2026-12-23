@@ -11,6 +11,7 @@ import {
   calculatePhysicalToHit,
   resolvePhysicalAttack,
 } from '@/utils/gameplay/physicalAttacks';
+import { withHeadHitEdge } from '@/utils/gameplay/physicalAttacks/resolution';
 
 import type { IAIPlayer } from '../../ai/IAIPlayer';
 
@@ -89,8 +90,11 @@ export function runPhysicalAttackForUnit(options: {
     selection,
     optionalRules: options.optionalRules,
   });
-  const result = resolvePhysicalAttack(
-    builtAttack.attackInput,
+  const result = withHeadHitEdge(
+    resolvePhysicalAttack(builtAttack.attackInput, options.d6Roller),
+    unit,
+    selection.target,
+    options.currentState.turn,
     options.d6Roller,
   );
 

@@ -8,7 +8,7 @@ import * as fs from 'fs';
 import {
   SnapshotManager,
   ISnapshot,
-} from '@/simulation/snapshot/SnapshotManager';
+} from '@/lib/simulation-files/SnapshotManager';
 import {
   GamePhase,
   GameEventType,

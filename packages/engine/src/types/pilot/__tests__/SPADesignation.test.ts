@@ -27,6 +27,7 @@ describe('SPA_DESIGNATION_KINDS', () => {
       'target',
       'terrain',
       'skill',
+      'unit_type',
     ]);
   });
 });

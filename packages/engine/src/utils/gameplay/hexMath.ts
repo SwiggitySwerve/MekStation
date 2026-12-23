@@ -347,7 +347,7 @@ export function facingToAngle(facing: Facing): number {
  * `String.prototype.padStart(2, '0')`.
  *
  * This is the inverse of the offset-axial conversion in
- * `packages/engine/src/lib/parsers/megaMekBoard.ts:30` (`convertOffsetToAxial`):
+ * `packages/engine/src/services/conversion/megaMekBoard.ts:30` (`convertOffsetToAxial`):
  *
  *   forward: `q = col - 1`, `r = row - 1 - Math.floor((col - 1) / 2)`
  *   inverse: `col = q + 1`, `row = r + 1 + Math.floor(q / 2)`

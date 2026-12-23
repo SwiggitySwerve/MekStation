@@ -5,7 +5,7 @@
  * B-5: `targetPartialCover` was passed positionally into the
  * `applyLocalCalledShotAbilityReduction` slot of
  * `buildWeaponAttackAttackerToHitState`, so called shots WITHOUT partial
- * cover silently lost the local Marksman/Sharpshooter reduction. Partial
+ * cover silently lost the local Sharpshooter reduction. Partial
  * cover must only ever surface as the target-state Partial Cover modifier.
  *
  * B-6: minimum range must follow MegaMek Compute.java#L1714-L1716 —
@@ -118,7 +118,7 @@ function declaredPayloadSince(
 }
 
 describe('declareAttack called-shot reduction vs partial cover (audit B-5)', () => {
-  function setupMarksmanCalledShotSession(): IGameSession {
+  function setupSharpshooterCalledShotSession(): IGameSession {
     const session = setupWeaponAttackSession();
     return {
       ...session,
@@ -128,15 +128,15 @@ describe('declareAttack called-shot reduction vs partial cover (audit B-5)', () 
           ...session.currentState.units,
           attacker: {
             ...session.currentState.units.attacker,
-            abilities: ['marksman'],
+            abilities: ['sharpshooter'],
           },
         },
       },
     };
   }
 
-  it('applies the local Marksman called-shot reduction when the target has NO partial cover', () => {
-    const session = setupMarksmanCalledShotSession();
+  it('applies the local Sharpshooter called-shot reduction when the target has NO partial cover', () => {
+    const session = setupSharpshooterCalledShotSession();
     const initialEventCount = session.events.length;
 
     const result = declareAttack(
@@ -154,7 +154,7 @@ describe('declareAttack called-shot reduction vs partial cover (audit B-5)', () 
         expect.objectContaining({
           name: 'Called Shot',
           value: 2,
-          description: 'Called shot (Marksman): +2',
+          description: 'Called shot (Sharpshooter): +2',
         }),
       ]),
     );
@@ -166,7 +166,7 @@ describe('declareAttack called-shot reduction vs partial cover (audit B-5)', () 
   });
 
   it('keeps the called-shot reduction identical when the target HAS partial cover, surfacing cover only as the Partial Cover modifier', () => {
-    const session = setupMarksmanCalledShotSession();
+    const session = setupSharpshooterCalledShotSession();
     const initialEventCount = session.events.length;
 
     const result = declareAttack(
@@ -187,7 +187,7 @@ describe('declareAttack called-shot reduction vs partial cover (audit B-5)', () 
         expect.objectContaining({
           name: 'Called Shot',
           value: 2,
-          description: 'Called shot (Marksman): +2',
+          description: 'Called shot (Sharpshooter): +2',
         }),
         expect.objectContaining({
           name: 'Partial Cover',

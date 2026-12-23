@@ -32,6 +32,11 @@ import type { GmCombatRewindCommitResult } from '@/lib/multiplayer/server/histor
 import type { IMatchJournalEnvelope } from '@/lib/multiplayer/server/MatchStreamJournalMirror';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
+import {
+  buildGmCombatRewindCommitDeps,
+  readEffectiveRevision,
+  REWIND_COMMIT_REASON,
+} from '@/api-routes/rewindCommitDeps';
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
@@ -48,11 +53,6 @@ import { recoverServerInteractiveSession } from '@/lib/multiplayer/server/matchU
 import { SeededDiceRoller } from '@/lib/multiplayer/server/RollCapture';
 import { ServerMatchHost } from '@/lib/multiplayer/server/ServerMatchHost';
 import { tryFoldActivatedRewindBranch } from '@/lib/multiplayer/server/ServerMatchHostRewindRebuild';
-import {
-  buildGmCombatRewindCommitDeps,
-  readEffectiveRevision,
-  REWIND_COMMIT_REASON,
-} from '@/pages-modules/api/rewindCommitDeps';
 import {
   getSQLiteService,
   resetSQLiteService,

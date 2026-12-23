@@ -605,56 +605,6 @@ describe('usePilotStore', () => {
   });
 
   // ===========================================================================
-  // purchaseAbility
-  // ===========================================================================
-
-  describe('purchaseAbility', () => {
-    it('should call purchase-ability endpoint', async () => {
-      mockFetchResponse({ success: true });
-      mockFetchResponse({ pilots: mockPilots, count: mockPilots.length });
-
-      const { result } = renderHook(() => usePilotStore());
-
-      let success = false;
-      await act(async () => {
-        success = await result.current.purchaseAbility(
-          'pilot-1',
-          'ability-1',
-          100,
-        );
-      });
-
-      expect(success).toBe(true);
-      expect(mockFetch).toHaveBeenCalledWith(
-        '/api/pilots/pilot-1/purchase-ability',
-        expect.objectContaining({
-          method: 'POST',
-          // oxlint-disable-next-line @typescript-eslint/no-unsafe-assignment
-          body: expect.stringContaining('ability-1'),
-        }),
-      );
-    });
-
-    it('should handle purchase failure', async () => {
-      mockFetchResponse({ success: false, error: 'Prerequisite not met' });
-
-      const { result } = renderHook(() => usePilotStore());
-
-      let success = false;
-      await act(async () => {
-        success = await result.current.purchaseAbility(
-          'pilot-1',
-          'advanced-ability',
-          200,
-        );
-      });
-
-      expect(success).toBe(false);
-      expect(result.current.error).toBe('Prerequisite not met');
-    });
-  });
-
-  // ===========================================================================
   // applyWound / healWounds
   // ===========================================================================
 
@@ -962,12 +912,6 @@ describe('pilot mutation refresh outcomes', () => {
     {
       name: 'healWounds',
       run: (s) => s.healWounds('pilot-1'),
-      success: true,
-      failure: false,
-    },
-    {
-      name: 'purchaseAbility',
-      run: (s) => s.purchaseAbility('pilot-1', 'ability-1', 100),
       success: true,
       failure: false,
     },

@@ -1,4 +1,4 @@
-import { resolvePinnedLegacySizedEquipment } from '@/utils/equipmentSize';
+import { resolvePinnedLegacySizedEquipment } from '@/utils/equipment/equipmentSize';
 
 /** Native lookup names and converter spellings with exact BV catalog identities. */
 export const SOURCE_LOOKUP_ALIASES: Readonly<Record<string, string>> = {

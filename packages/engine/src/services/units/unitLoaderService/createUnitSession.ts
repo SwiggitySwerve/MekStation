@@ -1,5 +1,5 @@
-import type { UnitState } from '@/stores/unitState';
 import type { IUnitDefinitionReference } from '@/types/unit/UnitDefinition';
+import type { UnitState } from '@/unit-editor/unitState';
 
 import type { NormalizedUnitConfiguration } from './normalizeUnitConfiguration';
 

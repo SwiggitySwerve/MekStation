@@ -35,7 +35,6 @@ import {
   applyWoundLogic,
   healWoundsLogic,
   improveSkillLogic,
-  purchaseAbilityLogic,
   purchaseSPALogic,
   removeSPALogic,
 } from './usePilotStore.skills';
@@ -92,8 +91,6 @@ export const usePilotStore = create<PilotStore>((set, get) => ({
     improveSkillLogic('piloting', pilotId, terms, set, get),
   applyWound: (pilotId) => applyWoundLogic(pilotId, set, get),
   healWounds: (pilotId) => healWoundsLogic(pilotId, set, get),
-  purchaseAbility: (pilotId, abilityId, xpCost) =>
-    purchaseAbilityLogic(pilotId, abilityId, xpCost, set, get),
   purchaseSPA: (pilotId, spaId, options) =>
     purchaseSPALogic(pilotId, spaId, options, set, get),
   removeSPA: (pilotId, spaId) => removeSPALogic(pilotId, spaId, set, get),

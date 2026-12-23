@@ -2,14 +2,17 @@ import { createContext, useContext } from 'react';
 import { create, StoreApi, useStore } from 'zustand';
 import { persist } from 'zustand/middleware';
 
+import { createUnitStorePersistOptions } from '@/stores/unitStorePersistOptions';
+import { IEquipmentItem } from '@/types/equipment';
+import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import {
   addGeneratedMountedEquipment,
   clearMountedEquipment,
   linkMountedAmmo,
   removeMountedEquipment,
   updateMountedEquipment,
-} from '@/stores/equipmentStoreActions';
-import { BV_AFFECTING_KEYS } from '@/stores/protoMechBvKeys';
+} from '@/unit-editor/equipmentStoreActions';
+import { BV_AFFECTING_KEYS } from '@/unit-editor/protoMechBvKeys';
 import {
   ProtoMechState,
   ProtoMechStore,
@@ -18,18 +21,15 @@ import {
   createDefaultProtoMechState,
   createProtoMechMountedEquipment,
   createEmptyProtoMechArmorAllocation,
-} from '@/stores/protoMechState';
+} from '@/unit-editor/protoMechState';
 import {
   pickPersistedProtoMechState,
   withUnitLibraryReceipt,
-} from '@/stores/unitDraftPersistence';
+} from '@/unit-editor/unitDraftPersistence';
 import {
   createUnitIdentityActions,
   modificationPatch,
-} from '@/stores/unitStoreIdentityActions';
-import { createUnitStorePersistOptions } from '@/stores/unitStorePersistOptions';
-import { IEquipmentItem } from '@/types/equipment';
-import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
+} from '@/unit-editor/unitStoreIdentityActions';
 import {
   allocateProtoArmor,
   setProtoArmorEquipment,
@@ -48,7 +48,7 @@ import {
   protoTonnageChangeError,
 } from '@/utils/construction/protomech';
 
-export type { ProtoMechStore } from '@/stores/protoMechState';
+export type { ProtoMechStore } from '@/unit-editor/protoMechState';
 
 /**
  * Create an isolated Zustand store for a single ProtoMech unit.

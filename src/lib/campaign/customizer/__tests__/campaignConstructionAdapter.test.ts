@@ -1,6 +1,6 @@
 import { DEFAULT_UNIT_CONFIGURATION } from '@/lib/campaign/refit/unitConfiguration';
-import { createDefaultUnitState } from '@/stores/unitState';
 import { TechBase } from '@/types/enums';
+import { createDefaultUnitState } from '@/unit-editor/unitState';
 import { projectMechBuildConfig } from '@/utils/validation/mechValidationProjection';
 
 import { extractMechBuildConfigFromUnitState } from '../campaignCustomizerSession';

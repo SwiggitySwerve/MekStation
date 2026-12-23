@@ -44,17 +44,6 @@ import { renderVehicleSVG } from '@/services/printing/svgRecordSheetRenderer/veh
 import { parseUnit } from '@/services/units/unitLoaderService/unitContractAdapter';
 import { unitLoaderService } from '@/services/units/unitLoaderService/unitLoader';
 import { mapToVehicleState } from '@/services/units/unitLoaderService/vehicleMapping';
-import { createDefaultAerospaceState } from '@/stores/aerospaceState';
-import { createDefaultBattleArmorState } from '@/stores/battleArmorState';
-import {
-  createDefaultInfantryState,
-  computeInfantryStateBV,
-} from '@/stores/infantryState';
-import { calculateInfantryTransportWeight } from '@/stores/infantryState';
-import {
-  createDefaultProtoMechState,
-  computeProtoMechBVFromState,
-} from '@/stores/protoMechState';
 import {
   BattleArmorStoreContext,
   createBattleArmorStore,
@@ -71,7 +60,6 @@ import {
   createVehicleStore,
   VehicleStoreContext,
 } from '@/stores/useVehicleStore';
-import { createDefaultVehicleState } from '@/stores/vehicleState';
 import {
   EngineType,
   VehicleOnlyEngineType,
@@ -92,6 +80,18 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { BAArmorType } from '@/types/unit/BattleArmorInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
+import { createDefaultAerospaceState } from '@/unit-editor/aerospaceState';
+import { createDefaultBattleArmorState } from '@/unit-editor/battleArmorState';
+import {
+  createDefaultInfantryState,
+  computeInfantryStateBV,
+} from '@/unit-editor/infantryState';
+import { calculateInfantryTransportWeight } from '@/unit-editor/infantryState';
+import {
+  createDefaultProtoMechState,
+  computeProtoMechBVFromState,
+} from '@/unit-editor/protoMechState';
+import { createDefaultVehicleState } from '@/unit-editor/vehicleState';
 import { calculateBattleArmorBVFromState } from '@/utils/construction/battlearmor/battleArmorBVAdapter';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 import { getEquipmentEntry } from '@/utils/construction/equipmentBVResolver';

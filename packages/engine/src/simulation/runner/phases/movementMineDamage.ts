@@ -119,6 +119,7 @@ export function applyVibrabombDamageToBattleMech(options: {
       unitId,
       damageResult,
       previouslyDestroyed: damageState.destroyedLocations,
+      target: currentState.units[unitId],
     });
 
     currentState = queueMineLegDamagePSR({
@@ -225,6 +226,7 @@ export function applyMineDamageToBattleMech(options: {
       unitId,
       damageResult,
       previouslyDestroyed: damageState.destroyedLocations,
+      target: currentState.units[unitId],
     });
 
     currentState = queueMineLegDamagePSR({

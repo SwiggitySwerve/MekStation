@@ -1,13 +1,13 @@
 import type { NextApiRequest, NextApiResponse } from 'next';
 
-import { rejectUnlessSameHost } from '@/lib/api/sameHostGuard';
 import {
   initializeApiDatabase,
   rejectMissingQueryString,
   rejectUnexpectedMethod,
   sendCaughtApiError,
   sendOperationFailure,
-} from '@/pages-modules/api/routeHelpers';
+} from '@/api-routes/routeHelpers';
+import { rejectUnlessSameHost } from '@/lib/api/sameHostGuard';
 import { encounterSessionEvidenceError } from '@/services/encounter/EncounterLifecycle';
 import { ENCOUNTER_SESSION_MAX_BYTES } from '@/services/encounter/encounterLifecycleClient';
 import { getEncounterService } from '@/services/encounter/EncounterService';

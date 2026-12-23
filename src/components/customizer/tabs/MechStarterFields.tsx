@@ -6,7 +6,7 @@ import {
   UNIT_TEMPLATES,
   mechTemplateFor,
   type IMechTemplate,
-} from '@/stores/unitTemplates';
+} from '@/unit-editor/unitTemplates';
 import { getWalkMPRange } from '@/utils/construction/mechWalkRange';
 import { calculateRunMP } from '@/utils/construction/movementCalculations';
 
