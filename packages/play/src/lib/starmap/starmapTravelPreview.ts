@@ -13,6 +13,7 @@ import {
 } from '@/lib/campaign/processors';
 import { createFinancialProcessor } from '@/lib/campaign/processors/financialProcessor';
 import { projectDays, sumDailyCosts } from '@/lib/campaign/projectDays';
+import { recordTransaction } from '@/lib/finances/FinanceService';
 import { isTerminalMissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
@@ -181,9 +182,9 @@ export function buildStarmapTravelPreview(
     ? transportShareTo(campaign, destinationSystem.id)
     : 0;
   const travelFees = pays
-    ? calculateTravelFee(distanceLy, jumpCount, rules).multiply(
-        1 - employerShare,
-      )
+    ? calculateTravelFee(distanceLy, jumpCount, rules)
+        .multiply(1 - employerShare)
+        .rounded()
     : Money.ZERO;
   const projectionBlockedReasons: string[] = [];
   // Priced like any journey: one already made is finished from this preview.
@@ -300,20 +301,13 @@ export function departForSystem(
     ).toISOString(),
     finances: travelFees.isZero()
       ? campaign.finances
-      : {
-          ...campaign.finances,
-          transactions: [
-            ...campaign.finances.transactions,
-            {
-              id: `tx-travel-${campaign.id}-${generatedAt}-${destinationSystem.id}`,
-              type: TransactionType.Overhead,
-              amount: travelFees,
-              date: campaign.currentDate,
-              description: `Travel fee from ${fromSystem.name} to ${destinationSystem.name} (${preview.jumpCount} jumps, ${formatLy(preview.distanceLy)} LY)`,
-            },
-          ],
-          balance: campaign.finances.balance.subtract(travelFees),
-        },
+      : recordTransaction(campaign.finances, {
+          id: `tx-travel-${campaign.id}-${generatedAt}-${destinationSystem.id}`,
+          type: TransactionType.Overhead,
+          amount: travelFees,
+          date: campaign.currentDate,
+          description: `Travel fee from ${fromSystem.name} to ${destinationSystem.name} (${preview.jumpCount} jumps, ${formatLy(preview.distanceLy)} LY)`,
+        }),
     updatedAt: generatedAt,
   };
 }

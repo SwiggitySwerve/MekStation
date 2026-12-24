@@ -149,11 +149,11 @@ export function peacetimeCharges(
         ]
       : [['total', 'Peacetime Running Costs', costs.total]];
   return entries
-    .filter(([, , amount]) => amount > 0)
+    .filter(([, , amount]) => Math.round(amount) > 0)
     .map(([key, description, amount]) => ({
       id: `${prefix}-${key}`,
       type: TransactionType.Maintenance,
-      amount: new Money(amount),
+      amount: new Money(amount).rounded(),
       date,
       description,
     }));

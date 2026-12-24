@@ -14,7 +14,6 @@ import { MechConfiguration } from '@/types/construction/MechConfigurationSystem'
 import { EquipmentCategory } from '@/types/equipment';
 import { JUMP_JETS } from '@/types/equipment/MiscEquipmentTypes';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { hasAssignedCriticalSlots } from '@/utils/construction/slotOperations/placement';
 import {
   PlacementBlock,
   singleLocationOptions,
@@ -23,6 +22,7 @@ import { countsTowardTargetingComputer } from '@/utils/construction/targetingCom
 import { getWeaponById } from '@/utils/equipment/weapons/utilities';
 
 import { mountedTechTwin } from './equipment/mountedTechTwin';
+import { getEquipmentNeedingPlacement } from './tabs/CriticalSlotsTab.placement';
 
 const JUMP_JET_IDS = new Set(JUMP_JETS.map((jj) => jj.id));
 
@@ -30,6 +30,7 @@ interface UseUnitEditorLoadoutOptions {
   unitId: string;
   isOmni: boolean;
   configuration?: MechConfiguration;
+  tonnage?: number;
   equipment: readonly IMountedEquipmentInstance[];
   engineType: EngineType;
   engineRating: number;
@@ -62,6 +63,7 @@ interface UseUnitEditorLoadoutResult {
 
 function toLoadoutEquipmentItem(
   item: IMountedEquipmentInstance,
+  isAllocated: boolean,
 ): LoadoutEquipmentItem {
   const normalizedCategory = JUMP_JET_IDS.has(item.equipmentId)
     ? EquipmentCategory.MOVEMENT
@@ -89,7 +91,7 @@ function toLoadoutEquipmentItem(
             long: weapon.ranges.long,
           }
         : undefined,
-    isAllocated: hasAssignedCriticalSlots(item),
+    isAllocated,
     location: item.location,
     isRemovable: item.isRemovable,
     isOmniPodMounted: item.isOmniPodMounted,
@@ -104,6 +106,7 @@ export function useUnitEditorLoadout({
   unitId,
   isOmni,
   configuration = MechConfiguration.BIPED,
+  tonnage,
   equipment,
   engineType,
   engineRating,
@@ -131,10 +134,32 @@ export function useUnitEditorLoadout({
       setSelectedEquipmentId(null);
   }, [equipment, selectedEquipmentId]);
 
-  const loadoutEquipment = useMemo(
-    () => equipment.map((item) => toLoadoutEquipmentItem(item)),
-    [equipment],
-  );
+  const loadoutEquipment = useMemo(() => {
+    const toPlace = new Set(
+      getEquipmentNeedingPlacement(
+        equipment,
+        configuration,
+        engineType,
+        engineRating,
+        gyroType,
+        armActuators,
+        cockpitType,
+        tonnage,
+      ),
+    );
+    return equipment.map((item) =>
+      toLoadoutEquipmentItem(item, !toPlace.has(item)),
+    );
+  }, [
+    equipment,
+    configuration,
+    engineType,
+    engineRating,
+    gyroType,
+    armActuators,
+    cockpitType,
+    tonnage,
+  ]);
 
   const handleRemoveEquipment = useCallback(
     (instanceId: string) => {

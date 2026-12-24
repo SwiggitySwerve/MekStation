@@ -8,6 +8,7 @@ import {
 } from '@/lib/campaign/personnel/statusRules';
 import { createDailyRandom } from '@/lib/campaign/utils/campaignRng';
 import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
+import { recordTransaction } from '@/lib/finances/FinanceService';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 
 import type { ICampaignDayStores } from '../campaignDayStores';
@@ -101,18 +102,9 @@ export function applyTurnoverResults(
   if (patches.size === 0) return campaign;
   stores.roster.getState().applyPilotPatches(patches);
 
-  let updatedBalance = campaign.finances.balance;
-  for (const tx of newTransactions) {
-    updatedBalance = updatedBalance.subtract(tx.amount);
-  }
-
   return {
     ...campaign,
-    finances: {
-      ...campaign.finances,
-      transactions: [...campaign.finances.transactions, ...newTransactions],
-      balance: updatedBalance,
-    },
+    finances: newTransactions.reduce(recordTransaction, campaign.finances),
   };
 }
 

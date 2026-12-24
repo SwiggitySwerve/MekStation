@@ -25,7 +25,7 @@ import type {
 
 import { useCustomizerConfirmation } from '../dialogs/CustomizerConfirmationProvider';
 import { BrowseEquipmentButton } from './BrowseEquipmentButton';
-import { groupEquipment, isFixedSystem } from './GlobalLoadoutTray.helpers';
+import { groupEquipment, splitLoadout } from './GlobalLoadoutTray.helpers';
 import { trayStyles } from './GlobalLoadoutTray.styles';
 import { GlobalLoadoutTrayAllocationSection } from './GlobalLoadoutTrayAllocationSection';
 import { GlobalLoadoutTrayCategoryGroup } from './GlobalLoadoutTrayCategoryGroup';
@@ -73,27 +73,10 @@ export function GlobalLoadoutTray({
   const [isActionsOpen, setIsActionsOpen] = useState(false);
   const actionsRef = useRef<HTMLDivElement>(null);
 
-  const { unassigned, mounted, fixedSystems } = useMemo(() => {
-    const nextUnassigned: LoadoutEquipmentItem[] = [];
-    const nextMounted: LoadoutEquipmentItem[] = [];
-    const nextFixedSystems: LoadoutEquipmentItem[] = [];
-
-    for (const item of equipment) {
-      if (isFixedSystem(item, isOmni)) {
-        nextFixedSystems.push(item);
-      } else if (item.isAllocated) {
-        nextMounted.push(item);
-      } else {
-        nextUnassigned.push(item);
-      }
-    }
-
-    return {
-      unassigned: nextUnassigned,
-      mounted: nextMounted,
-      fixedSystems: nextFixedSystems,
-    };
-  }, [equipment, isOmni]);
+  const { unassigned, mounted, fixedSystems } = useMemo(
+    () => splitLoadout(equipment, isOmni),
+    [equipment, isOmni],
+  );
 
   const groupedUnassigned = useMemo(
     () => groupEquipment(unassigned, grouping),
