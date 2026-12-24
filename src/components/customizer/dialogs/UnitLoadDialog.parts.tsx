@@ -2,6 +2,10 @@ import React, { Fragment, useMemo, type RefObject } from 'react';
 
 import { UNIT_FAMILY_LABELS } from '@/components/compendium/units/units.constants';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { Select } from '@/components/ui/Input';
+import { LoadingState } from '@/components/ui/LoadingState';
+import { SearchField } from '@/components/ui/SearchField';
 import { IUnitIndexEntry } from '@/services/core/types';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
@@ -72,16 +76,18 @@ export function UnitTableState({
   setSelectedUnit: (unit: UnitWithSource) => void;
 }): React.ReactElement {
   if (isLoading) {
-    return (
-      <div className={cs.dialog.loading}>
-        <AppIcon name="loader" size="toolbar" className="mr-2 animate-spin" />
-        Loading units...
-      </div>
-    );
+    return <LoadingState message="Loading units..." />;
   }
 
   if (filteredUnits.length === 0) {
-    return <NoUnitsFound />;
+    return (
+      <div className="p-4">
+        <EmptyState
+          title="No units found"
+          message="Try adjusting your search or filters"
+        />
+      </div>
+    );
   }
 
   return (
@@ -92,23 +98,6 @@ export function UnitTableState({
       selectedUnit={selectedUnit}
       setSelectedUnit={setSelectedUnit}
     />
-  );
-}
-
-function NoUnitsFound() {
-  return (
-    <div className={cs.dialog.empty}>
-      <div className="text-center">
-        <AppIcon
-          name="info"
-          size="feature"
-          className={cs.dialog.emptyIcon}
-          aria-hidden="true"
-        />
-        <p>No units found</p>
-        <p className="mt-1 text-sm">Try adjusting your search or filters</p>
-      </div>
-    </div>
   );
 }
 
@@ -353,67 +342,59 @@ export function UnitSearchFilters({
 }): React.ReactElement {
   return (
     <div className="border-border-theme-subtle shrink-0 space-y-3 border-b p-4">
-      <div className="relative">
-        <AppIcon
-          name="search"
-          size="inline"
-          aria-hidden="true"
-          className="text-text-theme-secondary absolute top-1/2 left-3 -translate-y-1/2"
-        />
-        <input
-          type="text"
-          value={searchQuery}
-          onChange={(event) => setSearchQuery(event.target.value)}
-          placeholder="Search by chassis or variant..."
-          aria-label="Search by chassis or variant"
-          className={cs.dialog.inputSearch}
-        />
-      </div>
+      <SearchField
+        variant="compact"
+        label="Search by chassis or variant"
+        placeholder="Search by chassis or variant..."
+        value={searchQuery}
+        onChange={setSearchQuery}
+      />
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 [&>select]:min-w-0">
-        <select
+      <div className="grid grid-cols-2 gap-2 *:min-w-0 sm:grid-cols-3 sm:gap-3">
+        <Select
+          variant="compact"
           aria-label="Unit source"
           value={sourceFilter}
           onChange={(event) =>
             setSourceFilter(event.target.value as UnitSource)
           }
-          className={cs.dialog.selectFilter}
-        >
-          <option value="all">All Sources</option>
-          <option value="custom">Custom Only</option>
-          <option value="canonical">Official Only</option>
-        </select>
+          options={[
+            { value: 'all', label: 'All Sources' },
+            { value: 'custom', label: 'Custom Only' },
+            { value: 'canonical', label: 'Official Only' },
+          ]}
+        />
 
-        <select
+        <Select
+          variant="compact"
           aria-label="Tech base"
           value={techBaseFilter}
           onChange={(event) =>
             setTechBaseFilter(event.target.value as UnitTechLabel | 'all')
           }
-          className={cs.dialog.selectFilter}
-        >
-          <option value="all">All Tech Bases</option>
-          {UNIT_TECH_LABELS.map((label) => (
-            <option key={label} value={label}>
-              {label}
-            </option>
-          ))}
-        </select>
+          options={[
+            { value: 'all', label: 'All Tech Bases' },
+            ...UNIT_TECH_LABELS.map((label) => ({ value: label, label })),
+          ]}
+        />
 
-        <select
-          aria-label="Weight class"
-          value={weightClassFilter}
-          onChange={(event) =>
-            setWeightClassFilter(event.target.value as WeightClass | 'all')
-          }
-          className={`${cs.dialog.selectFilter} col-span-2 sm:col-span-1`}
-        >
-          <option value="all">All Weight Classes</option>
-          <option value={WeightClass.LIGHT}>Light (20–35 t)</option>
-          <option value={WeightClass.MEDIUM}>Medium (40–55 t)</option>
-          <option value={WeightClass.HEAVY}>Heavy (60–75 t)</option>
-          <option value={WeightClass.ASSAULT}>Assault (80–100 t)</option>
-        </select>
+        <div className="col-span-2 sm:col-span-1">
+          <Select
+            variant="compact"
+            aria-label="Weight class"
+            value={weightClassFilter}
+            onChange={(event) =>
+              setWeightClassFilter(event.target.value as WeightClass | 'all')
+            }
+            options={[
+              { value: 'all', label: 'All Weight Classes' },
+              { value: WeightClass.LIGHT, label: 'Light (20–35 t)' },
+              { value: WeightClass.MEDIUM, label: 'Medium (40–55 t)' },
+              { value: WeightClass.HEAVY, label: 'Heavy (60–75 t)' },
+              { value: WeightClass.ASSAULT, label: 'Assault (80–100 t)' },
+            ]}
+          />
+        </div>
       </div>
     </div>
   );

@@ -1,5 +1,7 @@
 import React, { useCallback, useLayoutEffect, useRef } from 'react';
 
+import { Button } from '@/components/ui/Button';
+import { Checkbox } from '@/components/ui/Checkbox';
 import { useUnitStore, useUnitStoreApi } from '@/stores/useUnitStore';
 import {
   captureEquipmentMutationPolicy,
@@ -7,7 +9,6 @@ import {
 } from '@/utils/construction/equipmentMutationPolicy';
 
 import { useCustomizerConfirmation } from '../dialogs/CustomizerConfirmationProvider';
-import { customizerStyles as cs } from '../styles';
 
 export function OverviewOmniControls({
   readOnly,
@@ -26,13 +27,6 @@ export function OverviewOmniControls({
   useLayoutEffect(() => {
     committed.current = { unitStore, readOnly };
   });
-
-  const handleOmniMechChange = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      setIsOmni(e.target.checked);
-    },
-    [setIsOmni],
-  );
 
   const handleResetChassis = useCallback(() => {
     const requested = committed.current;
@@ -66,41 +60,32 @@ export function OverviewOmniControls({
 
   return (
     <div
-      className="border-border-theme-subtle bg-surface-deep/35 flex flex-wrap items-center gap-x-3 gap-y-2 rounded border px-3"
+      className="border-border-theme-subtle bg-surface-deep/35 flex flex-wrap items-center gap-x-1 gap-y-2 rounded border px-3 py-1"
       data-testid="omnimech-section"
     >
-      <input
-        type="checkbox"
+      <Checkbox
         id="omniMech"
+        label="OmniMech"
         checked={isOmni}
-        onChange={handleOmniMechChange}
+        onChange={setIsOmni}
         disabled={readOnly}
-        className="border-border-theme-subtle bg-surface-deep text-accent focus:ring-accent h-4 w-4 rounded"
         data-testid="omnimech-checkbox"
       />
-      {/* The label is the 44px target for the small native checkbox. The
-          hint follows it one space away, like "Clan Name (Optional)". */}
-      <span className="inline-flex items-center gap-1">
-        <label
-          htmlFor="omniMech"
-          className={`${cs.text.label} inline-flex min-h-11 cursor-pointer items-center`}
-        >
-          OmniMech
-        </label>
-        {/* One muted hint style, the same as "(Optional)". */}
-        <span className="text-text-theme-muted text-sm">
-          (Modular equipment pods)
-        </span>
+      {/* One muted hint style, the same as "(Optional)". */}
+      <span className="text-text-theme-muted text-sm">
+        (Modular equipment pods)
       </span>
       {isOmni && !readOnly && (
-        <button
+        <Button
           type="button"
+          size="compact"
+          variant="secondary"
           onClick={handleResetChassis}
-          className="border-border-theme-subtle bg-surface-deep hover:bg-surface-raised text-text-theme-secondary hover:text-text-theme-primary min-h-11 rounded border px-3 py-1 text-sm transition-colors sm:ml-auto"
+          className="sm:ml-auto"
           data-testid="reset-chassis-button"
         >
           Reset Chassis
-        </button>
+        </Button>
       )}
     </div>
   );

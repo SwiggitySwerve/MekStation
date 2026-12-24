@@ -18,6 +18,8 @@ import React, {
 import type { LocationArmorData } from '@/types/construction/LocationArmorData';
 
 import { ArmorStatusLegend } from '@/components/armor/shared/ArmorStatusLegend';
+import { Button } from '@/components/ui/Button';
+import { Select } from '@/components/ui/Input';
 import { useTechBaseSync } from '@/hooks/useTechBaseSync';
 import {
   useUnitValidation,
@@ -52,10 +54,6 @@ import {
 } from './ArmorTab.logic';
 import { ArmorTabReadouts } from './ArmorTabReadouts';
 import { ArmorTabTonnageStepper } from './ArmorTabTonnageStepper';
-
-/** The tab's one secondary-button look: an outline on the card, no fill. */
-const SECONDARY_ACTION =
-  'border-border-theme-strong text-text-theme-primary hover:bg-surface-raised min-h-11 rounded border bg-transparent px-3 text-sm transition-colors';
 
 // =============================================================================
 // Types
@@ -328,19 +326,17 @@ function ArmorContent({
                       {armorSlots} slots
                     </span>
                   </div>
-                  <select
-                    className={`${cs.select.compact} min-h-11`}
+                  <Select
+                    variant="compact"
                     aria-label="Armor Type"
                     disabled={readOnly}
                     value={armorType}
                     onChange={handleArmorTypeChange}
-                  >
-                    {filteredOptions.armors.map((armor) => (
-                      <option key={armor.type} value={armor.type}>
-                        {armor.name} ({armor.pointsPerTon} pts/ton)
-                      </option>
-                    ))}
-                  </select>
+                    options={filteredOptions.armors.map((armor) => ({
+                      value: armor.type,
+                      label: `${armor.name} (${armor.pointsPerTon} pts/ton)`,
+                    }))}
+                  />
                 </div>
 
                 {/* Armor Tonnage */}
@@ -355,30 +351,30 @@ function ArmorContent({
                 </div>
 
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-1">
-                  <button
+                  <Button
+                    type="button"
+                    size="compact"
+                    variant="secondary"
                     onClick={handleMaximize}
                     disabled={readOnly || maximizeGain === null}
-                    className={`${SECONDARY_ACTION} font-medium ${cs.button.disabledVisible}`}
                   >
                     {maximizeGain
                       ? `Maximize Tonnage (${maximizeGain})`
                       : 'Maximize Tonnage'}
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    type="button"
+                    size="compact"
+                    variant={pointsDelta !== 0 ? 'primary' : 'secondary'}
                     onClick={handleAutoAllocate}
                     disabled={autoAllocateDisabled}
                     aria-describedby={
                       autoAllocateReason ? allocationStatusId : undefined
                     }
-                    className={`font-semibold ${cs.button.disabledVisible} ${
-                      pointsDelta !== 0
-                        ? 'bg-accent hover:bg-accent-hover text-on-accent min-h-11 rounded px-3 text-sm transition-colors'
-                        : SECONDARY_ACTION
-                    }`}
                   >
                     Auto Allocate ({pointsDelta > 0 ? '+' : ''}
                     {pointsDelta} pts)
-                  </button>
+                  </Button>
                   {autoAllocateReason && (
                     <p
                       id={allocationStatusId}

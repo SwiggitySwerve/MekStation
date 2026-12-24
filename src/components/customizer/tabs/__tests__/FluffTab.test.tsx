@@ -362,7 +362,7 @@ describe('FluffTab', () => {
     });
     const input = screen.getByLabelText('Engine');
     expect(remove).toHaveClass('h-11', 'w-11', 'absolute', 'right-0');
-    expect(remove.parentElement).toBe(input.parentElement);
+    expect(input.closest('.relative')).toBe(remove.parentElement);
     expect(input).toHaveClass('pr-11');
     const fine = '[@media(hover:hover)_and_(pointer:fine)]';
     expect(remove).toHaveClass(`${fine}:opacity-0`);
@@ -648,19 +648,16 @@ describe('Fluff narrative field treatment', () => {
       />,
     );
 
-    const frame = screen.getByLabelText('Overview').parentElement;
-    // Same fill and calm border as the single-line inputs, strong border on
-    // hover, accent border and ring on focus, plus the inset shadow and a text
-    // cursor so a long paragraph does not read as a quote panel.
-    expect(frame).toHaveClass(
-      'border',
-      'bg-[var(--field-surface,var(--surface-deep))]',
-      'border-[var(--field-border,var(--border-default))]',
-      'hover:border-border-theme-strong',
-      'focus-within:border-accent',
-      'focus-within:ring-2',
-      'cursor-text',
-    );
+    // The narrative field and a single-line field share the shared parts'
+    // fill, calm border, strong border on hover and accent border on focus.
+    for (const label of ['Overview', 'Manufacturer'])
+      expect(screen.getByLabelText(label)).toHaveClass(
+        'border',
+        'bg-surface-raised/50',
+        'border-[var(--field-border,var(--border-default))]',
+        'hover:border-border-theme-strong',
+        'focus:border-accent',
+      );
   });
 
   it('drops the editable cues when the field is disabled', () => {
@@ -673,10 +670,12 @@ describe('Fluff narrative field treatment', () => {
       />,
     );
 
-    const frame = screen.getByLabelText('Overview').parentElement;
-    expect(frame).toHaveClass('cursor-not-allowed');
-    expect(frame).not.toHaveClass('cursor-text');
-    expect(frame).not.toHaveClass('hover:border-border-theme-strong');
+    const field = screen.getByLabelText('Overview');
+    expect(field).toBeDisabled();
+    expect(field).toHaveClass(
+      'disabled:cursor-not-allowed',
+      'disabled:opacity-60',
+    );
   });
 });
 describe('Fluff side column', () => {

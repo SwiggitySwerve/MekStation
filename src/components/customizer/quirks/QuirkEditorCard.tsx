@@ -3,10 +3,8 @@ import React, { useState } from 'react';
 import type { IQuirkCatalogEntry } from '@/utils/gameplay/quirkModifiers';
 
 import { Button } from '@/components/ui/Button';
+import { Select } from '@/components/ui/Input';
 import { UnitQuirkSummary } from '@/components/units/UnitQuirkSummary';
-
-export const SELECT_CLASS =
-  'border-border-theme bg-surface-base text-text-theme-primary min-h-11 w-full min-w-0 rounded border px-2 text-sm';
 
 /** A labelled choice of quirks with its Add button. */
 export function QuirkPicker({
@@ -22,30 +20,25 @@ export function QuirkPicker({
   const selected = quirks.find((quirk) => quirk.id === chosen);
   return (
     <div className="min-w-0 space-y-1">
-      <label className="text-text-theme-secondary block min-w-0 text-xs">
-        {label}
-        <select
-          className={SELECT_CLASS}
-          value={selected?.id ?? ''}
-          onChange={(event) => setChosen(event.target.value)}
-        >
-          <option value="">Choose a quirk</option>
-          {quirks.map((quirk) => (
-            <option key={quirk.id} value={quirk.id}>
-              {quirk.name} ({quirk.isPositive ? 'Good' : 'Bad'})
-            </option>
-          ))}
-        </select>
-      </label>
+      <Select
+        variant="compact"
+        label={label}
+        value={selected?.id ?? ''}
+        onChange={(event) => setChosen(event.target.value)}
+        placeholder="Choose a quirk"
+        options={quirks.map((quirk) => ({
+          value: quirk.id,
+          label: `${quirk.name} (${quirk.isPositive ? 'Good' : 'Bad'})`,
+        }))}
+      />
       {selected && (
         <p className="text-text-theme-secondary text-xs">
           {selected.combatEffect}
         </p>
       )}
       <Button
-        size="sm"
-        variant="secondary"
-        className="min-h-11"
+        type="button"
+        size="compact"
         aria-label={`Add ${label}`}
         disabled={!selected}
         onClick={() => {

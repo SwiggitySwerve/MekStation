@@ -99,7 +99,7 @@ it.each([
       </AerospaceStoreContext.Provider>,
     );
     const select = screen.getByRole('combobox', {
-      name: 'Location for Large Laser',
+      name: 'Location of Large Laser',
     });
     expect(
       Array.from(

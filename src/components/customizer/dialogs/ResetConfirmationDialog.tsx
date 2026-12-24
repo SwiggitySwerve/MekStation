@@ -1,15 +1,8 @@
-/**
- * Reset Confirmation Dialog Component
- *
- * Multi-step confirmation dialog for reset operations.
- */
-
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
-import { AppIcon } from '@/components/ui/AppIcon';
-import { ModalOverlay } from '@/components/ui/ModalOverlay';
-
-import { customizerStyles as cs } from '../styles';
+import { Button } from '@/components/ui/Button';
+import { Dialog } from '@/components/ui/Dialog';
+import { Notice } from '@/components/ui/Notice';
 
 /**
  * Reset option configuration
@@ -179,176 +172,144 @@ export function ResetConfirmationDialog({
   };
 
   return (
-    <ModalOverlay
+    <Dialog
       isOpen={isOpen}
       onClose={handleClose}
+      title="Reset Configuration"
       preventClose={step === 'progress'}
-      className="mx-4 w-full max-w-lg"
+      hideCloseButton={step === 'progress'}
+      footer={
+        <>
+          {step === 'select' && (
+            <>
+              <Button type="button" variant="ghost" onClick={handleClose}>
+                Cancel
+              </Button>
+              <Button type="button" variant="danger" onClick={handleContinue}>
+                Continue with Reset
+              </Button>
+            </>
+          )}
+
+          {step === 'confirm' && (
+            <>
+              <Button type="button" variant="ghost" onClick={handleBack}>
+                Back
+              </Button>
+              <Button type="button" variant="danger" onClick={handleConfirm}>
+                Confirm Reset
+              </Button>
+            </>
+          )}
+
+          {step === 'result' && error && (
+            <Button type="button" variant="ghost" onClick={handleClose}>
+              Close
+            </Button>
+          )}
+        </>
+      }
     >
-      {/* Header */}
-      <div className={cs.dialog.header}>
-        <h2 className={cs.dialog.headerTitle}>Reset Configuration</h2>
-        {step !== 'progress' && (
-          <button onClick={handleClose} className={cs.dialog.closeBtn}>
-            <AppIcon name="close" size="control" />
-          </button>
-        )}
-      </div>
+      {/* Step: Select Option */}
+      {step === 'select' && (
+        <div className="space-y-4">
+          <p className="text-text-theme-secondary text-sm">
+            Choose what to reset:
+          </p>
 
-      {/* Content */}
-      <div className="p-4">
-        {/* Step: Select Option */}
-        {step === 'select' && (
-          <div className="space-y-4">
-            <p className="text-text-theme-secondary text-sm">
-              Choose what to reset:
-            </p>
-
-            {options.map((option) => (
-              <button
-                key={option.id}
-                onClick={() => setSelectedOption(option)}
-                className={`w-full rounded-lg border p-4 text-left transition-colors ${
-                  selectedOption.id === option.id
-                    ? 'border-blue-500 bg-blue-900/20'
-                    : 'border-border-theme hover:border-border-theme-subtle'
-                }`}
-              >
-                <div className="text-text-theme-primary font-medium">
-                  {option.title}
-                </div>
-                <div className="text-text-theme-secondary mt-1 text-sm">
-                  {option.description}
-                </div>
-              </button>
-            ))}
-
-            {/* Impact preview */}
-            <div className="border-border-theme-subtle mt-4 grid grid-cols-2 gap-4 border-t pt-4">
-              <div>
-                <h4 className="mb-2 text-sm font-medium text-red-400">
-                  What Gets Removed
-                </h4>
-                <ul className="space-y-1">
-                  {selectedOption.removes.map((item, i) => (
-                    <li
-                      key={i}
-                      className="text-text-theme-secondary flex items-center gap-2 text-sm"
-                    >
-                      <span className="text-red-400">•</span>
-                      {item}
-                    </li>
-                  ))}
-                </ul>
+          {options.map((option) => (
+            <button
+              key={option.id}
+              type="button"
+              onClick={() => setSelectedOption(option)}
+              className={`w-full rounded-lg border p-4 text-left transition-colors ${
+                selectedOption.id === option.id
+                  ? 'border-accent bg-accent/10'
+                  : 'border-border-theme hover:border-border-theme-subtle'
+              }`}
+            >
+              <div className="text-text-theme-primary font-medium">
+                {option.title}
               </div>
-              <div>
-                <h4 className="mb-2 text-sm font-medium text-green-400">
-                  What Gets Preserved
-                </h4>
-                <ul className="space-y-1">
-                  {selectedOption.preserves.map((item, i) => (
-                    <li
-                      key={i}
-                      className="text-text-theme-secondary flex items-center gap-2 text-sm"
-                    >
-                      <span className="text-green-400">•</span>
-                      {item}
-                    </li>
-                  ))}
-                </ul>
+              <div className="text-text-theme-secondary mt-1 text-sm">
+                {option.description}
               </div>
+            </button>
+          ))}
+
+          {/* Impact preview */}
+          <div className="border-border-theme-subtle mt-4 grid grid-cols-2 gap-4 border-t pt-4">
+            <div>
+              <h4 className="mb-2 text-sm font-medium text-red-400">
+                What Gets Removed
+              </h4>
+              <ul className="space-y-1">
+                {selectedOption.removes.map((item, i) => (
+                  <li
+                    key={i}
+                    className="text-text-theme-secondary flex items-center gap-2 text-sm"
+                  >
+                    <span className="text-red-400">•</span>
+                    {item}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div>
+              <h4 className="mb-2 text-sm font-medium text-green-400">
+                What Gets Preserved
+              </h4>
+              <ul className="space-y-1">
+                {selectedOption.preserves.map((item, i) => (
+                  <li
+                    key={i}
+                    className="text-text-theme-secondary flex items-center gap-2 text-sm"
+                  >
+                    <span className="text-green-400">•</span>
+                    {item}
+                  </li>
+                ))}
+              </ul>
             </div>
           </div>
-        )}
+        </div>
+      )}
 
-        {/* Step: Confirm */}
-        {step === 'confirm' && (
-          <div className="py-6 text-center">
-            <AppIcon name="warning" size="feature" aria-hidden="true" />
-            <h3 className="text-text-theme-primary mb-2 text-lg font-medium">
-              Are you sure?
-            </h3>
-            <p className="text-text-theme-secondary">
-              This will {selectedOption.title.toLowerCase()}. This action cannot
-              be undone.
-            </p>
+      {/* Step: Confirm */}
+      {step === 'confirm' && (
+        <Notice tone="warning" title="Are you sure?">
+          This will {selectedOption.title.toLowerCase()}. This action cannot be
+          undone.
+        </Notice>
+      )}
+
+      {/* Step: Progress */}
+      {step === 'progress' && (
+        <div className="py-6">
+          <div className="mb-4 text-center">
+            <div className="text-text-theme-secondary">Resetting...</div>
           </div>
-        )}
-
-        {/* Step: Progress */}
-        {step === 'progress' && (
-          <div className="py-6">
-            <div className="mb-4 text-center">
-              <div className="text-text-theme-secondary">Resetting...</div>
-            </div>
-            <div className="bg-surface-raised h-2 w-full rounded-full">
-              <div
-                className="bg-accent h-2 rounded-full transition-all"
-                style={{ width: `${progress}%` }}
-              />
-            </div>
-            <div className="text-text-theme-secondary mt-2 text-center text-sm">
-              {progress}%
-            </div>
+          <div className="bg-surface-raised h-2 w-full rounded-full">
+            <div
+              className="bg-accent h-2 rounded-full transition-all"
+              style={{ width: `${progress}%` }}
+            />
           </div>
-        )}
-
-        {/* Step: Result */}
-        {step === 'result' && (
-          <div className="py-6 text-center">
-            {error ? (
-              <>
-                <AppIcon name="close" size="feature" aria-hidden="true" />
-                <h3 className="mb-2 text-lg font-medium text-red-400">
-                  Reset Failed
-                </h3>
-                <p className="text-text-theme-secondary">{error}</p>
-              </>
-            ) : (
-              <>
-                <AppIcon name="check" size="feature" aria-hidden="true" />
-                <h3 className="mb-2 text-lg font-medium text-green-400">
-                  Reset Complete
-                </h3>
-                <p className="text-text-theme-secondary">
-                  Configuration has been reset successfully.
-                </p>
-              </>
-            )}
+          <div className="text-text-theme-secondary mt-2 text-center text-sm">
+            {progress}%
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
-      {/* Footer */}
-      <div className={cs.dialog.footer}>
-        {step === 'select' && (
-          <>
-            <button onClick={handleClose} className={cs.dialog.btnGhost}>
-              Cancel
-            </button>
-            <button onClick={handleContinue} className={cs.dialog.btnDanger}>
-              Continue with Reset
-            </button>
-          </>
-        )}
-
-        {step === 'confirm' && (
-          <>
-            <button onClick={handleBack} className={cs.dialog.btnGhost}>
-              Back
-            </button>
-            <button onClick={handleConfirm} className={cs.dialog.btnDanger}>
-              Confirm Reset
-            </button>
-          </>
-        )}
-
-        {step === 'result' && error && (
-          <button onClick={handleClose} className={cs.dialog.btnGhost}>
-            Close
-          </button>
-        )}
-      </div>
-    </ModalOverlay>
+      {/* Step: Result */}
+      {step === 'result' &&
+        (error ? (
+          <Notice title="Reset Failed">{error}</Notice>
+        ) : (
+          <Notice tone="success" title="Reset Complete">
+            Configuration has been reset successfully.
+          </Notice>
+        ))}
+    </Dialog>
   );
 }

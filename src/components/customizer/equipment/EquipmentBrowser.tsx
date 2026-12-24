@@ -2,6 +2,9 @@ import React, { useContext, useId, useState } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { Button } from '@/components/ui/Button';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { LoadingState } from '@/components/ui/LoadingState';
+import { Notice } from '@/components/ui/Notice';
 import { useEquipmentBrowser } from '@/hooks/useEquipmentBrowser';
 import { SortColumn } from '@/stores/useEquipmentStore';
 import { IEquipmentItem } from '@/types/equipment';
@@ -128,14 +131,17 @@ function EquipmentBrowserContent({
 
   if (error)
     return (
-      <div
-        className={`bg-surface-base border-border-theme-subtle rounded-lg border p-4 ${className}`}
-      >
-        <div className="py-8 text-center" role="alert">
-          <h3 className="mb-2 text-red-400">Failed to load equipment</h3>
-          <p className="text-text-theme-secondary mb-4 text-sm">{error}</p>
-          <Button onClick={browser.refresh}>Retry</Button>
-        </div>
+      <div className={`p-4 ${className}`}>
+        <Notice
+          title="Failed to load equipment"
+          action={
+            <Button type="button" size="compact" onClick={browser.refresh}>
+              Retry
+            </Button>
+          }
+        >
+          {error}
+        </Notice>
       </div>
     );
 
@@ -224,18 +230,18 @@ function EquipmentBrowserContent({
             <span data-catalog-column="actions" />
           </div>
           {isLoading ? (
-            <p className="text-text-theme-secondary p-6 text-center">
-              Loading equipment...
-            </p>
+            <LoadingState message="Loading equipment..." />
           ) : paginatedEquipment.length === 0 ? (
-            <div className="px-3 py-8 text-center">
-              <p className="text-text-theme-primary font-medium">
-                No equipment found
-              </p>
-              <p className="text-text-theme-secondary my-3 text-sm">
-                Try a shorter search or clear the filters.
-              </p>
-              <Button onClick={browser.clearFilters}>Clear Filters</Button>
+            <div className="p-3">
+              <EmptyState
+                title="No equipment found"
+                message="Try a shorter search or clear the filters."
+                action={
+                  <Button type="button" onClick={browser.clearFilters}>
+                    Clear Filters
+                  </Button>
+                }
+              />
             </div>
           ) : (
             <ul>

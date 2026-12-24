@@ -3,6 +3,7 @@ import React from 'react';
 import type { UnitValidationState } from '@/hooks/useUnitValidation';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { IconButton } from '@/components/ui/IconButton';
 import { CustomizerTabId } from '@/hooks/useCustomizerRouter';
 import {
   IUnitValidationError,
@@ -183,15 +184,14 @@ export function ValidationPanelHeader({
         </span>
       </h3>
       {children}
-      <button
-        type="button"
+      <IconButton
+        icon="close"
+        iconSize="inline"
+        label="Close validation issues"
         data-validation-close
-        aria-label="Close validation issues"
         onClick={onClose}
-        className="focus-visible:outline-text-theme-primary hover:bg-surface-raised h-[44px] w-[44px] shrink-0 rounded !p-0 text-lg focus-visible:outline-2"
-      >
-        <AppIcon name="close" size="inline" aria-hidden="true" />
-      </button>
+        className="!h-11 !w-11"
+      />
     </div>
   );
 }

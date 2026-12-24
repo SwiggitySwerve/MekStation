@@ -96,7 +96,7 @@ function renderFieldGunView(
 
 function getFieldGunsPanel(): HTMLElement {
   const heading = screen.getByRole('heading', { name: 'Field Guns' });
-  const panel = heading.parentElement;
+  const panel = heading.closest('section');
   if (!panel) throw new Error('Missing Field Guns panel container');
   return panel;
 }

@@ -3,7 +3,6 @@ import { useCallback, useMemo, useState, type ChangeEvent } from 'react';
 import type { InfantryBVWeaponField } from '@/unit-editor/infantryState';
 
 import { useInfantryStore } from '@/stores/useInfantryStore';
-import { TechBase } from '@/types/enums/TechBase';
 import {
   InfantryMotive,
   SNEAK_ELIGIBLE_MOTIVES,
@@ -23,7 +22,6 @@ import {
   getPrimaryWeaponOptions,
 } from '@/utils/construction/infantry/weaponTable';
 
-export { useInfantryFieldGunControls } from './infantryFieldGuns.helpers';
 import {
   editorSecondaryDefault,
   editorSecondaryWeaponLimit,
@@ -44,15 +42,6 @@ const SNEAK_KIT_VALUES = new Set<string>([
   InfantryArmorKit.SNEAK_IR_ECM,
   InfantryArmorKit.SNEAK_COMPLETE,
 ]);
-
-export interface InfantryIdentityControls {
-  chassis: string;
-  model: string;
-  techBase: TechBase;
-  handleChassisChange: (event: ChangeEvent<HTMLInputElement>) => void;
-  handleModelChange: (event: ChangeEvent<HTMLInputElement>) => void;
-  handleTechBaseChange: (event: ChangeEvent<HTMLSelectElement>) => void;
-}
 
 export interface InfantryPlatoonControls {
   infantryMotive: InfantryMotive;
@@ -120,53 +109,6 @@ function getArmorKitOptions(
   return ALL_ARMOR_KIT_OPTIONS.filter(
     (kit) => isSneakEligible || !SNEAK_KIT_VALUES.has(kit),
   );
-}
-
-export function useInfantryIdentityControls(
-  readOnly: boolean,
-): InfantryIdentityControls {
-  const chassis = useInfantryStore((s) => s.chassis);
-  const model = useInfantryStore((s) => s.model);
-  const techBase = useInfantryStore((s) => s.techBase);
-  const setChassis = useInfantryStore((s) => s.setChassis);
-  const setModel = useInfantryStore((s) => s.setModel);
-  const setTechBase = useInfantryStore((s) => s.setTechBase);
-
-  const handleChassisChange = useCallback(
-    (event: ChangeEvent<HTMLInputElement>) => {
-      if (!readOnly) {
-        setChassis(event.target.value);
-      }
-    },
-    [readOnly, setChassis],
-  );
-
-  const handleModelChange = useCallback(
-    (event: ChangeEvent<HTMLInputElement>) => {
-      if (!readOnly) {
-        setModel(event.target.value);
-      }
-    },
-    [readOnly, setModel],
-  );
-
-  const handleTechBaseChange = useCallback(
-    (event: ChangeEvent<HTMLSelectElement>) => {
-      if (!readOnly) {
-        setTechBase(event.target.value as TechBase);
-      }
-    },
-    [readOnly, setTechBase],
-  );
-
-  return {
-    chassis,
-    model,
-    techBase,
-    handleChassisChange,
-    handleModelChange,
-    handleTechBaseChange,
-  };
 }
 
 export function useInfantryPlatoonControls(

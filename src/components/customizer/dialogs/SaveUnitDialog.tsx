@@ -1,7 +1,4 @@
 /**
- * Save Unit Dialog Component
- *
- * Dialog for saving a unit with Chassis and Variant name inputs.
  * Validates against canonical and custom units to prevent conflicts.
  *
  * - Canonical unit conflicts are BLOCKED (cannot save)
@@ -24,7 +21,6 @@ import {
 } from '@/services/units/UnitNameValidator';
 import { logger } from '@/utils/logger';
 
-import { customizerStyles as cs } from '../styles';
 import {
   SaveUnitDialogConstructionStatus,
   type ConstructionValidationState,
@@ -42,10 +38,6 @@ import {
 import { useDeferredSave } from './useDeferredSave';
 import { useOpenSessionNames } from './useOpenSessionNames';
 import { useSaveConsent } from './useSaveConsent';
-
-// =============================================================================
-// Types
-// =============================================================================
 
 export interface SaveUnitDialogProps {
   /** Whether dialog is open */
@@ -84,17 +76,11 @@ function statusFromValidationResult(
 
 function getInputConflictClass(status: ValidationStatus) {
   if (status === 'canonical-conflict')
-    return 'border-red-500 focus:ring-red-500';
+    return 'border-red-500 focus:border-red-500';
   if (status === 'custom-conflict')
-    return 'border-amber-500 focus:ring-amber-500';
+    return 'border-amber-500 focus:border-amber-500';
 
   return '';
-}
-
-function getSaveButtonClass(status: ValidationStatus, canSave: boolean) {
-  if (canSave && status === 'custom-conflict') return cs.dialog.btnWarning;
-
-  return cs.dialog.btnPrimary;
 }
 
 function ValidationStatusIndicator({
@@ -152,10 +138,6 @@ function scheduleValidation(
 
   return setTimeout(validate, 300);
 }
-
-// =============================================================================
-// Component
-// =============================================================================
 
 export function SaveUnitDialog({
   isOpen,
@@ -380,7 +362,6 @@ export function SaveUnitDialog({
     status === 'custom-conflict' || status === 'canonical-conflict';
 
   const inputConflictClass = getInputConflictClass(status);
-  const saveButtonClass = getSaveButtonClass(status, canClickSave);
 
   return (
     <Dialog
@@ -394,20 +375,18 @@ export function SaveUnitDialog({
             : 'Save with missing critical-slot entries?'
           : 'Save Unit'
       }
-      className="mx-4 w-full max-w-lg"
       footer={
         isConfirmingLoss ? (
           <>
-            <button
+            <Button
               ref={lossCancelButton}
               type="button"
-              className={cs.dialog.btnSecondary}
               disabled={isSaving}
               onClick={cancelLossConfirmation}
             >
               Cancel
-            </button>
-            <Button disabled={!canClickSave} onClick={handleSave}>
+            </Button>
+            <Button type="button" disabled={!canClickSave} onClick={handleSave}>
               {isSaving ? 'Saving...' : 'Save anyway'}
             </Button>
           </>
@@ -418,7 +397,6 @@ export function SaveUnitDialog({
             handleSave={handleSave}
             handleSaveAsNew={handleSaveAsNew}
             onCancel={onCancel}
-            saveButtonClass={saveButtonClass}
             status={status}
             validationResult={validationResult}
           />

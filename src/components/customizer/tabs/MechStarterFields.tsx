@@ -1,5 +1,6 @@
 import React, { useId } from 'react';
 
+import { Input, Select } from '@/components/ui/Input';
 import { BATTLEMECH_TONNAGE } from '@/services/construction/constructionConstants';
 import {
   MECH_DESIGN_YEAR,
@@ -15,11 +16,6 @@ const weights = Array.from(
   { length: (max - min) / step + 1 },
   (_, i) => min + i * step,
 );
-const field =
-  'text-text-theme-primary bg-surface-deep border-border-theme focus-visible:outline-accent block min-h-11 w-full min-w-0 rounded-md border px-2 text-base tabular-nums focus-visible:outline-2';
-const label =
-  'text-text-theme-secondary flex min-w-0 flex-col gap-1.5 text-sm font-medium';
-
 export interface IMechStarterFieldsProps {
   template: IMechTemplate;
   onChange: (value: IMechTemplate) => void;
@@ -68,49 +64,47 @@ export function MechStarterFields({
         </div>
       </fieldset>
       <div className="grid grid-cols-[1fr_1.75fr_1fr] gap-2 max-[380px]:grid-cols-[minmax(0,1fr)_minmax(0,1.75fr)]">
-        <label className={label}>
-          Tonnage
-          <select
-            className={field}
-            value={tonnage}
-            onChange={(event) =>
-              onChange(
-                mechTemplateFor(Number(event.target.value), techBase, walkMP),
-              )
-            }
-          >
-            {weights.map((weight) => (
-              <option key={weight} value={weight}>
-                {weight} t
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={label}>
-          Walk MP
-          <select
-            className={field}
-            value={walkMP}
-            onChange={(event) =>
-              onChange(
-                mechTemplateFor(tonnage, techBase, Number(event.target.value)),
-              )
-            }
-          >
-            {Array.from({ length: range.max - range.min + 1 }, (_, i) => (
-              <option key={i} value={i + range.min}>
-                {i + range.min} walk / {calculateRunMP(i + range.min)} run
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={`${label} max-[380px]:col-span-2`}>
-          Year
-          <input
+        <Select
+          variant="compact"
+          label="Tonnage"
+          className="tabular-nums"
+          value={tonnage}
+          onChange={(event) =>
+            onChange(
+              mechTemplateFor(Number(event.target.value), techBase, walkMP),
+            )
+          }
+          options={weights.map((weight) => ({
+            value: String(weight),
+            label: `${weight} t`,
+          }))}
+        />
+        <Select
+          variant="compact"
+          label="Walk MP"
+          className="tabular-nums"
+          value={walkMP}
+          onChange={(event) =>
+            onChange(
+              mechTemplateFor(tonnage, techBase, Number(event.target.value)),
+            )
+          }
+          options={Array.from(
+            { length: range.max - range.min + 1 },
+            (_, i) => ({
+              value: String(i + range.min),
+              label: `${i + range.min} walk / ${calculateRunMP(i + range.min)} run`,
+            }),
+          )}
+        />
+        <div className="max-[380px]:col-span-2">
+          <Input
             ref={yearRef}
+            variant="compact"
             type="number"
             inputMode="numeric"
-            className={field}
+            label="Year"
+            className="tabular-nums"
             aria-invalid={yearError}
             min={MECH_DESIGN_YEAR.min}
             max={MECH_DESIGN_YEAR.max}
@@ -118,7 +112,7 @@ export function MechStarterFields({
             aria-describedby={noteId}
             onChange={(event) => onYear(event.target.value)}
           />
-        </label>
+        </div>
       </div>
       <p
         role={yearError ? 'alert' : undefined}

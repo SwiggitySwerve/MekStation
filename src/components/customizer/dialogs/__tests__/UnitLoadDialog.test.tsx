@@ -295,8 +295,8 @@ describe('UnitLoadDialog', () => {
     );
     expect(blank.className).toContain('h-11');
     expect(settings.className).toContain('h-11');
-    expect(blank.className).toContain('dialog-btn-primary');
-    expect(settings.className).not.toContain('dialog-btn-primary');
+    expect(blank).toHaveClass('bg-accent');
+    expect(settings).not.toHaveClass('bg-accent');
   });
 
   it('marks the selected catalog row with a tint, accent bar and check', async () => {

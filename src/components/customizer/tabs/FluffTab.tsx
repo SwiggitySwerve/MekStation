@@ -22,6 +22,8 @@ import {
 import { FluffSectionIndex } from '@/components/customizer/fluff/FluffSectionIndex';
 import { FluffSideColumn } from '@/components/customizer/fluff/FluffSideColumn';
 import { customizerStyles as cs } from '@/components/customizer/styles';
+import { Select } from '@/components/ui/Input';
+import { Notice } from '@/components/ui/Notice';
 
 export interface FluffTabProps {
   role?: string;
@@ -83,9 +85,9 @@ export function FluffTab({
       className={`@container flex flex-col gap-5 p-4 ${className}`}
     >
       {isReadOnly && (
-        <div className={cs.panel.notice} role="status">
+        <Notice tone="info">
           This unit&apos;s descriptive details are view only.
-        </div>
+        </Notice>
       )}
 
       <FluffSectionIndex
@@ -141,19 +143,18 @@ export function FluffTab({
               <label className={cs.text.label} htmlFor="fluff-role">
                 Combat Role
               </label>
-              <select
+              <Select
+                variant="compact"
                 id="fluff-role"
                 value={role}
                 disabled={isReadOnly || !onRoleChange}
                 onChange={(event) => onRoleChange?.(event.target.value)}
-                className={`${cs.select.full} min-h-11 scroll-mt-20`}
-              >
-                <option value="">Select a role</option>
-                {!roleIsKnown && <option value={role}>{role}</option>}
-                {ROLES.map((option) => (
-                  <option key={option}>{option}</option>
-                ))}
-              </select>
+                className="scroll-mt-20"
+                placeholder="Select a role"
+                options={(roleIsKnown ? ROLES : [role, ...ROLES]).map(
+                  (option) => ({ value: option, label: option }),
+                )}
+              />
             </div>
           </section>
 

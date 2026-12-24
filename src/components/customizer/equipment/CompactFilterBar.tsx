@@ -6,6 +6,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { Button } from '@/components/ui/Button';
+import { SearchField } from '@/components/ui/SearchField';
 import { CATALOG_OTHER_CATEGORIES } from '@/stores/useEquipmentStore.filters';
 import { EquipmentCategory } from '@/types/equipment';
 import { getCategoryIndicatorClass } from '@/utils/colors/equipmentColors';
@@ -179,29 +180,15 @@ export function CompactFilterBar({
       >
         {/* Wide screens give Search its own row, so the Filters summary and
             How to Add get a full row under it instead of squeezing beside it. */}
-        <div className="relative max-w-full min-w-32 flex-1 basis-0 lg:basis-full">
-          <input
-            type="text"
+        <div className="max-w-full min-w-32 flex-1 basis-0 lg:basis-full">
+          <SearchField
             data-equipment-search
-            aria-label="Search equipment"
+            label="Search equipment"
             value={search}
-            onChange={(event) => onSearchChange(event.target.value)}
+            onChange={onSearchChange}
             placeholder="Search..."
-            className="bg-surface-raised border-border-theme placeholder-text-theme-secondary text-text-theme-primary focus:outline-accent min-h-11 w-full rounded border px-3 pr-11 text-sm focus:outline-2 focus:outline-offset-[-2px]"
+            className="text-sm"
           />
-          {search && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => onSearchChange('')}
-              title="Clear search"
-              aria-label="Clear search"
-              className="absolute top-0 right-0 !min-w-11 !px-2"
-            >
-              {' '}
-              <AppIcon name="close" size="inline" aria-hidden="true" />
-            </Button>
-          )}
         </div>
         <EquipmentControlPopover
           ariaLabel="Visibility filters"

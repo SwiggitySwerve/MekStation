@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { Button } from '@/components/ui/Button';
+import { Disclosure } from '@/components/ui/Disclosure';
 
 import { ResetConfirmationDialog } from '../dialogs/ResetConfirmationDialog';
 import { ColorLegend } from '../shared/ColorLegend';
@@ -250,10 +251,14 @@ export function CriticalSlotsToolbar({
               </button>
             ))}
             {placementIssues.length > 0 && (
-              <details className="border-border-theme border-t px-2">
-                <summary className="flex min-h-11 cursor-pointer items-center text-xs text-yellow-400">
-                  {placementIssues.length} placement issues
-                </summary>
+              <Disclosure
+                title={
+                  <span className="text-xs text-yellow-400">
+                    {placementIssues.length} placement issues
+                  </span>
+                }
+                className="border-border-theme border-t"
+              >
                 {placementIssues.map((issue, index) => (
                   <button
                     key={`${issue.instanceId}-${index}`}
@@ -267,7 +272,7 @@ export function CriticalSlotsToolbar({
                     {issue.message}
                   </button>
                 ))}
-              </details>
+              </Disclosure>
             )}
             {notice && (
               <p className="text-text-theme-secondary border-border-theme border-t px-3 py-2 text-xs">
