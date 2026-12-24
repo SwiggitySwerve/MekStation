@@ -1,3 +1,9 @@
+import type { IAIPlayer } from '@/simulation/ai/IAIPlayer';
+import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
+
+import { SeededRandom } from '@/simulation/core/SeededRandom';
+import { InvariantRunner } from '@/simulation/invariants/InvariantRunner';
+import { runAttackPhase } from '@/simulation/runner/phases/weaponAttackRunner';
 /**
  * A gun that explodes does so once, when a critical first hits it, and does
  * its damage inside the 'Mech (MegaMek 48fcb2f64a1b
@@ -8,6 +14,7 @@ import {
   GameSide,
   type CombatLocation,
   type IAttackResolvedPayload,
+  type IGameEvent,
   type ICriticalHitResolvedPayload,
   type IDamageAppliedPayload,
 } from '@/types/gameplay';
@@ -160,6 +167,57 @@ describe('a gun that explodes only at times (EquipmentType.java:470-501)', () =>
       battle.session.getSession().currentState.units.attacker.componentDamage
         ?.weaponsDestroyed,
     ).toContain(id);
+  });
+});
+
+describe("the simulator's Hyper-Velocity autocannon (HVACWeaponHandler.java:102-125)", () => {
+  it('blows up on an attack roll of 2 and hits nothing', () => {
+    const battle = catalogBattle(MAULER, 4);
+    const { id } = gunOf(battle, /hvac/i);
+    const state = battle.session.getSession().currentState;
+    // Every die is a 1, so the attack roll is 2.
+    const random = new SeededRandom(1);
+    random.next = () => 0;
+    const events: IGameEvent[] = [];
+    const botPlayer = {
+      playAttackPhase: ({ unitId }: { unitId: string }) =>
+        unitId === 'attacker'
+          ? {
+              type: GameEventType.AttackDeclared,
+              payload: {
+                attackerId: unitId,
+                targetId: 'target',
+                weapons: [id],
+              },
+            }
+          : null,
+    } as unknown as IAIPlayer;
+    const after = runAttackPhase({
+      state,
+      botPlayer,
+      invariantRunner: new InvariantRunner(),
+      violations: [],
+      events,
+      gameId: 'game',
+      random,
+      weaponsByUnit: new Map([['attacker', battle.attacker.weapons]]),
+      manifestsByUnit: new Map<string, CriticalSlotManifest>([
+        ['attacker', state.units.attacker.criticalSlotManifest!],
+      ]),
+    });
+    const of = <T>(type: GameEventType) =>
+      events
+        .filter((event) => event.type === type)
+        .map(({ payload }) => payload as T);
+    expect(
+      of<IAttackResolvedPayload>(GameEventType.AttackResolved),
+    ).toMatchObject([{ weaponId: id, hit: false }]);
+    expect(
+      of<ICriticalHitResolvedPayload>(GameEventType.CriticalHitResolved)[0],
+    ).toMatchObject({ unitId: 'attacker', weaponId: id, explosionDamage: 10 });
+    expect(after.units.attacker.componentDamage?.weaponsDestroyed).toContain(
+      id,
+    );
   });
 });
 

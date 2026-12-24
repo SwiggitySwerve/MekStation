@@ -24,6 +24,7 @@ import {
   rollSkillDice,
 } from '@/utils/gameplay/naturalAptitude';
 import { smallUnitDamageGroups } from '@/utils/gameplay/smallUnitFire';
+import { isHyperVelocityAutocannon } from '@/utils/gameplay/weaponExplosion';
 import { incomingArcOnMount } from '@/utils/gameplay/weaponMountFiringArc';
 import { entryAt } from '@/utils/indexed';
 
@@ -33,6 +34,7 @@ import type { buildWeaponAttackModifierPayload } from './weaponAttackModifierPay
 
 import { type createD6Roller, createGameEvent } from './utils';
 import { applyAMSInterceptionResult } from './weaponAttackAMSResolution';
+import { explodeShooterOnTwo } from './weaponAttackAttackerBlast';
 import {
   appendWeaponAttackInvalidEvent,
   isUnavailableWeaponAttackTarget,
@@ -275,8 +277,8 @@ function resolveShotOnBoard(
   });
 
   const spotterLost = hasLostSpotter(currentState, shot);
-  if (spotterLost || attackRoll < declaredAttack.toHitNumber) {
-    return resolveWeaponAttackMiss({
+  const miss = (): IGameState =>
+    resolveWeaponAttackMiss({
       currentState,
       events,
       gameId,
@@ -291,6 +293,26 @@ function resolveShotOnBoard(
       attackRoll,
       toHitNumber: declaredAttack.toHitNumber,
       firingArc,
+    });
+  // A gun that blows up fires nothing, whatever the roll had to beat. It
+  // explodes by the rounds left once this shot's is spent.
+  const gunBlows =
+    attackRoll === 2 && isHyperVelocityAutocannon(baseWeapon.name);
+  if (gunBlows || spotterLost || attackRoll < declaredAttack.toHitNumber) {
+    currentState = miss();
+    if (!gunBlows) return currentState;
+    return explodeShooterOnTwo({
+      state: currentState,
+      unitId,
+      weapon: baseWeapon,
+      attackRoll,
+      manifest: getOrSeedManifest(unitId),
+      events,
+      gameId,
+      d6Roller,
+      weaponsByUnit,
+      manifestsByUnit,
+      optionalRules,
     });
   }
 

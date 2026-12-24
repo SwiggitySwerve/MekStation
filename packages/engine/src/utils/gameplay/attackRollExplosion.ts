@@ -58,20 +58,12 @@ export function explodeOnTwo(
   shot: IShotRoll,
   d6Roller: D6Roller,
 ): IGameSession {
-  const unit = entryAt(session.currentState.units, shot.unitId);
-  const slot = explodingSlot(unit, shot);
-  if (!unit.componentDamage || !slot) return session;
-  const { events } = resolveCriticalHits(
-    shot.unitId,
-    slot.location as CombatLocation,
-    {
-      ...unit.criticalSlotManifest,
-      ...criticalSlotsNow(unit, { [slot.location]: [slot.entry] }),
-    },
-    unit.componentDamage,
-    () => 1,
-    1,
+  const blast = criticalsOnTwo(
+    entryAt(session.currentState.units, shot.unitId),
+    shot,
   );
+  if (!blast) return session;
+  const { events } = blast;
   return appendCritInducedAmmoExplosionEvents({
     session: emitCriticalEvents(
       session,
@@ -85,4 +77,27 @@ export function explodeOnTwo(
     d6Roller,
     phase: GamePhase.WeaponAttack,
   });
+}
+
+/**
+ * The critical hit the blast is on the unit's own slots, or undefined when
+ * nothing goes off. The player's battle and the simulator both apply it.
+ */
+export function criticalsOnTwo(
+  unit: IUnitGameState,
+  shot: IShotRoll,
+): ReturnType<typeof resolveCriticalHits> | undefined {
+  const slot = explodingSlot(unit, shot);
+  if (!unit.componentDamage || !slot) return undefined;
+  return resolveCriticalHits(
+    shot.unitId,
+    slot.location as CombatLocation,
+    {
+      ...unit.criticalSlotManifest,
+      ...criticalSlotsNow(unit, { [slot.location]: [slot.entry] }),
+    },
+    unit.componentDamage,
+    () => 1,
+    1,
+  );
 }
