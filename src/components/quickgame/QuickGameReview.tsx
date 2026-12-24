@@ -8,6 +8,7 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { describeBattleConditions } from '@/constants/scenario/battleConditions';
 import { BATTLE_SETUP_RULES } from '@/constants/scenario/battleSetupRules';
 import { getAppliedModifiers } from '@/constants/scenario/modifiers';
+import { modifiersForForce } from '@/constants/scenario/modifiers/batteredForce';
 import { FACTION_NAMES } from '@/constants/scenario/rats';
 import { resolveQuickGameEnemy } from '@/lib/quick-game/quickGameEnemyFaction';
 import { quickGameConditions } from '@/lib/quick-game/quickGameOpponent';
@@ -131,9 +132,12 @@ function quickGameVictoryConditions(
 
 function ModifierDisplay(): React.ReactElement {
   const game = useQuickGameSelector((state) => state.game);
-  const modifiers = getAppliedModifiers(
-    game?.scenario?.modifiers ?? [],
-    game?.scenario?.turnLimit ?? 0,
+  const modifiers = modifiersForForce(
+    getAppliedModifiers(
+      game?.scenario?.modifiers ?? [],
+      game?.scenario?.turnLimit ?? 0,
+    ),
+    game?.playerForce.units.map((unit) => unit.sourceUnitId) ?? [],
   );
 
   if (modifiers.length === 0) {
