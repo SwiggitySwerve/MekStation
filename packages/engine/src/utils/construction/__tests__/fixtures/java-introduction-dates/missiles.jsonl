@@ -22,7 +22,7 @@
 {"file":"weapons/missile-lrm.json","id":"balrm3os","year":3053,"java":"CLBALRM3OS","citation":"weapons/battleArmor/clan/lrm/CLBALRM3OS.java:56,78-79"}
 {"file":"weapons/missile-lrm.json","id":"balrm4","year":3053,"java":"CLBALRM4","citation":"weapons/battleArmor/clan/lrm/CLBALRM4.java:56,77-78"}
 {"file":"weapons/missile-lrm.json","id":"balrm4os","year":3053,"java":"CLBALRM4OS","citation":"weapons/battleArmor/clan/lrm/CLBALRM4OS.java:56,78-79"}
-{"file":"weapons/missile-lrm.json","id":"balrm5-os","year":2660,"java":"LRM 5 (OS)","citation":"weapons/lrms/innerSphere/oneShot/ISLRM5OS.java:55,81-84"}
+{"file":"weapons/missile-lrm.json","id":"balrm5-os","year":3053,"java":"CLBALRM5 (OS)","citation":"weapons/battleArmor/clan/lrm/CLBALRM5OS.java:55,79-80"}
 {"file":"weapons/missile-lrm.json","id":"improved-lrm-10","year":2815,"java":"Improved LRM 10","citation":"weapons/lrms/clan/improvedLRM/CLImprovedLRM10.java:58,78-78"}
 {"file":"weapons/missile-lrm.json","id":"improved-lrm-15","year":2815,"java":"Improved LRM 15","citation":"weapons/lrms/clan/improvedLRM/CLImprovedLRM15.java:58,78-78"}
 {"file":"weapons/missile-lrm.json","id":"improved-lrm-20","year":2815,"java":"Improved LRM 20","citation":"weapons/lrms/clan/improvedLRM/CLImprovedLRM20.java:58,78-78"}
