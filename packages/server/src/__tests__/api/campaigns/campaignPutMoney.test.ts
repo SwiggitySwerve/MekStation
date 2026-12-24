@@ -14,6 +14,7 @@ import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExten
 import type { IPartsInventoryItem } from '@/types/campaign/PartsInventory';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
+import { batchId } from '@/lib/campaign/acquisition/shoppingList';
 import { companyPartPrice } from '@/lib/campaign/contracts/employerSupport';
 import {
   partSalePrice,
@@ -23,6 +24,7 @@ import { purchaseUnit } from '@/lib/campaign/markets/unitMarket';
 import { sellUnitFromCampaign } from '@/lib/campaign/markets/unitSale';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
+import { trainingTransactionId } from '@/lib/campaign/progression/skillTrainingEntry';
 import { payForOrder, refundOrder } from '@/lib/campaign/repair/orderPayment';
 import { recordTransaction } from '@/lib/finances/FinanceService';
 import idHandler from '@/pages/api/campaigns/[id]';
@@ -31,6 +33,7 @@ import {
   getSQLiteService,
   resetSQLiteService,
 } from '@/services/persistence/SQLiteService';
+import { getPilotRepository, getPilotService } from '@/services/pilots';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import {
@@ -38,8 +41,17 @@ import {
   UnitMarketType,
 } from '@/types/campaign/markets/marketTypes';
 import { Money } from '@/types/campaign/Money';
+import { PilotType } from '@/types/pilot';
 
 import { useCampaignE2eEnvironment } from './campaignE2eEnvironment';
+
+let mockJournal = true;
+jest.mock('@/lib/campaign/sync/campaignJournalAuthorityEnabled', () => ({
+  isCampaignJournalAuthorityEnabled: () => mockJournal,
+}));
+afterEach(() => {
+  mockJournal = true;
+});
 
 type Roster = NonNullable<Parameters<typeof buildSerializedCampaign>[3]>;
 
@@ -293,3 +305,88 @@ it('refunds an order of an earlier save once', async () => {
   const twice = refunded(two)(cancelled);
   expect((await put(envelope(twice), 3)).status).toBe(403);
 });
+
+it('refunds the found part of an order, and never more than was paid', async () => {
+  const start = base();
+  const two = companyPartPrice(start, 'medium-laser', 2);
+  await put(envelope(start), 0);
+  const waiting = ordered(two)(start);
+  await put(envelope(waiting), 1);
+  // One of the two lasers was found and became a batch of its own.
+  const batch = batchId('o-1', new Date('3025-02-01T00:00:00.000Z'), 0, 1);
+  const cancel = (campaign: ICampaign, orderId: string, price: number) => ({
+    ...campaign,
+    finances: refundOrder(campaign, {
+      orderId,
+      price,
+      description: 'Cancelled',
+    }),
+    shoppingList: { items: [] },
+  });
+  const half = cancel(waiting, batch, two / 2);
+  const tooMuch = cancel(half, 'o-1', two);
+  expect((await put(envelope(tooMuch), 2)).body.error).toMatch(/refund/);
+  expect((await put(envelope(half), 2)).status).toBe(200);
+  expect((await put(envelope(tooMuch), 3)).body.error).toMatch(/refund/);
+  const rest = cancel(half, 'o-1', two / 2);
+  expect((await put(envelope(rest), 3)).status).toBe(200);
+});
+
+it.each([
+  ['the row alone', false],
+  ['the row and the journal', true],
+])(
+  'takes the experience of paid training with %s, or saves nothing',
+  async (_what, journal) => {
+    mockJournal = journal;
+    const pilots = getPilotService();
+    const created = pilots.createPilot({
+      identity: { name: 'Mara Voss' },
+      type: PilotType.Persistent,
+      skills: { gunnery: 4, piloting: 5 },
+      startingXp: 0,
+    });
+    const pilotId = created.id!;
+    const plain = base();
+    const start = {
+      ...plain,
+      options: { ...plain.options, trainingCostsMoney: true },
+    };
+    expect((await put(envelope(start), 0)).status).toBe(200);
+    const trained = (price: number) => ({
+      ...start,
+      finances: recordTransaction(start.finances, {
+        id: trainingTransactionId(
+          { pilotId, skill: 'gunnery', rating: 3 },
+          start.currentDate,
+        ),
+        type: TransactionType.Expense,
+        amount: new Money(price),
+        date: start.currentDate,
+        description: 'Gunnery 3 training for Mara Voss',
+      }),
+    });
+    const gunnery = () => pilots.getPilot(pilotId)?.skills.gunnery;
+    const refused = async (price: number, reason: RegExp) => {
+      const { status, body } = await put(envelope(trained(price)), 1);
+      expect([status, body.code]).toEqual([403, 'MONEY_MISMATCH']);
+      expect(body.error).toMatch(reason);
+      expect(gunnery()).toBe(4);
+    };
+
+    await refused(1_999_999, /paid for in full/);
+    // The money is there and the experience is not: neither is taken.
+    await refused(2_000_000, /Insufficient XP/);
+    getPilotRepository().addXp(pilotId, 1_000);
+    const before = pilots.getPilot(pilotId)!.career!.xp;
+    // Still version 1, so the refused saves stored nothing.
+    expect((await put(envelope(trained(2_000_000)), 1)).status).toBe(200);
+    expect(gunnery()).toBe(3);
+    const after = pilots.getPilot(pilotId)!.career!.xp;
+    expect(after).toBeLessThan(before);
+    // The same save sent again is stale and trains nobody twice.
+    expect((await put(envelope(trained(2_000_000)), 1)).status).toBe(409);
+    expect(gunnery()).toBe(3);
+    expect(pilots.getPilot(pilotId)!.career!.xp).toBe(after);
+  },
+);

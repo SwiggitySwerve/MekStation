@@ -18,6 +18,7 @@ import { Money } from '@/types/campaign/Money';
 
 import type { IUnitSaleValue } from '../markets/unitSale';
 
+import { orderOfBatch } from '../acquisition/shoppingList';
 import { companyPartPrice } from '../contracts/employerSupport';
 import {
   boughtUnitId,
@@ -29,6 +30,11 @@ import { partSalePrice } from '../markets/partSale';
 import { purchaseUnit } from '../markets/unitMarket';
 import { countParts } from '../partsInventory';
 import { deserializeCampaignBody } from '../persistence/serializeCampaign';
+import { skillTrainingPrice } from '../progression/skillTrainingCost';
+import {
+  trainingOfTransaction,
+  type ISkillTraining,
+} from '../progression/skillTrainingEntry';
 import { orderRefund } from '../repair/orderPayment';
 
 /** The sale price of a stored unit, worked out from the design on the server. */
@@ -50,6 +56,30 @@ const sameEntry = (
 const signed = ({ type, amount }: SerializedTransaction): number =>
   signFor(type as TransactionType) * amount;
 
+/**
+ * The entries this save adds. The co-op ledger also moves by commands of the
+ * campaign host, so its order says nothing there.
+ */
+function addedEntries(
+  { finances: { transactions: before }, coopSession }: SerializedCampaignBody,
+  incoming: SerializedCampaignBody,
+): readonly SerializedTransaction[] {
+  const { transactions } = incoming.finances;
+  if (!(coopSession ?? incoming.coopSession))
+    return transactions.slice(before.length);
+  const known = new Set(before.map(({ id }) => id));
+  return transactions.filter(({ id }) => !known.has(id));
+}
+
+/** The training steps this save pays for. */
+export const savedTrainings = (
+  stored: SerializedCampaignBody,
+  incoming: SerializedCampaignBody,
+): readonly ISkillTraining[] =>
+  addedEntries(stored, incoming).flatMap(
+    ({ id }) => trainingOfTransaction(id) ?? [],
+  );
+
 /** Why the save's money does not follow from what is stored, if it does not. */
 export function savedMoneyRefusal(
   stored: SerializedCampaignBody,
@@ -57,13 +87,10 @@ export function savedMoneyRefusal(
   salePriceOf: StoredUnitSalePrice,
 ): string | undefined {
   const before = stored.finances.transactions;
-  const known = new Set(before.map(({ id }) => id));
   // The co-op ledger also moves by commands of the campaign host, which the
   // stored row can lag behind; there only the trades are checked.
   const shared = !!(stored.coopSession ?? incoming.coopSession);
-  const added = shared
-    ? incoming.finances.transactions.filter(({ id }) => !known.has(id))
-    : incoming.finances.transactions.slice(before.length);
+  const added = addedEntries(stored, incoming);
   if (added.some(({ amount }) => !Number.isFinite(amount)))
     return 'An entry of the finances has no valid amount.';
   const net = added.reduce((sum, entry) => sum + signed(entry), 0);
@@ -92,6 +119,7 @@ export function savedMoneyRefusal(
   return (
     purchaseRefusal(start, stored, incoming, added) ??
     hireRefusal(start, added) ??
+    trainingRefusal(start, incoming, added) ??
     unitSaleRefusal(start, stored, incoming, added, salePriceOf) ??
     partSaleRefusal(start, incoming, added) ??
     orderRefusal(start, stored, incoming, added) ??
@@ -159,6 +187,23 @@ function hireRefusal(
     );
   });
   return underpaid ? 'A recruit was not paid for in full.' : undefined;
+}
+
+/** A training step cost its price, and the campaign had the money for it. */
+function trainingRefusal(
+  { options }: ICampaignWithCommand,
+  incoming: SerializedCampaignBody,
+  added: readonly SerializedTransaction[],
+): string | undefined {
+  for (const { id, amount } of added) {
+    const step = trainingOfTransaction(id);
+    if (!step) continue;
+    if (amount < skillTrainingPrice(step.skill, step.rating + 1, options))
+      return 'Training was not paid for in full.';
+    if (incoming.finances.balance < 0)
+      return 'The campaign cannot pay for this training.';
+  }
+  return undefined;
 }
 
 function unitSaleRefusal(
@@ -243,20 +288,31 @@ function orderRefusal(
   return underpaid ? 'An order was not paid for in full.' : undefined;
 }
 
-/** A refund returns a share of what that order cost, once it is closed. */
+/**
+ * A refund returns a share of what is left of the order's payment, once the
+ * order is closed. Units found early are a batch of their own (`batchId`) and
+ * share the payment of their order. Each refund is rounded by itself.
+ */
 function refundRefusal(
   start: ICampaignWithCommand,
   incoming: SerializedCampaignBody,
   added: readonly SerializedTransaction[],
 ): string | undefined {
   const ledger = incoming.finances.transactions;
-  for (const { id, amount } of added) {
-    if (!id.startsWith(REFUND)) continue;
+  const refunds = added.filter(({ id }) => id.startsWith(REFUND));
+  for (const { id } of refunds) {
     const orderId = id.slice(REFUND.length);
-    const paid = ledger.find((one) => one.id === ORDER + orderId)?.amount ?? 0;
-    if (
-      amount > Math.max(orderRefund(start, paid), orderRefund(incoming, paid))
-    )
+    const order = orderOfBatch(orderId);
+    const ofOrder = (one: SerializedTransaction): boolean =>
+      one.id.startsWith(REFUND) &&
+      orderOfBatch(one.id.slice(REFUND.length)) === order;
+    const total = (entries: readonly SerializedTransaction[]): number =>
+      entries.reduce((sum, { amount }) => sum + amount, 0);
+    const now = refunds.filter(ofOrder);
+    const paid = ledger.find((one) => one.id === ORDER + order)?.amount ?? 0;
+    const left = paid - total(ledger.filter(ofOrder)) + total(now);
+    const due = Math.max(orderRefund(start, left), orderRefund(incoming, left));
+    if (total(now) > due + (now.length - 1))
       return 'A refund is more than the order cost.';
     if (
       ledger.filter((one) => one.id === id).length > 1 ||

@@ -7,10 +7,11 @@ A campaign is one record that the page saves whole. Days, repairs and trades are
 - **Unit sale.** The unit was on the stored roster, has left it and brings no more than the design kept on the server is worth (`storedSalePrice`).
 - **Part sale.** It brings no more than the lots that left the stores.
 - **Order.** A part ordered on the stored day was paid at its price. The lower price counts when options or repairs changed in the same save.
-- **Refund.** It follows a payment of the same order, at the campaign's refund share, once, and the order is closed.
+- **Refund.** It follows a payment of the same order, at the campaign's refund share, once, and the order is closed. Units found before the rest are a batch with a refund of their own; all refunds of one order stay within its payment.
 - **Recruit.** The person cost what the stored offer says.
+- **Training.** The step cost its price and the balance covers it. The experience is taken in the transaction that stores the save (`trainSavedPilots`), so neither happens without the other.
 
-A purchase and a sale first save what is unsaved (`saveBeforeTrade`), then save the trade on its own. So the stored record is the one whose price the player saw, and a refused trade is taken back.
+A purchase, a sale and paid training first save what is unsaved (`saveBeforeTrade`), then save the trade on its own. So the stored record is the one whose price the player saw, and a refused trade is taken back.
 
 In a co-op campaign the host's commands also move the money, and the stored row can lag behind them. There the trades are checked, but not the sum of the ledger.
 

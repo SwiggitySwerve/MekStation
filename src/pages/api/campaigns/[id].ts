@@ -31,7 +31,8 @@
  *          for a part the campaign's options rule out is refused `403` with
  *          code `PART_NOT_ALLOWED` (`orderableParts`), and one whose money
  *          does not follow from the stored record with `MONEY_MISMATCH`
- *          (`savedMoneyRefusal`). Every refusal writes
+ *          (`savedMoneyRefusal`). Training paid for in the save takes the
+ *          pilot's experience in the same transaction. Every refusal writes
  *          nothing and tells the live host nothing.
  * DELETE — removes the server record; `204`. Idempotent. While a live
  *          co-op host holds the campaign, everyone is refused: no usable
@@ -89,6 +90,10 @@ import { CampaignAssignmentError } from '@/services/campaignPersistence/captureA
 import { findSoloWorkspace } from '@/services/campaignPersistence/SoloWorkspaceStore';
 import { storedSalePrice } from '@/services/campaignPersistence/storedSalePrice';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
+import {
+  SavedTrainingError,
+  trainSavedPilots,
+} from '@/services/pilots/trainSavedPilots';
 
 /**
  * The typed stale-write refusal (umbrella 8.3/8.4). Carries the server's
@@ -477,13 +482,15 @@ export default async function handler(
           body.envelope.body,
           storedSalePrice,
         );
-      if (moneyRefusal) {
+      const refuseMoney = (error: string): void =>
         res.status(403).json({
-          error: moneyRefusal,
+          error,
           kind: 'refused',
           code: MONEY_MISMATCH,
           reason: 'money-mismatch',
         });
+      if (moneyRefusal) {
+        refuseMoney(moneyRefusal);
         return;
       }
 
@@ -497,6 +504,18 @@ export default async function handler(
             : body.baseVersion === 0 && isCampaignJournalAuthorityEnabled()
               ? 'genesis'
               : null;
+        // Paid training takes its experience with the save or not at all.
+        const train = () => {
+          if (stored.kind === 'ok')
+            trainSavedPilots(stored.record.body, body.envelope.body);
+        };
+        const saveWithTraining = getSQLiteService()
+          .getDatabase()
+          .transaction(() => {
+            const saved = saveOrdinaryCampaign(body.envelope, body.baseVersion);
+            if (saved.kind === 'ok') train();
+            return saved;
+          }).immediate;
         const save = async () => {
           // Verification and the writer queue can yield. Recheck at the write
           // boundary; both persistence paths start their SQLite work synchronously.
@@ -508,7 +527,7 @@ export default async function handler(
             throw sessionChanged;
           }
           return purpose === null
-            ? saveOrdinaryCampaign(body.envelope, body.baseVersion)
+            ? saveWithTraining()
             : saveCampaignRecordThroughJournal(
                 new SQLiteEventJournal(getSQLiteService().getDatabase(), () =>
                   new Date().toISOString(),
@@ -520,6 +539,7 @@ export default async function handler(
                   hostInstanceId: getOrCreateHostInstanceId(),
                   occurredAt: new Date().toISOString(),
                   origin: 'ordinary-put',
+                  alongside: train,
                 },
               );
         };
@@ -608,6 +628,10 @@ export default async function handler(
       } catch (error) {
         if (error === sessionChanged && live !== null) {
           refuseLiveWrite(res, live.matchId, 403, 'live-session-changed');
+          return;
+        }
+        if (error instanceof SavedTrainingError) {
+          refuseMoney(error.message);
           return;
         }
         if (error instanceof CampaignAssignmentError) {
