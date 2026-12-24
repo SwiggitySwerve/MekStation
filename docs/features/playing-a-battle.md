@@ -4,7 +4,7 @@
 
 Open **Quick Game** at `/gameplay/quick`. Setup has three steps.
 
-1. **Select Units.** Add units from the list or choose [saved combat-ready biped BattleMechs](designing-a-unit.md#check-battle-eligibility).
+1. **Select Units.** Add units from the list or choose [saved designs that can fight](designing-a-unit.md#check-battle-eligibility).
 2. **Configure.** Choose the scenario type, difficulty, enemy skill and map, then generate the scenario.
 3. **Review.** Check both forces and pick how to play.
 
