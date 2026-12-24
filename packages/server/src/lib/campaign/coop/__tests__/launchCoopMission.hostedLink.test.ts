@@ -542,10 +542,6 @@ describe('launchCoopMission through the real routes', () => {
     );
   }
 
-  /**
-   * The page after a reload. It holds no receipt, and a started match needs
-   * no picks and no roster, so none are given.
-   */
   /** Ends the battle with a result, as the game master's concession does. */
   async function concede(matchId: string): Promise<void> {
     const { playerId } = fixture.host;
@@ -568,6 +564,10 @@ describe('launchCoopMission through the real routes', () => {
     );
   }
 
+  /**
+   * The page after a reload. It holds no receipt, and a started match needs
+   * no picks and no roster, so none are given.
+   */
   async function reloadedLaunch(
     scenarioId = 'scenario-a',
     battleIds: readonly string[] = [],
