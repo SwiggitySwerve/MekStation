@@ -119,6 +119,8 @@ it('shows display names and navigates with the family id', async () => {
     'Infantry',
     'ProtoMechs',
     'Gun Emplacements',
+    'Buildings',
+    'Handheld Weapons',
   ]);
   fireEvent.change(selector, { target: { value: 'battlearmor' } });
   expect(mockRouter.push).toHaveBeenCalledWith(

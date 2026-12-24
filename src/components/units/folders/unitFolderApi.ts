@@ -1,15 +1,23 @@
 /**
- * Browser client for the vault folder routes, as far as saved designs use them.
+ * Browser client for the vault folder routes, as far as the folder screens use
+ * them: saved designs, pilots and forces.
  */
 import type { IFolderItem, IVaultFolder } from '@/types/vault';
 
-/** A folder and the ids of the saved designs filed in it. */
+import { FOLDER_ITEM_KINDS, type FolderItemKind } from './folderItemKinds';
+
+/** A folder, as one kind of page sees it. */
 export interface IUnitFolder {
   readonly id: string;
   readonly name: string;
   readonly parentId: string | null;
-  /** May still hold ids of designs that no longer exist. */
-  readonly unitIds: ReadonlySet<string>;
+  /**
+   * Ids of the page's kind filed here. May still hold ids of things that no
+   * longer exist.
+   */
+  readonly itemIds: ReadonlySet<string>;
+  /** Every kind the folder holds, the page's own included. */
+  readonly held: ReadonlySet<FolderItemKind>;
 }
 
 export interface IAddToFolderResult {
@@ -69,19 +77,24 @@ async function mapWithLimit<T, R>(
   return results;
 }
 
-/** Every folder with its design memberships: one items request per folder. */
-export async function listUnitFolders(): Promise<IUnitFolder[]> {
+/** Every folder with its members of one kind: one items request per folder. */
+export async function listUnitFolders(
+  kind: FolderItemKind = 'unit',
+): Promise<IUnitFolder[]> {
   const { folders } = await send<{ folders: IVaultFolder[] }>(FOLDERS_URL);
   return mapWithLimit(folders, async ({ id, name, parentId }) => {
     const { items } = await send<{ items: IFolderItem[] }>(
       `${folderUrl(id)}/items`,
     );
-    const unitIds = new Set(
-      items
-        .filter((item) => item.itemType === 'unit')
-        .map((item) => item.itemId),
+    const itemIds = new Set(
+      items.filter((item) => item.itemType === kind).map((item) => item.itemId),
     );
-    return { id, name, parentId, unitIds };
+    const held = new Set(
+      items
+        .map((item) => item.itemType as FolderItemKind)
+        .filter((itemType) => itemType in FOLDER_ITEM_KINDS),
+    );
+    return { id, name, parentId, itemIds, held };
   });
 }
 
@@ -102,22 +115,24 @@ export async function deleteUnitFolder(folderId: string): Promise<void> {
 
 export async function addUnitsToFolder(
   folderId: string,
-  unitIds: readonly string[],
+  itemIds: readonly string[],
+  itemType: FolderItemKind = 'unit',
 ): Promise<IAddToFolderResult> {
   return send<IAddToFolderResult>(`${folderUrl(folderId)}/items`, 'POST', {
-    items: unitIds.map((itemId) => ({ itemId, itemType: 'unit' })),
+    items: itemIds.map((itemId) => ({ itemId, itemType })),
   });
 }
 
 /** The route removes one item per request; returns how many were not removed. */
 export async function removeUnitsFromFolder(
   folderId: string,
-  unitIds: readonly string[],
+  itemIds: readonly string[],
+  itemType: FolderItemKind = 'unit',
 ): Promise<number> {
-  const removed = await mapWithLimit(unitIds, (itemId) =>
+  const removed = await mapWithLimit(itemIds, (itemId) =>
     send(`${folderUrl(folderId)}/items`, 'DELETE', {
       itemId,
-      itemType: 'unit',
+      itemType,
     }).then(
       () => true,
       () => false,

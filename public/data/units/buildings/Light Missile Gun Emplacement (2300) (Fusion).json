@@ -1,0 +1,70 @@
+{
+  "id": "light-missile-gun-emplacement-2300-fusion",
+  "chassis": "Light Missile Gun Emplacement",
+  "model": "(2300) (Fusion)",
+  "unitType": "Building",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "AGE_OF_WAR",
+  "year": 2300,
+  "tonnage": 0,
+  "buildingType": "Light",
+  "buildingClass": "Gun Emplacement",
+  "height": 1,
+  "constructionFactor": 30,
+  "armorPoints": 20,
+  "equipment": [
+    {
+      "id": "lrm-5",
+      "name": "LRM 5(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "lrm-5",
+      "name": "LRM 5(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "machine-gun",
+      "name": "Machine Gun(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "machine-gun",
+      "name": "Machine Gun(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "searchlight",
+      "name": "Searchlight(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-mg-full",
+      "name": "IS Ammo MG - Full",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-lrm-5",
+      "name": "IS Ammo LRM-5",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-lrm-5",
+      "name": "IS Ammo LRM-5",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-lrm-5",
+      "name": "IS Ammo LRM-5",
+      "location": "Level 0"
+    },
+    {
+      "id": "fusion-powergenerator",
+      "name": "FUSION PowerGenerator:SIZE:4.0",
+      "location": "Level 0",
+      "size": 4
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

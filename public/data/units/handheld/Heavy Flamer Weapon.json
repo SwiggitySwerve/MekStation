@@ -1,0 +1,37 @@
+{
+  "id": "heavy-flamer-weapon",
+  "chassis": "Heavy Flamer Weapon",
+  "model": "",
+  "unitType": "Handheld Weapon",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "EXPERIMENTAL",
+  "era": "CIVIL_WAR",
+  "year": 3068,
+  "tonnage": 6.5,
+  "armorPoints": 16,
+  "equipment": [
+    {
+      "id": "heavy-flamer",
+      "name": "Heavy Flamer",
+      "location": "GUN"
+    },
+    {
+      "id": "heavy-flamer",
+      "name": "Heavy Flamer",
+      "location": "GUN"
+    },
+    {
+      "id": "heavy-flamer",
+      "name": "Heavy Flamer",
+      "location": "GUN"
+    },
+    {
+      "id": "is-heavy-flamer-ammo",
+      "name": "IS Heavy Flamer Ammo:Shots10#",
+      "location": "GUN",
+      "shots": 10
+    }
+  ],
+  "source": "TR:Proto",
+  "sourceTechType": "IS Level 4"
+}

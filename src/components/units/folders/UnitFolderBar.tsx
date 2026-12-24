@@ -1,12 +1,18 @@
 /**
- * Folders for saved designs: choose which designs the page lists, make, rename
- * and delete folders, and file the ticked designs.
+ * Folders for saved designs, pilots or forces: choose which of them the page
+ * lists, make, rename and delete folders, and file the ticked ones. The server
+ * keeps one set of folders for all three; a page counts only its own kind.
  */
 import { useEffect, useRef, useState } from 'react';
 
 import { Button, Notice } from '@/components/ui';
 import { pressedTint } from '@/components/units/pressedTint';
 
+import {
+  FOLDER_ITEM_KINDS,
+  heldKindWords,
+  type FolderItemKind,
+} from './folderItemKinds';
 import {
   addUnitsToFolder,
   createUnitFolder,
@@ -32,6 +38,22 @@ interface UnitFolderBarProps {
   readonly onFilterChange: (ids: ReadonlySet<string> | null) => void;
 }
 
+interface FolderBarProps {
+  readonly kind: FolderItemKind;
+  /** Ids of everything of this kind that the page can list. */
+  readonly itemIds: readonly string[];
+  /** What the player has ticked on the page. */
+  readonly selectedIds: ReadonlySet<string>;
+  /** null = everything; otherwise only these ids are shown. */
+  readonly onFilterChange: (ids: ReadonlySet<string> | null) => void;
+  /** Told which sort of view is open, for the page's empty state. */
+  readonly onViewChange?: (view: FolderViewKind) => void;
+  /** When given, the bar counts the ticked ones and offers to untick them. */
+  readonly onClearSelection?: () => void;
+}
+
+export type FolderViewKind = 'all' | 'unfiled' | 'folder';
+
 /** Folder ids are "folder-<uuid>", so these two cannot collide with one. */
 const ALL = 'all';
 const UNFILED = 'unfiled';
@@ -41,10 +63,6 @@ type OpenDialog = 'create' | 'rename' | 'delete' | 'add' | null;
 interface Outcome {
   readonly tone: 'success' | 'error';
   readonly text: string;
-}
-
-function designs(count: number): string {
-  return `${count} ${count === 1 ? 'design' : 'designs'}`;
 }
 
 function errorMessage(error: unknown): string {
@@ -60,6 +78,7 @@ function ViewButton({
   readonly label: string;
   readonly count?: number;
   readonly active: boolean;
+  /** Marks the open view by its outline, where the page has its own primary. */
   readonly onClick: () => void;
 }): React.ReactElement {
   return (
@@ -80,12 +99,34 @@ function ViewButton({
   );
 }
 
+/** The folder bar of the Custom Units page. */
 export function UnitFolderBar({
   unitIds,
   selectedIds,
   onFilterChange,
 }: UnitFolderBarProps): React.ReactElement {
-  const { state, reload } = useUnitFolders();
+  return (
+    <FolderBar
+      kind="unit"
+      itemIds={unitIds}
+      selectedIds={selectedIds}
+      onFilterChange={onFilterChange}
+    />
+  );
+}
+
+export function FolderBar({
+  kind,
+  itemIds,
+  selectedIds,
+  onFilterChange,
+  onViewChange,
+  onClearSelection,
+}: FolderBarProps): React.ReactElement {
+  const words = FOLDER_ITEM_KINDS[kind];
+  const counted = (count: number): string =>
+    `${count} ${count === 1 ? words.one : words.many}`;
+  const { state, reload } = useUnitFolders(kind);
   const [view, setView] = useState(ALL);
   const [dialog, setDialog] = useState<OpenDialog>(null);
   const [notice, setNotice] = useState<Outcome | null>(null);
@@ -99,14 +140,14 @@ export function UnitFolderBar({
   const open = labelled.find((entry) => entry.folder.id === view);
   const activeView = ready && (view === UNFILED || open) ? view : ALL;
 
-  const unfiled = unitIds.filter(
-    (id) => !folders.some((folder) => folder.unitIds.has(id)),
+  const unfiled = itemIds.filter(
+    (id) => !folders.some((folder) => folder.itemIds.has(id)),
   );
   const membersOf = (folder: IUnitFolder): string[] =>
-    unitIds.filter((id) => folder.unitIds.has(id));
-  const ticked = unitIds.filter((id) => selectedIds.has(id));
+    itemIds.filter((id) => folder.itemIds.has(id));
+  const ticked = itemIds.filter((id) => selectedIds.has(id));
   const tickedInOpen = open
-    ? ticked.filter((id) => open.folder.unitIds.has(id))
+    ? ticked.filter((id) => open.folder.itemIds.has(id))
     : [];
 
   const shown =
@@ -127,6 +168,16 @@ export function UnitFolderBar({
     const ids = JSON.parse(filterKey) as string[] | null;
     report.current(ids === null ? null : new Set(ids));
   }, [filterKey]);
+
+  const viewKind: FolderViewKind =
+    activeView === ALL || activeView === UNFILED ? activeView : 'folder';
+  const reportView = useRef(onViewChange);
+  useEffect(() => {
+    reportView.current = onViewChange;
+  });
+  useEffect(() => {
+    reportView.current?.(viewKind);
+  }, [viewKind]);
 
   function choose(next: string): void {
     setView(next);
@@ -174,12 +225,13 @@ export function UnitFolderBar({
   }
 
   async function remove(folder: IUnitFolder): Promise<string | null> {
+    const held = heldKindWords(folder.held, kind);
     return change(async () => {
       await deleteUnitFolder(folder.id);
       setView(ALL);
       return {
         tone: 'success',
-        text: `Folder "${folder.name}" deleted. Its designs stay saved.`,
+        text: `Folder "${folder.name}" deleted. Its ${held} stay saved.`,
       };
     });
   }
@@ -187,15 +239,15 @@ export function UnitFolderBar({
   async function addTicked(folderId: string): Promise<string | null> {
     const target = labelled.find((entry) => entry.folder.id === folderId);
     if (!target) return 'Choose a folder.';
-    const fresh = ticked.filter((id) => !target.folder.unitIds.has(id));
+    const fresh = ticked.filter((id) => !target.folder.itemIds.has(id));
     const present = ticked.length - fresh.length;
     return change(async () => {
       const { added, failed } = fresh.length
-        ? await addUnitsToFolder(folderId, fresh)
+        ? await addUnitsToFolder(folderId, fresh, kind)
         : { added: 0, failed: 0 };
-      const parts = [`Added ${designs(added)} to "${target.label}".`];
-      if (present) parts.push(`${designs(present)} already there.`);
-      if (failed) parts.push(`${designs(failed)} could not be added.`);
+      const parts = [`Added ${counted(added)} to "${target.label}".`];
+      if (present) parts.push(`${counted(present)} already there.`);
+      if (failed) parts.push(`${counted(failed)} could not be added.`);
       return { tone: failed ? 'error' : 'success', text: parts.join(' ') };
     });
   }
@@ -203,21 +255,21 @@ export function UnitFolderBar({
   async function removeTicked(folder: IUnitFolder): Promise<void> {
     setRemoving(true);
     setNotice(null);
-    const failed = await removeUnitsFromFolder(folder.id, tickedInOpen);
+    const failed = await removeUnitsFromFolder(folder.id, tickedInOpen, kind);
     const removed = tickedInOpen.length - failed;
     await reload();
     setRemoving(false);
-    const parts = [`Removed ${designs(removed)} from "${folder.name}".`];
-    if (failed) parts.push(`${designs(failed)} could not be removed.`);
+    const parts = [`Removed ${counted(removed)} from "${folder.name}".`];
+    if (failed) parts.push(`${counted(failed)} could not be removed.`);
     setNotice({ tone: failed ? 'error' : 'success', text: parts.join(' ') });
   }
 
   return (
-    <section aria-label="Design Folders" className="mb-6 min-w-0 space-y-3">
+    <section aria-label={words.regionLabel} className="mb-6 min-w-0 space-y-3">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <ViewButton
-          label="All Designs"
-          count={unitIds.length}
+          label={words.allLabel}
+          count={itemIds.length}
           active={activeView === ALL}
           onClick={() => choose(ALL)}
         />
@@ -258,7 +310,8 @@ export function UnitFolderBar({
             </Button>
           }
         >
-          Folders could not be loaded, so all designs are shown. {state.message}
+          Folders could not be loaded, so all {words.many} are shown.{' '}
+          {state.message}
         </Notice>
       )}
 
@@ -266,11 +319,19 @@ export function UnitFolderBar({
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           {ticked.length > 0 && (
             <>
+              {onClearSelection && (
+                <>
+                  <span className="text-text-theme-primary text-sm font-semibold">
+                    {ticked.length} Selected
+                  </span>
+                  <Button onClick={onClearSelection}>Clear Selection</Button>
+                </>
+              )}
               {folders.length > 0 ? (
                 <Button onClick={() => openDialog('add')}>Add To Folder</Button>
               ) : (
                 <span className="text-text-theme-secondary text-sm">
-                  Make a folder to group the selected designs.
+                  Make a folder to group the selected {words.many}.
                 </span>
               )}
               {open && tickedInOpen.length > 0 && (
@@ -319,6 +380,7 @@ export function UnitFolderBar({
       {dialog === 'delete' && open && (
         <DeleteFolderDialog
           folderName={open.label}
+          heldWords={heldKindWords(open.folder.held, kind)}
           hasSubfolders={folders.some(
             (folder) => folder.parentId === open.folder.id,
           )}

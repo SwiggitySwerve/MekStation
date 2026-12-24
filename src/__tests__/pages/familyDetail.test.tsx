@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { gunRows } from '@/pages-modules/units/GunEmplacementPage';
+import { gunRows } from '@/pages-modules/units/LookUpUnitPage';
 import DetailPage from '@/pages/compendium/units/[id]';
 
 const mockRouter = { query: {} as Record<string, string>, isReady: true };
@@ -290,4 +290,64 @@ it('names every mount of all emplacements without a source code', () => {
   expect(
     Array.from(names.keys()).filter((name) => /^(IS|CL)[A-Z]|:/.test(name)),
   ).toEqual([]);
+});
+
+/** The page of one committed look-up unit. */
+async function renderLookUp(family: string, file: string, badge: string) {
+  mockRouter.query = { family, id: 'x' };
+  const unit = JSON.parse(
+    fs.readFileSync(`public/data/units/${family}/${file}.json`, 'utf8'),
+  );
+  global.fetch = jest
+    .fn()
+    .mockResolvedValue({ json: async () => ({ success: true, data: unit }) });
+  render(<DetailPage />);
+  expect((await screen.findAllByText(badge))[0]).toBeVisible();
+}
+
+it('shows what a building file states and nothing it does not', async () => {
+  await renderLookUp(
+    'buildings',
+    'Assault Air Defense Missile Emplacement (3075) (External)',
+    'Building',
+  );
+  expect(cardRows('Building')).toEqual([
+    'Building Type Hardened',
+    'Building Class Gun Emplacement',
+    'Height 1',
+    'Construction Factor 150',
+    'Armor Points 150',
+    'Year 3075',
+    'Era Jihad',
+    'Rules Level Advanced',
+  ]);
+  expect(cardRows('Weapons')).toEqual([
+    'Arrow IV Launcher ×2',
+    'ER Large Laser ×1',
+  ]);
+  expect(cardRows('Ammunition')).toEqual([
+    'Arrow IV Air-Defense Arrow (ADA) Missiles Ammo ×10',
+  ]);
+  expect(cardRows('Power Generator')).toEqual([
+    'External Power Generator (16 t) ×1',
+  ]);
+  expect(cardRows('Other Equipment')).toEqual(['Searchlight (Mounted) ×1']);
+  for (const absent of [/customiz/i, /compare/i, /movement/i, /battle value/i])
+    expect(screen.queryByText(absent)).not.toBeInTheDocument();
+});
+
+it('shows what a handheld weapon file states and nothing it does not', async () => {
+  await renderLookUp('handheld', 'MML Weapon', 'Handheld Weapon');
+  expect(cardRows('Handheld Weapon')).toEqual([
+    'Tonnage 6.5 t',
+    'Armor Points 16',
+    'Year 3067',
+    'Era Civil War',
+    'Rules Level Experimental',
+    'Source TR:Proto',
+  ]);
+  expect(cardRows('Weapons')).toEqual(['MML 7 ×1']);
+  expect(cardRows('Ammunition')).toEqual(['MML 7 LRM Ammo (17 shots) ×1']);
+  for (const absent of [/customiz/i, /compare/i, /movement/i, /battle value/i])
+    expect(screen.queryByText(absent)).not.toBeInTheDocument();
 });
