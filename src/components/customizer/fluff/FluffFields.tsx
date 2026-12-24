@@ -33,34 +33,27 @@ export function formatSystemLabel(system: string): string {
 
 const DISABLED_FIELD = 'disabled:cursor-not-allowed disabled:opacity-60';
 
-const OPTIONAL_TAG = 'text-text-theme-muted text-sm';
-
 /**
- * Field label with a muted "(Optional)" tag while an optional field is empty,
- * the same marker the Overview form uses.
- * `section` uses the small-caps section-label style the rest of the
+ * Field label. `section` uses the small-caps section-label style the rest of the
  * customizer uses for sub-section headings.
  */
 export function FieldLabel({
   htmlFor,
   label,
-  showOptional,
   variant = 'plain',
 }: {
   htmlFor: string;
   label: string;
-  showOptional: boolean;
   variant?: 'plain' | 'section';
 }): React.ReactElement {
   return (
-    <div className="mb-1.5 flex items-baseline gap-2">
+    <div className="mb-1.5">
       <label
         className={variant === 'section' ? cs.text.subsection : cs.text.label}
         htmlFor={htmlFor}
       >
         {label}
       </label>
-      {showOptional && <span className={OPTIONAL_TAG}>(Optional)</span>}
     </div>
   );
 }
@@ -134,7 +127,6 @@ const REMOVE_BUTTON = [
 export function NameValueRow({
   id,
   label,
-  optional = false,
   placeholder,
   value,
   disabled,
@@ -145,8 +137,6 @@ export function NameValueRow({
 }: {
   id: string;
   label: string;
-  /** Show an "(Optional)" tag while the value is empty. */
-  optional?: boolean;
   placeholder?: string;
   value: string;
   disabled: boolean;
@@ -155,16 +145,12 @@ export function NameValueRow({
   removeLabel?: string;
   removeTitle?: string;
 }): React.ReactElement {
-  const showOptional = optional && !disabled && value === '';
   return (
     <div className={`group/row ${SIDE_LABEL_ROW}`}>
       <div className="min-w-0">
         <label htmlFor={id} className={`${cs.text.label} break-words`}>
           {label}
         </label>
-        {showOptional && (
-          <span className={`${OPTIONAL_TAG} block`}>(Optional)</span>
-        )}
       </div>
       <div className="relative min-w-0">
         <Input

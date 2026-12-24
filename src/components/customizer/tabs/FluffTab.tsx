@@ -90,6 +90,12 @@ export function FluffTab({
         </Notice>
       )}
 
+      {!isReadOnly && (
+        <p className="text-text-theme-secondary text-sm">
+          Every field here is optional.
+        </p>
+      )}
+
       <FluffSectionIndex
         fluff={fluff}
         role={role}

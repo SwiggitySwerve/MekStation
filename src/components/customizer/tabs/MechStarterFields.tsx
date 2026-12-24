@@ -42,13 +42,16 @@ export function MechStarterFields({
         <legend className="text-text-theme-secondary mb-1.5 text-sm font-medium">
           Quick Fill
         </legend>
-        <div className="grid grid-cols-4 gap-1.5 max-[360px]:grid-cols-2">
+        <div className="grid grid-cols-4 gap-2 max-[360px]:grid-cols-2">
           {UNIT_TEMPLATES.map((preset) => (
             <button
               key={preset.id}
               type="button"
+              aria-pressed={
+                preset.tonnage === tonnage && preset.walkMP === walkMP
+              }
               onClick={() => onChange({ ...preset, techBase })}
-              className="bg-surface-deep border-border-theme hover:border-accent focus-visible:outline-accent min-h-11 min-w-0 rounded-md border !px-1 py-1.5 text-center text-sm leading-snug focus-visible:outline-2"
+              className="bg-surface-deep border-border-theme hover:border-accent aria-pressed:border-accent focus-visible:outline-accent min-h-11 min-w-0 rounded-md border !px-1 py-1.5 text-center text-sm leading-snug focus-visible:outline-2"
             >
               <span className="text-text-theme-primary block font-medium">
                 {preset.name.replace(' Mech', '')}

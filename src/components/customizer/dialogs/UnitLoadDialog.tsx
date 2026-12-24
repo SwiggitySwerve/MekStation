@@ -261,12 +261,7 @@ export function UnitLoadDialog({
         <h3 id={titleId} className={cs.dialog.headerTitle}>
           {onCreateBlankUnit ? 'Add Unit' : 'Load Unit from Library'}
         </h3>
-        <IconButton
-          icon="close"
-          label="Close dialog"
-          onClick={onCancel}
-          className="min-h-11 min-w-11"
-        />
+        <IconButton icon="close" label="Close dialog" onClick={onCancel} />
       </div>
 
       {onCreateBlankUnit && (
@@ -283,10 +278,9 @@ export function UnitLoadDialog({
             <div className="flex min-w-0 flex-col gap-1.5">
               <Button
                 type="button"
-                variant="primary"
                 onClick={onCreateBlankUnit}
                 aria-describedby={`${titleId}-blank-help`}
-                className="h-11 max-sm:w-full max-sm:!px-3 sm:min-w-52 sm:px-6"
+                className="max-sm:w-full"
               >
                 New Blank Unit
               </Button>
@@ -303,7 +297,7 @@ export function UnitLoadDialog({
                   type="button"
                   onClick={onConfigureNewUnit}
                   aria-describedby={`${titleId}-configure-help`}
-                  className="h-11 max-sm:w-full max-sm:!px-3"
+                  className="max-sm:w-full"
                 >
                   Set Up a New Unit…
                 </Button>
@@ -355,7 +349,6 @@ export function UnitLoadDialog({
                 action={
                   <Button
                     type="button"
-                    variant="primary"
                     onClick={() => setRetryCount((count) => count + 1)}
                   >
                     Retry Loading Library
@@ -387,31 +380,26 @@ export function UnitLoadDialog({
             <Notice>{unitLoadError}</Notice>
           </div>
         ) : (
-          <span className="text-text-theme-secondary text-sm max-sm:w-full">
+          <span
+            id={`${titleId}-load-hint`}
+            className="text-text-theme-secondary text-sm max-sm:w-full"
+          >
             {formatNumberWithSeparators(filteredUnits.length)} unit
-            {filteredUnits.length !== 1 ? 's' : ''} found
+            {filteredUnits.length !== 1 ? 's' : ''} found.
+            {!selectedUnit &&
+              filteredUnits.length > 0 &&
+              ' Select one to load.'}
           </span>
         )}
-        {/* Cancel, then the disabled Load Unit with its reason right beside
-            it (directly above it on phones, at 13px), so the hint reads as
-            why the button is off rather than as a separate label. */}
         <div className="flex w-full items-center justify-end gap-2 max-sm:flex-col sm:w-auto sm:flex-none">
           <Button
             type="button"
             variant="ghost"
             onClick={onCancel}
-            className="max-sm:hidden sm:mr-2"
+            className="max-sm:hidden"
           >
             Cancel
           </Button>
-          {!selectedUnit && (
-            <span
-              id={`${titleId}-load-hint`}
-              className="text-text-theme-secondary text-center text-[13px] leading-[18px] sm:text-sm"
-            >
-              Select a unit to load
-            </span>
-          )}
           <Button
             type="button"
             variant="primary"
@@ -425,7 +413,7 @@ export function UnitLoadDialog({
                   ? `${titleId}-load-hint`
                   : undefined
             }
-            className="w-full border sm:w-auto"
+            className="w-full sm:w-auto"
           >
             {isLoadingUnit ? 'Loading Unit…' : 'Load Unit'}
           </Button>

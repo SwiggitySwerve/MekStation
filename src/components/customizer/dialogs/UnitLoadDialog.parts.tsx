@@ -47,7 +47,9 @@ function getFamilyLabel(unit: UnitWithSource) {
   return UNIT_FAMILY_LABELS[unit.family ?? 'battlemechs'];
 }
 
+/** Units without a mass of their own, such as infantry, show a dash. */
 function getMassLabel(unit: UnitWithSource) {
+  if (!unit.tonnage) return '—';
   return formatNativeUnitMass(unit.tonnage, {
     kilogramStandard: usesSmallSupportKilogramReadout(unit),
     tonPrecision: Number.isInteger(unit.tonnage) ? 0 : 1,
@@ -270,9 +272,12 @@ function UnitTableRow({
         role="cell"
         className="text-text-theme-secondary mt-1 block text-xs tabular-nums sm:table-cell sm:px-3 sm:py-1.5 sm:text-right sm:text-sm"
       >
-        {getMassLabel(unit)}
+        <span className={unit.tonnage ? undefined : 'max-sm:hidden'}>
+          {getMassLabel(unit)}
+          <span className="sm:hidden"> · </span>
+        </span>
         <span className="sm:hidden">
-          {` · ${getFamilyLabel(unit)}`}
+          {getFamilyLabel(unit)}
           {unit.year ? ` · ${unit.year}` : ''} · {getTechLabel(unit)}
           {unit.role ? ` · ${unit.role}` : ''} · <UnitSourceLabel unit={unit} />
         </span>
@@ -301,11 +306,13 @@ function UnitTableRow({
 function UnitVariantLabel({ unit }: { unit: UnitWithSource }) {
   return (
     <div className="inline-flex items-center gap-1.5">
-      {unit.variant}
+      {unit.variant || (
+        <span className="text-text-theme-secondary max-sm:hidden">—</span>
+      )}
       {unit.source === 'custom' &&
         unit.currentVersion &&
         unit.currentVersion > 1 && (
-          <span className="rounded bg-blue-500/20 px-1 py-0.5 text-[10px] leading-none text-blue-400">
+          <span className="rounded bg-blue-500/20 px-1 py-0.5 text-xs leading-none text-blue-400">
             v{unit.currentVersion}
           </span>
         )}

@@ -28,6 +28,7 @@ import {
 import { SaveDialogFields } from './SaveUnitDialogFields';
 import {
   SaveDialogFooter,
+  SAVE_BLOCKED_ID,
   type SaveDialogStatus as ValidationStatus,
 } from './SaveUnitDialogFooter';
 import { SaveUnitDialogPreview } from './SaveUnitDialogPreview';
@@ -430,15 +431,22 @@ export function SaveUnitDialog({
             variant={variant}
           />
 
-          {/* Validation status */}
-          <div className="min-h-[24px]">
-            <ValidationStatusIndicator
-              result={validationResult}
-              status={status}
-            />
-          </div>
+          <div id={SAVE_BLOCKED_ID} className="space-y-3">
+            <div className="min-h-[24px]">
+              {hasNames ? (
+                <ValidationStatusIndicator
+                  result={validationResult}
+                  status={status}
+                />
+              ) : (
+                <p className="text-text-theme-secondary text-sm">
+                  Enter a chassis name and a variant to save.
+                </p>
+              )}
+            </div>
 
-          <SaveUnitDialogConstructionStatus {...constructionValidation} />
+            <SaveUnitDialogConstructionStatus {...constructionValidation} />
+          </div>
 
           {/* Preview */}
           <SaveUnitDialogPreview chassis={chassis} variant={variant} />

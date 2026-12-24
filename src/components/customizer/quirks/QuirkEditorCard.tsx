@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 
 import type { IQuirkCatalogEntry } from '@/utils/gameplay/quirkModifiers';
 
@@ -17,6 +17,7 @@ export function QuirkPicker({
   readonly onAdd: (id: string) => void;
 }): React.ReactElement {
   const [chosen, setChosen] = useState('');
+  const hintId = useId();
   const selected = quirks.find((quirk) => quirk.id === chosen);
   return (
     <div className="min-w-0 space-y-1">
@@ -31,14 +32,13 @@ export function QuirkPicker({
           label: `${quirk.name} (${quirk.isPositive ? 'Good' : 'Bad'})`,
         }))}
       />
-      {selected && (
-        <p className="text-text-theme-secondary text-xs">
-          {selected.combatEffect}
-        </p>
-      )}
+      <p id={hintId} className="text-text-theme-secondary text-xs">
+        {selected ? selected.combatEffect : 'Pick one from the list to add it.'}
+      </p>
       <Button
         type="button"
         aria-label={`Add ${label}`}
+        aria-describedby={hintId}
         disabled={!selected}
         onClick={() => {
           if (selected) onAdd(selected.id);

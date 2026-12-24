@@ -71,7 +71,6 @@ export function FluffManufacturingCard({
         <NameValueRow
           id="fluff-manufacturer"
           label="Manufacturer"
-          optional
           value={fluff.manufacturer ?? ''}
           disabled={!editable}
           onChange={(value) => update('manufacturer', value)}
@@ -79,7 +78,6 @@ export function FluffManufacturingCard({
         <NameValueRow
           id="fluff-primary-factory"
           label="Primary Factory"
-          optional
           value={fluff.primaryFactory ?? ''}
           disabled={!editable}
           onChange={(value) => update('primaryFactory', value)}

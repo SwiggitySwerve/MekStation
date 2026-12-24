@@ -438,7 +438,7 @@ describe('FluffTab', () => {
     });
     expect(add).toBeEnabled();
   });
-  it('tags empty optional fields, and drops the tag once they are filled', () => {
+  it('says every field is optional once, with no tag beside a field', () => {
     const { rerender } = render(
       <FluffTab
         fluff={{ history: 'Written' }}
@@ -447,14 +447,17 @@ describe('FluffTab', () => {
       />,
     );
 
-    const variants = screen.getByTestId('fluff-field-variants');
-    // The same "(Optional)" marker as the Overview form.
-    expect(variants).toHaveTextContent('(Optional)');
-    expect(within(variants).getByText('(Optional)')).toHaveClass('text-sm');
+    // `getByText` fails on a second copy.
+    expect(screen.getByText('Every field here is optional.')).toHaveClass(
+      'text-sm',
+    );
+    expect(screen.queryByText('(Optional)')).not.toBeInTheDocument();
+    expect(screen.getByTestId('fluff-field-variants')).not.toHaveTextContent(
+      'Optional',
+    );
     expect(screen.getByTestId('fluff-field-history')).not.toHaveTextContent(
       'Optional',
     );
-    // The tag is not part of the label, so the field name stays exact.
     expect(screen.getByLabelText('Variants')).toBeInTheDocument();
 
     rerender(
@@ -464,14 +467,20 @@ describe('FluffTab', () => {
         onFluffChange={jest.fn()}
       />,
     );
+    expect(
+      screen.getByText('Every field here is optional.'),
+    ).toBeInTheDocument();
     expect(screen.getByTestId('fluff-field-variants')).not.toHaveTextContent(
       'Optional',
     );
   });
 
-  it('does not show Optional tags on a view-only unit', () => {
+  it('does not say fields are optional on a view-only unit', () => {
     render(<FluffTab fluff={{}} />);
 
+    expect(
+      screen.queryByText('Every field here is optional.'),
+    ).not.toBeInTheDocument();
     expect(screen.queryByText('(Optional)')).not.toBeInTheDocument();
   });
 

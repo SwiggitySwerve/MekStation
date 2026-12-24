@@ -12,6 +12,9 @@ export type SaveDialogStatus =
   | 'custom-conflict'
   | 'error';
 
+/** The dialog's status lines, which say why Save is off. */
+export const SAVE_BLOCKED_ID = 'save-unit-status';
+
 export function SaveDialogFooter({
   canSave,
   isSaving,
@@ -51,7 +54,7 @@ export function SaveDialogFooter({
         variant="primary"
         onClick={handleSave}
         disabled={!canSave}
-        className="min-w-[100px]"
+        aria-describedby={canSave ? undefined : SAVE_BLOCKED_ID}
       >
         {isSaving
           ? 'Saving...'
