@@ -244,6 +244,8 @@ export interface IUnitTokenBase {
   readonly secondaryFacing?: Facing;
   /** Hexsides each directional torso mount weapon is turned, by weapon id. */
   readonly mountFacings?: Readonly<Record<string, number>>;
+  /** A 'Mech's arms are flipped to the rear. */
+  readonly armsFlipped?: boolean;
   /** Fog display state for redacted or last-known enemy contacts. */
   readonly fogStatus?: UnitFogStatus;
   /** Sensor range in hexes; HexMapDisplay draws a ring when present. */

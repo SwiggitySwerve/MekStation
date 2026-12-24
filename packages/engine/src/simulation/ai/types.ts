@@ -288,6 +288,10 @@ export interface IAIUnitState {
   readonly secondaryFacing?: Facing;
   /** As `IUnitGameState.mountFacings`. */
   readonly mountFacings?: Readonly<Record<string, number>>;
+  /** As `IUnitGameState.armsFlipped`. */
+  readonly armsFlipped?: boolean;
+  /** The unit may flip its arms to the rear; absent when it may not. */
+  readonly armsMayFlip?: boolean;
   /** A dual-turret vehicle's front turret, and whether it may still turn. */
   readonly frontTurretFacing?: Facing;
   readonly frontTurretMayTurn?: boolean;

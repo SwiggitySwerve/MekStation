@@ -75,6 +75,11 @@ import {
 } from '@/types/gameplay/GameSessionStatusEvents';
 import { plural } from '@/utils/formatting/plural';
 import {
+  ammoFeedOrderText,
+  isAmmoFeedOrder,
+} from '@/utils/gameplay/ammoFeedChoice';
+import { ARM_FLIP_ORDER_ID, armFlipOrderText } from '@/utils/gameplay/armFlip';
+import {
   isMountOrder,
   mountOrderText,
 } from '@/utils/gameplay/directionalTorsoMounts';
@@ -206,6 +211,10 @@ function equipmentOrderText(
   p: IEquipmentSwitchedPayload,
   name: (unitId: string) => string,
 ): string {
+  if (p.weaponId === ARM_FLIP_ORDER_ID)
+    return `${name(p.unitId)} ${armFlipOrderText(p.on)}`;
+  if (p.weaponId && isAmmoFeedOrder(p.weaponId))
+    return `${name(p.unitId)} ${ammoFeedOrderText(p.weaponId)}`;
   if (p.weaponId && isMountOrder(p.weaponId))
     return `${name(p.unitId)} ${mountOrderText(p.weaponId, p.on)}`;
   const shield = shieldOrder(p.weaponId);

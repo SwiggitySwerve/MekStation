@@ -8,6 +8,7 @@ import {
 } from '@/types/gameplay/GameSessionStatusEvents';
 import { findAvailableAmmoBin } from '@/utils/gameplay/ammoTracking';
 import { selectedAmmoWeaponType } from '@/utils/gameplay/ammoTracking/weapons';
+import { ARM_FLIP_ORDER_ID } from '@/utils/gameplay/armFlip';
 import { getLiveWeaponLegality } from '@/utils/gameplay/attackLegality';
 import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/componentDamage';
 import {
@@ -308,6 +309,13 @@ function ecmOrders({
   };
   const order = worth('eccm') > worth('ecm') ? 'eccm' : 'ecm';
   return order === mode ? [] : [{ kind: 'UnitOrder', order }];
+}
+
+/** The flip the chosen shots were planned with. */
+function armOrders({ attack }: IGearSituation): readonly GearOrder[] {
+  return attack?.payload.flipArms
+    ? [{ kind: 'SwitchEquipment', on: true, weaponId: ARM_FLIP_ORDER_ID }]
+    : [];
 }
 
 /** The orders to give, in this order; none for a unit without such gear. */
