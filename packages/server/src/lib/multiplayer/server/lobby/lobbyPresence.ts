@@ -6,6 +6,19 @@ import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
+/**
+ * Whether the match has a lobby whose host has not launched it. A co-op
+ * campaign and a co-op mission have no such lobby.
+ */
+export function awaitsLaunch(meta: IMatchMeta): boolean {
+  return (
+    meta.status === 'lobby' &&
+    (meta.seats ?? []).length > 0 &&
+    !meta.coopCampaign &&
+    !meta.coopMission
+  );
+}
+
 /** Whether the player sits in a seat of a match that is still in its lobby. */
 export function holdsLobbySeat(meta: IMatchMeta, playerId: string): boolean {
   return (
