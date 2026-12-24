@@ -3093,6 +3093,7 @@
   "scripts/miniatures/__tests__/gallerySwordGrip.test.ts",
   "scripts/miniatures/__tests__/galleryTalon.test.ts",
   "scripts/miniatures/__tests__/galleryThighFitting.test.ts",
+  "scripts/miniatures/__tests__/galleryThunderboltGuns.test.ts",
   "scripts/miniatures/__tests__/galleryTiedBoreHousing.test.ts",
   "scripts/miniatures/__tests__/galleryTieredOptics.test.ts",
   "scripts/miniatures/__tests__/galleryToolAssembly.test.ts",

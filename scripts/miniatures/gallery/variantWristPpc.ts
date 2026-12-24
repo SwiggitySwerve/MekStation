@@ -33,6 +33,7 @@ import { assembleCustomMount, seatHardware } from '../meshMemory';
 import { crosses, meshTree } from '../mounts/checks';
 import { matchesBarrel, pairedBarrel } from './barrels';
 import { fittingGate, keepsOnlyGaps } from './fittingIssues';
+import { measuredSeat } from './registration';
 import { seatContact } from './seats';
 import { fitsCarrier } from './stockHash';
 import { stripMesh } from './stripMesh';
@@ -109,8 +110,12 @@ function combinedSeat(levels: Carriers): ISeatHardpoint | undefined {
     high = sleeves(studio),
     low = sleeves(board);
   if (high.length !== 2 || low.length !== 2) return;
+  // The joined PPC replaces the two original sleeve fittings. The split
+  // saddles and extra arm points are for the ordinary, independent guns.
   const wrist = (row: ICarrier) =>
-    row.table.hardpoints.filter((s) => s.location === L.LEFT_ARM);
+    row.table.hardpoints
+      .filter((s) => s.location === L.LEFT_ARM && !s.extraPoint)
+      .map(measuredSeat);
   const seats = wrist(studio);
   if (seats.length !== 2 || !isDeepStrictEqual(seats, wrist(board))) return;
   const [a, b] = high.map((r, i) => pairedBarrel(low[i], r));

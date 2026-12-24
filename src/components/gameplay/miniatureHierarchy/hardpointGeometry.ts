@@ -274,13 +274,27 @@ export function validateSeatGeometry(
     if (
       !isRecord(saddle) ||
       !isFiniteVec3(saddle.center) ||
-      (saddle.center[0] === 0 && !backing) ||
+      (saddle.center[0] === 0 && !backing && !saddle.centerBore) ||
       !isFiniteVec3(saddle.size) ||
       !saddle.size.every(isPositiveFinite)
     ) {
       errors.push(
         `${where}: saddle requires a lateral offset or centered backing, finite center and positive finite size`,
       );
+    } else if (saddle.centerBore !== undefined) {
+      // The block must straddle the plug on all three axes. Only a plain
+      // seat takes this offset. A bay, side rail or layout has its own pose.
+      const { center, size } = saddle;
+      if (
+        saddle.centerBore !== true ||
+        hp.podFace ||
+        (isRecord(hp.extraPoint) && hp.extraPoint.side) ||
+        hp.weaponLayouts ||
+        center.some((v, i) => Math.abs(v) >= size[i] / 2)
+      )
+        errors.push(
+          `${where}: a saddle with a centered bore must span a plain seat`,
+        );
     }
   }
   if (hp.launcherFace !== undefined) {
