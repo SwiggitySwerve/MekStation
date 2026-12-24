@@ -10,8 +10,11 @@
  * - purchaseUnit: offer validation and purchase
  */
 
+import type { IRandomAssignmentTable } from '@/constants/scenario/rats/ratTypes';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 
+import { FS_CLAN_INVASION_RAT } from '@/constants/scenario/rats/clanInvasionRats';
+import { DC_SUCCESSION_WARS_RAT } from '@/constants/scenario/rats/successionWarsRats';
 import {
   ICampaign,
   createDefaultCampaignOptions,
@@ -494,6 +497,116 @@ describe('Unit Market', () => {
       const ids = offers.map((o) => o.id);
       const uniqueIds = new Set(ids);
       expect(uniqueIds.size).toBe(ids.length);
+    });
+  });
+
+  describe('faction unit tables', () => {
+    const contract = (id: string, employerId: string, targetId: string) => {
+      const made = createContract({
+        id,
+        name: id,
+        employerId,
+        targetId,
+        status: MissionStatus.ACTIVE,
+        endDate: '3070-12-31',
+      });
+      return [id, made] as const;
+    };
+    const serving = (year: string, employer: string, target: string) => ({
+      ...createTestCampaign(`${year}-06-15T00:00:00Z`),
+      missions: new Map([contract('contract-1', employer, target)]),
+    });
+    /** The designs offered by the employer roll and by the salvage roll. */
+    const rolled = (campaign: ICampaign) => {
+      const employer = new Set<string>();
+      const salvage = new Set<string>();
+      for (let seed = 0; seed < 600; seed++) {
+        const random = createSeededRandom(seed * 7919 + 1);
+        for (const offer of generateUnitOffers(campaign, random)) {
+          if (offer.marketType !== UnitMarketType.EMPLOYER) continue;
+          // The dice move a price at most 15 from 95 (employer) or 110 (salvage).
+          if (offer.pricePercent < 95) employer.add(offer.unitId);
+          if (offer.pricePercent > 110) salvage.add(offer.unitId);
+        }
+      }
+      return { employer, salvage };
+    };
+    const outside = (ids: Set<string>, table: IRandomAssignmentTable) => {
+      const named = table.entries.map((entry) => entry.sourceUnitId);
+      return Array.from(ids).filter((id) => !named.includes(id));
+    };
+
+    it("sells the employer's units and the enemy's salvage", () => {
+      const { employer, salvage } = rolled(serving('3050', 'Kurita', 'Davion'));
+      expect(outside(employer, DC_SUCCESSION_WARS_RAT)).toEqual([]);
+      expect(outside(salvage, FS_CLAN_INVASION_RAT)).toEqual([]);
+      expect(employer).toContain('grand-dragon-drg-1g');
+      expect(salvage).toContain('mongoose-mon-67');
+    });
+
+    it('keeps the general list for a faction without its own table', () => {
+      const general = UNIT_MARKET_DESIGNS.filter(
+        (one) => !one.clan && !one.tableOnly && one.year <= 3050,
+      ).map((one) => one.id);
+      const { employer, salvage } = rolled(
+        serving('3050', 'Jade Falcon', 'Liao'),
+      );
+      for (const ids of [employer, salvage]) {
+        expect(ids.size).toBeGreaterThan(20);
+        expect(Array.from(ids).filter((id) => !general.includes(id))).toEqual(
+          [],
+        );
+      }
+    });
+
+    it('uses a table only in the years it describes', () => {
+      for (const year of ['2900', '3062']) {
+        const { employer } = rolled(serving(year, 'Kurita', 'Davion'));
+        expect(outside(employer, DC_SUCCESSION_WARS_RAT)).not.toEqual([]);
+      }
+      // The Davion table is written for the Clan Invasion.
+      const { employer, salvage } = rolled(serving('3049', 'Kurita', 'Davion'));
+      expect(outside(employer, DC_SUCCESSION_WARS_RAT)).toEqual([]);
+      expect(outside(salvage, FS_CLAN_INVASION_RAT)).not.toEqual([]);
+    });
+
+    it('sells a table design only from the year it was built', () => {
+      const before = rolled(serving('3023', 'Kurita', 'Liao')).employer;
+      expect(before.size).toBeGreaterThan(0);
+      expect(before).not.toContain('grand-dragon-drg-1g');
+      expect(rolled(serving('3024', 'Kurita', 'Liao')).employer).toContain(
+        'grand-dragon-drg-1g',
+      );
+    });
+
+    it('never offers a table-only design from a general list', () => {
+      const general = createTestCampaign('3050-06-15T00:00:00Z');
+      const tableOnly = UNIT_MARKET_DESIGNS.filter((one) => one.tableOnly).map(
+        (one) => one.id,
+      );
+      expect(tableOnly).not.toEqual([]);
+      const offered = Array.from({ length: 600 }, (_, seed) =>
+        generateUnitOffers(general, createSeededRandom(seed * 7919 + 1)),
+      ).flat();
+      expect(offered.filter((one) => tableOnly.includes(one.unitId))).toEqual(
+        [],
+      );
+    });
+
+    it('rolls for every active contract, the same for the same day', () => {
+      const campaign = {
+        ...createTestCampaign('3050-06-15T00:00:00Z'),
+        missions: new Map([
+          contract('contract-1', 'Kurita', 'Davion'),
+          contract('contract-2', 'Steiner', 'Wolf'),
+        ]),
+      };
+      // A die of four gives each of the four rare rolls two offers.
+      const run = () => generateUnitOffers(campaign, () => 0.5);
+      expect(
+        run().filter((one) => one.marketType === UnitMarketType.EMPLOYER),
+      ).toHaveLength(8);
+      expect(run()).toEqual(run());
     });
   });
 

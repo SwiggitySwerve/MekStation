@@ -4,7 +4,8 @@
  * Which markets sell 'Mechs, how many and at what price follow MekHQ e7adc2c6f
  * AtBMonthlyUnitMarket.java:88-345 and UnitMarketType.java:142-183. The factory
  * market needs a company rating and the black market can cheat the buyer; the
- * game has neither, so those two sell nothing.
+ * game has neither, so those two sell nothing. The employer's roll draws from its
+ * own unit table and the salvage roll from the enemy's, where the game has one.
  *
  * @module lib/campaign/markets/unitMarket
  */
@@ -14,7 +15,9 @@ import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExten
 import type { IUnitMarketOffer } from '@/types/campaign/markets/marketTypes';
 import type { PartQuality } from '@/types/campaign/quality/PartQuality';
 
+import { selectUnitFromRAT } from '@/constants/scenario/rats';
 import { selectActiveContracts } from '@/lib/campaign/campaignCommandSelectors';
+import { ownUnitTable } from '@/lib/campaign/factionUnitTables';
 import { recordTransaction } from '@/lib/finances/FinanceService';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
@@ -34,7 +37,10 @@ import {
   unitOfferRefusal,
   unitTradeRefusal,
 } from './offerLifecycle';
-import { UNIT_MARKET_DESIGNS } from './unitMarketDesigns';
+import {
+  UNIT_MARKET_DESIGNS,
+  type IUnitMarketDesign,
+} from './unitMarketDesigns';
 
 // =============================================================================
 // Types
@@ -139,6 +145,8 @@ interface IUnitMarketSource {
   readonly marketType: UnitMarketType;
   readonly rarity: UnitMarketRarity;
   readonly priceModifier: number;
+  /** The faction whose units these are, for an employer or salvage roll. */
+  readonly faction?: string;
 }
 
 /** The markets that sell 'Mechs to this campaign. */
@@ -150,13 +158,18 @@ function unitMarketSources(campaign: ICampaign): readonly IUnitMarketSource[] {
       priceModifier: 1,
     },
   ];
-  if (selectActiveContracts(campaign).length > 0) {
-    // The employer's own units, then what it salvaged from the enemy.
-    for (const priceModifier of [-1, 2])
+  // Per contract: the employer's own units, then what it salvaged from the
+  // enemy (AtBMonthlyUnitMarket.java:150-210, which rolls for one contract).
+  for (const { employerId, targetId } of selectActiveContracts(campaign)) {
+    for (const [faction, priceModifier] of [
+      [employerId, -1],
+      [targetId, 2],
+    ] as const)
       sources.push({
         marketType: UnitMarketType.EMPLOYER,
         rarity: UnitMarketRarity.RARE,
         priceModifier,
+        faction,
       });
   }
   if (campaign.campaignType !== CampaignType.CLAN) {
@@ -170,6 +183,37 @@ function unitMarketSources(campaign: ICampaign): readonly IUnitMarketSource[] {
 }
 
 /**
+ * A draw of one design for a roll: by the weights of the faction's own table,
+ * else evenly from the general list of the company's technology. Both sell a
+ * design only from its introduction year. Absent when there is nothing to sell.
+ */
+function designDraw(
+  campaign: ICampaign,
+  faction: string | undefined,
+  random: RandomFn,
+): (() => IUnitMarketDesign) | undefined {
+  const year = campaign.currentDate.getUTCFullYear();
+  const built = new Map(
+    UNIT_MARKET_DESIGNS.filter((one) => one.year <= year).map(
+      (one) => [one.id, one] as const,
+    ),
+  );
+  const table = faction ? ownUnitTable(faction, year) : undefined;
+  const entries = table?.entries.filter((one) => built.has(one.sourceUnitId));
+  if (table && entries?.length) {
+    const sold = { ...table, entries };
+    return () =>
+      built.get(selectUnitFromRAT(sold, undefined, random).sourceUnitId)!;
+  }
+  const isClan = campaign.campaignType === CampaignType.CLAN;
+  const general = Array.from(built.values()).filter(
+    ({ clan, tableOnly }) => clan === isClan && !tableOnly,
+  );
+  if (general.length === 0) return undefined;
+  return () => general[Math.floor(random() * general.length)];
+}
+
+/**
  * The offers of one month. Ids come from the campaign's day, so the same day
  * run again makes the same offers.
  */
@@ -179,22 +223,16 @@ export function generateUnitOffers(
 ): IUnitMarketOffer[] {
   const day = campaign.currentDate.toISOString().slice(0, 10);
   const expirationDate = getEndOfMonth(campaign.currentDate);
-  const isClan = campaign.campaignType === CampaignType.CLAN;
-  const designs = UNIT_MARKET_DESIGNS.filter(
-    ({ year, clan }) =>
-      clan === isClan && year <= campaign.currentDate.getUTCFullYear(),
-  );
-  if (designs.length === 0) return [];
   const offers: IUnitMarketOffer[] = [];
-  for (const { marketType, rarity, priceModifier } of unitMarketSources(
-    campaign,
-  )) {
+  for (const source of unitMarketSources(campaign)) {
+    const { marketType, rarity, priceModifier } = source;
+    const draw = designDraw(campaign, source.faction, random);
+    if (!draw) continue;
     const count = calculateItemCount(rarity, random);
     // A roll of one counts as none (AtBMonthlyUnitMarket.java:390).
     if (count <= 1) continue;
     for (let i = 0; i < count; i++) {
-      const { id, name, baseCost } =
-        designs[Math.floor(random() * designs.length)];
+      const { id, name, baseCost } = draw();
       offers.push({
         id: `umo-${campaign.id}-${day}-${offers.length}`,
         unitId: id,

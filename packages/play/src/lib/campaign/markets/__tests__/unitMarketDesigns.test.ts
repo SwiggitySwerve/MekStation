@@ -3,6 +3,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import {
+  CW_CLAN_INVASION_RAT,
+  FS_CLAN_INVASION_RAT,
+} from '@/constants/scenario/rats/clanInvasionRats';
+import {
+  DC_SUCCESSION_WARS_RAT,
+  LC_SUCCESSION_WARS_RAT,
+} from '@/constants/scenario/rats/successionWarsRats';
+import {
   calculateMechCost,
   type IMechCostUnit,
 } from '@/lib/unit-cost/mechCost';
@@ -64,4 +72,15 @@ it.each(UNIT_MARKET_DESIGNS)('$name', (design) => {
     total: design.baseCost,
     unpriced: [],
   });
+});
+
+it('has a row for every design a faction table names', () => {
+  const rows = new Set(UNIT_MARKET_DESIGNS.map(({ id }) => id));
+  const named = [
+    LC_SUCCESSION_WARS_RAT,
+    DC_SUCCESSION_WARS_RAT,
+    CW_CLAN_INVASION_RAT,
+    FS_CLAN_INVASION_RAT,
+  ].flatMap((table) => table.entries.map((entry) => entry.sourceUnitId));
+  expect(named.filter((id) => !rows.has(id))).toEqual([]);
 });

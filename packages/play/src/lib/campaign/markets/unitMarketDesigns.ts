@@ -1,7 +1,9 @@
 /**
- * The 'Mechs the unit market sells: well known designs, each from the year it was
- * introduced; the Clan ones only to a Clan company. MekHQ rolls a faction's own unit table instead;
- * the game has none. `baseCost` is what `calculateMechCost` gives, written down
+ * The 'Mechs the unit market sells, each from the year it was introduced. Its
+ * general lists are well known designs, the Clan ones only for a Clan company.
+ * An employer or salvage roll for a faction with a unit table of its own draws
+ * from that table instead (`factionUnitTables`), and every design a table names
+ * has a row here. `baseCost` is what `calculateMechCost` gives, written down
  * because a campaign day cannot load unit files; a test compares every row.
  */
 export interface IUnitMarketDesign {
@@ -12,6 +14,8 @@ export interface IUnitMarketDesign {
   readonly year: number;
   readonly baseCost: number;
   readonly clan: boolean;
+  /** Sold only through a faction's table, never from a general list. */
+  readonly tableOnly?: boolean;
 }
 
 const design = (
@@ -235,4 +239,11 @@ export const UNIT_MARKET_DESIGNS: readonly IUnitMarketDesign[] = [
     true,
   ),
   design('bear-cub-unknown', 'Bear Cub', 'Unknown', 3068, 3486979.17, true),
+  // Named by a faction table and by no general list.
+  ...[
+    design('banshee-bnc-3e', 'Banshee', 'BNC-3E', 2475, 9530852.5),
+    design('quickdraw-qkd-4g', 'Quickdraw', 'QKD-4G', 2779, 5514560),
+    design('grand-dragon-drg-1g', 'Grand Dragon', 'DRG-1G', 3024, 5212800),
+    design('mongoose-mon-67', 'Mongoose', 'MON-67', 2830, 1885729.17),
+  ].map((one) => ({ ...one, tableOnly: true })),
 ];
