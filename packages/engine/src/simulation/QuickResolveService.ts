@@ -35,16 +35,14 @@ export const DEFAULT_RUN_COUNT = 100;
 const MIN_RUN_COUNT = 1;
 const MAX_RUN_COUNT = 5000;
 
-/** Spec § 8: yield to the event loop every N runs. */
-const YIELD_INTERVAL = 10;
-
 /**
  * Spec § 7.2: abort the batch if more than this fraction of runs error
- * out. Computed on a rolling basis after at least YIELD_INTERVAL runs
- * have been attempted (small batches are not aborted on a single bad
+ * out. Computed on a rolling basis after at least SYSTEMIC_ERROR_MIN_RUNS
+ * runs have been attempted (small batches are not aborted on a single bad
  * run).
  */
 const SYSTEMIC_ERROR_THRESHOLD = 0.2;
+const SYSTEMIC_ERROR_MIN_RUNS = 10;
 
 // =============================================================================
 // Public types
@@ -86,9 +84,8 @@ export interface IQuickResolveProgress {
 // =============================================================================
 
 /**
- * Yield control to the event loop. `setImmediate`-style microtask is
- * sufficient — we just need the main thread to pump pending UI updates
- * before the next synchronous run.
+ * Yield control to the event loop, so that the page can draw progress and
+ * take a click on Cancel before the next synchronous run.
  */
 function yieldToEventLoop(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
@@ -224,9 +221,8 @@ export async function runBatch(
 
     // ---- 4a. Systemic failure guard --------------------------------------
     // Only check after we have enough samples for the ratio to be
-    // meaningful (matches YIELD_INTERVAL — same cadence the spec uses
-    // for yielding so the cost stays predictable).
-    if (outcomes.length >= YIELD_INTERVAL) {
+    // meaningful.
+    if (outcomes.length >= SYSTEMIC_ERROR_MIN_RUNS) {
       const errored = outcomes.filter((o) => o.error !== undefined).length;
       if (errored / outcomes.length > SYSTEMIC_ERROR_THRESHOLD) {
         const partialResult = aggregateBatchOutcomes(outcomes, baseSeed);
@@ -234,10 +230,10 @@ export async function runBatch(
       }
     }
 
-    // ---- 4b. Yield to event loop every YIELD_INTERVAL runs --------------
-    if ((i + 1) % YIELD_INTERVAL === 0 && i + 1 < runs) {
-      await yieldToEventLoop();
-    }
+    // ---- 4b. Yield to the event loop -------------------------------------
+    // After every run: one battle can take seconds, and the page is frozen
+    // for as long as this loop holds the thread.
+    if (i + 1 < runs) await yieldToEventLoop();
   }
 
   // ---- 5. Aggregate -------------------------------------------------------
