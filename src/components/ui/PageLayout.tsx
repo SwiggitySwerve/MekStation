@@ -66,7 +66,7 @@ export function PageLayout({
   const showBackLink = !breadcrumbs && (normalizedBackLink || onBack);
 
   return (
-    <div className={`${bgClasses} p-6`} data-testid={testId}>
+    <div className={`${bgClasses} px-4 py-6 sm:px-6`} data-testid={testId}>
       <div className={`${maxWidthClasses[maxWidth]} mx-auto`}>
         {/* Breadcrumb navigation - replaces backLink when provided */}
         {breadcrumbs && breadcrumbs.length > 0 && (
@@ -96,11 +96,11 @@ export function PageLayout({
           ))}
 
         {/* Header */}
-        <div className="mb-8">
+        <div className="mb-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div>
               <h1
-                className="text-text-theme-primary mb-2 text-3xl font-bold"
+                className="text-text-theme-primary mb-1 text-3xl font-bold break-words"
                 data-testid="page-title"
               >
                 {title}

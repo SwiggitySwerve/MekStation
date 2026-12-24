@@ -2,7 +2,7 @@
  * Button Component
  * Reusable button component with multiple variants and states.
  */
-import React from 'react';
+import React, { useId } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 
@@ -103,31 +103,39 @@ export function PaginationButtons({
   totalPages,
   onPageChange,
 }: PaginationButtonsProps): React.ReactElement | null {
+  const pageId = useId();
   if (totalPages <= 1) return null;
 
   return (
     <div className="flex items-center justify-center gap-2">
-      <Button onClick={() => onPageChange(1)} disabled={currentPage === 1}>
+      <Button
+        onClick={() => onPageChange(1)}
+        disabled={currentPage === 1}
+        aria-describedby={pageId}
+      >
         First
       </Button>
       <Button
         onClick={() => onPageChange(Math.max(1, currentPage - 1))}
         disabled={currentPage === 1}
+        aria-describedby={pageId}
       >
         Prev
       </Button>
-      <span className="text-text-theme-secondary px-4 py-2">
+      <span id={pageId} className="text-text-theme-secondary px-2 text-sm">
         Page {currentPage} of {totalPages}
       </span>
       <Button
         onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))}
         disabled={currentPage === totalPages}
+        aria-describedby={pageId}
       >
         Next
       </Button>
       <Button
         onClick={() => onPageChange(totalPages)}
         disabled={currentPage === totalPages}
+        aria-describedby={pageId}
       >
         Last
       </Button>
