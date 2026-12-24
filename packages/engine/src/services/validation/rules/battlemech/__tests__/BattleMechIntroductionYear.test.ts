@@ -4,6 +4,7 @@ import type { IValidatableUnit } from '@/types/validation/UnitValidationInterfac
 import { initializeUnitValidationRules } from '@/services/validation/initializeUnitValidation';
 import { validateUnit } from '@/services/validation/UnitValidationOrchestrator';
 import { CockpitType } from '@/types/construction/CockpitType';
+import { EngineType } from '@/types/construction/EngineType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { TechBase, RulesLevel, Era } from '@/types/enums';
@@ -128,6 +129,46 @@ describe('BattleMech component introduction years', () => {
         equipmentCatalog: [{ ...mace, id: 'claw', introductionYear: 3045 }],
       }).isValid,
     ).toBe(true);
+  });
+  // Engine.java:808-938 (MegaMek 48fcb2f64); above 400 an engine is Large (:259).
+  it.each([
+    [EngineType.STANDARD, 400, TechBase.INNER_SPHERE, 2100],
+    [EngineType.STANDARD, 405, TechBase.INNER_SPHERE, 2630],
+    [EngineType.XL_IS, 400, TechBase.INNER_SPHERE, 2556],
+    [EngineType.XL_IS, 405, TechBase.INNER_SPHERE, 2630],
+    [EngineType.XL_CLAN, 400, TechBase.CLAN, 2819],
+    [EngineType.XL_CLAN, 405, TechBase.CLAN, 2845],
+    [EngineType.LIGHT, 400, TechBase.INNER_SPHERE, 3050],
+    [EngineType.LIGHT, 405, TechBase.INNER_SPHERE, 3059],
+    [EngineType.XXL, 400, TechBase.INNER_SPHERE, 3055],
+    [EngineType.XXL, 405, TechBase.INNER_SPHERE, 2630],
+    [EngineType.XXL_CLAN, 400, TechBase.CLAN, 3030],
+    [EngineType.COMPACT, 400, TechBase.INNER_SPHERE, 3055],
+  ] as const)(
+    '%s rated %i on a %s design dates from %i',
+    (engineType, engineRating, techBase, date) => {
+      const design = { engineType, engineRating, techBase };
+      const early = check({ ...design, introductionYear: date - 6 });
+      expect(early.introErrors.map((error) => error.message)).toEqual([
+        expect.stringContaining(`has intro date of ${date}`),
+      ]);
+      expect(check({ ...design, introductionYear: date - 5 }).isValid).toBe(
+        true,
+      );
+    },
+  );
+  it('has no date for an Inner Sphere engine in a Clan design', () => {
+    // TechAdvancement.getIntroductionDate(true) is DATE_NONE for a light engine.
+    const design = {
+      engineType: EngineType.LIGHT,
+      engineRating: 300,
+      techBase: TechBase.CLAN,
+      introductionYear: 2900,
+    };
+    expect(check(design).isValid).toBe(true);
+    expect(check({ ...design, techBaseMode: TechBaseMode.MIXED }).isValid).toBe(
+      false,
+    );
   });
   it('rejects the Cudgel CDG-1B mace (3061 on a 3053 design)', () => {
     expect(check(withEquipment()).isValid).toBe(false);

@@ -6,6 +6,7 @@ import {
   type IGameState,
   type IHexGrid,
 } from '@/types/gameplay';
+import { fireCrossingHeat } from '@/utils/gameplay/fireCrossing';
 import {
   declaredMovementHeatForUnit,
   standUpTryHeat,
@@ -79,6 +80,7 @@ export function runHeatPhase(options: {
       unitId,
       declaredMovementHeat: declaredMovementHeatForUnit(turnEvents, unitId),
       standUpHeat: standUpTryHeat(turnEvents, unit),
+      fireCrossingHeat: fireCrossingHeat(turnEvents, unitId, grid),
       pulsedWeaponIds: pulsedWeaponIds(turnEvents, unitId),
       weaponsByUnit,
       grid,

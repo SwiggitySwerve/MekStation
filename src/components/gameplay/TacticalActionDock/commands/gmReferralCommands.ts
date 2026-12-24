@@ -68,7 +68,7 @@ const GmSetDamageCommand: ITacticalCommand = {
 const GmSetHeatAmmoCommand: ITacticalCommand = {
   id: 'gm.set-heat-ammo',
   category: 'gm',
-  label: 'Set Heat (GM)',
+  label: 'Set Heat or Ammo (GM)',
   phaseConstraints: ALL_GAME_PHASES,
   requiresConfirmation: true,
   undoable: true,

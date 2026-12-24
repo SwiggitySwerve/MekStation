@@ -212,6 +212,29 @@ describe('tech-base classification and BOTH / mixed-tech rules (TestEntity.java:
   });
 });
 
+describe('rocket launchers, which have no Clan date (RocketLauncher10.java:87-92)', () => {
+  const check = (clan: boolean, mixed: boolean) =>
+    equipmentIntroductionErrors({
+      equipment: ['rl10', 'rl15', 'rl20'],
+      unitYear: 2900,
+      clan,
+      mixed,
+    });
+
+  it('never refuses them in a Clan design', () => {
+    expect(check(true, false)).toEqual([]);
+  });
+
+  it('still dates them from 3064 in Inner Sphere and mixed designs', () => {
+    const errors = [10, 15, 20].map(
+      (size) => `Rocket Launcher ${size} has intro date of 3064`,
+    );
+    expect(check(false, false)).toEqual(errors);
+    expect(check(false, true)).toEqual(errors);
+    expect(check(true, true)).toEqual(errors);
+  });
+});
+
 describe('EI/DNI retrofittable exemption (TestEntity.java:1493-1498; MiscType.java:4979-5030,6232-6265)', () => {
   it.each([
     'EIInterface',

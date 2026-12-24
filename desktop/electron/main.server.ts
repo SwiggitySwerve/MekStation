@@ -153,6 +153,11 @@ export function stopEmbeddedServer(): void {
   embeddedServer?.stop();
 }
 
+/** True once the running server has bound its listener. */
+export function isEmbeddedServerReady(): boolean {
+  return Boolean(embeddedServer?.databases);
+}
+
 /** Every database an export needs, or null while the server is not running. */
 export async function serverDatabases(
   userDataPath: string,

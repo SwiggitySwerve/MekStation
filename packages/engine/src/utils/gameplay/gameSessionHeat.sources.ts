@@ -22,6 +22,7 @@ import { analyzeTurnAttackLifecycle } from './attackResolutionLifecycle';
 import { tracksHeat } from './damage/plasmaCannon';
 import { externalHeatTaken } from './damage/targetHeat';
 import { calculateEnvironmentalHeatModifier } from './environmentalModifiers';
+import { fireCrossingHeat } from './fireCrossing';
 import { flawedCoolingHeat } from './flawedCooling';
 import {
   createHeatDissipatedEvent,
@@ -243,7 +244,11 @@ function collectHeatSourceTotals(
     heatFromStealthArmor: stealthArmorHeat(context.unitState),
     heatFromFlawedCooling: flawedCoolingHeat(context.unitState),
     heatFromEnvironment,
-    heatFromOutside: externalHeatTaken(context.unitState, heatFromEnvironment),
+    heatFromOutside: externalHeatTaken(
+      context.unitState,
+      heatFromEnvironment,
+      fireCrossingHeat(turnEvents, context.unitId, context.options?.board),
+    ),
   };
 }
 

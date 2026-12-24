@@ -84,6 +84,7 @@ const UNIT_FIELDS = {
   hasDNICockpitMod: 'owner',
   hasDroneOS: 'owner',
   hasIndustrialStructure: 'owner',
+  nonFusionEngine: 'owner',
   hasIndustrialTSM: 'owner',
   standsWithoutHeat: 'owner',
   hasMASC: 'owner',

@@ -2,8 +2,9 @@ import type { ILocationDamage } from '@/types/gameplay';
 /**
  * Hardened, Ferro-Lamellor, Impact-Resistant and Reflective armor: the one
  * owner of what they do to a hit, for BattleMechs, vehicles and aircraft.
- * ProtoMechs get none of it (:3228-3249). MegaMek
- * 48fcb2f64 TWDamageManager.java:3482-3745 (applyEntityArmorDamage). The heat
+ * Impact resistance works on 'Mechs alone (:3237-3238). ProtoMechs get none of
+ * it (:3228-3249). MegaMek 48fcb2f64 TWDamageManager.java:3482-3745
+ * (applyEntityArmorDamage). The heat
  * that reflective armor keeps out is in targetHeat.ts.
  *
  * Hardened armor loses half a point per point of damage. MegaMek stores that
@@ -88,6 +89,8 @@ export function absorbWithArmor(
   damage: number,
   armorType?: string,
   hitKind?: ArmorHitKind,
+  /** False for a unit that is no 'Mech. */
+  isMek = true,
 ): IArmorAbsorption {
   if (armor <= 0) return { armorDamage: 0, remainingDamage: damage };
 
@@ -114,7 +117,7 @@ export function absorbWithArmor(
   }
 
   const resistance = hitKindArmorFor(armorType);
-  if (hitKind === 'physical' && resistance === 'impactresistant') {
+  if (hitKind === 'physical' && resistance === 'impactresistant' && isMek) {
     // Two points for every three, at least one (TWRulesArmor.java:163).
     const reduced = Math.max(1, 2 * Math.floor(damage / 3) + (damage % 3));
     const armorDamage = Math.min(armor, reduced);
