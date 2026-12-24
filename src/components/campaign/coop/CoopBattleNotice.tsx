@@ -36,7 +36,8 @@ export function CoopBattleNotice({
         title="Battle Without a Result"
         data-testid={`coop-battle-${missionId}`}
       >
-        The last battle was closed before it ended, so nothing was recorded.
+        The last battle was closed before it ended, so nothing was recorded. The
+        host can launch the mission again.
       </Notice>
     );
 

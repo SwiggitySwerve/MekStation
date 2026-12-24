@@ -25,6 +25,7 @@ import {
   openRouteFixture,
   post,
 } from '@/lib/multiplayer/server/__tests__/coopMissionCreate.harness';
+import { getMatchHostRegistry } from '@/lib/multiplayer/server/MatchHostRegistry';
 import encounterByIdHandler from '@/pages/api/encounters/[id]';
 import hostedLinkHandler from '@/pages/api/encounters/[id]/hosted-link';
 import encountersHandler from '@/pages/api/encounters/index';
@@ -43,6 +44,8 @@ import {
   TerrainPreset,
   type IEncounter,
 } from '@/types/encounter';
+import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+import { nowIso } from '@/types/multiplayer/Protocol';
 
 jest.mock('@/lib/campaign/coop/coopCampaignAuthTokenStore', () => ({
   readCoopCampaignToken: jest.fn(),
@@ -543,6 +546,28 @@ describe('launchCoopMission through the real routes', () => {
    * The page after a reload. It holds no receipt, and a started match needs
    * no picks and no roster, so none are given.
    */
+  /** Ends the battle with a result, as the game master's concession does. */
+  async function concede(matchId: string): Promise<void> {
+    const { playerId } = fixture.host;
+    await getMatchHostRegistry()
+      .get(matchId)
+      ?.handleIntent(
+        {
+          kind: 'Intent',
+          matchId,
+          ts: nowIso(),
+          playerId,
+          intentId: 'concede',
+          intent: { kind: 'Concede', side: GameSide.Player },
+        },
+        'host-connection',
+        playerId,
+      );
+    expect((await fixture.store.getMatchMeta(matchId)).status).toBe(
+      'completed',
+    );
+  }
+
   async function reloadedLaunch(
     scenarioId = 'scenario-a',
     battleIds: readonly string[] = [],
@@ -614,7 +639,7 @@ describe('launchCoopMission through the real routes', () => {
       const [match] = (await fixture.store.listMatches()).filter(
         (row) => row.coopMission,
       );
-      await fixture.store.closeMatch(match.matchId);
+      await concede(match.matchId);
       const before = encounterRows();
 
       expect(await reloadedLaunch()).toEqual({
@@ -631,12 +656,31 @@ describe('launchCoopMission through the real routes', () => {
     await withRoutes(0, async (fetchImpl) => {
       const first = await startMission(fetchImpl);
       if (!first.ok) throw new Error(first.error);
-      await fixture.store.closeMatch(first.missionMatchId ?? '');
+      await concede(first.missionMatchId ?? '');
 
       expect(await reloadedLaunch()).toMatchObject({
         ok: true,
         encounterId: first.encounterId,
         gameSessionId: first.missionMatchId,
+      });
+    });
+  });
+
+  it('opens a new battle when the last one was closed without a result', async () => {
+    await withRoutes(0, async (fetchImpl) => {
+      const first = await startMission(fetchImpl);
+      if (!first.ok) throw new Error(first.error);
+      await getMatchHostRegistry().closeMatch(first.missionMatchId ?? '');
+
+      const again = await startMission(fetchImpl);
+      if (!again.ok) throw new Error(again.error);
+      expect(again.missionMatchId).not.toBe(first.missionMatchId);
+      expect(again.encounterId).not.toBe(first.encounterId);
+      // The page that lost its receipt finds the new battle, not the closed one.
+      expect(await reloadedLaunch()).toMatchObject({
+        ok: true,
+        encounterId: again.encounterId,
+        gameSessionId: again.missionMatchId,
       });
     });
   });

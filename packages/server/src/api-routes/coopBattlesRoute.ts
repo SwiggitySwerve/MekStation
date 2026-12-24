@@ -15,14 +15,12 @@ import {
   rejectUnexpectedMethod,
 } from '@/api-routes/routeHelpers';
 import { rejectUnlessSameHost } from '@/lib/api/sameHostGuard';
-import { coopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
 import { isBattleOutcomeApplied } from '@/lib/campaign/processors/planBattleOutcome';
 import { authenticateRequest } from '@/lib/multiplayer/server/auth';
 import { getCampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import { settleCoopMission } from '@/lib/multiplayer/server/coopBattleSettlement';
-import { readCoopMissionOutcome } from '@/lib/multiplayer/server/coopMissionOutcome';
+import { readCurrentCoopMission } from '@/lib/multiplayer/server/coopMissionOutcome';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
-import { isMatchNotFound } from '@/lib/multiplayer/server/IMatchStore';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { activeCampaignSessionMembership } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import { readLinkedEncounterId } from '@/services/encounter/hostedEncounterCompletion';
@@ -30,14 +28,14 @@ import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { isTerminalMissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { contractBattleIds } from '@/types/campaign/Mission';
 
-/** The battle's state, or null once the campaign counts it. */
+/** The state of a battle with a result to come, or null once it counts. */
 async function battleState(
   meta: IMatchMeta,
 ): Promise<CoopBattle['state'] | null> {
   if (meta.status !== 'completed') return 'fighting';
-  const store = getDefaultMatchStore();
-  if (!(await readCoopMissionOutcome(store, meta))) return 'no-result';
-  return (await settleCoopMission(store, meta)) ? null : 'result-pending';
+  return (await settleCoopMission(getDefaultMatchStore(), meta))
+    ? null
+    : 'result-pending';
 }
 
 /** Each open mission's current battle, if one was launched and still counts for nothing. */
@@ -52,18 +50,20 @@ async function openCoopBattles(
   const battles = await Promise.all(
     body.missions.map(async ([missionId, mission]) => {
       if (isTerminalMissionStatus(mission.status)) return [];
-      const matchId = coopMissionMatchId(
+      const { matchId, match, closed } = await readCurrentCoopMission(store, {
         campaignId,
         sessionId,
         missionId,
-        contractBattleIds(mission).length,
-      );
-      if (isBattleOutcomeApplied(body, matchId)) return [];
-      const meta = await store.getMatchMeta(matchId).catch((error: unknown) => {
-        if (isMatchNotFound(error)) return null;
-        throw error;
+        battlesFought: contractBattleIds(mission).length,
       });
-      const state = meta && (await battleState(meta));
+      if (isBattleOutcomeApplied(body, matchId)) return [];
+      if (!match) {
+        const last = closed.at(-1);
+        return last
+          ? [{ matchId: last, missionId, state: 'no-result' as const }]
+          : [];
+      }
+      const state = await battleState(match);
       if (!state) return [];
       const encounterId = readLinkedEncounterId(
         getSQLiteService().getDatabase(),
@@ -73,7 +73,7 @@ async function openCoopBattles(
         {
           matchId,
           missionId,
-          scenarioId: meta.config.scenarioId ?? undefined,
+          scenarioId: match.config.scenarioId ?? undefined,
           state,
           ...(encounterId ? { encounterId } : {}),
         },

@@ -24,7 +24,7 @@ import {
   coopMissionEncounterSettings,
   coopMissionMatchConfig,
 } from '@/lib/campaign/coop/coopMissionMatchConfig';
-import { coopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
+import { currentCoopMissionMatch } from '@/lib/campaign/coop/coopMissionMatchId';
 import {
   createHostedEncounterApiLauncher,
   type IHostedEncounterLaunchTarget,
@@ -366,41 +366,50 @@ interface IStartedCoopMission {
 
 /**
  * The match this mission's next battle already has on the server, asked for by
- * its deterministic id, or null when none was started. A reloaded page holds
- * no receipt of its own launch.
+ * its deterministic id, or null when none was started, and the ids of matches
+ * closed without a result. A reloaded page holds no receipt of its own launch.
  */
-async function readStartedCoopMission(
-  mission: CoopMissionIdentity,
-): Promise<IStartedCoopMission | null> {
+async function readStartedCoopMission(mission: CoopMissionIdentity): Promise<{
+  readonly started: IStartedCoopMission | null;
+  readonly closed: readonly string[];
+}> {
   const token = readCoopCampaignToken(mission.sessionId);
-  if (!token) return null;
-  const matchId = coopMissionMatchId(
-    mission.campaignId,
-    mission.sessionId,
-    mission.missionId,
-    mission.battlesFought,
-  );
-  let meta: IMatchMeta | undefined;
-  try {
+  if (!token) return { started: null, closed: [] };
+  const read = async (matchId: string) => {
     const response = await fetch(`/api/multiplayer/matches/${matchId}`, {
       signal: AbortSignal.timeout(15_000),
       headers: { Authorization: `Bearer ${token.wireToken}` },
     });
     if (response.status === 404) return null;
-    if (response.ok)
-      ({ meta } = (await response.json()) as { readonly meta?: IMatchMeta });
-  } catch {
-    meta = undefined;
-  }
-  if (!meta)
+    const reply = response.ok
+      ? ((await response.json()) as {
+          readonly meta?: IMatchMeta;
+          readonly outcome?: unknown;
+        })
+      : {};
+    if (!reply.meta) throw new Error('The match could not be read.');
+    return { meta: reply.meta, hasResult: reply.outcome !== undefined };
+  };
+  const { matchId, match, closed } = await currentCoopMissionMatch(
+    mission,
+    read,
+    ({ meta, hasResult }) => meta.status === 'completed' && !hasResult,
+  ).catch(() => {
     throw new Error(
       'Could not read whether this mission already started. Try again.',
     );
-  return meta.coopMission?.campaignId === mission.campaignId &&
-    meta.coopMission.sessionId === mission.sessionId &&
-    meta.coopMission.missionId === mission.missionId
-    ? { matchId, status: meta.status, config: meta.config }
-    : null;
+  });
+  const receipt = match?.meta.coopMission;
+  return {
+    started:
+      match &&
+      receipt?.campaignId === mission.campaignId &&
+      receipt.sessionId === mission.sessionId &&
+      receipt.missionId === mission.missionId
+        ? { matchId, status: match.meta.status, config: match.meta.config }
+        : null,
+    closed,
+  };
 }
 
 /** The encounter already linked to a match, if any. */
@@ -587,7 +596,7 @@ export async function prepareCoopMissionLaunch({
     missionId: missionKey,
     ...(battlesFought > 0 ? { battlesFought } : {}),
   };
-  const started = await readStartedCoopMission(identity);
+  const { started, closed } = await readStartedCoopMission(identity);
   // The match id does not name the battle, and the page saves the encounter
   // under the battle picked. Without contract battles the scenario id is a
   // placeholder that moves once an encounter is recorded, so it is not compared.
@@ -605,7 +614,7 @@ export async function prepareCoopMissionLaunch({
   const recorded = await readRecordedCoopEncounter(
     mission?.scenarioIds ?? [],
     undefined,
-    contractBattleIds(mission),
+    [...contractBattleIds(mission), ...closed],
   );
   if (recorded)
     return async () => ({

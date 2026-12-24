@@ -79,6 +79,8 @@ interface MissionCardProps {
   next?: boolean;
   /** What the page knows of the mission's shared battle. */
   notice?: React.ReactNode;
+  /** Whether that battle has to be counted before the next one starts. */
+  battleOpen?: boolean;
 }
 
 export function MissionCard({
@@ -86,6 +88,7 @@ export function MissionCard({
   mission,
   next = false,
   notice,
+  battleOpen = false,
 }: MissionCardProps): React.ReactElement {
   const contract = isContract(mission) ? (mission as IContract) : null;
   // A contract this build cannot process is shown read-only (S1b): no launch,
@@ -195,11 +198,10 @@ export function MissionCard({
       )}
 
       {fightable &&
-        (contract || (openBattles(mission).length === 0 && !notice)) && (
+        (contract || (openBattles(mission).length === 0 && !battleOpen)) && (
           <div className="border-border-theme mt-4 flex flex-wrap justify-end gap-2 border-t pt-3">
             {contract && <EndContractButton contract={contract} />}
-            {/* A shared battle that is not counted yet comes before the next. */}
-            {openBattles(mission).length === 0 && !notice && (
+            {openBattles(mission).length === 0 && !battleOpen && (
               <Link
                 prefetch={false}
                 className={buttonClasses(next ? 'primary' : 'secondary')}
@@ -306,12 +308,14 @@ export default function MissionsPage(): React.ReactElement {
                   const battle = battles.find(
                     ({ missionId }) => missionId === mission.id,
                   );
+                  const battleOpen = !!battle && battle.state !== 'no-result';
                   return (
                     <MissionCard
                       key={mission.id}
                       campaignId={campaign.id}
                       mission={mission}
-                      next={mission === nextMission && !battle}
+                      next={mission === nextMission && !battleOpen}
+                      battleOpen={battleOpen}
                       notice={
                         battle && (
                           <CoopBattleNotice

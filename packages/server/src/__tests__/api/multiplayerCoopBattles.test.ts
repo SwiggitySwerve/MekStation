@@ -125,5 +125,10 @@ it('says a result is pending until the campaign counts it, then lists nothing', 
 
 it('names a battle that was closed without an ending', async () => {
   await getMatchHostRegistry().closeMatch(matchId);
-  expect(await list(fixture.host)).toEqual(battle('no-result'));
+  expect(await list(fixture.host)).toEqual({
+    status: 200,
+    body: {
+      battles: [{ matchId, missionId: 'mission-1', state: 'no-result' }],
+    },
+  });
 });
