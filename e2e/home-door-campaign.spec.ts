@@ -4,7 +4,7 @@
  * campaign, fights its mission, and keeps their place when the door is opened
  * again.
  */
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 
 import {
   addSecondForce,
@@ -12,43 +12,12 @@ import {
   HOST_PASSWORD,
   seedIdentity,
 } from './helpers/coopMission';
+import { openDoor, picture } from './helpers/homeDoor';
 import {
   createUniqueSeamCampaignWithMirroredRoster,
   openSeamMissionLaunchBriefing,
 } from './helpers/seamCampaign';
 import { battleAdvance } from './helpers/sharedBattle';
-
-/** The same moment on a phone and on a desk. */
-async function picture(page: Page, info: TestInfo, name: string) {
-  for (const size of [
-    { width: 390, height: 844 },
-    { width: 1440, height: 900 },
-  ]) {
-    await page.setViewportSize(size);
-    await page.screenshot({
-      animations: 'disabled',
-      path: info.outputPath(`${name}-${size.width}.png`),
-    });
-  }
-}
-
-/** Open the door on the host's campaign page; what it shows to read out. */
-async function openDoor(host: Page): Promise<{ url: string; code: string }> {
-  const door = host.getByTestId('home-door-control');
-  const network = door.getByLabel('Network');
-  const open = door.getByRole('button', { name: 'Let a Friend Join' });
-  await expect(open).toBeVisible();
-  if (await network.isVisible()) await network.selectOption({ index: 1 });
-  test.skip(await open.isDisabled(), 'This computer has no home network.');
-  await open.click();
-  const address = /http:\/\/[\d.]+:\d+/;
-  await expect(door).toContainText(address);
-  const shown = (await door.textContent()) ?? '';
-  return {
-    url: address.exec(shown)?.[0] ?? '',
-    code: /Code\s*([A-Z0-9]{4} [A-Z0-9]{4})/.exec(shown)?.[1] ?? '',
-  };
-}
 
 async function enter(
   friend: Page,

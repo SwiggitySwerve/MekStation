@@ -190,7 +190,9 @@ describe('exportUserData', () => {
       matches,
       `CREATE TABLE mp_matches (id TEXT); INSERT INTO mp_matches VALUES ('m1');
        CREATE TABLE mp_home_guests (match_id TEXT, private_key TEXT NOT NULL);
-       INSERT INTO mp_home_guests VALUES ('m1', 'SECRET-guest');`,
+       INSERT INTO mp_home_guests VALUES ('m1', 'SECRET-guest');
+       CREATE TABLE mp_away_games (match_id TEXT, session TEXT NOT NULL);
+       INSERT INTO mp_away_games VALUES ('m2', 'SECRET-session');`,
     );
 
     const { leftOut } = await exportUserData(
@@ -203,6 +205,7 @@ describe('exportUserData', () => {
       expect([name, bytes.includes('SECRET')]).toEqual([name, false]);
     const copy = await databaseIn(zip, 'databases/multiplayer-matches.db');
     expect(copy.prepare('SELECT * FROM mp_home_guests').all()).toEqual([]);
+    expect(copy.prepare('SELECT * FROM mp_away_games').all()).toEqual([]);
     expect(copy.prepare('SELECT id FROM mp_matches').all()).toEqual([
       { id: 'm1' },
     ]);

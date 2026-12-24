@@ -24,8 +24,9 @@ import { decodeTokenFromWire } from '@/types/multiplayer/Player';
 import { logger } from '@/utils/logger';
 
 import { DOOR_GUEST_HEADER } from './homeDoorCampaign';
+import { seatCookies, sessionOf } from './homeDoorCookies';
 import { createDoorGuests, type IDoorGuests } from './homeDoorGuests';
-import { writeEntryPage, writeRefusal } from './homeDoorPages';
+import { writeEntryPage, writeRefusal, writeWayIn } from './homeDoorPages';
 import {
   allowedDoorRoute,
   doorGamePage,
@@ -36,16 +37,11 @@ import {
   type IDoorGame,
   type IHomeAddress,
 } from './homeDoorPolicy';
+import { doorGameInfo, doorRecord, isGameBattle } from './homeDoorRecord';
 import { setHomeDoor, type IHomeDoor } from './homeDoorRegistry';
 
 export type { IHomeDoor } from './homeDoorRegistry';
 
-/** Kept for each game, so another game does not cost a friend their seat. */
-const SESSION_COOKIE = 'mekstation_door_session_';
-/** How long a browser remembers; a phone drops cookies without an age. */
-const COOKIE_AGE = `Max-Age=${60 * 24 * 60 * 60}`;
-/** Not a secret: it only tells the pages they were opened through the door. */
-const MARKER_COOKIE = 'mekstation_door';
 const MAX_BODY_BYTES = 1024;
 const TOO_MANY_TRIES = 'Too many wrong codes were tried.';
 /** Headers Next or a proxy gives meaning to; a guest's are dropped. */
@@ -84,21 +80,6 @@ interface IOpenDoor {
   readonly sockets: Set<Socket>;
   /** Player ids with a live match socket, one entry for each socket. */
   readonly playing: Map<Duplex, string>;
-}
-
-function sessionCookie(matchId: string): string {
-  return SESSION_COOKIE + matchId.replace(/[^\w-]/g, '_');
-}
-
-function sessionOf(
-  req: IncomingMessage,
-  at: { readonly matchId: string },
-): string | undefined {
-  for (const part of (req.headers.cookie ?? '').split(';')) {
-    const [name, value] = part.trim().split('=');
-    if (name === sessionCookie(at.matchId)) return value;
-  }
-  return undefined;
 }
 
 /** The body as text, or null when it is too long. */
@@ -167,10 +148,7 @@ async function socketMatch(
     return onChannel === Boolean(game.campaignId) ? game.matchId : null;
   const id = /^matchId=([\w-]+)$/.exec(match ?? '')?.[1];
   if (!game.campaignId || onChannel || !id) return null;
-  const meta = await getDefaultMatchStore()
-    .getMatchMeta(id)
-    .catch(() => null);
-  return meta?.coopMission?.sessionId === game.matchId ? id : null;
+  return (await isGameBattle(id, game)) ? id : null;
 }
 
 /**
@@ -245,10 +223,41 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
       return writeEntryPage(res, 401, 'That code is not right.');
     const admitted = await at.guests.admit(name.data, sessionOf(req, at.game));
     if (!admitted) return writeEntryPage(res, 429, 'No more players can join.');
-    redirect(res, doorGamePage(at.game), [
-      `${sessionCookie(at.game.matchId)}=${admitted.session}; Path=/; ${COOKIE_AGE}; HttpOnly; SameSite=Strict`,
-      `${MARKER_COOKIE}=1; Path=/; ${COOKIE_AGE}; SameSite=Strict`,
-    ]);
+    redirect(
+      res,
+      doorGamePage(at.game),
+      seatCookies(at.game, admitted.session),
+    );
+  }
+
+  /**
+   * A friend's own MekStation joined and sends their browser on. That link
+   * comes from another site, so only peer and Host are checked: the pass is a
+   * secret of the same worth as the code, and works once.
+   */
+  function enter(
+    at: IOpenDoor,
+    req: IncomingMessage,
+    res: ServerResponse,
+    query: string,
+  ): void {
+    const headers = { ...req.headers, 'sec-fetch-site': undefined };
+    const { rawHeaders, socket } = req;
+    if (
+      !sameSubnet(socket.remoteAddress, at.bound) ||
+      !doorHeadersOk({ headers, rawHeaders }, `${at.bound.address}:${at.port}`)
+    )
+      return writeRefusal(res);
+    const pass = /^\?pass=([\w-]{43})$/.exec(query)?.[1];
+    const session = pass && at.guests.redeem(pass);
+    if (!session)
+      return writeEntryPage(
+        res,
+        403,
+        'That link does not work any more. Open the game from your MekStation again, or type the code.',
+      );
+    res.setHeader('Set-Cookie', seatCookies(at.game, session));
+    writeWayIn(res);
   }
 
   async function handle(
@@ -256,12 +265,15 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
     req: IncomingMessage,
     res: ServerResponse,
   ): Promise<void> {
-    if (!fromHome(at, req)) return writeRefusal(res);
-    const guest = at.guests.guestOf(sessionOf(req, at.game));
     const target = plainTarget(req.url);
+    if (target?.path === '/door/enter' && req.method === 'GET')
+      return enter(at, req, res, target.query);
+    if (!fromHome(at, req)) return writeRefusal(res);
+    const session = sessionOf(req, at.game);
+    const guest = at.guests.guestOf(session);
     if (target?.path === '/door' && req.method === 'POST')
       return join(at, req, res);
-    if (!guest) {
+    if (!guest || !session) {
       return target?.path === '/' && req.method === 'GET'
         ? writeEntryPage(res, 200)
         : writeRefusal(res);
@@ -284,6 +296,15 @@ export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
         ...at.game,
       });
     }
+    if (route === 'pass')
+      return writeJson(res, 200, { pass: at.guests.pass(session) });
+    if (route === 'game')
+      return writeJson(res, 200, await doorGameInfo(at.game));
+    const record =
+      route === 'record' && target
+        ? await doorRecord(target.path, at.game)
+        : null;
+    if (record) return writeJson(res, 200, record);
     if (route !== 'app') {
       logger.warn(`[home-door] refused ${req.method} ${req.url}`);
       return writeRefusal(res);

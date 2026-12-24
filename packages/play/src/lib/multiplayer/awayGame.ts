@@ -1,0 +1,28 @@
+/**
+ * A game this player joined on a friend's computer, as their own MekStation
+ * shows it: sent by `/api/multiplayer/away-games`.
+ */
+
+export type AwayGameState =
+  /** The friend's computer answers and the copy is up to date. */
+  | 'following'
+  /** It does not answer; it is asked again by itself. */
+  | 'away'
+  /** The door was opened anew: the code on the host's screen is needed. */
+  | 'needs-code'
+  /** The battle is over and all of it is here. */
+  | 'finished';
+
+export interface IAwayGame {
+  readonly matchId: string;
+  readonly kind: 'battle' | 'campaign';
+  /** `192.168.1.20:3816`. */
+  readonly address: string;
+  readonly displayName: string;
+  readonly joinedAt: string;
+  readonly state: AwayGameState;
+  /** Battles whose record is here from the first entry to the last. */
+  readonly savedBattles: number;
+  /** Why a copy is missing or may differ, in plain words. */
+  readonly notice: string | null;
+}

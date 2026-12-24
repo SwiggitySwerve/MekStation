@@ -3,7 +3,7 @@
  * door in the lobby, the friend enters through this computer's home network
  * address with the code, takes a seat, and is gone when the host turns it off.
  */
-import { expect, test, type Page, type TestInfo } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 import {
   connectLobby,
@@ -11,22 +11,9 @@ import {
   openContextPage,
   seedIdentity,
 } from './helpers/gmTwoPlayerMatchFlow';
+import { picture } from './helpers/homeDoor';
 
 const PASSWORD = 'HomeDoorPassword123!';
-
-/** The same moment on a phone and on a desk. */
-async function picture(page: Page, info: TestInfo, name: string) {
-  for (const size of [
-    { width: 390, height: 844 },
-    { width: 1440, height: 900 },
-  ]) {
-    await page.setViewportSize(size);
-    await page.screenshot({
-      animations: 'disabled',
-      path: info.outputPath(`${name}-${size.width}.png`),
-    });
-  }
-}
 
 test('a friend joins the battle over the home network with the code', async ({
   browser,

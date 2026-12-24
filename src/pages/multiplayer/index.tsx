@@ -12,6 +12,7 @@ import { useRef, useState } from 'react';
 
 import type { MultiplayerTokenState } from '@/lib/multiplayer/client/playerToken';
 
+import { AwayGames } from '@/components/multiplayer/AwayGames';
 import { CreateMatchForm } from '@/components/multiplayer/CreateMatchForm';
 import { IdentitySetupLink } from '@/components/multiplayer/IdentitySetupLink';
 import { JoinMatchForm } from '@/components/multiplayer/JoinMatchForm';
@@ -183,7 +184,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
       )}
 
       {/* On a phone Create comes before the list, which can be long. */}
-      <div className="grid items-start gap-6 md:grid-cols-2 md:grid-rows-[auto_1fr]">
+      <div className="grid items-start gap-6 md:grid-cols-2 md:grid-rows-[auto_auto_1fr]">
         <Card as="section">
           <h2 className="text-text-theme-primary mb-4 text-lg font-semibold">
             Join Match
@@ -194,9 +195,15 @@ export default function MultiplayerHubPage(): React.ReactElement {
             error={errorOf('join')}
           />
         </Card>
+        <Card as="section">
+          <h2 className="text-text-theme-primary mb-4 text-lg font-semibold">
+            Join a Friend at Home
+          </h2>
+          <AwayGames />
+        </Card>
         <Card
           as="section"
-          className="md:col-start-2 md:row-span-2 md:row-start-1"
+          className="md:col-start-2 md:row-span-3 md:row-start-1"
         >
           <h2 className="text-text-theme-primary mb-4 text-lg font-semibold">
             Create Match

@@ -14,6 +14,7 @@ import type { NetworkInterfaceInfo } from 'node:os';
 import { isApiRequestTarget, routedPath } from '@/lib/api/sameHostGuard';
 
 import { isCampaignPage, isCampaignRequest } from './homeDoorCampaign';
+import { isRecordPath } from './homeDoorRecord';
 
 export interface IHomeAddress {
   /** The interface, so the host can tell a home network from a VPN. */
@@ -136,6 +137,12 @@ export type DoorRoute =
   | 'app'
   /** Answered by the door: the guest's own player token. */
   | 'identity'
+  /** Answered by the door: the game's build and battles, for a friend's own MekStation. */
+  | 'game'
+  /** Answered by the door: a page of a battle's signed record. */
+  | 'record'
+  /** Answered by the door: a one-time way in for the guest's browser. */
+  | 'pass'
   /** A page the guest is sent on from, to the game. */
   | 'home';
 
@@ -177,6 +184,10 @@ export function allowedDoorRoute(
     if (raw !== path) return null;
     if (method === 'POST' && query === '' && path === '/api/door/identity')
       return 'identity';
+    if (method === 'POST' && query === '' && path === '/api/door/pass')
+      return 'pass';
+    if (get && query === '' && path === '/api/door/game') return 'game';
+    if (get && query === '' && isRecordPath(path)) return 'record';
     if (campaign)
       return isCampaignRequest(method, path, query, campaign, playerId)
         ? 'app'

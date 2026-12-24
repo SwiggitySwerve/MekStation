@@ -98,7 +98,9 @@ describe('data import', () => {
       CREATE TABLE mp_device_signing_key (id INTEGER PRIMARY KEY, private_key TEXT);
       INSERT INTO mp_device_signing_key VALUES (1, 'key of ${name}');
       CREATE TABLE mp_home_guests (match_id TEXT, player_id TEXT, private_key TEXT, PRIMARY KEY (match_id, player_id));
-      INSERT INTO mp_home_guests VALUES ('${unit}-match', 'pid_friend', 'guest of ${name}'); PRAGMA user_version = 1;`,
+      INSERT INTO mp_home_guests VALUES ('${unit}-match', 'pid_friend', 'guest of ${name}');
+      CREATE TABLE mp_away_games (match_id TEXT PRIMARY KEY, session TEXT);
+      INSERT INTO mp_away_games VALUES ('away-${name}', 'seat of ${name}'); PRAGMA user_version = 1;`,
     );
     matches.close();
     await fs.writeFile(path.join(data, 'units', `${unit}.mtf`), unit);
@@ -151,6 +153,12 @@ describe('data import', () => {
       'SELECT private_key AS key FROM mp_device_signing_key',
     );
 
+  const awaySeats = (userData: string) =>
+    query(
+      path.join(userData, 'matches', 'multiplayer-matches.db'),
+      'SELECT session FROM mp_away_games',
+    );
+
   const guestKeys = (userData: string) =>
     query(
       path.join(userData, 'matches', 'multiplayer-matches.db'),
@@ -192,6 +200,7 @@ describe('data import', () => {
     expect(signIn(empty)).toEqual([{ hash: null }]);
     expect(signingKey(empty)).toEqual([]);
     expect(guestKeys(empty)).toEqual([]);
+    expect(awaySeats(empty)).toEqual([]);
   });
 
   it('replaces existing data, keeps it aside and keeps its sign-ins', async () => {
@@ -237,6 +246,7 @@ describe('data import', () => {
     await swapIn(mine, await journalFor(mine));
 
     expect(guestKeys(mine)).toEqual([{ key: 'guest of mine' }]);
+    expect(awaySeats(mine)).toEqual([{ session: 'seat of mine' }]);
   });
 
   it('imports into data saved before friends were kept', async () => {
@@ -246,7 +256,7 @@ describe('data import', () => {
     const older = new DatabaseSync(
       path.join(mine, 'matches', 'multiplayer-matches.db'),
     );
-    older.exec('DROP TABLE mp_home_guests');
+    older.exec('DROP TABLE mp_home_guests; DROP TABLE mp_away_games');
     older.close();
 
     await stageImport(zip, stagingOf(mine), { versionRefusal: anyVersion });

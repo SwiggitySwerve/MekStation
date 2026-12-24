@@ -55,6 +55,16 @@ ${problem ? `<p class="problem" role="alert">${problem}</p>` : ''}
   );
 }
 
+/** Sent with the session cookie; the browser goes on by itself, now with it. */
+export function writeWayIn(res: ServerResponse): void {
+  writePage(
+    res,
+    200,
+    `<meta http-equiv="refresh" content="0;url=/"><h1>Welcome</h1>
+<p><a style="color:#67e8f9" href="/">Go to the game</a></p>`,
+  );
+}
+
 export function writeRefusal(res: ServerResponse): void {
   writePage(
     res,

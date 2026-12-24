@@ -56,6 +56,7 @@
     "gm-two-player-privacy.pack.spec.ts": 29120,
     "guided-battle.spec.ts": 65879,
     "home-door-campaign.spec.ts": 30000,
+    "home-door-own-mekstation.spec.ts": 24000,
     "home-door.spec.ts": 6000,
     "networked-command-proof.spec.ts": 1975,
     "playable-command-feature-screens.spec.ts": 12937,

@@ -223,10 +223,18 @@ function isAllowedAppNavigation(url: string, expectedOrigin: string): boolean {
   }
 }
 
+/** The one-time way into a game on a friend's computer at home (homeDoor.ts). */
+const HOME_DOOR_LINK =
+  /^http:\/\/(10\.\d+|172\.(1[6-9]|2\d|3[01])|192\.168)\.\d+\.\d+:\d{4,5}\/door\/enter\?pass=[\w-]+$/;
+
 function isAllowedExternalUrl(url: string): boolean {
   try {
-    const parsed = new URL(url);
-    return parsed.protocol === 'https:' || parsed.protocol === 'mailto:';
+    const { href, protocol } = new URL(url);
+    return (
+      protocol === 'https:' ||
+      protocol === 'mailto:' ||
+      HOME_DOOR_LINK.test(href)
+    );
   } catch {
     return false;
   }

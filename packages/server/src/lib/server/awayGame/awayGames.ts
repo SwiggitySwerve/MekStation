@@ -1,0 +1,243 @@
+/**
+ * The games this player joined on friends' computers: joining through the
+ * door, sending the browser on, and keeping a copy of each battle's record
+ * while the friend's computer answers. The battle itself is played in the
+ * browser through the door; nothing here plays or gives orders.
+ */
+
+import type { AwayGameState, IAwayGame } from '@/lib/multiplayer/awayGame';
+import type { IDoorBuild, IDoorGameInfo } from '@/lib/multiplayer/homeDoorGame';
+
+import { logger } from '@/utils/logger';
+
+import type { AwayGameBook, IAwayGameRow } from './awayGameBook';
+import type { IDoorClient, IDoorClientOptions } from './doorClient';
+
+import { parseDoorAddress } from './doorAddress';
+import { createDoorClient } from './doorClient';
+import { copyRecord, type IRecordStore } from './recordCopy';
+import { compareBuilds } from './sameBuild';
+
+const ASK_MS = 5000;
+/** A computer that does not answer is asked less and less often. */
+const SLOWEST_MS = 60_000;
+/** After this long without an answer the friend has gone home. */
+const GIVE_UP_MS = 12 * 60 * 60 * 1000;
+
+export interface IAwayGamesOptions {
+  readonly book: AwayGameBook;
+  readonly store: IRecordStore;
+  readonly build: IDoorBuild;
+  /** Puts a complete battle in the Replay Library. */
+  readonly saveReplay: (matchId: string) => Promise<void>;
+  /** Replaced only by tests. */
+  readonly connect?: (options: IDoorClientOptions) => IDoorClient;
+  readonly askMs?: number;
+}
+
+export type AwayAnswer<T> =
+  | { readonly ok: true; readonly value: T }
+  | { readonly ok: false; readonly error: string };
+
+export interface IAwayGames {
+  /** Joins with the code, begins the copy and returns the game. */
+  join(form: {
+    readonly address: string;
+    readonly code: string;
+    readonly name: string;
+  }): Promise<AwayAnswer<IAwayGame>>;
+  /** The address that opens a joined game in the browser, once. */
+  wayIn(matchId: string): Promise<AwayAnswer<string>>;
+  list(): readonly IAwayGame[];
+  /** Goes on with the games that were not finished when the server stopped. */
+  resume(): void;
+  stop(): void;
+}
+
+interface IFollowed {
+  row: IAwayGameRow;
+  door: IDoorClient;
+  state: AwayGameState;
+  readonly saved: Set<string>;
+  buildNotice: string | null;
+  recordNotice: string | null;
+  timer?: NodeJS.Timeout;
+  wait: number;
+  lastAnswer: number;
+}
+
+const refuse = (error: string) => ({ ok: false, error }) as const;
+
+export function createAwayGames(options: IAwayGamesOptions): IAwayGames {
+  const { book, store, build, saveReplay, askMs = ASK_MS } = options;
+  const connect = options.connect ?? createDoorClient;
+  const followed = new Map<string, IFollowed>();
+
+  function view(row: IAwayGameRow): IAwayGame {
+    const game = followed.get(row.matchId);
+    return {
+      matchId: row.matchId,
+      kind: row.kind,
+      address: `${row.host}:${row.port}`,
+      displayName: row.displayName,
+      joinedAt: row.joinedAt,
+      state: row.finishedAt ? 'finished' : (game?.state ?? 'away'),
+      savedBattles: game?.saved.size ?? 0,
+      notice: game?.recordNotice ?? game?.buildNotice ?? null,
+    };
+  }
+
+  /** Copies what is new; true when nothing more will come. */
+  async function copyAll(
+    game: IFollowed,
+    info: IDoorGameInfo,
+  ): Promise<boolean> {
+    const { row, door, saved } = game;
+    const signer = row.recordKey;
+    if (!signer || info.recordKey !== signer) {
+      game.recordNotice = signer
+        ? 'Another computer answers at this address, so no copy is kept.'
+        : 'The host keeps no signed record, so there is no copy.';
+      return false;
+    }
+    let notice: string | null = null;
+    for (const matchId of info.battles) {
+      if (saved.has(matchId)) continue;
+      const step = await copyRecord(matchId, {
+        door,
+        store,
+        book,
+        signer,
+        keptFrom: `${row.host}:${row.port}`,
+      });
+      if (step.kind === 'refused') throw new Error(step.reason);
+      notice ??= step.notice;
+      if (!step.finished) continue;
+      await saveReplay(matchId);
+      saved.add(matchId);
+    }
+    game.recordNotice = notice;
+    return row.kind === 'battle' && saved.has(row.matchId);
+  }
+
+  /** One round. Returns whether to ask again. */
+  async function ask(game: IFollowed): Promise<boolean> {
+    const info = await game.door.game();
+    if (info.kind === 'refused') {
+      if (info.reason === 'not-joined') {
+        game.state = 'needs-code';
+        return false;
+      }
+      throw new Error(info.reason);
+    }
+    // Another game has been opened behind the same door.
+    if (info.value.matchId !== game.row.matchId) {
+      game.state = 'needs-code';
+      return false;
+    }
+    game.buildNotice = compareBuilds(info.value.build, build);
+    const finished = await copyAll(game, info.value);
+    game.lastAnswer = Date.now();
+    game.wait = askMs;
+    game.state = finished ? 'finished' : 'following';
+    if (finished) book.finish(game.row.matchId);
+    return !finished;
+  }
+
+  function follow(game: IFollowed): void {
+    const current = (): boolean => followed.get(game.row.matchId) === game;
+    const round = async (): Promise<void> => {
+      let again: boolean;
+      try {
+        again = await ask(game);
+      } catch (error) {
+        logger.debug(`[away-game] ${game.row.host} did not answer`, error);
+        game.state = 'away';
+        game.wait = Math.min(game.wait * 2, SLOWEST_MS);
+        again = Date.now() - game.lastAnswer < GIVE_UP_MS;
+      }
+      if (!again || !current()) return;
+      game.timer = setTimeout(() => void round(), game.wait);
+      // The server may stop while a friend's game is still followed.
+      game.timer.unref();
+    };
+    clearTimeout(followed.get(game.row.matchId)?.timer);
+    followed.set(game.row.matchId, game);
+    void round();
+  }
+
+  const start = (row: IAwayGameRow, door: IDoorClient): void =>
+    follow({
+      row,
+      door,
+      state: 'following',
+      saved: new Set(),
+      buildNotice: null,
+      recordNotice: null,
+      wait: askMs,
+      lastAnswer: Date.now(),
+    });
+
+  return {
+    async join({ address, code, name }) {
+      const at = parseDoorAddress(address);
+      if (!at)
+        return refuse(
+          'Type the address on the host’s screen, such as 192.168.1.20:3816.',
+        );
+      const sessions = book
+        .all()
+        .filter((row) => row.host === at.host && row.port === at.port)
+        .slice(0, 8)
+        .map((row) => row.session);
+      const door = connect({ ...at, sessions });
+      const joined = await door.join({ code, name });
+      if (joined.kind === 'refused') return refuse(joined.message);
+      const [info, identity] = [await door.game(), await door.identity()];
+      if (info.kind === 'refused') return refuse(info.message);
+      if (identity.kind === 'refused') return refuse(identity.message);
+      const { matchId, kind, recordKey } = info.value;
+      book.keep({
+        matchId,
+        kind,
+        ...at,
+        session: joined.session,
+        recordKey,
+        displayName: identity.value.displayName,
+        joinedAt: new Date().toISOString(),
+        finishedAt: null,
+      });
+      const row = book.find(matchId);
+      if (!row) throw new Error('The joined game was not kept');
+      start(row, door);
+      return { ok: true, value: view(row) };
+    },
+
+    async wayIn(matchId) {
+      const row = book.find(matchId);
+      if (!row) return refuse('That game was not joined from here.');
+      const door =
+        followed.get(matchId)?.door ??
+        connect({ host: row.host, port: row.port, sessions: [row.session] });
+      const reply = await door.wayIn();
+      return reply.kind === 'answer'
+        ? { ok: true, value: reply.value }
+        : refuse(reply.message);
+    },
+
+    list: () => book.all().map(view),
+
+    resume() {
+      for (const row of book.all()) {
+        if (row.finishedAt || followed.has(row.matchId)) continue;
+        const { host, port, session } = row;
+        start(row, connect({ host, port, sessions: [session] }));
+      }
+    },
+
+    stop() {
+      followed.forEach(({ timer }) => clearTimeout(timer));
+      followed.clear();
+    },
+  };
+}

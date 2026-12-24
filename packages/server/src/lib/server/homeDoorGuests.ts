@@ -37,6 +37,8 @@ const TRIES_PER_ADDRESS = 5;
 const TRIES_IN_ALL = 20;
 const MAX_SESSIONS = 8;
 const TOKEN_TTL_MS = 6 * 60 * 60 * 1000;
+/** How long a pass opens the door; it is used at once by the page that asked. */
+const PASS_TTL_MS = 60 * 1000;
 
 export interface IDoorGuest {
   readonly playerId: string;
@@ -64,6 +66,10 @@ export interface IDoorGuests {
     returningSession?: string,
   ): Promise<{ session: string; guest: IDoorGuest } | null>;
   guestOf(session: string | undefined): IDoorGuest | undefined;
+  /** A secret that opens this session once, in the guest's own browser. */
+  pass(session: string): string;
+  /** The session of a pass that is fresh and was not used before. */
+  redeem(pass: string): string | undefined;
   all(): IDoorGuest[];
   /** The wire token of this guest, bound to `scope` when one is given. */
   token(
@@ -106,6 +112,8 @@ export function createDoorGuests({
   const wrongByAddress = new Map<string, number>();
   let wrongInAll = 0;
   const sessions = new Map<string, IDoorGuest>();
+  /** One pass for each session: a newer one replaces it. */
+  const passes = new Map<string, { digest: Buffer; until: number }>();
 
   return {
     code,
@@ -145,7 +153,10 @@ export function createDoorGuests({
         publicKey,
         privateKey: createPrivateKey(privateKey),
       };
-      if (earlier !== undefined) sessions.delete(earlier);
+      if (earlier !== undefined) {
+        sessions.delete(earlier);
+        passes.delete(earlier);
+      }
       sessions.set(session, guest);
       // The match host names the seat from this store, which keeps the first
       // name it was given until the profile is updated.
@@ -157,6 +168,26 @@ export function createDoorGuests({
 
     guestOf(session) {
       return session === undefined ? undefined : sessions.get(session);
+    },
+
+    pass(session) {
+      const pass = randomBytes(32).toString('base64url');
+      passes.set(session, {
+        digest: digest(pass),
+        until: Date.now() + PASS_TTL_MS,
+      });
+      return pass;
+    },
+
+    redeem(pass) {
+      const given = digest(pass);
+      const [session, held] =
+        Array.from(passes).find(([, { digest: kept }]) =>
+          timingSafeEqual(kept, given),
+        ) ?? [];
+      if (session === undefined || !held) return undefined;
+      passes.delete(session);
+      return held.until >= Date.now() ? session : undefined;
     },
 
     all() {
