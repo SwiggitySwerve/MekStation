@@ -57,9 +57,9 @@ function distinctPoints(points: readonly IPoint[]): readonly IPoint[] {
  * hex corner, so it clears miniature bases on both hexes of the leg. */
 const LOCK_OFFSET = HEX_SIZE * 0.62;
 
-/** How far along a leg its backwards mark sits: away from the unit, which
- * stands at the start of a draft and at the end of a move made. */
-const BACKWARD_MARK_AT = { draft: 0.62, made: 0.34 } as const;
+/** Sideways reach of the backwards mark from its leg's midpoint, clear of the
+ * bases on both hexes and of the prices at hex centres. */
+const BACKWARD_OFFSET = HEX_SIZE * 0.76;
 
 /** The dash of a leg walked backwards, in world units at 1:1. */
 const BACKWARD_DASH = [5, 4] as const;
@@ -274,14 +274,17 @@ function GroundArrow({
             ))}
           </g>
         ))}
-      {legs.map(({ a, b }, i) => {
+      {legs.map(({ a }, i) => {
         // A draft walked backwards throughout says so in its price.
         if (!backward.has(i + 1) || (pending && backward.size === legs.length))
           return null;
-        const along = BACKWARD_MARK_AT[pending ? 'draft' : 'made'];
+        // From hex to hex, as the last leg is drawn short of its marker, and
+        // on the side away from the padlock.
+        const to = points[i + 1];
+        const off = BACKWARD_OFFSET / Math.hypot(to.x - a.x, to.y - a.y);
         const at = {
-          x: a.x + along * (b.x - a.x),
-          y: a.y + along * (b.y - a.y),
+          x: (a.x + to.x) / 2 - off * (to.y - a.y),
+          y: (a.y + to.y) / 2 + off * (to.x - a.x),
         };
         return (
           <g
