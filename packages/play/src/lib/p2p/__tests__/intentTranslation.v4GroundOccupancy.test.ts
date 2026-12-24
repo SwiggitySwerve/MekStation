@@ -3,11 +3,11 @@
  * boundaries: `applyInteractiveSessionMovement` and the P2P host translator
  * `translateDeclareMovement` (reached through `translateIntentToEvents`).
  *
- * A new v4 match allows one ground unit per hex. A BattleMech may walk
- * through a friendly vehicle but may not end its walk or jump there. An enemy
- * vehicle blocks both transit and the destination, and a jump can clear it.
- * An enemy hidden by fog is refused with the generic detail only. Matches
- * recorded under producer 3 keep mixed-type stacking.
+ * Every match has MegaMek's limits. A BattleMech may walk through a vehicle of
+ * its side and may end its walk or jump on any vehicle's hex, but it cannot
+ * walk on through an enemy vehicle, and it never ends on another 'Mech's hex.
+ * A jump clears both. An enemy hidden by fog is refused with the generic
+ * detail only.
  *
  * Fixtures are event-sourced: units are placed with turn-1 stationary
  * declarations, and every check runs on a clean turn-2 Movement phase in
@@ -363,7 +363,7 @@ function coldRecover(session: IGameSession): IGameSession {
   );
 }
 
-describe('v4 single ground unit per hex at the authoritative movement boundary', () => {
+describe('units in one hex at the authoritative movement boundary', () => {
   describe('friendly mixed-type vehicle', () => {
     const v4FriendlyAtS1 = () =>
       movementSession({ v4: true, placements: { [FRIENDLY_TANK]: S1 } });
@@ -372,10 +372,10 @@ describe('v4 single ground unit per hex at the authoritative movement boundary',
       expectAccepted(v4FriendlyAtS1(), WALK_THROUGH_S1_TO_S2);
     });
 
-    it('refuses a v4 Mek ending a walk or a jump on the friendly vehicle hex', () => {
+    it('lets a v4 Mek end a walk or a jump on the friendly vehicle hex', () => {
       const session = v4FriendlyAtS1();
-      expectRejected(session, WALK_STOP_ON_S1);
-      expectRejected(session, JUMP_ONTO_S1);
+      expectAccepted(session, WALK_STOP_ON_S1);
+      expectAccepted(session, JUMP_ONTO_S1);
     });
 
     it('repeats the v4 verdicts after cold recovery from JSON-copied events', () => {
@@ -384,8 +384,8 @@ describe('v4 single ground unit per hex at the authoritative movement boundary',
       expect(getActivePhaseUnitId(recovered)).toBe(MEK_MOVER);
       expect(recovered.currentState.units[FRIENDLY_TANK].position).toEqual(S1);
       expectAccepted(recovered, WALK_THROUGH_S1_TO_S2);
-      expectRejected(recovered, WALK_STOP_ON_S1);
-      expectRejected(recovered, JUMP_ONTO_S1);
+      expectAccepted(recovered, WALK_STOP_ON_S1);
+      expectAccepted(recovered, JUMP_ONTO_S1);
     });
 
     it('keeps v3 mixed-type stacking with a friendly vehicle', () => {
@@ -407,11 +407,11 @@ describe('v4 single ground unit per hex at the authoritative movement boundary',
     const v4EnemyAtS1 = () =>
       movementSession({ v4: true, placements: { [ENEMY_TANK]: S1 } });
 
-    it('blocks normal transit through and stopping on the enemy hex', () => {
+    it('stops a walk on the enemy hex, but not beyond it', () => {
       const session = v4EnemyAtS1();
       expectRejected(session, WALK_THROUGH_S1_TO_S2);
-      expectRejected(session, WALK_STOP_ON_S1);
-      expectRejected(session, JUMP_ONTO_S1);
+      expectAccepted(session, WALK_STOP_ON_S1);
+      expectAccepted(session, JUMP_ONTO_S1);
     });
 
     it('lets a jump clear the enemy vehicle to the empty hex beyond', () => {
@@ -421,9 +421,22 @@ describe('v4 single ground unit per hex at the authoritative movement boundary',
     it('repeats the enemy verdicts after cold recovery', () => {
       const recovered = coldRecover(v4EnemyAtS1());
       expectRejected(recovered, WALK_THROUGH_S1_TO_S2);
-      expectRejected(recovered, WALK_STOP_ON_S1);
+      expectAccepted(recovered, WALK_STOP_ON_S1);
       expectAccepted(recovered, JUMP_OVER_S1_TO_S2);
     });
+  });
+
+  it("refuses to walk through or end on an enemy 'Mech, before and after cold recovery", () => {
+    const session = movementSession({
+      v4: true,
+      placements: { [ENEMY_MEK]: S1 },
+    });
+    for (const played of [session, coldRecover(session)]) {
+      expectRejected(played, WALK_THROUGH_S1_TO_S2);
+      expectRejected(played, WALK_STOP_ON_S1);
+      expectRejected(played, JUMP_ONTO_S1);
+      expectAccepted(played, JUMP_OVER_S1_TO_S2);
+    }
   });
 
   describe('enemy hidden by fog of war', () => {
@@ -432,23 +445,23 @@ describe('v4 single ground unit per hex at the authoritative movement boundary',
     // Park the second observer behind the same ridge. Sight is shared by the force.
     const friendlyBehindHill = { [FRIENDLY_TANK]: { q: 0, r: -6 } };
 
-    it('refuses a jump onto an unseen enemy vehicle with the generic detail only', () => {
+    it("refuses a jump onto an unseen enemy 'Mech with the generic detail only", () => {
       const hidden = movementSession({
         v4: true,
         fogOfWar: true,
-        placements: { ...friendlyBehindHill, [ENEMY_TANK]: S2 },
+        placements: { ...friendlyBehindHill, [ENEMY_MEK]: S2 },
       });
       expect(
         canPlayerSeeUnit(
           HOST_PEER,
-          ENEMY_TANK,
+          ENEMY_MEK,
           buildSessionVisibilityState(hidden, hillGrid),
         ),
       ).toBe(false);
       expect(
         canPlayerSeeUnit(
           HOST_PEER,
-          ENEMY_TANK,
+          ENEMY_MEK,
           buildSessionVisibilityState(hidden, grid()),
         ),
       ).toBe(true);
@@ -460,7 +473,7 @@ describe('v4 single ground unit per hex at the authoritative movement boundary',
       });
       const detail = result.ok ? '' : (result.detail ?? '');
       expect(detail.toLowerCase()).not.toContain('occup');
-      expect(detail).not.toContain(ENEMY_TANK);
+      expect(detail).not.toContain(ENEMY_MEK);
 
       // The same jump onto the empty hex is accepted, so only the hidden
       // unit separates the two results.
@@ -479,11 +492,11 @@ describe('v4 single ground unit per hex at the authoritative movement boundary',
 
 describe('direct movement declarations on an alternating board', () => {
   it.each([MovementType.Walk, MovementType.Jump, MovementType.Stationary])(
-    'refuses an occupied destination even when the caller supplies %s',
+    "refuses another 'Mech's hex even when the caller supplies %s",
     (type) => {
       const session = movementSession({
         v4: true,
-        placements: { [FRIENDLY_TANK]: S1 },
+        placements: { [ENEMY_MEK]: S1 },
       });
       const before = JSON.stringify(session);
       expect(() =>
@@ -524,7 +537,7 @@ describe('direct movement declarations on an alternating board', () => {
     ).toEqual(S2);
     expect(() => declare(MovementType.Walk)).toThrow(/occupied/i);
   });
-  it('permits friendly transit, but cannot return onto a shared start after leaving it', () => {
+  it('permits friendly transit and a return onto a start shared with a vehicle', () => {
     const session = movementSession({
       v4: true,
       placements: { [FRIENDLY_TANK]: S1 },
@@ -568,6 +581,8 @@ describe('direct movement declarations on an alternating board', () => {
     expect(turn([ORIGIN]).currentState.units[MEK_MOVER].facing).toEqual(
       Facing.North,
     );
-    expect(() => turn([ORIGIN, S1, ORIGIN])).toThrow(/occupied/i);
+    expect(
+      turn([ORIGIN, S1, ORIGIN]).currentState.units[MEK_MOVER].position,
+    ).toEqual(ORIGIN);
   });
 });

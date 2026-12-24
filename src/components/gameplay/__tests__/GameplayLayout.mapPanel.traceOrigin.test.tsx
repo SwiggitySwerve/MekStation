@@ -168,13 +168,15 @@ describe.each([
 });
 
 it.each([
-  ['orders the move there', true, 1],
-  ['inspects it', false, 0],
+  ['an enemy', 'orders the move there', true, 1, GameSide.Opponent],
+  ['an enemy', 'inspects it', false, 0, GameSide.Opponent],
+  ['a friend', 'orders the move there', true, 1, GameSide.Player],
+  ['a friend', 'inspects it', false, 0, GameSide.Player],
 ])(
-  'a click on an enemy whose hex is reachable (%s: %s)',
-  async (_label, reachable, orders) => {
+  'a click on %s whose hex is reachable (%s: %s)',
+  async (_whose, _label, reachable, orders, side) => {
     render(
-      panel(true, [enemy('visible')], [], {
+      panel(true, [{ ...enemy('visible'), side }], [], {
         movementRange: [
           { hex: to, mpCost: 2, reachable, movementType: MovementType.Jump },
         ],

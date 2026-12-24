@@ -37,6 +37,7 @@ import { MOVEMENT_CANCEL_COMMAND } from '../TacticalActionDock/commands/movement
 import { useBattleSurface } from './BattleSurface';
 import styles from './MapMenu.module.css';
 import { PinForm, pinItems } from './MapMenuPin';
+import { stackItems } from './MapMenuStack';
 
 export interface IMapMenuItem {
   readonly id: string;
@@ -415,6 +416,9 @@ export function MapMenuProvider({
               <div role="presentation" ref={setOrders} />
               <hr />
               {[
+                ...stackItems(view, request, (next) =>
+                  setShown((now) => now && { ...now, request: next }),
+                ),
                 ...look,
                 ...pinItems(pins, pin ?? undefined, request, () =>
                   setShown((now) => now && { ...now, naming: true }),

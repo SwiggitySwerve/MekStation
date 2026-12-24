@@ -80,10 +80,8 @@ export function isEarlyPhysical(state: IGameState): boolean {
 }
 
 /**
- * An enemy a physical attack can reach: one hex away, or a platoon or squad in
- * the unit's own hex, which a 'Mech can stomp (KickAttackAction.java:309-313),
- * or any enemy in the hex of a platoon or squad, which can attack its legs or
- * swarm it.
+ * An enemy a physical attack can reach: one hex away or in the unit's own hex
+ * (PhysicalAttackAction.java:98). Each attack then sets its own limits.
  */
 export function isAdjacentEnemy(
   unit: IUnitGameState,
@@ -93,9 +91,7 @@ export function isAdjacentEnemy(
     !!target &&
     target.side !== unit.side &&
     getUnitOperability(target).onField &&
-    (hexDistance(unit.position, target.position) === 1 ||
-      ((isSmallUnit(target) || isSmallUnit(unit)) &&
-        hexDistance(unit.position, target.position) === 0))
+    hexDistance(unit.position, target.position) <= 1
   );
 }
 
@@ -180,6 +176,14 @@ export function allowedInPhysicalWindow(
   return !early || streetFighter;
 }
 
+/** A charge and a death from above need a hex between the two units. */
+function reachesEarly(unit: IUnitGameState, enemy: IUnitGameState): boolean {
+  return (
+    isAdjacentEnemy(unit, enemy) &&
+    (canFightEarly(unit) || hexDistance(unit.position, enemy.position) === 1)
+  );
+}
+
 /**
  * A charge, Death From Above or Street Fighter attack with an enemy in reach:
  * what gets a unit into the window before shooting.
@@ -190,7 +194,7 @@ export function hasEarlyAttackInReach(
 ): boolean {
   return (
     hasEarlyAttack(unit) &&
-    Object.values(state.units).some((target) => isAdjacentEnemy(unit, target))
+    Object.values(state.units).some((target) => reachesEarly(unit, target))
   );
 }
 
@@ -213,7 +217,10 @@ export function participatesInPhysicalWindow(
     return (
       canDodge(unit) &&
       Object.values(state.units).some(
-        (enemy) => isAdjacentEnemy(unit, enemy) && hasEarlyAttack(enemy),
+        (enemy) =>
+          isAdjacentEnemy(unit, enemy) &&
+          reachesEarly(enemy, unit) &&
+          hasEarlyAttack(enemy),
       )
     );
   }

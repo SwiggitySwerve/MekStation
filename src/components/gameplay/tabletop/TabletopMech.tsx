@@ -24,6 +24,7 @@ import {
   useRaisedArtCover,
 } from '@/components/gameplay/HexMapDisplay/HexMapDisplay.raisedArtHitPriority';
 import {
+  useHexPlaces,
   useTabletopSpacing,
   useTabletopScale,
 } from '@/components/gameplay/HexMapDisplay/TabletopContext';
@@ -145,7 +146,9 @@ function VisibleMiniature({
   const yields = covers.length > 0;
   const paintedHits = yields ? 'none' : undefined;
 
-  const shift = useTabletopSpacing().get(token.unitId) ?? 0;
+  const spacing = useTabletopSpacing().get(token.unitId) ?? 0;
+  // The whole token already stands at its place in a shared hex.
+  const shift = useHexPlaces().has(token.unitId) ? 0 : spacing;
   const { profile, kit, posture, radius } = tabletopMiniature(token, destroyed);
   const { headingSteps: facing, twistSteps: twist } = miniaturePose(
     token,

@@ -48,6 +48,7 @@ function slide(overrides: Partial<ISlideInput> = {}) {
     direction: 0,
     distance: 3,
     obstacles: [],
+    mustLeave: () => [],
     avoidTarget: () => null,
     chargeTarget: () => 8,
     d6Roller: dice(4),
@@ -112,7 +113,10 @@ describe('skid slide', () => {
   });
 
   it('charges a unit in the way: a hit ends the slide there', () => {
-    const plan = slide({ obstacles: [other(TWO)] });
+    const plan = slide({
+      obstacles: [other(TWO)],
+      mustLeave: (end) => (coordToKey(end) === coordToKey(TWO) ? ['x1'] : []),
+    });
     expect(plan.end).toEqual(TWO);
     expect(plan.consequences).toEqual([
       {

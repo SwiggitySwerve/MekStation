@@ -7,6 +7,7 @@ import type {
   PhysicalTargetObjectType,
 } from './types';
 
+import { isPhysicalWeaponAttack } from './carriedWeapons';
 import {
   attackerPhysicalStateRestriction,
   blocked,
@@ -248,6 +249,19 @@ export function stompsInfantry(input: IPhysicalAttackInput): boolean {
   );
 }
 
+/**
+ * Attacks that also reach another unit in the attacker's own hex. The others
+ * need the next hex: arms pass over whatever shares a hex with a standing
+ * 'Mech, and a push or charge needs a direction (PhysicalAttackAction.java:98,
+ * KickAttackAction.java:255, PushAttackAction.java).
+ */
+function reachesOwnHex(input: IPhysicalAttackInput): boolean {
+  return (
+    input.targetDistance === 0 &&
+    (input.attackType === 'kick' || isPhysicalWeaponAttack(input.attackType))
+  );
+}
+
 /** Attacks made only inside the attacker's own hex, as their refusals name them. */
 const SAME_HEX_ATTACKS: Readonly<Partial<Record<string, string>>> = {
   thrash: 'Thrash',
@@ -277,7 +291,7 @@ function targetDistanceRestriction(
   } else if (
     input.targetDistance !== undefined &&
     input.targetDistance !== 1 &&
-    !stompsInfantry(input)
+    !reachesOwnHex(input)
   ) {
     return blocked(
       'Physical attacks require an adjacent target',

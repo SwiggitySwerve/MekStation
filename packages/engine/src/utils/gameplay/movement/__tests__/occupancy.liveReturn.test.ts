@@ -2,8 +2,8 @@
  * A sequenced walk that leaves a start hex shared with a friendly unit and
  * comes back must be refused as occupied at the live interactive command,
  * before any MovementDeclared event is published. Turning in place and
- * leaving stay legal, and a friend flying clear of the Mek's height band does
- * not block the return.
+ * leaving stay legal, and a friend that may share the hex does not block the
+ * return.
  *
  * MegaMek 48fcb2f64a1b3f2d575707ce5653dad64927b587 (goalPins.megamek):
  * Compute.java:567-727 (stackingViolation), MoveStep.java:901-916,1314-1329,
@@ -66,43 +66,42 @@ function walk(
 }
 
 describe('live interactive command: return to a friendly-shared start', () => {
-  it.each([1, 2])(
-    'friendly VTOL at elevation %i on the start hex',
-    (altitude) => {
-      const session = returnToOriginSession({ altitude });
-      const from = session.currentState.units[MOVER].position;
-      const startFacing = session.currentState.units[MOVER].facing;
-      const turned =
-        startFacing === Facing.Southeast ? Facing.Northeast : Facing.Southeast;
-      const near = freeNeighbor(session, from);
+  it.each([
+    ["a second 'Mech", 'mek' as const],
+    ['a VTOL at elevation 1', { altitude: 1 }],
+    ['a VTOL at elevation 2', { altitude: 2 }],
+  ])('%s on the start hex', (_name, friend) => {
+    const session = returnToOriginSession(friend);
+    const from = session.currentState.units[MOVER].position;
+    const startFacing = session.currentState.units[MOVER].facing;
+    const turned =
+      startFacing === Facing.Southeast ? Facing.Northeast : Facing.Southeast;
+    const near = freeNeighbor(session, from);
 
-      const inPlace = walk(session, [from], turned);
-      expect(inPlace.added.map((e) => e.type)).toContain(
-        GameEventType.MovementDeclared,
+    const inPlace = walk(session, [from], turned);
+    expect(inPlace.added.map((e) => e.type)).toContain(
+      GameEventType.MovementDeclared,
+    );
+    expect(inPlace.result.currentState.units[MOVER].position).toEqual(from);
+
+    const leaving = walk(session, [from, near], startFacing);
+    expect(leaving.added.map((e) => e.type)).toContain(
+      GameEventType.MovementDeclared,
+    );
+    expect(leaving.result.currentState.units[MOVER].position).toEqual(near);
+
+    const loop = walk(session, [from, near, from], startFacing);
+    const types = loop.added.map((e) => e.type);
+    if (friend === 'mek') {
+      expect(types).toEqual([GameEventType.MovementInvalid]);
+      expect((loop.added[0].payload as IMovementInvalidPayload).reason).toBe(
+        'DestinationOccupied',
       );
-      expect(inPlace.result.currentState.units[MOVER].position).toEqual(from);
-
-      const leaving = walk(session, [from, near], startFacing);
-      expect(leaving.added.map((e) => e.type)).toContain(
-        GameEventType.MovementDeclared,
-      );
-      expect(leaving.result.currentState.units[MOVER].position).toEqual(near);
-
-      const loop = walk(session, [from, near, from], startFacing);
-      const types = loop.added.map((e) => e.type);
-      if (altitude === 1) {
-        // The hovering friend overlaps the Mek's band, so arrival stacks.
-        expect(types).toEqual([GameEventType.MovementInvalid]);
-        expect((loop.added[0].payload as IMovementInvalidPayload).reason).toBe(
-          'DestinationOccupied',
-        );
-        expect(loop.result.currentState.units[MOVER].position).toEqual(from);
-      } else {
-        // Clear of the Mek's height, the friend does not share its space.
-        expect(types).toContain(GameEventType.MovementDeclared);
-        expect(types).not.toContain(GameEventType.MovementInvalid);
-        expect(loop.result.currentState.units[MOVER].position).toEqual(from);
-      }
-    },
-  );
+      expect(loop.result.currentState.units[MOVER].position).toEqual(from);
+    } else {
+      expect(types).toContain(GameEventType.MovementDeclared);
+      expect(types).not.toContain(GameEventType.MovementInvalid);
+      expect(loop.result.currentState.units[MOVER].position).toEqual(from);
+    }
+  });
 });

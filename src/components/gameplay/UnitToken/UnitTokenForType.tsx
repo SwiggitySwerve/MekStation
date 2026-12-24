@@ -23,8 +23,12 @@ import {
   useWitnessedEvents,
   viewerKnownTokenPosition,
 } from '@/components/gameplay/fogVisibility';
+import { rotateMapPoint } from '@/components/gameplay/HexMapDisplay/projection';
 import { hexToPixel } from '@/components/gameplay/HexMapDisplay/renderHelpers';
-import { useTabletopProjection } from '@/components/gameplay/HexMapDisplay/TabletopContext';
+import {
+  useHexPlaces,
+  useTabletopProjection,
+} from '@/components/gameplay/HexMapDisplay/TabletopContext';
 import { useElectedSpotters } from '@/components/gameplay/TacticalCommandShell';
 import { MovementType } from '@/types/gameplay';
 
@@ -173,6 +177,7 @@ function KnownUnitToken({
   // and arc endpoint uses the lifted centre.
   const tabletopProjection = useTabletopProjection();
   const projectHex = tabletopProjection?.center ?? hexToPixel;
+  const place = useHexPlaces().get(token.unitId);
   const movementAnimationId = movementAnimation?.id;
   // An unseen contact's movement would trace its live route and heading.
   // The id still completes the queued animation; nothing is drawn.
@@ -231,9 +236,14 @@ function KnownUnitToken({
     return null;
   }
 
-  const { x, y } = shownAnimation
-    ? { x: tween.x, y: tween.y }
-    : projectHex(displayPosition);
+  // The places of a shared hex turn with the camera, not with the board.
+  const beside = rotateMapPoint(
+    (!shownAnimation && place) || { x: 0, y: 0 },
+    -(tabletopProjection?.rotationStep ?? 0),
+  );
+  const at = shownAnimation ? tween : projectHex(displayPosition);
+  const x = at.x + beside.x;
+  const y = at.y + beside.y;
   const projectedIsValidTarget =
     combatProjectionValidTarget ?? token.isValidTarget;
   const renderToken = renderTimeToken({
@@ -269,7 +279,7 @@ function KnownUnitToken({
     sourcePosition: token.position,
     x,
     y,
-    scale: tween.scale,
+    scale: shownAnimation || !place ? tween.scale : tween.scale * place.scale,
     onClick: handleClick,
     onDoubleClick: handleDoubleClick,
     fogOpacity,
@@ -309,6 +319,7 @@ function KnownUnitToken({
       projectedDestroyed={eventState.destroyed}
       tabletopProjection={tabletopProjection}
       projectHex={projectHex}
+      placeScale={shownAnimation ? undefined : place?.scale}
     >
       {renderUnitTokenForType(renderToken, eventState)}
     </UnitTokenWrapper>
