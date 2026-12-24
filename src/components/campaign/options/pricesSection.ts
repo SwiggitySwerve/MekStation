@@ -8,6 +8,7 @@ import type { ICampaignOptionState } from '@/types/campaign/options/workingOptio
 import { ROOT_PRICE_OPTIONS } from '@/lib/finances/priceSettings';
 import {
   PRICE_TECHS,
+  type PriceGroupTree,
   type PriceTech,
 } from '@/types/campaign/options/priceGroups';
 
@@ -35,6 +36,7 @@ export const changedPriceCells = ({ priceGroups }: ICampaignOptions): number =>
 export interface IPriceTableView {
   readonly search?: string;
   readonly tech?: PriceTech;
+  readonly tree?: PriceGroupTree;
 }
 
 /**
@@ -45,14 +47,16 @@ export interface IPriceTableView {
 export function priceTableView(
   fields: readonly ICampaignOptionState[],
   changed: number,
-  { search, show, tech }: IOptionFilters,
+  { search, show, tech, kind }: IOptionFilters,
 ): IPriceTableView | undefined {
   if (show === 'changed' && changed === 0) return undefined;
   const view: IPriceTableView = {
     tech: tech === '' ? undefined : tech === 'mixed' ? 'shared' : tech,
+    tree: kind === '' ? undefined : kind,
   };
   if (!search.trim()) return view;
-  const inGroups = (['units', 'equipment'] as const).some(
+  const trees = view.tree ? [view.tree] : (['units', 'equipment'] as const);
+  const inGroups = trees.some(
     (tree) => priceGroupRows(tree, new Set(), search).length > 0,
   );
   if (inGroups) return { ...view, search };

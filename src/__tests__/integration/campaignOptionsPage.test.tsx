@@ -163,6 +163,14 @@ describe('the page', () => {
     screen.getByTestId(`option-section-${name}`);
   const choose = (label: string, value: string) =>
     fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  /** A section has nothing on the page until it is opened. */
+  const open = (title: string) => choose('Go To Section', title);
+  const openAll = () => {
+    // Found once: a search by label is slow in jsdom on a full page.
+    const jump = screen.getByLabelText('Go To Section');
+    for (const { title } of CAMPAIGN_OPTION_SECTIONS)
+      fireEvent.change(jump, { target: { value: title } });
+  };
   const confirm = () =>
     fireEvent.click(screen.getByTestId('confirm-reset-btn'));
 
@@ -179,8 +187,18 @@ describe('the page', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Clear Search And Filters' }),
     );
-    expect(row('salaryMultiplier')).toBeInTheDocument();
     expect(section('healing')).not.toHaveAttribute('open');
+    open('Pay And Upkeep');
+    expect(row('salaryMultiplier')).toBeInTheDocument();
+  });
+
+  it('puts a section on the page only once it is opened', () => {
+    render(<CampaignOptionsPage />);
+    expect(row('salaryMultiplier')).toBeNull();
+    expect(screen.queryByTestId('price-group-table')).toBeNull();
+    open('Pay And Upkeep');
+    expect(row('salaryMultiplier')).toBeInTheDocument();
+    expect(row('healingRateMultiplier')).toBeNull();
   });
 
   it('opens a section from the list at the side and from the Select', () => {
@@ -205,10 +223,16 @@ describe('the page', () => {
     expect(row('mixedTechPartPriceMultiplier')).toBeInTheDocument();
     expect(row('clanAcquisitionPenalty')).toBeNull();
     choose('Technology', '');
+    const prices = (name: string) =>
+      screen.queryByRole('table', { name: `${name} Prices` });
     choose('Applies To', 'units');
+    expect(prices('Units')).toBeInTheDocument();
+    expect(prices('Equipment')).toBeNull();
     expect(row('sellUnits')).toBeInTheDocument();
     expect(row('sellParts')).toBeNull();
     choose('Applies To', 'equipment');
+    expect(prices('Equipment')).toBeInTheDocument();
+    expect(prices('Units')).toBeNull();
     expect(row('sellParts')).toBeInTheDocument();
     expect(row('sellUnits')).toBeNull();
   });
@@ -236,6 +260,7 @@ describe('the page', () => {
   it('shows the group prices for the six main price fields', () => {
     render(<CampaignOptionsPage />);
     const table = () => screen.queryByTestId('price-group-table');
+    open('Prices');
     expect(table()).toBeInTheDocument();
     expect(row('clanUnitPriceMultiplier')).toBeNull();
     const search = screen.getByRole('textbox', { name: 'Search options' });
@@ -255,6 +280,8 @@ describe('the page', () => {
     changeCampaignOption('salaryMultiplier', 2);
     changeCampaignOption('scenarioXP', 7);
     render(<CampaignOptionsPage />);
+    open('Healing');
+    open('Pay And Upkeep');
     expect(
       screen.queryByRole('button', { name: 'Reset Healing Speed' }),
     ).toBeNull();
@@ -276,6 +303,7 @@ describe('the page', () => {
     changeCampaignOption('scenarioXP', 7);
     changeCampaignOption('killXPAward', 9);
     render(<CampaignOptionsPage />);
+    open('Experience');
     fireEvent.click(
       screen.getByRole('button', { name: 'Reset Experience', hidden: true }),
     );
@@ -316,6 +344,7 @@ describe('the page', () => {
     expect(
       within(section('prices')).getByText('1 changed'),
     ).toBeInTheDocument();
+    open('Prices');
     fireEvent.click(
       screen.getByRole('button', { name: 'Reset Prices', hidden: true }),
     );
@@ -333,15 +362,20 @@ describe('the page', () => {
       .getState()
       .updateCampaign({ coopSession: createGuestCoopSession('s', 'ROOM') });
     render(<CampaignOptionsPage />);
+    openAll();
+    // Said once for the whole page.
     expect(
-      screen.getAllByText('Only the host can change the options.')[0],
+      screen.getByText('Only the host can change the options.'),
     ).toBeVisible();
     for (const control of screen
       .getByTestId('price-group-table')
       .querySelectorAll('input:not([type="search"]), select'))
       expect(control).toBeDisabled();
-    expect(screen.getByLabelText('Salary Multiplier')).toHaveValue(2);
-    expect(screen.getByLabelText('Salary Multiplier')).toBeDisabled();
+    const salary = within(row('salaryMultiplier')!).getByLabelText(
+      'Salary Multiplier',
+    );
+    expect(salary).toHaveValue(2);
+    expect(salary).toBeDisabled();
     for (const one of screen.getAllByTestId(/^option-(?!section)/))
       for (const control of one.querySelectorAll('input, select'))
         expect(control).toBeDisabled();

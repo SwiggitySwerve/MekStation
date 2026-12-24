@@ -2,7 +2,13 @@
  * The campaign's options by section, with a search, filters and resets. A
  * change is saved at once. The page owns every change.
  */
-import React, { useState } from 'react';
+import React, {
+  useDeferredValue,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { flushSync } from 'react-dom';
 
 import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
@@ -58,6 +64,48 @@ interface IResetQuestion {
   readonly ids: readonly string[];
 }
 
+const PriceTable = React.memo(PriceGroupTable);
+
+/** What a row asks of the page; one object, so that rows can be kept. */
+interface IRowActions {
+  readonly refusal: (
+    id: string,
+    value: CampaignOptionValue,
+  ) => string | undefined;
+  readonly change: (id: string, value: CampaignOptionValue) => void;
+  readonly askReset: (field: ICampaignOptionState) => void;
+}
+
+/** A row that renders again only when its field or the page's lock changes. */
+const PanelRow = React.memo(function PanelRow({
+  field,
+  locked,
+  resettable,
+  actions,
+}: {
+  readonly field: ICampaignOptionState;
+  readonly locked: boolean;
+  readonly resettable: boolean;
+  readonly actions: IRowActions;
+}): React.ReactElement {
+  return (
+    <OptionRow
+      field={field}
+      locked={locked}
+      refusal={(value) => actions.refusal(field.id, value)}
+      onChange={(value) => actions.change(field.id, value)}
+      onReset={resettable ? () => actions.askReset(field) : undefined}
+    />
+  );
+});
+
+const oneQuestion = (field: ICampaignOptionState): IResetQuestion => ({
+  title: `Reset ${field.meta.label}?`,
+  text: `It goes back to ${optionValueText(field, field.defaultValue)}. This cannot be undone.`,
+  confirm: 'Reset Option',
+  ids: [field.id],
+});
+
 /** How many of a section's settings differ from a new campaign. */
 const changedIn = (
   { title, fields }: ICampaignOptionSection,
@@ -86,37 +134,68 @@ export function CampaignOptionsPanel({
   const [toggled, setToggled] = useState<Readonly<Record<string, boolean>>>({});
   const [question, setQuestion] = useState<IResetQuestion | null>(null);
   const locked = lockedReason !== undefined;
-  const filtering = isFiltering(filters);
+  // The list follows the filters after the field has shown what was typed.
+  const listed = useDeferredValue(filters);
+  const filtering = isFiltering(listed);
   const reset = locked ? undefined : onReset;
+  const hasTable = onChangeCell !== undefined;
 
-  const all = allCampaignOptionSections(options).map((section) => ({
-    ...section,
-    changed: changedIn(section, options),
-  }));
-  const shown = all
-    .map((section) => {
-      const prices = section.title === PRICES_TITLE;
-      return {
+  const latest = useRef({ options, onChange });
+  useLayoutEffect(() => {
+    latest.current = { options, onChange };
+  });
+  const actions = useMemo<IRowActions>(
+    () => ({
+      refusal: (id, value) =>
+        campaignOptionRefusal(latest.current.options, id, value),
+      change: (id, value) => latest.current.onChange(id, value),
+      askReset: (field) => setQuestion(oneQuestion(field)),
+    }),
+    [],
+  );
+
+  const all = useMemo(
+    () =>
+      allCampaignOptionSections(options).map((section) => ({
         ...section,
-        matched: section.fields.filter(
-          (field) =>
-            !(prices && isRootPrice(field)) && matchesFilters(field, filters),
-        ),
-        table:
-          prices && onChangeCell
-            ? priceTableView(section.fields, section.changed, filters)
-            : undefined,
-      };
-    })
-    .filter((section) => section.matched.length > 0 || section.table);
+        changed: changedIn(section, options),
+      })),
+    [options],
+  );
+  const shown = useMemo(
+    () =>
+      all
+        .map((section) => {
+          const prices = section.title === PRICES_TITLE;
+          return {
+            ...section,
+            matched: section.fields.filter(
+              (field) =>
+                !(prices && isRootPrice(field)) &&
+                matchesFilters(field, listed),
+            ),
+            table:
+              prices && hasTable
+                ? priceTableView(section.fields, section.changed, listed)
+                : undefined,
+          };
+        })
+        .filter((section) => section.matched.length > 0 || section.table),
+    [all, listed, hasTable],
+  );
   const changed = all.reduce((sum, section) => sum + section.changed, 0);
 
   const filter = (next: IOptionFilters): void => {
     setFilters(next);
-    setToggled({});
+    setToggled((before) => (Object.keys(before).length ? {} : before));
   };
+  // A section that opens or closes because of the filters is not recorded.
   const setOpen = (title: string, open: boolean): void =>
-    setToggled((before) => ({ ...before, [title]: open }));
+    setToggled((before) =>
+      (before[title] ?? filtering) === open
+        ? before
+        : { ...before, [title]: open },
+    );
   const go = (title: string): void => {
     // Opened before scrolling, so there is room to scroll it to the top.
     flushSync(() => setOpen(title, true));
@@ -131,14 +210,6 @@ export function CampaignOptionsPanel({
       confirm: 'Reset Section',
       ids: idsOf(section),
     });
-  const askOne = (field: ICampaignOptionState): void =>
-    setQuestion({
-      title: `Reset ${field.meta.label}?`,
-      text: `It goes back to ${optionValueText(field, field.defaultValue)}. This cannot be undone.`,
-      confirm: 'Reset Option',
-      ids: [field.id],
-    });
-
   return (
     <div className="max-w-5xl space-y-4" data-testid="campaign-options-panel">
       {lockedReason ? <Notice tone="info">{lockedReason}</Notice> : null}
@@ -179,37 +250,42 @@ export function CampaignOptionsPanel({
         <div className="grid gap-4 lg:grid-cols-[14rem_minmax(0,1fr)]">
           <SectionNav sections={shown} onGo={go} />
           <div className="min-w-0 space-y-2">
-            {shown.map((section) => (
-              <OptionSection
-                key={section.title}
-                title={section.title}
-                changed={section.changed}
-                open={toggled[section.title] ?? filtering}
-                onOpenChange={(open) => setOpen(section.title, open)}
-                onReset={reset && (() => askSection(section))}
-              >
-                {section.table && onChangeCell && (
-                  <PriceGroupTable
-                    {...section.table}
-                    options={options}
-                    lockedReason={lockedReason}
-                    onChange={onChangeCell}
-                  />
-                )}
-                {section.matched.map((field) => (
-                  <OptionRow
-                    key={field.id}
-                    field={field}
-                    locked={locked}
-                    refusal={(value) =>
-                      campaignOptionRefusal(options, field.id, value)
-                    }
-                    onChange={(value) => onChange(field.id, value)}
-                    onReset={reset && (() => askOne(field))}
-                  />
-                ))}
-              </OptionSection>
-            ))}
+            {shown.map((section) => {
+              const open = toggled[section.title] ?? filtering;
+              return (
+                <OptionSection
+                  key={section.title}
+                  title={section.title}
+                  changed={section.changed}
+                  open={open}
+                  onOpenChange={(next) => setOpen(section.title, next)}
+                  onReset={reset && (() => askSection(section))}
+                >
+                  {/* A section never opened has nothing mounted. */}
+                  {(open || section.title in toggled) && (
+                    <>
+                      {section.table && onChangeCell && (
+                        <PriceTable
+                          {...section.table}
+                          options={options}
+                          lockedReason={lockedReason}
+                          onChange={onChangeCell}
+                        />
+                      )}
+                      {section.matched.map((field) => (
+                        <PanelRow
+                          key={field.id}
+                          field={field}
+                          locked={locked}
+                          resettable={reset !== undefined}
+                          actions={actions}
+                        />
+                      ))}
+                    </>
+                  )}
+                </OptionSection>
+              );
+            })}
           </div>
         </div>
       )}

@@ -29,6 +29,8 @@ export interface PriceGroupTableProps {
   readonly lockedReason?: string;
   /** Only groups whose name, or a wider group's name, holds this text. */
   readonly search?: string;
+  /** Show only the units' table or the equipment's. */
+  readonly tree?: PriceGroupTree;
   /** Show only this technology's column. */
   readonly tech?: PriceTech;
   readonly onChange: (
@@ -38,7 +40,7 @@ export interface PriceGroupTableProps {
   ) => void;
 }
 
-interface ISectionProps extends Omit<PriceGroupTableProps, 'search'> {
+interface ISectionProps extends Omit<PriceGroupTableProps, 'search' | 'tree'> {
   readonly tree: PriceGroupTree;
   readonly title: string;
   readonly rows: readonly IPriceGroupRow[];
@@ -64,8 +66,8 @@ function PriceSection({
   });
   const techs = tech ? [tech] : PRICE_TECHS;
   const columns = tech
-    ? 'md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]'
-    : 'md:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))]';
+    ? '@[44rem]:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]'
+    : '@[44rem]:grid-cols-[minmax(0,1.5fr)_repeat(3,minmax(0,1fr))]';
   // A search can hide the row being edited; the root then gives the example.
   const shown = rows.some(({ group }) => group.id === edited.group);
   const example = priceExample(
@@ -87,11 +89,11 @@ function PriceSection({
       <div
         role="table"
         aria-label={`${title} Prices`}
-        className="space-y-2 md:space-y-0"
+        className="space-y-2 @[44rem]:space-y-0"
       >
         <div
           role="row"
-          className={`text-text-theme-secondary hidden gap-3 px-2 pb-1 text-xs font-medium md:grid ${columns}`}
+          className={`text-text-theme-secondary hidden gap-3 px-2 pb-1 text-xs font-medium @[44rem]:grid ${columns}`}
         >
           <div role="columnheader">Group</div>
           {techs.map((one) => (
@@ -125,6 +127,7 @@ const SECTIONS = [
 
 export function PriceGroupTable({
   search,
+  tree,
   ...props
 }: PriceGroupTableProps): React.ReactElement {
   const [open, setOpen] = useState<ReadonlySet<string>>(
@@ -136,13 +139,15 @@ export function PriceGroupTable({
       if (!next.delete(id)) next.add(id);
       return next;
     });
-  const sections = SECTIONS.map((section) => ({
-    ...section,
-    rows: priceGroupRows(section.tree, open, search),
-  })).filter(({ rows }) => rows.length > 0);
+  const sections = SECTIONS.filter((section) => !tree || section.tree === tree)
+    .map((section) => ({
+      ...section,
+      rows: priceGroupRows(section.tree, open, search),
+    }))
+    .filter(({ rows }) => rows.length > 0);
 
   return (
-    <div className="space-y-4" data-testid="price-group-table">
+    <div className="@container space-y-4" data-testid="price-group-table">
       {sections.length ? (
         <p className="text-text-theme-secondary text-sm">
           A number set on a group replaces the number of the wider group; the

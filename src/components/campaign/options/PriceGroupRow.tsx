@@ -39,7 +39,7 @@ export function PriceGroupRow({
     <div
       role="row"
       data-testid={`price-row-${group.id}`}
-      className={`border-border-theme-subtle grid grid-cols-1 gap-3 rounded border p-2 md:rounded-none md:border-0 md:border-t ${columns}`}
+      className={`border-border-theme-subtle grid grid-cols-1 gap-3 rounded border p-2 @[44rem]:rounded-none @[44rem]:border-0 @[44rem]:border-t ${columns}`}
     >
       <div
         role="rowheader"

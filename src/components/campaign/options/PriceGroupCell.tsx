@@ -9,6 +9,8 @@ import {
   priceCellOf,
   priceCellRefusal,
 } from '@/stores/campaign/priceGroupActions';
+import { OPTION_META } from '@/types/campaign/CampaignOptionGroup';
+import { CAMPAIGN_OPTION_SECTIONS } from '@/types/campaign/options/campaignOptionSectionList';
 import {
   priceCellId,
   priceGroup,
@@ -16,7 +18,7 @@ import {
   type IPriceGroup,
   type PriceTech,
 } from '@/types/campaign/options/priceGroups';
-import { allCampaignOptionSections } from '@/types/campaign/options/workingOptions';
+import { entryAt } from '@/utils/indexed';
 
 import { PRICE_TECH_LABELS } from './PriceGroupRows';
 
@@ -35,18 +37,17 @@ export interface PriceGroupCellProps {
 }
 
 /** Where the option that forbids a whole technology is changed. */
-function buyingSetBy(
-  options: ICampaignOptions,
-  tech: PriceTech,
-): string | undefined {
+function buyingSetBy(tech: PriceTech): string | undefined {
   if (tech === 'shared') return undefined;
-  const id =
+  const key =
     tech === 'clan' ? 'allowClanEquipment' : 'allowInnerSpherePurchases';
-  for (const { title, fields } of allCampaignOptionSections(options)) {
-    const field = fields.find((one) => one.id === id);
-    if (field) return `Change it with ${field.meta.label}, under ${title}.`;
-  }
-  return undefined;
+  const section = CAMPAIGN_OPTION_SECTIONS.find(({ options }) =>
+    options.some((one) => one.key === key),
+  );
+  return (
+    section &&
+    `Change it with ${entryAt(OPTION_META, key).label}, under ${section.title}.`
+  );
 }
 
 /**
@@ -98,7 +99,7 @@ export function PriceGroupCell({
 
   return (
     <div role="cell" className="min-w-0 space-y-1" onFocus={onEdit}>
-      <div className="text-text-theme-secondary text-xs font-medium md:hidden">
+      <div className="text-text-theme-secondary text-xs font-medium @[44rem]:hidden">
         {column}
       </div>
       <div className="flex items-start gap-1">
@@ -154,9 +155,7 @@ export function PriceGroupCell({
         onChange={(mayBuy) => send({ mayBuy })}
       />
       {root ? (
-        <p className="text-text-theme-secondary text-xs">
-          {buyingSetBy(options, tech)}
-        </p>
+        <p className="text-text-theme-secondary text-xs">{buyingSetBy(tech)}</p>
       ) : own?.mayBuy === undefined &&
         (!buying.value || priceGroup(buying.from)?.parent) ? (
         <p className="text-text-theme-secondary text-xs">
