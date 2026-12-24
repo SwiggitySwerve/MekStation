@@ -220,4 +220,29 @@ describe('useUnitInspectorProjection cockpit hit', () => {
       'Cockpit Destroyed',
     ]);
   });
+
+  it.each([
+    [['LT'], '1 location destroyed'],
+    [['LT', 'LA'], '2 locations destroyed'],
+  ])('counts destroyed locations %j in words', (destroyedLocations, text) => {
+    const session = makeSession();
+    const projection = useUnitInspectorProjection({
+      unitId: 'player-1',
+      session: {
+        ...session,
+        currentState: {
+          ...session.currentState,
+          units: {
+            ...session.currentState.units,
+            'player-1': makeUnitState({ destroyedLocations }),
+          },
+        },
+      },
+      viewerSide: GameSide.Player,
+      viewerPlayerId: 'player-owner',
+      opponentVisibilityScopes: {},
+      fogContact: null,
+    });
+    expect(projection).toMatchObject({ criticalEffects: [text] });
+  });
 });

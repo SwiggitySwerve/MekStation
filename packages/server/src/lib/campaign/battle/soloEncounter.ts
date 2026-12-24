@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
 
 import {
-  createGridFromTerrainPreset,
+  createEncounterGrid,
   seedHexTerrainFromGrid,
 } from '@/engine/GameEngine.helpers';
 import {
@@ -201,10 +201,11 @@ async function launch(
       if (final.ownerId !== first.ownerId)
         throw new Error('Solo owner changed during launch');
       const { config, encounter } = final;
-      const grid = createGridFromTerrainPreset(
-        config.mapRadius,
-        encounter.mapConfig.terrain,
-      );
+      const grid = createEncounterGrid({
+        radius: config.mapRadius,
+        terrain: encounter.mapConfig.terrain,
+        board: encounter.mapConfig.board,
+      });
       const battle = createCampaignBattle({
         sequencedTurns: true,
         deployment,

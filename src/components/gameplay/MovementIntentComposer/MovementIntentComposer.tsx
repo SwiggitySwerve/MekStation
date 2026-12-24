@@ -54,6 +54,7 @@ import { buildCostLedgerRows, CostLedger } from './CostLedger';
 import { movementDecision, type ComposerNextStep } from './movementDecision';
 import { PosturePalette } from './PosturePalette';
 import { buildPosturePaletteEntries } from './posturePaletteSource';
+import { StandAgain } from './StandAgain';
 
 function lockInHint(
   step: ComposerNextStep,
@@ -378,6 +379,13 @@ export function MovementIntentComposer({
             })),
         ]}
       />
+      {movementIntent.items.length === 0 && (
+        <StandAgain
+          context={context}
+          entries={postureEntries}
+          onAddPosture={handleAddPosture}
+        />
+      )}
       <BattleOutlet into="posture">
         <div className="min-w-0 lg:pr-4">
           <PosturePalette

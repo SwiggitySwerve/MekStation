@@ -20,7 +20,7 @@ import type { SoloActivationOwner } from './soloBattleBoard.model';
 
 import { InlineOrderConfirmation } from '../compactBattle/InlineOrderConfirmation';
 import { getPhaseDisplayName } from '../EventLogDisplay.helpers';
-import { vehicleCrewState } from '../recordSheetLiveFacts';
+import { pilotOrCrewState } from '../recordSheetLiveFacts';
 import { panelClass, remainingStructure } from '../soloUnitDisplay';
 import { shownBattleGoal } from '../turnSequence/shownBattleGoal';
 import { turnInstruction, turnStage } from '../turnSequence/turnPresentation';
@@ -200,7 +200,7 @@ export function UnitInspector({
     ...conditionFlags(unit),
     ...swarmStatusLines(unit, session.units),
   ];
-  const crew = vehicleCrewState(unit);
+  const people = pilotOrCrewState(unit);
   const rows: (readonly [string, string])[] = [
     ['Side', mine ? 'Your force' : 'Enemy'],
     [
@@ -210,9 +210,13 @@ export function UnitInspector({
     ['Armor', String(sumLocationValues(unit.armor))],
     ['Structure', String(remainingStructure(unit, info))],
     ...(tracksHeat(unit) ? [['Heat', String(unit.heat)] as const] : []),
-    crew
-      ? ['Crew', crew.join(' · ') || 'Unhurt']
-      : ['Pilot Wounds', String(unit.pilotWounds)],
+    ...(people
+      ? [
+          people.kind === 'crew'
+            ? (['Crew', people.text] as const)
+            : (['Pilot Wounds', String(people.wounds)] as const),
+        ]
+      : []),
     [
       'Moved',
       `${unit.movementThisTurn} · ${plural(unit.hexesMovedThisTurn, 'hex', 'hexes')}`,

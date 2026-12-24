@@ -3,6 +3,7 @@
  * Type definitions for encounter configuration and game setup.
  */
 import type { IEnvironmentalConditions } from '@/types/gameplay/EnvironmentalConditions';
+import type { IHexTerrain } from '@/types/gameplay/TerrainTypeDefinitions';
 import type { EncounterMission } from '@/types/scenario/BattleMission';
 import type { IMinefieldSetting } from '@/utils/gameplay/minefields/minefieldSetting';
 
@@ -125,6 +126,25 @@ export function victoryDecidedByNote(
 /** The longest custom objective description the editor takes. */
 export const CUSTOM_OBJECTIVE_MAX_LENGTH = 100;
 
+/** The part of a MegaMek board file that an encounter is fought on. */
+export interface IImportedBoard {
+  /** The file's name without `.board`. */
+  readonly name: string;
+  /** The map radius cut from the middle of the board. */
+  readonly radius: number;
+  /** Size of the board in the file. */
+  readonly width: number;
+  readonly height: number;
+  /** Hexes of the file that lie outside the map. */
+  readonly hexesOutside: number;
+  /** The map's hexes that are not plain level 0 clear ground. */
+  readonly hexes: readonly IHexTerrain[];
+  /** MegaMek terrain on the map that was not loaded at all. */
+  readonly leftOut: readonly string[];
+  /** Terrain loaded as something simpler, one phrase each. */
+  readonly simplified: readonly string[];
+}
+
 /**
  * Map configuration for an encounter.
  */
@@ -144,6 +164,11 @@ export interface IMapConfiguration {
    * an update, to take a stored setting away.
    */
   readonly minefields?: IMinefieldSetting | null;
+  /**
+   * A loaded board file. It replaces the terrain preset and decides the
+   * radius. `null` only appears in an update, to take a stored board away.
+   */
+  readonly board?: IImportedBoard | null;
 }
 
 /**
