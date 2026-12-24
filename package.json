@@ -126,7 +126,7 @@
     "@types/react-dom": "~19.3.0",
     "@types/three": "0.182.0",
     "@types/ws": "^8.18.2",
-    "@xmldom/xmldom": "^0.8.15",
+    "@xmldom/xmldom": "^0.9.12",
     "axe-core": "^4.10.3",
     "css.escape": "^1.5.1",
     "esbuild": "0.28.2",

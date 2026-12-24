@@ -104,7 +104,7 @@ describeIfAssets('mm-data SVG Templates', () => {
         // Should be valid XML
         const parser = new DOMParser();
         const doc = parser.parseFromString(content, 'image/svg+xml');
-        expect(doc.documentElement.tagName).toBe('svg');
+        expect(doc.documentElement?.tagName).toBe('svg');
       });
     });
 
@@ -319,7 +319,7 @@ describeIfAssets('mm-data Structure Pip SVGs', () => {
       const parser = new DOMParser();
       const doc = parser.parseFromString(content, 'image/svg+xml');
 
-      expect(doc.documentElement.tagName).toBe('svg');
+      expect(doc.documentElement?.tagName).toBe('svg');
       // Should contain path elements for the pips
       const paths = doc.getElementsByTagName('path');
       expect(paths.length).toBeGreaterThan(0);
