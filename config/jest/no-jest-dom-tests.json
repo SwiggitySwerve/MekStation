@@ -2905,6 +2905,7 @@
   "scripts/miniatures/__tests__/galleryHeldMace.test.ts",
   "scripts/miniatures/__tests__/galleryHeldTool.test.ts",
   "scripts/miniatures/__tests__/galleryHeldWeapon.test.ts",
+  "scripts/miniatures/__tests__/galleryHermesIIHardware.test.ts",
   "scripts/miniatures/__tests__/galleryHipAndCrest.test.ts",
   "scripts/miniatures/__tests__/galleryHipTops.test.ts",
   "scripts/miniatures/__tests__/galleryInputs.test.ts",

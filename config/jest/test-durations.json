@@ -165,6 +165,7 @@
   "scripts/miniatures/__tests__/galleryHandCollars.test.ts": 1340,
   "scripts/miniatures/__tests__/galleryHangingBarrel.test.ts": 1650,
   "scripts/miniatures/__tests__/galleryHeldWeapon.test.ts": 1030,
+  "scripts/miniatures/__tests__/galleryHermesIIHardware.test.ts": 19360,
   "scripts/miniatures/__tests__/galleryHipTops.test.ts": 4810,
   "scripts/miniatures/__tests__/galleryInputs.test.ts": 1790,
   "scripts/miniatures/__tests__/galleryInsetRacks.test.ts": 870,
