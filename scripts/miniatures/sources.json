@@ -10492,5 +10492,72 @@
       }
     ],
     "default": "hornet-hnt-171"
+  },
+  {
+    "referenceId": "stinger-stg-3r",
+    "source": {
+      "listing": "https://www.thingiverse.com/thing:7310347",
+      "title": "Stinger Battlemech",
+      "author": "UnrestedGuy",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "The Tactical Manual (Japanese edition) Stinger, a rebuild of the artist’s Tsunami. Adapted: open edges repaired; the head replaced by an original one with a single glass band; aerial rebuilt as a four-sided mast; chest pockets closed and covered; nose gun replaced by an empty socket; forearm gun housings, STG-3R weapons, closed forearm tube ends, side-torso hardpoint blocks, shoulder plates and hubs, a chest hatch, a neck collar, shoulder and hip sockets, jet lips, thigh panels, a squared jump-jet housing in place of the back boosters, plain calf jets, knee guards, a pelvis plate and a chest panel break added; limb shells linked so a lost arm or leg leaves whole."
+    },
+    "treatment": {
+      "waist": 59,
+      "forward": "+y",
+      "arms": [20.5, 40],
+      "cockpit": [0, 120, 90.9, 5.1, -1],
+      "panels": [
+        ["eye", 0, 3.9, -2.2, 1, 84.8, 87.2],
+        ["frame", 0, 4.6, -7.2, 1.1, 84.76, 87.24],
+        ["frame", 0, 3.7, -11.5, -0.4, 80.9, 82],
+        ["trim", 0, 2.8, -2.6, -0.2, 88.3, 92.3],
+        ["frame", 1.9, 7.7, -19.2, -16.65, 60.4, 72],
+        ["armor", 0, 10, -19.2, -9.7, 59, 61.1],
+        ["frame", 3.2, 6.6, 20.8, 25.2, 66.3, 67.5],
+        ["frame", 10.9, 16.5, -26.2, -21.1, 15, 21],
+        ["frame", 10.9, 16.5, -20.6, -18.5, 9.5, 15.6],
+        ["frame", 2.6, 9.6, -24.2, -22.55, 9.5, 24.5],
+        ["frame", 17.6, 25.4, -24.2, -22.55, 9.5, 24.5],
+        ["armor", 9.6, 17.8, 5.7, 8.8, 38.2, 43.4],
+        ["armor", 9.6, 17.8, 4.95, 8.8, 35, 38.2],
+        ["armor", 9.6, 17.8, 3.7, 8.8, 31, 35],
+        ["armor", 30, 40, -16.2, 14.8, 62.4, 71.2],
+        ["frame", 23.8, 26.2, 7.25, 7.58, 66.4, 68.8],
+        ["armor", 22.6, 27.4, 7.4, 7.58, 57.4, 71],
+        ["frame", 22.6, 27.4, 7.58, 8.9, 57.4, 71],
+        ["weapon", 22.6, 27.4, 8.9, 30, 57.4, 71],
+        ["frame", 7.15, 8.6, -6.9, 0.5, 47.3, 54.7],
+        ["frame", 18.4, 19.95, -1.85, 2.95, 70.6, 75.4],
+        ["frame", 12.9, 18.1, 4.25, 5.4, 70, 75.6],
+        ["frame", 0, 2.5, 24, 25.9, 61.3, 66.5],
+        ["frame", 11.65, 12.55, -20.2, 15.8, 61, 80],
+        ["frame", 10.9, 11.65, -9.6, -2.5, 67.8, 75.2],
+        ["frame", 17.8, 33.6, -28.8, -24, 60, 79.5],
+        ["frame", 0, 1.44, -8.8, -8.2, 79.15, 79.5],
+        ["frame", 0, 2.38, -8.2, -7.6, 79.15, 79.5],
+        ["frame", 0, 2.92, -7.6, -7, 79.15, 79.5],
+        ["frame", 0, 3.27, -7, -6.4, 79.15, 79.5],
+        ["frame", 0, 3.49, -6.4, -5.8, 79.15, 79.5],
+        ["frame", 0, 3.59, -5.8, -5.2, 79.15, 79.5],
+        ["frame", 0, 3.59, -5.2, -4.6, 79.15, 79.5],
+        ["frame", 0, 3.49, -4.6, -4, 79.15, 79.5],
+        ["frame", 0, 3.27, -4, -3.4, 79.15, 79.5],
+        ["frame", 0, 2.92, -3.4, -2.8, 79.15, 79.5],
+        ["frame", 0, 2.38, -2.8, -2.2, 79.15, 79.5],
+        ["frame", 0, 1.44, -2.2, -1.6, 79.15, 79.5]
+      ],
+      "pivot": [0, 0.138]
+    },
+    "models": [
+      {
+        "id": "stinger-tactical",
+        "name": "Tactical Manual",
+        "designId": "stinger-stg-3r",
+        "original": "Stinger-STG-3R.stl",
+        "sha256": "17d214f2d95582c6a1b139c4e9a5a2876141e7a8c09d8a4762623e520e95e871"
+      }
+    ],
+    "default": "stinger-tactical"
   }
 ]

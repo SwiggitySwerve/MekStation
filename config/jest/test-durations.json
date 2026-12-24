@@ -241,6 +241,7 @@
   "scripts/miniatures/__tests__/gallerySockets.test.ts": 2660,
   "scripts/miniatures/__tests__/gallerySplitArm.test.ts": 1220,
   "scripts/miniatures/__tests__/gallerySteppedPods.test.ts": 2140,
+  "scripts/miniatures/__tests__/galleryStingerGuns.test.ts": 18000,
   "scripts/miniatures/__tests__/galleryStockReviewMoves.test.ts": 1350,
   "scripts/miniatures/__tests__/galleryStrip.test.ts": 3420,
   "scripts/miniatures/__tests__/galleryStripJacket.test.ts": 2840,

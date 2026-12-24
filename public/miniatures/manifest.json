@@ -1227,6 +1227,13 @@
       "listing": "https://www.thingiverse.com/thing:3967995",
       "license": "https://creativecommons.org/licenses/by/4.0/",
       "note": "Daniel Graham (Dridge) describes this Hornet as a scratch build in Microsoft 3D Builder. Converted from the complete 10 mm print."
+    },
+    "stinger-tactical": {
+      "title": "Stinger Battlemech",
+      "author": "UnrestedGuy",
+      "listing": "https://www.thingiverse.com/thing:7310347",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "The Tactical Manual (Japanese edition) Stinger, a rebuild of the artist’s Tsunami. Adapted: open edges repaired; the head replaced by an original one with a single glass band; aerial rebuilt as a four-sided mast; chest pockets closed and covered; nose gun replaced by an empty socket; forearm gun housings, STG-3R weapons, closed forearm tube ends, side-torso hardpoint blocks, shoulder plates and hubs, a chest hatch, a neck collar, shoulder and hip sockets, jet lips, thigh panels, a squared jump-jet housing in place of the back boosters, plain calf jets, knee guards, a pelvis plate and a chest panel break added; limb shells linked so a lost arm or leg leaves whole."
     }
   },
   "bodies": [
@@ -14011,6 +14018,57 @@
           "thumbnail": {
             "sha256": "591158048828d10b52c96f4d9c45d846e5a95e5d4ef81646492111aed1043bde",
             "bytes": 12582
+          }
+        }
+      ]
+    },
+    {
+      "referenceId": "stinger-stg-3r",
+      "chassis": "Stinger",
+      "tonnage": 20,
+      "variantIds": [
+        "stinger-c",
+        "stinger-c-2",
+        "stinger-stg-3g",
+        "stinger-stg-3gb",
+        "stinger-stg-3p",
+        "stinger-stg-3r",
+        "stinger-stg-3y",
+        "stinger-stg-3y2",
+        "stinger-stg-4g",
+        "stinger-stg-5g",
+        "stinger-stg-5m",
+        "stinger-stg-5r",
+        "stinger-stg-5t",
+        "stinger-stg-6g",
+        "stinger-stg-6l",
+        "stinger-stg-6m",
+        "stinger-stg-6r",
+        "stinger-stg-6s",
+        "stinger-stg-7s"
+      ],
+      "defaultModel": "stinger-tactical",
+      "models": [
+        {
+          "id": "stinger-tactical",
+          "name": "Tactical Manual",
+          "source": "stinger-tactical",
+          "original": "Stinger-STG-3R.stl",
+          "sourceHash": "17d214f2d95582c6a1b139c4e9a5a2876141e7a8c09d8a4762623e520e95e871",
+          "designId": "stinger-stg-3r",
+          "board": {
+            "sha256": "8baf69a02dfbb511f648d71b64ee4e74d93a075914bbb93bb8b170372da01f66",
+            "bytes": 890692,
+            "triangles": 19884
+          },
+          "studio": {
+            "sha256": "4c809baa3e9bc4c76a5a2e41a00bd1f161bacc141c3c7a37c193f4eb58132f8b",
+            "bytes": 2080976,
+            "triangles": 63044
+          },
+          "thumbnail": {
+            "sha256": "8b054e3d0b62d4dda1e85fb1cb7d28df4a9cbe9c7082ca759de92c489f35372b",
+            "bytes": 16558
           }
         }
       ]

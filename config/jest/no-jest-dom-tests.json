@@ -3071,6 +3071,7 @@
   "scripts/miniatures/__tests__/galleryStaggeredTorso.test.ts",
   "scripts/miniatures/__tests__/gallerySteppedForearm.test.ts",
   "scripts/miniatures/__tests__/gallerySteppedPods.test.ts",
+  "scripts/miniatures/__tests__/galleryStingerGuns.test.ts",
   "scripts/miniatures/__tests__/galleryStockAdjustment.test.ts",
   "scripts/miniatures/__tests__/galleryStockPiecePlate.test.ts",
   "scripts/miniatures/__tests__/galleryStockPieces.test.ts",
