@@ -2,7 +2,6 @@
  * A mirrored print can have inward-facing triangles and shading on one
  * independent part. An isolated part needs a closed solid corroborated by
  * its mate. Whole mirrored assemblies require a separate skin comparison.
- * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
 import { Vector3 } from 'three';
 
@@ -10,6 +9,7 @@ import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/fo
 
 import type { IStripMesh } from './stripMesh';
 
+import { tallyEdges } from './edgeTally';
 import { span } from './stripShellGeometry';
 
 type Shell = IStripMesh['shells'][number];
@@ -27,15 +27,10 @@ export function winding(
   readonly reference: boolean;
 } {
   const { positions, indices } = mesh;
-  const n = positions.length / 3;
   const center = new Vector3(...shell.lo).lerp(new Vector3(...shell.hi), 0.5);
   const a = new Vector3(),
     b = new Vector3(),
     c = new Vector3();
-  const edges = new Map<
-    number,
-    { face: number; balance: number; count: number }
-  >();
   const parent = new Map<number, number>();
   function root(i: number) {
     while (parent.has(i)) {
@@ -53,24 +48,18 @@ export function winding(
     b.fromArray(positions, 3 * indices[i + 1]).sub(center);
     c.fromArray(positions, 3 * indices[i + 2]).sub(center);
     volume += a.dot(b.cross(c)) / 6;
-    for (let j = 0; j < 3; j++) {
-      const u = indices[i + j],
-        v = indices[i + ((j + 1) % 3)];
-      if (u === v) valid = false;
-      const key = Math.min(u, v) * n + Math.max(u, v);
-      const edge = edges.get(key) ?? { face: t, balance: 0, count: 0 };
-      edge.count++;
-      edge.balance += u < v ? 1 : -1;
-      edges.set(key, edge);
-      const x = root(edge.face),
+  }
+  const edges = tallyEdges(indices, shell.triangles, positions.length / 3);
+  let open = 0;
+  for (const { ends, faces, balance } of edges) {
+    if (ends[0] === ends[1]) valid = false;
+    if (faces.length === 1) open++;
+    else if (balance) valid = false;
+    for (const t of faces) {
+      const x = root(faces[0]),
         y = root(t);
       if (x !== y) parent.set(y, x);
     }
-  }
-  let open = 0;
-  for (const edge of edges.values()) {
-    if (edge.count === 1) open++;
-    else if (edge.balance) valid = false;
   }
   const connected = parent.size + 1 === shell.triangles.length;
   return {
@@ -79,7 +68,7 @@ export function winding(
     closed: valid && connected && !open,
     // Small source holes on the untouched reference may corroborate scale,
     // but can never qualify that shell itself for rewriting.
-    reference: valid && connected && open <= edges.size / 100,
+    reference: valid && connected && open <= edges.length / 100,
   };
 }
 
