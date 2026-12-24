@@ -285,16 +285,39 @@ describe('a shot aimed at a vehicle', () => {
   const TANK = 'vehicles/Ajax Assault Tank Prime';
   const VTOL = 'vehicles/Aeron Strike VTOL';
   const facing = (target = TANK) => catalogBattle(ARGUS, 3, target);
-  const offered = (battle: ICatalogBattle) =>
-    aimableLocations(stateOf(battle), stateOf(battle, 'target'), {
-      id: 'ER Medium Laser',
-      name: 'ER Medium Laser',
-    });
+  /** `turn` is how far the target faces away from the attacker, clockwise. */
+  const offered = (battle: ICatalogBattle, turn = 0) => {
+    const target = stateOf(battle, 'target');
+    return aimableLocations(
+      stateOf(battle),
+      { ...target, facing: (target.facing + turn) % 6 },
+      { id: 'ER Medium Laser', name: 'ER Medium Laser' },
+    );
+  };
 
   it("offers the vehicle's own locations", () => {
-    const sides = ['front', 'left_side', 'right_side', 'rear'];
+    const sides = ['front', 'left_side', 'right_side'];
     expect(offered(facing())).toEqual([...sides, 'turret']);
     expect(offered(facing(VTOL))).toEqual([...sides, 'rotor']);
+  });
+
+  it.each([
+    ['front', 0, ['front', 'left_side', 'right_side']],
+    ['left', 2, ['front', 'left_side', 'rear']],
+    ['rear', 3, ['left_side', 'right_side', 'rear']],
+    ['right', 4, ['front', 'right_side', 'rear']],
+  ])(
+    'leaves out the side facing away from a shot from the %s',
+    (_from, turn, sides) => {
+      expect(offered(facing(), turn)).toEqual([...sides, 'turret']);
+      expect(offered(facing(VTOL), turn)).toEqual([...sides, 'rotor']);
+    },
+  );
+
+  it('refuses an order that aims at the far side', () => {
+    expect(
+      fire(facing(), 'ER Medium Laser', { aim: 'rear' }).aimedLocation,
+    ).toBeUndefined();
   });
 
   it('hits the location on an aim roll of 6 to 8', () => {

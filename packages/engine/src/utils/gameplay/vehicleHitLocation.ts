@@ -26,6 +26,19 @@ const STRUCK_SIDE: Readonly<
   rear: 'rear',
 };
 
+/** The side facing away, which no roll from this direction hits. */
+export function sideFacingAway(
+  direction: VehicleAttackDirection,
+): VehicleHitLocation {
+  const opposite: typeof STRUCK_SIDE = {
+    front: 'rear',
+    left: 'right_side',
+    right: 'left_side',
+    rear: 'front',
+  };
+  return opposite[direction];
+}
+
 /** The side a roll of 5 hits instead of the struck one. */
 const ON_FIVE: typeof STRUCK_SIDE = {
   front: 'right_side',

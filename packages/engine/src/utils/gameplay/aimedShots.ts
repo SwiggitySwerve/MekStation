@@ -25,9 +25,12 @@ import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 import { shotsOfMode } from './autocannonModes';
 import { clusterRackSize } from './clusterWeapons/missileRack';
 import { isRepresentedTargetImmobile } from './combatImmobility';
+import { calculateFiringArc } from './firingArc';
+import { firingArcToString } from './gameSessionAttackResolutionHelpers';
 import { hasSPA, unitAbilityIds } from './spaModifiers/canonicalize';
 import { targetingComputerAidsShot } from './toHit/equipmentModifiers';
 import { hasAvailableTurret, hasTwoTurrets } from './vehicleFiringArc';
+import { sideFacingAway } from './vehicleHitLocation';
 import { weaponTypeText } from './weaponTypeText';
 
 interface IAimedWeapon {
@@ -75,11 +78,13 @@ function computerAimsWeapon(weapon: IAimedWeapon): boolean {
 }
 
 /**
- * The locations the target has: a 'Mech's that still stand (the head only
- * when it is immobile), or a vehicle's sides, turrets and rotor. None for any
+ * The locations to aim at: a 'Mech's that still stand (the head only when it
+ * is immobile), or a vehicle's turrets, rotor and sides but the one facing
+ * away. That side is judged by the arc the hit is resolved with. None for any
  * other unit.
  */
 function locationsOf(
+  attacker: IUnitGameState,
   target: IUnitGameState,
   immobile: boolean,
 ): readonly AimedLocation[] {
@@ -90,10 +95,19 @@ function locationsOf(
       turret_2: hasTwoTurrets(target),
       rotor: combatState.state.motionType === GroundMotionType.VTOL,
     };
-    return VEHICLE_AIMED_LOCATIONS.filter((location) =>
-      location !== 'turret' && location !== 'turret_2' && location !== 'rotor'
-        ? true
-        : has[location],
+    const away = sideFacingAway(
+      firingArcToString(
+        calculateFiringArc(attacker.position, target.position, target.facing),
+      ),
+    );
+    return VEHICLE_AIMED_LOCATIONS.filter(
+      (location) =>
+        location !== away &&
+        (location !== 'turret' &&
+        location !== 'turret_2' &&
+        location !== 'rotor'
+          ? true
+          : has[location]),
     );
   }
   if (combatState || !isBattleMechLikeUnitType(target.unitType)) return [];
@@ -123,7 +137,7 @@ export function aimableLocations(
         hasRepresentedActiveEI(abilities, attacker.neuralInterfaceActive) ||
         processorAims(abilities, attacker.neuralInterfaceActive)) &&
       computerAimsWeapon(weapon);
-  return mayAim ? locationsOf(target, immobile) : [];
+  return mayAim ? locationsOf(attacker, target, immobile) : [];
 }
 
 /** What an order asks of one weapon: its own aim, else the order's one aim. */
