@@ -5,6 +5,7 @@ import type {
   IHeatPayload,
   IHitGroup,
   ILocationDestroyedPayload,
+  IMovementDeclaredPayload,
   IMovementInterruptedPayload,
   IPilotHitPayload,
   IPSRResolvedPayload,
@@ -198,26 +199,46 @@ export function isMoveDamage(event: IGameEvent): boolean {
   );
 }
 
-/** The events with each stopped move's declared MP corrected to the MP it
- * really spent, where the record says. */
+/**
+ * The events with each order's MP as that order really spent it, where the
+ * record says: a stopped move spent less than declared, and an order given
+ * after a fall records the whole turn's MP.
+ */
 export function withMpSpent(
   events: readonly IGameEvent[],
 ): readonly IGameEvent[] {
   const made = [...events];
-  const declared = new Map<string, number>();
+  /** Each unit's latest order, and the turn's MP before and after it. */
+  const orders = new Map<
+    string,
+    { readonly index: number; readonly before: number; readonly after: number }
+  >();
+  const record = (
+    unitId: string,
+    index: number,
+    before: number,
+    after: number,
+  ): void => {
+    orders.set(unitId, { index, before, after });
+    const event = events[index];
+    made[index] = {
+      ...event,
+      payload: { ...event.payload, mpUsed: after - before },
+    } as IGameEvent;
+  };
   events.forEach((event, index) => {
     const { unitId } = payloadOf(event);
     if (typeof unitId !== 'string') return;
-    if (event.type === GameEventType.MovementDeclared)
-      declared.set(unitId, index);
-    if (event.type !== GameEventType.MovementInterrupted) return;
-    const { mpSpent } = event.payload as IMovementInterruptedPayload;
-    const move = declared.get(unitId);
-    if (move === undefined || !finite(mpSpent)) return;
-    made[move] = {
-      ...events[move],
-      payload: { ...events[move].payload, mpUsed: mpSpent },
-    } as IGameEvent;
+    const order = orders.get(unitId);
+    if (event.type === GameEventType.MovementDeclared) {
+      const { mpUsed, afterFall } = event.payload as IMovementDeclaredPayload;
+      if (finite(mpUsed))
+        record(unitId, index, afterFall && order ? order.after : 0, mpUsed);
+    } else if (event.type === GameEventType.MovementInterrupted && order) {
+      const { mpSpent } = event.payload as IMovementInterruptedPayload;
+      if (mpSpent !== undefined && finite(mpSpent))
+        record(unitId, order.index, order.before, mpSpent);
+    }
   });
   return made;
 }

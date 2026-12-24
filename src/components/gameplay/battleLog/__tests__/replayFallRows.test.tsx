@@ -140,6 +140,30 @@ it('tells a fall in two rows after the walk, with the MP really spent', () => {
   expect(fall.sentence).toContain('Left Torso');
 });
 
+it('gives an order after a fall only its own MP', () => {
+  const again = (id: number, mpUsed: number) =>
+    event(id, T.MovementDeclared, {
+      unitId: 'p1',
+      movementType: 'walk',
+      mpUsed,
+      afterFall: true,
+    });
+  const events = [
+    opening,
+    walk,
+    stopped(2, { mpSpent: 2 }),
+    // The record counts the whole turn: 2 before the fall, 3 after it.
+    again(3, 5),
+    stopped(4, { mpSpent: 4 }),
+    again(5, 6),
+  ];
+  expect(
+    rows(events)
+      .map(({ result }) => result)
+      .filter((result) => result?.endsWith('MP')),
+  ).toEqual(['2 MP', '2 MP', '2 MP']);
+});
+
 it('keeps the declared MP when the stopped move records none', () => {
   expect(rows([opening, walk, stopped(2)])[0].result).toBe('4 MP');
 });
