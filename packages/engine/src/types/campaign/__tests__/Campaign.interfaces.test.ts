@@ -194,7 +194,6 @@ describe('ICampaignOptions Interface', () => {
 
       expect(options.healingRateMultiplier).toBe(1.0);
       expect(options.salaryMultiplier).toBe(1.0);
-      expect(options.retirementAge).toBe(65);
       expect(options.healingWaitingPeriod).toBe(1);
       expect(options.medicalSystem).toBe(MedicalSystem.STANDARD);
       expect(options.maxPatientsPerDoctor).toBe(25);
@@ -225,10 +224,7 @@ describe('ICampaignOptions Interface', () => {
       expect(options.useAutoResolve).toBe(false);
       expect(options.autoResolveCasualtyRate).toBe(1.0);
       expect(options.allowPilotCapture).toBe(true);
-      expect(options.useRandomInjuries).toBe(true);
-      expect(options.pilotDeathChance).toBe(0.1);
       expect(options.autoEject).toBe(true);
-      expect(options.trackAmmunition).toBe(true);
       expect(options.playWithoutQuirks).toBe(false);
     });
 

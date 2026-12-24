@@ -12,7 +12,6 @@ export type TurnoverFrequency =
 export interface ICampaignOptions {
   readonly healingRateMultiplier: number;
   readonly salaryMultiplier: number;
-  readonly retirementAge: number;
   readonly healingWaitingPeriod: number;
   readonly medicalSystem: MedicalSystem;
   /** Standard medical checks get harder with each injury beyond two. Absent in older saves, which means on. */
@@ -72,10 +71,7 @@ export interface ICampaignOptions {
   readonly useAutoResolve: boolean;
   readonly autoResolveCasualtyRate: number;
   readonly allowPilotCapture: boolean;
-  readonly useRandomInjuries: boolean;
-  readonly pilotDeathChance: number;
   readonly autoEject: boolean;
-  readonly trackAmmunition: boolean;
   /** Set to turn unit quirks off in this campaign; they apply otherwise. */
   readonly playWithoutQuirks?: boolean;
   readonly useAtBScenarios?: boolean;
