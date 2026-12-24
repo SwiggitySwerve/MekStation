@@ -181,7 +181,7 @@ test.each(cases)(
     const fetchSpy = jest
       .spyOn(globalThis, 'fetch')
       .mockImplementation(async (input) => {
-        if (String(input).startsWith(`${endpoint}/assigned-design?`)) {
+        if (String(input).startsWith(`${endpoint}/assigned-design`)) {
           // Even a failed verification that withholds cached repair limits
           // must never be treated as a player edit.
           return {
@@ -289,16 +289,23 @@ test.each(cases)(
       expect(requests.filter(([url]) => String(url) === endpoint)).toHaveLength(
         1,
       );
+      // The whole roster's designs are one read, however many units it has.
+      const others = requests.filter(([url]) => String(url) !== endpoint);
+      expect(others.length).toBeLessThanOrEqual(1);
       for (const [url, init] of requests) {
-        expect(init?.method ?? 'GET').toBe('GET');
-        if (String(url) !== endpoint) {
-          expect(String(url).startsWith(`${endpoint}/assigned-design?`)).toBe(
-            true,
-          );
-          expect(
-            new URL(String(url), 'http://local').searchParams.get('unitId'),
-          ).toBeTruthy();
+        if (String(url) === endpoint) {
+          expect(init?.method ?? 'GET').toBe('GET');
+          continue;
         }
+        const { pathname, searchParams } = new URL(String(url), 'http://local');
+        expect(pathname).toBe(`${endpoint}/assigned-design`);
+        const asked: { unitId?: string }[] =
+          init?.method === 'POST'
+            ? JSON.parse(String(init.body)).units
+            : [Object.fromEntries(searchParams)];
+        expect(asked.map(({ unitId }) => unitId)).toEqual(
+          roster?.units.map(({ unitId }) => unitId),
+        );
       }
     } finally {
       unmount?.();

@@ -183,3 +183,119 @@ describe('everything else fails closed', () => {
     expectRefused(await fetchAssignedDesign('c', canonical));
   });
 });
+
+describe('units asked for together', () => {
+  const third: AssignedDesignUnit = { ...canonical, unitId: 'unit-3' };
+  const { design, ...bound } = canonicalBody;
+  const together = {
+    designs: [design, { id: custom.unitRef }],
+    units: [
+      { ...bound, unitId: canonical.unitId, design: 0 },
+      { ...bound, unitId: custom.unitId, unitSource: 'custom', design: 1 },
+      { ...bound, unitId: third.unitId, design: 0 },
+    ],
+  };
+  const ask = () =>
+    Promise.all(
+      [canonical, custom, third].map((unit) => fetchAssignedDesign('c', unit)),
+    );
+  /** The first request gets `first`; a unit asked alone gets its own answer. */
+  function thenAlone(first: () => Promise<unknown>): jest.Mock {
+    const fetchMock = jest.fn((url: string, init: RequestInit) => {
+      if (init.method === 'POST') return first();
+      const custom3 = url.includes('custom-abc');
+      return Promise.resolve({
+        status: 200,
+        json: async () =>
+          custom3
+            ? { ...bound, unitSource: 'custom', design: { id: 'custom-abc' } }
+            : canonicalBody,
+      });
+    });
+    global.fetch = fetchMock as unknown as typeof fetch;
+    return fetchMock;
+  }
+
+  it('sends one request, with every identity and the reader header', async () => {
+    const fetchMock = respond(200, together);
+    const answers = await ask();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('/api/campaigns/c/assigned-design');
+    expect(init.method).toBe('POST');
+    expect(init.headers).toMatchObject({
+      [LIFECYCLE_RULES_REQUEST_HEADER]: expect.any(String),
+    });
+    expect(JSON.parse(init.body as string)).toEqual({
+      units: [canonical, { ...custom, sourceVersion: '3' }, third],
+    });
+    expect(answers).toEqual([
+      canonicalBody,
+      { ...bound, unitSource: 'custom', design: { id: custom.unitRef } },
+      canonicalBody,
+    ]);
+  });
+
+  it('keeps campaigns apart', async () => {
+    const fetchMock = respond(200, canonicalBody);
+    await Promise.all([
+      fetchAssignedDesign('a', canonical),
+      fetchAssignedDesign('b', canonical),
+    ]);
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
+      expect.stringContaining('/campaigns/a/assigned-design?'),
+      expect.stringContaining('/campaigns/b/assigned-design?'),
+    ]);
+  });
+
+  it.each([
+    ['a refusal', { unitId: custom.unitId, kind: 'refused', message: 'no' }],
+    ['a design number that is not there', { ...together.units[1], design: 2 }],
+    ['a design of another unit', { ...together.units[1], design: 0 }],
+    ['a missing digest', { ...together.units[1], digest: undefined }],
+    ['an answer for another unit', { ...together.units[1], unitId: 'x' }],
+    ['null', null],
+  ])('refuses only the unit that gets %s', async (_label, bad) => {
+    const fetchMock = respond(200, {
+      ...together,
+      units: [together.units[0], bad, together.units[2]],
+    });
+    const [first, second, last] = await ask();
+    expect([first, last]).toEqual([canonicalBody, canonicalBody]);
+    expectRefused(second);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses every unit when the campaign is refused, without asking again', async () => {
+    const fetchMock = respond(403, { kind: 'refused', message: 'solo only' });
+    for (const answer of await ask())
+      expect(answer).toEqual({ kind: 'refused', message: 'solo only' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['cut off before the answer', () => Promise.reject(new Error('reset'))],
+    [
+      'cut off inside the answer',
+      async () => ({
+        status: 200,
+        json: () => Promise.reject(new SyntaxError('Unexpected end')),
+      }),
+    ],
+    [
+      'short of an answer',
+      async () => ({
+        status: 200,
+        json: async () => ({ ...together, units: together.units.slice(1) }),
+      }),
+    ],
+  ])('asks for each unit alone when the request is %s', async (_l, first) => {
+    const fetchMock = thenAlone(first);
+    expect((await ask()).map(({ kind }) => kind)).toEqual([
+      'bound',
+      'bound',
+      'bound',
+    ]);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  });
+});
