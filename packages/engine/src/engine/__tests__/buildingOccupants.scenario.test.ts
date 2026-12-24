@@ -301,3 +301,41 @@ describe('the damage expected of a shot into a building', () => {
     expect(expected(battle, ['medium-laser-1'])).toEqual([0]);
   });
 });
+
+describe('the computer against infantry in a building', () => {
+  const declared = (battle: ICatalogBattle, type: GameEventType) =>
+    payloads<{ attackerId: string }>(battle, type).filter(
+      ({ attackerId }) => attackerId === 'attacker',
+    );
+
+  it('shells a building that would stop its shots at the platoon', () => {
+    const battle = catalogBattle(ATLAS, 3, PLATOON);
+    build(battle, [at(battle, 'target').position], 1, 40);
+    battle.session.runAITurn(GameSide.Player);
+    const [order] = payloads<{ targetKind: string; hex: IHexCoordinate }>(
+      battle,
+      GameEventType.HexAttackDeclared,
+    );
+    expect(order).toMatchObject({
+      targetKind: 'building',
+      hex: at(battle, 'target').position,
+    });
+    expect(declared(battle, GameEventType.AttackDeclared)).toEqual([]);
+    battle.load(Array.from({ length: 60 }, () => 6));
+    battle.session.advancePhase();
+    expect(taken(battle).length).toBeGreaterThan(0);
+    expectReplay(battle);
+  });
+
+  it.each([
+    ['a platoon in the open', PLATOON, 0],
+    ['a BattleMech inside, which such an attack does not reach', ATLAS, 40],
+    ['a hardened building, which lets nothing through', PLATOON, 120],
+  ])('leaves the hex alone for %s', (_name, target, constructionFactor) => {
+    const battle = catalogBattle(ATLAS, 3, target);
+    if (constructionFactor > 0)
+      build(battle, [at(battle, 'target').position], 3, constructionFactor);
+    battle.session.runAITurn(GameSide.Player);
+    expect(declared(battle, GameEventType.HexAttackDeclared)).toEqual([]);
+  });
+});

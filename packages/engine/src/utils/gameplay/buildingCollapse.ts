@@ -26,7 +26,10 @@ import {
 import { struckInGroupsEvents } from './fallOnUnit';
 import { appendEvent } from './gameSessionEvents';
 import { coordToKey } from './hexMath';
-import { platoonDamagePoints } from './infantry/platoonDamage';
+import {
+  platoonCasualties,
+  platoonDamagePoints,
+} from './infantry/platoonDamage';
 import {
   InfantryDamageClass,
   infantryDamageClassFor,
@@ -114,68 +117,101 @@ export interface IAttackOnBuilding {
 }
 
 /**
- * Every infantry unit inside takes the building class's share of an attack on
- * the building, each in full (BuildingOccupantDamageHandler.java:88-200,
- * IBuilding.java:366-371). Battle armor takes it in groups of 5; a platoon by
- * the weapon's row of TW p. 216, with burst fire as direct fire. Nothing for a
- * shooter in the same building (WeaponHandler.java:1917-1920).
+ * The damage in groups that `unit` takes of an attack on the building in its
+ * hex: the building class's share, for infantry inside it only. Battle armor
+ * takes it in groups of 5; a platoon by the weapon's row of TW p. 216, with
+ * burst fire as direct fire. Nothing for a shooter in the same building
+ * (IBuilding.java:366-371, WeaponHandler.java:1917-1920).
  */
-export function harmInfantryInBuilding<Log extends ICombatLog>(
-  log: Log,
+function groupsReaching(
+  log: ICombatLog,
   attack: IAttackOnBuilding,
+  unit: IUnitGameState,
   d6Roller: D6Roller,
-): Log {
+): readonly number[] {
   const { hex, attackerId, board } = attack;
   const building = standingBuildingOf(
     board.hexes.get(coordToKey(hex))?.terrain,
   );
   const attacker = log.currentState.units[attackerId];
-  if (!building) return log;
+  if (!building || !isInside(unit, building.level)) return [];
   const scene = {
     events: log.events,
     turn: log.currentState.turn,
     phase: log.currentState.phase,
     board,
   };
-  if (attacker && firedThroughOneBuilding(scene, attacker, hex)) return log;
-
+  if (attacker && firedThroughOneBuilding(scene, attacker, hex)) return [];
   const fraction =
     SHARE_REACHING_INSIDE[
       builtClass(log.events, hex, building.constructionFactor) - 1
     ] ?? 0;
   const share = Math.round(attack.damage * fraction);
-  if (share <= 0) return log;
+  const combat = unit.combatState;
+  if (combat?.kind === 'squad')
+    return combat.state.swarmingUnitId ? [] : groupsOf(share, GROUP);
+  if (combat?.kind !== 'platoon' || share <= 0) return [];
+  const damageClass = infantryDamageClassFor({
+    weaponId: attack.weaponId,
+    weaponName: attack.weaponName.replace(/\s*\(\d+\)$/, ''),
+  });
+  return [
+    platoonDamagePoints({
+      damage: share,
+      damageClass: damageClass.startsWith('burst')
+        ? InfantryDamageClass.DirectFire
+        : damageClass,
+      mechanized: combat.state.mechanized,
+      attackerIsConventionalInfantry: false,
+      d6Roller,
+    }),
+  ];
+}
 
-  let next = log;
-  for (const unit of unitsIn(log, hex)) {
-    const combat = unit.combatState;
-    if (!isInside(unit, building.level)) continue;
-    let groups: number[];
-    if (combat?.kind === 'squad') {
-      if (combat.state.swarmingUnitId) continue;
-      groups = groupsOf(share, GROUP);
-    } else if (combat?.kind === 'platoon') {
-      const damageClass = infantryDamageClassFor({
-        weaponId: attack.weaponId,
-        weaponName: attack.weaponName.replace(/\s*\(\d+\)$/, ''),
-      });
-      groups = [
-        platoonDamagePoints({
-          damage: share,
-          damageClass: damageClass.startsWith('burst')
-            ? InfantryDamageClass.DirectFire
-            : damageClass,
-          mechanized: combat.state.mechanized,
-          attackerIsConventionalInfantry: false,
-          d6Roller,
+/**
+ * What an attack on the building does to `unit` inside it on average: points to
+ * a squad, troopers to a platoon.
+ */
+export function averageHarmInside(
+  log: ICombatLog,
+  attack: IAttackOnBuilding,
+  unit: IUnitGameState,
+): number {
+  const points = groupsReaching(log, attack, unit, () => 3.5).reduce(
+    (sum, group) => sum + group,
+    0,
+  );
+  return unit.combatState?.kind === 'platoon'
+    ? Math.min(
+        unit.combatState.state.survivingTroopers,
+        platoonCasualties({
+          points,
+          inOpen: false,
+          damageDivisor: unit.combatState.state.damageDivisor,
+          areaEffect: false,
         }),
-      ];
-    } else continue;
+      )
+    : points;
+}
+
+/**
+ * Every infantry unit inside takes its share of an attack on the building, each
+ * in full (BuildingOccupantDamageHandler.java:88-200).
+ */
+export function harmInfantryInBuilding<Log extends ICombatLog>(
+  log: Log,
+  attack: IAttackOnBuilding,
+  d6Roller: D6Roller,
+): Log {
+  let next = log;
+  for (const unit of unitsIn(log, attack.hex)) {
+    const groups = groupsReaching(log, attack, unit, d6Roller);
+    if (groups.length === 0) continue;
     next = strikeInfantry(
       next,
-      { targetId: unit.id, sourceId: attackerId, groups },
+      { targetId: unit.id, sourceId: attack.attackerId, groups },
       d6Roller,
-      board,
+      attack.board,
     );
   }
   return next;
