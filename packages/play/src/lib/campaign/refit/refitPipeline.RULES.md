@@ -84,12 +84,13 @@ keep their old class, price and time.
   heat sinks, standard armor and an engine with its rating and tons. A gyro,
   cockpit, actuator or frame names no unit, so a refit buys it.
 - When the hours are done the best technician on duty rolls
-  ([refitCheck](refitCheck.ts)): skill, the class's difficulty and the unit's
-  upkeep quirks. A failed roll starts the hours over, once; the second end needs
+  ([refitCheck](refitCheck.ts)): skill, the class's difficulty, the
+  [repair site](../maintenance/repairSite.ts) of the active contract and the
+  unit's upkeep quirks. A failed roll starts the hours over, once; the second end needs
   no roll. The order records the difficulty, so older orders finish without a
   roll. Work done before a failed roll still counts as started: nothing is paid
   back.
-- Not taken over: a repair site, a technician of the unit's own, waiting for a
+- Not taken over: renting a better repair site, a technician of the unit's own, waiting for a
   part that is on its way to stores, and stored ammunition.
 
 ## Pinned MekHQ

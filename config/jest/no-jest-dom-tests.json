@@ -1958,6 +1958,7 @@
   "packages/play/src/lib/campaign/maintenance/__tests__/maintenanceCost.test.ts",
   "packages/play/src/lib/campaign/maintenance/__tests__/maintenanceProcessorOptions.test.ts",
   "packages/play/src/lib/campaign/maintenance/__tests__/maintenanceToday.test.ts",
+  "packages/play/src/lib/campaign/maintenance/__tests__/repairSite.test.ts",
   "packages/play/src/lib/campaign/markets/__tests__/contractMarketEnhancement.test.ts",
   "packages/play/src/lib/campaign/markets/__tests__/hirePrice.test.ts",
   "packages/play/src/lib/campaign/markets/__tests__/hiredRecruit.test.ts",

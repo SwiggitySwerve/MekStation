@@ -37,6 +37,7 @@ import { breakParts } from './maintenanceDamage';
 import { maintenanceDamageText } from './maintenanceDamageText';
 import { DEFAULT_DAILY_REPAIR_HOURS } from './maintenanceHours';
 import { maintenanceLine } from './maintenanceReport';
+import { repairSite } from './repairSite';
 import { hiredTechnicians, WORKSHOP_SKILL } from './technicians';
 
 /** A roster unit's name, or its id when the roster does not know it. */
@@ -110,6 +111,7 @@ export function createMaintenanceProcessor(
         .flatMap((target) =>
           Array<number>(TECHNICIAN_HOURS / HOURS_PER_CHECK).fill(target),
         );
+      const site = repairSite(campaign);
       let shiftHours = DEFAULT_DAILY_REPAIR_HOURS;
 
       for (const unitId of maintainedUnits(campaign)) {
@@ -147,6 +149,7 @@ export function createMaintenanceProcessor(
             (sum, { modifier }) => sum + modifier,
             0,
           ),
+          site,
           options,
         };
         const { quality, roll, targetNumber } = checkMaintenance(input, random);

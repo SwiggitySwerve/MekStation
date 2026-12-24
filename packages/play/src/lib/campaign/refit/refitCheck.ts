@@ -4,9 +4,7 @@
  * where a two always fails. A failed roll starts the work over
  * (Refit.java:2851-2870), and the second time it succeeds without a roll.
  *
- * A campaign here has no repair site, so none counts: MekHQ's basic facility
- * adds nothing either (Unit.java:1577-1586). The best technician on duty rolls,
- * or the workshop itself when none is hired.
+ * The best technician on duty rolls, or the workshop itself when none is hired.
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
@@ -15,6 +13,7 @@ import { RefitClass } from '@/types/campaign/Refit';
 import { campaignUnitQuirks, hasQuirk } from '@/utils/gameplay/quirkModifiers';
 
 import { twoDice } from '../maintenance/maintenanceCheck';
+import { repairSite } from '../maintenance/repairSite';
 import { bestTechnicianTarget } from '../maintenance/technicians';
 
 /** Refit.java:2790-2801. */
@@ -32,9 +31,10 @@ const DIFFICULTY: Partial<Readonly<Record<RefitClass, number>>> = {
 export const refitDifficulty = (refitClass: RefitClass): number | undefined =>
   DIFFICULTY[refitClass];
 
-/** What two dice must reach, with the unit's upkeep quirks (Refit.java:2812-2816). */
+/** What two dice must reach, with the repair site and the unit's upkeep
+ * quirks (Refit.java:2809-2816). */
 export function refitTarget(
-  campaign: Pick<ICampaign, 'options' | 'unitMaxStates'>,
+  campaign: ICampaign,
   roster: readonly ICampaignRosterEntry[],
   unitId: string,
   difficulty: number,
@@ -48,7 +48,12 @@ export function refitTarget(
     : hasQuirk(quirks, 'difficult_maintain')
       ? 1
       : 0;
-  return bestTechnicianTarget(roster) + difficulty + quirk;
+  return (
+    bestTechnicianTarget(roster) +
+    difficulty +
+    repairSite(campaign).modifier +
+    quirk
+  );
 }
 
 export function rollRefitCheck(

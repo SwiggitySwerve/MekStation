@@ -102,6 +102,8 @@ export interface IMaintenanceCheckInput {
   readonly unpaid: boolean;
   /** The sum of the unit's quirk modifiers. */
   readonly quirkModifier?: number;
+  /** Where the unit is worked on (`repairSite.ts`). */
+  readonly site?: IMaintenanceModifier;
   readonly options?: MaintenanceCheckOptions;
 }
 
@@ -141,6 +143,7 @@ export function maintenanceModifiers({
   techSkill,
   inShift,
   unpaid,
+  site,
   options,
 }: IMaintenanceCheckInput): readonly IMaintenanceModifier[] {
   const skill =
@@ -164,6 +167,7 @@ export function maintenanceModifiers({
           : QUALITY_TN_MODIFIER[quality],
     },
     { name: 'Maintenance not paid', modifier: unpaid ? 1 : 0 },
+    ...(site ? [site] : []),
   ];
   return [skill, ...others.filter(({ modifier }) => modifier !== 0)];
 }
