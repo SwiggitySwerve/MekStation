@@ -22,7 +22,7 @@ type Progress =
       readonly resync: boolean;
     }
   | {
-      readonly stage: 'navigating' | 'complete';
+      readonly stage: 'navigating';
       readonly receipt: CoopMissionLaunchReceipt;
     };
 
@@ -54,8 +54,8 @@ const attempts = new WeakMap<object, Map<string, IAttempt>>();
 export async function readRecordedCoopEncounter(
   scenarioIds: readonly string[],
   fetchImpl: typeof fetch = fetch,
-  /** Battles already on the contract; the next one is a new encounter. */
-  foughtIds: readonly string[] = [],
+  /** Matches that are over for the campaign; the next one is a new encounter. */
+  overIds: readonly string[] = [],
 ): Promise<string | null> {
   for (const id of scenarioIds) {
     const response = await fetchImpl(encounterPath(id), {
@@ -79,7 +79,7 @@ export async function readRecordedCoopEncounter(
       'gameSessionId' in encounter &&
       typeof encounter.gameSessionId === 'string' &&
       encounter.gameSessionId.trim() &&
-      !foughtIds.includes(encounter.gameSessionId)
+      !overIds.includes(encounter.gameSessionId)
     )
       return id;
   }
@@ -87,7 +87,7 @@ export async function readRecordedCoopEncounter(
 }
 
 /**
- * One retained attempt per mission. Capture the guard before calling anything
+ * One retained attempt per mission until it is done. Capture the guard before calling anything
  * asynchronous; a rendered disabled button cannot protect two calls in one tick.
  */
 export async function runCoopMissionLaunch(
@@ -108,12 +108,6 @@ export async function runCoopMissionLaunch(
     owned.set(key, attempt);
   }
   if (attempt.busy) return { kind: 'busy' };
-  if (attempt.progress.stage === 'complete') {
-    attempt.progress = {
-      stage: 'navigating',
-      receipt: attempt.progress.receipt,
-    };
-  }
   attempt.busy = true;
   input.setIsLaunching(true);
   try {
@@ -140,11 +134,10 @@ export async function runCoopMissionLaunch(
       const navigated = await input.navigate(attempt.progress.receipt);
       if (navigated === false)
         throw new Error('Navigation was cancelled. Retry to open the mission.');
-      attempt.progress = {
-        stage: 'complete',
-        receipt: attempt.progress.receipt,
-      };
     }
+    // Done. A later launch asks the server, which knows whether this battle
+    // is still open or was closed without a result.
+    owned.delete(key);
     return { kind: 'complete' };
   } catch (error) {
     if (

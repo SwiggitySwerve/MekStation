@@ -121,6 +121,7 @@ const PINNED_ROUTE_URLS: readonly string[] = [
   '/api/multiplayer/lobbies',
   '/api/multiplayer/matches',
   '/api/multiplayer/matches/[id]',
+  '/api/multiplayer/matches/[id]/battles',
   '/api/multiplayer/matches/[id]/participants',
   '/api/multiplayer/matches/[id]/spectate',
   '/api/pilots',

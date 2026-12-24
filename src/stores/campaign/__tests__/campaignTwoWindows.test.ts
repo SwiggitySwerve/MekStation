@@ -7,6 +7,7 @@ import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { sourceCampaignAuthority } from '@/lib/campaign/authority/campaignAuthority';
+import { createHostCoopSession } from '@/types/campaign/CoopSession';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
 
@@ -75,6 +76,7 @@ type PersistenceModule = typeof import('../useCampaignPersistenceStore');
 type RosterModule = typeof import('../useCampaignRosterStore');
 type WiringModule = typeof import('../campaignPersistenceWiring');
 type ForceModule = typeof import('../campaignForceActions');
+type SessionModule = typeof import('../coopSessionActions');
 
 /** A fresh document: new stores, hydrated from whatever storage holds now. */
 function openWindow() {
@@ -85,6 +87,7 @@ function openWindow() {
     RosterModule,
     WiringModule,
     ForceModule,
+    SessionModule,
   ];
   jest.isolateModules(() => {
     ({ toast } = jest.requireMock('@/components/shared/Toast'));
@@ -94,9 +97,10 @@ function openWindow() {
       jest.requireActual('../useCampaignRosterStore'),
       jest.requireActual('../campaignPersistenceWiring'),
       jest.requireActual('../campaignForceActions'),
+      jest.requireActual('../coopSessionActions'),
     ];
   });
-  const [store, persistence, roster, wiring, forces] = modules;
+  const [store, persistence, roster, wiring, forces, session] = modules;
   const campaign = store.useCampaignStore();
   const save = persistence.useCampaignPersistenceStore;
   wiring.installCampaignPersistenceWiring();
@@ -105,6 +109,7 @@ function openWindow() {
     persistence: save,
     roster: roster.useCampaignRosterStore,
     forces,
+    session,
     toast,
     async open(id: string) {
       await save.getState().loadCampaign(id);
@@ -388,10 +393,120 @@ describe('saves announced between windows', () => {
     expect(b.toast).not.toHaveBeenCalled();
   });
 
+  it('asks nothing when both windows made the very same change', async () => {
+    const { x, a, b } = await twoWindows();
+    a.rename('Same name');
+    await jest.advanceTimersByTimeAsync(5);
+    b.rename('Same name');
+    await a.save();
+    await settle();
+
+    expect(b.persistence.getState()).toMatchObject({
+      saveState: 'saved',
+      dirty: false,
+      baseVersion: 2,
+    });
+    expect(b.toast).not.toHaveBeenCalled();
+    void b.campaign.getState().updateCampaign({ description: 'From B' });
+    await b.save();
+    expect(rows.get(x)).toMatchObject({
+      version: 3,
+      body: { name: 'Same name', description: 'From B' },
+    });
+  });
+
+  it('ends a session in both windows without a question', async () => {
+    const { x, a, b } = await twoWindows();
+    const session = createHostCoopSession('ABC234', 'match-ended');
+    void a.campaign.getState().updateCampaign({ coopSession: session });
+    await a.save();
+    await settle();
+    expect(b.campaign.getState().campaign?.coopSession).toEqual(session);
+
+    // B has not heard of a change A saves together with the session's end.
+    channels.clear();
+    void a.campaign.getState().updateCampaign({ description: 'From A' });
+    await a.save();
+    await a.session.leaveEndedCoopSession('match-ended');
+    await b.session.leaveEndedCoopSession('match-ended');
+    await settle();
+
+    expect(b.persistence.getState().saveState).toBe('saved');
+    expect(b.campaign.getState().campaign?.description).toBe('From A');
+    expect(rows.get(x)?.body.coopSession).toBeUndefined();
+  });
+
+  it('ends the session in a version that still holds it', async () => {
+    const { x, a, b } = await twoWindows();
+    void a.campaign.getState().updateCampaign({
+      coopSession: createHostCoopSession('ABC234', 'match-ended'),
+    });
+    await a.save();
+    await settle();
+    channels.clear();
+    void a.campaign.getState().updateCampaign({ description: 'From A' });
+    await a.save();
+    await b.session.leaveEndedCoopSession('match-ended');
+
+    expect(b.persistence.getState().saveState).toBe('saved');
+    expect(rows.get(x)?.body.description).toBe('From A');
+    expect(rows.get(x)?.body.coopSession).toBeUndefined();
+  });
+
+  it("says nothing while a host's own change is still being answered", async () => {
+    const { a, b } = await twoWindows();
+    void a.campaign.getState().updateCampaign({
+      coopSession: createHostCoopSession('ABC234', 'match-live'),
+    });
+    await a.save();
+    await settle();
+    b.toast.mockClear();
+    // A committed change shows here before the window has read the saved row.
+    b.persistence.getState().markDirty();
+    await a.save();
+    await settle();
+    expect(b.toast).not.toHaveBeenCalled();
+
+    await b.persistence.getState().refreshAfterCommittedCommand({
+      kind: 'committed',
+      state: { campaignId: b.campaign.getState().campaign?.id as string },
+    });
+    await settle();
+    expect(b.persistence.getState()).toMatchObject({
+      dirty: false,
+      saveState: 'saved',
+      baseVersion: a.persistence.getState().baseVersion,
+    });
+    expect(b.toast).not.toHaveBeenCalled();
+  });
+
   it('leaves a window with unsaved edits alone and tells it', async () => {
     const { a, b } = await twoWindows();
     b.rename('Typed in B');
     a.rename('From A');
+    await a.save();
+    await settle();
+
+    expect(b.campaign.getState().campaign?.name).toBe('Typed in B');
+    expect(b.toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.stringContaining('changed in another window'),
+      }),
+    );
+  });
+
+  it('tells a window whose own save cannot reach the server', async () => {
+    const { a, b } = await twoWindows();
+    b.rename('Typed in B');
+    a.rename('From A');
+    // Only B is cut off.
+    jest
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation((input, init) =>
+        String(init?.body).includes('Typed in B')
+          ? Promise.reject(new TypeError('Failed to fetch'))
+          : fakeServer(input, init),
+      );
     await a.save();
     await settle();
 
