@@ -6,7 +6,12 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { parse } from 'yaml';
 
-import { withFewWorkers } from '../jest/local-run.mjs';
+import {
+  bareRunRefusal,
+  CHECKED_ENV,
+  runsEveryFile,
+  withFewWorkers,
+} from '../jest/local-run.mjs';
 import {
   buildLaneInvocations,
   wholeRunRefusal,
@@ -230,4 +235,62 @@ test('--flow becomes the specs of that flow', () => {
     },
   );
   assert.match(planLocalRun(['test', '--flow', 'nope'], false).refusal, /nope/);
+});
+
+test('words after --selectProjects name projects, not files', () => {
+  for (const args of [
+    ['--selectProjects', 'unit', 'src/foo.test.ts'],
+    ['--selectProjects=unit', 'src/foo.test.ts'],
+    ['--ignoreProjects', 'a11y', 'src/foo.test.ts'],
+  ])
+    assert.equal(runsEveryFile(args), true, args.join(' '));
+  for (const args of [
+    ['src/foo.test.ts', '--selectProjects', 'unit', '--silent'],
+    ['--selectProjects', 'unit', '--runTestsByPath', 'src/foo.test.ts'],
+  ])
+    assert.equal(runsEveryFile(args), false, args.join(' '));
+});
+
+test('a bare Jest run is refused only when a person starts the Jest CLI', () => {
+  const cli = (...args) => ['node', '/r/node_modules/.bin/jest', ...args];
+  for (const argv of [
+    cli(),
+    cli('--selectProjects', 'unit', 'src/foo.test.ts'),
+    ['node', '/r/node_modules/jest/bin/jest.js', '-t', 'name'],
+  ])
+    assert.match(
+      bareRunRefusal(argv, {}),
+      /npm run test:changed/,
+      argv.join(' '),
+    );
+  for (const argv of [
+    cli('src/foo.test.ts'),
+    cli('--findRelatedTests', 'src/foo.ts'),
+    cli('--listTests'),
+    cli('--showConfig'),
+    cli('--watch'),
+    cli('--all'),
+    cli('--config', 'config/jest/family-library.config.js'),
+    cli('-c=other.config.js'),
+    // A worker, Stryker or a tool that only reads the config.
+    ['node', '/r/node_modules/jest-worker/build/processChild.js'],
+    ['node', '/r/node_modules/.bin/stryker', 'run'],
+  ])
+    assert.equal(bareRunRefusal(argv, {}), null, argv.join(' '));
+  assert.equal(bareRunRefusal(cli(), { CI: 'true' }), null);
+  assert.equal(bareRunRefusal(cli(), { [CHECKED_ENV]: '1' }), null);
+});
+
+test('jest.config.js refuses the bare run', () => {
+  const env = { ...process.env };
+  delete env.CI;
+  delete env[CHECKED_ENV];
+  // A project that does not exist runs nothing, also without the check.
+  const result = spawnSync(
+    process.execPath,
+    ['node_modules/jest/bin/jest.js', '--selectProjects', 'no-such-project'],
+    { cwd: fileURLToPath(new URL('../../', import.meta.url)), env },
+  );
+  assert.equal(result.status, 1);
+  assert.match(String(result.stderr), /npm run test:changed/);
 });

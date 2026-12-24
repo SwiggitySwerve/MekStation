@@ -20,6 +20,7 @@ const workflows = {
 const browserJobs = [
   ['pr', 'e2e'],
   ['nightly', 'e2e-full-shard'],
+  ['nightly', 'e2e-dev-server'],
   ['nightly', 'scenario-pack-recapture'],
 ];
 
@@ -85,7 +86,7 @@ test('all Linux browser legs use supported Ubuntu 24.04', () => {
       legs++;
     }
   }
-  assert.equal(legs, 12);
+  assert.equal(legs, 13);
 });
 
 test('browser caches consume the same release-scoped namespace as native modules', () => {

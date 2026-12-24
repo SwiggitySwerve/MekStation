@@ -119,7 +119,7 @@ function SavedUnitDetail({ id }: { readonly id: string }): React.ReactElement {
   }, [id]);
 
   const currentHref = `/units/${encodeURIComponent(id)}`;
-  /** Shows the version a restore just made, on the page's plain address. */
+  /** Shows the newest saved version, on the page's plain address. */
   const reloadAfterRestore = async () => {
     const result = await loadSavedUnit(id);
     if (typeof result === 'string') throw new Error(result);
@@ -130,7 +130,11 @@ function SavedUnitDetail({ id }: { readonly id: string }): React.ReactElement {
 
   const viewed = useViewedVersion(id, unit, router.query.version);
   const history = useVersionHistory(id, unit?.currentVersion);
-  const restore = useRestoreVersion(id, reloadAfterRestore);
+  const restore = useRestoreVersion(
+    id,
+    unit?.currentVersion,
+    reloadAfterRestore,
+  );
 
   if (loading) {
     return <LoadingState fullPage message="Loading unit data..." />;

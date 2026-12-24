@@ -12,7 +12,7 @@ What the carried files look like:
 ## Scope
 
 - The caller passes every root and every relative path explicitly. The adapter never lists a directory, never infers paths and never reads outside the given roots.
-- It is copy-only. It never deletes, renames, truncates or overwrites a file. Every write uses exclusive create (`wx`).
+- It is copy-only. It never deletes, renames, truncates or overwrites a source file or an existing destination. The only files it renames or removes are its own temporary files.
 - It does no activation and no conversion. Bytes are carried exactly. Paths and replay-index references stay the same.
 
 ## Paths (`fileCutoverPaths.ts`)
@@ -34,6 +34,7 @@ Two paths that are equal after NFC normalization and lowercasing are aliases. Th
 - The file is opened and its `dev:ino` is compared with the walked `lstat`. A mismatch means the file was replaced in between and fails as `source-changed`. So does a size change during the read.
 - Two requests that resolve to one `dev:ino` fail as `alias`.
 - Hashes are SHA-256 over the exact bytes that were read. Shape checks and writes use those same bytes.
+- A write goes to `<uuid>.partial` beside the destination, is flushed, and is then renamed to the final name, so the final name never holds part of a file. A destination that exists just before the rename fails as `destination-conflict`. A failed write removes its temporary file.
 
 ## Shapes (`fileCutoverShapes.ts`)
 
@@ -98,7 +99,8 @@ Records without issues are `verified`. Zero-event logs and snapshots are `empty`
 
 - Root ancestry is not checked: only the root itself and the segments below it are. The caller supplies trusted root directories.
 - There is still a race window between the `dev:ino` comparison and the read. It is narrow, and both the re-inventory and the size check catch content changes. The adapter cannot lock files against other processes, so writers must be stopped first, as roadmap 5.2 requires.
-- A failed backup can leave partial copies under `files/`, but no receipt. A rerun resumes it and skips identical files. Nothing is cleaned up automatically.
+- A failed backup can leave some of the files under `files/`, but no receipt. A rerun resumes it and skips identical files. A killed process can also leave one `.partial` file, which no later run reads or removes.
+- The check for an existing destination and the rename are two steps. A file that another process creates between them is replaced, so writers must be stopped first.
 - File metadata (mtime, mode, ACLs) is not carried. Only bytes and relative paths are.
 - Backup and restore do not replay or digest replay logs. History analysis digests admitted histories review-exact through the replay owners. It hydrates no session and proves no seeded continuation.
 - Server match logs, SQLite rows and browser stores belong to the sibling `sqlite/` and `browser/` adapters.

@@ -5,12 +5,13 @@
  * Provides CRUD operations, version management, and canonical unit protection.
  */
 
-import type {
-  ICustomUnitIndexEntry,
-  IVersionMetadata,
-  ISerializedUnitEnvelope,
-  ICloneNameSuggestion,
-  IUnitOperationResult,
+import {
+  type ICustomUnitIndexEntry,
+  type IVersionMetadata,
+  type ISerializedUnitEnvelope,
+  type ICloneNameSuggestion,
+  type IUnitOperationResult,
+  UnitErrorCode,
 } from '@/types/persistence/UnitPersistence';
 
 import type { IFullUnit } from './CanonicalUnitService';
@@ -36,6 +37,20 @@ interface IUnitCreateResponse {
 interface IUnitUpdateResponse extends IUnitCreateResponse {
   readonly kind?: string;
   readonly currentVersion?: unknown;
+}
+
+/** The stored version a 409 conflict body names; undefined for any other reply. */
+function readConflictVersion(
+  status: number,
+  body: { readonly kind?: string; readonly currentVersion?: unknown },
+): number | undefined {
+  const { kind, currentVersion } = body;
+  return status === 409 &&
+    kind === 'conflict' &&
+    typeof currentVersion === 'number' &&
+    Number.isSafeInteger(currentVersion)
+    ? currentVersion
+    : undefined;
 }
 
 /**
@@ -103,6 +118,7 @@ export interface ICustomUnitApiService {
     id: string,
     targetVersion: number,
     notes?: string,
+    baseVersion?: number,
   ): Promise<IUnitOperationResult>;
 
   // Export/Import
@@ -247,13 +263,8 @@ export class CustomUnitApiService implements ICustomUnitApiService {
 
     if (!response.ok) {
       const error = result.error?.message || 'Failed to save unit';
-      const { currentVersion } = result;
-      if (
-        response.status === 409 &&
-        result.kind === 'conflict' &&
-        typeof currentVersion === 'number' &&
-        Number.isSafeInteger(currentVersion)
-      ) {
+      const currentVersion = readConflictVersion(response.status, result);
+      if (currentVersion !== undefined) {
         return { success: false, error, conflict: { currentVersion } };
       }
       return { success: false, error };
@@ -414,19 +425,22 @@ export class CustomUnitApiService implements ICustomUnitApiService {
   };
 
   /**
-   * Revert a unit to a previous version
+   * Revert a unit to a previous version. With `baseVersion` the server writes
+   * only if the unit is still at that version; otherwise the error carries
+   * `VERSION_CONFLICT` with the stored version and nothing was written.
    */
   revert = async (
     id: string,
     targetVersion: number,
     notes?: string,
+    baseVersion?: number,
   ): Promise<IUnitOperationResult> => {
     const response = await fetch(
       `${API_BASE}/custom/${encodeURIComponent(id)}/revert/${targetVersion}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ notes }),
+        body: JSON.stringify({ notes, baseVersion }),
       },
     );
 
@@ -435,6 +449,8 @@ export class CustomUnitApiService implements ICustomUnitApiService {
     const result = (await response.json()) as {
       data?: { id: string; version?: number };
       error?: string | { message: string; errorCode?: string };
+      kind?: string;
+      currentVersion?: unknown;
     };
 
     if (response.ok && result.data) {
@@ -445,9 +461,15 @@ export class CustomUnitApiService implements ICustomUnitApiService {
     }
     const reason =
       typeof result.error === 'string' ? result.error : result.error?.message;
+    const currentVersion = readConflictVersion(response.status, result);
     return {
       success: false,
-      error: { message: reason || 'Failed to revert' },
+      error: {
+        message: reason || 'Failed to revert',
+        ...(currentVersion === undefined
+          ? {}
+          : { errorCode: UnitErrorCode.VERSION_CONFLICT, currentVersion }),
+      },
     };
   };
 
