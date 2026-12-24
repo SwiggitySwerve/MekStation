@@ -34,6 +34,7 @@ import { getEditorDraftFingerprint } from '@/unit-editor/unitSaveStateAdapters';
 
 // The mocks (the mechBV probe among them) are registered by config/jest/runtime-roundtrip.config.js's
 // setupFilesAfterEnv before this file loads, so the formatter's import order here does not matter.
+import { namedMechDocument } from '../shared/document-names';
 import * as laws from '../shared/lens-laws.cjs';
 import * as observer from '../shared/status-observer';
 import { checkLawControl } from './law-control.cjs';
@@ -268,7 +269,10 @@ test('canonical open, cold SQLite save and reopen, and observation at both ends 
       Object.assign(record, comparison, {
         before: item.before,
         after: item.after,
-        documentLosses: laws.documentLosses(item.source, item.saved),
+        documentLosses: laws.documentLosses(
+          namedMechDocument(item.source),
+          namedMechDocument(item.saved),
+        ),
         saveDrift: drift.saveDrift,
         viewDrift: drift.viewDrift,
       });

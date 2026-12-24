@@ -2,7 +2,8 @@
  * What a GameCreated unit tells a player who does not own it. Every field of
  * the unit is listed, so a new one does not compile until it is decided.
  *
- * `owner` covers construction, equipment, pilot designations and boosters:
+ * `owner` covers construction, equipment, pilot abilities and their
+ * designations, and boosters:
  * the server settles shots, criticals, heat and ammo, so a fogged client
  * plays on without them. `unitRef` stays public, so a catalog unit's design
  * can still be looked up; only a custom design is unreadable.
@@ -22,7 +23,7 @@ const UNIT_FIELDS = {
   gunnery: 'public',
   piloting: 'public',
   pilotSpas: 'public',
-  abilities: 'public',
+  abilities: 'owner',
   unitType: 'public',
   tonnage: 'public',
   movementMode: 'public',

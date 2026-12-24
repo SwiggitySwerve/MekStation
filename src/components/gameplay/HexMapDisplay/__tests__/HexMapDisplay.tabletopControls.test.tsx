@@ -2,8 +2,6 @@
  * The view group offers Tabletop first, keeps the legacy projection toggle
  * on its old paths, rotates the Tabletop camera like the isometric one, and
  * names the WebGL view an Orbit inspection with a way back to Tabletop.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import { fireEvent, render, screen, within } from '@testing-library/react';
 

@@ -24,21 +24,22 @@ preceding weapon recovery before passing context to sizing owners.
 
 TC uses `weapons/utilities.ts` direct-fire tonnage and
 `targetingComputerUtils.ts` weight/slots, or the existing calculator formulas.
-This base has no callable AES mass/slot sizing owner. Cargo/communications mass
+There is no callable AES mass/slot sizing owner. Cargo/communications mass
 exists in `vehicle/variableEquipmentMass.ts` under vehicle/support rounding;
-mech sizing requires a coordinated owner extension. Those are explicit PR-D
-prerequisites, not sizing formulas to add to a recovery switch.
+mech sizing needs a coordinated owner extension. Do not add sizing formulas to
+a recovery switch.
 
 ## Shared callable recovery dispatcher
 
 `recoverCriticalSlotEntries(input: ICriticalSlotRecoveryInput)` returns zero or
 more mounted allocations without mutating its input. It is the only switch
 that creates missing critical-entry mounts: ammo, bomb bays, sinks, grouped
-source weapons. The exhaustive kind switch has no default arm: marker,
-mobility, configuration-system and unclassified kinds explicitly return no
-allocations. A new kind requires its own arm and must satisfy the never check.
-Marker cells stay in the residual and notice exactly as on main until the marker
-PR; this core change adds no marker mounts or hydration.
+source weapons, CASE, electronics and mobility enhancements. The exhaustive
+kind switch has no default arm: armor and structure markers,
+configuration-system and unclassified kinds explicitly return no allocations.
+A new kind requires its own arm and must satisfy the never check.
+Marker cells stay in the residual and notice; recognition grants them no
+recovery or hydration.
 The loader preserves the existing component -> source-weapon -> remaining-kind
 order, applies returned allocations and refreshes actual coverage, current
 equipment and location facts before each next call. The component-kind set is
@@ -59,7 +60,7 @@ when omitted by a direct caller it defaults to actual input allocations through
 the same coverage owner. `sourceWeapon` is already grouped evidence from
 `sourceCriticalWeapons`, never a second weapon-grouping calculation. Existing
 listed-weapon binding stays in the loader; newly discovered weapon creation
-goes through the dispatcher. The final o1 pod projection is unchanged.
+goes through the dispatcher.
 
 An editor save can explicitly list a heat sink whose definition comes from
 the configuration system. The [mapper](equipmentMapping.ts) and
@@ -78,13 +79,13 @@ classify or recover entries. The residual is read from the final mount parts,
 including split and spread locations, using the existing system-component and
 fixed-slot owners to exclude core systems. Configuration markers whose cells
 do not survive save remain in the list even when a configuration value survives.
-Later Celerity, FU-101 PR-D and o3 recovery changes automatically remove their
-placed cells from this same residual. No classification table may decide which
-cells belong in the residual.
+A recovery that places cells removes them from this same residual
+automatically. No classification table may decide which cells belong in the
+residual.
 
 `criticalSlotNoticeEffects.ts` owns `notice-kind-v2-final`, its consequence/test
-citations and recovery responsibility in one table. The notices and census call
-that classifier; neither rendering nor census scripts own another classification.
+citations and recovery responsibility in one table. The notices call that
+classifier; neither rendering nor scripts own another classification.
 This module owns critical-slot entry classification for both the recogniser and
 the notice. Consumers import `CriticalSlotEntryKind`, `CriticalSlotEntrySubkind`,
 `ICriticalSlotEntryClassification` and `classifyCriticalSlotNoticeIdentity` from
@@ -103,27 +104,22 @@ and real round-trip tests enforce that contract. Marker-only saves still require
 `Save anyway`. Classifications and consequences are derived display values, not
 additional persisted, fingerprinted or replay fields.
 
-The placement-marker consequence is approved against the round-trip census at
-`73ef85c97` and
-`E:/Projects/Personal/_scratch/sm-audit-reports/parity-0c/runtime-path-family/roundtrip-mechs/marker-only-119/REPORT.md`
-(marker restoration attribution and record-sheet checks). Weight, validity and
-MP move on none of the 303 marker-only journeys; 119 have a BV change, and
-restoring all markers changes nothing on 118 of those. Striker STC-2L is the
-armor-identity exception: its Heat-Dissipating type and six marker cells both
-disappear. The armor-type warning must accompany the marker consequence whenever
-the mapper fallback applies, on open and throughout saving; the real Striker
-editor/save test pins both lines together. The marker sentence has no census
-counts. Its classification and loader-owned membership remain unchanged.
+Losing placement markers can change BV; it does not change weight, validity or
+MP. The marker sentence has no counts. Striker STC-2L is the armor-identity
+exception: its Heat-Dissipating type and six marker cells both disappear. The
+armor-type warning must accompany the marker consequence whenever the mapper
+fallback applies, on open and throughout saving; the real Striker editor/save
+test pins both lines together.
 
 Recovery responsibility uses the typed o3a, o3b, o3b-s, Celerity and PR-D
-buckets. Weapon controls and unassigned entries remain non-recovery dispositions.
+buckets. Weapon controls and unassigned entries are non-recovery dispositions.
 Conversion Gear, Avionics and Landing Gear are configuration system slots
 (o3b-s); Head Turret and LAM Fuel Tank are mounted equipment (o3b). Head Turret
-keeps the existing turret-sizing owner. The missing LAM Fuel Tank definition is
-a named C3/C2 metadata/resolution prerequisite, not a manufactured definition.
-Bomb bays belong to Celerity, per `parity-3.3-critonly/COUNT.md:39`; the existing
-loader already recovers their 24 cells across seven crit-bearing catalog designs.
-The classification mapping does not change their notice membership or counts.
+keeps the existing turret-sizing owner. The LAM Fuel Tank definition is
+missing; it is a metadata/resolution prerequisite, not a definition to
+manufacture here. Bomb bays belong to Celerity, and the loader recovers their
+cells. The classification mapping does not change their notice membership or
+counts.
 
 The optional `UnitState.unrecoveredCriticalSlots` is editor metadata. Browser
 drafts retain it so reopening a draft does not hide the warning. Editable
@@ -138,8 +134,8 @@ the component types, the year, the rules level and the stored era, read once
 through `findEra` (the catalog's `SUCCESSION_WARS` spans two eras: the unit's
 year reads it as Early Succession Wars through 2900, `ERA_DEFINITIONS`, and
 as Late after). A live value still equal to its baseline is unedited
-(`keepSourceValue`), and the save then writes the source's own value (GetPut,
-row 2.2.35): the era while the year is unedited (`getSaveEra`, the era owner
+(`keepSourceValue`), and the save then writes the source's own value (GetPut):
+the era while the year is unedited (`getSaveEra`, the era owner
 for mech library saves and fingerprints), the rules level (the catalog's
 UNOFFICIAL, which `RulesLevel` cannot name) and the armor type. Non-mech eras
 follow other rules today: vehicle and aerospace saves and fingerprints also
@@ -156,8 +152,8 @@ armor identity and per-location codes come from the loader's retained source;
 `componentMappers.resolveArmorType` is the single support decision used both by
 `mapArmorType` and `armorSaveLoss.ts`. The mapper's existing Standard fallback
 stays unchanged. The mech writer keeps the source's armor tag, and Patchwork's
-per-location types, while the armor type is unedited (row 2.2.35), so a save
-of an unedited unit no longer writes Standard; a draft without its retained
+per-location types, while the armor type is unedited, so a save
+of an unedited unit does not write Standard; a draft without its retained
 source (`bvContext`) still does. There is no second unsupported-type list.
 Per-location names use the existing native armor-code vocabulary.
 
@@ -179,16 +175,16 @@ MTF-imported custom sources, before any save action. The sentence explains that
 the editor shows Standard armor and displayed weight and BV may differ.
 Every library save requires `Save anyway` for this diagnostic, including a unit
 with no unplaced critical cells. Selecting a different supported armor removes
-the stale Standard-save warning. Patchwork's measured save/reopen BV consequence
-cites `parity-R2/phase3-patchwork/SAVE-REOPEN.md` and its real-unit test; the other
-unmeasured types explicitly say their effect is not established. Diagnostics
-remain derived editor data outside saved units, drafts, fingerprints and replay.
+the stale Standard-save warning. Patchwork's save/reopen BV consequence is
+pinned by its real-unit test; the other unmeasured types explicitly say their
+effect is not established. Diagnostics remain derived editor data outside saved
+units, drafts, fingerprints and replay.
 A catalog draft missing its retained source refreshes that source transiently
 through the loader, even when its critical list is already known empty. This
 does not overwrite editable BV context, and saving waits during that check.
 
-Draft envelope version remains Zustand's existing `0`: this field is optional,
-and no portable schema or replay version changes. Hydration explicitly keeps an
+Draft envelope version remains Zustand's existing `0`: this field is optional
+and is not part of any portable schema or replay version. Hydration explicitly keeps an
 absent legacy field `undefined`, overriding a newly authored unit's known-empty
 default. Absence means unknown. The editor/save hydration hook refreshes missing
 metadata through the real loader from a canonical source identity, or an existing
@@ -196,14 +192,14 @@ retained source definition. A pending source check holds saving; a missing or
 unavailable source keeps the unknown warning and requires `Save anyway`.
 Refreshing metadata never overwrites editable fields or revives a closed draft.
 
-FU-101 restores audited crit-only physical mounts. Native groups
+Crit-only physical mounts are recovered. Native groups
 consume the shared variable-sizing owner's number of slots per mount and reserve
 any groups represented by summary mounts before adding missing instances. Unit
 tonnage is loader context; no sizing arithmetic is copied into slot recovery.
 Existing summary mounts and ranged/split/rear handling retain their projections.
-An empty summary admits these audited classes while retaining its existing skip
-of ammunition and heat-sink restoration. Other physical sizing and identity
-prerequisites remain deferred to the coordinator's catalog lane.
+An empty summary admits these classes while retaining its existing skip
+of ammunition and heat-sink restoration. Other physical sizing and identities
+are not supported by this recovery.
 Pinned MegaMek 48fcb2f64: MtfFile.java:1049-1085,1133-1180;
 MiscType.java:508-515,1075-1081 (Hatchet, Lance, Mace sizing).
 
@@ -216,7 +212,7 @@ Mixed-tech equipment retains its own explicit Clan/IS identity before location
 or chassis preferences, including when a saved critical grid uses display names.
 The existing `ownTechSide` resolver owns this precedence. Unqualified source IDs
 still use critical hints and the same-location other-tech twin join; pure-mode
-routing remains unchanged. No serializer or catalog rewrite is required.
+routing remains unchanged.
 Pinned MegaMek 48fcb2f64: `MtfFile.getEquipmentType` passes no tech restriction
 to `EquipmentType.get` for a Mixed-tech unit.
 
@@ -266,13 +262,14 @@ only from complete, consistent resolved criticals with the same saved ID.
 Empty, partial, conflicting or neighbouring placements do not supply category.
 An explicit category without a matching record fails with a diagnostic.
 Ammunition never inherits launcher heat. Derived metadata is omitted from the
-library fingerprint projection; existing edit/draft category tracking and
-literal fingerprint bytes remain unchanged.
+library fingerprint projection.
 When registry fallback reaches a shared launcher/ammo ID, getMountedById selects
 the token's record through the normalization owner's ammo classification. An
 existing resolved definition retains precedence. Claiming launcher cells cannot
 consume ammo cells with that ID, and recovery reserves existing ammo mounts.
 Pinned MegaMek 48fcb2f64: MtfFile.java:1052-1056,1133-1149.
+
+## Definition families and editor sessions
 
 This module owns validated definition loading and editor-session admission.
 `UnitIndex.UNIT_FAMILIES` owns the catalog family names. The definition family
@@ -302,8 +299,8 @@ registry owns their accepted contract discriminators and available store mapper.
   registers `familyState` in its own store and opens a tab of the state's unit
   type. ProtoMechs and battle armor use `smallUnitDefinitionMapper` and their
   existing stores and shells. Infantry uses the same registered-store route.
-- Capital ships (DropShip, JumpShip, WarShip, Space Station) open read-only
-  (UL-14). `mapCapitalDefinitionToView` maps the definition to a deep-frozen
+- Capital ships (DropShip, JumpShip, WarShip, Space Station) open read-only.
+  `mapCapitalDefinitionToView` maps the definition to a deep-frozen
   view (`capitalShipView.ts`), kept in memory by tab id; no editor store is
   created. Custom definitions may persist under a new identity at version 1,
   while view sessions do not persist: a reloaded capital tab asks to be reopened
@@ -324,17 +321,14 @@ registry owns their accepted contract discriminators and available store mapper.
   No fallback creates a BattleMech from a different family.
 - Saved vehicle designs carry family `vehicles` in their persisted JSON and
   library index. A saved design without family means BattleMech; requesting a
-  different family fails validation. Force/roster references require UL-24's
-  separate persistence and resolver changes.
+  different family fails validation. Force/roster references do not persist or
+  resolve a vehicle family here.
 - CustomUnitSerializer owns vehicle store serialization into UnitContract.
   The vehicle mapper validates its vehicleEditor extension for editor-only
   construction/mount facts. Session IDs, timestamps and dirty flags renew;
   construction values and linked-mount relationships survive JSON save/reopen.
   Vehicle saves clear the submitted draft's dirty flag only when no newer edit
-  arrived. Vehicle saved-history receipts remain unavailable in this slice.
-
-## Vehicle definition mapping
-
+  arrived. Vehicle saved-history receipts are unavailable.
 - Aerospace fighter, conventional fighter, FixedWingSupport and small-craft saves
   use CustomUnitSerializer and family `aerospace`. The mapper validates the
   aerospaceEditor extension for exact construction, crew, bay and mount facts.
@@ -342,11 +336,13 @@ registry owns their accepted contract discriminators and available store mapper.
   retargeted by index. Capital ships stay read-only; aerospace saved history
   receipts remain unavailable. Newer edits remain dirty after an in-flight save.
 
+## Vehicle definition mapping
+
 - `mapToVehicleState` accepts contract JSON or a loaded vehicle definition.
   `normalizeVehicleConfiguration` validates required vehicle facts and maps them
   deterministically; `createVehicleSession` assigns fresh editor identity and
   copies mutable state. It uses the existing vehicle store, and the library-open
-  flow routes vehicles to it (UL-13). The vehicle mapper hydrates every source
+  flow routes vehicles to it. The vehicle mapper hydrates every source
   mount using the shared equipment resolver and location/mount owners.
 - Engine identities use the BLK engine owner. Unsupported identities throw
   `UnsupportedVehicleConfigurationError`,
@@ -370,11 +366,10 @@ registry owns their accepted contract discriminators and available store mapper.
   MegaMek 48fcb2f64: SupportTank.java:63,79; BLKFile.java:484-529;
   BVCalculator.java:430-434. `vehicleSourceBV.test.ts` enforces source-to-sheet
   totals, save/reopen preservation and the separate new-editor default.
-- Turrets reuse the existing store action. There is no turret capacity cap
-  (owner ruling 5; removed in #2479), and this mapper adds none.
-- Focused `vehicleMapping.test.ts` fixtures enforce this mapping and error
-  contract. Full pinned-corpus comparison is external acceptance evidence, not a
-  CI gate. `vehicleValidation.ts` is unchanged.
+- Turrets reuse the existing store action. There is no turret capacity cap,
+  and this mapper adds none.
+- `vehicleMapping.test.ts` fixtures enforce this mapping and error
+  contract. Full pinned-corpus comparison is not a CI gate.
 
 - Equipment normalization preserves order and repeated mounts; session creation
   gives mounts independent editor IDs. Resolved items use catalog IDs/names;
@@ -451,12 +446,14 @@ registry owns their accepted contract discriminators and available store mapper.
 - Editor limits: the active enums cannot express exact source kits, beast/SCUBA
   motives, specialization combinations or prosthetic records. Raw facts remain
   available in librarySource; the shell shows effective protection/movement/BV.
-  Only approved field guns with a resolved equipment identity populate the gun
+  Only field guns with a resolved equipment identity populate the gun
   editor. Other guns/artillery and all explicit ammo remain in the original
   ordered source mounts. Ammo rounds are not inferred; projected guns start at
-  zero rounds. The separate field-gun/BV lane owns expanded support and parity.
+  zero rounds. Expanded field-gun support and BV parity are not provided.
 - Legacy infantry stores retain their previous BV path. Library states feed the
   current source-aware infantry BV owner; no calculator rules are changed here.
+
+## Source critical slots and mounted parts
 
 Armored source critical lookup removes the outer `(ARMORED)` marker before the OmniPod and rear markers, as MtfFile.java:952-956,1010-1020 do. Identity qualifiers such as `(OS)` stay part of the name. Established raw decorated identities and explicit assignments keep precedence. This lookup step does not model armored component mass or BV.
 
@@ -466,7 +463,7 @@ five-ton mass and 2295 introduction date (MegaMek 48fcb2f64
 TestMek.java:238-242; Mek.java:3785-3793). Standard and Industrial cockpits are
 not substitutes; source unit catalog data already preserves the distinct tag.
 
-`CockpitType.getCockpitSystemSlots` owns cockpit head and auxiliary system positions, and cockpit slot counts must match it. Slot validation receives the selected cockpit, so small and torso-mounted cockpits never inherit standard head occupancy. The four canon exceptions and intro-year behaviour are unchanged.
+`CockpitType.getCockpitSystemSlots` owns cockpit head and auxiliary system positions, and cockpit slot counts must match it. Slot validation receives the selected cockpit, so small and torso-mounted cockpits never inherit standard head occupancy.
 
 A weapon of eight or more critical slots (WeaponType.java:2619-2621) whose own location holds only part of its source slots continues into one adjacent location: its inner location, or a location whose inner location is its own (MtfFile.java:1086-1124, Mek.java:489-496). The second part is `splitSlots`. Assignment counts and overlap checks include both parts (TestMek.java:462-477), and the free-slot query and slot usage treat the second part as occupied. Superheavy two-per-slot packing and splittable misc equipment are not modelled here.
 
@@ -507,6 +504,8 @@ saves. ArmorType owns its 24 points/t, zero slots and 2285 introduction date
 (EquipmentType.java:95). Do not replace Commercial with Standard or lower
 Standard introduction dates to accommodate industrial source units.
 
+## Non-mech Mixed identity
+
 Non-mech Mixed identity is projected after components and saved binary editor
 fields. The shared TechBaseConfiguration chassis accessor owns the family fact:
 BA uses clanChassis, other families use componentTechBases.chassis. A known
@@ -517,6 +516,8 @@ unknown chassis. Pure units and legacy drafts retain absent metadata and their
 literal save projections. This preserves BLKFile.setTechLevel's independent
 Mixed designation and chassis side (MegaMek 48fcb2f64); Mixed editing and native
 BLK export headers remain deferred.
+
+## Omni pod flags on declared OmniMeks
 
 Declared OmniMeks derive a represented mount's pod metadata from its owned native
 critical cells, using `parseCriticalSlotToken` as the one token-decoding owner.
@@ -529,9 +530,9 @@ Missing source evidence is fixed; category or Omni identity alone never makes
 an item pod-mounted. Mount discovery, aliases and placement remain unchanged.
 
 This general recovery requires explicit `isOmni: true`. Absent/false declarations
-retain the existing loader output, including legacy physical pod flags. This
-preserves committed-catalog load/save/fingerprint bytes until the separately
-owned Omni declarations land. TestEntity.java:1861-1882 validates pod flags on
+retain the existing loader output, including legacy physical pod flags, so the
+committed catalog's load/save/fingerprint bytes are preserved.
+TestEntity.java:1861-1882 validates pod flags on
 non-Omnis; loading is not permission to rewrite an invalid source flag.
 EquipmentType.isOmniFixedOnly (EquipmentType.java:630-635) is an eligibility
 constraint checked separately, not a replacement for the source flag.
@@ -539,7 +540,7 @@ MegaMekLab 62bf193 UnitUtil.java:650-686 also checks fixed-only equipment and
 fixed heat-sink quotas for newly authored pod mounts. No eligibility or
 base-chassis heat-sink arithmetic is copied into this loading boundary.
 
-## Mixed Tech component sides (rows 2.1.3, 2.1.5)
+## Mixed Tech component sides
 
 `componentMappers` owns the reading of a definition's stated component sides.
 The converter states every Mixed side the pinned loaders derive (MegaMek
@@ -552,15 +553,14 @@ The converter states every Mixed side the pinned loaders derive (MegaMek
   token (through `mapEngineType`; XL is the unit side, Inner Sphere on a Mixed
   mek), `componentTechBases.engine`, a non-Mixed mek's own tech base, otherwise
   unknown (`MtfFile.java:387-392`).
-- **Boundary, as it stands today.** The resolvers return `undefined` for an
+- **Boundary.** The resolvers return `undefined` for an
   unknown side. The mek editor's `componentTechBases` state holds only Inner
   Sphere or Clan, so `deriveComponentTechBases` falls back to the editor's Inner
-  Sphere default; C1's Stage A BV consumer is the planned reader of unknown.
-  Known gap (logged, not fixed here): saving writes that placeholder back, so an
+  Sphere default. Known gap: saving writes that placeholder back, so an
   imported Mixed mek with no engine side reopens with a stated Inner Sphere side.
-  No catalog unit is affected, because every Mixed catalog mek states its side.
-- **Older Mixed mek saves (intentional reopen change).** A save written before
-  this change carries the editor's then-default `componentTechBases.engine`
+  Every Mixed catalog mek states its side.
+- **Older Mixed mek saves (intentional reopen change).** An older save carries
+  the editor's then-default `componentTechBases.engine`
   (Inner Sphere). Because the side-naming engine token wins, a save with
   `CLAN_XL` and a saved Inner Sphere side now reopens with a Clan engine side, and
   `XL` with a saved Clan side reopens Inner Sphere: the side follows the installed
@@ -580,7 +580,7 @@ The converter states every Mixed side the pinned loaders derive (MegaMek
 The loader admits a source item's own explicit tech side only when critical
 slots are absent or the unit mode is Mixed:
 `locationCriticalSlots === undefined || unitTechBaseMode === TechBaseMode.MIXED`.
-Keep this #3211 admission condition unchanged. Recognized bracketed markers
+Keep this admission condition unchanged. Recognized bracketed markers
 retain their side before unit-mode variant fallback; Mixed slot hints retain
 their existing matching and category guards. IS CASE II is 1.0 t and Clan
 CASE II is 0.5 t (pinned MiscType.java:4809-4815,4839-4845 at 48fcb2f64).
@@ -595,13 +595,9 @@ These are different guarded decisions: sharing the conversion decision would
 bypass the loader's catalog/context guards, while sharing the loader decision
 would change existing fuzzy keys. Both public behaviors have regression tests.
 
-Named residual `C5-CASE-II-CLAN-LITERAL`: the literal `CASE II [Clan]`
+Unresolved: the literal `CASE II [Clan]`
 still resolves to `case ii [clan]` with no equipment definition in slotless
-IS, Clan and Mixed modes. The base `f377ea995` census found this literal in
-0 of 9,815 converted corpus paths and 0 of 9,828 public unit JSON files
-(including index/metadata files). Its C5 residual entry and census receipts are
-in the parity-3.2-y acceptance packet and the Clan CASE II PR-2 evidence.
-This fix does not add a candidate fallback or alias for that unresolved input.
+IS, Clan and Mixed modes. There is no candidate fallback or alias for it.
 
 The bracket-suffix branch also checks the selected definition's actual tech
 side through the existing variant selector. An unprefixed catalog ID does not
@@ -624,7 +620,7 @@ stale source cells after a mount edit; other mounts retain their existing writer
 The BV ammo consumer receives the same native token and uses its existing lookup.
 No recovery, catalog, portable schema or fingerprint format is added.
 
-The existing `unitEditSnapshot` library projection still normalizes temporary
-equipment IDs before serialization. Old literal fingerprints and the pre-change
+The `unitEditSnapshot` library projection normalizes temporary
+equipment IDs before serialization. Literal fingerprints and the
 Sentinel/Archer library bytes are regression assertions; fixtures are not rebuilt.
 Pinned MegaMek 48fcb2f64: MtfFile.java:1052-1064,1210-1212.

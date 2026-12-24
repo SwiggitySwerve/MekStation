@@ -46,7 +46,6 @@ import {
 } from '@/services/campaignPersistence/CampaignPersistenceService';
 import {
   claimCampaignSessionForce,
-  listCampaignSessionForceClaims,
   readCampaignSessionForceHolder,
   readCampaignSessionForcesHeldBy,
 } from '@/services/campaignPersistence/CampaignSessionForceClaimStore';
@@ -606,16 +605,6 @@ function signedContext(world: IWorld, count = 2): SignedContext {
         boundAt: NOW,
       }).kind,
     ).toBe('bound');
-    expect(
-      claimCampaignSessionForce({
-        campaignId: world.campaign.id,
-        sessionId: SESSION_ID,
-        missionId: MISSION_ID,
-        forceId,
-        participantId: playerId,
-        claimedAt: NOW,
-      }).kind,
-    ).toBe('claimed');
     return {
       matchId: SESSION_ID,
       missionId: MISSION_ID,
@@ -628,10 +617,6 @@ function signedContext(world: IWorld, count = 2): SignedContext {
   return {
     kind: 'signed',
     records,
-    claims: listCampaignSessionForceClaims(
-      world.campaign.id,
-      SESSION_ID,
-    ).filter((claim) => claim.missionId === MISSION_ID),
     members: listActiveCampaignSessionParticipants(
       world.campaign.id,
       SESSION_ID,
@@ -756,33 +741,10 @@ describe('signed mission ownership projection', () => {
       code: 'STALE_OWNERSHIP',
     },
     {
-      name: 'missing durable claim',
-      change: (context) => ({ ...context, claims: context.claims.slice(1) }),
-      code: 'STALE_OWNERSHIP',
-    },
-    {
-      name: 'extra claim',
+      name: 'a deploying player without a force',
       change: (context) => ({
         ...context,
-        claims: [
-          ...context.claims,
-          {
-            missionId: MISSION_ID,
-            forceId: 'extra',
-            participantId: 'pid-other',
-          },
-        ],
-      }),
-      code: 'STALE_OWNERSHIP',
-    },
-    {
-      name: 'foreign mission claim',
-      change: (context) => ({
-        ...context,
-        claims: context.claims.map((claim) => ({
-          ...claim,
-          missionId: 'foreign',
-        })),
+        records: context.records.map(({ force: _force, ...record }) => record),
       }),
       code: 'STALE_OWNERSHIP',
     },
@@ -844,17 +806,6 @@ describe('signed mission ownership projection', () => {
       code: 'STALE_OWNERSHIP',
     },
     {
-      name: 'conflicting claim owner',
-      change: (context) => ({
-        ...context,
-        claims: context.claims.map((claim) => ({
-          ...claim,
-          participantId: 'pid-other',
-        })),
-      }),
-      code: 'STALE_OWNERSHIP',
-    },
-    {
       name: 'duplicate contributor',
       change: (context) => ({
         ...context,
@@ -871,7 +822,7 @@ describe('signed mission ownership projection', () => {
         ...context,
         records: context.records.map((record) => ({
           ...record,
-          force: { ...record.force, id: 'unknown' },
+          force: record.force && { ...record.force, id: 'unknown' },
         })),
       }),
       code: 'STALE_OWNERSHIP',
@@ -882,7 +833,7 @@ describe('signed mission ownership projection', () => {
         ...context,
         records: context.records.map((record) => ({
           ...record,
-          force: {
+          force: record.force && {
             ...record.force,
             unitIds: [...record.force.unitIds, ...record.force.unitIds],
           },

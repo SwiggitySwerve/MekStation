@@ -1,4 +1,3 @@
-/** @spec openspec/specs/tactical-map-interface/spec.md */
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
 import type { IMovementRangeHex } from '@/types/gameplay';
@@ -49,7 +48,6 @@ function mount() {
 }
 
 describe('Tabletop player detail', () => {
-  /** @spec openspec/changes/show-movement-consequences/specs/tactical-map-interface/spec.md */
   it('paints a crossed cost above the route, below the units and outside the pointer path', () => {
     const token = makeToken({
       unitId: 'actor',

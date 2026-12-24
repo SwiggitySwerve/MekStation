@@ -62,7 +62,7 @@ describe('durable campaign mission announcements', () => {
   }
 
   it('delivers one live strict frame from immutable deployers, excluding command-HQ', async () => {
-    acceptFixtureParticipation(
+    await acceptFixtureParticipation(
       fixture.entry,
       fixture.contributors.map((row) => ({
         ...row,
@@ -79,9 +79,9 @@ describe('durable campaign mission announcements', () => {
         contributions: fixture.entry
           .getParticipationRecords('mission-2')
           .map((row) => ({
-            forceId: row.force.id,
+            forceId: row.force?.id ?? '',
             choice: row.choice,
-            unitIds: row.force.unitIds,
+            unitIds: [...(row.force?.unitIds ?? [])],
           })),
       },
       unitBootstrap: mission.unitBootstrap.filter(

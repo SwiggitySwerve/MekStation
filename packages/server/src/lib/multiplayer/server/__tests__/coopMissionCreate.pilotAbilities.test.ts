@@ -1,0 +1,105 @@
+/**
+ * A shared mission sends each pilot out with their own abilities: those on
+ * the server's pilot record, or those of a recruit's offer when there is no
+ * record yet. A client cannot add any.
+ */
+import assert from 'node:assert/strict';
+
+import { getSQLiteService } from '@/services/persistence/SQLiteService';
+import { getPilotRepository } from '@/services/pilots';
+import { applyCampaignPilotRecords } from '@/services/pilots/campaignPilotRecords';
+
+import { coopUnitIdentity } from '../coopMissionAdmission';
+import {
+  CreatedSchema,
+  launchedUnits,
+  openRevisionFixture,
+  post,
+  type IRevisionFixture,
+} from './coopMissionCreate.revisionFixture';
+
+let fixture: IRevisionFixture | undefined;
+
+afterEach(async () => {
+  await fixture?.close();
+  fixture = undefined;
+});
+
+it('launches recorded pilots and recruits with their own abilities, also on a retry', async () => {
+  fixture = await openRevisionFixture(() => ({
+    host: [
+      { unitId: 'unit-ace', unitRef: 'atlas-as7-d' },
+      {
+        unitId: 'unit-recruit',
+        unitRef: 'atlas-as7-d',
+        recruit: { gunnery: 3, piloting: 4, abilityIds: ['sniper'] },
+      },
+    ],
+    guest: [{ unitId: 'unit-guest', unitRef: 'marauder-mad-3r' }],
+  }));
+  applyCampaignPilotRecords(getSQLiteService().getDatabase(), {
+    campaignId: fixture.campaignId,
+    pilots: [
+      {
+        pilotId: 'pilot-unit-ace',
+        earned: 0,
+        unspent: 0,
+        recruit: { name: 'Ace', gunnery: 1, piloting: 2 },
+      },
+    ],
+  });
+  const pilots = getPilotRepository();
+  assert.ok(
+    pilots.addAbility('pilot-unit-ace', 'weapon_specialist', undefined, {
+      kind: 'weapon_type',
+      weaponTypeId: 'AC/20',
+      displayLabel: 'AC/20',
+    }).success,
+  );
+  assert.ok(pilots.addAbility('pilot-unit-ace', 'edge_when_tac').success);
+
+  const forged = {
+    ...fixture.request,
+    unitBootstrap: fixture.request.unitBootstrap.map((unit) => ({
+      ...unit,
+      abilities: ['sniper'],
+    })),
+  };
+  expect((await post(forged, fixture.host)).status).toBe(400);
+
+  const response = await post(fixture.request, fixture.host);
+  assert.equal(response.status, 201, JSON.stringify(response.body));
+  const { matchId } = CreatedSchema.parse(response.body);
+  const launched = await launchedUnits(fixture.store, matchId);
+  expect(launched.get('unit-ace')).toMatchObject({
+    abilities: expect.arrayContaining(['weapon_specialist', 'edge_when_tac']),
+    designatedWeaponType: 'AC/20',
+    edgePointsRemaining: 1,
+  });
+  expect(launched.get('unit-recruit')?.abilities).toEqual(['sniper']);
+  expect(launched.get('unit-guest')).not.toHaveProperty('abilities');
+
+  const retry = await post(fixture.request, fixture.host);
+  expect(retry.status).toBeLessThan(300);
+  expect(CreatedSchema.parse(retry.body).matchId).toBe(matchId);
+});
+
+// Stored match fingerprints hash this string, so a change to it would refuse
+// a retried launch of every match stored before the change.
+it('identifies a unit without abilities by the same string as before', () => {
+  expect(
+    coopUnitIdentity({
+      unitId: 'unit-1',
+      unitRef: 'atlas-as7-d',
+      side: 'player',
+      ownerPlayerId: 'host',
+      name: 'Atlas 1',
+      pilotRef: 'pilot-1',
+      gunnery: 3,
+      piloting: 4,
+      startHex: { q: -2, r: 1 },
+    }),
+  ).toBe(
+    '["unit-1","atlas-as7-d","player","host","Atlas 1","pilot-1",3,4,[-2,1]]',
+  );
+});

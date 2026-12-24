@@ -21,6 +21,7 @@ import type { ICampaignDayStores } from './campaignDayStores';
 import { addCampaignDays } from './campaignCalendar';
 import {
   campaignDay,
+  costOfMissing,
   openBattles,
   settleBattle,
 } from './contracts/contractBattles';
@@ -78,6 +79,7 @@ function battleWarnings(
   campaign: ICampaign,
   days: number,
   queuedOutcomes: readonly ICombatOutcome[],
+  askedAbout: ReadonlySet<string> = new Set(),
 ): readonly IDayWarning[] {
   const today = campaign.currentDate;
   const dayAfter = campaignDay(addCampaignDays(today, days));
@@ -87,7 +89,8 @@ function battleWarnings(
     linkLabel: 'Open Missions',
   };
   return battlesAwaitingAnswer(campaign, queuedOutcomes).flatMap(
-    ({ contract, open }) => {
+    ({ contract, open: allOpen }) => {
+      const open = allOpen.filter(({ id }) => !askedAbout.has(id));
       const warnings: IDayWarning[] = [];
       const missed = open.filter(({ dueOn }) => dueOn < dayAfter);
       if (missed.length)
@@ -95,8 +98,8 @@ function battleWarnings(
           id: `battle-due-${contract.id}`,
           text:
             missed.length === 1
-              ? `${contract.name}: the battle that must be fought by ${missed[0].dueOn} would be missed. A missed battle counts as lost.`
-              : `${contract.name}: ${missed.length} battles would be missed, the first due by ${missed[0].dueOn}. A missed battle counts as lost.`,
+              ? `${contract.name}: the battle that must be fought by ${missed[0].dueOn} would be missed. ${costOfMissing(missed)}`
+              : `${contract.name}: ${missed.length} battles would be missed, the first due by ${missed[0].dueOn}. ${costOfMissing(missed)}`,
           ...link,
         });
       const end = contract.endDate ? new Date(contract.endDate) : undefined;
@@ -111,6 +114,28 @@ function battleWarnings(
     },
   );
 }
+
+/** The battles open now, which the player is asked about before days pass. */
+export const openBattleIds = (
+  campaign: ICampaign,
+  queuedOutcomes: readonly ICombatOutcome[],
+): ReadonlySet<string> =>
+  new Set(
+    battlesAwaitingAnswer(campaign, queuedOutcomes).flatMap(({ open }) =>
+      open.map(({ id }) => id),
+    ),
+  );
+
+/**
+ * Why a run of several days must stop before the next one: that day would lose
+ * a battle offered since the run began, so not among `askedAbout`.
+ */
+export const battlesLostUnseen = (
+  campaign: ICampaign,
+  queuedOutcomes: readonly ICombatOutcome[],
+  askedAbout: ReadonlySet<string>,
+): readonly IDayWarning[] =>
+  battleWarnings(campaign, 1, queuedOutcomes, askedAbout);
 
 /** The bills of the coming days, from the processors that will charge them. */
 function moneyWarnings(
@@ -137,29 +162,43 @@ function moneyWarnings(
   ];
 }
 
-/** An open ransom offer lapses when a later first of the month passes. */
+/** A ransom offer, for either side's prisoners, lapses when a later first of the month passes. */
 function ransomWarnings(
   campaign: ICampaign,
   days: number,
 ): readonly IDayWarning[] {
-  const offer = campaign.prisonerRansomOffer;
-  if (!offer) return [];
-  const lapses = Array.from({ length: days }, (_, index) =>
-    addCampaignDays(campaign.currentDate, index),
-  ).some(
-    (date) =>
-      isFirstOfMonth(date) && campaignDay(date) > offer.offeredOn.slice(0, 10),
-  );
-  return lapses
-    ? [
-        {
-          id: 'ransom-offer',
-          text: `The ransom offer of ${new Money(offer.amount).format()} for ${counted(offer.prisonerIds.length, 'prisoner')} lapses.`,
-          href: `/gameplay/campaigns/${campaign.id}/personnel`,
-          linkLabel: 'Open Personnel',
-        },
-      ]
-    : [];
+  const lapses = (offeredOn: string): boolean =>
+    Array.from({ length: days }, (_, index) =>
+      addCampaignDays(campaign.currentDate, index),
+    ).some(
+      (date) =>
+        isFirstOfMonth(date) && campaignDay(date) > offeredOn.slice(0, 10),
+    );
+  const warning = (id: string, text: string): IDayWarning => ({
+    id,
+    text,
+    href: `/gameplay/campaigns/${campaign.id}/personnel`,
+    linkLabel: 'Open Personnel',
+  });
+  const { prisonerRansomOffer: theirs, capturedRansomOffer: ours } = campaign;
+  return [
+    ...(theirs && lapses(theirs.offeredOn)
+      ? [
+          warning(
+            'ransom-offer',
+            `The ransom offer of ${new Money(theirs.amount).format()} for ${counted(theirs.prisonerIds.length, 'prisoner')} lapses.`,
+          ),
+        ]
+      : []),
+    ...(ours && lapses(ours.offeredOn)
+      ? [
+          warning(
+            'captive-ransom-offer',
+            `The enemy's offer to return ${counted(ours.pilotIds.length, 'captured pilot')} for ${new Money(ours.amount).format()} lapses.`,
+          ),
+        ]
+      : []),
+  ];
 }
 
 /** Everything worth stopping for before `days` pass; empty when nothing is. */

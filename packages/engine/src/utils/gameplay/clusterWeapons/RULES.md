@@ -5,9 +5,7 @@ preserves its public lookup export by forwarding to that owner, and the
 `clusterWeapons.ts` facade re-exports the `clusterWeapons/index.ts` barrel
 instead of keeping a second export list. The owner imports no types or
 consumers. `lookupClusterHitsFloor` has floor selection and invalid-roll zero,
-while gameplay keeps its ceiling fallback and integer-roll clamping. Each
-refactor precedes numerical corrections and has separate unchanged-output
-evidence.
+while gameplay keeps its ceiling fallback and integer-roll clamping.
 
 ## What kind of weapon a mount is
 
@@ -28,22 +26,19 @@ read that number. The hits all strike one location (MGAWeaponHandler.java).
 
 Reference: MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`,
 `megamek/src/megamek/common/compute/Compute.java`,
-`calculateClusterHitTableAmount`. Actual JVM observations define rolls 2-12 for
-integer racks 1-20. Add columns 1, 11, 13, 14, 16, 17, 18 and 19 and correct eleven
-cells in existing columns 3, 7, 8 and 9. Columns 2, 4, 5, 6, 10, 12, 15 and 20
-keep every value. Every supported hit count is between one and its rack size.
+`calculateClusterHitTableAmount`. Actual JVM observations of it define rolls 2-12
+for integer racks 1-20. Every supported hit count is between one and its rack
+size.
 
-All shared consumers receive corrected counts: missile/AMS resolution, selected
+All shared consumers use these counts: missile/AMS resolution, selected
 autocannon rates, battle-armor damage/vibroclaws and expected-damage previews.
-This changes combat outcomes for affected racks, including existing SRM 3 and
-RAC 3 use. The expected-damage caches derive from the same table.
+The expected-damage caches derive from the same table.
 
-The one-roll gameplay lookup keeps its old selection for fractional, nonpositive, nonfinite and
+The one-roll gameplay lookup keeps its own selection for fractional, nonpositive, nonfinite and
 untabulated sizes. Validation keeps its floor policy, capped at the 20 column
 for untabulated sizes. Neither policy is native parity for unsupported inputs.
 Fractional/nonfinite rolls, complete ProtoMech combat, ammo
-eligibility/consumption and full source BV remain unverified; this prerequisite
-does not make PR #2408 merge-ready.
+eligibility/consumption and full source BV are unverified.
 
 ## Large racks (21-30 and 40)
 
@@ -51,12 +46,11 @@ does not make PR #2408 merge-ready.
 integer rack 21-30 and for 40. `missilesHit` (:5579-5583) and
 `calculateClusterHitTableAmount` (:5599-5606) read an exact row with one roll,
 so MRM 30 and MRM 40 use their own rows instead of the 20 column (roll 7: 18
-and 24 hits, not 12). Those rows were generated from the pinned source, and
-the same run checked every existing 1-20 cell against it. Both lookups,
-`CLUSTER_SIZES` and the expected-damage caches now include them. Session
+and 24 hits, not 12). Both lookups, `CLUSTER_SIZES` and the expected-damage
+caches include them. Session
 (`resolveMissileClusterDamage`), runner (`resolveSpecialProjectileHit`),
 selected-AMS, battle-armor and preview consumers receive them unchanged in
-form. MRM 30 and 40 previews at p = 0.5 are now 9.5 and 12.69, matching
+form. MRM 30 and 40 previews at p = 0.5 are 9.5 and 12.69, matching
 MegaMek.
 
 For an unlisted positive integer, `clusterParts` takes the largest listed
@@ -72,7 +66,7 @@ for compatibility. An invalid roll with no table row produces zero hits.
 landedProjectiles)`, the conversion from the launcher total hydrated into
 `IWeapon.damage` (LRM 16 = 16) to the damage of the projectiles that landed.
 The runner's missile-cluster and Streak resolution and the selected-AMS session
-cluster share it, with outputs unchanged. Code whose input is already damage per
+cluster share it. Code whose input is already damage per
 hit (`resolution.ts`, `streak.ts`, battle-armor `damagePerMissile`,
 `missileMechanics.ts`) does not use it. The single-missile AMS path
 (`weaponAttackAMS.ts`, `projectileCount === 0 ? 0 : damage`) is the same
@@ -85,17 +79,17 @@ because the owner would return `NaN` for non-finite damage where it returns 0.
 `isMissileClusterWeapon(weaponId, weaponName)`: the rack read from the
 mount-stripped id, the full id, then the name, and the LRM/SRM/MRM/ATM/MML
 family check. The runner's missile-cluster and Streak resolution and the
-selected-AMS session cluster used separate copies with identical behavior and
-now share it; a test freezes both copies as oracles over the whole weapon
-catalog. The family list mirrors `isMissileWeapon`. That mirror is temporary:
+selected-AMS session cluster share it; a test pins it against their earlier
+copies over the whole weapon
+catalog. The family list mirrors `isMissileWeapon`:
 `missileRack.ts` cannot import `specialWeaponMechanics` (which imports this
 module's facade), but `missileMechanics` can import `missileRack.ts` directly,
-so a follow-up should make this file the one family owner. UAC, RAC and LB-X are not
+so this file could become the one family owner. UAC, RAC and LB-X are not
 missiles here; their rack and rate-of-fire contracts are separate.
 
 ## Damage previews
 
-`damage/expectedDamage.ts` now reads missile racks through that owner and the
+`damage/expectedDamage.ts` reads missile racks through that owner and the
 total through `damageForProjectiles`. For a hydrated missile cluster weapon the
 preview is `p x E[hits(rack)] x d` with `d` = total / rack (LRM 16 at p = 0.5:
 5.2083, SD 5.5526) and the variance `d^2 (p Var(C) + p(1-p) E[C]^2)`; a Streak
@@ -112,7 +106,7 @@ rocket launchers -1 (`PrototypeRLHandler`) and the range shift of a
 Hyper-Assault Gauss rifle (+2 to short range, -2 beyond medium,
 `HAGWeaponHandler.calcHits`).
 
-Not corrected, left open: UAC/RAC/LB-X previews (no firing-mode input), Artemis
+Not modelled: UAC/RAC/LB-X previews (no firing-mode input), Artemis
 and Narc in the preview, ATM extended-range and high-explosive damage (every ATM
 hydrates as standard 2 per missile), MML's LRM/SRM mode (hydrated as SRM
 damage), and `critProbability`'s one location roll per landed missile.
@@ -124,8 +118,7 @@ committed missile attack that has no selected AMS: each part gets a 2d6 cluster 
 after the to-hit roll and before the hit-location roll, like the selected-AMS
 path). `countClusterHits` totals the hits and
 `damageForProjectiles` turns the hydrated launcher total into their damage.
-Streak lands every missile on a hit and rolls nothing. Before this the whole
-launcher total landed (LRM 20 = 20).
+Streak lands every missile on a hit and rolls nothing.
 
 ## Damage groups
 

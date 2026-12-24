@@ -192,7 +192,7 @@ export function splitByContract(
   };
 }
 
-/** Comparator used by both contract + auction sorts. Stable, deterministic. */
+/** Best candidates first. Stable, deterministic. */
 function candidateRankingDesc(
   a: ISalvageCandidate,
   b: ISalvageCandidate,
@@ -215,54 +215,23 @@ function withDisposition(
   return { ...c, disposition, status };
 }
 
-// =============================================================================
-// Splitter — Auction Branch
-// =============================================================================
-
 /**
- * Run an alternating draft. Per spec: employer picks first, then
- * alternating; same pool + same seed → deep-equal allocation. Seed only
- * affects tie-break ordering, not the picking pattern itself.
+ * Exchange salvage: the employer keeps every wreck and pays the company its
+ * share of their value (MekHQ `isExchangeSalvage`, e7adc2c). Leaving a hostile
+ * field halves the payment, as it halves an award of wrecks.
  */
-export function splitByAuction(
+export function splitForCash(
   pool: ISalvagePool,
-  seed = 0,
+  mercenaryPercent: number,
+  outcome: Pick<ICombatOutcome, 'endReason'>,
 ): ISalvageAllocation {
-  const sorted = [...pool.candidates].sort((a, b) => {
-    const primary = candidateRankingDesc(a, b);
-    if (primary !== 0) return primary;
-    // Tie-breaker uses seed → deterministic per (pool, seed).
-    return ((a.unitId.length + seed) % 2) - ((b.unitId.length + seed) % 2);
-  });
-
-  const employer: ISalvageCandidate[] = [];
-  const mercenary: ISalvageCandidate[] = [];
-
-  sorted.forEach((c, i) => {
-    if (i % 2 === 0) {
-      employer.push(withDisposition(c, 'auction-employer', 'awarded'));
-    } else {
-      mercenary.push(withDisposition(c, 'auction-mercenary', 'awarded'));
-    }
-  });
-
-  const empSums = sumAward(employer);
-  const mercSums = sumAward(mercenary);
-
+  const left = pool.hostileTerritory && outcome.endReason === 'withdrawal';
+  const percent =
+    clampSalvagePercent(mercenaryPercent, pool.contractId) * (left ? 0.5 : 1);
   return {
-    pool,
-    employerAward: {
-      side: 'employer',
-      candidates: employer,
-      ...empSums,
-    },
-    mercenaryAward: {
-      side: 'mercenary',
-      candidates: mercenary,
-      ...mercSums,
-    },
-    splitMethod: 'auction',
-    processed: false,
+    ...splitByContract(pool, 0),
+    splitMethod: 'exchange',
+    exchangePaid: Math.round((pool.totalEstimatedValue * percent) / 100),
   };
 }
 

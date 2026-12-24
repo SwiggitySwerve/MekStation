@@ -271,6 +271,17 @@ describe('bound copies', () => {
     expect(answer.json.digest).toMatch(/^[0-9a-f]{64}$/);
   });
 
+  // The wizard saves version 1 on every built-in, and a co-op battle leaves
+  // it out of the identity it hands the unit's player.
+  it('serves a built-in whose caller leaves out the placeholder version', async () => {
+    const enrolled = { ...canonical, sourceVersion: 1 };
+    seed(enrolled);
+    const stated = await get(query(enrolled));
+    expect(stated.json.kind).toBe('bound');
+    expect(await get(query(canonical))).toEqual(stated);
+    expectRefused(await get(query({ ...canonical, sourceVersion: 2 })), 409);
+  });
+
   it('serves the same copy after library deletion and a cold database reopen', async () => {
     const custom = customUnit();
     seed(custom);

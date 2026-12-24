@@ -4,6 +4,7 @@
  * @module campaign/scenario/__tests__/scenarioConditions
  */
 
+import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { type IScenarioConditions } from '@/types/campaign/scenario/scenarioTypes';
 
 import { type RandomFn } from '../battleChance';
@@ -34,6 +35,8 @@ describe('scenarioConditions', () => {
       const validLights = [
         'daylight',
         'dusk',
+        'glare',
+        'solar_flare',
         'full_moon',
         'moonless',
         'pitch_black',
@@ -88,6 +91,20 @@ describe('scenarioConditions', () => {
       const conditions = generateRandomConditions(mockRandom);
 
       expect(validAtmospheres).toContain(conditions.atmosphere);
+    });
+
+    it('makes daylight and calm common, and pitch black rare', () => {
+      const random = new SeededRandom(3025);
+      const rolled = Array.from({ length: 2000 }, () =>
+        generateRandomConditions(() => random.next()),
+      );
+      const share = (test: (one: IScenarioConditions) => boolean) =>
+        rolled.filter(test).length / rolled.length;
+      expect(share(({ light }) => light === 'daylight')).toBeCloseTo(0.68, 1);
+      expect(share(({ light }) => light === 'pitch_black')).toBeLessThan(0.01);
+      expect(share(({ weather }) => weather === 'clear')).toBeCloseTo(0.58, 1);
+      expect(share(({ wind }) => wind === 'none')).toBeCloseTo(0.7, 1);
+      expect(share(({ wind }) => wind === 'strong')).toBeCloseTo(0.11, 1);
     });
 
     it('should use random function for deterministic generation', () => {

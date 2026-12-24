@@ -189,6 +189,11 @@ function CoopMissionTacticalSession({
   return (
     <section className="mb-6 space-y-4" data-testid="coop-mission-tactical">
       <ModeAvailabilityNotice mode="coop" />
+      {!localSide && (
+        <p className="text-text-theme-secondary text-sm">
+          You are watching this battle as game master.
+        </p>
+      )}
       {rules && rules.kind !== 'unreadable' && (
         <BattleRulesSummary
           title="Rules used in this battle"
@@ -203,6 +208,7 @@ function CoopMissionTacticalSession({
         playerId={credential.playerId}
         hostPlayerId={hostPlayerId}
         verifiedLocalSide={localSide}
+        spectator={!localSide}
         unitOwners={unitOwners}
         status={session.status}
         pausedInfo={session.pausedInfo}

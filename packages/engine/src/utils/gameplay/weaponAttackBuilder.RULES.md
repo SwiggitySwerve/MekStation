@@ -14,11 +14,7 @@ GameEngine, InteractiveSession AI and P2P declaration paths pass the builder's
 category through gameSessionCore.attackToHit and toHit/stateHydration to the
 Gunnery Specialist rule used for their rolls. Human InteractiveSession attacks
 also declare through that boundary, and combatProjection.toHit forwards weapon
-category when enriching committed declarations. The captured catalog changes
-contain 154 ENERGY-to-MISSILE transitions. For an Energy specialist, the modifier
-changes from -1 to +1; for a Missile specialist, +1 becomes -1. Ballistic
-specialists and pilots without this ability retain their results. All other
-builder fields, catalog data and resource policies are unchanged.
+category when enriching committed declarations.
 
 [The declaration calculator](gameSessionCore.attackToHit.ts) prices each mount
 before clamping, including mounts in the same category. At seven hexes a
@@ -34,7 +30,7 @@ See MegaMek `48fcb2f64a1b`, `ComputeToHit.java:79–87` and
 Pinned MegaMek uses weapon flags for this rule:
 [ComputeAbilityMods.java](https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/actions/compute/ComputeAbilityMods.java#L127).
 [MissileWeapon.java](https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/weapons/missiles/MissileWeapon.java)
-sets F_MISSILE; LRMWeapon and SRMWeapon inherit it. This source check supports
+sets F_MISSILE; LRMWeapon and SRMWeapon inherit it. This supports
 the classification and isolated modifier, not full native combat parity.
 
 ## Live weapon and attacker legality
@@ -44,14 +40,14 @@ attack legality consumed by `weaponAttackBuilder.ts`,
 `packages/engine/src/engine/InteractiveSession.actions.attackValidation.ts`, and
 `packages/engine/src/engine/InteractiveSession.ai.ts`:
 
-- **Live attacker operability and targetability (A2):** `checkAttackerOperability`
+- **Live attacker operability and targetability:** `checkAttackerOperability`
   and `checkTargetOnField` delegate directly to `getUnitOperability` /
   `getUnitLifecycle` (`packages/engine/src/utils/gameplay/unitOperability.ts`). Shutdown,
   unconscious pilot, retreated, ejected (including prior-phase ejections whose
   `lockState` reset on a later turn), and destroyed attackers are rejected;
   retreated, ejected, and destroyed targets are excluded from interactive
   declarations and AI enemy lists.
-- **Per-mounted-equipment live legality (A1):** `getLiveWeaponLegality` checks
+- **Per-mounted-equipment live legality:** `getLiveWeaponLegality` checks
   static `weapon.destroyed`, live `componentDamage.weaponsDestroyed`,
   `destroyedEquipment`, canonicalized `destroyedLocations` (reusing
   `normalizeWeaponMountLocation` and `getFrontCombatLocation`), and
@@ -64,13 +60,13 @@ attack legality consumed by `weaponAttackBuilder.ts`,
   (filtering inoperable mounts so legal sibling mounts still fire).
   `InteractiveSession.ai.ts` projects live weapon legality onto the `BotPlayer`
   planning snapshot via `applyLiveWeaponLegalityToWeapons`.
-- **Duplicate weapon instance IDs (A6e):** `buildWeaponAttacks` defensively
+- **Duplicate weapon instance IDs:** `buildWeaponAttacks` defensively
   deduplicates repeated `weaponIds` in declaration order, and
   `initialAttackInvalidSession` rejects duplicate instance IDs within a
   declaration (`findDuplicateWeaponIds`) or reused across same-turn
   `AttackDeclared` events in a composed volley
   (`findAlreadyDeclaredWeaponIdsForTurn`).
-- **Per-weapon indirect-fire LOS gate (A5):** `canWeaponFireIndirectly` and
+- **Per-weapon indirect-fire LOS gate:** `canWeaponFireIndirectly` and
   `firstBlockedDirectOnlyWeaponForIndirectShot` reuse `isIndirectFireCapable`
   (`packages/engine/src/utils/gameplay/indirectFire.ts`) so direct-only weapons (and indirect-
   capable weapons explicitly forced to `'Direct'` mode) fail `NoLineOfSight`
@@ -86,16 +82,10 @@ Pinned MegaMek (`48fcb2f64a1b3f2d575707ce5653dad64927b587`) citations:
 - Per-weapon indirect LOS evaluation: `ComputeToHit.java:169,412-477`,
   `ComputeToHitIsImpossible.java:532-535`.
 
-Ammo readiness and quantity projection are separate work. Legacy fallbacks
+This owner does not check ammo readiness or quantity. Legacy fallbacks
 for unrecognized names, torpedo names, native multi-SPA precedence and complete
 catalog categories remain open. ID/name-dependent effects (including Weapon
-Specialist and weapon quirks) still use the primary weapon for the volley; this
-repair isolates category and live legality only. Parent-owned seams
-(`InteractiveSession.actions.attack.ts`, `gameSessionCore.attack.ts`,
-`SimulationRunner`, `gameState` `WeaponJammed` event replay, and P2P
-`translateDeclareAttack`) consume the same public pure `attackLegality` API
-through explicit follow-up splices. No browser, complete combat, source
-serialization or full numerical-parity claim follows from these local repairs.
+Specialist and weapon quirks) use the primary weapon for the volley.
 
 ## Declared trajectory and family inputs
 

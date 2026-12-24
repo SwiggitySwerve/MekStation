@@ -7,10 +7,16 @@ import {
   STANDING_LEVEL_NAMES,
   type IFactionStanding,
 } from '@/types/campaign/factionStanding/IFactionStanding';
+import { REGARD_DELTAS } from '@/types/campaign/factionStanding/IFactionStanding';
 
 import type { IDayEvent } from '../dayPipeline';
 
-import { processContractOutcome } from './standingService';
+import { CLAN_EMPLOYERS } from '../contracts/contractMarketConstants';
+import {
+  adjustRegard,
+  createDefaultStanding,
+  processContractOutcome,
+} from './standingService';
 
 const OUTCOMES: Partial<
   Record<MissionStatus, Parameters<typeof processContractOutcome>[3]>
@@ -26,7 +32,10 @@ const OUTCOMES: Partial<
  * e7adc2c). Our own rule: months are the contract's dates in 30-day steps, and
  * a contract without both dates counts as one month.
  */
-function durationFactor({ startDate, endDate }: IContract): number {
+function durationFactor({
+  startDate,
+  endDate,
+}: Pick<IContract, 'startDate' | 'endDate'>): number {
   const days =
     startDate && endDate
       ? (Date.parse(endDate) - Date.parse(startDate)) / 86_400_000
@@ -66,6 +75,38 @@ export function applyContractStanding(
         multiplier: (regardChangeMultiplier ?? 1) * durationFactor(contract),
         contract,
       },
+    ),
+  };
+}
+
+/**
+ * What signing a contract does to the faction it is against: its regard falls,
+ * half as far for a Clan (MekHQ FactionStandings.java:1196-1225 at e7adc2c).
+ * The browser and the server both sign through this. The entry names no
+ * contract, because an entry that does marks the contract's end as counted.
+ */
+export function standingsAfterAccept(
+  campaign: Pick<ICampaign, 'factionStandings'> & {
+    readonly options: Pick<
+      ICampaign['options'],
+      'trackFactionStanding' | 'regardChangeMultiplier'
+    >;
+  },
+  contract: Pick<IContract, 'name' | 'targetId' | 'startDate' | 'endDate'>,
+  date: Date,
+): ICampaign['factionStandings'] {
+  const { trackFactionStanding, regardChangeMultiplier } = campaign.options;
+  const { targetId } = contract;
+  if (!trackFactionStanding || !targetId) return campaign.factionStandings;
+  return {
+    ...campaign.factionStandings,
+    [targetId]: adjustRegard(
+      campaign.factionStandings?.[targetId] ?? createDefaultStanding(targetId),
+      REGARD_DELTAS.ACCEPT_ENEMY_CONTRACT *
+        (CLAN_EMPLOYERS.includes(targetId) ? 0.5 : 1),
+      `Contract accepted: ${contract.name}`,
+      date,
+      (regardChangeMultiplier ?? 1) * durationFactor(contract),
     ),
   };
 }

@@ -78,7 +78,6 @@ function report(
     totalValueEmployer: 0,
     totalValueMercenary: 0,
     hostileTerritoryPenalty: 0,
-    auctionRequired: false,
   };
 }
 

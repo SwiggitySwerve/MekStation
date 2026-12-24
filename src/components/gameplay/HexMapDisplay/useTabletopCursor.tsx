@@ -1,7 +1,6 @@
 /**
  * Keyboard equivalent of hover and click on a raised hex. Arrow keys belong
  * here only when the map has focus. WASD remains available for camera pan.
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import React, { useState } from 'react';
 

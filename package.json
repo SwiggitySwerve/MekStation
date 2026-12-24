@@ -40,6 +40,7 @@
     "test:play": "node scripts/jest/run-jest-lane.mjs play",
     "test:server": "node scripts/jest/run-jest-lane.mjs server",
     "test:web": "node scripts/jest/run-jest-lane.mjs web",
+    "test:sections": "node scripts/jest/test-sections.mjs",
     "test:stable": "node scripts/jest/run-jest-lane.mjs stable",
     "test:perf-sensitive": "node scripts/jest/run-jest-lane.mjs perf-sensitive",
     "test:corpus": "node scripts/jest/run-jest-lane.mjs corpus",

@@ -22,6 +22,7 @@
  */
 
 import type { ICoopBattleConsequences } from '@/types/campaign/CoopBattleConsequences';
+import type { CoopParticipationChoice } from '@/types/campaign/CoopCampaign';
 import type { CampaignHouseRules } from '@/types/gameplay/HouseRules';
 
 import {
@@ -158,6 +159,8 @@ export type CampaignEventType =
   | 'SalvageAllocated'
   | 'ParticipantRemoved'
   | 'CampaignMissionLaunched'
+  | 'MissionForceChosen'
+  | 'BattleResultRecorded'
   | 'CampaignSnapshotPublished';
 
 /**
@@ -174,6 +177,8 @@ export const CAMPAIGN_EVENT_TYPES = [
   'SalvageAllocated',
   'ParticipantRemoved',
   'CampaignMissionLaunched',
+  'MissionForceChosen',
+  'BattleResultRecorded',
   'CampaignSnapshotPublished',
 ] as const satisfies readonly CampaignEventType[];
 
@@ -275,6 +280,39 @@ export interface ICampaignMissionLaunchedPayload {
 }
 
 /**
+ * `BattleResultRecorded` — a battle now counts on the campaign record. The
+ * totals are what the record holds afterwards, so reading the event twice
+ * changes nothing.
+ */
+export interface IBattleResultRecordedPayload {
+  /** The battle's match id; a record counts each id once. */
+  readonly battleId: string;
+  /** C-bills the battle's contract paid out with it; 0 when none closed. */
+  readonly contractPay: number;
+  /** The pilots who earned experience with it. */
+  readonly pilots: readonly {
+    readonly pilotId: string;
+    /** Unspent experience after the battle. */
+    readonly xp: number;
+    /** Everything earned in this campaign, spent or not. */
+    readonly campaignXpEarned: number;
+  }[];
+}
+
+/**
+ * `MissionForceChosen` — which force a player brings to a mission, and
+ * whether they deploy. The event's author is who decided: the player, or the
+ * game master for them.
+ */
+export interface IMissionForceChosenPayload {
+  readonly missionId: string;
+  readonly playerId: string;
+  readonly choice: CoopParticipationChoice;
+  /** Absent for a player in Command HQ who brings no force. */
+  readonly forceId?: string;
+}
+
+/**
  * `CampaignSnapshotPublished` — a full-state baseline for a joining or
  * resyncing guest. The only event whose payload is a whole-campaign
  * state object. Per design D3.
@@ -310,6 +348,8 @@ export interface ICampaignEventPayloadMap {
   readonly SalvageAllocated: ISalvageAllocatedPayload;
   readonly ParticipantRemoved: IParticipantRemovedPayload;
   readonly CampaignMissionLaunched: ICampaignMissionLaunchedPayload;
+  readonly MissionForceChosen: IMissionForceChosenPayload;
+  readonly BattleResultRecorded: IBattleResultRecordedPayload;
   readonly CampaignSnapshotPublished: ICampaignSnapshotPublishedPayload;
 }
 

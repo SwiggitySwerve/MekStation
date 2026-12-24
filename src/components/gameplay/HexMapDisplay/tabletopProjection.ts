@@ -2,8 +2,6 @@
  * Projection of a regular, convex axial board and its raised faces. All
  * measurements are in SVG world units before pan and zoom. Only the visible
  * ground elevation enters this calculation. A rooftop is scenery.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import type {
   IHexCoordinate,

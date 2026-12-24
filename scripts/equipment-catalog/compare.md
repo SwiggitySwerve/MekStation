@@ -1,7 +1,7 @@
 # Existing equipment comparison rules
 
 Run `node scripts/equipment-catalog/compare.mjs <registry.json> <facts.json> <megamek-checkout> <output-dir>`. Tests: `node --test scripts/equipment-catalog/compare.test.mjs`.
-Use L-EQ3's registry and CAT-Q2's `EquipmentFacts.java` enriched by `SweepFacts.java`, all from verified MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`.
+Use the Java registry and `EquipmentFacts.java` enriched by `SweepFacts.java`, all from verified MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`.
 Compile both Java files against the pinned runtime; run `SweepFacts <facts.json> <mm-data/mekfiles>`.
 The existing BV alias owner maps items; ambiguous or unmatched items are never compared. Native getters own approximate dates. Variable quantities and getter errors stay separate; missing catalog fields appear as null. Compatibility uses represented IDs and `java:` names for unrepresented weapons.
 The tool only writes deterministic reports, with field groups and committed-unit counts per family (units, not mounts). Callers verify input provenance. Corrections require direct source review; schema omissions are not correction candidates.
@@ -38,22 +38,26 @@ from the remaining capital inventory. Only those additional slugs are derived;
 unrelated one-shot aliases remain outside this change. Existing native aliases
 and previously generated gap inputs retain their separate contracts.
 
+## Name resolution guard
+
+`resolution-before.json` records which item every equipment name finds through
+each lookup API, so that a name in a saved design keeps finding the same item.
+`node --test scripts/equipment-catalog/resolution.test.mjs` fails on any change
+to a recorded answer. After an intended change, run
+`node scripts/equipment-catalog/resolution.test.mjs --record` from the
+repository root and check that every pair it prints is intended.
+The identity rules and their Java citations are at the top of the test.
+
 ## Plain catalog weapon applicability
 
-`allowed-unit-types.mjs <pinned-java-facts.json>` adds only the reviewed
-`allowedUnitTypes` arrays in `allowed-unit-types-source.json` and refreshes the
-matching frozen baseline rows. Run `EquipmentFacts.java` against the verified
-pinned runtime first; the updater verifies the extraction's SHA-256. The
-manifest records native identities and inherited flag source lines, and every
-retained identity must agree on the complete array. This field is emitted for
-Java WeaponType records, including TAG and C3 masters filed as electronics.
-
-The updater rejects stale baseline rows, conflicting existing arrays, unknown
-identities and empty arrays before writing anything. Empty arrays remain held
-until the loader preserves their meaning. Other values, identities and alias
-ownership do not change; two runs must be identical. Format the touched JSON
-with oxfmt after updating. Tests: `node --test
-scripts/equipment-catalog/allowed-unit-types.test.mjs`.
+`allowed-unit-types-source.json` lists the catalog weapons and electronics that
+carry `allowedUnitTypes`: `arrays` holds each distinct list with the Java base
+classes that set the flags (paths under `megamek/src/megamek/common/` at the
+pinned revision), and `entries` maps catalog file and id to a position in
+`arrays`. The field is emitted for Java WeaponType records, including TAG and
+C3 masters filed as electronics. Empty arrays remain held until the loader
+preserves their meaning. Tests:
+`node --test scripts/equipment-catalog/allowed-unit-types.test.mjs`.
 
 ## Raw sided technology facts (G1; scratch plans only)
 

@@ -1,4 +1,3 @@
-/** @spec openspec/specs/tactical-map-interface/spec.md */
 import type { IHexCoordinate, IHexTerrain } from '@/types/gameplay';
 
 import { HEX_SIZE } from '@/constants/hexMap';

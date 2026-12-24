@@ -14,17 +14,17 @@ See MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`,
 lowercase kebab-case internal name plus `-registry`. It rejects ID collisions and
 preserves every existing catalog item. Java lookup results
 decide shared alias ownership. Both registry lookup and BV use the catalog's
-existing name-mappings owner. The five approved Q1 reroutes are declared in
+existing name-mappings owner. The five reroutes are declared in
 `public/data/equipment/registry-routing.json`; other aliases retain their values.
 That file also preserves canonical IDs required by existing consumers. Identity
 resolution does not establish legality.
 `EquipmentFacts.java` discovers prototype weapons through
 `WeaponType.F_PROTOTYPE`. Gap-selected prototype entries use their own Java BV
-and tech; prototype-only expansion is deferred to a separate reviewed batch.
+and tech; prototype-only expansion is not done.
 The generator records variable Java sentinels in `special`; numeric zero is
 the catalog's existing variable-value convention, not a calculated mass/BV.
 `kgPerShot` and infantry kit `damageDivisor` are intrinsic Java facts; the
-ProtoMech and infantry BV stopgap consumers remain until a separate migration.
+ProtoMech and infantry BV consumers still use their own stopgap values.
 Ammo compatibility keeps the extractor's platform/technology priority because
 some existing BV readers use the first compatible weapon as their pool key.
 Represented weapon links use the normalizer owner as well as explicit aliases;
@@ -81,19 +81,18 @@ The row component imports this owner's complete six-category weapon predicate.
 The official-corpus regression suite in
 `__tests__/EquipmentLookupService.categories.test.ts` enforces category
 conversion, unknown retention, configuration exclusions and shared-ID browser
-preservation. Corpus-wide list and normalization comparisons are lane evidence,
-not a permanent CI gate.
+preservation.
 
 Generated Java records have one identity policy in `equipmentBVCatalogData.ts`.
 Consumers preserve their prior catalog result, except for the five declared
 Java replacements, and may resolve imported records through their exact ids
 and Java-owned aliases. Imported records never populate synthesized names or
 fuzzy/prefix fallback candidates. This prevents new battle-armor and prototype
-records from displacing existing Mech/Clan lookups (the original regression was
+records from displacing existing Mech/Clan lookups (for example
 `clan-medium-laser` selecting `isbamediumlaser-registry`). The policy covers the
 BV normalizer, registry and suggestions, hydration, Compendium, MegaMekLab
 conversion, and record sheets. `equipmentCatalogResolution.test.ts` runs the
-merged-main resolution snapshot and exact-id/fallback assertions in ordinary Jest CI.
+resolution snapshot and exact-id/fallback assertions in ordinary Jest CI.
 UnitLoader registry recovery also preserves the ammunition/non-ammunition
 boundary. Synthetic registry responses in that snapshot guard both category
 directions and reject generated entries from recovery candidates.
@@ -103,8 +102,8 @@ Native Java lookup corrections are owned by
 `nativeIdentityId`. Exact catalog IDs remain stable. Proven native names
 precede fuzzy aliases and unit-tech preferences across loading, conversion, BV,
 hydration and printing. Missing Java identities require catalog generation;
-never substitute a related technology or unit-family variant. FU-79's pinned
-identity review supplies the corrections and defers unrepresented identities.
+never substitute a related technology or unit-family variant. Identities the
+catalog cannot represent are not mapped.
 
 Explicitly registered custom name mappings retain precedence over the native
 source defaults. Native corrections precede inferred tech and fuzzy fallbacks.

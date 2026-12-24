@@ -22,8 +22,6 @@
  * Compact view: `movementLookup` (the projection frame the cells draw from)
  * gives the reachable cost chips near labelled units, and names keep off
  * them when a slot allows.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import React, { useMemo, useState } from 'react';
 

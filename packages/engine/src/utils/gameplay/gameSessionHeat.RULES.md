@@ -12,9 +12,6 @@ through these owners:
 - `createShutdownPSR` plus `REACTOR_SHUTDOWN_PSR_MODIFIER`
   (`pilotingSkillRolls/`): the reactor-shutdown PSR.
 
-The consolidation was checked on its own before any correction: the Phase 2
-reds and every other suite were unchanged.
-
 Pinned MegaMek: `48fcb2f64a1b3f2d575707ce5653dad64927b587`.
 
 - `Mek.java:2242-2254`: 5 heat per engine critical only while
@@ -76,7 +73,7 @@ weapon slot with turn-scoped resolution outcomes via `analyzeTurnAttackLifecycle
 - Legacy compatibility: unresolved `AttackDeclared` slots (sessions that jump
   from `declareAttack` to `resolveHeatPhase` without calling `resolveAllAttacks`)
   retain firing heat unless paired with a resolution-stage rejection.
-- Compact `AttackDeclared` fallback (A9e): when `payload.weaponAttacks` is
+- Compact `AttackDeclared` fallback: when `payload.weaponAttacks` is
   omitted or empty (for example v1 compact `SimulationRunner` logs),
   `firingHeatForUnit` reads `slot.resolvedHeat` paired from same-turn
   `AttackResolved.payload.heat` by `analyzeTurnAttackLifecycle`.
@@ -94,7 +91,7 @@ weapon slot with turn-scoped resolution outcomes via `analyzeTurnAttackLifecycle
     launcher that did not lock on. `missSpendsAmmoAndHeat`
     (`clusterWeapons/streak.ts`) owns that rule for live and simulated fire.
 
-## Turn weapon usage (Option C pure event-log owner)
+## Turn weapon usage (pure event-log owner)
 
 `attackResolutionLifecycle.ts` exports `deriveTurnWeaponUsage`,
 `deriveTurnWeaponUsageForAllUnits`, and `resolveEventsForState` so spotter
@@ -114,9 +111,6 @@ owner without mutating `IGameState` or breaking v1/v2 replay digests:
   `StreakHandler.java:181-185`, `MissileWeaponHandler.java:592-608`).
 - State-only synthetic fixtures without events retain non-AMS entries in
   `unitState.weaponsFiredThisTurn`.
-
-The UI ammo chip (`AttackIntentComposer.model.ts`) keeps its unreachable
-`Infinity` arm; that file has another owner.
 
 ## Heat from outside
 

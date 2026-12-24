@@ -47,6 +47,7 @@ import { VolleyReview } from '@/components/gameplay/turnSequence/TurnReadout';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
 import { projectActiveUnitId } from '@/hooks/gameplay/phaseQueueProjection';
 import { useHexMapStateFromEvents } from '@/hooks/replay/useHexMapStateFromEvents';
+import { IntentNoticeKind } from '@/hooks/useMultiplayerSession';
 import {
   buildNetworkedTacticalAuthorityProjection,
   extractPlayerSafeCommandResults,
@@ -97,6 +98,7 @@ import {
   MatchClosedPanel,
   MatchLoadingState,
   MatchPauseOverlay,
+  ComputerTakeover,
   SpectatorIndicator,
 } from './NetworkedGameSurface.overlays';
 import {
@@ -156,6 +158,8 @@ export interface INetworkedGameSurfaceProps {
   /** Forward a player action to the server (D3). */
   readonly onSendGameIntent: (intent: IGameIntent) => boolean;
   readonly hostPlayerId?: string | null;
+  /** Hand an awaited player's seat to the computer; only the host sees it. */
+  readonly onMarkSeatAi?: (slotId: string) => void;
   /**
    * The GM correction controls (umbrella 19.3, roadmap U5b). They render
    * ONLY when a caller supplies both - the no-op defaults are gone, which
@@ -251,6 +255,7 @@ export function NetworkedGameSurface({
   onClearIntentError,
   onSendGameIntent,
   hostPlayerId,
+  onMarkSeatAi,
   onPreviewHostGmCorrection,
   onApproveHostGmCorrection,
   canApproveHostGmCorrection = false,
@@ -487,6 +492,23 @@ export function NetworkedGameSurface({
   const paused = interactionPaused;
   const pauseNotice = paused ? pausedInfo : null;
   const isPlayerTurn = ownership.canAct;
+  const pauseOverlay = pauseNotice && (
+    <MatchPauseOverlay info={pauseNotice}>
+      {intentError?.kind === IntentNoticeKind.HostChanged && (
+        <p role="status" className="mt-2 text-sm font-medium text-amber-200">
+          {intentError.reason}
+        </p>
+      )}
+      {onMarkSeatAi && hostPlayerId === playerId && (
+        <ComputerTakeover
+          seats={seats}
+          pendingSlots={pauseNotice.pendingSlots}
+          onMarkSeatAi={onMarkSeatAi}
+        />
+      )}
+      {roomHeader}
+    </MatchPauseOverlay>
+  );
 
   // ---------------------------------------------------------------------------
   // Playable surface
@@ -683,9 +705,7 @@ export function NetworkedGameSurface({
             }
           />
         </div>
-        {pauseNotice && (
-          <MatchPauseOverlay info={pauseNotice}>{roomHeader}</MatchPauseOverlay>
-        )}
+        {pauseOverlay}
       </section>
     );
   }
@@ -760,9 +780,7 @@ export function NetworkedGameSurface({
           onTokenClick={spectator ? undefined : handleTokenClick}
         />
       </div>
-      {pauseNotice && (
-        <MatchPauseOverlay info={pauseNotice}>{roomHeader}</MatchPauseOverlay>
-      )}
+      {pauseOverlay}
     </div>
   );
   if (fitViewport)

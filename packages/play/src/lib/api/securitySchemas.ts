@@ -5,8 +5,10 @@ import {
   battleRadiusSchema,
   battleTurnLimitSchema,
 } from '@/types/gameplay/BattleLimits';
+import { RangeBracket } from '@/types/gameplay/HexGridInterfaces';
 import { TeamLayoutSchema } from '@/types/multiplayer/Lobby';
 import { MultiplayerEntityIdSchema } from '@/types/multiplayer/MultiplayerEntityId';
+import { SPA_UNIT_TYPES } from '@/types/pilot/SPADesignation';
 
 const PASSWORD_MAX_LENGTH = 512;
 const DISPLAY_NAME_MAX_LENGTH = 64;
@@ -86,7 +88,8 @@ const HexCoordinateSchema = z
   })
   .strict();
 
-const MatchUnitBootstrapEntrySchema = z
+/** A co-op unit: its pilot's abilities come from the server's records only. */
+const CoopUnitBootstrapEntrySchema = z
   .object({
     unitId: MultiplayerEntityIdSchema,
     unitRef: MultiplayerEntityIdSchema,
@@ -98,6 +101,20 @@ const MatchUnitBootstrapEntrySchema = z
     startHex: HexCoordinateSchema.optional(),
   })
   .strict();
+
+const PilotChoiceSchema = z.string().trim().min(1).max(64).optional();
+
+/** A hosted unit may also name its pilot's abilities and their choices. */
+const MatchUnitBootstrapEntrySchema = CoopUnitBootstrapEntrySchema.extend({
+  abilities: z.array(z.string().trim().min(1).max(64)).max(32).optional(),
+  designatedWeaponType: PilotChoiceSchema,
+  designatedWeaponCategory: PilotChoiceSchema,
+  designatedTargetId: MultiplayerEntityIdSchema.optional(),
+  designatedRangeBracket: z.enum(RangeBracket).optional(),
+  designatedEnvironment: PilotChoiceSchema,
+  designatedClusterWeaponType: PilotChoiceSchema,
+  designatedUnitType: z.enum(SPA_UNIT_TYPES).optional(),
+});
 
 const MatchConfigSchema = z
   .object({
@@ -205,7 +222,7 @@ export const CreateMultiplayerMatchBodySchema =
 
 export const CreateCoopMissionMatchBodySchema =
   CreateMultiplayerMatchObjectSchema.extend({
-    unitBootstrap: z.array(MatchUnitBootstrapEntrySchema).min(1).max(24),
+    unitBootstrap: z.array(CoopUnitBootstrapEntrySchema).min(1).max(24),
     coopCampaign: z
       .object({
         campaignId: MultiplayerEntityIdSchema,

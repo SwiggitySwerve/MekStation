@@ -1,0 +1,88 @@
+// Test sections: config/jest/test-sections.js and the commands that use them.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { test } from 'node:test';
+
+import { buildLaneInvocations } from '../jest/run-jest-lane.mjs';
+import { commandsFor, testFiles } from '../jest/test-sections.mjs';
+
+const require = createRequire(import.meta.url);
+const { TEST_PACKAGES } = require('../../config/jest/test-packages.js');
+const {
+  otherSectionsPatterns,
+  sectionNames,
+  sectionOf,
+} = require('../../config/jest/test-sections.js');
+
+test('every section but `other` holds tests', () => {
+  const used = new Set(
+    testFiles().map((file) => Object.values(sectionOf(file)).join(' ')),
+  );
+  const empty = TEST_PACKAGES.flatMap((name) =>
+    sectionNames(name)
+      .filter((section) => section !== 'other')
+      .map((section) => `${name} ${section}`),
+  ).filter((key) => !used.has(key));
+  assert.deepEqual(empty, []);
+});
+
+test('Jest runs exactly the files of the sections it is given', () => {
+  // `melee` comes after `movement` and `other` after all: both must lose the
+  // files an earlier section takes.
+  const chosen = ['melee', 'other'];
+  const { env, invocations } = buildLaneInvocations('engine', [
+    ...chosen,
+    '--listTests',
+    '--json',
+  ]);
+  const stdout = execFileSync(
+    process.execPath,
+    ['node_modules/jest/bin/jest.js', ...invocations[0].args.slice(1)],
+    { env: { ...process.env, ...env }, encoding: 'utf8', maxBuffer: 1 << 26 },
+  );
+  const listed = JSON.parse(
+    stdout.split('\n').find((line) => line.startsWith('[')),
+  ).map((file) => path.relative(process.cwd(), file).split(path.sep).join('/'));
+  const expected = testFiles().filter((file) => {
+    const { testPackage, section } = sectionOf(file);
+    return testPackage === 'engine' && chosen.includes(section);
+  });
+  assert.deepEqual(listed.sort(), expected.sort());
+});
+
+test('section names come first; everything after them goes to Jest', () => {
+  const plan = buildLaneInvocations('engine', [
+    'melee',
+    'damage',
+    'kick',
+    '-b',
+  ]);
+  assert.deepEqual(plan.env, {
+    TEST_PACKAGE: 'engine',
+    TEST_SECTIONS: 'melee,damage',
+  });
+  assert.deepEqual(plan.invocations, [
+    { args: ['jest', '--watchAll=false', 'kick', '-b'] },
+  ]);
+});
+
+test('an unknown section is refused with the names that exist', () => {
+  assert.throws(
+    () => otherSectionsPatterns('play', 'melee'),
+    /"melee" is not a section of play; expected campaign-days, /,
+  );
+});
+
+test('changed files become one command per package', () => {
+  assert.deepEqual(
+    commandsFor([
+      'docs/ci/tests.md',
+      'packages/engine/src/utils/gameplay/physicalAttacks/damage.ts',
+      'packages/engine/src/simulation/SimulationRunner.ts',
+      'src/pages/api/units/index.ts',
+    ]),
+    ['npm run test:engine -- melee simulator', 'npm run test:server -- api'],
+  );
+});

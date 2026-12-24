@@ -1,7 +1,7 @@
 /**
  * Campaign baseline schema pack (replay-safety PR 3).
  *
- * Strict concrete v1 payload schemas for all eight `CampaignEventType`
+ * Strict concrete v1 payload schemas for every `CampaignEventType`
  * variants, registered at baseline v1 with no transitions. The nested
  * roster-unit / pilot / contract shapes are shared schemas because their
  * shapes are identical across payloads. The `satisfies` clause makes the
@@ -106,6 +106,29 @@ const CAMPAIGN_BASELINE_PAYLOAD_SCHEMAS = {
       deployingPlayerIds: z.array(z.string()),
     })
     .strict(),
+  BattleResultRecorded: z
+    .object({
+      battleId: z.string(),
+      contractPay: z.number().finite(),
+      pilots: z.array(
+        z
+          .object({
+            pilotId: z.string(),
+            xp: z.number().finite(),
+            campaignXpEarned: z.number().finite(),
+          })
+          .strict(),
+      ),
+    })
+    .strict(),
+  MissionForceChosen: z
+    .object({
+      missionId: z.string(),
+      playerId: z.string(),
+      choice: z.enum(['deploy', 'command-hq']),
+      forceId: z.string().optional(),
+    })
+    .strict(),
   CampaignSnapshotPublished: z
     .object({
       state: campaignAuthoritativeState,
@@ -124,7 +147,7 @@ export const soloSnapshotPayloadSchema =
     revision: z.int().nonnegative(),
   });
 
-/** The eight canonical campaign discriminants this pack registers. */
+/** The canonical campaign discriminants this pack registers. */
 export const CAMPAIGN_BASELINE_EVENT_TYPES: readonly CampaignEventType[] =
   Object.freeze(
     Object.keys(CAMPAIGN_BASELINE_PAYLOAD_SCHEMAS) as CampaignEventType[],

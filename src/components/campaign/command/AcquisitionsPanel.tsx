@@ -29,6 +29,8 @@ interface AcquisitionsPanelProps {
   readonly currentDate: Date;
   /** C-bills an order costs, by part id or name. */
   readonly priceOf: (part: string, quantity: number) => number;
+  /** The share an employer pays of parts repairs lack; prices include it. */
+  readonly employerShare?: number;
   /** C-bills the campaign can spend. */
   readonly funds: number;
   /** What a pending order must roll to be found, where orders are rolled for. */
@@ -183,6 +185,7 @@ export function AcquisitionsPanel({
   onAdvanceDay,
   onRemoveRequest,
   partsInventory,
+  employerShare = 0,
   priceOf,
   repairNeeds = [],
   rollNeeded,
@@ -336,6 +339,12 @@ export function AcquisitionsPanel({
           <h2 className="text-text-theme-primary text-lg font-semibold">
             Parts Needed for Repairs
           </h2>
+          {employerShare > 0 && (
+            <p className="text-text-theme-secondary text-sm">
+              Your employer pays {Math.round(employerShare * 100)}% of these
+              parts. The prices show your part.
+            </p>
+          )}
           {repairNeeds.map((need) => {
             const price = priceOf(need.partId, need.quantity);
             return (

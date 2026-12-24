@@ -11,6 +11,7 @@ import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionType
 import { getAllUnits } from '@/types/campaign/Campaign';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 
+import { companyPartPrice } from '../contracts/employerSupport';
 import {
   DayPhase,
   isMonday,
@@ -20,7 +21,6 @@ import {
 import { partIdFor } from '../partIdentity';
 import { orderPriceRefusal, payForOrder } from '../repair/orderPayment';
 import { partsNeeded, type IPartNeed } from '../repair/partsNeeded';
-import { orderedPartPrice } from '../repair/supplyPrice';
 import {
   addRequest,
   createAcquisitionRequest,
@@ -75,8 +75,8 @@ export const restockProcessor: IDayProcessor = {
       // The same day run again finds its own order and does not pay twice.
       const id = `req-restock-${date.toISOString().slice(0, 10)}-${need.partId}`;
       if (shoppingList.items.some((order) => order.id === id)) continue;
-      const price = orderedPartPrice(
-        campaign.options,
+      const price = companyPartPrice(
+        { ...campaign, shoppingList },
         need.partId,
         need.quantity,
       );

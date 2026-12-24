@@ -1,5 +1,7 @@
 # Mech BV diagnostic projection
 
+Pinned MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587` for every citation here.
+
 `bvTrace.ts` names existing Mech owner results for comparison with native stages.
 It does not set calculator inputs or alter totals. A missing diagnostic fact
 stays absent; a source reference or matched total cannot supply a missing value.
@@ -21,12 +23,12 @@ When the list is absent, the adapter uses the original arithmetic cap map.
 The original `ammoPools`, available terms, actual ammo BV, heat tracking,
 modifiers, aggregates and totals remain unchanged.
 
-Pinned MegaMek 48fcb2f64 `BVCalculator.java:1189-1242` supplies this trace contract:
+`BVCalculator.java:1189-1242` supplies this trace contract:
 raw weapon type BV is grouped by native ammo type/rack, with one-shot weapons
-excluded at line 1230. `ISSRT6.java:60-68` supplies rack 6 and BV 59. Thus the pinned
-Javelin's two SRT 6 mounts project `ammo.cap.SRM_TORPEDO:6 = 118`, while its
-existing arithmetic pool retains `SRM:6 = 118`. Equal numbers under a different
-key do not establish native term coverage.
+excluded at line 1230; `ISSRT6.java:60-68` supplies rack 6 and BV 59. A torpedo
+mount therefore projects an `ammo.cap.SRM_TORPEDO:6` term while its arithmetic
+pool stays `SRM:6`. Equal numbers under a different key do not establish native
+term coverage.
 
 ## Source-backed NARC/iNARC available values
 
@@ -46,7 +48,7 @@ the returned actual values with existing availability through public
 `addBVToAmmoCapGroup`. It does not replace a nonzero available value with zero,
 invent a zero for an absent bin, or change arithmetic pools and computed BV.
 
-Pinned MegaMek 48fcb2f64 `AmmoType.java:10711-10729` defines ordinary NARC
+`AmmoType.java:10711-10729` defines ordinary NARC
 pods with rack 1, six shots and BV 0. `BVCalculator.java:1147-1154,1189-1212`
 preserves a zero-valued available group for usable physical bins.
 `AmmoType.java:10803-10818,10862-10876` defines the represented standard and
@@ -62,27 +64,18 @@ complete detailed parity remain separate work.
 The Mech input owner optionally transports `ammoDiagnosticPools`, composed by
 `projectMechAmmoBVPools` from the existing pools and actual supplemental source
 facts. The trace formats this result without resolving equipment or calculating
-caps. Legacy breakdowns retain their original projection policy. Existing
-projection lists and all arithmetic fields remain unchanged.
+caps. Legacy breakdowns keep their original projection policy. The identity,
+cap and availability rules are in `../battleValueAmmo.RULES.md` (Mech diagnostic
+pools).
 
-The supplemental identity owner covers raw AMS/APDS caps, improved AC/5 and
-Gauss, fluid guns, coolant pods and the converter's primitive AC launcher id.
-Raw caps preserve mounted multiplicity, one-shot exclusion and listed values
-before modifiers. Available values come from existing admitted ammo entries or
-actual zero-valued usable physical bins. Repeated facts accumulate through the
-public addition owner; existing pool keys are never overwritten. AMS/APDS raw
-caps are diagnostics only and do not change defensive ammunition arithmetic.
-
-Pinned MegaMek 48fcb2f64 `BVCalculator.java:1189-1242` defines the raw pools.
 `ISAMS.java:64-76` and `ISAPDS.java:61-72` supply raw cap values 32 and 64;
 `CLImprovedGaussRifle.java:74-82`, `CLImprovedAC5.java:64-78`,
 `ISFluidGun.java:58-63` and `ISAC10Primitive.java:77-87` define the other
 represented launcher identities and listed values. Effective quantities,
 defensive arithmetic parity and other families remain separate obligations.
 
-Physical diagnostic bins reuse `normalizeMechBVSourceName`, extracted unchanged
-from the calculator's defensive-equipment and armored-PPC lookups. The shared
-policy removes armored/rear annotations for identity lookup; the original
-source token and all legacy scanning remain unchanged. This admits Turkina U's
-`Coolant Pod (OMNIPOD) (ARMORED)` through the existing real-bin resolver and
-retains its actual zero-valued availability without changing armored BV.
+Physical diagnostic bins reuse `normalizeMechBVSourceName`, shared with
+the calculator's defensive-equipment and armored-PPC lookups. The policy removes armored/rear annotations for identity lookup; the original
+source token and all legacy scanning remain unchanged. An armored bin such as
+`Coolant Pod (OMNIPOD) (ARMORED)` resolves through the real-bin resolver and
+keeps its actual zero-valued availability without changing armored BV.

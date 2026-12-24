@@ -2,11 +2,20 @@ import type Database from 'better-sqlite3';
 
 import type { ICampaignParticipationRecord } from '@/lib/campaign/coop/campaignForceRecords';
 import type { CampaignLaunchView } from '@/lib/campaign/sync/campaignPublicAppliedView';
-import type { ICampaignAuthoritativeState } from '@/types/campaign/CampaignSync';
+import type {
+  ICampaignAuthoritativeState,
+  ICampaignEvent,
+} from '@/types/campaign/CampaignSync';
 import type { GmArbitrationMode } from '@/types/campaign/CoopCampaign';
 
 import { sourceRowMarketIntentContext } from '@/lib/campaign/authority/campaignSourceMarketContext';
 import { registerActiveCoopHost } from '@/lib/campaign/coop/coopHostRegistry';
+import {
+  foldMissionForces,
+  missionForcesOf,
+  missionParticipation,
+  type MissionForces,
+} from '@/lib/campaign/coop/missionForces';
 import { readCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import {
   readCampaignSessionState,
@@ -57,15 +66,6 @@ export interface ICampaignHostRegistrationSnapshot {
   readonly arbitrationMode?: GmArbitrationMode;
 }
 
-export type CampaignParticipationListener = (
-  records: readonly ICampaignParticipationRecord[],
-) => void;
-
-interface IParticipationBucket {
-  readonly records: Map<string, ICampaignParticipationRecord>;
-  readonly listeners: Set<CampaignParticipationListener>;
-}
-
 /**
  * The P2CE receipt port: ICampaignApplicationReceiptPort, restated here
  * because campaignApplicationConnection imports this module; the binder
@@ -99,11 +99,10 @@ export interface ICampaignHostRegistryEntry {
    * progression gate. Its handle is never swapped for another graph's.
    */
   readonly launch: CampaignLaunchView | null;
-  readonly publishParticipation: (record: ICampaignParticipationRecord) => void;
-  readonly subscribeParticipation: (
-    missionId: string,
-    listener: CampaignParticipationListener,
-  ) => () => void;
+  /**
+   * Who brings which force to the mission, read from the campaign's record;
+   * see `missionForces`.
+   */
   readonly getParticipationRecords: (
     missionId: string,
   ) => readonly ICampaignParticipationRecord[];
@@ -134,12 +133,9 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
   readonly eventStoreDurability: CampaignEventStoreDurability;
   readonly launch: CampaignLaunchView | null;
 
+  private missionForces: MissionForces;
   private currentRevision: number;
   private currentActiveBranch: string | null;
-  private readonly participationByMission = new Map<
-    string,
-    IParticipationBucket
-  >();
   private readonly reconciledBattleIds = new Set<string>();
   private readonly endedListeners = new Set<() => void>();
   private connections = 0;
@@ -156,6 +152,7 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
     readonly arbiter: CampaignGmArbiter;
     readonly eventStoreDurability: CampaignEventStoreDurability;
     readonly launch: CampaignLaunchView | null;
+    readonly events: readonly ICampaignEvent[];
     readonly unregisterActiveHost: () => void;
     readonly onIdle: () => void;
   }) {
@@ -172,6 +169,10 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
     this.onIdle = input.onIdle;
     this.campaignId = input.host.campaignId;
     this.hostPlayerId = input.host.getHostPlayerId();
+    this.missionForces = missionForcesOf(input.events);
+    this.host.subscribe((event) => {
+      this.missionForces = foldMissionForces(this.missionForces, event);
+    });
   }
 
   get revision(): number {
@@ -184,37 +185,21 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
 
   private readonly unregisterActiveHost: () => void;
 
-  publishParticipation = (record: ICampaignParticipationRecord): void => {
-    const bucket = this.getParticipationBucket(record.missionId);
-    bucket.records.set(record.playerId, record);
-    this.notifyParticipation(bucket);
-  };
-
-  subscribeParticipation = (
-    missionId: string,
-    listener: CampaignParticipationListener,
-  ): (() => void) => {
-    const bucket = this.getParticipationBucket(missionId);
-    bucket.listeners.add(listener);
-    listener(Array.from(bucket.records.values()));
-    return () => {
-      bucket.listeners.delete(listener);
-    };
-  };
-
   getParticipationRecords = (
     missionId: string,
   ): readonly ICampaignParticipationRecord[] => {
-    const bucket = this.participationByMission.get(missionId);
-    if (!bucket) return [];
     // Filtered against CURRENT roster state, not against what was true
     // when the choice was made. A player who picked a lance and then
     // lost a mech to it is no longer ready, and saying so here rather
     // than storing a flag means no invalidation path can forget to.
-    const rosterUnits = this.host.getState().rosterUnits ?? {};
-    return Array.from(bucket.records.values()).filter((record) =>
-      participationIsFresh(record, rosterUnits),
-    );
+    const { rosterUnits, forceUnits } = this.host.getState();
+    return missionParticipation({
+      picks: this.missionForces,
+      missionId,
+      matchId: this.matchId,
+      gameMasterId: this.hostPlayerId,
+      forceUnits: forceUnits ?? {},
+    }).filter((record) => participationIsFresh(record, rosterUnits ?? {}));
   };
 
   advanceRevision = (next: number): void => {
@@ -307,23 +292,8 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
     this.unregisterActiveHost();
     this.arbiter.close();
     this.host.close();
-    this.participationByMission.clear();
     this.reconciledBattleIds.clear();
   };
-
-  private getParticipationBucket(missionId: string): IParticipationBucket {
-    let bucket = this.participationByMission.get(missionId);
-    if (!bucket) {
-      bucket = { records: new Map(), listeners: new Set() };
-      this.participationByMission.set(missionId, bucket);
-    }
-    return bucket;
-  }
-
-  private notifyParticipation(bucket: IParticipationBucket): void {
-    const records = Array.from(bucket.records.values());
-    bucket.listeners.forEach((listener) => listener(records));
-  }
 }
 
 export class CampaignHostRegistry {
@@ -455,6 +425,7 @@ export class CampaignHostRegistry {
       arbiter,
       eventStoreDurability: eventStore.durability,
       launch,
+      events: await host.getEventLog().getCampaignEvents(0),
       unregisterActiveHost,
       onIdle: () => {
         void this.releaseIdle(entry);
@@ -530,7 +501,7 @@ export class CampaignHostRegistry {
     // unreachable the moment its invite expired - the members inside it
     // could not cold-recover after a restart. `null` rehydrates with
     // the invite already expired rather than minting a new one.
-    return this.register(
+    const entry = await this.register(
       matchId,
       {
         campaignId: meta.coopCampaign.campaignId,
@@ -543,6 +514,11 @@ export class CampaignHostRegistry {
       // gone - a restart, or an eviction - and nobody is connected to it.
       { rebuilt: true },
     );
+    // A server that stopped right after a battle ended has not put it on the
+    // campaign yet. Loaded on demand: settlement asks this registry back.
+    const { settleSessionMissions } = await import('./coopBattleSettlement');
+    await settleSessionMissions(this.matches(), matchId);
+    return entry;
   };
 
   /**

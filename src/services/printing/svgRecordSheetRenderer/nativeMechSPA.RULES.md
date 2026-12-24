@@ -32,9 +32,9 @@ Pinned MegaMekLab `62bf19360382049e2e6a1e8f24e859e27bdc5878`:
 - The same PrintMek selector chooses `mek_lam_default.svg` for LAM. Its native
   `spas0` has y76 on Letter/A4, while biped/quad use y52; the fitter reads the
   actual rectangle and parent transform rather than sharing coordinates. LAM
-  support here remains single-pilot only. Tripod uses the explicit crew contract
-  landed by #2974; QuadVee uses that same explicit roster contract and renderer
-  owner. No slots are inferred from the one-pilot payload.
+  support here remains single-pilot only. Tripod and QuadVee use the explicit
+  roster contract and renderer owner. No slots are inferred from the one-pilot
+  payload.
 - [PrintRecordSheet.java:1411-1423](https://github.com/MegaMek/megameklab/blob/62bf19360382049e2e6a1e8f24e859e27bdc5878/megameklab/src/megameklab/printing/PrintRecordSheet.java#L1411):
   normal vs italic width measurement matters. Browser output uses actual canvas
   font metrics and the same typeface for its SVG text. Java/browser glyph metrics
@@ -45,11 +45,10 @@ new geometry is invented. Long native lists include all supported headlines;
 legacy descriptions, six-entry cap and `+N more` belong to the unchanged legacy
 layout. The data owner's entries remain unchanged.
 
-Enforcement: `mechPilotSPA.test.ts` checks biped/quad/LAM serialized SVG geometry, both paper
+`mechPilotSPA.test.ts` checks biped/quad/LAM serialized SVG geometry, both paper
 formats, designated headlines, unchanged sheet fields, native long-list/token
-overflow, missing/empty inputs and legacy configuration behavior. Full-template
-Chromium/PDF proof is recorded separately; DOM tests do not establish pixel or
-Java font-metric parity.
+overflow, missing/empty inputs and legacy configuration behavior. DOM tests do
+not establish pixel or Java font-metric parity.
 
 ## Explicit tripod crew
 
@@ -72,7 +71,7 @@ and visible blank lines; no person or option is invented. Edge/SPAs remain globa
   use the blank-field branch rather than fabricating native default skills.
 - The SPA code is inside the native crew loop: repeat the same crew-global list
   once for every roster slot at `spas(slotCount-1)`, including unassigned seats.
-  Root explicitly approved this native repeated overdraw; do not deduplicate or
+  This repeated overdraw is native and intended; do not deduplicate or
   create per-seat ability lists. Unique SVG group IDs preserve a valid document.
   Two-seat tripod uses spas1 y104; three-seat uses spas2 y156. Both are13.5 high,
   widths142.60001 Letter/138.067 A4, in each template's actual transformed parent.
@@ -83,17 +82,14 @@ and visible blank lines; no person or option is invented. Edge/SPAs remain globa
 
 `mechCrewRendering.test.ts` enforces unequal skills, repeated names, blank seats,
 native visibility/offsets, repeated global SPA placement/overflow and rejected
-missing/swapped rendered-field mutations on both papers. Separate real-template
-SVG/PDF pixel proof must accompany the PR. Legacy/no-crew and other-family output
-remain unchanged. Authoring/persistence remain required later work, not
-established by these renderer slices.
+missing/swapped rendered-field mutations on both papers. Legacy/no-crew and
+other-family output remain unchanged.
 
-QuadVee reuses this owner and fitter without changing either implementation.
+QuadVee reuses this owner and fitter.
 Pinned PrintMek112-131 selects `mek_quadvee_default.svg`; its actual Letter/A4
 templates have two Pilot/Gunner seats and no third seat/frame. Both use spas1
 x0/y104/h13.5, width142.60001 Letter/138.067 A4, with pilot-panel translations
 (234.366,87.857)/(226.600,86.359). Name baselines12/64 and skill baselines24/76
 retain measured role offsets. Emit the same crew-global SPA list twice at spas1,
 including unassigned seats; retain native overflow and explicit blank-seat
-behavior. Root's bounded project Playwright1.57/Chromium143 SVG/PDF/pixel proof
-is separate from mocked DOM metrics; no shared-preview pixel acceptance is used.
+behavior.

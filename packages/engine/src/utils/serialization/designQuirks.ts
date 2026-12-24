@@ -20,7 +20,7 @@ import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
 import { mountedCriticalName } from '@/utils/construction/equipmentBVCatalogData';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
-import { nativeQuirkId } from '@/utils/gameplay/quirkModifiers';
+import { nativeQuirkId } from '@/utils/gameplay/quirkModifiers/catalog';
 
 import { parseNativeWeaponQuirkKey } from './weaponQuirkParsing';
 

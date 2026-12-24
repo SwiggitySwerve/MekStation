@@ -1,5 +1,12 @@
 import { DEFAULT_UNIT_QUALITY, type PartQuality } from './PartQuality';
 
+/** Points of armor or structure a bad check cost one location. */
+export interface IMaintenanceDamage {
+  readonly kind: 'armor' | 'structure';
+  readonly location: string;
+  readonly points: number;
+}
+
 /** The last maintenance check of a unit. */
 export interface IMaintenanceRecord {
   /** Campaign day of the check, as an ISO date. */
@@ -11,6 +18,8 @@ export interface IMaintenanceRecord {
   readonly roll: number;
   readonly targetNumber: number;
   readonly qualityBefore: PartQuality;
+  /** What a very bad check broke. */
+  readonly damage?: IMaintenanceDamage;
   /** The quirk modifiers in the target number, as the player reads them. */
   readonly quirks?: readonly string[];
 }

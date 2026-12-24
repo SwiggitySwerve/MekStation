@@ -25,6 +25,7 @@
     "campaign-solo-recovery.spec.ts": 10400,
     "campaign-unit-market.spec.ts": 7700,
     "combat-turn-rail-regression.spec.ts": 3657,
+    "coop-mission-launch.spec.ts": 24000,
     "customizer-add-unit.spec.ts": 13621,
     "customizer-armor-workbench.spec.ts": 7771,
     "customizer-category-colors.spec.ts": 5984,

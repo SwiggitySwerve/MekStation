@@ -2,7 +2,6 @@
  * Tabletop mech paint — derives the faceted material colours from the
  * existing miniature team palette, so side colour has one owner.
  *
- * @spec openspec/specs/unit-sprite-system/spec.md
  *        §Side Tint and Selection Ring
  */
 
@@ -72,7 +71,6 @@ function pigment(accent: string) {
 
 /** The same enamel, hardware and dead glass in the editor and both boards.
  * Team accents stay on the rim. A wreck keeps only a trace of its original hue.
- * @spec openspec/changes/render-battle-miniatures/specs/unit-sprite-system/spec.md
  */
 export function sculptPalette(
   side: GameSide,

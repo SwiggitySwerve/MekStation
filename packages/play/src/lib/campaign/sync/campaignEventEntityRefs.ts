@@ -123,6 +123,27 @@ export function campaignEventEntityRefs(
         },
       );
       break;
+    case 'MissionForceChosen':
+      refs.push({
+        entityType: CAMPAIGN_ENTITY_TYPES.mission,
+        entityId: event.payload.missionId,
+        role: 'force-chosen',
+      });
+      break;
+    case 'BattleResultRecorded':
+      refs.push(
+        {
+          entityType: CAMPAIGN_ENTITY_TYPES.match,
+          entityId: event.payload.battleId,
+          role: 'battle-recorded',
+        },
+        ...event.payload.pilots.map(({ pilotId }) => ({
+          entityType: CAMPAIGN_ENTITY_TYPES.pilot,
+          entityId: pilotId,
+          role: 'earned-experience',
+        })),
+      );
+      break;
     case 'CampaignDayAdvanced':
     case 'FundsChanged':
       break;

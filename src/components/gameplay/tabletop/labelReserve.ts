@@ -1,8 +1,6 @@
 /**
  * Rect rules the tag layout reserves around tags: the overlap test, the
  * chosen-target marker footprint and the bounded lift over cost chips.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import type { ILabelRect } from './labelTypes';
 

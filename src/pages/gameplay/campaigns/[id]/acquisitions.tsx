@@ -1,12 +1,21 @@
 import React, { useState } from 'react';
 
 import { AcquisitionsPanel } from '@/components/campaign/command/AcquisitionsPanel';
+import { PartsStoresPanel } from '@/components/campaign/command/PartsStoresPanel';
 import { useDayWarningGate } from '@/components/campaign/useDayWarningGate';
 import { calculateAcquisitionTN } from '@/lib/campaign/acquisition/acquisitionRoll';
 import { acquisitionModifiers } from '@/lib/campaign/acquisition/planetaryModifiers';
+import {
+  companyPartPrice,
+  repairSupportShare,
+} from '@/lib/campaign/contracts/employerSupport';
 import { useDayAdvanceInFlight } from '@/lib/campaign/hooks/useDayAdvanceInFlight';
+import {
+  partSalePrice,
+  partSaleRefusal,
+  storedParts,
+} from '@/lib/campaign/markets/partSale';
 import { partsNeeded } from '@/lib/campaign/repair/partsNeeded';
-import { orderedPartPrice } from '@/lib/campaign/repair/supplyPrice';
 import {
   CampaignPageFrameFromShell,
   getLoadedCampaign,
@@ -20,6 +29,7 @@ import {
   removeAcquisitionRequest,
   type IAddAcquisitionRequestParams,
 } from '@/stores/campaign/campaignCommandActions';
+import { sellParts } from '@/stores/campaign/partSaleActions';
 
 const ACQUISITIONS_LOADING = {
   title: 'Acquisitions',
@@ -68,6 +78,14 @@ export default function AcquisitionsPage(): React.ReactElement {
     setActionTick((tick) => tick + 1);
   };
 
+  const handleSell = (partId: string, quantity: number): void => {
+    const result = sellParts(partId, quantity);
+    setActionError(
+      result.applied ? null : (result.reason ?? 'The parts were not sold.'),
+    );
+    setActionTick((tick) => tick + 1);
+  };
+
   // A co-op advance answers with a Promise, which is truthy whether or not the
   // day was saved: await it, then judge the report.
   const handleAdvanceDay = async (): Promise<void> => {
@@ -100,8 +118,9 @@ export default function AcquisitionsPage(): React.ReactElement {
           )}
           currentDate={campaign.currentDate}
           priceOf={(part, quantity) =>
-            orderedPartPrice(campaign.options, part, quantity)
+            companyPartPrice(campaign, part, quantity)
           }
+          employerShare={repairSupportShare(campaign)}
           funds={campaign.finances.balance.amount}
           rollNeeded={
             campaign.options.useAcquisitionSystem
@@ -120,6 +139,18 @@ export default function AcquisitionsPage(): React.ReactElement {
           }
           isAdvancing={isAdvancing}
           actionError={actionError}
+        />
+      )}
+      {!feedback && (
+        <PartsStoresPanel
+          parts={storedParts(campaign)}
+          priceOf={(partId, quantity) =>
+            partSalePrice(campaign, partId, quantity)
+          }
+          refusalFor={(partId, quantity) =>
+            partSaleRefusal(campaign, partId, quantity, isAdvancing)
+          }
+          onSell={handleSell}
         />
       )}
       {dayWarnings.dialog}
