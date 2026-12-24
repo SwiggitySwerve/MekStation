@@ -65,7 +65,7 @@ export function PrisonersCard({
           <span className="text-text-theme-primary font-medium">
             Held / Capacity: {prisoners.length} / {capacity.total}
           </span>{' '}
-          (Base {capacity.base}, Soldiers {capacity.soldiers} × 5, Battle Armour{' '}
+          (Base {capacity.base}, Soldiers {capacity.soldiers} × 5, Battle Armor{' '}
           {capacity.battleArmour} × 20, at {capacity.percent}%)
         </p>
       )}
