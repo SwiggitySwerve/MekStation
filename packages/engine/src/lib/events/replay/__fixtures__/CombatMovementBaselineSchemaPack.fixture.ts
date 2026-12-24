@@ -151,6 +151,12 @@ export const VALID_COMBAT_MOVEMENT_EVENT_PAYLOADS: Readonly<
     roll: 4,
     failed: true,
   },
+  cooling_flaw_checked: {
+    unitId: 'player-1-atlas-as7-d',
+    reason: 'damage',
+    roll: 10,
+    active: true,
+  },
 });
 
 /**

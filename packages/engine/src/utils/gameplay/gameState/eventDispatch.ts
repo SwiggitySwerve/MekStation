@@ -58,6 +58,7 @@ import {
 
 import { removeSquadSwarmState } from '../attackLinks';
 import { withTargetHeat } from '../damage/targetHeat';
+import { applyCoolingFlawChecked } from '../flawedCooling';
 import {
   applyAttackDeclared,
   applyAttackLocked,
@@ -265,6 +266,7 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
     ),
   [GameEventType.EquipmentSwitched]: withPayload(applyEquipmentSwitched),
   [GameEventType.BlueShieldChecked]: withPayload(applyBlueShieldChecked),
+  [GameEventType.CoolingFlawChecked]: withPayload(applyCoolingFlawChecked),
   [GameEventType.RadicalHeatSinksChecked]: withPayload(
     applyRadicalHeatSinksChecked,
   ),

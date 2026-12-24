@@ -703,6 +703,14 @@ export interface IRadicalHeatSinksCheckedPayload {
   readonly failed: boolean;
 }
 
+/** A Flawed Cooling System roll at a phase's end. */
+export interface ICoolingFlawCheckedPayload {
+  readonly unitId: string;
+  readonly reason: 'damage' | 'fall' | 'struck';
+  readonly roll: number;
+  readonly active: boolean;
+}
+
 /**
  * Union type for all event payloads.
  */
@@ -724,6 +732,7 @@ export type GameEventPayload =
   | IEquipmentSwitchedPayload
   | IBlueShieldCheckedPayload
   | IRadicalHeatSinksCheckedPayload
+  | ICoolingFlawCheckedPayload
   | IUnitOrderGivenPayload
   | IAttackDeclaredPayload
   | IAttackLockedPayload

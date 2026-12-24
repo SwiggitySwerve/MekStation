@@ -45,7 +45,8 @@ export type CombatMovementEventType =
   | GameEventType.UnitOrderGiven
   | GameEventType.EquipmentSwitched
   | GameEventType.BlueShieldChecked
-  | GameEventType.RadicalHeatSinksChecked;
+  | GameEventType.RadicalHeatSinksChecked
+  | GameEventType.CoolingFlawChecked;
 
 const finiteNumber = z.number().finite();
 const finiteInt = z.number().int().finite();
@@ -333,6 +334,14 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
       targetNumber: finiteInt,
       roll: finiteInt,
       failed: z.boolean(),
+    })
+    .strict(),
+  [GameEventType.CoolingFlawChecked]: z
+    .object({
+      unitId: z.string(),
+      reason: z.enum(['damage', 'fall', 'struck']),
+      roll: finiteInt,
+      active: z.boolean(),
     })
     .strict(),
   [GameEventType.FacingChanged]: z

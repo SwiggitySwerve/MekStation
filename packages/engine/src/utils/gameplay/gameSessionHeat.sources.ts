@@ -23,6 +23,7 @@ import {
   calculateEnvironmentalHeatModifier,
   getTemperatureHeatModifier,
 } from './environmentalModifiers';
+import { flawedCoolingHeat } from './flawedCooling';
 import {
   createHeatDissipatedEvent,
   createHeatGeneratedEvent,
@@ -56,6 +57,7 @@ interface HeatSourceTotals {
   readonly heatFromWeapons: number;
   readonly heatFromEngine: number;
   readonly heatFromStealthArmor: number;
+  readonly heatFromFlawedCooling: number;
   readonly heatFromEnvironment: number;
   readonly heatFromOutside: number;
 }
@@ -210,6 +212,7 @@ function collectHeatSourceTotals(
     heatFromWeapons: firingHeatForUnit(turnEvents, context),
     heatFromEngine: engineHitHeat(context.unitState),
     heatFromStealthArmor: stealthArmorHeat(context.unitState),
+    heatFromFlawedCooling: flawedCoolingHeat(context.unitState),
     heatFromEnvironment,
     heatFromOutside: externalHeatTaken(context.unitState, heatFromEnvironment),
   };
@@ -239,6 +242,11 @@ function appendPositiveHeatGeneratedEvents(
     {
       amount: totals.heatFromStealthArmor,
       source: 'stealth_armor' as const,
+      addsToRunningHeat: true,
+    },
+    {
+      amount: totals.heatFromFlawedCooling,
+      source: 'flawed_cooling' as const,
       addsToRunningHeat: true,
     },
     {

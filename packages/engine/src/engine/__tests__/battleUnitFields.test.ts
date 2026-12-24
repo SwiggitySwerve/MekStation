@@ -149,6 +149,7 @@ const SOURCE = {
   radicalHeatSinkWentUp: 'battle',
   radicalHeatSinksFailed: 'battle',
   radicalHeatSinksDamagedInMovement: 'battle',
+  coolingFlawActive: 'battle',
   hasBlueShield: {
     unit: `${MEKS}/6-dark-age/standard/Quasimodo QSM-3D`,
   },

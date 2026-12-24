@@ -10,6 +10,8 @@ import {
   MovementType,
   type IAttackDeclaredPayload,
   type ICriticalHitResolvedPayload,
+  type ICoolingFlawCheckedPayload,
+  type IHeatPayload,
 } from '@/types/gameplay';
 import { backwardCapability } from '@/utils/gameplay/movement/backwardMove';
 import { getMaxMP } from '@/utils/gameplay/movement/movementCapability';
@@ -204,5 +206,53 @@ describe('Ammo Feed Problem', () => {
       jammed: false,
       destroyed: false,
     });
+  });
+});
+
+describe('Flawed Cooling System', () => {
+  const ATLAS_FILE = 'battlemechs/2-star-league/standard/Atlas AS7-D';
+
+  /**
+   * An AC/20's 20 damage on an Atlas with the quirk, every die a `die`, then
+   * play on through that turn's heat.
+   */
+  function struck(die: number, rules: readonly string[] = []) {
+    const file = {
+      ...readCatalogUnit(ATLAS_FILE),
+      quirks: ['flawed_cooling'],
+    };
+    const battle = catalogBattle(ATLAS, 3, file, rules);
+    const gun = battle.attacker.weapons.find((w) => /ac\/20/i.test(w.name))!;
+    battle.fire([gun.id], new Array<number>(40).fill(die));
+    reach(battle, GamePhase.End);
+    return {
+      checks: payloads<ICoolingFlawCheckedPayload>(
+        battle,
+        GameEventType.CoolingFlawChecked,
+      ),
+      heat: payloads<IHeatPayload>(battle, GameEventType.HeatGenerated).filter(
+        ({ source }) => source === 'flawed_cooling',
+      ),
+    };
+  }
+
+  it('breaks on a 10 after 20 damage in a phase, and then makes 5 heat', () => {
+    const { checks, heat } = struck(5);
+    expect(checks).toEqual([
+      { unitId: 'target', reason: 'damage', roll: 10, active: true },
+    ]);
+    expect(heat).toMatchObject([{ unitId: 'target', amount: 5 }]);
+  });
+
+  it('holds below 10', () => {
+    const { checks, heat } = struck(4);
+    expect(checks).toEqual([
+      { unitId: 'target', reason: 'damage', roll: 8, active: false },
+    ]);
+    expect(heat).toEqual([]);
+  });
+
+  it('is not rolled with quirks off', () => {
+    expect(struck(5, [QUIRKS_OFF])).toEqual({ checks: [], heat: [] });
   });
 });

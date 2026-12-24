@@ -348,6 +348,7 @@ export interface IHeatPayload {
     | 'weapons'
     | 'engine_hit'
     | 'stealth_armor'
+    | 'flawed_cooling'
     | 'environment'
     | 'dissipation'
     | 'external';

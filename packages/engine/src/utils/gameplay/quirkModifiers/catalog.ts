@@ -75,6 +75,9 @@ export const UNIT_QUIRK_IDS = {
   // Vehicle quirks
   FRAGILE_FUEL: 'fragile_fuel',
   POWER_REVERSE: 'power_reverse',
+
+  // Heat fault
+  FLAWED_COOLING: 'flawed_cooling',
 } as const;
 
 /** Weapon quirk identifiers */
@@ -126,7 +129,6 @@ const WITHOUT_EFFECT: readonly (readonly [
   ['bad_rep_clan', 'Bad Reputation (Clans)', false, 'campaign'],
   ['difficult_eject', 'Difficult Ejection', false],
   ['em_inter_whole', 'EM Interference (Whole Unit)', false],
-  ['flawed_cooling', 'Flawed Cooling System', false],
   ['gas_hog', 'Gas Hog', false],
   ['illegal_design', 'Illegal Design', false],
   ['large_dropper', 'Large Dropper', false],
@@ -690,6 +692,15 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
     pipelines: ['damage'],
     combatEffect:
       'On an attack roll of 2 the weapon may jam or a round may go off in it',
+    isPositive: false,
+  },
+  [UNIT_QUIRK_IDS.FLAWED_COOLING]: {
+    id: UNIT_QUIRK_IDS.FLAWED_COOLING,
+    name: 'Flawed Cooling System',
+    category: 'combat',
+    pipelines: ['heat'],
+    combatEffect:
+      'Heavy damage, a fall or a physical attack may break the cooling: 5 more heat a turn',
     isPositive: false,
   },
   [UNIT_QUIRK_IDS.FRAGILE_FUEL]: {

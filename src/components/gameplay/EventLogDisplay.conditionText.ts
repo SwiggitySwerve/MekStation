@@ -25,6 +25,7 @@ import {
   type IEquipmentSwitchedPayload,
   type IBlueShieldCheckedPayload,
   type IRadicalHeatSinksCheckedPayload,
+  type ICoolingFlawCheckedPayload,
   type IForcedWithdrawalTriggeredPayload,
   type IGameEvent,
   type IGroundObjectDroppedPayload,
@@ -222,6 +223,11 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
       (p, name) =>
         `${name(p.unitId)}: radical heat sinks rolled ${p.roll} vs ${p.targetNumber}, ${p.failed ? 'and failed' : 'and held'}`,
     ),
+  [GameEventType.CoolingFlawChecked]: condition<ICoolingFlawCheckedPayload>(
+    'Flawed cooling',
+    (p, name) =>
+      `${name(p.unitId)}: flawed cooling rolled ${p.roll}, ${p.active ? 'and broke' : 'and held'}`,
+  ),
   [GameEventType.StealthArmorSwitched]: condition<IStealthArmorSwitchedPayload>(
     'Stealth armor order',
     (p) =>

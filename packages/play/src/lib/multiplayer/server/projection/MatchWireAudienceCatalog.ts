@@ -86,6 +86,7 @@ export const MATCH_WIRE_V2_DECISIONS = {
   [GameEventType.EquipmentSwitched]: PUBLIC,
   [GameEventType.BlueShieldChecked]: PUBLIC,
   [GameEventType.RadicalHeatSinksChecked]: PUBLIC,
+  [GameEventType.CoolingFlawChecked]: PUBLIC,
   [GameEventType.AttackDeclared]: SEALED_TO_ACTOR_UNTIL_REVEALED,
   [GameEventType.AttackLocked]: PUBLIC,
   [GameEventType.AttacksRevealed]: PUBLIC,

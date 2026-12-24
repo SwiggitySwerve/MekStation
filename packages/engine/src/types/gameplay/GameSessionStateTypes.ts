@@ -577,6 +577,8 @@ export interface IUnitGameState {
   readonly radicalHeatSinksFailed?: boolean;
   /** The system was damaged when this turn's movement ended. */
   readonly radicalHeatSinksDamagedInMovement?: boolean;
+  /** A Flawed Cooling System has broken: 5 more heat each turn. */
+  readonly coolingFlawActive?: boolean;
   /** A Blue Shield Particle Field Damper is mounted; it starts switched off. */
   readonly hasBlueShield?: boolean;
   readonly blueShieldOn?: boolean;
