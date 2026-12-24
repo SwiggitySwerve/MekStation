@@ -14,6 +14,7 @@ import React, { useMemo } from 'react';
 
 import { ReplayFooter } from '@/components/audit/replay/GameReplayPage.footer';
 import { useReplayCurrentLine } from '@/components/audit/replay/useReplayCurrentLine';
+import { useReplayDesignNames } from '@/components/audit/replay/useReplayDesignNames';
 import { DamagePlayheadContext } from '@/components/gameplay/DamageFloater';
 import { HexMapDisplay } from '@/components/gameplay/HexMapDisplay/HexMapDisplay';
 import { Card } from '@/components/ui';
@@ -62,17 +63,22 @@ export function QuickGameReplayPanel({
   events,
 }: IQuickGameReplayPanelProps): React.ReactElement {
   const replay = useSharedReplayPlayer({ gameId, events });
-  const currentLine = useReplayCurrentLine(events, replay.currentIndex);
+  // The Replay Library opens campaign battles here.
+  const namedEvents = useReplayDesignNames(events);
+  const currentLine = useReplayCurrentLine(namedEvents, replay.currentIndex);
 
   // Pure projection — re-derives on every `currentSequence` tick. The
   // hook is memoized internally so the projection only re-walks the
   // event log when `currentSequence` actually changes.
-  const hexMapState = useHexMapStateFromEvents(events, replay.currentSequence);
+  const hexMapState = useHexMapStateFromEvents(
+    namedEvents,
+    replay.currentSequence,
+  );
   // Effects share the token projection's cursor. Passing the complete log
   // mounts every future attack at once, even while replay is stopped at 0.
   const visibleEvents = useMemo(
-    () => selectReplayEventsUpToSequence(events, replay.currentSequence),
-    [events, replay.currentSequence],
+    () => selectReplayEventsUpToSequence(namedEvents, replay.currentSequence),
+    [namedEvents, replay.currentSequence],
   );
 
   // Per `add-replay-step-and-effect-animations` (tactical-map-interface

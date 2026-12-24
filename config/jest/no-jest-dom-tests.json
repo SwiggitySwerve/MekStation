@@ -3542,6 +3542,7 @@
   "src/components/audit/replay/__tests__/phaseChangeMarkers.helpers.test.ts",
   "src/components/audit/replay/__tests__/replayBattleRules.test.ts",
   "src/components/audit/replay/__tests__/replayCurrentStage.test.ts",
+  "src/components/audit/replay/__tests__/useReplayDesignNames.test.ts",
   "src/components/audit/timeline/__tests__/EventTimeline.keyboard.test.tsx",
   "src/components/award/__tests__/AwardVaultReaders.test.tsx",
   "src/components/campaign/__tests__/campaignLogLine.test.ts",

@@ -27,6 +27,8 @@ interface ReplaySidebarProps {
   readonly gameId: string;
   readonly activeTab: ReplayViewTab;
   readonly events: readonly IGameEvent[];
+  /** The same events with each unit named by its design, for the log. */
+  readonly namedEvents: readonly IGameEvent[];
   readonly currentLine: IReplayEventLine | null;
   readonly source: 'upload' | 'demo' | 'match' | null;
   readonly replay: ReplayProjection;
@@ -81,6 +83,7 @@ function ReplayDetails({
   battleRules,
   activeTab,
   events,
+  namedEvents,
   currentLine,
   source,
   replay,
@@ -139,7 +142,7 @@ function ReplayDetails({
           </section>
         ) : (
           <ReplayEventList
-            events={events}
+            events={namedEvents}
             currentIndex={replay.currentIndex}
             onSelect={replay.jumpToIndex}
           />
