@@ -49,6 +49,8 @@ export interface ICrewCommand {
   readonly waitingFor: string | undefined;
   /** The incoming gate, closed as well while this player has nothing to order. */
   readonly gate: CommandAvailability;
+  /** The unit control notice already gives the reason for the closed gate. */
+  readonly explained: boolean;
   /** Why this player cannot concede for the whole side now. */
   readonly concedeRefusal: string | undefined;
 }
@@ -83,16 +85,17 @@ export function useCrewCommand({
     const awaitsReturn =
       Array.from(owners.values()).includes(playerId) &&
       !commandsAnyUnit(owners, units, playerId);
-    const refusal = waitingFor
-      ? teammateActiveReason(waitingFor)
-      : active === null && awaitsReturn
+    const refusal =
+      (waitingFor && owners.get(active ?? '') === playerId) ||
+      (active === null && awaitsReturn)
         ? COMMAND_RETURNS_REASON
-        : undefined;
+        : waitingFor && teammateActiveReason(waitingFor);
     return {
       owners,
       commands,
       commandedBy,
       waitingFor,
+      explained: refusal === COMMAND_RETURNS_REASON,
       gate:
         gate.available && refusal && localSide !== null
           ? { available: false, reason: refusal }

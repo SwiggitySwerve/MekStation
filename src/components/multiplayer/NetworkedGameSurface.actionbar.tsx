@@ -204,7 +204,7 @@ export function NetworkedActionBar({
       {concedeRefusal && (
         <p
           id={concedeReasonId}
-          className="text-text-theme-secondary min-w-0 flex-1 text-sm"
+          className="text-text-theme-secondary basis-full text-sm"
         >
           {concedeRefusal}
         </p>

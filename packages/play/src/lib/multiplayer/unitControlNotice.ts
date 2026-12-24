@@ -16,7 +16,7 @@ import { fieldCommands, type UnitOwners } from './unitCommand';
 
 /** Shown in place of orders while a teammate's unit is the active one. */
 export const teammateActiveReason = (commander: string): string =>
-  `${commander} commands the active unit. You can give orders when one of your units is up.`;
+  `${commander} commands the active unit.`;
 
 /** Shown to an owner who is back but does not command their unit yet. */
 export const COMMAND_RETURNS_REASON =

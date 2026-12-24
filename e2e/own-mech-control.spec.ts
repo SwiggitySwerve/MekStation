@@ -125,9 +125,9 @@ test('each player commands their own unit and the host can take over', async ({
     await expect(battleAdvance(bea)).toHaveAccessibleName('Waiting for Dana');
     await expect(pass(bea)).toHaveCount(0);
     await expect(bea.getByTestId('compact-orders')).toHaveCount(0);
-    await expect(
-      bea.getByText(/^Dana commands the active unit\./).first(),
-    ).toBeVisible();
+    await expect(bea.locator('#networked-action-refusal')).toContainText(
+      'Dana commands the active unit.',
+    );
     await picture(bea, info, 'teammate-turn');
     await picture(dana, info, 'own-turn');
 
@@ -200,12 +200,13 @@ test('each player commands their own unit and the host can take over', async ({
       'Welcome back. You command',
       { timeout: 20_000 },
     );
-    await expect(pass(dana).or(pass(cal)).first()).toBeEnabled({
-      timeout: 20_000,
-    });
     await picture(bea, info, 'back-in-command');
     await dana.getByTestId('compact-menu').click();
     await dana.getByTestId('event-log-toggle').click();
+    // Rows wait for the computer's move to finish on the map.
+    const log = dana.getByTestId('event-log-content');
+    await expect(log).toContainText('player lost connection');
+    await expect(log).toContainText('player is back', { timeout: 20_000 });
     await picture(dana, info, 'battle-log');
   } finally {
     await Promise.all([dana, bea, cal].map((page) => page.context().close()));

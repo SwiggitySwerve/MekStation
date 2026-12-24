@@ -1018,6 +1018,17 @@ describe('Multiplayer lobby page — a dropped player during a battle', () => {
     });
   });
 
+  it('says it once, on the board', async () => {
+    mockSession = {
+      ...paused(PLAYER_ID),
+      error: { code: 'MATCH_PAUSED', reason: 'Waiting for opponent' },
+    };
+    render(<LobbyPage />);
+    await unlockVault();
+    await screen.findByTestId('match-pause-overlay');
+    expect(screen.queryByText(/MATCH_PAUSED/)).toBeNull();
+  });
+
   it('does not offer it to a player who is not the host', async () => {
     mockSession = paused('pid_someone_else');
     render(<LobbyPage />);

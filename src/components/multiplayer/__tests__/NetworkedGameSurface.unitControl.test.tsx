@@ -13,7 +13,10 @@ import type {
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
 import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
-import { teammateActiveReason } from '@/lib/multiplayer/unitControlNotice';
+import {
+  COMMAND_RETURNS_REASON,
+  teammateActiveReason,
+} from '@/lib/multiplayer/unitControlNotice';
 import { GamePhase, GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { createUnitControlChangedEvent } from '@/utils/gameplay/gameEvents';
 import {
@@ -176,8 +179,14 @@ describe('co-op unit control on the battle screen', () => {
     expect(notice()).toHaveTextContent(sentence);
   });
 
+  it('tells the owner once that their unit is not theirs yet', () => {
+    renderFor('pid_guest', taken);
+    expect(notice()).toHaveTextContent('The host commands Atlas and Locust');
+    expect(screen.queryByText(TEAMMATE_ACTIVE_REASON)).toBeNull();
+    expect(screen.getAllByText(COMMAND_RETURNS_REASON)[0]).toBeInTheDocument();
+  });
+
   it.each([
-    ['pid_guest', false],
     ['pid_ally', false],
     ['pid_host', true],
   ])(

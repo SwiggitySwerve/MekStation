@@ -704,7 +704,9 @@ export function NetworkedGameSurface({
                       tacticalLifecycle.commandsEnabled ? 'status' : undefined
                     }
                     className={
-                      tacticalLifecycle.commandsEnabled
+                      tacticalLifecycle.commandsEnabled &&
+                      !pauseNotice &&
+                      !crew.explained
                         ? 'bg-tactical-surface rounded-md p-2'
                         : 'sr-only'
                     }
