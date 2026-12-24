@@ -15,13 +15,10 @@ export function rentForContract(
 ): ICommandActionResult {
   return applyHostChoice((campaign) => {
     const mission = campaign.missions.get(contractId);
-    const next = rentFacilities(
+    return rentFacilities(
       campaign,
       mission && isContract(mission) ? mission : undefined,
       more,
     );
-    return typeof next === 'string'
-      ? next
-      : { missions: new Map(campaign.missions).set(contractId, next) };
   });
 }

@@ -9,7 +9,11 @@ import { z } from 'zod';
 
 import { CampaignPreset } from '@/types/campaign/CampaignPreset';
 import { campaignStartProblem } from '@/types/campaign/campaignStart';
-import { CampaignType, servesFaction } from '@/types/campaign/CampaignType';
+import {
+  CampaignType,
+  isCampaignType,
+  servesFaction,
+} from '@/types/campaign/CampaignType';
 import {
   CampaignPersonnelRole,
   isCombatRole,
@@ -69,7 +73,10 @@ const soloEnrollmentFields = z.strictObject({
 
 export const soloEnrollmentSchema = soloEnrollmentFields.superRefine(
   ({ startDate, campaignType, homeFaction }, context) => {
-    if (homeFaction !== undefined && !servesFaction(campaignType))
+    if (
+      homeFaction !== undefined &&
+      (!servesFaction(campaignType) || isCampaignType(homeFaction))
+    )
       context.addIssue({
         code: 'custom',
         path: ['homeFaction'],

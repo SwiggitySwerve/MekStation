@@ -10,6 +10,7 @@ describe('learning a further crew trade', () => {
     // Gunnery level 4 costs 120 and Piloting level 3 costs 80.
     expect(tradeCost(mekPilot, Role.VEHICLE_DRIVER, regular, {})).toBe(200);
     expect(tradeCost(mekPilot, Role.SOLDIER, regular, {})).toBe(120);
+    expect(tradeCost(mekPilot, Role.BATTLE_ARMOUR, regular, {})).toBe(120);
     expect(
       tradeCost(mekPilot, Role.VEHICLE_DRIVER, regular, {
         xpCostMultiplier: 0.5,

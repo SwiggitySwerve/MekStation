@@ -32,7 +32,10 @@ const drive = (name: string, base = 8): ITradeSkill => ({
   base,
 });
 
-/** `PersonnelRole.getSkillsForProfession`, enums/PersonnelRole.java:634-683. */
+/**
+ * `PersonnelRole.getSkillsForProfession`, enums/PersonnelRole.java:634-683.
+ * Battle armor asks for its gunnery alone (Person.java:1593).
+ */
 const TRADE_SKILLS: ReadonlyMap<Role, readonly ITradeSkill[]> = new Map([
   [Role.PILOT, [gun('Mek'), drive('Mek')]],
   [Role.LAM_PILOT, [gun('Mek'), drive('Mek'), gun('Aero'), drive('Aero')]],
@@ -42,7 +45,7 @@ const TRADE_SKILLS: ReadonlyMap<Role, readonly ITradeSkill[]> = new Map([
   [Role.AEROSPACE_PILOT, [gun('Aero'), drive('Aero')]],
   [Role.CONVENTIONAL_AIRCRAFT_PILOT, [gun('Jet'), drive('Jet')]],
   [Role.PROTOMEK_PILOT, [gun('Proto'), drive('Proto', 7)]],
-  [Role.BATTLE_ARMOUR, [gun('Battle Armor'), drive('Anti-Mek')]],
+  [Role.BATTLE_ARMOUR, [gun('Battle Armor')]],
   [Role.SOLDIER, [gun('Small Arms')]],
   [Role.VESSEL_PILOT, [drive('Spacecraft')]],
 ]);

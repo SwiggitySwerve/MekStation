@@ -69,7 +69,7 @@ afterEach(() => {
   resetCampaignStore();
 });
 
-it('rents on the mission card and pays on the first of the month', () => {
+it('rents on the mission card, paying at once and on the first of the month', () => {
   open({ useMASHTheatres: true, rentedHospitalPrice: 5000 });
   const view = render(<RentFacilitiesButton contract={contract()} />);
   fireEvent.click(screen.getByRole('button', { name: 'Rent Facilities' }));
@@ -88,7 +88,7 @@ it('rents on the mission card and pays on the first of the month', () => {
   const rent = state().campaign!.finances.transactions.filter(
     ({ type }) => type === 'rent',
   );
-  expect(rent.map(({ amount }) => amount.amount)).toEqual([10_000]);
+  expect(rent.map(({ amount }) => amount.amount)).toEqual([10_000, 10_000]);
 });
 
 it('is not there while the campaign sets no price', () => {

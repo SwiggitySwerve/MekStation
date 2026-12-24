@@ -85,8 +85,9 @@ export function RentFacilitiesButton({
         }
       >
         <p id="rent-about" className="text-text-theme-secondary text-sm">
-          The rent is due on the first of each month until the contract ends.
-          You cannot cancel it, and a bill you cannot pay ends the rental.
+          You pay the first month now, then on the first of each month until the
+          contract ends. You cannot cancel it, and a bill you cannot pay ends
+          the rental.
         </p>
         <ul className="divide-border-theme-subtle mt-3 divide-y">
           {offered.map((rental) => {
@@ -131,7 +132,7 @@ export function RentFacilitiesButton({
           })}
         </ul>
         <p className="text-text-theme-secondary mt-3 text-sm">
-          New rent a month:{' '}
+          Due now, then each month:{' '}
           <strong className="text-text-theme-primary">
             {formatCBills(monthly)}
           </strong>

@@ -577,6 +577,9 @@ describe('buildSoloEnrollment', () => {
     expect(() =>
       enroll({ ...input, campaignType: CampaignType.MERCENARY }),
     ).toThrow();
+    expect(() =>
+      enroll({ ...input, homeFaction: CampaignType.PIRATE }),
+    ).toThrow();
     expect(enroll(input).envelope.body.factionId).toBe('Davion');
   });
 

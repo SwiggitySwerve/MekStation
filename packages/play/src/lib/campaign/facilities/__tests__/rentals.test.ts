@@ -67,7 +67,8 @@ const rent = (
 ): ICampaign => {
   const next = rentFacilities(campaign, contract, more);
   if (typeof next === 'string') throw new Error(next);
-  return { ...campaign, missions: new Map([[next.id, next]]) };
+  // The first month is judged by a test of its own.
+  return { ...campaign, missions: next.missions };
 };
 
 it('adds 25 beds, 150 meals and 35 places for each one rented', () => {
@@ -96,6 +97,20 @@ it('rents nothing without a price, a running contract or a number', () => {
   ).toMatch(/between 0 and 20/);
 });
 
+it('takes the first month in advance, and refuses without the money', () => {
+  const next = rentFacilities(campaignWith(PRICES), contract, {
+    hospitalBeds: 2,
+    kitchens: 1,
+  });
+  if (typeof next === 'string') throw new Error(next);
+  expect(next.finances.balance.amount).toBe(987_000);
+  expect(
+    rentFacilities(campaignWith(PRICES, { funds: 4000 }), contract, {
+      hospitalBeds: 1,
+    }),
+  ).toMatch(/more than you have/);
+});
+
 it('charges each kind once, on the first of the month only', () => {
   const campaign = rent(campaignWith(PRICES), { hospitalBeds: 2, kitchens: 1 });
   expect(payRent(campaign, new Date('3025-07-02T00:00:00.000Z')).news).toEqual(
@@ -108,10 +123,10 @@ it('charges each kind once, on the first of the month only', () => {
 });
 
 it('ends the rental it cannot pay and keeps the one it can', () => {
-  const campaign = rent(campaignWith(PRICES, { funds: 4000 }), {
-    hospitalBeds: 1,
-    kitchens: 1,
-  });
+  const campaign = {
+    ...rent(campaignWith(PRICES), { hospitalBeds: 1, kitchens: 1 }),
+    finances: campaignWith(PRICES, { funds: 4000 }).finances,
+  };
   const { campaign: after, news } = payRent(campaign, FIRST);
   expect(after.finances.balance.amount).toBe(1000);
   expect(rentedCapacity(after, 'hospitalBeds')).toBe(0);

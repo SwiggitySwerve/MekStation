@@ -66,8 +66,9 @@ export function factionNameOf(code: string): string {
 
 export function isClanFaction(name: string): boolean {
   return (
-    // A person of a Clan campaign that does not say which.
-    /^clan\b/i.test(name) ||
+    // Known without the map too: "Clan" is somebody of a Clan campaign that
+    // does not say which.
+    /^(clan\b|raven alliance$)/i.test(name) ||
     CLAN_EMPLOYERS.includes(name) ||
     (isStarMapLoaded() &&
       factionCodesOf(name).some((code) =>

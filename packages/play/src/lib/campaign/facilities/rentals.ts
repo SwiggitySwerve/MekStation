@@ -91,12 +91,16 @@ export function rentedCapacity(campaign: ICampaign, kind: RentalKind): number {
   return rental ? rentedCount(campaign, kind) * rental.adds : 0;
 }
 
-/** The contract with these facilities rented on top of its own, or why not. */
+/**
+ * These facilities rented on top of the contract's own, with the first month
+ * paid now, or why not. MekHQ rents them only when the contract is signed;
+ * paying in advance keeps a rental between two rent days from being free.
+ */
 export function rentFacilities(
   campaign: ICampaign,
   contract: IContract | undefined,
   more: Partial<IRentedFacilities>,
-): IContract | string {
+): Pick<ICampaign, 'missions' | 'finances'> | string {
   if (
     !contract ||
     !selectActiveContracts(campaign).some(({ id }) => id === contract.id)
@@ -108,15 +112,34 @@ export function rentFacilities(
   const rented: Partial<Record<RentalKind, number>> = {
     ...contract.rentedFacilities,
   };
-  for (const { kind, label } of wanted) {
+  let price = 0;
+  for (const rental of wanted) {
+    const { kind, label } = rental;
     const count = more[kind] ?? 0;
     if (!offered.some((one) => one.kind === kind))
       return `Nobody rents out ${label} here.`;
     if (!Number.isInteger(count) || count < 0 || count > MOST_RENTED)
       return `Rent between 0 and ${MOST_RENTED} at a time.`;
     rented[kind] = (rented[kind] ?? 0) + count;
+    price += count * rentalPrice(campaign.options, rental);
   }
-  return { ...contract, rentedFacilities: rented };
+  const { finances, currentDate } = campaign;
+  const amount = new Money(price).rounded();
+  if (finances.balance.amount < amount.amount)
+    return `The first month costs ${amount.format()}, more than you have.`;
+  const next: IContract = { ...contract, rentedFacilities: rented };
+  return {
+    missions: new Map(campaign.missions).set(contract.id, next),
+    finances: recordTransaction(finances, {
+      id: `tx-rent-new-${currentDate.toISOString().slice(0, 10)}-${finances.transactions.length}`,
+      type: TransactionType.Rent,
+      amount,
+      date: currentDate,
+      description: `First month's rent: ${wanted
+        .map(({ kind, label }) => `${more[kind]} × ${label}`)
+        .join(', ')}`,
+    }),
+  };
 }
 
 /** The contracts without the facilities of one kind. */

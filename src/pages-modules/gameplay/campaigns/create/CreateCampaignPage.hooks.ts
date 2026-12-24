@@ -219,10 +219,14 @@ export function useCampaignKind(): CampaignKind {
   );
   const [homeFaction, setHomeFaction] = useState('');
   // Another type or date has other factions.
-  const onSelectType = useCallback((type: CampaignType) => {
-    setCampaignType(type);
-    setHomeFaction('');
-  }, []);
+  const onSelectType = useCallback(
+    (type: CampaignType) => {
+      if (type === campaignType) return;
+      setCampaignType(type);
+      setHomeFaction('');
+    },
+    [campaignType],
+  );
   const onStartDateChange = useCallback((day: string) => {
     setStartDate(day);
     setHomeFaction('');
