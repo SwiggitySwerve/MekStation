@@ -2,15 +2,20 @@
  * A day of care for everyone who is hurt. The day pipeline and the older
  * `advanceDay` both heal through `processHealing`.
  *
- * A patient's doctor works on one injury every day, or every so many days
- * with a healing waiting period. When the check fails, or no doctor works on
- * the patient that day, the day counts as rest. MekHQ heals one hit a day the
- * same way (`MedicalController.java` at
+ * Standard: a patient's doctor works on one injury every day, or every so
+ * many days with a healing waiting period. When the check fails, or no doctor
+ * works on the patient that day, the day counts as rest. MekHQ heals one hit a
+ * day the same way (`MedicalController.java` at
  * e7adc2c6f3b17ec8ad243d30843e22207fe935e4); its fifteen days a hit without a
  * doctor are seven here, the length this game has always used.
+ *
+ * Advanced: a doctor treats every untreated injury once, an injury with no
+ * doctor may stall, and then all of them heal by the day
+ * (`InjuryUtil.java:92`).
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
+import type { IInjury } from '@/types/campaign/Person';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
@@ -60,39 +65,94 @@ function isCheckDay(
   return since > 0 && since % period === 0;
 }
 
-/** One day's change to a patient: what the doctor heals, or a day of rest. */
-function careFor(
+/**
+ * Standard: the doctor checks the first healable injury. Success takes the
+ * place of the day's rest and counts as a finished job.
+ */
+function checkOne(
+  injuries: IInjury[],
   patient: ICampaignRosterEntry,
   doctor: ICampaignRosterEntry | null,
   { campaign: { options }, date, pilots, random }: ICareDay,
 ) {
-  const injuries = [...(patient.injuries ?? [])];
+  const rest = { days: recoveryDaysOn(options, date), jobs: 0 };
   const next = injuries.findIndex((injury) => !injury.permanent);
-  let days = recoveryDaysOn(options, date);
-  let helped = false;
   const open = injuries[next];
   if (
-    open &&
-    doctor &&
-    isCheckDay(open.acquired, date, options.healingWaitingPeriod)
-  ) {
-    const injury = { ...open, treated: true };
-    injuries[next] = injury;
-    const { healingDaysReduced } = performMedicalCheck({
-      system: options.medicalSystem ?? MedicalSystem.STANDARD,
+    !open ||
+    !doctor ||
+    !isCheckDay(open.acquired, date, options.healingWaitingPeriod)
+  )
+    return rest;
+  const injury = { ...open, treated: true };
+  injuries[next] = injury;
+  const { healingDaysReduced } = performMedicalCheck({
+    system: options.medicalSystem ?? MedicalSystem.STANDARD,
+    patientEntry: patient,
+    injury,
+    doctorEntry: doctor,
+    doctorPilot: pilots.get(doctor.pilotId) ?? null,
+    options,
+    random,
+  });
+  return healingDaysReduced === 0
+    ? rest
+    : { days: healingDaysReduced, jobs: healingDaysReduced > 0 ? 1 : 0 };
+}
+
+/**
+ * Advanced: one roll for every injury no doctor has treated. A doctor treats
+ * them when the waiting period allows, and each ordinary treatment counts as
+ * a finished job; with no doctor the roll may add a day.
+ */
+function checkEach(
+  injuries: IInjury[],
+  patient: ICampaignRosterEntry,
+  doctor: ICampaignRosterEntry | null,
+  { campaign: { options }, date, pilots, random }: ICareDay,
+) {
+  let jobs = 0;
+  for (const [index, injury] of Array.from(injuries.entries())) {
+    if (injury.permanent || injury.treated || injury.daysToHeal <= 0) continue;
+    if (
+      doctor &&
+      !isCheckDay(injury.acquired, date, options.healingWaitingPeriod)
+    )
+      continue;
+    const { outcome, healingDaysReduced } = performMedicalCheck({
+      system: MedicalSystem.ADVANCED,
       patientEntry: patient,
       injury,
       doctorEntry: doctor,
-      doctorPilot: pilots.get(doctor.pilotId) ?? null,
+      doctorPilot: doctor ? (pilots.get(doctor.pilotId) ?? null) : null,
       options,
       random,
     });
-    if (healingDaysReduced !== 0) {
-      days = healingDaysReduced;
-      helped = healingDaysReduced > 0;
-    }
+    injuries[index] = {
+      ...injury,
+      daysToHeal: injury.daysToHeal - healingDaysReduced,
+      ...(doctor ? { treated: true } : {}),
+    };
+    if (outcome === 'treated') jobs += 1;
   }
-  const after = healInjuries({ ...patient, injuries }, days);
+  return { days: recoveryDaysOn(options, date), jobs };
+}
+
+/** One day's change to a patient: the doctor's work, then the healing. */
+function careFor(
+  patient: ICampaignRosterEntry,
+  doctor: ICampaignRosterEntry | null,
+  day: ICareDay,
+) {
+  const {
+    campaign: { options },
+    random,
+  } = day;
+  const injuries = [...(patient.injuries ?? [])];
+  const advanced = options.medicalSystem === MedicalSystem.ADVANCED;
+  const check = advanced ? checkEach : checkOne;
+  const { days, jobs } = check(injuries, patient, doctor, day);
+  const after = healInjuries({ ...patient, injuries }, days, advanced);
   // MekHQ: one in six, and only when no doctor ever worked on the injury
   // (`InjuryUtil.java:590`).
   const lasting = options.permanentInjuries
@@ -104,7 +164,7 @@ function careFor(
     ...after,
     injuries: [...after.injuries, ...lasting],
     lasting,
-    helped,
+    jobs,
   };
 }
 
@@ -162,7 +222,7 @@ export function processHealing(day: ICareDay): {
   const news: { personId: string; text: string }[] = [];
   const doctors = assignDoctors(day.entries, day.pilots, day.campaign.options);
 
-  /** Treatments that worked, by doctor. */
+  /** Finished treatments, by doctor. */
   const jobs = new Map<string, number>();
 
   for (const entry of day.entries) {
@@ -182,8 +242,8 @@ export function processHealing(day: ICareDay): {
 
     const doctor = doctors.get(personId) ?? null;
     const care = careFor(patient, doctor, day);
-    if (doctor && care.helped)
-      jobs.set(doctor.pilotId, (jobs.get(doctor.pilotId) ?? 0) + 1);
+    if (doctor && care.jobs)
+      jobs.set(doctor.pilotId, (jobs.get(doctor.pilotId) ?? 0) + care.jobs);
     const returnedToActive = canReturnToDuty(care.injuries, care.recoveryTime);
     patches.set(personId, {
       injuries: care.injuries,
