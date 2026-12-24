@@ -9,6 +9,10 @@ import {
   iNarcPodTargetKey,
 } from '@/utils/gameplay/specialWeaponMechanics';
 
+import {
+  EFFECT_WITHOUT_DAMAGE,
+  PhysicalAttackEffect,
+} from './PhysicalAttackEffect';
 import { attackTypeLabel, REASON_COPY } from './PhysicalAttackPanel.helpers';
 import { RollText } from './RollText';
 
@@ -209,11 +213,16 @@ function optionAriaLabel(
   reasonTooltip: string,
 ): string {
   const label = attackTypeLabel(option.attackType, option.limb);
-  return `${label} — ${optionTargetNumberLabel(option)}, ${option.damage.targetDamage} damage${
+  const { targetDamage } = option.damage;
+  const effect =
+    EFFECT_WITHOUT_DAMAGE[option.attackType]?.words ??
+    (targetDamage > 0 ? `${targetDamage} damage` : 'no damage');
+  return `${label} — ${optionTargetNumberLabel(option)}, ${effect}${
     isEligible ? '' : ` (disabled: ${reasonTooltip})`
   }`;
 }
 
+/** The roll, then what a hit does; an attack without damage has only its roll. */
 function optionDamageSummary(option: IPhysicalAttackOption): string {
   const selfDamage =
     option.selfRisk.damageToAttacker > 0
@@ -224,7 +233,8 @@ function optionDamageSummary(option: IPhysicalAttackOption): string {
   const { targetDamage, damageOnSpikes } = option.damage;
   const spikes =
     damageOnSpikes === undefined ? '' : ` (${damageOnSpikes} on spikes)`;
-  return `${optionTargetNumberLabel(option)} — ${targetDamage} dmg${spikes}${selfDamage}${missFall}`;
+  const damage = targetDamage > 0 ? ` — ${targetDamage} dmg${spikes}` : '';
+  return `${optionTargetNumberLabel(option)}${damage}${selfDamage}${missFall}`;
 }
 
 interface OptionRowProps {
@@ -266,6 +276,10 @@ function PhysicalAttackOptionRow({
       </span>
       <span className="text-text-theme-muted">
         <RollText text={optionDamageSummary(option)} />
+        <PhysicalAttackEffect
+          attackType={option.attackType}
+          separator={' — '}
+        />
       </span>
       {!isEligible && reasonTooltip && (
         <span className="text-xs text-red-400">{reasonTooltip}</span>
@@ -313,7 +327,7 @@ function PhysicalAttackOptionRow({
             aria-expanded={previewOpen}
             aria-controls={previewOpen ? previewId : undefined}
             aria-label={`${previewOpen ? 'Hide' : 'Show'} ${attackLabel} preview`}
-            className="focus-visible:outline-accent flex min-h-11 flex-1 cursor-pointer flex-col justify-center rounded text-left text-xs focus-visible:outline-2"
+            className="focus-visible:outline-accent flex min-h-11 flex-1 cursor-pointer flex-col justify-center rounded !px-0 text-left text-xs focus-visible:outline-2"
             data-testid={physicalAttackPreviewToggleId(option)}
           >
             {rowText}

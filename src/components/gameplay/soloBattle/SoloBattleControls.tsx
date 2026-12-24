@@ -22,6 +22,7 @@ import {
 import { FacingPicker } from '../FacingPicker';
 import { FACING_LABELS } from '../FacingPicker.model';
 import { backwardLabel } from '../movementTypeLabels';
+import { PhysicalAttackEffect } from '../PhysicalAttackEffect';
 import { attackTypeLabel } from '../PhysicalAttackPanel.helpers';
 import { RollText } from '../RollText';
 import { ShakeOffSwarmOrder } from '../ShakeOffSwarmOrder';
@@ -351,7 +352,15 @@ export function PhysicalControls(
                         : `TN ${option.toHit.finalToHit}`
                     }
                   />{' '}
-                  · {option.damage.targetDamage} dmg
+                  {option.damage.targetDamage > 0 && (
+                    <>
+                      · <RollText text={`${option.damage.targetDamage} dmg`} />
+                    </>
+                  )}
+                  <PhysicalAttackEffect
+                    attackType={option.attackType}
+                    separator="· "
+                  />
                   {option.damage.damageOnSpikes !== undefined &&
                     ` (${option.damage.damageOnSpikes} on spikes)`}
                 </span>
