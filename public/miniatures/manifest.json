@@ -1227,6 +1227,13 @@
       "listing": "https://www.thingiverse.com/thing:3967995",
       "license": "https://creativecommons.org/licenses/by/4.0/",
       "note": "Daniel Graham (Dridge) describes this Hornet as a scratch build in Microsoft 3D Builder. Converted from the complete 10 mm print."
+    },
+    "rifleman-original": {
+      "title": "Rifleman (original design)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "Original model built in code for MekStation."
     }
   },
   "bodies": [
@@ -12662,6 +12669,62 @@
           "thumbnail": {
             "sha256": "8360ed46807882f71f887b717deb22598287ae6580c228027d6c028a63385d2b",
             "bytes": 16508
+          }
+        }
+      ]
+    },
+    {
+      "referenceId": "rifleman-rfl-3n",
+      "chassis": "Rifleman",
+      "tonnage": 60,
+      "variantIds": [
+        "rifleman-c",
+        "rifleman-c-2",
+        "rifleman-c-3",
+        "rifleman-rfl-3b",
+        "rifleman-rfl-3c",
+        "rifleman-rfl-3cr",
+        "rifleman-rfl-3k-cool-head",
+        "rifleman-rfl-3n",
+        "rifleman-rfl-3n-legend-killer-2",
+        "rifleman-rfl-4d",
+        "rifleman-rfl-4d-cyrus",
+        "rifleman-rfl-5cs",
+        "rifleman-rfl-5d",
+        "rifleman-rfl-5m",
+        "rifleman-rfl-6d",
+        "rifleman-rfl-6x",
+        "rifleman-rfl-7g",
+        "rifleman-rfl-7m",
+        "rifleman-rfl-7n",
+        "rifleman-rfl-7n2",
+        "rifleman-rfl-7x",
+        "rifleman-rfl-8d",
+        "rifleman-rfl-8x",
+        "rifleman-rfl-9t",
+        "rifleman-rfl-x3-muse-wind"
+      ],
+      "defaultModel": "rifleman-original",
+      "models": [
+        {
+          "id": "rifleman-original",
+          "name": "Original",
+          "source": "rifleman-original",
+          "original": "Rifleman-RFL-3N.stl",
+          "sourceHash": "3f1cc4ffca69a51043232de79de0056d23b0c6d3824abb251df561e5a547f0d9",
+          "board": {
+            "sha256": "e6586f0469c4cd9fa54e89f58034095e33d57274ff3cc556e756896a3c709527",
+            "bytes": 418068,
+            "triangles": 8860
+          },
+          "studio": {
+            "sha256": "d07d54e1f75417a0e6ebfb8d8ea25a5170baecd90b462d592d4b6fffbe6c4941",
+            "bytes": 1398748,
+            "triangles": 42188
+          },
+          "thumbnail": {
+            "sha256": "296ae0acc3592993a3cd41631d57ea7c628624d7f1a4f2c92c4dc376ca6e5dc0",
+            "bytes": 13570
           }
         }
       ]

@@ -240,6 +240,7 @@
   "scripts/miniatures/__tests__/galleryResults.test.ts": 1370,
   "scripts/miniatures/__tests__/galleryRetainedHeadOptic.test.ts": 1500,
   "scripts/miniatures/__tests__/galleryReview.test.ts": 4040,
+  "scripts/miniatures/__tests__/galleryRiflemanGuns.test.ts": 31000,
   "scripts/miniatures/__tests__/galleryRoofCannon.test.ts": 880,
   "scripts/miniatures/__tests__/galleryRoofLaunchers.test.ts": 2370,
   "scripts/miniatures/__tests__/galleryRosters.test.ts": 1580,

@@ -3216,6 +3216,7 @@
   "scripts/miniatures/__tests__/galleryRetainedHeadOptic.test.ts",
   "scripts/miniatures/__tests__/galleryRetractableBlade.test.ts",
   "scripts/miniatures/__tests__/galleryRetractedTransfer.test.ts",
+  "scripts/miniatures/__tests__/galleryRiflemanGuns.test.ts",
   "scripts/miniatures/__tests__/galleryRolledArmPorts.test.ts",
   "scripts/miniatures/__tests__/galleryRoofAttachments.test.ts",
   "scripts/miniatures/__tests__/galleryRoofBattery.test.ts",

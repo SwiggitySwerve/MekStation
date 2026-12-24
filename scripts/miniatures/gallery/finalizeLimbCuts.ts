@@ -22,6 +22,7 @@ import { mediumLegCuts } from './mediumLegCuts';
 import { orionCuts } from './orionCuts';
 import { refinedHipCuts } from './refinedHipCuts';
 import { refinedShoulderCuts } from './refinedShoulderCuts';
+import { riflemanCuts } from './riflemanCuts';
 import { waistTrimCuts } from './waistTrimCuts';
 import { warhammerLegCuts } from './warhammerLegCuts';
 import { warhammerShoulderCuts } from './warhammerShoulderCuts';
@@ -69,6 +70,7 @@ export function finalizeLimbCuts(
     jagermechWaistTrim,
     dervishTorsoCuts,
     cyclopsCuts,
+    riflemanCuts,
   ])
     cuts = adjust(table.chassisId, surfaces, cuts);
   if (cuts === original) return { table, sectionIssues, adjustedCuts };

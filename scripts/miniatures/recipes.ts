@@ -32,6 +32,7 @@ const treatment = z.strictObject({
   reachingArms: pair.optional(),
   fusedArms: pair.optional(),
   cockpit: z.tuple([number, number, number, number.positive(), number]),
+  paintShells: z.literal(true).optional(),
   panels: z
     .array(z.tuple([z.enum(M), number, number, number, number, number, number]))
     .optional(),
@@ -148,6 +149,7 @@ export function checkRecipes(
  * The cockpit uses x centre, front threshold, visor height, half width and
  * shell half height. Negative half heights select a recessed glass strip. */
 function markings({
+  paintShells,
   panels,
   cockpit,
   waist,
@@ -165,11 +167,13 @@ function markings({
     min: [x - width, depth, floor],
     max: [x + width, 125, top],
   });
-  const regions: IPaintRegion[] = [
-    eye(M.Eye, w * 0.8, z - 1.3, z + 1.1, y + (shell > 0 ? 3 : 0)),
-    eye(shell > 0 ? M.Helmet : M.Frame, w, z - h, z + h, y),
-    eye(M.Trim, w * 1.24, z + h, z + h + 2.5, y - 2),
-  ];
+  const regions: IPaintRegion[] = paintShells
+    ? []
+    : [
+        eye(M.Eye, w * 0.8, z - 1.3, z + 1.1, y + (shell > 0 ? 3 : 0)),
+        eye(shell > 0 ? M.Helmet : M.Frame, w, z - h, z + h, y),
+        eye(M.Trim, w * 1.24, z + h, z + h + 2.5, y - 2),
+      ];
   function panel(
     material: M,
     left: number,
@@ -189,6 +193,7 @@ function markings({
     });
   }
   for (const p of panels ?? []) panel(...p);
+  if (paintShells) return regions;
   // Recess the turntable, knee and ankle hardware. Keep the large surfaces
   // in team paint and pick out the raised upper edges and forward barrels.
   panel(M.Frame, 0, 20, -40, 35, waist - 3.5, waist + 2);
@@ -217,6 +222,7 @@ export function modelTreatment(
     Math.min(34.3, 17 + tonnage * 0.25) / boardScaleFactor(tonnage);
   return {
     ...frame,
+    ...(frame.paintShells ? { preserveCockpit: cockpit } : {}),
     paint: markings({ ...frame, cockpit, panels }),
     height: Math.min(54, 44 + tonnage * 0.1),
     radius,

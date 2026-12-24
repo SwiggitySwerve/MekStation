@@ -78,6 +78,22 @@
     "notes": ["strip-unlabeled:ostscout-mid-jump"],
     "why": "The print names no version, and its one gun comes off leaving a short collar in the lower chest which is capped flat."
   },
+  "rifleman-rfl-3n": {
+    "sourceHash": "3f1cc4ffca69a51043232de79de0056d23b0c6d3824abb251df561e5a547f0d9",
+    "notes": [
+      "strip-unlabeled:rifleman-original",
+      "strip-paired:0/6",
+      "board:strip-unresolved:Left Arm:front:0/2",
+      "board:strip-unresolved:Right Arm:front:0/2",
+      "board:strip-unresolved:Left Torso:front:0/1",
+      "board:strip-unresolved:Right Torso:front:0/1",
+      "studio:strip-unresolved:Left Arm:front:0/2",
+      "studio:strip-unresolved:Right Arm:front:0/2",
+      "studio:strip-unresolved:Left Torso:front:0/1",
+      "studio:strip-unresolved:Right Torso:front:0/1"
+    ],
+    "why": "The Rifleman is built without guns. Both arms end in flat closed faces and the chest ports are closed panels, so there is no barrel to remove."
+  },
   "thunderbolt-tdr-5s": {
     "sourceHash": "8f23df82a1b925e2907b3df96ba9aa57908d90105df64b0bbffa3f58db6a5778",
     "notes": [
