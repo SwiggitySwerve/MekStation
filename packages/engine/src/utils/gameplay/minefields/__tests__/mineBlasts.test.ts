@@ -4,6 +4,8 @@ import type { IGameEvent, IRepresentedMinefieldState } from '@/types/gameplay';
 import { catalogBattle } from '@/engine/__tests__/catalogBattle';
 import { applyMovementMinefieldEffects } from '@/simulation/runner/phases/movementMines';
 import { GameEventType, GamePhase, MovementType } from '@/types/gameplay';
+import { deriveState } from '@/utils/gameplay/gameState';
+import { appendUnitFall } from '@/utils/gameplay/unitFall';
 
 const LOCUST = 'battlemechs/1-age-of-war/standard/Locust LCT-1V';
 
@@ -68,5 +70,51 @@ describe('a blast in the simulator', () => {
     expect(crits(simulated.events).map((event) => event.payload)).toEqual(
       crits(played).map((event) => event.payload),
     );
+  });
+});
+
+describe('a Mech that falls in a mined hex', () => {
+  /** The unit stands on the field and falls; `mine` is its detonation roll. */
+  const fallOnMine = (mine: readonly number[]) => {
+    const scout = catalogBattle(LOCUST, 6);
+    const start =
+      scout.session.getSession().currentState.units[scout.attacker.id].position;
+    const battle = catalogBattle(LOCUST, 6, undefined, [], {
+      minefields: {
+        [`${start.q},${start.r}`]: { type: 'conventional', damagePerLeg: 6 },
+      },
+    });
+    const session = battle.session.getSession();
+    // Side, the hit location, the pilot's roll, then the mine.
+    const queue = [3, 3, 3, 3, 3, ...mine];
+    let drawn = 0;
+    const after = appendUnitFall(session, {
+      unitId: battle.attacker.id,
+      pilotingTarget: 5,
+      d6Roller: () => {
+        drawn += 1;
+        return queue.shift() ?? 3;
+      },
+    });
+    const unit = (state: typeof session) =>
+      state.currentState.units[battle.attacker.id];
+    return { before: unit(session), after: unit(after), after_: after, drawn };
+  };
+
+  it('sets it off on 12', () => {
+    const { before, after, after_ } = fallOnMine([6, 6]);
+
+    expect(after.armor.left_leg).toBeLessThan(before.armor.left_leg);
+    expect(after.armor.right_leg).toBeLessThan(before.armor.right_leg);
+    expect(deriveState(after_.id, after_.events).units).toEqual(
+      after_.currentState.units,
+    );
+  });
+
+  it('leaves it on 11', () => {
+    const { before, after, drawn } = fallOnMine([6, 5]);
+
+    expect(after.armor.left_leg).toBe(before.armor.left_leg);
+    expect(drawn).toBe(7);
   });
 });

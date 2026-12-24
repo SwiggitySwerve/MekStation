@@ -29,7 +29,13 @@ import {
 } from '../gameSessionPhysicalDamageEvents';
 import { checkAndQueueDamagePSRs } from '../gameSessionPSR';
 import { coordToKey } from '../hexMath';
-import { enterMinedHex, enterMinedSteps, type IMineHost } from './mineEntry';
+import { effectiveSessionGrid } from '../sessionTerrain';
+import {
+  enterMinedHex,
+  enterMinedSteps,
+  fallIntoMinedHex,
+  type IMineHost,
+} from './mineEntry';
 import { revealRepresentedMinefield } from './mineState';
 import {
   type IVehicleMineInput,
@@ -187,6 +193,30 @@ export function appendMovementMines(
         }));
   return appendMineEffects(session, options, GamePhase.Movement, (host) =>
     enterMinedSteps(host, unitId, steps),
+  );
+}
+
+/**
+ * The mine under a unit that has just fallen. `grid` omitted: the board the
+ * battle recorded.
+ */
+export function appendFallMines<Log extends ICombatLog>(
+  log: Log,
+  options: {
+    readonly unitId: string;
+    readonly grid: IHexGrid | undefined;
+    readonly d6Roller: D6Roller;
+  },
+): Log {
+  const grid = effectiveSessionGrid(log, options.grid) ?? {
+    config: { radius: 0 },
+    hexes: new Map(),
+  };
+  return appendMineEffects(
+    log,
+    { grid, d6Roller: options.d6Roller },
+    log.currentState.phase,
+    (host) => fallIntoMinedHex(host, options.unitId),
   );
 }
 

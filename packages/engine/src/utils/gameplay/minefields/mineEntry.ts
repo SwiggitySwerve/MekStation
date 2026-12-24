@@ -1,5 +1,5 @@
 /**
- * What happens when a unit enters a mined hex, for the player's battle, hosted
+ * What happens when a unit enters or falls in a mined hex, for the player's battle, hosted
  * matches, the computer player and the simulator. Each caller supplies an
  * `IMineHost` that records the outcome its own way; the dice, the targets and
  * the damage are decided here.
@@ -77,6 +77,7 @@ type MineStep = {
 
 const DEFAULT_MINE_DETONATION_TARGET = 9;
 const EAGLE_EYES_MINE_DETONATION_TARGET_MODIFIER = 2;
+const FALL_MINE_DETONATION_TARGET = 12;
 const EMP_BATTLEMECH_NO_EFFECT_MAX = 6;
 const EMP_BATTLEMECH_INTERFERENCE_MAX = 8;
 /** Damage comes in blows of five (TWGameManager.java:8152-8161). */
@@ -161,8 +162,44 @@ export function enterMinedHex(
   if (!minefield || minefield.effect === 'active-ground-suppressed') return;
   if (!detonates(unit, host.d6Roller, minefield.detonationTarget)) return;
 
-  applyMinefieldToMech(host, unitId, to, minefield);
+  setOffOnMech(host, unitId, to, minefield);
+}
 
+/**
+ * A 'Mech that falls in a mined hex may set the field off, on 12 whatever else
+ * applies (TWGameManager.java:25160-25162). Only the fields a unit steps into
+ * can: not EMP or vibrabomb fields (:7988-7992), nor an active field, which
+ * waits for a jump (:8050-8055). No piloting check is queued: the unit is down.
+ */
+export function fallIntoMinedHex(host: IMineHost, unitId: string): void {
+  const unit = host.state().units[unitId];
+  if (!unit || unit.destroyed || !isMineableMech(unit)) return;
+  const minefield = minefieldAt(host.state(), host.grid, unit.position, {
+    isGroundEntry: true,
+  });
+  if (
+    minefield?.effect !== 'conventional-damage' &&
+    minefield?.effect !== 'inferno-external-heat'
+  ) {
+    return;
+  }
+  if (roll2d6(host.d6Roller).total < FALL_MINE_DETONATION_TARGET) return;
+  setOffOnMech(
+    { ...host, queuePsr: () => undefined, settleMech: () => undefined },
+    unitId,
+    unit.position,
+    minefield,
+  );
+}
+
+/** The blast under a 'Mech, then what the detonation does to the field. */
+function setOffOnMech(
+  host: IMineHost,
+  unitId: string,
+  hex: IHexCoordinate,
+  minefield: RepresentedMinefieldEntry,
+): void {
+  applyMinefieldToMech(host, unitId, hex, minefield);
   if (minefield.stateCoord && minefield.stateMinefield) {
     changeAfterDetonation(
       host,
