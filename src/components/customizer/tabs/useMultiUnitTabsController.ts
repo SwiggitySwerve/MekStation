@@ -13,6 +13,7 @@ import {
 } from '@/hooks/useCustomizerRouter';
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
 import { useUIBehaviorStore } from '@/stores/useUIBehaviorStore';
+import { plural } from '@/utils/formatting/plural';
 
 import type { CreateUnit } from './NewTabModal.constants';
 
@@ -328,7 +329,7 @@ export function useMultiUnitTabsController(): UseMultiUnitTabsControllerResult {
   const handleImportComplete = useCallback(
     (count: number) => {
       showToast({
-        message: `Imported ${count} unit(s)`,
+        message: `Imported ${plural(count, 'unit')}`,
         variant: 'success',
       });
       setIsImportDialogOpen(false);
