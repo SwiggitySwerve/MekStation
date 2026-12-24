@@ -59,6 +59,10 @@ export interface IPhysicalAttackInput {
   /** The arc a kick reaches from: the legs' facing, a tripod's torso. */
   readonly targetArcFromFeet?: FiringArc;
   readonly attackerIsTripod?: boolean;
+  /** A QuadVee on its tracks or wheels, or a LAM in fighter mode. */
+  readonly attackerOutOfMekMode?: boolean;
+  /** A QuadVee on its tracks or wheels. */
+  readonly targetIsDrivingQuadVee?: boolean;
   /** A weapon in a quad's front leg, its arm location, fired this turn. */
   readonly leftFrontLegWeaponFiredThisTurn?: boolean;
   readonly rightFrontLegWeaponFiredThisTurn?: boolean;

@@ -191,6 +191,7 @@ const SOURCE = {
   evasionBonus: 'battle',
   sprintedThisTurn: 'battle',
   skiddedThisTurn: 'battle',
+  convertedThisTurn: 'battle',
   isLoadingOrUnloadingCargo: 'battle',
   torsoTwist: 'battle',
   frontTurretOffset: 'battle',

@@ -360,6 +360,8 @@ export interface IUnitGameState {
   readonly sprintedThisTurn?: boolean;
   /** It skidded this turn: attacks on it take +2 (Compute.java:3074). */
   readonly skiddedThisTurn?: boolean;
+  /** A QuadVee or LAM changed its mode this turn: its shots take +3. */
+  readonly convertedThisTurn?: boolean;
   /**
    * Whether this unit is loading or unloading cargo this turn. Explicit true
    * blocks source-backed physical attack declarations by this attacker;

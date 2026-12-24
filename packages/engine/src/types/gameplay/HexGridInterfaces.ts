@@ -125,6 +125,8 @@ export interface IMovementWaterCapability {
   readonly limitedAmphibious?: boolean;
   /** Flotation hull equipment; lifts tracked/wheeled vehicle water terrain prohibition. */
   readonly flotationHull?: boolean;
+  /** A QuadVee on its tracks or wheels: it may drive under water. */
+  readonly sealedDrive?: boolean;
   /** Terrain Master: Frogman reduces represented deep-water movement cost. */
   readonly frogmanSpecialist?: boolean;
 }

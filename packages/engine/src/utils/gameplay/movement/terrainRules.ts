@@ -88,7 +88,8 @@ export function blocksWaterMovement(
   if (movementType === 'tracked' || movementType === 'wheeled') {
     return !(
       context.waterCapability?.fullyAmphibious ||
-      context.waterCapability?.flotationHull
+      context.waterCapability?.flotationHull ||
+      context.waterCapability?.sealedDrive
     );
   }
   return false;

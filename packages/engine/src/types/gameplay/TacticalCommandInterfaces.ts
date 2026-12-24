@@ -37,6 +37,7 @@
  * bind to `activeUnit` only.
  */
 
+import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 import type {
   IPhysicalAttackOption,
   PhysicalAttackInvalidReason,
@@ -275,6 +276,8 @@ export interface ITacticalCommandContext {
   readonly activeUnitStandUpImpossibleReason?: string;
   /** Active unit component damage used by posture commands with damage-scaled costs. */
   readonly activeUnitComponentDamage?: IComponentDamageState;
+  /** The active unit's critical slots, for what a QuadVee pays to convert. */
+  readonly activeUnitCriticalSlots?: CriticalSlotManifest;
   /** Active unit gyro type used by damage-sensitive runtime movement gates. */
   readonly activeUnitGyroType?: string;
   /** Active unit destroyed locations used by posture commands with limb gates. */

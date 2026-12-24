@@ -188,11 +188,12 @@ export function adaptUnitFromData(
     ? mekChassisIdentityFromUnitData(unitData)
     : undefined;
   const cockpitType = hydratePilotingCockpitFromFullUnit(fullUnit);
-  const isQuad = chassisIdentity === 'quad';
+  // A QuadVee is a four-legged 'Mech in both modes (BTObject.isQuadMek).
+  const isQuad = chassisIdentity === 'quad' || chassisIdentity === 'quadvee';
   const isTripod = chassisIdentity === 'tripod';
   const explicitConversionMode =
     chassisIdentity === 'quadvee'
-      ? explicitQuadVeeConversionModeFromUnitData(unitData)
+      ? (explicitQuadVeeConversionModeFromUnitData(unitData) ?? 'mek')
       : undefined;
   const tonnage = (unitData.tonnage as number) ?? 50;
   const heatSinks = hydrateHeatSinksFromFullUnit(fullUnit);

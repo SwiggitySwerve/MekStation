@@ -265,6 +265,7 @@ export type PhysicalAttackInvalidReason =
   | 'DestinationBlocked'
   | 'AttackerNotSquad'
   | 'AttackerNotProto'
+  | 'AttackerConverted'
   | 'SquadFiredThisTurn'
   | 'SquadFlying'
   | 'SquadBurdened'

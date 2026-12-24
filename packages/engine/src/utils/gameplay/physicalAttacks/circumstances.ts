@@ -4,6 +4,7 @@ import type { ITerrainFeature } from '@/types/gameplay/TerrainTypes';
 import type { IPhysicalAttackInput } from './types';
 
 import { determineArc } from '../firingArcs';
+import { isDrivingQuadVee } from '../movement/quadVee';
 import {
   calculateDodgeManeuverModifier,
   calculateJumpingJackModifier,
@@ -23,6 +24,7 @@ import { gasAttackFacts } from './gasAttack';
 import { isMuleKick } from './kickLeg';
 import { legAttackFacts } from './legAttack';
 import { swarmFacts } from './swarmAttack';
+import { normalizedLamConversionMode } from './unitState';
 
 /**
  * How both units moved this turn and how the target stands, for every number a
@@ -49,6 +51,8 @@ export function physicalAttackCircumstances(
   | 'targetArcFromTorso'
   | 'targetArcFromFeet'
   | 'attackerIsTripod'
+  | 'attackerOutOfMekMode'
+  | 'targetIsDrivingQuadVee'
   | 'muleKick'
   | 'legAttack'
   | 'gasAttack'
@@ -70,6 +74,10 @@ export function physicalAttackCircumstances(
     attackerSprinted: attacker.sprintedThisTurn,
     attackerHasModularArmor,
     attackerCriticalSlots: attacker.criticalSlotManifest,
+    ...((isDrivingQuadVee(attacker) ||
+      normalizedLamConversionMode(attacker.conversionMode) === 'fighter') && {
+      attackerOutOfMekMode: true,
+    }),
   };
   if (!target) return own;
 
@@ -100,6 +108,7 @@ export function physicalAttackCircumstances(
     ...(target.combatState?.kind === 'vehicle' &&
       vehicleSixSideClass(target.combatState.state.armor, target.unitType) ===
         'large_support' && { targetIsLargeSupport: true }),
+    ...(isDrivingQuadVee(target) && { targetIsDrivingQuadVee: true }),
     ...(swarm && { swarm }),
     ...(frenzy && { frenzy }),
     targetArcFromTorso,

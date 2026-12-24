@@ -53,6 +53,7 @@ import {
   normalizeWeaponMountLocation,
 } from './hullDownRestrictions';
 import { canFireInSameHex } from './infantry/ranged';
+import { isQuadVee, quadVeeTurretRange } from './movement/quadVee';
 import { protoCriticals } from './protomech/criticalHits';
 import { frontTurretFacingOf } from './vehicleFiringArc';
 import { weaponMountCoversTargetArc } from './weaponMountArcs';
@@ -120,12 +121,22 @@ const MECH_TORSO_TWIST_UNIT_TYPE_KEYS: ReadonlySet<string> = new Set([
  * How many hexsides a 'Mech can turn its torso from its facing. No Torso Twist
  * turns none. A four-legged 'Mech turns none without Extended Torso Twist and
  * one with it (`QuadMek.java:251-265`). Any other 'Mech turns one, or two with
- * the quirk. A ProtoMech without legs turns nothing; on four legs its main gun
+ * the quirk. A QuadVee's torso is a turret (`quadVeeTurretRange`). A ProtoMech without legs turns nothing; on four legs its main gun
  * turns to any side (`ProtoMek.java:524-540`).
  */
 export function torsoTwistRange(
   unit: Pick<IUnitGameState, 'isQuad' | 'unitQuirks'> &
-    Partial<Pick<IUnitGameState, 'combatState' | 'destroyedLocations'>>,
+    Partial<
+      Pick<
+        IUnitGameState,
+        | 'combatState'
+        | 'destroyedLocations'
+        | 'conversionMode'
+        | 'unitType'
+        | 'componentDamage'
+        | 'gyroType'
+      >
+    >,
 ): 0 | 1 | 2 | 3 {
   if (unit.combatState?.kind === 'proto') {
     const { combatState, destroyedLocations = [] } = unit;
@@ -137,6 +148,7 @@ export function torsoTwistRange(
     if (!onlyMainGunTurns(unit)) return 1;
     return combatState.state.hasMainGun ? 3 : 0;
   }
+  if (isQuadVee(unit)) return quadVeeTurretRange(unit);
   const quirks = unit.unitQuirks ?? [];
   if (quirks.includes('no_twist')) return 0;
   const extended = quirks.includes('ext_twist');

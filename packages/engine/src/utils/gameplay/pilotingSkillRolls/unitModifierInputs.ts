@@ -3,6 +3,8 @@ import type { IGameUnit, IUnitGameState } from '@/types/gameplay';
 import type { IPSRResolutionOptions } from './modifierResolution';
 
 import { pilotingFatigueModifier } from '../crewFatigue';
+import { isDrivingQuadVee, isQuadVee } from '../movement/quadVee';
+import { isRuntimeConversionInProgress } from '../movement/runtimeConversionMode';
 import { destroyedSensorSlots } from '../sensorDamage';
 import { weatherPilotingModifiers } from './weatherModifiers';
 
@@ -42,7 +44,12 @@ export function buildPsrUnitModifierInputs(
     neuralInterfaceActive: state.neuralInterfaceActive,
     neuralInterfaceMode: state.neuralInterfaceMode,
     hasDNICockpitMod: state.hasDNICockpitMod,
-    isQuadMek: state.isQuad ?? unit?.isQuad ?? false,
+    // On tracks or wheels, or while it converts, a QuadVee has no legs to
+    // steady it (QuadMek.java:328-331, QuadVee.java:488-497).
+    isQuadMek:
+      (state.isQuad ?? unit?.isQuad ?? false) &&
+      !isDrivingQuadVee(state) &&
+      !(isQuadVee(state) && isRuntimeConversionInProgress(state)),
     isTripodMek: state.isTripod ?? unit?.isTripod,
     destroyedLocations: state.destroyedLocations,
     pilotConscious: state.pilotConscious,

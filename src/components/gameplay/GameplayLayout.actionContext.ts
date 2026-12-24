@@ -127,6 +127,7 @@ export function buildTacticalActionContext({
     activeUnitInfantryMountHeight: selectedUnit?.infantryMountHeight,
     activeUnitStandUpImpossibleReason: selectedStandUpImpossibleReason,
     activeUnitComponentDamage: selectedUnit?.componentDamage,
+    activeUnitCriticalSlots: selectedUnit?.criticalSlotManifest,
     activeUnitGyroType: selectedUnit?.gyroType,
     activeUnitDestroyedLocations: selectedUnit?.destroyedLocations,
     optionalRules,

@@ -109,6 +109,7 @@ const ALL_REASON_CODES = [
   'ShieldRaised',
   'AttackerNotSquad',
   'AttackerNotProto',
+  'AttackerConverted',
   'SquadFiredThisTurn',
   'SquadFlying',
   'SquadBurdened',

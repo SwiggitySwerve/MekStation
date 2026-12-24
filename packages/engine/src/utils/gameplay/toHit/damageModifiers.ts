@@ -24,9 +24,9 @@ import { getSharpshooterBonus } from '../spaModifiers';
  */
 export function rangedCrewHitModifiers(
   unit: Parameters<typeof gunneryFatigueModifier>[0] &
-    Pick<IUnitGameState, 'pilotWounds'>,
+    Pick<IUnitGameState, 'pilotWounds' | 'convertedThisTurn'>,
 ): readonly IToHitModifierDetail[] {
-  const hits = crewHitModifiers(unit);
+  const hits = [...crewHitModifiers(unit), ...conversionModifiers(unit)];
   if (!gunneryFatigueModifier(unit)) return hits;
   return [
     ...hits,
@@ -35,6 +35,21 @@ export function rangedCrewHitModifiers(
       value: 1,
       source: 'other',
       description: 'The crew is fatigued: +1',
+    },
+  ];
+}
+
+/** A QuadVee or LAM that changed mode (ComputeAttackerToHitMods.java:191-199). */
+function conversionModifiers(
+  unit: Pick<IUnitGameState, 'convertedThisTurn'>,
+): readonly IToHitModifierDetail[] {
+  if (!unit.convertedThisTurn) return [];
+  return [
+    {
+      name: 'Converting',
+      value: 3,
+      source: 'other',
+      description: 'The attacker changed its mode this turn: +3',
     },
   ];
 }

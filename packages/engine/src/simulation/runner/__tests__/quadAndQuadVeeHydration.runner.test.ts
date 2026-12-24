@@ -235,15 +235,15 @@ describe('SimulationRunnerState & UnitHydration Quad/QuadVee hydration', () => {
     const data = runnerHydratedData(arion);
 
     const mekState = runnerConstruction(data).state;
-    expect('isQuad' in mekState).toBe(false);
+    expect(mekState.isQuad).toBe(true);
     expect('isTripod' in mekState).toBe(false);
-    expect('conversionMode' in mekState).toBe(false);
+    expect(mekState.conversionMode).toBe('mek');
 
     const [gameUnit] = synthesizeGameUnits(
       SINGLE_PLAYER_CONFIG,
       new Map([['player-1', data]]),
     );
-    expect('isQuad' in gameUnit).toBe(false);
+    expect(gameUnit.isQuad).toBe(true);
 
     const capability = toMovementCapability(adaptUnitFromData(arion));
     expect(capability).toEqual({
@@ -253,6 +253,7 @@ describe('SimulationRunnerState & UnitHydration Quad/QuadVee hydration', () => {
       movementHeatProfile: 'mek',
       unitHeight: 1,
       unitHeightProfile: { kind: 'quadvee', standingHeight: 1 },
+      standUpCapability: { standUpLegProfile: 'quad' },
     });
 
     // Mek mode: ordinary (+1 -> 2 MP), MA (+0 -> 1 MP), prone can attempt stand-up.
@@ -283,7 +284,7 @@ describe('SimulationRunnerState & UnitHydration Quad/QuadVee hydration', () => {
         unitPiloting: 5,
         movementCapability: capability,
       }).required,
-    ).toBe(true);
+    ).toBe(false);
 
     // Vehicle mode (runtime conversionMode: 'tracked', 'vehicle', or 1):
     // tracked runtime capability, mekLegProfile stripped, lateral shift blocked, stand-up blocked.
@@ -316,7 +317,7 @@ describe('SimulationRunnerState & UnitHydration Quad/QuadVee hydration', () => {
       ).toBe(false);
     }
 
-    // Explicit static conversionMode on fullUnit is preserved on hydrated state without encoding isQuad.
+    // Explicit static conversionMode on fullUnit is preserved on hydrated state.
     const staticVehicleArion = {
       ...arion,
       conversionMode: 'tracked',
@@ -327,7 +328,7 @@ describe('SimulationRunnerState & UnitHydration Quad/QuadVee hydration', () => {
     const staticVehicleCap = toMovementCapability(
       adaptUnitFromData(staticVehicleArion),
     );
-    expect('isQuad' in staticVehicleState).toBe(false);
+    expect(staticVehicleState.isQuad).toBe(true);
     expect(staticVehicleState.conversionMode).toBe('tracked');
     expect(staticVehicleCap?.unitHeight).toBe(0);
     expect(staticVehicleCap?.unitHeightProfile).toEqual({

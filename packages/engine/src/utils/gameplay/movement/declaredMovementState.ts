@@ -21,6 +21,7 @@ type Move = Pick<
   | 'facing'
   | 'movementType'
   | 'mpUsed'
+  | 'conversionStepCount'
   | 'hexesMoved'
   | 'steps'
   | 'backward'
@@ -40,6 +41,7 @@ type DeclaredMovementState = Pick<
   | 'isEvading'
   | 'evasionBonus'
   | 'sprintedThisTurn'
+  | 'convertedThisTurn'
   | 'movementMpThisTurn'
 >;
 
@@ -65,6 +67,7 @@ export function declaredMovementState(
     isEvading,
     evasionBonus: isEvading ? 1 : undefined,
     sprintedThisTurn: payload.movementType === MovementType.Sprint,
+    ...(payload.conversionStepCount ? { convertedThisTurn: true } : {}),
     ...(hasPoorPerformance(unit) ? { movementMpThisTurn: payload.mpUsed } : {}),
   };
 }

@@ -34,6 +34,16 @@ export function selectPhysicalHitTable(
   input: IPhysicalAttackInput,
 ): PhysicalHitTable {
   if (input.hitTableOverride) return input.hitTableOverride;
+  // Punches, kicks and hand weapons reach only the upper body of a QuadVee on
+  // its tracks or wheels (PunchAttackAction.java:346, KickAttackAction.java:340,
+  // ClubAttackAction.java:572-583).
+  if (
+    input.targetIsDrivingQuadVee &&
+    (input.attackType === 'punch' ||
+      input.attackType === 'kick' ||
+      isPhysicalWeaponAttack(input.attackType))
+  )
+    return 'punch';
   if (input.attackType === 'kick' || input.attackType === 'leg-attack')
     return 'kick';
   // ProtoMekPhysicalAttackAction.java:245-248.
