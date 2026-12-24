@@ -201,59 +201,7 @@
     "assassin-servitor": ["withheld: Vibroblade (Small) (Left Arm)"]
   },
   "atlas-r3": {
-    "atlas-as7-00-jurn": ["missing: Snub-Nose PPC (Right Torso)"],
-    "atlas-as7-a": [
-      "missing: LRM 10 (Left Torso)",
-      "missing: AC/5 (Right Torso)",
-      "missing: SRM 6 (Right Torso)"
-    ],
-    "atlas-as7-c": ["missing: Anti-Missile System (Left Arm)"],
-    "atlas-as7-cm": ["missing: Medium Pulse Laser (Center Torso)"],
-    "atlas-as7-d": ["missing: Medium Laser (Center Torso)"],
-    "atlas-as7-d-danielle": [
-      "missing: Medium Laser (Left Arm)",
-      "missing: Medium Laser (Left Arm)",
-      "missing: Medium Laser (Right Arm)",
-      "missing: Medium Laser (Right Arm)"
-    ],
-    "atlas-as7-d-ian": ["missing: ER Large Laser (Right Torso)"],
-    "atlas-as7-dr": ["missing: Medium Laser (Center Torso)"],
-    "atlas-as7-h": [
-      "missing: Large Laser (Left Torso)",
-      "withheld: Hatchet (Right Arm)"
-    ],
-    "atlas-as7-k": [
-      "missing: Medium Pulse Laser (Center Torso)",
-      "missing: Anti-Missile System (Left Arm)"
-    ],
-    "atlas-as7-k-dc": ["missing: Anti-Missile System (Left Arm)"],
-    "atlas-as7-k2-jedra": [
-      "missing: ER Medium Laser (Left Torso)",
-      "missing: ER Medium Laser (Right Torso)",
-      "missing: SRM 4 (Right Torso)"
-    ],
-    "atlas-as7-k3": ["missing: Streak SRM 4 (Right Torso)"],
-    "atlas-as7-s": [
-      "missing: Medium Laser (Center Torso)",
-      "missing: Streak SRM 2 (Left Torso)"
-    ],
-    "atlas-as7-s-hanssen": ["missing: Medium Laser (Center Torso)"],
-    "atlas-as7-s3": [
-      "missing: Anti-Missile System (Left Arm)",
-      "missing: Small Laser (Left Arm)",
-      "missing: Small Laser (Right Arm)"
-    ],
-    "atlas-as7-s3-dc": ["missing: Anti-Missile System (Left Arm)"],
-    "atlas-as8-d": [
-      "missing: ER Small Laser (Left Torso)",
-      "missing: ER Small Laser (Right Torso)"
-    ],
-    "atlas-as8-k": ["missing: ER Medium Laser (Center Torso)"],
-    "atlas-c": ["missing: Medium Laser (Center Torso)"],
-    "atlas-c-2": [
-      "missing: Medium Pulse Laser (Clan) (Left Torso)",
-      "missing: Medium Pulse Laser (Clan) (Left Torso)"
-    ]
+    "atlas-as7-h": ["withheld: Hatchet (Right Arm)"]
   },
   "avatar-av1-oj": {
     "avatar-av1-o": [
