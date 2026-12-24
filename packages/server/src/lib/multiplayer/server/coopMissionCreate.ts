@@ -1,5 +1,3 @@
-import type Database from 'better-sqlite3';
-
 import { createHash } from 'node:crypto';
 
 import type {
@@ -7,13 +5,8 @@ import type {
   CreateMultiplayerMatchBody,
 } from '@/lib/api/securitySchemas';
 import type {
-  CampaignLaunchVerdict,
-  CampaignLaunchView,
-} from '@/lib/campaign/sync/campaignPublicAppliedView';
-import type {
   IMatchMeta,
   IMatchStore,
-  MatchPreparedCreateResult,
 } from '@/lib/multiplayer/server/IMatchStore';
 import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
@@ -27,7 +20,6 @@ import { hashState } from '@/utils/events/hashUtils';
 import type { IMatchHostBootstrap } from './ServerMatchHostBootstrap';
 
 import { getCampaignHostRegistry } from './CampaignHostRegistry';
-import { createDurableCampaignLaunchView } from './campaignProgressionReaders.durable';
 import {
   admitCoopMission,
   coopBattlesFought,
@@ -63,18 +55,6 @@ async function readMission(
   }
 }
 
-/** The match was durably written; what failed is named, never a zero-create. */
-export class CoopMissionCommitError extends AggregateError {
-  constructor(
-    readonly matchId: string,
-    readonly outcome: 'committed' | 'uncertain',
-    errors: readonly unknown[],
-  ) {
-    super(errors, `COOP_MISSION_COMMIT_${outcome.toUpperCase()}`);
-    this.name = 'CoopMissionCommitError';
-  }
-}
-
 /** Writes one proposal after its last async step; resolves the stored meta. */
 type CoopMissionWrite = (
   store: IMatchStore,
@@ -93,7 +73,7 @@ async function storedOrThrow(
   return meta;
 }
 
-/** The only route-reached write: async create, commit before yielding. */
+/** The mission create's one write: async create, commit before yielding. */
 const createDirect: CoopMissionWrite = async (
   store,
   proposed,
@@ -118,128 +98,12 @@ const createDirect: CoopMissionWrite = async (
   }
 };
 
-/**
- * The route's create. The installed receipt port is the only switch: with
- * it, the P2CG1C prepared create on a view this graph builds (never an
- * entry's), failing closed without a capability; without it, the old one.
- */
+/** The route's create of a co-op mission match. */
 export function createCoopMissionMatch(
   body: CreateCoopMissionMatchBody,
   actorId: string,
 ): Promise<IMatchMeta> {
-  if (getCampaignHostRegistry().applicationReceipts === null)
-    return runCoopMissionCreate(body, actorId, createDirect);
-  getSQLiteService().initialize();
-  return createPreparedCoopMissionMatch(
-    body,
-    actorId,
-    createDurableCampaignLaunchView(),
-  );
-}
-
-const launchRefusal = (verdict: CampaignLaunchVerdict) =>
-  new CoopMissionRefusal(
-    409,
-    verdict.kind === 'not-converged'
-      ? 'COOP_MISSION_NOT_CONVERGED'
-      : 'COOP_MISSION_LAUNCH_REFUSED',
-  );
-
-/**
- * P2CG1C prepared create, route-reached under the receipt port. After all async
- * work, holds campaign C then match M IMMEDIATE, revalidates the P2CB
- * preparation on C while M is held, and commits M before releasing C.
- * Two files, two commits: no cross-file atomicity is claimed. `launch`
- * must be this graph's view; any other refuses context-mismatch.
- */
-export function createPreparedCoopMissionMatch(
-  body: CreateCoopMissionMatchBody,
-  actorId: string,
-  launch: CampaignLaunchView | null,
-): Promise<IMatchMeta> {
-  const matches = getDefaultMatchStore();
-  const create = matches.createMatchPrepared?.bind(matches);
-  if (!launch || !create) {
-    return Promise.reject(
-      new CoopMissionRefusal(409, 'COOP_MISSION_LAUNCH_UNSUPPORTED'),
-    );
-  }
-  const { campaignId, sessionId } = body.coopCampaign;
-  return runCoopMissionCreate(
-    body,
-    actorId,
-    async (store, proposed, opening, readmit) => {
-      const prepared = await launch.prepare({ campaignId, sessionId });
-      if (prepared.verdict.kind !== 'ready')
-        throw launchRefusal(prepared.verdict);
-      // Reject stale catalog and roster inputs before acquiring either lock.
-      readmit();
-      const campaign = getSQLiteService().getDatabase();
-      const settled = holdCampaign(campaign, () =>
-        create(proposed, opening, () => {
-          const verdict = launch.revalidate(campaign, prepared);
-          if (verdict.kind !== 'ready') return verdict;
-          // The participant application view owns convergence refusals.
-          // Then recheck the reviewed choice under both database locks.
-          readmit();
-          return null;
-        }),
-      );
-      return settlePreparedCreate(store, proposed, settled);
-    },
-  );
-}
-
-type HeldCreate =
-  | MatchPreparedCreateResult<CampaignLaunchVerdict>
-  | { readonly kind: 'threw'; readonly error: unknown };
-
-/** Runs `write` inside BEGIN IMMEDIATE on C, then releases C unwritten. */
-function holdCampaign(
-  campaign: Database.Database,
-  write: () => MatchPreparedCreateResult<CampaignLaunchVerdict>,
-): { readonly result: HeldCreate; readonly releaseErrors: unknown[] } {
-  if (campaign.inTransaction) {
-    throw new Error('Prepared create needs an idle campaign connection');
-  }
-  campaign.exec('BEGIN IMMEDIATE');
-  let result: HeldCreate;
-  try {
-    result = write();
-  } catch (error) {
-    result = { kind: 'threw', error };
-  }
-  try {
-    if (campaign.inTransaction) campaign.exec('ROLLBACK');
-    return { result, releaseErrors: [] };
-  } catch (releaseError) {
-    return { result, releaseErrors: [releaseError] };
-  }
-}
-
-/** Committed M is never compensated or reported as a refusal. */
-function settlePreparedCreate(
-  store: IMatchStore,
-  proposed: IMatchMeta,
-  { result, releaseErrors }: ReturnType<typeof holdCampaign>,
-): Promise<IMatchMeta> {
-  if (result.kind === 'committed' && releaseErrors.length === 0) {
-    return Promise.resolve(proposed);
-  }
-  if (result.kind === 'committed' || result.kind === 'uncertain') {
-    const errors = result.kind === 'uncertain' ? [result.error] : [];
-    throw new CoopMissionCommitError(proposed.matchId, result.kind, [
-      ...errors,
-      ...releaseErrors,
-    ]);
-  }
-  const original =
-    result.kind === 'refused' ? launchRefusal(result.refusal) : result.error;
-  if (releaseErrors.length > 0) {
-    throw new AggregateError([original, ...releaseErrors], 'C release failed');
-  }
-  if (result.kind === 'refused') throw original;
-  return storedOrThrow(store, proposed.matchId, original);
+  return runCoopMissionCreate(body, actorId, createDirect);
 }
 
 async function runCoopMissionCreate(

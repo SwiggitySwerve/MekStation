@@ -15,7 +15,6 @@
  */
 
 import { act, cleanup, render, screen } from '@testing-library/react';
-import React from 'react';
 
 import type { ICampaignAuthoritativeFold } from '@/lib/campaign/coop/campaignAuthoritativeFold';
 import type {
@@ -29,15 +28,11 @@ import type {
   ICampaignAuthoritativeState,
   ICampaignEvent,
 } from '@/types/campaign/CampaignSync';
-import type {
-  ICampaignApplicationOffer,
-  IServerMessage,
-} from '@/types/multiplayer/Protocol';
+import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
-import { EMPTY_CAMPAIGN_AUTHORITATIVE_FOLD } from '@/lib/campaign/coop/campaignAuthoritativeFold';
+import { QUIET_WINDOW_MS } from '@/components/campaign/coop/useCampaignApplicationConsumer';
 import {
   _resetCampaignSyncTransportsForTest,
-  APPLICATION_CONFIRMATION_TIMEOUT_MS,
   connectCampaignSyncTransport,
   connectStoredCampaignSyncTransport,
   getActiveCampaignSyncTransport,
@@ -563,8 +558,6 @@ describe('CampaignCoopRouteSurfaceConnected — host view folds its own stream',
   });
 });
 
-// --- P2CF2: application refusals stay off the refusal posture ---
-
 /** A guest proposal the GM review surface lists with an Approve control. */
 function proposalFrame(): IServerMessage {
   return {
@@ -602,133 +595,10 @@ function errorFrame(
   } as IServerMessage;
 }
 
-const APPLICATION_REFUSALS: readonly IServerMessage[] = [
-  errorFrame('INVALID_INTENT', 'campaign-application-head-drift'),
-  errorFrame(
-    'INVALID_INTENT',
-    'campaign-application-unknown-receipt',
-    'rejoin-campaign',
-  ),
-  errorFrame('INTERNAL_ERROR', 'campaign-application-unavailable'),
-];
-
-describe('CampaignCoopRouteSurfaceConnected - application refusals never set or clear the refusal posture', () => {
-  beforeEach(() => {
-    connectMock.mockReset();
-    useCampaignMirrorStore.getState().reset();
-    resetCampaignStore();
-    window.sessionStorage.clear();
-    storeCoopCampaignToken({
-      matchId: MATCH_ID,
-      playerId: 'host-player',
-      wireToken: 'wire-token',
-      displayName: 'GM',
-    });
-  });
-
-  afterEach(() => {
-    cleanup();
-    useCampaignMirrorStore.getState().reset();
-    resetCampaignStore();
-    window.sessionStorage.clear();
-  });
-
-  it('keeps the GM gated on the server refusal it holds', async () => {
-    const host = hostCampaign();
-    useCampaignStore().getState().switchCampaign(host);
-    const socket = installTransport('host');
-    render(
-      <CampaignCoopRouteSurfaceConnected
-        campaign={host}
-        routeId="dashboard"
-        dashboardMount
-      />,
-    );
-    await flush();
-    await act(async () => {
-      socket.emit(proposalFrame());
-      socket.emit(
-        errorFrame(
-          'CAMPAIGN_STALE_HEAD',
-          'expected revision 3, active head is revision 4',
-          'resync-to-active-head',
-        ),
-      );
-    });
-    expect(screen.getByTestId('approve-p-day')).toBeDisabled();
-
-    await act(async () => {
-      APPLICATION_REFUSALS.forEach(socket.emit);
-    });
-
-    expect(screen.getByTestId('gm-lifecycle-state')).toHaveAttribute(
-      'data-state',
-      'blocked',
-    );
-    expect(screen.getByTestId('approve-p-day')).toBeDisabled();
-    expect(
-      screen.getByText('Server instruction: resync-to-active-head'),
-    ).toBeInTheDocument();
-  });
-
-  it('does not gate a GM who holds no refusal', async () => {
-    const host = hostCampaign();
-    useCampaignStore().getState().switchCampaign(host);
-    const socket = installTransport('host');
-    render(
-      <CampaignCoopRouteSurfaceConnected
-        campaign={host}
-        routeId="dashboard"
-        dashboardMount
-      />,
-    );
-    await flush();
-    await act(async () => {
-      socket.emit(proposalFrame());
-      socket.emit(
-        errorFrame('INVALID_INTENT', 'campaign-application-head-drift', 'x'),
-      );
-    });
-
-    expect(screen.getByTestId('gm-lifecycle-state')).not.toHaveAttribute(
-      'data-state',
-      'blocked',
-    );
-    expect(screen.queryByText('Server instruction: x')).toBeNull();
-  });
-
-  it('keeps the guest commands blocked on the server refusal it holds', async () => {
-    const guest = guestCampaign();
-    useCampaignStore().getState().switchCampaign(guest);
-    const socket = installTransport('guest');
-    render(
-      <CampaignCoopRouteSurfaceConnected campaign={guest} routeId="finances" />,
-    );
-    await flush();
-    await act(async () => {
-      socket.emit(baselineFrame(0, createEmptyCampaignState(CAMPAIGN_ID)));
-      socket.emit(errorFrame('PROJECTION_REBUILDING'));
-    });
-    const reason = screen.getByTestId(
-      'guest-command-blocked-reason',
-    ).textContent;
-
-    await act(async () => {
-      APPLICATION_REFUSALS.forEach(socket.emit);
-    });
-
-    expect(screen.getByTestId('guest-command-blocked-reason').textContent).toBe(
-      reason,
-    );
-  });
-});
-
-// --- P2CF2: the mounted receipt consumer over a real bound transport ---
+// --- The quiet window over a real bound transport ---
 
 interface IMockSocket extends ICampaignSyncWebSocket {
   readonly sentRaw: string[];
-  /** The projected campaign-store balance at the moment each frame was sent. */
-  readonly balanceAtSend: (number | undefined)[];
   inject(message: unknown): void;
 }
 
@@ -738,8 +608,6 @@ interface IBoundConnection {
   readonly connects: IConnectStoredCampaignSyncOptions[];
   /** Delivers a frame on the newest socket. */
   readonly inject: (message: unknown) => void;
-  /** Receipt ids of every CampaignAck sent on socket `index`, in order. */
-  readonly acks: (index?: number) => string[];
 }
 
 function mockSocket(): IMockSocket {
@@ -750,10 +618,8 @@ function mockSocket(): IMockSocket {
     onerror: null,
     onclose: null,
     sentRaw: [],
-    balanceAtSend: [],
     send(data: string) {
       socket.sentRaw.push(data);
-      socket.balanceAtSend.push(storedBalance());
     },
     close() {
       socket.readyState = 3;
@@ -766,30 +632,9 @@ function mockSocket(): IMockSocket {
   return socket;
 }
 
-/** Each sent receipt ACK with the store balance it left behind. */
-function sentAcks(
-  socket: IMockSocket,
-): { readonly receiptId: string; readonly balance: number | undefined }[] {
-  return socket.sentRaw.flatMap((raw, index) => {
-    const frame = JSON.parse(raw) as {
-      readonly kind: string;
-      readonly appliedView?: { readonly receiptId: string };
-    };
-    return frame.kind === 'CampaignAck' && frame.appliedView
-      ? [
-          {
-            receiptId: frame.appliedView.receiptId,
-            balance: socket.balanceAtSend[index],
-          },
-        ]
-      : [];
-  });
-}
-
 /**
  * Every connect the surface makes gets a REAL transport bound to
- * `expectedCampaignId` over a mock socket: what Task 14 will do at every
- * creator. Production creators stay unbound in Task 13.
+ * `expectedCampaignId` over a mock socket.
  */
 function installBoundTransport(
   role: 'host' | 'guest',
@@ -826,8 +671,6 @@ function installBoundTransport(
     transports,
     connects,
     inject: (message) => sockets[sockets.length - 1].inject(message),
-    acks: (index = sockets.length - 1) =>
-      sentAcks(sockets[index]).map((ack) => ack.receiptId),
   };
 }
 
@@ -852,55 +695,39 @@ function launchFact(sequence: number): ICampaignEvent {
   } as ICampaignEvent;
 }
 
-/** A view's opening offer: the baseline plus its complete launch bundle. */
-function baselineOffer(
-  viewId: string,
+/** A hydration baseline plus its complete launch bundle. */
+function hydrationFrame(
   balance: number,
   hydrationFacts: readonly ICampaignEvent[] = [],
-  campaignId: string = CAMPAIGN_ID,
-): ICampaignApplicationOffer {
+): IServerMessage {
   return {
     kind: 'CampaignSnapshot',
     matchId: MATCH_ID,
     ts: '3025-01-01T00:00:00.000Z',
     event: {
       sequence: -1,
-      campaignId,
+      campaignId: CAMPAIGN_ID,
       ts: '3025-01-01T00:00:00.000Z',
       authorPlayerId: 'host-player',
       type: 'CampaignSnapshotPublished',
       scope: 'campaign',
       payload: {
         matchId: MATCH_ID,
-        state: { ...createEmptyCampaignState(campaignId), balance },
+        state: { ...createEmptyCampaignState(CAMPAIGN_ID), balance },
       },
     },
     hydrationFacts: [...hydrationFacts],
-    appliedView: {
-      viewId,
-      receiptId: `${viewId}-r0`,
-      previousReceiptId: null,
-    },
-  } as ICampaignApplicationOffer;
+  } as IServerMessage;
 }
 
-/** A linked offer of one committed event, receipt `n` of `viewId`. */
-function linkedOffer(
-  viewId: string,
-  n: number,
-  event: ICampaignEvent,
-): ICampaignApplicationOffer {
+/** One committed event's frame. */
+function eventFrame(event: ICampaignEvent): IServerMessage {
   return {
     kind: 'CampaignEvent',
     matchId: MATCH_ID,
     ts: '3025-01-01T00:00:00.000Z',
     event,
-    appliedView: {
-      viewId,
-      receiptId: `${viewId}-r${n}`,
-      previousReceiptId: `${viewId}-r${n - 1}`,
-    },
-  } as ICampaignApplicationOffer;
+  } as IServerMessage;
 }
 
 function fundsEvent(sequence: number, balance: number): ICampaignEvent {
@@ -917,7 +744,7 @@ async function inject(
   });
 }
 
-describe('CampaignCoopRouteSurfaceConnected - a guest applies each offer before its exact ACK', () => {
+describe('CampaignCoopRouteSurfaceConnected - a guest on a bound transport', () => {
   beforeEach(() => {
     connectMock.mockReset();
     useCampaignMirrorStore.getState().reset();
@@ -954,37 +781,13 @@ describe('CampaignCoopRouteSurfaceConnected - a guest applies each offer before 
     return connection;
   }
 
-  it('projects the baseline, a live fact and a visible no-op before one exact ACK each', async () => {
-    const connection = await mountGuest();
-
-    await inject(connection, baselineOffer('v1', 800_000, [launchFact(2)]));
-    await inject(
-      connection,
-      linkedOffer('v1', 1, fundsEvent(3, 750_000)),
-      linkedOffer('v1', 1, fundsEvent(3, 750_000)),
-    );
-    await inject(connection, linkedOffer('v1', 2, launchFact(4)));
-
-    // One ACK per offer, each sent only once its state was on the store.
-    expect(sentAcks(connection.sockets[0])).toEqual([
-      { receiptId: 'v1-r0', balance: 800_000 },
-      { receiptId: 'v1-r1', balance: 750_000 },
-      { receiptId: 'v1-r2', balance: 750_000 },
-    ]);
-    expect(useCampaignMirrorStore.getState().launchFacts).toEqual([
-      launchFact(2),
-      launchFact(4),
-    ]);
-    expect(connection.connects).toHaveLength(1);
-  });
-
   it('HP caps a quiet guest seat at initial plus two sockets, closes them and shows the status', async () => {
     jest.useFakeTimers();
     try {
       const connection = await mountGuest();
       for (let i = 0; i < 5; i++) {
         await act(async () => {
-          jest.advanceTimersByTime(APPLICATION_CONFIRMATION_TIMEOUT_MS);
+          jest.advanceTimersByTime(QUIET_WINDOW_MS);
         });
         await flush();
       }
@@ -1000,147 +803,7 @@ describe('CampaignCoopRouteSurfaceConnected - a guest applies each offer before 
     }
   });
 
-  it.each([
-    [
-      'an invalid launch bundle',
-      () => undefined,
-      [{ ...launchFact(2), payload: { missionId: 'm' } } as ICampaignEvent],
-    ],
-    [
-      'a throwing campaign-store observer',
-      () => {
-        let thrown = false;
-        useCampaignStore().subscribe(() => {
-          if (thrown) return;
-          thrown = true;
-          throw new Error('observer failed');
-        });
-      },
-      [],
-    ],
-    [
-      'a campaign store that holds another campaign',
-      () =>
-        useCampaignStore()
-          .getState()
-          .switchCampaign({ ...guestCampaign(), id: 'campaign-other' }),
-      [],
-    ],
-  ])(
-    'never acknowledges a baseline it could not apply (%s) and rejoins',
-    async (_label, arrange, facts) => {
-      const connection = await mountGuest();
-      arrange();
-
-      await inject(connection, baselineOffer('v1', 800_000, facts));
-
-      expect(connection.acks(0)).toEqual([]);
-      expect(connection.sockets[0].readyState).toBe(3);
-      expect(connection.connects).toHaveLength(2);
-    },
-  );
-
-  it('leaves an offer unacknowledged when a later frame observer throws', async () => {
-    const connection = await mountGuest();
-    connection.transports[0].onFrame(() => {
-      throw new Error('later observer failed');
-    });
-
-    await inject(connection, baselineOffer('v1', 800_000));
-
-    expect(connection.acks(0)).toEqual([]);
-    expect(connection.connects).toHaveLength(2);
-  });
-
-  it('re-sends on head-drift without a rejoin, and rejoins from EMPTY on unknown-receipt', async () => {
-    const connection = await mountGuest();
-    await inject(connection, baselineOffer('v1', 800_000));
-    await inject(connection, linkedOffer('v1', 1, fundsEvent(5, 700_000)));
-    expect(connection.acks(0)).toEqual(['v1-r0', 'v1-r1']);
-
-    await inject(
-      connection,
-      errorFrame('INVALID_INTENT', 'campaign-application-head-drift'),
-    );
-    expect(connection.acks(0)).toEqual(['v1-r0', 'v1-r1', 'v1-r1']);
-    expect(connection.connects).toHaveLength(1);
-
-    await inject(
-      connection,
-      errorFrame('INVALID_INTENT', 'campaign-application-unknown-receipt'),
-    );
-    expect(connection.sockets[0].readyState).toBe(3);
-    expect(connection.connects).toHaveLength(2);
-
-    // The new view's baseline replaces the mirror that held cursor 5.
-    await inject(connection, baselineOffer('v2', 300_000));
-    expect(connection.acks(1)).toEqual(['v2-r0']);
-    expect(storedBalance()).toBe(300_000);
-    expect(useCampaignMirrorStore.getState().campaign?.balance).toBe(300_000);
-  });
-
-  it('applies a first event at sequence 0 after the baseline', async () => {
-    const connection = await mountGuest();
-    await inject(connection, baselineOffer('v1', 800_000));
-
-    await inject(connection, linkedOffer('v1', 1, fundsEvent(0, 790_000)));
-
-    expect(connection.acks(0)).toEqual(['v1-r0', 'v1-r1']);
-    expect(storedBalance()).toBe(790_000);
-  });
-
-  it('does not fold an unoffered campaign frame once offers flow', async () => {
-    const connection = await mountGuest();
-    await inject(connection, baselineOffer('v1', 800_000));
-
-    await inject(connection, fundsChangedFrame(1, 100_000));
-
-    expect(storedBalance()).toBe(800_000);
-    expect(useCampaignMirrorStore.getState().campaign?.balance).toBe(800_000);
-    expect(connection.acks(0)).toEqual(['v1-r0']);
-  });
-
-  it('leaves the shared transport alone once the surface unmounts', async () => {
-    const connection = await mountGuest();
-    await inject(connection, baselineOffer('v1', 800_000));
-
-    cleanup();
-    await inject(
-      connection,
-      errorFrame('INVALID_INTENT', 'campaign-application-unknown-receipt'),
-    );
-
-    expect(connection.sockets[0].readyState).toBe(1);
-    expect(connection.connects).toHaveLength(1);
-  });
-
-  it('rejoins when the server ends the view with an application error', async () => {
-    const connection = await mountGuest();
-    await inject(connection, baselineOffer('v1', 800_000));
-
-    await inject(
-      connection,
-      errorFrame('INTERNAL_ERROR', 'campaign-application-replaced'),
-    );
-
-    expect(connection.sockets[0].readyState).toBe(3);
-    expect(connection.connects).toHaveLength(2);
-  });
-
-  it('never consumes a transport bound to another campaign', async () => {
-    const connection = await mountGuest('campaign-other');
-
-    await inject(
-      connection,
-      baselineOffer('v1', 800_000, [], 'campaign-other'),
-    );
-
-    expect(connection.acks(0)).toEqual([]);
-    expect(useCampaignMirrorStore.getState().campaign).toBeNull();
-    expect(storedBalance()).toBe(START_BALANCE);
-  });
-
-  it('keeps legacy traffic on an unbound transport: folded, numeric observation ACK, no receipt', async () => {
+  it('keeps legacy traffic on an unbound transport: folded, numeric observation ACK', async () => {
     const connection = await mountGuest(null);
 
     await inject(
@@ -1166,166 +829,12 @@ describe('CampaignCoopRouteSurfaceConnected - a guest applies each offer before 
   });
 });
 
-describe('CampaignCoopRouteSurfaceConnected - a GM applies a fact-bearing baseline and a live launch before its exact ACK (m8)', () => {
-  const realRefresh =
-    useCampaignPersistenceStore.getState().refreshAfterCommittedCommand;
-  /** What the GM held each time the consumer confirmed an offer. */
-  let confirms: {
-    readonly receiptId: string;
-    readonly status: string;
-    readonly launchFacts: readonly ICampaignEvent[] | undefined;
-    readonly balance: number | undefined;
-  }[];
-
-  beforeEach(() => {
-    connectMock.mockReset();
-    useCampaignMirrorStore.getState().reset();
-    resetCampaignStore();
-    window.sessionStorage.clear();
-    mockHostFolds.length = 0;
-    mockDropLiveFact = false;
-    confirms = [];
-    storeCoopCampaignToken({
-      matchId: MATCH_ID,
-      playerId: 'host-player',
-      wireToken: 'wire-token',
-      displayName: 'GM',
-    });
-    useCampaignStore().getState().switchCampaign(hostCampaign());
-    // The saved-row refresh is the record suite's subject; here it adopts.
-    useCampaignPersistenceStore.setState({
-      refreshAfterCommittedCommand: jest.fn(async () => true),
-    });
-  });
-
-  afterEach(() => {
-    cleanup();
-    _resetCampaignSyncTransportsForTest();
-    useCampaignPersistenceStore.setState({
-      refreshAfterCommittedCommand: realRefresh,
-    });
-    useCampaignMirrorStore.getState().reset();
-    resetCampaignStore();
-    window.sessionStorage.clear();
-  });
-
-  async function mountHost(): Promise<IBoundConnection> {
-    const connection = installBoundTransport('host');
-    const connect = connectMock.getMockImplementation();
-    if (!connect) throw new Error('no bound transport');
-    connectMock.mockImplementation((input) => {
-      const transport = connect(input);
-      const confirm = transport?.confirmApplied;
-      if (transport && confirm) {
-        (transport as { confirmApplied: typeof confirm }).confirmApplied = (
-          offer,
-          outcome,
-        ) => {
-          confirms.push({
-            receiptId: offer.appliedView.receiptId,
-            status: outcome.status,
-            launchFacts: mockHostFolds[mockHostFolds.length - 1]?.launchFacts,
-            balance: storedBalance(),
-          });
-          return confirm(offer, outcome);
-        };
-      }
-      return transport;
-    });
-    render(
-      <CampaignCoopRouteSurfaceConnected
-        campaign={hostCampaign()}
-        routeId="dashboard"
-      />,
-    );
-    await flush();
-    return connection;
-  }
-
-  async function settled(): Promise<void> {
-    await act(async () => {
-      for (let tick = 0; tick < 20; tick += 1) await Promise.resolve();
-    });
-  }
-
-  it('holds the baseline bundle, then the live launch, on the GM fold at each exact ACK', async () => {
-    const connection = await mountHost();
-
-    await inject(connection, baselineOffer('v1', 800_000, [launchFact(2)]));
-    await settled();
-    await inject(connection, linkedOffer('v1', 1, launchFact(3)));
-    await settled();
-
-    expect(confirms).toEqual([
-      {
-        receiptId: 'v1-r0',
-        status: 'applied',
-        launchFacts: [launchFact(2)],
-        balance: 800_000,
-      },
-      {
-        receiptId: 'v1-r1',
-        status: 'applied',
-        launchFacts: [launchFact(2), launchFact(3)],
-        balance: 800_000,
-      },
-    ]);
-    expect(connection.acks(0)).toEqual(['v1-r0', 'v1-r1']);
-    expect(connection.connects).toHaveLength(1);
-  });
-
-  it('sends no applied receipt for a live launch the GM fold did not retain, and rejoins', async () => {
-    const connection = await mountHost();
-    await inject(connection, baselineOffer('v1', 800_000, [launchFact(2)]));
-    await settled();
-
-    mockDropLiveFact = true;
-    await inject(connection, linkedOffer('v1', 1, launchFact(3)));
-    await settled();
-
-    expect(
-      confirms.map(({ receiptId, status }) => [receiptId, status]),
-    ).toEqual([
-      ['v1-r0', 'applied'],
-      ['v1-r1', 'failed'],
-    ]);
-    expect(connection.acks(0)).toEqual(['v1-r0']);
-    expect(connection.sockets[0].readyState).toBe(3);
-    expect(connection.connects).toHaveLength(2);
-  });
-
-  it('sends no applied receipt for a GM baseline whose bundle is malformed, and rejoins', async () => {
-    const connection = await mountHost();
-
-    await inject(
-      connection,
-      baselineOffer('v1', 800_000, [
-        { ...launchFact(2), payload: { missionId: 'm' } } as ICampaignEvent,
-      ]),
-    );
-    await settled();
-
-    expect(confirms.map(({ status }) => status)).toEqual(['failed']);
-    expect(connection.acks(0)).toEqual([]);
-    expect(connection.sockets[0].readyState).toBe(3);
-    expect(connection.connects).toHaveLength(2);
-  });
-});
-
-describe('CampaignCoopRouteSurfaceConnected - a GM remount on its live bound transport continues the fold lineage (P2CG1G1, m8 P1)', () => {
+describe('CampaignCoopRouteSurfaceConnected - a GM on its live bound transport (P2CG1G1)', () => {
   const realRefresh =
     useCampaignPersistenceStore.getState().refreshAfterCommittedCommand;
   const OTHER_MATCH_ID = 'match-host-fold-other';
   const OTHER_CAMPAIGN_ID = 'campaign-host-fold-other';
   let refresh: jest.Mock<Promise<boolean>, []>;
-  /** What the GM held each time the consumer confirmed an offer. */
-  let confirms: {
-    readonly receiptId: string;
-    readonly status: string;
-    readonly launchFacts: readonly ICampaignEvent[] | undefined;
-    readonly balance: number | undefined;
-  }[];
-
   beforeEach(() => {
     connectMock.mockReset();
     useCampaignMirrorStore.getState().reset();
@@ -1334,7 +843,6 @@ describe('CampaignCoopRouteSurfaceConnected - a GM remount on its live bound tra
     mockHostFolds.length = 0;
     mockHydrationInputs.length = 0;
     mockDropLiveFact = false;
-    confirms = [];
     for (const matchId of [MATCH_ID, OTHER_MATCH_ID]) {
       storeCoopCampaignToken({
         matchId,
@@ -1365,8 +873,7 @@ describe('CampaignCoopRouteSurfaceConnected - a GM remount on its live bound tra
   /**
    * Bound real transports over mock sockets that, like the real stored
    * connect, hand back the live registered transport for the match instead
-   * of opening another socket, recording each confirmation with the GM's
-   * launch facts and projected balance at that moment.
+   * of opening another socket.
    */
   function installReusedBoundTransport(): IBoundConnection {
     const connection = installBoundTransport('host');
@@ -1378,23 +885,7 @@ describe('CampaignCoopRouteSurfaceConnected - a GM remount on its live bound tra
         connection.connects.push(input);
         return live;
       }
-      const transport = open(input);
-      const confirm = transport?.confirmApplied;
-      if (transport && confirm) {
-        (transport as { confirmApplied: typeof confirm }).confirmApplied = (
-          offer,
-          outcome,
-        ) => {
-          confirms.push({
-            receiptId: offer.appliedView.receiptId,
-            status: outcome.status,
-            launchFacts: mockHostFolds[mockHostFolds.length - 1]?.launchFacts,
-            balance: storedBalance(),
-          });
-          return confirm(offer, outcome);
-        };
-      }
-      return transport;
+      return open(input);
     });
     return connection;
   }
@@ -1414,178 +905,6 @@ describe('CampaignCoopRouteSurfaceConnected - a GM remount on its live bound tra
     });
   }
 
-  it('applies the next linked launch onto the retained fold and facts after a remount, before its exact ACK', async () => {
-    const connection = installReusedBoundTransport();
-    const first = await mountHost();
-    await settled();
-    await inject(connection, baselineOffer('v1', 800_000, [launchFact(2)]));
-    await settled();
-    await inject(connection, linkedOffer('v1', 1, launchFact(3)));
-    await settled();
-
-    first.unmount();
-    await mountHost();
-    await settled();
-    await inject(connection, linkedOffer('v1', 2, launchFact(4)));
-    await settled();
-
-    expect(confirms).toEqual([
-      {
-        receiptId: 'v1-r0',
-        status: 'applied',
-        launchFacts: [launchFact(2)],
-        balance: 800_000,
-      },
-      {
-        receiptId: 'v1-r1',
-        status: 'applied',
-        launchFacts: [launchFact(2), launchFact(3)],
-        balance: 800_000,
-      },
-      {
-        receiptId: 'v1-r2',
-        status: 'applied',
-        launchFacts: [launchFact(2), launchFact(3), launchFact(4)],
-        balance: 800_000,
-      },
-    ]);
-    expect(connection.acks(0)).toEqual(['v1-r0', 'v1-r1', 'v1-r2']);
-    // No second socket and no second baseline: the remount reused the
-    // live transport and continued the receipt chain it was building.
-    expect(connection.sockets).toHaveLength(1);
-    expect(connection.connects).toHaveLength(2);
-    expect(connection.sockets[0].readyState).toBe(1);
-  });
-
-  it('re-projects the retained fold when the remount binds, before any new frame', async () => {
-    const connection = installReusedBoundTransport();
-    const first = await mountHost();
-    await settled();
-    await inject(connection, baselineOffer('v1', 800_000, [launchFact(2)]));
-    await settled();
-    first.unmount();
-
-    // The next page reloads the saved record over the projected view.
-    resetCampaignStore();
-    useCampaignStore().getState().switchCampaign(hostCampaign());
-    expect(storedBalance()).toBe(START_BALANCE);
-    await mountHost();
-    await settled();
-
-    expect(storedBalance()).toBe(800_000);
-    expect(connection.sockets).toHaveLength(1);
-  });
-
-  it('starts from EMPTY on the replacement transport a rejoin opens', async () => {
-    const connection = installReusedBoundTransport();
-    await mountHost();
-    await settled();
-    await inject(connection, baselineOffer('v1', 800_000, [launchFact(2)]));
-    await settled();
-    await inject(connection, linkedOffer('v1', 1, launchFact(3)));
-    await settled();
-
-    await inject(
-      connection,
-      errorFrame('INTERNAL_ERROR', 'campaign-application-replaced'),
-    );
-    await settled();
-    expect(connection.sockets).toHaveLength(2);
-    expect(connection.sockets[0].readyState).toBe(3);
-
-    mockHydrationInputs.length = 0;
-    await inject(connection, baselineOffer('v2', 600_000, [launchFact(5)]));
-    await settled();
-
-    // The new view's baseline is adopted onto a fresh EMPTY cell, never
-    // onto the closed transport's lineage.
-    expect(mockHydrationInputs).toEqual([EMPTY_CAMPAIGN_AUTHORITATIVE_FOLD]);
-    expect(confirms[confirms.length - 1]).toEqual({
-      receiptId: 'v2-r0',
-      status: 'applied',
-      launchFacts: [launchFact(5)],
-      balance: 600_000,
-    });
-    expect(connection.acks(1)).toEqual(['v2-r0']);
-  });
-
-  it('gives another campaign a fresh fold that holds none of the first campaign facts', async () => {
-    const connection = installReusedBoundTransport();
-    const first = await mountHost();
-    await settled();
-    await inject(connection, baselineOffer('v1', 800_000, [launchFact(2)]));
-    await settled();
-    first.unmount();
-
-    const other = installBoundTransport('host', OTHER_CAMPAIGN_ID);
-    const otherCampaign: ICampaign = {
-      ...hostCampaign(),
-      id: OTHER_CAMPAIGN_ID,
-      coopSession: createHostCoopSession(ROOM_CODE, OTHER_MATCH_ID),
-    };
-    useCampaignStore().getState().switchCampaign(otherCampaign);
-    mockHydrationInputs.length = 0;
-    await mountHost(otherCampaign);
-    await settled();
-    await inject(other, {
-      ...baselineOffer('v9', 500_000, [], OTHER_CAMPAIGN_ID),
-      matchId: OTHER_MATCH_ID,
-    });
-    await settled();
-
-    expect(mockHydrationInputs).toEqual([EMPTY_CAMPAIGN_AUTHORITATIVE_FOLD]);
-    expect(other.acks(0)).toEqual(['v9-r0']);
-    expect(useCampaignStore().getState().campaign?.id).toBe(OTHER_CAMPAIGN_ID);
-    expect(storedBalance()).toBe(500_000);
-  });
-
-  it('lets neither binding certify an offer whose refresh is held across the remount, and rejoins at the remount (CF-H1)', async () => {
-    const connection = installReusedBoundTransport();
-    const first = await mountHost();
-    await settled();
-    await inject(connection, baselineOffer('v1', 800_000));
-    await settled();
-
-    let release: (adopted: boolean) => void = () => undefined;
-    refresh.mockImplementationOnce(
-      () =>
-        new Promise<boolean>((resolve) => {
-          release = resolve;
-        }),
-    );
-    await inject(connection, linkedOffer('v1', 1, fundsEvent(1, 750_000)));
-    await settled();
-    first.unmount();
-    await mountHost();
-    await settled();
-    await act(async () => {
-      release(true);
-    });
-    await settled();
-    // The server keeps publishing on the connection the GM came back to.
-    await act(async () => {
-      connection.sockets[0].inject(
-        linkedOffer('v1', 2, fundsEvent(2, 700_000)),
-      );
-    });
-    await settled();
-
-    // Nobody can confirm r1 any more, so the old receipt chain is dead: the
-    // remount rejoins at once instead of withholding every later ACK.
-    expect(confirms.map(({ receiptId }) => receiptId)).toEqual(['v1-r0']);
-    expect(connection.acks(0)).toEqual(['v1-r0']);
-    expect(connection.sockets).toHaveLength(2);
-    expect(connection.sockets[0].readyState).toBe(3);
-
-    // The replacement view starts from EMPTY and is applied and ACKed.
-    mockHydrationInputs.length = 0;
-    await inject(connection, baselineOffer('v2', 600_000));
-    await settled();
-    expect(mockHydrationInputs).toEqual([EMPTY_CAMPAIGN_AUTHORITATIVE_FOLD]);
-    expect(connection.acks(1)).toEqual(['v2-r0']);
-    expect(storedBalance()).toBe(600_000);
-  });
-
   it('HP caps quiet replacement sockets at initial plus two, closes exhausted socket and renders status', async () => {
     const connection = installReusedBoundTransport();
     jest.useFakeTimers();
@@ -1595,7 +914,7 @@ describe('CampaignCoopRouteSurfaceConnected - a GM remount on its live bound tra
     const region = screen.getByRole('status');
     expect(region).toBeEmptyDOMElement();
     for (let i = 0; i < 5; i++) {
-      await elapse(APPLICATION_CONFIRMATION_TIMEOUT_MS);
+      await elapse(QUIET_WINDOW_MS);
       await settled();
     }
     expect(connection.sockets).toHaveLength(3);
@@ -1616,7 +935,7 @@ describe('CampaignCoopRouteSurfaceConnected - a GM remount on its live bound tra
         matchId: MATCH_ID,
         ts: '3025-01-01T00:00:00.000Z',
       });
-      await elapse(APPLICATION_CONFIRMATION_TIMEOUT_MS);
+      await elapse(QUIET_WINDOW_MS);
       await settled();
     }
     expect(connection.sockets).toHaveLength(3);
@@ -1624,120 +943,10 @@ describe('CampaignCoopRouteSurfaceConnected - a GM remount on its live bound tra
     await mountHost();
     await settled();
     for (let i = 0; i < 3; i++) {
-      await elapse(APPLICATION_CONFIRMATION_TIMEOUT_MS);
+      await elapse(QUIET_WINDOW_MS);
       await settled();
     }
     expect(connection.sockets).toHaveLength(6);
-  });
-  it('HP healthy application resets budget after two quiet retries', async () => {
-    const connection = installReusedBoundTransport();
-    jest.useFakeTimers();
-    await mountHost();
-    await settled();
-    for (let i = 0; i < 2; i++) {
-      await elapse(APPLICATION_CONFIRMATION_TIMEOUT_MS);
-      await settled();
-    }
-    await applied(connection, baselineOffer('reset', 800_000));
-    await inject(
-      connection,
-      errorFrame('INTERNAL_ERROR', 'campaign-application-unknown-receipt'),
-    );
-    await settled();
-    const before = connection.sockets.length;
-    for (let i = 0; i < 3; i++) {
-      await elapse(APPLICATION_CONFIRMATION_TIMEOUT_MS);
-      await settled();
-    }
-    expect(connection.sockets.length - before).toBe(2);
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Campaign sync could not connect. Reload this campaign to try again.',
-    );
-  });
-  it('HP healthy confirmation clears the same status node after an exhausted same-key rebind (F1)', async () => {
-    const connection = installReusedBoundTransport();
-    jest.useFakeTimers();
-    const mounted = await mountHost();
-    await settled();
-    const status = screen.getByRole('status');
-    for (let i = 0; i < 3; i++) {
-      await elapse(APPLICATION_CONFIRMATION_TIMEOUT_MS);
-      await settled();
-    }
-    expect(connection.sockets).toHaveLength(3);
-    expect(connection.sockets.every((socket) => socket.readyState === 3)).toBe(
-      true,
-    );
-    expect(status).toHaveTextContent(
-      'Campaign sync could not connect. Reload this campaign to try again.',
-    );
-
-    const campaign = {
-      ...hostCampaign(),
-      coopSession: createHostCoopSession('DEF567', MATCH_ID),
-    };
-    mounted.rerender(
-      <CampaignCoopRouteSurfaceConnected
-        campaign={campaign}
-        routeId="dashboard"
-      />,
-    );
-    await settled();
-    expect(connection.sockets).toHaveLength(4);
-    expect(screen.getByRole('status')).toBe(status);
-    expect(status).not.toBeEmptyDOMElement();
-
-    await applied(
-      connection,
-      baselineOffer('healthy-after-exhaustion', 800_000),
-    );
-    expect(screen.getByRole('status')).toBe(status);
-    expect(status).toBeEmptyDOMElement();
-  });
-
-  it('HP releases settling before confirm schedules microtask disposal (CF-H14)', async () => {
-    const connection = installReusedBoundTransport();
-    const first = await mountHost();
-    await settled();
-    await applied(connection, baselineOffer('h14', 800_000));
-    const transport = connection.transports[0];
-    const confirm = transport.confirmApplied;
-    if (!confirm) throw new Error('unbound transport');
-    first.unmount();
-    // A binding captures confirmApplied, so wrap it before the remount binds.
-    const remounted: { current?: ReturnType<typeof render> } = {};
-    transport.confirmApplied = (offer, outcome) => {
-      const result = confirm(offer, outcome);
-      // The linked offer's confirm disposes in its next microtask.
-      if (offer.appliedView.previousReceiptId !== null)
-        void Promise.resolve().then(() => remounted.current?.unmount());
-      return result;
-    };
-    remounted.current = await mountHost();
-    await settled();
-    await inject(connection, linkedOffer('h14', 1, fundsEvent(1, 750_000)));
-    await settled();
-    await mountHost();
-    await settled();
-    expect(connection.sockets).toHaveLength(1);
-    expect(connection.acks(0)).toEqual(['h14-r0', 'h14-r1']);
-  });
-  it('HP counts queued consume immediately for same-tick dispose (CF-H15)', async () => {
-    const connection = installReusedBoundTransport();
-    const first = await mountHost();
-    await settled();
-    await applied(connection, baselineOffer('h15', 800_000));
-    refresh.mockClear();
-    act(() => {
-      connection.inject(linkedOffer('h15', 1, fundsEvent(1, 750_000)));
-      first.unmount();
-    });
-    await settled();
-    await mountHost();
-    await settled();
-    expect(connection.sockets).toHaveLength(2);
-    expect(connection.acks(0)).toEqual(['h15-r0']);
-    expect(refresh).not.toHaveBeenCalled();
   });
 
   it('HP identity switch starts a fresh mounted-seat episode; stale sockets cannot revive exhausted episode', async () => {
@@ -1746,14 +955,14 @@ describe('CampaignCoopRouteSurfaceConnected - a GM remount on its live bound tra
     const mounted = await mountHost();
     await settled();
     for (let i = 0; i < 3; i++) {
-      await elapse(APPLICATION_CONFIRMATION_TIMEOUT_MS);
+      await elapse(QUIET_WINDOW_MS);
       await settled();
     }
     expect(connection.sockets).toHaveLength(3);
     const stale = connection.sockets[0];
     await act(async () => {
       stale.inject(
-        errorFrame('INTERNAL_ERROR', 'campaign-application-unknown-receipt'),
+        errorFrame('INTERNAL_ERROR', 'campaign-session-unavailable'),
       );
     });
     await settled();
@@ -1763,6 +972,7 @@ describe('CampaignCoopRouteSurfaceConnected - a GM remount on its live bound tra
       id: OTHER_CAMPAIGN_ID,
       coopSession: createHostCoopSession(ROOM_CODE, OTHER_MATCH_ID),
     };
+    rememberHostedCoopMatch(OTHER_MATCH_ID, 'host-player');
     useCampaignStore().getState().switchCampaign(other);
     mounted.rerender(
       <CampaignCoopRouteSurfaceConnected
@@ -1778,7 +988,7 @@ describe('CampaignCoopRouteSurfaceConnected - a GM remount on its live bound tra
     ).toBeNull();
     expect(connection.sockets).toHaveLength(4);
     for (let i = 0; i < 3; i++) {
-      await elapse(APPLICATION_CONFIRMATION_TIMEOUT_MS);
+      await elapse(QUIET_WINDOW_MS);
       await settled();
     }
     expect(connection.sockets).toHaveLength(6);
@@ -1789,9 +999,9 @@ describe('CampaignCoopRouteSurfaceConnected - a GM remount on its live bound tra
     const mounted = await mountHost();
     await settled();
     mounted.unmount();
-    await elapse(4 * APPLICATION_CONFIRMATION_TIMEOUT_MS);
+    await elapse(4 * QUIET_WINDOW_MS);
     connection.sockets[0].inject(
-      errorFrame('INTERNAL_ERROR', 'campaign-application-unknown-receipt'),
+      errorFrame('INTERNAL_ERROR', 'campaign-session-unavailable'),
     );
     await settled();
     expect(connection.sockets).toHaveLength(1);
@@ -1812,12 +1022,12 @@ describe('CampaignCoopRouteSurfaceConnected - a GM remount on its live bound tra
     jest.useFakeTimers();
     await mountHost();
     await settled();
-    await elapse(APPLICATION_CONFIRMATION_TIMEOUT_MS);
+    await elapse(QUIET_WINDOW_MS);
     await settled();
     expect(connection.sockets).toHaveLength(2);
     seat = 'host-player-rotated';
     for (let i = 0; i < 4; i++) {
-      await elapse(APPLICATION_CONFIRMATION_TIMEOUT_MS);
+      await elapse(QUIET_WINDOW_MS);
       await settled();
     }
     expect(connection.sockets).toHaveLength(5);
@@ -1825,7 +1035,7 @@ describe('CampaignCoopRouteSurfaceConnected - a GM remount on its live bound tra
       'Campaign sync could not connect. Reload this campaign to try again.',
     );
   });
-  // --- The pre-receipt quiet window under fake timers (CF-G1..CF-G3, CF-G8, CF-G11) ---
+  // --- The quiet window under fake timers (CF-G1..CF-G3, CF-G8, CF-G11) ---
 
   async function elapse(ms: number): Promise<void> {
     await act(async () => {
@@ -1833,52 +1043,30 @@ describe('CampaignCoopRouteSurfaceConnected - a GM remount on its live bound tra
     });
   }
 
-  /** The server's confirmation of the GM's ACK, so the view stops waiting. */
-  async function confirmed(
+  async function delivered(
     connection: IBoundConnection,
-    offer: ICampaignApplicationOffer,
+    frame: IServerMessage,
   ): Promise<void> {
-    await inject(connection, {
-      kind: 'CampaignAck',
-      matchId: offer.matchId,
-      ts: '3025-01-01T00:00:00.000Z',
-      playerId: 'host-player',
-      campaignId: offer.event.campaignId,
-      appliedView: offer.appliedView,
-    });
-  }
-
-  async function applied(
-    connection: IBoundConnection,
-    offer: ICampaignApplicationOffer,
-  ): Promise<void> {
-    await inject(connection, offer);
+    await inject(connection, frame);
     await settled();
-    await confirmed(connection, offer);
   }
 
-  it('keeps the continued lineage through a quiet confirmation window after the remount (CF-G3)', async () => {
+  it('keeps the continued lineage through a quiet window after the remount (CF-G3)', async () => {
     const connection = installReusedBoundTransport();
     jest.useFakeTimers();
     const first = await mountHost();
     await settled();
-    await applied(connection, baselineOffer('v1', 800_000, [launchFact(2)]));
-    await applied(connection, linkedOffer('v1', 1, launchFact(3)));
+    await delivered(connection, hydrationFrame(800_000, [launchFact(2)]));
+    await delivered(connection, eventFrame(launchFact(3)));
 
     first.unmount();
     await mountHost();
     await settled();
-    // A GM reading the screen: the latched view hears nothing for a while.
-    await elapse(2 * APPLICATION_CONFIRMATION_TIMEOUT_MS);
-    await applied(connection, linkedOffer('v1', 2, launchFact(4)));
+    // A GM reading the screen: the view hears nothing for a while.
+    await elapse(2 * QUIET_WINDOW_MS);
+    await delivered(connection, eventFrame(launchFact(4)));
 
-    expect(confirms[confirms.length - 1]).toEqual({
-      receiptId: 'v1-r2',
-      status: 'applied',
-      launchFacts: [launchFact(2), launchFact(3), launchFact(4)],
-      balance: 800_000,
-    });
-    expect(connection.acks(0)).toEqual(['v1-r0', 'v1-r1', 'v1-r2']);
+    expect(storedBalance()).toBe(800_000);
     expect(connection.sockets).toHaveLength(1);
     expect(connection.sockets[0].readyState).toBe(1);
   });
@@ -1890,18 +1078,18 @@ describe('CampaignCoopRouteSurfaceConnected - a GM remount on its live bound tra
     return live - jest.getTimerCount();
   }
 
-  it('ends the quiet window on the first offer, so a quiet receipt-mode view never rejoins (CF-G1)', async () => {
+  it('ends the quiet window on the first campaign frame, so a quiet view never rejoins (CF-G1)', async () => {
     const connection = installReusedBoundTransport();
     jest.useFakeTimers();
     await mountHost();
     await settled();
 
-    await applied(connection, baselineOffer('v1', 800_000));
-    await elapse(2 * APPLICATION_CONFIRMATION_TIMEOUT_MS);
+    await delivered(connection, hydrationFrame(800_000));
+    await elapse(2 * QUIET_WINDOW_MS);
 
     expect(connection.connects).toHaveLength(1);
     expect(connection.sockets[0].readyState).toBe(1);
-    // The offer cleared the window, so disposing the binding clears none.
+    // The frame cleared the window, so disposing the binding clears none.
     expect(await windowsDisposed()).toBe(0);
   });
 
@@ -1917,7 +1105,7 @@ describe('CampaignCoopRouteSurfaceConnected - a GM remount on its live bound tra
       proposalFrame(),
       errorFrame('PROGRESSION_BLOCKED', 'campaign-progression-blocked'),
     );
-    await elapse(APPLICATION_CONFIRMATION_TIMEOUT_MS - 1);
+    await elapse(QUIET_WINDOW_MS - 1);
     const withinWindow = connection.connects.length;
     await elapse(1);
 
@@ -1933,7 +1121,7 @@ describe('CampaignCoopRouteSurfaceConnected - a GM remount on its live bound tra
     await settled();
     const before = jest.getTimerCount();
 
-    await elapse(APPLICATION_CONFIRMATION_TIMEOUT_MS);
+    await elapse(QUIET_WINDOW_MS);
 
     expect(connection.connects).toHaveLength(2);
     expect(jest.getTimerCount()).toBe(before);
@@ -1947,32 +1135,10 @@ describe('CampaignCoopRouteSurfaceConnected - a GM remount on its live bound tra
     await mountHost();
     await settled();
 
-    await elapse(2 * APPLICATION_CONFIRMATION_TIMEOUT_MS);
+    await elapse(2 * QUIET_WINDOW_MS);
 
     expect(connection.connects).toHaveLength(1);
     expect(connection.sockets[0].readyState).toBe(1);
-    expect(await windowsDisposed()).toBe(0);
-  });
-
-  it('arms no window on a fixture fake that carries only the mounted campaignId (CF-G11)', async () => {
-    const socket = installTransport('host');
-    const fake = connectMock.getMockImplementation();
-    if (!fake) throw new Error('no fake transport');
-    const close = jest.fn();
-    connectMock.mockImplementation((input) => {
-      const transport = fake(input);
-      return transport
-        ? { ...transport, campaignId: CAMPAIGN_ID, close }
-        : null;
-    });
-    jest.useFakeTimers();
-    await mountHost();
-    await settled();
-
-    // No confirmApplied, so the consumer stays inactive and arms nothing.
-    await elapse(2 * APPLICATION_CONFIRMATION_TIMEOUT_MS);
-    expect(socket.connects).toHaveLength(1);
-    expect(close).not.toHaveBeenCalled();
     expect(await windowsDisposed()).toBe(0);
   });
 
@@ -1980,7 +1146,7 @@ describe('CampaignCoopRouteSurfaceConnected - a GM remount on its live bound tra
   // A transport counts as heard only while every campaign frame it has
   // dispatched reached an active binding. A frame that arrives while no
   // surface is mounted was never folded into the continued lineage, so the
-  // remount keeps P2CG1F's pre-receipt window and recovers through it.
+  // remount keeps the quiet window and recovers through it.
 
   it('does not remember a first campaign frame that arrives while no surface is mounted', async () => {
     const connection = installReusedBoundTransport();
@@ -1989,17 +1155,16 @@ describe('CampaignCoopRouteSurfaceConnected - a GM remount on its live bound tra
     await settled();
     first.unmount();
 
-    await inject(connection, baselineOffer('v1', 800_000, [launchFact(2)]));
+    await inject(connection, hydrationFrame(800_000, [launchFact(2)]));
     await mountHost();
     await settled();
-    await elapse(APPLICATION_CONFIRMATION_TIMEOUT_MS - 1);
+    await elapse(QUIET_WINDOW_MS - 1);
     const withinWindow = connection.sockets.length;
     await elapse(1);
 
     expect(withinWindow).toBe(1);
     expect(connection.sockets).toHaveLength(2);
     expect(connection.sockets[0].readyState).toBe(3);
-    expect(confirms).toEqual([]);
   });
 
   it('re-arms the window when a sequenced campaign frame arrives while no surface is mounted', async () => {
@@ -2007,82 +1172,21 @@ describe('CampaignCoopRouteSurfaceConnected - a GM remount on its live bound tra
     jest.useFakeTimers();
     const first = await mountHost();
     await settled();
-    await applied(connection, baselineOffer('v1', 800_000, [launchFact(2)]));
-    await applied(connection, linkedOffer('v1', 1, launchFact(3)));
+    await delivered(connection, hydrationFrame(800_000, [launchFact(2)]));
+    await delivered(connection, eventFrame(launchFact(3)));
     first.unmount();
 
-    await inject(connection, linkedOffer('v1', 2, launchFact(4)));
+    await inject(connection, eventFrame(launchFact(4)));
     await mountHost();
     await settled();
-    await elapse(APPLICATION_CONFIRMATION_TIMEOUT_MS - 1);
+    await elapse(QUIET_WINDOW_MS - 1);
     const withinWindow = connection.sockets.length;
     await elapse(1);
 
-    // The lineage never folded r2, so the remount must not trust it.
+    // The lineage never folded the third frame, so the remount must not trust it.
     expect(withinWindow).toBe(1);
     expect(connection.sockets).toHaveLength(2);
     expect(connection.sockets[0].readyState).toBe(3);
-    expect(confirms.map(({ receiptId }) => receiptId)).toEqual([
-      'v1-r0',
-      'v1-r1',
-    ]);
-  });
-
-  // --- A settle cut by the unmount (CF-H1, P2CG1G1 review) ---
-
-  /** Baseline applied, linked r1 held on its refresh, unmount, remount, release. */
-  async function cutAcrossRemount(connection: IBoundConnection): Promise<void> {
-    const first = await mountHost();
-    await settled();
-    await applied(connection, baselineOffer('v1', 800_000));
-    let release: (adopted: boolean) => void = () => undefined;
-    refresh.mockImplementationOnce(
-      () =>
-        new Promise<boolean>((resolve) => {
-          release = resolve;
-        }),
-    );
-    await inject(connection, linkedOffer('v1', 1, fundsEvent(1, 750_000)));
-    await settled();
-    first.unmount();
-    await mountHost();
-    await settled();
-    await act(async () => {
-      release(true);
-    });
-    await settled();
-  }
-
-  it('recovers within one window when the remount stays quiet after a cut settle (CF-H1)', async () => {
-    const connection = installReusedBoundTransport();
-    jest.useFakeTimers();
-    await cutAcrossRemount(connection);
-
-    await elapse(APPLICATION_CONFIRMATION_TIMEOUT_MS);
-
-    expect(connection.connects.length).toBeGreaterThanOrEqual(3);
-    expect(connection.sockets[0].readyState).toBe(3);
-    expect(connection.acks(0)).toEqual(['v1-r0']);
-    expect(confirms.map(({ receiptId }) => receiptId)).toEqual(['v1-r0']);
-  });
-
-  it('recovers within one window even when the next offer arrives first after a cut settle (CF-H1)', async () => {
-    const connection = installReusedBoundTransport();
-    jest.useFakeTimers();
-    await cutAcrossRemount(connection);
-
-    // A campaign frame inside the window must not leave r1 unconfirmable.
-    await act(async () => {
-      connection.sockets[0].inject(
-        linkedOffer('v1', 2, fundsEvent(2, 700_000)),
-      );
-    });
-    await settled();
-    await elapse(APPLICATION_CONFIRMATION_TIMEOUT_MS - 1);
-
-    expect(connection.sockets[0].readyState).toBe(3);
-    expect(connection.acks(0)).toEqual(['v1-r0']);
-    expect(confirms.map(({ receiptId }) => receiptId)).toEqual(['v1-r0']);
   });
 
   // --- Continue only a current lineage (CF-H3) and never an unbound one (CF-H4) ---
@@ -2091,23 +1195,23 @@ describe('CampaignCoopRouteSurfaceConnected - a GM remount on its live bound tra
     const connection = installReusedBoundTransport();
     const first = await mountHost();
     await settled();
-    await inject(connection, baselineOffer('v1', 800_000));
+    await inject(connection, hydrationFrame(800_000));
     await settled();
-    await inject(connection, linkedOffer('v1', 1, fundsEvent(1, 750_000)));
+    await inject(connection, eventFrame(fundsEvent(1, 750_000)));
     await settled();
     first.unmount();
 
-    await inject(connection, linkedOffer('v1', 2, fundsEvent(2, 700_000)));
+    await inject(connection, eventFrame(fundsEvent(2, 700_000)));
     resetCampaignStore();
     useCampaignStore().getState().switchCampaign(hostCampaign());
     await mountHost();
     await settled();
 
-    // The held fold stops at r1 while the transport is at r2: not current.
+    // The held fold stops at 1 while the transport is at 2: not current.
     expect(storedBalance()).toBe(START_BALANCE);
   });
 
-  it('continues a bound lineage whose legacy baseline is adopted ahead of the transport cursor (CF-H3)', async () => {
+  it('continues a bound lineage whose framing baseline is adopted ahead of the transport cursor (CF-H3)', async () => {
     const connection = installReusedBoundTransport();
     const first = await mountHost();
     await settled();
@@ -2120,7 +1224,7 @@ describe('CampaignCoopRouteSurfaceConnected - a GM remount on its live bound tra
     );
     first.unmount();
 
-    // A legacy baseline is adopted at 0 while the transport cursor stays -1.
+    // A framing baseline is adopted at 0 while the transport cursor stays -1.
     resetCampaignStore();
     useCampaignStore().getState().switchCampaign(hostCampaign());
     await mountHost();
