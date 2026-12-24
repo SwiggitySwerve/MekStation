@@ -21,7 +21,6 @@ import type {
 import { resolveCriticalHits } from '../criticalHitResolution';
 import { ENGINE_DESTRUCTION_THRESHOLD } from '../criticalHitResolution/constants';
 import { isHeadHit } from '../hitLocation';
-import { checkCriticalHitTrigger, getCriticalHitCount } from './critical';
 import { checkUnitDestruction } from './destruction';
 import { loseSideTorsoEngineSlots } from './engineLoss';
 import { resolveNeuralFeedback } from './neuralFeedback';
@@ -46,10 +45,8 @@ interface CriticalDamageResolution {
   readonly state: IUnitDamageState;
   readonly criticalHits: readonly ICriticalHitResult[];
   readonly criticalEvents: readonly CriticalHitEvent[];
-  readonly criticalTriggers: readonly {
-    location: CombatLocation;
-    count: number;
-  }[];
+  /** The hit's locations, with those a critical took off marked lost. */
+  readonly locationDamages: readonly CriticalLocationDamage[];
   readonly manifest?: CriticalSlotManifest;
   readonly componentDamage?: IComponentDamageState;
 }
@@ -122,51 +119,40 @@ function resolveCriticalDamage(options: {
     criticalEvents.push(...spikes.events);
   }
   const criticalHits: ICriticalHitResult[] = [];
-  const criticalTriggers: { location: CombatLocation; count: number }[] = [];
+  const landed: CriticalLocationDamage[] = [];
 
   if (!rollCriticalHits) {
     return {
       state: currentState,
       criticalHits,
       criticalEvents,
-      criticalTriggers,
+      locationDamages,
       manifest: runningManifest,
       componentDamage: runningComponentDamage,
     };
   }
 
   for (const locDamage of locationDamages) {
-    if (!shouldRollCriticalHitForLocation(locDamage)) {
-      continue;
-    }
-
-    const trigger = checkCriticalHitTrigger(
-      locDamage.structureDamage,
-      roller,
-      ctx?.criticalHitModifier,
-    );
-    if (!trigger.triggered) {
-      continue;
-    }
-
-    const count = getCriticalHitCount(
-      trigger.roll.total + (ctx?.criticalHitModifier ?? 0),
-    );
-    criticalTriggers.push({ location: locDamage.location, count });
-
-    const outcome = resolveCriticalHitOutcomeForLocation({
-      count,
-      ctx,
-      currentState,
-      initialState,
-      locDamage,
-      roller,
-      runningComponentDamage,
-      runningManifest,
-    });
+    const outcome = shouldRollCriticalHitForLocation(locDamage)
+      ? resolveCriticalHitOutcomeForLocation({
+          ctx,
+          currentState,
+          initialState,
+          locDamage,
+          roller,
+          runningComponentDamage,
+          runningManifest,
+        })
+      : undefined;
+    const takenOff =
+      outcome?.locationBlownOff || outcome?.headDestroyed
+        ? takeOffLocation(currentState, locDamage)
+        : undefined;
+    landed.push(takenOff?.hit ?? locDamage);
     if (!outcome) {
       continue;
     }
+    currentState = takenOff?.state ?? currentState;
 
     runningManifest = outcome.updatedManifest;
     runningComponentDamage = outcome.updatedComponentDamage;
@@ -182,9 +168,32 @@ function resolveCriticalDamage(options: {
     state: currentState,
     criticalHits,
     criticalEvents,
-    criticalTriggers,
+    locationDamages: landed,
     manifest: runningManifest,
     componentDamage: runningComponentDamage,
+  };
+}
+
+/**
+ * A limb or head that a critical takes off, whatever armor and structure it had
+ * left (TWGameManager.java:23343-23412): the unit without it, and the hit as
+ * the one that destroyed it.
+ */
+export function takeOffLocation(
+  state: IUnitDamageState,
+  hit: CriticalLocationDamage,
+): { readonly state: IUnitDamageState; readonly hit: CriticalLocationDamage } {
+  const { location } = hit;
+  return {
+    state: {
+      ...state,
+      armor: { ...state.armor, [location]: 0 },
+      structure: { ...state.structure, [location]: 0 },
+      destroyedLocations: state.destroyedLocations.includes(location)
+        ? state.destroyedLocations
+        : [...state.destroyedLocations, location],
+    },
+    hit: { ...hit, armorRemaining: 0, structureRemaining: 0, destroyed: true },
   };
 }
 
@@ -195,7 +204,6 @@ function shouldRollCriticalHitForLocation(
 }
 
 function resolveCriticalHitOutcomeForLocation(options: {
-  readonly count: number;
   readonly ctx: IUnitDamageState['criticalContext'];
   readonly currentState: IUnitDamageState;
   readonly initialState: IUnitDamageState;
@@ -205,7 +213,6 @@ function resolveCriticalHitOutcomeForLocation(options: {
   readonly runningManifest?: CriticalSlotManifest;
 }): CriticalHitResolutionOutcome | undefined {
   const {
-    count,
     ctx,
     currentState,
     initialState,
@@ -229,7 +236,7 @@ function resolveCriticalHitOutcomeForLocation(options: {
     runningManifest,
     runningComponentDamage,
     roller,
-    count,
+    undefined,
     undefined,
     {
       pilotAbilities: initialState.pilotAbilities ?? [],
@@ -387,7 +394,7 @@ export function finalizeDamageResolution(options: {
   return {
     state: destruction.state,
     result: {
-      locationDamages,
+      locationDamages: [...criticalDamage.locationDamages],
       criticalHits: [...criticalDamage.criticalHits],
       pilotDamage,
       unitDestroyed: destruction.destroyed,
@@ -399,10 +406,6 @@ export function finalizeDamageResolution(options: {
     criticalEvents:
       criticalDamage.criticalEvents.length > 0
         ? [...criticalDamage.criticalEvents]
-        : undefined,
-    criticalTriggers:
-      criticalDamage.criticalTriggers.length > 0
-        ? [...criticalDamage.criticalTriggers]
         : undefined,
     manifest: criticalDamage.manifest,
   };

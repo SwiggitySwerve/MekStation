@@ -46,7 +46,10 @@ import {
 } from '@/types/gameplay';
 import { plural } from '@/utils/formatting/plural';
 import { shotsOfMode } from '@/utils/gameplay/autocannonModes';
-import { physicalAttackTypeLabel } from '@/utils/gameplay/physicalAttacks/types';
+import {
+  IMPROVISED_CLUB_NAMES,
+  physicalAttackTypeLabel,
+} from '@/utils/gameplay/physicalAttacks/types';
 
 import {
   fallText,
@@ -358,9 +361,18 @@ function formatPhysicalAttackDeclared(
 ): IEventFormatParts {
   const payload = event.payload as IPhysicalAttackDeclaredPayload;
   const limbSuffix = payload.limb ? ` (${payload.limb})` : '';
+  // Picking a club up is aimed at no one, and only a girder is rolled for.
+  const aim =
+    payload.attackType === 'find-club'
+      ? ''
+      : ` vs ${unitName(payload.targetId)}`;
+  const needs =
+    payload.attackType === 'find-club' && payload.toHitNumber === 0
+      ? ''
+      : `, needs ${payload.toHitNumber}+`;
   return {
     unitId: payload.attackerId,
-    text: `Physical attack declared: ${physicalAttackTypeLabel(payload.attackType)}${limbSuffix} vs ${unitName(payload.targetId)}, needs ${payload.toHitNumber}+`,
+    text: `Physical attack declared: ${physicalAttackTypeLabel(payload.attackType)}${limbSuffix}${aim}${needs}`,
   };
 }
 
@@ -379,16 +391,45 @@ function fallOnUnitNote(
     : `. ${faller} falls past ${below}${comparison}`;
 }
 
+/** A chain whip's grapple of an arm, or the roll that keeps the grip. */
+function chainWhipGripText(
+  {
+    chainWhipGrapple,
+    hit,
+    roll,
+    targetId,
+    toHitNumber,
+  }: IPhysicalAttackResolvedPayload,
+  unitName: IEventFormatContext['unitName'],
+): string {
+  const held =
+    unitName(targetId) === targetId
+      ? 'an unidentified unit'
+      : unitName(targetId);
+  const comparison = rollComparison(roll, toHitNumber);
+  if (chainWhipGrapple?.check === 'hold')
+    return hit
+      ? `Chain whip keeps its grip on ${held}${comparison}`
+      : `Chain whip loses its grip: ${held} is free${comparison}`;
+  return hit
+    ? `Chain whip grapple: ${chainWhipGrapple?.attackerArm} arm holds ${held}'s ${chainWhipGrapple?.targetArm} arm${comparison}`
+    : `Chain whip grapple MISSED${comparison}`;
+}
+
 function formatPhysicalAttackResolved(
   event: IGameEvent,
   { unitName }: IEventFormatContext,
 ): IEventFormatParts {
   const payload = event.payload as IPhysicalAttackResolvedPayload;
-  const text = payload.hit
-    ? formatPhysicalAttackHit(payload)
-    : isDeclinedWithoutRoll(payload)
-      ? `Physical ${physicalAttackTypeLabel(payload.attackType)} declined (no roll)`
-      : `Physical ${physicalAttackTypeLabel(payload.attackType)} MISSED${rollComparison(payload.roll, payload.toHitNumber)}`;
+  const text = payload.chainWhipGrapple
+    ? chainWhipGripText(payload, unitName)
+    : payload.foundClub
+      ? `Picked up a ${IMPROVISED_CLUB_NAMES[payload.foundClub]}`
+      : payload.hit
+        ? `${formatPhysicalAttackHit(payload)}${payload.clubLost ? '. The club is lost' : ''}`
+        : isDeclinedWithoutRoll(payload)
+          ? `Physical ${physicalAttackTypeLabel(payload.attackType)} declined (no roll)`
+          : `Physical ${physicalAttackTypeLabel(payload.attackType)} MISSED${rollComparison(payload.roll, payload.toHitNumber)}`;
 
   return {
     unitId: payload.attackerId,

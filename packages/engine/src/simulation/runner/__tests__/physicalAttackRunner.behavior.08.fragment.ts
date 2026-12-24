@@ -3,6 +3,7 @@
  * the shared physical-attack rules but historically skipped by the runner.
  */
 
+import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import {
   GameEventType,
   type IPhysicalAttackDeclaredPayload,
@@ -10,6 +11,7 @@ import {
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
+import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
 import {
   createPhysicalGrid,
   runPhase,
@@ -153,12 +155,21 @@ it('does not automatically select charge after a backward running approach', () 
   });
 });
 
+// A DFA hurts its maker too, so the computer takes it over a kick only when the
+// limbs cannot do as much; here hips and shoulders are gone.
 it('automatically selects death from above after a jumping approach', () => {
   const { events } = runAutomaticPhase({
     early: true,
     attacker: {
       movementThisTurn: MovementType.Jump,
       hexesMovedThisTurn: 4,
+      componentDamage: {
+        ...DEFAULT_COMPONENT_DAMAGE,
+        actuators: {
+          [ActuatorType.HIP]: true,
+          [ActuatorType.SHOULDER]: true,
+        },
+      },
     },
   });
 

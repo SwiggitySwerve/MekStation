@@ -34,6 +34,22 @@ const abortedPut = (
   acknowledgedPutPostData: JSON.stringify(acknowledged),
 });
 
+it('allows a missing miniature picture, and no other missing file', () => {
+  const missing = (url: string): BrowserDiagnosticEvent => ({
+    type: 'console',
+    timestamp: '',
+    pageUrl: '/',
+    consoleType: 'error',
+    text: 'Failed to load resource: the server responded with a status of 404 (Not Found)',
+    location: { url: `http://localhost${url}` },
+  });
+  expect(
+    isFatalBrowserDiagnosticEvent(missing('/miniatures/atlas.webp?v=1')),
+  ).toBe(false);
+  for (const url of ['/miniatures/manifest.json', '/icons/atlas.webp'])
+    expect(isFatalBrowserDiagnosticEvent(missing(url))).toBe(true);
+});
+
 describe('aborted write outcome guard', () => {
   const body = {
     baseVersion: 4,

@@ -6,7 +6,7 @@ import type {
 } from './types';
 
 import { physicalAttackCircumstances } from './circumstances';
-import { physicalAttackUnitHeight, unitAltitudeLevels } from './elevation';
+import { elevationContextOf, physicalAttackUnitHeight } from './elevation';
 import {
   fliesAsVtolOrWige,
   isAirborneVTOLOrWiGEForPhysicalAttack,
@@ -14,10 +14,11 @@ import {
 } from './unitState';
 
 /**
- * What a melee attack's rules read about flight: whether either unit is an
- * airborne VTOL or WiGE, and the levels of an attack on a unit that flies that
- * way. Every input builder spreads this last, so the forecast, the declaration
- * and the resolution read the same facts. A field left out keeps the builder's.
+ * What a melee attack's rules read about height and flight: whether either unit
+ * is an airborne VTOL or WiGE, and the levels of both units when the terrain
+ * context carries the two hex levels. Every input builder spreads this last, so
+ * the offered option, the forecast, the declared order, its resolution and the
+ * simulator check the same elevation. A field left out keeps the builder's.
  */
 export function physicalFlightFacts(
   attacker: IUnitGameState,
@@ -31,7 +32,24 @@ export function physicalFlightFacts(
   )
     ? { attackerIsAirborneVTOLOrWiGE: true }
     : {};
-  if (!target || !fliesAsVtolOrWige(target)) return own;
+  if (!target) return own;
+  const attackerHex = terrain?.attackerHexElevation;
+  const targetHex = terrain?.targetHexElevation;
+  const targetHeight = physicalAttackUnitHeight(target);
+  const ground =
+    attackerHex !== undefined && targetHex !== undefined
+      ? {
+          ...own,
+          elevationContext: elevationContextOf(
+            attacker,
+            target,
+            attackerHex,
+            targetHex,
+            targetHeight,
+          ),
+        }
+      : own;
+  if (!fliesAsVtolOrWige(target)) return ground;
 
   const airborne = isAirborneVTOLOrWiGEForPhysicalAttack(
     target,
@@ -40,15 +58,18 @@ export function physicalFlightFacts(
   );
   // With no altitude recorded there are no levels to work from.
   if (recordedAltitude(target) === undefined) {
-    return { ...own, targetIsAirborneVTOLorWIGE: airborne };
+    return { ...ground, targetIsAirborneVTOLorWIGE: airborne };
   }
 
-  const attackerBase =
-    (terrain?.attackerHexElevation ?? 0) + unitAltitudeLevels(attacker);
-  const targetBase =
-    (terrain?.targetHexElevation ?? 0) + unitAltitudeLevels(target);
-  const targetHeight = physicalAttackUnitHeight(target);
-  const elevationDifference = targetBase - attackerBase;
+  const levels = elevationContextOf(
+    attacker,
+    target,
+    attackerHex ?? 0,
+    targetHex ?? 0,
+    targetHeight,
+  );
+  const elevationDifference =
+    levels.targetBaseElevation - levels.attackerBaseElevation;
   return {
     ...own,
     // Only aircraft are `isAirborne()` to these rules (Entity.java:15944).
@@ -56,13 +77,7 @@ export function physicalFlightFacts(
     targetIsAirborneVTOLorWIGE: airborne,
     targetHeight,
     elevationDifference,
-    elevationContext: {
-      attackerBaseElevation: attackerBase,
-      attackerArmElevation: attackerBase + 1,
-      targetBaseElevation: targetBase,
-      targetTopElevation: targetBase + targetHeight,
-      targetIsAirborneVTOLOrWiGE: airborne,
-    },
+    elevationContext: { ...levels, targetIsAirborneVTOLOrWiGE: airborne },
     standingAttackerHeightAboveTargetHeight: 1 - elevationDifference,
     proneTargetElevationInRange: elevationDifference === 0,
     targetMovementModifier: physicalAttackCircumstances(
