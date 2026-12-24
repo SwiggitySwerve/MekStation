@@ -235,6 +235,7 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
       standUpAttempt: z.boolean().optional(),
       standUpSucceeded: z.boolean().optional(),
       standUpMode: standUpModeSchema.optional(),
+      stayProne: z.literal(true).optional(),
       hullDownExitAttempt: z.boolean().optional(),
       afterFall: z.literal(true).optional(),
       hullDownEntryAttempt: z.boolean().optional(),

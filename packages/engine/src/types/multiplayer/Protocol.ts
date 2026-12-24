@@ -176,6 +176,8 @@ export const MoveIntentSchema = z.object({
   backwardHexes: z.array(z.number().int().min(1)).max(100).optional(),
   /** A swarmed vehicle's driver shakes the squad off with this move. */
   shakeOffSwarm: z.literal(true).optional(),
+  /** A prone unit turns in its hex and does not get up. */
+  stayProne: z.literal(true).optional(),
   hullDownEntryAttempt: z.boolean().optional(),
 });
 

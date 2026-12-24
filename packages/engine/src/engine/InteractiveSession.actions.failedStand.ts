@@ -35,8 +35,8 @@ import {
 import { pendingRuntimeMovementOptions } from '@/utils/gameplay/movement/declaredOptions';
 import { hexesEnteredAlongPath } from '@/utils/gameplay/movement/eventPath';
 import {
+  mayStandAfterFall,
   movingOnRefusal,
-  mpSpentBeforeFall,
   standInPlaceAfterFall,
 } from '@/utils/gameplay/movement/movingOnAfterFall';
 
@@ -151,15 +151,9 @@ export function attemptOrderedStandUp(
     );
   if (!unit.movingOnAfterFall || !movementCapability) return attempt();
 
-  const runMP = getMaxMP(
-    movementCapability,
-    MovementType.Run,
-    getHeatMovementPenalty(unit.heat),
-  );
   if (
     movingOnRefusal(unit, MovementType.Walk, standUpMode) ||
-    runMP - mpSpentBeforeFall(unit) <
-      getStandingCost(movementCapability, standUpMode)
+    !mayStandAfterFall(unit, movementCapability, standUpMode)
   ) {
     return session;
   }

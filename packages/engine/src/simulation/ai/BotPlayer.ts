@@ -6,7 +6,7 @@ import type {
 } from '@/types/gameplay';
 import type { IMovementCostContext } from '@/utils/gameplay/movement/costContext';
 
-import { GameEventType, GamePhase } from '@/types/gameplay';
+import { GameEventType, GamePhase, MovementType } from '@/types/gameplay';
 import { chooseBestPhysicalAttack } from '@/utils/gameplay/physicalAttacks';
 
 import type { IAILanceContext } from './AILancePlanner';
@@ -21,6 +21,7 @@ import type { IBotBehavior, IAIUnitState, IMove } from './types';
 
 import { SeededRandom } from '../core/SeededRandom';
 import { chooseAimedLocation } from './AIAimedShot';
+import { sprintWhenItCostsNothing } from './AISprint';
 import {
   type IAITierAdvancedParameters,
   type IAITierCoordinationParameters,
@@ -247,15 +248,24 @@ export class BotPlayer implements IAIPlayer {
     const livingEnemiesForMovement = (allUnits ?? []).filter(
       (u) => !u.destroyed && u.unitId !== unit.unitId,
     );
-    const movementType = selectMovementType({
+    const heatBudget = heatBudgetBeforeSinks(unit, this.behavior);
+    const movementType = sprintWhenItCostsNothing({
       unit,
       capability,
-      grid,
+      rolled: selectMovementType({
+        unit,
+        capability,
+        grid,
+        enemies: livingEnemiesForMovement,
+        advanced: this.advanced,
+        resource: this.resource,
+        random: this.random,
+        heatBudget,
+      }),
       enemies: livingEnemiesForMovement,
-      advanced: this.advanced,
-      resource: this.resource,
-      random: this.random,
-      heatBudget: heatBudgetBeforeSinks(unit, this.behavior),
+      heatBudget,
+      optionalRules: movementContext?.optionalRules,
+      environmentalConditions: movementContext?.environmentalConditions,
     });
     const turnOptions = resolveAIMoveTurnOptions(
       unit,
@@ -381,7 +391,8 @@ export class BotPlayer implements IAIPlayer {
     lanceContext?: IAILanceContext,
     grid?: IHexGrid,
   ): IAttackEvent | null {
-    if (attacker.destroyed) {
+    // A unit that sprinted has no weapon attack (`movement/sprint.ts`).
+    if (attacker.destroyed || attacker.movementType === MovementType.Sprint) {
       return null;
     }
 

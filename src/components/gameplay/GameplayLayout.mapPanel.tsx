@@ -20,7 +20,10 @@ import {
   buildMovementBands,
   resolveMovementBandMode,
 } from '@/lib/battle-session/planning/movementBands';
-import { movementLegPath } from '@/lib/battle-session/planning/movementIntent.composition';
+import {
+  movementLegPath,
+  turnsWhileProne,
+} from '@/lib/battle-session/planning/movementIntent.composition';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { GamePhase } from '@/types/gameplay';
 import { hexEquals } from '@/utils/gameplay/hexMath';
@@ -246,6 +249,9 @@ export function GameplayMapPanel({
     mapTokens,
     fogOfWar,
   );
+  const stayingProne = useGameplaySelector((state) =>
+    turnsWhileProne(state.movementIntent),
+  );
   const hoverBackward = useGameplaySelector(
     (state) => state.movementIntent.backward === true,
   );
@@ -284,9 +290,13 @@ export function GameplayMapPanel({
     budget?.mode,
     isOriginWitnessed,
   ]);
-  const facingAnchor = intentComposer?.lastWaypointHex ?? selectedHex;
-  // After a fall a unit cannot turn where it lies: it stands and moves, or ends.
-  const liesAfterFall = selectedUnit?.movingOnAfterFall !== undefined;
+  // A turn while prone is picked at the unit's own hex.
+  const facingAnchor =
+    intentComposer?.lastWaypointHex ??
+    (stayingProne ? selectedUnit?.position : selectedHex);
+  // After a fall a prone unit turns where it lies only by Turn While Prone.
+  const liesAfterFall =
+    selectedUnit?.movingOnAfterFall !== undefined && selectedUnit.prone;
   const view3d = controls.view3d;
   const view3dToggleRef = useRef<HTMLButtonElement>(null);
   // Orbit unmounts on context loss. Its toggle may have moved back into
@@ -430,7 +440,9 @@ export function GameplayMapPanel({
               />
               {intentComposer?.composerActive &&
                 facingAnchor &&
-                (intentComposer.lastWaypointHex || !liesAfterFall) && (
+                (intentComposer.lastWaypointHex ||
+                  stayingProne ||
+                  !liesAfterFall) && (
                   <BattleOutlet into="facing">
                     <FacingPickerOverlay
                       key={selectedUnit?.id}

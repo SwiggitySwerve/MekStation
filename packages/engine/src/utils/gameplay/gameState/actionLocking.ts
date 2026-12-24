@@ -56,7 +56,7 @@ export function applyMovementDeclared(
   const prone =
     payload.hullDownEntryAttempt === true
       ? false
-      : goProneMovement
+      : goProneMovement || payload.stayProne === true
         ? true
         : payload.standUpAttempt === true
           ? payload.standUpSucceeded !== true

@@ -220,6 +220,7 @@ export interface IGameUnit {
   readonly hasTSM?: boolean;
   readonly hasIndustrialTSM?: IUnitGameState['hasIndustrialTSM'];
   readonly hasIndustrialStructure?: IUnitGameState['hasIndustrialStructure'];
+  readonly standsWithoutHeat?: IUnitGameState['standsWithoutHeat'];
   /** MASC construction flag; active use is represented separately. */
   readonly hasMASC?: boolean;
   /** Supercharger construction flag; active use is represented separately. */

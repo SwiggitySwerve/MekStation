@@ -727,6 +727,7 @@ export const gameUnitSchema = z
     hasTSM: z.boolean().optional(),
     hasIndustrialTSM: z.boolean().optional(),
     hasIndustrialStructure: z.boolean().optional(),
+    standsWithoutHeat: z.boolean().optional(),
     hasMASC: z.boolean().optional(),
     hasSupercharger: z.boolean().optional(),
     hasDroneOS: z.boolean().optional(),

@@ -125,7 +125,7 @@ export function lockMovementUnlessMovingOn(
   const unit = session.currentState.units[unitId];
   if (
     unit?.lockState === LockState.Locked ||
-    mayMoveOnAfterFall(unit, capability)
+    mayMoveOnAfterFall(unit, capability, session.config.optionalRules)
   ) {
     return session;
   }

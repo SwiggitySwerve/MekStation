@@ -26,6 +26,8 @@ import {
 } from '@/types/gameplay';
 import { shakeOffSwarmOffer } from '@/utils/gameplay/battlearmor/swarmShakeOff';
 import { validateCommitReadiness } from '@/utils/gameplay/movement/commitValidationContext';
+import { validateProneTurn } from '@/utils/gameplay/movement/proneTurn';
+import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement/standaloneStandUp';
 
 import type { IActionControlContext } from './NetworkedGameSurface.actionContext';
 
@@ -104,7 +106,11 @@ export function MoveOrder({
   const facing = draft?.facing ?? ownFacing,
     setFacing = draft?.onFacingChange ?? setOwnFacing;
   const capability = draft?.capability;
-  const moves = offeredMoves(capability, draft?.optionalRules);
+  const moves = offeredMoves(
+    capability,
+    draft?.optionalRules,
+    !unit.prone && hasPendingStandaloneStandUp(session, id),
+  );
   const jumpRefused = isJumpRefused(mode, capability);
   // A Jump drafted before the capability arrived would be refused: return
   // the shared draft to Walk so the forecast and the declaration agree.
@@ -122,6 +128,25 @@ export function MoveOrder({
       unit,
       movementType: MovementType.Stationary,
     }) === null;
+  // A prone turn is a run when Run is picked, else a walk. Without a known
+  // capability the server prices it.
+  const turnMode =
+    movementType === MovementType.Run ? MovementType.Run : MovementType.Walk;
+  const turn = unit.prone
+    ? validateProneTurn({
+        unit,
+        to: unit.position,
+        facing,
+        movementType: turnMode,
+        capability,
+        environmentalConditions: session.config.environmentalConditions,
+        optionalRules: session.config.optionalRules,
+      })
+    : null;
+  const turnRefusal =
+    turn && !turn.valid && turn.reason !== 'NoMovementCapability'
+      ? turn.details
+      : undefined;
   return (
     <>
       <div
@@ -153,7 +178,7 @@ export function MoveOrder({
             );
           })}
         </OrderSelect>
-        {selectedHex && (
+        {(selectedHex || unit.prone) && (
           <BareFacingDial
             selected={facing}
             onSelect={setFacing}
@@ -234,6 +259,29 @@ export function MoveOrder({
           }
         >
           Stand up
+        </Button>
+      )}
+      {unit.prone && (
+        <Button
+          type="button"
+          aria-describedby={describedBy}
+          data-testid="turn-while-prone-button"
+          size="sm"
+          disabled={!enabled || turnRefusal !== undefined}
+          title={turnRefusal}
+          onClick={() =>
+            onSendIntent(
+              declareMovementIntent(authorPeerId, {
+                unitId: id,
+                to: unit.position,
+                facing,
+                movementType: turnMode,
+                stayProne: true,
+              }),
+            )
+          }
+        >
+          Turn While Prone
         </Button>
       )}
     </>

@@ -63,6 +63,8 @@ export interface IDeclareMovementPayload {
   readonly backward?: boolean;
   readonly backwardHexes?: readonly number[];
   readonly shakeOffSwarm?: true;
+  /** A prone unit turns in its hex and does not get up. */
+  readonly stayProne?: true;
   readonly hullDownEntryAttempt?: boolean;
 }
 
@@ -435,6 +437,9 @@ function toMoveIntent(payload: unknown): IIntentPayload | null {
       : {}),
     ...(payload.shakeOffSwarm !== undefined
       ? { shakeOffSwarm: payload.shakeOffSwarm }
+      : {}),
+    ...(payload.stayProne !== undefined
+      ? { stayProne: payload.stayProne }
       : {}),
     ...(hullDownEntryAttempt !== undefined ? { hullDownEntryAttempt } : {}),
   });

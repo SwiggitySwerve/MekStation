@@ -96,6 +96,7 @@ export function buildTacticalActionContext({
     activeUnitHullDown: selectedUnit?.hullDown ?? false,
     activeUnitLockState: selectedUnit?.lockState,
     activeUnitHeat: selectedUnit?.heat ?? 0,
+    activeUnitMpSpentBeforeFall: selectedUnit?.movingOnAfterFall?.mpSpent,
     activeUnitHasPlannedMovement: hasPlannedMovement(
       plannedMovement,
       selectedUnit,

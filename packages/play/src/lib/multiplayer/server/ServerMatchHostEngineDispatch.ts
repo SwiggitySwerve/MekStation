@@ -46,7 +46,12 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
       );
       return;
     }
-    if (intent.backward || intent.backwardHexes || intent.shakeOffSwarm) {
+    if (
+      intent.backward ||
+      intent.backwardHexes ||
+      intent.shakeOffSwarm ||
+      intent.stayProne
+    ) {
       session.applyMovement(
         intent.unitId,
         intent.to,
@@ -58,6 +63,7 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
           backward: intent.backward,
           backwardHexes: intent.backwardHexes,
           shakeOffSwarm: intent.shakeOffSwarm,
+          stayProne: intent.stayProne,
         },
       );
     } else if (intent.path) {

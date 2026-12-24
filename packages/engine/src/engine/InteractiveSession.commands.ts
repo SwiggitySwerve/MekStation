@@ -50,7 +50,7 @@ import { representedUnitImmobileReason } from '@/utils/gameplay/unitImmobility';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 import { entryAt } from '@/utils/indexed';
 
-import type { IApplyMovementInput } from './InteractiveSession.actions.movement';
+import type { IApplyMovementOrder } from './InteractiveSession.actions.movement';
 import type { IInteractiveSessionRuntimeContext } from './InteractiveSession.runtime';
 
 import {
@@ -78,10 +78,7 @@ export type ApplyMovementArgs = [
   movementType: MovementType,
   path?: readonly IHexCoordinate[],
   standUpMode?: StandUpMode,
-  options?: {
-    readonly hullDownEntryAttempt?: boolean;
-    readonly goProneAttempt?: boolean;
-  } & Pick<IApplyMovementInput, 'backward' | 'backwardHexes' | 'shakeOffSwarm'>,
+  options?: IApplyMovementOrder,
 ];
 
 export type IInteractiveSessionPhysicalAttackOptions = Partial<

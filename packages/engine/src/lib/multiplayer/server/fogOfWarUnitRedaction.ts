@@ -85,6 +85,7 @@ const UNIT_FIELDS = {
   hasDroneOS: 'owner',
   hasIndustrialStructure: 'owner',
   hasIndustrialTSM: 'owner',
+  standsWithoutHeat: 'owner',
   hasMASC: 'owner',
   hasStealthArmor: 'owner',
   hasBlueShield: 'owner',

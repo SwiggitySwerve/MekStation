@@ -31,6 +31,7 @@ const POSTURE_ICONS: Record<PostureActionType, AppIconName> = {
   GO_PRONE: 'arrow-down',
   HULL_DOWN: 'chevron-down',
   EVADE: 'refresh',
+  TURN_PRONE: 'turn',
 };
 
 export interface PosturePaletteProps {

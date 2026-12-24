@@ -89,6 +89,9 @@ const SOURCE = {
   hasIndustrialStructure: {
     unit: `${MEKS}/1-age-of-war/advanced/Peacekeeper PK-6 SecurityMech`,
   },
+  standsWithoutHeat: {
+    unit: `${MEKS}/1-age-of-war/standard/Lumberjack LM1-A`,
+  },
   hasIndustrialTSM: {
     unit: `${MEKS}/4-clan-invasion/advanced/Carbine CON-8 ConstructionMech`,
   },

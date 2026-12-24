@@ -96,10 +96,9 @@ export function planVolley(
   );
   // The heat budget: what the sinks remove plus the heat left over that
   // this behavior accepts.
-  const movementHeat = computeMovementHeat(
-    attacker.movementType,
-    attacker.hexesMoved,
-  );
+  const movementHeat =
+    computeMovementHeat(attacker.movementType, attacker.hexesMoved) +
+    (attacker.standUpHeatThisTurn ?? 0);
   const baseThreshold = heatBudgetBeforeSinks(attacker, behavior);
 
   // Per `add-ai-resource-planning` (A2) design D2: plan the fire list with

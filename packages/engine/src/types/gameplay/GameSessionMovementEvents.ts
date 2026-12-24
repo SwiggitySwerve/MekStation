@@ -57,6 +57,8 @@ export interface IMovementDeclaredPayload {
   readonly standUpAttempt?: boolean;
   readonly standUpSucceeded?: boolean;
   readonly standUpMode?: StandUpMode;
+  /** A prone unit turned in its hex and stayed prone. */
+  readonly stayProne?: true;
   readonly hullDownExitAttempt?: boolean;
   /**
    * A later order of a turn whose move a fall ended: `mpUsed` and `hexesMoved`

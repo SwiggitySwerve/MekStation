@@ -440,6 +440,12 @@ export function commitValidatedMovement(
       gameId,
       unitId,
       movementType: committedPayload.movementType,
+      sprint: {
+        mpUsed: committedPayload.mpUsed,
+        capability: legContext.capability,
+        grid,
+        destination: committedPayload.to,
+      },
       movementMode: legContext.capability.movementMode,
       unitHeightProfile: legContext.capability.unitHeightProfile,
       mekLegProfile: legContext.capability.mekLegProfile,
