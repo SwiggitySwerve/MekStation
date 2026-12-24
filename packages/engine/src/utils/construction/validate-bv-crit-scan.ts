@@ -45,6 +45,12 @@ export function scanCrits(unit: UnitData, unitId?: string): CritScan {
         : [rawSlot];
       for (const slot of subItems) {
         if (!slot) continue;
+        // Half of all slots hold a plain system (engine, gyro, actuator). None
+        // of the checks below matches one, unless it is armored or in a pod.
+        if (isMTFCriticalSlotSystemName(slot)) {
+          prevSlotClean = slot;
+          continue;
+        }
         // Skip descriptive text that leaked into crit slots from MTF conversion
         // (deployment descriptions, manufacturer info, etc.)
         if (
