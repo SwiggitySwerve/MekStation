@@ -22,7 +22,7 @@ The pinned MegaMek reference in `config/reference-policy/derivation.json` is `48
 
 ## More than two sides
 
-- Every side is on its own and rolls its own initiative (`freeForAllInitiative.ts`). Only tied sides roll again (`TurnOrdered.java:512-547`). The order is set at once, lowest roll first (`TurnOrdered.java:553-703`). Nobody chooses to lead or defer.
+- Every side is on its own and rolls its own initiative (`freeForAllInitiative.ts`). Only tied sides roll again (`TurnOrdered.java:512-547`). The order is set at once, lowest roll first (`TurnOrdered.java:553-703`). Nobody chooses to lead or defer, so the roll itself starts movement.
 - Sides take turns in that order, one activation each (`alternatingOrder.ts`).
 - The last side with a unit on the field wins (`lastSideStanding` in `battleSides.ts`). A side that concedes or loses its last player leaves, and the battle goes on while two sides stand.
 - A battle of two sides records the same events and rolls the same dice as before.

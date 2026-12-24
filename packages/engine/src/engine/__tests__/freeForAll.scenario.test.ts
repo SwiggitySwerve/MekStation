@@ -83,13 +83,10 @@ it('lets one unit of each side act in turn, the lowest roll first', () => {
   };
   expect(order!.map(total)).toEqual(order!.map(total).sort((a, b) => a - b));
   expect(winner).toBe(order!.at(-1));
-  // Nobody chooses the order, so nothing waits for a winner.
+  // Nobody chooses the order, so the roll itself starts movement.
   expect(pendingInitiativeWinner(rolled)).toBeNull();
-
-  session.advancePhase();
-  const moving = session.getSession();
-  expect(moving.currentState.phase).toBe(GamePhase.Movement);
-  expect(getPhaseActivationOrder(moving)).toEqual(
+  expect(rolled.currentState.phase).toBe(GamePhase.Movement);
+  expect(getPhaseActivationOrder(rolled)).toEqual(
     order!.map((side) => `${side}-1-locust`),
   );
 });
@@ -111,7 +108,6 @@ it('plays a whole battle of three sides until one is left', () => {
 
 it('lets the others fight on when one side concedes', () => {
   const session = freeForAll(3);
-  session.advancePhase();
   session.advancePhase();
   session.concede(GameSide.Player);
   const { status, units } = session.getSession().currentState;
