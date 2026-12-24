@@ -10492,5 +10492,53 @@
       }
     ],
     "default": "hornet-hnt-171"
+  },
+  {
+    "referenceId": "wolverine-wvr-6r",
+    "source": {
+      "listing": "https://www.thingiverse.com/thing:6793888",
+      "title": "BattleTech Wolverine Collection",
+      "author": "MiniHulkMechs",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "Heavily adapted for MekStation. Retained the standing 6R’s legs, pelvis, central hull and mirrored right shoulder armor. Rebuilt the cockpit, waist, gun decks, arms and backpack, added shin plates and split toes, and replaced all three printed weapons with flat mounts for interchangeable guns."
+    },
+    "treatment": {
+      "waist": 62,
+      "forward": "+y",
+      "arms": [21, 42],
+      "pivot": [0, -0.063],
+      "cockpit": [0, 10, 89.6, 6, -2.9],
+      "panels": [
+        ["frame", 0, 6.3, 5, 16, 85.9, 90.7],
+        ["frame", 0, 7.6, -8, 8, 79.5, 84.7],
+        ["frame", 0, 5, -22, -20.5, 68, 82],
+        ["frame", 12, 21, -18.9, -17.8, 67, 82],
+        ["frame", 22, 38, -11, 1.5, 49, 68],
+        ["frame", 22, 38, 9, 22, 43, 54],
+        ["frame", 26, 34, 7.05, 9, 75, 80],
+        ["trim", 22, 39, -18, 9, 84.2, 89],
+        ["armor", 32, 39, -14, 3.5, 68, 84.2],
+        ["trim", 10, 23.5, 14.1, 16, 67, 82],
+        ["trim", 5.5, 15, 15.6, 17, 32, 37],
+        ["trim", 23, 37, 20.2, 23, 54, 64],
+        ["armor", 22, 38, 1.5, 22.5, 49, 68],
+        ["frame", 22, 25, 13.4, 21.5, 50, 62],
+        ["armor", 9, 23.5, 6, 15, 62, 86],
+        ["armor", 0, 10, 9, 20, 63, 86],
+        ["frame", 14, 20, -5, 6, 28, 36],
+        ["armor", 4, 16, 9, 17, 26, 37],
+        ["frame", 4, 17, -12, 1, 43, 46]
+      ]
+    },
+    "models": [
+      {
+        "id": "wolverine-wvr-6r",
+        "name": "Standing",
+        "original": "Wolverine-WVR-6R.stl",
+        "sha256": "b115ee29903b47a7d936c89dc18a93439c04ce0bb15788811f3cc9bcf159f101",
+        "designId": "wolverine-wvr-6r"
+      }
+    ],
+    "default": "wolverine-wvr-6r"
   }
 ]

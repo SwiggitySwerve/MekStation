@@ -3145,6 +3145,7 @@
   "scripts/miniatures/__tests__/galleryWhitworthLegCuts.test.ts",
   "scripts/miniatures/__tests__/galleryWholeArmRacks.test.ts",
   "scripts/miniatures/__tests__/galleryWingDamage.test.ts",
+  "scripts/miniatures/__tests__/galleryWolverineGuns.test.ts",
   "scripts/miniatures/__tests__/galleryWorkers.test.ts",
   "scripts/miniatures/__tests__/galleryWristBlade.test.ts",
   "scripts/miniatures/__tests__/galleryWristGuns.test.ts",

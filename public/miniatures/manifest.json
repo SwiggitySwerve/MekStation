@@ -1227,6 +1227,13 @@
       "listing": "https://www.thingiverse.com/thing:3967995",
       "license": "https://creativecommons.org/licenses/by/4.0/",
       "note": "Daniel Graham (Dridge) describes this Hornet as a scratch build in Microsoft 3D Builder. Converted from the complete 10 mm print."
+    },
+    "wolverine-wvr-6r": {
+      "title": "BattleTech Wolverine Collection",
+      "author": "MiniHulkMechs",
+      "listing": "https://www.thingiverse.com/thing:6793888",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "Heavily adapted for MekStation. Retained the standing 6R’s legs, pelvis, central hull and mirrored right shoulder armor. Rebuilt the cockpit, waist, gun decks, arms and backpack, added shin plates and split toes, and replaced all three printed weapons with flat mounts for interchangeable guns."
     }
   },
   "bodies": [
@@ -17289,6 +17296,64 @@
           "thumbnail": {
             "sha256": "4984a1bd9d05b87e65cd37a2a0f46eaea953a2cad70d29cb1ede76c1d58b8bdb",
             "bytes": 14766
+          }
+        }
+      ]
+    },
+    {
+      "referenceId": "wolverine-wvr-6r",
+      "chassis": "Wolverine",
+      "tonnage": 55,
+      "variantIds": [
+        "wolverine-wvr-10d",
+        "wolverine-wvr-10r",
+        "wolverine-wvr-10v2",
+        "wolverine-wvr-11m",
+        "wolverine-wvr-1r",
+        "wolverine-wvr-3n",
+        "wolverine-wvr-3r",
+        "wolverine-wvr-6d",
+        "wolverine-wvr-6k",
+        "wolverine-wvr-6kh",
+        "wolverine-wvr-6m",
+        "wolverine-wvr-6r",
+        "wolverine-wvr-7d",
+        "wolverine-wvr-7k",
+        "wolverine-wvr-7kh",
+        "wolverine-wvr-7m",
+        "wolverine-wvr-7m2",
+        "wolverine-wvr-8c",
+        "wolverine-wvr-8d",
+        "wolverine-wvr-8k",
+        "wolverine-wvr-9d",
+        "wolverine-wvr-9k",
+        "wolverine-wvr-9m",
+        "wolverine-wvr-9r",
+        "wolverine-wvr-9w",
+        "wolverine-wvr-9w2"
+      ],
+      "defaultModel": "wolverine-wvr-6r",
+      "models": [
+        {
+          "id": "wolverine-wvr-6r",
+          "name": "Standing",
+          "source": "wolverine-wvr-6r",
+          "original": "Wolverine-WVR-6R.stl",
+          "sourceHash": "b115ee29903b47a7d936c89dc18a93439c04ce0bb15788811f3cc9bcf159f101",
+          "designId": "wolverine-wvr-6r",
+          "board": {
+            "sha256": "70efda8948c0742584fc96df524665616ca8da992ddf7e4e6982099520f34aec",
+            "bytes": 764132,
+            "triangles": 17072
+          },
+          "studio": {
+            "sha256": "bcd23c62dd7ea441ce399e72c2603e930c54feecc5f0effeaf7de64b898cfe02",
+            "bytes": 1490168,
+            "triangles": 41224
+          },
+          "thumbnail": {
+            "sha256": "cd67d288328ba74265d3115ab5637c46aa242038c2f9e18dc865900391c0b793",
+            "bytes": 13852
           }
         }
       ]

@@ -2212,5 +2212,10 @@
   },
   "wendigo-vp-prime": {
     "wendigo-vp-a": ["missing: AP Gauss Rifle (Left Arm)"]
+  },
+  "wolverine-wvr-6r": {
+    "wolverine-wvr-6kh": ["withheld: Hatchet (Left Arm)"],
+    "wolverine-wvr-7kh": ["withheld: Hatchet (Left Arm)"],
+    "wolverine-wvr-9k": ["withheld: Sword (Left Arm)"]
   }
 }
