@@ -21,12 +21,24 @@ function pickStoreFields<TState, const TKey extends keyof TState>(
   >;
 }
 
+/** The design quirks a draft keeps, absent when it has none. */
+function pickDesignQuirks(state: {
+  quirks?: string[];
+  weaponQuirks?: Record<string, string[]>;
+}): Pick<VehicleState, 'quirks' | 'weaponQuirks'> {
+  return {
+    ...(state.quirks ? { quirks: state.quirks } : {}),
+    ...(state.weaponQuirks ? { weaponQuirks: state.weaponQuirks } : {}),
+  };
+}
+
 export function pickPersistedVehicleState(
   state: VehicleState,
 ): Partial<VehicleState> {
   return {
     ...pickPersistedUnitIdentity(state),
     ...pickUnitTechBaseIdentity(state),
+    ...pickDesignQuirks(state),
     tonnage: state.tonnage,
     techBase: state.techBase,
     unitType: state.unitType,
@@ -219,6 +231,7 @@ export function pickPersistedAerospaceState(
     ...pickPersistedUnitIdentity(state),
     ...pickUnitTechBaseIdentity(state),
     ...pickStoreFields(state, AEROSPACE_PERSIST_KEYS),
+    ...pickDesignQuirks(state),
     ...(state.isFixedWingSupport === true && state.fuelPoints !== undefined
       ? { fuelPoints: state.fuelPoints }
       : {}),

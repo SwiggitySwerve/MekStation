@@ -59,6 +59,7 @@
       "isOmniPodMounted": false
     }
   ],
+  "quirks": ["ubiquitous_clan", "ubiquitous_is", "poor_work"],
   "isOmni": false,
   "isTrailer": false,
   "clanEngine": false,

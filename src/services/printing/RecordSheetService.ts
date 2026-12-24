@@ -40,7 +40,10 @@ import {
 } from '@/services/printing/recordsheet/dispatchTarget';
 import { getMechType } from '@/services/printing/recordsheet/mechTypeUtils';
 import { buildSPASection } from '@/services/printing/recordsheet/spaSection';
-import { IUnitConfig } from '@/services/printing/recordsheet/types';
+import {
+  IUnitConfig,
+  type IRecordSheetQuirkSource,
+} from '@/services/printing/recordsheet/types';
 import { blankMechCrew, getMechCrewType } from '@/types/pilot/MechCrewSeats';
 import {
   IRecordSheetData,
@@ -58,6 +61,7 @@ import { composeUnitName } from '@/utils/unit/composeUnitName';
 
 import type { BipedPipMode } from './svgRecordSheetRenderer/bipedPips';
 
+import { recordSheetQuirkLines } from './recordSheetQuirks';
 import { SVG_TEMPLATES, SVG_TEMPLATES_A4 } from './recordSheetTemplates';
 import { SVGRecordSheetRenderer } from './svgRecordSheetRenderer';
 import { renderToCanvasHighDPI } from './svgRecordSheetRenderer/canvas';
@@ -222,6 +226,15 @@ function openBrowserPrintWindow(): BrowserPrintWindow {
   return popup;
 }
 
+/** The sheet data with the source's quirk lines, or unchanged without quirks. */
+function withQuirks<T extends { readonly header: object }>(
+  data: T,
+  source: IRecordSheetQuirkSource,
+): T {
+  const quirks = recordSheetQuirkLines(source);
+  return quirks.length ? { ...data, header: { ...data.header, quirks } } : data;
+}
+
 /**
  * Record Sheet Service class
  *
@@ -233,7 +246,13 @@ function openBrowserPrintWindow(): BrowserPrintWindow {
 export class RecordSheetService {
   constructor(private readonly bipedPipMode: BipedPipMode = 'published') {}
 
-  extractCapitalData = extractCapitalData;
+  extractCapitalData = (
+    definition: Parameters<typeof extractCapitalData>[0],
+  ): ReturnType<typeof extractCapitalData> =>
+    withQuirks(
+      extractCapitalData(definition),
+      definition as IRecordSheetQuirkSource,
+    );
   // ── Data extraction ──────────────────────────────────────────────────────
 
   /**
@@ -251,6 +270,14 @@ export class RecordSheetService {
       ? targetOrUnit
       : dispatchTargetFromUnit(targetOrUnit);
 
+    return withQuirks(this.extractSheet(target, pilotAbilities), target.unit);
+  }) as ExtractRecordSheetData;
+
+  /** The family extractor for one dispatch target, before quirks are added. */
+  private extractSheet(
+    target: IRecordSheetDispatchTarget,
+    pilotAbilities?: readonly IPilotAbilityRef[],
+  ): IRecordSheetData {
     const spaBlock = pilotAbilities
       ? buildSPASection(pilotAbilities)
       : { entries: [], hasContent: false };
@@ -273,7 +300,7 @@ export class RecordSheetService {
         return this.assertUnsupportedTarget(target);
       }
     }
-  }) as ExtractRecordSheetData;
+  }
 
   /**
    * Backward-compatible alias retained for callers introduced during early

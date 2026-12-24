@@ -112,6 +112,63 @@ export function withDesignQuirks<T extends QuirkState>(
   return { ...unit, equipment, namedWeaponQuirks: named };
 }
 
+/**
+ * The file's weapon quirks whose weapon the unit still mounts, for the families
+ * whose mounts do not carry quirks. A key is kept when any mount is that
+ * weapon, by resolved catalog id or by name; its location is not checked.
+ */
+export function mountedWeaponQuirks(
+  weaponQuirks: ISourceQuirks['weaponQuirks'],
+  mounts: readonly { readonly equipmentId: string; readonly name: string }[],
+): ISourceQuirks['weaponQuirks'] {
+  const plain = (name: string) =>
+    name
+      .replace(/^(IS|CL|Clan )/, '')
+      .replace(/[^a-z0-9]/gi, '')
+      .toLowerCase();
+  const kept = Object.entries(weaponQuirks ?? {}).filter(([key]) => {
+    const name = parseNativeWeaponQuirkKey(key)?.weapon ?? key;
+    const clan = getTechHintFromToken(name) === 'clan';
+    const id = resolveEquipmentId(
+      name,
+      clan ? TechBase.CLAN : TechBase.INNER_SPHERE,
+      clan ? TechBaseMode.CLAN : TechBaseMode.INNER_SPHERE,
+      undefined,
+    ).resolvedId;
+    return mounts.some(
+      (mount) =>
+        mount.equipmentId === id ||
+        plain(mount.name) === plain(name) ||
+        plain(mount.equipmentId) === plain(name),
+    );
+  });
+  return kept.length > 0 ? Object.fromEntries(kept) : undefined;
+}
+
+/**
+ * A file's quirks as editor-state fields, absent when the file has none, so
+ * states without quirks keep their shape.
+ */
+export function sourceQuirkFields(source: ISourceQuirks): ISourceQuirks {
+  return {
+    ...(source.quirks?.length ? { quirks: [...source.quirks] } : {}),
+    ...(source.weaponQuirks && Object.keys(source.weaponQuirks).length
+      ? { weaponQuirks: source.weaponQuirks }
+      : {}),
+  };
+}
+
+/** The file's quirk fields, keeping only weapons the unit still mounts. */
+export function mountedSourceQuirks(
+  source: ISourceQuirks | undefined,
+  mounts: Parameters<typeof mountedWeaponQuirks>[1],
+): ISourceQuirks {
+  return sourceQuirkFields({
+    quirks: source?.quirks,
+    weaponQuirks: mountedWeaponQuirks(source?.weaponQuirks, mounts),
+  });
+}
+
 /** The name a unit file gives a mount, checked against the reader above. */
 function weaponToken(mount: IMountedEquipmentInstance): string {
   const compact = mount.name.replace(/\s+/g, '');

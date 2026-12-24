@@ -327,6 +327,10 @@ export interface AerospaceState
   // Metadata
   // =========================================================================
 
+  /** The library design's quirks, for the record sheet; no editor changes them. */
+  quirks?: string[];
+  weaponQuirks?: Record<string, string[]>;
+
   /** Has unsaved changes */
   isModified: boolean;
 

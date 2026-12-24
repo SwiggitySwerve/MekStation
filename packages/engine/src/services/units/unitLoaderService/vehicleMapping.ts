@@ -45,6 +45,7 @@ import {
   mapVehicleInternalType,
   resolveSavedVehicleEquipmentId,
 } from '@/utils/construction/vehicle/vehicleContractProjection';
+import { sourceQuirkFields } from '@/utils/serialization/designQuirks';
 import { generateUUID } from '@/utils/uuid';
 
 import {
@@ -319,6 +320,7 @@ export function normalizeVehicleConfiguration(
     turret: configuredTurret,
     secondaryTurret,
     isTrailer: definition.isTrailer ?? false,
+    ...sourceQuirkFields(definition),
     // BLKTankFile.java:268-270, BLKLargeSupportTankFile.java:188-190,
     // BLKSupportVTOLFile.java:189-191 (MegaMek 48fcb2f64a1b); BLKVTOLFile never
     // reads hasNoControlSystems. Preserve explicit true/false and leave absence

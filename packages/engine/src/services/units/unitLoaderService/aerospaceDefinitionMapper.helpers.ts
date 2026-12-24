@@ -17,6 +17,7 @@ import type { AerospaceState } from '@/unit-editor/aerospaceState';
 
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { TechBase } from '@/types/enums/TechBase';
+import { sourceQuirkFields } from '@/utils/serialization/designQuirks';
 
 import type { UnitDefinitionForFamily } from './definitionTypes';
 
@@ -202,6 +203,8 @@ export type AerospaceOptionalSourceFacts = Pick<
   | 'transporters'
   | 'lifeBoats'
   | 'escapePods'
+  | 'quirks'
+  | 'weaponQuirks'
 >;
 
 /**
@@ -217,7 +220,8 @@ export function mapAerospaceSourceFacts(
     readonly hasEditor: boolean;
   },
 ): AerospaceOptionalSourceFacts {
-  const facts: Partial<AerospaceOptionalSourceFacts> = {};
+  const facts: Partial<AerospaceOptionalSourceFacts> =
+    sourceQuirkFields(definition);
 
   if (context.isFixedWingSupport) {
     const structuralTechRating = readTechRating(

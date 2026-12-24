@@ -50,6 +50,7 @@ import {
 import { bindProtoMech } from './protomech/bindings';
 import { selectProtoMechTemplate } from './protomech/selectTemplate';
 import { renderProtoMechSVG } from './protoMechRenderer';
+import { writeNotesBlockQuirks, writeQuirksBelowBlock } from './quirks';
 import { VEHICLE_TEMPLATE_IDS } from './templateElementIds';
 import {
   TemplateRecordSheetRenderer,
@@ -125,10 +126,18 @@ async function renderViaTemplate(
     continuation?: readonly [string, string];
   },
   prepareTemplate?: (doc: Document) => void,
+  quirks?: {
+    lines: readonly string[] | undefined;
+    place: 'notesBlock' | 'belowBlock';
+  },
 ): Promise<string> {
   const renderer = new TemplateRecordSheetRenderer();
   await renderer.loadTemplate(templatePath(templateKey, paperSize), paperSize);
   prepareTemplate?.(renderer.document);
+  if (quirks?.place === 'notesBlock')
+    writeNotesBlockQuirks(renderer.document, quirks.lines);
+  if (quirks?.place === 'belowBlock')
+    writeQuirksBelowBlock(renderer.document, renderer.artSize, quirks.lines);
   for (const id of bindings.hiddenIds ?? [])
     renderer.document.getElementById(id)?.setAttribute('visibility', 'hidden');
   // Resolve the inventory region before mount detaches the SVG from its document.
@@ -183,6 +192,7 @@ async function renderViaSmallUnitTemplate(
   paperSize: PaperSize,
   texts: TextBindings,
   layoutPips: (doc: Document) => void,
+  quirks?: Parameters<typeof renderViaTemplate>[4],
 ): Promise<string> {
   // Both grids resolve their rectangles before mounting detaches the root
   // from the parsed document. Use the same margins and text measurements.
@@ -197,6 +207,7 @@ async function renderViaSmallUnitTemplate(
         CANONICAL_TEMPLATE_MARKER_VALUE,
       );
     },
+    quirks,
   );
 }
 
@@ -234,6 +245,7 @@ export async function renderVehicleTemplated(
       bindings.pipCounts.RT === undefined
         ? undefined
         : normalizeRearTurretAnchors,
+      { lines: data.header.quirks, place: 'notesBlock' },
     );
   } catch (error) {
     logger.warn(
@@ -254,7 +266,13 @@ export async function renderAerospaceTemplated(
 ): Promise<string> {
   try {
     const key = selectAerospaceTemplate(data);
-    return await renderViaTemplate(key, paperSize, bindAerospace(data));
+    return await renderViaTemplate(
+      key,
+      paperSize,
+      bindAerospace(data),
+      undefined,
+      { lines: data.header.quirks, place: 'notesBlock' },
+    );
   } catch (error) {
     logger.warn(
       'Templated aerospace render failed — falling back to skeleton renderer',
@@ -273,7 +291,13 @@ export async function renderProtoMechTemplated(
 ): Promise<string> {
   try {
     const key = selectProtoMechTemplate(data);
-    return await renderViaTemplate(key, paperSize, bindProtoMech(data));
+    return await renderViaTemplate(
+      key,
+      paperSize,
+      bindProtoMech(data),
+      undefined,
+      { lines: data.header.quirks, place: 'belowBlock' },
+    );
   } catch (error) {
     logger.warn(
       'Templated protomech render failed — falling back to skeleton renderer',
@@ -306,7 +330,13 @@ export async function renderInfantryTemplated(
         layoutInfantryPlatoonPipGrid(doc, bindings.pipCounts.platoonSize);
         for (const id of bindings.visibleIds)
           doc.getElementById(id)?.setAttribute('visibility', 'visible');
-        writeInfantryNotes(doc, bindings.notes);
+        // The template's notes block holds the quirks after any notes.
+        writeInfantryNotes(
+          doc,
+          data.header.quirks?.length
+            ? [...bindings.notes, `Quirks: ${data.header.quirks.join('; ')}`]
+            : bindings.notes,
+        );
       },
     );
   } catch (error) {
@@ -347,6 +377,7 @@ export async function renderBattleArmorTemplated(
         for (const id of [...bindings.hiddenIds, ...bindings.hiddenFields])
           doc.getElementById(id)?.setAttribute('visibility', 'hidden');
       },
+      { lines: data.header.quirks, place: 'belowBlock' },
     );
   } catch (error) {
     logger.warn(
