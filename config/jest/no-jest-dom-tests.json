@@ -3125,6 +3125,7 @@
   "scripts/miniatures/__tests__/galleryWaistBarrel.test.ts",
   "scripts/miniatures/__tests__/galleryWaistTips.test.ts",
   "scripts/miniatures/__tests__/galleryWaistTrimCuts.test.ts",
+  "scripts/miniatures/__tests__/galleryWarhammerGuns.test.ts",
   "scripts/miniatures/__tests__/galleryWarhammerHardware.test.ts",
   "scripts/miniatures/__tests__/galleryWarhammerLegCuts.test.ts",
   "scripts/miniatures/__tests__/galleryWarhammerShoulderCuts.test.ts",
