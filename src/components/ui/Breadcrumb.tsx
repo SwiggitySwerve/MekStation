@@ -69,6 +69,7 @@ export function Breadcrumb({
               {index > 0 && <Separator />}
               {isClickable ? (
                 <Link
+                  prefetch={false}
                   href={item.href!}
                   className="hover:text-accent text-text-theme-secondary max-w-[150px] truncate transition-colors duration-150 sm:max-w-none"
                   title={item.label}

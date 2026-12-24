@@ -26,7 +26,7 @@ export default function GameplayHubPage(): React.ReactElement {
           <Link
             key={item.href}
             href={item.href}
-            prefetch={item.prefetch}
+            prefetch={false}
             className="block h-full"
           >
             <Card className="hover:border-accent/50 h-full transition-colors">
