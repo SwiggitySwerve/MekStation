@@ -1,6 +1,7 @@
 /**
- * Ammo Feed Problem in the automatic simulator, between catalog units
- * (MegaMek 48fcb2f64a1b AmmoWeaponHandler.java:149-213).
+ * Ammo Feed Problem and Flawed Cooling in the automatic simulator, between
+ * catalog units (MegaMek 48fcb2f64a1b AmmoWeaponHandler.java:149-213,
+ * TWGameManager.java:17707-17767, HeatResolver.java:488-495).
  */
 import {
   readCatalogUnit,
@@ -19,8 +20,9 @@ import type { IAIPlayer } from '../../ai/IAIPlayer';
 import type { IAIUnitState } from '../../ai/types';
 
 import { InvariantRunner } from '../../invariants/InvariantRunner';
-import { runAttackPhase } from '../phases';
+import { runAttackPhase, runHeatPhase } from '../phases';
 import { createGameEvent } from '../phases/utils';
+import { SimulationRunner } from '../SimulationRunner';
 import { runnerConstruction } from '../SimulationRunner.nativeUnits';
 import {
   createInitialState,
@@ -173,5 +175,81 @@ describe('a simulated weapon with an Ammo Feed Problem', () => {
     const held = fire(mek, /ac\/5/i, [1, 1, 3, 3, 6, 5, 4, 2]);
     expect(without).toEqual(held);
     expect(without.jammed).toBe(false);
+  });
+});
+
+describe('a simulated ’Mech with Flawed Cooling', () => {
+  const atlas = (quirks: readonly string[]) =>
+    ({ ...readCatalogUnit(ATLAS), quirks }) as CatalogUnitFile;
+
+  const run = (seed: number, quirks: readonly string[]) =>
+    new SimulationRunner(
+      seed,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      hydrationOf(atlas(quirks), atlas(quirks)),
+    ).run({ ...config, seed, turnLimit: 20 }).events;
+
+  it('rolls at a phase end, and once broken makes 5 more heat', () => {
+    const logs = [1, 2, 3, 4, 5, 6].map((seed) =>
+      run(seed, ['flawed_cooling']),
+    );
+    // Heat made by a unit after its system broke, in any of the battles.
+    const heated = logs.flatMap((events) => {
+      const broken = new Set<string>();
+      return events.flatMap((event) => {
+        const payload = event.payload as {
+          unitId: string;
+          active?: boolean;
+          amount?: number;
+          source?: string;
+        };
+        if (event.type === GameEventType.CoolingFlawChecked && payload.active)
+          broken.add(payload.unitId);
+        return event.type === GameEventType.HeatGenerated &&
+          broken.has(payload.unitId)
+          ? [payload]
+          : [];
+      });
+    });
+    expect(heated.length).toBeGreaterThan(0);
+    for (const heat of heated) expect(heat.amount).toBeGreaterThanOrEqual(5);
+    // The runner logs one heat event a unit; an engine hit names it first.
+    expect(heated.map(({ source }) => source)).toContain('flawed_cooling');
+  });
+
+  it('rolls nothing without the quirk', () => {
+    expect(
+      run(1, []).filter(
+        (event) => event.type === GameEventType.CoolingFlawChecked,
+      ),
+    ).toEqual([]);
+  });
+
+  it('adds 5 to the heat of the turn', () => {
+    const hydration = hydrationOf(atlas([]), atlas([]));
+    const roster = synthesizeGameUnits(config, hydration);
+    const state = createInitialState(config, hydration, roster);
+    const made = (coolingFlawActive: boolean) => {
+      const events: IGameEvent[] = [];
+      runHeatPhase({
+        state: {
+          ...state,
+          phase: GamePhase.Heat,
+          units: {
+            ...state.units,
+            [P1]: { ...state.units[P1], coolingFlawActive },
+          },
+        },
+        events,
+        gameId: GAME,
+        random: new SequenceRandom(new Array<number>(40).fill(3)),
+      });
+      return events.find((event) => event.type === GameEventType.HeatGenerated)!
+        .payload as { amount: number };
+    };
+    expect(made(true).amount).toBe(made(false).amount + 5);
   });
 });

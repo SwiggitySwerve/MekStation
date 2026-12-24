@@ -1,3 +1,5 @@
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
+
 /**
  * The Flawed Cooling System quirk: a 'Mech that takes 20 damage in a phase,
  * falls or is the target of a physical attack may break its cooling, and then
@@ -7,7 +9,6 @@
 import {
   GameEventType,
   type ICoolingFlawCheckedPayload,
-  type IGameSession,
   type IGameState,
   type IPhysicalAttackDeclaredPayload,
   type IUnitFellPayload,
@@ -29,7 +30,7 @@ export function flawedCoolingHeat(
 
 /** What in the current phase calls for a roll, in MegaMek's order. */
 function reasons(
-  session: IGameSession,
+  session: ICombatLog,
   unit: IUnitGameState,
 ): readonly ICoolingFlawCheckedPayload['reason'][] {
   const { turn, phase } = session.currentState;
@@ -57,10 +58,10 @@ function reasons(
  * the phase gave it, until a 10 or more breaks the system. Only such a 'Mech
  * draws dice.
  */
-export function checkFlawedCooling(
-  session: IGameSession,
+export function checkFlawedCooling<Log extends ICombatLog>(
+  session: Log,
   diceRoller: DiceRoller,
-): IGameSession {
+): Log {
   let current = session;
   for (const unit of Object.values(session.currentState.units)) {
     if (
