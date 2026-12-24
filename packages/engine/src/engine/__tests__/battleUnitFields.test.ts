@@ -179,6 +179,7 @@ const SOURCE = {
   targetedByDisplacementAttackerId: 'battle',
   isEvading: 'battle',
   isSpotting: 'battle',
+  firedTag: 'battle',
   spotTargetId: 'battle',
   evasionBonus: 'battle',
   sprintedThisTurn: 'battle',

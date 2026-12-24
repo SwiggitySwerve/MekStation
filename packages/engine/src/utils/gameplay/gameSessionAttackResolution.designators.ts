@@ -18,6 +18,7 @@ import { entryAt } from '@/utils/indexed';
 import type { DiceRoller } from './diceTypes';
 import type { IResolveWeaponHitInput } from './gameSessionAttackResolution.hit';
 
+import { findBoundIndirectSpotter } from './attackResolutionLifecycle';
 import {
   designatorMarkerPayload,
   isTagDesignatorWeapon,
@@ -47,6 +48,12 @@ export function markedToHitNumber(
   const { units } = session.currentState;
   const target = units[payload.targetId];
   if (!weapon || !target?.tagDesignated) return undefined;
+  const spotter = findBoundIndirectSpotter(
+    session.events,
+    attackEvent,
+    weaponId,
+    indirect,
+  );
   return semiGuidedTagResolutionToHit(
     weapon.toHitNumber ?? payload.toHitNumber,
     weapon.modifiers ?? payload.modifiers,
@@ -60,6 +67,7 @@ export function markedToHitNumber(
       ),
       targetTagDesignated: true,
       isIndirectFire: indirect,
+      spotterAttacked: spotter?.spotterAttackedThisTurn,
     },
   );
 }

@@ -22,7 +22,7 @@ import {
 import { hydrateC3NetworkStateFromGameState } from './c3Network';
 import { airborneTerrainFeaturesFromSession } from './combatAirborneTerrain';
 import { buildC3TargetingOptions } from './combatProjection.conditions';
-import { boardNarcPodModifiers } from './designatorMarkers';
+import { boardNarcPodModifiers, paysForSpotting } from './designatorMarkers';
 import { isTagShot } from './gameSessionAttackResolution.designators';
 import { isGroundToGroundGameAttack } from './groundToGround';
 import { loadedSemiGuided } from './indirectFireSemiGuided';
@@ -150,15 +150,18 @@ function buildBaseToHit(
         )
       : []),
   ];
-  const attackerToHitState = shotModifiers.length
-    ? {
-        ...baseAttackerToHitState,
-        damageModifiers: combineAttackModifiers(
-          baseAttackerToHitState.damageModifiers,
-          shotModifiers,
-        ),
-      }
-    : baseAttackerToHitState;
+  const attackerToHitState = {
+    ...baseAttackerToHitState,
+    // A TAG anywhere in the volley, not only as its first weapon.
+    isSpotting: paysForSpotting(
+      participants.attackerUnit,
+      context.weapons.map((w) => ({ id: w.weaponId, name: w.weaponName })),
+    ),
+    damageModifiers: combineAttackModifiers(
+      baseAttackerToHitState.damageModifiers,
+      shotModifiers,
+    ),
+  };
   const targetTerrainFeatures = airborneTerrainFeaturesFromSession(
     context.session,
     context.targetHex ?? participants.targetUnit.position,

@@ -46,6 +46,20 @@ export function isTagDesignatorWeapon(weapon: IMarkingWeapon): boolean {
   return isTAG(textOf(weapon));
 }
 
+/**
+ * Whether spotting costs this unit its +1 to hit. Not when it fired TAG this
+ * turn, or fires one in `volley` (ComputeAttackerToHitMods.java:214-218,
+ * PhysicalAttackAction.java:253-254).
+ */
+export function paysForSpotting(
+  unit: Pick<IUnitGameState, 'isSpotting' | 'firedTag'>,
+  volley: readonly IMarkingWeapon[] = [],
+): boolean | undefined {
+  return (
+    unit.isSpotting && !(unit.firedTag || volley.some(isTagDesignatorWeapon))
+  );
+}
+
 export function isINarcBeaconWeapon(weapon: IMarkingWeapon): boolean {
   return /\bi[-\s]?narc\b/.test(textOf(weapon));
 }

@@ -18,6 +18,7 @@ import { armDamageByWeapon } from '../armDamage';
 import { isArmorPiercingBin } from '../armorPiercing';
 import { deriveTargetIsAirborne } from '../combatAirborne';
 import { isRepresentedTargetImmobile } from '../combatImmobility';
+import { paysForSpotting } from '../designatorMarkers';
 import { isStealthArmorActive } from '../electronicWarfare/fromUnits';
 import { unitSensorHits } from '../sensorDamage';
 import { shieldToHitByWeapon } from '../shields';
@@ -115,7 +116,7 @@ export function buildWeaponAttackAttackerToHitState(
       (calledShotOptions.calledShot === true &&
         processorAims(unitAbilityIds(unit), unit.neuralInterfaceActive)),
     prone: unit.prone ?? false,
-    isSpotting: unit.isSpotting,
+    isSpotting: paysForSpotting(unit, weapon ? [weapon] : []),
     abilities: unit.abilities,
     neuralInterfaceActive: unit.neuralInterfaceActive,
     weaponType: weapon?.name ?? weapon?.id,

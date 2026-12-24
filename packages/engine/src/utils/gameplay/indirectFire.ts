@@ -154,6 +154,8 @@ export interface IIndirectFireRequest {
    * data leave this undefined and receive no NARC override.
    */
   readonly targetNarcMarkedByTeam?: boolean;
+  /** A TAG marks the target, so a spotter's attacks cost nothing. */
+  readonly targetTagDesignated?: boolean;
   /**
    * Whether the target has been iNarc-marked by the attacker's team.
    * Optional for backward compatibility — existing call sites without iNarc
@@ -625,7 +627,9 @@ export function resolveIndirectFire(
     // MegaMek ComputeToHit.java L1512-1545: +1 base, spotter movement
     // modifier (Compute.getSpotterMovementModifier, Compute.java L2702-2726),
     // and +1 when the spotter is attacking this turn (L1540-1544).
-    const spotterAttackedThisTurn = spotter.attackedThisTurn === true;
+    // None of it against a tagged target (ComputeToHit.java:1694-1699).
+    const spotterAttackedThisTurn =
+      spotter.attackedThisTurn === true && request.targetTagDesignated !== true;
     const spotterAttackPenalty = spotterAttackedThisTurn ? 1 : 0;
     const commImplantApplied = hasCommImplantSpotterRelief(spotter);
     const commImplantPenaltyRelief = commImplantApplied ? 1 : 0;

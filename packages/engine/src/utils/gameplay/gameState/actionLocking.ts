@@ -24,6 +24,7 @@ import {
 import { declaredMovementState } from '@/utils/gameplay/movement/declaredMovementState';
 import { applyJumpUnstick } from '@/utils/gameplay/movement/stuckState';
 
+import { isTagDesignatorWeapon } from '../designatorMarkers';
 import { withTurretJamCleared } from '../vehicleTurretLifecycle';
 import { withWeaponJamCleared } from '../vehicleWeaponJam';
 
@@ -361,6 +362,9 @@ export function applyAttackDeclared(
       [payload.attackerId]: {
         ...unit,
         lockState: lockStateAfter(state, unit, LockState.Planning),
+        ...(payload.weaponAttacks?.some((shot) =>
+          isTagDesignatorWeapon({ id: shot.weaponId, name: shot.weaponName }),
+        ) && { firedTag: true }),
       },
     },
   };

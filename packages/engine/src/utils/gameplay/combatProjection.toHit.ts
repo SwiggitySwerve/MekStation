@@ -218,6 +218,7 @@ function buildProjectionSemiGuidedTagContext(
     targetTagDesignated: targetUnit.tagDesignated,
     isIndirectFire: indirectFire?.available === true,
     indirectFirePenalty: indirectFire?.toHitPenalty ?? 0,
+    spotterAttacked: indirectFire?.spotterAttackedThisTurn,
   };
 }
 

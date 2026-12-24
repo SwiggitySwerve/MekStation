@@ -8,6 +8,7 @@ import { MovementType } from '@/types/gameplay';
 
 import type { IPhysicalAttackContext } from './gameSessionPhysicalHelpers';
 
+import { paysForSpotting } from './designatorMarkers';
 import { calculateFiringArc } from './firingArc';
 import { buildDefaultComponentDamageState } from './gameSessionAttackResolutionHelpers';
 import { buildTargetGeometryFields } from './gameSessionPhysicalInputGeometry';
@@ -168,7 +169,7 @@ function buildAttackerStateFields(
     attackerIsAirborne: attackerState.isAirborne,
     attackerArmsFlipped: attackerState.armsFlipped,
     attackerEvading: attackerState.isEvading,
-    attackerSpotting: attackerState.isSpotting,
+    attackerSpotting: paysForSpotting(attackerState),
     attackerLoadingOrUnloadingCargo: attackerState.isLoadingOrUnloadingCargo,
     attackerTargetedByDisplacementAttackerId:
       attackerState.targetedByDisplacementAttackerId,

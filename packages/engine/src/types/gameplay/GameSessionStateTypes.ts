@@ -339,6 +339,8 @@ export interface IUnitGameState {
    * "attacker is spotting" penalties can be applied before turn reset.
    */
   readonly isSpotting?: boolean;
+  /** Declared a TAG shot this turn, so spotting costs nothing. */
+  readonly firedTag?: boolean;
   /** Target id selected by this turn's spotting declaration. */
   readonly spotTargetId?: string;
   /**
