@@ -29,6 +29,7 @@ import {
   useIsActiveQuickGameMatch,
 } from '@/components/gameplay/post-battle/PostBattleResultLinks';
 import { UNIT_RESULT_COLUMNS } from '@/components/gameplay/post-battle/unitResultColumns';
+import { useNamedReport } from '@/components/gameplay/post-battle/useNamedReport';
 import {
   unitStatusKind,
   UNIT_STATUS_LABEL,
@@ -91,7 +92,9 @@ export function VictoryScreen({
   reviewHref = null,
   showQuickGameResults = false,
 }: VictoryScreenProps): React.ReactElement {
-  const report = useMemo(() => derivePostBattleReport(session), [session]);
+  const report = useNamedReport(
+    useMemo(() => derivePostBattleReport(session), [session]),
+  );
 
   const {
     result: outcome,

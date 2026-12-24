@@ -31,6 +31,7 @@ import {
   type MoraleState,
   moraleRank,
 } from '@/types/campaign/Prestige';
+import { plural } from '@/utils/formatting/plural';
 
 // =============================================================================
 // Signal Weighting
@@ -83,7 +84,9 @@ function transitionReason(
   if (direction === 'up') {
     const parts: string[] = [];
     if (signals.recentVictories > 0) {
-      parts.push(`${signals.recentVictories} recent victory(s)`);
+      parts.push(
+        plural(signals.recentVictories, 'recent victory', 'recent victories'),
+      );
     }
     return parts.length > 0
       ? `Morale rose: ${parts.join(', ')}`
@@ -91,10 +94,11 @@ function transitionReason(
   }
   const parts: string[] = [];
   if (signals.recentDefeats > 0) {
-    parts.push(`${signals.recentDefeats} recent defeat(s)`);
+    parts.push(plural(signals.recentDefeats, 'recent defeat'));
   }
   if (signals.payMet === false) parts.push('pay missed');
-  if (signals.desertions > 0) parts.push(`${signals.desertions} desertion(s)`);
+  if (signals.desertions > 0)
+    parts.push(plural(signals.desertions, 'desertion'));
   return parts.length > 0 ? `Morale fell: ${parts.join(', ')}` : 'Morale fell';
 }
 

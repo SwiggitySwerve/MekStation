@@ -7,7 +7,9 @@ combat flag, ticket, or journal event.
 ## Sources and precedence
 
 - Explicit journal authority uses journal unit status. Missing journal units
-  cannot deploy. Local combat maps cannot revive a journal-destroyed unit.
+  cannot deploy. Local combat maps cannot revive a journal-destroyed unit. An
+  ordinary battle writes the combat state and not the journal, so the worse of
+  the two is the unit's condition.
 - Snapshot authority uses current combat state and recorded maxima. No combat
   state on a never-deployed roster unit is not evidence of destruction.
 - `deriveRosterReadiness` owns physical condition. It delegates the CT gate to
@@ -36,7 +38,8 @@ combat flag, ticket, or journal event.
   not represent a unit currently undergoing refit. K8 owns their lifecycle.
 
 Condition and deployment eligibility are separate: an undamaged unit with an
-unavailable pilot can display Ready while its deployment reason blocks launch.
+unavailable pilot has the condition Ready while its deployment reason blocks
+launch. Screens then show only that it is blocked (`UnitStateBadges`).
 Catalog admission and mission-size limits belong to mission readiness.
 
 ## Solo operations
