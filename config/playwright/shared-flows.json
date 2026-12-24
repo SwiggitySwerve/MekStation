@@ -71,6 +71,10 @@
         "src/stores/useUnitStore.ts",
         "packages/engine/src/types/construction/**",
         "packages/engine/src/services/units/unitLoaderService/criticalSlotEquipment.ts",
+        "packages/engine/src/services/units/unitLoaderService/criticalSlotListedMounts.ts",
+        "packages/engine/src/services/units/unitLoaderService/criticalSlotRecognition.ts",
+        "packages/engine/src/services/units/unitLoaderService/criticalSlotRecovery.ts",
+        "packages/engine/src/services/units/unitLoaderService/criticalSlotResolution.ts",
         "src/services/units/unitLoaderService/criticalSlot*.ts"
       ],
       "specs": [
