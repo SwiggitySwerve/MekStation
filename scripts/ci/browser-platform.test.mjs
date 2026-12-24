@@ -86,7 +86,7 @@ test('all Linux browser legs use supported Ubuntu 24.04', () => {
       legs++;
     }
   }
-  assert.equal(legs, 13);
+  assert.equal(legs, 8);
 });
 
 test('browser caches consume the same release-scoped namespace as native modules', () => {

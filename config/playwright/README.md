@@ -16,7 +16,7 @@ invalid weights fail.
 
 The planner assigns the longest groups first to the lightest of the PR
 shards (`--shard=<i>/<n>`, n from 2 to 8), across suite boundaries.
-PR Checks uses eight shards on ready PRs, pushes to main, scheduled runs and
+PR Checks uses three shards on ready PRs, pushes to main, scheduled runs and
 manual dispatches. Drafts hold the entire matrix. Gates and library-smoke
 split by test, with one worker for gates and four for library-smoke. Data
 and shared-flow specs stay together by file on one worker, except a file listed

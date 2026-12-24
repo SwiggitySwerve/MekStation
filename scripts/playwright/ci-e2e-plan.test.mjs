@@ -455,7 +455,7 @@ test('committed ci-durations.json preserves file-level data weights', () => {
   );
 });
 
-for (const count of [4, 6, 8])
+for (const count of [3, 4, 6, 8])
   test(`${count} PR shards partition the census and balance across per-test suites`, () => {
     for (const { tests, timing } of [
       seededPrCensus(),

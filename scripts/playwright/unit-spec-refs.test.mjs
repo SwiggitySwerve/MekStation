@@ -200,7 +200,7 @@ test('the workflow transports the generated JSON to all existing shard invocatio
   assert.equal(detect.run, 'node scripts/ci/ci-changes.mjs --no-annotations');
   assert.deepEqual(jobs.e2e.strategy, {
     'fail-fast': false,
-    matrix: { shard: [1, 2, 3, 4, 5, 6, 7, 8] },
+    matrix: { shard: [1, 2, 3] },
   });
   assert.equal(jobs.e2e['timeout-minutes'], 15);
   // The suites run one after another: another suite beside them made the gates
@@ -212,7 +212,7 @@ test('the workflow transports the generated JSON to all existing shard invocatio
   );
   assert.equal(
     data.run,
-    'node scripts/playwright/run-ci-e2e.mjs test --data-specs --project=chromium --workers=1 --shard=${{ matrix.shard }}/8 --output=test-results/data',
+    'node scripts/playwright/run-ci-e2e.mjs test --data-specs --project=chromium --workers=1 --shard=${{ matrix.shard }}/3 --output=test-results/data',
   );
   assert.equal(
     data.env.MEKSTATION_E2E_SERVER_COMMAND,
