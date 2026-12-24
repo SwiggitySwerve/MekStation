@@ -136,7 +136,7 @@ describe('restocking', () => {
     expect(live().finances.balance.amount).toBe(500);
     expect(events.map(({ description }) => description)).toEqual([
       'Could not restock 30 Armor Points. This costs 18,750 C-bills and the campaign has 8,000.',
-      'Ordered 6 Ammo Rounds (lt-1-ammo-lrm-5) for stores',
+      'Ordered 6 LRM 5 Ammo, Left Torso for stores',
     ]);
   });
 

@@ -274,6 +274,6 @@ it('leaves an older save as it was', () => {
   ]);
   expect(events.map(({ description }) => description)).toEqual([
     expect.stringContaining('Could not restock 20 Armor Points.'),
-    'Ordered 6 Ammo Rounds (lt-1-ammo-lrm-20) for stores',
+    'Ordered 6 LRM 20 Ammo, Left Torso for stores',
   ]);
 });

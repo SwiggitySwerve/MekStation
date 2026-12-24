@@ -150,8 +150,8 @@ it('names every part a damaged unit needs so each can be ordered', () => {
   const needs = partsNeeded(repairQueue, [], undefined);
   expect(needs.map((need) => [need.partName, need.quantity])).toEqual([
     ['Armor Points', 7],
-    ['Internal Structure (CT)', 3],
-    ['Ammo Rounds (ct-3-ammo-lrm-20)', 5],
+    ['Internal Structure, Center Torso', 3],
+    ['LRM 20 Ammo, Center Torso', 5],
   ]);
   for (const need of needs)
     addAcquisitionRequest({ ...need, availability: AvailabilityRating.A });

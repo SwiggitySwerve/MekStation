@@ -20,6 +20,7 @@ import {
   Notice,
   Select,
 } from '@/components/ui';
+import { displayPartNames } from '@/lib/campaign/repair/partDisplayName';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import { formatCBills } from '@/types/campaign/Money';
 
@@ -124,7 +125,7 @@ function AcquisitionRequestRow({
 }): React.ReactElement {
   return (
     <CampaignRow
-      title={request.partName}
+      title={displayPartNames(request.partName)}
       data-testid={`acquisition-request-${request.id}`}
       facts={
         <>
@@ -198,7 +199,7 @@ function InventoryRow({
 }): React.ReactElement {
   return (
     <CampaignRow
-      title={item.partName}
+      title={displayPartNames(item.partName)}
       data-testid={`acquisition-inventory-${item.partId}`}
       facts={
         <>
