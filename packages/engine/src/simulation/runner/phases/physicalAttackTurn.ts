@@ -13,6 +13,7 @@ import {
 } from '@/types/gameplay';
 import { createPhysicalAttackResolvedEvent } from '@/utils/gameplay/gameEvents';
 import { departedTargetReason } from '@/utils/gameplay/gameSessionPhysicalSupport';
+import { resolveRuntimePhysicalWeaponUsage } from '@/utils/gameplay/gameSessionPhysicalWeaponUsage';
 import {
   calculatePhysicalToHit,
   physicalAttackLimbsUsedThisTurn,
@@ -21,6 +22,10 @@ import {
   type PhysicalAttackType,
   resolvePhysicalAttack,
 } from '@/utils/gameplay/physicalAttacks';
+import {
+  chainWhipGripsToCheck,
+  rollChainWhipHold,
+} from '@/utils/gameplay/physicalAttacks/chainWhip';
 import { withHeadHitEdge } from '@/utils/gameplay/physicalAttacks/resolution';
 import {
   allowedInPhysicalWindow,
@@ -34,13 +39,18 @@ import type { IAIPlayer } from '../../ai/IAIPlayer';
 import type { IWeapon } from '../../ai/types';
 import type { SeededRandom } from '../../core/SeededRandom';
 
-import { emitPhysicalAttackDeclaredEvent } from './physicalAttackEvents';
+import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
+import {
+  emitChainWhipRoll,
+  emitPhysicalAttackDeclaredEvent,
+} from './physicalAttackEvents';
 import { buildPhysicalAttackInput } from './physicalAttackInput';
 import { applyPhysicalAttackResolution } from './physicalAttackResolution';
 import {
   isInactivePhysicalAttackUnit,
   isPronePhysicalAttackBlocked,
   physicalAttackEnemyUnits,
+  physicalAttackMovementContext,
   type PhysicalAttackSelection,
   selectPhysicalAttack,
 } from './physicalAttackSelection';
@@ -280,4 +290,44 @@ export function resolveRunnerPhysicalAttack(
     blockerStepOutDecision: selection.blockerStepOutDecision,
     targetHasINarcPods: built.targetHasINarcPods,
   });
+}
+
+/** Rolls to keep each older chain whip grip as the physical phase ends. */
+export function resolveRunnerChainWhipHolds(
+  options: Omit<IRunnerPhysicalTurnOptions, 'unitId'>,
+): IGameState {
+  return chainWhipGripsToCheck(options.currentState).reduce((state, holder) => {
+    const unit = unitNow(state, holder.id, options.manifestsByUnit);
+    const target =
+      state.units[entryAt(state.units, holder.id).grappledUnitId ?? ''];
+    if (!target) return state;
+    const { attackInput } = buildPhysicalAttackInput({
+      state,
+      grid: options.grid,
+      unit,
+      optionalRules: options.optionalRules,
+      selection: {
+        attackType: 'grapple',
+        target,
+        declaredTwoHandedZweihander: false,
+        componentDamage: unit.componentDamage ?? DEFAULT_COMPONENT_DAMAGE,
+        weaponUsage: resolveRuntimePhysicalWeaponUsage({
+          unit,
+          unitId: unit.id,
+          events: options.events,
+          turn: state.turn,
+        }),
+        movement: physicalAttackMovementContext({
+          unit,
+          movementCapabilitiesByUnit: options.movementCapabilitiesByUnit,
+        }),
+      },
+    });
+    return emitChainWhipRoll(
+      options.events,
+      options.gameId,
+      state,
+      rollChainWhipHold(attackInput, unit, target, options.d6Roller),
+    );
+  }, options.currentState);
 }

@@ -425,7 +425,18 @@ const TOOL_COMMANDS = TOOL_ATTACK_TYPES.map((attackType) => ({
   ),
 }));
 
-/** The commands of the tools and blades the projection says the unit mounts. */
+/** Picking a club up and swinging it; 'physical.club' is the hatchet's. */
+const CLUB_COMMANDS = (
+  [
+    ['physical.find-club', 'find-club'],
+    ['physical.improvised-club', 'club'],
+  ] as const
+).map(([id, attackType]) => ({
+  attackType,
+  command: weaponCommand(id, attackType, physicalAttackTypeLabel(attackType)),
+}));
+
+/** The commands of the tools, blades and clubs the projection lists. */
 function carriedToolCommands(
   ctx: ITacticalCommandContext | undefined,
 ): readonly ITacticalCommand[] {
@@ -435,7 +446,7 @@ function carriedToolCommands(
       ...(ctx?.targetPhysicalAttackOptions ?? []),
     ].map((option) => option?.attackType),
   );
-  return TOOL_COMMANDS.filter(({ attackType }) =>
-    projected.has(attackType),
-  ).map(({ command }) => command);
+  return [...TOOL_COMMANDS, ...CLUB_COMMANDS]
+    .filter(({ attackType }) => projected.has(attackType))
+    .map(({ command }) => command);
 }

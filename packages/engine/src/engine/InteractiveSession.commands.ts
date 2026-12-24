@@ -41,12 +41,13 @@ import {
 } from '@/utils/gameplay/movement';
 import {
   physicalAttackDeclarationsForTurn,
+  physicalAttacksSpent,
   type PhysicalAttackLimb,
   type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
 import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/terrain';
 import { physicalAttackLimit } from '@/utils/gameplay/physicalTiming';
-import { representedUnitImmobileReason } from '@/utils/gameplay/unitImmobility';
+import { representedUnitMoveRefusal } from '@/utils/gameplay/unitImmobility';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 import { entryAt } from '@/utils/indexed';
 
@@ -146,7 +147,7 @@ export function attemptInteractiveSessionStandUp(
     unit.isStuck === true ||
     unit.lockState === LockState.Locked ||
     unit.lockState === LockState.Revealed ||
-    representedUnitImmobileReason(unit) !== null
+    representedUnitMoveRefusal(unit) !== null
   ) {
     return;
   }
@@ -353,8 +354,8 @@ export function applyInteractiveSessionPhysicalAttackCommand(
     session.events,
     session.currentState.turn,
     attackerId,
-  ).length;
-  if (priorDeclarations >= allowedPhysicalAttacks) {
+  );
+  if (physicalAttacksSpent(priorDeclarations, allowedPhysicalAttacks)) {
     context.setSession(lockPhysicalAttack(session, attackerId));
     tryFinalizeAndPublishInteractiveSession(context);
     return;
@@ -367,13 +368,13 @@ export function applyInteractiveSessionPhysicalAttackCommand(
     attackType,
     attackContext,
   );
-  const declarationCount = physicalAttackDeclarationsForTurn(
+  const declarations = physicalAttackDeclarationsForTurn(
     declared.events,
     declared.currentState.turn,
     attackerId,
-  ).length;
+  );
   context.setSession(
-    declarationCount >= allowedPhysicalAttacks
+    physicalAttacksSpent(declarations, allowedPhysicalAttacks)
       ? lockPhysicalAttack(declared, attackerId)
       : declared,
   );

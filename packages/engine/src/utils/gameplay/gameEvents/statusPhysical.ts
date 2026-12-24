@@ -167,6 +167,9 @@ interface ICreatePhysicalAttackResolvedEventInput {
   readonly automaticHitReason?: string;
   readonly selectedINarcPod?: IPhysicalAttackResolvedPayload['selectedINarcPod'];
   readonly fallsOnUnits?: IPhysicalAttackResolvedPayload['fallsOnUnits'];
+  readonly chainWhipGrapple?: IPhysicalAttackResolvedPayload['chainWhipGrapple'];
+  readonly foundClub?: IPhysicalAttackResolvedPayload['foundClub'];
+  readonly clubLost?: IPhysicalAttackResolvedPayload['clubLost'];
 }
 
 export function createPhysicalAttackResolvedEvent(
@@ -265,6 +268,15 @@ export function createPhysicalAttackResolvedEvent(
     selectedINarcPod: eventInput.selectedINarcPod,
     ...(eventInput.fallsOnUnits
       ? { fallsOnUnits: eventInput.fallsOnUnits }
+      : {}),
+    ...('chainWhipGrapple' in eventInput && eventInput.chainWhipGrapple
+      ? { chainWhipGrapple: eventInput.chainWhipGrapple }
+      : {}),
+    ...('foundClub' in eventInput && eventInput.foundClub
+      ? { foundClub: eventInput.foundClub }
+      : {}),
+    ...('clubLost' in eventInput && eventInput.clubLost
+      ? { clubLost: eventInput.clubLost }
       : {}),
   };
   return {

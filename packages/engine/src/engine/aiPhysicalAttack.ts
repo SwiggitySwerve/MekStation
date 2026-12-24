@@ -13,6 +13,7 @@ import type {
 import type { PhysicalAttackType } from '@/utils/gameplay/physicalAttacks';
 
 import { GameEventType } from '@/types/gameplay';
+import { swarmDamage, swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
 import { isActivationComplete } from '@/utils/gameplay/gameSessionActivation';
 import { declarePhysicalAttack } from '@/utils/gameplay/gameSessionPhysical';
 import { isSmallUnit } from '@/utils/gameplay/infantry/identity';
@@ -90,6 +91,23 @@ export function chooseAIPhysicalAttack(
   input: IAIPhysicalAttackTurn,
 ): IPhysicalAttackEvent | null {
   const { session, unit } = input;
+  // A swarming squad lets go when it is leaving the battle or does no damage
+  // (Princess.java:1844-1850; 1884 and 2019-2034). Its firing plans never
+  // hold the order itself (FireControl.java:2696-2702).
+  const hostId = swarmHostId(unit);
+  if (
+    hostId !== undefined &&
+    (unit.isWithdrawing || unit.isRetreating || swarmDamage(unit) === 0)
+  ) {
+    return {
+      type: GameEventType.PhysicalAttackDeclared,
+      payload: {
+        attackerId: unit.id,
+        targetId: hostId,
+        attackType: 'stop-swarm',
+      },
+    };
+  }
   const early = isEarlyPhysical(session.currentState)
     ? movementAttack(unit)
     : null;
@@ -114,6 +132,8 @@ export function chooseAIPhysicalAttack(
           ? (input.weaponsByUnit.get(unit.id) ?? [])
           : undefined,
         attackerTonnage: input.tonnageByUnit?.get(unit.id),
+        targetTonnages: input.tonnageByUnit,
+        attackerQuirks: unit.unitQuirks,
         pilotingSkill: input.pilotingByUnit.get(unit.id),
         toHitFor: (targetId, order) => toHitOf(input, targetId, order),
       },

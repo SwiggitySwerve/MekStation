@@ -19,6 +19,7 @@ import { firesWithoutAmmo } from './ammoTracking';
 import { amsAsWeaponBlockedReason } from './amsEligibility';
 import { getLiveWeaponLegality } from './attackLegality';
 import { lbxAmmunition } from './autocannonModes';
+import { chainWhipTargetBlockedReason } from './chainWhipHold';
 import { roundsPerShot } from './clusterWeapons';
 import { airborneTerrainFeaturesFromSession } from './combatAirborneTerrain';
 import { resolveSessionCombatLineOfSightContext } from './combatProjection.los';
@@ -123,6 +124,8 @@ function unitBlockedReason(context: IHexAttackContext): string | undefined {
     return 'This unit cannot fire';
   if (isActivationComplete(unit)) return 'This unit has already declared';
   if (unit.isEvading) return 'An evading unit cannot fire';
+  const gripped = chainWhipTargetBlockedReason(unit, undefined);
+  if (gripped) return gripped;
   if (unit.sprintedThisTurn) return 'A sprinting unit cannot fire';
   const kind = unit.combatState?.kind;
   if (kind === 'aero' || kind === 'platoon' || kind === 'squad')

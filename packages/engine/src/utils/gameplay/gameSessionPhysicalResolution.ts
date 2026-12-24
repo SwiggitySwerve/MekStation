@@ -7,6 +7,7 @@ import {
   type IHexGrid,
   type IPhysicalDisplacement,
   type IPhysicalAttackDeclaredPayload,
+  type IPhysicalAttackResolvedPayload,
 } from '@/types/gameplay';
 import { entryAt, itemAt } from '@/utils/indexed';
 
@@ -46,7 +47,13 @@ import {
   resolvePhysicalAttack,
   sourceContainsGroundedDropShip,
 } from './physicalAttacks';
-import { rollChainWhipSnare } from './physicalAttacks/chainWhip';
+import {
+  chainWhipGripsToCheck,
+  rollChainWhipGrapple,
+  rollChainWhipHold,
+  rollChainWhipSnare,
+} from './physicalAttacks/chainWhip';
+import { clubOutcome } from './physicalAttacks/clubs';
 import { withHeadHitEdge } from './physicalAttacks/resolution';
 import { zweihanderCriticalLocations } from './physicalAttacks/zweihander';
 import { physicalWindowStart } from './physicalTiming';
@@ -106,7 +113,7 @@ export function resolvePhysicalAttackDeclaration(options: {
     const roll = diceRoller();
     return itemAt(roll.dice, 0);
   };
-  const input = buildPhysicalAttackInput({
+  const built = buildPhysicalAttackInput({
     session: currentSession,
     attackerId: payload.attackerId,
     targetId: payload.targetId,
@@ -122,6 +129,16 @@ export function resolvePhysicalAttackDeclaration(options: {
     grid,
     deriveThrashBlockingTerrains: true,
   });
+  // A target that an earlier blow of this phase dropped is struck as it was
+  // declared: MegaMek takes every to-hit before any blow lands
+  // (TWGameManager.java:12233-12240). Its levels are not checked again.
+  const fellSince = currentSession.events.some(
+    (event) =>
+      event.type === GameEventType.UnitFell &&
+      event.sequence > declaration.sequence &&
+      (event.payload as { unitId: string }).unitId === payload.targetId,
+  );
+  const input = fellSince ? { ...built, elevationContext: undefined } : built;
   const result = withHeadHitEdge(
     resolvePhysicalAttack(input, d6Roller),
     attackerState,
@@ -192,6 +209,7 @@ export function resolvePhysicalAttackDeclaration(options: {
     turn,
     payload,
     result,
+    club: clubOutcome(input, result),
     displacements,
     fallsOnUnits,
     context,
@@ -218,6 +236,14 @@ export function resolvePhysicalAttackDeclaration(options: {
     d6Roller,
   });
   currentSession = appendSwarmOrderEvents(currentSession, payload, result);
+  const grapple = rollChainWhipGrapple(
+    input,
+    result,
+    entryAt(currentSession.currentState.units, payload.attackerId),
+    entryAt(currentSession.currentState.units, payload.targetId),
+    d6Roller,
+  );
+  if (grapple) currentSession = appendChainWhipRoll(currentSession, grapple);
   const targetSnared = rollChainWhipSnare(
     input,
     result,
@@ -271,6 +297,58 @@ export function resolvePhysicalAttackDeclaration(options: {
   });
 }
 
+function appendChainWhipRoll(
+  session: IGameSession,
+  payload: IPhysicalAttackResolvedPayload,
+): IGameSession {
+  return appendEvent(
+    session,
+    createPhysicalAttackResolvedEvent({
+      gameId: session.id,
+      sequence: session.events.length,
+      turn: session.currentState.turn,
+      ...payload,
+    }),
+  );
+}
+
+/** Rolls to keep each older chain whip grip as the physical phase ends. */
+export function appendChainWhipHoldChecks(
+  session: IGameSession,
+  contextByAttacker: Map<string, IPhysicalAttackContext>,
+  diceRoller: DiceRoller,
+  grid?: IHexGrid,
+): IGameSession {
+  const d6Roller = () => itemAt(diceRoller().dice, 0);
+  return chainWhipGripsToCheck(session.currentState).reduce(
+    (current, holder) => {
+      const targetId = entryAt(
+        current.currentState.units,
+        holder.id,
+      ).grappledUnitId;
+      const context = contextByAttacker.get(holder.id);
+      const targetState = current.currentState.units[targetId ?? ''];
+      if (!targetId || !context || !targetState) return current;
+      const attack = buildPhysicalAttackInput({
+        session: current,
+        attackerId: holder.id,
+        targetId,
+        attackType: 'grapple',
+        context,
+        attackerState: holder,
+        targetState,
+        targetContext: contextByAttacker.get(targetId),
+        grid,
+      });
+      return appendChainWhipRoll(
+        current,
+        rollChainWhipHold(attack, holder, targetState, d6Roller),
+      );
+    },
+    session,
+  );
+}
+
 function resolvedTargetOrInvalidReason(
   session: IGameSession,
   payload: IPhysicalAttackDeclaredPayload,
@@ -297,8 +375,10 @@ function appendResolvedEvent(options: {
   readonly fallsOnUnits: readonly IFallOnUnit[];
   readonly context: IPhysicalAttackContext;
   readonly targetState: UnitState;
+  readonly club: ReturnType<typeof clubOutcome>;
 }): IGameSession {
   const {
+    club,
     context,
     displacements,
     fallsOnUnits,
@@ -310,25 +390,29 @@ function appendResolvedEvent(options: {
   } = options;
   return appendEvent(
     session,
-    createPhysicalAttackResolvedEvent(
-      session.id,
-      session.events.length,
+    createPhysicalAttackResolvedEvent({
+      gameId: session.id,
+      sequence: session.events.length,
       turn,
-      payload.attackerId,
-      payload.targetId,
-      payload.attackType,
-      result.roll,
-      result.toHitNumber,
-      result.hit,
-      result.hit ? result.targetDamage : undefined,
-      result.hit ? result.hitLocation : result.restrictionReasonCode,
-      undefined,
-      displacements.length > 0 ? displacements : undefined,
-      result.automaticHit,
-      result.automaticHitReason,
-      selectedINarcPodForBrushOff(payload.attackType, context, targetState),
-      fallsOnUnits.length > 0 ? fallsOnUnits : undefined,
-    ),
+      attackerId: payload.attackerId,
+      targetId: payload.targetId,
+      attackType: payload.attackType,
+      roll: result.roll,
+      toHitNumber: result.toHitNumber,
+      hit: result.hit,
+      damage: result.hit ? result.targetDamage : undefined,
+      location: result.hit ? result.hitLocation : result.restrictionReasonCode,
+      displacements: displacements.length > 0 ? displacements : undefined,
+      automaticHit: result.automaticHit,
+      automaticHitReason: result.automaticHitReason,
+      selectedINarcPod: selectedINarcPodForBrushOff(
+        payload.attackType,
+        context,
+        targetState,
+      ),
+      fallsOnUnits: fallsOnUnits.length > 0 ? fallsOnUnits : undefined,
+      ...club,
+    }),
   );
 }
 

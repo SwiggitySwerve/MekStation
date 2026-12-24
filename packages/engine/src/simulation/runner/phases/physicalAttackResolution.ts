@@ -1,6 +1,8 @@
 import type { IGameState, IHexGrid } from '@/types/gameplay';
 
 import { settleFallsOnUnits } from '@/utils/gameplay/fallOnUnit';
+import { rollChainWhipGrapple } from '@/utils/gameplay/physicalAttacks/chainWhip';
+import { entryAt } from '@/utils/indexed';
 
 import type {
   PhysicalAttackResolutionOptions,
@@ -16,6 +18,7 @@ import {
 } from './physicalAttackDisplacementEffects';
 import {
   applyImpossibleDisplacementDestruction,
+  emitChainWhipRoll,
   emitPhysicalAttackResolvedEvent,
 } from './physicalAttackEvents';
 import {
@@ -105,6 +108,20 @@ export function applyPhysicalAttackResolution(
     fallsOnUnits,
     selectedINarcPod: brushOffSelectedINarcPod,
   });
+  const grapple = rollChainWhipGrapple(
+    options.attackInput,
+    options.result,
+    entryAt(currentState.units, options.unitId),
+    entryAt(currentState.units, options.target.id),
+    options.d6Roller,
+  );
+  if (grapple)
+    currentState = emitChainWhipRoll(
+      options.events,
+      options.gameId,
+      currentState,
+      grapple,
+    );
 
   return { state: currentState, grid: nextGrid };
 }

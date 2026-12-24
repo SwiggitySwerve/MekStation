@@ -348,7 +348,7 @@ export function PhysicalControls(
             label: (
               <span className="flex w-full flex-wrap justify-between gap-x-2">
                 <span>{attackTypeLabel(option.attackType, option.limb)}</span>
-                {!needsNoRoll(option.attackType) && (
+                {!needsNoRoll(option.attackType, option.toHit.finalToHit) && (
                   <span className="text-text-theme-secondary text-xs">
                     <RollText
                       text={

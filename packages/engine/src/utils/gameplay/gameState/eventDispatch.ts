@@ -21,6 +21,7 @@ import {
   type IHeatPayload,
   type IInitiativeOrderSetPayload,
   type IInitiativeRolledPayload,
+  type ILocationDestroyedPayload,
   type IMinefieldChangedPayload,
   type IMoraleShiftedPayload,
   type IMotiveDamagedPayload,
@@ -114,6 +115,7 @@ import {
   applyGroundObjectDropped,
   applyGroundObjectPickedUp,
 } from './groundObjects';
+import { applyLimbLeftInHex } from './improvisedClubs';
 import {
   applyGameCreated,
   applyGameEnded,
@@ -316,6 +318,8 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
   [GameEventType.PhysicalAttackDeclared]:
     withPayload<IPhysicalAttackDeclaredPayload>(applyPhysicalAttackDeclared),
   [GameEventType.PhysicalAttackLocked]: applyPhysicalAttackLocked,
+  [GameEventType.LocationDestroyed]:
+    withPayload<ILocationDestroyedPayload>(applyLimbLeftInHex),
   [GameEventType.PhysicalAttackResolved]:
     withPayload<IPhysicalAttackResolvedPayload>(applyPhysicalAttackResolved),
   [GameEventType.GroundObjectPickedUp]:

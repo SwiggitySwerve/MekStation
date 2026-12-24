@@ -25,7 +25,10 @@ import type { IBattleArmorCombatState } from './BattleArmorCombatInterfaces';
 import type { CombatLocation } from './CombatLocationTypes';
 import type { ICrewFatigueState } from './CrewFatigue';
 import type { IEnvironmentalConditions } from './EnvironmentalConditions';
-import type { IUnitDestroyedPayload } from './GameSessionAttackEvents';
+import type {
+  ImprovisedClubType,
+  IUnitDestroyedPayload,
+} from './GameSessionAttackEvents';
 import type {
   GamePhase,
   GameSide,
@@ -308,6 +311,8 @@ export interface IUnitGameState {
   readonly grappledThisRound?: boolean;
   readonly grappleSide?: 'left' | 'right' | 'both';
   readonly isChainWhipGrappled?: boolean;
+  /** The tree, girder or limb the unit picked up and still holds. */
+  readonly carriedClub?: ImprovisedClubType;
   /**
    * Target id of this unit's active displacement attack. Push legality uses
    * this to prove counter-push ownership when `isPushing` is true.
@@ -1031,6 +1036,8 @@ export interface IGameState {
   readonly terrainOverrides?: Record<string, IGameTerrainOverride>;
   /** Represented battle-wide minefield damage keyed by canonical `"q,r"` hex. */
   readonly minefields?: Readonly<Record<string, IRepresentedMinefieldState>>;
+  /** Lost arms and legs lying in each hex, keyed by `"q,r"`. */
+  readonly limbsInHex?: Readonly<Record<string, number>>;
   /** Represented carryable ground objects keyed by object id. */
   readonly groundObjects?: Readonly<
     Record<string, IRepresentedGroundObjectState>

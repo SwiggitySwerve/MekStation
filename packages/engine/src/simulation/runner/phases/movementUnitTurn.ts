@@ -15,6 +15,7 @@ import {
 } from '@/types/gameplay';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
 import { releaseSwarm } from '@/utils/gameplay/battlearmor/swarmState';
+import { isHeldByChainWhip } from '@/utils/gameplay/chainWhipHold';
 import { createSwarmDismountedEvent } from '@/utils/gameplay/gameEvents/battleArmor';
 import { createMovementInvalidEvent } from '@/utils/gameplay/gameEvents/movement';
 import {
@@ -269,7 +270,8 @@ function shouldSkipMovementUnit(unit: MovementUnit): boolean {
     unit.hasRetreated ||
     unit.hasEjected ||
     unit.shutdown ||
-    !unit.pilotConscious
+    !unit.pilotConscious ||
+    isHeldByChainWhip(unit)
   );
 }
 

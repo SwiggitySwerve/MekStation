@@ -20,6 +20,7 @@ import {
   type IUnitGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
+import { isHeldByChainWhip } from '@/utils/gameplay/chainWhipHold';
 import {
   createRetreatTriggeredEvent,
   createUnitRetreatedEvent,
@@ -130,6 +131,7 @@ function runInteractiveSessionMovementAI(
       unitSide !== context.side ||
       unit.destroyed ||
       swarmHostId(unit) !== undefined ||
+      isHeldByChainWhip(unit) ||
       isActivationComplete(unit)
     ) {
       continue;
@@ -336,7 +338,8 @@ function runInteractiveSessionPhysicalAI(
     ) {
       continue;
     }
-    if (unit.isWithdrawing) {
+    // A swarming squad that withdraws has one order left: to let go.
+    if (unit.isWithdrawing && swarmHostId(unit) === undefined) {
       setSession(lockPhysicalAttack(session, unitId));
       continue;
     }

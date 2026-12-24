@@ -19,6 +19,7 @@ import { generateUUID } from '@/utils/uuid';
 
 import type { IC3NetworkState } from './c3Network';
 
+import { swarmHostId } from './battlearmor/swarm';
 import {
   invalidBattleEventIndex,
   readBattleOpening,
@@ -448,14 +449,17 @@ function canCompletePhysicalAttack(
   return activeUnitId === unitId;
 }
 
+/**
+ * Whether the unit may declare a melee order now. A withdrawing unit may not,
+ * but a swarming squad may still let go.
+ */
 export function canActInPhysicalAttack(
   session: IGameSession,
   unitId: string,
 ): boolean {
-  return (
-    canCompletePhysicalAttack(session, unitId) &&
-    !session.currentState.units[unitId]!.isWithdrawing
-  );
+  if (!canCompletePhysicalAttack(session, unitId)) return false;
+  const unit = session.currentState.units[unitId]!;
+  return !unit.isWithdrawing || swarmHostId(unit) !== undefined;
 }
 
 export function lockPhysicalAttack(

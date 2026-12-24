@@ -30,6 +30,7 @@ import { physicalAttackEnemyUnits } from './physicalAttackSelection';
 import {
   declareRunnerPhysicalAttack,
   type IRunnerPhysicalDeclaration,
+  resolveRunnerChainWhipHolds,
   resolveRunnerPhysicalAttack,
 } from './physicalAttackTurn';
 import { runPSRPhase } from './postCombatPsr';
@@ -155,6 +156,9 @@ export function runPhysicalAttackPhase(options: {
     );
     currentState = resolved.state;
     physicalGrid = resolved.grid;
+  }
+  if (!options.early) {
+    currentState = resolveRunnerChainWhipHolds(turnOptions(''));
   }
 
   currentState = queuePhaseDamagePSRs(currentState);

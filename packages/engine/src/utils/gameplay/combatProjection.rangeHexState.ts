@@ -11,6 +11,7 @@ import type {
 } from '@/types/gameplay';
 
 import { indirectTrajectoryBlockedReason } from './attackLegality';
+import { chainWhipTargetBlockedReason } from './chainWhipHold';
 import {
   formatMinimumRangeReason,
   minimumRangePenaltyForWeapon,
@@ -158,6 +159,7 @@ function shotBlockedReason(
 ): string | undefined {
   return (
     (attacker && sensorsDestroyedReason(attacker)) ??
+    (attacker && target && chainWhipTargetBlockedReason(attacker, target.id)) ??
     nativeDamageTargetBlockedReason(target) ??
     (target &&
       stealthSecondaryTargetBlockedReason(target, target.id, primaryTargetId))

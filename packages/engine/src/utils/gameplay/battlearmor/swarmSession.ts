@@ -40,7 +40,11 @@ import { effectiveSessionGrid } from '../sessionTerrain';
 import { pilotingTargetFor } from '../unitFall';
 import { getUnitOperability } from '../unitOperability';
 import { swarmDamage, swarmHitLocation, swarmHostId } from './swarm';
-import { appendSwarmEnd, dislodgeByJump } from './swarmDislodge';
+import {
+  appendSwarmEnd,
+  dislodgeByJump,
+  dislodgeFromDownedFlyers,
+} from './swarmDislodge';
 import { appendVehicleSwarmHit } from './swarmVehicle';
 
 /** The record of a melee roll that attached a squad or let it go. */
@@ -214,7 +218,7 @@ export function resolveSwarmDamage(
       });
     }
   }
-  return current;
+  return dislodgeFromDownedFlyers(session, current, d6Roller);
 }
 
 /** MP the host spent on this turn's jump, from its movement record. */

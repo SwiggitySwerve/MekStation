@@ -13,7 +13,8 @@ import { GamePhase, type IGameSession, type IHexGrid } from '@/types/gameplay';
 
 import type { IPhysicalAttackContext } from './gameSessionPhysicalHelpers';
 
-import { type DiceRoller } from './diceTypes';
+import { dislodgeFromDownedFlyers } from './battlearmor/swarmDislodge';
+import { d6RollerFromDice, type DiceRoller } from './diceTypes';
 import {
   createPhysicalAttackDeclaredEvent,
   createPhysicalAttackResolvedEvent,
@@ -27,6 +28,7 @@ import {
 import { buildRestrictionEventReason } from './gameSessionPhysicalHelpers';
 import { buildPhysicalAttackInput } from './gameSessionPhysicalInput';
 import {
+  appendChainWhipHoldChecks,
   physicalAttackDeclarationsForCurrentTurn,
   resolvePhysicalAttackDeclaration,
 } from './gameSessionPhysicalResolution';
@@ -57,13 +59,16 @@ import {
   selectPhysicalHitTable,
   type PhysicalAttackType,
 } from './physicalAttacks';
+import { physicalAttacksSpent } from './physicalAttacks/actionCount';
 import { isPhysicalWeaponAttack } from './physicalAttacks/carriedWeapons';
+import { canClub, canFindClub } from './physicalAttacks/clubs';
 import { canGasAttack } from './physicalAttacks/gasAttack';
 import {
   physicalTypeAllowed,
   physicalAttackLimit,
   isAdjacentEnemy,
   physicalResolutionStarted,
+  isEarlyPhysical,
 } from './physicalTiming';
 
 type PhysicalAttackRestrictionResolver = (
@@ -89,6 +94,8 @@ const STANDARD_PHYSICAL_RESTRICTION_RESOLVERS: Partial<
   'pheromone-gas': canGasAttack,
   swarm: canSwarmAttack,
   'stop-swarm': canStopSwarm,
+  'find-club': canFindClub,
+  club: canClub,
 };
 
 function restrictionForPhysicalAttack(
@@ -115,10 +122,13 @@ export { type IPhysicalAttackContext } from './gameSessionPhysicalHelpers';
 export function declarePhysicalAttack(
   session: IGameSession,
   attackerId: string,
-  targetId: string,
+  orderedTargetId: string,
   attackType: PhysicalAttackType | string,
   context: IPhysicalAttackContext,
 ): IGameSession {
+  // Picking a club up is aimed at no one: the order names the unit itself.
+  const picksUpClub = attackType === 'find-club';
+  const targetId = picksUpClub ? attackerId : orderedTargetId;
   const attackerState = session.currentState.units[attackerId];
   if (!attackerState || attackerState.destroyed) {
     return session;
@@ -132,7 +142,7 @@ export function declarePhysicalAttack(
   if (
     session.currentState.sequencedTurns &&
     (!canActInPhysicalAttack(session, attackerId) ||
-      !isAdjacentEnemy(attackerState, targetState) ||
+      (!picksUpClub && !isAdjacentEnemy(attackerState, targetState)) ||
       !physicalTypeAllowed(session.currentState, attackerState, attackType))
   )
     return session;
@@ -151,7 +161,11 @@ export function declarePhysicalAttack(
     attackerState,
     context.pilotAbilities ?? attackerState.abilities,
   );
-  if (priorPhysicalDeclarations.length >= allowedPhysicalAttacks) {
+  // A club is picked up only as the whole melee, never after another attack.
+  if (
+    physicalAttacksSpent(priorPhysicalDeclarations, allowedPhysicalAttacks) ||
+    (picksUpClub && priorPhysicalDeclarations.length > 0)
+  ) {
     if (session.currentState.sequencedTurns) return session;
     return appendEvent(
       session,
@@ -284,5 +298,17 @@ export function resolveAllPhysicalAttacks(
     });
   }
 
-  return currentSession;
+  const resolved = isEarlyPhysical(currentSession.currentState)
+    ? currentSession
+    : appendChainWhipHoldChecks(
+        currentSession,
+        contextByAttacker,
+        diceRoller,
+        grid,
+      );
+  return dislodgeFromDownedFlyers(
+    session,
+    resolved,
+    d6RollerFromDice(diceRoller),
+  );
 }

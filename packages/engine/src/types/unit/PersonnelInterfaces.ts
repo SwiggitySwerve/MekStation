@@ -343,6 +343,8 @@ export interface IInfantry extends ISquadUnit {
 
   /** Can make leg attacks */
   readonly canLegAttack: boolean;
+  /** Barred from swarm attacks though it may attack legs. */
+  readonly cannotSwarm?: true;
   /** Damage each trooper adds to the platoon's fire, for its swarm attack. */
   readonly damagePerTrooper?: number;
 

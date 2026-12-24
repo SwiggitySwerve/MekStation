@@ -4,12 +4,16 @@
  * `physicalAttacks/swarmAttack.ts`, the battle's events in `swarmSession.ts`.
  */
 
+import type { ISmallUnitWeaponFacts } from '@/types/gameplay/SmallUnitWeaponTypes';
+
 import {
   GamePhase,
   type CombatLocation,
   type IUnitGameState,
 } from '@/types/gameplay';
 
+import { platoonLine, sameHexFire } from '../infantry/closeCombat';
+import { platoonHitDamage } from '../infantry/platoonFire';
 import { hasSPA } from '../spaModifiers/canonicalize';
 import { getSurvivingTroopers } from './state';
 
@@ -61,10 +65,21 @@ export function swarmStatusLines(
  * SwarmWeaponAttackHandler.java:65-74). A platoon does its weapons' fire.
  */
 export function swarmDamage(unit: IUnitGameState): number {
-  // Every trooper of a platoon hits (InfantryWeaponHandler.java:110-119).
+  // A platoon swarms with its own fire: every trooper hits
+  // (InfantryWeaponHandler.java:110-123), with what implants, prosthetics and
+  // the beast add in the same hex (:129-244). A weapon that cannot pierce
+  // armor does nothing to a 'Mech or vehicle (:270-275, 415).
   if (unit.combatState?.kind === 'platoon') {
     const { damagePerTrooper = 0, survivingTroopers } = unit.combatState.state;
-    return Math.round(damagePerTrooper * survivingTroopers);
+    const line: ISmallUnitWeaponFacts = platoonLine(unit) ?? {
+      carriedBy: 'platoon',
+    };
+    if (line.nonPenetrating || survivingTroopers === 0) return 0;
+    return platoonHitDamage(
+      damagePerTrooper,
+      survivingTroopers,
+      sameHexFire(line, unit.abilities ?? [], false),
+    );
   }
   if (unit.combatState?.kind !== 'squad') return 0;
   const squad = unit.combatState.state;

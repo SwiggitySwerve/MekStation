@@ -44,6 +44,8 @@ const ALL_REASON_CODES = [
   'LimbMissing',
   'NoArmsQuirk',
   'LowArmsQuirk',
+  'AttackerCarriesClub',
+  'NoClubInHex',
   'AttackerProne',
   'AttackerHullDown',
   'AttackerCannotUsePhysical',

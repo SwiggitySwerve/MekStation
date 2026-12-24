@@ -31,11 +31,11 @@ it.each([
   });
 });
 
-// ConvInfantry.java:287-290 and InfantryMount.java:50-52.
+// ConvInfantry.java:287-290. Beasts of every catalog size may attack legs but
+// monstrous ones (InfantryMount.java:49-53): see swarmRest.test.ts.
 it.each([
   'bridge-builder-engineers-take-the-time-iii-chi;-forty-eighth-division',
   'ceremonial-guard-caesars-royal-guard;-marion-hegemony',
-  'beast-infantry-elephant-auto-rifle-mg',
 ])('%s may not attack legs', (platoon) => {
   expect(legOrder(platoon)).toBeUndefined();
 });

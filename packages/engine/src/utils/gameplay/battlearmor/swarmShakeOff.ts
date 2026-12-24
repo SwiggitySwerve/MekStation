@@ -34,7 +34,7 @@ import {
 import { effectiveSessionGrid } from '../sessionTerrain';
 import { getUnitOperability } from '../unitOperability';
 import { drivingTarget } from '../vehicleAirborneCrash';
-import { dislodgeByShakeOff } from './swarmDislodge';
+import { dislodgeByShakeOff, swarmerFlies } from './swarmDislodge';
 
 /** The order's name on the movement bar and in hosted matches. */
 export const SHAKE_OFF_SWARM_LABEL = 'Shake Off Swarm';
@@ -215,7 +215,10 @@ export function appendShakeOffSwarm(
   const altitude = unit.combatState.state.altitude ?? 0;
   return dislodgeByShakeOff(rolled, squadId, {
     trooperDamage: altitude > 0 ? altitude : 1,
-    unharmed: altitude > 0 && input.squadFlies === true,
+    unharmed:
+      altitude > 0 &&
+      (input.squadFlies === true ||
+        swarmerFlies(session.units.find(({ id }) => id === squadId))),
     intoWater: board ? fallWaterDepth(board, unit.position) > 0 : false,
     d6Roller: input.d6Roller,
   });

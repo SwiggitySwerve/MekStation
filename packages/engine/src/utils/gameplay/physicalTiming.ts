@@ -173,6 +173,10 @@ export function allowedInPhysicalWindow(
   type: PhysicalAttackType,
 ): boolean {
   if (type === 'charge' || type === 'dfa') return early && type === movement;
+  // Picking a club up does not by itself open a window: a unit is offered it
+  // only in a melee turn it takes anyway, so that 'Mechs standing in woods do
+  // not stop every turn (participatesInPhysicalWindow).
+  if (type === 'find-club') return !early;
   return !early || streetFighter;
 }
 

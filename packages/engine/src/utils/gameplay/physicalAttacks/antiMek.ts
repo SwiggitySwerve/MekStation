@@ -15,6 +15,7 @@ import type {
   IPhysicalModifier,
 } from './types';
 
+import { hasEnhancedProsthetics, platoonLine } from '../infantry/closeCombat';
 import { getAntiMekActuatorTargetModifier } from '../quirkModifiers';
 import { blocked, canonicalUnitType } from './restrictionValidationShared';
 
@@ -28,6 +29,8 @@ export interface IAntiMekFacts {
   readonly targetQuirks: readonly string[];
   /** A mountain platoon takes 2 off (Compute.java:5989-5992). */
   readonly mountainTroops?: true;
+  /** Grapplers or climbing claws the unit may use (Compute.java:5977-5989). */
+  readonly prostheticAntiMek?: number;
 }
 
 /** The shared facts, or undefined when the attacker is no infantry. */
@@ -44,6 +47,9 @@ export function antiMekFacts(
       swarming: swarmingUnitId !== undefined,
       targetQuirks,
       mountainTroops,
+      prostheticAntiMek: hasEnhancedProsthetics(attacker.abilities ?? [])
+        ? platoonLine(attacker)?.prostheticAntiMek
+        : undefined,
     };
   }
   if (attacker.combatState?.kind !== 'squad') return undefined;
@@ -103,6 +109,7 @@ export function antiMekModifiers(
     'quirk',
   );
   if (facts.mountainTroops) add('Mountain troops', -2, 'other');
+  add('Prosthetic grapplers or claws', facts.prostheticAntiMek ?? 0, 'spa');
   if (
     hasRepresentedActiveEI(
       input.pilotAbilities ?? [],
@@ -119,28 +126,39 @@ export function antiMekModifiers(
   return modifiers;
 }
 
-/**
- * Whether a platoon may make leg attacks at all: not one that rides vehicles,
- * wears encumbering armor or serves field guns (ConvInfantry.java:287-290,
- * Infantry.java:683-685), nor one on beasts too large to climb
- * (TestInfantry.java:691, InfantryMount.java:50-52). Anti-'Mek gear is not
- * needed; without it the skill is only worse.
- */
-export function platoonMayAttackLegs(platoon: {
+/** What bars a platoon from anti-'Mek attacks. */
+interface IPlatoonBuild {
   readonly motion: string;
   readonly encumberingArmor: boolean;
   readonly fieldGuns: number;
   readonly beastMount?: string;
-}): boolean {
+}
+
+const beastSize = ({ beastMount }: IPlatoonBuild): string | undefined =>
+  beastMount === undefined ? undefined : parseInfantryMount(beastMount)?.size;
+
+/**
+ * Whether a platoon may make leg attacks at all: not one that rides vehicles,
+ * wears encumbering armor or serves field guns (ConvInfantry.java:287-290,
+ * Infantry.java:683-685), nor one on monstrous beasts
+ * (TestInfantry.java:688-691, InfantryMount.java:49-53). Anti-'Mek gear is not
+ * needed; without it the skill is only worse.
+ */
+export function platoonMayAttackLegs(platoon: IPlatoonBuild): boolean {
   return (
     !/^(mechanized|wheeled|tracked|hover|vtol|submarine)$/i.test(
       platoon.motion,
     ) &&
     !platoon.encumberingArmor &&
     platoon.fieldGuns === 0 &&
-    (platoon.beastMount === undefined ||
-      !['VERY_LARGE', 'MONSTROUS'].includes(
-        parseInfantryMount(platoon.beastMount)?.size ?? '',
-      ))
+    beastSize(platoon) !== 'MONSTROUS'
   );
+}
+
+/**
+ * Whether a platoon may swarm: as for leg attacks, but very large beasts are
+ * barred too (InfantryMount.java:51).
+ */
+export function platoonMaySwarm(platoon: IPlatoonBuild): boolean {
+  return platoonMayAttackLegs(platoon) && beastSize(platoon) !== 'VERY_LARGE';
 }

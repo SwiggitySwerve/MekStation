@@ -60,6 +60,8 @@ export const REASON_COPY: Record<PhysicalAttackInvalidReason, string> = {
   LimbMissing: 'Limb is missing',
   NoArmsQuirk: 'No Arms quirk prevents this attack',
   LowArmsQuirk: 'Low Arms has no source-backed combat restriction',
+  AttackerCarriesClub: 'Already carrying a club',
+  NoClubInHex: 'Nothing in this hex to use as a club',
   AttackerProne: 'Attacker is prone',
   AttackerHullDown: 'Attacker is hull-down',
   AttackerCannotUsePhysical: 'This unit cannot make physical attacks',
@@ -100,7 +102,7 @@ export const REASON_COPY: Record<PhysicalAttackInvalidReason, string> = {
   TacOpsJumpJetAttackDisabled: 'TacOps Jump Jet Attack option is disabled',
   TacOpsGrapplingDisabled: 'Grappling is switched off in this battle',
   CommonImpossible: 'Common physical attack state blocks this attack',
-  ChainWhipGrappled: 'Chain-whip grapple must use chain-whip release rules',
+  ChainWhipGrappled: 'Blocked by the chain whip grip',
   InvalidLegSelection: 'Jump jet attack must select a leg',
   BothLegsRequiresProne: 'Both-leg jump jet attacks require a prone attacker',
   JumpJetsMissingOrDestroyed: 'Selected leg has no ready jump jets',
@@ -185,13 +187,21 @@ export function intentVariantFor(
   }
 }
 
-/** Letting go needs no roll (StopSwarmAttackHandler.java). */
-export const needsNoRoll = (attackType: string): boolean =>
-  attackType === 'stop-swarm';
+/**
+ * Letting go needs no roll (StopSwarmAttackHandler.java), nor does picking up a
+ * club, unless it is a girder, which has a number to beat.
+ */
+export const needsNoRoll = (
+  attackType: string,
+  toHit?: number | null,
+): boolean =>
+  attackType === 'stop-swarm' || (attackType === 'find-club' && toHit === 0);
 
 /**
  * A swarm order damages nothing itself: attaching is DAMAGE_NONE
  * (SwarmAttackHandler.java:64) and the squad's hits follow turn by turn.
  */
 export const dealsNoDamage = (attackType: string): boolean =>
-  attackType === 'swarm' || attackType === 'stop-swarm';
+  attackType === 'swarm' ||
+  attackType === 'stop-swarm' ||
+  attackType === 'find-club';

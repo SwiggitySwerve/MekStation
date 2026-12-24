@@ -214,6 +214,7 @@ const SOURCE = {
   leftArmCarryingCargo: 'battle',
   rightArmCarryingCargo: 'battle',
   carriedGroundObjectIds: 'battle',
+  carriedClub: 'battle',
   destroyedLocations: 'battle',
   destroyedArtemisFcs: 'battle',
   destroyedEquipment: 'battle',

@@ -26,6 +26,7 @@ import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { MAX_TURNS } from '@/simulation/runner/SimulationRunnerConstants';
 import { GamePhase, GameStatus, MovementType } from '@/types/gameplay';
+import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
 import { opposingSide } from '@/utils/gameplay/morale/moraleShift';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
@@ -143,7 +144,8 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
       ...(secondaryFacing !== undefined ? { secondaryFacing } : {}),
     };
   }
-  if (unit.isWithdrawing) return pass;
+  // A swarming squad that withdraws has one order left: to let go.
+  if (unit.isWithdrawing && swarmHostId(unit) === undefined) return pass;
   const turn = {
     ...context,
     session,

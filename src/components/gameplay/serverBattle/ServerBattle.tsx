@@ -262,6 +262,9 @@ function ProjectedBattle({
     isHidden: (id) => isUnitHiddenFromViewer(viewer, id),
     tonnageByUnit: tonnage,
     weapons: actor ? display.unitWeapons[actor] : undefined,
+    attackerJumpMP: actor
+      ? source.getMovementCapability(actor)?.jumpMP
+      : undefined,
     send,
   });
   return (
