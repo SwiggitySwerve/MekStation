@@ -458,6 +458,7 @@
   "packages/engine/src/types/construction/__tests__/ExoticMechConfigurations.test.ts": 1240,
   "packages/server/src/services/units/__tests__/blkBinaryTechnologyImport.test.ts": 1820,
   "src/__tests__/integration/campaignBattleDamageRosterId.test.ts": 1700,
+  "src/__tests__/integration/settleContractBattle.test.tsx": 1700,
   "src/__tests__/integration/campaignCombatLoop.test.ts": 780,
   "src/__tests__/integration/campaignLoadNoEdit.test.ts": 1500,
   "src/__tests__/integration/campaignLoanServicing.test.ts": 700,
