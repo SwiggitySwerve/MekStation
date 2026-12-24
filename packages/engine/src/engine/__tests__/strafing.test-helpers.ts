@@ -49,6 +49,7 @@ export function overflown(
     readonly bombs?: IBombLoad;
     /** Another unit in place of the foe's 'Mech. */
     readonly foe?: string;
+    readonly flyByComputer?: boolean;
   } = {},
 ): InteractiveSession {
   const session = new GameEngine({
@@ -76,12 +77,14 @@ export function overflown(
   };
   reach(GamePhase.Movement);
   place(session, { fighter: { q: 0, r: 8 }, ...places });
-  session.fly('fighter', {
-    velocity: 1,
-    altitude,
-    turns: [],
-    ...(extras.bombs ? { bombs: extras.bombs } : {}),
-  });
+  if (extras.flyByComputer) session.runAITurn(GameSide.Player);
+  else
+    session.fly('fighter', {
+      velocity: 1,
+      altitude,
+      turns: [],
+      ...(extras.bombs ? { bombs: extras.bombs } : {}),
+    });
   reach(GamePhase.WeaponAttack);
   return session;
 }

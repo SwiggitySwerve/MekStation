@@ -238,7 +238,7 @@ export function aircraftEngineHeat(
 }
 
 /** Bombs that cost an aircraft one thrust (AeroSpaceFighter.java:66-68). */
-const BOMBS_PER_THRUST = 5;
+export const BOMBS_PER_THRUST = 5;
 
 /** Safe thrust after engine hits, bombs and this turn's penalties (floor 0). */
 export function effectiveSafeThrust(

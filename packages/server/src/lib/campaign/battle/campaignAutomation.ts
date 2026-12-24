@@ -3,6 +3,7 @@
  * advance the authoritative state. No persistence or outcome subscribers.
  */
 import { weaponFireModesOf } from '@/engine/aiAttackDeclaration';
+import { chooseAIBombing } from '@/engine/aiBombing';
 import { chooseAIFlight } from '@/engine/aiFlight';
 import { giveGearOrder } from '@/engine/aiGearOrders';
 import { chooseAIMovement } from '@/engine/aiMovementPlanning';
@@ -124,6 +125,13 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
     };
   }
   if (phase === GamePhase.WeaponAttack) {
+    const bombing = chooseAIBombing(session, unitId, grid);
+    if (bombing)
+      return {
+        kind: 'Bomb',
+        ...bombing,
+        drops: bombing.drops.map((drop) => ({ ...drop })),
+      };
     // Battles saved before turns were taken one by one refuse a twist.
     // They also refuse a rate of fire and an aim, so those guns fire plainly.
     const composed = session.currentState.sequencedTurns === true;

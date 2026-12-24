@@ -58,6 +58,7 @@
   "packages/engine/src/engine/__tests__/InteractiveSession.withdrawal.test.ts",
   "packages/engine/src/engine/__tests__/Phase2MovementPaths.test.ts",
   "packages/engine/src/engine/__tests__/addVictoryAndPostBattleSummary.smoke.test.ts",
+  "packages/engine/src/engine/__tests__/aiBombing.scenario.test.ts",
   "packages/engine/src/engine/__tests__/aiDesignatorEstimate.scenario.test.ts",
   "packages/engine/src/engine/__tests__/aiMovement.opponents.test.ts",
   "packages/engine/src/engine/__tests__/aiMovementPlanning.pendingReserves.test.ts",

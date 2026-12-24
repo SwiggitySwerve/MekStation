@@ -22,6 +22,7 @@ import {
 import { placeOf } from '@/utils/gameplay/aerospace/flightAttack';
 import { isInFlight } from '@/utils/gameplay/aerospace/flightState';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
+import { declareBombing } from '@/utils/gameplay/bombAttack';
 import { isHeldByChainWhip } from '@/utils/gameplay/chainWhipHold';
 import {
   createRetreatTriggeredEvent,
@@ -48,6 +49,7 @@ import { entryAt } from '@/utils/indexed';
 import type { IAntiMekOrder } from './aiLegAttack';
 
 import { declareAuthoritativeAIAttack } from './aiAttackDeclaration';
+import { chooseAIBombing } from './aiBombing';
 import { giveGearOrder } from './aiGearOrders';
 import { visibleOpponents } from './aiMovementPlanning';
 import { executeAuthoritativeAIMovement } from './aiMovementResolution';
@@ -331,6 +333,11 @@ function runInteractiveSessionWeaponAI(
     session = context.getSession();
     const refreshedUnit = session.currentState.units[unitId];
     if (!refreshedUnit || !canUnitAct(refreshedUnit)) {
+      continue;
+    }
+    const bombing = chooseAIBombing(session, unitId, context.grid);
+    if (bombing) {
+      setSession(declareBombing(session, bombing));
       continue;
     }
     const volley = chooseInteractiveWeaponAttack(context, refreshedUnit);

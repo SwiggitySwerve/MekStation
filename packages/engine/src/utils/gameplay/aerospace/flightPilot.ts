@@ -7,6 +7,7 @@
  */
 import type {
   Facing,
+  IBombLoad,
   IHexCoordinate,
   IHexGrid,
   IUnitGameState,
@@ -127,6 +128,8 @@ export function chooseFlight(
   unit: IUnitGameState,
   enemies: readonly IUnitGameState[],
   grid: IHexGrid,
+  /** What it takes aboard before its first flight. */
+  bombs?: IBombLoad,
 ): IAircraftOrders | undefined {
   const aircraft = flyingAircraft(unit);
   if (!aircraft) return undefined;
@@ -159,6 +162,7 @@ export function chooseFlight(
             turns,
             ...(spheroid ? { hexes } : {}),
             ...(entry ? { entry } : {}),
+            ...(bombs ? { bombs } : {}),
             ...(leaving ? { leaveForGood: true as const } : {}),
           };
           const planned = planFlight(unit, orders, grid);

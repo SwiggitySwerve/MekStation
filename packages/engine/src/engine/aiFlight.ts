@@ -8,6 +8,8 @@ import {
 } from '@/utils/gameplay/aerospace/flightState';
 import { viewerKnownSessionUnits } from '@/utils/gameplay/viewerVisibility';
 
+import { chooseAIBombs } from './aiBombing';
+
 /** The orders the computer gives an aircraft, with the enemies its side sees. */
 export function chooseAIFlight(
   session: IGameSession,
@@ -21,5 +23,5 @@ export function chooseAIFlight(
   const enemies = Object.values(
     viewerKnownSessionUnits(session, grid, unit.side),
   ).filter(({ side }) => side !== unit.side);
-  return chooseFlight(unit, enemies, grid);
+  return chooseFlight(unit, enemies, grid, chooseAIBombs(session, unit));
 }
