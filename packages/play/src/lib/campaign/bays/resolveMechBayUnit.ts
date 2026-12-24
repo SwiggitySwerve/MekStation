@@ -25,6 +25,7 @@ export function resolveMechBayLoadout({
   unitConfigurations,
   canonicalIndex,
   savedDesigns = [],
+  customBattleValues,
 }: {
   readonly units: readonly MechBayRosterUnit[];
   readonly unitConfigurations?: Readonly<
@@ -36,6 +37,8 @@ export function resolveMechBayLoadout({
     readonly bv?: number;
   }[];
   readonly savedDesigns?: readonly MechBaySavedDesign[];
+  /** By roster unit id; wins over the library row's value. */
+  readonly customBattleValues?: ReadonlyMap<string, number>;
 }): MechBayLoadoutMaps {
   // prettier-ignore
   const canonicalById = new Map(canonicalIndex.map((entry) => [entry.id, entry]));
@@ -49,17 +52,23 @@ export function resolveMechBayLoadout({
     const cachedTonnage =
       unitConfigurations?.[unit.unitId]?.tonnage ?? unit.tonnage;
     if (parsed.kind !== 'invalid' && parsed.source === 'custom') {
-      const saved = unit.unitRef ? savedById.get(unit.unitRef) : undefined;
+      // Library rows are keyed by bare id; a vehicle ref names its family.
+      const saved = unit.unitRef
+        ? savedById.get(unit.unitRef.replace(/^[a-z-]+:/, ''))
+        : undefined;
+      // A pinned copy gives a value even when the library row is gone.
+      const battleValue =
+        customBattleValues?.get(unit.unitId) ?? saved?.battleValue;
+      if (typeof battleValue === 'number' && battleValue > 0) {
+        unitBattleValueById.set(unit.unitId, battleValue);
+        customBvAvailableIds.add(unit.unitId);
+      }
       if (!saved) {
         unresolvedUnitIds.add(unit.unitId);
         if (cachedTonnage) unitTonnageById.set(unit.unitId, cachedTonnage);
         continue;
       }
       unitTonnageById.set(unit.unitId, cachedTonnage ?? saved.tonnage);
-      if (typeof saved.battleValue === 'number' && saved.battleValue > 0) {
-        unitBattleValueById.set(unit.unitId, saved.battleValue);
-        customBvAvailableIds.add(unit.unitId);
-      }
       continue;
     }
     // prettier-ignore
