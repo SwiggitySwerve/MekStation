@@ -41,6 +41,7 @@ export function createChassisActions(set: UnitSliceSetFn): ChassisActions {
           newTonnage: tonnage,
           engineRating: state.engineRating,
           engineType: state.engineType,
+          gyroType: state.gyroType,
           cockpitType: state.cockpitType,
           enhancement: state.enhancement,
           techBase: state.techBase,

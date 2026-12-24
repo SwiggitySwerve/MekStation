@@ -34,5 +34,6 @@ export const issuesFor = (item: IMountedEquipmentInstance) =>
     [item],
     MechConfiguration.BIPED,
     EngineType.STANDARD,
+    250,
     GyroType.STANDARD,
   );

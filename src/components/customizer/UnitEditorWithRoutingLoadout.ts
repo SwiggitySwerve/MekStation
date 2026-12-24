@@ -29,6 +29,7 @@ interface UseUnitEditorLoadoutOptions {
   configuration?: MechConfiguration;
   equipment: readonly IMountedEquipmentInstance[];
   engineType: EngineType;
+  engineRating: number;
   gyroType: GyroType;
   cockpitType?: string;
   armActuators?: ArmActuatorConfig;
@@ -100,6 +101,7 @@ export function useUnitEditorLoadout({
   configuration = MechConfiguration.BIPED,
   equipment,
   engineType,
+  engineRating,
   gyroType,
   cockpitType,
   armActuators,
@@ -160,6 +162,7 @@ export function useUnitEditorLoadout({
       return singleLocationOptions(item, {
         configuration,
         engineType,
+        engineRating,
         gyroType,
         armActuators,
         cockpitType,
@@ -181,6 +184,7 @@ export function useUnitEditorLoadout({
     [
       equipment,
       engineType,
+      engineRating,
       gyroType,
       configuration,
       armActuators,

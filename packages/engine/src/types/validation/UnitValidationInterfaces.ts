@@ -69,6 +69,7 @@ export interface IValidatableUnit {
   /** Whether the unit uses Omni technology (TestEntity.java:1477-1486; Entity.java:1774-1818). */
   readonly isOmni?: boolean;
   readonly engineType?: string;
+  readonly engineRating?: number;
   readonly gyroType?: string;
   readonly cockpitType?: string;
   readonly internalStructureType?: string;

@@ -2,7 +2,10 @@
  * BattleMech presets shared by both tab stores.
  */
 import { TechBase } from '@/types/enums/TechBase';
-import { getWalkMPRange } from '@/utils/construction/mechWalkRange';
+import {
+  getWalkMPRange,
+  STARTER_MAX_ENGINE_RATING,
+} from '@/utils/construction/mechWalkRange';
 
 export const MECH_DESIGN_YEAR = {
   min: 2000,
@@ -68,7 +71,7 @@ export function mechTemplateFor(
   walkMP?: number,
 ): IMechTemplate {
   const preset = UNIT_TEMPLATES.find((item) => item.tonnage === tonnage);
-  const range = getWalkMPRange(tonnage);
+  const range = getWalkMPRange(tonnage, '', STARTER_MAX_ENGINE_RATING);
   const speed = walkMP ?? preset?.walkMP ?? DEFAULT_UNIT_TEMPLATE.walkMP;
   return {
     id: preset?.id ?? 'custom',

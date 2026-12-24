@@ -165,8 +165,10 @@ export function createStructureSlice(
       set((state) => {
         const equipment = applyEngineRatingChange({
           equipment: state.equipment,
+          oldEngineRating: state.engineRating,
           engineRating: rating,
           engineType: state.engineType,
+          gyroType: state.gyroType,
           heatSinkType: state.heatSinkType,
           heatSinkCount: state.heatSinkCount,
           enhancement: state.enhancement,
@@ -185,6 +187,7 @@ export function createStructureSlice(
         const equipment = applyGyroTypeChange(
           state.equipment,
           state.engineType,
+          state.engineRating,
           state.gyroType,
           type,
         );

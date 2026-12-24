@@ -59,6 +59,7 @@ it('counts exactly one unlocated 1.5 t control before and after saving', () => {
         controls,
         state.configuration,
         state.engineType,
+        state.engineRating,
         state.gyroType,
       ),
     ).toEqual([]);
