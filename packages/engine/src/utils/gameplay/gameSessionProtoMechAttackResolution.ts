@@ -21,7 +21,11 @@
  * before firing; this owner refuses an unsupported state before it rolls or
  * emits anything.
  */
-import type { IProtoMechCombatState, IUnitGameState } from '@/types/gameplay';
+import type {
+  IProtoMechCombatState,
+  IUnitGameState,
+  IWeaponAttackData,
+} from '@/types/gameplay';
 
 import { GamePhase } from '@/types/gameplay';
 import { ProtoChassis, ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
@@ -55,6 +59,7 @@ import {
 import { applyProtoLocationDamage } from './protomech/damage';
 import { determineProtoHitLocationFromRoll } from './protomech/hitLocation';
 import { isSupportedProtoMechDamageState } from './protomech/structure';
+import { isMissileWeapon } from './specialWeaponMechanics/missileMechanics';
 
 /** `componentType` of non-Head ProtoMech system criticals. */
 const PROTO_SYSTEM_CRITICAL_COMPONENT = 'proto_system';
@@ -234,7 +239,7 @@ function emitLocationDestroyed(
   );
 }
 
-/** Criticals destroyed a location without damage (e.g. the 2nd Head hit). */
+/** A location destroyed without damage (the 2nd Head critical, infernos). */
 function emitCriticalLocationDestroyed(
   ctx: IResolutionContext,
   location: ProtoLocation,
@@ -378,6 +383,8 @@ export function emitProtoMechAttackHit(
     },
   };
 
+  if (firesInfernos(input.weaponData)) return emitInfernoHit(ctx);
+
   const locationRoll = input.diceRoller();
   const hit = determineProtoHitLocationFromRoll(
     [locationRoll.dice[0] ?? 0, locationRoll.dice[1] ?? 0],
@@ -406,29 +413,104 @@ export function emitProtoMechAttackHit(
     ),
   );
 
-  // A near miss deals no damage, but hits a glider's wings
-  // (`TWDamageManager.java:318-329`).
   if (hit.location === null) {
-    if (protoState.chassisType === ProtoChassis.GLIDER)
-      output.emit(
-        createCriticalHitResolvedEvent({
-          gameId: output.gameId,
-          sequence: output.nextSequence,
-          turn: output.turn,
-          phase: GamePhase.WeaponAttack,
-          unitId: input.targetId,
-          location: ProtoLocation.TORSO,
-          slotIndex: 0,
-          componentType: PROTO_SYSTEM_CRITICAL_COMPONENT,
-          componentName: 'Wing',
-          effect: PROTO_WING_HIT_EFFECT,
-          destroyed: false,
-        }),
-      );
+    emitNearMiss(ctx);
     return undefined;
   }
 
   return applyProtoDamageChain(ctx, hit.location, input.weaponData.damage);
+}
+
+/**
+ * A near miss deals no damage, but hits a glider's wings
+ * (`TWDamageManager.java:318-329`).
+ */
+function emitNearMiss({ input, output, protoState }: IResolutionContext): void {
+  if (protoState.chassisType !== ProtoChassis.GLIDER) return;
+  output.emit(
+    createCriticalHitResolvedEvent({
+      gameId: output.gameId,
+      sequence: output.nextSequence,
+      turn: output.turn,
+      phase: GamePhase.WeaponAttack,
+      unitId: input.targetId,
+      location: ProtoLocation.TORSO,
+      slotIndex: 0,
+      componentType: PROTO_SYSTEM_CRITICAL_COMPONENT,
+      componentName: 'Wing',
+      effect: PROTO_WING_HIT_EFFECT,
+      destroyed: false,
+    }),
+  );
+}
+
+/** Damage of the standard missile an inferno replaces, which counts them. */
+const SRM_DAMAGE = 2;
+/** Inferno missiles that burn one location away. */
+const INFERNOS_PER_LOCATION = 3;
+
+function firesInfernos({ mode, weaponName }: IWeaponAttackData): boolean {
+  return mode === 'Heat' && isMissileWeapon(weaponName);
+}
+
+/**
+ * Infernos do no damage: every third one to hit in a turn destroys a location
+ * outright, and the ProtoMech with its torso (TWGameManager.java:7697-7735).
+ * They are counted as the heat waiting on the target, which each turn clears.
+ */
+function emitInfernoHit(
+  ctx: IResolutionContext,
+): ProtoDestructionCause | undefined {
+  const { input, live, output, protoState } = ctx;
+  const missiles = Math.max(
+    1,
+    Math.floor(input.weaponData.damage / SRM_DAMAGE),
+  );
+  output.emit(
+    createAttackResolvedEvent({
+      gameId: output.gameId,
+      sequence: output.nextSequence,
+      turn: output.turn,
+      attackerId: input.attackerId,
+      targetId: input.targetId,
+      weaponId: input.weaponId,
+      roll: input.attackRollTotal,
+      toHitNumber: input.toHitNumber,
+      hit: true,
+      damage: 0,
+      targetHeat: missiles,
+      heat: input.weaponData.heat,
+      attackerArc: input.attackDirection,
+      ammoBinId: input.ammoBinId ?? null,
+    }),
+  );
+  const waiting =
+    (input.targetState.pendingExternalHeat ?? 0) % INFERNOS_PER_LOCATION;
+  for (
+    let burning = waiting + missiles;
+    burning >= INFERNOS_PER_LOCATION;
+    burning -= INFERNOS_PER_LOCATION
+  ) {
+    const { dice } = input.diceRoller();
+    const { location } = determineProtoHitLocationFromRoll(
+      [dice[0] ?? 0, dice[1] ?? 0],
+      protoState,
+    );
+    if (location === null) {
+      emitNearMiss(ctx);
+      continue;
+    }
+    if (live.destroyed.has(location)) continue;
+    const pilotHits =
+      PROTO_POSSIBLE_PILOT_DAMAGE[location] - pilotDamageTaken(live, location);
+    live.destroyed.add(location);
+    live.critsHit[location] = PROTO_CRITICAL_SLOTS[location];
+    emitCriticalLocationDestroyed(ctx, location);
+    if (pilotHits > 0 && emitPilotHit(ctx, pilotHits, location))
+      return 'pilot_death';
+    if (location === ProtoLocation.TORSO) return 'damage';
+  }
+  return undefined;
 }
 
 function applyProtoDamageChain(

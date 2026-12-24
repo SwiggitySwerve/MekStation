@@ -20,6 +20,7 @@ import {
   catalogBattle,
   catalogUnitFiles,
   pilot,
+  withInfernos,
   type ICatalogBattle,
 } from './catalogBattle';
 
@@ -232,5 +233,43 @@ describe('played to a result', () => {
         JSON.parse(JSON.stringify(session.events)) as IGameEvent[],
       ),
     ).toEqual(session.currentState);
+  });
+});
+
+describe('inferno missiles', () => {
+  /** An SRM 6 hits with 4 missiles on a 7 of the cluster table. */
+  const volley = (after: readonly number[], shots = 1) => {
+    const battle = catalogBattle(
+      withInfernos('battlemechs/2-star-league/standard/Atlas AS7-D'),
+      1,
+      MINOTAUR,
+    );
+    const { events } = battle.fire(
+      battle.attacker.weapons
+        .filter(({ name }) => /SRM.?6/i.test(name))
+        .slice(0, shots)
+        .map(({ id }) => id),
+      [6, 6, 3, 4, ...after],
+    );
+    return { battle, events };
+  };
+
+  it('burn away a location with every third to hit', () => {
+    // 7 on the hit table is the torso, which takes the ProtoMech with it.
+    const torso = volley([3, 4]);
+    expect(torso.events.map(({ payload }) => payload)).toContainEqual(
+      expect.objectContaining({ cause: 'damage', unitId: 'target' }),
+    );
+    const legs = volley([2, 3]);
+    const target = unit(legs.battle, 'target');
+    expect(target.destroyed).toBe(false);
+    expect(target.destroyedLocations).toEqual([ProtoLocation.LEGS]);
+    expect(target.structure[ProtoLocation.LEGS]).toBe(0);
+    expect(target.pilotWounds).toBe(1);
+    expect(targetMoves(legs.battle)[2]).toBe(0);
+    // Nothing else on it was touched.
+    expect(target.armor[ProtoLocation.TORSO]).toBe(
+      legs.battle.target.armor[ProtoLocation.TORSO],
+    );
   });
 });
