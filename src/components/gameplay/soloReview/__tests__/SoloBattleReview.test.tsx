@@ -366,7 +366,7 @@ describe('SoloBattleReview', () => {
     const select = screen.getByLabelText('Jump to turn');
     const tokens = select.className.split(/\s+/);
     // The shared Select keeps its right side free for the caret.
-    expect(tokens).toContain('!pr-9');
+    expect(tokens).toContain('pr-9');
     expect(tokens).not.toContain('px-2');
     expect(select.closest('.w-36')).not.toBeNull();
   });
