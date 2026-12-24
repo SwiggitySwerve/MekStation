@@ -7,9 +7,9 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
 import {
   UnitCategory,
-  IUnitValidationRuleDefinition,
-  IUnitValidationContext,
-  IUnitValidationRuleResult,
+  type IUnitValidationRuleDefinition,
+  type IUnitValidationContext,
+  type IUnitValidationRuleResult,
   UnitValidationSeverity,
 } from '@/types/validation/UnitValidationInterfaces';
 

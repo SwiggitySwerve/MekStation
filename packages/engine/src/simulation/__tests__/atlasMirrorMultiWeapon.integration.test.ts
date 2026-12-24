@@ -26,9 +26,10 @@ import { runnerConstruction } from '@/simulation/runner/SimulationRunner.nativeU
 import { GameSide } from '@/types/gameplay';
 import { GameEventType } from '@/types/gameplay';
 
-import { ISimulationConfig, ISimulationResult } from '../core/types';
+import type { ISimulationConfig, ISimulationResult } from '../core/types';
+import type { IHydratedUnitData } from '../runner/UnitHydration';
+
 import { SimulationRunner } from '../runner/SimulationRunner';
-import { type IHydratedUnitData } from '../runner/UnitHydration';
 
 jest.setTimeout(60_000);
 

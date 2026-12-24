@@ -1,3 +1,5 @@
+import type { D6Roller } from '@/utils/gameplay/hitLocation';
+
 import {
   getMaxTechPilotHeatDamageAvoidTN,
   getPilotHeatDamage,
@@ -5,11 +7,10 @@ import {
 import {
   GameEventType,
   GamePhase,
-  IGameEvent,
-  IUnitGameState,
+  type IGameEvent,
+  type IUnitGameState,
 } from '@/types/gameplay';
 import { resolvePilotConsciousnessCheck } from '@/utils/gameplay/damage';
-import { D6Roller } from '@/utils/gameplay/hitLocation';
 import { lifeSupportHeat } from '@/utils/gameplay/quirkModifiers';
 import { hasSPA } from '@/utils/gameplay/spaModifiers/canonicalize';
 

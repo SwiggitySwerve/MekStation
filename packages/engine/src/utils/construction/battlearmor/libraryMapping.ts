@@ -13,9 +13,10 @@ import { TechBase } from '@/types/enums/TechBase';
 import { BAArmorType } from '@/types/unit/BattleArmorInterfaces';
 import {
   BattleArmorChassisType,
-  ManipulatorType,
+  type ManipulatorType,
   type IBattleArmorMountedEquipment,
 } from '@/types/unit/PersonnelInterfaces';
+import { itemAt } from '@/utils/indexed';
 
 import {
   battleArmorContractArmorType,
@@ -199,12 +200,12 @@ export function stripBattleArmorMountQualifiers(
 ): string {
   const parts = equipmentId.split(':');
   if (parts.length <= 1) return equipmentId;
-  const [head, ...rest] = parts;
-  const kept: string[] = [head];
+  const rest = parts.slice(1);
+  const kept: string[] = [itemAt(parts, 0)];
   for (let i = 0; i < rest.length; i++) {
-    const token = rest[i];
+    const token = itemAt(rest, i);
     if (token === 'SIZE' && i + 1 < rest.length) {
-      kept.push(token, rest[i + 1]);
+      kept.push(token, itemAt(rest, i + 1));
       i++;
       continue;
     }

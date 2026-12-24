@@ -28,6 +28,7 @@ import {
   RETURNED_TO_DUTY,
 } from '@/lib/campaign/personnel/statusRules';
 import { formatCostFull } from '@/utils/formatting/gameValueFormatters';
+import { entryAt } from '@/utils/indexed';
 
 import type { ISoloRecoveryWork } from './soloRecoveryWork';
 
@@ -195,7 +196,7 @@ function trainOrder(
   pilot: IPilot,
   options: ICampaignOptions,
 ): ISoloRecoveryWork {
-  const catalog = SKILL_CATALOG[skill];
+  const catalog = entryAt(SKILL_CATALOG, skill);
   const name = catalog.name;
   const rating: unknown = pilot.skills?.[skill];
   const xp = storedCount(entry.xp);
@@ -301,7 +302,8 @@ export function soloPilotOrders(
     storedCount(
       awardVocationalXP(deserializeRosterEntry(entry), pilot, options)?.amount,
     ) ?? 0;
-  const practice = [practiceOrder(entry, dailyXP)];
+  const oneDay = practiceOrder(entry, dailyXP);
+  const practice = [oneDay];
   // Offer a shortcut to the next XP threshold, preserving the one-day choice
   // and requiring a separate confirmation for the actual skill purchase.
   const [next] = training
@@ -309,7 +311,7 @@ export function soloPilotOrders(
       target && target.xpCost > entry.xp ? [target] : [],
     )
     .sort((a, b) => a.xpCost - b.xpCost);
-  if (next && !practice[0].blocked) {
+  if (next && !oneDay.blocked) {
     const days = Math.ceil((next.xpCost - entry.xp) / dailyXP);
     if (days > 1 && Number.isSafeInteger(days))
       practice.push(practiceOrder(entry, dailyXP, days, next.skill));

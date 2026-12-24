@@ -7,7 +7,7 @@ import { ProtoChassis, ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
 
 import {
   PROTO_HIT_TABLE,
-  ProtoHitSlot,
+  type ProtoHitSlot,
   determineProtoHitLocationFromRoll,
 } from '../hitLocation';
 

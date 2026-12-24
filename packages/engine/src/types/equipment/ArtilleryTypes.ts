@@ -6,7 +6,7 @@
 
 import { RulesLevel } from '../enums/RulesLevel';
 import { TechBase } from '../enums/TechBase';
-import { WeaponCategory, IWeapon } from './weapons';
+import { WeaponCategory, type IWeapon } from './weapons';
 
 /**
  * Artillery weapon sub-types

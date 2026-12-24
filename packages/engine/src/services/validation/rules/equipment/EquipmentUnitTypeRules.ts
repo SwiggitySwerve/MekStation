@@ -9,11 +9,11 @@ import { isValidLocationForUnitType } from '@/types/construction/UnitLocation';
 import { EquipmentBehaviorFlag } from '@/types/enums/EquipmentFlag';
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
 import {
-  IUnitValidationContext,
-  IUnitValidationRuleResult,
-  IUnitValidationError,
+  type IUnitValidationContext,
+  type IUnitValidationRuleResult,
+  type IUnitValidationError,
   UnitValidationSeverity,
-  IUnitValidationRuleDefinition,
+  type IUnitValidationRuleDefinition,
 } from '@/types/validation/UnitValidationInterfaces';
 
 import {
@@ -26,7 +26,7 @@ import {
   RequiredEquipmentCheck,
 } from './EquipmentUnitTypeRuleConstraintChecks';
 import {
-  IValidatableEquipmentItem,
+  type IValidatableEquipmentItem,
   isUnitTypeAllowed,
   TURRET_CAPABLE_UNIT_TYPES,
 } from './EquipmentUnitTypeRuleTypes';

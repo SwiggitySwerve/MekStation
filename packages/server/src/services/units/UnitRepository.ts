@@ -26,13 +26,13 @@ import {
 import { mapRowsSkippingFailures } from '@/services/units/unitIndexMapper';
 import { isReadOnlyUnitDefinition } from '@/services/units/unitLoaderService/definitionTypes';
 import {
-  ICustomUnitRecord,
-  ICustomUnitIndexEntry,
-  ICreateUnitRequest,
-  IUpdateUnitRequest,
-  IUnitOperationResult,
+  type ICustomUnitRecord,
+  type ICustomUnitIndexEntry,
+  type ICreateUnitRequest,
+  type IUpdateUnitRequest,
+  type IUnitOperationResult,
   UnitErrorCode,
-  ICloneNameSuggestion,
+  type ICloneNameSuggestion,
 } from '@/types/persistence/UnitPersistence';
 import { generateUUID } from '@/utils/uuid';
 

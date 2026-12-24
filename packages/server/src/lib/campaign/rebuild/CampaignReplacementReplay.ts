@@ -100,14 +100,15 @@ function groupByStoredCommandId(
   events: readonly IRetainedSourceEvent[],
 ): readonly ICommandGroup[] {
   const groups: ICommandGroup[] = [];
-  const indexByCommand = new Map<string, number>();
+  const byCommand = new Map<string, ICommandGroup>();
   for (const item of events) {
-    const existing = indexByCommand.get(item.commandId);
+    const existing = byCommand.get(item.commandId);
     if (existing === undefined) {
-      indexByCommand.set(item.commandId, groups.length);
-      groups.push({ commandId: item.commandId, events: [item.event] });
+      const group = { commandId: item.commandId, events: [item.event] };
+      byCommand.set(item.commandId, group);
+      groups.push(group);
     } else {
-      groups[existing].events.push(item.event);
+      existing.events.push(item.event);
     }
   }
   return groups;

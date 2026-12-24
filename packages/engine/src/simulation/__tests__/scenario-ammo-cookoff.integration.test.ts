@@ -34,23 +34,23 @@ import {
   GamePhase,
   GameSide,
   GameStatus,
-  IAmmoExplosionPayload,
-  IAmmoSlotState,
-  IGameEvent,
-  IGameState,
-  ITransferDamagePayload,
-  IUnitDestroyedPayload,
-  IUnitGameState,
+  type IAmmoExplosionPayload,
+  type IAmmoSlotState,
+  type IGameEvent,
+  type IGameState,
+  type ITransferDamagePayload,
+  type IUnitDestroyedPayload,
+  type IUnitGameState,
   LockState,
   MovementType,
 } from '@/types/gameplay';
 
 import type { IWeapon } from '../ai/types';
+import type { IViolation } from '../invariants/types';
 
 import { BotPlayer } from '../ai/BotPlayer';
 import { SeededRandom } from '../core/SeededRandom';
 import { InvariantRunner } from '../invariants/InvariantRunner';
-import { IViolation } from '../invariants/types';
 import { runAttackPhase } from '../runner/phases/weaponAttack';
 import { DEFAULT_COMPONENT_DAMAGE } from '../runner/SimulationRunnerConstants';
 

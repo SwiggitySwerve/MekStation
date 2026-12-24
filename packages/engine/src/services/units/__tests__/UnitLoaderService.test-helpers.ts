@@ -1,16 +1,16 @@
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import {
   getEquipmentRegistry,
-  EquipmentRegistry,
+  type EquipmentRegistry,
 } from '@/services/equipment/EquipmentRegistry';
 import {
   getCanonicalUnitService,
-  IFullUnit,
+  type IFullUnit,
 } from '@/services/units/CanonicalUnitService';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import {
   UnitLoaderService,
-  IRawSerializedUnit,
+  type IRawSerializedUnit,
 } from '@/services/units/unitLoaderService';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { CockpitType } from '@/types/construction/CockpitType';

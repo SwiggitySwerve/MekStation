@@ -2,8 +2,7 @@
  * A three-player co-op mission on a real durable store. `guest` deploys two
  * units, `host` and `ally` one each, and the server plays `opponent`.
  */
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { rm } from 'node:fs/promises';
 import path from 'node:path';
 
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
@@ -25,6 +24,7 @@ import {
   resetUnitRepository,
 } from '@/services/units/UnitRepository';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
+import { makeTempFolder } from '@/test-utils/tempFolders';
 import {
   GameEventType,
   type GamePhase,
@@ -98,7 +98,7 @@ export class CrewBattle {
 
   static async open(options: ICrewOptions = {}): Promise<CrewBattle> {
     const battle = new CrewBattle();
-    battle.dir = await mkdtemp(path.join(tmpdir(), 'coop-control-'));
+    battle.dir = makeTempFolder('coop-control-');
     battle.openStores();
     await battle.launch(options);
     return battle;

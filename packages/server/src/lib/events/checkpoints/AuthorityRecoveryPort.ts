@@ -37,7 +37,7 @@ import {
 } from '@/lib/events/checkpoints/AuthorityRecovery';
 import { evaluateReplayTailContinuity } from '@/lib/events/replay/ReplayCheckpointCompatibility';
 
-import { BranchCheckpointCache } from './BranchCheckpointCache';
+import type { BranchCheckpointCache } from './BranchCheckpointCache';
 
 export type {
   IBranchCheckpointPipeline,

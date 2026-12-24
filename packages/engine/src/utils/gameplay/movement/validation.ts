@@ -4,15 +4,15 @@
 
 import { getHeatMovementPenalty } from '@/constants/heat';
 import {
-  Facing,
-  IEnvironmentalConditions,
-  IHexCoordinate,
-  IHexGrid,
-  IMovementCapability,
-  IMovementValidation,
-  IUnitPosition,
+  type Facing,
+  type IEnvironmentalConditions,
+  type IHexCoordinate,
+  type IHexGrid,
+  type IMovementCapability,
+  type IMovementValidation,
+  type IUnitPosition,
   MovementType,
-  StandUpMode,
+  type StandUpMode,
 } from '@/types/gameplay';
 
 import type { UnitMovementType } from './types';
@@ -553,16 +553,22 @@ function calculatePathMovementCost(
   let total = 0;
   const baseContext = movementContext ?? {};
 
-  for (let i = 1; i < path.length; i++) {
-    const stepCost = getHexMovementCost(
-      grid,
-      path[i],
-      movementType,
-      path[i - 1],
-      movementCostContextForStep(baseContext, i === 1),
-    );
-    if (!Number.isFinite(stepCost)) return Infinity;
-    total += stepCost;
+  let previous: IHexCoordinate | undefined;
+  let isFirstStep = true;
+  for (const hex of path) {
+    if (previous) {
+      const stepCost = getHexMovementCost(
+        grid,
+        hex,
+        movementType,
+        previous,
+        movementCostContextForStep(baseContext, isFirstStep),
+      );
+      if (!Number.isFinite(stepCost)) return Infinity;
+      total += stepCost;
+      isFirstStep = false;
+    }
+    previous = hex;
   }
 
   return total;

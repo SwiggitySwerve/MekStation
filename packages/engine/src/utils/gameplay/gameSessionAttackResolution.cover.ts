@@ -1,5 +1,7 @@
 import type { IGameSession } from '@/types/gameplay';
 
+import { entryAt, itemAt } from '@/utils/indexed';
+
 import type { IResolveWeaponHitInput } from './gameSessionAttackResolution.hit';
 
 import {
@@ -41,7 +43,7 @@ export function appendAbsorbedCoverDamage(
       input.targetState.id,
       units,
     ),
-    attackerPosition: units[input.attackerId].position,
+    attackerPosition: entryAt(units, input.attackerId).position,
     targetPosition: input.targetState.position,
     coverOptions: targetCoverOptionsForUnitState(input.targetState),
     isIndirect,
@@ -57,7 +59,7 @@ export function appendAbsorbedCoverDamage(
       d6Roller:
         input.criticalD6Roller ??
         input.diceRoller.d6 ??
-        (() => input.diceRoller().dice[0]),
+        (() => itemAt(input.diceRoller().dice, 0)),
     });
     return events.reduce(appendEvent, session);
   }

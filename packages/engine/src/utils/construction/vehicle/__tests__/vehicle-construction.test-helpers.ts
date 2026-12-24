@@ -37,7 +37,7 @@ import {
 import { computeTurretWeight } from '@/utils/construction/vehicle/turret';
 import {
   validateVehicleConstruction,
-  VehicleValidationInput,
+  type VehicleValidationInput,
 } from '@/utils/construction/vehicle/vehicleValidation';
 
 // =============================================================================

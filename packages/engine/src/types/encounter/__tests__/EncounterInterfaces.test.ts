@@ -5,9 +5,9 @@
  */
 
 import {
-  IEncounter,
-  IVictoryCondition,
-  IForceReference,
+  type IEncounter,
+  type IVictoryCondition,
+  type IForceReference,
   EncounterStatus,
   VictoryConditionType,
   PilotSkillTemplate,

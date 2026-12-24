@@ -29,6 +29,7 @@ import {
   EVENT_JOURNAL_MAX_PAGE_SIZE,
   ROOT_EVENT_BRANCH_ID,
 } from '@/lib/events/journal/EventJournalContract';
+import { itemAt } from '@/utils/indexed';
 
 export type CampaignFoldFact =
   | {
@@ -162,7 +163,7 @@ async function foldFactsFromCampaignJournal(
       }
     }
     if (page.length < EVENT_JOURNAL_MAX_PAGE_SIZE) return facts;
-    afterRevision = page[page.length - 1].streamRevision;
+    afterRevision = itemAt(page, page.length - 1).streamRevision;
   }
 }
 

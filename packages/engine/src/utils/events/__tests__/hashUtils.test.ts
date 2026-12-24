@@ -2,7 +2,11 @@
  * Tests for Hash Utilities
  */
 
-import { EventCategory, IBaseEvent, IEventChunk } from '@/types/events';
+import {
+  EventCategory,
+  type IBaseEvent,
+  type IEventChunk,
+} from '@/types/events';
 
 import { createEvent, resetSequence } from '../eventFactory';
 // Jest globals are available

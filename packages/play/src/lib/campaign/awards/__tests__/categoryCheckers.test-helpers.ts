@@ -1,14 +1,19 @@
+import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
+
 import {
-  IAward,
+  type IAward,
   AwardCategory,
   AwardRarity,
   CriteriaType,
 } from '@/types/award/AwardInterfaces';
 import { AutoAwardCategory } from '@/types/campaign/awards/autoAwardTypes';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
-import { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import { CampaignPersonnelRole } from '@/types/campaign/enums';
-import { IPilot, PilotStatus, PilotType } from '@/types/pilot/PilotInterfaces';
+import {
+  type IPilot,
+  PilotStatus,
+  PilotType,
+} from '@/types/pilot/PilotInterfaces';
 
 import {
   checkKillAwards,
@@ -18,7 +23,7 @@ import {
   checkRankAwards,
   checkInjuryAwards,
   checkAwardsForCategory,
-  ICheckerContext,
+  type ICheckerContext,
 } from '../categoryCheckers';
 
 // ---------------------------------------------------------------------------

@@ -3,13 +3,12 @@
  */
 
 import type { IEnvironmentalConditions } from '@/types/gameplay';
+import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import type {
   IMapPreset,
   ScenarioObjectiveType,
   VictoryCondition,
 } from '@/types/scenario/ScenarioInterfaces';
-
-import { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 /**
  * Configuration for a simulation run

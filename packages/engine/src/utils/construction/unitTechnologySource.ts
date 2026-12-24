@@ -24,6 +24,7 @@ import {
   trimBlkWhitespace,
 } from '@/services/conversion/BlkParserService.helpers';
 import { findMtfLine } from '@/services/conversion/MTFParser.types';
+import { itemAt } from '@/utils/indexed';
 
 import {
   type IUnitTechnologyIdentity,
@@ -147,10 +148,11 @@ function readBlkTechnologyFromText(text: string): IUnitTechnologyIdentity {
   if (!parsedYear || parsedYear.lines.length === 0) {
     throw new UnitTechnologyDecodeError('Empty BLK <year> block');
   }
-  const yearValue = parsedYear.lines[0].value;
+  const yearLine = itemAt(parsedYear.lines, 0);
+  const yearValue = yearLine.value;
   if (yearValue === undefined) {
     throw new UnitTechnologyDecodeError(
-      `Invalid BLK <year> value: ${JSON.stringify(parsedYear.lines[0].text)}`,
+      `Invalid BLK <year> value: ${JSON.stringify(yearLine.text)}`,
     );
   }
 
@@ -166,7 +168,7 @@ function readBlkTechnologyFromText(text: string): IUnitTechnologyIdentity {
     throw new UnitTechnologyDecodeError('Empty BLK <type> block');
   }
 
-  return decodeBlkUnitTechnology(typeLines[0], yearValue);
+  return decodeBlkUnitTechnology(itemAt(typeLines, 0), yearValue);
 }
 
 /**
@@ -202,7 +204,7 @@ export function readBlkUnitTechnology(
     if (typeLines.length === 0) {
       throw new UnitTechnologyDecodeError('Empty BLK <type> tag');
     }
-    return decodeBlkUnitTechnology(typeLines[0], yearRead.value);
+    return decodeBlkUnitTechnology(itemAt(typeLines, 0), yearRead.value);
   }
 
   return decodeBlkUnitTechnology(source.type, source.year);

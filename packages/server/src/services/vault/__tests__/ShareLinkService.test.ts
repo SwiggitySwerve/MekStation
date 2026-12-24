@@ -8,7 +8,7 @@ import type { IShareLink } from '@/types/vault';
 
 import {
   ShareLinkService,
-  ICreateShareLinkOptions,
+  type ICreateShareLinkOptions,
 } from '@/services/vault/ShareLinkService';
 
 import { MockShareLinkRepository } from './shareLinkService.test-helpers';

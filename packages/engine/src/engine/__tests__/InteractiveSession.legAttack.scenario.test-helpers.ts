@@ -17,12 +17,13 @@
  *   - the spec modifier table (HARDENED -2; HUMAN_TRO_MEK SPA +1)
  */
 
+import type { IBALegAttackSquadDef } from '@/utils/gameplay/battlearmor/baCombat';
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
 import { EngineType } from '@/types/construction/EngineType';
 import {
   VehicleLocation,
-  VTOLLocation,
+  type VTOLLocation,
 } from '@/types/construction/UnitLocation';
 import {
   Facing,
@@ -35,7 +36,6 @@ import {
 } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { type IBALegAttackSquadDef } from '@/utils/gameplay/battlearmor/baCombat';
 import {
   applyVehicleLegAttackCrit,
   resolveMekLegAttack,

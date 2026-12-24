@@ -212,11 +212,12 @@ export function toJournalBatch(input: {
    */
   readonly expectedRevision?: number;
 }): IAppendEventBatch<ICampaignJournalEnvelope> {
-  if (input.events.length === 0) {
+  const [first] = input.events;
+  if (!first) {
     throw new Error('A campaign command batch must contain at least one event');
   }
   input.events.forEach((event, index) => {
-    if (event.sequence !== input.events[0].sequence + index) {
+    if (event.sequence !== first.sequence + index) {
       throw new Error('Campaign command batch sequences must be contiguous');
     }
   });
@@ -224,7 +225,7 @@ export function toJournalBatch(input: {
     streamType: CAMPAIGN_STREAM_TYPE,
     streamId: input.campaignId,
     expectedBranchId: input.branchId ?? ROOT_EVENT_BRANCH_ID,
-    expectedRevision: input.expectedRevision ?? input.events[0].sequence,
+    expectedRevision: input.expectedRevision ?? first.sequence,
     commandId: input.commandId,
     events: input.events.map((event, index) =>
       toAppendEvent(
@@ -243,7 +244,7 @@ export function toJournalBatch(input: {
     ),
     principal:
       input.principal ??
-      campaignPrincipal(input.campaignId, input.events[0].authorPlayerId),
+      campaignPrincipal(input.campaignId, first.authorPlayerId),
   };
 }
 
@@ -565,10 +566,11 @@ export class JournalCampaignEventStore implements ICampaignEventStore {
       throughCommitPosition: highWater.commitPosition,
       limit: EVENT_JOURNAL_MAX_PAGE_SIZE,
     });
-    if (rows.length === 0 || rows[0].streamId !== campaignId) return null;
+    const [first] = rows;
+    if (!first || first.streamId !== campaignId) return null;
     return {
       commandId,
-      intentFingerprint: rows[0].payload.intentFingerprint ?? null,
+      intentFingerprint: first.payload.intentFingerprint ?? null,
       events: rows.map(envelopeOf),
     };
   };

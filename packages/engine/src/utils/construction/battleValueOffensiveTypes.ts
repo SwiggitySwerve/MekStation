@@ -1,4 +1,4 @@
-import { EngineType } from '../../types/construction/EngineType';
+import type { EngineType } from '../../types/construction/EngineType';
 
 export interface OffensiveBVConfig {
   weapons: Array<{

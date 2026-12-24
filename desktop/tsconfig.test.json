@@ -1,6 +1,7 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
+    "noUncheckedIndexedAccess": false,
     "typeRoots": ["./node_modules/@types", "../node_modules/@types", "./types"],
     "types": ["node", "jest"]
   },

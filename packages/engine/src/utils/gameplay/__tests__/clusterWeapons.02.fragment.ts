@@ -6,8 +6,8 @@
 
 import {
   FiringArc,
-  IWeaponAttack,
-  CombatLocation,
+  type IWeaponAttack,
+  type CombatLocation,
   WeaponCategory,
 } from '@/types/gameplay';
 

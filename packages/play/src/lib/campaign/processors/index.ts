@@ -5,7 +5,6 @@ export { contractMoraleProcessor } from './contractMoraleProcessor';
 export {
   createPostBattleProcessor,
   applyPostBattle,
-  registerPostBattleProcessor,
 } from './postBattleProcessor';
 export type {
   IPostBattleApplied,

@@ -3,8 +3,8 @@
  * Types for querying and filtering events.
  */
 
-import { EventCategory, IEventContext } from './BaseEventInterfaces';
-import { ISequenceRange, ITimeRange } from './ChunkInterfaces';
+import type { EventCategory, IEventContext } from './BaseEventInterfaces';
+import type { ISequenceRange, ITimeRange } from './ChunkInterfaces';
 
 // =============================================================================
 // Query Filters

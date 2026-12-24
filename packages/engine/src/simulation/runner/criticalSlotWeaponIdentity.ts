@@ -314,7 +314,12 @@ export function bindCriticalSlotWeaponsForLocation(
   const result = new Map<number, ICriticalSlotWeaponBinding>();
   const groups = new Map<
     string,
-    { readonly candidates: readonly IWeapon[]; readonly slotIndices: number[] }
+    {
+      readonly candidates: readonly IWeapon[];
+      readonly first: IWeapon;
+      readonly firstSlotIndex: number;
+      readonly slotIndices: number[];
+    }
   >();
 
   for (let slotIndex = 0; slotIndex < sourceSlots.length; slotIndex++) {
@@ -326,21 +331,29 @@ export function bindCriticalSlotWeaponsForLocation(
       sourceLocation,
       aiWeapons,
     );
-    if (candidates.length === 0) continue;
+    const [first] = candidates;
+    if (!first) continue;
 
     const key = candidateGroupKey(candidates);
     const existing = groups.get(key);
     if (existing) existing.slotIndices.push(slotIndex);
-    else groups.set(key, { candidates, slotIndices: [slotIndex] });
+    else
+      groups.set(key, {
+        candidates,
+        first,
+        firstSlotIndex: slotIndex,
+        slotIndices: [slotIndex],
+      });
   }
 
-  for (const { candidates, slotIndices } of groups.values()) {
+  for (const group of groups.values()) {
+    const { candidates, first, firstSlotIndex, slotIndices } = group;
     const candidateIds = candidates.map((weapon) => weapon.id);
     if (candidates.length === 1) {
       for (const slotIndex of slotIndices) {
         result.set(slotIndex, {
           slotIndex,
-          weapon: candidates[0],
+          weapon: first,
           ambiguous: false,
           candidateIds,
         });
@@ -349,15 +362,14 @@ export function bindCriticalSlotWeaponsForLocation(
     }
 
     const slotsPerInstall = resolveGroupSlotsPerInstall(
-      candidates[0],
-      sourceSlots[slotIndices[0]] ?? undefined,
+      first,
+      sourceSlots[firstSlotIndex] ?? undefined,
       slotIndices.length,
       candidates.length,
       options,
     );
 
-    for (let occ = 0; occ < slotIndices.length; occ++) {
-      const slotIndex = slotIndices[occ];
+    for (const [occ, slotIndex] of slotIndices.entries()) {
       const installIndex =
         slotsPerInstall !== undefined && slotsPerInstall > 0
           ? Math.floor(occ / slotsPerInstall)
@@ -405,11 +417,12 @@ export function resolveSingularCriticalSlotWeaponBinding(
     sourceLocation,
     aiWeapons,
   );
-  if (candidates.length === 0) return undefined;
+  const [first] = candidates;
+  if (!first) return undefined;
 
   const candidateIds = candidates.map((weapon) => weapon.id);
   if (candidates.length === 1) {
-    return { weapon: candidates[0], ambiguous: false, candidateIds };
+    return { weapon: first, ambiguous: false, candidateIds };
   }
 
   const occ = options?.occurrenceIndex;
@@ -417,11 +430,7 @@ export function resolveSingularCriticalSlotWeaponBinding(
     return { weapon: undefined, ambiguous: true, candidateIds };
   }
 
-  const slotsPerInstall = singularSlotsPerInstall(
-    candidates[0],
-    slotText,
-    options,
-  );
+  const slotsPerInstall = singularSlotsPerInstall(first, slotText, options);
   if (
     slotsPerInstall === undefined ||
     !Number.isInteger(slotsPerInstall) ||

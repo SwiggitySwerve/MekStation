@@ -5,7 +5,7 @@
  * Provides CRUD operations, version management, and canonical unit protection.
  */
 
-import {
+import type {
   ICustomUnitIndexEntry,
   IVersionMetadata,
   ISerializedUnitEnvelope,
@@ -13,7 +13,8 @@ import {
   IUnitOperationResult,
 } from '@/types/persistence/UnitPersistence';
 
-import { IFullUnit } from './CanonicalUnitService';
+import type { IFullUnit } from './CanonicalUnitService';
+
 import { getCanonicalUnitService } from './CanonicalUnitService';
 import {
   parseCustomUnitDetailsResponse,

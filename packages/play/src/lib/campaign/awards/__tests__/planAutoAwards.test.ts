@@ -25,7 +25,7 @@ import { Money } from '@/types/campaign/Money';
 import { PilotStatus, PilotType } from '@/types/pilot/PilotInterfaces';
 
 import {
-  IAutoAwardInput,
+  type IAutoAwardInput,
   planAutoAwards,
   stackAwardGrants,
 } from '../planAutoAwards';

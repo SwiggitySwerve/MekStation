@@ -1,9 +1,11 @@
+import { itemAt } from '@/utils/indexed';
+
 import type { IRandomAssignmentTable, IRATEntry } from './ratTypes';
 
 import { ERA_DEFINITIONS } from '../../../types/temporal/Era';
 import { CW_CLAN_INVASION_RAT, FS_CLAN_INVASION_RAT } from './clanInvasionRats';
 import { PIRATES_GENERIC_RAT } from './piratesRat';
-import { Era, Faction, FACTION_NAMES, UnitTypeCategory } from './ratTypes';
+import { Era, Faction, FACTION_NAMES, type UnitTypeCategory } from './ratTypes';
 import {
   DC_SUCCESSION_WARS_RAT,
   LC_SUCCESSION_WARS_RAT,
@@ -41,8 +43,8 @@ export function getRAT(faction: string, era: Era): IRandomAssignmentTable {
 
 function getAvailableFactions(): readonly string[] {
   const factions = new Set<string>();
-  for (const key of Array.from(RAT_REGISTRY.keys())) {
-    factions.add(key.split(':')[0]);
+  for (const rat of Array.from(RAT_REGISTRY.values())) {
+    factions.add(rat.faction);
   }
   return Array.from(factions);
 }
@@ -117,7 +119,7 @@ export function resolveEnemyChoice(choice: {
   const offered = enemyFactionsForEra(era).map(({ value }) => value);
   const faction =
     [named, Faction.PIRATES].find((value) => offered.includes(value)) ??
-    offered[0];
+    itemAt(offered, 0);
   return { faction, era };
 }
 
@@ -132,7 +134,7 @@ export function selectUnitFromRAT(
     : rat.entries;
 
   if (entries.length === 0) {
-    return rat.entries[0];
+    return itemAt(rat.entries, 0);
   }
 
   const totalWeight = entries.reduce((sum, e) => sum + e.weight, 0);
@@ -146,7 +148,7 @@ export function selectUnitFromRAT(
     }
   }
 
-  return entries[entries.length - 1];
+  return itemAt(entries, entries.length - 1);
 }
 
 export function selectUnitsFromRAT(

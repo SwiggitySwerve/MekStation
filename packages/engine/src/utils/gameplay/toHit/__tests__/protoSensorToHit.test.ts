@@ -15,6 +15,8 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { ProtoLocation } from '@/types/unit/ProtoMechInterfaces';
 import { buildDefaultComponentDamageState } from '@/utils/gameplay/gameSessionAttackResolutionHelpers';
 
+import type { IWeaponRangeProfile } from '../../range';
+
 import {
   addC3Network,
   createC3MasterSlaveNetwork,
@@ -23,7 +25,6 @@ import {
   getC3TargetingBenefit,
   updateC3UnitECMStatus,
 } from '../../c3Network';
-import { IWeaponRangeProfile } from '../../range';
 import { calculateToHitWithC3, selectC3RangeBracket } from '../c3';
 import { calculateToHit } from '../calculate';
 import { buildWeaponAttackAttackerToHitState } from '../stateHydration';

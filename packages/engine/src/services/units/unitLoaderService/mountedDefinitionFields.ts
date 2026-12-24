@@ -1,5 +1,6 @@
-import { EquipmentCategory, IEquipmentItem } from '@/types/equipment';
-import { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
+import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
+
+import { EquipmentCategory, type IEquipmentItem } from '@/types/equipment';
 import { getWeaponById } from '@/utils/equipment/weapons/utilities';
 
 /** The mounted fields an equipment definition gives a list entry. */

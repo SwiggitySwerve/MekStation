@@ -8,9 +8,9 @@ import type { IResolveDamageResult } from '@/utils/gameplay/damage';
 import {
   GameEventType,
   GamePhase,
-  IGameEvent,
-  IGameState,
-  IAmmoSlotState,
+  type IGameEvent,
+  type IGameState,
+  type IAmmoSlotState,
 } from '@/types/gameplay';
 import {
   caseProtectionForLocation,
@@ -19,6 +19,7 @@ import {
 import { explosionPhaseDamageField } from '@/utils/gameplay/damage';
 import { dumpingBinsHit } from '@/utils/gameplay/gameState/ammoDump';
 import { isRiscPulseModuleName } from '@/utils/gameplay/riscPulseModule';
+import { entryAt } from '@/utils/indexed';
 
 import type { IWeapon } from '../../ai/types';
 
@@ -87,7 +88,7 @@ export function applyCritAmmoExplosions(
   let { currentState, critUnitDestroyed, critDestructionCause } = options;
 
   for (const evt of damageResult.criticalEvents ?? []) {
-    const target = currentState.units[targetId];
+    const target = entryAt(currentState.units, targetId);
     if (target.destroyed) break;
     // Null for an empty bin, or equipment without represented explosion damage.
     const explosion = resolveCriticalExplosion(
@@ -104,7 +105,7 @@ export function applyCritAmmoExplosions(
       'CritInduced',
     );
 
-    const finalTarget = currentState.units[targetId];
+    const finalTarget = entryAt(currentState.units, targetId);
     if (finalTarget.destroyed) {
       const explosionCause =
         finalTarget.destructionCause ?? ('ammo_explosion' as const);
@@ -129,9 +130,9 @@ export function applyDumpingAmmoExplosions(
   locations: readonly string[],
 ): IGameState {
   const { targetId, weaponsByUnit } = context;
-  return dumpingBinsHit(state.units[targetId], locations).reduce(
+  return dumpingBinsHit(entryAt(state.units, targetId), locations).reduce(
     (current, bin) => {
-      const unit = current.units[targetId];
+      const unit = entryAt(current.units, targetId);
       if (unit.destroyed) return current;
       const emptied = {
         ...unit,
@@ -173,7 +174,7 @@ export function applyExplosion(
   const { d6Roller, events, gameId, manifestsByUnit, targetId, unitId } =
     context;
   const phase = context.phase ?? GamePhase.WeaponAttack;
-  const unit = state.units[targetId];
+  const unit = entryAt(state.units, targetId);
   const caseProtection = caseProtectionForLocation(unit, explosion.location);
   const emit = (type: GameEventType, payload: IGameEvent['payload']): void => {
     events.push(
@@ -243,7 +244,7 @@ export function applyExplosion(
     { ...cascade.result, destructionCause: 'ammo_explosion' },
     cascade.componentDamage,
   );
-  const damaged = currentState.units[targetId];
+  const damaged = entryAt(currentState.units, targetId);
   currentState = {
     ...currentState,
     units: {
@@ -323,7 +324,7 @@ export function applyExplosion(
     attackerId: unitId,
     targetId,
     damageResult: cascade,
-    target: currentState.units[targetId],
+    target: entryAt(currentState.units, targetId),
     phase,
   });
 

@@ -17,6 +17,8 @@
  * Requirement: Aerospace Construction Validation Rules
  */
 
+import type { ArmorTypeEnum } from '@/types/construction/ArmorType';
+
 // AerospaceValidationError lives in `./validationRules.types` to break the
 // 3-way cycle with bombBays.ts and wingHeavyWeapons.ts. Re-exported below.
 import {
@@ -24,7 +26,6 @@ import {
   CONVENTIONAL_FIGHTER_TONNAGE,
   SMALL_CRAFT_TONNAGE,
 } from '@/services/construction/constructionConstants';
-import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import {
   formatTonnage,
   roundTonnage,
@@ -40,8 +41,8 @@ import type {
 import type { AerospaceValidationError } from './validationRules.types';
 
 import {
-  AerospaceArc,
-  AerospaceEngineType,
+  type AerospaceArc,
+  type AerospaceEngineType,
   AerospaceSubType,
 } from '../../../types/unit/AerospaceInterfaces';
 import { smallCraftArmor, type ISmallCraftArmorFacts } from './armor';

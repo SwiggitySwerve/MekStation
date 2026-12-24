@@ -202,10 +202,10 @@ const recordedGameUnitSchema = gameUnitSchema
               ([key, value]) => maximum[key] !== value,
             ))) ||
         Object.keys(maximum).length !== Object.keys(current).length ||
-        Object.entries(current).some(
-          ([key, value]) =>
-            !Object.hasOwn(maximum, key) || value > maximum[key],
-        )
+        Object.entries(current).some(([key, value]) => {
+          const limit = Object.hasOwn(maximum, key) ? maximum[key] : undefined;
+          return limit === undefined || value > limit;
+        })
       )
         ctx.addIssue({
           code: 'custom',

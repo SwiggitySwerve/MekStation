@@ -114,8 +114,9 @@ export function highestAssignedSequence(
   let highest = 0;
   for (;;) {
     const page = store.readMappings(deliveryEpochId, highest, 500);
-    if (page.length === 0) return highest;
-    highest = page[page.length - 1].deliverySequence;
+    const last = page[page.length - 1];
+    if (!last) return highest;
+    highest = last.deliverySequence;
   }
 }
 

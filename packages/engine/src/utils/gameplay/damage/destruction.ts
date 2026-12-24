@@ -1,6 +1,7 @@
+import type { IDestructionCheckResult, IUnitDamageState } from './types';
+
 import { PILOT_DEATH_WOUND_THRESHOLD } from './constants';
 import { isLocationDestroyed } from './helpers';
-import { IDestructionCheckResult, IUnitDamageState } from './types';
 
 function getFatalLocationCause(
   state: IUnitDamageState,

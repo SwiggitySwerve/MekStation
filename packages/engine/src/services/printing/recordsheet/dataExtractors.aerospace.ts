@@ -5,24 +5,24 @@
  * fighter unit configuration.
  */
 
-import type { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
-
-import { mapHeatSinkType } from '@/services/conversion/ValueMappings';
-import { getAerospaceArcs } from '@/types/construction/aerospaceArcLabels';
-import {
+import type {
   IAerospaceRecordSheetData,
   IAerospaceArcArmor,
   IRecordSheetHeatSinks,
   IRecordSheetPilot,
   IRecordSheetSPAEntry,
 } from '@/types/printing';
+import type { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
+
+import { mapHeatSinkType } from '@/services/conversion/ValueMappings';
+import { getAerospaceArcs } from '@/types/construction/aerospaceArcLabels';
 import { calculateHeatDissipation } from '@/utils/construction/heatSinkCalculations';
 
 import type { IBaseRecordSheetUnitConfig } from './types';
 
 import { extractHeader } from './dataExtractors';
 import {
-  ISimpleEquipmentInput,
+  type ISimpleEquipmentInput,
   mapSimpleRecordSheetEquipment,
 } from './simpleEquipmentMapper';
 

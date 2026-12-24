@@ -2,6 +2,7 @@ import type { CombatLocation } from '@/types/gameplay';
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
 import { getMaxTechHeatCriticalDamageAvoidTN } from '@/constants/heat';
+import { itemAt } from '@/utils/indexed';
 
 import type {
   CriticalHitEvent,
@@ -29,7 +30,7 @@ export function getMaxTechHeatCriticalLocation(
     ((Math.trunc(locationIndex) % MAXTECH_HEAT_CRITICAL_LOCATIONS.length) +
       MAXTECH_HEAT_CRITICAL_LOCATIONS.length) %
     MAXTECH_HEAT_CRITICAL_LOCATIONS.length;
-  return MAXTECH_HEAT_CRITICAL_LOCATIONS[normalizedIndex];
+  return itemAt(MAXTECH_HEAT_CRITICAL_LOCATIONS, normalizedIndex);
 }
 
 export interface IMaxTechHeatCriticalDamageResult {

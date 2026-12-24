@@ -459,7 +459,7 @@ export function stripQuantityPrefix(itemType: string): {
   let cleanType = prefix.toUpperCase() + rest;
 
   // Try to capitalize first letter of rest if it's lowercase
-  if (rest && rest[0] === rest[0].toLowerCase()) {
+  if (rest && rest.charAt(0) === rest.charAt(0).toLowerCase()) {
     cleanType =
       prefix.toUpperCase() + rest.charAt(0).toUpperCase() + rest.slice(1);
   }

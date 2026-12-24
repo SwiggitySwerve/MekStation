@@ -16,7 +16,8 @@
  * @see src/services/units/handlers/__tests__/PR-C2 plan
  */
 
-import { IBlkDocument } from '@/types/formats/BlkFormat';
+import type { IBlkDocument } from '@/types/formats/BlkFormat';
+
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { calculateVehicleBVFromUnit } from '@/utils/construction/vehicle/vehicleBVAdapter';
 

@@ -121,7 +121,8 @@ function readMetadata(
   log: IBrowserMatchLog,
 ): IMatchMetadataRecord {
   const owners = log.items.filter((item) => item.kind === Kind.Match);
-  if (owners.length === 0)
+  const [owner] = owners;
+  if (!owner)
     throw new Refused('missing-metadata', 'no match record owns these events');
   if (owners.length > 1)
     throw new Refused(
@@ -143,7 +144,7 @@ function readMetadata(
         ),
       ].join(', '),
     );
-  const value = readItemValue(snapshot, owners[0]);
+  const value = readItemValue(snapshot, owner);
   if (!value || typeof value !== 'object')
     throw new Refused('missing-metadata', 'match record is unreadable');
   return value as IMatchMetadataRecord;

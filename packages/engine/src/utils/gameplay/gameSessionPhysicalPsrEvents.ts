@@ -1,7 +1,7 @@
 import {
   GamePhase,
-  IGameSession,
-  IPhysicalDisplacement,
+  type IGameSession,
+  type IPhysicalDisplacement,
   PSRTrigger,
   type IPhysicalAttackDeclaredPayload,
 } from '@/types/gameplay';

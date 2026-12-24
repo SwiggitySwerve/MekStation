@@ -21,6 +21,7 @@ import { canMakeBAAntiMekAttacks } from '@/utils/construction/battlearmor/battle
 import { sameBattleArmorEquipment } from '@/utils/construction/battlearmor/handlerFallbackMass';
 import { getBattleArmorUnitWeightClass } from '@/utils/construction/battlearmor/weightClass';
 import { hasNativeBlkHeader } from '@/utils/construction/blkSourceMass';
+import { itemAt } from '@/utils/indexed';
 
 import { withNativeBlkUnitTechnology } from './blkUnitTechnology';
 import {
@@ -308,7 +309,8 @@ export function reconcileNativeBattleArmorUnit<
       if (
         sameBattleArmorEquipment(input.equipment, originUnit.equipment) &&
         input.equipment.every(
-          (mount, i) => mount.sourceRow === originUnit.equipment[i].sourceRow,
+          (mount, i) =>
+            mount.sourceRow === itemAt(originUnit.equipment, i).sourceRow,
         )
       ) {
         mergedRec[key] = nextUnit.equipment;

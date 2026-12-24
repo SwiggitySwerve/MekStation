@@ -1,7 +1,7 @@
+import type { ProtoMechLocation } from '@/types/construction/UnitLocation';
 import type { ProtoMechState } from '@/unit-editor/protoMechState';
 
 import { ProtoMechUnitHandler } from '@/services/units/handlers/ProtoMechUnitHandler';
-import { ProtoMechLocation } from '@/types/construction/UnitLocation';
 import {
   computeProtoMechBVFromState,
   createDefaultProtoMechState,

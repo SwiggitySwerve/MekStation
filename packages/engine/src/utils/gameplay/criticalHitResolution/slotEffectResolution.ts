@@ -1,4 +1,12 @@
-import { CriticalEffectType, ICriticalEffect } from '@/types/gameplay';
+import { CriticalEffectType, type ICriticalEffect } from '@/types/gameplay';
+
+import type {
+  CriticalHitEvent,
+  CriticalSlotComponentType,
+  IComponentDamageState,
+  ICriticalEffectOptions,
+  ICriticalSlotEntry,
+} from './types';
 
 import { RISC_PULSE_EXPLOSION_DAMAGE } from '../riscPulseModule';
 import { applyActuatorHit } from './actuatorEffects';
@@ -24,13 +32,6 @@ import {
   representedEquipmentExplosionDamage,
   representedHotLoadedWeaponExplosionDamage,
 } from './slotEffectPredicates';
-import {
-  CriticalHitEvent,
-  CriticalSlotComponentType,
-  IComponentDamageState,
-  ICriticalEffectOptions,
-  ICriticalSlotEntry,
-} from './types';
 
 const SCM_CRITICAL_DISABLE_THRESHOLD = 6;
 

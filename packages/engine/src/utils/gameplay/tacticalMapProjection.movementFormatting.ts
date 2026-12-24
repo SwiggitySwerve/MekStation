@@ -58,7 +58,7 @@ export function movementHasBlockedOption(
 
 export function formatMovementType(movementType: string): string {
   if (movementType.length === 0) return movementType;
-  return `${movementType[0].toUpperCase()}${movementType.slice(1)}`;
+  return `${movementType.charAt(0).toUpperCase()}${movementType.slice(1)}`;
 }
 
 export function formatSignedCost(value: number): string {

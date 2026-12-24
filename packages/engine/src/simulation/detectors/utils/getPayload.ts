@@ -29,8 +29,7 @@ import type {
   IPilotHitPayload,
   IUnitDestroyedPayload,
 } from '@/types/gameplay/GameSessionInterfaces';
-
-import { GameEventType } from '@/types/gameplay/GameSessionInterfaces';
+import type { GameEventType } from '@/types/gameplay/GameSessionInterfaces';
 
 /**
  * Compile-time map from event-type discriminant to its canonical payload

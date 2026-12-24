@@ -1,4 +1,4 @@
-import { IBlkDocument } from '@/types/formats/BlkFormat';
+import type { IBlkDocument } from '@/types/formats/BlkFormat';
 
 import type { IJumpShip } from './JumpShipUnitHandler.types';
 
@@ -45,7 +45,7 @@ export function parseNumericRaw(
 ): number {
   const value = rawTags[key];
   if (Array.isArray(value)) {
-    return parseFloat(value[0]) || 0;
+    return parseFloat(String(value[0])) || 0;
   }
   return parseFloat(String(value)) || 0;
 }

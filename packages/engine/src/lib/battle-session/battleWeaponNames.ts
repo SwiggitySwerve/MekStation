@@ -3,6 +3,7 @@ import {
   type IGameEvent,
   type IAttackDeclaredPayload,
 } from '@/types/gameplay';
+import { entryAt } from '@/utils/indexed';
 
 // A mount id is local to its unit. Encode the pair without reserving a
 // delimiter that might occur in a custom unit or weapon id.
@@ -20,7 +21,7 @@ export function shotWeaponName(
     if (scoped) return scoped;
   }
   // Legacy callers may provide an explicit catalog keyed by weapon alone.
-  return Object.hasOwn(names, weaponId) ? names[weaponId] : weaponId;
+  return Object.hasOwn(names, weaponId) ? entryAt(names, weaponId) : weaponId;
 }
 
 /** Weapon names the player can already see in revealed declarations. */

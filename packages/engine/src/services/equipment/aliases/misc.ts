@@ -7,8 +7,9 @@
  * @module services/equipment/aliases/misc
  */
 
+import type { IMiscEquipment } from '@/types/equipment/MiscEquipmentTypes';
+
 import { TechBase } from '@/types/enums/TechBase';
-import { IMiscEquipment } from '@/types/equipment/MiscEquipmentTypes';
 
 /**
  * Add aliases for miscellaneous equipment

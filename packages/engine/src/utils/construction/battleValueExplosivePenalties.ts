@@ -1,5 +1,5 @@
 import {
-  EngineType,
+  type EngineType,
   getEngineSideTorsoSlots,
 } from '../../types/construction/EngineType';
 

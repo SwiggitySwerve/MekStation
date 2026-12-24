@@ -1,12 +1,12 @@
 import {
-  Facing,
+  type Facing,
   GameEventType,
   GamePhase,
-  IConvertModeStep,
-  IGameEvent,
-  IGoProneStep,
-  IHexCoordinate,
-  IMovementDeclaredPayload,
+  type IConvertModeStep,
+  type IGameEvent,
+  type IGoProneStep,
+  type IHexCoordinate,
+  type IMovementDeclaredPayload,
   MovementType,
   type StandUpMode,
 } from '@/types/gameplay';

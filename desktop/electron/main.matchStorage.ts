@@ -49,13 +49,14 @@ export async function prepareMatchStorage(
   for (const dir of await savedMatchDirs(userDataPath, installedDataDir)) {
     if (await fileStamp(path.join(dir, MATCH_DB_FILE))) saved.push(dir);
   }
-  if (saved.length === 0) return { databasePath: current, olderMatches: [] };
+  const [newest] = saved;
+  if (!newest) return { databasePath: current, olderMatches: [] };
 
   let used: string | null = null;
   let databasePath = current;
   if (!(await fileStamp(current))) {
-    used = saved[0];
-    const source = path.join(used, MATCH_DB_FILE);
+    used = newest;
+    const source = path.join(newest, MATCH_DB_FILE);
     try {
       await copyDatabase(source, current);
       console.log(`Copied saved matches from ${source} to ${current}`);

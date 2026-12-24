@@ -9,8 +9,9 @@
  * MegaMek 48fcb2f64 BLKBattleArmorFile.java:90, TestInfantry.java:550
  */
 
+import type { IBlkDocument } from '@/types/formats/BlkFormat';
+
 import { BlkParserService } from '@/services/conversion/BlkParserService';
-import { IBlkDocument } from '@/types/formats/BlkFormat';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { BattleArmorUnitHandler } from '../BattleArmorUnitHandler';

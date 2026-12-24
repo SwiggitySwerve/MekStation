@@ -21,7 +21,8 @@ type VehicleToHitFields = Pick<
 function hasMixedVehicleMountContexts(
   weapons: readonly VehicleWeaponToHitContext[],
 ): boolean {
-  const first = weapons[0];
+  const [first] = weapons;
+  if (!first) return false;
   return weapons.some(
     (candidate) =>
       candidate.vehicleMountLocation !== first.vehicleMountLocation ||

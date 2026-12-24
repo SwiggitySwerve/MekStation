@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+import type { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
+import type { TechBase } from '@/types/enums/TechBase';
+
 import {
   blkEngineCode,
   decodeBlkVehicleEngine,
@@ -9,15 +12,13 @@ import { mapVehicleTurretContext } from '@/services/conversion/vehicleTurretCont
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { resolveBarMaterialRating } from '@/types/construction/SupportArmorCodes';
-import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { UnitContract } from '@/types/contracts';
-import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
   TurretType,
-  IVehicleMountedEquipment,
+  type IVehicleMountedEquipment,
 } from '@/types/unit/VehicleInterfaces';
 import { parseVehicleEditor } from '@/types/unit/VehicleSerialization';
 import { setTurretTypeLogic } from '@/unit-editor/vehicleActions';
@@ -45,6 +46,7 @@ import {
   mapVehicleInternalType,
   resolveSavedVehicleEquipmentId,
 } from '@/utils/construction/vehicle/vehicleContractProjection';
+import { itemAt } from '@/utils/indexed';
 import { carriedQuirkFacts } from '@/utils/serialization/designQuirks';
 import { generateUUID } from '@/utils/uuid';
 
@@ -383,12 +385,17 @@ export function mapToVehicleState(input: unknown): VehicleState {
       // Saved canonical identities are already resolved; resolving them again
       // can change technology or ammunition identity in mixed-tech designs.
       equipmentId: resolveSavedVehicleEquipmentId(
-        definition.equipment?.[index].id,
+        definition.equipment && itemAt(definition.equipment, index).id,
         mounts[index],
         item.equipmentId,
       ),
-      isRearMounted: definition.equipment?.[index].isRearMounted ?? false,
-      isOmniPodMounted: definition.equipment?.[index].isOmniPodMounted,
+      isRearMounted:
+        (definition.equipment &&
+          itemAt(definition.equipment, index).isRearMounted) ??
+        false,
+      isOmniPodMounted:
+        definition.equipment &&
+        itemAt(definition.equipment, index).isOmniPodMounted,
       resolutionWarning: undefined,
       ...mounts[index],
     }));

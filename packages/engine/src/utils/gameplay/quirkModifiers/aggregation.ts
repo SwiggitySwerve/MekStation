@@ -2,8 +2,8 @@
  * Aggregation functions for quirk modifiers.
  */
 
-import { RangeBracket } from '@/types/gameplay';
-import {
+import type { RangeBracket } from '@/types/gameplay';
+import type {
   IToHitModifierDetail,
   IAttackerState,
   ITargetState,

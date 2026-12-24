@@ -32,6 +32,7 @@ import {
 import { determinePhysicalHitLocation } from '@/utils/gameplay/physicalAttacks';
 import { createLegDamagePSR } from '@/utils/gameplay/pilotingSkillRolls';
 import { hasSPA } from '@/utils/gameplay/spaModifiers';
+import { entryAt } from '@/utils/indexed';
 
 import {
   minefieldAfterDetonation,
@@ -215,10 +216,12 @@ function enterMinedHexByVehicle(
     minefield.stateMinefield?.density ?? minefield.damagePerLeg ?? 0,
   );
   for (let left = strength; left > 0; left -= MINE_CLUSTER) {
-    if (host.state().units[unit.id].destroyed) break;
+    if (entryAt(host.state().units, unit.id).destroyed) break;
     host.strikeVehicle(unit.id, Math.min(MINE_CLUSTER, left));
   }
-  if (!host.state().units[unit.id].destroyed) host.shakeVehicleMotive(unit.id);
+  if (!entryAt(host.state().units, unit.id).destroyed) {
+    host.shakeVehicleMotive(unit.id);
+  }
 
   if (minefield.stateCoord && minefield.stateMinefield) {
     changeAfterDetonation(
@@ -251,7 +254,7 @@ function applyMinefieldToMech(
 ): void {
   if (minefield.effect === 'inferno-external-heat') {
     const heat = minefield.externalHeat ?? 0;
-    if (!host.state().units[unitId].destroyed && heat > 0) {
+    if (!entryAt(host.state().units, unitId).destroyed && heat > 0) {
       host.infernoHeat(unitId, heat, hex);
     }
     return;
@@ -292,7 +295,7 @@ function strike(
   damage: number,
 ): void {
   const struck = host.strikeMech(unitId, location, damage);
-  if (host.state().units[unitId].destroyed) return;
+  if (entryAt(host.state().units, unitId).destroyed) return;
   const legStructureHit = struck.some(
     (hit) => isLegLocation(hit.location) && hit.structureDamage > 0,
   );
@@ -300,7 +303,7 @@ function strike(
 }
 
 function applyEmp(host: IMineHost, unitId: string, hex: IHexCoordinate): void {
-  const unit = host.state().units[unitId];
+  const unit = entryAt(host.state().units, unitId);
   if (unit.destroyed) return;
   const roll = roll2d6(host.d6Roller).total;
   const modifier = unit.hasDroneOS ? 2 : 0;

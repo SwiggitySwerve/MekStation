@@ -1,20 +1,22 @@
-import { IHexCoordinate, RangeBracket } from '@/types/gameplay';
+import { type IHexCoordinate, RangeBracket } from '@/types/gameplay';
+import { itemAt } from '@/utils/indexed';
+
+import type {
+  IC3NetworkState,
+  IC3NetworkUnit,
+  IC3TargetingOptions,
+  IC3TargetingResult,
+} from './types';
 
 import {
   getWeaponRangeBracket,
-  IWeaponRangeProfile,
+  type IWeaponRangeProfile,
   isBetterBracket,
   nextBracketOut,
 } from '../range';
 import { isDropShipUnit } from '../unitFootprint';
 import { weaponAttackDistance } from '../weaponAttackDistance';
 import { getUnitNetwork } from './state';
-import {
-  IC3NetworkState,
-  IC3NetworkUnit,
-  IC3TargetingOptions,
-  IC3TargetingResult,
-} from './types';
 
 /**
  * Get the best range bracket to a target from all operational, non-ECM-disrupted
@@ -182,7 +184,7 @@ function membersInTouch(
     .filter((member) => member.entityId !== attackerEntityId)
     .sort((a, b) => distanceTo(a) - distanceTo(b));
   const reaches = (from: number): boolean => {
-    const { cutFrom = [] } = spotters[from];
+    const { cutFrom = [] } = itemAt(spotters, from);
     return (
       !cutFrom.includes(attackerEntityId) ||
       spotters.some(

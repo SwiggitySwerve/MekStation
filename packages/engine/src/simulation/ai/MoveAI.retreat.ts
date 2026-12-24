@@ -1,6 +1,7 @@
 import type { IHexCoordinate } from '@/types/gameplay';
 
 import { Facing, MovementType } from '@/types/gameplay';
+import { itemAt } from '@/utils/indexed';
 
 import type { SeededRandom } from '../core/SeededRandom';
 import type { IAIUnitState, IMove } from './types';
@@ -85,7 +86,7 @@ export function selectRetreatMove(
   }
 
   const idx = random.nextInt(bestMoves.length);
-  return bestMoves[idx];
+  return itemAt(bestMoves, idx);
 }
 
 export function inferMapRadiusFromMoves(

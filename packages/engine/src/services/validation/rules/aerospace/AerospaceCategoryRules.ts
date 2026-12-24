@@ -2,7 +2,7 @@
  * Aerospace Category Validation Rules
  */
 
-import { IUnitValidationRuleDefinition } from '@/types/validation/UnitValidationInterfaces';
+import type { IUnitValidationRuleDefinition } from '@/types/validation/UnitValidationInterfaces';
 
 import {
   AeroMaxFuelCapacity,

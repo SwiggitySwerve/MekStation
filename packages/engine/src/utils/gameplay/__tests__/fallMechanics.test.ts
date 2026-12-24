@@ -7,7 +7,7 @@ import {
   getNewFacingFromFall,
   resolveFall,
   resolveFallPilotDamageAvoidance,
-  FallDirection,
+  type FallDirection,
 } from '../fallMechanics';
 
 function makeDiceSequence(values: number[]) {

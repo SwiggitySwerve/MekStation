@@ -12,6 +12,8 @@
  * feed in the mech path via a fallback resolver. This keeps mech tests stable.
  */
 
+import type { AerospaceAttackDirection } from './state';
+
 import { hasSmallCraftUnitType as targetIsSmallCraft } from '../../../types/unit/AerospaceInterfaces';
 import {
   type IBaseUnit,
@@ -38,7 +40,6 @@ import {
   type IAerospaceMovementParams,
   type IAerospaceMovementResult,
 } from './movement';
-import { AerospaceAttackDirection } from './state';
 
 // ============================================================================
 // Aerospace target predicate — accepts `{unitType}` or full `IBaseUnit`

@@ -3,7 +3,7 @@
  */
 
 import {
-  IUnitGameState,
+  type IUnitGameState,
   GameSide,
   Facing,
   MovementType,

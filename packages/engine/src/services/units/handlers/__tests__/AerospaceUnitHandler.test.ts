@@ -4,14 +4,15 @@
  * Tests for aerospace fighter BLK parsing and validation
  */
 
-import { IBlkDocument } from '@/types/formats/BlkFormat';
+import type { IBlkDocument } from '@/types/formats/BlkFormat';
+
 import { AerospaceCockpitType } from '@/types/unit/AerospaceInterfaces';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import shilone from '../../../../../../../public/data/units/aerospace/Shilone SL-17.json';
 import {
-  AerospaceUnitHandler,
+  type AerospaceUnitHandler,
   createAerospaceHandler,
 } from '../AerospaceUnitHandler';
 

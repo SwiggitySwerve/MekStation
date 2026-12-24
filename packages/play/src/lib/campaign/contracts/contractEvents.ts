@@ -8,6 +8,8 @@
  * @module campaign/contracts/contractEvents
  */
 
+import { itemAt } from '@/utils/indexed';
+
 /** Random number generator function type. Returns [0, 1). */
 export type RandomFn = () => number;
 
@@ -100,7 +102,7 @@ function createEventByType(
 ): IContractEvent {
   if (type === ContractEventType.BETRAYAL) {
     const subTypes = Object.values(BetrayalSubType);
-    const subType = subTypes[Math.floor(random() * subTypes.length)];
+    const subType = itemAt(subTypes, Math.floor(random() * subTypes.length));
     return createBetrayalEvent(subType);
   }
 

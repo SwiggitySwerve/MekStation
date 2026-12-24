@@ -11,7 +11,7 @@ import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import {
-  SmallCraftUnitHandler,
+  type SmallCraftUnitHandler,
   createSmallCraftHandler,
 } from '../SmallCraftUnitHandler';
 // ============================================================================

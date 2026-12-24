@@ -5,7 +5,7 @@
 
 import { describe, it, expect } from '@jest/globals';
 
-import { IHexCoordinate, Facing } from '@/types/gameplay';
+import { type IHexCoordinate, Facing } from '@/types/gameplay';
 import {
   axialToCube,
   cubeToAxial,

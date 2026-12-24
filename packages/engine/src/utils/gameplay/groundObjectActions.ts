@@ -7,6 +7,7 @@ import {
   type IUnitGameState,
 } from '@/types/gameplay';
 import { checkGroundObjectLiftCapacity } from '@/utils/gameplay/spaModifiers';
+import { entryAt } from '@/utils/indexed';
 
 import {
   createGroundObjectDroppedEvent,
@@ -226,7 +227,7 @@ export function declareGroundObjectPickup(
         unitId,
         validation.object,
         validation.object.position ??
-          session.currentState.units[unitId].position,
+          entryAt(session.currentState.units, unitId).position,
         validation.carryLocation,
         validation.capacityTonnage ?? 0,
         validation.capacityMarginTonnage ?? 0,
@@ -268,7 +269,7 @@ export function declareGroundObjectDrop(
         phase,
         unitId,
         objectId,
-        to ?? session.currentState.units[unitId].position,
+        to ?? entryAt(session.currentState.units, unitId).position,
         reason,
       ),
     ),

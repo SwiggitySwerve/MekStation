@@ -2,8 +2,9 @@
  * Targeting and defensive quirk modifiers.
  */
 
+import type { IToHitModifierDetail } from '@/types/gameplay';
+
 import { RangeBracket } from '@/types/gameplay';
-import { IToHitModifierDetail } from '@/types/gameplay';
 
 import type { VariableRangeMode } from './types';
 
@@ -188,14 +189,4 @@ export function resolveLowProfileGlancingHit(options: {
     damage: projectileResolved ? damage : applyLowProfileGlancingDamage(damage),
     criticalHitModifier: GLANCING_CRITICAL_HIT_MODIFIER,
   };
-}
-
-export function getLowProfileGlancingCriticalHitModifier(
-  targetQuirks: readonly string[] | undefined,
-  attackRoll: number,
-  toHitNumber: number,
-): number {
-  return isLowProfileGlancingBlow(targetQuirks, attackRoll, toHitNumber)
-    ? GLANCING_CRITICAL_HIT_MODIFIER
-    : 0;
 }

@@ -9,14 +9,13 @@ import type { AerospaceState } from '@/unit-editor/aerospaceState';
 import type { BattleArmorState } from '@/unit-editor/battleArmorState';
 import type { InfantryState } from '@/unit-editor/infantryState';
 import type { ProtoMechState } from '@/unit-editor/protoMechState';
+import type { UnitState } from '@/unit-editor/unitState';
 /**
  * Unit Loader Service - Type Definitions
  *
  * Types and interfaces for unit loading and serialization.
  */
 import type { VehicleState } from '@/unit-editor/vehicleState';
-
-import { UnitState } from '@/unit-editor/unitState';
 
 import type { ICapitalShipView } from './capitalShipView';
 import type {

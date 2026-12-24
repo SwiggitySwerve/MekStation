@@ -103,7 +103,7 @@ function tacticalMapMovementGrid(
 
 function requireMovementProjection(
   projection: IMovementRangeHex | null,
-): readonly IMovementRangeHex[] {
+): readonly [IMovementRangeHex] {
   return [requireTacticalMapMovementProjection(projection, 'tactical-map')];
 }
 
@@ -114,36 +114,39 @@ function requireMovementRangeHex(
   return required;
 }
 
-export const tacticalMapBipedOptionMovementRange: readonly IMovementRangeHex[] =
-  [
-    requireMovementRangeHex(
-      deriveMovementRangeHexForDestination(
-        tacticalMapBipedOptionUnit,
-        MovementType.Walk,
-        tacticalMapMovementGrid(),
-        tacticalMapBipedCapability,
-        tacticalMapBipedOptionDestination,
-      ),
+export const tacticalMapBipedOptionMovementRange: readonly [
+  IMovementRangeHex,
+  IMovementRangeHex,
+  IMovementRangeHex,
+] = [
+  requireMovementRangeHex(
+    deriveMovementRangeHexForDestination(
+      tacticalMapBipedOptionUnit,
+      MovementType.Walk,
+      tacticalMapMovementGrid(),
+      tacticalMapBipedCapability,
+      tacticalMapBipedOptionDestination,
     ),
-    requireMovementRangeHex(
-      deriveMovementRangeHexForDestination(
-        tacticalMapBipedOptionUnit,
-        MovementType.Run,
-        tacticalMapMovementGrid(),
-        tacticalMapBipedCapability,
-        tacticalMapBipedOptionDestination,
-      ),
+  ),
+  requireMovementRangeHex(
+    deriveMovementRangeHexForDestination(
+      tacticalMapBipedOptionUnit,
+      MovementType.Run,
+      tacticalMapMovementGrid(),
+      tacticalMapBipedCapability,
+      tacticalMapBipedOptionDestination,
     ),
-    requireMovementRangeHex(
-      deriveMovementRangeHexForDestination(
-        tacticalMapBipedOptionUnit,
-        MovementType.Jump,
-        tacticalMapMovementGrid(),
-        tacticalMapBipedCapability,
-        tacticalMapBipedOptionDestination,
-      ),
+  ),
+  requireMovementRangeHex(
+    deriveMovementRangeHexForDestination(
+      tacticalMapBipedOptionUnit,
+      MovementType.Jump,
+      tacticalMapMovementGrid(),
+      tacticalMapBipedCapability,
+      tacticalMapBipedOptionDestination,
     ),
-  ];
+  ),
+];
 
 export function tacticalMapBipedOptionCommitInputs(): readonly ICommittedMovementValidationInput[] {
   return tacticalMapBipedOptionMovementRange.map((projection) => ({

@@ -1,10 +1,12 @@
+import { itemAt } from '@/utils/indexed';
+
 /**
  * Drop the trailing `-<mountIndex>` a mount id adds to a catalog weapon id
  * (`lrm-20-2` becomes `lrm-20`).
  */
 export function weaponTypeFromMountId(weaponId: string): string {
   const match = weaponId.match(/^(.+)-(\d+)$/);
-  return match ? match[1] : weaponId;
+  return match ? itemAt(match, 1) : weaponId;
 }
 
 /**

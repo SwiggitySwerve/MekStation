@@ -23,23 +23,23 @@
  * helper internals — this module's tests cover the wiring contract.
  */
 
+import type { EngineType } from '@/types/construction/EngineType';
 import type { IBASquadCombatState } from '@/types/gameplay';
 import type {
   IVehicleCombatState,
   IVehicleCritRollResult,
 } from '@/types/gameplay';
-
-import { EngineType } from '@/types/construction/EngineType';
-import {
-  type Facing,
-  type FiringArc,
-  type IHexCoordinate,
+import type {
+  Facing,
+  FiringArc,
+  IHexCoordinate,
 } from '@/types/gameplay/HexGridInterfaces';
+
 import {
   calculateLegAttackDamage,
   type IBALegAttackSquadDef,
 } from '@/utils/gameplay/battlearmor/baCombat';
-import { D6Roller, defaultD6Roller } from '@/utils/gameplay/diceTypes';
+import { type D6Roller, defaultD6Roller } from '@/utils/gameplay/diceTypes';
 
 import { calculateFiringArc } from '../firingArc';
 import {

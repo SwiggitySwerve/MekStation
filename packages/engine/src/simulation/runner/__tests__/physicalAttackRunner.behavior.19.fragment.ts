@@ -5,7 +5,7 @@
 
 import {
   GameEventType,
-  IUnitDestroyedPayload,
+  type IUnitDestroyedPayload,
   MovementType,
 } from '@/types/gameplay';
 

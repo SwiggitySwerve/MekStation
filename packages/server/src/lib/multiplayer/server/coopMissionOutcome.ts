@@ -7,6 +7,7 @@ import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { deriveCombatOutcome } from '@/lib/battle-session/outcome/combatOutcome';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
+import { itemAt } from '@/utils/indexed';
 
 import {
   hasCommittedGameEnded,
@@ -29,6 +30,6 @@ export async function readCoopMissionOutcome(
   return deriveCombatOutcome(session, {
     contractId: meta.config.contractId ?? undefined,
     scenarioId: meta.config.scenarioId ?? undefined,
-    capturedAt: events[events.length - 1].timestamp,
+    capturedAt: itemAt(events, events.length - 1).timestamp,
   });
 }

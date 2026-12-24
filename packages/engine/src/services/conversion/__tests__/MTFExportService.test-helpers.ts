@@ -10,7 +10,7 @@ import {
 } from '@/services/conversion/MTFExportService';
 import { getMTFParserService } from '@/services/conversion/MTFParserService';
 import {
-  ISerializedUnit,
+  type ISerializedUnit,
   ISerializedFluff,
 } from '@/types/unit/UnitSerialization';
 

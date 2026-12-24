@@ -24,8 +24,8 @@ import {
   IAmmoExplosionPayload,
   IDamageAppliedPayload,
   IAmmoSlotState,
-  IGameEvent,
-  IGameState,
+  type IGameEvent,
+  type IGameState,
   IHeatEffectAppliedPayload,
   ILocationDestroyedPayload,
   IHeatPayload,
@@ -34,18 +34,18 @@ import {
   IShutdownCheckPayload,
   IStartupAttemptPayload,
   ITransferDamagePayload,
-  IUnitGameState,
+  type IUnitGameState,
   LockState,
   MovementType,
   PSRTrigger,
 } from '@/types/gameplay';
 
 import type { IWeapon } from '../../ai/types';
+import type { IViolation } from '../../invariants/types';
 
 import { BotPlayer } from '../../ai/BotPlayer';
 import { SeededRandom } from '../../core/SeededRandom';
 import { InvariantRunner } from '../../invariants/InvariantRunner';
-import { IViolation } from '../../invariants/types';
 import { applyHeatInducedAmmoExplosions } from '../phases/heatAmmoExplosions';
 import { runHeatPhase } from '../phases/postCombat';
 import { runAttackPhase } from '../phases/weaponAttack';

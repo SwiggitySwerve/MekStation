@@ -5,6 +5,8 @@
  * Weight and slots are variable based on direct fire weapon tonnage.
  */
 
+import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
+
 import {
   getEquipmentCalculatorService,
   VARIABLE_EQUIPMENT,
@@ -14,10 +16,9 @@ import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
 import {
-  IElectronics,
+  type IElectronics,
   ElectronicsCategory,
 } from '@/types/equipment/ElectronicsTypes';
-import { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 import { generateUUID } from '@/utils/uuid';
 
 import { TARGETING_COMPUTER_IDS } from './equipmentConstants';

@@ -14,11 +14,11 @@ import {
 import handler from '@/pages/api/units/custom';
 import {
   getSQLiteService,
-  SQLiteService,
+  type SQLiteService,
 } from '@/services/persistence/SQLiteService';
 import {
   getUnitRepository,
-  UnitRepository,
+  type UnitRepository,
 } from '@/services/units/UnitRepository';
 
 // Mock dependencies

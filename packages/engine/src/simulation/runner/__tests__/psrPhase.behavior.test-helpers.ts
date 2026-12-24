@@ -9,7 +9,8 @@ import {
   type IUnitGameState,
 } from '@/types/gameplay';
 
-import { SeededRandom } from '../../core/SeededRandom';
+import type { SeededRandom } from '../../core/SeededRandom';
+
 import { DEFAULT_COMPONENT_DAMAGE } from '../SimulationRunnerConstants';
 
 export function fixedRandom(nextValue: number): SeededRandom {

@@ -1,4 +1,5 @@
 import { SuperHeavyVehicleLocation } from '@/types/construction/UnitLocation';
+import { itemAt } from '@/utils/indexed';
 
 import type { OffensiveBVConfig } from '../battleValueOffensive';
 import type { BVWeaponLinkType } from '../equipmentBV/resolution';
@@ -230,8 +231,8 @@ function calculateVehicleWeaponBVEntries(
   }));
   linkMachineGunArrayBVWeapons(arrays);
   arrays.forEach((w, i) => {
-    if (w.arrayGroup && mounts[i].bvOverride === undefined)
-      mounts[i].bvOverride = w.bv;
+    const mount = itemAt(mounts, i);
+    if (w.arrayGroup && mount.bvOverride === undefined) mount.bvOverride = w.bv;
   });
   linkMountedWeaponBVModifiers(mounts, input.armorEquipment ?? input.weapons);
   const capacitorMounts = (input.armorEquipment ?? input.weapons).filter(
@@ -244,7 +245,7 @@ function calculateVehicleWeaponBVEntries(
   }));
   linkPPCCapacitorBVWeapons(ppcs, capacitorMounts, input.year);
   mounts.forEach((w, i) => {
-    w.capacitorBV = ppcs[i].capacitorBV;
+    w.capacitorBV = itemAt(ppcs, i).capacitorBV;
   });
   const sixSideHull = hasSixSideVehicleHull(input);
   // CombatVehicleBVCalculator.java:126-129 (48fcb2f6) excludes Tank indices

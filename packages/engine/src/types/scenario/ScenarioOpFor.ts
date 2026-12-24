@@ -1,4 +1,4 @@
-import { UnitTypeCategory, OpForSkillLevel } from './ScenarioEnums';
+import type { UnitTypeCategory, OpForSkillLevel } from './ScenarioEnums';
 
 // =============================================================================
 // OpFor Configuration Interface

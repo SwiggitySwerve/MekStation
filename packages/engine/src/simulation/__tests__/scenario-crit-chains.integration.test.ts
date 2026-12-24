@@ -16,12 +16,12 @@
  *   cover single-call dispatch + runner-side event emission.
  */
 
+import type { CombatLocation } from '@/types/gameplay';
 import type { IComponentDamageState } from '@/types/gameplay/GameSessionInterfaces';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 import type { IUnitDamageState } from '@/utils/gameplay/damage';
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
-import { CombatLocation } from '@/types/gameplay';
 import { buildDefaultCriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 import { resolveDamage } from '@/utils/gameplay/damage';
 

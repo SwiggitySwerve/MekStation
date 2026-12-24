@@ -9,7 +9,12 @@
  *   25+:   automatic shutdown
  */
 
-import { defaultD6Roller, roll2d6, type D6Roller } from '../diceTypes';
+import {
+  defaultD6Roller,
+  dicePair,
+  roll2d6,
+  type D6Roller,
+} from '../diceTypes';
 import { type IAerospaceCombatState } from './state';
 
 // ============================================================================
@@ -114,7 +119,7 @@ export function resolveAerospaceHeat(
 
   if (effect.shutdownCheckRequired) {
     const r = roll2d6(roller);
-    dice = [r.dice[0], r.dice[1]];
+    dice = dicePair(r);
     if (r.total < effect.shutdownCheckTN) {
       shutdownCheckFailed = true;
     }

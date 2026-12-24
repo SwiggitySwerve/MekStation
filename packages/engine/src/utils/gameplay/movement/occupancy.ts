@@ -62,6 +62,9 @@ function footprintAt(
     : [at];
 }
 
+/** The units standing on one hex; a hex is listed only when it has one. */
+type StackedUnits = [IMovementStackingUnit, ...IMovementStackingUnit[]];
+
 /** The board's live footprint index, shared with forced movement and the declaration boundary.
  */
 function groundOccupantsByHex(
@@ -69,7 +72,7 @@ function groundOccupantsByHex(
   capabilities?: CapabilityLookup,
   grid?: IHexGrid,
 ) {
-  const occupants = new Map<string, IMovementStackingUnit[]>();
+  const occupants = new Map<string, StackedUnits>();
   const place = (coord: IHexCoordinate, item: IMovementStackingUnit) => {
     const key = coordToKey(coord);
     if (grid && !grid.hexes.has(key)) return;
@@ -88,7 +91,7 @@ function groundOccupantsByHex(
 
 function occupiedHexes(
   grid: IHexGrid,
-  occupants: ReadonlyMap<string, readonly IMovementStackingUnit[]>,
+  occupants: ReadonlyMap<string, Readonly<StackedUnits>>,
 ) {
   const hexes = new Map(grid.hexes);
   for (const [key, hex] of hexes) {

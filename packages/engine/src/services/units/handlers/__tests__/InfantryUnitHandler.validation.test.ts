@@ -14,7 +14,7 @@ import {
 import { calculateInfantryBVFromUnit } from '@/utils/construction/infantry';
 
 import {
-  InfantryUnitHandler,
+  type InfantryUnitHandler,
   createInfantryHandler,
 } from '../InfantryUnitHandler';
 // ============================================================================

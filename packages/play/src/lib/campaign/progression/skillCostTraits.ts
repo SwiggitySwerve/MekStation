@@ -13,6 +13,7 @@ import type { ISkillType } from '@/types/campaign/skills/ISkillType';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { SKILL_CATALOG } from '@/constants/campaign/skillCatalog';
+import { itemAt } from '@/utils/indexed';
 
 /**
  * Tech skill IDs that are affected by Gremlins and Tech Empathy traits.
@@ -148,7 +149,7 @@ function getSkillImprovementCost(
   // Use the skill's cost array
   // costs[N] = XP cost to advance from level N to N+1
   if (currentLevel >= 0 && currentLevel < skillType.costs.length) {
-    return skillType.costs[currentLevel];
+    return itemAt(skillType.costs, currentLevel);
   }
 
   // Fallback for levels beyond the cost array

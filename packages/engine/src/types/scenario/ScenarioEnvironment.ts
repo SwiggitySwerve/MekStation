@@ -1,6 +1,5 @@
 import type { IEnvironmentalConditions } from '../gameplay/EnvironmentalConditions';
-
-import {
+import type {
   BiomeType,
   ScenarioObjectiveType,
   ModifierEffect,

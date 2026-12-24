@@ -3,7 +3,7 @@
  * Extracted from GameSessionInterfaces.ts to keep focused type modules under the lint line cap.
  */
 
-import { MovementType } from './HexGridInterfaces';
+import type { MovementType } from './HexGridInterfaces';
 
 // =============================================================================
 // Enums

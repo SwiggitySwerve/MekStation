@@ -51,9 +51,10 @@ export function campaignBranchSegmentReader<TPayload>(
             segment.throughRevision - after,
           ),
         });
-        if (page.length === 0) break;
+        const last = page[page.length - 1];
+        if (!last) break;
         collected.push(...page);
-        after = page[page.length - 1].streamRevision;
+        after = last.streamRevision;
       }
       return collected;
     },

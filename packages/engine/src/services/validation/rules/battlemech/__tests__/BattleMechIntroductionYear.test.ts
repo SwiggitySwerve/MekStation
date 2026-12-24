@@ -1,3 +1,6 @@
+import type { IEquipmentItem } from '@/types/equipment/EquipmentItem';
+import type { IValidatableUnit } from '@/types/validation/UnitValidationInterfaces';
+
 import { initializeUnitValidationRules } from '@/services/validation/initializeUnitValidation';
 import { validateUnit } from '@/services/validation/UnitValidationOrchestrator';
 import { CockpitType } from '@/types/construction/CockpitType';
@@ -5,9 +8,7 @@ import { InternalStructureType } from '@/types/construction/InternalStructureTyp
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { TechBase, RulesLevel, Era } from '@/types/enums';
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
-import { IEquipmentItem } from '@/types/equipment/EquipmentItem';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { IValidatableUnit } from '@/types/validation/UnitValidationInterfaces';
 
 const mace: IEquipmentItem = {
   id: 'mace',

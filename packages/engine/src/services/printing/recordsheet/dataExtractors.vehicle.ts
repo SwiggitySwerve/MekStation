@@ -6,7 +6,7 @@
  * extended with vehicle-specific optional fields that callers populate.
  */
 
-import {
+import type {
   IVehicleRecordSheetData,
   IVehicleCrewMember,
   IVehicleLocationArmor,
@@ -14,6 +14,7 @@ import {
   RecordSheetVehicleMotionType,
   RecordSheetVehicleTurretConfig,
 } from '@/types/printing';
+
 import {
   assertSupportedVehicleTurretLayout,
   RECORD_SHEET_VEHICLE_ARMOR_LOCATIONS,
@@ -23,7 +24,7 @@ import type { IBaseRecordSheetUnitConfig } from './types';
 
 import { extractHeader } from './dataExtractors';
 import {
-  ISimpleEquipmentInput,
+  type ISimpleEquipmentInput,
   mapSimpleRecordSheetEquipment,
 } from './simpleEquipmentMapper';
 

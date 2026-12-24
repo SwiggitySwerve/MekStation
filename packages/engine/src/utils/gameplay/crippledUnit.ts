@@ -1,3 +1,9 @@
+import type { IWeapon } from '@/simulation/ai/types';
+import type { IUnitGameState } from '@/types/gameplay';
+import type { IWeaponFirepower } from '@/types/gameplay/GameSessionUnitTypes';
+
+import { CockpitType } from '@/types/construction/CockpitType';
+import { VehicleLocation } from '@/types/construction/UnitLocation';
 /**
  * Whether a unit is crippled. The Cripple victory condition and Forced
  * Withdrawal both read this one rule.
@@ -17,12 +23,7 @@
  * One part of MegaMek's rule needs facts a battle's state does not record, so
  * it does not count here: aerospace fuel tank, fire control and CIC hits.
  */
-import type { IWeapon } from '@/simulation/ai/types';
-import type { IUnitGameState } from '@/types/gameplay';
-import type { IWeaponFirepower } from '@/types/gameplay/GameSessionUnitTypes';
-
-import { CockpitType } from '@/types/construction/CockpitType';
-import { VehicleLocation } from '@/types/construction/UnitLocation';
+import { entryAt } from '@/utils/indexed';
 
 import { getTotalAmmo, hasBinFor } from './ammoTracking/state';
 import { getLiveWeaponLegality } from './attackLegality';
@@ -111,7 +112,7 @@ function weaponStatus(
     location: unit.weaponLocationById?.[id],
   }));
   return roster.map((weapon) => {
-    const facts = firepower[weapon.id];
+    const facts = entryAt(firepower, weapon.id);
     const bins = unit.ammoState ?? {};
     // No bin at all is a gap in the unit's data (some mortars, fluid guns and
     // infantry missiles), not spent ammunition.

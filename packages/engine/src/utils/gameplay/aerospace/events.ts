@@ -6,7 +6,7 @@
  * and fan them out onto whatever event bus / replay log is in use.
  */
 
-import { AerospaceArc } from '../../../types/unit/AerospaceInterfaces';
+import type { AerospaceArc } from '../../../types/unit/AerospaceInterfaces';
 
 // ============================================================================
 // Event tag enum

@@ -1,5 +1,6 @@
+import type { IAttackerState, ITargetState } from '@/types/gameplay';
+
 import { RangeBracket, MovementType, PSRTrigger } from '@/types/gameplay';
-import { IAttackerState, ITargetState } from '@/types/gameplay';
 
 import {
   UNIT_QUIRK_IDS,

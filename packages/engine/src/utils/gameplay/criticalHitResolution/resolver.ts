@@ -1,20 +1,7 @@
-import { ArmorTypeEnum } from '@/types/construction/ArmorType';
+import type { ArmorTypeEnum } from '@/types/construction/ArmorType';
 
-import { D6Roller } from '../hitLocation';
-import { LETHAL_PILOT_WOUNDS } from './constants';
-import { applyCriticalHitEffect } from './effects';
-import {
-  applyCriticalResultToState,
-  createResolutionResult,
-  createResolutionState,
-  getSlotsForLocation,
-  ICriticalResolutionState,
-  isSlotCriticalEffectCandidate,
-  markLocationSlotsDestroyed,
-  markResolvedSlotDestroyed,
-} from './resolverState';
-import { rollCriticalHits, selectCriticalSlotWithEdge } from './selection';
-import {
+import type { D6Roller } from '../hitLocation';
+import type {
   CombatLocation,
   CriticalSlotManifest,
   IComponentDamageState,
@@ -23,6 +10,20 @@ import {
   ICriticalResolutionResult,
   ICriticalSlotEntry,
 } from './types';
+
+import { LETHAL_PILOT_WOUNDS } from './constants';
+import { applyCriticalHitEffect } from './effects';
+import {
+  applyCriticalResultToState,
+  createResolutionResult,
+  createResolutionState,
+  getSlotsForLocation,
+  type ICriticalResolutionState,
+  isSlotCriticalEffectCandidate,
+  markLocationSlotsDestroyed,
+  markResolvedSlotDestroyed,
+} from './resolverState';
+import { rollCriticalHits, selectCriticalSlotWithEdge } from './selection';
 
 type ResolveCriticalHitsArgs = [
   unitId: string,

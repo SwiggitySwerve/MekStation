@@ -10,6 +10,8 @@
 
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 
+import { itemAt } from '@/utils/indexed';
+
 import {
   buildEffectiveRosterForWeapon,
   candidateWeaponId,
@@ -289,7 +291,7 @@ function resolveLegacyNameOnlyDestroyedWeaponIds(input: {
     ];
     const takeCount = Math.min(remainingBudget, prioritized.length);
     for (let i = 0; i < takeCount; i++) {
-      matchedIds.add(candidateWeaponId(prioritized[i]));
+      matchedIds.add(candidateWeaponId(itemAt(prioritized, i)));
     }
   }
 

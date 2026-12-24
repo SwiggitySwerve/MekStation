@@ -3,7 +3,7 @@
  * Types for chunked event storage and checkpoints.
  */
 
-import { IBaseEvent } from './BaseEventInterfaces';
+import type { IBaseEvent } from './BaseEventInterfaces';
 
 // =============================================================================
 // Sequence Range

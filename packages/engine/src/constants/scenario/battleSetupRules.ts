@@ -2,8 +2,8 @@
  * Optional rules a player can switch on for a battle, as ids in
  * `config.optionalRules`. Quick Game and encounters offer the same ones.
  */
-import { FORCED_WITHDRAWAL } from '@/utils/gameplay/morale/forcedWithdrawal';
-import { QUIRKS_OFF } from '@/utils/gameplay/quirkModifiers';
+import { FORCED_WITHDRAWAL } from '@/utils/gameplay/morale/forcedWithdrawalId';
+import { QUIRKS_OFF } from '@/utils/gameplay/quirkModifiers/battleQuirks';
 import { TURN_LIMIT_BY_DAMAGE } from '@/utils/gameplay/turnLimitOutcome';
 
 /** A hosted match offers this one too. */

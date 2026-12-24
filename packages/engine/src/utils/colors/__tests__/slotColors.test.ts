@@ -5,7 +5,7 @@ import {
   getSlotColorClasses,
   classifySystemComponent,
   isUnhittableComponent,
-  SystemComponentType,
+  type SystemComponentType,
   SLOT_COLORS,
 } from '@/utils/colors/slotColors';
 

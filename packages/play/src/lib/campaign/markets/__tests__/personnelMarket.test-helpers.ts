@@ -2,7 +2,7 @@ import type { IFinances } from '@/types/campaign/IFinances';
 import type { IPersonnelMarketOffer } from '@/types/campaign/markets/marketTypes';
 
 import {
-  ICampaign,
+  type ICampaign,
   createDefaultCampaignOptions,
 } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';
@@ -25,7 +25,7 @@ import {
   generatePersonnelForDay,
   removeExpiredOffers,
   hirePerson,
-  RandomFn,
+  type RandomFn,
 } from '../personnelMarket';
 
 // =============================================================================

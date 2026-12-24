@@ -23,6 +23,7 @@ import {
   isPublicHistoryFor,
   isPublishedBattleHistory,
 } from '@/utils/gameplay/battleOpening';
+import { itemAt } from '@/utils/indexed';
 
 import {
   checkStoredOpening,
@@ -130,7 +131,7 @@ export function encounterOpeningError(
     matchId,
     encounterId: encounter.id,
     campaignId,
-    first: events[0],
+    first: itemAt(events, 0),
   });
   return undefined;
 }

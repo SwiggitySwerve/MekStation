@@ -7,14 +7,15 @@
 
 import type { ResultType } from '@/types/common/result';
 
-import { IBlkDocument } from '../formats/BlkFormat';
+import type { IBlkDocument } from '../formats/BlkFormat';
+import type { IBaseUnit } from './BaseUnitInterfaces';
+import type { ISerializedUnit } from './UnitSerialization';
+
 import {
   UnitCategory,
   type IUnitValidationOptions,
 } from '../validation/UnitValidationInterfaces';
-import { IBaseUnit } from './BaseUnitInterfaces';
 import { UnitType } from './BattleMechInterfaces';
-import { ISerializedUnit } from './UnitSerialization';
 
 // ============================================================================
 // Handler Result Types

@@ -1,6 +1,6 @@
 import {
   GameEventType,
-  GameSide,
+  type GameSide,
   type IGameEvent,
   type IGameUnit,
   type IHex,

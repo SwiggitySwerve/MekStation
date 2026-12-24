@@ -1,13 +1,14 @@
+import type { ITrooperKilledPayload, IUnitGameState } from '@/types/gameplay';
+import type { IInfantryCombatState } from '@/utils/gameplay/infantry/state';
+
+import { GameEventType, GamePhase } from '@/types/gameplay';
 /**
  * Resolve one hit on a platoon or a battle armor squad into ordered events.
  * A platoon is one location whose structure is its troopers; a squad has a
  * location per trooper with that trooper's armor and one point of structure
  * (BattleArmor.java:818-823, MegaMek 48fcb2f64). Neither has criticals.
  */
-import type { ITrooperKilledPayload, IUnitGameState } from '@/types/gameplay';
-import type { IInfantryCombatState } from '@/utils/gameplay/infantry/state';
-
-import { GameEventType, GamePhase } from '@/types/gameplay';
+import { itemAt } from '@/utils/indexed';
 
 import type { D6Roller } from './diceTypes';
 import type {
@@ -138,7 +139,7 @@ function rollTrooper(alive: readonly string[], d6Roller: D6Roller): string {
     const location = trooperLocation(d6Roller() - 1);
     if (alive.includes(location)) return location;
   }
-  return alive[0];
+  return itemAt(alive, 0);
 }
 
 /**
@@ -152,10 +153,12 @@ export function emitSquadAttackHit(
   output: INativeHitEventWriter,
 ): 'damage' | undefined {
   const { armor, structure } = input.targetState;
-  const alive = Object.keys(structure).filter(
-    (location) =>
-      trooperIndexOf(location) !== undefined && structure[location] > 0,
-  );
+  const alive = Object.entries(structure)
+    .filter(
+      ([location, points]) =>
+        trooperIndexOf(location) !== undefined && points > 0,
+    )
+    .map(([location]) => location);
   if (alive.length === 0) {
     reportHit(input, output, undefined, 0);
     return undefined;

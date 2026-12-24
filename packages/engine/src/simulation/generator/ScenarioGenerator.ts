@@ -5,26 +5,28 @@ import {
   UNIT_TEMPLATES,
 } from '@/constants/scenario/unitTemplates';
 import {
-  IGameSession,
-  IGameState,
-  IGameUnit,
-  IUnitGameState,
+  type IGameSession,
+  type IGameState,
+  type IGameUnit,
+  type IUnitGameState,
   GamePhase,
   GameStatus,
   GameSide,
   LockState,
 } from '@/types/gameplay/GameSessionInterfaces';
 import {
-  IHexGrid,
-  IHex,
-  IHexCoordinate,
-  Facing,
+  type IHexGrid,
+  type IHex,
+  type IHexCoordinate,
+  type Facing,
   MovementType,
 } from '@/types/gameplay/HexGridInterfaces';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { itemAt } from '@/utils/indexed';
 
-import { SeededRandom } from '../core/SeededRandom';
-import { ISimulationConfig } from '../core/types';
+import type { SeededRandom } from '../core/SeededRandom';
+import type { ISimulationConfig } from '../core/types';
+
 import { WeightedTable } from '../core/WeightedTable';
 import { simulationDeployment } from '../deployment';
 import {
@@ -94,7 +96,7 @@ export class ScenarioGenerator {
     const { placements, objectives } = simulationDeployment(config, gameUnits);
     const unitStates: Record<string, IUnitGameState> = {};
     gameUnits.forEach((unit, index) => {
-      const { position, facing } = placements[index];
+      const { position, facing } = itemAt(placements, index);
       unitStates[unit.id] = this.createUnitGameState(
         unit,
         position,

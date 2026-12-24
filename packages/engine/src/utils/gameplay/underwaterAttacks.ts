@@ -4,6 +4,8 @@ import type {
   IHexGrid,
 } from '@/types/gameplay';
 
+import { itemAt } from '@/utils/indexed';
+
 import { hexLine } from './hexMath';
 import { waterDepthAtPosition } from './waterDepth';
 
@@ -59,7 +61,7 @@ export function torpedoMount(
   return match
     ? {
         isTorpedo: true,
-        ammoWeaponType: `${match[1].toLowerCase()}torpedo-${match[2]}`,
+        ammoWeaponType: `${itemAt(match, 1).toLowerCase()}torpedo-${itemAt(match, 2)}`,
       }
     : undefined;
 }

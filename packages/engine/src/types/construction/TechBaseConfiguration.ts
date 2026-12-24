@@ -225,20 +225,6 @@ export function createDefaultComponentTechBases(
 }
 
 /**
- * Creates a default tech base configuration
- */
-export function createDefaultTechBaseConfiguration(
-  mode: TechBaseMode = TechBaseMode.INNER_SPHERE,
-): ITechBaseConfiguration {
-  const baseTechBase =
-    mode === TechBaseMode.CLAN ? TechBase.CLAN : TechBase.INNER_SPHERE;
-  return {
-    mode,
-    components: createDefaultComponentTechBases(baseTechBase),
-  };
-}
-
-/**
  * Determines if a configuration is effectively mixed tech
  * (i.e., has components with different tech bases)
  */

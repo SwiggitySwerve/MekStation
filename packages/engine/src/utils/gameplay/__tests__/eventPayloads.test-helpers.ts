@@ -5,7 +5,7 @@
  */
 
 import {
-  IGameEvent,
+  type IGameEvent,
   GameEventType,
   GamePhase,
   GameSide,

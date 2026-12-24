@@ -17,6 +17,7 @@ import type {
 
 import { GameEventType, GamePhase } from '@/types/gameplay';
 import { createEventBase } from '@/utils/gameplay/gameEvents/base';
+import { entryAt } from '@/utils/indexed';
 
 import { advanceObjectiveControl } from './objectiveEngine';
 
@@ -219,7 +220,7 @@ export function runObjectiveControlPass(
   let sequence = startSequence;
 
   for (const key of keys) {
-    const change = advanceObjectiveControl(current[key], state);
+    const change = advanceObjectiveControl(entryAt(current, key), state);
     nextObjectives[key] = change.marker;
 
     if (change.lost) {

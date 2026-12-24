@@ -9,6 +9,8 @@
  * @module lib/campaign/contracts/contractRandomHelpers
  */
 
+import { itemAt } from '@/utils/indexed';
+
 /**
  * Random number generator function type.
  * Returns a number in [0, 1) like Math.random().
@@ -37,7 +39,7 @@ export function pickRandom<T>(
   random: RandomFn = defaultRandom,
 ): T {
   const index = Math.floor(random() * array.length);
-  return array[index];
+  return itemAt(array, index);
 }
 
 /**

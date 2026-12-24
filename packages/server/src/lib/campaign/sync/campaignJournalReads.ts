@@ -15,6 +15,7 @@ import {
   ROOT_EVENT_BRANCH_ID,
   type IEventJournal,
 } from '@/lib/events/journal/EventJournalContract';
+import { itemAt } from '@/utils/indexed';
 
 import {
   CAMPAIGN_STREAM_TYPE,
@@ -40,7 +41,7 @@ export async function readCampaignJournalEvents(
     });
     for (const stored of page) events.push(envelopeOf(stored));
     if (page.length < EVENT_JOURNAL_MAX_PAGE_SIZE) return events;
-    afterRevision = page[page.length - 1].streamRevision;
+    afterRevision = itemAt(page, page.length - 1).streamRevision;
   }
 }
 

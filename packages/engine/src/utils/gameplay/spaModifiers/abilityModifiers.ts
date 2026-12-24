@@ -4,9 +4,10 @@
  * Tactical Genius, Iron Man, Hot Dog, Cluster Hitter, and related abilities.
  */
 
+import type { IToHitModifierDetail } from '@/types/gameplay';
+
 import { hasRepresentedActiveDNI } from '@/lib/spa/neuralInterface';
 import { MovementType } from '@/types/gameplay';
-import { IToHitModifierDetail } from '@/types/gameplay';
 import {
   TerrainType,
   type ITerrainFeature,

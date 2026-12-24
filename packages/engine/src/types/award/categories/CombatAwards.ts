@@ -7,7 +7,7 @@
 
 import { AutoAwardCategory } from '../../campaign/awards/autoAwardTypes';
 import {
-  IAward,
+  type IAward,
   AwardRarity,
   AwardCategory,
   CriteriaType,

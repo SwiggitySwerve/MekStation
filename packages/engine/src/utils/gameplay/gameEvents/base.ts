@@ -1,6 +1,6 @@
 import type { IGameEventBase } from '@/types/gameplay';
 
-import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
+import { type GameEventType, type GamePhase, GameSide } from '@/types/gameplay';
 import { classifyGameEventVisibility } from '@/utils/gameplay/gameEventVisibility';
 import { generateUUID } from '@/utils/uuid';
 

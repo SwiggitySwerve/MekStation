@@ -391,6 +391,7 @@ export function legalDeclaredTargetIdsForPrimarySelection(options: {
       attackEvent.payload.targetId;
     const initialTarget = currentState.units[initialTargetId];
     if (
+      !initialTarget ||
       isUnavailableWeaponAttackTarget(initialTarget) ||
       initialTarget.side === attacker.side
     ) {
@@ -423,7 +424,7 @@ export function legalDeclaredTargetIdsForPrimarySelection(options: {
         ammoWeaponType,
       }) ?? initialTargetId;
     const resolvedTarget = currentState.units[resolvedTargetId];
-    if (isUnavailableWeaponAttackTarget(resolvedTarget)) {
+    if (!resolvedTarget || isUnavailableWeaponAttackTarget(resolvedTarget)) {
       seenDeclaredWeaponIds.add(weaponId);
       continue;
     }

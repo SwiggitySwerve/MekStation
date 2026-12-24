@@ -13,13 +13,14 @@
  * import from this file or a 3-way cycle returns.
  */
 
+import type { TechBase } from '@/types/enums/TechBase';
+import type { ISelectionMemory } from '@/unit-editor/unitState';
+
 import { resolveXXLEngineSide } from '@/types/construction/EngineType';
 import {
-  IComponentTechBases,
+  type IComponentTechBases,
   TechBaseMode,
 } from '@/types/construction/TechBaseConfiguration';
-import { TechBase } from '@/types/enums/TechBase';
-import { ISelectionMemory } from '@/unit-editor/unitState';
 
 import { isComponentAllowedForTechMode } from './techBaseValidation.compatibility';
 import { getValueWithMemory } from './techBaseValidation.helpers';

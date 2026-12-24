@@ -28,6 +28,7 @@ import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicaliz
 import { matchEventChainDigest } from '@/lib/multiplayer/server/history/matchStoreBranchSegmentReader';
 import { sideOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
 import { toCanonicalJson } from '@/utils/events/hashUtils';
+import { itemAt } from '@/utils/indexed';
 
 function sha256(text: string): string {
   return createHash('sha256').update(text).digest('hex');
@@ -229,7 +230,7 @@ export function compareMatchRecords(
     return { kind: 'other-record' };
   const shared = Math.min(mine.entries.length, theirs.entries.length);
   for (let at = 0; at < shared; at += 1) {
-    if (mine.entries[at].digest !== theirs.entries[at].digest)
+    if (itemAt(mine.entries, at).digest !== itemAt(theirs.entries, at).digest)
       return { kind: 'split', at };
   }
   if (mine.entries.length === theirs.entries.length) return { kind: 'same' };

@@ -19,6 +19,7 @@ import {
 } from '@/utils/gameplay/gameState/radicalHeatSinks';
 import { rollPilotWakeUp } from '@/utils/gameplay/pilotWakeUp';
 import { getHeatShutdownCheck } from '@/utils/gameplay/shutdownStartup';
+import { entryAt } from '@/utils/indexed';
 
 import type { IWeapon } from '../../ai/types';
 import type { IHeatEmissionContext } from './postCombatHeatAccounting';
@@ -203,7 +204,7 @@ export function applyHeatAmmoExplosions(options: {
     maxTechHeatScale,
     manifestsByUnit: options.manifestsByUnit,
   });
-  return { state, unit: state.units[unitId] };
+  return { state, unit: entryAt(state.units, unitId) };
 }
 
 export function applyHeatPilotDamage(options: {

@@ -1,7 +1,7 @@
 import {
   GameEventType,
-  GamePhase,
-  GameSide,
+  type GamePhase,
+  type GameSide,
   type GameEventPayload,
   type GameEventVisibility,
   type IAttackResolvedPayload,

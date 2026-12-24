@@ -16,7 +16,7 @@ import { UnitContract } from '@/types/contracts';
 import { Era } from '@/types/temporal/Era';
 import {
   BattleArmorChassisType,
-  ManipulatorType,
+  type ManipulatorType,
 } from '@/types/unit/PersonnelInterfaces';
 import { createDefaultBattleArmorState } from '@/unit-editor/battleArmorState';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';

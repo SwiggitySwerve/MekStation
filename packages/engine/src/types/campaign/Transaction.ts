@@ -5,8 +5,9 @@
 
 import type { IIdentifiable } from '@/types/core';
 
+import type { Money } from './Money';
+
 import { TransactionType } from './enums/TransactionType';
-import { Money } from './Money';
 
 export { TransactionType };
 

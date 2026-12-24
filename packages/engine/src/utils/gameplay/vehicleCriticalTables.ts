@@ -8,12 +8,13 @@
  * the same shape as MegaMek's Tank / VTOL getCriticalEffect implementations.
  */
 
+import type { IVehicleCritRollResult, VehicleCritKind } from '@/types/gameplay';
+
 import { EngineType } from '@/types/construction/EngineType';
 import {
   VehicleLocation,
   VTOLLocation,
 } from '@/types/construction/UnitLocation';
-import { IVehicleCritRollResult, VehicleCritKind } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
 export interface IVehicleCriticalTableContext {

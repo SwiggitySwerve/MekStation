@@ -124,7 +124,9 @@ export function validateSuppliedMovementPath(input: {
   /** Explicit typed unit/chassis facts for lateral shift legality. */
   readonly lateralShiftUnit?: ILateralShiftUnitContext;
 }): ISuppliedMovementPathValidation {
-  if (input.path.length === 0) {
+  const first = input.path[0];
+  const last = input.path[input.path.length - 1];
+  if (!first || !last) {
     return {
       valid: false,
       reason: 'InvalidPath',
@@ -132,8 +134,6 @@ export function validateSuppliedMovementPath(input: {
     };
   }
 
-  const first = input.path[0];
-  const last = input.path[input.path.length - 1];
   if (!hexEquals(first, input.from) || !hexEquals(last, input.to)) {
     return {
       valid: false,
@@ -195,9 +195,9 @@ export function validateSuppliedMovementPath(input: {
     };
   }
 
-  for (let i = 1; i < input.path.length; i++) {
-    const previous = input.path[i - 1];
-    const current = input.path[i];
+  let previous = first;
+  for (const [offset, current] of input.path.slice(1).entries()) {
+    const i = offset + 1;
     if (hexDistance(previous, current) !== 1) {
       return {
         valid: false,
@@ -244,6 +244,7 @@ export function validateSuppliedMovementPath(input: {
       };
     }
 
+    previous = current;
     totalCost += step.mpCost;
     const maxAllowedCost =
       input.maxCost + (isPavementRoadBonusPath ? pavementRoadBonusMP : 0);

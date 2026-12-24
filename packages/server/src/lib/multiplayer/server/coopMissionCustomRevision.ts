@@ -33,10 +33,11 @@ export function pinCoopCustomRevisions(
   const versions = new Map<string, number>();
   for (const unit of playerUnits) {
     const matches = storedUnits.filter((entry) => entry.unitId === unit.unitId);
-    const stored = matches[0];
+    const [stored, ...others] = matches;
     const custom = isCustomCombatReference(unit.unitRef);
     if (
-      matches.length !== 1 ||
+      !stored ||
+      others.length > 0 ||
       !refMatchesRecordedSource(unit.unitRef, stored.unitSource) ||
       ((custom ||
         (stored.unitRef !== undefined &&

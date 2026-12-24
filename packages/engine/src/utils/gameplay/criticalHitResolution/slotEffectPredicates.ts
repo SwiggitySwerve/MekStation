@@ -1,9 +1,10 @@
-import { isRiscPulseModuleName } from '../riscPulseModule';
-import {
+import type {
   IComponentDamageState,
   ICriticalEffectOptions,
   ICriticalSlotEntry,
 } from './types';
+
+import { isRiscPulseModuleName } from '../riscPulseModule';
 
 const PLAYTEST_3_OPTIONAL_RULE_KEYS = new Set([
   'playtest3',

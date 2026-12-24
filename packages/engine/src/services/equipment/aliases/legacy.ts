@@ -36,14 +36,11 @@ export function parseLegacyMegaMekId(legacyId: string): string | null {
   for (const pattern of patterns) {
     const match = legacyId.match(pattern);
     if (match) {
-      if (match.length === 4) {
-        // With quantity: [full, quantity, techbase, name]
-        techBase = match[2].toLowerCase() as 'is' | 'cl';
-        equipName = match[3].toLowerCase();
-      } else if (match.length === 3) {
-        // Without quantity: [full, techbase, name]
-        techBase = match[1].toLowerCase() as 'is' | 'cl';
-        equipName = match[2].toLowerCase();
+      // Every pattern ends with the tech base and the name.
+      const [tech, name] = match.slice(-2);
+      if (tech && name) {
+        techBase = tech.toLowerCase() as 'is' | 'cl';
+        equipName = name.toLowerCase();
       }
       break;
     }

@@ -5,21 +5,22 @@
  * Conventional fighters are atmospheric-only aircraft that cannot operate in space.
  */
 
+import type { IBlkDocument } from '@/types/formats/BlkFormat';
+import type {
+  IConventionalFighter,
+  ConventionalFighterEngineType,
+} from '@/types/unit/AerospaceInterfaces';
+import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
+import type { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
+
 import {
   decodeBlkConventionalEngine,
   isClanBlkEngine,
   parseBlkEngineTag,
 } from '@/services/conversion/blkEngineIdentity';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
-import { IBlkDocument } from '@/types/formats/BlkFormat';
-import {
-  IConventionalFighter,
-  ConventionalFighterEngineType,
-} from '@/types/unit/AerospaceInterfaces';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { ISerializedUnit } from '@/types/unit/UnitSerialization';
-import { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
 import { calculateAerospaceBVFromUnit } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
 import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightClass';
 
@@ -34,8 +35,8 @@ import {
   parseFighterCockpitType,
 } from './aerospaceUnitHandlerShared';
 import {
-  UnitFieldParseMessages,
-  UnitValidationMessages,
+  type UnitFieldParseMessages,
+  type UnitValidationMessages,
   combineCommonUnitFields,
   createParseMessages,
   createValidationMessages,

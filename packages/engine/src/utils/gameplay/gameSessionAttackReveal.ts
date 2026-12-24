@@ -1,8 +1,8 @@
 import {
   GameEventType,
   GamePhase,
-  IGameSession,
-  IUnitGameState,
+  type IGameSession,
+  type IUnitGameState,
 } from '@/types/gameplay';
 
 import { createAttacksRevealedEvent } from './gameEvents';

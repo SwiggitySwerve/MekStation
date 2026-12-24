@@ -13,17 +13,17 @@
  */
 
 import type { IUnitTechnologyIdentity } from '../../utils/construction/unitTechnology';
-import type { IBlkDocument } from '../formats/BlkFormat';
-import type { IAerospaceBVBreakdown } from './BVBreakdownTypes';
-
-import {
+import type {
   IEntity,
   ITechBaseEntity,
   ITemporalEntity,
   IValuedComponent,
 } from '../core';
-import { WeightClass } from '../enums';
-import { UnitType, IUnitMetadata } from './BattleMechInterfaces';
+import type { WeightClass } from '../enums';
+import type { IBlkDocument } from '../formats/BlkFormat';
+import type { IAerospaceBVBreakdown } from './BVBreakdownTypes';
+
+import { UnitType, type IUnitMetadata } from './BattleMechInterfaces';
 
 // ============================================================================
 // Base Unit Interface

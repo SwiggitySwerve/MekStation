@@ -1,11 +1,11 @@
 import {
-  Facing,
+  type Facing,
   GameEventType,
-  IGameEvent,
-  IUnitFellPayload,
-  IUnitStoodPayload,
-  IUnitStuckPayload,
-  PSRTrigger,
+  type IGameEvent,
+  type IUnitFellPayload,
+  type IUnitStoodPayload,
+  type IUnitStuckPayload,
+  type PSRTrigger,
 } from '@/types/gameplay';
 
 import type { GameplayEventContextArgs } from './eventContext';

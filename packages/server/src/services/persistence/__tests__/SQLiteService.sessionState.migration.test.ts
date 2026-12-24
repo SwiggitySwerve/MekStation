@@ -6,7 +6,8 @@
  * counter, so the second `up` must change neither schema text nor rows.
  */
 
-import Database from 'better-sqlite3';
+import type Database from 'better-sqlite3';
+
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';

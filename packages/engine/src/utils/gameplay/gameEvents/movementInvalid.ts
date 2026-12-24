@@ -1,11 +1,11 @@
 import {
-  Facing,
+  type Facing,
   GameEventType,
   GamePhase,
-  IGameEvent,
-  IHexCoordinate,
-  IMovementInvalidPayload,
-  MovementType,
+  type IGameEvent,
+  type IHexCoordinate,
+  type IMovementInvalidPayload,
+  type MovementType,
 } from '@/types/gameplay';
 
 import type { IGameplayEventContext } from './eventContext';

@@ -5,7 +5,7 @@ import type {
 } from '@/types/gameplay/HexGridInterfaces';
 
 import {
-  ITerrainFeature,
+  type ITerrainFeature,
   TERRAIN_PROPERTIES,
   TerrainType,
 } from '@/types/gameplay/TerrainTypes';

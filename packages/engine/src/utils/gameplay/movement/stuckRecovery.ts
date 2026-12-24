@@ -26,10 +26,9 @@ import { buildPsrUnitModifierInputs } from '@/utils/gameplay/pilotingSkillRolls/
 export function stuckUnitIdsForRecovery(
   units: Readonly<Record<string, IUnitGameState>>,
 ): readonly string[] {
-  return Object.keys(units).filter((unitId) => {
-    const unit = units[unitId];
-    return unit.isStuck === true && !cannotAttemptRecovery(unit);
-  });
+  return Object.entries(units)
+    .filter(([, unit]) => unit.isStuck === true && !cannotAttemptRecovery(unit))
+    .map(([unitId]) => unitId);
 }
 
 function cannotAttemptRecovery(unit: IUnitGameState): boolean {

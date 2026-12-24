@@ -4,16 +4,17 @@
  * Tests for ProtoMech BLK parsing and validation
  */
 
+import type { IBlkDocument } from '@/types/formats/BlkFormat';
+
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { TechBase } from '@/types/enums';
-import { IBlkDocument } from '@/types/formats/BlkFormat';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 import weightOracle from '@/utils/construction/protomech/__tests__/fixtures/weight-java.json';
 import { computeProtoWeight } from '@/utils/construction/protomech/weight';
 
 import {
-  ProtoMechUnitHandler,
+  type ProtoMechUnitHandler,
   createProtoMechHandler,
 } from '../ProtoMechUnitHandler';
 import weightSources from './fixtures/source-load-legality.json';

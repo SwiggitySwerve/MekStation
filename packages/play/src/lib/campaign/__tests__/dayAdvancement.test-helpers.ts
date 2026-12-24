@@ -12,13 +12,15 @@
  *   combined processing, multiple days
  */
 
+import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
+import type { IForce } from '@/types/campaign/Force';
+
 import {
-  ICampaign,
+  type ICampaign,
   createDefaultCampaignOptions,
-  ICampaignOptions,
+  type ICampaignOptions,
 } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
-import { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import {
   MissionStatus,
@@ -26,9 +28,8 @@ import {
   ForceRole,
   FormationLevel,
 } from '@/types/campaign/enums';
-import { IForce } from '@/types/campaign/Force';
 import {
-  IMission,
+  type IMission,
   createContract,
   createMission,
 } from '@/types/campaign/Mission';

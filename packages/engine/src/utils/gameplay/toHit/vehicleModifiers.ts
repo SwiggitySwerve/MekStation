@@ -7,11 +7,12 @@
  * surgically scoped.
  */
 
-import {
+import type {
   VehicleLocation,
   VTOLLocation,
 } from '@/types/construction/UnitLocation';
-import { IToHitModifierDetail } from '@/types/gameplay';
+import type { IToHitModifierDetail } from '@/types/gameplay';
+
 import { TurretType } from '@/types/unit/VehicleInterfaces';
 
 /**

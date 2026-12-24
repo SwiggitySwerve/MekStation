@@ -10,6 +10,8 @@
  * `getAmmunitionEntry`). Never guesses unknown munition types.
  */
 
+import { itemAt } from '@/utils/indexed';
+
 import type { EquipmentCatalogEntry } from '../equipmentBV/types';
 
 import {
@@ -297,7 +299,7 @@ export function evaluateTestAeroAmmoRules(input: {
     const linked = usableAmmo.find((a) => a.group === weaponGroup);
     if (!linked) continue;
 
-    const ammoTypeName = weaponGroup.split(':')[0];
+    const ammoTypeName = itemAt(weaponGroup.split(':'), 0);
     if (SPECIAL_MUNITION_EXEMPT_TYPES.has(ammoTypeName)) continue;
 
     const munitions = resolveAeroAmmoMunitions(linked.mount);

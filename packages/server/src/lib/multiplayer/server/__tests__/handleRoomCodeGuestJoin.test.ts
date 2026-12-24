@@ -5,12 +5,12 @@
  */
 
 import type { ICampaignSessionMembershipPort } from '@/lib/multiplayer/server/bindCampaignSyncConnection';
+import type { CampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { foldRoomCodeGuestReplica } from '@/lib/campaign/coop/roomCodeGuestHydration';
 import { EVENT_TS } from '@/lib/campaign/delivery/__tests__/grantProjectionHarness';
 import { freezeCampaignEvent } from '@/lib/campaign/sync/campaignEventScope';
-import { CampaignHostRegistry } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import {
   handleRoomCodeGuestJoin,
   roomCodeAdmitsGuest,

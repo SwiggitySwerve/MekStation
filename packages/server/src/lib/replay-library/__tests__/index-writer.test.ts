@@ -13,7 +13,6 @@
  */
 
 import { promises as fs } from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 
 import type {
@@ -22,6 +21,7 @@ import type {
   ISwarmReplayManifestEntry,
 } from '@/lib/replay-library/types';
 
+import { makeTempFolder } from '@/test-utils/tempFolders';
 import { GameSide, ReplaySource } from '@/types/gameplay';
 
 import { readReplayIndex } from '../index-reader';
@@ -34,9 +34,7 @@ import {
 // Tmpdir factory + fixture builders
 // ---------------------------------------------------------------------------
 async function makeTmpCwd(): Promise<string> {
-  const dir = await fs.mkdtemp(
-    path.join(os.tmpdir(), 'replay-library-writer-'),
-  );
+  const dir = makeTempFolder('replay-library-writer-');
   await fs.mkdir(path.join(dir, 'simulation-reports'), { recursive: true });
   return dir;
 }
@@ -175,9 +173,7 @@ describe('appendManifestEntry', () => {
     // Edge case — fresh checkout where the writer is the first surface to
     // materialize `simulation-reports/`. We use a tmpdir that does NOT
     // pre-create the subdir.
-    const cwd = await fs.mkdtemp(
-      path.join(os.tmpdir(), 'replay-library-writer-fresh-'),
-    );
+    const cwd = makeTempFolder('replay-library-writer-fresh-');
     await expect(
       fs.access(path.join(cwd, 'simulation-reports')),
     ).rejects.toThrow();

@@ -4,9 +4,8 @@
  */
 
 import type { ILoan } from './Loan';
-
-import { Money } from './Money';
-import { Transaction } from './Transaction';
+import type { Money } from './Money';
+import type { Transaction } from './Transaction';
 
 export interface IFinances {
   transactions: Transaction[];

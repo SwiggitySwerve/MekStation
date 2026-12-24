@@ -3,16 +3,18 @@
  * Initialization, consumption, availability checks, bin selection, totals, and queries.
  */
 
-import {
+import type {
   IAmmoSlotState,
   IAmmoConsumedPayload,
 } from '@/types/gameplay/GameSessionInterfaces';
+
 import {
   getMachineGunArrayBVGroup,
   getMechDiagnosticAmmoBVGroup,
   getNativeAmmoBVGroup,
 } from '@/utils/construction/battleValueAmmo';
 import { torpedoMount } from '@/utils/gameplay/underwaterAttacks';
+import { itemAt } from '@/utils/indexed';
 
 import type { IAmmoConstructionData, IAmmoConsumeResult } from './types';
 
@@ -416,7 +418,7 @@ export function selectRandomAmmoBin(
 
   const roll = diceRoller();
   const index = (roll - 1) % nonEmptyBins.length;
-  return nonEmptyBins[index].binId;
+  return itemAt(nonEmptyBins, index).binId;
 }
 
 /**

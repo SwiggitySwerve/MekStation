@@ -1,6 +1,7 @@
 import type { IAttackResolvedPayload, IGameEvent } from '@/types/gameplay';
 
 import { GameEventType } from '@/types/gameplay';
+import { itemAt } from '@/utils/indexed';
 
 /**
  * One shot stays one `AttackResolved`. The groups of a cluster weapon resolve
@@ -25,9 +26,11 @@ export function mergeHitGroupEvents(
     (sum, group) => sum + (group.targetHeat ?? 0),
     0,
   );
+  const firstGroup = itemAt(groups, 0);
+  const firstSequence = itemAt(events, 0).sequence;
   const payload: IAttackResolvedPayload = {
-    ...(landed[0] ?? groups[0]),
-    heat: groups[0].heat,
+    ...(landed[0] ?? firstGroup),
+    heat: firstGroup.heat,
     ...(landed.length > 0
       ? { damage: landed.reduce((sum, group) => sum + (group.damage ?? 0), 0) }
       : {}),
@@ -41,7 +44,7 @@ export function mergeHitGroupEvents(
     })),
   };
   return [
-    { ...resolved[0], payload },
+    { ...itemAt(resolved, 0), payload },
     ...events.filter((event) => event.type !== GameEventType.AttackResolved),
-  ].map((event, index) => ({ ...event, sequence: events[0].sequence + index }));
+  ].map((event, index) => ({ ...event, sequence: firstSequence + index }));
 }

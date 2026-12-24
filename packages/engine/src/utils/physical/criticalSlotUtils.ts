@@ -121,9 +121,9 @@ export function canAllocateSlots(
 export function parsePipeSeparatedCritEntry(
   entry: string,
 ): readonly [string] | readonly [string, string] {
-  if (entry.includes('|')) {
-    const parts = entry.split('|');
-    return [parts[0].trim(), parts[1].trim()] as const;
+  const [first, second] = entry.split('|');
+  if (first !== undefined && second !== undefined) {
+    return [first.trim(), second.trim()] as const;
   }
   return [entry] as const;
 }

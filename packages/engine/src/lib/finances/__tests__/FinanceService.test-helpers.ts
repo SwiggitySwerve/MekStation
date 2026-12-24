@@ -13,13 +13,18 @@
  *   breach/cancelled/aborted statuses
  */
 
+import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
+import type { IForce } from '@/types/campaign/Force';
+import type { IFinances } from '@/types/campaign/IFinances';
+import type { IMission } from '@/types/campaign/Mission';
+import type { Transaction } from '@/types/campaign/Transaction';
+
 import {
-  ICampaign,
+  type ICampaign,
   createDefaultCampaignOptions,
-  ICampaignOptions,
+  type ICampaignOptions,
 } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
-import { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import {
   MissionStatus,
@@ -28,13 +33,9 @@ import {
   FormationLevel,
 } from '@/types/campaign/enums';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
-import { IForce } from '@/types/campaign/Force';
-import { IFinances } from '@/types/campaign/IFinances';
-import { IContract, createContract } from '@/types/campaign/Mission';
-import { IMission } from '@/types/campaign/Mission';
+import { type IContract, createContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
 import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
-import { Transaction } from '@/types/campaign/Transaction';
 
 import {
   recordTransaction,

@@ -11,6 +11,7 @@ import { CURRENT_CAMPAIGN_SCHEMA_VERSION } from '@/lib/campaign/persistence/camp
 import { matchesAssignment } from '@/services/campaignPersistence/CampaignUnitConstructionStore';
 import { HOSTED_ENCOUNTER_LINKS_TABLE } from '@/services/encounter/HostedEncounterLink';
 import { parseRosterUnitSource } from '@/types/campaign/RosterUnitSource';
+import { itemAt } from '@/utils/indexed';
 
 import { canonicalJson, sha256Hex } from '../sqlite/sqliteCanonical';
 import { customDesignId, type IDesignIndex } from './designLinks';
@@ -192,7 +193,8 @@ export function scanCampaigns(
     text(row.cells.id),
   );
   const parsed = new Map<string, IParsedCampaign>();
-  for (const [id, [row]] of rows) parsed.set(id, identify(row, out));
+  for (const [id, group] of rows)
+    parsed.set(id, identify(itemAt(group, 0), out));
   for (const [table, column] of CAMPAIGN_SCOPED) {
     for (const row of reader.table(table).rows) {
       const campaignId = text(row.cells[column]);

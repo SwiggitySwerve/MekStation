@@ -4,10 +4,10 @@
  * Domain types for unit search, browsing, and filtering.
  */
 
-import { Era } from '@/types/enums/Era';
-import { TechBase } from '@/types/enums/TechBase';
-import { WeightClass } from '@/types/enums/WeightClass';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import type { Era } from '@/types/enums/Era';
+import type { TechBase } from '@/types/enums/TechBase';
+import type { WeightClass } from '@/types/enums/WeightClass';
+import type { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 export const UNIT_FAMILIES = [
   'battlemechs',

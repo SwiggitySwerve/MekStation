@@ -69,9 +69,11 @@ function playerRoster(
   const groups = body.forces.filter(([id]) => id === forceId);
   const slots = assignedSlots(force);
   const requested = new Set(selected ?? members);
+  const [group, ...otherGroups] = groups;
   if (
-    groups.length !== 1 ||
-    groups[0][1].id !== forceId ||
+    !group ||
+    otherGroups.length > 0 ||
+    group[1].id !== forceId ||
     !members ||
     requested.size !== slots.length ||
     new Set(slots.map((slot) => slot.rosterUnitId)).size !== requested.size ||
@@ -87,17 +89,18 @@ function playerRoster(
   return slots.map((slot) => {
     const unitId = slot.rosterUnitId;
     const matches = roster.units.filter((unit) => unit.unitId === unitId);
+    const [unit, ...otherUnits] = matches;
     if (
       slot.campaignId !== campaignId ||
       !unitId ||
       !members.includes(unitId) ||
       !requested.has(unitId) ||
-      matches.length !== 1
+      !unit ||
+      otherUnits.length > 0
     )
       throw new Error(
         'The force must name each original campaign unit exactly once',
       );
-    const unit = matches[0];
     if (
       !slot.unitId ||
       !unit.unitRef ||
@@ -112,8 +115,8 @@ function playerRoster(
     const pilots = roster.pilots.filter(
       (pilot) => pilot.pilotId === slot.pilotId,
     );
-    const pilot = pilots[0];
-    if (pilots.length !== 1 || unit.pilotId !== pilot.pilotId)
+    const [pilot, ...otherPilots] = pilots;
+    if (!pilot || otherPilots.length > 0 || unit.pilotId !== pilot.pilotId)
       throw new Error('The assigned pilot does not match the campaign roster');
     // The desk shows the same verdict, so it never offers a refused unit.
     const blocker = soloDeploymentBlocker(

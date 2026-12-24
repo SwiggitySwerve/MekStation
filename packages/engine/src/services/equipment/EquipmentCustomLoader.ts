@@ -1,7 +1,7 @@
-import { IAmmunition } from '@/types/equipment/AmmunitionTypes';
-import { IElectronics } from '@/types/equipment/ElectronicsTypes';
-import { IMiscEquipment } from '@/types/equipment/MiscEquipmentTypes';
-import { IWeapon } from '@/types/equipment/weapons/interfaces';
+import type { IAmmunition } from '@/types/equipment/AmmunitionTypes';
+import type { IElectronics } from '@/types/equipment/ElectronicsTypes';
+import type { IMiscEquipment } from '@/types/equipment/MiscEquipmentTypes';
+import type { IWeapon } from '@/types/equipment/weapons/interfaces';
 
 import type { IEquipmentLoadResult } from './EquipmentLoaderTypes';
 

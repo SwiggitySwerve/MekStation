@@ -6,13 +6,13 @@ import type { IUnitTechBaseIdentity } from '@/types/construction/TechBaseConfigu
  * Battle Armor are squad-based units with individual troopers.
  */
 import type { IUnitContract } from '@/types/contracts';
+import type { IEquipmentItem } from '@/types/equipment';
 import type { UnitIdentityActions } from '@/unit-editor/unitStoreIdentityActions';
 import type { IBABreakdown } from '@/utils/construction/battlearmor/battleArmorBV';
 
 import { BattleArmorLocation } from '@/types/construction/UnitLocation';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
-import { IEquipmentItem } from '@/types/equipment';
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { BAArmorType } from '@/types/unit/BattleArmorInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -20,7 +20,7 @@ import {
   BattleArmorChassisType,
   BattleArmorWeightClass,
   ManipulatorType,
-  IBattleArmorMountedEquipment,
+  type IBattleArmorMountedEquipment,
 } from '@/types/unit/PersonnelInterfaces';
 import { deriveBattleArmorSuitMassFromState } from '@/utils/construction/battlearmor/suitMass';
 import { composeUnitName } from '@/utils/unit/composeUnitName';

@@ -1,9 +1,9 @@
 import {
   Facing,
-  GameSide,
-  IComponentDamageState,
-  IHexGrid,
-  IUnitGameState,
+  type GameSide,
+  type IComponentDamageState,
+  type IHexGrid,
+  type IUnitGameState,
   LockState,
   MovementType,
 } from '@/types/gameplay';

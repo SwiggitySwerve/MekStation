@@ -42,6 +42,7 @@ import {
   invalidBattleEventIndex,
 } from '@/utils/gameplay/battleOpening';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
+import { itemAt } from '@/utils/indexed';
 
 // =============================================================================
 // Event coercion
@@ -140,13 +141,14 @@ export function buildMirrorSessionGated(
   rawEvents: readonly unknown[],
 ): MirrorSessionGateResult {
   const ordered = orderGameEvents(rawEvents);
-  if (ordered.length === 0) return { kind: 'pending' };
+  const [seed] = ordered;
+  if (!seed) return { kind: 'pending' };
   // The seed event MUST be `GameCreated` for `hydrateGameSessionFromEvents`
   // to recover the config + unit roster. A fog-on stream can omit
   // mid-match events but never the public `GameCreated` seed, so the
   // mirror always has a roster to render.
-  if (ordered[0].type !== GameEventType.GameCreated) return { kind: 'pending' };
-  const streamId = ordered[0].gameId;
+  if (seed.type !== GameEventType.GameCreated) return { kind: 'pending' };
+  const streamId = seed.gameId;
   const gated = gateReplaySurfaceHistory(ordered, {
     surfaceId: 'live-catch-up',
     streamId,
@@ -159,12 +161,12 @@ export function buildMirrorSessionGated(
       streamId,
       blockedEvents: gated.blockedEvents,
     };
-  const opening = gated.events[0].payload as IGameCreatedPayload;
+  const opening = itemAt(gated.events, 0).payload as IGameCreatedPayload;
   const recorded = battleRuleEnabled(opening, 'recordedHouseRules');
   if (recorded) {
     const index = invalidBattleEventIndex(streamId, gated.events, true);
     if (index !== -1) {
-      const event = gated.events[index];
+      const event = itemAt(gated.events, index);
       return {
         kind: 'blocked',
         streamId,

@@ -17,11 +17,11 @@ export function addInventoryItem(
   const existingIndex = current.findIndex(
     (entry) => entry.inventoryId === item.inventoryId,
   );
-  if (existingIndex < 0) {
+  const existing = current[existingIndex];
+  if (!existing) {
     return [...current, item];
   }
 
-  const existing = current[existingIndex];
   const next = [...current];
   next[existingIndex] = {
     ...existing,

@@ -1,5 +1,7 @@
 import type { RandomFn } from '@/types/campaign/events/randomEventTypes';
 
+import { itemAt } from '@/utils/indexed';
+
 export function rollForEvent(probability: number, random: RandomFn): boolean {
   return random() < probability;
 }
@@ -9,7 +11,7 @@ export function selectRandomEvent<T>(
   random: RandomFn,
 ): T {
   const index = Math.floor(random() * events.length);
-  return events[index];
+  return itemAt(events, index);
 }
 
 export function selectWeightedEvent<T>(
@@ -22,7 +24,7 @@ export function selectWeightedEvent<T>(
     roll -= entry.weight;
     if (roll <= 0) return entry.item;
   }
-  return events[events.length - 1].item;
+  return itemAt(events, events.length - 1).item;
 }
 
 export function isMonday(dateStr: string): boolean {

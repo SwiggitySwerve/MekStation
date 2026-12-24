@@ -4,6 +4,7 @@ import type {
 } from '@/types/gameplay/GameSessionInterfaces';
 
 import { GameEventType } from '@/types/gameplay/GameSessionInterfaces';
+import { getBrowserPage } from '@/utils/browserPage';
 import {
   applyBattlefieldWreckTerrainForSessionEvents,
   terrainChangedPayloadFromBattlefieldWreckResult,
@@ -43,7 +44,7 @@ export function persistNewInteractiveSessionEvents(
   sessionBeforeEvents: IGameSession,
 ): void {
   const matchLog = getInteractiveSessionHost()?.matchLog;
-  if (typeof window === 'undefined' || !matchLog) return;
+  if (getBrowserPage() === undefined || !matchLog) return;
   if (context.hasMatchLogDiverged()) return;
 
   const session = context.getSession();

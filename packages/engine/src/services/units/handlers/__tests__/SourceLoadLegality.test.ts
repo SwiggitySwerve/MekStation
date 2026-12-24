@@ -2,12 +2,13 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import type { IBlkDocument } from '@/types/formats/BlkFormat';
+
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import {
   getUnitTypeRegistry,
   UnitTypeRegistry,
 } from '@/services/units/UnitTypeRegistry';
-import { IBlkDocument } from '@/types/formats/BlkFormat';
 import { isSmallCraft } from '@/types/unit/AerospaceInterfaces';
 import { isVTOL } from '@/types/unit/VehicleInterfaces';
 

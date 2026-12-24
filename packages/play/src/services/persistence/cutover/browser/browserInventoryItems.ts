@@ -5,6 +5,7 @@
  */
 
 import { hashState } from '@/utils/events/hashUtils';
+import { itemAt } from '@/utils/indexed';
 
 import {
   BrowserInventoryIssueCode,
@@ -64,7 +65,7 @@ function statusOf(
   for (const issue of issues) {
     worst = Math.min(worst, STATUS_ORDER.indexOf(ISSUE_STATUS[issue.code]));
   }
-  return STATUS_ORDER[worst];
+  return itemAt(STATUS_ORDER, worst);
 }
 
 /** Mutable while readers and the link pass work on it; frozen into an item. */

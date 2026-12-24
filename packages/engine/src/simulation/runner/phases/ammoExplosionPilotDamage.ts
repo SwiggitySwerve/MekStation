@@ -1,8 +1,8 @@
 import {
   GameEventType,
-  GamePhase,
-  IGameEvent,
-  IGameState,
+  type GamePhase,
+  type IGameEvent,
+  type IGameState,
 } from '@/types/gameplay';
 import {
   resolveBattleMechAmmoExplosionPilotDamage,

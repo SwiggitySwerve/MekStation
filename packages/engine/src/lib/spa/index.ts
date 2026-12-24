@@ -57,12 +57,15 @@ export function isOfferedSPA(spa: ISPADefinition): boolean {
  * stand-in for a removed ability so a saved pilot still reads by name.
  */
 export function getOwnedSPADefinition(rawId: string): ISPADefinition | null {
-  if (!Object.hasOwn(RETIRED_PILOT_ABILITIES, rawId)) {
+  const retiredName = Object.hasOwn(RETIRED_PILOT_ABILITIES, rawId)
+    ? RETIRED_PILOT_ABILITIES[rawId]
+    : undefined;
+  if (retiredName === undefined) {
     return getSPADefinition(rawId);
   }
   return {
     id: rawId,
-    displayName: RETIRED_PILOT_ABILITIES[rawId],
+    displayName: retiredName,
     description: 'An old ability that was removed from the game.',
     category: 'miscellaneous',
     source: 'Legacy',

@@ -165,7 +165,7 @@ export function parseBlkEngineTag(
   if (!readers.includes(family.toLowerCase())) {
     // Retain the document's legacy numeric projection without interpreting an
     // ignored tag as engine identity. Family handlers decide runtime meaning.
-    const value = Number.parseFloat(Array.isArray(raw) ? raw[0] : raw);
+    const value = Number.parseFloat(String(Array.isArray(raw) ? raw[0] : raw));
     return Number.isNaN(value) ? undefined : value;
   }
   const text = Array.isArray(raw) ? raw.join('\n').trim() : raw.trim();

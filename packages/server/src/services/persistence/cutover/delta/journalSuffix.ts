@@ -22,6 +22,7 @@ import { ROOT_EVENT_BRANCH_ID } from '@/lib/events/journal/EventJournalContract'
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { hashState } from '@/utils/events/hashUtils';
+import { itemAt } from '@/utils/indexed';
 
 import type { ITableDiff } from './tableDiff';
 
@@ -132,6 +133,7 @@ function verifyPin(
   const [event] = page;
   if (
     page.length !== 1 ||
+    !event ||
     event.streamRevision !== to.revision ||
     event.previousStreamEventDigest !== from.digest ||
     event.eventDigest !== to.digest
@@ -149,15 +151,18 @@ function verifyPin(
   );
   if (
     added.length !== 1 ||
-    textCell(tables.events?.after.get(added[0]), 'event_id') !== event.eventId
+    textCell(tables.events?.after.get(itemAt(added, 0)), 'event_id') !==
+      event.eventId
   )
     return fail('event_journal_events');
-  explain(tables.events, added[0]);
+  explain(tables.events, itemAt(added, 0));
 
   const batches = rowsWhere(tables.batches, 'command_id', event.commandId);
-  const batch = tables.batches?.after.get(batches[0]);
+  const [batchKey] = batches;
+  if (batchKey === undefined || batches.length !== 1)
+    return fail('event_journal_batches');
+  const batch = tables.batches?.after.get(batchKey);
   if (
-    batches.length !== 1 ||
     textCell(batch, 'stream_type') !== stream.streamType ||
     textCell(batch, 'stream_id') !== pin.campaignId ||
     textCell(batch, 'branch_id') !== from.branchId ||
@@ -168,7 +173,7 @@ function verifyPin(
     integerCell(batch, 'last_commit_position') !== event.commitPosition
   )
     return fail('event_journal_batches');
-  explain(tables.batches, batches[0]);
+  explain(tables.batches, batchKey);
   // Relations are inside the verified event digest; they may only name it.
   for (const table of [tables.entityRefs, tables.causations])
     for (const key of rowsWhere(table, 'event_id', event.eventId))
@@ -178,15 +183,17 @@ function verifyPin(
     (key) =>
       textCell(tables.heads?.after.get(key), 'stream_id') === pin.campaignId,
   );
-  const head = tables.heads?.after.get(heads[0]);
+  const [headKey] = heads;
+  if (headKey === undefined || heads.length !== 1)
+    return fail('event_journal_stream_heads');
+  const head = tables.heads?.after.get(headKey);
   if (
-    heads.length !== 1 ||
     textCell(head, 'stream_type') !== stream.streamType ||
     integerCell(head, 'stream_revision') !== to.revision ||
     textCell(head, 'event_digest') !== to.digest
   )
     return fail('event_journal_stream_heads');
-  explain(tables.heads, heads[0]);
+  explain(tables.heads, headKey);
   return event.commitPosition;
 }
 
@@ -211,13 +218,20 @@ export function verifyJournalSuffix(
   const state = tables.storeState;
   if (!state || !positions.length) return positions.length;
   const [key] = state.changed;
-  const start = integerCell(state.before.get(key), 'last_commit_position');
-  const end = integerCell(state.after.get(key), 'last_commit_position');
+  const start = integerCell(
+    key === undefined ? undefined : state.before.get(key),
+    'last_commit_position',
+  );
+  const end = integerCell(
+    key === undefined ? undefined : state.after.get(key),
+    'last_commit_position',
+  );
   const expected = Array.from(
     { length: positions.length },
     (_, index) => (start ?? NaN) + index + 1,
   );
   if (
+    key !== undefined &&
     state.changed.length === 1 &&
     start !== undefined &&
     end === start + positions.length &&

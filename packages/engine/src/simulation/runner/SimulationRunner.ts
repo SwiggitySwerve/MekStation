@@ -3,8 +3,8 @@ import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolutio
 import {
   GameEventType,
   GamePhase,
-  IGameEvent,
-  IMovementCapability,
+  type IGameEvent,
+  type IMovementCapability,
   ReplaySource,
   type IGameSession,
 } from '@/types/gameplay';
@@ -16,14 +16,15 @@ import { runObjectiveControlPass } from '@/utils/gameplay/objectives';
 
 import type { IAIPlayer, AIPlayerFactory } from '../ai/IAIPlayer';
 import type { IWeapon } from '../ai/types';
+import type { ISimulationConfig } from '../core/types';
+import type { IViolation } from '../invariants/types';
+import type { IDetectorConfig, ISimulationRunResult } from './types';
 
 import { BotPlayer } from '../ai/BotPlayer';
 import { SideKeyedAIPlayer } from '../ai/SideKeyedAIPlayer';
 import { DEFAULT_BEHAVIOR } from '../ai/types';
 import { SeededRandom } from '../core/SeededRandom';
-import { ISimulationConfig } from '../core/types';
 import { InvariantRunner } from '../invariants/InvariantRunner';
-import { IViolation } from '../invariants/types';
 import { determineMatchTerminalState } from './matchTerminalState';
 import {
   runAttackPhase,
@@ -49,7 +50,7 @@ import {
   convertAnomaliesToViolations,
   createAnomalyDetectors,
   createKeyMomentDetector,
-  IAnomalyDetectors,
+  type IAnomalyDetectors,
   runAllAnomalyDetectors,
 } from './SimulationRunnerDetection';
 import { createRunnerOpening } from './SimulationRunnerOpening';
@@ -64,7 +65,6 @@ import {
 } from './SimulationRunnerState';
 import { createRunnerBoard } from './SimulationRunnerSupport';
 import { appendRunnerGameEndedEvent } from './SimulationRunnerTerminalEvent';
-import { IDetectorConfig, ISimulationRunResult } from './types';
 
 /**
  * Default AI player factory — constructs a `BotPlayer` with the supplied

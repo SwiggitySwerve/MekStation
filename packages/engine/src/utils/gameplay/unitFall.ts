@@ -20,6 +20,8 @@ import type {
   IFallDrop,
 } from '@/types/gameplay/GameSessionStateTypes';
 
+import { entryAt, itemAt } from '@/utils/indexed';
+
 import type { D6Roller } from './diceTypes';
 
 import {
@@ -207,16 +209,16 @@ export function unitFallEvents(
               edgeTrigger: spend.edgeTrigger,
               edgeSupersededLocation: spend.edgeSupersededLocation,
             })),
-            edgePointsRemaining:
-              edgeSpends[edgeSpends.length - 1].edgePointsRemaining,
+            edgePointsRemaining: itemAt(edgeSpends, edgeSpends.length - 1)
+              .edgePointsRemaining,
           }
         : {}),
     }),
   );
-  const fellId = current.events[current.events.length - 1].id;
+  const fellId = itemAt(current.events, current.events.length - 1).id;
   // The torso turns with the hips (TWRulesPSR.java:92-95). UnitFell has never
   // carried the torso, so an older log must not start turning it.
-  const { secondaryFacing } = current.currentState.units[unitId];
+  const { secondaryFacing } = entryAt(current.currentState.units, unitId);
   if (secondaryFacing !== undefined && secondaryFacing !== result.newFacing) {
     current = appendEvent(
       current,
@@ -235,7 +237,7 @@ export function unitFallEvents(
   }
 
   for (const cluster of result.clusters) {
-    if (current.currentState.units[unitId].destroyed) break;
+    if (entryAt(current.currentState.units, unitId).destroyed) break;
     current = appendFallCluster(
       { session: current, unitId, d6Roller },
       cluster,
@@ -243,7 +245,7 @@ export function unitFallEvents(
     );
   }
 
-  const landed = current.currentState.units[unitId];
+  const landed = entryAt(current.currentState.units, unitId);
   const pilotDamage = landed.destroyed
     ? 0
     : resolveFallPilotDamageAvoidance(
@@ -310,10 +312,9 @@ function appendFallCluster(
     phase,
     d6Roller,
   });
-  if (session.currentState.units[unitId].destroyed) return session;
-  const damageState = buildDamageStateFromUnit(
-    session.currentState.units[unitId],
-  );
+  const struck = entryAt(session.currentState.units, unitId);
+  if (struck.destroyed) return session;
+  const damageState = buildDamageStateFromUnit(struck);
   const damageResult = resolveDamage(
     { ...damageState, turn },
     cluster.location,
@@ -357,7 +358,10 @@ function appendFallCluster(
         { ...step, session: current },
         throughArmorLocation,
         true,
-        hardenedCriticalModifier(firstHit, damageState.armorTypeByLocation),
+        hardenedCriticalModifier(
+          itemAt(damageResult.result.locationDamages, 0),
+          damageState.armorTypeByLocation,
+        ),
       )
     : current;
 }
@@ -376,7 +380,7 @@ function appendFallCritical(
 ): ICombatLog {
   const { d6Roller, session, unitId } = step;
   const { turn } = session.currentState;
-  const unit = session.currentState.units[unitId];
+  const unit = entryAt(session.currentState.units, unitId);
   if (unit.destroyed) return session;
 
   const manifest = criticalSlotsNow(unit);
@@ -435,7 +439,7 @@ function appendFallCritical(
 function appendFallPilotDamage(step: IFallStep, wounds: number): ICombatLog {
   const { d6Roller, session, unitId } = step;
   const { phase, turn } = session.currentState;
-  const unit = session.currentState.units[unitId];
+  const unit = entryAt(session.currentState.units, unitId);
   const totalWounds = unit.pilotWounds + wounds;
   const check = resolvePilotConsciousnessCheck(
     totalWounds,

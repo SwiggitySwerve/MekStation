@@ -19,7 +19,12 @@ import type {
   IBattleArmorSwarmDismountResult,
 } from '@/types/gameplay';
 
-import { D6Roller, defaultD6Roller, roll2d6 } from '../diceTypes';
+import {
+  type D6Roller,
+  defaultD6Roller,
+  dicePair,
+  roll2d6,
+} from '../diceTypes';
 import { battleArmorResolveDamage } from './damage';
 import { getSurvivingTroopers, setSwarmTarget } from './state';
 
@@ -100,7 +105,8 @@ export function resolveSwarmAttach(params: ISwarmAttachParams): {
   }
 
   const diceRoller = params.diceRoller ?? defaultD6Roller;
-  const { dice, total } = roll2d6(diceRoller);
+  const roll = roll2d6(diceRoller);
+  const { total } = roll;
   const targetNumber =
     params.targetPilotingSkill +
     SWARM_ATTACH_TARGET_PILOTING_BONUS +
@@ -113,7 +119,7 @@ export function resolveSwarmAttach(params: ISwarmAttachParams): {
 
   return {
     result: {
-      attackerDice: [dice[0], dice[1]],
+      attackerDice: dicePair(roll),
       attackerRoll: total,
       targetNumber,
       success,
@@ -195,14 +201,15 @@ export function resolveSwarmDismount(params: ISwarmDismountParams): {
   readonly damageResult?: IBattleArmorResolveDamageResult;
 } {
   const diceRoller = params.diceRoller ?? defaultD6Roller;
-  const { dice, total } = roll2d6(diceRoller);
+  const roll = roll2d6(diceRoller);
+  const { total } = roll;
   const targetNumber = SWARM_DISMOUNT_TARGET_NUMBER;
   const success = total >= targetNumber;
 
   if (!success) {
     return {
       result: {
-        pilotingDice: [dice[0], dice[1]],
+        pilotingDice: dicePair(roll),
         pilotingRoll: total,
         targetNumber,
         success: false,
@@ -226,7 +233,7 @@ export function resolveSwarmDismount(params: ISwarmDismountParams): {
 
   return {
     result: {
-      pilotingDice: [dice[0], dice[1]],
+      pilotingDice: dicePair(roll),
       pilotingRoll: total,
       targetNumber,
       success: true,

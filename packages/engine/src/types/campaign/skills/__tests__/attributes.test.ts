@@ -1,4 +1,4 @@
-import { getAttributeModifier, IAttributes } from '../IAttributes';
+import { getAttributeModifier, type IAttributes } from '../IAttributes';
 
 describe('IAttributes', () => {
   describe('getAttributeModifier()', () => {

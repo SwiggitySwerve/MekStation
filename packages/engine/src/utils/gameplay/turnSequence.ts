@@ -78,7 +78,7 @@ export function rollInitiative(
   // Per `add-quick-resolve-monte-carlo`: accept an injectable D6 roller
   // so the Monte Carlo wrapper can drive initiative deterministically
   // from a SeededRandom. Default preserves prior behavior (Math.random).
-  const rolls = {
+  const rolls: Record<GameSide, number> = {
     [GameSide.Player]: roll2d6(diceRoller),
     [GameSide.Opponent]: roll2d6(diceRoller),
   };
@@ -135,6 +135,7 @@ export function rollInitiative(
 
   const sequence = session.events.length;
   const { turn } = session.currentState;
+  const [firstReroll, secondReroll] = rerolled;
   const initiativeRolledEvent = createInitiativeRolledEvent(
     session.id,
     sequence,
@@ -144,10 +145,10 @@ export function rollInitiative(
     winner,
     actualMovesFirst,
     { playerModifier, opponentModifier },
-    rerolled.length > 0
+    firstReroll !== undefined
       ? {
-          side: rerolled[0],
-          secondSide: rerolled[1],
+          side: firstReroll,
+          secondSide: secondReroll,
           originalPlayerRoll: beforeReroll[GameSide.Player],
           originalOpponentRoll: beforeReroll[GameSide.Opponent],
         }

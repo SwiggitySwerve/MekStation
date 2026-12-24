@@ -1,8 +1,8 @@
 import { TechBase, RulesLevel, Era } from '@/types/enums';
-import { EquipmentCategory, IEquipmentItem } from '@/types/equipment';
+import { EquipmentCategory, type IEquipmentItem } from '@/types/equipment';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
-  IValidatableUnit,
+  type IValidatableUnit,
   UnitCategory,
 } from '@/types/validation/UnitValidationInterfaces';
 

@@ -4,7 +4,7 @@
  * Tests for unit position management utilities.
  */
 
-import { Facing, IHexCoordinate, IUnitPosition } from '@/types/gameplay';
+import { Facing, IHexCoordinate, type IUnitPosition } from '@/types/gameplay';
 
 import {
   createUnitPosition,

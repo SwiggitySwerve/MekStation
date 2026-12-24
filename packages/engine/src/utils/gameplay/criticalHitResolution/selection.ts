@@ -1,13 +1,16 @@
-import { D6Roller, roll2d6 } from '../hitLocation';
-import { createEdgeState, resolveEdgeBattleMechTrigger } from '../spaModifiers';
-import { normalizeLocation } from './manifest';
-import {
+import { itemAt } from '@/utils/indexed';
+
+import type {
   CombatLocation,
   CriticalSlotManifest,
   ICriticalEdgeOptions,
   ICriticalHitDeterminationResult,
   ICriticalSlotEntry,
 } from './types';
+
+import { type D6Roller, roll2d6 } from '../hitLocation';
+import { createEdgeState, resolveEdgeBattleMechTrigger } from '../spaModifiers';
+import { normalizeLocation } from './manifest';
 
 const CRITICAL_EXPLOSION_EDGE_TRIGGER = 'edge_when_explosion' as const;
 
@@ -161,7 +164,7 @@ export function selectSlotFromLocation<T>(
     }
 
     const index = rollValue % slots.length;
-    const slot = slots[index];
+    const slot = itemAt(slots, index);
     if (isCandidate(slot)) {
       return slot;
     }

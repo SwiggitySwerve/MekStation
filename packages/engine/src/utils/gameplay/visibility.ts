@@ -2,16 +2,16 @@
  * Per-player unit visibility helpers for fog-of-war filtering.
  */
 
+import type {
+  GameSide,
+  IGameSession,
+  IGameState,
+  IGameUnit,
+  IUnitGameState,
+} from '@/types/gameplay/GameSessionInterfaces';
 import type { IHexGrid } from '@/types/gameplay/HexGridInterfaces';
 
 import { sideOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
-import {
-  GameSide,
-  type IGameSession,
-  type IGameState,
-  type IGameUnit,
-  type IUnitGameState,
-} from '@/types/gameplay/GameSessionInterfaces';
 
 import { hexDistance } from './hexMath';
 import {

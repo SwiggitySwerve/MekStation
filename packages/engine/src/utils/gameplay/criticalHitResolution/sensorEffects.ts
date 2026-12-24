@@ -1,7 +1,8 @@
-import { CriticalEffectType, ICriticalEffect } from '@/types/gameplay';
+import { CriticalEffectType, type ICriticalEffect } from '@/types/gameplay';
+
+import type { CriticalHitEvent, IComponentDamageState } from './types';
 
 import { LIFE_SUPPORT_DESTRUCTION_THRESHOLD } from './constants';
-import { CriticalHitEvent, IComponentDamageState } from './types';
 
 export function applySensorHit(
   _unitId: string,

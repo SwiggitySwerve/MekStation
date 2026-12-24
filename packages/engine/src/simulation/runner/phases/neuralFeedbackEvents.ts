@@ -3,8 +3,8 @@ import type { resolveDamage } from '@/utils/gameplay/damage';
 import {
   GameEventType,
   GamePhase,
-  IGameEvent,
-  IUnitGameState,
+  type IGameEvent,
+  type IUnitGameState,
 } from '@/types/gameplay';
 
 import { createGameEvent } from './utils';

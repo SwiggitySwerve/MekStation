@@ -8,13 +8,13 @@
  * - UnitRepository: Has versioning and snapshot logic (not standard CRUD)
  */
 
+import type { ICrudRepository } from '@/services/core/ICrudRepository';
 import type { IContact, IStoredContact } from '@/types/vault';
 
 import {
   createSingleton,
   type SingletonFactory,
 } from '@/services/core/createSingleton';
-import { ICrudRepository } from '@/services/core/ICrudRepository';
 import { getSQLiteService } from '@/services/persistence';
 
 // =============================================================================

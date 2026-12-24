@@ -17,7 +17,10 @@ import {
   decodeFriendCode,
 } from '@/services/vault/IdentityService';
 
-import { ContactRepository, getContactRepository } from './ContactRepository';
+import {
+  type ContactRepository,
+  getContactRepository,
+} from './ContactRepository';
 import { getIdentityRepository } from './IdentityRepository';
 
 // =============================================================================

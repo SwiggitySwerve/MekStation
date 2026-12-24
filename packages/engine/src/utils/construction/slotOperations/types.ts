@@ -1,6 +1,5 @@
+import type { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import type { IEquipmentSlotAllocation } from '@/types/equipment/MountedEquipment';
-
-import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 
 export interface SlotAssignment extends IEquipmentSlotAllocation {
   readonly instanceId: string;

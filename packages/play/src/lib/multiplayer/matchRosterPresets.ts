@@ -24,7 +24,10 @@ type BootstrapSide = IMatchUnitBootstrapEntry['side'];
 export const DEFAULT_MATCH_ROSTER_PRESET_ID: MatchRosterPresetId =
   'assault-vs-heavy';
 
-export const MATCH_ROSTER_PRESETS: readonly IMatchRosterPreset[] = [
+export const MATCH_ROSTER_PRESETS: readonly [
+  IMatchRosterPreset,
+  ...IMatchRosterPreset[],
+] = [
   {
     id: 'assault-vs-heavy',
     label: 'Atlas vs Marauder',
@@ -56,7 +59,10 @@ export interface IMatchRosterUnitOption {
   readonly unitName: string;
 }
 
-export const MATCH_ROSTER_UNIT_OPTIONS: readonly IMatchRosterUnitOption[] = [
+export const MATCH_ROSTER_UNIT_OPTIONS: readonly [
+  IMatchRosterUnitOption,
+  ...IMatchRosterUnitOption[],
+] = [
   { unitRef: 'atlas-as7-d', unitName: 'Atlas AS7-D' },
   { unitRef: 'marauder-mad-3r', unitName: 'Marauder MAD-3R' },
   { unitRef: 'awesome-aws-8q', unitName: 'Awesome AWS-8Q' },

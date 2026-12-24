@@ -10,9 +10,9 @@ import {
   ALLOCATION_COLORS,
   INTERACTIVE_COLORS,
   ARMOR_LOCATION_COLORS,
-  ValidationStatus,
-  AllocationStatus,
-  InteractiveState,
+  type ValidationStatus,
+  type AllocationStatus,
+  type InteractiveState,
 } from '@/utils/colors/statusColors';
 
 describe('statusColors', () => {

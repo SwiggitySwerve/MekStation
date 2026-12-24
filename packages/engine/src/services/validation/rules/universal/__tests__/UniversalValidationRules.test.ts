@@ -20,9 +20,9 @@ import { RulesLevel, Era } from '@/types/enums';
 import { TechBase } from '@/types/enums/TechBase';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
-  IUnitValidationContext,
+  type IUnitValidationContext,
   UnitCategory,
-  IValidatableUnit,
+  type IValidatableUnit,
 } from '@/types/validation/UnitValidationInterfaces';
 import { buildArmorByLocation } from '@/utils/validation/armorValidationUtils';
 

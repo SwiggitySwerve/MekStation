@@ -8,7 +8,7 @@
  */
 
 import {
-  AvailabilityRating,
+  type AvailabilityRating,
   REGULAR_PART_TN,
   CONSUMABLE_TN,
   type IAcquisitionResult,

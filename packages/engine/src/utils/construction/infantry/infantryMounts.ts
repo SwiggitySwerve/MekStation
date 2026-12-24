@@ -12,6 +12,7 @@
 
 import { isMovementModeName } from '@/services/conversion/blkConstructionFields';
 import { parseJavaInt } from '@/services/conversion/BlkParserService.helpers';
+import { itemAt } from '@/utils/indexed';
 
 export type InfantryBeastSize = 'LARGE' | 'VERY_LARGE' | 'MONSTROUS';
 
@@ -198,17 +199,18 @@ export function parseInfantryMount(
   if (toParse.startsWith('Custom:')) {
     const fields = toParse.replaceAll('Custom:', '').split(',');
     if (fields.length < 11) return undefined;
-    const size = fields[1];
+    const field = (index: number): string => itemAt(fields, index);
+    const size = field(1);
     if (!isInfantryBeastSize(size)) return undefined;
-    const weight = parseStrictFiniteDouble(fields[2]);
-    const movementPoints = parseJavaInt(fields[3]);
-    const movementMode = fields[4];
-    const burstDamage = parseJavaInt(fields[5]);
-    const vehicleDamage = parseJavaInt(fields[6]);
-    const damageDivisor = parseStrictFiniteDouble(fields[7]);
-    const maxWaterDepth = parseJavaInt(fields[8]);
-    const secondaryGroundMP = parseJavaInt(fields[9]);
-    const uwEndurance = parseJavaInt(fields[10]);
+    const weight = parseStrictFiniteDouble(field(2));
+    const movementPoints = parseJavaInt(field(3));
+    const movementMode = field(4);
+    const burstDamage = parseJavaInt(field(5));
+    const vehicleDamage = parseJavaInt(field(6));
+    const damageDivisor = parseStrictFiniteDouble(field(7));
+    const maxWaterDepth = parseJavaInt(field(8));
+    const secondaryGroundMP = parseJavaInt(field(9));
+    const uwEndurance = parseJavaInt(field(10));
     if (
       weight === undefined ||
       movementPoints === undefined ||
@@ -223,7 +225,7 @@ export function parseInfantryMount(
       return undefined;
     }
     return {
-      name: fields[0],
+      name: field(0),
       size,
       weight,
       movementPoints,

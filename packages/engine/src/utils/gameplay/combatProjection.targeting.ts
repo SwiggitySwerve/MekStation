@@ -6,11 +6,13 @@ import type {
   IUnitToken,
   IWeaponStatus,
 } from '@/types/gameplay';
+import type { RangeBracket } from '@/types/gameplay';
 import type { classifyLOS } from '@/utils/overlays/losClassifier';
 
-import { RangeBracket } from '@/types/gameplay';
+import { itemAt } from '@/utils/indexed';
 
-import { determineArc } from './firingArcs';
+import type { determineArc } from './firingArcs';
+
 import {
   evadingAttackerAttackDetails,
   sprintingAttackerAttackDetails,
@@ -61,7 +63,7 @@ export function deriveWeaponReadinessInvalidState(
   ) {
     const details =
       nonJammedWeapons.length === 1
-        ? `No matching non-empty ammo bin for "${nonJammedWeapons[0].name}"`
+        ? `No matching non-empty ammo bin for "${itemAt(nonJammedWeapons, 0).name}"`
         : 'No selected weapons have ammunition remaining';
     return {
       reason: 'OutOfAmmo',

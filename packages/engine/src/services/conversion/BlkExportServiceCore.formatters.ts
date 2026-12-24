@@ -27,6 +27,7 @@ import {
   battleArmorWeightClassToCode,
   type BattleArmorWeightClassLabel,
 } from '@/utils/construction/battlearmor/weightClass';
+import { entryAt } from '@/utils/indexed';
 
 import { encodeBlkArmorType } from './BlkArmorCodes';
 import { encodeBlkEngine } from './blkEngineIdentity';
@@ -128,7 +129,7 @@ export function formatAerospaceArmor(
     AFT: AerospaceLocation.AFT,
   };
   return armorOrder.fighter
-    .map((arc) => allocation[locations[arc]] || 0)
+    .map((arc) => allocation[entryAt(locations, arc)] || 0)
     .join('\n');
 }
 

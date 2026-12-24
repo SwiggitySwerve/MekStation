@@ -15,8 +15,8 @@ import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
 import {
-  IValidatableUnit,
-  IUnitValidationRuleDefinition,
+  type IValidatableUnit,
+  type IUnitValidationRuleDefinition,
   UnitValidationSeverity,
 } from '@/types/validation/UnitValidationInterfaces';
 import { loadEquipmentCatalog } from '@/utils/construction/equipmentBV/catalogLoader';

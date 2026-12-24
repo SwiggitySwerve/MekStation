@@ -273,12 +273,13 @@ export const encounterPackSchema = z
   .passthrough()
   .superRefine((data, ctx) => {
     const { events } = data;
-    for (let i = 1; i < events.length; i += 1) {
-      if (events[i].sequence <= events[i - 1].sequence) {
+    for (const [i, event] of events.entries()) {
+      const previous = events[i - 1];
+      if (previous && event.sequence <= previous.sequence) {
         ctx.addIssue({
           code: 'custom',
           path: ['events', i, 'sequence'],
-          message: `matchlog events must be strictly ordered by sequence; sequence ${events[i].sequence} at index ${i} does not follow ${events[i - 1].sequence}`,
+          message: `matchlog events must be strictly ordered by sequence; sequence ${event.sequence} at index ${i} does not follow ${previous.sequence}`,
         });
         return;
       }

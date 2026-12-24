@@ -24,12 +24,12 @@
  */
 
 import type { IGameSession, IHexCoordinate } from '@/types/gameplay';
+import type { GameSide } from '@/types/gameplay';
 import type {
   IObjectiveMarker,
   ObjectiveMarkerType,
 } from '@/types/scenario/ScenarioInterfaces';
 
-import { GameSide } from '@/types/gameplay';
 import { coordToKey, keyToCoord } from '@/utils/gameplay/hexMath';
 import {
   ATTACKER_SIDE,
@@ -285,13 +285,12 @@ function closestAvailable(
     if (!available.has(unit.unitId)) continue;
     candidates.push({ unit, cost: costFn(unit, hex) });
   }
-  if (candidates.length === 0) return null;
-
   candidates.sort((a, b) => {
     if (a.cost !== b.cost) return a.cost - b.cost;
     return byUnitId(a.unit, b.unit);
   });
-  return candidates[0].unit;
+  const [closest] = candidates;
+  return closest ? closest.unit : null;
 }
 
 /** Canonical lexicographic unit-id comparator for deterministic tie-breaks. */
@@ -322,8 +321,10 @@ export function planObjectives(
     costFn,
   );
 
-  const scenarioType: ObjectiveMarkerType | 'destroy' =
-    classified.length > 0 ? classified[0].marker.objectiveType : 'destroy';
+  const [primary] = classified;
+  const scenarioType: ObjectiveMarkerType | 'destroy' = primary
+    ? primary.marker.objectiveType
+    : 'destroy';
 
   return Object.freeze({
     scenarioType,

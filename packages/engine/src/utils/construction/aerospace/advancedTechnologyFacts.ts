@@ -444,7 +444,9 @@ export function resolveLargeAerospaceArmorFact(params: {
   };
 }
 
-const ORDINAL_TO_SOURCE_LEVEL: readonly SourceRulesLevel[] = [
+const ORDINAL_TO_SOURCE_LEVEL: Readonly<
+  Record<SimpleRulesOrdinal, SourceRulesLevel>
+> = [
   RulesLevel.INTRODUCTORY,
   RulesLevel.STANDARD,
   RulesLevel.ADVANCED,

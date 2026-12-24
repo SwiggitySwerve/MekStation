@@ -21,11 +21,11 @@ import {
   PILOT_REVIVAL_ERROR,
 } from '@/services/pilots/pilotStatus';
 import {
-  IPilot,
-  IKillRecord,
-  IMissionRecord,
-  IPilotAbilityDesignation,
-  ICreatePilotOptions,
+  type IPilot,
+  type IKillRecord,
+  type IMissionRecord,
+  type IPilotAbilityDesignation,
+  type ICreatePilotOptions,
   PilotStatus,
   DEFAULT_PILOT_SKILLS,
 } from '@/types/pilot';

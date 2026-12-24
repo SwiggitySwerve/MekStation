@@ -7,7 +7,7 @@ import {
   createInitialState,
   synthesizeGameUnits,
   IGameCreatedPayload,
-  IHydratedUnitData,
+  type IHydratedUnitData,
   ISimulationConfig,
   makeConfig,
   hydratedC3Unit,

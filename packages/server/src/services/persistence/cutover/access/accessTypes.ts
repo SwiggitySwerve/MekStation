@@ -7,7 +7,7 @@
  */
 import type Database from 'better-sqlite3';
 
-import { SqliteLinkStore } from '../links/sqliteLinkTypes';
+import type { SqliteLinkStore } from '../links/sqliteLinkTypes';
 
 export const COPIED_ACCESS_REPORT_FORMAT = 'mekstation.copied-access.v1';
 

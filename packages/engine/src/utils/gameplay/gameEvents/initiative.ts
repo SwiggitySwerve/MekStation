@@ -2,9 +2,9 @@ import {
   GameEventType,
   GamePhase,
   GameSide,
-  IGameEvent,
-  IInitiativeOrderSetPayload,
-  IInitiativeRolledPayload,
+  type IGameEvent,
+  type IInitiativeOrderSetPayload,
+  type IInitiativeRolledPayload,
 } from '@/types/gameplay';
 
 import { createEventBase } from './base';
