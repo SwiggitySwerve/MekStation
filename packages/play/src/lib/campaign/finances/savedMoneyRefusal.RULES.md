@@ -11,7 +11,7 @@ A campaign is one record that the page saves whole. Days, repairs and trades are
 - **Recruit.** The person cost what the stored offer says.
 - **Training.** The step cost its price and the balance covers it. The experience is taken in the transaction that stores the save (`trainSavedPilots`), so neither happens without the other.
 
-A purchase, a sale and paid training first save what is unsaved (`saveBeforeTrade`), then save the trade on its own. So the stored record is the one whose price the player saw, and a refused trade is taken back.
+Every trade of the page first saves what is unsaved (`saveBeforeTrade`, `saveTrade`), then saves the trade on its own. So the stored record is the one whose price the player saw, and a refused trade is taken back.
 
 In a co-op campaign, and in any campaign a live host holds, the host's commands also move the money, and the stored row can lag behind them. There the trades are checked, but not the sum of the ledger.
 

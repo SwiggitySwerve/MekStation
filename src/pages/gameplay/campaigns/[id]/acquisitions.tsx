@@ -34,6 +34,7 @@ import {
   type IAddAcquisitionRequestParams,
 } from '@/stores/campaign/campaignCommandActions';
 import { sellParts } from '@/stores/campaign/partSaleActions';
+import { saveTrade } from '@/stores/campaign/saveTrade';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 
 const ACQUISITIONS_LOADING = {
@@ -76,9 +77,11 @@ export default function AcquisitionsPage(): React.ReactElement {
     currentPage: 'acquisitions',
   } as const;
 
-  const handleAddRequest = (params: IAddAcquisitionRequestParams): void => {
+  const handleAddRequest = async (
+    params: IAddAcquisitionRequestParams,
+  ): Promise<void> => {
     setActionError(null);
-    const result = addAcquisitionRequest(params);
+    const result = await saveTrade(() => addAcquisitionRequest(params));
     if (!result.applied) {
       setActionError(result.reason ?? 'The acquisition request was rejected.');
       return;
@@ -86,9 +89,9 @@ export default function AcquisitionsPage(): React.ReactElement {
     setActionTick((tick) => tick + 1);
   };
 
-  const handleRemoveRequest = (requestId: string): void => {
+  const handleRemoveRequest = async (requestId: string): Promise<void> => {
     setActionError(null);
-    const result = removeAcquisitionRequest(requestId);
+    const result = await saveTrade(() => removeAcquisitionRequest(requestId));
     if (!result.applied) {
       setActionError(
         result.reason ?? 'The acquisition request was not removed.',
@@ -166,8 +169,8 @@ export default function AcquisitionsPage(): React.ReactElement {
           funds={campaign.finances.balance.amount}
           refundOf={(paid) => orderRefund(campaign, paid)}
           odds={odds}
-          onAddRequest={handleAddRequest}
-          onRemoveRequest={handleRemoveRequest}
+          onAddRequest={(params) => void handleAddRequest(params)}
+          onRemoveRequest={(id) => void handleRemoveRequest(id)}
           onAdvanceDay={() =>
             dayWarnings.guard(1, () => void handleAdvanceDay())
           }
