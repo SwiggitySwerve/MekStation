@@ -204,10 +204,15 @@ export default function GameSessionPage(): React.ReactElement {
     commandGate === undefined
       ? phaseQueueProjection.activeUnitId
       : null;
+  // After a fall the same unit may be up again, with less MP each time.
+  const mpBeforeFall =
+    activeMover &&
+    session?.currentState.units[activeMover]?.movingOnAfterFall?.mpSpent;
   useEffect(() => {
     if (activeMover) handleInteractiveTokenClick(activeMover);
   }, [
     activeMover,
+    mpBeforeFall,
     session?.id,
     session?.currentState.turn,
     handleInteractiveTokenClick,
