@@ -319,11 +319,19 @@ export function CompactShooting(
           turrets={turrets}
           onSetTurret={onSetTurret}
         />
+      ) : turret ? (
+        <div className={styles.turrets} data-map-fit-inset>
+          <CompactTorsoControl
+            unit={unit}
+            options={options}
+            turret={turret}
+            onSetTwist={onSetTwist}
+          />
+        </div>
       ) : (
         <CompactTorsoControl
           unit={unit}
           options={options}
-          turret={turret}
           onSetTwist={onSetTwist}
         />
       )}

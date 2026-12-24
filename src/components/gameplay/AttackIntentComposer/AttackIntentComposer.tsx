@@ -63,6 +63,8 @@ import { WeaponPalette } from './WeaponPalette';
 
 /** A four-legged ProtoMech turns its main gun where others twist. */
 const MAIN_GUN_DIAL = { label: 'Main Gun', testId: 'twist' } as const;
+/** A QuadVee turns its torso all the way round, like a turret. */
+const QUADVEE_DIAL = { label: 'Turret', testId: 'twist' } as const;
 
 export interface AttackIntentComposerProps {
   readonly context: IAttackComposerContext;
@@ -129,7 +131,9 @@ export function AttackIntentComposer({
   const canTwist =
     !!unit &&
     attackerSupportsTorsoTwist(attackerArcContextFromUnitState(unit.id, unit));
-  const mainGun = twistRange === 3 ? MAIN_GUN_DIAL : undefined;
+  const fullDial =
+    unit?.combatState?.kind === 'proto' ? MAIN_GUN_DIAL : QUADVEE_DIAL;
+  const dial = twistRange === 3 ? fullDial : undefined;
   const twistOptions = useMemo(
     () =>
       buildTwistOptions(
@@ -205,7 +209,7 @@ export function AttackIntentComposer({
         ledger={ledgerModel}
         groups={resolverGroups}
         options={twistOptions}
-        turret={mainGun}
+        turret={dial}
         onSetTwist={setComposedTwist}
         turrets={turrets}
         onSetTurret={setComposedTwist}
@@ -262,7 +266,7 @@ export function AttackIntentComposer({
                 ))
               ) : canTwist ? (
                 <TwistControl
-                  turret={mainGun}
+                  turret={dial}
                   options={twistOptions}
                   onSetTwist={setComposedTwist}
                 />
