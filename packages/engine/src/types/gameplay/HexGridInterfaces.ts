@@ -326,6 +326,8 @@ export interface IMovementValidation {
 export interface IMovementCapability {
   /** Set while a backward move is planned (see `backwardMove.ts`). */
   readonly backward?: true;
+  /** No run, sprint or jump, whatever the distance (a unit dumping ammunition). */
+  readonly walkOnly?: true;
   /** The battle's gravity, unless it is 1 G. `getMaxMP` applies it. */
   readonly gravity?: number;
   /** Walking MP */
