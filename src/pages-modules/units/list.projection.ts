@@ -25,11 +25,8 @@ import { isMechUnit } from '@/types/unit/BaseUnitInterfaces';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import { calculateRunMP } from '@/utils/construction/movementCalculations';
 
-import type { UnitEntry } from './list.types';
-
-export type CustomUnitListBV =
+type CustomUnitListBV =
   | { readonly status: 'available'; readonly value: number }
-  | { readonly status: 'loading' }
   | { readonly status: 'unavailable' };
 
 export interface CustomUnitListCardProjection {
@@ -59,23 +56,11 @@ function isSerializedMechDesign(design: Dict): boolean {
   );
 }
 
-/** Cache key invalidating when a saved custom unit revision changes. */
-export function customUnitDesignCacheKey(unit: UnitEntry): string {
-  return `${unit.id}:${unit.currentVersion}:${unit.updatedAt}`;
-}
-
 /**
  * Project verified base BV for a custom unit list row.
- * Never fabricates `0` on missing, loading, or incomplete designs.
+ * Never fabricates `0` on missing or incomplete designs.
  */
-function projectCustomUnitListBV(
-  design: unknown,
-  loading: boolean,
-): CustomUnitListBV {
-  if (loading) {
-    return { status: 'loading' };
-  }
-
+function projectCustomUnitListBV(design: unknown): CustomUnitListBV {
   const record = asDict(design);
   if (!record) {
     return { status: 'unavailable' };
@@ -163,10 +148,9 @@ function projectCustomUnitListMovement(design: unknown): string | null {
 
 export function projectCustomUnitListCard(
   design: unknown,
-  loading: boolean,
 ): CustomUnitListCardProjection {
   return {
-    battleValue: projectCustomUnitListBV(design, loading),
-    movementLabel: loading ? null : projectCustomUnitListMovement(design),
+    battleValue: projectCustomUnitListBV(design),
+    movementLabel: projectCustomUnitListMovement(design),
   };
 }

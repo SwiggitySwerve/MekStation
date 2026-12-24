@@ -151,6 +151,9 @@ export interface IRefitOrder {
   /** Creation timestamp (ISO 8601). */
   readonly createdAt: string;
 
+  /** The campaign day it finished on (ISO 8601). Absent in older orders. */
+  readonly completedOn?: string;
+
   /**
    * Construction-validation errors surfaced when a `proposed → in-progress`
    * advance was blocked by an invalid target (design D4). Absent on a
