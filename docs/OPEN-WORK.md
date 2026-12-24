@@ -188,6 +188,9 @@ This work moves to its own repository. Until then its records stay where its scr
 - **A slow miniature test runs too often.** `stockMounts.test.ts` re-runs when anything in `public/` or `scripts/` changes. Narrow what it reads. _Where:_ `scripts/jest/cached-tests.js`.
 - **Run the miniature model tests on pull requests again.** They are left to main until the models have their own repository. _Where:_ "Still to do" in [Tests](ci/tests.md#still-to-do).
 - **Re-capture two co-op scenario packs.** `coop-host-review` and `coop-guest-proposal` have no approved generator, so the Nightly re-capture skips them. It stops skipping a pack when this entry no longer names it. _Where:_ `e2e/scenario-packs/quarantine.ts`.
+- **Two checks of the screen list fail.** The page `/data-restore` has no entry in the list of screens the layout test visits, and the test expects 18 screens with a prepared campaign or battle where the list holds 21. Add the page (or give the reason to leave it out) and correct the numbers. _Where:_ `e2e/layout-sweep/screenInventory.guard.spec.ts` and the `screenInventory.*.ts` files beside it.
+- **Test shared battles on the development server.** Pull requests and the Nightly test them on the built server only, so a fault in the live connection under `npm run dev` goes unnoticed. _Where:_ `scripts/next/run-dev.mjs`, `MEKSTATION_E2E_SERVER_COMMAND` in `.github/workflows/`.
+- **The offline page is never shown.** `public/offline.html` exists and a browser test reads it, but the service worker does not send it when the connection is gone. Use it or remove it with its test. _Where:_ `public/service-worker.js`, `e2e/pwa.spec.ts`.
 - **Browser proof for thirteen campaign areas.** No browser test plays these through.
   - Needs a prepared campaign: medical bay (an injured pilot), salvage (candidates), repair (tickets), refit (a unit in the mech bay), contract morale.
   - Needs test hooks: the force tree and the turnover part of the day report.
