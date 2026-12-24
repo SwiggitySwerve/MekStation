@@ -873,8 +873,11 @@ function openSocket(runtime: IClientRuntime): void {
     credentialProtocols(runtime.wireToken),
   );
   runtime.state.socket = socket;
+  // From its creation on, so a socket that never opens is given up too.
+  armLiveness(runtime, socket);
 
   socket.onopen = () => {
+    if (runtime.state.socket !== socket) return;
     // Gap DETECTION restarts here; the quotable CURSOR deliberately
     // does not.
     //
@@ -901,7 +904,9 @@ function openSocket(runtime: IClientRuntime): void {
     if (runtime.state.socket !== socket) return;
     handleSocketMessage(runtime, ev);
   };
-  socket.onerror = (e: unknown) => emitClientEvent(runtime, 'error', e);
+  socket.onerror = (e: unknown) => {
+    if (runtime.state.socket === socket) emitClientEvent(runtime, 'error', e);
+  };
   socket.onclose = () => {
     if (runtime.state.socket !== socket) return;
     handleSocketClose(runtime);
@@ -1532,9 +1537,9 @@ function startHeartbeat(
  * indistinguishable from a healthy idle one, and the client waited in a
  * dead connection instead of reconnecting into a live one.
  *
- * Closing is the whole action: `onclose` already reports the drop and
- * schedules the reconnect, so this only has to make the silence visible
- * to machinery that is already there.
+ * The drop is handled here and now: closing a socket whose peer is gone can
+ * take a minute to fire `onclose`, and that late event is then ignored,
+ * because the socket is no longer the one in use.
  *
  * Held to the SERVER's own timeout rather than a number of our own, so
  * the two halves cannot drift apart and start disagreeing about when a
@@ -1549,8 +1554,9 @@ function armLiveness(runtime: IClientRuntime, socket: IClientWebSocket): void {
     try {
       socket.close();
     } catch {
-      // Already dying. `onclose` reports it properly either way.
+      // Already dying.
     }
+    if (runtime.state.socket === socket) handleSocketClose(runtime);
   });
 }
 
