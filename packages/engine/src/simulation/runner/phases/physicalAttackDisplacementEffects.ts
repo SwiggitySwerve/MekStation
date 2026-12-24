@@ -1,5 +1,6 @@
 import { GamePhase, type IGameState } from '@/types/gameplay';
 import { createPSRTriggeredEvent } from '@/utils/gameplay/gameEvents/statusChecks';
+import { gridWithGroundedDropShips } from '@/utils/gameplay/movement/occupancy';
 import { sourceContainsGroundedDropShip } from '@/utils/gameplay/physicalAttacks';
 import { projectPsrTriggerTarget } from '@/utils/gameplay/pilotingSkillRolls/eventTargets';
 
@@ -28,7 +29,9 @@ export function physicalAttackDisplacementOutcome(
     return { displacements: [] };
   }
   return computePhysicalDisplacementOutcome({
-    grid: options.grid,
+    grid:
+      options.grid &&
+      gridWithGroundedDropShips(options.grid, options.state.units),
     attackType: options.attackType,
     attacker: options.unit,
     target: options.target,
