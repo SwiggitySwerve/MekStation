@@ -42,6 +42,7 @@ import {
 } from './gameSessionActivation';
 import { appendEvent, passPhaseActivation } from './gameSessionCore';
 import { carriesSuicideImplants, infantryKind } from './infantry/identity';
+import { livingTroopers } from './infantry/smallUnitLocations';
 import { hasPoorPerformance } from './movement/poorPerformance';
 import { physicalAttackDeclarationsForTurn } from './physicalAttacks';
 import { canDodge } from './physicalTiming';
@@ -198,6 +199,11 @@ function mayOrderInActivation(
         !unit.destroyed &&
         !unit.shutdown &&
         carriesSuicideImplants(unit)
+      );
+    case 'detonate-half':
+      return (
+        mayOrderInActivation(log, unitId, 'detonate') &&
+        livingTroopers(unit.structure) > 1
       );
   }
 }
@@ -357,6 +363,7 @@ export function unitAfterOrder(
       return { ...unit, clearingJams: true };
     // Its record is what the weapon phase reads.
     case 'detonate':
+    case 'detonate-half':
       return unit;
   }
 }

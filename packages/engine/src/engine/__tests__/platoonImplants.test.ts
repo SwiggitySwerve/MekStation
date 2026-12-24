@@ -38,9 +38,12 @@ function ordersOf(battle: ICatalogBattle): readonly string[] {
 }
 
 /** Order the detonation in the attacker's turn and resolve the weapon phase. */
-function detonate(battle: ICatalogBattle): readonly IGameEvent[] {
+function detonate(
+  battle: ICatalogBattle,
+  order: 'detonate' | 'detonate-half' = 'detonate',
+): readonly IGameEvent[] {
   const from = battle.session.getSession().events.length;
-  battle.session.giveUnitOrder('attacker', 'detonate');
+  battle.session.giveUnitOrder('attacker', order);
   battle.session.advancePhase();
   return battle.session.getSession().events.slice(from);
 }
@@ -53,7 +56,9 @@ describe('suicide implants', () => {
   it('are ordered only by a unit that has them, in the weapon phase', () => {
     expect(ordersOf(catalogBattle(PLATOON, 0))).not.toContain('detonate');
     const battle = armed(PLATOON);
-    expect(ordersOf(battle)).toContain('detonate');
+    expect(ordersOf(battle)).toEqual(
+      expect.arrayContaining(['detonate', 'detonate-half']),
+    );
     battle.session.advancePhase();
     expect(ordersOf(battle)).not.toContain('detonate');
   });
@@ -92,9 +97,36 @@ describe('suicide implants', () => {
     ]);
   });
 
+  // SuicideImplantsAttackAction.java:59-60, TWGameManager.java:14105-14121:
+  // the player says how many go.
+  it('of half a platoon do half the damage and leave the rest standing', () => {
+    const battle = armed(PLATOON);
+    const men = units(battle).attacker.structure.platoon!;
+    const half = Math.floor(men / 2);
+    const dealt = damageTo(detonate(battle, 'detonate-half'), 'target');
+    expect(dealt.reduce((sum, { damage }) => sum + damage, 0)).toBe(
+      Math.round(half * 0.57),
+    );
+    expect(units(battle).attacker.destroyed).toBe(false);
+    expect(units(battle).attacker.structure.platoon).toBe(men - half);
+  });
+
+  // TWGameManager.java:14144-14155: from the highest number down.
+  it('of half a squad take its last troopers', () => {
+    const battle = armed(SQUAD);
+    detonate(battle, 'detonate-half');
+    expect(units(battle).attacker.destroyed).toBe(false);
+    const { structure } = units(battle).attacker;
+    expect(
+      Object.keys(structure)
+        .sort()
+        .map((location) => structure[location]! > 0),
+    ).toEqual([true, true, false, false]);
+  });
+
   it('leave a battle that reads back from its saved log', () => {
     const battle = armed(SQUAD);
-    detonate(battle);
+    detonate(battle, 'detonate-half');
     const { id, events, currentState } = battle.session.getSession();
     const stored = events.map(
       (event) =>

@@ -289,6 +289,7 @@ export const UNIT_ORDERS = [
   'target-short',
   'clear-jam',
   'detonate',
+  'detonate-half',
   'lay-charges',
   'set-charges',
   'detonate-charges',
@@ -297,7 +298,7 @@ export const UNIT_ORDERS = [
 /**
  * An ECM suite's mode, the reactor's manual switch, a dodge, what Variable Range
  * Targeting is set to, clearing jammed Rotary autocannons, setting off
- * suicide implants, or laying, setting and exploding demolition charges.
+ * the suicide implants of a unit or of half its troopers, or laying, setting and exploding demolition charges.
  */
 export type UnitOrder = (typeof UNIT_ORDERS)[number];
 

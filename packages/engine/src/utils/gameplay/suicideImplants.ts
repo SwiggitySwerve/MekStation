@@ -35,7 +35,8 @@ import { coordToKey } from './hexMath';
 import { determineHitLocation } from './hitLocation';
 import { carriesSuicideImplants } from './infantry/identity';
 import {
-  PLATOON_LOCATION,
+  livingTrooperLocations,
+  livingTroopers,
   trooperIndexOf,
 } from './infantry/smallUnitLocations';
 import {
@@ -117,18 +118,24 @@ function strike<Log extends ICombatLog>(
   });
 }
 
-/** Record every trooper of the unit dead, and the unit with them. */
-function removeTroopers<Log extends ICombatLog>(log: Log, unitId: string): Log {
+/**
+ * Record `dead` troopers of the unit dead, a squad's highest numbers first to
+ * go, and the unit with them when none is left (TWGameManager.java:14105-14155).
+ */
+function removeTroopers<Log extends ICombatLog>(
+  log: Log,
+  unitId: string,
+  dead: number,
+): Log {
   const unit = entryAt(log.currentState.units, unitId);
   const { turn, phase } = log.currentState;
   const platoon = unit.combatState?.kind === 'platoon';
-  const alive = Object.entries(unit.structure).filter(
-    ([location, points]) =>
-      points > 0 &&
-      (location === PLATOON_LOCATION || trooperIndexOf(location) !== undefined),
-  );
+  const alive = livingTrooperLocations(unit.structure);
+  const survivors = Math.max(0, livingTroopers(unit.structure) - dead);
+  const hit = platoon ? alive : alive.slice(survivors);
   let next = log;
-  for (const [index, [location, points]] of alive.entries()) {
+  for (const [index, [location, points]] of hit.entries()) {
+    const left = platoon ? survivors : 0;
     next = appendEvent(
       next,
       createDamageAppliedEvent({
@@ -139,17 +146,17 @@ function removeTroopers<Log extends ICombatLog>(log: Log, unitId: string): Log {
         unitId,
         sourceUnitId: unitId,
         location,
-        damage: platoon ? points : (unit.armor[location] ?? 0) + points,
+        damage: platoon ? points - left : (unit.armor[location] ?? 0) + points,
         armorRemaining: 0,
-        structureRemaining: 0,
-        locationDestroyed: true,
+        structureRemaining: left,
+        locationDestroyed: left === 0,
       }),
     );
     if (platoon) continue;
     const killed: ITrooperKilledPayload = {
       unitId,
       trooperIndex: trooperIndexOf(location) ?? 0,
-      survivingTroopers: alive.length - index - 1,
+      survivingTroopers: survivors + hit.length - index - 1,
     };
     next = appendEvent(next, {
       ...createEventBase(
@@ -163,6 +170,7 @@ function removeTroopers<Log extends ICombatLog>(log: Log, unitId: string): Log {
       payload: killed,
     });
   }
+  if (survivors > 0) return next;
   return appendUnitDestroyedEvent(next, {
     turn,
     phase,
@@ -172,11 +180,11 @@ function removeTroopers<Log extends ICombatLog>(log: Log, unitId: string): Log {
 }
 
 /**
- * Set off this turn's ordered detonations. A platoon does 0.57 damage for each
- * trooper it had when the phase's resolution began to every unit in its hex and
- * half its troopers to a building there; a squad only kills its own
- * (SuicideImplantsAttackAction.java:54-58,146-148). MegaMek lets a player set
- * off part of a unit; here every trooper goes.
+ * Set off this turn's ordered detonations, of every trooper the unit had when
+ * the phase's resolution began or of half of them. A platoon does 0.57 damage a
+ * trooper to every unit in its hex and half their number to a building there; a
+ * squad only kills its own (SuicideImplantsAttackAction.java:54-58,146-148).
+ * MegaMek lets a player set off any number; here it is all or half.
  */
 export function resolveDetonations<Log extends ICombatLog>(
   log: Log,
@@ -187,10 +195,20 @@ export function resolveDetonations<Log extends ICombatLog>(
     if (event.type !== GameEventType.UnitOrderGiven || event.turn !== turn)
       return [];
     const { unitId, order } = event.payload as IUnitOrderGivenPayload;
-    if (order !== 'detonate' || event.phase !== GamePhase.WeaponAttack)
+    if (
+      (order !== 'detonate' && order !== 'detonate-half') ||
+      event.phase !== GamePhase.WeaponAttack
+    )
       return [];
-    const unit = entryAt(log.currentState.units, unitId);
-    return [{ unitId, troopers: unit.structure[PLATOON_LOCATION] ?? 0 }];
+    const alive = livingTroopers(
+      entryAt(log.currentState.units, unitId).structure,
+    );
+    return [
+      {
+        unitId,
+        troopers: order === 'detonate' ? alive : Math.floor(alive / 2),
+      },
+    ];
   });
 
   let next = log;
@@ -222,7 +240,7 @@ export function resolveDetonations<Log extends ICombatLog>(
           ),
         );
     }
-    next = removeTroopers(next, unitId);
+    next = removeTroopers(next, unitId, troopers);
   }
   return next;
 }
