@@ -109,6 +109,7 @@
   "scripts/miniatures/__tests__/bodyBuild.test.ts": 10000,
   "scripts/miniatures/__tests__/bodyCyclops.test.ts": 7100,
   "scripts/miniatures/__tests__/bodyHelpers.test.ts": 1500,
+  "scripts/miniatures/__tests__/bodyHunchback.test.ts": 3100,
   "scripts/miniatures/__tests__/bodyPrintCut.test.ts": 1000,
   "scripts/miniatures/__tests__/bodyShadowHawk.test.ts": 1860,
   "scripts/miniatures/__tests__/bodyStinger.test.ts": 7500,

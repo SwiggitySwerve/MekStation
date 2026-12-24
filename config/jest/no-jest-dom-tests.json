@@ -2785,6 +2785,7 @@
   "scripts/miniatures/__tests__/appOwners.test.ts",
   "scripts/miniatures/__tests__/bodyBuild.test.ts",
   "scripts/miniatures/__tests__/bodyHelpers.test.ts",
+  "scripts/miniatures/__tests__/bodyHunchback.test.ts",
   "scripts/miniatures/__tests__/bodyPrintCut.test.ts",
   "scripts/miniatures/__tests__/bodySegmentation.test.ts",
   "scripts/miniatures/__tests__/bodyShadowHawk.test.ts",
