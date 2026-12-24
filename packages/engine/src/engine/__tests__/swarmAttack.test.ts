@@ -9,6 +9,7 @@ import {
   GamePhase,
   MovementType,
 } from '@/types/gameplay';
+import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import {
   swarmDamage,
   swarmHitLocation,
@@ -21,6 +22,7 @@ import { createMovementDeclaredEvent } from '@/utils/gameplay/gameEvents';
 import { prepareEventForSerialization } from '@/utils/gameplay/gameEvents/serialization';
 import { appendEvent } from '@/utils/gameplay/gameSession';
 import { deriveState } from '@/utils/gameplay/gameState';
+import { movementStackingDecision } from '@/utils/gameplay/movement/stacking';
 import {
   calculatePhysicalToHit,
   type IPhysicalAttackInput,
@@ -28,6 +30,7 @@ import {
 import { type ISwarmFacts } from '@/utils/gameplay/physicalAttacks/swarmAttack';
 import { isPhaseActivationEligible } from '@/utils/gameplay/unitOperability';
 
+import { createMinimalGrid } from '../GameEngine.helpers';
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
 
 const SQUAD = 'battlearmor/Elemental Battle Armor [Laser](Sqd5)';
@@ -63,6 +66,8 @@ it.each<[number, Partial<ISwarmFacts>, Partial<IPhysicalAttackInput>]>([
   [7, {}, {}],
   [10, { activeTroopers: 3 }, {}],
   [6, { magneticClaws: true }, {}],
+  [8, { targetQuirks: ['protected_actuators'] }, {}],
+  [6, { targetQuirks: ['exposed_actuators'] }, {}],
   [9, {}, { targetMovementModifier: 2, attackerMovementModifier: 3 }],
   [1, {}, { targetProne: true, targetImmobile: true }],
 ])('needs %i with %j and %j', (needed, squad, rest) => {
@@ -191,6 +196,18 @@ it('rides its host and takes no turn of its own to move or fire', () => {
   );
 });
 
+// The rider travels with its host, so it blocks no hex the host ends in.
+it('does not stop its host ending a turn where the squad is', () => {
+  const { attacker, target } = units(attached());
+  expect(
+    movementStackingDecision(
+      { unit: target },
+      [{ unit: target }, { unit: attacker }],
+      { sequencedTurns: true },
+    ).canEndGround,
+  ).toBe(true);
+});
+
 it('lets go when ordered', () => {
   const battle = attached();
   battle.nextWeaponPhase();
@@ -260,6 +277,42 @@ it('is shaken off by a jump, a point a jump MP to each trooper', () => {
     thrown.events.find(({ type }) => type === GameEventType.SwarmDismounted)
       ?.payload,
   ).toMatchObject({ cause: 'host_jumped', dismountDamage: 3 });
+});
+
+// MovePathHandler.java:1710, Terrain.java:310-384: ice is +4 on the 9.
+it('is held harder on by a host that jumps onto ice', () => {
+  const now = session(attached());
+  const at = now.currentState.units.target.position;
+  const jumped = appendEvent(
+    now,
+    createMovementDeclaredEvent(
+      now.id,
+      now.events.length,
+      now.currentState.turn,
+      'target',
+      at,
+      at,
+      Facing.South,
+      MovementType.Jump,
+      3,
+      3,
+    ),
+  );
+  const grid = createMinimalGrid(20);
+  const key = `${at.q},${at.r}`;
+  const hex = grid.hexes.get(key);
+  if (!hex) throw new Error(`No hex ${key}`);
+  const rolled = resolveJumpShakeOff(jumped, {
+    d6Roller: () => 6,
+    grid: {
+      ...grid,
+      hexes: new Map(grid.hexes).set(key, { ...hex, terrain: TerrainType.Ice }),
+    },
+  });
+  expect(
+    rolled.events.find(({ type }) => type === GameEventType.PSRResolved)
+      ?.payload,
+  ).toMatchObject({ targetNumber: 13, passed: false });
 });
 
 it('takes one 2D6 hit when its host falls, and drowns in water', () => {

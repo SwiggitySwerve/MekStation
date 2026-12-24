@@ -608,18 +608,16 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
     id: UNIT_QUIRK_IDS.PROTECTED_ACTUATORS,
     name: 'Protected Actuators',
     category: 'physical',
-    // Swarm and leg attacks are not played yet.
-    pipelines: [],
-    combatEffect: NO_BATTLE_EFFECT,
+    pipelines: ['to-hit'],
+    combatEffect: '+1 to-hit for leg and swarm attacks on this unit',
     isPositive: true,
   },
   [UNIT_QUIRK_IDS.EXPOSED_ACTUATORS]: {
     id: UNIT_QUIRK_IDS.EXPOSED_ACTUATORS,
     name: 'Exposed Actuators',
     category: 'physical',
-    // Swarm and leg attacks are not played yet.
-    pipelines: [],
-    combatEffect: NO_BATTLE_EFFECT,
+    pipelines: ['to-hit'],
+    combatEffect: '-1 to-hit for leg and swarm attacks on this unit',
     isPositive: false,
   },
 

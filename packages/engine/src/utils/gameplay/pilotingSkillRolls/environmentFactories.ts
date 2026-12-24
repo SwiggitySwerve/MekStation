@@ -24,7 +24,7 @@ interface ISwampBogDownPSROptions {
  * MegaMek 48fcb2f64 Entity.checkRubbleMove (Entity.java:9556-9559): rubble
  * above level 5 (a destroyed Castle Brian or fortress) is +1 "ultra-rubble".
  */
-const ULTRA_RUBBLE_MINIMUM_LEVEL = 6;
+export const ULTRA_RUBBLE_MINIMUM_LEVEL = 6;
 const ULTRA_RUBBLE_PILOTING_MODIFIER = 1;
 
 interface ISwampUnstuckPSROptions {

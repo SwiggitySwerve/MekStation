@@ -15,7 +15,7 @@ import type {
   IPhysicalModifier,
 } from './types';
 
-import { hasQuirk, UNIT_QUIRK_IDS } from '../quirkModifiers';
+import { getAntiMekActuatorTargetModifier } from '../quirkModifiers';
 import { blocked, canonicalUnitType } from './restrictionValidationShared';
 
 /** What an anti-'Mech attack reads from the squad and from its target. */
@@ -96,12 +96,12 @@ export function antiMekModifiers(
   if (canonicalUnitType(input.targetUnitType) === 'industrialmech') {
     add('IndustrialMech target', -1, 'target');
   }
-  if (hasQuirk(facts.targetQuirks, UNIT_QUIRK_IDS.PROTECTED_ACTUATORS)) {
-    add('Protected actuators', 1, 'quirk');
-  }
-  if (hasQuirk(facts.targetQuirks, UNIT_QUIRK_IDS.EXPOSED_ACTUATORS)) {
-    add('Exposed actuators', -1, 'quirk');
-  }
+  const actuators = getAntiMekActuatorTargetModifier(facts.targetQuirks);
+  add(
+    actuators > 0 ? 'Protected actuators' : 'Exposed actuators',
+    actuators,
+    'quirk',
+  );
   if (facts.mountainTroops) add('Mountain troops', -2, 'other');
   if (
     hasRepresentedActiveEI(

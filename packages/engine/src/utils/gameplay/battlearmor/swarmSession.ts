@@ -30,6 +30,11 @@ import {
   resolvePhysicalLocationDamage,
 } from '../gameSessionPhysicalLocationDamage';
 import { fallWaterDepth } from '../movement/fallDrop';
+import {
+  terrainAt,
+  terrainFeaturesFromTag,
+  terrainPilotingModifier,
+} from '../movement/terrainFeatureQueries';
 import { effectiveSessionGrid } from '../sessionTerrain';
 import { pilotingTargetFor } from '../unitFall';
 import { getUnitOperability } from '../unitOperability';
@@ -180,8 +185,8 @@ function jumpMpUsed(session: IGameSession, unitId: string): number {
 
 /**
  * Every swarmed 'Mech that jumped this turn tries to shake its squad off: its
- * piloting check at +4, +5 against magnetic claws (MovePathHandler.java:
- * 1704-1770). The hex's terrain modifier is not added.
+ * piloting check with its hex's terrain modifier and +4, +5 against magnetic
+ * claws (MovePathHandler.java:1704-1770).
  */
 export function resolveJumpShakeOff(
   session: IGameSession,
@@ -201,10 +206,16 @@ export function resolveJumpShakeOff(
     ) {
       continue;
     }
+    const grid = effectiveSessionGrid(current, input.grid);
+    const ground = grid
+      ? terrainPilotingModifier(
+          terrainFeaturesFromTag(terrainAt(grid, unit.position)),
+        )
+      : 0;
     const check: IPendingPSR = {
       entityId: unit.id,
       reason: 'Shake off swarming infantry',
-      additionalModifier: combat.state.hasMagneticClaws ? 5 : 4,
+      additionalModifier: ground + (combat.state.hasMagneticClaws ? 5 : 4),
       triggerSource: squad.id,
     };
     const targetNumber = pilotingTargetFor(
@@ -232,7 +243,6 @@ export function resolveJumpShakeOff(
       }),
     );
     if (!passed) continue;
-    const grid = effectiveSessionGrid(current, input.grid);
     current = dislodgeByJump(current, squad.id, {
       jumpMpUsed: jumpMpUsed(current, unit.id),
       intoWater: grid ? fallWaterDepth(grid, unit.position) > 0 : false,
