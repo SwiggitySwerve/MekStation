@@ -1020,7 +1020,7 @@ export class ServerMatchHost {
     this.lifecycle.detach(socket);
   };
 
-  /** Co-op missions: who commands each unit while a player is away. */
+  /** Who commands each unit while a player is away. */
   private readonly unitControl = new ServerMatchHostUnitControl({
     store: () => this.store,
     matchId: () => this.matchId,
@@ -1030,11 +1030,12 @@ export class ServerMatchHost {
   });
 
   /**
-   * The reconnect time of `playerId` ran out. In a co-op mission a teammate
-   * takes over inside the match queue; false leaves other matches to concede.
+   * The reconnect time of `playerId` ran out. A teammate takes over inside
+   * the match queue; false when their side has nobody left and concedes.
    */
   private takeOverUnits = (playerId: string): boolean => {
-    if (!this.unitControl.noteLost(playerId)) return false;
+    if (!this.unitControl.noteLost(playerId, this.pendingPeers.isPending))
+      return false;
     void this.queueCommand(async () => {
       await this.settleUnitControl();
       // A rewind may have left nothing to hand over: then play on. While the
@@ -1046,6 +1047,18 @@ export class ServerMatchHost {
       logger.error('[ServerMatchHost] unit takeover failed', error);
     });
     return true;
+  };
+
+  /** The host does not wait for the reconnect time of an awaited teammate. */
+  private takeOverSeat = async (
+    playerId: string,
+  ): Promise<readonly IServerMessage[]> => {
+    this.pendingPeers.clearPending(playerId);
+    this.unitControl.noteLost(playerId, this.pendingPeers.isPending);
+    const messages = await this.settleUnitControl();
+    // Another seat may still be awaited; the pause then names only that one.
+    if (this.isPaused && !this.closed) this.broadcastPauseState();
+    return messages;
   };
 
   /** Commit the unit handovers due now and lift a pause they resolve. */
@@ -1131,14 +1144,12 @@ export class ServerMatchHost {
       return;
     }
     await this.migrateHostIfNeeded(playerId);
-    if (meta.coopMission) {
-      // A stand-in who leaves hands units back to an owner who is here now.
-      await this.settleUnitControl();
-      if (!this.unitControl.battleNeeds(playerId)) {
-        // The drop stopped the opponent's turn; nobody is awaited, so go on.
-        await this.driveOpponent();
-        return;
-      }
+    // A stand-in who leaves hands units back to an owner who is here now.
+    await this.settleUnitControl();
+    if (!this.unitControl.battleNeeds(playerId)) {
+      // The drop stopped the computer's turn; nobody is awaited, so go on.
+      await this.driveOpponent();
+      return;
     }
     await this.maybeMarkPlayerPending(playerId);
   }
@@ -1189,7 +1200,7 @@ export class ServerMatchHost {
     buildPauseSnapshot({
       matchId: this.matchId,
       pending: this.pendingPeers.getAllPending(),
-      unattended: this.unitControl.unattended(),
+      unattended: this.unitControl.unattendedSlots(),
       gmAbsent: this.isGmAwaited(),
       opponentFaulted: this.opponentFaulted,
     });
@@ -1570,12 +1581,15 @@ export class ServerMatchHost {
         return messages;
       // The order may have opened the phase in which units change hands, and
       // so may the opponent's reply.
-      const answered = [
-        ...messages,
-        ...(await this.settleUnitControl()),
+      const answered = [...messages, ...(await this.settleUnitControl())];
+      // A launch or a seat handed to the computer can leave a player away
+      // whose reconnect time never began.
+      if (messages.some((message) => message.kind === 'LobbyUpdated'))
+        await this.startMissingReconnectTimes();
+      answered.push(
         ...(await this.driveOpponent()),
         ...(await this.settleUnitControl()),
-      ];
+      );
       this.compareWithRecord();
       return answered;
     });
@@ -1824,6 +1838,12 @@ export class ServerMatchHost {
       closeMatch: () => this.closeMatch(),
       maybeResume: () => this.maybeResume(),
       takeOverUnits: this.takeOverUnits,
+      takeOverSeat: this.takeOverSeat,
+      noteSeatReplaced: async (playerId) => {
+        this.unitControl.noteLost(playerId, () => true);
+        await this.unitControl.load();
+      },
+      unattendedSlots: this.unitControl.unattendedSlots(),
       installFreshCapture: () => this.installFreshCapture(),
       peekNewEvents: () =>
         drainNewEvents(this.session.getSession().events, this.lastBroadcastSeq)

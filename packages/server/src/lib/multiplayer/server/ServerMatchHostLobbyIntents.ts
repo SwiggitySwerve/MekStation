@@ -31,6 +31,7 @@ import {
   battleSidesOfSeats,
   sideOfPlayer,
 } from '@/lib/multiplayer/server/sideAssignments';
+import { mayTakeOverSeat } from '@/lib/multiplayer/unitCommand';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { InvalidMatchStatusTransitionError } from '@/types/multiplayer/MatchStatus';
 import { nowIso } from '@/types/multiplayer/Protocol';
@@ -52,6 +53,14 @@ export interface IServerMatchHostLobbyContext extends IServerMatchHostCaptureCon
     message: IServerMessage & { kind: 'Event' },
   ) => Promise<void>;
   readonly maybeResume: () => void;
+  /** Hand the units of an awaited player to the host now. */
+  readonly takeOverSeat: (
+    playerId: string,
+  ) => Promise<readonly IServerMessage[]>;
+  /** The computer has the player's seat; units they stood in for do not. */
+  readonly noteSeatReplaced: (playerId: string) => Promise<void>;
+  /** Seats past their reconnect time with nobody to stand in yet. */
+  readonly unattendedSlots: readonly string[];
 }
 
 interface ILobbyIntentMutation {
@@ -68,7 +77,7 @@ interface ILobbyIntentMutation {
 type LobbyIntent = Extract<
   IIntent['intent'],
   {
-    readonly kind: Exclude<LobbyIntentKind, 'ForfeitMatch'>;
+    readonly kind: Exclude<LobbyIntentKind, 'ForfeitMatch' | 'TakeOver'>;
   }
 >;
 
@@ -82,6 +91,14 @@ type LobbyIntentHandler<K extends LobbyIntent['kind']> = (
 type LobbyIntentHandlers = {
   readonly [K in LobbyIntent['kind']]: LobbyIntentHandler<K>;
 };
+
+/** Every seat whose player the battle waits for. */
+function awaitedSlots(ctx: IServerMatchHostLobbyContext): readonly string[] {
+  return [
+    ...ctx.pendingPeers.getAllPending().map((entry) => entry.slotId),
+    ...ctx.unattendedSlots,
+  ];
+}
 
 const LOBBY_INTENT_HANDLERS: LobbyIntentHandlers = {
   OccupySeat: (ctx, seats, envelope, intent) => ({
@@ -125,13 +142,7 @@ const LOBBY_INTENT_HANDLERS: LobbyIntentHandlers = {
     if (
       target.kind !== 'human' ||
       droppedPlayerId === null ||
-      !ctx.pendingPeers
-        .getAllPending()
-        .some(
-          (entry) =>
-            entry.playerId === droppedPlayerId &&
-            entry.slotId === target.slotId,
-        )
+      !awaitedSlots(ctx).includes(target.slotId)
     ) {
       throw new LobbyStateError(
         'MarkSeatAi requires a pending occupied human seat',
@@ -219,6 +230,32 @@ export async function handleLobbyIntent(
     return handleForfeitMatch(ctx, meta, envelope.intentId);
   }
 
+  // A take-over changes who commands a unit, never who sits in the seat, so
+  // the player who returns finds their seat and gets the unit back.
+  if (intent.kind === 'TakeOver') {
+    const seats = meta.seats ?? [];
+    const playerId = seats.find((seat) => seat.slotId === intent.slotId)
+      ?.occupant?.playerId;
+    if (
+      playerId === undefined ||
+      // Its units are pooled: nobody there takes over from anybody.
+      meta.coopCampaign !== undefined ||
+      !lobbyIntentAllowedInStatus(intent.kind, meta.status) ||
+      !mayTakeOverSeat(
+        seats,
+        awaitedSlots(ctx),
+        intent.slotId,
+        envelope.playerId,
+      )
+    )
+      return refuse(
+        new LobbyStateError(
+          'TakeOver requires an awaited player on the host side',
+        ),
+      );
+    return ctx.takeOverSeat(playerId);
+  }
+
   // Every other lobby intent is derived from the metadata at write time and
   // stored with the revision it was derived from, so a concurrent seat write
   // (REST spectate, detach, another intent) is merged, never overwritten.
@@ -285,6 +322,7 @@ export async function handleLobbyIntent(
   }
   if (attempt.mutation?.clearPendingFor !== undefined) {
     ctx.pendingPeers.clearPending(attempt.mutation.clearPendingFor);
+    await ctx.noteSeatReplaced(attempt.mutation.clearPendingFor);
   }
 
   const update = lobbyUpdate(

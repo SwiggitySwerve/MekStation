@@ -1,6 +1,7 @@
 import { GamePhase, type IGameEvent } from '@/types/gameplay';
 import { createUnitControlChangedEvent } from '@/utils/gameplay/gameEvents';
 
+import { openingSign } from '../battleLog/BattleLogWords';
 import { formatEvent } from '../EventLogDisplay.formatters';
 
 const event = createUnitControlChangedEvent({
@@ -16,22 +17,20 @@ const event = createUnitControlChangedEvent({
 
 describe('battle log: who commands a co-op unit', () => {
   it.each([
-    [
-      'owner-disconnected',
-      'A teammate took command because its player lost connection',
-    ],
+    ['owner-disconnected', 'player lost connection, a teammate stands in'],
     [
       'controller-disconnected',
-      'Another teammate took command because the last one lost connection',
+      'stand-in lost connection, another teammate stands in',
     ],
-    ['owner-returned', 'Its own player is back in command'],
+    ['owner-returned', 'player is back'],
   ])('says why command changed: %s', (reason, text) => {
     const row = formatEvent({
       ...event,
       payload: { ...event.payload, reason } as IGameEvent['payload'],
     });
     expect(row.unitId).toBe('guest-unit');
-    expect(row.text).toContain(text);
+    // The icon says that the command changed; the words only say why.
+    expect(openingSign(row.text)).toMatchObject({ icon: 'swap', rest: text });
     expect(row.text).not.toContain('pid_');
   });
 });

@@ -21,6 +21,7 @@ import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import { AppIcon, Button, IconButton, Notice } from '@/components/ui';
 import { IntentNoticeKind } from '@/hooks/useMultiplayerSession';
 import { MATCH_PAUSE_MESSAGES } from '@/lib/multiplayer/matchPauseCopy';
+import { mayTakeOverSeat } from '@/lib/multiplayer/unitCommand';
 
 // =============================================================================
 // Loading state
@@ -133,8 +134,35 @@ function useGraceCountdown(info: IMatchPausedInfo): number {
   return seconds;
 }
 
+const isPlayer = (seat: IMatchSeat): boolean =>
+  seat.kind === 'human' && seat.occupant !== null;
+
+/** What happens to the awaited seats when their reconnect time runs out. */
+function graceOutcomes(
+  seats: readonly IMatchSeat[],
+  pendingSlots: readonly string[],
+): readonly string[] {
+  const covered = (away: IMatchSeat) =>
+    seats.some(
+      (seat) =>
+        isPlayer(seat) &&
+        seat.side === away.side &&
+        !pendingSlots.includes(seat.slotId),
+    );
+  const outcomes = seats
+    .filter((seat) => isPlayer(seat) && pendingSlots.includes(seat.slotId))
+    .map((seat) =>
+      covered(seat)
+        ? 'If they are not back by then, a teammate commands their unit until they return.'
+        : 'If nobody on their side is back by then, their side loses the battle.',
+    );
+  return Array.from(new Set(outcomes));
+}
+
 export interface IMatchPauseOverlayProps {
   readonly info: IMatchPausedInfo;
+  /** Names the awaited players; a co-op mission has no seats. */
+  readonly seats?: readonly IMatchSeat[];
   readonly children?: React.ReactNode;
 }
 
@@ -146,6 +174,7 @@ export interface IMatchPauseOverlayProps {
  */
 export function MatchPauseOverlay({
   info,
+  seats = [],
   children,
 }: IMatchPauseOverlayProps): React.ReactElement {
   const seconds = useGraceCountdown(info);
@@ -162,7 +191,13 @@ export function MatchPauseOverlay({
   const slotLabel = !seatsPending
     ? 'an opponent'
     : teammates === 0
-      ? info.pendingSlots.join(', ')
+      ? info.pendingSlots
+          .map(
+            (slot) =>
+              seats.find(({ slotId }) => slotId === slot)?.occupant
+                ?.displayName ?? slot,
+          )
+          .join(', ')
       : teammates === 1
         ? 'a teammate'
         : `${teammates} teammates`;
@@ -189,7 +224,7 @@ export function MatchPauseOverlay({
       {(seatsPending || info.reason === 'peer-pending') && (
         <p className="text-text-theme-secondary mt-2 max-w-sm text-sm">
           Waiting for{' '}
-          <span className="font-mono text-amber-300">{slotLabel}</span> to
+          <span className="font-semibold text-amber-300">{slotLabel}</span> to
           reconnect.
         </p>
       )}
@@ -207,6 +242,15 @@ export function MatchPauseOverlay({
           units until they return.
         </p>
       )}
+      {counting &&
+        graceOutcomes(seats, info.pendingSlots).map((outcome) => (
+          <p
+            key={outcome}
+            className="text-text-theme-secondary mt-2 max-w-sm text-sm"
+          >
+            {outcome}
+          </p>
+        ))}
       <p className="text-text-theme-muted mt-2 text-xs">
         Controls are disabled until the match resumes.
       </p>
@@ -215,43 +259,67 @@ export function MatchPauseOverlay({
   );
 }
 
-export interface IComputerTakeoverProps {
+export interface IAwaitedSeatActionsProps {
   readonly seats: readonly IMatchSeat[];
   readonly pendingSlots: readonly string[];
-  readonly onMarkSeatAi: (slotId: string) => void;
+  readonly hostPlayerId: string;
+  readonly onTakeOver?: (slotId: string) => void;
+  readonly onMarkSeatAi?: (slotId: string) => void;
 }
 
 /**
- * The host's way out of a pause: one button for each awaited player seat,
- * which hands that seat to the computer. A co-op mission has no seats, so
- * it renders nothing there.
+ * The host's ways out of a pause, for each awaited player: command the unit
+ * of a teammate until they return, or hand any seat to the computer. A co-op
+ * mission has no seats, so it renders nothing there.
  */
-export function ComputerTakeover({
+export function AwaitedSeatActions({
   seats,
   pendingSlots,
+  hostPlayerId,
+  onTakeOver,
   onMarkSeatAi,
-}: IComputerTakeoverProps): React.ReactElement | null {
-  const awaited = seats.filter(
-    (seat) =>
-      seat.kind === 'human' &&
-      seat.occupant !== null &&
-      pendingSlots.includes(seat.slotId),
-  );
-  if (awaited.length === 0) return null;
+}: IAwaitedSeatActionsProps): React.ReactElement | null {
+  const awaited = seats
+    .filter((seat) => isPlayer(seat) && pendingSlots.includes(seat.slotId))
+    .map((seat) => ({
+      slotId: seat.slotId,
+      name: seat.occupant?.displayName,
+      takeOver:
+        onTakeOver &&
+        mayTakeOverSeat(seats, pendingSlots, seat.slotId, hostPlayerId)
+          ? onTakeOver
+          : undefined,
+    }));
+  if (awaited.length === 0 || !(onTakeOver || onMarkSeatAi)) return null;
   return (
     <div className="my-3 flex max-w-sm flex-col items-center gap-2">
-      {awaited.map((seat) => (
-        <Button
-          key={seat.slotId}
-          type="button"
-          variant="primary"
-          onClick={() => onMarkSeatAi(seat.slotId)}
-        >
-          Let The Computer Play For {seat.occupant?.displayName}
-        </Button>
+      {awaited.map(({ slotId, name, takeOver }) => (
+        <React.Fragment key={slotId}>
+          {takeOver && (
+            <Button
+              type="button"
+              variant="primary"
+              onClick={() => takeOver(slotId)}
+            >
+              Take Over For {name}
+            </Button>
+          )}
+          {onMarkSeatAi && (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => onMarkSeatAi(slotId)}
+            >
+              Let The Computer Play For {name}
+            </Button>
+          )}
+        </React.Fragment>
       ))}
       <p className="text-text-theme-secondary text-xs">
-        The computer keeps the seat for the rest of the battle.
+        {awaited.some(({ takeOver }) => takeOver) &&
+          'Take over, and they get their unit back when they return. '}
+        {onMarkSeatAi &&
+          'The computer keeps a seat for the rest of the battle.'}
       </p>
     </div>
   );

@@ -55,9 +55,14 @@ export function MatchPageHeader({
 }
 
 export function sessionErrorNotice(
-  session: Pick<IUseMultiplayerSessionResult, 'error' | 'status'>,
+  session: Pick<
+    IUseMultiplayerSessionResult,
+    'error' | 'status' | 'mirrorSession'
+  >,
 ): React.ReactElement | null {
-  return session.error && session.status !== 'ready' ? (
+  // The board says itself that it is paused, and for whom.
+  const shownOnBoard = session.status === 'paused' && session.mirrorSession;
+  return session.error && session.status !== 'ready' && !shownOnBoard ? (
     <Notice className="mb-1 shrink-0">
       {session.error.code}: {session.error.reason}
     </Notice>
