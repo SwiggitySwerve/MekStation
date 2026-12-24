@@ -17,12 +17,18 @@
  * @module lib/campaign/refit/refitPipeline
  */
 
-import type { IRefitOrder } from '@/types/campaign/Refit';
+import type { IRefitOrder, RefitClass } from '@/types/campaign/Refit';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
 import { validateConstruction } from '@/utils/construction/constructionRules/validation';
 
-import { estimateRefit } from './refitEstimator';
+import type { IRefitPart } from './refitParts';
+
+import {
+  partOrderRefusal,
+  systemPartRefusal,
+  type ISystemPart,
+} from '../acquisition/orderableParts';
 
 // =============================================================================
 // Daily Tech-Hour Budget
@@ -76,6 +82,35 @@ export function cancelRefitOrder(order: IRefitOrder): IRefitOrder {
 }
 
 // =============================================================================
+// Parts To Buy
+// =============================================================================
+
+/**
+ * Why the campaign cannot buy what a refit still needs, one sentence a part;
+ * empty when it can. Follows MekHQ e7adc2c6f RefitPurchaseCheck.java:102-113.
+ * `toBuy` is what stores do not hold. The refit bar, the editor's issue list
+ * and the order all read this answer.
+ */
+export function refitPartLimits(
+  campaign: Parameters<typeof systemPartRefusal>[0],
+  toBuy: readonly Pick<IRefitPart, 'partId'>[],
+  systems: readonly ISystemPart[],
+): readonly string[] {
+  // The catalog does not hold a system, so it says itself what it is.
+  const asked = new Set(systems.map(({ partId }) => partId));
+  const refusals = [
+    ...systems.map((part) => systemPartRefusal(campaign, part)),
+    ...toBuy
+      .filter(
+        ({ partId }) =>
+          !asked.has(partId) && !partId.startsWith('internal-structure-'),
+      )
+      .map(({ partId }) => partOrderRefusal(campaign, partId)),
+  ];
+  return Array.from(new Set(refusals.flatMap((refusal) => refusal ?? [])));
+}
+
+// =============================================================================
 // Order Creation
 // =============================================================================
 
@@ -87,42 +122,26 @@ export interface ICreateRefitOrderParams {
   readonly id: string;
   /** The owned campaign unit being refit. */
   readonly unitId: string;
-  /** The unit's current configuration. */
-  readonly currentConfiguration: MechBuildConfig;
   /** The desired target configuration. */
   readonly targetConfiguration: MechBuildConfig;
+  readonly refitClass: RefitClass;
+  /** C-bills for the parts it fits, and whole hours of work (`refitWork.ts`). */
+  readonly estimatedCost: number;
+  readonly estimatedHours: number;
   /** Creation timestamp (ISO 8601). */
   readonly createdAt: string;
 }
 
 /**
- * Create a `proposed` refit order with a fixed estimate.
- *
- * The refit class, cost, and hours are computed from the diff between the
- * current and target configurations and fixed on the order — they do not
- * change after creation (design D3). The order starts at `proposed`; it
+ * Create a `proposed` refit order. Its class, cost and hours are fixed here and
+ * do not change afterwards. The order starts at `proposed`; it
  * must pass `advanceRefitOrder` to begin consuming tech-hours.
  *
  * @param params - the order parameters
  * @returns a freshly created `proposed` refit order
  */
 export function createRefitOrder(params: ICreateRefitOrderParams): IRefitOrder {
-  const estimate = estimateRefit(
-    params.currentConfiguration,
-    params.targetConfiguration,
-  );
-
-  return {
-    id: params.id,
-    unitId: params.unitId,
-    targetConfiguration: params.targetConfiguration,
-    refitClass: estimate.refitClass,
-    estimatedCost: estimate.estimatedCost,
-    estimatedHours: estimate.estimatedHours,
-    hoursCompleted: 0,
-    status: 'proposed',
-    createdAt: params.createdAt,
-  };
+  return { ...params, hoursCompleted: 0, status: 'proposed' };
 }
 
 // =============================================================================

@@ -1,0 +1,95 @@
+{
+  "id": "heavy-blaze-gun-emplacement-3025-fusion",
+  "chassis": "Heavy Blaze Gun Emplacement",
+  "model": "(3025) (Fusion)",
+  "unitType": "Building",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "SUCCESSION_WARS",
+  "year": 3025,
+  "tonnage": 0,
+  "buildingType": "Heavy",
+  "buildingClass": "Gun Emplacement",
+  "height": 1,
+  "constructionFactor": 120,
+  "armorPoints": 80,
+  "equipment": [
+    {
+      "id": "binary-laser-blazer-cannon",
+      "name": "Binary Laser (Blazer) Cannon(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "binary-laser-blazer-cannon",
+      "name": "Binary Laser (Blazer) Cannon(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "srm-4",
+      "name": "SRM 4(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "srm-4",
+      "name": "SRM 4(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "srm-6",
+      "name": "SRM 6(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "srm-6",
+      "name": "SRM 6(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "searchlight",
+      "name": "Searchlight(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-srm-4-inferno",
+      "name": "IS Ammo SRM-4 Inferno",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-srm-4-inferno",
+      "name": "IS Ammo SRM-4 Inferno",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-srm-4-inferno",
+      "name": "IS Ammo SRM-4 Inferno",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-srm-6",
+      "name": "IS Ammo SRM-6",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-srm-6",
+      "name": "IS Ammo SRM-6",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-srm-6",
+      "name": "IS Ammo SRM-6",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-srm-6",
+      "name": "IS Ammo SRM-6",
+      "location": "Level 0"
+    },
+    {
+      "id": "fusion-powergenerator",
+      "name": "FUSION PowerGenerator:SIZE:13.0",
+      "location": "Level 0",
+      "size": 13
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

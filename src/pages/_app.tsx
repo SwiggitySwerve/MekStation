@@ -22,7 +22,6 @@ import { ToastProvider } from '../components/shared/Toast';
 import { useOfflineIndicator } from '../hooks/useOfflineIndicator';
 import { useServiceWorker } from '../hooks/useServiceWorker';
 import { initializeE2EStores } from '../lib/initializeE2EStores';
-import { installMatchLogMaintenance } from '../lib/p2p/matchLogMaintenance';
 
 formulaRegistry.useStorage(customFormulaStorage);
 
@@ -40,6 +39,13 @@ async function initializeBrowserServices(): Promise<void> {
     await import('@/services/equipment/EquipmentRegistry');
   const registry = getEquipmentRegistry();
   await registry.initialize();
+}
+
+/** Lets the host's other windows get the co-op sign-in this one holds. */
+async function shareHostSession(): Promise<void> {
+  const { answerHostSessionRequests } =
+    await import('../lib/campaign/coop/hostSessionHandover');
+  answerHostSessionRequests();
 }
 
 function useProductionRouteTransitionRecovery(): void {
@@ -135,13 +141,13 @@ export default function App({
   useEffect(() => {
     if (bare) return;
     initializeBrowserServices()
-      .then(() => {
-        installMatchLogMaintenance();
-        setServicesReady(true);
-      })
+      .then(() => setServicesReady(true))
       .catch((error) => {
         logger.error('Browser service initialization failed', error);
       });
+    shareHostSession().catch((error) => {
+      logger.error('Host session sharing failed', error);
+    });
   }, [bare]);
 
   // Expose stores for E2E testing (only when NEXT_PUBLIC_E2E_MODE=true)

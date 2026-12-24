@@ -10,12 +10,14 @@
 
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IUnappliedDeltaQuarantineRecord } from '@/types/campaign/LegacyCombatStateMigration';
+import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 import type { IPilot } from '@/types/pilot';
 
-/** The campaign's pilots. */
+/** The campaign's pilots and units. */
 export interface ICampaignRosterPort {
   readonly getState: () => {
     readonly pilots: readonly ICampaignRosterEntry[];
+    readonly units: readonly IRosterUnitProjection[];
     /** Merge the patches by pilot id in one write. */
     readonly applyPilotPatches: (
       patches: ReadonlyMap<string, Partial<ICampaignRosterEntry>>,

@@ -9,8 +9,13 @@
 import React, { useCallback, useState } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { TechBaseBadge } from '@/components/ui/Badge';
 import { EquipmentCategory } from '@/types/equipment';
 import { getCategoryIndicatorClass } from '@/utils/colors/equipmentColors';
+import {
+  equipmentRowName,
+  type IEquipmentTechSide,
+} from '@/utils/equipment/equipmentTechSide';
 import { getLocationShorthand } from '@/utils/mech/locationUtils';
 import { formatTonnage } from '@/utils/physical/tonnage';
 
@@ -41,6 +46,8 @@ export interface MobileEquipmentItem {
   isOmniPodMounted?: boolean;
   /** Whether this weapon is compatible with a Targeting Computer */
   targetingComputerCompatible?: boolean;
+  /** Set when another technology has an item of the same name. */
+  techTwin?: IEquipmentTechSide;
 }
 
 /** Available location for quick assignment */
@@ -141,9 +148,11 @@ function EquipmentSummary({
       <span className="text-text-theme-primary text-xs font-medium break-words">
         {item.name}
       </span>
+      {item.techTwin && <TechBaseBadge {...item.techTwin} />}
       {item.damage !== undefined && (
         <span className="flex-shrink-0 text-[10px] text-cyan-400/80">
-          {item.damage}d
+          {/* Some weapons say it in words, such as "2/missile". */}
+          {typeof item.damage === 'number' ? `${item.damage}d` : item.damage}
         </span>
       )}
       {item.targetingComputerCompatible && (
@@ -260,7 +269,7 @@ function AssignmentAction({
         <button
           onClick={onUnassignClick}
           className={`flex h-full w-full items-center justify-center text-base transition-all active:scale-95 ${showConfirmUnassign ? 'bg-amber-900/40 text-amber-400' : 'text-text-theme-secondary hover:bg-amber-900/20 hover:text-amber-400'}`}
-          aria-label={`${showConfirmUnassign ? 'Confirm unassign' : 'Unassign'} ${item.name} from ${item.location}`}
+          aria-label={`${showConfirmUnassign ? 'Confirm unassign' : 'Unassign'} ${equipmentRowName(item.name, item.techTwin)} from ${item.location}`}
           title={
             showConfirmUnassign ? 'Confirm unassign' : 'Unassign from slot'
           }
@@ -281,7 +290,7 @@ function AssignmentAction({
             onToggleLocationMenu?.();
           }}
           className={`flex h-full w-full items-center justify-center text-base transition-all active:scale-95 ${isLocationMenuOpen ? 'bg-green-900/40 text-green-400' : 'text-text-theme-secondary hover:bg-green-900/20 hover:text-green-400'}`}
-          aria-label={`Assign ${item.name} to location`}
+          aria-label={`Assign ${equipmentRowName(item.name, item.techTwin)} to location`}
           aria-expanded={isLocationMenuOpen}
           title="Assign to location"
         >
@@ -318,7 +327,7 @@ function RemoveAction({
         <button
           onClick={onRemoveClick}
           className={`flex h-full w-full items-center justify-center text-lg font-medium transition-all active:scale-95 ${showConfirmRemove ? 'bg-red-900/40 text-red-400' : 'text-text-theme-secondary hover:bg-red-900/20 hover:text-red-400'}`}
-          aria-label={`${showConfirmRemove ? 'Confirm removal of' : 'Remove'} ${item.name}${item.location ? ` from ${item.location}` : ''}`}
+          aria-label={`${showConfirmRemove ? 'Confirm removal of' : 'Remove'} ${equipmentRowName(item.name, item.techTwin)}${item.location ? ` from ${item.location}` : ''}`}
           title={showConfirmRemove ? 'Confirm remove' : 'Remove from unit'}
         >
           {showConfirmRemove ? (
@@ -388,9 +397,9 @@ export function MobileEquipmentRow({
         type="button"
         data-equipment-select={item.instanceId}
         disabled={!onSelect}
-        aria-label={`Select ${item.name}${item.location ? ` in ${item.location}` : ' unassigned'}`}
+        aria-label={`Select ${equipmentRowName(item.name, item.techTwin)}${item.location ? ` in ${item.location}` : ' unassigned'}`}
         aria-pressed={isSelected}
-        className="focus-visible:outline-accent min-h-11 min-w-0 flex-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2"
+        className="focus-visible:outline-accent min-h-11 min-w-0 flex-1 px-1 text-left focus-visible:outline-2 focus-visible:outline-offset-2"
         onClick={(event) => {
           event.stopPropagation();
           onSelect?.();

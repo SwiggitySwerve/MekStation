@@ -17,6 +17,7 @@ import {
   BACKWARD_LEVEL_BLOCKED,
   backwardCapability,
   backwardMover,
+  mayMoveBackward,
   oppositeFacing,
 } from './backwardMove';
 import {
@@ -37,8 +38,13 @@ import {
 import { buildMovementEventPath } from './eventPath';
 import { lateralShiftMpSurcharge } from './eventPathDecomposition';
 import { groundTurnRulesForUnit } from './groundTurnRules';
+import { clearingJamMoveRefusal } from './jamClearingMove';
 import { lateralShiftUnitContextForUnit } from './lateralShift';
+import { moveGears } from './mixedMove';
+import { validateMixedMovement } from './mixedMoveValidation';
 import { deriveMovementRangeHexForDestination } from './reachable';
+import { resolveRuntimeMovementCapability } from './runtimeCapability';
+import { sprintBlockedReason } from './sprint';
 import { jumpPostureBlockedReason } from './standaloneStandUp';
 import { planMovement, type IPlannedMovement } from './validation';
 
@@ -52,6 +58,8 @@ export interface ICommittedMovementValidationInput {
   readonly path?: readonly IHexCoordinate[];
   /** The unit walks backwards; a turn in its own hex is never backwards. */
   readonly backward?: boolean;
+  /** Path indexes entered backwards, for a move that mixes the two. */
+  readonly backwardHexes?: readonly number[];
   readonly standUpMode?: StandUpMode;
   /**
    * True when the unit already completed a standalone successful stand-up
@@ -77,6 +85,9 @@ export type CommittedMovementValidationResult =
        * more permissive side.
        */
       readonly validatorDisagreement?: string;
+      /** How the accepted move is to be recorded (see `mixedMove.ts`). */
+      readonly backward?: true;
+      readonly backwardHexes?: readonly number[];
     }
   | {
       readonly valid: false;
@@ -95,21 +106,30 @@ export function validateCommittedMovement(
   input: ICommittedMovementValidationInput,
 ): CommittedMovementValidationResult {
   const from = input.unit.position;
+  if (input.backwardHexes?.length) return validateGearedMovement(input);
   if (input.backward && !hexEquals(from, input.to)) {
-    if (input.movementType !== MovementType.Walk) {
+    const capability = input.capability
+      ? backwardCapability(input.capability, input.optionalRules)
+      : undefined;
+    const runtime = resolveRuntimeMovementCapability(input.unit, capability);
+    if (
+      input.movementType !== MovementType.Walk &&
+      !(runtime && mayMoveBackward(runtime, input.movementType))
+    ) {
       return {
         valid: false,
         reason: 'InvalidDestination',
         details: 'A unit moves backwards at walking speed only',
       };
     }
-    return validateCommittedMovement({
+    const planned = validateCommittedMovement({
       ...input,
       backward: false,
       unit: backwardMover(input.unit),
       facing: oppositeFacing(input.facing),
-      capability: input.capability && backwardCapability(input.capability),
+      capability,
     });
+    return planned.valid ? { ...planned, backward: true } : planned;
   }
   const readinessFailure = validateCommitReadiness(input);
   if (readinessFailure) return readinessFailure;
@@ -135,6 +155,16 @@ export function validateCommittedMovement(
       mpCost: context.reservedCost,
       heatGenerated: 0,
     };
+  }
+  const clearing = clearingJamMoveRefusal(input.unit, input.movementType);
+  if (clearing)
+    return { valid: false, reason: 'InvalidDestination', details: clearing };
+  if (input.movementType === MovementType.Sprint) {
+    const details = sprintBlockedReason(
+      context.movementCapability,
+      input.optionalRules,
+    );
+    if (details) return { valid: false, reason: 'InvalidDestination', details };
   }
   const projection = deriveMovementRangeHexForDestination(
     input.unit,
@@ -254,6 +284,27 @@ export function validateCommittedMovement(
     validation,
     lateralShiftQualifies,
   });
+}
+
+/** A move that lists its backward entries: all of them, some, or wrong ones. */
+function validateGearedMovement(
+  input: ICommittedMovementValidationInput,
+): CommittedMovementValidationResult {
+  const { backwardHexes = [], ...rest } = input;
+  const gears = moveGears(input.path ?? [], backwardHexes);
+  if (input.backward || gears.kind === 'invalid') {
+    return {
+      valid: false,
+      reason: 'InvalidPath',
+      details: 'Backward steps do not match the movement path',
+    };
+  }
+  return gears.kind === 'mixed'
+    ? validateMixedMovement(rest, gears.backwardHexes)
+    : validateCommittedMovement({
+        ...rest,
+        backward: gears.kind === 'backward',
+      });
 }
 
 function resolveValidatorAcceptedMovement(input: {

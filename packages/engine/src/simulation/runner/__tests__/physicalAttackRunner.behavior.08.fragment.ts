@@ -109,6 +109,7 @@ it('derives underwater physical damage from water terrain', () => {
 
 it('automatically selects charge after a running approach', () => {
   const { events } = runAutomaticPhase({
+    early: true,
     attacker: {
       movementThisTurn: MovementType.Run,
       hexesMovedThisTurn: 5,
@@ -154,6 +155,7 @@ it('does not automatically select charge after a backward running approach', () 
 
 it('automatically selects death from above after a jumping approach', () => {
   const { events } = runAutomaticPhase({
+    early: true,
     attacker: {
       movementThisTurn: MovementType.Jump,
       hexesMovedThisTurn: 4,

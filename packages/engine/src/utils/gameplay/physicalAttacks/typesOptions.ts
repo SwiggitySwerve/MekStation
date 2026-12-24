@@ -25,6 +25,9 @@ export interface IChooseBestPhysicalAttackOptions {
   /** The hand weapons are read from these slots. */
   attackerCriticalSlots?: CriticalSlotManifest;
   targetArcFromTorso?: FiringArc;
+  targetArcFromFeet?: FiringArc;
+  muleKick?: boolean;
+  attackerIsTripod?: boolean;
   targetProne?: boolean;
   weaponsFiredFromLeftArm?: readonly string[];
   weaponsFiredFromRightArm?: readonly string[];
@@ -68,6 +71,8 @@ export interface IChooseBestPhysicalAttackOptions {
   elevationDifference?: number;
   targetIsAirborne?: boolean;
   targetIsAirborneVTOLorWIGE?: boolean;
+  /** `physicalFlightFacts` of the two units, over the fields above. */
+  flightFacts?: Partial<IPhysicalAttackInput>;
   attackerJumpMP?: number;
   targetIsMakingDisplacementAttack?: boolean;
   targetIsPushing?: boolean;

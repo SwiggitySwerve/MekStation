@@ -1,0 +1,27 @@
+{
+  "id": "nail-rivet-gun-tool",
+  "chassis": "Nail/Rivet Gun Tool",
+  "model": "",
+  "unitType": "Handheld Weapon",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "EXPERIMENTAL",
+  "era": "CLAN_INVASION",
+  "year": 3055,
+  "tonnage": 1,
+  "armorPoints": 0,
+  "equipment": [
+    {
+      "id": "nail-rivet-gun",
+      "name": "Nail/Rivet Gun",
+      "location": "GUN"
+    },
+    {
+      "id": "is-ammo-nail-rivet-full",
+      "name": "IS Ammo Nail/Rivet - Full:Shots150#",
+      "location": "GUN",
+      "shots": 150
+    }
+  ],
+  "source": "TR:I",
+  "sourceTechType": "IS Level 4"
+}

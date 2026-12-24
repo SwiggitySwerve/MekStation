@@ -27,6 +27,7 @@ import type {
   ITransferDamagePayload,
   ITrooperKilledPayload,
   IUnitDestroyedPayload,
+  IUnitRetreatedPayload,
   IUnitFellPayload,
   IUnitStoodPayload,
   IUnitToken,
@@ -47,6 +48,8 @@ import { logger } from '@/utils/logger';
 
 import type { UnitAccumulator } from './useHexMapStateFromEvents.tokens';
 
+import { applyGmCorrectionToToken } from './useHexMapStateFromEvents.gmCorrection';
+import { applyMovementInterruptedEvent } from './useHexMapStateFromEvents.movementInterrupted';
 import {
   applyComponentDestroyedToPips,
   applyDamageAppliedToPips,
@@ -83,16 +86,19 @@ const REPLAY_EVENT_HANDLERS: Readonly<
   [GameEventType.GameCreated]: applyGameCreatedEvent,
   [GameEventType.TerrainChanged]: applyTerrainChangedEvent,
   [GameEventType.MovementDeclared]: applyMovementDeclaredEvent,
+  [GameEventType.MovementInterrupted]: applyMovementInterruptedEvent,
   [GameEventType.DamageApplied]: applyDamageAppliedEvent,
   [GameEventType.LocationDestroyed]: applyLocationDestroyedEvent,
   [GameEventType.TransferDamage]: applyTransferDamageEvent,
   [GameEventType.UnitDestroyed]: applyUnitDestroyedEvent,
+  [GameEventType.UnitRetreated]: applyUnitRetreatedEvent,
   [GameEventType.TrooperKilled]: applyTrooperKilledEvent,
   [GameEventType.UnitFell]: applyUnitFellEvent,
   [GameEventType.UnitStood]: applyUnitStoodEvent,
   [GameEventType.HeatGenerated]: applyHeatEvent,
   [GameEventType.HeatDissipated]: applyHeatEvent,
   [GameEventType.PilotHit]: applyPilotHitEvent,
+  [GameEventType.GmCorrectionApplied]: applyGmCorrectionToToken,
   [GameEventType.ComponentDestroyed]: applyComponentDestroyedEvent,
   [GameEventType.CriticalHitResolved]: applyCriticalHitResolvedEvent,
 };
@@ -346,6 +352,15 @@ function applyUnitDestroyedEvent(
   const payload = event.payload as IUnitDestroyedPayload;
   const acc = context.accumulators.get(payload.unitId);
   if (acc) acc.isDestroyed = true;
+}
+
+/** A unit that withdrew is off the map. */
+function applyUnitRetreatedEvent(
+  event: IGameEvent,
+  context: ReplayProjectionContext,
+): void {
+  const payload = event.payload as IUnitRetreatedPayload;
+  context.accumulators.delete(payload.unitId);
 }
 
 function applyUnitFellEvent(

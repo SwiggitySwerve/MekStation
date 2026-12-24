@@ -11,10 +11,11 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 import type { IRankSystem } from '@/types/campaign/ranks/rankTypes';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
-import { isRosterPilotSalaryEligible } from '@/lib/campaign/personnel/statusRules';
+import { isRosterPilotPaid } from '@/lib/campaign/personnel/statusRules';
 import { experienceRank } from '@/lib/campaign/personnel/supportSkills';
 import { namedRankIndexes } from '@/lib/campaign/ranks/rankService';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 /**
  * Gets the pay multiplier for a roster entry based on their rank.
@@ -73,20 +74,24 @@ export function getPersonMonthlySalaryWithRank(
  * Profit shares one person holds: 1, plus 1 for a founder, plus experience
  * above Regular (Green takes one away), plus one for each named officer rank
  * from the officer cut up to theirs. Only those still serving hold any; the
- * missing do not. MekHQ `Person.java:9314` (e7adc2c), without its share for
- * bringing a machine of one's own.
+ * missing and bondsmen do not. Without sharesForAll only those with a 'Mech
+ * pilot job hold any, officer or not. MekHQ `Person.java:9314` (e7adc2c),
+ * without its share for bringing a machine of one's own.
  */
 export function getNumShares(
   entry: ICampaignRosterEntry,
   pilot: IPilot | null,
   rankSystem: IRankSystem,
+  sharesForAll: boolean = true,
 ): number {
-  if (
-    !isRosterPilotSalaryEligible(entry) ||
-    entry.status === CampaignPilotStatus.MIA
-  ) {
+  if (!isRosterPilotPaid(entry) || entry.status === CampaignPilotStatus.MIA) {
     return 0;
   }
+  // Person.java:9317, hasRole(MEKWARRIOR): the first or the second job.
+  const mekPilot = [entry.primaryRole, entry.secondaryRole].includes(
+    CampaignPersonnelRole.PILOT,
+  );
+  if (!sharesForAll && !mekPilot) return 0;
   const officerRanks = namedRankIndexes(entry.primaryRole, rankSystem).filter(
     (index) => index >= rankSystem.officerCut && index <= entry.rankIndex,
   );

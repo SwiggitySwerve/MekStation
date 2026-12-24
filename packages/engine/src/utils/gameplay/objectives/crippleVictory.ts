@@ -37,7 +37,8 @@ export function battleGoal(
           : ['Destroy All', 'The last side with a unit on the field wins.'];
   if (turnLimit <= 0) return { label, detail };
   return {
-    label: `${label} · ${turnLimit} Turns`,
+    // A no-break space: a narrow screen must not leave "Turns" on its own.
+    label: `${label} · ${turnLimit}\u00a0Turns`,
     detail: `${detail} After turn ${turnLimit} ${
       state.pointsAtOpening
         ? 'the side that dealt more damage wins; equal damage is a draw'

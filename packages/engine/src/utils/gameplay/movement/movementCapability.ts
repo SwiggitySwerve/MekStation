@@ -11,7 +11,8 @@ import { calculateMechRunMP } from '@/utils/construction/mechMovement';
 import { calculateRunMP } from '@/utils/construction/movementCalculations';
 
 import { scaleMovementPoints } from '../environmentalModifiers';
-import { isMinimalGroundMover } from './costContext';
+import { mayMoveBackward } from './backwardMove';
+import { isMinimalGroundMover, walkMPInConditions } from './costContext';
 
 export { calculateRunMP };
 
@@ -249,10 +250,13 @@ export function getMaxMP(
   movementType: MovementType,
   heatPenalty: number = 0,
 ): number {
-  // Only a walk goes backwards, and a WiGE never does (MoveStep.java:4085).
+  if (capability.walkOnly && movementType !== MovementType.Walk) return 0;
+  // A walk goes backwards, or a run with Power Reverse; a WiGE never does
+  // (MoveStep.java:4085).
   if (
     capability.backward &&
-    (movementType !== MovementType.Walk || capability.movementMode === 'wige')
+    (!mayMoveBackward(capability, movementType) ||
+      capability.movementMode === 'wige')
   ) {
     return 0;
   }
@@ -260,16 +264,14 @@ export function getMaxMP(
     return 1;
   }
   const gravity = capability.gravity ?? 1;
-  if (heatPenalty <= 0 && gravity === 1) {
+  const lost = capability.conditionsMPLost ?? 0;
+  if (heatPenalty <= 0 && gravity === 1 && !lost && !capability.atmosphere) {
     return getRawMaxMP(capability, movementType);
   }
 
-  // Heat first, then gravity; running and sprinting follow the walking MP
+  // Heat and the battle's air and temperature first, then gravity; running and sprinting follow the walking MP
   // (MegaMek 48fcb2f64 BipedMek.java:170-223, Mek.java:1871-1873).
-  const adjustedWalkMP = scaleMovementPoints(
-    Math.max(0, capability.walkMP - Math.max(0, heatPenalty)),
-    gravity,
-  );
+  const adjustedWalkMP = walkMPInConditions(capability, heatPenalty);
   switch (movementType) {
     case MovementType.Stationary:
       return 0;
@@ -293,8 +295,16 @@ export function getMaxMP(
         0,
         deriveSprintMPFromAdjustedWalk(capability, adjustedWalkMP),
       );
-    case MovementType.Jump:
-      return scaleMovementPoints(capability.jumpMP, gravity);
+    case MovementType.Jump: {
+      // Mek.java:1952-1967: thin air leaves a partial wing less lift.
+      const wing = capability.partialWingJumpBonus ?? 0;
+      const wingLost =
+        wing - partialWingJumpBonusInAtmosphere(wing, capability.atmosphere);
+      return scaleMovementPoints(
+        Math.max(0, capability.jumpMP - wingLost),
+        gravity,
+      );
+    }
     default:
       return 0;
   }

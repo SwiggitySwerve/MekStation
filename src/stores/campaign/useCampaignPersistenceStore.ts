@@ -67,14 +67,21 @@ import {
   isPendingWriteConflict,
   reduceCampaignSaveState,
 } from './campaignSaveState';
+import { updateSeatTrades } from './campaignSeatTrades';
 import {
   getCampaignStoreForRoster,
   installServerCampaign,
+  rehydrateStoredCampaign,
 } from './campaignStoreAccessor';
 import {
   ensureCampaignUnitMaxStates,
   prepareCampaignUnitMaxStates,
 } from './campaignUnitMaxStates';
+import {
+  noteEditsRefused,
+  restoreUnsavedCopy,
+  startedWithForeignRoster,
+} from './campaignWindowCopies';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 
 // Preserve public import paths while the pure reducer owns these contracts.
@@ -87,6 +94,9 @@ export type {
 } from './campaignSaveState';
 
 export const AUTO_SAVE_DEBOUNCE_MS = 2000;
+
+/** Waits before a failed save is tried again; the last one repeats. */
+const SAVE_RETRY_WAITS_MS = [2000, 5000, 15_000, 60_000] as const;
 
 /**
  * The body budget a browser allows a `keepalive` request to carry (64 KiB,
@@ -158,6 +168,8 @@ interface CampaignPersistenceActions {
   loadCampaign: (id: string) => Promise<boolean>;
   adoptLegacyCampaign: () => Promise<boolean>;
   saveCampaign: () => Promise<CampaignPersistenceSaveResult>;
+  /** Run a waiting retry of a failed save now; nothing when none waits. */
+  retryFailedSaveNow: () => void;
   markDirty: () => void;
   /** Bind a new id after the caller's reset, retaining the separate notification. */
   initializeCreatedCampaign: (campaignId: string) => void;
@@ -234,6 +246,15 @@ export type CampaignPersistenceStore = CampaignSaveSnapshot &
   CampaignPersistenceActions;
 
 let autoSaveTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** Set while the armed `autoSaveTimer` is the retry of a failed save. */
+let waitingRetry: (() => void) | null = null;
+
+/** Retries armed since the last edit, manual save, load, success or reset. */
+let retryCount = 0;
+
+/** The campaign whose failing save was announced; a save that works clears it. */
+let announcedFailureFor: string | null = null;
 
 /**
  * True once a discard-time flush has fired for the current pending set.
@@ -312,6 +333,8 @@ export function __resetCampaignPersistenceCoordinationForTests(): void {
   saveChain = Promise.resolve();
   pendingFlushIssued = false;
   issuedFlush = null;
+  retryCount = 0;
+  announcedFailureFor = null;
 }
 
 /**
@@ -365,6 +388,40 @@ function clearAutoSaveTimer(): void {
     clearTimeout(autoSaveTimer);
     autoSaveTimer = null;
   }
+  waitingRetry = null;
+}
+
+/** Drop a waiting retry and start the waits over; a debounced save stays. */
+function restartSaveRetries(): void {
+  if (waitingRetry !== null) clearAutoSaveTimer();
+  retryCount = 0;
+}
+
+/**
+ * Try a failed save again after the next wait, through the ordinary save
+ * path and its version token. It sends nothing unless the same campaign is
+ * still open with unsaved edits and no conflict.
+ */
+function armSaveRetry(
+  set: PersistenceSet,
+  get: PersistenceGet,
+  campaignId: string,
+): void {
+  // An edit made while the save was in flight has armed its own save.
+  if (autoSaveTimer !== null && waitingRetry === null) return;
+  clearAutoSaveTimer();
+  const step = Math.min(retryCount, SAVE_RETRY_WAITS_MS.length - 1);
+  retryCount += 1;
+  const retry = (): void => {
+    clearAutoSaveTimer();
+    const { dirty, saveState, campaignId: bound } = get();
+    const liveId = readLiveCampaign()?.id;
+    if (!dirty || saveState === 'conflict') return;
+    if (liveId !== campaignId || (bound ?? liveId) !== campaignId) return;
+    void performSave(set, get);
+  };
+  waitingRetry = retry;
+  autoSaveTimer = setTimeout(retry, SAVE_RETRY_WAITS_MS[step]);
 }
 
 function readLiveCampaign(): ICampaign | null {
@@ -487,6 +544,16 @@ function rosterUnitsOf(
   );
 }
 
+/**
+ * Brings an older campaign up to date once its roster is restored: the trades
+ * of its crews, then legacy session-keyed combat states (T1). Both are
+ * ordinary edits after the load, so autosave persists them.
+ */
+async function updateLoadedCampaign(): Promise<void> {
+  if (updateSeatTrades()) useCampaignPersistenceStore.getState().markDirty();
+  await ensureCampaignCombatStateMigration();
+}
+
 /** A retained campaign keeps its own roster, even an intentionally empty one. */
 function ensureRosterOwner(
   campaignId: string,
@@ -557,6 +624,9 @@ function migrateClientRecord(record: SerializedCampaign): SerializedCampaign {
 function deserializeCampaignRecord(record: SerializedCampaign): ICampaign {
   return deserializeCampaignBody(migrateClientRecord(record).body);
 }
+
+/** A save that got no answer, or a status a later attempt can get past. */
+class RetryableSaveError extends Error {}
 
 type SaveAttemptResult =
   | { readonly status: 'saved'; readonly record: SerializedCampaign }
@@ -683,7 +753,11 @@ async function putLiveCampaign(
             : undefined,
       }),
     },
-  );
+  ).catch((error: unknown) => {
+    throw new RetryableSaveError(
+      error instanceof Error ? error.message : 'save failed',
+    );
+  });
   if (response.status === 409) {
     const { record, conflict } = readConflictBody(await response.json());
     return { status: 'conflict', conflictServerRecord: record, conflict };
@@ -702,7 +776,11 @@ async function putLiveCampaign(
     }
   }
   if (!response.ok) {
-    throw new Error(`server responded ${response.status}`);
+    const { status } = response;
+    const message = `server responded ${status}`;
+    throw status >= 500 || status === 429 || status === 408
+      ? new RetryableSaveError(message)
+      : new Error(message);
   }
   return {
     status: 'saved',
@@ -781,7 +859,7 @@ function rollbackCoopCampaign(
   dispatchSaveEvent(set, { type: 'coop-rollback-settled' });
 }
 
-function notifyUnresolvedCoopSave(message: string): void {
+function notifyFailedSave(message: string): void {
   toast({
     message,
     variant: 'error',
@@ -852,6 +930,10 @@ async function runSave(
   }
   const baseVersion = baseVersionOverride ?? get().baseVersion;
   const savedEditSeq = get().editSeq;
+  // A load or reset during the request owns what happens next: no retry.
+  const generation = loadGeneration;
+  // This attempt stands in for a waiting retry.
+  if (waitingRetry !== null) clearAutoSaveTimer();
   dispatchSaveEvent(set, { type: 'operation-started', operation: 'save' });
 
   try {
@@ -875,6 +957,8 @@ async function runSave(
       };
     }
     if (attempt.status === 'saved') {
+      restartSaveRetries();
+      announcedFailureFor = null;
       // A read that adopted a NEWER row while this write was in flight (a
       // load waits for no save) already holds a record the row moved to
       // after this one - only a write built on this one could move it.
@@ -891,6 +975,8 @@ async function runSave(
       applySavedRecord(set, attempt.record, savedEditSeq);
       return { status: 'saved', record: attempt.record };
     }
+
+    noteEditsRefused(campaignId);
 
     // ONE ATTEMPT. This used to re-`PUT` the same envelope at the version
     // the server just reported, which is not a retry - the compare-and-swap
@@ -915,7 +1001,7 @@ async function runSave(
       // rendering a change the server refused is telling its player
       // something untrue.
       rollbackCoopCampaign(set, get, attempt.conflictServerRecord);
-      notifyUnresolvedCoopSave(
+      notifyFailedSave(
         'Co-op campaign save was refused: the campaign changed elsewhere. Your local change was rolled back.',
       );
     }
@@ -928,15 +1014,31 @@ async function runSave(
     const message = error instanceof Error ? error.message : 'save failed';
     if (isCoopCampaign(campaign)) {
       rollbackCoopCampaign(set, get);
-      notifyUnresolvedCoopSave(
+      notifyFailedSave(
         `Co-op campaign save failed: ${message}. Your local change was rolled back.`,
       );
     }
+    // A co-op change was just rolled back, so it has nothing left to send.
+    const retries =
+      error instanceof RetryableSaveError &&
+      !isCoopCampaign(campaign) &&
+      get().dirty &&
+      generation === loadGeneration;
     dispatchSaveEvent(set, {
       type: 'operation-failed',
       operation: 'save',
       message,
+      retries,
     });
+    if (retries) {
+      armSaveRetry(set, get, campaignId);
+      if (announcedFailureFor !== campaignId) {
+        announcedFailureFor = campaignId;
+        notifyFailedSave(
+          `Campaign save failed: ${message}. It will be tried again by itself.`,
+        );
+      }
+    }
     return { status: 'error', errorMessage: message };
   }
 }
@@ -949,6 +1051,7 @@ function loadCampaignAction(
     // Published for the duration so a concurrent write waits for the version
     // this load establishes instead of racing it.
     loadGeneration += 1;
+    restartSaveRetries();
     const load = runLoad(set, get, id);
     inFlightLoad = load;
     return load.finally(() => {
@@ -1017,6 +1120,14 @@ async function runLoad(
         (await response.json()) as SerializedCampaign,
       );
       if (!current()) return false;
+      // Unsaved edits of this campaign that another window, or this one when
+      // it opened another campaign, wrote over in browser storage.
+      if (!guard && !refresh && readPendingWrite()?.campaignId !== id) {
+        restoreUnsavedCopy(id, () => {
+          void useCampaignRosterStore.persist.rehydrate();
+          rehydrateStoredCampaign();
+        });
+      }
       // A copy that still owes the server edits is decided BEFORE the cache
       // verdict, which answers "is this the server's record?" and knows
       // nothing about "is this newer than it?". Either of its answers loses
@@ -1070,7 +1181,7 @@ async function runLoad(
         if (!current()) return false;
         // The row is now the token's base, so the ordinary save is owed.
         armAutoSaveTimer(set, get);
-        await ensureCampaignCombatStateMigration();
+        await updateLoadedCampaign();
         return true;
       }
       // Task 1.3: the cache is keyed, so "is this copy the same thing?"
@@ -1105,6 +1216,9 @@ async function runLoad(
             liveCampaign,
           );
       if (cacheStands) {
+        if (!guard && !refresh && !get().dirty && startedWithForeignRoster()) {
+          restoreRosterProjection(id, migrated.body.rosterProjection);
+        }
         ensureRosterOwner(id, migrated.body.rosterProjection);
       } else if (guard) {
         const projection = migrated.body.rosterProjection;
@@ -1165,9 +1279,7 @@ async function runLoad(
         campaign: loadedCampaign,
         keepsUnsaved: (refresh && cacheStands) || editedSinceInstall,
       });
-      // T1: migrate legacy session-keyed combat states once the roster is
-      // restored; an ordinary edit after the load, so autosave persists it.
-      if (current()) await ensureCampaignCombatStateMigration();
+      if (current()) await updateLoadedCampaign();
       return true;
     } catch (error) {
       const message = error instanceof Error ? error.message : 'load failed';
@@ -1256,6 +1368,7 @@ function saveCampaignAction(
 ): CampaignPersistenceStore['saveCampaign'] {
   return async () => {
     clearAutoSaveTimer();
+    retryCount = 0;
     return performSave(set, get);
   };
 }
@@ -1648,6 +1761,7 @@ function markDirtyAction(
     pendingFlushIssued = false;
     dispatchSaveEvent(set, { type: 'edited', liveCampaignId: liveId });
     clearAutoSaveTimer();
+    retryCount = 0;
     if (isCoopCampaign(readLiveCampaign())) {
       return;
     }
@@ -1716,6 +1830,10 @@ function createPersistenceActions(
   return {
     loadCampaign: loadCampaignAction(set, get),
     saveCampaign: saveCampaignAction(set, get),
+    retryFailedSaveNow: () => {
+      const retry = waitingRetry;
+      if (retry !== null) retry();
+    },
     markDirty: markDirtyAction(set, get),
     initializeCreatedCampaign: (campaignId) => {
       dispatchSaveEvent(set, {
@@ -1760,6 +1878,8 @@ function createPersistenceActions(
       saveChain = Promise.resolve();
       pendingFlushIssued = false;
       issuedFlush = null;
+      retryCount = 0;
+      announcedFailureFor = null;
       dispatchSaveEvent(set, { type: 'reset' });
     },
   };

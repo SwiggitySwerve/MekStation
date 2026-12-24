@@ -195,6 +195,11 @@ describe('SoloBattleReview', () => {
       );
       const state = finished.currentState.units[unit.unitId];
       expect(values[6]).toBe(String(state.pilotWounds));
+      // A unit that is out says so with an icon.
+      if (state.destroyed)
+        expect(
+          row.lastElementChild?.querySelector('[data-icon-name]'),
+        ).toHaveAttribute('data-icon-name', 'destroyed');
     }
   });
 
@@ -330,6 +335,9 @@ describe('SoloBattleReview', () => {
       target: { value: String(moved) },
     });
     expect(cursor).toHaveTextContent(`Event ${moved + 1} of ${total}`);
+    // The move is told by the log's own row: icons, and the MP as the value.
+    expect(cursor.querySelector('[data-icon-name]')).not.toBeNull();
+    expect(cursor).toHaveTextContent(/\d MP/);
     const expected = deriveState(seeded.id, seeded.events.slice(0, moved + 1))
       .units[playerId];
     const values = cells(stateRow(playerId));
@@ -366,7 +374,7 @@ describe('SoloBattleReview', () => {
     const select = screen.getByLabelText('Jump to turn');
     const tokens = select.className.split(/\s+/);
     // The shared Select keeps its right side free for the caret.
-    expect(tokens).toContain('!pr-9');
+    expect(tokens).toContain('pr-9');
     expect(tokens).not.toContain('px-2');
     expect(select.closest('.w-36')).not.toBeNull();
   });

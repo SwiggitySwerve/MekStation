@@ -95,12 +95,12 @@ describe.each([390, 1440])(
       ).toBe(107);
       expect(
         within(screen.getByTestId('vehicle-armor-summary')).getByText(
-          'Allocated:',
+          'Allocated',
         ).nextElementSibling,
       ).toHaveTextContent('107');
       for (const [label, value] of sides) {
-        const input = diagram.getByRole('spinbutton', {
-          name: label + ' armor value',
+        const input = screen.getByRole('spinbutton', {
+          name: label + ' armor allocation',
         });
         expect(input).toHaveValue(value);
         act(() =>
@@ -115,18 +115,20 @@ describe.each([390, 1440])(
         101,
       );
       expect(
-        diagram.queryByRole('spinbutton', { name: 'Left Side armor value' }),
+        screen.queryByRole('spinbutton', {
+          name: 'Left Side armor allocation',
+        }),
       ).not.toBeInTheDocument();
     });
     it('binds rear and front turret identities independently and preserves both saved values', () => {
       const store = createVehicleStore(catalog('Arrow IV Assault Vehicle'));
       render(tree(store));
       const diagram = within(screen.getByTestId('vehicle-armor-diagram'));
-      const rear = diagram.getByRole('spinbutton', {
-        name: 'Rear Turret armor value',
+      const rear = screen.getByRole('spinbutton', {
+        name: 'Rear Turret armor allocation',
       });
-      const front = diagram.getByRole('spinbutton', {
-        name: 'Front Turret armor value',
+      const front = screen.getByRole('spinbutton', {
+        name: 'Front Turret armor allocation',
       });
       expect(rear).toHaveValue(52);
       expect(front).toHaveValue(32);
@@ -149,10 +151,8 @@ describe.each([390, 1440])(
         216,
       );
       expect(
-        within(
-          screen.getByTestId('vehicle-armor-allocation-section'),
-        ).getByRole('spinbutton', { name: 'Front Turret armor allocation' }),
-      ).toHaveValue(16);
+        diagram.getByLabelText('Front Turret armor: 16'),
+      ).toBeInTheDocument();
     });
   },
 );

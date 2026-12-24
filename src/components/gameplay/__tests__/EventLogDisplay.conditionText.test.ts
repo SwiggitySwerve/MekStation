@@ -24,6 +24,53 @@ const line = (type: GameEventType, payload: unknown) =>
 
 it.each<[GameEventType, Record<string, unknown>, string]>([
   [
+    GameEventType.GmCorrectionApplied,
+    { family: 'heat', unitId: 'a', heat: 12 },
+    'Heat: 12 (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    {
+      family: 'position-facing',
+      unitId: 'a',
+      position: { q: 2, r: -1 },
+      facing: 2,
+      secondaryFacing: 2,
+    },
+    'Placed: 2,-1 SE (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    {
+      family: 'damage',
+      unitId: 'a',
+      location: 'left_torso',
+      armor: 3,
+      structure: 7,
+    },
+    'Left Torso: armor 3, structure 7 (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    { family: 'initiative', winner: 'player', firstMover: 'opponent' },
+    'Initiative: Player won, Opponent moves first (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    { family: 'rescue', unitId: 'a' },
+    'Rescued from the battlefield (GM)',
+  ],
+  [
+    GameEventType.GmCorrectionApplied,
+    {
+      family: 'objective',
+      objectiveId: 'o',
+      controlSide: 'neutral',
+      holdProgress: 1,
+    },
+    'Objective: Nobody holds it, 1 turn held (GM)',
+  ],
+  [
     GameEventType.AmmoConsumed,
     { unitId: 'a', weaponType: 'AC/20', roundsConsumed: 1, roundsRemaining: 4 },
     'Used 1 round of AC/20 ammo',
@@ -32,6 +79,11 @@ it.each<[GameEventType, Record<string, unknown>, string]>([
     GameEventType.AmmoExplosion,
     { unitId: 'a', location: 'left_torso', weaponType: 'LRM 20', damage: 40 },
     'LRM 20 ammo exploded in Left Torso: 40 damage',
+  ],
+  [
+    GameEventType.AmmoExplosion,
+    { unitId: 'a', location: 'left_torso', damage: 40, reducedTo: 20 },
+    'Ammo exploded in Left Torso: 40 damage, capped at 20',
   ],
   [
     GameEventType.LocationDestroyed,

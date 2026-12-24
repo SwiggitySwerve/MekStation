@@ -17,7 +17,7 @@ import { isTerminalMissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 
-import type { IRouteStop } from './jumpGraph';
+import type { IRechargeStop, IRouteStop } from './jumpGraph';
 import type {
   IStarmapDeadlineWarning,
   IStarmapProgressSummary,
@@ -34,6 +34,7 @@ import {
   DEFAULT_STARMAP_TRAVEL_RULES,
   type IStarmapTravelRules,
 } from './starmapTravelRules';
+import { closedSystemReason } from './systemAccess';
 
 export type { IStarmapTravelPreview } from './starmapTravelTypes';
 
@@ -62,24 +63,37 @@ const estimateProcessors = (
     createFinancialProcessor(stores),
   ].sort((a, b) => a.phase - b.phase);
 
-const tripDays = (jumpCount: number, rules: IStarmapTravelRules): number =>
-  jumpCount * rules.rechargeDaysPerJump + rules.transitBufferDays;
+/**
+ * The waits at the stops between start and end in whole days, and the transit
+ * buffer (MekHQ JumpPath.java:204-218).
+ */
+const tripDays = (
+  route: readonly IRechargeStop[],
+  rules: IStarmapTravelRules,
+): number => {
+  const hours = route
+    .slice(1, -1)
+    .reduce((sum, stop) => sum + stop.rechargeHours, 0);
+  return Math.ceil(hours / 24) + rules.transitBufferDays;
+};
 
 /**
- * Days one travel order takes between two systems; undefined when there is no
- * way or no trip. Needs the star map (loadStarMap).
+ * Days a travel order leaving on `date` takes between two systems; undefined
+ * when there is no way or no trip. Needs the star map (loadStarMap).
  */
 export function travelDaysBetween(
   fromSystemId: string,
   toSystemId: string,
+  date: Date,
   rules: IStarmapTravelRules = DEFAULT_STARMAP_TRAVEL_RULES,
 ): number | undefined {
-  const jumpCount = starMap().jumpsBetween(
+  const route = starMap().routeBetween(
     fromSystemId,
     toSystemId,
     rules.maxJumpDistanceLy,
+    date,
   );
-  return jumpCount ? tripDays(jumpCount, rules) : undefined;
+  return route && route.length > 1 ? tripDays(route, rules) : undefined;
 }
 
 /** Needs the star map (loadStarMap). */
@@ -135,6 +149,7 @@ export function buildStarmapTravelPreview(
     fromSystem.id,
     destinationSystem.id,
     rules.maxJumpDistanceLy,
+    campaign.currentDate,
   );
   if (!route) {
     return blockedPreview({
@@ -153,16 +168,27 @@ export function buildStarmapTravelPreview(
   const routeContracts = contractsOnRoute(campaign, route);
   const jumpCount = routeLegs.length;
   const distanceLy = routeLegs.reduce((sum, leg) => sum + leg.distanceLy, 0);
-  const elapsedDays = tripDays(jumpCount, rules);
+  const elapsedDays = tripDays(route, rules);
   const arrivalDate = addCampaignDays(
     campaign.currentDate,
     elapsedDays,
   ).toISOString();
-  const employerShare = transportShareTo(campaign, destinationSystem.id);
-  const travelFees = calculateTravelFee(distanceLy, jumpCount, rules).multiply(
-    1 - employerShare,
-  );
+  // A campaign that does not pay for travel is charged nothing, and no
+  // employer share applies (MekHQ e7adc2c CampaignOption.java:805). Unset
+  // means it pays.
+  const pays = campaign.options.payForTransport !== false;
+  const employerShare = pays
+    ? transportShareTo(campaign, destinationSystem.id)
+    : 0;
+  const travelFees = pays
+    ? calculateTravelFee(distanceLy, jumpCount, rules).multiply(
+        1 - employerShare,
+      )
+    : Money.ZERO;
   const projectionBlockedReasons: string[] = [];
+  // Priced like any journey: one already made is finished from this preview.
+  const closed = closedSystemReason(campaign, destinationSystem.id);
+  if (closed) projectionBlockedReasons.push(`system-closed: ${closed}`);
   if (jumpCount > rules.maxJumpsPerTravelOrder) {
     projectionBlockedReasons.push(
       `Route requires ${jumpCount} jumps, above the ${rules.maxJumpsPerTravelOrder}-jump travel-order limit.`,
@@ -247,7 +273,8 @@ export function buildStarmapTravelPreview(
 
 /**
  * `campaign` as it leaves on the journey `preview` describes: the fee paid
- * and the destination set, the date unchanged. The caller advances the days.
+ * (no ledger entry when there is none) and the destination set, the date
+ * unchanged. The caller advances the days.
  */
 export function departForSystem(
   campaign: ICampaign,
@@ -271,20 +298,22 @@ export function departForSystem(
       campaign.currentDate,
       preview.elapsedDays,
     ).toISOString(),
-    finances: {
-      ...campaign.finances,
-      transactions: [
-        ...campaign.finances.transactions,
-        {
-          id: `tx-travel-${campaign.id}-${generatedAt}-${destinationSystem.id}`,
-          type: TransactionType.Overhead,
-          amount: travelFees,
-          date: campaign.currentDate,
-          description: `Travel fee from ${fromSystem.name} to ${destinationSystem.name} (${preview.jumpCount} jumps, ${formatLy(preview.distanceLy)} LY)`,
+    finances: travelFees.isZero()
+      ? campaign.finances
+      : {
+          ...campaign.finances,
+          transactions: [
+            ...campaign.finances.transactions,
+            {
+              id: `tx-travel-${campaign.id}-${generatedAt}-${destinationSystem.id}`,
+              type: TransactionType.Overhead,
+              amount: travelFees,
+              date: campaign.currentDate,
+              description: `Travel fee from ${fromSystem.name} to ${destinationSystem.name} (${preview.jumpCount} jumps, ${formatLy(preview.distanceLy)} LY)`,
+            },
+          ],
+          balance: campaign.finances.balance.subtract(travelFees),
         },
-      ],
-      balance: campaign.finances.balance.subtract(travelFees),
-    },
     updatedAt: generatedAt,
   };
 }

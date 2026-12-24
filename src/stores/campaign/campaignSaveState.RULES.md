@@ -27,7 +27,7 @@ starting states to hold the line.
 | save-conflicted                                    | conflict; keep server record and typed conflict together, clearing error/refusal     |
 | save-refused                                       | error with typed refusal; clear conflict evidence and keep pending edits             |
 | load-refused                                       | same as save-refused: error with typed refusal; nothing local is adopted or replaced |
-| operation-failed                                   | error; clear prior refusal and conflict evidence                                     |
+| operation-failed                                   | error; clear prior refusal and conflict evidence; record whether it is retried       |
 | record-missing                                     | idle with legacy-unadopted when adoptable; error ("campaign not found") otherwise    |
 | record-loaded                                      | saved and clean; install row evidence and clear legacy-unadopted                     |
 | conflict-record-taken                              | saved and clean; install row evidence without changing legacy eligibility            |
@@ -92,6 +92,15 @@ version, journal revision, or replay fence.
   an empty one for its ID. A roster belonging to another campaign must
   never appear on the loaded campaign, even on a cache hit.
   A later local edit stays dirty until the ordinary save is acknowledged.
+- **Several windows of one browser.** They share the stored copy, and each
+  writes it whole. [Each write names its writer](campaignWindowCopies.ts). A
+  window about to replace a copy with unsaved edits it does not hold puts that
+  copy aside under its campaign, and `runLoad` brings it back before it decides
+  the marker. Edits already refused in their own window are not kept. On a clean
+  load whose stored roster another window wrote, the server's roster is taken.
+- **A save in another window.** [A newer row version is announced](campaignWindowSync.ts).
+  A window without unsaved edits reads the row again; an edit made meanwhile
+  stops that read. One with unsaved edits is told, and its own save is refused.
 - **Roster copies.** The [roster snapshot](campaignRosterStore.helpers.ts)
   belongs to the requested campaign. Saves and fast-forward packs use the
   same projection. The [pilot serializer](../../../packages/play/src/lib/campaign/persistence/rosterEntry.ts)
@@ -128,6 +137,17 @@ are restored with the same shallow-merge semantics as `setState`.
 Timer behavior, legacy/guest creation exemptions, co-op rollback and typed
 refusal distinctions, the keepalive cap and flush diagnostic lifetime are
 deliberate. All state here is transient.
+
+## Retry of a failed save
+
+The store tries a failed save again after 2, 5, 15 and then every 60 seconds,
+and at once on the browser's `online` event. Only a request with no answer,
+HTTP 5xx, 429 or 408 is retried, and only while the same campaign is open and
+dirty. A conflict, a typed refusal, any other status, an unadopted legacy copy
+and a co-op campaign (whose change is rolled back) are not. The retry is the
+ordinary save, with its queue and version token. An edit, a manual save, a
+success, a load or `reset` drops the waiting retry and starts the waits over.
+One toast announces the failure until a save works.
 
 ## Authoritative load
 

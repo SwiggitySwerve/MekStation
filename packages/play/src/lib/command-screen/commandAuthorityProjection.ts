@@ -2,8 +2,21 @@ import type {
   CommandAuthorityControl,
   ICommandAuthorityProjection,
 } from '@/types/command-screen';
+import type { CommandAuthorityPath } from '@/types/command-screen/CommandScreenTypes';
 
 type CoopMode = 'single-player' | 'host' | 'guest';
+
+/** What each command path means to the viewer; screens never show the token. */
+export const COMMAND_PATH_LABELS: Readonly<
+  Record<CommandAuthorityPath, string>
+> = {
+  'direct-commit': 'Your orders apply directly',
+  'host-authoritative': 'You resolve orders',
+  'host-approved-proposal': 'Host approves your proposals',
+  'host-validated-intent': 'Host validates your orders',
+  'public-mirror': 'Public results only',
+  'read-only': 'Watching, no orders',
+};
 
 export interface IBuildCoopCampaignAuthorityProjectionInput {
   readonly mode: CoopMode;

@@ -45,6 +45,14 @@ it.each<[Partial<IReplayLogRow>, string]>([
     '<chevrons-right> Atlas 5 MP',
   ],
   [
+    {
+      actor: { name: 'Atlas' },
+      text: 'Walked partly backwards',
+      result: '3 MP',
+    },
+    '<chevron-right> Atlas <partly-backwards> 3 MP',
+  ],
+  [
     { actor: { name: 'Atlas' }, text: 'Heat', result: '+7 → 3' },
     '<flame> Atlas +7 → 3',
   ],
@@ -82,6 +90,15 @@ it.each<[Partial<IReplayLogRow>, string]>([
   [
     { text: 'Game ended · Player wins', result: 'turn limit' },
     '<info> Game ended · <trophy> <time-up>',
+  ],
+  [
+    { actor: { name: 'Atlas' }, text: 'Withdrawing toward the north edge' },
+    '<sign-out> Atlas toward the north edge',
+  ],
+  [{ actor: { name: 'Atlas' }, text: 'Pilot ejected' }, '<ejected> Atlas'],
+  [
+    { text: 'Game ended · Draw (aborted)' },
+    '<info> Game ended · <draw> (<aborted>)',
   ],
 ])('says it with icons: %#', (fields, expected) => {
   const { container } = render(<BattleLogRow row={row(fields)} />);

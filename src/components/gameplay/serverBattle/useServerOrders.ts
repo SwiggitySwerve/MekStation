@@ -10,13 +10,17 @@ import { selectVolleyGroups } from '@/lib/battle-session/planning/attackIntent';
 import { intentToMovementDeclaration } from '@/lib/battle-session/planning/movementIntent';
 import { createBattleDraft } from '@/stores/useGameplayStore';
 import { GamePhase } from '@/types/gameplay';
+import { shakeOffSwarmMove } from '@/utils/gameplay/battlearmor/swarmShakeOff';
+
+type BattleDraft = ReturnType<typeof createBattleDraft>;
 
 export function useServerOrders(
   session: IGameSession,
   actor: string | null,
   orderKey: string,
   send: (action: CampaignAction) => void,
-): ReturnType<typeof createBattleDraft> {
+  weaponsOf: ReturnType<BattleDraft['getState']>['hexAttackWeapons'],
+): BattleDraft {
   // A fresh store drops the previous unit's draft before a render, without
   // remounting the map or resetting the camera on every order.
   const [held, setHeld] = useState(() => ({
@@ -36,14 +40,15 @@ export function useServerOrders(
       if (actor) send({ kind: 'Pass', unitId: actor });
     };
     store.setState({
-      commitComposedMovement: (draft, mode) => {
+      commitComposedMovement: (draft, mode, order) => {
         if (!actor || !mover || state.phase !== GamePhase.Movement) return;
-        const move = intentToMovementDeclaration(
+        const composed = intentToMovementDeclaration(
           draft,
           mode,
           mover.position,
           mover.facing,
         );
+        const move = order ? shakeOffSwarmMove(composed, mover) : composed;
         if (!move) return;
         send({
           kind: 'Move',
@@ -53,6 +58,10 @@ export function useServerOrders(
           movementType: move.movementType,
           path: [...move.path],
           ...(move.backward ? { backward: true } : {}),
+          ...(move.backwardHexes
+            ? { backwardHexes: [...move.backwardHexes] }
+            : {}),
+          ...order,
         });
       },
       commitComposedVolley: () => {
@@ -64,6 +73,10 @@ export function useServerOrders(
             weaponIds: [...group.weaponIds],
             modesByWeaponId: { ...group.modesByWeaponId },
             ...(group.aimedLocation && { aimedLocation: group.aimedLocation }),
+            ...(group.aimedLocationsByWeaponId && {
+              aimedLocationsByWeaponId: group.aimedLocationsByWeaponId,
+            }),
+            ...(group.calledShots && { calledShots: group.calledShots }),
           }),
         );
         if (!primary) return;
@@ -81,7 +94,17 @@ export function useServerOrders(
         });
       },
       holdFire: pass,
+      hexAttackWeapons: weaponsOf,
+      commitHexAttack: (order) => {
+        if (!actor || state.phase !== GamePhase.WeaponAttack) return;
+        send({
+          kind: 'HexAttack',
+          ...order,
+          hex: { q: order.hex.q, r: order.hex.r },
+          weaponIds: [...order.weaponIds],
+        });
+      },
     });
-  }, [store, session, actor, send]);
+  }, [store, session, actor, send, weaponsOf]);
   return store;
 }

@@ -41,18 +41,22 @@ describe('parseCompareRoute', () => {
     });
   });
 
-  it('refuses a gun emplacement as the base in plain words', () => {
-    expect(
-      parseCompareRoute({
-        design: 'custom-1',
-        base: 'stock:x',
-        baseFamily: 'gunemplacements',
-      }),
-    ).toMatchObject({
-      mode: 'invalid',
-      message: 'Gun emplacements are for look-up only. Choose another unit.',
-    });
-  });
+  it.each(['gunemplacements', 'buildings', 'handheld'])(
+    'refuses %s as the base in plain words',
+    (baseFamily) => {
+      expect(
+        parseCompareRoute({
+          design: 'custom-1',
+          base: 'stock:x',
+          baseFamily,
+        }),
+      ).toMatchObject({
+        mode: 'invalid',
+        message:
+          'Gun emplacements, buildings and handheld weapons are for look-up only. Choose another unit.',
+      });
+    },
+  );
 
   it('keeps colons inside a stock id after the prefix', () => {
     expect(

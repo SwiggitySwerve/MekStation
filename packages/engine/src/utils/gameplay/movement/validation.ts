@@ -46,7 +46,6 @@ import {
 import { movementModeForPath } from './mode';
 import { calculateMovementHeat } from './modifiers';
 import { canEndMovementAt, canLeaveMovementHex } from './movementAccess';
-import { partialWingJumpBonusInAtmosphere } from './movementCapability';
 import { createPathSearchSpace, findPath } from './pathfinding';
 import { isStuckMovementBlocked } from './stuckState';
 import {
@@ -211,6 +210,15 @@ function movementPreconditionFailure(
 ): IMovementValidation | null {
   if (isStuckMovementBlocked(input.position, input.movementType)) {
     return invalidMovement('Unit is stuck');
+  }
+  // A turn made while standing up is not a move.
+  if (
+    input.movementType === MovementType.Run &&
+    input.capability.runBarred &&
+    (!hexEquals(input.position.coord, input.destination) ||
+      (!input.startsAfterStanding && input.newFacing !== input.position.facing))
+  ) {
+    return invalidMovement(input.capability.runBarred);
   }
   if (!isInBounds(input.grid, input.destination)) {
     return invalidMovement('Destination is outside map bounds');
@@ -529,17 +537,14 @@ export function getEnvironmentalMaxMP(
     return getMaxMP({ ...capability, gravity }, movementType, heatPenalty);
   }
 
-  const thinAirLoss =
-    partialWingJumpBonusInAtmosphere(
-      capability.partialWingJumpBonus,
-      undefined,
-    ) -
-    partialWingJumpBonusInAtmosphere(
-      capability.partialWingJumpBonus,
-      atmosphere,
-    );
+  // getMaxMP takes the lift thinner air costs a partial wing, once, whether the
+  // capability already names the battle's air or not.
   return getMaxMP(
-    { ...capability, jumpMP: capability.jumpMP - thinAirLoss, gravity },
+    {
+      ...capability,
+      gravity,
+      atmosphere: atmosphere === 'standard' ? undefined : atmosphere,
+    },
     movementType,
   );
 }

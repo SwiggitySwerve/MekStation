@@ -89,7 +89,10 @@ export async function markPlayersReadyIfVisible(
   drive: IRecoveryDrive,
 ): Promise<void> {
   for (const client of [drive.playerOne, drive.playerTwo]) {
-    const ready = client.page.getByRole('button', { name: 'Ready' });
+    const ready = client.page.getByRole('button', {
+      name: 'Ready',
+      exact: true,
+    });
     if ((await ready.count()) === 0) continue;
     if (!(await ready.first().isVisible())) continue;
     await ready.first().click();

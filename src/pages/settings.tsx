@@ -9,98 +9,54 @@
 
 import Head from 'next/head';
 import { useRouter } from 'next/router';
-import React, { useEffect, useState, useRef, useCallback } from 'react';
+import React, { useEffect, useState } from 'react';
 
 import {
   AppearanceSettings,
   CustomizerSettings,
-  VaultSettings,
   P2PSyncSettings,
   UIBehaviorSettings,
   AccessibilitySettings,
   AuditSettings,
   ResetSettings,
-  QuickNavigation,
+  SECTIONS,
   isValidSectionId,
   type SectionId,
 } from '@/components/settings';
-import { PageLayout } from '@/components/ui';
+import { PageLayout, TabPanel, Tabs } from '@/components/ui';
+import { VaultIdentitySection } from '@/components/vault/VaultIdentitySection';
 import { useAppearanceStore } from '@/stores/useAppearanceStore';
 import { useCustomizerSettingsStore } from '@/stores/useCustomizerSettingsStore';
 
+const PANELS: Record<SectionId, () => React.ReactElement> = {
+  appearance: AppearanceSettings,
+  customizer: CustomizerSettings,
+  vault: VaultIdentitySection,
+  'p2p-sync': P2PSyncSettings,
+  'ui-behavior': UIBehaviorSettings,
+  accessibility: AccessibilitySettings,
+  audit: AuditSettings,
+  reset: ResetSettings,
+};
+
 export default function SettingsPage(): React.ReactElement {
   const router = useRouter();
-
-  const [_hasMounted, setHasMounted] = useState(false);
-  const [activeSection, setActiveSection] = useState<SectionId>('appearance');
-
-  const sectionRefs = useRef<Record<SectionId, HTMLDivElement | null>>({
-    appearance: null,
-    customizer: null,
-    vault: null,
-    'p2p-sync': null,
-    'ui-behavior': null,
-    accessibility: null,
-    audit: null,
-    reset: null,
-  });
+  const [active, setActive] = useState<SectionId>('appearance');
 
   useEffect(() => {
-    setHasMounted(true);
-
-    const handleHashChange = (shouldScroll = true) => {
-      const hash = window.location.hash.replace('#', '');
-      if (hash && isValidSectionId(hash)) {
-        setActiveSection(hash);
-        if (shouldScroll) {
-          setTimeout(() => {
-            const element = sectionRefs.current[hash];
-            if (element) {
-              element.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }
-          }, 100);
-        }
-      }
+    const showHash = () => {
+      const hash = window.location.hash.slice(1);
+      setActive(isValidSectionId(hash) ? hash : 'appearance');
     };
-
-    const hash = window.location.hash.replace('#', '');
-    if (hash && isValidSectionId(hash)) {
-      setActiveSection(hash);
-      setTimeout(() => {
-        const element = sectionRefs.current[hash];
-        if (element) {
-          element.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
-      }, 150);
-    }
-
-    const onHashChange = () => handleHashChange(true);
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+    showHash();
+    window.addEventListener('hashchange', showHash);
+    return () => window.removeEventListener('hashchange', showHash);
   }, []);
 
-  const navigateToSection = useCallback((sectionId: SectionId) => {
-    window.history.pushState(null, '', `#${sectionId}`);
-    setActiveSection(sectionId);
-
-    setTimeout(() => {
-      const element = sectionRefs.current[sectionId];
-      if (element) {
-        element.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      }
-    }, 50);
-  }, []);
-
-  const toggleSection = useCallback(
-    (sectionId: SectionId) => {
-      if (activeSection === sectionId) {
-        navigateToSection(sectionId);
-      } else {
-        navigateToSection(sectionId);
-      }
-    },
-    [activeSection, navigateToSection],
-  );
+  const showSection = (id: SectionId) => {
+    window.history.pushState(null, '', `#${id}`);
+    setActive(id);
+  };
 
   const revertAppearance = useAppearanceStore((s) => s.revertAppearance);
   const revertCustomizer = useCustomizerSettingsStore(
@@ -119,10 +75,6 @@ export default function SettingsPage(): React.ReactElement {
     };
   }, [router.events, revertAppearance, revertCustomizer]);
 
-  const createSectionRef = (id: SectionId) => (el: HTMLDivElement | null) => {
-    sectionRefs.current[id] = el;
-  };
-
   return (
     <>
       <Head>
@@ -134,60 +86,33 @@ export default function SettingsPage(): React.ReactElement {
         subtitle="Customize your MekStation experience"
         maxWidth="narrow"
       >
-        <QuickNavigation
-          activeSection={activeSection}
-          onNavigate={navigateToSection}
+        <Tabs
+          idBase="settings"
+          label="Settings Sections"
+          tabs={SECTIONS}
+          active={active}
+          onChange={showSection}
+          className="mb-6"
         />
 
-        <div className="space-y-4 pb-8">
-          <AppearanceSettings
-            isExpanded={activeSection === 'appearance'}
-            onToggle={() => toggleSection('appearance')}
-            onRef={createSectionRef('appearance')}
-          />
-
-          <CustomizerSettings
-            isExpanded={activeSection === 'customizer'}
-            onToggle={() => toggleSection('customizer')}
-            onRef={createSectionRef('customizer')}
-          />
-
-          <VaultSettings
-            isExpanded={activeSection === 'vault'}
-            onToggle={() => toggleSection('vault')}
-            onRef={createSectionRef('vault')}
-          />
-
-          <P2PSyncSettings
-            isExpanded={activeSection === 'p2p-sync'}
-            onToggle={() => toggleSection('p2p-sync')}
-            onRef={createSectionRef('p2p-sync')}
-          />
-
-          <UIBehaviorSettings
-            isExpanded={activeSection === 'ui-behavior'}
-            onToggle={() => toggleSection('ui-behavior')}
-            onRef={createSectionRef('ui-behavior')}
-          />
-
-          <AccessibilitySettings
-            isExpanded={activeSection === 'accessibility'}
-            onToggle={() => toggleSection('accessibility')}
-            onRef={createSectionRef('accessibility')}
-          />
-
-          <AuditSettings
-            isExpanded={activeSection === 'audit'}
-            onToggle={() => toggleSection('audit')}
-            onRef={createSectionRef('audit')}
-          />
-
-          <ResetSettings
-            isExpanded={activeSection === 'reset'}
-            onToggle={() => toggleSection('reset')}
-            onRef={createSectionRef('reset')}
-          />
-        </div>
+        <TabPanel idBase="settings" active={active} className="pb-8">
+          {SECTIONS.map(({ id }) => {
+            const Panel = PANELS[id];
+            return (
+              <div
+                key={id}
+                id={`section-${id}`}
+                hidden={active !== id}
+                className="space-y-4"
+              >
+                {/* The other panels stay mounted, so unsaved input survives a
+                    change of tab. Reset does not: leaving it withdraws its
+                    question. */}
+                {(id !== 'reset' || active === id) && <Panel />}
+              </div>
+            );
+          })}
+        </TabPanel>
       </PageLayout>
     </>
   );

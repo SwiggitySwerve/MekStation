@@ -74,6 +74,51 @@ describe('FinancesPanel', () => {
     expect(ledger).toHaveTextContent('3,014 C-bills each');
   });
 
+  it('says salaries and maintenance in the ledger with icons', () => {
+    const entry = (id: string, type: TransactionType, description: string) => ({
+      id,
+      type,
+      amount: new Money(10),
+      date: new Date('3025-02-03T00:00:00.000Z'),
+      description,
+    });
+    render(
+      <FinancesPanel
+        currentDate={CURRENT_DATE}
+        balance={new Money(0)}
+        transactions={[
+          entry(
+            'pay',
+            TransactionType.Salary,
+            'Daily salaries for 5 personnel',
+          ),
+          entry(
+            'upkeep',
+            TransactionType.Maintenance,
+            'Daily maintenance for 3 units',
+          ),
+        ]}
+        dailyCost={EMPTY_DAILY}
+        activeLoans={[]}
+        loanRate={null}
+        onTakeLoan={() => {}}
+      />,
+    );
+    const icons = (id: string) =>
+      Array.from(
+        screen
+          .getByTestId(`ledger-row-${id}`)
+          .querySelectorAll('[data-icon-name]'),
+        (icon) => icon.getAttribute('data-icon-name'),
+      );
+    // The message and the entry's type.
+    expect(icons('pay')).toEqual(['salary', 'salary']);
+    expect(icons('upkeep')).toEqual(['repair', 'repair']);
+    expect(screen.getByTestId('ledger-row-pay')).toHaveTextContent(
+      'Daily salaries for 5 personnel',
+    );
+  });
+
   it('lists the transaction ledger', () => {
     render(
       <FinancesPanel

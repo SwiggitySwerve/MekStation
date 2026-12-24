@@ -1,238 +1,164 @@
-import { useState } from 'react';
 /**
- * CreateMatchForm — render the create-match form on the multiplayer hub.
+ * What kind of battle it is. The 'Mechs come on the next page, so this form
+ * has the same height for every team size.
  *
- * Wave 5 of Phase 4 (capstone integration). Pure controlled-form
- * component. The page owns the submit side-effect (POST + navigate)
- * and threads it through `onSubmit`.
- *
- * Layouts come from the same enumeration the server uses
- * (`TeamLayout`); we don't hard-code the list so adding a new layout
- * upstream automatically widens the dropdown.
+ * Sizes come from the layout table the server seats players by, and the
+ * limits under a field from the values its control enforces.
  */
-
-import type { MatchRosterPresetId } from '@/lib/multiplayer/matchRosterPresets';
-import type { IMatchUnitBootstrapEntry } from '@/lib/multiplayer/server/IMatchStore';
+import type { IMatchDraft } from '@/lib/multiplayer/client/matchDraft';
 import type { TeamLayout } from '@/types/multiplayer/Lobby';
 
+import { Button, Checkbox, Input, Notice, Select } from '@/components/ui';
+import { Disclosure } from '@/components/ui/Disclosure';
 import {
-  CustomRosterFields,
-  useCustomRoster,
-} from '@/components/multiplayer/CustomRosterFields';
-import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
-import { Button, Checkbox, Input, Select } from '@/components/ui';
-import { PLAY_WITHOUT_QUIRKS } from '@/constants/scenario/battleSetupRules';
+  CORE_RULES,
+  CORE_RULES_HEADING,
+  HOSTED_BATTLE_RULES,
+  isSetupRuleOn,
+  ruleGroupTitle,
+  withSetupRule,
+  type IBattleSetupRule,
+} from '@/constants/scenario/battleSetupRules';
+import { MAX_SPECTATORS_PER_MATCH } from '@/lib/multiplayer/server/lobby/spectatorSeats';
+import { defaultSeats, HOSTED_LAYOUTS } from '@/types/multiplayer/Lobby';
 import {
-  buildMatchUnitBootstrapForCustomRoster,
-  buildMatchUnitBootstrapForPreset,
-  DEFAULT_MATCH_ROSTER_PRESET_ID,
-  MATCH_ROSTER_PRESETS,
-} from '@/lib/multiplayer/matchRosterPresets';
+  MINEFIELD_HELP,
+  MINEFIELD_OPTIONS,
+} from '@/utils/gameplay/minefields/minefieldSetting';
 
-// =============================================================================
-// Props
-// =============================================================================
-
-export interface ICreateMatchFormValue {
-  readonly layout: TeamLayout;
-  readonly displayName: string;
-  readonly mapRadius: number;
-  readonly turnLimit: number;
-  readonly fogOfWar: boolean;
-  /** Present only when a rule is switched on. */
-  readonly optionalRules?: readonly string[];
-  readonly rosterMode: MatchRosterMode;
-  readonly rosterPresetId: MatchRosterPresetId;
-  readonly unitBootstrap: readonly IMatchUnitBootstrapEntry[];
-}
+import { teamSize } from './teamSize';
 
 export interface ICreateMatchFormProps {
-  readonly onSubmit: (value: ICreateMatchFormValue) => void | Promise<void>;
+  readonly draft: IMatchDraft;
+  readonly onChange: (patch: Partial<IMatchDraft>) => void;
+  /** Goes on to the 'Mechs. */
+  readonly onSubmit: () => void;
   readonly busy?: boolean;
-  readonly compactAvailability?: boolean;
+  readonly error?: string | null;
+  /** Shown until the player types another one. */
+  readonly defaultName?: string;
+  /** Another step comes first, so this button is not the main one. */
+  readonly secondary?: boolean;
 }
 
-// =============================================================================
-// Constants
-// =============================================================================
+const LAYOUT_OPTIONS = HOSTED_LAYOUTS.map((layout) => {
+  const seats = defaultSeats(layout);
+  return {
+    value: layout,
+    label: `${teamSize(seats)} (${seats.length} Seats)`,
+  };
+});
 
-/**
- * Layouts exposed in the hub dropdown. Mirrors `TeamLayoutSchema` —
- * keep in lockstep when adding a new variant upstream. Listed in
- * play-frequency order (most common first).
- */
-const LAYOUT_OPTIONS: ReadonlyArray<{ value: TeamLayout; label: string }> = [
-  { value: '1v1', label: '1 vs 1' },
-  { value: '2v2', label: '2 vs 2' },
-  { value: '3v3', label: '3 vs 3' },
-  { value: '4v4', label: '4 vs 4' },
-  { value: 'ffa-2', label: 'Free-for-all (2)' },
-  { value: 'ffa-3', label: 'Free-for-all (3)' },
-  { value: 'ffa-4', label: 'Free-for-all (4)' },
-  { value: 'ffa-5', label: 'Free-for-all (5)' },
-  { value: 'ffa-6', label: 'Free-for-all (6)' },
-  { value: 'ffa-7', label: 'Free-for-all (7)' },
-  { value: 'ffa-8', label: 'Free-for-all (8)' },
-];
+const SEATS = HOSTED_LAYOUTS.map((layout) => defaultSeats(layout).length);
 
-type MatchRosterMode = 'preset' | 'custom';
+const PLAYER_LIMITS = `${Math.min(...SEATS)} to ${Math.max(...SEATS)} seats, up to ${Math.max(...SEATS) / 2} per side, one 'Mech each. At least one person must play; the computer can fill other seats. Up to ${MAX_SPECTATORS_PER_MATCH} people can watch once the battle starts.`;
 
-// =============================================================================
-// Component
-// =============================================================================
+const MAP_RADIUS = { min: 4, max: 20 };
+const TURN_LIMIT = { min: 5, max: 50 };
 
-export function CreateMatchForm(
-  props: ICreateMatchFormProps,
-): React.ReactElement {
-  const [layout, setLayout] = useState<TeamLayout>('1v1');
-  const [displayName, setDisplayName] = useState<string>('MechWarrior');
-  const [mapRadius, setMapRadius] = useState<number>(8);
-  const [turnLimit, setTurnLimit] = useState<number>(20);
-  const [withoutQuirks, setWithoutQuirks] = useState<boolean>(false);
-  const [rosterMode, setRosterMode] = useState<MatchRosterMode>('preset');
-  const [rosterPresetId, setRosterPresetId] = useState<MatchRosterPresetId>(
-    DEFAULT_MATCH_ROSTER_PRESET_ID,
+export function CreateMatchForm({
+  draft,
+  onChange,
+  onSubmit,
+  busy,
+  error,
+  defaultName = 'MechWarrior',
+  secondary,
+}: ICreateMatchFormProps): React.ReactElement {
+  const { layout, mapRadius, turnLimit, optionalRules } = draft;
+  const ruleBox = (rule: IBattleSetupRule) => (
+    <Checkbox
+      key={rule.id}
+      label={rule.label}
+      description={rule.description}
+      checked={isSetupRuleOn(rule, optionalRules)}
+      onChange={(on) =>
+        onChange({ optionalRules: withSetupRule(rule, on, optionalRules) })
+      }
+    />
   );
-  const customRoster = useCustomRoster(layout, rosterMode === 'custom');
 
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        void props.onSubmit({
-          layout,
-          displayName,
-          mapRadius,
-          turnLimit,
-          fogOfWar: false,
-          ...(withoutQuirks ? { optionalRules: [PLAY_WITHOUT_QUIRKS.id] } : {}),
-          rosterMode,
-          rosterPresetId,
-          unitBootstrap:
-            rosterMode === 'custom'
-              ? buildMatchUnitBootstrapForCustomRoster(
-                  layout,
-                  customRoster.seatInputs,
-                  mapRadius,
-                )
-              : buildMatchUnitBootstrapForPreset(
-                  layout,
-                  rosterPresetId,
-                  mapRadius,
-                ),
-        });
+        onSubmit();
       }}
       className="space-y-4"
     >
-      <ModeAvailabilityNotice
-        mode="hosted"
-        compact={props.compactAvailability}
-      />
       <Input
         id="cm-displayName"
-        label="Display name"
+        label="Display Name"
         variant="compact"
         type="text"
-        value={displayName}
-        onChange={(e) => setDisplayName(e.target.value)}
+        value={draft.displayName ?? defaultName}
+        onChange={(e) => onChange({ displayName: e.target.value })}
         maxLength={64}
         required
       />
       <Select
         id="cm-layout"
-        label="Team layout"
+        label="Team Size"
+        description={<span className="text-sm">{PLAYER_LIMITS}</span>}
         variant="compact"
         value={layout}
-        onChange={(e) => {
-          const next = e.target.value as TeamLayout;
-          customRoster.freeRemovedSeats(next);
-          setLayout(next);
-        }}
+        onChange={(e) => onChange({ layout: e.target.value as TeamLayout })}
         options={LAYOUT_OPTIONS}
       />
-      <fieldset className="border-border-theme bg-surface-deep/70 space-y-3 rounded border p-3">
-        <legend className="text-text-theme-secondary px-1 text-xs font-medium tracking-wide uppercase">
-          Unit roster
-        </legend>
-        <div className="grid grid-cols-2 gap-2">
-          <label className="border-border-theme bg-surface-deep text-text-theme-primary flex items-center gap-2 rounded border px-3 py-2 text-sm">
-            <input
-              type="radio"
-              name="cm-rosterMode"
-              value="preset"
-              checked={rosterMode === 'preset'}
-              onChange={() => setRosterMode('preset')}
-              className="border-border-theme bg-surface-deep h-4 w-4 text-emerald-600 focus:ring-emerald-500"
-            />
-            <span>Preset</span>
-          </label>
-          <label className="border-border-theme bg-surface-deep text-text-theme-primary flex items-center gap-2 rounded border px-3 py-2 text-sm">
-            <input
-              type="radio"
-              name="cm-rosterMode"
-              value="custom"
-              checked={rosterMode === 'custom'}
-              onChange={() => setRosterMode('custom')}
-              className="border-border-theme bg-surface-deep h-4 w-4 text-emerald-600 focus:ring-emerald-500"
-            />
-            <span>Custom</span>
-          </label>
-        </div>
-        {rosterMode === 'preset' ? (
-          <Select
-            id="cm-rosterPreset"
-            label="Unit roster preset"
-            variant="compact"
-            value={rosterPresetId}
-            onChange={(e) =>
-              setRosterPresetId(e.target.value as MatchRosterPresetId)
-            }
-            options={MATCH_ROSTER_PRESETS.map((preset) => ({
-              value: preset.id,
-              label: preset.label,
-            }))}
-          />
-        ) : (
-          <CustomRosterFields roster={customRoster} />
-        )}
-      </fieldset>
       <div className="grid grid-cols-2 gap-3">
         <Input
           id="cm-mapRadius"
-          label="Map radius"
+          label="Map Radius"
+          description={`${MAP_RADIUS.min} to ${MAP_RADIUS.max} hexes`}
           variant="compact"
           type="number"
-          min={4}
-          max={20}
+          {...MAP_RADIUS}
           value={mapRadius}
-          onChange={(e) => setMapRadius(Number(e.target.value))}
+          onChange={(e) => onChange({ mapRadius: Number(e.target.value) })}
         />
         <Input
           id="cm-turnLimit"
-          label="Turn limit"
+          label="Turn Limit"
+          description={`${TURN_LIMIT.min} to ${TURN_LIMIT.max} turns`}
           variant="compact"
           type="number"
-          min={5}
-          max={50}
+          {...TURN_LIMIT}
           value={turnLimit}
-          onChange={(e) => setTurnLimit(Number(e.target.value))}
+          onChange={(e) => onChange({ turnLimit: Number(e.target.value) })}
         />
       </div>
-      <Checkbox
-        label={PLAY_WITHOUT_QUIRKS.label}
-        description={PLAY_WITHOUT_QUIRKS.description}
-        checked={withoutQuirks}
-        onChange={setWithoutQuirks}
+      <Select
+        id="cm-minefields"
+        label="Minefields"
+        description={<span className="text-sm">{MINEFIELD_HELP}</span>}
+        variant="compact"
+        value={draft.minefields ?? ''}
+        onChange={(e) => onChange({ minefields: e.target.value })}
+        options={[...MINEFIELD_OPTIONS]}
       />
-      <Checkbox
-        label="Double-blind (fog of war)"
-        description="Fog of war is unavailable in multiplayer in this release."
-        checked={false}
-        disabled
-        onChange={() => undefined}
-      />
-      <Button type="submit" variant="primary" fullWidth disabled={props.busy}>
-        {props.busy ? 'Creating…' : 'Create match'}
+      <Disclosure
+        title={ruleGroupTitle(
+          'Battle Rules',
+          [...HOSTED_BATTLE_RULES, ...CORE_RULES],
+          optionalRules,
+        )}
+      >
+        <div className="space-y-4">
+          {HOSTED_BATTLE_RULES.map(ruleBox)}
+          <h3 className="text-text-theme-primary text-sm font-semibold">
+            {CORE_RULES_HEADING}
+          </h3>
+          {CORE_RULES.map(ruleBox)}
+        </div>
+      </Disclosure>
+      <Notice>{error}</Notice>
+      <Button
+        type="submit"
+        variant={secondary ? 'secondary' : 'primary'}
+        fullWidth
+        disabled={busy}
+      >
+        Choose &apos;Mechs
       </Button>
     </form>
   );

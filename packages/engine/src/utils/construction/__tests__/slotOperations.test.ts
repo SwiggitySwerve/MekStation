@@ -64,7 +64,7 @@ const capacityForLocation = (
   gyroType: GyroType = GyroType.STANDARD,
 ): number =>
   LOCATION_SLOT_COUNTS[location] -
-  getFixedSlotIndices(location, engineType, gyroType).size;
+  getFixedSlotIndices(location, engineType, 250, gyroType).size;
 
 describe('slotOperations', () => {
   describe('getFixedSlotIndices()', () => {
@@ -72,6 +72,7 @@ describe('slotOperations', () => {
       const fixed = getFixedSlotIndices(
         MechLocation.HEAD,
         EngineType.STANDARD,
+        250,
         GyroType.STANDARD,
       );
 
@@ -89,11 +90,13 @@ describe('slotOperations', () => {
       const fixedLeft = getFixedSlotIndices(
         MechLocation.LEFT_TORSO,
         EngineType.XL_IS,
+        250,
         GyroType.STANDARD,
       );
       const fixedRight = getFixedSlotIndices(
         MechLocation.RIGHT_TORSO,
         EngineType.XL_IS,
+        250,
         GyroType.STANDARD,
       );
 
@@ -105,6 +108,7 @@ describe('slotOperations', () => {
       const fixed = getFixedSlotIndices(
         MechLocation.CENTER_TORSO,
         EngineType.COMPACT,
+        250,
         GyroType.XL,
       );
       const expectedSlots = new Set([0, 1, 2, 3, 4, 5, 6, 7, 8]); // 3 engine + 6 gyro
@@ -112,6 +116,27 @@ describe('slotOperations', () => {
       expect(fixed.size).toBe(expectedSlots.size);
       expectedSlots.forEach((slot) => expect(fixed.has(slot)).toBe(true));
       expect(fixed.has(9)).toBe(false);
+    });
+
+    // MegaMek 48fcb2f64 Engine.java:609-645: center torso cells of a large
+    // engine around a standard, compact and superheavy gyro.
+    it.each([
+      ['standard gyro', GyroType.STANDARD, [0, 1, 2, 7, 8, 9, 10, 11]],
+      ['compact gyro', GyroType.COMPACT, [0, 1, 2, 5, 6, 7, 8, 9]],
+      ['superheavy gyro', GyroType.SUPERHEAVY, [0, 1, 2, 5]],
+    ])('places a large engine around a %s', (_name, gyroType, cells) => {
+      const engine = [
+        ...getFixedSlotNames(
+          MechLocation.CENTER_TORSO,
+          EngineType.STANDARD,
+          450,
+          gyroType,
+        ),
+      ]
+        .filter(([, name]) => name === 'Engine')
+        .map(([index]) => index)
+        .sort((a, b) => a - b);
+      expect(engine).toEqual(cells);
     });
 
     // MegaMek 48fcb2f64: LandAirMek.java:202 sets HD:3 Avionics in the LAM
@@ -123,6 +148,7 @@ describe('slotOperations', () => {
           getFixedSlotNames(
             MechLocation.HEAD,
             EngineType.STANDARD,
+            250,
             GyroType.STANDARD,
             undefined,
             CockpitType.SMALL,
@@ -147,6 +173,7 @@ describe('slotOperations', () => {
         getFixedSlotNames(
           MechLocation.HEAD,
           EngineType.STANDARD,
+          250,
           GyroType.STANDARD,
           undefined,
           CockpitType.STANDARD,
@@ -156,6 +183,7 @@ describe('slotOperations', () => {
         getFixedSlotNames(
           MechLocation.HEAD,
           EngineType.STANDARD,
+          250,
           GyroType.STANDARD,
           undefined,
           CockpitType.STANDARD,
@@ -177,6 +205,7 @@ describe('slotOperations', () => {
         const head = getFixedSlotNames(
           MechLocation.HEAD,
           EngineType.STANDARD,
+          250,
           GyroType.STANDARD,
           undefined,
           cockpit,
@@ -190,11 +219,13 @@ describe('slotOperations', () => {
       const armFixed = getFixedSlotIndices(
         MechLocation.LEFT_ARM,
         EngineType.STANDARD,
+        250,
         GyroType.STANDARD,
       );
       const legFixed = getFixedSlotIndices(
         MechLocation.LEFT_LEG,
         EngineType.STANDARD,
+        250,
         GyroType.STANDARD,
       );
 
@@ -214,6 +245,7 @@ describe('slotOperations', () => {
       const available = getAvailableSlotIndices(
         MechLocation.HEAD,
         EngineType.STANDARD,
+        250,
         GyroType.STANDARD,
         [],
       );
@@ -236,6 +268,7 @@ describe('slotOperations', () => {
       const available = getAvailableSlotIndices(
         MechLocation.LEFT_TORSO,
         EngineType.XL_IS,
+        250,
         GyroType.STANDARD,
         equipment,
       );
@@ -328,6 +361,7 @@ describe('slotOperations', () => {
       const result = fillUnhittableSlots(
         [placedUnhittable, ...unhittables, other],
         EngineType.STANDARD,
+        250,
         GyroType.STANDARD,
       );
 
@@ -354,6 +388,7 @@ describe('slotOperations', () => {
       const result = fillUnhittableSlots(
         unhittables,
         EngineType.STANDARD,
+        250,
         GyroType.STANDARD,
       );
 
@@ -400,6 +435,7 @@ describe('slotOperations', () => {
       const result = fillUnhittableSlots(
         unhittables,
         EngineType.STANDARD,
+        250,
         GyroType.STANDARD,
         MechConfiguration.QUAD,
       );
@@ -445,6 +481,7 @@ describe('slotOperations', () => {
       const result = compactEquipmentSlots(
         equipment,
         EngineType.STANDARD,
+        250,
         GyroType.STANDARD,
       );
 
@@ -480,6 +517,7 @@ describe('slotOperations', () => {
       const result = compactEquipmentSlots(
         equipment,
         EngineType.STANDARD,
+        250,
         GyroType.STANDARD,
       );
 
@@ -500,6 +538,7 @@ describe('slotOperations', () => {
       const result = compactEquipmentSlots(
         equipment,
         EngineType.STANDARD,
+        250,
         GyroType.STANDARD,
       );
 
@@ -543,6 +582,7 @@ describe('slotOperations', () => {
       const result = sortEquipmentBySize(
         equipment,
         EngineType.STANDARD,
+        250,
         GyroType.STANDARD,
       );
 
@@ -580,6 +620,7 @@ describe('slotOperations', () => {
       const result = sortEquipmentBySize(
         equipment,
         EngineType.STANDARD,
+        250,
         GyroType.STANDARD,
       );
 

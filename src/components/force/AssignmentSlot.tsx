@@ -10,7 +10,7 @@
 
 import React from 'react';
 
-import { Card, Badge } from '@/components/ui';
+import { Card, Badge, Button, IconButton } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { IAssignment, ForcePosition } from '@/types/force';
 import { IPilot, IPilotSkills } from '@/types/pilot';
@@ -51,7 +51,8 @@ export interface AssignmentSlotProps {
 // Helper Functions
 // =============================================================================
 
-function getPositionLabel(position: ForcePosition): string {
+/** The role to badge; a plain member has none. */
+function getPositionLabel(position: ForcePosition): string | null {
   switch (position) {
     case ForcePosition.Commander:
       return 'Commander';
@@ -59,14 +60,12 @@ function getPositionLabel(position: ForcePosition): string {
       return 'XO';
     case ForcePosition.Lead:
       return 'Lead';
-    case ForcePosition.Member:
-      return 'Member';
     case ForcePosition.Scout:
       return 'Scout';
     case ForcePosition.FireSupport:
       return 'Fire Support';
     default:
-      return 'Member';
+      return null;
   }
 }
 
@@ -138,72 +137,71 @@ export function AssignmentSlot({
     onSelectUnit?.();
   };
 
+  const positionLabel = getPositionLabel(assignment.position);
+  // Each part has one height, so an empty slot is as tall as a full one.
+  const rowClasses = 'flex min-h-11 items-center md:pointer-fine:min-h-8';
+
   return (
     <Card
       variant={isSelected ? 'interactive' : 'default'}
       onClick={onClick}
-      className={`group transition-all ${isSelected ? 'ring-accent ring-2' : ''} ${className}`}
+      className={`group ${isSelected ? 'ring-accent ring-2' : ''} ${className}`}
     >
-      <div className="p-3">
+      <div>
         {/* Header: Slot number and position */}
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-2 flex min-h-8 items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="text-text-theme-muted font-mono text-sm">
+            <span className="text-text-theme-secondary font-mono text-sm">
               #{assignment.slot}
             </span>
-            <Badge
-              variant={getPositionBadgeVariant(assignment.position)}
-              size="sm"
-            >
-              {getPositionLabel(assignment.position)}
-            </Badge>
+            {positionLabel && (
+              <Badge
+                variant={getPositionBadgeVariant(assignment.position)}
+                size="sm"
+              >
+                {positionLabel}
+              </Badge>
+            )}
           </div>
 
           {/* Clear button */}
           {!isEmpty && onClear && (
-            <button
+            <IconButton
+              icon="close"
+              iconSize="inline"
+              label="Clear assignment"
               onClick={handleClear}
-              className="hover:bg-surface-raised text-text-theme-muted hover:text-text-theme-secondary rounded p-1 opacity-0 transition-opacity group-hover:opacity-100"
-              title="Clear assignment"
-            >
-              <AppIcon name="close" size="inline" />
-            </button>
+              className="-my-1.5 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100"
+            />
           )}
         </div>
 
-        {/* Pilot Section */}
-        <div className="mb-2">
-          <div className="text-text-theme-muted mb-1 text-xs tracking-wide uppercase">
-            Pilot
-          </div>
+        <div className="text-text-theme-secondary text-xs">Pilot</div>
+        <div className={`${rowClasses} mb-2`}>
           {hasPilot ? (
-            <div className="flex items-center justify-between">
-              <div>
-                <span className="text-text-theme-primary font-medium">
-                  {pilot.callsign || pilot.name}
-                </span>
-                <span className="text-text-theme-secondary ml-2 font-mono text-sm">
-                  ({formatSkills(pilot.skills)})
-                </span>
-              </div>
+            <div>
+              <span className="text-text-theme-primary font-medium">
+                {pilot.callsign || pilot.name}
+              </span>
+              <span className="text-text-theme-secondary ml-2 font-mono text-sm">
+                ({formatSkills(pilot.skills)})
+              </span>
             </div>
           ) : (
-            <button
+            <Button
+              fullWidth
               onClick={handleSelectPilot}
-              className="border-border-theme-subtle hover:border-accent text-text-theme-muted hover:text-accent w-full rounded border-2 border-dashed px-3 py-2 text-sm transition-colors"
+              leftIcon={<AppIcon name="add" size="inline" />}
             >
-              + Select Pilot
-            </button>
+              Select Pilot
+            </Button>
           )}
         </div>
 
-        {/* Unit Section */}
-        <div>
-          <div className="text-text-theme-muted mb-1 text-xs tracking-wide uppercase">
-            Unit
-          </div>
+        <div className="text-text-theme-secondary text-xs">Unit</div>
+        <div className={`${rowClasses} mb-2`}>
           {hasUnit ? (
-            <div className="flex items-center justify-between">
+            <div className="flex w-full items-center justify-between gap-2">
               <span className="text-text-theme-primary font-medium">
                 {unitName}
               </span>
@@ -213,52 +211,42 @@ export function AssignmentSlot({
                     <span className="font-mono">{knownTonnage}t</span>
                   )}
                   {knownBV !== null && (
-                    <span className="text-accent font-mono">{knownBV} BV</span>
+                    <span className="text-accent font-mono">
+                      {knownBV.toLocaleString('en-US')} BV
+                    </span>
                   )}
                 </div>
               )}
             </div>
           ) : (
-            <button
+            <Button
+              fullWidth
               onClick={handleSelectUnit}
-              className="border-border-theme-subtle hover:border-accent text-text-theme-muted hover:text-accent w-full rounded border-2 border-dashed px-3 py-2 text-sm transition-colors"
+              leftIcon={<AppIcon name="add" size="inline" />}
             >
-              + Select Unit
-            </button>
+              Select Unit
+            </Button>
           )}
         </div>
 
-        {/* Status indicator */}
-        {!isEmpty && (
-          <div className="border-border-theme-subtle mt-3 border-t pt-2">
-            <div className="flex items-center gap-1">
-              <div
-                className={`h-2 w-2 rounded-full ${
-                  isComplete ? 'bg-green-500' : 'bg-amber-500'
-                }`}
-              />
-              <span className="text-text-theme-muted text-xs">
-                {isComplete ? 'Ready' : hasPilot ? 'Needs unit' : 'Needs pilot'}
-              </span>
-            </div>
-          </div>
-        )}
-
-        {!isEmpty &&
-          assignment.position !== ForcePosition.Lead &&
-          onMakeLead && (
-            <button
-              type="button"
-              onClick={handleMakeLead}
-              className="border-border-theme-subtle hover:border-accent text-text-theme-secondary hover:text-accent mt-2 min-h-11 w-full rounded border px-3 text-sm transition-colors"
-            >
-              Make Lead
-            </button>
-          )}
+        {/* Only what is not ready is said. */}
+        <div className={`${rowClasses} justify-between gap-2`}>
+          <span className="flex items-center gap-1 text-xs text-amber-400">
+            {!isEmpty && !isComplete && (
+              <>
+                <span className="h-2 w-2 rounded-full bg-amber-500" />
+                {hasPilot ? 'Needs unit' : 'Needs pilot'}
+              </>
+            )}
+          </span>
+          {!isEmpty &&
+            assignment.position !== ForcePosition.Lead &&
+            onMakeLead && <Button onClick={handleMakeLead}>Make Lead</Button>}
+        </div>
 
         {/* Notes */}
         {assignment.notes && (
-          <div className="text-text-theme-muted mt-2 text-xs italic">
+          <div className="text-text-theme-secondary mt-2 text-xs italic">
             {assignment.notes}
           </div>
         )}

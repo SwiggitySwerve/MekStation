@@ -2,6 +2,7 @@ import type { NextRouter } from 'next/router';
 import type { StoreApi } from 'zustand';
 
 import type { CampaignStore } from '@/stores/campaign/useCampaignStore.types';
+import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
@@ -20,6 +21,10 @@ import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersis
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { usePilotStore } from '@/stores/usePilotStore';
 import { CampaignPreset } from '@/types/campaign/CampaignPreset';
+import {
+  campaignDateFrom,
+  campaignStartProblem,
+} from '@/types/campaign/campaignStart';
 import { CampaignType } from '@/types/campaign/CampaignType';
 
 import type {
@@ -37,11 +42,26 @@ import { customEnrollmentRefusal } from './customEnrollmentVersion';
 type ToastVariant = 'success' | 'error';
 
 let creationSubmitInFlight = false;
-let pendingCreatedCampaignId: string | null = null;
+/** The campaign made by an earlier try whose save failed. */
+let pending: {
+  readonly campaignId: string;
+  /** What it was made from; empty while it is being made again. */
+  readonly choices: string;
+  /** Its people in the vault, by their id on this page. */
+  readonly pilots: Map<string, RegisteredSelectedPilot>;
+} | null = null;
+
+/**
+ * Once the player leaves the page, the campaign of a failed try is one like any
+ * other: it may be saved later and played, and no new one takes its place.
+ */
+export function forgetFailedCreation(): void {
+  pending = null;
+}
 
 export function resetCampaignCreationSubmitState(): void {
   creationSubmitInFlight = false;
-  pendingCreatedCampaignId = null;
+  pending = null;
 }
 
 interface AddSelectedUnitInput {
@@ -53,6 +73,8 @@ interface AddSelectedUnitInput {
 interface AddSelectedPilotInput {
   /** The campaign date the pilot joined on. */
   hireDate: Date;
+  /** The units' limits, which name the trade each one needs. */
+  limits: ICampaign['unitMaxStates'];
   pilot: RegisteredSelectedPilot;
   pilotAssignments: PilotAssignments;
 }
@@ -69,6 +91,8 @@ interface SubmitCampaignInput {
   setIsSubmitting: (isSubmitting: boolean) => void;
   setLocalError: (error: string | null) => void;
   showToast: (toast: { message: string; variant: ToastVariant }) => void;
+  /** `YYYY-MM-DD`. */
+  startDate: string;
   store: StoreApi<CampaignStore>;
 }
 
@@ -85,12 +109,33 @@ function normalizePilotNamesForSubmit(
   }));
 }
 
+/**
+ * Enters the pilots in the vault. `entered` holds those of earlier tries: they
+ * are only renamed, or deleted when no longer chosen.
+ */
 async function registerWizardPilots(
   selectedPilots: readonly SelectedPilot[],
+  entered: Map<string, RegisteredSelectedPilot>,
 ): Promise<RegisteredSelectedPilot[]> {
   const registeredPilots: RegisteredSelectedPilot[] = [];
+  for (const [id, { vaultPilotId }] of Array.from(entered)) {
+    if (selectedPilots.some((pilot) => pilot.id === id)) continue;
+    await usePilotStore.getState().deletePilot(vaultPilotId);
+    entered.delete(id);
+  }
 
   for (const pilot of selectedPilots) {
+    const known = entered.get(pilot.id);
+    if (known) {
+      if (known.name !== pilot.name)
+        await usePilotStore
+          .getState()
+          .updatePilot(known.vaultPilotId, { name: pilot.name });
+      const renamed = { ...pilot, vaultPilotId: known.vaultPilotId };
+      entered.set(pilot.id, renamed);
+      registeredPilots.push(renamed);
+      continue;
+    }
     const vaultPilotId = await usePilotStore
       .getState()
       .createPilot(wizardPilotOptions(pilot.name));
@@ -104,7 +149,9 @@ async function registerWizardPilots(
       );
     }
 
-    registeredPilots.push({ ...pilot, vaultPilotId });
+    const added = { ...pilot, vaultPilotId };
+    entered.set(pilot.id, added);
+    registeredPilots.push(added);
   }
 
   return registeredPilots;
@@ -180,15 +227,22 @@ function addSelectedUnitToRoster(input: AddSelectedUnitInput): void {
 
 function createPilotState({
   hireDate,
+  limits,
   pilot,
   pilotAssignments,
 }: AddSelectedPilotInput): ICampaignRosterEntry {
+  const assignedUnitId = getAssignedUnitIdForPilot(
+    pilotAssignments,
+    pilot.vaultPilotId,
+  );
   return {
-    ...initialRosterPilotEntry(pilot.vaultPilotId, pilot.name, hireDate),
-    assignedUnitId: getAssignedUnitIdForPilot(
-      pilotAssignments,
+    ...initialRosterPilotEntry(
       pilot.vaultPilotId,
+      pilot.name,
+      hireDate,
+      assignedUnitId ? limits?.[assignedUnitId]?.crewRole : undefined,
     ),
+    assignedUnitId,
   };
 }
 
@@ -208,6 +262,7 @@ export async function submitCampaignCreation({
   setIsSubmitting,
   setLocalError,
   showToast,
+  startDate,
   store,
 }: SubmitCampaignInput): Promise<void> {
   if (creationSubmitInFlight) return;
@@ -218,9 +273,11 @@ export async function submitCampaignCreation({
 
   try {
     // Refuse before any campaign, pilot or roster write.
-    const refusal = selectedUnits
-      .map((unit) => customEnrollmentRefusal(unit))
-      .find((reason) => reason !== null);
+    const refusal =
+      campaignStartProblem(startDate, campaignType) ??
+      selectedUnits
+        .map((unit) => customEnrollmentRefusal(unit))
+        .find((reason) => reason !== null);
     if (refusal) {
       setLocalError(refusal);
       showToast({ message: refusal, variant: 'error' });
@@ -228,26 +285,42 @@ export async function submitCampaignCreation({
     }
 
     const existingCampaign = store.getState().campaign;
-    const reusePending =
-      pendingCreatedCampaignId !== null &&
-      existingCampaign?.id === pendingCreatedCampaignId;
-    let campaignId = pendingCreatedCampaignId;
+    const choices = JSON.stringify([
+      campaignType,
+      description,
+      name,
+      pilotAssignments,
+      selectedPilots,
+      selectedPreset,
+      selectedUnits,
+      startDate,
+    ]);
+    const retried =
+      pending?.campaignId === existingCampaign?.id ? pending : null;
+    let campaignId = retried?.campaignId ?? null;
 
-    if (!reusePending) {
+    if (retried?.choices !== choices) {
       const namedPilots = normalizePilotNamesForSubmit(selectedPilots);
       const presetOptions = applyPreset(selectedPreset, campaignType);
       campaignId = store
         .getState()
-        .createCampaign(name.trim(), campaignType, presetOptions);
+        .createCampaign(name.trim(), campaignType, presetOptions, {
+          campaignType,
+          startDate: campaignDateFrom(startDate),
+          replacesId: retried?.campaignId,
+        });
 
       if (!campaignId) {
         showToast({ message: 'Failed to create campaign', variant: 'error' });
         return;
       }
 
+      // Until all of it is made, the next try makes it again.
+      const pilots = retried?.pilots ?? new Map();
+      pending = { campaignId, choices: '', pilots };
       updateCampaignDescription(store, description);
       useCampaignRosterStore.getState().initRoster(campaignId);
-      const registeredPilots = await registerWizardPilots(namedPilots);
+      const registeredPilots = await registerWizardPilots(namedPilots, pilots);
       const resolvedLocalPilotAssignments = resolvePilotAssignmentsForSubmit({
         pilotAssignments,
         selectedPilots: namedPilots,
@@ -271,15 +344,17 @@ export async function submitCampaignCreation({
       // whose design cannot be resolved simply gets no entry.
       await ensureCampaignUnitMaxStates();
 
-      const hireDate = store.getState().campaign?.currentDate ?? new Date();
+      const hireDate = campaignDateFrom(startDate);
       for (const pilot of registeredPilots) {
         addSelectedPilotToRoster({
           hireDate,
+          limits: store.getState().campaign?.unitMaxStates,
           pilot,
           pilotAssignments: resolvedPilotAssignments,
         });
       }
-      pendingCreatedCampaignId = campaignId;
+      if (pending?.campaignId === campaignId)
+        pending = { campaignId, choices, pilots };
     }
 
     if (!campaignId) return;
@@ -308,7 +383,7 @@ export async function submitCampaignCreation({
       message: `Campaign "${name.trim()}" created successfully!`,
       variant: 'success',
     });
-    pendingCreatedCampaignId = null;
+    pending = null;
     await router.push(`/gameplay/campaigns/${campaignId}`);
   } catch (error) {
     const message =

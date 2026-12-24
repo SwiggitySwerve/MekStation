@@ -2,10 +2,12 @@
  * What a multi-missile launcher (MML) is loaded with. Short-range missiles
  * cannot fly over an obstacle, so an indirect shot has long-range ones
  * (MegaMek 48fcb2f64a1b, ComputeToHitIsImpossible.java:1718-1725). A direct
- * shot has short-range missiles while there are any: a player cannot choose
- * the load yet.
+ * shot has short-range missiles while there are any, unless the long-range
+ * ones are asked for with the LRM mode (MMLWeapon.java:65-75: the load picks
+ * the handler of any shot).
  */
 import type { IUnitGameState, IWeaponStatus } from '@/types/gameplay';
+import type { IWeaponFiringModes } from '@/types/gameplay/CombatWeaponTypes';
 import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 
 import { findAvailableAmmoBin } from './ammoTracking/state';
@@ -48,10 +50,30 @@ export function mmlAmmunition(
   const rack = rackOf(weaponId, weaponName);
   if (rack === undefined) return undefined;
   const [short, long] = [`mml-${rack}-srm`, `mml-${rack}-lrm`];
-  if (mode === 'Indirect') return long;
+  if (mode === 'Indirect' || mode === 'LRM') return long;
   const hasRounds = (type: string) =>
     findAvailableAmmoBin(ammoState ?? {}, type, weaponId) !== null;
   return !hasRounds(short) && hasRounds(long) ? long : short;
+}
+
+/**
+ * The modes of an MML; undefined for another weapon. The LRM mode is offered
+ * while there are rounds of both kinds, or when no bin is known: with one
+ * kind left, a direct shot has that one.
+ */
+export function mmlFireModes(
+  weaponId: string,
+  weaponName: string | undefined,
+  ammoState?: AmmoState,
+): readonly WeaponFireMode[] | undefined {
+  const rack = rackOf(weaponId, weaponName);
+  if (rack === undefined) return undefined;
+  const loaded = (kind: 'srm' | 'lrm') =>
+    ammoState === undefined ||
+    findAvailableAmmoBin(ammoState, `mml-${rack}-${kind}`, weaponId) !== null;
+  return loaded('srm') && loaded('lrm')
+    ? ['Direct', 'LRM', 'Indirect']
+    : ['Direct', 'Indirect'];
 }
 
 /**
@@ -79,6 +101,35 @@ function longRangeRack(
   return ammunition?.endsWith('lrm')
     ? rackOf(weapon.id, weapon.name)
     : undefined;
+}
+
+/**
+ * The two loads the computer chooses between; undefined for another weapon and
+ * for a launcher already loaded with long-range missiles. The short-range load
+ * is no fire mode, so naming it is the launcher's default.
+ */
+export function mmlFiringModes(weapon: {
+  readonly id: string;
+  readonly name: string;
+  readonly damage: number;
+  readonly heat: number;
+  readonly longRange: number;
+}): IWeaponFiringModes | undefined {
+  const rack = rackOf(weapon.id, weapon.name);
+  if (rack === undefined || weapon.longRange === LONG_RANGE_MISSILES.longRange)
+    return undefined;
+  const load = (id: string, damage: number, kind: 'srm' | 'lrm') => ({
+    id,
+    damage,
+    heat: weapon.heat,
+    shotsPerTurn: 1,
+    ammoWeaponType: `mml-${rack}-${kind}`,
+  });
+  return {
+    kind: 'ammo-mode',
+    defaultModeId: 'srm',
+    modes: [load('srm', weapon.damage, 'srm'), load('LRM', rack, 'lrm')],
+  };
 }
 
 /** The weapon as this shot fires it, with the missiles it is loaded with. */

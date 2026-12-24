@@ -17,12 +17,14 @@ import { REASON_COPY } from '../PhysicalAttackPanel.helpers';
 // union is a subset of the list), so the two stay in lockstep forever.
 const ALL_REASON_CODES = [
   'WeaponFiredThisTurn',
+  'AttackerFiredThisTurn',
   'MissingActuator',
   'HipDestroyed',
   'ShoulderDestroyed',
   'SameLimbUsedThisTurn',
   'InvalidArmSelection',
   'AttackerEvading',
+  'AttackerSprinted',
   'AttackerCargoInteraction',
   'AttackerStuck',
   'NoJumpThisTurn',
@@ -112,7 +114,12 @@ const ALL_REASON_CODES = [
   'SquadCannotClimb',
   'SquadJumpedOnBooster',
   'SquadSwarming',
+  'SquadNotSwarming',
   'TargetNotInWater',
+  'AttackerHasNoEffuser',
+  'TargetNotPlatoon',
+  'TargetProtectedFromGas',
+  'TargetAlreadyImpaired',
 ] as const satisfies readonly PhysicalAttackInvalidReason[];
 
 // Compile-time exhaustiveness: if the validator union gains a code missing

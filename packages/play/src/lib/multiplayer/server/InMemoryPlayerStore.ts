@@ -53,7 +53,6 @@ export class InMemoryPlayerStore implements IPlayerStore {
       avatarUrl: input.avatarUrl,
       createdAt: now,
       lastSeenAt: now,
-      matchHistory: [],
     };
     this.profiles.set(input.playerId, created);
     return created;
@@ -68,20 +67,6 @@ export class InMemoryPlayerStore implements IPlayerStore {
     const next: IPlayerProfile = {
       ...existing,
       ...patch,
-    };
-    this.profiles.set(playerId, next);
-  };
-
-  recordMatchParticipation = async (
-    playerId: string,
-    matchId: string,
-  ): Promise<void> => {
-    const existing = this.profiles.get(playerId);
-    if (!existing) throw new PlayerNotFoundError(playerId);
-    if (existing.matchHistory.includes(matchId)) return; // idempotent
-    const next: IPlayerProfile = {
-      ...existing,
-      matchHistory: [...existing.matchHistory, matchId],
     };
     this.profiles.set(playerId, next);
   };

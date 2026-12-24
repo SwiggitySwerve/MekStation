@@ -191,6 +191,34 @@ describe('buildGameUnitsFromEncounter', () => {
     getPilotById: (id) => pilotMap.get(id) ?? null,
   };
 
+  it('gives no pilot Edge points when the battle plays without Edge', () => {
+    const summary = (forceId: string) => ({
+      forceId,
+      forceName: forceId,
+      totalBV: 4000,
+      unitCount: 1,
+    });
+    const encounter = makeEncounter({
+      playerForce: summary('p'),
+      opponentForce: summary('o'),
+    });
+    const edgeResolvers: IEncounterResolvers = {
+      ...resolvers,
+      getPilotById: (id) => ({
+        ...makePilot(id),
+        abilities: [{ abilityId: 'edge_when_tac', acquiredDate: '3050-01-01' }],
+      }),
+    };
+    const edge = (optionalRules: readonly string[]) =>
+      buildGameUnitsFromEncounter(
+        { ...encounter, optionalRules },
+        edgeResolvers,
+      ).units.map((unit) => unit.edgePointsRemaining);
+
+    expect(edge([])).toEqual([1, 1, 1]);
+    expect(edge(['edge_off'])).toEqual([undefined, undefined, undefined]);
+  });
+
   it('errors when no player force is attached', () => {
     const encounter = makeEncounter({ playerForce: undefined });
     const result = buildGameUnitsFromEncounter(encounter, resolvers);

@@ -390,7 +390,8 @@ describe('Center-leg coverage: MASC failure, mines, replay shape', () => {
       gameId: 'tripod-round1',
       unitId: 'tripod',
       damagePerLeg: 4,
-      d6Roller: () => 6,
+      // The breached center leg rolls for criticals; snake eyes find none.
+      d6Roller: () => 1,
       phase: GamePhase.Movement,
     });
     expect(damagedLocations(events, 'tripod')).toEqual([

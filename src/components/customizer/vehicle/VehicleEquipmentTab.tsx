@@ -1,14 +1,6 @@
-/**
- * Vehicle Equipment Tab Component
- *
- * Equipment browser and management for vehicles.
- * Wraps the shared EquipmentBrowser and displays mounted equipment
- * with vehicle-specific options (turret mounting, location selection).
- */
-
 import React, { useCallback, useMemo } from 'react';
 
-import { AppIcon } from '@/components/ui/AppIcon';
+import { Checkbox } from '@/components/ui/Checkbox';
 import { useVehicleStore } from '@/stores/useVehicleStore';
 import {
   VehicleLocation,
@@ -16,15 +8,15 @@ import {
 } from '@/types/construction/UnitLocation';
 import { IEquipmentItem } from '@/types/equipment';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
-import { IVehicleMountedEquipment } from '@/types/unit/VehicleInterfaces';
 
 import { EquipmentBrowser } from '../equipment/EquipmentBrowser';
+import { ReadOnlyNotice } from '../shared/EditorParts';
+import {
+  MountedEquipmentCard,
+  MountedEquipmentRow,
+} from '../shared/MountedEquipment';
 import { customizerStyles as cs } from '../styles';
 import { useVehicleWeightHeading } from './vehicleCheckFeedback';
-
-// =============================================================================
-// Constants
-// =============================================================================
 
 const VEHICLE_LOCATION_OPTIONS: { value: VehicleLocation; label: string }[] = [
   { value: VehicleLocation.FRONT, label: 'Front' },
@@ -48,20 +40,12 @@ const VTOL_LOCATION_OPTIONS: {
   { value: VTOLLocation.ROTOR, label: 'Rotor' },
 ];
 
-// =============================================================================
-// Types
-// =============================================================================
-
 interface VehicleEquipmentTabProps {
   /** Read-only mode */
   readOnly?: boolean;
   /** Additional CSS classes */
   className?: string;
 }
-
-// =============================================================================
-// Component
-// =============================================================================
 
 /**
  * Vehicle equipment management tab
@@ -71,6 +55,7 @@ export function VehicleEquipmentTab({
   className = '',
 }: VehicleEquipmentTabProps): React.ReactElement {
   // Get state from store
+  const unitType = useVehicleStore((state) => state.unitType);
   const unitId = useVehicleStore((s) => s.id);
   const motionType = useVehicleStore((s) => s.motionType);
   const turret = useVehicleStore((s) => s.turret);
@@ -139,10 +124,6 @@ export function VehicleEquipmentTab({
   );
 
   const weightProblem = useVehicleWeightHeading('equipment');
-  const handleClearAll = useCallback(() => {
-    if (readOnly) return;
-    clearAllEquipment();
-  }, [clearAllEquipment, readOnly]);
 
   return (
     <div
@@ -155,9 +136,12 @@ export function VehicleEquipmentTab({
         </p>
       )}
       {/* Equipment Browser Section */}
-      <div className="min-h-0 flex-1" data-testid="vehicle-equipment-browser">
+      <div
+        className="min-h-[26rem] flex-1"
+        data-testid="vehicle-equipment-browser"
+      >
         <EquipmentBrowser
-          unitType={useVehicleStore((state) => state.unitType)}
+          unitType={unitType}
           key={unitId}
           readOnly={readOnly}
           addHint="Added to Body. Choose a mounting location in the loadout."
@@ -166,139 +150,49 @@ export function VehicleEquipmentTab({
         />
       </div>
 
-      {/* Mounted Equipment Section */}
-      <div className={cs.panel.main} data-testid="vehicle-mounted-equipment">
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className={cs.text.sectionTitle.replace('mb-4', 'mb-0')}>
-            Mounted Equipment ({equipment.length})
-          </h3>
-          {equipment.length > 0 && !readOnly && (
-            <button
-              onClick={handleClearAll}
-              className={`${cs.button.action} bg-red-600 hover:bg-red-500`}
-            >
-              Clear All
-            </button>
-          )}
-        </div>
-
-        {equipment.length === 0 ? (
-          <div className={cs.panel.empty}>
-            <p className="text-text-theme-secondary">No equipment mounted</p>
-            <p className="text-text-theme-secondary/70 mt-1 text-xs">
-              Add equipment from the browser above
-            </p>
-          </div>
-        ) : (
-          <div className="max-h-64 space-y-2 overflow-auto">
-            {equipment.map((item) => (
-              <MountedEquipmentRow
-                key={item.id}
-                item={item}
-                locationOptions={locationOptions}
-                hasTurret={hasTurret}
-                readOnly={readOnly}
-                onLocationChange={handleLocationChange}
-                onRearMountedChange={handleRearMountedChange}
-                onRemove={handleRemoveEquipment}
-              />
-            ))}
-          </div>
-        )}
-      </div>
-
-      {readOnly && (
-        <div className={cs.panel.notice}>
-          This vehicle is in read-only mode. Changes cannot be made.
-        </div>
-      )}
-    </div>
-  );
-}
-
-// =============================================================================
-// Mounted Equipment Row
-// =============================================================================
-
-interface MountedEquipmentRowProps {
-  item: IVehicleMountedEquipment;
-  locationOptions: { value: VehicleLocation | VTOLLocation; label: string }[];
-  hasTurret: boolean;
-  readOnly: boolean;
-  onLocationChange: (
-    instanceId: string,
-    location: VehicleLocation | VTOLLocation,
-  ) => void;
-  onRearMountedChange: (instanceId: string, isRearMounted: boolean) => void;
-  onRemove: (instanceId: string) => void;
-}
-
-function MountedEquipmentRow({
-  item,
-  locationOptions,
-  hasTurret,
-  readOnly,
-  onLocationChange,
-  onRearMountedChange,
-  onRemove,
-}: MountedEquipmentRowProps): React.ReactElement {
-  return (
-    <div className="bg-surface-raised/50 border-border-theme-subtle flex items-center gap-2 rounded border p-2">
-      {/* Equipment Name */}
-      <div className="min-w-0 flex-1">
-        <span className="text-text-theme-primary block truncate text-sm">
-          {item.name}
-        </span>
-        <div className="text-text-theme-secondary flex items-center gap-2 text-xs">
-          {item.isTurretMounted && hasTurret && (
-            <span className="text-amber-400">Turret</span>
-          )}
-          {item.isRearMounted && (
-            <span className="text-cyan-400">Rear-Facing</span>
-          )}
-        </div>
-      </div>
-
-      {/* Location Selector */}
-      <select
-        value={item.location}
-        onChange={(e) =>
-          onLocationChange(
-            item.id,
-            e.target.value as VehicleLocation | VTOLLocation,
-          )
-        }
-        disabled={readOnly}
-        className={`${cs.select.inline} w-24`}
+      <MountedEquipmentCard
+        data-testid="vehicle-mounted-equipment"
+        count={equipment.length}
+        onClearAll={readOnly ? undefined : clearAllEquipment}
       >
-        {locationOptions.map((opt) => (
-          <option key={opt.value} value={opt.value}>
-            {opt.label}
-          </option>
+        {equipment.map((item) => (
+          <MountedEquipmentRow
+            key={item.id}
+            name={item.name}
+            catalog={{ unitType, equipmentId: item.equipmentId }}
+            tags={
+              <>
+                {item.isTurretMounted && hasTurret && (
+                  <span className="text-amber-400">Turret</span>
+                )}
+                {item.isRearMounted && (
+                  <span className="text-cyan-400">Rear-Facing</span>
+                )}
+              </>
+            }
+            location={item.location}
+            locations={locationOptions}
+            onLocationChange={(location) =>
+              handleLocationChange(
+                item.id,
+                location as VehicleLocation | VTOLLocation,
+              )
+            }
+            onRemove={() => handleRemoveEquipment(item.id)}
+            readOnly={readOnly}
+          >
+            {/* Rear Mounted Toggle (for weapons) */}
+            <Checkbox
+              label="Rear"
+              checked={item.isRearMounted}
+              onChange={(checked) => handleRearMountedChange(item.id, checked)}
+              disabled={readOnly}
+            />
+          </MountedEquipmentRow>
         ))}
-      </select>
+      </MountedEquipmentCard>
 
-      {/* Rear Mounted Toggle (for weapons) */}
-      <label className="text-text-theme-secondary flex cursor-pointer items-center gap-1 text-xs">
-        <input
-          type="checkbox"
-          checked={item.isRearMounted}
-          onChange={(e) => onRearMountedChange(item.id, e.target.checked)}
-          disabled={readOnly}
-          className="h-3 w-3"
-        />
-        <span>Rear</span>
-      </label>
-
-      {/* Remove Button */}
-      <button
-        onClick={() => onRemove(item.id)}
-        disabled={readOnly}
-        className="rounded p-1 text-red-400 transition-colors hover:bg-red-900/30 hover:text-red-300 disabled:opacity-50"
-        title="Remove"
-      >
-        <AppIcon name="trash" size="inline" aria-hidden="true" />
-      </button>
+      {readOnly && <ReadOnlyNotice unit="vehicle" />}
     </div>
   );
 }

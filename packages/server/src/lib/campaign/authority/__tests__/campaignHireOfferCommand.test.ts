@@ -19,6 +19,7 @@ import path from 'node:path';
 
 import type { CampaignAuthorityMode } from '@/lib/campaign/authority/campaignAuthorityMode';
 import type { ICampaignJournalEnvelope } from '@/lib/campaign/sync/JournalCampaignEventStore';
+import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type { ICampaignIntent } from '@/types/campaign/CampaignSync';
 
 import { campaignMarketIntentContext } from '@/lib/campaign/markets/authoritativeOffers';
@@ -26,6 +27,7 @@ import { initializePersonnelMarket } from '@/lib/campaign/markets/personnelMarke
 import { serializeCampaign } from '@/lib/campaign/persistence/serializeCampaign';
 import { readCampaignJournalEvents } from '@/lib/campaign/sync/campaignJournalReads';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
+import { validateCampaignIntent } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -271,6 +273,70 @@ describe('durable hire-offer command', () => {
       (await readCampaignJournalEvents(journal, CAMPAIGN_ID)).length,
     );
   });
+
+  it.each([
+    { pay: false, cost: 0 },
+    { pay: true, cost: 120_000 },
+    { pay: undefined, cost: 120_000 },
+  ])(
+    'charges by the saved campaign payForRecruitment $pay',
+    async ({ pay, cost }) => {
+      seedSourceRecord({
+        personnelMarket: [storedOffer(OFFER_ID)],
+        options: { payForRecruitment: pay },
+      });
+
+      const result = await run(hireOffer(OFFER_ID), 'cmd-option');
+
+      expect(result.kind).toBe('committed');
+      if (result.kind !== 'committed') return;
+      expect(result.events.map((event) => event.type)).toStrictEqual(
+        cost > 0 ? ['FundsChanged', 'PilotHired'] : ['PilotHired'],
+      );
+      expect(result.state.balance).toBe(500_000 - cost);
+      const { body } = JSON.parse(storedRow().payload) as {
+        body: {
+          personnelMarket: unknown[];
+          finances: { balance: number; transactions: unknown[] };
+        };
+      };
+      expect(body.personnelMarket).toStrictEqual([]);
+      expect(body.finances.balance).toBe(500_000 - cost);
+      expect(body.finances.transactions).toHaveLength(cost > 0 ? 1 : 0);
+    },
+  );
+
+  it.each([
+    { pay: false, cost: 0 },
+    { pay: true, cost: 120_000 },
+    { pay: undefined, cost: 120_000 },
+  ])(
+    'prices an in-browser host hire by payForRecruitment $pay',
+    ({ pay, cost }) => {
+      const campaign = {
+        ...createCampaign('Host', 'mercenary', { payForRecruitment: pay }),
+        id: CAMPAIGN_ID,
+        currentDate: new Date(NOW),
+        personnelMarket: [storedOffer(OFFER_ID)],
+      } as unknown as ICampaignWithCommand;
+      const validate = (balance: number) =>
+        validateCampaignIntent(
+          hireOffer(OFFER_ID),
+          { ...createEmptyCampaignState(CAMPAIGN_ID), balance },
+          AUTHOR,
+          NOW,
+          undefined,
+          campaignMarketIntentContext(CAMPAIGN_ID, () => campaign),
+        );
+
+      const paid = validate(500_000);
+      expect(paid.ok && paid.events.map((event) => event.type)).toStrictEqual(
+        cost > 0 ? ['FundsChanged', 'PilotHired'] : ['PilotHired'],
+      );
+      // Lack of money refuses only a hire that costs some.
+      expect(validate(-1).ok).toBe(cost === 0);
+    },
+  );
 
   it('puts the recruit on the saved roster with the skills of the offer', async () => {
     const roster = {

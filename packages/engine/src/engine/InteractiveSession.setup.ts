@@ -14,10 +14,7 @@
  */
 
 import type { IWeapon } from '@/simulation/ai/types';
-import type {
-  VehicleLocation,
-  VTOLLocation,
-} from '@/types/construction/UnitLocation';
+import type { VehicleArmorLocation } from '@/types/gameplay';
 import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort';
 import type {
   IGameConfig,
@@ -27,7 +24,7 @@ import type {
 import type { IMovementCapability } from '@/types/gameplay/HexGridInterfaces';
 
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { assertVehicleCanBattle } from '@/types/unit/CombatUnitFamily';
+import { assertPlatoonCanFight } from '@/types/unit/CombatUnitFamily';
 import { isAerospaceUnitType } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
 import { getWeaponBV } from '@/utils/construction/battleValueWeapons';
 import { projectAdaptedUnits } from '@/utils/gameplay/adaptedUnitProjection';
@@ -36,7 +33,7 @@ import { weaponFirepowerFromWeapons } from '@/utils/gameplay/crippledUnit';
 import { constructionFacts } from '@/utils/gameplay/gameState/constructionFields';
 import { weaponLocationByIdFromWeapons } from '@/utils/gameplay/weaponLocationById';
 
-import type { IAdaptedUnit } from './types';
+import type { IAdaptedUnit, IVehiclePod } from './types';
 
 import { recordedCustomCombatSnapshotPatch } from './InteractiveSession.recovery';
 
@@ -106,6 +103,7 @@ export function gameUnitsWithAdaptedCombatSeeds(
   gameUnits: readonly IGameUnit[],
   playerUnits: readonly IAdaptedUnit[],
   opponentUnits: readonly IAdaptedUnit[],
+  temperature?: string,
 ): readonly IGameUnit[] {
   const adaptedByUnit = new Map(
     [...playerUnits, ...opponentUnits].map((unit) => [unit.id, unit]),
@@ -115,6 +113,7 @@ export function gameUnitsWithAdaptedCombatSeeds(
     const adapted = adaptedByUnit.get(unit.id);
     if (!adapted) return unit;
 
+    if (adapted.infantryInit) assertPlatoonCanFight(unit.name, temperature);
     const patch = adaptedCombatSeedPatch(unit, adapted);
     return patch ? { ...unit, ...patch } : unit;
   });
@@ -144,7 +143,6 @@ function adaptedCombatSeedPatch(
   }
 
   if (adapted.vehicleInit !== undefined) {
-    assertVehicleCanBattle(unit.name, adapted.vehicleInit.armor);
     patch.unitType =
       unit.unitType ?? (adapted.unitType as IGameUnit['unitType']);
     patch.vehicleInit = unit.vehicleInit ?? adapted.vehicleInit;
@@ -167,6 +165,11 @@ function adaptedCombatSeedPatch(
       patch.infantryInit = unit.infantryInit ?? adapted.infantryInit;
     if (adapted.battleArmorInit)
       patch.battleArmorInit = unit.battleArmorInit ?? adapted.battleArmorInit;
+    // What the troopers are built with joins what their pilot brought.
+    const built = adapted.abilities?.filter(
+      (id) => !unit.abilities?.includes(id),
+    );
+    if (built?.length) patch.abilities = [...(unit.abilities ?? []), ...built];
   }
   appendAdaptedArmorSeeds(patch, unit, adapted);
   if (
@@ -243,9 +246,10 @@ function appendVehicleCriticalAvailabilitySeed(
   unit: IGameUnit,
   adapted: IAdaptedUnit,
 ): void {
-  const vehicleCriticalAvailability = vehicleCriticalAvailabilityFromWeapons(
-    adapted.weapons,
-  );
+  const vehicleCriticalAvailability = vehicleCriticalAvailabilityFromWeapons([
+    ...adapted.weapons,
+    ...(adapted.vehiclePods ?? []),
+  ]);
   const vehicleInit = patch.vehicleInit ?? unit.vehicleInit;
   if (vehicleInit === undefined || vehicleCriticalAvailability === undefined) {
     return;
@@ -260,8 +264,10 @@ function appendVehicleCriticalAvailabilitySeed(
   };
 }
 
+type MountedWeapon = IVehiclePod | IWeapon;
+
 function vehicleCriticalAvailabilityFromWeapons(
-  weapons: readonly IWeapon[],
+  weapons: readonly MountedWeapon[],
 ): IVehicleCriticalAvailabilityProfile | undefined {
   const mountedWeapons = weapons.filter(
     (weapon) => weapon.vehicleMountLocation !== undefined,
@@ -299,17 +305,19 @@ function vehicleCriticalAvailabilityFromWeapons(
 }
 
 /**
- * The guns of each location by Battle Value, highest first, and of two alike
+ * The guns and pods of each location by Battle Value, highest first, and of two alike
  * the cooler one (MegaMek 48fcb2f64a1b WeaponComparatorBV.java:56-82).
  */
 function weaponsByVehicleLocation(
-  weapons: readonly IWeapon[],
+  weapons: readonly MountedWeapon[],
 ): NonNullable<IVehicleCriticalAvailabilityProfile['weaponsByLocation']> {
   const byLocation: Record<string, { id: string; name: string }[]> = {};
   const ranked = weapons
     .map((weapon) => ({
       weapon,
-      bv: getWeaponBV(weapon.ammoWeaponType ?? weapon.name),
+      bv: getWeaponBV(
+        ('ammoWeaponType' in weapon && weapon.ammoWeaponType) || weapon.name,
+      ),
     }))
     .sort((a, b) => b.bv - a.bv || a.weapon.heat - b.weapon.heat);
   for (const { weapon } of ranked) {
@@ -321,20 +329,19 @@ function weaponsByVehicleLocation(
 }
 
 function uniqueVehicleLocations(
-  locations: readonly (VehicleLocation | VTOLLocation | undefined)[],
-): readonly (VehicleLocation | VTOLLocation)[] {
+  locations: readonly (VehicleArmorLocation | undefined)[],
+): readonly VehicleArmorLocation[] {
   return Array.from(
     new Set(
       locations.filter(
-        (location): location is VehicleLocation | VTOLLocation =>
-          location !== undefined,
+        (location): location is VehicleArmorLocation => location !== undefined,
       ),
     ),
   );
 }
 
 function countVehicleLocations(
-  locations: readonly (VehicleLocation | VTOLLocation | undefined)[],
+  locations: readonly (VehicleArmorLocation | undefined)[],
 ): Partial<Record<string, number>> {
   return locations.reduce<Partial<Record<string, number>>>(
     (counts, location) => {

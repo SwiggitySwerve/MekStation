@@ -5,7 +5,10 @@ import { toast } from '@/components/shared/Toast';
 import { campaignDay } from '@/lib/campaign/contracts/contractBattles';
 import { DayReport } from '@/lib/campaign/dayAdvancement';
 import { battlesLostUnseen, openBattleIds } from '@/lib/campaign/dayWarnings';
+import { standingChangesHousingCost } from '@/lib/campaign/factionStanding/housingStanding';
+import { refreshesContractMarket } from '@/lib/campaign/processors/marketProcessors';
 import { loadPilotVaultFor } from '@/lib/campaign/processors/pilotVaultReadiness';
+import { loadWreckDesigns } from '@/lib/campaign/salvage/wreckDesigns';
 import { mayOfferContractBattle } from '@/lib/campaign/scenario/scenarioConditions';
 import { isStarMapLoaded } from '@/lib/starmap/starMap';
 import {
@@ -106,12 +109,14 @@ function advanceDayAction(
  * running the pipeline there would only diverge the mirror from the host.
  * When a queued battle needs the pilot vault and it never loaded, the vault
  * loads first (`loadVault`, loadPilotVaultFor by default); if that fails the
- * battle stays queued. A co-op campaign whose host transport is active
+ * battle stays queued. The designs its wrecks are named and priced by load at
+ * the same time. A co-op campaign whose host transport is active
  * advances through the host first (advanceCoopDayThroughHost). Any other
  * campaign runs the day locally and saves it; a co-op host whose socket is
  * not up then warns that guests may need to refetch once the save committed.
  * Finding parts by the planet the company is on needs the star map first, and
- * so does a contract battle, for its gravity. A campaign opened while the map
+ * so does a contract battle, for its gravity, and a housing bill that
+ * standing changes. A campaign opened while the map
  * or the vault loads is left alone.
  */
 function advanceOneDay(
@@ -132,7 +137,10 @@ function advanceOneDay(
     return null;
   }
   if (
-    (campaign.options.planetAffectsParts || mayOfferContractBattle(campaign)) &&
+    (campaign.options.planetAffectsParts ||
+      standingChangesHousingCost(campaign) ||
+      mayOfferContractBattle(campaign) ||
+      refreshesContractMarket(campaign, campaign.currentDate)) &&
     !isStarMapLoaded()
   ) {
     return withStarMap(null, () =>
@@ -141,9 +149,12 @@ function advanceOneDay(
         : null,
     );
   }
-  const vaultLoad = loadVault(campaign, get().pendingBattleOutcomes);
-  if (vaultLoad) {
-    return vaultLoad.then(() => {
+  const queued = get().pendingBattleOutcomes;
+  const loads = [loadVault(campaign, queued), loadWreckDesigns(queued)].filter(
+    (load) => load !== null,
+  );
+  if (loads.length > 0) {
+    return Promise.all(loads).then(() => {
       const loaded = get().campaign;
       return loaded?.id === campaign.id
         ? advanceHostOrLocalDay(set, get, loaded, advance)

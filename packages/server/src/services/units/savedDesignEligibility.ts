@@ -13,28 +13,31 @@ import type { ICustomUnitRecord } from '@/types/persistence/UnitPersistence';
  */
 import { soloEnrollmentDesignRefusal } from '@/lib/campaign/authority/soloEnrollment';
 import { isCustomCombatReference } from '@/services/units/customCombatDefinition';
-import {
-  customCombatBattleRefusal,
-  readServerCustomCombatDefinition,
-} from '@/services/units/serverCustomCombatDefinition';
+import { readServerCustomCombatDefinition } from '@/services/units/serverCustomCombatDefinition';
 import {
   customCombatSnapshotFamily,
   recordedCustomCombatSnapshotSchema,
   type CustomCombatSnapshot,
 } from '@/types/contracts/CustomCombatSnapshot';
+import { campaignFieldsFamily } from '@/types/unit/CombatUnitFamily';
 import {
   SavedDesignEligibilityReason,
   type ISavedDesignEligibility,
   type ISavedDesignVerdict,
 } from '@/types/unit/SavedDesignEligibility';
 import { isSavedDesignVersion } from '@/types/unit/UnitDefinition';
-import { parseUnitReference } from '@/types/unit/UnitIndex';
+import {
+  formatUnitReference,
+  parseUnitReference,
+} from '@/types/unit/UnitIndex';
 
 import { getUnitRepository } from './UnitRepository';
 
 interface IDiscriminant {
   readonly safeParse: (value: unknown) => { readonly success: boolean };
+  /** A literal states `values`; an enum states `options`. */
   readonly values?: ReadonlySet<unknown>;
+  readonly options?: readonly unknown[];
 }
 
 /** Unit type and configuration each recorded combat snapshot accepts. */
@@ -61,19 +64,9 @@ export function readSavedDesignEligibility(
     typeof data?.unitType === 'string' ? data.unitType : record.unitType;
   const name = `${record.chassis} ${record.variant}`;
   const snapshot = readServerCustomCombatDefinition(record.id);
-  const battleRefusal = snapshot && customCombatBattleRefusal(snapshot);
   const combat: ISavedDesignVerdict = !snapshot
     ? combatRefusal(data, unitType)
-    : battleRefusal
-      ? refused(
-          SavedDesignEligibilityReason.SIX_ARMOR_SIDES,
-          battleRefusal,
-          'Make the vehicle light enough for four armor sides and save it.',
-        )
-      : {
-          eligible: true,
-          message: 'The combat engine accepts this design.',
-        };
+    : { eligible: true, message: 'The combat engine accepts this design.' };
   return {
     designId: record.id,
     name,
@@ -144,7 +137,9 @@ function combatRefusal(
   );
   if (configured.length === 0) {
     const accepted = typed
-      .flatMap((option) => [...(option.configuration?.values ?? [])])
+      .flatMap(({ configuration: stated }) => [
+        ...(stated?.options ?? stated?.values ?? []),
+      ])
       .map(String);
     return refused(
       SavedDesignEligibilityReason.UNSUPPORTED_CONFIGURATION,
@@ -171,7 +166,10 @@ function soloVerdict(
   const version = record.currentVersion;
   const refusal = soloEnrollmentDesignRefusal({
     id: 'eligibility-check',
-    unitRef: record.id,
+    // A saved non-'Mech is named with its family, as the combat catalog does.
+    unitRef: snapshot
+      ? formatUnitReference(record.id, customCombatSnapshotFamily(snapshot))
+      : record.id,
     unitSource: 'custom',
     sourceVersion: version,
     name,
@@ -194,11 +192,11 @@ function soloVerdict(
       'Solo campaigns enroll only designs that can enter combat.',
       combat.nextStep,
     );
-  if (snapshot && customCombatSnapshotFamily(snapshot) !== 'battlemechs')
+  if (snapshot && !campaignFieldsFamily(customCombatSnapshotFamily(snapshot)))
     return refused(
       SavedDesignEligibilityReason.FAMILY_NOT_ENROLLABLE,
       `Solo campaigns don't enroll saved ${unitType} designs yet.`,
-      'Use a saved BattleMech to start a Solo campaign.',
+      'Use a saved BattleMech, vehicle or aircraft to start a Solo campaign.',
     );
   return refused(
     SavedDesignEligibilityReason.ENROLLMENT_REFUSED,

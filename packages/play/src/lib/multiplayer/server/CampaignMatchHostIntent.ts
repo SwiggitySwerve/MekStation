@@ -36,10 +36,7 @@ import {
   freezeCampaignEvent,
   resolveCampaignEventScope,
 } from '@/lib/campaign/sync/campaignEventScope';
-import {
-  CONTRACT_MIN_STANDING,
-  INVALID_CAMPAIGN_INTENT,
-} from '@/types/campaign/CampaignSync';
+import { INVALID_CAMPAIGN_INTENT } from '@/types/campaign/CampaignSync';
 
 /**
  * A campaign event before the host has assigned its `sequence`. The
@@ -76,7 +73,7 @@ export interface IAuthoritativePersonnelOffer {
   readonly offerId: string;
   /** The recruit's display name; becomes the hired pilot's name. */
   readonly name: string;
-  /** Finite, non-negative C-bill cost; becomes the debit. */
+  /** Finite, non-negative C-bill cost; becomes the debit. 0 is free. */
   readonly hireCost: number;
   /** `YYYY-MM-DD` the offer is last valid on. */
   readonly expirationDate: string;
@@ -118,6 +115,11 @@ export interface IAuthoritativeContractOffer {
 export type AuthoritativeOfferLookup<T> = T | null | 'source-unavailable';
 
 export interface ICampaignIntentContext {
+  /**
+   * Whether the company may not enter the system (systemAccess). An authority
+   * that supplies none judges no journey. Needs the star map (loadStarMap).
+   */
+  readonly journeyClosed?: (systemId: string) => boolean;
   readonly personnelOffer?: (
     offerId: string,
   ) => AuthoritativeOfferLookup<IAuthoritativePersonnelOffer>;
@@ -253,22 +255,27 @@ export function validateCampaignIntent(
       const cost = offer.hireCost;
       // MekHQ debits FIRST and enrols nobody when the debit fails
       // (ForceHumanResources.recruitPerson, e7adc2c).
-      if (cost > state.balance) {
+      // A free hire is refused for no balance and writes no debit.
+      if (cost > 0 && cost > state.balance) {
         return reject('insufficient-funds');
       }
       const pilot = { pilotId, name: offer.name };
-      // A hire produces TWO events: the funds debit and the roster
+      // A paid hire produces TWO events: the funds debit and the roster
       // change. Both go through the host's single append path so the
       // log stays totally ordered (design risk-mitigation "two events
       // interleave out of order").
       return {
         ok: true,
         events: [
-          mk('FundsChanged', {
-            delta: -cost,
-            reason: `Hired pilot ${pilot.name}`,
-            balance: state.balance - cost,
-          }),
+          ...(cost > 0
+            ? [
+                mk('FundsChanged', {
+                  delta: -cost,
+                  reason: `Hired pilot ${pilot.name}`,
+                  balance: state.balance - cost,
+                }),
+              ]
+            : []),
           mk('PilotHired', { pilot, cost }),
         ],
       };
@@ -300,13 +307,6 @@ export function validateCampaignIntent(
         if (offer.endDate.slice(0, 10) < offer.campaignDate.slice(0, 10)) {
           return reject('offer-expired');
         }
-      }
-      // Faction-standing gate — the campaign analogue of the combat
-      // "unit ownership" validation (design D4 step 3) - judged on the
-      // employer the market stored.
-      const standing = state.factionStanding[offer.employerFactionId] ?? 0;
-      if (standing < CONTRACT_MIN_STANDING) {
-        return reject('insufficient-standing');
       }
       const contract = {
         contractId,
@@ -374,6 +374,10 @@ export function validateCampaignIntent(
     }
 
     case 'AdvanceDay': {
+      const { travelToSystemId } = intent.payload;
+      if (travelToSystemId && context?.journeyClosed?.(travelToSystemId)) {
+        return reject('system-closed');
+      }
       const days = intent.payload.days ?? 1;
       return {
         ok: true,

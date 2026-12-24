@@ -26,6 +26,7 @@ import {
 import {
   readCoopCampaignToken,
   storeCoopCampaignToken,
+  rememberHostedCoopMatch,
 } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { _resetEndedCoopSessionsForTest } from '@/lib/campaign/coop/coopSessionEnded';
 import {
@@ -149,7 +150,11 @@ const ENDED = {
   reason: 'host-ended-session',
 };
 
+/** A host record is seeded on the browser that started its session. */
 function seed(coopSession?: ICoopSession): string {
+  if (coopSession?.mode === 'host') {
+    rememberHostedCoopMatch(MATCH_ID, 'pid_host');
+  }
   return store().createCampaign('Grey Company', 'mercenary', undefined, {
     coopSession,
   });
@@ -268,6 +273,47 @@ describe('ending a co-op session', () => {
     expect(server.calls.find((call) => call.method === 'DELETE')?.auth).toBe(
       'Bearer fresh-wire',
     );
+  });
+
+  it('signs a host without a sign-in in again, and only the host', async () => {
+    installServer();
+    seed(createHostCoopSession('ABC234', MATCH_ID));
+    const mint = jest.mocked(mintCoopCredential);
+    const answer = (playerId: string) => ({
+      wireToken: 'fresh-wire',
+      token: { playerId } as never,
+      displayName: 'Host',
+    });
+    const onSignedIn = jest.fn();
+    render(
+      <CoopSessionControls
+        coopSession={store().campaign?.coopSession}
+        onSignedIn={onSignedIn}
+      />,
+    );
+    expect(screen.getByText(/changes cannot be saved/i)).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Sign In as Host' }));
+    const submit = (): void => {
+      fireEvent.change(screen.getByLabelText('Vault Password'), {
+        target: { value: 'secret' },
+      });
+      fireEvent.click(screen.getByTestId('sign-in-coop-session-confirm'));
+    };
+
+    mint.mockResolvedValueOnce(answer('pid_other'));
+    submit();
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /started by another player/i,
+    );
+    expect(readCoopCampaignToken(MATCH_ID)).toBeNull();
+    expect(onSignedIn).not.toHaveBeenCalled();
+
+    mint.mockResolvedValueOnce(answer('pid_host'));
+    submit();
+    await waitFor(() => expect(onSignedIn).toHaveBeenCalledTimes(1));
+    expect(readCoopCampaignToken(MATCH_ID)?.wireToken).toBe('fresh-wire');
+    // The dialog covers the old page until the campaign is opened again.
+    expect(screen.getByTestId('sign-in-coop-session-dialog')).toBeVisible();
   });
 
   it('offers the password field when the server says the sign-in ran out', async () => {

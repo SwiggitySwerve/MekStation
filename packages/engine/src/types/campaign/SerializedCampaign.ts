@@ -21,6 +21,7 @@ import type {
   IGmTimeCascadeProjectedEffect,
 } from '../interventions';
 import type { IShoppingList } from './acquisition/acquisitionTypes';
+import type { IBattleLossOffer } from './BattleLossOffer';
 import type { IPendingBattleUnitManifest } from './BattleUnitManifest';
 import type { IOwedJourney } from './Campaign';
 import type {
@@ -42,6 +43,7 @@ import type {
 } from './LegacyCombatStateMigration';
 import type {
   IPersonnelMarketOffer,
+  IUnitDelivery,
   IUnitMarketOffer,
 } from './markets/marketTypes';
 import type { IMission } from './Mission';
@@ -79,6 +81,8 @@ export interface SerializedTransaction {
   /** ISO 8601 string. */
   readonly date: string;
   readonly description: string;
+  /** What happened during the days a solo order took. */
+  readonly notes?: readonly string[];
 }
 
 /**
@@ -260,6 +264,8 @@ export interface SerializedCampaignBody {
   readonly unitPrestige?: readonly IUnitPrestige[];
   /** How well each unit is kept, by unit id. */
   readonly unitMaintenance?: Readonly<Record<string, IUnitMaintenance>>;
+  /** Wrecks the employer offers money for, until the player chooses. */
+  readonly battleLossOffers?: readonly IBattleLossOffer[];
   /** Company morale state (D8). */
   readonly moraleState?: MoraleState;
   /** Company morale transition history (D9). */
@@ -293,6 +299,8 @@ export interface SerializedCampaignBody {
   readonly activeContract?: ICampaignActiveContract;
   /** Unit-market offers stored by unitMarketProcessor (audit D-7, W3.4). */
   readonly unitMarket?: readonly IUnitMarketOffer[];
+  /** Bought units that have not arrived yet. */
+  readonly unitDeliveries?: readonly IUnitDelivery[];
   /** Server-backed projection of the separate campaign roster store. */
   readonly rosterProjection?: SerializedCampaignRosterState;
 }

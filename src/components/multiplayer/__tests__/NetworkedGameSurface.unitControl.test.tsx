@@ -111,16 +111,32 @@ function control(
   );
 }
 
-function renderFor(playerId: string, session: IGameSession) {
+function renderFor(
+  playerId: string,
+  session: IGameSession,
+  hostPlayerId = 'pid_host',
+  away?: string,
+  onTakeOver = jest.fn(),
+) {
   render(
     <NetworkedGameSurface
       mirrorSession={buildMirrorSession(session.events)}
       mirrorEvents={session.events}
       seats={[]}
       playerId={playerId}
-      hostPlayerId="pid_host"
-      status="ready"
-      pausedInfo={null}
+      hostPlayerId={hostPlayerId}
+      status={away ? 'paused' : 'ready'}
+      pausedInfo={
+        away
+          ? {
+              reason: 'peer-pending',
+              pendingSlots: [away],
+              graceRemainingMs: 30_000,
+              pendingExpiresAtMs: null,
+            }
+          : null
+      }
+      onTakeOver={onTakeOver}
       closedInfo={null}
       intentError={null}
       onClearIntentError={jest.fn()}
@@ -161,6 +177,34 @@ describe('co-op unit control on the battle screen', () => {
   ])('tells %s who commands the missing player units', (playerId, sentence) => {
     renderFor(playerId, taken);
     expect(notice()).toHaveTextContent(sentence);
+  });
+
+  it.each([
+    ['pid_host', true],
+    ['pid_ally', false],
+    ['pid_guest', false],
+  ])('shows %s the concede control: %s', (playerId, shown) => {
+    renderFor(playerId, battle);
+    fireEvent.click(screen.getByTestId('compact-menu'));
+    fireEvent.click(screen.getByRole('button', { name: 'Match Details' }));
+    expect(screen.queryByTestId('concede-button') !== null).toBe(shown);
+  });
+
+  it('lets the host take over a missing player at once', () => {
+    const onTakeOver = jest.fn();
+    renderFor('pid_ally', battle, 'pid_ally', 'coop:pid_guest', onTakeOver);
+    fireEvent.click(
+      screen.getByRole('button', { name: /^Take Over .*Atlas.*Locust/ }),
+    );
+    expect(onTakeOver).toHaveBeenCalledWith('coop:pid_guest');
+  });
+
+  it.each([
+    ['a player who is not the host', 'pid_ally', 'pid_host'],
+    ['a host without units', 'pid_host', 'pid_host'],
+  ])('offers no take-over to %s', (_who, playerId, hostPlayerId) => {
+    renderFor(playerId, battle, hostPlayerId, 'coop:pid_guest');
+    expect(screen.queryByRole('button', { name: /^Take Over/ })).toBeNull();
   });
 
   it('does not call a stand-in teammate the host', () => {
@@ -321,7 +365,7 @@ describe('two players on one side of a hosted match', () => {
 
   const openDetails = () => {
     fireEvent.click(screen.getByTestId('compact-menu'));
-    fireEvent.click(screen.getByRole('button', { name: 'Match details' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Match Details' }));
   };
 
   it("keeps a teammate's active unit out of the details panel", () => {

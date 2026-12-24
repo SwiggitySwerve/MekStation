@@ -15,6 +15,7 @@ export {
   rollInitiative,
   declareMovement,
   lockMovement,
+  lockMovementUnlessMovingOn,
   declareAttack,
   lockAttack,
   lockHeldFire,
@@ -53,7 +54,6 @@ export { activateMovementEnhancement } from './gameSessionMovementEnhancements';
 export {
   declareGroundObjectDrop,
   declareGroundObjectPickup,
-  declareGroundObjectThrow,
   validateGroundObjectDrop,
   validateGroundObjectPickup,
   type IGroundObjectPickupOptions,

@@ -512,8 +512,12 @@ it('refuses a platoon in a campaign battle and says why', () => {
   });
 });
 
-it('refuses a gun emplacement in a campaign battle and says why', () => {
-  const verdict = verifyAssignedCombatDesign('gunemplacements:calliope', {
+it.each([
+  ['gunemplacements', 'Gun Emplacement'],
+  ['buildings', 'Building'],
+  ['handheld', 'Handheld Weapon'],
+])('refuses %s in a campaign battle and says why', (family, unitType) => {
+  const verdict = verifyAssignedCombatDesign(`${family}:calliope`, {
     kind: 'bound',
     unitSource: 'canonical',
     digest: 'c'.repeat(64),
@@ -521,14 +525,12 @@ it('refuses a gun emplacement in a campaign battle and says why', () => {
       id: 'calliope',
       chassis: 'Calliope Turret',
       variant: '(2800)',
-      unitType: 'Gun Emplacement',
+      unitType,
       tonnage: 0,
     } as never,
   });
   expect(verdict).toEqual({
     kind: 'refused',
-    message: expect.stringContaining(
-      'Gun emplacements are for look-up only',
-    ) as string,
+    message: expect.stringContaining('are for look-up only') as string,
   });
 });

@@ -50,7 +50,7 @@ async function expectDemoBattleReady(page: Page): Promise<void> {
   const pill = battlePhase(page);
   await expect(pill.getByTestId('turn-number')).toHaveText('Round 1');
   await expect(pill.getByTestId('phase-name')).toHaveText('Initiative');
-  await expect(battleAdvance(page)).toContainText('Roll initiative');
+  await expect(battleAdvance(page)).toContainText('Roll Initiative');
 }
 
 // =============================================================================
@@ -117,7 +117,7 @@ test.describe('Game Session Flow @integration @game', () => {
     // Open the demo recording from the games list.
     await page.goto('/gameplay/games');
     await waitForHydration(page);
-    await page.getByRole('link', { name: 'Watch demo replay' }).click();
+    await page.getByRole('link', { name: 'Watch Demo Replay' }).click();
     await page.waitForURL(/\/gameplay\/games\/demo\/replay$/, {
       timeout: 60_000,
     });
@@ -215,7 +215,7 @@ test.describe('Navigation Integration @integration @navigation', () => {
     await stay.click();
     // Declining keeps the same battle on screen.
     await expect(page).toHaveURL(/\/gameplay\/games\/demo$/);
-    await expect(battleAdvance(page)).toContainText('Roll initiative');
+    await expect(battleAdvance(page)).toContainText('Roll Initiative');
     await expect(back).toBeFocused();
 
     await back.click();

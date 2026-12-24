@@ -119,11 +119,13 @@ export function buildCostLedgerRows(
       return;
     }
     const jumping = mode === MovementType.Jump;
+    const backing = item.legs.filter((leg) => leg.backward).length;
+    const legCount = `${item.legs.length} leg${item.legs.length === 1 ? '' : 's'}`;
     rows.push({
       index,
       label: jumping
         ? 'Jump'
-        : `Move (${item.legs.length} leg${item.legs.length === 1 ? '' : 's'})`,
+        : `Move (${legCount}${backing ? `, ${backing} backward` : ''})`,
       mpCost: travelMp,
       removable: false,
       kind: 'path',

@@ -7,6 +7,7 @@ import type {
 } from './types';
 
 import { collectPhysicalAttackCandidates } from './decisionCandidates';
+import { frontLegsFired } from './kickLeg';
 
 export function chooseBestPhysicalAttack(
   attackerTonnage: number,
@@ -32,6 +33,10 @@ export function chooseBestPhysicalAttack(
     attackerIsQuad: options.attackerIsQuad,
     attackerCriticalSlots: options.attackerCriticalSlots,
     targetArcFromTorso: options.targetArcFromTorso,
+    targetArcFromFeet: options.targetArcFromFeet,
+    muleKick: options.muleKick,
+    attackerIsTripod: options.attackerIsTripod,
+    ...frontLegsFired(options),
     leftLegHasTalons: options.leftLegHasTalons,
     rightLegHasTalons: options.rightLegHasTalons,
     leftArmHasTalons: options.leftArmHasTalons,
@@ -94,6 +99,7 @@ export function chooseBestPhysicalAttack(
     targetDirectlyBehindFeet: options.targetDirectlyBehindFeet,
     thrashBlockingTerrains: options.thrashBlockingTerrains,
     hasWorkingThrashArmOrLeg: options.hasWorkingThrashArmOrLeg,
+    ...options.flightFacts,
   };
 
   const candidates = collectPhysicalAttackCandidates(baseInput, options);

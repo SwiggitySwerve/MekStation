@@ -46,6 +46,7 @@ import {
   reviewHouseRules,
   type IHouseRuleReview,
 } from '@/utils/gameplay/houseRules';
+import { layMinefields } from '@/utils/gameplay/minefields/minefieldSetting';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 import { entryAt } from '@/utils/indexed';
 
@@ -210,6 +211,11 @@ async function launch(
         config,
         encounterMeta: buildEncounterMeta(encounter),
         hexTerrain: seedHexTerrainFromGrid(grid),
+        minefields: layMinefields(
+          grid,
+          final.config.seed,
+          encounter.mapConfig.minefields,
+        ),
       });
       const { session } = battle;
       const save = saveCampaignBattle(battle);

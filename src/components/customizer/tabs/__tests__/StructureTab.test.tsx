@@ -237,7 +237,7 @@ describe('StructureTab', () => {
     expect(run.parentElement).toHaveClass('w-full', 'max-w-[22.5rem]');
     for (const spacer of [run.previousElementSibling, run.nextElementSibling]) {
       expect(spacer).toHaveAttribute('aria-hidden', 'true');
-      expect(spacer).toHaveClass('w-[50px]');
+      expect(spacer).toHaveClass('w-11');
     }
     expect(run).not.toHaveAttribute('tabindex');
     expect(run.querySelector('svg')).not.toBeNull();

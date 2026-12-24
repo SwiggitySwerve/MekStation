@@ -27,11 +27,13 @@ import type {
 
 import { getAmmoExplosionTN, getShutdownTN } from '@/constants/heat';
 import {
+  composedWeaponIds,
   projectComposerAssignments,
   projectFocusedTargetPreview,
 } from '@/lib/battle-session/planning/attackForecast';
 import {
   selectPrimaryTargetId,
+  assignmentAim,
   selectVolleyGroups,
 } from '@/lib/battle-session/planning/attackIntent';
 import {
@@ -49,6 +51,8 @@ import {
 import { aimableLocations, aimedLocationOf } from '@/utils/gameplay/aimedShots';
 import { isAMSMount } from '@/utils/gameplay/amsEligibility';
 import { fireModeHeat, shotsOfMode } from '@/utils/gameplay/autocannonModes';
+import { callableShots, calledShotCover } from '@/utils/gameplay/calledShots';
+import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
 import { getTwistedFacing } from '@/utils/gameplay/firingArc';
 import { standingHeat } from '@/utils/gameplay/heat';
 import {
@@ -56,6 +60,7 @@ import {
   loadedStatus,
   mmlOutOfIndirectRounds,
 } from '@/utils/gameplay/mmlRounds';
+import { proneFireBlockedReason } from '@/utils/gameplay/proneFire';
 import { combatComputerCooling } from '@/utils/gameplay/quirkModifiers';
 import { hasTwoTurrets } from '@/utils/gameplay/vehicleFiringArc';
 import {
@@ -229,7 +234,7 @@ function buildWeaponPaletteRow(
     context.unit!,
     target,
     { ...weapon, mode },
-    assignment && intent.aimedLocations?.[assignment.targetId],
+    assignment && assignmentAim(intent, assignment),
   );
   const { ammoState } = context.unit!;
   return {
@@ -278,6 +283,18 @@ function buildWeaponPaletteRow(
     aimedAt: aimedLocation
       ? recordSheetWeaponLocationLabels(aimedLocation, target?.isQuad).full
       : null,
+    aimOptions: aimOptions(
+      aimableLocations(context.unit!, target, { ...weapon, mode }),
+      target,
+    ),
+    callOptions:
+      target && context.session
+        ? callableShots(
+            context.session.config?.optionalRules,
+            target,
+            calledShotCover(context.grid, context.unit!, target),
+          )
+        : [],
     // The figures of this shot: the heat of its mode, an MML's loaded missiles.
     listedStats: listedWeaponStats(
       loadedStatus(
@@ -334,11 +351,30 @@ export function buildWeaponPaletteRows(
         !mmlOutOfIndirectRounds(weapon.id, weapon.name, unit.ammoState),
     )
     .map((weapon) => ({ ...weapon, mode: 'Indirect' as const }));
+  const proneFire = {
+    optionalRules: session.config?.optionalRules,
+    declaredWeaponIds: composedWeaponIds(
+      intent,
+      session,
+      context.attackerId ?? unit.id,
+    ),
+    roster: context.weapons,
+  };
   const legalityByWeaponId = new Map(
     [
       ...inReach(context.weapons),
       ...inReach(lobbed).filter((option) => option.available),
-    ].map((option) => [option.weaponId, option]),
+    ].map((option) => {
+      const prone = proneFireBlockedReason(
+        unit,
+        context.weapons.find(({ id }) => id === option.weaponId) ?? {},
+        proneFire,
+      );
+      return [
+        option.weaponId,
+        prone ? { ...option, available: false, blockedReason: prone } : option,
+      ];
+    }),
   );
   const primaryTargetId = selectPrimaryTargetId(intent);
   const turrets = buildTurretControls(unit, session, intent);
@@ -362,9 +398,20 @@ export function buildWeaponPaletteRows(
   );
 }
 
+/** Each location with the name a player reads. */
+function aimOptions(
+  locations: readonly AimedLocation[],
+  target: IUnitGameState | undefined,
+): IAimControl['options'] {
+  return locations.map((location) => ({
+    location,
+    label: recordSheetWeaponLocationLabels(location, target?.isQuad).full,
+  }));
+}
+
 /**
  * What the weapons assigned to the focused target may aim at; null when none
- * of them may aim. One aim serves them all, and the others fire as usual.
+ * of them may aim. It aims them all at once; the others fire as usual.
  */
 export function buildAimControl(
   intent: IAttackIntentState,
@@ -395,11 +442,9 @@ export function buildAimControl(
   return {
     targetId,
     chosen: aim && offered.has(aim) ? aim : null,
-    options: AIMED_LOCATIONS.filter((location) => offered.has(location)).map(
-      (location) => ({
-        location,
-        label: recordSheetWeaponLocationLabels(location, target?.isQuad).full,
-      }),
+    options: aimOptions(
+      AIMED_LOCATIONS.filter((location) => offered.has(location)),
+      target,
     ),
   };
 }
@@ -407,16 +452,20 @@ export function buildAimControl(
 /** Ledger view-model: totals + projected heat + always-visible chips. */
 export interface ILedgerModel {
   readonly totals: IVolleyLedgerTotals;
-  /** Projected end-of-turn heat after dissipation (never below 0). */
-  readonly projectedHeat: number;
-  /** Always-visible threshold chips (D10) — state changes, never absence. */
+  /**
+   * Projected end-of-turn heat after dissipation (never below 0). Undefined
+   * for a unit without a heat scale, such as a vehicle.
+   */
+  readonly projectedHeat: number | undefined;
+  /** Threshold chips of a unit with a heat scale — state changes, never absence. */
   readonly chips: readonly IThresholdChip[];
 }
 
 /**
  * Total the composed volley and derive the D10 threshold chips from the
- * heat SSOT. Chips are ALWAYS present — a safe chip renders as safe, not
- * hidden — so threshold visibility never depends on crossing state.
+ * heat SSOT. A unit with a heat scale always has its chips — a safe chip
+ * renders as safe, not hidden — so threshold visibility never depends on
+ * crossing state. A unit without one has neither chips nor projected heat.
  */
 export function buildLedgerModel(
   intent: IAttackIntentState,
@@ -442,6 +491,9 @@ export function buildLedgerModel(
     movementHeat: context.movementHeat + standing,
     heatDissipation: context.heatDissipation,
   });
+  if (context.unit && !tracksHeat(context.unit)) {
+    return { totals, projectedHeat: undefined, chips: [] };
+  }
   const projectedHeat = Math.max(
     0,
     // Movement heat is already included in the runtime unit heat.

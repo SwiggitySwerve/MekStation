@@ -426,6 +426,20 @@ describe('BattleMech component introduction years', () => {
       }).isValid,
     ).toBe(true);
   });
+  it('leaves the years to the campaign in a campaign refit', () => {
+    const small = unit({
+      cockpitType: CockpitType.SMALL,
+      introductionYear: 3025,
+    });
+    const errors = (campaignPartLimits?: readonly string[]) =>
+      validateUnit(small, { campaignPartLimits })
+        .results.find(({ ruleId }) => ruleId === 'VAL-BM-011')
+        ?.errors.map(({ message }) => message);
+    initializeUnitValidationRules();
+    expect(errors()).toHaveLength(1);
+    expect(errors([])).toEqual([]);
+    expect(errors(['No small cockpit.'])).toEqual(['No small cockpit.']);
+  });
   it('does not apply the mech rule to vehicles', () => {
     expect(
       check({

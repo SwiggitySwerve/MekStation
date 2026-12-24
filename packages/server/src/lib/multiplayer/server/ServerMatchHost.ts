@@ -63,6 +63,7 @@ import {
   hasPublicationOutbox,
   hasViewerDeliveryAcknowledgementStore,
   hasViewerDeliveryStore,
+  type IMatchMeta,
   type IMatchStore,
 } from '@/lib/multiplayer/server/IMatchStore';
 import { getDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerStore';
@@ -163,7 +164,9 @@ import {
 import { getCampaignHostRegistry } from './CampaignHostRegistry';
 import { driveCoopOpponent } from './CoopOpponentDriver';
 import { bindViewerDeliveryPersist } from './DurableMatchStore.viewerDelivery';
+import { holdsLobbySeat } from './lobby/lobbyPresence';
 import { updateMatchSeats } from './lobby/seatUpdate';
+import { lobbyUpdate } from './lobbyUpdate';
 import {
   deriveMatchJournalAuthorityStartedHead,
   type IMatchJournalAuthorityStartedHead,
@@ -348,6 +351,8 @@ export class ServerMatchHost {
    */
   private pendingRewindRebuild: IRewindRebuildRequest | null = null;
   private readonly openingSaved: Promise<void>;
+  /** True for a host rebuilt from the store after a server restart. */
+  private readonly restarted: boolean;
 
   /**
    * Construct directly from an existing `InteractiveSession`. Used by
@@ -378,6 +383,7 @@ export class ServerMatchHost {
     } = {},
   ) {
     this.session = session;
+    this.restarted = options.recovered === true;
     this.campaignGmHost = bindCampaignGmHostProbe(store);
     this.deliveryCursors = new ViewerDeliveryCursors(
       bindViewerDeliveryPersist(matchId, store),
@@ -1068,12 +1074,14 @@ export class ServerMatchHost {
   }
 
   /**
-   * After a restart nobody's reconnect time is running. Start it for each
-   * commander who had been in this battle and is not back yet. A player who
-   * never opened the battle is waited for, as before.
+   * Start the reconnect time of each absent commander who had been in this
+   * battle and has none running (see `unannouncedAbsentees`). A player who
+   * never opened the battle is waited for without one.
    */
   private async startMissingReconnectTimes(): Promise<void> {
-    for (const playerId of this.unitControl.unannouncedAbsentees())
+    for (const playerId of this.unitControl.unannouncedAbsentees(
+      this.restarted,
+    ))
       if (
         !this.pendingPeers.isPending(playerId) &&
         (this.rewindReplayCeiling !== null ||
@@ -1138,17 +1146,11 @@ export class ServerMatchHost {
       if (removal.kind === 'applied') {
         // Keep delivery cursors/acks by viewer identity: a later authenticated
         // re-registration resumes the same stream (including after restart).
-        this.broadcast({
-          kind: 'LobbyUpdated',
-          matchId: this.matchId,
-          ts: nowIso(),
-          seats: [...(removal.meta.seats ?? [])],
-          status: removal.meta.status,
-          hostPlayerId: removal.meta.hostPlayerId,
-        });
+        this.broadcast(this.lobbyNow(removal.meta));
       }
       return;
     }
+    this.announceLobbyPresence(meta, playerId);
     await this.migrateHostIfNeeded(playerId);
     // A stand-in who leaves hands units back to an owner who is here now.
     await this.settleUnitControl();
@@ -1158,6 +1160,23 @@ export class ServerMatchHost {
       return;
     }
     await this.maybeMarkPlayerPending(playerId);
+  }
+
+  /** The lobby as every member sees it now. */
+  private lobbyNow(meta: IMatchMeta) {
+    return lobbyUpdate(
+      meta,
+      this.session.getSession(),
+      this.lifecycle.hasPlayer,
+    );
+  }
+
+  /**
+   * Sends the lobby again when a seated player's connection is lost or back.
+   * A match that has started pauses instead.
+   */
+  private announceLobbyPresence(meta: IMatchMeta, playerId: string): void {
+    if (holdsLobbySeat(meta, playerId)) this.broadcast(this.lobbyNow(meta));
   }
 
   /**
@@ -1457,6 +1476,16 @@ export class ServerMatchHost {
       if (joined) {
         this.rewindResyncViewers.delete(playerId);
         if (socket.readyState !== 1) return;
+        // A player's first socket ends their absence; a second one changes
+        // nothing for the others.
+        const own = this.lifecycle
+          .attachedSockets()
+          .filter((entry) => entry.playerId === playerId);
+        if (own.length === 1)
+          this.announceLobbyPresence(
+            await this.store.getMatchMeta(this.matchId),
+            playerId,
+          );
         // M-H3 fault exit: a seated participant's join retries a faulted
         // opponent once. A spectator's join leaves the fault latched.
         const retry =
@@ -1850,6 +1879,7 @@ export class ServerMatchHost {
         await this.unitControl.load();
       },
       unattendedSlots: this.unitControl.unattendedSlots(),
+      isConnected: this.lifecycle.hasPlayer,
       installFreshCapture: () => this.installFreshCapture(),
       peekNewEvents: () =>
         drainNewEvents(this.session.getSession().events, this.lastBroadcastSeq)

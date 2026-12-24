@@ -42,19 +42,31 @@
 }
 /* The target list and the map key start above the unit's own system orders. */
 .battle:has(.systems:not([hidden]) button) {
-  --systems-space: 48px;
+  --systems-space: calc(48px + var(--refusal-space, 0px));
 }
 .battle:has(.systems:not([hidden]) > :nth-child(2)) {
-  --systems-space: 96px;
+  --systems-space: calc(
+    96px + var(--refusal-space, 0px) - var(--beside-space, 0px)
+  );
 }
 .battle:has(.systems:not([hidden]) > :nth-child(3)) {
-  --systems-space: 144px;
+  --systems-space: calc(
+    144px + var(--refusal-space, 0px) - var(--beside-space, 0px)
+  );
 }
 .battle:has(.systems:not([hidden]) > :nth-child(4)) {
-  --systems-space: 192px;
+  --systems-space: calc(
+    192px + var(--refusal-space, 0px) - var(--beside-space, 0px)
+  );
 }
 .battle:has(.systems:not([hidden]) > :nth-child(5)) {
-  --systems-space: 240px;
+  --systems-space: calc(
+    240px + var(--refusal-space, 0px) - var(--beside-space, 0px)
+  );
+}
+/* An order that is refused has its reason on a line of its own. */
+.battle:has(.systems:not([hidden]) [data-refusal]) {
+  --refusal-space: 24px;
 }
 /* So does the key above the chips of what the unit's movement did. */
 @container battle (orientation: landscape) {
@@ -150,16 +162,32 @@
       var(--effects-space, 0px)
   );
   left: calc(
-    max(var(--edge), env(safe-area-inset-left)) + var(--targets-space, 0px)
+    max(var(--edge), env(safe-area-inset-left)) + var(--targets-space, 0px) +
+      max(var(--chips-space, 0px), var(--forces-space, 0px))
   );
 }
 .battle:has([data-testid='compact-targets']) {
   --targets-space: 6.25rem;
 }
+/* The open forces list unfolds over that corner: the key stands beside it. */
+.battle[data-panel='team'] .field [data-testid='map-paint-key'] {
+  --forces-space: calc(var(--unit-name-width) + 4px);
+}
+@container battle (orientation: landscape) {
+  .battle[data-panel='team'] .field [data-testid='map-paint-key'] {
+    --forces-space: calc(var(--unit-name-width) + 50px);
+  }
+}
 @container battle (orientation: portrait) {
   .field [data-testid='map-paint-key'] {
     --key-rows: 2;
     max-width: 7.25rem;
+  }
+  /* The chips of the unit's movement are a column up the left edge. */
+  .battle:has(.effectsRow:not([hidden]) [data-effect])
+    .field
+    [data-testid='map-paint-key'] {
+    --chips-space: 48px;
   }
   /* A column of orders would lift the key onto the units: it goes on top. */
   .battle:has(.systems:not([hidden]) button)
@@ -305,7 +333,13 @@
   gap: 6px;
   min-width: 0;
 }
-.row > [data-map-fit-inset] {
+.heading {
+  display: flex;
+  min-width: 0;
+  max-width: calc(100% - 100px);
+}
+.row > [data-map-fit-inset],
+.heading > [data-map-fit-inset] {
   pointer-events: auto;
   display: flex;
   align-items: center;
@@ -425,6 +459,17 @@
   justify-content: center;
   font-weight: 720;
   flex: none;
+}
+.row .watching {
+  flex: none;
+  min-height: 44px;
+  border: 1px solid var(--hud-edge);
+  border-radius: 22px;
+  background: var(--tactical-surface);
+}
+.row .watching > * {
+  border: 0;
+  background: none;
 }
 .row .orders[aria-expanded='true'] {
   color: var(--tactical-text-strong);
@@ -601,6 +646,22 @@ section.panel[data-battle-panel='orders'] {
   flex-direction: column;
   align-items: stretch;
 }
+/* The melee rows scroll with the sheet, not in a box of their own, and sit in
+   one frame. */
+.orderBody [data-testid='combat-planning-panel-physical'] {
+  max-height: none;
+  overflow: visible;
+}
+.orderBody
+  [data-testid='combat-planning-panel-physical']
+  [data-testid='physical-attack-panel'] {
+  border: 0;
+  padding: 0;
+}
+/* In a column the hint's preferred width would become its height. */
+.orderBody [data-testid='tactical-action-dock-instruction'] {
+  flex: none;
+}
 .orderBody [data-testid='attack-intent-composer'] {
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
@@ -636,7 +697,7 @@ section.panel[data-battle-panel='orders'] {
   justify-content: center;
 }
 .controls .row .status {
-  max-width: min(144px, 100% - 100px);
+  max-width: 176px;
   min-height: 44px;
   border: 0;
   border-radius: 22px;
@@ -648,9 +709,16 @@ section.panel[data-battle-panel='orders'] {
 }
 .controls .status small {
   color: var(--tactical-text);
+  font-size: 12px;
+  letter-spacing: 0;
+  line-height: 1.2;
 }
 .controls .status strong {
   font-size: 12px;
+}
+/* Round and phase share the first line; the goal has the second. */
+.controls .status :is([data-testid='turn-number'], strong) {
+  display: inline;
 }
 /* The amber count says units still owe an action. It takes no width, so the
    phase pill and the panel under it stay centered. */
@@ -683,8 +751,26 @@ section.panel[data-battle-panel='orders'] {
   color: var(--tactical-warning);
   font-size: 14px;
 }
-@media (max-width: 339px) {
+/* The pill stays centred, so on a narrow phone it leaves room for the count
+   between itself and the menu button. */
+@media (max-width: 379px) {
+  .controls .row .status {
+    max-width: calc(100cqw - 204px);
+    padding-inline: 10px;
+  }
   .pending span {
+    display: none;
+  }
+}
+@media (max-width: 339px) {
+  .controls .row .status {
+    max-width: calc(100cqw - 196px);
+    padding-inline: 8px;
+  }
+  .controls .status :is(small, strong) {
+    font-size: 11px;
+  }
+  .controls .status svg {
     display: none;
   }
 }
@@ -723,6 +809,58 @@ section.panel[data-battle-panel='orders'] {
 }
 .systems:empty {
   display: none;
+}
+.controls .systems [data-command-id]:has([data-order-words]) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+/* A small screen has no height for one more row: Request Spot stands as its
+   icon beside the first order, unless its refusal has to be read. */
+@media (max-width: 479px), (max-height: 539px) {
+  .battle:has(
+    .systems
+      > :nth-child(n + 2)
+      [data-command-id='utility.request-spot']:enabled
+  ) {
+    --beside-space: 48px;
+  }
+  .systems:has(
+    > :nth-child(n + 2) [data-command-id='utility.request-spot']:enabled
+  ) {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: start;
+    justify-items: start;
+  }
+  .systems
+    > :nth-child(n + 2):has([data-command-id='utility.request-spot']:enabled) {
+    grid-area: 1 / 2;
+  }
+  .controls
+    .systems
+    > :nth-child(n + 2)
+    [data-command-id='utility.request-spot']:enabled {
+    width: 44px;
+    padding: 0;
+  }
+  .systems
+    > :nth-child(n + 2)
+    [data-command-id='utility.request-spot']:enabled
+    [data-order-words] {
+    display: none;
+  }
+}
+/* The volley's chips stand to the right: a mount order gives up its words too.
+   The question it asks before it turns names the mount. */
+@media (max-width: 479px) {
+  .systems:has(
+      > :nth-child(n + 2) [data-command-id='utility.request-spot']:enabled
+    )
+    [data-order-words] {
+    display: none;
+  }
 }
 .systems [data-order-confirmation] {
   width: min(248px, 50cqw - 10px);
@@ -796,7 +934,7 @@ section.panel[data-battle-panel='orders'] {
   transform: translateY(-1px) rotate(135deg);
 }
 .controls .unitFocus strong {
-  color: var(--tactical-primary);
+  color: var(--tactical-text-strong);
 }
 .controls .unitFocus svg {
   color: var(--tactical-allied);
@@ -1202,6 +1340,10 @@ section.panel .teamList svg {
 .teamList button[aria-current='true'] {
   color: var(--tactical-allied);
 }
+/* The colour of its label on the map. */
+.teamList button[data-side='opponent'] > svg:first-child {
+  color: var(--tactical-opposing);
+}
 .teamList button[aria-pressed='true'] {
   background: color-mix(in srgb, var(--tactical-primary) 10%, transparent);
   border-color: var(--tactical-primary);
@@ -1402,7 +1544,7 @@ section.panel .teamList svg {
   --unit-name-width: clamp(148px, 18cqw, 14rem);
 }
 .battle[data-testid='desktop-battle'] .controls .row .status {
-  max-width: min(15rem, 100% - 120px);
+  max-width: 15rem;
 }
 .battle[data-testid='desktop-battle'] .controls .row .unit {
   max-width: min(24rem, 50cqw - 10px);

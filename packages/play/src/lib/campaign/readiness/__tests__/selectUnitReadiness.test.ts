@@ -36,12 +36,12 @@ describe('selectUnitReadiness consolidation', () => {
       baseCampaignHref: '/campaign/1',
     });
     expect(result.status).toBe('blocked');
+    // Damage is not "allowed but risky" while something blocks the unit.
     expect(result.reasons.map((reason) => reason.code)).toEqual([
-      'unit_damaged',
       'pilot_unassigned',
       'repair_queued',
     ]);
-    expect(result.reasons[0].actionHref).toBe(
+    expect(result.reasons[1].actionHref).toBe(
       '/campaign/1/repair-bay?unit=unit-1',
     );
     expect(result.repairTicketCount).toBe(1);
@@ -57,6 +57,7 @@ describe('selectUnitReadiness consolidation', () => {
     expect(result.reasons.map((reason) => reason.code)).toEqual([
       'pilot_unavailable',
     ]);
+    expect(result.reasons[0].message).toContain('has retired and cannot');
     expect(result.repairTicketCount).toBe(0);
   });
 });

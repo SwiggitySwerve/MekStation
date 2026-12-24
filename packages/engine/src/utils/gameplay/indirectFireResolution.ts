@@ -261,6 +261,7 @@ export function resolveRepresentedIndirectFire(
         targetEntityId,
         gameState.units,
       ),
+      targetTagDesignated: beaconStatus.tagDesignated,
       targetNarcMarkedByTeam:
         beaconStatus.narcMarkedByTeams.includes(attackerTeamId),
       targetINarcMarkedByTeam:

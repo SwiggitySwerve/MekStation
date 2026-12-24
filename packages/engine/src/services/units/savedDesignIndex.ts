@@ -4,37 +4,28 @@ import { isSavedDesignVersion } from '@/types/unit/UnitDefinition';
 export interface SavedDesignOption {
   readonly id: string;
   readonly name: string;
+  /** 0 for infantry, which has none. */
   readonly tonnage: number;
   /** Absent when the row cannot prove which saved revision it lists. */
   readonly currentVersion?: number;
 }
 export type SavedDesignRejection = {
-  readonly reason:
-    | 'empty-id'
-    | 'non-battlemech'
-    | 'empty-name'
-    | 'invalid-tonnage';
+  readonly reason: 'empty-id' | 'empty-name' | 'invalid-tonnage';
 };
 function nonEmpty(value: unknown): value is string {
   return typeof value === 'string' && value.trim().length > 0;
 }
 function mapRow(
   row: Record<string, unknown>,
-  battleMechsOnly: boolean,
 ): SavedDesignOption | SavedDesignRejection {
   if (!nonEmpty(row.id)) return { reason: 'empty-id' };
-  if (
-    battleMechsOnly &&
-    (row.unitType ?? row.entityType) !== UnitType.BATTLEMECH
-  ) {
-    return { reason: 'non-battlemech' };
-  }
   if (!nonEmpty(row.name)) return { reason: 'empty-name' };
-  const tonnage = row.tonnage;
+  const { tonnage } = row;
+  const weightless = (row.unitType ?? row.entityType) === UnitType.INFANTRY;
   if (
     typeof tonnage !== 'number' ||
     !Number.isFinite(tonnage) ||
-    tonnage <= 0
+    (weightless ? tonnage < 0 : tonnage <= 0)
   ) {
     return { reason: 'invalid-tonnage' };
   }
@@ -47,14 +38,8 @@ function mapRow(
       : {}),
   };
 }
-/**
- * Rows a player may pick from. `battleMechsOnly` is for a caller that can use
- * no other family; without it the caller has already chosen the families.
- */
-export function validateSavedDesignIndex(
-  rows: unknown,
-  battleMechsOnly: boolean,
-): {
+/** Rows a player may pick from. The caller has already chosen the families. */
+export function validateSavedDesignIndex(rows: unknown): {
   readonly options: readonly SavedDesignOption[];
   readonly rejected: readonly SavedDesignRejection[];
 } {
@@ -67,7 +52,7 @@ export function validateSavedDesignIndex(
       rejected.push({ reason: 'empty-id' });
       continue;
     }
-    const mapped = mapRow(entry as Record<string, unknown>, battleMechsOnly);
+    const mapped = mapRow(entry as Record<string, unknown>);
     if ('reason' in mapped) rejected.push(mapped);
     else options.push(mapped);
   }

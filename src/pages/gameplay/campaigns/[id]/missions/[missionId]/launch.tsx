@@ -25,7 +25,9 @@ import {
 } from '@/components/campaign/coop/useCoopParticipants';
 import { selectRepairBay } from '@/lib/campaign/bays/campaignBaySelectors';
 import { battleToFight } from '@/lib/campaign/contracts/contractBattles';
+import { whyCampaignUnitStaysHome } from '@/lib/campaign/coop/missionForces';
 import { useDayAdvanceInFlight } from '@/lib/campaign/hooks/useDayAdvanceInFlight';
+import { useHostsCoopSession } from '@/lib/campaign/hooks/useHostsCoopSession';
 import { buildMissionReadinessProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
 import { useAssignedDesignAdmissions } from '@/lib/campaign/readiness/useAssignedDesignAdmissions';
 import { useCombatCatalog } from '@/lib/campaign/readiness/useCombatCatalog';
@@ -58,6 +60,7 @@ import {
 import { useGuestForces } from '@/pages-modules/gameplay/campaigns/useGuestForces';
 import { useMissionForces } from '@/pages-modules/gameplay/campaigns/useMissionForces';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+import { ForceRole } from '@/types/campaign/enums';
 
 export default function CoopMissionLaunchPage(): React.ReactElement {
   const router = useRouter();
@@ -83,7 +86,7 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
     choose,
   } = useMissionForces(campaign, missionKey);
   useGuestForces(campaign);
-  const isGameMaster = campaign?.coopSession?.mode === 'host';
+  const isGameMaster = useHostsCoopSession(campaign?.coopSession);
   const { list: members } = useCoopParticipants(
     isGameMaster && matchId ? matchId : undefined,
   );
@@ -264,12 +267,19 @@ export default function CoopMissionLaunchPage(): React.ReactElement {
       <MissionForcesPanel
         campaignId={loadedCampaign.id}
         forces={Array.from(loadedCampaign.forces.values()).filter(
-          (force) => force.unitIds.length > 0,
+          (force) =>
+            force.unitIds.length > 0 && force.forceType !== ForceRole.SECURITY,
         )}
         localPlayerId={localPlayerId}
         localPick={localPick}
         others={others}
         isGameMaster={isGameMaster}
+        whyStaysHome={(unitId) => {
+          const why = whyCampaignUnitStaysHome(loadedCampaign, unitId);
+          if (!why) return undefined;
+          const unit = rosterUnits.find((entry) => entry.unitId === unitId);
+          return `${unit?.unitName ?? unitId}: ${why}`;
+        }}
         onChoose={(playerId, pick) => {
           setLaunchError(null);
           choose(playerId, pick);

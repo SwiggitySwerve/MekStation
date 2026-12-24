@@ -263,8 +263,12 @@ export interface IInfantry extends ISquadUnit {
 
   /** Effective incoming-damage divisor, including armor, implants and mount. */
   readonly damageDivisor?: number;
+  /** Space suits, which keep gas out. */
+  readonly sealedSuits?: boolean;
   /** Adds 0.05 defensive structure BV per trooper. */
   readonly hasPheromoneEffuser?: boolean;
+  /** A mountain platoon, which climbs a 'Mech more easily. */
+  readonly isMountainTroops?: boolean;
   readonly isArmorEncumbering?: boolean;
   readonly hasArmorKit?: boolean;
   readonly bvArmorFlags?: readonly string[];
@@ -339,6 +343,8 @@ export interface IInfantry extends ISquadUnit {
 
   /** Can make leg attacks */
   readonly canLegAttack: boolean;
+  /** Damage each trooper adds to the platoon's fire, for its swarm attack. */
+  readonly damagePerTrooper?: number;
 
   /**
    * Computed Battle Value breakdown populated by the infantry BV calculator.

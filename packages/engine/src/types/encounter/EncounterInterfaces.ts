@@ -3,6 +3,7 @@
  * Type definitions for encounter configuration and game setup.
  */
 import type { IEnvironmentalConditions } from '@/types/gameplay/EnvironmentalConditions';
+import type { IMinefieldSetting } from '@/utils/gameplay/minefields/minefieldSetting';
 
 // =============================================================================
 // Enums
@@ -102,6 +103,11 @@ export interface IVictoryCondition {
   readonly threshold?: number;
 }
 
+/** What decides a battle when nothing else was chosen. */
+export const DEFAULT_VICTORY_CONDITIONS: readonly IVictoryCondition[] = [
+  { type: VictoryConditionType.DestroyAll },
+];
+
 /**
  * No battle can judge a custom objective, so new encounters do not offer it.
  * An encounter saved with one still opens and shows this.
@@ -126,6 +132,11 @@ export interface IMapConfiguration {
   readonly opponentDeploymentZone: 'north' | 'south' | 'east' | 'west';
   /** Light, weather, wind and gravity. Absent: a clear day at 1 G. */
   readonly conditions?: IEnvironmentalConditions;
+  /**
+   * Hidden minefields laid at the start. Absent: none. `null` only appears in
+   * an update, to take a stored setting away.
+   */
+  readonly minefields?: IMinefieldSetting | null;
 }
 
 /**

@@ -1082,7 +1082,7 @@ test.describe('encounter-combat campaign continuity', () => {
         'Custom',
       );
       await expect(page.getByTestId('map-size')).toContainText('13x13');
-      await expect(page.getByTestId('map-terrain')).toContainText('clear');
+      await expect(page.getByTestId('map-terrain')).toContainText('Clear');
       await expect(page.getByTestId('victory-condition-0')).toContainText(
         'Destroy All Enemies',
       );

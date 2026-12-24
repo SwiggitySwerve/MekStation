@@ -21,14 +21,16 @@ import type { ICampaignLoan } from '@/types/campaign/CampaignLoan';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { Transaction } from '@/types/campaign/Transaction';
 
-import { isRosterPilotSalaryEligible } from '@/lib/campaign/personnel/statusRules';
+import { isRosterPilotPaid } from '@/lib/campaign/personnel/statusRules';
+import { maintenanceToday } from '@/lib/finances/FinanceService';
+import { isSelfMaintained } from '@/lib/finances/maintenanceCost';
+import { peacetimeCharges } from '@/lib/finances/peacetimeCost';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { getAllUnits } from '@/types/campaign/Force';
 import { Money } from '@/types/campaign/Money';
 
 import {
   type DailyCostBreakdown,
-  DEFAULT_DAILY_MAINTENANCE,
   DEFAULT_DAILY_SALARY,
 } from './dayReportTypes';
 
@@ -86,7 +88,7 @@ function applyLoanRepayments(loans: readonly ICampaignLoan[] | undefined): {
  * Process daily costs for the campaign.
  *
  * Calculates:
- * - Flat salary and maintenance when role-based salaries are disabled
+ * - Flat salary, and maintenance, when role-based salaries are disabled
  * - Loan repayment: sum of every active loan's `dailyRepayment` (design D4)
  *
  * Role-based salaries and their maintenance are charged by financialProcessor;
@@ -105,6 +107,8 @@ export function processDailyCosts(
   finances: ICampaign['finances'];
   loans: readonly ICampaignLoan[];
   costs: DailyCostBreakdown;
+  /** Today's peacetime cost entries; they are not part of `costs`. */
+  peacetime: readonly Transaction[];
 } {
   const { options } = campaign;
   const newTransactions: Transaction[] = [...campaign.finances.transactions];
@@ -112,10 +116,9 @@ export function processDailyCosts(
 
   // Count billable personnel for salary — from the roster
   // (canonical source per PR4 of `wire-iperson-hard-cutover`).
-  // Injury and MIA statuses still draw salary; deaths and departures do not.
-  const personnelCount = rosterEntries.filter(
-    isRosterPilotSalaryEligible,
-  ).length;
+  // Injury and MIA statuses still draw salary; deaths, departures
+  // and bondsmen do not.
+  const personnelCount = rosterEntries.filter(isRosterPilotPaid).length;
 
   // Calculate salary costs
   let salaries = Money.ZERO;
@@ -141,24 +144,17 @@ export function processDailyCosts(
   }
 
   // Count units for maintenance
-  let unitCount = 0;
   const rootForce = campaign.forces.get(campaign.rootForceId);
-  if (rootForce) {
-    const allUnitIds = getAllUnits(rootForce, campaign.forces);
-    unitCount = allUnitIds.length;
-  }
+  const unitIds = (
+    rootForce ? getAllUnits(rootForce, campaign.forces) : []
+  ).filter((id) => !isSelfMaintained(campaign, id));
+  const unitCount = unitIds.length;
 
   // Calculate maintenance costs
   let maintenance = Money.ZERO;
-  if (
-    !options.useRoleBasedSalaries &&
-    options.payForMaintenance &&
-    unitCount > 0
-  ) {
-    const dailyMaintenancePerUnit = new Money(
-      DEFAULT_DAILY_MAINTENANCE * options.maintenanceCostMultiplier,
-    );
-    maintenance = dailyMaintenancePerUnit.multiply(unitCount);
+  const today = maintenanceToday(campaign);
+  if (!options.useRoleBasedSalaries && today.charged && unitCount > 0) {
+    maintenance = new Money(today.costOf(unitIds));
 
     newTransactions.push({
       id: `tx-maintenance-${campaign.currentDate.toISOString()}`,
@@ -192,6 +188,13 @@ export function processDailyCosts(
     currentBalance = currentBalance.subtract(loanRepayment);
   }
 
+  // Peacetime running costs fall due on the first, in either salary mode.
+  const peacetime = peacetimeCharges(campaign, campaign.currentDate);
+  for (const tx of peacetime) {
+    newTransactions.push(tx);
+    currentBalance = currentBalance.subtract(tx.amount);
+  }
+
   const total = salaries.add(maintenance).add(loanRepayment);
 
   return {
@@ -201,6 +204,7 @@ export function processDailyCosts(
       balance: currentBalance,
     },
     loans: nextLoans,
+    peacetime,
     costs: {
       salaries,
       maintenance,

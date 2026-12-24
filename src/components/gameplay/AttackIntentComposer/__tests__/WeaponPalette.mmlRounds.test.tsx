@@ -57,6 +57,13 @@ describe('the palette row of a multi-missile launcher', () => {
     });
   });
 
+  it('lists long-range missiles for the LRM direct shot', () => {
+    expect(launcherRow(albatross, 'LRM').listedStats).toMatchObject({
+      damage: '9',
+      ranges: { short: 7, medium: 14, long: 21 },
+    });
+  });
+
   it('offers no indirect fire without long-range missiles', () => {
     const shortRangeOnly: CatalogUnitFile = {
       ...albatross,
@@ -68,7 +75,11 @@ describe('the palette row of a multi-missile launcher', () => {
       ),
     };
 
-    expect(launcherRow(albatross).fireModes).toEqual(['Direct', 'Indirect']);
+    expect(launcherRow(albatross).fireModes).toEqual([
+      'Direct',
+      'LRM',
+      'Indirect',
+    ]);
     expect(launcherRow(shortRangeOnly).fireModes).toEqual([]);
   });
 });

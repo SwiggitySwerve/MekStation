@@ -128,7 +128,9 @@ function readText(blob: Blob): Promise<string> {
 
 it('keeps a selection across pages and filters and exports one file the import reads back', async () => {
   const user = await openLibrary();
-  expect(press('Export Selected')).toBeDisabled();
+  const action = (name: string) => screen.queryByRole('button', { name });
+  expect(action('Export Selected')).toBeNull();
+  expect(action('Clear Selection')).toBeNull();
   await user.click(box('Atlas V1'));
   await user.type(screen.getByLabelText('Search units'), 'Locust');
   await user.click(press('Select All'));
@@ -139,8 +141,10 @@ it('keeps a selection across pages and filters and exports one file the import r
 
   await user.click(press('Select All'));
   expect(screen.getByText('42 Selected')).toBeInTheDocument();
+  expect(action('Select All')).toBeNull();
   await user.click(press('Clear Selection'));
-  expect(screen.getByText('0 Selected')).toBeInTheDocument();
+  expect(screen.queryByText(/\d+ Selected/)).toBeNull();
+  expect(action('Export Selected')).toBeNull();
 
   await user.click(press('Select All'));
   await user.click(box('Atlas V0'));
@@ -156,7 +160,7 @@ it('keeps a selection across pages and filters and exports one file the import r
 
   await user.click(press('Import Unit'));
   await user.upload(
-    screen.getByLabelText('Unit file'),
+    screen.getByLabelText('Unit File'),
     new File([downloads[0]], 'units-export.json'),
   );
   await user.click(
@@ -225,6 +229,8 @@ it('lists only the designs of the chosen folder and selects within it', async ()
   await user.click(press('Select All'));
   expect(screen.getByText('2 Selected')).toBeInTheDocument();
 
+  // Inside a folder the bar shows that folder's level, so go back to the top.
+  await user.click(screen.getByRole('button', { name: /^All Designs/ }));
   await user.click(screen.getByRole('button', { name: /^Spare/ }));
   expect(screen.getByText('No designs here')).toBeInTheDocument();
 

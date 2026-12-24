@@ -28,13 +28,15 @@ import {
   rosterUnitSchema,
 } from '@/types/campaign/campaignSyncSchemas';
 import { sharedRulesIntentSchema } from '@/types/campaign/SharedBattleRules';
-import { AIMED_LOCATIONS } from '@/types/gameplay/CombatLocationTypes';
+import {
+  AIMED_LOCATIONS,
+  CALLED_SHOTS_DIRECTIONS,
+} from '@/types/gameplay/CombatLocationTypes';
 import { PHYSICAL_ATTACK_LIMBS } from '@/types/gameplay/GameSessionAttackEvents';
 import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { UNIT_ORDERS } from '@/types/gameplay/GameSessionMovementEvents';
 import { WEAPON_FIRE_MODES } from '@/types/gameplay/IndirectFireInterfaces';
 import { SUPPORTED_PHYSICAL_ATTACK_TYPES } from '@/utils/gameplay/physicalAttacks/types';
-import { itemAt } from '@/utils/indexed';
 
 import {
   CampaignGrantAckSchema,
@@ -154,7 +156,8 @@ const DeliveryAckSchema = z.object({
  *
  * Wave 1 supports `Move`, `Stand`, `GoProne`, `ActivateMovementEnhancement`,
  * `TorsoTwist`, `ClearTurretJam`,
- * `ClearWeaponJam`, `SwitchStealthArmor`, `SwitchEquipment`, `UnitOrder`, `Attack`, `Physical`,
+ * `ClearWeaponJam`, `SwitchStealthArmor`, `SwitchEquipment`, `UnitOrder`, `Attack`, `HexAttack`,
+ * `Physical`,
  * `Pass`, `AdvancePhase`, `Eject`, `Withdraw`, `RequestSpot`, `Concede`.
  * Lobby intents (`OccupySeat`, `LeaveSeat`, `Ready`, `LaunchMatch`) land in Wave 3b and slot in here as additional
  * discriminants.
@@ -169,6 +172,10 @@ export const MoveIntentSchema = z.object({
   movementType: z.string().min(1),
   /** The unit walks backwards. */
   backward: z.boolean().optional(),
+  /** Path indexes walked backwards in a move that also goes forwards. */
+  backwardHexes: z.array(z.number().int().min(1)).max(100).optional(),
+  /** A swarmed vehicle's driver shakes the squad off with this move. */
+  shakeOffSwarm: z.literal(true).optional(),
   hullDownEntryAttempt: z.boolean().optional(),
 });
 
@@ -217,6 +224,12 @@ export const UnitOrderIntentSchema = z.object({
   order: z.enum(UNIT_ORDERS),
 });
 
+export const C3NetworkIntentSchema = z.object({
+  kind: z.literal('ChooseC3Network'),
+  unitId: z.string().min(1),
+  peerId: z.string().min(1).nullable(),
+});
+
 export const SwitchEquipmentIntentSchema = z.object({
   kind: z.literal('SwitchEquipment'),
   unitId: z.string().min(1),
@@ -233,6 +246,12 @@ const attackGroup = z.object({
     .record(z.string().min(1), z.enum(WEAPON_FIRE_MODES))
     .optional(),
   aimedLocation: z.enum(AIMED_LOCATIONS).optional(),
+  aimedLocationsByWeaponId: z
+    .record(z.string().min(1), z.enum(AIMED_LOCATIONS))
+    .optional(),
+  calledShots: z
+    .record(z.string().min(1), z.enum(CALLED_SHOTS_DIRECTIONS))
+    .optional(),
 });
 export const AttackIntentSchema = attackGroup.extend({
   kind: z.literal('Attack'),
@@ -244,6 +263,15 @@ export const AttackIntentSchema = attackGroup.extend({
 });
 export type IAttackIntent = z.infer<typeof AttackIntentSchema>;
 
+/** Fire at the woods or the building in a hex; the unit fires at nothing else. */
+export const HexAttackIntentSchema = z.object({
+  kind: z.literal('HexAttack'),
+  attackerId: z.string().min(1),
+  hex: orderHex.strict(),
+  targetKind: z.enum(['woods', 'building']),
+  weaponIds: z.array(z.string().min(1)).min(1),
+});
+
 export const PhysicalIntentSchema = z.object({
   kind: z.literal('Physical'),
   attackerId: z.string().min(1),
@@ -254,7 +282,7 @@ export const PhysicalIntentSchema = z.object({
   twoHandedZweihander: z.literal(true).optional(),
 });
 
-const RequestSpotIntentSchema = z.object({
+export const RequestSpotIntentSchema = z.object({
   kind: z.literal('RequestSpot'),
   unitId: z.string().min(1),
   targetId: z.string().min(1),
@@ -369,14 +397,10 @@ const TakeOverIntentSchema = z.object({
 });
 
 /**
- * ForfeitMatch — host-only escape hatch. Concedes the match on behalf
- * of the side that has the timed-out seat so the other humans get
- * credit for a clean win instead of a hung lobby. Server resolves which
- * side to concede based on the host's own side assignment (host
- * forfeits the OPPOSITE side — i.e., declares the host's opponent the
- * winner). For Wave 4 we keep the resolution simple: concede the side
- * that is NOT the host's side. In a co-op mission that side is the
- * server's, so the host gives up their own side instead.
+ * ForfeitMatch: host only, in a match in progress. Between players the side
+ * facing the host LOSES, and the server takes it only while that side is
+ * missing: the battle waits for every human player on it. In a co-op mission
+ * that side is the server's, so the host's own side loses instead.
  */
 const ForfeitMatchIntentSchema = z.object({
   kind: z.literal('ForfeitMatch'),
@@ -404,7 +428,9 @@ export const IntentPayloadSchema = z.discriminatedUnion('kind', [
   SwitchStealthArmorIntentSchema,
   SwitchEquipmentIntentSchema,
   UnitOrderIntentSchema,
+  C3NetworkIntentSchema,
   AttackIntentSchema,
+  HexAttackIntentSchema,
   PhysicalIntentSchema,
   RequestSpotIntentSchema,
   AdvancePhaseIntentSchema,
@@ -606,7 +632,8 @@ export const CampaignParticipationSchema = z.object({
 });
 
 /**
- * Legacy numeric observation only; never durable application evidence.
+ * The revision a client has been handed. A frame naming `appliedView` is
+ * refused, not stripped down to a numeric acknowledgement.
  */
 const CampaignAckSchema = z.object({
   kind: z.literal('CampaignAck'),
@@ -617,30 +644,6 @@ const CampaignAckSchema = z.object({
   revision: z.number().int().nonnegative(),
   appliedView: z.never().optional(),
 });
-
-export const CampaignAppliedViewSchema = z
-  .object({
-    viewId: z.string().min(1),
-    receiptId: z.string().min(1),
-    previousReceiptId: z.string().min(1).nullable(),
-  })
-  .strict();
-export type ICampaignAppliedView = z.infer<typeof CampaignAppliedViewSchema>;
-
-/** Same opaque receipt in both directions; server confirmation follows commit. */
-export const CampaignApplicationAckSchema = z
-  .object({
-    kind: z.literal('CampaignAck'),
-    matchId: matchIdSchema,
-    ts: tsSchema,
-    playerId: z.string().min(1),
-    campaignId: z.string().min(1),
-    appliedView: CampaignAppliedViewSchema,
-  })
-  .strict();
-export type ICampaignApplicationAck = z.infer<
-  typeof CampaignApplicationAckSchema
->;
 
 const CampaignSyncClientKindSchema = z.enum([
   'CampaignJoin',
@@ -973,6 +976,23 @@ export const LobbyUpdatedSchema = z.object({
   seats: z.array(MatchSeatSchema),
   status: z.enum(MATCH_STATUSES),
   hostPlayerId: z.string().min(1),
+  /** What the host set up. Absent after the launch and from older servers. */
+  match: z
+    .object({
+      mapRadius: z.number(),
+      /** What decides the battle, in the words the battle uses. */
+      goal: z.string(),
+      /** The battle rules the host changed, by name. */
+      rules: z.array(z.string()),
+      /** Names of the units each seat starts with, by slot id. */
+      units: z.record(z.string(), z.array(z.string())),
+    })
+    .optional(),
+  /**
+   * While in the lobby: seats whose player has no connection to the match.
+   * Absent when every seated player is connected. Never stored.
+   */
+  disconnectedSlots: z.array(z.string().min(1)).optional(),
 });
 export type ILobbyUpdated = z.infer<typeof LobbyUpdatedSchema>;
 
@@ -1064,60 +1084,22 @@ const HostMigratedSchema = z.object({
   hostPlayerId: z.string().min(1),
 });
 
-const CampaignSnapshotMessageSchema = z
-  .object({
-    kind: z.literal('CampaignSnapshot'),
-    matchId: matchIdSchema,
-    ts: tsSchema,
-    event: CampaignEventEnvelopeSchema,
-    appliedView: CampaignAppliedViewSchema.optional(),
-    hydrationFacts: z.array(CampaignEventEnvelopeSchema).optional(),
-  })
-  .superRefine((frame, ctx) => {
-    if (!frame.appliedView) return;
-    const facts = frame.hydrationFacts;
-    if (
-      frame.event.type !== 'CampaignSnapshotPublished' ||
-      (frame.event.sequence === -1) !==
-        (frame.appliedView.previousReceiptId === null) ||
-      (frame.appliedView.previousReceiptId === null &&
-        (frame.event.sequence !== -1 || !facts)) ||
-      facts?.some(
-        (fact, i) =>
-          fact.type !== 'CampaignMissionLaunched' ||
-          fact.campaignId !== frame.event.campaignId ||
-          fact.sequence < 0 ||
-          (i > 0 && fact.sequence <= itemAt(facts, i - 1).sequence),
-      )
-    ) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'Invalid application snapshot or hydration bundle',
-      });
-    }
-  });
+const CampaignSnapshotMessageSchema = z.object({
+  kind: z.literal('CampaignSnapshot'),
+  matchId: matchIdSchema,
+  ts: tsSchema,
+  event: CampaignEventEnvelopeSchema,
+});
 export type ICampaignSnapshotMessage = z.infer<
   typeof CampaignSnapshotMessageSchema
 >;
 
-export const CampaignEventMessageSchema = z
-  .object({
-    kind: z.literal('CampaignEvent'),
-    matchId: matchIdSchema,
-    ts: tsSchema,
-    event: CampaignEventEnvelopeSchema,
-    appliedView: CampaignAppliedViewSchema.optional(),
-  })
-  .superRefine((frame, ctx) => {
-    if (
-      frame.appliedView &&
-      (frame.event.type === 'CampaignSnapshotPublished' ||
-        frame.event.sequence < 0 ||
-        frame.appliedView.previousReceiptId === null)
-    ) {
-      ctx.addIssue({ code: 'custom', message: 'Invalid application event' });
-    }
-  });
+export const CampaignEventMessageSchema = z.object({
+  kind: z.literal('CampaignEvent'),
+  matchId: matchIdSchema,
+  ts: tsSchema,
+  event: CampaignEventEnvelopeSchema,
+});
 export type ICampaignEventMessage = z.infer<typeof CampaignEventMessageSchema>;
 
 const CampaignProposalMessageSchema = z.object({
@@ -1190,20 +1172,6 @@ export const ServerMessageSchema = z.discriminatedUnion('kind', [
   CampaignRulesChangedMessageSchema,
 ]);
 export type IServerMessage = z.infer<typeof ServerMessageSchema>;
-
-/** Staged campaign composition preserves the generic client/server kind sets. */
-export const CampaignApplicationClientMessageSchema = z.union([
-  CampaignApplicationAckSchema,
-  ClientMessageSchema,
-]);
-export const CampaignApplicationServerMessageSchema = z.union([
-  CampaignApplicationAckSchema,
-  ServerMessageSchema,
-]);
-export type ICampaignApplicationOffer = (
-  | ICampaignSnapshotMessage
-  | ICampaignEventMessage
-) & { appliedView: ICampaignAppliedView };
 
 // =============================================================================
 // Constants

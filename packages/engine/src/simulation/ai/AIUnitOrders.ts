@@ -8,13 +8,14 @@ import { averageAutocannonDamage } from '@/utils/gameplay/damage/expectedDamage'
 import type { IWeapon } from './types';
 
 /**
- * Whether the unit gives up its move and attacks to clear its jammed Rotary
- * autocannons: when they would do more than every weapon it can still fire.
+ * Whether the unit gives up running, jumping and its attacks to clear its
+ * jammed Rotary autocannons: when they would do more than every weapon it can still fire.
  */
 export function shouldClearRotaryJams(
   unit: IUnitGameState,
   weapons: readonly IWeapon[],
 ): boolean {
+  if (unit.clearingJams) return false;
   if (unit.prone || unit.isRetreating || unit.isWithdrawing) return false;
   const jammed = new Set(
     clearableRotaryJams(unit).map(({ weaponId }) => weaponId),

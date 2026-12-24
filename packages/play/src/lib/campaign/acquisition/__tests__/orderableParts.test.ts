@@ -110,3 +110,69 @@ describe('a campaign from before the limits counted', () => {
     expect(partOrderRefusal(picked, 'angel-ecm')).toBeUndefined();
   });
 });
+
+it('leaves out Inner Sphere parts, but not parts of both sides', () => {
+  const options = { allowInnerSpherePurchases: false };
+  expect(ids(options)).not.toContain('medium-laser');
+  expect(ids(options)).toContain('clan-er-ppc');
+  expect(partOrderRefusal(campaign(options), 'medium-laser')).toMatch(
+    /is an Inner Sphere part/,
+  );
+  expect(
+    partOrderRefusal(campaign(options), 'standard-armor-pt'),
+  ).toBeUndefined();
+  // As in MekHQ, a campaign that finds parts without a roll has no switches.
+  expect(ids({ ...options, useAcquisitionSystem: false })).toContain(
+    'medium-laser',
+  );
+});
+
+it('refuses a closed price group, with or without a roll', () => {
+  const priceGroups = {
+    'energy|innerSphere': { mayBuy: false },
+    'armor|shared': { mayBuy: false },
+  };
+  for (const useAcquisitionSystem of [true, false]) {
+    const options = { priceGroups, useAcquisitionSystem };
+    expect(ids(options)).not.toContain('medium-laser');
+    expect(ids(options)).toContain('clan-er-ppc');
+    expect(partOrderRefusal(campaign(options), 'medium-laser')).toMatch(
+      /do not allow buying Inner Sphere Energy Weapons/,
+    );
+    expect(partOrderRefusal(campaign(options), 'standard-armor-pt')).toMatch(
+      /do not allow buying common Armor/,
+    );
+  }
+});
+
+it('lets an open group through a closed technology switch', () => {
+  const options = {
+    allowClanEquipment: false,
+    priceGroups: { 'energy|clan': { mayBuy: true } },
+  };
+  expect(ids(options)).toContain('clan-er-ppc');
+});
+
+it('refuses a saved order in a group closed before the save', () => {
+  const stored = {
+    ...campaign({ priceGroups: { 'armor|shared': { mayBuy: false } } }),
+    currentDate: '3025-01-01T00:00:00.000Z',
+    shoppingList: { items: [] },
+  };
+  const order = {
+    id: 'req-armor',
+    partId: 'standard-armor-pt',
+    partName: 'Armor Points',
+    quantity: 1,
+    availability: AvailabilityRating.D,
+    isConsumable: false,
+    status: 'pending' as const,
+    attempts: 0,
+  };
+  expect(
+    savedOrderRefusal(stored, {
+      ...stored,
+      shoppingList: { items: [order] },
+    }),
+  ).toMatch(/do not allow buying common Armor/);
+});

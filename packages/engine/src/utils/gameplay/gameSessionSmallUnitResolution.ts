@@ -89,15 +89,19 @@ export function platoonLosses(
   { damageDivisor }: Pick<IInfantryCombatState, 'damageDivisor'>,
   points: number,
   grid: INativeAttackHit['grid'],
+  gas = false,
 ): number {
   const casualties = platoonCasualties({
     points,
-    inOpen: isPlatoonInOpen({
-      terrainTypes: terrainFeaturesAt(grid, target.position).map(
-        ({ type }) => type,
-      ),
-      abilities: target.abilities ?? [],
-    }),
+    // ToxinAttackAction's hit ignores the doubling (TWGameManager.java:13946).
+    inOpen:
+      !gas &&
+      isPlatoonInOpen({
+        terrainTypes: terrainFeaturesAt(grid, target.position).map(
+          ({ type }) => type,
+        ),
+        abilities: target.abilities ?? [],
+      }),
     damageDivisor,
     areaEffect: false,
   });
@@ -116,6 +120,7 @@ export function emitPlatoonAttackHit(
     platoon,
     weaponData.damage,
     input.grid,
+    input.gas,
   );
   const left = (targetState.structure[PLATOON_LOCATION] ?? 0) - losses;
   reportHit(input, output, PLATOON_LOCATION, losses);
@@ -134,7 +139,10 @@ export function emitPlatoonAttackHit(
  * (BattleArmor.java:635-648). Dice that never name a living one, as scripted
  * dice can, hit the first of them after a hundred rolls.
  */
-function rollTrooper(alive: readonly string[], d6Roller: D6Roller): string {
+export function rollTrooper(
+  alive: readonly string[],
+  d6Roller: D6Roller,
+): string {
   for (let roll = 0; roll < 100; roll++) {
     const location = trooperLocation(d6Roller() - 1);
     if (alive.includes(location)) return location;

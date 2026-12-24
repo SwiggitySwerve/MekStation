@@ -49,6 +49,7 @@ export function serializeFinances(finances: IFinances): SerializedFinances {
         amount: t.amount.amount,
         date: t.date.toISOString(),
         description: t.description,
+        ...(t.notes && { notes: t.notes }),
       }),
     ),
     balance: finances.balance.amount,
@@ -86,6 +87,7 @@ function deserializeFinances(finances: SerializedFinances): IFinances {
         amount: new Money(t.amount),
         date: new Date(t.date),
         description: t.description,
+        ...(t.notes && { notes: t.notes }),
       }),
     ),
     balance: new Money(finances.balance),
@@ -186,6 +188,7 @@ export function serializeCampaign(campaign: ICampaign): SerializedCampaignBody {
     unitConfigurations: campaign.unitConfigurations,
     unitPrestige: campaign.unitPrestige,
     unitMaintenance: campaign.unitMaintenance,
+    battleLossOffers: campaign.battleLossOffers,
     moraleState: campaign.moraleState,
     moraleTransitions: campaign.moraleTransitions,
     moraleCountedMatchIds: campaign.moraleCountedMatchIds,
@@ -203,6 +206,7 @@ export function serializeCampaign(campaign: ICampaign): SerializedCampaignBody {
     // derives active-contract state from this field.
     activeContract: extended.activeContract,
     unitMarket: extended.unitMarket,
+    unitDeliveries: extended.unitDeliveries,
   };
 }
 
@@ -278,6 +282,7 @@ export function deserializeCampaignBody(
     unitConfigurations: body.unitConfigurations,
     unitPrestige: body.unitPrestige,
     unitMaintenance: body.unitMaintenance,
+    battleLossOffers: body.battleLossOffers,
     moraleState: body.moraleState,
     moraleTransitions: body.moraleTransitions,
     moraleCountedMatchIds: body.moraleCountedMatchIds,
@@ -295,5 +300,6 @@ export function deserializeCampaignBody(
     // from `missions` rather than this compatibility projection.
     activeContract: body.activeContract,
     unitMarket: body.unitMarket,
+    unitDeliveries: body.unitDeliveries,
   } as ICampaign);
 }

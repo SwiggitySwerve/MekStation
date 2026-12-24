@@ -8,7 +8,6 @@ import type { IMovementCostContext } from '@/utils/gameplay/movement/costContext
 
 import { GameEventType, GamePhase } from '@/types/gameplay';
 import { chooseBestPhysicalAttack } from '@/utils/gameplay/physicalAttacks';
-import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
 import type { IAILanceContext } from './AILancePlanner';
 import type {
@@ -21,6 +20,7 @@ import type { IAIPlayer, IPhysicalAttackChoice } from './IAIPlayer';
 import type { IBotBehavior, IAIUnitState, IMove } from './types';
 
 import { SeededRandom } from '../core/SeededRandom';
+import { chooseAimedLocation } from './AIAimedShot';
 import {
   type IAITierAdvancedParameters,
   type IAITierCoordinationParameters,
@@ -45,7 +45,11 @@ import {
   applyObjectiveTargetDiscipline,
   shouldHoldObjectiveHex,
 } from './BotPlayerObjectiveDecision';
-import { firstLegalAttack, openAttacks } from './BotPlayerPhysical';
+import {
+  firstLegalAttack,
+  openAttacks,
+  weighedAgainstShooting,
+} from './BotPlayerPhysical';
 import {
   computeRetreatSignals,
   createVoluntaryGoProneEvent,
@@ -479,6 +483,13 @@ export class BotPlayer implements IAIPlayer {
     const indirectWeaponIds = indirect?.size
       ? weapons.filter((id) => indirect.has(id))
       : undefined;
+    const aim = chooseAimedLocation({
+      attacker: aimed,
+      target,
+      volley,
+      weaponModes,
+      grid,
+    });
 
     return {
       type: GameEventType.AttackDeclared,
@@ -488,12 +499,7 @@ export class BotPlayer implements IAIPlayer {
         weapons,
         ...(indirectWeaponIds?.length ? { indirectWeaponIds } : {}),
         ...(weaponModes ? { weaponModes } : {}),
-        // Aiming at the center torso of an immobile target costs nothing.
-        ...(target.estimatedShotContext?.targetState.immobile &&
-        target.combatStateKind === undefined &&
-        isBattleMechLikeUnitType(target.unitType)
-          ? { aimedLocations: { [target.unitId]: 'center_torso' as const } }
-          : {}),
+        ...(aim ? { aimedLocations: { [target.unitId]: aim } } : {}),
         ...(aimed.secondaryFacing !== arcAttacker.secondaryFacing
           ? { secondaryFacing: aimed.secondaryFacing }
           : {}),
@@ -613,7 +619,7 @@ export class BotPlayer implements IAIPlayer {
       target,
       meleeTargets,
       openAttacks(bestAttack, options, tonnage, piloting, attacker.abilities),
-      options.toHitFor,
+      weighedAgainstShooting(attacker, targets, options, tonnage),
     );
     if (!attack) return null;
 

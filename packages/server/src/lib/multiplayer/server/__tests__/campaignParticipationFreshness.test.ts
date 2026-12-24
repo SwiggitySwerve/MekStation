@@ -140,3 +140,23 @@ describe('participationIsFresh', () => {
     );
   });
 });
+
+describe('a unit that stays home', () => {
+  const units = roster([
+    ['a1', 'damaged'],
+    ['a2', 'operational'],
+  ]);
+  const record = participation('host', ['a1', 'a2']);
+
+  it('stales a deployment until it is repaired', () => {
+    expect(participationIsFresh(record, units, (id) => id === 'a1')).toBe(
+      false,
+    );
+    expect(participationIsFresh(record, units, () => false)).toBe(true);
+  });
+
+  it('leaves a Command HQ choice alone', () => {
+    const atHq = participation('host', ['a1'], 'command-hq');
+    expect(participationIsFresh(atHq, units, () => true)).toBe(true);
+  });
+});

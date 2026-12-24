@@ -38,8 +38,10 @@ export interface IMovementCostContext {
   readonly landBudget?: number;
   /** The planned move goes backwards (see `backwardMove.ts`). */
   readonly backward?: true;
-  /** A 0 MP platoon, whose one hex of walking costs 1 MP whatever is there. */
-  readonly minimalGroundMover?: true;
+  /** That backward move may go up or down one level. */
+  readonly backwardLevels?: true;
+  /** The most infantry pays to walk its first hex, whatever is in it. */
+  readonly firstHexMaxMP?: number;
   readonly declaredMovementType?: MovementType;
   readonly isFirstStep?: boolean;
   readonly movementTerrainProfile?: MovementTerrainProfile;
@@ -53,6 +55,8 @@ export interface IMovementCostContext {
   readonly environmentalSpecialty?: string;
   readonly unitHeight?: number;
   readonly waterCapability?: IMovementWaterCapability;
+  /** What a platoon's motion and beast change about terrain. */
+  readonly infantryTraits?: IMovementCapability['infantryTraits'];
   readonly lateralShiftUnit?: ILateralShiftUnitContext;
 }
 
@@ -107,6 +111,41 @@ export function isMinimalGroundMover(capability: IMovementCapability): boolean {
   );
 }
 
+/**
+ * The walking MP the battle's conditions and gravity leave, before heat.
+ */
+export function walkMPInConditions(
+  { walkMP, conditionsMPLost = 0, gravity = 1 }: IMovementCapability,
+  heatPenalty = 0,
+): number {
+  return scaleMovementPoints(
+    Math.max(0, walkMP - Math.max(0, heatPenalty) - conditionsMPLost),
+    gravity,
+  );
+}
+
+/**
+ * Infantry may always walk one hex it may enter, even when that costs more MP
+ * than it has. The step takes all its walking MP, so it goes no further
+ * (MegaMek 48fcb2f64, MoveStep.java:2481-2494, 2580, 3295).
+ */
+function firstHexMaxMP(
+  movementType: MovementType,
+  capability: IMovementCapability,
+): Pick<IMovementCostContext, 'firstHexMaxMP'> {
+  // Artillery platoons pay for turns, and mechanized ones have no infantry
+  // terrain profile, so no one of these marks every platoon and squad.
+  const infantry =
+    capability.turnsAreFree === true ||
+    capability.movementTerrainProfile === 'infantry' ||
+    capability.pavementRoadBonusProfile === 'tacops_infantry';
+  if (!infantry || movementType !== MovementType.Walk) return {};
+  const budget =
+    landBudgetFor(movementType, capability).landBudget ??
+    walkMPInConditions(capability);
+  return { firstHexMaxMP: Math.max(1, budget) };
+}
+
 /** `landMP`, with what running adds to the swimming MP, in the gravity. */
 export function landBudgetFor(
   movementType: MovementType,
@@ -125,7 +164,8 @@ export function movementCostContextForCapability(
   return {
     declaredMovementType: movementType,
     ...(capability.backward ? { backward: true } : {}),
-    ...(isMinimalGroundMover(capability) ? { minimalGroundMover: true } : {}),
+    ...(capability.backwardLevels ? { backwardLevels: true } : {}),
+    ...firstHexMaxMP(movementType, capability),
     ...landBudgetFor(movementType, capability),
     ...(stepContext.isFirstStep !== undefined
       ? { isFirstStep: stepContext.isFirstStep }
@@ -158,6 +198,9 @@ export function movementCostContextForCapability(
       ? { unitHeight: capability.unitHeight }
       : {}),
     waterCapability: capability.waterCapability,
+    ...(capability.infantryTraits !== undefined
+      ? { infantryTraits: capability.infantryTraits }
+      : {}),
   };
 }
 
@@ -214,6 +257,9 @@ export function resolveMovementCostContextForCapability(
       : {}),
     ...(movementContext.waterCapability !== undefined
       ? { waterCapability: movementContext.waterCapability }
+      : {}),
+    ...(movementContext.infantryTraits !== undefined
+      ? { infantryTraits: movementContext.infantryTraits }
       : {}),
   };
 }

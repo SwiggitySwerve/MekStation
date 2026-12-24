@@ -131,9 +131,13 @@ function travelPreviewId(
 
 function travelTransactionRef(
   campaignId: string,
-  preview: Pick<IStarmapTravelPreview, 'destinationSystem' | 'generatedAt'>,
+  preview: Pick<
+    IStarmapTravelPreview,
+    'destinationSystem' | 'generatedAt' | 'travelFees'
+  >,
 ): string | undefined {
-  return preview.destinationSystem
+  // A free journey writes no ledger entry to point at.
+  return preview.destinationSystem && !preview.travelFees.isZero()
     ? `tx-travel-${campaignId}-${preview.generatedAt}-${preview.destinationSystem.id}`
     : undefined;
 }

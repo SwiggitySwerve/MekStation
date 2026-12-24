@@ -4,6 +4,7 @@ import {
   type ICreateEncounterInput,
   type IMapConfiguration,
   type IVictoryCondition,
+  DEFAULT_VICTORY_CONDITIONS,
   type IOpForConfig,
   type IForceReference,
   type IUpdateEncounterInput,
@@ -12,6 +13,7 @@ import {
   TerrainPreset,
   SCENARIO_TEMPLATES,
 } from '@/types/encounter';
+import { minefieldSettingSchema } from '@/utils/gameplay/minefields/minefieldSetting';
 
 import { getSQLiteService } from '../persistence/SQLiteService';
 
@@ -43,12 +45,12 @@ export function rowToEncounter(row: EncounterRow): IEncounter {
     ? (JSON.parse(row.opfor_config_json) as IOpForConfig)
     : undefined;
   const mapConfig = JSON.parse(row.map_config_json) as IMapConfiguration;
-  const victoryConditions = JSON.parse(
+  const storedConditions = JSON.parse(
     row.victory_conditions_json,
   ) as IVictoryCondition[];
   const optionalRules = JSON.parse(row.optional_rules_json) as string[];
 
-  return {
+  const encounter: IEncounter = {
     id: row.id,
     name: row.name,
     description: row.description ?? undefined,
@@ -58,12 +60,20 @@ export function rowToEncounter(row: EncounterRow): IEncounter {
     opponentForce,
     opForConfig,
     mapConfig,
-    victoryConditions,
+    victoryConditions: storedConditions.length
+      ? storedConditions
+      : DEFAULT_VICTORY_CONDITIONS,
     optionalRules,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     gameSessionId: row.game_session_id ?? undefined,
   };
+  // Older versions saved an encounter without a template with no condition,
+  // and so as a draft that could never start.
+  return storedConditions.length === 0 &&
+    encounter.status === EncounterStatus.Draft
+    ? { ...encounter, status: recalculateEncounterLifecycleStatus(encounter) }
+    : encounter;
 }
 
 /**
@@ -138,7 +148,21 @@ export function buildEncounterUpdateParts(
   }
   if (input.mapConfig !== undefined) {
     updates.push('map_config_json = ?');
-    params.push(JSON.stringify({ ...existing.mapConfig, ...input.mapConfig }));
+    const { minefields, ...mapConfig } = {
+      ...existing.mapConfig,
+      ...input.mapConfig,
+    };
+    // None is stored as no key at all, like every encounter before mines.
+    params.push(
+      JSON.stringify(
+        minefields
+          ? {
+              ...mapConfig,
+              minefields: minefieldSettingSchema.parse(minefields),
+            }
+          : mapConfig,
+      ),
+    );
   }
   if (input.victoryConditions !== undefined) {
     updates.push('victory_conditions_json = ?');
@@ -228,7 +252,7 @@ export function insertEncounterRow(
 ): void {
   const db = getSQLiteService().getDatabase();
   let mapConfig = DEFAULT_MAP_CONFIG;
-  let victoryConditions: readonly IVictoryCondition[] = [];
+  let victoryConditions = DEFAULT_VICTORY_CONDITIONS;
 
   if (input.template) {
     const template = SCENARIO_TEMPLATES.find((t) => t.type === input.template);

@@ -11,6 +11,7 @@ import type { IUnitIndexEntry, UnitFamily } from '@/types/unit/UnitIndex';
 
 import { MechBay } from '@/components/campaign/bays/MechBay';
 import { RefitOrdersPanel } from '@/components/campaign/bays/RefitOrdersPanel';
+import { unitCountText } from '@/components/campaign/coop/unitCountText';
 import { selectRepairBay } from '@/lib/campaign/bays/campaignBaySelectors';
 import { resolveMechBayLoadout } from '@/lib/campaign/bays/resolveMechBayUnit';
 import { buildCampaignCustomizerHref } from '@/lib/campaign/customizer/campaignCustomizerRoute';
@@ -18,6 +19,7 @@ import { buildMissionReadinessProjection } from '@/lib/campaign/readiness/missio
 import { useAssignedDesignAdmissions } from '@/lib/campaign/readiness/useAssignedDesignAdmissions';
 import { useCombatCatalog } from '@/lib/campaign/readiness/useCombatCatalog';
 import { useReadinessAuthority } from '@/lib/campaign/readiness/useReadinessAuthority';
+import { orderRefund } from '@/lib/campaign/repair/orderPayment';
 import * as CampaignShell from '@/pages-modules/gameplay/campaigns/campaignPageShell';
 import { listCampaignSavedDesigns } from '@/services/units/listCampaignSavedDesigns';
 import { cancelCampaignRefitOrder } from '@/stores/campaign/campaignRefitActions';
@@ -200,7 +202,15 @@ export default function MechBayPage(): React.ReactElement {
   });
   const frame = {
     title: 'Mech Bay',
-    subtitle: `${campaign.name} — ${units.length} units`,
+    // A co-op campaign names its destroyed units apart from the total.
+    subtitle: `${campaign.name} — ${
+      campaign.coopSession
+        ? unitCountText(
+            units.length,
+            units.filter((unit) => unit.readiness === 'Destroyed').length,
+          )
+        : `${units.length} units`
+    }`,
     currentPage: 'mech-bay',
     coopRouteId: 'mech-bay',
   } as const;
@@ -227,6 +237,7 @@ export default function MechBayPage(): React.ReactElement {
                 ? (campaign.unitMaintenance ?? {})
                 : undefined
             }
+            qualityNamesReversed={campaign.options.qualityNamesReversed}
             repairBay={repairBay}
             campaignId={campaign.id}
             onLaunchRefit={(unitId) => {
@@ -252,6 +263,7 @@ export default function MechBayPage(): React.ReactElement {
         orders={campaign.refitOrders ?? []}
         unitNames={new Map(units.map((u) => [u.unitId, u.unitName]))}
         readOnly={campaign.coopSession?.mode === 'guest'}
+        refundOf={(paid) => orderRefund(campaign, paid)}
         onCancel={async (orderId) => {
           const result = await cancelCampaignRefitOrder(campaign.id, orderId);
           // A failed local save leaves the cancelled order dirty; Retry Save

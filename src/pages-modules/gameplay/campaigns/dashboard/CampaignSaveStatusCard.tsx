@@ -161,6 +161,9 @@ export function CampaignSaveStatusCard({
   const saveCampaign = useCampaignPersistenceStore((s) => s.saveCampaign);
   const saveConflict = useCampaignPersistenceStore((s) => s.saveConflict);
   const saveRefusal = useCampaignPersistenceStore((s) => s.saveRefusal);
+  const retriesFailedSave = useCampaignPersistenceStore(
+    (s) => s.retriesFailedSave,
+  );
   const resolveConflictTakeServer = useCampaignPersistenceStore(
     (s) => s.resolveConflictTakeServer,
   );
@@ -308,6 +311,7 @@ export function CampaignSaveStatusCard({
         {saveState === 'error' && errorMessage && !saveRefusal && (
           <Notice tone="warning">
             {errorMessage} — playing offline; changes are kept locally.
+            {retriesFailedSave && dirty && ' Saving tries again by itself.'}
           </Notice>
         )}
         {rulesRefusal && (
@@ -355,14 +359,9 @@ export function CampaignSaveStatusCard({
         )}
         {saveState === 'conflict' && !pendingWriteConflict && (
           <Notice data-testid="campaign-save-conflict">
-            Save refused
-            {saveConflict ? ` (${saveConflict.reason})` : ''}: this campaign was
-            changed elsewhere
-            {saveConflict
-              ? ` and is now at version ${saveConflict.currentVersion}`
-              : ''}
-            . Your unsaved edits cannot be applied on top of it - take the
-            server version and redo them.
+            Not saved: this campaign was changed in another window or on another
+            device. Your latest changes cannot be added to that version. Use
+            Server Version opens it and drops them; then make them again.
           </Notice>
         )}
         {saveState === 'conflict' && <BattleOutcomeDiscardWarning />}

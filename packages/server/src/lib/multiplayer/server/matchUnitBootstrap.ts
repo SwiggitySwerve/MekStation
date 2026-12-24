@@ -1,3 +1,5 @@
+import { randomInt } from 'node:crypto';
+
 import type { ReadCustomCombatDefinition } from '@/engine/InteractiveSession.recovery';
 import type { IAdaptedUnit } from '@/engine/types';
 import type {
@@ -10,7 +12,6 @@ import type {
   IGameSession,
   IGameUnit,
 } from '@/types/gameplay/GameSessionInterfaces';
-import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 import type { TeamLayout } from '@/types/multiplayer/Lobby';
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
@@ -27,6 +28,7 @@ import {
 } from '@/engine/InteractiveSession.recovery';
 import { battleCondition } from '@/lib/campaign/battle/battleCondition';
 import { WIZARD_REPRESENTATIVE_UNITS } from '@/lib/campaign/wizard/representativeUnits';
+import { buildMatchRoster } from '@/lib/multiplayer/matchRoster';
 import {
   buildHostGameUnitFromAdapted,
   parseBootstrapEnvironmentalConditions,
@@ -47,13 +49,13 @@ import {
   readLogReplayFidelityVersion,
   RECORDED_BATTLE_RELEASE,
 } from '@/types/gameplay/ReplayFidelityVersion';
-import { seatLayoutSpec } from '@/types/multiplayer/Lobby';
-import {
-  assertFamilyCanBattle,
-  assertVehicleCanBattle,
-} from '@/types/unit/CombatUnitFamily';
+import { assertFamilyCanBattle } from '@/types/unit/CombatUnitFamily';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
 import { validateBattleFlags } from '@/utils/gameplay/houseRules';
+import {
+  layMinefields,
+  minefieldSettingSchema,
+} from '@/utils/gameplay/minefields/minefieldSetting';
 import { crippleVictoryToken } from '@/utils/gameplay/objectives/crippleCondition';
 import { RETREAT_VICTORY_TOKEN } from '@/utils/gameplay/objectives/retreatVictory';
 import { logger } from '@/utils/logger';
@@ -63,9 +65,8 @@ import type { BoundAssignedDesign } from './coopMissionAssignedDesign';
 import type { IMatchHostBootstrap } from './ServerMatchHostBootstrap';
 
 import { readRecordedCatalogDesigns } from './coopMissionAssignedDesign';
+import { nameMatchUnits } from './matchUnitAdmission';
 
-const DEFAULT_PLAYER_UNIT_REF = 'atlas-as7-d';
-const DEFAULT_OPPONENT_UNIT_REF = 'marauder-mad-3r';
 export const DEFAULT_SERVER_RANDOM_SEED = 0xc0ffee;
 
 /**
@@ -89,70 +90,16 @@ export function resolveRecoveredRandomSeed(
   return DEFAULT_SERVER_RANDOM_SEED;
 }
 
-function sideForSeatSide(sideIndex: number): GameSide {
-  return sideIndex === 0 ? GameSide.Player : GameSide.Opponent;
-}
-
-function sideSlug(side: GameSide): string {
-  return side === GameSide.Player ? 'player' : 'opponent';
-}
-
-function defaultUnitRef(side: GameSide): string {
-  return side === GameSide.Player
-    ? DEFAULT_PLAYER_UNIT_REF
-    : DEFAULT_OPPONENT_UNIT_REF;
-}
-
-function startHexFor(
-  side: GameSide,
-  sideSeatIndex: number,
-  mapRadius: number,
-): IHexCoordinate {
-  const qOffset = Math.max(0, Math.min(2, mapRadius - 1));
-  const q = side === GameSide.Player ? -qOffset : qOffset;
-  const desiredR =
-    side === GameSide.Player ? sideSeatIndex - 1 : 1 - sideSeatIndex;
-  const minR = Math.max(-mapRadius, -q - mapRadius);
-  const maxR = Math.min(mapRadius, -q + mapRadius);
-  return {
-    q,
-    r: Math.max(minR, Math.min(maxR, desiredR)),
-  };
-}
-
 /**
- * Default units for a layout's playing seats.
- * WHAT: one bootstrap entry per layout human/AI slot, never per occupant.
- * WHY: a spectator-seated GM owns no units; the two 1v1 players still spawn.
+ * Default units for a layout's playing seats: what Choose 'Mechs
+ * offers first, one unit per seat, never per occupant. A spectator-seated GM
+ * owns no units; the two 1v1 players still spawn.
  */
 export function buildDefaultMatchUnitBootstrap(
   layout: TeamLayout | undefined,
   mapRadius: number,
 ): readonly IMatchUnitBootstrapEntry[] {
-  const spec = seatLayoutSpec(layout ?? '1v1');
-  const entries: IMatchUnitBootstrapEntry[] = [];
-  const sideCounts = new Map<GameSide, number>();
-
-  spec.sides.forEach((_seatSide, sideIndex) => {
-    const gameSide = sideForSeatSide(sideIndex);
-    for (let seat = 1; seat <= spec.seatsPerSide; seat += 1) {
-      const sideSeatIndex = (sideCounts.get(gameSide) ?? 0) + 1;
-      sideCounts.set(gameSide, sideSeatIndex);
-      const unitRef = defaultUnitRef(gameSide);
-      const slug = sideSlug(gameSide);
-      entries.push({
-        unitId: `${slug}-${sideSeatIndex}-${unitRef}`,
-        unitRef,
-        side: gameSide,
-        pilotRef: `${slug}-${sideSeatIndex}-pilot`,
-        gunnery: 4,
-        piloting: 5,
-        startHex: startHexFor(gameSide, sideSeatIndex, mapRadius),
-      });
-    }
-  });
-
-  return entries;
+  return nameMatchUnits(buildMatchRoster(layout ?? '1v1', {}, mapRadius));
 }
 
 function gameSideFromBootstrap(
@@ -165,8 +112,9 @@ function gameUnitFromAdapted(
   entry: IMatchUnitBootstrapEntry,
   side: GameSide,
   adapted: IAdaptedUnit,
+  optionalRules: readonly string[],
 ): IGameUnit {
-  return buildHostGameUnitFromAdapted(entry, side, adapted);
+  return buildHostGameUnitFromAdapted(entry, side, adapted, optionalRules);
 }
 
 export class MatchUnitReferenceError extends Error {
@@ -181,6 +129,9 @@ async function adaptBootstrapUnit(
   pinnedVersion: number | undefined,
   assigned: BoundAssignedDesign | undefined,
   record: CoopUnitRecord | undefined,
+  optionalRules: readonly string[],
+  battle: 'campaign' | 'hosted',
+  fatigue: boolean,
 ): Promise<{ readonly adapted: IAdaptedUnit; readonly gameUnit: IGameUnit }> {
   const side = gameSideFromBootstrap(entry.side);
   const readCustom: ReadCustomCombatDefinition =
@@ -202,12 +153,8 @@ async function adaptBootstrapUnit(
   }
   assertFamilyCanBattle(
     entry.name ?? entry.unitRef,
-    'hosted',
+    battle,
     parseUnitReference(entry.unitRef).family,
-  );
-  assertVehicleCanBattle(
-    entry.name ?? entry.unitRef,
-    adapted.vehicleInit?.armor,
   );
   const adaptedWithRuntimeId: IAdaptedUnit = {
     ...adapted,
@@ -216,19 +163,34 @@ async function adaptBootstrapUnit(
     position: entry.startHex ?? adapted.position,
     facing: side === GameSide.Player ? Facing.North : Facing.South,
   };
-  const gameUnit = gameUnitFromAdapted(entry, side, adaptedWithRuntimeId);
+  const gameUnit = gameUnitFromAdapted(
+    entry,
+    side,
+    adaptedWithRuntimeId,
+    optionalRules,
+  );
+  // With campaign fatigue on, an opponent is a rested crew that tires too.
+  const tired: IGameUnit = fatigue
+    ? {
+        ...gameUnit,
+        crewFatigue: {
+          points: record?.fatiguePoints ?? 0,
+          ...(adapted.crewSlots && { slots: adapted.crewSlots }),
+        },
+      }
+    : gameUnit;
   return {
     adapted: adaptedWithRuntimeId,
     gameUnit: record
       ? {
-          ...gameUnit,
+          ...tired,
           name: record.name,
           pilotRef: record.pilotId ?? gameUnit.pilotRef,
           ...record.skills,
           ...record.pilotAbilities,
           campaignCondition: battleCondition(adaptedWithRuntimeId, record),
         }
-      : { ...gameUnit, name: entry.name ?? opponentName(entry, gameUnit) },
+      : { ...tired, name: entry.name ?? opponentName(entry, gameUnit) },
   };
 }
 
@@ -304,6 +266,10 @@ export async function buildMatchHostBootstrapFromMeta(
   const optionalRules = copyAuthorizedOptionalRules(meta.config.optionalRules);
   const houseRules = parseBoundHouseRules(meta.config, optionalRules);
   const entries = meta.unitBootstrap ?? [];
+  // Admission records points for every player unit of a fatigue campaign.
+  const fatigue = [...(options.unitRecords?.values() ?? [])].some(
+    (record) => record.fatiguePoints !== undefined,
+  );
   const adapted = await Promise.all(
     entries.map((entry) =>
       adaptBootstrapUnit(
@@ -311,6 +277,10 @@ export async function buildMatchHostBootstrapFromMeta(
         options.pinnedCustomVersions?.get(entry.unitId),
         options.assignedDesigns?.get(entry.unitId),
         options.unitRecords?.get(entry.unitId),
+        optionalRules,
+        // A co-op mission is a campaign battle played on a match host.
+        meta.coopMission ? 'campaign' : 'hosted',
+        fatigue,
       ),
     ),
   );
@@ -321,12 +291,25 @@ export async function buildMatchHostBootstrapFromMeta(
     .filter((entry) => entry.gameUnit.side === GameSide.Opponent)
     .map((entry) => entry.adapted);
 
+  const grid = createMinimalGrid(meta.config.mapRadius);
+  // The simulation seed above is public and the same in every match, so the
+  // fields take a private one, like the dice. They are drawn once: recovery
+  // reads them from the stored opening.
+  const minefields = meta.config.minefields
+    ? layMinefields(
+        grid,
+        options.diceSeed ?? randomInt(2 ** 32),
+        minefieldSettingSchema.parse(meta.config.minefields),
+      )
+    : undefined;
+
   return {
     sequencedTurns: true,
+    ...(minefields && { minefields }),
     mapRadius: meta.config.mapRadius,
     turnLimit: meta.config.turnLimit,
     random: new SeededRandom(DEFAULT_SERVER_RANDOM_SEED),
-    grid: createMinimalGrid(meta.config.mapRadius),
+    grid,
     playerUnits,
     opponentUnits,
     gameUnits: adapted.map((entry) => entry.gameUnit),

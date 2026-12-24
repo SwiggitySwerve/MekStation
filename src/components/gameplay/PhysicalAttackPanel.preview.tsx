@@ -17,10 +17,15 @@ import type {
 import { Button, Checkbox, Notice } from '@/components/ui';
 import { hasPhysicalAptitude } from '@/utils/gameplay/naturalAptitude';
 import { calculatePhysicalDamage } from '@/utils/gameplay/physicalAttacks/damage';
+import { withDamageOnSpikes } from '@/utils/gameplay/physicalAttacks/spikes';
 import { calculatePhysicalToHit } from '@/utils/gameplay/physicalAttacks/toHit';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 
-import { attackTypeLabel } from './PhysicalAttackPanel.helpers';
+import {
+  attackTypeLabel,
+  dealsNoDamage,
+  needsNoRoll,
+} from './PhysicalAttackPanel.helpers';
 import { RollText } from './RollText';
 
 /** The element id row controls point at with `aria-controls`. */
@@ -63,7 +68,10 @@ export function PhysicalAttackPreview({
   id = PHYSICAL_ATTACK_PREVIEW_ID,
 }: PhysicalAttackPreviewProps): React.ReactElement {
   const toHit = calculatePhysicalToHit(attackInput);
-  const damage = calculatePhysicalDamage(attackInput);
+  const damage = withDamageOnSpikes(
+    attackInput,
+    calculatePhysicalDamage(attackInput),
+  );
   const probability = toHit.allowed
     ? getTwoD6HitProbability(
         toHit.finalToHit,
@@ -111,82 +119,94 @@ export function PhysicalAttackPreview({
 
       {toHit.allowed && (
         <>
-          <div
-            className="bg-surface-base border-border-theme-subtle rounded border p-2"
-            data-testid="physical-forecast-tn-section"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-text-theme-primary font-medium">
-                Target Number
-              </span>
-              <div className="flex items-center gap-3">
-                <span
-                  className="text-text-theme-secondary text-sm"
-                  data-testid="physical-forecast-tn"
-                >
-                  <RollText text={`TN ${toHit.finalToHit}+`} />
+          {!needsNoRoll(attackInput.attackType) && (
+            <div
+              className="bg-surface-base border-border-theme-subtle rounded border p-2"
+              data-testid="physical-forecast-tn-section"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-text-theme-primary font-medium">
+                  Target Number
                 </span>
-                <span className="sr-only">Hit chance</span>
+                <div className="flex items-center gap-3">
+                  <span
+                    className="text-text-theme-secondary text-sm"
+                    data-testid="physical-forecast-tn"
+                  >
+                    <RollText text={`TN ${toHit.finalToHit}+`} />
+                  </span>
+                  <span className="sr-only">Hit chance</span>
+                  <span
+                    className="text-tactical-allied font-semibold"
+                    data-testid="physical-forecast-prob"
+                  >
+                    {probability}%
+                  </span>
+                </div>
+              </div>
+              <ul
+                className="text-text-theme-muted mt-1 ml-2 text-xs"
+                data-testid="physical-forecast-modifiers"
+              >
+                <li className="flex justify-between">
+                  <span>Piloting base</span>
+                  <span className="font-mono">{signed(toHit.baseToHit)}</span>
+                </li>
+                {toHit.modifiers.map((modifier, index) => (
+                  <li
+                    key={`mod-${index}`}
+                    className="flex justify-between"
+                    data-testid={`physical-forecast-modifier-${index}`}
+                  >
+                    <span>{modifier.name}</span>
+                    <span className="font-mono">{signed(modifier.value)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {!dealsNoDamage(attackInput.attackType) && (
+            <div
+              className="bg-surface-base border-border-theme-subtle rounded border p-2"
+              data-testid="physical-forecast-damage-section"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-text-theme-primary font-medium">
+                  Expected Damage
+                </span>
                 <span
-                  className="text-tactical-allied font-semibold"
-                  data-testid="physical-forecast-prob"
+                  className="text-tactical-primary font-semibold"
+                  data-testid="physical-forecast-damage"
                 >
-                  {probability}%
+                  {damage.targetDamage}
                 </span>
               </div>
-            </div>
-            <ul
-              className="text-text-theme-muted mt-1 ml-2 text-xs"
-              data-testid="physical-forecast-modifiers"
-            >
-              <li className="flex justify-between">
-                <span>Piloting base</span>
-                <span className="font-mono">{signed(toHit.baseToHit)}</span>
-              </li>
-              {toHit.modifiers.map((modifier, index) => (
-                <li
-                  key={`mod-${index}`}
-                  className="flex justify-between"
-                  data-testid={`physical-forecast-modifier-${index}`}
-                >
-                  <span>{modifier.name}</span>
-                  <span className="font-mono">{signed(modifier.value)}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div
-            className="bg-surface-base border-border-theme-subtle rounded border p-2"
-            data-testid="physical-forecast-damage-section"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-text-theme-primary font-medium">
-                Expected Damage
-              </span>
-              <span
-                className="text-tactical-primary font-semibold"
-                data-testid="physical-forecast-damage"
-              >
-                {damage.targetDamage}
-              </span>
-            </div>
-            <p
-              className="text-text-theme-muted mt-1 text-xs"
-              data-testid="physical-forecast-hit-table"
-            >
-              Damage location: {HIT_TABLE_LABELS[damage.hitTable]}
-            </p>
-            {damage.attackerDamage > 0 && (
               <p
-                className="mt-1 text-xs text-red-400"
-                data-testid="physical-forecast-self-damage"
+                className="text-text-theme-muted mt-1 text-xs"
+                data-testid="physical-forecast-hit-table"
               >
-                Self-risk: {damage.attackerDamage} damage to attacker
-                {damage.attackerPSR ? ' (auto PSR)' : ''}
+                Damage location: {HIT_TABLE_LABELS[damage.hitTable]}
               </p>
-            )}
-          </div>
+              {damage.damageOnSpikes !== undefined && (
+                <p
+                  className="text-text-theme-muted text-xs"
+                  data-testid="physical-forecast-spikes"
+                >
+                  On a location with spikes: {damage.damageOnSpikes} damage
+                </p>
+              )}
+              {damage.attackerDamage > 0 && (
+                <p
+                  className="mt-1 text-xs text-red-400"
+                  data-testid="physical-forecast-self-damage"
+                >
+                  Self-risk: {damage.attackerDamage} damage to attacker
+                  {damage.attackerPSR ? ' (auto PSR)' : ''}
+                </p>
+              )}
+            </div>
+          )}
         </>
       )}
 

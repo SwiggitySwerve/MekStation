@@ -13,6 +13,7 @@ import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExten
 
 import { ContractMarketPanel } from '@/components/campaign/command/ContractMarketPanel';
 import { NegotiateDialog } from '@/components/campaign/command/NegotiateDialog';
+import { useStarMap } from '@/components/campaign/useStarMap';
 import { Notice } from '@/components/ui';
 import { selectVisibleContractOffers } from '@/lib/campaign/campaignCommandSelectors';
 import { generateAtBContracts } from '@/lib/campaign/contractMarket';
@@ -25,6 +26,7 @@ import {
   coopMarketActionRefusal,
   localMarketRefusal,
 } from '@/lib/campaign/markets/offerLifecycle';
+import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
 import {
   CampaignPageFrameFromShell,
   getLoadedCampaign,
@@ -33,12 +35,13 @@ import {
   useCampaignLoadStatus,
   useCampaignPageShell,
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
-import { useGuestMarketRefresh } from '@/pages-modules/gameplay/campaigns/useGuestMarketRefresh';
 import {
   acceptContractOffer,
   declineContractOffer,
 } from '@/stores/campaign/campaignCommandActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
+import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+import { usePilotStore } from '@/stores/usePilotStore';
 import { plural } from '@/utils/formatting/plural';
 
 const CONTRACT_MARKET_LOADING = {
@@ -53,7 +56,11 @@ export default function ContractMarketPage(): React.ReactElement {
   const blockedReason = shellCampaign
     ? coopMarketActionRefusal(shellCampaign, dayAdvanceInFlight)
     : undefined;
-  useGuestMarketRefresh(shellCampaign);
+  // New offers are drawn from the map; saved ones show without it.
+  const { map } = useStarMap(
+    shellCampaign !== null &&
+      (shellCampaign as ICampaignWithCommand).contractMarket === undefined,
+  );
   const loadStatus = useCampaignLoadStatus();
   const [, setActionTick] = useState(0);
   const [busyOfferId, setBusyOfferId] = useState<string | null>(null);
@@ -64,6 +71,7 @@ export default function ContractMarketPage(): React.ReactElement {
     if (
       !isClient ||
       !shellCampaign ||
+      typeof map === 'string' ||
       localMarketRefusal(shellCampaign, store.getState().dayAdvanceInFlight)
     )
       return;
@@ -73,12 +81,23 @@ export default function ContractMarketPage(): React.ReactElement {
       shellCampaign.options.contractMarketMethod === 'none'
     )
       return;
-    const offers = generateAtBContracts(shellCampaign);
+    const offers = generateAtBContracts(
+      shellCampaign,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      {
+        entries: useCampaignRosterStore.getState().pilots,
+        pilots: buildPilotLookup(usePilotStore.getState().pilots),
+      },
+    );
     store.getState().updateCampaign({
       contractMarket: { offers, declinedOfferIds: [] },
     } as Partial<ICampaign>);
     setActionTick((tick) => tick + 1);
-  }, [isClient, shellCampaign, store, dayAdvanceInFlight]);
+  }, [isClient, shellCampaign, store, dayAdvanceInFlight, map]);
 
   const pendingPage = renderPendingCampaignPage(shell, CONTRACT_MARKET_LOADING);
   if (pendingPage) return pendingPage;
@@ -171,6 +190,12 @@ export default function ContractMarketPage(): React.ReactElement {
       <div id="market-blocked-reason">
         <Notice tone="info" className="mb-3">
           {blockedReason}
+        </Notice>
+        <Notice tone="warning" className="mb-3">
+          {map === 'failed' &&
+          (campaign as ICampaignWithCommand).contractMarket === undefined
+            ? 'The star map could not be loaded, so there are no new offers yet. Check the connection and reload.'
+            : undefined}
         </Notice>
       </div>
       {feedback ?? (

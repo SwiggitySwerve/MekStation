@@ -14,6 +14,7 @@ import type { SlotContent } from '../critical-slots';
 export function buildLocationSlots(
   location: MechLocation,
   engineType: EngineType,
+  engineRating: number,
   gyroType: GyroType,
   equipment: readonly IMountedEquipmentInstance[],
   armActuators?: ArmActuatorConfig,
@@ -23,6 +24,7 @@ export function buildLocationSlots(
   const fixed = getFixedSlotNames(
     location,
     engineType,
+    engineRating,
     gyroType,
     armActuators,
     cockpitType,

@@ -11,6 +11,7 @@ import type { IKeyMoment } from '@/types/simulation-viewer/IKeyMoment';
 
 import { Card } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { UnitEndSign } from '@/components/ui/LogKind';
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';
 import { GamePhase } from '@/types/gameplay';
 import { projectUnitPerformance } from '@/utils/gameplay/combatStatistics';
@@ -221,7 +222,7 @@ export function BattleSummary({
 // =============================================================================
 
 interface UnitStatusLabel {
-  readonly text: string;
+  readonly text: React.ReactNode;
   readonly color: string;
 }
 
@@ -236,24 +237,47 @@ function unitStatusLabel(
   condition: IQuickGameUnitCondition | undefined,
 ): UnitStatusLabel {
   if (!condition) {
-    if (unit.isDestroyed) return { text: 'Destroyed', color: 'text-red-400' };
-    if (unit.isWithdrawn) return { text: 'Withdrawn', color: 'text-amber-400' };
+    if (unit.isDestroyed)
+      return { text: <UnitEndSign code="destroyed" />, color: 'text-red-400' };
+    if (unit.isWithdrawn)
+      return {
+        text: <UnitEndSign code="withdrawn" word="Withdrawn" />,
+        color: 'text-amber-400',
+      };
     return { text: 'Survived', color: 'text-emerald-400' };
   }
 
   const { standing, damage } = condition;
   if (standing.kind === 'destroyed') {
-    return { text: 'Destroyed', color: 'text-red-400' };
+    return { text: <UnitEndSign code="destroyed" />, color: 'text-red-400' };
   }
   if (standing.kind === 'exited') {
-    const exit = standing.reason === 'ejected' ? 'Ejected' : 'Retreated';
+    const ejected = standing.reason === 'ejected';
+    const exit = (
+      <UnitEndSign
+        code={ejected ? 'ejected' : 'retreated'}
+        word={ejected ? 'Ejected' : 'Retreated'}
+      />
+    );
     return standing.destroyed
-      ? { text: `${exit}, destroyed`, color: 'text-red-400' }
+      ? {
+          text: (
+            <>
+              {exit} <UnitEndSign code="destroyed" />
+            </>
+          ),
+          color: 'text-red-400',
+        }
       : { text: exit, color: 'text-amber-400' };
   }
   if (!damage) return { text: 'Survived', color: 'text-emerald-400' };
   return {
-    text: damage.status.replace(/_/g, ' '),
+    text: (
+      <UnitEndSign
+        code={damage.status}
+        word={damage.status.replace(/_/g, ' ')}
+      />
+    ),
     color:
       damage.status === 'crippled' || damage.status === 'critical'
         ? 'text-amber-400'
@@ -287,14 +311,15 @@ export function UnitStatusRow({
 
   return (
     <div className="border-border-theme/50 hover:bg-surface-base/30 border-b px-4 py-3 transition-colors last:border-b-0">
-      <div className="flex items-center justify-between">
-        <div className="min-w-0 flex-1">
-          <p className="text-text-theme-primary truncate font-medium">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        {/* A name too long for the row gets a line of its own. */}
+        <div className="max-w-full">
+          <p className="text-text-theme-primary font-medium break-words">
             {unit.name}
           </p>
           <div className="text-text-theme-muted flex items-center gap-2 text-xs">
             {unit.pilotName && (
-              <span className="truncate">{unit.pilotName}</span>
+              <span className="min-w-0 break-words">{unit.pilotName}</span>
             )}
             <span
               className={
@@ -305,7 +330,7 @@ export function UnitStatusRow({
             </span>
           </div>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="ml-auto flex items-center gap-4">
           <div className="text-text-theme-muted text-right text-xs">
             <p>{performance.damageDealt} dmg dealt</p>
             <p>{performance.kills} kills</p>

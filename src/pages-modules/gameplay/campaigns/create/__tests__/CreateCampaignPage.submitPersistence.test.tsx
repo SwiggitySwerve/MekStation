@@ -76,6 +76,7 @@ describe('CreateCampaignPage submit persistence', () => {
     const input = {
       campaignType: CampaignType.MERCENARY,
       description: '',
+      startDate: '3025-01-01',
       name: 'Persist Co.',
       pilotAssignments: {},
       router,

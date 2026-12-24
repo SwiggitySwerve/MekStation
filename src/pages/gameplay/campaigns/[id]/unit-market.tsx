@@ -10,8 +10,15 @@ import {
   type IUnitSaleOffer,
 } from '@/components/campaign/command/UnitMarketPanel';
 import { Notice } from '@/components/ui';
+import { shownArrival } from '@/lib/campaign/acquisition/heldDeliveries';
 import { useDayAdvanceInFlight } from '@/lib/campaign/hooks/useDayAdvanceInFlight';
 import { unitTradeRefusal } from '@/lib/campaign/markets/offerLifecycle';
+import {
+  unitArrivalDay,
+  unitDeliveryDays,
+} from '@/lib/campaign/markets/unitDelivery';
+import { unitOfferCharge } from '@/lib/campaign/markets/unitMarket';
+import { SELL_UNITS_OFF } from '@/lib/campaign/markets/unitSale';
 import {
   CampaignPageFrameFromShell,
   getLoadedCampaign,
@@ -20,7 +27,6 @@ import {
   useCampaignLoadStatus,
   useCampaignPageShell,
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
-import { useGuestMarketRefresh } from '@/pages-modules/gameplay/campaigns/useGuestMarketRefresh';
 import {
   buyUnit,
   quoteUnitSale,
@@ -41,7 +47,7 @@ export default function UnitMarketPage(): React.ReactElement {
   const [sale, setSale] = useState<IUnitSaleOffer | null>(null);
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  useGuestMarketRefresh(shell.campaign);
+  const [swindle, setSwindle] = useState<string | null>(null);
 
   const pendingPage = renderPendingCampaignPage(shell, LOADING);
   if (pendingPage) return pendingPage;
@@ -61,6 +67,7 @@ export default function UnitMarketPage(): React.ReactElement {
     if (busy) return;
     setBusy(true);
     setActionError(null);
+    setSwindle(null);
     try {
       setActionError((await trade()) ?? null);
     } catch (error) {
@@ -84,19 +91,42 @@ export default function UnitMarketPage(): React.ReactElement {
           {blockedReason}
         </Notice>
       </div>
+      <Notice tone="warning" className="mb-3" data-testid="unit-swindle">
+        {swindle}
+      </Notice>
       {feedback ?? (
         <UnitMarketPanel
           offers={offers}
+          priceOf={(offer) => unitOfferCharge(campaign, offer)}
+          arrivalOf={(offer) => {
+            const days = unitDeliveryDays(campaign, offer);
+            return days > 0
+              ? shownArrival(
+                  campaign,
+                  unitArrivalDay(campaign.currentDate, days),
+                )
+              : undefined;
+          }}
+          onTheWay={campaign.unitDeliveries?.map((delivery) => ({
+            ...delivery,
+            arrivesOn: shownArrival(campaign, delivery.arrivesOn),
+          }))}
           marketOpen={(campaign.options.unitMarketMethod ?? 'none') !== 'none'}
           balance={campaign.finances.balance.amount}
           units={units}
+          qualityNamesReversed={campaign.options.qualityNamesReversed}
           sale={sale}
           busy={busy}
           blockedReason={blockedReason}
+          sellOffReason={
+            campaign.options.sellUnits === false ? SELL_UNITS_OFF : undefined
+          }
           onBuy={(offerId) =>
             void run(async () => {
               const result = await buyUnit(offerId);
-              return result.applied ? undefined : result.reason;
+              if (!result.applied) return result.reason;
+              setSwindle(result.swindle ?? null);
+              return undefined;
             })
           }
           onAskPrice={(unitId) =>

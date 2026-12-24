@@ -46,6 +46,11 @@ export function deriveReconnectRoomCode(matchId: string): string | null {
   return rawRoomCode ? normalizeRoomCode(rawRoomCode) : null;
 }
 
+/** Whether a match id names a battle shared with a peer. */
+export function isP2PMatchId(matchId: string | null): boolean {
+  return matchId !== null && deriveReconnectRoomCode(matchId) !== null;
+}
+
 export async function defaultEnsureSyncRoom(matchId: string): Promise<void> {
   const store = useSyncRoomStore.getState();
   const roomCode = deriveReconnectRoomCode(matchId);

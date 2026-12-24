@@ -76,6 +76,7 @@ export interface IServerMatchHostInternals extends IServerMatchHostCaptureContex
   readonly takeOverSeat: IServerMatchHostLobbyContext['takeOverSeat'];
   readonly noteSeatReplaced: IServerMatchHostLobbyContext['noteSeatReplaced'];
   readonly unattendedSlots: readonly string[];
+  readonly isConnected: IServerMatchHostLobbyContext['isConnected'];
   readonly tryPublishOutcome: () => void;
   /** M-H3: current pause snapshot across every cause (live, not captured). */
   readonly pauseSnapshot: () => IMatchPaused | null;
@@ -145,6 +146,7 @@ export function buildReplayContext(
     safeSend: host.safeSend,
     maybeResume: host.maybeResume,
     pauseSnapshot: host.pauseSnapshot,
+    isConnected: host.isConnected,
     viewerResolver: host.viewerResolver,
     deliveryCursors: host.deliveryCursors,
     // The match store can lead the journal while a mirror write is down.
@@ -225,6 +227,7 @@ export function buildLobbyContext(
     takeOverSeat: host.takeOverSeat,
     noteSeatReplaced: host.noteSeatReplaced,
     unattendedSlots: host.unattendedSlots,
+    isConnected: host.isConnected,
     installFreshCapture: host.installFreshCapture,
     drainNewEvents: host.drainNewEvents,
     stampRollsOnNewEvents: host.stampRollsOnNewEvents,

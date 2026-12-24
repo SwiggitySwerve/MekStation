@@ -28,6 +28,8 @@ export interface EquipmentBrowserState {
   readonly viewOwner?: object;
   // Data
   readonly equipment: readonly IEquipmentItem[];
+  /** Everything this editor offers, before the filters. */
+  readonly candidates: readonly IEquipmentItem[];
   readonly filteredEquipment: readonly IEquipmentItem[];
   readonly paginatedEquipment: readonly IEquipmentItem[];
   readonly isLoading: boolean;
@@ -272,6 +274,7 @@ export function useEquipmentBrowser(
   return {
     // Data
     equipment,
+    candidates,
     filteredEquipment,
     paginatedEquipment,
     isLoading,

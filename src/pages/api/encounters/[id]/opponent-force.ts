@@ -9,6 +9,9 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import type { IEncounterOperationResult } from '@/services/encounter/EncounterRepository';
+import type { IEncounter } from '@/types/encounter';
+
 import {
   initializeApiDatabase as initOpponentForceDb,
   rejectMissingQueryString as readOpponentEncounterId,
@@ -16,10 +19,8 @@ import {
   sendOperationFailure as sendOpponentForceFailure,
   type ApiErrorResponse,
 } from '@/api-routes/routeHelpers';
-import { IEncounterOperationResult } from '@/services/encounter/EncounterRepository';
 import { getEncounterService } from '@/services/encounter/EncounterService';
 import { replaceGeneratedOpponent } from '@/services/encounter/generatedOpponent';
-import { IEncounter } from '@/types/encounter';
 import { logger } from '@/utils/logger';
 
 const ENCOUNTERS_ID_OPPONENT_FORCE_TS_FAILED_TO_SET_OPPONENT_FORCE_1 =

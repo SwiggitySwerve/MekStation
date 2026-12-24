@@ -8,6 +8,7 @@ import type { SoloSettlementReceipt } from '@/types/campaign/SoloSettlement';
 import type { IGameState } from '@/types/gameplay';
 import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
 
+import { UnitEndSign } from '@/components/ui/LogKind';
 import { formatCBills } from '@/types/campaign/Money';
 
 import { cellClass, panelClass } from '../soloUnitDisplay';
@@ -106,7 +107,12 @@ export function UnitReportTable({
                   <td className={numeric}>
                     {state ? state.pilotWounds : 'Not recorded'}
                   </td>
-                  <td className={cellClass}>{unitStatusLabel(state)}</td>
+                  <td className={cellClass}>
+                    <UnitEndSign
+                      code={unitStatusLabel(state).toLowerCase()}
+                      word={unitStatusLabel(state)}
+                    />
+                  </td>
                 </tr>
               );
             })}

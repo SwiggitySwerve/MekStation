@@ -3,16 +3,15 @@
  * through its full-save checkpoint. The clock-only intent is not the whole
  * operation: a later spend must use the balance adopted from that checkpoint.
  *
- * Real authority/session, item route, SQLite, mounted host consumer and shared
+ * Real authority/session, item route, SQLite, host surface's fold and record refresh, and shared
  * guest projection; transport/fetch are in-process adapters, not TCP/browser
  * proof. The closure row uses the existing synthetic fulfillment seam and does
  * not launch a co-op mission.
  */
-import { renderHook, waitFor } from '@testing-library/react';
+import { waitFor } from '@testing-library/react';
 
 import type { ICampaignAuthoritativeFold } from '@/lib/campaign/coop/campaignAuthoritativeFold';
 import type {
-  CampaignAppliedOutcome,
   CampaignSyncFrameHandler,
   ICampaignSyncTransport,
 } from '@/lib/campaign/coop/campaignSyncTransport';
@@ -31,8 +30,9 @@ import {
   replayed,
   useTempCampaignDatabase,
 } from '@/__tests__/api/campaigns/campaignJournalEffectsFixture';
-import { useCampaignApplicationConsumer } from '@/components/campaign/coop/useCampaignApplicationConsumer';
+import { projectStateOntoCampaignStore } from '@/components/campaign/coop/campaignCoopSurfaceHelpers';
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
+import { foldCampaignFrame } from '@/lib/campaign/coop/campaignAuthoritativeFold';
 import { projectAuthoritativeStateOntoCampaign } from '@/lib/campaign/coop/campaignMirrorProjection';
 import { registerCampaignSyncTransport } from '@/lib/campaign/coop/campaignSyncTransport';
 import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
@@ -252,12 +252,11 @@ describe('successful co-op host day advance and full-save financial checkpoint',
       );
       const baseline = events.at(-1);
       if (!baseline) throw new Error('Initial journal snapshot is missing');
-      const fold = {
+      const fold: { current: ICampaignAuthoritativeFold } = {
         current: {
           state: entry.host.getState(),
           lastSequence: baseline.sequence,
-          launchFacts: [],
-        } satisfies ICampaignAuthoritativeFold,
+        },
       };
       const mirror = useCampaignMirrorStore.getState();
       mirror.beginMirror(
@@ -270,7 +269,8 @@ describe('successful co-op host day advance and full-save financial checkpoint',
         coopSession: createGuestCoopSession(MATCH_ID, ROOM_CODE),
       };
       const delivered: ICampaignEvent[] = [];
-      const applied: CampaignAppliedOutcome[] = [];
+      const applied: boolean[] = [];
+      let folding: Promise<void> = Promise.resolve();
       const handlers = new Set<CampaignSyncFrameHandler>();
       const errors = new Set<(error: unknown) => void>();
       const pending: Array<Promise<void>> = [];
@@ -314,35 +314,28 @@ describe('successful co-op host day advance and full-save financial checkpoint',
         },
         close: jest.fn(),
         lastSeq: () => fold.current.lastSequence,
-        confirmApplied: (_offer, outcome) => {
-          applied.push(outcome);
-          return { status: 'ack-sent' };
-        },
       };
       dispose.push(registerCampaignSyncTransport(transport));
-      const mounted = renderHook(() => useCampaignApplicationConsumer());
-      const consumer = mounted.result.current.bind({
-        transport,
-        campaignId: id,
-        store,
-        role: 'host',
-        fold,
-      });
-      dispose.push(() => {
-        consumer.dispose();
-        mounted.unmount();
-      });
       dispose.push(
         entry.syncSession.attachLiveParticipant((event) => {
           delivered.push(event);
           const frame = campaignEventWireFrame(MATCH_ID, event);
-          consumer.consume({
-            ...frame,
-            appliedView: {
-              viewId: 'host-view',
-              receiptId: `receipt-${event.sequence}`,
-              previousReceiptId: `receipt-${event.sequence - 1}`,
-            },
+          // The GM surface's order: fold, project, then adopt the rewritten
+          // saved row and put the held fold back over it.
+          folding = folding.then(async () => {
+            fold.current = foldCampaignFrame(fold.current, event);
+            projectStateOntoCampaignStore(store, id, fold.current.state);
+            let adopted = true;
+            if (frame.kind === 'CampaignEvent') {
+              adopted = await useCampaignPersistenceStore
+                .getState()
+                .refreshAfterCommittedCommand({
+                  kind: 'committed',
+                  state: { campaignId: id },
+                });
+              projectStateOntoCampaignStore(store, id, fold.current.state);
+            }
+            applied.push(adopted);
           });
           handlers.forEach((handler) => handler(frame));
         }, bearer.playerId),
@@ -386,9 +379,7 @@ describe('successful co-op host day advance and full-save financial checkpoint',
         'CampaignDayAdvanced',
         'CampaignSnapshotPublished',
       ]);
-      expect(applied.every((outcome) => outcome.status === 'applied')).toBe(
-        true,
-      );
+      expect(applied.every(Boolean)).toBe(true);
 
       const spend = await entry.host.applyHostIntent(
         intentOf(id, 'spend-after-day', 'SpendFunds', {

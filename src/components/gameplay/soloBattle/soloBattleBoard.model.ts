@@ -26,6 +26,7 @@ import {
 import {
   backwardCapability,
   backwardMover,
+  withPowerReverse,
   oppositeFacing,
 } from '@/utils/gameplay/movement/backwardMove';
 import { validateCommittedMovement } from '@/utils/gameplay/movement/commitValidation';
@@ -79,7 +80,7 @@ export function buildSoloTokens(
 ): IUnitToken[] {
   return session.units.flatMap((unit) => {
     const state = session.currentState.units[unit.id];
-    if (!state) return [];
+    if (!state || state.hasRetreated) return [];
     const mine = flags.playerIds.has(unit.id);
     const { name, designName, tonnage } = soloUnitPresentation(
       unit,
@@ -151,7 +152,12 @@ export function reachableDestinations(
     backward ? backwardMover(unit) : unit,
     movementType,
     occupied,
-    backward ? backwardCapability(movement) : movement,
+    backward
+      ? backwardCapability(
+          withPowerReverse(unit, movement),
+          session.config.optionalRules,
+        )
+      : movement,
     'normal',
     {
       environmentalConditions: session.config.environmentalConditions,
@@ -201,7 +207,9 @@ export function previewMoveOrder(
     session.currentState,
   );
   const resolved = resolveRuntimeMovementCapability(unit, raw) ?? raw;
-  const capability = backward ? backwardCapability(resolved) : resolved;
+  const capability = backward
+    ? backwardCapability(resolved, session.config.optionalRules)
+    : resolved;
   const result = validateCommittedMovement({
     grid: occupied,
     unit,
@@ -289,6 +297,7 @@ export function moveAction(
   facing: number,
   movementType: SoloMovementType,
   backward = false,
+  shakeOffSwarm = false,
 ): CampaignAction {
   return {
     kind: 'Move',
@@ -297,6 +306,7 @@ export function moveAction(
     facing,
     movementType,
     ...(backward ? { backward } : {}),
+    ...(shakeOffSwarm ? { shakeOffSwarm: true as const } : {}),
   };
 }
 

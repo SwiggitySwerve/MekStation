@@ -1614,7 +1614,7 @@ async function playPassedTurn(page: Page): Promise<void> {
   await phaseAdvance(page).click();
   await expect(phaseAdvance(page)).toContainText('End turn');
   await phaseAdvance(page).click();
-  await expect(phaseAdvance(page)).toContainText('Roll initiative');
+  await expect(phaseAdvance(page)).toContainText('Roll Initiative');
 }
 
 test.describe('battle history drawer @game @command-screen', () => {

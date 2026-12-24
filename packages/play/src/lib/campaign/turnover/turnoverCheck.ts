@@ -3,6 +3,8 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import { isRosterPilotDeparted } from '@/lib/campaign/personnel/statusRules';
+import { isOfficer } from '@/lib/campaign/ranks/rankService';
+import { campaignRankSystem } from '@/lib/campaign/ranks/rankSystems';
 import { monthlySalary } from '@/lib/finances/salaryService';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
 import { Money } from '@/types/campaign/Money';
@@ -13,6 +15,7 @@ import { TURNOVER_MODIFIER_REGISTRY } from './modifierRegistry';
 import {
   ageOn,
   getInjuryModifier,
+  isInUnfinishedBattle,
   isUnderContract,
   monthsOfService,
   RETIREMENT_AGE,
@@ -22,9 +25,10 @@ export type RandomFn = () => number;
 
 const DEFAULT_PAYOUT_MULTIPLIER = 12;
 const DESERTION_THRESHOLD = 4;
-/** Months paid to someone who leaves early, and more for each year served. */
+/** MekHQ CampaignOption.java:747-756 (e7adc2c): months paid to someone who
+ * leaves, and how much of a month each year served adds, in percent. */
 const LEAVING_MONTHS = 3;
-const LEAVING_MONTHS_PER_YEAR = 0.1;
+const SERVICE_BONUS_PERCENT = 10;
 
 export interface TurnoverCheckResult {
   readonly personId: string;
@@ -49,25 +53,31 @@ export function roll2d6(random: RandomFn): number {
 }
 
 /**
- * Months of salary paid to someone who leaves in good order: the full payout
- * at retirement age or with a permanent injury, else three months and a tenth
- * for every year served. MekHQ `RetirementDefectionTracker.Payout` (e7adc2c).
+ * Months of salary paid to someone who retires. At retirement age or with a
+ * permanent injury: turnoverPayoutMultiplier months. Otherwise the months set
+ * for officers or for everyone else, plus, with the service bonus on, the
+ * bonus percent of a month for every full year served. MekHQ
+ * `RetirementDefectionTracker.getPayoutOrBonusValue` (e7adc2c).
  */
 function payoutMonths(
   entry: ICampaignRosterEntry,
   pilot: IPilot | null,
   campaign: ICampaign,
 ): number {
+  const { options } = campaign;
   const age = ageOn(entry, pilot, campaign);
   if (
     (age !== null && age >= RETIREMENT_AGE) ||
     getInjuryModifier(entry, pilot) > 0
   )
-    return (
-      campaign.options.turnoverPayoutMultiplier ?? DEFAULT_PAYOUT_MULTIPLIER
-    );
+    return options.turnoverPayoutMultiplier ?? DEFAULT_PAYOUT_MULTIPLIER;
+  const months = isOfficer(entry, campaignRankSystem(options.rankSystemCode))
+    ? (options.payoutMonthsOfficer ?? LEAVING_MONTHS)
+    : (options.payoutMonthsOthers ?? LEAVING_MONTHS);
+  if (options.payoutServiceBonus === false) return months;
   const years = Math.floor(monthsOfService(entry, campaign) / 12);
-  return LEAVING_MONTHS + years * LEAVING_MONTHS_PER_YEAR;
+  const percent = options.payoutServiceBonusPercent ?? SERVICE_BONUS_PERCENT;
+  return months + years * (percent / 100);
 }
 
 /**
@@ -87,6 +97,8 @@ function isEligibleForCheck(
   // Only active entries receive a turnover check
   if (entry.status !== CampaignPilotStatus.Active) return false;
   if (isRosterPilotDeparted(entry)) return false;
+  // `RetirementDefectionTracker.java:277` (e7adc2c).
+  if (entry.isBondsman) return false;
 
   // Commander immunity: skip the check for the unit commander when the option
   // is enabled; `isCommander` lives on the roster entry.
@@ -101,11 +113,14 @@ function calculateModifiers(
   pilot: IPilot | null,
   campaign: ICampaign,
   roster: readonly ICampaignRosterEntry[],
+  pilots: ReadonlyMap<string, IPilot>,
 ): TurnoverModifierResult[] {
-  return TURNOVER_MODIFIER_REGISTRY.map((definition) => ({
+  return TURNOVER_MODIFIER_REGISTRY.filter(
+    (definition) => definition.appliesTo?.(campaign) ?? true,
+  ).map((definition) => ({
     modifierId: definition.id,
     displayName: definition.displayName,
-    value: definition.evaluate(entry, pilot, campaign, roster),
+    value: definition.evaluate(entry, pilot, campaign, roster, pilots),
   }));
 }
 
@@ -141,11 +156,15 @@ function createSkippedResult(
  * Someone who breaks their service contract deserts whatever they roll, unless
  * a permanent injury ends it.
  *
+ * Someone out in an unfinished battle is skipped, but their two dice are still
+ * drawn, so everyone after them rolls the same.
+ *
  * @param entry - The roster entry to check.
  * @param pilot - Resolved vault pilot for the entry, or null for NPCs.
  * @param campaign - Current campaign state (for options + modifiers).
  * @param random - PRNG function (injectable for deterministic testing).
  * @param roster - Everyone in the campaign, for the office they need.
+ * @param pilots - Their pilot records, for their experience.
  */
 export function checkTurnover(
   entry: ICampaignRosterEntry,
@@ -153,12 +172,17 @@ export function checkTurnover(
   campaign: ICampaign,
   random: RandomFn,
   roster: readonly ICampaignRosterEntry[] = [entry],
+  pilots: ReadonlyMap<string, IPilot> = new Map(),
 ): TurnoverCheckResult {
   if (!isEligibleForCheck(entry, pilot, campaign)) {
     return createSkippedResult(entry, pilot);
   }
+  if (isInUnfinishedBattle(entry, campaign)) {
+    roll2d6(random);
+    return createSkippedResult(entry, pilot);
+  }
 
-  const modifiers = calculateModifiers(entry, pilot, campaign, roster);
+  const modifiers = calculateModifiers(entry, pilot, campaign, roster, pilots);
   const targetNumber = modifiers.reduce((sum, m) => sum + m.value, 0);
   const diceRoll = roll2d6(random);
   const passed = diceRoll >= targetNumber;
@@ -226,7 +250,9 @@ export function runTurnoverChecks(
 
   for (const entry of entries) {
     const pilot = pilotsByPilotId.get(entry.pilotId) ?? null;
-    results.push(checkTurnover(entry, pilot, campaign, random, entries));
+    results.push(
+      checkTurnover(entry, pilot, campaign, random, entries, pilotsByPilotId),
+    );
   }
 
   const departures = results.filter((r) => !r.passed);

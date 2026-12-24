@@ -295,6 +295,12 @@ export interface VehicleState
 
   /** Passenger slots (beyond minimum crew) */
   passengerSlots: number;
+  /**
+   * Combat vehicle crew seats beyond the required crew (BLK `extra_seats`):
+   * 0.5 t, one crew member and one item slot each. `maxExtraCrewSeats` in
+   * `construction/vehicle/crew.ts` says who may have them.
+   */
+  extraCrewSeats: number;
   /** Canonical carrying bays; omitted legacy saves have no represented bays. */
   transporters?: readonly string[];
 
@@ -383,6 +389,8 @@ export interface VehicleActions
   // Construction fields
   setStructureType: (structureType: VehicleStructureType) => void;
   setPassengerSlots: (passengerSlots: number) => void;
+  /** Whole seats from 0 to `maxExtraCrewSeats`; other counts are clamped. */
+  setExtraCrewSeats: (seats: number) => void;
   setTransporters: (transporters: readonly string[] | undefined) => void;
   setBaseChassisFireConWeight: (weight: number | undefined) => void;
   setFuelTonnage: (fuelTonnage: number | undefined) => void;
@@ -535,6 +543,7 @@ export function createDefaultVehicleState(
     structureType: VehicleStructureType.STANDARD,
     crewSize: 0,
     passengerSlots: 0,
+    extraCrewSeats: 0,
     barRating: unitType === UnitType.SUPPORT_VEHICLE ? 7 : null,
     powerAmpWeight: 0,
 

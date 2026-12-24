@@ -18,6 +18,7 @@ import React from 'react';
 
 import { Badge } from '@/components/ui/Badge';
 import { Card, CardSection } from '@/components/ui/Card';
+import { UnitEndSign } from '@/components/ui/LogKind';
 import { readDeltaExitReason } from '@/lib/battle-session/outcome/deltaExitReason';
 import {
   type ICombatOutcome,
@@ -25,6 +26,10 @@ import {
   UnitFinalStatus,
 } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+import { plural } from '@/utils/formatting/plural';
+
+import { humanLocation } from '../damageFeedback';
+import { recordedUnitName } from '../recordedUnitName';
 
 export interface CasualtyPanelProps {
   /** Hand-off shape from the engine. */
@@ -58,8 +63,11 @@ function statusBadgeVariant(
   }
 }
 
-function statusLabel(status: UnitFinalStatus): string {
-  return status.toUpperCase();
+/** The bins carry ids only, so the row gives their total. */
+function ammoLeft(bins: Readonly<Record<string, number>>): string {
+  const rounds = Object.values(bins);
+  const total = rounds.reduce((sum, left) => sum + left, 0);
+  return `${plural(total, 'shot')} in ${plural(rounds.length, 'bin')}`;
 }
 
 const EXIT_LABEL = { ejected: 'Ejected', retreated: 'Retreated' } as const;
@@ -71,7 +79,7 @@ const EXIT_LABEL = { ejected: 'Ejected', retreated: 'Retreated' } as const;
  */
 function designationFor(outcome: ICombatOutcome, unitId: string): string {
   const report = outcome.report.units.find((u) => u.unitId === unitId);
-  return report?.designation ?? unitId;
+  return recordedUnitName(report?.designation ?? unitId);
 }
 
 /**
@@ -102,7 +110,7 @@ function CasualtyRow({
               size="sm"
               data-testid={`casualty-exit-${delta.unitId}`}
             >
-              {EXIT_LABEL[exitReason]}
+              <UnitEndSign code={exitReason} word={EXIT_LABEL[exitReason]} />
             </Badge>
           ) : null}
           <Badge
@@ -110,18 +118,18 @@ function CasualtyRow({
             size="sm"
             data-testid={`casualty-status-${delta.unitId}`}
           >
-            {statusLabel(delta.finalStatus)}
+            <UnitEndSign code={delta.finalStatus} />
           </Badge>
         </div>
       </div>
       <div className="text-text-theme-secondary mt-1 text-xs">
-        Heat at end: {delta.heatEnd}
+        Heat at End: {delta.heatEnd}
         {delta.destroyedLocations.length > 0 ? (
           <>
             {' '}
-            &middot; Destroyed locations:{' '}
+            &middot; Destroyed Locations:{' '}
             <span className="text-red-400">
-              {delta.destroyedLocations.join(', ')}
+              {delta.destroyedLocations.map(humanLocation).join(', ')}
             </span>
           </>
         ) : null}
@@ -131,7 +139,7 @@ function CasualtyRow({
           className="text-text-theme-secondary mt-1 text-xs"
           data-testid={`casualty-components-${delta.unitId}`}
         >
-          Components destroyed:{' '}
+          Components Destroyed:{' '}
           <span className="text-amber-400">
             {delta.destroyedComponents.join(', ')}
           </span>
@@ -142,12 +150,8 @@ function CasualtyRow({
           className="text-text-theme-secondary mt-1 text-xs"
           data-testid={`casualty-ammo-${delta.unitId}`}
         >
-          Ammo bins remaining:{' '}
-          <span className="text-cyan-400">
-            {Object.entries(delta.ammoRemaining)
-              .map(([binId, rounds]) => `${binId}: ${rounds}`)
-              .join(', ')}
-          </span>
+          Ammo Left:{' '}
+          <span className="text-cyan-400">{ammoLeft(delta.ammoRemaining)}</span>
         </div>
       ) : null}
     </li>

@@ -20,10 +20,14 @@ import {
   IWeaponStatus,
 } from '@/types/gameplay';
 import { plural } from '@/utils/formatting/plural';
+import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
 import { unitSystemStatus } from '@/utils/gameplay/unitOrders';
 
 import { PendingPilotingChecks } from './PendingPilotingChecks';
-import { projectRecordSheetLocations } from './recordSheetLiveFacts';
+import {
+  projectRecordSheetLocations,
+  vehicleCrewState,
+} from './recordSheetLiveFacts';
 import { WeaponRow, SimpleHeatDisplay, PilotStatus } from './RecordSheetPanels';
 import { RecordSheetHeader } from './RecordSheetPanels.header';
 import {
@@ -55,6 +59,8 @@ export interface RecordSheetDisplayProps {
   maxStructure: Record<string, number>;
   /** Weapons on this unit */
   weapons: readonly IWeaponStatus[];
+  /** Who this unit swarms or is swarmed by. */
+  swarmLines?: readonly string[];
   /** Pilot name */
   pilotName: string;
   /** Gunnery skill */
@@ -180,6 +186,7 @@ export function RecordSheetDisplay({
   unitId,
   events,
   armorPerTrooper,
+  swarmLines = [],
   className = '',
 }: RecordSheetDisplayProps): React.ReactElement {
   // Per task 1.1 + 5.1: project the event stream down to the pieces
@@ -200,10 +207,12 @@ export function RecordSheetDisplay({
 
   // A platoon or squad has no heat, pilot wounds, piloting checks or locations.
   const small = smallUnitKind(state);
+  const crew = vehicleCrewState(state);
 
   const systems = [
     ...(state.shutdown ? ['Shut down'] : []),
     ...unitSystemStatus(state),
+    ...swarmLines,
   ];
 
   return (
@@ -243,11 +252,14 @@ export function RecordSheetDisplay({
       ) : (
         <>
           {/* Live status: pilot and heat share one instrument card,
-            separated by a fine divider instead of two stacked cards. */}
+            separated by a fine divider instead of two stacked cards. A unit
+            without a heat scale has no heat block. */}
           <div
             className={`mt-3 overflow-hidden rounded-md border ${SHEET_TONE.border} ${SHEET_TONE.card}`}
           >
-            <SheetHeading className="px-3 pt-2">Pilot</SheetHeading>
+            <SheetHeading className="px-3 pt-2">
+              {crew ? 'Crew' : 'Pilot'}
+            </SheetHeading>
             <PilotStatus
               name={pilotName}
               gunnery={gunnery}
@@ -255,23 +267,26 @@ export function RecordSheetDisplay({
               pilotHitCount={unitEvents.pilotHitCount}
               wounds={state.pilotWounds}
               conscious={state.pilotConscious}
+              crew={crew}
             />
-            <div className={`border-t ${SHEET_TONE.border}`}>
-              <SheetHeading
-                className="px-3 pt-2"
-                aside={
-                  <span data-testid="record-sheet-heat-sinks">
-                    {heatSinks} sinks
-                  </span>
-                }
-              >
-                Heat
-              </SheetHeading>
-              <SimpleHeatDisplay
-                heat={state.heat}
-                heatSinks={heatDissipation}
-              />
-            </div>
+            {tracksHeat(state) && (
+              <div className={`border-t ${SHEET_TONE.border}`}>
+                <SheetHeading
+                  className="px-3 pt-2"
+                  aside={
+                    <span data-testid="record-sheet-heat-sinks">
+                      {heatSinks} sinks
+                    </span>
+                  }
+                >
+                  Heat
+                </SheetHeading>
+                <SimpleHeatDisplay
+                  heat={state.heat}
+                  heatSinks={heatDissipation}
+                />
+              </div>
+            )}
           </div>
 
           <div className="mt-3 empty:hidden [&>section]:mb-0">

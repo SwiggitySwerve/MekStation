@@ -15,6 +15,7 @@ import type { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import type { ISerializedStructure } from '@/types/unit/UnitSerialization';
 
 import { UnitStats } from '@/components/customizer/shared/UnitInfoBanner';
+import { getSlotsShown } from '@/components/customizer/shared/unitStatStatus';
 import { useStableEditableMechProjectionInput } from '@/hooks/useEditableMechProjectionInput';
 import { useEquipmentCalculations } from '@/hooks/useEquipmentCalculations';
 import { useEquipmentRegistry } from '@/hooks/useEquipmentRegistry';
@@ -299,7 +300,11 @@ export function useUnitEditorRoutingStats(
     return {
       weightUsed: totalWeight,
       weightMax: tonnage,
-      slotsUsed: totalSlotsUsed,
+      slotsUsed: getSlotsShown({
+        used: totalSlotsUsed,
+        total: totalSlots,
+        placed: totalSlotsUsed - slotPlacement.pendingSlots,
+      }),
       slotsMax: totalSlots,
       heatGenerated: heatProfile?.heatGenerated,
       heatDissipation:
@@ -316,6 +321,7 @@ export function useUnitEditorRoutingStats(
     totalWeight,
     totalSlotsUsed,
     totalSlots,
+    slotPlacement,
     heatProfile,
     calculations.totalHeatDissipation,
     battleValue,

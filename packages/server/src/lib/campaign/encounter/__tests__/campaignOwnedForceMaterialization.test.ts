@@ -721,13 +721,20 @@ describe('signed mission ownership projection', () => {
     expect(result).toMatchObject({ kind: 'refused', code: 'UNOWNED_SLOT' });
   });
 
-  it('refuses three deploying contributors instead of silently dropping one', async () => {
+  it('fields all three deploying contributors, each in their own place', async () => {
     const world = await buildWorld();
     const context = signedContext(world, 3);
 
     const result = materializeSigned(world, context);
 
-    expect(result).toMatchObject({ kind: 'refused', code: 'STALE_OWNERSHIP' });
+    expect(result).toMatchObject({
+      kind: 'materialized',
+      slots: [
+        { slot: 1, ownerParticipantId: 'pid-a-guest' },
+        { slot: 2, ownerParticipantId: 'pid-m-third' },
+        { slot: 3, ownerParticipantId: 'pid-z-host' },
+      ],
+    });
   });
 
   const invalidContexts: readonly {

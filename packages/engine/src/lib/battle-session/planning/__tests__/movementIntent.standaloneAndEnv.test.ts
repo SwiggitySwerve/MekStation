@@ -477,3 +477,34 @@ describe('F2 movementIntent budget selectors — environmental maxMP & standalon
     ).toBeUndefined();
   });
 });
+
+it('counts the MP spent before a fall, and offers no jump to move on with', () => {
+  const capability = { walkMP: 6, runMP: 9, jumpMP: 6 };
+  const route = appendWaypointReducer(
+    INITIAL_MOVEMENT_INTENT_STATE,
+    leg(1),
+    Facing.North,
+  );
+  const budgets = (unit: IUnitGameState) =>
+    selectBudgetOptions(route, { unit, capability, currentHeat: 0 }).map(
+      ({ mode, ledgerMp }) => [mode, ledgerMp],
+    );
+
+  // 2 to stand and 1 for the hex.
+  expect(budgets(makeUnit({ prone: true }))).toEqual([
+    [MovementType.Walk, 3],
+    [MovementType.Run, 3],
+  ]);
+  const fallen = { mpSpent: 3, hexesMoved: 2 };
+  expect(budgets(makeUnit({ prone: true, movingOnAfterFall: fallen }))).toEqual(
+    [
+      [MovementType.Walk, 6],
+      [MovementType.Run, 6],
+    ],
+  );
+  // No jump, whatever its posture.
+  expect(budgets(makeUnit({ movingOnAfterFall: fallen }))).toEqual([
+    [MovementType.Walk, 4],
+    [MovementType.Run, 4],
+  ]);
+});

@@ -469,6 +469,16 @@ describe('the signed record of a hosted match', () => {
       check.kind === 'intact' && check.header.players.map((p) => p.playerId),
     ).toEqual([GM, GUEST]);
     expect(store.readMatchRecordState(lobby)?.sequence).toBe(1);
+
+    // The header is the match history: a seat given to AI later stays in it.
+    await store.updateMatchMeta(lobby, {
+      sideAssignments: [{ playerId: GM, side: 'player' }],
+      seats,
+    });
+    const later = store.checkMatchRecord(lobby);
+    expect(
+      later.kind === 'intact' && later.header.players.map((p) => p.playerId),
+    ).toEqual([GM, GUEST]);
   });
 
   it('continues from the cut after a rewind and keeps the proof of what it cut', async () => {

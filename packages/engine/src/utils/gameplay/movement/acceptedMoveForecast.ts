@@ -40,8 +40,10 @@ import { buildWeaponAttackTargetToHitState } from '../toHit/stateHydration';
 import { pendingAltitudeControlMovementCost } from './altitudeControlAccounting';
 import { pendingConversionMovementCost } from './conversionAccounting';
 import { pendingRuntimeMovementOptions } from './declaredOptions';
-import { hexesEnteredAlongPath } from './eventPath';
 import { getHullDownExitCost } from './hullDownExit';
+import { hexesMovedSinceGearChange } from './mixedMove';
+import { orderOfTheTurn } from './movingOnAfterFall';
+import { standingMover } from './sprint';
 import { terrainAt, terrainFeaturesFromTag } from './terrainFeatureQueries';
 
 export interface IAcceptedMoveForecast {
@@ -69,7 +71,7 @@ interface IAcceptedMoveInput {
   readonly standUpMode?: StandUpMode;
   readonly validated: Pick<
     Extract<CommittedMovementValidationResult, { valid: true }>,
-    'path' | 'mpCost' | 'heatGenerated'
+    'path' | 'mpCost' | 'heatGenerated' | 'backward' | 'backwardHexes'
   >;
 }
 
@@ -91,7 +93,7 @@ export function forecastAcceptedMove({
   const stand =
     rosterUnit &&
     projectRosterStandUpPsr(
-      unit,
+      standingMover(unit, movementType),
       rosterUnit,
       capability,
       standUpMode ?? 'normal',
@@ -104,6 +106,13 @@ export function forecastAcceptedMove({
   // Price the route conditional on standing. The first roll is resolved
   // separately, before the engine can declare this movement.
 
+  const ofTheTurn = orderOfTheTurn(session, unit, {
+    heatGenerated: validated.heatGenerated,
+    hexesMoved: hexesMovedSinceGearChange(
+      validated.path,
+      validated.backwardHexes,
+    ),
+  });
   const declared = movementDeclaredPayload({
     unitId: unit.id,
     from: unit.position,
@@ -111,14 +120,17 @@ export function forecastAcceptedMove({
     facing,
     movementType,
     mpUsed: validated.mpCost,
-    heatGenerated: validated.heatGenerated,
+    heatGenerated: ofTheTurn.heatGenerated,
     path: validated.path,
     options: {
       ...pendingRuntimeMovementOptions(
         pendingConversionMovementCost(unit),
         pendingAltitudeControlMovementCost(unit),
       ),
-      hexesMoved: hexesEnteredAlongPath(validated.path),
+      hexesMoved: ofTheTurn.hexesMoved,
+      afterFall: ofTheTurn.afterFall,
+      backward: validated.backward,
+      backwardHexes: validated.backwardHexes,
       standUpAttempt,
       standUpSucceeded: standUpAttempt,
       standUpMode: standUpMode ?? 'normal',

@@ -15,13 +15,14 @@ import type { IAttackEvent } from '../../ai/AIPlayerEvents';
 import type { IWeapon } from '../../ai/types';
 import type { WeaponAttackManifestResolver } from './weaponAttackManifest';
 
+import { withFireModes } from '../../ai/AIWeaponFireModes';
 import { createMinimalWeapon } from '../SimulationRunnerSupport';
 import {
   appendWeaponAttackInvalidEvent,
   declaredAttackPayloadMaps,
   isUnavailableWeaponAttackTarget,
 } from './weaponAttackContext';
-import { findINarcNemesisRedirectTarget } from './weaponAttackDesignatorMarkers';
+import { findINarcNemesisInterceptors } from './weaponAttackDesignatorMarkers';
 import {
   getSelectedFiringMode,
   selectedAmmoWeaponType,
@@ -57,7 +58,10 @@ export function declareWeaponAttackMount(options: {
   readonly weaponsByUnit?: ReadonlyMap<string, readonly IWeapon[]>;
   readonly environmentalConditions?: IEnvironmentalConditions;
 }): IDeclaredWeaponShot | undefined {
-  let targetId = attackTargetIdForWeapon(options.attackEvent, options.weaponId);
+  const targetId = attackTargetIdForWeapon(
+    options.attackEvent,
+    options.weaponId,
+  );
   const targetValidation = validateDeclaredAttackTarget({
     currentState: options.currentState,
     events: options.events,
@@ -91,7 +95,7 @@ export function declareWeaponAttackMount(options: {
     options.weaponId,
     options.attackEvent.payload,
   );
-  const baseWeapon = loadedWeapon(
+  const loaded = loadedWeapon(
     workingMachineGunArray(
       hydratedWeapon ?? createMinimalWeapon(options.weaponId),
       Array.from(options.weaponLookup.values()),
@@ -99,6 +103,11 @@ export function declareWeaponAttackMount(options: {
     ),
     fireMode,
     options.currentState.units[options.unitId]?.ammoState,
+  );
+  // A pulse module's mode is the unit's, not the catalog weapon's.
+  const baseWeapon = withFireModes(
+    loaded,
+    entryAt(options.currentState.units, options.unitId),
   );
   const selectedModeId =
     options.attackEvent.payload.weaponModes?.[options.weaponId];
@@ -113,18 +122,6 @@ export function declareWeaponAttackMount(options: {
       selectedMode,
       selectedAMSWeaponId,
     });
-  const nemesisRedirectTargetId = findINarcNemesisRedirectTarget({
-    currentState: options.currentState,
-    attackerId: options.unitId,
-    targetId,
-    weapon: baseWeapon,
-    selectedMode,
-    ammoWeaponType,
-  });
-  if (nemesisRedirectTargetId !== undefined) {
-    targetId = nemesisRedirectTargetId;
-  }
-
   const attackerNow = entryAt(options.currentState.units, options.unitId);
   const targetNow = options.currentState.units[targetId];
   if (!targetNow || isUnavailableWeaponAttackTarget(targetNow))
@@ -193,34 +190,83 @@ export function declareWeaponAttackMount(options: {
     return undefined;
   }
 
-  const shot: IDeclaredWeaponShot = {
+  const shotAt = (
+    id: string,
+    position: typeof targetNow.position,
+    context: typeof shotContext,
+  ): IDeclaredWeaponShot => ({
     events: options.events,
     gameId: options.gameId,
     attackerId: options.unitId,
-    targetId,
+    targetId: id,
     weaponId: options.weaponId,
     baseWeapon,
     selectedMode,
     d6Roller: options.d6Roller,
-    indirectFireResolution: shotContext.indirectFireResolution,
-    targetHex: targetNow.position,
-    indirectFirePenalty: shotContext.indirectFirePenalty,
+    indirectFireResolution: context.indirectFireResolution,
+    targetHex: position,
+    indirectFirePenalty: context.indirectFirePenalty,
     ammoWeaponType,
-    declaredAttack: shotContext.declaredAttack,
+    declaredAttack: context.declaredAttack,
     declaredWeaponModes,
     declaredSelectedAMSWeaponIds,
-    rangeBracket: shotContext.rangeBracket,
-    firingArc: shotContext.firingArc,
-    targetPartialCover: shotContext.targetPartialCover,
-    aimedLocation: shotContext.aimedLocation,
-    damageableCoverProvider: shotContext.damageableCoverProvider,
+    rangeBracket: context.rangeBracket,
+    firingArc: context.firingArc,
+    targetPartialCover: context.targetPartialCover,
+    aimedLocation: context.aimedLocation,
+    calledShotDirection: context.calledShotDirection,
+    damageableCoverProvider: context.damageableCoverProvider,
     grid: options.grid,
     optionalRules: options.optionalRules,
     getOrSeedManifest: options.getOrSeedManifest,
     manifestsByUnit: options.manifestsByUnit,
     weaponsByUnit: options.weaponsByUnit,
     selectedAMSWeaponId,
-    distance: shotContext.distance,
+    distance: context.distance,
+  });
+  // A redirected shot is no secondary target (ComputeAttackerToHitMods.java:209)
+  // and has no anti-missile system chosen against it.
+  const nemesisShots = findINarcNemesisInterceptors({
+    currentState: options.currentState,
+    attackerId: options.unitId,
+    targetId,
+    weapon: baseWeapon,
+    selectedMode,
+    ammoWeaponType,
+  }).flatMap((id) => {
+    const unit = entryAt(options.currentState.units, id);
+    const legality = evaluateRunnerMountPreShotLegality({
+      ...options,
+      attackerNow,
+      targetNow: unit,
+      baseWeapon,
+      weaponRoster,
+      fireMode,
+    });
+    if (!legality.legal || legality.deferredWaterInvalid) return [];
+    const context = buildWeaponAttackShotContext({
+      ...options,
+      events: [...options.events],
+      primaryTargetId: id,
+      attackerNow,
+      targetNow: unit,
+      targetId: id,
+      baseWeapon,
+      selectedMode,
+      ammoWeaponType,
+    });
+    return context
+      ? [
+          {
+            ...shotAt(id, unit.position, context),
+            selectedAMSWeaponId: undefined,
+          },
+        ]
+      : [];
+  });
+  const shot: IDeclaredWeaponShot = {
+    ...shotAt(targetId, targetNow.position, shotContext),
+    ...(nemesisShots.length > 0 && { nemesisShots }),
   };
   return declareWeaponAttackShot(options.currentState, shot) ? shot : undefined;
 }

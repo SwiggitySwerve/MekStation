@@ -10,6 +10,13 @@ export const CONTRACT_TERMS = [
 
 export type ContractTerm = (typeof CONTRACT_TERMS)[number];
 
+/** The shares of a contract that a campaign option can scale. */
+export type ScaledContractShare =
+  | 'support'
+  | 'battleLoss'
+  | 'transport'
+  | 'salvage';
+
 /** The step, 1 to 17, each term stands on. */
 export type IContractTermSteps = Readonly<Record<ContractTerm, number>>;
 
@@ -20,6 +27,13 @@ export interface IContractTerms {
   readonly agreed: IContractTermSteps;
   /** Base pay in C-bills at full pay, which `agreed.pay` takes a share of. */
   readonly fullPay: number;
+  /**
+   * The terms the employer holds as non-negotiable: neither raised nor
+   * lowered. Offers saved earlier have none.
+   */
+  readonly locked?: readonly ContractTerm[];
+  /** The campaign's multipliers when the offer was made; one left out is 1. */
+  readonly multipliers?: Readonly<Partial<Record<ScaledContractShare, number>>>;
   /** The one haggling attempt, once it is spent. */
   readonly haggle?: IContractHaggle;
 }

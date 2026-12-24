@@ -112,6 +112,8 @@ export type CampaignAckOutcome =
 interface IRetainedParticipant {
   readonly acknowledged: number;
   readonly delivered: number;
+  /** The latest event of those that the viewer was shown. */
+  readonly sent: number;
 }
 
 /** The outcome of a guest resync. */
@@ -199,13 +201,6 @@ export class CampaignSyncSession {
    * that nothing could ever drain.
    */
   private readonly liveByParticipant = new Map<string, Set<() => void>>();
-  /**
-   * The receipt arm's live application views, keyed by participant: each
-   * probe answers whether that view still owes its participant an
-   * acknowledgement of work it holds. The receipt arm never joins through
-   * `joinMember`, so `retained` has no row for it to read.
-   */
-  private readonly applicationViews = new Map<string, Set<() => boolean>>();
   private readonly progressionAckWait = new ProgressionAckWait();
   private readonly progressionReaders: ICampaignProgressionReaders | undefined;
 
@@ -371,9 +366,9 @@ export class CampaignSyncSession {
     return createCampaignViewerWireGate(
       this.wireViewer(participantId),
       sink,
-      (event) => {
+      (event, sent) => {
         if (participantId !== undefined) {
-          this.noteDelivered(participantId, event.sequence);
+          this.noteDelivered(participantId, event.sequence, sent);
         }
       },
     );
@@ -480,6 +475,7 @@ export class CampaignSyncSession {
     this.retained.set(participantId, {
       acknowledged: revision,
       delivered: revision,
+      sent: revision,
     });
   };
 
@@ -520,8 +516,20 @@ export class CampaignSyncSession {
   joinMember = async (
     rawSink: CampaignGuestSink,
     participantId?: string,
+    lastSeq?: number,
   ): Promise<ICampaignJoinResult> => {
-    if (!this.opened || this.isPaused()) {
+    // A rejoin from a sequence the log holds, no further back than
+    // `RESYNC_SNAPSHOT_GAP`, gets the events after it and no baseline. It
+    // only reads, so a paused session serves it too.
+    const gap =
+      lastSeq === undefined
+        ? undefined
+        : (await this.currentRevision()) - lastSeq;
+    const resume =
+      gap !== undefined && gap >= 0 && gap <= RESYNC_SNAPSHOT_GAP
+        ? lastSeq
+        : undefined;
+    if (!this.opened || (resume === undefined && this.isPaused())) {
       return { ok: false, delivered: [], disconnect: () => {} };
     }
     const gate = this.admitToWire(rawSink, participantId);
@@ -529,22 +537,38 @@ export class CampaignSyncSession {
     const delivered: ICampaignEvent[] = [];
     const buffered: ICampaignEvent[] = [];
     const liveUnsub = this.host.subscribe((event) => buffered.push(event));
-    const revision = await this.currentRevision();
+    const revision = resume ?? (await this.currentRevision());
     const history = await this.host.getEventLog().getCampaignEvents(0);
-    const baseline = this.buildBaselineEvent(revision, participantId, history);
     gate.seed(history);
-    delivered.push(baseline);
-    // Already projected for this viewer and not a log event: the gate
-    // does not step on it.
-    rawSink(baseline);
-    const viewer = this.wireViewer(participantId);
-    replayCampaignMissionLaunches(
-      history,
-      revision,
-      (scope) => campaignScopeAdmits(scope, viewer),
-      rawSink,
-      delivered,
-    );
+    if (resume === undefined) {
+      const baseline = this.buildBaselineEvent(
+        revision,
+        participantId,
+        history,
+      );
+      delivered.push(baseline);
+      // Already projected for this viewer and not a log event: the gate
+      // does not step on it.
+      rawSink(baseline);
+      const viewer = this.wireViewer(participantId);
+      replayCampaignMissionLaunches(
+        history,
+        revision,
+        (scope) => campaignScopeAdmits(scope, viewer),
+        rawSink,
+        delivered,
+      );
+    } else if (
+      participantId !== undefined &&
+      participantId !== this.host.getHostPlayerId()
+    ) {
+      // Retained before the tail, so each frame moves its marks.
+      this.retained.set(participantId, {
+        acknowledged: resume,
+        delivered: resume,
+        sent: resume,
+      });
+    }
 
     // The highest revision this join actually handed the participant.
     // The baseline IS `revision`; the tail can carry more when the host
@@ -563,6 +587,7 @@ export class CampaignSyncSession {
     liveUnsub();
 
     if (
+      resume === undefined &&
       participantId !== undefined &&
       participantId !== this.host.getHostPlayerId()
     ) {
@@ -585,6 +610,7 @@ export class CampaignSyncSession {
       this.retained.set(participantId, {
         acknowledged: revision,
         delivered: deliveredRevision,
+        sent: deliveredRevision,
       });
     }
 
@@ -645,7 +671,7 @@ export class CampaignSyncSession {
         delivered.push(baseline);
         rawSink(baseline);
         if (participantId !== undefined) {
-          this.noteDelivered(participantId, revision);
+          this.noteDelivered(participantId, revision, true);
         }
         const viewer = this.wireViewer(participantId);
         replayCampaignMissionLaunches(
@@ -691,9 +717,10 @@ export class CampaignSyncSession {
   };
 
   /**
-   * Raise a retained participant's delivered watermark. Called after a
-   * frame is handed to an identified sink from `joinMember` or
-   * `resyncGuest`.
+   * Raise a retained participant's delivered watermark. Called after an
+   * event is offered to an identified sink. `sent` is false when the
+   * viewer may not see it: it can never be acknowledged, so a participant
+   * who has acknowledged everything sent to them counts as caught up.
    *
    * A no-op for someone not retained: an unidentified sink and a departed
    * participant both have no ledger row to raise, and inventing one here
@@ -707,10 +734,20 @@ export class CampaignSyncSession {
    * be unreachable code that no test could ever turn red — which is the
    * shape of the `Math.max` this file used to carry.
    */
-  private noteDelivered = (participantId: string, sequence: number): void => {
+  private noteDelivered = (
+    participantId: string,
+    sequence: number,
+    sent: boolean,
+  ): void => {
     const entry = this.retained.get(participantId);
     if (entry === undefined) return;
-    this.retained.set(participantId, { ...entry, delivered: sequence });
+    const caughtUp = !sent && entry.acknowledged >= entry.sent;
+    this.retained.set(participantId, {
+      acknowledged: caughtUp ? sequence : entry.acknowledged,
+      delivered: sequence,
+      sent: sent ? sequence : entry.sent,
+    });
+    if (caughtUp) this.progressionAckWait.notify();
   };
 
   /**
@@ -753,38 +790,11 @@ export class CampaignSyncSession {
     if (!Number.isInteger(revision) || revision < 0) return 'invalid-revision';
     if (revision > entry.delivered) return 'ahead-of-delivery';
     if (revision <= entry.acknowledged) return 'stale';
-    this.retained.set(participantId, { ...entry, acknowledged: revision });
+    // Nothing after the last event sent can be acknowledged by name.
+    const acknowledged = revision >= entry.sent ? entry.delivered : revision;
+    this.retained.set(participantId, { ...entry, acknowledged });
     this.progressionAckWait.notify();
     return 'applied';
-  };
-
-  /**
-   * Register a receipt-arm application view for `participantId`. `owes`
-   * answers whether the view holds work its participant has yet to
-   * acknowledge; the returned function deregisters it. Either way a
-   * waiting progression re-judges.
-   */
-  trackApplicationView = (
-    participantId: string,
-    owes: () => boolean,
-  ): (() => void) => {
-    const views = this.applicationViews.get(participantId) ?? new Set();
-    views.add(owes);
-    this.applicationViews.set(participantId, views);
-    return () => {
-      views.delete(owes);
-      if (views.size === 0) this.applicationViews.delete(participantId);
-      this.progressionAckWait.notify();
-    };
-  };
-
-  /**
-   * A receipt-arm acknowledgement reached its end - committed, or refused,
-   * found stale or abandoned - so its view no longer owes it; a waiter
-   * re-judges now.
-   */
-  noteApplicationSettled = (): void => {
-    this.progressionAckWait.notify();
   };
 
   /**
@@ -811,16 +821,10 @@ export class CampaignSyncSession {
           inFlight: this.acknowledgementInFlight,
         });
 
-  /**
-   * Legacy arm: live, handed the head, and short of it. Receipt arm: a
-   * live application view still owes it an acknowledgement.
-   */
+  /** Live, handed the head, and short of it. */
   private acknowledgementInFlight = async (
     participantId: string,
   ): Promise<boolean> => {
-    for (const owes of this.applicationViews.get(participantId) ?? []) {
-      if (owes()) return true;
-    }
     const entry = this.retained.get(participantId);
     if (entry === undefined || !this.liveByParticipant.has(participantId)) {
       return false;
@@ -852,8 +856,7 @@ export class CampaignSyncSession {
    */
   /** Whether this participant has a live view of the session right now. */
   isParticipantAttached = (participantId: string): boolean =>
-    this.liveByParticipant.has(participantId) ||
-    this.applicationViews.has(participantId);
+    this.liveByParticipant.has(participantId);
 
   applyCommittedParticipantRemoval = (
     event: ICampaignEvent<'ParticipantRemoved'>,

@@ -25,7 +25,10 @@ import {
   connectCampaignSyncTransport,
   getActiveCampaignSyncTransport,
 } from '@/lib/campaign/coop/campaignSyncTransport';
-import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
+import {
+  rememberHostedCoopMatch,
+  storeCoopCampaignToken,
+} from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import {
   _resetCoopRuntimeSessions,
   publishCoopParticipation,
@@ -135,7 +138,10 @@ jest.mock('@/stores/campaign/useCampaignPersistenceStore', () => {
     useCampaignPersistenceStore: Object.assign(
       (selector: (state: typeof persistenceState) => unknown) =>
         selector(persistenceState),
-      { getState: () => persistenceState },
+      {
+        getState: () => persistenceState,
+        subscribe: () => () => undefined,
+      },
     ),
   };
 });
@@ -366,6 +372,112 @@ describe('CoopMissionLaunchPage - staged participation sync', () => {
       screen.getByRole('button', { name: 'Launch Mission' }),
     ).toBeDisabled();
     expect(mockLaunchCoopMission).not.toHaveBeenCalled();
+  });
+
+  describe('a force holding a unit that stays home', () => {
+    const SENTENCE =
+      "The cockpit is broken. Repair it before this 'Mech goes out.";
+    const brokenCockpit = {
+      currentStructurePerLocation: { center_torso: 20, head: 3 },
+      destroyedLocations: [],
+      destroyedComponents: [
+        {
+          location: 'head',
+          slot: 2,
+          componentType: 'cockpit',
+          name: 'Cockpit',
+        },
+      ],
+    };
+    const forcesOf = (...forces: IForce[]) =>
+      new Map(forces.map((force) => [force.id, force]));
+
+    async function open(
+      role: 'host' | 'guest',
+      forceIds: readonly string[],
+      broken: boolean,
+    ) {
+      if (role === 'host') rememberHostedCoopMatch('match-launch-1', 'host');
+      const campaign = makeSoloLaunchCampaign('Damaged company');
+      mockGetCampaign.mockReturnValue({
+        ...campaign,
+        rootForceId: 'force-a',
+        forces: forcesOf(
+          ...forceIds.map((id) => makeForce(id, [`unit-${id}`])),
+        ),
+        unitCombatStates: broken ? { 'unit-force-a': brokenCockpit } : {},
+        coopSession:
+          role === 'host'
+            ? createHostCoopSession('ABC234', 'match-launch-1')
+            : createGuestCoopSession('match-launch-1', 'ABC234'),
+      });
+      await act(async () => {
+        render(<CoopMissionLaunchPage />);
+      });
+    }
+    const ownOptions = () =>
+      Array.from(
+        screen.getByTestId('mission-force-own').querySelectorAll('option'),
+      ).map((option) => [option.value, option.disabled]);
+
+    it('is not the host opening pick and cannot be picked', async () => {
+      await open('host', ['force-a', 'force-b'], true);
+
+      expect(screen.getByTestId('mission-force-own')).toHaveValue('force-b');
+      expect(ownOptions()).toEqual([
+        ['force-a', true],
+        ['force-b', false],
+      ]);
+      expect(screen.getByTestId('mission-force-stays-home')).toHaveTextContent(
+        `unit-force-a: ${SENTENCE}`,
+      );
+      expect(
+        screen.getByRole('link', { name: 'Move Units Between Forces' }),
+      ).toHaveAttribute('href', '/gameplay/campaigns/campaign-coop-1/forces');
+    });
+
+    it.each(['host', 'guest'] as const)(
+      'disables Deploy for the %s when it is the only force, and says why',
+      async (role) => {
+        await open(role, ['force-a'], true);
+
+        const deploy = screen.getByTestId('participation-deploy');
+        expect(deploy).toBeDisabled();
+        expect(deploy).toHaveAccessibleDescription(
+          expect.stringContaining(`unit-force-a: ${SENTENCE}`),
+        );
+        expect(screen.getByTestId('participation-command-hq')).toHaveAttribute(
+          'aria-pressed',
+          'true',
+        );
+        expect(
+          screen.queryByText('You have no force to deploy with.'),
+        ).not.toBeInTheDocument();
+      },
+    );
+
+    it('is offered to the guest only as a choice that cannot be picked', async () => {
+      await open('guest', ['force-a', 'force-b'], true);
+      await act(async () => {
+        screen.getByTestId('participation-deploy').click();
+      });
+
+      expect(screen.getByTestId('mission-force-own')).toHaveValue('force-b');
+      expect(ownOptions()).toEqual([
+        ['force-a', true],
+        ['force-b', false],
+      ]);
+    });
+
+    it('picks as before once the unit is repaired', async () => {
+      await open('host', ['force-a'], false);
+
+      expect(screen.getByTestId('participation-deploy')).toBeEnabled();
+      expect(screen.getByTestId('mission-force-own')).toHaveValue('force-a');
+      expect(
+        screen.queryByTestId('mission-force-stays-home'),
+      ).not.toBeInTheDocument();
+    });
   });
 
   it('waits for authority before presenting fresh mirrored units for selection', async () => {
@@ -1065,6 +1177,7 @@ describe('CoopMissionLaunchPage - creator binding and reseat (P2CG1G2)', () => {
     mockGetCampaign.mockReset();
     _resetCoopRuntimeSessions();
     window.sessionStorage.clear();
+    rememberHostedCoopMatch(MATCH, 'pid-gm-1');
     // The seat's playerId comes from this stored token, never the page's
     // 'host'/'guest' labels.
     storeCoopCampaignToken({

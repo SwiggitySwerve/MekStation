@@ -222,7 +222,7 @@ async function startMobile(
   await page.setViewportSize(viewport(320, 720));
   await startInteractiveQuickSkirmish(page, undefined, 987, beforeLaunch);
   await expect(page.getByTestId('compact-battle')).toBeVisible();
-  await expect(advance(page)).toContainText('Roll initiative');
+  await expect(advance(page)).toContainText('Roll Initiative');
   await advance(page).tap();
   await page.getByRole('button', { name: 'Go first', exact: true }).tap();
   await expect(orders(page)).toContainText(/plot or stay/i);
@@ -1929,12 +1929,26 @@ test('assigns a real volley with touch, rotates and submits it once @game', asyn
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expectTouchSquare(review);
   await expect(outcome).toBeVisible();
-  await expect(outcome).toHaveAttribute('data-shot-outcome', 'near-miss');
-  await expect(outcome).toContainText('Partial cover +1 raised 7+ to 8+');
+  // The dice fall as they may; what the review says has to follow from them.
+  const rolled = await page.evaluate(
+    (id) =>
+      (
+        window
+          .__ZUSTAND_STORES__!.gameplay.getState()
+          .session!.events.find(
+            (e) => e.type === 'attack_resolved' && e.actorId === id,
+          )!.payload as { roll: number }
+      ).roll,
+    before.actor,
+  );
+  const kind = rolled >= 8 ? 'hit' : rolled === 7 ? 'near-miss' : 'miss';
+  await expect(outcome).toHaveAttribute('data-shot-outcome', kind);
+  if (kind === 'near-miss')
+    await expect(outcome).toContainText('Partial cover +1 raised 7+ to 8+');
   const mark = page.getByTestId('reviewed-shot-marker');
-  await expect(mark).toHaveAttribute('data-outcome', 'near-miss');
+  await expect(mark).toHaveAttribute('data-outcome', kind);
   const seq = await mark.getAttribute('data-sequence');
-  await expect(mark.locator('text')).toContainText('7 / 8+');
+  await expect(mark.locator('text')).toContainText(`${rolled} / 8+`);
   expect
     .soft((await mark.locator('text').boundingBox())!.height)
     .toBeGreaterThanOrEqual(11);

@@ -12,7 +12,7 @@ import {
 
 import { plotGroundRoute } from './interactiveQuickSkirmish';
 import {
-  aimWheelAtFirstTarget,
+  aimWheelIfTarget,
   battleAdvance,
   openBattleDetails,
 } from './sharedBattle';
@@ -325,6 +325,45 @@ export async function launch(page: Page): Promise<IBattle> {
   return battle;
 }
 
+/**
+ * The walkable neighbour hex nearest to the enemy. The step also turns the unit
+ * towards it, so its weapons bear in the attack phase.
+ */
+async function stepTowardsEnemy(
+  page: Page,
+  unitId: string,
+  units: IBattle['session']['currentState']['units'],
+): Promise<string> {
+  const own = units[unitId].position;
+  const enemy = Object.values(units).find(({ side }) => side !== 'player')!;
+  const steps = [
+    [0, -1],
+    [1, -1],
+    [1, 0],
+    [0, 1],
+    [-1, 1],
+    [-1, 0],
+  ]
+    .map(([dq, dr]) => {
+      const q = own.q + dq;
+      const r = own.r + dr;
+      const [x, y] = [q - enemy.position.q, r - enemy.position.r];
+      const distance = Math.max(Math.abs(x), Math.abs(y), Math.abs(x + y));
+      return { id: `hex-${q}-${r}`, distance };
+    })
+    .sort((a, b) => a.distance - b.distance);
+  const walkable = page.locator(
+    '[data-reachable="true"][data-movement-option-costs*="walk:"]',
+  );
+  await expect(walkable.first()).toBeAttached();
+  const ids = await walkable.evaluateAll((cells) =>
+    cells.map((cell) => cell.getAttribute('data-testid')),
+  );
+  const step = steps.find(({ id }) => ids.includes(id));
+  expect(step, 'a neighbour hex to walk to').toBeDefined();
+  return step!.id;
+}
+
 export async function playManually(
   page: Page,
   opening: IBattle,
@@ -337,25 +376,32 @@ export async function playManually(
   await page.setViewportSize({ width: 390, height: 844 });
   const board = page.getByTestId('solo-battle-board');
   await expect(board.getByTestId('compact-battle')).toBeVisible();
-  for (let step = 0; step < 16 && !(moved && opponent && fired); step++) {
+  for (let step = 0; step < 40 && !(moved && opponent && fired); step++) {
     await expect(board).toHaveAttribute('aria-busy', 'false');
     const { activeUnitId, session } = current;
     const { phase, units } = session.currentState;
     const own = activeUnitId && units[activeUnitId]?.side === 'player';
     let commandButton: Locator;
     let kind: 'Action' | 'StepOpponent' = 'Action';
+    let shot = false;
     if (own && phase === 'movement') {
       await expect(board.getByTestId('firing-arc-overlay')).toBeVisible();
-      const { q, r } = units[activeUnitId!].position;
-      await plotGroundRoute(page, 'mouse', `hex-${q}-${r - 1}`);
+      await plotGroundRoute(
+        page,
+        'mouse',
+        await stepTowardsEnemy(page, activeUnitId!, units),
+      );
       await page.getByTestId('compact-orders').click();
       await page.getByTestId('budget-option-walk').click();
       await expect(page.getByTestId('waypoint-route-total')).toBeVisible();
       commandButton = page.getByTestId('movement-lock-in-btn');
       moved = true;
     } else if (own && phase === 'weapon_attack') {
-      commandButton = (await aimWheelAtFirstTarget(page)).fire;
-      fired = true;
+      const aim = await aimWheelIfTarget(page);
+      // An enemy behind the unit is out of reach; shoot in a later turn.
+      commandButton = aim?.fire ?? button(page, 'Hold Fire');
+      fired ||= aim !== null;
+      shot = aim !== null;
     } else if (own) {
       await page.getByTestId('compact-orders').click();
       commandButton = button(page, 'Pass activation');
@@ -377,10 +423,10 @@ export async function playManually(
     const label = await commandButton.innerText();
     const { battle } = await after(page, kind, () => commandButton.click());
     expect(battle.expectedEvents).toBeGreaterThan(current.expectedEvents);
-    if (label === 'Roll initiative') {
+    if (label === 'Roll Initiative') {
       expect(
         battle.session.events.filter((e) => e.type === 'initiative_rolled'),
-      ).toHaveLength(1);
+      ).toHaveLength(battle.session.currentState.turn);
       expect(battle.session.currentState).not.toHaveProperty('firstMover');
     }
     if (own && phase === 'movement') {
@@ -392,13 +438,14 @@ export async function playManually(
     }
     if (label === 'Lock movement')
       await expect(board.getByTestId('movement-arrow')).toHaveCount(0);
-    if (own && phase === 'weapon_attack') {
-      expect(
-        battle.session.events.some((e) => e.type === 'attack_declared'),
-      ).toBe(true);
-      expect(
-        battle.session.events.some((e) => e.type === 'attack_resolved'),
-      ).toBe(false);
+    if (shot) {
+      const added = battle.session.events
+        .slice(current.session.events.length)
+        .map(({ type }) => type);
+      expect(added).toContain('attack_declared');
+      // Shots land together, once everyone has declared theirs.
+      if (battle.activeUnitId && battle.session.currentState.phase === phase)
+        expect(added).not.toContain('attack_resolved');
     }
     current = battle;
   }

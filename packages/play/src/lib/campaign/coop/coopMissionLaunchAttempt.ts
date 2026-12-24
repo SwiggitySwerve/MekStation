@@ -1,7 +1,7 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { CoopParticipationChoice } from '@/types/campaign/CoopCampaign';
 
-import { TACTICAL_PLAYER_SLOTS } from '@/lib/campaign/authority/campaignCreationCheckpoint';
+import { MISSION_DEPLOY_LIMIT } from '@/lib/campaign/coop/missionPlaces';
 import { encounterPath } from '@/services/encounter/encounterApiPath';
 
 import type { LaunchCoopMissionResult } from './launchCoopMission';
@@ -185,7 +185,7 @@ export function coopLaunchReadiness(
   const allChosen = choices.length > 1 && !choices.includes(undefined);
   const deploying = choices.filter((choice) => choice === 'deploy').length;
   const noDeploy = allChosen && deploying === 0;
-  const tooManyDeploy = deploying > TACTICAL_PLAYER_SLOTS.length;
+  const tooManyDeploy = deploying > MISSION_DEPLOY_LIMIT;
   return {
     allChosen,
     noDeploy,

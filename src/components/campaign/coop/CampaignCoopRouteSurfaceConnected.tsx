@@ -31,6 +31,7 @@ import {
   submitGuestProposalToHost,
   subscribeCoopPendingProposals,
 } from '@/lib/campaign/coop/coopRuntimeSession';
+import { useHostsCoopSession } from '@/lib/campaign/hooks/useHostsCoopSession';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
 import { applyBattleExperience } from '@/stores/campaign/guestBattleExperience';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
@@ -52,7 +53,7 @@ import {
 } from './campaignCoopSurfaceHelpers';
 import { pendingProposalFromWire } from './pendingProposalFromWire';
 import { SharedBattleRulesPanelConnected } from './SharedBattleRulesPanelConnected';
-import { useCampaignApplicationConsumer } from './useCampaignApplicationConsumer';
+import { useCampaignQuietWatch } from './useCampaignQuietWatch';
 import { coopMemberName, useCoopParticipants } from './useCoopParticipants';
 import { promptsRulesRead } from './useSharedBattleRules';
 
@@ -80,7 +81,11 @@ export function CampaignCoopRouteSurfaceConnected({
 }: CampaignCoopRouteSurfaceConnectedProps): React.ReactElement | null {
   const store = useCampaignStore();
   const campaignId = campaign?.id;
-  const coopMode = campaign?.coopSession?.mode;
+  const hostsSession = useHostsCoopSession(campaign?.coopSession);
+  // A browser that only holds a host-mode record opens no host connection.
+  const sessionMode = campaign?.coopSession?.mode;
+  const coopMode =
+    sessionMode === 'host' && !hostsSession ? undefined : sessionMode;
   const roomCode = campaign?.coopSession?.roomCode;
   const matchId = getCoopMatchId(campaign?.coopSession);
   const mirrorCampaign = useCampaignMirrorStore((state) => state.campaign);
@@ -102,6 +107,10 @@ export function CampaignCoopRouteSurfaceConnected({
     null,
   );
   const [runtimeReady, setRuntimeReady] = useState(false);
+  // True while the campaign transport is retrying a dropped connection.
+  const [reconnecting, setReconnecting] = useState(false);
+  // True once the campaign transport has given up for good.
+  const [closed, setClosed] = useState(false);
   const [savedFrames, setSavedFrames] = useState(0);
   const countSavedFrame = useCallback(
     (message: IServerMessage): void => {
@@ -111,13 +120,12 @@ export function CampaignCoopRouteSurfaceConnected({
   );
   const latestCampaignRef = useRef<ICampaign | null>(campaign);
   latestCampaignRef.current = campaign;
-  // Receipt-mode application (P2CF2): idle unless a transport is bound to
-  // this campaign, which no production creator does before Task 14.
+  // Rejoins a transport that stays quiet after binding.
   const {
     rejoins,
     recoveryError,
-    bind: bindApplication,
-  } = useCampaignApplicationConsumer();
+    bind: watchTransport,
+  } = useCampaignQuietWatch();
   const applyRefusal = useCallback((message: IServerMessage): void => {
     const refusal = refusalFromFrame(message);
     if (refusal === undefined) return;
@@ -186,12 +194,14 @@ export function CampaignCoopRouteSurfaceConnected({
       lastSeq: EMPTY_CAMPAIGN_AUTHORITATIVE_FOLD.lastSequence,
     });
     if (!transport) return () => undefined;
+    const offReconnect = transport.onReconnecting?.(setReconnecting);
+    const offClose = transport.onClose?.(() => setClosed(true));
 
     // The GM's fold of the stream it publishes lives in a module-scoped
     // store (CF11). A remount on the same live bound transport continues
-    // its lineage, so the next linked offer folds onto the facts the
-    // receipt chain holds. Any other binding starts a fresh cell at EMPTY,
-    // so a reconnect adopts its hydration baseline at 0 (P2CF2).
+    // its lineage, so the next frame folds onto the facts already held. Any
+    // other binding starts a fresh cell at EMPTY, so a reconnect adopts its
+    // hydration baseline at 0 (P2CF2).
     const { cell: hostFold, continued } = claimCampaignHostFold({
       campaignId,
       matchId,
@@ -212,16 +222,10 @@ export function CampaignCoopRouteSurfaceConnected({
         serverState,
       );
 
-    const application = bindApplication({
-      role: 'host',
-      transport,
-      campaignId,
-      store,
-      fold: hostFold,
-    });
+    const watch = watchTransport({ transport, campaignId });
     if (continued) projectHostFoldToCampaign(true);
     const offFrame = transport.onFrame((message) => {
-      const applied = application.consume(message);
+      watch.consume(message);
       // Holding the last refusal lets the GM surface gate the control the
       // server would refuse instead of letting the host press it.
       applyRefusal(message);
@@ -240,9 +244,7 @@ export function CampaignCoopRouteSurfaceConnected({
         // 2026-08-22. `foldCampaignFrame` returns the fold unchanged
         // (by reference) for a stale or unparseable frame, so a
         // rejected frame re-projects nothing.
-        const folded = applied
-          ? hostFold.current
-          : foldCampaignFrame(hostFold.current, auditable);
+        const folded = foldCampaignFrame(hostFold.current, auditable);
         if (folded !== hostFold.current) {
           hostFold.current = folded;
           hostFold.revision = foldedRevisionOf(auditable);
@@ -279,11 +281,14 @@ export function CampaignCoopRouteSurfaceConnected({
     });
     return () => {
       offFrame();
-      application.dispose();
+      offReconnect?.();
+      offClose?.();
+      setClosed(false);
+      setReconnecting(false);
+      watch.dispose();
     };
   }, [
     applyRefusal,
-    bindApplication,
     campaignId,
     coopMode,
     countSavedFrame,
@@ -291,6 +296,7 @@ export function CampaignCoopRouteSurfaceConnected({
     rejoins,
     roomCode,
     store,
+    watchTransport,
   ]);
 
   useEffect(() => {
@@ -308,6 +314,7 @@ export function CampaignCoopRouteSurfaceConnected({
       lastSeq: useCampaignMirrorStore.getState().lastSequence,
     });
     if (!transport) return () => undefined;
+    const offReconnect = transport.onReconnecting?.(setReconnecting);
 
     const projectMirrorToCampaign = (): void =>
       projectStateOntoCampaignStore(
@@ -316,23 +323,17 @@ export function CampaignCoopRouteSurfaceConnected({
         useCampaignMirrorStore.getState().campaign,
       );
 
-    const application = bindApplication({
-      role: 'guest',
-      transport,
-      campaignId,
-      store,
-      playerId: token.playerId,
-    });
+    const watch = watchTransport({ transport, campaignId });
     projectMirrorToCampaign();
     const offFrame = transport.onFrame((message) => {
-      const applied = application.consume(message);
+      watch.consume(message);
       // The guest gets the SAME refusal channel and rules as the host: a
       // guest's replica reads "up to date" because it IS, and "up to date"
       // is precisely what reads as permission.
       applyRefusal(message);
       countSavedFrame(message);
       const event = campaignEventFromMessage(message);
-      if (!event || applied) return;
+      if (!event) return;
       const mirrorStore = useCampaignMirrorStore.getState();
       if (event.type === 'CampaignSnapshotPublished') {
         if (!mirrorStore.peers) {
@@ -353,11 +354,12 @@ export function CampaignCoopRouteSurfaceConnected({
     });
     return () => {
       offFrame();
-      application.dispose();
+      offReconnect?.();
+      setReconnecting(false);
+      watch.dispose();
     };
   }, [
     applyRefusal,
-    bindApplication,
     campaignId,
     coopMode,
     countSavedFrame,
@@ -365,6 +367,7 @@ export function CampaignCoopRouteSurfaceConnected({
     rejoins,
     roomCode,
     store,
+    watchTransport,
   ]);
 
   const proposalTransport = useCallback(
@@ -415,6 +418,19 @@ export function CampaignCoopRouteSurfaceConnected({
       : 'co-op-guest';
   }, [campaign?.coopSession, matchId]);
 
+  // Read on every render, like the controls that offer the sign-in. A
+  // connection outlives a sign-in that was dropped, and still brings news.
+  const connectionGap = !matchId
+    ? undefined
+    : readCoopCampaignToken(matchId) === null &&
+        getActiveCampaignSyncTransport(matchId) === null
+      ? 'signed-out'
+      : closed
+        ? 'closed'
+        : reconnecting
+          ? 'reconnecting'
+          : undefined;
+
   const guestMirrorSummary = useMemo(() => {
     if (campaign?.coopSession?.mode !== 'guest') return undefined;
     return guestMirrorSummaryOf({
@@ -443,6 +459,7 @@ export function CampaignCoopRouteSurfaceConnected({
       proposalTransport={proposalTransport}
       proposingPlayerId={proposingPlayerId}
       playerNames={playerNames}
+      connectionGap={connectionGap}
       lastRefusalCode={lastRefusalCode}
       lastRefusalAction={lastRefusalAction}
       onClearRefusal={() => {
@@ -457,7 +474,7 @@ export function CampaignCoopRouteSurfaceConnected({
   return (
     <>
       <p role="status" aria-live="polite">
-        {recoveryError}
+        {reconnecting ? 'Reconnecting to the campaign...' : recoveryError}
       </p>
       {surface}
       {dashboardMount && campaignId && matchId ? (

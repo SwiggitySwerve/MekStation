@@ -47,11 +47,15 @@ export interface IServerBattleProps {
   readonly mode: IServerBattleControls['mode'];
   readonly viewerId?: string;
   readonly paused?: boolean;
+  /** Set for somebody who only watches: shown instead of the orders. */
+  readonly watching?: React.ReactNode;
   readonly details: React.ReactNode;
   readonly notice?: React.ReactNode;
 }
 export function ServerBattle(props: IServerBattleProps): React.ReactElement {
-  const { session, activeUnitId, playerSide, gate, onOrder } = props;
+  const { session, activeUnitId, playerSide, gate, onOrder, commandedBy } =
+    props;
+  const watching = Boolean(props.watching);
   // A teammate's unit takes no orders here, like an opposing one.
   const waitingFor = activeUnitId
     ? props.commandedBy?.(activeUnitId)
@@ -65,6 +69,7 @@ export function ServerBattle(props: IServerBattleProps): React.ReactElement {
     active &&
     inSync &&
     !winner &&
+    !watching &&
     !waitingFor &&
     activeUnitId &&
     state.units[activeUnitId]?.side === playerSide
@@ -81,12 +86,19 @@ export function ServerBattle(props: IServerBattleProps): React.ReactElement {
   ]);
   const send = useCallback(
     (order: CampaignAction) => {
-      if (!gate.available || !inSync || !active) return;
+      if (watching || !gate.available || !inSync || !active) return;
       if (order.kind === 'AdvancePhase') {
         if (
           activeUnitId ||
           (winner && winner !== playerSide) ||
           Boolean(winner) !== (order.firstMover !== undefined)
+        )
+          return;
+      } else if (order.kind === 'ChooseC3Network') {
+        // Not an activation: any unit of the player's own may be named.
+        if (
+          session.currentState.units[order.unitId]?.side !== playerSide ||
+          commandedBy?.(order.unitId)
         )
           return;
       } else if (
@@ -98,6 +110,7 @@ export function ServerBattle(props: IServerBattleProps): React.ReactElement {
       onOrder(order);
     },
     [
+      watching,
       gate.available,
       inSync,
       active,
@@ -106,9 +119,18 @@ export function ServerBattle(props: IServerBattleProps): React.ReactElement {
       activeUnitId,
       playerSide,
       onOrder,
+      session,
+      commandedBy,
     ],
   );
-  const store = useServerOrders(session, actor, key, send);
+  const { playerAdapted } = props;
+  // Only this player's own catalog loadouts are known to the screen.
+  const weaponsOf = useCallback(
+    (id: string) =>
+      playerAdapted?.find((unit) => unit.id === id)?.weapons ?? [],
+    [playerAdapted],
+  );
+  const store = useServerOrders(session, actor, key, send, weaponsOf);
   return (
     <BattleDraftContext.Provider value={store}>
       <ProjectedBattle
@@ -134,6 +156,7 @@ function ProjectedBattle({
   viewerId,
   mode,
   paused,
+  watching,
   details,
   notice,
   activeUnitId,
@@ -210,7 +233,7 @@ function ProjectedBattle({
   const active = state.status === GameStatus.Active;
   const allowed = active && gate.available && inSync;
   const advance =
-    !active || actor || winner
+    !active || actor || winner || watching
       ? undefined
       : {
           label: opponent
@@ -237,6 +260,8 @@ function ProjectedBattle({
     actor: missingProfile ? null : actor,
     available: allowed,
     isHidden: (id) => isUnitHiddenFromViewer(viewer, id),
+    tonnageByUnit: tonnage,
+    weapons: actor ? display.unitWeapons[actor] : undefined,
     send,
   });
   return (
@@ -248,9 +273,10 @@ function ProjectedBattle({
         viewerId,
         commandedBy,
         paused,
+        watching,
         source,
         details,
-        detailsLabel: mode === 'hosted' ? 'Match details' : 'Campaign',
+        detailsLabel: mode === 'hosted' ? 'Match Details' : 'Campaign',
         notice,
         advance,
         missingProfile,
@@ -261,8 +287,10 @@ function ProjectedBattle({
       physicalAttackIntent={melee?.intent}
       isPlayerTurn={
         active &&
+        !watching &&
         (!!actor || (!activeUnitId && (!winner || winner === playerSide)))
       }
+      shellMode={watching ? 'spectator' : undefined}
       commandGate={gate}
       selectedUnitId={actor}
       onUnitSelect={chooseTarget}
@@ -275,6 +303,16 @@ function ProjectedBattle({
             payload?.firstMover === GameSide.Opponent)
         )
           send({ kind: 'AdvancePhase', firstMover: payload.firstMover });
+        if (
+          id === 'request-spot' &&
+          actor &&
+          typeof payload?.targetUnitId === 'string'
+        )
+          send({
+            kind: 'RequestSpot',
+            unitId: actor,
+            targetId: payload.targetUnitId,
+          });
         if (id === 'clear-turret-jam' && actor)
           send({ kind: 'ClearTurretJam', unitId: actor });
         if (
@@ -313,6 +351,16 @@ function ProjectedBattle({
               : {}),
           });
         const order = UNIT_ORDERS.find((each) => each === payload?.order);
+        if (
+          id === 'choose-c3-network' &&
+          typeof payload?.unitId === 'string' &&
+          (typeof payload.peerId === 'string' || payload.peerId === null)
+        )
+          send({
+            kind: 'ChooseC3Network',
+            unitId: payload.unitId,
+            peerId: payload.peerId,
+          });
         if (id === 'unit-order' && actor && order)
           send({ kind: 'UnitOrder', unitId: actor, order });
         if (id === 'switch-stealth-armor' && actor)

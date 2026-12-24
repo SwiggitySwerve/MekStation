@@ -171,6 +171,9 @@ describe('SoloCampaignHistory', () => {
     );
     const item = within(missionRow('Mission a')).getByRole('listitem');
     expect(item).toHaveTextContent('Crippled');
+    expect(
+      within(item).getByTitle('Crippled').querySelector('[data-icon-name]'),
+    ).toHaveAttribute('data-icon-name', 'crippled');
     expect(item).toHaveTextContent('Employer share (auction)');
     expect(item).not.toHaveTextContent('auction-employer');
     expect(item).not.toHaveTextContent('crippled');
@@ -205,6 +208,9 @@ describe('SoloCampaignHistory', () => {
       'No recoverable value: destroyed beyond salvage',
     );
     expect(free).toHaveTextContent('Intact');
+    expect(
+      within(free).getByTitle('Intact').querySelector('[data-icon-name]'),
+    ).toHaveAttribute('data-icon-name', 'check-circle');
     expect(free).not.toHaveTextContent(/no recoverable value/i);
   });
 

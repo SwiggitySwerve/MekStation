@@ -379,6 +379,30 @@ describe('buildPreparedBattleData', () => {
     ]);
   });
 
+  it('gives neither side Edge points when the battle plays without Edge', async () => {
+    adaptUnitMock.mockImplementation(async (unitId, options) =>
+      makeAdaptedUnit(unitId, options?.side ?? GameSide.Player, 20, 'single'),
+    );
+    const abilities = [
+      { abilityId: 'edge_when_tac', acquiredDate: '3050-01-01' },
+    ];
+    const edge = async (optionalRules?: readonly string[]) =>
+      (
+        await buildPreparedBattleData({
+          playerForce: makeForce('atlas-as7-d', 'pilot-a'),
+          opponentForce: makeForce('nightstar-nsr-9j', 'pilot-b'),
+          pilots: [
+            makePilot('pilot-a', { abilities }),
+            makePilot('pilot-b', { abilities }),
+          ],
+          optionalRules,
+        })
+      ).gameUnits.map((unit) => unit.edgePointsRemaining);
+
+    expect(await edge()).toEqual([1, 1]);
+    expect(await edge(['edge_off'])).toEqual([undefined, undefined]);
+  });
+
   it('threads explicit assigned-pilot RPG Toughness into GameCreated unit seeds', async () => {
     adaptUnitMock.mockImplementation(async (unitId, options) =>
       makeAdaptedUnit(unitId, options?.side ?? GameSide.Player, 20, 'single'),

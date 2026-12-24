@@ -1,6 +1,5 @@
 import React from 'react';
 
-import { buildEventActorLookup } from '@/lib/battle-session/gameplayTokens';
 import {
   GameSide,
   type IGameSession,
@@ -13,13 +12,15 @@ import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 import { resolveLocalFogPlayerId } from '@/utils/gameplay/viewerVisibility';
 
 import { useFogRedactedEvents } from '../GameplayLayout.fogEvents';
+import { recordedUnitName } from '../recordedUnitName';
 import { attackPassReason, EARLY_MELEE_GUIDANCE } from './turnPresentation';
 import { InitiativeDecision, VolleyReview } from './TurnReadout';
 
 interface ILocalTurnProps {
   readonly session: IGameSession;
   readonly events: readonly IGameEvent[];
-  readonly viewer: GameSide;
+  /** Null for a watcher, who has no side. */
+  readonly viewer: GameSide | null;
   readonly activeUnitId: string | null;
   readonly busy: boolean;
   readonly floatingResults?: boolean;
@@ -90,11 +91,13 @@ export function CompletedVolley({
     resolveLocalFogPlayerId(session.sideOwners, viewer),
     grid,
   );
+  const names = Object.fromEntries(
+    session.units.map((unit) => [
+      unit.id,
+      recordedUnitName(unit.name || unit.unitRef),
+    ]),
+  );
   return (
-    <VolleyReview
-      state={session.currentState}
-      events={events}
-      names={buildEventActorLookup(session.units)}
-    />
+    <VolleyReview state={session.currentState} events={events} names={names} />
   );
 }

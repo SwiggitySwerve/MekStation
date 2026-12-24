@@ -34,7 +34,7 @@ export interface MobileLoadoutStats {
   weightUsed: number;
   /** Maximum weight (tonnage) */
   weightMax: number;
-  /** Critical slots used */
+  /** Critical slots, the same figure as in the strip */
   slotsUsed: number;
   /** Total critical slots */
   slotsMax: number;

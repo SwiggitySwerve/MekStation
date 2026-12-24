@@ -101,6 +101,17 @@ export const VALID_COMBAT_MOVEMENT_EVENT_PAYLOADS: Readonly<
     heatGenerated: 0,
   },
   movement_locked: { unitId: 'player-1-atlas-as7-d' },
+  movement_interrupted: {
+    unitId: 'player-1-atlas-as7-d',
+    cause: 'fall',
+    at: { q: 1, r: 0 },
+    facing: 2,
+    hexesMoved: 1,
+    path: [
+      { q: 0, r: 0 },
+      { q: 1, r: 0 },
+    ],
+  },
   runtime_movement_state_changed: {
     unitId: 'opponent-2-lam',
     source: 'conversion_action',
@@ -132,6 +143,10 @@ export const VALID_COMBAT_MOVEMENT_EVENT_PAYLOADS: Readonly<
     unitId: 'player-1-atlas-as7-d',
     order: 'shut-down',
   },
+  c3_network_chosen: {
+    unitId: 'player-1-atlas-as7-d',
+    peerId: null,
+  },
   equipment_switched: {
     unitId: 'player-1-atlas-as7-d',
     on: true,
@@ -150,6 +165,12 @@ export const VALID_COMBAT_MOVEMENT_EVENT_PAYLOADS: Readonly<
     targetNumber: 5,
     roll: 4,
     failed: true,
+  },
+  cooling_flaw_checked: {
+    unitId: 'player-1-atlas-as7-d',
+    reason: 'damage',
+    roll: 10,
+    active: true,
   },
 });
 

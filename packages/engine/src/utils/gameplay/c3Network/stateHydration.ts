@@ -6,11 +6,10 @@ import type { IC3NetworkUnit, IC3NetworkState } from './types';
 
 import {
   resolveC3ECMDisruption,
-  resolveECMStatus,
   electronicWarfareFromUnits,
   isStealthArmorActive,
+  isLineUnderECM,
 } from '../electronicWarfare';
-import { hexLine } from '../hexMath';
 import { hasUsableC3EquipmentForRole } from './equipment';
 
 function isC3UnitActive(
@@ -99,10 +98,12 @@ export function hydrateC3NetworkStateFromGameState(
           const end = state.units[other.entityId]?.position ?? other.position;
           return (
             other !== member &&
-            hexLine(position, end).some(
-              (hex) =>
-                resolveECMStatus(hex, member.teamId, member.entityId, against)
-                  .ecmDisrupted,
+            isLineUnderECM(
+              position,
+              member.teamId,
+              end,
+              against,
+              state.ecmLineEndsOnly,
             )
           );
         })

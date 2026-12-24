@@ -1,4 +1,5 @@
 import type { IShoppingList } from '@/types/campaign/acquisition/acquisitionTypes';
+import type { IBattleLossOffer } from '@/types/campaign/BattleLossOffer';
 import type { IPendingBattleUnitManifest } from '@/types/campaign/BattleUnitManifest';
 import type {
   ICampaign,
@@ -24,6 +25,7 @@ import type {
 import type { ILoan } from '@/types/campaign/Loan';
 import type {
   IPersonnelMarketOffer,
+  IUnitDelivery,
   IUnitMarketOffer,
 } from '@/types/campaign/markets/marketTypes';
 import type { IPartsInventoryItem } from '@/types/campaign/PartsInventory';
@@ -115,6 +117,7 @@ export interface SerializedCampaignState {
       amount: number;
       date: string;
       description: string;
+      notes?: readonly string[];
     }>;
     balance: number;
     /**
@@ -176,6 +179,8 @@ export interface SerializedCampaignState {
   activeContract?: ICampaignActiveContract;
   /** Unit-market offers stored by unitMarketProcessor (audit D-7, W3.4). */
   unitMarket?: readonly IUnitMarketOffer[];
+  /** Bought units that have not arrived yet. */
+  unitDeliveries?: readonly IUnitDelivery[];
   /**
    * Campaign RNG seed for replayable daily rolls (audit D-10, W3.4).
    * Absent on pre-fix snapshots — consumers fall back to an id-derived
@@ -192,6 +197,8 @@ export interface SerializedCampaignState {
   unitPrestige?: readonly IUnitPrestige[];
   /** How well each unit is kept, by unit id. */
   unitMaintenance?: Readonly<Record<string, IUnitMaintenance>>;
+  /** Wrecks the employer offers money for. */
+  battleLossOffers?: readonly IBattleLossOffer[];
   /** Company morale state (D8; D-1 sweep). */
   moraleState?: MoraleState;
   /** Company morale transition history (D9; D-1 sweep). */
@@ -302,6 +309,7 @@ export function serializeCampaign(
         amount: t.amount.amount,
         date: t.date.toISOString(),
         description: t.description,
+        ...(t.notes && { notes: t.notes }),
       })),
       balance: campaign.finances.balance.amount,
       // D-1 fix: flatten the amortization-engine ledger (Money → scalar,
@@ -358,11 +366,13 @@ export function serializeCampaign(
     contractMarket: extended.contractMarket,
     activeContract: extended.activeContract,
     unitMarket: extended.unitMarket,
+    unitDeliveries: extended.unitDeliveries,
     combatTeams: campaign.combatTeams,
     refitOrders: campaign.refitOrders,
     unitConfigurations: campaign.unitConfigurations,
     unitPrestige: campaign.unitPrestige,
     unitMaintenance: campaign.unitMaintenance,
+    battleLossOffers: campaign.battleLossOffers,
     moraleState: campaign.moraleState,
     moraleTransitions: campaign.moraleTransitions,
     moraleCountedMatchIds: campaign.moraleCountedMatchIds,
@@ -406,6 +416,7 @@ export function deserializeCampaign(
           amount: new Money(t.amount),
           date: new Date(t.date),
           description: t.description,
+          ...(t.notes && { notes: t.notes }),
         }),
       ),
       balance: new Money(serialized.finances.balance),
@@ -474,11 +485,13 @@ export function deserializeCampaign(
     contractMarket: rehydrateContractMarket(serialized.contractMarket),
     activeContract: serialized.activeContract,
     unitMarket: serialized.unitMarket,
+    unitDeliveries: serialized.unitDeliveries,
     combatTeams: serialized.combatTeams,
     refitOrders: serialized.refitOrders,
     unitConfigurations: serialized.unitConfigurations,
     unitPrestige: serialized.unitPrestige,
     unitMaintenance: serialized.unitMaintenance,
+    battleLossOffers: serialized.battleLossOffers,
     moraleState: serialized.moraleState,
     moraleTransitions: serialized.moraleTransitions,
     moraleCountedMatchIds: serialized.moraleCountedMatchIds,

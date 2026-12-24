@@ -8,8 +8,6 @@ import {
   processCaptiveDay,
 } from '@/lib/campaign/prisoners/captives';
 import { processPrisonerDay } from '@/lib/campaign/prisoners/prisonerDay';
-import { createDailyRandom } from '@/lib/campaign/utils/campaignRng';
-import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
 import { recordTransaction } from '@/lib/finances/FinanceService';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
@@ -108,6 +106,33 @@ function debitGrayMondayLoss(
   };
 }
 
+/**
+ * The events the calendar brings on a day: celebrations and Gray Monday,
+ * which takes money. None of them waits for an answer.
+ */
+export function processCalendarEvents(
+  campaign: ICampaign,
+  date: Date,
+): {
+  readonly campaign: ICampaign;
+  readonly events: readonly IRandomEvent[];
+} {
+  const dateStr = date.toISOString();
+  const events: IRandomEvent[] =
+    campaign.options.useLifeEvents !== false ? processLifeEvents(dateStr) : [];
+  // Gray Monday (checks specific dates)
+  const grayEvent = processGrayMonday(
+    dateStr,
+    campaign.options.simulateGrayMonday === true,
+    campaign.finances.balance.amount,
+  );
+  if (!grayEvent) return { campaign, events };
+  return {
+    campaign: debitGrayMondayLoss(campaign, grayEvent, date),
+    events: [...events, grayEvent],
+  };
+}
+
 export function createRandomEventsProcessor(
   stores: ICampaignDayStores,
 ): IDayProcessor {
@@ -118,7 +143,7 @@ export function createRandomEventsProcessor(
     process(before: ICampaign, date: Date): IDayProcessorResult {
       // Prisoners have their own option and stream (processPrisonerDay).
       const roster = stores.roster.getState();
-      const prisoners = processPrisonerDay(before, date, roster.pilots);
+      const prisoners = processPrisonerDay(before, date, roster);
       const captives = processCaptiveDay(
         prisoners.campaign,
         date,
@@ -137,50 +162,14 @@ export function createRandomEventsProcessor(
         };
       }
 
-      const dateStr = date.toISOString();
-      // D-10 (2026-06-09 audit, W3.4): life event rolls draw from
-      // the campaign's seeded daily stream so days are replayable.
-      const random: () => number = createDailyRandom(
-        campaign,
-        date,
-        'random-events',
-      );
-      const allRandomEvents: IRandomEvent[] = [...prisoners.events];
-
-      // Read entries directly from roster store (canonical source per PR4
-      // of `wire-iperson-hard-cutover`). NPC entries whose pilotId has no
-      // vault counterpart resolve to null.
-      const rosterEntries = stores.roster.getState().pilots;
-      const vault = stores.vault.getState().pilots;
-      const pilotsByPilotId = buildPilotLookup(vault);
-      const entries = rosterEntries.map((entry) => ({
-        entry,
-        pilot: pilotsByPilotId.get(entry.pilotId) ?? null,
-      }));
-
-      // Life events (daily)
-      if (campaign.options.useLifeEvents !== false) {
-        allRandomEvents.push(...processLifeEvents(dateStr));
-      }
-
-      // Gray Monday (daily - checks specific dates)
-      const grayEvent = processGrayMonday(
-        dateStr,
-        campaign.options.simulateGrayMonday === true,
-        campaign.finances.balance.amount,
-      );
-      let updatedCampaign = campaign;
-      if (grayEvent) {
-        allRandomEvents.push(grayEvent);
-        updatedCampaign = debitGrayMondayLoss(campaign, grayEvent, date);
-      }
-
+      const calendar = processCalendarEvents(campaign, date);
       const dayEvents: IDayEvent[] = [
         ...ransom,
-        ...allRandomEvents.map(randomEventToDay),
+        ...prisoners.events.map(randomEventToDay),
+        ...calendar.events.map(randomEventToDay),
       ];
 
-      return { events: dayEvents, campaign: updatedCampaign };
+      return { events: dayEvents, campaign: calendar.campaign };
     },
   };
 }

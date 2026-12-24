@@ -199,6 +199,21 @@ describe('AerospaceUnitHandler', () => {
     expect(result.data?.unit?.hasBombBay).toBe(expected);
   });
 
+  // One bay for each "Bomb Bay" entry (MiscType.java:12413-12419), as the unit
+  // converter counts them; not 10% of the tonnage.
+  it('counts the bomb bays as the bomb capacity', () => {
+    const result = handler.parse(
+      createMockBlkDocument({
+        equipmentByLocation: {
+          'Nose Equipment': ['Bomb Bay', 'Medium Laser'],
+          'Aft Equipment': ['Bomb Bay'],
+        },
+      }),
+    );
+
+    expect(result.data?.unit?.bombCapacity).toBe(2);
+  });
+
   describe('validate', () => {
     it('should pass validation for valid aerospace', () => {
       const doc = createMockBlkDocument();

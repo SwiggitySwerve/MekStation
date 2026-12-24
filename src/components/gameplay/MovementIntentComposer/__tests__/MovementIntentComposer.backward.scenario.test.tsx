@@ -143,15 +143,33 @@ describe('ordering a walk backwards', () => {
     );
   });
 
-  it('drops the route when the direction changes', () => {
-    const { plan, behind } = open();
+  it('backs out one hex and walks on as one move', () => {
+    const { battle, plan, behind } = open();
     fireEvent.click(toggle());
     act(() => plan().handleHexClick(behind(1)));
+    fireEvent.click(toggle());
+    // The backward leg stays and the unit still faces its enemy.
     expect(plan().composedLegs).toHaveLength(1);
-    fireEvent.click(toggle());
-    expect(plan().composedLegs).toHaveLength(0);
-    // Forwards, that hex needs a turn of three hexsides first.
-    act(() => plan().handleHexClick(behind(1)));
-    expect(plan().finalFacing).toBe(Facing.South);
+    expect(plan().finalFacing).toBe(Facing.North);
+
+    const next = { q: behind(0).q + 1, r: behind(0).r };
+    act(() => plan().handleHexClick(next));
+    expect(plan().composedLegs).toHaveLength(2);
+    expect(plan().finalFacing).toBe(Facing.Northeast);
+    expect(modes(plan())).toEqual(['walk']);
+
+    fireEvent.click(screen.getByTestId('budget-option-walk'));
+    fireEvent.click(screen.getByTestId('movement-lock-in-btn'));
+    const declared = battle.session
+      .getSession()
+      .events.findLast(({ type }) => type === GameEventType.MovementDeclared)
+      ?.payload as IMovementDeclaredPayload;
+    expect(declared).toMatchObject({
+      to: next,
+      facing: Facing.Northeast,
+      backwardHexes: [1],
+      mpUsed: 3,
+      hexesMoved: 1,
+    });
   });
 });

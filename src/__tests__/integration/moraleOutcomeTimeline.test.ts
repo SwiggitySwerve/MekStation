@@ -23,6 +23,7 @@ import { _resetDayPipeline } from '@/lib/campaign/dayPipeline';
 import { _resetBuiltinRegistration } from '@/lib/campaign/processors';
 import { pruneTerminalRepairTickets } from '@/lib/campaign/repair/repairTicketLifecycle';
 import { resetEventStore } from '@/lib/events/EventStoreService';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { createCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { Money } from '@/types/campaign/Money';
@@ -36,7 +37,16 @@ import { resetSequence } from '@/utils/events/eventFactory';
 import { createGameSession, startGame } from '@/utils/gameplay/gameSession';
 import { endGame } from '@/utils/gameplay/gameSessionCore';
 
+// The enemies here are no catalog designs, so there is nothing to wait for and
+// a day with a battle in the queue still ends at once.
+jest.mock('@/lib/campaign/salvage/wreckDesigns', () => ({
+  ...jest.requireActual<object>('@/lib/campaign/salvage/wreckDesigns'),
+  loadWreckDesigns: () => null,
+}));
+
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
+
+beforeAll(loadStarMap);
 
 const localStorageMock = (() => {
   let store: Record<string, string> = {};

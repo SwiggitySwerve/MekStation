@@ -28,37 +28,35 @@ export const BIOWARE_SPAS: readonly ISPADefinition[] = [
   }),
   bioware({
     id: 'pl_enhanced',
-    missingSystem: 'infantry',
     displayName: 'Prosthetic Limbs, Enhanced',
-    description: 'Infantry prosthetics: +1 damage with melee/carried weapons.',
+    description:
+      "Infantry prosthetics: the unit's enhanced limbs work in its own hex.",
     pipelines: ['damage'],
   }),
   bioware({
     id: 'pl_ienhanced',
-    missingSystem: 'infantry',
     displayName: 'Prosthetic Limbs, Improved Enhanced',
-    description: 'Multiple enhanced prosthetics stacking additional damage.',
+    description:
+      "Infantry prosthetics: the unit's two kinds of enhanced limbs work in its own hex.",
     pipelines: ['damage'],
   }),
   bioware({
     id: 'pl_masc',
-    missingSystem: 'infantry',
     displayName: 'Prosthetic Leg MASC',
-    description: 'MASC-equipped prosthetic leg: bonus infantry speed.',
+    description: 'Leg infantry: +1 MP and +1 to be hit.',
     pipelines: ['movement'],
   }),
   bioware({
     id: 'pl_extra_limbs',
-    missingSystem: 'infantry',
     displayName: 'Prosthetic Limbs, Extraneous',
-    description: 'Additional prosthetic limbs provide extra weapon mounts.',
-    pipelines: ['special'],
+    description:
+      'Infantry built with extraneous limbs: their weapons add damage in its own hex.',
+    pipelines: ['damage'],
   }),
   bioware({
     id: 'pl_tail',
-    missingSystem: 'infantry',
     displayName: 'Prosthetic Tail, Enhanced',
-    description: 'Melee damage bonus against adjacent targets.',
+    description: 'Infantry: more damage in its own hex at +2 to hit.',
     pipelines: ['damage'],
   }),
   bioware({
@@ -91,7 +89,6 @@ export const BIOWARE_SPAS: readonly ISPADefinition[] = [
   }),
   bioware({
     id: 'cyber_imp_laser',
-    missingSystem: 'infantry',
     displayName: 'Sensory Implant: Laser/Telescopic',
     description: '-1 to-hit for ranged infantry attacks.',
     pipelines: ['to-hit'],
@@ -146,24 +143,22 @@ export const BIOWARE_SPAS: readonly ISPADefinition[] = [
   }),
   bioware({
     id: 'filtration_implants',
-    missingSystem: 'infantry',
     displayName: 'Filtration Implants',
-    description: 'Environmental hazard immunity (toxins, low-atmo).',
+    description: 'Infantry: gas effuser attacks cannot affect the platoon.',
     pipelines: ['special'],
   }),
   bioware({
     id: 'gas_effuser_pheromone',
-    missingSystem: 'infantry',
     displayName: 'Gas Effuser: Pheromone',
     description:
-      'Area effect (pheromone) — area/psi support (not yet simulated).',
+      "Infantry: a melee order that gives a platoon in the unit's own hex +1 to hit for the battle.",
     pipelines: ['special'],
   }),
   bioware({
     id: 'gas_effuser_toxin',
-    missingSystem: 'infantry',
     displayName: 'Gas Effuser: Toxin',
-    description: 'Area effect (toxin) — area/psi support (not yet simulated).',
+    description:
+      "Infantry: a melee order that poisons a platoon in the unit's own hex.",
     pipelines: ['special'],
   }),
   bioware({

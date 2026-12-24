@@ -33,7 +33,7 @@ export function Dialog({
   children,
   footer,
   topLayer = false,
-  className = topLayer ? 'max-w-lg' : 'w-full max-w-lg mx-4',
+  className = 'max-w-lg',
   preventClose = false,
   hideCloseButton = false,
   ariaLabelledBy,
@@ -50,12 +50,13 @@ export function Dialog({
       isOpen={isOpen}
       onClose={onClose}
       preventClose={preventClose}
-      className={className}
+      // Only the body scrolls, so the title and the buttons stay in view.
+      className={`flex flex-col ${className}`}
       ariaLabelledBy={titleId}
       ariaDescribedBy={ariaDescribedBy ?? subtitleId}
       data-testid={testId}
     >
-      <div className="dialog-header">
+      <div className="dialog-header shrink-0">
         <div>
           <h3 id={titleId} className="dialog-header-title">
             {title}
@@ -75,8 +76,8 @@ export function Dialog({
           />
         )}
       </div>
-      <div className="dialog-content">{children}</div>
-      {footer && <div className="dialog-footer">{footer}</div>}
+      <div className="dialog-content min-h-0 overflow-y-auto">{children}</div>
+      {footer && <div className="dialog-footer shrink-0">{footer}</div>}
     </ModalOverlay>
   );
 }

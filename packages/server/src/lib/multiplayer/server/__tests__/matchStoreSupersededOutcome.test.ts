@@ -35,10 +35,7 @@ import {
   type IGameEvent,
 } from '@/types/gameplay/GameSessionInterfaces';
 
-import {
-  COMPLETED_MATCH_RETENTION_MS,
-  DurableMatchStore,
-} from '../DurableMatchStore';
+import { STALE_LOBBY_AGE_MS, DurableMatchStore } from '../DurableMatchStore';
 import {
   EVENTS_SUPERSEDED_TABLE,
   matchStoreNeedsSupersessionMigrate,
@@ -403,7 +400,7 @@ describe('DurableMatchStore superseded combat result archive', () => {
     }
   }
 
-  it('prunes the archived result with its expired match even without cascades', async () => {
+  it('keeps a closed match and its archived result however old', async () => {
     await seedTerminalMatch();
     const store = new DurableMatchStore({ path: dbPath });
     try {
@@ -411,13 +408,9 @@ describe('DurableMatchStore superseded combat result archive', () => {
       expect(archivedRows()).toHaveLength(1);
       await store.closeMatch(MATCH_ID);
       const closed = await store.getMatchMeta(MATCH_ID);
-      store.getDatabase().pragma('foreign_keys = OFF');
-      const expires =
-        Date.parse(closed.updatedAt) + COMPLETED_MATCH_RETENTION_MS;
-      expect(store.pruneExpiredMatches(expires)).toBe(0);
+      const later = Date.parse(closed.updatedAt) + 100 * STALE_LOBBY_AGE_MS;
+      expect(store.removeStaleLobbies(later)).toBe(0);
       expect(archivedRows()).toHaveLength(1);
-      expect(store.pruneExpiredMatches(expires + 1)).toBe(1);
-      expect(archivedRows()).toEqual([]);
     } finally {
       store.close();
     }

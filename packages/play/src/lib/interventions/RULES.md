@@ -26,17 +26,22 @@ successful approvals.
 - Co-op freshness compares the caller's state before dispatch. Host-side journal
   version comparison requires a separate transport contract. These rules do not
   cover the local application path for co-op time corrections.
-- The tactical live-session support decision belongs to
-  `GmTacticalCommandPreviewAdapter.getGmTacticalCorrectionBlockReason`. Position,
-  damage, heat/ammo, initiative, lifecycle and objective corrections are
-  temporarily blocked: their eventless edits disappear on the next game action.
-  The command registry and tactical preview/approval surface consume this same
-  decision. Stale ready previews are rechecked and unknown preview IDs refuse
-  before preparation, engine calls, session updates or ledger writes.
-- Advance Phase remains event-backed through `InteractiveSession.advancePhase`.
-  Attack correction, unit reload and resource grants retain their existing
+- Advance Phase is event-backed through `InteractiveSession.advancePhase`. Heat,
+  position/facing, damage at one location, initiative (winner and first mover),
+  rescue and an objective's controller with its turns held are event-backed
+  through `InteractiveSession.applyGmCorrection`, which writes
+  `GmCorrectionApplied` with the exact new values.
+  `getGmCorrectionRefusal` in the engine owns which values fit the battle.
+  Ammunition has no event yet.
+- Stale ready previews are rechecked, and unknown preview IDs refuse before
+  preparation, engine calls, session updates or ledger writes.
+- Public summaries name the unit, never its id, and the dock shows no state
+  references.
+- The event carries no reason or note; those stay in the GM ledger.
+- Corrections work only in a battle played on this device. A battle shared with a
+  peer refuses them, and a hosted battle has no GM tools.
+- Attack correction, unit reload and resource grants retain their existing
   unsupported/deferred boundaries. Pure domain projection previews remain
   available to their owning modules; they do not authorize live state edits.
-- Re-enable the six controls only after correction events
-  preserve approved effects through subsequent actions and replay, with the
-  schema and privacy contracts approved separately.
+- Enable another correction only when its event keeps the approved effect through
+  later actions, replay and restart, and the battle log has a row for it.

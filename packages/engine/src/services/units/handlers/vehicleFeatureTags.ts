@@ -26,6 +26,26 @@ export function hasVehicleEquipmentFeature(
   );
 }
 
+/**
+ * BLK `extra_seats`, combat vehicles (BLKTankFile.java:135-137, MegaMek
+ * 48fcb2f64). BLKFile.java:1302-1304 writes it for a VTOL too and TestTank
+ * charges it there, so VTOL files are read the same way, although BLKVTOLFile
+ * skips it. A count that is no whole number is a source error.
+ */
+export function readExtraCrewSeats(
+  rawTags: Record<string, string | string[]>,
+  errors: string[],
+): { extraCrewSeats?: number } {
+  const value = rawTags.extra_seats;
+  if (value === undefined) return {};
+  const text = String(Array.isArray(value) ? value[0] : value).trim();
+  if (!/^\d+$/.test(text)) {
+    errors.push(`Invalid <extra_seats> block: ${text}`);
+    return {};
+  }
+  return Number(text) > 0 ? { extraCrewSeats: Number(text) } : {};
+}
+
 function normalizeFeatureKey(value: string): string {
   return value.toLowerCase().replace(/[^a-z0-9]/g, '');
 }

@@ -9,7 +9,8 @@ import {
  * What the attacker carries and the target is (PhysicalAttackAction.java:
  * 181-304). Charge, Death from Above and push do not read that method and add
  * their own: ChargeAttackAction.java:296,406, DfaAttackAction.java:341-418,
- * PushAttackAction.java:370. Total Warfare has no large-target modifier here.
+ * PushAttackAction.java:370. Total Warfare has no modifier here for the large
+ * weight class (:216-219), only for a large support vehicle.
  */
 export function appendBuildModifiers(
   modifiers: IPhysicalModifier[],
@@ -36,6 +37,15 @@ export function appendBuildModifiers(
     input.attackerHasModularArmor
   ) {
     modifiers.push({ name: 'Modular Armor', value: 1, source: 'other' });
+  }
+  // A large support vehicle is easier to strike
+  // (PhysicalAttackAction.java:275-278).
+  if (!push && !charge && attackType !== 'dfa' && input.targetIsLargeSupport) {
+    modifiers.push({
+      name: 'Large Support target',
+      value: -2,
+      source: 'target-class',
+    });
   }
   if (
     !push &&

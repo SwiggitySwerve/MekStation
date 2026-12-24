@@ -19,6 +19,9 @@
  * fires nowhere `pagehide` does not, and registering it disables bfcache
  * in some engines, which is a regression in a fix whose whole purpose is
  * not losing state.
+ *
+ * The pair also owns the `online` listener that runs a waiting retry of a
+ * failed save at once.
  */
 
 import type { ICampaign } from '@/types/campaign/Campaign';
@@ -27,6 +30,10 @@ import {
   getCampaignStoreForRoster,
   isInstallingServerCampaign,
 } from './campaignStoreAccessor';
+import {
+  installCampaignWindowSync,
+  uninstallCampaignWindowSync,
+} from './campaignWindowSync';
 import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 
 /** The currently-installed unsubscribe handle, or `null`. */
@@ -58,12 +65,18 @@ function handleVisibilityChange(): void {
   store.reconcileAfterDiscardFlush();
 }
 
+/** A save that failed while offline need not wait out its retry timer. */
+function handleOnline(): void {
+  useCampaignPersistenceStore.getState().retryFailedSaveNow();
+}
+
 /** Idempotent, and a no-op wherever there is no document (SSR). */
 function installDiscardFlushListeners(): void {
   if (discardListenersInstalled || typeof window === 'undefined') {
     return;
   }
   window.addEventListener('pagehide', handlePageHide);
+  window.addEventListener('online', handleOnline);
   document.addEventListener('visibilitychange', handleVisibilityChange);
   discardListenersInstalled = true;
 }
@@ -73,6 +86,7 @@ function uninstallDiscardFlushListeners(): void {
     return;
   }
   window.removeEventListener('pagehide', handlePageHide);
+  window.removeEventListener('online', handleOnline);
   document.removeEventListener('visibilitychange', handleVisibilityChange);
   discardListenersInstalled = false;
 }
@@ -91,6 +105,7 @@ export function installCampaignPersistenceWiring(): void {
   // directly, so it stays useful even where the campaign-store accessor
   // is not registered yet.
   installDiscardFlushListeners();
+  installCampaignWindowSync();
   if (unsubscribe !== null) {
     return;
   }
@@ -122,6 +137,7 @@ export function installCampaignPersistenceWiring(): void {
  */
 export function uninstallCampaignPersistenceWiring(): void {
   uninstallDiscardFlushListeners();
+  uninstallCampaignWindowSync();
   if (unsubscribe !== null) {
     unsubscribe();
     unsubscribe = null;

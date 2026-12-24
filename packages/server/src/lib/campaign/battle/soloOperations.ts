@@ -15,6 +15,7 @@ import {
   describeSoloOffer,
 } from '@/lib/campaign/battle/soloOffers';
 import { selectSoloUnitReadiness } from '@/lib/campaign/battle/soloUnitReadiness';
+import { soloPersonnelMarket } from '@/lib/campaign/markets/soloPersonnelMarket';
 import { deserializeCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
 import { projectReadinessAuthority } from '@/lib/campaign/readiness/selectUnitReadiness';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
@@ -29,6 +30,7 @@ import { isContract } from '@/types/campaign/Mission';
 import { GameStatus } from '@/types/gameplay';
 
 import { soloDatabase } from '../authority/soloAuthority';
+import { soloCrewRoster, soloCrewTrade } from '../authority/soloCrewTrade';
 import { soloRecoveryQuotes } from '../authority/soloRecovery';
 import { assertSoloWorkspace } from '../authority/soloWorkspace';
 import { readSoloEncounterSnapshot } from './soloEncounter';
@@ -109,9 +111,10 @@ export function soloOperationDesk(
         journalState,
       } = source;
       const ruleMigration = campaignRuleNotice(db, source.record);
-      const roster = body.rosterProjection;
-      if (!roster || roster.campaignId !== campaignId)
+      const saved = body.rosterProjection;
+      if (!saved || saved.campaignId !== campaignId)
         throw new Error('Missing campaign roster');
+      const roster = soloCrewRoster(db, body, saved);
       const authority = projectReadinessAuthority(
         journalState ? { kind: 'journal' } : { kind: 'snapshot' },
         journalState?.rosterUnits,
@@ -150,11 +153,15 @@ export function soloOperationDesk(
           }),
           condition: body.unitCombatStates[unit.unitId],
           limits: body.unitMaxStates?.[unit.unitId],
+          crewRole: soloCrewTrade(db, campaignId, body, unit),
         })),
         repairs: body.repairQueue?.filter(isActiveRepairTicket) ?? [],
         ...(rules &&
           betweenSoloMissions(body, !!stage) &&
           soloRecoveryQuotes(source)),
+        ...(betweenSoloMissions(body, !!stage) && {
+          hiring: soloPersonnelMarket(deserializeCampaignBody(body)),
+        }),
         transactions: body.finances.transactions,
         salvage: body.salvageReports ?? {},
         receipts,

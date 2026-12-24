@@ -15,6 +15,7 @@ import { BattleLosses } from '@/components/gameplay/post-battle/BattleLosses';
 import { Button, Notice } from '@/components/ui';
 import { soloReplaySource } from '@/hooks/replay/soloReplayOpening';
 import { GameStatus } from '@/types/gameplay';
+import { battleResultForSide } from '@/types/gameplay/BattleResult';
 import { battleEndLabel } from '@/utils/gameplay/postBattleReport';
 import { scrollArrivalToTop } from '@/utils/scrollParent';
 
@@ -146,10 +147,7 @@ export function SoloBattleReview({
           <div>
             <dt className="text-text-theme-secondary text-xs">Reason</dt>
             <dd className="text-text-theme-primary text-sm font-medium">
-              {battleEndLabel(
-                report,
-                outcome === 'defeat' ? 'loser' : 'winner',
-              )}
+              {battleEndLabel(report, battleResultForSide(report.winner))}
             </dd>
           </div>
           <div>
@@ -202,7 +200,7 @@ export function SoloBattleReview({
         </p>
       </div>
 
-      <MvpDisplay report={report} heading="h2" designationOnly />
+      <MvpDisplay report={report} heading="h2" />
       <UnitReportTable report={report} finalState={session.currentState} />
       <BattleLosses
         report={report}

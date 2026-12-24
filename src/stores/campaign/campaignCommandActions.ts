@@ -50,6 +50,7 @@ import {
   contractOfferRefusal,
   coopMarketActionRefusal,
   hireTransactionId,
+  hiringPrice,
   localMarketRefusal,
   marketFundsRefusal,
   personnelOfferRefusal,
@@ -60,6 +61,7 @@ import {
   payForOrder,
   refundOrder,
 } from '@/lib/campaign/repair/orderPayment';
+import { unitPartOrder } from '@/lib/campaign/repair/supplyPrice';
 import { recordTransaction } from '@/lib/finances/FinanceService';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import { createCampaignLoan } from '@/types/campaign/CampaignLoan';
@@ -203,6 +205,7 @@ export function addAcquisitionRequest(
     const refusal =
       orderChangeRefusal(campaign) ??
       partOrderRefusal(campaign, partId) ??
+      unitPartOrder(campaign, partId).refusal ??
       orderPriceRefusal(campaign, price);
     if (refusal) {
       result = { applied: false, reason: refusal };
@@ -292,7 +295,7 @@ export function removeAcquisitionRequest(
  *
  * Re-reads the live personnel market, resolves the offer through the
  * shared offer lifecycle rules, debits the hire
- * cost via a `campaign-finances` transaction, adds the recruit to the
+ * price (`hiringPrice`, nothing when hiring is free) via a `campaign-finances` transaction, adds the recruit to the
  * roster store, and removes the offer from the market. Marks the
  * campaign dirty so the persistence store auto-saves (design D2 / D6).
  *
@@ -316,19 +319,22 @@ export function hireCandidate(offerId: string): ICommandActionResult {
   const refusal = personnelOfferRefusal(campaign, hired, roster);
   if (refusal || !hired)
     return { applied: false, reason: refusal ?? 'Offer not found' };
-  const cost = new Money(hired.hireCost);
+  const cost = new Money(hiringPrice(campaign.options, hired));
   const fundsRefusal = marketFundsRefusal(campaign, cost);
   if (fundsRefusal) return { applied: false, reason: fundsRefusal };
-  const finances = {
-    ...campaign.finances,
-    ...recordTransaction(campaign.finances, {
-      id: hireTransactionId(hired.id),
-      type: TransactionType.Expense,
-      amount: cost,
-      date: campaign.currentDate,
-      description: `Hired ${hired.name} (${hired.role})`,
-    }),
-  };
+  // A free hire has no ledger entry.
+  const finances = cost.isZero()
+    ? campaign.finances
+    : {
+        ...campaign.finances,
+        ...recordTransaction(campaign.finances, {
+          id: hireTransactionId(hired.id),
+          type: TransactionType.Expense,
+          amount: cost,
+          date: campaign.currentDate,
+          description: `Hired ${hired.name} (${hired.role})`,
+        }),
+      };
   try {
     // Commit both first: a reentrant hire sees the consumed offer and payment.
     store.getState().updateCampaign({

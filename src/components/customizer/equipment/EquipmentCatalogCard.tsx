@@ -1,11 +1,15 @@
 import React, { useId, useMemo } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { TechBaseBadge } from '@/components/ui/Badge';
 import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
 import { wholeCBills } from '@/types/campaign/Money';
 import { IEquipmentItem } from '@/types/equipment';
 import { getEquipmentAccentClasses } from '@/utils/colors/equipmentColors';
-import { equipmentTechLabel } from '@/utils/equipment/equipmentTechSide';
+import {
+  equipmentRowName,
+  equipmentTechLabel,
+} from '@/utils/equipment/equipmentTechSide';
 import { getWeaponById } from '@/utils/equipment/weapons/utilities';
 import { formatTons } from '@/utils/formatting';
 import { formatTonnage } from '@/utils/physical/tonnage';
@@ -24,6 +28,8 @@ const WEIGHT_OVER_CLASS = `${BUILD_STATUS_KIND_TEXT_CLASS.warning} underline dec
 
 interface EquipmentCatalogCardProps {
   equipment: IEquipmentItem;
+  /** Another technology has an item of this name, so the row says which it is. */
+  techTwin?: boolean;
   expanded: boolean;
   readOnly: boolean;
   /** The at-limit notice's id, set only while the unit is at its limit. */
@@ -37,6 +43,7 @@ interface EquipmentCatalogCardProps {
 
 export function EquipmentCatalogCard({
   equipment,
+  techTwin = false,
   expanded,
   readOnly,
   limitNoteId,
@@ -110,6 +117,10 @@ export function EquipmentCatalogCard({
           ]
         : [sizeFields];
   const accent = getEquipmentAccentClasses(equipment.category, equipment.name);
+  const rowName = equipmentRowName(
+    equipment.name,
+    techTwin ? equipment : undefined,
+  );
   return (
     <li
       className={`group text-text-theme-primary border-border-theme-subtle/40 relative isolate border-b border-l-4 border-solid transition-colors ${workbenchStyles.catalogRow} ${accent}`}
@@ -125,7 +136,7 @@ export function EquipmentCatalogCard({
           type="button"
           data-catalog-column="name"
           onClick={onInspect}
-          aria-label={`Details for ${equipment.name}`}
+          aria-label={`Details for ${rowName}`}
           aria-expanded={expanded}
           aria-controls={detailId}
           className={`focus-visible:ring-accent min-h-11 min-w-0 flex-1 rounded text-left focus-visible:ring-2 ${workbenchStyles.catalogInspect}`}
@@ -137,13 +148,24 @@ export function EquipmentCatalogCard({
             className={`text-text-theme-muted shrink-0 transition-transform ${expanded ? 'rotate-90' : ''}`}
           />
           <span className="min-w-0 flex-1">
-            <span className={workbenchStyles.catalogNameLine}>
+            {/* The badge drops below a name that would otherwise be cut. */}
+            <span
+              className={`${techTwin ? 'flex-wrap ' : ''}${workbenchStyles.catalogNameLine}`}
+            >
               <span
                 className="min-w-0 truncate text-base font-semibold text-inherit lg:text-sm"
                 title={equipment.name}
               >
                 {equipment.name}
               </span>
+              {techTwin && (
+                <span className="shrink-0">
+                  <TechBaseBadge
+                    techBase={equipment.techBase}
+                    sharedTechBase={equipment.sharedTechBase}
+                  />
+                </span>
+              )}
               {/* Phones show no subtitle, so the count stays by the name. */}
               {mountedCount > 0 && (
                 <span className={`lg:hidden ${workbenchStyles.catalogMounted}`}>
@@ -217,7 +239,7 @@ export function EquipmentCatalogCard({
           {variable ? <VariableValue kind="slots" /> : equipment.criticalSlots}
         </span>
         <CatalogAddAction
-          name={equipment.name}
+          name={rowName}
           readOnly={readOnly}
           limitNoteId={limitNoteId}
           onAdd={onAdd}

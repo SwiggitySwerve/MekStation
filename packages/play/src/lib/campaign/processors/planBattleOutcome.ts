@@ -31,11 +31,13 @@ import type { ISkippedNonFiniteUnitLocation } from './postBattleProcessor.helper
 
 import { withAppliedOn, withoutStoredLog } from '../appliedOutcomes';
 import { planOutcomeUnitWrites } from '../battleUnitManifest';
-import { payBattleLosses } from '../contracts/battleLossCompensation';
+import { offerBattleLosses } from '../contracts/battleLossCompensation';
+import { personnelNews } from '../dayPipeline';
 import {
   applyContractStanding,
   standingChangeEvents,
 } from '../factionStanding/contractStanding';
+import { fatigueNewsText } from '../fatigue/fatigue';
 import { applyOutcomePrestige } from '../prestige/applyOutcomePrestige';
 import { captureOwnPeople } from '../prisoners/captives';
 import { capturePrisoners } from '../prisoners/capture';
@@ -122,6 +124,9 @@ export function isBattleOutcomeApplied(
 ): boolean {
   return (campaign.processedBattleIds ?? []).includes(matchId);
 }
+
+const counted = (count: number, word: string): string =>
+  `${count} ${word}${count === 1 ? '' : 's'}`;
 
 const NO_EFFECTS: IBattleOutcomeEffects = {
   contractFulfilled: null,
@@ -277,19 +282,26 @@ export function planBattleOutcome({
       : processedFulfilled,
     updatedAt: nowIso,
   };
-  // The host pays; a co-op guest mirror (no vault writes) pays nothing.
+  // Only the host records offers; a co-op guest mirror (no vault writes) does not.
   const losses = writesVault
-    ? payBattleLosses({
+    ? offerBattleLosses({
         before: campaign,
         after: updatedCampaign,
         outcome,
         plan,
       })
     : { campaign: updatedCampaign, events: [] };
+  const mission = missions.get(outcome.contractId ?? '');
   const events: IDayEvent[] = [
     {
       type: 'post_battle_applied',
-      description: `Battle ${outcome.matchId} resolved: ${pilotsUpdated.length} pilot(s), ${unitsUpdated.length} unit(s) updated`,
+      description: [
+        'Battle recorded',
+        mission && ` for "${mission.name}"`,
+        `: ${counted(pilotsUpdated.length, 'pilot')}, ${counted(unitsUpdated.length, 'unit')}`,
+      ]
+        .filter(Boolean)
+        .join(''),
       severity: 'info',
       data: {
         matchId: outcome.matchId,
@@ -328,7 +340,7 @@ export function planBattleOutcome({
   if (contractDelta?.flippedToTerminal) {
     events.push({
       type: 'contract_fulfilled',
-      description: `Contract ${contractDelta.contract.id} fulfilled (${contractDelta.contract.status})`,
+      description: `Contract "${contractDelta.contract.name}" fulfilled (${contractDelta.contract.status})`,
       severity: 'info',
       data: {
         contractId: contractDelta.contract.id,
@@ -343,9 +355,48 @@ export function planBattleOutcome({
       severity: contractClosure!.event.severity,
       data: contractClosure!.event.data,
     });
-    events.push(...standingChangeEvents(campaign, updatedCampaign));
+    events.push(
+      ...standingChangeEvents(
+        campaign,
+        updatedCampaign,
+        contractDelta.contract.id,
+      ),
+    );
   }
   events.push(...losses.events);
+  for (const entry of roster) {
+    const patch = pilotPatches.get(entry.pilotId);
+    const killed =
+      patch?.status === CampaignPilotStatus.KIA &&
+      entry.status !== CampaignPilotStatus.KIA;
+    if (!killed && !((patch?.wounds ?? 0) > entry.wounds)) continue;
+    events.push(
+      personnelNews(
+        entry.pilotId,
+        killed
+          ? `${entry.pilotName} was killed in battle`
+          : `${entry.pilotName} was wounded in battle (${patch?.wounds}/6)`,
+        { matchId: outcome.matchId },
+      ),
+    );
+  }
+  // `Fatigue.java:189-236` (e7adc2c) reports after every gain, and only for
+  // people still alive.
+  for (const entry of roster) {
+    const patch = pilotPatches.get(entry.pilotId);
+    if (patch?.fatigue === undefined) continue;
+    if (patch.status === CampaignPilotStatus.KIA) continue;
+    const text = fatigueNewsText(
+      { ...entry, ...patch },
+      pilots.find((pilot) => pilot.id === entry.pilotId) ?? null,
+      campaign,
+    );
+    if (text) {
+      events.push(
+        personnelNews(entry.pilotId, text, { matchId: outcome.matchId }),
+      );
+    }
+  }
   return {
     campaign: losses.campaign,
     summary: {

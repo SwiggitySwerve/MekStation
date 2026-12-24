@@ -190,7 +190,7 @@ async function duelSession(ref: string, definition?: unknown) {
 }
 
 it.each(['vehicles', 'aerospace'] as const)(
-  'keeps portable weapon quirks out of the %s construction snapshot',
+  'records the weapon quirks of a saved %s with its construction',
   (family) => {
     const definition = savedDefinition(family);
     const recorded = parseCustomCombatDefinition(
@@ -200,8 +200,9 @@ it.each(['vehicles', 'aerospace'] as const)(
       },
       definition.id,
     );
-    expect(recorded).not.toBeNull();
-    expect(recorded).not.toHaveProperty('weaponQuirks');
+    expect(recorded).toMatchObject({
+      weaponQuirks: { 'FR:0:PPC': ['accurate'] },
+    });
   },
 );
 
@@ -221,7 +222,7 @@ it.each(['vehicles', 'aerospace'] as const)(
     });
     if (family === 'vehicles') {
       expect(saved.movement).toHaveProperty('jumpMP', 0);
-      expect(snapshot?.movement).not.toHaveProperty('jumpMP');
+      expect(snapshot).not.toHaveProperty('movement.jumpMP');
     }
     expect(snapshot).not.toHaveProperty(
       family === 'vehicles' ? 'vehicleEditor' : 'aerospaceEditor',
@@ -237,7 +238,13 @@ it.each(['vehicles', 'aerospace'] as const)(
     ).toThrow(/invalid/i);
     expect(() =>
       requireRecordedCustomCombatSnapshot(
-        { ...snapshot, movement: { ...snapshot?.movement, injected: true } },
+        {
+          ...snapshot,
+          movement: {
+            ...Object(snapshot && 'movement' in snapshot && snapshot.movement),
+            injected: true,
+          },
+        },
         reference,
       ),
     ).toThrow(/invalid/i);

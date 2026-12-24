@@ -8,8 +8,9 @@ import type {
 } from '@/types/gameplay/IndirectFireInterfaces';
 
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
-import { aimedLocationOf } from '@/utils/gameplay/aimedShots';
+import { aimedLocationOf, askedAimOf } from '@/utils/gameplay/aimedShots';
 import { platoonAttackAmmoRemaining } from '@/utils/gameplay/ammoTracking/weapons';
+import { callableShots } from '@/utils/gameplay/calledShots';
 import { calculateFiringArc } from '@/utils/gameplay/firingArc';
 import { declareAttack, lockAttack } from '@/utils/gameplay/gameSession';
 import { isActivationComplete } from '@/utils/gameplay/gameSessionActivation';
@@ -119,7 +120,7 @@ export function declareInteractiveSessionAttackGroup(
         attackerUnit,
         targetUnit,
         { id: weapon.weaponId, name: weapon.weaponName, mode: weapon.mode },
-        input.aimedLocation,
+        askedAimOf(input, weapon.weaponId),
       );
       return aimedLocation ? { ...weapon, aimedLocation } : weapon;
     });
@@ -256,6 +257,26 @@ export function declareInteractiveSessionAttackGroup(
           targetUnit,
         )
       : null;
+  const callable = callableShots(
+    input.session.config.optionalRules,
+    targetUnit,
+    targetPartialCover,
+  );
+  const badCall = usableWeaponAttacks.find(
+    ({ calledShotDirection, aimedLocation }) =>
+      calledShotDirection &&
+      (aimedLocation || !callable.includes(calledShotDirection)),
+  );
+  if (badCall) {
+    return appendAttackInvalid(
+      input.session,
+      input.attackerId,
+      input.targetId,
+      'InvalidTarget',
+      'This shot cannot be called there, or it is aimed already',
+      badCall.weaponId,
+    );
+  }
   const selectedAMSValidation = buildSelectedAMSWeaponMounts({
     events: input.session.events,
     turn: input.session.currentState.turn,
@@ -340,6 +361,8 @@ export interface IVolleyGroup {
   readonly weaponIds: readonly string[];
   readonly modesByWeaponId: Readonly<Record<string, WeaponFireMode>>;
   readonly aimedLocation?: AimedLocation;
+  readonly aimedLocationsByWeaponId?: Readonly<Record<string, AimedLocation>>;
+  readonly calledShots?: IApplyAttackInput['calledShots'];
 }
 
 type VolleyBase = Omit<
@@ -348,6 +371,7 @@ type VolleyBase = Omit<
   | 'weaponIds'
   | 'weaponModesByWeaponId'
   | 'aimedLocation'
+  | 'aimedLocationsByWeaponId'
   | 'targetHex'
 >;
 
@@ -372,6 +396,8 @@ export function stageAttackGroups(
         weaponIds: group.weaponIds,
         weaponModesByWeaponId: group.modesByWeaponId,
         aimedLocation: group.aimedLocation,
+        aimedLocationsByWeaponId: group.aimedLocationsByWeaponId,
+        calledShots: group.calledShots ?? base.calledShots,
         targetHex: session.currentState.units[group.targetId]?.position,
       },
       options,

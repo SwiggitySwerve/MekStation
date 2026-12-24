@@ -1,21 +1,32 @@
 /**
- * One maintenance check of a unit, after MekHQ e7adc2c6f Maintenance.java:
- * 548-690. MekHQ checks each part; a campaign here keeps one quality for the
- * whole unit, so it makes one check, and what that check breaks is one part of
- * the unit (`maintenanceDamage.ts`).
+ * The maintenance checks of a unit, after MekHQ e7adc2c6f Maintenance.java:
+ * 545-690. MekHQ rolls once for each part, which moves that part's quality and
+ * may damage it. A campaign here keeps one quality for the whole unit, so one
+ * roll (`checkMaintenance`) moves the quality, and each part makes its own
+ * roll only for damage (`partCheckDamage`), against the same target number
+ * and at the quality the unit had before the check.
  */
+import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
+
 import {
   PartQuality,
   QUALITY_TN_MODIFIER,
   degradeQuality,
+  getQualityLetter,
   improveQuality,
 } from '@/types/campaign/quality/PartQuality';
 
 /** Nobody works on it (Maintenance.java:697). */
 export const UNMAINTAINED_TARGET = 10;
 
-/** MAINTENANCE_BONUS, CampaignOption.java: every check is one easier. */
+/** MAINTENANCE_BONUS (CampaignOption.java:103), for a save without the number. */
 const MAINTENANCE_BONUS = -1;
+
+/** The campaign options a check reads. */
+export type MaintenanceCheckOptions = Pick<
+  ICampaignOptions,
+  'maintenanceCheckModifier' | 'maintenanceByQuality' | 'qualityNamesReversed'
+>;
 
 /**
  * The margin at which quality rises, and the one below which it falls. Best
@@ -58,44 +69,110 @@ const DAMAGE: Readonly<
   [PartQuality.F]: [[-6, 1]],
 };
 
+/**
+ * The same under the milder unofficial rule (Maintenance.java:594, 605, 620,
+ * 632, 643 and 654): only quality A is damaged, one point below -6.
+ */
+const GENTLE_DAMAGE: typeof DAMAGE = {
+  [PartQuality.A]: [[-6, 1]],
+  [PartQuality.B]: [],
+  [PartQuality.C]: [],
+  [PartQuality.D]: [],
+  [PartQuality.E]: [],
+  [PartQuality.F]: [],
+};
+
 /** What a check at this margin breaks, in points; 0 for most checks. */
 export function maintenanceDamage(
   quality: PartQuality,
   margin: number,
+  gentle = false,
 ): number {
-  return DAMAGE[quality].find(([below]) => margin < below)?.[1] ?? 0;
+  const table = gentle ? GENTLE_DAMAGE : DAMAGE;
+  return table[quality].find(([below]) => margin < below)?.[1] ?? 0;
 }
 
 export interface IMaintenanceCheckInput {
   readonly quality: PartQuality;
   /** The technician's skill number; absent when nobody had time. */
   readonly techSkill?: number;
+  /** The skill is the workshop's own, not a hired technician's. */
+  readonly inShift?: boolean;
   /** The campaign could not pay for its maintenance. */
   readonly unpaid: boolean;
   /** The sum of the unit's quirk modifiers. */
   readonly quirkModifier?: number;
+  readonly options?: MaintenanceCheckOptions;
 }
 
 export interface IMaintenanceCheckResult {
   readonly roll: number;
   readonly targetNumber: number;
   readonly quality: PartQuality;
-  /** Points of damage to one part. */
-  readonly damage: number;
 }
 
-export function maintenanceTarget({
+function twoDice(random: () => number): number {
+  const die = (): number => Math.floor(random() * 6) + 1;
+  return die() + die();
+}
+
+/** The damage one part's own roll does it, in points; 0 for most rolls. */
+export function partCheckDamage(
+  quality: PartQuality,
+  targetNumber: number,
+  random: () => number,
+  gentle?: boolean,
+): number {
+  return maintenanceDamage(quality, twoDice(random) - targetNumber, gentle);
+}
+
+/** One named part of the number a check needs. */
+export interface IMaintenanceModifier {
+  readonly name: string;
+  readonly modifier: number;
+}
+
+/**
+ * The parts of the target number other than quirks, by name: the skill first,
+ * then whatever else is not 0.
+ */
+export function maintenanceModifiers({
   quality,
   techSkill,
+  inShift,
   unpaid,
-  quirkModifier = 0,
-}: IMaintenanceCheckInput): number {
-  return (
-    (techSkill ?? UNMAINTAINED_TARGET) +
-    MAINTENANCE_BONUS +
-    QUALITY_TN_MODIFIER[quality] +
-    (unpaid ? 1 : 0) +
-    quirkModifier
+  options,
+}: IMaintenanceCheckInput): readonly IMaintenanceModifier[] {
+  const skill =
+    techSkill === undefined
+      ? { name: 'Nobody working on it', modifier: UNMAINTAINED_TARGET }
+      : {
+          name: inShift ? 'Workshop skill' : 'Technician skill',
+          modifier: techSkill,
+        };
+  const others = [
+    {
+      name: 'Campaign maintenance modifier',
+      modifier: options?.maintenanceCheckModifier ?? MAINTENANCE_BONUS,
+    },
+    {
+      name: `Quality ${getQualityLetter(quality, options?.qualityNamesReversed)}`,
+      // Part.java:1265: quality counts only with USE_QUALITY_MAINTENANCE.
+      modifier:
+        options?.maintenanceByQuality === false
+          ? 0
+          : QUALITY_TN_MODIFIER[quality],
+    },
+    { name: 'Maintenance not paid', modifier: unpaid ? 1 : 0 },
+  ];
+  return [skill, ...others.filter(({ modifier }) => modifier !== 0)];
+}
+
+/** The number two dice must reach: every named part and the quirks. */
+export function maintenanceTarget(input: IMaintenanceCheckInput): number {
+  return maintenanceModifiers(input).reduce(
+    (sum, { modifier }) => sum + modifier,
+    input.quirkModifier ?? 0,
   );
 }
 
@@ -103,15 +180,13 @@ export function checkMaintenance(
   input: IMaintenanceCheckInput,
   random: () => number,
 ): IMaintenanceCheckResult {
-  const die = (): number => Math.floor(random() * 6) + 1;
   const targetNumber = maintenanceTarget(input);
-  const roll = die() + die();
+  const roll = twoDice(random);
   const margin = roll - targetNumber;
   const { rise, fall } = MARGINS[input.quality];
   return {
     roll,
     targetNumber,
-    damage: maintenanceDamage(input.quality, margin),
     quality:
       margin >= rise
         ? improveQuality(input.quality)

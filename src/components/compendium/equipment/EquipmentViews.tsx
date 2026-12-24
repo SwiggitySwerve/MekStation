@@ -5,16 +5,22 @@
 import Link from 'next/link';
 
 import type { DataColumn } from '@/components/ui';
+import type { IEquipmentItem } from '@/types/equipment';
 
 import { Badge, DataTable, TechBaseBadge } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
+import { equipmentTechLabel } from '@/utils/equipment/equipmentTechSide';
 
 import { getEquipmentDisplayColors } from './equipment.helpers';
+import { fixedAmount, weaponDamage, weaponRangeText } from './weaponFacts';
 
-export interface EquipmentEntry {
+export interface EquipmentEntry extends Pick<
+  IEquipmentItem,
+  'damage' | 'ranges' | 'ammoPerTon' | 'variableEquipmentId'
+> {
   id: string;
   name: string;
   category?: EquipmentCategory;
@@ -23,7 +29,6 @@ export interface EquipmentEntry {
   rulesLevel?: RulesLevel;
   weight?: number;
   criticalSlots?: number;
-  damage?: number;
   heat?: number;
   costCBills?: number;
   introductionYear?: number;
@@ -41,9 +46,12 @@ export function EquipmentGridView({
     <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
       {equipment.map((eq) => {
         const colors = getEquipmentDisplayColors(eq.category, eq.name);
+        const damage = weaponDamage(eq)?.short;
+        const range = weaponRangeText(eq);
 
         return (
           <Link
+            prefetch={false}
             key={eq.id}
             href={`/compendium/equipment/${encodeURIComponent(eq.id)}`}
           >
@@ -63,7 +71,7 @@ export function EquipmentGridView({
 
               {/* Stats row - compact inline */}
               <div className="text-text-theme-secondary mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                {eq.weight !== undefined && (
+                {fixedAmount(eq.weight, eq) !== undefined && (
                   <span>
                     <span className="text-text-theme-primary/80 font-mono">
                       {eq.weight}
@@ -71,7 +79,7 @@ export function EquipmentGridView({
                     t
                   </span>
                 )}
-                {eq.criticalSlots !== undefined && (
+                {fixedAmount(eq.criticalSlots, eq) !== undefined && (
                   <span>
                     <span className="text-text-theme-primary/80 font-mono">
                       {eq.criticalSlots}
@@ -79,9 +87,9 @@ export function EquipmentGridView({
                     slots
                   </span>
                 )}
-                {eq.damage !== undefined && (
+                {damage && (
                   <span>
-                    <span className="font-mono text-cyan-400">{eq.damage}</span>{' '}
+                    <span className="font-mono text-cyan-400">{damage}</span>{' '}
                     dmg
                   </span>
                 )}
@@ -89,6 +97,14 @@ export function EquipmentGridView({
                   <span>
                     <span className="text-accent font-mono">{eq.heat}</span>{' '}
                     heat
+                  </span>
+                )}
+                {range && (
+                  <span>
+                    <span className="text-text-theme-primary/80 font-mono">
+                      {range}
+                    </span>{' '}
+                    range
                   </span>
                 )}
               </div>
@@ -131,9 +147,12 @@ export function EquipmentListView({
     <div className="space-y-1">
       {equipment.map((eq) => {
         const colors = getEquipmentDisplayColors(eq.category, eq.name);
+        const damage = weaponDamage(eq)?.short;
+        const range = weaponRangeText(eq);
 
         return (
           <Link
+            prefetch={false}
             key={eq.id}
             href={`/compendium/equipment/${encodeURIComponent(eq.id)}`}
           >
@@ -152,18 +171,19 @@ export function EquipmentListView({
 
               {/* Quick stats */}
               <div className="text-text-theme-muted hidden flex-shrink-0 items-center gap-3 text-xs sm:flex">
-                {eq.weight !== undefined && (
-                  <span className="font-mono">{eq.weight}t</span>
+                {fixedAmount(eq.weight, eq) !== undefined && (
+                  <span className="font-mono">{eq.weight} t</span>
                 )}
-                {eq.criticalSlots !== undefined && (
-                  <span className="font-mono">{eq.criticalSlots}sl</span>
+                {fixedAmount(eq.criticalSlots, eq) !== undefined && (
+                  <span className="font-mono">{eq.criticalSlots} slots</span>
                 )}
-                {eq.damage !== undefined && (
-                  <span className="font-mono text-cyan-500">{eq.damage}d</span>
+                {damage && (
+                  <span className="font-mono text-cyan-500">{damage} dmg</span>
                 )}
                 {eq.heat !== undefined && (
-                  <span className="text-accent font-mono">{eq.heat}h</span>
+                  <span className="text-accent font-mono">{eq.heat} heat</span>
                 )}
+                {range && <span className="font-mono">{range} range</span>}
               </div>
 
               {/* Badges */}
@@ -211,15 +231,20 @@ export function EquipmentListView({
   );
 }
 
-/** The table's columns. The name is the link to the equipment's page. */
+/**
+ * The table's columns, what a weapon does first, so that a phone shows it
+ * without scrolling sideways. The name is the link to the equipment's page.
+ */
 const EQUIPMENT_COLUMNS: readonly DataColumn<EquipmentEntry>[] = [
   {
     key: 'name',
     header: 'Name',
     cell: (eq) => (
       <Link
+        prefetch={false}
         href={`/compendium/equipment/${encodeURIComponent(eq.id)}`}
-        aria-label={`Open ${eq.name} equipment details`}
+        // The Tech column is outside the link, so the link's name carries it too.
+        aria-label={`Open ${eq.name} equipment details${eq.techBase ? ` (${equipmentTechLabel({ ...eq, techBase: eq.techBase })})` : ''}`}
         data-testid={`equipment-table-link-${eq.id}`}
         className="text-text-theme-primary hover:text-accent focus-visible:ring-accent flex min-h-6 items-center rounded-sm font-medium focus-visible:ring-2 focus-visible:outline-none pointer-coarse:min-h-11"
       >
@@ -258,6 +283,50 @@ const EQUIPMENT_COLUMNS: readonly DataColumn<EquipmentEntry>[] = [
     },
   },
   {
+    key: 'damage',
+    header: 'Damage',
+    numeric: true,
+    cell: (eq) => (
+      <span className="text-cyan-400">{weaponDamage(eq)?.short ?? '-'}</span>
+    ),
+  },
+  {
+    key: 'heat',
+    header: 'Heat',
+    numeric: true,
+    cell: (eq) => <span className="text-accent">{eq.heat ?? '-'}</span>,
+  },
+  {
+    key: 'range',
+    header: 'Range (S/M/L)',
+    numeric: true,
+    cell: (eq) => weaponRangeText(eq) ?? '-',
+  },
+  {
+    key: 'minimum',
+    header: 'Min Range',
+    numeric: true,
+    cell: (eq) => eq.ranges?.minimum || '-',
+  },
+  {
+    key: 'shots',
+    header: 'Shots/Ton',
+    numeric: true,
+    cell: (eq) => eq.ammoPerTon || '-',
+  },
+  {
+    key: 'weight',
+    header: 'Weight',
+    numeric: true,
+    cell: (eq) => fixedAmount(eq.weight, eq) ?? 'Varies',
+  },
+  {
+    key: 'slots',
+    header: 'Slots',
+    numeric: true,
+    cell: (eq) => fixedAmount(eq.criticalSlots, eq) ?? 'Varies',
+  },
+  {
     key: 'tech',
     header: 'Tech',
     cell: (eq) =>
@@ -267,30 +336,6 @@ const EQUIPMENT_COLUMNS: readonly DataColumn<EquipmentEntry>[] = [
           sharedTechBase={eq.sharedTechBase}
         />
       ),
-  },
-  {
-    key: 'weight',
-    header: 'Weight',
-    numeric: true,
-    cell: (eq) => (eq.weight !== undefined ? `${eq.weight}` : '-'),
-  },
-  {
-    key: 'slots',
-    header: 'Slots',
-    numeric: true,
-    cell: (eq) => eq.criticalSlots ?? '-',
-  },
-  {
-    key: 'damage',
-    header: 'Damage',
-    numeric: true,
-    cell: (eq) => <span className="text-cyan-400">{eq.damage ?? '-'}</span>,
-  },
-  {
-    key: 'heat',
-    header: 'Heat',
-    numeric: true,
-    cell: (eq) => <span className="text-accent">{eq.heat ?? '-'}</span>,
   },
 ];
 

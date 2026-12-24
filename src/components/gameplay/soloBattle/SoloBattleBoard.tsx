@@ -15,6 +15,9 @@ import { soloPlayerEvents } from '@/lib/battle-session/sealedChoices';
 import { weaponOptions } from '@/lib/battle-session/soloBattleWeaponForecast';
 import { projectSoloRoster } from '@/lib/battle-session/soloRoster';
 import { GamePhase, GameSide, GameStatus } from '@/types/gameplay';
+import { shakeOffSwarmOffer } from '@/utils/gameplay/battlearmor/swarmShakeOff';
+import { withPowerReverse } from '@/utils/gameplay/movement/backwardMove';
+import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { hexTerrainFromGrid } from '@/utils/gameplay/sessionTerrain';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 import { scrollArrivalToTop } from '@/utils/scrollParent';
@@ -155,7 +158,6 @@ function LiveCampaignBattle({
       data-testid="solo-battle-board"
       className="relative h-full min-h-0 w-full"
     >
-      <h1 className="sr-only">Campaign battle</h1>
       <ServerBattle
         session={visible}
         playerSide={GameSide.Player}
@@ -278,9 +280,19 @@ function LegacySoloBoard({
             playerUnitId,
             grid,
             physicalTargetHiddenPredicate(session, grid),
+            movement?.jumpMP,
           )
         : {},
-    [isActive, playerUnitId, phase, session, tonnageByUnit, grid, passReason],
+    [
+      isActive,
+      playerUnitId,
+      phase,
+      session,
+      tonnageByUnit,
+      grid,
+      passReason,
+      movement,
+    ],
   );
   const physicalTargets = targets.filter(
     (target) => legalPhysicalOptions(physicalByTarget[target.unitId]).length,
@@ -295,9 +307,9 @@ function LegacySoloBoard({
   const weapons = useMemo(
     () =>
       weaponPhase && adapted
-        ? weaponOptions(session, grid, adapted, plan.targetId)
+        ? weaponOptions(session, grid, adapted, plan.targetId, plan.weaponIds)
         : [],
-    [weaponPhase, session, grid, adapted, plan.targetId],
+    [weaponPhase, session, grid, adapted, plan.targetId, plan.weaponIds],
   );
 
   const aimWeapons = useCallback(
@@ -394,7 +406,7 @@ function LegacySoloBoard({
     if (phase === GamePhase.Movement && movement && attacker)
       return (
         <MovementControls
-          movement={movement}
+          movement={attacker ? withPowerReverse(attacker, movement) : movement}
           unit={attacker}
           movementType={plan.movementType}
           backward={plan.backward}
@@ -410,6 +422,11 @@ function LegacySoloBoard({
           onFacing={(facing) => updatePlan({ facing })}
           onAction={onAction}
           order={order}
+          shakeOff={shakeOffSwarmOffer(
+            session,
+            attacker.id,
+            resolveRuntimeMovementCapability(attacker, movement),
+          )}
         />
       );
     if (phase === GamePhase.WeaponAttack)

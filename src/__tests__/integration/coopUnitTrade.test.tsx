@@ -35,6 +35,7 @@ import {
 import { authoritativeStateFromSerializedCampaign } from '@/lib/campaign/authority/campaignSourceGenesis';
 import { generateAtBContracts } from '@/lib/campaign/contractMarket';
 import { moveTerm } from '@/lib/campaign/contracts/contractTerms';
+import { projectAuthoritativeStateOntoCampaign } from '@/lib/campaign/coop/campaignMirrorProjection';
 import {
   _resetCampaignSyncTransportsForTest,
   registerCampaignSyncTransport,
@@ -52,6 +53,7 @@ import {
 } from '@/lib/multiplayer/server/CampaignHostRegistry';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import ContractMarketPage from '@/pages/gameplay/campaigns/[id]/contract-market';
 import HiringPage from '@/pages/gameplay/campaigns/[id]/hiring';
 import UnitMarketPage from '@/pages/gameplay/campaigns/[id]/unit-market';
@@ -61,6 +63,7 @@ import {
   SAMPLE_CANDIDATES,
   SAMPLE_OFFERS,
 } from '@/stores/campaign/__fixtures__/commandFixtures';
+import { chooseBattleLoss } from '@/stores/campaign/battleLossActions';
 import { agreeContractTerms } from '@/stores/campaign/contractNegotiationActions';
 import {
   buyUnit,
@@ -73,12 +76,16 @@ import {
   resetCampaignStore,
   useCampaignStore as campaignStore,
 } from '@/stores/campaign/useCampaignStore';
+import { campaignDateFrom } from '@/types/campaign/campaignStart';
 import { createHostCoopSession } from '@/types/campaign/CoopSession';
 import {
   UnitMarketRarity,
   UnitMarketType,
 } from '@/types/campaign/markets/marketTypes';
 import { Money } from '@/types/campaign/Money';
+
+// A month start draws contract offers, which need the map.
+beforeAll(loadStarMap);
 
 jest.mock('@/lib/campaign/fetchAssignedDesign', () => ({
   fetchAssignedDesign: jest.fn(),
@@ -88,7 +95,12 @@ jest.mock('@/pages-modules/gameplay/campaigns/campaignPageShell', () => ({
     const store = jest
       .requireActual('@/stores/campaign/useCampaignStore')
       .useCampaignStore();
-    return { campaign: store().campaign, store, isClient: true };
+    const campaign = store().campaign;
+    // As the real shell does, so an open guest page follows the host's record.
+    jest
+      .requireActual('@/pages-modules/gameplay/campaigns/useGuestRecordRefresh')
+      .useGuestRecordRefresh(campaign);
+    return { campaign, store, isClient: true };
   },
   useCampaignLoadStatus: () => ({}),
   renderPendingCampaignPage: () => null,
@@ -163,18 +175,19 @@ async function route(
 const save = () => useCampaignPersistenceStore.getState().saveCampaign();
 
 /** A saved co-op host campaign with one unit offer, hosted live, a guest attached. */
-async function hostSession(): Promise<ISession> {
+async function hostSession(start = '3025-01-01'): Promise<ISession> {
   const store = campaignStore();
   const id = store
     .getState()
     .createCampaign('Co-op Trade', 'mercenary', undefined, {
       coopSession: createHostCoopSession(ROOM, MATCH),
+      startDate: campaignDateFrom(start),
     });
   roster().initRoster(id);
   store.setState({
     campaign: {
       ...live(),
-      currentDate: new Date('3025-01-02T00:00:00.000Z'),
+      currentDate: campaignDateFrom(start.replace(/1$/, '2')),
       finances: { transactions: [], balance: new Money(START) },
       personnelMarket: [
         { ...SAMPLE_CANDIDATES[0], expirationDate: '3999-12-31' },
@@ -317,6 +330,53 @@ describe('co-op unit trade', () => {
     expect(rowTransactions()).toHaveLength(2);
   });
 
+  it("commits the host's choice of the money: wreck gone, paid once", async () => {
+    const { guest } = await hostSession();
+    await buyUnit('umo-1');
+    campaignStore()
+      .getState()
+      .updateCampaign({
+        battleLossOffers: [
+          {
+            matchId: 'match-1',
+            contractId: 'contract-1',
+            unitId: BOUGHT,
+            unitName: 'Locust LCT-1V',
+            amount: 600_000,
+          },
+        ],
+        unitCombatStates: {
+          [BOUGHT]: {
+            unitId: BOUGHT,
+            currentArmorPerLocation: { CT: 0 },
+            currentStructurePerLocation: { CT: 0 },
+            destroyedLocations: ['CT'],
+            destroyedComponents: [],
+            heatEnd: 0,
+            ammoRemaining: {},
+            combatReady: false,
+            lastCombatOutcomeId: 'match-1',
+            lastUpdated: null,
+          },
+        },
+      });
+    expect((await save()).status).toBe('saved');
+    expect(row().body.battleLossOffers).toHaveLength(1);
+
+    expect(await chooseBattleLoss(BOUGHT, 'money')).toEqual({ applied: true });
+
+    expect(row().body.finances.balance).toBe(START - PRICE + 600_000);
+    expect(row().body.battleLossOffers).toEqual([]);
+    expect(rowUnits()).toEqual([]);
+    expect(rowForceUnits()).toEqual([]);
+    expect(guest.at(-1)!.balance).toBe(START - PRICE + 600_000);
+    expect(guest.at(-1)!.rosterUnits).toEqual({});
+    expect(await chooseBattleLoss(BOUGHT, 'money')).toMatchObject({
+      applied: false,
+    });
+    expect(rowTransactions()).toHaveLength(2);
+  });
+
   it('takes a purchase back when the server refuses the save', async () => {
     const { guest, memberWire } = await hostSession();
     const before = row();
@@ -426,7 +486,10 @@ describe('co-op unit trade', () => {
 
   it('saves negotiated terms before the campaign host signs the contract', async () => {
     await hostSession();
-    const [offer] = generateAtBContracts(live());
+    const [rolled] = generateAtBContracts(live());
+    // The roll may lock a term; this offer leaves every term open.
+    const { locked: _, ...terms } = rolled.terms!;
+    const offer = { ...rolled, terms };
     void campaignStore()
       .getState()
       .updateCampaign({
@@ -435,8 +498,8 @@ describe('co-op unit trade', () => {
     useCampaignPersistenceStore.getState().markDirty();
     await save();
     const agreed = moveTerm(
-      offer.terms!,
-      offer.terms!.agreed,
+      offer.terms,
+      offer.terms.agreed,
       'pay',
       -1,
     ) as IContractTermSteps;
@@ -521,6 +584,38 @@ describe('co-op unit trade', () => {
       expect(screen.queryByTestId('buy-unit-umo-1')).not.toBeInTheDocument(),
     );
   });
+
+  it.each(['2781-01-01', '3131-01-01'])(
+    'gives a guest the dates of a campaign begun on %s',
+    async (start) => {
+      await hostSession(start);
+      const { campaignId } = row();
+      const state = authoritativeStateFromSerializedCampaign(row());
+      resetCampaignStore();
+      roster().reset();
+      useCampaignPersistenceStore.getState().reset();
+      campaignStore().getState().createGuestMirrorCampaign(MATCH, {
+        campaignId,
+        campaignName: 'Co-op Trade',
+        factionId: 'mercenary',
+        roomCode: ROOM,
+        authoritativeState: state,
+      });
+      await useCampaignPersistenceStore.getState().loadCampaign(campaignId);
+      expect(live().campaignStartDate).toEqual(campaignDateFrom(start));
+      expect(live().currentDate).toEqual(
+        campaignDateFrom(start.replace(/1$/, '2')),
+      );
+      // A day the host ends later reaches the guest as a count of days.
+      const later = projectAuthoritativeStateOntoCampaign(live(), campaignId, {
+        ...state,
+        day: state.day + 9,
+      })!;
+      expect(later.currentDate).toEqual(
+        campaignDateFrom(start.replace('01-01', '01-11')),
+      );
+    },
+  );
 
   it('shows a guest the offers, read-only, and the result of the trade', async () => {
     await hostSession();

@@ -32,12 +32,14 @@ export const EMPTY_DAMAGE: IComponentDamageState = {
  */
 export const REASON_COPY: Record<PhysicalAttackInvalidReason, string> = {
   WeaponFiredThisTurn: 'Arm fired a weapon this turn',
+  AttackerFiredThisTurn: 'Fired weapons or spotted this turn',
   MissingActuator: 'Required actuator is missing',
   HipDestroyed: 'Hip actuator destroyed',
   ShoulderDestroyed: 'Shoulder actuator destroyed',
   SameLimbUsedThisTurn: 'Limb already used for a physical attack',
   InvalidArmSelection: 'Select a valid arm',
   AttackerEvading: 'Attacker is evading',
+  AttackerSprinted: 'Attacker sprinted',
   ShieldRaised: 'Shield on the punching arm is raised',
   AttackerCargoInteraction: 'Attacker is loading or unloading cargo',
   AttackerStuck: 'Attacker is stuck',
@@ -47,12 +49,12 @@ export const REASON_COPY: Record<PhysicalAttackInvalidReason, string> = {
   NoRunThisTurn: 'Charge requires running this turn',
   ChargeBackwardMovement: 'Charge cannot include backward movement',
   AttackerInfantry: 'Infantry cannot perform DFA',
-  AttackerNotMek: 'Attacker must be a Mek',
+  AttackerNotMek: "Attacker must be a 'Mech",
   AttackerNotProne: 'Attacker must be prone',
-  AttackerQuad: 'Quad BattleMechs cannot push',
+  AttackerQuad: 'Quad BattleMechs cannot punch or push',
   AttackerAirborne: 'Attacker is airborne',
-  ArmsFlipped: 'Rear-flipped arms cannot push',
-  TargetNotMek: 'Target must be a Mek',
+  ArmsFlipped: 'Rear-flipped arms cannot punch or push',
+  TargetNotMek: "Target must be a 'Mech",
   TargetNotInfantry: 'Target must be infantry',
   TargetInfantryOrProtoMek: 'Cannot charge Infantry or ProtoMech targets',
   LimbMissing: 'Limb is missing',
@@ -94,9 +96,9 @@ export const REASON_COPY: Record<PhysicalAttackInvalidReason, string> = {
   TargetNotInFrontArc: 'Target must be in the front arc',
   InvalidBrushOffTarget: 'Brush-off requires swarming infantry or an iNARC pod',
   TerrainNotClearOrPavement: 'Thrash requires clear or pavement terrain',
-  TacOpsTripDisabled: 'TacOps Trip Attack option is disabled',
+  TacOpsTripDisabled: 'Trip Attacks is switched off in this battle',
   TacOpsJumpJetAttackDisabled: 'TacOps Jump Jet Attack option is disabled',
-  TacOpsGrapplingDisabled: 'TacOps Grappling option is disabled',
+  TacOpsGrapplingDisabled: 'Grappling is switched off in this battle',
   CommonImpossible: 'Common physical attack state blocks this attack',
   ChainWhipGrappled: 'Chain-whip grapple must use chain-whip release rules',
   InvalidLegSelection: 'Jump jet attack must select a leg',
@@ -107,9 +109,9 @@ export const REASON_COPY: Record<PhysicalAttackInvalidReason, string> = {
   LandAirMekNotMekMode: 'LAM must be in Mek mode',
   AttackerAlreadyGrappled: 'Attacker is already grappled',
   AlreadyGrappled: 'Unit is already grappled',
-  AttackerNotBipedMekOrProtoMek: 'Attacker must be a biped Mek or ProtoMek',
-  AttackerNotMekOrProtoMek: 'Attacker must be a Mek or ProtoMek',
-  TargetNotMekOrProtoMek: 'Target must be a Mek or ProtoMek',
+  AttackerNotBipedMekOrProtoMek: "Attacker must be a biped 'Mech or ProtoMek",
+  AttackerNotMekOrProtoMek: "Attacker must be a 'Mech or ProtoMek",
+  TargetNotMekOrProtoMek: "Target must be a 'Mech or ProtoMek",
   NotGrappledToTarget: 'Target is not the grappled unit',
   TripLimbUnavailable: 'No usable trip limb',
   ThrashLimbUnavailable: 'No working arm or leg available',
@@ -118,17 +120,21 @@ export const REASON_COPY: Record<PhysicalAttackInvalidReason, string> = {
   RetractableBladeNotExtended: 'Retractable blade is not extended',
   WeaponNotCarried: 'No such weapon in that arm',
   WeaponDamaged: 'Weapon is damaged',
-  TargetNotInArc: 'Target is not in the arm arc',
+  TargetNotInArc: 'Target is outside the arc of the attack',
   RequiredSpaMissing: 'Required pilot ability is missing',
   DestinationBlocked: 'Push destination is blocked',
-  AttackerNotSquad: 'Only battle armor can attack legs',
-  SquadFiredThisTurn: 'The squad fired weapons this turn',
-  SquadFlying: 'The squad is above the target',
+  AttackerNotSquad: 'Only infantry can make this attack',
+  SquadFiredThisTurn: 'The unit fired weapons this turn',
+  SquadFlying: 'The unit is above the target',
   SquadBurdened: 'The squad still carries a loaded body launcher',
-  SquadCannotClimb:
-    'The suits are too heavy, or lack the hands, to attack legs',
+  SquadCannotClimb: "This unit is not able to attack a 'Mech this way",
   SquadJumpedOnBooster: 'The squad jumped on its mechanical booster',
   SquadSwarming: 'The squad is swarming a unit',
+  AttackerHasNoEffuser: 'No gas effuser of that kind',
+  TargetNotPlatoon: 'Gas affects only infantry platoons',
+  TargetProtectedFromGas: 'The target is protected from gas',
+  TargetAlreadyImpaired: 'The target is already impaired by pheromones',
+  SquadNotSwarming: 'The squad is not swarming this unit',
   TargetNotInWater: 'Swimming squads attack legs only in water',
 };
 
@@ -178,3 +184,14 @@ export function intentVariantFor(
       return null;
   }
 }
+
+/** Letting go needs no roll (StopSwarmAttackHandler.java). */
+export const needsNoRoll = (attackType: string): boolean =>
+  attackType === 'stop-swarm';
+
+/**
+ * A swarm order damages nothing itself: attaching is DAMAGE_NONE
+ * (SwarmAttackHandler.java:64) and the squad's hits follow turn by turn.
+ */
+export const dealsNoDamage = (attackType: string): boolean =>
+  attackType === 'swarm' || attackType === 'stop-swarm';

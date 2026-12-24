@@ -10,21 +10,21 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import { removeDeletedFromFolders } from '@/api-routes/removeDeletedFromFolders';
 import {
   initializeApiDatabase as initCustomUnitDb,
   rejectMissingQueryString as readCustomUnitId,
   sendCaughtApiError as sendCustomUnitError,
   type ApiErrorResponse,
 } from '@/api-routes/routeHelpers';
+import { customUnitConflictBody } from '@/services/units/customUnitCas';
 import { getUnitRepository } from '@/services/units/UnitRepository';
-import { getVaultService } from '@/services/vault/VaultService';
 import {
   ICustomUnitRecord,
   IUpdateUnitRequest,
   IUnitOperationResult,
   UnitErrorCode,
 } from '@/types/persistence/UnitPersistence';
-import { logger } from '@/utils/logger';
 
 /**
  * Response types
@@ -32,12 +32,6 @@ import { logger } from '@/utils/logger';
 type GetResponse = ICustomUnitRecord & { parsedData: Record<string, unknown> };
 
 type UpdateResponse = IUnitOperationResult;
-
-/** 409 body: the operation result plus the campaign-style conflict fields. */
-type UpdateConflictResponse = IUnitOperationResult & {
-  readonly kind: 'conflict';
-  readonly currentVersion: number;
-};
 
 type DeleteResponse = IUnitOperationResult;
 
@@ -116,9 +110,7 @@ function handlePut(
   unitRepository: ReturnType<typeof getUnitRepository>,
   id: string,
   req: NextApiRequest,
-  res: NextApiResponse<
-    UpdateResponse | UpdateConflictResponse | ApiErrorResponse
-  >,
+  res: NextApiResponse<UpdateResponse | ApiErrorResponse>,
 ) {
   try {
     const body = req.body as IUpdateUnitRequest;
@@ -135,15 +127,8 @@ function handlePut(
     if (result.success) {
       return res.status(200).json(result);
     }
-    const { currentVersion } = result.error;
-    if (
-      result.error.errorCode === UnitErrorCode.VERSION_CONFLICT &&
-      currentVersion !== undefined
-    ) {
-      return res
-        .status(409)
-        .json({ ...result, kind: 'conflict', currentVersion });
-    }
+    const conflict = customUnitConflictBody(result);
+    if (conflict) return res.status(409).json(conflict);
     return res.status(updateFailureStatus(result.error.errorCode)).json(result);
   } catch (error) {
     sendCustomUnitError(res, error, 'Failed to update unit');
@@ -163,7 +148,7 @@ async function handleDelete(
     const result = unitRepository.delete(id);
 
     if (result.success) {
-      await removeFromFolders(id);
+      await removeDeletedFromFolders(id, 'unit');
       return res.status(200).json(result);
     } else {
       return res.status(400).json(result);
@@ -171,17 +156,5 @@ async function handleDelete(
   } catch (error) {
     sendCustomUnitError(res, error, 'Failed to delete unit');
     return;
-  }
-}
-
-/**
- * Takes a deleted design out of every folder. A failure is only logged: the
- * design is already gone, so the deletion still succeeded.
- */
-async function removeFromFolders(id: string): Promise<void> {
-  try {
-    await getVaultService().removeItemFromAllFolders(id, 'unit');
-  } catch (error) {
-    logger.error(`Deleted unit ${id} is still listed in a folder:`, error);
   }
 }

@@ -4,15 +4,12 @@
  * Aerospace, Battle Armor, infantry and ProtoMech editors list the results of
  * their existing rule owners in the shared Build Status panel. Each family
  * helper maps a typed rule result (never its wording) to the control that
- * corrects it; this module owns the shape, the status text and the one
+ * corrects it; this module owns the shape and the one
  * behavior that follows a correction: open the tab and focus that control.
  */
 
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
 import { UnitValidationSeverity } from '@/types/validation/UnitValidationInterfaces';
-import { plural } from '@/utils/formatting/plural';
-
-import type { StatusLevel } from '../tabs/StatusItem';
 
 import { customizerPanelId } from '../tabs/customizerTabPanel';
 import { type ValidationIssue } from './ValidationSummaryRows';
@@ -36,30 +33,6 @@ export interface IFamilyBuildIssue {
   readonly message: string;
   readonly suggestion?: string;
   readonly field?: IFamilyBuildField;
-}
-
-export interface IFamilyBuildStatus {
-  readonly errorCount: number;
-  readonly warningCount: number;
-  readonly status: StatusLevel;
-  readonly text: string;
-}
-
-export function familyBuildStatus(
-  issues: readonly IFamilyBuildIssue[],
-): IFamilyBuildStatus {
-  const errorCount = issues.filter((i) => i.severity === 'error').length;
-  const warningCount = issues.length - errorCount;
-  return {
-    errorCount,
-    warningCount,
-    status: errorCount ? 'error' : warningCount ? 'warning' : 'success',
-    text: errorCount
-      ? plural(errorCount, 'error')
-      : warningCount
-        ? plural(warningCount, 'warning')
-        : 'OK',
-  };
 }
 
 /** Rule ids are prefixed to some owner messages; the panel shows the sentence. */

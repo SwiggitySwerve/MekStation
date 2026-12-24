@@ -6,10 +6,7 @@ import type { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { CoopParticipationChoice } from '@/types/campaign/CoopCampaign';
 
-import {
-  battleToFight,
-  linkBattleEncounter,
-} from '@/lib/campaign/contracts/contractBattles';
+import { battleToFight } from '@/lib/campaign/contracts/contractBattles';
 import {
   CoopMissionCheckpointConflict,
   CoopMissionLaunchRefusal,
@@ -32,10 +29,7 @@ import {
   recordCoopMissionOutcome,
   recordFinishedCoopMissions,
 } from '@/stores/campaign/coopMissionOutcomes';
-import {
-  type CampaignPersistenceSaveResult,
-  useCampaignPersistenceStore,
-} from '@/stores/campaign/useCampaignPersistenceStore';
+import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { hasContractLifecycleRule } from '@/types/campaign/ContractLifecycleRules';
 import {
@@ -44,16 +38,16 @@ import {
   type IMission,
 } from '@/types/campaign/Mission';
 
+import { coopMissionFailureText } from './coopMissionRefusalWords';
+import { syncLaunchedMission } from './missionLaunchPage.checkpoint';
 import {
   coopDestination,
   joinRecordedCoopMission,
   prepareCoopMission,
 } from './missionLaunchPage.coop';
-import {
-  campaignEncounterHref,
-  withMissionScenario,
-} from './missionLaunchPage.helpers';
+import { campaignEncounterHref } from './missionLaunchPage.helpers';
 
+export { syncLaunchedMission };
 export type CampaignPageStore = ReturnType<typeof useCampaignStore>;
 export {
   hasCoopSession,
@@ -283,11 +277,7 @@ async function launchCoopMissionFromPage(
   });
   if (outcome.kind === 'failed') {
     if (outcome.error instanceof CoopMissionLaunchRefusal) {
-      setLaunchError(
-        outcome.error.message.includes('COOP_MISSION_UNIT_NOT_READY')
-          ? 'A deploying unit is not ready.'
-          : outcome.error.message,
-      );
+      setLaunchError(coopMissionFailureText(outcome.error.message));
     } else surfacePageLaunchFailure(outcome.error, setLaunchError);
   } else if (outcome.kind === 'complete') setLaunchError(null);
 }
@@ -316,46 +306,16 @@ async function launchSinglePlayerMissionFromPage({
       return;
     }
 
-    await requirePilotRecords();
-    const rosterUnits = selectedRosterUnitsForLaunch(readinessProjection);
-    const catalog = await fetchCanonicalCatalogSnapshot();
-    const assignedDesigns = await readLaunchAssignedDesigns(
-      campaign.id,
-      rosterUnits,
-    );
-    useCampaignPersistenceStore.getState().clearLaunchConflict();
-    const launchHead = await readCampaignLaunchHead(campaign.id);
-    const ownedForces = await resolveLaunchForces({
-      campaignId: campaign.id,
-      missionId: missionKey,
-      launchHead,
-    });
-    const battle = battleToFight(campaign.missions.get(missionKey), battleKey);
-    const result = await materializeCampaignMissionEncounter({
-      campaign,
-      missionId: missionKey,
-      battle,
-      rosterUnits,
-      readinessContext: {
-        campaign,
-        pilots: useCampaignRosterStore.getState().pilots,
-        rosterUnits: useCampaignRosterStore.getState().units,
-        authority: launchHead.readinessAuthority,
-      },
-      catalog,
-      assignedDesigns,
-      ...(ownedForces === undefined ? {} : { ownedForces }),
-    });
-    await syncLaunchedMission(
+    const encounterId = await prepareSoloMissionEncounter({
       campaign,
       missionKey,
-      result.encounterId,
+      battleKey,
+      readinessProjection,
       store,
-      battle?.id,
-    );
+    });
     await router.push(
       campaignEncounterHref({
-        encounterId: result.encounterId,
+        encounterId,
         campaignId: campaignKey,
         missionId: missionKey,
       }),
@@ -367,67 +327,56 @@ async function launchSinglePlayerMissionFromPage({
   }
 }
 
-export function syncLaunchedMission(
-  campaign: ICampaign,
-  missionKey: string,
-  encounterId: string,
-  store: CampaignPageStore,
-  battleId?: string,
-): Promise<void> {
-  const mission = campaign.missions.get(missionKey);
-  if (!mission) {
-    if (campaign.coopSession)
-      throw new Error(
-        'The mission is no longer available. Resync the campaign before retrying the checkpoint.',
-      );
-    return Promise.resolve();
-  }
-
-  const launched = withMissionScenario(mission, encounterId);
-  const nextMission = battleId
-    ? linkBattleEncounter(launched, battleId, encounterId)
-    : launched;
-  const missions = new Map(campaign.missions);
-  missions.set(missionKey, nextMission);
-  if (campaign.coopSession) {
-    if (campaign.coopSession.mode !== 'host') {
-      throw new Error('Only the host can checkpoint a mission.');
-    }
-    // updateCampaign auto-saves co-op. Install both child-store projections
-    // through the store's public switch operation, then save exactly once.
-    store.getState().switchCampaign({ ...campaign, missions });
-    return persistLaunchedMission(store, true);
-  }
-  store.getState().updateCampaign({ missions });
-  store.getState().getMissionsStore()?.getState().addMission(nextMission);
-  return persistLaunchedMission(store, false);
-}
-
-async function persistLaunchedMission(
-  store: CampaignPageStore,
-  coop: boolean,
-): Promise<void> {
-  const localCommit = await store.getState().saveCampaign();
-  if (!localCommit.committed) {
-    throw new Error(localCommit.reason ?? 'Campaign checkpoint failed');
-  }
-
-  if (coop) return;
-
-  const durableCommit = await useCampaignPersistenceStore
-    .getState()
-    .saveCampaign();
-  if (durableCommit.status !== 'saved') {
-    throw new Error(campaignPersistenceFailureMessage(durableCommit));
-  }
-}
-
-function campaignPersistenceFailureMessage(
-  result: Exclude<CampaignPersistenceSaveResult, { readonly status: 'saved' }>,
-): string {
-  if (result.status === 'error') return result.errorMessage;
-  if (result.status === 'conflict') {
-    return 'Campaign changed on another client. Resolve the save conflict before launching.';
-  }
-  return 'Campaign checkpoint was skipped. Retry mission launch.';
+/**
+ * Opens the encounter a single-player mission is fought in, with both forces,
+ * and saves its link on the campaign. Throws when the launch is refused.
+ */
+export async function prepareSoloMissionEncounter({
+  campaign,
+  missionKey,
+  battleKey,
+  readinessProjection,
+  store,
+}: Pick<
+  ISinglePlayerLaunchMissionInput,
+  'campaign' | 'missionKey' | 'battleKey' | 'readinessProjection' | 'store'
+>): Promise<string> {
+  await requirePilotRecords();
+  const rosterUnits = selectedRosterUnitsForLaunch(readinessProjection);
+  const catalog = await fetchCanonicalCatalogSnapshot();
+  const assignedDesigns = await readLaunchAssignedDesigns(
+    campaign.id,
+    rosterUnits,
+  );
+  useCampaignPersistenceStore.getState().clearLaunchConflict();
+  const launchHead = await readCampaignLaunchHead(campaign.id);
+  const ownedForces = await resolveLaunchForces({
+    campaignId: campaign.id,
+    missionId: missionKey,
+    launchHead,
+  });
+  const battle = battleToFight(campaign.missions.get(missionKey), battleKey);
+  const result = await materializeCampaignMissionEncounter({
+    campaign,
+    missionId: missionKey,
+    battle,
+    rosterUnits,
+    readinessContext: {
+      campaign,
+      pilots: useCampaignRosterStore.getState().pilots,
+      rosterUnits: useCampaignRosterStore.getState().units,
+      authority: launchHead.readinessAuthority,
+    },
+    catalog,
+    assignedDesigns,
+    ...(ownedForces === undefined ? {} : { ownedForces }),
+  });
+  await syncLaunchedMission(
+    campaign,
+    missionKey,
+    result.encounterId,
+    store,
+    battle?.id,
+  );
+  return result.encounterId;
 }

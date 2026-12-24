@@ -3,7 +3,7 @@
  * Virtualized list of timeline events with infinite scroll support.
  */
 
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useMemo } from 'react';
 
 import { formatAuditDay } from '@/components/audit/auditEventFormatters';
 import { AppIcon } from '@/components/ui/AppIcon';
@@ -21,6 +21,13 @@ import { EventTimelineItem } from './EventTimelineItem';
 export interface EventTimelineProps {
   /** Array of events to display */
   events: readonly IBaseEvent[];
+  /**
+   * Every event there is, loaded and shown or not, for causes and what
+   * followed. The listed events when absent.
+   */
+  history?: readonly IBaseEvent[];
+  /** Buttons for the open event */
+  eventActions?: (event: IBaseEvent) => React.ReactNode;
   /** Click handler for individual events */
   onEventClick?: (event: IBaseEvent) => void;
   /** Callback when user scrolls near the bottom (for infinite scroll) */
@@ -47,6 +54,8 @@ const dayOf = (event: IBaseEvent): string =>
 
 export function EventTimeline({
   events,
+  history = events,
+  eventActions,
   onEventClick,
   onLoadMore,
   hasMore = false,
@@ -57,6 +66,10 @@ export function EventTimeline({
 }: EventTimelineProps): React.ReactElement {
   const containerRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
+  const byId = useMemo(
+    () => new Map(history.map((event) => [event.id, event])),
+    [history],
+  );
 
   // Set up intersection observer for infinite scroll
   useEffect(() => {
@@ -105,10 +118,9 @@ export function EventTimeline({
               )}
               <EventTimelineItem
                 event={event}
-                cause={
-                  event.causedBy &&
-                  events.find(({ id }) => id === event.causedBy?.eventId)
-                }
+                cause={event.causedBy && byId.get(event.causedBy.eventId)}
+                history={history}
+                actions={selectedEventId === event.id && eventActions?.(event)}
                 onClick={onEventClick ? () => onEventClick(event) : undefined}
                 isSelected={selectedEventId === event.id}
               />

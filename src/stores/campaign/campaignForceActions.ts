@@ -1,13 +1,31 @@
 /** What the campaign's host changes about its forces. */
 import type { ICampaign } from '@/types/campaign/Campaign';
 
-import { withNewForce, withUnitInForce } from '@/lib/campaign/campaignForces';
+import {
+  type ICommandRoster,
+  withForceCommander,
+  withLanceUnder,
+  withNewForce,
+  withoutLapsedCommanders,
+  withUnitInForce,
+} from '@/lib/campaign/campaignForces';
 import { readUnitTechBases } from '@/lib/campaign/campaignUnitTechBases';
+import { openBattles } from '@/lib/campaign/contracts/contractBattles';
+import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
+import { usePilotStore } from '@/stores/usePilotStore';
+import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 import { generateUUID } from '@/utils/uuid';
 
 import { useCampaignPersistenceStore } from './useCampaignPersistenceStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 import { useCampaignStore as getCampaignStore } from './useCampaignStore';
+
+/** The roster as it stands, with the skills the vault holds. */
+function commandRoster(): ICommandRoster {
+  const { units, pilots } = useCampaignRosterStore.getState();
+  const vault = buildPilotLookup(usePilotStore.getState().pilots);
+  return { units, pilots, vaultPilot: (id) => vault.get(id) ?? null };
+}
 
 /**
  * Saves a change to the forces. Resolves to null once it stands, or to the
@@ -23,8 +41,13 @@ async function changeForces(
     return 'Only the host can change this.';
   if (dayAdvanceInFlight)
     return 'Wait for the campaign clock to finish advancing.';
-  const forces = change(campaign);
-  if (typeof forces === 'string') return forces;
+  const changed = change(campaign);
+  if (typeof changed === 'string') return changed;
+  const forces = withoutLapsedCommanders(
+    changed,
+    commandRoster(),
+    new Date().toISOString(),
+  );
 
   const show = (next: ICampaign['forces']): void => {
     if (store.getState().forcesStore !== forcesStore) return;
@@ -43,14 +66,72 @@ async function changeForces(
   return null;
 }
 
-export function addForce(name: string): Promise<string | null> {
+export function addForce(
+  name: string,
+  level?: FormationLevel.LANCE | FormationLevel.COMPANY,
+): Promise<string | null> {
   return changeForces((campaign) =>
     withNewForce(campaign, {
       id: `force-${generateUUID()}`,
       name,
+      level,
       at: new Date().toISOString(),
     }),
   );
+}
+
+export function moveLanceUnder(
+  forceId: string,
+  parentId: string,
+): Promise<string | null> {
+  return changeForces((campaign) =>
+    withLanceUnder(campaign, {
+      forceId,
+      parentId,
+      at: new Date().toISOString(),
+    }),
+  );
+}
+
+/** Names a force's commander; no person leaves the choice to rank. */
+export function setForceCommander(
+  forceId: string,
+  pilotId: string | undefined,
+): Promise<string | null> {
+  return changeForces((campaign) =>
+    withForceCommander(
+      campaign,
+      { forceId, pilotId, at: new Date().toISOString() },
+      commandRoster(),
+    ),
+  );
+}
+
+/**
+ * Makes a force a combat force or a security force. A security force guards
+ * prisoners and is not met by the enemy (getCombatTeamsForContract), so it
+ * cannot be made one while a battle is waiting for it.
+ */
+export function assignForceType(
+  forceId: string,
+  forceType: ForceRole.STANDARD | ForceRole.SECURITY,
+): Promise<string | null> {
+  return changeForces((campaign) => {
+    const force = campaign.forces.get(forceId);
+    if (!force) return 'That force is no longer in the campaign.';
+    if (
+      forceType === ForceRole.SECURITY &&
+      Array.from(campaign.missions.values()).some((mission) =>
+        openBattles(mission).some((battle) => battle.forceId === forceId),
+      )
+    )
+      return 'This force has a battle waiting. Fight or decline it first.';
+    return new Map(campaign.forces).set(forceId, {
+      ...force,
+      forceType,
+      updatedAt: new Date().toISOString(),
+    });
+  });
 }
 
 export async function moveUnitToForce(

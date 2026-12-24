@@ -92,3 +92,36 @@ describe('checkMaintenance', () => {
     expect(result.quality).toBe(after);
   });
 });
+
+describe('maintenance check options', () => {
+  const input = { quality: A, techSkill: 7, unpaid: false };
+
+  it("adds the campaign's number instead of -1", () => {
+    expect(maintenanceTarget({ ...input, options: {} })).toBe(9);
+    expect(
+      maintenanceTarget({
+        ...input,
+        options: { maintenanceCheckModifier: 2 },
+      }),
+    ).toBe(12);
+  });
+
+  it('leaves quality out when it does not change checks', () => {
+    expect(
+      maintenanceTarget({ ...input, options: { maintenanceByQuality: false } }),
+    ).toBe(6);
+  });
+
+  // Maintenance.java:575-660 with USE_UNOFFICIAL_MAINTENANCE.
+  it.each([
+    [A, -6, 0],
+    [A, -7, 1],
+    [B, -9, 0],
+    [C, -9, 0],
+    [D, -9, 0],
+    [E, -9, 0],
+    [F, -9, 0],
+  ])('gentle damage: quality %s, margin %i, %i points', (q, margin, points) => {
+    expect(maintenanceDamage(q, margin, true)).toBe(points);
+  });
+});

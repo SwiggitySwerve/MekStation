@@ -352,13 +352,15 @@ describe('multiplayer spectate page - the host GM correction surface', () => {
     render(<SpectatePage />);
 
     await waitFor(() =>
-      expect(screen.getByText('Unlock vault to spectate')).toBeInTheDocument(),
+      expect(
+        screen.getByRole('button', { name: 'Watch Match' }),
+      ).toBeInTheDocument(),
     );
-    fireEvent.change(screen.getByPlaceholderText('Vault password'), {
+    fireEvent.change(screen.getByLabelText('Vault Password'), {
       target: { value: 'hunter2' },
     });
     await act(async () => {
-      fireEvent.click(screen.getByText('Watch match'));
+      fireEvent.click(screen.getByRole('button', { name: 'Watch Match' }));
     });
 
     await waitFor(() =>

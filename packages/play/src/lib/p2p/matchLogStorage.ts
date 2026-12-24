@@ -25,16 +25,13 @@ import {
   mergeMatchMetadata,
   migrateMatchLogDatabase,
   persistBatchInTransaction,
-  purgeOldMatchesInDatabase,
   requestToPromise,
-  scheduleNextFrame,
   toStorageError,
   type IPendingEventWrite,
 } from './matchLogStorage.helpers';
 import {
   MATCH_LOG_DB_NAME,
   MATCH_LOG_DB_VERSION,
-  MATCH_LOG_RETENTION_MS,
   MATCH_LOG_STORES,
   MatchLogStorageError,
   MatchLogStorageUnavailableError,
@@ -43,13 +40,11 @@ import {
   type IMatchLogStorageOptions,
   type IMatchMetadataRecord,
   type IMatchMetadataUpsert,
-  type IPurgeOldMatchesResult,
 } from './matchLogStorageSchema';
 
 export {
   MATCH_LOG_DB_NAME,
   MATCH_LOG_DB_VERSION,
-  MATCH_LOG_RETENTION_MS,
   MATCH_LOG_STORES,
   MatchLogStorageError,
   MatchLogStorageUnavailableError,
@@ -58,7 +53,6 @@ export {
   type IMatchLogStorageOptions,
   type IMatchMetadataRecord,
   type IMatchMetadataUpsert,
-  type IPurgeOldMatchesResult,
   type MatchLogStatus,
   type MatchLogStoreName,
 } from './matchLogStorageSchema';
@@ -68,21 +62,27 @@ export class MatchLogStorage {
   private readonly dbVersion: number;
   private readonly indexedDBOverride?: IDBFactory;
   private readonly now: () => string;
-  private readonly scheduleFrame: (callback: () => void) => void;
+  private readonly scheduleFlush: (callback: () => void) => void;
   private readonly onFlushTransaction?: (info: IMatchLogFlushInfo) => void;
 
   private db: IDBDatabase | null = null;
   private openPromise: Promise<IDBDatabase> | null = null;
   private pendingEventWrites: IPendingEventWrite[] = [];
   private flushScheduled = false;
+  /** The newest running write. */
   private flushPromise: Promise<void> | null = null;
+  /** The write that waits for the database to open; null once it has begun. */
+  private openingFlush: Promise<void> | null = null;
 
   constructor(options: IMatchLogStorageOptions = {}) {
     this.dbName = options.dbName ?? MATCH_LOG_DB_NAME;
     this.dbVersion = options.dbVersion ?? MATCH_LOG_DB_VERSION;
     this.indexedDBOverride = options.indexedDB;
     this.now = options.now ?? (() => new Date().toISOString());
-    this.scheduleFrame = options.scheduleFrame ?? scheduleNextFrame;
+    // A microtask, not a frame: a hidden or closing page draws none. It still
+    // runs after the current task's appends, so they share one transaction.
+    this.scheduleFlush =
+      options.scheduleFrame ?? ((callback) => queueMicrotask(callback));
     this.onFlushTransaction = options.onFlushTransaction;
   }
 
@@ -130,23 +130,26 @@ export class MatchLogStorage {
     return promise;
   };
 
+  /**
+   * Writes what is queued. Resolves when that is stored; with an empty queue,
+   * when the last running write is.
+   *
+   * With the database open the transaction starts at once, also beside a
+   * running one: IndexedDB runs transactions on the same stores one after the
+   * other, in the order they were made. So events keep their order, and a page
+   * that closes during a write does not still hold them in memory. Until the
+   * database is open they stay queued, and then share one transaction.
+   */
   flushPendingWrites = async (): Promise<void> => {
     if (this.pendingEventWrites.length === 0) {
       return this.flushPromise ?? Promise.resolve();
     }
 
     this.flushScheduled = false;
-    const batch = this.pendingEventWrites.splice(0);
-    const flush = this.persistEventBatch(batch).finally(() => {
-      if (this.flushPromise === flush) {
-        this.flushPromise = null;
-      }
-      if (this.pendingEventWrites.length > 0) {
-        this.schedulePendingFlush();
-      }
-    });
-    this.flushPromise = flush;
-    return flush;
+    if (this.openingFlush) return this.openingFlush;
+    if (this.db) return this.track(this.persistQueue(this.db));
+    this.openingFlush = this.track(this.persistQueueOnceOpen());
+    return this.openingFlush;
   };
 
   getEventsForMatch = async (matchId: string): Promise<IGameEvent[]> => {
@@ -317,39 +320,60 @@ export class MatchLogStorage {
     );
   };
 
-  purgeOldMatches = async (
-    retentionMs = MATCH_LOG_RETENTION_MS,
-  ): Promise<IPurgeOldMatchesResult> => {
-    const db = await this.openDatabase();
-    return purgeOldMatchesInDatabase(db, this.now(), retentionMs);
-  };
-
-  private async persistEventBatch(batch: IPendingEventWrite[]): Promise<void> {
-    try {
-      const db = await this.openDatabase();
-      await persistBatchInTransaction(db, batch, this.onFlushTransaction);
-      for (const write of batch) {
-        write.resolve(write.record);
-      }
-    } catch (error) {
-      const storageError = toStorageError(
-        'Failed to persist match events',
-        error,
-      );
-      for (const write of batch) {
-        write.reject(storageError);
-      }
-      throw storageError;
-    }
+  /** Keeps `flush` as the newest running write until it ends. */
+  private track(flush: Promise<void>): Promise<void> {
+    const tracked = flush.finally(() => {
+      if (this.flushPromise === tracked) this.flushPromise = null;
+    });
+    this.flushPromise = tracked;
+    return tracked;
   }
 
+  /** Opens the database, then writes everything queued by that time. */
+  private async persistQueueOnceOpen(): Promise<void> {
+    let db: IDBDatabase;
+    try {
+      db = await this.openDatabase();
+    } catch (error) {
+      this.openingFlush = null;
+      throw this.rejectWrites(this.pendingEventWrites.splice(0), error);
+    }
+    this.openingFlush = null;
+    await this.persistQueue(db);
+  }
+
+  /** Empties the queue into a transaction made before this first waits. */
+  private async persistQueue(db: IDBDatabase): Promise<void> {
+    const batch = this.pendingEventWrites.splice(0);
+    if (batch.length === 0) return;
+    try {
+      await persistBatchInTransaction(db, batch, this.onFlushTransaction);
+    } catch (error) {
+      throw this.rejectWrites(batch, error);
+    }
+    for (const write of batch) write.resolve(write.record);
+  }
+
+  private rejectWrites(batch: IPendingEventWrite[], error: unknown): Error {
+    const storageError = toStorageError(
+      'Failed to persist match events',
+      error,
+    );
+    for (const write of batch) write.reject(storageError);
+    return storageError;
+  }
+
+  /**
+   * Schedules one flush of the queue. While a write waits for the database to
+   * open this does nothing: that write takes the whole queue with it.
+   */
   private schedulePendingFlush(): void {
-    if (this.flushScheduled) {
+    if (this.flushScheduled || this.openingFlush) {
       return;
     }
 
     this.flushScheduled = true;
-    this.scheduleFrame(() => {
+    this.scheduleFlush(() => {
       void this.flushPendingWrites().catch(() => undefined);
     });
   }
@@ -444,10 +468,4 @@ export function markMatchCompleted(
   completedAt?: string,
 ): Promise<IMatchMetadataRecord> {
   return defaultMatchLogStorage.markMatchCompleted(matchId, completedAt);
-}
-
-export function purgeOldMatches(
-  retentionMs?: number,
-): Promise<IPurgeOldMatchesResult> {
-  return defaultMatchLogStorage.purgeOldMatches(retentionMs);
 }

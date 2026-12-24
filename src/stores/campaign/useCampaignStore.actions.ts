@@ -16,12 +16,13 @@ import {
 } from '@/types/campaign/CoopSession';
 import { IForce } from '@/types/campaign/Force';
 
+import type { CampaignPendingOutcomeSource } from './campaignBattleOutcomeState';
 import type {
   CampaignCommitResult,
   CampaignGet,
   CampaignSet,
   CampaignStore,
-  ICreateCampaignCoopOpts,
+  ICreateCampaignSetup,
   IGuestMirrorSnapshot,
 } from './useCampaignStore.types';
 
@@ -73,9 +74,21 @@ function initializeChildStores(campaignId: string, rootForce: IForce) {
   return { forcesStore, missionsStore };
 }
 
-function initializeChildStoresFromCampaign(campaign: ICampaign) {
+/**
+ * The campaign's forces and missions as stores, added to what this browser
+ * stored for it. A server install replaces that instead: the browser's copy can
+ * hold a force or mission the server refused.
+ */
+function initializeChildStoresFromCampaign(
+  campaign: ICampaign,
+  pendingSource?: CampaignPendingOutcomeSource,
+) {
   const forcesStore = createForcesStore(campaign.id);
   const missionsStore = createMissionsStore(campaign.id);
+  if (pendingSource === 'server') {
+    forcesStore.getState().clear();
+    missionsStore.getState().clear();
+  }
   campaign.forces.forEach((force) => {
     forcesStore.getState().addForce(force);
   });
@@ -100,9 +113,20 @@ function withRootForce(
 function createCampaignAction(
   set: CampaignSet,
 ): CampaignStore['createCampaign'] {
-  return (name, factionId, options, coopOpts?: ICreateCampaignCoopOpts) => {
-    const campaign = createCampaignEntity(name, factionId, options);
-    resetPersistenceForCreatedCampaign(campaign.id);
+  return (name, factionId, options, setup?: ICreateCampaignSetup) => {
+    const created = createCampaignEntity(
+      name,
+      factionId,
+      options,
+      setup?.campaignType,
+      setup?.startDate,
+    );
+    const replacesId = setup?.replacesId;
+    const campaign = replacesId ? { ...created, id: replacesId } : created;
+    if (replacesId) {
+      createForcesStore(replacesId).getState().clear();
+      createMissionsStore(replacesId).getState().clear();
+    } else resetPersistenceForCreatedCampaign(campaign.id);
     const rootForce = createRootForce(campaign.rootForceId, name);
     const { forcesStore, missionsStore } = initializeChildStores(
       campaign.id,
@@ -111,7 +135,7 @@ function createCampaignAction(
     set({
       ...hydrateCampaignBattleState(
         initializePersonnelMarket(
-          withRootForce(campaign, rootForce, coopOpts?.coopSession),
+          withRootForce(campaign, rootForce, setup?.coopSession),
         ),
       ),
       forcesStore,
@@ -177,8 +201,10 @@ function switchCampaignAction(
   get: CampaignGet,
 ): CampaignStore['switchCampaign'] {
   return (campaign, pendingSource) => {
-    const { forcesStore, missionsStore } =
-      initializeChildStoresFromCampaign(campaign);
+    const { forcesStore, missionsStore } = initializeChildStoresFromCampaign(
+      campaign,
+      pendingSource,
+    );
     set({
       ...hydrateCampaignBattleState(campaign, get(), pendingSource),
       forcesStore,

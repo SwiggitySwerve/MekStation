@@ -43,6 +43,23 @@ export function customUnitVersionConflict(
   };
 }
 
+/**
+ * The HTTP 409 body of a version conflict: the operation result plus the
+ * campaign-style conflict fields. Null for any other result.
+ */
+export function customUnitConflictBody(
+  result: IUnitOperationResult,
+):
+  | (IUnitOperationResult & { kind: 'conflict'; currentVersion: number })
+  | null {
+  if (result.success) return null;
+  const { errorCode, currentVersion } = result.error;
+  return errorCode === UnitErrorCode.VERSION_CONFLICT &&
+    currentVersion !== undefined
+    ? { ...result, kind: 'conflict' as const, currentVersion }
+    : null;
+}
+
 /** Refusal when a targeted custom unit row does not exist. */
 export function customUnitNotFound(id: string): IUnitOperationResult {
   return {

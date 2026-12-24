@@ -16,7 +16,6 @@ import {
   GamePhase,
   GameSide as Side,
   MovementType as Move,
-  type IGameSession,
   type IGameState,
   type IUnitGameState,
 } from '@/types/gameplay';
@@ -168,7 +167,8 @@ describe('version 4 turn model (bounded, exhaustive)', () => {
       '1:ordinary:punch': 252,
       '1:ordinary:kick': 252,
     });
-    expect(coverage.attacksDeclared).toBe(580);
+    // A unit that declared a charge or Death From Above has its shot refused.
+    expect(coverage.attacksDeclared).toBe(516);
     expect(coverage.physicalResolutions).toBe(1160);
   });
 
@@ -288,7 +288,7 @@ describe('mutation demonstration', () => {
   it('kills an ordinary window that readmits an early attacker, which the other invariants miss', () => {
     const forgetEarlyDeclarations = (actual: TimingModule) => ({
       participatesInPhysicalWindow: (
-        session: IGameSession,
+        session: Parameters<TimingModule['participatesInPhysicalWindow']>[0],
         unit: IUnitGameState,
         early: boolean,
       ) =>

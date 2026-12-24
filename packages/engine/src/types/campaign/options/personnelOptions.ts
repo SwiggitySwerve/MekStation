@@ -28,17 +28,6 @@ export const PERSONNEL_OPTIONS: Record<string, ICampaignOptionMeta> = {
     step: 0.1,
     defaultValue: defaults.salaryMultiplier,
   },
-  retirementAge: {
-    key: 'retirementAge',
-    group: OptionGroupId.Personnel,
-    label: 'Retirement Age',
-    description: 'Age at which personnel may retire',
-    type: 'number',
-    min: 1,
-    max: 120,
-    step: 1,
-    defaultValue: defaults.retirementAge,
-  },
   healingWaitingPeriod: {
     key: 'healingWaitingPeriod',
     group: OptionGroupId.Personnel,
@@ -55,7 +44,8 @@ export const PERSONNEL_OPTIONS: Record<string, ICampaignOptionMeta> = {
     key: 'medicalSystem',
     group: OptionGroupId.Medical,
     label: 'Medical System',
-    description: 'Medical system to use',
+    description:
+      'Standard heals a wound in about a week, sooner with a doctor. Advanced injuries take weeks, a doctor treats each one once for better or worse, and neglect can stall them.',
     type: 'enum',
     enumValues: Object.values(MedicalSystem),
     defaultValue: defaults.medicalSystem,
@@ -125,8 +115,8 @@ export const PERSONNEL_OPTIONS: Record<string, ICampaignOptionMeta> = {
   trackTimeInService: {
     key: 'trackTimeInService',
     group: OptionGroupId.Personnel,
-    label: 'Track Time In Service',
-    description: 'Whether to track time in service',
+    label: 'Show Time In Service',
+    description: 'Shows how long each person has served on their Service tab.',
     type: 'boolean',
     defaultValue: defaults.trackTimeInService,
   },
@@ -134,7 +124,8 @@ export const PERSONNEL_OPTIONS: Record<string, ICampaignOptionMeta> = {
     key: 'useEdge',
     group: OptionGroupId.Personnel,
     label: 'Use Edge',
-    description: 'Whether to use edge points',
+    description:
+      "Pilots bring their Edge points into this campaign's battles. Off, they start every battle with none.",
     type: 'boolean',
     defaultValue: defaults.useEdge,
   },

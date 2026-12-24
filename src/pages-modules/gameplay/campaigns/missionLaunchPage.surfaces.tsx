@@ -241,8 +241,8 @@ export function CoopMissionLaunchSurface({
 
         {tooManyDeploy ? (
           <Notice tone="warning" data-testid="coop-launch-too-many-deploy">
-            Only two players can deploy on one mission. Somebody has to stay in
-            Command HQ.
+            Only three players can deploy on one mission. Somebody has to stay
+            in Command HQ.
           </Notice>
         ) : null}
 

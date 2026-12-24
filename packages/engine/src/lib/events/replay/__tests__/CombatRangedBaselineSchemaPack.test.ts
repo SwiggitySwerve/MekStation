@@ -46,6 +46,8 @@ const INVENTORY_RANGED_DISCRIMINANTS = [
   'ams_interception',
   'designator_marker_applied',
   'weapon_jam_changed',
+  'hex_attack_declared',
+  'hex_attack_resolved',
 ] as const;
 
 type MutablePayload = Record<string, unknown>;
@@ -96,7 +98,8 @@ const MUTATIONS: Readonly<
     (p) => (p['turn'] = 'two'),
   ],
   indirect_fire_spotter_selected: [
-    (p) => delete p['spotterId'],
+    // `spotterId` may be absent: the fog filter removes a hidden spotter.
+    (p) => delete p['weaponId'],
     (p) => (p['spotterGunnery'] = 4),
     (p) => (p['basis'] = 'narc'),
   ],
@@ -134,6 +137,16 @@ const MUTATIONS: Readonly<
     (p) => delete p['jammed'],
     (p) => (p['turn'] = 3),
     (p) => (p['roll'] = 'eight'),
+  ],
+  hex_attack_declared: [
+    (p) => delete p['hex'],
+    (p) => (p['targetId'] = 'locust-lct-1v'),
+    (p) => (p['targetKind'] = 'water'),
+  ],
+  hex_attack_resolved: [
+    (p) => delete p['roll'],
+    (p) => (p['targetId'] = 'locust-lct-1v'),
+    (p) => (p['damage'] = 'five'),
   ],
 };
 

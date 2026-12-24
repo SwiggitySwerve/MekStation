@@ -1,57 +1,86 @@
 import { useRouter } from 'next/router';
 import { useEffect, useMemo, useState } from 'react';
 
-import type { MultiplayerTokenState } from '@/lib/multiplayer/client/playerToken';
-
+import { IdentitySetupLink } from '@/components/multiplayer/IdentitySetupLink';
 import { NetworkedGameSurface } from '@/components/multiplayer/NetworkedGameSurface';
 import { ReplayReloadRequired } from '@/components/multiplayer/ReplayReloadRequired';
 import { Button, Input, LoadingState, Notice } from '@/components/ui';
 import { useMultiplayerSession } from '@/hooks/useMultiplayerSession';
 import { useSpectatorRegistration } from '@/hooks/useSpectatorRegistration';
 import { buildWsUrl, mintToken } from '@/lib/multiplayer/client/playerToken';
+import { recallRunningMatch } from '@/lib/multiplayer/client/runningMatches';
 import {
-  BackToMultiplayerLink,
   LobbyMatchFrame,
   LobbyMatchHeader,
+  MatchPageHeader,
   sessionErrorNotice,
 } from '@/pages-modules/multiplayer/LobbyMatchFrame';
+import { usePlayerSession } from '@/pages-modules/multiplayer/usePlayerSession';
 
 function SpectatorAuthPrompt({
+  matchId,
   password,
   authError,
   onPasswordChange,
   onSubmit,
 }: {
+  readonly matchId: string;
   readonly password: string;
   readonly authError: string | null;
   readonly onPasswordChange: (password: string) => void;
   readonly onSubmit: () => void;
 }): React.ReactElement {
+  const match = useMemo(() => recallRunningMatch(matchId), [matchId]);
   return (
-    <div className="text-text-theme-primary mx-auto max-w-md px-4 py-8">
-      <BackToMultiplayerLink />
-      <h1 className="mt-2 text-2xl font-bold">Unlock vault to spectate</h1>
-      <p className="text-text-theme-secondary mt-2 text-xs">
-        Watching a match requires a signed identity. Enter your vault password
-        to mint a token.
-      </p>
-      <Input
-        type="password"
-        value={password}
-        onChange={(e) => onPasswordChange(e.target.value)}
-        className="mt-3"
-        placeholder="Vault password"
-      />
-      <Button
-        variant="primary"
-        fullWidth
-        onClick={onSubmit}
-        disabled={password.length === 0}
-        className="mt-2"
+    <div className="text-text-theme-primary mx-auto max-w-md px-4 pt-4 pb-8 md:pt-8">
+      <MatchPageHeader title="Watch Match">
+        {match && (
+          <p
+            data-testid="watched-match"
+            className="w-full [overflow-wrap:anywhere]"
+          >
+            {match.players}
+            <span className="text-text-theme-secondary block text-sm">
+              {match.created}
+            </span>
+          </p>
+        )}
+      </MatchPageHeader>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          onSubmit();
+        }}
       >
-        Watch match
-      </Button>
-      <Notice className="mt-2">{authError}</Notice>
+        <Input
+          type="password"
+          required
+          autoComplete="current-password"
+          label="Vault Password"
+          aria-describedby="password-reason"
+          value={password}
+          onChange={(e) => onPasswordChange(e.target.value)}
+        />
+        <p
+          id="password-reason"
+          className="text-text-theme-secondary mt-2 text-sm"
+        >
+          Enter your vault password to watch. It shows the players that it is
+          you.
+        </p>
+        <Button
+          type="submit"
+          aria-describedby="password-reason"
+          variant="primary"
+          fullWidth
+          className="mt-4"
+          disabled={!password}
+        >
+          Watch Match
+        </Button>
+        <Notice className="mt-2">{authError}</Notice>
+        <IdentitySetupLink className="mt-2" />
+      </form>
     </div>
   );
 }
@@ -62,10 +91,9 @@ function SpectatorRegisterError({
   readonly error: string;
 }): React.ReactElement {
   return (
-    <div className="text-text-theme-primary mx-auto max-w-2xl px-4 py-8">
-      <BackToMultiplayerLink />
-      <h1 className="mt-2 text-2xl font-bold">Cannot spectate</h1>
-      <Notice className="mt-2">{error}</Notice>
+    <div className="text-text-theme-primary mx-auto max-w-2xl px-4 pt-4 pb-8 md:pt-8">
+      <MatchPageHeader title="Cannot Watch This Match" />
+      <Notice>{error}</Notice>
     </div>
   );
 }
@@ -75,9 +103,7 @@ export default function SpectatePage(): React.ReactElement {
   const matchId =
     typeof router.query.matchId === 'string' ? router.query.matchId : null;
 
-  const [tokenState, setTokenState] = useState<MultiplayerTokenState | null>(
-    null,
-  );
+  const [tokenState, setTokenState] = usePlayerSession();
   const [password, setPassword] = useState<string>('');
   const [authError, setAuthError] = useState<string | null>(null);
   const { registered, registerError, reRegister, markBound } =
@@ -117,6 +143,7 @@ export default function SpectatePage(): React.ReactElement {
   if (!tokenState) {
     return (
       <SpectatorAuthPrompt
+        matchId={matchId}
         password={password}
         authError={authError}
         onPasswordChange={setPassword}
@@ -146,7 +173,7 @@ export default function SpectatePage(): React.ReactElement {
   return (
     <LobbyMatchFrame notice={sessionErrorNotice(session)}>
       <NetworkedGameSurface
-        roomHeader={<LobbyMatchHeader spectator />}
+        roomHeader={<LobbyMatchHeader />}
         fitViewport
         compactAvailability
         mirrorSession={session.mirrorSession}

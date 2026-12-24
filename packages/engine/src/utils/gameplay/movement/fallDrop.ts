@@ -29,6 +29,26 @@ export function fallWaterDepth(
     : waterDepthAtPosition(grid, position);
 }
 
+/** How far below the surface a unit in this hex stands; a bridge holds it up. */
+export function depthUnderSurface(
+  grid: IHexGrid,
+  position: IHexCoordinate,
+): number {
+  const features = terrainFeaturesFromTag(terrainAt(grid, position));
+  return hasTerrainFeature(features, TerrainType.Bridge)
+    ? 0
+    : fallWaterDepth(grid, position);
+}
+
+/** The level a unit stands on: the bottom of the water, or a bridge over it. */
+export function footing(
+  grid: IHexGrid,
+  coord: IHexCoordinate,
+  elevation: number,
+): number {
+  return elevation - depthUnderSurface(grid, coord);
+}
+
 /**
  * The drop for a unit that falls while walking from one hex to the next. It
  * lands in the lower hex, and falls the difference between the two hexes,

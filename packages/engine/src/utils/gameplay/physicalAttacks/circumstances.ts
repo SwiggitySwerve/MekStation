@@ -1,4 +1,5 @@
-import { FiringArc, type IUnitGameState } from '@/types/gameplay';
+import type { IUnitGameState } from '@/types/gameplay';
+import type { ITerrainFeature } from '@/types/gameplay/TerrainTypes';
 
 import type { IPhysicalAttackInput } from './types';
 
@@ -10,12 +11,17 @@ import {
 import { unitAbilityIds } from '../spaModifiers/canonicalize';
 import {
   calculateAttackerMovementModifier,
+  calculateTargetSkiddedModifier,
   calculateTargetSprintedModifier,
   calculateTMM,
 } from '../toHit/movementModifiers';
 import { buildWeaponAttackTargetToHitState } from '../toHit/stateHydration';
+import { vehicleSixSideClass } from '../vehicleSixSides';
 import { attackerTorsoArcTo } from '../weaponMountFiringArc';
+import { gasAttackFacts } from './gasAttack';
+import { isMuleKick } from './kickLeg';
 import { legAttackFacts } from './legAttack';
+import { swarmFacts } from './swarmAttack';
 
 /**
  * How both units moved this turn and how the target stands, for every number a
@@ -25,19 +31,27 @@ import { legAttackFacts } from './legAttack';
 export function physicalAttackCircumstances(
   attacker: IUnitGameState,
   target: IUnitGameState | undefined | null,
+  targetTerrainFeatures: readonly ITerrainFeature[] = [],
 ): Pick<
   IPhysicalAttackInput,
   | 'attackerMovementModifier'
+  | 'attackerSprinted'
   | 'targetMovementModifier'
   | 'targetProne'
   | 'targetImmobile'
   | 'targetDodgeModifier'
   | 'targetIsAirborne'
   | 'attackerHasModularArmor'
+  | 'targetIsLargeSupport'
   | 'attackerCriticalSlots'
+  | 'targetCriticalSlots'
   | 'targetArcFromTorso'
+  | 'targetArcFromFeet'
+  | 'attackerIsTripod'
   | 'muleKick'
   | 'legAttack'
+  | 'gasAttack'
+  | 'swarm'
 > {
   const attackerMovementModifier =
     calculateAttackerMovementModifier(attacker.movementThisTurn, {
@@ -51,32 +65,48 @@ export function physicalAttackCircumstances(
   const attackerHasModularArmor = hasWorkingModularArmor(attacker);
   const own = {
     attackerMovementModifier,
+    attackerSprinted: attacker.sprintedThisTurn,
     attackerHasModularArmor,
     attackerCriticalSlots: attacker.criticalSlotManifest,
   };
   if (!target) return own;
 
-  const facts = buildWeaponAttackTargetToHitState(target, false);
+  // A flyer landed on a roof or bridge earns no flight modifier.
+  const facts = buildWeaponAttackTargetToHitState(target, false, [], {
+    terrainFeatures: targetTerrainFeatures,
+  });
   const legAttack = legAttackFacts(attacker, target);
+  const gasAttack = gasAttackFacts(attacker, target);
+  const targetArcFromTorso = attackerTorsoArcTo(attacker, target.position);
+  // The legs' facing, not the torso's (KickAttackAction.java:256-273).
+  const legsArc = determineArc(
+    {
+      unitId: attacker.id,
+      coord: attacker.position,
+      facing: attacker.facing,
+      prone: false,
+    },
+    target.position,
+  ).arc;
+  const swarm = swarmFacts(attacker, target);
   return {
     ...own,
+    targetCriticalSlots: target.criticalSlotManifest,
     ...(legAttack && { legAttack }),
-    targetArcFromTorso: attackerTorsoArcTo(attacker, target.position),
-    // The legs' facing, not the torso's (KickAttackAction.java:269-273).
-    muleKick:
-      attacker.isQuad === true &&
-      determineArc(
-        {
-          unitId: attacker.id,
-          coord: attacker.position,
-          facing: attacker.facing,
-          prone: false,
-        },
-        target.position,
-      ).arc === FiringArc.Rear,
+    ...(gasAttack && { gasAttack }),
+    ...(target.combatState?.kind === 'vehicle' &&
+      vehicleSixSideClass(target.combatState.state.armor, target.unitType) ===
+        'large_support' && { targetIsLargeSupport: true }),
+    ...(swarm && { swarm }),
+    targetArcFromTorso,
+    // A tripod kicks where its torso faces (KickAttackAction.java:256).
+    targetArcFromFeet: attacker.isTripod ? targetArcFromTorso : legsArc,
+    attackerIsTripod: attacker.isTripod,
+    muleKick: isMuleKick(attacker, target),
     targetMovementModifier:
       calculateTMM(facts.movementType, facts.hexesMoved, facts).value +
-      (calculateTargetSprintedModifier(facts.sprintedThisTurn)?.value ?? 0),
+      (calculateTargetSprintedModifier(facts.sprintedThisTurn)?.value ?? 0) +
+      (calculateTargetSkiddedModifier(facts.skiddedThisTurn)?.value ?? 0),
     targetProne: facts.prone,
     targetImmobile: facts.immobile,
     targetDodgeModifier: calculateDodgeManeuverModifier(

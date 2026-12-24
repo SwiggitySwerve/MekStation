@@ -8,8 +8,8 @@
  * copied straight off the SERVER record - never inferred from local
  * state, since "this is a shared copy" is a stored fact and guessing it
  * is exactly what D2 exists to remove. Until a record has been read or
- * written this session that metadata is null, and the panel renders
- * nothing: assuming `source` for even a moment would flash share
+ * written this session that metadata is null, and the panel says
+ * nothing of it: assuming `source` for even a moment would flash share
  * controls onto a replica, and it also means a dashboard that never
  * touched the server issues no request at all.
  *
@@ -51,7 +51,7 @@ export interface CampaignSharePanelConnectedProps {
    * Absent means single-player, where the local player is the owner.
    */
   readonly coopMode?: CoopSessionMode | null;
-  /** Stands inside the panel, and alone while there is no panel. */
+  /** Stands inside the panel. */
   readonly children?: React.ReactNode;
 }
 
@@ -147,11 +147,6 @@ export function CampaignSharePanelConnected(
     },
     [campaignId, load, matchId],
   );
-
-  // Not loaded yet: say nothing about sharing rather than assuming an authority.
-  // A legacy copy is different - it will never have one, and that is the
-  // thing worth saying.
-  if (authority === null && !legacyUnadopted) return <>{children}</>;
 
   return (
     <CampaignSharePanel

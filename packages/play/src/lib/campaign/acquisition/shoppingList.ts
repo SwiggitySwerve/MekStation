@@ -49,12 +49,14 @@ export function createAcquisitionRequest(
 export function canAttemptAcquisition(
   request: IAcquisitionRequest,
   date: Date,
+  waitDays: number = ACQUISITION_RETRY_WAIT_DAYS,
 ): boolean {
   if (request.status !== 'pending') return false;
   if (!request.lastAttemptDate) return true;
   return (
+    // A wait of 0 days means the next day, not twice on one day.
     campaignDaysBetween(new Date(request.lastAttemptDate), date) >=
-    ACQUISITION_RETRY_WAIT_DAYS
+    Math.max(1, waitDays)
   );
 }
 

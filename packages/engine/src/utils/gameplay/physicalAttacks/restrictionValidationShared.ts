@@ -7,12 +7,12 @@ import type {
   PhysicalTargetObjectType,
 } from './types';
 
-export function blocked(
-  reason: string,
-  reasonCode: PhysicalAttackInvalidReason,
-): IPhysicalAttackRestriction {
-  return { allowed: false, reason, reasonCode };
-}
+import {
+  attackerPhysicalStateRestriction,
+  blocked,
+} from './restrictionAttackerState';
+
+export { blocked };
 
 const INVALID_PHYSICAL_TARGET_OBJECT_TYPES = new Set([
   'buildingIgnite',
@@ -158,37 +158,6 @@ function targetLifecycleRestriction(
   return undefined;
 }
 
-function attackerPhysicalStateRestriction(
-  input: IPhysicalAttackInput,
-): IPhysicalAttackRestriction | undefined {
-  if (
-    input.attackerBoardId !== undefined &&
-    input.targetBoardId !== undefined &&
-    input.attackerBoardId !== input.targetBoardId
-  ) {
-    return blocked(
-      'Physical attacks require attacker and target on the same board',
-      'DifferentBoard',
-    );
-  }
-
-  if (input.attackerEvading) {
-    return blocked(
-      'Physical attacks cannot be made while evading',
-      'AttackerEvading',
-    );
-  }
-
-  if (input.attackerLoadingOrUnloadingCargo) {
-    return blocked(
-      'Physical attacks cannot be made while loading or unloading cargo',
-      'AttackerCargoInteraction',
-    );
-  }
-
-  return undefined;
-}
-
 function targetPhysicalStateRestriction(
   input: IPhysicalAttackInput,
 ): IPhysicalAttackRestriction | undefined {
@@ -279,21 +248,22 @@ export function stompsInfantry(input: IPhysicalAttackInput): boolean {
   );
 }
 
+/** Attacks made only inside the attacker's own hex, as their refusals name them. */
+const SAME_HEX_ATTACKS: Readonly<Partial<Record<string, string>>> = {
+  thrash: 'Thrash',
+  'leg-attack': "Anti-'Mech",
+  swarm: "Anti-'Mech",
+  'toxin-gas': 'Gas',
+  'pheromone-gas': 'Gas',
+};
+
 function targetDistanceRestriction(
   input: IPhysicalAttackInput,
 ): IPhysicalAttackRestriction {
-  if (
-    input.targetDistance !== undefined &&
-    (input.attackType === 'thrash' || input.attackType === 'leg-attack')
-  ) {
-    if (input.targetDistance !== 0) {
-      return blocked(
-        input.attackType === 'thrash'
-          ? 'Thrash attacks require a target in the same hex'
-          : 'Leg attacks require a target in the same hex',
-        'TargetNotSameHex',
-      );
-    }
+  const sameHex = SAME_HEX_ATTACKS[input.attackType];
+  if (input.targetDistance !== undefined && sameHex) {
+    const refusal = `${sameHex} attacks require a target in the same hex`;
+    if (input.targetDistance !== 0) return blocked(refusal, 'TargetNotSameHex');
   } else if (
     input.targetDistance !== undefined &&
     input.attackType === 'brush-off'

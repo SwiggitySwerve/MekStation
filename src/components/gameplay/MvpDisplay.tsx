@@ -16,6 +16,8 @@ import React from 'react';
 
 import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
 
+import { recordedUnitName } from './recordedUnitName';
+
 // =============================================================================
 // Types
 // =============================================================================
@@ -23,10 +25,8 @@ import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
 export interface MvpDisplayProps {
   /** Full report — we read mvpUnitId + the matching unit row. */
   readonly report: IPostBattleReport;
-  /** Pilot name lookup keyed by unit id. Falls back to "Unknown Pilot". */
+  /** Pilot names by unit id. Without one the unit's name is the headline. */
   readonly pilotNames?: Record<string, string>;
-  /** Some battle reports already use the pilot's name as the designation. */
-  readonly designationOnly?: boolean;
   readonly heading?: 'h2' | 'h3';
   /** Optional className for layout overrides. */
   readonly className?: string;
@@ -45,7 +45,6 @@ export function MvpDisplay({
   report,
   pilotNames = {},
   heading: Heading = 'h3',
-  designationOnly = false,
   className = '',
 }: MvpDisplayProps): React.ReactElement {
   const mvp = report.mvpUnitId
@@ -70,7 +69,7 @@ export function MvpDisplay({
     );
   }
 
-  const pilot = pilotNames[mvp.unitId] ?? 'Unknown Pilot';
+  const pilot = pilotNames[mvp.unitId];
 
   return (
     <div
@@ -81,7 +80,7 @@ export function MvpDisplay({
         Match MVP
       </Heading>
       <div className="mb-4">
-        {!designationOnly && (
+        {pilot && (
           <div
             className="text-text-theme-primary text-2xl font-bold"
             data-testid="mvp-pilot-name"
@@ -91,13 +90,13 @@ export function MvpDisplay({
         )}
         <div
           className={
-            designationOnly
-              ? 'text-text-theme-primary text-2xl font-bold'
-              : 'text-text-theme-secondary text-base'
+            pilot
+              ? 'text-text-theme-secondary text-base'
+              : 'text-text-theme-primary text-2xl font-bold'
           }
           data-testid="mvp-unit-name"
         >
-          {mvp.designation}
+          {recordedUnitName(mvp.designation)}
         </div>
       </div>
       <dl className="grid grid-cols-3 gap-4 text-center">

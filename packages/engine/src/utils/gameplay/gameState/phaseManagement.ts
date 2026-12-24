@@ -13,6 +13,7 @@ import {
   perTurnMovementFields,
 } from '@/utils/gameplay/movement/perTurnMovementState';
 import { resetPerTurnUnitFields } from '@/utils/gameplay/perTurnUnitFields';
+import { afterMovementRadicalHeatSinks } from '@/utils/gameplay/radicalHeatSinks';
 import { advanceVehicleCrewStun } from '@/utils/gameplay/vehicleCrewStun';
 
 export function applyPhaseChanged(
@@ -54,6 +55,8 @@ export function applyPhaseChanged(
           pendingAction: undefined,
           damageThisPhase: 0,
         };
+    if (payload.toPhase === GamePhase.WeaponAttack)
+      units[unitId] = afterMovementRadicalHeatSinks(units[unitId]!);
   }
 
   return {
@@ -86,8 +89,14 @@ export function applyStampedPhase(
   )
     return { ...state, phase };
   const units = { ...state.units };
-  for (const [unitId, unit] of Object.entries(units)) {
-    if (unit.damageThisPhase) units[unitId] = { ...unit, damageThisPhase: 0 };
+  for (const [unitId, held] of Object.entries(units)) {
+    const unit =
+      phase === GamePhase.WeaponAttack
+        ? afterMovementRadicalHeatSinks(held)
+        : held;
+    units[unitId] = unit.damageThisPhase
+      ? { ...unit, damageThisPhase: 0 }
+      : unit;
   }
   return { ...state, phase, units };
 }
@@ -112,6 +121,12 @@ export function applyTurnStarted(
     units[unitId] = advanceVehicleCrewStun(
       resetPerTurnUnitFields(held, { presence: 'explicit' }),
     );
+    // A new round counts toward a tired crew's fatigue (Entity.java:8224).
+    if (held.crewFatigue)
+      units[unitId] = {
+        ...units[unitId],
+        crewFatigue: { ...held.crewFatigue, round: event.turn },
+      };
   }
 
   return {
@@ -142,7 +157,7 @@ export function applyInitiativeRolled(
 
 export function applyInitiativeOrderSet(
   state: IGameState,
-  payload: IInitiativeOrderSetPayload,
+  payload: Pick<IInitiativeOrderSetPayload, 'winner' | 'firstMover'>,
 ): IGameState {
   return {
     ...state,

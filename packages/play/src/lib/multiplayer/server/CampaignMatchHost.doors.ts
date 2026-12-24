@@ -40,14 +40,12 @@ import {
   replayCommittedIntent,
 } from '@/lib/multiplayer/server/campaignIntentIdentity';
 import { validateCampaignIntent } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { INVALID_CAMPAIGN_INTENT } from '@/types/campaign/CampaignSync';
 import { parseCampaignIntent } from '@/types/campaign/campaignSyncSchemas';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
-import type {
-  CampaignCommitOutcome,
-  ICampaignCommitControls,
-} from './campaignHostBatchCommit';
+import type { CampaignCommitOutcome } from './campaignHostBatchCommit';
 
 import { resultOfCommit, throwCommitFailure } from './campaignHostBatchCommit';
 
@@ -70,7 +68,6 @@ export interface ICampaignMatchHostLockedContext {
   readonly commitEvents: (
     events: readonly UnsequencedCampaignEvent[],
     identity?: ICampaignIntentCommandIdentity,
-    controls?: ICampaignCommitControls,
   ) => Promise<CampaignCommitOutcome>;
 }
 
@@ -102,10 +99,9 @@ async function commitValidated(
   host: ICampaignMatchHostLockedContext,
   events: readonly UnsequencedCampaignEvent[],
   identity?: ICampaignIntentCommandIdentity,
-  controls?: ICampaignCommitControls,
 ): Promise<CampaignDoorOutcome> {
   try {
-    return await host.commitEvents(events, identity, controls);
+    return await host.commitEvents(events, identity);
   } catch (error) {
     if (error instanceof CampaignIntentIdentityConflictError) {
       return answered(
@@ -146,6 +142,15 @@ export async function openLocked(
   }
 }
 
+/** A journey is judged against the star map, which is a download of its own. */
+async function loadStarMapForJourney(
+  intent: CampaignHostCommand,
+): Promise<void> {
+  if (intent.kind === 'AdvanceDay' && intent.payload.travelToSystemId) {
+    await loadStarMap();
+  }
+}
+
 /** Guest path: closed-check, zod parse, validate, commit, broadcast. */
 export async function handleIntentLocked(
   host: ICampaignMatchHostLockedContext,
@@ -167,6 +172,7 @@ export async function handleIntentLocked(
     intent,
   );
   if (retry) return retry;
+  await loadStarMapForJourney(intent);
 
   // Guest-facing path: derived events are attributed to the guest
   // author. CO1 has one host/guest pair and no player id on the intent,
@@ -199,7 +205,6 @@ export async function handleIntentLocked(
 export async function applyHostIntentLocked(
   host: ICampaignMatchHostLockedContext,
   intent: CampaignHostCommand,
-  controls?: ICampaignCommitControls,
 ): Promise<CampaignDoorOutcome> {
   if (host.isClosed()) return answered(sessionClosed());
   const retry = await replayCommittedIntent(
@@ -207,6 +212,7 @@ export async function applyHostIntentLocked(
     intent,
   );
   if (retry) return answered(retry);
+  await loadStarMapForJourney(intent);
   const validation = validateCampaignIntent(
     intent,
     host.readState(),
@@ -220,7 +226,6 @@ export async function applyHostIntentLocked(
     host,
     validation.events,
     intentCommandIdentity(host.campaignId, intent),
-    controls,
   );
 }
 
@@ -308,6 +313,7 @@ export async function chooseMissionForceLocked(
     readonly pick: IMissionForceChosenPayload;
     readonly asDefault?: boolean;
     readonly isParticipant: (playerId: string) => boolean;
+    readonly unitStaysHome?: (unitId: string) => boolean;
   },
 ): Promise<MissionForceResult> {
   if (host.isClosed()) return { ok: false, reason: 'session-closed' };

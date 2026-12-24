@@ -17,6 +17,7 @@ import type {
 import type { IGmCampaignProjectedEffect } from '../interventions/GmCampaignInterventionTypes';
 import type { IGmTimeCascadeProjectedEffect } from '../interventions/GmTimeCascadeInterventionTypes';
 import type { IShoppingList } from './acquisition/acquisitionTypes';
+import type { IBattleLossOffer } from './BattleLossOffer';
 import type { IPendingBattleUnitManifest } from './BattleUnitManifest';
 import type { ICampaignOptions } from './CampaignOptions';
 import type { ICoopSession } from './CoopSession';
@@ -42,6 +43,7 @@ import type { ISalvageAllocation, ISalvageReport } from './Salvage';
 import type { ICombatTeam } from './scenario/scenarioTypes';
 import type { IUnitCombatState, IUnitMaxState } from './UnitCombatState';
 
+import { campaignDateFrom, DEFAULT_CAMPAIGN_START } from './campaignStart';
 import { CampaignType } from './CampaignType';
 import { createDefaultCampaignOptions } from './createDefaultCampaignOptions';
 import { MissionStatus } from './enums';
@@ -269,6 +271,8 @@ export interface ICampaign {
 
   /** How well each unit is kept, by unit id. Absent means standard quality. */
   readonly unitMaintenance?: Readonly<Record<string, IUnitMaintenance>>;
+  /** Wrecks the employer offers money for, until the player chooses. */
+  readonly battleLossOffers?: readonly IBattleLossOffer[];
 
   /**
    * Company morale state (`add-campaign-refit-and-prestige`, design D8).
@@ -562,10 +566,8 @@ export function isCampaignOptions(value: unknown): value is ICampaignOptions {
   return (
     typeof options.healingRateMultiplier === 'number' &&
     typeof options.salaryMultiplier === 'number' &&
-    typeof options.retirementAge === 'number' &&
     typeof options.startingFunds === 'number' &&
     typeof options.maintenanceCostMultiplier === 'number' &&
-    typeof options.useAutoResolve === 'boolean' &&
     typeof options.maxUnitsPerLance === 'number' &&
     typeof options.dateFormat === 'string' &&
     typeof options.doctorsUseAdministration === 'boolean'
@@ -662,6 +664,8 @@ export function createMission(params: {
  * @param name - Campaign name
  * @param factionId - Player's faction ID
  * @param options - Optional partial campaign options (merged with defaults)
+ * @param campaignType - Kind of force
+ * @param startDate - First campaign day; 1 January 3025 when not given
  * @returns A new ICampaign instance
  *
  * @example
@@ -684,23 +688,14 @@ function generateUniqueId(prefix: string): string {
   return `${prefix}-${timestamp}-${random}`;
 }
 
-/**
- * Today on the player's own calendar, as a campaign date: midnight UTC of the
- * local date, because a campaign date is read as its UTC date.
- */
-function campaignStartDateToday(): Date {
-  const now = new Date();
-  return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
-}
-
 export function createCampaign(
   name: string,
   factionId: string,
   options?: Partial<ICampaignOptions>,
   campaignType: CampaignType = CampaignType.MERCENARY,
+  startDate: Date = campaignDateFrom(DEFAULT_CAMPAIGN_START),
 ): ICampaign {
   const now = new Date().toISOString();
-  const startDate = campaignStartDateToday();
   const defaultOptions = createDefaultCampaignOptions();
   const mergedOptions: ICampaignOptions = options
     ? { ...defaultOptions, ...options }

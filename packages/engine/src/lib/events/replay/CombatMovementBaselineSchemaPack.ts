@@ -32,20 +32,27 @@ import {
   hexCoordinateSchema,
   movementConversionModeSchema,
 } from './CombatLifecycleSharedSchemas';
+import {
+  fallOnUnitSchema,
+  physicalDisplacementSchema,
+} from './CombatPhysicalBaselineSchemaPack';
 
 /** The eight movement discriminants this pack owns. */
 export type CombatMovementEventType =
   | GameEventType.MovementDeclared
   | GameEventType.MovementInvalid
   | GameEventType.MovementLocked
+  | GameEventType.MovementInterrupted
   | GameEventType.RuntimeMovementStateChanged
   | GameEventType.MovementEnhancementActivated
   | GameEventType.FacingChanged
   | GameEventType.StealthArmorSwitched
   | GameEventType.UnitOrderGiven
+  | GameEventType.C3NetworkChosen
   | GameEventType.EquipmentSwitched
   | GameEventType.BlueShieldChecked
-  | GameEventType.RadicalHeatSinksChecked;
+  | GameEventType.RadicalHeatSinksChecked
+  | GameEventType.CoolingFlawChecked;
 
 const finiteNumber = z.number().finite();
 const finiteInt = z.number().int().finite();
@@ -221,12 +228,15 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
       mode: movementAnimationModeSchema.optional(),
       path: z.array(hexCoordinateSchema).optional(),
       backward: z.literal(true).optional(),
+      backwardHexes: z.array(finiteNumber).optional(),
+      shakeOffSwarm: z.literal(true).optional(),
       mpUsed: finiteNumber,
       heatGenerated: finiteNumber,
       standUpAttempt: z.boolean().optional(),
       standUpSucceeded: z.boolean().optional(),
       standUpMode: standUpModeSchema.optional(),
       hullDownExitAttempt: z.boolean().optional(),
+      afterFall: z.literal(true).optional(),
       hullDownEntryAttempt: z.boolean().optional(),
       goProneAttempt: z.boolean().optional(),
       conversionStepCount: finiteNumber.optional(),
@@ -266,6 +276,19 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
     })
     .strict(),
   [GameEventType.MovementLocked]: z.object({ unitId: z.string() }).strict(),
+  [GameEventType.MovementInterrupted]: z
+    .object({
+      unitId: z.string(),
+      cause: z.enum(['fall', 'skid', 'sideslip', 'bog-down']),
+      at: hexCoordinateSchema,
+      facing: facingSchema,
+      hexesMoved: finiteInt,
+      mpSpent: finiteInt.optional(),
+      path: z.array(hexCoordinateSchema),
+      displaced: z.array(physicalDisplacementSchema).optional(),
+      fallOnUnit: fallOnUnitSchema.optional(),
+    })
+    .strict(),
   [GameEventType.RuntimeMovementStateChanged]: z
     .object({
       unitId: z.string(),
@@ -310,6 +333,9 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
   [GameEventType.UnitOrderGiven]: z
     .object({ unitId: z.string(), order: z.enum(UNIT_ORDERS) })
     .strict(),
+  [GameEventType.C3NetworkChosen]: z
+    .object({ unitId: z.string(), peerId: z.string().nullable() })
+    .strict(),
   [GameEventType.EquipmentSwitched]: z
     .object({
       unitId: z.string(),
@@ -333,6 +359,14 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
       targetNumber: finiteInt,
       roll: finiteInt,
       failed: z.boolean(),
+    })
+    .strict(),
+  [GameEventType.CoolingFlawChecked]: z
+    .object({
+      unitId: z.string(),
+      reason: z.enum(['damage', 'fall', 'struck']),
+      roll: finiteInt,
+      active: z.boolean(),
     })
     .strict(),
   [GameEventType.FacingChanged]: z

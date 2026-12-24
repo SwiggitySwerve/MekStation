@@ -169,6 +169,13 @@ describe('GmCampaignInterventionControlPlane', () => {
     expect(screen.getByTestId('gm-ledger-private-log')).toHaveTextContent(
       'Campaign time corrected by 2 days.',
     );
+    // The page is the GM Ledger; its private list says what it holds.
+    expect(
+      screen.getByRole('heading', { name: 'GM Private Action Log' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'GM Ledger' }),
+    ).not.toBeInTheDocument();
     expect(screen.getByTestId('gm-ledger-private-log')).not.toHaveTextContent(
       /Hidden campaign|Hidden time|black-market|GM-only/i,
     );

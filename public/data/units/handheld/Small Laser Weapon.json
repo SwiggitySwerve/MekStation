@@ -1,0 +1,21 @@
+{
+  "id": "small-laser-weapon",
+  "chassis": "Small Laser Weapon",
+  "model": "",
+  "unitType": "Handheld Weapon",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "EXPERIMENTAL",
+  "era": "CLAN_INVASION",
+  "year": 3055,
+  "tonnage": 2,
+  "armorPoints": 0,
+  "equipment": [
+    {
+      "id": "small-laser",
+      "name": "Small Laser",
+      "location": "GUN"
+    }
+  ],
+  "source": "TR:I",
+  "sourceTechType": "IS Level 4"
+}

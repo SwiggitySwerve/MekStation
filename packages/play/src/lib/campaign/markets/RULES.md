@@ -61,13 +61,57 @@ to `MekHQ/src/mekhq/`):
   `applyPreset` opens it for every new campaign except Solo, which has no hiring
   screen. A save without the setting still reads as disabled.
 
+## Prices and what may be traded
+
+- An offer of a campaign with unit price settings is multiplied by the one for
+  its design's technology and group when the offer is made
+  (UnitMarketOffer.java:140-165), inside `baseCost`, so a standing offer keeps
+  its price and `unitOfferPrice` is both what is shown and what is charged. A
+  save without the settings offers at the design's price.
+- A group that may not be bought (`groupMayBuy`) is never offered, and buying a
+  standing offer of it is refused by name.
+- The Units On Offer setting is added to each market's die roll for how many
+  units it has (AtBMonthlyUnitMarket.java:113, 387-396).
+- With Sell Units or Sell Parts off, the sale is refused.
+- A unit nobody can repair (`isBeyondRepair`) sells at the unrepairable price in
+  place of the damaged one (Part.java:361-365).
+
+## Which designs a month offers
+
+`unitMarket.ts` `designDraw` follows MekHQ `AbstractUnitMarket.java`. A drawn
+design is not offered when the campaign may not buy its group, which includes
+the Clan equipment limit (200-207), with automatic acquisitions too: unlike a
+part order, the market has no such exemption there. An older save's unchosen
+limit reads as allowed (`withPartLimits`). Nor is a Clan design offered to a company that is not Clan
+before the Battle of Tukayyid, 21 May 3052 (227-230, `MHQConstants.java:600`).
+The other offers keep their dice. The technology level does not limit the
+market. Offers already made stay.
+
+## The black market
+
+It sells to every company that is not Clan, after every other market has
+rolled, so it changes none of their offers (AtBMonthlyUnitMarket.java:317-344):
+'Mechs very rare, vehicles rare, price modifier -8, quality A on one or two of a
+d6 and F otherwise (UnitMarketType.java:180). It draws from the general list, not
+from a faction of the current system.
+
+On a purchase the seller cheats on one or two of a d6: the price divided by that
+die is lost and no unit arrives (UnitMarketPane.java:501-518). `purchaseUnit`
+rolls the die from the campaign seed and the offer id, so a retry or a reload
+cannot change it and no offer stores it. The buyer needs the whole price, the
+offer is consumed either way, and the page states the risk before the purchase.
+
+Neither factory market sells. The open one needs a company rating of B or better
+(246) and the Clan one needs to know which Clan the company is (286-288); the
+campaign records neither.
+
 ## Selling a unit
 
 `unitSale.ts` owns the price and what leaves the campaign with the unit;
 `src/stores/campaign/unitMarketActions.ts` values the design the server stores
 for it and commits roster, force and money in one save. The price is asked for
-first and checked again at the sale. `calculateMechCost` owns the new price, so
-only 'Mechs can be sold.
+first and checked again at the sale. `calculateUnitCost` owns the new price, so
+only 'Mechs and combat vehicles can be sold.
 
 ## Recruits
 
@@ -98,7 +142,8 @@ live campaign. Declined, ended, consumed and unaffordable offers are refused.
   of the session off the roster (`UNIT_IN_BATTLE`): the host's browser does not
   mark those units. Refit and a waiting battle result refuse as in solo.
 - A guest reads the offers and the units from the saved record, re-read when
-  the host's state changes (`useGuestMarketRefresh`). Hire, Accept, Buy and
+  the host's state changes, on every campaign page (`useGuestRecordRefresh`), so
+  the GM's repair, salvage and parts corrections arrive too. Hire, Accept, Buy and
   Sell are disabled with the reason, and the server takes no guest save.
 - The co-op host's Decline of a contract is a save of its own, made at once so
   that the campaign host refuses the offer from then on (`offer-declined`).

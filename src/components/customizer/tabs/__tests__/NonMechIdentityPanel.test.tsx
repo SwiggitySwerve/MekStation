@@ -101,18 +101,25 @@ describe('NonMechIdentityPanel', () => {
     expect(onRulesLevelChange).toHaveBeenCalledWith(RulesLevel.ADVANCED);
   });
 
-  it('renders the optional family tonnage control alongside read-only tech base', () => {
+  it('shows the tonnage as a value with the tab that sets it, beside the tech base', () => {
     const { rerender } = render(<NonMechIdentityPanel {...makeProps()} />);
-    expect(screen.queryByLabelText('Tonnage')).not.toBeInTheDocument();
+    expect(screen.queryByText('Tonnage')).not.toBeInTheDocument();
 
-    const tonnageField = (
-      <input aria-label="Tonnage" type="number" defaultValue={50} />
-    );
-    rerender(<NonMechIdentityPanel {...makeProps({ tonnageField })} />);
-    expect(screen.getByLabelText('Tonnage')).toHaveValue(50);
+    rerender(<NonMechIdentityPanel {...makeProps({ tonnage: 0.041 })} />);
+    expect(screen.getByTestId('non-mech-tonnage')).toHaveTextContent('0.041 t');
+    expect(screen.getByText('Set on the Structure tab')).toBeInTheDocument();
     expect(screen.getByTestId('non-mech-tech-base')).toHaveTextContent(
       TechBase.INNER_SPHERE,
     );
+  });
+
+  it('offers the tech base where the design can change it', () => {
+    const onTechBaseChange = jest.fn();
+    render(<NonMechIdentityPanel {...makeProps({ onTechBaseChange })} />);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Tech Base' }), {
+      target: { value: TechBase.CLAN },
+    });
+    expect(onTechBaseChange).toHaveBeenCalledWith(TechBase.CLAN);
   });
 
   it('disables every input and shows a notice in read-only mode', () => {
@@ -123,5 +130,12 @@ describe('NonMechIdentityPanel', () => {
     expect(screen.getByLabelText('Year')).toBeDisabled();
     expect(screen.getByLabelText('Tech Level')).toBeDisabled();
     expect(screen.getByText(/read-only mode/i)).toBeInTheDocument();
+  });
+
+  it('starts at the same edge as the cards of the other tabs', () => {
+    render(<NonMechIdentityPanel {...makeProps({ tonnage: 40 })} />);
+    expect(screen.getByTestId('non-mech-identity-panel').className).not.toMatch(
+      /(^|\s)p[xl]?-/,
+    );
   });
 });

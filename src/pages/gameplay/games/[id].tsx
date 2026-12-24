@@ -12,6 +12,7 @@ import { buildQuickGameTonnageFallback } from '@/components/gameplay/quickGameTo
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
 import { usePhaseQueueProjection } from '@/hooks/gameplay';
 import { useP2PCommandGate } from '@/hooks/useP2PCommandGate';
+import { isP2PMatchId } from '@/hooks/useP2PReconnectSession.defaults';
 import { renderGameSessionBlockingSurface } from '@/pages-modules/gameplay/games/gameSessionPage.blocking';
 import {
   shouldShowPlanningPanel,
@@ -203,10 +204,15 @@ export default function GameSessionPage(): React.ReactElement {
     commandGate === undefined
       ? phaseQueueProjection.activeUnitId
       : null;
+  // After a fall the same unit may be up again, with less MP each time.
+  const mpBeforeFall =
+    activeMover &&
+    session?.currentState.units[activeMover]?.movingOnAfterFall?.mpSpent;
   useEffect(() => {
     if (activeMover) handleInteractiveTokenClick(activeMover);
   }, [
     activeMover,
+    mpBeforeFall,
     session?.id,
     session?.currentState.turn,
     handleInteractiveTokenClick,
@@ -264,6 +270,7 @@ export default function GameSessionPage(): React.ReactElement {
     session,
     interactiveSession,
     campaignId: routeContext.campaignId,
+    networked: isP2PMatchId(routeContext.matchId),
     setSession,
   });
 

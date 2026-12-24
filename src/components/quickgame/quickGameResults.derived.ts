@@ -151,7 +151,10 @@ function deriveBattleState(
           : GameSide.Opponent,
         bv: unit.bv,
         weaponIds: [],
-        initialArmor: unit.maxArmor,
+        // A unit that started damaged counts only what this battle took.
+        initialArmor:
+          session.units.find((recorded) => recorded.id === unit.instanceId)
+            ?.campaignCondition?.armor ?? unit.maxArmor,
         initialStructure: unit.maxStructure,
       };
     }),
@@ -176,7 +179,9 @@ function deriveUnitConditions(
     if (!unitState) continue;
 
     const recorded = session.units.find((unit) => unit.id === unitState.id);
-    const recordedArmor = recorded?.armorByLocation;
+    // Damage counts from what the unit started the battle with.
+    const recordedArmor =
+      recorded?.campaignCondition?.armor ?? recorded?.armorByLocation;
     const recordedStructure = recorded?.structureByLocation;
     const damage =
       hasEntries(recordedArmor) && hasEntries(recordedStructure)
@@ -213,6 +218,9 @@ function assessAgainstMaxima(
   maxArmor: Readonly<Record<string, number>>,
   maxStructure: Readonly<Record<string, number>>,
 ): IDamageAssessment | null {
+  // Damage here is read from the 'Mech location fields, which a unit with its
+  // own combat state does not keep up to date.
+  if (state.combatState) return null;
   const projection = projectRecordSheetLocations(
     state,
     { ...maxArmor },

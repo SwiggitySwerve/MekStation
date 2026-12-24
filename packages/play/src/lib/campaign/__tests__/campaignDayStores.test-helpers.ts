@@ -33,7 +33,6 @@ interface IRosterState extends ReturnType<ICampaignRosterPort['getState']> {
   pilots: ICampaignRosterEntry[];
   // Tests seed these; no day processor reads them.
   campaignId: string | null;
-  units: readonly unknown[];
   missions: readonly unknown[];
   activeMissionId: string | null;
   missionCount: number;

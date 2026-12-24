@@ -13,6 +13,7 @@ import { IEquipmentItem } from '@/types/equipment';
 
 import { CatalogPlacementDialog } from '../equipment/CatalogPlacementDialog';
 import { EquipmentBrowser } from '../equipment/EquipmentBrowser';
+import { ReadOnlyNotice } from '../shared/EditorParts';
 
 interface EquipmentTabProps {
   readOnly?: boolean;
@@ -83,11 +84,7 @@ export function EquipmentTab({
           {placementMessage}
         </p>
       )}
-      {readOnly && (
-        <div className="rounded-lg border border-blue-700 bg-blue-900/30 p-3 text-xs text-blue-300">
-          This unit is in read-only mode. Changes cannot be made.
-        </div>
-      )}
+      {readOnly && <ReadOnlyNotice unit="unit" />}
     </div>
   );
 }

@@ -8,6 +8,8 @@
  * GET /api/catalog - Get full unit index
  * GET /api/catalog?search=<query> - Search units by name
  * GET /api/catalog?countOnly=true - Get exact unit count without BV enrichment
+ * GET /api/catalog?family=<family> - One unit family (default battlemechs), or all
+ * GET /api/catalog?family=all&bvOnly=true - Battle Values alone, by unit reference
  * GET /api/catalog?includeBV=false - Return index entries without computing or including BV
  */
 import type { NextApiRequest, NextApiResponse } from 'next';

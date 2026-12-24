@@ -1,6 +1,7 @@
 import type { IAdaptedUnit } from '@/engine/types';
 import type { IServerDiceRoller } from '@/lib/multiplayer/server/IServerDiceRoller';
 import type { IJournalAuthorityPrivacyGateWiring } from '@/lib/multiplayer/server/journalAuthorityAdmission';
+import type { IGameCreatedPayload } from '@/types/gameplay';
 import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort';
 import type {
   IGameConfig,
@@ -35,6 +36,8 @@ export interface IMatchHostBootstrap {
   readonly optionalRules?: readonly string[];
   readonly victoryConditions?: readonly string[];
   readonly environmentalConditions?: IGameConfig['environmentalConditions'];
+  /** Fields already laid by the server. */
+  readonly minefields?: IGameCreatedPayload['minefields'];
   /** Frozen server-resolved settings; only `buildMatchHostBootstrapFromMeta` binds them. */
   readonly houseRules?: RecordedHouseRules;
   readonly diceSeed?: number;
@@ -107,6 +110,7 @@ export function buildHostSession(bootstrap: IMatchHostBootstrap): {
       {
         id: bootstrap.matchId,
         houseRules: bootstrap.houseRules,
+        minefields: bootstrap.minefields,
         sequencedTurns: bootstrap.sequencedTurns,
       },
     ),

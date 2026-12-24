@@ -35,6 +35,7 @@ import { pilotMovementFacts } from './costContext';
 import { groundTurnRulesForUnit } from './groundTurnRules';
 import { movementModeForPath, movementModeForRange } from './mode';
 import { calculateMovementHeat } from './modifiers';
+import { mpSpentBeforeFall } from './movingOnAfterFall';
 import { deriveGroundRangeHex } from './reachableGround';
 import { deriveJumpRangeHex } from './reachableJump';
 import { derivePrePathBlockedRangeHex } from './reachablePrePath';
@@ -175,7 +176,10 @@ function buildDestinationProjectionContext(input: {
   const pendingConversion = pendingConversionMovementCost(input.unit);
   const pendingAltitudeControl = pendingAltitudeControlMovementCost(input.unit);
   const reservedCost =
-    standingCost + pendingConversion.mpCost + pendingAltitudeControl.mpCost;
+    standingCost +
+    pendingConversion.mpCost +
+    pendingAltitudeControl.mpCost +
+    mpSpentBeforeFall(input.unit);
   const pathBudget = mp - reservedCost;
   const maxPathCost =
     input.mpType === MovementType.Jump

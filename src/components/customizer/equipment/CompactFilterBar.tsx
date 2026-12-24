@@ -6,6 +6,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { Button } from '@/components/ui/Button';
+import { SearchField } from '@/components/ui/SearchField';
 import { CATALOG_OTHER_CATEGORIES } from '@/stores/useEquipmentStore.filters';
 import { EquipmentCategory } from '@/types/equipment';
 import { getCategoryIndicatorClass } from '@/utils/colors/equipmentColors';
@@ -53,7 +54,7 @@ interface CategoryConfig {
 }
 
 const CHIP_CLASS =
-  'focus-visible:outline-accent inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 border-b-2 px-2 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px]';
+  'focus-visible:outline-accent inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1.5 border-b-2 px-4 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px]';
 const CHIP_SELECTED = 'border-accent text-accent font-medium';
 const CHIP_IDLE =
   'border-transparent text-text-theme-secondary hover:bg-surface-raised/30 hover:text-text-theme-primary';
@@ -174,34 +175,20 @@ export function CompactFilterBar({
   return (
     <div className={`flex shrink-0 flex-col ${className}`}>
       <div
-        className="border-border-theme flex min-h-12 shrink-0 flex-wrap items-center gap-x-2 gap-y-0 border-b px-3 py-0.5"
+        className="border-border-theme flex min-h-12 shrink-0 flex-wrap items-center gap-y-0 border-b px-3 py-0.5 sm:gap-x-2"
         data-testid="equipment-search-controls"
       >
         {/* Wide screens give Search its own row, so the Filters summary and
             How to Add get a full row under it instead of squeezing beside it. */}
-        <div className="relative max-w-full min-w-32 flex-1 basis-0 lg:basis-full">
-          <input
-            type="text"
+        <div className="max-w-full min-w-28 flex-1 basis-0 lg:basis-full">
+          <SearchField
             data-equipment-search
-            aria-label="Search equipment"
+            label="Search equipment"
             value={search}
-            onChange={(event) => onSearchChange(event.target.value)}
+            onChange={onSearchChange}
             placeholder="Search..."
-            className="bg-surface-raised border-border-theme placeholder-text-theme-secondary text-text-theme-primary focus:outline-accent min-h-11 w-full rounded border px-3 pr-11 text-sm focus:outline-2 focus:outline-offset-[-2px]"
+            className="text-sm"
           />
-          {search && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => onSearchChange('')}
-              title="Clear search"
-              aria-label="Clear search"
-              className="absolute top-0 right-0 !min-w-11 !px-2"
-            >
-              {' '}
-              <AppIcon name="close" size="inline" aria-hidden="true" />
-            </Button>
-          )}
         </div>
         <EquipmentControlPopover
           ariaLabel="Visibility filters"
@@ -213,12 +200,20 @@ export function CompactFilterBar({
           className="max-w-full min-w-0 [&>button]:max-w-full"
           label={
             <span className="truncate" title={activeFilters}>
-              Filters
+              {/* Phone: the icon stands in for the word, so Search, Filters
+                  and Sort share one line. */}
+              <AppIcon
+                name="filter"
+                size="control"
+                aria-hidden="true"
+                className="inline sm:hidden"
+              />
+              <span className="hidden sm:inline">Filters</span>
               {activeFilters && (
                 <span className="hidden sm:inline"> · {activeFilters}</span>
               )}
               {compactFilters && (
-                <span className="sm:hidden"> · {compactFilters}</span>
+                <span className="sm:hidden"> {compactFilters}</span>
               )}
             </span>
           }
@@ -231,12 +226,10 @@ export function CompactFilterBar({
               <Button
                 key={label}
                 variant="ghost"
-                size="sm"
                 aria-pressed={active}
                 onClick={toggle}
-                className="!justify-between !text-xs"
               >
-                {label}
+                <span className="flex-1 text-left">{label}</span>
                 <span
                   aria-hidden="true"
                   className={active ? 'text-accent' : 'text-text-theme-muted'}
@@ -259,7 +252,6 @@ export function CompactFilterBar({
           )}
           <Button
             variant="secondary"
-            size="sm"
             onClick={onClearFilters}
             title="Clear all filters"
             className="mt-2 w-full"
@@ -341,7 +333,6 @@ export function CompactFilterBar({
         </div>
         {categoryOverflow !== 'none' && (
           <Button
-            size="sm"
             variant="secondary"
             aria-label={
               hiddenCategoryCount > 0
@@ -350,15 +341,7 @@ export function CompactFilterBar({
                   ? 'More equipment categories'
                   : 'Previous equipment categories'
             }
-            // A full 44px bordered button, like the edit-history buttons,
-            // with 2px above and below so it clears the row's divider. The
-            // chevron's glyph sits inside its box with blank space on its
-            // outer side, so the padding is uneven to centre what shows.
-            className={`my-0.5 mr-1 !h-11 !min-w-11 shrink-0 !gap-0.5 tabular-nums ${
-              categoryOverflow === 'forward'
-                ? '!pr-[5px] !pl-[11px]'
-                : '!pr-[11px] !pl-[5px]'
-            }`}
+            className="my-0.5 mr-1 shrink-0 tabular-nums"
             onClick={() => {
               const element = categoriesRef.current;
               if (!element) return;

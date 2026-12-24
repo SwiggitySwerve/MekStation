@@ -196,7 +196,7 @@ export function turnInstruction(
         return 'Adjacent survivors can fight if they did not attack in early melee.';
       return viewer === null
         ? 'Charges, Death From Above and Street Fighter attacks resolve before shooting. These attackers cannot fight again this turn.'
-        : 'Declare a charge, Death From Above or Street Fighter attack now. It resolves before shooting and uses your melee for the turn.';
+        : 'Declare a charge, Death From Above or Street Fighter attack now. It resolves before shooting and uses your melee for the turn. A charge or Death From Above also gives up shooting.';
     case GamePhase.Heat:
       return viewer === null
         ? 'Surviving units gain heat and cool down.'
@@ -211,7 +211,7 @@ export function turnInstruction(
 export function advanceLabel(state: IGameState): string {
   switch (state.phase) {
     case GamePhase.Initiative:
-      return state.firstMover ? 'Start movement' : 'Roll initiative';
+      return state.firstMover ? 'Start movement' : 'Roll Initiative';
     case GamePhase.Movement:
       return 'Lock movement';
     case GamePhase.WeaponAttack:

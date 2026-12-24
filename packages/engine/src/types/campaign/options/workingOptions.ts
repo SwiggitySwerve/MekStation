@@ -1,21 +1,13 @@
 /**
  * The campaign options a player can change: those the game reads. An option
- * that does nothing yet is left out until the system behind it exists, and one
- * that needs another option is left out while that one is off.
+ * that does nothing yet is left out until the system behind it exists. While an
+ * option needs another one, `campaignOptionSections` leaves it out and
+ * `allCampaignOptionSections` marks it unavailable.
  *
  * `startingFunds` is spent when the campaign is made, so it is not here.
  */
 import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 
-import {
-  RANK_SYSTEM_CLAN,
-  RANK_SYSTEM_COMSTAR,
-  RANK_SYSTEM_GENERIC_HOUSE,
-  RANK_SYSTEM_MERCENARY,
-  RANK_SYSTEM_SLDF,
-} from '@/lib/campaign/ranks/rankSystems';
-import { PersonnelMarketStyle } from '@/types/campaign/markets/marketTypes';
-import { ALL_RULES_LEVELS, RULES_LEVEL_ORDER } from '@/types/enums/RulesLevel';
 import { entryAt } from '@/utils/indexed';
 
 import type { ICampaignOptionMeta } from './campaignOptionMeta';
@@ -23,14 +15,16 @@ import type {
   CampaignOptionValue,
   IOptionChoice,
   IWorkingOption,
+  OptionSubject,
 } from './workingOption';
 
 import { OPTION_META } from '../CampaignOptionGroup';
-import { awardSwitches } from './awardSwitches';
+import { defaults } from './campaignOptionMeta';
+import { CAMPAIGN_OPTION_SECTIONS } from './campaignOptionSectionList';
 import { withPartLimits } from './partLimits';
 
 export type { CampaignOptionValue } from './workingOption';
-export type { IOptionChoice } from './workingOption';
+export type { IOptionChoice, OptionSubject } from './workingOption';
 
 export interface ICampaignOptionField {
   /** The option's key, or key and part for one switch of several. */
@@ -40,245 +34,34 @@ export interface ICampaignOptionField {
   readonly value: CampaignOptionValue;
 }
 
-const byRole = (o: ICampaignOptions) => o.useRoleBasedSalaries;
-const taxed = (o: ICampaignOptions) => byRole(o) && o.useTaxes;
-const leaves = (o: ICampaignOptions) => o.useTurnover;
-const paysParts = (o: ICampaignOptions) =>
-  o.payForRepairs || o.payForAmmunition;
-const searchesParts = (o: ICampaignOptions) => o.useAcquisitionSystem === true;
-const weeklyBattles = (o: ICampaignOptions) => o.useAtBScenarios === true;
-const trains = (o: ICampaignOptions) => o.vocationalXP !== 0;
-const hasEvents = (o: ICampaignOptions) => o.useRandomEvents;
-const tracksStanding = (o: ICampaignOptions) => o.trackFactionStanding;
-const SECTIONS: readonly {
+/** A field with what the Options page needs to filter and reset it. */
+export interface ICampaignOptionState extends ICampaignOptionField {
+  /** What a new campaign has here. */
+  readonly defaultValue: CampaignOptionValue;
+  readonly isDefault: boolean;
+  readonly about: readonly OptionSubject[];
+  /** What to do first, while the option changes nothing. */
+  readonly unavailable?: string;
+  /** The ids of the options that have to be set for that. */
+  readonly waitsFor: readonly string[];
+}
+
+export interface ICampaignOptionSection {
   readonly title: string;
-  readonly options: readonly IWorkingOption[];
-}[] = [
-  {
-    title: 'Pay And Upkeep',
-    options: [
-      { key: 'payForSalaries' },
-      { key: 'salaryMultiplier', appliesWhen: (o) => o.payForSalaries },
-      { key: 'payForMaintenance' },
-      {
-        key: 'maintenanceCostMultiplier',
-        appliesWhen: (o) => o.payForMaintenance,
-      },
-      { key: 'checkMaintenance' },
-      { key: 'maintenanceCycleDays', appliesWhen: (o) => !!o.checkMaintenance },
-      { key: 'useRoleBasedSalaries' },
-      {
-        key: 'overheadPercent',
-        appliesWhen: (o) => byRole(o) && o.payForSalaries,
-      },
-      { key: 'useFoodAndHousing', appliesWhen: byRole },
-      { key: 'useTaxes', appliesWhen: byRole },
-      { key: 'taxRate', appliesWhen: taxed },
-      {
-        key: 'taxFrequency',
-        appliesWhen: taxed,
-        choices: [
-          { value: 'monthly', label: 'Monthly' },
-          { value: 'quarterly', label: 'Quarterly' },
-          { value: 'annually', label: 'Yearly' },
-        ],
-      },
-      { key: 'useLoanSystem' },
-      { key: 'defaultLoanRate', appliesWhen: (o) => o.useLoanSystem },
-      { key: 'payForSecondaryRole', appliesWhen: byRole },
-      { key: 'useShareSystem', whenAbsent: false },
-      {
-        key: 'sharesPercent',
-        appliesWhen: (o) => o.useShareSystem === true,
-      },
-    ],
-  },
-  {
-    title: 'Parts And Refits',
-    options: [
-      { key: 'payForRepairs' },
-      { key: 'payForAmmunition' },
-      { key: 'acquisitionCostMultiplier', appliesWhen: paysParts },
-      { key: 'clanPriceMultiplier' },
-      { key: 'mixedTechPriceMultiplier' },
-      { key: 'repairCostMultiplier', appliesWhen: (o) => o.payForRepairs },
-      { key: 'useAcquisitionSystem' },
-      {
-        key: 'acquisitionTransitUnit',
-        appliesWhen: searchesParts,
-        choices: [
-          { value: 'day', label: 'Days' },
-          { value: 'week', label: 'Weeks' },
-          { value: 'month', label: 'Months' },
-        ],
-      },
-      {
-        key: 'planetAffectsParts',
-        appliesWhen: searchesParts,
-      },
-      {
-        key: 'clanPartsPenalty',
-        appliesWhen: (o) => searchesParts(o) && o.planetAffectsParts === true,
-      },
-      {
-        key: 'techLevel',
-        appliesWhen: searchesParts,
-        choices: ALL_RULES_LEVELS.map((level) => ({
-          value: RULES_LEVEL_ORDER[level],
-          label: level,
-        })),
-      },
-      { key: 'limitByYear', appliesWhen: searchesParts },
-      { key: 'allowClanEquipment', appliesWhen: searchesParts },
-      { key: 'restockParts' },
-      { key: 'restockLevelPercent', appliesWhen: (o) => !!o.restockParts },
-    ],
-  },
-  {
-    title: 'Buying And Selling Units',
-    options: [
-      {
-        key: 'unitMarketMethod',
-        choices: [
-          { value: 'atb_monthly', label: 'On' },
-          { value: 'none', label: 'Off' },
-        ],
-      },
-      { key: 'usedEquipmentMultiplier' },
-      { key: 'damagedEquipmentMultiplier' },
-    ],
-  },
-  {
-    title: 'Experience And Healing',
-    options: [
-      { key: 'scenarioXP' },
-      { key: 'killXPAward' },
-      { key: 'killsForXP', appliesWhen: (o) => o.killXPAward !== 0 },
-      { key: 'vocationalXP' },
-      { key: 'vocationalXPTargetNumber', appliesWhen: trains },
-      { key: 'vocationalXPCheckFrequency', appliesWhen: trains },
-      { key: 'xpCostMultiplier' },
-      { key: 'healingRateMultiplier' },
-      { key: 'healingWaitingPeriod' },
-      { key: 'maxPatientsPerDoctor' },
-      { key: 'doctorsUseAdministration' },
-      { key: 'tougherHealing' },
-      { key: 'permanentInjuries', whenAbsent: false },
-      { key: 'taskXP' },
-      { key: 'nTasksXP', appliesWhen: (o) => o.taskXP !== 0 },
-      { key: 'adminXP' },
-      { key: 'adminXPPeriod', appliesWhen: (o) => !!o.adminXP },
-      { key: 'missionFailXP' },
-      { key: 'missionSuccessXP' },
-      { key: 'missionOutstandingXP' },
-      { key: 'awardVeterancyAbilities', whenAbsent: false },
-      { key: 'useAgingEffects', whenAbsent: false },
-    ],
-  },
-  {
-    title: 'Personnel',
-    options: [
-      {
-        key: 'personnelMarketStyle',
-        choices: [
-          { value: PersonnelMarketStyle.DISABLED, label: 'Off' },
-          { value: PersonnelMarketStyle.MEKHQ, label: 'On' },
-        ],
-      },
-      { key: 'useTurnover' },
-      {
-        key: 'turnoverCheckFrequency',
-        appliesWhen: leaves,
-        choices: [
-          { value: 'weekly', label: 'Weekly' },
-          { value: 'monthly', label: 'Monthly' },
-          { value: 'quarterly', label: 'Quarterly' },
-          { value: 'annually', label: 'Yearly' },
-          { value: 'never', label: 'Never' },
-        ],
-      },
-      { key: 'turnoverFixedTargetNumber', appliesWhen: leaves },
-      { key: 'turnoverPayoutMultiplier', appliesWhen: leaves },
-      {
-        key: 'turnoverCommanderImmune',
-        whenAbsent: false,
-        appliesWhen: leaves,
-      },
-      { key: 'automaticAwards', whenAbsent: false },
-      ...awardSwitches,
-      { key: 'useHRStrain', whenAbsent: false, appliesWhen: leaves },
-      {
-        key: 'rankSystemCode',
-        // An unknown code uses the mercenary ranks, so they come last.
-        choices: [
-          RANK_SYSTEM_GENERIC_HOUSE,
-          RANK_SYSTEM_SLDF,
-          RANK_SYSTEM_COMSTAR,
-          RANK_SYSTEM_CLAN,
-          RANK_SYSTEM_MERCENARY,
-        ].map(({ code, name }) => ({ value: code, label: name })),
-      },
-    ],
-  },
-  {
-    title: 'Force Organization',
-    options: [
-      { key: 'maxUnitsPerLance' },
-      { key: 'allowMixedFormations' },
-      { key: 'enforceFormationRules' },
-    ],
-  },
-  {
-    title: 'Rules Of Battle',
-    options: [{ key: 'playWithoutQuirks' }],
-  },
-  {
-    title: 'Contracts',
-    options: [
-      { key: 'useAtBScenarios' },
-      { key: 'difficultyMultiplier', appliesWhen: weeklyBattles },
-      { key: 'useContractEvents', appliesWhen: weeklyBattles },
-      { key: 'usePrisonerEvents' },
-      {
-        key: 'allowPilotCapture',
-        appliesWhen: (o) => o.usePrisonerEvents !== false,
-      },
-      { key: 'trackFactionStanding' },
-      { key: 'regardChangeMultiplier', appliesWhen: tracksStanding },
-      {
-        key: 'contractMarketMethod',
-        whenAbsent: 'none',
-        choices: [
-          { value: 'atb_monthly', label: 'On' },
-          { value: 'none', label: 'Off' },
-        ],
-      },
-    ],
-  },
-  {
-    title: 'Events',
-    options: [
-      { key: 'useRandomEvents' },
-      { key: 'useLifeEvents', appliesWhen: hasEvents },
-      {
-        key: 'simulateGrayMonday',
-        whenAbsent: false,
-        appliesWhen: hasEvents,
-      },
-    ],
-  },
-  {
-    title: 'Display',
-    options: [{ key: 'enableDayReportNotifications' }],
-  },
-];
+  readonly fields: readonly ICampaignOptionState[];
+}
+
+/** The id that stands for every group price in a reset. */
+export const PRICE_GROUPS_RESET_ID = 'priceGroups';
+
+const NOT_CHANGEABLE = 'This option cannot be changed.';
 
 /** An option's saved value, or one part's; undefined when none is saved. */
 function savedValue(
   options: ICampaignOptions,
-  { key, part }: IWorkingOption,
+  { key, part, legacy }: IWorkingOption,
 ): CampaignOptionValue | undefined {
-  return (part ? part.read(options) : options[key]) as
+  return (part ? part.read(options) : (options[key] ?? legacy?.(options))) as
     | CampaignOptionValue
     | undefined;
 }
@@ -317,7 +100,7 @@ export function campaignOptionSections(options: ICampaignOptions): readonly {
   readonly fields: readonly ICampaignOptionField[];
 }[] {
   const current = withPartLimits(options);
-  return SECTIONS.map(({ title, options: section }) => ({
+  return CAMPAIGN_OPTION_SECTIONS.map(({ title, options: section }) => ({
     title,
     fields: section
       .filter(({ appliesWhen }) => appliesWhen?.(current) ?? true)
@@ -325,8 +108,37 @@ export function campaignOptionSections(options: ICampaignOptions): readonly {
   }));
 }
 
+/** Every option with its value, also those that change nothing just now. */
+export function allCampaignOptionSections(
+  options: ICampaignOptions,
+): readonly ICampaignOptionSection[] {
+  const current = withPartLimits(options);
+  const fresh = withPartLimits(defaults);
+  return CAMPAIGN_OPTION_SECTIONS.map(({ title, options: section }) => ({
+    title,
+    fields: section.map((option) => {
+      const field = fieldOf(current, option);
+      const defaultValue = fieldOf(fresh, option).value;
+      return {
+        ...field,
+        defaultValue,
+        isDefault: field.value === defaultValue,
+        about: option.about ?? [],
+        waitsFor: option.waitsFor ?? [],
+        unavailable:
+          (option.appliesWhen?.(current) ?? true)
+            ? undefined
+            : (option.needs ?? 'Another option has to be turned on first.'),
+      };
+    }),
+  }));
+}
+
+const allFields = (options: ICampaignOptions): ICampaignOptionState[] =>
+  allCampaignOptionSections(options).flatMap(({ fields }) => [...fields]);
+
 const workingOption = (id: string): IWorkingOption | undefined =>
-  SECTIONS.flatMap((section) => section.options).find(
+  CAMPAIGN_OPTION_SECTIONS.flatMap((section) => section.options).find(
     ({ key, part }) => (part?.id ?? key) === id,
   );
 
@@ -359,10 +171,9 @@ export function campaignOptionRefusal(
   id: string,
   value: CampaignOptionValue,
 ): string | undefined {
-  const field = campaignOptionSections(options)
-    .flatMap(({ fields }) => fields)
-    .find((one) => one.id === id);
-  if (!field) return 'This option cannot be changed.';
+  const field = allFields(options).find((one) => one.id === id);
+  if (!field) return NOT_CHANGEABLE;
+  if (field.unavailable) return field.unavailable;
   const { meta, choices } = field;
   if (choices)
     return choices.some((one) => one.value === value)
@@ -380,4 +191,43 @@ export function campaignOptionRefusal(
   )
     return `${meta.label} must be a ${Number.isInteger(step) ? 'whole number' : 'number'} from ${min} to ${max}.`;
   return undefined;
+}
+
+/**
+ * Why these fields cannot be reset together, or undefined when they can. A
+ * reset that only names options which change nothing is refused with the
+ * first one's sentence.
+ */
+export function campaignOptionResetRefusal(
+  options: ICampaignOptions,
+  ids: readonly string[],
+): string | undefined {
+  const fields = allFields(options);
+  const named = ids.filter((id) => id !== PRICE_GROUPS_RESET_ID);
+  const found = named.map((id) => fields.find((one) => one.id === id));
+  if (found.includes(undefined)) return NOT_CHANGEABLE;
+  return named.length === ids.length && found.every((one) => one?.unavailable)
+    ? found[0]?.unavailable
+    : undefined;
+}
+
+/**
+ * The options with the listed fields as a new campaign has them; fields
+ * already so are not written. `PRICE_GROUPS_RESET_ID` removes every group
+ * price.
+ */
+export function campaignOptionsReset(
+  options: ICampaignOptions,
+  ids: readonly string[],
+): ICampaignOptions {
+  const start = ids.includes(PRICE_GROUPS_RESET_ID)
+    ? { ...options, priceGroups: undefined }
+    : options;
+  return allFields(start)
+    .filter((field) => !field.isDefault && ids.includes(field.id))
+    .reduce(
+      (next, { id, defaultValue }) =>
+        campaignOptionsWith(next, id, defaultValue),
+      start,
+    );
 }

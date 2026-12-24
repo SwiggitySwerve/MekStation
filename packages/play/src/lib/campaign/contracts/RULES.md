@@ -67,18 +67,51 @@ Solo operations close after one battle and keep the old rules.
   The company may give up four steps on at most two terms, and two steps buy one
   raise, twice at most. One administrator may haggle once for each offer. A
   contract without `terms` keeps the salvage it was signed with.
+  - Each term of an offer is non-negotiable one time in four
+    (AbstractContractGeneration.java:671-682): it can be neither raised nor
+    lowered, and haggling does not move it. MekHQ can turn this off and can
+    waive a lock with a second kind of negotiation; neither is built.
+  - The campaign's contract multipliers (`contractPayOptions.ts`) are taken
+    once, when a market offer is made, and saved with its terms. A later change
+    of the option changes no offer and no contract; MekHQ applies the current
+    option to support, battle loss and salvage. No share goes above 100%.
+    Bargaining still counts steps.
+  - The base pay (`contractBase.ts`) is a monthly rate for the kind of work, or
+    by the campaign's choice a month of salaries or a share of what its combat
+    units cost, as in MekHQ (Accountant.java:1038-1113). It is worked out when
+    the offer is made. A company with nothing to count keeps the rate by kind
+    of work; MekHQ would pay nothing.
+  - A lost unit is paid at its new price or, by the campaign's choice, at what
+    it would have sold for before the battle.
   - Repair support is taken off the price of parts an open repair lacks, never
     of spares, and transport off a journey to the contract's system
     (`employerSupport.ts`). MekHQ pays its support on repair costs; repairs here
     cost parts instead.
-  - From step 9, support also pays part of a lost unit's purchase price (10, 20,
-    30, 40, 50, 75 and then 100%) from the contract of that battle, once per
-    match and unit (`battleLossCompensation.ts`). Every unit the battle
-    destroyed counts, because no destroyed unit gets a repair order. Only
-    'Mechs have a price; another lost unit is reported in the day's events.
+  - From step 9, support also offers part of a lost unit's purchase price (10,
+    20, 30, 40, 50, 75 and then 100%) from the contract of that battle, once per
+    match and unit (`battleLossCompensation.ts`). Only a unit beyond repair
+    counts (`../repair/RULES.md`): a recovered wreck is repaired instead. A
+    lost unit with no price is reported in the day's events.
+  - The employer takes the wreck it pays for, so the player chooses (own rule,
+    24 December 2026). The offer is saved in `battleLossOffers` and waits as
+    long as the player likes. Take the Money pays once and the wreck leaves the
+    roster; its pilot stays. Keep the Wreck pays nothing, and the wreck counts
+    as recovered: it can be repaired unless its frame is gone, or sold. Until
+    then it is not repaired, refitted or sold. In co-op the host chooses. Older
+    saves paid at once and left the wreck: the money stays, and that wreck can
+    no longer be sold or refitted.
   - Exchange salvage (step 3) pays the share in cash and leaves the wrecks.
   - Command rights decide which weekly battles count as lost when refused
     (`turningPoint`). A battle that is fought always counts.
+- **Who** (`contractLocation.ts`): employer and enemy hold systems within 800
+  light-years of the company, weighted by how many, after MekHQ
+  (`RandomFactionGenerator.java:343-400`, `602-679`). Mercenaries hire where a
+  Great House is in reach and are never the enemy. With no side in reach, the
+  nearest one is used (own rule).
+- **Where** (`contractLocation.ts`): an offer's system lies on the border of
+  employer and enemy, after MekHQ (`MissionTargetFinder.java:119-190`). On
+  garrison types the enemy attacks, otherwise the company does. It needs the
+  star map and takes one random number. Saved contracts keep their system.
 - **Signing** costs regard with the faction the contract is against
   (`standingsAfterAccept`), in the browser and on the server.
 

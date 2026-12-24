@@ -4,7 +4,6 @@ import {
   type IGameState,
   type IGroundObjectDroppedPayload,
   type IGroundObjectPickedUpPayload,
-  type IHexCoordinate,
 } from '@/types/gameplay';
 import {
   applyGroundObjectDropped,
@@ -32,14 +31,6 @@ interface IRunnerGroundObjectDropOptions {
   readonly gameId: string;
   readonly unitId: string;
   readonly objectId: string;
-  readonly to?: IHexCoordinate;
-}
-
-interface IRunnerGroundObjectThrowOptions extends Omit<
-  IRunnerGroundObjectDropOptions,
-  'to'
-> {
-  readonly to: IHexCoordinate;
 }
 
 export function applyRunnerGroundObjectPickup({
@@ -94,17 +85,13 @@ export function applyRunnerGroundObjectPickup({
   return applyGroundObjectPickedUp(state, payload);
 }
 
-function applyRunnerGroundObjectRelease({
+export function applyRunnerGroundObjectDrop({
   events,
   gameId,
   objectId,
-  reason,
   state,
-  to,
   unitId,
-}: IRunnerGroundObjectDropOptions & {
-  readonly reason: IGroundObjectDroppedPayload['reason'];
-}): IGameState {
+}: IRunnerGroundObjectDropOptions): IGameState {
   const validation = validateGroundObjectDrop(state, unitId, objectId);
 
   if (!validation.ok || validation.unit === undefined) {
@@ -114,8 +101,8 @@ function applyRunnerGroundObjectRelease({
   const payload: IGroundObjectDroppedPayload = {
     unitId,
     objectId,
-    to: to ?? validation.unit.position,
-    reason,
+    to: validation.unit.position,
+    reason: 'drop',
   };
 
   events.push(
@@ -131,16 +118,4 @@ function applyRunnerGroundObjectRelease({
   );
 
   return applyGroundObjectDropped(state, payload);
-}
-
-export function applyRunnerGroundObjectDrop(
-  options: IRunnerGroundObjectDropOptions,
-): IGameState {
-  return applyRunnerGroundObjectRelease({ ...options, reason: 'drop' });
-}
-
-export function applyRunnerGroundObjectThrow(
-  options: IRunnerGroundObjectThrowOptions,
-): IGameState {
-  return applyRunnerGroundObjectRelease({ ...options, reason: 'throw' });
 }

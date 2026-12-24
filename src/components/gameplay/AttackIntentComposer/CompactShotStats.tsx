@@ -295,7 +295,8 @@ export function CompactVolleyLedger({
   readonly groups: readonly IResolverGroupLine[];
   readonly names: ReadonlyMap<string, string>;
   readonly numbers?: ReadonlyMap<string, number>;
-}): React.ReactElement {
+}): React.ReactElement | null {
+  if (!groups.length && ledger.projectedHeat === undefined) return null;
   return (
     <div
       className={styles.ledger}
@@ -329,18 +330,20 @@ export function CompactVolleyLedger({
           ))}
         </span>
       )}
-      <span
-        data-testid="volley-commit-heat"
-        aria-label={
-          'Weapon heat +' +
-          ledger.totals.weaponHeat +
-          ', end heat ' +
-          ledger.projectedHeat
-        }
-      >
-        <AppIcon name="flame" className="size-3.5" /> +
-        {ledger.totals.weaponHeat} → <b>{ledger.projectedHeat}</b>
-      </span>
+      {ledger.projectedHeat !== undefined && (
+        <span
+          data-testid="volley-commit-heat"
+          aria-label={
+            'Weapon heat +' +
+            ledger.totals.weaponHeat +
+            ', end heat ' +
+            ledger.projectedHeat
+          }
+        >
+          <AppIcon name="flame" className="size-3.5" /> +
+          {ledger.totals.weaponHeat} → <b>{ledger.projectedHeat}</b>
+        </span>
+      )}
       <span className={styles.chips}>
         {ledger.chips.map((c) => (
           <small

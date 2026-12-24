@@ -1,20 +1,9 @@
 import type { ICampaignGrantLiveSource } from '@/lib/campaign/delivery/campaignGrantChannelSession';
 import type { ICampaignGrantSigner } from '@/lib/campaign/grants/ICampaignGrantStore';
 import type { SQLiteCampaignReplicaStore } from '@/lib/campaign/replica/SQLiteCampaignReplicaStore';
-import type { CampaignLaunchView } from '@/lib/campaign/sync/campaignPublicAppliedView';
 import type { CampaignArtifactUseReader } from '@/lib/interventions/GmCampaignArtifactUseDurable';
+import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 import type {
-  CampaignGuardedCommit,
-  ICampaignProposalReservation,
-} from '@/lib/multiplayer/server/CampaignGmArbiter';
-import type { CampaignDoorOutcome } from '@/lib/multiplayer/server/CampaignMatchHost.doors';
-import type { IMatchProgressionReservation } from '@/lib/multiplayer/server/IMatchStore';
-import type {
-  CampaignHostCommand,
-  ICampaignEvent,
-} from '@/types/campaign/CampaignSync';
-import type {
-  ICampaignApplicationAck,
   ICampaignClientMessage,
   IErrorCode,
   IServerMessage,
@@ -28,29 +17,24 @@ import {
   captureCampaignConnectionBaseline,
 } from '@/lib/multiplayer/server/authorizeCampaignParticipation';
 import { campaignEventWireFrame } from '@/lib/multiplayer/server/campaignEventWireFrame';
-import { resultOfDoor } from '@/lib/multiplayer/server/CampaignMatchHost.doors';
+import { savedCampaignStaysHome } from '@/lib/multiplayer/server/campaignParticipationFreshness';
 import {
   formatCampaignProgressionRefusalReason,
-  isCampaignProgressionLateRefusal,
   PROGRESSION_BLOCKED_BEHIND,
 } from '@/lib/multiplayer/server/CampaignProgressionGate';
 import { campaignRulesNoticeHub } from '@/lib/multiplayer/server/campaignRulesNotice';
-import {
-  ServerMatchBroadcaster,
-  type ICallbackMatchSocket,
-} from '@/lib/multiplayer/server/ServerMatchBroadcaster';
+import { ServerMatchBroadcaster } from '@/lib/multiplayer/server/ServerMatchBroadcaster';
 import { ServerMatchSocketLifecycle } from '@/lib/multiplayer/server/ServerMatchSocketLifecycle';
 import { normalizeRoomCode } from '@/lib/p2p/roomCodes';
 import { CAMPAIGN_STALE_HEAD } from '@/types/campaign/CampaignSync';
 import {
   assertKnownCampaignSyncFrameKind,
-  CampaignApplicationClientMessageSchema,
+  ClientMessageSchema,
   isCampaignClientMessage,
   nowIso,
 } from '@/types/multiplayer/Protocol';
 import { logger as serverLogger } from '@/utils/logger';
 
-import type { ICampaignApplicationReceiptPort } from './campaignApplicationConnection';
 import type {
   CampaignHostRegistry,
   ICampaignHostRegistryEntry,
@@ -58,17 +42,11 @@ import type {
 import type { IMatchSocket } from './ServerMatchSocketTypes';
 
 import {
-  CampaignApplicationConnection,
-  errorFrame,
-  isApplicationAck,
-  NOT_OFFERED,
-  send,
-} from './campaignApplicationConnection';
-import {
   createCampaignGrantChannelDepsFromSqlite,
   createCampaignReplicaStoreFromSqlite,
 } from './campaignGrantChannelDeps';
 import { getCampaignHostRegistry } from './CampaignHostRegistry';
+import { errorFrame, send } from './campaignSocketFrames';
 import { refusedWhileCampaignRebuilding } from './campaignSyncRebuildAdmission';
 import { getDefaultMatchStore } from './getDefaultMatchStore';
 import {
@@ -82,7 +60,7 @@ import {
 import { handleRoomCodeGuestJoin } from './handleRoomCodeGuestJoin';
 import { getMatchHostRegistry } from './MatchHostRegistry';
 
-export interface IWireCampaignSocket extends ICallbackMatchSocket {
+export interface IWireCampaignSocket extends IMatchSocket {
   on(event: 'message', listener: (data: unknown) => void): this;
   on(event: 'close' | 'error', listener: () => void): this;
 }
@@ -93,7 +71,6 @@ export interface ICampaignHostRegistryLike {
     matchId: string | undefined,
   ): Promise<ICampaignHostRegistryEntry | null>;
   hasEnded?(matchId: string): Promise<boolean>;
-  readonly applicationReceipts?: ICampaignApplicationReceiptPort | null;
 }
 
 /**
@@ -150,10 +127,7 @@ export interface IBindCampaignSyncConnectionDeps {
   matchId: string;
   verifiedPlayerId: string;
   registry?:
-    | Pick<
-        CampaignHostRegistry,
-        'get' | 'getOrCreate' | 'hasEnded' | 'applicationReceipts'
-      >
+    | Pick<CampaignHostRegistry, 'get' | 'getOrCreate' | 'hasEnded'>
     | ICampaignHostRegistryLike;
   logger?: Pick<Console, 'error' | 'warn' | 'log'>;
   /**
@@ -196,12 +170,6 @@ export interface IBindCampaignSyncConnectionDeps {
    * graph; LAW 62 forbids pulling SQLite across that seam).
    */
   artifactUse?: CampaignArtifactUseReader;
-  /**
-   * P2CE activation port. Application offers are issued only when the
-   * binder is composed with this AND `membership`; production does not
-   * compose it until the durable readiness doors read the rows (Task 14).
-   */
-  applicationReceipts?: ICampaignApplicationReceiptPort | null;
 }
 
 export interface IBoundCampaignSyncConnection {
@@ -249,7 +217,6 @@ function campaignSocketLifecycle(
   const existing = campaignSocketLifecycles.get(entry);
   if (existing) return existing;
 
-  // Kept beside the lifecycle so receipt sends share its backpressure state.
   const broadcaster = new ServerMatchBroadcaster();
   const pair = {
     broadcaster,
@@ -275,7 +242,6 @@ export async function bindCampaignSyncConnection({
   roomCodeGrantIssuer,
   membership,
   artifactUse,
-  applicationReceipts,
 }: IBindCampaignSyncConnectionDeps): Promise<IBoundCampaignSyncConnection | null> {
   const entry = registry.getOrCreate
     ? await registry.getOrCreate(matchId)
@@ -305,7 +271,6 @@ export async function bindCampaignSyncConnection({
   const cleanup = (): void => {
     if (cleanedUp) return;
     cleanedUp = true;
-    application?.invalidate();
     cleanupFns.forEach((fn) => fn());
     cleanupFns.clear();
     boundGrants.clear();
@@ -313,23 +278,7 @@ export async function bindCampaignSyncConnection({
     sockets?.delete(socket);
     if (sockets?.size === 0) socketsByMatch.delete(matchId);
   };
-  const { lifecycle, broadcaster } = campaignSocketLifecycle(entry, matchId);
-  // An explicit port wins; otherwise the registry's installed one.
-  const receipts = applicationReceipts ?? registry.applicationReceipts;
-  const application =
-    membership && receipts
-      ? new CampaignApplicationConnection(verifiedPlayerId, {
-          socket,
-          entry,
-          matchId,
-          broadcaster,
-          membership,
-          receipts,
-          logger,
-          close: (code, reason) =>
-            closeWithTypedError({ socket, matchId, cleanup, code, reason }),
-        })
-      : null;
+  const { lifecycle } = campaignSocketLifecycle(entry, matchId);
   lifecycle.attach(socket, verifiedPlayerId);
   cleanupFns.add(() => lifecycle.detach(socket));
   cleanupFns.add(entry.connect());
@@ -357,7 +306,6 @@ export async function bindCampaignSyncConnection({
       roomCodeGrantIssuer,
       membership,
       artifactUse,
-      application,
     });
   });
   socket.on('close', cleanup);
@@ -383,7 +331,6 @@ interface IHandleInboundDeps {
   roomCodeGrantIssuer?: ICampaignGrantSigner;
   membership?: ICampaignSessionMembershipPort | null;
   artifactUse?: CampaignArtifactUseReader;
-  application: CampaignApplicationConnection | null;
 }
 
 async function handleInbound({
@@ -403,7 +350,6 @@ async function handleInbound({
   roomCodeGrantIssuer,
   membership,
   artifactUse,
-  application,
 }: IHandleInboundDeps): Promise<void> {
   // Keep the campaign path aligned with the match binder: any inbound
   // frame refreshes the connection before it reaches intent dispatch.
@@ -436,11 +382,7 @@ async function handleInbound({
     return;
   }
 
-  // Strict receipt ACK first, legacy second: a present appliedView can
-  // never be stripped down to a numeric ACK.
-  const parsedEnvelope = CampaignApplicationClientMessageSchema.safeParse(
-    parsedJson.value,
-  );
+  const parsedEnvelope = ClientMessageSchema.safeParse(parsedJson.value);
   if (!parsedEnvelope.success) {
     logger.warn(`[campaign-sync] malformed envelope matchId=${matchId}`);
     send(socket, errorFrame(matchId, 'BAD_ENVELOPE', 'malformed-envelope'));
@@ -448,7 +390,7 @@ async function handleInbound({
   }
 
   const envelope = parsedEnvelope.data;
-  if (!isApplicationAck(envelope) && !isCampaignClientMessage(envelope)) {
+  if (!isCampaignClientMessage(envelope)) {
     send(socket, errorFrame(matchId, 'BAD_ENVELOPE', 'not-campaign-sync'));
     return;
   }
@@ -532,7 +474,6 @@ async function handleInbound({
       roomCodeGrantIssuer,
       membership,
       artifactUse,
-      application,
     });
   } catch (error) {
     logger.error('[campaign-sync] dispatch failed', error);
@@ -549,7 +490,7 @@ async function handleInbound({
 }
 
 interface IDispatchCampaignEnvelopeDeps {
-  envelope: ICampaignClientMessage | ICampaignApplicationAck;
+  envelope: ICampaignClientMessage;
   socket: IWireCampaignSocket;
   entry: ICampaignHostRegistryEntry;
   matchId: string;
@@ -564,7 +505,6 @@ interface IDispatchCampaignEnvelopeDeps {
   roomCodeGrantIssuer?: ICampaignGrantSigner;
   membership?: ICampaignSessionMembershipPort | null;
   artifactUse?: CampaignArtifactUseReader;
-  application: CampaignApplicationConnection | null;
 }
 
 async function dispatchCampaignEnvelope({
@@ -583,7 +523,6 @@ async function dispatchCampaignEnvelope({
   roomCodeGrantIssuer,
   membership,
   artifactUse,
-  application,
 }: IDispatchCampaignEnvelopeDeps): Promise<void> {
   switch (envelope.kind) {
     case 'CampaignJoin':
@@ -600,7 +539,6 @@ async function dispatchCampaignEnvelope({
         replicaStore,
         roomCodeGrantIssuer,
         membership,
-        application,
       });
       return;
     case 'CampaignGrantJoin':
@@ -711,26 +649,6 @@ async function dispatchCampaignEnvelope({
       });
       return;
     case 'CampaignAck':
-      if (isApplicationAck(envelope)) {
-        if (application && envelope.campaignId === entry.campaignId) {
-          application.acknowledge(envelope.appliedView);
-        } else {
-          send(socket, errorFrame(matchId, 'INVALID_INTENT', NOT_OFFERED));
-        }
-        return;
-      }
-      // No numeric fallback once this connection is in receipt mode.
-      if (application) {
-        send(
-          socket,
-          errorFrame(
-            matchId,
-            'INVALID_INTENT',
-            'campaign-application-receipt-required',
-          ),
-        );
-        return;
-      }
       // envelope.playerId is the verified principal: handleInbound
       // already closed the socket on player-mismatch.
       entry.syncSession.noteParticipantAcknowledged(
@@ -843,120 +761,6 @@ async function refuseUnconvergedProgression(
   return true;
 }
 
-const OPEN_RESERVATION: ICampaignProposalReservation = {
-  valid: () => true,
-  consumed: () => undefined,
-};
-
-const appendRefusal = (reason: string) =>
-  ({ kind: 'refused', reason }) as const;
-
-/**
- * P2CG1D guarded progression: the P2CB view is prepared outside SQL; B's
- * guard, inside the append's IMMEDIATE campaign transaction (C), takes the
- * P2CG1C match reservation (M) and revalidates. C commits while M is held;
- * the refusal return, a post-guard non-commit (P2CG1R) and the commit
- * notification release M in that same synchronous span. A throwing
- * reservation is a refusal, never uncertain.
- * Every refusal is the guard's, so a duplicate replays before any of them.
- */
-async function commitGuardedProgression(
-  entry: ICampaignHostRegistryEntry,
-  launch: CampaignLaunchView,
-  intent: CampaignHostCommand,
-  reservation: ICampaignProposalReservation = OPEN_RESERVATION,
-): Promise<CampaignDoorOutcome> {
-  const matches = getDefaultMatchStore();
-  const reserve = matches.reserveMatchProgression?.bind(matches);
-  const key = { campaignId: entry.campaignId, sessionId: entry.matchId };
-  const prepared = await entry.syncSession.evaluateProgression(
-    () => launch.prepare(key),
-    ({ verdict }) =>
-      verdict.kind === 'not-converged' &&
-      verdict.reason === 'participants-behind'
-        ? verdict.participantIds
-        : null,
-    await entry.host.hasCommittedIntent(intent),
-  );
-  let held: IMatchProgressionReservation | null = null;
-  const release = () => {
-    const hold = held;
-    held = null;
-    hold?.release();
-  };
-  return entry.host.applyHostIntentWithControls(intent, {
-    guard: (db) => {
-      if (!reservation.valid()) {
-        return appendRefusal('proposal-reservation-invalid');
-      }
-      if (reserve === undefined)
-        return appendRefusal('progression-unsupported');
-      const { verdict } = prepared;
-      if (verdict.kind !== 'ready') return appendRefusal(verdict.reason);
-      try {
-        held = reserve();
-      } catch {
-        return appendRefusal('progression-reservation-busy');
-      }
-      try {
-        const current = launch.revalidate(db, prepared);
-        if (current.kind === 'ready') return null;
-        release();
-        return appendRefusal(current.reason);
-      } catch (error) {
-        release();
-        throw error;
-      }
-    },
-    onCommitted: () => {
-      try {
-        reservation.consumed();
-      } finally {
-        release();
-      }
-    },
-    onNotCommitted: release,
-    afterRelease: release,
-  });
-}
-
-function guardedCommit(
-  entry: ICampaignHostRegistryEntry,
-): CampaignGuardedCommit | undefined {
-  const { launch } = entry;
-  if (launch === null) return undefined;
-  return (intent, reservation) =>
-    commitGuardedProgression(entry, launch, intent, reservation);
-}
-
-function sendNotConverged(
-  socket: IWireCampaignSocket,
-  matchId: string,
-  reason: string,
-  correlationId?: string,
-): void {
-  send(
-    socket,
-    errorFrame(matchId, 'CAMPAIGN_NOT_CONVERGED', reason, correlationId),
-  );
-}
-
-/** Answers the gate's late refusal (thrown after rollback); null if refused. */
-async function unlessLateRefused<T>(
-  socket: IWireCampaignSocket,
-  matchId: string,
-  correlationId: string | undefined,
-  run: Promise<T>,
-): Promise<{ readonly value: T } | null> {
-  try {
-    return { value: await run };
-  } catch (error) {
-    if (!isCampaignProgressionLateRefusal(error)) throw error;
-    sendNotConverged(socket, matchId, error.reason, correlationId);
-    return null;
-  }
-}
-
 async function handleCampaignHostIntent({
   envelope,
   socket,
@@ -1010,10 +814,8 @@ async function handleCampaignHostIntent({
     }
     return;
   }
-  const launch = envelope.intent.kind === 'AdvanceDay' ? entry.launch : null;
   if (
     envelope.intent.kind === 'AdvanceDay' &&
-    launch === null &&
     !(await entry.host.hasCommittedIntent(envelope.intent)) &&
     (await refuseUnconvergedProgression(
       entry,
@@ -1093,19 +895,7 @@ async function handleCampaignHostIntent({
     return;
   }
 
-  const outcome =
-    launch === null
-      ? null
-      : await commitGuardedProgression(entry, launch, envelope.intent);
-  if (outcome?.kind === 'refused') {
-    const { reason } = outcome.refusal;
-    sendNotConverged(socket, matchId, reason, envelope.intent.intentId);
-    return;
-  }
-  const result =
-    outcome === null
-      ? await entry.host.applyHostIntent(envelope.intent)
-      : resultOfDoor(outcome);
+  const result = await entry.host.applyHostIntent(envelope.intent);
   if (result.ok) {
     // This command's committed batch is already in hand. Apply its durable
     // revocation synchronously rather than rescanning the journal, so the
@@ -1229,7 +1019,6 @@ async function handleCampaignJoin({
   replicaStore,
   roomCodeGrantIssuer,
   membership,
-  application,
 }: {
   envelope: Extract<ICampaignClientMessage, { kind: 'CampaignJoin' }>;
   socket: IWireCampaignSocket;
@@ -1243,7 +1032,6 @@ async function handleCampaignJoin({
   replicaStore?: SQLiteCampaignReplicaStore | null;
   roomCodeGrantIssuer?: ICampaignGrantSigner;
   membership?: ICampaignSessionMembershipPort | null;
-  application: CampaignApplicationConnection | null;
 }): Promise<void> {
   // Durable membership decides first (umbrella 6.1/6.2). Two things
   // become possible only once it does:
@@ -1281,13 +1069,6 @@ async function handleCampaignJoin({
       admitRulesNotice(entry, matchId, socket, verifiedPlayerId, membership),
     );
   };
-  // Receipt mode: every admitted role gets the same prepared public bundle.
-  const hydrateApplication = async (app: CampaignApplicationConnection) => {
-    if (!(await app.open())) return;
-    addSocketToMatch(matchId, socket);
-    acknowledge();
-  };
-
   if (role === 'host') {
     // Claim the gm seat BEFORE anything else happens, because the two
     // authorities can disagree. `role` is host by comparing the verified
@@ -1332,15 +1113,12 @@ async function handleCampaignJoin({
     // retain the GM, so the launch gate never waits on the authority
     // itself. `joinMember` cannot refuse here: the session opened at
     // registration and `noteGmConnected` above cleared any pause.
-    // Receipt mode hydrates through the application view instead.
-    const gmJoin = application
-      ? { ok: await application.open(), disconnect: () => undefined }
-      : await entry.syncSession.joinMember((event) => {
-          sendCampaignEvent(socket, matchId, event);
-        }, verifiedPlayerId);
+    const gmJoin = await entry.syncSession.joinMember(
+      (event) => sendCampaignEvent(socket, matchId, event),
+      verifiedPlayerId,
+      envelope.lastSeq,
+    );
     if (!gmJoin.ok) {
-      // A false open either closed already or was superseded by a rejoin.
-      if (application) return;
       send(
         socket,
         errorFrame(matchId, 'INTERNAL_ERROR', 'campaign-session-unavailable'),
@@ -1364,10 +1142,11 @@ async function handleCampaignJoin({
     // `entry.roomCode` on their behalf worked only while the invite was
     // still live, so expiring it locked out the people already inside -
     // exactly backwards, since expiry exists to stop NEWCOMERS.
-    if (application) return hydrateApplication(application);
-    const rejoin = await entry.syncSession.joinMember((event) => {
-      sendCampaignEvent(socket, matchId, event);
-    }, verifiedPlayerId);
+    const rejoin = await entry.syncSession.joinMember(
+      (event) => sendCampaignEvent(socket, matchId, event),
+      verifiedPlayerId,
+      envelope.lastSeq,
+    );
     if (rejoin.ok) {
       addSocketToMatch(matchId, socket);
       cleanupFns.add(rejoin.disconnect);
@@ -1401,7 +1180,6 @@ async function handleCampaignJoin({
       }),
     issuer: roomCodeGrantIssuer,
     membership,
-    publicHydration: application?.open,
   });
   if (guestOutcome === 'rejected') {
     return;
@@ -1420,7 +1198,7 @@ async function handleCampaignJoin({
   // frames this path streams raise the participant's delivered
   // watermark; their convergence still requires their OWN ack of what
   // arrived (`resyncGuest` deliberately never reseeds `acknowledged`).
-  if (envelope.lastSeq !== undefined && !application) {
+  if (envelope.lastSeq !== undefined) {
     const issued = entry.syncSession.getRoomCode();
     if (
       issued === null ||
@@ -1500,7 +1278,6 @@ async function handleCampaignJoin({
     );
     return;
   }
-  if (application) return hydrateApplication(application);
   const join = await entry.syncSession.joinGuest(
     envelope.roomCode ?? '',
     (event) => {
@@ -1569,10 +1346,8 @@ async function handleCampaignProposal({
     );
     return;
   }
-  const guarded = guardedCommit(entry);
   const proposalId = readStringField(envelope.proposal, 'proposalId');
   if (
-    guarded === undefined &&
     entry.arbiter.arbitrationMode === 'auto-approve' &&
     readProposalIntentKind(envelope.proposal) === 'AdvanceDay' &&
     (await refuseUnconvergedProgression(
@@ -1597,14 +1372,7 @@ async function handleCampaignProposal({
     );
     return;
   }
-  const submitted = await unlessLateRefused(
-    socket,
-    matchId,
-    proposalId ?? undefined,
-    entry.arbiter.submitProposal(envelope.proposal, guarded),
-  );
-  if (submitted === null) return;
-  const result = submitted.value;
+  const result = await entry.arbiter.submitProposal(envelope.proposal);
   send(socket, {
     kind: 'CampaignDecision',
     matchId,
@@ -1655,9 +1423,7 @@ async function handleCampaignDecision({
     );
     return;
   }
-  const guarded = guardedCommit(entry);
   if (
-    guarded === undefined &&
     envelope.decision === 'approve' &&
     pendingAdvanceDayProposal(entry, envelope.proposalId) &&
     (await refuseUnconvergedProgression(
@@ -1670,14 +1436,10 @@ async function handleCampaignDecision({
     return;
   }
 
-  const decided = await unlessLateRefused(
-    socket,
-    matchId,
+  const result = await entry.arbiter.decide(
     envelope.proposalId,
-    entry.arbiter.decide(envelope.proposalId, envelope.decision, guarded),
+    envelope.decision,
   );
-  if (decided === null) return;
-  const result = decided.value;
   if (!result) {
     send(socket, errorFrame(matchId, 'BAD_ENVELOPE', 'unknown-proposal'));
     return;
@@ -1725,6 +1487,7 @@ async function handleCampaignParticipation({
       ...(forceId === undefined ? {} : { forceId }),
     },
     asDefault: envelope.asDefault,
+    unitStaysHome: savedCampaignStaysHome(entry.campaignId),
     isParticipant: (playerId) =>
       !membership || membership.isActive(entry.campaignId, matchId, playerId),
   });

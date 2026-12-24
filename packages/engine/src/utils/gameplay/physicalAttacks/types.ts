@@ -4,6 +4,7 @@ import type {
   IHitLocationEdgeSpend,
   PHYSICAL_ATTACK_LIMBS,
 } from '@/types/gameplay/GameSessionAttackEvents';
+import type { ITerrainFeature } from '@/types/gameplay/TerrainTypes';
 
 export const CORE_PHYSICAL_ATTACK_TYPES = [
   'punch',
@@ -19,6 +20,12 @@ export const CORE_PHYSICAL_ATTACK_TYPES = [
   'break-grapple',
   // A squad's attack on the 'Mech in its hex.
   'leg-attack',
+  // A platoon's gas effusers, on a platoon in its hex.
+  'toxin-gas',
+  'pheromone-gas',
+  // A squad attaching to the 'Mech in its hex, and letting go of it.
+  'swarm',
+  'stop-swarm',
 ] as const;
 
 export const SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES = [
@@ -76,6 +83,10 @@ const PHYSICAL_WEAPON_LABELS: Readonly<
 /** A hand weapon's name, or the attack type itself for most other attacks. */
 export function physicalAttackTypeLabel(attackType: string): string {
   if (attackType === 'leg-attack') return 'Leg Attack';
+  if (attackType === 'toxin-gas') return 'Toxin Gas';
+  if (attackType === 'pheromone-gas') return 'Pheromone Gas';
+  if (attackType === 'swarm') return 'Swarm Attack';
+  if (attackType === 'stop-swarm') return 'Stop Swarming';
   return (
     (PHYSICAL_WEAPON_LABELS as Readonly<Partial<Record<string, string>>>)[
       attackType
@@ -125,23 +136,6 @@ export function physicalTargetObjectTypeForUnitType(
   return canonical === 'gunemplacement' ? 'gunEmplacement' : undefined;
 }
 
-export function isPhysicalAirborneVtolOrWigeTarget(
-  unitType: string | undefined,
-  motionType: string | undefined,
-  isAirborne: boolean | undefined,
-): boolean {
-  if (!isAirborne) return false;
-
-  const canonical = unitType?.toLowerCase().replace(/[^a-z0-9]/g, '');
-  const canonicalMotion = motionType?.toLowerCase().replace(/[^a-z0-9]/g, '');
-  return (
-    canonical === 'vtol' ||
-    canonical === 'wige' ||
-    canonicalMotion === 'vtol' ||
-    canonicalMotion === 'wige'
-  );
-}
-
 /**
  * Per `implement-physical-attack-phase` task 2.1: canonical declaration
  * shape emitted by players (human UI + bot). `limb` is required for
@@ -176,12 +170,14 @@ export type PhysicalAttackINarcPodSelection = Pick<
  */
 export type PhysicalAttackInvalidReason =
   | 'WeaponFiredThisTurn'
+  | 'AttackerFiredThisTurn'
   | 'MissingActuator'
   | 'HipDestroyed'
   | 'ShoulderDestroyed'
   | 'SameLimbUsedThisTurn'
   | 'InvalidArmSelection'
   | 'AttackerEvading'
+  | 'AttackerSprinted'
   | 'ShieldRaised'
   | 'AttackerCargoInteraction'
   | 'AttackerStuck'
@@ -271,7 +267,12 @@ export type PhysicalAttackInvalidReason =
   | 'SquadCannotClimb'
   | 'SquadJumpedOnBooster'
   | 'SquadSwarming'
-  | 'TargetNotInWater';
+  | 'SquadNotSwarming'
+  | 'TargetNotInWater'
+  | 'AttackerHasNoEffuser'
+  | 'TargetNotPlatoon'
+  | 'TargetProtectedFromGas'
+  | 'TargetAlreadyImpaired';
 
 export interface IPhysicalAttackElevationContext {
   readonly attackerBaseElevation: number;
@@ -286,6 +287,12 @@ export interface IPhysicalAttackTerrainContext {
   readonly targetWaterDepth?: number;
   readonly attackerInBuilding: boolean;
   readonly targetInBuilding: boolean;
+  /** The attacker's hex, for whether it stands on a roof or bridge. */
+  readonly attackerTerrainFeatures?: readonly ITerrainFeature[];
+  readonly targetTerrainFeatures?: readonly ITerrainFeature[];
+  /** Ground levels of the two hexes. */
+  readonly attackerHexElevation?: number;
+  readonly targetHexElevation?: number;
   readonly attackerBuildingId?: string;
   readonly targetBuildingId?: string;
   /** What the target's hex adds: woods, smoke, or a shared building. */
@@ -323,6 +330,8 @@ export interface IPhysicalDamageResult {
   readonly attackerPSRModifier: number;
   readonly hitTable: PhysicalHitTable;
   readonly targetDisplaced: boolean;
+  /** What reaches a location with working spikes; only previews carry it. */
+  readonly damageOnSpikes?: number;
 }
 
 export interface IPhysicalAttackResult {

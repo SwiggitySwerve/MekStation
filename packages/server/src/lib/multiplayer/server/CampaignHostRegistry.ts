@@ -1,7 +1,4 @@
-import type Database from 'better-sqlite3';
-
 import type { ICampaignParticipationRecord } from '@/lib/campaign/coop/campaignForceRecords';
-import type { CampaignLaunchView } from '@/lib/campaign/sync/campaignPublicAppliedView';
 import type {
   ICampaignAuthoritativeState,
   ICampaignEvent,
@@ -36,15 +33,15 @@ import {
   PRODUCTION_PROPOSAL_TIMEOUT_MS,
 } from '@/lib/multiplayer/server/CampaignGmArbiter';
 import { CampaignMatchHost } from '@/lib/multiplayer/server/CampaignMatchHost';
-import { participationIsFresh } from '@/lib/multiplayer/server/campaignParticipationFreshness';
+import {
+  participationIsFresh,
+  savedCampaignStaysHome,
+} from '@/lib/multiplayer/server/campaignParticipationFreshness';
 import { CampaignSyncSession } from '@/lib/multiplayer/server/CampaignSyncSession';
 
 import type { CampaignEventStoreDurability } from './getCampaignEventStore';
 
-import {
-  createDurableCampaignLaunchView,
-  createDurableCampaignProgressionReaders,
-} from './campaignProgressionReaders.durable';
+import { createDurableCampaignProgressionReaders } from './campaignProgressionReaders.durable';
 import { selectCampaignEventStore } from './getCampaignEventStore';
 import { getDefaultMatchStore } from './getDefaultMatchStore';
 
@@ -66,15 +63,6 @@ export interface ICampaignHostRegistrationSnapshot {
   readonly arbitrationMode?: GmArbitrationMode;
 }
 
-/**
- * The P2CE receipt port: ICampaignApplicationReceiptPort, restated here
- * because campaignApplicationConnection imports this module; the binder
- * hands it on as that type, so the two cannot drift.
- */
-export interface ICampaignApplicationReceiptPort {
-  readonly database: () => Database.Database;
-}
-
 export interface ICampaignHostRegistryEntry {
   readonly matchId: string;
   readonly campaignId: string;
@@ -93,12 +81,6 @@ export interface ICampaignHostRegistryEntry {
    * adapter for authority it can rebuild from.
    */
   readonly eventStoreDurability: CampaignEventStoreDurability;
-  /**
-   * P2CG1D: this entry's P2CB launch view, built in the registry's own
-   * module graph when the receipt port is installed; null keeps the legacy
-   * progression gate. Its handle is never swapped for another graph's.
-   */
-  readonly launch: CampaignLaunchView | null;
   /**
    * Who brings which force to the mission, read from the campaign's record;
    * see `missionForces`.
@@ -131,7 +113,6 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
   readonly syncSession: CampaignSyncSession;
   readonly arbiter: CampaignGmArbiter;
   readonly eventStoreDurability: CampaignEventStoreDurability;
-  readonly launch: CampaignLaunchView | null;
 
   private missionForces: MissionForces;
   private currentRevision: number;
@@ -151,7 +132,6 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
     readonly syncSession: CampaignSyncSession;
     readonly arbiter: CampaignGmArbiter;
     readonly eventStoreDurability: CampaignEventStoreDurability;
-    readonly launch: CampaignLaunchView | null;
     readonly events: readonly ICampaignEvent[];
     readonly unregisterActiveHost: () => void;
     readonly onIdle: () => void;
@@ -164,7 +144,6 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
     this.syncSession = input.syncSession;
     this.arbiter = input.arbiter;
     this.eventStoreDurability = input.eventStoreDurability;
-    this.launch = input.launch;
     this.unregisterActiveHost = input.unregisterActiveHost;
     this.onIdle = input.onIdle;
     this.campaignId = input.host.campaignId;
@@ -193,13 +172,16 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
     // lost a mech to it is no longer ready, and saying so here rather
     // than storing a flag means no invalidation path can forget to.
     const { rosterUnits, forceUnits } = this.host.getState();
+    const staysHome = savedCampaignStaysHome(this.campaignId);
     return missionParticipation({
       picks: this.missionForces,
       missionId,
       matchId: this.matchId,
       gameMasterId: this.hostPlayerId,
       forceUnits: forceUnits ?? {},
-    }).filter((record) => participationIsFresh(record, rosterUnits ?? {}));
+    }).filter((record) =>
+      participationIsFresh(record, rosterUnits ?? {}, staysHome),
+    );
   };
 
   advanceRevision = (next: number): void => {
@@ -303,34 +285,10 @@ export class CampaignHostRegistry {
     Promise<ICampaignHostRegistryEntry | null>
   >();
   private readonly matchStore?: IMatchStore;
-  private receipts: ICampaignApplicationReceiptPort | null = null;
 
   constructor(deps: { readonly matchStore?: IMatchStore } = {}) {
     this.matchStore = deps.matchStore;
   }
-
-  /** P2CG1D activation port; null until installed. Never uninstalled. */
-  get applicationReceipts(): ICampaignApplicationReceiptPort | null {
-    return this.receipts;
-  }
-
-  /**
-   * Installs the typed receipt port once, before any entry exists, so no
-   * receipt can flow beside an entry built without a launch view.
-   */
-  installApplicationReceipts = (
-    port: ICampaignApplicationReceiptPort,
-  ): void => {
-    if (this.receipts !== null) {
-      throw new Error('Campaign application receipt port is already installed');
-    }
-    if (this.entries.size > 0) {
-      throw new Error(
-        'Campaign application receipt port needs an empty registry',
-      );
-    }
-    this.receipts = port;
-  };
 
   register = async (
     matchId: string,
@@ -354,12 +312,6 @@ export class CampaignHostRegistry {
       return existing;
     }
 
-    // Installed port: a view on this graph's handle, or no entry at all.
-    const launch =
-      this.receipts === null ? null : createDurableCampaignLaunchView();
-    if (this.receipts !== null && launch === null) {
-      throw new Error('Campaign launch view needs the campaign database');
-    }
     // The environment decides which log this campaign writes to, and it
     // says which one it picked. A process that promised durability and
     // cannot deliver it throws here rather than hosting the campaign on
@@ -424,7 +376,6 @@ export class CampaignHostRegistry {
       syncSession,
       arbiter,
       eventStoreDurability: eventStore.durability,
-      launch,
       events: await host.getEventLog().getCampaignEvents(0),
       unregisterActiveHost,
       onIdle: () => {

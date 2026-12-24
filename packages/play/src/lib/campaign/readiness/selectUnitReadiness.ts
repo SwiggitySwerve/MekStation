@@ -22,6 +22,7 @@ import { isRosterPilotDeployable } from '@/lib/campaign/personnel/statusRules';
 import { isActiveRefitOrder } from '@/lib/campaign/refit/refitPipeline';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
 import { deriveRosterReadiness } from '@/types/campaign/RosterUnitProjection';
+import { whyUnitStaysHome } from '@/types/campaign/unitStaysHome';
 
 export type {
   IMissionReadinessReason,
@@ -186,12 +187,22 @@ export function selectUnitReadiness({
   const blockingRepairTickets = repairTickets.filter((ticket) =>
     BLOCKING_REPAIR_STATUSES.has(ticket.status),
   );
+  const staysHome = state && whyUnitStaysHome(state, maxima);
   if (readiness === 'Destroyed') {
     reasons.push({
       code: 'unit_destroyed',
       severity: 'blocker',
       subjectId: unit.unitId,
       message: 'Unit is destroyed and cannot deploy.',
+      actionLabel: 'Open repair detail',
+      actionHref: repairDetailHref(baseCampaignHref, unit.unitId),
+    });
+  } else if (staysHome) {
+    reasons.push({
+      code: 'unit_stays_home',
+      severity: 'blocker',
+      subjectId: unit.unitId,
+      message: staysHome,
       actionLabel: 'Open repair detail',
       actionHref: repairDetailHref(baseCampaignHref, unit.unitId),
     });
@@ -219,7 +230,7 @@ export function selectUnitReadiness({
         code: 'pilot_unavailable',
         severity: 'blocker',
         subjectId: unit.unitId,
-        message: `${pilot.pilotName} is ${pilot.departureReason ?? pilot.status} and cannot deploy.`,
+        message: `${pilot.pilotName} ${pilot.departureReason ? `has ${pilot.departureReason}` : `is ${pilot.status}`} and cannot deploy.`,
       });
     }
   } else {
@@ -272,11 +283,16 @@ export function selectUnitReadiness({
     });
   }
 
+  // "Launch is allowed" is untrue while anything blocks the unit.
+  const blocked = reasons.some(({ severity }) => severity === 'blocker');
+  const shown = blocked
+    ? reasons.filter(({ code }) => code !== 'unit_damaged')
+    : reasons;
   return {
     unit: readiness === unit.readiness ? unit : { ...unit, readiness },
     readiness,
-    status: readinessStatusFromReasons(reasons),
-    reasons,
+    status: readinessStatusFromReasons(shown),
+    reasons: shown,
     repairTicketCount: repairTickets.length,
     blockingRepairTicketCount: blockingRepairTickets.length,
   };

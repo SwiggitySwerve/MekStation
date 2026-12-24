@@ -1,5 +1,6 @@
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 
+import { prefersLegAttack } from '@/engine/aiLegAttack';
 import {
   GameEventType,
   GamePhase,
@@ -11,6 +12,7 @@ import {
 import { torsoTwistPayload } from '@/utils/gameplay/gameSessionTorsoTwist';
 import { turretTurnPayload } from '@/utils/gameplay/gameSessionVehiclePivot';
 import { applyFacingChanged } from '@/utils/gameplay/gameState/actionLocking';
+import { isSmallUnit } from '@/utils/gameplay/infantry/identity';
 import { sensorsDestroyedReason } from '@/utils/gameplay/sensorDamage';
 import {
   canClearTurretJam,
@@ -32,6 +34,7 @@ import type { WeaponAttackManifestResolver } from './weaponAttackManifest';
 import type { IDeclaredWeaponShot } from './weaponAttackShots';
 
 import { withAttackSight } from '../../ai/AIAttackSight';
+import { DEFAULT_GUNNERY } from '../SimulationRunnerConstants';
 import { toAIUnitState } from '../SimulationRunnerSupport';
 import { createGameEvent } from './utils';
 import {
@@ -41,6 +44,7 @@ import {
   selectPrimaryWeaponAttackTargetId,
   weaponPhaseEnemyUnits,
 } from './weaponAttackContext';
+import { giveRunnerGearOrders } from './weaponAttackGear';
 import { declareWeaponAttackMount } from './weaponAttackMount';
 import { legalDeclaredTargetIdsForPrimarySelection } from './weaponAttackMountLegality';
 
@@ -118,8 +122,9 @@ function clearJamInstead(
 }
 
 /**
- * Chooses and declares one unit's fire. Nothing is resolved here; the state
- * changes only by a torso twist or a cleared turret.
+ * Chooses and declares one unit's fire and switches its gear. Nothing is
+ * resolved here; the state changes only by those orders, a torso twist or a
+ * cleared jam.
  */
 export function declareWeaponAttacksForUnit(options: {
   readonly currentState: IGameState;
@@ -140,10 +145,11 @@ export function declareWeaponAttacksForUnit(options: {
   readonly shots: readonly IDeclaredWeaponShot[];
 } {
   const unit = options.currentState.units[options.unitId];
+  // A charging unit has no weapon turn (`physicalAttacks/chargeAndFire.ts`).
   if (
     !unit ||
     isInactiveWeaponPhaseUnit(unit) ||
-    sensorsDestroyedReason(unit)
+    unit.madeMovementAttackThisTurn
   ) {
     return { state: options.currentState, shots: [] };
   }
@@ -158,8 +164,10 @@ export function declareWeaponAttacksForUnit(options: {
     allAIUnits: [...options.allAIUnits],
   });
   const shooter = withAttackSight(aiUnit, enemyUnits, options.grid, options);
-  const attackEvent =
-    options.grid !== undefined
+  const blind = sensorsDestroyedReason(unit);
+  const attackEvent = blind
+    ? null
+    : options.grid !== undefined
       ? options.botPlayer.playAttackPhase(
           shooter,
           enemyUnits,
@@ -167,11 +175,30 @@ export function declareWeaponAttacksForUnit(options: {
           options.grid,
         )
       : options.botPlayer.playAttackPhase(shooter, enemyUnits);
-  if (!hasDeclaredWeaponAttackEvent(attackEvent)) {
-    return { state: clearJamInstead(options, unit), shots: [] };
+  const fires = hasDeclaredWeaponAttackEvent(attackEvent);
+  const ordered = giveRunnerGearOrders({
+    ...options,
+    shooter,
+    enemies: enemyUnits,
+    attack: fires ? attackEvent : null,
+  });
+  if (!fires) {
+    const state = blind
+      ? ordered
+      : clearJamInstead(
+          { ...options, currentState: ordered },
+          entryAt(ordered.units, options.unitId),
+        );
+    return { state, shots: [] };
+  }
+  if (holdsFireForLegs(options, unit, attackEvent)) {
+    return { state: options.currentState, shots: [] };
   }
 
-  const plannedState = applyPlannedTorsoTwist(options, attackEvent);
+  const plannedState = applyPlannedTorsoTwist(
+    { ...options, currentState: ordered },
+    attackEvent,
+  );
   const declaredWeaponIds = attackEvent.payload.weapons;
   const hydratedWeapons = options.weaponsByUnit?.get(options.unitId);
   const weaponLookup = buildWeaponLookup(unit, hydratedWeapons);
@@ -217,4 +244,36 @@ export function declareWeaponAttacksForUnit(options: {
     if (shot) shots.push(shot);
   }
   return { state: plannedState, shots };
+}
+
+/**
+ * Whether infantry or battle armor keeps its fire to attack a 'Mech's legs in
+ * the melee phase, on the computer's rule for a player's battle.
+ */
+function holdsFireForLegs(
+  options: Parameters<typeof declareWeaponAttacksForUnit>[0],
+  unit: IGameState['units'][string],
+  attack: IAttackEvent,
+): boolean {
+  if (!isSmallUnit(unit)) return false;
+  const units = Object.values(options.currentState.units);
+  return prefersLegAttack({
+    // The simulator's melee phase orders no swarm attack.
+    attacks: ['leg-attack'],
+    unit,
+    enemies: units.filter(
+      (enemy) =>
+        enemy.side !== unit.side && !enemy.destroyed && !enemy.hasRetreated,
+    ),
+    attack,
+    weapons: options.weaponsByUnit?.get(unit.id) ?? [],
+    gunnery: unit.gunnery ?? DEFAULT_GUNNERY,
+    piloting: unit.piloting,
+    tonnageByUnit: new Map(
+      units.flatMap(({ id, tonnage }) =>
+        tonnage === undefined ? [] : [[id, tonnage] as const],
+      ),
+    ),
+    grid: options.grid,
+  });
 }

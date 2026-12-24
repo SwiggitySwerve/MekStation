@@ -34,7 +34,6 @@ import {
   useCampaignLoadStatus,
   useCampaignPageShell,
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
-import { useGuestMarketRefresh } from '@/pages-modules/gameplay/campaigns/useGuestMarketRefresh';
 import { hireCandidate } from '@/stores/campaign/campaignCommandActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { plural } from '@/utils/formatting/plural';
@@ -58,7 +57,6 @@ export default function HiringPage(): React.ReactElement {
   // Offer id of a hire in flight, and any action error.
   const [hiringOfferId, setHiringOfferId] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  useGuestMarketRefresh(shellCampaign);
 
   // Local old saves may predate creation-time initialization. Co-op
   // continues reading its saved source market rather than this fallback.

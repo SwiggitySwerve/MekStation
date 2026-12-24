@@ -44,7 +44,8 @@ export function applyRetreatTriggered(
 
 export function applyUnitRetreated(
   state: IGameState,
-  payload: IUnitRetreatedPayload,
+  payload: Pick<IUnitRetreatedPayload, 'unitId'> &
+    Partial<IUnitRetreatedPayload>,
 ): IGameState {
   const next = updateUnitState(state, payload.unitId, (unit) =>
     hasLeftBattle(unit)

@@ -5,6 +5,7 @@ import type { IContractBattle } from '@/types/campaign/ContractBattle';
 import { Faction, getRAT } from '@/constants/scenario/rats';
 import { coopMissionMatchConfig } from '@/lib/campaign/coop/coopMissionMatchConfig';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
+import { UNIT_MARKET_DESIGNS } from '@/lib/campaign/markets/unitMarketDesigns';
 import { readyCanonicalCatalog } from '@/lib/campaign/readiness/canonicalCatalogAdmission';
 import { buildGameConfigFromEncounter } from '@/services/encounter/encounterToGameSession';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
@@ -54,6 +55,36 @@ it.each([
   expect(bvOf(units) / (playerBV * 1.1)).toBeGreaterThan(0.85);
   expect(bvOf(units) / (playerBV * 1.1)).toBeLessThan(1.15);
   expect(selectBattleOpponents(request)).toEqual(units);
+});
+
+it.each(['Steiner', 'Davion', 'Kurita', 'Marik'])(
+  'fields no %s unit that is not built yet in the year of the battle',
+  (enemy) => {
+    const built = new Map(
+      UNIT_MARKET_DESIGNS.map(({ id, year }) => [id, year] as const),
+    );
+    for (let game = 0; game < 25; game += 1) {
+      const units = selectBattleOpponents({
+        battle: { ...BATTLE, enemy },
+        playerBV: 5200,
+        playerUnits: 4,
+        seed: `game-${game}`,
+      });
+      for (const { unitRef } of units)
+        expect(built.get(unitRef)).toBeLessThanOrEqual(3025);
+    }
+  },
+);
+
+it('still fields the enemy of a campaign on a date before any unit was built', () => {
+  expect(
+    selectBattleOpponents({
+      battle: { ...BATTLE, offeredOn: '2026-12-24' },
+      playerBV: 5200,
+      playerUnits: 4,
+      seed: 'c',
+    }).length,
+  ).toBeGreaterThan(1);
 });
 
 it('still fields one unit against a force lighter than any table entry', () => {
@@ -150,6 +181,83 @@ it('opens a new encounter with the battle’s map, goal and enemy', async () => 
     ],
   });
 });
+
+it.each([
+  ['the same units', ['u1'], 'marauder-mad-3r', true],
+  ['fewer units', ['u1', 'u2'], 'marauder-mad-3r', false],
+  ['other units', ['u2'], 'marauder-mad-3r', false],
+  ['a unit from before its refit', ['u1'], 'marauder-mad-3d', false],
+  ['units not taken from the roster', [undefined], 'atlas-as7-d', true],
+])(
+  'opened again for %s: the unfought encounter is kept only when it fields them',
+  async (_name, held, unitId, reused) => {
+    const opened = { ...BATTLE, encounterId: 'enc-old' };
+    const contract = createContract({
+      id: 'contract-1',
+      name: 'Border Raid',
+      employerId: 'Davion',
+      targetId: 'Kurita',
+      status: MissionStatus.ACTIVE,
+      scenarioIds: ['enc-old'],
+    });
+    const fetchImpl = jest.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      let payload: unknown = { success: true };
+      if (url === '/api/encounters/enc-old')
+        payload = { encounter: { playerForce: { forceId: 'force-old' } } };
+      if (url === '/api/encounters/enc-old/validate')
+        payload = { validation: { valid: true, errors: [], warnings: [] } };
+      if (url === '/api/forces/force-old')
+        payload = {
+          force: {
+            assignments: held.map((rosterUnitId) => ({ rosterUnitId, unitId })),
+          },
+        };
+      if (url === '/api/forces')
+        payload = {
+          success: true,
+          id: 'force-new',
+          force: {
+            id: 'force-new',
+            assignments: Array.from({ length: 12 }, (_, i) => ({
+              id: `slot-${i}`,
+            })),
+          },
+        };
+      if (url === '/api/forces/force-new')
+        payload = { force: { stats: { totalBV: 1300 } } };
+      if (url === '/api/encounters') payload = { success: true, id: 'enc-new' };
+      return { ok: true, status: 200, json: async () => payload } as Response;
+    });
+
+    const result = await materializeCampaignMissionEncounter({
+      campaign: {
+        id: 'campaign-1',
+        name: 'Gray Dawn',
+        missions: new Map([[contract.id, { ...contract, battles: [opened] }]]),
+        refitOrders: [],
+      },
+      missionId: contract.id,
+      battle: opened,
+      rosterUnits: [
+        {
+          unitId: 'u1',
+          unitName: 'Marauder',
+          chassisVariant: 'MAD-3R',
+          pilotId: 'p1',
+          unitRef: 'marauder-mad-3r',
+          readiness: 'Ready',
+        },
+      ],
+      catalog: readyCanonicalCatalog(['marauder-mad-3r']),
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+    });
+    expect(result).toMatchObject({
+      reused,
+      encounterId: reused ? 'enc-old' : 'enc-new',
+    });
+  },
+);
 
 const FELT = { light: 'dusk', fog: 'heavy_fog', wind: 'strong', gravity: 0.8 };
 

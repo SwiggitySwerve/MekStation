@@ -1,6 +1,9 @@
 import type { MedicalSystem } from '../../lib/campaign/medical/medicalTypes';
 import type { IAutoAwardConfig } from './awards/autoAwardTypes';
 import type { PersonnelMarketStyle } from './markets/marketTypes';
+import type { PayRole } from './options/payRoles';
+import type { PlanetRatingId } from './options/planetRatings';
+import type { PriceGroupSettings } from './options/priceGroups';
 
 export type TurnoverFrequency =
   | 'weekly'
@@ -9,10 +12,41 @@ export type TurnoverFrequency =
   | 'annually'
   | 'never';
 
-export interface ICampaignOptions {
+/** A kind of part the stores keep a share of (`restock<Kind>Percent`). */
+export type StockKind =
+  | 'HeatSink'
+  | 'MekHead'
+  | 'MekLocation'
+  | 'NonRepairableLocation'
+  | 'Armor'
+  | 'Ammunition'
+  | 'Actuator'
+  | 'JumpJet'
+  | 'Engine'
+  | 'Weapon'
+  | 'Gyro'
+  | 'HeadComponent'
+  | 'Other';
+
+/** Percent of what the units carry; absent in older saves. */
+type StockLevels = Readonly<
+  Partial<Record<`restock${StockKind}Percent`, number>>
+>;
+
+/** A month's base salary of each group of roles, in C-bills. */
+type BaseSalaries = {
+  readonly [Role in PayRole as `baseSalary${Role}`]?: number;
+};
+
+/** Added to the roll to find a part, for each rating of the planet. */
+type PlanetRatingModifiers = {
+  readonly [Rating in PlanetRatingId as `partSearch${Rating}`]?: number;
+};
+
+export interface ICampaignOptions
+  extends StockLevels, BaseSalaries, PlanetRatingModifiers {
   readonly healingRateMultiplier: number;
   readonly salaryMultiplier: number;
-  readonly retirementAge: number;
   readonly healingWaitingPeriod: number;
   readonly medicalSystem: MedicalSystem;
   /** Standard medical checks get harder with each injury beyond two. Absent in older saves, which means on. */
@@ -49,11 +83,17 @@ export interface ICampaignOptions {
   readonly payForSalaries: boolean;
   readonly payForAmmunition: boolean;
   readonly maintenanceCycleDays: number;
+  /** How a unit's maintenance is priced. Absent in older saves, which means 'flat'. */
+  readonly maintenanceCostMethod?: 'flat' | 'byUnit' | 'byPrice';
   /** Units are checked every cycle and their quality moves. Absent in older saves, which means off. */
   readonly checkMaintenance?: boolean;
   /** Days spent between solo missions cost pay, upkeep and loan repayment.
    * Set when a solo campaign is created; absent in older ones, which stay free. */
   readonly soloDailyCosts?: boolean;
+  /** Days spent between solo missions run the steps that roll dice: turnover,
+   * maintenance checks and calendar events. Set when a solo campaign is
+   * created; absent in older ones, which roll nothing. */
+  readonly soloDayChecks?: boolean;
   readonly useLoanSystem: boolean;
   readonly useTaxes: boolean;
   readonly taxRate: number;
@@ -64,20 +104,138 @@ export interface ICampaignOptions {
   readonly defaultLoanRate: number;
   readonly taxFrequency: 'monthly' | 'quarterly' | 'annually';
   readonly useFoodAndHousing: boolean;
-  readonly clanPriceMultiplier: number;
-  readonly mixedTechPriceMultiplier: number;
-  readonly usedEquipmentMultiplier: number;
+  /**
+   * One Clan and one mixed technology number for units and parts alike, and
+   * one used price: only in campaigns from before those were split. Read them
+   * through `priceSettings.ts` and `usedPriceShare`.
+   */
+  readonly clanPriceMultiplier?: number;
+  readonly mixedTechPriceMultiplier?: number;
+  readonly usedEquipmentMultiplier?: number;
+  /**
+   * Prices, buying and upkeep (`options/economyOptions.ts`). An older save
+   * lacks them; `legacy` in `workingOptions.ts` says what it does then.
+   */
+  readonly innerSphereUnitPriceMultiplier?: number;
+  readonly clanUnitPriceMultiplier?: number;
+  readonly mixedTechUnitPriceMultiplier?: number;
+  readonly innerSpherePartPriceMultiplier?: number;
+  readonly clanPartPriceMultiplier?: number;
+  readonly commonPartPriceMultiplier?: number;
+  readonly mixedTechPartPriceMultiplier?: number;
+  /** Prices and buying by group of units or equipment. */
+  readonly priceGroups?: PriceGroupSettings;
+  readonly usedPriceQualityA?: number;
+  readonly usedPriceQualityB?: number;
+  readonly usedPriceQualityC?: number;
+  readonly usedPriceQualityD?: number;
+  readonly usedPriceQualityE?: number;
+  readonly usedPriceQualityF?: number;
+  readonly unrepairablePartsValueMultiplier?: number;
+  readonly cancelledOrderRefundMultiplier?: number;
+  readonly allowInnerSpherePurchases?: boolean;
+  readonly clanAcquisitionPenalty?: number;
+  readonly innerSphereAcquisitionPenalty?: number;
+  readonly maxAcquisitions?: number;
+  readonly noClanPartsFromInnerSphere?: boolean;
+  readonly clanPartsFromInnerSpherePenalty?: number;
+  readonly sellUnits?: boolean;
+  readonly sellParts?: boolean;
+  readonly maintenanceOnContract?: boolean;
+  readonly maintenanceOffContract?: boolean;
+  readonly maintenanceInTransit?: boolean;
+  readonly combatMaintenanceCostMultiplier?: number;
+  readonly transitMaintenanceCostMultiplier?: number;
+  readonly unitMarketRarityModifier?: number;
+  /** A bought unit joins at once; an older save without it has it on. */
+  readonly instantUnitMarketDelivery?: boolean;
+  readonly payForUnits?: boolean;
+  readonly payForRecruitment?: boolean;
+  /** Absent means the market's own fixed prices. */
+  readonly hirePriceRule?: 'table' | 'salary' | 'training';
+  readonly hireTrainingMultiplier?: number;
+  readonly trainingCostsMoney?: boolean;
+  readonly trainingCostMultiplier?: number;
+  readonly payForTransport?: boolean;
+  readonly contractBasePayMultiplier?: number;
+  readonly contractSupportMultiplier?: number;
+  readonly contractBattleLossMultiplier?: number;
+  readonly contractTransportMultiplier?: number;
+  readonly contractSalvageMultiplier?: number;
+  /** Who looks for parts; 'nobody' rolls at fixed odds, as older saves do. */
+  readonly partSearchSkill?:
+    | 'anyTech'
+    | 'administration'
+    | 'negotiation'
+    | 'nobody';
+  readonly partSearchPeople?: 'support' | 'everyone' | 'administrators';
+  readonly partSearchWaitDays?: number;
+  readonly compatibleAmmunition?: boolean;
+  readonly noExtinctParts?: boolean;
+  readonly partSearchJumps?: number;
+  readonly noClanTradeWithOthers?: boolean;
+  readonly reportEveryPlanetSearched?: boolean;
+  readonly holdDeliveriesInTransit?: boolean;
+  readonly techniciansMaintainInfantry?: boolean;
+  readonly maintenanceCheckModifier?: number;
+  readonly maintenanceByQuality?: boolean;
+  readonly gentleMaintenanceDamage?: boolean;
+  readonly logMaintenance?: boolean;
+  readonly qualityNamesReversed?: boolean;
+  readonly randomUnitQuality?: boolean;
+  readonly reportMarketRestock?: boolean;
+  /** Pay by the person's skill, or by the experience points they earned. */
+  readonly salaryExperienceRule?: 'skill' | 'earned';
+  readonly salaryGreenMultiplier?: number;
+  readonly salaryRegularMultiplier?: number;
+  readonly salaryVeteranMultiplier?: number;
+  readonly salaryEliteMultiplier?: number;
+  readonly payoutMonthsOfficer?: number;
+  readonly payoutMonthsOthers?: number;
+  readonly payoutServiceBonus?: boolean;
+  readonly payoutServiceBonusPercent?: number;
+  readonly sharesForAll?: boolean;
+  readonly peacetimeCosts?: boolean;
+  readonly peacetimeCostsShown?: boolean;
+  readonly runningCostsByTechnology?: boolean;
+  readonly contractPayBasis?: 'work' | 'payroll' | 'equipment';
+  readonly contractEquipmentPercent?: number;
+  readonly contractDropShipPercent?: number;
+  readonly contractJumpShipPercent?: number;
+  readonly contractWarShipPercent?: number;
+  readonly contractPayBySaleValue?: boolean;
+  readonly contractPayDiminishing?: boolean;
+  readonly contractPayWithoutInfantry?: boolean;
+  readonly battleLossPaysSaleValue?: boolean;
+  readonly standingChangesHousing?: boolean;
+  readonly standingChangesUnitMarket?: boolean;
+  readonly standingChangesContractPay?: boolean;
   readonly damagedEquipmentMultiplier: number;
 
-  readonly useAutoResolve: boolean;
-  readonly autoResolveCasualtyRate: number;
   readonly allowPilotCapture: boolean;
-  readonly useRandomInjuries: boolean;
-  readonly pilotDeathChance: number;
   readonly autoEject: boolean;
-  readonly trackAmmunition: boolean;
   /** Set to turn unit quirks off in this campaign; they apply otherwise. */
   readonly playWithoutQuirks?: boolean;
+  /** Set to let weapons call their shots High, Low, Left or Right. */
+  readonly calledShots?: boolean;
+  /** Set to cap what an ammunition explosion does inside a 'Mech. */
+  readonly cappedAmmoExplosions?: boolean;
+  /** The other Core house rules (see `coreRules.ts`), each off unless set. */
+  readonly coreLegDamage?: boolean;
+  readonly coreImmobileCharge?: boolean;
+  readonly coreSeatbelt?: boolean;
+  readonly coreWater?: boolean;
+  readonly walkBackwardsLevels?: boolean;
+  /** Set to let 'Mechs sprint (TacOps, see `movement/sprint.ts`). */
+  readonly tacopsSprint?: boolean;
+  /** Set to give missiles at a target with a Narc pod -1 to hit. */
+  readonly narcImprovesToHit?: boolean;
+  /** Set to land ATM hits in groups of 6 points instead of 5. */
+  readonly atmGroupsOfSix?: boolean;
+  /** Set to let a prone 'Mech fire with one arm left. */
+  readonly proneFireWithOneArm?: boolean;
+  /** Set to count enemy ECM at the two ends of a line only. */
+  readonly ecmLineEndsOnly?: boolean;
   readonly useAtBScenarios?: boolean;
   readonly difficultyMultiplier?: number;
 
@@ -115,6 +273,11 @@ export interface ICampaignOptions {
   readonly turnoverCheckFrequency: TurnoverFrequency;
   readonly turnoverCommanderImmune: boolean;
   readonly turnoverPayoutMultiplier: number;
+
+  /** People tire in battle and rest on Mondays; absent means off. */
+  readonly useFatigue?: boolean;
+  /** Fatigue one battle adds; absent means 1. */
+  readonly fatigueRate?: number;
 
   readonly trackFactionStanding: boolean;
   readonly regardChangeMultiplier: number;

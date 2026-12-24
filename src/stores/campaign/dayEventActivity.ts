@@ -5,7 +5,10 @@
  */
 
 import type { IDayEvent } from '@/lib/campaign/dayPipeline';
-import type { ActivityLogCategory } from '@/types/campaign/ActivityLog';
+import type {
+  ActivityLogCategory,
+  IActivityAbout,
+} from '@/types/campaign/ActivityLog';
 
 import type { CampaignStore } from './useCampaignStore.types';
 
@@ -33,6 +36,8 @@ const STANDING: ReadonlySet<string> = new Set([
   'post_battle_apply_failed',
 ]);
 
+const BATTLE_APPLIED = 'post_battle_applied';
+
 /** First match on the event type picks the log tab. */
 const CATEGORY_BY_TYPE: readonly (readonly [
   RegExp,
@@ -55,9 +60,88 @@ function named(
     : description;
 }
 
+/** The person, unit and battle an event names. */
+function aboutOf(data: IDayEvent['data']): IActivityAbout | undefined {
+  const text = (value: unknown) =>
+    typeof value === 'string' && value ? value : undefined;
+  const pilotId = text(data?.pilotId) ?? text(data?.personId);
+  const unitId = text(data?.unitId);
+  const matchId = text(data?.matchId);
+  return pilotId || unitId || matchId
+    ? {
+        ...(pilotId && { pilotId }),
+        ...(unitId && { unitId }),
+        ...(matchId && { matchId }),
+      }
+    : undefined;
+}
+
+/** The id of a battle's own line, the same whoever writes it and when. */
+const battleEntryId = (campaignId: string, matchId: unknown): string =>
+  `act-battle-${campaignId}-${String(matchId)}`;
+
 /**
- * Append one entry per noteworthy event of a day. Ids come from the campaign,
- * the day and the event's own words, so running the day again replaces.
+ * The events of a day that become entries, each with its entry's id. Ids come
+ * from the campaign, the day, the battle if there is one, and the event's own
+ * words.
+ */
+function* loggedEvents(
+  events: readonly IDayEvent[],
+  campaignId: string,
+  dayId: string,
+): Generator<readonly [IDayEvent, string]> {
+  const seen = new Map<string, number>();
+  for (const event of events) {
+    const { type, description } = event;
+    if (!description || LOGGED_ELSEWHERE.has(type) || ROUTINE.has(type)) {
+      continue;
+    }
+    const matchId = event.data?.matchId;
+    if (type === BATTLE_APPLIED && matchId !== undefined) {
+      yield [event, battleEntryId(campaignId, matchId)];
+      continue;
+    }
+    const key = [type, matchId, description].filter(Boolean).join('-');
+    const nth = seen.get(key) ?? 0;
+    seen.set(key, nth + 1);
+    const when = STANDING.has(type) ? 'standing' : dayId;
+    yield [event, `act-day-${campaignId}-${when}-${key}-${nth}`];
+  }
+}
+
+/**
+ * For an event that another one brought, the id of that other
+ * entry, read from the match and contract the events carry:
+ * - a line naming a match follows from that battle's own line, which can be
+ *   of an earlier day;
+ * - a contract's final payment and standing change follow from its fulfilled
+ *   line, and failing that the standing change from `ended`, the entry that
+ *   closed or expired the contract.
+ */
+export function dayEventCauses(
+  events: readonly IDayEvent[],
+  campaignId: string,
+  dayId: string,
+  ended: ReadonlyMap<unknown, string> = new Map(),
+): (event: IDayEvent) => string | undefined {
+  const fulfilled = new Map<unknown, string>();
+  for (const [{ type, data }, id] of loggedEvents(events, campaignId, dayId)) {
+    if (type === 'contract_fulfilled') fulfilled.set(data?.contractId, id);
+  }
+  return ({ type, data }) => {
+    if (type === 'contract_payment') return fulfilled.get(data?.contractId);
+    if (type === 'faction_standing_changed') {
+      return fulfilled.get(data?.contractId) ?? ended.get(data?.contractId);
+    }
+    return type === BATTLE_APPLIED || data?.matchId === undefined
+      ? undefined
+      : battleEntryId(campaignId, data.matchId);
+  };
+}
+
+/**
+ * Append one entry per noteworthy event of a day. Running the day again
+ * replaces, as the ids stay the same.
  */
 export function appendDayEventActivityEntries(
   append: CampaignStore['appendActivityLogEntry'],
@@ -70,19 +154,16 @@ export function appendDayEventActivityEntries(
   },
   /** Day steps know a unit by its id only; the log calls it by its name. */
   units: readonly { readonly unitId: string; readonly unitName: string }[] = [],
+  causeOf: (event: IDayEvent) => string | undefined = () => undefined,
 ): void {
-  const seen = new Map<string, number>();
-  for (const event of events) {
-    const { type, description, severity } = event;
-    if (!description || LOGGED_ELSEWHERE.has(type) || ROUTINE.has(type)) {
-      continue;
-    }
-    const key = `${type}-${description}`;
-    const nth = seen.get(key) ?? 0;
-    seen.set(key, nth + 1);
-    const when = STANDING.has(type) ? 'standing' : day.dayId;
+  for (const [event, id] of loggedEvents(events, day.campaignId, day.dayId)) {
+    const { type, severity } = event;
+    const causedBy = causeOf(event);
+    const about = aboutOf(event.data);
     append({
-      id: `act-day-${day.campaignId}-${when}-${key}-${nth}`,
+      id,
+      ...(causedBy && { causedBy }),
+      ...(about && { about }),
       category:
         CATEGORY_BY_TYPE.find(([pattern]) => pattern.test(type))?.[1] ??
         'personnel',

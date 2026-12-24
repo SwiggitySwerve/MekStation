@@ -27,9 +27,7 @@
  */
 
 import type {
-  CampaignControlledBatchResult,
-  ICampaignAppendControls,
-  ICampaignAppendRefusal,
+  CampaignCommandBatchResult,
   ICampaignCommandBatchInput,
 } from '@/lib/campaign/sync/ICampaignEventStore';
 import type { ICampaignIntentCommandIdentity } from '@/lib/multiplayer/server/campaignIntentIdentity';
@@ -64,11 +62,9 @@ import { campaignStaleHeadRefusal } from '@/types/campaign/CampaignSync';
 export type CampaignCommitOutcome =
   | { readonly kind: 'committed'; readonly events: readonly ICampaignEvent[] }
   | { readonly kind: 'lost-race'; readonly head: ICampaignHeadRef }
-  /** P2CG1B prewrite refusal: nothing was written. */
-  | { readonly kind: 'refused'; readonly refusal: ICampaignAppendRefusal }
   /**
    * The append threw: durability unknown until the owner reads the command
-   * back. Not a refusal; nothing was applied or published.
+   * back. Nothing was applied or published.
    */
   | {
       readonly kind: 'commit-uncertain';
@@ -84,17 +80,12 @@ export type CampaignCommitOutcome =
       readonly errors: readonly unknown[];
     };
 
-/** P2CG1B: append controls plus one cleanup after the lock is released. */
-export interface ICampaignCommitControls extends ICampaignAppendControls {
-  readonly afterRelease?: () => void;
-}
-
 /**
  * One commit outcome as one door's answer.
  *
  * Folded because all four committing doors said exactly this, and four
  * copies is four chances for one of them to drop the head. Failures
- * rethrow as they always did; only the controlled door can be refused.
+ * rethrow as they always did.
  */
 export function resultOfCommit(
   outcome: CampaignCommitOutcome,
@@ -116,9 +107,6 @@ export function throwCommitFailure(
     { readonly kind: 'committed' | 'lost-race' }
   >,
 ): never {
-  if (outcome.kind === 'refused') {
-    throw new Error(`Uncontrolled door refused: ${outcome.refusal.reason}`);
-  }
   if (outcome.kind === 'commit-uncertain') throw outcome.error;
   throw outcome.errors.length === 1
     ? outcome.errors[0]
@@ -200,7 +188,7 @@ export async function commitCampaignEventBatch(
   appendCommandBatch: (
     campaignId: string,
     input: ICampaignCommandBatchInput,
-  ) => Promise<CampaignControlledBatchResult>,
+  ) => Promise<CampaignCommandBatchResult>,
   identity?: ICampaignIntentCommandIdentity,
 ): Promise<CampaignCommitOutcome> {
   const base = await host.nextSequence();
@@ -241,13 +229,12 @@ export async function commitCampaignEventBatch(
       ? {}
       : { expectedRevision: firstEvent.sequence }),
   });
-  let result: CampaignControlledBatchResult;
+  let result: CampaignCommandBatchResult;
   try {
     result = await append;
   } catch (error) {
     return { kind: 'commit-uncertain', commandId, error };
   }
-  if (result.kind === 'refused') return { kind: 'refused', refusal: result };
   if (result.kind === 'duplicate-command') {
     return { kind: 'committed', events: result.receipt.events };
   }
@@ -280,7 +267,6 @@ export async function commitCampaignEventBatch(
   }
   // Known commit: every later step is drained; no failure hides another.
   const errors: unknown[] = [];
-  if (result.notificationError) errors.push(result.notificationError.error);
   // Verify-after-apply: re-apply the COMMITTED batch to the live
   // projection and compare digests. Inequality means the projection can
   // no longer be trusted (nondeterministic reducer, concurrent

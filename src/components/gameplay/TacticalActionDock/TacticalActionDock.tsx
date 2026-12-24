@@ -34,7 +34,6 @@ import type {
 } from '@/types/gameplay';
 import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
 
-import { GM_TACTICAL_CORRECTIONS_UNAVAILABLE_REASON } from '@/lib/interventions/GmTacticalCommandPreviewAdapter';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { hasEjectionSystem } from '@/utils/gameplay/ejection';
 import { equipmentOrders } from '@/utils/gameplay/equipmentSwitch';
@@ -51,6 +50,7 @@ import {
   type IMovementComposerContext,
 } from '../MovementIntentComposer';
 import { stealthArmorOrderFor, weaponJamOrdersFor } from '../unitSystemOrders';
+import { isSpotTargetRefused } from './commands/utilityCommands';
 import { CommandDeck } from './TacticalActionDock.deck';
 import {
   GmInterventionConfirmationPanel,
@@ -58,6 +58,7 @@ import {
   type IGmPreviewState,
   type IGmTacticalInterventionSurface,
 } from './TacticalActionDock.gmIntervention';
+import { GmValueEntry } from './TacticalActionDock.gmValueEntry';
 import {
   describeDockInstruction,
   planDockCommands,
@@ -411,7 +412,11 @@ export function TacticalActionDock({
       )}
       <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-2">
         <BattleOutlet into="actions">
-          <CommandDeck plan={plan} onDispatch={dispatchCommand} />
+          <CommandDeck
+            plan={plan}
+            spotTargetRefused={isSpotTargetRefused(effectiveCtx)}
+            onDispatch={dispatchCommand}
+          />
         </BattleOutlet>
         {commandPreview && <CommandPreviewPanel preview={commandPreview} />}
         {gmPreviewState && (
@@ -422,7 +427,27 @@ export function TacticalActionDock({
             onManualTakeover={
               gmIntervention?.manualTakeover ? takeManualControl : undefined
             }
-          />
+          >
+            {gmPreviewState.request && session && (
+              <GmValueEntry
+                key={`${gmPreviewState.request.commandId}:${gmPreviewState.request.ctx.selectedUnitId}`}
+                request={gmPreviewState.request}
+                session={session}
+                onChange={(correction) => {
+                  const { commandLabel, request } = gmPreviewState;
+                  if (!request || !gmPreviewService) return;
+                  setGmPreviewState({
+                    commandLabel,
+                    request,
+                    preview: gmPreviewService.preview({
+                      ...request,
+                      correction,
+                    }),
+                  });
+                }}
+              />
+            )}
+          </GmInterventionConfirmationPanel>
         )}
         {gmIntervention?.playerLog && (
           <GmInterventionPlayerLog records={gmIntervention.playerLog} />
@@ -436,11 +461,6 @@ export function TacticalActionDock({
           </div>
         )}
       </div>
-      {shellMode === 'gm' && (
-        <p className="text-tactical-allied w-full text-xs">
-          {GM_TACTICAL_CORRECTIONS_UNAVAILABLE_REASON}
-        </p>
-      )}
     </div>
   );
 }

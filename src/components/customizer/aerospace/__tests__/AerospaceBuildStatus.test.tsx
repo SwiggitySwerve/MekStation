@@ -39,7 +39,7 @@ describe('Aerospace build guidance', () => {
     ],
     [
       'VAL-AERO-THRUST',
-      'structure',
+      'velocity',
       '[data-testid="aerospace-safe-thrust-input"]',
     ],
     ['VAL-AERO-SI', 'structure', '[data-testid="aerospace-si-input"]'],

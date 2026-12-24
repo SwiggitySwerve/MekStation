@@ -2,7 +2,11 @@ import React from 'react';
 
 import type { ICommandPreview } from '@/types/gameplay';
 
-import { attackTypeLabel } from '../PhysicalAttackPanel.helpers';
+import {
+  attackTypeLabel,
+  dealsNoDamage,
+  needsNoRoll,
+} from '../PhysicalAttackPanel.helpers';
 import { RollText } from '../RollText';
 
 function formatSigned(value: number): string {
@@ -169,10 +173,12 @@ function PhysicalAttackCommandPreview({
       <div className="font-semibold">
         {preview.attackable ? 'Physical Preview' : 'Blocked Physical'}
       </div>
-      <div className="text-text-theme-secondary">
-        Damage {preview.damage}
-        {preview.selfDamage > 0 ? ` - Self ${preview.selfDamage}` : ''}
-      </div>
+      {!dealsNoDamage(preview.attackType) && (
+        <div className="text-text-theme-secondary">
+          Damage {preview.damage}
+          {preview.selfDamage > 0 ? ` - Self ${preview.selfDamage}` : ''}
+        </div>
+      )}
       {(preview.requiresPSR || preview.onMiss === 'AttackerFalls') && (
         <div className="text-text-theme-secondary">
           {preview.requiresPSR ? 'PSR required' : ''}
@@ -188,10 +194,16 @@ function PhysicalAttackCommandPreview({
         </div>
       ) : null}
       <div className="text-text-theme-secondary mt-1">
-        {attackTypeLabel(preview.attackType, preview.limb ?? undefined)} -{' '}
-        <RollText
-          text={preview.toHit === null ? 'TN -' : `TN${preview.toHit}`}
-        />
+        {attackTypeLabel(preview.attackType, preview.limb ?? undefined)}
+        {!needsNoRoll(preview.attackType) && (
+          <>
+            {' '}
+            -{' '}
+            <RollText
+              text={preview.toHit === null ? 'TN -' : `TN${preview.toHit}`}
+            />
+          </>
+        )}
       </div>
     </div>
   );

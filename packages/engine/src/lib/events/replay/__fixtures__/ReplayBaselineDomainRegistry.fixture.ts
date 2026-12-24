@@ -35,4 +35,9 @@ export const VALID_REPLAY_BASELINE_EVENT_PAYLOADS: Readonly<
     controllerPlayerId: 'pid_host',
     reason: 'owner-disconnected',
   },
+  gm_correction_applied: {
+    family: 'heat',
+    unitId: 'player-1',
+    heat: 4,
+  },
 });

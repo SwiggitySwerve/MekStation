@@ -4,6 +4,7 @@ import type { IUnitMarketOffer } from '@/types/campaign/markets/marketTypes';
 import type { IMission } from '@/types/campaign/Mission';
 
 import { initializePersonnelMarket } from '@/lib/campaign/markets/personnelMarket';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import {
   type ICampaign,
   createDefaultCampaignOptions,
@@ -23,6 +24,9 @@ import {
   personnelMarketProcessor,
   contractMarketProcessor,
 } from '../marketProcessors';
+
+// A month start draws contract offers, which need the map.
+beforeAll(loadStarMap);
 
 function createTestCampaign(overrides?: Partial<ICampaign>): ICampaign {
   return {
@@ -102,7 +106,7 @@ describe('unitMarketProcessor', () => {
     });
     const result = unitMarketProcessor.process(campaign, campaign.currentDate);
 
-    expect(result.events).toHaveLength(1);
+    expect(result.events).toHaveLength(2);
     expect(result.events[0].type).toBe('market_refresh');
     expect(result.events[0].severity).toBe('info');
     expect(result.events[0].description).toContain('Unit market refreshed');

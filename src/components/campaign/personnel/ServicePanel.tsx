@@ -17,6 +17,7 @@ import { getNumShares } from '@/lib/campaign/ranks/rankPay';
 import {
   getRankNameByIndex,
   getTimeInRank,
+  getTimeInService,
   isOfficer,
   isOfficerByIndex,
   namedRankIndexes,
@@ -35,6 +36,8 @@ import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { usePilotById } from '@/stores/usePilotStore';
 import { isSupportRole } from '@/types/campaign/enums/CampaignPersonnelRole';
+
+import { LeadershipSkill } from './LeadershipSkill';
 
 interface ServicePanelProps {
   /** Roster pilot id */
@@ -143,6 +146,19 @@ export function ServicePanel({
           label="Date Hired"
           value={formatCampaignDate(new Date(entry.hireDate))}
         />
+        {campaign.options.trackTimeInService && serving && (
+          <StatRow
+            mono={false}
+            label="Time in Service"
+            value={
+              getTimeInService(entry, campaign.currentDate.toISOString())
+                .display
+            }
+          />
+        )}
+        {entry.isBondsman && (
+          <StatRow mono={false} label="Bondsman" value="Yes" />
+        )}
         {contractEnd && campaign.options.useTurnover && (
           <StatRow
             mono={false}
@@ -179,7 +195,12 @@ export function ServicePanel({
           <StatRow
             mono={false}
             label="Profit Shares"
-            value={getNumShares(entry, pilot, rankSystem)}
+            value={getNumShares(
+              entry,
+              pilot,
+              rankSystem,
+              campaign.options.sharesForAll ?? true,
+            )}
           />
         )}
       </StatList>
@@ -204,6 +225,7 @@ export function ServicePanel({
           Train to {levelLabel(training.level)} ({training.cost} XP)
         </Button>
       )}
+      {!pilot && <LeadershipSkill pilotId={pilotId} />}
     </div>
   );
 }

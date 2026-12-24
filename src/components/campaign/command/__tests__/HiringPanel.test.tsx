@@ -9,6 +9,11 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import { SAMPLE_CANDIDATES } from '@/stores/campaign/__fixtures__/commandFixtures';
+import {
+  resetCampaignStore,
+  useCampaignStore,
+} from '@/stores/campaign/useCampaignStore';
+import { Money } from '@/types/campaign/Money';
 
 import { HiringPanel } from '../HiringPanel';
 
@@ -34,6 +39,25 @@ describe('HiringPanel', () => {
     expect(
       screen.getByTestId(`candidate-traits-${offer.id}`),
     ).toBeInTheDocument();
+  });
+
+  it.each([
+    { pay: false, free: true },
+    { pay: true, free: false },
+    { pay: undefined, free: false },
+  ])('shows the price by payForRecruitment $pay', ({ pay, free }) => {
+    const store = useCampaignStore();
+    store.getState().createCampaign('Test', 'mercenary');
+    const campaign = store.getState().getCampaign()!;
+    store.getState().updateCampaign({
+      options: { ...campaign.options, payForRecruitment: pay },
+    });
+    const offer = SAMPLE_CANDIDATES[0];
+    render(<HiringPanel candidates={[offer]} onHire={() => {}} />);
+    expect(
+      screen.getByTestId(`candidate-salary-${offer.id}`),
+    ).toHaveTextContent(free ? 'Free' : new Money(offer.hireCost).format());
+    resetCampaignStore();
   });
 
   it('hire calls onHire with the offer id', () => {

@@ -1,3 +1,4 @@
+import { createDefaultStanding } from '@/lib/campaign/factionStanding/standingService';
 import { loadStarMap } from '@/lib/starmap/starMap';
 import {
   disableDiagnosticCapture,
@@ -65,6 +66,33 @@ describe('useCampaignStore.travelToSystem', () => {
           event: 'command_invalid_action_rejected',
           metadata: expect.objectContaining({
             reasonCodes: expect.arrayContaining(['destination-unknown']),
+          }),
+        }),
+      ]),
+    );
+  });
+
+  it('refuses a system whose faction outlawed the company', () => {
+    const store = freshStoreWithCampaign();
+    const campaign = store.getState().campaign!;
+    store.setState({
+      campaign: {
+        ...campaign,
+        factionStandings: {
+          Kurita: { ...createDefaultStanding('Kurita'), regard: -50 },
+        },
+      },
+    });
+    const before = store.getState().campaign;
+
+    expect(store.getState().travelToSystem('luthien')).toBe(false);
+    expect(store.getState().campaign).toBe(before);
+    expect(getCapturedDiagnostics()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          event: 'command_invalid_action_rejected',
+          metadata: expect.objectContaining({
+            reasonCodes: expect.arrayContaining(['system-closed']),
           }),
         }),
       ]),
@@ -154,6 +182,41 @@ describe('useCampaignStore.travelToSystem', () => {
         }),
       ]),
     );
+  });
+
+  it.each([
+    { pay: false, paid: false },
+    { pay: true, paid: true },
+    { pay: undefined, paid: true },
+  ])('commits a journey by payForTransport $pay', ({ pay, paid }) => {
+    const store = freshStoreWithCampaign();
+    const campaign = store.getState().campaign!;
+    store.setState({
+      campaign: {
+        ...campaign,
+        options: { ...campaign.options, payForTransport: pay },
+      },
+    });
+
+    // The activity log outlives a test, so only this journey's entries count.
+    const logged = store.getState().activityLog.length;
+
+    expect(store.getState().travelToSystem('luthien')).toBe(true);
+
+    const { finances } = store.getState().campaign!;
+    expect(
+      finances.transactions.some(({ id }) => id.startsWith('tx-travel-')),
+    ).toBe(paid);
+    expect(
+      store
+        .getState()
+        .activityLog.slice(logged)
+        .some(({ id }) => id.startsWith('act-finances-travel-fee')),
+    ).toBe(paid);
+    const committed = getCapturedDiagnostics().find(
+      ({ event }) => event === 'command_commit_succeeded',
+    );
+    expect(JSON.stringify(committed).includes('tx-travel-')).toBe(paid);
   });
 
   it('treats undefined currentSystemId as Terra (legacy no-op)', () => {

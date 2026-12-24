@@ -35,7 +35,8 @@ function storeWith(planetAffectsParts: boolean) {
   store.setState({
     campaign: {
       ...campaign,
-      currentDate: new Date('3025-01-01T00:00:00.000Z'),
+      // Not the first of a month, whose new contract offers need the map.
+      currentDate: new Date('3025-01-02T00:00:00.000Z'),
       options: { ...campaign.options, planetAffectsParts },
     } as never,
   });

@@ -17,7 +17,10 @@ import {
   getJoinableLobbies,
   getSpectatableMatches,
 } from '@/lib/multiplayer/server/joinableLobbies';
-import { occupySeat } from '@/lib/multiplayer/server/lobby/lobbyStateMachine';
+import {
+  occupySeat,
+  setAiSlot,
+} from '@/lib/multiplayer/server/lobby/lobbyStateMachine';
 import { addSpectatorSeat } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import {
   defaultSeats,
@@ -192,5 +195,21 @@ describe('getSpectatableMatches', () => {
       layout: '2v2',
       fogOfWar: true,
     });
+  });
+
+  it('names who plays on each side, without the people who watch', async () => {
+    const store = new InMemoryMatchStore({ quiet: true });
+    let seats = occupySeat(defaultSeats('2v2'), 'alpha-1', HOST);
+    seats = occupySeat(seats, 'bravo-2', GUEST);
+    seats = setAiSlot(setAiSlot(seats, 'alpha-2'), 'bravo-1');
+    seats = addSpectatorSeat(seats, { playerId: 'pid_w', displayName: 'W' });
+    await store.createMatch(
+      makeMeta({ matchId: 'm-live', status: 'active', layout: '2v2', seats }),
+    );
+    const [match] = await getSpectatableMatches(store);
+    expect(match.sides).toEqual([
+      { players: [HOST.displayName], hasAi: true },
+      { players: [GUEST.displayName], hasAi: true },
+    ]);
   });
 });

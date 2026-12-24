@@ -33,7 +33,10 @@ import {
 } from '@/lib/campaign/markets/personnelMarket';
 import { generateUnitOffers } from '@/lib/campaign/markets/unitMarket';
 import { createDailyRandom } from '@/lib/campaign/utils/campaignRng';
+import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
 import { itemAt } from '@/utils/indexed';
+
+import type { ICampaignDayStores } from '../campaignDayStores';
 
 import {
   type IDayProcessor,
@@ -84,6 +87,15 @@ export const unitMarketProcessor: IDayProcessor = {
         data: { market: 'unit', offerCount: offers.length },
       },
     ];
+
+    // The line the day report shows (AbstractUnitMarket.java:263-266).
+    if (campaign.options.reportMarketRestock && offers.length > 0) {
+      events.push({
+        type: 'unit_market_restock',
+        description: `New units are on offer: ${offers.length}.`,
+        severity: 'info',
+      });
+    }
 
     // D-7: store the generated pool where consumers (and persistence)
     // read it — a refresh replaces last month's expired offers wholesale.
@@ -153,6 +165,18 @@ export const personnelMarketProcessor: IDayProcessor = {
 // =============================================================================
 
 /**
+ * Whether processing `date` draws new offers, which needs the star map
+ * (loadStarMap).
+ */
+export function refreshesContractMarket(
+  campaign: ICampaign,
+  date: Date,
+): boolean {
+  const method = campaign.options.contractMarketMethod;
+  return isFirstOfMonth(date) && !!method && method !== 'none';
+}
+
+/**
  * Refreshes the contract market on the first of each month.
  *
  * Checks `campaign.options.contractMarketMethod`: undefined skips, and 'none'
@@ -162,7 +186,9 @@ export const personnelMarketProcessor: IDayProcessor = {
  * contract, declined offers stay hidden only "until the next
  * contractMarketProcessor refresh replaces the offers list".
  */
-export const contractMarketProcessor: IDayProcessor = {
+export const createContractMarketProcessor = (
+  stores?: Pick<ICampaignDayStores, 'roster' | 'vault'>,
+): IDayProcessor => ({
   id: 'contract-market',
   phase: DayPhase.MARKETS,
   displayName: 'Contract Market Refresh',
@@ -173,7 +199,7 @@ export const contractMarketProcessor: IDayProcessor = {
     if (!isFirstOfMonth(date)) {
       return { events: [], campaign };
     }
-    if (!method || method === 'none') {
+    if (!refreshesContractMarket(campaign, date)) {
       const { contractMarket } = campaign as ICampaignWithCommand;
       if (method !== 'none' || !contractMarket?.offers.length)
         return { events: [], campaign };
@@ -192,6 +218,11 @@ export const contractMarketProcessor: IDayProcessor = {
       undefined,
       undefined,
       createDailyRandom(campaign, date, 'contract-market'),
+      undefined,
+      stores && {
+        entries: stores.roster.getState().pilots,
+        pilots: buildPilotLookup(stores.vault.getState().pilots),
+      },
     );
     const events: IDayEvent[] = [
       {
@@ -210,4 +241,7 @@ export const contractMarketProcessor: IDayProcessor = {
     };
     return { events, campaign: updated };
   },
-};
+});
+
+/** Without stores a campaign paid by payroll keeps the pay by kind of work. */
+export const contractMarketProcessor = createContractMarketProcessor();

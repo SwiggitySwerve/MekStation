@@ -23,10 +23,16 @@ import {
   LIFECYCLE_UNSUPPORTED_CODE,
 } from '@/lib/campaign/persistence/lifecycleReaderGate';
 import { installCampaignPersistenceWiring } from '@/stores/campaign/campaignPersistenceWiring';
+import { deliverDueUnits } from '@/stores/campaign/unitDeliveryActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
-import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
+import {
+  useCampaignStore,
+  useCampaignStore as getCampaignStore,
+} from '@/stores/campaign/useCampaignStore';
 
 import { campaignRouteIdFromRouter } from './campaignRouteIdentity';
+import { useGuestRecordRefresh } from './useGuestRecordRefresh';
+import { useHostSessionHandover } from './useHostSessionHandover';
 
 type CampaignPageId = string | string[] | undefined;
 type CampaignQuery = NextRouter['query'];
@@ -207,7 +213,10 @@ export function useCampaignRouteLoader({
     }
 
     setRequestedCampaignId(routeCampaignId);
-    void loadCampaign(routeCampaignId);
+    // A bought unit whose arrival was not saved joins once the campaign is read.
+    void Promise.resolve(loadCampaign(routeCampaignId)).then((loaded) => {
+      if (loaded) return deliverDueUnits(getCampaignStore().getState);
+    });
   }, [
     baseVersion,
     campaign,
@@ -223,13 +232,18 @@ export function useCampaignRouteLoader({
 
   const routeMatches = !routeCampaignId || campaign?.id === routeCampaignId;
   const needsRouteLoad = Boolean(isClient && routeCampaignId && !routeMatches);
+  const awaitsHostSession = useHostSessionHandover(
+    routeMatches ? campaign?.coopSession : undefined,
+    isClient,
+  );
 
   return {
-    campaign: routeMatches ? campaign : null,
+    campaign: routeMatches && !awaitsHostSession ? campaign : null,
     routeCampaignId,
     isLoadingCampaign:
-      needsRouteLoad &&
-      (requestedCampaignId !== routeCampaignId || saveState === 'saving'),
+      awaitsHostSession ||
+      (needsRouteLoad &&
+        (requestedCampaignId !== routeCampaignId || saveState === 'saving')),
   };
 }
 
@@ -249,6 +263,7 @@ export function useCampaignPageShell(pageLabel: string): CampaignPageShell {
     router,
     rehydratedCampaignId,
   });
+  useGuestRecordRefresh(routeLoader.campaign);
 
   useEffect(() => {
     setIsClient(true);

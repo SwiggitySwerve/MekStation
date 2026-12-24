@@ -13,6 +13,9 @@
  * - Caches live results by unit and family until the equipment revision changes
  *   or `clear()` runs. Concurrent requests share each family's pending work,
  *   which yields between chunks to keep the Node event loop responsive.
+ * - A built server first reads the values this same code worked out during the
+ *   build (`storeBattleValues.ts`). Its catalog files never change, and a unit
+ *   without a stored value is still calculated.
  * - Preserves explicit custom `bvReportPath` callers while retiring automatic
  *   `scripts/data-migration/megamek-bv-cache.json` reads.
  */
@@ -61,7 +64,12 @@ export interface NodeCatalogBVEnricherOptions {
   readonly chunkSize?: number;
   readonly calculateBV?: UnitBVCalculator;
   readonly yieldChunk?: ChunkYielder;
+  /** The values stored by the build; the file exists only in a built server. */
+  readonly storedValuesPath?: string;
 }
+
+/** Written into the root of a built server's image by `storeBattleValues.ts`. */
+export const STORED_BATTLE_VALUES = 'battle-values.json';
 
 const DEFAULT_BV_CHUNK_SIZE = 32;
 // An entry can take much longer than its neighbors. Check elapsed time at
@@ -111,6 +119,15 @@ function readBVReportLookup(bvReportPath: string): ReadonlyMap<string, number> {
   }
 }
 
+/** The build's values by `family:id`, or none outside a built server. */
+function readStoredValues(
+  file: string | undefined,
+): ReadonlyMap<string, unknown> {
+  if (file === undefined || !fs.existsSync(file)) return new Map();
+  const stored: unknown = JSON.parse(fs.readFileSync(file, 'utf-8'));
+  return new Map(Object.entries(stored ?? {}));
+}
+
 interface CachedEnrichedFamily {
   readonly raw: readonly IUnitIndexEntry[];
   readonly enriched: IUnitIndexEntry[];
@@ -126,6 +143,10 @@ export class NodeCatalogBVEnricher {
   private readonly chunkSize: number;
   private readonly calculateBV: UnitBVCalculator;
   private readonly yieldChunk: ChunkYielder;
+  private readonly storedValuesPath?: string;
+
+  /** Read once, by the first unit that needs a value. */
+  private storedValues?: ReadonlyMap<string, unknown>;
 
   /** Per-(family, id) live BV cache; `undefined` caches unavailable units too. */
   private readonly liveBVCache = new Map<string, number | undefined>();
@@ -161,6 +182,7 @@ export class NodeCatalogBVEnricher {
     this.chunkSize = normalizeChunkSize(options.chunkSize);
     this.calculateBV = options.calculateBV ?? calculateUnitBV;
     this.yieldChunk = options.yieldChunk ?? defaultYieldChunk;
+    this.storedValuesPath = options.storedValuesPath;
   }
 
   private syncEquipmentDependency(): number {
@@ -201,6 +223,10 @@ export class NodeCatalogBVEnricher {
     ) {
       return { bv: this.liveBVCache.get(identity.key), computed: false };
     }
+
+    this.storedValues ??= readStoredValues(this.storedValuesPath);
+    const stored = this.storedValues.get(identity.key);
+    if (isValidCatalogBV(stored)) return { bv: stored, computed: false };
 
     let bv: number | undefined;
     try {

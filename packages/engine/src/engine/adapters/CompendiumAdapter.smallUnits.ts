@@ -16,6 +16,7 @@ import { WeightClass } from '@/types/enums/WeightClass';
 import { getEraForYear } from '@/types/temporal/Era';
 import { BAArmorType } from '@/types/unit/BattleArmorInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { InfantrySpecialization } from '@/types/unit/PersonnelInterfaces';
 import { createDefaultInfantryState } from '@/unit-editor/infantryState';
 import { mapBattleArmorContractArmor } from '@/utils/construction/battlearmor/battleArmorBVAdapter';
 import { isMagneticClamp } from '@/utils/construction/battlearmor/battleArmorMounts';
@@ -23,15 +24,21 @@ import { battleArmorEquipmentBlock } from '@/utils/construction/battlearmor/sour
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 import { nativeOneShotAmmoMounts } from '@/utils/construction/equipmentBV/nativeOneShotAmmoMounts';
 import { getEquipmentEntry } from '@/utils/construction/equipmentBVResolver';
+import { resolveEffectiveInfantryFacts } from '@/utils/construction/infantry/infantryEffectiveFacts';
+import { parseInfantryMount } from '@/utils/construction/infantry/infantryMounts';
 import { findInfantryWeapon } from '@/utils/construction/infantry/infantryWeaponResolver';
 import { mapInfantryDefinition } from '@/utils/construction/infantry/libraryMapping';
+import { specializationBitFor } from '@/utils/construction/infantry/libraryMappingHelpers';
 import { isPrimaryWeaponDamageCapped } from '@/utils/construction/infantry/primaryWeaponDamage';
 import { selectedAmmoWeaponType } from '@/utils/gameplay/ammoTracking/weapons';
+import { closeCombatFacts } from '@/utils/gameplay/infantry/closeCombat';
 import { infantryDamagePerTrooper } from '@/utils/gameplay/infantry/platoonFire';
 import {
   PLATOON_LOCATION,
   trooperLocation,
 } from '@/utils/gameplay/infantry/smallUnitLocations';
+import { platoonMayAttackLegs } from '@/utils/gameplay/physicalAttacks/antiMek';
+import { projectSkirmishPilotAbilities } from '@/utils/gameplay/pilotAbilityProjection';
 import { logger } from '@/utils/logger';
 
 import { calculateMovement } from './CompendiumAdapter.movement';
@@ -59,6 +66,9 @@ interface ISmallUnitConstruction {
   /** Weapons of the definition a battle cannot mount: unknown or unfireable. */
   readonly unresolvedWeapons: readonly string[];
   readonly bv: number;
+  /** The implants and prosthetics a platoon's troopers are built with, as
+   * pilot abilities (BLKInfantryFile.java:264-271). */
+  readonly abilities?: readonly string[];
 }
 
 /**
@@ -205,6 +215,8 @@ function infantryLine(
 
 const infantrySource = z.object({
   year: z.number(),
+  motionType: z.string(),
+  specializations: z.number().optional(),
   equipment: z
     .array(
       z.object({
@@ -238,6 +250,13 @@ export function adaptInfantryConstruction(
   const bv = calculateUnitBV(definition);
   const era = getEraForYear(source.year);
   const movement = calculateMovement({ ...fullUnit });
+  const effective = resolveEffectiveInfantryFacts(state);
+  const { abilities } = projectSkirmishPilotAbilities({
+    abilities: effective.augmentations,
+  });
+  const mount = state.beastMount
+    ? parseInfantryMount(state.beastMount)
+    : undefined;
 
   const equipment: SmallUnitEquipment[] = [];
   const unresolvedWeapons: string[] = [];
@@ -252,28 +271,31 @@ export function adaptInfantryConstruction(
   if (state.secondaryWeapon && state.secondaryWeaponCount > 0 && !secondary)
     unresolvedWeapons.push(state.secondaryWeapon);
 
+  let damagePerTrooper: number | undefined;
   if (primary) {
     const tag = /\btag\b|infantrytag/i.test(
       `${state.secondaryWeaponId ?? ''} ${state.secondaryWeapon ?? ''}`,
     );
     const ranged =
       secondary && !tag && state.secondaryWeaponCount > 1 ? secondary : primary;
-    const line = infantryLine(
-      ranged,
-      infantryDamagePerTrooper({
-        primaryDamage: primary.infantryDamage,
-        secondaryDamage: secondary?.infantryDamage,
-        squadSize: state.squadSize,
-        secondaryPerSquad: secondary ? state.secondaryWeaponCount : 0,
-      }),
-      troopers,
-    );
+    damagePerTrooper = infantryDamagePerTrooper({
+      primaryDamage: primary.infantryDamage,
+      secondaryDamage: secondary?.infantryDamage,
+      squadSize: state.squadSize,
+      secondaryPerSquad: secondary ? state.secondaryWeaponCount : 0,
+    });
+    const line = infantryLine(ranged, damagePerTrooper, troopers);
     equipment.push({
       id: line.id,
       location: PLATOON_LOCATION,
       line: line.line,
       fire: {
         ...line.fire,
+        ...closeCombatFacts({
+          prosthetics: effective.prostheticEnhancements,
+          prostheticCounts: effective.prostheticEnhancementCounts,
+          mount,
+        }),
         carriedBy: 'platoon',
         burst:
           BURST_WEAPON_IDS.has(line.id) ||
@@ -340,6 +362,10 @@ export function adaptInfantryConstruction(
     squadSize: state.squadSize,
     armorPerTrooper: 0,
     damageDivisor: state.damageDivisor,
+    // ConvInfantry.java:2793-2798: every kit that keeps gas out is a space suit.
+    ...(effective.effectiveArmorFlags.includes('spacesuit') && {
+      sealedSuits: true,
+    }),
     numberOfSquads: state.numberOfSquads,
     platoonStrength: troopers,
     primaryWeapon: state.primaryWeapon,
@@ -358,7 +384,17 @@ export function adaptInfantryConstruction(
     isAugmented: state.isAugmented,
     augmentationType: state.augmentationType,
     canSwarm: state.hasAntiMechTraining,
-    canLegAttack: state.hasAntiMechTraining,
+    ...(damagePerTrooper !== undefined && { damagePerTrooper }),
+    canLegAttack: platoonMayAttackLegs({
+      motion: source.motionType,
+      encumberingArmor: state.armorFlags?.includes('encumberingarmor') === true,
+      fieldGuns: state.fieldGuns.length,
+      beastMount: state.beastMount,
+    }),
+    ...((source.specializations ?? 0) &
+      specializationBitFor(InfantrySpecialization.MOUNTAIN) && {
+      isMountainTroops: true,
+    }),
   };
 
   return {
@@ -369,6 +405,7 @@ export function adaptInfantryConstruction(
     equipment,
     unresolvedWeapons,
     bv,
+    ...(abilities && { abilities }),
   };
 }
 
@@ -382,6 +419,7 @@ const battleArmorSource = z.object({
         id: z.string(),
         name: z.string().optional(),
         unitLocation: z.string().optional(),
+        location: z.string().optional(),
         shots: z.number().int().nonnegative().optional(),
         isSquadSupportWeapon: z.boolean().optional(),
       }),
@@ -506,6 +544,24 @@ export function adaptBattleArmorConstruction(
     items.filter((item) => /battleclawvibro/i.test(item.id)).length,
   );
   const load = squadLoad(fullUnit);
+  // Weapon damage while swarming. Missiles, body mounts and infantry arms do
+  // not count (BattleArmor.java:1465-1490).
+  const swarmDamage = { perTrooper: 0, flat: 0 };
+  for (const item of items) {
+    if (isAmmunition(item) || item.location === 'BODY') continue;
+    const data = getWeaponData(item.id);
+    if (
+      !data ||
+      data.damage <= 0 ||
+      missileFacts(data.name) ||
+      getEquipmentEntry(item.id)?.category === 'Missile' ||
+      findInfantryWeapon({ id: item.id, name: item.name })
+    )
+      continue;
+    const single =
+      battleArmorEquipmentBlock(item.unitLocation)?.kind === 'trooper';
+    swarmDamage[single ? 'flat' : 'perTrooper'] += data.damage;
+  }
   const battleArmorInit: BattleArmorInit = {
     squadSize: source.squadSize,
     armorPointsPerTrooper: source.armorPerTrooper,
@@ -517,6 +573,12 @@ export function adaptBattleArmorConstruction(
     hasVibroClaws: vibroClawCount > 0,
     vibroClawCount,
     ...(load.myomerBooster && { hasMyomerBooster: true }),
+    ...(items.some((item) => /battleclawmagnet/i.test(item.id)) && {
+      hasMagneticClaws: true,
+    }),
+    ...((swarmDamage.perTrooper > 0 || swarmDamage.flat > 0) && {
+      swarmDamage,
+    }),
     ...(load.bodyLauncher && { hasBodyLauncher: true }),
     ...(!load.climbsLegs && { cannotClimbLegs: true }),
     ...(load.jumpBooster && load.ownJumpMP === 0 && { jumpsOnBooster: true }),

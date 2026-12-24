@@ -1,56 +1,67 @@
-import React from 'react';
+import React, { useState } from 'react';
 
-import { ArmorDiagramModePreview } from '@/components/customizer/armor/ArmorDiagramPreview';
+import type { MechLocation } from '@/types/construction';
+
+import { SchematicDiagram } from '@/components/armor/schematic';
 import { ArmorDiagramSettings } from '@/components/customizer/armor/ArmorDiagramSettings';
-import { useCustomizerSettingsStore } from '@/stores/useCustomizerSettingsStore';
+import {
+  useCustomizerSettingsStore,
+  type ArmorDiagramMode,
+} from '@/stores/useCustomizerSettingsStore';
+import { SAMPLE_BIPED_ARMOR_DATA } from '@/utils/armor/armorDataRegistry';
 
-import { SettingsSection, SettingsSectionProps } from './SettingsShared';
+import { ChoiceTile } from './SettingsShared';
 
-export function CustomizerSettings({
-  isExpanded,
-  onToggle,
-  onRef,
-}: SettingsSectionProps): React.ReactElement {
+const MODES: readonly { mode: ArmorDiagramMode; label: string }[] = [
+  { mode: 'schematic', label: 'Schematic' },
+  { mode: 'silhouette', label: 'Silhouette' },
+];
+
+export function CustomizerSettings(): React.ReactElement {
   const armorDiagramMode = useCustomizerSettingsStore(
     (s) => s.armorDiagramMode,
   );
   const setArmorDiagramMode = useCustomizerSettingsStore(
     (s) => s.setArmorDiagramMode,
   );
+  const [selected, setSelected] = useState<MechLocation | null>(null);
 
   return (
-    <SettingsSection
-      id="customizer"
-      title="Customizer"
-      description="Configure the mech customizer interface"
-      isExpanded={isExpanded}
-      onToggle={onToggle}
-      onRef={onRef}
-    >
+    <>
       <div>
         <div className="text-text-theme-primary mb-2 text-sm font-medium">
-          Armor Diagram Mode
+          Armor Diagram
         </div>
-        <div className="text-text-theme-secondary mb-3 text-xs">
-          Choose between schematic grid or silhouette SVG display
+        <div className="flex flex-wrap gap-2">
+          {MODES.map(({ mode, label }) => (
+            <ChoiceTile
+              key={mode}
+              label={label}
+              selected={armorDiagramMode === mode}
+              onSelect={() => setArmorDiagramMode(mode)}
+            />
+          ))}
         </div>
-        <ArmorDiagramModePreview
-          selectedMode={armorDiagramMode}
-          onSelectMode={setArmorDiagramMode}
-        />
       </div>
 
-      {armorDiagramMode === 'silhouette' && (
-        <div>
+      {armorDiagramMode === 'silhouette' ? (
+        <div className="max-w-2xl">
           <div className="text-text-theme-primary mb-2 text-sm font-medium">
-            Silhouette Aesthetic
-          </div>
-          <div className="text-text-theme-secondary mb-3 text-xs">
-            Visual style for the armor diagram
+            Silhouette Style
           </div>
           <ArmorDiagramSettings />
         </div>
+      ) : (
+        <div className="max-w-md">
+          <SchematicDiagram
+            armorData={SAMPLE_BIPED_ARMOR_DATA}
+            selectedLocation={selected}
+            onLocationClick={(location) =>
+              setSelected((prev) => (prev === location ? null : location))
+            }
+          />
+        </div>
       )}
-    </SettingsSection>
+    </>
   );
 }

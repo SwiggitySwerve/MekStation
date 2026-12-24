@@ -8,6 +8,8 @@ import type {
   PhysicalAttackType,
 } from './types';
 
+import { recordedAltitude } from './unitState';
+
 export function elevationDifferenceBetween(
   grid: IHexGrid | undefined,
   attacker: IUnitGameState,
@@ -108,12 +110,6 @@ export function physicalElevationRestriction(
   return null;
 }
 
-function unitAltitudeLevels(unit: IUnitGameState): number {
-  switch (unit.combatState?.kind) {
-    case 'aero':
-    case 'proto':
-      return Math.max(0, unit.combatState.state.altitude ?? 0);
-    default:
-      return 0;
-  }
+export function unitAltitudeLevels(unit: IUnitGameState): number {
+  return Math.max(0, recordedAltitude(unit) ?? 0);
 }

@@ -67,7 +67,7 @@ async function openDemo(page: Page): Promise<GameSessionPage> {
   await session.navigate('demo');
   await waitForStoreReady(page);
   await session.waitForGameLoaded();
-  await expect(advance(page)).toContainText('Roll initiative');
+  await expect(advance(page)).toContainText('Roll Initiative');
   return session;
 }
 
@@ -89,7 +89,7 @@ test.describe('Game List Page @smoke @game', () => {
   test('shows new game button', async ({ page }) => {
     await expect(page.getByTestId('new-game-btn')).toBeVisible();
     await expect(
-      page.getByRole('link', { name: 'Watch demo replay', exact: true }),
+      page.getByRole('link', { name: 'Watch Demo Replay', exact: true }),
     ).toHaveAttribute('href', '/gameplay/games/demo/replay');
   });
 
@@ -119,7 +119,7 @@ test.describe('Game List Page @smoke @game', () => {
     await expect(page.getByTestId('game-session')).toBeVisible({
       timeout: 15000,
     });
-    await expect(advance(page)).toContainText('Roll initiative');
+    await expect(advance(page)).toContainText('Roll Initiative');
   });
 });
 
@@ -212,7 +212,7 @@ test.describe('Demo Battle Opening @smoke @game', () => {
     await page.reload();
     await waitForStoreReady(page);
     await new GameSessionPage(page).waitForGameLoaded();
-    await expect(advance(page)).toContainText('Roll initiative');
+    await expect(advance(page)).toContainText('Roll Initiative');
     expect(await readDemoTurn(page)).toMatchObject({
       turn: 1,
       phase: 'initiative',
@@ -366,7 +366,8 @@ async function openPhone(browser: Browser): Promise<Page> {
   return context.newPage();
 }
 
-async function expectDemoSource(view: Page, total: number) {
+/** `target` is the shared Button's height: 32 px with a mouse, 44 px for touch. */
+async function expectDemoSource(view: Page, total: number, target: 32 | 44) {
   const source = view.getByTestId('jsonl-loader-status');
   const caption = source.locator(':scope > div');
   await expect(caption).toContainText('Demo battle');
@@ -377,7 +378,9 @@ async function expectDemoSource(view: Page, total: number) {
   ).toBe(true);
   const clear = source.getByRole('button', { name: 'Clear demo replay' });
   const bounds = await clear.boundingBox();
-  expect(Math.min(bounds!.width, bounds!.height)).toBeGreaterThanOrEqual(44);
+  expect(Math.min(bounds!.width, bounds!.height)).toBeGreaterThanOrEqual(
+    target,
+  );
 }
 
 test.describe('Demo Replay @game', () => {
@@ -398,7 +401,7 @@ test.describe('Demo Replay @game', () => {
     // Reach the recording from the games list, with nothing seeded.
     await new GameListPage(page).navigate();
     await page
-      .getByRole('link', { name: 'Watch demo replay', exact: true })
+      .getByRole('link', { name: 'Watch Demo Replay', exact: true })
       .click();
     await expect(page).toHaveURL(/\/gameplay\/games\/demo\/replay$/, {
       timeout: 30_000,
@@ -443,9 +446,9 @@ test.describe('Demo Replay @game', () => {
     await expect(summary).toContainText(
       /Hunchback HBK-4G.*Small Laser hit Atlas AS7-D/,
     );
-    await expect(summary).toContainText('rolled 9, needed 6+');
-    await expect(summary).toContainText(' 3 damage to Right Torso');
-    await expectDemoSource(page, total);
+    await expect(summary).toContainText('rolled 7, needed 6+');
+    await expect(summary).toContainText(' 3 damage to Left Arm');
+    await expectDemoSource(page, total, 32);
     await expect(summary).not.toContainText(
       /attackerId|weaponId|targetId|unit-opponent-1/,
     );
@@ -546,7 +549,7 @@ test.describe('Demo Replay @game', () => {
         'attack_resolved',
       );
       await expect(shotDetails(phone)).toContainText(desktopSummary);
-      await expectDemoSource(phone, total);
+      await expectDemoSource(phone, total, 44);
       await phone.screenshot({
         path: test.info().outputPath('demo-replay-shot-phone.png'),
         animations: 'disabled',

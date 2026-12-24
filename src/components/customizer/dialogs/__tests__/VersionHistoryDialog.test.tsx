@@ -435,4 +435,36 @@ describe('VersionHistoryDialog', () => {
       'N/A',
     );
   });
+
+  it('previews the era of the year, not the label stored in the version', async () => {
+    const user = userEvent.setup();
+    (customUnitApiService.getVersion as jest.Mock).mockResolvedValue({
+      ...versionPayload(1, 'Atlas'),
+      data: {
+        ...versionPayload(1, 'Atlas').data,
+        year: 3075,
+        era: 'CIVIL_WAR',
+      },
+    });
+    render(<VersionHistoryDialog {...defaultProps} />);
+
+    await user.click(await screen.findByRole('button', { name: /v1/i }));
+    await screen.findByText('Version 1 Details');
+    expect(screen.getByText('Era').nextElementSibling).toHaveTextContent(
+      'Jihad',
+    );
+  });
+
+  it('previews a version with neither year nor era as N/A', async () => {
+    const user = userEvent.setup();
+    (customUnitApiService.getVersion as jest.Mock).mockResolvedValue({
+      ...versionPayload(1, 'Atlas'),
+      data: { ...versionPayload(1, 'Atlas').data, year: undefined, era: null },
+    });
+    render(<VersionHistoryDialog {...defaultProps} />);
+
+    await user.click(await screen.findByRole('button', { name: /v1/i }));
+    await screen.findByText('Version 1 Details');
+    expect(screen.getByText('Era').nextElementSibling).toHaveTextContent('N/A');
+  });
 });

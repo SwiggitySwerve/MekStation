@@ -34,7 +34,7 @@ import type {
   IRetreatEvent,
 } from './AIPlayerEvents';
 import type { IAIAdvancedContext } from './BotPlayerMovementDecision';
-import type { IAIUnitState, IBotBehavior } from './types';
+import type { IAIUnitState, IBotBehavior, IWeapon } from './types';
 
 export type { IAIUnitState, IBotBehavior };
 export type { IAILanceContext } from './AILancePlanner';
@@ -62,6 +62,11 @@ export interface IPhysicalAttackChoice {
   readonly attackTypes?: readonly PhysicalAttackType[];
   /** The hand weapons the attacker holds, offered beside a kick and a punch. */
   readonly weapons?: readonly PhysicalAttackType[];
+  /**
+   * The weapons the attacker has yet to fire this turn. A charge or a jump
+   * attack gives them up, so the computer makes one only when it is worth more.
+   */
+  readonly shootingStillAhead?: readonly IWeapon[];
   /** The attacker's critical slots, which tell the size of a vibroblade. */
   readonly criticalSlots?: CriticalSlotManifest;
   /**
@@ -187,7 +192,9 @@ function buildAIMovementContext(options: {
 
 /**
  * Every battle path asks for a move here. `opponents` are the enemies the
- * mover's side can see; an empty list means none is in sight.
+ * mover's side can see; an empty list means none is in sight. One that cannot
+ * be targeted, such as a squad on a 'Mech's back (`nativeDamageTarget.ts`),
+ * is not handed on: the computer neither approaches, faces nor flees it.
  */
 export function requestAIMovement(
   player: IAIPlayer,
@@ -205,15 +212,16 @@ export function requestAIMovement(
     optionalRules: options.optionalRules,
     pilotAbilities: unit.abilities,
   });
+  const enemies = opponents.filter((other) => !other.nativeDamageUnavailable);
   return context
     ? player.playMovementPhase(
         unit,
         grid,
         capability,
-        opponents,
+        enemies,
         undefined,
         undefined,
         context,
       )
-    : player.playMovementPhase(unit, grid, capability, opponents);
+    : player.playMovementPhase(unit, grid, capability, enemies);
 }

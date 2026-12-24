@@ -1,9 +1,10 @@
-import type { ISoloRecoveryWork } from '@/lib/campaign/recovery/soloRecoveryWork';
-import type { IDesignTechnology } from '@/lib/finances/equipmentPrice';
 /**
  * Quote and apply the same projected day. The browser receives only the
  * quote. The service re-derives the order from the current source at commit.
  */
+import type { ICampaignDayStores } from '@/lib/campaign/campaignDayStores';
+import type { ISoloRecoveryWork } from '@/lib/campaign/recovery/soloRecoveryWork';
+import type { IDesignTechnology } from '@/lib/finances/equipmentPrice';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type {
@@ -23,14 +24,25 @@ import {
   addCampaignDays,
   nextCampaignDay,
 } from '@/lib/campaign/campaignCalendar';
+import { fatigueAfterDays } from '@/lib/campaign/fatigue/fatigue';
+import { soloPersonnelMarket } from '@/lib/campaign/markets/soloPersonnelMarket';
 import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import {
   deserializeCampaignBody,
   serializeFinances,
 } from '@/lib/campaign/persistence/serializeCampaign';
+import {
+  isRosterPilotDeployable,
+  isRosterPilotRecovering,
+} from '@/lib/campaign/personnel/statusRules';
 import { createDailyCostsProcessor } from '@/lib/campaign/processors/dailyCostsProcessor';
 import { createFinancialProcessor } from '@/lib/campaign/processors/financialProcessor';
 import { projectReadinessAuthority } from '@/lib/campaign/readiness/selectUnitReadiness';
+import {
+  previewSoloDayChecks,
+  runSoloDayChecks,
+  soloDayStores,
+} from '@/lib/campaign/recovery/soloDayChecks';
 import {
   recoverPilotOverTime,
   soloPilotOrders,
@@ -80,6 +92,19 @@ function restOrders(
     })
   )
     days.add(1);
+  // Recruits come with the days, so a unit without a crew must be able to wait
+  // for one even when nobody is left to give an order to.
+  const crews = new Map(roster.pilots.map((pilot) => [pilot.pilotId, pilot]));
+  if (
+    roster.units.some(({ pilotId }) => {
+      const pilot = pilotId === undefined ? undefined : crews.get(pilotId);
+      return (
+        !pilot ||
+        !(isRosterPilotDeployable(pilot) || isRosterPilotRecovering(pilot))
+      );
+    })
+  )
+    days.add(1).add(7);
   for (const pilot of roster.pilots) {
     if (recoverPilotOverTime(pilot, 1) === pilot) continue;
     days.add(1);
@@ -100,6 +125,18 @@ function restOrders(
     }));
 }
 
+/** Charge one day's pay, upkeep and loans, if this campaign has them. */
+function payDay(today: ICampaign, stores: ICampaignDayStores): ICampaign {
+  if (!today.options.soloDailyCosts) return today;
+  return [
+    createDailyCostsProcessor(stores),
+    createFinancialProcessor(stores),
+  ].reduce(
+    (current, step) => step.process(current, today.currentDate).campaign,
+    today,
+  );
+}
+
 /**
  * The company's finances and loans after a number of days, by the same
  * processors any other campaign day runs. Each day is charged once and kept,
@@ -112,50 +149,21 @@ function companyDays(
 ): (days: number) => ICampaign {
   if (!campaign.options.soloDailyCosts) return () => campaign;
   const pilots = roster.pilots.map(deserializeRosterEntry);
-  const stores = {
-    roster: {
-      getState: () => ({
-        pilots,
-        applyPilotPatches: notWritten,
-      }),
-    },
-    vault: {
-      getState: () => ({
-        pilots: [...vault.values()],
-        vaultLoaded: true,
-        loadPilots: notWritten,
-        savePilotAwards: notWritten,
-      }),
-      setState: notWritten,
-    },
-    markUnsavedPilotAwards: notWritten,
-    quarantineUnappliedDeltas: notWritten,
-  };
-  const steps = [
-    createDailyCostsProcessor(stores),
-    createFinancialProcessor(stores),
-  ];
+  const stores = soloDayStores(pilots, vault, undefined, roster.units);
   const after = [campaign];
   return (days) => {
     while (after.length <= days) {
       const today = itemAt(after, after.length - 1);
-      const paid = steps.reduce(
-        (current, step) => step.process(current, today.currentDate).campaign,
-        today,
-      );
+      const paid = payDay(today, stores);
       after.push({ ...paid, currentDate: nextCampaignDay(today.currentDate) });
     }
     return itemAt(after, days);
   };
 }
 
-/** Pay and upkeep only read the roster and the vault. */
-function notWritten(): never {
-  throw new Error('Daily costs must not write to the roster or the vault');
-}
-
 function projectElapsedDays(
   source: ISoloAuthority,
+  campaign: ICampaign,
   roster: SerializedCampaignRosterState,
   work: ISoloRecoveryWork,
   endsOn: string,
@@ -163,16 +171,25 @@ function projectElapsedDays(
   const { body } = source.record;
   const { pilot, workshop } = work;
   const details = [...work.details];
+  // The ordered pilot gets the order's result, everyone else the days' rest.
+  // Fatigue drops for both.
   const pilots = roster.pilots.map((entry) => {
-    if (entry.pilotId === pilot?.pilotId) return pilot;
-    const next = recoverPilotOverTime(entry, work.days);
-    if (next !== entry)
+    const ordered = entry.pilotId === pilot?.pilotId;
+    const healed = ordered
+      ? pilot
+      : recoverPilotOverTime(entry, work.days, body.options.medicalSystem);
+    if (!ordered && healed !== entry)
       details.push(
-        next.recoveryTime === 0
+        healed.recoveryTime === 0
           ? `${entry.pilotName} returns to duty.`
-          : `${entry.pilotName} has ${next.recoveryTime} days of rest left.`,
+          : `${entry.pilotName} has ${healed.recoveryTime} days of rest left.`,
       );
-    return next;
+    const rested = fatigueAfterDays(healed, campaign, work.days);
+    if (rested !== healed)
+      details.push(
+        `${entry.pilotName}'s fatigue drops from ${healed.fatigue} to ${rested.fatigue}.`,
+      );
+    return rested;
   });
   const states = { ...(workshop ?? body).unitCombatStates };
   const units = roster.units.map((unit) => {
@@ -244,6 +261,7 @@ function projectOrder(
   source: ISoloAuthority,
   campaign: ICampaign,
   roster: SerializedCampaignRosterState,
+  vault: ReadonlyMap<string, IPilot>,
   work: ISoloRecoveryWork,
   afterDays: (days: number) => ICampaign,
 ): ISoloRecoveryPlan {
@@ -278,6 +296,7 @@ function projectOrder(
   const endsOn = date.toISOString();
   const { updated, details, readiness } = projectElapsedDays(
     source,
+    campaign,
     roster,
     work,
     endsOn,
@@ -291,8 +310,15 @@ function projectOrder(
     (balance.isNegative() && amount.isPositive()
       ? 'The company cannot afford this order.'
       : undefined);
+  const checks = previewSoloDayChecks(
+    campaign,
+    roster,
+    order.days,
+    work.pilot?.pilotId,
+  );
   const terms = {
     ...order,
+    ...(checks && { checks }),
     details,
     endsOn,
     readiness,
@@ -315,15 +341,31 @@ function projectOrder(
       amount,
       description: `${order.title} · ${order.days} ${order.days === 1 ? 'day' : 'days'}`,
     };
+    const dice =
+      checks &&
+      runSoloDayChecks({
+        campaign,
+        roster,
+        vault,
+        ordered: work,
+        after: updated,
+        payDay,
+      });
+    const paid: ICampaignWithCommand = dice ? dice.company : company;
     return {
       ...updated,
+      ...dice?.changes,
+      personnelMarket: soloPersonnelMarket(campaign, order.days),
       recentlyAppliedOutcomes: campaign.recentlyAppliedOutcomes?.filter(
         (outcome) => isWithinOutcomeRetention(outcome, date),
       ),
-      ...(company.loans && { loans: company.loans }),
+      ...(paid.loans && { loans: paid.loans }),
       finances: serializeFinances({
-        ...finances,
-        ...recordTransaction(finances, transaction),
+        ...paid.finances,
+        ...recordTransaction(paid.finances, {
+          ...transaction,
+          ...(dice && { notes: dice.notes }),
+        }),
       }),
     };
   };
@@ -350,6 +392,6 @@ export function planSoloRecovery(
   ];
   const afterDays = companyDays(campaign, roster, vault);
   return orders.map((work) =>
-    projectOrder(source, campaign, roster, work, afterDays),
+    projectOrder(source, campaign, roster, vault, work, afterDays),
   );
 }

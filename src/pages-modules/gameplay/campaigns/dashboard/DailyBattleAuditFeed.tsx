@@ -47,6 +47,7 @@ const END_KINDS: Readonly<Record<string, LogKind>> = {
   withdrawal: 'withdrawal',
   concede: 'concede',
   'turn limit': 'timeUp',
+  aborted: 'aborted',
 };
 
 /** "destruction (2 pilots)" with icons for its words. */
@@ -67,6 +68,8 @@ export interface DailyBattleAuditFeedProps {
   readonly entries: readonly IDailyBattleAuditEntry[];
   /** Maximum number of entries to show before collapsing into a "more" link. */
   readonly maxEntries?: number;
+  /** The campaign's contracts, for the names of the closed ones. */
+  readonly contracts?: ReadonlyMap<string, { readonly name: string }>;
 }
 
 /**
@@ -76,6 +79,7 @@ export interface DailyBattleAuditFeedProps {
 export function DailyBattleAuditFeed({
   entries,
   maxEntries = 5,
+  contracts,
 }: DailyBattleAuditFeedProps): React.ReactElement | null {
   if (entries.length === 0) return null;
 
@@ -144,7 +148,7 @@ export function DailyBattleAuditFeed({
               kind="contract"
               word="Contracts closed:"
               text={entry.contractsClosed
-                .map((id) => id.slice(0, 8))
+                .map((id) => contracts?.get(id)?.name ?? id.slice(0, 8))
                 .join(', ')}
               data-testid={`audit-entry-${entry.date}-contracts-closed`}
             />

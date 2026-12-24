@@ -7,18 +7,15 @@
  * comes out of the workshop's hours before repairs (`maintenanceHours.ts`).
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
-import type {
-  IMaintenanceDamage,
-  IUnitMaintenance,
-} from '@/types/campaign/quality/IUnitQuality';
+import type { IUnitMaintenance } from '@/types/campaign/quality/IUnitQuality';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 
 import { technicianTarget } from '@/lib/campaign/personnel/supportSkills';
-import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
-import { CONTRACT_TYPE_DEFINITIONS } from '@/types/campaign/contracts/contractTypes';
-import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
+import { maintenanceToday } from '@/lib/finances/FinanceService';
+import { isSelfMaintained } from '@/lib/finances/maintenanceCost';
 import { getAllUnits } from '@/types/campaign/Force';
 import { NEW_UNIT_MAINTENANCE } from '@/types/campaign/quality/IUnitQuality';
+import { getQualityLetter } from '@/types/campaign/quality/PartQuality';
 import { isUnitCombatReady } from '@/types/campaign/UnitCombatState';
 import {
   campaignUnitQuirks,
@@ -28,35 +25,33 @@ import {
 
 import type { ICampaignDayStores } from '../campaignDayStores';
 
-import { selectActiveContracts } from '../campaignCommandSelectors';
 import { DayPhase, type IDayEvent, type IDayProcessor } from '../dayPipeline';
 import { isActiveRefitOrder } from '../refit/refitPipeline';
 import { createDailyRandom } from '../utils/campaignRng';
-import { checkMaintenance } from './maintenanceCheck';
-import { breakPart } from './maintenanceDamage';
+import {
+  checkMaintenance,
+  maintenanceModifiers,
+  partCheckDamage,
+} from './maintenanceCheck';
+import { breakParts } from './maintenanceDamage';
+import { maintenanceDamageText } from './maintenanceDamageText';
 import { DEFAULT_DAILY_REPAIR_HOURS } from './maintenanceHours';
+import { maintenanceLine } from './maintenanceReport';
+import { hiredTechnicians } from './technicians';
+
+/** A roster unit's name, or its id when the roster does not know it. */
+function unitNameOf(
+  stores: Pick<ICampaignDayStores, 'roster'>,
+  unitId: string,
+): string {
+  const { units } = stores.roster.getState();
+  return units.find((unit) => unit.unitId === unitId)?.unitName ?? unitId;
+}
 
 const HOURS_PER_CHECK = 1;
 const TECHNICIAN_HOURS = 8;
 /** What the workshop needs on two dice without hired technicians. */
 const WORKSHOP_SKILL = 7;
-const QUIET_DAY = 0.25;
-
-const TECHNICIANS: readonly CampaignPersonnelRole[] = [
-  CampaignPersonnelRole.TECH,
-  CampaignPersonnelRole.MEK_TECH,
-];
-
-/** Days in a contract that is not garrison duty count in full. */
-function dayWeight(campaign: ICampaign): number {
-  return selectActiveContracts(campaign).some(
-    ({ atbContractType: type }) =>
-      !type || CONTRACT_TYPE_DEFINITIONS[type].group !== 'garrison',
-  )
-    ? 1
-    : QUIET_DAY;
-}
-
 function maintainedUnits(campaign: ICampaign): readonly string[] {
   const root = campaign.forces.get(campaign.rootForceId);
   if (!root) return [];
@@ -68,16 +63,14 @@ function maintainedUnits(campaign: ICampaign): readonly string[] {
   return Array.from(new Set(getAllUnits(root, campaign.forces))).filter(
     (id) => {
       const state = campaign.unitCombatStates?.[id];
-      return !refitting.has(id) && (!state || isUnitCombatReady(state));
+      return (
+        !refitting.has(id) &&
+        !isSelfMaintained(campaign, id) &&
+        (!state || isUnitCombatReady(state))
+      );
     },
   );
 }
-
-const maintenanceDamageText = (
-  unitId: string,
-  { kind, location, points }: IMaintenanceDamage,
-): string =>
-  `A bad maintenance check damaged ${unitId}: ${points} point${points === 1 ? '' : 's'} of ${kind} (${location.replaceAll('_', ' ')}).`;
 
 export function createMaintenanceProcessor(
   stores: Pick<ICampaignDayStores, 'roster'>,
@@ -93,8 +86,11 @@ export function createMaintenanceProcessor(
       if (!options.checkMaintenance || !(cycle > 0))
         return { events: [], campaign };
 
+      // Off, the cycle stands still: nothing is counted or checked.
+      const { runs, pace } = maintenanceToday(campaign, date);
+      if (!runs) return { events: [], campaign };
+
       const day = date.toISOString().slice(0, 10);
-      const weight = dayWeight(campaign);
       const unpaid =
         options.payForMaintenance && campaign.finances.balance.isNegative();
       const random = createDailyRandom(campaign, date, 'maintenance');
@@ -110,14 +106,7 @@ export function createMaintenanceProcessor(
       const states = { ...campaign.unitCombatStates };
       const tickets: IRepairTicket[] = [];
       // One entry for each hour of work, the best technician's first.
-      const hired = stores.roster
-        .getState()
-        .pilots.filter(
-          ({ status, primaryRole }) =>
-            status === CampaignPilotStatus.Active &&
-            primaryRole !== undefined &&
-            TECHNICIANS.includes(primaryRole),
-        )
+      const hired = hiredTechnicians(stores.roster.getState().pilots)
         .map(technicianTarget)
         .sort((a, b) => a - b)
         .flatMap((target) =>
@@ -135,7 +124,7 @@ export function createMaintenanceProcessor(
         );
         const rugged = maintenanceCycleMultiplier(quirks);
         const length = rugged > 1 ? { cycleLength: cycle * rugged } : {};
-        const cycleDays = before.cycleDays + weight;
+        const cycleDays = before.cycleDays + pace;
         if (cycleDays < cycle * rugged) {
           kept[unitId] = { ...before, ...length, cycleDays, countedOn: day };
           continue;
@@ -151,28 +140,33 @@ export function createMaintenanceProcessor(
           quirks,
           date.getUTCFullYear(),
         );
-        const {
-          quality,
-          roll,
-          targetNumber,
-          damage: points,
-        } = checkMaintenance(
-          {
-            quality: before.quality,
-            techSkill: hiredSkill ?? (inShift ? WORKSHOP_SKILL : undefined),
-            unpaid,
-            quirkModifier: modifiers.reduce(
-              (sum, { modifier }) => sum + modifier,
-              0,
-            ),
-          },
-          random,
-        );
+        const input = {
+          quality: before.quality,
+          techSkill: hiredSkill ?? (inShift ? WORKSHOP_SKILL : undefined),
+          inShift,
+          unpaid,
+          quirkModifier: modifiers.reduce(
+            (sum, { modifier }) => sum + modifier,
+            0,
+          ),
+          options,
+        };
+        const { quality, roll, targetNumber } = checkMaintenance(input, random);
         const limits = campaign.unitMaxStates?.[unitId];
-        const broken =
-          points > 0 && limits
-            ? breakPart(limits, states[unitId], points, day, breakRandom)
-            : undefined;
+        const broken = limits
+          ? breakParts(
+              limits,
+              states[unitId],
+              () =>
+                partCheckDamage(
+                  before.quality,
+                  targetNumber,
+                  breakRandom,
+                  options.gentleMaintenanceDamage,
+                ),
+              day,
+            )
+          : undefined;
         if (broken) {
           states[unitId] = broken.state;
           tickets.push(...broken.tickets);
@@ -189,27 +183,50 @@ export function createMaintenanceProcessor(
             roll,
             targetNumber,
             qualityBefore: before.quality,
-            ...(broken ? { damage: broken.damage } : {}),
+            ...(broken ? { damage: broken.damages } : {}),
             ...(modifiers.length > 0
               ? { quirks: modifiers.map(({ label }) => label) }
               : {}),
           },
         };
-        if (quality !== before.quality || !maintained || broken) {
+        const log = options.logMaintenance ?? false;
+        if (log || quality !== before.quality || !maintained || broken) {
           const worse = quality < before.quality;
-          events.push({
-            type: 'maintenance',
-            description: [
+          const reversed = options.qualityNamesReversed;
+          const damage =
+            broken &&
+            maintenanceDamageText(broken.damages, (location) =>
+              location.replaceAll('_', ' '),
+            );
+          const changes = () =>
+            [
               maintained
                 ? undefined
                 : `No technician had time to maintain ${unitId}.`,
               quality === before.quality
                 ? undefined
-                : `Maintenance ${worse ? 'lowered' : 'raised'} the quality of ${unitId} from ${before.quality} to ${quality}.`,
-              broken && maintenanceDamageText(unitId, broken.damage),
+                : `Maintenance ${worse ? 'lowered' : 'raised'} the quality of ${unitId} from ${getQualityLetter(before.quality, reversed)} to ${getQualityLetter(quality, reversed)}.`,
+              damage && `A bad maintenance check damaged ${unitId}: ${damage}.`,
             ]
               .filter(Boolean)
-              .join(' '),
+              .join(' ');
+          events.push({
+            type: 'maintenance',
+            // The logged line says all of the short sentences and more.
+            description: log
+              ? maintenanceLine({
+                  unitName: unitNameOf(stores, unitId),
+                  roll,
+                  targetNumber,
+                  modifiers: maintenanceModifiers(input),
+                  quirks: modifiers.map(({ label }) => label),
+                  before: before.quality,
+                  after: quality,
+                  maintained,
+                  damage,
+                  reversed,
+                })
+              : changes(),
             severity: worse || !maintained || broken ? 'warning' : 'info',
             data: { unitId, quality, roll, targetNumber },
           });

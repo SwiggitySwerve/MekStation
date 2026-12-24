@@ -3,6 +3,7 @@ import {
   GameEventType,
   GamePhase,
   type IAMSInterceptionPayload,
+  type IHexAttackResolvedPayload,
   type IAttackDeclaredPayload,
   type IEnvironmentalConditions,
   type IGameEvent,
@@ -18,11 +19,10 @@ import type {
 } from './gameSessionHeat.types';
 
 import { analyzeTurnAttackLifecycle } from './attackResolutionLifecycle';
+import { tracksHeat } from './damage/plasmaCannon';
 import { externalHeatTaken } from './damage/targetHeat';
-import {
-  calculateEnvironmentalHeatModifier,
-  getTemperatureHeatModifier,
-} from './environmentalModifiers';
+import { calculateEnvironmentalHeatModifier } from './environmentalModifiers';
+import { flawedCoolingHeat } from './flawedCooling';
 import {
   createHeatDissipatedEvent,
   createHeatGeneratedEvent,
@@ -56,6 +56,7 @@ interface HeatSourceTotals {
   readonly heatFromWeapons: number;
   readonly heatFromEngine: number;
   readonly heatFromStealthArmor: number;
+  readonly heatFromFlawedCooling: number;
   readonly heatFromEnvironment: number;
   readonly heatFromOutside: number;
 }
@@ -174,6 +175,22 @@ function firingHeatForUnit(
     }
   }
 
+  // A shot at a hex carries its heat, 0 when the weapon held its fire.
+  for (const event of turnEvents) {
+    if (
+      event.turn !== context.turn ||
+      event.type !== GameEventType.HexAttackResolved
+    )
+      continue;
+    const shot = event.payload as IHexAttackResolvedPayload;
+    if (shot.attackerId === context.unitId && shot.heat > 0)
+      heatFromWeapons += weaponAttackHeat(
+        shot,
+        context.unitState,
+        context.unit,
+      );
+  }
+
   // Anti-missile fire has no declaration; its event carries the heat.
   for (const event of turnEvents) {
     if (
@@ -181,8 +198,18 @@ function firingHeatForUnit(
       event.type !== GameEventType.AMSInterception
     )
       continue;
-    const { defenderId, heat } = event.payload as IAMSInterceptionPayload;
-    if (defenderId === context.unitId) heatFromWeapons += heat ?? 0;
+    const { defenderId, amsWeaponId, heat } =
+      event.payload as IAMSInterceptionPayload;
+    // The cooling quirks of the mount count (MissileWeaponHandler.java:580-582).
+    if (defenderId === context.unitId && heat) {
+      heatFromWeapons += applyWeaponCoolingQuirks(
+        heat,
+        amsWeaponId,
+        undefined,
+        context.unitState,
+        context.unit,
+      );
+    }
   }
 
   return (
@@ -210,6 +237,7 @@ function collectHeatSourceTotals(
     heatFromWeapons: firingHeatForUnit(turnEvents, context),
     heatFromEngine: engineHitHeat(context.unitState),
     heatFromStealthArmor: stealthArmorHeat(context.unitState),
+    heatFromFlawedCooling: flawedCoolingHeat(context.unitState),
     heatFromEnvironment,
     heatFromOutside: externalHeatTaken(context.unitState, heatFromEnvironment),
   };
@@ -242,6 +270,11 @@ function appendPositiveHeatGeneratedEvents(
       addsToRunningHeat: true,
     },
     {
+      amount: totals.heatFromFlawedCooling,
+      source: 'flawed_cooling' as const,
+      addsToRunningHeat: true,
+    },
+    {
       amount: totals.heatFromEnvironment,
       source: 'environment' as const,
       addsToRunningHeat: true,
@@ -252,6 +285,9 @@ function appendPositiveHeatGeneratedEvents(
       addsToRunningHeat: true,
     },
   ];
+
+  // Only 'Mechs and aerospace fighters keep heat (Entity.java:6046-6047).
+  if (!tracksHeat(context.unitState)) return session;
 
   let currentSession = session;
   let runningHeat = context.unitState.heat;
@@ -321,14 +357,9 @@ function calculateHeatDissipation(
       context.options?.criticalManifestsByUnit?.get(context.unitId),
     ),
   );
-  // A caller's explicit conditions apply in full; a battle's own recorded
-  // conditions contribute temperature only.
-  const environmentalModifier =
-    context.options?.environmentalConditions !== undefined
-      ? calculateEnvironmentalHeatModifier(
-          context.options.environmentalConditions,
-        )
-      : getTemperatureHeatModifier(battleConditions?.temperature ?? 'normal');
+  const environmentalModifier = calculateEnvironmentalHeatModifier(
+    context.options?.environmentalConditions ?? battleConditions,
+  );
   const heatGenerationReduction = combatComputerCooling(
     context.unitState,
     heatMade,
@@ -355,6 +386,11 @@ export function appendHeatSourcesAndDissipation(
   context: HeatPhaseUnitContext,
   turnEvents: readonly IGameEvent[],
 ): IGameSession {
+  // A battle saved by an older version can hold a vehicle that has heat; that
+  // still cools away.
+  if (!tracksHeat(context.unitState) && context.unitState.heat === 0) {
+    return session;
+  }
   const totals = collectHeatSourceTotals(turnEvents, context);
   const heatGeneratedSession = appendPositiveHeatGeneratedEvents(
     session,

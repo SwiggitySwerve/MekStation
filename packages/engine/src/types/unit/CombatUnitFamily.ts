@@ -1,5 +1,3 @@
-import { SuperHeavyVehicleLocation } from '@/types/construction/UnitLocation';
-
 import {
   isLookUpOnlyFamily,
   LOOK_UP_ONLY_REFUSAL,
@@ -47,9 +45,9 @@ export class UnsupportedBattleUnitError extends Error {
 
 /**
  * Why a campaign or hosted battle cannot use a unit of this family, or
- * undefined. They carry a unit's state to other turns and other players'
- * screens, and neither does that yet for troopers. No battle fields a family
- * that is for look-up only.
+ * undefined. No battle fields a family that is for look-up only. A campaign,
+ * co-op missions included, carries a unit's state to its next battle and does
+ * not do that yet for troopers.
  */
 export function familyBattleRefusal(
   name: string,
@@ -57,9 +55,19 @@ export function familyBattleRefusal(
   family: UnitFamily | undefined,
 ): string | undefined {
   if (isLookUpOnlyFamily(family)) return `${name}: ${LOOK_UP_ONLY_REFUSAL}`;
-  return family === 'infantry' || family === 'battlearmor'
-    ? `${name} is infantry, and ${battle} battles cannot use infantry or battle armor yet. Choose another unit, or play it in a Quick Game or an encounter.`
+  return battle === 'campaign' &&
+    (family === 'infantry' || family === 'battlearmor')
+    ? `${name} is infantry, and campaign battles cannot use infantry or battle armor yet. Choose another unit, or play it in a Quick Game, an encounter or a hosted match.`
     : undefined;
+}
+
+/** Whether a campaign can field a unit of this family. */
+export function campaignFieldsFamily(family: UnitFamily | undefined): boolean {
+  return (
+    family !== undefined &&
+    isSkirmishFamily(family) &&
+    familyBattleRefusal('', 'campaign', family) === undefined
+  );
 }
 
 /** Refuses a unit where `familyBattleRefusal` gives a reason. */
@@ -71,26 +79,17 @@ export function assertFamilyCanBattle(
 }
 
 /**
- * Why a battle cannot use this vehicle, or undefined. MegaMek gives superheavy
- * tanks and large support vehicles six armor sides, each with its own attack
- * direction, hit table, firing arc and criticals (SuperHeavyTank.java:134-330,
- * LargeSupportTank.java:122-275, 48fcb2f64). Our battles know four sides, so a
- * hit could not land where it should.
+ * Refuses an infantry platoon in a battle of extreme heat or cold: MegaMek
+ * dooms conventional infantry there without protective kits, which platoons
+ * here do not have (48fcb2f64 PlanetaryConditions.java:642,
+ * ConvInfantry.java:1209-1215).
  */
-export function vehicleBattleRefusal(
+export function assertPlatoonCanFight(
   name: string,
-  armor: Readonly<Record<string, number | undefined>> | undefined,
-): string | undefined {
-  if (armor?.[SuperHeavyVehicleLocation.FRONT_RIGHT] === undefined)
-    return undefined;
-  return `${name} has six armor sides, and battles cannot use vehicles that large yet. Choose another unit.`;
-}
-
-/** Every battle start calls this, so no path meets a half-supported vehicle. */
-export function assertVehicleCanBattle(
-  name: string,
-  armor: Readonly<Record<string, number | undefined>> | undefined,
+  temperature?: string,
 ): void {
-  const refusal = vehicleBattleRefusal(name, armor);
-  if (refusal) throw new UnsupportedBattleUnitError(refusal);
+  if (temperature === undefined || temperature === 'normal') return;
+  throw new UnsupportedBattleUnitError(
+    `${name} is an infantry platoon, which cannot fight in extreme heat or cold. Choose another unit, or a normal temperature.`,
+  );
 }

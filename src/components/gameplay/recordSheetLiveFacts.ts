@@ -13,10 +13,14 @@ import type {
   CombatLocation,
   IGameUnit,
   IUnitGameState,
+  IVehicleCombatState,
   IWeaponStatus,
 } from '@/types/gameplay';
 
 import { BASE_HEAT_SINKS } from '@/constants/heat';
+import { VEHICLE_AIMED_LOCATIONS } from '@/types/gameplay/CombatLocationTypes';
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { plural } from '@/utils/formatting/plural';
 import { getLiveWeaponLegality } from '@/utils/gameplay/attackLegality';
 import { workingHeatSinkCapacity } from '@/utils/gameplay/heat';
 import {
@@ -29,6 +33,7 @@ import {
   workingMachineGunArray,
 } from '@/utils/gameplay/machineGunArrays';
 import { radicalHeatSinkCooling } from '@/utils/gameplay/radicalHeatSinks';
+import { vehicleHitLocationToArmorKey } from '@/utils/gameplay/vehicleDamage';
 import { mergeLiveAmmoIntoWeaponStatuses } from '@/utils/gameplay/weaponAmmoDisplay';
 
 import {
@@ -132,7 +137,7 @@ export type RecordSheetLocationProjection =
       readonly rows: readonly IRecordSheetLocationRow[];
     }
   | {
-      /** Armor for this family lives in `combatState`, not mech locations. */
+      /** The sheet has no rows for this family's `combatState`. */
       readonly status: 'unavailable';
       readonly reason: 'family';
       readonly family: string;
@@ -167,6 +172,59 @@ const SHEET_LOCATIONS: ReadonlySet<string> = new Set<string>([
   'center_leg',
 ]);
 
+const VEHICLE_LOCATION_LABELS: ReadonlyMap<string, string> = new Map(
+  Object.entries({
+    front: 'Front',
+    front_left: 'Front Left',
+    front_right: 'Front Right',
+    rear_left: 'Rear Left',
+    rear_right: 'Rear Right',
+    left_side: 'Left Side',
+    right_side: 'Right Side',
+    rear: 'Rear',
+    turret: 'Turret',
+    turret_2: 'Front Turret',
+    rotor: 'Rotor',
+  } satisfies Record<(typeof VEHICLE_AIMED_LOCATIONS)[number], string>),
+);
+
+/** The same labels by the name a vehicle's hits and armor carry (`Front`). */
+const VEHICLE_ARMOR_LABELS: ReadonlyMap<string, string> = new Map(
+  VEHICLE_AIMED_LOCATIONS.map((aimed) => [
+    vehicleHitLocationToArmorKey(aimed),
+    VEHICLE_LOCATION_LABELS.get(aimed) ?? aimed,
+  ]),
+);
+
+/**
+ * What has happened to a vehicle's crew, empty while it is unhurt; undefined
+ * for any other unit. A crew has no wounds: critical hits strike its driver
+ * and commander (a VTOL's pilot and copilot), stun it or kill it.
+ */
+export function vehicleCrewState(
+  unit: IUnitGameState,
+): readonly string[] | undefined {
+  if (unit.combatState?.kind !== 'vehicle') return undefined;
+  const { motive, motionType, destructionCause } = unit.combatState.state;
+  if (destructionCause === 'crew_killed') return ['Killed'];
+  const flies = motionType === GroundMotionType.VTOL;
+  const stunned = motive.crewStunnedPhases;
+  return [
+    ...(motive.driverHits > 0 ? [flies ? 'Pilot Hit' : 'Driver Hit'] : []),
+    ...(motive.commanderHits > 0
+      ? [flies ? 'Copilot Hit' : 'Commander Hit']
+      : []),
+    ...(stunned > 0 ? [`Stunned, ${plural(stunned, 'Turn')}`] : []),
+  ];
+}
+
+/** The name of the place a vehicle was hit, or undefined for any other place. */
+export function vehicleHitPlaceLabel(location: unknown): string | undefined {
+  return typeof location === 'string'
+    ? VEHICLE_ARMOR_LABELS.get(location)
+    : undefined;
+}
+
 function isSheetLocation(location: string): location is CombatLocation {
   return SHEET_LOCATIONS.has(location);
 }
@@ -181,15 +239,15 @@ export interface IRecordSheetWeaponLocationLabels {
 /**
  * Labels for a weapon's mount location on the live sheet, from the same
  * owners as the armor rows. A location outside the mech set (vehicle and
- * other families) keeps its source string, so nothing is guessed; only a
- * vehicle's second turret, which is its front one, is named.
+ * other families) keeps its source string, so nothing is guessed. A vehicle
+ * location an attack can aim at is named; its second turret is its front one.
  */
 export function recordSheetWeaponLocationLabels(
   location: string,
   isQuad = false,
 ): IRecordSheetWeaponLocationLabels {
-  if (location === 'turret_2')
-    return { short: 'Front Turret', full: 'Front Turret' };
+  const vehicle = VEHICLE_LOCATION_LABELS.get(location);
+  if (vehicle) return { short: vehicle, full: vehicle };
   if (!isSheetLocation(location)) return { short: location, full: location };
   const full = locationLabel(location, { isQuad });
   const quadLeg = isQuad ? quadLegAtLocation(location) : undefined;
@@ -204,6 +262,34 @@ function hasEntries(
 }
 
 /**
+ * A vehicle's rows: each location it was built with structure in, keyed as
+ * its damage events name it, with the live numbers from its combat state.
+ */
+function vehicleRows(
+  vehicle: IVehicleCombatState,
+  maxArmor: Record<string, number>,
+  maxStructure: Record<string, number>,
+): readonly IRecordSheetLocationRow[] {
+  // Read as plain records: the location enums share names such as `Front`.
+  const armor: Readonly<Record<string, number | undefined>> = vehicle.armor;
+  const structure: Readonly<Record<string, number | undefined>> =
+    vehicle.structure;
+  return VEHICLE_AIMED_LOCATIONS.flatMap((aimed) => {
+    const location = vehicleHitLocationToArmorKey(aimed);
+    if (maxStructure[location] === undefined) return [];
+    return {
+      location,
+      label: recordSheetWeaponLocationLabels(aimed).full,
+      armor: armor[location] ?? 0,
+      maxArmor: maxArmor[location] ?? 0,
+      structure: structure[location] ?? 0,
+      maxStructure: maxStructure[location],
+      destroyed: vehicle.destroyedLocations.includes(location),
+    };
+  });
+}
+
+/**
  * The sheet's armor and structure rows for this unit's real locations, or
  * an explicit unavailable state instead of invented 0/0 rows.
  */
@@ -212,15 +298,18 @@ export function projectRecordSheetLocations(
   maxArmor: Record<string, number> | undefined,
   maxStructure: Record<string, number> | undefined,
 ): RecordSheetLocationProjection {
-  if (state.combatState) {
-    return {
-      status: 'unavailable',
-      reason: 'family',
-      family: state.combatState.kind,
-    };
+  const combat = state.combatState;
+  if (combat && combat.kind !== 'vehicle') {
+    return { status: 'unavailable', reason: 'family', family: combat.kind };
   }
   if (!hasEntries(maxArmor) || !hasEntries(maxStructure)) {
     return { status: 'unavailable', reason: 'missing-facts' };
+  }
+  if (combat) {
+    return {
+      status: 'available',
+      rows: vehicleRows(combat.state, maxArmor, maxStructure),
+    };
   }
   const allLocations: readonly string[] = getAllLocations();
   const rows = chassisLocations(state).map((location) => {

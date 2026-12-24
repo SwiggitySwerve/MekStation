@@ -2,8 +2,33 @@
  * The layout of seed/star-map.json, written by scripts/star-map. A timeline
  * is a flat list of day (yyyymmdd, 0 for "when the map begins") and value.
  */
+import { itemAt } from '@/utils/indexed';
 
 export type StarMapTimeline = readonly number[];
+
+/** What `timeline` holds on `day`; undefined before its first entry. */
+export function valueOn(
+  timeline: StarMapTimeline,
+  day: number,
+): number | undefined {
+  let value: number | undefined;
+  for (let i = 0; i < timeline.length && itemAt(timeline, i) <= day; i += 2) {
+    value = timeline[i + 1];
+  }
+  return value;
+}
+
+/** `date` as the day a timeline is written in. */
+export const dayOf = (date: Date): number =>
+  date.getUTCFullYear() * 10_000 +
+  (date.getUTCMonth() + 1) * 100 +
+  date.getUTCDate();
+
+/**
+ * A star's class as one number: ten times the spectral class (O 0, B 1, A 2,
+ * F 3, G 4, K 5, M 6) plus the subtype, so G2 is 42.
+ */
+export type StarMapStar = number;
 
 export type StarMapFactionRow = readonly [
   code: string,
@@ -29,6 +54,9 @@ export type StarMapWorldRow = readonly [
   owners: StarMapTimeline,
   ratings: StarMapTimeline,
   population: StarMapTimeline,
+  star: StarMapStar,
+  /** 1 while a recharge station stands at either jump point, else 0. */
+  stations: StarMapTimeline,
 ];
 
 export interface IStarMapFile {
@@ -41,5 +69,10 @@ export interface IStarMapFile {
   /** Technology, industry and output: R regressed, V advanced, else A to F. */
   readonly ratings: readonly string[];
   readonly worlds: readonly StarMapWorldRow[];
-  readonly jumpPoints: readonly (readonly [id: string, x: number, y: number])[];
+  readonly jumpPoints: readonly (readonly [
+    id: string,
+    x: number,
+    y: number,
+    star: StarMapStar,
+  ])[];
 }

@@ -1,10 +1,12 @@
 import React, { useId, useRef, useState } from 'react';
 
 import { Button, Dialog, Input, Notice } from '@/components/ui';
+import { useHostsCoopSession } from '@/lib/campaign/hooks/useHostsCoopSession';
 import {
   endHostedCoopSession,
   hostOpenCampaign,
   needsHostSignIn,
+  signInAsHost,
 } from '@/stores/campaign/coopSessionActions';
 import {
   getCoopMatchId,
@@ -13,19 +15,69 @@ import {
 
 import { useDialogFocus } from './useDialogFocus';
 
+type SessionAction = 'end' | 'host' | 'sign-in';
+
+const reloadPage = (): void => window.location.reload();
+
+/** What the dialog says and does for each action. */
+const DIALOGS: Record<
+  SessionAction,
+  {
+    readonly title: string;
+    readonly text: string;
+    readonly confirm: string;
+    readonly busy: string;
+    readonly cancel: string;
+    readonly run: (password: string) => Promise<void>;
+  }
+> = {
+  end: {
+    title: 'End Co-op Session?',
+    text: 'Every player is disconnected and told the session has ended, and the room code stops working. Nothing in the campaign is lost: you can play on alone or host it again. Proposals still waiting for your answer are dropped.',
+    confirm: 'End Session',
+    busy: 'Ending...',
+    cancel: 'Keep Session',
+    run: endHostedCoopSession,
+  },
+  host: {
+    title: 'Host Co-op Session',
+    text: 'You stay the game master of this campaign. When the session is open, share the room code shown at the top of the campaign.',
+    confirm: 'Host Session',
+    busy: 'Starting...',
+    cancel: 'Cancel',
+    run: hostOpenCampaign,
+  },
+  'sign-in': {
+    title: 'Sign In as Host',
+    text: 'The session is still open. Sign in to change the campaign and to answer the other players again.',
+    confirm: 'Sign In',
+    busy: 'Signing in...',
+    cancel: 'Cancel',
+    run: signInAsHost,
+  },
+};
+
 /**
  * The dashboard's co-op switch: End Session for the host of a co-op
- * campaign, Host Co-op Session for a single-player one, nothing for a guest.
+ * campaign, with Sign In while this window holds no sign-in for it, Host
+ * Co-op Session for a single-player one, nothing for a guest or for anyone
+ * else who opens the host's record.
  */
 export function CoopSessionControls({
   coopSession,
+  onSignedIn = reloadPage,
 }: {
   readonly coopSession?: ICoopSession;
+  /** Opens the campaign again with the new sign-in; injectable for tests. */
+  readonly onSignedIn?: () => void;
 }): React.ReactElement | null {
-  const [open, setOpen] = useState(false);
+  const [action, setAction] = useState<SessionAction | null>(null);
   const sectionRef = useRef<HTMLElement>(null);
-  if (coopSession?.mode === 'guest') return null;
+  const hostsSession = useHostsCoopSession(coopSession);
+  if (coopSession && !hostsSession) return null;
   const hosting = coopSession !== undefined;
+  const matchId = getCoopMatchId(coopSession);
+  const signedOut = hosting && needsHostSignIn(matchId);
 
   return (
     <section
@@ -35,23 +87,34 @@ export function CoopSessionControls({
       data-testid="coop-session-controls"
       className={`flex flex-wrap items-center gap-3 focus:outline-none ${hosting ? 'mb-6' : 'mt-3'}`}
     >
+      {signedOut && (
+        <Button
+          onClick={() => setAction('sign-in')}
+          data-testid="sign-in-coop-session-btn"
+        >
+          Sign In as Host
+        </Button>
+      )}
       <Button
         variant={hosting ? 'danger' : 'secondary'}
-        onClick={() => setOpen(true)}
+        onClick={() => setAction(hosting ? 'end' : 'host')}
         data-testid={hosting ? 'end-coop-session-btn' : 'host-coop-session-btn'}
       >
         {hosting ? 'End Session' : 'Host Co-op Session'}
       </Button>
       <p className="text-text-theme-secondary text-sm">
-        {hosting
-          ? 'Ending the session disconnects everyone. The campaign stays yours.'
-          : 'Play this campaign with friends: they join with a room code.'}
+        {signedOut
+          ? 'You are not signed in as the host here, so changes cannot be saved.'
+          : hosting
+            ? 'Ending the session disconnects everyone. The campaign stays yours.'
+            : 'Play this campaign with friends: they join with a room code.'}
       </p>
-      {open && (
+      {action && (
         <CoopSessionDialog
-          hosting={hosting}
-          matchId={getCoopMatchId(coopSession)}
-          onClose={() => setOpen(false)}
+          action={action}
+          matchId={matchId}
+          onClose={() => setAction(null)}
+          onDone={action === 'sign-in' ? onSignedIn : undefined}
           fallbackFocusRef={sectionRef}
         />
       )}
@@ -59,24 +122,27 @@ export function CoopSessionControls({
   );
 }
 
-/** Confirms ending or starting the session, and says why when it fails. */
+/** Confirms the action, asks for the password it needs, says why it failed. */
 function CoopSessionDialog({
-  hosting,
+  action,
   matchId,
   onClose,
+  onDone,
   fallbackFocusRef,
 }: {
-  readonly hosting: boolean;
+  readonly action: SessionAction;
   readonly matchId?: string;
   readonly onClose: () => void;
+  readonly onDone?: () => void;
   readonly fallbackFocusRef: React.RefObject<HTMLElement | null>;
 }): React.ReactElement {
+  const dialog = DIALOGS[action];
   const confirmRef = useRef<HTMLButtonElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Read on every render: a refused sign-in is dropped while this is open.
-  const askPassword = !hosting || needsHostSignIn(matchId);
+  const askPassword = action !== 'end' || needsHostSignIn(matchId);
   const formId = useId();
   const descriptionId = useId();
   useDialogFocus(askPassword ? passwordRef : confirmRef, fallbackFocusRef);
@@ -92,8 +158,10 @@ function CoopSessionDialog({
     setBusy(true);
     setError(null);
     try {
-      await (hosting ? endHostedCoopSession : hostOpenCampaign)(password);
-      onClose();
+      await dialog.run(password);
+      // The dialog stays over the page while it is opened again.
+      if (onDone) onDone();
+      else onClose();
     } catch (failure) {
       setError(
         failure instanceof Error ? failure.message : 'Something went wrong.',
@@ -102,12 +170,11 @@ function CoopSessionDialog({
     }
   };
 
-  const action = hosting ? 'end' : 'host';
   return (
     <Dialog
       isOpen
       onClose={onClose}
-      title={hosting ? 'End Co-op Session?' : 'Host Co-op Session'}
+      title={dialog.title}
       hideCloseButton
       className="w-full max-w-md"
       ariaDescribedBy={descriptionId}
@@ -121,32 +188,24 @@ function CoopSessionDialog({
             disabled={busy}
             data-testid={`${action}-coop-session-cancel`}
           >
-            {hosting ? 'Keep Session' : 'Cancel'}
+            {dialog.cancel}
           </Button>
           <Button
             ref={confirmRef}
             type="submit"
             form={formId}
-            variant={hosting ? 'danger-confirm' : 'primary'}
+            variant={action === 'end' ? 'danger-confirm' : 'primary'}
             disabled={busy}
             data-testid={`${action}-coop-session-confirm`}
           >
-            {hosting
-              ? busy
-                ? 'Ending...'
-                : 'End Session'
-              : busy
-                ? 'Starting...'
-                : 'Host Session'}
+            {busy ? dialog.busy : dialog.confirm}
           </Button>
         </div>
       }
     >
       <form id={formId} onSubmit={(event) => void submit(event)}>
         <p id={descriptionId} className="text-text-theme-secondary text-sm">
-          {hosting
-            ? 'Every player is disconnected and told the session has ended, and the room code stops working. Nothing in the campaign is lost: you can play on alone or host it again. Proposals still waiting for your answer are dropped.'
-            : 'You stay the game master of this campaign. When the session is open, share the room code shown at the top of the campaign.'}
+          {dialog.text}
         </p>
         {askPassword && (
           <div className="mt-4">

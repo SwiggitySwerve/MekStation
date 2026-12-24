@@ -182,7 +182,7 @@ export type CampaignCommandResult =
        * is not a rules refusal: the campaign may well be able to take this
        * contract, and the offer may well arrive a moment later when the
        * debounced whole-envelope PUT lands. A caller that could not tell
-       * this apart from `insufficient-standing` would give up on the one
+       * this apart from `insufficient-funds` would give up on the one
        * that a retry fixes and retry the one that never will.
        */
       readonly kind: 'offer-not-durable';

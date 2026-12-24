@@ -8,8 +8,7 @@
  * (CF-H6). Connections are real transports over in-file sockets.
  */
 
-import { act, cleanup, render } from '@testing-library/react';
-import React from 'react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 
 import type {
   ICampaignSyncTransport,
@@ -19,14 +18,18 @@ import type {
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
+import { QUIET_WINDOW_MS } from '@/components/campaign/coop/useCampaignQuietWatch';
 import {
   _resetCampaignSyncTransportsForTest,
-  APPLICATION_CONFIRMATION_TIMEOUT_MS,
   connectCampaignSyncTransport,
   connectStoredCampaignSyncTransport,
   getActiveCampaignSyncTransport,
 } from '@/lib/campaign/coop/campaignSyncTransport';
-import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
+import {
+  rememberHostedCoopMatch,
+  storeCoopCampaignToken,
+} from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
+import { openCoopRuntimeSession } from '@/lib/campaign/coop/coopRuntimeSession';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
 import {
   resetCampaignStore,
@@ -137,13 +140,14 @@ function storeToken(playerId: string): void {
   });
 }
 
-function mount(role: 'host' | 'guest') {
+function mount(role: 'host' | 'guest', dashboardMount = false) {
   const campaign = campaignFor(role);
   campaignStoreApi().getState().switchCampaign(campaign);
   return render(
     <CampaignCoopRouteSurfaceConnected
       campaign={campaign}
       routeId="dashboard"
+      dashboardMount={dashboardMount}
     />,
   );
 }
@@ -189,6 +193,8 @@ describe('CampaignCoopRouteSurfaceConnected creator binding (P2CG1G2)', () => {
     useCampaignMirrorStore.getState().reset();
     resetCampaignStore();
     window.sessionStorage.clear();
+    window.localStorage.clear();
+    rememberHostedCoopMatch(MATCH_ID, 'host-player');
   });
 
   afterEach(() => {
@@ -198,6 +204,37 @@ describe('CampaignCoopRouteSurfaceConnected creator binding (P2CG1G2)', () => {
     useCampaignMirrorStore.getState().reset();
     resetCampaignStore();
     window.sessionStorage.clear();
+  });
+
+  it('tells the host whether the review is connected', async () => {
+    const strip = () => screen.getByTestId('gm-lifecycle-state');
+    const signedOut = mount('host', true);
+    await settled();
+    expect(strip()).toHaveTextContent(/not signed in as the host here/i);
+    expect(strip()).toHaveAttribute('data-state', 'blocked');
+    signedOut.unmount();
+
+    storeToken('host-player');
+    mount('host', true);
+    await settled();
+    expect(strip()).toHaveTextContent('Campaign is up to date.');
+
+    act(() => mockSockets[0].close());
+    expect(strip()).toHaveAttribute('data-state', 'reconnecting');
+    expect(strip()).toHaveTextContent(/is being restored/i);
+
+    act(() => getActiveCampaignSyncTransport(MATCH_ID)?.close());
+    expect(strip()).toHaveTextContent(/no longer connected/i);
+  });
+
+  it('opens no host connection in a browser that does not host the session', async () => {
+    window.localStorage.clear();
+    jest.mocked(openCoopRuntimeSession).mockClear();
+    mount('host');
+    await settled();
+
+    expect(connectSpy).not.toHaveBeenCalled();
+    expect(openCoopRuntimeSession).not.toHaveBeenCalled();
   });
 
   it.each<['host' | 'guest', string]>([
@@ -267,7 +304,7 @@ describe('CampaignCoopRouteSurfaceConnected creator binding (P2CG1G2)', () => {
     mount('host');
     await settled();
     await act(async () => {
-      jest.advanceTimersByTime(2 * APPLICATION_CONFIRMATION_TIMEOUT_MS);
+      jest.advanceTimersByTime(2 * QUIET_WINDOW_MS);
     });
     await settled();
 

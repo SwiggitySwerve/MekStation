@@ -8,8 +8,12 @@ import path from 'node:path';
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type { IUnitCombatState } from '@/types/campaign/UnitCombatState';
 
+import { unitNewPrice } from '@/lib/campaign/maxState/unitNewPrice';
 import { resetCanonicalUnitService } from '@/services/units/CanonicalUnitService';
-import { resetNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
+import {
+  getNodeCanonicalUnitService,
+  resetNodeCanonicalUnitService,
+} from '@/services/units/NodeCanonicalUnitService';
 import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
@@ -132,6 +136,12 @@ it('reports a finished mission, the same each time, and nothing before', async (
     armorRemaining: { center_torso: 11, left_arm: 0 },
     openingCondition: { armor: { center_torso: 11, left_arm: 0 } },
   });
+  // Salvage values the enemy from this; the day has no catalog to read.
+  const atlas = unitNewPrice(
+    getNodeCanonicalUnitService().getByIdSync('atlas-as7-d'),
+  );
+  expect(atlas?.cBills).toBeGreaterThan(0);
+  expect(outcome?.opponentNewPrices).toEqual({ 'atlas-as7-d': atlas });
   expect(await readCoopMissionOutcome(store, finished)).toEqual(outcome);
   expect(
     await readCoopMissionOutcome(store, {

@@ -2,7 +2,11 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 
-import { _resetDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
+import { _resetRateLimitBucketsForTests } from '@/lib/api/security';
+import {
+  _resetDefaultMatchStore,
+  getDefaultMatchStore,
+} from '@/lib/multiplayer/server/getDefaultMatchStore';
 import handler from '@/pages/api/multiplayer/matches';
 
 jest.mock('@/lib/multiplayer/server/auth', () => ({
@@ -85,6 +89,7 @@ function createdMeta(
 describe('POST /api/multiplayer/matches fog config', () => {
   beforeEach(() => {
     _resetDefaultMatchStore();
+    _resetRateLimitBucketsForTests();
   });
 
   it('seats a tactical host in the first human seat and adds no spectator', async () => {
@@ -182,28 +187,75 @@ describe('POST /api/multiplayer/matches fog config', () => {
     ]);
   });
 
-  it('refuses a match with a vehicle no battle can use', async () => {
+  it('refuses a match with a unit no battle can use', async () => {
     const { req, res, result } = mockReqRes({
       config: { mapRadius: 8, turnLimit: 20 },
       layout: '1v1',
       displayName: 'Host',
       unitBootstrap: [
         {
-          unitId: 'host-tank',
-          unitRef: 'vehicles:devastator-ii-superheavy-tank',
+          unitId: 'host-gun',
+          unitRef: 'gunemplacements:x',
           side: 'player',
-          name: 'Devastator II',
+          name: 'Gun Emplacement',
         },
       ],
     });
 
     await handler(req, res);
 
+    const error = expect.stringContaining('are for look-up only');
     expect(result.statusCode).toBe(400);
     expect(result.body).toEqual({
       code: 'UNSUPPORTED_BATTLE_UNIT',
-      error:
-        'Devastator II has six armor sides, and battles cannot use vehicles that large yet. Choose another unit.',
+      error,
+      units: [{ unitId: 'host-gun', error }],
     });
+  });
+
+  it('refuses a unit that does not exist, and creates no match', async () => {
+    const { req, res, result } = mockReqRes({
+      config: { mapRadius: 8, turnLimit: 20 },
+      layout: '1v1',
+      displayName: 'Host',
+      unitBootstrap: [
+        { unitId: 'host-mech', unitRef: 'no-such-mech', side: 'player' },
+      ],
+    });
+
+    await handler(req, res);
+
+    expect(result.statusCode).toBe(400);
+    expect(result.body).toMatchObject({
+      units: [
+        {
+          unitId: 'host-mech',
+          error: 'This unit is not in the catalog. Choose another one.',
+        },
+      ],
+    });
+    expect(
+      await getDefaultMatchStore().listMatches({ status: 'lobby' }),
+    ).toEqual([]);
+  });
+
+  it('names units from the catalog, whatever the request calls them', async () => {
+    const { req, res, result } = mockReqRes({
+      config: { mapRadius: 8, turnLimit: 20 },
+      layout: '1v1',
+      displayName: 'Host',
+      unitBootstrap: [
+        {
+          unitId: 'host-mech',
+          unitRef: 'griffin-grf-1n',
+          side: 'player',
+          name: 'Atlas AS7-D',
+        },
+      ],
+    });
+
+    await handler(req, res);
+
+    expect(createdMeta(result).unitBootstrap?.[0]?.name).toBe('Griffin GRF-1N');
   });
 });

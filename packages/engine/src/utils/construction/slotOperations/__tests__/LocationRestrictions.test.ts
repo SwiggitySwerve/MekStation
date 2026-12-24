@@ -384,6 +384,7 @@ describe('pinned Java mek locations', () => {
       equipment,
       MechConfiguration.BIPED,
       EngineType.STANDARD,
+      250,
       GyroType.STANDARD,
     ).filter((issue) => issue.message.includes('cannot be placed'));
 

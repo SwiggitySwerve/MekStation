@@ -134,7 +134,13 @@ function buildCombatRangeHex(
     targetState.projectedTargetUnitId === undefined
       ? undefined
       : los.engineResult.hasLOS;
+  const proneFire = {
+    optionalRules,
+    declaredWeaponIds: input.declaredWeaponIds,
+    roster: input.weapons,
+  };
   const ruleBlocker = createWeaponRuleBlocker({
+    proneFire,
     attackerUnit,
     projectedTargetUnit: targetState.projectedTargetUnit,
     directLos: targetHasDirectLos,
@@ -248,6 +254,7 @@ function buildCombatRangeHex(
       targetState.visibleTargetUnitIds.length,
     ),
     weaponEnvironmentInvalidState: deriveWeaponEnvironmentInvalidState({
+      proneFire,
       grid,
       attackerPosition: attacker.position,
       targetPosition: hex,
@@ -263,6 +270,8 @@ function buildCombatRangeHex(
     attackerId: attacker.unitId,
     attackerIsEvading: attackerUnit?.isEvading === true,
     attackerSprintedThisTurn: attackerUnit?.sprintedThisTurn === true,
+    attackerMadeMovementAttack:
+      attackerUnit?.madeMovementAttackThisTurn === true,
   });
   const attackable =
     targetState.projectedTargetUnitId !== undefined &&

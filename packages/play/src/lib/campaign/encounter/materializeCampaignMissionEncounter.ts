@@ -31,9 +31,9 @@ import type { OwnedForceMaterializationResult } from './campaignOwnedForceMateri
 import { ownedPlayerForceUnits } from './campaignOwnedForceMaterialization';
 import {
   encounterExists,
-  encounterFieldsCurrentDesigns,
+  encounterFieldsUnits,
   encounterWasFought,
-  syncEncounterQuirkRule,
+  syncEncounterCampaignRules,
   type FetchImpl,
   validateExistingEncounter,
 } from './materializeCampaignMissionEncounter.api';
@@ -223,6 +223,12 @@ export async function materializeCampaignMissionEncounter({
     assertLaunchRoster(rosterUnits);
     const mission = campaign.missions.get(missionId);
     const fought = contractBattleIds(mission);
+    // Both tactical slots field onto ONE player side (co-op D1); slot
+    // attribution stays on `ownedForces.slots` for seat validation.
+    const playerUnits =
+      ownedForces?.kind === 'materialized'
+        ? ownedPlayerForceUnits(ownedForces.slots)
+        : rosterUnitsToForceUnits(rosterUnits);
     // A battle opens its own encounter, never one that belongs to another.
     const reusable = battle
       ? battle.encounterId
@@ -257,22 +263,14 @@ export async function materializeCampaignMissionEncounter({
           });
           continue;
         }
-        if (
-          rosterUnits.some((unit) =>
-            campaign.refitOrders?.some(
-              (order) =>
-                order.unitId === unit.unitId && order.status === 'completed',
-            ),
-          ) &&
-          !(await encounterFieldsCurrentDesigns(
-            scenarioId,
-            rosterUnits,
-            fetchImpl,
-          ))
-        ) {
+        if (!(await encounterFieldsUnits(scenarioId, playerUnits, fetchImpl))) {
           continue;
         }
-        await syncEncounterQuirkRule(scenarioId, campaign.options, fetchImpl);
+        await syncEncounterCampaignRules(
+          scenarioId,
+          campaign.options,
+          fetchImpl,
+        );
         logger.diagnostic({
           level: 'info',
           service: MATERIALIZER_LOG_SERVICE,
@@ -302,12 +300,6 @@ export async function materializeCampaignMissionEncounter({
       }
     }
 
-    // Both tactical slots field onto ONE player side (co-op D1); slot
-    // attribution stays on `ownedForces.slots` for seat validation.
-    const playerUnits =
-      ownedForces?.kind === 'materialized'
-        ? ownedPlayerForceUnits(ownedForces.slots)
-        : rosterUnitsToForceUnits(rosterUnits);
     const playerForceId = await createAssignedForceWithUnits({
       campaignId: campaign.id,
       name: `${campaign.name} ${mission?.name ?? missionId} Lance`,

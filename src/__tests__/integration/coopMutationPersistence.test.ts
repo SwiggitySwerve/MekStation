@@ -230,7 +230,14 @@ describe('co-op host mutation persistence', () => {
 
   const refitParams = {
     unitId: 'unit-refit',
-    currentConfiguration: DEFAULT_UNIT_CONFIGURATION,
+    work: {
+      refitClass: RefitClass.C,
+      reasons: [],
+      hours: 20,
+      parts: [],
+      systems: [],
+      technology: {},
+    },
     targetConfiguration: { ...DEFAULT_UNIT_CONFIGURATION, totalHeatSinks: 12 },
     saveDesign: async () => ({
       unitRef: 'custom-refit',

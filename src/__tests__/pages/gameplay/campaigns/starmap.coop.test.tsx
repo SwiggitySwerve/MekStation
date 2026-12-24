@@ -15,7 +15,10 @@ import {
   _resetCampaignSyncTransportsForTest,
   getActiveCampaignSyncTransport,
 } from '@/lib/campaign/coop/campaignSyncTransport';
-import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
+import {
+  rememberHostedCoopMatch,
+  storeCoopCampaignToken,
+} from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import CampaignStarmapPage from '@/pages/gameplay/campaigns/[id]/starmap';
 import {
   resetCampaignStore,
@@ -103,6 +106,7 @@ describe('Starmap on a co-op campaign', () => {
   });
 
   it("connects the host's session", async () => {
+    rememberHostedCoopMatch(MATCH_ID, 'pid_host');
     await openStarmap(createHostCoopSession('ABC234', MATCH_ID));
     expect(getActiveCampaignSyncTransport(MATCH_ID)?.role).toBe('host');
   });

@@ -9,8 +9,14 @@ import { formatCBills } from '@/types/campaign/Money';
 
 import type { CampaignGet, CampaignStore } from './useCampaignStore.types';
 
-import { appendContractPaymentActivityEntries } from './contractPaymentActivity';
-import { appendDayEventActivityEntries } from './dayEventActivity';
+import {
+  appendContractPaymentActivityEntries,
+  contractPayoutEntryId,
+} from './contractPaymentActivity';
+import {
+  appendDayEventActivityEntries,
+  dayEventCauses,
+} from './dayEventActivity';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 
 export function campaignDayFor(campaign: ICampaign): number {
@@ -36,6 +42,8 @@ export function emitDailyActivityEntries(
       campaignDate: report.date.toISOString().slice(0, 10),
     });
   const isoNow = new Date().toISOString();
+  // The entry that ended each contract, if it was not by being fulfilled.
+  const ended = new Map<unknown, string>();
   for (const heal of report.healedPersonnel) {
     append({
       id: `act-medical-${heal.personId}-${dayId}`,
@@ -51,8 +59,10 @@ export function emitDailyActivityEntries(
     });
   }
   for (const exp of report.expiredContracts) {
+    const id = `act-finances-contract-expiry-${exp.contractId}-${dayId}`;
+    ended.set(exp.contractId, id);
     append({
-      id: `act-finances-contract-expiry-${exp.contractId}-${dayId}`,
+      id,
       category: 'finances',
       timestamp: isoNow,
       campaignDay: dayNumber,
@@ -65,10 +75,17 @@ export function emitDailyActivityEntries(
       },
     });
   }
+  for (const { type, data } of events) {
+    if (type !== 'contract_closed' && type !== 'contract_payment') continue;
+    const contractId = String(data?.contractId);
+    ended.set(contractId, contractPayoutEntryId(campaignId, contractId, dayId));
+  }
+  const causeOf = dayEventCauses(events, campaignId, dayId, ended);
   appendContractPaymentActivityEntries(append, report.campaign, events, {
     campaignDay: dayNumber,
     dayId,
     timestamp: isoNow,
+    causeOf,
   });
   emitDailyCostEntry(append, report, dayNumber, dayId, isoNow);
   appendDayEventActivityEntries(
@@ -76,6 +93,39 @@ export function emitDailyActivityEntries(
     events,
     { campaignId, campaignDay: dayNumber, dayId, timestamp: isoNow },
     useCampaignRosterStore.getState().units,
+    causeOf,
+  );
+}
+
+/** The entries of a battle applied outside a day step: review page or Retry. */
+export function emitBattleActivityEntries(
+  write: CampaignStore['appendActivityLogEntry'],
+  campaign: ICampaign,
+  events: readonly IDayEvent[],
+): void {
+  const append: typeof write = (entry) =>
+    write({
+      ...entry,
+      campaignId: campaign.id,
+      campaignDate: campaign.currentDate.toISOString().slice(0, 10),
+    });
+  const day = {
+    campaignId: campaign.id,
+    campaignDay: campaignDayFor(campaign),
+    dayId: campaign.currentDate.toISOString().slice(0, 10),
+    timestamp: new Date().toISOString(),
+  };
+  const causeOf = dayEventCauses(events, day.campaignId, day.dayId);
+  appendContractPaymentActivityEntries(append, campaign, events, {
+    ...day,
+    causeOf,
+  });
+  appendDayEventActivityEntries(
+    append,
+    events,
+    day,
+    useCampaignRosterStore.getState().units,
+    causeOf,
   );
 }
 

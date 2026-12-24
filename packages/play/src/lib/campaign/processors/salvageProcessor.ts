@@ -44,7 +44,13 @@ import type {
 import type { ICampaignWithBattleState } from './postBattleProcessor';
 
 import { DayPhase } from '../dayPipeline';
-import { computeSalvage, summarizeAllocation } from '../salvage/salvageEngine';
+import {
+  computeSalvage,
+  summarizeAllocation,
+  type SalvageNewPrices,
+  type UnitMetadataLookup,
+} from '../salvage/salvageEngine';
+import { wreckFacts } from '../salvage/wreckDesigns';
 
 // =============================================================================
 // Extended Campaign Surface
@@ -92,10 +98,17 @@ export interface ISalvageProcessed {
  * Outcomes without a contractId (standalone skirmish) still get a
  * recorded allocation — but it's empty. We still mark the matchId as
  * processed so reruns are no-ops.
+ *
+ * What the enemies' designs are called and cost comes from a caller that can
+ * read them. A design without a price is valued from an estimate.
  */
 function processOutcome(
   campaign: ICampaignWithSalvageState,
   outcome: ICombatOutcome,
+  designs: {
+    readonly newPrices?: SalvageNewPrices;
+    readonly lookup?: UnitMetadataLookup;
+  },
 ): {
   campaign: ICampaignWithSalvageState;
   summary: ISalvageProcessed;
@@ -151,7 +164,10 @@ function processOutcome(
 
   let allocation: ISalvageAllocation;
   try {
-    allocation = computeSalvage(outcome, contract);
+    allocation = computeSalvage(outcome, contract, {
+      priceOptions: campaign.options,
+      ...designs,
+    });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     logger.error(
@@ -205,7 +221,7 @@ function processOutcome(
       type: 'salvage_allocated',
       description: persistedAllocation.exchangePaid
         ? `The employer kept the salvage and paid ${new Money(persistedAllocation.exchangePaid).format()} for your share`
-        : `Salvage resolved for battle ${outcome.matchId}: ${persistedAllocation.mercenaryAward.candidates.length} merc / ${persistedAllocation.employerAward.candidates.length} employer`,
+        : `Salvage divided: ${persistedAllocation.mercenaryAward.candidates.length} for the company, ${persistedAllocation.employerAward.candidates.length} for the employer`,
       severity: 'info',
       data: {
         matchId: outcome.matchId,
@@ -286,10 +302,13 @@ export function applySalvage(
   outcome: ICombatOutcome,
   campaign: ICampaignWithSalvageState,
   consultArtifactUse: CampaignArtifactUseConsult,
+  newPrices?: SalvageNewPrices,
 ): ApplySalvageResult;
 export function applySalvage(
   outcome: ICombatOutcome,
   campaign: ICampaignWithSalvageState,
+  consultArtifactUse?: undefined,
+  newPrices?: SalvageNewPrices,
 ): {
   campaign: ICampaignWithSalvageState;
   summary: ISalvageProcessed;
@@ -298,6 +317,7 @@ export function applySalvage(
   outcome: ICombatOutcome,
   campaign: ICampaignWithSalvageState,
   consultArtifactUse?: CampaignArtifactUseConsult,
+  newPrices?: SalvageNewPrices,
 ): ApplySalvageResult {
   // Refuse before compute-and-persist: an invalidated matchId must not
   // grow salvage allocations or the reported-id set.
@@ -306,7 +326,7 @@ export function applySalvage(
     artifactId: outcome.matchId,
   });
   if (refused) return refused;
-  const result = processOutcome(campaign, outcome);
+  const result = processOutcome(campaign, outcome, { newPrices });
   return { campaign: result.campaign, summary: result.summary };
 }
 
@@ -399,7 +419,7 @@ export const salvageProcessor: IDayProcessor = {
     let working: ICampaignWithSalvageState = extended;
     const events: IDayEvent[] = [];
     for (const outcome of unique) {
-      const result = processOutcome(working, outcome);
+      const result = processOutcome(working, outcome, wreckFacts(outcome));
       working = result.campaign;
       events.push(...result.events);
     }

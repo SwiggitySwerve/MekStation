@@ -9,9 +9,11 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 import { z } from 'zod';
 
 import { rejectUnlessSameHost } from '@/lib/api/sameHostGuard';
+import { SoloSeatRefused } from '@/lib/campaign/authority/soloAssignment';
 import { soloDatabase } from '@/lib/campaign/authority/soloAuthority';
 import { StaleHouseRulesError } from '@/lib/campaign/authority/soloCampaign';
 import { SoloEnrollmentError } from '@/lib/campaign/authority/soloEnrollment';
+import { SoloHiringRefused } from '@/lib/campaign/authority/soloHiring';
 import { SoloOperationConflict } from '@/lib/campaign/authority/soloOperationConflict';
 import { SoloRecoveryRefused } from '@/lib/campaign/authority/soloRecovery';
 import { assertSoloWorkspace } from '@/lib/campaign/authority/soloWorkspace';
@@ -22,6 +24,7 @@ import { SoloDeploymentCapacityError } from '@/lib/campaign/battle/soloDeploymen
 import { StaleBattleReviewError } from '@/lib/campaign/battle/soloEncounter';
 import { soloOperationDesk } from '@/lib/campaign/battle/soloOperations';
 import { soloApiPath } from '@/lib/campaign/soloRoutes';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import {
   hasSoloBinding,
@@ -65,6 +68,12 @@ function reportFailure(res: NextApiResponse, error: unknown) {
     return res
       .status(422)
       .json({ code: 'RECOVERY_REFUSED', error: error.message });
+  if (error instanceof SoloSeatRefused)
+    return res.status(422).json({ code: 'SEAT_REFUSED', error: error.message });
+  if (error instanceof SoloHiringRefused)
+    return res
+      .status(422)
+      .json({ code: 'HIRING_REFUSED', error: error.message });
   if (error instanceof CampaignActionRefused) {
     // Invalid engine events can contain the rejected command and private rolls.
     const message = /^[A-Za-z][A-Za-z .'-]{1,120}$/.test(error.message)
@@ -194,6 +203,8 @@ export default async function handler(
       res.status(200).json({ campaignId });
       return;
     }
+    // The desk and its commands draw contract offers, which need the map.
+    await loadStarMap();
     if (command) {
       res.status(200).json(await executeSoloRequest(access, command));
       return;

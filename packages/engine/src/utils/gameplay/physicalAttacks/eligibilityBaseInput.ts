@@ -2,13 +2,16 @@ import { type IUnitGameState, MovementType } from '@/types/gameplay';
 
 import type { IEligibilityContext } from './eligibilityContext';
 
+import { swarmHostId } from '../battlearmor/swarm';
+import { paysForSpotting } from '../designatorMarkers';
 import { raisedShieldArms } from '../shields';
 import { physicalAttackCircumstances } from './circumstances';
 import { isTargetDirectlyAhead, isTargetInFrontArc } from './displacement';
 import { physicalAttackUnitHeight } from './elevation';
+import { frontLegsFired } from './kickLeg';
+import { physicalFlightFacts } from './targetFlight';
 import {
   type IPhysicalAttackInput,
-  isPhysicalAirborneVtolOrWigeTarget,
   physicalTargetObjectTypeForUnitType,
 } from './types';
 import {
@@ -25,11 +28,6 @@ function canonicalBrushOffTargetUnitType(
   return unit.unitType?.toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
-function swarmingHostId(unit: IUnitGameState): string | undefined {
-  if (unit.combatState?.kind !== 'squad') return undefined;
-  return unit.combatState.state.swarmingUnitId;
-}
-
 function targetIsSwarmingInfantryOnAttacker(
   attackerId: string,
   target: IUnitGameState,
@@ -39,7 +37,7 @@ function targetIsSwarmingInfantryOnAttacker(
   const canonical = canonicalBrushOffTargetUnitType(target);
   if (canonical !== 'infantry' && canonical !== 'battlearmor') return false;
 
-  const hostId = swarmingHostId(target);
+  const hostId = swarmHostId(target);
   return hostId === undefined || hostId === attackerId;
 }
 
@@ -52,20 +50,8 @@ function attackerAirborneVtolOrWige(
     isAirborneVTOLOrWiGEForPhysicalAttack(
       attacker,
       context.attackerMovementMode,
+      context.terrainContext?.attackerTerrainFeatures,
     )
-  );
-}
-
-function targetAirborneVtolOrWigeReachable(
-  target: IUnitGameState,
-  context: IEligibilityContext,
-): boolean {
-  if (context.attackerJumpMP === undefined) return false;
-  if (context.elevationDifference === undefined) return false;
-  return isPhysicalAirborneVtolOrWigeTarget(
-    target.unitType,
-    target.motionType,
-    target.isAirborne,
   );
 }
 
@@ -202,7 +188,8 @@ export function buildEligibilityBaseInput(options: {
     targetUnitType: context.targetUnitType ?? target.unitType,
     targetPilotingSkill: target.piloting,
     attackerEvading: attacker.isEvading,
-    attackerSpotting: attacker.isSpotting,
+    attackerSpotting: paysForSpotting(attacker),
+    attackerFiredThisTurn: context.attackerFiredThisTurn,
     attackerLoadingOrUnloadingCargo: attacker.isLoadingOrUnloadingCargo,
     retractableBladeExtended: context.retractableBladeExtended,
     attackerTargetedByDisplacementAttackerId:
@@ -225,10 +212,6 @@ export function buildEligibilityBaseInput(options: {
     targetIsPushing: target.isPushing,
     targetDisplacementAttackTargetId: target.displacementAttackTargetId,
     targetedByDisplacementAttackerId: target.targetedByDisplacementAttackerId,
-    targetIsAirborneVTOLorWIGE: targetAirborneVtolOrWigeReachable(
-      target,
-      context,
-    ),
     attackerJumpMP: context.attackerJumpMP,
     attackerOccupiedBuildingId: attacker.occupiedBuildingId,
     targetOccupiedBuildingId: target.occupiedBuildingId,
@@ -276,6 +259,7 @@ export function buildEligibilityBaseInput(options: {
     rightLegWet: context.rightLegWet,
     leftLegWeaponFiredThisTurn: context.leftLegWeaponFiredThisTurn,
     rightLegWeaponFiredThisTurn: context.rightLegWeaponFiredThisTurn,
+    ...frontLegsFired(context),
     standingAttackerHeightAboveTargetHeight:
       context.standingAttackerHeightAboveTargetHeight,
     proneTargetElevationInRange: context.proneTargetElevationInRange,
@@ -290,6 +274,7 @@ export function buildEligibilityBaseInput(options: {
     elevationDifference: context.elevationDifference,
     elevationContext: context.elevationContext,
     terrainContext: context.terrainContext,
+    ...physicalFlightFacts(attacker, target, context.terrainContext),
   } as const;
 
   return baseInput;

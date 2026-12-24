@@ -21,6 +21,9 @@
 import { getHeatMovementPenalty } from '@/constants/heat';
 import {
   composedJumpHexes,
+  draftFacing,
+  intentToMovementDeclaration,
+  isGearedDraft,
   plannedMovementDeclaration,
   selectLedgerTotalMpForMode,
   selectSameHexTurn,
@@ -41,12 +44,22 @@ import {
   type PostureActionType,
 } from '@/types/gameplay';
 import { forecastAcceptedMove } from '@/utils/gameplay/movement/acceptedMoveForecast';
+import {
+  backwardMover,
+  mayMoveBackward,
+  oppositeFacing,
+} from '@/utils/gameplay/movement/backwardMove';
 import { validateCommittedMovement } from '@/utils/gameplay/movement/commitValidation';
 import { resolveMovementCapabilityWithUnitLegProfile } from '@/utils/gameplay/movement/lateralShift';
 import {
   calculateAttackerMovementModifier,
   calculateMovementHeat,
 } from '@/utils/gameplay/movement/modifiers';
+import {
+  movingOnRefusal,
+  mpSpentBeforeFall,
+} from '@/utils/gameplay/movement/movingOnAfterFall';
+import { sprintBlockedReason } from '@/utils/gameplay/movement/sprint';
 import {
   hasPendingStandaloneStandUp,
   jumpPostureBlockedReason,
@@ -129,11 +142,12 @@ export function appendWaypointReducer(
   const locomotionIndex = state.items.findIndex(
     (item) => item.kind === 'locomotion',
   );
+  const geared = state.backward ? { ...leg, backward: true as const } : leg;
 
   if (locomotionIndex === -1) {
     const item: IIntentItem = {
       kind: 'locomotion',
-      legs: [leg],
+      legs: [geared],
       finalFacing,
     };
     return { ...state, items: [...state.items, item], lockedMode: null };
@@ -145,7 +159,7 @@ export function appendWaypointReducer(
   >;
   const updated: IIntentItem = {
     kind: 'locomotion',
-    legs: [...existing.legs, leg],
+    legs: [...existing.legs, geared],
     finalFacing,
   };
   const items = state.items.map((item, i) =>
@@ -243,8 +257,10 @@ export function setFinalFacingReducer(
 }
 
 /**
- * Turn walking backwards on or off. A route only fits the direction it was
- * planned in, so it is dropped; the posture orders stay.
+ * Turn walking backwards on or off. The legs already placed keep their own
+ * direction and the next one takes the new one. The picked final facing stays
+ * the unit's, so it is turned round with the frame it is held in. A drafted
+ * same-hex turn is dropped.
  */
 export function setBackwardReducer(
   state: IMovementIntentState,
@@ -252,7 +268,11 @@ export function setBackwardReducer(
 ): IMovementIntentState {
   if (Boolean(state.backward) === backward) return state;
   return {
-    items: state.items.filter((item) => item.kind !== 'locomotion'),
+    items: withoutSameHexTurn(state.items).map((item) =>
+      item.kind === 'locomotion'
+        ? { ...item, finalFacing: oppositeFacing(item.finalFacing) }
+        : item,
+    ),
     lockedMode: null,
     ...(backward ? { backward: true } : {}),
   };
@@ -281,11 +301,13 @@ export function lockInReducer(
 
 /**
  * The candidate movement modes projected as Movement Budgets. Walk/Run/Jump
- * are the intent-first budgets; Jump is only offered when the unit has jump MP.
+ * are the intent-first budgets; Jump is only offered when the unit has jump MP,
+ * and Sprint only under the optional rule (`sprintBlockedReason`).
  */
 const CANDIDATE_MODES: readonly MovementType[] = [
   MovementType.Walk,
   MovementType.Run,
+  MovementType.Sprint,
   MovementType.Jump,
 ];
 
@@ -402,9 +424,26 @@ export function selectBudgetOptions(
       ) ?? context.capability)
     : context.capability;
 
+  const { capability } = context;
+  const goesBackward =
+    capability.backward === true ||
+    state.items.some(
+      (item) =>
+        item.kind === 'locomotion' && item.legs.some((leg) => leg.backward),
+    );
   const options: IBudgetOption[] = [];
   for (const mode of CANDIDATE_MODES) {
-    if (context.capability.backward && mode !== MovementType.Walk) continue;
+    if (goesBackward && !mayMoveBackward(capability, mode)) continue;
+    if (
+      mode === MovementType.Sprint &&
+      sprintBlockedReason(
+        effectiveCapability,
+        context.session?.config.optionalRules,
+      )
+    ) {
+      continue;
+    }
+    if (resolvedUnit && movingOnRefusal(resolvedUnit, mode)) continue;
     const budgetMp = getEnvironmentalMaxMP(
       effectiveCapability,
       mode,
@@ -437,7 +476,9 @@ export function selectBudgetOptions(
         mode,
         budgetMp,
         ledgerMp:
-          selectLedgerTotalMpForMode(state, mode) + implicitStandingCost,
+          selectLedgerTotalMpForMode(state, mode) +
+          implicitStandingCost +
+          (resolvedUnit ? mpSpentBeforeFall(resolvedUnit) : 0),
         jumpHexes,
         movementHeatProfile: context.movementHeatProfile,
         partialWingJumpBonus: effectiveCapability.partialWingJumpBonus,
@@ -491,24 +532,41 @@ export function selectRouteCheckedBudgetOptions(
   if (!resolvedUnit) return options;
   const optionalRules =
     routeCheck.optionalRules ?? context.session?.config.optionalRules;
+  // Legs that mix directions are checked as the unit really stands; a draft
+  // all one way is checked as it was planned (see `draftFacing`).
+  const geared = isGearedDraft(state);
+  const unit =
+    geared && state.backward ? backwardMover(resolvedUnit) : resolvedUnit;
+  const capability = geared
+    ? { ...context.capability, backward: undefined, backwardLevels: undefined }
+    : context.capability;
 
   return options.map((option) => {
     if (!option.affordable) return option;
-    const declaration = plannedMovementDeclaration(
-      state,
-      option.mode,
-      resolvedUnit.position,
-      resolvedUnit.facing,
-    );
+    const declaration = geared
+      ? intentToMovementDeclaration(
+          state,
+          option.mode,
+          unit.position,
+          draftFacing(state, resolvedUnit.facing),
+        )
+      : plannedMovementDeclaration(
+          state,
+          option.mode,
+          unit.position,
+          unit.facing,
+        );
     if (!declaration) return option;
     const lockIn = validateCommittedMovement({
       grid: routeCheck.grid,
-      unit: resolvedUnit,
+      unit,
       to: declaration.destination,
       facing: declaration.facing,
       movementType: declaration.movementType,
-      capability: context.capability,
+      capability,
       path: declaration.path,
+      backward: declaration.backward,
+      backwardHexes: declaration.backwardHexes,
       hasJustStood,
       environmentalConditions,
       optionalRules,
@@ -527,9 +585,9 @@ export function selectRouteCheckedBudgetOptions(
     const forecast = context.session?.currentState.units[resolvedUnit.id]
       ? forecastAcceptedMove({
           session: context.session,
-          unit: resolvedUnit,
+          unit,
           grid: routeCheck.grid,
-          capability: context.capability,
+          capability,
           movementType: declaration.movementType,
           to: declaration.destination,
           facing: declaration.facing,

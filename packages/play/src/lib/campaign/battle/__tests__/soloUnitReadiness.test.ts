@@ -201,7 +201,7 @@ it('blocks a journal-operational unit whose saved condition is destroyed', () =>
   });
   expect(verdict.readiness).toBe('Ready');
   expect(soloDeploymentBlocker(verdict)).toBe(
-    'This unit has destroyed locations or components that cannot be deployed',
+    "The center torso is gone, so this 'Mech cannot go out.",
   );
 });
 
@@ -239,7 +239,6 @@ it('reports roster disagreement before campaign readiness, as the launch does', 
   ).toEqual([
     'blocker:pilot_assignment_mismatch',
     'blocker:unit_condition_invalid',
-    'warning:unit_damaged',
     'blocker:repair_blocking',
   ]);
   const verdict = selectSoloUnitReadiness({

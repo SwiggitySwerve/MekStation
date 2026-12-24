@@ -145,6 +145,12 @@ section.details[data-battle-panel='orders'] {
   box-shadow: none;
   backdrop-filter: none;
 }
+/* The swarmed driver's order comes with a sentence and needs more room. */
+section.details[data-battle-panel='orders']:has(
+    [data-testid='shake-off-swarm-button']
+  ) {
+  max-height: min(320px, var(--panel-room));
+}
 .details[data-battle-panel] > header {
   justify-content: space-between;
   gap: 1px;
@@ -288,6 +294,15 @@ section.details[data-battle-panel='orders'] {
     max-height: min(32cqh, 190px);
     overflow-y: auto;
     overscroll-behavior: contain;
+  }
+  /* The commit button lies over the foot of the open group. */
+  .details[data-battle-panel]
+    > div:not([hidden]):has(+ div:not([hidden], :empty)) {
+    padding-bottom: 57px;
+  }
+  .details[data-battle-panel]
+    > div:has([data-testid='shake-off-swarm-button']) {
+    max-height: min(50cqh, 300px);
   }
   section[data-battle-panel='checks']:has(.checks) {
     left: calc(var(--panel-left) + 46px);

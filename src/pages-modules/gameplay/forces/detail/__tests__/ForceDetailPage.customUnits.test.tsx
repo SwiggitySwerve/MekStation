@@ -92,7 +92,6 @@ jest.mock(
     ForceErrorBanner: () => null,
     ForceHeaderActions: () => null,
     ForceLoadingState: () => <div data-testid="force-loading-state" />,
-    ForcePilotsLinkBar: () => null,
   }),
 );
 

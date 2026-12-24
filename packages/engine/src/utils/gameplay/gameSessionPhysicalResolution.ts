@@ -13,6 +13,7 @@ import { entryAt, itemAt } from '@/utils/indexed';
 import type { DiceRoller } from './diceTypes';
 import type { IPhysicalAttackContext } from './gameSessionPhysicalHelpers';
 
+import { appendSwarmOrderEvents } from './battlearmor/swarmSession';
 import { settleFallsOnUnits } from './fallOnUnit';
 import {
   createPhysicalAttackResolvedEvent,
@@ -20,6 +21,7 @@ import {
 } from './gameEvents';
 import { hasUnitDestroyedEvent } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
+import { appendPhysicalCriticalChecks } from './gameSessionPhysicalCriticals';
 import { appendPhysicalAttackDamageEvents } from './gameSessionPhysicalDamageEvents';
 import {
   computeResolvedPhysicalDisplacementOutcome,
@@ -34,9 +36,11 @@ import { buildPhysicalAttackInput } from './gameSessionPhysicalInput';
 import { appendPhysicalAttackPsrEvents } from './gameSessionPhysicalPsrEvents';
 import {
   appendInvalidPhysicalResolution,
+  departedTargetReason,
   selectedINarcPodForBrushOff,
 } from './gameSessionPhysicalSupport';
 import { appendDisplacementMines } from './minefields/sessionMines';
+import { gridWithGroundedDropShips } from './movement/occupancy';
 import {
   physicalTargetObjectInvalidReason,
   resolvePhysicalAttack,
@@ -44,6 +48,7 @@ import {
 } from './physicalAttacks';
 import { rollChainWhipSnare } from './physicalAttacks/chainWhip';
 import { withHeadHitEdge } from './physicalAttacks/resolution';
+import { zweihanderCriticalLocations } from './physicalAttacks/zweihander';
 import { physicalWindowStart } from './physicalTiming';
 
 type UnitState = IGameSession['currentState']['units'][string];
@@ -138,7 +143,9 @@ export function resolvePhysicalAttackDeclaration(options: {
     );
   }
   const displacementOutcome = computeResolvedPhysicalDisplacementOutcome({
-    grid,
+    grid:
+      grid &&
+      gridWithGroundedDropShips(grid, currentSession.currentState.units),
     attackType: payload.attackType,
     attacker: attackerState,
     target: targetState,
@@ -200,6 +207,17 @@ export function resolvePhysicalAttackDeclaration(options: {
     d6Roller,
     grid,
   });
+  currentSession = appendPhysicalCriticalChecks(currentSession, {
+    unitId: payload.attackerId,
+    sourceUnitId: payload.attackerId,
+    locations: zweihanderCriticalLocations(
+      input,
+      result,
+      payload.limb ?? context.limb,
+    ),
+    d6Roller,
+  });
+  currentSession = appendSwarmOrderEvents(currentSession, payload, result);
   const targetSnared = rollChainWhipSnare(
     input,
     result,
@@ -218,6 +236,7 @@ export function resolvePhysicalAttackDeclaration(options: {
     impossibleDisplacementDestroyedUnitId,
     chargeHitDisplacementBlocked,
     dfaMissFallApplies,
+    grid,
   });
 
   currentSession = appendShovedUnitFalls(currentSession, {
@@ -266,10 +285,7 @@ function resolvedTargetOrInvalidReason(
       ) ?? 'TargetMissing'
     );
   }
-  if (targetState.destroyed) return 'TargetDestroyed';
-  if (targetState.hasRetreated) return 'TargetRetreated';
-  if (targetState.hasEjected) return 'TargetEjected';
-  return targetState;
+  return departedTargetReason(targetState) ?? targetState;
 }
 
 function appendResolvedEvent(options: {

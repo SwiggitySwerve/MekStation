@@ -847,7 +847,7 @@ test.describe('Guided battle on a touchscreen @game', () => {
       .tap();
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(logButton(page)).toHaveAccessibleName(
-      'Battle log, step 15 of 68',
+      'Battle log, step 15/68',
     );
     await page.addStyleTag({ content: 'html{font-size:200% !important;}' });
     for (const [width, height] of [
@@ -906,7 +906,7 @@ test.describe('Guided battle on a touchscreen @game', () => {
     await expect(weapons).toHaveText(['ML', 'PPC']);
     await weapons.nth(1).tap();
     await expect(logButton(page)).toHaveAccessibleName(
-      'Battle log, step 48 of 68',
+      'Battle log, step 48/68',
     );
     await expect(
       page.getByRole('region', { name: 'Current action' }),
@@ -1008,7 +1008,7 @@ test.describe('Guided battle on a touchscreen @game', () => {
     await checkFigures(page.getByTestId('demo-board'), CAST_PRINTS);
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(logButton(page)).toHaveAccessibleName(
-      'Battle log, step 15 of 68',
+      'Battle log, step 15/68',
     );
     await expect(timeline).toHaveCount(0);
     const caption = page.getByRole('region', { name: 'Current action' });
@@ -1072,7 +1072,7 @@ test.describe('Guided battle on a touchscreen @game', () => {
     await expect(dialog).toHaveCount(0);
     await expect(caption).toBeFocused();
     await expect(logButton(page)).toHaveAccessibleName(
-      'Battle log, step 16 of 68',
+      'Battle log, step 16/68',
     );
     await logButton(page).tap();
     await expect(next).toHaveAttribute('aria-current', 'step');
@@ -1091,7 +1091,7 @@ test.describe('Guided battle on a touchscreen @game', () => {
       await page.setViewportSize({ width, height });
       await expectBoardFits(page);
       await expect(logButton(page)).toHaveAccessibleName(
-        'Battle log, step 15 of 68',
+        'Battle log, step 15/68',
       );
       await expectLandingPair(caption);
       await frame(page, info, 'touch-' + width + 'x' + height);

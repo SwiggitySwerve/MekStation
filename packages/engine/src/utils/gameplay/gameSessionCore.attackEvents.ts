@@ -40,6 +40,9 @@ function weaponAttackData(
     ...(weapon.guidance ? { guidance: weapon.guidance } : {}),
     ...(weapon.mode && weapon.mode !== 'Direct' ? { mode: weapon.mode } : {}),
     ...(weapon.aimedLocation ? { aimedLocation: weapon.aimedLocation } : {}),
+    ...(weapon.calledShotDirection
+      ? { calledShotDirection: weapon.calledShotDirection }
+      : {}),
     ...(weapon.nemesisShots ? { nemesisShots: weapon.nemesisShots } : {}),
     ...toHit.weaponToHits?.[index],
   }));

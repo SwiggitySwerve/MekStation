@@ -106,6 +106,16 @@ describe('encounter force selection', () => {
     ).toBeInTheDocument();
   });
 
+  it('lists the forces that arrive after the page has opened', async () => {
+    forceState.loadForces.mockImplementationOnce(async () => {
+      forceState.getForceSummaries.mockReturnValue([force('f1')]);
+      return undefined;
+    });
+    render(<SelectForcePage />);
+
+    expect(await screen.findByTestId('force-option-f1')).toBeInTheDocument();
+  });
+
   it('assigns through the player action for the player side', async () => {
     forceState.getForceSummaries.mockReturnValue([force('f1')]);
     render(<SelectForcePage />);

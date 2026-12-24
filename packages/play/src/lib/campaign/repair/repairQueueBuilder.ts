@@ -30,6 +30,7 @@ import type {
 import { MOTIVE_SYSTEM } from '@/types/gameplay/CampaignCondition';
 
 import { partIdFor } from '../partIdentity';
+import { isBeyondRepair } from './beyondRepair';
 
 /**
  * Damage that is put right without a spare part. MekHQ e7adc2c6f
@@ -183,18 +184,14 @@ export interface IBuildTicketsInput {
  *
  * If the unit is intact, returns an empty array.
  *
- * Per the `damage-system` spec ("Destroyed Units Produce No Tickets"):
- * a unit whose `combatReady` flag is false is treated as a write-off
- * (salvage candidate) and never enters the repair queue. The salvage
- * pipeline handles those units; this builder skips them outright.
+ * A unit beyond repair (`isBeyondRepair`) never enters the repair queue.
  */
 export function buildTicketsFromUnitState(
   input: IBuildTicketsInput,
 ): IRepairTicket[] {
   const { state, maxState, matchId, createdAt } = input;
 
-  // Destroyed unit (combat-ready flag flipped) → write-off, no tickets.
-  if (state.combatReady === false) {
+  if (isBeyondRepair(state, maxState)) {
     return [];
   }
 
@@ -274,7 +271,13 @@ export function buildTicketsFromUnitState(
         ? []
         : [
             {
-              partId: component.name,
+              // A 'Mech asks for its own engine when its rating is known.
+              partId:
+                (component.componentType === 'engine' ||
+                  component.name === 'Engine') &&
+                maxState.newPrice?.enginePart
+                  ? maxState.newPrice.enginePart
+                  : component.name,
               quantity: 1,
               matched: false,
             },

@@ -58,7 +58,7 @@ function config(forcedWithdrawal: boolean): IGameConfig {
 }
 
 /** Edge resolver mirroring the engine's nearest-edge wiring. */
-const nearestEdge = () => 'north' as const;
+const nearestEdge = () => 'south' as const;
 
 /** Run the engine-style end-of-phase morale + withdrawal pass. */
 function runMoraleAndWithdrawalPass(session: IGameSession): IGameSession {
@@ -104,7 +104,7 @@ describe('Integration — morale break drives Forced Withdrawal', () => {
     // End-of-phase pass: morale folds the two losses (STEADY − 2 →
     // BROKEN), then the Forced Withdrawal check withdraws the surviving
     // player-3, then the edge-exit pass fires (player units deploy on
-    // the north edge with mapRadius 5).
+    // the south edge with mapRadius 5).
     session = runMoraleAndWithdrawalPass(session);
 
     expect(session.currentState.battleMorale?.[GameSide.Player]).toBe('BROKEN');
@@ -116,7 +116,7 @@ describe('Integration — morale break drives Forced Withdrawal', () => {
     expect(forced.some((e) => e.actorId === 'player-3')).toBe(true);
     expect(session.currentState.units['player-3'].isWithdrawing).toBe(true);
 
-    // It then reached its (north) edge and emitted UnitRetreated.
+    // It then reached its (south) edge and emitted UnitRetreated.
     expect(session.currentState.units['player-3'].hasRetreated).toBe(true);
   });
 
@@ -154,9 +154,9 @@ describe('Integration — player withdrawal resolves the game-over check', () =>
     let session = createGameSession(cfg, units);
     session = startGame(session, GameSide.Player);
 
-    // The player declares withdrawal for player-1 toward the north
+    // The player declares withdrawal for player-1 toward the south
     // edge (where player units deploy on a radius-5 map).
-    session = declarePlayerWithdrawal(session, 'player-1', 'north');
+    session = declarePlayerWithdrawal(session, 'player-1', 'south');
     session = runMoraleAndWithdrawalPass(session);
 
     // player-1 exited the map.
@@ -180,7 +180,7 @@ describe('Integration — player withdrawal resolves the game-over check', () =>
     ];
     let session = createGameSession(config(false), units);
     session = startGame(session, GameSide.Player);
-    session = declarePlayerWithdrawal(session, 'player-1', 'north');
+    session = declarePlayerWithdrawal(session, 'player-1', 'south');
 
     const declared = session.events.find(
       (e) => e.type === GameEventType.WithdrawalDeclared,

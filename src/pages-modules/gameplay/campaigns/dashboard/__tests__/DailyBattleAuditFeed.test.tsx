@@ -1,0 +1,58 @@
+import { render, screen } from '@testing-library/react';
+
+import { DailyBattleAuditFeed } from '../DailyBattleAuditFeed';
+
+it('shows an aborted battle with its icon and keeps the word', () => {
+  render(
+    <DailyBattleAuditFeed
+      entries={[
+        {
+          date: '3025-02-03',
+          matches: [
+            {
+              matchId: 'match-1',
+              contractId: null,
+              summary: 'Draw — aborted (2 pilots)',
+            },
+          ],
+          matchesProcessed: 1,
+          totalXpAwarded: 0,
+          pilotsWounded: 0,
+          pilotsKia: 0,
+          pilotsMia: 0,
+          salvageValueSecured: 0,
+          repairTicketsCreated: 0,
+          contractsClosed: [],
+        },
+      ]}
+    />,
+  );
+  const link = screen.getByTestId('audit-match-link-match-1');
+  expect(
+    screen.getByTitle('aborted').querySelector('[data-icon-name]'),
+  ).toHaveAttribute('data-icon-name', 'aborted');
+  expect(link).toHaveTextContent('aborted 2 pilots');
+});
+
+it('names a closed contract', () => {
+  render(
+    <DailyBattleAuditFeed
+      entries={[
+        {
+          date: '3025-02-03',
+          matches: [],
+          matchesProcessed: 0,
+          totalXpAwarded: 0,
+          pilotsWounded: 0,
+          pilotsKia: 0,
+          pilotsMia: 0,
+          salvageValueSecured: 0,
+          repairTicketsCreated: 0,
+          contractsClosed: ['contract-7f3a'],
+        },
+      ]}
+      contracts={new Map([['contract-7f3a', { name: 'Hold the Line' }]])}
+    />,
+  );
+  screen.getByText('Hold the Line');
+});

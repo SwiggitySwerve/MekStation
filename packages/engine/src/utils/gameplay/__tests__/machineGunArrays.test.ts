@@ -78,6 +78,7 @@ describe('machine gun arrays', () => {
         weaponName: array.name,
         perProjectile: 2,
         landedDamage: 4,
+        optionalRules: undefined,
       }),
     ).toEqual([4]);
   });

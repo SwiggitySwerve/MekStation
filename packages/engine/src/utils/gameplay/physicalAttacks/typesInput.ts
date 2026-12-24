@@ -2,9 +2,11 @@ import type { FiringArc, IComponentDamageState } from '@/types/gameplay';
 import type { LightCondition } from '@/types/gameplay/EnvironmentalConditions';
 
 import type { CriticalSlotManifest } from '../criticalHitResolution';
+import type { IGasAttackFacts } from './gasAttack';
 import type { GrappleAttackSide } from './grappleEligibility';
 import type { JumpJetAttackSelectedLeg } from './jumpJetAttackEligibility';
 import type { ILegAttackFacts } from './legAttack';
+import type { ISwarmFacts } from './swarmAttack';
 import type { ThrashAttackBlockingTerrain } from './thrashEligibility';
 import type {
   IPhysicalAttackElevationContext,
@@ -48,12 +50,21 @@ export interface IPhysicalAttackInput {
    * weapon, undamaged, in the swinging arm.
    */
   readonly attackerCriticalSlots?: CriticalSlotManifest;
+  readonly targetCriticalSlots?: CriticalSlotManifest;
   /** The arc of the attacker's torso facing that the target lies in. */
   readonly targetArcFromTorso?: FiringArc;
   /** A quad whose target is behind its legs: its kick is a mule kick. */
   readonly muleKick?: boolean;
+  /** The arc a kick reaches from: the legs' facing, a tripod's torso. */
+  readonly targetArcFromFeet?: FiringArc;
+  readonly attackerIsTripod?: boolean;
+  /** A weapon in a quad's front leg, its arm location, fired this turn. */
+  readonly leftFrontLegWeaponFiredThisTurn?: boolean;
+  readonly rightFrontLegWeaponFiredThisTurn?: boolean;
   /** Present when the attacker is a battle armor squad. */
   readonly legAttack?: ILegAttackFacts;
+  readonly gasAttack?: IGasAttackFacts;
+  readonly swarm?: ISwarmFacts;
   readonly targetIsQuad?: boolean;
   readonly weaponsFiredFromArm?: readonly string[];
   /**
@@ -100,11 +111,15 @@ export interface IPhysicalAttackInput {
    * cannot make normal physical attacks.
    */
   readonly attackerEvading?: boolean;
+  /** An attacker that sprinted makes no physical attack. */
+  readonly attackerSprinted?: boolean;
   /**
    * Source-backed spotting penalty: a unit that declared SpotAction-style
    * target spotting applies +1 to its own weapon and physical attacks.
    */
   readonly attackerSpotting?: boolean;
+  /** The attacker fired a weapon of its own this turn; AMS does not count. */
+  readonly attackerFiredThisTurn?: boolean;
   /**
    * Source-backed shared physical legality: an attacker that is loading or
    * unloading cargo cannot make physical attacks.
@@ -122,6 +137,8 @@ export interface IPhysicalAttackInput {
    */
   readonly attackerStuck?: boolean;
   readonly attackerHasModularArmor?: boolean;
+  /** The target is a large support vehicle. */
+  readonly targetIsLargeSupport?: boolean;
   /**
    * Source-backed retractable blade legality: MegaMek rejects the attack
    * when the blade is not extended. Undefined preserves legacy runtime

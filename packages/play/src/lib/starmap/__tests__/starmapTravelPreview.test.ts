@@ -6,6 +6,10 @@ import { PersonnelMarketStyle } from '@/types/campaign/markets/marketTypes';
 import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
 
 import { campaignDayStores } from '../../campaign/__tests__/campaignDayStores.test-helpers';
+import {
+  deserializeCampaignBody,
+  serializeCampaign,
+} from '../../campaign/persistence/serializeCampaign';
 import { loadStarMap } from '../starMap';
 import { buildStarmapSystemLens } from '../starmapTravelLenses';
 import {
@@ -49,7 +53,9 @@ describe('starmap travel preview', () => {
     expect(preview.fromSystem.name).toBe('Terra');
     expect(preview.destinationSystem?.name).toBe('Luthien');
     expect(preview.jumpCount).toBe(14);
-    expect(preview.elapsedDays).toBe(100);
+    // 2,287 recharge hours at 13 stops, in whole days, and the two-day buffer.
+    // The way with the shortest light-years at 14 jumps would take 102 days.
+    expect(preview.elapsedDays).toBe(98);
     expect(preview.routeLegs).toHaveLength(14);
     for (const leg of preview.routeLegs) {
       expect(leg.distanceLy).toBeLessThanOrEqual(30);
@@ -79,12 +85,68 @@ describe('starmap travel preview', () => {
       type: 'overhead',
       description: expect.stringContaining('Travel fee from Terra to Luthien'),
     });
-    expect(departed.finances.balance.amount).toBe(
+    // Money keeps cents; plain subtraction does not round to them.
+    expect(departed.finances.balance.amount).toBeCloseTo(
       campaign.finances.balance.amount - preview.travelFees.amount,
+      2,
     );
     expect(preview.projectedFunds.amount).toBeLessThan(
       campaign.finances.balance.amount,
     );
+  });
+
+  it.each([
+    { pay: false, free: true },
+    { pay: true, free: false },
+    { pay: undefined, free: false },
+  ])('charges by payForTransport $pay', ({ pay, free }) => {
+    const base = makeCampaign();
+    const campaign = {
+      ...base,
+      options: { ...base.options, payForTransport: pay },
+    };
+    const preview = buildStarmapTravelPreview(
+      campaign,
+      'luthien',
+      campaignDayStores,
+    );
+    const departed = departForSystem(campaign, preview);
+
+    expect(preview.status).toBe('ready');
+    expect(preview.travelFees.isZero()).toBe(free);
+    expect(departed.finances.transactions).toHaveLength(free ? 0 : 1);
+    expect(departed.finances.balance.amount).toBeCloseTo(
+      1_000_000 - preview.travelFees.amount,
+      2,
+    );
+    expect(preview.projectedFunds.amount === 1_000_000).toBe(free);
+  });
+
+  it('takes only the transit buffer for a single jump', () => {
+    const preview = buildStarmapTravelPreview(
+      makeCampaign(),
+      'dieron',
+      campaignDayStores,
+    );
+
+    expect(preview.jumpCount).toBe(1);
+    expect(preview.elapsedDays).toBe(2);
+    expect(preview.routeLegs[0].rechargeHours).toBeUndefined();
+  });
+
+  it('keeps the arrival date of a saved journey', () => {
+    // As saved when every jump took seven days: 14 jumps, 100 days.
+    const underWay = {
+      ...makeCampaign(),
+      currentSystemId: 'luthien',
+      arrivesOn: '3025-04-11T00:00:00.000Z',
+    };
+
+    const loaded = deserializeCampaignBody(
+      JSON.parse(JSON.stringify(serializeCampaign(underWay))),
+    );
+
+    expect(loaded.arrivesOn).toBe('3025-04-11T00:00:00.000Z');
   });
 
   it('summarizes repair progress from pure travel-day processors', () => {

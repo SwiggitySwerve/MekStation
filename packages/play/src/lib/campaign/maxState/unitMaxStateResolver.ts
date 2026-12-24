@@ -33,11 +33,15 @@ import { customCombatVersionReader } from '@/services/units/customCombatVersionR
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
 import { parseRosterUnitSource } from '@/types/campaign/RosterUnitSource';
 import { ammoCapacityByBin } from '@/types/gameplay/AmmoTypes';
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { isSavedDesignVersion } from '@/types/unit/UnitDefinition';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
 import { maintenanceQuirksOf } from '@/utils/gameplay/quirkModifiers';
 import { logger } from '@/utils/logger';
 
+import { mountedPartsOf } from '../maintenance/maintenanceParts';
+import { crewTradeOf } from '../personnel/crewTrade';
 import { unitNewPrice } from './unitNewPrice';
 
 /**
@@ -113,20 +117,40 @@ export function unitMaxStateFromAdapted(
   adapted: IAdaptedUnit,
   provenance: Pick<
     IUnitMaxState,
-    'designRevision' | 'assignedCopy' | 'newPrice'
+    'designRevision' | 'assignedCopy' | 'newPrice' | 'crewRole'
   > = {},
 ): IUnitMaxState {
   const maxAmmoPerBin = ammoCapacityByBin(adapted.ammoConstruction);
   if (!maxAmmoPerBin) throw new Error('Invalid ammunition bin construction');
   const quirks = maintenanceQuirksOf(adapted.unitQuirks ?? []);
+  const mountedParts = mountedPartsOf(adapted);
+  const { vehicleInit, aerospaceInit, unitType } = adapted;
+  const cruiseMP =
+    vehicleInit?.motionType === GroundMotionType.VTOL
+      ? vehicleInit.originalCruiseMP
+      : undefined;
+  const safeThrust = aerospaceInit?.safeThrust;
   return {
     unitId,
     ...provenance,
     ...(quirks.length > 0 ? { maintenanceQuirks: quirks } : {}),
+    ...(cruiseMP !== undefined ? { cruiseMP } : {}),
+    ...(safeThrust !== undefined ? { safeThrust } : {}),
+    ...(unitType === UnitType.SMALL_CRAFT ? { thrustPerEngineHit: 1 } : {}),
     maxArmorPerLocation: { ...adapted.armor },
     maxStructurePerLocation: { ...adapted.structure },
     maxAmmoPerBin,
+    ...(mountedParts.length > 0 ? { mountedParts } : {}),
   };
+}
+
+/** What the campaign reads from the raw design next to its limits. */
+export function designFacts(
+  design: unknown,
+): Pick<IUnitMaxState, 'newPrice' | 'crewRole'> {
+  const newPrice = unitNewPrice(design);
+  const crewRole = crewTradeOf(design);
+  return { ...(newPrice && { newPrice }), ...(crewRole && { crewRole }) };
 }
 
 /**
@@ -159,15 +183,14 @@ export async function resolveUnitConstruction(
     }
     const adapted = await adaptUnit(unitRef, {}, reader);
     if (!adapted) return null;
-    const newPrice = unitNewPrice(
+    const design =
       adapted.customUnitDefinition ??
-        (await getCanonicalUnitService().getById(unitRef)),
-    );
+      (await getCanonicalUnitService().getById(unitRef));
     return {
       design: adapted,
       limits: unitMaxStateFromAdapted(unit.unitId, adapted, {
         ...(pinned && { designRevision: { unitRef, version } }),
-        ...(newPrice && { newPrice }),
+        ...designFacts(design),
       }),
     };
   } catch (error) {
@@ -190,34 +213,71 @@ export async function resolveUnitMaxState(
 }
 
 /**
- * A verified entry saved without a price, with it; null when none is known.
- * Only the design is read: the pinned limits are not derived again. A custom
- * unit with a saved version is read at that version, never from a reader that
- * only knows the latest.
+ * The unit file or saved design behind a reference; a saved custom version is
+ * read at that version. Null when a latest-only reader cannot prove it.
  */
-async function withMissingPrice(
+export async function readUnitDesign(
+  {
+    unitRef,
+    sourceVersion,
+  }: Pick<IMaxStateRosterUnit, 'sourceVersion'> & { readonly unitRef: string },
+  readCustom?: CustomUnitDefinitionReader,
+): Promise<unknown> {
+  if (!isCustomCombatReference(unitRef))
+    return getCanonicalUnitService().getById(unitRef);
+  if (sourceVersion !== undefined && readCustom) return null;
+  const read =
+    sourceVersion !== undefined
+      ? customCombatVersionReader(sourceVersion)
+      : (readCustom ?? ((id: string) => customUnitApiService.getById(id)));
+  return read(parseUnitReference(unitRef).id);
+}
+
+/**
+ * A saved entry given the price, upkeep facts, 'Mech engine part or crew trade
+ * it lacks, else null. Limits and a saved price are kept; a saved custom version
+ * is read at that version.
+ */
+async function withMissingFacts(
   unit: IMaxStateRosterUnit,
   limits: IUnitMaxState,
   readCustom?: CustomUnitDefinitionReader,
 ): Promise<IUnitMaxState | null> {
   const { unitRef, sourceVersion } = unit;
-  if (limits.newPrice || !unitRef) return null;
+  const saved = limits.newPrice;
+  const mech = saved?.priceGroup?.startsWith('mech');
+  const priced = saved?.upkeep && (saved.enginePart || !mech);
+  if (!unitRef || (priced && limits.crewRole)) return null;
   try {
-    let design: unknown;
-    if (!isCustomCombatReference(unitRef)) {
-      design = await getCanonicalUnitService().getById(unitRef);
-    } else {
-      if (sourceVersion !== undefined && readCustom) return null;
-      const read =
-        sourceVersion !== undefined
-          ? customCombatVersionReader(sourceVersion)
-          : (readCustom ?? ((id: string) => customUnitApiService.getById(id)));
-      design = await read(parseUnitReference(unitRef).id);
-    }
-    const newPrice = unitNewPrice(design);
-    return newPrice ? { ...limits, newPrice } : null;
+    const { newPrice, crewRole } = designFacts(
+      await readUnitDesign({ unitRef, sourceVersion }, readCustom),
+    );
+    const { enginePart = saved?.enginePart, upkeep = saved?.upkeep } =
+      newPrice ?? {};
+    // Nothing new to add when neither can be read from the design.
+    const same = enginePart === saved?.enginePart && upkeep === saved?.upkeep;
+    const price = !saved
+      ? newPrice
+      : same || priced
+        ? undefined
+        : {
+            ...saved,
+            ...(enginePart && { enginePart }),
+            ...(upkeep && { upkeep }),
+          };
+    const trade = limits.crewRole ? undefined : crewRole;
+    return price || trade
+      ? {
+          ...limits,
+          ...(price && { newPrice: price }),
+          ...(trade && { crewRole: trade }),
+        }
+      : null;
   } catch (error) {
-    logger.warn('Could not read a campaign unit price', { unitRef, error });
+    logger.warn('Could not read the price and trade of a campaign unit', {
+      unitRef,
+      error,
+    });
     return null;
   }
 }
@@ -225,9 +285,9 @@ async function withMissingPrice(
 /**
  * Resolve maxima for every roster unit that has no entry yet.
  *
- * Returns newly resolved entries, and verified entries that only lacked a new
- * price, with their limits unchanged. Units that cannot be resolved are absent
- * from the result.
+ * Returns newly resolved entries, and verified entries that lacked a new price,
+ * a 'Mech engine part or a crew trade, with their limits unchanged. Units that cannot be
+ * resolved are absent from the result.
  */
 export async function resolveMissingUnitMaxStates(
   units: readonly IMaxStateRosterUnit[],
@@ -240,8 +300,8 @@ export async function resolveMissingUnitMaxStates(
     const limits = existing?.[unit.unitId];
     if (resolved[unit.unitId]) continue;
     if (limits && matchesAssignedMaxima(unit, limits)) {
-      const priced = await withMissingPrice(unit, limits, readCustom);
-      if (priced) resolved[unit.unitId] = priced;
+      const filled = await withMissingFacts(unit, limits, readCustom);
+      if (filled) resolved[unit.unitId] = filled;
       continue;
     }
     const maxState = await resolveUnitMaxState(unit, readCustom);
@@ -273,10 +333,9 @@ async function limitsFromAssignedCopy(
   try {
     const adapted = await adaptAssignedDesign(identity.unitRef, copy);
     if (!adapted) return null;
-    const newPrice = unitNewPrice(copy.design);
     return unitMaxStateFromAdapted(unit.unitId, adapted, {
       assignedCopy: { ...identity, digest: copy.digest },
-      ...(newPrice && { newPrice }),
+      ...designFacts(copy.design),
     });
   } catch (error) {
     logger.warn('Could not read repair limits from the assigned design', {
@@ -331,7 +390,7 @@ async function nextAssignedLimits(
   if (answer.kind === 'unbound') {
     if (limits?.assignedCopy) return null;
     if (limits && matchesAssignedMaxima(unit, limits))
-      return (await withMissingPrice(unit, limits)) ?? KEEP;
+      return (await withMissingFacts(unit, limits)) ?? KEEP;
     return resolveUnitMaxState(unit);
   }
   if (answer.kind === 'bound') {
@@ -344,7 +403,16 @@ async function nextAssignedLimits(
         (matchesAssignedMaxima(unit, limits) &&
           limits.assignedCopy.digest === answer.digest)) &&
       sameMaxima(next, limits) &&
-      next.newPrice?.cBills === limits.newPrice?.cBills
+      // Limits saved without the design's movement take it on this load.
+      next.cruiseMP === limits.cruiseMP &&
+      next.safeThrust === limits.safeThrust &&
+      next.crewRole === limits.crewRole &&
+      // Limits saved with fewer mounted items, or none, take them on this load.
+      next.mountedParts?.length === limits.mountedParts?.length &&
+      next.newPrice?.cBills === limits.newPrice?.cBills &&
+      next.newPrice?.enginePart === limits.newPrice?.enginePart &&
+      // A price saved without the facts of upkeep takes them on this load.
+      !next.newPrice?.upkeep === !limits.newPrice?.upkeep
       ? KEEP
       : next;
   }

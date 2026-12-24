@@ -23,6 +23,7 @@ import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
 import { extractForceSnapshot } from '@/lib/campaign/hooks/useCampaignDashboardSummary';
 import { useDayAdvanceInFlight } from '@/lib/campaign/hooks/useDayAdvanceInFlight';
+import { useHostsCoopSession } from '@/lib/campaign/hooks/useHostsCoopSession';
 import { getDeviceId } from '@/lib/campaign/persistence/deviceId';
 import { readLaunchAssignedDesigns } from '@/lib/campaign/readiness/assignedDesignAdmission';
 import {
@@ -44,6 +45,7 @@ import {
 import { syncLaunchedMission } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.launch';
 import { installCampaignPersistenceWiring } from '@/stores/campaign/campaignPersistenceWiring';
 import { generateId } from '@/stores/campaign/campaignRosterStore.helpers';
+import { forgetUnsavedCopy } from '@/stores/campaign/campaignWindowCopies';
 import { clearLiveCampaign } from '@/stores/campaign/coopSessionActions';
 import {
   coopRecordAuthHeaders,
@@ -64,6 +66,7 @@ import type {
   CampaignRosterUnit,
 } from './CampaignDashboardPage.types';
 
+import { BattleLossOffers } from './BattleLossOffers';
 import {
   useCampaignDayReports,
   useCampaignLaunchHead,
@@ -82,6 +85,7 @@ import {
   CampaignOperationsCard,
   CampaignRosterCard,
 } from './CampaignDashboardPage.sections';
+import { finishedMissionCount } from './CampaignDashboardPage.utils';
 import { CampaignSaveStatusCard } from './CampaignSaveStatusCard';
 import { DailyBattleAuditFeed } from './DailyBattleAuditFeed';
 import { LegacyCombatStateFlagsBanner } from './LegacyCombatStateFlagsBanner';
@@ -120,6 +124,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
     rehydratedCampaignId,
   });
   const campaign = routeLoader.campaign as CampaignDashboardCampaign | null;
+  const hostsSession = useHostsCoopSession(campaign?.coopSession);
 
   const readinessAuthority = useReadinessAuthority(campaign?.id, campaign);
 
@@ -348,6 +353,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
       }
 
       clearLiveCampaign();
+      forgetUnsavedCopy(campaign.id);
       setShowDeleteConfirm(false);
       await router.push('/gameplay/campaigns');
     } catch (error) {
@@ -380,15 +386,17 @@ export default function CampaignDashboardPage(): React.ReactElement {
    * apart, and only the mode keeps a guest from asking for the GM's
    * grant list.
    */
-  const sharePanel = (
-    <CampaignSharePanelConnected
-      campaignId={campaign.id}
-      coopMode={campaign.coopSession?.mode}
-      matchId={getCoopMatchId(campaign.coopSession)}
-    >
-      {!campaign.coopSession && <CoopSessionControls />}
-    </CampaignSharePanelConnected>
-  );
+  // Only the browser that hosts a co-op campaign can list or revoke access.
+  const sharePanel =
+    campaign.coopSession && !hostsSession ? null : (
+      <CampaignSharePanelConnected
+        campaignId={campaign.id}
+        coopMode={campaign.coopSession?.mode}
+        matchId={getCoopMatchId(campaign.coopSession)}
+      >
+        {!campaign.coopSession && <CoopSessionControls />}
+      </CampaignSharePanelConnected>
+    );
 
   return (
     <PageLayout
@@ -438,6 +446,13 @@ export default function CampaignDashboardPage(): React.ReactElement {
         applyErrors={applyErrors}
       />
 
+      {liveCampaign && (
+        <BattleLossOffers
+          campaign={liveCampaign as CampaignDashboardCampaign & ICampaign}
+          isAdvancing={isAdvancing}
+        />
+      )}
+
       <LegacyCombatStateFlagsBanner
         flags={liveCampaign?.legacyCombatStateFlags}
         currentDeviceId={getDeviceId()}
@@ -472,7 +487,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
       <CampaignDashboard />
 
       <CampaignOperationsCard
-        missionCount={missionCount}
+        finishedCount={finishedMissionCount(missions, liveCampaign?.missions)}
         missions={missions}
         isGenerating={isGenerating}
         isGenerateDisabled={
@@ -507,7 +522,10 @@ export default function CampaignDashboardPage(): React.ReactElement {
           )
         }
       />
-      <DailyBattleAuditFeed entries={auditEntries} />
+      <DailyBattleAuditFeed
+        entries={auditEntries}
+        contracts={liveCampaign?.missions}
+      />
 
       <CampaignSaveStatusCard
         onResynced={() => setResyncs((count) => count + 1)}

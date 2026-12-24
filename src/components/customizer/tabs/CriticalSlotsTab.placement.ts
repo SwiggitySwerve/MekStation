@@ -40,6 +40,7 @@ export function getEquipmentNeedingPlacement(
   equipment: readonly IMountedEquipmentInstance[],
   configuration: MechConfiguration,
   engineType: EngineType,
+  engineRating: number,
   gyroType: GyroType,
   armActuators?: ArmActuatorConfig,
   cockpitType?: string,
@@ -51,6 +52,7 @@ export function getEquipmentNeedingPlacement(
       equipment,
       configuration,
       engineType,
+      engineRating,
       gyroType,
       armActuators,
       cockpitType,
@@ -73,6 +75,7 @@ interface UseCriticalSlotPlacementArgs {
   readonly selectedEquipment: IMountedEquipmentInstance | null;
   readonly configuration: MechConfiguration;
   readonly engineType: EngineType;
+  readonly engineRating: number;
   readonly gyroType: GyroType;
   readonly armActuators?: ArmActuatorConfig;
   readonly cockpitType?: string;
@@ -107,6 +110,7 @@ export function useCriticalSlotPlacement({
   selectedEquipment,
   configuration,
   engineType,
+  engineRating,
   gyroType,
   armActuators,
   cockpitType,
@@ -126,6 +130,7 @@ export function useCriticalSlotPlacement({
         equipment,
         configuration,
         engineType,
+        engineRating,
         gyroType,
         armActuators,
         cockpitType,
@@ -135,6 +140,7 @@ export function useCriticalSlotPlacement({
       equipment,
       configuration,
       engineType,
+      engineRating,
       gyroType,
       armActuators,
       cockpitType,

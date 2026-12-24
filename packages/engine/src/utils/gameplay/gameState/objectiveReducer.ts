@@ -80,7 +80,10 @@ export function applyObjectiveLost(
  */
 export function applyObjectiveProgress(
   state: IGameState,
-  payload: IObjectiveProgressPayload,
+  payload: Pick<
+    IObjectiveProgressPayload,
+    'objectiveId' | 'controlSide' | 'holdProgress'
+  >,
 ): IGameState {
   const found = findObjective(state, payload.objectiveId);
   if (!found || !state.objectives) return state;

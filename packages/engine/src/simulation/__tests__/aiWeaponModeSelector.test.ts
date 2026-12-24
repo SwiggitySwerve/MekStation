@@ -38,10 +38,10 @@ const ULTRA_MODES: IWeaponFiringModes = {
 
 const MML_MODES: IWeaponFiringModes = {
   kind: 'ammo-mode',
-  defaultModeId: 'lrm',
+  defaultModeId: 'LRM',
   modes: [
     { id: 'srm', damage: 2, heat: 4, shotsPerTurn: 1, ammoWeaponType: 'srm-5' },
-    { id: 'lrm', damage: 1, heat: 4, shotsPerTurn: 1, ammoWeaponType: 'lrm-5' },
+    { id: 'LRM', damage: 1, heat: 4, shotsPerTurn: 1, ammoWeaponType: 'lrm-5' },
   ],
 };
 
@@ -227,8 +227,32 @@ describe('AIWeaponModeSelector.selectWeaponMode', () => {
 
       expect(shortRange.modeId).toBe('srm');
       expect(shortRange.ammoWeaponType).toBe('srm-5');
-      expect(beyondShort.modeId).toBe('lrm');
+      expect(beyondShort.modeId).toBe('LRM');
       expect(beyondShort.ammoWeaponType).toBe('lrm-5');
+    });
+  });
+
+  describe('MML ammunition (Princess FireControl.java:3812-3852)', () => {
+    const pick = (distance: number, loaded: readonly string[]) =>
+      selectWeaponMode(
+        mmlWeapon(),
+        ctx({ distance, hasRounds: ({ id }) => loaded.includes(id) }),
+        true,
+      ).modeId;
+
+    it('fires short-range missiles to 5 hexes and long-range ones from 6', () => {
+      const both = ['srm', 'LRM'];
+      expect([4, 5, 6, 9].map((distance) => pick(distance, both))).toEqual([
+        'srm',
+        'srm',
+        'LRM',
+        'LRM',
+      ]);
+    });
+
+    it('fires the kind it has left', () => {
+      expect(pick(2, ['LRM'])).toBe('LRM');
+      expect(pick(8, ['srm'])).toBe('srm');
     });
   });
 

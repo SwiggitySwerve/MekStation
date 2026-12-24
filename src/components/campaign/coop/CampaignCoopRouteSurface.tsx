@@ -15,8 +15,8 @@ import type { IPendingProposal } from '@/lib/multiplayer/server/CampaignGmArbite
  *     did before this change. This preserves the single-player path
  *     untouched (spec scenario "Single-player campaign mounts neither
  *     co-op surface").
- *   - `coopSession.mode === 'host'` (and `dashboardMount` is `true`) —
- *     mount the `<HostGmReviewSurface>` with the current pending-proposal
+ *   - `coopSession.mode === 'host'` (and `dashboardMount` is `true`, and
+ *     `useHostsCoopSession` says this browser hosts it) — mount the `<HostGmReviewSurface>` with the current pending-proposal
  *     queue (spec scenario "Host-review surface mounts on the campaign
  *     dashboard"). Non-dashboard sub-routes pass `dashboardMount={false}`
  *     so the surface only appears once per session.
@@ -44,10 +44,12 @@ import type {
 } from '@/types/campaign/CoopCampaign';
 
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
+import { useHostsCoopSession } from '@/lib/campaign/hooks/useHostsCoopSession';
 import {
   campaignRefusalFromServerErrorCode,
   deriveGmLifecyclePosture,
   toCampaignLifecyclePosture,
+  type GmConnectionGap,
 } from '@/lib/campaign/lifecycle/campaignLifecycleState';
 import { COOP_GUEST_MARKET_REFUSAL } from '@/lib/campaign/markets/offerLifecycle';
 import { campaignSyncPostureFromMirrorStatus } from '@/lib/campaign/replica/campaignSyncUxState';
@@ -61,6 +63,7 @@ import {
   type IGuestActionDescriptor,
 } from './GuestProposalSurface';
 import { HostGmReviewSurface } from './HostGmReviewSurface';
+import { unitCountText } from './unitCountText';
 import { useGuestProposals } from './useGuestProposals';
 
 // =============================================================================
@@ -226,6 +229,8 @@ export interface CampaignCoopRouteSurfaceProps {
    * surfaces - a guest is never handed the full stream.
    */
   readonly auditEvents?: readonly ICampaignEvent[];
+  /** Host-side: why this window does not hear the server; absent when it does. */
+  readonly connectionGap?: GmConnectionGap;
   /**
    * The error code of the last refusal the campaign server sent this
    * host, verbatim off the wire. Mapped to a posture by the single door
@@ -248,6 +253,8 @@ export interface CampaignCoopRouteSurfaceProps {
     readonly balance?: number;
     readonly salvagePool?: number;
     readonly rosterUnitCount?: number;
+    /** How many of `rosterUnitCount` are destroyed. */
+    readonly destroyedUnitCount?: number;
     readonly pilotCount?: number;
     readonly lastSequence?: number;
   };
@@ -287,6 +294,7 @@ export function CampaignCoopRouteSurface(
     playerNames,
     proposingPlayerId = 'co-op-guest',
     auditEvents = [],
+    connectionGap,
     lastRefusalCode = null,
     lastRefusalAction = null,
     onClearRefusal = () => {},
@@ -299,6 +307,7 @@ export function CampaignCoopRouteSurface(
     () => buildActionsForRoute(routeId, campaign?.id ?? 'unknown-campaign'),
     [routeId, campaign?.id],
   );
+  const hostsSession = useHostsCoopSession(campaign?.coopSession);
   const proposalsApi = useGuestProposals(proposalTransport, proposingPlayerId);
   const authorityProjection = useMemo(
     () =>
@@ -319,6 +328,7 @@ export function CampaignCoopRouteSurface(
   const gmLifecycle = useMemo(
     () =>
       deriveGmLifecyclePosture({
+        connectionGap,
         refusal:
           lastRefusalCode === null
             ? null
@@ -328,7 +338,12 @@ export function CampaignCoopRouteSurface(
               ),
         pendingProposalCount: pendingProposals.length,
       }),
-    [lastRefusalAction, lastRefusalCode, pendingProposals.length],
+    [
+      connectionGap,
+      lastRefusalAction,
+      lastRefusalCode,
+      pendingProposals.length,
+    ],
   );
   // The guest's posture.
   //
@@ -377,7 +392,7 @@ export function CampaignCoopRouteSurface(
   if (campaign.coopSession.mode === 'host') {
     // Host-review surface mounts ONLY on the dashboard so the host sees
     // the pending queue at a glance — sub-routes stay clean (task 2.1).
-    if (!dashboardMount) {
+    if (!dashboardMount || !hostsSession) {
       return null;
     }
     return (
@@ -480,7 +495,11 @@ export function CampaignCoopRouteSurface(
               <div>
                 <dt className="text-sky-300/80">Units</dt>
                 <dd data-testid="guest-mirror-unit-count">
-                  {guestMirrorSummary.rosterUnitCount ?? 0}
+                  {unitCountText(
+                    guestMirrorSummary.rosterUnitCount ?? 0,
+                    guestMirrorSummary.destroyedUnitCount ?? 0,
+                    true,
+                  )}
                 </dd>
               </div>
               <div>

@@ -61,19 +61,19 @@ export function resolveEdge(
     return behavior.retreatEdge as ConcreteRetreatEdge;
   }
   // Nearest: compute hex distance to each of the 4 edges.
-  // North = max +r row, South = max -r row, East = max +q col, West = max -q col.
-  // (Convention: positive r = south in the visual hex grid; positive q = east.)
-  const dNorth = mapRadius - position.r; // distance to row r = +mapRadius
-  const dSouth = position.r - -mapRadius;
+  // North is the top of the board, the way Facing.North points: r = -mapRadius.
+  // South is r = +mapRadius, East q = +mapRadius, West q = -mapRadius.
+  const dNorth = position.r - -mapRadius;
+  const dSouth = mapRadius - position.r;
   const dEast = mapRadius - position.q;
   const dWest = position.q - -mapRadius;
 
   // Find min and tie-break in canonical order.
   type Candidate = { edge: ConcreteRetreatEdge; distance: number };
   const candidates: [Candidate, Candidate, Candidate, Candidate] = [
-    { edge: 'north', distance: dNorth },
-    { edge: 'east', distance: dEast },
     { edge: 'south', distance: dSouth },
+    { edge: 'east', distance: dEast },
+    { edge: 'north', distance: dNorth },
     { edge: 'west', distance: dWest },
   ];
   candidates.sort((a, b) => a.distance - b.distance);
@@ -116,6 +116,7 @@ export function heatBudgetBeforeSinks(
   unit: IAIUnitState,
   behavior: IBotBehavior,
 ): number {
+  if (unit.tracksHeat === false) return Infinity;
   const accepted = Math.min(
     behavior.safeHeatThreshold,
     HEAT_THRESHOLDS.SHUTDOWN_CHECK - 1,
@@ -149,8 +150,8 @@ export function retreatMovementType(opts: {
  *
  * A unit is considered to have reached its retreat edge when its axial
  * coordinate sits on the outermost row/column for that edge:
- *   - north: `r === +mapRadius`
- *   - south: `r === -mapRadius`
+ *   - north: `r === -mapRadius`
+ *   - south: `r === +mapRadius`
  *   - east:  `q === +mapRadius`
  *   - west:  `q === -mapRadius`
  *
@@ -165,9 +166,9 @@ export function hasReachedEdge(
 ): boolean {
   switch (edge) {
     case 'north':
-      return position.r >= mapRadius;
-    case 'south':
       return position.r <= -mapRadius;
+    case 'south':
+      return position.r >= mapRadius;
     case 'east':
       return position.q >= mapRadius;
     case 'west':

@@ -8,13 +8,14 @@ import {
 } from '@/types/gameplay';
 /**
  * What the gear of either unit adds to a resolved melee attack: spikes answer
- * the striker, and a retractable blade may break.
+ * the striker, and a retractable blade checks for a critical and may break.
  */
 import { entryAt } from '@/utils/indexed';
 
 import type { D6Roller } from './diceTypes';
 
 import { emitCriticalEvents } from './gameSessionAttackResolutionHelpers';
+import { appendPhysicalCriticalChecks } from './gameSessionPhysicalCriticals';
 import {
   appendPhysicalLocationDamage,
   resolvePhysicalLocationDamage,
@@ -23,7 +24,11 @@ import {
   rollMeleeHitLocation,
   type IPhysicalAttackResult,
 } from './physicalAttacks';
-import { rollRetractableBladeBreak } from './physicalAttacks/retractableBlade';
+import { strikingLimb } from './physicalAttacks/kickLeg';
+import {
+  bladeCriticalLocations,
+  rollRetractableBladeBreak,
+} from './physicalAttacks/retractableBlade';
 import { hasWorkingSpikes, spikedBlow } from './physicalAttacks/spikes';
 
 type SessionUnitState = IGameSession['currentState']['units'][string];
@@ -61,7 +66,12 @@ export function appendSpikeRetaliation(
     location,
     damage,
     striker: units[strikerId]?.criticalSlotManifest,
-    limb: payload.limb,
+    limb: strikingLimb(
+      payload.attackType,
+      payload.limb,
+      units[strikerId],
+      units[wearerId],
+    ),
   });
   let { session } = options;
   for (const hurt of blow.retaliation) {
@@ -111,7 +121,18 @@ export function appendPushSpikeEvents(
 export function appendBladeBreakEvents(
   options: IAppendPhysicalAttackDamageEventsOptions,
 ): IGameSession {
-  const { payload, result, session, turn } = options;
+  const { payload, result, turn } = options;
+  const session = appendPhysicalCriticalChecks(options.session, {
+    unitId: payload.targetId,
+    sourceUnitId: payload.attackerId,
+    d6Roller: options.d6Roller,
+    locations: bladeCriticalLocations(
+      payload.attackType,
+      result.hit,
+      result.hitLocation,
+      options.session.currentState.units[payload.targetId],
+    ),
+  });
   const unit = session.currentState.units[payload.attackerId];
   const broken = rollRetractableBladeBreak({
     attackType: payload.attackType,

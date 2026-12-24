@@ -8,10 +8,12 @@ import type {
   IPlayerVisibleInterventionRecord,
 } from '@/types/interventions';
 
+import { createDemoSession } from '@/__fixtures__/gameplay';
 import {
   capturePreviewFreshness,
   validateGmCascadePreviewFreshness,
 } from '@/lib/interventions/GmCascadePreviewFreshness';
+import { useGameplayStore } from '@/stores/useGameplayStore';
 
 import * as H from './TacticalActionDock.test-helpers';
 
@@ -65,42 +67,157 @@ function makePlayerLogRecord(
 }
 
 describe('TacticalActionDock GM intervention surface', () => {
-  it.each([
-    'gm.set-position-facing',
-    'gm.set-damage',
-    'gm.set-heat-ammo',
-    'gm.set-initiative',
-    'gm.set-lifecycle',
-    'gm.set-objective',
-  ])(
-    'disables %s with a visible explanation and refuses mouse/keyboard activation',
-    async (commandId) => {
-      const user = userEvent.setup();
-      const preview = jest.fn(() => makePreview());
-      const onAction = jest.fn();
-      render(
-        <TacticalActionDock
-          ctx={makeCtx()}
-          shellMode="gm"
-          onAction={onAction}
-          gmIntervention={{ preview }}
-        />,
-      );
-      const button = screen.getByTestId(`command-btn-${commandId}`);
-      const reason =
-        'Corrections are temporarily unavailable: the next game action would discard them until correction events are implemented.';
-      expect(button).toBeDisabled();
-      expect(button).toHaveAccessibleDescription(reason);
-      expect(screen.getByText(reason, { selector: 'p' })).toBeVisible();
-      await user.click(button);
-      button.focus();
-      expect(button).not.toHaveFocus();
-      await user.keyboard('{Enter} ');
-      expect(preview).not.toHaveBeenCalled();
-      expect(onAction).not.toHaveBeenCalled();
-      expect(screen.getByTestId('command-btn-gm.advance-phase')).toBeEnabled();
-    },
-  );
+  it('asks for a new preview with each value the GM enters', async () => {
+    const user = userEvent.setup();
+    const previewFor = jest.fn(() => makePreview());
+    useGameplayStore.setState({
+      session: {
+        ...createDemoSession(),
+        currentState: {
+          ...createDemoSession().currentState,
+          units: {
+            'unit-player-1': {
+              ...createDemoSession().currentState.units['unit-player-1'],
+              id: 'unit-player-1',
+              heat: 3,
+            },
+          },
+        },
+      },
+    });
+    render(
+      <TacticalActionDock
+        ctx={{ ...makeCtx(), selectedUnitId: 'unit-player-1' }}
+        shellMode="gm"
+        onAction={jest.fn()}
+        gmIntervention={{ preview: previewFor }}
+      />,
+    );
+    await user.click(screen.getByTestId('command-btn-gm.set-heat-ammo'));
+    const heat = screen.getByTestId('gm-value-heat');
+    expect(heat).toHaveValue(3);
+    fireEvent.change(heat, { target: { value: '11' } });
+    expect(previewFor).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        correction: {
+          family: 'heat-ammo',
+          unitId: 'unit-player-1',
+          heat: 11,
+        },
+      }),
+    );
+    expect(screen.getByTestId('gm-value-heat')).toHaveValue(11);
+    useGameplayStore.setState({ session: null });
+  });
+
+  function openGmCommand(commandId: string) {
+    const previewFor = jest.fn(() => makePreview());
+    const demo = createDemoSession();
+    useGameplayStore.setState({
+      session: {
+        ...demo,
+        currentState: {
+          ...demo.currentState,
+          units: {
+            'unit-player-1': {
+              ...demo.currentState.units['unit-player-1'],
+              id: 'unit-player-1',
+              armor: { head: 9, center_torso_rear: 6 },
+              structure: { head: 3, center_torso: 16 },
+            },
+          },
+          objectives: {
+            '1,0': {
+              id: 'objective-1',
+              hexKey: '1,0',
+              objectiveType: 'capture',
+              owningSide: 'neutral',
+              controlSide: 'neutral',
+              controlRule: 'sole-occupancy',
+              holdTurnsRequired: 3,
+              holdProgress: 1,
+            },
+          },
+        },
+      },
+    });
+    render(
+      <TacticalActionDock
+        ctx={{ ...makeCtx(), selectedUnitId: 'unit-player-1' }}
+        shellMode="gm"
+        onAction={jest.fn()}
+        gmIntervention={{ preview: previewFor }}
+      />,
+    );
+    fireEvent.click(screen.getByTestId(`command-btn-${commandId}`));
+    return previewFor;
+  }
+  const choose = (name: string, value: string) =>
+    fireEvent.change(screen.getByTestId(`gm-value-${name}`), {
+      target: { value },
+    });
+
+  it('fills armor and structure from the chosen location', () => {
+    const previewFor = openGmCommand('gm.set-damage');
+    expect(screen.getByRole('option', { name: 'Head' })).toBeInTheDocument();
+    choose('location', 'center_torso_rear');
+    expect(screen.getByLabelText('Armor')).toHaveValue(6);
+    expect(screen.getByLabelText('Structure')).toHaveValue(16);
+    choose('armor', '2');
+    expect(previewFor).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        correction: {
+          family: 'damage-critical',
+          unitId: 'unit-player-1',
+          armor: { center_torso_rear: 2 },
+          structure: { center_torso: 16 },
+        },
+      }),
+    );
+  });
+
+  it('asks who won initiative and who moves first', () => {
+    const previewFor = openGmCommand('gm.set-initiative');
+    choose('first-mover', 'opponent');
+    expect(screen.getByLabelText('Initiative Winner')).toBeVisible();
+    expect(previewFor).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        correction: {
+          family: 'turn-order',
+          initiativeWinner: 'player',
+          firstMover: 'opponent',
+        },
+      }),
+    );
+  });
+
+  it('asks for the controller and turns held of a named marker', () => {
+    const previewFor = openGmCommand('gm.set-objective');
+    expect(
+      screen.getByRole('option', { name: 'Capture, hex 1,0' }),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Turns Held')).toHaveValue(1);
+    choose('controller', 'opponent');
+    expect(previewFor).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        correction: {
+          family: 'objective-state',
+          objectiveId: 'objective-1',
+          patch: { controlSide: 'opponent', holdProgress: 1 },
+        },
+      }),
+    );
+  });
+
+  it('says what a rescue does and asks for nothing', () => {
+    openGmCommand('gm.set-lifecycle');
+    const entry = screen.getByTestId('gm-value-entry');
+    expect(entry).toHaveTextContent(
+      'The unit leaves the battle alive and counts as recovered.',
+    );
+    expect(entry.querySelector('input, select')).toBeNull();
+    useGameplayStore.setState({ session: null });
+  });
 
   it('cancels each pending preview before requesting its replacement in one batch', () => {
     const first = makePreview({ interventionId: 'first' });
@@ -395,7 +512,7 @@ describe('TacticalActionDock GM intervention surface', () => {
 
     const log = screen.getByTestId('gm-intervention-player-log');
     expect(log).toHaveTextContent('Atlas damage corrected by the GM.');
-    expect(log).toHaveTextContent('unit:atlas-1:damage');
+    expect(log).not.toHaveTextContent('unit:atlas-1');
     expect(log).not.toHaveTextContent('Hidden ambush branch.');
     expect(log).not.toHaveTextContent('Secret GM correction reason.');
     expect(log).not.toHaveTextContent('The original hit would stand.');

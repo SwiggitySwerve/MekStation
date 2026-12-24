@@ -66,6 +66,11 @@ test.describe('Solo campaign operations @campaign', () => {
     page,
     context,
   }) => {
+    // Windows of one browser tell each other about a save. This one hears
+    // nothing, as on another device, so the server has to refuse it.
+    await page.addInitScript(() => {
+      Reflect.deleteProperty(window, 'BroadcastChannel');
+    });
     const initial = await createCompany(page);
     const reviewed = await stage(page, initial, initial.units[0].unit.unitId);
     const editor = await context.newPage();
@@ -315,10 +320,12 @@ async function journey(page: Page, desk: IDesk) {
   expect(replay.battle).toEqual({ ...final, receipt });
   await reviewReplay(next, replay.battle);
   await command(next, 'Desk', 'Return to campaign');
-  await stage(next, updated, unitId);
+  // The dice decide whether the first unit comes home fit for another mission.
+  const ready = updated.units.find(({ status }) => status !== 'blocked')!;
+  await stage(next, updated, ready.unit.unitId);
   const second = await launch(next);
   expect(second.session.id).not.toBe(start.session.id);
-  checkOpening(updated, unitId, second);
+  checkOpening(updated, ready.unit.unitId, second);
   expect(second.session.config.houseRules.values).toMatchObject({
     rangedPenaltyPerWound: 1,
     hullDownCover: 'replace',
@@ -411,7 +418,7 @@ async function checkDesktopBoardFits(page: Page) {
     }
   }
   await expect(
-    page.getByRole('heading', { name: 'Campaign Battle', level: 1 }),
+    page.getByRole('heading', { name: /Round \d+/, level: 1 }),
   ).toBeAttached();
   await expect(page.getByTestId('battle-rules-summary')).toHaveCount(0);
   await page.setViewportSize(originalSize);

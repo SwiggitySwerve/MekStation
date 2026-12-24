@@ -8,18 +8,28 @@ import type { IWeaponOption } from '@/lib/battle-session/soloBattleWeaponForecas
 import type { CampaignAction } from '@/lib/campaign/battle/campaignAction';
 import type { IMovementRangeHex, IUnitGameState } from '@/types/gameplay';
 import type { IMovementCapability } from '@/types/gameplay/HexGridInterfaces';
+import type { IShakeOffSwarmOffer } from '@/utils/gameplay/battlearmor/swarmShakeOff';
 import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/types';
 
 import { Button, Select } from '@/components/ui';
 import { Facing, GamePhase, MovementType } from '@/types/gameplay';
 import { plural } from '@/utils/formatting/plural';
-import { canWalkBackwards } from '@/utils/gameplay/movement/backwardMove';
+import {
+  canWalkBackwards,
+  mayMoveBackward,
+} from '@/utils/gameplay/movement/backwardMove';
 
 import { FacingPicker } from '../FacingPicker';
 import { FACING_LABELS } from '../FacingPicker.model';
-import { WALK_BACKWARDS_LABEL } from '../movementTypeLabels';
-import { attackTypeLabel } from '../PhysicalAttackPanel.helpers';
+import { backwardLabel } from '../movementTypeLabels';
+import { PhysicalAttackEffect } from '../PhysicalAttackEffect';
+import {
+  attackTypeLabel,
+  dealsNoDamage,
+  needsNoRoll,
+} from '../PhysicalAttackPanel.helpers';
 import { RollText } from '../RollText';
+import { ShakeOffSwarmOrder } from '../ShakeOffSwarmOrder';
 import { SHOTS_LOCK_GUIDANCE } from '../turnSequence/turnPresentation';
 import {
   ADVANCE_PHASE_ACTION,
@@ -58,6 +68,8 @@ export interface IMovementControlsProps {
   readonly onAction: (action: CampaignAction) => void;
   /** The whole order, final facing included, as the commit check prices it. */
   readonly order: MoveOrderPreview | null;
+  /** Set when the unit is a swarmed vehicle that can shake the squad off. */
+  readonly shakeOff?: IShakeOffSwarmOffer | null;
 }
 
 export function MovementControls(
@@ -85,7 +97,7 @@ export function MovementControls(
           ),
         }))}
       />
-      {props.movementType === MovementType.Walk &&
+      {mayMoveBackward(movement, props.movementType) &&
         canWalkBackwards(movement) && (
           <label className={optionClass}>
             <input
@@ -94,7 +106,7 @@ export function MovementControls(
               onChange={(event) => props.onBackward(event.target.checked)}
               className="accent-accent h-4 w-4 shrink-0"
             />
-            {WALK_BACKWARDS_LABEL}
+            {backwardLabel(props.movementType)}
           </label>
         )}
       <div className={fieldsetClass}>
@@ -148,6 +160,22 @@ export function MovementControls(
               'This order is not legal from your view of the board. Choose another hex or facing.')}
         </p>
       )}
+      <ShakeOffSwarmOrder
+        offer={props.shakeOff ?? null}
+        disabled={busy}
+        onOrder={() =>
+          props.onAction(
+            moveAction(
+              unit.id,
+              chosen?.hex ?? unit.position,
+              chosen ? facing : unit.facing,
+              MovementType.Run,
+              false,
+              true,
+            ),
+          )
+        }
+      />
       <div className={actionRowClass}>
         <Button
           variant="primary"
@@ -320,16 +348,32 @@ export function PhysicalControls(
             label: (
               <span className="flex w-full flex-wrap justify-between gap-x-2">
                 <span>{attackTypeLabel(option.attackType, option.limb)}</span>
-                <span className="text-text-theme-secondary text-xs">
-                  <RollText
-                    text={
-                      option.toHit.automaticHit
-                        ? 'Automatic hit'
-                        : `TN ${option.toHit.finalToHit}`
-                    }
-                  />{' '}
-                  · {option.damage.targetDamage} dmg
-                </span>
+                {!needsNoRoll(option.attackType) && (
+                  <span className="text-text-theme-secondary text-xs">
+                    <RollText
+                      text={
+                        option.toHit.automaticHit
+                          ? 'Automatic hit'
+                          : `TN ${option.toHit.finalToHit}`
+                      }
+                    />{' '}
+                    {!dealsNoDamage(option.attackType) &&
+                      option.damage.targetDamage > 0 && (
+                        <>
+                          ·{' '}
+                          <RollText
+                            text={`${option.damage.targetDamage} dmg`}
+                          />
+                        </>
+                      )}
+                    <PhysicalAttackEffect
+                      attackType={option.attackType}
+                      separator="· "
+                    />
+                    {option.damage.damageOnSpikes !== undefined &&
+                      ` (${option.damage.damageOnSpikes} on spikes)`}
+                  </span>
+                )}
               </span>
             ),
           }))}
