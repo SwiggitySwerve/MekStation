@@ -87,6 +87,7 @@
     "qc:boundaries": "node scripts/qc/boundaries/check-boundaries.mjs",
     "test:boundaries": "node --test scripts/qc/boundaries/check-boundaries.test.mjs",
     "qc:campaign-event-scope:validate": "node scripts/qc/validate-campaign-event-scope-stamping.mjs",
+    "qc:ui-score": "node scripts/qc/ui-score/score-pages.ts",
     "qc:ux-audit": "node scripts/qc/run-ux-walkthrough.mjs",
     "qc:flow": "node scripts/qc/run-flow-audit.mjs",
     "verify:qc:gm-two-player-campaign": "node scripts/qc/run-gm-two-player-campaign.mjs",
