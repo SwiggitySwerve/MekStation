@@ -65,6 +65,7 @@ export function EncounterDetailHeaderActions({
   isBattleLocked,
   onOpenQuickResolve,
   onLaunch,
+  onCopy,
 }: {
   readonly encounterStatus: EncounterStatus;
   readonly gameSessionId: string | undefined;
@@ -73,9 +74,10 @@ export function EncounterDetailHeaderActions({
   readonly isBattleLocked: boolean;
   readonly onOpenQuickResolve: () => Promise<void>;
   readonly onLaunch: () => void;
+  readonly onCopy: () => void;
 }): React.ReactElement {
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex flex-wrap items-center gap-3">
       <Badge
         variant={getStatusColor(encounterStatus)}
         data-testid="encounter-status"
@@ -84,6 +86,14 @@ export function EncounterDetailHeaderActions({
       </Badge>
 
       <EncounterWatchReplayButton gameSessionId={gameSessionId} />
+
+      <Button
+        variant="secondary"
+        onClick={onCopy}
+        data-testid="copy-encounter-btn"
+      >
+        Copy Encounter
+      </Button>
 
       {!isBattleLocked && (
         <>

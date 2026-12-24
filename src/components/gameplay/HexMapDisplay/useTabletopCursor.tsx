@@ -19,9 +19,16 @@ import type { HexMapDisplayProps } from './HexMapDisplay.types';
 import { hexPath } from './renderHelpers';
 
 const ORIGIN = { q: 0, r: 0 };
-type CursorActions = Pick<HexMapDisplayProps, 'onTokenClick' | 'onHexClick'>;
+type CursorActions = Pick<
+  HexMapDisplayProps,
+  'onTokenClick' | 'onHexClick' | 'onMapMenu'
+>;
 
-function cursorHelp({ onTokenClick, onHexClick }: CursorActions): string {
+function cursorHelp({
+  onTokenClick,
+  onHexClick,
+  onMapMenu,
+}: CursorActions): string {
   const actions =
     onTokenClick && onHexClick
       ? 'Enter selects a unit or hex. Shift plus Enter selects the ground.'
@@ -33,6 +40,7 @@ function cursorHelp({ onTokenClick, onHexClick }: CursorActions): string {
   return [
     'Arrow keys explore hexes. Left and right move diagonally up. Hold Shift for down.',
     actions,
+    onMapMenu ? 'Shift plus F10 or the Menu key opens the orders menu.' : '',
     'Escape clears the cursor. Q and E rotate the view.',
   ]
     .filter(Boolean)
@@ -58,9 +66,11 @@ interface ITabletopCursor {
   readonly gridProps: {
     readonly 'aria-description': string | undefined;
     readonly onKeyDown: React.KeyboardEventHandler<SVGSVGElement>;
-    readonly onBlur: () => void;
+    readonly onBlur: React.FocusEventHandler<SVGSVGElement>;
     readonly onPointerDownCapture: () => void;
   };
+  /** The cursor, else the hex the selected unit is known at. */
+  readonly hex: IHexCoordinate | null;
   readonly mark: React.ReactNode;
   readonly announcement: string;
 }
@@ -152,9 +162,13 @@ export function useTabletopCursor(
     gridProps: {
       'aria-description': projection ? cursorHelp(actions) : undefined,
       onKeyDown: handleKeyDown,
-      onBlur: reset,
+      // The orders menu returns to the cursor it was opened from.
+      onBlur: (event) => {
+        if (!event.relatedTarget?.closest('[data-map-menu]')) reset();
+      },
       onPointerDownCapture: reset,
     },
+    hex: active ?? viewerKnownTokenPosition(selectedToken ?? undefined),
     mark: center && (
       <path
         data-testid="tabletop-keyboard-cursor"

@@ -19,6 +19,7 @@ import { availableUnitOrders } from '@/utils/gameplay/unitOrders';
 import { mayOrderTurretJamCleared } from '@/utils/gameplay/vehicleTurretLifecycle';
 
 import { BattleOutlet } from '../compactBattle/BattleSurface';
+import { commandMenuItems, MapMenuOrders } from '../compactBattle/MapMenu';
 import {
   buildUnitSystemCommands,
   isAmmoDumpCommand,
@@ -80,6 +81,15 @@ export function ServerSystemOrders({
       <BattleOutlet into="systems">
         {commands.filter((command) => !dumps.includes(command)).map(button)}
       </BattleOutlet>
+      <MapMenuOrders
+        items={commandMenuItems(
+          commands.filter(
+            (command) =>
+              resolveAvailability(command, ctx, commandGate).available,
+          ),
+          dispatchCommand,
+        )}
+      />
       {dumps.length > 0 && (
         <BattleOutlet into="actions">
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">

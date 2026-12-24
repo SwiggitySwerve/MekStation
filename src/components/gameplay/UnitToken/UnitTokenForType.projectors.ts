@@ -5,6 +5,7 @@ import type {
   IDamageAppliedPayload,
   IGameEvent,
   IHeatPayload,
+  IMotiveDamagedPayload,
   IPilotHitPayload,
   IPilotWakeUpRolledPayload,
   IShutdownCheckPayload,
@@ -15,6 +16,7 @@ import type {
 import { damageLocationShortLabel } from '@/components/gameplay/effects/damageEffectHelpers';
 import { GameEventType } from '@/types/gameplay';
 import { getHeatTransitionFromPayload } from '@/utils/effects/heatVisualMap';
+import { AerospaceEventType } from '@/utils/gameplay/aerospace/events';
 
 import type { IUnitEventState } from './tokenTypes';
 
@@ -88,6 +90,17 @@ export function projectEvents(
           variant,
           ...(location ? { location } : {}),
         });
+        // Aerospace criticals are recorded on the damage, not as their own event.
+        critCount +=
+          p.aerospaceEvents?.filter(
+            (e) => e.type === AerospaceEventType.COMPONENT_DESTROYED,
+          ).length ?? 0;
+        break;
+      }
+      case GameEventType.MotiveDamaged: {
+        const p = event.payload as IMotiveDamagedPayload;
+        // A motive roll with no effect is not a hit worth a burst.
+        if (p.unitId === unitId && p.severity !== 'none') critCount += 1;
         break;
       }
       case GameEventType.CriticalHitResolved: {

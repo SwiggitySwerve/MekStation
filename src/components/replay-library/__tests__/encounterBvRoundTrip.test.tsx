@@ -126,6 +126,8 @@ afterEach(() => {
 it.each(['encounter', 'mission'] as const)(
   '%s production builders preserve real BV and encounter classification',
   async (kind) => {
+    // Stored as an encounter; the library lists a mission's under Campaign.
+    const listed = kind === 'mission' ? 'campaign' : 'encounter';
     const cwd = await mkdtemp(path.join(tmpdir(), 'encounter-bv-'));
     try {
       mockAdapt.mockImplementation(async (id, options) =>
@@ -263,9 +265,7 @@ it.each(['encounter', 'mission'] as const)(
         expect(row.replaySource).toBe('encounter');
         render(<ReplayRow entry={row} onWatch={() => undefined} />);
         expect(screen.getByTestId('replay-bv-total')).toHaveTextContent('1197');
-        expect(screen.getByTestId('replay-source')).toHaveTextContent(
-          'encounter',
-        );
+        expect(screen.getByTestId('replay-source')).toHaveTextContent(listed);
         cleanup();
         const scanned = await scanReplayDirectory({ cwd });
         expect(scanned.find((entry) => entry.id === session.id)).toMatchObject({
@@ -290,7 +290,7 @@ it.each(['encounter', 'mission'] as const)(
         );
         render(<ReplayLibraryPage />);
         await screen.findByTestId(`replay-row-${session.id}`);
-        fireEvent.click(screen.getByTestId('source-filter-encounter'));
+        fireEvent.click(screen.getByTestId(`source-filter-${listed}`));
         expect(
           screen.getByTestId(`replay-row-${session.id}`),
         ).toBeInTheDocument();

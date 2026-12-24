@@ -178,6 +178,7 @@ function buildBattleArmorCombatState(
       squadSize: init.squadSize,
       armorPointsPerTrooper: init.armorPointsPerTrooper,
       stealthKind: init.stealthKind,
+      hasCamoSystem: init.hasCamoSystem,
       hasMagneticClamp: init.hasMagneticClamp,
       hasVibroClaws: init.hasVibroClaws,
       vibroClawCount: init.vibroClawCount,

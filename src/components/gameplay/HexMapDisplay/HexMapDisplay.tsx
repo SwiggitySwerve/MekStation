@@ -41,6 +41,7 @@ import {
 import { MapHtmlOverlays } from './HexMapDisplay.tooltips';
 import { TerrainPatternDefs } from './Overlays';
 import { BoardProjectionProvider } from './TabletopContext';
+import { useMapMenuTrigger } from './useMapMenuTrigger';
 import { useTabletopCursor } from './useTabletopCursor';
 
 export type { HexMapDisplayProps } from './HexMapDisplay.types';
@@ -59,6 +60,11 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
   const boardOverridden = boardOverride != null;
   const board = useHexMapDisplayState(props);
   const cursor = useTabletopCursor(board, props);
+  const menuTrigger = useMapMenuTrigger({
+    tokens: board.tokens,
+    cursorHex: cursor.hex,
+    onMapMenu: props.onMapMenu,
+  });
   const {
     mapId,
     tokens,
@@ -176,6 +182,7 @@ export function HexMapDisplay(props: HexMapDisplayProps): React.ReactElement {
           gesture shows board, not blank edges, and this container clips it. */}
         <div
           ref={interaction.cameraLayerRef}
+          {...menuTrigger}
           className="relative h-full w-full origin-top-left"
           data-testid="map-camera-layer"
         >

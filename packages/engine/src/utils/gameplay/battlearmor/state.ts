@@ -24,6 +24,7 @@ interface ICreateBattleArmorCombatStateParams {
   readonly squadSize: number;
   readonly armorPointsPerTrooper: number;
   readonly stealthKind?: BattleArmorStealthKind;
+  readonly hasCamoSystem?: boolean;
   readonly hasMagneticClamp?: boolean;
   readonly hasVibroClaws?: boolean;
   readonly vibroClawCount?: number;
@@ -53,6 +54,7 @@ export function createBattleArmorCombatState(
     legAttackCommitted: false,
     mimeticActiveThisTurn: false,
     stealthKind: params.stealthKind ?? 'none',
+    ...(params.hasCamoSystem && { hasCamoSystem: true }),
     hasMagneticClamp: params.hasMagneticClamp ?? false,
     hasVibroClaws: params.hasVibroClaws ?? false,
     vibroClawCount: params.vibroClawCount ?? 0,
@@ -65,13 +67,14 @@ export function createBattleArmorCombatState(
 // =============================================================================
 
 /**
- * Count surviving troopers (alive && armorRemaining > 0).
+ * Count surviving troopers. One without armor left still fights: each has a
+ * point of structure of his own (BattleArmor.java:818-823,1222-1235).
  * Used by squad-fire scaling, leg-attack damage, swarm damage, vibro-claw.
  */
 export function getSurvivingTroopers(state: IBattleArmorCombatState): number {
   let count = 0;
   for (const t of state.troopers) {
-    if (t.alive && t.armorRemaining > 0) {
+    if (t.alive) {
       count++;
     }
   }
@@ -87,7 +90,7 @@ export function getSurvivingTrooperIndices(
   const out: number[] = [];
   for (let i = 0; i < state.troopers.length; i++) {
     const t = state.troopers[i];
-    if (t.alive && t.armorRemaining > 0) {
+    if (t.alive) {
       out.push(i);
     }
   }

@@ -203,7 +203,7 @@ it('loads using family and id, preserving the default mech lookup', async () => 
   expect(lookup).toHaveBeenLastCalledWith('mech-id', { strict: true });
 });
 
-it.each(['DropShip', 'Infantry', 'BattleArmor', 'ProtoMech', 'UnknownChassis'])(
+it.each(['DropShip', 'ProtoMech', 'UnknownChassis'])(
   'refuses a preloaded %s before the BattleMech fallback',
   (unitType) => {
     expect(() => adaptUnitFromData({ ...full(vehicle), unitType })).toThrow(

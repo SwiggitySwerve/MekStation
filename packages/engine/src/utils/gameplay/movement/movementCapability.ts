@@ -11,6 +11,7 @@ import { calculateMechRunMP } from '@/utils/construction/mechMovement';
 import { calculateRunMP } from '@/utils/construction/movementCalculations';
 
 import { scaleMovementPoints } from '../environmentalModifiers';
+import { isMinimalGroundMover } from './costContext';
 
 export { calculateRunMP };
 
@@ -254,6 +255,9 @@ export function getMaxMP(
     (movementType !== MovementType.Walk || capability.movementMode === 'wige')
   ) {
     return 0;
+  }
+  if (movementType === MovementType.Walk && isMinimalGroundMover(capability)) {
+    return 1;
   }
   const gravity = capability.gravity ?? 1;
   if (heatPenalty <= 0 && gravity === 1) {

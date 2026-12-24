@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { IQuickGameUnitRequest } from '@/types/quickgame';
 
 import { AppearanceSelect } from '@/components/gameplay/miniatureAssets/AppearanceSelect';
+import { SmallUnitLine } from '@/components/gameplay/smallUnitLine';
 import { Button, Card } from '@/components/ui';
 import { SvgIcon } from '@/components/ui/SvgIcon';
 import { SavedDesignPicker } from '@/components/units/SavedDesignPicker';
@@ -15,9 +16,41 @@ import {
   useQuickGameStore,
 } from '@/stores/useQuickGameStore';
 import { QuickGameStep } from '@/types/quickgame';
+import { isSkirmishFamily } from '@/types/unit/CombatUnitFamily';
+import { parseUnitReference } from '@/types/unit/UnitIndex';
+import { infantryKind } from '@/utils/gameplay/infantry/identity';
 
 import { QuickGameModels } from './QuickGameModels';
-import { DEMO_UNITS, loadQuickGameStockDesign } from './quickGameSetup.helpers';
+import {
+  DEMO_UNITS,
+  loadQuickGameStockDesign,
+  SMALL_STARTER_SECTIONS,
+} from './quickGameSetup.helpers';
+
+/** Platoons and squads have no tonnage to show and no miniature to choose. */
+function isSmallUnit(reference: string): boolean {
+  return !!infantryKind({ unitType: parseUnitReference(reference).family });
+}
+
+/** The plus sign at the end of a starter button. */
+function AddIcon(): React.ReactElement {
+  return (
+    <SvgIcon
+      size="control"
+      className="h-5 w-5 text-cyan-400"
+      fill="none"
+      stroke="currentColor"
+      viewBox="0 0 24 24"
+    >
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth={2}
+        d="M12 4v16m8-8H4"
+      />
+    </SvgIcon>
+  );
+}
 
 export function UnitSelectionStep(): React.ReactElement {
   const game = useQuickGameSelector((state) => state.game);
@@ -133,7 +166,12 @@ export function UnitSelectionStep(): React.ReactElement {
                       {unit.name}
                     </p>
                     <div className="text-text-theme-muted mt-1 flex items-center gap-4 text-xs">
-                      <span>{unit.tonnage}t</span>
+                      <span>
+                        <SmallUnitLine
+                          reference={unit.sourceUnitId}
+                          fallback={`${unit.tonnage}t`}
+                        />
+                      </span>
                       <span>{unit.bv.toLocaleString()} BV</span>
                       <span>
                         Skill: {unit.gunnery}/{unit.piloting}
@@ -175,12 +213,14 @@ export function UnitSelectionStep(): React.ReactElement {
                       </SvgIcon>
                     </button>
                   </div>
-                  <AppearanceSelect
-                    designId={unit.sourceUnitId}
-                    tonnage={unit.tonnage}
-                    preview
-                    label={'Battle miniature for ' + unit.name}
-                  />
+                  {!isSmallUnit(unit.sourceUnitId) && (
+                    <AppearanceSelect
+                      designId={unit.sourceUnitId}
+                      tonnage={unit.tonnage}
+                      preview
+                      label={'Battle miniature for ' + unit.name}
+                    />
+                  )}
                 </div>
               ))}
             </div>
@@ -231,22 +271,47 @@ export function UnitSelectionStep(): React.ReactElement {
                     <span>{unit.bv.toLocaleString()} BV</span>
                   </div>
                 </div>
-                <SvgIcon
-                  size="control"
-                  className="h-5 w-5 text-cyan-400"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M12 4v16m8-8H4"
-                  />
-                </SvgIcon>
+                <AddIcon />
               </button>
             ))}
+            {SMALL_STARTER_SECTIONS.map(({ title, units }) => {
+              const open = units.filter((unit) =>
+                isSkirmishFamily(unit.family),
+              );
+              return (
+                open.length > 0 && (
+                  <section key={title} className="col-span-full">
+                    <h4 className="text-text-theme-primary mb-2 text-sm font-medium">
+                      {title}
+                    </h4>
+                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                      {open.map((unit) => (
+                        <button
+                          key={unit.reference}
+                          onClick={() =>
+                            void handleAddDesign(unit.reference, 'stock')
+                          }
+                          className="hover:bg-surface-raised border-border-theme bg-surface-base flex items-center justify-between rounded-lg border p-3 text-left transition-colors hover:border-cyan-500/50"
+                        >
+                          <div>
+                            <p className="text-text-theme-primary text-sm font-medium">
+                              {unit.name}
+                            </p>
+                            <p className="text-text-theme-muted mt-1 text-xs">
+                              <SmallUnitLine
+                                reference={unit.reference}
+                                fallback=""
+                              />
+                            </p>
+                          </div>
+                          <AddIcon />
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                )
+              );
+            })}
           </div>
         )}
         {pending === 'stock' && (

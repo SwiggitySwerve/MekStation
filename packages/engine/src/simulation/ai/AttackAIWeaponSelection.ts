@@ -10,7 +10,7 @@ import {
 } from '@/utils/gameplay/hullDownRestrictions';
 import {
   canFireInSameHex,
-  isPlatoonSmallArm,
+  isSelfSuppliedArm,
 } from '@/utils/gameplay/infantry/ranged';
 import {
   protoSensorRangeBlocked,
@@ -283,7 +283,7 @@ export function isAIWeaponReachableWithAmmo(
   if (distance > maximumWeaponRange(weapon)) return false;
   if (distance === 0 && !canFireInSameHex(attacker, weapon)) return false;
   const remaining = attacker.ammo[weapon.id];
-  if (isPlatoonSmallArm(attacker, weapon))
+  if (isSelfSuppliedArm(attacker, weapon))
     return remaining === undefined || remaining > 0;
   return hasAmmoForAI(weapon, remaining);
 }

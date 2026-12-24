@@ -14,6 +14,16 @@ import { calculateMovement } from '../CompendiumAdapter.movement';
 
 export const UNITS = path.resolve('public/data/units');
 
+/** Files beside the catalog in an older shape; no index lists them. */
+export const NOT_CATALOG_UNITS = new Set([
+  'foot-rifle-platoon.json',
+  'jump-srm-platoon.json',
+  'mechanized-tracked-platoon.json',
+  'clan-sylph-sqd5.json',
+  'elemental-standard-sqd5.json',
+  'is-cavalier-sqd4.json',
+]);
+
 export function catalogUnit(rel: string): IFullUnit {
   return JSON.parse(readFileSync(path.join(UNITS, rel), 'utf8')) as IFullUnit;
 }

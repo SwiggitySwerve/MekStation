@@ -37,7 +37,9 @@ import {
   getVehicleWeightClass,
   isVehicleUnitType,
 } from '@/utils/construction/vehicle/weightClass';
+import { isUnitCrippled } from '@/utils/gameplay/crippledUnit';
 import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
+import { infantryKind } from '@/utils/gameplay/infantry/identity';
 import { mergeLiveAmmoIntoWeaponStatuses } from '@/utils/gameplay/weaponAmmoDisplay';
 import { mapWeightClass } from '@/utils/unit/unitClassNames';
 
@@ -153,11 +155,14 @@ function collectCriticalEffects({
   componentDamage,
   destroyedLocations,
   pilotWounds,
+  combatState,
 }: Pick<
   IUnitGameState,
-  'componentDamage' | 'destroyedLocations' | 'pilotWounds'
+  'componentDamage' | 'destroyedLocations' | 'pilotWounds' | 'combatState'
 >): readonly string[] {
   const effects: string[] = [];
+  // A platoon or squad has no criticals; its dead show trooper by trooper.
+  if (infantryKind({ combatStateKind: combatState?.kind })) return effects;
 
   if (!componentDamage) {
     if (destroyedLocations.length > 0) {
@@ -281,6 +286,20 @@ function totalStructureRemaining({
 }
 
 function damageBandForUnit(context: InspectorProjectionContext): DamageBand {
+  // Platoons and squads are banded by troopers left: a platoon has no armor.
+  const combat = context.unitState.combatState;
+  if (combat?.kind === 'platoon' || combat?.kind === 'squad') {
+    if (isUnitCrippled(context.unitState)) return 'crippled';
+    return combat.kind === 'platoon'
+      ? armorFractionToBand(
+          combat.state.survivingTroopers,
+          combat.state.startingTroopers,
+        )
+      : armorFractionToBand(
+          combat.state.troopers.filter(({ alive }) => alive).length,
+          combat.state.squadSize,
+        );
+  }
   const maxArmorRecord = context.supplemental.maxArmor?.[context.unitId] ?? {};
   return armorFractionToBand(
     totalArmorRemaining(context),

@@ -70,6 +70,8 @@ export interface EventLogDisplayProps {
    * @param unitId  - unit id from the event payload, if present
    */
   onRowFocus?: (eventId: string, unitId?: string) => void;
+  /** With `onRowFocus`: the units it can show. Other rows are plain text. */
+  locatedUnitIds?: ReadonlySet<string>;
   /**
    * Desktop battlefield: an icon-only trigger opening a tall, searchable
    * reading drawer (EventLogDrawer). `maxHeight` then only seeds windowing.
@@ -103,6 +105,7 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
   actorLookup,
   weaponLookup,
   onRowFocus,
+  locatedUnitIds,
   floating = false,
   className = '',
 }: EventLogDisplayProps): React.ReactElement {
@@ -123,6 +126,18 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
     if (onCollapsedChange) onCollapsedChange(true);
     else setLocalCollapsed(true);
   }, [onCollapsedChange]);
+
+  // The floating drawer covers the map it just moved.
+  const focusRow = useMemo(
+    () =>
+      onRowFocus && floating
+        ? (eventId: string, unitId?: string) => {
+            onRowFocus(eventId, unitId);
+            closeDrawer();
+          }
+        : onRowFocus,
+    [onRowFocus, floating, closeDrawer],
+  );
 
   // Filter and format events. We annotate BEFORE reversing so the
   // grouping walk sees events oldest-first, then reverse for display.
@@ -238,7 +253,12 @@ export const EventLogDisplay = React.memo(function EventLogDisplay({
                     event={event}
                     highlight={floating ? search.needle : undefined}
                     actorLookup={actorLookup}
-                    onRowFocus={onRowFocus}
+                    onRowFocus={focusRow}
+                    located={
+                      !locatedUnitIds ||
+                      (event.unitId !== undefined &&
+                        locatedUnitIds.has(event.unitId))
+                    }
                   />
                 </div>
               );

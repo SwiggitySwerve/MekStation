@@ -40,6 +40,7 @@ export const CONSTRUCTION_FIELDS = [
   'rightArmHasClaw',
   'rightArmHasTalons',
   'rightLegHasTalons',
+  'smallUnitWeaponsById',
   'targetingComputerEquipment',
   'tonnage',
   'unitQuirks',

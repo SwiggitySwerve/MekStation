@@ -9,6 +9,7 @@ import {
   isUnitFamily,
   type UnitFamily,
 } from '@/types/unit/UnitIndex';
+import { infantryKind } from '@/utils/gameplay/infantry/identity';
 import {
   isSkirmishFamily,
   SKIRMISH_UNIT_FAMILIES,
@@ -30,12 +31,26 @@ export {
 } from './UnitPicker.catalog';
 import { ModelThumbnail } from './miniatureAssets/ModelThumbnail';
 import { useMiniatureChoices } from './miniatureAssets/preferences';
+import { SmallUnitLine } from './smallUnitLine';
 
 const FAMILY_LABELS = {
   battlemechs: 'BattleMechs',
   vehicles: 'Vehicles',
   aerospace: 'Aerospace',
+  infantry: 'Infantry',
+  battlearmor: 'Battle Armor',
+  protomechs: 'ProtoMechs',
 };
+
+/** Picker families no battle accepts yet, read from the combat gate. */
+function unavailableFamilies(): string {
+  const names = Object.entries(FAMILY_LABELS)
+    .filter(([family]) => isUnitFamily(family) && !isSkirmishFamily(family))
+    .map(([, label]) => label);
+  return names.length > 0
+    ? ` ${names.join(', ')}: not available for combat.`
+    : '';
+}
 
 interface IUnitCatalogState {
   readonly catalog: readonly IUnitIndexEntry[];
@@ -184,8 +199,7 @@ function CatalogControls({
         ))}
       </select>
       <p className="text-text-theme-muted text-xs">
-        Capital ships are read-only. Battle Armor, infantry and ProtoMechs are
-        not available for combat.
+        Capital ships are read-only.{unavailableFamilies()}
       </p>
       <input
         type="text"
@@ -196,30 +210,33 @@ function CatalogControls({
         data-testid={`${side}-search-input`}
         aria-label={`Search units for ${title}`}
       />
-      <select
-        value={tonnageFilter}
-        onChange={(event) =>
-          setTonnageFilter(event.target.value as TonnageFilter)
-        }
-        className="bg-surface-theme border-border-theme text-text-theme-primary rounded border px-2 py-1 text-sm"
-        data-testid={`${side}-tonnage-filter`}
-        aria-label={`Filter by weight class for ${title}`}
-      >
-        <option value="all">All weights</option>
-        {/* Mek tonnage ranges; vehicles size by type and motion (3.2.9). */}
-        <option value="light">
-          Light{family === 'vehicles' ? '' : ' (≤35T)'}
-        </option>
-        <option value="medium">
-          Medium{family === 'vehicles' ? '' : ' (36–55T)'}
-        </option>
-        <option value="heavy">
-          Heavy{family === 'vehicles' ? '' : ' (56–75T)'}
-        </option>
-        <option value="assault">
-          Assault{family === 'vehicles' ? '' : ' (76T+)'}
-        </option>
-      </select>
+      {/* Platoons and squads have no weight band to filter by. */}
+      {!infantryKind({ unitType: family }) && (
+        <select
+          value={tonnageFilter}
+          onChange={(event) =>
+            setTonnageFilter(event.target.value as TonnageFilter)
+          }
+          className="bg-surface-theme border-border-theme text-text-theme-primary rounded border px-2 py-1 text-sm"
+          data-testid={`${side}-tonnage-filter`}
+          aria-label={`Filter by weight class for ${title}`}
+        >
+          <option value="all">All weights</option>
+          {/* Mek tonnage ranges; vehicles size by type and motion (3.2.9). */}
+          <option value="light">
+            Light{family === 'vehicles' ? '' : ' (≤35T)'}
+          </option>
+          <option value="medium">
+            Medium{family === 'vehicles' ? '' : ' (36–55T)'}
+          </option>
+          <option value="heavy">
+            Heavy{family === 'vehicles' ? '' : ' (56–75T)'}
+          </option>
+          <option value="assault">
+            Assault{family === 'vehicles' ? '' : ' (76T+)'}
+          </option>
+        </select>
+      )}
     </div>
   );
 }
@@ -368,7 +385,10 @@ function CatalogUnitRow({
             {entry.chassis} {entry.variant}
           </span>
           <span className="text-text-theme-muted ml-2 text-xs">
-            {entry.tonnage}T
+            <SmallUnitLine
+              reference={formatUnitReference(entry.id, entry.family)}
+              fallback={`${entry.tonnage}T`}
+            />
             {entry.bv ? ` · ${entry.bv.toLocaleString()} BV` : ''}
           </span>
         </span>

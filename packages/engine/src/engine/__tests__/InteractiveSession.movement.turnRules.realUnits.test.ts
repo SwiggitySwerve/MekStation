@@ -139,10 +139,6 @@ describe('Lock In turn rules for catalog movement', () => {
   });
 
   it('conventional infantry without field artillery turn free; with it they pay', () => {
-    // Catalog conventional infantry adapt with walk 0 in a session (pre-existing,
-    // separate), so a free turn can't commit end to end: the walk-0 range check
-    // refuses it first. The turn rule is read at its owner with the
-    // session state and the catalog movement capability.
     expect(turnsAreFree(movementSession(FOOT_INFANTRY))).toBe(true);
     expect(turnsAreFree(movementSession(AUTOCANNON_FIELD_GUN))).toBe(true);
     expect(turnsAreFree(movementSession(ARROW_IV_ARTILLERY))).toBe(false);
@@ -151,9 +147,8 @@ describe('Lock In turn rules for catalog movement', () => {
 
   it('Lock In charges field-artillery infantry for an in-place turn', () => {
     expect(commit(movementSession(ARROW_IV_ARTILLERY), 0, 1)).toEqual({
-      accepted: false,
-      details:
-        'Committed movement path costs 1 MP including turning +1, but only 0 MP is available',
+      accepted: true,
+      mpUsed: 1,
     });
   });
 

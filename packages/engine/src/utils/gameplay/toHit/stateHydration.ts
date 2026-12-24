@@ -186,6 +186,12 @@ export function buildWeaponAttackTargetToHitState(
     hullDown: unit.hullDown ?? false,
     ...(unit.isStuck && { stuck: true }),
     ...(isStealthArmorActive(unit) && { stealthArmorActive: true }),
+    ...(unit.combatState?.kind === 'squad' && {
+      squadConcealment: {
+        stealthKind: unit.combatState.state.stealthKind,
+        hasCamoSystem: unit.combatState.state.hasCamoSystem === true,
+      },
+    }),
     unitQuirks: unit.unitQuirks,
     weaponQuirks: unit.weaponQuirks,
     abilities: unit.abilities,

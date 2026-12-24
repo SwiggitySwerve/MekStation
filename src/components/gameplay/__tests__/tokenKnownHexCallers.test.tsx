@@ -83,6 +83,18 @@ describe('camera controls on a withheld contact', () => {
     },
   );
 
+  it('shows the log and the pending count only units with a known hex', () => {
+    const { centerOn, hook } = renderControls(null);
+    const { locatedUnitIds, centerOnUnit } = hook.result.current;
+
+    expect(Array.from(locatedUnitIds)).toEqual(['own', 'ghost']);
+    centerOnUnit('hidden');
+    centerOnUnit('unrecorded');
+    expect(centerOn).not.toHaveBeenCalled();
+    centerOnUnit('ghost');
+    expect(centerOn).toHaveBeenCalledWith(GHOST_HEX, expect.anything());
+  });
+
   it('still centres on a known ghost and an own unit', () => {
     const { centerOn, hook } = renderControls('ghost');
 

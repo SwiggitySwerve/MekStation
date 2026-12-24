@@ -22,6 +22,7 @@ import {
   movementUnitHeightProfileFromUnitData,
   unitHeightFromUnitData,
 } from './CompendiumAdapter.movementHeight';
+import { infantryMovementFromUnitData } from './CompendiumAdapter.movementInfantry';
 import {
   movementHeatProfileFromUnitData,
   movementModeFromUnitData,
@@ -52,7 +53,9 @@ export function calculateMovement(
   unitData: Record<string, unknown>,
 ): AdaptedMovementState {
   const movement = recordField(unitData.movement);
+  const infantry = infantryMovementFromUnitData(unitData);
   const walkMP =
+    infantry?.walkMP ??
     numberField(movement, 'walk', 'walkMP', 'groundMP', 'cruiseMP') ??
     numberField(unitData, 'walkMP', 'groundMP', 'cruiseMP') ??
     0;
@@ -60,6 +63,7 @@ export function calculateMovement(
     numberField(movement, 'run', 'runMP', 'flankMP') ??
     numberField(unitData, 'runMP', 'flankMP');
   const jumpMP =
+    infantry?.jumpMP ??
     numberField(movement, 'jump', 'jumpMP', 'jumpingMP') ??
     numberField(unitData, 'jumpMP', 'jumpingMP') ??
     0;
@@ -68,7 +72,8 @@ export function calculateMovement(
   );
   const runMP =
     explicitRunMP ?? deriveRunMP(unitData, walkMP, hardenedLegArmor);
-  const movementMode = movementModeFromUnitData(unitData);
+  const movementMode =
+    infantry?.movementMode ?? movementModeFromUnitData(unitData);
   const movementHeatProfile = movementHeatProfileFromUnitData(unitData);
   const movementTerrainProfile = movementTerrainProfileFromUnitData(unitData);
   const turnsAreFree = turnsAreFreeFromUnitData(unitData);

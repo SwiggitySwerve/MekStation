@@ -7,7 +7,7 @@ import type { IUnitGameState, IWeaponAttack } from '@/types/gameplay';
 
 import { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
 
-import { isPlatoonSmallArm } from '../infantry/ranged';
+import { isSelfSuppliedArm } from '../infantry/ranged';
 import { isTAG } from '../specialWeaponMechanics/defensiveSystems';
 import { isMissileWeapon } from '../specialWeaponMechanics/missileMechanics';
 import { effectiveWeaponLocation } from '../weaponMountArcProfile';
@@ -73,7 +73,7 @@ export function selectedAmmoWeaponType(
 
 type SmallArmUnit = Pick<
   IUnitGameState,
-  'ammoState' | 'combatState' | 'unitType'
+  'ammoState' | 'combatState' | 'unitType' | 'smallUnitWeaponsById'
 >;
 
 /**
@@ -92,7 +92,7 @@ export function platoonAmmunition(
   | { readonly family: string; readonly remaining: number }
   | 'personal'
   | undefined {
-  if (!isPlatoonSmallArm(unit, weapon)) return undefined;
+  if (!isSelfSuppliedArm(unit, weapon)) return undefined;
   const bins = binsFeedingWeapon(unit.ammoState ?? {}, weapon);
   if (!bins.length) return 'personal';
   return {
