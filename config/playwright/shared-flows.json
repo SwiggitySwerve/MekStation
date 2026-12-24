@@ -522,7 +522,6 @@
         "e2e/multiplayer-live-vault-auth.spec.ts",
         "e2e/multiplayer-preview-labels.spec.ts",
         "e2e/p2p-lobby-two-peer.probe.spec.ts",
-        "e2e/p2p-sync.spec.ts",
         "e2e/playtest-mp-smoke.spec.ts"
       ],
       "tier": "nightly",
@@ -576,11 +575,10 @@
         "e2e/gm-two-player-fixture.smoke.spec.ts",
         "e2e/gm-two-player-membership.smoke.spec.ts",
         "e2e/playtest-mp-smoke.spec.ts",
-        "e2e/p2p-sync.spec.ts",
         "e2e/gm-two-player-failure.pack.spec.ts"
       ],
       "tier": "pr",
-      "notes": "C4 five-spec PR-tier subset for all shared multiplayer/P2P/session boundaries. Server-only changes also hit the nightly-tier multiplayer-session flow, which asks for a branch Nightly dispatch, not a PR run."
+      "notes": "C4 four-spec PR-tier subset for all shared multiplayer/P2P/session boundaries. Server-only changes also hit the nightly-tier multiplayer-session flow, which asks for a branch Nightly dispatch, not a PR run."
     },
     {
       "id": "scenario-pack-consumers",

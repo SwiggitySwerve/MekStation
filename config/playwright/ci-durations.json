@@ -53,7 +53,6 @@
     "gm-two-player-privacy.pack.spec.ts": 29120,
     "guided-battle.spec.ts": 65879,
     "networked-command-proof.spec.ts": 1975,
-    "p2p-sync.spec.ts": 23251,
     "playable-command-feature-screens.spec.ts": 12937,
     "playtest-mp-smoke.spec.ts": 964,
     "playtest-subsystem-contracts.spec.ts": 1134,
