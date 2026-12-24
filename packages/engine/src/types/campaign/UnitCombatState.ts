@@ -139,7 +139,8 @@ export interface IUnitMountedPart {
     | 'engine'
     | 'gyro'
     | 'sensor'
-    | 'life_support';
+    | 'life_support'
+    | 'cockpit';
   readonly componentName: string;
   readonly weaponId?: string;
   /** The weapon a fire control system or pulse module serves. */
