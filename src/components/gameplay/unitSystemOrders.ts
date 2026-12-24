@@ -74,7 +74,7 @@ export const UNIT_ORDER_TEXT: Readonly<
   'clear-jam': {
     label: 'Clear Jam',
     detail:
-      'This is its movement. It makes no attacks this turn and rolls to free each jammed Rotary autocannon.',
+      'It may then walk or stand still, but not run or jump. It makes no attacks this turn and rolls to free each jammed Rotary autocannon.',
   },
 };
 

@@ -107,8 +107,8 @@ function mayOrderECMMode(unit: IUnitGameState, mode: ECMMode): boolean {
  * either part of the physical phase.
  *
  * Clearing a jammed Rotary autocannon is ordered as the unit moves and takes
- * its attacks (MovePathHandler.java:3068). MegaMek lets the unit walk first
- * (MoveStep.java:2862); here the order is its movement, so it stands still.
+ * its attacks (MovePathHandler.java:3068). The unit may still walk or stand
+ * still (`jamClearingMove.ts`), prone or not, vehicle or 'Mech.
  */
 export function mayGiveUnitOrder(
   session: IGameSession,
@@ -166,6 +166,7 @@ function mayOrderInActivation(
       return (
         phase === GamePhase.Movement &&
         !unit.shutdown &&
+        !unit.clearingJams &&
         clearableRotaryJams(unit).length > 0
       );
     case 'dodge':
@@ -227,8 +228,8 @@ export function ecmOrderEvent(
 
 /**
  * The session with the order recorded, or unchanged if it may not be given.
- * An order that takes effect next turn leaves the unit free to act; the others
- * also end the unit's activation. Shutting down a flying vehicle also forces it
+ * An order that takes effect next turn, and clearing a jam, leave the unit free
+ * to act; the others also end the unit's activation. Shutting down a flying vehicle also forces it
  * down, which needs dice: without them it is not ordered.
  */
 export function giveUnitOrder(
@@ -245,7 +246,7 @@ export function giveUnitOrder(
     deriveTargetIsAirborne(unit) === true;
   if (flying && !dice) return session;
   const acted =
-    isECMOrder(order) || isRangeOrder(order)
+    isECMOrder(order) || isRangeOrder(order) || order === 'clear-jam'
       ? session
       : passPhaseActivation(session, unitId);
   // The activation passed above; the order keeps the phase it was given in.
