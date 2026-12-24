@@ -1,6 +1,6 @@
 /**
- * A hosted player chooses a C3 link: the host records it, the teammate hears
- * of it and the other side does not.
+ * A hosted player chooses a C3 link: the host records it and every player
+ * hears of it, as they do of the links the battle opens with.
  */
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
@@ -54,7 +54,7 @@ const hears = (playerId: string) =>
     );
 
 describe('a C3 link chosen in a hosted battle', () => {
-  it('is recorded and told to the chooser side only', async () => {
+  it('is recorded and told to every player', async () => {
     const refs: Record<string, string> = {
       'unit-host': 'grand-dragon-drg-7k',
       'unit-ally': 'atlas-as7-cm',
@@ -92,6 +92,8 @@ describe('a C3 link chosen in a hosted battle', () => {
     expect(['host', 'ally', 'guest', 'rival'].filter(hears)).toEqual([
       'host',
       'ally',
+      'guest',
+      'rival',
     ]);
   });
 });

@@ -1,9 +1,3 @@
-import {
-  createSealedChoiceReveal,
-  filterSealedChoices,
-  isMatchWireSealedDeclaration,
-  sealedDeclarationsRevealedBy,
-} from '@/lib/battle-session/sealedChoices';
 import { COMBAT_MOVEMENT_BASELINE_SCHEMA_PACK } from '@/lib/events/replay/CombatMovementBaselineSchemaPack';
 import {
   GameEventType,
@@ -120,42 +114,5 @@ describe('the C3 choice given in the battle', () => {
     expect(mayChooseC3Network(moved, 's1')).toBe(false);
     expect(mayChooseC3Network(moved, 'foe-s')).toBe(true);
     expect(chooseC3Network(moved, 's1', 'm1')).toBe(moved);
-  });
-
-  it('shows the choice to its side only, until the battle is over', () => {
-    let session = chooseC3Network(battle(), 's1', 'm1');
-    const choice = session.events.at(-1)!;
-    expect(isMatchWireSealedDeclaration(choice)).toBe(true);
-    const rival = () =>
-      filterSealedChoices(session, new Set(['foe-m', 'foe-s']));
-
-    session = event(session, GameEventType.PhaseChanged, {
-      payload: {
-        fromPhase: GamePhase.Movement,
-        toPhase: GamePhase.WeaponAttack,
-      },
-    });
-    const close = session.events.at(-1)!;
-    expect(rival()).not.toContain(choice);
-    expect(sealedDeclarationsRevealedBy(session.events, close)).toEqual([]);
-    // Also for a choice made after the movement phase had opened.
-    expect(
-      sealedDeclarationsRevealedBy(
-        [{ ...choice, phase: GamePhase.Movement }, close],
-        close,
-      ),
-    ).toEqual([]);
-    expect(filterSealedChoices(session, new Set(['s1']))).toContain(choice);
-
-    session = event(session, GameEventType.GameEnded, {});
-    expect(rival()).toContain(choice);
-    // Under fog nothing that names a hidden unit is opened.
-    expect(
-      createSealedChoiceReveal(session.events, choice.sequence + 9)(
-        choice,
-        () => false,
-        () => false,
-      ),
-    ).toBe(false);
   });
 });
