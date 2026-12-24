@@ -77,9 +77,12 @@ export const SOURCE_LOOKUP_ALIASES: Readonly<Record<string, string>> = {
   // "Gauss Rifle, Light (King David)"
   // (InfantrySupportKingDavidLightGaussRifleWeapon.java:65-73, 4.87 BV).
   'gauss-rifle,-light-king-david': 'gauss-rifle-light-king-david-registry',
-  // Converter slug for the infantry "Machine Gun (Light)"
-  // (InfantrySupportMGLightWeapon.java:64-72, 1.5 BV); the native name itself
-  // keeps the battle-armor balightmg its corpus mounts use.
+  // The infantry "Machine Gun (Light)" (InfantrySupportMGLightWeapon.java:64-72,
+  // 1.5 BV): its native name and converter slug. The name is that item's internal
+  // name, so EquipmentType.get (EquipmentType.java:888-896) finds it before the
+  // battle-armor gun that only displays it (CLBAMGLight.java:56-57, internal
+  // name CLBALightMG), whatever the unit is.
+  'machine gun (light)': 'machine-gun-light-registry',
   'machine-gun-light': 'machine-gun-light-registry',
   // FU-101: the MTF crit token of Clan Mech Mortar-4 (48fcb2f6), which the
   // general normalizer shortens to "clan mech mortar".

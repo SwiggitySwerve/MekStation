@@ -94,15 +94,15 @@ it('rounds the extra clips on each Limpet mount separately', () => {
     'Support Laser:SIZE:2.0',
   );
   expect(weigh(mixed).ammo).toBeCloseTo(0.013, 12);
-  const unknown = weigh(
+  // InfantrySupportSRMStandardWeapon.java: one extra 20 kg clip.
+  const srm = weigh(
     row.content.replace(
       'InfantryStandardSRM:SIZE:1.0',
       'InfantryStandardSRM:SIZE:2.0',
     ),
   );
-  expect(unknown.unresolved).toEqual([
-    'InfantryStandardSRM:SIZE:2.0 (clip ammunition mass)',
-  ]);
+  expect(srm.unresolved).toEqual([]);
+  expect(srm.ammo).toBeCloseTo(0.03, 12);
 });
 
 describe('pintle mechanism owner', () => {
@@ -287,17 +287,25 @@ it('withholds a small support total for unknown extra clip mass and stops weighi
     (m) => m.equipmentId === 'infantrystandardsrm-registry',
   );
   if (!weapon) throw new Error('missing fixture mount');
-  const equipment = [
+  const sized = (size: string) => [
     {
       ...weapon,
       sourceIdentity: {
-        sourceId: 'infantrystandardsrm:size:2.0',
+        sourceId: `infantrystandardsrm:size:${size}`,
         resolvedId: weapon.equipmentId,
       },
     },
   ];
+  // InfantrySupportSRMStandardWeapon: 30 kg and 20 kg a clip.
+  expect(mounted({ ...state, equipment: sized('2.0') }).equipment).toBeCloseTo(
+    0.05,
+    9,
+  );
+  const equipment = sized('bad');
   const small = mounted({ ...state, equipment });
-  expect(small.unresolvedMountIds).toEqual([weapon.id]);
+  expect(small.unresolvedMountIds).toContain(weapon.id);
   expect(small.equipment).toBeNull();
-  expect(mounted({ ...state, equipment, tonnage: 5 }).equipment).toBe(0.03);
+  expect(
+    mounted({ ...state, equipment: sized('2.0'), tonnage: 5 }).equipment,
+  ).toBe(0.03);
 });

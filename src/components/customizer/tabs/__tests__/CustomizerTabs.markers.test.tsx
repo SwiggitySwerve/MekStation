@@ -79,7 +79,7 @@ describe('CustomizerTabs — dirty markers', () => {
     renderTabs({ dirtyTabs: new Set(['armor']) });
 
     const marker = screen.getByRole('img', { name: 'Unsaved changes' });
-    expect(marker).toHaveClass('text-yellow-400');
+    expect(marker).toHaveClass('bg-yellow-400');
   });
 
   it('dirty marker carries an accessible title', () => {
@@ -129,7 +129,7 @@ describe('CustomizerTabs — error markers', () => {
     renderTabs({ errorTabs: new Set(['armor']) });
 
     const marker = screen.getByRole('img', { name: 'Validation error' });
-    expect(marker).toHaveClass('text-red-500');
+    expect(marker).toHaveClass('bg-red-500');
   });
 
   it('error marker carries an accessible title', () => {

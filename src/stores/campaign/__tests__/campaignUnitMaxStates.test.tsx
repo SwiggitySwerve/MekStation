@@ -72,12 +72,19 @@ type MockAccessor = Parameters<typeof registerCampaignStoreAccessor>[0];
 
 import { RosterUnitCard } from '@/components/campaign/RosterStateCards';
 
+import {
+  installCampaignPersistenceWiring,
+  uninstallCampaignPersistenceWiring,
+} from '../campaignPersistenceWiring';
 import { registerCampaignStoreAccessor } from '../campaignStoreAccessor';
 import {
   ensureCampaignUnitMaxStates,
   prepareCampaignUnitMaxStates,
 } from '../campaignUnitMaxStates';
-import { useCampaignPersistenceStore } from '../useCampaignPersistenceStore';
+import {
+  AUTO_SAVE_DEBOUNCE_MS,
+  useCampaignPersistenceStore,
+} from '../useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '../useCampaignRosterStore';
 import { createCampaignStore } from '../useCampaignStore';
 
@@ -723,6 +730,79 @@ describe('campaign unit max-state population', () => {
       expect(store.getState().campaign).toBe(wizard);
       expect(fetchAssignedDesign).toHaveBeenCalledTimes(1);
     });
+
+    it.each(['replaces the browser copy', 'keeps the browser copy'])(
+      'saves an edit made while a load that %s still reads unit limits',
+      async (load) => {
+        jest.useFakeTimers();
+        const campaign = seedCampaign();
+        useCampaignRosterStore.getState().addUnit(canonicalRow);
+        const row = buildSerializedCampaign(campaign, 'device', 3, {
+          campaignId: campaign.id,
+          units: [canonicalRow],
+          pilots: [],
+          missions: [],
+          activeMissionId: null,
+          missionCount: 0,
+        });
+        if (load === 'keeps the browser copy')
+          store.setState({
+            cachedCampaignKey: { instanceId: row.instanceId, revision: 3 },
+          });
+        const fetchMock = jest.spyOn(global, 'fetch').mockImplementation(
+          async (_, init) =>
+            ({
+              ok: true,
+              status: 200,
+              json: async () =>
+                init?.method === 'PUT'
+                  ? {
+                      ...(JSON.parse(String(init.body)) as { envelope: object })
+                        .envelope,
+                      version: 4,
+                    }
+                  : row,
+            }) as Response,
+        );
+        let answer: (design: { kind: 'unbound' }) => void = () => {};
+        jest.mocked(fetchAssignedDesign).mockReturnValue(
+          new Promise((resolve) => {
+            answer = resolve;
+          }),
+        );
+        installCampaignPersistenceWiring();
+        try {
+          const loading = useCampaignPersistenceStore
+            .getState()
+            .loadCampaign(campaign.id);
+          await jest.advanceTimersByTimeAsync(0);
+          expect(fetchAssignedDesign).toHaveBeenCalled();
+          // The campaign is on screen now, so the player can already act.
+          store.getState().updateCampaign({ name: 'Renamed Devils' });
+          answer({ kind: 'unbound' });
+          expect(await loading).toBe(true);
+          expect(useCampaignPersistenceStore.getState().dirty).toBe(true);
+
+          await jest.advanceTimersByTimeAsync(AUTO_SAVE_DEBOUNCE_MS);
+
+          const writes = fetchMock.mock.calls
+            .filter(([, init]) => init?.method === 'PUT')
+            .map(([, init]) => JSON.parse(String(init?.body)));
+          expect(writes).toEqual([
+            expect.objectContaining({
+              baseVersion: 3,
+              envelope: expect.objectContaining({
+                body: expect.objectContaining({ name: 'Renamed Devils' }),
+              }),
+            }),
+          ]);
+          expect(useCampaignPersistenceStore.getState().dirty).toBe(false);
+        } finally {
+          uninstallCampaignPersistenceWiring();
+          jest.useRealTimers();
+        }
+      },
+    );
 
     it('replaces unstamped limits that differ from the copy in any table', async () => {
       answerWithAssignedCopies();

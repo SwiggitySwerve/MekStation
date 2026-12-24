@@ -171,6 +171,79 @@ describe('BLK editor export read back', () => {
     });
   });
 
+  // Taranis: the editor holds each mount with its qualifiers ("...:DWP").
+  it('writes the weapon quirks of pack-mounted squad weapons', async () => {
+    const { first, second } = await reimport(
+      blocks({
+        UnitType: 'BattleArmor',
+        Name: 'Probe',
+        Model: 'E',
+        year: '3123',
+        type: 'IS Level 2',
+        chassis: 'biped',
+        'Trooper Count': '4',
+        weightclass: '3',
+        motion_type: 'Leg',
+        cruiseMP: '2',
+        armor_type: '36',
+        armor: '10',
+        'Squad Equipment':
+          'CLBAHeavy Recoilless Rifle:DWP\nISDetachableWeaponPack:RA\nISBAMediumLaser:DWP',
+        weaponQuirks:
+          'mod_weapons:Squad:2:CLBAHeavy Recoilless Rifle\nmod_weapons:Squad:4:ISBAMediumLaser',
+      }),
+    );
+
+    expect(Object.keys(first.weaponQuirks ?? {})).toHaveLength(2);
+    expect(second.weaponQuirks).toEqual(first.weaponQuirks);
+  });
+
+  // The Nanook: MegaMek loads each arc's armor code as that arc's tech level
+  // too, and saves the name of that level.
+  it('writes the per-arc armor tech of a Mixed patchwork fighter', async () => {
+    const arcs = {
+      Nose_armor_type: '0',
+      Nose_armor_tech: 'Inner Sphere',
+      'Left Wing_armor_type': '3',
+      'Left Wing_armor_tech': '(Unknown Technology Base)',
+      'Right Wing_armor_type': '3',
+      'Right Wing_armor_tech': '(Unknown Technology Base)',
+      Aft_armor_type: '2',
+      Aft_armor_tech: 'Clan',
+      Wings_armor_type: '0',
+      Wings_armor_tech: 'Inner Sphere',
+      Fuselage_armor_type: '-1',
+      Fuselage_armor_tech: '(Unknown Technology Base)',
+    };
+    const { first, second, content } = await reimport(
+      blocks({
+        UnitType: 'AeroSpaceFighter',
+        Name: 'Probe',
+        Model: 'F',
+        year: '3068',
+        type: 'Mixed (IS Chassis) Experimental',
+        motion_type: 'Aerodyne',
+        tonnage: '25',
+        SafeThrust: '12',
+        cockpit_type: '0',
+        heatsinks: '10',
+        sink_type: '1',
+        fuel: '400',
+        engine_type: '3',
+        armor_type: '7',
+        ...arcs,
+        armor: '32\n20\n20\n14',
+        'Nose Equipment': 'CLMediumPulseLaser',
+        'Aft Equipment': 'Small Laser',
+      }),
+    );
+
+    for (const [tag, value] of Object.entries(arcs))
+      expect(content).toContain(`<${tag}>\n${value}\n</${tag}>`);
+    expect(second.armor).toEqual(first.armor);
+    expect(mounts(second.equipment)).toEqual(mounts(first.equipment));
+  });
+
   // Clan technology has no Level 1, and MegaMek refuses a file that says so.
   it('writes a Clan introductory platoon as Clan Level 2', () => {
     const state = {
