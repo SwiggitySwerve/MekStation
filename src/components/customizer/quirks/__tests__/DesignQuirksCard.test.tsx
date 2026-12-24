@@ -220,3 +220,44 @@ it('offers only the weapon and unit quirks that fit together', () => {
   expect(options('Weapon Quirk')).toContain('direct_torso_mount');
   expect(options('Weapon Quirk')).not.toContain('direct_torso_mount_quad');
 });
+
+it("gives a 'Mech's TAG a weapon quirk that changes its shot", () => {
+  const { store, choose, press } = setup(load(atlas));
+  let instanceId = '';
+  act(() => {
+    const tag = getEquipmentLookupService().getById('tag')!;
+    instanceId = store.getState().addEquipment(tag);
+    store
+      .getState()
+      .updateEquipmentLocation(instanceId, MechLocation.LEFT_ARM, [10]);
+  });
+
+  choose('Weapon', instanceId);
+  const offered = Array.from(
+    screen
+      .getByRole('combobox', { name: 'Weapon Quirk' })
+      .querySelectorAll('option'),
+    (option) => option.value,
+  ).filter(Boolean);
+  // A TAG makes no heat, so no cooling quirk.
+  expect(offered.sort()).toEqual([
+    'accurate',
+    'direct_torso_mount',
+    'inaccurate',
+    'stable_weapon',
+  ]);
+  choose('Weapon Quirk', 'accurate');
+  press('Add Weapon Quirk');
+
+  const saved = save(store.getState());
+  expect(saved.weaponQuirks).toEqual({ 'LA:10:TAG': ['accurate'] });
+  expect(save(load(saved)).weaponQuirks).toEqual(saved.weaponQuirks);
+
+  const { attacker, fire } = catalogBattle(
+    saved as unknown as CatalogUnitFile,
+    1,
+  );
+  const tag = attacker.weapons.find((weapon) => /-tag-/.test(weapon.id))!;
+  const { events } = fire([tag.id], [6, 6]);
+  expect(JSON.stringify(events)).toContain('Accurate Weapon');
+});

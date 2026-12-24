@@ -425,4 +425,53 @@ describe('FileService', () => {
       global.FileReader = originalFileReader;
     });
   });
+
+  describe('importUnitList', () => {
+    const atlas = { chassis: 'Atlas', variant: 'AS7-D', tonnage: 100 };
+    const envelope = {
+      formatVersion: '1.0.0',
+      unit: { chassis: 'Locust', model: 'LCT-1V' },
+    };
+    const jsonFile = (value: unknown) =>
+      new File([JSON.stringify(value)], 'units.json');
+
+    it('reads each unit or envelope of an array, keeping bad entries as errors', async () => {
+      const results = await service.importUnitList(
+        jsonFile([atlas, envelope, { tonnage: 5 }, 'text']),
+      );
+
+      expect(results?.map((result) => result.success)).toEqual([
+        true,
+        true,
+        false,
+        false,
+      ]);
+      expect(results?.[0].unit).toEqual(atlas);
+      expect(results?.[1].unit).toEqual(envelope);
+      expect(results?.[2].errors).toEqual([
+        'Unit must have an id or chassis field',
+      ]);
+    });
+
+    it('leaves a single unit and unreadable JSON to importUnit', async () => {
+      await expect(
+        service.importUnitList(jsonFile(envelope)),
+      ).resolves.toBeNull();
+      await expect(
+        service.importUnitList(new File(['{'], 'broken.json')),
+      ).resolves.toBeNull();
+    });
+
+    it('reads back exactly what exportBatch writes', async () => {
+      await service.exportBatch([envelope, atlas]);
+      const written = mockCreateObjectURL.mock.calls[0][0] as Blob;
+
+      const results = await service.importUnitList(
+        new File([written], 'units-export.json'),
+      );
+
+      expect(results?.map((result) => result.unit)).toEqual([envelope, atlas]);
+      expect(results?.every((result) => result.success)).toBe(true);
+    });
+  });
 });

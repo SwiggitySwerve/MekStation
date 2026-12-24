@@ -15,6 +15,7 @@ import { isSupportBarRating } from '@/types/construction/SupportArmorCodes';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
+import { parseNativeWeaponQuirkKey } from '@/utils/serialization/weaponQuirkParsing';
 
 import { formatTechType } from './BlkExportServiceCore.formatters';
 import { tag, writeLicenseHeader } from './BlkExportServiceCore.writers';
@@ -119,6 +120,31 @@ export function validateBlkLine(
       `${label} must be a single BLK line without tags: ${JSON.stringify(value)}`,
     );
   }
+}
+
+/**
+ * The unit's quirks as BLK blocks (`BLKFile.java:825-850`), empty without any.
+ * A weapon quirk under a plain weapon name has no slot, so it is not written
+ * (the saved-design download reports it).
+ */
+export function blkQuirkBlocks(
+  unit: {
+    readonly quirks?: readonly string[];
+    readonly weaponQuirks?: Readonly<Record<string, readonly string[]>>;
+  },
+  errors: string[],
+): string[] {
+  const weaponLines = Object.entries(unit.weaponQuirks ?? {}).flatMap(
+    ([key, quirks]) =>
+      parseNativeWeaponQuirkKey(key) ? quirks.map((id) => `${id}:${key}`) : [],
+  );
+  return [
+    ['quirks', unit.quirks ?? []] as const,
+    ['weaponQuirks', weaponLines] as const,
+  ].flatMap(([name, entries]) => {
+    entries.forEach((entry) => validateBlkLine(entry, name, errors));
+    return entries.length > 0 ? [tag(name, entries.join('\n')), ''] : [];
+  });
 }
 
 /**

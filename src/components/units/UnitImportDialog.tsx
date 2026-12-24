@@ -5,11 +5,18 @@ import { useToast } from '@/components/shared/Toast';
 import { Button, Input } from '@/components/ui';
 import { DialogTemplate } from '@/components/ui/DialogTemplate';
 
+import { UnitBatchImportList } from './UnitBatchImportList';
+import { canRename, useUnitBatchImport } from './useUnitBatchImport';
 import { useUnitImport } from './useUnitImport';
 
 /** Sent when a unit was imported outside the Custom Units page. */
 export const UNIT_IMPORTED_EVENT = 'mekstation:unit-imported';
 
+/**
+ * One file with one unit is imported through the single-unit view. Several
+ * files, or a JSON file holding an array, are listed and imported together.
+ * `onImported` is called once per single import and once per batch run.
+ */
 export function UnitImportDialog({
   initialFiles,
   onClose,
@@ -21,18 +28,25 @@ export function UnitImportDialog({
   onImported: (id: string) => void;
 }): React.ReactElement {
   const { showToast } = useToast();
-  const { state, selectFile, selectFiles, submit, reset } = useUnitImport(
-    (id) => {
-      showToast({ message: 'Unit imported', variant: 'success' });
-      onImported(id);
-    },
-  );
+  const batch = useUnitBatchImport((ids) => {
+    showToast({
+      message:
+        ids.length === 1 ? '1 unit imported' : `${ids.length} units imported`,
+      variant: 'success',
+    });
+    onImported(ids[ids.length - 1]);
+  });
+  const { state, selectFile, submit, reset } = useUnitImport((id) => {
+    showToast({ message: 'Unit imported', variant: 'success' });
+    onImported(id);
+  }, batch.show);
   const [variant, setVariant] = useState<string | null>(null);
   const [fileInputKey, setFileInputKey] = useState(0);
   const fileInputId = useId();
   const successMessage = useRef<HTMLParagraphElement>(null);
   const close = () => {
     reset();
+    batch.clear();
     onClose();
   };
   const busy = state.status === 'importing';
@@ -43,12 +57,23 @@ export function UnitImportDialog({
   useEffect(() => {
     if (success) successMessage.current?.focus();
   }, [success]);
+  const choose = (files: readonly File[]) => {
+    if (files.length === 0) return;
+    setVariant(null);
+    if (files.length === 1) {
+      batch.clear();
+      void selectFile(files[0]);
+    } else {
+      reset();
+      void batch.load(files);
+    }
+  };
   const dropped = useRef(initialFiles);
-  const readDropped = useRef(selectFiles);
+  const readDropped = useRef(choose);
   useEffect(() => {
-    if (dropped.current) void readDropped.current(dropped.current);
+    if (dropped.current) readDropped.current(dropped.current);
   }, []);
-  const choose = () => {
+  const restart = () => {
     reset();
     setVariant(null);
     setFileInputKey((key) => key + 1);
@@ -62,32 +87,69 @@ export function UnitImportDialog({
   const constructionWarnings = success ? state.constructionWarnings : undefined;
   const needsReview = Boolean(constructionWarnings?.length);
   const noticesId = useId();
+  const readyCount =
+    batch.lines?.filter((line) => line.status === 'ready').length ?? 0;
+  const renameable = batch.lines?.some(canRename) ?? false;
   return (
     <DialogTemplate
       isOpen
+      topLayer // A long list's buttons must stay above the phone's bottom bar.
       onClose={close}
-      title="Import Unit"
-      subtitle="Select or drop a JSON, MTF or BLK file. Unsupported units will show a reason. MTF and JSON imports do not check construction rules; BLK imports list the construction issues the BLK reader finds."
+      title={batch.active ? 'Import Units' : 'Import Unit'}
+      subtitle="Select or drop JSON, MTF or BLK files. Unsupported units will show a reason. MTF and JSON imports do not check construction rules; BLK imports list the construction issues the BLK reader finds."
       footer={
-        <>
-          <Button onClick={close} variant="secondary">
-            {success ? 'Done' : 'Cancel'}
-          </Button>
-          {!success && (
-            <Button
-              type="submit"
-              form="unit-import"
-              disabled={!canSubmit || busy}
-              isLoading={busy}
-            >
-              {state.status === 'error'
-                ? 'Retry'
-                : busy
-                  ? 'Importing…'
-                  : 'Import'}
+        batch.active ? (
+          <>
+            <Button onClick={close} variant="secondary">
+              {batch.running
+                ? 'Stop And Close'
+                : batch.started && readyCount === 0
+                  ? 'Done'
+                  : 'Cancel'}
             </Button>
-          )}
-        </>
+            {(readyCount > 0 || batch.running) && (
+              <Button
+                type="submit"
+                form="unit-import"
+                variant="primary"
+                isLoading={batch.running}
+              >
+                {batch.running
+                  ? 'Importing…'
+                  : `Import ${readyCount} ${readyCount === 1 ? 'Unit' : 'Units'}`}
+              </Button>
+            )}
+            {renameable && !batch.running && (
+              <Button
+                type="button"
+                variant="primary"
+                onClick={() => void batch.renameAll()}
+              >
+                Rename And Import All
+              </Button>
+            )}
+          </>
+        ) : (
+          <>
+            <Button onClick={close} variant="secondary">
+              {success ? 'Done' : 'Cancel'}
+            </Button>
+            {!success && (
+              <Button
+                type="submit"
+                form="unit-import"
+                disabled={!canSubmit || busy}
+                isLoading={busy}
+              >
+                {state.status === 'error'
+                  ? 'Retry'
+                  : busy
+                    ? 'Importing…'
+                    : 'Import'}
+              </Button>
+            )}
+          </>
+        )
       }
     >
       <form
@@ -96,6 +158,10 @@ export function UnitImportDialog({
         className="min-w-0 space-y-4"
         onSubmit={(event) => {
           event.preventDefault();
+          if (batch.active) {
+            void batch.importReady();
+            return;
+          }
           void submit(
             state.status === 'conflict'
               ? (variant ?? state.suggestion)
@@ -106,29 +172,22 @@ export function UnitImportDialog({
         onDrop={(event) => {
           event.preventDefault();
           const files = Array.from(event.dataTransfer.files);
-          if (files.length && !busy && !success) {
-            setVariant(null);
-            void selectFiles(files);
-          }
+          if (!busy && !success && !batch.started) choose(files);
         }}
       >
-        {!success && (
+        {!success && !batch.started && (
           <Input
             key={fileInputKey}
             id={fileInputId}
             label="Unit file"
             type="file"
             accept=".json,.mtf,.blk"
+            multiple
             disabled={busy}
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (file) {
-                setVariant(null);
-                void selectFile(file);
-              }
-            }}
+            onChange={(event) => choose(Array.from(event.target.files ?? []))}
           />
         )}
+        {batch.active && <UnitBatchImportList batch={batch} />}
         {state.status === 'reading' && <p role="status">Reading file…</p>}
         {'filename' in state && <p className="break-all">{state.filename}</p>}
         {state.status === 'error' && (
@@ -136,7 +195,7 @@ export function UnitImportDialog({
             <p role="alert" className="break-words whitespace-pre-wrap">
               {state.message}
             </p>
-            <Button type="button" onClick={choose}>
+            <Button type="button" onClick={restart}>
               Choose another file
             </Button>
           </>
@@ -149,7 +208,7 @@ export function UnitImportDialog({
               value={variant ?? state.suggestion}
               onChange={(event) => setVariant(event.target.value)}
             />
-            <Button type="button" onClick={choose}>
+            <Button type="button" onClick={restart}>
               Choose another file
             </Button>
           </>

@@ -16,6 +16,11 @@ The battle record sheet passes the unit's state, so a battle played without
 quirks shows none. The saved-detail parser omits a malformed `weaponQuirks` map
 without changing saved data.
 
-The customizer's `DesignQuirksCard` passes remove handlers and its add controls
-to the same card. `utils/serialization/designQuirkRules.ts` owns what is offered and `designQuirks.ts` what is
-edited and saved. Only BattleMechs can edit quirks.
+The customizer's `quirks/QuirkEditorCard` passes remove handlers and its add
+controls to the same card, for BattleMechs (`DesignQuirksCard`), combat
+vehicles and aircraft (`FamilyQuirksCards`).
+`utils/serialization/designQuirkRules.ts` owns what is offered and
+`designQuirks.ts` what is edited and saved. Vehicles and aircraft edit unit
+quirks only: their weapon quirks are listed and saved but have no effect in
+battle. Battle armor, infantry and ProtoMechs keep the quirks they came with and
+have no editor for them.

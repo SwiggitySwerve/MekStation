@@ -13,11 +13,14 @@ import type {
 } from '@/components/settings/useElectron';
 
 import { loadUnitIntoTab } from '@/components/customizer/tabs/useMultiUnitTabsController.helpers';
+import { useNativeDialogStub } from '@/components/multiplayer/__tests__/nativeDialog.test-support';
 import { findLibraryEntry } from '@/components/units/findLibraryEntry';
 import { useTabManagerStore } from '@/stores/useTabManagerStore';
 
 import { DesktopBridge } from '../DesktopBridge';
 import { usePageMenuCommand } from '../pageMenuCommands';
+
+useNativeDialogStub();
 
 const mockPush = jest.fn();
 const mockShowToast = jest.fn();

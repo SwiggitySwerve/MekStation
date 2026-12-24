@@ -25,3 +25,9 @@ export interface FilterState {
   rulesLevel: string;
   weightClass: WeightClass | '';
 }
+
+/** Which saved designs are ticked, and how a view changes that. */
+export interface UnitSelection {
+  readonly selectedIds: ReadonlySet<string>;
+  readonly onChange: (next: ReadonlySet<string>) => void;
+}

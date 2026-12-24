@@ -275,3 +275,21 @@ it('surfaces a stale or invalid saved construction without adding a substitute',
   );
   expect(mockAddUnit).not.toHaveBeenCalled();
 });
+
+it('offers a saved vehicle and loads it by its vehicle reference', async () => {
+  const tank = {
+    ...saved,
+    id: 'vehicles:custom-tank',
+    name: 'Manticore Test',
+    unitType: 'Vehicle',
+  };
+  list.mockResolvedValue([tank]);
+  await renderSelection();
+  await act(async () =>
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Add saved design Manticore Test' }),
+    ),
+  );
+  expect(load).toHaveBeenCalledWith('vehicles:custom-tank');
+  expect(mockAddUnit).toHaveBeenCalledTimes(1);
+});
