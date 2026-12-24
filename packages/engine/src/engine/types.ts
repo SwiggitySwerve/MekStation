@@ -71,6 +71,8 @@ export interface IGameEngineConfig {
  */
 export interface IAdaptedUnit extends IUnitGameState {
   readonly vehicleInit?: IGameUnit['vehicleInit'];
+  readonly infantryInit?: IGameUnit['infantryInit'];
+  readonly battleArmorInit?: IGameUnit['battleArmorInit'];
   readonly bv?: number;
   /** Actual mounted bins, including an authoritative empty construction. */
   readonly ammoConstruction?: readonly IAmmoConstructionData[];

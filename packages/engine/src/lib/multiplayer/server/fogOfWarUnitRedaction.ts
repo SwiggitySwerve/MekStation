@@ -107,6 +107,7 @@ const UNIT_FIELDS = {
   rightArmHasClaw: 'owner',
   rightArmHasTalons: 'owner',
   rightLegHasTalons: 'owner',
+  smallUnitWeaponsById: 'owner',
   superchargerFailureLevelIncreasedLastTurn: 'owner',
   superchargerTurnsUsed: 'owner',
   targetingComputerEquipment: 'owner',

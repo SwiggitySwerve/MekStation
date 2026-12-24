@@ -2,11 +2,13 @@ import { SuperHeavyVehicleLocation } from '@/types/construction/UnitLocation';
 
 import { parseUnitReference, type UnitFamily } from './UnitIndex';
 
-/** Families with construction adapters shared by campaign and skirmish. */
+/** Families a Quick Game or an encounter can field. */
 export const SKIRMISH_UNIT_FAMILIES = [
   'battlemechs',
   'vehicles',
   'aerospace',
+  'infantry',
+  'battlearmor',
 ] as const;
 
 export function isSkirmishFamily(family: UnitFamily = 'battlemechs'): boolean {
@@ -23,7 +25,7 @@ export function assertSkirmishUnitReference(reference: string): void {
   const { family } = parseUnitReference(reference);
   if (!isSkirmishFamily(family))
     throw new Error(
-      'This unit family is not supported in combat. Pick a BattleMech, vehicle or aerospace unit; capital ships are read-only.',
+      'This unit family is not supported in combat. Pick a BattleMech, vehicle, aerospace unit, infantry platoon or battle armor squad; capital ships are read-only.',
     );
 }
 
@@ -33,6 +35,29 @@ export class UnsupportedBattleUnitError extends Error {
     super(message);
     this.name = 'UnsupportedBattleUnitError';
   }
+}
+
+/**
+ * Why a campaign or hosted battle cannot use this unit, or undefined. They
+ * carry a unit's state to other turns and other players' screens, and neither
+ * does that yet for troopers.
+ */
+export function smallUnitRefusal(
+  name: string,
+  battle: 'campaign' | 'hosted',
+  family: UnitFamily | undefined,
+): string | undefined {
+  return family === 'infantry' || family === 'battlearmor'
+    ? `${name} is infantry, and ${battle} battles cannot use infantry or battle armor yet. Choose another unit, or play it in a Quick Game or an encounter.`
+    : undefined;
+}
+
+/** Refuses a platoon or squad where `smallUnitRefusal` gives a reason. */
+export function assertNoSmallUnit(
+  ...unit: Parameters<typeof smallUnitRefusal>
+): void {
+  const refusal = smallUnitRefusal(...unit);
+  if (refusal) throw new UnsupportedBattleUnitError(refusal);
 }
 
 /**

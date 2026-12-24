@@ -1,0 +1,164 @@
+/**
+ * What a hit by or on a small unit is worth: fire of a platoon or a squad, and
+ * any weapon's fire at a platoon. The rules are in `infantry/platoonFire.ts`,
+ * `battlearmor/squadFire.ts` and `infantry/platoonDamage.ts`; this file picks
+ * between them for battles, the simulator and the previews alike.
+ */
+import type { IUnitGameState } from '@/types/gameplay';
+import type { ISmallUnitWeaponFacts } from '@/types/gameplay/SmallUnitWeaponTypes';
+
+import { RangeBracket } from '@/types/gameplay/HexGridInterfaces';
+
+import type { D6Roller } from './diceTypes';
+
+import { resolveSquadWeaponHits } from './battlearmor/squadFire';
+import { getSurvivingTroopers } from './battlearmor/state';
+import { machineGunArraySize } from './clusterWeapons/missileRack';
+import {
+  platoonCasualties,
+  platoonDamagePoints,
+} from './infantry/platoonDamage';
+import { resolvePlatoonFire } from './infantry/platoonFire';
+import {
+  InfantryDamageClass,
+  infantryDamageClassFor,
+} from './infantry/weaponDamageClass';
+
+type Combatant = Pick<IUnitGameState, 'combatState'>;
+
+interface ISmallUnitShot {
+  readonly attacker: Combatant;
+  readonly target: Combatant;
+  readonly facts: ISmallUnitWeaponFacts | undefined;
+  /** `damage` is the whole salvo of a launcher and one shot of a gun. */
+  readonly weapon: {
+    readonly id: string;
+    readonly name: string;
+    readonly damage: number;
+    readonly shortRange?: number;
+    readonly mediumRange?: number;
+  };
+  readonly shotsFired: number;
+  readonly clusterRound: boolean;
+  readonly distance: number;
+  readonly d6Roller: D6Roller;
+}
+
+/** Troopers of a platoon or squad that can fight; 0 for any other unit. */
+export function troopersAlive({ combatState }: Combatant): number {
+  if (combatState?.kind === 'platoon')
+    return combatState.state.survivingTroopers;
+  return combatState?.kind === 'squad'
+    ? getSurvivingTroopers(combatState.state)
+    : 0;
+}
+
+/**
+ * Damage groups of a hit, each with its own location. On a platoon a group is
+ * the points before open terrain and armor (`gameSessionSmallUnitResolution`).
+ * Undefined when neither side needs these rules, or for a field gun or a
+ * marking weapon, which fire as on any other unit.
+ */
+export function smallUnitDamageGroups(
+  shot: ISmallUnitShot,
+): readonly number[] | undefined {
+  const { attacker, target, facts, d6Roller } = shot;
+  const platoon =
+    target.combatState?.kind === 'platoon'
+      ? target.combatState.state
+      : undefined;
+
+  if (facts?.damagePerTrooper !== undefined) {
+    const { groups } = resolvePlatoonFire({
+      survivingTroopers: troopersAlive(attacker),
+      damagePerTrooper: facts.damagePerTrooper,
+      targetIsPlatoon: platoon !== undefined,
+      targetIsMechanized: platoon?.mechanized ?? false,
+      burst: facts.burst ?? false,
+      d6Roller,
+    });
+    return groups.length > 0 ? groups : [0];
+  }
+
+  if (
+    facts?.damagePerHit &&
+    facts.carriedBy !== 'platoon' &&
+    facts.carriedBy !== 'fieldGun'
+  ) {
+    const { groups } = resolveSquadWeaponHits({
+      activeTroopers: troopersAlive(attacker),
+      carriedBy: facts.carriedBy,
+      isMissile: facts.isMissile ?? false,
+      rackSize: facts.rackSize,
+      damagePerHit: facts.damagePerHit,
+      targetIsPlatoon: platoon !== undefined,
+      d6Roller,
+    });
+    if (groups.length === 0) return [0];
+    return platoon
+      ? groups.map((damage) => pointsOnPlatoon(shot, damage, platoon))
+      : groups;
+  }
+
+  if (!platoon || shot.weapon.damage <= 0) return undefined;
+  return [pointsOnPlatoon(shot, shot.weapon.damage * shot.shotsFired, platoon)];
+}
+
+/**
+ * What a hit does on average, for previews and the computer player: undefined
+ * where `smallUnitDamageGroups` is. Against a platoon it counts the troopers
+ * lost in open ground.
+ */
+export function averageSmallUnitDamage(
+  shot: Omit<ISmallUnitShot, 'd6Roller'>,
+): number | undefined {
+  const groups = smallUnitDamageGroups({ ...shot, d6Roller: () => 3.5 });
+  if (!groups) return undefined;
+  const { combatState } = shot.target;
+  if (combatState?.kind !== 'platoon')
+    return groups.reduce((sum, damage) => sum + damage, 0);
+  const { damageDivisor, survivingTroopers } = combatState.state;
+  return Math.min(
+    survivingTroopers,
+    groups.reduce(
+      (sum, points) =>
+        sum +
+        platoonCasualties({
+          points,
+          inOpen: true,
+          damageDivisor,
+          areaEffect: false,
+        }),
+      0,
+    ),
+  );
+}
+
+/** Points one hit of a weapon other than small arms does to a platoon. */
+function pointsOnPlatoon(
+  { weapon, clusterRound, shotsFired, distance, d6Roller }: ISmallUnitShot,
+  damage: number,
+  { mechanized }: { readonly mechanized: boolean },
+): number {
+  const damageClass = infantryDamageClassFor({
+    weaponId: weapon.id,
+    // An array is named after its guns: `Machine Gun Array (3)`.
+    weaponName: weapon.name.replace(/\s*\(\d+\)$/, ''),
+    mode: clusterRound ? 'cluster' : shotsFired > 1 ? 'double' : undefined,
+  });
+  const points = platoonDamagePoints({
+    damage,
+    damageClass,
+    mechanized,
+    attackerIsConventionalInfantry: false,
+    burstMultiplier: machineGunArraySize(weapon.id, weapon.name),
+    rangeBracket:
+      distance <= (weapon.shortRange ?? 0)
+        ? RangeBracket.Short
+        : distance <= (weapon.mediumRange ?? 0)
+          ? RangeBracket.Medium
+          : RangeBracket.Long,
+    d6Roller,
+  });
+  return damageClass === InfantryDamageClass.AreaEffect ? points * 2 : points;
+}

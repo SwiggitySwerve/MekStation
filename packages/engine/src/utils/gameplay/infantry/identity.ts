@@ -21,3 +21,12 @@ export function infantryKind(unit: {
       return undefined;
   }
 }
+
+/** Whether a unit in battle is a platoon or a squad. */
+export function isSmallUnit(
+  unit: { readonly combatState?: { readonly kind: string } } | undefined,
+): boolean {
+  return (
+    infantryKind({ combatStateKind: unit?.combatState?.kind }) !== undefined
+  );
+}

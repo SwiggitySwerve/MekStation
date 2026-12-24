@@ -71,6 +71,9 @@ const SOURCE = {
   tonnage: { unit: ATLAS },
   motionType: { unit: VEHICLE },
   combatState: { unit: VEHICLE },
+  smallUnitWeaponsById: {
+    unit: 'battlearmor/Elemental Battle Armor [Laser](Sqd5)',
+  },
   isQuad: { unit: `${MEKS}/1-age-of-war/standard/Scorpion SCP-1N` },
   isTripod: { unit: `${MEKS}/6-dark-age/standard/'Battle Tripod' R-H3L-2X` },
   gyroType: { unit: ATLAS },

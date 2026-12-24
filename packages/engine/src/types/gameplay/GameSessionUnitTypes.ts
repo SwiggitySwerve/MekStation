@@ -22,6 +22,7 @@ import type { GameSide } from './GameSessionCoreTypes';
 import type { IUnitGameState } from './GameSessionStateTypes';
 import type { MovementMotiveMode, RangeBracket } from './HexGridInterfaces';
 import type { RecordedHouseRules } from './HouseRules';
+import type { ISmallUnitWeaponFacts } from './SmallUnitWeaponTypes';
 
 // Game Configuration
 // =============================================================================
@@ -312,6 +313,10 @@ export interface IGameUnit {
   readonly apolloWeaponIds?: readonly string[];
   /** What each weapon is worth to the crippled rule, by weapon id. */
   readonly weaponFirepowerById?: Readonly<Record<string, IWeaponFirepower>>;
+  /** How a platoon or a squad fires each weapon, by weapon id. */
+  readonly smallUnitWeaponsById?: Readonly<
+    Record<string, ISmallUnitWeaponFacts>
+  >;
   /** Mounted equipment the rules read from the unit's battle state. */
   readonly partialWingJumpBonus?: IUnitGameState['partialWingJumpBonus'];
   readonly leftLegHasTalons?: IUnitGameState['leftLegHasTalons'];
@@ -527,6 +532,7 @@ export interface IGameUnit {
     readonly squadSize: number;
     readonly armorPointsPerTrooper: number;
     readonly stealthKind?: import('./BattleArmorCombatInterfaces').BattleArmorStealthKind;
+    readonly hasCamoSystem?: boolean;
     readonly hasMagneticClamp?: boolean;
     readonly hasVibroClaws?: boolean;
     readonly vibroClawCount?: number;

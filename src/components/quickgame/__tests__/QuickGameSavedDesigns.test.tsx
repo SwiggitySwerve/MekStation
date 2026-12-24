@@ -235,7 +235,8 @@ it('loads stock model choices on demand, uses the catalog id and permits local a
   };
   try {
     await renderSelection();
-    expect(index).not.toHaveBeenCalled();
+    // The platoon and squad starters look up their troopers.
+    index.mockClear();
     const appearance = screen.getByRole('combobox', {
       name: 'Battle miniature for Marauder MAD-3D',
     });

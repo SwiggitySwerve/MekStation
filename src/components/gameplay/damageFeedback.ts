@@ -18,6 +18,12 @@ import type {
   ICriticalHitResolvedPayload,
 } from '@/types/gameplay';
 
+import { plural } from '@/utils/formatting/plural';
+import {
+  PLATOON_LOCATION,
+  trooperIndexOf,
+} from '@/utils/gameplay/infantry/smallUnitLocations';
+
 /**
  * Format a single `DamageApplied` payload as a human-readable log
  * entry. Includes a leading ✓ glyph (hit) or ✕ glyph (location
@@ -33,6 +39,17 @@ export function formatDamageEntry(
   // A melee hit on a vehicle in an old recording: it took no damage then.
   if (payload.structureRemaining === undefined) {
     return `${target} was hit for ${payload.damage} damage, but this older recording did not apply it`;
+  }
+  if (payload.location === PLATOON_LOCATION) {
+    return `${glyph} ${target}: Platoon loses ${plural(payload.damage, 'trooper')}, ${payload.structureRemaining} left`;
+  }
+  const trooper = trooperIndexOf(payload.location);
+  if (trooper !== undefined) {
+    const after = payload.locationDestroyed
+      ? 'and is killed'
+      : `${payload.armorRemaining} armor left`;
+    const join = payload.locationDestroyed ? ' ' : ', ';
+    return `${glyph} ${target}: Trooper ${trooper + 1} takes ${payload.damage} damage${join}${after}`;
   }
   const base = `${glyph} ${target} took ${payload.damage} damage to ${location}`;
   if (payload.locationDestroyed) {

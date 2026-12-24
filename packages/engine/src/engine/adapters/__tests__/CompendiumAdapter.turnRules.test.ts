@@ -12,6 +12,7 @@ import { adaptUnitFromData } from '../CompendiumAdapter';
 import {
   catalogTurnUnit,
   catalogUnit,
+  NOT_CATALOG_UNITS,
   UNITS,
 } from './catalogTurnUnit.test-support';
 
@@ -20,14 +21,10 @@ function turnsAreFree(rel: string): boolean | undefined {
 }
 
 describe('adapted turnsAreFree', () => {
-  it.each([
-    'battlearmor/Achileus Light Battle Armor (WoB)(Sqd4).json',
-    'protomechs/Basilisk 2.json',
-    'infantry/clan-field-gun-point-motorized-ac5-basic.json',
-  ])('refuses unsupported full combat construction for %s', (rel) => {
-    expect(() => adaptUnitFromData(catalogUnit(rel))).toThrow(
-      /unsupported combat unit family/i,
-    );
+  it('refuses unsupported full combat construction for a ProtoMech', () => {
+    expect(() =>
+      adaptUnitFromData(catalogUnit('protomechs/Basilisk 2.json')),
+    ).toThrow(/unsupported combat unit family/i);
   });
 
   it('BattleArmor turn free', () => {
@@ -49,7 +46,7 @@ describe('adapted turnsAreFree', () => {
   it('infantry with an artillery field gun pay; every other infantry unit turns free', () => {
     const paying: string[] = [];
     const files = readdirSync(path.join(UNITS, 'infantry')).filter(
-      (file) => file !== 'index.json',
+      (file) => file !== 'index.json' && !NOT_CATALOG_UNITS.has(file),
     );
     for (const file of files) {
       if (turnsAreFree(`infantry/${file}`) !== true) paying.push(file);

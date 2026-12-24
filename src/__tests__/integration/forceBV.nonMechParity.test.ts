@@ -92,10 +92,12 @@ describe('canonical force BV for every non-Mek family', () => {
     const summary = await buildForceSummary(args);
     expect(summary).toMatchObject({
       totalBV: 9247,
-      totalTonnage: 4511,
+      // The four-trooper squad adds no tons: its catalog `tonnage` is its size.
+      totalTonnage: 4507,
       unitCount: 4,
       heatDissipation: 124,
-      weaponDamagePerTurnPotential: 0,
+      // Of the squad and the platoon; the other two have no battle model.
+      weaponDamagePerTurnPotential: 15,
     });
     expect(summary.warnings.filter((w) => w.includes('damage'))).toHaveLength(
       1,
@@ -103,8 +105,8 @@ describe('canonical force BV for every non-Mek family', () => {
     expect((await buildForceSummaryInput(args)).units[3].designation).toBe(
       'AA Jump Infantry 292nd League Regulars',
     );
-    for (const unit of preloadedUnits.values()) {
-      expect(() => adaptUnitFromData(unit)).toThrow(
+    for (const id of [cases[1][0], cases[2][0]]) {
+      expect(() => adaptUnitFromData(preloadedUnits.get(id)!)).toThrow(
         'Unsupported combat unit family',
       );
     }

@@ -170,6 +170,8 @@ function makeInfantryCombatState(
     kind: 'platoon' as const,
     state: {
       startingTroopers: 28,
+      mechanized: false,
+      damageDivisor: 1,
       survivingTroopers: overrides.survivingTroopers ?? 28,
       armorKit: 'none' as never,
       morale: overrides.routed ? InfantryMorale.ROUTED : InfantryMorale.NORMAL,

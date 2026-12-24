@@ -51,6 +51,11 @@ describe('OpForGeneratorService', () => {
       expect(result.totalBV).toBeLessThan(7200); // 120%
     });
 
+    it('meets a force cheaper than its whole list with one unit', () => {
+      const { units } = service.generate(getDefaultOpForConfig(90));
+      expect(units).toHaveLength(1);
+    });
+
     it('should apply difficulty multiplier', () => {
       const config = {
         ...getDefaultOpForConfig(5000, Faction.PIRATES, Era.CLAN_INVASION),

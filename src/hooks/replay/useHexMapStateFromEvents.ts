@@ -25,6 +25,7 @@ import type {
   IPilotHitPayload,
   ITerrainChangedPayload,
   ITransferDamagePayload,
+  ITrooperKilledPayload,
   IUnitDestroyedPayload,
   IUnitFellPayload,
   IUnitStoodPayload,
@@ -55,6 +56,7 @@ import {
 } from './useHexMapStateFromEvents.pips';
 import {
   accumulatorToToken,
+  applyPlatoonCount,
   seedAccumulator,
 } from './useHexMapStateFromEvents.tokens';
 
@@ -85,6 +87,7 @@ const REPLAY_EVENT_HANDLERS: Readonly<
   [GameEventType.LocationDestroyed]: applyLocationDestroyedEvent,
   [GameEventType.TransferDamage]: applyTransferDamageEvent,
   [GameEventType.UnitDestroyed]: applyUnitDestroyedEvent,
+  [GameEventType.TrooperKilled]: applyTrooperKilledEvent,
   [GameEventType.UnitFell]: applyUnitFellEvent,
   [GameEventType.UnitStood]: applyUnitStoodEvent,
   [GameEventType.HeatGenerated]: applyHeatEvent,
@@ -277,6 +280,8 @@ function applyDamageAppliedEvent(
   const acc = context.accumulators.get(payload.unitId);
   if (!acc) return;
 
+  applyPlatoonCount(acc, payload);
+
   if (acc.unitType === TokenUnitType.Mech) {
     acc.armorPipState = applyDamageAppliedToPips(
       acc.armorPipState,
@@ -289,6 +294,17 @@ function applyDamageAppliedEvent(
   if (payload.locationDestroyed === true || payload.structureRemaining <= 0) {
     markDestroyedLocation(acc, payload.location);
   }
+}
+
+/** A squad token shows the troopers still alive. */
+function applyTrooperKilledEvent(
+  event: IGameEvent,
+  context: ReplayProjectionContext,
+): void {
+  const payload = event.payload as ITrooperKilledPayload;
+  const acc = context.accumulators.get(payload.unitId);
+  if (!acc) return;
+  acc.perType = { ...acc.perType, trooperCount: payload.survivingTroopers };
 }
 
 function applyLocationDestroyedEvent(

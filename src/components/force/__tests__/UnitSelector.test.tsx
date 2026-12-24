@@ -132,7 +132,8 @@ describe('UnitSelector — alias normalization, duplicate ID isolation, malforme
 
   it('renders legitimate explicit zero BV and 0t tonnage distinctly from unavailable/invalid BV', () => {
     const unitsWithInvalidBV: readonly UnitInfo[] = [
-      sampleUnits[3], // bv: -0, tonnage: -0
+      // bv: -0, tonnage: -0. A platoon lists no tonnage, so ask as a vehicle.
+      { ...sampleUnits[3], family: 'vehicles', unitType: 'Vehicle' },
       sampleUnits[4], // bv: undefined, tonnage: 60
       {
         id: 'vehicles:nan-bv-tank',

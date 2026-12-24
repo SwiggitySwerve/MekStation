@@ -239,7 +239,7 @@ it('rejects conflicting explicit and qualified families', async () => {
   expect(() => catalog.getByIdSync('aerospace:')).toThrow(/id/i);
 });
 
-it.each(['capital', 'battlearmor', 'infantry', 'protomechs'])(
+it.each(['capital', 'protomechs'])(
   'rejects %s combat before creating a session',
   (family) => {
     const unit = {

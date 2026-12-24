@@ -15,6 +15,11 @@ import {
   wigeSheerCliffAscentCost,
 } from './cliffTerrain';
 import { fallWaterDepth } from './fallDrop';
+import {
+  infantryCliffBlockedReason,
+  infantryEntryBlockedReason,
+  infantryFeatureCost,
+} from './infantryTerrain';
 import { isRunningMovementStep } from './mode';
 import {
   hasTerrainFeature,
@@ -168,7 +173,7 @@ export function movementTerrainEntryBlockedReason(input: {
   if (requiresRailTerrain(input.movementType)) {
     return `${formatMovementModeForReason(input.movementType)} movement requires rail terrain`;
   }
-  return undefined;
+  return infantryEntryBlockedReason(input);
 }
 
 /**
@@ -221,10 +226,9 @@ export function terrainFeatureMovementCost(input: {
 }): number {
   return input.terrainFeatures.reduce((total, feature) => {
     if (feature.type === TerrainType.Water) return total;
-    const featureCost = getTerrainFeatureMovementCostModifier(
-      feature,
-      input.movementType,
-    );
+    const featureCost =
+      infantryFeatureCost(feature, input.movementType, input.context) ??
+      getTerrainFeatureMovementCostModifier(feature, input.movementType);
     const relief = pilotTerrainRelief(
       feature.type,
       input.movementType,
@@ -320,8 +324,18 @@ export function movementElevationStepCost(
     hasPavementSurfaceFeature,
     movementModeLabel: formatMovementModeForReason(movementType),
   });
-  if (cliffBlockedReason) {
-    result.blockedReason = cliffBlockedReason;
+  const sheerForInfantry = infantryCliffBlockedReason({
+    movementType,
+    context,
+    fromCoord,
+    toCoord,
+    fromTerrainFeatures: terrainFeaturesFromString(fromHex.terrain),
+    toTerrainFeatures: terrainFeatures,
+    elevationDelta,
+    hasPavementSurfaceFeature,
+  });
+  if (cliffBlockedReason || sheerForInfantry) {
+    result.blockedReason = cliffBlockedReason ?? sheerForInfantry;
     return;
   }
 

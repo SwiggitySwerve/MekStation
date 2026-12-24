@@ -16,6 +16,7 @@ import {
 import type { PhysicalAttackType } from './physicalAttacks/types';
 
 import { hexDistance } from './hexMath';
+import { isSmallUnit } from './infantry/identity';
 import {
   BASE_ALLOWED_PHYSICAL_ATTACKS,
   getAllowedPhysicalAttackCount,
@@ -69,6 +70,10 @@ export function isEarlyPhysical(state: IGameState): boolean {
   return !!entry && entersEarlyPhysical(entry.payload as IPhaseChangedPayload);
 }
 
+/**
+ * An enemy a physical attack can reach: one hex away, or a platoon or squad in
+ * the unit's own hex, which a 'Mech can stomp (KickAttackAction.java:309-313).
+ */
 export function isAdjacentEnemy(
   unit: IUnitGameState,
   target: IUnitGameState | undefined,
@@ -77,7 +82,9 @@ export function isAdjacentEnemy(
     !!target &&
     target.side !== unit.side &&
     getUnitOperability(target).onField &&
-    hexDistance(unit.position, target.position) === 1
+    (hexDistance(unit.position, target.position) === 1 ||
+      (isSmallUnit(target) &&
+        hexDistance(unit.position, target.position) === 0))
   );
 }
 
