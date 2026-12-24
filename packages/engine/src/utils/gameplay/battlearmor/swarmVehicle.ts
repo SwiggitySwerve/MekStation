@@ -4,10 +4,11 @@
  * vehicle's own hit table, with its armor, motive and critical rules.
  */
 
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
+
 import {
   GameEventType,
   GamePhase,
-  type IGameSession,
   type IHexGrid,
   type VehicleAttackDirection,
 } from '@/types/gameplay';
@@ -33,8 +34,8 @@ function randomSide(d6Roller: D6Roller): VehicleAttackDirection {
 }
 
 /** Record the squad's hit on the vehicle it rides and what it did there. */
-export function appendVehicleSwarmHit(
-  session: IGameSession,
+export function appendVehicleSwarmHit<Log extends ICombatLog>(
+  session: Log,
   hit: {
     readonly squadId: string;
     readonly hostId: string;
@@ -44,7 +45,7 @@ export function appendVehicleSwarmHit(
     readonly d6Roller: D6Roller;
     readonly grid?: IHexGrid;
   },
-): IGameSession {
+): Log {
   const { squadId, hostId, damage, critical, d6Roller } = hit;
   const { units, turn } = session.currentState;
   const target = units[hostId];
@@ -101,7 +102,7 @@ export function appendVehicleSwarmHit(
   // A swarm has no shot to report: its own damage event is the strike.
   return events
     .filter((event) => event.type !== GameEventType.AttackResolved)
-    .reduce(
+    .reduce<Log>(
       (current, event) =>
         appendEvent(current, { ...event, sequence: current.events.length }),
       recorded,

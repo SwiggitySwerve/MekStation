@@ -106,12 +106,16 @@ function deriveRangeArcState({
         weaponBracketAtDistance(weapon, distance) !== RangeBracket.OutOfRange,
     )
     .map((weapon) => weapon.id);
+  // A unit held in a chain whip has no arc limits in any other hex.
+  const covers = (weapon: (typeof operationalWeapons)[number]) =>
+    (targetArc !== null && attacker.chainWhipGripped === true) ||
+    weaponCanCoverTargetArc(weapon, targetArc);
   const weaponIdsInArc = operationalWeapons
-    .filter((weapon) => weaponCanCoverTargetArc(weapon, targetArc))
+    .filter(covers)
     .map((weapon) => weapon.id);
   const rangeAndArcWeapons = operationalWeapons.filter(
     (weapon) =>
-      weaponCanCoverTargetArc(weapon, targetArc) &&
+      covers(weapon) &&
       weaponBracketAtDistance(weapon, distance) !== RangeBracket.OutOfRange,
   );
 
@@ -200,7 +204,9 @@ function buildCombatRangeHex(
   const baseWeaponRangeOptions = deriveCombatWeaponRangeOptions({
     weapons: input.weapons,
     distance: rangeArc.distance,
-    targetArc: rangeArc.targetArc,
+    ...(attacker.chainWhipGripped
+      ? { attacker: { ...attacker, prone: false } }
+      : { targetArc: rangeArc.targetArc }),
     grid,
     attackerPosition: attacker.position,
     targetPosition: hex,

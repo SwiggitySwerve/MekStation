@@ -410,7 +410,13 @@ function movementElevationCost(
     movementType,
     context,
   );
-  if (maxElevationChange !== null && elevationChange > maxElevationChange) {
+  // Glider wings put no limit on the way down (ConvInfantry.java:2943-2948).
+  const glides = elevationDelta < 0 && context.infantryTraits?.glides === true;
+  if (
+    !glides &&
+    maxElevationChange !== null &&
+    elevationChange > maxElevationChange
+  ) {
     const limitLabel =
       maxElevationChange === 2
         ? 'ground movement limit'
