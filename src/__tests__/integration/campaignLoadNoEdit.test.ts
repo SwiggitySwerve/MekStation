@@ -289,24 +289,29 @@ test.each(cases)(
       expect(requests.filter(([url]) => String(url) === endpoint)).toHaveLength(
         1,
       );
-      // The whole roster's designs are one read, however many units it has.
-      const others = requests.filter(([url]) => String(url) !== endpoint);
-      expect(others.length).toBeLessThanOrEqual(1);
+      // The roster's designs are asked for together. This server fails that,
+      // so each unit is then asked for alone, once.
+      const together: unknown[] = [];
+      const alone: unknown[] = [];
       for (const [url, init] of requests) {
-        if (String(url) === endpoint) {
-          expect(init?.method ?? 'GET').toBe('GET');
+        const { pathname, searchParams } = new URL(String(url), 'http://local');
+        if (init?.method === 'POST') {
+          expect(pathname).toBe(`${endpoint}/assigned-design`);
+          const { units } = JSON.parse(String(init.body)) as {
+            units: { unitId: string }[];
+          };
+          together.push(units.map(({ unitId }) => unitId));
           continue;
         }
-        const { pathname, searchParams } = new URL(String(url), 'http://local');
+        expect(init?.method ?? 'GET').toBe('GET');
+        if (String(url) === endpoint) continue;
         expect(pathname).toBe(`${endpoint}/assigned-design`);
-        const asked: { unitId?: string }[] =
-          init?.method === 'POST'
-            ? JSON.parse(String(init.body)).units
-            : [Object.fromEntries(searchParams)];
-        expect(asked.map(({ unitId }) => unitId)).toEqual(
-          roster?.units.map(({ unitId }) => unitId),
-        );
+        alone.push(searchParams.get('unitId'));
       }
+      const unitIds = roster?.units.map(({ unitId }) => unitId) ?? [];
+      const read = version === 'newer-slot' ? [] : unitIds;
+      expect(alone).toEqual(read);
+      expect(together).toEqual(read.length > 1 ? [read] : []);
     } finally {
       unmount?.();
       unsubscribe();
