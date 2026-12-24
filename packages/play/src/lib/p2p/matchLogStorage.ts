@@ -26,7 +26,6 @@ import {
   migrateMatchLogDatabase,
   persistBatchInTransaction,
   requestToPromise,
-  scheduleNextFrame,
   toStorageError,
   type IPendingEventWrite,
 } from './matchLogStorage.helpers';
@@ -63,7 +62,7 @@ export class MatchLogStorage {
   private readonly dbVersion: number;
   private readonly indexedDBOverride?: IDBFactory;
   private readonly now: () => string;
-  private readonly scheduleFrame: (callback: () => void) => void;
+  private readonly scheduleFlush: (callback: () => void) => void;
   private readonly onFlushTransaction?: (info: IMatchLogFlushInfo) => void;
 
   private db: IDBDatabase | null = null;
@@ -77,7 +76,10 @@ export class MatchLogStorage {
     this.dbVersion = options.dbVersion ?? MATCH_LOG_DB_VERSION;
     this.indexedDBOverride = options.indexedDB;
     this.now = options.now ?? (() => new Date().toISOString());
-    this.scheduleFrame = options.scheduleFrame ?? scheduleNextFrame;
+    // A microtask, not a frame: a hidden or closing page draws none. It still
+    // runs after the current task's appends, so they share one transaction.
+    this.scheduleFlush =
+      options.scheduleFrame ?? ((callback) => queueMicrotask(callback));
     this.onFlushTransaction = options.onFlushTransaction;
   }
 
@@ -331,13 +333,18 @@ export class MatchLogStorage {
     }
   }
 
+  /**
+   * Schedules one flush of the queue. While a flush is running this does
+   * nothing: that flush schedules the next one when it ends, so everything
+   * appended meanwhile shares one transaction.
+   */
   private schedulePendingFlush(): void {
-    if (this.flushScheduled) {
+    if (this.flushScheduled || this.flushPromise) {
       return;
     }
 
     this.flushScheduled = true;
-    this.scheduleFrame(() => {
+    this.scheduleFlush(() => {
       void this.flushPendingWrites().catch(() => undefined);
     });
   }

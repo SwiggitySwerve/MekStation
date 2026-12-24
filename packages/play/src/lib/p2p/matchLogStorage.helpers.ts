@@ -213,14 +213,6 @@ export function requestToPromise<T>(
   });
 }
 
-export function scheduleNextFrame(callback: () => void): void {
-  if (typeof globalThis.requestAnimationFrame === 'function') {
-    globalThis.requestAnimationFrame(() => callback());
-    return;
-  }
-  globalThis.setTimeout(callback, 0);
-}
-
 export function toStorageError(message: string, cause: unknown): Error {
   if (cause instanceof MatchLogStorageUnavailableError) {
     return cause;
