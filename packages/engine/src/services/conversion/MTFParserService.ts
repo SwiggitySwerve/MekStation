@@ -39,7 +39,7 @@ import {
   parseWeaponQuirks,
   parseWeapons,
 } from './MTFParserHelpers';
-import { parseUnlocatedEquipment } from './MTFVocabulary';
+import { mixedEngineSide, parseUnlocatedEquipment } from './MTFVocabulary';
 
 /** Why a source component did not become its own identity. Saved with the
  * unit in `mtfSource.diagnostics`, so the fact survives save and reopen. */
@@ -56,6 +56,8 @@ export interface IMTFSourceDiagnostic {
 
 export interface IMTFParsedUnit extends ISerializedUnit {
   readonly source?: string;
+  /** `Standard` or `Bimodal`, as a LAM file writes it (MtfFile.java:296-306). */
+  readonly lamType?: string;
   readonly mtfSource: {
     readonly text: string;
     readonly configuration: string;
@@ -196,6 +198,10 @@ export class MTFParserService {
         });
       }
 
+      // MtfFile.java:279: the kit counts only under its exact name.
+      const heatSinkKit = parseField(lines, 'heat sink kit');
+      const chassisSide = clanUnit ? 'CLAN' : 'INNER_SPHERE';
+
       const unit: ISerializedUnit = {
         id,
         chassis: header.chassis,
@@ -219,6 +225,12 @@ export class MTFParserService {
         armor: {
           type: armorType,
           allocation: armor.allocation,
+          ...(armor.typeByLocation
+            ? { typeByLocation: armor.typeByLocation }
+            : {}),
+          ...(armor.techBaseByLocation
+            ? { techBaseByLocation: armor.techBaseByLocation }
+            : {}),
         },
         heatSinks: {
           type: heatSink.type,
@@ -237,6 +249,17 @@ export class MTFParserService {
         isOmni: header.isOmni || undefined,
         baseChassisHeatSinks: header.baseChassisHeatSinks,
         clanName: header.clanname,
+        ...(techBase === 'MIXED'
+          ? {
+              componentTechBases: {
+                chassis: chassisSide,
+                engine: mixedEngineSide(chassisSide, engine.type),
+              },
+            }
+          : {}),
+        ...(heatSinkKit === 'RISC Heat Sink Override Kit'
+          ? { riscHeatSinkOverrideKit: true }
+          : {}),
       };
 
       const noCritLines = extractMtfNoCritLines(mtfContent);
@@ -278,6 +301,7 @@ export class MTFParserService {
         mulId: header.mulId,
         role: header.role,
         source: header.source,
+        lamType: parseField(lines, 'lam') || undefined,
       };
 
       return {

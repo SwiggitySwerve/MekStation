@@ -39,6 +39,8 @@ export interface ICustomUnitIndexEntry {
   readonly variant: string;
   readonly tonnage: number;
   readonly techBase: TechBase;
+  /** Present when the design mixes both technologies. */
+  readonly isMixedTech?: true;
   readonly era: Era;
   readonly rulesLevel: RulesLevel;
   readonly unitType: string;

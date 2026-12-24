@@ -65,7 +65,6 @@ import {
   resolveAerospaceExportMetadata,
 } from './BlkExportAerospaceMetadata';
 import {
-  blkQuirkBlocks,
   extractBlkIdentity,
   isClanChassisIdentity,
   validateBlkLine,
@@ -263,7 +262,6 @@ export function exportAerospaceUnit(
 
     // Transporters
     const transporters = resolveTransporters(unit, nativeDoc, errors);
-    const quirkBlocks = blkQuirkBlocks(unit, errors);
 
     if (errors.length > 0) {
       return { success: false, errors };
@@ -394,8 +392,6 @@ export function exportAerospaceUnit(
         lines.push('');
       }
     }
-
-    lines.push(...quirkBlocks);
 
     // Trailing FWS, ConvFighter VSTOL, Omni, and SmallCraft metadata tags
     appendAerospaceTrailingMetadataTags(lines, unit, nativeDoc, metadata, {

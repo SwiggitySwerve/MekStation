@@ -136,6 +136,29 @@ it('keeps the loaded labels in duplicates and in persisted drafts', () => {
   );
 });
 
+it('keeps the combat role and source book in saves, duplicates and drafts', () => {
+  const a = aircraft();
+  const v = hovercraft();
+  const ofAircraft = { role: 'Attack Fighter', source: 'JHS:Terra' };
+  const ofHovercraft = { role: 'None', source: 'AToW Companion' };
+  for (const state of [
+    createAerospaceStore(a).getState(),
+    createAerospaceStore(
+      JSON.parse(JSON.stringify(pickPersistedAerospaceState(a))),
+    ).getState(),
+    createAerospaceStore(buildDuplicateAerospaceState(a)).getState(),
+  ])
+    expect(serializeCustomLibraryState(state)).toMatchObject(ofAircraft);
+  registerVehicleStore(createVehicleStore(v));
+  for (const state of [
+    createVehicleStore(
+      JSON.parse(JSON.stringify(pickPersistedVehicleState(v))),
+    ).getState(),
+    duplicateVehicle(v.id)!.getState(),
+  ])
+    expect(serializeCustomLibraryState(state)).toMatchObject(ofHovercraft);
+});
+
 it('derives an era when the source has no era', () => {
   const data = load('vehicles/Boreas Cavalry Hovercraft (Prime).json');
   const state = createVehicleStore(

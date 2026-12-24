@@ -11,11 +11,15 @@ import {
   normalizeEquipmentId,
   getAmmunitionWeightEntry,
 } from '../equipmentBVResolver';
-import { getSupportVehicleBarRatings } from '../vehicle/armor';
+import {
+  getSupportVehicleBarRatings,
+  resolveVehicleClanArmor,
+} from '../vehicle/armor';
 import {
   FIXED_WING_SUPPORT_MEDIUM_MAX_TONS,
   isSmallSupportVehicle,
 } from '../vehicle/engine';
+import { supportArmorSlots } from '../vehicle/itemSlots';
 import { supportFireControlFactor } from '../vehicle/vehicleBVOffensive';
 import { validateFixedWingSupportSourceFuel } from './fixedWingSupportFuel';
 import {
@@ -115,9 +119,15 @@ export function validateFixedWingSupport(d: IBlkDocument): string[] {
         `${entry.name} requires naval support vehicle or amphibious chassis modification.`,
       );
   }
-  const tech = Number(d.rawTags.armor_tech_rating ?? 0);
-  // BAR 10 at E/F uses IS/Clan ferro-fibrous support slots (2/1).
-  const armor = d.armorType === 51 && tech >= 4 ? (tech === 5 ? 1 : 2) : 0;
+  const level = d.rawTags.armor_tech_level;
+  const armor = supportArmorSlots(
+    d.armorType ?? 0,
+    resolveVehicleClanArmor(
+      level === undefined ? undefined : Number(level),
+      /clan|mixed/i.test(d.type),
+    ),
+    Number(d.rawTags.armor_tech_rating ?? 0),
+  );
   const used = slots + ammo.size + armor;
   const available = getFixedWingSupportLimits(d.tonnage).itemSlots;
   if (used > available)

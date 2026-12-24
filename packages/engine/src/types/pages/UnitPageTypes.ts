@@ -28,6 +28,8 @@ export interface IUnitEntry {
   variant: string;
   tonnage: number;
   techBase: TechBase;
+  /** Present when the design mixes both technologies. */
+  isMixedTech?: true;
   era: Era;
   weightClass: WeightClass;
   unitType: string;

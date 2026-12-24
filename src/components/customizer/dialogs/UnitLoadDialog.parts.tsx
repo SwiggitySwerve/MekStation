@@ -5,6 +5,11 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { IUnitIndexEntry } from '@/services/core/types';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
+import {
+  UNIT_TECH_LABELS,
+  unitTechLabel,
+  type UnitTechLabel,
+} from '@/utils/unit/unitTechLabel';
 
 import {
   formatNativeUnitMass,
@@ -46,11 +51,9 @@ function getMassLabel(unit: UnitWithSource) {
   });
 }
 
-function getTechLabel(techBase: UnitWithSource['techBase']) {
-  if (techBase === TechBase.INNER_SPHERE) return 'IS';
-  if (techBase === TechBase.CLAN) return 'Clan';
-
-  return 'Mix';
+function getTechLabel(unit: UnitWithSource) {
+  const label = unitTechLabel(unit);
+  return label === TechBase.INNER_SPHERE ? 'IS' : label;
 }
 
 export function UnitTableState({
@@ -282,7 +285,7 @@ function UnitTableRow({
         {getMassLabel(unit)}
         <span className="sm:hidden">
           {` · ${getFamilyLabel(unit)}`}
-          {unit.year ? ` · ${unit.year}` : ''} · {getTechLabel(unit.techBase)}
+          {unit.year ? ` · ${unit.year}` : ''} · {getTechLabel(unit)}
           {unit.role ? ` · ${unit.role}` : ''} · <UnitSourceLabel unit={unit} />
         </span>
       </td>
@@ -290,7 +293,7 @@ function UnitTableRow({
         {unit.year ?? '-'}
       </td>
       <td className="text-text-theme-secondary hidden px-3 py-1.5 sm:table-cell">
-        {getTechLabel(unit.techBase)}
+        {getTechLabel(unit)}
       </td>
       <td className="text-text-theme-secondary hidden px-3 py-1.5 md:table-cell">
         {unit.role || '\u2014'}
@@ -341,10 +344,10 @@ export function UnitSearchFilters({
   searchQuery: string;
   setSearchQuery: (query: string) => void;
   setSourceFilter: (source: UnitSource) => void;
-  setTechBaseFilter: (techBase: TechBase | 'all') => void;
+  setTechBaseFilter: (techBase: UnitTechLabel | 'all') => void;
   setWeightClassFilter: (weightClass: WeightClass | 'all') => void;
   sourceFilter: UnitSource;
-  techBaseFilter: TechBase | 'all';
+  techBaseFilter: UnitTechLabel | 'all';
   weightClassFilter: WeightClass | 'all';
 }): React.ReactElement {
   return (
@@ -384,13 +387,16 @@ export function UnitSearchFilters({
           aria-label="Tech base"
           value={techBaseFilter}
           onChange={(event) =>
-            setTechBaseFilter(event.target.value as TechBase | 'all')
+            setTechBaseFilter(event.target.value as UnitTechLabel | 'all')
           }
           className={cs.dialog.selectFilter}
         >
           <option value="all">All Tech Bases</option>
-          <option value={TechBase.INNER_SPHERE}>Inner Sphere</option>
-          <option value={TechBase.CLAN}>Clan</option>
+          {UNIT_TECH_LABELS.map((label) => (
+            <option key={label} value={label}>
+              {label}
+            </option>
+          ))}
         </select>
 
         <select

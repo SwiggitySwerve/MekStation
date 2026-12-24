@@ -28,6 +28,8 @@ export interface EquipmentCatalogEntry {
   criticalSlots?: number;
   /** Java getIntroductionDate: prototype date, minus 5 when flagged approximate (TechAdvancement.java:731). */
   introductionYear?: number;
+  /** The Clan side's date, where a shared item reached the Clans earlier. */
+  clanIntroductionYear?: number;
   special?: readonly string[];
   /**
    * Unit types the pinned Java registry allows the weapon on (EquipmentFacts.java

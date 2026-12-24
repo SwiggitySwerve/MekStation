@@ -163,7 +163,7 @@
       "id": "communications-equipment",
       "name": "Communications Equipment",
       "category": "Communications",
-      "techBase": "INNER_SPHERE",
+      "techBase": "BOTH",
       "rulesLevel": "STANDARD",
       "weight": 0,
       "criticalSlots": 0,

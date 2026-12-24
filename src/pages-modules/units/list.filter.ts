@@ -1,4 +1,5 @@
 import { matchesRulesLevelFilter } from '@/types/enums/RulesLevel';
+import { unitTechLabel } from '@/utils/unit/unitTechLabel';
 
 import type { FilterState, UnitEntry } from './list.types';
 
@@ -24,7 +25,7 @@ export function filterUnits(
   }
 
   if (filters.techBase) {
-    result = result.filter((unit) => unit.techBase === filters.techBase);
+    result = result.filter((unit) => unitTechLabel(unit) === filters.techBase);
   }
 
   // Saved records store the contract tag; an older one may store the enum value.

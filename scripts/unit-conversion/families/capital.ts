@@ -8,17 +8,20 @@
 import path from 'node:path';
 
 import {
-  CAPITAL_ARMOR_ARCS,
-  CONTRACT_ARC_TO_BLK_LOCATION,
-} from '@/services/units/unitLoaderService/capitalShipConstructionSource';
-import armorArcs from '@/types/formats/blk-aerospace-armor.json';
+  CAPITAL_DEFAULT_ARMOR_CODE,
+  CAPITAL_DESIGN_TYPES,
+  capitalArmorLocations,
+  capitalCrewBlocks,
+  capitalEquipmentBlocks,
+  capitalJumpFields,
+  capitalMotionType,
+  defaultCapitalDesignCode,
+  loadedCapitalArmorCode,
+  requiredCapitalBlocks,
+  type ICapitalBlocks,
+} from '@/services/units/capitalSourceRules';
 import { BLK_UNIT_TYPE_MAP } from '@/types/formats/BlkFormat';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import {
-  DEFAULT_JUMP_RANGE,
-  hasSailByDefault,
-  resolveCapitalDriveCoreType,
-} from '@/utils/construction/aerospace/sourceFamily';
 import { calculateMaxThrust } from '@/utils/construction/aerospace/thrustCalculations';
 
 import type { Unit, Warn } from '../catalog';
@@ -63,76 +66,6 @@ const UNIT_TYPES: ReadonlyMap<string, UnitType> = new Map([
   ),
 ]);
 
-/** [block name, location] pairs; their order is the order of the equipment list. */
-function blocks(locations: readonly string[]): (readonly [string, string])[] {
-  return locations.map((location) => [
-    `${CONTRACT_ARC_TO_BLK_LOCATION[location]} Equipment`,
-    location,
-  ]);
-}
-
-const DROPSHIP_BLOCKS = blocks([
-  'NOSE',
-  'LEFT_SIDE',
-  'RIGHT_SIDE',
-  'AFT',
-  'HULL',
-]);
-
-const BROADSIDES = ['LEFT_BROADSIDE', 'RIGHT_BROADSIDE'];
-const FRONT_ALIASES: readonly (readonly [string, string])[] = [
-  ['Front Right Side Equipment', 'FRONT_RIGHT_SIDE'],
-  ['Front Left Side Equipment', 'FRONT_LEFT_SIDE'],
-];
-const BROADSIDE_ALIASES: readonly (readonly [string, string])[] = [
-  ['Right Broadside Equipment', 'RIGHT_BROADSIDE'],
-  ['Left Broadside Equipment', 'LEFT_BROADSIDE'],
-];
-
-const JUMPSHIP_BLOCKS = [
-  ...blocks([...CAPITAL_ARMOR_ARCS, 'HULL']),
-  ...FRONT_ALIASES,
-];
-const WARSHIP_BLOCKS = [
-  ...blocks([...CAPITAL_ARMOR_ARCS, 'HULL', ...BROADSIDES]),
-  ...FRONT_ALIASES,
-  ...BROADSIDE_ALIASES,
-];
-
-// The large-craft codes (EquipmentType.java:104-105,125-126) and the capital
-// ferro-carbide family. Code 0 is read as aerospace armor, code 41.
-const ARMOR_CODES: ReadonlySet<number> = new Set([
-  0, 11, 12, 13, 19, 20, 40, 41,
-]);
-const AEROSPACE_ARMOR = 41;
-
-/** BLKFile `designtype` (Aero.java:437-438). */
-const DESIGN_TYPES: ReadonlyMap<number, string> = new Map([
-  [0, 'CIVILIAN'],
-  [1, 'MILITARY'],
-]);
-
-// BLKDropshipFile.java:71-162 throws when one of these is absent.
-const REQUIRED_COUNTS = [
-  'crew',
-  'life_boat',
-  'escape_pod',
-  'structural_integrity',
-  'fuel',
-  'heatsinks',
-  'sink_type',
-];
-
-/** Crew complement blocks (BLKDropshipFile.java:76-98) and their fields; absent is 0. */
-const OPTIONAL_COUNTS: readonly (readonly [string, string])[] = [
-  ['officers', 'officers'],
-  ['gunners', 'gunners'],
-  ['passengers', 'passengers'],
-  ['battlearmor', 'battleArmor'],
-  ['marines', 'marines'],
-  ['otherpassenger', 'otherPassengers'],
-];
-
 /** Raises the error of one source, named by its file. */
 type Reject = (message: string) => never;
 
@@ -151,10 +84,12 @@ function optionalCount(tags: BlkTags, name: string): number {
 /** The effective armor code (BLKDropshipFile.java:165-173); only an absent code defaults. */
 function armorCode(tags: BlkTags, reject: Reject): number {
   const text = getText(tags, 'armor_type');
-  const code = text === undefined ? AEROSPACE_ARMOR : parseNumber(text);
-  if (code === undefined || !ARMOR_CODES.has(code))
-    reject(`unsupported capital armor_type ${repr(text)}`);
-  return code || AEROSPACE_ARMOR;
+  const stated =
+    text === undefined ? CAPITAL_DEFAULT_ARMOR_CODE : parseNumber(text);
+  return (
+    (stated === undefined ? undefined : loadedCapitalArmorCode(stated)) ??
+    reject(`unsupported capital armor_type ${repr(text)}`)
+  );
 }
 
 /**
@@ -162,7 +97,7 @@ function armorCode(tags: BlkTags, reject: Reject): number {
  * standard code has already become aerospace armor (BLKFile.java:1950-1959).
  */
 function armorSideTags(tags: BlkTags, code: number): BlkTags {
-  if (code !== AEROSPACE_ARMOR) return tags;
+  if (code !== CAPITAL_DEFAULT_ARMOR_CODE) return tags;
   return new Map([
     ...tags,
     [findTagName(tags, 'armor_type') ?? 'armor_type', String(code)],
@@ -182,79 +117,36 @@ function techFields(tags: BlkTags, year: number, code: number) {
   };
 }
 
-function gravDecks(tags: BlkTags, reject: Reject): number[] {
-  // Legacy blocks give only a count; each gets a representative diameter.
-  const legacy = [
-    ['grav_deck', 50],
-    ['grav_deck_large', 175],
-    ['grav_deck_huge', 375],
-  ] as const;
-  const decks: number[] = legacy.flatMap(([name, diameter]) =>
-    tags.has(name)
-      ? Array<number>(Math.max(0, requiredCount(tags, name, reject))).fill(
-          diameter,
-        )
-      : [],
-  );
-  for (const line of splitLines(getText(tags, 'grav_decks') ?? '')) {
+/** The blocks of a file as the capital rules ask for them. */
+function capitalBlocks(tags: BlkTags, reject: Reject): ICapitalBlocks {
+  return {
+    has: (name) => tags.has(name),
+    required: (name) => requiredCount(tags, name, reject),
+    optional: (name) => optionalCount(tags, name),
+  };
+}
+
+/** The diameters of the `grav_decks` block, one a line. */
+function statedGravDecks(tags: BlkTags): number[] {
+  return splitLines(getText(tags, 'grav_decks') ?? '').map((line) => {
     const diameter = parseIntText(line);
     if (diameter === undefined)
       throw new SourceError(
         `invalid literal for int() with base 10: ${repr(line)}`,
       );
-    decks.push(diameter);
-  }
-  return decks;
-}
-
-/** Source facts and constructor defaults of the three Jumpship-derived loaders. */
-function jumpShipFields(
-  tags: BlkTags,
-  unitType: UnitType,
-  transporters: readonly string[],
-  reject: Reject,
-): JsonObject {
-  const station = unitType === UnitType.SPACE_STATION;
-  const warship = unitType === UnitType.WARSHIP;
-  const family = station ? 'spaceStation' : warship ? 'warShip' : 'jumpShip';
-  const decks = gravDecks(tags, reject);
-  const legacyDocks = station ? 0 : optionalCount(tags, 'docking_collar');
-  const collars = transporters.filter(
-    (line) => line.split(':')[0]?.toLowerCase() === 'dockingcollar',
-  );
-  return {
-    otherCrew: optionalCount(tags, 'other_crew'),
-    driveCoreType:
-      warship && tags.has('kf_core')
-        ? requiredCount(tags, 'kf_core', reject)
-        : resolveCapitalDriveCoreType(family, {}),
-    jumpRange:
-      warship && tags.has('jump_range')
-        ? requiredCount(tags, 'jump_range', reject)
-        : DEFAULT_JUMP_RANGE,
-    hasSail: tags.has('sail')
-      ? requiredCount(tags, 'sail', reject) !== 0
-      : hasSailByDefault(family),
-    hasLFBattery: !station && tags.has('lithium-fusion'),
-    hasHPG: tags.has('hpg'),
-    gravDecks: decks,
-    dockingCollars: Math.max(0, legacyDocks) + collars.length,
-    isModular: station ? tags.has('modular') : undefined,
-  };
+    return diameter;
+  });
 }
 
 /** The blocks every capital class must have, checked in the order that decides the error. */
 function readCounts(tags: BlkTags, unitType: UnitType, reject: Reject) {
-  const dropship = unitType === UnitType.DROPSHIP;
-  const names = dropship
-    ? [...REQUIRED_COUNTS, 'SafeThrust']
-    : [...REQUIRED_COUNTS, 'passengers'];
-  if (unitType === UnitType.WARSHIP) names.push('SafeThrust');
   const counts = new Map(
-    names.map((name) => [name, requiredCount(tags, name, reject)]),
+    requiredCapitalBlocks(unitType).map((name) => [
+      name,
+      requiredCount(tags, name, reject),
+    ]),
   );
   const count = (name: string) => counts.get(name) ?? 0;
-  // The JumpShip and station loaders force zero thrust, even when tagged.
   return { count, safeThrust: count('SafeThrust') };
 }
 
@@ -272,7 +164,7 @@ function convert(
     throw new SourceError(`${path.basename(sourcePath)}: ${message}`);
   };
   const dropship = unitType === UnitType.DROPSHIP;
-  const armorLocations = dropship ? armorArcs.largeCraft : CAPITAL_ARMOR_ARCS;
+  const armorLocations = capitalArmorLocations(unitType);
 
   const chassis =
     getText(tags, 'Name') ?? reject('missing required <Name> tag');
@@ -303,16 +195,17 @@ function convert(
   const designValue = parseNumber(getText(tags, 'designtype'));
   const design =
     designValue === undefined
-      ? Number(dropship || unitType === UnitType.WARSHIP)
+      ? defaultCapitalDesignCode(unitType)
       : truncate(designValue);
   const designType =
-    DESIGN_TYPES.get(design) ?? reject(`unsupported designtype ${design}`);
+    CAPITAL_DESIGN_TYPES.get(design) ??
+    reject(`unsupported designtype ${design}`);
   const code = armorCode(tags, reject);
   const tech = techFields(tags, year, code);
 
-  const optional = OPTIONAL_COUNTS.filter(
-    ([name]) => dropship || name !== 'otherpassenger',
-  ).map(([name, field]) => [field, optionalCount(tags, name)] as const);
+  const optional = capitalCrewBlocks(unitType).map(
+    ([name, field]) => [field, optionalCount(tags, name)] as const,
+  );
   const transporters = filledLines(getText(tags, 'transporters') ?? '');
   const built = parseNumber(getText(tags, 'originalBuildYear'));
 
@@ -326,11 +219,7 @@ function convert(
     era: eraOfYear(year),
     year,
     tonnage,
-    // Only a DropShip states its motion; `spheroid` in any case is spheroid.
-    motionType:
-      dropship && motion?.toUpperCase() === 'SPHEROID'
-        ? 'SPHEROID'
-        : 'AERODYNE',
+    motionType: capitalMotionType(unitType, motion),
     designType,
     collarType: dropship ? optionalCount(tags, 'collartype') : undefined,
     movement: { safeThrust, maxThrust: calculateMaxThrust(safeThrust) },
@@ -347,21 +236,21 @@ function convert(
         armorLocations.map((location, index) => [location, armor[index]]),
       ),
     },
-    equipment: locationEquipment(
-      tags,
-      dropship
-        ? DROPSHIP_BLOCKS
-        : unitType === UnitType.WARSHIP
-          ? WARSHIP_BLOCKS
-          : JUMPSHIP_BLOCKS,
-    ),
+    equipment: locationEquipment(tags, capitalEquipmentBlocks(unitType)),
     crew: count('crew'),
     escapePods: count('escape_pod'),
     lifeBoats: count('life_boat'),
     ...Object.fromEntries(optional),
     // Bay and quarters lines stay as written; the unit viewer reads them.
     transporters: transporters.length > 0 ? transporters : undefined,
-    ...(dropship ? {} : jumpShipFields(tags, unitType, transporters, reject)),
+    ...(dropship
+      ? {}
+      : capitalJumpFields(
+          capitalBlocks(tags, reject),
+          unitType,
+          () => statedGravDecks(tags),
+          transporters,
+        )),
     originalBuildYear: built === undefined ? undefined : truncate(built),
     mulId: parseMulId(tags),
     role: getText(tags, 'role'),

@@ -351,7 +351,19 @@ const SUBTYPE_YEAR_BUILDERS: Readonly<Record<string, ISubtypeYearBuilder>> = {
     pinnedIntroYear: 2675,
     pinnedDateCite:
       'equipment/ArmorType.java:1421-1447 (IS BA Standard Basic prototype 2680 approx -> 2675, pin 48fcb2f64)',
-    withUnitYear: blkYearMutator,
+    // Without its rifle, whose own later date would hide the armor's.
+    withUnitYear: (spec, year) => {
+      const dated = blkYearMutator(spec, year);
+      return dated.kind === 'blk'
+        ? {
+            ...dated,
+            baseline: dated.baseline.replace(
+              /<Squad Equipment>[\s\S]*?<\/Squad Equipment>/,
+              '',
+            ),
+          }
+        : dated;
+    },
   },
   Tank: {
     owner: VEHICLE_INTRO_OWNER('VehicleUnitHandler'),

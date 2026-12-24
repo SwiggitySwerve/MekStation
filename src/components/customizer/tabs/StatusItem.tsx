@@ -40,7 +40,7 @@ export function UnitStatusBar({
   // in each item. With less room, put three on the first line and two below.
   const singleRow = fiveColumns && React.Children.count(children) === 5;
   const columns = singleRow
-    ? '@container flex flex-wrap max-md:[&>div]:grow max-md:[&>div]:[overflow-wrap:break-word] @max-[24rem]:[&>div]:basis-[30%] @[24rem]:max-md:[&>div]:basis-0'
+    ? '@container flex flex-wrap max-md:[&>*]:grow max-md:[&>*]:[overflow-wrap:break-word] @max-[24rem]:[&>*]:basis-[30%] @[24rem]:max-md:[&>*]:basis-0'
     : `grid grid-cols-4 ${fiveColumns ? 'min-[380px]:grid-cols-5' : ''} md:flex md:flex-wrap`;
   const layout = compact
     ? 'flex flex-wrap gap-2 px-3 py-1.5 text-xs'

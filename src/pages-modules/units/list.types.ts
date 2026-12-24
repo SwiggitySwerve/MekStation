@@ -1,6 +1,7 @@
 import type { RulesLevel } from '@/types/enums/RulesLevel';
 import type { TechBase } from '@/types/enums/TechBase';
 import type { WeightClass } from '@/types/enums/WeightClass';
+import type { UnitTechLabel } from '@/utils/unit/unitTechLabel';
 
 export interface UnitEntry {
   id: string;
@@ -8,6 +9,7 @@ export interface UnitEntry {
   variant: string;
   tonnage: number;
   techBase: TechBase;
+  isMixedTech?: true;
   era: string;
   rulesLevel: RulesLevel;
   unitType: string;
@@ -20,7 +22,7 @@ export interface UnitEntry {
 export interface FilterState {
   search: string;
   unitType: string;
-  techBase: TechBase | '';
+  techBase: UnitTechLabel | '';
   /** A rules-level tag ("STANDARD") or '' for all levels. */
   rulesLevel: string;
   weightClass: WeightClass | '';

@@ -62,6 +62,8 @@ export interface IRecordSheetHeader {
   readonly battleValue?: number;
   /** C-bills. Absent means not calculated; never substitute 0 for unknown. */
   readonly cost?: number;
+  /** Printed quirk lines, already worded; absent when the unit has none. */
+  readonly quirks?: readonly string[];
 }
 
 /**

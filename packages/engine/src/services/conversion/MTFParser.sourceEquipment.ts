@@ -3,25 +3,31 @@ import type {
   ISerializedUnit,
 } from '@/types/unit/UnitSerialization';
 
+import { mapMechLocation } from '@/services/units/unitLoaderService/componentMappers';
 import {
   sourceCriticalWeapons,
   sourceWeaponSummaryMatches,
 } from '@/services/units/unitLoaderService/sourceWeaponMounts';
+import { loadEquipmentCatalog } from '@/utils/construction/equipmentBV/catalogLoader';
 import { techRoute } from '@/utils/construction/equipmentBVCatalogData';
 
 // The weapons list has display names. A normalized "LRT 15" may already
 // point to the other variant. Trust a complete native group only when the
 // two ids are the catalog's alternatives for that name (MtfFile.java:1052,
-// 1210-1212 at 48fcb2f64, ISLRT15.java:56-71 and CLLRT15.java:55-69).
+// 1210-1212 at 48fcb2f64, ISLRT15.java:56-71 and CLLRT15.java:55-69), or when
+// both items have one display name, as the one-shot SRM launchers do.
 function isOtherTechVariant(
   names: readonly string[],
   listed: string,
   native: string,
 ): boolean {
+  if (listed === native) return false;
+  const catalog = loadEquipmentCatalog();
+  const name = catalog.get(native)?.name;
   return (
-    listed !== native &&
-    names.some((name) => {
-      const route = techRoute(name);
+    (name !== undefined && catalog.get(listed)?.name === name) ||
+    names.some((alias) => {
+      const route = techRoute(alias);
       return (
         (route?.INNER_SPHERE === native && route.CLAN === listed) ||
         (route?.CLAN === native && route.INNER_SPHERE === listed)
@@ -54,12 +60,17 @@ export function appendSourceWeapons(
       if (!isOtherTechVariant(mount.summaryIds, listed.id, mount.equipmentId))
         continue;
     }
+    // The list may name the other location of a split weapon.
+    const part =
+      [mount, mount.splitSlots, ...(mount.spreadSlots ?? [])].find(
+        (p) => listed && p?.location === mapMechLocation(listed.location),
+      ) ?? mount;
     const resolved = {
       ...(listed ?? {
         location: mount.location.toUpperCase().replaceAll(' ', '_'),
       }),
       id: mount.equipmentId,
-      slots: [...mount.slots],
+      slots: [...part.slots],
       ...(mount.isRearMounted ? { isRearMounted: true } : {}),
       ...(mount.isOmniPodMounted ? { isOmniPodMounted: true } : {}),
     };

@@ -95,7 +95,7 @@ describe('MTFExportService', () => {
       });
       const result = service.export(unit);
 
-      expect(result.content).toContain('heat sinks:15 Double');
+      expect(result.content).toContain('heat sinks:15 IS Double');
     });
 
     it('should format DOUBLE_IS heat sinks', () => {
@@ -104,7 +104,7 @@ describe('MTFExportService', () => {
       });
       const result = service.export(unit);
 
-      expect(result.content).toContain('heat sinks:15 Double');
+      expect(result.content).toContain('heat sinks:15 IS Double');
     });
 
     it('should format DOUBLE_CLAN heat sinks', () => {
@@ -113,7 +113,7 @@ describe('MTFExportService', () => {
       });
       const result = service.export(unit);
 
-      expect(result.content).toContain('heat sinks:20 Double');
+      expect(result.content).toContain('heat sinks:20 Clan Double');
     });
 
     it('should default unknown heat sink types to Single', () => {

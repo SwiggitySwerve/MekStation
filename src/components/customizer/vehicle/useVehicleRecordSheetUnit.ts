@@ -24,6 +24,8 @@ export function useVehicleRecordSheetUnit(): IVehicleRecordSheetUnitInput {
       engineType: s.engineType,
       engineRating: s.engineRating,
       usesBarArmor: s.usesBarArmor,
+      quirks: s.quirks,
+      weaponQuirks: s.weaponQuirks,
     })),
   );
   return useMemo(() => buildVehicleUnitObject(state), [state]);

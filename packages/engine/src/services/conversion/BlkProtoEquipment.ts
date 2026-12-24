@@ -91,6 +91,21 @@ export function readBlkProtoBooster(
 interface IBlkProtoEquipmentEntry {
   readonly name: string;
   readonly location?: string;
+  readonly blkSource?: { readonly blockKey?: string };
+}
+
+/**
+ * The block a mount is written to. Loaded Body mounts are held under Torso with
+ * the source block in blkSource; such a mount still at Torso goes back to Body.
+ * A location that merely says Body has no writer block, so nothing is returned.
+ */
+function emittedBlock(entry: IBlkProtoEquipmentEntry): string | undefined {
+  const location = entry.location || ProtoMechLocation.TORSO;
+  if (location === 'Body') return undefined;
+  const fromBody =
+    entry.blkSource?.blockKey?.trim().toLowerCase() === 'body' &&
+    location === ProtoMechLocation.TORSO;
+  return fromBody ? 'Body' : location;
 }
 
 /** Project the exact equipment blocks emitted by the existing ProtoMech writer. */
@@ -99,13 +114,15 @@ export function getBlkProtoEquipmentByLocation(
 ): Record<string, string[]> {
   const locationMap: Record<string, string[]> = {};
   for (const entry of equipment) {
-    const location = entry.location || ProtoMechLocation.TORSO;
+    const location = emittedBlock(entry);
+    if (!location) continue;
     if (!locationMap[location]) locationMap[location] = [];
     locationMap[location].push(entry.name);
   }
 
   const emitted: Record<string, string[]> = {};
   const order = [
+    'Body',
     ProtoMechLocation.HEAD,
     ProtoMechLocation.TORSO,
     ProtoMechLocation.MAIN_GUN,
