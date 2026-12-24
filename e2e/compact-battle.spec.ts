@@ -1239,6 +1239,22 @@ test('opening the other battle overlays leaves the same playable field and stage
   }
 });
 
+test('the battle menu opens the game master tools and they lead back @game', async ({
+  page,
+}) => {
+  await startMobile(page);
+  await page.getByTestId('compact-menu').tap();
+  await page.getByRole('link', { name: 'Game Master Tools' }).tap();
+  await expect(page).toHaveURL(/[?&]mode=gm/);
+  await expect(page.getByTestId('command-btn-gm.set-damage')).toBeVisible();
+  await page.getByRole('link', { name: 'Close Game Master Tools' }).tap();
+  await expect(page).not.toHaveURL(/mode=gm/);
+  await page.getByTestId('compact-menu').tap();
+  await expect(
+    page.getByRole('link', { name: 'Game Master Tools' }),
+  ).toBeVisible();
+});
+
 test('short viewports retain camera controls, guarded exit and navigation @game', async ({
   page,
 }, info) => {
