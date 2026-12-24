@@ -2222,6 +2222,7 @@
   "packages/server/src/__tests__/api/campaigns/campaigns.authority.test.ts",
   "packages/server/src/__tests__/api/campaigns/campaigns.test.ts",
   "packages/server/src/__tests__/api/campaigns/coopGmIntervention.test.ts",
+  "packages/server/src/__tests__/api/campaigns/desktopSoloImport.test.ts",
   "packages/server/src/__tests__/api/campaigns/rewindPreviewRoute.test.ts",
   "packages/server/src/__tests__/api/campaigns/soloWorkspaceLegacyIsolation.test.ts",
   "packages/server/src/__tests__/api/catalog.countEquivalence.test.ts",

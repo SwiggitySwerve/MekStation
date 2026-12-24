@@ -16,7 +16,7 @@
  * - Recent files tracking
  */
 
-import { app, BrowserWindow, Tray, protocol, shell } from 'electron';
+import { app, BrowserWindow, Tray, protocol, session, shell } from 'electron';
 
 // Import our service layer
 import { LocalStorageService } from '../services/local/LocalStorageService';
@@ -418,6 +418,7 @@ class MekStationApp {
           userDataPath: this.userDataPath,
         }),
       dataImport: new DataImport({
+        appOrigin: PACKAGED_APP_ORIGIN,
         appVersion: app.getVersion(),
         applySettings: async (settings) => {
           await this.settingsService?.setMultiple(settings);
@@ -425,6 +426,11 @@ class MekStationApp {
         databases: () => serverDatabases(this.userDataPath),
         getMainWindow: () => this.mainWindow,
         getSettings: () => this.settingsService?.getAll() ?? null,
+        setCookies: async (cookies) => {
+          const jar = session.defaultSession.cookies;
+          for (const cookie of cookies) await jar.set(cookie);
+          await jar.flushStore();
+        },
         userDataPath: this.userDataPath,
         versionRefusal: (versions) =>
           serverVersionRefusal(PACKAGED_APP_ORIGIN, versions),

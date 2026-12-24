@@ -25,6 +25,7 @@ describe('desktop data import', () => {
   let zip: string;
   const restart = jest.fn();
   const applySettings = jest.fn(async () => undefined);
+  const setCookies = jest.fn(async (_: unknown) => undefined);
 
   const databasesOf = (userData: string) => ({
     main: path.join(userData, 'data', 'mekstation.db'),
@@ -43,6 +44,27 @@ describe('desktop data import', () => {
     return userData;
   }
 
+  /** Adds a solo campaign as the server stores one, signed in or not. */
+  function addSolo(userData: string, id: string) {
+    const db = new DatabaseSync(databasesOf(userData).main);
+    const payload = JSON.stringify({
+      campaignId: id,
+      instanceId: 'host',
+      authority: { role: 'source' },
+      body: { id },
+    });
+    db.exec(`
+      CREATE TABLE campaigns (id TEXT, payload TEXT);
+      CREATE TABLE campaign_host_instance (id INTEGER, instance_id TEXT);
+      CREATE TABLE solo_campaign_owners (campaign_id TEXT, instance_id TEXT, owner_id TEXT, credential_hash BLOB);
+      CREATE TABLE solo_campaign_workspaces (campaign_id TEXT, owner_id TEXT);
+      INSERT INTO campaigns VALUES ('${id}', '${payload}');
+      INSERT INTO campaign_host_instance VALUES (1, 'host');
+      INSERT INTO solo_campaign_owners VALUES ('${id}', 'host', 'owner', x'01');
+      INSERT INTO solo_campaign_workspaces VALUES ('${id}', 'owner');`);
+    db.close();
+  }
+
   function units(userData: string) {
     const db = new DatabaseSync(databasesOf(userData).main);
     try {
@@ -55,11 +77,13 @@ describe('desktop data import', () => {
   const importer = () =>
     new DataImport(
       {
+        appOrigin: 'http://127.0.0.1:3001',
         appVersion: '1.0.0',
         applySettings,
         databases: async () => databasesOf(mine),
         getMainWindow: () => ({}) as never,
         getSettings: () => DEFAULT_DESKTOP_SETTINGS,
+        setCookies,
         userDataPath: mine,
         versionRefusal: async () => null,
       },
@@ -140,6 +164,52 @@ describe('desktop data import', () => {
     });
     (await confirmAndRestart()).finishPageData(null);
     expect(units(mine)).toEqual([{ id: 'locust' }]);
+  });
+
+  it('signs this app in to the solo campaigns of the file, and undoes the import when it cannot', async () => {
+    const theirs = path.join(root, 'theirs');
+    addSolo(theirs, 'red:1');
+    zip = path.join(root, 'solo.zip');
+    await exportUserData(
+      {
+        appVersion: '1.0.0',
+        browserData: '{}',
+        databases: databasesOf(theirs),
+        settings: DEFAULT_DESKTOP_SETTINGS,
+        userDataPath: theirs,
+      },
+      zip,
+    );
+    mockShowOpenDialog.mockResolvedValue({ canceled: false, filePaths: [zip] });
+    const asked = importer();
+    await expect(asked.inspect()).resolves.toMatchObject({ soloCampaigns: 1 });
+    await asked.cancel();
+    expect(setCookies).not.toHaveBeenCalled();
+
+    setCookies.mockRejectedValueOnce(new Error('jar is locked'));
+    await (await confirmAndRestart()).finishPageData(null);
+    expect(applySettings).not.toHaveBeenCalled();
+    expect(await readJournal(mine)).toMatchObject({
+      state: 'rollback',
+      error: expect.stringContaining('jar is locked'),
+    });
+    await resumeImport(mine);
+    expect(units(mine)).toEqual([{ id: 'locust' }]);
+    await importer().finishPageData(null);
+
+    setCookies.mockClear();
+    await (await confirmAndRestart()).finishPageData(null);
+    expect(setCookies).toHaveBeenCalledWith([
+      expect.objectContaining({
+        url: 'http://127.0.0.1:3001/api/campaigns/red%3A1/solo',
+        path: '/api/campaigns/red%3A1/solo',
+        httpOnly: true,
+        sameSite: 'strict',
+        value: expect.stringMatching(/^[a-f0-9]{64}$/),
+      }),
+    ]);
+    // The sign-in is in the cookie jar alone once the import is over.
+    await expect(fs.access(path.join(mine, STAGING_DIR))).rejects.toThrow();
   });
 
   it('puts everything back when the page data cannot be written', async () => {
