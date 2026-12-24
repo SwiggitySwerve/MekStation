@@ -8,6 +8,7 @@ import type { IPrisonerDecision } from '@/types/campaign/Prisoner';
 
 import { selectActiveContracts } from '@/lib/campaign/campaignCommandSelectors';
 import { AtBMoraleLevel } from '@/types/campaign/scenario/scenarioTypes';
+import { plural } from '@/utils/formatting/plural';
 import { itemAt } from '@/utils/indexed';
 
 import type { IPrisonerEventResponse } from '../events/prisoner/eventResponses';
@@ -143,7 +144,10 @@ function free(
   );
   return {
     campaign: breach.campaign,
-    note: [`${decision.freeIds.length} prisoner(s) were freed.`, breach.note]
+    note: [
+      `${plural(decision.freeIds.length, 'prisoner was', 'prisoners were')} freed.`,
+      breach.note,
+    ]
       .filter(Boolean)
       .join(' '),
   };
@@ -173,7 +177,7 @@ function execute(
     delta,
   );
   const notes = [
-    `${victims.length} prisoner(s) were executed.`,
+    `${plural(victims.length, 'prisoner was', 'prisoners were')} executed.`,
     backfired
       ? `It backfired: holding capacity fell by ${-delta} points for now.`
       : `The rest are subdued: holding capacity rose by ${delta} points for now.`,

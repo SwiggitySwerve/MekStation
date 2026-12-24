@@ -31,6 +31,7 @@ import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
 import { Money } from '@/types/campaign/Money';
 import { PilotExperienceLevel } from '@/types/pilot';
+import { plural } from '@/utils/formatting/plural';
 
 import type { ICommandActionResult } from './campaignCommandActions';
 
@@ -111,7 +112,7 @@ export function ransomPrisoner(): ICommandActionResult {
           type: TransactionType.Income,
           amount: new Money(offer.amount),
           date: campaign.currentDate,
-          description: `Ransom for ${offer.prisonerIds.length} prisoner(s)`,
+          description: `Ransom for ${plural(offer.prisonerIds.length, 'prisoner')}`,
         }),
       },
     };

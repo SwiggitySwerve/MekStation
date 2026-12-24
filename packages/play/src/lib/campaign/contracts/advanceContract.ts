@@ -14,6 +14,7 @@ import { hasContractLifecycleRule } from '@/types/campaign/ContractLifecycleRule
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
+import { plural } from '@/utils/formatting/plural';
 
 import type { IDayEvent } from '../dayPipeline';
 
@@ -29,6 +30,17 @@ export interface IContractDay {
   /** New ledger entries; each is money for the campaign. */
   readonly payments: readonly Transaction[];
   readonly events: readonly IDayEvent[];
+}
+
+/** "a battle was not fought in time and counts as lost" */
+function missedText(missed: number, lost: number): string {
+  if (missed === 1)
+    return `a battle was not fought in time and ${lost ? 'counts' : 'does not count'} as lost`;
+  const counting =
+    lost === missed
+      ? 'all count'
+      : `${lost || 'none'} ${lost > 1 ? 'count' : 'counts'}`;
+  return `${missed} battles were not fought in time and ${counting} as lost`;
 }
 
 export function advanceContract(
@@ -47,7 +59,7 @@ export function advanceContract(
       ? [
           {
             type: 'contract_battle_missed',
-            description: `Contract "${contract.name}": ${missed.length === 1 ? 'a battle was' : `${missed.length} battles were`} not fought in time and ${lost} count${lost === 1 ? 's' : ''} as lost`,
+            description: `Contract "${contract.name}": ${missedText(missed.length, lost)}`,
             severity: 'warning',
             data: { contractId: contract.id, missed: missed.length },
           },
@@ -126,7 +138,7 @@ export function advanceContract(
   if (missing.length > 0)
     events.push({
       type: 'contract_payment_mismatch',
-      description: `Contract "${contract.name}" says ${missing.length} monthly payment(s) were made that the ledger does not list. They were not paid again.`,
+      description: `Contract "${contract.name}" says ${plural(missing.length, 'monthly payment was', 'monthly payments were')} made that the ledger does not list. ${missing.length === 1 ? 'It was' : 'They were'} not paid again.`,
       severity: 'warning',
       data: { contractId: contract.id, txIds: missing.map((one) => one.txId) },
     });

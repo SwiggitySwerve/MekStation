@@ -203,7 +203,7 @@ export function ForceCard({
           </div>
         ) : (
           <p className="text-text-theme-muted text-sm">
-            {forceRef.unitCount} units assigned
+            {plural(forceRef.unitCount, 'unit')} assigned
           </p>
         )}
       </div>
@@ -398,5 +398,6 @@ export {
   ScenarioRulesEditor,
   SCENARIO_OPTIONAL_RULES,
 } from './ScenarioRulesEditor';
+import { plural } from '@/utils/formatting/plural';
 export { ScenarioTemplateCard } from './ScenarioTemplateCard';
 export { SkirmishLauncher } from './SkirmishLauncher';

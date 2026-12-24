@@ -23,6 +23,8 @@ import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 import type { IUnitMaxState } from '@/types/campaign/UnitCombatState';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
+import { plural } from '@/utils/formatting/plural';
+
 import {
   battleUnitManifestFor,
   resolveDeltaRosterUnit,
@@ -160,7 +162,7 @@ export const repairQueueBuilderProcessor: IDayProcessor = {
       events: [
         {
           type: 'repair-tickets-cancelled',
-          description: `Cancelled ${cancelled} repair ticket(s) with no damage left to repair`,
+          description: `Cancelled ${plural(cancelled, 'repair ticket')} with no damage left to repair`,
           severity: 'info',
           data: { ticketCount: cancelled },
         },

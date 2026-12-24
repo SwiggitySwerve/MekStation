@@ -30,6 +30,7 @@ import {
   formatUnitReference,
   isVehicleReference,
 } from '@/types/unit/UnitIndex';
+import { plural } from '@/utils/formatting/plural';
 import { generateUUID } from '@/utils/uuid';
 
 const MECH_BAY_LOADING = {
@@ -209,7 +210,7 @@ export default function MechBayPage(): React.ReactElement {
             units.length,
             units.filter((unit) => unit.readiness === 'Destroyed').length,
           )
-        : `${units.length} units`
+        : plural(units.length, 'unit')
     }`,
     currentPage: 'mech-bay',
     coopRouteId: 'mech-bay',

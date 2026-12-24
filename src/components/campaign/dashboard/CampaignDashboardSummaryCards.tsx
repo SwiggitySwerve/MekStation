@@ -9,6 +9,7 @@ import type {
 
 import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
 import { wholeCBills } from '@/types/campaign/Money';
+import { plural } from '@/utils/formatting/plural';
 
 import { CampaignFactList } from '../CampaignFactList';
 import { CampaignPanel } from '../CampaignPanel';
@@ -138,7 +139,7 @@ export function ActiveContractCard({
           word="Time Left"
           data-testid="active-contract-days-remaining"
         >
-          {contract.daysRemaining} days remaining
+          {plural(contract.daysRemaining, 'day')} remaining
         </CampaignFact>
       </p>
       <div className="text-text-theme-secondary mt-2 text-xs">
@@ -222,7 +223,7 @@ export function FinancesCard({
         Runway:{' '}
         {summary.runwayDays === Number.POSITIVE_INFINITY
           ? '∞'
-          : `${summary.runwayDays} days`}
+          : plural(summary.runwayDays, 'day')}
       </p>
     </CampaignPanel>
   );

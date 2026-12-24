@@ -28,6 +28,7 @@ import {
   renderPendingCampaignPage,
   useCampaignPageShell,
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
+import { plural } from '@/utils/formatting/plural';
 
 type SystemAnnotationTone = 'safe' | 'warn' | 'risk';
 
@@ -202,7 +203,7 @@ function CampaignStarmap({
           label: 'Elapsed',
           value: (
             <span data-testid="starmap-elapsed-days">
-              {travelPreview?.elapsedDays ?? 0} days
+              {plural(travelPreview?.elapsedDays ?? 0, 'day')}
             </span>
           ),
         },

@@ -25,6 +25,7 @@ import {
   contractTermFacts,
 } from '@/pages-modules/gameplay/campaigns/missionContractDisplay';
 import { contractInertReason } from '@/types/campaign/ContractLifecycleRules';
+import { plural } from '@/utils/formatting/plural';
 
 /** The id the page gives the line that says why the market is held. */
 const MARKET_BLOCKED_ID = 'market-blocked-reason';
@@ -47,7 +48,7 @@ function formatDuration(contract: IContract): string {
     return 'Unspecified';
   }
   const days = Math.round((end - start) / (24 * 60 * 60 * 1000));
-  return `${days} days`;
+  return plural(days, 'day');
 }
 
 interface OfferCardProps {

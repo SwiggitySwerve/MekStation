@@ -36,6 +36,8 @@ export {
   filterCatalog,
   type TonnageFilter,
 } from './UnitPicker.catalog';
+import { plural } from '@/utils/formatting/plural';
+
 import { ModelThumbnail } from './miniatureAssets/ModelThumbnail';
 import { useMiniatureChoices } from './miniatureAssets/preferences';
 import { SmallUnitLine } from './smallUnitLine';
@@ -341,7 +343,7 @@ export function CatalogResults({
         aria-label={
           remainingSlots === undefined
             ? title + ' available units'
-            : `${title} available units (${remainingSlots} slot(s) open)`
+            : `${title} available units (${plural(remainingSlots, 'slot')} open)`
         }
       >
         {entries.map((entry) => (

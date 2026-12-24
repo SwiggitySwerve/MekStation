@@ -140,7 +140,7 @@ it('shows held against capacity and asks before executing', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Confirm Execution' }));
   expect(held()).toBe(101);
   expect(screen.getByRole('status')).toHaveTextContent(
-    '1 prisoner(s) were executed.',
+    '1 prisoner was executed.',
   );
 });
 
