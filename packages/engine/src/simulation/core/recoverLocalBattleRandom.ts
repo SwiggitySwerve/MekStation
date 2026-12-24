@@ -17,7 +17,7 @@ import {
 } from '@/lib/events/replay/LocalRandomStamp';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 
-import { recoverBattleDice } from './recoverBattleDice';
+import { recoverBattleDice, repeatsBatchDice } from './recoverBattleDice';
 import { SeededD6Roller } from './SeededD6Roller';
 import { SeededRandom } from './SeededRandom';
 
@@ -53,11 +53,10 @@ function readEventStamp(event: IGameEvent): ILocalRandomStamp | undefined {
   if ('intentId' in payload)
     throw new LocalBattleRandomError('A server-stamped event is not local');
   const stamp = readLocalRandomStamp(payload);
-  // MotiveDamaged keeps its own damage dice, which the batch already holds.
-  if (event.type === GameEventType.MotiveDamaged) {
-    if (stamp) throw new LocalBattleRandomError('Stamped vehicle damage dice');
-    return undefined;
-  }
+  if (event.type === GameEventType.MotiveDamaged && stamp)
+    throw new LocalBattleRandomError('Stamped vehicle damage dice');
+  // An unstamped copy of its batch's dice is not a batch of its own.
+  if (repeatsBatchDice(event, stamp !== undefined)) return undefined;
   if (
     !stamp &&
     (payload.rolls !== undefined ||

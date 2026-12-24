@@ -14,7 +14,10 @@ import { aerospaceControlChecks } from './aerospace/controlRoll';
 import { createPSRResolvedEvent } from './gameEvents';
 import { appendEvent } from './gameSessionEvents';
 
-/** The turn's control roll events of every aircraft, to follow `events`. */
+/**
+ * The turn's control roll events of every aircraft, to follow `events`. The
+ * events carry no dice: the capture around the command records them once.
+ */
 export function controlRollEvents(
   state: Pick<IGameState, 'gameId' | 'turn' | 'units'>,
   events: readonly IGameEvent[],
@@ -35,7 +38,7 @@ export function controlRollEvents(
         check,
       })),
     )
-    .map(({ unitId, check: { dice, ...check } }, index) =>
+    .map(({ unitId, check }, index) =>
       createPSRResolvedEvent({
         gameId: state.gameId,
         sequence: events.length + index,
@@ -43,7 +46,6 @@ export function controlRollEvents(
         phase: GamePhase.End,
         unitId,
         ...check,
-        rolls: dice,
         reasonCode: PSRTrigger.OutOfControl,
       }),
     );

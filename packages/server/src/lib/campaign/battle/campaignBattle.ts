@@ -38,6 +38,7 @@ import {
   decideCommandBatch,
   digestCommandPostState,
 } from '@/lib/multiplayer/server/ServerMatchHostDecision';
+import { repeatsBatchDice } from '@/simulation/core/recoverBattleDice';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   GameEventType,
@@ -407,10 +408,9 @@ function checkBatchDice(batch: readonly IGameEvent[]): void {
   const recorded = batch.map(
     (event) => (event.payload as { rolls?: unknown }).rolls !== undefined,
   );
-  // Vehicle damage repeats two dice of the capture on its own event.
   const misplaced = batch.some(
-    ({ type }, index) =>
-      index > 0 && recorded[index] && type !== GameEventType.MotiveDamaged,
+    (event, index) =>
+      index > 0 && recorded[index] && !repeatsBatchDice(event, false),
   );
   const missing =
     !recorded[0] &&
