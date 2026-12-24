@@ -17,7 +17,7 @@ import type {
 } from '@/types/gameplay';
 
 import { BASE_HEAT_SINKS } from '@/constants/heat';
-import { type VEHICLE_AIMED_LOCATIONS } from '@/types/gameplay/CombatLocationTypes';
+import { VEHICLE_AIMED_LOCATIONS } from '@/types/gameplay/CombatLocationTypes';
 import { getLiveWeaponLegality } from '@/utils/gameplay/attackLegality';
 import { workingHeatSinkCapacity } from '@/utils/gameplay/heat';
 import {
@@ -30,6 +30,7 @@ import {
   workingMachineGunArray,
 } from '@/utils/gameplay/machineGunArrays';
 import { radicalHeatSinkCooling } from '@/utils/gameplay/radicalHeatSinks';
+import { vehicleHitLocationToArmorKey } from '@/utils/gameplay/vehicleDamage';
 import { mergeLiveAmmoIntoWeaponStatuses } from '@/utils/gameplay/weaponAmmoDisplay';
 
 import {
@@ -183,6 +184,21 @@ const VEHICLE_LOCATION_LABELS: ReadonlyMap<string, string> = new Map(
     rotor: 'Rotor',
   } satisfies Record<(typeof VEHICLE_AIMED_LOCATIONS)[number], string>),
 );
+
+/** The same labels by the name a vehicle's hits and armor carry (`Front`). */
+const VEHICLE_ARMOR_LABELS: ReadonlyMap<string, string> = new Map(
+  VEHICLE_AIMED_LOCATIONS.map((aimed) => [
+    vehicleHitLocationToArmorKey(aimed),
+    VEHICLE_LOCATION_LABELS.get(aimed) ?? aimed,
+  ]),
+);
+
+/** The name of the place a vehicle was hit, or undefined for any other place. */
+export function vehicleHitPlaceLabel(location: unknown): string | undefined {
+  return typeof location === 'string'
+    ? VEHICLE_ARMOR_LABELS.get(location)
+    : undefined;
+}
 
 function isSheetLocation(location: string): location is CombatLocation {
   return SHEET_LOCATIONS.has(location);

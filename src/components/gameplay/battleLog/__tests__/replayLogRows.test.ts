@@ -105,3 +105,31 @@ it('tells an ammunition explosion and the end of the battle in short', () => {
     'Game ended · Draw: turn limit',
   ]);
 });
+
+it('names the side of a vehicle that shots, missiles and blows hit', () => {
+  const events = [
+    opening,
+    event(1, T.AttackDeclared, declared),
+    event(2, T.AttackResolved, {
+      ...shot,
+      damage: 9,
+      hitGroups: [hit(5, 'Front Right'), hit(4, 'Turret')],
+    }),
+    event(3, T.AttackResolved, { ...shot, damage: 5, location: 'Left' }),
+    event(4, T.PhysicalAttackResolved, {
+      attackerId: 'p1',
+      targetId: 'o1',
+      attackType: 'kick',
+      roll: 7,
+      toHitNumber: 5,
+      hit: true,
+      damage: 16,
+      location: 'Rear',
+    }),
+  ];
+  expect(rows(events)).toEqual([
+    'LRM 10: 5 Front Right, 4 Turret',
+    'LRM 10: 5 Left Side',
+    'Kick: 16 Rear',
+  ]);
+});
