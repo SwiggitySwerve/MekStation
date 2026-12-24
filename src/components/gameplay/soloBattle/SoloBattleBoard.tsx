@@ -19,6 +19,7 @@ import { hexTerrainFromGrid } from '@/utils/gameplay/sessionTerrain';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 import { scrollArrivalToTop } from '@/utils/scrollParent';
 
+import { BattleEventAnnouncer } from '../BattleEventAnnouncer';
 import { BattleMiniatures } from '../battleMiniatures/BattleMiniatures';
 import { EventLogDisplay } from '../EventLogDisplay';
 import { HexMapDisplay } from '../HexMapDisplay/HexMapDisplay';
@@ -515,6 +516,11 @@ function LegacySoloBoard({
             onHexClick={handleHexClick}
             onTokenClick={handleTokenClick}
             className="h-full w-full"
+          />
+          <BattleEventAnnouncer
+            sessionId={session.id}
+            events={visibleEvents}
+            tokens={tokens}
           />
         </div>
         <p className="text-text-theme-muted text-xs">

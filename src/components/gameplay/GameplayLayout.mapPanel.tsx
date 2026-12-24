@@ -27,6 +27,7 @@ import type { MapInteractionState } from './HexMapDisplay/useMapInteraction';
 import type { PhysicalAttackIntent } from './PhysicalAttackPanel';
 
 import { useLiveMovementAnimations } from './animation/useLiveMovementAnimations';
+import { BattleEventAnnouncer } from './BattleEventAnnouncer';
 import { withBattleMiniatures } from './battleMiniatures/BattleMiniatures';
 import { BattleView3D } from './BattleView3D';
 import {
@@ -407,6 +408,11 @@ export function GameplayMapPanel({
           turn={session.currentState.turn}
           firstMover={session.currentState.firstMover}
           playerSide={playerSide}
+        />
+        <BattleEventAnnouncer
+          sessionId={session.id}
+          events={visibleEvents}
+          tokens={mapTokens}
         />
         {!surface && interactivePhase && (
           <HitChancePanel hitChance={hitChance} />
