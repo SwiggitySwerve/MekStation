@@ -280,9 +280,19 @@ function LegacySoloBoard({
             playerUnitId,
             grid,
             physicalTargetHiddenPredicate(session, grid),
+            movement?.jumpMP,
           )
         : {},
-    [isActive, playerUnitId, phase, session, tonnageByUnit, grid, passReason],
+    [
+      isActive,
+      playerUnitId,
+      phase,
+      session,
+      tonnageByUnit,
+      grid,
+      passReason,
+      movement,
+    ],
   );
   const physicalTargets = targets.filter(
     (target) => legalPhysicalOptions(physicalByTarget[target.unitId]).length,

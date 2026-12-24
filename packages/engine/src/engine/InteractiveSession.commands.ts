@@ -323,6 +323,7 @@ export function applyInteractiveSessionPhysicalAttackCommand(
   );
   const attackContext: IPhysicalAttackContext = {
     ...baseContext,
+    attackerJumpMP: movement?.jumpMP,
     ...buildJumpJetAttackSessionContext({
       attackType,
       limb,

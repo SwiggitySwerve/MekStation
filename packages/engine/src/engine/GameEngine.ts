@@ -270,6 +270,7 @@ export class GameEngine {
         tonnageByUnit,
         d6Roller,
         grid,
+        movementByUnit,
       });
       session = advancePhase(session);
       // The heat phase combines water depth with posture and working sinks.

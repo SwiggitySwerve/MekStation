@@ -99,6 +99,7 @@ export function chooseBestPhysicalAttack(
     targetDirectlyBehindFeet: options.targetDirectlyBehindFeet,
     thrashBlockingTerrains: options.thrashBlockingTerrains,
     hasWorkingThrashArmOrLeg: options.hasWorkingThrashArmOrLeg,
+    ...options.flightFacts,
   };
 
   const candidates = collectPhysicalAttackCandidates(baseInput, options);

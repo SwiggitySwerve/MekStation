@@ -214,6 +214,7 @@ export function runPhysicalAttackPhase(input: {
   readonly tonnageByUnit?: ReadonlyMap<string, number>;
   readonly d6Roller?: D6Roller;
   readonly grid?: IHexGrid;
+  readonly movementByUnit?: ReadonlyMap<string, IMovementCapability>;
 }): IGameSession {
   const {
     session,
@@ -253,6 +254,7 @@ export function runPhysicalAttackPhase(input: {
       pilotingByUnit,
       tonnageByUnit: input.tonnageByUnit,
       grid,
+      movementByUnit: input.movementByUnit,
     });
   }
 

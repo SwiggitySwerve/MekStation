@@ -25,7 +25,6 @@ import {
 import { hexDistance } from './hexMath';
 import { hasNativeHitTable } from './nativeAttackHitEvents';
 import {
-  isPhysicalAirborneVtolOrWigeTarget,
   physicalAttackLimbsUsedThisTurn,
   physicalTargetObjectTypeForUnitType,
   thrashBlockingTerrainsForHexTerrain,
@@ -35,6 +34,7 @@ import {
 import { physicalAttackCircumstances } from './physicalAttacks/circumstances';
 import { physicalAttackUnitHeight } from './physicalAttacks/elevation';
 import { frontLegsFired } from './physicalAttacks/kickLeg';
+import { physicalFlightFacts } from './physicalAttacks/targetFlight';
 import { raisedShieldArms } from './shields';
 import { waterDepthAtPosition } from './waterDepth';
 
@@ -66,6 +66,7 @@ export function buildPhysicalAttackInput(
   const targetObjectType =
     context.targetObjectType ??
     physicalTargetObjectTypeForUnitType(options.targetState?.unitType);
+  const geometry = buildTargetGeometryFields(options);
   const attackerWeaponUsage = resolveRuntimePhysicalWeaponUsage({
     unit: options.attackerState,
     unitId: attackerId,
@@ -97,11 +98,16 @@ export function buildPhysicalAttackInput(
     ...buildLimbStateFields(options),
     ...buildGrappleFields(options),
     ...buildTacOpsFields(options, attackerWeaponUsage),
-    ...buildTargetGeometryFields(options),
+    ...geometry,
     ...buildPilotEnvironmentFields(options),
     // A declared attack is checked against the slots even when there are none.
     attackerCriticalSlots: options.attackerState.criticalSlotManifest ?? {},
     hitTableOverride: options.hitTableOverride,
+    ...physicalFlightFacts(
+      options.attackerState,
+      options.targetState,
+      geometry.terrainContext,
+    ),
   };
 }
 
@@ -219,7 +225,6 @@ function buildTargetStateFields(
     targetDisplacementAttackTargetId: targetState?.displacementAttackTargetId,
     targetedByDisplacementAttackerId:
       targetState?.targetedByDisplacementAttackerId,
-    targetIsAirborneVTOLorWIGE: targetIsAirborneVtolOrWige(options),
     targetOccupiedBuildingId: targetState?.occupiedBuildingId,
     targetIsSelf: attackerId === targetId,
     targetIsFriendly: targetState
@@ -234,27 +239,13 @@ function buildTargetStateFields(
   };
 }
 
-function targetIsAirborneVtolOrWige(
-  options: IBuildPhysicalAttackInputOptions,
-): boolean {
-  const { context, targetState } = options;
-  return (
-    context.attackerJumpMP !== undefined &&
-    context.elevationDifference !== undefined &&
-    isPhysicalAirborneVtolOrWigeTarget(
-      targetState?.unitType,
-      targetState?.motionType,
-      targetState?.isAirborne,
-    )
-  );
-}
-
 function buildMovementFields(
   options: IBuildPhysicalAttackInputOptions,
 ): Partial<IPhysicalAttackInput> {
   const { attackerId, attackerState, context, session } = options;
   return {
     retractableBladeExtended: context.retractableBladeExtended,
+    attackerJumpMP: context.attackerJumpMP,
     attackerJumpedThisTurn:
       context.attackerJumpedThisTurn ??
       attackerState.movementThisTurn === MovementType.Jump,
