@@ -9,6 +9,7 @@ import type {
   ICombatOutcome,
 } from '@/types/combat/CombatOutcome';
 
+import { battleNews } from '@/lib/campaign/battleNews';
 import {
   appendDailyBattleAuditEntry,
   buildDailyBattleAuditEntry,
@@ -185,7 +186,16 @@ function computeDay(
     recordPipelineWrites(snapshot, new Map());
     throw new Error(describeDayProcessorFailure(pipelineResult.failure));
   }
-  const report = convertToLegacyDayReport(pipelineResult);
+  const dayReport = convertToLegacyDayReport(pipelineResult);
+  const news = [
+    ...battleNews(
+      pipelineResult.campaign,
+      pipelineResult.date,
+      campaignDayStores.roster.getState().units,
+    ),
+    ...(dayReport.news ?? []),
+  ];
+  const report = { ...dayReport, ...(news.length > 0 && { news }) };
   recordPipelineWrites(snapshot, report.campaign.missions);
   const postPipeline = report.campaign as ICampaign & {
     readonly pendingBattleOutcomes?: readonly ICombatOutcome[];
