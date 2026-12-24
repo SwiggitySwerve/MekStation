@@ -11,6 +11,7 @@ import { MechLocation as L } from '@/types/construction/CriticalSlotAllocation';
 
 import type { fitShoulderBrackets } from './shoulderBrackets';
 
+import { measuredSeat } from './registration';
 import { seatScene } from './seatProjection';
 import {
   distance,
@@ -47,7 +48,10 @@ export function fitVictorSeats(
     id: string,
     accepts: (choice: IChoice) => boolean,
   ) => {
-    const prior = reference?.find((s) => s.id === id);
+    // Project against the original studio patch. The points file moves the
+    // finished board seat onto its own shoulder plate after measurement.
+    const source = reference?.find((s) => s.id === id);
+    const prior = source && measuredSeat(source);
     if (reference && !prior) return;
     const neighbors = result.filter((s) => s.id !== id);
     let best: IChoice | undefined;

@@ -1,7 +1,7 @@
 /**
  * The Archer's cockpit is sunk into the front of its torso, so a rear head gun
- * has no head surface behind it. Lay it on the center spine instead, at the
- * first spot behind the front head seat that every check accepts.
+ * has no head surface behind it. Seat its back in the aft face of the
+ * raised center spine, between the two launcher housings.
  * The seat stays owned by the head, so it leaves with the head, and with the
  * center torso above it.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
@@ -20,19 +20,17 @@ import type { ISeatSample } from './seatProjection';
 
 import { seatHardware } from '../meshMemory';
 import { mentions, movableSeats, noNewIssues, trySeat } from './refine';
-import { galleryFacings, seatContact } from './seats';
+import { galleryFacings } from './seats';
 
 /** How far the breech is let into the armor, in model units. */
 const SINK = 0.15;
-const STEP = 0.5;
 
 /** The guns the ARC-6S and ARC-7S carry aft. One gun per connection point, so
  * the seat is measured for one of them. */
 const STOCK_REAR: readonly ModuleStyle[] = ['laser.er.s1', 'pulse.s1'];
 
 /** The box of either table-size gun about an aft-facing seat origin, at both
- * detail levels, in model units. The bottom is that of the shallower gun, so
- * that each of them reaches into the deck. */
+ * detail levels, in model units. Allow for the taller gun above the bore. */
 function rearGunBox(seat: ISeatHardpoint, scale: number, sizing: IGunSizing) {
   const probe: ISeatHardpoint = {
     ...seat,
@@ -51,9 +49,7 @@ function rearGunBox(seat: ISeatHardpoint, scale: number, sizing: IGunSizing) {
   );
   return {
     halfWidth: Math.max(...boxes.map(({ lo, hi }) => Math.max(-lo[0], hi[0]))),
-    fore: Math.max(...boxes.map(({ hi }) => hi[1])),
-    aft: Math.min(...boxes.map(({ lo }) => lo[1])),
-    bottom: Math.max(...boxes.map(({ lo }) => lo[2])),
+    top: Math.max(...boxes.map(({ hi }) => hi[2])),
   };
 }
 
@@ -75,32 +71,26 @@ export function fitArcherHeadRearSeat(
   if (!seat || !front) throw Error('Archer rear head seat: seats missing');
   const { scale } = front.anchor.rest;
   const gun = rearGunBox(seat, scale, sizing);
-  // Look straight down on both owners of the spine, on this level's own mesh.
-  const top = [L.HEAD, L.CENTER_TORSO].flatMap((location) =>
-    samples(
-      {
-        ...front,
-        location,
-        anchor: {
-          ...front.anchor,
-          rest: { ...front.anchor.rest, forward: [0, 0, 1], up: [0, 1, 0] },
-        },
+  // On the aft projection the deck steps in below the crown. Placing
+  // the gun on top instead leaves both upper corners of its back in air.
+  const spine = samples(
+    {
+      ...seat,
+      location: L.CENTER_TORSO,
+      anchor: {
+        ...seat.anchor,
+        rest: { ...seat.anchor.rest, forward: [0, -1, 0], up: [0, 0, 1] },
       },
-      true,
-    ),
-  );
-  const before = verifier.checkSections(table);
-  const start = Math.round(seatContact(front)[1] / STEP) * STEP;
-  for (let y = start; y > 0; y -= STEP) {
-    const under = top.filter(
-      (p) =>
-        Math.abs(p.at[0]) <= gun.halfWidth &&
-        p.at[1] <= y + gun.fore &&
-        p.at[1] >= y + gun.aft,
+    },
+    true,
+  ).filter((p) => Math.abs(p.at[0]) <= gun.halfWidth);
+  if (spine.length) {
+    const z = Math.max(...spine.map((p) => p.at[2])) - gun.top - SINK;
+    const distance = ({ at }: ISeatSample) => Math.hypot(at[0], at[2] - z);
+    const center = spine.reduce((best, p) =>
+      distance(p) < distance(best) ? p : best,
     );
-    if (!under.length) continue;
-    const deck = Math.max(...under.map((p) => p.at[2]));
-    const z = Number((deck - gun.bottom - SINK).toFixed(3));
+    const y = center.at[1] + SINK;
     const replacement: ISeatHardpoint = {
       ...seat,
       anchor: {
@@ -110,12 +100,14 @@ export function fitArcherHeadRearSeat(
     };
     const trial = trySeat(fit, rows, verifier.checkLoadout, seat, replacement);
     if (
-      !trial ||
-      trial.issues.some((row) => mentions(row, seat.id)) ||
-      !noNewIssues(before, verifier.checkSections(trial.table))
+      trial &&
+      !trial.issues.some((row) => mentions(row, seat.id)) &&
+      noNewIssues(
+        verifier.checkSections(table),
+        verifier.checkSections(trial.table),
+      )
     )
-      continue;
-    return trial;
+      return trial;
   }
   // The general checks accept the old cheek seat, so do not fall back to it.
   throw Error('Archer rear head seat: no clear spot on the deck');

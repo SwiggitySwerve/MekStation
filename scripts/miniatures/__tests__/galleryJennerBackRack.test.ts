@@ -45,22 +45,21 @@ import {
   fitStockAdjustment,
   verifiedStockAdjustment,
 } from '../gallery/stockAdjustment';
+import { families } from '../gallery/stockAdjustmentFamilies';
 import {
   backRackHardware,
   fitVariantBackRack,
 } from '../gallery/variantBackRack';
 import { createGalleryVerifier } from '../gallery/verify';
 import { attached } from '../gallery/verifyFragments';
-import { warhammerHardware } from '../gallery/warhammerHardware';
 import { meshTree } from '../mounts/checks';
 
 jest.mock('@/services/equipment/EquipmentFileReader', () =>
   jest.requireActual('./localEquipment.test-support'),
 );
-jest.mock('../gallery/warhammerHardware', () => {
-  const actual = jest.requireActual('../gallery/warhammerHardware');
-  return { ...actual, warhammerHardware: jest.fn(actual.warhammerHardware) };
-});
+jest.mock('../gallery/stockAdjustmentFamilies', () => ({
+  families: [{ reference: 'donor', ids: ['variant'], resolve: jest.fn() }],
+}));
 
 const id = (v: string) => 'jenner-jr7-' + v;
 const ids = ['c', 'c2', 'c3', 'd', 'f', 'k', 'n'].map(id);
@@ -450,26 +449,26 @@ itWithModels(
     };
     expect(verifiedStockAdjustment(record, moved)).toBe(false);
     // On a registered family the identified guards stop the fit before
-    // any resolver runs. Without them the Warhammer resolver is consulted.
-    const resolve = warhammerHardware as jest.Mock;
+    // any resolver runs.
+    const resolve = jest.mocked(families[0].resolve);
     const roster = rosters.get(id('d'))!;
     const item = {
       ...print.stock.find((s) => s.id === id('d'))!,
-      id: 'warhammer-whm-11t',
+      id: 'variant',
       roster,
       status: rosterStatus(roster, false),
     };
     const body = {
       ...job.body,
-      referenceId: 'warhammer-whm-6r',
-      variantIds: ['warhammer-whm-6r', 'warhammer-whm-11t'],
+      referenceId: 'donor',
+      variantIds: ['donor', 'variant'],
     };
     const attempt = (score: boolean, designId: string | undefined) =>
       fitStockAdjustment(
         body,
         {
           ...print,
-          stockId: 'warhammer-whm-6r',
+          stockId: 'donor',
           score: { ...print.score, identified: score },
           asset: { ...print.asset, designId },
         },
@@ -487,9 +486,9 @@ itWithModels(
     expect(resolve).toHaveBeenCalled();
     const replay = {
       ...record,
-      referenceId: 'warhammer-whm-6r',
-      stockId: 'warhammer-whm-6r',
-      modelId: 'warhammer-whm-6r',
+      referenceId: 'donor',
+      stockId: 'donor',
+      modelId: 'donor',
     };
     const proofs = Object.fromEntries(
       LEVELS.map((level) => [
@@ -502,7 +501,7 @@ itWithModels(
         },
       ]),
     );
-    const row = { ...d, stockId: 'warhammer-whm-11t', stockAdjustment: proofs };
+    const row = { ...d, stockId: 'variant', stockAdjustment: proofs };
     resolve.mockClear();
     expect(verifiedStockAdjustment(replay, row as never)).toBe(false);
     expect(resolve).not.toHaveBeenCalled();

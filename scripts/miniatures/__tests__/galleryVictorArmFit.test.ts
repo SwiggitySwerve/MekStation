@@ -24,9 +24,7 @@ import { stripGalleryWeapons } from '../gallery/strip';
 import { stripMesh, StripEdits } from '../gallery/stripMesh';
 import { shellWitness, witnessedShell } from '../gallery/stripShellGeometry';
 import { ShellContacts } from '../gallery/stripSupports';
-import list from '../mounts/missingStockGuns.json';
 import {
-  readMissingList,
   recordRows,
   StockGapKind,
   weaponSizeReport,
@@ -275,25 +273,30 @@ itWithModels(
       geometry: false,
     });
     expect(record.review).toEqual([]);
-    // The list names this mech after its 9D print. Its entries for these
-    // four loads hold on the 9B print too, which has one more: its left
-    // torso has a single seat, and the 9A carries two guns there.
+    // This restricted selection uses the 9B casting. Its gaps are independent
+    // of the 9D casting chosen for the full gallery.
     const listed = [
-      ...readMissingList(list).filter(
-        (gap) =>
-          gap.body === 'victor-vtr-9d' && variantIds.includes(gap.variant),
-      ),
-      {
-        body: 'victor-vtr-9d',
+      ...variantIds.map((variant) => ({
+        body: id,
+        variant,
+        gun: 'Medium Laser + Medium Laser',
+        location: 'Left Arm',
+        kind: StockGapKind.Collision,
+      })),
+      ...[
+        ['Machine Gun', 'Left Torso'],
+        ['Flamer', 'Right Torso'],
+      ].map(([gun, location]) => ({
+        body: id,
         variant: 'victor-vtr-9a',
-        gun: 'Machine Gun',
-        location: 'Left Torso',
+        gun,
+        location,
         kind: StockGapKind.Missing,
-      },
+      })),
     ];
     const { failures } = weaponSizeReport(
       await withRosters(recordRows(record)),
-      listed.map((gap) => ({ ...gap, body: record.modelId })),
+      listed,
     );
     expect(failures).toEqual([]);
     const unclear = Array.from(new Set(listed.map((gap) => gap.variant)));

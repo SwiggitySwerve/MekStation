@@ -45,9 +45,10 @@ jest.mock('../gallery/shoulderShroud', () => ({
   recoverShoulderShroud: jest.fn(),
 }));
 const mockHardware = jest.fn();
-jest.mock('../gallery/warhammerHardware', () => ({
-  WARHAMMER_STOCK_IDS: ['variant'],
-  warhammerHardware: () => mockHardware,
+jest.mock('../gallery/stockAdjustmentFamilies', () => ({
+  families: [
+    { reference: 'donor', ids: ['variant'], resolve: () => mockHardware },
+  ],
 }));
 
 const STYLE = 'laser.s2' as const;
@@ -191,9 +192,9 @@ it('gives a replayed stock adjustment the length of its twin', () => {
   verifiedStockAdjustment(
     {
       tonnage: TONNAGE,
-      referenceId: 'warhammer-whm-6r',
+      referenceId: 'donor',
       modelId: 'print',
-      stockId: 'warhammer-whm-6r',
+      stockId: 'donor',
       selection: { identified: false },
       levels: { board: level, studio: level } as never,
     },

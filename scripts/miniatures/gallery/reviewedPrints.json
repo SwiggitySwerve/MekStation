@@ -1,4 +1,34 @@
 {
+  "archer-arc-2r": {
+    "sourceHash": "8097ea22684b7616034cf88ce4289ab227f2104f3065231f522a486893978445",
+    "notes": [
+      "strip-unlabeled:archer-primitive",
+      "strip-paired:4/6",
+      "board:strip-unresolved:Center Torso:rear:0/2",
+      "studio:strip-unresolved:Center Torso:rear:0/2"
+    ],
+    "why": "The print names no version, and both shoulder racks and both wrist guns come off leaving flat bay faces and closed wrist caps. The two rear center lasers have nothing to remove because the print's back is smooth there."
+  },
+  "atlas-as7-d": {
+    "sourceHash": "9138a55a2a9ac6e65413ed05146c4ddd8c398c19722996d263160fe88347a810",
+    "notes": [
+      "strip-unlabeled:atlas-r3",
+      "strip-paired:0/7",
+      "board:strip-unresolved:Left Arm:front:0/1",
+      "board:strip-unresolved:Right Arm:front:0/1",
+      "board:strip-launcher:Left Torso:front:0/1",
+      "board:strip-launcher:Left Torso:front:0/1",
+      "board:strip-unresolved:Right Torso:front:0/1",
+      "board:strip-unresolved:Center Torso:rear:0/2",
+      "studio:strip-unresolved:Left Arm:front:0/1",
+      "studio:strip-unresolved:Right Arm:front:0/1",
+      "studio:strip-launcher:Left Torso:front:0/1",
+      "studio:strip-launcher:Left Torso:front:0/1",
+      "studio:strip-unresolved:Right Torso:front:0/1",
+      "studio:strip-unresolved:Center Torso:rear:0/2"
+    ],
+    "why": "The print names no version and nothing is cut from it, because its arm, chest and rear guns were never printed. The launcher holes beside the skull stay and a plate or launcher always covers them. The hollow tube on the right upper arm is a shallow cup with a closed end and stays as part of the arm."
+  },
   "clint-clnt-1-2r": {
     "sourceHash": "6fbf32ade387c9e87b0958a15b9c2d104c498bd6268fe8aee2b7147cac71d48f",
     "notes": [
@@ -48,6 +78,15 @@
     "notes": ["strip-unlabeled:ostscout-mid-jump"],
     "why": "The print names no version, and its one gun comes off leaving a short collar in the lower chest which is capped flat."
   },
+  "thunderbolt-tdr-5s": {
+    "sourceHash": "8f23df82a1b925e2907b3df96ba9aa57908d90105df64b0bbffa3f58db6a5778",
+    "notes": [
+      "strip-unlabeled:thunderbolt-primitive",
+      "board:strip-review-twin-sleeves:Right Torso:front",
+      "studio:strip-review-twin-sleeves:Right Torso:front"
+    ],
+    "why": "The print names no version, and all eight of its guns come off leaving flat caps in the chest collars, the wrist sleeves and the right arm, and a closed round launcher housing. The two slotted ends in the right chest were the printed launcher tubes, and their box is closed behind them."
+  },
   "urbanmech-um-r60": {
     "sourceHash": "cb7a0c8cafd27aad0103ceca005294a980950fce1972374b3402f4275bd703e2",
     "notes": [
@@ -59,5 +98,19 @@
       "studio:strip-unresolved:Left Arm:front:0/1"
     ],
     "why": "The print names no version. The long right arm barrel comes off leaving a closed face, and of the two printed left arm lenses the upper socket gets a flat cap and the lower one an armor plate."
+  },
+  "warhammer-whm-6r": {
+    "sourceHash": "2fda68e083fcdf949bafea648491f999ea2ed0deb396b46a471e172b79df7e19",
+    "notes": [
+      "board:source-chest-housings: Two measured collars. Weapon placement is provisional.",
+      "studio:source-chest-housings: Two measured collars. Weapon placement is provisional.",
+      "strip-unlabeled:warhammer-primitive",
+      "strip-paired:3/9",
+      "board:strip-unresolved:Left Torso:front:0/3",
+      "board:strip-unresolved:Right Torso:front:0/3",
+      "studio:strip-unresolved:Left Torso:front:0/3",
+      "studio:strip-unresolved:Right Torso:front:0/3"
+    ],
+    "why": "The print names no version and shows only two of the six small torso guns, as short chest barrels. Those, both arm guns and the shoulder launcher come off leaving flat closed faces."
   }
 }

@@ -140,32 +140,9 @@ export function pairedVictorGauss(
   const studio = measureArms(pair.studio, geometry),
     board = studio && measureArms(pair.board, geometry);
   if (!studio || !board) return pair;
-  // Pass only requests made by a single variant on this verified carrier.
-  // Neither the auxiliary gun nor the shin pair is printed on the 9D.
-  const victorSeats = {
-    companion: input.variants.some((row) => {
-      const local = row.filter(
-        (w) => w.location === L.LEFT_TORSO && !w.isRearMounted,
-      );
-      return (
-        local.some((w) => w.style === 'missile.srm.s1.r4') &&
-        local.some(
-          (w) =>
-            w.style === 'machine-gun.s1' || w.style === 'machine-gun.ams.s1',
-        )
-      );
-    }),
-    shins: input.variants.some((row) =>
-      [L.LEFT_LEG, L.RIGHT_LEG].every((side) =>
-        row.some(
-          (w) =>
-            w.location === side &&
-            !w.isRearMounted &&
-            w.style === 'machine-gun.s1',
-        ),
-      ),
-    ),
-  };
+  // The 9D points file depends on these three seats. Measure them even when
+  // the requested variants omit the 9A and 9A1 that first needed them.
+  const victorSeats = { companion: true, shins: true };
   return pairedVictorHelmet({
     ...pair,
     studio: { ...studio, victorSeats },
