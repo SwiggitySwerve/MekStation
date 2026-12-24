@@ -23,6 +23,7 @@ import { useOfflineIndicator } from '../hooks/useOfflineIndicator';
 import { useServiceWorker } from '../hooks/useServiceWorker';
 import { initializeE2EStores } from '../lib/initializeE2EStores';
 import { installMatchLogMaintenance } from '../lib/p2p/matchLogMaintenance';
+import { HomeDoorGate } from '../pages-modules/multiplayer/HomeDoorGate';
 
 formulaRegistry.useStorage(customFormulaStorage);
 
@@ -106,11 +107,13 @@ function AppContent({
   return (
     <ErrorBoundary key={pageKey} componentName={`App:${pageKey}`}>
       <Layout pathname={router.pathname} topBarComponent={<TopBar />}>
-        <Component
-          key={pageKey}
-          {...(pageProps as AppProps['pageProps'])}
-          servicesReady={servicesReady}
-        />
+        <HomeDoorGate>
+          <Component
+            key={pageKey}
+            {...(pageProps as AppProps['pageProps'])}
+            servicesReady={servicesReady}
+          />
+        </HomeDoorGate>
 
         {/* Awards a campaign day or battle review granted */}
         <AwardNotices />

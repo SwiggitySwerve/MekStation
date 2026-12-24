@@ -119,7 +119,7 @@ function leadsWithApiSegment(target: string): boolean {
 }
 
 /** Preserve the existing conservative decoded reading, or null if malformed. */
-function routedPath(target: string): string | null {
+export function routedPath(target: string): string | null {
   let path = targetPath(target);
   for (let pass = 0; pass < 3; pass += 1) {
     let decoded: string;

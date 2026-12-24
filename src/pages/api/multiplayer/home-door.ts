@@ -1,0 +1,92 @@
+/**
+ * The host's control of the home door, for this computer only.
+ *
+ * `GET`    - the home network addresses of this computer and the door's state.
+ * `POST`   - open the door for one battle: `{address, roomCode}` with the
+ *            host's bearer token.
+ * `DELETE` - close it and drop everyone who came through it.
+ *
+ * The door itself refuses this route: it is not on its allow list.
+ */
+
+import type { NextApiRequest, NextApiResponse } from 'next';
+
+import type { IHomeDoor } from '@/lib/server/homeDoorRegistry';
+
+import { rejectUnexpectedMethod } from '@/api-routes/routeHelpers';
+import { rejectUnlessSameHost } from '@/lib/api/sameHostGuard';
+import { applySecurityHeaders } from '@/lib/api/security';
+import { authenticateRequest } from '@/lib/multiplayer/server/auth';
+import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
+import { isValidRoomCode, normalizeRoomCode } from '@/lib/p2p/roomCodes';
+import { getHomeDoor } from '@/lib/server/homeDoorRegistry';
+
+const CO_OP_REFUSAL =
+  'Joining a co-op campaign from another computer is not possible yet.';
+
+function state(door: IHomeDoor) {
+  return { addresses: door.addresses(), status: door.status() };
+}
+
+/** Open the door for the battle whose host is asking. */
+async function open(
+  door: IHomeDoor,
+  req: NextApiRequest,
+  res: NextApiResponse,
+): Promise<void> {
+  const auth = await authenticateRequest(req);
+  if (!auth.ok) {
+    res.status(401).json({ error: 'Sign in as the host again.' });
+    return;
+  }
+  const { address, roomCode } = (req.body ?? {}) as Record<string, unknown>;
+  const code =
+    typeof roomCode === 'string' ? normalizeRoomCode(roomCode) : undefined;
+  if (typeof address !== 'string' || !code || !isValidRoomCode(code)) {
+    res.status(400).json({ error: 'Name the network and the battle.' });
+    return;
+  }
+  const meta = await getDefaultMatchStore().getMatchByRoomCode(code);
+  if (!meta) {
+    res
+      .status(404)
+      .json({ error: 'Open this from the lobby, before the battle starts.' });
+    return;
+  }
+  if (meta.hostPlayerId !== auth.playerId) {
+    res.status(403).json({ error: 'Only the host can let others join.' });
+    return;
+  }
+  if (meta.coopCampaign || meta.coopMission) {
+    res.status(409).json({ error: CO_OP_REFUSAL });
+    return;
+  }
+  const opened = await door.open({
+    address,
+    matchId: meta.matchId,
+    roomCode: code,
+  });
+  if (!opened.ok) {
+    res.status(409).json({ error: opened.error });
+    return;
+  }
+  res.status(200).json(state(door));
+}
+
+export default async function handler(
+  req: NextApiRequest,
+  res: NextApiResponse,
+): Promise<void> {
+  applySecurityHeaders(res);
+  res.setHeader('Cache-Control', 'no-store');
+  if (rejectUnlessSameHost(req, res)) return;
+  if (rejectUnexpectedMethod(req, res, ['GET', 'POST', 'DELETE'])) return;
+  const door = getHomeDoor();
+  if (!door) {
+    res.status(503).json({ error: 'This server cannot let others join.' });
+    return;
+  }
+  if (req.method === 'POST') return open(door, req, res);
+  if (req.method === 'DELETE') await door.close();
+  res.status(200).json(state(door));
+}

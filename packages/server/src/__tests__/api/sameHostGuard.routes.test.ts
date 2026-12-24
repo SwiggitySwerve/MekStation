@@ -115,6 +115,8 @@ const PINNED_ROUTE_URLS: readonly string[] = [
   '/api/matches/[id]/timeline',
   '/api/multiplayer/auth/local-seats',
   '/api/multiplayer/auth/token',
+  // Refuses another host itself; the home door does not list it.
+  '/api/multiplayer/home-door',
   '/api/multiplayer/invites/[roomCode]',
   '/api/multiplayer/lobbies',
   '/api/multiplayer/matches',
@@ -194,7 +196,7 @@ function concreteTarget(url: string): string {
 describe('API route census', () => {
   it('pins every route file so a new route is reviewed against the guard', () => {
     const found = listRouteUrls();
-    expect(found).toHaveLength(100);
+    expect(found).toHaveLength(101);
     expect(found).toEqual([...PINNED_ROUTE_URLS].sort());
   });
 });

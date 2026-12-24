@@ -12,3 +12,4 @@ export { bindCampaignSyncConnection } from '@/lib/multiplayer/server/bindCampaig
 export { createCampaignSessionMembershipPort } from '@/lib/multiplayer/server/campaignSessionMembershipPort';
 export { clearStaleE2EFaultSentinels } from '@/lib/multiplayer/server/DurableMatchStore';
 export { getSQLiteService } from '@/services/persistence/SQLiteService';
+export { attachHomeDoor } from '@/lib/server/homeDoor';

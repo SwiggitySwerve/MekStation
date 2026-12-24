@@ -1,0 +1,166 @@
+/**
+ * What the home door (homeDoor.ts) lets through: which addresses it may bind,
+ * which peers and headers it takes, and the only requests a guest with a
+ * session may send. Everything not listed here is refused.
+ *
+ * The same-host guard reads a path widely, to guard more. An allow list must
+ * read it narrowly, so a target is taken only when its raw form, its decoded
+ * form and the guard's reading of it name the same path.
+ */
+
+import type { IncomingHttpHeaders } from 'node:http';
+import type { NetworkInterfaceInfo } from 'node:os';
+
+import { isApiRequestTarget, routedPath } from '@/lib/api/sameHostGuard';
+
+export interface IHomeAddress {
+  /** The interface, so the host can tell a home network from a VPN. */
+  readonly name: string;
+  readonly address: string;
+  readonly netmask: string;
+}
+
+const OCTET = '(0|[1-9]\\d?|1\\d\\d|2[0-4]\\d|25[0-5])';
+const IPV4 = new RegExp(`^${OCTET}\\.${OCTET}\\.${OCTET}\\.${OCTET}$`);
+
+/** An IPv4 address as a number, or null. */
+function ipv4(address: string): number | null {
+  const match = IPV4.exec(address);
+  if (!match) return null;
+  return match.slice(1).reduce((sum, part) => sum * 256 + Number(part), 0);
+}
+
+/** Private IPv4: 10/8, 172.16/12 or 192.168/16. */
+export function isHomeAddress(address: string): boolean {
+  const value = ipv4(address);
+  if (value === null) return false;
+  const [a, b] = [value >>> 24, (value >>> 16) & 0xff];
+  return (
+    a === 10 || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)
+  );
+}
+
+/** The private IPv4 addresses of this computer's real network interfaces. */
+export function listHomeAddresses(
+  interfaces: NodeJS.Dict<NetworkInterfaceInfo[]>,
+): IHomeAddress[] {
+  return Object.entries(interfaces).flatMap(([name, entries]) =>
+    (entries ?? [])
+      .filter(
+        (entry) =>
+          entry.family === 'IPv4' &&
+          !entry.internal &&
+          // A tunnel's /32 has no neighbours who could join.
+          entry.netmask !== '255.255.255.255' &&
+          isHomeAddress(entry.address),
+      )
+      .map(({ address, netmask }) => ({ name, address, netmask })),
+  );
+}
+
+/** Whether a peer is on the network the door is bound to. */
+export function sameSubnet(
+  peer: string | undefined,
+  bound: { readonly address: string; readonly netmask: string },
+): boolean {
+  const [a, b, mask] = [
+    ipv4((peer ?? '').replace(/^::ffff:/i, '')),
+    ipv4(bound.address),
+    ipv4(bound.netmask),
+  ];
+  if (a === null || b === null || mask === null || mask === 0) return false;
+  return (a & mask) >>> 0 === (b & mask) >>> 0;
+}
+
+/**
+ * Host must be exactly the bound address and port, so a rebinding page cannot
+ * reach the door under its own name. Origin is absent or that same origin, and
+ * Sec-Fetch-Site absent, `same-origin` or `none`.
+ */
+export function doorHeadersOk(
+  req: {
+    readonly headers: IncomingHttpHeaders;
+    readonly rawHeaders: readonly string[];
+  },
+  authority: string,
+): boolean {
+  const hosts = req.rawHeaders.filter(
+    (value, index) => index % 2 === 0 && value.toLowerCase() === 'host',
+  );
+  if (hosts.length !== 1 || req.headers.host !== authority) return false;
+  const { origin } = req.headers;
+  if (origin !== undefined && origin !== `http://${authority}`) return false;
+  const site = req.headers['sec-fetch-site'];
+  return site === undefined || site === 'same-origin' || site === 'none';
+}
+
+/**
+ * The path and query of a target spelled plainly, or null. Refused: an
+ * absolute address, a backslash, an empty or dot segment, a trailing slash,
+ * and any encoding that hides a slash, a dot segment or a second encoding.
+ */
+export function plainTarget(
+  target: string | undefined,
+): { raw: string; path: string; query: string } | null {
+  if (!target || !target.startsWith('/') || target.includes('#')) return null;
+  const at = target.indexOf('?');
+  const raw = at < 0 ? target : target.slice(0, at);
+  const query = at < 0 ? '' : target.slice(at);
+  let path: string;
+  try {
+    path = decodeURIComponent(raw);
+  } catch {
+    return null;
+  }
+  const segments = path.split('/');
+  if (
+    /[%\\?#\u0000-\u001f\u007f]/.test(path) ||
+    segments.length !== raw.split('/').length ||
+    (path !== '/' &&
+      segments.slice(1).some((s) => ['', '.', '..'].includes(s))) ||
+    routedPath(target) !== path.toLowerCase()
+  ) {
+    return null;
+  }
+  return { raw, path, query };
+}
+
+/** Files the app serves to anyone who may open it: code, unit data and icons. */
+const PUBLIC_FILE =
+  /^\/(_next\/static\/.+|data\/(units|equipment)\/.+\.json|icons\/[\w.-]+|manifest\.json|favicon\.ico)$/;
+
+export type DoorRoute =
+  /** Handed to the app unchanged. */
+  | 'app'
+  /** Answered by the door: the guest's own player token. */
+  | 'identity'
+  /** A page the guest is sent on from, to the battle. */
+  | 'home';
+
+/**
+ * What a guest with a session may send for the battle with this code. The API
+ * list is the code lookup alone; the battle itself runs over the socket.
+ */
+export function allowedDoorRoute(
+  method: string | undefined,
+  target: string | undefined,
+  battle: { readonly roomCode: string },
+): DoorRoute | null {
+  const plain = plainTarget(target);
+  if (!plain) return null;
+  const { raw, path, query } = plain;
+  const get = method === 'GET';
+  const read = get || method === 'HEAD';
+  if (isApiRequestTarget(target)) {
+    if (query !== '' || raw !== path) return null;
+    if (get && path === `/api/multiplayer/invites/${battle.roomCode}`)
+      return 'app';
+    return method === 'POST' && path === '/api/door/identity'
+      ? 'identity'
+      : null;
+  }
+  if (read && PUBLIC_FILE.test(path)) return 'app';
+  if (query !== '' || raw !== path || !read) return null;
+  if (path === '/' || path === '/multiplayer') return 'home';
+  return path === `/multiplayer/lobby/${battle.roomCode}` ? 'app' : null;
+}

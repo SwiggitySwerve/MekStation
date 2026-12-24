@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import type { MultiplayerTokenState } from '@/lib/multiplayer/client/playerToken';
 
+import { HomeDoorControl } from '@/components/multiplayer/HomeDoorControl';
 import { LobbyPanel } from '@/components/multiplayer/LobbyPanel';
 import { NetworkedGameSurface } from '@/components/multiplayer/NetworkedGameSurface';
 import { ReplayReloadRequired } from '@/components/multiplayer/ReplayReloadRequired';
@@ -383,6 +384,7 @@ export default function LobbyPage(): React.ReactElement {
   if (session.lobbyState.status === 'active') {
     return (
       <LobbyMatchFrame notice={sessionNotice}>
+        <HomeDoorControl room={roomCode} auth={tokenState} session={session} />
         <NetworkedGameSurface
           roomHeader={<LobbyMatchHeader roomCode={roomCode} />}
           compactAvailability
@@ -432,6 +434,7 @@ export default function LobbyPage(): React.ReactElement {
         </span>
       </header>
       {sessionNotice && <div className="mb-4">{sessionNotice}</div>}
+      <HomeDoorControl room={roomCode} auth={tokenState} session={session} />
       <LobbyPanel
         compactAvailability
         lobbyState={session.lobbyState}
