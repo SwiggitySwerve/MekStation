@@ -144,9 +144,9 @@ test.describe('Solo custom design journey @campaign @customizer', () => {
     const final = await finish(page);
     expect(final.session.id).toBe(first.session.id);
     const checkFinal = await recordedCondition(page, final);
-    const { receipt } = await command(page, 'Apply', 'Apply battle result');
+    const { receipt } = await command(page, 'Apply', 'Apply Battle Result');
     await expect(page.getByTestId('solo-review-receipt')).toBeVisible();
-    const returned = await command(page, 'Desk', 'Return to campaign');
+    const returned = await command(page, 'Desk', 'Return to Campaign');
     checkFinal(returned.desk, receipt);
     await checkSettledDesk(page, desk, returned.desk, receipt);
 
@@ -273,9 +273,9 @@ test.describe('Solo custom design journey @campaign @customizer', () => {
     const last = await finish(next);
     expect(last.session.id).toBe(second.session.id);
     const checkLast = await recordedCondition(next, last);
-    const applied = await command(next, 'Apply', 'Apply battle result');
+    const applied = await command(next, 'Apply', 'Apply Battle Result');
     await expect(next.getByTestId('solo-review-receipt')).toBeVisible();
-    const closed = await command(next, 'Desk', 'Return to campaign');
+    const closed = await command(next, 'Desk', 'Return to Campaign');
     checkLast(closed.desk, applied.receipt);
     await checkSettledDesk(next, ready, closed.desk, applied.receipt);
     expect(applied.receipt.pilotIds).toEqual([crew]);

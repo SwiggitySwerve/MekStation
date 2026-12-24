@@ -1045,7 +1045,7 @@ test.describe('multiplayer live vault-auth flow', () => {
         winner === hostPage ? 'warhammer' : 'battlemaster',
       );
       await pass(winner).click();
-      await expect(advance).toHaveText('Lock movement');
+      await expect(advance).toHaveText('Lock Movement');
       await advancePhase(hostPage);
 
       for (const page of viewers) {
@@ -1117,7 +1117,7 @@ test.describe('multiplayer live vault-auth flow', () => {
         .poll(() => sentIntents.get(winner) ?? 0)
         .toBe(beforeUndo + 1);
       for (const page of [hostPage, guestPage]) {
-        await expect(battleAdvance(page)).toHaveText('Lock shooting');
+        await expect(battleAdvance(page)).toHaveText('Lock Shooting');
         await expect(
           page.getByLabel('Shooting results', { exact: true }),
         ).toHaveCount(0);

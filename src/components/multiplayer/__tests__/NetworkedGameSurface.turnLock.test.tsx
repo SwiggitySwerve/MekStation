@@ -2,13 +2,13 @@
  * Hosted shooting lock for both seats, under either first-turn order.
  *
  * A browser run (273-battle-edges) had the guest fire and the host pass,
- * after which the host saw no `Lock shooting`. This file drives the whole
+ * after which the host saw no `Lock Shooting`. This file drives the whole
  * surface from a mirror rebuilt out of real engine events, one render per
  * seat, so a fault in the surface would show here:
  *
  *   - after the first activation, neither seat may lock shooting and only
  *     the seat that still owes an activation gets orders;
- *   - after the final activation, both seats get an enabled `Lock shooting`
+ *   - after the final activation, both seats get an enabled `Lock Shooting`
  *     that sends AdvancePhase, and no shot has resolved yet.
  *
  * A declaration is the engine's own pair, `AttackDeclared` followed by
@@ -245,7 +245,7 @@ function renderSeat(events: readonly IGameEvent[], side: GameSide) {
 }
 
 const lockButton = () =>
-  screen.queryByRole('button', { name: 'Lock shooting' });
+  screen.queryByRole('button', { name: 'Lock Shooting' });
 
 type Action = 'declare' | 'pass';
 
@@ -337,7 +337,7 @@ describe.each(ORDERS)('hosted shooting lock, $name', (order) => {
         }
       });
 
-      it('offers an enabled Lock shooting after the final activation and sends AdvancePhase', () => {
+      it('offers an enabled Lock Shooting after the final activation and sends AdvancePhase', () => {
         const events = streamFor(afterLast.events, viewer);
         expect(
           events.some((e) => e.type === GameEventType.AttackResolved),
@@ -481,7 +481,7 @@ describe.each([
           screen.queryByRole('button', { name: 'Pass activation' }),
         ).toBeNull();
         expect(screen.queryByTestId('waiting-for-opponent')).toBeNull();
-        const resolve = screen.getByRole('button', { name: 'Resolve melee' });
+        const resolve = screen.getByRole('button', { name: 'Resolve Melee' });
         expect(resolve).toBeEnabled();
         expect(resolve).toHaveAttribute('data-testid', 'advance-phase-button');
         fireEvent.click(resolve);

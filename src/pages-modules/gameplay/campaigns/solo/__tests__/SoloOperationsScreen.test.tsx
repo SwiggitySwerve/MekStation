@@ -30,9 +30,9 @@ jest.mock('@/components/gameplay/soloReview/SoloBattleReview', () => ({
       {receipt ? (
         <p>Payment recorded</p>
       ) : (
-        <button onClick={onApply}>Apply battle result</button>
+        <button onClick={onApply}>Apply Battle Result</button>
       )}
-      <button onClick={onReturn}>Return to campaign</button>
+      <button onClick={onReturn}>Return to Campaign</button>
     </div>
   ),
 }));
@@ -467,16 +467,16 @@ it('uses the authoritative event count, preserves the completed result after a l
     action: { kind: 'AdvancePhase' },
   });
   expect(await screen.findByText('2 visible events')).toBeVisible();
-  await user.click(button('Apply battle result'));
+  await user.click(button('Apply Battle Result'));
   expect(await screen.findByRole('alert')).toHaveTextContent(/retry|reload/i);
-  await user.click(button('Apply battle result'));
+  await user.click(button('Apply Battle Result'));
   expect(command(2)).toEqual({ kind: 'Apply', matchId });
   expect(command(3)).toEqual(command(2));
   expect(await screen.findByText('Payment recorded')).toBeVisible();
   expect(
-    screen.queryByRole('button', { name: 'Apply battle result' }),
+    screen.queryByRole('button', { name: 'Apply Battle Result' }),
   ).toBeNull();
-  await user.click(button('Return to campaign'));
+  await user.click(button('Return to Campaign'));
   expect(onOpen).toHaveBeenCalledWith();
 });
 it('discards a delayed load when the player leaves the battle and only opens replays with a verified receipt', async () => {

@@ -33,7 +33,7 @@ describe('Guided battle volley review focus', () => {
       timeline.querySelector('[data-step-index="' + turnTwo + '"]')!,
     );
     fireEvent.click(
-      screen.getByRole('button', { name: 'Go to Lock shooting' }),
+      screen.getByRole('button', { name: 'Go to Lock Shooting' }),
     );
     fireEvent.click(screen.getByRole('tab', { name: 'Units' }));
     seek(1);

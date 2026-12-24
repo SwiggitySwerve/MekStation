@@ -178,7 +178,7 @@ it('reviews hosted Eject and Concede beside the sender, never over the map', () 
   const details = openSeatDetails('Match Details');
   const concede = details.getByTestId('concede-button');
   fireEvent.click(concede);
-  const review = details.getByRole('group', { name: 'Concede match?' });
+  const review = details.getByRole('group', { name: 'Concede Match?' });
   expect(screen.queryByRole('dialog')).toBeNull();
   expect(within(review).getByTestId('concede-button-cancel')).toHaveFocus();
   fireEvent.click(details.getByTestId('concede-button-cancel'));

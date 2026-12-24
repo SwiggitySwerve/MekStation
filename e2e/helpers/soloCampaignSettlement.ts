@@ -79,7 +79,7 @@ export async function settleOnce(
 ): Promise<IDesk['receipts'][number]> {
   const db = open(desk);
   const matchId = battle.session.id;
-  const label = 'Apply battle result';
+  const label = 'Apply Battle Result';
   try {
     const before = evidence(db, desk, matchId);
     expect(before.receipts).toBe(0);

@@ -9,7 +9,7 @@ function control(
   overrides: Partial<PhaseAdvanceControlProps> = {},
 ): PhaseAdvanceControlProps {
   return {
-    label: 'Lock movement',
+    label: 'Lock Movement',
     hotkey: 'Enter',
     disabled: false,
     blockerReasons: [],
@@ -56,7 +56,7 @@ describe('sequenced lock action styling', () => {
       <PhaseAdvanceControl
         compact
         control={control({
-          label: 'Lock shooting',
+          label: 'Lock Shooting',
           disabled: true,
           disabledReason:
             'Resolve required actions before advancing: Atlas: fire',
@@ -81,7 +81,7 @@ describe('one press to advance', () => {
       const onAdvance = jest.fn();
       render(
         <PhaseAdvanceControl
-          control={control({ label: 'Lock shooting', onAdvance })}
+          control={control({ label: 'Lock Shooting', onAdvance })}
         />,
       );
       if (by === 'click') fireEvent.click(lockButton());
@@ -89,7 +89,7 @@ describe('one press to advance', () => {
       expect(onAdvance).toHaveBeenCalledTimes(1);
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
-      expect(lockButton()).toHaveAccessibleName(/^Lock shooting/);
+      expect(lockButton()).toHaveAccessibleName(/^Lock Shooting/);
     },
   );
 

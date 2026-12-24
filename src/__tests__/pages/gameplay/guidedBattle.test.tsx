@@ -101,7 +101,7 @@ describe('Guided Battle integration on a wide display', () => {
     expect(within(board).getByTestId('demo-target')).toBeInTheDocument();
     go((s) => s.turn === 2 && !!s.initiative);
     fireEvent.click(
-      screen.getByRole('button', { name: 'Go to Lock shooting' }),
+      screen.getByRole('button', { name: 'Go to Lock Shooting' }),
     );
     fireEvent.click(screen.getByRole('tab', { name: 'Units' }));
     const units = screen.getByRole('tabpanel', { name: 'Units' });

@@ -77,7 +77,7 @@ describe('shared early-melee guidance', () => {
     renderHosted(inPhase(GamePhase.PhysicalAttack), null);
     expect(screen.getByText(EARLY_MELEE_GUIDANCE)).toBeVisible();
     expect(
-      screen.getByRole('button', { name: 'Resolve early melee' }),
+      screen.getByRole('button', { name: 'Resolve Early Melee' }),
     ).toBeEnabled();
   });
 

@@ -1017,7 +1017,7 @@ test('a mouse moves, turns, passes, scrolls the weapon wheel, twists, aims on th
     await pass.click();
     await expect.poll(() => activeUnit(page)).not.toBe(actor);
   }
-  await completePhase(page, 'Lock movement');
+  await completePhase(page, 'Lock Movement');
   await expect(page.getByTestId('attack-intent-composer')).toBeVisible();
   await expectWideBattle(page);
   await expect(orders).toBeHidden();

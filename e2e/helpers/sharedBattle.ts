@@ -60,7 +60,7 @@ export async function concedeLocalBattle(page: Page): Promise<void> {
   const concede = panel.getByTestId('concede-button');
   await expect(concede).toBeEnabled();
   await concede.click();
-  const review = panel.getByRole('group', { name: 'Concede match?' });
+  const review = panel.getByRole('group', { name: 'Concede Match?' });
   await expect(review.getByTestId('concede-confirm-text')).toContainText(
     'This cannot be undone.',
   );

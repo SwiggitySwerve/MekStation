@@ -244,7 +244,7 @@ it('loads stock model choices on demand, uses the catalog id and permits local a
     expect(appearance).toHaveValue('marauder-leaning');
     expect(mockAddUnit).not.toHaveBeenCalled();
     await act(async () =>
-      fireEvent.click(screen.getByRole('button', { name: 'Browse 3D models' })),
+      fireEvent.click(screen.getByRole('button', { name: 'Browse 3D Models' })),
     );
     expect(index).toHaveBeenCalledTimes(1);
     expect(
@@ -253,7 +253,7 @@ it('loads stock model choices on demand, uses the catalog id and permits local a
     expect(
       screen.getByText('No units match the current filter.'),
     ).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Show starter units' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show Starter Units' }));
     expect(screen.getByRole('button', { name: /Atlas AS7-D/ })).toBeVisible();
   } finally {
     index.mockRestore();

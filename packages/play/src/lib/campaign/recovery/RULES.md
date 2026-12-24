@@ -3,7 +3,7 @@
 ## Player guide
 
 1. Save a supported custom BattleMech in the editor. Reopen it from the library and use the Solo campaign wizard to add it to a company. The company keeps that revision even if you later change the library copy.
-2. Review and launch a deployment. Play against the AI or simulate the remaining turns. Choose **Apply battle result** and return to the campaign.
+2. Review and launch a deployment. Play against the AI or simulate the remaining turns. Choose **Apply Battle Result** and return to the campaign.
 3. Check the roster and **Between missions**. If the machine can deploy, you may take its current condition into the next mission. Select a recovery order to review the price, date, stock, effects and readiness. Confirm only the work you want. Each order advances the company clock and replaces the contract offers.
 4. If a pilot is wounded, compare rest with clinic care. For a fit pilot, simulator practice earns campaign XP. To improve Gunnery or Piloting, confirm the skill purchase separately. A lower combat rating is better.
 5. Review the new offers and deploy again. The next opening uses the latest saved condition and pilot. Both settled battles remain available from the campaign history.

@@ -84,7 +84,7 @@ describe('SoloBattleReview arrival', () => {
     expect(heading).toHaveFocus();
     expect(heading).toHaveAttribute('tabindex', '-1');
     expect(
-      screen.getByRole('button', { name: 'Apply battle result' }),
+      screen.getByRole('button', { name: 'Apply Battle Result' }),
     ).toBeVisible();
   });
 

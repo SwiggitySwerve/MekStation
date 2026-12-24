@@ -185,7 +185,7 @@ test.describe('Tactical Action Menu @smoke @game @wave-7-2', () => {
     );
     const concede = panel.getByTestId('concede-button');
     await expect(concede).toBeVisible();
-    await expect(concede).toHaveAccessibleName('Concede match');
+    await expect(concede).toHaveAccessibleName('Concede Match');
 
     // Concede asks first; cancelling records nothing.
     const before = (await readDemoTurn(page)).eventCount;
@@ -206,7 +206,7 @@ test.describe('Tactical Action Menu @smoke @game @wave-7-2', () => {
       await expect(panel).toHaveAttribute('data-battle-panel', 'menu');
       for (const [trigger, name] of [
         [eject, 'Eject?'],
-        [concede, 'Concede match?'],
+        [concede, 'Concede Match?'],
       ] as const) {
         await trigger.click();
         const review = panel.getByRole('group', { name, exact: true });
@@ -222,7 +222,7 @@ test.describe('Tactical Action Menu @smoke @game @wave-7-2', () => {
             map.y + map.height * part,
           );
         const confirm = review.getByRole('button', {
-          name: /^(Confirm Eject|Concede match)$/,
+          name: /^(Confirm Eject|Concede Match)$/,
         });
         await confirm.click({ trial: true });
         await expect(confirm).toBeInViewport({ ratio: 1 });

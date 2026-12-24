@@ -54,7 +54,7 @@ function playback(index: number, playStep = jest.fn()): IDemoPlayback {
 const rail = () => screen.getByRole('navigation', { name: 'Turn sequence' });
 
 describe('the guided battle phase rail', () => {
-  it('gives Lock movement its own compact marker that plays the lock step', () => {
+  it('gives Lock Movement its own compact marker that plays the lock step', () => {
     const play = playback(1);
     render(
       <DemoPhaseRail
@@ -63,10 +63,10 @@ describe('the guided battle phase rail', () => {
       />,
     );
     const lock = within(rail()).getByRole('button', {
-      name: 'Go to Lock movement',
+      name: 'Go to Lock Movement',
     });
     expect(lock).toHaveAttribute('aria-current', 'true');
-    expect(lock).toHaveTextContent('Lock movement');
+    expect(lock).toHaveTextContent('Lock Movement');
     expect(
       within(rail()).getByRole('button', { name: 'Go to Movement' }),
     ).not.toHaveAttribute('aria-current');
@@ -80,7 +80,7 @@ describe('the guided battle phase rail', () => {
       within(rail()).getByRole('button', { name: 'Go to Movement' }),
     ).toHaveAttribute('aria-current', 'true');
     expect(
-      within(rail()).getByRole('button', { name: 'Go to Lock movement' }),
+      within(rail()).getByRole('button', { name: 'Go to Lock Movement' }),
     ).not.toHaveAttribute('aria-current');
   });
 
@@ -113,7 +113,7 @@ describe('the guided battle phase rail', () => {
       <DemoPhaseRail steps={turn(early())} playback={play} onOpen={open} />,
     );
     const button = within(rail()).getByRole('button', {
-      name: /^T1 Lock movement, turn 1$/,
+      name: /^T1 Lock Movement, turn 1$/,
     });
     expect(within(rail()).getAllByRole('button')).toHaveLength(1);
     expect(button).toHaveAttribute('aria-haspopup', 'dialog');

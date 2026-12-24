@@ -260,7 +260,7 @@ test('Quick Game uses the Catapult C1 and Jenner D sculpts automatically in both
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await unitSelection(page);
-  await page.getByRole('button', { name: 'Browse 3D models' }).click();
+  await page.getByRole('button', { name: 'Browse 3D Models' }).click();
   const choices = [
     ['Catapult', 'CPLT-C1', 'catapult-cplt-c1'],
     ['Jenner', 'JR7-D', 'jenner-jr7-d'],
@@ -309,7 +309,7 @@ test('Quick Game keeps the selected stock design and displays its chosen miniatu
   page.on('pageerror', (e) => errors.push(e.message));
   await unitSelection(page);
   await page.getByRole('button', { name: /Atlas AS7-D/ }).click();
-  await page.getByRole('button', { name: 'Browse 3D models' }).click();
+  await page.getByRole('button', { name: 'Browse 3D Models' }).click();
   await page.getByRole('searchbox', { name: 'Search 3D units' }).fill('AGS-6F');
   await page
     .getByRole('button', { name: 'Add Argus AGS-6F', exact: true })
@@ -795,7 +795,7 @@ for (const { title, prefix, expected } of [
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await unitSelection(page);
-    await page.getByRole('button', { name: 'Browse 3D models' }).click();
+    await page.getByRole('button', { name: 'Browse 3D Models' }).click();
     for (const [query, id, model] of expected) {
       await page
         .getByRole('searchbox', { name: 'Search 3D units' })

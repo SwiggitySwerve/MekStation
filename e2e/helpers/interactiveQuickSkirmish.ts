@@ -153,7 +153,7 @@ export async function holdAllForShooting(page: Page): Promise<void> {
   // Hold everyone in place using the host, then use the live phase control
   // so the store exits movement and starts a fresh shooting selection.
   await page.evaluate(makeAdvanceFixturePhase(), 'pass-only' as const);
-  await completePhase(page, 'Lock movement');
+  await completePhase(page, 'Lock Movement');
   await expect(page.getByTestId('phase-name')).toHaveText('Shooting');
 }
 

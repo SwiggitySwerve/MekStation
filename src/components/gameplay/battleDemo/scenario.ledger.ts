@@ -200,7 +200,7 @@ export function createDemoLedger(
       {
         phase: GamePhase.Movement,
         lock: 'movement',
-        title: 'Lock movement',
+        title: 'Lock Movement',
         description: 'All units have moved. Locking clears the routes.',
         durationMs: 3900,
       },
@@ -312,7 +312,7 @@ export function createDemoLedger(
         phase: GamePhase.WeaponAttack,
         lock: 'shooting',
         volley,
-        title: 'Lock shooting',
+        title: 'Lock Shooting',
         description:
           'Shots resolve together. Even units destroyed in this volley fire.',
         durationMs: 4700,
