@@ -346,6 +346,8 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
       jammed: z.boolean(),
       roll: finiteNumber,
       targetNumber: finiteNumber.optional(),
+      edgeTrigger: z.string().optional(),
+      edgePointsRemaining: finiteNumber.optional(),
     })
     .strict(),
 } satisfies Record<CombatRangedEventType, z.ZodType>;

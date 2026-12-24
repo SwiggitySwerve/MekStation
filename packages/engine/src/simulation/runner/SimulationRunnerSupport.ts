@@ -17,7 +17,7 @@ import type { IAIUnitState, IWeapon } from '../ai/types';
 import type { ISimulationConfig } from '../core/types';
 
 import { projectAIUnit } from '../ai/AIUnitProjection';
-import { withPulseMode } from '../ai/AIWeaponFireModes';
+import { withFireModes } from '../ai/AIWeaponFireModes';
 import { facingForPositionedUnit } from '../deployment';
 import { createGridFromMapPreset } from '../presetTerrain';
 
@@ -154,7 +154,8 @@ export function toAIUnitState(
   return {
     ...projectAIUnit(
       unit,
-      weapons.map((weapon) => withPulseMode(weapon, unit)),
+      // The modes a player's battle offers the computer.
+      weapons.map((weapon) => withFireModes(weapon, unit)),
       unit.gunnery ?? DEFAULT_GUNNERY,
       {},
     ),

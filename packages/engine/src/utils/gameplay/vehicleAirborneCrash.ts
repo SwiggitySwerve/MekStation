@@ -30,7 +30,7 @@ export interface IStruckVehicle {
   readonly unit: IUnitGameState;
 }
 
-interface IFlight {
+export interface IFlight {
   readonly before: IVehicleCombatState;
   readonly after: IStruckVehicle;
   /** Critical hits of this hit, in the order they were rolled. */
@@ -128,7 +128,7 @@ function canRollToLand(
  * 2 with the driver hit (Tank.java:1484-1493) and 3 without the flight
  * stabilizer.
  */
-function drivingTarget({ unit, vehicle }: IStruckVehicle): number {
+export function drivingTarget({ unit, vehicle }: IStruckVehicle): number {
   const rotor =
     unit.componentDamage?.vehicleCriticalsByLocation?.[VTOLLocation.ROTOR];
   return (
@@ -241,7 +241,10 @@ function drivingRoll(flight: IFlight, { unit }: IStruckVehicle): number {
 }
 
 /** Set down at once: a driving roll, 4 harder for a VTOL, or a crash. */
-function forceLanding(flight: IFlight, struck: IStruckVehicle): IStruckVehicle {
+export function forceLanding(
+  flight: IFlight,
+  struck: IStruckVehicle,
+): IStruckVehicle {
   const { unit, vehicle } = struck;
   const altitude = vehicle.altitude ?? 0;
   const isWiGE = vehicle.motionType === GroundMotionType.WIGE;

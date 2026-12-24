@@ -12,6 +12,7 @@ import { HEX6_LABELS } from '@/lib/battle-session/facingRules';
 import { GamePhase, GameSide } from '@/types/gameplay';
 import { sumLocationValues } from '@/types/gameplay/CombatLocationHelpers';
 import { plural } from '@/utils/formatting/plural';
+import { swarmStatusLines } from '@/utils/gameplay/battlearmor/swarm';
 import { battleGoal } from '@/utils/gameplay/objectives/crippleVictory';
 import { unitSystemStatus } from '@/utils/gameplay/unitOrders';
 
@@ -186,7 +187,10 @@ export function UnitInspector({
   const unit = session.currentState.units[unitId];
   const info = session.units.find((candidate) => candidate.id === unitId);
   if (!unit || !info) return null;
-  const flags = conditionFlags(unit);
+  const flags = [
+    ...conditionFlags(unit),
+    ...swarmStatusLines(unit, session.units),
+  ];
   const rows: [string, string][] = [
     ['Side', mine ? 'Your force' : 'Enemy'],
     [

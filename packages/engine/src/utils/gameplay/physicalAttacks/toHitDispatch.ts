@@ -6,6 +6,10 @@ import type {
 
 import { calculateLegAttackToHit } from './legAttack';
 import {
+  calculateStopSwarmToHit,
+  calculateSwarmAttackToHit,
+} from './swarmAttack';
+import {
   calculateChargeToHit,
   calculateDFAToHit,
   calculateKickToHit,
@@ -41,6 +45,8 @@ const PHYSICAL_TO_HIT_RESOLVERS = {
   grapple: calculateGrappleToHit,
   'break-grapple': calculateBreakGrappleToHit,
   'leg-attack': calculateLegAttackToHit,
+  swarm: calculateSwarmAttackToHit,
+  'stop-swarm': calculateStopSwarmToHit,
   hatchet: calculateMeleeWeaponToHit,
   sword: calculateMeleeWeaponToHit,
   mace: calculateMeleeWeaponToHit,

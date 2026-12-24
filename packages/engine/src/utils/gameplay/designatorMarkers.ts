@@ -10,8 +10,8 @@ import type {
   IINarcPodState,
   IToHitModifierDetail,
   IUnitGameState,
-  IWeaponStatus,
 } from '@/types/gameplay';
+import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 
 import { findAvailableAmmoBin } from './ammoTracking/state';
 import {
@@ -24,7 +24,9 @@ import {
   hasINarcPodType,
   iNarcHomingTeams,
   missileRoundsTake,
+  narcPodTeams,
 } from './missileGuidance';
+import { NARC_TO_HIT } from './narcToHitId';
 import {
   isNarc,
   isNarcCompatibleMissileWeapon,
@@ -42,6 +44,20 @@ const textOf = (weapon: IMarkingWeapon): string =>
 
 export function isTagDesignatorWeapon(weapon: IMarkingWeapon): boolean {
   return isTAG(textOf(weapon));
+}
+
+/**
+ * Whether spotting costs this unit its +1 to hit. Not when it fired TAG this
+ * turn, or fires one in `volley` (ComputeAttackerToHitMods.java:214-218,
+ * PhysicalAttackAction.java:253-254).
+ */
+export function paysForSpotting(
+  unit: Pick<IUnitGameState, 'isSpotting' | 'firedTag'>,
+  volley: readonly IMarkingWeapon[] = [],
+): boolean | undefined {
+  return (
+    unit.isSpotting && !(unit.firedTag || volley.some(isTagDesignatorWeapon))
+  );
 }
 
 export function isINarcBeaconWeapon(weapon: IMarkingWeapon): boolean {
@@ -93,13 +109,71 @@ export function iNarcRoundDamage(
     : weaponDamage;
 }
 
-/** The entry of a player's weapon list, with the damage of its next round. */
-export function iNarcLoadedStatus(
-  weapon: IWeaponStatus,
+const INARC_POD_MODES: readonly WeaponFireMode[] = [
+  'Direct',
+  'Haywire',
+  'Explosive',
+  'Nemesis',
+  'ECM',
+];
+
+/**
+ * The ammunition an iNarc launcher's shot takes in this mode, a homing pod as
+ * `Direct`. Undefined for another weapon, or without a mode.
+ */
+export function iNarcAmmunition(
+  weapon: IMarkingWeapon,
+  mode: WeaponFireMode | undefined,
+): string | undefined {
+  if (!mode || !INARC_POD_MODES.includes(mode) || !isINarcBeaconWeapon(weapon))
+    return undefined;
+  const pod = mode === 'Direct' ? 'homing' : mode.toLowerCase();
+  return `inarc-${pod}-pods`;
+}
+
+/**
+ * The pods a player picks from: those aboard with rounds left. None to pick
+ * when only homing pods are; undefined for another weapon.
+ */
+export function iNarcFireModes(
+  weapon: IMarkingWeapon,
   ammoState: Readonly<Record<string, IAmmoSlotState>> | undefined,
-): IWeaponStatus {
+): readonly WeaponFireMode[] | undefined {
+  if (!isINarcBeaconWeapon(weapon)) return undefined;
+  const aboard = INARC_POD_MODES.filter((mode) =>
+    findAvailableAmmoBin(
+      ammoState ?? {},
+      iNarcAmmunition(weapon, mode)!,
+      weapon.id,
+    ),
+  );
+  return aboard.length === 1 && aboard[0] === 'Direct' ? [] : aboard;
+}
+
+/**
+ * The weapon with the damage of its next round: an entry of a player's weapon
+ * list, or one the computer player plans with. Without a mode it fires the
+ * first pod on offer.
+ */
+export function iNarcLoadedStatus<
+  T extends IMarkingWeapon & {
+    readonly name: string;
+    readonly damage: number | string;
+    readonly mode?: WeaponFireMode;
+  },
+>(
+  weapon: T,
+  ammoState: Readonly<Record<string, IAmmoSlotState>> | undefined,
+): T {
   if (!ammoState || !isINarcBeaconWeapon(weapon)) return weapon;
-  const bin = findAvailableAmmoBin(ammoState, weapon.name, weapon.id);
+  const bin = findAvailableAmmoBin(
+    ammoState,
+    iNarcAmmunition(
+      weapon,
+      weapon.mode ?? iNarcFireModes(weapon, ammoState)?.[0],
+    ) ?? weapon.name,
+    weapon.id,
+  );
   return isINarcExplosiveAmmoWeaponType(bin?.binId)
     ? { ...weapon, damage: INARC_EXPLOSIVE_DAMAGE }
     : weapon;
@@ -182,6 +256,31 @@ export function nemesisInterceptors(
     )
     .sort(([, a], [, b]) => step(a) - step(b))
     .map(([id]) => id);
+}
+
+/**
+ * The shots a Nemesis pod drew, rolled in order (MissileWeaponHandler.java:
+ * 704-745): the first that hits takes the missiles. A unit already destroyed is
+ * passed over. `miss` records each shot that fails; the missiles fly on.
+ */
+export function firstNemesisHit<
+  S extends { readonly targetId: string; readonly toHitNumber: number },
+  R extends { readonly total: number },
+>(
+  shots: readonly S[],
+  turn: {
+    readonly destroyed: (targetId: string) => boolean;
+    readonly roll: () => R;
+    readonly miss: (shot: S, thrown: R) => void;
+  },
+): { readonly shot: S; readonly thrown: R } | undefined {
+  for (const shot of shots) {
+    if (turn.destroyed(shot.targetId)) continue;
+    const thrown = turn.roll();
+    if (thrown.total >= shot.toHitNumber) return { shot, thrown };
+    turn.miss(shot, thrown);
+  }
+  return undefined;
 }
 
 export interface IDesignatorHit {
@@ -319,25 +418,26 @@ export function tagTargetBlockedReason(
     : undefined;
 }
 
-/**
- * -1 for Narc-capable missiles homing on the team's iNarc pod
- * (ComputeToHit.java:340-354 and 965-968).
- */
-export function iNarcHomingModifier(shot: {
+interface INarcGuidedShot {
   readonly attackerTeamId?: string;
-  readonly homingTeams: readonly string[];
   readonly targetEcmProtected?: boolean;
   readonly weapon: IMarkingWeapon & { readonly ammoWeaponType?: string };
   readonly ammoState?: Readonly<Record<string, IAmmoSlotState>>;
-}): IToHitModifierDetail | null {
+}
+
+/** Whether the shot's missiles follow a pod of one of these teams. */
+function followsPodOf(
+  teams: readonly string[],
+  shot: INarcGuidedShot,
+): boolean {
   const { attackerTeamId, weapon, ammoState } = shot;
   if (
     attackerTeamId === undefined ||
     shot.targetEcmProtected === true ||
-    !shot.homingTeams.includes(attackerTeamId) ||
+    !teams.includes(attackerTeamId) ||
     !isNarcCompatibleMissileWeapon(textOf(weapon))
   ) {
-    return null;
+    return false;
   }
   const bin =
     ammoState &&
@@ -346,27 +446,68 @@ export function iNarcHomingModifier(shot: {
       weapon.ammoWeaponType ?? weapon.name ?? weapon.id,
       weapon.id,
     );
-  if (bin && !missileRoundsTake(bin.binId, bin.munition, 'narc-capable'))
-    return null;
-  return { name: 'iNARC Homing', value: -1, source: 'equipment' };
+  return !bin || missileRoundsTake(bin.binId, bin.munition, 'narc-capable');
 }
 
-/** What iNarc pods do to one shot on a session's board, as to-hit modifiers:
- * the haywire +1 of the shooter and the homing -1 of the target. */
-export function boardINarcPodModifiers(
+/**
+ * -1 for Narc-capable missiles homing on the team's iNarc pod
+ * (ComputeToHit.java:340-354 and 965-968).
+ */
+export function iNarcHomingModifier(
+  shot: INarcGuidedShot & { readonly homingTeams: readonly string[] },
+): IToHitModifierDetail | null {
+  return followsPodOf(shot.homingTeams, shot)
+    ? { name: 'iNARC Homing', value: -1, source: 'equipment' }
+    : null;
+}
+
+/** Whether this battle plays the Core rule for Narc pods. */
+export function narcHelpsToHit(
+  optionalRules: readonly string[] | undefined,
+): boolean {
+  return optionalRules?.includes(NARC_TO_HIT) === true;
+}
+
+/**
+ * The Core rule's -1 for missiles fired directly at a target with the team's
+ * Narc or iNarc pod (ComputeToHit.java:1734-1744, CoreRulesAmmo.java:75-77).
+ * Total Warfare gives none (TWRulesAmmo.java:97). An iNarc pod's own -1 above
+ * holds under either rule.
+ */
+export function narcPodModifier(
+  shot: INarcGuidedShot & {
+    readonly markedTeams: readonly string[];
+    readonly isIndirect: boolean;
+    readonly ruleOn: boolean;
+  },
+): IToHitModifierDetail | null {
+  return shot.ruleOn && !shot.isIndirect && followsPodOf(shot.markedTeams, shot)
+    ? { name: 'Narc Pod (Core Rule)', value: -1, source: 'equipment' }
+    : null;
+}
+
+/** What Narc and iNarc pods do to one shot on a session's board, as to-hit
+ * modifiers: the haywire +1 of the shooter and the pods on the target. */
+export function boardNarcPodModifiers(
   units: Readonly<Record<string, IUnitGameState>>,
   attackerId: string,
   targetId: string,
   weapon: IMarkingWeapon,
+  shot: {
+    readonly isIndirect: boolean;
+    readonly optionalRules: readonly string[] | undefined;
+  },
 ): IToHitModifierDetail[] {
   const attacker = units[attackerId];
   const target = units[targetId];
   const haywire = iNarcHaywireModifier(attacker);
   const own = haywire ? [haywire] : [];
-  if (!attacker || !target?.iNarcPods?.length) return own;
-  const modifier = iNarcHomingModifier({
+  if (!attacker || !target) return own;
+  const homingTeams = iNarcHomingTeams(target);
+  const markedTeams = narcPodTeams(target);
+  if (!markedTeams.length) return own;
+  const guided = {
     attackerTeamId: attacker.side,
-    homingTeams: iNarcHomingTeams(target),
     targetEcmProtected: getECMProtectedFlag(
       attacker.position,
       attacker.side,
@@ -378,6 +519,15 @@ export function boardINarcPodModifiers(
     ),
     weapon,
     ammoState: attacker.ammoState,
-  });
-  return modifier ? [...own, modifier] : own;
+  };
+  return [
+    ...own,
+    iNarcHomingModifier({ ...guided, homingTeams }),
+    narcPodModifier({
+      ...guided,
+      markedTeams,
+      isIndirect: shot.isIndirect,
+      ruleOn: narcHelpsToHit(shot.optionalRules),
+    }),
+  ].filter((modifier) => modifier !== null);
 }

@@ -48,6 +48,7 @@ export function runHeatPhase(options: {
   environmentalConditions?: IEnvironmentalConditions;
   maxTechHeatScale?: boolean;
   manifestsByUnit?: CriticalSlotManifestsByUnit;
+  optionalRules?: readonly string[];
 }): IGameState {
   const {
     environmentalConditions,
@@ -127,6 +128,7 @@ export function runHeatPhase(options: {
       targetNumberModifier: accounting.hotDogTargetNumberModifier,
       maxTechHeatScale,
       manifestsByUnit,
+      optionalRules: options.optionalRules,
     });
     currentState = ammoResult.state;
     // An explosion's criticals add to the damage counted at the phase start.

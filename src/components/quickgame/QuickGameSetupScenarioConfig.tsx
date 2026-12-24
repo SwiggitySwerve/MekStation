@@ -9,8 +9,11 @@ import { BattleConditionsControls } from '@/components/gameplay/BattleConditions
 import { Button, Card, Select } from '@/components/ui';
 import {
   BATTLE_SETUP_RULES,
+  CORE_RULES,
+  CORE_RULES_HEADING,
   isSetupRuleOn,
   withSetupRule,
+  type IBattleSetupRule,
 } from '@/constants/scenario/battleSetupRules';
 import { expectedOpponentBV } from '@/lib/quick-game/quickGameOpponent';
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';
@@ -283,22 +286,27 @@ function BattleRulesControl({
   setScenarioConfig,
 }: ScenarioControlProps): React.ReactElement {
   const chosen = config?.optionalRules ?? [];
+  const ruleSwitch = (rule: IBattleSetupRule) => (
+    <RuleSwitch
+      key={rule.id}
+      id={`quick-game-${rule.id}`}
+      label={rule.label}
+      description={rule.description}
+      checked={isSetupRuleOn(rule, chosen)}
+      onChange={(checked) =>
+        setScenarioConfig({
+          optionalRules: withSetupRule(rule, checked, chosen),
+        })
+      }
+    />
+  );
   return (
     <>
-      {BATTLE_SETUP_RULES.map((rule) => (
-        <RuleSwitch
-          key={rule.id}
-          id={`quick-game-${rule.id}`}
-          label={rule.label}
-          description={rule.description}
-          checked={isSetupRuleOn(rule, chosen)}
-          onChange={(checked) =>
-            setScenarioConfig({
-              optionalRules: withSetupRule(rule, checked, chosen),
-            })
-          }
-        />
-      ))}
+      {BATTLE_SETUP_RULES.map(ruleSwitch)}
+      <h3 className="text-text-theme-primary border-border-theme-subtle border-t pt-4 text-sm font-semibold">
+        {CORE_RULES_HEADING}
+      </h3>
+      {CORE_RULES.map(ruleSwitch)}
     </>
   );
 }

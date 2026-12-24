@@ -279,6 +279,8 @@ export interface IUnitGameState {
    * undefined preserves legacy fixtures without swarm lifecycle state.
    */
   readonly isSwarming?: boolean;
+  /** The battle armor squad attached to this unit by a swarm attack. */
+  readonly swarmedByUnitId?: string;
   /**
    * Whether this unit is currently making a death-from-above attack. Explicit
    * true blocks source-backed physical targetability; undefined preserves
@@ -339,6 +341,8 @@ export interface IUnitGameState {
    * "attacker is spotting" penalties can be applied before turn reset.
    */
   readonly isSpotting?: boolean;
+  /** Declared a TAG shot this turn, so spotting costs nothing. */
+  readonly firedTag?: boolean;
   /** Target id selected by this turn's spotting declaration. */
   readonly spotTargetId?: string;
   /**
@@ -573,6 +577,8 @@ export interface IUnitGameState {
   readonly radicalHeatSinkWentUp?: boolean;
   /** A failed roll destroyed it. */
   readonly radicalHeatSinksFailed?: boolean;
+  /** The system was damaged when this turn's movement ended. */
+  readonly radicalHeatSinksDamagedInMovement?: boolean;
   /** A Blue Shield Particle Field Damper is mounted; it starts switched off. */
   readonly hasBlueShield?: boolean;
   readonly blueShieldOn?: boolean;
@@ -741,8 +747,12 @@ export interface IUnitGameState {
     IEnvironmentalConditions,
     'precipitation' | 'wind'
   >;
+  /** Set only when the battle plays the Core leg damage house rule. */
+  readonly coreLegDamage?: true;
   /** The battle's gravity, unless it is 1 G. */
   readonly gravity?: number;
+  /** The battle's air and temperature, unless both are ordinary. */
+  readonly airConditions?: Partial<IEnvironmentalConditions>;
   /** The gun Sandblaster was taken for; a pilot may be a specialist in another. */
   readonly designatedClusterWeaponType?: string;
   /** The kind of unit Human TRO was taken for. */

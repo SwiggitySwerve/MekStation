@@ -259,6 +259,7 @@ export function GameplayLayoutView(
         {...supplemental}
         unitSpas={unitSpas}
         visibleEvents={visibleEvents}
+        roster={session.units}
       />
     );
   };

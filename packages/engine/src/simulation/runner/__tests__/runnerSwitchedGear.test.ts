@@ -388,7 +388,7 @@ describe('a simulated Templar with a RISC laser pulse module', () => {
       scripted([laser], { [laser]: 'Pulse' }),
       new SequenceRandom([1, 1, ...Array(60).fill(3)]),
     );
-    expect(shot.of(GameEventType.AmmoExplosion)).toEqual([
+    expect(shot.of(GameEventType.DamageApplied)).toEqual([
       expect.objectContaining({ unitId: P1, damage: 2 }),
     ]);
     expect(shot.state.units[P1].componentDamage?.weaponsDestroyed).toContain(

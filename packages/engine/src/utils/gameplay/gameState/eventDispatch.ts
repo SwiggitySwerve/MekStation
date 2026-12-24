@@ -42,6 +42,7 @@ import {
   type IShutdownCheckPayload,
   type ISpottingDeclaredPayload,
   type IStartupAttemptPayload,
+  type ISwarmAttachedPayload,
   type ISwarmDismountedPayload,
   type ITerrainChangedPayload,
   type IUnitDestroyedPayload,
@@ -56,7 +57,11 @@ import {
   type IWithdrawalDeclaredPayload,
 } from '@/types/gameplay';
 
-import { removeSquadSwarmState } from '../attackLinks';
+import {
+  applySwarmAttached,
+  applySwarmDismounted,
+  followSwarmHosts,
+} from '../battlearmor/swarmState';
 import { withTargetHeat } from '../damage/targetHeat';
 import {
   applyAttackDeclared,
@@ -205,36 +210,6 @@ function applyAttackResolved(
   );
 }
 
-function applySwarmDismounted(
-  state: IGameState,
-  payload: ISwarmDismountedPayload,
-): IGameState {
-  const unit = state.units[payload.unitId];
-  if (!unit) {
-    return state;
-  }
-
-  const combatState =
-    unit.combatState?.kind === 'squad'
-      ? {
-          ...unit.combatState,
-          state: removeSquadSwarmState(unit.combatState.state),
-        }
-      : unit.combatState;
-
-  return {
-    ...state,
-    units: {
-      ...state.units,
-      [payload.unitId]: {
-        ...unit,
-        isSwarming: false,
-        ...(combatState ? { combatState } : {}),
-      },
-    },
-  };
-}
-
 const noStateChange: EventHandler = (state) => state;
 
 const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
@@ -364,6 +339,8 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
     withPayload<IEmpMinefieldEffectAppliedPayload>(
       applyEmpMinefieldEffectApplied,
     ),
+  [GameEventType.SwarmAttached]:
+    withPayload<ISwarmAttachedPayload>(applySwarmAttached),
   [GameEventType.SwarmDismounted]:
     withPayload<ISwarmDismountedPayload>(applySwarmDismounted),
   [GameEventType.AttackResolved]:
@@ -381,5 +358,7 @@ export function applyEvent(state: IGameState, event: IGameEvent): IGameState {
   const inPhase = state.directResolution
     ? applyStampedPhase(state, event.phase)
     : state;
-  return (EVENT_HANDLERS[event.type] ?? noStateChange)(inPhase, event);
+  return followSwarmHosts(
+    (EVENT_HANDLERS[event.type] ?? noStateChange)(inPhase, event),
+  );
 }

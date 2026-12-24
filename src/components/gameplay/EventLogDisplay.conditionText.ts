@@ -134,6 +134,9 @@ const DISMOUNTED_BY: Record<ISwarmDismountedPayload['cause'], string> = {
   go_prone_dislodgement: 'knocked loose',
   squad_destroyed: 'squad destroyed',
   target_destroyed: 'target destroyed',
+  let_go: 'let go',
+  host_jumped: 'thrown off by the jump',
+  host_fell: 'thrown off by the fall',
 };
 
 const COMMAND_CHANGED_BY: Record<IUnitControlChangedPayload['reason'], string> =
@@ -278,7 +281,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
     'Weapon jam',
     (p) =>
       p.targetNumber === undefined
-        ? `${p.weaponName} jammed (rolled ${p.roll})`
+        ? `${p.weaponName} ${p.jammed ? 'jammed' : 'held'} (rolled ${p.roll})`
         : `${p.jammed ? 'Failed to clear' : 'Cleared'} the jammed ${p.weaponName}${rollComparison(p.roll, p.targetNumber)}`,
   ),
   [GameEventType.HeatEffectApplied]: condition<IHeatEffectAppliedPayload>(
@@ -303,7 +306,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.AmmoExplosion]: condition<IAmmoExplosionPayload>(
     'Ammo explosion',
     (p) =>
-      `${p.weaponType ? p.weaponType + ' ammo' : 'Ammo'} exploded in ${humanLocation(p.location)}: ${p.damage} damage`,
+      `${p.weaponType ? p.weaponType + ' ammo' : 'Ammo'} exploded in ${humanLocation(p.location)}: ${p.damage} damage${p.reducedTo === undefined ? '' : `, capped at ${p.reducedTo}`}`,
   ),
   [GameEventType.LocationDestroyed]: condition<ILocationDestroyedPayload>(
     'Location destroyed',

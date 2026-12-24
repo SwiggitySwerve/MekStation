@@ -38,6 +38,8 @@ export interface IMovementCostContext {
   readonly landBudget?: number;
   /** The planned move goes backwards (see `backwardMove.ts`). */
   readonly backward?: true;
+  /** That backward move may go up or down one level. */
+  readonly backwardLevels?: true;
   /** A 0 MP platoon, whose one hex of walking costs 1 MP whatever is there. */
   readonly minimalGroundMover?: true;
   readonly declaredMovementType?: MovementType;
@@ -127,6 +129,7 @@ export function movementCostContextForCapability(
   return {
     declaredMovementType: movementType,
     ...(capability.backward ? { backward: true } : {}),
+    ...(capability.backwardLevels ? { backwardLevels: true } : {}),
     ...(isMinimalGroundMover(capability) ? { minimalGroundMover: true } : {}),
     ...landBudgetFor(movementType, capability),
     ...(stepContext.isFirstStep !== undefined

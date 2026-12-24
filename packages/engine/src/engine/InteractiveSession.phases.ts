@@ -26,9 +26,9 @@ import {
   type IGameSession,
 } from '@/types/gameplay/GameSessionInterfaces';
 import {
-  resolveSwarmFireForAttachedSquads,
-  type IResolveSwarmFireOptions,
-} from '@/utils/gameplay/battlearmor/swarmFireResolver';
+  resolveJumpShakeOff,
+  resolveSwarmDamage,
+} from '@/utils/gameplay/battlearmor/swarmSession';
 import {
   advancePhase,
   checkAndQueueDamagePSRs,
@@ -83,20 +83,6 @@ export interface IInteractiveSessionPhaseContext {
   readonly environmentHeatEffectAt: (position: IHexCoordinate) => number;
   /** Win-condition predicate — gates the End-phase advance. */
   readonly isGameOver: () => boolean;
-  /**
-   * PR-L2 §3: per-turn swarm-fire trigger.  When present, the End-phase
-   * advance iterates every BA squad currently attached via its older
-   * `IBattleArmorCombatState.swarmingUnitId` pointer, computes per-tick
-   * swarm damage via `calculateSwarmDamage`, and appends one `SwarmDamage`
-   * event per attached squad with non-zero damage.  When `undefined`
-   * (legacy callers, tests that do not exercise swarm fire), the End-phase
-   * skips the trigger entirely — no event-stream pollution.
-   *
-   * `getSquadDef` returns swarm-eligible weapons + flags for the squad;
-   * `getHostLocationLabel` (optional) picks the location label for the
-   * emitted event.
-   */
-  readonly swarmFireOptions?: IResolveSwarmFireOptions;
 }
 
 /**
@@ -171,6 +157,11 @@ export function advanceInteractiveSessionPhase(
   if (phase === GamePhase.Movement) {
     // Lock any units that haven't been locked yet
     if (!sequencedTurns) session = lockStragglers(session, lockMovement);
+    // Swarmed units that jumped try to shake their squads off.
+    session = resolveJumpShakeOff(session, {
+      d6Roller: context.d6RollerForResolvers() ?? missingDiceRoller,
+      grid: context.grid?.(),
+    });
     // Per `add-combat-morale-and-withdrawal`: a withdrawing unit that
     // moved onto its target edge exits here via `UnitRetreated`.
     session = runMoraleAndWithdrawalPass(session);
@@ -187,6 +178,11 @@ export function advanceInteractiveSessionPhase(
       context.diceRollerForResolvers(),
       context.weaponRosters,
       context.grid?.(),
+    );
+    // Squads already attached hit their hosts in this phase.
+    session = resolveSwarmDamage(
+      session,
+      context.d6RollerForResolvers() ?? missingDiceRoller,
     );
     // Per `wire-piloting-skill-rolls` § 2: after weapon damage has
     // accumulated via the reducer, scan every unit and enqueue a
@@ -278,18 +274,6 @@ export function advanceInteractiveSessionPhase(
       session,
       context.d6RollerForResolvers() ?? missingDiceRoller,
     );
-    // PR-L2 §3: BA swarm-fire-while-attached.  Every BA squad currently
-    // attached to a host mek fires its swarm-eligible weapons once at
-    // the host.  No-op when the context did not supply
-    // `swarmFireOptions` (legacy callers + non-BA tests).  Runs BEFORE
-    // the morale pass so the swarm-damage event is in the log when
-    // morale evaluates the turn's combat outcomes.
-    if (context.swarmFireOptions) {
-      session = resolveSwarmFireForAttachedSquads(
-        session,
-        context.swarmFireOptions,
-      );
-    }
     // Per `add-combat-morale-and-withdrawal`: the End-phase morale +
     // forced-withdrawal pass runs before the game-over guard so a
     // forced withdrawal that empties the board is reflected in the

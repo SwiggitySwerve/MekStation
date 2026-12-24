@@ -101,6 +101,24 @@ function occupiedHexes(
   return hexes;
 }
 
+/**
+ * Mark every hex under a landed DropShip. A DropShip is never displaced, and
+ * nothing is displaced into one (MegaMek 48fcb2f64, Compute.java:985-992,
+ * 1025-1029). Returns the same grid when none stands on the board.
+ */
+export function gridWithGroundedDropShips(
+  grid: IHexGrid,
+  units: UnitCollection,
+): IHexGrid {
+  const keys = Object.values(units)
+    .filter(isGroundedDropShipOccupant)
+    .flatMap((ship) => groundedDropShipFootprint(ship.position))
+    .map(coordToKey);
+  return keys.length > 0
+    ? { ...grid, groundedDropShipHexes: new Set(keys) }
+    : grid;
+}
+
 export function gridForForcedMovement(
   grid: IHexGrid,
   units: UnitCollection,
@@ -113,7 +131,7 @@ export function gridForForcedMovement(
       group.map(({ unit }) => unit.id),
     );
   return {
-    ...grid,
+    ...gridWithGroundedDropShips(grid, units),
     hexes: occupiedHexes(grid, occupants),
     movementOccupancy: undefined,
     displacementOccupants,

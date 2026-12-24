@@ -45,6 +45,8 @@ import {
   canMeleeWeapon,
   canPunch,
   canPush,
+  canStopSwarm,
+  canSwarmAttack,
   canThrashPhysical,
   canTripPhysical,
   type IPhysicalAttackInput,
@@ -82,6 +84,8 @@ const STANDARD_PHYSICAL_RESTRICTION_RESOLVERS: Partial<
   grapple: canGrapplePhysical,
   'break-grapple': canBreakGrapplePhysical,
   'leg-attack': canLegAttack,
+  swarm: canSwarmAttack,
+  'stop-swarm': canStopSwarm,
 };
 
 function restrictionForPhysicalAttack(

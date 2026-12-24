@@ -13,6 +13,7 @@ import { entryAt, itemAt } from '@/utils/indexed';
 import type { DiceRoller } from './diceTypes';
 import type { IPhysicalAttackContext } from './gameSessionPhysicalHelpers';
 
+import { appendSwarmOrderEvents } from './battlearmor/swarmSession';
 import { settleFallsOnUnits } from './fallOnUnit';
 import {
   createPhysicalAttackResolvedEvent,
@@ -38,6 +39,7 @@ import {
   selectedINarcPodForBrushOff,
 } from './gameSessionPhysicalSupport';
 import { appendDisplacementMines } from './minefields/sessionMines';
+import { gridWithGroundedDropShips } from './movement/occupancy';
 import {
   physicalTargetObjectInvalidReason,
   resolvePhysicalAttack,
@@ -139,7 +141,9 @@ export function resolvePhysicalAttackDeclaration(options: {
     );
   }
   const displacementOutcome = computeResolvedPhysicalDisplacementOutcome({
-    grid,
+    grid:
+      grid &&
+      gridWithGroundedDropShips(grid, currentSession.currentState.units),
     attackType: payload.attackType,
     attacker: attackerState,
     target: targetState,
@@ -201,6 +205,7 @@ export function resolvePhysicalAttackDeclaration(options: {
     d6Roller,
     grid,
   });
+  currentSession = appendSwarmOrderEvents(currentSession, payload, result);
   const targetSnared = rollChainWhipSnare(
     input,
     result,
@@ -219,6 +224,7 @@ export function resolvePhysicalAttackDeclaration(options: {
     impossibleDisplacementDestroyedUnitId,
     chargeHitDisplacementBlocked,
     dfaMissFallApplies,
+    grid,
   });
 
   currentSession = appendShovedUnitFalls(currentSession, {

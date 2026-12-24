@@ -235,17 +235,22 @@ export interface IDesignatorMarkerAppliedPayload {
   readonly fromNextTurn?: boolean;
 }
 
-/** An autocannon jammed as it fired, or its crew rolled to clear it. */
+/**
+ * An autocannon jammed as it fired, its crew rolled to clear it, or Edge
+ * rolled a jam or a RISC module's blast again.
+ */
 export interface IWeaponJamChangedPayload {
   readonly unitId: string;
   readonly weaponId: string;
   readonly weaponName: string;
   /** Whether the gun is jammed now. */
   readonly jammed: boolean;
-  /** The attack roll that jammed it, or the crew's roll. */
+  /** The attack roll that jammed it, the crew's roll or the Edge roll. */
   readonly roll: number;
   /** What the crew needed; absent for the jam itself. */
   readonly targetNumber?: number;
+  readonly edgeTrigger?: string;
+  readonly edgePointsRemaining?: number;
 }
 
 /**

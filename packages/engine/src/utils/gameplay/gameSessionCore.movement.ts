@@ -7,6 +7,7 @@ import type {
 
 import { GamePhase, MovementType } from '@/types/gameplay';
 
+import { swarmHostId } from './battlearmor/swarm';
 import {
   createMovementDeclaredEvent,
   type IMovementDeclaredEventOptions,
@@ -57,6 +58,9 @@ export const declareMovement: DeclareMovement = (...args) => {
   }
 
   assertActiveUnit(session, unitId);
+  if (swarmHostId(unit) !== undefined) {
+    throw new Error('A swarming squad moves only with its host');
+  }
   const { movementByUnit, ...eventOptions } = options ?? {};
   if (
     !canDeclareGroundRoute(

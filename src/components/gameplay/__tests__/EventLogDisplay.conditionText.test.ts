@@ -50,6 +50,11 @@ it.each<[GameEventType, Record<string, unknown>, string]>([
     'LRM 20 ammo exploded in Left Torso: 40 damage',
   ],
   [
+    GameEventType.AmmoExplosion,
+    { unitId: 'a', location: 'left_torso', damage: 40, reducedTo: 20 },
+    'Ammo exploded in Left Torso: 40 damage, capped at 20',
+  ],
+  [
     GameEventType.LocationDestroyed,
     { unitId: 'a', location: 'left_torso', cascadedTo: 'left_arm' },
     'Left Torso destroyed, taking Left Arm with it',

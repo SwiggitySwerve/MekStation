@@ -12,10 +12,12 @@ import { GameEventType, GamePhase, PSRTrigger } from '@/types/gameplay';
 import { projectPsrTriggerTarget } from '@/utils/gameplay/pilotingSkillRolls/eventTargets';
 import { entryAt } from '@/utils/indexed';
 
+import { extremeGravityEvents } from './extremeGravityEvents';
 import { createPSRTriggeredEvent, createUnitStuckEvent } from './gameEvents';
 import { appendEvent } from './gameSessionEvents';
 import { appendMovementMines } from './minefields/sessionMines';
 import {
+  planDeclaredExtremeGravity,
   planInteractiveMovementChecks,
   type IInteractiveMovementTerrainInput,
 } from './movement/interactiveMovementCheckPlan';
@@ -38,7 +40,16 @@ export function buildInteractiveMovementTerrainEvents(
   startSequence: number,
 ): readonly IGameEvent[] {
   const { declared } = input;
-  const planned = planInteractiveMovementChecks(session, input, startSequence);
+  // The gravity check is rolled at once, with its own trigger event.
+  const planned = planInteractiveMovementChecks(
+    session,
+    input,
+    startSequence,
+  ).filter(
+    ({ effect }) =>
+      effect.kind !== 'psr' ||
+      effect.psr.reasonCode !== PSRTrigger.ExtremeGravity,
+  );
   const sessionUnit = session.units.find((unit) => unit.id === declared.unitId);
   const piloting = sessionUnit?.piloting;
   const { turn } = session.currentState;
@@ -105,7 +116,8 @@ export function forecastMovementChecks(
 
 /**
  * Append the terrain events for the movement the session just declared, then
- * set off the mines on its way, which is the only part that rolls dice. The
+ * roll its extreme gravity check and set off the mines on its way, the parts
+ * that roll dice. The
  * last event must be that unit's `MovementDeclared`; call this once, right
  * after `declareMovement` and before the movement is locked.
  */
@@ -116,7 +128,7 @@ export function appendInteractiveMovementTerrainEffects(
     readonly unitId: string;
     readonly fromFacing: Facing;
     readonly capability?: IMovementCapability;
-    /** The battle's dice; drawn only when the route enters a mined hex. */
+    /** The battle's dice; drawn for a gravity check or a mined hex. */
     readonly d6Roller: D6Roller;
   },
 ): IGameSession {
@@ -131,21 +143,27 @@ export function appendInteractiveMovementTerrainEffects(
     );
   }
 
+  const input = {
+    grid: options.grid,
+    declared,
+    fromFacing: options.fromFacing,
+    mover: entryAt(session.currentState.units, options.unitId),
+    capability: options.capability,
+  };
   const events = buildInteractiveMovementTerrainEvents(
     session,
-    {
-      grid: options.grid,
-      declared,
-      fromFacing: options.fromFacing,
-      mover: entryAt(session.currentState.units, options.unitId),
-      capability: options.capability,
-    },
+    input,
     session.events.length,
   );
-  const moved = events.reduce(
-    (next, event) => appendEvent(next, event),
-    session,
-  );
+  let moved = events.reduce((next, event) => appendEvent(next, event), session);
+  const gravity = planDeclaredExtremeGravity(session, input);
+  if (gravity) {
+    moved = extremeGravityEvents(moved, {
+      unitId: options.unitId,
+      check: gravity,
+      d6Roller: options.d6Roller,
+    }).reduce((next, event) => appendEvent(next, event), moved);
+  }
   return appendMovementMines(moved, {
     grid: options.grid,
     declared,

@@ -15,6 +15,7 @@ import { soloPlayerEvents } from '@/lib/battle-session/sealedChoices';
 import { weaponOptions } from '@/lib/battle-session/soloBattleWeaponForecast';
 import { projectSoloRoster } from '@/lib/battle-session/soloRoster';
 import { GamePhase, GameSide, GameStatus } from '@/types/gameplay';
+import { withPowerReverse } from '@/utils/gameplay/movement/backwardMove';
 import { hexTerrainFromGrid } from '@/utils/gameplay/sessionTerrain';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 import { scrollArrivalToTop } from '@/utils/scrollParent';
@@ -393,7 +394,7 @@ function LegacySoloBoard({
     if (phase === GamePhase.Movement && movement && attacker)
       return (
         <MovementControls
-          movement={movement}
+          movement={attacker ? withPowerReverse(attacker, movement) : movement}
           unit={attacker}
           movementType={plan.movementType}
           backward={plan.backward}

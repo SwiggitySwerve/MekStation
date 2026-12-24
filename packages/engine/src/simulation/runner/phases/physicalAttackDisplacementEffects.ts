@@ -4,6 +4,7 @@ import {
   computeResolvedPhysicalDisplacementOutcome,
   friendlyUnitIdsForDisplacement,
 } from '@/utils/gameplay/gameSessionPhysicalDisplacement';
+import { planShovedTerrainPSRs } from '@/utils/gameplay/movement/shovedTerrainPsrs';
 import { sourceContainsGroundedDropShip } from '@/utils/gameplay/physicalAttacks';
 import { projectPsrTriggerTarget } from '@/utils/gameplay/pilotingSkillRolls/eventTargets';
 
@@ -15,7 +16,6 @@ import type {
 
 import { applyRepresentedMinefieldEntryDamage } from './movementMines';
 import { displaceUnit } from './physicalAttackDisplacement';
-import { representedDominoTerrainPSRsForDisplacement } from './physicalAttackHelpers';
 import { queuePendingPSR } from './physicalAttackPsr';
 import { applyBreakGrappleState } from './physicalAttackState';
 
@@ -104,14 +104,16 @@ function applyMinefieldAndTerrainEffects(
     d6Roller: options.d6Roller,
     manifestsByUnit: options.manifestsByUnit,
   });
-  for (const psr of representedDominoTerrainPSRsForDisplacement({
-    state: currentState,
-    grid: options.grid,
-    unitId: options.displacement.unitId,
-    from: options.displacement.from,
-    to: options.displacement.to,
-    reason: options.displacement.reason,
-  })) {
+  const shoved = currentState.units[options.displacement.unitId];
+  for (const psr of shoved?.destroyed
+    ? []
+    : planShovedTerrainPSRs({
+        grid: options.grid,
+        unit: shoved,
+        displacement: options.displacement,
+        attackerId: options.unitId,
+        optionalRules: options.optionalRules,
+      })) {
     currentState = queuePendingPSR(
       currentState,
       options.displacement.unitId,

@@ -221,7 +221,10 @@ function optionDamageSummary(option: IPhysicalAttackOption): string {
       : '';
   const missFall =
     option.selfRisk.onMiss === 'AttackerFalls' ? ' · fall on miss' : '';
-  return `${optionTargetNumberLabel(option)} — ${option.damage.targetDamage} dmg${selfDamage}${missFall}`;
+  const { targetDamage, damageOnSpikes } = option.damage;
+  const spikes =
+    damageOnSpikes === undefined ? '' : ` (${damageOnSpikes} on spikes)`;
+  return `${optionTargetNumberLabel(option)} — ${targetDamage} dmg${spikes}${selfDamage}${missFall}`;
 }
 
 interface OptionRowProps {

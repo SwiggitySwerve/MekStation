@@ -529,6 +529,7 @@ const infantryInitSchema = z
     damageDivisor: finiteNumber.positive().optional(),
     hasPheromoneEffuser: z.boolean().optional(),
     isArmorEncumbering: z.boolean().optional(),
+    isMountainTroops: z.boolean().optional(),
     hasArmorKit: z.boolean().optional(),
     bvArmorFlags: z
       .array(z.enum(['dest', 'sneakcamo', 'sneakir', 'sneakecm']))
@@ -564,6 +565,7 @@ const infantryInitSchema = z
     augmentationType: z.string().optional(),
     canSwarm: z.boolean(),
     canLegAttack: z.boolean(),
+    damagePerTrooper: finiteNumber.optional(),
     bvBreakdown: infantryBVBreakdownSchema.optional(),
   })
   .strict();
@@ -605,6 +607,11 @@ const battleArmorInitSchema = z
     hasMyomerBooster: z.literal(true).optional(),
     hasBodyLauncher: z.literal(true).optional(),
     cannotClimbLegs: z.literal(true).optional(),
+    hasMagneticClaws: z.literal(true).optional(),
+    swarmDamage: z
+      .object({ perTrooper: finiteNumber, flat: finiteNumber })
+      .strict()
+      .optional(),
     jumpsOnBooster: z.literal(true).optional(),
     motion: z.enum(['vtol', 'umu']).optional(),
   })

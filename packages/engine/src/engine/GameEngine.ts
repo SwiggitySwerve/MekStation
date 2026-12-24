@@ -22,6 +22,10 @@ import {
   type IGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { type IHexGrid } from '@/types/gameplay/HexGridInterfaces';
+import {
+  resolveJumpShakeOff,
+  resolveSwarmDamage,
+} from '@/utils/gameplay/battlearmor/swarmSession';
 import { type D6Roller, diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
 import {
   createGameSession,
@@ -191,7 +195,12 @@ export class GameEngine {
     // (one penetrating hit destroyed the location).
     let session = createGameSession(
       gameConfig,
-      gameUnitsWithAdaptedCombatSeeds(gameUnits, playerUnits, opponentUnits),
+      gameUnitsWithAdaptedCombatSeeds(
+        gameUnits,
+        playerUnits,
+        opponentUnits,
+        gameConfig.environmentalConditions?.temperature,
+      ),
       {
         encounterMeta: linkage.encounterMeta,
         quickMeta: linkage.quickMeta,
@@ -227,6 +236,7 @@ export class GameEngine {
         gunneryByUnit,
         d6Roller,
       );
+      session = resolveJumpShakeOff(session, { d6Roller, grid });
       if (withdraws) session = runMoraleAndWithdrawalPass(session);
       session = advancePhase(session);
 
@@ -244,6 +254,7 @@ export class GameEngine {
         weaponsByUnit,
         grid,
       );
+      session = resolveSwarmDamage(session, d6Roller);
       session = advancePhase(session);
       // Per `wire-bot-ai-helpers-and-capstone`: PhysicalAttack phase
       // body — declare melee attacks via the bot, then resolve them.

@@ -24,6 +24,7 @@ import { entryAt, itemAt } from '@/utils/indexed';
 
 import type { D6Roller } from './diceTypes';
 
+import { dislodgeByFall } from './battlearmor/swarmDislodge';
 import {
   checkTACTrigger,
   processTAC,
@@ -40,6 +41,7 @@ import {
   fallDirectionToArc,
   type IFallDamageCluster,
   type IFallResult,
+  coreSeatbeltFor,
   resolveFall,
   resolveFallPilotDamageAvoidance,
 } from './fallMechanics';
@@ -78,7 +80,8 @@ export interface IUnitFall {
   readonly unitId: string;
   /**
    * The piloting target the unit failed, without any automatic failure. The
-   * pilot rolls against it to avoid a wound.
+   * pilot rolls against it to avoid a wound, unless the Core seatbelt house
+   * rule is on.
    */
   readonly pilotingTarget: number;
   /**
@@ -254,6 +257,7 @@ export function unitFallEvents(
         d6Roller,
         landed.abilities,
         landed.pilotConscious,
+        coreSeatbeltFor(session.config.optionalRules, landed, session.units),
       ).pilotDamage;
   if (pilotDamage > 0) {
     current = appendFallPilotDamage(
@@ -261,6 +265,9 @@ export function unitFallEvents(
       pilotDamage,
     );
   }
+
+  // Any swarming squad comes off the fallen unit (TWGameManager.java:25036).
+  current = dislodgeByFall(current, unitId, { d6Roller, waterDepth });
 
   return current.events
     .slice(session.events.length)

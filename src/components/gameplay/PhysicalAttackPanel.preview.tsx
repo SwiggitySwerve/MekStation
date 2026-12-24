@@ -17,6 +17,7 @@ import type {
 import { Button, Checkbox, Notice } from '@/components/ui';
 import { hasPhysicalAptitude } from '@/utils/gameplay/naturalAptitude';
 import { calculatePhysicalDamage } from '@/utils/gameplay/physicalAttacks/damage';
+import { withDamageOnSpikes } from '@/utils/gameplay/physicalAttacks/spikes';
 import { calculatePhysicalToHit } from '@/utils/gameplay/physicalAttacks/toHit';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 
@@ -63,7 +64,10 @@ export function PhysicalAttackPreview({
   id = PHYSICAL_ATTACK_PREVIEW_ID,
 }: PhysicalAttackPreviewProps): React.ReactElement {
   const toHit = calculatePhysicalToHit(attackInput);
-  const damage = calculatePhysicalDamage(attackInput);
+  const damage = withDamageOnSpikes(
+    attackInput,
+    calculatePhysicalDamage(attackInput),
+  );
   const probability = toHit.allowed
     ? getTwoD6HitProbability(
         toHit.finalToHit,
@@ -177,6 +181,14 @@ export function PhysicalAttackPreview({
             >
               Damage location: {HIT_TABLE_LABELS[damage.hitTable]}
             </p>
+            {damage.damageOnSpikes !== undefined && (
+              <p
+                className="text-text-theme-muted text-xs"
+                data-testid="physical-forecast-spikes"
+              >
+                On a location with spikes: {damage.damageOnSpikes} damage
+              </p>
+            )}
             {damage.attackerDamage > 0 && (
               <p
                 className="mt-1 text-xs text-red-400"

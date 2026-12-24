@@ -2,12 +2,13 @@
  * Fire of infantry weapons: a platoon's small arms, and the anti-personnel
  * weapons battle armor carries. MegaMek 48fcb2f64.
  *
- * What a shot adds in the attacker's own hex is in `closeCombat.ts`.
+ * What a shot adds in the attacker's own hex is in `closeCombat.ts`, and a
+ * swarming platoon's fire in `battlearmor/swarm.ts`.
  * Not modelled: extraneous prosthetic limbs, which no unit here records
  * (InfantryWeaponHandler.java:185-214).
- * Also absent: glancing blows (-4 on the cluster roll, :101-107), swarming and
- * point-blank building shots (every trooper hits, :112-119), and
- * non-penetrating weapons (:265-272).
+ * Also absent: glancing blows (-4 on the cluster roll, :101-107), point-blank
+ * building shots (every trooper hits, :112-119), and non-penetrating weapons
+ * (:265-272).
  */
 
 import { INFANTRY_PRIMARY_WEAPON_DAMAGE_CAP } from '@/utils/construction/infantry/primaryWeaponDamage';

@@ -3,17 +3,21 @@
  * direction does (MegaMek 48fcb2f64 MoveStep.java:3293-3384), so a backward
  * move is planned as the forward move of a unit that faces the other way:
  * reverse the facing on the way in and again on the way out. Only the walk
- * goes backwards (BackwardStep.java, MoveStep.java:777), never up or down a
- * level (MoveStep.java:4050-4062). A move is backwards from start to end.
+ * goes backwards (BackwardStep.java, MoveStep.java:777), unless the unit has
+ * Power Reverse, and never up or down a level (MoveStep.java:4050-4062)
+ * unless the battle has the rule below. A move is backwards from start to end.
  */
 import {
   type Facing,
   type IMovementCapability,
   type IMovementStep,
+  type IUnitGameState,
   MovementType,
 } from '@/types/gameplay';
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
 import { getMaxMP } from './movementCapability';
+import { WALK_BACKWARDS_LEVELS } from './movementRuleIds';
 
 export const BACKWARD_LEVEL_BLOCKED =
   'A unit cannot move backwards up or down a level';
@@ -29,11 +33,51 @@ export function backwardMover<T extends { readonly facing: Facing }>(
   return { ...unit, facing: oppositeFacing(unit.facing) };
 }
 
-/** The capability under which only a level walk is offered. */
+/** The capability under which a backward move is planned: no jump. */
 export function backwardCapability(
   capability: IMovementCapability,
+  optionalRules?: readonly string[],
 ): IMovementCapability {
-  return { ...capability, jumpMP: 0, backward: true };
+  return {
+    ...capability,
+    jumpMP: 0,
+    backward: true,
+    ...(optionalRules?.includes(WALK_BACKWARDS_LEVELS) &&
+    capability.movementHeatProfile === 'mek'
+      ? { backwardLevels: true }
+      : {}),
+  };
+}
+
+/** Whether this unit may move backwards at this pace. */
+export function mayMoveBackward(
+  capability: IMovementCapability,
+  movementType: MovementType,
+): boolean {
+  return (
+    movementType === MovementType.Walk ||
+    (movementType === MovementType.Run && capability.powerReverse === true)
+  );
+}
+
+/**
+ * The Power Reverse quirk of a tracked or wheeled combat vehicle: it may back
+ * away at flank speed (MegaMek 48fcb2f64 BackwardStep.java:65,
+ * MoveStep.java:777, Quirks.java:290). MegaMek also adds 1 to its driving
+ * rolls that turn (Entity.java:8966); vehicles make none here.
+ */
+export function withPowerReverse(
+  unit: Pick<IUnitGameState, 'unitQuirks' | 'combatState'>,
+  capability: IMovementCapability,
+): IMovementCapability {
+  const motion =
+    unit.combatState?.kind === 'vehicle'
+      ? unit.combatState.state.motionType
+      : undefined;
+  return unit.unitQuirks?.includes('power_reverse') &&
+    (motion === GroundMotionType.TRACKED || motion === GroundMotionType.WHEELED)
+    ? { ...capability, powerReverse: true }
+    : capability;
 }
 
 /** Whether the unit has a walk at all that could go backwards. */

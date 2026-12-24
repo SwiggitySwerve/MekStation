@@ -10,24 +10,21 @@ import {
 import type { IWeapon } from './types';
 
 /** A laser with a working RISC laser pulse module may pulse. */
-export function withPulseMode(weapon: IWeapon, unit: IUnitGameState): IWeapon {
-  if (!workingRiscPulseModule(unit, weapon.id)) return weapon;
-  const modes = (['Direct', 'Pulse'] as const).map((id) => ({
-    id,
-    damage: weapon.damage,
-    heat: riscPulseShotHeat(weapon.heat, id),
-    shotsPerTurn: 0,
-  }));
-  return {
-    ...weapon,
-    firingModes: { kind: 'pulse', defaultModeId: 'Direct', modes },
-  };
-}
-
-/** The weapon with the modes it offers in this unit's hands. */
 export function withFireModes(weapon: IWeapon, unit: IUnitGameState): IWeapon {
-  const pulsed = withPulseMode(weapon, unit);
-  if (pulsed !== weapon) return pulsed;
-  const firingModes = autocannonFiringModes(weapon);
+  const firingModes = workingRiscPulseModule(unit, weapon.id)
+    ? {
+        kind: 'pulse' as const,
+        defaultModeId: 'Direct',
+        modes: (['Direct', 'Pulse'] as const).map((id) => ({
+          id,
+          damage: weapon.damage,
+          heat: riscPulseShotHeat(weapon.heat, id),
+          shotsPerTurn: 0,
+        })),
+      }
+    : // A hydrated autocannon lists its rates already.
+      weapon.firingModes
+      ? undefined
+      : autocannonFiringModes(weapon);
   return firingModes ? { ...weapon, firingModes } : weapon;
 }

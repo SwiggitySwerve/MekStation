@@ -483,8 +483,10 @@ describe('P3/P4 movement search equivalence corpus', () => {
         cheaper: 635,
         defaultCheaper: 527,
         postureCheaper: 108,
-        newlyReachable: 145,
-        defaultNewlyReachable: 129,
+        // 79 of these are hexes the entry-only search's path reached only by
+        // taking the road bonus off the road, once turns were priced.
+        newlyReachable: 224,
+        defaultNewlyReachable: 208,
         postureNewlyReachable: 16,
         defaultProjections: 95,
         postureProjections: 12,

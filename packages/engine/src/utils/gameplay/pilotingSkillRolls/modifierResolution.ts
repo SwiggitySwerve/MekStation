@@ -47,6 +47,8 @@ export interface IPSRResolutionOptions extends Pick<
   readonly isTripodMek?: boolean;
   readonly destroyedLocations?: readonly string[];
   readonly unitType?: string;
+  /** The unit sprinted this turn. */
+  readonly sprintedThisTurn?: boolean;
   readonly pilotingSkill?: number;
   /** False when nobody is awake to roll; the check then fails (`resolvePSR`). */
   readonly pilotConscious?: boolean;
@@ -77,6 +79,7 @@ interface INormalizedPSRResolutionOptions extends Pick<
   readonly isTripodMek?: boolean;
   readonly destroyedLocations?: readonly string[];
   readonly unitType?: string;
+  readonly sprintedThisTurn?: boolean;
   readonly pilotingSkill?: number;
   readonly pilotConscious?: boolean;
   /** Recorded only for the cockpits that change a piloting roll. */
@@ -116,6 +119,7 @@ const TERRAIN_PSR_TRIGGERS = new Set<PSRTrigger>([
   PSRTrigger.Skidding,
   PSRTrigger.SwampBogDown,
   PSRTrigger.BuildingCollapse,
+  PSRTrigger.BackwardLevelChange,
 ]);
 
 function getPSRTrigger(psr: IPendingPSR): PSRTrigger {
@@ -168,6 +172,7 @@ export function normalizeResolutionOptions(
     cockpitType: options.cockpitType,
     headSensorHits: options.headSensorHits,
     weatherModifiers: options.weatherModifiers,
+    sprintedThisTurn: options.sprintedThisTurn,
   };
 }
 
@@ -202,6 +207,7 @@ function normalizeModifierInput(
       cockpitType: input.cockpitType,
       headSensorHits: input.headSensorHits,
       weatherModifiers: input.weatherModifiers,
+      sprintedThisTurn: input.sprintedThisTurn,
     };
   }
 
@@ -254,6 +260,11 @@ export function calculatePSRModifiers(
   appendCockpitModifiers(input, modifiers);
   for (const { name, value } of input.weatherModifiers ?? []) {
     appendModifier(modifiers, name, value, 'weather');
+  }
+  // Every piloting roll of a unit that sprinted takes +2 (Entity.java:8985,
+  // getBasePilotingRoll() at 8851 reads the unit's own move).
+  if (input.sprintedThisTurn) {
+    appendModifier(modifiers, 'Sprinting', 2, 'movement');
   }
   appendAdditionalPSRModifier(psr, modifiers);
   appendQuirkModifier(input, modifiers);
@@ -308,14 +319,10 @@ function appendCockpitModifiers(
   input: INormalizedPSRModifierInput,
   modifiers: IPSRModifier[],
 ): void {
+  const { sensorHits } = input.componentDamage;
   for (const { name, value } of cockpitPilotingModifiers({
-    cockpitType: input.cockpitType,
-    sensorHits: input.componentDamage.sensorHits,
-    headSensorHits: input.headSensorHits,
-    pilotAbilities: input.pilotAbilities,
-    neuralInterfaceMode: input.neuralInterfaceMode,
-    hasDNICockpitMod: input.hasDNICockpitMod,
-    isTripodMek: input.isTripodMek,
+    ...input,
+    sensorHits,
   })) {
     appendModifier(modifiers, name, value, 'cockpit');
   }

@@ -7,6 +7,19 @@ import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 
 import { itemAt } from '@/utils/indexed';
 
+import { CAPPED_AMMO_EXPLOSIONS } from '../ammoTracking/cappedExplosions';
+import { ATM_GROUPS_OF_SIX } from '../clusterWeapons/atmGroups';
+import {
+  CORE_IMMOBILE_CHARGE,
+  CORE_LEG_DAMAGE,
+  CORE_SEATBELT,
+  CORE_WATER,
+} from '../coreRules';
+import {
+  TACOPS_SPRINT,
+  WALK_BACKWARDS_LEVELS,
+} from '../movement/movementRuleIds';
+import { NARC_TO_HIT } from '../narcToHitId';
 import { EDGE_OFF } from '../spaModifiers/edgeOff';
 import { QUIRKS_OFF } from './battleQuirks';
 import { findQuirk, hasQuirk } from './catalog';
@@ -14,17 +27,37 @@ import { getRuggedMaintenanceMultiplier } from './defensiveQuirks';
 
 type QuirkOption = Pick<ICampaignOptions, 'playWithoutQuirks'>;
 
-/** The optional rules a campaign's own options decide. */
-export const CAMPAIGN_RULE_IDS: readonly string[] = [QUIRKS_OFF, EDGE_OFF];
+/** The campaign option that sets each battle rule. */
+const RULE_OF_OPTION = {
+  playWithoutQuirks: QUIRKS_OFF,
+  cappedAmmoExplosions: CAPPED_AMMO_EXPLOSIONS,
+  narcImprovesToHit: NARC_TO_HIT,
+  atmGroupsOfSix: ATM_GROUPS_OF_SIX,
+  coreLegDamage: CORE_LEG_DAMAGE,
+  coreImmobileCharge: CORE_IMMOBILE_CHARGE,
+  coreSeatbelt: CORE_SEATBELT,
+  coreWater: CORE_WATER,
+  walkBackwardsLevels: WALK_BACKWARDS_LEVELS,
+  tacopsSprint: TACOPS_SPRINT,
+} as const satisfies Partial<Record<keyof ICampaignOptions, string>>;
+
+type RuleOption = keyof typeof RULE_OF_OPTION;
+
+/** The rules a campaign decides for its battles, whatever an encounter holds. */
+export const CAMPAIGN_BATTLE_RULES: readonly string[] = [
+  ...Object.values(RULE_OF_OPTION),
+  EDGE_OFF,
+];
 
 /** The optional rules every battle the campaign starts takes from it. */
 export function campaignOptionalRules(
-  options:
-    | (QuirkOption & Partial<Pick<ICampaignOptions, 'useEdge'>>)
-    | undefined,
+  options: Pick<ICampaignOptions, RuleOption | 'useEdge'> | undefined,
 ): readonly string[] {
   return [
-    ...(options?.playWithoutQuirks ? [QUIRKS_OFF] : []),
+    ...Object.entries(RULE_OF_OPTION)
+      .filter(([option]) => options?.[option as RuleOption])
+      .map(([, rule]) => rule),
+    // Edge is on unless the campaign says otherwise.
     ...(options?.useEdge === false ? [EDGE_OFF] : []),
   ];
 }

@@ -18,6 +18,7 @@ import {
   type MovementEnhancementActivationKind,
   type UnitOrder,
 } from '@/types/gameplay';
+import { defaultD6Roller } from '@/utils/gameplay/diceTypes';
 import { orderEquipmentSwitch } from '@/utils/gameplay/equipmentSwitch';
 import { getTwistedFacing } from '@/utils/gameplay/firingArc';
 import { createUnitEjectedEvent } from '@/utils/gameplay/gameEvents';
@@ -39,6 +40,7 @@ import {
 } from '@/utils/gameplay/gameSession';
 import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
 import { isSupportedPhysicalAttackType } from '@/utils/gameplay/physicalAttacks/types';
+import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 import {
   orderedStealthArmorOn,
   orderStealthArmor,
@@ -338,7 +340,12 @@ function handleUnitOrderAction(context: GameplayActionContext): void {
   const order = payload?.order;
   if (!unitId || !order || !mayGiveUnitOrder(session, unitId, order)) return;
   if (!host) {
-    context.set({ session: giveUnitOrder(session, unitId, order) });
+    // A flying shutdown rolls for its forced landing, so it needs dice.
+    const dice = {
+      d6Roller: defaultD6Roller,
+      grid: createRecoveredGridFromSession(session),
+    };
+    context.set({ session: giveUnitOrder(session, unitId, order, dice) });
     return;
   }
   host.giveUnitOrder(unitId, order);

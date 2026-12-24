@@ -55,6 +55,8 @@ export interface RecordSheetDisplayProps {
   maxStructure: Record<string, number>;
   /** Weapons on this unit */
   weapons: readonly IWeaponStatus[];
+  /** Who this unit swarms or is swarmed by. */
+  swarmLines?: readonly string[];
   /** Pilot name */
   pilotName: string;
   /** Gunnery skill */
@@ -180,6 +182,7 @@ export function RecordSheetDisplay({
   unitId,
   events,
   armorPerTrooper,
+  swarmLines = [],
   className = '',
 }: RecordSheetDisplayProps): React.ReactElement {
   // Per task 1.1 + 5.1: project the event stream down to the pieces
@@ -204,6 +207,7 @@ export function RecordSheetDisplay({
   const systems = [
     ...(state.shutdown ? ['Shut down'] : []),
     ...unitSystemStatus(state),
+    ...swarmLines,
   ];
 
   return (

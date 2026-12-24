@@ -2,10 +2,13 @@ import { type IUnitGameState, MovementType } from '@/types/gameplay';
 
 import type { IEligibilityContext } from './eligibilityContext';
 
+import { swarmHostId } from '../battlearmor/swarm';
+import { paysForSpotting } from '../designatorMarkers';
 import { raisedShieldArms } from '../shields';
 import { physicalAttackCircumstances } from './circumstances';
 import { isTargetDirectlyAhead, isTargetInFrontArc } from './displacement';
 import { physicalAttackUnitHeight } from './elevation';
+import { frontLegsFired } from './kickLeg';
 import {
   type IPhysicalAttackInput,
   isPhysicalAirborneVtolOrWigeTarget,
@@ -25,11 +28,6 @@ function canonicalBrushOffTargetUnitType(
   return unit.unitType?.toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
-function swarmingHostId(unit: IUnitGameState): string | undefined {
-  if (unit.combatState?.kind !== 'squad') return undefined;
-  return unit.combatState.state.swarmingUnitId;
-}
-
 function targetIsSwarmingInfantryOnAttacker(
   attackerId: string,
   target: IUnitGameState,
@@ -39,7 +37,7 @@ function targetIsSwarmingInfantryOnAttacker(
   const canonical = canonicalBrushOffTargetUnitType(target);
   if (canonical !== 'infantry' && canonical !== 'battlearmor') return false;
 
-  const hostId = swarmingHostId(target);
+  const hostId = swarmHostId(target);
   return hostId === undefined || hostId === attackerId;
 }
 
@@ -202,7 +200,7 @@ export function buildEligibilityBaseInput(options: {
     targetUnitType: context.targetUnitType ?? target.unitType,
     targetPilotingSkill: target.piloting,
     attackerEvading: attacker.isEvading,
-    attackerSpotting: attacker.isSpotting,
+    attackerSpotting: paysForSpotting(attacker),
     attackerLoadingOrUnloadingCargo: attacker.isLoadingOrUnloadingCargo,
     retractableBladeExtended: context.retractableBladeExtended,
     attackerTargetedByDisplacementAttackerId:
@@ -276,6 +274,7 @@ export function buildEligibilityBaseInput(options: {
     rightLegWet: context.rightLegWet,
     leftLegWeaponFiredThisTurn: context.leftLegWeaponFiredThisTurn,
     rightLegWeaponFiredThisTurn: context.rightLegWeaponFiredThisTurn,
+    ...frontLegsFired(context),
     standingAttackerHeightAboveTargetHeight:
       context.standingAttackerHeightAboveTargetHeight,
     proneTargetElevationInRange: context.proneTargetElevationInRange,

@@ -154,9 +154,9 @@ describe('order commands', () => {
     },
   );
 
-  it('offers the leg attack to a squad only', () => {
+  it('offers the leg attack to infantry only', () => {
     expect(ids('squad')).toContain('physical.leg-attack');
-    expect(ids('platoon')).not.toContain('physical.leg-attack');
+    expect(ids('platoon')).toContain('physical.leg-attack');
     expect(ids()).not.toContain('physical.leg-attack');
   });
 

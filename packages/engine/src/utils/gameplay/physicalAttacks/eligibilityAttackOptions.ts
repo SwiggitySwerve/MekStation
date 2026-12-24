@@ -12,6 +12,8 @@ import {
   canGrapplePhysical,
   canKick,
   canLegAttack,
+  canStopSwarm,
+  canSwarmAttack,
   canJumpJetAttackPhysical,
   canMeleeWeapon,
   canPunch,
@@ -228,9 +230,21 @@ export function buildEligibilityAttackOptions(options: {
       attackType: 'leg-attack',
       weaponsFiredFromArm: context.weaponsFiredThisTurn,
     };
-    // The one melee attack of a squad.
+    // An attached squad can only let go; its damage needs no order.
+    if (baseInput.swarm?.attachedToTarget) {
+      const stopInput: IPhysicalAttackInput = {
+        ...legAttackInput,
+        attackType: 'stop-swarm',
+      };
+      return [buildOption('stop-swarm', stopInput, canStopSwarm(stopInput))];
+    }
+    const swarmInput: IPhysicalAttackInput = {
+      ...legAttackInput,
+      attackType: 'swarm',
+    };
     return [
       buildOption('leg-attack', legAttackInput, canLegAttack(legAttackInput)),
+      buildOption('swarm', swarmInput, canSwarmAttack(swarmInput)),
     ];
   }
 

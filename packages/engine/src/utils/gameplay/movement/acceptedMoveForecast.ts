@@ -42,6 +42,7 @@ import { pendingConversionMovementCost } from './conversionAccounting';
 import { pendingRuntimeMovementOptions } from './declaredOptions';
 import { hexesEnteredAlongPath } from './eventPath';
 import { getHullDownExitCost } from './hullDownExit';
+import { standingMover } from './sprint';
 import { terrainAt, terrainFeaturesFromTag } from './terrainFeatureQueries';
 
 export interface IAcceptedMoveForecast {
@@ -91,7 +92,7 @@ export function forecastAcceptedMove({
   const stand =
     rosterUnit &&
     projectRosterStandUpPsr(
-      unit,
+      standingMover(unit, movementType),
       rosterUnit,
       capability,
       standUpMode ?? 'normal',
