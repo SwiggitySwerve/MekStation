@@ -106,6 +106,7 @@
   "scripts/__tests__/validate-multiplayer-packaged-socket.test.ts": 3340,
   "scripts/java-reference/__tests__/export.test.ts": 660,
   "scripts/miniatures/__tests__/bodyBuild.test.ts": 10000,
+  "scripts/miniatures/__tests__/bodyCharger.test.ts": 2000,
   "scripts/miniatures/__tests__/bodyHelpers.test.ts": 1500,
   "scripts/miniatures/__tests__/bodyPrintCut.test.ts": 1000,
   "scripts/miniatures/__tests__/bodyShadowHawk.test.ts": 1860,
