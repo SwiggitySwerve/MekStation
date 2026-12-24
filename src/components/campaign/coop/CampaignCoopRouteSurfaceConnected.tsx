@@ -31,6 +31,7 @@ import {
   submitGuestProposalToHost,
   subscribeCoopPendingProposals,
 } from '@/lib/campaign/coop/coopRuntimeSession';
+import { useHostsCoopSession } from '@/lib/campaign/hooks/useHostsCoopSession';
 import { useCampaignMirrorStore } from '@/lib/p2p/campaignMirrorStore';
 import { applyBattleExperience } from '@/stores/campaign/guestBattleExperience';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
@@ -80,7 +81,11 @@ export function CampaignCoopRouteSurfaceConnected({
 }: CampaignCoopRouteSurfaceConnectedProps): React.ReactElement | null {
   const store = useCampaignStore();
   const campaignId = campaign?.id;
-  const coopMode = campaign?.coopSession?.mode;
+  const hostsSession = useHostsCoopSession(campaign?.coopSession);
+  // A browser that only holds a host-mode record opens no host connection.
+  const sessionMode = campaign?.coopSession?.mode;
+  const coopMode =
+    sessionMode === 'host' && !hostsSession ? undefined : sessionMode;
   const roomCode = campaign?.coopSession?.roomCode;
   const matchId = getCoopMatchId(campaign?.coopSession);
   const mirrorCampaign = useCampaignMirrorStore((state) => state.campaign);

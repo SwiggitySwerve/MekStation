@@ -7,7 +7,10 @@ import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import { ToastProvider } from '@/components/shared/Toast';
-import { storeCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
+import {
+  rememberHostedCoopMatch,
+  storeCoopCampaignToken,
+} from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import {
   _resetCoopRuntimeSessions,
   getCoopRuntimeSessionByMatch,
@@ -127,6 +130,7 @@ function seedHostCampaign(): ICampaign {
   };
   store.setState({ campaign: seeded });
   routeCampaignId = seeded.id;
+  rememberHostedCoopMatch(MATCH_ID, 'pid_host');
   return seeded;
 }
 
@@ -185,6 +189,7 @@ describe('CampaignDashboardPage co-op persistence regression', () => {
     resetCampaignStore();
     useCampaignPersistenceStore.getState().reset();
     window.localStorage.clear();
+    rememberHostedCoopMatch(MATCH_ID, 'pid_host');
 
     render(
       <ToastProvider>
@@ -241,6 +246,41 @@ describe('CampaignDashboardPage co-op persistence regression', () => {
         call.map(String).join(' ').includes("reading 'finances'"),
       ),
     ).toBe(false);
+  });
+
+  it('shows no sharing panel to a browser that does not host the session', async () => {
+    const initialCampaign = seedHostCampaign();
+    const server = installCampaignServer(initialCampaign, 1);
+    const campaignRow = server.fetchMock.getMockImplementation()!;
+    server.fetchMock.mockImplementation(async (input, init) => {
+      const row = (await (await campaignRow(input, init)).json()) as object;
+      return jsonResponse(200, { ...row, authority: { role: 'source' } });
+    });
+    // A second browser on the server: no local copy, no record of hosting.
+    uninstallCampaignPersistenceWiring();
+    resetCampaignStore();
+    useCampaignPersistenceStore.getState().reset();
+    window.localStorage.clear();
+
+    render(
+      <ToastProvider>
+        <CampaignDashboardPage />
+      </ToastProvider>,
+    );
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Co-op Dashboard Conflict',
+      }),
+    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(
+        useCampaignPersistenceStore.getState().metadata?.authority,
+      ).toBeTruthy();
+    });
+    expect(
+      screen.queryByTestId('campaign-share-panel'),
+    ).not.toBeInTheDocument();
   });
 
   it('lists the session players on the signed-in host dashboard', async () => {
