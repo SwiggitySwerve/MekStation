@@ -14,6 +14,7 @@ import type {
   IConventionalFighter,
   ISmallCraft,
 } from '@/types/unit/AerospaceInterfaces';
+import type { ICarriedQuirks } from '@/types/unit/CarriedQuirks';
 import type {
   IBattleArmor,
   IInfantry,
@@ -29,7 +30,6 @@ import type { BattleArmorState } from '@/unit-editor/battleArmorState';
 import type { InfantryState } from '@/unit-editor/infantryState';
 import type { ProtoMechState } from '@/unit-editor/protoMechState';
 import type { VehicleState } from '@/unit-editor/vehicleState';
-import type { ICarriedQuirks } from '@/utils/serialization/designQuirks';
 
 import {
   createSingleton,
