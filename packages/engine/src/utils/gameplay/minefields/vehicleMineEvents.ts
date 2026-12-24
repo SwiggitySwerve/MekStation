@@ -1,5 +1,5 @@
 /**
- * A mine's damage to a vehicle, as the events of the vehicle's own owners, for
+ * A mine's damage to a unit with its own hit table, as its owners' events, for
  * the battle session and the simulator alike.
  */
 import type {
@@ -34,7 +34,7 @@ export interface IVehicleMineInput {
 }
 
 /** One blow on the front hit location table (`Minefield.TO_HIT_SIDE`). */
-export function vehicleMineBlow(
+export function nativeMineBlow(
   input: IVehicleMineInput,
   damage: number,
 ): readonly IGameEvent[] {

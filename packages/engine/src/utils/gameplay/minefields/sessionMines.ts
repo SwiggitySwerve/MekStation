@@ -40,7 +40,7 @@ import {
 import { revealRepresentedMinefield } from './mineState';
 import {
   type IVehicleMineInput,
-  vehicleMineBlow,
+  nativeMineBlow,
   vehicleMineMotive,
 } from './vehicleMineEvents';
 
@@ -110,8 +110,8 @@ export function appendMineEffects<Log extends ICombatLog>(
     settleMech: () => {
       current = checkAndQueueDamagePSRs(current);
     },
-    strikeVehicle: (unitId, damage) => {
-      current = vehicleMineBlow(vehicleInput(unitId), damage).reduce(
+    strikeNative: (unitId, damage) => {
+      current = nativeMineBlow(vehicleInput(unitId), damage).reduce(
         appendEvent,
         current,
       );
