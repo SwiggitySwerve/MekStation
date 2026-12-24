@@ -401,6 +401,8 @@ The fourth point on each forearm and side torso also takes an SRM 4. Later point
 
 The Hermes II (`hermes-ii-her-4k`) keeps both printed torso collars. On the HER-2M Mercury the second right torso laser sits above the collar and the two Machine Guns lie on the shoulder ridge. The HER-5C carries three ER Medium Lasers on the right arm at the forearm, elbow and upper arm. Its iNARC launcher rests beside the left elbow. The head gun sits below the visor. The [Hermes II tests](../scripts/miniatures/__tests__/galleryHermesIIHardware.test.ts) check all 38 stock guns across 12 designs, four racks per arm and side torso, and 47 separate Medium Lasers. The 24 side torso lasers keep their support when both arms are removed.
 
+The Dervish (`dervish-dv-6m`) keeps the original wrist optics, two-tube bays and sloping torso doors. The DV-8D2 Lightbringer carries its second ER Medium Laser on each outer forearm wall, parallel to the wrist. The DV-9D has one MML 5 on each door and one on the roof beside it. The other ten stock designs keep their original fits. The custom head gun sits below the visor. Brackets along the doors and saddles on the torso walls carry the outer guns even after both arms come off. The [Dervish gun tests](../scripts/miniatures/__tests__/galleryDervishGuns.test.ts) check 73 stock guns across twelve designs, all 47 forward positions together, and mixed guns and launcher banks at both detail levels.
+
 #### Scenario: A bay holds both launchers
 
 - **WHEN** two equal launchers share an arm whose plain bay holds both and the arm has an extra point
