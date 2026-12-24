@@ -106,11 +106,14 @@ export function FolderNameDialog({
 
 export function DeleteFolderDialog({
   folderName,
+  heldWords,
   hasSubfolders,
   onSubmit,
   onClose,
 }: {
   readonly folderName: string;
+  /** What the folder holds, for example "designs and pilots". */
+  readonly heldWords: string;
   readonly hasSubfolders: boolean;
   readonly onSubmit: () => Promise<string | null>;
   readonly onClose: () => void;
@@ -124,7 +127,7 @@ export function DeleteFolderDialog({
       onClose={onClose}
     >
       <p className="text-text-theme-secondary text-sm [overflow-wrap:anywhere]">
-        Delete the folder &quot;{folderName}&quot;? The designs in it stay
+        Delete the folder &quot;{folderName}&quot;? The {heldWords} in it stay
         saved.
         {hasSubfolders && ' Folders inside it move up one level.'}
       </p>

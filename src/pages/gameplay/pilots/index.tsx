@@ -21,6 +21,12 @@ import {
   Notice,
 } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
+import {
+  folderEmptyText,
+  SelectableCard,
+  useFolderListSelection,
+} from '@/components/units/folders/FolderListSelection';
+import { FolderBar } from '@/components/units/folders/UnitFolderBar';
 import { derivePilotStats } from '@/lib/campaign/awards/derivePilotStats';
 import { usePilotSelector, useFilteredPilots } from '@/stores/usePilotStore';
 import { IPilot, PilotStatus, PilotType, getPilotRating } from '@/types/pilot';
@@ -146,7 +152,22 @@ export default function PilotRosterPage(): React.ReactElement {
   const searchQuery = usePilotSelector((state) => state.searchQuery);
   const setSearchQuery = usePilotSelector((state) => state.setSearchQuery);
 
-  const filteredPilots = useFilteredPilots();
+  const pilots = usePilotSelector((state) => state.pilots);
+  const searchedPilots = useFilteredPilots();
+  const {
+    selectedIds,
+    setSelected,
+    clearSelection,
+    folderIds,
+    setFolderIds,
+    view,
+    setView,
+  } = useFolderListSelection();
+  // The open folder narrows what search and Active Only leave.
+  const inFolder = (pilot: IPilot) => !folderIds || folderIds.has(pilot.id);
+  const filteredPilots = searchedPilots.filter(inFolder);
+  const folderEmpty = folderIds !== null && !pilots.some(inFolder);
+  const emptyFolder = folderEmptyText('pilot', view);
   const [isInitialized, setIsInitialized] = useState(false);
 
   // Load pilots on mount
@@ -278,13 +299,24 @@ export default function PilotRosterPage(): React.ReactElement {
         <div className="text-text-theme-secondary mt-4 text-sm">
           Showing {filteredPilots.length} pilot
           {filteredPilots.length !== 1 ? 's' : ''}
-          {(searchQuery || showActiveOnly) && (
+          {(searchQuery || showActiveOnly || folderIds) && (
             <span className="text-accent ml-1">(filtered)</span>
           )}
         </div>
       </Card>
 
       <Notice className="mb-6">{error}</Notice>
+
+      {pilots.length > 0 && (
+        <FolderBar
+          kind="pilot"
+          itemIds={pilots.map((pilot) => pilot.id)}
+          selectedIds={selectedIds}
+          onFilterChange={setFolderIds}
+          onViewChange={setView}
+          onClearSelection={clearSelection}
+        />
+      )}
 
       {/* Pilot Grid */}
       {filteredPilots.length === 0 ? (
@@ -299,18 +331,21 @@ export default function PilotRosterPage(): React.ReactElement {
             </div>
           }
           title={
-            searchQuery || showActiveOnly
-              ? 'No pilots match your filters'
-              : 'No pilots yet'
+            pilots.length === 0
+              ? 'No pilots yet'
+              : folderEmpty
+                ? emptyFolder.title
+                : 'No pilots match your filters'
           }
           message={
-            searchQuery || showActiveOnly
-              ? 'Try adjusting your search or filters'
-              : 'Create your first pilot to get started'
+            pilots.length === 0
+              ? 'Create your first pilot to get started'
+              : folderEmpty
+                ? emptyFolder.message
+                : 'Try adjusting your search or filters'
           }
           action={
-            !searchQuery &&
-            !showActiveOnly && (
+            pilots.length === 0 && (
               <Button variant="primary" onClick={handleCreatePilot}>
                 Create First Pilot
               </Button>
@@ -320,7 +355,14 @@ export default function PilotRosterPage(): React.ReactElement {
       ) : (
         <div className="grid grid-cols-1 gap-4 pb-20 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {filteredPilots.map((pilot) => (
-            <PilotCard key={pilot.id} pilot={pilot} />
+            <SelectableCard
+              key={pilot.id}
+              name={pilot.name}
+              selected={selectedIds.has(pilot.id)}
+              onSelectedChange={(ticked) => setSelected(pilot.id, ticked)}
+            >
+              <PilotCard pilot={pilot} />
+            </SelectableCard>
           ))}
         </div>
       )}
