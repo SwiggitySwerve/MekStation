@@ -4,11 +4,11 @@ const palettes = [
   { name: 'Gunmetal', id: 'gunmetal', base: '#14181a', deep: '#0c0f11' },
   { name: 'Cobalt', id: 'cobalt', base: '#091737', deep: '#060e23' },
   { name: 'Hangar', id: 'hangar', base: '#1a1713', deep: '#100e0b' },
-  { name: 'Olive steel', id: 'olive-steel', base: '#161812', deep: '#0e0f0a' },
-  { name: 'Petrol teal', id: 'petrol', base: '#0e353d', deep: '#071d22' },
-  { name: 'Field olive', id: 'field', base: '#2a381e', deep: '#141c0d' },
-  { name: 'Classic slate', id: 'slate', base: '#1e293b', deep: '#0f172a' },
-  { name: 'Royal violet', id: 'violet', base: '#2c1c47', deep: '#170e29' },
+  { name: 'Olive Steel', id: 'olive-steel', base: '#161812', deep: '#0e0f0a' },
+  { name: 'Petrol Teal', id: 'petrol', base: '#0e353d', deep: '#071d22' },
+  { name: 'Field Olive', id: 'field', base: '#2a381e', deep: '#141c0d' },
+  { name: 'Classic Slate', id: 'slate', base: '#1e293b', deep: '#0f172a' },
+  { name: 'Royal Violet', id: 'violet', base: '#2c1c47', deep: '#170e29' },
   { name: 'Burgundy', id: 'burgundy', base: '#3e1d30', deep: '#230f1c' },
   { name: 'Copper', id: 'copper', base: '#3f2a1b', deep: '#23160e' },
   { name: 'Neon', id: 'neon', base: '#0f172a', deep: '#0a0a1a' },
@@ -285,7 +285,7 @@ test('palette changes update another open application tab without discarding fon
       other.getByRole('button', { name: 'Save Appearance', exact: true }),
     ).toBeEnabled({ timeout: 1000 });
   }).toPass();
-  await page.getByRole('button', { name: 'Petrol teal', exact: true }).click();
+  await page.getByRole('button', { name: 'Petrol Teal', exact: true }).click();
   await page.getByRole('button', { name: 'Violet', exact: true }).click();
   await expect.poll(() => paletteSurface(other)).toBe('#0e353d');
   await expect(
@@ -346,7 +346,7 @@ test('storage failure is reported and a retry saves the selected colors @appeara
       original.call(this, key, value);
     };
   });
-  await page.getByRole('button', { name: 'Field olive', exact: true }).click();
+  await page.getByRole('button', { name: 'Field Olive', exact: true }).click();
   await expect.poll(() => paletteSurface(page)).toBe('#2a381e');
   await expect(
     page.getByRole('alert').filter({ hasText: 'Couldn’t save colors' }),

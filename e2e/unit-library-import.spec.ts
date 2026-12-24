@@ -12,15 +12,15 @@ test('retains unsupported-family, malformed-source and server diagnostics with r
   await page.getByRole('button', { name: 'Import Unit', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Import Unit', exact: true });
   // Handheld weapons are owner-excluded and remain unsupported as BLK families expand.
-  await dialog.getByLabel('Unit file', { exact: true }).setInputFiles({
+  await dialog.getByLabel('Unit File', { exact: true }).setInputFiles({
     name: 'unsupported.blk',
     mimeType: 'text/plain',
     buffer: Buffer.from('<UnitType>\nHandheldWeapon\n</UnitType>\n'),
   });
   await dialog.getByRole('button', { name: 'Import', exact: true }).click();
   await expect(dialog.getByRole('alert')).toContainText('HandheldWeapon');
-  await dialog.getByRole('button', { name: 'Choose another file' }).click();
-  await dialog.getByLabel('Unit file', { exact: true }).setInputFiles({
+  await dialog.getByRole('button', { name: 'Choose Another File' }).click();
+  await dialog.getByLabel('Unit File', { exact: true }).setInputFiles({
     name: 'malformed.mtf',
     mimeType: 'text/plain',
     buffer: Buffer.from('not a unit'),
@@ -29,8 +29,8 @@ test('retains unsupported-family, malformed-source and server diagnostics with r
   await expect(dialog.getByRole('alert')).toContainText(
     /pars|missing|invalid/i,
   );
-  await dialog.getByRole('button', { name: 'Choose another file' }).click();
-  await dialog.getByLabel('Unit file', { exact: true }).setInputFiles({
+  await dialog.getByRole('button', { name: 'Choose Another File' }).click();
+  await dialog.getByLabel('Unit File', { exact: true }).setInputFiles({
     name: 'recovery.mtf',
     mimeType: 'text/plain',
     buffer: Buffer.from(fixtures.rows[0].base64, 'base64'),
@@ -98,7 +98,7 @@ test('imports pinned MTF and vehicle BLK into the library and reopens after relo
       ).toBeFocused();
       await page.keyboard.press('Tab');
       await expect(close).toBeFocused();
-      await dialog.getByLabel('Unit file', { exact: true }).setInputFiles({
+      await dialog.getByLabel('Unit File', { exact: true }).setInputFiles({
         name: source.path.split('/').pop()!,
         mimeType: 'text/plain',
         buffer,
@@ -204,7 +204,7 @@ test('imports a pinned battle armor BLK and opens it in the editor with its mani
       name: 'Import Unit',
       exact: true,
     });
-    await dialog.getByLabel('Unit file', { exact: true }).setInputFiles({
+    await dialog.getByLabel('Unit File', { exact: true }).setInputFiles({
       name: source.path.split('/').pop()!,
       mimeType: 'text/plain',
       buffer,

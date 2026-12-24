@@ -187,21 +187,11 @@ test.describe('Unit Browser @compendium', () => {
 
   test('pagination displays when many units', async ({ page }) => {
     const unitBrowser = new UnitBrowserPage(page);
-    const unitBrowserRead = new UnitBrowserReadPage(page);
     await unitBrowser.goto();
     await unitBrowser.waitForUnits();
 
-    // Check the subtitle for total count
-    const subtitleText = await unitBrowserRead.getSubtitleText();
-    const match = subtitleText.match(/(\d+)/);
-
-    if (match) {
-      const totalUnits = parseInt(match[1], 10);
-      // Pagination should appear if more than ITEMS_PER_PAGE (36)
-      if (totalUnits > 36) {
-        await expect(page.getByText(/page \d+ of \d+/i)).toBeVisible();
-      }
-    }
+    // The BattleMech catalog holds far more than one page of units.
+    await expect(page.getByText(/page \d+ of \d+/i)).toBeVisible();
   });
 });
 
@@ -374,7 +364,7 @@ test.describe('Breadcrumb Navigation @compendium', () => {
 // ============================================================================
 
 test.describe('Compendium Responsive @compendium', () => {
-  test('compendium hub header search stays inside the mobile viewport', async ({
+  test('compendium hub rule search stays inside the mobile viewport', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 375, height: 667 });

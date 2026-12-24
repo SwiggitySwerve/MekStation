@@ -168,22 +168,7 @@ export const standaloneCatalogEntries: readonly SweptScreenEntry[] = [
       }),
       affordance({ label: 'filter toggle', role: 'button', name: /Filters/i }),
     ],
-    quarantine: [
-      {
-        viewport: 'mobile-375',
-        check: 'clickable',
-        reason:
-          'The toolbar "Create Unit" link (src/pages/units/index.tsx FilterToolbar) sits in a ' +
-          'non-wrapping flex row (`flex items-center justify-between gap-4`) alongside a fixed-256px ' +
-          'search input; at 375px the row has no room left and the link is pushed out of the viewport. ' +
-          'Pre-existing; first surfaced by this sweep. (The page also renders a second, always-reachable ' +
-          '"Create Unit" button inside the empty-state panel, but the toolbar instance is the one ' +
-          "app-shell-route-proof.spec.ts's affordance declaration resolves first.)",
-        followUp:
-          'Let the FilterToolbar row wrap (`flex-wrap`) or shrink the search input at sub-md widths so the ' +
-          'Create Unit link stays reachable without an accompanying horizontal squeeze.',
-      },
-    ],
+    quarantine: [],
   },
   {
     id: 'customizer',
@@ -378,12 +363,12 @@ export const standaloneCatalogEntries: readonly SweptScreenEntry[] = [
       affordance({ label: 'sync action', role: 'button', name: /Sync Now/i }),
       affordance({
         label: 'received tab',
-        role: 'button',
+        role: 'tab',
         name: /Shared with Me/i,
       }),
       affordance({
         label: 'owned shares tab',
-        role: 'button',
+        role: 'tab',
         name: /My Shared Items/i,
       }),
     ],
@@ -400,24 +385,24 @@ export const standaloneCatalogEntries: readonly SweptScreenEntry[] = [
     primaryAffordances: [
       affordance({
         label: 'appearance settings panel',
-        role: 'button',
+        role: 'tab',
         name: /Appearance/i,
       }),
     ],
     overlapTargets: [
       affordance({
         label: 'appearance settings panel',
-        role: 'button',
+        role: 'tab',
         name: /Appearance/i,
       }),
       affordance({
         label: 'vault settings panel',
-        role: 'button',
+        role: 'tab',
         name: /Vault/i,
       }),
       affordance({
         label: 'accessibility settings panel',
-        role: 'button',
+        role: 'tab',
         name: /Accessibility/i,
       }),
     ],

@@ -23,10 +23,10 @@ test('appearance palettes save immediately and survive navigation and reload @ap
   ).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => surface(page)).toBe('#14181a');
   const palettes = [
-    ['Petrol teal', 'petrol', '#0e353d'],
-    ['Field olive', 'field', '#2a381e'],
-    ['Classic slate', 'slate', '#1e293b'],
-    ['Royal violet', 'violet', '#2c1c47'],
+    ['Petrol Teal', 'petrol', '#0e353d'],
+    ['Field Olive', 'field', '#2a381e'],
+    ['Classic Slate', 'slate', '#1e293b'],
+    ['Royal Violet', 'violet', '#2c1c47'],
     ['Burgundy', 'burgundy', '#3e1d30'],
     ['Copper', 'copper', '#3f2a1b'],
     ['Neon', 'neon', '#0f172a'],
@@ -34,7 +34,7 @@ test('appearance palettes save immediately and survive navigation and reload @ap
     ['Obsidian', 'minimal', '#161b22'],
     ['Cobalt', 'cobalt', '#091737'],
     ['Hangar', 'hangar', '#1a1713'],
-    ['Olive steel', 'olive-steel', '#161812'],
+    ['Olive Steel', 'olive-steel', '#161812'],
     ['Gunmetal', 'gunmetal', '#14181a'],
   ];
   for (const [name, id, color] of palettes) {
@@ -61,7 +61,7 @@ test('appearance palettes save immediately and survive navigation and reload @ap
         ),
     ).toEqual([`theme-${id}`]);
   }
-  await page.getByRole('button', { name: 'Petrol teal', exact: true }).click();
+  await page.getByRole('button', { name: 'Petrol Teal', exact: true }).click();
   await page.getByRole('button', { name: 'Violet', exact: true }).click();
   expect(await savedAppearance(page)).toMatchObject({
     uiTheme: 'petrol',
@@ -72,7 +72,7 @@ test('appearance palettes save immediately and survive navigation and reload @ap
   await expect(
     page.getByRole('button', { name: 'Violet', exact: true }),
   ).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('button', { name: 'Field olive', exact: true }).click();
+  await page.getByRole('button', { name: 'Field Olive', exact: true }).click();
   await expect.poll(() => surface(page)).toBe('#2a381e');
   await page.getByRole('link', { name: 'Dashboard', exact: true }).click();
   // Arrive first: checked mid-navigation the palette trivially still holds,

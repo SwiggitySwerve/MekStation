@@ -365,18 +365,16 @@ test.describe('Pilot Career Timeline Tab', () => {
     ).toBeVisible();
 
     // Check for Career History tab
-    const careerTab = page.getByRole('button', { name: /Career History/i });
+    const careerTab = page.getByRole('tab', { name: /Career History/i });
     await expect(careerTab).toBeVisible({ timeout: 5000 });
 
     // Click career tab
     await careerTab.click();
 
     // Should show career history content
+    await expect(careerTab).toHaveAttribute('aria-selected', 'true');
     await expect(
-      page.getByRole('heading', { name: 'Career History' }),
-    ).toBeVisible();
-    await expect(
-      page.getByText(`Event timeline for ${seededPilot.name}`),
+      page.getByRole('button', { name: 'Refresh timeline' }),
     ).toBeVisible();
     await expect(page.getByText('0 events')).toBeVisible();
   });
