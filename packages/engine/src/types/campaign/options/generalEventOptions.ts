@@ -30,6 +30,14 @@ export const GENERAL_EVENT_OPTIONS: Record<string, ICampaignOptionMeta> = {
     step: 1,
     defaultValue: defaults.techLevel,
   },
+  partLimitsCount: {
+    key: 'partLimitsCount',
+    group: OptionGroupId.General,
+    label: 'Part Limits Count',
+    description: 'Set by the app; see withPartLimits.',
+    type: 'boolean',
+    defaultValue: defaults.partLimitsCount,
+  },
   useAcquisitionSystem: {
     key: 'useAcquisitionSystem',
     group: OptionGroupId.General,
