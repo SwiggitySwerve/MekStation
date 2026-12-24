@@ -17,6 +17,7 @@ import { getEquipmentEntry } from '@/utils/construction/equipmentBVResolver';
 import { computeFlankMP } from '@/utils/construction/vehicle/engine';
 import { computeVehicleLocationStructurePoints } from '@/utils/construction/vehicle/structure';
 import { ARMORED_MOTIVE_SYSTEM_IDS } from '@/utils/construction/vehicle/variableEquipmentMass';
+import { vehicleSixSideClass } from '@/utils/gameplay/vehicleSixSides';
 
 import type { IAdaptedUnit } from '../types';
 import type { AdaptableEquipmentItem } from './CompendiumAdapter.weapons';
@@ -33,6 +34,7 @@ type VehicleCombatConstruction = Pick<
   | 'walkMP'
   | 'runMP'
   | 'jumpMP'
+  | 'unitHeight'
 > & {
   vehicleInit: NonNullable<IAdaptedUnit['vehicleInit']>;
   equipment: readonly AdaptableEquipmentItem[];
@@ -132,6 +134,9 @@ export function adaptVehicleConstruction(
   if (bv?.kind !== 'vehicle' || !Number.isFinite(bv.breakdown.final))
     throw new Error(`Vehicle '${fullUnit.id}' has no finite vehicle BV`);
   return {
+    // Six-sided vehicles stand a level high (SuperHeavyTank.java:341-343,
+    // LargeSupportTank.java:292-294).
+    ...(vehicleSixSideClass(armor, vehicle.unitType) && { unitHeight: 1 }),
     unitType: vehicle.unitType,
     armor,
     armorTypeByLocation: vehicleArmorTypes(vehicle),

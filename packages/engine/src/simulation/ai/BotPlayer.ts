@@ -45,7 +45,11 @@ import {
   applyObjectiveTargetDiscipline,
   shouldHoldObjectiveHex,
 } from './BotPlayerObjectiveDecision';
-import { firstLegalAttack, openAttacks } from './BotPlayerPhysical';
+import {
+  firstLegalAttack,
+  openAttacks,
+  weighedAgainstShooting,
+} from './BotPlayerPhysical';
 import {
   computeRetreatSignals,
   createVoluntaryGoProneEvent,
@@ -615,7 +619,7 @@ export class BotPlayer implements IAIPlayer {
       target,
       meleeTargets,
       openAttacks(bestAttack, options, tonnage, piloting, attacker.abilities),
-      options.toHitFor,
+      weighedAgainstShooting(attacker, targets, options, tonnage),
     );
     if (!attack) return null;
 

@@ -37,6 +37,8 @@ import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { usePilotById } from '@/stores/usePilotStore';
 import { isSupportRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
+import { LeadershipSkill } from './LeadershipSkill';
+
 interface ServicePanelProps {
   /** Roster pilot id */
   readonly pilotId: string;
@@ -218,6 +220,7 @@ export function ServicePanel({
           Train to {levelLabel(training.level)} ({training.cost} XP)
         </Button>
       )}
+      {!pilot && <LeadershipSkill pilotId={pilotId} />}
     </div>
   );
 }

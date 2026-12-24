@@ -120,7 +120,7 @@ describe('conceding a co-op mission', () => {
   it("lets the host concede while a teammate's unit is active", () => {
     const send = show('pid_host', GameSide.Player);
     fireEvent.click(screen.getByTestId('compact-menu'));
-    fireEvent.click(screen.getByRole('button', { name: 'Match details' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Match Details' }));
     expect(screen.getByTestId('concede-button')).toBeEnabled();
     concede();
     expect(send).toHaveBeenCalledWith(CONCEDED);

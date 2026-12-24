@@ -1,9 +1,8 @@
 /**
- * The order that attaches a squad to the 'Mech in its hex, and the order that
- * lets go (MegaMek 48fcb2f64, Compute.java:6126-6218). MegaMek has both in the
- * weapon phase, as the unit's only attack; here they are melee orders, the
- * first for a squad that fired nothing this turn. Vehicles cannot be swarmed
- * here.
+ * The order that attaches a squad to the 'Mech or vehicle in its hex, and the
+ * order that lets go (MegaMek 48fcb2f64, Compute.java:6126-6218). MegaMek has
+ * both in the weapon phase, as the unit's only attack; here they are melee
+ * orders, the first for a squad that fired nothing this turn.
  */
 
 import type { IUnitGameState } from '@/types/gameplay';
@@ -25,7 +24,7 @@ import {
   sharedPhysicalTargetRestriction,
 } from './restrictionValidationShared';
 
-/** What a swarm attack reads from the infantry and from the 'Mech. */
+/** What a swarm attack reads from the infantry and from its target. */
 export interface ISwarmFacts extends IAntiMekFacts {
   /** A conventional platoon, not battle armor. */
   readonly platoon?: true;
@@ -37,6 +36,10 @@ export interface ISwarmFacts extends IAntiMekFacts {
   readonly cannotClimb: boolean;
   readonly swims: boolean;
   readonly targetSwarmed: boolean;
+  /** Ground, naval and VTOL vehicles alike (Compute.java:6139). */
+  readonly targetVehicle?: true;
+  /** A VTOL or WiGE in the air (Compute.java:5984-5987). */
+  readonly targetAirborne?: true;
   /** The squad is attached to this target. */
   readonly attachedToTarget: boolean;
 }
@@ -51,6 +54,15 @@ export function swarmFacts(
   const attached = {
     ...shared,
     targetSwarmed: target.swarmedByUnitId !== undefined,
+    ...(target.combatState?.kind === 'vehicle'
+      ? {
+          targetVehicle: true as const,
+          targetAirborne:
+            (target.combatState.state.altitude ?? 0) > 0
+              ? (true as const)
+              : undefined,
+        }
+      : {}),
     attachedToTarget: swarmHostId(attacker) === target.id,
   };
   if (attacker.combatState?.kind === 'platoon') {
@@ -86,7 +98,7 @@ function troopersModifier({ activeTroopers, platoon }: ISwarmFacts): number {
   return activeTroopers >= 4 ? 2 : 5;
 }
 
-/** Whether a squad or platoon may try to swarm the 'Mech in its own hex now. */
+/** Whether a squad or platoon may try to swarm the unit in its own hex now. */
 export function canSwarmAttack(
   input: IPhysicalAttackInput,
 ): IPhysicalAttackRestriction {
@@ -111,8 +123,14 @@ export function canSwarmAttack(
   if (facts.swims) {
     return blocked('Swimming squads cannot swarm', 'SquadCannotClimb');
   }
-  if (!knownMekUnitType(input.targetUnitType)) {
-    return blocked("Swarm attacks require a 'Mech target", 'TargetNotMek');
+  if (!knownMekUnitType(input.targetUnitType) && !facts.targetVehicle) {
+    return blocked(
+      "Swarm attacks require a 'Mech or vehicle target",
+      'TargetNotMek',
+    );
+  }
+  if (facts.targetAirborne) {
+    return blocked('Airborne units cannot be swarmed', 'TargetAirborne');
   }
   if (facts.targetSwarmed) {
     return blocked('Another squad is swarming it', 'TargetSwarming');
@@ -160,7 +178,7 @@ export function calculateSwarmAttackToHit(
   };
 }
 
-/** Only an attached squad can let go of its own 'Mech. */
+/** Only an attached squad can let go of the unit it is on. */
 export function canStopSwarm(
   input: IPhysicalAttackInput,
 ): IPhysicalAttackRestriction {

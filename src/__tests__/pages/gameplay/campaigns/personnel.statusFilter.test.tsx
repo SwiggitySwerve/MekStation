@@ -129,6 +129,15 @@ it('shows who is tired, only while the campaign has fatigue on', () => {
   expect(row('Bo')).not.toHaveTextContent(/Tired|Fatigue/);
 });
 
+it('opens the person a link names, until they are closed', () => {
+  addPerson('ann');
+  addPerson('ben');
+  mockQuery.pilot = 'ben';
+  render(<PersonnelPage />);
+  delete mockQuery.pilot;
+  expect(screen.getByText('Panel of ben')).toBeVisible();
+});
+
 it('marks a bondsman', () => {
   addPerson('ann');
   addPerson('bondsman-ben', { isBondsman: true });

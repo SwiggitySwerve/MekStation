@@ -19,7 +19,7 @@ interface IMovementCheckForecastUnit {
 }
 
 /**
- * Project planned movement effects, in commit order, with the target number
+ * Project planned movement effects, in the order given, with the target number
  * each PSR will be rolled against. Rolls nothing and writes nothing.
  */
 export function projectMovementCheckForecast(
@@ -60,7 +60,7 @@ export function projectMovementCheckForecast(
  * PSR's fixed number) plus `calculatePSRModifiers` with the unit inputs
  * `resolveBatchedPsr` also reads (`buildPsrUnitModifierInputs`).
  */
-function forecastPsrTargetNumber(
+export function forecastPsrTargetNumber(
   psr: IPendingPSR,
   { state, unit }: IMovementCheckForecastUnit,
 ): number | undefined {

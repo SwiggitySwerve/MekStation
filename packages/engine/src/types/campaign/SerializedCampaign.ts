@@ -80,6 +80,8 @@ export interface SerializedTransaction {
   /** ISO 8601 string. */
   readonly date: string;
   readonly description: string;
+  /** What happened during the days a solo order took. */
+  readonly notes?: readonly string[];
 }
 
 /**

@@ -51,6 +51,7 @@ import { representedUnitImmobileReason } from '@/utils/gameplay/unitImmobility';
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 import { entryAt } from '@/utils/indexed';
 
+import type { IApplyMovementInput } from './InteractiveSession.actions.movement';
 import type { IInteractiveSessionRuntimeContext } from './InteractiveSession.runtime';
 
 import {
@@ -80,8 +81,7 @@ export type ApplyMovementArgs = [
   options?: {
     readonly hullDownEntryAttempt?: boolean;
     readonly goProneAttempt?: boolean;
-    readonly backward?: boolean;
-  },
+  } & Pick<IApplyMovementInput, 'backward' | 'backwardHexes' | 'shakeOffSwarm'>,
 ];
 
 export type IInteractiveSessionPhysicalAttackOptions = Partial<
@@ -122,9 +122,7 @@ export function applyInteractiveSessionMovementCommand(
       movementType,
       path,
       standUpMode,
-      hullDownEntryAttempt: options?.hullDownEntryAttempt,
-      goProneAttempt: options?.goProneAttempt,
-      backward: options?.backward,
+      ...options,
       diceRoller: diceRollerForInteractiveSessionResolvers(context),
     }),
   );

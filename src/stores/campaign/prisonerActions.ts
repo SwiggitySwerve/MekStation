@@ -61,10 +61,10 @@ export function answerPrisonerDecision(
   openedOn: string,
   answerId: string,
 ): ICommandActionResult & { readonly note?: string } {
-  const { pilots } = useCampaignRosterStore.getState();
+  const roster = useCampaignRosterStore.getState();
   let note: string | undefined;
   const result = applyHostChoice((campaign) => {
-    const decision = openPrisonerDecision(campaign, pilots);
+    const decision = openPrisonerDecision(campaign, roster);
     if (!decision || decision.openedOn !== openedOn)
       return 'This matter is already settled.';
     const response =
@@ -192,6 +192,7 @@ export function recruitPrisoner(prisonerId: string): ICommandActionResult {
         date,
       ),
       ...(recruit.bondsmanFrom !== undefined && { isBondsman: true }),
+      originFaction: recruit.faction,
     };
     useCampaignRosterStore.getState().addPilot(entry);
     // Gives the recruit a pilot record; a mission launch tries again if it fails.

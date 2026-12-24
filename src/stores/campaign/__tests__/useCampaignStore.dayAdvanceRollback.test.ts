@@ -440,7 +440,7 @@ describe('K13 saved day (success path unchanged)', () => {
       expect([...state.campaign!.missions.keys()]).toEqual(['mission-new']);
       expect(state.activityLog.map((e) => e.id)).toEqual([
         expect.stringMatching(/^act-medical-p1-/),
-        expect.stringMatching(/^act-day-.*-post_battle_applied-/),
+        expect.stringMatching(/^act-battle-.*-m-1$/),
         expect.stringMatching(/^act-day-.*-standing-post_battle_apply_failed-/),
       ]);
       expect(state.dayAdvanceInFlight).toBe(false);

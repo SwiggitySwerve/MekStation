@@ -32,11 +32,6 @@ function getUnitName(
   return unit?.name ?? unitId;
 }
 
-function truncateName(name: string, maxLength: number = 14): string {
-  if (name.length <= maxLength) return name;
-  return name.slice(0, maxLength - 1) + '…';
-}
-
 export function DamageMatrix({
   events,
   units,
@@ -103,7 +98,7 @@ export function DamageMatrix({
                 className="border-border-theme bg-surface-base text-text-theme-secondary min-w-[80px] border p-2 text-center font-semibold"
                 title={getUnitName(targetId, unitMap)}
               >
-                {truncateName(getUnitName(targetId, unitMap))}
+                {getUnitName(targetId, unitMap)}
               </th>
             ))}
             <th className="border-border-theme bg-surface-deep min-w-[80px] border p-2 text-center font-bold text-amber-400">
@@ -126,7 +121,7 @@ export function DamageMatrix({
                       : getUnitName(attackerId, unitMap)
                   }
                 >
-                  {truncateName(getUnitName(attackerId, unitMap))}
+                  {getUnitName(attackerId, unitMap)}
                 </th>
                 {targetIds.map((targetId) => {
                   const damage = attackerTargets?.get(targetId) ?? 0;

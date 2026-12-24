@@ -583,6 +583,7 @@ export async function runFastForwardBattle(
       prepared,
       campaign.unitCombatStates,
       stores.getRoster().pilots,
+      { campaign, crew: pilots },
     ),
     linkage,
   );

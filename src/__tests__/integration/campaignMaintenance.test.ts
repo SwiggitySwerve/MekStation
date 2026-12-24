@@ -92,6 +92,7 @@ const pilots = (
   createMaintenanceProcessor({
     roster: {
       getState: () => ({
+        units: [],
         pilots: entries as ICampaignRosterEntry[],
         applyPilotPatches: () => undefined,
       }),

@@ -65,6 +65,8 @@ const MESSAGE_KINDS: readonly (readonly [
   [/^Jumped to /, 'travel'],
   [/ promoted\b/, 'promoted'],
   [/ recovered$/, 'healed'],
+  [/ was killed in battle$/, 'killed'],
+  [/ was wounded in battle \(/, 'wounded'],
   [/ destroyed$/, 'destroyed'],
 ];
 
@@ -95,6 +97,8 @@ const WORD_KINDS: readonly (readonly [RegExp, LogKind])[] = [
   [/(?<=\()balance (?=-?[\d,.]+ C-)/, 'balance'],
   [/(?<=^Battle recorded: .*, )contract paid /, 'moneyIn'],
   [/ recovered$/, 'healed'],
+  [/ was killed in battle$/, 'killed'],
+  [/ was wounded in battle(?= \()/, 'wounded'],
   [/ destroyed$/, 'destroyed'],
 ];
 const WORDS = new RegExp(

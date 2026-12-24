@@ -133,7 +133,8 @@ export function planVolley(
     attacker.heatDissipation ?? BASE_HEAT_SINKS,
     perTurnHeatGenerated,
     movementHeat,
-    resource.heatLookaheadTurns,
+    // A unit without a heat scale never shuts down from heat.
+    attacker.tracksHeat === false ? 0 : resource.heatLookaheadTurns,
   );
 
   // Per `improve-bot-basic-combat-competence` task 5: the single-turn

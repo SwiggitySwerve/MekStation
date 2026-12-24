@@ -1,11 +1,8 @@
-import type {
-  VehicleLocation,
-  VTOLLocation,
-} from '@/types/construction/UnitLocation';
+import type { VehicleArmorLocation } from '@/types/gameplay';
 import type { IAttackerState, IGameState } from '@/types/gameplay';
 
 export type VehicleWeaponToHitContext = {
-  readonly vehicleMountLocation?: VehicleLocation | VTOLLocation;
+  readonly vehicleMountLocation?: VehicleArmorLocation;
   readonly vehicleIsTurretMounted?: boolean;
 };
 

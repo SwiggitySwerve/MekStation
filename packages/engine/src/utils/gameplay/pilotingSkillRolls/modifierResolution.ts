@@ -31,6 +31,7 @@ import {
 import { cockpitPilotingModifiers } from './cockpitModifier';
 import { reactorShutdownPSRModifier } from './environmentFactories';
 import { legPilotingModifiers } from './legModifiers';
+import { getPSRTrigger, isTerrainPSR } from './psrTrigger';
 import { type IPSRModifier, PSRTrigger } from './types';
 
 export interface IPSRResolutionOptions extends Pick<
@@ -49,6 +50,8 @@ export interface IPSRResolutionOptions extends Pick<
   readonly unitType?: string;
   /** The unit sprinted this turn. */
   readonly sprintedThisTurn?: boolean;
+  /** What the crew's campaign fatigue adds (`pilotingFatigueModifier`). */
+  readonly fatigueModifier?: number;
   readonly pilotingSkill?: number;
   /** False when nobody is awake to roll; the check then fails (`resolvePSR`). */
   readonly pilotConscious?: boolean;
@@ -80,6 +83,7 @@ interface INormalizedPSRResolutionOptions extends Pick<
   readonly destroyedLocations?: readonly string[];
   readonly unitType?: string;
   readonly sprintedThisTurn?: boolean;
+  readonly fatigueModifier?: number;
   readonly pilotingSkill?: number;
   readonly pilotConscious?: boolean;
   /** Recorded only for the cockpits that change a piloting roll. */
@@ -108,26 +112,6 @@ interface INormalizedPSRModifierInput extends INormalizedPSRResolutionOptions {
   readonly psr: IPendingPSR;
   readonly componentDamage: IComponentDamageState;
   readonly pilotWounds: number;
-}
-
-const TERRAIN_PSR_TRIGGERS = new Set<PSRTrigger>([
-  PSRTrigger.EnteringRubble,
-  PSRTrigger.RunningRoughTerrain,
-  PSRTrigger.MovingOnIce,
-  PSRTrigger.EnteringWater,
-  PSRTrigger.ExitingWater,
-  PSRTrigger.Skidding,
-  PSRTrigger.SwampBogDown,
-  PSRTrigger.BuildingCollapse,
-  PSRTrigger.BackwardLevelChange,
-]);
-
-function getPSRTrigger(psr: IPendingPSR): PSRTrigger {
-  return (psr.reasonCode ?? psr.triggerSource) as PSRTrigger;
-}
-
-function isTerrainPSR(psr: IPendingPSR): boolean {
-  return TERRAIN_PSR_TRIGGERS.has(getPSRTrigger(psr));
 }
 
 function isReadonlyStringArray(
@@ -173,6 +157,7 @@ export function normalizeResolutionOptions(
     headSensorHits: options.headSensorHits,
     weatherModifiers: options.weatherModifiers,
     sprintedThisTurn: options.sprintedThisTurn,
+    fatigueModifier: options.fatigueModifier,
   };
 }
 
@@ -208,6 +193,7 @@ function normalizeModifierInput(
       headSensorHits: input.headSensorHits,
       weatherModifiers: input.weatherModifiers,
       sprintedThisTurn: input.sprintedThisTurn,
+      fatigueModifier: input.fatigueModifier,
     };
   }
 
@@ -266,6 +252,12 @@ export function calculatePSRModifiers(
   if (input.sprintedThisTurn) {
     appendModifier(modifiers, 'Sprinting', 2, 'movement');
   }
+  appendModifier(
+    modifiers,
+    'Pilot Fatigue',
+    input.fatigueModifier ?? 0,
+    'fatigue',
+  );
   appendAdditionalPSRModifier(psr, modifiers);
   appendQuirkModifier(input, modifiers);
   appendTriggerSpaModifiers(input, modifiers);

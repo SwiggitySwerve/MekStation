@@ -90,11 +90,13 @@ export async function prepareEncounterBattle({
     throw new Error('Failed to load unit data for one or both forces');
 
   // The forecast starts from the same damage as the battle.
+  const campaign = getCampaignStore().getState().campaign;
   const gameUnits = roster
     ? withCampaignConditions(
         prepared,
-        getCampaignStore().getState().campaign?.unitCombatStates,
+        campaign?.unitCombatStates,
         useCampaignRosterStore.getState().pilots,
+        campaign ? { campaign, crew: pilots } : undefined,
       )
     : prepared.gameUnits;
 

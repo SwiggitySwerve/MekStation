@@ -22,14 +22,7 @@ export const MAJOR_EVENT_DEFINITIONS: ReadonlyMap<
       type: PrisonerEventType.RIOT,
       title: 'Prisoner Riot!',
       description: 'Prisoners have started a violent riot in the holding area!',
-      effects: [
-        { type: 'prisoner_casualty', count: 2 },
-        {
-          type: 'notification',
-          message: 'Guards injured suppressing riot',
-          severity: 'warning',
-        },
-      ],
+      effects: [{ type: 'prisoner_casualty', count: 2 }],
     },
   ],
   [
@@ -39,14 +32,7 @@ export const MAJOR_EVENT_DEFINITIONS: ReadonlyMap<
       title: 'Prisoner Murder',
       description:
         'A prisoner has been found dead. Suspected murder by fellow inmates.',
-      effects: [
-        { type: 'prisoner_casualty', count: 1 },
-        {
-          type: 'notification',
-          message: 'Prisoner found dead in holding',
-          severity: 'warning',
-        },
-      ],
+      effects: [{ type: 'prisoner_casualty', count: 1 }],
     },
   ],
   [
@@ -87,14 +73,7 @@ export const MAJOR_EVENT_DEFINITIONS: ReadonlyMap<
       type: PrisonerEventType.HOSTAGE,
       title: 'Hostage Situation',
       description: 'Prisoners have taken a guard hostage!',
-      effects: [
-        {
-          type: 'notification',
-          message: 'Guard taken hostage by prisoners!',
-          severity: 'critical',
-        },
-        { type: 'morale_change', value: -3 },
-      ],
+      effects: [{ type: 'morale_change', value: -3 }],
     },
   ],
   [
@@ -104,13 +83,7 @@ export const MAJOR_EVENT_DEFINITIONS: ReadonlyMap<
       title: 'Escape Rope Found',
       description:
         'Guards discover a makeshift rope hidden in the holding cells.',
-      effects: [
-        {
-          type: 'notification',
-          message: 'Escape attempt foiled - rope found',
-          severity: 'warning',
-        },
-      ],
+      effects: [],
     },
   ],
   [
@@ -137,13 +110,7 @@ export const MAJOR_EVENT_DEFINITIONS: ReadonlyMap<
       title: 'Undercover Agent',
       description:
         'One of the prisoners reveals themselves as an intelligence operative.',
-      effects: [
-        {
-          type: 'notification',
-          message: 'Enemy intelligence agent discovered among prisoners',
-          severity: 'warning',
-        },
-      ],
+      effects: [],
     },
   ],
   [

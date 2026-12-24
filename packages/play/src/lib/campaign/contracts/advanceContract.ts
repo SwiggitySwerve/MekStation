@@ -133,7 +133,7 @@ export function advanceContract(
   events.push(
     {
       type: 'contract_fulfilled',
-      description: `Contract ${contract.id} fulfilled (${verdict.verdict})`,
+      description: `Contract "${contract.name}" fulfilled (${verdict.verdict})`,
       severity: 'info',
       data: {
         contractId: contract.id,

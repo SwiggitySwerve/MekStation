@@ -125,6 +125,9 @@ export function isBattleOutcomeApplied(
   return (campaign.processedBattleIds ?? []).includes(matchId);
 }
 
+const counted = (count: number, word: string): string =>
+  `${count} ${word}${count === 1 ? '' : 's'}`;
+
 const NO_EFFECTS: IBattleOutcomeEffects = {
   contractFulfilled: null,
   quarantineRecords: [],
@@ -288,10 +291,17 @@ export function planBattleOutcome({
         plan,
       })
     : { campaign: updatedCampaign, events: [] };
+  const mission = missions.get(outcome.contractId ?? '');
   const events: IDayEvent[] = [
     {
       type: 'post_battle_applied',
-      description: `Battle ${outcome.matchId} resolved: ${pilotsUpdated.length} pilot(s), ${unitsUpdated.length} unit(s) updated`,
+      description: [
+        'Battle recorded',
+        mission && ` for "${mission.name}"`,
+        `: ${counted(pilotsUpdated.length, 'pilot')}, ${counted(unitsUpdated.length, 'unit')}`,
+      ]
+        .filter(Boolean)
+        .join(''),
       severity: 'info',
       data: {
         matchId: outcome.matchId,
@@ -330,7 +340,7 @@ export function planBattleOutcome({
   if (contractDelta?.flippedToTerminal) {
     events.push({
       type: 'contract_fulfilled',
-      description: `Contract ${contractDelta.contract.id} fulfilled (${contractDelta.contract.status})`,
+      description: `Contract "${contractDelta.contract.name}" fulfilled (${contractDelta.contract.status})`,
       severity: 'info',
       data: {
         contractId: contractDelta.contract.id,
@@ -354,6 +364,22 @@ export function planBattleOutcome({
     );
   }
   events.push(...losses.events);
+  for (const entry of roster) {
+    const patch = pilotPatches.get(entry.pilotId);
+    const killed =
+      patch?.status === CampaignPilotStatus.KIA &&
+      entry.status !== CampaignPilotStatus.KIA;
+    if (!killed && !((patch?.wounds ?? 0) > entry.wounds)) continue;
+    events.push(
+      personnelNews(
+        entry.pilotId,
+        killed
+          ? `${entry.pilotName} was killed in battle`
+          : `${entry.pilotName} was wounded in battle (${patch?.wounds}/6)`,
+        { matchId: outcome.matchId },
+      ),
+    );
+  }
   // `Fatigue.java:189-236` (e7adc2c) reports after every gain, and only for
   // people still alive.
   for (const entry of roster) {

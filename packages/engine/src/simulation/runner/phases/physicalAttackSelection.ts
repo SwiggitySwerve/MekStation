@@ -27,6 +27,7 @@ import { raisedShieldArms } from '@/utils/gameplay/shields';
 import { itemAt } from '@/utils/indexed';
 
 import type { IAIPlayer } from '../../ai/IAIPlayer';
+import type { IWeapon } from '../../ai/types';
 import type { SeededRandom } from '../../core/SeededRandom';
 
 import {
@@ -48,6 +49,7 @@ type PhysicalAttackUnit = IGameState['units'][string];
 type PhysicalAttackComponentDamage = IPhysicalAttackInput['componentDamage'];
 
 interface PhysicalAttackWeaponUsage {
+  readonly attackerFiredThisTurn: boolean;
   readonly weaponsFiredFromLeftArm: readonly string[];
   readonly weaponsFiredFromRightArm: readonly string[];
   readonly weaponsFiredFromEitherArm: readonly string[];
@@ -126,6 +128,8 @@ export function selectPhysicalAttack(options: {
   readonly turn?: number;
   /** The only types the computer may choose; any when absent. */
   readonly attackTypes?: readonly PhysicalAttackType[];
+  /** The weapons still to fire this turn, before the weapon phase. */
+  readonly shootingStillAhead?: readonly IWeapon[];
   /** The number a selected attack needs to hit, null when it is refused. */
   readonly toHitFor?: (selection: PhysicalAttackSelection) => number | null;
 }): PhysicalAttackSelection | undefined {
@@ -209,6 +213,7 @@ function botPhysicalAttackSelection(options: {
   readonly weaponUsage: PhysicalAttackWeaponUsage;
   readonly movement: PhysicalAttackMovementContext;
   readonly attackTypes?: readonly PhysicalAttackType[];
+  readonly shootingStillAhead?: readonly IWeapon[];
   readonly toHitFor?: (selection: PhysicalAttackSelection) => number | null;
 }): PhysicalAttackSelection | undefined {
   const { componentDamage, movement, toHitFor, weaponUsage } = options;
@@ -217,6 +222,7 @@ function botPhysicalAttackSelection(options: {
     options.enemies.map((enemy) => toAIUnitState(enemy)),
     {
       attackTypes: smallUnitMeleeTypes(options.unit) ?? options.attackTypes,
+      shootingStillAhead: options.shootingStillAhead,
       attackerTonnage: options.unit.tonnage ?? DEFAULT_TONNAGE,
       pilotingSkill: options.unit.piloting ?? DEFAULT_PILOTING,
       weapons: carriedPhysicalWeapons(options.unit.criticalSlotManifest).map(

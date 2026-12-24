@@ -4,6 +4,18 @@ describe('campaignLogLine', () => {
   // Each word an icon says is written as <kind>.
   it.each([
     [
+      'personnel',
+      'Ari Voss was killed in battle',
+      'killed',
+      'Ari Voss<killed>',
+    ],
+    [
+      'personnel',
+      'Ari Voss was wounded in battle (2/6)',
+      'wounded',
+      'Ari Voss<wounded> (2/6)',
+    ],
+    [
       'finances',
       'Spent 4,000 C-bills — fuel (balance 9 C-bills)',
       'moneyOut',

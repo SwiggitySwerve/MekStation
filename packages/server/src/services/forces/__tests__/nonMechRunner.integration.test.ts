@@ -190,7 +190,7 @@ async function duelSession(ref: string, definition?: unknown) {
 }
 
 it.each(['vehicles', 'aerospace'] as const)(
-  'keeps portable weapon quirks out of the %s construction snapshot',
+  'records the weapon quirks of a saved %s with its construction',
   (family) => {
     const definition = savedDefinition(family);
     const recorded = parseCustomCombatDefinition(
@@ -200,8 +200,9 @@ it.each(['vehicles', 'aerospace'] as const)(
       },
       definition.id,
     );
-    expect(recorded).not.toBeNull();
-    expect(recorded).not.toHaveProperty('weaponQuirks');
+    expect(recorded).toMatchObject({
+      weaponQuirks: { 'FR:0:PPC': ['accurate'] },
+    });
   },
 );
 

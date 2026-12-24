@@ -259,6 +259,7 @@ const COMBAT_RANGED_PAYLOAD_SCHEMAS = {
         'WeaponJammed',
         'AttackerEvading',
         'AttackerSprinted',
+        'AttackerCharging',
       ]),
       details: z.string().optional(),
     })

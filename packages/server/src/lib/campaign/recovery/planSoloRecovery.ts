@@ -1,9 +1,10 @@
-import type { ISoloRecoveryWork } from '@/lib/campaign/recovery/soloRecoveryWork';
-import type { IDesignTechnology } from '@/lib/finances/equipmentPrice';
 /**
  * Quote and apply the same projected day. The browser receives only the
  * quote. The service re-derives the order from the current source at commit.
  */
+import type { ICampaignDayStores } from '@/lib/campaign/campaignDayStores';
+import type { ISoloRecoveryWork } from '@/lib/campaign/recovery/soloRecoveryWork';
+import type { IDesignTechnology } from '@/lib/finances/equipmentPrice';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type {
@@ -32,6 +33,11 @@ import {
 import { createDailyCostsProcessor } from '@/lib/campaign/processors/dailyCostsProcessor';
 import { createFinancialProcessor } from '@/lib/campaign/processors/financialProcessor';
 import { projectReadinessAuthority } from '@/lib/campaign/readiness/selectUnitReadiness';
+import {
+  previewSoloDayChecks,
+  runSoloDayChecks,
+  soloDayStores,
+} from '@/lib/campaign/recovery/soloDayChecks';
 import {
   recoverPilotOverTime,
   soloPilotOrders,
@@ -101,6 +107,18 @@ function restOrders(
     }));
 }
 
+/** Charge one day's pay, upkeep and loans, if this campaign has them. */
+function payDay(today: ICampaign, stores: ICampaignDayStores): ICampaign {
+  if (!today.options.soloDailyCosts) return today;
+  return [
+    createDailyCostsProcessor(stores),
+    createFinancialProcessor(stores),
+  ].reduce(
+    (current, step) => step.process(current, today.currentDate).campaign,
+    today,
+  );
+}
+
 /**
  * The company's finances and loans after a number of days, by the same
  * processors any other campaign day runs. Each day is charged once and kept,
@@ -113,46 +131,16 @@ function companyDays(
 ): (days: number) => ICampaign {
   if (!campaign.options.soloDailyCosts) return () => campaign;
   const pilots = roster.pilots.map(deserializeRosterEntry);
-  const stores = {
-    roster: {
-      getState: () => ({
-        pilots,
-        applyPilotPatches: notWritten,
-      }),
-    },
-    vault: {
-      getState: () => ({
-        pilots: [...vault.values()],
-        vaultLoaded: true,
-        loadPilots: notWritten,
-        savePilotAwards: notWritten,
-      }),
-      setState: notWritten,
-    },
-    markUnsavedPilotAwards: notWritten,
-    quarantineUnappliedDeltas: notWritten,
-  };
-  const steps = [
-    createDailyCostsProcessor(stores),
-    createFinancialProcessor(stores),
-  ];
+  const stores = soloDayStores(pilots, vault, undefined, roster.units);
   const after = [campaign];
   return (days) => {
     while (after.length <= days) {
       const today = itemAt(after, after.length - 1);
-      const paid = steps.reduce(
-        (current, step) => step.process(current, today.currentDate).campaign,
-        today,
-      );
+      const paid = payDay(today, stores);
       after.push({ ...paid, currentDate: nextCampaignDay(today.currentDate) });
     }
     return itemAt(after, days);
   };
-}
-
-/** Pay and upkeep only read the roster and the vault. */
-function notWritten(): never {
-  throw new Error('Daily costs must not write to the roster or the vault');
 }
 
 function projectElapsedDays(
@@ -255,6 +243,7 @@ function projectOrder(
   source: ISoloAuthority,
   campaign: ICampaign,
   roster: SerializedCampaignRosterState,
+  vault: ReadonlyMap<string, IPilot>,
   work: ISoloRecoveryWork,
   afterDays: (days: number) => ICampaign,
 ): ISoloRecoveryPlan {
@@ -303,8 +292,15 @@ function projectOrder(
     (balance.isNegative() && amount.isPositive()
       ? 'The company cannot afford this order.'
       : undefined);
+  const checks = previewSoloDayChecks(
+    campaign,
+    roster,
+    order.days,
+    work.pilot?.pilotId,
+  );
   const terms = {
     ...order,
+    ...(checks && { checks }),
     details,
     endsOn,
     readiness,
@@ -327,15 +323,30 @@ function projectOrder(
       amount,
       description: `${order.title} · ${order.days} ${order.days === 1 ? 'day' : 'days'}`,
     };
+    const dice =
+      checks &&
+      runSoloDayChecks({
+        campaign,
+        roster,
+        vault,
+        ordered: work,
+        after: updated,
+        payDay,
+      });
+    const paid: ICampaignWithCommand = dice ? dice.company : company;
     return {
       ...updated,
+      ...dice?.changes,
       recentlyAppliedOutcomes: campaign.recentlyAppliedOutcomes?.filter(
         (outcome) => isWithinOutcomeRetention(outcome, date),
       ),
-      ...(company.loans && { loans: company.loans }),
+      ...(paid.loans && { loans: paid.loans }),
       finances: serializeFinances({
-        ...finances,
-        ...recordTransaction(finances, transaction),
+        ...paid.finances,
+        ...recordTransaction(paid.finances, {
+          ...transaction,
+          ...(dice && { notes: dice.notes }),
+        }),
       }),
     };
   };
@@ -362,6 +373,6 @@ export function planSoloRecovery(
   ];
   const afterDays = companyDays(campaign, roster, vault);
   return orders.map((work) =>
-    projectOrder(source, campaign, roster, work, afterDays),
+    projectOrder(source, campaign, roster, vault, work, afterDays),
   );
 }

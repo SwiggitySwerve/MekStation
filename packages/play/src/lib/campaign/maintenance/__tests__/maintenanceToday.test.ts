@@ -121,7 +121,11 @@ describe('maintenance checks', () => {
   it('stand still while maintenance is off, and count MekHQ quiet days', () => {
     const step = createMaintenanceProcessor({
       roster: {
-        getState: () => ({ pilots: [], applyPilotPatches: () => undefined }),
+        getState: () => ({
+          pilots: [],
+          units: [],
+          applyPilotPatches: () => undefined,
+        }),
       },
     });
     const counted = (campaign: ICampaign) =>

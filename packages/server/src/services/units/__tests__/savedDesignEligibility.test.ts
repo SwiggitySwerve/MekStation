@@ -196,16 +196,11 @@ describe('readSavedDesignEligibility', () => {
     expectAgreesWithOwners(id);
   });
 
-  it('refuses a vehicle with six armor sides, which no battle can use', () => {
+  it('accepts a saved vehicle with six armor sides', () => {
     const id = savedVehicle('vehicles:soarece-superheavy-mbt');
     const result = readSavedDesignEligibility(id)!;
-    expect(result.combat).toEqual({
-      eligible: false,
-      reason: SavedDesignEligibilityReason.SIX_ARMOR_SIDES,
-      message: expect.stringContaining('six armor sides'),
-      nextStep: expect.any(String),
-    });
-    expect(listServerCustomCombatRefs()).toEqual([]);
+    expect(result.combat).toMatchObject({ eligible: true });
+    expect(result.solo).toMatchObject({ eligible: true });
     expectAgreesWithOwners(id);
   });
 

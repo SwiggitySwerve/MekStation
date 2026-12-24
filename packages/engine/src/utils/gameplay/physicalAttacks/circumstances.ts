@@ -10,11 +10,14 @@ import {
 import { unitAbilityIds } from '../spaModifiers/canonicalize';
 import {
   calculateAttackerMovementModifier,
+  calculateTargetSkiddedModifier,
   calculateTargetSprintedModifier,
   calculateTMM,
 } from '../toHit/movementModifiers';
 import { buildWeaponAttackTargetToHitState } from '../toHit/stateHydration';
+import { vehicleSixSideClass } from '../vehicleSixSides';
 import { attackerTorsoArcTo } from '../weaponMountFiringArc';
+import { gasAttackFacts } from './gasAttack';
 import { isMuleKick } from './kickLeg';
 import { legAttackFacts } from './legAttack';
 import { swarmFacts } from './swarmAttack';
@@ -37,6 +40,7 @@ export function physicalAttackCircumstances(
   | 'targetDodgeModifier'
   | 'targetIsAirborne'
   | 'attackerHasModularArmor'
+  | 'targetIsLargeSupport'
   | 'attackerCriticalSlots'
   | 'targetCriticalSlots'
   | 'targetArcFromTorso'
@@ -44,6 +48,7 @@ export function physicalAttackCircumstances(
   | 'attackerIsTripod'
   | 'muleKick'
   | 'legAttack'
+  | 'gasAttack'
   | 'swarm'
 > {
   const attackerMovementModifier =
@@ -66,6 +71,7 @@ export function physicalAttackCircumstances(
 
   const facts = buildWeaponAttackTargetToHitState(target, false);
   const legAttack = legAttackFacts(attacker, target);
+  const gasAttack = gasAttackFacts(attacker, target);
   const targetArcFromTorso = attackerTorsoArcTo(attacker, target.position);
   // The legs' facing, not the torso's (KickAttackAction.java:256-273).
   const legsArc = determineArc(
@@ -82,6 +88,10 @@ export function physicalAttackCircumstances(
     ...own,
     targetCriticalSlots: target.criticalSlotManifest,
     ...(legAttack && { legAttack }),
+    ...(gasAttack && { gasAttack }),
+    ...(target.combatState?.kind === 'vehicle' &&
+      vehicleSixSideClass(target.combatState.state.armor, target.unitType) ===
+        'large_support' && { targetIsLargeSupport: true }),
     ...(swarm && { swarm }),
     targetArcFromTorso,
     // A tripod kicks where its torso faces (KickAttackAction.java:256).
@@ -90,7 +100,8 @@ export function physicalAttackCircumstances(
     muleKick: isMuleKick(attacker, target),
     targetMovementModifier:
       calculateTMM(facts.movementType, facts.hexesMoved, facts).value +
-      (calculateTargetSprintedModifier(facts.sprintedThisTurn)?.value ?? 0),
+      (calculateTargetSprintedModifier(facts.sprintedThisTurn)?.value ?? 0) +
+      (calculateTargetSkiddedModifier(facts.skiddedThisTurn)?.value ?? 0),
     targetProne: facts.prone,
     targetImmobile: facts.immobile,
     targetDodgeModifier: calculateDodgeManeuverModifier(

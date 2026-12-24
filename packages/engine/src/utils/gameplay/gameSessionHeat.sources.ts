@@ -19,6 +19,7 @@ import type {
 } from './gameSessionHeat.types';
 
 import { analyzeTurnAttackLifecycle } from './attackResolutionLifecycle';
+import { tracksHeat } from './damage/plasmaCannon';
 import { externalHeatTaken } from './damage/targetHeat';
 import { calculateEnvironmentalHeatModifier } from './environmentalModifiers';
 import { flawedCoolingHeat } from './flawedCooling';
@@ -197,8 +198,18 @@ function firingHeatForUnit(
       event.type !== GameEventType.AMSInterception
     )
       continue;
-    const { defenderId, heat } = event.payload as IAMSInterceptionPayload;
-    if (defenderId === context.unitId) heatFromWeapons += heat ?? 0;
+    const { defenderId, amsWeaponId, heat } =
+      event.payload as IAMSInterceptionPayload;
+    // The cooling quirks of the mount count (MissileWeaponHandler.java:580-582).
+    if (defenderId === context.unitId && heat) {
+      heatFromWeapons += applyWeaponCoolingQuirks(
+        heat,
+        amsWeaponId,
+        undefined,
+        context.unitState,
+        context.unit,
+      );
+    }
   }
 
   return (
@@ -274,6 +285,9 @@ function appendPositiveHeatGeneratedEvents(
       addsToRunningHeat: true,
     },
   ];
+
+  // Only 'Mechs and aerospace fighters keep heat (Entity.java:6046-6047).
+  if (!tracksHeat(context.unitState)) return session;
 
   let currentSession = session;
   let runningHeat = context.unitState.heat;
@@ -372,6 +386,11 @@ export function appendHeatSourcesAndDissipation(
   context: HeatPhaseUnitContext,
   turnEvents: readonly IGameEvent[],
 ): IGameSession {
+  // A battle saved by an older version can hold a vehicle that has heat; that
+  // still cools away.
+  if (!tracksHeat(context.unitState) && context.unitState.heat === 0) {
+    return session;
+  }
   const totals = collectHeatSourceTotals(turnEvents, context);
   const heatGeneratedSession = appendPositiveHeatGeneratedEvents(
     session,

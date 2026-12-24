@@ -15,11 +15,13 @@ import {
   getAllowedPhysicalAttackCount,
   type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
+import { withDeclaredMovementAttack } from '@/utils/gameplay/physicalAttacks/chargeAndFire';
 import { hasEarlyAttackInReach } from '@/utils/gameplay/physicalTiming';
 import { unitAbilityIds } from '@/utils/gameplay/spaModifiers/canonicalize';
 import { entryAt } from '@/utils/indexed';
 
 import type { IAIPlayer } from '../../ai/IAIPlayer';
+import type { IWeapon } from '../../ai/types';
 import type { SeededRandom } from '../../core/SeededRandom';
 import type { InvariantRunner } from '../../invariants/InvariantRunner';
 import type { IViolation } from '../../invariants/types';
@@ -49,6 +51,7 @@ export function runPhysicalAttackPhase(options: {
   manifestsByUnit?: Map<string, CriticalSlotManifest>;
   environmentalConditions?: IEnvironmentalConditions;
   early?: boolean;
+  weaponsByUnit?: ReadonlyMap<string, readonly IWeapon[]>;
 }): IGameState {
   const {
     botPlayer,
@@ -85,6 +88,7 @@ export function runPhysicalAttackPhase(options: {
     manifestsByUnit,
     environmentalConditions: options.environmentalConditions,
     early: options.early,
+    weaponsByUnit: options.weaponsByUnit,
   });
 
   // Declare in turn order, then resolve in that order, so a unit an earlier
@@ -98,7 +102,19 @@ export function runPhysicalAttackPhase(options: {
       ...turnOptions(unitId),
       attackTypes,
     });
-    if (declaration) declarations.push(declaration);
+    if (declaration) {
+      declarations.push(declaration);
+      // It now counts for the weapon phase, which follows the early window.
+      const attacker = entryAt(currentState.units, unitId);
+      const marked = withDeclaredMovementAttack(
+        attacker,
+        declaration.selection.attackType,
+      );
+      currentState = {
+        ...currentState,
+        units: { ...currentState.units, [unitId]: marked },
+      };
+    }
     return declaration;
   };
   // An attack declared before shooting is the turn's one melee.

@@ -26,6 +26,8 @@ export interface EventTimelineProps {
    * followed. The listed events when absent.
    */
   history?: readonly IBaseEvent[];
+  /** Buttons for the open event */
+  eventActions?: (event: IBaseEvent) => React.ReactNode;
   /** Click handler for individual events */
   onEventClick?: (event: IBaseEvent) => void;
   /** Callback when user scrolls near the bottom (for infinite scroll) */
@@ -53,6 +55,7 @@ const dayOf = (event: IBaseEvent): string =>
 export function EventTimeline({
   events,
   history = events,
+  eventActions,
   onEventClick,
   onLoadMore,
   hasMore = false,
@@ -117,6 +120,7 @@ export function EventTimeline({
                 event={event}
                 cause={event.causedBy && byId.get(event.causedBy.eventId)}
                 history={history}
+                actions={selectedEventId === event.id && eventActions?.(event)}
                 onClick={onEventClick ? () => onEventClick(event) : undefined}
                 isSelected={selectedEventId === event.id}
               />

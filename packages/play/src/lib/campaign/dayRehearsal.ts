@@ -27,12 +27,14 @@ export interface IDayRehearsal {
 /** Stores that start as `live` is now and keep every write to themselves. */
 function copiedStores(live: ICampaignDayStores): ICampaignDayStores {
   let rosterPilots = live.roster.getState().pilots;
+  const { units } = live.roster.getState();
   const vault = live.vault.getState();
   let vaultPilots = vault.pilots;
   return {
     roster: {
       getState: () => ({
         pilots: rosterPilots,
+        units,
         applyPilotPatches: (patches) => {
           rosterPilots = rosterPilots.map((pilot) => ({
             ...pilot,

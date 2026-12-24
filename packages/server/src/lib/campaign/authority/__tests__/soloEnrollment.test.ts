@@ -189,6 +189,7 @@ describe('buildSoloEnrollment', () => {
         personnelMarketStyle: 'disabled',
         unitMarketMethod: 'none',
         soloDailyCosts: true,
+        soloDayChecks: true,
       };
       expect(body.options).toEqual(options);
       expect(body.finances.balance).toBe(options.startingFunds);

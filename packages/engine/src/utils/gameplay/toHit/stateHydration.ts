@@ -23,12 +23,13 @@ import { isStealthArmorActive } from '../electronicWarfare/fromUnits';
 import { proneFireModifier } from '../proneFire';
 import { unitSensorHits } from '../sensorDamage';
 import { shieldToHitByWeapon } from '../shields';
-import { hasSPA, unitAbilityIds } from '../spaModifiers/canonicalize';
+import { unitAbilityIds } from '../spaModifiers/canonicalize';
 import {
   deriveVehicleToHitContext,
   type VehicleWeaponToHitContext,
 } from '../vehicleToHitContext';
 import { rangedCrewHitModifiers } from './damageModifiers';
+import { isLargeTarget } from './largeTarget';
 
 interface IWeaponToHitDescriptor extends VehicleWeaponToHitContext {
   readonly id: string;
@@ -96,6 +97,10 @@ export function buildWeaponAttackAttackerToHitState(
     gunnery,
     unitType: unit.unitType,
     combatStateKind: unit.combatState?.kind,
+    ...(unit.combatState?.kind === 'platoon' &&
+      unit.combatState.state.pheromoneImpaired && {
+        pheromoneImpaired: true,
+      }),
     ...deriveVehicleToHitContext(
       unit,
       calledShotOptions.volley ?? (weapon ? [weapon] : []),
@@ -200,6 +205,7 @@ export function buildWeaponAttackTargetToHitState(
     hullDown: unit.hullDown ?? false,
     ...(unit.isStuck && { stuck: true }),
     ...(isStealthArmorActive(unit) && { stealthArmorActive: true }),
+    ...(isLargeTarget(unit) && { largeTarget: true }),
     ...(unit.combatState?.kind === 'squad' && {
       squadConcealment: {
         stealthKind: unit.combatState.state.stealthKind,
@@ -215,6 +221,7 @@ export function buildWeaponAttackTargetToHitState(
     isEvading: unit.isEvading,
     evasionBonus: unit.evasionBonus,
     sprintedThisTurn: unit.sprintedThisTurn,
+    ...(unit.skiddedThisTurn ? { skiddedThisTurn: true } : {}),
     terrainFeatures,
   };
 }

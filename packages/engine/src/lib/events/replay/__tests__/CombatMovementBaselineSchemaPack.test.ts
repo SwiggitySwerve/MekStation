@@ -34,6 +34,7 @@ const INVENTORY_MOVEMENT_DISCRIMINANTS = [
   'movement_declared',
   'movement_invalid',
   'movement_locked',
+  'movement_interrupted',
   'runtime_movement_state_changed',
   'movement_enhancement_activated',
   'facing_changed',
@@ -77,6 +78,11 @@ const MUTATIONS: Readonly<
     (p) => delete p['reason'],
     (p) => (p['retryable'] = true),
     (p) => (p['reason'] = 'OutOfFuel'),
+  ],
+  movement_interrupted: [
+    (p) => delete p['path'],
+    (p) => (p['cause'] = 'trip'),
+    (p) => (p['mpUsed'] = 2),
   ],
   movement_locked: [
     (p) => delete p['unitId'],
@@ -197,6 +203,16 @@ describe('combat movement baseline schema pack', () => {
       }
     },
   );
+
+  it('accepts the backward entries of a mixed move', () => {
+    const payload = {
+      ...clone(LEGACY_MOVEMENT_DECLARED_PAYLOAD),
+      backwardHexes: [1],
+    };
+    expect(() =>
+      registry.upcast('movement_declared', 1, payload),
+    ).not.toThrow();
+  });
 
   it('fails closed on unknown discriminants and unknown versions', () => {
     expect(() => registry.upcast('movement_undone', 1, {})).toThrow(

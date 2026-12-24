@@ -27,6 +27,7 @@ import {
   type IGameSession,
   type IHexCoordinate,
 } from '@/types/gameplay';
+import { diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
 import {
   advancePhase,
   appendEvent,
@@ -104,7 +105,7 @@ describe('interactive terrain PSRs on the AI, engine and P2P paths', () => {
       .map((event) => event.type);
   }
 
-  it('T-I7 P2P host translation emits declare, PSR, lock with dense sequences, queued once', () => {
+  it('T-I7 P2P host translation emits declare, PSR, lock with dense sequences, rolled once', () => {
     const HOST = 'host-peer';
     const GUEST = 'guest-peer';
     let session = createGameSession(
@@ -152,6 +153,8 @@ describe('interactive terrain PSRs on the AI, engine and P2P paths', () => {
           ['guest-0', { walkMP: 4, runMP: 6, jumpMP: 0 }],
         ]),
         weaponsByUnit: new Map(),
+        // The water is rolled on the way, with the host's dice: a pass.
+        diceRoller: diceRollerFromD6(() => 6),
       },
     );
 
@@ -160,12 +163,14 @@ describe('interactive terrain PSRs on the AI, engine and P2P paths', () => {
     expect(result.events.map((event) => event.type)).toEqual([
       GameEventType.MovementDeclared,
       GameEventType.PSRTriggered,
+      GameEventType.PSRResolved,
       GameEventType.MovementLocked,
     ]);
     expect(result.events.map((event) => event.sequence)).toEqual([
       session.events.length,
       session.events.length + 1,
       session.events.length + 2,
+      session.events.length + 3,
     ]);
     expect(psrTuples(result.events)).toEqual([
       [PSRTrigger.EnteringWater, -1, 'movement-step:0'],
@@ -175,6 +180,6 @@ describe('interactive terrain PSRs on the AI, engine and P2P paths', () => {
       (next, event) => appendEvent(next, event),
       session,
     );
-    expect(applied.currentState.units['guest-0'].pendingPSRs).toHaveLength(1);
+    expect(applied.currentState.units['guest-0'].pendingPSRs).toEqual([]);
   });
 });

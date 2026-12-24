@@ -27,6 +27,11 @@ export interface IPrisoner {
   readonly bondsmanFrom?: string;
   /** The contract's end has been dealt with, so it offers no second ransom. */
   readonly contractEnded?: boolean;
+  /**
+   * Wounds they had when taken. They heal with time from `capturedOn`; a
+   * prisoner still wounded takes two places of the holding capacity.
+   */
+  readonly wounds?: number;
 }
 
 /**

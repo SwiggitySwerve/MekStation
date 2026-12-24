@@ -393,7 +393,7 @@ test('E2E-77 seated non-host rewind commit is refused and leak-safe @conflict-pa
     expect(guestToken.playerId).not.toBe(live.hostToken.playerId);
     expect(guestToken.token.length).toBeGreaterThan(0);
     await openGmRewindControls(hostPage);
-    await openBattleDetails(guestPage, 'Match details');
+    await openBattleDetails(guestPage, 'Match Details');
     await expect(guestPage.getByTestId('networked-surface-side')).toBeVisible();
     await expect(
       hostPage.getByTestId('networked-gm-rewind-controls'),

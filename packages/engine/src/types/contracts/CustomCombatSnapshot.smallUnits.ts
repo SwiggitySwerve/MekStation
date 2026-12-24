@@ -89,6 +89,7 @@ export const battleArmorSnapshot = z
       'hasModularTurret',
       'abilities',
       'quirks',
+      'weaponQuirks',
     ),
   })
   .strict()

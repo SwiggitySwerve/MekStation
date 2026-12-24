@@ -297,6 +297,7 @@ export function moveAction(
   facing: number,
   movementType: SoloMovementType,
   backward = false,
+  shakeOffSwarm = false,
 ): CampaignAction {
   return {
     kind: 'Move',
@@ -305,6 +306,7 @@ export function moveAction(
     facing,
     movementType,
     ...(backward ? { backward } : {}),
+    ...(shakeOffSwarm ? { shakeOffSwarm: true as const } : {}),
   };
 }
 

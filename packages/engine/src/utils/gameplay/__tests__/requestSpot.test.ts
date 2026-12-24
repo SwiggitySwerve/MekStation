@@ -17,11 +17,11 @@ import {
   createGameSession,
   requestSpot,
   rollInitiative,
-  spotRefusal,
   startGame,
 } from '../gameSession';
 import { applyEvent } from '../gameState';
 import { createMinimalGrid } from '../sessionTerrain';
+import { spotRefusal } from '../spotRefusal';
 
 function units(): readonly IGameUnit[] {
   return [
