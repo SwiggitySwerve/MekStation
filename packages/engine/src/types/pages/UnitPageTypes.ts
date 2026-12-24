@@ -72,6 +72,8 @@ export interface IUnitDetails
   movement?: IMovementConfig;
   equipment?: IMountedEquipmentEntry[];
   metadata?: IPageUnitMetadata;
+  /** Gun emplacements only. */
+  isTurret?: boolean;
 }
 
 /**

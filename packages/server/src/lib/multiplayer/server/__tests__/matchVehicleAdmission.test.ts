@@ -5,7 +5,7 @@ it('refuses a hosted battle with a gun emplacement and says why', async () => {
     assertMatchVehiclesCanBattle([
       { unitId: 'u1', unitRef: 'gunemplacements:x', side: 'player' },
     ]),
-  ).rejects.toThrow(/Gun emplacements cannot fight yet/);
+  ).rejects.toThrow(/Gun emplacements are for look-up only/);
 });
 
 it.each(['infantry:foot-platoon-rifle', 'battlearmor:any-squad'])(

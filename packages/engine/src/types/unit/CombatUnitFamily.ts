@@ -1,6 +1,11 @@
 import { SuperHeavyVehicleLocation } from '@/types/construction/UnitLocation';
 
-import { parseUnitReference, type UnitFamily } from './UnitIndex';
+import {
+  isLookUpOnlyFamily,
+  LOOK_UP_ONLY_REFUSAL,
+  parseUnitReference,
+  type UnitFamily,
+} from './UnitIndex';
 
 /** Families a Quick Game or an encounter can field. */
 export const SKIRMISH_UNIT_FAMILIES = [
@@ -15,12 +20,9 @@ export function isSkirmishFamily(family: UnitFamily = 'battlemechs'): boolean {
   return SKIRMISH_UNIT_FAMILIES.some((supported) => supported === family);
 }
 
-const GUN_EMPLACEMENT_REFUSAL =
-  'Gun emplacements cannot fight yet: battles do not model a gun on a building. You can view it on its unit page; choose another unit.';
-
 /** Throws for a family no battle can field. */
 export function assertCombatFamily(family?: UnitFamily): void {
-  if (family === 'gunemplacements') throw new Error(GUN_EMPLACEMENT_REFUSAL);
+  if (isLookUpOnlyFamily(family)) throw new Error(LOOK_UP_ONLY_REFUSAL);
   if (!isSkirmishFamily(family)) {
     throw new Error(`Unsupported combat unit family: ${family}`);
   }
@@ -28,7 +30,7 @@ export function assertCombatFamily(family?: UnitFamily): void {
 
 export function assertSkirmishUnitReference(reference: string): void {
   const { family } = parseUnitReference(reference);
-  if (family === 'gunemplacements') assertCombatFamily(family);
+  if (isLookUpOnlyFamily(family)) assertCombatFamily(family);
   if (!isSkirmishFamily(family))
     throw new Error(
       'This unit family is not supported in combat. Pick a BattleMech, vehicle, aerospace unit, infantry platoon or battle armor squad; capital ships are read-only.',
@@ -46,16 +48,15 @@ export class UnsupportedBattleUnitError extends Error {
 /**
  * Why a campaign or hosted battle cannot use a unit of this family, or
  * undefined. They carry a unit's state to other turns and other players'
- * screens, and neither does that yet for troopers. No battle fields a gun
- * emplacement.
+ * screens, and neither does that yet for troopers. No battle fields a family
+ * that is for look-up only.
  */
 export function familyBattleRefusal(
   name: string,
   battle: 'campaign' | 'hosted',
   family: UnitFamily | undefined,
 ): string | undefined {
-  if (family === 'gunemplacements')
-    return `${name}: ${GUN_EMPLACEMENT_REFUSAL}`;
+  if (isLookUpOnlyFamily(family)) return `${name}: ${LOOK_UP_ONLY_REFUSAL}`;
   return family === 'infantry' || family === 'battlearmor'
     ? `${name} is infantry, and ${battle} battles cannot use infantry or battle armor yet. Choose another unit, or play it in a Quick Game or an encounter.`
     : undefined;

@@ -24,7 +24,10 @@ import {
   projectCustomUnitMetadata,
 } from '@/services/units/customUnitMetadata';
 import { mapRowsSkippingFailures } from '@/services/units/unitIndexMapper';
-import { isReadOnlyUnitDefinition } from '@/services/units/unitLoaderService/definitionTypes';
+import {
+  isLookUpOnlyDefinition,
+  isReadOnlyUnitDefinition,
+} from '@/services/units/unitLoaderService/definitionTypes';
 import {
   type ICustomUnitRecord,
   type ICustomUnitIndexEntry,
@@ -34,6 +37,7 @@ import {
   UnitErrorCode,
   type ICloneNameSuggestion,
 } from '@/types/persistence/UnitPersistence';
+import { LOOK_UP_ONLY_REFUSAL } from '@/types/unit/UnitIndex';
 import { generateUUID } from '@/utils/uuid';
 
 import { getSQLiteService } from '../persistence/SQLiteService';
@@ -68,6 +72,19 @@ export function malformedStoredUnitDataResult(): IUnitOperationResult {
   };
 }
 
+/** The refusal of a design no player may save, or undefined. */
+function lookUpOnlyResult(data: unknown): IUnitOperationResult | undefined {
+  return isLookUpOnlyDefinition(data)
+    ? {
+        success: false,
+        error: {
+          message: LOOK_UP_ONLY_REFUSAL,
+          errorCode: UnitErrorCode.READ_ONLY,
+        },
+      }
+    : undefined;
+}
+
 /**
  * Unit Repository implementation
  */
@@ -77,6 +94,8 @@ export class UnitRepository implements IUnitRepository {
     current: ICustomUnitRecord,
     proposedData: unknown,
   ): IUnitOperationResult => {
+    const refused = lookUpOnlyResult(proposedData);
+    if (refused) return refused;
     const knownReadOnly =
       isReadOnlyUnitDefinition(current) ||
       isReadOnlyUnitDefinition(proposedData);
@@ -92,7 +111,7 @@ export class UnitRepository implements IUnitRepository {
       return {
         success: false,
         error: {
-          message: 'Capital ship and gun emplacement records are read-only.',
+          message: 'Capital ship records are read-only.',
           errorCode: UnitErrorCode.READ_ONLY,
         },
       };
@@ -104,6 +123,8 @@ export class UnitRepository implements IUnitRepository {
    * Create a new custom unit
    */
   create = (request: ICreateUnitRequest): IUnitOperationResult => {
+    const refused = lookUpOnlyResult(request.data);
+    if (refused) return refused;
     const db = getSQLiteService().getDatabase();
     const now = new Date().toISOString();
     const id = `custom-${generateUUID()}`;

@@ -118,6 +118,7 @@ it('shows display names and navigates with the family id', async () => {
     'Battle Armor',
     'Infantry',
     'ProtoMechs',
+    'Gun Emplacements',
   ]);
   fireEvent.change(selector, { target: { value: 'battlearmor' } });
   expect(mockRouter.push).toHaveBeenCalledWith(
@@ -161,3 +162,29 @@ it.each([undefined, 'aerospace'] as const)(
     ).toBeVisible();
   },
 );
+
+it('shows a gun emplacement with its type and no weight or class', () => {
+  render(
+    <UnitsTable
+      units={[
+        {
+          ...mech,
+          id: 'calliope',
+          chassis: 'Calliope Turret',
+          family: 'gunemplacements' as const,
+          unitType: UnitType.GUN_EMPLACEMENT,
+          tonnage: 0,
+        },
+      ]}
+      sort={{ column: 'chassis', direction: 'asc' }}
+      onSort={() => {}}
+    />,
+  );
+  expect(screen.getByText('Gun Emplacement')).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Calliope Turret' })).toHaveAttribute(
+    'href',
+    '/compendium/units/calliope?family=gunemplacements',
+  );
+  expect(screen.queryByText(/assault/i)).toBeNull();
+  expect(screen.queryByText(/^0/)).toBeNull();
+});

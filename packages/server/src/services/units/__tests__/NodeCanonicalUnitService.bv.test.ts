@@ -16,7 +16,7 @@ import * as path from 'path';
 import type { RawUnitIndexEntry } from '@/services/units/unitIndexMapper';
 
 import { NodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
-import { UNIT_FAMILIES, type UnitFamily } from '@/types/unit/UnitIndex';
+import { USABLE_UNIT_FAMILIES, type UnitFamily } from '@/types/unit/UnitIndex';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
 
 const PROJECT_ROOT = path.resolve(__dirname, '../../../../../..');
@@ -175,7 +175,7 @@ describe('NodeCanonicalUnitService — live catalog BV across all seven families
     expect(allSync).toEqual(allAsync);
     expect(allAsync).toHaveLength(SEVEN_FAMILY_FIXTURES.length + 3);
 
-    for (const family of UNIT_FAMILIES) {
+    for (const family of USABLE_UNIT_FAMILIES) {
       const familyEntries = allAsync.filter(
         (entry) => (entry.family ?? 'battlemechs') === family,
       );

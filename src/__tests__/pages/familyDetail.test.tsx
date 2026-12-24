@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { gunRows } from '@/pages-modules/units/GunEmplacementPage';
 import DetailPage from '@/pages/compendium/units/[id]';
 
 const mockRouter = { query: {} as Record<string, string>, isReady: true };
@@ -229,3 +230,64 @@ it.each(['battlearmor', 'infantry', 'capital'])(
     }
   },
 );
+
+const EMPLACEMENTS = 'public/data/units/gunemplacements/';
+
+/** The labels and values of one card, in order. */
+function cardRows(title: string): string[] {
+  const card = screen.getByRole('heading', { name: title }).parentElement!;
+  return Array.from(card.querySelectorAll('.justify-between'), (row) =>
+    Array.from(row.children, (cell) => cell.textContent).join(' '),
+  );
+}
+
+it('shows the guns of an emplacement and nothing it does not have', async () => {
+  const file = 'Calliope Turret (2800) (IS Level 3).json';
+  mockRouter.query = { family: 'gunemplacements', id: 'x' };
+  const unit = JSON.parse(fs.readFileSync(EMPLACEMENTS + file, 'utf8'));
+  global.fetch = jest
+    .fn()
+    .mockResolvedValue({ json: async () => ({ success: true, data: unit }) });
+  render(<DetailPage />);
+  expect(await screen.findByText('Gun Emplacement')).toBeVisible();
+  expect(cardRows('Emplacement')).toEqual([
+    'Turret One, turns all round',
+    'Year 2800',
+    'Era Early Succession Wars',
+    'Rules Level Advanced',
+  ]);
+  expect(cardRows('Weapons')).toEqual([
+    'Large Laser ×2',
+    'Medium Laser ×2',
+    'LRM 5 ×2',
+  ]);
+  expect(cardRows('Ammunition')).toEqual(['LRM 5 Ammo ×6']);
+  for (const absent of [
+    /customiz/i,
+    /compare/i,
+    /walk|run mp|movement/i,
+    /armor/i,
+    /tonnage/i,
+    /cost/i,
+    /battle value/i,
+  ])
+    expect(screen.queryByText(absent)).not.toBeInTheDocument();
+});
+
+it('names every mount of all emplacements without a source code', () => {
+  const { units } = JSON.parse(
+    fs.readFileSync(EMPLACEMENTS + 'index.json', 'utf8'),
+  );
+  const names = new Map<string, string>();
+  for (const { path: file } of units) {
+    const { equipment } = JSON.parse(
+      fs.readFileSync(EMPLACEMENTS + file, 'utf8'),
+    );
+    for (const { name, group } of gunRows(equipment)) names.set(name, group);
+  }
+  expect(names.get('Rocket Launcher 3')).toBe('Weapons');
+  expect(names.get('Cruise Missile/90 Ammo')).toBe('Ammunition');
+  expect(
+    Array.from(names.keys()).filter((name) => /^(IS|CL)[A-Z]|:/.test(name)),
+  ).toEqual([]);
+});

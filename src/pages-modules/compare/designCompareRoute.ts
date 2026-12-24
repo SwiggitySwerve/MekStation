@@ -18,7 +18,12 @@ import {
   isSavedDesignVersion,
   type IUnitDefinitionReference,
 } from '@/types/unit/UnitDefinition';
-import { isUnitFamily, type UnitFamily } from '@/types/unit/UnitIndex';
+import {
+  isLookUpOnlyFamily,
+  isUnitFamily,
+  LOOK_UP_ONLY_REFUSAL,
+  type UnitFamily,
+} from '@/types/unit/UnitIndex';
 
 import { readRecordFamily } from './recordFamily';
 
@@ -137,6 +142,9 @@ function parseBase(
         field: 'baseFamily',
         message: `Unknown unit family "${family}".`,
       };
+    }
+    if (isLookUpOnlyFamily(family)) {
+      return { ok: false, field: 'baseFamily', message: LOOK_UP_ONLY_REFUSAL };
     }
     return { ok: true, value: { kind, id, family } };
   }

@@ -512,7 +512,7 @@ export const BLK_UNIT_TYPE_MAP: Record<string, UnitType> = {
   Warship: UnitType.WARSHIP,
   SmallCraft: UnitType.SMALL_CRAFT,
   SpaceStation: UnitType.SPACE_STATION,
-  // Buildings with guns (BLKGunEmplacementFile.java:46-70)
+  // Named so the import can say why it refuses one
   GunEmplacement: UnitType.GUN_EMPLACEMENT,
   // Personnel
   BattleArmor: UnitType.BATTLE_ARMOR,
@@ -593,6 +593,4 @@ export const BLK_EQUIPMENT_BLOCK_TAGS: readonly string[] = [
   'Left Arm Equipment',
   'Right Arm Equipment',
   'Legs Equipment',
-  // Gun emplacement (BLKGunEmplacementFile.java:66)
-  'Guns Equipment',
 ];

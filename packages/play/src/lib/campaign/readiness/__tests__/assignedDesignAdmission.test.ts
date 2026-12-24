@@ -517,7 +517,18 @@ it('refuses a gun emplacement in a campaign battle and says why', () => {
     kind: 'bound',
     unitSource: 'canonical',
     digest: 'c'.repeat(64),
-    design: { ...platoon, variant: platoon.model, tonnage: 0 },
+    design: {
+      id: 'calliope',
+      chassis: 'Calliope Turret',
+      variant: '(2800)',
+      unitType: 'Gun Emplacement',
+      tonnage: 0,
+    } as never,
   });
-  expect(verdict).toMatchObject({ kind: 'refused' });
+  expect(verdict).toEqual({
+    kind: 'refused',
+    message: expect.stringContaining(
+      'Gun emplacements are for look-up only',
+    ) as string,
+  });
 });

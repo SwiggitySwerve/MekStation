@@ -184,7 +184,7 @@ export class UnitLoaderService {
     if (store === null) {
       return {
         success: false,
-        error: `${loaded.definition.unitType} units have no editor. You can view them on their unit page.`,
+        error: `The editor cannot load ${loaded.definition.unitType} definitions`,
         errorCode: 'unsupported-store-family',
       };
     }

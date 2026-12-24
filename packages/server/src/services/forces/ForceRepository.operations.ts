@@ -14,6 +14,11 @@ import {
   ForcePosition,
   getDefaultSlotCount,
 } from '@/types/force';
+import {
+  isLookUpOnlyFamily,
+  LOOK_UP_ONLY_REFUSAL,
+  parseUnitReference,
+} from '@/types/unit/UnitIndex';
 import { generateUUID } from '@/utils/uuid';
 
 import { getSQLiteService } from '../persistence/SQLiteService';
@@ -141,6 +146,15 @@ export function updateAssignmentOperation(
   assignmentId: string,
   request: IUpdateAssignmentRequest,
 ): IForceOperationResult {
+  if (
+    request.unitId &&
+    isLookUpOnlyFamily(parseUnitReference(request.unitId).family)
+  )
+    return {
+      success: false,
+      error: LOOK_UP_ONLY_REFUSAL,
+      errorCode: ForceErrorCode.ValidationError,
+    };
   const db = getSQLiteService().getDatabase();
 
   try {

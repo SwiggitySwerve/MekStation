@@ -28,9 +28,6 @@ export interface IUnitDesignExportSource {
 export const UNIT_DESIGN_EXPORT_READ_ONLY_MESSAGE =
   'Capital ships are view-only in MekStation, so they cannot be downloaded as BLK files yet.';
 
-const GUN_EMPLACEMENT_EXPORT_MESSAGE =
-  'Gun emplacements are view-only in MekStation, so they cannot be downloaded as BLK files yet.';
-
 export function getUnitDesignExportFamily(
   source: Pick<IUnitDesignExportSource, 'unitType' | 'parsedData'>,
 ): UnitFamily | undefined {
@@ -48,9 +45,7 @@ export function getUnitDesignExportUnavailableReason(
   if (!family)
     return `MekStation has no file format for ${source.unitType} designs.`;
   if (isReadOnlyUnitDefinition({ family, unitType: source.unitType }))
-    return family === 'gunemplacements'
-      ? GUN_EMPLACEMENT_EXPORT_MESSAGE
-      : UNIT_DESIGN_EXPORT_READ_ONLY_MESSAGE;
+    return UNIT_DESIGN_EXPORT_READ_ONLY_MESSAGE;
   return undefined;
 }
 

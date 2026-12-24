@@ -20,11 +20,28 @@ export const UNIT_FAMILIES = [
   'gunemplacements',
 ] as const;
 export type UnitFamily = (typeof UNIT_FAMILIES)[number];
+
+/**
+ * Families a player can look up but use nowhere (docs/OWNER-DECISIONS.md,
+ * "Gun emplacements are for look-up only"). Every picker, import and battle
+ * reads this rule; the unit list asks for such a family by its name.
+ */
+const LOOK_UP_ONLY_FAMILIES: readonly UnitFamily[] = ['gunemplacements'];
+export const LOOK_UP_ONLY_REFUSAL =
+  'Gun emplacements are for look-up only. Choose another unit.';
+export function isLookUpOnlyFamily(family: UnitFamily | undefined): boolean {
+  return family !== undefined && LOOK_UP_ONLY_FAMILIES.includes(family);
+}
+/** Every family that forces, the customizer, compare and battles may offer. */
+export const USABLE_UNIT_FAMILIES: readonly UnitFamily[] = UNIT_FAMILIES.filter(
+  (family) => !isLookUpOnlyFamily(family),
+);
 export interface UnitLookupOptions {
   readonly family?: UnitFamily;
   readonly strict?: boolean;
 }
 export interface UnitIndexOptions extends Omit<UnitLookupOptions, 'family'> {
+  /** 'all' is every usable family; it leaves out those for look-up only. */
   readonly family?: UnitFamily | 'all';
 }
 export function isUnitFamily(value: unknown): value is UnitFamily {
@@ -64,12 +81,14 @@ export function matchesUnitFamily(
   unit: { readonly family?: UnitFamily },
   family: UnitFamily | 'all' = 'battlemechs',
 ): boolean {
-  return family === 'all' || (unit.family ?? 'battlemechs') === family;
+  return family === 'all'
+    ? !isLookUpOnlyFamily(unit.family)
+    : (unit.family ?? 'battlemechs') === family;
 }
 export function indexFamilies({
   family = 'battlemechs',
 }: UnitIndexOptions): readonly UnitFamily[] {
-  return family === 'all' ? UNIT_FAMILIES : [family];
+  return family === 'all' ? USABLE_UNIT_FAMILIES : [family];
 }
 
 /**

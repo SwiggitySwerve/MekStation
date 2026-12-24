@@ -2,7 +2,11 @@ import type { IUnitContract } from '@/types/contracts';
 import type { IUnitDefinitionReference } from '@/types/unit/UnitDefinition';
 
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { UNIT_FAMILIES, type UnitFamily } from '@/types/unit/UnitIndex';
+import {
+  isLookUpOnlyFamily,
+  UNIT_FAMILIES,
+  type UnitFamily,
+} from '@/types/unit/UnitIndex';
 export type {
   UnitSource,
   IUnitDefinitionReference,
@@ -107,24 +111,35 @@ export function isDefinitionForFamily<F extends UnitFamily>(
   return types.includes(definition.unitType);
 }
 
-/** Families that may be imported and viewed, but never construction-edited. */
-const READ_ONLY_FAMILIES = ['capital', 'gunemplacements'] as const;
+/** True for a definition that no player may save, by its family or unit type. */
+export function isLookUpOnlyDefinition(definition: unknown): boolean {
+  if (!definition || typeof definition !== 'object') return false;
+  const { family, unitType } = definition as {
+    family?: unknown;
+    unitType?: unknown;
+  };
+  return (
+    UNIT_FAMILIES.some(
+      (known) => known === family && isLookUpOnlyFamily(known),
+    ) ||
+    (typeof unitType === 'string' &&
+      isLookUpOnlyFamily(getFamilyForUnitType(unitType)))
+  );
+}
 
-/** True for a definition of a family with no construction editor. */
+/** Capital definitions may be imported and viewed, but never construction-edited. */
 export function isReadOnlyUnitDefinition(definition: unknown): boolean {
   if (!definition || typeof definition !== 'object') return false;
   const { family, unitType } = definition as {
     family?: unknown;
     unitType?: unknown;
   };
-  return READ_ONLY_FAMILIES.some((readOnly) => {
-    const types: readonly string[] =
-      UNIT_DEFINITION_FAMILIES[readOnly].unitTypes;
-    return (
-      family === readOnly ||
-      (typeof unitType === 'string' && types.includes(unitType))
-    );
-  });
+  const capitalTypes: readonly string[] =
+    UNIT_DEFINITION_FAMILIES.capital.unitTypes;
+  return (
+    family === 'capital' ||
+    (typeof unitType === 'string' && capitalTypes.includes(unitType))
+  );
 }
 
 export interface IUnitDefinitionReader {
