@@ -2,7 +2,6 @@ import type { GmDecision, IGuestProposal } from '@/types/campaign/CoopCampaign';
 import type {
   ICampaignClientMessage,
   ICampaignParticipationPayload,
-  ICampaignApplicationAck,
   IServerMessage,
 } from '@/types/multiplayer/Protocol';
 
@@ -22,7 +21,7 @@ import {
 } from '@/types/multiplayer/Player';
 import {
   ClientMessageSchema,
-  CampaignApplicationServerMessageSchema,
+  ServerMessageSchema,
   HEARTBEAT_INTERVAL_MS,
   nowIso,
 } from '@/types/multiplayer/Protocol';
@@ -320,8 +319,7 @@ export function connectCampaignSyncTransport(
     current.onmessage = (ev) => {
       if (current !== socket || closed) return;
       const message = parseServerMessage(ev.data);
-      // The server's CampaignAck reaches no listener.
-      if (!message || message.kind === 'CampaignAck') return;
+      if (!message) return;
       let retryJoin = false;
       if (message.kind === 'Error' || message.kind === 'Close') {
         const refusal = `${message.code}:${message.reason ?? ''}`;
@@ -545,14 +543,10 @@ function defaultSocketFactory(): CampaignSyncSocketFactory {
   };
 }
 
-function parseServerMessage(
-  data: unknown,
-): IServerMessage | ICampaignApplicationAck | null {
+function parseServerMessage(data: unknown): IServerMessage | null {
   const raw = typeof data === 'string' ? data : String(data);
   try {
-    const parsed = CampaignApplicationServerMessageSchema.safeParse(
-      JSON.parse(raw),
-    );
+    const parsed = ServerMessageSchema.safeParse(JSON.parse(raw));
     return parsed.success ? parsed.data : null;
   } catch {
     return null;

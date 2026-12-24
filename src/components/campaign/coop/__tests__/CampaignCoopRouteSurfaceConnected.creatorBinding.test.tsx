@@ -18,7 +18,7 @@ import type {
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
-import { QUIET_WINDOW_MS } from '@/components/campaign/coop/useCampaignApplicationConsumer';
+import { QUIET_WINDOW_MS } from '@/components/campaign/coop/useCampaignQuietWatch';
 import {
   _resetCampaignSyncTransportsForTest,
   connectCampaignSyncTransport,

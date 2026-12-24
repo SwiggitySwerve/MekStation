@@ -4,9 +4,7 @@ import type { SQLiteCampaignReplicaStore } from '@/lib/campaign/replica/SQLiteCa
 import type { CampaignArtifactUseReader } from '@/lib/interventions/GmCampaignArtifactUseDurable';
 import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 import type {
-  ICampaignApplicationAck,
   ICampaignClientMessage,
-  IClientMessage,
   IErrorCode,
   IServerMessage,
 } from '@/types/multiplayer/Protocol';
@@ -21,20 +19,16 @@ import {
 import { campaignEventWireFrame } from '@/lib/multiplayer/server/campaignEventWireFrame';
 import {
   formatCampaignProgressionRefusalReason,
-  isCampaignProgressionLateRefusal,
   PROGRESSION_BLOCKED_BEHIND,
 } from '@/lib/multiplayer/server/CampaignProgressionGate';
 import { campaignRulesNoticeHub } from '@/lib/multiplayer/server/campaignRulesNotice';
-import {
-  ServerMatchBroadcaster,
-  type ICallbackMatchSocket,
-} from '@/lib/multiplayer/server/ServerMatchBroadcaster';
+import { ServerMatchBroadcaster } from '@/lib/multiplayer/server/ServerMatchBroadcaster';
 import { ServerMatchSocketLifecycle } from '@/lib/multiplayer/server/ServerMatchSocketLifecycle';
 import { normalizeRoomCode } from '@/lib/p2p/roomCodes';
 import { CAMPAIGN_STALE_HEAD } from '@/types/campaign/CampaignSync';
 import {
   assertKnownCampaignSyncFrameKind,
-  CampaignApplicationClientMessageSchema,
+  ClientMessageSchema,
   isCampaignClientMessage,
   nowIso,
 } from '@/types/multiplayer/Protocol';
@@ -65,7 +59,7 @@ import {
 import { handleRoomCodeGuestJoin } from './handleRoomCodeGuestJoin';
 import { getMatchHostRegistry } from './MatchHostRegistry';
 
-export interface IWireCampaignSocket extends ICallbackMatchSocket {
+export interface IWireCampaignSocket extends IMatchSocket {
   on(event: 'message', listener: (data: unknown) => void): this;
   on(event: 'close' | 'error', listener: () => void): this;
 }
@@ -387,11 +381,7 @@ async function handleInbound({
     return;
   }
 
-  // Strict applied-view ACK first, numeric second: a present appliedView can
-  // never be stripped down to a numeric ACK.
-  const parsedEnvelope = CampaignApplicationClientMessageSchema.safeParse(
-    parsedJson.value,
-  );
+  const parsedEnvelope = ClientMessageSchema.safeParse(parsedJson.value);
   if (!parsedEnvelope.success) {
     logger.warn(`[campaign-sync] malformed envelope matchId=${matchId}`);
     send(socket, errorFrame(matchId, 'BAD_ENVELOPE', 'malformed-envelope'));
@@ -399,7 +389,7 @@ async function handleInbound({
   }
 
   const envelope = parsedEnvelope.data;
-  if (!isAppliedViewAck(envelope) && !isCampaignClientMessage(envelope)) {
+  if (!isCampaignClientMessage(envelope)) {
     send(socket, errorFrame(matchId, 'BAD_ENVELOPE', 'not-campaign-sync'));
     return;
   }
@@ -499,7 +489,7 @@ async function handleInbound({
 }
 
 interface IDispatchCampaignEnvelopeDeps {
-  envelope: ICampaignClientMessage | ICampaignApplicationAck;
+  envelope: ICampaignClientMessage;
   socket: IWireCampaignSocket;
   entry: ICampaignHostRegistryEntry;
   matchId: string;
@@ -658,18 +648,6 @@ async function dispatchCampaignEnvelope({
       });
       return;
     case 'CampaignAck':
-      // This server offers no applied views, so it refuses an ACK naming one.
-      if (isAppliedViewAck(envelope)) {
-        send(
-          socket,
-          errorFrame(
-            matchId,
-            'INVALID_INTENT',
-            'campaign-application-not-offered',
-          ),
-        );
-        return;
-      }
       // envelope.playerId is the verified principal: handleInbound
       // already closed the socket on player-mismatch.
       entry.syncSession.noteParticipantAcknowledged(
@@ -687,13 +665,6 @@ async function dispatchCampaignEnvelope({
       void exhaustive;
     }
   }
-}
-
-/** A CampaignAck that names an applied view instead of a revision. */
-function isAppliedViewAck(
-  message: IClientMessage | ICampaignApplicationAck,
-): message is ICampaignApplicationAck {
-  return message.kind === 'CampaignAck' && message.appliedView !== undefined;
 }
 
 /**
@@ -787,34 +758,6 @@ async function refuseUnconvergedProgression(
     ),
   );
   return true;
-}
-
-function sendNotConverged(
-  socket: IWireCampaignSocket,
-  matchId: string,
-  reason: string,
-  correlationId?: string,
-): void {
-  send(
-    socket,
-    errorFrame(matchId, 'CAMPAIGN_NOT_CONVERGED', reason, correlationId),
-  );
-}
-
-/** Answers the gate's late refusal (thrown after rollback); null if refused. */
-async function unlessLateRefused<T>(
-  socket: IWireCampaignSocket,
-  matchId: string,
-  correlationId: string | undefined,
-  run: Promise<T>,
-): Promise<{ readonly value: T } | null> {
-  try {
-    return { value: await run };
-  } catch (error) {
-    if (!isCampaignProgressionLateRefusal(error)) throw error;
-    sendNotConverged(socket, matchId, error.reason, correlationId);
-    return null;
-  }
 }
 
 async function handleCampaignHostIntent({
@@ -1428,14 +1371,7 @@ async function handleCampaignProposal({
     );
     return;
   }
-  const submitted = await unlessLateRefused(
-    socket,
-    matchId,
-    proposalId ?? undefined,
-    entry.arbiter.submitProposal(envelope.proposal),
-  );
-  if (submitted === null) return;
-  const result = submitted.value;
+  const result = await entry.arbiter.submitProposal(envelope.proposal);
   send(socket, {
     kind: 'CampaignDecision',
     matchId,
@@ -1499,14 +1435,10 @@ async function handleCampaignDecision({
     return;
   }
 
-  const decided = await unlessLateRefused(
-    socket,
-    matchId,
+  const result = await entry.arbiter.decide(
     envelope.proposalId,
-    entry.arbiter.decide(envelope.proposalId, envelope.decision),
+    envelope.decision,
   );
-  if (decided === null) return;
-  const result = decided.value;
   if (!result) {
     send(socket, errorFrame(matchId, 'BAD_ENVELOPE', 'unknown-proposal'));
     return;

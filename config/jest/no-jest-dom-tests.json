@@ -1808,7 +1808,6 @@
   "packages/play/src/lib/campaign/contracts/__tests__/contractCompletion.test.ts",
   "packages/play/src/lib/campaign/contracts/__tests__/contractEvents.test.ts",
   "packages/play/src/lib/campaign/contracts/__tests__/contractLength.test.ts",
-  "packages/play/src/lib/campaign/coop/__tests__/campaignAuthoritativeFold.test.ts",
   "packages/play/src/lib/campaign/coop/__tests__/campaignAuthoritativeState.test.ts",
   "packages/play/src/lib/campaign/coop/__tests__/campaignMirrorProjection.test.ts",
   "packages/play/src/lib/campaign/coop/__tests__/composeCoopEncounter.test.ts",
