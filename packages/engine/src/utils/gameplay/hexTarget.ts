@@ -46,7 +46,7 @@ function isWoods(feature: ITerrainFeature): boolean {
 }
 
 /** A building that can be damaged. Fuel tanks explode and are not targets yet. */
-function isTargetableBuilding(feature: ITerrainFeature): boolean {
+export function isTargetableBuilding(feature: ITerrainFeature): boolean {
   return (
     feature.type === TerrainType.Building &&
     !isFuelTankFeature(feature) &&

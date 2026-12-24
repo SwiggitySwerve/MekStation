@@ -56,9 +56,17 @@ import {
   secondaryTargetForPosition,
 } from './attackTargets';
 import { lbxAmmunition } from './autocannonModes';
+import {
+  buildingStrikes,
+  strikeShot,
+  type IBuildingStrike,
+} from './buildingStrike';
+import { isStrikeId } from './buildingStrikeOrder';
+import { chainWhipTargetBlockedReason } from './chainWhipHold';
 import { roundsPerShot } from './clusterWeapons';
 import { airborneTerrainFeaturesFromSession } from './combatAirborneTerrain';
 import { resolveSessionCombatLineOfSightContext } from './combatProjection.los';
+import { demolitionBlockedReason } from './demolitionState';
 import {
   boardNarcPodModifiers,
   isTagDesignatorWeapon,
@@ -111,6 +119,7 @@ export interface IHexAttackOrder {
   readonly attackerId: string;
   readonly hex: IHexCoordinate;
   readonly targetKind: HexTargetKind;
+  /** Weapons, and at most one melee attack (`buildingStrikes`). */
   readonly weaponIds: readonly string[];
   /** Fire rounds that follow a TAG mark, from the bins that hold them. */
   readonly homing?: true;
@@ -131,6 +140,8 @@ export interface IHexAttackPreview {
   readonly blocked?: string;
   readonly range: number;
   readonly weapons: readonly IHexWeaponOption[];
+  /** Melee attacks on a building next door, for the melee phase. */
+  readonly strikes: readonly IBuildingStrike[];
 }
 
 interface IHexAttackContext {
@@ -144,6 +155,8 @@ interface IHexAttackContext {
   readonly unitWeapons: readonly IWeapon[];
   /** The weapons ticked so far, in order (`proneFire`). */
   readonly chosenWeaponIds?: readonly string[];
+  /** The attacker's weight; without it no melee attack is offered. */
+  readonly tonnage?: number;
 }
 
 /** Why a gun is no part of an artillery order, and the reverse. */
@@ -222,6 +235,10 @@ function unitBlockedReason(context: IHexAttackContext): string | undefined {
     return 'This unit cannot fire';
   if (isActivationComplete(unit)) return 'This unit has already declared';
   if (unit.isEvading) return 'An evading unit cannot fire';
+  const held =
+    chainWhipTargetBlockedReason(unit, undefined) ??
+    demolitionBlockedReason(unit);
+  if (held) return held;
   if (unit.sprintedThisTurn) return 'A sprinting unit cannot fire';
   const kind = unit.combatState?.kind;
   if (kind === 'aero') return 'Aircraft cannot shoot at a hex';
@@ -403,6 +420,7 @@ export function previewHexAttack(
     blocked,
     range: distance,
     weapons: [],
+    strikes: [],
   });
   const blocked = unitBlockedReason(context);
   if (blocked || !unit) return refused(blocked ?? 'This unit cannot fire');
@@ -417,6 +435,20 @@ export function previewHexAttack(
     coordToKey(hex),
     session.currentState.units,
   );
+  const strikes =
+    targetKind === 'building'
+      ? buildingStrikes({
+          session,
+          grid,
+          attackerId,
+          hex,
+          tonnage: context.tonnage,
+          firedWeaponIds: (context.chosenWeaponIds ?? []).filter(
+            (id) => !isStrikeId(id),
+          ),
+          unitWeapons,
+        })
+      : [];
   if (!sight.hasLOS && targetKind !== 'artillery')
     return refused('No line of sight to that hex');
 
@@ -557,21 +589,27 @@ export function previewHexAttack(
       },
     };
   });
-  return { range: distance, weapons: [...weapons, ...supportOption(context)] };
+  return {
+    range: distance,
+    weapons: [...weapons, ...supportOption(context)],
+    strikes,
+  };
 }
 
 /**
  * Declare the unit's fire at a hex and lock it: it fires at nothing else this
- * turn. After artillery the unit may still fire its other weapons.
+ * turn. After artillery the unit may still fire its other weapons. A strike
+ * among it waits for the melee phase.
  */
 export function declareHexAttack(
   session: IGameSession,
   order: IHexAttackOrder,
   unitWeapons: readonly IWeapon[],
   grid: IHexGrid,
+  tonnage?: number,
 ): IGameSession {
   assertActiveUnit(session, order.attackerId);
-  const declared = appendHexAttack(session, order, unitWeapons, grid);
+  const declared = appendHexAttack(session, order, unitWeapons, grid, tonnage);
   return order.targetKind === 'artillery'
     ? declared
     : lockAttack(declared, order.attackerId);
@@ -586,6 +624,7 @@ export function appendHexAttack<Log extends IHexFireLog>(
   order: IHexAttackOrder,
   unitWeapons: readonly IWeapon[],
   grid: IHexGrid,
+  tonnage?: number,
 ): Log {
   const { attackerId, hex, targetKind, weaponIds, homing } = order;
   const preview = previewHexAttack({
@@ -597,15 +636,19 @@ export function appendHexAttack<Log extends IHexFireLog>(
     homing,
     unitWeapons,
     chosenWeaponIds: weaponIds,
+    tonnage,
   });
-  const shots = weaponIds.map(
-    (id) => preview.weapons.find((weapon) => weapon.weaponId === id)?.shot,
-  );
+  const shots = weaponIds.map((id) => {
+    const strike = preview.strikes.find((each) => each.id === id);
+    if (strike) return strike.reasons.length ? undefined : strikeShot(strike);
+    return preview.weapons.find((weapon) => weapon.weaponId === id)?.shot;
+  });
   const accepted = shots.filter((shot) => shot !== undefined);
   if (
     preview.blocked ||
     !weaponIds.length ||
     new Set(weaponIds).size !== weaponIds.length ||
+    weaponIds.filter(isStrikeId).length > 1 ||
     accepted.length !== weaponIds.length
   )
     throw new GameplayActionRefused(

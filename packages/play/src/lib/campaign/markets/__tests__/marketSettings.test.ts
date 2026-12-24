@@ -7,6 +7,7 @@ import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 
 import { createDefaultCampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';
+import { UnitMarketType } from '@/types/campaign/markets/marketTypes';
 import { Money } from '@/types/campaign/Money';
 
 import { refundOrder } from '../../repair/orderPayment';
@@ -71,7 +72,16 @@ describe('unit market settings', () => {
   });
 
   it('adds the setting to how many units each market has', () => {
-    expect(offersOf(company({ unitMarketRarityModifier: -10 }))).toEqual([]);
+    // Ubiquitous rolls leave some: d6 + 10 - 10 - 3 civilians and platoons.
+    const few = offersOf(company({ unitMarketRarityModifier: -10 }));
+    expect(
+      few.filter(
+        ({ marketType, unitId }) =>
+          marketType !== UnitMarketType.CIVILIAN &&
+          !unitId.startsWith('infantry:'),
+      ),
+    ).toEqual([]);
+    expect(few.length).toBeLessThan(15);
     expect(offersOf(company(enough)).length).toBeGreaterThan(
       offersOf(company()).length,
     );

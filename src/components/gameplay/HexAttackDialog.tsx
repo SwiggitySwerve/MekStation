@@ -11,6 +11,7 @@ import type {
   IHexCoordinate,
   IHexGrid,
 } from '@/types/gameplay';
+import type { IBuildingStrike } from '@/utils/gameplay/buildingStrike';
 
 import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
@@ -38,6 +39,8 @@ import { hexTargetKinds } from '@/utils/gameplay/hexTarget';
 import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 import { viewerKnownSessionUnits } from '@/utils/gameplay/viewerVisibility';
+
+import { REASON_COPY } from './PhysicalAttackPanel.helpers';
 
 const KIND_LABEL: Record<HexTargetKind, string> = {
   woods: 'Woods',
@@ -69,6 +72,13 @@ function targetKinds(
   ];
 }
 
+/** What a strike does, or why the 'Mech cannot make it. */
+function strikeText({ damage, extraDice, reasons }: IBuildingStrike): string {
+  if (reasons.length)
+    return reasons.map((reason) => REASON_COPY[reason]).join('; ');
+  return `Always hits · Damage ${damage}${extraDice ? ` + ${extraDice}D6` : ''}`;
+}
+
 interface IHexAttackDialogProps {
   readonly session: IGameSession;
   readonly grid: IHexGrid;
@@ -85,6 +95,7 @@ export function HexAttackDialog({
   onClose,
 }: IHexAttackDialogProps): React.ReactElement | null {
   const weaponsOf = useGameplaySelector((state) => state.hexAttackWeapons);
+  const tonnageOf = useGameplaySelector((state) => state.hexAttackTonnage);
   const commit = useGameplaySelector((state) => state.commitHexAttack);
   const unitWeapons = weaponsOf(attackerId);
   const kinds = targetKinds(
@@ -96,6 +107,7 @@ export function HexAttackDialog({
   const [chosenKind, setChosenKind] = useState<HexTargetKind | null>(null);
   const [left, setLeft] = useState<ReadonlySet<string>>(new Set());
   const [wantsHoming, setWantsHoming] = useState(false);
+  const [chosenStrike, setChosenStrike] = useState<string | null>(null);
   const kind = chosenKind ?? kinds[0];
   if (!kind) return null;
   const choosesRounds =
@@ -114,7 +126,11 @@ export function HexAttackDialog({
     chosenWeaponIds: unitWeapons
       .map(({ id }) => id)
       .filter((id) => !left.has(id)),
+    tonnage: tonnageOf(attackerId),
   });
+  const strike = preview.strikes.find(
+    ({ id, reasons }) => id === chosenStrike && !reasons.length,
+  );
   const aptitude = hasGunneryAptitude(
     session.currentState.units[attackerId]?.abilities,
   );
@@ -148,19 +164,21 @@ export function HexAttackDialog({
           <Button
             variant="primary"
             data-testid="hex-attack-fire"
-            disabled={!weaponIds.length}
+            disabled={!weaponIds.length && !strike}
             onClick={() => {
               commit({
                 attackerId,
                 hex,
                 targetKind: kind,
-                weaponIds,
+                weaponIds: strike ? [...weaponIds, strike.id] : weaponIds,
                 ...(homing && { homing }),
               });
               onClose();
             }}
           >
-            {ORDER_LABEL[kind].fire}
+            {strike && !weaponIds.length
+              ? 'Strike Building'
+              : ORDER_LABEL[kind].fire}
           </Button>
         </>
       }
@@ -267,12 +285,32 @@ export function HexAttackDialog({
             ))}
           </ul>
         )}
+        {preview.strikes.length > 0 && (
+          <fieldset className="flex flex-col gap-2">
+            <legend className="border-border-theme text-text-theme-primary mb-2 w-full border-t pt-3 text-sm font-semibold">
+              Strike in the Melee Phase
+            </legend>
+            {preview.strikes.map((each) => (
+              <Checkbox
+                key={each.id}
+                label={each.name}
+                disabled={each.reasons.length > 0}
+                checked={each === strike}
+                onChange={(checked) =>
+                  setChosenStrike(checked ? each.id : null)
+                }
+                description={strikeText(each)}
+              />
+            ))}
+          </fieldset>
+        )}
         <p className="text-text-theme-secondary text-xs">
-          {weaponIds.length
+          {weaponIds.length || strike
             ? kind === 'artillery'
               ? `Heat ${heat}. ${homing ? homingHint(indirect) : indirect ? 'The shell lands after everyone has moved and hits whoever is there then.' : 'A miss lands nearby.'} The other weapons may still fire.`
               : `Heat ${heat}. This unit fires at nothing else this turn.`
             : 'No weapon chosen.'}
+          {strike && ' The strike is its only melee attack.'}
         </p>
       </div>
     </Dialog>

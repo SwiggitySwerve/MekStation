@@ -5,9 +5,10 @@ import type {
 
 import { removeEquivalentINarcPod } from '@/utils/gameplay/specialWeaponMechanics';
 
-import { releasedGrappleState } from '../attackLinks';
+import { applyChainWhipGrapple, releasedGrappleState } from '../attackLinks';
 import { releaseSwarm } from '../battlearmor/swarmState';
 import { hexNeighbor } from '../hexMath';
+import { applyClubResolution } from './improvisedClubs';
 
 function facingToward(
   source: IGameState['units'][string]['position'],
@@ -24,9 +25,12 @@ function facingToward(
 }
 
 export function applyPhysicalAttackResolved(
-  state: IGameState,
+  before: IGameState,
   payload: IPhysicalAttackResolvedPayload,
 ): IGameState {
+  const state = applyClubResolution(before, payload);
+  // A chain whip's grapple moves nobody and does no damage.
+  if (payload.chainWhipGrapple) return applyChainWhipGrapple(state, payload);
   if (!payload.hit && (payload.displacements?.length ?? 0) === 0) {
     return state;
   }

@@ -34,6 +34,7 @@ import { useBattleSurface } from '../compactBattle/BattleSurface';
 import { MapMenuOrders, type IMapMenuItem } from '../compactBattle/MapMenu';
 import { shortUnitLabels } from '../TacticalTurnRail/TacticalTurnRail.labels';
 import { AimControl, WeaponAimControl, WeaponCallControl } from './AimControl';
+import { AntiMekOrders, type IAntiMekOrdersProps } from './AntiMekOrders';
 import styles from './CompactShooting.module.css';
 import { nextMount, weaponStamp } from './compactShotFlow';
 import { CompactShotStats, CompactVolleyLedger } from './CompactShotStats';
@@ -55,6 +56,7 @@ interface ICompactShootingProps extends Omit<TwistControlProps, 'turret'> {
   readonly onMode: (id: string, mode: WeaponFireMode) => void;
   readonly onFire: () => void;
   readonly onHold: () => void;
+  readonly onAntiMek: IAntiMekOrdersProps['onOrder'];
   readonly fireEnabled: boolean;
   readonly fireHint: string | null;
   readonly refusal: string | null;
@@ -214,8 +216,10 @@ export function CompactShooting(
     refusal,
     onFire,
     onHold,
+    onAntiMek,
   } = props;
   const surface = useBattleSurface();
+  const gated = surface?.commandGate?.available === false;
   const shooting = surface?.shooting;
   const undo = useGameplaySelector((s) => s.undoLastWeapon);
   const setAimedLocation = useGameplaySelector((s) => s.setAimedLocation);
@@ -328,6 +332,12 @@ export function CompactShooting(
       )}
       <div className={styles.queue} data-map-fit-inset>
         <ArtilleryOrderButton context={context} targetId={target} />
+        <AntiMekOrders
+          optionsByTargetId={context.antiMekOptionsByTargetId}
+          targetName={(id) => names.get(id) ?? id}
+          disabled={gated}
+          onOrder={onAntiMek}
+        />
         {aimControl && <AimControl aim={aimControl} />}
         {selected && <WeaponAimControl row={selected} prefix="This Shot" />}
         {selected && <WeaponCallControl row={selected} />}
@@ -379,12 +389,8 @@ export function CompactShooting(
             aria-label="Hold Fire"
             title="Hold Fire"
             data-testid="volley-hold-fire-button"
-            disabled={surface?.commandGate?.available === false}
-            aria-describedby={
-              surface?.commandGate?.available === false
-                ? 'volley-fire-hint'
-                : undefined
-            }
+            disabled={gated}
+            aria-describedby={gated ? 'volley-fire-hint' : undefined}
             onClick={onHold}
           >
             <AppIcon name="pause" />

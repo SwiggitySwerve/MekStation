@@ -34,11 +34,15 @@ import { selectedAmmoWeaponType } from '@/utils/gameplay/ammoTracking/weapons';
 import { artilleryWeapon } from '@/utils/gameplay/artillery/artilleryWeapons';
 import { closeCombatFacts } from '@/utils/gameplay/infantry/closeCombat';
 import { infantryDamagePerTrooper } from '@/utils/gameplay/infantry/platoonFire';
+import { infantryFireTraits } from '@/utils/gameplay/infantry/rangedFlags';
 import {
   PLATOON_LOCATION,
   trooperLocation,
 } from '@/utils/gameplay/infantry/smallUnitLocations';
-import { platoonMayAttackLegs } from '@/utils/gameplay/physicalAttacks/antiMek';
+import {
+  platoonMayAttackLegs,
+  platoonMaySwarm,
+} from '@/utils/gameplay/physicalAttacks/antiMek';
 import { projectSkirmishPilotAbilities } from '@/utils/gameplay/pilotAbilityProjection';
 import { logger } from '@/utils/logger';
 
@@ -302,6 +306,9 @@ export function adaptInfantryConstruction(
           mount,
         }),
         carriedBy: 'platoon',
+        ...(infantryFireTraits(line.id).nonPenetrating && {
+          nonPenetrating: true as const,
+        }),
         burst:
           BURST_WEAPON_IDS.has(line.id) ||
           isPrimaryWeaponDamageCapped(primary.infantryDamage),
@@ -333,6 +340,12 @@ export function adaptInfantryConstruction(
       });
   }
 
+  const build = {
+    motion: source.motionType,
+    encumberingArmor: state.armorFlags?.includes('encumberingarmor') === true,
+    fieldGuns: state.fieldGuns.length,
+    beastMount: state.beastMount,
+  };
   const infantryInit: IInfantry = {
     id: definition.id,
     name: state.name,
@@ -372,6 +385,9 @@ export function adaptInfantryConstruction(
     ...(effective.effectiveArmorFlags.includes('spacesuit') && {
       sealedSuits: true,
     }),
+    ...(source.equipment?.some(({ id }) => id === 'demolition-charge') && {
+      demolitionCharges: true as const,
+    }),
     numberOfSquads: state.numberOfSquads,
     platoonStrength: troopers,
     primaryWeapon: state.primaryWeapon,
@@ -391,12 +407,8 @@ export function adaptInfantryConstruction(
     augmentationType: state.augmentationType,
     canSwarm: state.hasAntiMechTraining,
     ...(damagePerTrooper !== undefined && { damagePerTrooper }),
-    canLegAttack: platoonMayAttackLegs({
-      motion: source.motionType,
-      encumberingArmor: state.armorFlags?.includes('encumberingarmor') === true,
-      fieldGuns: state.fieldGuns.length,
-      beastMount: state.beastMount,
-    }),
+    canLegAttack: platoonMayAttackLegs(build),
+    ...(!platoonMaySwarm(build) && { cannotSwarm: true as const }),
     ...((source.specializations ?? 0) &
       specializationBitFor(InfantrySpecialization.MOUNTAIN) && {
       isMountainTroops: true,
@@ -590,6 +602,8 @@ export function adaptBattleArmorConstruction(
     ...(mapBattleArmorContractArmor(source.armor.type).baArmorType ===
       BAArmorType.FIRE_RESISTANT && { fireResistant: true }),
     ...(load.jumpBooster && load.ownJumpMP === 0 && { jumpsOnBooster: true }),
+    // The same jump MP the battle gives the squad.
+    ...(calculateMovement({ ...fullUnit }).jumpMP > 0 && { flies: true }),
     ...((load.motion === 'vtol' || load.motion === 'umu') && {
       motion: load.motion,
     }),

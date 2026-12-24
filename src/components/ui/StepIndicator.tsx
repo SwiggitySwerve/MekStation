@@ -2,7 +2,10 @@ import React, { useEffect, useRef } from 'react';
 
 import { AppIcon } from './AppIcon';
 
-/** Where you are in a set of steps. A phone names only the current step, so the row fits. */
+/**
+ * Where you are in a set of steps. A phone names only the current step, so the
+ * row fits, and counts the steps under it.
+ */
 export function StepIndicator({
   steps,
   current,
@@ -68,6 +71,11 @@ export function StepIndicator({
           );
         })}
       </ol>
+      {current >= 0 && current < steps.length && (
+        <p className="text-text-theme-secondary mt-1 text-center text-xs sm:hidden">
+          Step {current + 1} of {steps.length}
+        </p>
+      )}
     </div>
   );
 }

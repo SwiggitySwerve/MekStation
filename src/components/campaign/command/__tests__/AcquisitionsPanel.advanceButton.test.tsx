@@ -28,6 +28,7 @@ function renderPanel(isAdvancing?: boolean) {
     <AcquisitionsPanel
       refundOf={(paid) => paid * 0.4}
       parts={PARTS}
+      availabilityOf={() => undefined}
       shoppingList={{ items: [] }}
       partsInventory={[]}
       currentDate={new Date('3025-01-01T00:00:00.000Z')}

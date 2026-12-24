@@ -21,6 +21,7 @@ import {
   type IUnitGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { swarmHostId } from '@/utils/gameplay/battlearmor/swarm';
+import { isHeldByChainWhip } from '@/utils/gameplay/chainWhipHold';
 import {
   createRetreatTriggeredEvent,
   createUnitRetreatedEvent,
@@ -42,13 +43,18 @@ import { physicalAttackLimit } from '@/utils/gameplay/physicalTiming';
 import { viewerKnownSessionUnits } from '@/utils/gameplay/viewerVisibility';
 import { entryAt } from '@/utils/indexed';
 
+import type { IAntiMekOrder } from './aiLegAttack';
+
 import { withArtilleryOrder } from './aiArtillery';
 import { declareAuthoritativeAIAttack } from './aiAttackDeclaration';
 import { giveGearOrder } from './aiGearOrders';
-import { prefersLegAttack } from './aiLegAttack';
 import { visibleOpponents } from './aiMovementPlanning';
 import { executeAuthoritativeAIMovement } from './aiMovementResolution';
-import { declareAIPhysicalAttack } from './aiPhysicalAttack';
+import {
+  chooseAIAntiMekOrder,
+  declareAIAntiMekOrder,
+  declareAIPhysicalAttack,
+} from './aiPhysicalAttack';
 import { toAIUnitState } from './GameEngine.helpers';
 import { canUnitAct } from './GameEngine.phaseGuards';
 
@@ -132,6 +138,8 @@ function runInteractiveSessionMovementAI(
       unitSide !== context.side ||
       unit.destroyed ||
       swarmHostId(unit) !== undefined ||
+      unit.layingCharges !== undefined ||
+      isHeldByChainWhip(unit) ||
       isActivationComplete(unit)
     ) {
       continue;
@@ -252,6 +260,33 @@ export function chooseInteractiveGearOrders(
   });
 }
 
+/** The computer's leg, swarm or letting-go order in place of `volley`. */
+export function chooseInteractiveAntiMekOrder(
+  context: Omit<AttackChoiceContext, 'botPlayer'> & {
+    readonly pilotingByUnit: ReadonlyMap<string, number>;
+  },
+  unit: IUnitGameState,
+  volley: IAttackEvent | null,
+): IAntiMekOrder | null {
+  return chooseAIAntiMekOrder(...antiMekTurn(context, unit, volley));
+}
+
+function antiMekTurn(
+  context: Parameters<typeof chooseInteractiveAntiMekOrder>[0],
+  unit: IUnitGameState,
+  volley: IAttackEvent | null,
+): Parameters<typeof chooseAIAntiMekOrder> {
+  const session = context.getSession();
+  const known = isSmallUnit(unit)
+    ? viewerKnownSessionUnits(session, context.grid, context.side)
+    : {};
+  return [
+    { ...context, session, unit },
+    Object.values(known).filter(({ side }) => side !== context.side),
+    volley,
+  ];
+}
+
 function runInteractiveSessionWeaponAI(
   context: IInteractiveSessionAIContext,
   sortedEntries: readonly InteractiveSessionAIUnitEntry[],
@@ -269,9 +304,18 @@ function runInteractiveSessionWeaponAI(
     if (
       unitSide !== context.side ||
       !canUnitAct(unit) ||
-      swarmHostId(unit) !== undefined ||
       isActivationComplete(unit)
     ) {
+      continue;
+    }
+    if (unit.layingCharges) {
+      setSession(lockAttack(session, unitId));
+      continue;
+    }
+    // An attached squad hits its host without an order; it may let go.
+    if (swarmHostId(unit) !== undefined) {
+      const letGo = declareAIAntiMekOrder(...antiMekTurn(context, unit, null));
+      setSession(lockAttack(letGo ?? session, unitId));
       continue;
     }
 
@@ -285,21 +329,14 @@ function runInteractiveSessionWeaponAI(
       continue;
     }
     const volley = chooseInteractiveWeaponAttack(context, refreshedUnit);
-    const holdsFire =
-      isSmallUnit(refreshedUnit) &&
-      prefersLegAttack({
-        unit: refreshedUnit,
-        enemies: Object.values(
-          viewerKnownSessionUnits(session, context.grid, context.side),
-        ).filter(({ side }) => side !== context.side),
-        attack: volley,
-        weapons,
-        gunnery,
-        piloting: context.pilotingByUnit.get(unitId),
-        tonnageByUnit: context.tonnageByUnit,
-        grid: context.grid,
-      });
-    const atkEvt = holdsFire ? null : volley;
+    const antiMek = declareAIAntiMekOrder(
+      ...antiMekTurn(context, refreshedUnit, volley),
+    );
+    if (antiMek) {
+      setSession(lockAttack(antiMek, unitId));
+      continue;
+    }
+    const atkEvt = volley;
     for (const order of chooseInteractiveGearOrders(
       context,
       refreshedUnit,

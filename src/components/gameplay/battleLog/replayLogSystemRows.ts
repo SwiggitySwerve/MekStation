@@ -30,6 +30,7 @@ import {
   vibrobladeOrderArm,
 } from '@/types/gameplay/GameSessionStatusEvents';
 import { plural } from '@/utils/formatting/plural';
+import { isStrikeId } from '@/utils/gameplay/buildingStrikeOrder';
 import { isMountOrder } from '@/utils/gameplay/directionalTorsoMounts';
 
 import type { IReplayLogRow, IReplayLogUnit } from './replayLogRows';
@@ -54,6 +55,14 @@ const ORDER_ROWS: Readonly<
   'start-up': { sign: 'power', text: 'Started up' },
   dodge: { sign: 'shield', text: 'Dodging', result: 'TN +2' },
   'clear-jam': { text: 'Jam: clearing' },
+  detonate: { sign: 'ammo-explosion', text: 'Implants detonate' },
+  'lay-charges': { text: 'Laying charges' },
+  'set-charges': { text: 'Charges set' },
+  'detonate-charges': {
+    sign: 'ammo-explosion',
+    text: 'Charges',
+    result: 'end of turn',
+  },
 };
 
 const EMP_RESULT: Readonly<
@@ -188,7 +197,12 @@ function buildRow(
       return {
         icon: 'attack',
         actor: unit(p.attackerId),
-        text: `Aimed ${plural(p.weaponAttacks.length, 'weapon')}`,
+        text: `Aimed ${plural(
+          p.weaponAttacks.length,
+          p.weaponAttacks.some(({ weaponId }) => isStrikeId(weaponId))
+            ? 'attack'
+            : 'weapon',
+        )}`,
         target: ground(p.targetKind, p.hex),
       };
     }
@@ -209,7 +223,8 @@ function buildRow(
         actor: unit(p.attackerId),
         text: p.weaponName,
         target: unit(p.homing?.targetId) ?? ground(p.targetKind, p.hex),
-        roll: rolled(p.roll, p.toHitNumber),
+        // A demolition charge explodes without a roll.
+        ...(p.toHitNumber > 0 && { roll: rolled(p.roll, p.toHitNumber) }),
         result: hexShotResult(p),
         muted: !p.hit,
       };

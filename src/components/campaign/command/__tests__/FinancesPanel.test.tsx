@@ -16,8 +16,11 @@ import {
 } from '@/stores/campaign/__fixtures__/commandFixtures';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
+import { downloadTextFile } from '@/utils/downloadTextFile';
 
 import { FinancesPanel } from '../FinancesPanel';
+
+jest.mock('@/utils/downloadTextFile', () => ({ downloadTextFile: jest.fn() }));
 
 const EMPTY_DAILY = {
   salaries: 0,
@@ -44,6 +47,44 @@ describe('FinancesPanel', () => {
     expect(screen.getByTestId('finances-balance')).toHaveTextContent(
       '2,450,000 C-bills',
     );
+  });
+
+  it('downloads the ledger as CSV, and offers nothing for an empty one', () => {
+    const panel = (transactions: typeof SAMPLE_TRANSACTIONS) => (
+      <FinancesPanel
+        currentDate={CURRENT_DATE}
+        balance={new Money(900)}
+        transactions={transactions}
+        dailyCost={EMPTY_DAILY}
+        activeLoans={[]}
+        loanRate={null}
+        onTakeLoan={() => {}}
+      />
+    );
+    const button = { name: 'Export Finances' };
+    const { rerender } = render(panel([]));
+    expect(screen.queryByRole('button', button)).toBeNull();
+
+    rerender(
+      panel([
+        {
+          id: 'pay',
+          type: TransactionType.Salary,
+          amount: new Money(100),
+          date: new Date('3025-02-01T00:00:00.000Z'),
+          description: 'Pay',
+        },
+      ]),
+    );
+    fireEvent.click(screen.getByRole('button', button));
+
+    expect(downloadTextFile).toHaveBeenCalledWith({
+      content:
+        '"Date","Type","Description","Amount","Balance After"\r\n' +
+        '"3025-02-01","Salary","Pay",-100,900\r\n',
+      filename: 'finances-3025-02-10.csv',
+      mimeType: 'text/csv;charset=utf-8',
+    });
   });
 
   it('says the amount of a loan payment once, also for older entries', () => {

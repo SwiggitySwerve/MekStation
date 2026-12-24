@@ -11,6 +11,7 @@ import {
 } from '@/utils/gameplay/artillery/artilleryWeapons';
 import { unitsInBlast } from '@/utils/gameplay/artillery/blastDamage';
 import { previewHexAttack } from '@/utils/gameplay/hexAttack';
+import { physicalTypeAllowed } from '@/utils/gameplay/physicalTiming';
 
 import { createMinimalGrid } from '../GameEngine.helpers';
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
@@ -81,6 +82,27 @@ describe('battle armor tube artillery', () => {
         createMinimalGrid(20),
       ).map(({ damage }) => damage);
     expect([at(0), at(1), at(2)]).toEqual([[12], [4], []]);
+  });
+
+  it('leaves no anti-Mek attack for the turn', () => {
+    const battle = catalogBattle(
+      'battlearmor/Grenadier II Battle Armor D(Sqd4)',
+      10,
+    );
+    const mayAttackLegs = () =>
+      physicalTypeAllowed(
+        battle.session.getSession().currentState,
+        unit(battle, 'attacker'),
+        'leg-attack',
+      );
+    expect(mayAttackLegs()).toBe(true);
+    battle.session.applyHexAttack({
+      attackerId: 'attacker',
+      hex: unit(battle).position,
+      targetKind: 'artillery',
+      weaponIds: [shot(battle)!.weaponId],
+    });
+    expect(mayAttackLegs()).toBe(false);
   });
 
   it('fires over the horizon up to two map sheets', () => {

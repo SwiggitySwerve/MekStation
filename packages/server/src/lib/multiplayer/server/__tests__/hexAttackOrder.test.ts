@@ -10,7 +10,8 @@ import { hostedBattleIntent } from '@/lib/multiplayer/hostedBattleIntent';
 import { resetCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { GameEventType, GamePhase, TerrainType } from '@/types/gameplay';
 import { previewHexAttack } from '@/utils/gameplay/hexAttack';
-import { coordToKey } from '@/utils/gameplay/hexMath';
+import { coordToKey, hexNeighbor } from '@/utils/gameplay/hexMath';
+import { terrainStringFromFeatures } from '@/utils/gameplay/terrainEncoding';
 
 import orca from '../../../../../../../public/data/units/battlemechs/6-dark-age/standard/Orca OC-1X.json';
 import {
@@ -87,6 +88,42 @@ it('resolves the fire of the owner at the woods', async () => {
   expect(
     events.find(({ type }) => type === GameEventType.TerrainChanged)?.payload,
   ).toMatchObject({ hex, reason: 'weapons_fire' });
+});
+
+it('carries a kick at a building to the melee phase', async () => {
+  const { payload } = await open();
+  const session = Reflect.get(battle.host, 'session') as InteractiveSession;
+  const { position, facing } = battle.state.units['unit-guest'];
+  const hex = hexNeighbor(position, facing);
+  const { hexes } = session.getGrid();
+  hexes.set(coordToKey(hex), {
+    ...hexes.get(coordToKey(hex))!,
+    elevation: hexes.get(coordToKey(position))!.elevation,
+    terrain: terrainStringFromFeatures([
+      {
+        type: TerrainType.Building,
+        level: 1,
+        buildingId: 'depot',
+        constructionFactor: 40,
+      },
+    ]),
+  });
+  const kick = {
+    ...payload,
+    hex,
+    targetKind: 'building' as const,
+    weaponIds: ['strike:kick:rightLeg'],
+  };
+  expect(refusals(await battle.order('guest', kick))).toEqual([]);
+  await battle.nextPhase('host');
+  await battle.nextPhase('host');
+  // A 100-ton Atlas kicks for 20.
+  expect(
+    (await log()).find(({ type }) => type === GameEventType.HexAttackResolved),
+  ).toMatchObject({
+    phase: GamePhase.PhysicalAttack,
+    payload: { weaponName: 'Kick (Right Leg)', damage: 20 },
+  });
 });
 
 it('refuses another player, and a building that is not there', async () => {
