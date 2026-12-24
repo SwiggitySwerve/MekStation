@@ -81,6 +81,36 @@ it('spends a pilot record’s experience for the next level', async () => {
   expect(raise('Raise Leadership to 2 (20 XP)')).toBeVisible();
 });
 
+it('gives the level when the record was charged but the answer was lost', async () => {
+  const world = await openWorld();
+  getPilotRepository().addXp(world.pilotId, 100);
+  await act(async () => {
+    const loading = usePilotStore.getState().loadPilots();
+    await drain(world.held);
+    await loading;
+  });
+  const before = serverPilot(world.pilotId)!.career!.xp;
+  const fetchMock = jest.mocked(global.fetch);
+  const send = fetchMock.getMockImplementation()!;
+  fetchMock.mockImplementation(async (url, init) => {
+    const answer = await send(url, init);
+    if (String(url).endsWith('/train-leadership'))
+      throw new TypeError('Failed to fetch');
+    return answer;
+  });
+
+  let result: Awaited<ReturnType<typeof trainLeadership>> | undefined;
+  await act(async () => {
+    const asked = trainLeadership(world.pilotId);
+    await drain(world.held);
+    result = await asked;
+  });
+
+  expect(result).toEqual({ applied: true });
+  expect(rosterEntry(world.pilotId).leadership).toBe(1);
+  expect(serverPilot(world.pilotId)!.career!.xp).toBe(before - 30);
+});
+
 it('changes nothing when the record has too little experience', async () => {
   const world = await openWorld();
   const before = serverPilot(world.pilotId)!.career!.xp;
