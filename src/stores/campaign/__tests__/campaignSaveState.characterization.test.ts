@@ -161,7 +161,7 @@ describe('campaign save lifecycle before reducer extraction', () => {
 
   it('owns the typed conflict and record together until server adoption', async () => {
     const record: SerializedCampaign = buildSerializedCampaign(
-      campaign,
+      { ...campaign, name: 'Saved Elsewhere' },
       'characterization-device',
       3,
     );

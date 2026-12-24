@@ -1,17 +1,10 @@
 /**
- * coop-host-review parity spec (umbrella 19.4) — loads the hand-authored
+ * coop-host-review parity spec (umbrella 19.4) — loads the
  * co-op HOST pack via `loadCampaignPack` and hard-asserts the invariant
  * the pack exists to create: on a campaign carrying a host `coopSession`,
  * the GM review surface actually mounts at the target route. Blocking
  * `expect`s only — no capture-tolerant findings, no `@smoke` tag (spec:
  * Parity Binding).
- *
- * This pack is HAND-AUTHORED rather than minted, and its genesis says so:
- * no sanctioned minter can produce it. The flow-checkpoint minter captures
- * a live GET against a registered flow and `e2e/flows/manifest.ts`
- * registers no co-op flow; the fast-forward minter dumps a headless
- * `fastForwardCampaign()` day-advance run, which never opens a co-op
- * session.
  *
  * NON-CLAIM: the GM review surface is asserted in its EMPTY state. A
  * pending proposal row lives in the in-memory runtime session

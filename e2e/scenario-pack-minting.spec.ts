@@ -73,6 +73,7 @@ import {
   type CampaignFlowRecorder,
 } from './helpers/campaignFlow';
 import { seedHiringHall } from './helpers/campaignSeeders';
+import { startCoopMissionCampaign } from './helpers/coopMission';
 import {
   createUniqueSeamCampaignWithMirroredRoster,
   launchSelectedRosterToPreBattle,
@@ -155,6 +156,8 @@ interface MintResult {
   readonly packId: string;
   readonly genesisSource: string;
   readonly extra?: Record<string, unknown>;
+  /** Fields of the campaign itself that differ from the server's record. */
+  readonly body?: Record<string, unknown>;
 }
 
 /**
@@ -185,7 +188,11 @@ async function captureCanonicalizeAndWrite(
   const raw: unknown = await getResponse.json();
   // Fail-loud on the raw capture BEFORE canonicalizing — a malformed
   // capture must never silently become a malformed committed pack.
-  const captured = campaignPackSchema.parse(raw);
+  const served = campaignPackSchema.parse(raw);
+  const captured: CampaignPackPayload = {
+    ...served,
+    body: { ...served.body, ...result.body },
+  };
 
   const { payload: canonicalized } = canonicalizePackPayload(captured, {
     packId: result.packId,
@@ -697,11 +704,47 @@ async function mintCombatMidbattle(page: Page): Promise<void> {
   );
 }
 
+/**
+ * The co-op campaign of the coop-mission-launch anchor, once its guest is in.
+ * The server keeps one record of it, the host's. The guest's pack is that
+ * record with the session as the guest's own browser holds it.
+ */
+async function mintCoop(page: Page, mode: 'host' | 'guest'): Promise<void> {
+  const packId = mode === 'host' ? 'coop-host-review' : 'coop-guest-proposal';
+  const guestContext = await page.context().browser()!.newContext();
+  try {
+    const guest = await guestContext.newPage();
+    const { campaignId } = await startCoopMissionCampaign(
+      page,
+      guest,
+      page.request,
+      `Mint ${packId}`,
+    );
+    await page.goto(`/gameplay/campaigns/${campaignId}`);
+    await saveCampaignToServer(page, campaignId);
+    const coopSession = await (mode === 'host' ? page : guest).evaluate(
+      () =>
+        window.__ZUSTAND_STORES__?.campaign?.getState().getCampaign()
+          ?.coopSession,
+    );
+    expect(coopSession?.mode).toBe(mode);
+    await captureCanonicalizeAndWrite(page, {
+      packId,
+      genesisSource: 'anchor:coop-mission-launch',
+      body: { coopSession },
+    });
+  } finally {
+    await guestContext.close();
+  }
+}
+
 const MINT_MODES: Record<string, (page: Page) => Promise<void>> = {
   'navigation-briefing': mintNavigationBriefing,
   'personnel-roster': mintPersonnelRoster,
   'experience-pilot': mintExperiencePilot,
   'combat-midbattle': mintCombatMidbattle,
+  'coop-host-review': (page) => mintCoop(page, 'host'),
+  'coop-guest-proposal': (page) => mintCoop(page, 'guest'),
 };
 
 // =============================================================================
