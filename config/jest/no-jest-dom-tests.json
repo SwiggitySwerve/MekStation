@@ -2807,6 +2807,7 @@
   "scripts/miniatures/__tests__/galleryArmPodRows.test.ts",
   "scripts/miniatures/__tests__/galleryArmRail.test.ts",
   "scripts/miniatures/__tests__/galleryArmTools.test.ts",
+  "scripts/miniatures/__tests__/galleryAssassinGuns.test.ts",
   "scripts/miniatures/__tests__/galleryAssassinPods.test.ts",
   "scripts/miniatures/__tests__/galleryAtlasDishCuts.test.ts",
   "scripts/miniatures/__tests__/galleryBarrelAxis.test.ts",
