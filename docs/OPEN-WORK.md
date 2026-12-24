@@ -34,7 +34,7 @@ Take an item off when it is built. Add one when you leave something undone.
 - **Clear out expired lobbies and old matches.** Nothing removes them. Removing a match removes its replay, so choose how long to keep them first. _Where:_ `pruneExpiredMatches` in `packages/server/src/lib/multiplayer/server/DurableMatchStore.ts` has no caller.
 - **Keep a player's match history.** `recordMatchParticipation` in `InMemoryPlayerStore.ts` has no caller.
 - **Reconnect a campaign by itself.** After a dropped connection or a server restart each player has to reload. The recovery for a closed socket runs only with the "applied view" receipts, which no server turns on. _Where:_ `socket.onclose` in `packages/play/src/lib/campaign/coop/campaignSyncTransport.ts`, `installApplicationReceipts` in `CampaignHostRegistry.ts`.
-- **Share chosen items with a peer.** No screen chooses which units, pilots or forces to share, or imports them from a peer. Peer-to-peer play is switched off; the connection code stays. _Where:_ `src/lib/p2p/`, `src/components/settings/P2PSyncSettings.tsx`.
+- **Share chosen items with a peer.** No screen chooses which units, pilots or forces to share, or imports them from a peer. Peer-to-peer play is switched off; the connection code and its packages (`yjs`, `y-webrtc`, `y-indexeddb`) stay until joining from another computer works, then whatever is unused goes (owner, 24 December 2026). _Where:_ `src/lib/p2p/`, `src/components/settings/P2PSyncSettings.tsx`.
 - **Read a shared campaign offline.** The server part for a guest's copy exists (`src/pages/api/campaigns/[id]/replica-sync.ts`); no screen uses it.
 
 ## Campaign
