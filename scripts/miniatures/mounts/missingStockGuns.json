@@ -47,38 +47,7 @@
     ]
   },
   "archer-primitive": {
-    "archer-arc-2d": ["missing: Machine Gun (Center Torso)"],
-    "archer-arc-2kh": ["withheld: Hatchet (Right Arm)"],
-    "archer-arc-2l": ["missing: Medium Laser (Center Torso)"],
-    "archer-arc-2r": ["missing: Medium Laser (Center Torso)"],
-    "archer-arc-2s": ["missing: Medium Laser (Center Torso)"],
-    "archer-arc-4m": ["missing: Medium Laser (Center Torso)"],
-    "archer-arc-4m-ismail": [
-      "missing: Medium Pulse Laser (Center Torso)",
-      "missing: SRM 4 (Left Torso)",
-      "missing: SRM 4 (Left Torso)",
-      "missing: SRM 4 (Left Torso)",
-      "missing: SRM 4 (Right Torso)"
-    ],
-    "archer-arc-4m2": ["missing: ER Medium Laser (Center Torso)"],
-    "archer-arc-5s": [
-      "missing: Medium Pulse Laser (Center Torso)",
-      "missing: Streak SRM 2 (Left Arm)",
-      "missing: Streak SRM 2 (Right Arm)"
-    ],
-    "archer-arc-6s": ["missing: Medium Laser (Center Torso)"],
-    "archer-arc-6w": [
-      "missing: Rocket Launcher 10 (Center Torso)",
-      "missing: Medium Laser (Left Arm)",
-      "missing: Rocket Launcher 20 (Left Torso)",
-      "missing: Rocket Launcher 20 (Left Torso)",
-      "missing: Medium Laser (Right Arm)",
-      "missing: Rocket Launcher 20 (Right Torso)",
-      "missing: Rocket Launcher 20 (Right Torso)"
-    ],
-    "archer-arc-7c": ["missing: ER Medium Laser (Clan) (Center Torso)"],
-    "archer-c": ["missing: ER Medium Laser (Clan) (Center Torso)"],
-    "archer-wolf": ["missing: Small Pulse Laser (Clan) (Center Torso)"]
+    "archer-arc-2kh": ["withheld: Hatchet (Right Arm)"]
   },
   "arctic-fox-af1c": {
     "arctic-fox-af1": ["missing: SRM 4 (Left Torso)"],

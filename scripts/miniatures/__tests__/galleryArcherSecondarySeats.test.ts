@@ -48,8 +48,16 @@ itWithModels(
       const [rx, ry, rz] = seatContact(right);
       expect(lx).toBeCloseTo(-rx, 5);
       expect(lz).toBeCloseTo(rz, 5);
-      expect(ly).toBeCloseTo(5.62231, 4);
-      expect(ry).toBeCloseTo(level === 'studio' ? 5.60389 : 5.58952, 4);
+      expect(ly).toBeCloseTo(5.22057, 4);
+      expect(ry).toBeCloseTo(ly, 5);
+      // Both original contacts still come from the level's own chest strip.
+      expect(left.moved?.from[1]).toBeCloseTo(5.23174, 4);
+      expect(right.moved?.from[1]).toBeCloseTo(
+        level === 'studio' ? 5.21332 : 5.199,
+        4,
+      );
+      expect(left.saddle).toBeDefined();
+      expect(right.saddle).toBeDefined();
       expect(left.anchor.rest.scale).toBe(right.anchor.rest.scale);
       expect(left.anchor.rest.forward).toEqual([0, 1, 0]);
       expect(left.section).toBe('left-torso');

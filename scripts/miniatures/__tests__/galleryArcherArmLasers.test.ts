@@ -1,4 +1,6 @@
 /** @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md */
+import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';
+
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { surfaceDigest } from '@/components/gameplay/miniatureAssets/surfaces';
@@ -224,8 +226,18 @@ itWithModels(
         const seat = table.hardpoints.find((s) => s.id === key)!;
         const root = source.paired.find((r) => r.location === location)!;
         expect(seat.section).toBe(section);
-        expect(matchesBarrel(seat, root.axis!)).toBe(true);
-        const end = applyFrame(seat.anchor.rest, [0, seat.barrelFit!.front, 0]);
+        // The forward-facing saddle keeps the measured wrist and muzzle reach.
+        const original = seat.moved!.was as ISeatHardpoint;
+        expect(matchesBarrel(original, root.axis!)).toBe(true);
+        expect(seat.muzzle).toBeCloseTo(
+          original.anchor.rest.scale * original.barrelFit!.front,
+          5,
+        );
+        const end = applyFrame(original.anchor.rest, [
+          0,
+          original.barrelFit!.front,
+          0,
+        ]);
         expect(end[2]).toBeCloseTo(root.axis!.frame.origin[2], 5);
         const lost = assembleCustomMount({
           ...request,

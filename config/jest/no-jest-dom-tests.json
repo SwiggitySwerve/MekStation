@@ -2789,6 +2789,7 @@
   "scripts/miniatures/__tests__/galleryArcherArmCaps.test.ts",
   "scripts/miniatures/__tests__/galleryArcherArmLasers.test.ts",
   "scripts/miniatures/__tests__/galleryArcherCutLeftovers.test.ts",
+  "scripts/miniatures/__tests__/galleryArcherGuns.test.ts",
   "scripts/miniatures/__tests__/galleryArcherHeadRearSeat.test.ts",
   "scripts/miniatures/__tests__/galleryArcherSecondarySeats.test.ts",
   "scripts/miniatures/__tests__/galleryArmBatteries.test.ts",

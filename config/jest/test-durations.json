@@ -109,6 +109,7 @@
   "scripts/miniatures/__tests__/fetchPack.test.ts": 2210,
   "scripts/miniatures/__tests__/fetchPlan.test.ts": 510,
   "scripts/miniatures/__tests__/galleryAlignment.test.ts": 1690,
+  "scripts/miniatures/__tests__/galleryArcherGuns.test.ts": 15000,
   "scripts/miniatures/__tests__/galleryArmBore.test.ts": 1380,
   "scripts/miniatures/__tests__/galleryArmLaser.test.ts": 680,
   "scripts/miniatures/__tests__/galleryArmMast.test.ts": 510,
