@@ -21,6 +21,7 @@ import {
   resolveMovementBandMode,
 } from '@/lib/battle-session/planning/movementBands';
 import { movementLegPath } from '@/lib/battle-session/planning/movementIntent.composition';
+import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { GamePhase } from '@/types/gameplay';
 import { hexEquals } from '@/utils/gameplay/hexMath';
 
@@ -55,7 +56,10 @@ import { PhaseChangeAnnouncer } from './PhaseChangeAnnouncer';
 import { ShellSlot } from './TacticalCommandShell';
 import { MovementBands } from './turnSequence/MovementBandsLayer';
 import { MovementCheckMarkers } from './turnSequence/MovementCheckMarkers';
-import { visibleMovementTraces } from './turnSequence/movementTraceModel';
+import {
+  previewBackwardLegs,
+  visibleMovementTraces,
+} from './turnSequence/movementTraceModel';
 import { MovementTraces } from './turnSequence/MovementTraces';
 
 /**
@@ -242,6 +246,9 @@ export function GameplayMapPanel({
     mapTokens,
     fogOfWar,
   );
+  const hoverBackward = useGameplaySelector(
+    (state) => state.movementIntent.backward === true,
+  );
   const traces = useMemo(() => {
     // The hover path begins at the last waypoint and includes that anchor.
     const preview = route.length
@@ -255,8 +262,19 @@ export function GameplayMapPanel({
       preview,
       budget?.mode,
       isOriginWitnessed,
+      composerActive
+        ? previewBackwardLegs(
+            origin ? (composedLegs ?? []) : [],
+            preview,
+            hoverBackward,
+          )
+        : undefined,
     );
   }, [
+    composerActive,
+    composedLegs,
+    origin,
+    hoverBackward,
     session.currentState,
     movementEvents,
     mapTokens,

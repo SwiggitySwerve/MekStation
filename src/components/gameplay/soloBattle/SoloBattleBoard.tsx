@@ -522,6 +522,7 @@ function LegacySoloBoard({
                 moverId={moverId}
                 previewPath={destination?.path}
                 previewMode={plan.movementType}
+                previewBackward={plan.backward}
               />
             }
             hexTerrain={hexTerrain}

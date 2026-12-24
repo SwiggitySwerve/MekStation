@@ -14,6 +14,7 @@ import {
   type IUnitGameState,
   type IVehicleCombatState,
   MovementType,
+  PSRTrigger,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
@@ -113,7 +114,22 @@ export function withVehicleControlChecks(
     step: control.step,
     control,
   }));
-  return [...controls, ...planned].sort((a, b) => a.step.index - b.step.index);
+  const vehicle = drivenVehicle(input.unit);
+  // Backing over a level is a driving roll like the others.
+  const driven = planned.map((entry): IPlannedMovementTerrainEffect => {
+    const { effect, step } = entry;
+    if (
+      !vehicle ||
+      !step.from ||
+      effect.kind !== 'psr' ||
+      effect.psr.reasonCode !== PSRTrigger.BackwardLevelChange
+    ) {
+      return entry;
+    }
+    const psr = vehiclePsr({ input, vehicle }, step.from, effect.psr);
+    return { step, effect: { kind: 'psr', psr } };
+  });
+  return [...controls, ...driven].sort((a, b) => a.step.index - b.step.index);
 }
 
 /** The vehicle state of a unit that drives or flies; undefined for others. */
@@ -298,7 +314,7 @@ function ownTerrainModifier(grid: IHexGrid, at: IHexCoordinate): number {
  * (Entity.java:8966). The roll adds quirks, other abilities and weather.
  */
 function vehiclePsr(
-  { input, vehicle }: IStepContext,
+  { input, vehicle }: Pick<IStepContext, 'input' | 'vehicle'>,
   at: IHexCoordinate,
   psr: IPendingPSR,
 ): IPendingPSR {

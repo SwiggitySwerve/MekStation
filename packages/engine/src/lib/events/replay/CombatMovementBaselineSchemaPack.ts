@@ -279,7 +279,7 @@ const COMBAT_MOVEMENT_PAYLOAD_SCHEMAS = {
   [GameEventType.MovementInterrupted]: z
     .object({
       unitId: z.string(),
-      cause: z.enum(['fall', 'skid', 'sideslip', 'bog-down']),
+      cause: z.enum(['fall', 'skid', 'sideslip', 'bog-down', 'backing']),
       at: hexCoordinateSchema,
       facing: facingSchema,
       hexesMoved: finiteInt,

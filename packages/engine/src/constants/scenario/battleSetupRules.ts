@@ -90,7 +90,7 @@ export const BACKWARDS_BETWEEN_LEVELS: IBattleSetupRule = {
   id: WALK_BACKWARDS_LEVELS,
   label: 'Walk Backwards Between Levels',
   description:
-    "A 'Mech may walk backwards up or down one level, with a piloting roll for each such step. Without this a backward move stays on one level.",
+    "Ground units may walk backwards up or down one level. A 'Mech makes a piloting roll for each such step and a vehicle a driving roll. Without this a backward move stays on one level.",
 };
 
 export const PRONE_ONE_ARM: IBattleSetupRule = {

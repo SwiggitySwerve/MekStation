@@ -125,6 +125,26 @@ export function walkMPInConditions(
 }
 
 /**
+ * The walking MP of a platoon or squad, which may always walk one hex;
+ * undefined for any other unit. Artillery platoons pay for turns, and
+ * mechanized ones have no infantry terrain profile, so no one of these marks
+ * every platoon and squad.
+ */
+export function infantryWalkMP(
+  capability: IMovementCapability,
+): number | undefined {
+  const infantry =
+    capability.turnsAreFree === true ||
+    capability.movementTerrainProfile === 'infantry' ||
+    capability.pavementRoadBonusProfile === 'tacops_infantry';
+  if (!infantry) return undefined;
+  return (
+    landBudgetFor(MovementType.Walk, capability).landBudget ??
+    walkMPInConditions(capability)
+  );
+}
+
+/**
  * Infantry may always walk one hex it may enter, even when that costs more MP
  * than it has. The step takes all its walking MP, so it goes no further
  * (MegaMek 48fcb2f64, MoveStep.java:2481-2494, 2580, 3295).
@@ -133,16 +153,8 @@ function firstHexMaxMP(
   movementType: MovementType,
   capability: IMovementCapability,
 ): Pick<IMovementCostContext, 'firstHexMaxMP'> {
-  // Artillery platoons pay for turns, and mechanized ones have no infantry
-  // terrain profile, so no one of these marks every platoon and squad.
-  const infantry =
-    capability.turnsAreFree === true ||
-    capability.movementTerrainProfile === 'infantry' ||
-    capability.pavementRoadBonusProfile === 'tacops_infantry';
-  if (!infantry || movementType !== MovementType.Walk) return {};
-  const budget =
-    landBudgetFor(movementType, capability).landBudget ??
-    walkMPInConditions(capability);
+  const budget = infantryWalkMP(capability);
+  if (budget === undefined || movementType !== MovementType.Walk) return {};
   return { firstHexMaxMP: Math.max(1, budget) };
 }
 

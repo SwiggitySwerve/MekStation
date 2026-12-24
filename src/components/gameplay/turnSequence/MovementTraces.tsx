@@ -1,5 +1,6 @@
 import React from 'react';
 
+import { AppIcon } from '@/components/ui/AppIcon';
 import { HEX_SIZE } from '@/constants/hexMap';
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 import { coordToKey } from '@/utils/gameplay/hexMath';
@@ -56,7 +57,12 @@ function distinctPoints(points: readonly IPoint[]): readonly IPoint[] {
  * hex corner, so it clears miniature bases on both hexes of the leg. */
 const LOCK_OFFSET = HEX_SIZE * 0.62;
 
+/** The dash of a leg walked backwards, in world units at 1:1. */
+const BACKWARD_DASH = [6, 6] as const;
+
 const fmt = (n: number) => Number(n.toFixed(2));
+const pointList = (points: readonly IPoint[]) =>
+  points.map((p) => fmt(p.x) + ',' + fmt(p.y)).join(' ');
 const angleOf = (a: IPoint, b: IPoint) =>
   (Math.atan2(b.y - a.y, b.x - a.x) * 180) / Math.PI;
 
@@ -94,7 +100,9 @@ function GroundArrow({
     y: end.y - (setback * y) / length,
   };
   const drawn = [...points.slice(0, -1), tip];
-  const line = drawn.map((p) => fmt(p.x) + ',' + fmt(p.y)).join(' ');
+  const line = pointList(drawn);
+  const backward = new Set(trace.backwardLegs);
+  const legs = drawn.slice(1).map((b, i) => ({ a: drawn[i], b }));
   const colour = traceColour(trace);
   const gait = movementTraceGait(trace);
   const flowing = pending && !still;
@@ -107,11 +115,18 @@ function GroundArrow({
         ? dashOf([9, 7])
         : undefined;
   const chevrons = chevronOffsets(GAIT_CHEVRONS[gait]);
+  // One run of shaft per leg only when a leg is walked backwards.
+  const shafts = backward.size
+    ? legs.map(({ a, b }, i) => ({
+        leg: backward.has(i + 1) ? 'backward' : 'forward',
+        points: pointList([a, b]),
+        dash: backward.has(i + 1) ? dashOf(BACKWARD_DASH) : shaftDash,
+      }))
+    : [{ leg: undefined, points: line, dash: shaftDash }];
   // A mark needs room for its chevrons twice over, or it is clutter.
-  const marks = drawn
-    .slice(1)
-    .map((b, i) => ({ a: drawn[i], b }))
-    .filter(({ a, b }) => Math.hypot(b.x - a.x, b.y - a.y) >= 10 * k);
+  const marks = legs.filter(
+    ({ a, b }) => Math.hypot(b.x - a.x, b.y - a.y) >= 10 * k,
+  );
   const flow = FLOW[gait];
   const period = flow.dash.reduce((s, n) => s + n, 0) * k;
   const lift = Math.min(
@@ -148,6 +163,11 @@ function GroundArrow({
     (trace.friendly ? 'Allied' : 'Enemy') +
     ' ' +
     (gait === 'undecided' ? 'move' : gait) +
+    (backward.size === 0
+      ? ''
+      : backward.size < legs.length
+        ? ' backwards in part'
+        : ' backwards') +
     (pending ? ' (pending)' : ' (locked)') +
     ' from ' +
     from +
@@ -171,13 +191,26 @@ function GroundArrow({
       strokeLinecap="round"
       opacity={pending ? 0.82 : 0.96}
     >
-      <g fill="none" strokeDasharray={shaftDash}>
-        <polyline
-          points={line}
-          stroke={OUTLINE}
-          strokeWidth={w(ARROW_OUTLINE_WIDTH)}
-        />
-        <polyline points={line} stroke={colour} strokeWidth={w(3.5)} />
+      <g fill="none">
+        {shafts.map((shaft, i) => (
+          <polyline
+            key={i}
+            points={shaft.points}
+            strokeDasharray={shaft.dash}
+            stroke={OUTLINE}
+            strokeWidth={w(ARROW_OUTLINE_WIDTH)}
+          />
+        ))}
+        {shafts.map((shaft, i) => (
+          <polyline
+            key={i}
+            data-leg={shaft.leg}
+            points={shaft.points}
+            strokeDasharray={shaft.dash}
+            stroke={colour}
+            strokeWidth={w(3.5)}
+          />
+        ))}
       </g>
       {gait === 'jump' && (
         <path
@@ -233,6 +266,33 @@ function GroundArrow({
             ))}
           </g>
         ))}
+      {legs.map(({ a, b }, i) => {
+        if (!backward.has(i + 1)) return null;
+        // Beside the leg, on the side away from the padlock.
+        const off = (HEX_SIZE * 0.3) / (Math.hypot(b.x - a.x, b.y - a.y) || 1);
+        const at = {
+          x: (a.x + b.x) / 2 - off * (b.y - a.y),
+          y: (a.y + b.y) / 2 + off * (b.x - a.x),
+        };
+        return (
+          <g
+            key={i}
+            data-backward-mark=""
+            transform={
+              'translate(' + fmt(at.x) + ' ' + fmt(at.y) + ') scale(' + k + ')'
+            }
+          >
+            <circle r={10} fill={OUTLINE} stroke={colour} strokeWidth={1.5} />
+            <AppIcon
+              name="backwards"
+              size="inline"
+              x={-8}
+              y={-8}
+              style={{ color: colour }}
+            />
+          </g>
+        );
+      })}
       {flowing && (
         <polyline
           data-flow=""

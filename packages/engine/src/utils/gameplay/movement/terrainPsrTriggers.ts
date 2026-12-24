@@ -4,6 +4,7 @@ import {
   type IHexCoordinate,
   type IHexGrid,
   type IPendingPSR,
+  type IUnitGameState,
   type MovementConversionMode,
   type MovementMotiveMode,
   type MovementUnitHeightProfile,
@@ -12,7 +13,6 @@ import {
   TerrainType,
   type ITerrainFeature,
 } from '@/types/gameplay/TerrainTypes';
-import { coordToKey } from '@/utils/gameplay/hexMath';
 import {
   createBackwardLevelPSR,
   createBuildingCollapsePSR,
@@ -27,7 +27,8 @@ import {
   normalizedKey,
 } from '@/utils/unit/mekUnitTypeTokens';
 
-import { fallDropBetween, footing } from './fallDrop';
+import { levelsBetween } from './backwardMove';
+import { fallDropBetween } from './fallDrop';
 import {
   isQuadVeeVehicleFallBlocked,
   normalizedConversionMode,
@@ -66,6 +67,8 @@ export interface ITerrainPsrMover {
   readonly pendingConversionMpCost?: number;
   /** How the unit moved this turn; a forced move into water reads it. */
   readonly movementThisTurn?: MovementType;
+  /** Tells a vehicle, which rolls to drive backwards over a level. */
+  readonly combatState?: IUnitGameState['combatState'];
 }
 
 type ICanFallOptions = IQuadVeeFallBlockOptions;
@@ -124,6 +127,8 @@ type TerrainPsrContext = {
   readonly unitTonnage?: number;
   readonly unitType?: string;
   readonly canFall: boolean;
+  /** A vehicle that is not a VTOL. */
+  readonly drives?: boolean;
   readonly canSkid: boolean;
   readonly movementMode?: MovementMotiveMode;
   readonly enteredFeatures: readonly ITerrainFeature[];
@@ -199,6 +204,7 @@ export function planMovementTerrainEffectSteps(
       unitTonnage: unit?.tonnage,
       unitType: unit?.unitType,
       canFall: unitCanFall,
+      drives: unit?.combatState?.kind === 'vehicle' && movementMode !== 'vtol',
       canSkid: unitCanSkid,
       movementMode,
       sequencedTurnSkids: options.sequencedTurnSkids,
@@ -323,22 +329,21 @@ function waterEntryPSRs(context: TerrainPsrContext): readonly IPendingPSR[] {
 
 /**
  * A backward step to another level rolls (only the optional rule lets one be
- * taken). MegaMek drops a failed roll in the lower hex with no height
- * (MovePathHandler.java:4642-4652), so no fall drop is attached.
+ * taken): a 'Mech to stay up, a vehicle to drive (MovePathHandler.java:
+ * 4629-4673); infantry and ProtoMechs roll nothing. MegaMek drops a 'Mech that
+ * fails in the lower hex with no height, so no fall drop is attached.
  */
 function backwardLevelPSRs(context: TerrainPsrContext): readonly IPendingPSR[] {
-  const { grid, step } = context;
+  const { grid, step, movementMode } = context;
   if (
-    !context.canFall ||
+    !(context.canFall || context.drives) ||
     !step.direction?.includes('backward') ||
     !step.from ||
     !step.to
   ) {
     return [];
   }
-  const level = (at: IHexCoordinate): number =>
-    footing(grid, at, grid.hexes.get(coordToKey(at))?.elevation ?? 0);
-  return level(step.from) === level(step.to)
+  return levelsBetween(grid, step.from, step.to, movementMode) === 0
     ? []
     : [createBackwardLevelPSR(context.unitId, context.stepIndex)];
 }
