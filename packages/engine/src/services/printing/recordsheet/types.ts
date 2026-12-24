@@ -42,6 +42,8 @@ export interface IUnitConfig extends IBaseRecordSheetUnitConfig {
   };
   structure: {
     type: string;
+    /** FrankenMek only: the tonnage each location was built for. */
+    locationTonnage?: Readonly<Record<string, number>>;
   };
   armor: {
     type: string;

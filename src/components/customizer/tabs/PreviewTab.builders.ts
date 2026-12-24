@@ -141,6 +141,9 @@ export function buildPreviewUnitConfig(
     },
     structure: {
       type: state.internalStructureType,
+      ...(state.frankenStructure?.locationTonnage
+        ? { locationTonnage: state.frankenStructure.locationTonnage }
+        : {}),
     },
     armor: {
       type: state.armorType,

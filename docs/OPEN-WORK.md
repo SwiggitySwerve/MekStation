@@ -139,7 +139,8 @@ Smaller known limits are written beside the code in its `*.RULES.md` files: heat
 - **Folders inside folders, and folders for pilots and forces.** The server keeps both; the Custom Units page makes one level of folders, for designs only. _Where:_ `src/components/units/folders/`, `src/pages/api/vault/folders/`.
 - **Drag equipment by touch.** Dragging needs a mouse; tapping to place works. Low value.
 - **Import every published unit correctly.** Measured on 23 December 2026 against the 10,988 published files. All 9,677 that could be paired with their catalog copy have its Battle Value, except one Ibex RV, whose light machine gun is priced differently; 132 'Mechs could not be paired, because their name or year differs. Known gaps:
-  - Not imported: 1,035 gun emplacements, 106 buildings, 32 handheld weapons and six 'Mechs whose layout has no reader.
+  - Not imported: 1,035 gun emplacements, 106 buildings and 32 handheld weapons.
+  - FrankenMeks (six published) cannot be started or have their donor tonnages changed in the editor, and their jump jets are weighed by the whole 'Mech instead of by location (`MiscType.java:855-864`); none of the six is affected.
   - 4,124 committed 'Mech files state a rules level one step too high (2,648 Standard designs say Advanced, 357 Introductory ones say Standard). The converter and the import are right; the files are older. Regenerating them changes `rulesLevel` and, because the folders are named after it, their paths. _Where:_ `scripts/unit-conversion/MTF_RULES.md`.
   - One fighter, the Sangihe Shrike-Thrush Nanook, cannot be exported because its patchwork armor mixes technologies. Three Taranis battle armor files lose their weapon quirks.
   - Of 394 capital ships, 215 list a construction issue and 44 are marked invalid. Most say that escape pods or officers are too few (181 and 34); neither is compared with MegaMekLab.

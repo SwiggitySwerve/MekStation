@@ -149,9 +149,6 @@ export class MTFParserService {
       const cockpit = mapCockpitType(cockpitName);
       const heatSink = mapHeatSinkType(heatSinks.type, clanUnit);
       const cockpitType = cockpit.type;
-      if (header.config.includes('FrankenMek')) {
-        warnings.push(`Unsupported MTF configuration: ${header.config}`);
-      }
       if (engineType.startsWith('UNSUPPORTED_ENGINE:')) {
         warnings.push(`Unsupported MTF engine: ${engine.type}`);
       }

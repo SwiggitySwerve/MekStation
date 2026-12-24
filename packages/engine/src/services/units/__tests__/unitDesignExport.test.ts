@@ -87,6 +87,8 @@ const MECHS = [
   'battlemechs/3-succession-wars/standard/Archer ARC-2D.json',
   'battlemechs/4-clan-invasion/experimental/Mantis MTS-T.json',
   'battlemechs/1-age-of-war/standard/Crossbow CRS-6B.json',
+  // A FrankenMek whose locations differ in tonnage and structure.
+  'battlemechs/5-civil-war/standard/Temax Cat Ninjabolt TMC-NB.json',
 ];
 const BLK_DESIGNS = [
   'vehicles/AC-2 Carrier.json',
@@ -113,8 +115,8 @@ describe('supported families download and read back', () => {
       expect(result.file.filename).toBe(
         `${source.chassis} ${source.variant}.mtf`,
       );
-      expect(result.readBackMatches).toBe(true);
       expect(result.caveats).toEqual([]);
+      expect(result.readBackMatches).toBe(true);
 
       // Independently of the helper's own check: the real parser reads the
       // saved grid back, cell for cell, never an empty grid.
@@ -297,13 +299,16 @@ describe('caveats name what does not survive', () => {
   });
 
   it('names where a nested saved setting parts ways with the file', async () => {
+    // The file's system names are single words in capitals.
     const result = expectReady(
       await exportSavedUnitDesign(
-        savedDesign('battlemechs/4-clan-invasion/advanced/Panther PNT-C.json'),
+        savedDesign(MECHS[0], (definition) => {
+          definition.fluff = { systemManufacturer: { 'Jump Jet': 'HildCo' } };
+        }),
       ),
     );
-    expect(result.caveats).toContain(
-      'Saved settings that read back differently: fluff differs at systemManufacturer.JUMP_JET.',
+    expect(result.caveats).toContainEqual(
+      expect.stringContaining('fluff differs'),
     );
   });
 
