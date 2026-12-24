@@ -13,9 +13,12 @@ combat flag, ticket, or journal event.
 - `deriveRosterReadiness` owns physical condition. It delegates the CT gate to
   `isUnitCombatReady`; a true flag cannot override destroyed CT structure.
 - [`whyUnitStaysHome`](../../../../../engine/src/types/campaign/unitStaysHome.ts)
-  owns which damaged 'Mechs cannot deploy (head gone, cockpit broken, three
-  engine hits) and the sentence that says so. It blocks here and in
-  `battleCondition`; the unit stays Damaged, not Destroyed, and can be repaired.
+  owns which damaged units cannot deploy and the sentence that says so: 'Mechs
+  (head gone, cockpit broken, three engine hits), vehicles (a location other
+  than a turret or the rotor gone), VTOLs (also rotor gone or unable to lift,
+  engine hit) and aircraft (no structural integrity, three engine hits). It
+  blocks here and in `battleCondition`. A unit that is not already Destroyed
+  stays Damaged and can be repaired.
 - A stale false flag is reconciled only when current armor, structure, and ammo
   match every recorded maximum with identical key coverage, positive structure
   maxima, no destroyed components or locations, and no remaining heat. Missing
