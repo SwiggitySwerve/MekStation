@@ -5,6 +5,7 @@ import { campaignDay } from '@/lib/campaign/contracts/contractBattles';
 import { DayReport } from '@/lib/campaign/dayAdvancement';
 import { battlesLostUnseen, openBattleIds } from '@/lib/campaign/dayWarnings';
 import { loadPilotVaultFor } from '@/lib/campaign/processors/pilotVaultReadiness';
+import { isStarMapLoaded } from '@/lib/starmap/starMap';
 import {
   logTravelCommitSucceeded,
   logTravelInvalidAction,
@@ -33,6 +34,7 @@ import {
   warnCoopDayAdvanceWithoutHost,
 } from './coopDayAdvance';
 import { finishOwedDay } from './owedDayCommit';
+import { withStarMap } from './withStarMap';
 
 type LoadPilotVault = (
   campaign: ICampaign,
@@ -106,6 +108,7 @@ function advanceDayAction(
  * advances through the host first (advanceCoopDayThroughHost). Any other
  * campaign runs the day locally and saves it; a co-op host whose socket is
  * not up then warns that guests may need to refetch once the save committed.
+ * Finding parts by the planet the company is on needs the star map first.
  */
 function advanceOneDay(
   set: CampaignSet,
@@ -123,6 +126,9 @@ function advanceOneDay(
       variant: 'warning',
     });
     return null;
+  }
+  if (campaign.options.planetAffectsParts && !isStarMapLoaded()) {
+    return withStarMap(null, () => advanceOneDay(set, get, loadVault, advance));
   }
   const vaultLoad = loadVault(campaign, get().pendingBattleOutcomes);
   if (vaultLoad) {
@@ -282,28 +288,31 @@ function travelToSystemAction(
   set: CampaignSet,
   get: CampaignGet,
 ): CampaignStore['travelToSystem'] {
+  const depart = (systemId: string): MaybePromise<boolean> => {
+    const preview = get().previewTravelToSystem(systemId);
+    if (preview?.status !== 'ready') {
+      logTravelInvalidAction(get().campaign, systemId, preview);
+      return false;
+    }
+    // A campaign that owed work did that instead, so the report is this
+    // journey's only when the company is where it was going.
+    const settle = (report: DayReport | null): boolean => {
+      if (report?.campaign.currentSystemId !== systemId) return false;
+      logTravelCommitSucceeded(report.campaign, preview);
+      return true;
+    };
+    const report = advanceOneDay(
+      set,
+      get,
+      loadPilotVault,
+      journeyAdvance(get, systemId, preview),
+    );
+    return isPromiseLike(report) ? report.then(settle) : settle(report);
+  };
   return (systemId: string) =>
-    runExclusive<boolean>(set, get, false, () => {
-      const preview = get().previewTravelToSystem(systemId);
-      if (preview?.status !== 'ready') {
-        logTravelInvalidAction(get().campaign, systemId, preview);
-        return false;
-      }
-      // A campaign that owed work did that instead, so the report is this
-      // journey's only when the company is where it was going.
-      const settle = (report: DayReport | null): boolean => {
-        if (report?.campaign.currentSystemId !== systemId) return false;
-        logTravelCommitSucceeded(report.campaign, preview);
-        return true;
-      };
-      const report = advanceOneDay(
-        set,
-        get,
-        loadPilotVault,
-        journeyAdvance(get, systemId, preview),
-      );
-      return isPromiseLike(report) ? report.then(settle) : settle(report);
-    });
+    runExclusive<boolean>(set, get, false, () =>
+      withStarMap(false, () => depart(systemId)),
+    );
 }
 
 function previewTravelToSystemAction(

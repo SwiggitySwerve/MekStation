@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { AcquisitionsPanel } from '@/components/campaign/command/AcquisitionsPanel';
 import { PartsStoresPanel } from '@/components/campaign/command/PartsStoresPanel';
 import { useDayWarningGate } from '@/components/campaign/useDayWarningGate';
+import { useStarMap } from '@/components/campaign/useStarMap';
 import { calculateAcquisitionTN } from '@/lib/campaign/acquisition/acquisitionRoll';
 import { acquisitionModifiers } from '@/lib/campaign/acquisition/planetaryModifiers';
 import {
@@ -43,6 +44,10 @@ export default function AcquisitionsPage(): React.ReactElement {
   const [actionError, setActionError] = useState<string | null>(null);
   const isAdvancing = useDayAdvanceInFlight();
   const dayWarnings = useDayWarningGate();
+  // Only then does the roll to find a part look at the planet.
+  const needsStarMap = shell.campaign?.options.planetAffectsParts === true;
+  const { map } = useStarMap(needsStarMap);
+  const canRate = !needsStarMap || typeof map !== 'string';
 
   const pendingPage = renderPendingCampaignPage(shell, ACQUISITIONS_LOADING);
   if (pendingPage) return pendingPage;
@@ -123,7 +128,7 @@ export default function AcquisitionsPage(): React.ReactElement {
           employerShare={repairSupportShare(campaign)}
           funds={campaign.finances.balance.amount}
           rollNeeded={
-            campaign.options.useAcquisitionSystem
+            campaign.options.useAcquisitionSystem && canRate
               ? ({ availability, isConsumable, partId }) =>
                   calculateAcquisitionTN(
                     availability,

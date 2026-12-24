@@ -6,7 +6,8 @@ import { PersonnelMarketStyle } from '@/types/campaign/markets/marketTypes';
 import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
 
 import { campaignDayStores } from '../../campaign/__tests__/campaignDayStores.test-helpers';
-import { buildStarmapSystemLenses } from '../starmapTravelLenses';
+import { loadStarMap } from '../starMap';
+import { buildStarmapSystemLens } from '../starmapTravelLenses';
 import {
   buildStarmapTravelPreview,
   departForSystem,
@@ -30,6 +31,8 @@ function makeCampaign() {
   };
 }
 
+beforeAll(loadStarMap);
+
 describe('starmap travel preview', () => {
   it('builds a pure rules-backed route preview without mutating campaign state', () => {
     const campaign = makeCampaign();
@@ -45,10 +48,14 @@ describe('starmap travel preview', () => {
     expect(preview.status).toBe('ready');
     expect(preview.fromSystem.name).toBe('Terra');
     expect(preview.destinationSystem?.name).toBe('Luthien');
-    expect(preview.jumpCount).toBe(10);
-    expect(preview.elapsedDays).toBe(72);
-    expect(preview.routeLegs).toHaveLength(10);
-    expect(preview.routeLegs.every((leg) => leg.status === 'legal')).toBe(true);
+    expect(preview.jumpCount).toBe(14);
+    expect(preview.elapsedDays).toBe(100);
+    expect(preview.routeLegs).toHaveLength(14);
+    for (const leg of preview.routeLegs) {
+      expect(leg.distanceLy).toBeLessThanOrEqual(30);
+    }
+    expect(preview.routeLegs[0].fromLabel).toBe('Terra');
+    expect(preview.routeLegs.at(-1)?.toLabel).toBe('Luthien');
     expect(campaign.currentSystemId).toBe('terra');
     expect(campaign.currentDate.toISOString()).toBe('3025-01-01T00:00:00.000Z');
     expect(campaign.finances.balance.amount).toBe(1_000_000);
@@ -246,23 +253,21 @@ describe('starmap travel preview', () => {
       missions: new Map([[contract.id, contract]]),
     };
 
-    const lenses = buildStarmapSystemLenses(campaign);
-    const terra = lenses.find((lens) => lens.systemId === 'terra');
-    const luthien = lenses.find((lens) => lens.systemId === 'luthien');
-
-    expect(terra).toMatchObject({
+    expect(buildStarmapSystemLens(campaign, 'terra')).toMatchObject({
       systemName: 'Terra',
-      inSingleJumpRange: true,
+      jumpsRequired: 0,
       riskLevel: 'low',
     });
-    expect(luthien).toMatchObject({
+    expect(buildStarmapSystemLens(campaign, 'luthien')).toMatchObject({
+      jumpsRequired: 14,
       contractCount: 1,
+      nearestDeadlineDate: '3025-01-15',
       riskLevel: 'high',
-      marketQuality: 'capital',
+      marketQuality: 'industrial',
     });
-    expect(luthien?.badges).toEqual(
-      expect.arrayContaining(['1 contract', 'deadline']),
-    );
-    expect(luthien?.badges.join(' ')).not.toMatch(/\b(1C|DL|R!)\b/);
+    expect(buildStarmapSystemLens(campaign, 'new-avalon')).toMatchObject({
+      faction: 'Federated Suns',
+      riskLevel: 'low',
+    });
   });
 });

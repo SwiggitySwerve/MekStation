@@ -35,3 +35,6 @@ public/miniature-mounts/manifest.json
 
 # miniatures:hardpoints --check compares this generated table byte for byte.
 src/components/gameplay/miniatureHierarchy/data/preparedHardpoints.json
+
+# scripts/star-map writes one system on each line and --check compares the bytes.
+packages/play/src/lib/starmap/seed/star-map.json

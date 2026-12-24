@@ -1,24 +1,21 @@
 /**
  * How the planet a campaign is on changes the roll to find a part. Follows
  * MekHQ e7adc2c6f Planet.java:878-958 and the bonuses in
- * CampaignOptions.java:120-136. The star map has no ratings yet, so every
- * system takes the ones MekHQ gives a planet nobody has rated.
+ * CampaignOptions.java:120-136. The star map has each planet's ratings
+ * (`planetOn`), but the roll does not read them yet: every system takes the
+ * ones MekHQ gives a planet nobody has rated.
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
+import type {
+  IPlanetaryRatings,
+  PlanetaryRating,
+  TechRating,
+} from '@/types/starmap/StarSystem';
 
-import { loadInnerSphereSeed } from '@/lib/starmap/loadInnerSphereSeed';
+import { starMap } from '@/lib/starmap/starMap';
 import { getEquipmentEntry } from '@/utils/construction/equipmentBV/resolution';
 
 import type { IAcquisitionModifier } from './acquisitionRoll';
-
-export type TechRating = 'Advanced' | 'A' | 'B' | 'C' | 'D' | 'F' | 'Regressed';
-export type PlanetaryRating = 'A' | 'B' | 'C' | 'D' | 'F';
-
-export interface IPlanetaryRatings {
-  readonly tech: TechRating;
-  readonly industry: PlanetaryRating;
-  readonly output: PlanetaryRating;
-}
 
 const TECH_MODIFIER: Readonly<Record<TechRating, number>> = {
   Advanced: -2,
@@ -69,10 +66,15 @@ export function getPlanetaryModifiers(
 
 /**
  * Everything that changes the roll to find `partId` for this campaign. Off
- * unless the campaign turns it on, as in MekHQ (USE_PLANETARY_ACQUISITION).
+ * unless the campaign turns it on, as in MekHQ (USE_PLANETARY_ACQUISITION);
+ * when it is on this needs the star map (loadStarMap).
  */
 export function acquisitionModifiers(
-  { options, currentSystemId }: Pick<ICampaign, 'options' | 'currentSystemId'>,
+  {
+    options,
+    currentDate,
+    currentSystemId,
+  }: Pick<ICampaign, 'currentDate' | 'currentSystemId' | 'options'>,
   partId: string,
 ): readonly IAcquisitionModifier[] {
   if (!options.planetAffectsParts) return [];
@@ -81,10 +83,10 @@ export function acquisitionModifiers(
     ?.techBase?.toLowerCase()
     .includes('clan');
   if (!options.clanPartsPenalty || !isClanPart) return planet;
-  const systemId = currentSystemId ?? 'terra';
-  const onClanPlanet = loadInnerSphereSeed().systems.some(
-    ({ id, faction }) => id === systemId && faction === 'Clan',
-  );
+  const onClanPlanet = starMap().findSystem(
+    currentSystemId ?? 'terra',
+    currentDate,
+  )?.isClan;
   return onClanPlanet
     ? planet
     : [...planet, { name: 'Clan Part', value: CLAN_PART_PENALTY }];
