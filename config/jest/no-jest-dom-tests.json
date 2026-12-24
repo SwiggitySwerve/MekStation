@@ -2287,7 +2287,6 @@
   "packages/server/src/lib/campaign/sync/__tests__/campaignEventLog.test.ts",
   "packages/server/src/lib/campaign/sync/__tests__/campaignEventLogRecoveryPort.test.ts",
   "packages/server/src/lib/campaign/sync/__tests__/campaignEventScope.test.ts",
-  "packages/server/src/lib/campaign/sync/__tests__/campaignPublicAppliedView.integration.test.ts",
   "packages/server/src/lib/campaign/sync/__tests__/campaignStreamChainIntegrity.test.ts",
   "packages/server/src/lib/campaign/sync/__tests__/hostCampaignEventJournal.test.ts",
   "packages/server/src/lib/campaign/sync/__tests__/journalCampaignBranchRule.test.ts",
