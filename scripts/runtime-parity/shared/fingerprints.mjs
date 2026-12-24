@@ -1,8 +1,8 @@
 // The one owner of the deriver fingerprints: `coreDeriverSha()` for the shared facts core (facts-core.mjs) and
 // `familyDeriverSha(family)` for one family's deriver and fact table (facts-<family>.mjs). The census writes exactly
 // these values into facts-meta.json and the baseline header (through facts-provenance.mjs, which re-exports them), and
-// the hosted pre-dispatch check calls the same functions. They read only the checkout's files, need no run directory,
-// and this module imports only Node built-ins and family-names.mjs, so it runs before (and without) npm ci.
+// parity-runtime-families.test.mjs holds the committed baselines to them. They read only the checkout's files, need no
+// run directory, and this module imports only Node built-ins and family-names.mjs, so it runs without npm ci.
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';

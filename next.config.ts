@@ -153,7 +153,8 @@ const nextConfig = (phase: string): NextConfig => ({
     turbopackFileSystemCacheForBuild: false,
   },
 
-  // Webpack configuration for bundle optimization
+  // Webpack configuration for bundle optimization. Keep the callback
+  // synchronous: Next does not await it.
   webpack: (
     config: Configuration,
     { dev, isServer, webpack }: WebpackContext,

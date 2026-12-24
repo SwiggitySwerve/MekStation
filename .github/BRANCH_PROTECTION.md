@@ -16,16 +16,8 @@ This repository requires all changes to the `main` branch to go through Pull Req
 
 **Run the setup script:**
 
-**On Linux/macOS:**
-
 ```bash
 bash .github/scripts/setup-branch-protection.sh
-```
-
-**On Windows (PowerShell):**
-
-```powershell
-.\.github\scripts\setup-branch-protection.ps1
 ```
 
 ## Manual Setup
