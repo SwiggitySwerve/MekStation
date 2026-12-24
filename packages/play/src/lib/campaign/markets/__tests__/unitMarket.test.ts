@@ -105,6 +105,8 @@ function createTestCampaign(
 // Tests
 // =============================================================================
 
+const isVehicle = (unitId: string): boolean => unitId.startsWith('vehicles:');
+
 describe('Unit Market', () => {
   // ===========================================================================
   // calculateItemCount
@@ -457,8 +459,38 @@ describe('Unit Market', () => {
     });
 
     it('counts a single offer as none', () => {
-      // Every die shows two, so an uncommon market rolls 2 + 2 - 3 = 1.
-      expect(generateUnitOffers(createTestCampaign(), () => 0.2)).toEqual([]);
+      // Every die shows two: uncommon 'Mechs roll 2 + 2 - 3 = 1 and very common
+      // vehicles 2 + 4 - 3 = 3, in the open and in the mercenary market.
+      const offers = generateUnitOffers(createTestCampaign(), () => 0.2);
+      expect(offers.map(({ unitId }) => isVehicle(unitId))).toEqual(
+        Array(6).fill(true),
+      );
+    });
+
+    it('offers vehicles after the Mechs, from the general list of their kind', () => {
+      const offered = (campaign: ICampaign) =>
+        Array.from({ length: 60 }, (_, seed) =>
+          generateUnitOffers(campaign, createSeededRandom(seed + 1)),
+        );
+      const sold = (clan: boolean) =>
+        UNIT_MARKET_DESIGNS.filter(
+          (one) => one.vehicle && one.clan === clan && one.year <= 3025,
+        ).map(({ id }) => id);
+      const campaign = createTestCampaign();
+      for (const [months, designs] of [
+        [offered(campaign), sold(false)],
+        [offered({ ...campaign, campaignType: CampaignType.CLAN }), sold(true)],
+      ] as const) {
+        const vehicles = months.flat().filter((one) => isVehicle(one.unitId));
+        expect(vehicles.length).toBeGreaterThan(20);
+        expect(vehicles.filter((one) => !designs.includes(one.unitId))).toEqual(
+          [],
+        );
+        for (const month of months) {
+          const kinds = month.map((one) => isVehicle(one.unitId));
+          expect(kinds).toEqual(kinds.toSorted((a, b) => +a - +b));
+        }
+      }
     });
 
     it('sells no design before its year', () => {
@@ -469,7 +501,13 @@ describe('Unit Market', () => {
         .flat()
         .map(({ unitId }) => unitId);
       expect(new Set(names)).toEqual(
-        new Set(['wasp-wsp-1a', 'stinger-stg-3r', 'archer-arc-2r']),
+        new Set([
+          'wasp-wsp-1a',
+          'stinger-stg-3r',
+          'archer-arc-2r',
+          'vehicles:lrm-carrier',
+          'vehicles:srm-carrier',
+        ]),
       );
     });
 
@@ -516,7 +554,7 @@ describe('Unit Market', () => {
       ...createTestCampaign(`${year}-06-15T00:00:00Z`),
       missions: new Map([contract('contract-1', employer, target)]),
     });
-    /** The designs offered by the employer roll and by the salvage roll. */
+    /** The 'Mechs offered by the employer roll and by the salvage roll. */
     const rolled = (campaign: ICampaign) => {
       const employer = new Set<string>();
       const salvage = new Set<string>();
@@ -524,6 +562,7 @@ describe('Unit Market', () => {
         const random = createSeededRandom(seed * 7919 + 1);
         for (const offer of generateUnitOffers(campaign, random)) {
           if (offer.marketType !== UnitMarketType.EMPLOYER) continue;
+          if (isVehicle(offer.unitId)) continue;
           // The dice move a price at most 15 from 95 (employer) or 110 (salvage).
           if (offer.pricePercent < 95) employer.add(offer.unitId);
           if (offer.pricePercent > 110) salvage.add(offer.unitId);
@@ -604,7 +643,11 @@ describe('Unit Market', () => {
       // A die of four gives each of the four rare rolls two offers.
       const run = () => generateUnitOffers(campaign, () => 0.5);
       expect(
-        run().filter((one) => one.marketType === UnitMarketType.EMPLOYER),
+        run().filter(
+          (one) =>
+            one.marketType === UnitMarketType.EMPLOYER &&
+            !isVehicle(one.unitId),
+        ),
       ).toHaveLength(8);
       expect(run()).toEqual(run());
     });

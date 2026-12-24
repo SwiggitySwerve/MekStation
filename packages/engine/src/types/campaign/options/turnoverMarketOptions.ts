@@ -96,7 +96,8 @@ export const TURNOVER_MARKET_OPTIONS: Record<string, ICampaignOptionMeta> = {
     key: 'unitMarketMethod',
     group: OptionGroupId.Markets,
     label: 'Unit Market',
-    description: "'Mechs are offered for sale on the first of each month.",
+    description:
+      "'Mechs and vehicles are offered for sale on the first of each month.",
     type: 'enum',
     enumValues: ['none', 'atb_monthly'],
     defaultValue: defaults.unitMarketMethod,

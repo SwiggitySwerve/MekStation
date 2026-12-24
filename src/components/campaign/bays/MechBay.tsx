@@ -27,6 +27,7 @@ import { UnitReadinessReasons } from '@/components/campaign/missionLaunchReadine
 import { Badge } from '@/components/ui';
 import { NEW_UNIT_MAINTENANCE } from '@/types/campaign/quality/IUnitQuality';
 import { getQualityDisplayName } from '@/types/campaign/quality/PartQuality';
+import { isVehicleReference } from '@/types/unit/UnitIndex';
 
 import { BayEmpty } from './BayStates';
 
@@ -227,7 +228,8 @@ function MechBayRow({
             {ticketCount} {ticketCount === 1 ? 'ticket' : 'tickets'}
           </span>
 
-          {onLaunchRefit ? (
+          {/* The refit editor opens BattleMechs only. */}
+          {onLaunchRefit && !isVehicleReference(unit.unitRef) ? (
             <button
               type="button"
               onClick={() => onLaunchRefit(unit.unitId)}

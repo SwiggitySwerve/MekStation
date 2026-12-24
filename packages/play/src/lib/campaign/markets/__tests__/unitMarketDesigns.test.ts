@@ -11,13 +11,11 @@ import {
   LC_SUCCESSION_WARS_RAT,
 } from '@/constants/scenario/rats/successionWarsRats';
 import {
-  calculateMechCost,
-  type IMechCostUnit,
-} from '@/lib/unit-cost/mechCost';
-import {
   createEquipmentPriceLookup,
   type IPricedEquipment,
 } from '@/lib/unit-cost/priceLookup';
+import { calculateUnitCost } from '@/lib/unit-cost/unitCost';
+import { parseUnitReference } from '@/types/unit/UnitIndex';
 
 import { UNIT_MARKET_DESIGNS } from '../unitMarketDesigns';
 
@@ -37,32 +35,33 @@ function catalogItems(directory: string): IPricedEquipment[] {
 }
 
 const priceOf = createEquipmentPriceLookup(catalogItems('equipment/official'));
-const { units } = read<{
-  units: {
-    id: string;
-    chassis: string;
-    model: string;
-    year: number;
-    techBase: string;
-    path: string;
-  }[];
-}>('units/battlemechs/index.json');
+interface IIndexRow {
+  id: string;
+  chassis: string;
+  model: string;
+  year: number;
+  techBase: string;
+  path: string;
+}
+const index = (family: string) =>
+  read<{ units: IIndexRow[] }>(`units/${family}/index.json`).units;
+const units = {
+  battlemechs: index('battlemechs'),
+  vehicles: index('vehicles'),
+};
 
 it.each(UNIT_MARKET_DESIGNS)('$name', (design) => {
-  const entry = units.find(({ id }) => id === design.id)!;
+  const { id } = parseUnitReference(design.id);
+  const family = design.vehicle ? 'vehicles' : 'battlemechs';
+  const entry = units[family].find((one) => one.id === id)!;
+  const standard = entry.model === 'Unknown' || !entry.model;
   expect({
-    id: entry.id,
-    name:
-      entry.model === 'Unknown'
-        ? entry.chassis
-        : `${entry.chassis} ${entry.model}`,
-    variant: entry.model === 'Unknown' ? 'Standard' : entry.model,
+    id: design.vehicle ? `vehicles:${entry.id}` : entry.id,
+    name: standard ? entry.chassis : `${entry.chassis} ${entry.model}`,
+    variant: standard ? 'Standard' : entry.model,
     year: entry.year,
     clan: entry.techBase === 'CLAN',
-    ...calculateMechCost(
-      read<IMechCostUnit>(`units/battlemechs/${entry.path}`),
-      priceOf,
-    ),
+    ...calculateUnitCost(read(`units/${family}/${entry.path}`), priceOf),
   }).toEqual({
     id: design.id,
     name: design.name,

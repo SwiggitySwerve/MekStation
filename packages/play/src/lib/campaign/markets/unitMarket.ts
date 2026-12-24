@@ -1,11 +1,13 @@
 /**
- * Unit Market - monthly 'Mech offers and buying one.
+ * Unit Market - monthly 'Mech and vehicle offers and buying one.
  *
- * Which markets sell 'Mechs, how many and at what price follow MekHQ e7adc2c6f
+ * Which markets sell them, how many and at what price follow MekHQ e7adc2c6f
  * AtBMonthlyUnitMarket.java:88-345 and UnitMarketType.java:142-183. The factory
  * market needs a company rating and the black market can cheat the buyer; the
- * game has neither, so those two sell nothing. The employer's roll draws from its
- * own unit table and the salvage roll from the enemy's, where the game has one.
+ * game has neither, so those two sell nothing. Nor does the civilian market: it
+ * sells support vehicles, which have no price. The employer's roll draws from its
+ * own unit table and the salvage roll from the enemy's, where the game has one; no
+ * table names vehicles, so those come from the general list.
  *
  * @module lib/campaign/markets/unitMarket
  */
@@ -144,30 +146,34 @@ export function getEndOfMonth(date: Date): string {
 interface IUnitMarketSource {
   readonly marketType: UnitMarketType;
   readonly rarity: UnitMarketRarity;
+  /** How common vehicles are where these 'Mechs are sold. */
+  readonly vehicles: UnitMarketRarity;
   readonly priceModifier: number;
   /** The faction whose units these are, for an employer or salvage roll. */
   readonly faction?: string;
 }
 
-/** The markets that sell 'Mechs to this campaign. */
+/** The markets that sell units to this campaign. */
 function unitMarketSources(campaign: ICampaign): readonly IUnitMarketSource[] {
   const sources: IUnitMarketSource[] = [
     {
       marketType: UnitMarketType.OPEN,
       rarity: UnitMarketRarity.UNCOMMON,
+      vehicles: UnitMarketRarity.VERY_COMMON,
       priceModifier: 1,
     },
   ];
   // Per contract: the employer's own units, then what it salvaged from the
   // enemy (AtBMonthlyUnitMarket.java:150-210, which rolls for one contract).
   for (const { employerId, targetId } of selectActiveContracts(campaign)) {
-    for (const [faction, priceModifier] of [
-      [employerId, -1],
-      [targetId, 2],
+    for (const [faction, priceModifier, vehicles] of [
+      [employerId, -1, UnitMarketRarity.COMMON],
+      [targetId, 2, UnitMarketRarity.UNCOMMON],
     ] as const)
       sources.push({
         marketType: UnitMarketType.EMPLOYER,
         rarity: UnitMarketRarity.RARE,
+        vehicles,
         priceModifier,
         faction,
       });
@@ -176,6 +182,7 @@ function unitMarketSources(campaign: ICampaign): readonly IUnitMarketSource[] {
     sources.push({
       marketType: UnitMarketType.MERCENARY,
       rarity: UnitMarketRarity.UNCOMMON,
+      vehicles: UnitMarketRarity.VERY_COMMON,
       priceModifier: campaign.campaignType === CampaignType.MERCENARY ? -1 : 1,
     });
   }
@@ -189,14 +196,15 @@ function unitMarketSources(campaign: ICampaign): readonly IUnitMarketSource[] {
  */
 function designDraw(
   campaign: ICampaign,
+  vehicles: boolean,
   faction: string | undefined,
   random: RandomFn,
 ): (() => IUnitMarketDesign) | undefined {
   const year = campaign.currentDate.getUTCFullYear();
   const built = new Map(
-    UNIT_MARKET_DESIGNS.filter((one) => one.year <= year).map(
-      (one) => [one.id, one] as const,
-    ),
+    UNIT_MARKET_DESIGNS.filter(
+      (one) => one.year <= year && !!one.vehicle === vehicles,
+    ).map((one) => [one.id, one] as const),
   );
   const table = faction ? ownUnitTable(faction, year) : undefined;
   const entries = table?.entries.filter((one) => built.has(one.sourceUnitId));
@@ -224,9 +232,17 @@ export function generateUnitOffers(
   const day = campaign.currentDate.toISOString().slice(0, 10);
   const expirationDate = getEndOfMonth(campaign.currentDate);
   const offers: IUnitMarketOffer[] = [];
-  for (const source of unitMarketSources(campaign)) {
-    const { marketType, rarity, priceModifier } = source;
-    const draw = designDraw(campaign, source.faction, random);
+  const sources = unitMarketSources(campaign);
+  // Vehicles roll after every 'Mech, so they change no 'Mech offer.
+  for (const { marketType, rarity, priceModifier, faction, isVehicle } of [
+    ...sources.map((one) => ({ ...one, isVehicle: false })),
+    ...sources.map((one) => ({
+      ...one,
+      rarity: one.vehicles,
+      isVehicle: true,
+    })),
+  ]) {
+    const draw = designDraw(campaign, isVehicle, faction, random);
     if (!draw) continue;
     const count = calculateItemCount(rarity, random);
     // A roll of one counts as none (AtBMonthlyUnitMarket.java:390).
