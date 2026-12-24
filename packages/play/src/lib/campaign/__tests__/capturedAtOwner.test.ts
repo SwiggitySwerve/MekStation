@@ -33,7 +33,7 @@ const ALLOWED: Readonly<Record<string, readonly string[]>> = {
   'lib/campaign/battle/campaignBattle.ts': ['capturedAt: session.updatedAt,'],
   // A co-op mission is stamped with the real time of its last event.
   'lib/multiplayer/server/coopMissionOutcome.ts': [
-    'capturedAt: events[events.length - 1].timestamp,',
+    'capturedAt: itemAt(events, events.length - 1).timestamp,',
   ],
   // Salvage passes the instant through to the record stamp.
   'lib/campaign/salvage/salvageEngine.ts': ['outcome.capturedAt,'],
