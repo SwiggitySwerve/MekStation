@@ -24,10 +24,12 @@ import {
   hydrateTargetingComputerEquipmentFromFullUnit,
   hydrateUnitQuirksFromFullUnit,
 } from '@/simulation/runner/UnitHydrationMovement';
+import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { isPpcWeapon } from '@/utils/gameplay/gameState/switchedEquipmentState';
 import { parseNativeWeaponQuirkKey } from '@/utils/serialization/weaponQuirkParsing';
 
 import { recordField } from './CompendiumAdapter.fields';
+import { canonicalizeWeaponId } from './CompendiumAdapter.weaponData';
 
 /** The facts that say something: no `false`, `undefined` or empty list. */
 function stated(facts: ConstructionFacts): ConstructionFacts {
@@ -111,6 +113,7 @@ export function vehicleOrFighterEquipment(
   weapons: readonly IWeapon[],
 ): ConstructionFacts {
   return stated({
+    weaponQuirks: vehicleWeaponQuirks(fullUnit, weapons),
     capacitorWeaponIds: capacitorWeaponIds(fullUnit, weapons),
     hasStealthArmor: hydrateHasStealthArmorFromFullUnit(fullUnit),
     // A VTOL cannot use a supercharger (VTOL.java:700-707).
@@ -118,6 +121,46 @@ export function vehicleOrFighterEquipment(
       (fullUnit as Record<string, unknown>).motionType !== 'VTOL' &&
       hydrateHasSuperchargerFromFullUnit(fullUnit),
   });
+}
+
+/** The catalog's location codes of a combat vehicle. */
+const VEHICLE_QUIRK_LOCATIONS: Readonly<Record<string, string>> = {
+  FR: VehicleLocation.FRONT,
+  LS: VehicleLocation.LEFT,
+  RS: VehicleLocation.RIGHT,
+  RR: VehicleLocation.REAR,
+  TU: VehicleLocation.TURRET,
+};
+
+/**
+ * A vehicle has no critical slot list to join a quirked mount's slot to a
+ * weapon, so the quirked mounts of one name and location go, in slot order, to
+ * the guns of that name mounted there. A fighter's weapons have no such
+ * location and get none.
+ */
+function vehicleWeaponQuirks(
+  fullUnit: IFullUnit,
+  weapons: readonly IWeapon[],
+): ConstructionFacts['weaponQuirks'] {
+  const byId: Record<string, readonly string[]> = {};
+  const mounts = Object.entries(
+    recordField((fullUnit as Record<string, unknown>).weaponQuirks) ?? {},
+  )
+    .flatMap(([key, names]) => {
+      const native = parseNativeWeaponQuirkKey(key);
+      return native && Array.isArray(names) ? [{ ...native, names }] : [];
+    })
+    .sort((a, b) => a.slot - b.slot);
+  for (const { location, weapon, names } of mounts) {
+    const gun = weapons.find(
+      (candidate) =>
+        !byId[candidate.id] &&
+        candidate.vehicleMountLocation === VEHICLE_QUIRK_LOCATIONS[location] &&
+        candidate.mountId === canonicalizeWeaponId(weapon),
+    );
+    if (gun) byId[gun.id] = names.filter((name) => typeof name === 'string');
+  }
+  return Object.keys(byId).length > 0 ? byId : undefined;
 }
 
 /** Equipment only a 'Mech mounts. */

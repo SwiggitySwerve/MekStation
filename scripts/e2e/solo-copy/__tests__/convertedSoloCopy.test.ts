@@ -143,7 +143,7 @@ function prepareCopyDeployment(
 it.each(['snapshot', 'journal'] as const)(
   'carries torso damage into a second %s deployment without changing the first replay',
   async (mode) => {
-    const { access, launch, end, player } = await findBattle({
+    const { access, launch, end, player, receipt, desk } = await findBattle({
       needs:
         "damage to the Catapult's right torso structure that leaves it deployable",
       firstSeed: 1,
@@ -182,14 +182,19 @@ it.each(['snapshot', 'journal'] as const)(
         )!;
         const { id, events } = session;
         const end = simulateSoloBattle(access, id, events.length);
-        return { access, launch, end, player };
+        const receipt = applySoloBattle(access, id);
+        reopen();
+        const desk = soloOperationDesk(access);
+        return { access, launch, end, player, receipt, desk };
       },
-      fits: ({ end, player }) => {
+      fits: ({ end, player, desk }) => {
         const { structure } = end.session.currentState.units[player.id];
         const [catapult] = campaignOutcome(end).roster;
         return (
           structure.right_torso_rear !== undefined &&
           structure.right_torso < player.structureByLocation!.right_torso &&
+          // A repair that waits for parts keeps it home as well.
+          desk.units[0].status !== 'blocked' &&
           !catapult.destroyed &&
           catapult.destroyedLocations.length === 0 &&
           catapult.destroyedComponents.length === 0 &&
@@ -201,9 +206,6 @@ it.each(['snapshot', 'journal'] as const)(
     const final = end.session.currentState.units[player.id];
     expect(final.structure.right_torso_rear).toBe(final.structure.right_torso);
     expect(player.structureByLocation).not.toHaveProperty('right_torso_rear');
-    const receipt = applySoloBattle(access, id);
-    reopen();
-    const desk = soloOperationDesk(access);
     const condition = desk.units[0].condition!;
     const second = await launch('two');
     const deployed = second.session.units.find(

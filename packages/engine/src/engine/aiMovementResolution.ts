@@ -329,7 +329,17 @@ export function executeAuthoritativeAIMovement(
   const { grid, unitId, unit, capability } = input;
   if (shouldClearRotaryJams(unit, input.weaponsByUnit.get(unitId) ?? [])) {
     const cleared = giveUnitOrder(input.session, unitId, 'clear-jam');
-    if (cleared !== input.session) return cleared;
+    // The unit still moves, at a walk at most.
+    if (cleared !== input.session) {
+      const next = entryAt(cleared.currentState.units, unitId);
+      const raw = input.movementByUnit?.get(unitId) ?? capability;
+      return executeAuthoritativeAIMovement({
+        ...input,
+        session: cleared,
+        unit: next,
+        capability: resolveRuntimeMovementCapability(next, raw) ?? raw,
+      });
+    }
   }
   const moveEvent = chooseAIMovement(input);
   let session = input.session;

@@ -8,6 +8,7 @@ import type { IGameCreatedPayload } from '@/types/gameplay';
 
 import { adaptUnit } from '@/engine/adapters/CompendiumAdapter';
 import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import {
   type IIntent,
   type IServerMessage,
@@ -583,3 +584,60 @@ function deferred(): { promise: Promise<void>; resolve: () => void } {
   });
   return { promise, resolve };
 }
+
+describe('a hosted match with the Few Minefields setting', () => {
+  /** What the guest is sent when it joins the match hosted by `registry`. */
+  async function guestJoins(registry: MatchHostRegistry, matchId: string) {
+    const host = (await registry.getOrCreate(matchId))!;
+    await flushInitialEventPersist();
+    const socket = new DedupeSocket();
+    host.attachSocket(socket, 'pid_guest');
+    await host.handleSessionJoin(
+      socket,
+      'pid_guest',
+      undefined,
+      matchId,
+      0,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
+    return JSON.stringify(socket.sent);
+  }
+
+  it('lays eight fields, tells the guest of none, and keeps them over a restart', async () => {
+    const store = new InMemoryMatchStore({ quiet: true });
+    const meta = matchMeta({
+      matchId: 'mined-match',
+      status: 'active',
+      config: {
+        mapRadius: 6,
+        turnLimit: 8,
+        fogOfWar: false,
+        minefields: { count: 8, density: 10 },
+      },
+    });
+    await store.createMatch(meta);
+    const laid = async () => {
+      const [opening] = await store.getEvents(meta.matchId, 0);
+      return (opening?.payload as IGameCreatedPayload).minefields ?? {};
+    };
+
+    const sent = await guestJoins(
+      new MatchHostRegistry({ store }),
+      meta.matchId,
+    );
+    const fields = await laid();
+    const hexes = Object.keys(fields);
+    expect(hexes).toHaveLength(8);
+    expect(sent).toContain(GameEventType.GameCreated);
+    expect(hexes.filter((hex) => sent.includes(`"${hex}"`))).toEqual([]);
+
+    const restarted = new MatchHostRegistry({ store });
+    const resent = await guestJoins(restarted, meta.matchId);
+    const host = (await restarted.getOrCreate(meta.matchId))!;
+    expect(host['session'].getSession().currentState.minefields).toEqual(
+      fields,
+    );
+    expect(resent).toContain(GameEventType.GameCreated);
+    expect(hexes.filter((hex) => resent.includes(`"${hex}"`))).toEqual([]);
+  });
+});

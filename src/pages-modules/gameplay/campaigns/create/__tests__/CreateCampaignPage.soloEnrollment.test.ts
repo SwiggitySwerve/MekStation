@@ -15,6 +15,7 @@ function draft(overrides: Partial<ISoloEnrollmentDraft>): ISoloEnrollmentDraft {
   return {
     name: 'Gray Death',
     description: '',
+    startDate: '3025-01-01',
     campaignType: CampaignType.HOUSE_COMMAND,
     selectedPreset: CampaignPreset.STANDARD,
     selectedUnits: [

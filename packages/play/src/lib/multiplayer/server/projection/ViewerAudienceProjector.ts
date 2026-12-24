@@ -70,6 +70,8 @@ export interface IViewerAudienceRuntimeContext {
   /** `viewer` enables per-viewer reveals; without it only public reveals apply. */
   isSealedChoiceRevealed?(event: unknown, viewer?: IAuthorizedViewer): boolean;
   isActorOwnedByViewer?(viewer: IAuthorizedViewer, event: unknown): boolean;
+  /** The battle opened with hidden mines: players get no recorded dice. */
+  readonly hidesMinefields?: boolean;
 }
 
 export interface IViewerAudienceEventDecision {

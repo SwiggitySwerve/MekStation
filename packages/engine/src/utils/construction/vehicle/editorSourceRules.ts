@@ -63,6 +63,7 @@ export interface EditorVehicleSourceFacts extends IUnitTechBaseIdentity {
   >[];
   readonly isTrailer: boolean;
   readonly transporters?: readonly string[];
+  readonly extraCrewSeats?: number;
   readonly fuelTonnage?: number;
   readonly barRating: number | null;
   readonly barMaterialRating?: number;
@@ -123,6 +124,7 @@ export function projectEditorVehicleSourceRuleInput(
     techBase: techBaseText(facts),
     metadata: { year: facts.year },
     transporters: facts.transporters ?? [],
+    extraCrewSeats: facts.extraCrewSeats ?? 0,
     armorByLocation: getInstalledArmorAllocation(
       allocation,
       hasTurret,

@@ -101,6 +101,7 @@ export function BattleControls({
   } = view;
   const state = session.currentState;
   const active = queue.activeUnitId;
+  const watching = view.serverBattle?.watching;
   const surface = useBattleSurface();
   const shooting = surface?.shooting;
   const summaryId = surface?.directSummaryId;
@@ -108,6 +109,7 @@ export function BattleControls({
   // A teammate's unit is on this side, but its orders are not this player's.
   const local =
     active != null &&
+    !watching &&
     queue.activeSide === playerSide &&
     !view.serverBattle?.commandedBy?.(active);
   const trigger = battlePanelTrigger(panel, show);
@@ -196,7 +198,13 @@ export function BattleControls({
             <PassActivation control={passControl} />
           </div>
         )}
-        {state.status !== GameStatus.Completed &&
+        {watching && (
+          <div data-map-fit-inset className={styles.watching}>
+            {watching}
+          </div>
+        )}
+        {!watching &&
+          state.status !== GameStatus.Completed &&
           !choosing &&
           !shooting &&
           (!firingPhase || (!!advance && !local)) &&

@@ -124,6 +124,7 @@ function submitInput(
   return {
     campaignType: CampaignType.MERCENARY,
     description: '',
+    startDate: '3025-01-01',
     name: 'Pinned Revision Co.',
     pilotAssignments: {},
     router: {

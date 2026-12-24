@@ -298,5 +298,8 @@ export function convertMtf(
     baseChassisHeatSinks: source.baseChassisHeatSinks,
     clanName: source.clanName,
     riscHeatSinkOverrideKit: source.riscHeatSinkOverrideKit || undefined,
+    // MtfFile.java:273: only this exact text of the `ejection:` line counts.
+    fullHeadEjection:
+      text.get('ejection') === 'Full Head Ejection System' || undefined,
   };
 }

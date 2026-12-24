@@ -320,7 +320,7 @@ async function captureStarmapScreens(
       'Luthien',
     );
     await expect(page.getByTestId('starmap-arrival-date')).toContainText(
-      '3025-04-11',
+      '3025-04-09',
     );
     await expect(page.getByTestId('starmap-travel-btn')).toBeDisabled();
     await expect(page.getByTestId('starmap-travel-btn')).toContainText(
@@ -420,9 +420,9 @@ async function captureMissionReadinessScreens(
       routeKind: 'product',
     });
 
-    await page.getByTestId('structure-heat-sink-increment').click();
+    await page.getByTestId('structure-heat-sink-decrement').click();
     await expect(page.getByTestId('campaign-refit-change-count')).toContainText(
-      '1 build field changed',
+      '1 change to this unit',
     );
     await expect(page.getByTestId('campaign-refit-save')).toBeEnabled();
     await page.getByTestId('campaign-refit-save').click();

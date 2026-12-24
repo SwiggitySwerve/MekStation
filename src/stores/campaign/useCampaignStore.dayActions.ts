@@ -5,6 +5,7 @@ import { toast } from '@/components/shared/Toast';
 import { campaignDay } from '@/lib/campaign/contracts/contractBattles';
 import { DayReport } from '@/lib/campaign/dayAdvancement';
 import { battlesLostUnseen, openBattleIds } from '@/lib/campaign/dayWarnings';
+import { refreshesContractMarket } from '@/lib/campaign/processors/marketProcessors';
 import { loadPilotVaultFor } from '@/lib/campaign/processors/pilotVaultReadiness';
 import { mayOfferContractBattle } from '@/lib/campaign/scenario/scenarioConditions';
 import { isStarMapLoaded } from '@/lib/starmap/starMap';
@@ -132,7 +133,9 @@ function advanceOneDay(
     return null;
   }
   if (
-    (campaign.options.planetAffectsParts || mayOfferContractBattle(campaign)) &&
+    (campaign.options.planetAffectsParts ||
+      mayOfferContractBattle(campaign) ||
+      refreshesContractMarket(campaign, campaign.currentDate)) &&
     !isStarMapLoaded()
   ) {
     return withStarMap(null, () =>

@@ -4,6 +4,7 @@ import type { ILoan } from '@/types/campaign/Loan';
 import type { Transaction } from '@/types/campaign/Transaction';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
+import { maintenanceToday } from '@/lib/finances/FinanceService';
 import { makePayment, isLoanPaidOff } from '@/lib/finances/loanService';
 import { calculateTotalMonthlySalary } from '@/lib/finances/salaryService';
 import {
@@ -17,7 +18,6 @@ import { Money } from '@/types/campaign/Money';
 
 import type { ICampaignDayStores } from '../campaignDayStores';
 
-import { DEFAULT_DAILY_MAINTENANCE } from '../dayAdvancement';
 import {
   type IDayProcessor,
   type IDayProcessorResult,
@@ -309,14 +309,12 @@ function processDailyMaintenance(
 
   const allUnitIds = getAllUnits(rootForce, campaign.forces);
   const unitCount = allUnitIds.length;
-  if (unitCount === 0) {
+  const today = maintenanceToday(campaign, date);
+  if (unitCount === 0 || !today.charged) {
     return { events: [], campaign };
   }
 
-  const dailyMaintenancePerUnit = new Money(
-    DEFAULT_DAILY_MAINTENANCE * campaign.options.maintenanceCostMultiplier,
-  );
-  const totalMaintenance = dailyMaintenancePerUnit.multiply(unitCount);
+  const totalMaintenance = new Money(today.costOf(allUnitIds));
 
   const newBalance = campaign.finances.balance.subtract(totalMaintenance);
   const tx: Transaction = {
@@ -415,14 +413,9 @@ export function createFinancialProcessor(
         events.push(...taxResult.events);
       }
 
-      if (campaign.options.payForMaintenance) {
-        const maintenanceResult = processDailyMaintenance(
-          updatedCampaign,
-          date,
-        );
-        updatedCampaign = maintenanceResult.campaign;
-        events.push(...maintenanceResult.events);
-      }
+      const maintenanceResult = processDailyMaintenance(updatedCampaign, date);
+      updatedCampaign = maintenanceResult.campaign;
+      events.push(...maintenanceResult.events);
 
       return { events, campaign: updatedCampaign };
     },

@@ -62,6 +62,7 @@ import {
   type IGuestActionDescriptor,
 } from './GuestProposalSurface';
 import { HostGmReviewSurface } from './HostGmReviewSurface';
+import { unitCountText } from './unitCountText';
 import { useGuestProposals } from './useGuestProposals';
 
 // =============================================================================
@@ -249,6 +250,8 @@ export interface CampaignCoopRouteSurfaceProps {
     readonly balance?: number;
     readonly salvagePool?: number;
     readonly rosterUnitCount?: number;
+    /** How many of `rosterUnitCount` are destroyed. */
+    readonly destroyedUnitCount?: number;
     readonly pilotCount?: number;
     readonly lastSequence?: number;
   };
@@ -482,7 +485,11 @@ export function CampaignCoopRouteSurface(
               <div>
                 <dt className="text-sky-300/80">Units</dt>
                 <dd data-testid="guest-mirror-unit-count">
-                  {guestMirrorSummary.rosterUnitCount ?? 0}
+                  {unitCountText(
+                    guestMirrorSummary.rosterUnitCount ?? 0,
+                    guestMirrorSummary.destroyedUnitCount ?? 0,
+                    true,
+                  )}
                 </dd>
               </div>
               <div>

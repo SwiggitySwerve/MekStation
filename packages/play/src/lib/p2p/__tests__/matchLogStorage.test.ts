@@ -21,7 +21,6 @@ import {
 import {
   MATCH_LOG_DB_NAME,
   MATCH_LOG_DB_VERSION,
-  MATCH_LOG_RETENTION_MS,
   MATCH_LOG_STORES,
   MatchLogStorage,
   MatchLogStorageUnavailableError,
@@ -236,38 +235,6 @@ describe('MatchLogStorage', () => {
       migrated.objectStoreNames.contains(MATCH_LOG_STORES.OUTCOME_PUBLICATIONS),
     ).toBe(true);
     migrated.close();
-  });
-
-  it('purges publication receipts together with an old completed match', async () => {
-    const storage = new MatchLogStorage({
-      dbName: nextDbName(),
-      now: () => BASE_TIME,
-      scheduleFrame: () => undefined,
-    });
-    const ended: IGameEvent = {
-      ...makeEvent('purge-publication', 1),
-      type: GameEventType.GameEnded,
-      payload: { winner: GameSide.Player, reason: 'concede' },
-    };
-    const write = storage.appendEvent(
-      'purge-publication',
-      ended,
-      createPendingOutcomePublication('purge-publication', ended),
-    );
-    await storage.flushPendingWrites();
-    await write;
-    await storage.acknowledgeOutcomePublication('purge-publication', ended.id);
-    await storage.markMatchCompleted(
-      'purge-publication',
-      '2026-01-01T00:00:00.000Z',
-    );
-    expect((await storage.purgeOldMatches()).purgedMatchIds).toContain(
-      'purge-publication',
-    );
-    expect(
-      await storage.getOutcomePublication('purge-publication', ended.id),
-    ).toBeUndefined();
-    storage.close();
   });
 
   it('rejects corrupt receipts instead of treating them as absent historical delivery', async () => {
@@ -514,49 +481,6 @@ describe('MatchLogStorage', () => {
     expect(await storage.getMatchMetadata('completed-match')).toEqual(
       completed,
     );
-    storage.close();
-  });
-
-  it('purges only completed match logs older than the retention window', async () => {
-    const dbName = nextDbName();
-    const storage = new MatchLogStorage({
-      dbName,
-      now: () => '2026-04-30T00:00:00.000Z',
-      scheduleFrame: (callback) => callback(),
-    });
-
-    await storage.appendEvent('old-completed', makeEvent('old-completed', 0));
-    await storage.appendEvent(
-      'recent-completed',
-      makeEvent('recent-completed', 0),
-    );
-    await storage.appendEvent('old-active', makeEvent('old-active', 0));
-    await storage.upsertMatchMetadata({
-      matchId: 'old-completed',
-      status: 'completed',
-      lastActivity: '2026-04-21T23:59:59.000Z',
-    });
-    await storage.upsertMatchMetadata({
-      matchId: 'recent-completed',
-      status: 'completed',
-      lastActivity: '2026-04-29T00:00:00.000Z',
-    });
-    await storage.upsertMatchMetadata({
-      matchId: 'old-active',
-      status: 'active',
-      lastActivity: '2026-04-01T00:00:00.000Z',
-    });
-
-    const result = await storage.purgeOldMatches(MATCH_LOG_RETENTION_MS);
-
-    expect(result).toEqual({
-      purgedMatchIds: ['old-completed'],
-      purgedEventCount: 1,
-    });
-    expect(await storage.getEventsForMatch('old-completed')).toEqual([]);
-    expect(await storage.getMatchMetadata('old-completed')).toBeUndefined();
-    expect(await storage.getEventsForMatch('recent-completed')).toHaveLength(1);
-    expect(await storage.getEventsForMatch('old-active')).toHaveLength(1);
     storage.close();
   });
 

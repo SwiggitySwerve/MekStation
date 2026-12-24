@@ -206,7 +206,7 @@ export function CriticalSlotsToolbar({
                 disabled={readOnly}
                 aria-pressed={active}
                 onClick={toggle}
-                className="text-text-theme-primary hover:bg-surface-raised focus-visible:outline-accent flex min-h-11 w-full items-center justify-between gap-2 rounded px-3 text-left text-xs focus-visible:outline-2 disabled:opacity-40"
+                className="text-text-theme-primary hover:bg-surface-raised focus-visible:outline-accent flex min-h-11 w-full items-center justify-between gap-2 rounded px-3 text-left text-sm focus-visible:outline-2 disabled:opacity-40"
               >
                 {label}
                 <span
@@ -235,7 +235,7 @@ export function CriticalSlotsToolbar({
                   setOpen(false);
                   trigger.current?.focus();
                 }}
-                className="text-text-theme-primary hover:bg-surface-raised focus-visible:outline-accent min-h-11 w-full rounded px-3 text-left text-xs focus-visible:outline-2 disabled:opacity-40"
+                className="text-text-theme-primary hover:bg-surface-raised focus-visible:outline-accent min-h-11 w-full rounded px-3 text-left text-sm focus-visible:outline-2 disabled:opacity-40"
               >
                 {label}
               </button>
@@ -257,7 +257,7 @@ export function CriticalSlotsToolbar({
                       onSelectIssue?.(issue.instanceId);
                       setOpen(false);
                     }}
-                    className="text-text-theme-secondary hover:bg-surface-raised focus-visible:outline-accent min-h-11 w-full rounded px-1 py-2 text-left text-xs focus-visible:outline-2"
+                    className="text-text-theme-secondary hover:bg-surface-raised focus-visible:outline-accent min-h-11 w-full rounded px-1 py-2 text-left text-sm focus-visible:outline-2"
                   >
                     {issue.message}
                   </button>

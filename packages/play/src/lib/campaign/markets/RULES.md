@@ -61,13 +61,28 @@ to `MekHQ/src/mekhq/`):
   `applyPreset` opens it for every new campaign except Solo, which has no hiring
   screen. A save without the setting still reads as disabled.
 
+## Prices and what may be traded
+
+- An offer of a campaign with unit price settings is multiplied by the one for
+  its design's technology and group when the offer is made
+  (UnitMarketOffer.java:140-165), inside `baseCost`, so a standing offer keeps
+  its price and `unitOfferPrice` is both what is shown and what is charged. A
+  save without the settings offers at the design's price.
+- A group that may not be bought (`groupMayBuy`) is never offered, and buying a
+  standing offer of it is refused by name.
+- The Units On Offer setting is added to each market's die roll for how many
+  units it has (AtBMonthlyUnitMarket.java:113, 387-396).
+- With Sell Units or Sell Parts off, the sale is refused.
+- A unit nobody can repair (`isBeyondRepair`) sells at the unrepairable price in
+  place of the damaged one (Part.java:361-365).
+
 ## Which designs a month offers
 
 `unitMarket.ts` `designDraw` follows MekHQ `AbstractUnitMarket.java`. A drawn
-Clan design is not offered when the campaign's options do not allow Clan
-equipment (200-207), with automatic acquisitions too: unlike a part order, the
-market has no such exemption there. An older save's unchosen limit reads as
-allowed (`withPartLimits`). Nor is it offered to a company that is not Clan
+design is not offered when the campaign may not buy its group, which includes
+the Clan equipment limit (200-207), with automatic acquisitions too: unlike a
+part order, the market has no such exemption there. An older save's unchosen
+limit reads as allowed (`withPartLimits`). Nor is a Clan design offered to a company that is not Clan
 before the Battle of Tukayyid, 21 May 3052 (227-230, `MHQConstants.java:600`).
 The other offers keep their dice. The technology level does not limit the
 market. Offers already made stay.
@@ -95,8 +110,8 @@ campaign records neither.
 `unitSale.ts` owns the price and what leaves the campaign with the unit;
 `src/stores/campaign/unitMarketActions.ts` values the design the server stores
 for it and commits roster, force and money in one save. The price is asked for
-first and checked again at the sale. `calculateMechCost` owns the new price, so
-only 'Mechs can be sold.
+first and checked again at the sale. `calculateUnitCost` owns the new price, so
+only 'Mechs and combat vehicles can be sold.
 
 ## Recruits
 

@@ -65,7 +65,7 @@ export function GlobalLoadoutTrayEquipmentGroup({
     <div
       className={`my-0.5 ${trayStyles.equipmentSurface} ${getEquipmentAccentClasses(representative.category, representative.name)}`}
     >
-      {/* Important padding beats the global button rule, so the chevron
+      {/* No padding on the right, so the chevron
           cell sits flush right in the same 44px slot as a single item's
           remove cell, and the name starts at the same inset. */}
       <button

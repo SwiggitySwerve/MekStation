@@ -1132,3 +1132,20 @@ exceeds the chassis limit in the verifier).
 Sources: `TestEntity.java:147-150,339-341,355-357,993-1003,1078-1094,2069-2078`,
 `Tank.java:3122-3123`, `VTOL.java:75,739-740`,
 `TestSupportVehicle.java:756-775` and MML `StatusBar.java:182-204`.
+
+## Extra crew seats
+
+BLK `extra_seats`, `extraCrewSeats` in unit files and saved designs (written only
+above 0). MegaMek 48fcb2f64 and MegaMekLab 62bf1936.
+
+| Fact                                                                                                     | Source                                           |
+| -------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| 0.5 t each, as carrying space                                                                            | `TestTank.java:296-298`                          |
+| One crew member each, so an otherwise uncrewed trailer is crewed                                         | `Compute.java:7664-7666`, `Tank.java:276-284`    |
+| One item slot each; no other limit (the MegaMekLab spinner has no maximum)                               | `Tank.java:2676`, `TestTank.java:331-337`        |
+| 100 C-bills each, inside the price multipliers                                                           | `CombatVehicleCostCalculator.java:189`           |
+| No Battle Value; the MegaMekLab record sheet prints no crew count                                        | `PrintTank.java`                                 |
+| Combat vehicles and VTOLs; support vehicles have seat bays and no loader or verifier reads this for them | `CVChassisView.java`, `BLKTankFile.java:135-137` |
+
+`BLKVTOLFile` does not read the block although `BLKFile.java:1302-1304` writes it
+for a VTOL; the app reads it for VTOLs so that an export reloads unchanged.

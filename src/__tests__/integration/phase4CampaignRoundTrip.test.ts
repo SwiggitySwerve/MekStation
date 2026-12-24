@@ -59,6 +59,7 @@ import {
 } from '@/lib/campaign/contractFulfillmentBus';
 import { _resetDayPipeline } from '@/lib/campaign/dayPipeline';
 import { _resetBuiltinRegistration } from '@/lib/campaign/processors';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
   resetCampaignStore,
@@ -180,6 +181,8 @@ function resetWorld(): void {
 // ---------------------------------------------------------------------------
 // Tests
 // ---------------------------------------------------------------------------
+
+beforeAll(loadStarMap);
 
 describe('Phase 4 capstone — full campaign round-trip with audit ledger + fulfillment bus', () => {
   beforeEach(() => {

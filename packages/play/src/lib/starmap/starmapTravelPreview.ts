@@ -17,7 +17,7 @@ import { isTerminalMissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 
-import type { IRouteStop } from './jumpGraph';
+import type { IRechargeStop, IRouteStop } from './jumpGraph';
 import type {
   IStarmapDeadlineWarning,
   IStarmapProgressSummary,
@@ -63,24 +63,37 @@ const estimateProcessors = (
     createFinancialProcessor(stores),
   ].sort((a, b) => a.phase - b.phase);
 
-const tripDays = (jumpCount: number, rules: IStarmapTravelRules): number =>
-  jumpCount * rules.rechargeDaysPerJump + rules.transitBufferDays;
+/**
+ * The waits at the stops between start and end in whole days, and the transit
+ * buffer (MekHQ JumpPath.java:204-218).
+ */
+const tripDays = (
+  route: readonly IRechargeStop[],
+  rules: IStarmapTravelRules,
+): number => {
+  const hours = route
+    .slice(1, -1)
+    .reduce((sum, stop) => sum + stop.rechargeHours, 0);
+  return Math.ceil(hours / 24) + rules.transitBufferDays;
+};
 
 /**
- * Days one travel order takes between two systems; undefined when there is no
- * way or no trip. Needs the star map (loadStarMap).
+ * Days a travel order leaving on `date` takes between two systems; undefined
+ * when there is no way or no trip. Needs the star map (loadStarMap).
  */
 export function travelDaysBetween(
   fromSystemId: string,
   toSystemId: string,
+  date: Date,
   rules: IStarmapTravelRules = DEFAULT_STARMAP_TRAVEL_RULES,
 ): number | undefined {
-  const jumpCount = starMap().jumpsBetween(
+  const route = starMap().routeBetween(
     fromSystemId,
     toSystemId,
     rules.maxJumpDistanceLy,
+    date,
   );
-  return jumpCount ? tripDays(jumpCount, rules) : undefined;
+  return route && route.length > 1 ? tripDays(route, rules) : undefined;
 }
 
 /** Needs the star map (loadStarMap). */
@@ -136,6 +149,7 @@ export function buildStarmapTravelPreview(
     fromSystem.id,
     destinationSystem.id,
     rules.maxJumpDistanceLy,
+    campaign.currentDate,
   );
   if (!route) {
     return blockedPreview({
@@ -154,7 +168,7 @@ export function buildStarmapTravelPreview(
   const routeContracts = contractsOnRoute(campaign, route);
   const jumpCount = routeLegs.length;
   const distanceLy = routeLegs.reduce((sum, leg) => sum + leg.distanceLy, 0);
-  const elapsedDays = tripDays(jumpCount, rules);
+  const elapsedDays = tripDays(route, rules);
   const arrivalDate = addCampaignDays(
     campaign.currentDate,
     elapsedDays,

@@ -26,8 +26,8 @@ import { isClanCaseSourceId } from './equipmentMounts';
  * checked by TestTank.java:331-337) and TestSupportVehicle.occupiedSlotCount
  * (:1032-1037, :1577-1660, :1722-1757). Per-item costs are the generated
  * catalog `vehicleSlots`. A report must hold in Java too, so every term is
- * exact or a lower bound, so the reported count can be below Java's: crew
- * seats/quarters and patchwork armor count 0, seat and quarters bays and
+ * exact or a lower bound, so the reported count can be below Java's: support
+ * vehicle crew seats/quarters and patchwork armor count 0, seat and quarters bays and
  * cross-tech mounts are not counted, and ammo bins sharing a Java
  * ammoType:rackSize group or compatible weapon (or with no known ammo group)
  * count once. A mount that is unresolved or whose Java cost needs the unit
@@ -52,6 +52,8 @@ export interface VehicleSlotUnit {
   readonly armorTechRating?: number;
   readonly techBase?: unknown;
   readonly transporters?: readonly string[];
+  /** Combat vehicles: one slot each (Tank.java:2676). */
+  readonly extraCrewSeats?: number;
 }
 
 interface SlotRecord {
@@ -236,6 +238,11 @@ function overrun(used: number, available: number): string[] {
     : [];
 }
 
+/** Tank.getTotalSlots (Tank.java:2581-2583). */
+export function combatVehicleItemSlots(tonnage: number): number {
+  return 5 + Math.floor(tonnage / 5);
+}
+
 /**
  * `sideUnknown`: the unit carries neither clan_engine nor armor_tech_level
  * (IVTOL), so both take the Clan side, the smaller cost.
@@ -263,8 +270,8 @@ export function combatVehicleSlotErrors(
   const clan = sideUnknown || /clan|mixed/i.test(String(source.techBase));
   used += engineSlots(source, sideUnknown || source.clanEngine === true);
   used += ammoSlots(mounts.ammo) + transportSlots(source.transporters);
-  used += armorSlots(source, clan);
-  return overrun(used, 5 + Math.floor(source.tonnage / 5));
+  used += armorSlots(source, clan) + (source.extraCrewSeats ?? 0);
+  return overrun(used, combatVehicleItemSlots(source.tonnage));
 }
 
 /**

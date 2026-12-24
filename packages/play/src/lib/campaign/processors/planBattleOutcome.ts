@@ -31,7 +31,7 @@ import type { ISkippedNonFiniteUnitLocation } from './postBattleProcessor.helper
 
 import { withAppliedOn, withoutStoredLog } from '../appliedOutcomes';
 import { planOutcomeUnitWrites } from '../battleUnitManifest';
-import { payBattleLosses } from '../contracts/battleLossCompensation';
+import { offerBattleLosses } from '../contracts/battleLossCompensation';
 import { personnelNews } from '../dayPipeline';
 import {
   applyContractStanding,
@@ -279,9 +279,9 @@ export function planBattleOutcome({
       : processedFulfilled,
     updatedAt: nowIso,
   };
-  // The host pays; a co-op guest mirror (no vault writes) pays nothing.
+  // Only the host records offers; a co-op guest mirror (no vault writes) does not.
   const losses = writesVault
-    ? payBattleLosses({
+    ? offerBattleLosses({
         before: campaign,
         after: updatedCampaign,
         outcome,

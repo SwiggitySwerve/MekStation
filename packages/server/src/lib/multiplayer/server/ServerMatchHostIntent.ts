@@ -590,9 +590,10 @@ async function refuseUnauthorizedCommand(
 
 /**
  * Refuses a command the caller may not give: an order for a unit someone
- * else commands, a concession for a side they do not play on or that a
- * teammate still fights for, and a phase advance from a caller who commands
- * no unit. Before the launch every battle command is refused.
+ * else commands, a concession for a side they do not play on, and a phase
+ * advance from a caller who commands no unit. A mission is conceded only by
+ * its host; elsewhere not while a teammate still fights. Before the launch
+ * every battle command is refused.
  *
  * Force-scope authorization cannot catch these: a Move names `unitId`, not
  * `forceId`, so its force claim is empty and passes. The engine cannot
@@ -618,9 +619,9 @@ async function refuseForeignUnitCommand(
   const { intent } = envelope;
   const session = ctx.session.getSession();
   const { units } = session.currentState;
-  const refuse = (diagnostic: string) =>
+  const refuse = (diagnostic: string, shown?: string) =>
     // Match unknown-unit and engine refusals: ownership must not reveal a hidden unit's existence.
-    rejectCommand(ctx, envelope, viewer, 'INVALID_INTENT', diagnostic);
+    rejectCommand(ctx, envelope, viewer, 'INVALID_INTENT', diagnostic, shown);
 
   const meta = await ctx.store.getMatchMeta(ctx.matchId);
   if (awaitsLaunch(meta)) return refuse('match-not-launched');
@@ -647,13 +648,18 @@ async function refuseForeignUnitCommand(
     !commandsAnyUnit(owners, units, verifiedPrincipalId);
 
   if (intent.kind === 'Concede') {
-    // Conceding for the other side would win the battle.
-    const played = coopCampaign ? 'player' : callerSide;
-    if ((coopMission && commandsNothing) || played !== intent.side)
-      return refuse('side-not-played');
-    // In a mission any player may still give up for the crew.
-    return !coopMission &&
-      teammateStillFights(owners, units, intent.side, verifiedPrincipalId)
+    // Conceding for the other side would win the battle. A mission host who
+    // only leads holds no side there and speaks for the crew.
+    const played = coopCampaign
+      ? 'player'
+      : (callerSide ?? (coopMission ? 'player' : undefined));
+    if (played !== intent.side) return refuse('side-not-played');
+    // Only the host gives up a mission for everyone.
+    if (coopMission)
+      return verifiedPrincipalId === meta.hostPlayerId
+        ? null
+        : refuse('not-host', 'Only the host can concede this mission.');
+    return teammateStillFights(owners, units, intent.side, verifiedPrincipalId)
       ? refuse('teammate-still-fights')
       : null;
   }

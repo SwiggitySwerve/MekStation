@@ -11,6 +11,7 @@ import {
   battleSeedSchema,
   battleTurnLimitSchema,
 } from '@/types/gameplay/BattleLimits';
+import { minefieldSettingSchema } from '@/utils/gameplay/minefields/minefieldSetting';
 
 import { soloHeadSchema, soloRequestIdSchema } from './SoloCampaign';
 
@@ -57,6 +58,7 @@ export const soloBattleSettingsSchema = z.object({
     playerDeploymentZone: z.literal('south'),
     opponentDeploymentZone: z.literal('north'),
     conditions: environmentalConditionsSchema.optional(),
+    minefields: minefieldSettingSchema.optional(),
   }),
   victoryConditions: z
     .array(

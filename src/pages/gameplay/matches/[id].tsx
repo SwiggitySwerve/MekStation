@@ -100,7 +100,7 @@ function MvpSection({
   // A Quick Game has no pilot roster: name the MVP by its unit.
   return (
     <div className="mb-8">
-      <MvpDisplay report={report} designationOnly={isQuickGame} />
+      <MvpDisplay report={report} />
     </div>
   );
 }

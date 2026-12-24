@@ -55,7 +55,6 @@ function createTestOptions(): ICampaignOptions {
   return {
     healingRateMultiplier: 1.0,
     salaryMultiplier: 1.0,
-    retirementAge: 65,
     healingWaitingPeriod: 1,
     medicalSystem: MedicalSystem.STANDARD,
     maxPatientsPerDoctor: 25,
@@ -91,10 +90,7 @@ function createTestOptions(): ICampaignOptions {
     useAutoResolve: false,
     autoResolveCasualtyRate: 1.0,
     allowPilotCapture: true,
-    useRandomInjuries: true,
-    pilotDeathChance: 0.1,
     autoEject: true,
-    trackAmmunition: true,
     maxUnitsPerLance: 4,
     maxLancesPerCompany: 3,
     enforceFormationRules: false,

@@ -12,11 +12,11 @@ import { OpenDesignButton } from '@/pages-modules/units/OpenDesignButton';
 import { UnitComparisonLink } from '@/pages-modules/units/UnitComparisonLink';
 import { UnitDetailFacts } from '@/pages-modules/units/UnitDetailFacts';
 import { IUnitDetails } from '@/types/pages';
-import { isUnitFamily } from '@/types/unit/UnitIndex';
+import { isLookUpOnlyFamily, isUnitFamily } from '@/types/unit/UnitIndex';
 
-// Loaded only for this family: it names the guns from the equipment catalog.
-const GunEmplacementPage = dynamic(
-  () => import('@/pages-modules/units/GunEmplacementPage'),
+// Loaded only for these families: it names the guns from the equipment catalog.
+const LookUpUnitPage = dynamic(
+  () => import('@/pages-modules/units/LookUpUnitPage'),
   { loading: () => <LoadingState fullPage message="Loading unit data..." /> },
 );
 
@@ -94,9 +94,9 @@ export default function CanonicalUnitDetailPage(): React.ReactElement {
   }
 
   const displayName = unitDisplayName(unit);
-  if (family === 'gunemplacements')
+  if (isLookUpOnlyFamily(family))
     return (
-      <GunEmplacementPage
+      <LookUpUnitPage
         unit={unit}
         displayName={displayName}
         listHref={listHref}

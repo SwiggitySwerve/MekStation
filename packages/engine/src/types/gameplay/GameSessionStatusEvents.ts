@@ -3,6 +3,8 @@
  * Extracted from GameSessionInterfaces.ts to keep focused type modules under the lint line cap.
  */
 
+import type { ObjectiveSide } from '@/types/scenario/ScenarioInterfaces';
+
 import type {
   ILegAttackPayload,
   ILegAttackResolvedPayload,
@@ -540,7 +542,7 @@ export interface IForcedWithdrawalTriggeredPayload {
 }
 
 /**
- * The exact values a game master gave one unit. It carries no reason or note:
+ * The exact values a game master set in the battle. It carries no reason or note:
  * every player receives the event, and the GM's reason stays in the GM ledger.
  */
 export type IGmCorrectionAppliedPayload =
@@ -555,6 +557,31 @@ export type IGmCorrectionAppliedPayload =
       readonly position: IHexCoordinate;
       readonly facing: Facing;
       readonly secondaryFacing: Facing;
+    }
+  | {
+      /** Armor and structure left at one location. */
+      readonly family: 'damage';
+      readonly unitId: string;
+      readonly location: string;
+      readonly armor: number;
+      readonly structure: number;
+    }
+  | {
+      /** The side that won initiative this turn and the side that moves first. */
+      readonly family: 'initiative';
+      readonly winner: GameSide;
+      readonly firstMover: GameSide;
+    }
+  | {
+      /** The unit leaves the battle alive and counts as recovered. */
+      readonly family: 'rescue';
+      readonly unitId: string;
+    }
+  | {
+      readonly family: 'objective';
+      readonly objectiveId: string;
+      readonly controlSide: ObjectiveSide;
+      readonly holdProgress: number;
     };
 
 /**

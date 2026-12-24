@@ -9,12 +9,15 @@ import {
   getConflictingRefitUnitIds,
   getOpenRefitOrders,
 } from '@/lib/campaign/refit/refitPipeline';
+import { formatCBills } from '@/types/campaign/Money';
 
 interface RefitOrdersPanelProps {
   readonly orders: readonly IRefitOrder[];
   /** Each roster unit's name, by unit id. */
   readonly unitNames?: ReadonlyMap<string, string>;
   readonly readOnly?: boolean;
+  /** C-bills that come back when an order paid at this price is cancelled. */
+  readonly refundOf: (paid: number) => number;
   /** Resolves successfully only after the campaign save is acknowledged. */
   readonly onCancel: (
     orderId: string,
@@ -35,6 +38,7 @@ export function RefitOrdersPanel({
   orders,
   unitNames,
   readOnly = false,
+  refundOf,
   onCancel,
 }: RefitOrdersPanelProps): React.ReactElement {
   const [operation, setOperation] = useState<CancellationState>({
@@ -124,21 +128,36 @@ export function RefitOrdersPanel({
                 </>
               }
               actions={
-                <Button
-                  type="button"
-                  variant="danger"
-                  disabled={readOnly || busy || operation.status === 'error'}
-                  aria-describedby={
-                    readOnly
-                      ? noteId
-                      : operation.status === 'error'
-                        ? errorId
-                        : undefined
-                  }
-                  onClick={() => void cancel(order.id)}
-                >
-                  Cancel Refit
-                </Button>
+                <>
+                  {order.price ? (
+                    <span
+                      id={`${noteId}-${order.id}`}
+                      className="text-text-theme-secondary text-sm"
+                    >
+                      {order.hoursCompleted > 0
+                        ? 'No refund: work has started.'
+                        : `Refund: ${formatCBills(refundOf(order.price))}`}
+                    </span>
+                  ) : null}
+                  <Button
+                    type="button"
+                    variant="danger"
+                    disabled={readOnly || busy || operation.status === 'error'}
+                    aria-describedby={
+                      [
+                        order.price && `${noteId}-${order.id}`,
+                        readOnly
+                          ? noteId
+                          : operation.status === 'error' && errorId,
+                      ]
+                        .filter(Boolean)
+                        .join(' ') || undefined
+                    }
+                    onClick={() => void cancel(order.id)}
+                  >
+                    Cancel Refit
+                  </Button>
+                </>
               }
             >
               {conflicts.has(order.unitId) && (

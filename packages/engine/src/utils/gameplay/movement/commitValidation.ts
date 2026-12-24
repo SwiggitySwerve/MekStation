@@ -38,6 +38,7 @@ import {
 import { buildMovementEventPath } from './eventPath';
 import { lateralShiftMpSurcharge } from './eventPathDecomposition';
 import { groundTurnRulesForUnit } from './groundTurnRules';
+import { clearingJamMoveRefusal } from './jamClearingMove';
 import { lateralShiftUnitContextForUnit } from './lateralShift';
 import { moveGears } from './mixedMove';
 import { validateMixedMovement } from './mixedMoveValidation';
@@ -155,6 +156,9 @@ export function validateCommittedMovement(
       heatGenerated: 0,
     };
   }
+  const clearing = clearingJamMoveRefusal(input.unit, input.movementType);
+  if (clearing)
+    return { valid: false, reason: 'InvalidDestination', details: clearing };
   if (input.movementType === MovementType.Sprint) {
     const details = sprintBlockedReason(
       context.movementCapability,

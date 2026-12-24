@@ -6,7 +6,7 @@
  * `InMemoryMatchStore` (round-trip meta + event log, sequence-collision
  * rejection, ascending-order guarantee, idempotent close) plus its own
  * durability behaviors: survives a re-open, transactional append,
- * active-match enumeration, and 7-day retention pruning.
+ * and active-match enumeration.
  *
  * Every store in this suite is opened at `:memory:` so the tests never
  * touch disk; `:memory:` still exercises the full SQLite transactional
@@ -37,7 +37,6 @@ import {
 } from '@/types/gameplay/GameSessionInterfaces';
 
 import {
-  COMPLETED_MATCH_RETENTION_MS,
   DurableMatchStore,
   _setFailAtHeadUpdateForTests,
 } from '../DurableMatchStore';
@@ -458,35 +457,6 @@ describe('DurableMatchStore', () => {
       'active-1',
       'active-2',
     ]);
-  });
-
-  // ---------------------------------------------------------------------------
-  // Retention — 7-day prune of completed matches
-  // ---------------------------------------------------------------------------
-
-  it('prunes completed matches older than the 7-day retention window', async () => {
-    const now = Date.now();
-    const old = new Date(
-      now - COMPLETED_MATCH_RETENTION_MS - 60_000,
-    ).toISOString();
-    // Setup only (create-status guard): complete through the store, age the row.
-    await store.createMatch(makeMeta('stale', { status: 'active' }));
-    await store.closeMatch('stale');
-    store
-      .getDatabase()
-      .prepare('UPDATE mp_matches SET updated_at = ? WHERE match_id = ?')
-      .run(old, 'stale');
-    await store.createMatch(makeMeta('fresh', { status: 'active' }));
-    await store.closeMatch('fresh');
-    await store.createMatch(makeMeta('live', { status: 'active' }));
-
-    const pruned = store.pruneExpiredMatches(now);
-    expect(pruned).toBe(1);
-    expect(store.size()).toBe(2);
-    await expect(store.getMatchMeta('stale')).rejects.toBeInstanceOf(
-      MatchNotFoundError,
-    );
-    await expect(store.getMatchMeta('fresh')).resolves.toBeDefined();
   });
 });
 

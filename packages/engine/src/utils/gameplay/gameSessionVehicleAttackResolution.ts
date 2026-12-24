@@ -331,8 +331,8 @@ export function emitVehicleStructureDamage(
     : undefined;
 }
 
-function emitLocationDamage(
-  { attackerId, targetId }: INativeAttackHit,
+export function emitLocationDamage(
+  { attackerId, targetId }: Pick<INativeAttackHit, 'attackerId' | 'targetId'>,
   damages: readonly IVehicleLocationDamage[],
   output: INativeHitEventWriter,
 ): void {
@@ -440,7 +440,7 @@ function rollLocationDice(diceRoller: DiceRoller): readonly [number, number] {
   return [dice[0] ?? 0, dice[1] ?? 0];
 }
 
-function mapVehicleDestructionCause(
+export function mapVehicleDestructionCause(
   cause: string | undefined,
 ): 'damage' | 'ammo_explosion' | 'engine_destroyed' {
   if (cause === 'ammo_explosion' || cause === 'engine_destroyed') {

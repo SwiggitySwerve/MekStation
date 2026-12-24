@@ -29,6 +29,7 @@ it('orders exactly what a waiting repair needs', async () => {
   };
   render(
     <AcquisitionsPanel
+      refundOf={(paid) => paid * 0.4}
       parts={PARTS}
       shoppingList={{ items: [] }}
       partsInventory={[]}
@@ -56,6 +57,7 @@ it('orders exactly what a waiting repair needs', async () => {
 it('says an order costs too much before it is placed', () => {
   render(
     <AcquisitionsPanel
+      refundOf={(paid) => paid * 0.4}
       parts={PARTS}
       shoppingList={{ items: [] }}
       partsInventory={[]}
@@ -86,6 +88,7 @@ it('orders a part picked from the list, never typed text', async () => {
   const onAddRequest = jest.fn();
   render(
     <AcquisitionsPanel
+      refundOf={(paid) => paid * 0.4}
       parts={PARTS}
       shoppingList={{ items: [] }}
       partsInventory={[]}
@@ -109,4 +112,43 @@ it('orders a part picked from the list, never typed text', async () => {
     availability: AvailabilityRating.D,
     isConsumable: false,
   });
+});
+
+it('says before the click what a cancelled order gives back', () => {
+  const order = {
+    partName: 'Medium Laser',
+    partId: 'medium-laser',
+    quantity: 1,
+    availability: AvailabilityRating.D,
+    isConsumable: false,
+    attempts: 0,
+    orderedDate: '3025-01-01',
+  };
+  render(
+    <AcquisitionsPanel
+      parts={PARTS}
+      shoppingList={{
+        items: [
+          { ...order, id: 'paid', status: 'in_transit', price: 80_000 },
+          { ...order, id: 'free', status: 'pending' },
+          { ...order, id: 'here', status: 'delivered', price: 80_000 },
+        ],
+      }}
+      partsInventory={[]}
+      currentDate={new Date('3025-01-01T00:00:00.000Z')}
+      onAddRequest={jest.fn()}
+      onRemoveRequest={jest.fn()}
+      onAdvanceDay={jest.fn()}
+      priceOf={() => 0}
+      refundOf={(paid) => paid / 2}
+      funds={0}
+    />,
+  );
+  expect(
+    screen.getByTestId('acquisition-remove-paid'),
+  ).toHaveAccessibleDescription('Refund: 40,000 C-bills');
+  for (const id of ['free', 'here'])
+    expect(
+      screen.getByTestId(`acquisition-request-${id}`),
+    ).not.toHaveTextContent('Refund');
 });

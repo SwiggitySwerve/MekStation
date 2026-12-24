@@ -194,5 +194,6 @@
   "source": "TR:PP,TR:CI",
   "weaponQuirks": {
     "RA:4:ISLargePulseLaser": ["jettison_capable"]
-  }
+  },
+  "fullHeadEjection": true
 }

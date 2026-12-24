@@ -11,7 +11,7 @@ import {
   WeightClassBadge,
 } from '@/components/ui';
 import { IUnitEntry } from '@/types/pages';
-import { unitFamilyKey } from '@/types/unit/UnitIndex';
+import { isLookUpOnlyFamily, unitFamilyKey } from '@/types/unit/UnitIndex';
 
 import { rulesLevelLabel, SortColumn, SortDirection } from './units.helpers';
 
@@ -68,8 +68,8 @@ function unitColumns(
       sortable: true,
       className: 'w-24',
       cell: (unit) =>
-        // A gun emplacement has no weight, so its class would be made up.
-        unit.family === 'gunemplacements' ? (
+        // A look-up unit's class would be made up: it has no weight, or is a weapon.
+        isLookUpOnlyFamily(unit.family) ? (
           '—'
         ) : (
           <WeightClassBadge weightClass={unit.weightClass} />

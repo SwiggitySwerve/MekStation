@@ -41,7 +41,7 @@ export const CONTRACT_FACTION_CODES = {
 } as const;
 
 /** The codes whose space a company of each faction is at home in. */
-const FACTION_CODES: Readonly<Record<string, readonly string[]>> = {
+export const FACTION_CODES: Readonly<Record<string, readonly string[]>> = {
   davion: [CONTRACT_FACTION_CODES.davion, 'FC'],
   steiner: [CONTRACT_FACTION_CODES.steiner, 'FC'],
   lyran: [CONTRACT_FACTION_CODES.steiner, 'FC'],
@@ -64,6 +64,7 @@ export function buildStarmapSystemLens(
     campaign.currentSystemId ?? 'terra',
     systemId,
     rules.maxJumpDistanceLy,
+    campaign.currentDate,
   );
   const contracts = Array.from(campaign.missions.values()).filter(
     (mission) =>

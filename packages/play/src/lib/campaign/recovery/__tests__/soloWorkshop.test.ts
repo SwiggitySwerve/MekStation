@@ -224,7 +224,8 @@ describe('soloWorkshopOrders', () => {
       ['reload', 'Reload ac20-1 · Atlas'],
     ]);
     const service = orders[0];
-    expect(service.cost).toBe(12 * 625 + 10_000 + 10 * 100);
+    // The catalog prices the Medium Laser; 'ac20-1' names no catalog bin.
+    expect(service.cost).toBe(12 * 625 + 40_000 + 10 * 100);
     expect(service.days).toBe(1);
     expect(service.details).toEqual(
       expect.arrayContaining([
@@ -242,7 +243,7 @@ describe('soloWorkshopOrders', () => {
         buy: 12,
         cost: 7500,
       },
-      { partId: 'Medium Laser', available: 0, use: 0, buy: 1, cost: 10_000 },
+      { partId: 'Medium Laser', available: 0, use: 0, buy: 1, cost: 40_000 },
       { partId: 'ammo-ac20-1', available: 0, use: 0, buy: 10, cost: 1000 },
     ]);
     expect(service.workshop!.unitCombatStates.atlas).toMatchObject({
@@ -441,7 +442,7 @@ describe('soloWorkshopOrders', () => {
     const [service, ...rest] = atlasOrders(c);
     expect(rest).toEqual([]);
     expect(service.stock).toEqual([
-      { partId: 'Medium Laser', available: 0, use: 0, buy: 2, cost: 20_000 },
+      { partId: 'Medium Laser', available: 0, use: 0, buy: 2, cost: 80_000 },
     ]);
     expect(
       service.workshop!.unitCombatStates.atlas.destroyedComponents,
@@ -489,7 +490,7 @@ describe('soloWorkshopOrders', () => {
       expect(order.workshop).toBeUndefined();
     }
     const laser = orders[2];
-    expect(laser.cost).toBe(10_000);
+    expect(laser.cost).toBe(40_000);
     const queue = laser.workshop!.repairQueue!;
     expect(queue[0]).toBe(older[0]);
     expect(queue[1]).toBe(staleBin);
@@ -611,7 +612,7 @@ describe('soloWorkshopOrders', () => {
       payForAmmunition: false,
     };
     expect(atlasOrders(campaign({ options: noAmmoPay }))[0].cost).toBe(
-      12 * 625 + 10_000,
+      12 * 625 + 40_000,
     );
   });
 
@@ -632,7 +633,12 @@ describe('soloWorkshopOrders', () => {
       unitCombatStates: { atlas: damaged },
       repairQueue: tickets(damaged, atlasMax),
     });
-    const prices = (techBase: string, options = c.options) =>
+    const dear = {
+      ...c.options,
+      clanPartPriceMultiplier: 2,
+      mixedTechPartPriceMultiplier: 1.5,
+    };
+    const prices = (techBase: string, options: typeof c.options = dear) =>
       soloWorkshopOrders(
         { ...c, options },
         roster,
@@ -641,29 +647,28 @@ describe('soloWorkshopOrders', () => {
 
     expect(prices('INNER_SPHERE')).toEqual([
       ['standard-armor-pt', 7500],
-      ['CLERMediumLaser', 20_000],
-      ['Medium Laser', 10_000],
+      ['CLERMediumLaser', 160_000],
+      ['Medium Laser', 40_000],
       ['ammo-ac20-1', 1000],
     ]);
     expect(prices('CLAN')).toEqual([
       ['standard-armor-pt', 15_000],
-      ['CLERMediumLaser', 20_000],
-      ['Medium Laser', 10_000],
+      ['CLERMediumLaser', 160_000],
+      ['Medium Laser', 40_000],
       ['ammo-ac20-1', 2000],
     ]);
     expect(prices('MIXED')).toEqual([
       ['standard-armor-pt', 11_250],
-      ['CLERMediumLaser', 30_000],
-      ['Medium Laser', 15_000],
+      ['CLERMediumLaser', 240_000],
+      ['Medium Laser', 60_000],
       ['ammo-ac20-1', 1500],
     ]);
     expect(
       prices('MIXED', {
         ...c.options,
-        clanPriceMultiplier: 3,
-        mixedTechPriceMultiplier: 1,
+        clanPartPriceMultiplier: 3,
       })[1],
-    ).toEqual(['CLERMediumLaser', 30_000]);
+    ).toEqual(['CLERMediumLaser', 240_000]);
   });
 
   it('leaves heat-recovery tickets to the caller', () => {

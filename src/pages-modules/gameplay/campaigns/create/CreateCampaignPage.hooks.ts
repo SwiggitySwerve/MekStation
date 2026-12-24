@@ -4,6 +4,8 @@ import type { RosterUnitSource } from '@/types/campaign/RosterUnitSource';
 
 import { wizardPilotName } from '@/lib/campaign/wizard/wizardEnrollment';
 import { pinSourceVersion } from '@/lib/game-plugin/mapRosterInstanceProvenance';
+import { campaignStartProblem } from '@/types/campaign/campaignStart';
+import { CampaignType } from '@/types/campaign/CampaignType';
 
 import type {
   PilotAssignments,
@@ -22,6 +24,8 @@ import { customEnrollmentRefusal } from './customEnrollmentVersion';
 interface UseCampaignWizardNavigationOptions {
   stepCount: number;
   campaignName: string;
+  startDate: string;
+  campaignType: CampaignType;
 }
 
 interface UseCampaignWizardNavigationResult {
@@ -54,6 +58,8 @@ interface UseCampaignRosterDraftResult {
 export function useCampaignWizardNavigation({
   stepCount,
   campaignName,
+  startDate,
+  campaignType,
 }: UseCampaignWizardNavigationOptions): UseCampaignWizardNavigationResult {
   const [currentStep, setCurrentStep] = useState(0);
   const [localError, setLocalError] = useState<string | null>(null);
@@ -65,9 +71,21 @@ export function useCampaignWizardNavigation({
       setLocalError('Campaign name is required');
       return;
     }
+    // The date field shows its own error; the type is chosen on the next step.
+    if (
+      currentStep === 0 &&
+      campaignStartProblem(startDate, CampaignType.MERCENARY)
+    )
+      return;
+    const problem =
+      currentStep > 0 ? campaignStartProblem(startDate, campaignType) : null;
+    if (problem) {
+      setLocalError(problem);
+      return;
+    }
 
     setCurrentStep((previous) => Math.min(previous + 1, stepCount - 1));
-  }, [campaignName, currentStep, stepCount]);
+  }, [campaignName, campaignType, currentStep, startDate, stepCount]);
 
   const handleBack = useCallback(() => {
     setCurrentStep((previous) => Math.max(previous - 1, 0));

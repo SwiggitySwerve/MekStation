@@ -11,8 +11,14 @@ import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolutio
 
 import { GameEventType } from '@/types/gameplay';
 import { normalizeLocation } from '@/utils/gameplay/criticalHitResolution/manifest';
+import { type D6Roller, roll2d6 } from '@/utils/gameplay/diceTypes';
+import { checkFlawedCooling } from '@/utils/gameplay/flawedCooling';
 import { applyEvent } from '@/utils/gameplay/gameState';
 import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
+import {
+  hasQuirk,
+  UNIT_QUIRK_IDS,
+} from '@/utils/gameplay/quirkModifiers/catalog';
 import { type IUnitFall, unitFallEvents } from '@/utils/gameplay/unitFall';
 import { entryAt } from '@/utils/indexed';
 
@@ -119,4 +125,27 @@ export function runnerCombatLog(
     events,
     currentState,
   };
+}
+
+/**
+ * The rolls a phase's end calls for on a flawed cooling system, by the rule of
+ * a player's battle. Only a 'Mech with the quirk draws dice. The runner asks
+ * after movement, weapon fire and physical attacks, not after heat
+ * (TWPhaseEndManager.java:162, 211, 244).
+ */
+export function checkRunnerCooling(
+  state: IGameState,
+  context: IRunnerFallContext,
+  d6Roller: D6Roller,
+): IGameState {
+  const quirked = Object.values(state.units)
+    .filter((unit) =>
+      hasQuirk(unit.unitQuirks ?? [], UNIT_QUIRK_IDS.FLAWED_COOLING),
+    )
+    .map((unit) => unit.id);
+  return applyRunnerCombatLog(state, context, quirked, (log) =>
+    checkFlawedCooling(log, () => roll2d6(d6Roller)).events.slice(
+      log.events.length,
+    ),
+  );
 }

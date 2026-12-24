@@ -31,7 +31,11 @@ import {
   battleSidesOfSeats,
   sideOfPlayer,
 } from '@/lib/multiplayer/server/sideAssignments';
-import { mayTakeOverSeat } from '@/lib/multiplayer/unitCommand';
+import {
+  mayTakeOverSeat,
+  missionTakeOverPlayer,
+  readUnitOwners,
+} from '@/lib/multiplayer/unitCommand';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { InvalidMatchStatusTransitionError } from '@/types/multiplayer/MatchStatus';
 import { nowIso } from '@/types/multiplayer/Protocol';
@@ -254,19 +258,24 @@ export async function handleLobbyIntent(
   // the player who returns finds their seat and gets the unit back.
   if (intent.kind === 'TakeOver') {
     const seats = meta.seats ?? [];
-    const playerId = seats.find((seat) => seat.slotId === intent.slotId)
-      ?.occupant?.playerId;
+    const awaited = awaitedSlots(ctx);
+    // A mission has no seats: its launch recorded who owns which unit.
+    const playerId = meta.coopMission
+      ? missionTakeOverPlayer(
+          readUnitOwners(meta.unitBootstrap),
+          awaited,
+          intent.slotId,
+          envelope.playerId,
+        )
+      : mayTakeOverSeat(seats, awaited, intent.slotId, envelope.playerId)
+        ? seats.find((seat) => seat.slotId === intent.slotId)?.occupant
+            ?.playerId
+        : undefined;
     if (
       playerId === undefined ||
       // Its units are pooled: nobody there takes over from anybody.
       meta.coopCampaign !== undefined ||
-      !lobbyIntentAllowedInStatus(intent.kind, meta.status) ||
-      !mayTakeOverSeat(
-        seats,
-        awaitedSlots(ctx),
-        intent.slotId,
-        envelope.playerId,
-      )
+      !lobbyIntentAllowedInStatus(intent.kind, meta.status)
     )
       return refuse(
         new LobbyStateError(

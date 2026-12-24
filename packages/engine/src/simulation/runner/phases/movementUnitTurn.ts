@@ -79,7 +79,6 @@ export function runMovementUnitTurn(
   options: MovementUnitTurnOptions,
 ): IGameState {
   const {
-    currentState,
     unitId,
     botPlayer,
     events,
@@ -90,10 +89,14 @@ export function runMovementUnitTurn(
     optionalRules,
     d6Roller,
   } = options;
-  const unit = currentState.units[unitId];
+  let { currentState } = options;
+  let unit = currentState.units[unitId];
   if (!unit || shouldSkipMovementUnit(unit)) return currentState;
-  if (shouldClearRotaryJams(unit, weaponsByUnit?.get(unitId) ?? []))
-    return orderJamCleared(currentState, events, gameId, unitId);
+  // A unit that clears a jam still moves, at a walk at most.
+  if (shouldClearRotaryJams(unit, weaponsByUnit?.get(unitId) ?? [])) {
+    currentState = orderJamCleared(currentState, events, gameId, unitId);
+    unit = entryAt(currentState.units, unitId);
+  }
 
   // Prior activations can change both the origin and the occupants of a route.
   const grid = gridWithUnitOccupants(

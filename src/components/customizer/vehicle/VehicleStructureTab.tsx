@@ -8,6 +8,7 @@ import { type VehicleEngineType } from '@/types/construction/EngineType';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
+import { maxExtraCrewSeats } from '@/utils/construction/vehicle/crew';
 import { VehicleStructureType } from '@/utils/construction/vehicle/structure';
 import { formatTons } from '@/utils/formatting';
 import { isValidWeight } from '@/utils/physical/weightUtils';
@@ -85,6 +86,8 @@ export function VehicleStructureTab({
   const structureType = useVehicleStore((s) => s.structureType);
   const crewSize = useVehicleStore((s) => s.crewSize);
   const passengerSlots = useVehicleStore((s) => s.passengerSlots);
+  const extraCrewSeats = useVehicleStore((s) => s.extraCrewSeats);
+  const maxSeats = useVehicleStore(maxExtraCrewSeats);
 
   // Special features
   const hasEnvironmentalSealing = useVehicleStore(
@@ -103,6 +106,7 @@ export function VehicleStructureTab({
   const setIsOmni = useVehicleStore((s) => s.setIsOmni);
   const setStructureType = useVehicleStore((s) => s.setStructureType);
   const setPassengerSlots = useVehicleStore((s) => s.setPassengerSlots);
+  const setExtraCrewSeats = useVehicleStore((s) => s.setExtraCrewSeats);
   const setEnvironmentalSealing = useVehicleStore(
     (s) => s.setEnvironmentalSealing,
   );
@@ -177,11 +181,34 @@ export function VehicleStructureTab({
                 only; unknown (null) until the catalog and every mount resolve */}
             <DerivedValue
               label="Crew"
-              note={crewSize !== null && 'required by the design'}
+              note={
+                crewSize !== null &&
+                (extraCrewSeats > 0
+                  ? `with ${extraCrewSeats} extra`
+                  : 'required by the design')
+              }
               data-testid="vehicle-crew-size"
             >
               {crewSize ?? 'Unknown'}
             </DerivedValue>
+
+            {/* A support vehicle has seat bays instead. */}
+            {(maxSeats > 0 || extraCrewSeats > 0) && (
+              <CountField
+                label="Extra Crew Seats"
+                note={`0.5 t and one item slot each, at most ${maxSeats}`}
+                error={
+                  extraCrewSeats > maxSeats &&
+                  `${extraCrewSeats} seats, but this vehicle may have at most ${maxSeats}`
+                }
+                value={extraCrewSeats}
+                onChange={setExtraCrewSeats}
+                min={0}
+                max={maxSeats}
+                disabled={readOnly}
+                testIds={{ input: 'vehicle-extra-crew-seats-input' }}
+              />
+            )}
 
             <CountField
               label="Passenger Slots"

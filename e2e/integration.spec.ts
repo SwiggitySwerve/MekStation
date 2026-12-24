@@ -117,7 +117,7 @@ test.describe('Game Session Flow @integration @game', () => {
     // Open the demo recording from the games list.
     await page.goto('/gameplay/games');
     await waitForHydration(page);
-    await page.getByRole('link', { name: 'Watch demo replay' }).click();
+    await page.getByRole('link', { name: 'Watch Demo Replay' }).click();
     await page.waitForURL(/\/gameplay\/games\/demo\/replay$/, {
       timeout: 60_000,
     });

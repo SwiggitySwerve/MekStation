@@ -12,6 +12,7 @@ import type {
   IGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
 
+import { isUnknownMinefield } from '@/lib/battle-session/hiddenMinefields';
 import { filterSealedChoices } from '@/lib/battle-session/sealedChoices';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { itemAt } from '@/utils/indexed';
@@ -93,7 +94,7 @@ export function hiddenInformation(
       `This build cannot play the record, so it cannot tell whether it hides anything. ${NOT_YET}`,
     );
   return Object.values(state.minefields ?? {}).some(
-    (mines) => mines.hidden && !mines.revealed && !mines.detonated,
+    (mines) => isUnknownMinefield(mines) && !mines.detonated,
   )
     ? refused(
         'hidden-information',

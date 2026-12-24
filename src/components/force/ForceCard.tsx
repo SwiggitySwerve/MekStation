@@ -5,6 +5,7 @@
  * Shows key force information and readiness status.
  */
 
+import Link from 'next/link';
 import React from 'react';
 
 import { Card, Badge } from '@/components/ui';
@@ -25,6 +26,10 @@ import { ForceStatsCompleteness } from './ForceStatsCompleteness';
 export interface ForceCardProps {
   /** Force data */
   force: IForce | IForceSummary;
+  /** The force's page. With it the whole card is one link to that page. */
+  href?: string;
+  /** Runs when the link is activated; does nothing without `href`. */
+  onOpen?: () => void;
   /** Test ID for E2E testing */
   'data-testid'?: string;
 }
@@ -83,6 +88,8 @@ function getForceTypeVariant(
 
 export function ForceCard({
   force,
+  href,
+  onOpen,
   'data-testid': testId,
 }: ForceCardProps): React.ReactElement {
   const stats = force.stats;
@@ -94,10 +101,28 @@ export function ForceCard({
     totalSlots > 0 ? Math.round((readyCount / totalSlots) * 100) : 0;
 
   return (
-    <Card variant="interactive" data-testid={testId} className="h-full">
+    <Card
+      variant="interactive"
+      data-testid={testId}
+      className="relative h-full"
+    >
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <h3 className="text-text-theme-primary truncate font-semibold">
-          {force.name}
+          {href ? (
+            // The link's ::after covers the card, so a click anywhere on it
+            // follows the link and the focus ring goes round the card.
+            <Link
+              href={href}
+              prefetch={false}
+              onClick={onOpen}
+              aria-label={`${force.name}, ${getForceTypeName(force.forceType)}, ${getStatusLabel(force.status)}`}
+              className="focus-visible:after:ring-accent after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2"
+            >
+              {force.name}
+            </Link>
+          ) : (
+            force.name
+          )}
         </h3>
         <Badge variant={getForceTypeVariant(force.forceType)} size="sm">
           {getForceTypeName(force.forceType)}

@@ -102,9 +102,16 @@ jest.mock('@/pages-modules/gameplay/campaigns/campaignPageShell', () => ({
   renderCampaignBaySaveError: () => mockBaySaveError(),
   CampaignPageFrameFromShell: ({
     children,
+    frame,
   }: {
     readonly children: React.ReactNode;
-  }) => <div data-testid="campaign-page-frame">{children}</div>,
+    readonly frame: { readonly subtitle: string };
+  }) => (
+    <div data-testid="campaign-page-frame">
+      <p data-testid="frame-subtitle">{frame.subtitle}</p>
+      {children}
+    </div>
+  ),
 }));
 
 import MechBayPage from '@/pages/gameplay/campaigns/[id]/mech-bay';
@@ -247,5 +254,24 @@ describe('MechBayPage BV loading', () => {
     ).toHaveTextContent('Weight: 100 tons');
     expect(global.fetch).toHaveBeenCalledWith('/api/units?includeBV=true');
     expect(mockRawCanonicalGetIndex).not.toHaveBeenCalled();
+  });
+
+  it('counts destroyed units apart in a co-op campaign', async () => {
+    const mechsOnly = mockRosterState.units;
+    mockRosterState.units = [
+      ...mechsOnly,
+      { ...mechsOnly[0], unitId: 'wreck', readiness: 'Destroyed' as 'Ready' },
+    ];
+    Object.assign(mockCampaign, { coopSession: { mode: 'host' } });
+    try {
+      render(<MechBayPage />);
+      expect(screen.getByTestId('frame-subtitle')).toHaveTextContent(
+        'BV Smoke Campaign — 2 units, 1 destroyed',
+      );
+    } finally {
+      mockRosterState.units = mechsOnly;
+      Reflect.deleteProperty(mockCampaign, 'coopSession');
+    }
+    await waitFor(() => expect(global.fetch).toHaveBeenCalled());
   });
 });

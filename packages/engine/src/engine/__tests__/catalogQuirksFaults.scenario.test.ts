@@ -3,8 +3,10 @@
  * battle (MegaMek 48fcb2f64a1b ComputeAbilityMods.java:91-98,
  * TWGameManager.java:22933-22939, BackwardStep.java:65).
  */
+import { VehicleLocation } from '@/types/construction/UnitLocation';
 import {
   Facing,
+  GameSide,
   GameEventType,
   GamePhase,
   MovementType,
@@ -20,6 +22,7 @@ import { QUIRKS_OFF } from '@/utils/gameplay/quirkModifiers';
 import {
   catalogBattle,
   readCatalogUnit,
+  adapted,
   type CatalogUnitFile,
 } from './catalogBattle';
 import { ATLAS, payloads, reach } from './catalogQuirks.test-helpers';
@@ -254,5 +257,105 @@ describe('Flawed Cooling System', () => {
 
   it('is not rolled with quirks off', () => {
     expect(struck(5, [QUIRKS_OFF])).toEqual({ checks: [], heat: [] });
+  });
+});
+
+describe('Ammo Feed Problem on a vehicle', () => {
+  /** A turret gun over a turret of structure 5 or 6. */
+  const VEDETTE = 'vehicles/Vedette Medium Tank (AC-10)';
+  const BULLDOG = 'vehicles/Bulldog Medium Tank (AC2)';
+
+  it('carries the quirk of a catalog vehicle into the battle', () => {
+    const kite = adapted(
+      'vehicles/Red Kite Attack VTOL',
+      GameSide.Player,
+      'kite',
+    );
+    expect(kite.weaponQuirks).toEqual(
+      Object.fromEntries(
+        kite.weapons.map(({ id }) => [id, ['ammo_feed_problems']]),
+      ),
+    );
+    expect(kite.weapons).toHaveLength(6);
+  });
+
+  const byLocation = (values: object) =>
+    values as Partial<Record<string, number>>;
+
+  /** A turret autocannon fired on `attack`, then `check` for its feed. */
+  function shoot(
+    source: string,
+    mount: string,
+    check: readonly number[],
+    { attack = [1, 1], rules = [] as string[], hasCase = false } = {},
+  ) {
+    const unit = readCatalogUnit(source);
+    const file = {
+      ...unit,
+      ...(hasCase && {
+        equipment: [
+          ...(unit.equipment as readonly unknown[]),
+          { id: 'iscase', name: 'ISCASE', location: 'BODY' },
+        ],
+      }),
+      weaponQuirks: { [mount]: ['ammo_feed_problems'] },
+    } as CatalogUnitFile;
+    const battle = catalogBattle(file, 3, ATLAS, rules);
+    const gun = battle.attacker.weapons.find((w) =>
+      /autocannon|ac\//i.test(w.name),
+    )!;
+    battle.fire([gun.id], [...attack, ...check]);
+    const state = battle.session.getSession().currentState.units.attacker;
+    const vehicle =
+      state.combatState?.kind === 'vehicle' ? state.combatState.state : null;
+    return {
+      jammed: state.jammedWeapons?.includes(gun.id) ?? false,
+      gone: state.componentDamage?.weaponsDestroyed.includes(gun.id) ?? false,
+      turret: byLocation(vehicle!.structure)[VehicleLocation.TURRET],
+      rear: byLocation(vehicle!.armor)[VehicleLocation.REAR],
+      lost: state.destroyed,
+    };
+  }
+
+  const vedette = (check: readonly number[], setting = {}) =>
+    shoot(VEDETTE, 'TU:0:Autocannon/10', check, setting);
+
+  it('jams the gun on a feed roll of 10', () => {
+    expect(vedette([5, 5])).toMatchObject({
+      jammed: true,
+      gone: false,
+      lost: false,
+    });
+  });
+
+  it('sets a round off in the gun on a 12, into the turret structure', () => {
+    expect(shoot(BULLDOG, 'TU:2:Autocannon/2', [6, 6])).toMatchObject({
+      jammed: true,
+      gone: true,
+      turret: 4,
+      lost: false,
+    });
+  });
+
+  it('wrecks a vehicle whose location the round empties', () => {
+    expect(vedette([6, 6])).toMatchObject({ gone: true, lost: true });
+  });
+
+  it('sends the blast to the rear armor with CASE', () => {
+    const cased = vedette([6, 6], { hasCase: true });
+    expect(cased).toMatchObject({ gone: true, turret: 5, lost: false });
+    expect(cased.rear).toBe(vedette([5, 5], { hasCase: true }).rear! - 10);
+  });
+
+  it.each([
+    ['on a 9', [5, 4], {}],
+    ['on any other attack roll', [6, 6], { attack: [1, 2] }],
+    ['with quirks off', [6, 6], { rules: [QUIRKS_OFF] }],
+  ])('leaves the gun alone %s', (_case, check, setting) => {
+    expect(vedette(check, setting)).toMatchObject({
+      jammed: false,
+      gone: false,
+      lost: false,
+    });
   });
 });

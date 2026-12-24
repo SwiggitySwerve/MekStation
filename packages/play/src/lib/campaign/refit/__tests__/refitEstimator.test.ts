@@ -4,6 +4,7 @@
 
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
+import { RefitClass } from '@/types/campaign/Refit';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { CockpitType } from '@/types/construction/CockpitType';
 import { EngineType } from '@/types/construction/EngineType';
@@ -68,5 +69,30 @@ describe('estimateRefit', () => {
     });
     expect(twoFields.changedFieldCount).toBe(2);
     expect(twoFields.estimatedHours).toBeGreaterThan(oneField.estimatedHours);
+  });
+});
+
+describe('estimateRefit with a changed loadout', () => {
+  it('counts it once as changed equipment, the cheapest class', () => {
+    const swapped = estimateRefit(BASE, BASE, true);
+    expect(swapped).toEqual({
+      refitClass: RefitClass.EquipmentSwap,
+      estimatedCost: 85_000,
+      estimatedHours: 20,
+      changedFieldCount: 1,
+    });
+  });
+
+  it('adds nothing to a gyro change, which is already changed equipment', () => {
+    const gyro = { ...BASE, gyroType: GyroType.COMPACT };
+    expect(estimateRefit(BASE, gyro, true)).toEqual(estimateRefit(BASE, gyro));
+  });
+
+  it('keeps the class of a heavier change', () => {
+    const engine = { ...BASE, engineRating: 300 };
+    expect(estimateRefit(BASE, engine, true)).toMatchObject({
+      refitClass: RefitClass.ChassisConversion,
+      changedFieldCount: 2,
+    });
   });
 });

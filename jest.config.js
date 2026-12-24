@@ -68,9 +68,8 @@ const sharedTestPathIgnorePatterns = [
   '<rootDir>/.claude/worktrees/',
   '<rootDir>/desktop/',
   '<rootDir>/node_modules/',
+  // Only the Playwright folder: scripts/e2e/ holds unit tests.
   '<rootDir>/e2e/',
-  '/e2e/',
-  'e2e/',
   // Every project below takes these patterns, so both settings narrow them all.
   ...otherPackagesPatterns(process.env.TEST_PACKAGE),
   ...otherSectionsPatterns(process.env.TEST_PACKAGE, process.env.TEST_SECTIONS),

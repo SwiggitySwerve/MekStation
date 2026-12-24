@@ -34,7 +34,6 @@ import type {
 } from '@/types/gameplay';
 import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
 
-import { GM_TACTICAL_CORRECTIONS_UNAVAILABLE_REASON } from '@/lib/interventions/GmTacticalCommandPreviewAdapter';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 import { hasEjectionSystem } from '@/utils/gameplay/ejection';
 import { equipmentOrders } from '@/utils/gameplay/equipmentSwitch';
@@ -457,11 +456,6 @@ export function TacticalActionDock({
           </div>
         )}
       </div>
-      {shellMode === 'gm' && (
-        <p className="text-tactical-allied w-full text-xs">
-          {GM_TACTICAL_CORRECTIONS_UNAVAILABLE_REASON}
-        </p>
-      )}
     </div>
   );
 }

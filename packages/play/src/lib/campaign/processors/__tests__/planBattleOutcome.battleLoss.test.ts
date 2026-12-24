@@ -1,12 +1,12 @@
 /**
  * Battle loss compensation through the post-battle planner: the employer of
- * the battle's contract pays part of the price of a unit the battle destroys.
+ * the battle's contract offers part of the price of a unit the battle destroys.
+ * Nothing is paid before the player chooses (battleLossCompensation.test.ts).
  */
 import type { IContract } from '@/types/campaign/Mission';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 
 import { newContractRules } from '@/lib/campaign/contracts/contractCompletion';
-import { summarizeFinancePeriod } from '@/lib/campaign/finances/financePeriodSummary';
 import {
   deserializeCampaignBody,
   serializeCampaign,
@@ -117,6 +117,9 @@ function lossOutcome(matchId: string, destroyed = true) {
   });
 }
 
+const offers = (campaign: ICampaignWithBattleState) =>
+  campaign.battleLossOffers ?? [];
+
 const paid = (campaign: ICampaignWithBattleState) =>
   campaign.finances.transactions.filter(
     ({ type }) => type === TransactionType.BattleLossCompensation,
@@ -133,27 +136,26 @@ it.each([
   [15, 1],
   [16, 1],
   [17, 1],
-])('pays for a lost unit on support step %i the share %f', (step, share) => {
+])('offers for a lost unit on support step %i the share %f', (step, share) => {
   const input = setup({ step });
   const { campaign, events } = planBattleOutcome(input);
-  expect(paid(campaign).map(({ amount }) => amount.amount)).toEqual(
+  expect(offers(campaign).map(({ amount }) => amount)).toEqual(
     share ? [PRICE * share] : [],
   );
-  expect(campaign.finances.balance.amount).toBe(
-    input.campaign.finances.balance.amount + PRICE * share,
-  );
+  expect(paid(campaign)).toHaveLength(0);
+  expect(campaign.finances.balance).toEqual(input.campaign.finances.balance);
   expect(
-    events.filter(({ type }) => type === 'battle_loss_compensation'),
+    events.filter(({ type }) => type === 'battle_loss_offer'),
   ).toHaveLength(share ? 1 : 0);
 });
 
-it('takes the campaign price settings and counts as income', () => {
+it('takes the campaign price settings', () => {
   const input = setup();
   const { campaign } = planBattleOutcome({
     ...input,
     campaign: {
       ...input.campaign,
-      options: { ...input.campaign.options, clanPriceMultiplier: 2 },
+      options: { ...input.campaign.options, clanUnitPriceMultiplier: 2 },
       unitMaxStates: {
         'unit-1': {
           ...input.campaign.unitMaxStates!['unit-1'],
@@ -162,47 +164,42 @@ it('takes the campaign price settings and counts as income', () => {
       },
     },
   });
-  const [entry] = paid(campaign);
-  expect(entry.id).toBe('tx-battle-loss-match-1-unit-1');
-  expect(entry.amount.amount).toBe(PRICE * 2 * 0.4);
-  expect(summarizeFinancePeriod(campaign.finances, {}).income.amount).toBe(
-    PRICE * 0.8,
-  );
+  expect(offers(campaign)).toEqual([
+    expect.objectContaining({
+      matchId: 'match-1',
+      unitId: 'unit-1',
+      amount: PRICE * 2 * 0.4,
+    }),
+  ]);
 });
 
-it('pays once, however the battle is applied again', () => {
+it('offers once, however the battle is applied again', () => {
   const input = setup();
   const first = planBattleOutcome(input).campaign;
   const again = planBattleOutcome({ ...input, campaign: first }).campaign;
-  expect(paid(again)).toHaveLength(1);
-  // A later battle that reports the same wreck does not pay for it again.
+  expect(offers(again)).toHaveLength(1);
+  // A later battle that reports the same wreck does not offer for it again.
   const later = planBattleOutcome({
     ...input,
     campaign: first,
     outcome: lossOutcome('match-2'),
   }).campaign;
-  expect(paid(later)).toHaveLength(1);
-  // The ledger alone stops a second payment of a match and unit.
-  const forgotten = planBattleOutcome({
-    ...input,
-    campaign: { ...input.campaign, finances: first.finances },
-  }).campaign;
-  expect(paid(forgotten)).toHaveLength(1);
+  expect(offers(later)).toEqual(offers(first));
 });
 
-it('pays nothing for a unit that comes back damaged', () => {
+it('offers nothing for a unit that comes back damaged', () => {
   const input = setup({ step: 17 });
   const { campaign, events } = planBattleOutcome({
     ...input,
     outcome: lossOutcome('match-1', false),
   });
-  expect(paid(campaign)).toHaveLength(0);
+  expect(offers(campaign)).toHaveLength(0);
   expect(events.map(({ type }) => type)).not.toContain(
     'battle_loss_price_unknown',
   );
 });
 
-it('cancels the open repairs of a paid unit, so it cannot be rebuilt', () => {
+it('cancels the open repairs of a wreck the employer offers to pay for', () => {
   const input = setup();
   const ticket: IRepairTicket = {
     ticketId: 'old-ct',
@@ -236,21 +233,19 @@ it('keeps the final contract payment when the same battle ends it', () => {
   const added = campaign.finances.transactions.slice(
     input.campaign.finances.transactions.length,
   );
-  expect(added.map(({ amount }) => amount.amount)).toEqual([1000, PRICE * 0.4]);
-  expect(campaign.finances.balance.amount).toBe(
-    input.campaign.finances.balance.amount + 1000 + PRICE * 0.4,
-  );
+  expect(added.map(({ amount }) => amount.amount)).toEqual([1000]);
+  expect(offers(campaign)).toHaveLength(1);
 });
 
-it('pays nothing on a contract without terms', () => {
+it('offers nothing on a contract without terms', () => {
   const { campaign, events } = planBattleOutcome(setup({ terms: false }));
-  expect(paid(campaign)).toHaveLength(0);
+  expect(offers(campaign)).toHaveLength(0);
   expect(events.map(({ type }) => type)).not.toContain(
     'battle_loss_price_unknown',
   );
 });
 
-it('pays nothing on a contract written by newer rules', () => {
+it('offers nothing on a contract written by newer rules', () => {
   const input = setup();
   const { campaign } = planBattleOutcome({
     ...input,
@@ -264,12 +259,12 @@ it('pays nothing on a contract written by newer rules', () => {
       ),
     },
   });
-  expect(paid(campaign)).toHaveLength(0);
+  expect(offers(campaign)).toHaveLength(0);
 });
 
 it('says so when the price of a lost unit is not known', () => {
   const { campaign, events } = planBattleOutcome(setup({ priced: false }));
-  expect(paid(campaign)).toHaveLength(0);
+  expect(offers(campaign)).toHaveLength(0);
   expect(events).toContainEqual(
     expect.objectContaining({
       type: 'battle_loss_price_unknown',
@@ -278,18 +273,19 @@ it('says so when the price of a lost unit is not known', () => {
   );
 });
 
-it('pays nothing on a co-op guest mirror', () => {
+it('offers nothing on a co-op guest mirror', () => {
   const { campaign } = planBattleOutcome({ ...setup(), writesVault: false });
-  expect(paid(campaign)).toHaveLength(0);
+  expect(offers(campaign)).toHaveLength(0);
 });
 
-it('keeps the price and the payment through a save', () => {
+it('keeps the price and the offer through a save', () => {
   const planned = planBattleOutcome(setup()).campaign;
   const loaded = deserializeCampaignBody(
     JSON.parse(JSON.stringify(serializeCampaign(planned))),
   );
   expect(loaded.unitMaxStates?.['unit-1'].newPrice?.cBills).toBe(PRICE);
-  expect(paid(loaded)[0].amount.amount).toBe(PRICE * 0.4);
+  expect(offers(loaded)).toEqual(offers(planned));
+  expect(offers(loaded)[0].amount).toBe(PRICE * 0.4);
 });
 
 /** The unit is destroyed with an arm gone and its center torso standing. */
@@ -313,13 +309,13 @@ it.each([
   [GameSide.Player, 0],
   [GameSide.Opponent, 1],
 ])(
-  'pays for a wreck with a center torso only when %s held the field',
-  (winner, payments) => {
+  'offers for a wreck with a center torso only when %s held the field',
+  (winner, count) => {
     const { campaign } = planBattleOutcome({
       ...setup(),
       outcome: wreckOutcome(winner),
     });
-    expect(paid(campaign)).toHaveLength(payments);
+    expect(offers(campaign)).toHaveLength(count);
     const loaded = deserializeCampaignBody(
       JSON.parse(JSON.stringify(serializeCampaign(campaign))),
     );
@@ -329,6 +325,6 @@ it.each([
       matchId: 'match-1',
       createdAt: NOW_ISO,
     });
-    expect(tickets.length > 0).toBe(payments === 0);
+    expect(tickets.length > 0).toBe(count === 0);
   },
 );

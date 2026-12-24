@@ -379,7 +379,7 @@ export enum GameEventType {
   UnitControlChanged = 'unit_control_changed',
 
   /**
-   * A game master set values of one unit. The payload holds the exact new
+   * A game master set values in the battle. The payload holds the exact new
    * values, so the reducer, a replay and a restart all reach the same state.
    */
   GmCorrectionApplied = 'gm_correction_applied',

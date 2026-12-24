@@ -1,0 +1,135 @@
+{
+  "id": "assault-missile-gun-emplacement-3039-fusion",
+  "chassis": "Assault Missile Gun Emplacement",
+  "model": "(3039) (Fusion)",
+  "unitType": "Building",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "SUCCESSION_WARS",
+  "year": 3039,
+  "tonnage": 0,
+  "buildingType": "Hardened",
+  "buildingClass": "Gun Emplacement",
+  "height": 1,
+  "constructionFactor": 150,
+  "armorPoints": 150,
+  "equipment": [
+    {
+      "id": "lrm-10",
+      "name": "LRM 10(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "isartemisiv",
+      "name": "ISArtemisIV(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "lrm-10",
+      "name": "LRM 10(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "isartemisiv",
+      "name": "ISArtemisIV(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "lrm-15",
+      "name": "LRM 15(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "isartemisiv",
+      "name": "ISArtemisIV(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "lrm-15",
+      "name": "LRM 15(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "isartemisiv",
+      "name": "ISArtemisIV(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "machine-gun",
+      "name": "Machine Gun(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "machine-gun",
+      "name": "Machine Gun(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "searchlight",
+      "name": "Searchlight(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-mg-full",
+      "name": "IS Ammo MG - Full",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-lrm-10-artemis-capable",
+      "name": "IS Ammo LRM-10 Artemis-capable",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-lrm-10-artemis-capable",
+      "name": "IS Ammo LRM-10 Artemis-capable",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-lrm-10-artemis-capable",
+      "name": "IS Ammo LRM-10 Artemis-capable",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-lrm-10-artemis-capable",
+      "name": "IS Ammo LRM-10 Artemis-capable",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-lrm-15-artemis-capable",
+      "name": "IS Ammo LRM-15 Artemis-capable",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-lrm-15-artemis-capable",
+      "name": "IS Ammo LRM-15 Artemis-capable",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-lrm-15-artemis-capable",
+      "name": "IS Ammo LRM-15 Artemis-capable",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-lrm-15-artemis-capable",
+      "name": "IS Ammo LRM-15 Artemis-capable",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-lrm-15-artemis-capable",
+      "name": "IS Ammo LRM-15 Artemis-capable",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-lrm-15-artemis-capable",
+      "name": "IS Ammo LRM-15 Artemis-capable",
+      "location": "Level 0"
+    },
+    {
+      "id": "fusion-powergenerator",
+      "name": "FUSION PowerGenerator:SIZE:16.0",
+      "location": "Level 0",
+      "size": 16
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

@@ -118,6 +118,7 @@ function hostedEncounterConfigError(
     | 'crippleThreshold'
     | 'forceRetreat'
     | 'environmentalConditions'
+    | 'minefields'
   >,
 ): string | null {
   const local = coopMissionMatchConfig(encounter);
@@ -128,7 +129,9 @@ function hostedEncounterConfigError(
     toCanonicalJson(local.optionalRules) ===
       toCanonicalJson(match.optionalRules ?? []) &&
     toCanonicalJson(local.environmentalConditions ?? null) ===
-      toCanonicalJson(match.environmentalConditions ?? null)
+      toCanonicalJson(match.environmentalConditions ?? null) &&
+    toCanonicalJson(local.minefields ?? null) ===
+      toCanonicalJson(match.minefields ?? null)
     ? null
     : 'Encounter settings do not match the hosted mission';
 }
@@ -157,6 +160,7 @@ export function linkHostedEncounter(
       | 'crippleThreshold'
       | 'forceRetreat'
       | 'environmentalConditions'
+      | 'minefields'
     >;
   },
 ): HostedEncounterLinkResult {
