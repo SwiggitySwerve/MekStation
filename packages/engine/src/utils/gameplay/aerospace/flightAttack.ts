@@ -218,6 +218,12 @@ export function flightAttackBlockedReason(
   for (const unit of [attacker, target])
     if (unit.combatState?.kind === 'aero' && unit.combatState.state.offMap)
       return 'The aircraft is off the map';
+  // ComputeToHitIsImpossible.java:379-382.
+  if (
+    attacker.combatState?.kind === 'aero' &&
+    (attacker.combatState.state.fcsHits ?? 0) > 2
+  )
+    return 'Its fire control is destroyed';
   const strikes = isAirborneGameUnit(attacker);
   const airTarget = isAirborneGameUnit(target);
   if (strikes === airTarget) return undefined;

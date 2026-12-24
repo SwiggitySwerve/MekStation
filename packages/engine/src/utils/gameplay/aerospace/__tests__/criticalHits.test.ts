@@ -12,7 +12,12 @@ import {
   type IStruckAircraft,
 } from '../criticalHits';
 import { AerospaceEventType, type AerospaceComponent } from '../events';
-import { AerospaceAttackDirection, createAerospaceCombatState } from '../state';
+import {
+  AerospaceAttackDirection,
+  avionicsPenalty,
+  createAerospaceCombatState,
+  engineIsGone,
+} from '../state';
 
 const { FRONT, SIDE_LEFT, SIDE_RIGHT, REAR } = AerospaceAttackDirection;
 
@@ -150,6 +155,30 @@ describe('what a critical does', () => {
       heat: 0,
       destroyed: false,
     });
+  });
+
+  // Aero.java:1496-1507: a second hit weighs 2, a third 5.
+  it.each([
+    [1, 1],
+    [2, 2],
+    [3, 5],
+  ])('makes %i avionics hits weigh %i', (hits, penalty) => {
+    let state = mkState();
+    for (let hit = 0; hit < hits; hit++)
+      state = applyAerospaceCritical(state, 'avionics');
+    expect(avionicsPenalty(state)).toBe(penalty);
+  });
+
+  // Aero.java:471-481 and SmallCraft.java:809.
+  it.each([
+    ['fighter', false, 3],
+    ['small craft', true, 6],
+  ])('ends a %s with its last engine hit', (_, smallCraft, hits) => {
+    let state = mkState(smallCraft);
+    for (let hit = 1; hit < hits; hit++)
+      state = applyAerospaceCritical(state, 'engine');
+    expect(engineIsGone(state)).toBe(false);
+    expect(engineIsGone(applyAerospaceCritical(state, 'engine'))).toBe(true);
   });
 
   it('asks only for a control roll after a control hit', () => {

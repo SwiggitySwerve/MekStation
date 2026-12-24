@@ -116,6 +116,13 @@ describe('a strike from the air', () => {
     else expect(said).toBeUndefined();
   });
 
+  it('is over once three hits have destroyed the fire control', () => {
+    const at = (fcsHits: number) =>
+      flightAttackBlockedReason(fighter({ fcsHits }), mech('m', 0, 2));
+    expect(at(2)).toBeUndefined();
+    expect(at(3)).toMatch(/fire control/);
+  });
+
   it('is made one hex short of the target, and the aircraft is put back', () => {
     const state = board(fighter(), mech('m', 0, 2));
     let seen: unknown;

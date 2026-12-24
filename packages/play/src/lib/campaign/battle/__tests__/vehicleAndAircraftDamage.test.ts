@@ -337,6 +337,7 @@ describe('an aircraft', () => {
       currentSI: 6,
       engineHits: 1,
       avionicsDamaged: true,
+      avionicsHits: 1,
       thrustPenalty: 1,
     });
   });

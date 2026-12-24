@@ -201,6 +201,7 @@ export function tryResolveNativeRunnerHit(
     attackerState: currentState.units[options.unitId],
     attackRollTotal: options.attackRoll,
     toHitNumber: options.toHitNumber,
+    laterHit: options.ammoSpent,
     attackDirection: options.firingArc,
     grid: options.grid,
     diceRoller,

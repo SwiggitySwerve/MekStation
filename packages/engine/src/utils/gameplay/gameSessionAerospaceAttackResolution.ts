@@ -48,6 +48,7 @@ export function emitAerospaceAttackHit(
       input.targetState.unitType === UnitType.DROPSHIP
         ? UnitType.SMALL_CRAFT
         : UnitType.AEROSPACE,
+    isSpheroid: state.spheroid === true,
   };
   const diceRoller = input.d6Roller;
   const direction = {
@@ -104,11 +105,8 @@ export function emitAerospaceAttackHit(
         input.weaponData.weaponName,
         input.attackerState?.ammoState?.[input.ammoBinId ?? ''],
       ),
-      isTAC: hit.isTAC,
-      location: {
-        direction: groundedHit?.direction ?? direction,
-        total: hit.roll.total,
-      },
+      luckyHit: input.attackRollTotal === 12 && !input.laterHit,
+      location: { direction: hit.direction, total: hit.roll.total },
       unit: input.targetState,
       diceRoller,
     },
@@ -141,12 +139,22 @@ export function emitAerospaceDamage(
       aerospaceEvents: resolved.events,
     }),
   );
-  const { critical } = resolved;
-  if (critical) emitLostParts(critical, params, output);
-  const killed =
-    critical?.pilotHit !== undefined &&
-    params.unit !== undefined &&
-    emitPilotHit(critical.pilotHit, params.unit, output, params.diceRoller);
+  let { unit } = params;
+  let killed = false;
+  let sinks = 0;
+  for (const critical of resolved.criticals) {
+    emitLostParts(critical, { ...params, unit }, output, sinks);
+    if (critical.category === 'heatSink') sinks += 1;
+    if (critical.pilotHit === undefined || unit === undefined) continue;
+    const pilot = emitPilotHit(
+      critical.pilotHit,
+      unit,
+      output,
+      params.diceRoller,
+    );
+    unit = pilot.unit;
+    killed ||= pilot.killed;
+  }
   if (resolved.destroyedThisHit) return 'damage';
   return killed ? 'pilot_death' : undefined;
 }
@@ -159,6 +167,8 @@ function emitLostParts(
   { category, gun }: IAerospaceCriticalResult,
   params: IAerospaceResolveDamageParams & { readonly unit?: IUnitGameState },
   output: INativeHitEventWriter,
+  /** Heat sinks this hit has taken already. */
+  sinks: number,
 ): void {
   if (!gun && category !== 'heatSink') return;
   const { unitId } = params;
@@ -168,7 +178,7 @@ function emitLostParts(
   const name = gun?.name ?? 'Heat Sink';
   const slot = gun
     ? 0
-    : (params.unit?.componentDamage?.heatSinksDestroyed ?? 0);
+    : (params.unit?.componentDamage?.heatSinksDestroyed ?? 0) + sinks;
   const resolved = createCriticalHitResolvedEvent(
     output.gameId,
     output.nextSequence,
@@ -209,21 +219,21 @@ function emitLostParts(
 
 /**
  * The wound of a crew critical or a gun's explosion, with the consciousness
- * roll it calls for (TWGameManager.java:21481-21519, :24640-24662). Returns
- * whether it killed the pilot.
+ * roll it calls for (TWGameManager.java:21481-21519, :24640-24662). Returns the
+ * unit with the wounded pilot, and whether it killed the pilot.
  */
 function emitPilotHit(
   source: NonNullable<IAerospaceCriticalResult['pilotHit']>,
   unit: IUnitGameState,
   output: INativeHitEventWriter,
   d6Roller: D6Roller | undefined,
-): boolean {
+): { readonly unit: IUnitGameState; readonly killed: boolean } {
   const abilities = unit.abilities ?? [];
   const wounds =
     source === 'crew_critical'
       ? 1
       : resolveAircraftExplosionPilotDamage(abilities);
-  if (wounds === 0) return false;
+  if (wounds === 0) return { unit, killed: false };
   const totalWounds = unit.pilotWounds + wounds;
   const check = resolvePilotConsciousnessCheck(
     totalWounds,
@@ -258,5 +268,14 @@ function emitPilotHit(
       },
     }),
   );
-  return totalWounds >= PILOT_DEATH_WOUND_THRESHOLD;
+  return {
+    unit: {
+      ...unit,
+      pilotWounds: totalWounds,
+      pilotConscious: unit.pilotConscious && check.conscious !== false,
+      edgePointsRemaining:
+        check.edgePointsRemaining ?? unit.edgePointsRemaining,
+    },
+    killed: totalWounds >= PILOT_DEATH_WOUND_THRESHOLD,
+  };
 }

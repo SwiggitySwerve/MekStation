@@ -106,10 +106,10 @@ const d6Sequence = (values: readonly number[]) => {
 };
 
 /**
- * Atlas PPC (25) into a 2-SI Stuka nose: hit roll [3,4] = Nose, 20 excess
- * removes both SI, and crit [4,4] strikes the control surfaces, which a
- * front location roll of 7 puts at risk. Produces
- * SIReduced, ComponentDestroyed and UnitDestroyed (si_zero).
+ * Atlas PPC (25) into the Stuka's nose: hit roll [3,4] = Nose, and the 20 past
+ * the armor take 10 off the structure. A Stuka with 2 is gone at once
+ * (SIReduced, UnitDestroyed). One with more lives, and crit [4,4] strikes the
+ * control surfaces, which a front location roll of 7 puts at risk.
  */
 function resolveLiveAerospaceHit(maxSI: number): {
   readonly gameId: string;
@@ -189,7 +189,10 @@ const liveDamage = live.events.find(
 );
 if (!liveDamage) throw new Error('Live aerospace hit emitted no DamageApplied');
 const produced = JSON.parse(JSON.stringify(liveDamage.payload)) as Payload;
-/** As an older battle stored it, with the control roll it made at the hit. */
+/**
+ * As an older battle stored it, with the control roll it made at the hit and
+ * the critical it still rolled for a destroyed aircraft.
+ */
 const livePayload = JSON.parse(JSON.stringify(produced)) as Payload;
 (livePayload['aerospaceEvents'] as Payload[]).splice(1, 0, {
   type: 'ControlRoll',
@@ -199,6 +202,13 @@ const livePayload = JSON.parse(JSON.stringify(produced)) as Payload;
   dice: [1, 1],
   passed: false,
   modifier: 1,
+});
+(livePayload['aerospaceEvents'] as Payload[]).splice(2, 0, {
+  type: 'ComponentDestroyed',
+  unitId: 'stuka',
+  component: 'controlSurfaces',
+  arc: 'Nose',
+  noLastingDamage: true,
 });
 
 const rejectionCode = (payload: unknown): string | null => {
@@ -216,13 +226,9 @@ describe('native aerospace DamageApplied replay', () => {
     const events = produced['aerospaceEvents'] as readonly Payload[];
     expect(events.map((event) => event['type'])).toEqual([
       'SIReduced',
-      'ComponentDestroyed',
       'UnitDestroyed',
     ]);
-    expect(events[1]).toMatchObject({
-      component: 'controlSurfaces',
-      noLastingDamage: true,
-    });
+    expect(events[0]).toMatchObject({ damageApplied: 10, halvedFrom: 20 });
     expect((produced['aerospaceState'] as Payload)['thrustPenalty']).toBe(0);
     expect(produced['locationDestroyed']).toBe(true);
   });
@@ -256,7 +262,7 @@ describe('native aerospace DamageApplied replay', () => {
   });
 
   it('accepts a live hit the unit survives', () => {
-    const survived = resolveLiveAerospaceHit(3).events;
+    const survived = resolveLiveAerospaceHit(11).events;
     const bytes = survived.map((event) => JSON.stringify(event)).join('\n');
     const loaded = loadReplayLibraryNdjson(bytes, 'native-aero/survived');
     expect(loaded.kind).toBe('loaded');
@@ -265,6 +271,13 @@ describe('native aerospace DamageApplied replay', () => {
     )?.payload as Payload;
     expect(damage['locationDestroyed']).toBe(false);
     expect((damage['aerospaceState'] as Payload)['currentSI']).toBe(1);
+    expect(damage['aerospaceEvents']).toEqual([
+      expect.objectContaining({ type: 'SIReduced', damageApplied: 10 }),
+      expect.objectContaining({
+        component: 'controlSurfaces',
+        noLastingDamage: true,
+      }),
+    ]);
   });
 
   it('accepts a catastrophic crit destruction cause', () => {

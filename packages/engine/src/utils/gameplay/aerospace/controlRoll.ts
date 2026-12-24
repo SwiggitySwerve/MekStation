@@ -18,7 +18,7 @@ import { pilotingFatigueModifier } from '../crewFatigue';
 import { dicePair, roll2d6, type D6Roller } from '../diceTypes';
 import { calculateControlRollQuirkModifier } from '../quirkModifiers/pilotingQuirks';
 import { getHotDogHeatTargetNumberModifier } from '../spaModifiers';
-import { effectiveSafeThrust } from './state';
+import { avionicsPenalty, effectiveSafeThrust } from './state';
 
 /** +2 for flying in air, less 1 for a fighter or small craft. */
 const ATMOSPHERIC_FIGHTER_MODIFIER = 1;
@@ -27,15 +27,14 @@ const ATMOSPHERIC_FIGHTER_MODIFIER = 1;
  * Modifiers to the control target number: damage this phase / 20 (MegaMek
  * TWGameManager.java:17899), then avionics, pilot hits, velocity above twice
  * safe thrust, over-thrust, atmospheric flight and quirks
- * (Aero.java:1489-1594). Combat state holds
- * one avionics hit at most, so MegaMek's larger avionics penalties cannot
- * arise here. `causes` is the sum of what the turn's causes add.
+ * (Aero.java:1489-1594). `causes` is the sum of what the turn's causes add.
  */
 export function aerospaceControlModifier(input: {
   readonly state: Pick<
     IAerospaceCombatState,
     | 'armorByArc'
     | 'avionicsDamaged'
+    | 'avionicsHits'
     | 'baseSafeThrust'
     | 'currentVelocity'
     | 'engineHits'
@@ -51,7 +50,7 @@ export function aerospaceControlModifier(input: {
   const safeThrust = effectiveSafeThrust(state);
   return (
     causes +
-    (state.avionicsDamaged ? 1 : 0) +
+    avionicsPenalty(state) +
     pilotWounds +
     (state.flight?.overThrust ? 1 : 0) +
     Math.max(0, state.currentVelocity - 2 * safeThrust) +
@@ -79,6 +78,23 @@ interface IControlCause {
   readonly modifier: number;
 }
 
+/**
+ * What a recorded hit cost: its armor, and its structure after the halving,
+ * with that of a gun's explosion (TWDamageManager.java:1587-1595).
+ */
+function damageTaken({
+  damage,
+  aerospaceEvents = [],
+}: IDamageAppliedPayload): number {
+  return aerospaceEvents.reduce(
+    (sum, event) =>
+      event.type === 'SIReduced'
+        ? sum + event.damageApplied - (event.halvedFrom ?? 0)
+        : sum,
+    damage,
+  );
+}
+
 /** The control rolls this turn's damage and critical hits call for. */
 function damageControlTriggers(
   unitId: string,
@@ -92,7 +108,7 @@ function damageControlTriggers(
     if (payload.unitId !== unitId || payload.damage <= 0) continue;
     damageByPhase.set(
       event.phase,
-      (damageByPhase.get(event.phase) ?? 0) + payload.damage,
+      (damageByPhase.get(event.phase) ?? 0) + damageTaken(payload),
     );
     for (const critical of payload.aerospaceEvents ?? []) {
       if (critical.type !== 'ComponentDestroyed') continue;

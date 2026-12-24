@@ -134,8 +134,10 @@ export interface IAerospaceCombatState {
   offMapReturnTurn: number;
   /** True when fuel has been exhausted and the unit must leave / has left. */
   fuelDepleted: boolean;
-  /** Avionics damaged? Adds +1 to every future to-hit roll. */
+  /** Avionics hit at least once. */
   avionicsDamaged: boolean;
+  /** Avionics hits taken; absent until the first and in old recordings. */
+  avionicsHits?: number;
   /** Crew stunned? Skips next attack phase if true. */
   crewStunned: boolean;
   /** True once SI has been reduced to 0 or the catastrophic crit fired. */
@@ -170,8 +172,30 @@ export interface IAerospaceCombatState {
   returning?: true;
 }
 
-/** The hit that puts the engine, and with it the aircraft, out (Aero.java:2012). */
+/**
+ * The hit that puts the engine, and with it the aircraft, out (Aero.java:2012,
+ * SmallCraft.java:809).
+ */
 export const MAX_ENGINE_HITS = 3;
+export const SMALL_CRAFT_MAX_ENGINE_HITS = 6;
+
+/** Whether the engine has taken its last hit. */
+export function engineIsGone(
+  state: Pick<IAerospaceCombatState, 'armorByArc' | 'engineHits'>,
+): boolean {
+  return (
+    (state.engineHits ?? 0) >=
+    (hasSides(state) ? SMALL_CRAFT_MAX_ENGINE_HITS : MAX_ENGINE_HITS)
+  );
+}
+
+/** What avionics hits add to a control or landing roll (Aero.java:1496-1507). */
+export function avionicsPenalty(
+  state: Pick<IAerospaceCombatState, 'avionicsDamaged' | 'avionicsHits'>,
+): number {
+  const hits = state.avionicsHits ?? (state.avionicsDamaged ? 1 : 0);
+  return hits >= 3 ? 5 : hits;
+}
 
 /** Small craft and DropShips have sides where fighters have wings. */
 export function hasSides(
@@ -189,7 +213,7 @@ export function thrustAfterEngineHits(
   thrust: number,
 ): number {
   const hits = state.engineHits ?? 0;
-  if (hits >= MAX_ENGINE_HITS) return 0;
+  if (engineIsGone(state)) return 0;
   return Math.max(0, thrust - hits * (hasSides(state) ? 1 : 2));
 }
 

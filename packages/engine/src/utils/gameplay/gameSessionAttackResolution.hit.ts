@@ -338,6 +338,7 @@ export function applyWeaponHit(
     board = applyHitGroup(
       { ...input, session: board, targetState },
       { ...prepared, weaponData: { ...prepared.weaponData, damage } },
+      index > 0,
     );
   }
   return mergeHitGroupEvents(
@@ -348,6 +349,7 @@ export function applyWeaponHit(
 function applyHitGroup(
   input: IResolveWeaponHitInput,
   prepared: IPreparedWeaponHit,
+  laterHit = false,
 ): IGameSession {
   let currentSession = input.session;
   const {
@@ -369,6 +371,7 @@ function applyHitGroup(
     weaponData: resolvedWeaponData,
     attackRollTotal: input.attackRollTotal,
     toHitNumber: input.weaponToHitNumber,
+    laterHit,
     attackDirection: input.arcString,
     ammoBinId: input.ammoBinIdForResolved,
     targetState: input.targetState,

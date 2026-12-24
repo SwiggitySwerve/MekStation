@@ -55,6 +55,8 @@ export interface INativeAttackHit {
   readonly weaponData: IWeaponAttackData;
   readonly attackRollTotal: number;
   readonly toHitNumber: number;
+  /** A later group of a shot whose first group has hit already. */
+  readonly laterHit?: boolean;
   readonly attackDirection: VehicleAttackDirection;
   readonly ammoBinId?: string | null;
   readonly diceRoller: DiceRoller;
@@ -157,7 +159,6 @@ export function resolveGroundedDropshipCoverHit(input: {
           sourceUnitId: attackerId,
           state: target.state,
           arc: hit.arc,
-          isTAC: hit.isTAC,
           location: { direction: hit.direction, total: hit.roll.total },
           unit: ship,
           damage,

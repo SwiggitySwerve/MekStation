@@ -31,7 +31,7 @@ import { isMovementOccupant } from '../movement/stacking';
 import { computeValidDisplacement } from '../physicalAttacks/displacementOutcomeValidation';
 import { computeDisplacementWithDominoChain } from '../physicalAttacks/displacementValidationCore';
 import { terrainFeaturesFromString } from '../terrainEncoding';
-import { effectiveSafeThrust, MAX_ENGINE_HITS } from './state';
+import { avionicsPenalty, effectiveSafeThrust, engineIsGone } from './state';
 
 /** Hexes an aircraft needs to come to a halt (IAero.java:727-732). */
 const LANDING_LENGTH = 8;
@@ -104,7 +104,7 @@ function landingTarget(
   const fastFrom = state.spheroid ? 1 : 2;
   return (
     (unit.piloting ?? 5) +
-    (state.avionicsDamaged ? 1 : 0) +
+    avionicsPenalty(state) +
     Math.max(0, state.currentVelocity - fastFrom) +
     (state.armorByArc.nose <= 0 ? 2 : 0) +
     (thrust <= state.baseSafeThrust / 2 ? 2 : 0) +
@@ -189,7 +189,7 @@ export function appendAircraftCrash<Log extends ICombatLog>(
   const mayLand =
     unit.pilotConscious &&
     !unit.shutdown &&
-    (state.engineHits ?? 0) < MAX_ENGINE_HITS &&
+    !engineIsGone(state) &&
     (!grid || hasRoomToLand(unit, strip, units, grid));
   const crashDamage =
     roll2d6(d6Roller).total * 10 * (state.currentVelocity || 2);

@@ -33,7 +33,7 @@ import {
   AerospaceAttackDirection,
   hasSides,
   type IAerospaceCombatState,
-  MAX_ENGINE_HITS,
+  engineIsGone,
 } from './state';
 
 // ============================================================================
@@ -215,15 +215,17 @@ const lastingAppliers: Partial<
     (state: IAerospaceCombatState) => IAerospaceCombatState
   >
 > = {
-  avionics: (state) => ({ ...state, avionicsDamaged: true }),
+  avionics: (state) => ({
+    ...state,
+    avionicsDamaged: true,
+    avionicsHits: (state.avionicsHits ?? (state.avionicsDamaged ? 1 : 0)) + 1,
+  }),
   sensor: (state) => ({ ...state, sensorHits: (state.sensorHits ?? 0) + 1 }),
   fcs: (state) => ({ ...state, fcsHits: (state.fcsHits ?? 0) + 1 }),
   engine: (state) => {
-    const engineHits = (state.engineHits ?? 0) + 1;
+    const hit = { ...state, engineHits: (state.engineHits ?? 0) + 1 };
     // TWGameManager.java:21845-21858: the last hit destroys the aircraft.
-    return engineHits >= MAX_ENGINE_HITS
-      ? { ...state, engineHits, destroyed: true }
-      : { ...state, engineHits };
+    return engineIsGone(hit) ? { ...hit, destroyed: true } : hit;
   },
   // Only for hits recorded before this table: a control hit cost a point of
   // thrust then. Now it calls for a control roll and nothing more.

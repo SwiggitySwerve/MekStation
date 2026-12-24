@@ -20,7 +20,10 @@ function isAerospaceTarget(unit: { readonly unitType: UnitType }): boolean {
 }
 
 interface IDispatchHitLocationParams {
-  readonly target: { readonly unitType: UnitType };
+  readonly target: {
+    readonly unitType: UnitType;
+    readonly isSpheroid?: boolean;
+  };
   readonly direction: AerospaceAttackDirection;
   readonly options?: IDetermineAerospaceHitLocationOptions;
 }
@@ -33,5 +36,6 @@ export function dispatchHitLocation(
   return determineAerospaceHitLocation(params.direction, {
     ...params.options,
     isSmallCraft: targetIsSmallCraft(params.target),
+    isSpheroid: params.target.isSpheroid,
   });
 }

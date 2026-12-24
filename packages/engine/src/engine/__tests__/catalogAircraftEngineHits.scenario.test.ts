@@ -8,7 +8,7 @@ import type { IGameEvent, IGameSession, IHeatPayload } from '@/types/gameplay';
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { runHeatPhase } from '@/simulation/runner/phases/postCombat';
-import { Facing, GameEventType, GamePhase } from '@/types/gameplay';
+import { Facing, GameEventType, GamePhase, GameStatus } from '@/types/gameplay';
 import { applyEvent } from '@/utils/gameplay/gameState';
 import { stampFoldRevision } from '@/utils/gameplay/gameState/foldRevision';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement';
@@ -27,11 +27,13 @@ const CONVENTIONAL = 'aerospace/Boeing Jump Bomber';
  * (Aero.java:1452-1454), and a control roll of 8. One die of an aircraft's hit
  * takes two draws and keeps the first.
  */
-const ENGINE_HIT = [6, 6, ...[3, 3, 4, 4, 4, 4].flatMap((die) => [die, 3])];
+const ENGINE_HIT = [5, 6, ...[3, 3, 4, 4, 4, 4].flatMap((die) => [die, 3])];
 
 /**
  * No shot from the front finds an engine, and one from behind only through
- * armor already gone: turn the target's tail to the shooter and strip it.
+ * armor already gone: turn the target's tail to the shooter and strip it. Its
+ * structure is whole, so only the engine can end it, and its full armor takes
+ * the laser without passing the threshold, so one critical roll follows.
  */
 function exposeTail(session: InteractiveSession): void {
   const held = session as unknown as { session: IGameSession };
@@ -46,7 +48,9 @@ function exposeTail(session: InteractiveSession): void {
       kind: 'aero' as const,
       state: {
         ...state,
+        currentSI: state.maxSI,
         armorByArc: { ...state.armorByArc, aft: 0 },
+        armorByArcMax: { ...state.armorByArcMax, aft: 50 },
         flight: { ...state.flight!, facings: [Facing.North, Facing.North] },
       },
     },
@@ -81,8 +85,13 @@ function damageEngine(aircraft: string, turns: number) {
       })?.walkMP,
     baseWalkMP: target.walkMP,
     finishTurn() {
-      do session.advancePhase();
-      while (session.getSession().currentState.phase !== GamePhase.Initiative);
+      do {
+        session.advancePhase();
+        if (session.getSession().currentState.status !== GameStatus.Active)
+          throw new Error('the battle is over');
+      } while (
+        session.getSession().currentState.phase !== GamePhase.Initiative
+      );
     },
     engineHeat: () =>
       session

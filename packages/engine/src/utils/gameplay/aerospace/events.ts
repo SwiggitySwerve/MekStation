@@ -33,6 +33,8 @@ export interface ISIReducedEvent {
   readonly previousSI: number;
   readonly newSI: number;
   readonly damageApplied: number;
+  /** The damage left after the armor, of which half was applied. */
+  readonly halvedFrom?: number;
 }
 
 export interface IControlRollEvent {

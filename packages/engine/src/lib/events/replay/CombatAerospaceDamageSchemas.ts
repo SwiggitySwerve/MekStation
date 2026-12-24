@@ -95,6 +95,7 @@ export const aerospaceCombatStateSchema = z
     offMapReturnTurn: z.number().int().finite().min(-1),
     fuelDepleted: z.boolean(),
     avionicsDamaged: z.boolean(),
+    avionicsHits: count.optional(),
     crewStunned: z.boolean(),
     // Absent on recordings made before sensor and FCS criticals.
     sensorHits: count.optional(),
@@ -128,6 +129,8 @@ const siReducedSchema = z
     previousSI: amount,
     newSI: amount,
     damageApplied: amount,
+    // Absent on a gun's explosion and on recordings made before the halving.
+    halvedFrom: amount.optional(),
   })
   .strict()
   .refine((event) => event.newSI <= event.previousSI, {
