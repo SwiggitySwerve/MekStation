@@ -302,13 +302,7 @@ export async function handleRoomCodeGuestJoin(
       deliveryEpochId: hydrated.deliveryEpochId,
       afterSequence: hydrated.projectorHead,
     });
-    sendGuestSnapshot(
-      deps,
-      grant.campaignId,
-      hydrated.state,
-      hydrated.projectorHead,
-      nowIso,
-    );
+    sendGuestSnapshot(deps, grant.campaignId, hydrated.state, joinHead, nowIso);
     releaseSnapshot();
     return 'served';
   }
@@ -419,7 +413,7 @@ function sendGuestSnapshot(
   deps: IHandleRoomCodeGuestJoinDeps,
   campaignId: string,
   state: ICampaignAuthoritativeState,
-  projectorHead: number,
+  revision: number,
   nowIso: string,
 ): void {
   deps.send({
@@ -432,7 +426,7 @@ function sendGuestSnapshot(
       state,
       ts: nowIso,
       authorPlayerId: deps.entry.hostPlayerId,
-      revision: projectorHead,
+      revision,
     }),
   });
 }

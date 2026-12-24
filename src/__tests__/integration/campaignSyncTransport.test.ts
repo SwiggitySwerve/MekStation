@@ -84,32 +84,30 @@ describe('proposal transport closure', () => {
     _resetCampaignSyncTransportsForTest();
   });
 
-  it.each(['caller', 'socket'] as const)(
-    'announces %s closure once and isolates a fresh transport',
-    (kind) => {
-      const sockets = makeSocketFactory();
-      const options = {
-        matchId: 'close-match',
-        role: 'guest' as const,
-        playerId: 'guest',
-        wireToken: 'token',
-        socketFactory: sockets.factory,
-      };
-      const transport = connectCampaignSyncTransport(options);
-      const socket = sockets.lastSocket();
-      const closed = jest.fn();
-      transport.onClose?.(closed);
-      if (kind === 'caller') transport.close();
-      else socket.close();
-      expect(closed).toHaveBeenCalledTimes(1);
-      socket.onclose?.({});
-      transport.close();
-      expect(closed).toHaveBeenCalledTimes(1);
-      const late = jest.fn();
-      transport.onClose?.(late);
-      expect(late).toHaveBeenCalledTimes(1);
-    },
-  );
+  it('announces closure once, not for a dropped socket, and isolates a fresh transport', () => {
+    const sockets = makeSocketFactory();
+    const transport = connectCampaignSyncTransport({
+      matchId: 'close-match',
+      role: 'guest',
+      playerId: 'guest',
+      wireToken: 'token',
+      socketFactory: sockets.factory,
+    });
+    const socket = sockets.lastSocket();
+    const closed = jest.fn();
+    transport.onClose?.(closed);
+    // Nobody asked for this close, so the transport is retried, not closed.
+    socket.close();
+    expect(closed).not.toHaveBeenCalled();
+    transport.close();
+    expect(closed).toHaveBeenCalledTimes(1);
+    socket.onclose?.({});
+    transport.close();
+    expect(closed).toHaveBeenCalledTimes(1);
+    const late = jest.fn();
+    transport.onClose?.(late);
+    expect(late).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('P2CD explicit consumer completion', () => {
@@ -910,7 +908,10 @@ describe('P2CD explicit consumer completion', () => {
       sockets.lastSocket().fireOpen();
       sockets.lastSocket().onclose?.({});
       expect([intentional, preReceipt].map(recoveries)).toEqual([[], []]);
-      expect(legacyErrors).toEqual([]);
+      // A legacy drop is reported once, as a drop and not as a recovery.
+      expect(legacyErrors).toEqual([
+        new Error('Campaign connection lost; reconnecting'),
+      ]);
     });
 
     it.each([
@@ -1384,6 +1385,43 @@ function subscribeActive(matchId: string, onChange: () => void): () => void {
     onChange,
   );
 }
+
+describe('a join the campaign has no seat for', () => {
+  afterEach(() => _resetCampaignSyncTransportsForTest());
+
+  it('says in plain words that the campaign is full', async () => {
+    const sockets = makeSocketFactory();
+    const seat = {
+      matchId: 'full-room',
+      campaignId: 'campaign-full',
+      playerId: 'fourth',
+      role: 'guest',
+    } as const;
+    connectCampaignSyncTransport({
+      expectedCampaignId: seat.campaignId,
+      matchId: seat.matchId,
+      playerId: seat.playerId,
+      role: seat.role,
+      wireToken: 'token',
+      socketFactory: sockets.factory,
+    });
+    const joined = seatModule().waitForSeatCampaignSnapshot(
+      seat,
+      new AbortController().signal,
+      50,
+    );
+    sockets.lastSocket().inject({
+      kind: 'Error',
+      matchId: seat.matchId,
+      ts: new Date().toISOString(),
+      code: 'AUTH_REJECTED',
+      reason: 'campaign-tactical-seats-full',
+    });
+    await expect(joined).rejects.toThrow(
+      'This campaign is full: it already has its game master and two players.',
+    );
+  });
+});
 
 describe('G2-RESEAT-1 registry invalidation and seat following', () => {
   const MATCH = 'match-seat-4';

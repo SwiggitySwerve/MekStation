@@ -1335,9 +1335,11 @@ async function handleCampaignJoin({
     // Receipt mode hydrates through the application view instead.
     const gmJoin = application
       ? { ok: await application.open(), disconnect: () => undefined }
-      : await entry.syncSession.joinMember((event) => {
-          sendCampaignEvent(socket, matchId, event);
-        }, verifiedPlayerId);
+      : await entry.syncSession.joinMember(
+          (event) => sendCampaignEvent(socket, matchId, event),
+          verifiedPlayerId,
+          envelope.lastSeq,
+        );
     if (!gmJoin.ok) {
       // A false open either closed already or was superseded by a rejoin.
       if (application) return;
@@ -1365,9 +1367,11 @@ async function handleCampaignJoin({
     // still live, so expiring it locked out the people already inside -
     // exactly backwards, since expiry exists to stop NEWCOMERS.
     if (application) return hydrateApplication(application);
-    const rejoin = await entry.syncSession.joinMember((event) => {
-      sendCampaignEvent(socket, matchId, event);
-    }, verifiedPlayerId);
+    const rejoin = await entry.syncSession.joinMember(
+      (event) => sendCampaignEvent(socket, matchId, event),
+      verifiedPlayerId,
+      envelope.lastSeq,
+    );
     if (rejoin.ok) {
       addSocketToMatch(matchId, socket);
       cleanupFns.add(rejoin.disconnect);

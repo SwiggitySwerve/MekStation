@@ -8,6 +8,7 @@ import type {
 } from '@/types/multiplayer/Protocol';
 
 import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
+import { reconnectDelayMs } from '@/lib/multiplayer/reconnectDelay';
 import { credentialProtocols } from '@/lib/multiplayer/socketCredentialProtocol';
 import {
   isCampaignWireEvent,
@@ -16,6 +17,7 @@ import {
   type ICampaignReconcileBattleIntent,
 } from '@/types/campaign/CampaignSync';
 import {
+  decodeTokenFromWire,
   encodeTokenForWire,
   type IPlayerToken,
 } from '@/types/multiplayer/Player';
@@ -85,8 +87,16 @@ export interface ICampaignSyncTransport {
   ): void;
   onFrame(handler: CampaignSyncFrameHandler): () => void;
   onError(handler: (error: unknown) => void): () => void;
-  /** Local lifecycle signal; late subscribers are called immediately. */
+  /**
+   * Called once when the transport is closed for good; late subscribers are
+   * called immediately. A dropped connection that is being retried is not it.
+   */
   onClose?(handler: () => void): () => void;
+  /**
+   * True when the connection drops and is being retried, false when a new
+   * socket opens. A subscriber that arrives during a retry is told at once.
+   */
+  onReconnecting?(handler: (reconnecting: boolean) => void): () => void;
   close(): void;
   lastSeq(): number;
 }
@@ -136,6 +146,28 @@ export const MAX_HEAD_DRIFT_RESENDS = 3;
 /** How long one sent ACK waits for its confirmation or refusal (CF8). */
 export const APPLICATION_CONFIRMATION_TIMEOUT_MS = HEARTBEAT_TIMEOUT_MS;
 
+/** Server refusals, by `code:reason`, that joining again cannot change. */
+const FINAL_REFUSALS: ReadonlySet<string> = new Set([
+  'AUTH_REJECTED:membership-revoked',
+  'AUTH_REJECTED:no-active-membership',
+  'AUTH_REJECTED:campaign-gm-seat-taken',
+  'AUTH_REJECTED:campaign-tactical-seats-full',
+  'AUTH_REJECTED:player-mismatch',
+  'AUTH_REJECTED:missing-verified-player',
+  'UNKNOWN_MATCH:unknown-campaign-match',
+  'UNKNOWN_MATCH:wrong-match',
+  'UNKNOWN_MATCH:missing-match',
+]);
+/**
+ * Join refusals the server sends without closing the socket, which a later
+ * join can get past (the host is not back yet).
+ */
+const RETRY_JOIN_REFUSALS: ReadonlySet<string> = new Set([
+  'UNKNOWN_MATCH:unknown-room-code',
+  'UNKNOWN_MATCH:resync-unavailable',
+  'INTERNAL_ERROR:campaign-session-unavailable',
+]);
+
 export function connectCampaignSyncTransport(
   options: IConnectCampaignSyncOptions,
 ): ICampaignSyncTransport {
@@ -163,7 +195,25 @@ export function connectCampaignSyncTransport(
   let awaitingBaseline = false;
   const pendingOutbound: ICampaignClientMessage[] = [];
   let lastSeq = options.lastSeq ?? -1;
+  // Where a rejoin resumes: `lastSeq`, or a baseline's revision if higher.
+  let resumeAfter = lastSeq;
   let closed = false;
+  let reconnecting = false;
+  // Set between a drop and the first frame the server answers a rejoin with.
+  let rejoining = false;
+  let refusedForGood = false;
+  let retries = 0;
+  let retryTimer: ReturnType<typeof setTimeout> | null = null;
+  const reconnectListeners = new Set<(reconnecting: boolean) => void>();
+  const setReconnecting = (next: boolean): void => {
+    if (reconnecting === next) return;
+    reconnecting = next;
+    [...reconnectListeners].forEach((listener) => listener(next));
+  };
+  const stopRetry = (): void => {
+    if (retryTimer !== null) clearTimeout(retryTimer);
+    retryTimer = null;
+  };
   const notifyClosed = (): void => {
     if (closed) return;
     closed = true;
@@ -171,10 +221,12 @@ export function connectCampaignSyncTransport(
     closeListeners.clear();
   };
   const wireToken = encodeCampaignSocketToken(options.wireToken);
-  const socket = (options.socketFactory ?? defaultSocketFactory())(
-    buildCampaignSyncSocketUrl(options),
-    credentialProtocols(wireToken),
-  );
+  const createSocket = (): ICampaignSyncWebSocket =>
+    (options.socketFactory ?? defaultSocketFactory())(
+      buildCampaignSyncSocketUrl(options),
+      credentialProtocols(wireToken),
+    );
+  let socket = createSocket();
   // The campaign socket participates in the same liveness policy as the
   // match socket (the server reaps idle connections after
   // HEARTBEAT_TIMEOUT_MS), so a quiet channel - a GM reading the screen
@@ -437,8 +489,16 @@ export function connectCampaignSyncTransport(
         closeListeners.delete(handler);
       };
     },
+    onReconnecting: (handler) => {
+      reconnectListeners.add(handler);
+      if (reconnecting) handler(true);
+      return () => {
+        reconnectListeners.delete(handler);
+      };
+    },
     close: () => {
       notifyClosed();
+      stopRetry();
       pending.length = 0;
       sent = null;
       stopHeartbeat();
@@ -449,128 +509,179 @@ export function connectCampaignSyncTransport(
     lastSeq: () => lastSeq,
   };
 
-  socket.onopen = () => {
-    if (closed || failed) return;
-    startHeartbeat();
-    awaitingBaseline = sendEnvelope({
-      kind: 'CampaignJoin',
-      matchId: options.matchId,
-      ts: nowIso(),
-      playerId: options.playerId,
-      role: options.role,
-      token: wireToken,
-      roomCode: options.roomCode,
-      // Quoted bound or not; in receipt mode the server derives the cut.
-      ...(lastSeq >= 0 ? { lastSeq } : {}),
-    });
-    while (pendingOutbound.length > 0 && socket.readyState === 1) {
-      const next = pendingOutbound.shift();
-      if (next) sendParsedEnvelope(next);
-    }
-  };
-  socket.onmessage = (ev) => {
-    if (closed) return;
-    const parsed = parseServerMessage(ev.data);
-    if (parsed.receiptIntent) receiptMode = true;
-    const message = parsed.message;
-    if (!message) {
-      if (parsed.offerIntent) recover('prefix-conflict');
-      return;
-    }
-    if (message.kind === 'CampaignAck') {
-      if (
-        !failed &&
-        sent === latest &&
-        sent &&
-        message.matchId === options.matchId &&
-        message.playerId === options.playerId &&
-        message.campaignId === options.expectedCampaignId &&
-        JSON.stringify(message.appliedView) === JSON.stringify(sent.appliedView)
-      ) {
-        confirmed = true;
-        stopConfirmationWait();
-        confirmations.forEach((handler) => handler(message));
+  const attach = (current: ICampaignSyncWebSocket): void => {
+    // Every handler ignores a socket that has since been replaced.
+    current.onopen = () => {
+      if (current !== socket || closed || failed) return;
+      setReconnecting(false);
+      startHeartbeat();
+      awaitingBaseline = sendEnvelope({
+        kind: 'CampaignJoin',
+        matchId: options.matchId,
+        ts: nowIso(),
+        playerId: options.playerId,
+        role: options.role,
+        token: wireToken,
+        roomCode: options.roomCode,
+        // Quoted bound or not; in receipt mode the server derives the cut.
+        ...(resumeAfter >= 0 ? { lastSeq: resumeAfter } : {}),
+      });
+      while (pendingOutbound.length > 0 && socket.readyState === 1) {
+        const next = pendingOutbound.shift();
+        if (next) sendParsedEnvelope(next);
       }
-      return;
-    }
-    if (
-      (message.kind === 'Error' || message.kind === 'Close') &&
-      message.code === 'CAMPAIGN_SESSION_ENDED'
-    ) {
-      markCoopSessionEnded(options.matchId);
-    }
-    const offered =
-      (message.kind === 'CampaignSnapshot' ||
-        message.kind === 'CampaignEvent') &&
-      message.appliedView;
-    if (offered && !registerOffer(message as ICampaignApplicationOffer)) return;
-    if (
-      receiptMode &&
-      options.expectedCampaignId &&
-      !failed &&
-      message.kind === 'Error' &&
-      message.code === 'INVALID_INTENT' &&
-      message.reason?.startsWith('campaign-application-')
-    ) {
-      handleApplicationRefusal(message.reason);
-    }
-    updateLastSeq(message, (sequence) => {
-      lastSeq = Math.max(lastSeq, sequence);
-    });
-    dispatching = true;
-    try {
-      listeners.forEach((handler) => handler(message));
-    } catch (error) {
-      if (receiptMode) {
-        recover('application-failed');
-        emitError(error);
+    };
+    current.onmessage = (ev) => {
+      if (current !== socket || closed) return;
+      const parsed = parseServerMessage(ev.data);
+      if (parsed.receiptIntent) receiptMode = true;
+      const message = parsed.message;
+      if (!message) {
+        if (parsed.offerIntent) recover('prefix-conflict');
         return;
       }
-      throw error;
-    } finally {
-      dispatching = false;
-    }
-    if ((offered || receiptMode) && !failed && !closed) drain();
-    if (
-      !receiptMode &&
-      (message.kind === 'CampaignEvent' ||
-        message.kind === 'CampaignSnapshot') &&
-      isCampaignWireEvent(message.event)
-    ) {
-      // Temporary legacy observation, never durable application proof. A
-      // committed snapshot - the live host adopting a record save - rides
-      // CampaignSnapshot at its log sequence (campaignEventWireFrame) and is
-      // applied like any event; a -1 baseline on that kind acks nothing.
-      const ackRevision =
-        message.event.sequence >= 0
-          ? message.event.sequence
-          : message.kind === 'CampaignEvent'
-            ? snapshotAckRevision(message.event)
-            : null;
-      if (ackRevision !== null) {
-        sendEnvelope({
-          kind: 'CampaignAck',
-          matchId: options.matchId,
-          ts: nowIso(),
-          playerId: options.playerId,
-          campaignId: message.event.campaignId,
-          revision: ackRevision,
-        });
+      if (message.kind === 'CampaignAck') {
+        if (
+          !failed &&
+          sent === latest &&
+          sent &&
+          message.matchId === options.matchId &&
+          message.playerId === options.playerId &&
+          message.campaignId === options.expectedCampaignId &&
+          JSON.stringify(message.appliedView) ===
+            JSON.stringify(sent.appliedView)
+        ) {
+          confirmed = true;
+          stopConfirmationWait();
+          confirmations.forEach((handler) => handler(message));
+        }
+        return;
       }
-    }
+      let retryJoin = false;
+      if (message.kind === 'Error' || message.kind === 'Close') {
+        const refusal = `${message.code}:${message.reason ?? ''}`;
+        if (message.code === 'CAMPAIGN_SESSION_ENDED') {
+          markCoopSessionEnded(options.matchId);
+          refusedForGood = true;
+        }
+        if (FINAL_REFUSALS.has(refusal)) refusedForGood = true;
+        retryJoin = rejoining && RETRY_JOIN_REFUSALS.has(refusal);
+      } else {
+        rejoining = false;
+        retries = 0;
+      }
+      const offered =
+        (message.kind === 'CampaignSnapshot' ||
+          message.kind === 'CampaignEvent') &&
+        message.appliedView;
+      if (offered && !registerOffer(message as ICampaignApplicationOffer))
+        return;
+      if (
+        receiptMode &&
+        options.expectedCampaignId &&
+        !failed &&
+        message.kind === 'Error' &&
+        message.code === 'INVALID_INTENT' &&
+        message.reason?.startsWith('campaign-application-')
+      ) {
+        handleApplicationRefusal(message.reason);
+      }
+      updateLastSeq(message, (sequence) => {
+        lastSeq = Math.max(lastSeq, sequence);
+      });
+      resumeAfter = Math.max(resumeAfter, lastSeq, baselineRevision(message));
+      dispatching = true;
+      try {
+        listeners.forEach((handler) => handler(message));
+      } catch (error) {
+        if (receiptMode) {
+          recover('application-failed');
+          emitError(error);
+          return;
+        }
+        throw error;
+      } finally {
+        dispatching = false;
+      }
+      if ((offered || receiptMode) && !failed && !closed) drain();
+      if (
+        !receiptMode &&
+        (message.kind === 'CampaignEvent' ||
+          message.kind === 'CampaignSnapshot') &&
+        isCampaignWireEvent(message.event)
+      ) {
+        // Temporary legacy observation, never durable application proof. A
+        // committed snapshot - the live host adopting a record save - rides
+        // CampaignSnapshot at its log sequence (campaignEventWireFrame) and is
+        // applied like any event; a -1 baseline on that kind acks nothing.
+        const ackRevision =
+          message.event.sequence >= 0
+            ? message.event.sequence
+            : message.kind === 'CampaignEvent'
+              ? snapshotAckRevision(message.event)
+              : null;
+        if (ackRevision !== null) {
+          sendEnvelope({
+            kind: 'CampaignAck',
+            matchId: options.matchId,
+            ts: nowIso(),
+            playerId: options.playerId,
+            campaignId: message.event.campaignId,
+            revision: ackRevision,
+          });
+        }
+      }
+      if (retryJoin) current.close();
+    };
+    // A failed retry is not news: the drop was already reported.
+    current.onerror = (ev) => {
+      if (current === socket && !reconnecting) emitError(ev);
+    };
+    current.onclose = () => {
+      if (current !== socket) return;
+      // CF12: a receipt-mode close nobody asked for is a recovery signal, once.
+      if (!closed && !failed && receiptMode && options.expectedCampaignId)
+        recover('socket-closed');
+      pending.length = 0;
+      sent = null;
+      stopHeartbeat();
+      stopConfirmationWait();
+      if (closed || failed || refusedForGood || credentialExpired(wireToken)) {
+        finish();
+        return;
+      }
+      rejoining = true;
+      if (!reconnecting) {
+        setReconnecting(true);
+        // Whoever waits for an answer to something already sent will not get it.
+        emitError(new Error('Campaign connection lost; reconnecting'));
+      }
+      scheduleRetry();
+    };
   };
-  socket.onerror = (ev) => emitError(ev);
-  socket.onclose = () => {
-    // CF12: a receipt-mode close nobody asked for is a recovery signal, once.
-    if (!closed && !failed && receiptMode && options.expectedCampaignId)
-      recover('socket-closed');
+  const finish = (): void => {
+    stopRetry();
     notifyClosed();
-    pending.length = 0;
-    sent = null;
-    stopHeartbeat();
-    stopConfirmationWait();
     releaseActiveTransport(transport);
   };
+  const scheduleRetry = (): void => {
+    // An error listener may have closed the transport.
+    if (closed || retryTimer !== null) return;
+    retries += 1;
+    retryTimer = setTimeout(() => {
+      retryTimer = null;
+      if (closed) return;
+      try {
+        socket = createSocket();
+      } catch (error) {
+        logger.warn('Campaign reconnect could not open a socket', error);
+        scheduleRetry();
+        return;
+      }
+      attach(socket);
+    }, reconnectDelayMs(retries));
+  };
+  attach(socket);
 
   setActiveTransport(options.matchId, transport);
   return transport;
@@ -755,6 +866,20 @@ function snapshotAckRevision(event: {
     revision >= 0
     ? revision
     : null;
+}
+
+/** Whether the credential names an expiry that has passed. */
+function credentialExpired(wireToken: string): boolean {
+  const expiresAt = decodeTokenFromWire(wireToken)?.expiresAt;
+  return expiresAt !== undefined && Date.parse(expiresAt) <= Date.now();
+}
+
+/** The log revision a baseline frame includes, or -1 for any other frame. */
+function baselineRevision(message: IServerMessage): number {
+  const event = campaignEventFromMessage(message);
+  return event?.type === 'CampaignSnapshotPublished'
+    ? ((event.payload as { revision?: number } | undefined)?.revision ?? -1)
+    : -1;
 }
 
 function updateLastSeq(

@@ -1,0 +1,278 @@
+/**
+ * The campaign transport reconnects by itself after a close nobody asked
+ * for, rejoins from the last event it saw, and stops when the server said
+ * something retrying cannot change.
+ */
+
+import type { ICampaignSyncWebSocket } from '@/lib/campaign/coop/campaignSyncTransport';
+
+import {
+  _resetCampaignSyncTransportsForTest,
+  connectCampaignSyncTransport,
+  getActiveCampaignSyncTransport,
+} from '@/lib/campaign/coop/campaignSyncTransport';
+import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
+import { encodeTokenForWire } from '@/types/multiplayer/Player';
+import {
+  RECONNECT_INITIAL_MS,
+  RECONNECT_MAX_MS,
+} from '@/types/multiplayer/Protocol';
+
+const ts = '2026-12-24T00:00:00.000Z';
+
+function harness(wireToken = 'token') {
+  const sockets: (ICampaignSyncWebSocket & { sent: string[] })[] = [];
+  const transport = connectCampaignSyncTransport({
+    expectedCampaignId: 'c1',
+    matchId: 'm1',
+    role: 'guest',
+    playerId: 'guest',
+    wireToken,
+    roomCode: 'ABC234',
+    socketFactory: () => {
+      const socket = {
+        sent: [] as string[],
+        readyState: 0,
+        onopen: null,
+        onmessage: null,
+        onerror: null,
+        onclose: null,
+        send(data: string) {
+          socket.sent.push(data);
+        },
+        close() {
+          socket.readyState = 3;
+        },
+      } as ICampaignSyncWebSocket & { sent: string[] };
+      sockets.push(socket);
+      return socket;
+    },
+  });
+  const latest = () => sockets[sockets.length - 1]!;
+  const open = () => {
+    latest().readyState = 1;
+    latest().onopen?.({});
+  };
+  const drop = (socket = latest()) => {
+    socket.readyState = 3;
+    socket.onclose?.({});
+  };
+  const inject = (message: unknown) =>
+    latest().onmessage?.({ data: JSON.stringify(message) });
+  const sent = (socket = latest()) =>
+    socket.sent.map((raw) => JSON.parse(raw) as Record<string, unknown>);
+  return { transport, sockets, latest, open, drop, inject, sent };
+}
+
+const snapshot = (revision: number) => ({
+  kind: 'CampaignSnapshot',
+  matchId: 'm1',
+  ts,
+  event: {
+    type: 'CampaignSnapshotPublished',
+    campaignId: 'c1',
+    sequence: -1,
+    ts,
+    authorPlayerId: 'host',
+    scope: 'campaign',
+    payload: {
+      matchId: 'm1',
+      revision,
+      state: createEmptyCampaignState('c1'),
+    },
+  },
+});
+
+const dayEvent = (sequence: number) => ({
+  kind: 'CampaignEvent',
+  matchId: 'm1',
+  ts,
+  event: {
+    type: 'CampaignDayAdvanced',
+    campaignId: 'c1',
+    sequence,
+    ts,
+    authorPlayerId: 'host',
+    scope: 'campaign',
+    payload: { newDay: sequence },
+  },
+});
+
+describe('campaign transport reconnect', () => {
+  beforeEach(() => {
+    jest.useFakeTimers();
+  });
+  afterEach(() => {
+    _resetCampaignSyncTransportsForTest();
+    jest.useRealTimers();
+  });
+
+  it('reconnects with growing bounded waits and stays the active transport', () => {
+    const h = harness();
+    const closed = jest.fn();
+    const states: boolean[] = [];
+    h.transport.onClose?.(closed);
+    h.transport.onReconnecting?.((value) => states.push(value));
+    h.open();
+
+    let wait = RECONNECT_INITIAL_MS;
+    for (let attempt = 1; attempt <= 9; attempt += 1) {
+      h.drop();
+      jest.advanceTimersByTime(wait - 1);
+      expect(h.sockets).toHaveLength(attempt);
+      jest.advanceTimersByTime(1);
+      expect(h.sockets).toHaveLength(attempt + 1);
+      wait = Math.min(wait * 2, RECONNECT_MAX_MS);
+    }
+    expect(wait).toBe(RECONNECT_MAX_MS);
+    h.open();
+
+    expect(states).toEqual([true, false]);
+    expect(closed).not.toHaveBeenCalled();
+    expect(getActiveCampaignSyncTransport('m1')).toBe(h.transport);
+  });
+
+  it('rejoins from the baseline revision, then from the last event', () => {
+    const h = harness();
+    h.open();
+    h.inject(snapshot(4));
+    h.drop();
+    jest.advanceTimersByTime(RECONNECT_INITIAL_MS);
+    h.open();
+    expect(h.sent()[0]).toMatchObject({ kind: 'CampaignJoin', lastSeq: 4 });
+
+    h.inject(dayEvent(7));
+    h.drop();
+    jest.advanceTimersByTime(RECONNECT_INITIAL_MS);
+    h.open();
+    expect(h.sent()[0]).toMatchObject({ kind: 'CampaignJoin', lastSeq: 7 });
+  });
+
+  it('sends a command queued while disconnected once, after the rejoin', () => {
+    const h = harness();
+    h.open();
+    h.drop();
+    h.transport.sendDecision('proposal-1', 'approve');
+    jest.advanceTimersByTime(RECONNECT_INITIAL_MS);
+    h.open();
+    h.drop();
+    jest.advanceTimersByTime(RECONNECT_MAX_MS);
+    h.open();
+
+    const decisions = h.sockets
+      .flatMap((socket) => h.sent(socket))
+      .filter((frame) => frame.kind === 'CampaignDecision');
+    expect(decisions).toHaveLength(1);
+    expect(h.sent(h.sockets[1]).map((frame) => frame.kind)).toEqual([
+      'CampaignJoin',
+      'CampaignDecision',
+    ]);
+  });
+
+  it('tells in-flight waiters about the drop once, not about each failed retry', () => {
+    const h = harness();
+    const errors = jest.fn();
+    h.transport.onError(errors);
+    h.open();
+    h.drop();
+    jest.advanceTimersByTime(RECONNECT_INITIAL_MS);
+    h.latest().onerror?.({});
+    h.drop();
+    expect(errors).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores what an old socket does after it was replaced', () => {
+    const h = harness();
+    h.open();
+    const old = h.latest();
+    h.drop();
+    jest.advanceTimersByTime(RECONNECT_INITIAL_MS);
+    h.open();
+    const closed = jest.fn();
+    h.transport.onClose?.(closed);
+    old.onclose?.({});
+    jest.advanceTimersByTime(RECONNECT_MAX_MS);
+
+    expect(h.sockets).toHaveLength(2);
+    expect(closed).not.toHaveBeenCalled();
+    expect(getActiveCampaignSyncTransport('m1')).toBe(h.transport);
+  });
+
+  it('does not retry after close()', () => {
+    const h = harness();
+    h.open();
+    h.drop();
+    h.transport.close();
+    jest.advanceTimersByTime(RECONNECT_MAX_MS * 2);
+    expect(h.sockets).toHaveLength(1);
+    expect(getActiveCampaignSyncTransport('m1')).toBeNull();
+  });
+
+  it.each([
+    ['Close', 'CAMPAIGN_SESSION_ENDED', 'host-ended-session'],
+    ['Error', 'AUTH_REJECTED', 'membership-revoked'],
+    ['Error', 'AUTH_REJECTED', 'no-active-membership'],
+    ['Error', 'AUTH_REJECTED', 'campaign-gm-seat-taken'],
+    ['Error', 'AUTH_REJECTED', 'campaign-tactical-seats-full'],
+    ['Close', 'AUTH_REJECTED', 'player-mismatch'],
+    ['Close', 'UNKNOWN_MATCH', 'unknown-campaign-match'],
+    ['Close', 'UNKNOWN_MATCH', 'wrong-match'],
+  ])('does not retry after %s %s %s', (kind, code, reason) => {
+    const h = harness();
+    const closed = jest.fn();
+    h.transport.onClose?.(closed);
+    h.open();
+    h.inject({ kind, matchId: 'm1', ts, code, reason });
+    h.drop();
+    jest.advanceTimersByTime(RECONNECT_MAX_MS * 2);
+    expect(h.sockets).toHaveLength(1);
+    expect(closed).toHaveBeenCalledTimes(1);
+    expect(getActiveCampaignSyncTransport('m1')).toBeNull();
+  });
+
+  it('retries after a server error that a later join can get past', () => {
+    const h = harness();
+    h.open();
+    h.inject({
+      kind: 'Close',
+      matchId: 'm1',
+      ts,
+      code: 'INTERNAL_ERROR',
+      reason: 'dispatch-failed',
+    });
+    h.drop();
+    jest.advanceTimersByTime(RECONNECT_INITIAL_MS);
+    expect(h.sockets).toHaveLength(2);
+
+    // A rejoin refused without a close: the socket is dropped and retried.
+    h.open();
+    h.inject({
+      kind: 'Error',
+      matchId: 'm1',
+      ts,
+      code: 'UNKNOWN_MATCH',
+      reason: 'unknown-room-code',
+    });
+    expect(h.latest().readyState).toBe(3);
+    h.drop();
+    jest.advanceTimersByTime(RECONNECT_INITIAL_MS * 2);
+    expect(h.sockets).toHaveLength(3);
+  });
+
+  it('does not retry with a credential that has expired', () => {
+    const h = harness(
+      encodeTokenForWire({
+        playerId: 'pid_2NEpo7TZRRrLZSi2U',
+        issuedAt: '2020-01-01T00:00:00.000Z',
+        expiresAt: '2020-01-02T00:00:00.000Z',
+        publicKey: 'key',
+        signature: 'signature',
+      }),
+    );
+    h.open();
+    h.drop();
+    jest.advanceTimersByTime(RECONNECT_MAX_MS * 2);
+    expect(h.sockets).toHaveLength(1);
+    expect(getActiveCampaignSyncTransport('m1')).toBeNull();
+  });
+});

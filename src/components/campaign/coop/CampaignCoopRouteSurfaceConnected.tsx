@@ -102,6 +102,8 @@ export function CampaignCoopRouteSurfaceConnected({
     null,
   );
   const [runtimeReady, setRuntimeReady] = useState(false);
+  // True while the campaign transport is retrying a dropped connection.
+  const [reconnecting, setReconnecting] = useState(false);
   const [savedFrames, setSavedFrames] = useState(0);
   const countSavedFrame = useCallback(
     (message: IServerMessage): void => {
@@ -186,6 +188,7 @@ export function CampaignCoopRouteSurfaceConnected({
       lastSeq: EMPTY_CAMPAIGN_AUTHORITATIVE_FOLD.lastSequence,
     });
     if (!transport) return () => undefined;
+    const offReconnect = transport.onReconnecting?.(setReconnecting);
 
     // The GM's fold of the stream it publishes lives in a module-scoped
     // store (CF11). A remount on the same live bound transport continues
@@ -279,6 +282,8 @@ export function CampaignCoopRouteSurfaceConnected({
     });
     return () => {
       offFrame();
+      offReconnect?.();
+      setReconnecting(false);
       application.dispose();
     };
   }, [
@@ -308,6 +313,7 @@ export function CampaignCoopRouteSurfaceConnected({
       lastSeq: useCampaignMirrorStore.getState().lastSequence,
     });
     if (!transport) return () => undefined;
+    const offReconnect = transport.onReconnecting?.(setReconnecting);
 
     const projectMirrorToCampaign = (): void =>
       projectStateOntoCampaignStore(
@@ -353,6 +359,8 @@ export function CampaignCoopRouteSurfaceConnected({
     });
     return () => {
       offFrame();
+      offReconnect?.();
+      setReconnecting(false);
       application.dispose();
     };
   }, [
@@ -457,7 +465,7 @@ export function CampaignCoopRouteSurfaceConnected({
   return (
     <>
       <p role="status" aria-live="polite">
-        {recoveryError}
+        {reconnecting ? 'Reconnecting to the campaign...' : recoveryError}
       </p>
       {surface}
       {dashboardMount && campaignId && matchId ? (
