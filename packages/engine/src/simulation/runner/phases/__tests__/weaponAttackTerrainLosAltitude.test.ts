@@ -151,7 +151,7 @@ function makeAdaptedMech(
   };
 }
 
-function makeAdaptedTrackedVehicle(
+function makeAdaptedHovercraft(
   id: string,
   side: GameSide,
   position: { q: number; r: number },
@@ -185,7 +185,7 @@ function makeAdaptedTrackedVehicle(
     structure: { front: 6, left: 6, right: 6, rear: 6, turret: 6 },
     unitType: UnitType.VEHICLE,
     vehicleInit: {
-      motionType: GroundMotionType.TRACKED,
+      motionType: GroundMotionType.HOVER,
       originalCruiseMP: 4,
       armor: vehicleArmor,
       structure: vehicleStructure,
@@ -625,7 +625,7 @@ describe('SimulationRunner ranged attack parity — terrain, spotter LOS, DropSh
       },
     );
 
-    it('keeps vehicle in depth-1 water at TN 4 (no cover and no Target Terrain -1), matching InteractiveSession', () => {
+    it('keeps hovercraft on depth-1 water at TN 4 (no cover and no Target Terrain -1), matching InteractiveSession', () => {
       const grid = makeGridWithOverrides(4, {
         '2,0': { terrain: TerrainType.Water },
       });
@@ -635,7 +635,7 @@ describe('SimulationRunner ranged attack parity — terrain, spotter LOS, DropSh
         { q: 0, r: 0 },
         Facing.Northeast,
       );
-      const target = makeAdaptedTrackedVehicle(
+      const target = makeAdaptedHovercraft(
         'e-veh',
         GameSide.Opponent,
         { q: 2, r: 0 },
@@ -944,7 +944,9 @@ describe('SimulationRunner ranged attack parity — terrain, spotter LOS, DropSh
       const grid = makeGridWithOverrides(5, {
         '0,-1': { elevation: 4 },
         '0,-2': { terrain: TerrainType.Water },
-        '1,-2': { terrain: buildingTerrain },
+        // Both stand in the water, so the building tops out at their height.
+        '1,-2': { terrain: buildingTerrain, elevation: -1 },
+        '2,-2': { terrain: TerrainType.Water },
       });
       const attacker = makeAdaptedMech(
         'p1',

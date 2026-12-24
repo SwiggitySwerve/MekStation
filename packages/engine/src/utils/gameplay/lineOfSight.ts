@@ -14,6 +14,7 @@ import type {
   ILOSCalculationOptions,
   ILOSResult,
   ILOSUnitOccupantState,
+  IUnitSightLevel,
 } from './lineOfSight.types';
 
 import { coordToKey, hexEquals, hexLine } from './hexMath';
@@ -36,6 +37,7 @@ import {
   initialMinimumWaterDepth,
   landToUnderwaterBlocked,
 } from './lineOfSight.water';
+import { depthUnderSurface } from './movement/fallDrop';
 
 export type {
   ILOSCalculationOptions,
@@ -136,6 +138,29 @@ export function occupiedLosEndpoint(
   return anchor && hexEquals(anchor, position) ? occupant : undefined;
 }
 
+/** A grounded DropShip's own height, or the level of the unit named. */
+function endpointSight(
+  options: ILOSCalculationOptions,
+  unitId: string | undefined,
+  shipHeight: number | undefined,
+): IUnitSightLevel | undefined {
+  if (shipHeight !== undefined)
+    return { heldLevel: 0, height: shipHeight, hovers: false };
+  return unitId === undefined ? undefined : options.unitSight?.(unitId);
+}
+
+/** `relHeight()` plus the hex level (LosEffects.java:740-748, 48fcb2f64). */
+function topLevel(
+  sight: IUnitSightLevel,
+  hexLevel: number,
+  grid: IHexGrid,
+  hex: IHexCoordinate,
+): number {
+  return (
+    hexLevel + (sight.heldLevel ?? -depthUnderSurface(grid, hex)) + sight.height
+  );
+}
+
 function traceLine(
   from: IHexCoordinate,
   to: IHexCoordinate,
@@ -146,6 +171,8 @@ function traceLine(
   fromHeight?: number,
   toHeight?: number,
 ): ILOSResult {
+  const fromSight = endpointSight(options, options.attackerId, fromHeight);
+  const toSight = endpointSight(options, options.targetId, toHeight);
   const lineHexes = hexLine(from, to);
   const interveningHexes = interveningHexesForLine(lineHexes, from, to);
   const fromHex = grid.hexes.get(coordToKey(from));
@@ -154,19 +181,25 @@ function traceLine(
   const toBaseElevation = toHex?.elevation ?? 0;
   // LosEffects.java:655-664,736-747 at 48fcb2f64 bases the absolute
   // height on this candidate hex, which can differ from the center.
-  if (fromHeight !== undefined)
-    fromElevation ??= fromBaseElevation + fromHeight;
-  if (toHeight !== undefined) toElevation ??= toBaseElevation + toHeight;
-  const fromWater = endpointWaterStatus({
-    terrainString: fromHex?.terrain,
-    baseElevation: fromBaseElevation,
-    losElevation: fromElevation,
-  });
-  const toWater = endpointWaterStatus({
-    terrainString: toHex?.terrain,
-    baseElevation: toBaseElevation,
-    losElevation: toElevation,
-  });
+  if (fromSight)
+    fromElevation ??= topLevel(fromSight, fromBaseElevation, grid, from);
+  if (toSight) toElevation ??= topLevel(toSight, toBaseElevation, grid, to);
+  const fromWater = {
+    ...endpointWaterStatus({
+      terrainString: fromHex?.terrain,
+      baseElevation: fromBaseElevation,
+      losElevation: fromElevation,
+    }),
+    hovers: fromSight?.hovers,
+  };
+  const toWater = {
+    ...endpointWaterStatus({
+      terrainString: toHex?.terrain,
+      baseElevation: toBaseElevation,
+      losElevation: toElevation,
+    }),
+    hovers: toSight?.hovers,
+  };
   const initialWaterDepth = initialMinimumWaterDepth(fromWater, toWater);
 
   if (!hexEquals(from, to) && landToUnderwaterBlocked(fromWater, toWater)) {
@@ -199,11 +232,10 @@ function traceLine(
   const targetHeight = toElevation ?? toBaseElevation + 1;
   const sameBuildingContext = sharedEndpointBuildingContext({
     fromHexTerrain: fromHex?.terrain,
-    fromBaseElevation,
-    fromLosElevation: fromElevation,
+    fromFloor:
+      (fromElevation ?? fromBaseElevation + 1) - (fromSight?.height ?? 1),
     toHexTerrain: toHex?.terrain,
-    toBaseElevation,
-    toLosElevation: toElevation,
+    toFloor: (toElevation ?? toBaseElevation + 1) - (toSight?.height ?? 1),
   });
 
   const sharedOptions = {

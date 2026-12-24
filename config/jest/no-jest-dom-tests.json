@@ -1561,6 +1561,7 @@
   "packages/engine/src/utils/gameplay/__tests__/lineOfSight.groundedDropShip.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/lineOfSight.occupied.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/lineOfSight.test.ts",
+  "packages/engine/src/utils/gameplay/__tests__/lineOfSight.unitHeights.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/lobbySessionBuilder.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/machineGunArrays.test.ts",
   "packages/engine/src/utils/gameplay/__tests__/materialLoss.test.ts",

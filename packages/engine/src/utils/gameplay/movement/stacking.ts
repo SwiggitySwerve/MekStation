@@ -16,6 +16,7 @@ import type {
   IMovementStackingDecision,
   IUnitGameState,
 } from '@/types/gameplay';
+import type { IUnitSightLevel } from '@/utils/gameplay/lineOfSight.types';
 
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { isSuperHeavy } from '@/utils/construction/constructionRules/tonnage';
@@ -76,6 +77,9 @@ interface IResolvedUnit {
   readonly isDropship: boolean;
   readonly isLargeSupportTank: boolean;
   readonly isLargeSupport: boolean;
+  /** Levels above the hex surface; undefined on the ground or the bottom. */
+  readonly heldLevel: number | undefined;
+  readonly hovers: boolean;
   readonly elev: number;
   readonly height: number;
   readonly stackingLow: number;
@@ -288,11 +292,12 @@ function resolveUnit(
     lamMode === 'airmek' ||
     cap?.waterCapability?.fullyAmphibious === true;
   // Levels are counted from the hex surface, so a submerged unit is below 0.
-  const elev = altCtx
+  const heldLevel = altCtx
     ? nonNegInt(altCtx.altitudeControlAltitude)
     : ridesSurface
       ? 0
-      : 0 - waterDepth;
+      : undefined;
+  const elev = heldLevel ?? 0 - waterDepth;
   const inBuilding =
     typeof unit.occupiedBuildingId === 'string' &&
     unit.occupiedBuildingId.trim().length > 0;
@@ -306,6 +311,8 @@ function resolveUnit(
     isDropship,
     isLargeSupportTank,
     isLargeSupport: isLargeSupportTank || isDropship || isSuperHeavyMek,
+    heldLevel,
+    hovers: groundMotion === GroundMotionType.HOVER,
     elev,
     height,
     stackingLow: elev,
@@ -313,6 +320,18 @@ function resolveUnit(
     enemyLow: elev,
     enemyHigh: elev + height,
   };
+}
+
+/**
+ * Where a unit's top is for a line of sight (`Entity.relHeight`,
+ * Entity.java:3320). Undefined for an aircraft in flight.
+ */
+export function unitSightLevel(
+  unit: IUnitGameState,
+): IUnitSightLevel | undefined {
+  if (isAirborneAeroOrSpace(unit)) return undefined;
+  const { heldLevel, height, hovers } = resolveUnit({ unit }, 0);
+  return { heldLevel, height, hovers };
 }
 
 /**
