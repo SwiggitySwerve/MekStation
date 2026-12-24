@@ -3,6 +3,7 @@
  * `config.optionalRules`. Quick Game and encounters offer the same ones.
  */
 import { CAPPED_AMMO_EXPLOSIONS } from '@/utils/gameplay/ammoTracking/cappedExplosions';
+import { CALLED_SHOTS } from '@/utils/gameplay/calledShotsId';
 import { ATM_GROUPS_OF_SIX } from '@/utils/gameplay/clusterWeapons/atmGroups';
 import {
   CORE_IMMOBILE_CHARGE,
@@ -10,12 +11,14 @@ import {
   CORE_SEATBELT,
   CORE_WATER,
 } from '@/utils/gameplay/coreRules';
+import { ECM_LINE_ENDS_ONLY } from '@/utils/gameplay/electronicWarfare/lineRule';
 import { FORCED_WITHDRAWAL } from '@/utils/gameplay/morale/forcedWithdrawalId';
 import {
   TACOPS_SPRINT,
   WALK_BACKWARDS_LEVELS,
 } from '@/utils/gameplay/movement/movementRuleIds';
 import { NARC_TO_HIT } from '@/utils/gameplay/narcToHitId';
+import { PRONE_FIRE_ONE_ARM } from '@/utils/gameplay/proneFireId';
 import { QUIRKS_OFF } from '@/utils/gameplay/quirkModifiers/battleQuirks';
 import { TURN_LIMIT_BY_DAMAGE } from '@/utils/gameplay/turnLimitOutcome';
 
@@ -90,6 +93,20 @@ export const BACKWARDS_BETWEEN_LEVELS: IBattleSetupRule = {
     "A 'Mech may walk backwards up or down one level, with a piloting roll for each such step. Without this a backward move stays on one level.",
 };
 
+export const PRONE_ONE_ARM: IBattleSetupRule = {
+  id: PRONE_FIRE_ONE_ARM,
+  label: 'Prone Fire With One Arm',
+  description:
+    "A prone 'Mech that has lost one arm may still fire, but not the weapons in the arm it leans on.",
+};
+
+export const ECM_ENDS_ONLY: IBattleSetupRule = {
+  id: ECM_LINE_ENDS_ONLY,
+  label: 'ECM Only at the Two Ends',
+  description:
+    'Enemy ECM between two units jams only when it covers one of their two hexes, not every hex on the line between them.',
+};
+
 /**
  * Rules of the Core rulebook that a player can choose over Total Warfare's.
  * Every place that offers battle rules lists them under this heading.
@@ -104,6 +121,8 @@ export const CORE_RULES: readonly IBattleSetupRule[] = [
   SIMPLER_SEATBELT,
   EASIER_WATER,
   BACKWARDS_BETWEEN_LEVELS,
+  PRONE_ONE_ARM,
+  ECM_ENDS_ONLY,
 ];
 
 export const SPRINTING: IBattleSetupRule = {
@@ -113,9 +132,17 @@ export const SPRINTING: IBattleSetupRule = {
     "A 'Mech may sprint, moving up to twice its walking MP for 3 heat. That turn it cannot attack or spot, and its piloting rolls take +2.",
 };
 
+export const CALLED_SHOTS_OPTION: IBattleSetupRule = {
+  id: CALLED_SHOTS,
+  label: 'Called Shots',
+  description:
+    'A weapon may call its shot High, Low, Left or Right for +3 to hit, which changes where it lands.',
+};
+
 /** What a hosted match offers besides the Core rules. */
 export const HOSTED_BATTLE_RULES: readonly IBattleSetupRule[] = [
   SPRINTING,
+  CALLED_SHOTS_OPTION,
   USE_DESIGN_QUIRKS,
 ];
 

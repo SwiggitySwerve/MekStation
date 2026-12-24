@@ -74,6 +74,7 @@ const heatPayloadSchema = z
       'weapons',
       'engine_hit',
       'stealth_armor',
+      'flawed_cooling',
       'environment',
       'dissipation',
       'external',

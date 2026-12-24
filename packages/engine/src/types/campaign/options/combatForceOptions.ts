@@ -1,6 +1,8 @@
 import {
   ATM_GROUPS,
   BACKWARDS_BETWEEN_LEVELS,
+  CALLED_SHOTS_OPTION,
+  ECM_ENDS_ONLY,
   CAPPED_EXPLOSIONS,
   EASIER_WATER,
   IMMOBILE_CHARGES,
@@ -8,6 +10,7 @@ import {
   NARC_HELPS_TO_HIT,
   SIMPLER_SEATBELT,
   SPRINTING,
+  PRONE_ONE_ARM,
 } from '@/constants/scenario/battleSetupRules';
 
 import type { ICampaignOptionMeta } from './campaignOptionMeta';
@@ -88,6 +91,14 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
     type: 'boolean',
     defaultValue: defaults.playWithoutQuirks ?? false,
   },
+  calledShots: {
+    key: 'calledShots',
+    group: OptionGroupId.Combat,
+    label: CALLED_SHOTS_OPTION.label,
+    description: CALLED_SHOTS_OPTION.description,
+    type: 'boolean',
+    defaultValue: defaults.calledShots ?? false,
+  },
   cappedAmmoExplosions: {
     key: 'cappedAmmoExplosions',
     group: OptionGroupId.Combat,
@@ -159,6 +170,22 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
     description: SPRINTING.description,
     type: 'boolean',
     defaultValue: defaults.tacopsSprint ?? false,
+  },
+  proneFireWithOneArm: {
+    key: 'proneFireWithOneArm',
+    group: OptionGroupId.Combat,
+    label: PRONE_ONE_ARM.label,
+    description: PRONE_ONE_ARM.description,
+    type: 'boolean',
+    defaultValue: defaults.proneFireWithOneArm ?? false,
+  },
+  ecmLineEndsOnly: {
+    key: 'ecmLineEndsOnly',
+    group: OptionGroupId.Combat,
+    label: ECM_ENDS_ONLY.label,
+    description: ECM_ENDS_ONLY.description,
+    type: 'boolean',
+    defaultValue: defaults.ecmLineEndsOnly ?? false,
   },
   useAtBScenarios: {
     key: 'useAtBScenarios',

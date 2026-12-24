@@ -78,6 +78,8 @@ export interface ICampaignOptions {
   readonly trackAmmunition: boolean;
   /** Set to turn unit quirks off in this campaign; they apply otherwise. */
   readonly playWithoutQuirks?: boolean;
+  /** Set to let weapons call their shots High, Low, Left or Right. */
+  readonly calledShots?: boolean;
   /** Set to cap what an ammunition explosion does inside a 'Mech. */
   readonly cappedAmmoExplosions?: boolean;
   /** The other Core house rules (see `coreRules.ts`), each off unless set. */
@@ -92,6 +94,10 @@ export interface ICampaignOptions {
   readonly narcImprovesToHit?: boolean;
   /** Set to land ATM hits in groups of 6 points instead of 5. */
   readonly atmGroupsOfSix?: boolean;
+  /** Set to let a prone 'Mech fire with one arm left. */
+  readonly proneFireWithOneArm?: boolean;
+  /** Set to count enemy ECM at the two ends of a line only. */
+  readonly ecmLineEndsOnly?: boolean;
   readonly useAtBScenarios?: boolean;
   readonly difficultyMultiplier?: number;
 

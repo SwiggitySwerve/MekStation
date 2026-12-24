@@ -17,6 +17,7 @@
 import type { IAttackEvent } from '@/simulation/ai/AIPlayerEvents';
 import type { IWeapon } from '@/simulation/ai/types';
 import type { IWeaponAttack } from '@/types/gameplay/CombatInterfaces';
+import type { CalledShot } from '@/types/gameplay/CombatLocationTypes';
 
 import { WeaponCategory } from '@/types/equipment/weapons/interfaces';
 import {
@@ -121,8 +122,17 @@ export function resolveWeaponFireMode(
     : (offered[0] ?? 'Direct');
 }
 
+/** `true` pays the cost alone; a direction also moves the hit. */
+function calledShotOf(asked: boolean | CalledShot | undefined) {
+  if (!asked) return {};
+  return {
+    calledShot: true,
+    ...(asked !== true && { calledShotDirection: asked }),
+  };
+}
+
 export interface IWeaponAttackIntentOptions {
-  readonly calledShots?: Readonly<Record<string, boolean>>;
+  readonly calledShots?: Readonly<Record<string, boolean | CalledShot>>;
   readonly teammateCalledShots?: Readonly<Record<string, boolean>>;
   /**
    * Optional live attacker unit state. When provided, `buildWeaponAttack`
@@ -213,7 +223,7 @@ export function buildWeaponAttack(
     extremeRange: wData.extremeRange,
     isCluster: false,
     isTorpedo: wData.isTorpedo,
-    ...(options?.calledShots?.[weaponId] === true ? { calledShot: true } : {}),
+    ...calledShotOf(options?.calledShots?.[weaponId]),
     ...(options?.teammateCalledShots?.[weaponId] === true
       ? { teammateCalledShot: true }
       : {}),

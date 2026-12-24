@@ -67,6 +67,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     autoEject: true,
     trackAmmunition: true,
     playWithoutQuirks: false,
+    calledShots: false,
     cappedAmmoExplosions: false,
     coreLegDamage: false,
     coreImmobileCharge: false,
@@ -76,6 +77,8 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     tacopsSprint: false,
     narcImprovesToHit: false,
     atmGroupsOfSix: false,
+    proneFireWithOneArm: false,
+    ecmLineEndsOnly: false,
 
     maxUnitsPerLance: 4,
     maxLancesPerCompany: 3,

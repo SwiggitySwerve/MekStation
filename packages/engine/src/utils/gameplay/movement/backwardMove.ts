@@ -16,6 +16,7 @@ import {
 } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
+import { hasQuirk, UNIT_QUIRK_IDS } from '../quirkModifiers/catalog';
 import { getMaxMP } from './movementCapability';
 import { WALK_BACKWARDS_LEVELS } from './movementRuleIds';
 
@@ -74,7 +75,7 @@ export function withPowerReverse(
     unit.combatState?.kind === 'vehicle'
       ? unit.combatState.state.motionType
       : undefined;
-  return unit.unitQuirks?.includes('power_reverse') &&
+  return hasQuirk(unit.unitQuirks ?? [], UNIT_QUIRK_IDS.POWER_REVERSE) &&
     (motion === GroundMotionType.TRACKED || motion === GroundMotionType.WHEELED)
     ? { ...capability, powerReverse: true }
     : capability;

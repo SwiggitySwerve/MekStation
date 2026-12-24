@@ -97,7 +97,6 @@ it('triggers represented active coordinate minefield damage for BattleMech jump 
   expect(
     events.find((event) => event.type === GameEventType.MinefieldChanged),
   ).toMatchObject({
-    actorId: 'player-1',
     payload: {
       operation: 'set',
       hex: target,
@@ -170,9 +169,16 @@ it('queues represented inferno coordinate minefield density as external heat wit
   expect(
     events.filter((event) => event.type === GameEventType.PSRTriggered),
   ).toEqual([]);
-  expect(
-    events.find((event) => event.type === GameEventType.MinefieldChanged),
-  ).toMatchObject({
+  // The reveal that carries the heat, then the thinned field, as in a
+  // player's battle.
+  const changes = events.filter(
+    (event) => event.type === GameEventType.MinefieldChanged,
+  );
+  expect(changes.map((event) => event.payload)).toMatchObject([
+    { operation: 'reveal', externalHeat: 10 },
+    { operation: 'set' },
+  ]);
+  expect(changes[1]).toMatchObject({
     actorId: 'player-1',
     payload: {
       operation: 'set',

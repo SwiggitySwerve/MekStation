@@ -13,6 +13,7 @@ import {
   applyHeatBudget,
   type IFireListEntry,
 } from './AttackAI';
+import { selectPlannableWeapons } from './AttackAIWeaponSelection';
 import { computeMovementHeat } from './BotPlayerRetreatSignals';
 import { heatBudgetBeforeSinks } from './RetreatAI';
 
@@ -40,6 +41,33 @@ export function expectedVolleyDamage(
 }
 
 /**
+ * A prone unit that may fire one arm's weapons keeps the arm that is worth
+ * the most against `target`, and every weapon outside its arms.
+ */
+function withBestArm(
+  attacker: IAIUnitState,
+  target: IAIUnitState,
+  grid?: IHexGrid,
+): IAIUnitState {
+  const { oneArmFires } = attacker;
+  if (!oneArmFires) return attacker;
+  const usable = selectPlannableWeapons(attacker, target, { grid });
+  const worth = (arm: string) =>
+    expectedVolleyDamage(
+      attacker,
+      target,
+      usable.filter(({ id }) => oneArmFires.get(id) === arm),
+      grid,
+    );
+  const drops =
+    worth('right_arm') > worth('left_arm') ? 'left_arm' : 'right_arm';
+  return {
+    ...attacker,
+    weapons: attacker.weapons.filter(({ id }) => oneArmFires.get(id) !== drops),
+  };
+}
+
+/**
  * The weapons `attacker` fires at `target` within its heat budget, with
  * the damage and heat of the mode each one fires in.
  */
@@ -52,13 +80,17 @@ export function planVolley(
   readonly planned: readonly IFireListEntry[];
   readonly weapons: readonly IWeapon[];
 } {
-  const attacker: IAIUnitState = {
-    ...unit,
-    weapons: unit.weapons.map((weapon) => ({
-      ...weapon,
-      damage: damageAgainst(weapon, target),
-    })),
-  };
+  const attacker = withBestArm(
+    {
+      ...unit,
+      weapons: unit.weapons.map((weapon) => ({
+        ...weapon,
+        damage: damageAgainst(weapon, target),
+      })),
+    },
+    target,
+    grid,
+  );
   // The heat budget: what the sinks remove plus the heat left over that
   // this behavior accepts.
   const movementHeat = computeMovementHeat(

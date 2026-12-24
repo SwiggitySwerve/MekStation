@@ -58,7 +58,12 @@ export interface IAttackEvent {
      */
     selectedAMSWeaponIds?: Readonly<Record<string, string>>;
     /** Optional per-weapon called-shot declarations keyed by weapon id. */
-    calledShots?: Readonly<Record<string, boolean>>;
+    calledShots?: Readonly<
+      Record<
+        string,
+        boolean | import('@/types/gameplay/CombatLocationTypes').CalledShot
+      >
+    >;
     /** Optional per-weapon teammate-assisted called shots keyed by weapon id. */
     teammateCalledShots?: Readonly<Record<string, boolean>>;
     /** The location aimed at, by target. Weapons that may not aim ignore it. */

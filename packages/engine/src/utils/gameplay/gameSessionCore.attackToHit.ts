@@ -223,20 +223,28 @@ function buildBaseToHit(
   ).toHitCalc;
 }
 
+/** To-hit modifiers of the woods, smoke and water between the two hexes. */
+export function interveningTerrainModifiers(
+  effects: IDeclareAttackContext['interveningTerrainEffects'],
+): IToHitModifier[] {
+  return effects
+    .filter(({ modifier }) => modifier !== 0)
+    .map(({ modifier, terrain, coord }) => ({
+      name: 'Intervening terrain',
+      value: modifier,
+      source: 'terrain',
+      description: `${terrain} at (${coord.q}, ${coord.r})`,
+    }));
+}
+
 function addTerrainModifiers(
   modifiers: IToHitModifier[],
   context: IDeclareAttackContext,
   { attackerUnit, targetUnit }: IAttackParticipants,
 ): void {
-  for (const terrainEffect of context.interveningTerrainEffects) {
-    if (terrainEffect.modifier === 0) continue;
-    modifiers.push({
-      name: 'Intervening terrain',
-      value: terrainEffect.modifier,
-      source: 'terrain',
-      description: `${terrainEffect.terrain} at (${terrainEffect.coord.q}, ${terrainEffect.coord.r})`,
-    });
-  }
+  modifiers.push(
+    ...interveningTerrainModifiers(context.interveningTerrainEffects),
+  );
 
   const effectiveTargetTerrainModifier = filterTargetTerrainModifierForTarget(
     context.targetTerrainModifier,

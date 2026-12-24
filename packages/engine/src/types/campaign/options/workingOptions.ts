@@ -263,6 +263,7 @@ const SECTIONS: readonly {
       },
       { key: 'useEdge' },
       { key: 'tacopsSprint' },
+      { key: 'calledShots' },
     ],
   },
   {
@@ -276,6 +277,8 @@ const SECTIONS: readonly {
       { key: 'coreSeatbelt' },
       { key: 'coreWater' },
       { key: 'walkBackwardsLevels' },
+      { key: 'proneFireWithOneArm' },
+      { key: 'ecmLineEndsOnly' },
     ],
   },
   {

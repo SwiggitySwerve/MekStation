@@ -46,6 +46,10 @@ import type {
   IGroundObjectPickedUpPayload,
 } from './GameSessionGroundObjectEvents';
 import type {
+  IHexAttackDeclaredPayload,
+  IHexAttackResolvedPayload,
+} from './GameSessionHexAttackEvents';
+import type {
   IGameCreatedPayload,
   IGameEndedPayload,
   IGameStartedPayload,
@@ -58,6 +62,7 @@ import type {
 import type {
   IFacingChangedPayload,
   IStealthArmorSwitchedPayload,
+  IC3NetworkChosenPayload,
   IUnitOrderGivenPayload,
   IAttackLockedPayload,
   IMovementDeclaredPayload,
@@ -583,7 +588,10 @@ export interface ITerrainChangedPayload {
   readonly elevation?: number;
   readonly previousTerrain?: string;
   readonly previousElevation?: number;
-  readonly reason: 'battlefield_wreckage' | 'damageable_cover_hit';
+  readonly reason:
+    | 'battlefield_wreckage'
+    | 'damageable_cover_hit'
+    | 'weapons_fire';
   readonly sourceEventId?: string;
   readonly sourceUnitId?: string;
   readonly optionalRule?: string;
@@ -721,6 +729,14 @@ export interface IRadicalHeatSinksCheckedPayload {
   readonly failed: boolean;
 }
 
+/** A Flawed Cooling System roll at a phase's end. */
+export interface ICoolingFlawCheckedPayload {
+  readonly unitId: string;
+  readonly reason: 'damage' | 'fall' | 'struck';
+  readonly roll: number;
+  readonly active: boolean;
+}
+
 /**
  * Union type for all event payloads.
  */
@@ -742,7 +758,9 @@ export type GameEventPayload =
   | IEquipmentSwitchedPayload
   | IBlueShieldCheckedPayload
   | IRadicalHeatSinksCheckedPayload
+  | ICoolingFlawCheckedPayload
   | IUnitOrderGivenPayload
+  | IC3NetworkChosenPayload
   | IAttackDeclaredPayload
   | IAttackLockedPayload
   | IAttacksRevealedPayload
@@ -778,6 +796,8 @@ export type GameEventPayload =
   | IDesignatorMarkerAppliedPayload
   | IWeaponJamChangedPayload
   | ISpottingDeclaredPayload
+  | IHexAttackDeclaredPayload
+  | IHexAttackResolvedPayload
   | IAttackInvalidPayload
   | ILocationDestroyedPayload
   | ITransferDamagePayload

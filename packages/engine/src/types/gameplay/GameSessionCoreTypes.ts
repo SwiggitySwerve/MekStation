@@ -96,7 +96,9 @@ export enum GameEventType {
   EquipmentSwitched = 'equipment_switched',
   BlueShieldChecked = 'blue_shield_checked',
   RadicalHeatSinksChecked = 'radical_heat_sinks_checked',
+  CoolingFlawChecked = 'cooling_flaw_checked',
   UnitOrderGiven = 'unit_order_given',
+  C3NetworkChosen = 'c3_network_chosen',
 
   // Combat events
   AttackDeclared = 'attack_declared',
@@ -105,6 +107,8 @@ export enum GameEventType {
   AttackResolved = 'attack_resolved',
   DamageApplied = 'damage_applied',
   SpottingDeclared = 'spotting_declared',
+  HexAttackDeclared = 'hex_attack_declared',
+  HexAttackResolved = 'hex_attack_resolved',
 
   // Indirect-fire events (Wave 8 PR-K4)
   IndirectFireSpotterSelected = 'indirect_fire_spotter_selected',
@@ -434,7 +438,9 @@ export const GAME_INTENT_TYPES = [
   'switchStealthArmor',
   'switchEquipment',
   'giveUnitOrder',
+  'chooseC3Network',
   'declareAttack',
+  'declareHexAttack',
   'declarePhysical',
   'requestSpot',
   'confirmHeat',

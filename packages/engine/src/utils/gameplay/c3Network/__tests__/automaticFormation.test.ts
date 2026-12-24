@@ -204,23 +204,42 @@ describe('evaluateConservativeC3NetworkFormationFromUnits', () => {
     ]);
   });
 
-  it('explicitly denies mixed C3-family equipment families on one side', () => {
+  it('forms one network for each kind of C3 on a side', () => {
     const result = evaluateConservativeC3NetworkFormationFromUnits({
       master: buildUnit('master', GameSide.Player, ['master']),
       slave: buildUnit('slave', GameSide.Player, ['slave']),
       c3iA: buildUnit('c3iA', GameSide.Player, ['c3i']),
       c3iB: buildUnit('c3iB', GameSide.Player, ['c3i']),
-      nova: buildUnit('nova', GameSide.Player, ['nova']),
+      novaA: buildUnit('novaA', GameSide.Player, ['nova']),
+      novaB: buildUnit('novaB', GameSide.Player, ['nova']),
     });
 
-    expect(result.state).toBeUndefined();
-    expect(result.denials).toEqual([
-      expect.objectContaining({
-        teamId: GameSide.Player,
-        reason: 'mixed-network-families',
-        unitIds: ['c3iA', 'c3iB', 'master', 'nova', 'slave'],
-        roles: ['master', 'slave', 'c3i', 'nova'],
-      }),
+    expect(result.denials).toEqual([]);
+    expect(
+      result.state?.networks.map((network) => [
+        network.networkId,
+        network.members.map((member) => member.entityId),
+      ]),
+    ).toEqual([
+      ['player-c3i-1', ['c3iA', 'c3iB']],
+      ['player-nova-cews-1', ['novaA', 'novaB']],
+      ['player-c3-master-slave-1', ['master', 'slave']],
+    ]);
+  });
+
+  it('holds back only the kinds of C3 an ambiguous unit could join', () => {
+    const result = evaluateConservativeC3NetworkFormationFromUnits({
+      ambiguous: buildUnit('ambiguous', GameSide.Player, ['master', 'slave']),
+      slave: buildUnit('slave', GameSide.Player, ['slave']),
+      c3iA: buildUnit('c3iA', GameSide.Player, ['c3i']),
+      c3iB: buildUnit('c3iB', GameSide.Player, ['c3i']),
+    });
+
+    expect(result.state?.networks.map((network) => network.networkId)).toEqual([
+      'player-c3i-1',
+    ]);
+    expect(result.denials.map((denial) => denial.reason)).toEqual([
+      'ambiguous-unit-equipment',
     ]);
   });
 

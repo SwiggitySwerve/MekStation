@@ -111,9 +111,11 @@ export const REPLAY_INPUT_PROVENANCE_MANIFEST = {
   [GameEventType.MovementEnhancementActivated]: NONE,
   [GameEventType.StealthArmorSwitched]: NONE,
   [GameEventType.UnitOrderGiven]: NONE,
+  [GameEventType.C3NetworkChosen]: NONE,
   [GameEventType.EquipmentSwitched]: NONE,
   [GameEventType.BlueShieldChecked]: NONE,
   [GameEventType.RadicalHeatSinksChecked]: NONE,
+  [GameEventType.CoolingFlawChecked]: NONE,
   [GameEventType.FacingChanged]: NONE,
 
   // Combat ranged / indirect.
@@ -125,6 +127,13 @@ export const REPLAY_INPUT_PROVENANCE_MANIFEST = {
   [GameEventType.AttacksRevealed]: NONE,
   [GameEventType.AttackResolved]: provenance({
     randomness: ['roll', 'hit'],
+    catalogRules: ['toHitNumber'],
+  }),
+  [GameEventType.HexAttackDeclared]: provenance({
+    catalogRules: ['weaponAttacks'],
+  }),
+  [GameEventType.HexAttackResolved]: provenance({
+    randomness: ['roll', 'hit', 'damage'],
     catalogRules: ['toHitNumber'],
   }),
   [GameEventType.SpottingDeclared]: provenance({ time: ['turn'] }),

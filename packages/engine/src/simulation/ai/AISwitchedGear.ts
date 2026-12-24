@@ -2,9 +2,13 @@ import type { IGameState, IUnitGameState } from '@/types/gameplay';
 import type { PhysicalAttackType } from '@/utils/gameplay/physicalAttacks';
 
 import { HEAT_THRESHOLDS, STEALTH_ARMOR_HEAT } from '@/constants/heat';
-import { vibrobladeOrderId } from '@/types/gameplay/GameSessionStatusEvents';
+import {
+  shieldOrderId,
+  vibrobladeOrderId,
+} from '@/types/gameplay/GameSessionStatusEvents';
 import { findAvailableAmmoBin } from '@/utils/gameplay/ammoTracking';
 import { selectedAmmoWeaponType } from '@/utils/gameplay/ammoTracking/weapons';
+import { getLiveWeaponLegality } from '@/utils/gameplay/attackLegality';
 import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/componentDamage';
 import {
   ecmSuiteMode,
@@ -26,6 +30,7 @@ import {
   missileShotContext,
 } from '@/utils/gameplay/missileGuidance';
 import { calculatePhysicalDamage } from '@/utils/gameplay/physicalAttacks';
+import { armShields } from '@/utils/gameplay/shields';
 import { orderedStealthArmorOn } from '@/utils/gameplay/stealthArmorSwitch';
 import { weaponAttackDistance } from '@/utils/gameplay/weaponAttackDistance';
 import { weaponTypeText } from '@/utils/gameplay/weaponTypeText';
@@ -202,6 +207,47 @@ function vibrobladeOrders(situation: IGearSituation): readonly GearOrder[] {
   });
 }
 
+/**
+ * A shield is raised when that costs nothing: an enemy's weapon reaches, no
+ * weapon the unit fires is behind the shield, and no enemy stands beside the
+ * unit, so the arm gives up no punch. Otherwise it goes out of the way.
+ * MegaMek's Princess never raises one.
+ */
+function shieldOrders(situation: IGearSituation): readonly GearOrder[] {
+  const { attack, enemies, shooter, unit } = situation;
+  const shields = armShields(unit);
+  if (shields.length === 0) return [];
+  const threatened =
+    enemies.every(
+      (enemy) => hexDistance(shooter.position, enemy.position) > 1,
+    ) &&
+    enemies.some((enemy) => {
+      const distance = weaponAttackDistance(enemy, shooter);
+      return enemy.weapons.some(({ longRange }) => distance <= longRange);
+    });
+  const fired = shooter.weapons.filter(({ id }) =>
+    attack?.payload.weapons.includes(id),
+  );
+  return shields.flatMap(({ arm }): GearOrder[] => {
+    const raised = { ...unit, shieldModes: { [arm]: 'active' as const } };
+    const blocks = fired.some(({ id, location }) => {
+      // By id: the reading of a raised shield is marked on `shooter` already.
+      const legality = getLiveWeaponLegality({ id, location }, raised);
+      return !legality.legal && legality.cause === 'shield_raised';
+    });
+    const mode = threatened && !blocks ? 'active' : 'none';
+    return mode === (unit.shieldModes?.[arm] ?? 'none')
+      ? []
+      : [
+          {
+            kind: 'SwitchEquipment',
+            on: true,
+            weaponId: shieldOrderId(arm, mode),
+          },
+        ];
+  });
+}
+
 /** What guidance adds to the cluster rolls of `weapons`, as the battle rolls. */
 function guidanceBonus(
   known: IGameState,
@@ -273,5 +319,6 @@ export function chooseGearOrders(
     ...stealthOrders(situation),
     ...ecmOrders(situation),
     ...vibrobladeOrders(situation),
+    ...shieldOrders(situation),
   ];
 }

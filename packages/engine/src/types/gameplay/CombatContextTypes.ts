@@ -165,6 +165,8 @@ export interface IAttackerState extends IRangedUnitIdentity {
   readonly shieldToHitByWeapon?: Readonly<Record<string, number>>;
   readonly targetingComputer?: boolean;
   readonly prone?: boolean;
+  /** What being prone adds, for this unit's legs (`proneFireModifier`). */
+  readonly proneModifier?: number;
   readonly isSpotting?: boolean;
   readonly secondaryTarget?: ISecondaryTarget;
   readonly indirectFire?: IIndirectFire;

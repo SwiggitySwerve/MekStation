@@ -97,6 +97,7 @@ describe('A3 mount-aware torso twist projection & composer integration', () => {
         },
       },
       config: {},
+      events: [],
     } as unknown as IGameSession;
 
     const composerContext: IAttackComposerContext = {

@@ -262,10 +262,28 @@ describe('materializeCampaignMissionEncounter', () => {
       ['narc_to_hit'],
     ],
     [
+      'turns called shots on for',
+      { calledShots: true },
+      [],
+      ['tacops_called_shots'],
+    ],
+    [
       'groups ATM hits by six in',
       { atmGroupsOfSix: true },
       [],
       ['atm_groups_of_six'],
+    ],
+    [
+      'lets a prone unit fire with one arm in',
+      { proneFireWithOneArm: true },
+      [],
+      ['prone_fire_one_arm'],
+    ],
+    [
+      'counts ECM at the two ends in',
+      { ecmLineEndsOnly: true },
+      [],
+      ['ecm_line_ends_only'],
     ],
   ])(
     '%s an encounter the mission already has',

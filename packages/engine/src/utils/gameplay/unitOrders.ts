@@ -39,6 +39,7 @@ import { physicalAttackDeclarationsForTurn } from './physicalAttacks';
 import { canDodge } from './physicalTiming';
 import { UNIT_QUIRK_IDS, hasQuirk } from './quirkModifiers/catalog';
 import { type VariableRangeMode } from './quirkModifiers/types';
+import { shieldStatusLines } from './shields';
 import { shutdownLandingEvents } from './shutdownLanding';
 
 const ECM_ORDER_MODES = {
@@ -257,7 +258,10 @@ export function giveUnitOrder(
     : ordered;
 }
 
-/** What the unit's ECM suite, range targeting and dodge read as, for a unit's details. */
+/**
+ * What the unit's ECM suite, range targeting, dodge and shields read as, for a
+ * unit's details.
+ */
 export function unitSystemStatus(unit: IUnitGameState): readonly string[] {
   const [suite] = intactECMSuites(unit);
   const lines: string[] = [];
@@ -284,7 +288,7 @@ export function unitSystemStatus(unit: IUnitGameState): readonly string[] {
       `Poor Performance: spent ${unit.movementMpLastTurn ?? 0} MP last turn, and goes faster than a walk only after spending all its walking MP`,
     );
   }
-  return lines;
+  return [...lines, ...shieldStatusLines(unit)];
 }
 
 /** The unit's state after an order, as the order's event records it. */

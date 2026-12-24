@@ -20,6 +20,7 @@ import { deriveTargetIsAirborne } from '../combatAirborne';
 import { isRepresentedTargetImmobile } from '../combatImmobility';
 import { paysForSpotting } from '../designatorMarkers';
 import { isStealthArmorActive } from '../electronicWarfare/fromUnits';
+import { proneFireModifier } from '../proneFire';
 import { unitSensorHits } from '../sensorDamage';
 import { shieldToHitByWeapon } from '../shields';
 import { hasSPA, unitAbilityIds } from '../spaModifiers/canonicalize';
@@ -126,6 +127,7 @@ export function buildWeaponAttackAttackerToHitState(
       (calledShotOptions.calledShot === true &&
         processorAims(unitAbilityIds(unit), unit.neuralInterfaceActive)),
     prone: unit.prone ?? false,
+    ...(unit.prone && { proneModifier: proneFireModifier(unit) }),
     isSpotting: paysForSpotting(unit, weapon ? [weapon] : []),
     abilities: unit.abilities,
     neuralInterfaceActive: unit.neuralInterfaceActive,
