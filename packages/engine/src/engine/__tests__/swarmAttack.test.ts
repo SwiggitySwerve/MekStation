@@ -3,6 +3,7 @@ import type { IGameEvent, IGameSession } from '@/types/gameplay';
 
 import { acceptAttributedReplayEvent } from '@/lib/events/replay/ReplayEventAcceptance';
 import { bindLegacyJsonImage } from '@/lib/events/replay/ReplayLegacySourceAdapters';
+import { requestAIMovement, type IAIPlayer } from '@/simulation/ai/IAIPlayer';
 import {
   Facing,
   GameEventType,
@@ -30,7 +31,7 @@ import {
 import { type ISwarmFacts } from '@/utils/gameplay/physicalAttacks/swarmAttack';
 import { isPhaseActivationEligible } from '@/utils/gameplay/unitOperability';
 
-import { createMinimalGrid } from '../GameEngine.helpers';
+import { createMinimalGrid, toAIUnitState } from '../GameEngine.helpers';
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
 
 const SQUAD = 'battlearmor/Elemental Battle Armor [Laser](Sqd5)';
@@ -206,6 +207,26 @@ it('does not stop its host ending a turn where the squad is', () => {
       { sequencedTurns: true },
     ).canEndGround,
   ).toBe(true);
+});
+
+// ComputeToHitIsImpossible.java:489: the rider is no enemy of its own.
+it('does not draw the computer to move toward, face or flee the rider', () => {
+  const { attacker, target } = units(attached());
+  const player = { playMovementPhase: jest.fn(() => null) };
+  requestAIMovement(
+    player as unknown as IAIPlayer,
+    toAIUnitState(target, [], 4),
+    createMinimalGrid(3),
+    { walkMP: 3, runMP: 5, jumpMP: 0 },
+    [toAIUnitState(attacker, [], 4)],
+    {},
+  );
+  expect(player.playMovementPhase).toHaveBeenCalledWith(
+    expect.anything(),
+    expect.anything(),
+    expect.anything(),
+    [],
+  );
 });
 
 it('lets go when ordered', () => {

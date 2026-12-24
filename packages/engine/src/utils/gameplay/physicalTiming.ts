@@ -92,6 +92,7 @@ export function isAdjacentEnemy(
 export function movementAttack(
   unit: Pick<
     IUnitGameState,
+    | 'combatState'
     | 'prone'
     | 'isStuck'
     | 'hexesMovedThisTurn'
@@ -100,6 +101,8 @@ export function movementAttack(
     | 'usedMechanicalJumpBoosterThisTurn'
   >,
 ): 'charge' | 'dfa' | null {
+  // Infantry.java:396-403 and ProtoMek.java:1024-1031: neither attack.
+  if (isSmallUnit(unit) || unit.combatState?.kind === 'proto') return null;
   if (unit.prone || unit.isStuck || unit.hexesMovedThisTurn <= 0) return null;
   if (unit.movementThisTurn === MovementType.Run && !unit.movedBackwardThisTurn)
     return 'charge';
