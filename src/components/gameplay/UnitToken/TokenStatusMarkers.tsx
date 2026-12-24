@@ -4,6 +4,8 @@ import type { IUnitToken } from '@/types/gameplay';
 
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 
+import motion from '../effects/boardMotion.module.css';
+import { MotionClip } from '../effects/MotionClip';
 import { tokenSideBodyColor } from './tokenVisuals';
 
 /** Top edge of the token chrome (HEX_SIZE 40 sprite plus selection ring). */
@@ -61,28 +63,27 @@ export function TokenStatusMarkers({
         </g>
       )}
       {isActive && (
-        <g
-          data-testid={`unit-active-marker-${token.unitId}`}
-          data-side={token.side}
-          data-reduced-motion={reducedMotion ? 'true' : undefined}
+        <MotionClip
+          x={-CHEVRON_HALF_WIDTH - 3}
+          y={chevronTipY - CHEVRON_HEIGHT - 6}
+          width={2 * CHEVRON_HALF_WIDTH + 6}
+          height={CHEVRON_HEIGHT + 9}
         >
-          <path
-            d={`M ${-CHEVRON_HALF_WIDTH} ${chevronTipY - CHEVRON_HEIGHT} L 0 ${chevronTipY} L ${CHEVRON_HALF_WIDTH} ${chevronTipY - CHEVRON_HEIGHT} Z`}
-            fill={tokenSideBodyColor(token.side, false)}
-            stroke="#f8fafc"
-            strokeWidth={1.5}
-            strokeLinejoin="round"
-          />
-          {!reducedMotion && (
-            <animateTransform
-              attributeName="transform"
-              type="translate"
-              values="0 0; 0 -3; 0 0"
-              dur="1.2s"
-              repeatCount="indefinite"
+          <g
+            data-testid={`unit-active-marker-${token.unitId}`}
+            data-side={token.side}
+            data-reduced-motion={reducedMotion ? 'true' : undefined}
+            className={reducedMotion ? undefined : motion.bob}
+          >
+            <path
+              d={`M ${-CHEVRON_HALF_WIDTH} ${chevronTipY - CHEVRON_HEIGHT} L 0 ${chevronTipY} L ${CHEVRON_HALF_WIDTH} ${chevronTipY - CHEVRON_HEIGHT} Z`}
+              fill={tokenSideBodyColor(token.side, false)}
+              stroke="#f8fafc"
+              strokeWidth={1.5}
+              strokeLinejoin="round"
             />
-          )}
-        </g>
+          </g>
+        </MotionClip>
       )}
     </g>
   );

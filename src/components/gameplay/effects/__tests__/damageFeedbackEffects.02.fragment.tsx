@@ -156,7 +156,7 @@ describe('PersistentEffectsLayer', () => {
       />,
     );
 
-    expect(container.querySelector('animate')).toBeNull();
+    expect(container.querySelector('animate, [class]')).toBeNull();
   });
 
   it('smoke and fire titles are available inside the layer', () => {

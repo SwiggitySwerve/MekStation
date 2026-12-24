@@ -8,6 +8,7 @@ import { useTabletopProjection } from '@/components/gameplay/HexMapDisplay/Table
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 import { TokenUnitType } from '@/types/gameplay';
 
+import motion from './boardMotion.module.css';
 import {
   DAMAGE_EFFECT_FIRE_SYMBOL_ID,
   DAMAGE_EFFECT_SMOKE_SYMBOL_ID,
@@ -23,6 +24,7 @@ import {
 } from './damageEffectHelpers';
 import { DebrisCloud } from './DebrisCloud';
 import { EngineFire } from './EngineFire';
+import { MotionClip } from './MotionClip';
 import { SmokePuff } from './SmokePuff';
 
 export interface PersistentEffectsLayerProps {
@@ -193,6 +195,8 @@ function projectPersistentEffects(
     );
 }
 
+const FLAME_PATH = 'M 0 -18 C 10 -8 12 4 0 16 C -12 5 -9 -8 0 -18 Z';
+
 export interface DamageEffectDefinitionsProps {
   readonly prefersReducedMotion?: boolean;
 }
@@ -203,58 +207,45 @@ export function DamageEffectDefinitions({
   return (
     <defs data-testid="damage-effect-definitions">
       <g id={DAMAGE_EFFECT_SMOKE_SYMBOL_ID}>
-        <circle cx={-5} cy={2} r={6} fill="#9ca3af" opacity={0.58}>
-          {!prefersReducedMotion && (
-            <>
-              <animate
-                attributeName="cy"
-                values="6;-8"
-                dur="1200ms"
-                repeatCount="indefinite"
-              />
-              <animate
-                attributeName="opacity"
-                values="0.3;0.68;0"
-                dur="1200ms"
-                repeatCount="indefinite"
-              />
-            </>
-          )}
-        </circle>
-        <circle cx={5} cy={-2} r={8} fill="#6b7280" opacity={0.42}>
-          {!prefersReducedMotion && (
-            <>
-              <animate
-                attributeName="cy"
-                values="4;-12"
-                dur="1450ms"
-                repeatCount="indefinite"
-              />
-              <animate
-                attributeName="opacity"
-                values="0.24;0.55;0"
-                dur="1450ms"
-                repeatCount="indefinite"
-              />
-            </>
-          )}
-        </circle>
+        <MotionClip x={-12} y={-21} width={26} height={34}>
+          <circle
+            cx={-5}
+            cy={2}
+            r={6}
+            fill="#9ca3af"
+            opacity={0.58}
+            className={prefersReducedMotion ? undefined : motion.smokeLow}
+          />
+          <circle
+            cx={5}
+            cy={-2}
+            r={8}
+            fill="#6b7280"
+            opacity={0.42}
+            className={prefersReducedMotion ? undefined : motion.smokeHigh}
+          />
+        </MotionClip>
       </g>
       <g id={DAMAGE_EFFECT_FIRE_SYMBOL_ID}>
-        <path
-          d="M 0 -18 C 10 -8 12 4 0 16 C -12 5 -9 -8 0 -18 Z"
-          fill="#f97316"
-          opacity={0.95}
-        >
+        <g opacity={0.95}>
+          <path d={FLAME_PATH} fill="#f97316" />
           {!prefersReducedMotion && (
-            <animate
-              attributeName="fill"
-              values="#f97316;#facc15;#ef4444;#f97316"
-              dur="760ms"
-              repeatCount="indefinite"
-            />
+            <>
+              <path
+                d={FLAME_PATH}
+                fill="#facc15"
+                opacity={0}
+                className={motion.fireYellow}
+              />
+              <path
+                d={FLAME_PATH}
+                fill="#ef4444"
+                opacity={0}
+                className={motion.fireRed}
+              />
+            </>
           )}
-        </path>
+        </g>
         <path
           d="M 0 -8 C 5 -2 5 6 0 12 C -5 6 -4 -2 0 -8 Z"
           fill="#fef3c7"

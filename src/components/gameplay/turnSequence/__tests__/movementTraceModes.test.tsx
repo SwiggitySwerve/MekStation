@@ -219,11 +219,9 @@ describe('movement arrow rendering', () => {
     const pending = arrow(trace({ mode: MovementType.Walk, draft: true }));
     expect(pending).toHaveAttribute('data-state', 'pending');
     expect(pending).toHaveAttribute('data-motion', 'flow');
-    const flow = pending.querySelector('[data-flow] animate');
-    expect(flow).toHaveAttribute('attributeName', 'stroke-dashoffset');
-    expect(Number(flow!.getAttribute('from'))).toBeGreaterThan(
-      Number(flow!.getAttribute('to')),
-    );
+    // Each leg's dashes slide towards its end by one period, 2 + 14.
+    const flow = document.querySelector<SVGElement>('[data-flow] .flow');
+    expect(flow!.style.getPropertyValue('--flow-period')).toBe('16px');
     expect(pending.querySelector('[data-end-marker]')).toHaveAttribute(
       'data-end-marker',
       'open',
@@ -232,8 +230,7 @@ describe('movement arrow rendering', () => {
     const locked = arrow(trace({ mode: MovementType.Walk, draft: false }));
     expect(locked).toHaveAttribute('data-state', 'locked');
     expect(locked).toHaveAttribute('data-motion', 'static');
-    expect(locked.querySelector('animate')).toBeNull();
-    expect(locked.querySelector('[data-flow]')).toBeNull();
+    expect(document.querySelector('[data-flow]')).toBeNull();
     expect(locked.querySelector('[data-end-marker]')).toHaveAttribute(
       'data-end-marker',
       'solid',
@@ -243,7 +240,8 @@ describe('movement arrow rendering', () => {
   it('runs walk and run flow at different rhythms', () => {
     const dash = (mode: MovementType) => {
       document.body.innerHTML = '';
-      return arrow(trace({ mode, draft: true }))
+      arrow(trace({ mode, draft: true }));
+      return document
         .querySelector('[data-flow]')!
         .getAttribute('stroke-dasharray');
     };
@@ -254,7 +252,7 @@ describe('movement arrow rendering', () => {
     const pending = arrow(trace({ mode: MovementType.Run, draft: true }), true);
     expect(pending).toHaveAttribute('data-state', 'pending');
     expect(pending).toHaveAttribute('data-motion', 'static');
-    expect(pending.querySelector('animate')).toBeNull();
+    expect(document.querySelector('[data-flow]')).toBeNull();
     expect(pending.querySelector('[stroke-dasharray]')).toBeTruthy();
     expect(pending.querySelectorAll('[data-chevron]').length).toBeGreaterThan(
       0,
