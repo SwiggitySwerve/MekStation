@@ -11,6 +11,10 @@ import '@testing-library/jest-dom';
 import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
+import { recruitRosterEntry } from '@/lib/campaign/markets/hiredRecruit';
+import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
+import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
 import { PilotStatus, PilotType, type IPilot } from '@/types/pilot';
 
 // =============================================================================
@@ -236,5 +240,30 @@ describe('PersonnelSidePanel', () => {
     expect(screen.getByTestId('stub-assignment-panel')).toHaveTextContent(
       'Assignment: pilot-orphaned',
     );
+  });
+
+  it('tells what a hired administrator does instead of calling them deleted', () => {
+    mockUsePilotById.mockReturnValue(null);
+    useCampaignRosterStore.setState({
+      pilots: [
+        recruitRosterEntry(
+          {
+            id: 'a',
+            name: 'Katrina',
+            role: CampaignPersonnelRole.ADMIN_LOGISTICS,
+            experienceLevel: MarketExperienceLevel.REGULAR,
+            skills: { technician: 4 },
+          },
+          new Date(0),
+        ),
+      ],
+    });
+    render(<PersonnelSidePanel pilotId="hired-a" isOpen onClose={jest.fn()} />);
+    expect(
+      screen.getByText(/^Admin \(Logistics\), Administration 5\+\./),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Abilities' }));
+    expect(screen.queryByText(/deleted/)).toBeNull();
+    useCampaignRosterStore.setState({ pilots: [] });
   });
 });
