@@ -462,7 +462,7 @@ describe.each(LEVELS)('carrier alignment at %s detail', (level) => {
     expect(bounds[0].lo[0] + bounds[0].hi[0]).toBeLessThan(0);
     expect((bounds[1].lo[0] + bounds[1].hi[0]) / 2).toBeCloseTo(0.6, 2);
     // The isolated plate can take only the launcher. The full Panther
-    // carries the laser above it (mountPantherGuns.test.ts).
+    // carries the laser above it (galleryPantherGuns.test.ts).
     expect(crosses(meshTree(a.weapons[0]), meshTree(a.weapons[1]))).toBe(true);
     for (const names of [
       ['Medium Pulse Laser', 'Streak SRM 4'],

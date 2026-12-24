@@ -2,6 +2,7 @@
  * Stock and custom weapons on the prepared Panther.
  * @spec openspec/changes/automate-gallery-hardpoints/specs/unit-sprite-system/spec.md
  */
+import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
 import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 
 import { describeWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
@@ -83,6 +84,31 @@ function row(location: L, names: readonly string[]): IMiniatureMount[] {
   }));
 }
 
+/** The triangles of `surfaces` that `rest` does not have. */
+function trianglesOnlyIn(
+  surfaces: readonly IMiniatureSurface[],
+  rest: readonly IMiniatureSurface[],
+): IMiniatureSurface[] {
+  const keys = ({ positions, indices }: IMiniatureSurface) =>
+    Array.from({ length: indices.length / 3 }, (_, t) =>
+      [0, 1, 2]
+        .map((c) => {
+          const at = indices[t * 3 + c] * 3;
+          return positions.slice(at, at + 3).join();
+        })
+        .sort()
+        .join('|'),
+    );
+  const kept = new Set(rest.flatMap(keys));
+  return surfaces.flatMap((surface) => {
+    const all = keys(surface);
+    const indices = surface.indices.filter(
+      (_, i) => !kept.has(all[Math.floor(i / 3)]),
+    );
+    return indices.length ? [{ ...surface, indices }] : [];
+  });
+}
+
 for (const level of LEVELS)
   describeWithModels('Prepared Panther on ' + level, () => {
     const options = { assetId, table, level, tonnage, bodySurfaces: [] };
@@ -157,6 +183,26 @@ for (const level of LEVELS)
         table.sectionCuts,
       ).surfaces;
       const torso = meshTree(stripped);
+      // The armor of one arm section alone: what its own cut takes away, less
+      // what the cuts further down the arm take.
+      const without = (section: SectionId) =>
+        segmentBodySurfaces(
+          body,
+          sectionSubtree(section, table.configuration),
+          table.sectionCuts,
+        ).surfaces;
+      const arms = new Map(
+        [
+          [SectionId.LEFT_UPPER_ARM, SectionId.LEFT_FOREARM],
+          [SectionId.RIGHT_UPPER_ARM, SectionId.RIGHT_FOREARM],
+        ].flatMap(([upper, forearm]) => {
+          const upperOnly = without(forearm);
+          return [
+            [forearm, meshTree(trianglesOnlyIn(body, upperOnly))],
+            [upper, meshTree(trianglesOnlyIn(upperOnly, without(upper)))],
+          ] as const;
+        }),
+      );
       const size = gunExtents('laser.s2', level, { tonnage });
       const { placements } = assembleCustomMount(
         { ...options, loadout: full },
@@ -181,6 +227,11 @@ for (const level of LEVELS)
           ) {
             const part = meshTree([...gun, ...hardware.supports]);
             expect([seat.id, crosses(part, torso)]).toEqual([seat.id, true]);
+          }
+          if (seat.location === L.LEFT_ARM || seat.location === L.RIGHT_ARM) {
+            const part = meshTree([...gun, ...hardware.supports]);
+            const held = crosses(part, arms.get(seat.section)!);
+            expect([seat.id, held]).toEqual([seat.id, true]);
           }
           return hardware;
         },
