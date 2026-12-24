@@ -36,7 +36,7 @@ export interface IMeshCheck {
   readonly triangles: number;
 }
 
-export function bounds(mesh: Mesh): IBounds {
+export function bounds(mesh: readonly (readonly Vec3[])[]): IBounds {
   const lo: [number, number, number] = [Infinity, Infinity, Infinity];
   const hi: [number, number, number] = [-Infinity, -Infinity, -Infinity];
   for (const t of mesh)

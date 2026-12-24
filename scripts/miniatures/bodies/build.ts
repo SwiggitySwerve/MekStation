@@ -19,6 +19,7 @@ import { shadowHawk } from './shadowhawk';
 import { stinger, STINGER_PRINT } from './stinger';
 import { encodeStl, isFiniteMesh, readTriangles } from './stlFile';
 import { trebuchet, TREBUCHET_INPUTS } from './trebuchet';
+import { valkyrie } from './valkyrie';
 
 export interface IBodyEntry {
   /** Downloaded files the body is built from. */
@@ -62,6 +63,7 @@ export const BODIES: Readonly<Record<string, IBodyEntry>> = {
     ]),
   ),
   shadowhawk: { make: () => shadowHawk() },
+  valkyrie: { inputs: [], make: valkyrie },
   stinger: fromPrint(STINGER_PRINT, stinger),
   cyclops: fromPrint(CYCLOPS_PRINT, cyclops),
   trebuchet: {
