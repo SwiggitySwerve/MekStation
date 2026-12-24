@@ -112,7 +112,7 @@ interface ICritProbabilityOptions {
   readonly pLocationZeroArmor?: number;
   /**
    * Probability that a successful TAC roll produces at least one
-   * crit (any 2d6 roll ≥ 8). Per `getCriticalHitCount` thresholds:
+   * crit (any 2d6 roll ≥ 8). Per `rollCriticalHits` thresholds:
    * 8-9 = 1 crit, 10-11 = 2 crits, 12 = 3 crits → P(≥1 crit | TAC)
    * = P(2d6 ≥ 8) = 15/36 ≈ 0.4167.
    */

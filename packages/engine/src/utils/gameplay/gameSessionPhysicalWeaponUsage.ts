@@ -266,7 +266,11 @@ export function resolveWeaponsFiredForPhysicalAttack(
   ) {
     return usage.weaponsFiredThisTurn;
   }
-  if (attackType === 'push') {
+  if (
+    attackType === 'push' ||
+    attackType === 'find-club' ||
+    attackType === 'club'
+  ) {
     return usage.weaponsFiredFromEitherArm;
   }
   if (
