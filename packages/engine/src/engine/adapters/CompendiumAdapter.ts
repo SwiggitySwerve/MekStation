@@ -57,6 +57,7 @@ import { explicitQuadVeeConversionModeFromUnitData } from './CompendiumAdapter.c
 import {
   mekEquipment,
   unitEquipment,
+  squadEquipment,
   vehicleOrFighterEquipment,
 } from './CompendiumAdapter.equipment';
 import { recordField, stringField } from './CompendiumAdapter.fields';
@@ -227,6 +228,7 @@ export function adaptUnitFromData(
     ...(vehicle
       ? { walkMP: vehicle.walkMP, runMP: vehicle.runMP, jumpMP: vehicle.jumpMP }
       : {}),
+    ...(vehicle?.unitHeight ? { unitHeight: vehicle.unitHeight } : {}),
   };
   const gyroType = gyroTypeFromUnitData(unitData);
   const ammoState = {
@@ -315,6 +317,7 @@ function adaptSmallUnit(
     ...placement,
     id: fullUnit.id,
     ...unitEquipment(fullUnit),
+    ...('battleArmorInit' in facts ? squadEquipment(fullUnit, weapons) : {}),
     heat: 0,
     movementThisTurn: MovementType.Stationary,
     hexesMovedThisTurn: 0,
