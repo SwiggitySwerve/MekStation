@@ -13,7 +13,7 @@ import { encodeStl, readTriangles } from '../bodies/stlFile';
 const parts = crusader();
 const mesh = parts.flatMap(({ mesh }) => mesh);
 const pinned =
-  '4243bb258b84457e71b222750346b2aad99516c38a28db357eaff9215a14a265';
+  'c42219afff9f744c9f93b1f9d49b646769554852a6a075f38ddbbce89b5b5952';
 const named = (name: string) => parts.find((p) => p.name === name)!.mesh;
 
 /** X where a line along X through (y, z) meets a triangle, if it does. */

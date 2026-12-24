@@ -24,8 +24,8 @@ export function chest(part: AddPart): void {
       [
         [63.1, -4.2, 4.2, 4.8, 8.7, 1],
         [66, -4.7, 4.7, 5, 10.1, 1.1],
-        [72.4, -5, 5, 5.5, 11, 1.1],
-        [73, -4.8, 4.8, 6, 10.4, 1],
+        [74, -5.2, 5.2, 5.5, 11.2, 1.1],
+        [74.8, -5, 5, 6, 10.6, 1],
       ],
       [at([0, 9, 65.1], [0, -0.2, 1]), at([0, 9, 67.2], [0, -0.2, 1])],
     ),
@@ -39,9 +39,9 @@ export function chest(part: AddPart): void {
     'ct-breastbone',
     facing(
       [
-        [3, -6, 6, 72, 84.4, 1.4],
-        [10, -5.2, 5.2, 72.2, 83.4, 1],
-        [14, -4.6, 4.6, 72.8, 81.2, 0.6],
+        [3, -6, 6, 74, 84.4, 1.4],
+        [10, -5.2, 5.2, 74.4, 83.4, 1],
+        [14, -4.6, 4.6, 75.4, 81.2, 0.6],
       ],
       [at([0, 13, 79.1], [0, 0.18, 1])],
     ),
@@ -84,10 +84,10 @@ export function chest(part: AddPart): void {
       'chest-side',
       facing(
         [
-          [-5, 5.5, 16.4, 72.6, 86.2, 2.1],
-          [3, 4.6, 17.6, 71.4, 87.6, 2.6],
-          [10.4, 6, 17.5, 71, 85.4, 2.1],
-          [12, 7.4, 16.9, 72, 83.9, 1.8],
+          [-5, 5.5, 16.4, 74.2, 86.2, 2.1],
+          [3, 4.6, 17.7, 73.6, 87.6, 2.6],
+          [7.6, 6, 17.6, 73.4, 86, 2.1],
+          [9.4, 7.4, 16.9, 74.2, 84.4, 1.8],
         ],
         [Y0(1.2)],
       ),
@@ -95,19 +95,19 @@ export function chest(part: AddPart): void {
     side(
       'breast',
       armour([
-        ...breast(4.5, 0, 1.6),
-        ...breast(12.8, 0, 0),
-        ...breast(15, 1.35, 0),
+        ...breast(() => 4.5, 0, 1.6),
+        ...breast((x) => 12.9 - Math.max(0, x - 9) * 0.55, 0, 0),
+        ...breast((x) => 15.8 - (x - 3) * 0.24, 1.2, 0),
       ]),
     );
     side(
       'chest-clip',
-      tile([16.4, 11.75, 72.9], [0.2, 0.8, -0.6], 1.7, 1.1, 0.75, 0.25),
+      tile([16.3, 8.9, 75.2], [0.3, 0.8, -0.5], 1.7, 1.1, 0.75, 0.25),
     );
     for (const x of [7.4, 11.2])
       side(
         'frame-chest-slot-' + (x < 9 ? 'inner' : 'outer'),
-        tile([x, 11, 85.05], [0, 0.19, 1], 2.1, 0.6, 0.14, 0.05),
+        tile([x, 9.6, 85.35], [0, 0.19, 1], 2.1, 0.6, 0.14, 0.05),
       );
     // Ribbed cuffs between the collar and the shoulder.
     const cuff = Array.from({ length: 10 }, (_, i): Vec3[] => {
@@ -123,23 +123,29 @@ export function chest(part: AddPart): void {
   });
 }
 
-/** Breastplate outline in front view, drawn in by `inset`, its roof raised by `lift`. */
-const breast = (y: number, inset: number, lift: number): Vec3[] =>
+/** Breastplate outline in front view, wider than tall and turned outboard.
+ * `depth` sets how far each corner stands forward, `inset` draws the outline
+ * in, and `lift` raises its roof. */
+const breast = (
+  depth: (x: number) => number,
+  inset: number,
+  lift: number,
+): Vec3[] =>
   (
     [
-      [4.6, 70.6, 1, 1],
-      [12.6, 70.6, -0.7, 1],
-      [15.3, 74, -1, 0.7],
-      [16.3, 81.8, -1, -0.4],
-      [14.3, 84.7, -0.8, -1],
+      [4.4, 73.3, 1, 1],
+      [12.6, 73.3, -1.5, 1],
+      [15.9, 76, -2, 0.7],
+      [16.8, 82, -2.1, -0.4],
+      [14.5, 84.7, -1.6, -1],
       [4.9, 84.7, 0.6, -1],
-      [2.9, 82.4, 1, -0.7],
-      [2.9, 72.9, 1, 0.6],
+      [2.7, 82.4, 1, -0.7],
+      [2.7, 75.2, 1, 0.6],
     ] as const
   ).map(
     ([x, z, i, j]): Vec3 => [
       x + i * inset,
-      y,
+      depth(x),
       z + j * inset + (z > 80 ? lift : 0),
     ],
   );
