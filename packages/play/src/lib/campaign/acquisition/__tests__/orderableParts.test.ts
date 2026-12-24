@@ -176,3 +176,24 @@ it('refuses a saved order in a group closed before the save', () => {
     }),
   ).toMatch(/do not allow buying common Armor/);
 });
+
+it('takes the units found for a stored order, whatever the options say now', () => {
+  const stored = {
+    ...campaign({ allowClanEquipment: false }),
+    shoppingList: { items: [{ id: 'a', partId: 'clan-er-ppc' }] },
+  };
+  const save = (splitFrom: string) =>
+    savedOrderRefusal(
+      stored as never,
+      {
+        ...stored,
+        shoppingList: {
+          items: [
+            { id: 'b', partId: 'clan-er-ppc', splitFrom, status: 'in_transit' },
+          ],
+        },
+      } as never,
+    );
+  expect(save('a')).toBeUndefined();
+  expect(save('never-ordered')).toMatch(/Clan/);
+});

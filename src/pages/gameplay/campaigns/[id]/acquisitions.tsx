@@ -6,6 +6,7 @@ import { useDayWarningGate } from '@/components/campaign/useDayWarningGate';
 import { useStarMap } from '@/components/campaign/useStarMap';
 import { shownArrival } from '@/lib/campaign/acquisition/heldDeliveries';
 import { orderableParts } from '@/lib/campaign/acquisition/orderableParts';
+import { partAvailability } from '@/lib/campaign/acquisition/partTechnology';
 import { searchOdds } from '@/lib/campaign/acquisition/searchOdds';
 import {
   companyPartPrice,
@@ -132,6 +133,13 @@ export default function AcquisitionsPage(): React.ReactElement {
       {feedback ?? (
         <AcquisitionsPanel
           parts={parts}
+          availabilityOf={(partId) =>
+            partAvailability(
+              campaign,
+              partId,
+              campaign.currentDate.getUTCFullYear(),
+            )
+          }
           shoppingList={{
             items: shoppingList.items.map((item) =>
               item.status === 'in_transit' && item.deliveryDate
