@@ -240,8 +240,8 @@ describe('hosted planner movement capability from the delivered session', () => 
     expect(serverCapability).toMatchObject({ walkMP: 3, runMP: 5, jumpMP: 0 });
 
     // Launch: the viewer's cold join delivers the opening roster.
-    const viewer = await joinedViewer(host, HOST_PLAYER);
     host.attachSocket(quietSocket(), GUEST_PLAYER);
+    const viewer = await joinedViewer(host, HOST_PLAYER);
     const opening = await plannerFrom(viewer.session());
     expect(opening.session.currentState.sequencedTurns).toBe(true);
     expect(opening.viewer).toBe(GameSide.Player);

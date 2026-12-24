@@ -258,25 +258,24 @@ export class ServerMatchHostUnitControl {
   }
 
   /**
-   * Commanders who are away and have no reconnect time running yet. In a
-   * hosted match only those a connected teammate could stand in for: the
-   * battle waits for the others, because their time would end in defeat.
-   * After a restart all of them, once any seated player is connected: each
-   * is awaited as one who just lost the connection.
+   * Commanders who are away and not given up on; the caller skips those
+   * whose reconnect time runs already. In a hosted match nobody, until a
+   * seated player is connected; from then on every one of them, whether or
+   * not they ever opened the battle. In a mission only those who did
+   * (`hasOpened`): the others are waited for without a reconnect time.
    */
-  unannouncedAbsentees(restarted: boolean): readonly string[] {
+  unannouncedAbsentees(
+    hasOpened: (playerId: string) => boolean,
+  ): readonly string[] {
     const connected = this.host.connectedSince();
     const slots = this.crew?.slots;
-    const opened =
-      restarted &&
-      Array.from(slots?.keys() ?? []).some((id) => connected.has(id));
+    if (slots && !Array.from(slots.keys()).some((id) => connected.has(id)))
+      return [];
     return this.commanders().filter(
       (playerId) =>
         !this.lost.has(playerId) &&
         !connected.has(playerId) &&
-        (!slots ||
-          opened ||
-          this.teammatesOf(playerId).some((other) => connected.has(other))),
+        (Boolean(slots) || hasOpened(playerId)),
     );
   }
 
