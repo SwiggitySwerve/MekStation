@@ -31,6 +31,7 @@ import {
 import { checkAndQueueDamagePSRs } from '../gameSessionPSR';
 import { coordToKey } from '../hexMath';
 import { effectiveSessionGrid } from '../sessionTerrain';
+import { appendMineImplantReaction } from '../suicideImplants';
 import {
   enterMinedHex,
   enterMinedSteps,
@@ -112,9 +113,12 @@ export function appendMineEffects<Log extends ICombatLog>(
       current = checkAndQueueDamagePSRs(current);
     },
     strikeUnit: (unitId, damage, hex) => {
-      current = mineBlow(vehicleInput(unitId), damage, hex).reduce(
-        appendEvent,
-        current,
+      const blow = mineBlow(vehicleInput(unitId), damage, hex);
+      current = appendMineImplantReaction(
+        blow.reduce(appendEvent, current),
+        blow,
+        { d6Roller, grid },
+        hex ?? entryAt(current.currentState.units, unitId).position,
       );
     },
     infernoVehicle: (unitId) => {

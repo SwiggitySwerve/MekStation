@@ -1732,6 +1732,7 @@
   "packages/engine/src/utils/gameplay/infantry/__tests__/ranged.test.ts",
   "packages/engine/src/utils/gameplay/infantry/__tests__/state.test.ts",
   "packages/engine/src/utils/gameplay/infantry/__tests__/weaponDamageClass.test.ts",
+  "packages/engine/src/utils/gameplay/minefields/__tests__/infantryMines.test.ts",
   "packages/engine/src/utils/gameplay/minefields/__tests__/mineBlasts.test.ts",
   "packages/engine/src/utils/gameplay/minefields/__tests__/minefieldSetting.test.ts",
   "packages/engine/src/utils/gameplay/minefields/__tests__/randomMinefields.test.ts",

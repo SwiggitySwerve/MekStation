@@ -11,6 +11,7 @@ import {
   type ICombatLog,
   type IDamageAppliedPayload,
   type IGameEvent,
+  type IHexCoordinate,
   type IHexGrid,
   type ITrooperKilledPayload,
   type IUnitGameState,
@@ -52,9 +53,12 @@ interface IImplantDice {
 const implantDamage = (troopers: number): number => Math.round(troopers * 0.57);
 
 /** Every other unit in the hex of `sourceId`, friend or foe. */
-function sharingHex(log: ICombatLog, sourceId: string): IUnitGameState[] {
-  const source = entryAt(log.currentState.units, sourceId);
-  const hex = coordToKey(source.position);
+function sharingHex(
+  log: ICombatLog,
+  sourceId: string,
+  at = entryAt(log.currentState.units, sourceId).position,
+): IUnitGameState[] {
+  const hex = coordToKey(at);
   return Object.values(log.currentState.units).filter(
     (unit) =>
       unit.id !== sourceId &&
@@ -251,15 +255,44 @@ export function appendImplantReactions<Log extends ICombatLog>(
   events: readonly IGameEvent[],
   dice: IImplantDice,
 ): Log {
-  let next = log;
-  for (const hit of implantedLosses(log.currentState.units, events)) {
-    const platoon = entryAt(next.currentState.units, hit.unitId);
-    const damage = implantDamage(hit.damage);
-    if (damage <= 0) continue;
-    for (const { id, side } of sharingHex(next, platoon.id)) {
-      if (side !== platoon.side)
-        next = strike(next, platoon.id, id, damage, dice);
-    }
-  }
-  return next;
+  return implantedLosses(log.currentState.units, events).reduce(
+    (next, { unitId, damage }) => blastEnemies(next, unitId, damage, dice),
+    log,
+  );
+}
+
+/** What `dead` troopers of an implanted platoon do to the enemies around. */
+function blastEnemies<Log extends ICombatLog>(
+  log: Log,
+  platoonId: string,
+  dead: number,
+  dice: IImplantDice,
+  at?: IHexCoordinate,
+): Log {
+  const { side } = entryAt(log.currentState.units, platoonId);
+  const damage = implantDamage(dead);
+  if (damage <= 0) return log;
+  return sharingHex(log, platoonId, at)
+    .filter((unit) => unit.side !== side)
+    .reduce((next, { id }) => strike(next, platoonId, id, damage, dice), log);
+}
+
+/**
+ * The same for the troopers a mine in `at` killed: a mine's victim is its own
+ * source, which `implantedLosses` takes for a detonation.
+ */
+export function appendMineImplantReaction<Log extends ICombatLog>(
+  log: Log,
+  blow: readonly IGameEvent[],
+  dice: IImplantDice,
+  at: IHexCoordinate,
+): Log {
+  return blow.reduce((next, event) => {
+    if (event.type !== GameEventType.DamageApplied) return next;
+    const { unitId, damage } = event.payload as IDamageAppliedPayload;
+    const unit = entryAt(next.currentState.units, unitId);
+    return unit.combatState?.kind === 'platoon' && carriesSuicideImplants(unit)
+      ? blastEnemies(next, unitId, damage, dice, at)
+      : next;
+  }, log);
 }
