@@ -1111,12 +1111,11 @@ function createStore(dir) {
     // unwritable: put() fails open later, and the dir holds no entries
   }
   const entryPath = (key) => path.join(dir, key.slice(0, 2), `${key}.json`);
-  const writeEntry = (key, entry, flag = 'w') => {
+  const writeEntry = (key, entry) => {
     fs.mkdirSync(path.dirname(entryPath(key)), { recursive: true });
     fs.writeFileSync(
       entryPath(key),
       JSON.stringify({ ...entry, key, version: KEY_VERSION }),
-      { flag },
     );
   };
   return {
@@ -1130,16 +1129,6 @@ function createStore(dir) {
     },
     put(key, entry) {
       writeEntry(key, entry);
-    },
-    /** Seed imports cannot overwrite local results, including rejections. */
-    putIfAbsent(key, entry) {
-      try {
-        writeEntry(key, entry, 'wx');
-        return true;
-      } catch (error) {
-        if (error.code === 'EEXIST') return false;
-        throw error;
-      }
     },
     touch(key) {
       const now = new Date();
@@ -1299,7 +1288,7 @@ function jestArgs({ projects, shard, passthrough }) {
   ];
 }
 
-/** The result-affecting options, shared by native runs and local seed import. */
+/** The options of a run that can change a test's result. */
 function cacheExecOptions({ projects, passthrough }) {
   return [
     ...projects.map((project) => `project=${project}`),
@@ -1542,7 +1531,6 @@ module.exports = {
   analyzeSource,
   batchFiles,
   buildFileIndex,
-  cacheExecOptions,
   createJestExecutor,
   createKeyer,
   createStore,

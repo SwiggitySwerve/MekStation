@@ -200,7 +200,7 @@ read source bytes; personnel BV also uses source bytes. A paired census must
 describe that limit and report catalog-versus-regeneration differences separately.
 No workflow wiring or catalog regeneration is included here.
 
-## Object parity and scoreboard output
+## Object parity output
 
 The following export is object regeneration work; schedule full-corpus execution
 through the coordinator's census slot. It calls the existing converter owners
@@ -230,23 +230,6 @@ catalog-behind/C2 ruling at main `3e96c2283`; it does not automatically classify
 future differences. Known classes include mech rules levels, Omni fields, Clan
 names, slot-only equipment, Ares configuration, Tripod center-leg keys, Patchwork
 armor, FrankenMek donor tonnage and aerospace source tech type.
-
-Render the scoreboard without starting any calculations:
-
-```sh
-node scripts/ci/committed-catalog-scoreboard.mjs --emitted <emitter-output>
-# After the committed-input detailed census completes at the same SHA:
-node scripts/ci/committed-catalog-scoreboard.mjs \
-  --emitted <emitter-output> --census <completed-census-output>
-```
-
-It writes `committed-catalog-summary.md`, with identity, object parity and
-source-text numeric parity on three separate lines. Numeric reading reuses
-S0a's `readCensusResults` and requires a completed same-commit run evaluating the
-exact emitted bytes. Interrupted or partial artifacts cannot supply numbers.
-The source-text total covers the three personnel families; the family table
-states their CI/runtime limit explicitly. Identity and object drift are measured
-independently of the numerical result.
 
 ## Nightly numerical policy and explicit input labels
 
@@ -309,5 +292,4 @@ Focused proof:
 ```sh
 node node_modules/jest/bin/jest.js --selectProjects unit --maxWorkers=1 --runTestsByPath scripts/__tests__/committed-catalog-sources.test.ts
 node node_modules/jest/bin/jest.js --selectProjects unit --maxWorkers=1 --runTestsByPath scripts/__tests__/committed-catalog-parity.test.ts
-node --test scripts/ci/committed-catalog-scoreboard.test.mjs
 ```

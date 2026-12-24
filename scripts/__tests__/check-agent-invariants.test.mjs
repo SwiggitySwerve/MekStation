@@ -40,8 +40,6 @@ afterEach(() => {
 // (also as path.join parts) or a spawn of `npx` with `['jest', …]`.
 const JEST_LAUNCH_RE =
   /\bnpx jest\b|jest[/\\'",\s]+bin[/\\'",\s]+jest\.js|\[\s*['"]jest['"]\s*,/;
-// Starts Jest only through a module it loads (cached-tests.js).
-const JEST_LAUNCHER_FILES = new Set(['scripts/jest/seed-tests.js']);
 const RUN_FILE_RE =
   /\b(?:node|npx tsx|tsx)\s+(?:-[\w-]+(?:=\S+)?\s+)*([\w./-]+\.[cm]?[jt]sx?)\b/g;
 const NPM_RUN_RE =
@@ -56,8 +54,7 @@ function startsJest(command, scripts, readFile, seen = new Set()) {
   for (const [, file] of command.matchAll(RUN_FILE_RE)) {
     // node --test files run node:test, not Jest.
     if (/(^|\/)__tests__\/|\.test\.[cm]?[jt]sx?$/.test(file)) continue;
-    if (JEST_LAUNCHER_FILES.has(file) || JEST_LAUNCH_RE.test(readFile(file)))
-      return true;
+    if (JEST_LAUNCH_RE.test(readFile(file))) return true;
   }
   for (const [, name = 'test'] of command.matchAll(NPM_RUN_RE)) {
     if (seen.has(name) || !Object.hasOwn(scripts, name)) continue;
@@ -592,9 +589,6 @@ describe('check-agent-invariants planted-violation & real-tree proof', () => {
       ),
       // test is `jest`.
       'planted `npm test`': plant('npm test -- --ci'),
-      'planted seed-tests.js': plant(
-        'node scripts/jest/seed-tests.js --import seed.json',
-      ),
       // test:coverage is `jest --coverage`.
       'planted `npm run test:coverage`': plant('npm run test:coverage'),
       // verify:full → … && npm run validate:combat && …

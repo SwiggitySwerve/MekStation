@@ -21,12 +21,11 @@ Run a script from the repository root. Most have a command in [`package.json`](.
 
 ## Battles and campaigns
 
-| Folder              | What it does                                                                      | Commands                                |
-| ------------------- | --------------------------------------------------------------------------------- | --------------------------------------- |
-| `simulation/`       | Plays many battles without a screen; set-ups are in `configs/`                    | `simulate`                              |
-| `perf/`             | Times the battle engine                                                           | `perf:engine`                           |
-| `campaign-cutover/` | Rehearses moving saved campaigns to the new format, on copies                     | `cutover:rehearse`                      |
-| `verification/`     | Optional models of reconnecting, saving and shared orders; nothing else runs them | [`README.md`](./verification/README.md) |
+| Folder              | What it does                                                   | Commands           |
+| ------------------- | -------------------------------------------------------------- | ------------------ |
+| `simulation/`       | Plays many battles without a screen; set-ups are in `configs/` | `simulate`         |
+| `perf/`             | Times the battle engine                                        | `perf:engine`      |
+| `campaign-cutover/` | Rehearses moving saved campaigns to the new format, on copies  | `cutover:rehearse` |
 
 ## Building and running the app
 
@@ -46,7 +45,7 @@ Run a script from the repository root. Most have a command in [`package.json`](.
 | `jest/`        | Runs unit tests by package and remembers results                                | `test:*`                           |
 | `playwright/`  | Runs browser tests and divides them between machines                            | `test:e2e`                         |
 | `e2e/`         | Prepares data and servers for browser tests                                     |                                    |
-| `maintenance/` | Finds clean-up work; draws the app icons                                        | `maintain:scan`                    |
+| `maintenance/` | Draws the app icons                                                             |                                    |
 | `lib/`         | Code that several of these folders and the commit hook share                    |                                    |
 | `__tests__/`   | Tests of the build, checks and workflows. Other tests sit beside what they test |                                    |
 

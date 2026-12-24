@@ -565,7 +565,7 @@ export type IPSRTriggeredPayload = {
   /**
    * Per `structure-psr-reason-as-discriminated-code` (PR E): canonical
    * `PSRTrigger` enum value paired with the human-readable `reason`
-   * string. Display consumers (`EventLogDisplay`, `format-event-log.ts`)
+   * string. Display consumers (`EventLogDisplay`)
    * keep reading `reason`; filter / aggregate consumers
    * (`MetricsCollector`) read `reasonCode` for
    * machine-readable filtering. OPTIONAL for back-compat with NDJSON
