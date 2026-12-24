@@ -100,7 +100,7 @@
     "next": "^16.5.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "svg-pathdata": "6.0.3",
+    "svg-pathdata": "9.0.0",
     "tailwindcss": "^4.3.5",
     "three": "0.182.0",
     "ws": "^8.23.4",
