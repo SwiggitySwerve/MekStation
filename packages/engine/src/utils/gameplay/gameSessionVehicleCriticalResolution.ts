@@ -1,7 +1,7 @@
 import { EngineType } from '@/types/construction/EngineType';
 import {
   VehicleLocation,
-  type VTOLLocation,
+  VTOLLocation,
 } from '@/types/construction/UnitLocation';
 import {
   GamePhase,
@@ -20,6 +20,7 @@ import { itemAt } from '@/utils/indexed';
 
 import type { D6Roller } from './diceTypes';
 import type { INativeHitEventWriter } from './nativeAttackHitEvents';
+import type { IStruckVehicle } from './vehicleAirborneCrash';
 
 import { armorPiercingCriticalModifier } from './armorPiercing';
 import { selectSlotFromLocation } from './criticalHitResolution/selection';
@@ -261,6 +262,37 @@ function explodeWeapon(
       ...(destroyed ? { destroyed, destructionCause: 'damage' as const } : {}),
     },
     moreRolls: destroyed ? 0 : 1,
+  };
+}
+
+/**
+ * The rotor a melee blow takes off a VTOL whatever its armor did. A vehicle
+ * already brought to a stop, or wrecked, is left as it is.
+ */
+export function destroyStruckRotor(
+  output: INativeHitEventWriter,
+  targetId: string,
+  { vehicle, unit }: IStruckVehicle,
+): IStruckVehicle & { readonly criticals: readonly VehicleCritKind[] } {
+  if (vehicle.destroyed || vehicle.motive.immobilized) {
+    return { vehicle, unit, criticals: [] };
+  }
+  const struck = applyVehicleCritEffect(
+    vehicle,
+    { dice: [0, 0], roll: 0, kind: 'rotor_destroyed' },
+    { engineType: EngineType.STANDARD, hasAmmoInSlot: false },
+  );
+  const critical = emitVehicleCriticalEvents(
+    output,
+    targetId,
+    VTOLLocation.ROTOR,
+    struck.applied,
+    struck.state.destroyed,
+  );
+  return {
+    vehicle: struck.state,
+    unit: critical ? applyCriticalHitToUnit(unit, critical) : unit,
+    criticals: ['rotor_destroyed'],
   };
 }
 

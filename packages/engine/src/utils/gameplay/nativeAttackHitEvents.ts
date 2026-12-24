@@ -58,6 +58,8 @@ export interface INativeAttackHit {
   readonly physical?: boolean;
   /** A lance blow, which may pierce the armor it leaves. */
   readonly lance?: boolean;
+  /** A melee blow that takes off the rotor of a VTOL it hits. */
+  readonly destroysRotor?: boolean;
   /** The board, for what the target stands on or falls into. */
   readonly grid?: IHexGrid;
 }
@@ -232,6 +234,7 @@ export function resolveNativeMeleeHitEvents(input: {
   readonly d6Roller: D6Roller;
   readonly grid?: IHexGrid;
   readonly lance?: boolean;
+  readonly destroysRotor?: boolean;
   /** The physical phase when left out. */
   readonly phase?: GamePhase;
 }): readonly IGameEvent[] | null {

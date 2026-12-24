@@ -25,6 +25,9 @@ export interface IChooseBestPhysicalAttackOptions {
   /** The hand weapons are read from these slots. */
   attackerCriticalSlots?: CriticalSlotManifest;
   targetArcFromTorso?: FiringArc;
+  targetArcFromFeet?: FiringArc;
+  muleKick?: boolean;
+  attackerIsTripod?: boolean;
   targetProne?: boolean;
   weaponsFiredFromLeftArm?: readonly string[];
   weaponsFiredFromRightArm?: readonly string[];

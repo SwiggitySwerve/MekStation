@@ -1,4 +1,5 @@
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
+import { FiringArc } from '@/types/gameplay';
 import { hasNoArms } from '@/utils/gameplay/quirkModifiers';
 
 import type { IPhysicalAttackInput, IPhysicalAttackRestriction } from './types';
@@ -6,6 +7,7 @@ import type { IPhysicalAttackInput, IPhysicalAttackRestriction } from './types';
 import { HULL_DOWN_KICK_BLOCKED_REASON } from '../hullDownRestrictions';
 import { physicalElevationRestriction } from './elevation';
 import { selectedLegFired } from './jumpJetAttackEligibility';
+import { kickLegLocation } from './kickLeg';
 import {
   anyFrontLegDestroyed,
   anyKickLegDestroyed,
@@ -19,6 +21,7 @@ import {
   meleeWeaponNeedsHand,
   meleeWeaponPriorActionRestriction,
   selectedArmCarryingCargo,
+  selectedArmLocation,
   selectedArmShieldRaised,
   selectedPunchArmDestroyed,
   zweihanderDeclarationRestriction,
@@ -41,6 +44,25 @@ export function canPunch(
       allowed: false,
       reason: 'Only Meks can punch',
       reasonCode: 'AttackerNotMek',
+    };
+  }
+
+  // PunchAttackAction.java:160-163: a quad's arm locations are front legs.
+  if (input.attackerIsQuad) {
+    return {
+      allowed: false,
+      reason: 'Quad Meks cannot punch',
+      reasonCode: 'AttackerQuad',
+    };
+  }
+
+  // PunchAttackAction.java:265-277 lets a prone Mek punch only a vehicle in its
+  // own hex, which the distance rule already refuses.
+  if (input.attackerProne) {
+    return {
+      allowed: false,
+      reason: 'Cannot punch while prone',
+      reasonCode: 'AttackerProne',
     };
   }
 
@@ -137,6 +159,25 @@ export function canPunch(
     };
   }
 
+  // The torso's facing: each arm reaches forward and to its own side, a
+  // tripod's only forward (PunchAttackAction.java:241-282).
+  const arc = input.targetArcFromTorso;
+  const side =
+    selectedArmLocation(input) === 'left_arm'
+      ? FiringArc.Left
+      : FiringArc.Right;
+  if (
+    arc !== undefined &&
+    arc !== FiringArc.Front &&
+    (input.attackerIsTripod || arc !== side)
+  ) {
+    return {
+      allowed: false,
+      reason: 'Target is not in the arm arc',
+      reasonCode: 'TargetNotInArc',
+    };
+  }
+
   return { allowed: true };
 }
 
@@ -181,12 +222,12 @@ export function canKick(
   }
 
   const actuators = input.componentDamage.actuators;
-  // A mule kick also needs the front legs, which a quad carries in its arm
-  // locations (KickAttackAction.java:215-222). All four hips must work, which
-  // the hip rule below already asks (TWRulesPhysical.java:415-423).
+  // A quad needs all four legs, the front two in its arm locations
+  // (KickAttackAction.java:215-221). All four hips must work, which the hip
+  // rule below already asks (TWRulesPhysical.java:415-423).
   if (
     anyKickLegDestroyed(input) ||
-    (input.muleKick && anyFrontLegDestroyed(input))
+    (input.attackerIsQuad && anyFrontLegDestroyed(input))
   ) {
     return {
       allowed: false,
@@ -220,7 +261,13 @@ export function canKick(
     };
   }
 
-  if (selectedLegFired(input, input.limb === 'leftLeg' ? 'left' : 'right')) {
+  // Only the leg that kicks (KickAttackAction.java:231-236).
+  const legFired = kickLegLocation(input).endsWith('_arm')
+    ? input.limb === 'leftLeg'
+      ? input.leftFrontLegWeaponFiredThisTurn === true
+      : input.rightFrontLegWeaponFiredThisTurn === true
+    : selectedLegFired(input, input.limb === 'leftLeg' ? 'left' : 'right');
+  if (legFired) {
     return {
       allowed: false,
       reason: 'A weapon fired from the selected leg this turn',
@@ -246,6 +293,19 @@ export function canKick(
       allowed: false,
       reason: elevationRestriction,
       reasonCode: 'TargetElevationNotInRange',
+    };
+  }
+
+  // Forward only, unless a quad mule kicks behind (KickAttackAction.java:253-272).
+  if (
+    input.targetArcFromFeet !== undefined &&
+    input.targetArcFromFeet !== FiringArc.Front &&
+    !input.muleKick
+  ) {
+    return {
+      allowed: false,
+      reason: 'Target is not in the leg arc',
+      reasonCode: 'TargetNotInArc',
     };
   }
 

@@ -33,6 +33,7 @@ import {
 } from './physicalAttacks';
 import { physicalAttackCircumstances } from './physicalAttacks/circumstances';
 import { physicalAttackUnitHeight } from './physicalAttacks/elevation';
+import { frontLegsFired } from './physicalAttacks/kickLeg';
 import { raisedShieldArms } from './shields';
 import { waterDepthAtPosition } from './waterDepth';
 
@@ -367,6 +368,7 @@ function buildTacOpsFields(
     rightReadyJumpJetCount: context.rightReadyJumpJetCount,
     leftLegWet: context.leftLegWet,
     rightLegWet: context.rightLegWet,
+    ...frontLegsFired(attackerWeaponUsage),
     leftLegWeaponFiredThisTurn: legWeaponFiredThisTurn(
       attackerState,
       context,

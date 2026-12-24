@@ -6,6 +6,7 @@ import { raisedShieldArms } from '../shields';
 import { physicalAttackCircumstances } from './circumstances';
 import { isTargetDirectlyAhead, isTargetInFrontArc } from './displacement';
 import { physicalAttackUnitHeight } from './elevation';
+import { frontLegsFired } from './kickLeg';
 import {
   type IPhysicalAttackInput,
   isPhysicalAirborneVtolOrWigeTarget,
@@ -276,6 +277,7 @@ export function buildEligibilityBaseInput(options: {
     rightLegWet: context.rightLegWet,
     leftLegWeaponFiredThisTurn: context.leftLegWeaponFiredThisTurn,
     rightLegWeaponFiredThisTurn: context.rightLegWeaponFiredThisTurn,
+    ...frontLegsFired(context),
     standingAttackerHeightAboveTargetHeight:
       context.standingAttackerHeightAboveTargetHeight,
     proneTargetElevationInRange: context.proneTargetElevationInRange,

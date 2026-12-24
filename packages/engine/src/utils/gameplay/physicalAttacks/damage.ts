@@ -21,6 +21,7 @@ import {
   getJumpJetAttackDamage,
   type JumpJetAttackSelectedLeg,
 } from './jumpJetAttackEligibility';
+import { kickActuatorDestroyed } from './kickLeg';
 import { selectedArmActuatorDown } from './restrictionLimbValidationHelpers';
 import { spikeChargeDamage } from './spikes';
 import { getThrashAttackDamageForWeight } from './thrashEligibility';
@@ -168,7 +169,7 @@ function talonLocationForKick(
   input: IPhysicalAttackInput,
   limb: 'leftLeg' | 'rightLeg',
 ): 'leftLeg' | 'rightLeg' | 'leftArm' | 'rightArm' {
-  if (!input.attackerIsQuad) return limb;
+  if (!input.attackerIsQuad || input.muleKick) return limb;
   return limb === 'leftLeg' ? 'leftArm' : 'rightArm';
 }
 
@@ -271,9 +272,14 @@ export function calculatePunchDamage(input: IPhysicalAttackInput): number {
 }
 
 export function calculateKickDamage(input: IPhysicalAttackInput): number {
-  let damage =
-    Math.floor(input.attackerTonnage / KICK_DAMAGE_DIVISOR) *
-    tsmMultiplier(input);
+  // The kicking leg's upper and lower actuators each halve the kick
+  // (KickAttackAction.java:109-124).
+  let multiplier = tsmMultiplier(input);
+  if (kickActuatorDestroyed(input, ActuatorType.UPPER_LEG)) multiplier /= 2;
+  if (kickActuatorDestroyed(input, ActuatorType.LOWER_LEG)) multiplier /= 2;
+  let damage = Math.floor(
+    Math.floor(input.attackerTonnage / KICK_DAMAGE_DIVISOR) * multiplier,
+  );
   if (selectedKickLegHasWorkingTalons(input)) {
     damage = Math.round(damage * 1.5);
   }
