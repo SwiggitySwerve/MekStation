@@ -12,7 +12,7 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
-import { removeSquadSwarmState } from '../attackLinks';
+import { removePlatoonSwarmState, removeSquadSwarmState } from '../attackLinks';
 
 /** Break the link between an attached squad and its host. */
 export function releaseSwarm(
@@ -35,6 +35,14 @@ export function releaseSwarm(
             },
           }
         : {}),
+      ...(combatState?.kind === 'platoon'
+        ? {
+            combatState: {
+              ...combatState,
+              state: removePlatoonSwarmState(combatState.state),
+            },
+          }
+        : {}),
     },
   };
   for (const [id, unit] of Object.entries(next)) {
@@ -51,7 +59,19 @@ export function applySwarmAttached(
 ): IGameState {
   const squad = state.units[unitId];
   const host = state.units[targetUnitId];
-  if (!squad || !host || squad.combatState?.kind !== 'squad') return state;
+  const combat = squad?.combatState;
+  if (!squad || !host || !combat) return state;
+  if (combat.kind !== 'squad' && combat.kind !== 'platoon') return state;
+  const combatState =
+    combat.kind === 'squad'
+      ? {
+          ...combat,
+          state: { ...combat.state, swarmingUnitId: targetUnitId },
+        }
+      : {
+          ...combat,
+          state: { ...combat.state, swarmingUnitId: targetUnitId },
+        };
   return {
     ...state,
     units: {
@@ -60,13 +80,7 @@ export function applySwarmAttached(
         ...squad,
         isSwarming: true,
         position: host.position,
-        combatState: {
-          ...squad.combatState,
-          state: {
-            ...squad.combatState.state,
-            swarmingUnitId: targetUnitId,
-          },
-        },
+        combatState,
       },
       [targetUnitId]: { ...host, swarmedByUnitId: unitId },
     },

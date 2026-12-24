@@ -77,6 +77,10 @@ export interface IInfantryCombatState {
   readonly cannotLegAttack?: true;
   readonly mountainTroops?: true;
   readonly motion?: 'umu';
+  /** The platoon's damage per trooper; without it the platoon cannot swarm. */
+  readonly damagePerTrooper?: number;
+  /** The 'Mech the platoon is attached to, while it swarms one. */
+  swarmingUnitId?: string;
   /** True when `survivingTroopers === 0` OR the platoon has routed. */
   destroyed: boolean;
 }
@@ -110,6 +114,7 @@ interface ICreateInfantryCombatStateParams {
   readonly cannotLegAttack?: true;
   readonly mountainTroops?: true;
   readonly motion?: 'umu';
+  readonly damagePerTrooper?: number;
 }
 
 /**
@@ -139,6 +144,9 @@ export function createInfantryCombatState(
     ...(params.cannotLegAttack && { cannotLegAttack: true }),
     ...(params.mountainTroops && { mountainTroops: true }),
     ...(params.motion && { motion: params.motion }),
+    ...(params.damagePerTrooper !== undefined && {
+      damagePerTrooper: params.damagePerTrooper,
+    }),
     destroyed: false,
   };
 }
@@ -169,6 +177,7 @@ export function createInfantryCombatStateFromUnit(
     cannotLegAttack: unit.canLegAttack ? undefined : true,
     mountainTroops: unit.isMountainTroops ? true : undefined,
     motion: unit.motionType === SquadMotionType.UMU ? 'umu' : undefined,
+    damagePerTrooper: unit.damagePerTrooper,
     fieldGunCrew: crew,
     fieldGunAmmo: ammo,
   });

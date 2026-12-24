@@ -37,11 +37,11 @@ export function antiMekFacts(
 ): IAntiMekFacts | undefined {
   const targetQuirks = target.unitQuirks ?? [];
   if (attacker.combatState?.kind === 'platoon') {
-    const { mountainTroops } = attacker.combatState.state;
+    const { mountainTroops, swarmingUnitId } = attacker.combatState.state;
     return {
       burdened: false,
       jumpedOnBooster: false,
-      swarming: false,
+      swarming: swarmingUnitId !== undefined,
       targetQuirks,
       mountainTroops,
     };

@@ -6,6 +6,7 @@ import type {
 
 import type { IPhysicalAttackContext } from './gameSessionPhysicalHelpers';
 
+import { swarmHostId } from './battlearmor/swarm';
 import { createPhysicalAttackResolvedEvent } from './gameEvents';
 import { appendEvent } from './gameSessionCore';
 import {
@@ -103,13 +104,6 @@ function canonicalBrushOffTargetUnitType(unitType: string | undefined): string {
   return unitType?.toLowerCase().replace(/[^a-z0-9]/g, '') ?? '';
 }
 
-function swarmingHostId(
-  target: IGameSession['currentState']['units'][string] | undefined,
-): string | undefined {
-  if (target?.combatState?.kind !== 'squad') return undefined;
-  return target.combatState.state.swarmingUnitId;
-}
-
 export function targetIsSwarmingInfantryOnAttacker(
   attackerId: string,
   target: IGameSession['currentState']['units'][string] | undefined,
@@ -124,7 +118,7 @@ export function targetIsSwarmingInfantryOnAttacker(
     return false;
   }
 
-  const hostId = swarmingHostId(target);
+  const hostId = swarmHostId(target);
   return hostId === undefined || hostId === attackerId;
 }
 

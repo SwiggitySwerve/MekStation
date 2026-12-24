@@ -29,6 +29,7 @@ import {
   appendPhysicalLocationDamage,
   resolvePhysicalLocationDamage,
 } from '../gameSessionPhysicalLocationDamage';
+import { damageGroups } from '../infantry/platoonFire';
 import { fallWaterDepth } from '../movement/fallDrop';
 import {
   terrainAt,
@@ -95,11 +96,59 @@ function swarmers(session: IGameSession) {
   });
 }
 
+/** One lot of swarm damage on the swarm table, recorded and applied. */
+function appendSwarmHit(
+  session: IGameSession,
+  hit: {
+    readonly squadId: string;
+    readonly hostId: string;
+    readonly location: CombatLocation;
+    readonly damage: number;
+    readonly d6Roller: D6Roller;
+  },
+): IGameSession {
+  const { squadId, hostId, location, damage, d6Roller } = hit;
+  const { units, turn } = session.currentState;
+  const phase = GamePhase.WeaponAttack;
+  const target = units[hostId];
+  const current = appendEvent(
+    session,
+    createSwarmDamageEvent({
+      gameId: session.id,
+      sequence: session.events.length,
+      turn,
+      phase,
+      unitId: squadId,
+      targetUnitId: hostId,
+      damage,
+      locationLabel: location,
+    }),
+  );
+  if (!target || damage <= 0) return current;
+  return appendPhysicalLocationDamage({
+    session: current,
+    turn,
+    unitId: hostId,
+    sourceUnitId: squadId,
+    d6Roller,
+    phase,
+    damageResult: resolvePhysicalLocationDamage(
+      current,
+      target,
+      location,
+      damage,
+      d6Roller,
+      null,
+    ),
+  });
+}
+
 /**
- * Each attached squad hits its host once: an automatic hit on the swarm table
- * that also earns a critical roll wherever it lands, even for no damage
- * (ComputeToHit.java:1239-1256, SwarmWeaponAttackHandler.java,
- * Mek.java:3014-3022).
+ * Each attached unit hits its host: an automatic hit on the swarm table. A
+ * squad hits once and also earns a critical roll wherever it lands, even for no
+ * damage (ComputeToHit.java:1239-1256, SwarmWeaponAttackHandler.java,
+ * Mek.java:3014-3022). A platoon's fire lands in groups of 2, each with its own
+ * location and no extra critical roll (InfantryWeaponHandler.java:100-119).
  */
 export function resolveSwarmDamage(
   session: IGameSession,
@@ -107,7 +156,7 @@ export function resolveSwarmDamage(
 ): IGameSession {
   let current = session;
   for (const { squad, host } of swarmers(session)) {
-    const { units, turn } = current.currentState;
+    const { units } = current.currentState;
     const attacker = units[squad.id];
     const target = units[host.id];
     if (
@@ -118,55 +167,38 @@ export function resolveSwarmDamage(
     ) {
       continue;
     }
-    const location = swarmHitLocation(d6Roller() + d6Roller());
-    const damage = swarmDamage(attacker);
-    current = appendEvent(
-      current,
-      createSwarmDamageEvent({
-        gameId: current.id,
-        sequence: current.events.length,
-        turn,
-        phase: GamePhase.WeaponAttack,
-        unitId: squad.id,
-        targetUnitId: host.id,
+    const platoon = attacker.combatState?.kind === 'platoon';
+    const total = swarmDamage(attacker);
+    for (const damage of platoon ? damageGroups(total, 2) : [total]) {
+      const struck = current.currentState.units[host.id];
+      if (!struck || !getUnitOperability(struck).onField) break;
+      const location = swarmHitLocation(d6Roller() + d6Roller());
+      current = appendSwarmHit(current, {
+        squadId: squad.id,
+        hostId: host.id,
+        location,
         damage,
-        locationLabel: location,
-      }),
-    );
-    const phase = GamePhase.WeaponAttack;
-    if (damage > 0) {
-      current = appendPhysicalLocationDamage({
-        session: current,
-        turn,
+        d6Roller,
+      });
+      if (platoon) continue;
+      const hit = location.replace('_rear', '') as CombatLocation;
+      if (
+        current.currentState.units[host.id]?.destroyedLocations.includes(hit)
+      ) {
+        continue;
+      }
+      current = appendPhysicalCriticalChecks(current, {
         unitId: host.id,
         sourceUnitId: squad.id,
         d6Roller,
-        phase,
-        damageResult: resolvePhysicalLocationDamage(
-          current,
-          target,
-          location,
-          damage,
-          d6Roller,
-          null,
+        locations: [hit],
+        criticalHitModifier: hardenedCriticalModifier(
+          { location, armorDamage: damage },
+          target.armorTypeByLocation,
         ),
+        phase: GamePhase.WeaponAttack,
       });
     }
-    const hit = location.replace('_rear', '') as CombatLocation;
-    if (current.currentState.units[host.id]?.destroyedLocations.includes(hit)) {
-      continue;
-    }
-    current = appendPhysicalCriticalChecks(current, {
-      unitId: host.id,
-      sourceUnitId: squad.id,
-      d6Roller,
-      locations: [hit],
-      criticalHitModifier: hardenedCriticalModifier(
-        { location, armorDamage: damage },
-        target.armorTypeByLocation,
-      ),
-      phase,
-    });
   }
   return current;
 }
@@ -200,7 +232,6 @@ export function resolveJumpShakeOff(
     if (
       !unit ||
       !gameUnit ||
-      combat?.kind !== 'squad' ||
       unit.movementThisTurn !== MovementType.Jump ||
       !getUnitOperability(unit).onField
     ) {
@@ -215,7 +246,9 @@ export function resolveJumpShakeOff(
     const check: IPendingPSR = {
       entityId: unit.id,
       reason: 'Shake off swarming infantry',
-      additionalModifier: ground + (combat.state.hasMagneticClaws ? 5 : 4),
+      additionalModifier:
+        ground +
+        (combat?.kind === 'squad' && combat.state.hasMagneticClaws ? 5 : 4),
       triggerSource: squad.id,
     };
     const targetNumber = pilotingTargetFor(
@@ -246,6 +279,7 @@ export function resolveJumpShakeOff(
     current = dislodgeByJump(current, squad.id, {
       jumpMpUsed: jumpMpUsed(current, unit.id),
       intoWater: grid ? fallWaterDepth(grid, unit.position) > 0 : false,
+      d6Roller: input.d6Roller,
     });
   }
   return current;

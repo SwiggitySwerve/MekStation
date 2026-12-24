@@ -257,22 +257,20 @@ export function adaptInfantryConstruction(
   if (state.secondaryWeapon && state.secondaryWeaponCount > 0 && !secondary)
     unresolvedWeapons.push(state.secondaryWeapon);
 
+  let damagePerTrooper: number | undefined;
   if (primary) {
     const tag = /\btag\b|infantrytag/i.test(
       `${state.secondaryWeaponId ?? ''} ${state.secondaryWeapon ?? ''}`,
     );
     const ranged =
       secondary && !tag && state.secondaryWeaponCount > 1 ? secondary : primary;
-    const line = infantryLine(
-      ranged,
-      infantryDamagePerTrooper({
-        primaryDamage: primary.infantryDamage,
-        secondaryDamage: secondary?.infantryDamage,
-        squadSize: state.squadSize,
-        secondaryPerSquad: secondary ? state.secondaryWeaponCount : 0,
-      }),
-      troopers,
-    );
+    damagePerTrooper = infantryDamagePerTrooper({
+      primaryDamage: primary.infantryDamage,
+      secondaryDamage: secondary?.infantryDamage,
+      squadSize: state.squadSize,
+      secondaryPerSquad: secondary ? state.secondaryWeaponCount : 0,
+    });
+    const line = infantryLine(ranged, damagePerTrooper, troopers);
     equipment.push({
       id: line.id,
       location: PLATOON_LOCATION,
@@ -363,6 +361,7 @@ export function adaptInfantryConstruction(
     isAugmented: state.isAugmented,
     augmentationType: state.augmentationType,
     canSwarm: state.hasAntiMechTraining,
+    ...(damagePerTrooper !== undefined && { damagePerTrooper }),
     canLegAttack: platoonMayAttackLegs({
       motion: source.motionType,
       encumberingArmor: state.armorFlags?.includes('encumberingarmor') === true,

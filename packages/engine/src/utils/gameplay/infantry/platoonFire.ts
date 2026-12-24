@@ -9,9 +9,9 @@
  *  - enhanced prosthetic tail: +0.21 per trooper at range 0 (:219-224);
  *  - beast mounts: at range 0, the mount's vehicle damage, or its burst dice
  *    against conventional infantry (:233-244).
- * Also absent: glancing blows (-4 on the cluster roll, :101-107), swarming and
- * point-blank building shots (every trooper hits, :112-119), and
- * non-penetrating weapons (:265-272).
+ * Also absent: glancing blows (-4 on the cluster roll, :101-107), point-blank
+ * building shots (every trooper hits, :112-119), and non-penetrating weapons
+ * (:265-272). A swarming platoon's fire is in `battlearmor/swarm.ts`.
  */
 
 import { INFANTRY_PRIMARY_WEAPON_DAMAGE_CAP } from '@/utils/construction/infantry/primaryWeaponDamage';

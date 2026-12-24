@@ -70,7 +70,9 @@ function antiMekWorth(
   const damage =
     attackType === 'swarm'
       ? // One turn of swarm damage; what later turns add is not counted.
-        swarmDamage(unit) + CRITICAL_ROLL_WORTH
+        // Only a squad's swarm brings a critical roll with it.
+        swarmDamage(unit) +
+        (unit.combatState?.kind === 'squad' ? CRITICAL_ROLL_WORTH : 0)
       : option.damage.targetDamage + CRITICAL_ROLL_WORTH;
   return getProbability(option.toHit.finalToHit) * damage;
 }

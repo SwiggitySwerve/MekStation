@@ -1,6 +1,6 @@
 /**
- * Battle armor swarm attacks: who is attached, what the squad does each turn
- * and where it lands (MegaMek 48fcb2f64). The attack roll is in
+ * Swarm attacks of battle armor and platoons: who is attached, what it does
+ * each turn and where it lands (MegaMek 48fcb2f64). The attack roll is in
  * `physicalAttacks/swarmAttack.ts`, the battle's events in `swarmSession.ts`.
  */
 
@@ -17,8 +17,9 @@ import { getSurvivingTroopers } from './state';
 export function swarmHostId(
   unit: Pick<IUnitGameState, 'combatState'> | undefined,
 ): string | undefined {
-  return unit?.combatState?.kind === 'squad'
-    ? unit.combatState.state.swarmingUnitId
+  const combat = unit?.combatState;
+  return combat?.kind === 'squad' || combat?.kind === 'platoon'
+    ? combat.state.swarmingUnitId
     : undefined;
 }
 
@@ -57,9 +58,14 @@ export function swarmStatusLines(
  * that are not missiles, body mounted or infantry arms (a squad weapon once per
  * active trooper), two per suit for a myomer booster, one per vibro claw and
  * one per suit for TSM implants (BattleArmor.java:1463-1501,
- * SwarmWeaponAttackHandler.java:65-74).
+ * SwarmWeaponAttackHandler.java:65-74). A platoon does its weapons' fire.
  */
 export function swarmDamage(unit: IUnitGameState): number {
+  // Every trooper of a platoon hits (InfantryWeaponHandler.java:110-119).
+  if (unit.combatState?.kind === 'platoon') {
+    const { damagePerTrooper = 0, survivingTroopers } = unit.combatState.state;
+    return Math.round(damagePerTrooper * survivingTroopers);
+  }
   if (unit.combatState?.kind !== 'squad') return 0;
   const squad = unit.combatState.state;
   const active = getSurvivingTroopers(squad);

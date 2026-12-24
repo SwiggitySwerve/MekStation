@@ -2,6 +2,7 @@ import { type IUnitGameState, MovementType } from '@/types/gameplay';
 
 import type { IEligibilityContext } from './eligibilityContext';
 
+import { swarmHostId } from '../battlearmor/swarm';
 import { paysForSpotting } from '../designatorMarkers';
 import { raisedShieldArms } from '../shields';
 import { physicalAttackCircumstances } from './circumstances';
@@ -27,11 +28,6 @@ function canonicalBrushOffTargetUnitType(
   return unit.unitType?.toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
-function swarmingHostId(unit: IUnitGameState): string | undefined {
-  if (unit.combatState?.kind !== 'squad') return undefined;
-  return unit.combatState.state.swarmingUnitId;
-}
-
 function targetIsSwarmingInfantryOnAttacker(
   attackerId: string,
   target: IUnitGameState,
@@ -41,7 +37,7 @@ function targetIsSwarmingInfantryOnAttacker(
   const canonical = canonicalBrushOffTargetUnitType(target);
   if (canonical !== 'infantry' && canonical !== 'battlearmor') return false;
 
-  const hostId = swarmingHostId(target);
+  const hostId = swarmHostId(target);
   return hostId === undefined || hostId === attackerId;
 }
 

@@ -18,7 +18,11 @@ import { createEventBase } from '../gameEvents/base';
 import { appendUnitDestroyedEvent } from '../gameSessionAttackResolutionHelpers';
 import { appendEvent } from '../gameSessionEvents';
 import { rollTrooper } from '../gameSessionSmallUnitResolution';
-import { trooperIndexOf } from '../infantry/smallUnitLocations';
+import { platoonCasualties } from '../infantry/platoonDamage';
+import {
+  PLATOON_LOCATION,
+  trooperIndexOf,
+} from '../infantry/smallUnitLocations';
 import { swarmHostId } from './swarm';
 
 function livingTroopers(log: ICombatLog, squadId: string): string[] {
@@ -108,6 +112,63 @@ export function appendSwarmEnd<Log extends ICombatLog>(
   );
 }
 
+/**
+ * Points on a shaken-off platoon, not doubled for open ground
+ * (TWGameManager.java:25140, SwarmShakeOffHandler.java).
+ */
+function hitPlatoon<Log extends ICombatLog>(
+  session: Log,
+  platoonId: string,
+  points: number,
+): Log {
+  const unit = session.currentState.units[platoonId];
+  if (unit?.combatState?.kind !== 'platoon') return session;
+  const alive = unit.structure[PLATOON_LOCATION] ?? 0;
+  const losses = Math.min(
+    alive,
+    platoonCasualties({
+      points,
+      inOpen: false,
+      damageDivisor: unit.combatState.state.damageDivisor,
+      areaEffect: false,
+    }),
+  );
+  if (losses <= 0) return session;
+  const { phase, turn } = session.currentState;
+  const current = appendEvent(
+    session,
+    createDamageAppliedEvent({
+      gameId: session.id,
+      sequence: session.events.length,
+      turn,
+      phase,
+      unitId: platoonId,
+      location: PLATOON_LOCATION,
+      damage: losses,
+      armorRemaining: 0,
+      structureRemaining: alive - losses,
+      locationDestroyed: losses === alive,
+    }),
+  );
+  return losses === alive
+    ? appendUnitDestroyedEvent(current, {
+        turn,
+        phase,
+        unitId: platoonId,
+        cause: 'damage',
+      })
+    : current;
+}
+
+const isPlatoon = (session: ICombatLog, unitId: string): boolean =>
+  session.currentState.units[unitId]?.combatState?.kind === 'platoon';
+
+const rollDice = (count: number, d6Roller: D6Roller): number =>
+  Array.from({ length: count }, () => d6Roller()).reduce(
+    (sum, die) => sum + die,
+    0,
+  );
+
 /** A squad that lands in water drowns (MovePathHandler.java:1739-1747). */
 function drown<Log extends ICombatLog>(session: Log, squadId: string): Log {
   const { phase, turn } = session.currentState;
@@ -121,29 +182,35 @@ function drown<Log extends ICombatLog>(session: Log, squadId: string): Log {
 
 /**
  * The squad comes off a host that jumped hard: each living trooper takes one
- * point per jump MP used, or all drown in water.
+ * point per jump MP used, a platoon takes 3D6, or all drown in water.
  */
 export function dislodgeByJump<Log extends ICombatLog>(
   session: Log,
   squadId: string,
-  input: { readonly jumpMpUsed: number; readonly intoWater: boolean },
+  input: {
+    readonly jumpMpUsed: number;
+    readonly intoWater: boolean;
+    readonly d6Roller: D6Roller;
+  },
 ): Log {
-  let current = appendSwarmEnd(
-    session,
-    squadId,
-    'host_jumped',
-    input.intoWater ? 0 : input.jumpMpUsed,
-  );
+  const platoon = isPlatoon(session, squadId);
+  const damage = input.intoWater
+    ? 0
+    : platoon
+      ? rollDice(3, input.d6Roller)
+      : input.jumpMpUsed;
+  let current = appendSwarmEnd(session, squadId, 'host_jumped', damage);
   if (input.intoWater) return drown(current, squadId);
+  if (platoon) return hitPlatoon(current, squadId, damage);
   for (const location of livingTroopers(current, squadId)) {
-    current = hitTrooper(current, squadId, location, input.jumpMpUsed);
+    current = hitTrooper(current, squadId, location, damage);
   }
   return current;
 }
 
 /**
- * A falling host throws its squad off: one 2D6 hit on a random trooper, or all
- * drown in water. Rolls nothing when no squad is attached.
+ * A falling host throws its squad off: one 2D6 hit on a random trooper or on
+ * the platoon, or all drown in water. Rolls nothing when nothing is attached.
  */
 export function dislodgeByFall<Log extends ICombatLog>(
   session: Log,
@@ -155,8 +222,9 @@ export function dislodgeByFall<Log extends ICombatLog>(
   if (input.waterDepth > 0) {
     return drown(appendSwarmEnd(session, squadId, 'host_fell'), squadId);
   }
-  const damage = input.d6Roller() + input.d6Roller();
+  const damage = rollDice(2, input.d6Roller);
   const current = appendSwarmEnd(session, squadId, 'host_fell', damage);
+  if (isPlatoon(current, squadId)) return hitPlatoon(current, squadId, damage);
   const alive = livingTroopers(current, squadId);
   return alive.length === 0
     ? current

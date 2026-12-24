@@ -25,8 +25,12 @@ import {
   sharedPhysicalTargetRestriction,
 } from './restrictionValidationShared';
 
-/** What a swarm attack reads from the squad and from the 'Mech. */
+/** What a swarm attack reads from the infantry and from the 'Mech. */
 export interface ISwarmFacts extends IAntiMekFacts {
+  /** A conventional platoon, not battle armor. */
+  readonly platoon?: true;
+  /** A platoon without anti-'Mek gear, whose skill is no better than 8. */
+  readonly noAntiMekGear?: true;
   readonly activeTroopers: number;
   readonly magneticClaws: boolean;
   /** Too heavy, or without the hands for it. */
@@ -37,26 +41,52 @@ export interface ISwarmFacts extends IAntiMekFacts {
   readonly attachedToTarget: boolean;
 }
 
-/** The facts of a swarm attack, or undefined when the attacker is no squad. */
+/** The facts of a swarm attack, or undefined when the attacker is no infantry. */
 export function swarmFacts(
   attacker: IUnitGameState,
   target: IUnitGameState,
 ): ISwarmFacts | undefined {
   const shared = antiMekFacts(attacker, target);
-  if (!shared || attacker.combatState?.kind !== 'squad') return undefined;
+  if (!shared) return undefined;
+  const attached = {
+    ...shared,
+    targetSwarmed: target.swarmedByUnitId !== undefined,
+    attachedToTarget: swarmHostId(attacker) === target.id,
+  };
+  if (attacker.combatState?.kind === 'platoon') {
+    const platoon = attacker.combatState.state;
+    return {
+      ...attached,
+      platoon: true,
+      noAntiMekGear: platoon.hasAntiMechTraining ? undefined : true,
+      activeTroopers: platoon.survivingTroopers,
+      magneticClaws: false,
+      // The platoons barred from leg attacks are barred from swarming too
+      // (TestInfantry.java:678-692, InfantryMount.java:50-52).
+      cannotClimb:
+        platoon.cannotLegAttack === true ||
+        platoon.damagePerTrooper === undefined,
+      swims: platoon.motion === 'umu',
+    };
+  }
+  if (attacker.combatState?.kind !== 'squad') return undefined;
   const squad = attacker.combatState.state;
   return {
-    ...shared,
+    ...attached,
     activeTroopers: getSurvivingTroopers(squad),
     magneticClaws: squad.hasMagneticClaws === true,
     cannotClimb: squad.cannotClimbLegs === true,
     swims: squad.motion === 'umu',
-    targetSwarmed: target.swarmedByUnitId !== undefined,
-    attachedToTarget: swarmHostId(attacker) === target.id,
   };
 }
 
-/** Whether a squad may try to swarm the 'Mech in its own hex now. */
+/** A platoon needs 16 troopers, and more than 21 to do well (Compute.java:6188-6197). */
+function troopersModifier({ activeTroopers, platoon }: ISwarmFacts): number {
+  if (platoon) return activeTroopers >= 22 ? 2 : 5;
+  return activeTroopers >= 4 ? 2 : 5;
+}
+
+/** Whether a squad or platoon may try to swarm the 'Mech in its own hex now. */
 export function canSwarmAttack(
   input: IPhysicalAttackInput,
 ): IPhysicalAttackRestriction {
@@ -64,7 +94,13 @@ export function canSwarmAttack(
   if (!shared.allowed) return shared;
   const facts = input.swarm;
   if (!facts || facts.activeTroopers === 0) {
-    return blocked('Only battle armor can swarm', 'AttackerNotSquad');
+    return blocked('Only infantry can swarm', 'AttackerNotSquad');
+  }
+  if (facts.platoon && facts.cannotClimb) {
+    return blocked('This platoon cannot swarm', 'SquadCannotClimb');
+  }
+  if (facts.platoon && facts.activeTroopers < 16) {
+    return blocked('Fewer than 16 troopers are left', 'SquadCannotClimb');
   }
   if (facts.cannotClimb) {
     return blocked(
@@ -100,7 +136,7 @@ export function calculateSwarmAttackToHit(
   const modifiers: IPhysicalModifier[] = [
     {
       name: 'Troopers active',
-      value: facts.activeTroopers >= 4 ? 2 : 5,
+      value: troopersModifier(facts),
       source: 'other',
     },
     ...antiMekModifiers(input, facts),
@@ -112,12 +148,13 @@ export function calculateSwarmAttackToHit(
   if ((input.targetTonnage ?? 0) > 100) add('Superheavy target', -1, 'target');
   if (input.targetProne) add('Target prone', -2, 'target');
   if (input.targetImmobile) add('Target immobile', -4, 'target');
+  // ConvInfantry.java:279-285, as for a leg attack.
+  const skill = facts.noAntiMekGear
+    ? Math.max(input.pilotingSkill, 8)
+    : input.pilotingSkill;
   return {
-    baseToHit: input.pilotingSkill,
-    finalToHit: modifiers.reduce(
-      (sum, { value }) => sum + value,
-      input.pilotingSkill,
-    ),
+    baseToHit: skill,
+    finalToHit: modifiers.reduce((sum, { value }) => sum + value, skill),
     modifiers,
     allowed: true,
   };

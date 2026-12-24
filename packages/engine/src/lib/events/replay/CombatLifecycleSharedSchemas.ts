@@ -565,6 +565,7 @@ const infantryInitSchema = z
     augmentationType: z.string().optional(),
     canSwarm: z.boolean(),
     canLegAttack: z.boolean(),
+    damagePerTrooper: finiteNumber.optional(),
     bvBreakdown: infantryBVBreakdownSchema.optional(),
   })
   .strict();
