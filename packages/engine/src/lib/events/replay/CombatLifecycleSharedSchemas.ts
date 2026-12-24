@@ -750,6 +750,7 @@ export const gameUnitSchema = z
     designatedClusterWeaponType: z.string().optional(),
     designatedUnitType: z.enum(SPA_UNIT_TYPES).optional(),
     unitQuirks: z.array(z.string()).optional(),
+    clanSensors: z.literal(true).optional(),
     weaponQuirks: z.record(z.string(), z.array(z.string())).optional(),
     initiativeHQBonus: finiteNumber.optional(),
     initiativeCommandBonus: finiteNumber.optional(),

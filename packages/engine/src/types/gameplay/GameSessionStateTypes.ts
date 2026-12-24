@@ -781,6 +781,8 @@ export interface IUnitGameState {
   readonly cowlDamage?: number;
   /** Unit and weapon quirk ids available to attack/to-hit resolvers. */
   readonly unitQuirks?: readonly string[];
+  /** Set on a Clan unit with Improved Sensors, which reach a hex farther. */
+  readonly clanSensors?: true;
   readonly weaponQuirks?: Readonly<Record<string, readonly string[]>>;
   /** Explicit source-backed HQ initiative bonus for force-level initiative. */
   readonly initiativeHQBonus?: number;
@@ -991,6 +993,8 @@ export interface IGameState {
   readonly rangedRules?: RangedRules;
   /** The house rule of the opening. Owner: `electronicWarfare/lineRule.ts`. */
   readonly ecmLineEndsOnly?: true;
+  /** An optional rule of the opening. Owner: `electronicWarfare/probeWoodsRule.ts`. */
+  readonly probesSeeThroughWoods?: true;
   /**
    * Armor, structure and troopers each unit had at the opening, kept only when
    * damage decides the turn limit. Owner: `turnLimitOutcome.ts`.

@@ -11,6 +11,7 @@ import {
   SIMPLER_SEATBELT,
   SPRINTING,
   PRONE_ONE_ARM,
+  PROBES_THROUGH_WOODS,
 } from '@/constants/scenario/battleSetupRules';
 
 import type { ICampaignOptionMeta } from './campaignOptionMeta';
@@ -140,6 +141,14 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
     description: ECM_ENDS_ONLY.description,
     type: 'boolean',
     defaultValue: defaults.ecmLineEndsOnly ?? false,
+  },
+  probesSeeThroughWoods: {
+    key: 'probesSeeThroughWoods',
+    group: OptionGroupId.Combat,
+    label: PROBES_THROUGH_WOODS.label,
+    description: PROBES_THROUGH_WOODS.description,
+    type: 'boolean',
+    defaultValue: defaults.probesSeeThroughWoods ?? false,
   },
   useAtBScenarios: {
     key: 'useAtBScenarios',

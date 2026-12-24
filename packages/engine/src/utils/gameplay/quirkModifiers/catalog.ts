@@ -112,7 +112,6 @@ const WITHOUT_EFFECT: readonly (readonly [
   ['fine_manipulators', 'Fine Manipulators', true],
   ['hyper_actuator', 'Hyper-Extending Actuators', true],
   ['imp_com', 'Improved Communications', true],
-  ['imp_sensors', 'Improved Sensors', true],
   ['internal_bomb', 'Internal Bomb Bay', true],
   ['nimble_jumper', 'Nimble Jumper', true],
   ['rumble_seat', 'Rumble Seat', true],
@@ -184,6 +183,15 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
     category: 'campaign',
     pipelines: ['campaign'],
     combatEffect: '-1 to campaign maintenance checks',
+    isPositive: true,
+  },
+  imp_sensors: {
+    id: 'imp_sensors',
+    name: 'Improved Sensors',
+    category: 'combat',
+    pipelines: ['to-hit'],
+    combatEffect:
+      'With Active Probes See Through Woods on, works as an active probe that takes 1 off shots through or into woods up to 4 hexes away (5 for Clan units), or adds 2 hexes to a fitted probe',
     isPositive: true,
   },
   difficult_maintain: {

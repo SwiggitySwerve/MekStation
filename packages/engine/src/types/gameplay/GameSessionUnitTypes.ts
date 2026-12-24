@@ -273,6 +273,8 @@ export interface IGameUnit {
   readonly designatedUnitType?: SPAUnitType;
   /** Unit and weapon quirk ids copied into combat state for modifier resolution. */
   readonly unitQuirks?: readonly string[];
+  /** Set on a Clan unit with Improved Sensors, which reach a hex farther. */
+  readonly clanSensors?: true;
   readonly weaponQuirks?: Readonly<Record<string, readonly string[]>>;
   /**
    * Explicit source-backed per-unit HQ initiative bonus. MegaMek takes the

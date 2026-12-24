@@ -44,6 +44,7 @@ export const CONSTRUCTION_FIELDS = [
   'targetingComputerEquipment',
   'tonnage',
   'unitQuirks',
+  'clanSensors',
   'weaponFirepowerById',
   'weaponLocationById',
   'weaponQuirks',

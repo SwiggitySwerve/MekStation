@@ -42,6 +42,7 @@ import {
   calculateInterveningTerrainModifier,
   filterTargetTerrainModifierForTarget,
 } from './toHit/environmentModifiers';
+import { probeWoodsRelief } from './toHit/probeRelief';
 import {
   applySemiGuidedTag,
   semiGuidedTagPreviewNote,
@@ -108,6 +109,7 @@ function formatToHitReason(
 }
 
 export function buildAttackContextModifiers({
+  state,
   attackerUnit,
   targetUnit,
   targetTerrainModifier,
@@ -116,6 +118,7 @@ export function buildAttackContextModifiers({
   environmentalConditions,
   weapon,
 }: {
+  readonly state: IGameState;
   readonly attackerUnit: IGameState['units'][string];
   readonly targetUnit: IGameState['units'][string];
   readonly targetTerrainModifier?: IToHitModifierDetail | null;
@@ -135,6 +138,13 @@ export function buildAttackContextModifiers({
       interveningEffects: interveningTerrainEffects,
     }),
     calculateGroundToAirAltitudeModifier(attackerUnit, targetUnit),
+    probeWoodsRelief({
+      state,
+      attackerId: attackerUnit.id,
+      targetId: targetUnit.id,
+      interveningEffects: interveningTerrainEffects,
+      targetTerrain: targetTerrainFeatures,
+    }),
     ...buildEnvironmentalAttackModifiers({
       environmentalConditions,
       weapon,
@@ -365,6 +375,7 @@ export function deriveToHitProjection(
     attackerUnit,
     targetUnit,
     contextModifiers: buildAttackContextModifiers({
+      state: combatState,
       attackerUnit,
       targetUnit,
       targetTerrainModifier,

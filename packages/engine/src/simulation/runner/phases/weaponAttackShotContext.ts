@@ -328,6 +328,8 @@ export function buildWeaponAttackShotContext(options: {
     attacker: options.attackerNow,
     target: options.targetNow,
     semiGuidedTagContext,
+    currentState: options.currentState,
+    manifestsByUnit: options.manifestsByUnit,
   });
 
   if (

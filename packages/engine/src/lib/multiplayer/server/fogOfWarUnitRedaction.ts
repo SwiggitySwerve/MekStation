@@ -113,6 +113,7 @@ const UNIT_FIELDS = {
   superchargerTurnsUsed: 'owner',
   targetingComputerEquipment: 'owner',
   unitQuirks: 'owner',
+  clanSensors: 'owner',
   weaponFirepowerById: 'owner',
   weaponLocationById: 'owner',
   weaponQuirks: 'owner',

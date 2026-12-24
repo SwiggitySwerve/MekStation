@@ -187,6 +187,10 @@ function evaluateShot(
   ];
   const altitude = calculateGroundToAirAltitudeModifier(shooter, target);
   if (altitude) modifiers.push(altitude);
+  const probeRelief = ctx.usesIndirectFire
+    ? indirect?.probeRelief
+    : ctx.attacker.sightByTarget?.get(ctx.target.unitId)?.probeRelief;
+  if (probeRelief) modifiers.push(probeRelief);
   if (weapon) {
     const { side, ammoState, narcHelpsToHit = false } = ctx.attacker;
     const { iNarcHomingTeams = [], narcPodTeams = [] } = ctx.target;
