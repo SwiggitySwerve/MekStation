@@ -322,29 +322,6 @@
       }
     },
     {
-      "id": "lt-small-bridge",
-      "section": "left-torso",
-      "location": "Left Torso",
-      "facing": "front",
-      "group": "lower",
-      "anchor": {
-        "kind": "seat",
-        "seatId": "lt-small-bridge",
-        "rest": {
-          "origin": [-14.404, 15.392, 44.46],
-          "forward": [0, 1, 0],
-          "up": [0, 0, 1],
-          "scale": 1
-        }
-      },
-      "extraPoint": {
-        "width": 3.53,
-        "height": 2.87,
-        "length": 6.78
-      },
-      "existing": false
-    },
-    {
       "id": "lt-small-center",
       "section": "left-torso",
       "location": "Left Torso",
@@ -472,6 +449,29 @@
           "origin": [-17.576, 14.9656, 41.028],
           "forward": [0, 1, 0],
           "up": [1, 0, 0],
+          "scale": 1
+        }
+      },
+      "extraPoint": {
+        "width": 3.53,
+        "height": 2.87,
+        "length": 6.78
+      },
+      "existing": false
+    },
+    {
+      "id": "lt-small-top",
+      "section": "left-torso",
+      "location": "Left Torso",
+      "facing": "front",
+      "group": "lower",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "lt-small-top",
+        "rest": {
+          "origin": [-14.404, 15.392, 44.46],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
           "scale": 1
         }
       },
@@ -753,29 +753,6 @@
       }
     },
     {
-      "id": "rt-small-bridge",
-      "section": "right-torso",
-      "location": "Right Torso",
-      "facing": "front",
-      "group": "lower",
-      "anchor": {
-        "kind": "seat",
-        "seatId": "rt-small-bridge",
-        "rest": {
-          "origin": [14.404, 15.392, 44.46],
-          "forward": [0, 1, 0],
-          "up": [0, 0, 1],
-          "scale": 1
-        }
-      },
-      "extraPoint": {
-        "width": 3.53,
-        "height": 2.87,
-        "length": 6.78
-      },
-      "existing": false
-    },
-    {
       "id": "rt-small-center",
       "section": "right-torso",
       "location": "Right Torso",
@@ -903,6 +880,29 @@
           "origin": [17.576, 14.9656, 41.028],
           "forward": [0, 1, 0],
           "up": [1, 0, 0],
+          "scale": 1
+        }
+      },
+      "extraPoint": {
+        "width": 3.53,
+        "height": 2.87,
+        "length": 6.78
+      },
+      "existing": false
+    },
+    {
+      "id": "rt-small-top",
+      "section": "right-torso",
+      "location": "Right Torso",
+      "facing": "front",
+      "group": "lower",
+      "anchor": {
+        "kind": "seat",
+        "seatId": "rt-small-top",
+        "rest": {
+          "origin": [14.404, 15.392, 44.46],
+          "forward": [0, 1, 0],
+          "up": [0, 0, 1],
           "scale": 1
         }
       },

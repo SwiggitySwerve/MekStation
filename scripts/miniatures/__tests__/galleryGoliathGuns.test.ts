@@ -2,11 +2,16 @@
  * Stock and workshop fittings on the four-legged Goliath.
  * @spec docs/miniature-weapon-mounts.md
  */
+import { Ray, Vector3 } from 'three';
+
+import type { IMiniatureSurface } from '@/components/gameplay/miniatureAssets/format';
+import type { ISeatHardpoint } from '@/components/gameplay/miniatureHierarchy/hardpoints';
 import type { IMiniatureMount } from '@/components/gameplay/miniatureWorkshop/loadout/types';
 
 import { itWithModels } from '@/components/gameplay/miniatureAssets/__tests__/modelFiles.test-support';
 import { assembleCustomMount } from '@/components/gameplay/miniatureAssets/assembleCustomMount';
 import { seatHardware } from '@/components/gameplay/miniatureAssets/seatHardware';
+import { heelSurface } from '@/components/gameplay/miniatureAssets/seatParts';
 import { groupBounds } from '@/components/gameplay/miniatureAssets/surfaces';
 import {
   LEVELS,
@@ -65,6 +70,51 @@ const full = sections.flatMap(([location, n]) =>
 const rear = [L.CENTER_TORSO, ...sides, L.REAR_LEFT_LEG, L.REAR_RIGHT_LEG].map(
   (location) => ({ ...row(location, [laser])[0], isRearMounted: true }),
 );
+
+type Tree = ReturnType<typeof meshTree>;
+
+// Cast through the actual bracket outline, excluding beveled corners. A flat
+// mount sinks slightly into its plate. Allow 0.05 body units of mesh error
+// behind the back and look only through the first half unit of the bracket.
+function backedShare(
+  seat: ISeatHardpoint,
+  weapon: readonly IMiniatureSurface[],
+  hull: Tree,
+  onSection: (p: Vector3) => boolean,
+) {
+  const { forward } = seat.anchor.rest;
+  const back = meshTree([
+    heelSurface(weapon, forward, seat.heelDepth ?? 0, seat.group),
+  ]);
+  const { min, max } = back.box;
+  const ray = new Ray(new Vector3(), new Vector3(...forward));
+  const hit = new Vector3();
+  function crosses(node: Tree, armor: boolean): boolean {
+    if (!ray.intersectsBox(node.box)) return false;
+    if (!node.items) return crosses(node.l!, armor) || crosses(node.r!, armor);
+    return node.items.some(
+      ({ pts }) =>
+        ray.intersectTriangle(...pts, false, hit) !== null &&
+        (!armor || (hit.distanceTo(ray.origin) <= 0.55 && onSection(hit))),
+    );
+  }
+  const n = 24;
+  let samples = 0;
+  let supported = 0;
+  for (let i = 0; i < n; i++)
+    for (let j = 0; j < n; j++) {
+      ray.origin.set(
+        min.x + ((i + 0.5) / n) * (max.x - min.x),
+        min.y - forward[1] * 0.05,
+        min.z + ((j + 0.5) / n) * (max.z - min.z),
+      );
+      if (!crosses(back, false)) continue;
+      samples++;
+      if (crosses(hull, true)) supported++;
+    }
+  if (!samples) throw new Error('No back face on ' + seat.id);
+  return supported / samples;
+}
 
 async function measure() {
   const { body } = exactGalleryPrint(id).job;
@@ -137,6 +187,7 @@ for (const level of LEVELS) {
       expect(visor.has).toBe(true);
       const options = { table, assetId: id, level, tonnage, bodySurfaces: [] };
       const cuts = table.sectionCuts!;
+      const weak: { seat: string; style: string; share: number }[] = [];
       const loads = [full, rear, ...stock.map((s) => s.roster.loadout)];
       for (const loadout of loads) {
         const { placements, leftOff } = assembleCustomMount(
@@ -158,23 +209,34 @@ for (const level of LEVELS) {
             const leg = legs.find((l) => l.location === seat.location);
             // The hip includes the shin and foot. The deepest matching cut owns
             // the support, even when the back of a gun also reaches its neighbour.
-            const onSection = contactPoints(gun, hull).some(({ x, y, z }) => {
+            const onSection = ({ x, y, z }: Vector3) => {
               const p = [x, y, z] as const;
+              const inside = (c: (typeof cuts)[number]) =>
+                (!c.bounds || inBounds(x, y, z, c.bounds)) &&
+                reachesCut({ lo: p, hi: p }, c.plane);
               const touches = (section: (typeof legs)[number]['thigh']) =>
-                cuts.some(
-                  (c) =>
-                    c.section === section &&
-                    (!c.bounds || inBounds(x, y, z, c.bounds)) &&
-                    reachesCut({ lo: p, hi: p }, c.plane),
-                );
+                cuts.some((c) => c.section === section && inside(c));
               if (leg)
                 return (
                   [leg.foot, leg.shin, leg.thigh].find(touches) === seat.section
                 );
               if (legs.some((l) => touches(l.thigh))) return false;
-              return seat.location === L.CENTER_TORSO || touches(seat.section);
-            });
-            expect([seat.id, onSection]).toEqual([seat.id, true]);
+              if (seat.location === L.CENTER_TORSO) return !cuts.some(inside);
+              return touches(seat.section);
+            };
+            expect([seat.id, contactPoints(gun, hull).some(onSection)]).toEqual(
+              [seat.id, true],
+            );
+            if (loadout !== full && loadout !== rear) {
+              const share = backedShare(
+                seat,
+                hardware.weapons[0],
+                hull,
+                onSection,
+              );
+              if (share < 0.8)
+                weak.push({ seat: seat.id, style: styles[0], share });
+            }
             return hardware;
           },
         );
@@ -183,6 +245,7 @@ for (const level of LEVELS) {
           loadout === full ? 35 : placements.length,
         );
       }
+      expect(weak).toEqual([]);
       const head = assembleCustomMount({
         ...options,
         loadout: row(L.HEAD, ['SRM 4']),
