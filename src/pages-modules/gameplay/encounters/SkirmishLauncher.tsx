@@ -140,6 +140,7 @@ export function SkirmishLauncher({
         radius={mapConfig.radius}
         preset={mapConfig.terrain}
         board={mapConfig.board}
+        unitsPerSide={slotsPerSide}
       />
 
       {showBvWarning && (
