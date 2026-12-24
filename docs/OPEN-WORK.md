@@ -67,6 +67,8 @@ Take an item off when it is built. Add one when you leave something undone.
 - **Solo campaign days.** Days between missions on the Solo desk cost pay, upkeep and loan repayment. They do not run markets, events, turnover or maintenance checks: an order shows its result before the player accepts it, so a step that rolls dice needs a way to say so first. _Source:_ `docs/audits/2026-12-19-solo-two-missions.md`.
 - **Getting back into your own campaign.** Losing the browser's owner credential locks the owner out, with no recovery route. Any route must not hand the campaign to someone else. _Where:_ `packages/server/src/lib/campaign/authority/soloAuthority.RULES.md`.
 
+- **Selling a unit the employer has paid for.** After a battle loss is compensated, the wreck stays on the roster and can still be sold, so the campaign is paid twice for it, even at 100% compensation. Decide whether the sale is refused, reduced or allowed. _Where:_ `unitSaleRefusal` in `packages/play/src/lib/campaign/markets/unitSale.ts`, which does not look at the payment from `battleLossCompensation.ts`.
+
 ## Battles and rules
 
 - **"Custom objective" as a victory condition.** No battle can judge it, so new encounters do not offer it; a saved one shows what decides it instead. It needs someone to say when it is met. _Where:_ `unjudgedVictoryNote` in `packages/engine/src/types/encounter/EncounterInterfaces.ts`.
@@ -156,6 +158,10 @@ Smaller known limits are written beside the code in its `*.RULES.md` files: heat
   - A campaign takes only saved BattleMechs. Allowing the others starts at the family check in `soloEnrollmentDesignRefusal` (`packages/server/src/lib/campaign/authority/`) and at `SavedDesignPicker` on the roster step.
   - The unit list for a direct skirmish shows catalog units only, so a saved design has to join through a force.
   - No test proves that a custom design reaches a co-op battle, that a battle rewinds to it, or that three people can play one through a campaign. _Where:_ `packages/engine/src/engine/InteractiveSession.recovery.ts`.
+
+- **Saved design versions.**
+  - Restoring an old version from a page that is out of date replaces a newer save without a warning. The newer save stays in the history. The request does not say which version the page was showing. _Where:_ `src/pages/api/units/custom/[id]/revert/[version].ts`.
+  - A new design and its first version are written in two steps, so a failure between them leaves a design without a history. _Where:_ `create` in `packages/server/src/services/units/UnitRepository.ts`.
 
 ## Desktop app and data
 
