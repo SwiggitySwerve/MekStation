@@ -7,9 +7,11 @@ import type {
 } from '@/types/campaign/contracts/contractTerms';
 
 import {
+  askForException,
   bargainRefusal,
   bestNegotiator,
   contractFieldsFromTerms,
+  exceptionRefusal,
   haggle,
   haggleRefusal,
 } from '@/lib/campaign/contracts/contractTerms';
@@ -90,18 +92,29 @@ export const agreeContractTerms = (
   );
 
 /**
- * Haggles once over an offer. The roll belongs to the campaign and the offer,
- * so loading an older save and trying again gives the same answer.
+ * Haggles once over an offer, for better terms or for fewer locked ones. The
+ * roll belongs to the campaign and the offer, so loading an older save and
+ * trying again gives the same answer.
  */
-export const haggleOverOffer = (offerId: string): ICommandActionResult =>
+const attempt = (
+  offerId: string,
+  refusalOf: typeof haggleRefusal,
+  play: typeof haggle,
+): ICommandActionResult =>
   changeTerms(offerId, (terms, employerId, campaign) => {
     const negotiator = companyNegotiator(campaign.id);
-    const refusal = haggleRefusal(terms, negotiator);
+    const refusal = refusalOf(terms, negotiator);
     if (refusal || !negotiator) return refusal ?? '';
-    return haggle(
+    return play(
       terms,
       employerId,
       negotiator,
       createKeyedRandom(campaign, `haggle:${offerId}`),
     );
   });
+
+export const haggleOverOffer = (offerId: string): ICommandActionResult =>
+  attempt(offerId, haggleRefusal, haggle);
+
+export const askOfferException = (offerId: string): ICommandActionResult =>
+  attempt(offerId, exceptionRefusal, askForException);

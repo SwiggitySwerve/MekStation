@@ -145,7 +145,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
             className="text-text-theme-secondary mb-3 text-sm"
           >
             Your vault password shows the other players that it is you. Once it
-            is typed, Join Match and Choose &apos;Mechs also sign you in.
+            is typed, Join Match and Choose Units also sign you in.
           </p>
           <div className="md:flex md:items-start md:gap-4">
             <form

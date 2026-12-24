@@ -20,7 +20,7 @@ import { deriveAdaptedUnitsFromSession } from '@/engine/InteractiveSession.recov
 import { buildPreparedBattleData } from '@/lib/battle-session/preBattleSessionBuilder';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { serializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
-import { refitProcessor } from '@/lib/campaign/processors/refitProcessor';
+import { createRefitProcessor } from '@/lib/campaign/processors/refitProcessor';
 import { DEFAULT_UNIT_CONFIGURATION } from '@/lib/campaign/refit/unitConfiguration';
 import { partsNeeded } from '@/lib/campaign/repair/partsNeeded';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
@@ -45,6 +45,7 @@ import {
   resetVersionRepository,
 } from '@/services/units/VersionRepository';
 import { addAcquisitionRequest } from '@/stores/campaign/campaignCommandActions';
+import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import {
   cancelCampaignRefitOrder,
   commitRefitOrder,
@@ -548,7 +549,10 @@ it('closes an old order that never recorded a design, leaving the unit alone', a
     .getState()
     .updateCampaign({ refitOrders: [old] });
   save(1);
-  const day = refitProcessor.process(live(), live().currentDate);
+  const day = createRefitProcessor(campaignDayStores).process(
+    live(),
+    live().currentDate,
+  );
   expect(day.campaign.refitOrders?.[0].status).toBe('cancelled');
   expect(day.events).toEqual([
     expect.objectContaining({

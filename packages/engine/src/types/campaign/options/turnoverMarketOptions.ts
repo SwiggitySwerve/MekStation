@@ -149,6 +149,15 @@ export const TURNOVER_MARKET_OPTIONS: Record<string, ICampaignOptionMeta> = {
     step: 0.1,
     defaultValue: defaults.regardChangeMultiplier,
   },
+  standingClosesSystems: {
+    key: 'standingClosesSystems',
+    group: OptionGroupId.FactionStanding,
+    label: 'Standing Closes Systems',
+    description:
+      'Journeys go around the systems of a faction that outlawed the company. A contract can still be reached.',
+    type: 'boolean',
+    defaultValue: defaults.standingClosesSystems,
+  },
   autoAwardConfig: {
     key: 'autoAwardConfig',
     group: OptionGroupId.Advanced,

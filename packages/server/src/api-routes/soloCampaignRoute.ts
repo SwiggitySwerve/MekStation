@@ -1,8 +1,9 @@
 /**
  * An HttpOnly cookie is issued before creation, so a lost creation reply
  * cannot strand a committed campaign. A subsequent Begin never takes over
- * an existing workspace. No browser bearer, campaign body or action names
- * its own authority.
+ * an existing workspace. A successful request by the proven owner of one
+ * sends the same credential again for another year. No browser bearer,
+ * campaign body or action names its own authority.
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 
@@ -47,6 +48,27 @@ const ownerRefusal = {
   error: 'Open this solo campaign in the browser that created it.',
   code: 'OWNER_REQUIRED',
 };
+
+/** Sets the owner's sign-in on the reply, to last a year from now. */
+function sendSignIn(
+  req: NextApiRequest,
+  res: NextApiResponse,
+  campaignId: string,
+  credential: string,
+): void {
+  const secure =
+    'encrypted' in req.socket && req.socket.encrypted ? '; Secure' : '';
+  res.setHeader(
+    'Set-Cookie',
+    COOKIE +
+      '=' +
+      credential +
+      '; Path=' +
+      soloApiPath(campaignId) +
+      '; HttpOnly; SameSite=Strict; Max-Age=31536000' +
+      secure,
+  );
+}
 
 function reportFailure(res: NextApiResponse, error: unknown) {
   if (error instanceof StaleHouseRulesError) {
@@ -178,19 +200,7 @@ export default async function handler(
         res.status(409).json({ error: 'That campaign ID is already in use.' });
         return;
       }
-      const path = soloApiPath(campaignId);
-      const secure =
-        'encrypted' in req.socket && req.socket.encrypted ? '; Secure' : '';
-      res.setHeader(
-        'Set-Cookie',
-        COOKIE +
-          '=' +
-          newSoloCredential() +
-          '; Path=' +
-          path +
-          '; HttpOnly; SameSite=Strict; Max-Age=31536000' +
-          secure,
-      );
+      sendSignIn(req, res, campaignId, newSoloCredential());
       res.status(200).json({ campaignId });
       return;
     }
@@ -199,22 +209,29 @@ export default async function handler(
       return;
     }
     const access = { campaignId, credential };
-    if (bound || command?.kind !== 'Create') assertSoloWorkspace(access);
+    // An unbound Create has no owner to check yet; every other request does.
+    const proven = bound || command?.kind !== 'Create';
+    if (proven) assertSoloWorkspace(access);
+    // Only a successful reply to a proven owner renews the sign-in.
+    const answer = (data: unknown): void => {
+      if (proven) sendSignIn(req, res, campaignId, credential);
+      res.status(200).json(data);
+    };
     if (command?.kind === 'Begin') {
-      res.status(200).json({ campaignId });
+      answer({ campaignId });
       return;
     }
     // The desk and its commands draw contract offers, which need the map, and
     // count the seats of vehicles.
     await Promise.all([loadStarMap(), loadCrewEquipment()]);
     if (command) {
-      res.status(200).json(await executeSoloRequest(access, command));
+      answer(await executeSoloRequest(access, command));
       return;
     }
     const data = matchId
       ? { battle: soloBattleView(access, matchId) }
       : { desk: soloOperationDesk(access) };
-    res.status(200).json(data);
+    answer(data);
   } catch (error) {
     reportFailure(res, error);
   }

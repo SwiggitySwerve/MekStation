@@ -40,8 +40,10 @@ export interface IContractTerms {
 
 export interface IContractHaggle {
   readonly negotiator: string;
+  /** What was asked for: better terms when absent, else fewer locked ones. */
+  readonly kind?: 'exception';
   /** Steps won, or lost when negative. */
   readonly margin: number;
-  /** The terms that moved, one entry for each step. */
+  /** The terms that moved, one entry for each step, or were freed or locked. */
   readonly moved: readonly ContractTerm[];
 }

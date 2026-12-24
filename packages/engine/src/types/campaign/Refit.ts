@@ -139,6 +139,14 @@ export interface IRefitOrder {
   /** The finished work costs the unit a quality level. Absent in older orders. */
   readonly costsQuality?: true;
 
+  /**
+   * What the technician's roll at the end adds for the class (`refitCheck.ts`).
+   * An order without it finishes without a roll, as older orders do.
+   */
+  readonly difficulty?: number;
+  /** The roll failed: the hours started over and the next end needs no roll. */
+  readonly failedCheck?: true;
+
   /** Estimated tech-hours, fixed at commit time. */
   readonly estimatedHours: number;
 
@@ -150,6 +158,9 @@ export interface IRefitOrder {
 
   /** Creation timestamp (ISO 8601). */
   readonly createdAt: string;
+
+  /** The campaign day it finished on (ISO 8601). Absent in older orders. */
+  readonly completedOn?: string;
 
   /**
    * Construction-validation errors surfaced when a `proposed → in-progress`

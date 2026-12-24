@@ -295,7 +295,7 @@ describe('Post-battle review panels', () => {
   it('SalvagePanel shows empty state when report is null', () => {
     render(<SalvagePanel report={null} />);
     expect(screen.getByTestId('salvage-empty')).toHaveTextContent(
-      'Salvage is worked out when the campaign day advances.',
+      'No salvage figures are available for this battle.',
     );
   });
 
@@ -338,10 +338,10 @@ describe('Post-battle review panels', () => {
     expect(screen.getByTestId('repair-empty')).toBeInTheDocument();
   });
 
-  it('says repairs are not worked out yet instead of claiming there are none', () => {
+  it('says there are no repair figures instead of claiming there is no work', () => {
     render(<PostBattleReviewScreen outcome={makeOutcome()} />);
     expect(screen.getByTestId('repair-empty')).toHaveTextContent(
-      'Repairs are worked out when the campaign day advances.',
+      'No repair figures are available for this battle.',
     );
   });
 

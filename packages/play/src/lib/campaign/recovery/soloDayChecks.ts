@@ -9,6 +9,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type {
   SerializedCampaignBody,
+  SerializedCampaignRosterEntry,
   SerializedCampaignRosterState,
 } from '@/types/campaign/SerializedCampaign';
 import type { ISoloRecoveryQuote } from '@/types/campaign/SoloRecovery';
@@ -24,7 +25,7 @@ import {
   createTurnoverProcessor,
   shouldRunTurnover,
 } from '@/lib/campaign/processors/turnoverProcessor';
-import { recoverPilotOverTime } from '@/lib/campaign/recovery/soloPilotRecovery';
+import { restPilot } from '@/lib/campaign/recovery/soloPilotRecovery';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { formatCBills } from '@/types/campaign/Money';
 import { deriveRosterReadiness } from '@/types/campaign/RosterUnitProjection';
@@ -122,7 +123,7 @@ function restedEntry(
 ) {
   return entry.pilotId === orderedPilotId
     ? entry
-    : recoverPilotOverTime(entry, days, campaign.options.medicalSystem);
+    : restPilot(entry, campaign, days);
 }
 
 /** What will be rolled or happen over the next `days` days, without doing it. */
@@ -310,4 +311,19 @@ export function runSoloDayChecks({
       }),
     },
   };
+}
+
+/** What the elapsed days did to a person's fatigue, for the order's quote. */
+export function fatigueNews(
+  before: SerializedCampaignRosterEntry,
+  after: SerializedCampaignRosterEntry,
+): string[] {
+  const news: string[] = [];
+  if (after.fatigue !== before.fatigue)
+    news.push(
+      `${before.pilotName}'s fatigue drops from ${before.fatigue} to ${after.fatigue}.`,
+    );
+  if (before.recoveringFromFatigue && !after.recoveringFromFatigue)
+    news.push(`${before.pilotName} is no longer fatigued.`);
+  return news;
 }

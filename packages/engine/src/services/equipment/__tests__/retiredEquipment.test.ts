@@ -27,7 +27,7 @@ import {
 import { hasAmmoForWeapon } from '@/utils/gameplay/ammoTracking/state';
 
 /**
- * The catalog held 64 items twice. The record under the retired id is gone, and
+ * The catalog held 67 items twice. The record under the retired id is gone, and
  * everything saved with that id must find the record that remains.
  */
 import registryRouting from '../../../../../../public/data/equipment/registry-routing.json';
@@ -50,8 +50,8 @@ beforeAll(async () => {
   await getEquipmentLookupService().initialize();
 });
 
-it('retires 31 weapons and 33 bins, each for one record of its kind', () => {
-  expect([weapons.length, ammunition.length]).toEqual([31, 33]);
+it('retires 34 weapons and 33 bins, each for one record of its kind', () => {
+  expect([weapons.length, ammunition.length]).toEqual([34, 33]);
   for (const [rows, files] of [
     [weapons, WEAPON_CATALOG_FILES],
     [ammunition, AMMUNITION_CATALOG_FILES],

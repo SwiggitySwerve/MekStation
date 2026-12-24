@@ -11,6 +11,7 @@ import {
   unassignSoloPilot,
 } from '@/lib/campaign/authority/soloAssignment';
 import { hireSoloRecruit } from '@/lib/campaign/authority/soloHiring';
+import { setSoloOptions } from '@/lib/campaign/authority/soloOptions';
 import { recoverSoloCampaign } from '@/lib/campaign/authority/soloRecovery';
 import { enrollSoloWorkspace } from '@/lib/campaign/authority/soloWorkspace';
 import { publishSoloReplay } from '@/lib/campaign/battle/publishSoloReplay';
@@ -59,6 +60,9 @@ export async function executeSoloRequest(
       break;
     case 'Hire':
       hireSoloRecruit(access, command);
+      break;
+    case 'SetOptions':
+      setSoloOptions(access, command);
       break;
     case 'Recover':
       recoverSoloCampaign(access, command);

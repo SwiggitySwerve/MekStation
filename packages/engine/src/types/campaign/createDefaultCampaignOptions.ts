@@ -158,6 +158,7 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
     autoEject: true,
     playWithoutQuirks: false,
     calledShots: false,
+    startingFires: false,
     cappedAmmoExplosions: false,
     coreLegDamage: false,
     coreImmobileCharge: false,
@@ -206,6 +207,8 @@ export function createDefaultCampaignOptions(): ICampaignOptions {
 
     trackFactionStanding: true,
     regardChangeMultiplier: 1.0,
+    // MekHQ CampaignOption.java:1199-1200 useFactionStandingOutlawed.
+    standingClosesSystems: true,
 
     useAcquisitionSystem: false,
     planetAffectsParts: false,

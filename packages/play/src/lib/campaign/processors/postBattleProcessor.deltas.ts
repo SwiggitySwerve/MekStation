@@ -34,6 +34,7 @@ import { logger } from '@/utils/logger';
 import type { IOutcomeUnitWritePlan } from '../battleUnitManifest';
 import type { ICampaignWithBattleState } from './planBattleOutcome';
 
+import { refitsToCarryHitsThrough } from '../refit/refitDamagedParts';
 import {
   applyPilotDelta,
   applyUnitDelta,
@@ -302,6 +303,11 @@ export function applyOutcomeDeltas({
           outcome.matchId,
         ),
         campaign.unitMaxStates?.[rosterUnitId],
+        refitsToCarryHitsThrough(
+          campaign.refitOrders ?? [],
+          rosterUnitId,
+          campaign.battleUnitManifests?.[outcome.matchId]?.recordedOn,
+        ),
       );
       unitStates[rosterUnitId] = next;
       unitsUpdated.push(rosterUnitId);

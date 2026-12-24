@@ -29,6 +29,7 @@
  * @module lib/campaign/processors/refitProcessor
  */
 
+import type { ICampaignDayStores } from '@/lib/campaign/campaignDayStores';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IRefitOrder, IRefitTargetDesign } from '@/types/campaign/Refit';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
@@ -42,6 +43,7 @@ import {
   type IDayProcessor,
   type IDayProcessorResult,
 } from '../dayPipeline';
+import { refitTarget, rollRefitCheck } from '../refit/refitCheck';
 import { refitClassLabel } from '../refit/refitClass';
 import { refittedCombatState, refitDesignName } from '../refit/refitDesign';
 import {
@@ -52,6 +54,7 @@ import {
   isActiveRefitOrder,
 } from '../refit/refitPipeline';
 import { cancelRepairsOfRemovedParts } from '../repair/repairQueueBuilder.reconcile';
+import { createDailyRandom } from '../utils/campaignRng';
 
 /**
  * Day-pipeline processor: advances every `in-progress` refit order by the
@@ -61,7 +64,9 @@ import { cancelRepairsOfRemovedParts } from '../repair/repairQueueBuilder.reconc
  * Runs in `DayPhase.UNITS`. Order-tolerant: it only depends on
  * `campaign.refitOrders` being populated by the time it runs.
  */
-export const refitProcessor: IDayProcessor = {
+export const createRefitProcessor = (
+  stores: Pick<ICampaignDayStores, 'roster'>,
+): IDayProcessor => ({
   id: 'refit',
   phase: DayPhase.UNITS,
   displayName: 'Unit Refit',
@@ -106,7 +111,40 @@ export const refitProcessor: IDayProcessor = {
         return cancelRefitOrder(order);
       }
 
-      const result = applyRefitHours(order, DEFAULT_DAILY_REFIT_HOURS);
+      let result = applyRefitHours(order, DEFAULT_DAILY_REFIT_HOURS);
+      if (
+        result.completed &&
+        order.difficulty !== undefined &&
+        !order.failedCheck
+      ) {
+        const target = refitTarget(
+          campaign,
+          stores.roster.getState().pilots,
+          order.unitId,
+          order.difficulty,
+        );
+        const { roll, passed } = rollRefitCheck(
+          target,
+          createDailyRandom(
+            campaign,
+            campaign.currentDate,
+            `refit:${order.id}`,
+          ),
+        );
+        if (!passed) {
+          events.push({
+            type: 'refit-check-failed',
+            description: `The refit to ${refitDesignName(targetDesign)} failed its technician's roll (${roll}, needed ${target}) and starts over.`,
+            severity: 'warning',
+            data: { refitOrderId: order.id, unitId: order.unitId },
+          });
+          // What is left of the day goes into the second try.
+          result = applyRefitHours(
+            { ...order, hoursCompleted: 0, failedCheck: true },
+            DEFAULT_DAILY_REFIT_HOURS - result.hoursConsumed,
+          );
+        }
+      }
 
       if (result.completed) {
         designs.set(order.unitId, targetDesign);
@@ -151,7 +189,9 @@ export const refitProcessor: IDayProcessor = {
         });
       }
 
-      return result.order;
+      return result.completed
+        ? { ...result.order, completedOn: campaign.currentDate.toISOString() }
+        : result.order;
     });
 
     const unitCombatStates = { ...campaign.unitCombatStates };
@@ -184,4 +224,4 @@ export const refitProcessor: IDayProcessor = {
 
     return { events, campaign: updatedCampaign };
   },
-};
+});
