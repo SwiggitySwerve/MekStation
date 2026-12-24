@@ -10492,5 +10492,44 @@
       }
     ],
     "default": "hornet-hnt-171"
+  },
+  {
+    "referenceId": "firestarter-fs9-h",
+    "source": {
+      "listing": "https://www.printables.com/model/779789-fireboy-american-mecha",
+      "title": "Fireboy - American Mecha",
+      "author": "Ellie_Valkyrie",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "Also at https://www.thingiverse.com/thing:6210674. Heavily adapted for MekStation. We kept the legs from the print without a base and added shin guards and split toes. We rebuilt the hips, waist, hull, cockpit, paired shoulder tanks and arms, replacing the printed weapons with flat sockets for interchangeable guns."
+    },
+    "treatment": {
+      "waist": 50,
+      "forward": "+y",
+      "arms": [21.7, 41],
+      "cockpit": [0, 9.75, 91.3, 7.1, -2.2],
+      "panels": [
+        ["frame", 0, 8, 5.4, 11, 89, 93],
+        ["frame", 0, 6, -6, 8, 83.9, 86.5],
+        ["weapon", 0, 6.4, -17, -15.1, 67.4, 78.3],
+        ["frame", 0, 6.2, -15, -12, 67, 78.5],
+        ["frame", 19.9, 33, -12, 8, 58, 76.5],
+        ["armor", 22, 38, -7, 26, 43, 69],
+        ["armor", 9.5, 21.22, 7, 16, 54, 82],
+        ["frame", 12, 20, -17, -11, 55, 78],
+        ["frame", 6, 21, -10, 5, 19.5, 27.4],
+        ["armor", 6, 21, 5, 17, 12, 45],
+        ["frame", 5, 20, -10, 4, 39, 47]
+      ],
+      "pivot": [0, -4.4]
+    },
+    "models": [
+      {
+        "id": "firestarter-fireboy",
+        "name": "Fireboy",
+        "original": "Firestarter.stl",
+        "sha256": "8cccf71efef50db1591362699504bacf472e63674759c9ed6e2ba0d8dacfbe35"
+      }
+    ],
+    "default": "firestarter-fireboy"
   }
 ]

@@ -1227,6 +1227,13 @@
       "listing": "https://www.thingiverse.com/thing:3967995",
       "license": "https://creativecommons.org/licenses/by/4.0/",
       "note": "Daniel Graham (Dridge) describes this Hornet as a scratch build in Microsoft 3D Builder. Converted from the complete 10 mm print."
+    },
+    "firestarter-fireboy": {
+      "title": "Fireboy - American Mecha",
+      "author": "Ellie_Valkyrie",
+      "listing": "https://www.printables.com/model/779789-fireboy-american-mecha",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "Also at https://www.thingiverse.com/thing:6210674. Heavily adapted for MekStation. We kept the legs from the print without a base and added shin guards and split toes. We rebuilt the hips, waist, hull, cockpit, paired shoulder tanks and arms, replacing the printed weapons with flat sockets for interchangeable guns."
     }
   },
   "bodies": [
@@ -6423,6 +6430,54 @@
           "thumbnail": {
             "sha256": "1c55677d9732a4cc5f5406c7a59864dae406a01a50d946dc9fed1def9e79c170",
             "bytes": 16208
+          }
+        }
+      ]
+    },
+    {
+      "referenceId": "firestarter-fs9-h",
+      "chassis": "Firestarter",
+      "tonnage": 35,
+      "variantIds": [
+        "firestarter-fs9-a",
+        "firestarter-fs9-b",
+        "firestarter-fs9-c",
+        "firestarter-fs9-h",
+        "firestarter-fs9-hb",
+        "firestarter-fs9-k",
+        "firestarter-fs9-m-mirage",
+        "firestarter-fs9-m2",
+        "firestarter-fs9-m3",
+        "firestarter-fs9-m4",
+        "firestarter-fs9-n-mirage-ii",
+        "firestarter-fs9-p",
+        "firestarter-fs9-s",
+        "firestarter-fs9-s1",
+        "firestarter-fs9-s2",
+        "firestarter-fs9-s3",
+        "firestarter-fs9-x81"
+      ],
+      "defaultModel": "firestarter-fireboy",
+      "models": [
+        {
+          "id": "firestarter-fireboy",
+          "name": "Fireboy",
+          "source": "firestarter-fireboy",
+          "original": "Firestarter.stl",
+          "sourceHash": "8cccf71efef50db1591362699504bacf472e63674759c9ed6e2ba0d8dacfbe35",
+          "board": {
+            "sha256": "084244946c140bbcfbf1292adef987c2a2be82afa4548d2a60e005b2d4451891",
+            "bytes": 592952,
+            "triangles": 15547
+          },
+          "studio": {
+            "sha256": "e8b5cd3fdf0cff07f6185218f7c924627afcc30373473aedc6a8a0b2d1018f63",
+            "bytes": 785032,
+            "triangles": 23123
+          },
+          "thumbnail": {
+            "sha256": "23f431ece0b022c3137b6d9b7761ecc9eddefa0c9ece807feb45ca6a941b88c6",
+            "bytes": 14154
           }
         }
       ]

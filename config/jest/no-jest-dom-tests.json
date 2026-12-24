@@ -2888,6 +2888,7 @@
   "scripts/miniatures/__tests__/galleryExcaliburTubes.test.ts",
   "scripts/miniatures/__tests__/galleryExposedLip.test.ts",
   "scripts/miniatures/__tests__/galleryFinalizeLimbCuts.test.ts",
+  "scripts/miniatures/__tests__/galleryFirestarterGuns.test.ts",
   "scripts/miniatures/__tests__/galleryFlankBattery.test.ts",
   "scripts/miniatures/__tests__/galleryFlankPatch.test.ts",
   "scripts/miniatures/__tests__/galleryFlankPlates.test.ts",

@@ -21,6 +21,26 @@
     ],
     "why": "The four wrist guns come off leaving recesses with closed backs, and the torso launchers have nothing to remove because the print shows their doors closed."
   },
+  "firestarter-fs9-h": {
+    "sourceHash": "8cccf71efef50db1591362699504bacf472e63674759c9ed6e2ba0d8dacfbe35",
+    "notes": [
+      "strip-unlabeled:firestarter-fireboy",
+      "strip-paired:0/8",
+      "board:strip-unresolved:Left Arm:front:0/2",
+      "board:strip-unresolved:Right Arm:front:0/2",
+      "board:strip-unresolved:Left Torso:front:0/1",
+      "board:strip-unresolved:Right Torso:front:0/1",
+      "board:strip-unresolved:Center Torso:front:0/1",
+      "board:strip-unresolved:Center Torso:rear:0/1",
+      "studio:strip-unresolved:Left Arm:front:0/2",
+      "studio:strip-unresolved:Right Arm:front:0/2",
+      "studio:strip-unresolved:Left Torso:front:0/1",
+      "studio:strip-unresolved:Right Torso:front:0/1",
+      "studio:strip-unresolved:Center Torso:front:0/1",
+      "studio:strip-unresolved:Center Torso:rear:0/1"
+    ],
+    "why": "The print names no version. The build cuts below the lowest printed muzzle and replaces the entire upper body. Both meshes have closed wrist plates, side torso pads and front and rear center sockets. There are no printed barrels or open holes. Assembly supplies all eight FS9-H guns."
+  },
   "jagermech-jm6-s": {
     "sourceHash": "e0143843e027020120e3c31262db4f57f4c93ea54db325c37439e75ae62eead9",
     "notes": [
