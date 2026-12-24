@@ -5,8 +5,8 @@ import { formatUnitReference } from '@/types/unit/UnitIndex';
  * introduced. Its general lists are well known designs, the Clan ones only for
  * a Clan company.
  * An employer or salvage roll for a faction with a unit table of its own draws
- * from that table instead (`factionUnitTables`), and every design a table names
- * has a row here. `baseCost` is what `calculateUnitCost` gives, written down
+ * from the designs of that table which have a row here (`factionUnitTables`).
+ * `baseCost` is what `calculateUnitCost` gives, written down
  * because a campaign day cannot load unit files; a test compares every row.
  */
 export interface IUnitMarketDesign {

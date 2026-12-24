@@ -14,6 +14,7 @@ import { readyCanonicalCatalog } from '@/lib/campaign/readiness/canonicalCatalog
 import { scanReplayDirectory } from '@/lib/replay-library/backfill-scan';
 import { readReplayIndex } from '@/lib/replay-library/index-reader';
 import { persistEncounterGame } from '@/lib/replay-library/persistEncounterGame';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { buildEncounterPersistBody } from '@/pages-modules/gameplay/games/persistEncounterFromSession';
 import { createContract } from '@/types/campaign/Mission';
 import {
@@ -38,6 +39,9 @@ import { resolveHouseRules } from '@/utils/gameplay/houseRules';
 
 import { ReplayRow } from '../ReplayLibraryList';
 import ReplayLibraryPage from '../ReplayLibraryPage';
+
+// The enemy is drawn from the faction tables, loaded with the star map.
+beforeAll(loadStarMap);
 
 jest.mock('next/router', () => ({ useRouter: () => ({ push: jest.fn() }) }));
 jest.mock('@/components/quickgame/QuickGameReplayPanel', () => ({
@@ -143,7 +147,9 @@ it.each(['encounter', 'mission'] as const)(
           if (url === '/api/forces' && init?.method === 'POST') {
             const created = [playerForce, opponentForce][forceIndex++];
             payload = { success: true, id: created.id, force: created };
-          } else if (url === '/api/encounters' && init?.method === 'POST')
+          } else if (url === `/api/forces/${playerForce.id}`)
+            payload = { force: playerForce };
+          else if (url === '/api/encounters' && init?.method === 'POST')
             payload = { success: true, id: 'encounter-bv' };
           return {
             ok: true,
@@ -161,6 +167,7 @@ it.each(['encounter', 'mission'] as const)(
           campaign: {
             id: 'campaign',
             name: 'Campaign',
+            currentDate: new Date('3025-01-01T00:00:00.000Z'),
             missions: new Map([['mission', mission]]),
           },
           missionId: 'mission',

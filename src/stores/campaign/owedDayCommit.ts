@@ -11,7 +11,10 @@ import type { DayReport } from '@/lib/campaign/dayAdvancement';
 import { toast } from '@/components/shared/Toast';
 import { addCampaignDays } from '@/lib/campaign/campaignCalendar';
 import { owesDayWork } from '@/lib/campaign/owedDayWork';
-import { refreshesContractMarket } from '@/lib/campaign/processors/marketProcessors';
+import {
+  refreshesContractMarket,
+  refreshesUnitMarket,
+} from '@/lib/campaign/processors/marketProcessors';
 import { isStarMapLoaded } from '@/lib/starmap/starMap';
 import { buildStarmapTravelPreview } from '@/lib/starmap/starmapTravelPreview';
 import { ICampaign } from '@/types/campaign/Campaign';
@@ -90,8 +93,10 @@ export function finishOwedDay(
   if (oldest === undefined) return undefined;
   const needsMap =
     campaign.owedJourney ||
-    campaign.owedDayWork?.some((day) =>
-      refreshesContractMarket(campaign, new Date(day)),
+    campaign.owedDayWork?.some(
+      (day) =>
+        refreshesContractMarket(campaign, new Date(day)) ||
+        refreshesUnitMarket(campaign, new Date(day)),
     );
   if (needsMap && !isStarMapLoaded()) {
     return withStarMap(

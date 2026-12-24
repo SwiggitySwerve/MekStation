@@ -153,7 +153,7 @@ test('a Centurion is offered its hatchet, and Dodge once its pilot is trained @g
     .first();
   await onBothScreens(page, info, 'hatchet', async () => {
     const panel = await openOrders(page);
-    const target = panel.getByRole('radio', { name: /Awesome/ });
+    const target = panel.getByRole('radio', { name: /Banshee/ });
     if (await target.isVisible()) await target.click();
     await hatchet.scrollIntoViewIfNeeded();
     await expect(hatchet).toBeInViewport({ ratio: 1 });
@@ -392,7 +392,7 @@ test('a Hachiwara switches its vibroblade on and swings it @game', async ({
     .first();
   await onBothScreens(page, info, 'vibroblade', async () => {
     const panel = await openOrders(page);
-    const target = panel.getByRole('radio', { name: /Awesome/ });
+    const target = panel.getByRole('radio', { name: /Banshee/ });
     if (await target.isVisible()) await target.click();
     await blade.scrollIntoViewIfNeeded();
     await expect(blade).toBeInViewport({ ratio: 1 });
@@ -414,7 +414,7 @@ test('a Kiso is offered the tools in its torsos @game', async ({
   );
   await onBothScreens(page, info, 'tools', async () => {
     const panel = await openOrders(page);
-    const target = panel.getByRole('radio', { name: /Awesome/ });
+    const target = panel.getByRole('radio', { name: /Banshee/ });
     if (await target.isVisible()) await target.click();
     await expect(tools).toHaveCount(2);
     await tools.last().scrollIntoViewIfNeeded();

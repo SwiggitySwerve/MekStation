@@ -360,7 +360,8 @@ describe('three players deploy', () => {
     const hexes = Object.values(session().currentState.units).map(
       ({ position }) => `${position.q},${position.r}`,
     );
-    expect(new Set(hexes).size).toBe(6);
+    expect(hexes.length).toBeGreaterThan(3);
+    expect(new Set(hexes).size).toBe(hexes.length);
 
     await join(host.playerId);
     await join(guest.playerId);

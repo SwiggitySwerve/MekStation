@@ -8,7 +8,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 
 import type { IAdaptedUnit } from '@/engine/types';
 
-import { Faction } from '@/constants/scenario/rats';
+import { loadFactionForces } from '@/constants/scenario/rats/factionForces';
 import * as compendiumAdapter from '@/engine/adapters/CompendiumAdapter';
 import { GameEngine } from '@/engine/GameEngine';
 import * as recovery from '@/engine/InteractiveSession.persistence';
@@ -142,6 +142,7 @@ describe('Quick Game force admission', () => {
     return game;
   }
 
+  beforeAll(loadFactionForces);
   beforeEach(() => useQuickGameStore.getState().clearGame());
   afterEach(() => {
     useQuickGameStore.getState().clearGame();
@@ -156,7 +157,7 @@ describe('Quick Game force admission', () => {
       difficulty: 1,
       maxModifiers: 0,
       allowNegativeModifiers: false,
-      faction: Faction.PIRATES,
+      faction: 'PIR',
       era: Era.LATE_SUCCESSION_WARS,
       seed: 54321,
     });

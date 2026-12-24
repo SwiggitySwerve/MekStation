@@ -2481,7 +2481,7 @@ test('focuses the floating label and another team unit without changing the draf
   const allies = team.getByRole('listitem');
   await expect(allies).toHaveCount(2);
   await expect(
-    team.getByRole('button', { name: /Thunderbolt|Phoenix Hawk|Wasp/i }),
+    team.getByRole('button', { name: /Banshee|Firestarter|Ostroc/i }),
   ).toHaveCount(0);
   await expect(view).toHaveAttribute('viewBox', actorView!);
   for (const option of await allies.all()) {

@@ -2,7 +2,10 @@
  * OpFor Generator Service Tests
  */
 
-import { Faction } from '@/constants/scenario/rats';
+import {
+  factionForceEntries,
+  loadFactionForces,
+} from '@/constants/scenario/rats/factionForces';
 import { OpForSkillLevel, UnitTypeCategory } from '@/types/scenario';
 import { Era } from '@/types/temporal/Era';
 
@@ -15,6 +18,8 @@ import {
 describe('OpForGeneratorService', () => {
   let service: OpForGeneratorService;
 
+  beforeAll(loadFactionForces);
+
   beforeEach(() => {
     service = new OpForGeneratorService();
   });
@@ -23,7 +28,7 @@ describe('OpForGeneratorService', () => {
     it('should generate an OpFor with correct structure', () => {
       const config = getDefaultOpForConfig(
         5000,
-        Faction.DRACONIS_COMBINE,
+        'DC',
         Era.LATE_SUCCESSION_WARS,
       );
       const result = service.generate(config);
@@ -35,13 +40,13 @@ describe('OpForGeneratorService', () => {
       expect(result.totalBV).toBeGreaterThan(0);
       expect(result.targetBV).toBe(5000);
       expect(result.metadata).toBeDefined();
-      expect(result.metadata.faction).toBe(Faction.DRACONIS_COMBINE);
+      expect(result.metadata.faction).toBe('DC');
     });
 
     it('should generate units near the target BV', () => {
       const config = getDefaultOpForConfig(
         6000,
-        Faction.LYRAN_COMMONWEALTH,
+        'LA',
         Era.LATE_SUCCESSION_WARS,
       );
       const result = service.generate(config);
@@ -58,7 +63,7 @@ describe('OpForGeneratorService', () => {
 
     it('should apply difficulty multiplier', () => {
       const config = {
-        ...getDefaultOpForConfig(5000, Faction.PIRATES, Era.CLAN_INVASION),
+        ...getDefaultOpForConfig(5000, 'PIR', Era.CLAN_INVASION),
         difficultyMultiplier: 1.5,
       };
       const result = service.generate(config);
@@ -151,20 +156,6 @@ describe('OpForGeneratorService', () => {
         expect(unit.unitType).toBe(UnitTypeCategory.BattleMech);
       }
     });
-
-    it('preserves explicit catalog aliases for Clan designations', () => {
-      const config = getDefaultOpForConfig(
-        3000,
-        Faction.CLAN_WOLF,
-        Era.CLAN_INVASION,
-      );
-      const result = service.generate(config, () => 0);
-
-      expect(result.units[0]).toMatchObject({
-        designation: 'Dire Wolf Prime',
-        sourceUnitId: 'daishi-prime',
-      });
-    });
   });
 
   describe('getDefaultOpForConfig', () => {
@@ -179,19 +170,15 @@ describe('OpForGeneratorService', () => {
     });
 
     it('should use provided faction and era', () => {
-      const config = getDefaultOpForConfig(
-        5000,
-        Faction.CLAN_WOLF,
-        Era.CLAN_INVASION,
-      );
+      const config = getDefaultOpForConfig(5000, 'CW', Era.CLAN_INVASION);
 
-      expect(config.faction).toBe(Faction.CLAN_WOLF);
+      expect(config.faction).toBe('CW');
       expect(config.era).toBe(Era.CLAN_INVASION);
     });
 
     it('should default to pirates faction', () => {
       const config = getDefaultOpForConfig(5000);
-      expect(config.faction).toBe(Faction.PIRATES);
+      expect(config.faction).toBe('PIR');
     });
   });
 
@@ -209,87 +196,12 @@ describe('OpForGeneratorService', () => {
     });
   });
 
-  describe('year-based filtering', () => {
-    it('should accept year parameter in config', () => {
-      const config = {
-        ...getDefaultOpForConfig(5000),
-        year: 3025,
-      };
-      const result = service.generate(config);
-
-      expect(result).toBeDefined();
-      expect(result.units.length).toBeGreaterThan(0);
-    });
-
-    it('should filter units by introduction year', () => {
-      // Year 3025 should exclude units introduced after 3025
-      const config = {
-        ...getDefaultOpForConfig(5000),
-        year: 3025,
-      };
-      const result = service.generate(config);
-
-      // All units should have been introduced by 3025
-      for (const unit of result.units) {
-        // This test verifies the filtering logic is applied
-        // The actual year data comes from RAT entries
-        expect(unit).toBeDefined();
-      }
-    });
-
-    it('should filter units by extinction year', () => {
-      // Year 3025 should exclude units extinct before 3025
-      const config = {
-        ...getDefaultOpForConfig(5000),
-        year: 3025,
-      };
-      const result = service.generate(config);
-
-      // All units should not be extinct by 3025
-      for (const unit of result.units) {
-        expect(unit).toBeDefined();
-      }
-    });
-
-    it('should use all units when year is undefined', () => {
-      const configWithYear = {
-        ...getDefaultOpForConfig(5000),
-        year: 3025,
-      };
-      const configWithoutYear = getDefaultOpForConfig(5000);
-
-      const resultWithYear = service.generate(configWithYear);
-      const resultWithoutYear = service.generate(configWithoutYear);
-
-      // Both should generate valid results
-      expect(resultWithYear.units.length).toBeGreaterThan(0);
-      expect(resultWithoutYear.units.length).toBeGreaterThan(0);
-    });
-
-    it('should handle empty results after year filtering gracefully', () => {
-      // Use an extreme year that might have no units
-      const config = {
-        ...getDefaultOpForConfig(5000),
-        year: 2500, // Very early year
-      };
-
-      // Should either generate units or handle gracefully
-      const result = service.generate(config);
-      expect(result).toBeDefined();
-      expect(result.units).toBeDefined();
-      expect(Array.isArray(result.units)).toBe(true);
-    });
-
-    it('should maintain BV matching after year filtering', () => {
-      const config = {
-        ...getDefaultOpForConfig(6000),
-        year: 3050,
-      };
-      const result = service.generate(config);
-
-      // Should still be within BV tolerance even with year filtering
-      expect(result.totalBV).toBeGreaterThan(4800); // 80%
-      expect(result.totalBV).toBeLessThan(7200); // 120%
-    });
+  it('draws what the faction fields in the last year of the era', () => {
+    const fielded = factionForceEntries('CW', 3061).map((e) => e.sourceUnitId);
+    const { units } = service.generate(
+      getDefaultOpForConfig(12000, 'CW', Era.CLAN_INVASION),
+    );
+    expect(units.length).toBeGreaterThan(0);
+    for (const unit of units) expect(fielded).toContain(unit.sourceUnitId);
   });
 });

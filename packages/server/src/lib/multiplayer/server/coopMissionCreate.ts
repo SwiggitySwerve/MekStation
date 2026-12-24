@@ -13,6 +13,7 @@ import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 import { coopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
 import { samePinnedCustomVersions } from '@/lib/multiplayer/server/coopMissionCustomRevision';
 import { isMatchNotFound } from '@/lib/multiplayer/server/IMatchStore';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { UnsupportedBattleUnitError } from '@/types/unit/CombatUnitFamily';
 import { hashState } from '@/utils/events/hashUtils';
@@ -125,6 +126,8 @@ async function runCoopMissionCreate(
   if (actorId !== entry.hostPlayerId) {
     throw new CoopMissionRefusal(403, 'COOP_MISSION_HOST_REQUIRED');
   }
+  // Admission draws the enemy from the tables that come with the map.
+  await loadStarMap();
   const store = getDefaultMatchStore();
   const matchId = coopMissionMatchId(
     mission.campaignId,

@@ -604,7 +604,12 @@ describe('launchCoopMission — blocked launch', () => {
     const fetchImpl = jest.fn() as unknown as typeof fetch;
     await expect(
       materializeCampaignMissionEncounter({
-        campaign: { id: 'c1', name: 'Gray Dawn', missions: new Map() },
+        campaign: {
+          id: 'c1',
+          name: 'Gray Dawn',
+          currentDate: new Date('3025-01-03T00:00:00.000Z'),
+          missions: new Map(),
+        },
         missionId: 'm1',
         rosterUnits: [
           // oxfmt-ignore
