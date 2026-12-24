@@ -711,6 +711,10 @@ describe('G6: Trusted assigned-pilot SPA projection into combat launches', () =>
           },
         },
         { abilityId: 'fake-spa', acquiredDate: '2026-12-13T00:00:00.000Z' },
+        {
+          abilityId: 'atow_combat_sense',
+          acquiredDate: '2026-12-13T00:00:00.000Z',
+        },
       ],
     });
     const opponentPilot = makePilot('p-opp-plain');
@@ -749,10 +753,13 @@ describe('G6: Trusted assigned-pilot SPA projection into combat launches', () =>
     expect(session?.units[0]?.abilities).toEqual([
       'jumping-jack',
       'range-master',
+      'atow_combat_sense',
     ]);
+    // The first unit of a side leads it.
+    expect(session?.units[0]?.commandsForce).toBe(true);
     expect(session?.units[0]?.designatedRangeBracket).toBe(RangeBracket.Long);
     expect(session?.currentState.units[session.units[0].id]?.abilities).toEqual(
-      ['jumping-jack', 'range-master'],
+      ['jumping-jack', 'range-master', 'atow_combat_sense'],
     );
     expect(session?.units[1]).not.toHaveProperty('abilities');
 

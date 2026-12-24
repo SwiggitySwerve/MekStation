@@ -58,6 +58,7 @@ import {
 } from '@/utils/gameplay/minefields/minefieldSetting';
 import { crippleVictoryToken } from '@/utils/gameplay/objectives/crippleCondition';
 import { RETREAT_VICTORY_TOKEN } from '@/utils/gameplay/objectives/retreatVictory';
+import { withForceLeaders } from '@/utils/gameplay/pilotAbilityProjection';
 import { logger } from '@/utils/logger';
 
 import type { CoopUnitRecord, CoopUnitRecords } from './coopMissionAdmission';
@@ -308,7 +309,10 @@ export async function buildMatchHostBootstrapFromMeta(
     grid,
     playerUnits,
     opponentUnits,
-    gameUnits: adapted.map((entry) => entry.gameUnit),
+    gameUnits: withForceLeaders(
+      adapted.map((entry) => entry.gameUnit),
+      ({ id }) => options.unitRecords?.get(id)?.isCommander === true,
+    ),
     linkage: buildHostBootstrapLinkage(meta),
     optionalRules,
     ...(meta.config.crippleThreshold !== undefined && {

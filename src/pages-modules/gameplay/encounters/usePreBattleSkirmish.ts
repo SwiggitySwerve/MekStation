@@ -22,6 +22,7 @@ import { sameNormalizedUnitIdentity } from '@/types/unit/UnitReference';
 import {
   projectAssignedPilotAbilities,
   projectSkirmishPilotAbilities,
+  withForceLeaders,
 } from '@/utils/gameplay/pilotAbilityProjection';
 import {
   buildFromSkirmishConfig,
@@ -161,7 +162,7 @@ function requireAllAdaptedUnits(
 function buildGameUnits(
   session: ReturnType<typeof buildFromSkirmishConfig>,
 ): IGameUnit[] {
-  return session.units.map((unit) => ({
+  const units = session.units.map((unit) => ({
     id: unit.id,
     name: unit.name,
     side: unit.side,
@@ -172,6 +173,7 @@ function buildGameUnits(
     pilotToughness: unit.pilotToughness,
     ...projectSkirmishPilotAbilities(unit),
   }));
+  return withForceLeaders(units);
 }
 
 async function createInteractiveSkirmishSession(

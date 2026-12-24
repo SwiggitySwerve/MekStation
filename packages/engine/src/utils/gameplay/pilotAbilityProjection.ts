@@ -17,7 +17,7 @@ import type { IPilot, IPilotAbilityRef } from '@/types/pilot';
 
 import { CANONICAL_SPA_CATALOG, resolveSPAId } from '@/lib/spa';
 import { ForcePosition } from '@/types/force/ForceInterfaces';
-import { RangeBracket, type IGameUnit } from '@/types/gameplay';
+import { GameSide, RangeBracket, type IGameUnit } from '@/types/gameplay';
 import { SPA_UNIT_TYPES } from '@/types/pilot/SPADesignation';
 import { RETIRED_PILOT_ABILITIES } from '@/types/pilot/SpecialAbilities';
 import { hasSPA } from '@/utils/gameplay/spaModifiers/canonicalize';
@@ -161,6 +161,25 @@ function forceCommand(
       hasSPA(abilities, 'atow_combat_paralysis'))
     ? { commandsForce: true }
     : {};
+}
+
+/**
+ * Who leads each side of a battle whose units come without a force: the unit
+ * `isCommander` names, else the side's first.
+ */
+export function withForceLeaders(
+  units: readonly IGameUnit[],
+  isCommander: (unit: IGameUnit) => boolean = () => false,
+): IGameUnit[] {
+  const leaders = Object.values(GameSide).map((side) => {
+    const own = units.filter((unit) => unit.side === side);
+    return own.find(isCommander) ?? own[0];
+  });
+  return units.map((unit) =>
+    leaders.includes(unit)
+      ? { ...unit, ...forceCommand(unit.abilities ?? [], ForcePosition.Lead) }
+      : unit,
+  );
 }
 
 /**
