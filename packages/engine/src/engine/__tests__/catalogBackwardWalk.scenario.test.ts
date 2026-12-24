@@ -17,7 +17,7 @@ import {
   PSRTrigger,
 } from '@/types/gameplay';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
-import { WALK_BACKWARDS_LEVELS } from '@/utils/gameplay/movement/backwardMove';
+import { WALK_BACKWARDS_LEVELS } from '@/utils/gameplay/movement/movementRuleIds';
 
 import {
   catalogBattle,

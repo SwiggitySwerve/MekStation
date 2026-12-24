@@ -11,8 +11,10 @@ import {
   CORE_WATER,
 } from '@/utils/gameplay/coreRules';
 import { FORCED_WITHDRAWAL } from '@/utils/gameplay/morale/forcedWithdrawalId';
-import { WALK_BACKWARDS_LEVELS } from '@/utils/gameplay/movement/backwardMove';
-import { TACOPS_SPRINT } from '@/utils/gameplay/movement/sprint';
+import {
+  TACOPS_SPRINT,
+  WALK_BACKWARDS_LEVELS,
+} from '@/utils/gameplay/movement/movementRuleIds';
 import { NARC_TO_HIT } from '@/utils/gameplay/narcToHitId';
 import { QUIRKS_OFF } from '@/utils/gameplay/quirkModifiers/battleQuirks';
 import { TURN_LIMIT_BY_DAMAGE } from '@/utils/gameplay/turnLimitOutcome';

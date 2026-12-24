@@ -9,7 +9,7 @@ import {
  * planner's Jump-to-Walk fallback.
  */
 import { MovementType, type IMovementCapability } from '@/types/gameplay';
-import { TACOPS_SPRINT } from '@/utils/gameplay/movement/sprint';
+import { TACOPS_SPRINT } from '@/utils/gameplay/movement/movementRuleIds';
 
 const NO_JETS: IMovementCapability = { walkMP: 3, runMP: 5, jumpMP: 0 };
 const JETS: IMovementCapability = { walkMP: 4, runMP: 6, jumpMP: 4 };

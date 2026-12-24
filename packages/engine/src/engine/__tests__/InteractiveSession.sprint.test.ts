@@ -18,10 +18,8 @@ import {
   startGame,
 } from '@/utils/gameplay/gameSession';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
-import {
-  planSprintBoosterPSRs,
-  TACOPS_SPRINT,
-} from '@/utils/gameplay/movement/sprint';
+import { TACOPS_SPRINT } from '@/utils/gameplay/movement/movementRuleIds';
+import { planSprintBoosterPSRs } from '@/utils/gameplay/movement/sprint';
 import { movementBoosterChecks } from '@/utils/gameplay/movementBoosterCheck';
 import { calculatePSRModifiers } from '@/utils/gameplay/pilotingSkillRolls';
 import { buildPsrUnitModifierInputs } from '@/utils/gameplay/pilotingSkillRolls/unitModifierInputs';

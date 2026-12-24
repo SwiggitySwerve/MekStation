@@ -15,8 +15,10 @@ import {
   CORE_SEATBELT,
   CORE_WATER,
 } from '../coreRules';
-import { WALK_BACKWARDS_LEVELS } from '../movement/backwardMove';
-import { TACOPS_SPRINT } from '../movement/sprint';
+import {
+  TACOPS_SPRINT,
+  WALK_BACKWARDS_LEVELS,
+} from '../movement/movementRuleIds';
 import { NARC_TO_HIT } from '../narcToHitId';
 import { QUIRKS_OFF } from './battleQuirks';
 import { findQuirk, hasQuirk } from './catalog';

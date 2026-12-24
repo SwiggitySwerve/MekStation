@@ -14,9 +14,8 @@ import { createSprintingWithBoosterPSR } from '@/utils/gameplay/pilotingSkillRol
 import { hasWorkingMASC, hasWorkingSupercharger } from './movementBoosterState';
 import { getMaxMP, getSprintMPForCapability } from './movementCapability';
 import { boosterMPFigures } from './movementEnhancementPlan';
+import { TACOPS_SPRINT } from './movementRuleIds';
 import { canFall } from './terrainPsrTriggers';
-
-export const TACOPS_SPRINT = 'tacops_sprint';
 
 /**
  * Why this unit may not sprint, or null. Only 'Mechs sprint. A destroyed hip

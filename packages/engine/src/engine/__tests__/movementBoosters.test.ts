@@ -21,8 +21,8 @@ import {
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 import { hexNeighbor } from '@/utils/gameplay/hexMath';
 import { forecastAcceptedMove } from '@/utils/gameplay/movement/acceptedMoveForecast';
+import { TACOPS_SPRINT } from '@/utils/gameplay/movement/movementRuleIds';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
-import { TACOPS_SPRINT } from '@/utils/gameplay/movement/sprint';
 import { projectAssignedPilotAbilities } from '@/utils/gameplay/pilotAbilityProjection';
 
 import { catalogTurnUnit } from '../adapters/__tests__/catalogTurnUnit.test-support';
