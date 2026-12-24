@@ -193,6 +193,7 @@ A body that MekStation models itself lives in `scripts/miniatures/bodies/`: one 
 
 ```
 node --import tsx scripts/miniatures/bodies/build.ts blackjack-bj-1 <dir>/Blackjack-BJ-1.stl <folder with the kit>
+node --import tsx scripts/miniatures/bodies/build.ts spider <dir>/Spider-SDR-5V.stl
 node --import tsx scripts/miniatures/bodies/build.ts shadowhawk <dir>/Shadow-Hawk-SHD-2H.stl
 node --import tsx scripts/miniatures/bodies/build.ts stinger <dir>/Stinger-STG-3R.stl <folder with the print>
 node --import tsx scripts/miniatures/bodies/build.ts cyclops <dir>/Cyclops-CP-10-Z.stl <folder with the print>
@@ -202,7 +203,10 @@ node --import tsx scripts/miniatures/bodies/build.ts wolverine <dir>/Wolverine-W
 node --import tsx scripts/miniatures/bodies/build.ts goliath <dir>/Goliath-GOL-1H.stl <folder with the print>
 node --import tsx scripts/miniatures/bodies/build.ts javelin <dir>/Javelin-JVN-10N.stl <folder with the print>
 node --import tsx scripts/miniatures/bodies/build.ts firestarter <dir>/Firestarter-FS9-H.stl <folder with the print>
+node --import tsx scripts/miniatures/bodies/build.ts charger <dir>/Charger-CGR-1A1.stl <folder with the print>
 ```
+
+The Spider and Shadow Hawk build from code alone. [plates.ts](bodies/plates.ts) cuts convex hulls into bevelled plates over a recessed core and aligns parts between joints; it refuses planes that leave a solid open and a bevel that uses up its plate. [sculpt.ts](bodies/sculpt.ts) builds tapered shells, vents, face plates, domes and fists from those primitives. A part or fist whose `up` runs along its own direction takes a fixed one instead.
 
 Download these prints yourself and pass their folder to the builder. They are never committed:
 
@@ -214,6 +218,7 @@ Download these prints yourself and pass their folder to the builder. They are ne
 - Goliath: `Goliath_Working_File.stl` from Dridge’s [Goliath](https://www.thingiverse.com/thing:4557336), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - Javelin: `Javelin_V2_Posed_.stl` from theFriskyWizard’s [Jorvalin - American Mecha](https://www.thingiverse.com/thing:5386911), [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
 - Firestarter: `fs9_firestarter_no_base.stl` from Ellie_Valkyrie’s [Fireboy - American Mecha](https://www.printables.com/model/779789-fireboy-american-mecha), [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+- Charger: `charger_iic.stl` from Ellie_Valkyrie’s [Dodger IIC - American Mecha](https://www.printables.com/model/779780-dodger-iic-american-mecha), [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
 
 For the 45-ton Blackjack, use the repaired files from [MiniHulkMechs’ BattleTech Blackjack Collection](https://www.thingiverse.com/thing:7053742) ([CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)). The [kit list](bodies/blackjack/kits.ts) pins the torso, right arm and static legs for each version. Replace `bj-1` in the command with `bj-1db`, `bj-1dc`, `bj-1x`, `bj-2`, `bj-2r`, `bj-3`, `bj-4` or `bj-5` and give each print its own output file. The builder measures the sockets before mirroring the arm, adds armour and separates the weapons and joints.
 

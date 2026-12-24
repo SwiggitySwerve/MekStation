@@ -64,6 +64,29 @@ export function beam(
   return hull(points);
 }
 
+/** The outline of a rectangle with its corners cut off by c, walked once
+ * around from the first corner. */
+export const cutRect = (
+  x0: number,
+  x1: number,
+  y0: number,
+  y1: number,
+  c: number,
+): Point2[] => [
+  [x0 + c, y0],
+  [x1 - c, y0],
+  [x1, y0 + c],
+  [x1, y1 - c],
+  [x1 - c, y1],
+  [x0 + c, y1],
+  [x0, y1 - c],
+  [x0, y0 + c],
+];
+
+/** slab() takes its corners in this order: the hull's triangles follow it, and
+ * with them the bytes of every body built from slabs. */
+const SLAB_ORDER = [0, 7, 5, 6, 1, 2, 4, 3];
+
 /** Hull of horizontal chamfered rectangles. */
 export function slab(levels: readonly SlabLevel[], c = 0.9): Mesh {
   const points: Vec3[] = [];
@@ -71,15 +94,8 @@ export function slab(levels: readonly SlabLevel[], c = 0.9): Mesh {
     if (!(x1 > x0 && y1 > y0))
       throw Error(`slab: spans ${x0}..${x1}, ${y0}..${y1} must increase`);
     const k = Math.min(c, (x1 - x0) / 3, (y1 - y0) / 3);
-    for (const [x, sx] of [
-      [x0, 1],
-      [x1, -1],
-    ])
-      for (const [y, sy] of [
-        [y0, 1],
-        [y1, -1],
-      ])
-        points.push([x + sx * k, y, z], [x, y + sy * k, z]);
+    const ring = cutRect(x0, x1, y0, y1, k);
+    for (const i of SLAB_ORDER) points.push([...ring[i], z]);
   }
   return hull(points);
 }
@@ -259,7 +275,8 @@ export function gun(
 
 /** Put a part made facing +Y, its top toward +Z, onto a point so that it faces
  * along `direction`. Its top leans toward `up`: +Z, or +Y for a part that
- * faces nearly straight up or down. */
+ * faces nearly straight up or down. An `up` within about 3 degrees of the
+ * direction names no side to lean to, so it gives way to that default. */
 export function facePart(
   at: Vec3,
   direction: Vec3,
@@ -267,7 +284,12 @@ export function facePart(
   up?: Vec3,
 ): Mesh {
   const front = unit(direction);
-  const hint: Vec3 = up ?? (Math.abs(front[2]) > 0.9 ? [0, 1, 0] : [0, 0, 1]);
+  const hint: Vec3 =
+    up && Math.hypot(...cross(unit(up), front)) > 0.05
+      ? up
+      : Math.abs(front[2]) > 0.9
+        ? [0, 1, 0]
+        : [0, 0, 1];
   const top = unit(sub(hint, mul(front, dot(hint, front))));
   const right = cross(front, top);
   return mapVertices(mesh, ([x, y, z]) =>

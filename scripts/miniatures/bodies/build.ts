@@ -12,6 +12,7 @@ import { hash } from '../digest';
 import { findSourceFiles, type IPinnedInput } from '../sourceFiles';
 import { attachedGroups } from './attach';
 import { blackjack, BLACKJACK_KITS, type Kit } from './blackjack';
+import { charger, CHARGER_PRINT } from './charger';
 import { cyclops, CYCLOPS_PRINT } from './cyclops';
 import { firestarter, FIRESTARTER_PRINT } from './firestarter';
 import { goliath, GOLIATH_PRINT } from './goliath';
@@ -19,6 +20,7 @@ import { javelin, JAVELIN_PRINT } from './javelin';
 import { bounds, isSolid, shells } from './measure';
 import { weldKey, type IPart, type Mesh } from './mesh';
 import { shadowHawk } from './shadowhawk';
+import { spider } from './spider';
 import { stinger, STINGER_PRINT } from './stinger';
 import { encodeStl, isFiniteMesh, readTriangles } from './stlFile';
 import { trebuchet, TREBUCHET_INPUTS } from './trebuchet';
@@ -69,7 +71,9 @@ export const BODIES: Readonly<Record<string, IBodyEntry>> = {
   goliath: fromPrint(GOLIATH_PRINT, goliath),
   javelin: fromPrint(JAVELIN_PRINT, javelin),
   firestarter: fromPrint(FIRESTARTER_PRINT, firestarter),
+  charger: fromPrint(CHARGER_PRINT, charger),
   shadowhawk: { make: () => shadowHawk() },
+  spider: { make: spider },
   stinger: fromPrint(STINGER_PRINT, stinger),
   cyclops: fromPrint(CYCLOPS_PRINT, cyclops),
   trebuchet: {
