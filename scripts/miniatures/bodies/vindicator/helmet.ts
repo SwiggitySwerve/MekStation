@@ -1,7 +1,7 @@
 import type { AddPart, Vec3 } from '../mesh';
 
 import { at, plates, sym, tile, vent, X, Y, Z } from '../sculpt';
-import { beam, box, facePart, ring, xdrum } from '../shapes';
+import { beam, box, extrude, facePart, ring, xdrum } from '../shapes';
 import { lathe, place } from '../solids';
 import { bolt, octagon, on, panel, rim, shell, tunnel, wing } from './forms';
 
@@ -12,8 +12,10 @@ const fan = (angles: readonly number[]) =>
     return at([0, -3.6, 0], [Math.cos(a), -Math.sin(a), 0]);
   });
 
-/** Low helmet over a recessed visor and a jutting muzzle. */
-export function helmet(part: AddPart): void {
+/** Low helmet over a recessed visor and a jutting muzzle, set high enough
+ * above the collar that the chin clears the chest. */
+export function helmet(add: AddPart): void {
+  const part: AddPart = (name, m) => add(name, place(m, { at: [0, 0, 1.2] }));
   part(
     'hd-frame-neck',
     shell([
@@ -40,16 +42,16 @@ export function helmet(part: AddPart): void {
         [6.7, -11.2, 88.2],
         [3.4, 10.9, 92.4],
         [5.9, 9.5, 92.4],
-        [8.3, 4.6, 92],
-        [9.1, -6.4, 90.2],
+        [9.1, 4.6, 91.6],
+        [9.4, -6.4, 90.4],
         [6, -10.7, 90.2],
         [3.2, 7.2, 94.6],
-        [5.2, 5.8, 94.5],
-        [6.5, 1, 94.4],
-        [3.8, 2.8, 95.7],
-        [4, -4, 95.7],
-        [6.1, -5, 93.8],
-        [4, -8.6, 93.2],
+        [5.8, 5.9, 94.2],
+        [8, 1, 93.8],
+        [4.9, 3, 95.7],
+        [5.1, -4.2, 95.7],
+        [7.7, -5.2, 93.4],
+        [4.8, -8.8, 93.4],
       ]),
       {
         cuts: [X(0), at([0, 6.9, 94], [0, 1, 0.3]), Y(-1.6)],
@@ -71,7 +73,7 @@ export function helmet(part: AddPart): void {
         [
           // One flat plate turned out and a little down, over the dome's edge.
           [5.6, 10.99, 91.9],
-          [9.3, 6.55, 91.6],
+          [9.46, 6.13, 90.15],
           [10, 4.73, 85.3],
           [8, 7.11, 85.3],
           [6.3, 9.48, 87.6],
@@ -79,7 +81,7 @@ export function helmet(part: AddPart): void {
           [5.4, 7, 87.6],
           [6.6, 5, 85.6],
           [10.2, 1.4, 86],
-          [9.7, 1.6, 91.2],
+          [9.85, 1.6, 89.9],
         ],
         0.4,
       ),
@@ -118,7 +120,7 @@ export function helmet(part: AddPart): void {
       'hd-frame-aerial-' + n,
       beam(
         [x, -5.5, 95.8],
-        [x - 0.5, -7.6, 99.9427],
+        [x - 0.5, -7.8, 98.7224],
         [0.75, 0.75],
         [0.6, 0.6],
         0.2,
@@ -163,9 +165,9 @@ function face(part: AddPart): void {
         [3.5, 8.6, 87.2],
         [5.6, 6.6, 87.2],
         [5.6, 4, 87.2],
-        [3.5, 8.6, 91.2],
-        [5.6, 6.6, 91.2],
-        [5.6, 4, 91.2],
+        [3.5, 8.6, 90.5],
+        [5.6, 6.6, 90.5],
+        [5.6, 4, 90.5],
       ]),
       { bevel: 0.12 },
     ),
@@ -174,12 +176,12 @@ function face(part: AddPart): void {
     sym([
       [2.5, 8.9, 88.1],
       [3.6, 6, 88],
-      [2.9, 12.1, 85.3],
-      [3.4, 12.6, 81.2],
-      [4.61, 8.68, 85.3],
-      [5.2, 9, 81.2],
-      [4.8, 4, 85.3],
-      [5.4, 4, 81.2],
+      [2.9, 11, 85.5],
+      [3.4, 11.4, 81.8],
+      [4.6, 7.8, 85.5],
+      [5.2, 8, 81.8],
+      [4.8, 4, 85.5],
+      [5.4, 4, 81.8],
     ]),
     { bevel: 0.34 },
   );
@@ -187,15 +189,19 @@ function face(part: AddPart): void {
   const front = on(muzzle, [0, 1, 0.1]);
   part(
     'hd-grille-rim',
-    front.put(rim(octagon(5.7, 3.7, 0.8), 0.4, -0.4, 0.42, 0.14)),
+    front.put(rim(octagon(5.6, 3.3, 0.7), 0.4, -0.4, 0.42, 0.14)),
   );
-  part('hd-frame-grille', front.put(panel(5, 3, 0.12, 0.5)));
-  part('hd-grille', front.put(vent([0, 0, 0], [0, 1, 0], 4.4, 2.7, 4)));
-  const bridge = on(muzzle, [0, 0.5, 1]);
+  part('hd-frame-grille', front.put(panel(4.9, 2.6, 0.12, 0.4)));
+  part('hd-grille', front.put(vent([0, 0, 0], [0, 1, 0], 4.3, 2.3, 4)));
+  const bridge = on(muzzle, [0, 1, 1]);
   for (const s of [1, -1])
     part(
       'hd-frame-port' + (s > 0 ? '-right' : '-left'),
-      bridge.put(panel(1.5, 0.6, 0.16, 0.12), s * 1.25, 1.15),
+      bridge.put(
+        extrude(octagon(1.5, 0.6, 0.12), -0.25, 0.16, 0.08),
+        s * 1.25,
+        0.45,
+      ),
     );
 }
 

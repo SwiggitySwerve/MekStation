@@ -260,7 +260,7 @@ export function leg(add: AddPart, s: Side): void {
   hip((name, m) => {
     // Below the level at which the chest turns.
     const leaned = place(pitch(m, 0, 53.6, s > 0 ? 9 : -3), {
-      at: [0, 0, -1.9],
+      at: [0, 0, -1.4],
     });
     part(name, s > 0 ? leaned : mirrorX(leaned));
   });

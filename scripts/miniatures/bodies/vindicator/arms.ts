@@ -8,8 +8,8 @@ import { bolt, limb, octagon, on, panel, rim, shell, tunnel } from './forms';
 /** Rounded shoulder cap of ribbed bands, an open hub on its outer end and the
  * short upper arm below. */
 function shoulder(part: AddPart, s: Side, elbow: Vec3): void {
-  const [cx, cy, cz]: Vec3 = [18.9 * s, -1, 78.8];
-  part('frame-shoulder', xdrum([15.4 * s, cy, cz], 4.2, 6, s, 16));
+  const [cx, cy, cz]: Vec3 = [18.2 * s, -1, 78.9];
+  part('frame-shoulder', xdrum([14.6 * s, cy, cz], 4.2, 6, s, 16));
   const round = (r: number, x: number): Vec3[] =>
     Array.from({ length: 16 }, (_, i): Vec3 => {
       const a = ((i + 0.5) * Math.PI) / 8;
@@ -22,9 +22,9 @@ function shoulder(part: AddPart, s: Side, elbow: Vec3): void {
   const seams = { gap: 0.4, depth: 0.55, bevel: 0.24 };
   part(
     'shoulder',
-    plates([...round(5, -3.9), ...round(5.8, -3), ...round(5.8, 0.8)], {
+    plates([...round(5.6, -4.1), ...round(6.4, -3.2), ...round(6.4, 1.1)], {
       ...seams,
-      cuts: [X(cx - s * 1.6), spoke(0), spoke(90)],
+      cuts: [X(cx - s * 1.5), spoke(0), spoke(90)],
     }),
   );
   // Outer band in short segments round an open wheel.
@@ -32,20 +32,20 @@ function shoulder(part: AddPart, s: Side, elbow: Vec3): void {
     'shoulder-band',
     plates(
       [
-        ...round(5.7, 0.9),
-        ...round(6.3, 1.4),
-        ...round(6.3, 2.8),
-        ...round(5, 4),
+        ...round(6.3, 1.2),
+        ...round(6.95, 1.7),
+        ...round(6.95, 3.3),
+        ...round(5.6, 4.5),
       ],
       { ...seams, cuts: [22.5, 67.5, 112.5, 157.5].map(spoke) },
     ),
   );
   const out = (m: Mesh, x: number): Mesh =>
     facePart([cx + s * x, cy, cz], [s, 0, 0], m);
-  part('hub-ring', out(ring(2.6, 3.9, 1.1, 0.25, 18), 3.4));
-  part('frame-hub', out(drum(2.8, 0.7, 18), 3.4));
-  part('hub', out(bolt(1.25, 0.9), 3.8));
-  const upper = limb(elbow, [20.6 * s, -1.6, 76.4], s);
+  part('hub-ring', out(ring(2.9, 4.4, 1.1, 0.25, 18), 3.9));
+  part('frame-hub', out(drum(3.1, 0.7, 18), 3.9));
+  part('hub', out(bolt(1.4, 0.9), 4.3));
+  const upper = limb(elbow, [19.8 * s, -1.6, 76.2], s);
   const sleeve = shell(
     [
       [2, -3.4, 3.5, -3.8, 3.7, 1.2],
@@ -79,10 +79,10 @@ function shoulder(part: AddPart, s: Side, elbow: Vec3): void {
 export function arm(add: AddPart, s: Side): void {
   const part: AddPart = (name, m) => add((s > 0 ? 'ra-' : 'la-') + name, m);
   if (s > 0) {
-    shoulder(part, s, [25.2, -5.6, 63]);
+    shoulder(part, s, [24.8, -5.6, 63]);
     gunArm(part);
   } else {
-    const elbow: Vec3 = [-27, -5.6, 64];
+    const elbow: Vec3 = [-26.6, -5.6, 64];
     shoulder(part, s, elbow);
     handArm(part, elbow);
   }

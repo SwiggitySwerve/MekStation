@@ -13,7 +13,7 @@ import { vindicator } from '../bodies/vindicator';
 const parts = vindicator();
 const mesh = parts.flatMap((part) => part.mesh);
 const pinned =
-  'c502c9fb1c65a5d9304a49327df9fd1de96852f5932fb8c1b88939a170c503e8';
+  'b7c74d5a40420c52729aa7e325804aaf286b915e7cf34baaa4158e754723f239';
 
 const meshOf = (name: string): Mesh => {
   const found = parts.filter((part) => part.name === name);

@@ -7,9 +7,9 @@ import { octagon, on, panel, pitch, rim, shell } from './forms';
 /** Front shield outline: its lower edge drops from outside to inside. */
 const SHIELD: readonly Point2[] = [
   [4.6, 4.9],
-  [-4.4, 4.9],
-  [-6, 3.2],
-  [-6, -4.8],
+  [-3.4, 4.9],
+  [-5.6, 1.8],
+  [-5.6, -4.8],
   [-4.2, -6.6],
   [-2, -6.6],
   [5.6, -2.6],
@@ -53,20 +53,20 @@ function dished(
 export function hip(put: AddPart): void {
   const block = shell(
     [
-      [52.4, 7.4, 17.6, -6.4, 6, 1],
-      [58.4, 7.4, 17.6, -7.2, 6, 1],
-      [61.2, 7.8, 17, -5.2, 5.4, 1],
+      [52.4, 7.8, 17.6, -6.4, 6, 1],
+      [58.4, 8.2, 17.6, -7.2, 6, 1],
+      [61.2, 8.6, 17, -5.2, 5.4, 1],
     ],
     { cuts: [Y(-1)], gap: 0.34, bevel: 0.36 },
   );
   put('hip-block', block);
-  for (const [i, x] of [10.4, 13.6].entries())
+  for (const [i, x] of [10.8, 13.8].entries())
     put(
       'hip-tile-' + i,
       facePart([x, 2.6, 61], [0, 0.02, 1], panel(2.2, 2.4, 0.4, 0.3)),
     );
   const front = (m: Mesh): Mesh =>
-    pitch(facePart([12.4, 5, 56.4], [0, 1, 0], m), 5, 59, -9);
+    pitch(facePart([12.7, 5, 56.4], [0, 1, 0], m), 5, 59, -9);
   dished(put, 'hip-shield', SHIELD, 3.6, front);
   for (const [i, x] of [-2.4, 1.6].entries())
     put('hip-catch-' + i, front(box(x - 0.6, x + 0.6, 0.6, 3.5, 4, 5.2, 0.18)));
