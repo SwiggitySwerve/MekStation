@@ -519,7 +519,10 @@ export default function CampaignDashboardPage(): React.ReactElement {
           )
         }
       />
-      <DailyBattleAuditFeed entries={auditEntries} />
+      <DailyBattleAuditFeed
+        entries={auditEntries}
+        contracts={liveCampaign?.missions}
+      />
 
       <CampaignSaveStatusCard
         onResynced={() => setResyncs((count) => count + 1)}
