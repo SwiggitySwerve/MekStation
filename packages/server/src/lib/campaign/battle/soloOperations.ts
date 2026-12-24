@@ -15,6 +15,7 @@ import {
   describeSoloOffer,
 } from '@/lib/campaign/battle/soloOffers';
 import { selectSoloUnitReadiness } from '@/lib/campaign/battle/soloUnitReadiness';
+import { soloPersonnelMarket } from '@/lib/campaign/markets/soloPersonnelMarket';
 import { deserializeCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
 import { projectReadinessAuthority } from '@/lib/campaign/readiness/selectUnitReadiness';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
@@ -155,6 +156,9 @@ export function soloOperationDesk(
         ...(rules &&
           betweenSoloMissions(body, !!stage) &&
           soloRecoveryQuotes(source)),
+        ...(betweenSoloMissions(body, !!stage) && {
+          hiring: soloPersonnelMarket(deserializeCampaignBody(body)),
+        }),
         transactions: body.finances.transactions,
         salvage: body.salvageReports ?? {},
         receipts,

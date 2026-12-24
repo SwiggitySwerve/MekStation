@@ -25,11 +25,16 @@ import {
   nextCampaignDay,
 } from '@/lib/campaign/campaignCalendar';
 import { fatigueAfterDays } from '@/lib/campaign/fatigue/fatigue';
+import { soloPersonnelMarket } from '@/lib/campaign/markets/soloPersonnelMarket';
 import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import {
   deserializeCampaignBody,
   serializeFinances,
 } from '@/lib/campaign/persistence/serializeCampaign';
+import {
+  isRosterPilotDeployable,
+  isRosterPilotRecovering,
+} from '@/lib/campaign/personnel/statusRules';
 import { createDailyCostsProcessor } from '@/lib/campaign/processors/dailyCostsProcessor';
 import { createFinancialProcessor } from '@/lib/campaign/processors/financialProcessor';
 import { projectReadinessAuthority } from '@/lib/campaign/readiness/selectUnitReadiness';
@@ -87,6 +92,19 @@ function restOrders(
     })
   )
     days.add(1);
+  // Recruits come with the days, so a unit without a crew must be able to wait
+  // for one even when nobody is left to give an order to.
+  const crews = new Map(roster.pilots.map((pilot) => [pilot.pilotId, pilot]));
+  if (
+    roster.units.some(({ pilotId }) => {
+      const pilot = pilotId === undefined ? undefined : crews.get(pilotId);
+      return (
+        !pilot ||
+        !(isRosterPilotDeployable(pilot) || isRosterPilotRecovering(pilot))
+      );
+    })
+  )
+    days.add(1).add(7);
   for (const pilot of roster.pilots) {
     if (recoverPilotOverTime(pilot, 1) === pilot) continue;
     days.add(1);
@@ -337,6 +355,7 @@ function projectOrder(
     return {
       ...updated,
       ...dice?.changes,
+      personnelMarket: soloPersonnelMarket(campaign, order.days),
       recentlyAppliedOutcomes: campaign.recentlyAppliedOutcomes?.filter(
         (outcome) => isWithinOutcomeRetention(outcome, date),
       ),

@@ -1,3 +1,4 @@
+import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICoopSession } from '@/types/campaign/CoopSession';
 import type {
   ILegacyCombatStateFlag,
@@ -12,7 +13,7 @@ export interface CampaignDashboardCampaign {
   currentDate: Date;
   personnel: Set<unknown>;
   forces: Set<unknown>;
-  missions: Set<unknown>;
+  missions: ICampaign['missions'];
   finances: {
     balance: {
       format: () => string;

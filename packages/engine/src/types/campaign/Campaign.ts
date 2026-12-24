@@ -568,7 +568,6 @@ export function isCampaignOptions(value: unknown): value is ICampaignOptions {
     typeof options.salaryMultiplier === 'number' &&
     typeof options.startingFunds === 'number' &&
     typeof options.maintenanceCostMultiplier === 'number' &&
-    typeof options.useAutoResolve === 'boolean' &&
     typeof options.maxUnitsPerLance === 'number' &&
     typeof options.dateFormat === 'string' &&
     typeof options.doctorsUseAdministration === 'boolean'
