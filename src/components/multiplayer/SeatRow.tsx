@@ -57,7 +57,7 @@ export function SeatRow(props: ISeatRowProps): React.ReactElement {
   );
 
   return (
-    <div
+    <li
       data-slot-id={seat.slotId}
       className="flex min-h-[60px] items-center justify-between gap-2 px-4 py-2"
     >
@@ -106,6 +106,6 @@ export function SeatRow(props: ISeatRowProps): React.ReactElement {
         )}
         <ActionMenu label={`Manage ${place}`} items={seatChanges(props)} />
       </div>
-    </div>
+    </li>
   );
 }

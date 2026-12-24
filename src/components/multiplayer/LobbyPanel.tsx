@@ -249,7 +249,7 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
                 <span aria-hidden="true" className={`size-2.5 ${look.mark}`} />
                 {side}
               </h2>
-              <div className="divide-border-theme-subtle divide-y">
+              <ul className="divide-border-theme-subtle divide-y">
                 {sideSeats.map((seat) => (
                   <SeatRow
                     key={seat.slotId}
@@ -279,7 +279,7 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
                     }
                   />
                 ))}
-              </div>
+              </ul>
             </section>
           );
         })}
