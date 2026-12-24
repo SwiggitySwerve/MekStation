@@ -9,6 +9,7 @@ import { SearchField } from '@/components/ui/SearchField';
 import { IUnitIndexEntry } from '@/services/core/types';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
+import { fullChassis } from '@/utils/unit/composeUnitName';
 import {
   UNIT_TECH_LABELS,
   unitTechLabel,
@@ -257,7 +258,7 @@ function UnitTableRow({
         role="cell"
         className="text-text-theme-primary inline font-semibold sm:table-cell sm:px-3 sm:py-1.5 sm:font-normal"
       >
-        {unit.chassis}{' '}
+        {fullChassis(unit)}{' '}
       </td>
       <td
         role="cell"

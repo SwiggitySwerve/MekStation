@@ -182,5 +182,6 @@
   },
   "mulId": 6282,
   "role": "Sniper",
-  "source": "TR:3145:C,TR:DA"
+  "source": "TR:3145:C,TR:DA",
+  "clanName": "Grand Summoner"
 }

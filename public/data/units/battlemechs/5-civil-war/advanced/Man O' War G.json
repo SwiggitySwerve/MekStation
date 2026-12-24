@@ -198,6 +198,7 @@
   "mulId": 2007,
   "role": "Skirmisher",
   "source": "TR:CI",
+  "clanName": "Gargoyle",
   "weaponQuirks": {
     "LA:2:CLAPGaussRifle": ["stable_weapon"],
     "LA:3:CLAPGaussRifle": ["stable_weapon"],

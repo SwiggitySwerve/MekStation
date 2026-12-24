@@ -198,5 +198,6 @@
   },
   "mulId": 403,
   "role": "Skirmisher",
-  "source": "TR:3060,RG32"
+  "source": "TR:3060,RG32",
+  "clanName": "Blood Asp"
 }

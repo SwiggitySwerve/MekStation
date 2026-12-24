@@ -186,6 +186,7 @@
   "mulId": 2009,
   "role": "Sniper",
   "source": "TR:CI",
+  "clanName": "Gargoyle",
   "weaponQuirks": {
     "LA:2:CLERPPC": ["stable_weapon"],
     "RA:2:CLHAG20": ["stable_weapon"]

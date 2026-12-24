@@ -194,6 +194,7 @@
   "mulId": 2004,
   "role": "Skirmisher",
   "source": "TR:CI",
+  "clanName": "Gargoyle",
   "weaponQuirks": {
     "LA:2:CLUltraAC20": ["stable_weapon"],
     "RA:4:CLERMediumLaser": ["stable_weapon"],

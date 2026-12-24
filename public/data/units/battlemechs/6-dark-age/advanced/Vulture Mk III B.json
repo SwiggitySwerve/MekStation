@@ -190,5 +190,6 @@
   },
   "mulId": 6273,
   "role": "Missile Boat",
-  "source": "TR:3145:C,TR:DA"
+  "source": "TR:3145:C,TR:DA",
+  "clanName": "Mad Dog Mk III"
 }

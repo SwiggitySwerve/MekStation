@@ -204,5 +204,6 @@
   "componentTechBases": {
     "chassis": "CLAN",
     "engine": "CLAN"
-  }
+  },
+  "clanName": "Gargoyle"
 }

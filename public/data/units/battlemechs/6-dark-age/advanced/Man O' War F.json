@@ -186,6 +186,7 @@
   "mulId": 7755,
   "role": "Brawler",
   "source": "RG11",
+  "clanName": "Gargoyle",
   "weaponQuirks": {
     "LA:2:CLRotaryAC2": ["stable_weapon"],
     "RA:2:CLImprovedHeavyLargeLaser": ["stable_weapon"],

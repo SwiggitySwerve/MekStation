@@ -194,5 +194,6 @@
   },
   "mulId": 6281,
   "role": "Skirmisher",
-  "source": "TR:3145:C,TR:DA"
+  "source": "TR:3145:C,TR:DA",
+  "clanName": "Grand Summoner"
 }

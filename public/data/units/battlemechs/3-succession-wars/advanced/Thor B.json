@@ -191,5 +191,6 @@
   },
   "mulId": 3175,
   "role": "Missile Boat",
-  "source": "TR:CI"
+  "source": "TR:CI",
+  "clanName": "Summoner"
 }

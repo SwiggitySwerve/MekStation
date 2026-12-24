@@ -64,6 +64,8 @@ export interface RawUnitIndexEntry {
   id: string;
   chassis: string;
   model: string; // This is 'variant' in our system
+  /** The Clan's own name for a 'Mech the Inner Sphere named: Timber Wolf. */
+  clanName?: string;
   tonnage: number;
   techBase: string;
   year?: number;
@@ -135,6 +137,7 @@ export function mapRawIndexEntry(
     name: composeUnitName(raw.chassis, model),
     chassis: raw.chassis,
     variant: model,
+    ...(raw.clanName ? { clanName: raw.clanName } : {}),
     tonnage: raw.tonnage,
     ...unitTechFields(raw.techBase),
     era: getUnitEra(raw.year),

@@ -194,5 +194,6 @@
   },
   "mulId": 400,
   "role": "Missile Boat",
-  "source": "TR:3060"
+  "source": "TR:3060",
+  "clanName": "Blood Asp"
 }

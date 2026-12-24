@@ -186,6 +186,7 @@
   "mulId": 7756,
   "role": "Sniper",
   "source": "RG11",
+  "clanName": "Gargoyle",
   "weaponQuirks": {
     "LA:2:CLImprovedHeavyLargeLaser": ["stable_weapon"],
     "LA:5:CLImprovedHeavyLargeLaser": ["stable_weapon"],

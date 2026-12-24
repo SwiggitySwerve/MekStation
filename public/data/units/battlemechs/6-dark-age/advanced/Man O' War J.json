@@ -210,6 +210,7 @@
   "mulId": 7757,
   "role": "Skirmisher",
   "source": "RG11",
+  "clanName": "Gargoyle",
   "weaponQuirks": {
     "LA:2:CLERSmallLaser": ["stable_weapon"],
     "LA:3:CLERSmallLaser": ["stable_weapon"],

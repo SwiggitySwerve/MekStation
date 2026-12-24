@@ -194,5 +194,6 @@
   "componentTechBases": {
     "chassis": "CLAN",
     "engine": "CLAN"
-  }
+  },
+  "clanName": "Ebon Jaguar"
 }

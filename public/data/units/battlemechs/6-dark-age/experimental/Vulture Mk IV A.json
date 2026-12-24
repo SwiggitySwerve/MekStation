@@ -198,5 +198,6 @@
   },
   "mulId": 6559,
   "role": "Sniper",
-  "source": "TR:3145:Merc,TR:DA"
+  "source": "TR:3145:Merc,TR:DA",
+  "clanName": "Mad Dog Mk IV"
 }

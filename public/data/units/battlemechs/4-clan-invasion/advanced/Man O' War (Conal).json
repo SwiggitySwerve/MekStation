@@ -186,6 +186,7 @@
   "mulId": 2001,
   "role": "Skirmisher",
   "source": "OTP:RC",
+  "clanName": "Gargoyle",
   "weaponQuirks": {
     "RA:2:CLERPPC": ["stable_weapon"],
     "RA:4:CLERPPC": ["stable_weapon"]

@@ -206,5 +206,6 @@
   "componentTechBases": {
     "chassis": "CLAN",
     "engine": "CLAN"
-  }
+  },
+  "clanName": "Blood Asp"
 }

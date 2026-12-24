@@ -179,5 +179,6 @@
   "componentTechBases": {
     "chassis": "CLAN",
     "engine": "CLAN"
-  }
+  },
+  "clanName": "Mist Lynx"
 }

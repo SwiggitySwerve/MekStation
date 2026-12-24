@@ -13,6 +13,7 @@ import { UnitComparisonLink } from '@/pages-modules/units/UnitComparisonLink';
 import { UnitDetailFacts } from '@/pages-modules/units/UnitDetailFacts';
 import { IUnitDetails } from '@/types/pages';
 import { isLookUpOnlyFamily, isUnitFamily } from '@/types/unit/UnitIndex';
+import { composeUnitName, fullChassis } from '@/utils/unit/composeUnitName';
 
 // Loaded only for these families: it names the guns from the equipment catalog.
 const LookUpUnitPage = dynamic(
@@ -23,7 +24,10 @@ const LookUpUnitPage = dynamic(
 function unitDisplayName(unit: IUnitDetails): string {
   return (
     unit.name ||
-    `${unit.chassis || ''} ${unit.model || unit.variant || ''}`.trim()
+    composeUnitName(
+      fullChassis({ chassis: unit.chassis ?? '', clanName: unit.clanName }),
+      unit.model || unit.variant || '',
+    )
   );
 }
 
