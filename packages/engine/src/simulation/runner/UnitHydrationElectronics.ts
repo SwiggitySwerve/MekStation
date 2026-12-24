@@ -85,6 +85,9 @@ const ACTIVE_PROBE_TYPE_BY_EQUIPMENT_ID: Readonly<
   cllightactiveprobe: 'light-active-probe',
   isactiveprobelight: 'light-active-probe',
   lightactiveprobe: 'light-active-probe',
+  // Battle armor's; `mountRange` knows its shorter reach by name.
+  climprovedsensors: 'light-active-probe',
+  isimprovedsensors: 'light-active-probe',
   clwatchdogcews: 'watchdog-cews',
   clwatchdogecm: 'watchdog-cews',
   watchdogcews: 'watchdog-cews',

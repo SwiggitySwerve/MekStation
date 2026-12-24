@@ -123,6 +123,14 @@ describe('how far a probe reaches', () => {
     expect(range(name)).toBe(hexes);
   });
 
+  it("is two hexes with battle armor's Improved Sensors", () => {
+    const squad = catalogBattle(
+      'battlearmor/Gray Death Infiltrator Suit (Sensors)(Sqd4)',
+      10,
+    );
+    expect(probeRange(stateOf(squad).units.attacker)).toBe(2);
+  });
+
   it('gains a hex from Eagle Eyes, which alone reaches one', () => {
     expect(range(BEAGLE, ['eagle_eyes'])).toBe(5);
     expect(range(C3I_BLIND, ['eagle_eyes'])).toBe(1);

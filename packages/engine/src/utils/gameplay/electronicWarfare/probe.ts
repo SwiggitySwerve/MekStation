@@ -3,7 +3,7 @@
  * Improved Sensors quirk, a pilot ability or an implant: the one owner of
  * MegaMek 48fcb2f64a1b Entity.java:6913-7015 `getBAPRange`. ECM is not asked
  * here; a reader that cares looks along its own line. Not represented: the
- * one hex of an EI cockpit and battle armor improved sensors.
+ * one hex of an EI cockpit.
  */
 import type { IUnitGameState } from '@/types/gameplay';
 
@@ -19,6 +19,7 @@ import { workingActiveProbes } from './fromUnits';
 /** Entity.java:6975-6999: what each probe reaches on its own. */
 function mountRange({ type, sourceEquipmentId }: IActiveProbeMount): number {
   const name = normalizeEquipmentText(sourceEquipmentId);
+  if (name.includes('improvedsensors')) return 2;
   if (name.includes('isbalight')) return 4;
   if (name.includes('clbalight')) return 5;
   switch (type) {
