@@ -295,6 +295,11 @@ section.details[data-battle-panel='orders']:has(
     overflow-y: auto;
     overscroll-behavior: contain;
   }
+  /* The commit button lies over the foot of the open group. */
+  .details[data-battle-panel]
+    > div:not([hidden]):has(+ div:not([hidden], :empty)) {
+    padding-bottom: 57px;
+  }
   .details[data-battle-panel]
     > div:has([data-testid='shake-off-swarm-button']) {
     max-height: min(50cqh, 300px);
