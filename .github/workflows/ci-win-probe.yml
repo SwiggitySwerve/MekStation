@@ -1,0 +1,39 @@
+name: CI win probe
+on:
+  push:
+    branches: [ci-win/checkout]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Node version print
+        run: |
+          s=$(date +%s%N); for c in node npm yarn; do $c --version; n=$(date +%s%N); echo "RESULT version $c $(( (n-s)/1000000 ))"; s=$n; done
+          ls /opt/hostedtoolcache/node
+      - name: Checkout variants
+        env:
+          U: https://github.com/${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          cd "$RUNNER_TEMP"
+          ms() { echo $(( $(date +%s%N) / 1000000 )); }
+          run() { # name, sparse?, fetch args...
+            local n=$1 sp=$2; shift 2; rm -rf w; git init -q w; git -C w remote add origin "$U"
+            [ "$sp" = all ] || { git -C w sparse-checkout set --no-cone '/*' '!/public/data/' ; }
+            local a=$(ms); git -C w fetch -q --no-tags "$@"; local b=$(ms)
+            git -C w checkout -q "$SHA"; local c=$(ms)
+            echo "RESULT $n fetch=$((b-a)) checkout=$((c-b)) total=$((c-a)) git=$(du -sm w/.git | cut -f1)MB files=$(git -C w ls-files -t | grep -c '^H')"
+          }
+          for r in 1 2 3; do
+            run depth2 all --depth=2 origin "$SHA"
+            run depth2-nodata sparse --depth=2 --filter=blob:none origin "$SHA"
+            run depth2-blobless all --depth=2 --filter=blob:none origin "$SHA"
+            run history-all-refs all origin '+refs/heads/*:refs/remotes/origin/*' '+refs/tags/*:refs/tags/*'
+            run history-main-blobless all --filter=blob:none origin "$SHA" +refs/heads/main:refs/remotes/origin/main
+            a=$(ms); rm -rf t; mkdir t; curl -sfL "https://codeload.github.com/${{ github.repository }}/tar.gz/$SHA" | tar xz -C t; echo "RESULT tarball total=$(( $(ms) - a ))"
+            rm -rf w; git init -q w; git -C w remote add origin "$U"; git -C w fetch -q --depth=1 origin 1e34deedf87d40c3bba73d042d35806b31cd8887; a=$(ms); git -C w fetch -q --depth=2 origin "$SHA"; b=$(ms); git -C w checkout -q "$SHA"; c=$(ms)
+            echo "RESULT delta-from-old-main fetch=$((b-a)) checkout=$((c-b)) total=$((c-a)) git=$(du -sm w/.git | cut -f1)MB"
+          done
