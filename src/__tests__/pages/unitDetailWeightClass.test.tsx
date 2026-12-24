@@ -27,6 +27,10 @@ const baseUnit = {
   updatedAt: '2026-01-01T00:00:00Z',
 };
 
+// The first draw of the whole page can take over a second on a busy runner,
+// which is Testing Library's own limit.
+const FIRST_DRAW = { timeout: 15000 };
+
 describe('saved unit detail: vehicle weight class', () => {
   const originalFetch = global.fetch;
 
@@ -45,7 +49,7 @@ describe('saved unit detail: vehicle weight class', () => {
     supply({ motionType: 'Hover' });
     render(<CustomUnitDetailPage />);
 
-    await screen.findByText('Unit Information');
+    await screen.findByText('Unit Information', {}, FIRST_DRAW);
     expect(screen.getAllByText('Large Support Vehicle').length).toBeGreaterThan(
       0,
     );
@@ -57,7 +61,9 @@ describe('saved unit detail: vehicle weight class', () => {
       supply(parsedData);
       render(<CustomUnitDetailPage />);
 
-      expect(await screen.findByText('Unit Not Found')).toBeInTheDocument();
+      expect(
+        await screen.findByText('Unit Not Found', {}, FIRST_DRAW),
+      ).toBeInTheDocument();
       expect(screen.getByText('Failed to load unit')).toBeInTheDocument();
       expect(screen.queryByText('Unit Information')).not.toBeInTheDocument();
     },

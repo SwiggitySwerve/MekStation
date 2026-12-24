@@ -172,10 +172,13 @@ const COMBAT_MISSION_PAYLOAD_SCHEMAS = {
         'battlefield_wreckage',
         'damageable_cover_hit',
         'weapons_fire',
+        'fire',
+        'smoke',
       ]),
       sourceEventId: z.string().optional(),
       sourceUnitId: z.string().optional(),
       optionalRule: z.string().optional(),
+      windDirection: finiteNumber.optional(),
     })
     .strict(),
   [GameEventType.MinefieldChanged]: z

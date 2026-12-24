@@ -12,6 +12,7 @@ import {
   setupSolo,
 } from '@/lib/campaign/battle/__tests__/soloFixture';
 import {
+  enrollSeededCompany,
   twoUnitCompany,
   operationSettings,
 } from '@/lib/campaign/battle/__tests__/soloOperationsFixture';
@@ -140,7 +141,10 @@ it('checks the entry guard, JSON, verb, query, production access and command sha
 it('binds one owner before a dropped creation response, protects ordinary saves and rejects cookie reuse on another campaign', async () => {
   const credential = await create();
   restart();
-  expect((await call({ kind: 'Begin' }, credential)).cookie).toBeUndefined();
+  // The same credential again, never a new one.
+  expect((await call({ kind: 'Begin' }, credential)).cookie).toMatch(
+    `mekstation-solo=${credential};`,
+  );
   expect((await call(enrollment(), credential)).status).toBe(200);
   expect(getPilotRepository().list()).toHaveLength(3);
   expect(listCampaignSummaries().summaries[0].solo).toEqual({
@@ -185,6 +189,38 @@ it('binds one owner before a dropped creation response, protects ordinary saves 
   expect(design.status).toBe(403);
   expect(design.body).not.toHaveProperty('design');
   expect((await call(undefined, credential)).body.desk).toEqual(desk);
+});
+it('sends the proven owner the cookie Begin issued again, and nobody else any', async () => {
+  const issued = (await call({ kind: 'Begin' })).cookie;
+  const credential = String(issued)
+    .slice('mekstation-solo='.length)
+    .split(';')[0]!;
+  // No workspace yet, so nothing has proven this credential.
+  expect((await call(undefined, credential)).cookie).toBeUndefined();
+  expect((await call(enrollment(), credential)).cookie).toBeUndefined();
+  restart();
+  for (const body of [undefined, enrollment(), { kind: 'Begin' }]) {
+    const result = await call(body, credential);
+    expect(result.status).toBe(200);
+    expect(result.cookie).toBe(issued);
+  }
+
+  const other = { ...twoUnitCompany(), name: 'Other' };
+  const refusals = [
+    [403, await call(undefined, 'a'.repeat(64))],
+    [403, await call(enrollment(), 'a'.repeat(64))],
+    [403, await call({ kind: 'Begin' }, 'a'.repeat(64))],
+    [403, await call()],
+    [403, await call(enrollment())],
+    [403, await call(undefined, 'not-a-credential')],
+    [400, await call({ kind: 'Begin', authority: 'source' }, credential)],
+    [404, await call(undefined, credential, { id, matchId: 'no-battle' })],
+    [409, await call({ ...enrollment(), enrollment: other }, credential)],
+  ] as const;
+  for (const [status, result] of refusals) {
+    expect(result.status).toBe(status);
+    expect(result.cookie).toBeUndefined();
+  }
 });
 it('keeps owned workspaces and prior records available in production without granting anonymous access', async () => {
   const credential = await create();
@@ -607,7 +643,17 @@ it('hires by offer id alone, and tells the owner why an offer is refused', async
 });
 
 it('tells the owner why a recruit of another trade cannot take a Mech', async () => {
-  const credential = await create();
+  const credential = await begin();
+  // A new campaign draws its market at random, and some draws are all pilots.
+  enrollSeededCompany(
+    { campaignId: id, credential },
+    'snapshot',
+    twoUnitCompany(),
+    {
+      currentDate: '3025-01-01T00:00:00.000Z',
+      rngSeed: 1,
+    },
+  );
   const desk: ISoloOperationDesk = (await call(undefined, credential)).body
     .desk;
   const other = desk.hiring!.find((offer) => offer.role !== 'Pilot')!;

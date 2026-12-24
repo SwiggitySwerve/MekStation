@@ -158,7 +158,7 @@ export async function sendReplay(
       audienceContext,
     );
     if (guarded.kind === 'failure') {
-      sendJoinGuardError(ctx, socket, guarded.error.message);
+      closeUnprojectableSocket(ctx, socket);
       return false;
     }
     const outbound =
@@ -496,7 +496,7 @@ function sendLobbyBaseline(
   const update = lobbyUpdate(meta, ctx.session.getSession(), ctx.isConnected);
   const guarded = MATCH_WIRE_PUBLICATION_BOUNDARY.guardBaseline(viewer, update);
   if (guarded.kind === 'failure') {
-    sendJoinGuardError(ctx, socket, guarded.error.message);
+    closeUnprojectableSocket(ctx, socket);
     return false;
   }
   if (guarded.kind === 'send') ctx.safeSend(socket, guarded.value);
@@ -563,13 +563,12 @@ function sendJoinClose(
 }
 
 /**
- * Typed Error for publication-guard failure. Reason is the constant
+ * Close a viewer whose copy of an event cannot be made. Reason is the constant
  * projection message so a payload fragment cannot ride out.
  */
-function sendJoinGuardError(
-  ctx: IServerMatchHostReplayContext,
+export function closeUnprojectableSocket(
+  ctx: Pick<IServerMatchHostReplayContext, 'matchId' | 'safeSend'>,
   socket: IMatchSocket,
-  _reason: string,
 ): void {
   ctx.safeSend(socket, {
     kind: 'Close',

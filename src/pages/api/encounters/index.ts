@@ -16,6 +16,7 @@ import {
   sendOperationFailure,
   type ApiErrorResponse,
 } from '@/api-routes/routeHelpers';
+import { isCoopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
 import {
   getEncounterRepository,
   type IEncounterOperationResult,
@@ -137,6 +138,14 @@ function handlePost(
 
     if (!body.name) {
       return res.status(400).json({ error: 'Missing required field: name' });
+    }
+
+    // A match id names the row, so only a co-op mission's own format passes.
+    if (
+      body.hostedMatchId !== undefined &&
+      !isCoopMissionMatchId(body.hostedMatchId)
+    ) {
+      return res.status(400).json({ error: 'Invalid hosted match id' });
     }
 
     const result = encounterService.createEncounter(body);

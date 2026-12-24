@@ -159,6 +159,8 @@ export interface IAIUnitState {
   readonly narcPodTeams?: readonly string[];
   /** Its battle plays the Core rule for Narc pods. */
   readonly narcHelpsToHit?: boolean;
+  /** Its battle plays Called Shots. */
+  readonly calledShots?: boolean;
   /** Prone, it fires the weapons of one arm: the arm of each arm weapon. */
   readonly oneArmFires?: ReadonlyMap<string, string>;
   /** The +1 of a haywire pod it carries. */
@@ -179,6 +181,9 @@ export interface IAIUnitState {
 
   /** Available weapons */
   readonly weapons: readonly IWeapon[];
+
+  /** A fire where it ends its move can wreck it. */
+  readonly canBurn?: true;
 
   /** Ammo counts by weapon ID (-1 = unlimited for energy weapons) */
   readonly ammo: Readonly<Record<string, number>>;
@@ -366,6 +371,8 @@ export interface IAIUnitState {
     ReadonlyMap<string, RangeBracket>
   >;
   readonly nativeDamageUnavailable?: boolean;
+  /** The one unit it may shoot while a chain whip grips it. */
+  readonly chainWhipPartnerId?: string;
   /** Public weather and lighting at this activation, including boardless games. */
   readonly environmentalConditions?: IEnvironmentalConditions;
 }

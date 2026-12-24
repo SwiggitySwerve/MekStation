@@ -6,6 +6,7 @@ import {
   type IUnitValidationRuleResult,
   type IUnitValidationError,
 } from '@/types/validation/UnitValidationInterfaces';
+import { plural } from '@/utils/formatting/plural';
 
 import { addRuleDiagnostic, createRuleResult } from '../ruleResults';
 import {
@@ -289,7 +290,7 @@ export const AeroRearArcWeaponRestrictions: IUnitValidationRuleDefinition = {
             field: 'weapons',
             expected: `<= ${maxRearWeapons} rear-arc weapons`,
             actual: `${rearWeaponCount} rear-arc weapons`,
-            suggestion: `Remove ${rearWeaponCount - maxRearWeapons} rear-arc weapon(s) or relocate to forward arcs`,
+            suggestion: `Remove ${plural(rearWeaponCount - maxRearWeapons, 'rear-arc weapon')} or relocate to forward arcs`,
             details: {
               values: {
                 actual: rearWeaponCount,

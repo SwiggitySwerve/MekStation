@@ -386,6 +386,25 @@ describe('co-op host mutation persistence', () => {
     },
   );
 
+  it('orders no unpublished design when only published refits are allowed', async () => {
+    const campaign = seedRefitCampaign([]);
+    await seedPersistedServer(campaign);
+    useCampaignStore().setState({
+      campaign: {
+        ...campaign,
+        options: { ...campaign.options, publishedRefitsOnly: true },
+      },
+    });
+    const saveDesign = jest.fn(refitParams.saveDesign);
+    const result = await commitRefitOrder({ ...refitParams, saveDesign });
+    expect(result).toMatchObject({
+      applied: false,
+      reason:
+        'This is not a published catalog design, so it cannot be ordered.',
+    });
+    expect(saveDesign).not.toHaveBeenCalled();
+  });
+
   it.each(['completed', 'cancelled'] as const)(
     'admits a new refit beside %s history',
     async (status) => {

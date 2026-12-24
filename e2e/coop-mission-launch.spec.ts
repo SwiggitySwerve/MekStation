@@ -1,33 +1,20 @@
 /**
  * A co-op mission played from start to finish by two browsers: the host makes
  * a second force, the guest brings theirs, the host stays in Command HQ and
- * launches, the guest takes the first turn, the host concedes from there, and
+ * launches, reloads in mid-launch and resumes it, the guest takes the first turn, the host concedes from there, and
  * the battle counts on the campaign both of them see.
  */
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 
 import {
-  addSecondForce,
-  hostSession,
-  HOST_PASSWORD,
-  seedIdentity,
+  concede,
+  cutLaunchShort,
+  expectOnlyHostCanConcede,
+  launchAndWatch,
+  pickForces,
+  startCoopMissionCampaign,
+  takeFirstTurn,
 } from './helpers/coopMission';
-import {
-  createUniqueSeamCampaignWithMirroredRoster,
-  openSeamMissionLaunchBriefing,
-} from './helpers/seamCampaign';
-import { battleAdvance, openBattleDetails } from './helpers/sharedBattle';
-
-const GUEST_PASSWORD = 'GuestPassword123!';
-
-async function joinSession(page: Page, room: string): Promise<void> {
-  await page.goto('/gameplay/campaigns');
-  await page.getByTestId('join-coop-campaign-btn').click();
-  await page.getByTestId('join-coop-room-code-input').fill(room);
-  await page.getByTestId('join-coop-password-input').fill(GUEST_PASSWORD);
-  await page.getByTestId('join-coop-submit-btn').click();
-  await page.waitForURL(/campaigns\/[^/]+$/);
-}
 
 test('two players launch a co-op mission, fight it and see it counted', async ({
   browser,
@@ -37,62 +24,15 @@ test('two players launch a co-op mission, fight it and see it counted', async ({
   const host = await (await browser.newContext()).newPage();
   const guest = await (await browser.newContext()).newPage();
   try {
-    const { campaignId } = await createUniqueSeamCampaignWithMirroredRoster(
-      host,
-      { extraTemplates: 1, namePrefix: 'Co-op Mission' },
-    );
-    await openSeamMissionLaunchBriefing(host, campaignId);
-    const launchPath = new URL(host.url()).pathname;
-    await addSecondForce(host, campaignId);
+    const { campaignId, launchPath, missionsPath } =
+      await startCoopMissionCampaign(host, guest, request, 'Co-op Mission');
+    await pickForces(host, guest, launchPath);
+    await cutLaunchShort(host, guest, missionsPath);
+    await launchAndWatch(host);
+    await takeFirstTurn(guest);
 
-    await seedIdentity(request, 'Mission Host', HOST_PASSWORD);
-    const room = await hostSession(host, campaignId);
-    await seedIdentity(request, 'Mission Guest', GUEST_PASSWORD);
-    await joinSession(guest, room);
-    await expect(host.getByTestId('coop-players')).toContainText(
-      'Mission Guest',
-    );
-
-    await Promise.all([host.goto(launchPath), guest.goto(launchPath)]);
-    for (const page of [host, guest])
-      await page
-        .getByRole('button', { name: 'I Have Reviewed These Rules' })
-        .click();
-    // The host opens with the main force; until the guest hears of it, that
-    // force looks free and Deploy would take it.
-    await expect(guest.getByTestId('mission-forces')).toContainText(
-      'The Game Master: Co-op Mission',
-    );
-    await guest.getByRole('button', { name: /^deploy onto the map/i }).click();
-    await host.getByRole('button', { name: /^remain in command hq/i }).click();
-    await expect(
-      host.getByLabel('Force for Mission Guest').locator('option:checked'),
-    ).toHaveText(/Second Lance/);
-    await host.getByTestId('coop-launch-mission').click();
-    await host.waitForURL(/\/gameplay\/encounters\//);
-    await expect(
-      host.getByText('You are watching this battle as game master', {
-        exact: false,
-      }),
-    ).toBeVisible();
-
-    await guest.getByTestId('coop-join-mission').click();
-    await expect(battleAdvance(guest)).toContainText('Roll Initiative');
-    await battleAdvance(guest).click();
-    // The winner of the roll chooses; the computer chooses for itself.
-    const goFirst = guest.getByRole('button', {
-      name: 'Go first',
-      exact: true,
-    });
-    const myMove = guest.getByText('Plot or stay');
-    await expect(goFirst.or(myMove).first()).toBeVisible();
-    if (await goFirst.isVisible()) await goFirst.click();
-    await expect(myMove).toBeVisible();
-
-    await openBattleDetails(guest, 'Match Details');
-    await expect(guest.getByTestId('concede-button')).toHaveCount(0);
-    await host.getByTestId('concede-button').click();
-    await host.getByTestId('concede-button-confirm').click();
+    await expectOnlyHostCanConcede(guest);
+    await concede(host);
     await expect(guest.getByText('Opponent wins')).toBeVisible();
 
     await Promise.all(
@@ -105,7 +45,7 @@ test('two players launch a co-op mission, fight it and see it counted', async ({
       await expect(page.getByText('Using defaults').first()).toBeVisible();
       await expect(page.getByText('Cannot confirm these rules')).toHaveCount(0);
     }
-    await host.goto(launchPath.replace(/\/missions\/.*/, '/missions'));
+    await host.goto(missionsPath);
     await expect(host.getByText('0 / 1')).toBeVisible();
   } finally {
     await Promise.all([host.context().close(), guest.context().close()]);

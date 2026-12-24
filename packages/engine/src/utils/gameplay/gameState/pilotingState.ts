@@ -15,6 +15,7 @@ import { clearStuck } from '@/utils/gameplay/movement/stuckState';
 import { withDeclaredMovementAttack } from '@/utils/gameplay/physicalAttacks/chargeAndFire';
 import { projectPsrTriggerTarget } from '@/utils/gameplay/pilotingSkillRolls/eventTargets';
 
+import { releaseChainWhipOnMove } from '../attackLinks';
 import { lockStateAfter } from './actionLocking';
 import { updateUnitState } from './unitStatePatch';
 
@@ -152,10 +153,15 @@ export function applyUnitStood(
   state: IGameState,
   payload: IUnitStoodPayload,
 ): IGameState {
-  return updateUnitState(state, payload.unitId, (unit) => ({
-    ...unit,
-    prone: false,
-  }));
+  // Standing spends movement points, which lets a chain whip grip go.
+  return releaseChainWhipOnMove(
+    updateUnitState(state, payload.unitId, (unit) => ({
+      ...unit,
+      prone: false,
+    })),
+    payload.unitId,
+    1,
+  );
 }
 
 export function applyPhysicalAttackDeclared(

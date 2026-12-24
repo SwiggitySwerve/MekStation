@@ -252,6 +252,8 @@ describe.each([
         options: {
           ...base.body.options,
           useAcquisitionSystem: true,
+          // Orders cost nothing here; campaignPutMoney.test.ts has the prices.
+          payForRepairs: false,
           limitByYear: false,
           techLevel: 3,
           partLimitsCount: true,
