@@ -20,14 +20,14 @@ export async function findBaseline({ api, repository, runId }) {
     throw new Error('Invalid scoreboard run identity');
   for (let page = 1; ; page++) {
     const response = await api(
-      `repos/${repository}/actions/workflows/parity-scoreboard.yml/runs?branch=main&event=push&status=success&per_page=100&page=${page}`,
+      `repos/${repository}/actions/workflows/parity-scoreboard.yml/runs?branch=main&event=schedule&status=success&per_page=100&page=${page}`,
     );
     if (!Array.isArray(response.workflow_runs))
       throw new Error('Main scoreboard run census unavailable');
     for (const run of response.workflow_runs) {
       if (
         run.id === runId ||
-        run.event !== 'push' ||
+        run.event !== 'schedule' ||
         run.head_branch !== 'main' ||
         run.conclusion !== 'success'
       )

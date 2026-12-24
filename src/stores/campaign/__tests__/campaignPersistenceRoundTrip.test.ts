@@ -160,8 +160,8 @@ describe('K14a compatible market recovery', () => {
 // `SerializedCampaignState` or be explicitly named here as persisted by a
 // separate store. If `ICampaign` gains a field that the serializer drops,
 // `DroppedCampaignKeys` stops being `never` and `npx tsc --noEmit` fails —
-// the same convention SerializedCampaign.ts (server path) documents for
-// its CAMPAIGN_MAP_FIELDS / CAMPAIGN_DATE_FIELDS constants.
+// the same convention serverFieldMirror.test.ts applies to the server
+// body.
 // =============================================================================
 
 /** Keys persisted outside SerializedCampaignState, with their owner. */

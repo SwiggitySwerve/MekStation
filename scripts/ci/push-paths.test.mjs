@@ -1,6 +1,6 @@
-// Two workflows run on a push to main only when its `paths` say the push can
-// change their result. Each list must cover the files its job reads, and each
-// workflow must also run daily, because a path list can miss an input.
+// A workflow that runs on a push to main only when its `paths` say the push can
+// change its result must list the files its job reads, and must also run daily,
+// because a path list can miss an input.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -8,9 +8,7 @@ import { test } from 'node:test';
 import { parse } from 'yaml';
 
 import { DESKTOP } from './ci-changes.mjs';
-import { importClosure } from './import-closure.cjs';
 
-const root = process.cwd();
 const triggers = (file) =>
   parse(fs.readFileSync(`.github/workflows/${file}`, 'utf8')).on;
 
@@ -52,10 +50,7 @@ test('every workflow with push paths also runs daily and by hand', () => {
   const filtered = fs
     .readdirSync('.github/workflows')
     .filter((file) => triggers(file)?.push?.paths);
-  assert.deepEqual(filtered.sort(), [
-    'desktop-packs.yml',
-    'parity-scoreboard.yml',
-  ]);
+  assert.deepEqual(filtered, ['desktop-packs.yml']);
   for (const file of filtered) {
     const on = triggers(file);
     assert.match(on.schedule?.[0]?.cron ?? '', /^\d+ \d+ \* \* \*$/, file);
@@ -93,31 +88,6 @@ test('Desktop Packs runs for every packaging input a pull request packs win/mac 
       assertCovers(
         paths.filter((path) => path !== 'desktop/**'),
         inputs,
-      ),
-    /files missed/,
-  );
-});
-
-test('the parity scoreboard runs for every file its census imports', () => {
-  const { paths } = triggers('parity-scoreboard.yml').push;
-  const files = [
-    ...importClosure(root, [
-      'scripts/ci/parity-scoreboard.mjs',
-      'scripts/unit-parity/unit-bv-pipeline.ts',
-      'scripts/unit-parity/vehicle-aero-bv-delta-cli.ts',
-    ]),
-    'scripts/ci/parity-scoreboard-github.mjs',
-    'scripts/ci/github-api.mjs',
-    'config/reference/parity-scoreboard.json',
-    'config/reference-policy/expected-reference-policy.json',
-    'scripts/unit-conversion/strict-families.json',
-  ];
-  assertCovers(paths, files);
-  assert.throws(
-    () =>
-      assertCovers(
-        paths.filter((path) => path !== 'packages/*/src/services/**'),
-        files,
       ),
     /files missed/,
   );

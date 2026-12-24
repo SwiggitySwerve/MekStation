@@ -1,10 +1,12 @@
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
+import type { IGmTimeCascadeProjectedEffect } from '@/types/interventions';
 
 import { toast } from '@/components/shared/Toast';
 import { campaignDay } from '@/lib/campaign/contracts/contractBattles';
 import { DayReport } from '@/lib/campaign/dayAdvancement';
 import { battlesLostUnseen, openBattleIds } from '@/lib/campaign/dayWarnings';
 import { loadPilotVaultFor } from '@/lib/campaign/processors/pilotVaultReadiness';
+import { isStarMapLoaded } from '@/lib/starmap/starMap';
 import {
   logTravelCommitSucceeded,
   logTravelInvalidAction,
@@ -15,24 +17,25 @@ import {
 import { buildStarmapTravelPreview } from '@/lib/starmap/starmapTravelPreview';
 import { ICampaign } from '@/types/campaign/Campaign';
 
-import type { CampaignStore, MaybePromise } from './useCampaignStore.types';
+import type {
+  CampaignGet,
+  CampaignSet,
+  CampaignStore,
+  MaybePromise,
+} from './useCampaignStore.types';
 
-import {
-  advanceDayLocally,
-  isPromiseLike,
-  ONE_DAY,
-  type CampaignGet,
-  type CampaignSet,
-  type ICampaignAdvance,
-} from './campaignDayCommit';
+import { advanceDayLocally, isPromiseLike } from './campaignDayCommit';
+import { ONE_DAY, type ICampaignAdvance } from './campaignDayCompute';
 import { campaignDayStores } from './campaignDayStores';
 import { journeyAdvance } from './campaignJourney';
+import { timeJumpAdvance } from './campaignTimeJump';
 import {
   advanceCoopDayThroughHost,
   coopHostTransport,
   warnCoopDayAdvanceWithoutHost,
 } from './coopDayAdvance';
 import { finishOwedDay } from './owedDayCommit';
+import { withStarMap } from './withStarMap';
 
 type LoadPilotVault = (
   campaign: ICampaign,
@@ -106,6 +109,7 @@ function advanceDayAction(
  * advances through the host first (advanceCoopDayThroughHost). Any other
  * campaign runs the day locally and saves it; a co-op host whose socket is
  * not up then warns that guests may need to refetch once the save committed.
+ * Finding parts by the planet the company is on needs the star map first.
  */
 function advanceOneDay(
   set: CampaignSet,
@@ -123,6 +127,9 @@ function advanceOneDay(
       variant: 'warning',
     });
     return null;
+  }
+  if (campaign.options.planetAffectsParts && !isStarMapLoaded()) {
+    return withStarMap(null, () => advanceOneDay(set, get, loadVault, advance));
   }
   const vaultLoad = loadVault(campaign, get().pendingBattleOutcomes);
   if (vaultLoad) {
@@ -282,28 +289,66 @@ function travelToSystemAction(
   set: CampaignSet,
   get: CampaignGet,
 ): CampaignStore['travelToSystem'] {
+  const depart = (systemId: string): MaybePromise<boolean> => {
+    const preview = get().previewTravelToSystem(systemId);
+    if (preview?.status !== 'ready') {
+      logTravelInvalidAction(get().campaign, systemId, preview);
+      return false;
+    }
+    // A campaign that owed work did that instead, so the report is this
+    // journey's only when the company is where it was going.
+    const settle = (report: DayReport | null): boolean => {
+      if (report?.campaign.currentSystemId !== systemId) return false;
+      logTravelCommitSucceeded(report.campaign, preview);
+      return true;
+    };
+    const report = advanceOneDay(
+      set,
+      get,
+      loadPilotVault,
+      journeyAdvance(get, systemId, preview),
+    );
+    return isPromiseLike(report) ? report.then(settle) : settle(report);
+  };
   return (systemId: string) =>
-    runExclusive<boolean>(set, get, false, () => {
-      const preview = get().previewTravelToSystem(systemId);
-      if (preview?.status !== 'ready') {
-        logTravelInvalidAction(get().campaign, systemId, preview);
-        return false;
-      }
-      // A campaign that owed work did that instead, so the report is this
-      // journey's only when the company is where it was going.
-      const settle = (report: DayReport | null): boolean => {
-        if (report?.campaign.currentSystemId !== systemId) return false;
-        logTravelCommitSucceeded(report.campaign, preview);
-        return true;
-      };
-      const report = advanceOneDay(
-        set,
-        get,
-        loadPilotVault,
-        journeyAdvance(get, systemId, preview),
-      );
-      return isPromiseLike(report) ? report.then(settle) : settle(report);
-    });
+    runExclusive<boolean>(set, get, false, () =>
+      withStarMap(false, () => depart(systemId)),
+    );
+}
+
+/**
+ * Play a game master's accepted time jump: one commit of its days through the
+ * path Advance Day uses (advanceOneDay), so it does what playing them does. A
+ * jump that would differ from the preview, fails or is not saved leaves the
+ * campaign as it was. Null once the jump stands, else why it does not.
+ */
+function jumpTimeAction(
+  set: CampaignSet,
+  get: CampaignGet,
+): CampaignStore['jumpTime'] {
+  return (effect: IGmTimeCascadeProjectedEffect) =>
+    runExclusive<string | null>(
+      set,
+      get,
+      'The clock is already moving.',
+      () => {
+        const { campaign } = get();
+        if (!campaign) return 'No campaign is open.';
+        const settle = (): string | null =>
+          get().campaign?.timeCascadeEvents?.some(
+            ({ interventionId }) => interventionId === effect.interventionId,
+          )
+            ? null
+            : 'The time jump was not applied. Check the campaign date, then generate it again.';
+        const report = advanceOneDay(
+          set,
+          get,
+          loadPilotVault,
+          timeJumpAdvance(get, campaign, effect),
+        );
+        return isPromiseLike(report) ? report.then(settle) : settle();
+      },
+    );
 }
 
 function previewTravelToSystemAction(
@@ -335,11 +380,16 @@ export function createCampaignDayActions(
   get: CampaignGet,
 ): Pick<
   CampaignStore,
-  'advanceDay' | 'advanceDays' | 'previewTravelToSystem' | 'travelToSystem'
+  | 'advanceDay'
+  | 'advanceDays'
+  | 'jumpTime'
+  | 'previewTravelToSystem'
+  | 'travelToSystem'
 > {
   return {
     advanceDay: advanceDayAction(set, get),
     advanceDays: advanceDaysAction(set, get),
+    jumpTime: jumpTimeAction(set, get),
     previewTravelToSystem: previewTravelToSystemAction(get),
     travelToSystem: travelToSystemAction(set, get),
   };

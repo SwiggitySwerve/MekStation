@@ -11,7 +11,14 @@ import {
   refuseBattle,
   refusedBattles,
 } from '@/lib/campaign/contracts/contractBattles';
-import { contractFieldsFromTerms } from '@/lib/campaign/contracts/contractTerms';
+import {
+  contractFieldsFromTerms,
+  describeTerm,
+  haggle,
+  moveTerm,
+  rollContractTerms,
+  stepsToBetter,
+} from '@/lib/campaign/contracts/contractTerms';
 import { applyContractStanding } from '@/lib/campaign/factionStanding/contractStanding';
 import { recruitRosterEntry } from '@/lib/campaign/markets/hiredRecruit';
 import {
@@ -21,15 +28,17 @@ import {
 import { applyPreset } from '@/lib/campaign/presetService';
 import { registerBuiltinProcessors } from '@/lib/campaign/processors';
 import { scenarioGenerationProcessor } from '@/lib/campaign/processors/scenarioGenerationProcessor';
-import { resolveSystemId } from '@/lib/starmap/loadInnerSphereSeed';
+import { loadStarMap, starMap } from '@/lib/starmap/starMap';
 import { buildStarmapTravelPreview } from '@/lib/starmap/starmapTravelPreview';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import { CampaignPreset } from '@/types/campaign/CampaignPreset';
 import { CampaignType } from '@/types/campaign/CampaignType';
+import { AtBContractType } from '@/types/campaign/contracts/contractTypes';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
+import { Money } from '@/types/campaign/Money';
 import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
 import {
   COMBAT_OUTCOME_VERSION,
@@ -193,6 +202,8 @@ function split(): { player: number; total: number } {
   };
 }
 
+beforeAll(loadStarMap);
+
 beforeEach(() => {
   jest.useFakeTimers();
   registerBuiltinProcessors(campaignDayStores);
@@ -341,14 +352,15 @@ it('takes the employer share off parts a repair lacks, never off spares', () => 
 
 it('pays part of the journey to the contract and to nowhere else', () => {
   const made = sign({ transport: 7 });
-  const there = resolveSystemId(made.systemId)!;
+  const there = starMap().resolveId(made.systemId)!;
   const elsewhere = there === 'tharkad' ? 'sian' : 'tharkad';
   const fee = (systemId: string) =>
     buildStarmapTravelPreview(state().campaign!, systemId, campaignDayStores)
       .travelFees.amount;
   const [shared, full] = [fee(there), fee(elsewhere)];
   state().updateCampaign({ missions: new Map() });
-  expect(fee(there)).toBe(shared * 2);
+  // Half of an odd number of cents is rounded.
+  expect(fee(there)).toBeCloseTo(shared * 2, 1);
   expect(fee(elsewhere)).toBe(full);
 });
 
@@ -419,3 +431,61 @@ it.each([
     expect(Math.abs(counting / offered - expected)).toBeLessThan(0.1);
   },
 );
+
+it('names both parts of the support term from step 9', () => {
+  expect([8, 9, 14, 15, 17].map((n) => describeTerm('support', n))).toEqual([
+    '100%',
+    '100% + 10% of Lost Units',
+    '100% + 75% of Lost Units',
+    '100% + 100% of Lost Units',
+    '100% + 100% of Lost Units',
+  ]);
+  expect(stepsToBetter('support', 8)).toBe(1);
+  expect(stepsToBetter('support', 15)).toBeUndefined();
+});
+
+it('raises support from the best rolled offer to step 10 and no further', () => {
+  // A garrison offer on the highest rolls: support step 8.
+  const terms = rollContractTerms(
+    AtBContractType.GARRISON_DUTY,
+    new Money(1_000_000),
+    0,
+    () => 0.999,
+  );
+  expect(terms.offered.support).toBe(8);
+  let steps = { ...terms.agreed, transport: 7, salvage: 6 };
+  const raise = () => moveTerm(terms, steps, 'support', 1);
+  steps = raise() as IContractTermSteps;
+  steps = raise() as IContractTermSteps;
+  expect(describeTerm('support', steps.support)).toBe(
+    '100% + 20% of Lost Units',
+  );
+  expect(raise()).toBe('The employer agrees to 2 raises at most.');
+});
+
+it('moves support over the top steps that are worth the same', () => {
+  const steps = { ...OFFERED, support: 17 };
+  const terms = { offered: steps, agreed: steps, fullPay: 1_000_000 };
+  const lower = moveTerm(terms, steps, 'support', -1) as IContractTermSteps;
+  expect(lower.support).toBe(14);
+  expect(moveTerm(terms, lower, 'support', 1)).toEqual(steps);
+  expect(moveTerm(terms, steps, 'support', 1)).toBe(
+    'This term cannot go higher.',
+  );
+});
+
+it('lets a haggle carry support past step 8', () => {
+  market({ pay: 17, support: 8, transport: 8, salvage: 12, command: 11 });
+  const negotiator = useCampaignRosterStore.getState().pilots[0];
+  // The company rolls double sixes, the employer double ones; only support
+  // is left to improve.
+  const rolls = [0.999, 0.999, 0, 0];
+  const result = haggle(
+    offer().terms!,
+    'davion',
+    negotiator,
+    () => rolls.shift() ?? 0,
+  );
+  expect(result.haggle!.margin).toBeGreaterThan(0);
+  expect(result.offered.support).toBe(8 + result.haggle!.margin);
+});

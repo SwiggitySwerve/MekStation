@@ -40,6 +40,7 @@ import {
 import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicalizer';
 import { SQLiteReplayCheckpointRepository } from '@/lib/events/journal/SQLiteReplayCheckpointRepository';
 import { digestReplayCheckpointState } from '@/lib/events/replay/ReplayCheckpointCompatibility';
+import { dropMatchRecord } from '@/lib/multiplayer/server/DurableMatchStore.record';
 import {
   matchEventChainDigest,
   revisionForMatchSequence,
@@ -628,35 +629,48 @@ describe('match recovery folds once and matches the frozen reference', () => {
     await expectReferenceEquivalent();
   });
 
-  it('builds the live chain once per recovery, before listen', async () => {
-    // Two candidates: the newest is not attested by this log, so the
-    // offer reads a digest for each before taking the older one.
-    await recordOtherHistory(HEAD - 1);
-    await recordAt(
-      store,
-      MATCH_ID,
-      HEAD - 3,
-      foldMatchSession(MATCH_ID, prefixTo(EVENTS, HEAD - 3)),
-    );
-    const links = jest.mocked(matchEventChainDigest);
-    links.mockClear();
-    _setDefaultMatchStoreForTests(store);
-    const boot = await bootstrapMultiplayerServer({
-      deferCheckpointWrites: true,
-    });
-    expect(boot.failed).toBe(0);
-    // Before listen: ONE build of the live chain, one link per event,
-    // serving both of the offer's digests. 8c8577add built it once per
-    // digest and again for the write, all before listen.
-    expect(links).toHaveBeenCalledTimes(EVENTS.length);
-    // After listen the row chains its own captured events, once.
-    links.mockClear();
-    expect(await boot.writeDeferredCheckpoints!()).toStrictEqual({
-      written: 1,
-      failed: 0,
-    });
-    expect(links).toHaveBeenCalledTimes(EVENTS.length);
-  });
+  it.each([
+    // An older match has no record to check.
+    ['a match without a record', 0],
+    // The check chains the log itself, to compare it with the stored digests.
+    ['a recorded match', 1],
+  ])(
+    'builds the live chain once per recovery, before listen: %s',
+    async (_name, recordChecks) => {
+      if (recordChecks === 0) {
+        const raw = new Database(path.join(dir, 'matches.db'));
+        dropMatchRecord(raw, MATCH_ID);
+        raw.close();
+      }
+      // Two candidates: the newest is not attested by this log, so the
+      // offer reads a digest for each before taking the older one.
+      await recordOtherHistory(HEAD - 1);
+      await recordAt(
+        store,
+        MATCH_ID,
+        HEAD - 3,
+        foldMatchSession(MATCH_ID, prefixTo(EVENTS, HEAD - 3)),
+      );
+      const links = jest.mocked(matchEventChainDigest);
+      links.mockClear();
+      _setDefaultMatchStoreForTests(store);
+      const boot = await bootstrapMultiplayerServer({
+        deferCheckpointWrites: true,
+      });
+      expect(boot.failed).toBe(0);
+      // Before listen: ONE build of the live chain, one link per event,
+      // serving both of the offer's digests. 8c8577add built it once per
+      // digest and again for the write, all before listen.
+      expect(links).toHaveBeenCalledTimes(EVENTS.length * (1 + recordChecks));
+      // After listen the row chains its own captured events, once.
+      links.mockClear();
+      expect(await boot.writeDeferredCheckpoints!()).toStrictEqual({
+        written: 1,
+        failed: 0,
+      });
+      expect(links).toHaveBeenCalledTimes(EVENTS.length);
+    },
+  );
 
   /**
    * The store, with one event appended to this match right after its first
@@ -1091,6 +1105,8 @@ describe('boot writes checkpoints after listen', () => {
       );
       for (const event of events)
         insert.run(LONE_MATCH, event.sequence, JSON.stringify(event));
+      // A match that old has no signed record either.
+      dropMatchRecord(raw, LONE_MATCH);
     } finally {
       raw.close();
     }

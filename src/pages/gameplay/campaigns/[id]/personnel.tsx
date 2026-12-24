@@ -28,6 +28,7 @@ import { PrisonersCard } from '@/components/campaign/personnel/PrisonersCard';
 import { UnitPilotPicker } from '@/components/campaign/personnel/UnitPilotPicker';
 import { Button, Card, EmptyState, PageLayout } from '@/components/ui';
 import { calculateAge } from '@/lib/campaign/events/eventProbability';
+import { holdsCommand } from '@/lib/campaign/personnel/statusRules';
 import { birthDateOf } from '@/lib/campaign/progression/aging';
 import {
   getRankName,
@@ -108,6 +109,7 @@ function PilotRosterRow({
             {pilot.pilotName}
           </h3>
           <p className="text-text-theme-secondary mt-1 text-xs">
+            {holdsCommand(pilot) && 'Commander · '}
             {STATUS_LABEL[pilot.status]}
             {age !== undefined && ` · Age ${age}`} · XP {xp} · Wounds{' '}
             {pilot.wounds}/6

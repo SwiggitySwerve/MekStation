@@ -10,8 +10,11 @@
  * - purchaseUnit: offer validation and purchase
  */
 
+import type { IRandomAssignmentTable } from '@/constants/scenario/rats/ratTypes';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 
+import { FS_CLAN_INVASION_RAT } from '@/constants/scenario/rats/clanInvasionRats';
+import { DC_SUCCESSION_WARS_RAT } from '@/constants/scenario/rats/successionWarsRats';
 import {
   ICampaign,
   createDefaultCampaignOptions,
@@ -101,6 +104,8 @@ function createTestCampaign(
 // =============================================================================
 // Tests
 // =============================================================================
+
+const isVehicle = (unitId: string): boolean => unitId.startsWith('vehicles:');
 
 describe('Unit Market', () => {
   // ===========================================================================
@@ -454,8 +459,38 @@ describe('Unit Market', () => {
     });
 
     it('counts a single offer as none', () => {
-      // Every die shows two, so an uncommon market rolls 2 + 2 - 3 = 1.
-      expect(generateUnitOffers(createTestCampaign(), () => 0.2)).toEqual([]);
+      // Every die shows two: uncommon 'Mechs roll 2 + 2 - 3 = 1 and very common
+      // vehicles 2 + 4 - 3 = 3, in the open and in the mercenary market.
+      const offers = generateUnitOffers(createTestCampaign(), () => 0.2);
+      expect(offers.map(({ unitId }) => isVehicle(unitId))).toEqual(
+        Array(6).fill(true),
+      );
+    });
+
+    it('offers vehicles after the Mechs, from the general list of their kind', () => {
+      const offered = (campaign: ICampaign) =>
+        Array.from({ length: 60 }, (_, seed) =>
+          generateUnitOffers(campaign, createSeededRandom(seed + 1)),
+        );
+      const sold = (clan: boolean) =>
+        UNIT_MARKET_DESIGNS.filter(
+          (one) => one.vehicle && one.clan === clan && one.year <= 3025,
+        ).map(({ id }) => id);
+      const campaign = createTestCampaign();
+      for (const [months, designs] of [
+        [offered(campaign), sold(false)],
+        [offered({ ...campaign, campaignType: CampaignType.CLAN }), sold(true)],
+      ] as const) {
+        const vehicles = months.flat().filter((one) => isVehicle(one.unitId));
+        expect(vehicles.length).toBeGreaterThan(20);
+        expect(vehicles.filter((one) => !designs.includes(one.unitId))).toEqual(
+          [],
+        );
+        for (const month of months) {
+          const kinds = month.map((one) => isVehicle(one.unitId));
+          expect(kinds).toEqual(kinds.toSorted((a, b) => +a - +b));
+        }
+      }
     });
 
     it('sells no design before its year', () => {
@@ -466,7 +501,13 @@ describe('Unit Market', () => {
         .flat()
         .map(({ unitId }) => unitId);
       expect(new Set(names)).toEqual(
-        new Set(['wasp-wsp-1a', 'stinger-stg-3r', 'archer-arc-2r']),
+        new Set([
+          'wasp-wsp-1a',
+          'stinger-stg-3r',
+          'archer-arc-2r',
+          'vehicles:lrm-carrier',
+          'vehicles:srm-carrier',
+        ]),
       );
     });
 
@@ -494,6 +535,121 @@ describe('Unit Market', () => {
       const ids = offers.map((o) => o.id);
       const uniqueIds = new Set(ids);
       expect(uniqueIds.size).toBe(ids.length);
+    });
+  });
+
+  describe('faction unit tables', () => {
+    const contract = (id: string, employerId: string, targetId: string) => {
+      const made = createContract({
+        id,
+        name: id,
+        employerId,
+        targetId,
+        status: MissionStatus.ACTIVE,
+        endDate: '3070-12-31',
+      });
+      return [id, made] as const;
+    };
+    const serving = (year: string, employer: string, target: string) => ({
+      ...createTestCampaign(`${year}-06-15T00:00:00Z`),
+      missions: new Map([contract('contract-1', employer, target)]),
+    });
+    /** The 'Mechs offered by the employer roll and by the salvage roll. */
+    const rolled = (campaign: ICampaign) => {
+      const employer = new Set<string>();
+      const salvage = new Set<string>();
+      for (let seed = 0; seed < 600; seed++) {
+        const random = createSeededRandom(seed * 7919 + 1);
+        for (const offer of generateUnitOffers(campaign, random)) {
+          if (offer.marketType !== UnitMarketType.EMPLOYER) continue;
+          if (isVehicle(offer.unitId)) continue;
+          // The dice move a price at most 15 from 95 (employer) or 110 (salvage).
+          if (offer.pricePercent < 95) employer.add(offer.unitId);
+          if (offer.pricePercent > 110) salvage.add(offer.unitId);
+        }
+      }
+      return { employer, salvage };
+    };
+    const outside = (ids: Set<string>, table: IRandomAssignmentTable) => {
+      const named = table.entries.map((entry) => entry.sourceUnitId);
+      return Array.from(ids).filter((id) => !named.includes(id));
+    };
+
+    it("sells the employer's units and the enemy's salvage", () => {
+      const { employer, salvage } = rolled(serving('3050', 'Kurita', 'Davion'));
+      expect(outside(employer, DC_SUCCESSION_WARS_RAT)).toEqual([]);
+      expect(outside(salvage, FS_CLAN_INVASION_RAT)).toEqual([]);
+      expect(employer).toContain('grand-dragon-drg-1g');
+      expect(salvage).toContain('mongoose-mon-67');
+    });
+
+    it('keeps the general list for a faction without its own table', () => {
+      const general = UNIT_MARKET_DESIGNS.filter(
+        (one) => !one.clan && !one.tableOnly && one.year <= 3050,
+      ).map((one) => one.id);
+      const { employer, salvage } = rolled(
+        serving('3050', 'Jade Falcon', 'Liao'),
+      );
+      for (const ids of [employer, salvage]) {
+        expect(ids.size).toBeGreaterThan(20);
+        expect(Array.from(ids).filter((id) => !general.includes(id))).toEqual(
+          [],
+        );
+      }
+    });
+
+    it('uses a table only in the years it describes', () => {
+      for (const year of ['2900', '3062']) {
+        const { employer } = rolled(serving(year, 'Kurita', 'Davion'));
+        expect(outside(employer, DC_SUCCESSION_WARS_RAT)).not.toEqual([]);
+      }
+      // The Davion table is written for the Clan Invasion.
+      const { employer, salvage } = rolled(serving('3049', 'Kurita', 'Davion'));
+      expect(outside(employer, DC_SUCCESSION_WARS_RAT)).toEqual([]);
+      expect(outside(salvage, FS_CLAN_INVASION_RAT)).not.toEqual([]);
+    });
+
+    it('sells a table design only from the year it was built', () => {
+      const before = rolled(serving('3023', 'Kurita', 'Liao')).employer;
+      expect(before.size).toBeGreaterThan(0);
+      expect(before).not.toContain('grand-dragon-drg-1g');
+      expect(rolled(serving('3024', 'Kurita', 'Liao')).employer).toContain(
+        'grand-dragon-drg-1g',
+      );
+    });
+
+    it('never offers a table-only design from a general list', () => {
+      const general = createTestCampaign('3050-06-15T00:00:00Z');
+      const tableOnly = UNIT_MARKET_DESIGNS.filter((one) => one.tableOnly).map(
+        (one) => one.id,
+      );
+      expect(tableOnly).not.toEqual([]);
+      const offered = Array.from({ length: 600 }, (_, seed) =>
+        generateUnitOffers(general, createSeededRandom(seed * 7919 + 1)),
+      ).flat();
+      expect(offered.filter((one) => tableOnly.includes(one.unitId))).toEqual(
+        [],
+      );
+    });
+
+    it('rolls for every active contract, the same for the same day', () => {
+      const campaign = {
+        ...createTestCampaign('3050-06-15T00:00:00Z'),
+        missions: new Map([
+          contract('contract-1', 'Kurita', 'Davion'),
+          contract('contract-2', 'Steiner', 'Wolf'),
+        ]),
+      };
+      // A die of four gives each of the four rare rolls two offers.
+      const run = () => generateUnitOffers(campaign, () => 0.5);
+      expect(
+        run().filter(
+          (one) =>
+            one.marketType === UnitMarketType.EMPLOYER &&
+            !isVehicle(one.unitId),
+        ),
+      ).toHaveLength(8);
+      expect(run()).toEqual(run());
     });
   });
 
@@ -529,18 +685,27 @@ describe('Unit Market', () => {
       expect(campaign.finances.transactions).toEqual([]);
     });
 
-    it.each([
-      createHostCoopSession('ABCDEF', 'match'),
-      createGuestCoopSession('match', 'ABCDEF'),
-    ])('refuses local co-op purchases', (coopSession) => {
-      const campaign = { ...createTestCampaign(), coopSession };
-      const offers = generateUnitOffers(campaign, createSeededRandom(42));
-      const before = JSON.stringify(campaign);
-      expect(purchaseUnit(campaign, offers[0].id, offers)).toEqual({
+    it('lets the co-op host buy and refuses a co-op guest', () => {
+      const base = createTestCampaign();
+      const offers = generateUnitOffers(base, createSeededRandom(42));
+      const guest = {
+        ...base,
+        coopSession: createGuestCoopSession('match', 'ABCDEF'),
+      };
+      const before = JSON.stringify(guest);
+      expect(purchaseUnit(guest, offers[0].id, offers)).toEqual({
         success: false,
-        reason: 'Use the co-op proposal controls for market changes.',
+        reason:
+          'Only the host buys and sells units. You can look at the offers.',
       });
-      expect(JSON.stringify(campaign)).toBe(before);
+      expect(JSON.stringify(guest)).toBe(before);
+      expect(
+        purchaseUnit(
+          { ...base, coopSession: createHostCoopSession('ABCDEF', 'match') },
+          offers[0].id,
+          offers,
+        ).success,
+      ).toBe(true);
     });
 
     it('refuses an expired offer and a missing root force without charging', () => {

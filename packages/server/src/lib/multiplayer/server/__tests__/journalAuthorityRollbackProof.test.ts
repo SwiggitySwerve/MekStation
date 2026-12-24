@@ -451,14 +451,18 @@ describe('journal-authority rollback proof', () => {
     },
     {
       name: 'refold digest mismatch',
-      corrupt: (file: string, matchId: string, _campaignFile: string) =>
+      corrupt: (file: string, matchId: string, _campaignFile: string) => {
         sql(
           file,
           `UPDATE mp_match_events
            SET event_json = json_set(event_json, '$.payload.toPhase', 'initiative')
            WHERE match_id = ? AND sequence = 4`,
           matchId,
-        ),
+        );
+        // A match from before the signed record, which would name the changed
+        // entry first and never reach the refold.
+        sql(file, 'DELETE FROM mp_match_records WHERE match_id = ?', matchId);
+      },
       reason: 'digest-mismatch',
     },
   ])(

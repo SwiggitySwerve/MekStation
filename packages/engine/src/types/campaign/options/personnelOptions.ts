@@ -43,9 +43,10 @@ export const PERSONNEL_OPTIONS: Record<string, ICampaignOptionMeta> = {
     key: 'healingWaitingPeriod',
     group: OptionGroupId.Personnel,
     label: 'Healing Waiting Period',
-    description: 'Days to wait between healing checks',
+    description:
+      "Days between a doctor's checks on an injury, counted from the day it happened. At 1 the doctor checks every day; the days between count as rest.",
     type: 'number',
-    min: 0,
+    min: 1,
     max: 30,
     step: 1,
     defaultValue: defaults.healingWaitingPeriod,

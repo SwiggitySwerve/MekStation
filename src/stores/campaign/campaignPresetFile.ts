@@ -5,7 +5,8 @@ import { importPreset } from '@/lib/campaign/presetService';
 import {
   campaignOptionRefusal,
   campaignOptionSections,
-  type CampaignOptionValue,
+  campaignOptionsWith,
+  campaignPresetValue,
 } from '@/types/campaign/options/workingOptions';
 
 import type { ICommandActionResult } from './campaignCommandActions';
@@ -28,7 +29,7 @@ export function loadCampaignPresetFile(text: string): ICommandActionResult {
   const locked = optionChangeRefusal(campaign);
   if (locked) return { applied: false, reason: locked };
 
-  let preset: Partial<Record<keyof ICampaignOptions, unknown>>;
+  let preset: Partial<ICampaignOptions>;
   try {
     preset = importPreset(text);
   } catch {
@@ -42,15 +43,14 @@ export function loadCampaignPresetFile(text: string): ICommandActionResult {
   for (let changed = true; changed; ) {
     changed = false;
     const fields = campaignOptionSections(options).flatMap((s) => s.fields);
-    for (const { meta, value } of fields) {
-      const key = meta.key as keyof ICampaignOptions;
-      if (!Object.hasOwn(preset, key)) continue;
+    for (const { id, value } of fields) {
+      const next = campaignPresetValue(preset, id);
+      if (next === undefined) continue;
       recognised = true;
-      const next = preset[key] as CampaignOptionValue;
       if (next === value) continue;
-      const reason = campaignOptionRefusal(options, key, next);
+      const reason = campaignOptionRefusal(options, id, next);
       if (reason) return { applied: false, reason };
-      options = { ...options, [key]: next };
+      options = campaignOptionsWith(options, id, next);
       changed = true;
       break;
     }

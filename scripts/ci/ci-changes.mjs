@@ -10,10 +10,10 @@
 //   committed list of files server.js imports outside src/ and public/).
 // - compilers: the root package.json, package-lock.json or any tsconfig*.json.
 //   It follows these paths even when a global change turns every other gate on.
-// - equipment, combat, corpus, miniatures, storybook: a changed file
-//   triggers the gate when it is in the import closure of that check's entry
-//   files, or matches one of the check's data rules (files the check reads at
-//   runtime, not by import).
+// - equipment, combat, corpus, miniatures: a changed file triggers the gate
+//   when it is in the import closure of that check's entry files, or matches
+//   one of the check's data rules (files the check reads at runtime, not by
+//   import).
 //
 // It fails open. Every gate is 'true' when the event is not a pull request
 // (pushes to main, the nightly schedule and manual runs check everything),
@@ -81,7 +81,6 @@ export const GATES = [
   'equipment',
   'miniatures',
   'packaging',
-  'storybook',
 ];
 
 // Rules here and below name product source as `src/`, in whichever package it
@@ -89,10 +88,9 @@ export const GATES = [
 const CODE = [
   /^\.nvmrc$/,
   /^(src|packages|public|desktop|scripts|config)\//,
-  /^\.storybook\//,
   /^\.github\/(workflows|actions)\//,
   /^(package(-lock)?\.json|tsconfig\.json|server\.js|electron-builder\.yml)$/,
-  /^(next|jest|tailwind|postcss)\.config\.[^/]+$/,
+  /^(next|jest|postcss)\.config\.[^/]+$/,
   /^jest\.setup\.[^/]+$/,
   /^\.babelrc[^/]*$/,
 ];
@@ -157,7 +155,7 @@ const WEB_TESTS_ONLY = [
   /^docs\/(?!data\/)/,
   /^e2e\/(?!flows\/|helpers\/|scenario-packs\/)/,
   /^desktop\/(?!electron\/)/,
-  /^(playtest|\.github|\.husky|\.storybook)\//,
+  /^(playtest|\.github|\.husky)\//,
   /^scripts\/(e2e|miniatures|playwright)\//,
   /^public\/(miniatures|miniature-mounts)\//,
   /^[^/]+\.md$/,
@@ -187,16 +185,9 @@ function testPackagesFor(file) {
 
 const E2E = [/^e2e\//, /^playwright\.config\.[^/]+$/];
 
-// These paths have a known role in this repository. For Storybook, code is
-// mapped through its import closure and asset rules below. Unrecognized paths
-// may introduce build tooling or inputs, so they must not silently skip it.
-const STORYBOOK_MAPPED = [...CODE, ...E2E, /^(docs|playtest)\//, /^[^/]+\.md$/];
-
-const COMBAT_SCRIPT = 'scripts/qc/validate-combat-suite.mjs';
-const COMBAT_TEST_RE = new RegExp(
-  `^\\s*'(${SOURCE_ROOT_PATTERN}/[^']+)',?$`,
-  'gm',
-);
+/** The test file "Run full-size combat proofs" runs in pr-checks.yml. */
+export const COMBAT_PROOF_TEST =
+  'packages/engine/src/simulation/__tests__/simulation-combat-integration.test.ts';
 
 /**
  * Closure-gated checks. `entries` returns the files the check starts from;
@@ -217,12 +208,10 @@ export const CLOSURE_GATES = {
       /^public\/data\/(equipment|units)\//,
     ],
   },
-  // Validate Combat Suite: the Jest files listed in validate-combat-suite.mjs.
+  // Run full-size combat proofs: one Jest file and what it imports.
   combat: {
-    entries(root) {
-      const source = fs.readFileSync(path.join(root, COMBAT_SCRIPT), 'utf8');
-      const tests = [...source.matchAll(COMBAT_TEST_RE)].map((m) => m[1]);
-      return [COMBAT_SCRIPT, ...tests];
+    entries() {
+      return [COMBAT_PROOF_TEST];
     },
     data: [/^public\/data\//, /^scripts\/lib\//],
   },
@@ -270,33 +259,6 @@ export const CLOSURE_GATES = {
       /^public\/data\/(equipment|units)\//,
     ],
   },
-  // Build Storybook: every story, the .storybook config, and the CSS and
-  // static files it bundles.
-  storybook: {
-    entries(root) {
-      return gitFiles(root, [
-        '.storybook/**',
-        '*.stories.js',
-        '*.stories.jsx',
-        '*.stories.mjs',
-        '*.stories.ts',
-        '*.stories.tsx',
-        '*.mdx',
-      ]).filter((file) => /\.(ts|tsx|js|jsx|mjs|cjs|mdx)$/.test(file));
-    },
-    data: [
-      /^\.storybook\//,
-      /\.stories\.[^/]+$/,
-      /\.mdx$/,
-      /\.css$/,
-      /^(tailwind|postcss)\.config\.[^/]+$/,
-      // staticDirs: ['../public']; copying data is part of the build too.
-      /^public\//,
-      /^config\//,
-      // Non-code source assets can also be loaded through URLs or CSS.
-      /^src\/(?!.*\.(?:ts|tsx|js|jsx|mjs|cjs)$)/,
-    ],
-  },
 };
 
 function jestSuites(root) {
@@ -310,15 +272,6 @@ function listFiles(root, dir, pattern) {
     .readdirSync(abs)
     .filter((name) => pattern.test(name))
     .map((name) => `${dir}/${name}`);
-}
-
-function gitFiles(root, patterns) {
-  return execFileSync('git', ['ls-files', '--', ...patterns], {
-    cwd: root,
-    encoding: 'utf8',
-  })
-    .split('\n')
-    .filter(Boolean);
 }
 
 const SRC_LITERAL_RE = new RegExp(
@@ -465,9 +418,6 @@ export function decide(root, changed) {
     );
   }
   gates.suites = gates.corpus || gates.combat || gates.miniatures;
-  gates.storybook ||= changed.some(
-    (file) => !matchesAny(file, STORYBOOK_MAPPED),
-  );
   return { gates, reason: `${changed.length} changed file(s)` };
 }
 

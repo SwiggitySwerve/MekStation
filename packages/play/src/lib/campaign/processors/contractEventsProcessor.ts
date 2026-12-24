@@ -52,7 +52,10 @@ const BIG_BATTLE_FACTOR = 1.5;
 const REFERENCE_BV = 1000;
 
 /** The level `steps` away, kept between Critical and Overwhelming. */
-function shiftMorale(contract: IContract, steps: number): AtBMoraleLevel {
+export function shiftMorale(
+  contract: IContract,
+  steps: number,
+): AtBMoraleLevel {
   const from = contract.moraleLevel ?? AtBMoraleLevel.STALEMATE;
   const value = Math.min(
     MORALE_VALUES[AtBMoraleLevel.OVERWHELMING],

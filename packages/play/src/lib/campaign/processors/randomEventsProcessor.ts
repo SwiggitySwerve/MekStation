@@ -117,8 +117,8 @@ export function createRandomEventsProcessor(
     displayName: 'Random Events',
     process(before: ICampaign, date: Date): IDayProcessorResult {
       // Prisoners have their own option and stream (processPrisonerDay).
-      const prisoners = processPrisonerDay(before, date);
       const roster = stores.roster.getState();
+      const prisoners = processPrisonerDay(before, date, roster.pilots);
       const captives = processCaptiveDay(
         prisoners.campaign,
         date,

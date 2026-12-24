@@ -33,12 +33,13 @@
  * shares this card because it is the same question - "your view is
  * stale" - but it is deliberately a separate block with a separate
  * action. A save conflict has two versions and the user must choose;
- * a stale head has exactly one honest move, which is to resync to the
- * head the authority holds. Offering "Keep My Version" for a branch
- * head would invite insisting on a world that no longer exists.
+ * a stale head has one action, "Resync to Current" (`resyncToServer`),
+ * which saves unsaved edits and then reloads the server's record.
+ * Offering "Keep My Version" for a branch head would invite insisting
+ * on a world that no longer exists.
  */
 
-import React, { useCallback, useSyncExternalStore } from 'react';
+import React, { useCallback, useState, useSyncExternalStore } from 'react';
 import { useStore } from 'zustand';
 
 import {
@@ -144,9 +145,12 @@ function formatLastSaved(lastSavedAt: string | null): string {
 
 export function CampaignSaveStatusCard({
   reloadPage = () => window.location.reload(),
+  onResynced,
 }: {
   /** Reloads the page to pick up a newer build; injectable for tests. */
   readonly reloadPage?: () => void;
+  /** Runs once a resync loaded the server's campaign. */
+  readonly onResynced?: () => void;
 } = {}): React.ReactElement {
   const saveState = useCampaignPersistenceStore((s) => s.saveState);
   const dirty = useCampaignPersistenceStore((s) => s.dirty);
@@ -165,6 +169,7 @@ export function CampaignSaveStatusCard({
   const resolveConflictTakeServer = useCampaignPersistenceStore(
     (s) => s.resolveConflictTakeServer,
   );
+  const resyncToServer = useCampaignPersistenceStore((s) => s.resyncToServer);
   const launchConflict = useCampaignPersistenceStore((s) => s.launchConflict);
   const clearLaunchConflict = useCampaignPersistenceStore(
     (s) => s.clearLaunchConflict,
@@ -178,15 +183,26 @@ export function CampaignSaveStatusCard({
     void resolveConflictTakeServer();
   }, [resolveConflictTakeServer]);
 
-  // `resync-to-active-head` in this app is take-server: discard the
-  // stale local view and adopt the record the authority holds. Reusing
-  // the existing action rather than inventing a second resync keeps one
-  // definition of "catch up to the server".
+  const [resyncing, setResyncing] = useState(false);
+  // The refusal the last resync failed for; a later refusal starts clean.
+  const [failedFor, setFailedFor] = useState<typeof launchConflict>(null);
+
+  // The launch banner is cleared only when the resync reports success. The
+  // button is disabled while it runs, so a second click starts nothing.
   const handleResyncLaunch = useCallback(() => {
-    void resolveConflictTakeServer().then((adopted) => {
-      if (adopted) clearLaunchConflict();
-    });
-  }, [clearLaunchConflict, resolveConflictTakeServer]);
+    setResyncing(true);
+    setFailedFor(null);
+    void resyncToServer()
+      .then((adopted) => {
+        if (!adopted) {
+          setFailedFor(launchConflict);
+          return;
+        }
+        clearLaunchConflict();
+        onResynced?.();
+      })
+      .finally(() => setResyncing(false));
+  }, [clearLaunchConflict, launchConflict, onResynced, resyncToServer]);
 
   const status = describeSaveState({
     saveState,
@@ -339,12 +355,26 @@ export function CampaignSaveStatusCard({
               from the current state.
             </p>
           )}
+          {/* A save conflict or refusal has its own block that says why. */}
+          {launchConflict &&
+            failedFor === launchConflict &&
+            saveState !== 'conflict' &&
+            !saveRefusal && (
+              <p
+                role="alert"
+                className="mt-1 text-sm text-red-400"
+                data-testid="campaign-launch-resync-failed"
+              >
+                The campaign could not be resynced. Try again.
+              </p>
+            )}
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-2">
           {launchConflict && (
             <Button
               variant="primary"
               onClick={handleResyncLaunch}
+              disabled={resyncing}
               data-testid="campaign-launch-resync-btn"
             >
               Resync to Current

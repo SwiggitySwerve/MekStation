@@ -1,18 +1,43 @@
-export interface IStarSystem {
-  id: string;
-  name: string;
-  position: { x: number; y: number };
-  faction: string;
-  population?: number;
+/**
+ * What the star map shows and how it is looked at: the view (zoom and
+ * position), which system is under the pointer, and what fits on the screen.
+ * No drawing and no React here. A view turns a map position into a screen
+ * position: `screen = map * zoom + offset`, in CSS pixels.
+ */
+
+interface IPoint {
+  readonly x: number;
+  readonly y: number;
 }
 
-export interface StarmapDisplayProps {
-  systems: IStarSystem[];
-  selectedSystem?: string;
-  systemAnnotations?: Readonly<Record<string, IStarmapSystemAnnotation>>;
-  onSystemClick?: (id: string) => void;
-  onSystemHover?: (id: string | null) => void;
-  className?: string;
+interface ISize {
+  readonly width: number;
+  readonly height: number;
+}
+
+export interface IStarmapView extends IPoint {
+  /** CSS pixels per light-year. */
+  readonly zoom: number;
+}
+
+export interface IStarmapDisplaySystem {
+  readonly id: string;
+  readonly name: string;
+  readonly position: IPoint;
+  /** Name of the owner, shown under the system's name. */
+  readonly faction: string;
+  /** The owner's colour. */
+  readonly color: string;
+  readonly population?: number;
+  /** Named before every other system. */
+  readonly isCapital?: boolean;
+  /** Drawn without the glow that joins a realm's systems. */
+  readonly isAbandoned?: boolean;
+}
+
+export interface IStarmapLegendEntry {
+  readonly name: string;
+  readonly color: string;
 }
 
 export interface IStarmapSystemAnnotation {
@@ -20,132 +45,170 @@ export interface IStarmapSystemAnnotation {
   readonly tone: 'safe' | 'warn' | 'risk';
 }
 
-export type LODLevel = 'far' | 'medium' | 'close';
-
-export const FACTION_COLORS: Record<string, string> = {
-  Lyran: '#1e40af',
-  // Davion gold keeps House Davion distinct from Kurita's Dragon red.
-  Davion: '#eab308',
-  Liao: '#15803d',
-  Kurita: '#dc2626',
-  Marik: '#7c3aed',
-  Steiner: '#2563eb',
-  Periphery: '#a16207',
-  ComStar: '#f5f5f5',
-  Clan: '#059669',
-  Independent: '#6b7280',
-};
+export interface StarmapDisplayProps {
+  readonly systems: readonly IStarmapDisplaySystem[];
+  readonly legend?: readonly IStarmapLegendEntry[];
+  readonly selectedSystem?: string;
+  /** Where the company is. "Go to Current Location" goes there. */
+  readonly currentSystem?: string;
+  /** Map positions of the planned journey, from departure to arrival. */
+  readonly route?: readonly IPoint[];
+  /** Radius of one jump, drawn around the current system. */
+  readonly jumpRangeLy?: number;
+  readonly systemAnnotations?: Readonly<
+    Record<string, IStarmapSystemAnnotation>
+  >;
+  readonly onSystemClick?: (id: string) => void;
+  readonly onSystemHover?: (id: string | null) => void;
+  readonly className?: string;
+}
 
 export const MIN_ZOOM = 0.1;
-export const MAX_ZOOM = 3;
-export const ZOOM_STEP = 1.1;
-export const INITIAL_POSITION = { x: 160, y: 64 };
-
-const LOD_THRESHOLDS = { FAR: 0.3, MEDIUM: 0.7 };
-const DOT_SIZES = { FAR: 5, MEDIUM: 8, CLOSE: 12 };
-const MAJOR_SYSTEM_POPULATION = 1_000_000_000;
-const FIT_PADDING = 90;
-const FIT_MAX_ZOOM = 1.25;
-const FIT_MIN_ZOOM = 0.7;
+export const MAX_ZOOM = 12;
+/** One press of a zoom button or key. */
+export const ZOOM_STEP = 1.4;
+/** The zoom that shows one jump around a system and the names in it. */
+export const LOCAL_ZOOM = 3;
+const FIT_PADDING = 48;
+/** Share of the systems at each edge that an overview may leave outside. */
 const FIT_TRIM = 0.05;
 
-export function getLODLevel(zoom: number): LODLevel {
-  if (zoom < LOD_THRESHOLDS.FAR) return 'far';
-  if (zoom < LOD_THRESHOLDS.MEDIUM) return 'medium';
-  return 'close';
+export function clampZoom(zoom: number): number {
+  return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
 }
 
-export function getDotSize(lod: LODLevel): number {
-  switch (lod) {
-    case 'far':
-      return DOT_SIZES.FAR;
-    case 'medium':
-      return DOT_SIZES.MEDIUM;
-    case 'close':
-      return DOT_SIZES.CLOSE;
-  }
-}
-
-export function isMajorSystem(system: IStarSystem): boolean {
-  return (system.population ?? 0) >= MAJOR_SYSTEM_POPULATION;
-}
-
-export function getFactionColor(faction: string): string {
-  return FACTION_COLORS[faction] ?? FACTION_COLORS.Independent;
-}
-
-export function computeFitView(
-  systems: readonly IStarSystem[],
-  stageSize: { width: number; height: number },
-): { zoom: number; position: { x: number; y: number } } {
-  if (systems.length === 0 || stageSize.width <= 0 || stageSize.height <= 0) {
-    return { zoom: 1, position: INITIAL_POSITION };
-  }
-
-  const xExtent = trimmedExtent(systems.map((system) => system.position.x));
-  const yExtent = trimmedExtent(systems.map((system) => system.position.y));
-  const spanX = Math.max(xExtent.max - xExtent.min, 1);
-  const spanY = Math.max(yExtent.max - yExtent.min, 1);
-
-  const usableWidth = Math.max(stageSize.width - FIT_PADDING * 2, 1);
-  const usableHeight = Math.max(stageSize.height - FIT_PADDING * 2, 1);
-  const zoom = Math.min(
-    Math.max(Math.min(usableWidth / spanX, usableHeight / spanY), FIT_MIN_ZOOM),
-    FIT_MAX_ZOOM,
-  );
-
+/** `view` at `zoom`, with the map point under `anchor` staying there. */
+export function zoomAt(
+  view: IStarmapView,
+  zoom: number,
+  anchor: IPoint,
+): IStarmapView {
+  const next = clampZoom(zoom);
+  const scale = next / view.zoom;
   return {
-    zoom,
-    position: {
-      x: FIT_PADDING - xExtent.min * zoom + (usableWidth - spanX * zoom) / 2,
-      y: FIT_PADDING - yExtent.min * zoom + (usableHeight - spanY * zoom) / 2,
-    },
+    zoom: next,
+    x: anchor.x - (anchor.x - view.x) * scale,
+    y: anchor.y - (anchor.y - view.y) * scale,
   };
 }
 
-export function panToInclude(
-  view: { zoom: number; position: { x: number; y: number } },
-  points: readonly { x: number; y: number }[],
-  stageSize: { width: number; height: number },
-): { zoom: number; position: { x: number; y: number } } {
-  const { zoom } = view;
-  const position = { ...view.position };
-  for (const point of points) {
-    const screenX = point.x * zoom + position.x;
-    const screenY = point.y * zoom + position.y;
-    if (screenX < FIT_PADDING) {
-      position.x += FIT_PADDING - screenX;
-    } else if (screenX > stageSize.width - FIT_PADDING) {
-      position.x -= screenX - (stageSize.width - FIT_PADDING);
-    }
-    if (screenY < FIT_PADDING) {
-      position.y += FIT_PADDING - screenY;
-    } else if (screenY > stageSize.height - FIT_PADDING) {
-      position.y -= screenY - (stageSize.height - FIT_PADDING);
-    }
-  }
-  return { zoom, position };
+export function panBy(
+  view: IStarmapView,
+  dx: number,
+  dy: number,
+): IStarmapView {
+  return { ...view, x: view.x + dx, y: view.y + dy };
 }
 
-export function annotationToneGlyph(
-  tone: IStarmapSystemAnnotation['tone'],
-): string {
-  switch (tone) {
-    case 'risk':
-      return '! ';
-    case 'warn':
-      return '^ ';
-    case 'safe':
-      return '+ ';
-  }
+/** The view with `point` in the middle. */
+export function centreOn(
+  point: IPoint,
+  zoom: number,
+  size: ISize,
+): IStarmapView {
+  return {
+    zoom,
+    x: size.width / 2 - point.x * zoom,
+    y: size.height / 2 - point.y * zoom,
+  };
 }
 
-function trimmedExtent(values: readonly number[]): {
-  min: number;
-  max: number;
+/**
+ * The view that shows the bulk of `systems`: a few far outliers may stay
+ * outside, or the Clan homeworlds would shrink the Inner Sphere to a spot.
+ */
+export function overviewOf(
+  systems: readonly IStarmapDisplaySystem[],
+  size: ISize,
+): IStarmapView {
+  if (systems.length === 0) return centreOn({ x: 0, y: 0 }, 1, size);
+  return fitTo(
+    systems.map(({ position }) => position),
+    FIT_TRIM,
+    size,
+  );
+}
+
+/** The view that shows all of `route`, no closer than LOCAL_ZOOM. */
+export function routeView(route: readonly IPoint[], size: ISize): IStarmapView {
+  return fitTo(route, 0, size);
+}
+
+function fitTo(
+  points: readonly IPoint[],
+  trim: number,
+  size: ISize,
+): IStarmapView {
+  const x = trimmedExtent(
+    points.map((point) => point.x),
+    trim,
+  );
+  const y = trimmedExtent(
+    points.map((point) => point.y),
+    trim,
+  );
+  const zoom = clampZoom(
+    Math.min(
+      Math.max(size.width - FIT_PADDING * 2, 1) / Math.max(x.max - x.min, 1),
+      Math.max(size.height - FIT_PADDING * 2, 1) / Math.max(y.max - y.min, 1),
+      LOCAL_ZOOM,
+    ),
+  );
+  return centreOn(
+    { x: (x.min + x.max) / 2, y: (y.min + y.max) / 2 },
+    zoom,
+    size,
+  );
+}
+
+/** The range of `values` without the share `trim` at each end. */
+function trimmedExtent(
+  values: readonly number[],
+  trim: number,
+): {
+  readonly min: number;
+  readonly max: number;
 } {
   const sorted = [...values].sort((a, b) => a - b);
-  const lo = Math.floor(sorted.length * FIT_TRIM);
-  const hi = Math.ceil(sorted.length * (1 - FIT_TRIM)) - 1;
+  const lo = Math.floor(sorted.length * trim);
+  const hi = Math.ceil(sorted.length * (1 - trim)) - 1;
   return { min: sorted[lo], max: sorted[Math.max(hi, lo)] };
+}
+
+/** The system nearest to `point` on the screen, at most `reach` pixels away. */
+export function systemAt(
+  systems: readonly IStarmapDisplaySystem[],
+  view: IStarmapView,
+  point: IPoint,
+  reach: number,
+): IStarmapDisplaySystem | undefined {
+  let nearest: IStarmapDisplaySystem | undefined;
+  let best = reach * reach;
+  for (const system of systems) {
+    const dx = system.position.x * view.zoom + view.x - point.x;
+    const dy = system.position.y * view.zoom + view.y - point.y;
+    const distance = dx * dx + dy * dy;
+    if (distance <= best) {
+      best = distance;
+      nearest = system;
+    }
+  }
+  return nearest;
+}
+
+/** The systems on the screen, or within `margin` pixels of its edge. */
+export function visibleSystems(
+  systems: readonly IStarmapDisplaySystem[],
+  view: IStarmapView,
+  size: ISize,
+  margin: number,
+): readonly IStarmapDisplaySystem[] {
+  const left = (-margin - view.x) / view.zoom;
+  const right = (size.width + margin - view.x) / view.zoom;
+  const top = (-margin - view.y) / view.zoom;
+  const bottom = (size.height + margin - view.y) / view.zoom;
+  return systems.filter(
+    ({ position: { x, y } }) =>
+      x >= left && x <= right && y >= top && y <= bottom,
+  );
 }

@@ -1,8 +1,7 @@
 // Where a set of facts came from, so a baseline can tell when tonight's facts were derived differently.
 // Two fingerprints per family: the shared core (facts-core.mjs, `coreDeriverSha`) and the family's own deriver
-// (facts-<family>.mjs, `familyDeriverSha`). Both come from fingerprints.mjs, their one owner (dependency-free, so the
-// hosted pre-dispatch check calls the same functions before npm ci); this module re-exports them and writes/reads the
-// `facts-meta.json` that travels with `facts.ndjson`.
+// (facts-<family>.mjs, `familyDeriverSha`). Both come from fingerprints.mjs, their one owner; this module re-exports
+// them and writes/reads the `facts-meta.json` that travels with `facts.ndjson`.
 import { z } from 'zod';
 
 import { FACTS_SCHEMA_VERSION } from './facts-core.mjs';

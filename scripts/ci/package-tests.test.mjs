@@ -128,7 +128,11 @@ test('the suites job runs the corpus, combat and model suites, each behind its g
   };
   for (const [name, gate, run] of [
     ['Run corpus tests', 'corpus', /cached-tests\.js --project corpus /],
-    ['Validate Combat Suite', 'combat', /^npm run validate:combat$/],
+    [
+      'Run full-size combat proofs',
+      'combat',
+      /^npx jest --selectProjects unit --ci .* --runTestsByPath \S+\/simulation-combat-integration\.test\.ts$/,
+    ],
     [
       'Fetch the miniature model pack',
       'miniatures',
@@ -148,7 +152,11 @@ test('the suites job runs the corpus, combat and model suites, each behind its g
       name,
     );
   }
-  assert.ok(at('Fetch the miniature model pack') > at('Validate Combat Suite'));
+  // Full batch counts: nothing lowers them on this step.
+  assert.equal(steps[at('Run full-size combat proofs')].env, undefined);
+  assert.ok(
+    at('Fetch the miniature model pack') > at('Run full-size combat proofs'),
+  );
   assert.ok(
     at('Miniature model tests') > at('Fetch the miniature model pack'),
     'the pack is fetched first',

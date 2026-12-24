@@ -2,15 +2,9 @@
  * Shared roster-materialization-handoff helpers for the seam (b) trust
  * anchor journeys (W2 groups 3 and 4 — `add-seam-trust-anchor-journeys`).
  *
- * WHY a separate module rather than importing from
- * `e2e/ux-deep-play-audit.spec.ts`: design D2 forbids importing from or
- * modifying that spec file — trust anchors (blocking depth) and the
- * deep-play audit (capture-tolerant breadth) are different instruments and
- * must not couple. This module instead composes the SAME verified action
- * primitives the audit spec already consumes from `./campaignFlow` (a
- * shared helper module, not a spec file) and adds the seam-specific pieces
- * those primitives do not provide: unique-per-run campaign naming,
- * selecting the FULL available roster (not a count capped at
+ * These compose the action primitives in `./campaignFlow` and add the
+ * seam-specific pieces those primitives do not provide: unique-per-run campaign
+ * naming, selecting the FULL available roster (not a count capped at
  * `CAMPAIGN_ROSTER_SIZE`), a bare launch-to-pre-battle step that does not
  * assume a fixed selection count, and teardown for the two new
  * server-persisted row types (forces, encounters) the handoff anchor

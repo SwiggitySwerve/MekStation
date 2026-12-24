@@ -43,7 +43,7 @@ export const DEFAULT_DAILY_MAINTENANCE = 100;
  * Records a transaction in the campaign finances.
  *
  * Adds the transaction to the transactions array and updates the balance.
- * Only Income and Salvage add money here. LoanDisbursement and ContractPayment
+ * Only Income, Salvage and BattleLossCompensation add money here. LoanDisbursement and ContractPayment
  * would be subtracted, so credit those to the balance directly. The full sign
  * table is TRANSACTION_TYPE_SIGN in fastForward/invariants/ledger.ts.
  *
@@ -69,7 +69,8 @@ export function recordTransaction(
   // Income adds to balance, all other types subtract
   const isIncome =
     transaction.type === TransactionType.Income ||
-    transaction.type === TransactionType.Salvage;
+    transaction.type === TransactionType.Salvage ||
+    transaction.type === TransactionType.BattleLossCompensation;
 
   const updatedBalance = isIncome
     ? finances.balance.add(transaction.amount)
@@ -88,7 +89,7 @@ export function recordTransaction(
 /**
  * Calculates the balance by summing all transactions.
  *
- * Income and Salvage transactions are positive; all other types are negative,
+ * Income, Salvage and BattleLossCompensation are positive; all others negative,
  * LoanDisbursement and ContractPayment included (see recordTransaction).
  * This recomputes the balance from scratch rather than trusting the stored value.
  *
@@ -103,7 +104,8 @@ export function getBalance(finances: IFinances): Money {
   return finances.transactions.reduce((balance, transaction) => {
     const isIncome =
       transaction.type === TransactionType.Income ||
-      transaction.type === TransactionType.Salvage;
+      transaction.type === TransactionType.Salvage ||
+      transaction.type === TransactionType.BattleLossCompensation;
 
     return isIncome
       ? balance.add(transaction.amount)

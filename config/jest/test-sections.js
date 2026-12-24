@@ -52,7 +52,6 @@ const SECTIONS = {
       'small-unit-construction': ['utils/construction/'],
       'unit-files': [
         'services/(?:conversion|units/handlers)/',
-        'lib/parsers/',
         'utils/serialization/',
       ],
       'unit-loading': ['services/units/', 'unit-editor/'],

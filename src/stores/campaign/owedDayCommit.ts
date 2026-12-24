@@ -11,25 +11,31 @@ import type { DayReport } from '@/lib/campaign/dayAdvancement';
 import { toast } from '@/components/shared/Toast';
 import { addCampaignDays } from '@/lib/campaign/campaignCalendar';
 import { owesDayWork } from '@/lib/campaign/owedDayWork';
+import { isStarMapLoaded } from '@/lib/starmap/starMap';
 import { buildStarmapTravelPreview } from '@/lib/starmap/starmapTravelPreview';
 import { ICampaign } from '@/types/campaign/Campaign';
 
-import type { MaybePromise } from './useCampaignStore.types';
+import type {
+  CampaignGet,
+  CampaignSet,
+  MaybePromise,
+} from './useCampaignStore.types';
 
 import {
   commitDay,
-  computeDays,
   installDays,
   isPromiseLike,
-  ONE_DAY,
-  type CampaignGet,
-  type CampaignSet,
   type DayNotSavedReporter,
-  type ICampaignAdvance,
 } from './campaignDayCommit';
+import {
+  computeDays,
+  ONE_DAY,
+  type ICampaignAdvance,
+} from './campaignDayCompute';
 import { campaignDayStores } from './campaignDayStores';
 import { journeyAdvance } from './campaignJourney';
 import { captureDayAdvanceSnapshot } from './dayAdvanceSnapshot';
+import { withStarMap } from './withStarMap';
 
 /**
  * The host has the day, but its work was not saved here: the campaign shows
@@ -81,6 +87,12 @@ export function finishOwedDay(
 ): MaybePromise<DayReport | null> | undefined {
   const [oldest] = campaign.owedDayWork ?? [];
   if (oldest === undefined) return undefined;
+  if (campaign.owedJourney && !isStarMapLoaded()) {
+    return withStarMap(
+      null,
+      () => finishOwedDay(set, get, get().campaign ?? campaign) ?? null,
+    );
+  }
   const start: ICampaign = { ...campaign, currentDate: new Date(oldest) };
   const advance = owedAdvance(get, start);
   const isJourney = advance.travelToSystemId !== undefined;

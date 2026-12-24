@@ -341,7 +341,7 @@ test('last-green lookup is optional, main-only, and summary runs even on gate fa
   );
 });
 
-// The plan job and the matrix call shared by Nightly and parity-census.yml.
+// Nightly's plan job and the matrix call it feeds.
 function assertPlannedMatrix(jobs, planId, matrixId, planRun) {
   const plan = jobs[planId];
   assert.equal(plan['runs-on'], 'ubuntu-latest');
@@ -407,42 +407,6 @@ test('Nightly runs every enabled family x measure from the registry and waits fo
   );
 });
 
-test('parity-census is dispatch only, read-only, and plans its matrix from the registry', () => {
-  const census = parse(
-    fs.readFileSync('.github/workflows/parity-census.yml', 'utf8'),
-  );
-  assert.deepEqual(Object.keys(census.on), ['workflow_dispatch']);
-  // No repo-wide group: GitHub would cancel another lane's pending dispatch.
-  assert.equal(census.concurrency, undefined);
-  const inputs = census.on.workflow_dispatch.inputs;
-  assert.deepEqual(Object.keys(inputs).sort(), ['families', 'measures']);
-  assert.equal(inputs.families.type, 'string');
-  assert.equal(inputs.families.default, 'all');
-  assert.deepEqual(inputs.measures.options, ['both', 'load', 'reopen']);
-  assert.deepEqual(census.permissions, { contents: 'read', actions: 'read' });
-  assert.deepEqual(Object.keys(census.jobs), ['plan', 'census']);
-  assertPlannedMatrix(
-    census.jobs,
-    'plan',
-    'census',
-    'node scripts/ci/parity-runtime-families.mjs plan --families "$FAMILIES" --measures "$MEASURES"',
-  );
-  assert.deepEqual(
-    census.jobs.plan.steps.find((step) => step.id === 'plan').env,
-    {
-      FAMILIES: '${{ inputs.families }}',
-      MEASURES: '${{ inputs.measures }}',
-    },
-  );
-  const budget = inducedWorkflowCensus(process.cwd(), [
-    '.github/workflows/parity-census.yml',
-  ]);
-  assert.ok(!budget.files.includes('parity-census.yml'));
-  assert.ok(
-    budget.otherEvents.some((item) => item.file === 'parity-census.yml'),
-  );
-});
-
 test('no census step interpolates an expression into its shell script', () => {
   // Inputs (families, family, flags) reach a script only through env, so a
   // value can never become shell code. Covers every step, present and future.
@@ -451,11 +415,6 @@ test('no census step interpolates an expression into its shell script', () => {
   );
   const sources = [
     ['parity-runtime.yml', workflow().jobs],
-    [
-      'parity-census.yml',
-      parse(fs.readFileSync('.github/workflows/parity-census.yml', 'utf8'))
-        .jobs,
-    ],
     [
       'nightly-validation.yml',
       { 'parity-runtime-plan': nightly.jobs['parity-runtime-plan'] },

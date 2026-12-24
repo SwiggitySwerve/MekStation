@@ -37,8 +37,9 @@ export const TURNOVER_MARKET_OPTIONS: Record<string, ICampaignOptionMeta> = {
   turnoverCommanderImmune: {
     key: 'turnoverCommanderImmune',
     group: OptionGroupId.Turnover,
-    label: 'Turnover Commander Immune',
-    description: 'Whether the commander is immune to turnover',
+    label: 'Commander Never Leaves',
+    description:
+      'The commander you name on the Personnel page is never checked for turnover. Without a named commander this changes nothing.',
     type: 'boolean',
     defaultValue: defaults.turnoverCommanderImmune,
   },
@@ -95,7 +96,8 @@ export const TURNOVER_MARKET_OPTIONS: Record<string, ICampaignOptionMeta> = {
     key: 'unitMarketMethod',
     group: OptionGroupId.Markets,
     label: 'Unit Market',
-    description: "'Mechs are offered for sale on the first of each month.",
+    description:
+      "'Mechs and vehicles are offered for sale on the first of each month.",
     type: 'enum',
     enumValues: ['none', 'atb_monthly'],
     defaultValue: defaults.unitMarketMethod,

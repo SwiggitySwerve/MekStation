@@ -972,10 +972,22 @@ test.describe('multiplayer live vault-auth flow', () => {
         watchPassword,
       );
       createdIdentityIds.push(watcher.id);
-      await spectatorPage.goto(`/multiplayer/spectate/${matchId}`, {
+      // They find the running match in the hub's match browser.
+      await spectatorPage.goto('/multiplayer', {
         waitUntil: 'domcontentloaded',
         timeout: 60_000,
       });
+      await spectatorPage
+        .getByPlaceholder('Vault password')
+        .fill(watchPassword);
+      await spectatorPage.getByRole('button', { name: 'Mint token' }).click();
+      await spectatorPage
+        .locator(`a[href="/multiplayer/spectate/${matchId}"]`)
+        .click();
+      await expect(spectatorPage).toHaveURL(
+        new RegExp(`/multiplayer/spectate/${matchId}$`),
+        { timeout: 60_000 },
+      );
       await spectatorPage
         .getByPlaceholder('Vault password')
         .fill(watchPassword);

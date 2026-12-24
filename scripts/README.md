@@ -12,8 +12,8 @@ Run a script from the repository root. Most have a command in [`package.json`](.
 | `unit-sources/`      | Records where each unit came from                                                                     | `units:provenance`, `units:inventory`, `units:reference-policy` |
 | `equipment-catalog/` | Builds the equipment files from MegaMek and checks them against it                                    | `node scripts/equipment-catalog/generate.mjs`                   |
 | `schema/`            | Generates the types in `packages/engine/src/types/contracts/generated`; prints example unit documents | `schema:gen`, `schema:gen-check`                                |
-| `mm-data/`           | Fetches and checks MegaMek's record sheets and other files                                            | `fetch:assets`, `validate:assets`, `audit:megamek-boards`       |
-| `validate-units/`    | Compares Battle Value and unit data with MegaMek's published numbers                                  | `validate:bv`, `validate:parity`                                |
+| `mm-data/`           | Fetches and checks MegaMek's record sheets and other files                                            | `fetch:assets`, `validate:assets`                               |
+| `validate-units/`    | Compares 'Mech Battle Value with MegaMek's published numbers                                          | `validate:bv`                                                   |
 | `unit-parity/`       | Compares our construction and Battle Value with MegaMek's, unit by unit                               | [`unit-bv-parity.md`](./unit-parity/unit-bv-parity.md)          |
 | `runtime-parity/`    | The same comparison on the units the app has loaded, saved and opened again                           | [`shared/README.md`](./runtime-parity/shared/README.md)         |
 | `java-reference/`    | Exports the reference numbers from MegaMek itself; needs Java                                         | [`README.md`](./java-reference/README.md)                       |
@@ -39,15 +39,15 @@ Run a script from the repository root. Most have a command in [`package.json`](.
 
 ## Tests and checks
 
-| Folder         | What it does                                                                    | Commands                           |
-| -------------- | ------------------------------------------------------------------------------- | ---------------------------------- |
-| `ci/`          | Decides what GitHub runs for a change, and runs it                              | `check:static`                     |
-| `qc/`          | Checks on the code: package borders, one owner per rule, repeatable battles     | `verify:qc` and the `qc:` commands |
-| `jest/`        | Runs unit tests by package and remembers results                                | `test:*`                           |
-| `playwright/`  | Runs browser tests and divides them between machines                            | `test:e2e`                         |
-| `e2e/`         | Prepares data and servers for browser tests                                     |                                    |
-| `maintenance/` | Finds clean-up work; draws the app icons                                        | `maintain:scan`                    |
-| `lib/`         | Code that several of these folders and the commit hook share                    |                                    |
-| `__tests__/`   | Tests of the build, checks and workflows. Other tests sit beside what they test |                                    |
+| Folder         | What it does                                                                    | Commands                                      |
+| -------------- | ------------------------------------------------------------------------------- | --------------------------------------------- |
+| `ci/`          | Decides what GitHub runs for a change, and runs it                              | `check:static`                                |
+| `qc/`          | Checks on the code: package borders, one owner per rule, repeatable battles     | `verify:qc` and the `qc:` commands            |
+| `jest/`        | Runs unit tests by package and remembers results                                | `test:*`                                      |
+| `playwright/`  | Runs browser tests and divides them between machines                            | `test:e2e`                                    |
+| `e2e/`         | Prepares data and servers for browser tests                                     |                                               |
+| `maintenance/` | Draws the app icons                                                             | `node scripts/maintenance/generate-icons.mjs` |
+| `lib/`         | Code that several of these folders and the commit hook share                    |                                               |
+| `__tests__/`   | Tests of the build, checks and workflows. Other tests sit beside what they test |                                               |
 
 A new script goes in the folder for its purpose, not in `scripts/` itself. Delete a one-off tool once its work is merged.

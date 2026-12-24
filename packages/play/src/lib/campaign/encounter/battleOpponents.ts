@@ -2,21 +2,12 @@
 import type { IContractBattle } from '@/types/campaign/ContractBattle';
 
 import { Faction, getRAT, selectUnitsFromRAT } from '@/constants/scenario/rats';
+import { fieldedUnitTable } from '@/lib/campaign/factionUnitTables';
 import { OPFOR_BV_TOLERANCE } from '@/services/generators/OpForGeneratorService';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { Era } from '@/types/temporal/Era';
 
 import { stableStringHash } from './materializeCampaignMissionEncounter.forceUnits';
-
-/** A faction not listed fields the general table. */
-const TABLES: Readonly<Record<string, Faction>> = {
-  Steiner: Faction.LYRAN_COMMONWEALTH,
-  Davion: Faction.FEDERATED_SUNS,
-  Kurita: Faction.DRACONIS_COMBINE,
-  Wolf: Faction.CLAN_WOLF,
-  'Jade Falcon': Faction.CLAN_WOLF,
-  'Ghost Bear': Faction.CLAN_WOLF,
-};
 
 /** Forces drawn before the one closest to the wanted strength is taken. */
 const DRAWS = 40;
@@ -36,10 +27,7 @@ export function selectBattleOpponents({
   readonly seed: string;
 }): readonly { readonly unitRef: string; readonly bv: number }[] {
   const target = (playerBV * battle.strengthPercent) / 100;
-  const table = getRAT(
-    TABLES[battle.enemy] ?? Faction.PIRATES,
-    Era.CLAN_INVASION,
-  );
+  const table = fieldedUnitTable(battle.enemy);
   const random = new SeededRandom(stableStringHash(`${seed}:${battle.id}`));
   const draws = Array.from({ length: DRAWS }, () =>
     selectUnitsFromRAT(table, target, {

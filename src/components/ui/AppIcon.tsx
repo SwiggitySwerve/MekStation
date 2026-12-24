@@ -220,11 +220,6 @@ const glyphs = {
     </>
   ),
   stop: <rect x="4" y="4" width="16" height="16" rx="1" />,
-  'skip-back': (
-    <>
-      <path d="M3 3v18m17-18L6 12l14 9V3Z" />
-    </>
-  ),
   'skip-forward': (
     <>
       <path d="M21 3v18M4 3l14 9-14 9V3Z" />
@@ -245,7 +240,6 @@ const glyphs = {
 } satisfies Record<string, React.ReactNode>;
 
 export type AppIconName = keyof typeof glyphs;
-export const APP_ICON_NAMES = Object.keys(glyphs) as AppIconName[];
 
 export interface AppIconProps extends Omit<
   SvgIconProps,

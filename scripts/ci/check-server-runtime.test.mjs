@@ -201,3 +201,21 @@ test('every CI job that packs the desktop app checks the packed server runtime',
       `${workflow} ${job} "${name}" runs the server-runtime check`,
     );
 });
+
+test("Desktop Packs checks the packed app's security settings on every platform it packs", () => {
+  const { steps } = parse(
+    fs.readFileSync('.github/workflows/desktop-packs.yml', 'utf8'),
+  ).jobs.pack;
+  const at = (name) => steps.findIndex((step) => step.name === name);
+  const check = steps[at("Check the packaged app's security settings")];
+  assert.ok(check, 'the security check step exists');
+  assert.equal(check['working-directory'], 'desktop');
+  assert.equal(
+    check.run,
+    'npm run test:packaged-security -- --output-dir=release',
+  );
+  // It runs on every matrix platform and its failure fails the job.
+  assert.equal(check.if, undefined);
+  assert.equal(check['continue-on-error'], undefined);
+  assert.ok(at(check.name) > at('Test Electron build (pack mode)'));
+});

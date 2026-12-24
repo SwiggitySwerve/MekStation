@@ -1,13 +1,26 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
+
+import type { IStarmapLegendEntry } from '@/components/campaign/StarmapDisplay.model';
+import type { IStarSystem } from '@/types/starmap/StarSystem';
 
 import { StarmapDisplay } from '@/components/campaign/StarmapDisplay';
-import { useDayWarningGate } from '@/components/campaign/useDayWarningGate';
-import { loadInnerSphereSeed } from '@/lib/starmap/loadInnerSphereSeed';
 import {
-  buildStarmapSystemLenses,
+  formatTravelReason,
+  formatTravelTimingMetric,
+  Metric,
+  StarmapLensDetails,
+  StarmapPreviewDetails,
+} from '@/components/campaign/StarmapTravelDetails';
+import { StarSystemSearch } from '@/components/campaign/StarSystemSearch';
+import { useDayWarningGate } from '@/components/campaign/useDayWarningGate';
+import { useStarMap } from '@/components/campaign/useStarMap';
+import { Button } from '@/components/ui';
+import { type IStarMap } from '@/lib/starmap/starMap';
+import {
+  buildStarmapSystemLens,
   type IStarmapSystemLens,
 } from '@/lib/starmap/starmapTravelLenses';
-import { type IStarmapTravelPreview } from '@/lib/starmap/starmapTravelPreview';
+import { DEFAULT_STARMAP_TRAVEL_RULES } from '@/lib/starmap/starmapTravelRules';
 import {
   CampaignPageFrameFromShell,
   getLoadedCampaign,
@@ -17,83 +30,123 @@ import {
 
 type SystemAnnotationTone = 'safe' | 'warn' | 'risk';
 
+const LOADING = {
+  title: 'Starmap',
+  subtitle: 'Loading the star map...',
+} as const;
+
+/** The owners on the map, the largest realm first; disputes have no entry. */
+function legendOf(
+  systems: readonly IStarSystem[],
+): readonly IStarmapLegendEntry[] {
+  const realms = new Map<string, { color: string; count: number }>();
+  for (const { faction, factionCodes, color } of systems) {
+    if (factionCodes.length > 1) continue;
+    const realm = realms.get(faction);
+    if (realm) realm.count += 1;
+    else realms.set(faction, { color, count: 1 });
+  }
+  return [...realms]
+    .sort(([, a], [, b]) => b.count - a.count)
+    .map(([name, { color }]) => ({ name, color }));
+}
+
 export default function CampaignStarmapPage(): React.ReactElement {
   const shell = useCampaignPageShell('Starmap');
-  const campaign = shell.campaign;
-  const store = shell.store;
-  const seed = useMemo(() => loadInnerSphereSeed(), []);
+  const { map, retry } = useStarMap();
+  const pending = renderPendingCampaignPage(
+    map === 'loading' ? { ...shell, isLoadingCampaign: true } : shell,
+    LOADING,
+  );
+  if (pending) return pending;
+  const subtitle = getLoadedCampaign(shell).name;
+  return (
+    <CampaignPageFrameFromShell
+      shell={shell}
+      frame={{
+        title: 'Starmap',
+        subtitle,
+        currentPage: 'starmap',
+        coopRouteId: 'starmap',
+      }}
+    >
+      {typeof map === 'string' ? (
+        <div className="space-y-3 text-sm" role="alert">
+          <p className="text-text-theme-primary">
+            The star map could not be loaded. Check the connection and try
+            again.
+          </p>
+          <Button onClick={retry}>Retry</Button>
+        </div>
+      ) : (
+        <CampaignStarmap shell={shell} map={map} />
+      )}
+    </CampaignPageFrameFromShell>
+  );
+}
+
+function CampaignStarmap({
+  shell,
+  map,
+}: {
+  readonly shell: ReturnType<typeof useCampaignPageShell>;
+  readonly map: IStarMap;
+}): React.ReactElement {
+  const { store } = shell;
+  const campaign = getLoadedCampaign(shell);
   const dayWarnings = useDayWarningGate();
-
-  const campaignCurrentSystemId = campaign?.currentSystemId;
-  const initialSelection = campaignCurrentSystemId ?? 'terra';
+  const currentSystemId = campaign.currentSystemId ?? 'terra';
   const [selectedSystemId, setSelectedSystemId] =
-    useState<string>(initialSelection);
+    useState<string>(currentSystemId);
 
-  useEffect(() => {
-    if (!campaignCurrentSystemId) return;
-    setSelectedSystemId((current) =>
-      current === 'terra' ? campaignCurrentSystemId : current,
-    );
-  }, [campaignCurrentSystemId]);
-
-  const selectedSystem = useMemo(
-    () => seed.systems.find((system) => system.id === selectedSystemId),
-    [seed.systems, selectedSystemId],
-  );
-
-  const currentSystem = useMemo(
-    () =>
-      seed.systems.find(
-        (system) => system.id === (campaignCurrentSystemId ?? 'terra'),
-      ),
-    [campaignCurrentSystemId, seed.systems],
-  );
+  const currentSystem = map.findSystem(currentSystemId, campaign.currentDate);
+  const selectedSystem = map.findSystem(selectedSystemId, campaign.currentDate);
+  const systems = map.systemsOn(campaign.currentDate);
+  const mapSystems = useMemo(() => {
+    const isShown = systems.some(({ id }) => id === currentSystemId);
+    const here = map.findSystem(currentSystemId, campaign.currentDate);
+    return isShown || !here ? systems : [...systems, here];
+  }, [campaign.currentDate, currentSystemId, map, systems]);
+  const legend = useMemo(() => legendOf(systems), [systems]);
 
   const travelPreview = useMemo(
-    () =>
-      campaign
-        ? store.getState().previewTravelToSystem(selectedSystemId)
-        : null,
+    // The store plans the journey of the campaign it holds, which is this one.
+    () => campaign && store.getState().previewTravelToSystem(selectedSystemId),
     [campaign, selectedSystemId, store],
   );
-
-  const systemLenses = useMemo(
-    () => (campaign ? buildStarmapSystemLenses(campaign, seed.systems) : []),
-    [campaign, seed.systems],
+  const route = useMemo(
+    () => travelPreview?.route.map(({ position }) => position),
+    [travelPreview],
   );
 
   const selectedLens = useMemo(
-    () => systemLenses.find((lens) => lens.systemId === selectedSystemId),
-    [selectedSystemId, systemLenses],
+    () => buildStarmapSystemLens(campaign, selectedSystemId),
+    [campaign, selectedSystemId],
+  );
+  const systemAnnotations = useMemo(
+    () =>
+      Object.fromEntries(
+        [
+          selectedLens,
+          buildStarmapSystemLens(campaign, currentSystemId),
+        ].flatMap((lens) =>
+          lens
+            ? [
+                [
+                  lens.systemId,
+                  {
+                    label: formatSystemAnnotationLabel(lens),
+                    tone: annotationToneForLens(lens),
+                  },
+                ],
+              ]
+            : [],
+        ),
+      ),
+    [campaign, currentSystemId, selectedLens],
   );
 
-  const systemAnnotations = useMemo(() => {
-    const annotatedSystemIds = new Set([
-      selectedSystemId,
-      campaignCurrentSystemId ?? 'terra',
-    ]);
-    return Object.fromEntries(
-      systemLenses
-        .filter((lens) => annotatedSystemIds.has(lens.systemId))
-        .map((lens) => [
-          lens.systemId,
-          {
-            label: formatSystemAnnotationLabel(lens),
-            tone: annotationToneForLens(lens),
-          },
-        ]),
-    );
-  }, [campaignCurrentSystemId, selectedSystemId, systemLenses]);
-
-  const pending = renderPendingCampaignPage(shell, {
-    title: 'Starmap',
-    subtitle: 'Loading Inner Sphere map...',
-  });
-  if (pending) return pending;
-
-  const loadedCampaign = getLoadedCampaign(shell);
-  const selectedIsCurrentSystem =
-    selectedSystemId === (loadedCampaign.currentSystemId ?? 'terra');
+  const selectedIsCurrentSystem = selectedSystemId === currentSystemId;
   const selectedIsBlockedCurrentSystem =
     selectedIsCurrentSystem &&
     travelPreview?.status === 'blocked' &&
@@ -123,15 +176,7 @@ export default function CampaignStarmapPage(): React.ReactElement {
       : null;
 
   return (
-    <CampaignPageFrameFromShell
-      shell={shell}
-      frame={{
-        title: 'Starmap',
-        subtitle: loadedCampaign.name,
-        currentPage: 'starmap',
-        coopRouteId: 'starmap',
-      }}
-    >
+    <>
       <div
         className="border-border-theme bg-surface-theme mb-4 grid gap-4 rounded border p-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(320px,0.9fr)]"
         data-testid="starmap-travel-controls"
@@ -146,29 +191,18 @@ export default function CampaignStarmapPage(): React.ReactElement {
                 className="text-text-theme-primary font-mono"
                 data-testid="starmap-current-system"
               >
-                {currentSystem?.name ??
-                  loadedCampaign.currentSystemId ??
-                  'Terra'}
+                {currentSystem?.name ?? currentSystemId}
               </div>
             </div>
 
-            <label className="text-sm sm:col-span-2">
-              <span className="text-text-theme-secondary block text-xs font-semibold tracking-wider uppercase">
-                Destination
-              </span>
-              <select
-                value={selectedSystemId}
-                onChange={(event) => setSelectedSystemId(event.target.value)}
-                className="border-border-theme bg-background-theme text-text-theme-primary mt-1 w-full rounded border px-3 py-2 font-mono text-sm"
-                data-testid="starmap-destination-select"
-              >
-                {seed.systems.map((system) => (
-                  <option key={system.id} value={system.id}>
-                    {system.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="sm:col-span-2">
+              <StarSystemSearch
+                label="Destination"
+                systems={mapSystems}
+                selected={selectedSystem}
+                onSelect={setSelectedSystemId}
+              />
+            </div>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-4">
@@ -207,13 +241,14 @@ export default function CampaignStarmapPage(): React.ReactElement {
             />
           </div>
 
-          {renderPreviewDetails(travelPreview)}
+          <StarmapPreviewDetails preview={travelPreview} />
         </div>
 
         <div className="border-border-theme-subtle border-l-0 pt-0 lg:border-l lg:pl-4">
-          {renderLensDetails(selectedLens, selectedSystem, {
-            isCurrentSystem: selectedIsCurrentSystem,
-          })}
+          <StarmapLensDetails
+            lens={selectedLens}
+            isCurrentSystem={selectedIsCurrentSystem}
+          />
           <button
             type="button"
             onClick={handleTravel}
@@ -239,26 +274,44 @@ export default function CampaignStarmapPage(): React.ReactElement {
       </div>
 
       <div
-        className="border-border-theme h-[600px] w-full overflow-hidden rounded border"
+        className="border-border-theme h-[60vh] w-full overflow-hidden rounded border sm:h-[600px]"
         data-testid="starmap-container"
       >
         <StarmapDisplay
-          systems={seed.systems.map((system) => ({
-            id: system.id,
-            name: system.name,
-            position: { x: system.position.x, y: system.position.y },
-            faction: system.faction,
-            population: system.population,
-          }))}
+          systems={mapSystems}
+          legend={legend}
+          currentSystem={currentSystemId}
+          route={route}
+          jumpRangeLy={DEFAULT_STARMAP_TRAVEL_RULES.maxJumpDistanceLy}
           selectedSystem={selectedSystemId}
           systemAnnotations={systemAnnotations}
-          onSystemClick={(systemId) => setSelectedSystemId(systemId)}
+          onSystemClick={setSelectedSystemId}
         />
       </div>
 
       <div className="text-text-theme-secondary mt-4 text-xs">
-        Inner Sphere snapshot - year {seed.meta.snapshotYear}. Coordinates in
-        light-years from Terra (+x spinward, +y rimward).
+        {systems.length} systems in {campaign.currentDate.getUTCFullYear()}. The
+        dashed circle is one jump,{' '}
+        {DEFAULT_STARMAP_TRAVEL_RULES.maxJumpDistanceLy} light-years. Map data:
+        adapted from{' '}
+        <a
+          className="underline"
+          href="https://github.com/MegaMek/mm-data"
+          target="_blank"
+          rel="noreferrer"
+        >
+          MegaMek Data
+        </a>{' '}
+        by The MegaMek Team,{' '}
+        <a
+          className="underline"
+          href="https://creativecommons.org/licenses/by-nc-sa/4.0/"
+          target="_blank"
+          rel="license noreferrer"
+        >
+          CC BY-NC-SA 4.0
+        </a>
+        .
       </div>
       <div
         className="text-text-theme-secondary mt-2 text-xs"
@@ -268,181 +321,7 @@ export default function CampaignStarmapPage(): React.ReactElement {
         words.
       </div>
       {dayWarnings.dialog}
-    </CampaignPageFrameFromShell>
-  );
-}
-
-function Metric({
-  label,
-  testId,
-  value,
-}: {
-  readonly label: string;
-  readonly testId: string;
-  readonly value: string;
-}): React.ReactElement {
-  return (
-    <div className="border-border-theme-subtle bg-background-theme rounded border px-3 py-2 text-sm">
-      <div className="text-text-theme-secondary text-xs font-semibold tracking-wider uppercase">
-        {label}
-      </div>
-      <div className="text-text-theme-primary font-mono" data-testid={testId}>
-        {value}
-      </div>
-    </div>
-  );
-}
-
-function renderPreviewDetails(
-  preview: IStarmapTravelPreview | null,
-): React.ReactElement {
-  if (!preview) {
-    return (
-      <div
-        className="text-text-theme-secondary text-sm"
-        data-testid="starmap-travel-preview"
-      >
-        No route selected.
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-3 text-sm" data-testid="starmap-travel-preview">
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Metric
-          label="Travel fees"
-          value={preview.travelFees.format()}
-          testId="starmap-travel-fees"
-        />
-        <Metric
-          label="Upkeep"
-          value={preview.dailyCosts.format()}
-          testId="starmap-daily-costs"
-        />
-        <Metric
-          label="Projected funds"
-          value={preview.projectedFunds.format()}
-          testId="starmap-projected-funds"
-        />
-      </div>
-      {preview.employerShare ? (
-        <p className="text-text-theme-secondary">
-          Your employer there pays {Math.round(preview.employerShare * 100)}% of
-          the journey. The travel fees show your part.
-        </p>
-      ) : null}
-
-      {preview.reasons.length > 0 ? (
-        <ul className="text-danger space-y-1" data-testid="starmap-blockers">
-          {preview.reasons.map((reason) => (
-            <li key={reason}>{formatTravelReason(reason)}</li>
-          ))}
-        </ul>
-      ) : null}
-
-      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-        {preview.routeLegs.slice(0, 4).map((leg) => (
-          <div
-            key={leg.index}
-            className="border-border-theme-subtle bg-background-theme rounded border px-3 py-2"
-            data-testid="starmap-route-leg"
-          >
-            <div className="text-text-theme-secondary text-xs font-semibold uppercase">
-              Leg {leg.index}
-            </div>
-            <div className="text-text-theme-primary font-mono">
-              {formatDistance(leg.distanceLy)} LY
-            </div>
-            <div className="text-text-theme-secondary text-xs">
-              {leg.fromLabel} to {leg.toLabel}
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {preview.deadlineWarnings.length > 0 ? (
-        <div
-          className="border-warning/40 bg-warning/10 rounded border px-3 py-2 text-xs"
-          data-testid="starmap-deadline-warning"
-        >
-          {preview.deadlineWarnings[0].missionName} is projected{' '}
-          {preview.deadlineWarnings[0].daysLate} day(s) late.
-        </div>
-      ) : null}
-
-      <div className="text-text-theme-secondary text-xs">
-        Repair: {preview.progressSummary.repairProgressEvents} progress,{' '}
-        {preview.progressSummary.repairCompletedEvents} complete,{' '}
-        {preview.progressSummary.repairBlockedEvents} blocked. Medical:{' '}
-        {preview.progressSummary.medicalSummary}
-      </div>
-    </div>
-  );
-}
-
-function renderLensDetails(
-  lens: IStarmapSystemLens | undefined,
-  selectedSystem: { readonly name: string } | undefined,
-  options: { readonly isCurrentSystem: boolean },
-): React.ReactElement {
-  if (!lens) {
-    return (
-      <div
-        className="text-text-theme-secondary text-sm"
-        data-testid="starmap-lens-panel"
-      >
-        No destination lens.
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-3 text-sm" data-testid="starmap-lens-panel">
-      <div>
-        <div className="text-text-theme-secondary text-xs font-semibold tracking-wider uppercase">
-          Selected destination
-        </div>
-        <div
-          className="text-text-theme-primary font-mono"
-          data-testid="starmap-selected-system"
-        >
-          {selectedSystem?.name ?? lens.systemName}
-        </div>
-      </div>
-      <div className="grid grid-cols-2 gap-2">
-        <Metric
-          label="Faction"
-          value={lens.faction}
-          testId="starmap-lens-faction"
-        />
-        <Metric
-          label="Risk"
-          value={lens.riskLevel}
-          testId="starmap-lens-risk"
-        />
-        <Metric
-          label="Market"
-          value={lens.marketQuality}
-          testId="starmap-lens-market"
-        />
-        <Metric
-          label="Contracts"
-          value={String(lens.contractCount)}
-          testId="starmap-lens-contracts"
-        />
-      </div>
-      <div className="text-text-theme-secondary text-xs">
-        {options.isCurrentSystem
-          ? 'Current campaign location. Select another system to plan travel.'
-          : lens.inSingleJumpRange
-            ? 'Single-jump reachable.'
-            : `${lens.jumpsRequired} jump route.`}{' '}
-        {lens.nearestDeadlineDate
-          ? `Nearest deadline ${formatDate(lens.nearestDeadlineDate)}.`
-          : 'No local deadline pressure.'}
-      </div>
-    </div>
+    </>
   );
 }
 
@@ -454,7 +333,11 @@ function annotationToneForLens(lens: IStarmapSystemLens): SystemAnnotationTone {
 
 function formatSystemAnnotationLabel(lens: IStarmapSystemLens): string {
   const routeLabel =
-    lens.jumpsRequired === 1 ? '1 jump' : `${lens.jumpsRequired} jumps`;
+    lens.jumpsRequired === undefined
+      ? 'no way there'
+      : lens.jumpsRequired === 1
+        ? '1 jump'
+        : `${lens.jumpsRequired} jumps`;
   if (lens.contractCount > 0) {
     return `${routeLabel} / ${lens.contractCount} contract${
       lens.contractCount === 1 ? '' : 's'
@@ -464,29 +347,4 @@ function formatSystemAnnotationLabel(lens: IStarmapSystemLens): string {
     return `${routeLabel} / ${lens.riskLevel} risk`;
   }
   return routeLabel;
-}
-
-function formatDate(value: string | undefined): string {
-  return value ? value.slice(0, 10) : '--';
-}
-
-function formatTravelTimingMetric(
-  preview: IStarmapTravelPreview | null,
-  isCurrentSystemBlocker: boolean,
-): string {
-  if (!preview) return '--';
-  const date = formatDate(
-    isCurrentSystemBlocker ? preview.departureDate : preview.arrivalDate,
-  );
-  return isCurrentSystemBlocker ? `${date} (now)` : date;
-}
-
-function formatDistance(value: number): string {
-  return value.toFixed(1);
-}
-
-function formatTravelReason(reason: string | undefined): string {
-  if (!reason) return 'Travel is not available for this destination.';
-  const separator = reason.indexOf(':');
-  return separator >= 0 ? reason.slice(separator + 1).trim() : reason;
 }

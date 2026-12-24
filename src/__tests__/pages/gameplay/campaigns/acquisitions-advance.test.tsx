@@ -13,10 +13,7 @@ import type { DayReport } from '@/lib/campaign/dayAdvancement';
 import type { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 
-import {
-  COOP_DECLINE_REFUSAL,
-  COOP_GUEST_MARKET_REFUSAL,
-} from '@/lib/campaign/markets/offerLifecycle';
+import { COOP_GUEST_MARKET_REFUSAL } from '@/lib/campaign/markets/offerLifecycle';
 import { initializePersonnelMarket } from '@/lib/campaign/markets/personnelMarket';
 import AcquisitionsPage from '@/pages/gameplay/campaigns/[id]/acquisitions';
 import ContractMarketPage from '@/pages/gameplay/campaigns/[id]/contract-market';
@@ -194,12 +191,12 @@ describe('market pages local admission (K14a)', () => {
   afterEach(() => resetCampaignStore());
 
   // K14b PR4 superseded the single co-op refusal: the host's Hire and Accept
-  // go to the campaign host as HireOffer / AcceptContract, a guest names no
-  // market offer, and Decline has no co-op authority. What K14a pinned still
-  // holds: no co-op market control writes the local campaign.
+  // go to the campaign host as HireOffer / AcceptContract and a guest names no
+  // market offer. What K14a pinned still holds: neither writes the local
+  // campaign.
   it.each([
-    ['host', [COOP_DECLINE_REFUSAL]],
-    ['guest', [COOP_GUEST_MARKET_REFUSAL, COOP_DECLINE_REFUSAL]],
+    ['host', []],
+    ['guest', [COOP_GUEST_MARKET_REFUSAL]],
   ] as const)(
     'keeps populated local controls inert for a co-op %s',
     async (mode, contractStatuses) => {
@@ -237,9 +234,10 @@ describe('market pages local admission (K14a)', () => {
 
       render(<ContractMarketPage />);
       const offerId = SAMPLE_OFFERS[0].id;
-      expect(screen.getByTestId(`offer-decline-${offerId}`)).toBeDisabled();
+      const decline = screen.getByTestId(`offer-decline-${offerId}`);
+      expect(decline.hasAttribute('disabled')).toBe(mode === 'guest');
       expect(
-        screen.getAllByRole('status').map((status) => status.textContent),
+        screen.queryAllByRole('status').map((status) => status.textContent),
       ).toEqual(contractStatuses);
       const accept = screen.getByTestId(`offer-accept-${offerId}`);
       if (mode === 'host') {
@@ -318,7 +316,7 @@ describe('market pages local admission (K14a)', () => {
 });
 
 describe('the roll an order needs', () => {
-  const order = (planetAffectsParts: boolean, availability: string) => {
+  const order = async (planetAffectsParts: boolean, availability: string) => {
     useCampaignStore().setState({
       campaign: {
         ...createCampaign('Orders', 'mercenary', {
@@ -342,7 +340,8 @@ describe('the roll an order needs', () => {
       },
     });
     render(<AcquisitionsPage />);
-    return screen.getByTestId('acquisition-roll-order').textContent;
+    // A roll that counts the planet waits for the star map.
+    return (await screen.findByTestId('acquisition-roll-order')).textContent;
   };
 
   afterEach(() => resetCampaignStore());
@@ -351,7 +350,7 @@ describe('the roll an order needs', () => {
     [false, 'D', 'Found on a roll of 8 or more on two dice.'],
     [true, 'D', 'Found on a roll of 10 or more on two dice.'],
     [true, 'F', 'This part cannot be found on this planet.'],
-  ])('planet counts: %s, availability %s: %s', (planet, rating, text) => {
-    expect(order(planet, rating)).toBe(text);
+  ])('planet counts: %s, availability %s: %s', async (planet, rating, text) => {
+    expect(await order(planet, rating)).toBe(text);
   });
 });

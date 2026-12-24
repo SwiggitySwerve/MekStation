@@ -105,6 +105,12 @@ function assertNotContains(results, artifact, id, text, needle, detail) {
   addResult(results, artifact, id, !text.includes(needle), detail);
 }
 
+// The compiler decides the quote style, so both count, with or without `node:`.
+function assertNoRequire(results, artifact, id, text, moduleName, detail) {
+  const call = new RegExp(`require\\(\\s*["'](?:node:)?${moduleName}["']`);
+  addResult(results, artifact, id, !call.test(text), detail);
+}
+
 function assertFileExists(results, artifact, id, filePath, detail) {
   addResult(results, artifact, id, fs.existsSync(filePath), detail);
 }
@@ -213,13 +219,25 @@ function validateAsarArtifact(appAsarPath) {
     "HOSTNAME: '127.0.0.1'",
     'Packaged Next server binds to loopback.',
   );
+  // The window may load only the built-in loading page, the development origin
+  // (`appOrigin`) and `startUrl`, which must come from the compiled constant:
+  // the default and the value passed in.
+  const loadedUrls = [...mainWindow.matchAll(/\.loadURL\(([^)]*)\)/g)].map(
+    ([, argument]) => argument,
+  );
   addResult(
     results,
     artifact,
     'packaged-server:loopback-url',
-    mainWindow.includes(
-      "const PACKAGED_APP_ORIGIN = 'http://127.0.0.1:3001'",
-    ) && mainWindow.includes('loadURL(PACKAGED_APP_ORIGIN)'),
+    mainWindow.includes("PACKAGED_APP_ORIGIN = 'http://127.0.0.1:3001'") &&
+      mainWindow.includes('startUrl = exports.PACKAGED_APP_ORIGIN') &&
+      /startUrl: restoring\s*\? `\$\{exports\.PACKAGED_APP_ORIGIN\}\$\{RESTORE_PATH\}`\s*: exports\.PACKAGED_APP_ORIGIN,/.test(
+        mainWindow,
+      ) &&
+      loadedUrls.includes('startUrl') &&
+      loadedUrls.every((url) =>
+        ['LOADING_PAGE_URL', 'appOrigin', 'startUrl'].includes(url),
+      ),
     'Packaged renderer loads the loopback app URL.',
   );
 
@@ -263,20 +281,20 @@ function validateAsarArtifact(appAsarPath) {
     'delete nodeWindow.Buffer',
     'Preload removes window.Buffer.',
   );
-  assertNotContains(
+  assertNoRequire(
     results,
     artifact,
     'preload:no-fs-import',
     preload,
-    "require('fs')",
+    'fs',
     'Preload bundle does not import fs directly.',
   );
-  assertNotContains(
+  assertNoRequire(
     results,
     artifact,
     'preload:no-child-process-import',
     preload,
-    "require('child_process')",
+    'child_process',
     'Preload bundle does not import child_process directly.',
   );
 

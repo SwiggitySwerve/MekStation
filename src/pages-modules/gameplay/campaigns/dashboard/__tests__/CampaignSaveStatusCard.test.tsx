@@ -41,53 +41,231 @@ import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { CampaignSaveStatusCard } from '../CampaignSaveStatusCard';
 
 describe('CampaignSaveStatusCard launch resync', () => {
+  const base = buildPopulatedCampaign();
+  const localDate = new Date('3025-09-14T00:00:00.000Z');
+  const serverDate = new Date('3025-10-20T00:00:00.000Z');
+  const newerOnServer = buildSerializedCampaign(
+    { ...base, currentDate: serverDate },
+    'other-device',
+    5,
+  );
+
+  beforeEach(() => {
+    resetCampaignStore();
+    useCampaignStore()
+      .getState()
+      .switchCampaign({ ...base, currentDate: localDate });
+    registerCampaignStoreAccessor(() => useCampaignStore());
+    useCampaignPersistenceStore.getState().reset();
+    __resetCampaignPersistenceCoordinationForTests();
+    useCampaignPersistenceStore.getState().initializeCreatedCampaign(base.id);
+    useCampaignPersistenceStore.getState().reportLaunchConflict({
+      code: 'STALE_REVISION',
+      reason: 'The campaign moved on',
+      activeHead: { branchId: 'main', revision: 7, effectiveGeneration: 1 },
+      resyncAction: 'resync-to-active-head',
+    });
+  });
+
   afterEach(() => {
     cleanup();
     jest.restoreAllMocks();
     useCampaignPersistenceStore.getState().reset();
+    __resetCampaignPersistenceCoordinationForTests();
+    resetCampaignStore();
   });
 
-  it.each([false, true])(
-    'clears the launch banner only when resync succeeds (result: %s)',
-    async (adopted) => {
-      useCampaignPersistenceStore.getState().reportLaunchConflict({
-        code: 'STALE_REVISION',
-        reason: 'The campaign moved on',
-        activeHead: { branchId: 'main', revision: 7, effectiveGeneration: 1 },
-        resyncAction: 'resync-to-active-head',
-      });
-      const resolve = jest
-        .spyOn(
-          useCampaignPersistenceStore.getState(),
-          'resolveConflictTakeServer',
-        )
-        .mockResolvedValue(adopted);
+  function answer(status: number, body: unknown): Response {
+    return {
+      ok: status >= 200 && status < 300,
+      status,
+      json: async () => body,
+    } as Response;
+  }
+
+  function liveDate(): Date | undefined {
+    return useCampaignStore().getState().campaign?.currentDate;
+  }
+
+  async function clickResync(): Promise<void> {
+    await act(async () => {
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Resync to Current' }),
+      );
+    });
+  }
+
+  function expectBannerGone(): void {
+    expect(
+      screen.queryByTestId('campaign-launch-conflict'),
+    ).not.toBeInTheDocument();
+    expect(useCampaignPersistenceStore.getState().launchConflict).toBeNull();
+    expect(
+      screen.queryByTestId('campaign-launch-resync-failed'),
+    ).not.toBeInTheDocument();
+  }
+
+  function expectBannerKept(): void {
+    expect(screen.getByTestId('campaign-launch-conflict')).toHaveTextContent(
+      'STALE_REVISION',
+    );
+    expect(
+      useCampaignPersistenceStore.getState().launchConflict,
+    ).not.toBeNull();
+  }
+
+  it('reloads the server record for a launch-only conflict and clears the banner', async () => {
+    let respond: (response: Response) => void = () => undefined;
+    const fetchMock = jest.spyOn(globalThis, 'fetch').mockReturnValue(
+      new Promise<Response>((resolve) => {
+        respond = resolve;
+      }),
+    );
+    render(<CampaignSaveStatusCard />);
+
+    await clickResync();
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledWith(
+      `/api/campaigns/${base.id}`,
+      expect.objectContaining({ cache: 'no-store' }),
+    );
+    expect(
+      screen.getByRole('button', { name: 'Resync to Current' }),
+    ).toBeDisabled();
+    expectBannerKept();
+
+    await act(async () => respond(answer(200, newerOnServer)));
+
+    await waitFor(expectBannerGone);
+    expect(liveDate()).toEqual(serverDate);
+    expect(useCampaignPersistenceStore.getState().baseVersion).toBe(5);
+  });
+
+  it('saves unsaved edits before it reloads', async () => {
+    let stored = newerOnServer;
+    const methods: string[] = [];
+    jest.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      methods.push(init?.method ?? 'GET');
+      if (init?.method === 'PUT') {
+        stored = JSON.parse(String(init.body)).envelope;
+      }
+      return answer(200, stored);
+    });
+    useCampaignPersistenceStore.getState().markDirty();
+    render(<CampaignSaveStatusCard />);
+
+    await clickResync();
+
+    await waitFor(expectBannerGone);
+    expect(methods).toEqual(['PUT', 'GET']);
+    expect(stored.body.currentDate).toBe(localDate.toISOString());
+    expect(liveDate()).toEqual(localDate);
+    expect(useCampaignPersistenceStore.getState().dirty).toBe(false);
+  });
+
+  it.each([
+    [
+      'conflicts',
+      409,
+      {
+        kind: 'conflict',
+        reason: 'base-state-unavailable',
+        recoveryAction: 'resync-to-active-head',
+        conflictingFields: [],
+        currentVersion: 5,
+        current: newerOnServer,
+      },
+      'campaign-save-conflict',
+    ],
+    [
+      'is refused',
+      403,
+      { kind: 'refused', code: 'HOST_SESSION_REQUIRED', error: 'host only' },
+      'campaign-save-refused',
+    ],
+  ])(
+    'keeps the local edits and the banner when the save %s',
+    async (_name, status, body, shownBlock) => {
+      const fetchMock = jest
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValue(answer(status, body));
+      useCampaignPersistenceStore.getState().markDirty();
       render(<CampaignSaveStatusCard />);
 
-      await act(async () => {
-        fireEvent.click(
-          screen.getByRole('button', { name: 'Resync to Current' }),
-        );
-      });
+      await clickResync();
 
-      expect(resolve).toHaveBeenCalledTimes(1);
-      if (adopted) {
-        expect(
-          screen.queryByTestId('campaign-launch-conflict'),
-        ).not.toBeInTheDocument();
-        expect(
-          useCampaignPersistenceStore.getState().launchConflict,
-        ).toBeNull();
-      } else {
-        expect(
-          screen.getByTestId('campaign-launch-conflict'),
-        ).toHaveTextContent('STALE_REVISION');
-        expect(
-          useCampaignPersistenceStore.getState().launchConflict,
-        ).not.toBeNull();
-      }
+      await waitFor(() =>
+        expect(screen.getByTestId(shownBlock)).toBeInTheDocument(),
+      );
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(fetchMock.mock.calls[0][1]?.method).toBe('PUT');
+      expectBannerKept();
+      expect(liveDate()).toEqual(localDate);
+      expect(useCampaignPersistenceStore.getState().dirty).toBe(true);
+      expect(
+        screen.queryByTestId('campaign-launch-resync-failed'),
+      ).not.toBeInTheDocument();
     },
   );
+
+  it('keeps the banner and says so when the record cannot be fetched', async () => {
+    const fetchMock = jest
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(answer(500, null));
+    render(<CampaignSaveStatusCard />);
+
+    await clickResync();
+
+    await waitFor(() =>
+      expect(
+        screen.getByTestId('campaign-launch-resync-failed'),
+      ).toHaveTextContent('The campaign could not be resynced. Try again.'),
+    );
+    expectBannerKept();
+    expect(liveDate()).toEqual(localDate);
+    expect(
+      screen.getByRole('button', { name: 'Resync to Current' }),
+    ).toBeEnabled();
+
+    fetchMock.mockResolvedValue(answer(200, newerOnServer));
+    await clickResync();
+
+    await waitFor(expectBannerGone);
+    expect(liveDate()).toEqual(serverDate);
+  });
+
+  it('does not reload over edits it has no way to save', async () => {
+    const fetchMock = jest.spyOn(globalThis, 'fetch');
+    useCampaignPersistenceStore.setState({ legacyUnadopted: true });
+    useCampaignPersistenceStore.getState().markDirty();
+    render(<CampaignSaveStatusCard />);
+
+    await clickResync();
+
+    expect(
+      screen.getByTestId('campaign-launch-resync-failed'),
+    ).toBeInTheDocument();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expectBannerKept();
+    expect(liveDate()).toEqual(localDate);
+  });
+
+  it('takes the held server record without fetching when a save conflict holds one', async () => {
+    const fetchMock = jest.spyOn(globalThis, 'fetch');
+    useCampaignPersistenceStore.setState({
+      saveState: 'conflict',
+      conflictServerRecord: newerOnServer,
+      saveConflict: null,
+    });
+    render(<CampaignSaveStatusCard />);
+
+    await clickResync();
+
+    await waitFor(expectBannerGone);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(liveDate()).toEqual(serverDate);
+  });
 
   it('shows unsaved changes for a pending edit after an earlier save completed', () => {
     useCampaignPersistenceStore.setState({ dirty: true, saveState: 'idle' });
