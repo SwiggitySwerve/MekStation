@@ -55,6 +55,8 @@ export interface IRosterUnitView {
   readonly entry: ISoloRosterUnit;
   readonly pilotId?: string;
   readonly pilot?: SerializedCampaignRosterEntry;
+  /** A vehicle's people besides its driver. */
+  readonly crew: readonly SerializedCampaignRosterEntry[];
   readonly forces: readonly string[];
   readonly condition: RosterCondition;
   readonly repairs: readonly IRepairTicket[];
@@ -235,6 +237,7 @@ export function buildRosterView(desk: ISoloOperationDesk): IRosterView {
       entry,
       pilotId,
       pilot: pilotId ? pilots.get(pilotId) : undefined,
+      crew: (entry.unit.crewIds ?? []).flatMap((id) => pilots.get(id) ?? []),
       forces: desk.forces
         .filter((force) => force.unitIds.includes(unitId))
         .map((force) => force.name),

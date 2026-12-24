@@ -2340,6 +2340,7 @@
   "packages/server/src/lib/campaign/authority/__tests__/soloJournal.proofCache.test.ts",
   "packages/server/src/lib/campaign/authority/__tests__/soloJournalProofCache.unit.test.ts",
   "packages/server/src/lib/campaign/authority/__tests__/soloRecoverySafety.test.ts",
+  "packages/server/src/lib/campaign/authority/__tests__/soloTankCrew.test.ts",
   "packages/server/src/lib/campaign/authority/__tests__/soloWorkspace.test.ts",
   "packages/server/src/lib/campaign/battle/__tests__/adaptedUnitProjection.campaignBattle.test.ts",
   "packages/server/src/lib/campaign/battle/__tests__/campaignAutomationMovement.test.ts",

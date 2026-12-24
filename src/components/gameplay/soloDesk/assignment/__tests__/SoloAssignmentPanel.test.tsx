@@ -27,14 +27,16 @@ const desk: ISoloOperationDesk = {
 
 function setup(overrides: Partial<ISoloOperationDesk> = {}, busy = false) {
   const onAssign = jest.fn();
+  const onUnassign = jest.fn();
   const view = render(
     <SoloAssignmentPanel
       desk={{ ...desk, ...overrides }}
       busy={busy}
       onAssign={onAssign}
+      onUnassign={onUnassign}
     />,
   );
-  return { onAssign, ...view };
+  return { onAssign, onUnassign, ...view };
 }
 
 const unitSelect = () => screen.getByLabelText('Unit');
@@ -108,6 +110,54 @@ describe('SoloAssignmentPanel', () => {
     expect(pilotSelect()).toHaveValue('');
   });
 
+  it('fills the free seats of a vehicle, then offers only to take people out', async () => {
+    const user = userEvent.setup();
+    const driver = CampaignPersonnelRole.VEHICLE_DRIVER;
+    const tank = (crewIds?: string[]) => ({
+      units: desk.units.map((unit) =>
+        unit.unit.unitId === 'u-locust'
+          ? {
+              ...unit,
+              unit: { ...unit.unit, pilotId: 'p-tom', crewIds },
+              crewRole: driver,
+              crewSize: 2,
+            }
+          : { ...unit, crewRole: CampaignPersonnelRole.PILOT },
+      ),
+      pilots: [
+        ...desk.pilots,
+        pilot('p-tom', 'Tom Reyes', {
+          primaryRole: driver,
+          assignedUnitId: 'u-locust',
+        }),
+        pilot('p-gil', 'Gil Moss', {
+          primaryRole: driver,
+          ...(crewIds && { assignedUnitId: 'u-locust' }),
+        }),
+      ],
+    });
+    const { onAssign, unmount } = setup(tank());
+    expect(optionLabels(unitSelect())).toContain(
+      'Locust · Tom Reyes · 1 of 2 Seats',
+    );
+    await user.selectOptions(unitSelect(), 'u-locust');
+    expect(
+      screen.getByText(/The new person joins the crew\.$/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Aboard')).not.toBeInTheDocument();
+    await user.selectOptions(pilotSelect(), 'p-gil');
+    await user.click(assignButton());
+    expect(onAssign).toHaveBeenCalledWith('u-locust', 'p-gil');
+    unmount();
+
+    const full = setup(tank(['p-gil']));
+    await user.selectOptions(unitSelect(), 'u-locust');
+    expect(optionLabels(pilotSelect())).toEqual(['Every seat is taken']);
+    expect(assignButton()).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Unassign Gil Moss' }));
+    expect(full.onUnassign).toHaveBeenCalledWith('p-gil');
+  });
+
   it('locks every control while a send is running', () => {
     setup({}, true);
     expect(unitSelect()).toBeDisabled();
@@ -137,7 +187,12 @@ describe('SoloAssignmentPanel', () => {
     const user = userEvent.setup();
     const onAssign = jest.fn();
     const { rerender } = render(
-      <SoloAssignmentPanel desk={desk} busy={false} onAssign={onAssign} />,
+      <SoloAssignmentPanel
+        desk={desk}
+        busy={false}
+        onAssign={onAssign}
+        onUnassign={jest.fn()}
+      />,
     );
     await user.selectOptions(unitSelect(), 'u-locust');
     await user.selectOptions(pilotSelect(), 'p-rio');
@@ -152,7 +207,12 @@ describe('SoloAssignmentPanel', () => {
       ],
     };
     rerender(
-      <SoloAssignmentPanel desk={reloaded} busy={false} onAssign={onAssign} />,
+      <SoloAssignmentPanel
+        desk={reloaded}
+        busy={false}
+        onAssign={onAssign}
+        onUnassign={jest.fn()}
+      />,
     );
     expect(optionLabels(pilotSelect())).toEqual([
       'Choose an available pilot',

@@ -143,6 +143,9 @@ export function attributeSoloDeployment(
       ...(newPrice && { newPrice }),
       ...(prior?.crewRole && { crewRole: prior.crewRole }),
       ...(prior?.crewSize && { crewSize: prior.crewSize }),
+      ...(prior?.fieldKitchens !== undefined && {
+        fieldKitchens: prior.fieldKitchens,
+      }),
       ...(prior?.designRevision && { designRevision: prior.designRevision }),
       assignedCopy: { ...identity, digest },
     });

@@ -23,6 +23,7 @@ import { soloCommandSchema } from '@/lib/campaign/battle/soloCommand';
 import { SoloDeploymentCapacityError } from '@/lib/campaign/battle/soloDeploymentCapacity';
 import { StaleBattleReviewError } from '@/lib/campaign/battle/soloEncounter';
 import { soloOperationDesk } from '@/lib/campaign/battle/soloOperations';
+import { loadCrewEquipment } from '@/lib/campaign/personnel/vehicleCrew';
 import { soloApiPath } from '@/lib/campaign/soloRoutes';
 import { loadStarMap } from '@/lib/starmap/starMap';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
@@ -203,8 +204,9 @@ export default async function handler(
       res.status(200).json({ campaignId });
       return;
     }
-    // The desk and its commands draw contract offers, which need the map.
-    await loadStarMap();
+    // The desk and its commands draw contract offers, which need the map, and
+    // count the seats of vehicles.
+    await Promise.all([loadStarMap(), loadCrewEquipment()]);
     if (command) {
       res.status(200).json(await executeSoloRequest(access, command));
       return;

@@ -232,7 +232,7 @@ export function SoloRosterUnitCard({
   readonly view: IRosterUnitView;
 }): ReactElement {
   const headingId = useId();
-  const { entry, pilot, pilotId, forces, repairs } = view;
+  const { entry, pilot, pilotId, crew, forces, repairs } = view;
   const name = entry.unit.unitName;
   const variant = variantSuffix(name, entry.unit.chassisVariant);
   return (
@@ -277,6 +277,19 @@ export function SoloRosterUnitCard({
             'No pilot assigned'
           )}
         </dd>
+        {crew.length > 0 ? (
+          <>
+            <dt className={termClass}>Crew</dt>
+            <dd className="text-text-theme-primary min-w-0 space-y-1">
+              {crew.map((member) => (
+                <span key={member.pilotId} className="flex flex-col gap-1">
+                  <span>{member.pilotName}</span>
+                  <PilotFacts pilot={member} />
+                </span>
+              ))}
+            </dd>
+          </>
+        ) : null}
         <dt className={termClass}>Force</dt>
         <dd className="text-text-theme-primary">
           {forces.length > 0 ? forces.join(', ') : 'Not in a force'}

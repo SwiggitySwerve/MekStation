@@ -57,7 +57,11 @@ export function seatCount(
 
 /** Loads the equipment catalog that a vehicle design's crew is counted from. */
 export async function loadCrewCatalog(design: unknown): Promise<void> {
-  if (!isVehicleTrade(crewTradeOf(design))) return;
+  if (isVehicleTrade(crewTradeOf(design))) await loadCrewEquipment();
+}
+
+/** The same for the designs of a whole campaign. */
+export async function loadCrewEquipment(): Promise<void> {
   await getEquipmentRegistry().initialize();
   await getEquipmentLookupService().initialize();
 }
