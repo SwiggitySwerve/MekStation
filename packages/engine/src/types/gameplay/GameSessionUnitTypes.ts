@@ -542,6 +542,8 @@ export interface IGameUnit {
     readonly hasBodyLauncher?: true;
     readonly cannotClimbLegs?: true;
     readonly hasMagneticClaws?: true;
+    /** The squad has jump MP, so it flies clear of a host downed in the air. */
+    readonly flies?: true;
     readonly swarmDamage?: {
       readonly perTrooper: number;
       readonly flat: number;

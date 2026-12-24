@@ -168,8 +168,10 @@ function buildInfantryCombatState(
   // ComputeTargetToHitMods.java:337 asks for leg infantry, on foot or on a
   // beast that walks. Added only with the ability, so other battles' states
   // are as before.
+  // Powered flight takes it off its legs (ConvInfantry.java:1117-1119).
   const legMasc =
     hasSPA(unit.abilities ?? [], 'pl_masc') &&
+    !hasSPA(unit.abilities ?? [], 'pl_flight') &&
     (init.motionType === SquadMotionType.FOOT ||
       (init.motionType === SquadMotionType.BEAST &&
         unit.movementMode === 'walk'));

@@ -735,6 +735,8 @@ export type PhysicalAttackEventType =
   | 'pheromone-gas'
   | 'swarm'
   | 'stop-swarm'
+  | 'find-club'
+  | 'club'
   | 'hatchet'
   | 'sword'
   | 'mace'
@@ -752,6 +754,10 @@ export type PhysicalAttackEventType =
   | 'spot-welder'
   | 'chain-whip'
   | 'vibroblade';
+
+/** What a 'Mech can take out of its own hex and swing as a club. */
+export const IMPROVISED_CLUB_TYPES = ['tree', 'girder', 'limb'] as const;
+export type ImprovisedClubType = (typeof IMPROVISED_CLUB_TYPES)[number];
 
 /** What a physical attack strikes with; torsos hold industrial tools. */
 export const PHYSICAL_ATTACK_LIMBS = [
@@ -883,6 +889,19 @@ export interface IPhysicalAttackResolvedPayload {
   readonly automaticHit?: boolean;
   readonly automaticHitReason?: string;
   readonly selectedINarcPod?: PhysicalAttackINarcPodSelection;
+  /**
+   * Set on a chain whip's grapple of an arm, and with `check: 'hold'` on the
+   * later roll that keeps it. The arms are each unit's own.
+   */
+  readonly chainWhipGrapple?: {
+    readonly attackerArm: 'left' | 'right';
+    readonly targetArm: 'left' | 'right';
+    readonly check?: 'hold';
+  };
+  /** The club a find-club order picked up. */
+  readonly foundClub?: ImprovisedClubType;
+  /** Set when the swing broke or dropped the attacker's club. */
+  readonly clubLost?: true;
   /**
    * Per `add-authoritative-roll-arbitration` (Wave 3a): consumed d6s for
    * the to-hit + hit-location rolls (location omitted on miss). OPTIONAL.

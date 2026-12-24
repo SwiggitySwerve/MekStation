@@ -55,6 +55,7 @@ import {
   physicalAttackLimbForDeclaration,
   physicalAttackLimbsUsedThisTurn,
 } from '@/utils/gameplay/physicalAttacks';
+import { phaseOfMeleeOrder } from '@/utils/gameplay/physicalTiming';
 import { entryAt } from '@/utils/indexed';
 
 import {
@@ -318,7 +319,8 @@ function translateDeclarePhysical(
     return { ok: false, reason: 'malformed-payload' };
   }
 
-  if (session.currentState.phase !== GamePhase.PhysicalAttack) {
+  const phase = phaseOfMeleeOrder(payload.attackType);
+  if (session.currentState.phase !== phase) {
     return { ok: false, reason: 'wrong-phase' };
   }
 
@@ -371,6 +373,11 @@ function translateDeclarePhysical(
     payload.attackType,
     payload.toHitNumber ?? attacker?.piloting ?? 5,
     declaredLimb,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    phase,
   );
 
   return { ok: true, events: [event] };

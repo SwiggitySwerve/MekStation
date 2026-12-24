@@ -10,7 +10,7 @@ import type { IMovementInvalidPayload } from '@/types/gameplay/GameSessionMoveme
 
 import { getHeatMovementPenalty } from '@/constants/heat';
 import { MovementType } from '@/types/gameplay';
-import { representedUnitImmobileReason } from '@/utils/gameplay/unitImmobility';
+import { representedUnitMoveRefusal } from '@/utils/gameplay/unitImmobility';
 
 import {
   hasPendingAltitudeControlMovementCost,
@@ -89,7 +89,7 @@ export function validateCommitReadiness(input: {
   }
 
   const immobileReason =
-    representedUnitImmobileReason(input.unit) ??
+    representedUnitMoveRefusal(input.unit) ??
     (isStuckMovementBlocked(input.unit, input.movementType)
       ? 'Unit is stuck'
       : null);

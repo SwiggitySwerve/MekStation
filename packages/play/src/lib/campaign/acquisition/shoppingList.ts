@@ -43,6 +43,7 @@ export function createAcquisitionRequest(
     id: `req-${generateUUID()}`,
     status: 'pending',
     attempts: 0,
+    rollPerItem: true,
   };
 }
 
@@ -172,6 +173,53 @@ export function updateRequest(
       item.id === requestId ? { ...item, ...updates } : item,
     ),
   };
+}
+
+/** The id of units found for an order by one searcher on one planet that day. */
+export const batchId = (
+  orderId: string,
+  date: Date,
+  turn: number,
+  place: number,
+): string => `${orderId}-${date.toISOString().slice(0, 10)}-${turn}-${place}`;
+
+/** The order a batch was found for; any other id is an order itself. */
+export const orderOfBatch = (id: string): string =>
+  id.replace(/-\d{4}-\d{2}-\d{2}-\d+-\d+$/, '');
+
+/**
+ * `count` of an order's units take `updates`. All of them: the order itself
+ * does. Fewer: they become an order of their own, `id`, with their share of the
+ * price, and the order keeps the rest.
+ */
+export function takeFromRequest(
+  list: IShoppingList,
+  request: IAcquisitionRequest,
+  count: number,
+  id: string,
+  updates: Partial<IAcquisitionRequest>,
+): IShoppingList {
+  if (count >= request.quantity)
+    return updateRequest(list, request.id, updates);
+  const { price } = request;
+  const share =
+    price === undefined
+      ? undefined
+      : Math.round((price * count) / request.quantity);
+  return addRequest(
+    updateRequest(list, request.id, {
+      quantity: request.quantity - count,
+      ...(share === undefined ? {} : { price: (price as number) - share }),
+    }),
+    {
+      ...request,
+      ...updates,
+      id,
+      splitFrom: request.id,
+      quantity: count,
+      ...(share === undefined ? {} : { price: share }),
+    },
+  );
 }
 
 /**

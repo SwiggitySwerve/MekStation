@@ -7,6 +7,7 @@ import {
   type IMovementCapability,
   MovementType,
 } from '@/types/gameplay';
+import { releaseChainWhipOnMove } from '@/utils/gameplay/attackLinks';
 import { createMovementDeclaredEvent } from '@/utils/gameplay/gameEvents/movementDeclared';
 import {
   createPSRResolvedEvent,
@@ -221,20 +222,18 @@ function resolveRunnerStandUpAttempt(
     ),
   );
 
-  return record(
-    {
-      ...currentState,
-      units: {
-        ...currentState.units,
-        [unitId]: {
-          ...unit,
-          prone: false,
-          pendingPSRs: [],
-        },
+  const stood = {
+    ...currentState,
+    units: {
+      ...currentState.units,
+      [unitId]: {
+        ...unit,
+        prone: false,
+        pendingPSRs: [],
       },
     },
-    true,
-  );
+  };
+  return record(releaseChainWhipOnMove(stood, unitId, 1), true);
 }
 
 /**

@@ -29,19 +29,27 @@ import {
   type PriceTech,
 } from '@/types/campaign/options/priceGroups';
 import { RULES_LEVEL_ORDER } from '@/types/enums/RulesLevel';
+import { AMMUNITION_CATALOG_FILES } from '@/utils/construction/equipmentBV/catalogData';
 import {
   getEquipmentDependencyRevision,
+  loadAmmunitionCatalog,
   loadEquipmentCatalog,
 } from '@/utils/construction/equipmentBV/catalogLoader';
-import { getEquipmentEntry } from '@/utils/construction/equipmentBV/resolution';
+import {
+  getAmmunitionEntry,
+  getEquipmentEntry,
+} from '@/utils/construction/equipmentBV/resolution';
 
-import { partIdFor } from '../partIdentity';
+import { looseRoundsId, partIdFor } from '../partIdentity';
 import { unitPartOrder } from '../repair/supplyPrice';
+import { partRulesLevel } from './partTechnology';
 
 export interface IOrderablePart {
   readonly partId: string;
   readonly partName: string;
   readonly techSide: 'Inner Sphere' | 'Clan' | 'Inner Sphere and Clan';
+  /** Ordered by the round, into stores. */
+  readonly isAmmunition?: boolean;
 }
 
 type Orderer = Pick<ICampaign, 'campaignType' | 'options'> & {
@@ -73,7 +81,12 @@ const TECH_SIDES: Readonly<Record<string, IOrderablePart['techSide']>> = {
   CLAN: 'Clan',
 };
 
-const levelOf = (part: EquipmentCatalogEntry): number =>
+/**
+ * MegaMek's rules level of the part, in `year` when one is given; the catalog's
+ * own mark for a part partTechnology.json does not have.
+ */
+const levelOf = (part: EquipmentCatalogEntry, year?: number): number =>
+  partRulesLevel(part.id, year) ??
   RULES_LEVEL_ORDER[parseRulesLevel(part.rulesLevel ?? '')];
 
 /**
@@ -139,16 +152,44 @@ function limitRefusal(
 const entryRefusal = (
   campaign: Orderer,
   part: EquipmentCatalogEntry,
-): string | undefined =>
-  limitRefusal(campaign, {
-    id: part.id,
-    name: part.name,
-    level: levelOf(part),
-    introduced:
-      campaign.campaignType === CampaignType.CLAN
-        ? (part.clanIntroductionYear ?? part.introductionYear)
-        : part.introductionYear,
-  });
+): string | undefined => {
+  const year = new Date(campaign.currentDate).getUTCFullYear();
+  // MekHQ's variableTechLevel (CampaignOption.java:302): the level follows the
+  // year. As with the year limit, not before the first BattleMech.
+  const levelYear =
+    campaign.options.variableTechLevel && year >= FIRST_BATTLEMECH_YEAR
+      ? year
+      : undefined;
+  return limitRefusal(
+    campaign,
+    {
+      id: part.id,
+      name: part.name,
+      level: levelOf(part, levelYear),
+      introduced:
+        campaign.campaignType === CampaignType.CLAN
+          ? (part.clanIntroductionYear ?? part.introductionYear)
+          : part.introductionYear,
+    },
+    // Only rounds need this: an equipment id says its own technology.
+    { techBase: part.techBase },
+  );
+};
+
+/** Catalog ammunition as the part its rounds are stored as. */
+const asRounds = (ammo: EquipmentCatalogEntry): EquipmentCatalogEntry => ({
+  ...ammo,
+  id: looseRoundsId(ammo.id),
+});
+
+/** The catalog ammunition of a `looseRoundsId` part. */
+function looseRounds(id: string): EquipmentCatalogEntry | undefined {
+  const prefix = looseRoundsId('');
+  const ammo = id.startsWith(prefix)
+    ? getAmmunitionEntry(id.slice(prefix.length))
+    : undefined;
+  return ammo && asRounds(ammo);
+}
 
 /** The same limits for a part the equipment catalog does not hold. */
 export const systemPartRefusal = (
@@ -172,7 +213,7 @@ export function partOrderRefusal(
   partId: string,
 ): string | undefined {
   const id = partIdFor(partId);
-  const part = getEquipmentEntry(id);
+  const part = getEquipmentEntry(id) ?? looseRounds(id);
   if (part) return entryRefusal(campaign, part);
   const rule = buyingRule(campaign, id);
   return rule.group && !rule.mayBuy
@@ -211,23 +252,53 @@ function onePart(
 }
 
 /**
- * Ammunition is left out: a repair asks for rounds of one unit's own bin
- * (`ammo-lt-1-ammo-lrm-20`), which the repairs list and the restock order, and
- * nothing takes a catalog round from stores.
+ * A family entry, such as `lrm-ammo` for every rack size, or a capability
+ * label: no unit's bin carries either (`UnitHydrationAmmo.ts`).
  */
-function readCatalog(): readonly EquipmentCatalogEntry[] {
-  const groups = new Map<string, EquipmentCatalogEntry[]>();
-  for (const part of Array.from(loadEquipmentCatalog().values())) {
-    if (NOT_A_SPARE_PART.test(part.name)) continue;
-    const key = `${part.name}|${part.techBase}`;
-    groups.set(key, [...(groups.get(key) ?? []), part]);
-  }
-  return Array.from(groups.values())
-    .flatMap((entries) => onePart(entries) ?? [])
-    .sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
+const FAMILY_AMMO: ReadonlySet<string> = new Set(
+  AMMUNITION_CATALOG_FILES.flatMap(({ items = [] }) =>
+    items.flatMap(({ id, compatibleWeaponIds }) => {
+      if (typeof id !== 'string' || /\d/.test(id)) return [];
+      const racks = new Set(
+        (Array.isArray(compatibleWeaponIds) ? compatibleWeaponIds : []).map(
+          (one) => /\d+/.exec(String(one))?.[0],
+        ),
+      );
+      return racks.size > 1 ? [id] : [];
+    }),
+  ),
+);
+
+const isNoBinsAmmo = ({ id }: EquipmentCatalogEntry): boolean =>
+  FAMILY_AMMO.has(id) || id.includes('-capable');
+
+function readCatalog(): readonly ICatalogPart[] {
+  const onePerName = (entries: Iterable<EquipmentCatalogEntry>) => {
+    const groups = new Map<string, EquipmentCatalogEntry[]>();
+    for (const part of Array.from(entries)) {
+      if (NOT_A_SPARE_PART.test(part.name)) continue;
+      const key = `${part.name}|${part.techBase}`;
+      groups.set(key, [...(groups.get(key) ?? []), part]);
+    }
+    return Array.from(groups.values()).flatMap((same) => onePart(same) ?? []);
+  };
+  const rounds = Array.from(loadAmmunitionCatalog().values()).filter(
+    (ammo) => !isNoBinsAmmo(ammo),
+  );
+  return [
+    ...onePerName(loadEquipmentCatalog().values()),
+    ...onePerName(rounds).map((ammo) => ({
+      ...asRounds(ammo),
+      isAmmunition: true,
+    })),
+  ].sort((a, b) => a.name.localeCompare(b.name, 'en', { numeric: true }));
 }
 
-let catalog: readonly EquipmentCatalogEntry[] = [];
+type ICatalogPart = EquipmentCatalogEntry & {
+  readonly isAmmunition?: boolean;
+};
+
+let catalog: readonly ICatalogPart[] = [];
 let catalogRevision = -1;
 
 /**
@@ -248,10 +319,11 @@ export function orderableParts(
         !entryRefusal(campaign, part) &&
         !unitPartOrder(campaign, part.id).refusal,
     )
-    .map(({ id, name, techBase }) => ({
+    .map(({ id, name, techBase, isAmmunition }) => ({
       partId: id,
       partName: name,
       techSide: TECH_SIDES[techBase] ?? 'Inner Sphere and Clan',
+      ...(isAmmunition ? { isAmmunition } : {}),
     }));
 }
 
@@ -270,9 +342,14 @@ export function savedOrderRefusal(
   stored: SavedOrders,
   incoming: SavedOrders,
 ): string | undefined {
-  const known = new Set(stored.shoppingList?.items.map(({ id }) => id));
-  for (const { id, partId, status } of incoming.shoppingList?.items ?? []) {
-    if (known.has(id) || status === 'delivered') continue;
+  const known = new Map(
+    stored.shoppingList?.items.map(({ id, partId }) => [id, partId]),
+  );
+  for (const order of incoming.shoppingList?.items ?? []) {
+    const { id, partId, status, splitFrom } = order;
+    // Units found for a stored order are part of it, not a new one.
+    const found = splitFrom !== undefined && known.get(splitFrom) === partId;
+    if (known.has(id) || found || status === 'delivered') continue;
     const refusal = partOrderRefusal(incoming, partId);
     if (refusal && partOrderRefusal(stored, partId))
       return `${refusal} Cancel the order on the Acquisitions page or change the option`;

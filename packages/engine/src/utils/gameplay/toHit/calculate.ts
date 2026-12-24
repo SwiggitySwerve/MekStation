@@ -278,6 +278,19 @@ function collectHeatAndTargetDefenseModifiers({
       description: 'Target is stuck in swamp: -2',
     });
   }
+  // A shot at a unit in a chain whip grip: its partner is caught in it too
+  // (ComputeTargetToHitMods.java:148-167).
+  if (target.chainWhipGripped) {
+    const value = attacker.chainWhipGripped ? -2 : 1;
+    modifiers.push({
+      name: 'Chain Whip Grip',
+      value,
+      source: 'other',
+      description: attacker.chainWhipGripped
+        ? 'Target is in the same chain whip grip: -2'
+        : 'Target is in a chain whip grip: +1',
+    });
+  }
   // Ground-map combat only. An absent flight state does not prove a landing.
   // MegaMek 48fcb2f64, ComputeTargetToHitMods.java:313-319,
   // SmallCraft.java:157-160, Dropship.java:149-152.
