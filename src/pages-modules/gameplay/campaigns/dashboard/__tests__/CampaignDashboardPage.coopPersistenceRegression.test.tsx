@@ -77,7 +77,9 @@ function installCampaignServer(
   const putBodies: ServerHarness['putBodies'] = [];
   const fetchMock = jest
     .spyOn(global, 'fetch')
-    .mockImplementation(async (_input, init) => {
+    .mockImplementation(async (input, init) => {
+      if (String(input) === '/api/multiplayer/home-door')
+        return jsonResponse(200, { addresses: [], status: { open: false } });
       const requestInit = init as RequestInit | undefined;
       if ((requestInit?.method ?? 'GET') !== 'PUT') {
         return jsonResponse(200, serverRecord);
