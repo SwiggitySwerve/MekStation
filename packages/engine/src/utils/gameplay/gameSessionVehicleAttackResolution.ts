@@ -12,6 +12,7 @@ import {
 } from '@/types/gameplay';
 import { isMekAimedLocation } from '@/types/gameplay/CombatLocationTypes';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import type { DiceRoller } from './diceTypes';
 import type {
@@ -20,7 +21,7 @@ import type {
 } from './nativeAttackHitEvents';
 
 import { humanTroCriticalModifier } from './criticalHitResolution/humanTro';
-import { weaponHitKind } from './damage/specialArmor';
+import { specialArmorFor, weaponHitKind } from './damage/specialArmor';
 import {
   createAttackResolvedEvent,
   createDamageAppliedEvent,
@@ -32,6 +33,7 @@ import {
 import {
   destroyStruckRotor,
   resolveVehicleCriticalIfTriggered,
+  resolveVehicleCriticalRoll,
 } from './gameSessionVehicleCriticalResolution';
 import { computeEffectiveMP } from './motiveDamage';
 import {
@@ -52,6 +54,7 @@ import {
 import { hasAvailableTurret, hasTwoTurrets } from './vehicleFiringArc';
 import { vehicleFlight } from './vehicleFlight';
 import {
+  determineVehicleHitLocation,
   determineVehicleHitLocationFromRoll,
   hullDownFixesVehicleHit,
   type IVehicleHitLocationOptions,
@@ -354,6 +357,51 @@ export function emitVehicleStructureDamage(
     },
     { vehicle, unit: params.targetState },
     output,
+  );
+  return struck.vehicle.destroyed
+    ? mapVehicleDestructionCause(struck.vehicle.destructionCause)
+    : undefined;
+}
+
+/**
+ * One inferno missile on a ground vehicle from its own hex, so from the front
+ * (Entity.java:13427-13430): a location roll and one critical roll there at -2,
+ * a further -2 while hardened armor is on it, and no damage or motive roll
+ * (TWGameManager.java:7606-7625). A support vehicle gets no -2: its armored
+ * chassis and armor rating, which would give one, are not held here.
+ */
+export function emitVehicleInfernoHit(
+  params: Pick<
+    INativeAttackHit,
+    'attackerId' | 'targetId' | 'targetState' | 'roster' | 'd6Roller'
+  >,
+  vehicle: IVehicleCombatState,
+  output: INativeHitEventWriter,
+): ReturnType<typeof mapVehicleDestructionCause> | undefined {
+  const { targetId, targetState, d6Roller } = params;
+  const definition = params.roster?.find((unit) => unit.id === targetId);
+  const unitType = definition?.unitType ?? targetState.unitType;
+  const hitLocation = determineVehicleHitLocation('front', d6Roller, {
+    ...buildVehicleHitLocationOptions(targetState, vehicle.motionType),
+    sixSides: vehicleSixSideClass(vehicle.armor, unitType),
+  });
+  const location = vehicleHitLocationToArmorKey(hitLocation.location);
+  const armor: Partial<Record<string, number>> = vehicle.armor;
+  const hardened =
+    (armor[location] ?? 0) > 0 &&
+    specialArmorFor(targetState.armorTypeByLocation?.[location]) === 'hardened';
+  const struck = resolveVehicleCriticalRoll(
+    {
+      output,
+      targetDefinition: definition,
+      targetId,
+      location,
+      targetState,
+      d6Roller,
+      emitDamage: (damaged) => emitLocationDamage(params, [damaged], output),
+    },
+    vehicle,
+    (unitType === UnitType.SUPPORT_VEHICLE ? 0 : -2) + (hardened ? -2 : 0),
   );
   return struck.vehicle.destroyed
     ? mapVehicleDestructionCause(struck.vehicle.destructionCause)

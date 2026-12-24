@@ -71,6 +71,16 @@ interface IVehicleCriticalDispatchInput {
   readonly roundBin?: IAmmoSlotState;
 }
 
+/** For criticals that no location roll of a blow led to. */
+const NO_HIT_LOCATION: IVehicleHitLocationResult = {
+  dice: [0, 0],
+  roll: 0,
+  direction: 'front',
+  location: 'front',
+  isTAC: false,
+  motiveModifier: 0,
+};
+
 interface IVehicleCriticalDispatchResult {
   readonly vehicle: IVehicleCombatState;
   readonly unit: IUnitGameState;
@@ -110,10 +120,46 @@ function criticalRolls(input: IVehicleCriticalDispatchInput): number[] {
 export function resolveVehicleCriticalIfTriggered(
   input: IVehicleCriticalDispatchInput,
 ): IVehicleCriticalDispatchResult {
+  return resolveRolls(input, criticalRolls(input));
+}
+
+/** One critical roll with no damage behind it, as an inferno missile makes. */
+export function resolveVehicleCriticalRoll(
+  input: Omit<IVehicleCriticalDispatchInput, 'hitLocation' | 'damageResult'>,
+  state: IVehicleCombatState,
+  modifier: number,
+): IVehicleCriticalDispatchResult {
+  const noDamage: IVehicleLocationDamage = {
+    location: input.location,
+    damage: 0,
+    armorDamage: 0,
+    structureDamage: 0,
+    armorRemaining: 0,
+    structureRemaining: 0,
+    destroyed: false,
+    structureExposed: false,
+  };
+  return resolveRolls(
+    {
+      ...input,
+      hitLocation: NO_HIT_LOCATION,
+      damageResult: {
+        state,
+        locationDamages: [noDamage],
+        unitDestroyed: false,
+      },
+    },
+    [modifier],
+  );
+}
+
+function resolveRolls(
+  input: IVehicleCriticalDispatchInput,
+  rolls: number[],
+): IVehicleCriticalDispatchResult {
   let vehicle = input.damageResult.state;
   let unit = input.targetState;
   const criticals: VehicleCritKind[] = [];
-  const rolls = criticalRolls(input);
   // The loop also takes the rolls pushed onto the list while it runs.
   for (const roll of rolls) {
     if (vehicle.destroyed) break;
