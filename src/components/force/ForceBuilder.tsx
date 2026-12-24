@@ -179,7 +179,7 @@ export function ForceBuilder({
               {onEditName && (
                 <button
                   onClick={onEditName}
-                  className="hover:bg-surface-theme-elevated text-text-theme-muted hover:text-text-theme-secondary rounded p-1"
+                  className="hover:bg-surface-raised text-text-theme-muted hover:text-text-theme-secondary rounded p-1"
                   title="Edit name"
                 >
                   <SvgIcon

@@ -14,7 +14,7 @@ export function Metric({
   readonly value: string;
 }): React.ReactElement {
   return (
-    <div className="border-border-theme-subtle bg-background-theme rounded border px-3 py-2 text-sm">
+    <div className="border-border-theme-subtle bg-surface-deep rounded border px-3 py-2 text-sm">
       <div className="text-text-theme-secondary text-xs font-semibold tracking-wider uppercase">
         {label}
       </div>

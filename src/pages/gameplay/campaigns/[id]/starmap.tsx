@@ -178,7 +178,7 @@ function CampaignStarmap({
   return (
     <>
       <div
-        className="border-border-theme bg-surface-theme mb-4 grid gap-4 rounded border p-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(320px,0.9fr)]"
+        className="border-border-theme bg-surface-base mb-4 grid gap-4 rounded border p-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(320px,0.9fr)]"
         data-testid="starmap-travel-controls"
       >
         <div className="space-y-4">

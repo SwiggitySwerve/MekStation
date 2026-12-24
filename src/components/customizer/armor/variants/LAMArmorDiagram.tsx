@@ -122,7 +122,7 @@ function LamModeSelector({
 }: LamModeSelectorProps): React.ReactElement {
   return (
     <div className="mb-4 flex justify-center">
-      <div className="bg-surface-subtle inline-flex rounded-lg p-1">
+      <div className="bg-surface-raised inline-flex rounded-lg p-1">
         {LAM_MODES.map((mode) => (
           <button
             key={mode}

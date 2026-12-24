@@ -137,7 +137,7 @@ export function PilotPicker({
                       onAssignPilot(unit.unitId, pilot);
                     }
                   }}
-                  className="bg-surface-theme text-text-theme-primary border-border-theme w-full rounded border px-2 py-1 text-sm"
+                  className="bg-surface-base text-text-theme-primary border-border-theme w-full rounded border px-2 py-1 text-sm"
                   data-testid={`${side}-pilot-select-${unit.unitId}`}
                   aria-label={`Pilot for ${unit.designation}`}
                 >

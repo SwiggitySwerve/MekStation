@@ -72,7 +72,7 @@ export function QuadVeeArmorDiagram(
       className={className}
     >
       <div className="mb-4 flex justify-center">
-        <div className="bg-surface-elevated inline-flex gap-1 rounded-lg p-1">
+        <div className="bg-surface-raised inline-flex gap-1 rounded-lg p-1">
           {QUADVEE_MODES.map((modeDefinition) => (
             <button
               key={modeDefinition.mode}
