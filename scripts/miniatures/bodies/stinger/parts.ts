@@ -2,33 +2,9 @@
  * Shapes the Stinger needs beyond the shared ones.
  */
 import { type Mesh, type Point2, type Vec3 } from '../mesh';
-import { lathe, outward, place } from '../solids';
+import { lathe, loft, place } from '../solids';
 
-/** Closed solid through loops with the same number of corners. The end loops
- * are fanned shut and must be convex; `round` joins the last to the first
- * instead. */
-export function loft(loops: readonly Vec3[][], round = false): Mesh {
-  const out: Mesh = [];
-  const n = loops[0].length;
-  loops.forEach((a, i) => {
-    if (i + 1 === loops.length && !round) return;
-    const b = loops[(i + 1) % loops.length];
-    for (let k = 0; k < n; k++) {
-      const j = (k + 1) % n;
-      out.push([a[k], a[j], b[j]], [a[k], b[j], b[k]]);
-    }
-  });
-  if (!round) {
-    const first = loops[0];
-    const last = loops[loops.length - 1];
-    for (let k = 1; k + 1 < n; k++)
-      out.push(
-        [first[0], first[k + 1], first[k]],
-        [last[0], last[k], last[k + 1]],
-      );
-  }
-  return outward(out);
-}
+export { loft };
 
 /** Corners on a circle, counted from the first axis; `turn` is a share of the
  * step between two. */
