@@ -48,8 +48,8 @@ import { normalizeWeaponMountLocation } from './hullDownRestrictions';
 import {
   indirectWithDirectLosBlockedReason,
   isIndirectFireCapable,
+  needsIndirectAskedFor,
 } from './indirectFire';
-import { isMultiMissileLauncher } from './mmlRounds';
 import { nativeDamageTargetBlockedReason } from './nativeDamageTarget';
 import { sensorsDestroyedReason } from './sensorDamage';
 import { isRearMountedWeapon, raisedShieldsCovering } from './shields';
@@ -696,8 +696,8 @@ export function indirectTrajectoryBlockedReason(
 }
 
 /**
- * Whether a shot in this mode may go without a direct line. An MML must be told
- * to: unasked, it has short-range missiles loaded (mmlRounds.ts).
+ * Whether a shot in this mode may go without a direct line. An MML or an
+ * improved ATM must be told to (`needsIndirectAskedFor`).
  */
 export function canWeaponFireIndirectly(
   weaponId: string,
@@ -708,7 +708,7 @@ export function canWeaponFireIndirectly(
     isIndirectFireCapable(weaponId, weaponName) &&
     requestedMode !== 'Direct' &&
     (requestedMode === 'Indirect' ||
-      !isMultiMissileLauncher(weaponId, weaponName))
+      !needsIndirectAskedFor(weaponId, weaponName))
   );
 }
 

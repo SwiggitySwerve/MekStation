@@ -210,6 +210,9 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
   );
   const rackSize = clusterRackSize(input.weaponId, input.weaponName, distance);
   const shot = rackSize ? shotContext() : undefined;
+  // Only an improved ATM both locks on and fires indirectly; the indirect shot
+  // has no lock (CLIATMHandler.java:508-511).
+  const streakLockBroken = isIndirectFire || shot?.streakLockBroken;
   const clusterModifier = rackSize
     ? weaponClusterModifier(input.weaponId, input.weaponName, distance) +
       missileHitModifier(
@@ -238,7 +241,7 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
   const selectedAMSResult = resolveSelectedAMSCluster({
     range: distance,
     clusterModifier,
-    streakLockBroken: shot?.streakLockBroken,
+    streakLockBroken,
     session: currentSession,
     payload: input.payload,
     weaponId: input.weaponId,
@@ -261,7 +264,7 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
     const clusterDamage = resolveMissileClusterDamage({
       range: distance,
       clusterModifier,
-      streakLockBroken: shot?.streakLockBroken,
+      streakLockBroken,
       weaponId: input.weaponId,
       weaponName: input.weaponName,
       damage: weaponDamage,

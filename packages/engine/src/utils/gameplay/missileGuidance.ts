@@ -3,6 +3,7 @@ import type { AmmoMunition } from '@/types/gameplay/AmmoTypes';
 
 import { entryAt } from '@/utils/indexed';
 
+import { isImprovedATM } from './clusterWeapons/streak';
 import {
   getECMProtectedFlag,
   electronicWarfareFromUnits,
@@ -202,7 +203,8 @@ export function missileHitModifier(
     missileRoundsTake(context?.ammoBinId, context?.munition, wanted);
   const artemisIV = takes('artemis-capable');
   const artemisV = takes('artemis-v-capable');
-  const narcCapable = takes('narc-capable');
+  // No improved ATM round homes on a Narc pod (AmmoType.java createCLIATM3Ammo).
+  const narcCapable = takes('narc-capable') && !isImprovedATM(weaponType);
   const targetNarcedBy = context?.targetNarcedBy ?? [];
   const targetINarcedBy = context?.targetINarcedBy ?? [];
   const attackerTeamId = context?.attackerTeamId;

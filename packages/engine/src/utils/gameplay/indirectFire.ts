@@ -22,6 +22,7 @@ import {
 } from '@/types/gameplay';
 
 import { resolveDropshipIsSpheroid } from './aerospace/groundedDropshipHit';
+import { isImprovedATM } from './clusterWeapons/streak';
 import { hexDistance } from './hexMath';
 import {
   resolveSemiGuidedLRM,
@@ -431,20 +432,34 @@ export const INDIRECT_ELIGIBLE_WEAPON_FAMILIES: readonly IndirectEligibleWeaponF
  * `INDIRECT_ELIGIBLE_WEAPON_FAMILIES`. Streak variants are explicitly
  * excluded (lock-on requires LOS).
  */
+/**
+ * Launchers with an indirect shot only when switched to it: an MML, which
+ * unasked has short-range missiles loaded (mmlRounds.ts), and an improved
+ * ATM, which unasked locks on (Compute.java:1319).
+ */
+export function needsIndirectAskedFor(
+  weaponId: string,
+  weaponName?: string,
+): boolean {
+  return (
+    isMultiMissileLauncher(weaponId, weaponName) ||
+    isImprovedATM(weaponId, weaponName)
+  );
+}
+
 function indirectWeaponKind(
   weaponId: string,
   weaponName: string | undefined,
 ): 'launcher' | 'mortar' | undefined {
   const type = weaponTypeText(weaponId, weaponName).toLowerCase();
   if (type.includes('streak')) return undefined;
-  // ThunderboltWeapon.java and CLIATMWeapon.java set F_INDIRECT_FIRE; the
-  // iATM is left out until a shot's trajectory can switch its lock-on off.
+  // ThunderboltWeapon.java and CLIATMWeapon.java:75 set F_INDIRECT_FIRE.
   // The LRT sets it too and the SRT does not (LRTWeapon.java:62).
   if (
     type.includes('lrm') ||
     /lrt[\s-]?\d/.test(type) ||
     type.includes('thunderbolt') ||
-    isMultiMissileLauncher(weaponId, weaponName)
+    needsIndirectAskedFor(weaponId, weaponName)
   ) {
     return 'launcher';
   }
@@ -564,11 +579,14 @@ export function resolveIndirectFire(
     );
   }
 
-  // Thunderbolt ammunition is never Narc-capable, so a pod does not spot for it
-  // (ComputeToHit.java:363-372).
-  const homes = !weaponTypeText(request.weaponId, request.weaponName)
-    .toLowerCase()
-    .includes('thunderbolt');
+  // Thunderbolt and improved ATM ammunition is never Narc-capable, so a pod
+  // does not spot for it (ComputeToHit.java:363-372, AmmoType.java
+  // createCLIATM3Ammo).
+  const homes =
+    !isImprovedATM(request.weaponId, request.weaponName) &&
+    !weaponTypeText(request.weaponId, request.weaponName)
+      .toLowerCase()
+      .includes('thunderbolt');
   const beaconBasis = !homes
     ? undefined
     : request.targetNarcMarkedByTeam

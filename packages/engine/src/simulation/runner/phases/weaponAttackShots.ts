@@ -286,6 +286,7 @@ function resolveShotOnBoard(
       targetId,
       weaponId,
       weapon: baseWeapon,
+      indirect: indirectFireResolution?.isIndirect === true,
       modeHeat: shotWeapon.heat * modeShots,
       modeShots,
       shotsFired,
@@ -347,6 +348,10 @@ function resolveShotOnBoard(
     isIndirectFire:
       indirectFireResolution?.permitted === true &&
       indirectFireResolution.isIndirect,
+    // An indirect shot of an improved ATM has no lock (CLIATMHandler.java:508).
+    ...(indirectFireResolution?.isIndirect === true && {
+      streakLockBroken: true,
+    }),
     attackRange: distance,
     incomingAttackArc: incomingArcOnMount(
       targetStateForAMS,

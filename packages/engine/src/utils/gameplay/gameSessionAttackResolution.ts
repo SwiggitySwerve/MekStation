@@ -251,7 +251,11 @@ function processDeclaration(
         ammoBinIdForResolved = firstDrawn.event.binId;
       };
     }
-    const firesOnMiss = missSpendsAmmoAndHeat(weaponId, weaponName);
+    const firesOnMiss = missSpendsAmmoAndHeat(
+      weaponId,
+      weaponName,
+      weaponData.mode,
+    );
     if (firesOnMiss) spendRound?.();
 
     const skillRoll = () =>
