@@ -1,11 +1,11 @@
 /**
  * One capital sheet bay as printed rows: names with their ammunition, heat,
  * attack values and location, as MegaMekLab 62bf19360382 WeaponBayText and
- * WeaponBayInventoryEntry write them. Attack values come from the generated
- * native facts, which cover capital, sub-capital and screen weapons only.
+ * WeaponBayInventoryEntry write them.
  */
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { getCapitalEquipmentBVFacts } from '@/utils/construction/equipmentBV/catalogLoader';
+import { weaponAttackValues } from '@/utils/construction/equipmentBV/weaponAttackValues';
 import { getEquipmentEntry } from '@/utils/construction/equipmentBVResolver';
 import { itemAt } from '@/utils/indexed';
 
@@ -151,23 +151,51 @@ function weaponItems(bay: IBay): ICapitalSheetItem[] {
   return items;
 }
 
+/** A standard bay's attack values by range as [capital scale, standard scale]:
+ * each kind of weapon is rounded to capital scale on its own. */
+function standardValues(
+  weapons: readonly IWeapon[],
+): (readonly [number, number])[] | undefined {
+  const kinds = new Map<string, IWeapon[]>();
+  for (const weapon of weapons)
+    kinds.set(weapon.id, [...(kinds.get(weapon.id) ?? []), weapon]);
+  const totals = [0, 0, 0, 0].map((): [number, number] => [0, 0]);
+  for (const [id, same] of kinds) {
+    const links = same.map((weapon) => weapon.link);
+    const base = weaponAttackValues(id, same.length, links);
+    if (!base) return undefined;
+    // A capacitor in a bay always counts as charged (AeroAVModCalculator.java:79).
+    const charged = 5 * same.filter((weapon) => weapon.capacitor).length;
+    base.forEach((value, range) => {
+      if (value <= 0) return;
+      const total = itemAt(totals, range);
+      total[0] += Math.round((value + charged) / 10);
+      total[1] += value + charged;
+    });
+  }
+  return totals;
+}
+
 /** Bay heat and attack values (WeaponBayInventoryEntry.processBay). Capital
- * figures are the sum of each weapon's value; a standard bay with a known value
- * (screen launchers) prints it divided by ten, then the standard total. */
+ * figures are the sum of each weapon's value; a standard bay prints its value
+ * at capital scale, then the standard total. */
 function bayFigures(bay: IBay): { heat?: number; values: string[] } {
   const heat = bay.weapons.every((w) => w.heat !== undefined)
     ? bay.weapons.reduce((sum, w) => sum + (w.heat ?? 0), 0)
     : undefined;
+  if (!bay.capital) {
+    const values = standardValues(bay.weapons)?.map(([capital, standard]) =>
+      standard ? `${capital} (${Math.trunc(standard)})` : DASH,
+    ) ?? ['', '', '', ''];
+    return { heat, values };
+  }
   const facts = bay.weapons.map((w) => getCapitalEquipmentBVFacts(w.id));
   const values = [0, 1, 2, 3].map((range) => {
     if (facts.some((f) => f?.ammoType === 'AR10')) return '*';
     if (!facts.length || facts.some((f) => !f?.damageByRange)) return '';
     const raw = facts.map((f) => f?.damageByRange?.[range] ?? 0);
     const total = raw.reduce((sum, av) => sum + av, 0);
-    if (!total) return DASH;
-    return bay.capital
-      ? String(Math.trunc(total))
-      : `${Math.round(total / 10)} (${Math.trunc(total)})`;
+    return total ? String(Math.trunc(total)) : DASH;
   });
   return { heat, values };
 }

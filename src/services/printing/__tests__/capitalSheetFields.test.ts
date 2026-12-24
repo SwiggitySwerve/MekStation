@@ -108,8 +108,13 @@ test('capital bays print their attack values by range, AR10 bays a table', () =>
     '2 Capital Missile Launcher (Killer Whale) (20 missiles)',
   );
   expect(ship.ar10).toBe(false);
-  // Standard-scale values are not in the weapon data: left blank, not guessed.
-  expect(ship.standardBays[0]!.values).toEqual(['', '', '', '']);
+  // Three Gauss Rifles of 15 each, at capital and then standard scale.
+  expect(ship.standardBays[0]!.values).toEqual([
+    '5 (45)',
+    '5 (45)',
+    '5 (45)',
+    '—',
+  ]);
 
   const station = load('m-9-sds-battle-station-pavise');
   const ar10 = station.sheet.capitalBays.find((bay) => bay.values[0] === '*')!;
