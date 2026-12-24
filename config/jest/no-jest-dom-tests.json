@@ -2029,6 +2029,7 @@
   "packages/play/src/lib/campaign/processors/__tests__/postBattleProcessor.retryIdempotency.test.ts",
   "packages/play/src/lib/campaign/processors/__tests__/postBattleProcessor.terminalContract.test.ts",
   "packages/play/src/lib/campaign/processors/__tests__/postBattleProcessor.test.ts",
+  "packages/play/src/lib/campaign/processors/__tests__/previewBattleSettlement.test.ts",
   "packages/play/src/lib/campaign/processors/__tests__/processorRegistration.seam.test.ts",
   "packages/play/src/lib/campaign/processors/__tests__/processors.test.ts",
   "packages/play/src/lib/campaign/processors/__tests__/profitShareDays.test.ts",
