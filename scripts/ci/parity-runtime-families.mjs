@@ -1,6 +1,6 @@
 // The one owner of the runtime-parity family registry (config/parity-runtime/families.json) and of every name
-// derived from a (family, measure) leg. parity-runtime.yml reads the names through `resolve`, parity-census.yml and
-// Nightly read the matrix through `plan`, and parity-runtime-last-green.mjs imports parityRuntimeNames. Node built-ins
+// derived from a (family, measure) leg. parity-runtime.yml reads the names through `resolve`, Nightly reads the matrix
+// through `plan`, and parity-runtime-last-green.mjs imports parityRuntimeNames. Node built-ins
 // and family-names.mjs only (it imports nothing): the plan step runs before (and without) npm ci.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -232,7 +232,7 @@ export function planCensus(registry, { families, measures }) {
 /**
  * What one parity-runtime.yml job needs from the registry. `timeoutInput` is the workflow's `timeout-minutes` input:
  * the job's limit comes from it, so a family other than the default must be called with its registry value (through
- * parity-census.yml or Nightly). The default family may omit it (0) and fall back to the workflow's own values.
+ * Nightly). The default family may omit it (0) and fall back to the workflow's own values.
  */
 export function resolveLeg(registry, { family, measure, timeoutInput }) {
   const entry = enabledEntry(registry, family);
@@ -241,7 +241,7 @@ export function resolveLeg(registry, { family, measure, timeoutInput }) {
   const given = Number(timeoutInput || 0);
   if (given !== expected && !(family === DEFAULT_FAMILY && given === 0))
     throw new Error(
-      `${family} ${measure} must run with the registry's ${expected}-minute timeout, not ${given || 'none'}; dispatch it through parity-census.yml`,
+      `${family} ${measure} must run with the registry's ${expected}-minute timeout, not ${given || 'none'}; run it through Nightly Validation`,
     );
   return names;
 }
@@ -265,7 +265,7 @@ export function rebaselineNotice(report, registry) {
   return deriverChangedMessage(registry);
 }
 
-/** The one wording of a deriver change, shared by the job summary and the dispatch wrapper's pre-check. */
+/** The wording of a deriver change that needs every enabled family rebaselined. */
 export const deriverChangedMessage = (registry) =>
   `deriver fingerprint changed (shared core): every enabled family (${enabledFamilies(registry).join(', ')}) must be rebaselined before its gate can pass.`;
 
@@ -274,7 +274,7 @@ export const preSplitHeaderMessage = (family) =>
   `pre-split baseline header (${DERIVER_FIELDS.legacy}, no ${DERIVER_FIELDS.core}/${DERIVER_FIELDS.family}): ${family} needs a header-only rebaseline before its gate can pass.`;
 
 /** The wording when only some families' own derivers changed: those families rebaseline, nobody else. */
-export const familyDeriverChangedMessage = (families) =>
+const familyDeriverChangedMessage = (families) =>
   `deriver fingerprint changed (${families.join(', ')} deriver): only ${families.join(', ')} must be rebaselined before its gate can pass.`;
 
 function writeOutputs(outputs) {

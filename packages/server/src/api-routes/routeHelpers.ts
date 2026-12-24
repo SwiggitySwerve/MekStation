@@ -54,24 +54,15 @@ export function rejectUnexpectedMethod(
   return true;
 }
 
-function rejectUnlessGet(
-  req: NextApiRequest,
-  res: NextApiResponse,
-  buildBody: () => JsonBody = () => ({ message: 'Method not allowed' }),
-): boolean {
-  if (req.method === 'GET') return false;
-  res.status(405).json(buildBody());
-  return true;
-}
-
 export function rejectNonGetDataRequest(
   req: NextApiRequest,
   res: NextApiResponse,
 ): boolean {
-  return rejectUnlessGet(req, res, () => ({
-    success: false,
-    error: 'Method not allowed. Use GET.',
-  }));
+  if (req.method === 'GET') return false;
+  res
+    .status(405)
+    .json({ success: false, error: 'Method not allowed. Use GET.' });
+  return true;
 }
 
 export function queryStringParam(
@@ -114,16 +105,6 @@ export function sendLoggedApiError(
   });
 }
 
-function sendLoggedMessageApiError(
-  res: NextApiResponse,
-  label: string,
-  error: unknown,
-): void {
-  // API errors are intentionally logged for server-side diagnostics.
-  logger.error(label, error);
-  res.status(500).json({ message: 'Internal server error' });
-}
-
 export function sendLoggedSuccessApiError(
   res: NextApiResponse,
   label: string,
@@ -147,18 +128,4 @@ export function sendOperationFailure(
     error: result.error || fallback,
     errorCode: result.errorCode,
   });
-}
-
-export function respondToStaticGetRequest<T>(
-  req: NextApiRequest,
-  res: NextApiResponse,
-  value: T,
-  logLabel: string,
-): void {
-  if (rejectUnlessGet(req, res)) return;
-  try {
-    res.status(200).json(value);
-  } catch (error) {
-    sendLoggedMessageApiError(res, logLabel, error);
-  }
 }

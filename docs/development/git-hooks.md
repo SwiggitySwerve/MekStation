@@ -22,7 +22,7 @@ A failed step fails the commit. The hook runs no production build; PR Checks doe
 
 ## Which ignore file the formatter reads
 
-**oxfmt reads `.gitignore` and `.prettierignore`, not `.oxfmtignore`.** Nothing passes `--ignore-path` for this file.
+**oxfmt reads `.gitignore` and `.prettierignore`.** Nothing passes `--ignore-path` for this file.
 
 - To keep a file unformatted, add it to `.prettierignore`. `npm run format:check` and the hook both skip it.
 - To keep one file's line endings or other options, use an exact-path `overrides` entry in `.oxfmtrc.json`.

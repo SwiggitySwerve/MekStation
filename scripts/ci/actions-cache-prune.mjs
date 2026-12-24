@@ -9,7 +9,7 @@
 // Per ref and family: the newest entry is always kept; the one before it is
 // kept while it was used in the last day (a restore in flight when the newer
 // one landed); the rest are deleted. A closed pull request's caches are all
-// deleted (PR Cache Cleanup misses a close it was not triggered for).
+// deleted.
 // Deletes only when PRUNE_LIVE is "true" (the workflow's go-live constant)
 // and --dry-run is absent; otherwise it lists and logs the same plan.
 // A run spends at most REQUEST_BUDGET (250) API requests, listing and retries
@@ -30,8 +30,8 @@
 // stands alone and each run plans afresh from a new listing, oldest first,
 // so a stopped run leaves no half-done state; the next run continues.
 // A failed request (a delete, or a listing page):
-// - 404 on a delete: already gone (evicted, or PR Cache Cleanup); count it,
-//   go on.
+// - 404 on a delete: already gone (evicted, or deleted by someone else);
+//   count it, go on.
 // - 429, or a rate limit (a message naming one, secondary included, or
 //   retry-after): stop cleanly, exit 0; other workflows spent the hour.
 // - 5xx: retry after RETRY_DELAYS_MS (each retry counts against the

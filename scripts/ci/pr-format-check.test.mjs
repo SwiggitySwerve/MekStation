@@ -61,7 +61,6 @@ test('config and ignore changes fall back to the full repository check', (t) => 
   for (const file of [
     '.oxfmtrc.json',
     '.oxfmtrc.jsonc',
-    '.oxfmtignore',
     '.prettierignore',
     '.gitignore',
     'nested/sub/.gitignore',

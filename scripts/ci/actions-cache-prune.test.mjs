@@ -201,7 +201,7 @@ test('every cache key that changes per day, run, commit or lockfile keeps its fa
         `${t.file} "${t.name}": shards share a family`,
       );
   }
-  assert.deepEqual([...covered].sort(), ['day', 'hash', 'run', 'sha']);
+  assert.deepEqual([...covered].sort(), ['day', 'hash', 'run']);
 });
 
 test('the real key families: day snapshots, run seeds and lockfile hashes collapse; shards, OS and runner images do not', () => {
@@ -218,10 +218,6 @@ test('the real key families: day snapshots, run seeds and lockfile hashes collap
     [
       `Linux-ubuntu-26.04-X64-modules-${h('4')}`,
       `Linux-ubuntu-26.04-X64-modules-${h('7')}`,
-    ],
-    [
-      `Linux-storybook-${h('8')}-${'1'.repeat(40)}`,
-      `Linux-storybook-${h('8')}-${'2'.repeat(40)}`,
     ],
     [NIGHTLY_B_KEY, `Linux-jest-coverage-transform-${COVERAGE_HASH}-20261212`],
   ];

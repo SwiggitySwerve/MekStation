@@ -27,7 +27,7 @@ import {
   collectAstSignals,
   isBrowserOnlySpecifier,
   isServerRuntimeSpecifier,
-  isTestOrStoryFile,
+  isTestFile,
   resolveImportToSrcRelative,
   walkCodeFiles,
 } from './agent-invariant-helpers.mjs';
@@ -229,7 +229,7 @@ function checkEngineAndResetImports(relFile, imp, add) {
 
 function checkSrcFile(root, relFile, add) {
   const content = fs.readFileSync(path.join(root, relFile), 'utf8');
-  if (isTestOrStoryFile(relFile)) return;
+  if (isTestFile(relFile)) return;
 
   if (/\b(Open Brain|AstraBit)\b/i.test(content)) {
     add(
@@ -329,7 +329,7 @@ function checkE2eAndDesktopFiles(root, e2eFiles, desktopFiles, add) {
   }
 
   for (const relFile of desktopFiles) {
-    if (isTestOrStoryFile(relFile)) continue;
+    if (isTestFile(relFile)) continue;
     const content = fs.readFileSync(path.join(root, relFile), 'utf8');
     const { imports } = collectAstSignals(relFile, content);
     for (const imp of imports) {

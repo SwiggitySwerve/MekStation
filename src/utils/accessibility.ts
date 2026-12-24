@@ -1,8 +1,7 @@
 /**
  * Accessibility utility functions for WCAG 2.1 AA compliance.
  *
- * Provides screen reader announcements, focus trapping, keyboard navigation
- * helpers, and live region management for the simulation viewer components.
+ * Screen reader announcements, focus trapping and shared class strings.
  */
 
 /* ========================================================================== */
@@ -101,86 +100,11 @@ export function trapFocus(element: HTMLElement): () => void {
 }
 
 /* ========================================================================== */
-/*  Keyboard Navigation Helpers                                                */
-/* ========================================================================== */
-
-/**
- * Handle arrow key navigation for a list of elements (e.g., tab bar, menu).
- *
- * Supports Up/Down for vertical lists and Left/Right for horizontal lists.
- *
- * @param e - Keyboard event
- * @param currentIndex - Current focused item index
- * @param totalItems - Total number of navigable items
- * @param orientation - 'horizontal' uses Left/Right, 'vertical' uses Up/Down
- * @returns New index, or null if the key wasn't a navigation key
- */
-export interface IKeyboardEventLike {
-  readonly key: string;
-  preventDefault(): void;
-}
-
-export function handleArrowNavigation(
-  e: IKeyboardEventLike,
-  currentIndex: number,
-  totalItems: number,
-  orientation: 'horizontal' | 'vertical' = 'horizontal',
-): number | null {
-  const prevKey = orientation === 'horizontal' ? 'ArrowLeft' : 'ArrowUp';
-  const nextKey = orientation === 'horizontal' ? 'ArrowRight' : 'ArrowDown';
-
-  if (e.key === prevKey) {
-    e.preventDefault();
-    return (currentIndex - 1 + totalItems) % totalItems;
-  }
-  if (e.key === nextKey) {
-    e.preventDefault();
-    return (currentIndex + 1) % totalItems;
-  }
-  if (e.key === 'Home') {
-    e.preventDefault();
-    return 0;
-  }
-  if (e.key === 'End') {
-    e.preventDefault();
-    return totalItems - 1;
-  }
-
-  return null;
-}
-
-/**
- * Create a keyboard event handler for clickable elements (buttons, links).
- *
- * Triggers the callback on Enter or Space key press, matching native button behavior.
- *
- * @param callback - Function to call when activated
- * @returns React keyboard event handler
- */
-export function createKeyboardClickHandler(
-  callback: () => void,
-): (e: IKeyboardEventLike) => void {
-  return (e: IKeyboardEventLike) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      callback();
-    }
-  };
-}
-
-/* ========================================================================== */
 /*  Tailwind Class Helpers                                                     */
 /* ========================================================================== */
 
 /**
- * Standard focus indicator classes for interactive elements.
- * Provides visible focus rings that meet WCAG 2.1 AA requirements.
- */
-export const FOCUS_RING_CLASSES =
-  'focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2 focus:ring-offset-surface-base';
-
-/**
- * Inset focus ring variant (for elements where offset would break layout).
+ * Inset focus ring classes (for elements where offset would break layout).
  */
 export const FOCUS_RING_INSET_CLASSES =
   'focus:outline-none focus:ring-2 focus:ring-accent focus:ring-inset';
@@ -191,7 +115,3 @@ export const FOCUS_RING_INSET_CLASSES =
  */
 export const SR_ONLY_CLASSES =
   'absolute w-px h-px p-0 -m-px overflow-hidden whitespace-nowrap border-0';
-
-/* ========================================================================== */
-/*  Live Region Component Props                                                */
-/* ========================================================================== */

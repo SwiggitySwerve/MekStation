@@ -4,11 +4,6 @@
  * Tests for exporting ISerializedUnit objects to MTF (MegaMek Text Format) strings.
  */
 
-// CRITICAL: Unmock these modules to ensure we test the real implementation
-// ParityValidationService.test.ts mocks MTFExportService, so we must explicitly unmock it here
-jest.unmock('@/services/conversion/MTFExportService');
-jest.unmock('@/services/conversion/MTFParserService');
-
 import {
   MTFExportService,
   getMTFExportService,

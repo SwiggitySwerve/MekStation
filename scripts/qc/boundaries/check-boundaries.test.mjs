@@ -194,7 +194,6 @@ const testsChecked = {
 test('ignores the test files of a package that testsChecked does not list', () => {
   const tests = {
     'src/engine/__tests__/rules.test.ts': badImport,
-    'src/engine/rules.stories.tsx': badImport,
   };
   assert.match(passes(tests), / 0 test files, /);
   passes(
@@ -239,7 +238,6 @@ for (const file of [
   '__tests__/setup.ts',
   '__fixtures__/battle.ts',
   'test-utils/build.ts',
-  'rules.stories.tsx',
 ])
   test(`checks the helper ${file} like a test`, () => {
     fails(

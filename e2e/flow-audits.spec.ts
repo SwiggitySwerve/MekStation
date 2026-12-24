@@ -202,8 +202,8 @@ function pilotIdFromUrl(page: Page): string {
 }
 
 /**
- * Save the current campaign to the server through the dashboard save card,
- * mirroring the umbrella deep-play journey. Waits for the actual save PUT to
+ * Save the current campaign to the server through the dashboard save card.
+ * Waits for the actual save PUT to
  * resolve rather than a loose text match — the card's "Last saved: Never
  * saved" fallback and its "Unsaved changes" badge both satisfy a bare
  * /saved|server|sync|clean/i regex even when nothing has persisted, which

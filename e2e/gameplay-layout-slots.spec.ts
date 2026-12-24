@@ -15,8 +15,7 @@
  * This gate asserts each named structural slot resolves to EXACTLY ONE
  * element (or zero on viewports that don't render it). After Wave 7.1's
  * migration the test re-runs against the slot-composition shell; any
- * cardinality drift fails the gate. Visual regression coverage is the
- * separate concern of `e2e/visual-regression.spec.ts`.
+ * cardinality drift fails the gate.
  *
  * @tags @smoke @game @wave-7-gate
  */
