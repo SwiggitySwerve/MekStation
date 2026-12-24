@@ -205,17 +205,17 @@ export function WeaponRow({
             data-testid={`weapon-checkbox-${weapon.id}`}
           />
         )}
-        <span
-          className="flex-1 text-sm"
-          data-testid={`weapon-name-${weapon.id}-desktop`}
-        >
-          {weapon.name}
+        {/* The badge stays inside the name column, so the columns line up. */}
+        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 text-sm">
+          <span data-testid={`weapon-name-${weapon.id}-desktop`}>
+            {weapon.name}
+          </span>
+          <WeaponStatusBadges weapon={weapon} />
         </span>
-        <WeaponStatusBadges weapon={weapon} />
         <WeaponLocation
           weapon={weapon}
           isQuad={isQuad}
-          className="w-16 text-xs"
+          className="w-16 shrink-0 text-xs"
           testIdSuffix=""
         />
         <span
