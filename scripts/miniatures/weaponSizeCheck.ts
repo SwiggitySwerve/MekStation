@@ -55,7 +55,7 @@ import {
 import { CELL_END_RADIUS } from '@/components/gameplay/miniatureAssets/weapons/rackCells';
 import {
   artistReach,
-  gunExtents,
+  seatedExtents,
   gunFactors,
   SIZE_TOLERANCE as TOLERANCE,
   type IGunSizing,
@@ -210,7 +210,7 @@ function wrongSizes(
       ];
     }
     const { lo, hi } = groupBounds(local, seat.group);
-    const table = gunExtents(style, level, sizing);
+    const table = seatedExtents(seat, style, level, sizing);
     // A gun as long as its twin has that length where it stands.
     const reach =
       single && sizing.twinReach === undefined

@@ -10,7 +10,7 @@ import type { ModuleStyle } from './weapons';
 import type { IGunSizing } from './weaponSize';
 
 import { MountLevel } from './weaponGeometry';
-import { gunExtents } from './weaponSize';
+import { seatedExtents } from './weaponSize';
 
 /**
  * How far a gun's table size may pass an extra point's room: the two detail
@@ -45,7 +45,7 @@ export function holds(
   const room = seat.extraPoint!;
   // The size table gives the studio model's size. Using it for both levels
   // also makes a point take a gun at both or at neither.
-  const size = gunExtents(style, MountLevel.Studio, sizing);
+  const size = seatedExtents(seat, style, MountLevel.Studio, sizing);
   return (['width', 'height', 'length'] as const).every(
     (axis) => size[axis] <= room[axis] * (1 + MODEL_SPREAD),
   );

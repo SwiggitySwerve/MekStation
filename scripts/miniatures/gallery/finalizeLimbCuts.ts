@@ -9,6 +9,7 @@ import { atlasDishCuts } from './atlasDishCuts';
 import { clintHipCrownCuts } from './clintHipCrownCuts';
 import { cyclopsCuts } from './cyclopsCuts';
 import { dervishTorsoCuts } from './dervishTorsoCuts';
+import { griffinCuts } from './griffinCuts';
 import { jagermechTorsoCuts } from './jagermechTorsoCuts';
 import { jagermechWaistTrim } from './jagermechWaistTrim';
 import { jennerArmCuts } from './jennerArmCuts';
@@ -69,6 +70,7 @@ export function finalizeLimbCuts(
     jagermechWaistTrim,
     dervishTorsoCuts,
     cyclopsCuts,
+    griffinCuts,
   ])
     cuts = adjust(table.chassisId, surfaces, cuts);
   if (cuts === original) return { table, sectionIssues, adjustedCuts };

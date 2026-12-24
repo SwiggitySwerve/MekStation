@@ -176,6 +176,7 @@
   "scripts/miniatures/__tests__/galleryFlankTriples.test.ts": 2060,
   "scripts/miniatures/__tests__/galleryFlankWallCut.test.ts": 740,
   "scripts/miniatures/__tests__/galleryFragments.test.ts": 680,
+  "scripts/miniatures/__tests__/galleryGriffinGuns.test.ts": 17500,
   "scripts/miniatures/__tests__/galleryGunHousing.test.ts": 2100,
   "scripts/miniatures/__tests__/galleryHandCollars.test.ts": 1340,
   "scripts/miniatures/__tests__/galleryHangingBarrel.test.ts": 1650,

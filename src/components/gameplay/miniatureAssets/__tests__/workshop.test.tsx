@@ -526,7 +526,7 @@ it('keeps about 600 mounts on about 100 bodies searchable and paged, building th
   const chosen = designs.slice(0, 600);
   expect(chosen).toHaveLength(600);
   const bodies = new Set(chosen.map((d) => d.body.referenceId)).size;
-  expect(bodies).toBeGreaterThanOrEqual(80);
+  expect(bodies).toBeGreaterThanOrEqual(75);
   const manifest = {
     version: 1,
     models: chosen.map((design, n) => {

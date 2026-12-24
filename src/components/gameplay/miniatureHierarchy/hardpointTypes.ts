@@ -11,6 +11,7 @@ import {
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
+import type { ModuleStyle } from '../miniatureAssets/weapons/styles';
 import type { FrameVec3, IFrame, ISectionJoint } from './frames';
 import type { IPodProfile } from './podProfile';
 import type { IWeaponLayout } from './weaponLayouts';
@@ -206,6 +207,9 @@ export interface IHardpoint {
      * gun's size, and every muzzle ends `length` in front of it. Without a
      * side the back of the gun stands on the point. */
     readonly side?: GunSide;
+    /** On a point under the gun: this launcher lies there in a round housing
+     * on a saddle, as wide and long as its box. Any other keeps its box. */
+    readonly drum?: ModuleStyle;
   };
   /** Local Y of the armor or collar in front of a recessed plug. */
   readonly collarFront?: number;

@@ -28,6 +28,7 @@ import { coverPlateSurface } from './coverPlate';
 import {
   joinedPlate,
   cover,
+  drumSaddle,
   saddle,
   framedLauncher,
   launcher,
@@ -46,10 +47,16 @@ import {
   transformByFrame,
 } from './weaponGeometry';
 import { sculptModule } from './weapons';
+import { drumRack } from './weapons/drumRack';
 import { isLauncherStyle, launcherOpenings } from './weapons/layout';
 import { pairedPodRows } from './weapons/pairedPodRows';
 import { face } from './weapons/racks';
-import { artistReach, collarTravel, gunFactors } from './weaponSize';
+import {
+  artistReach,
+  collarTravel,
+  gunFactors,
+  seatedExtents,
+} from './weaponSize';
 export { customMountSeats } from './customMountSeats';
 
 /** Keep each weapon separate from its support until the final material
@@ -91,6 +98,21 @@ export const drawGun = ({
     ),
     group,
   );
+
+/** The same launcher in a round housing, at its table size in body units. */
+function drumGun(
+  style: ModuleStyle,
+  level: MountLevel,
+  seat: ISeatHardpoint,
+  sizing: IGunSizing,
+): IMiniatureSurface[] {
+  const { width, length } = seatedExtents(seat, style, level, sizing);
+  const mouth = gunFactors(style, sizing).mouth!;
+  return surfaces(
+    sculpt(level, (f) => drumRack(f, style, { width, length, mouth })),
+    seat.group,
+  );
+}
 
 /** Offline tools can pass their own `drawing`, to keep guns they repeat. */
 export function seatHardware(
@@ -261,7 +283,8 @@ function buildSeat(
   }
 
   const cradle = seat.saddle;
-  if (cradle) support((f) => saddle(f, cradle), rest);
+  // A raised side point joins its post to its bracket below.
+  if (cradle && !seat.extraPoint?.side) support((f) => saddle(f, cradle), rest);
 
   if (layout) {
     const block = layout.support;
@@ -345,11 +368,16 @@ function buildSeat(
   // On the side or the top of a limb the gun lies on the armor with one side.
   const side = seat.extraPoint?.side;
   if (side) {
-    const mesh = gun(style);
+    const { length, drum } = seat.extraPoint;
+    const mesh =
+      drum === style ? drumGun(style, level, seat, sizing) : gun(style);
     const box = groupBounds(mesh, seat.group);
-    const { length } = seat.extraPoint;
     const at = sideRest(box, side, length);
-    support((f) => sideBracket(f, box, side, length), rest);
+    support((f) => {
+      if (cradle) saddle(f, cradle);
+      if (drum === style) drumSaddle(f, box, length);
+      else sideBracket(f, box, side, length, cradle);
+    }, rest);
     weapons.push(place(mesh, rest, at));
     const slotFrames = [{ ...rest, origin: applyFrame(rest, at) }];
     return { supports, weapons, slotFrames };

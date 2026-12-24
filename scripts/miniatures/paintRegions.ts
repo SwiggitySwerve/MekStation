@@ -15,6 +15,8 @@ import {
 
 import type { IPaintRegion } from './convert';
 
+import { connectedVertices } from './articulation';
+
 export interface ICorner {
   readonly point: Vec3;
   readonly smooth: V3;
@@ -36,6 +38,33 @@ function boxes(region: IPaintRegion): IPaintRegion[] {
   const left: Vec3 = [-max[0], min[1], min[2]];
   if (min[0] === 0) return [{ material, min: left, max }];
   return [region, { material, min: left, max: [-min[0], max[1], max[2]] }];
+}
+
+/** Use the mean triangle centre of each connected piece as the paint probe.
+ * A mask inside a visor can then select all of its glass and none of the rim. */
+export function shellMaterials(
+  verts: readonly Vec3[],
+  indices: Uint32Array,
+  paint: readonly IPaintRegion[],
+) {
+  const root = connectedVertices(verts.length, indices);
+  const sums = new Map<number, [number, number, number, number]>();
+  for (const i of indices) {
+    const id = root(i);
+    const p = sums.get(id) ?? [0, 0, 0, 0];
+    for (let d = 0; d < 3; d++) p[d] += verts[i][d];
+    p[3]++;
+    sums.set(id, p);
+  }
+  const masks = paint.flatMap(boxes);
+  const materials = new Map<number, M>();
+  for (const [id, p] of sums) {
+    const region = masks.find(({ min, max }) =>
+      min.every((limit, d) => p[d] / p[3] >= limit && p[d] / p[3] <= max[d]),
+    );
+    materials.set(id, region?.material ?? M.Armor);
+  }
+  return (i: number) => materials.get(root(i))!;
 }
 
 /** A cache per plane shares the new corners along neighbouring faces.

@@ -193,6 +193,7 @@ A body that MekStation models itself lives in `scripts/miniatures/bodies/`: one 
 
 ```
 node --import tsx scripts/miniatures/bodies/build.ts blackjack-bj-1 <dir>/Blackjack-BJ-1.stl <folder with the kit>
+node --import tsx scripts/miniatures/bodies/build.ts griffin <dir>/Griffin-GRF-1N.stl
 node --import tsx scripts/miniatures/bodies/build.ts shadowhawk <dir>/Shadow-Hawk-SHD-2H.stl
 node --import tsx scripts/miniatures/bodies/build.ts stinger <dir>/Stinger-STG-3R.stl <folder with the print>
 node --import tsx scripts/miniatures/bodies/build.ts cyclops <dir>/Cyclops-CP-10-Z.stl <folder with the print>

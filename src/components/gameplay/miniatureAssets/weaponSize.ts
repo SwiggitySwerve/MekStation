@@ -160,6 +160,17 @@ export function gunExtents(
   };
 }
 
+/** The size of a gun on this seat. A round housing is as high as it is wide. */
+export function seatedExtents(
+  seat: Pick<ISeatHardpoint, 'extraPoint'>,
+  style: ModuleStyle,
+  level: MountLevel,
+  sizing: IGunSizing,
+): IGunBox {
+  const box = gunExtents(style, level, sizing);
+  return seat.extraPoint?.drum === style ? { ...box, height: box.width } : box;
+}
+
 /** The larger of the two detail levels, so a point fits or fails alike at
  * both. */
 export function gunBox(style: ModuleStyle, sizing: IGunSizing): IGunBox {

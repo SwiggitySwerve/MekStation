@@ -750,6 +750,9 @@
     ],
     "gauntlet-gtl-1oc": ["missing: Light AC/5 (Right Arm)"]
   },
+  "griffin-original": {
+    "griffin-grf-1ds-almstedt": ["withheld: Hatchet (Left Arm)"]
+  },
   "grigori-c-grg-oa-dominus": {
     "grigori-c-grg-o-invictus": [
       "collision: LRM 15 + Streak SRM 4 (Left Torso)",

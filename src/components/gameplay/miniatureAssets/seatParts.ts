@@ -130,23 +130,48 @@ export function sideBracket(
   { lo, hi }: IBox,
   side: GunSide,
   front: number,
+  post?: ISeatSaddle,
 ): void {
   const [width, length, height] = [0, 1, 2].map((d) => hi[d] - lo[d]);
   // From behind the casing to the middle, clear of the back of the gun.
-  const y = front - length * 0.675;
+  const middle = front - length * 0.675;
+  const near = middle - length * 0.175;
+  // A short gun's bracket ends ahead of the post, so it runs back over it.
+  const missed = post && near > post.center[1] + post.size[1] / 2;
+  const back = missed ? post.center[1] - post.size[1] / 2 : near;
+  const reach = middle + length * 0.175 - back;
+  const y = back + reach / 2;
   const deep = (side === GunSide.Bottom ? height : width) / 2 + BRACKET_BITE;
   const out = deep / 2 - BRACKET_BITE;
   const [center, size]: [FrameVec3, FrameVec3] =
     side === GunSide.Bottom
       ? [
           [0, y, out],
-          [width / 3, length * 0.35, deep],
+          [width / 3, reach, deep],
         ]
       : [
           [side === GunSide.Left ? out : -out, y, 0],
-          [deep, length * 0.35, height / 3],
+          [deep, reach, height / 3],
         ];
   f.block('bracket', M.Frame, center, size, 0.06, 0.05);
+}
+
+/** A drum may ride a little above the armor, so its saddle bites deeper. */
+const DRUM_BITE = 0.55;
+
+/** The cradle under the rear half of a round housing. It is narrower than the
+ * drum and stops inside its lower half, so the round outline stays clear. */
+export function drumSaddle(f: Sculpt, { lo, hi }: IBox, front: number): void {
+  const [width, length, height] = [0, 1, 2].map((d) => hi[d] - lo[d]);
+  const top = height * 0.24;
+  f.block(
+    'cradle',
+    M.Frame,
+    [0, front - length * 0.7, (top - DRUM_BITE) / 2],
+    [width * 0.62, length * 0.42, top + DRUM_BITE],
+    0.08,
+    0.06,
+  );
 }
 
 /** A plate set back less than this share of a tube's clear width reads as

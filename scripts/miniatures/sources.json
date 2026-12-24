@@ -10492,5 +10492,53 @@
       }
     ],
     "default": "hornet-hnt-171"
+  },
+  {
+    "referenceId": "griffin-grf-1n",
+    "source": {
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "title": "Griffin (original design)",
+      "author": "MekStation",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "Original model made for MekStation. No outside model was used."
+    },
+    "treatment": {
+      "waist": 53.5,
+      "forward": "+y",
+      "useSourceOrigin": true,
+      "baseTriangles": 17176,
+      "cockpit": [0, 7, 81.5, 8.2, 6],
+      "paintShells": true,
+      "panels": [
+        ["eye", 0, 1, 13.2, 14.2, 80, 82],
+        ["eye", 0, 1, 12, 12.6, 85.6, 86.4],
+        ["eye", 5, 6.5, 9.4, 10.8, 81, 83],
+        ["frame", 0, 1, 7.3, 8.7, 89.3, 91.3],
+        ["frame", 0, 1, -0.2, 1, 53, 55],
+        ["frame", 0, 1, -13, -12, 62, 64],
+        ["frame", 7.4, 9, -15, -13, 73, 77],
+        ["frame", 7.4, 9, -13.2, -12.2, 69, 70.5],
+        ["frame", 7, 9, -11.6, -10.5, 56, 57],
+        ["frame", 8, 10, 8, 9, 57, 58.5],
+        ["frame", 16.7, 17.1, 4, 6, 66, 70],
+        ["frame", 18.7, 20.1, -1, 1, 75, 76],
+        ["frame", 25.5, 29.5, -3.4, -0.6, 60.5, 62.7],
+        ["frame", 20, 27, 13.5, 23, 50, 60],
+        ["frame", 25, 33, 4, 11, 39, 48.6],
+        ["frame", 7.5, 9.5, -3, 3, 48, 50],
+        ["frame", 10, 23, -25, 20, 7, 9],
+        ["frame", 16, 17.5, 15.3, 16.5, 34, 35.2],
+        ["frame", 16, 18, -5.5, -4.5, 30, 31.5]
+      ]
+    },
+    "models": [
+      {
+        "id": "griffin-original",
+        "name": "Original",
+        "original": "Griffin-GRF-1N.stl",
+        "sha256": "6ba6bab7396d3a58afad5271730ab555996cc8b53d950915c5c549f0bf538345"
+      }
+    ],
+    "default": "griffin-original"
   }
 ]

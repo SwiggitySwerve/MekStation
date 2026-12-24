@@ -1227,6 +1227,13 @@
       "listing": "https://www.thingiverse.com/thing:3967995",
       "license": "https://creativecommons.org/licenses/by/4.0/",
       "note": "Daniel Graham (Dridge) describes this Hornet as a scratch build in Microsoft 3D Builder. Converted from the complete 10 mm print."
+    },
+    "griffin-original": {
+      "title": "Griffin (original design)",
+      "author": "MekStation",
+      "listing": "https://github.com/SwiggitySwerve/MekStation-miniatures",
+      "license": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "note": "Original model made for MekStation. No outside model was used."
     }
   },
   "bodies": [
@@ -7194,6 +7201,60 @@
           "thumbnail": {
             "sha256": "b43ecef6c2bb86732d188dd0b703e4c6d10fe0a9e91941d9e22e28c062b01180",
             "bytes": 15300
+          }
+        }
+      ]
+    },
+    {
+      "referenceId": "griffin-grf-1n",
+      "chassis": "Griffin",
+      "tonnage": 55,
+      "variantIds": [
+        "griffin-c",
+        "griffin-grf-1ds",
+        "griffin-grf-1ds-almstedt",
+        "griffin-grf-1e-sparky",
+        "griffin-grf-1e2-sparky-20",
+        "griffin-grf-1m",
+        "griffin-grf-1n",
+        "griffin-grf-1rg",
+        "griffin-grf-1s",
+        "griffin-grf-2n",
+        "griffin-grf-2n2",
+        "griffin-grf-3m",
+        "griffin-grf-3n",
+        "griffin-grf-3rg",
+        "griffin-grf-4n",
+        "griffin-grf-4r",
+        "griffin-grf-5k",
+        "griffin-grf-5l",
+        "griffin-grf-5m",
+        "griffin-grf-6cs",
+        "griffin-grf-6r",
+        "griffin-grf-6s",
+        "griffin-grf-6s2"
+      ],
+      "defaultModel": "griffin-original",
+      "models": [
+        {
+          "id": "griffin-original",
+          "name": "Original",
+          "source": "griffin-original",
+          "original": "Griffin-GRF-1N.stl",
+          "sourceHash": "6ba6bab7396d3a58afad5271730ab555996cc8b53d950915c5c549f0bf538345",
+          "board": {
+            "sha256": "51be460ba9f5c3a90cf57447975325d6126ed4213a9defced3179dfbc9db210b",
+            "bytes": 422508,
+            "triangles": 8800
+          },
+          "studio": {
+            "sha256": "76655ab03526879d96b125b61678fe2f7c5ed5112b04e6fe7948e9ade754c8aa",
+            "bytes": 1372484,
+            "triangles": 41998
+          },
+          "thumbnail": {
+            "sha256": "8206a770d9c4b36e5f536f625b0d0dce917a646736ab32f57ecbad67c77f9b62",
+            "bytes": 15036
           }
         }
       ]

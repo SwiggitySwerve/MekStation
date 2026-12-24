@@ -51,6 +51,18 @@
     ],
     "why": "The four wrist guns come off leaving recesses with closed backs, and the torso launchers have nothing to remove because the print shows their doors closed."
   },
+  "griffin-grf-1n": {
+    "sourceHash": "6ba6bab7396d3a58afad5271730ab555996cc8b53d950915c5c549f0bf538345",
+    "notes": [
+      "strip-unlabeled:griffin-original",
+      "strip-paired:0/2",
+      "board:strip-unresolved:Right Arm:front:0/1",
+      "board:strip-launcher:Right Torso:front:0/1",
+      "studio:strip-unresolved:Right Arm:front:0/1",
+      "studio:strip-launcher:Right Torso:front:0/1"
+    ],
+    "why": "The Griffin is built without weapons. Its PPC and round launcher fit at assembly time, so the bare print has nothing to remove."
+  },
   "jagermech-jm6-s": {
     "sourceHash": "e0143843e027020120e3c31262db4f57f4c93ea54db325c37439e75ae62eead9",
     "notes": [
