@@ -148,7 +148,7 @@ export function PageError({
           )
         }
       >
-        {message}
+        <p>{message}</p>
       </Notice>
     </div>
   );
