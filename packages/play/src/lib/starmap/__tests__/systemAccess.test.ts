@@ -1,0 +1,185 @@
+import { validateCampaignIntent } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
+import { createCampaign, createContract } from '@/types/campaign/Campaign';
+import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
+import { getStandingLevel } from '@/types/campaign/factionStanding/IFactionStanding';
+
+import { campaignDayStores } from '../../campaign/__tests__/campaignDayStores.test-helpers';
+import { campaignMarketIntentContext } from '../../campaign/markets/authoritativeOffers';
+import { loadStarMap } from '../starMap';
+import {
+  buildStarmapTravelPreview,
+  departForSystem,
+} from '../starmapTravelPreview';
+import { closedSystemReason } from '../systemAccess';
+
+const standing = (factionId: string, regard: number) => ({
+  factionId,
+  regard,
+  level: getStandingLevel(regard),
+  accoladeLevel: 0,
+  censureLevel: 0,
+  history: [],
+});
+
+/** A company on Terra in 3025, outlawed by each of `outlawedBy`. */
+function makeCampaign(...outlawedBy: string[]) {
+  const campaign = createCampaign('Access Company', 'Davion', {
+    startingFunds: 10_000_000,
+    payForMaintenance: false,
+    payForSalaries: false,
+    unitMarketMethod: 'none',
+    contractMarketMethod: 'none',
+  });
+  return {
+    ...campaign,
+    id: 'campaign-access',
+    currentDate: new Date('3025-01-01T00:00:00.000Z'),
+    currentSystemId: 'terra',
+    factionStandings: Object.fromEntries(
+      outlawedBy.map((id) => [id, standing(id, -50)]),
+    ),
+  };
+}
+
+const withContract = (
+  campaign: ReturnType<typeof makeCampaign>,
+  overrides: {
+    employerId?: string;
+    targetId?: string;
+    systemId?: string;
+    status?: MissionStatus;
+  },
+) => {
+  const contract = createContract({
+    id: 'contract-access',
+    name: 'Access Contract',
+    employerId: 'Davion',
+    targetId: 'Liao',
+    systemId: 'new-avalon',
+    status: MissionStatus.ACTIVE,
+    ...overrides,
+  });
+  return { ...campaign, missions: new Map([[contract.id, contract]]) };
+};
+
+beforeAll(loadStarMap);
+
+describe('a faction that outlawed the company closes its systems', () => {
+  it('closes a system of the faction and says why', () => {
+    expect(closedSystemReason(makeCampaign('Kurita'), 'luthien')).toBe(
+      'Luthien is closed to the company: it is held by Draconis Combine, where the company is outlawed.',
+    );
+  });
+
+  it('keeps it open above Outlawed, or with faction standing off', () => {
+    const tolerated = {
+      ...makeCampaign(),
+      factionStandings: { Kurita: standing('Kurita', -20) },
+    };
+    expect(closedSystemReason(tolerated, 'luthien')).toBeUndefined();
+
+    const untracked = makeCampaign('Kurita');
+    expect(
+      closedSystemReason(
+        {
+          ...untracked,
+          options: { ...untracked.options, trackFactionStanding: false },
+        },
+        'luthien',
+      ),
+    ).toBeUndefined();
+  });
+
+  it('keeps a system nobody controls, and a realm no contract names, open', () => {
+    const campaign = makeCampaign('Davion', 'Steiner', 'Liao', 'Kurita');
+    expect(closedSystemReason(campaign, 'terra')).toBeUndefined();
+  });
+
+  it.each([
+    ['employs the company', { employerId: 'Kurita' }],
+    ['is its target', { targetId: 'Kurita' }],
+  ])('opens a system of a faction that %s', (_, sides) => {
+    const campaign = withContract(makeCampaign('Kurita'), sides);
+    expect(closedSystemReason(campaign, 'luthien')).toBeUndefined();
+  });
+
+  it('closes it again when that contract is over', () => {
+    const campaign = withContract(makeCampaign('Kurita'), {
+      targetId: 'Kurita',
+      status: MissionStatus.SUCCESS,
+    });
+    expect(closedSystemReason(campaign, 'luthien')).toBeDefined();
+  });
+
+  it('always lets the company leave a system where it is outlawed', () => {
+    const campaign = {
+      ...makeCampaign('Kurita'),
+      currentSystemId: 'luthien',
+    };
+    expect(closedSystemReason(campaign, 'terra')).toBeUndefined();
+    expect(closedSystemReason(campaign, 'new-samarkand')).toBeUndefined();
+  });
+
+  it('keeps the system of a signed contract reachable past closed stops', () => {
+    // Kurita holds Luthien and the way there, and is no side of the contract.
+    const campaign = withContract(makeCampaign('Kurita'), {
+      systemId: 'Luthien',
+    });
+    const preview = buildStarmapTravelPreview(
+      campaign,
+      'luthien',
+      campaignDayStores,
+    );
+    const stops = preview.route.slice(1, -1);
+    expect(
+      stops.some(
+        ({ systemId }) =>
+          systemId !== undefined &&
+          closedSystemReason(campaign, systemId) !== undefined,
+      ),
+    ).toBe(true);
+    expect(preview.reasons).toEqual([]);
+    expect(preview.status).toBe('ready');
+  });
+
+  it('refuses a closed destination, and still prices a journey under way', () => {
+    const campaign = makeCampaign('Kurita');
+    const preview = buildStarmapTravelPreview(
+      campaign,
+      'luthien',
+      campaignDayStores,
+    );
+    expect(preview.status).toBe('blocked');
+    expect(preview.reasons).toEqual([
+      `system-closed: ${closedSystemReason(campaign, 'luthien')}`,
+    ]);
+    // A journey the co-op host already made is finished from this preview.
+    const departed = departForSystem(campaign, preview);
+    expect(departed.currentSystemId).toBe('luthien');
+    expect(departed.finances.balance.amount).toBeLessThan(10_000_000);
+  });
+
+  it('refuses the journey where the host is judged', () => {
+    const campaign = makeCampaign('Kurita');
+    const context = campaignMarketIntentContext(campaign.id, () => campaign);
+    const judge = (travelToSystemId: string) =>
+      validateCampaignIntent(
+        {
+          kind: 'AdvanceDay',
+          campaignId: campaign.id,
+          intentId: 'intent-1',
+          payload: { days: 3, travelToSystemId },
+        },
+        { campaignId: campaign.id, day: 1 } as never,
+        'host',
+        '3025-01-01T00:00:00.000Z',
+        'host',
+        context,
+      );
+    expect(judge('luthien')).toMatchObject({
+      ok: false,
+      reason: 'system-closed',
+    });
+    expect(judge('new-avalon').ok).toBe(true);
+  });
+});

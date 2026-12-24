@@ -34,7 +34,7 @@ const PILOT_TABS = [
 
 export default function PilotDetailPage(): React.ReactElement {
   const router = useRouter();
-  const { id, tab: queryTab } = router.query;
+  const { id, tab: queryTab, creating } = router.query;
   const pilotId = typeof id === 'string' ? id : null;
   const { showToast } = useToast();
 
@@ -206,6 +206,7 @@ export default function PilotDetailPage(): React.ReactElement {
             pilot={pilot}
             pilotId={pilotId!}
             onUpdate={() => loadPilots()}
+            isCreationFlow={creating === '1'}
           />
         ) : (
           <PilotCareerTab pilotId={pilotId!} />

@@ -17,12 +17,14 @@ import {
   resetCampaignStore,
   useCampaignStore as getCampaignStore,
 } from '@/stores/campaign/useCampaignStore';
+import { usePilotStore } from '@/stores/usePilotStore';
 import {
   createGuestCoopSession,
   createHostCoopSession,
 } from '@/types/campaign/CoopSession';
 
 import { ForceAssignments } from '../ForceAssignments';
+import { ForceCommand } from '../ForceCommand';
 
 const UNITS = ['Atlas', 'Marauder'].map((unitName) => ({
   unitId: `unit-${unitName.toLowerCase()}`,
@@ -144,4 +146,108 @@ it('puts the forces back when a co-op save is refused', async () => {
 it('offers a guest nothing to change', () => {
   open(createGuestCoopSession('match-1', 'ABC234'));
   expect(screen.queryByText('Units by Force')).toBeNull();
+});
+
+/** The commander and company controls of every force. */
+function Commands() {
+  const campaign = useStore(getCampaignStore(), (state) => state.campaign);
+  return (
+    campaign && (
+      <>
+        {Array.from(campaign.forces.values(), (force) => (
+          <ForceCommand
+            key={force.id}
+            campaign={campaign}
+            force={force}
+            indent={0}
+          />
+        ))}
+      </>
+    )
+  );
+}
+
+async function pick(testId: string, label: string): Promise<void> {
+  const select = screen.getByTestId(testId);
+  const option = within(select).getByRole<HTMLOptionElement>('option', {
+    name: label,
+  });
+  await act(async () => {
+    fireEvent.change(select, { target: { value: option.value } });
+  });
+}
+
+const forceNamed = (name: string) =>
+  Array.from(getCampaignStore().getState().campaign!.forces.values()).find(
+    (force) => force.name === name,
+  )!;
+
+it('makes a company, puts a lance in it and names its commander', async () => {
+  const rootId = open();
+  useCampaignRosterStore.setState({
+    units: UNITS.map((unit) => ({ ...unit, pilotId: `p-${unit.unitName}` })),
+    pilots: UNITS.map(
+      ({ unitName }, rankIndex) =>
+        ({
+          pilotId: `p-${unitName}`,
+          pilotName: `${unitName} Pilot`,
+          rankIndex: 0,
+          status: 'Active',
+          primaryRole: 'Pilot',
+          experienceLevel: rankIndex === 0 ? 'elite' : 'green',
+        }) as never,
+    ),
+  });
+  jest
+    .spyOn(usePilotStore.getState(), 'loadPilots')
+    .mockResolvedValue(undefined);
+  render(<Commands />);
+  await act(async () => {
+    fireEvent.change(screen.getByLabelText('New Force Name'), {
+      target: { value: 'First Company' },
+    });
+  });
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Add Company' }));
+  });
+  await addForce('Second Lance');
+  const company = forceNamed('First Company');
+  const lance = forceNamed('Second Lance');
+  expect(company.parentForceId).toBe(rootId);
+  // A company takes no unit.
+  expect(
+    within(screen.getByLabelText('Atlas')).queryByRole('option', {
+      name: 'First Company',
+    }),
+  ).toBeNull();
+
+  await pick(`force-parent-${lance.id}`, 'First Company');
+  expect(forceNamed('Second Lance').parentForceId).toBe(company.id);
+
+  await pick(`force-commander-${rootId}`, 'Marauder Pilot');
+  expect(forceNamed('Two Forces').commanderId).toBe('p-Marauder');
+  // The chosen commander leaves with their unit.
+  await move('Marauder', 'Second Lance');
+  expect(forceNamed('Two Forces').commanderId).toBeUndefined();
+});
+
+it('lets a guest read the commander but not pick one', () => {
+  open(createGuestCoopSession('match-1', 'ABC234'));
+  useCampaignRosterStore.setState({
+    units: [{ ...UNITS[0], pilotId: 'p-1' }],
+    pilots: [
+      {
+        pilotId: 'p-1',
+        pilotName: 'Ada',
+        rankIndex: 0,
+        status: 'Active',
+      } as never,
+    ],
+  });
+  jest
+    .spyOn(usePilotStore.getState(), 'loadPilots')
+    .mockResolvedValue(undefined);
+  render(<Commands />);
+  expect(screen.getByText('Commander: Ada')).toBeInTheDocument();
+  expect(screen.queryByRole('combobox')).toBeNull();
 });

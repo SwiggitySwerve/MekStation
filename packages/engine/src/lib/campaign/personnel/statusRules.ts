@@ -39,6 +39,13 @@ export function isRosterPilotSalaryEligible(entry: RosterStatus): boolean {
   );
 }
 
+/** A bondsman draws no pay: `Person.java:5468` (e7adc2c). */
+export function isRosterPilotPaid(
+  entry: RosterStatus & Pick<ICampaignRosterEntry, 'isBondsman'>,
+): boolean {
+  return !entry.isBondsman && isRosterPilotSalaryEligible(entry);
+}
+
 export function isRosterPilotDeployable(entry: RosterStatus): boolean {
   return (
     entry.status === CampaignPilotStatus.Active && !isRosterPilotDeparted(entry)

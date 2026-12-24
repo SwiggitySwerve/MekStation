@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 
 import { AwardGrid, AwardProgress } from '@/components/award';
+import { PilotAbilitiesPanel } from '@/components/pilots/PilotAbilitiesPanel';
 import { PilotProgressionPanel } from '@/components/pilots/PilotProgressionPanel';
 import { SPAList, type ISPAListEntry } from '@/components/spa';
 import { Card, CardSection, Notice, StatRow, StatList } from '@/components/ui';
@@ -14,6 +15,8 @@ export interface PilotOverviewTabProps {
   pilot: IPilot;
   pilotId: string;
   onUpdate: () => void;
+  /** True right after the pilot was created (`?creating=1`). */
+  isCreationFlow?: boolean;
 }
 
 interface CareerStats {
@@ -116,6 +119,7 @@ export function PilotOverviewTab({
   pilot,
   pilotId,
   onUpdate,
+  isCreationFlow = false,
 }: PilotOverviewTabProps): React.ReactElement {
   const isPersistent = pilot.type === PilotType.Persistent;
   const isActive =
@@ -141,8 +145,8 @@ export function PilotOverviewTab({
     };
   }, [isPersistent, pilot.battleRecords]);
 
-  // What a pilot who cannot advance owns, read only. The progression panel
-  // lists the abilities itself.
+  // What a pilot who cannot advance owns, read only. A pilot who can has
+  // the abilities editor.
   const spaEntries: readonly ISPAListEntry[] = useMemo(
     () =>
       (pilot.abilities ?? []).map((ref) => ({
@@ -158,7 +162,15 @@ export function PilotOverviewTab({
       <div className="space-y-6 lg:col-span-2">
         <WoundsCard wounds={pilot.wounds} />
         {isPersistent && isActive ? (
-          <PilotProgressionPanel pilot={pilot} onUpdate={onUpdate} />
+          <>
+            <PilotProgressionPanel pilot={pilot} onUpdate={onUpdate} />
+            <PilotAbilitiesPanel
+              pilot={pilot}
+              isCreationFlow={isCreationFlow}
+              onPilotChange={onUpdate}
+              embedded
+            />
+          </>
         ) : (
           <>
             <Notice tone="info" title="Progression Unavailable">

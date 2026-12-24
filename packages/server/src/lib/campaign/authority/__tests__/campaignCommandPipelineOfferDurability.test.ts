@@ -192,7 +192,7 @@ describe('campaign command pipeline contract-offer durability', () => {
 
     const result = await run(acceptContract(STORED_ID), 'cmd-absent');
 
-    // Distinct from every RULES refusal (`insufficient-standing`): an offer
+    // Distinct from every RULES refusal (`insufficient-funds`): an offer
     // that never reached the source is not one the rules turned down, and a
     // caller that conflates them retries the one that can never succeed.
     expect(result).toStrictEqual({

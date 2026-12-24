@@ -52,6 +52,7 @@ function baseState(): ICampaignAuthoritativeState {
       },
     },
     forceUnits: { 'force-a': ['unit-a'] },
+    forceCommand: { 'force-a': { commanderId: 'pilot-a' } },
     pilots: { 'pilot-a': { pilotId: 'pilot-a', name: 'Rook' } },
     contracts: {
       'contract-a': {

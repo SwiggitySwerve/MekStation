@@ -287,10 +287,12 @@ describe('the pilot of a seat', () => {
       abilities: ['edge_when_aero_ko', 'weapon_specialist'],
       designatedWeaponType: expect.any(String),
     });
-    const unit = buildHostGameUnitFromAdapted(entry, GameSide.Player, {
-      id: entry.unitRef,
-      weapons: [],
-    } as unknown as IAdaptedUnit);
+    const unit = buildHostGameUnitFromAdapted(
+      entry,
+      GameSide.Player,
+      { id: entry.unitRef, weapons: [] } as unknown as IAdaptedUnit,
+      [],
+    );
     expect(unit).toMatchObject({
       pilotRef: 'Ace Ann',
       abilities: ['edge_when_aero_ko', 'weapon_specialist'],

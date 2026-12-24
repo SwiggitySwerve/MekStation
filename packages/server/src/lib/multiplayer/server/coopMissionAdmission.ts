@@ -106,15 +106,21 @@ function pilotSkills({
   return skills && { gunnery: skills.gunnery, piloting: skills.piloting };
 }
 
-/** From the pilot's own record, or a recruit's offer when there is none yet. */
-function pilotAbilities({
-  pilotId,
-  statblockData,
-}: SerializedCampaignRosterEntry): PilotAbilityProjection {
+/**
+ * From the pilot's own record, or a recruit's offer when there is none yet.
+ * These replace the hosted unit's, so they take the match's rules too.
+ */
+function pilotAbilities(
+  { pilotId, statblockData }: SerializedCampaignRosterEntry,
+  optionalRules: readonly string[] | undefined,
+): PilotAbilityProjection {
   const record = getPilotRepository().getById(pilotId);
   return record
-    ? projectAssignedPilotAbilities(record)
-    : projectSkirmishPilotAbilities({ abilities: statblockData?.abilityIds });
+    ? projectAssignedPilotAbilities(record, optionalRules)
+    : projectSkirmishPilotAbilities(
+        { abilities: statblockData?.abilityIds },
+        optionalRules,
+      );
 }
 
 /** How many battles the saved contract already counts. */
@@ -286,7 +292,8 @@ export function admitCoopMission(
       pilotWounds: pilotBattleWounds(pilot && deserializeRosterEntry(pilot)),
       pilotId: pilot?.pilotId,
       skills: pilot && pilotSkills(pilot),
-      pilotAbilities: pilot && pilotAbilities(pilot),
+      pilotAbilities:
+        pilot && pilotAbilities(pilot, body.config?.optionalRules),
     });
   }
   const playerUnits = body.unitBootstrap

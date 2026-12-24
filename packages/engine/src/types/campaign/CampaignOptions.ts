@@ -116,6 +116,11 @@ export interface ICampaignOptions {
   readonly turnoverCommanderImmune: boolean;
   readonly turnoverPayoutMultiplier: number;
 
+  /** People tire in battle and rest on Mondays; absent means off. */
+  readonly useFatigue?: boolean;
+  /** Fatigue one battle adds; absent means 1. */
+  readonly fatigueRate?: number;
+
   readonly trackFactionStanding: boolean;
   readonly regardChangeMultiplier: number;
 

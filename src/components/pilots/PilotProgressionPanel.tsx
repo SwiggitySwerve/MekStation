@@ -1,9 +1,8 @@
 /**
  * Pilot Progression Panel
  *
- * Displays pilot XP, skills, and upgrade options. Hosts the SPA editor
- * via `<PilotAbilitiesPanel>` (Phase 5 Wave 2a) — the legacy
- * `AbilityPurchaseModal` was retired so we don't ship two SPA UIs.
+ * Displays pilot XP, skills and skill upgrades. Abilities are not here: each
+ * screen mounts `<PilotAbilitiesPanel>` in its own place.
  */
 
 import React, { useState } from 'react';
@@ -21,7 +20,6 @@ import {
 } from '@/types/pilot';
 
 import { CombatSkills, type SkillName } from './CombatSkills';
-import { PilotAbilitiesPanel } from './PilotAbilitiesPanel';
 
 interface PilotProgressionPanelProps {
   /** The pilot to display progression for */
@@ -63,14 +61,6 @@ export function PilotProgressionPanel({
     }
   };
 
-  // The Phase 5 SPA editor decides creation-flow gating from the URL
-  // query (`?creating=1`) so the create page can hand off to the detail
-  // page without forking layout. Outside that window the panel renders
-  // the same chrome but disables Remove + flaws + origin-only.
-  const isCreationFlow =
-    typeof window !== 'undefined' &&
-    new URLSearchParams(window.location.search).get('creating') === '1';
-
   return (
     <div className="space-y-6" data-testid="pilot-progression-panel">
       <Card
@@ -99,14 +89,6 @@ export function PilotProgressionPanel({
         }}
       />
 
-      <PilotAbilitiesPanel
-        pilot={pilot}
-        isCreationFlow={isCreationFlow}
-        onPilotChange={onUpdate}
-        embedded
-      />
-
-      {/* Skill and ability actions share the store's one error. */}
       <Notice>{error}</Notice>
     </div>
   );

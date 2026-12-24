@@ -560,6 +560,39 @@ describe('Pilot Detail Page', () => {
     });
   });
 
+  describe('Abilities', () => {
+    it('offers the abilities editor once, and no second list of them', async () => {
+      await act(async () => {
+        renderPage();
+      });
+
+      expect(screen.getAllByTestId('add-ability-btn')).toHaveLength(1);
+      expect(screen.queryByText('Special Abilities')).not.toBeInTheDocument();
+      expect(screen.queryByText('Creation flow')).not.toBeInTheDocument();
+    });
+
+    it('opens the editor in the creation flow after ?creating=1', async () => {
+      mockQuery = { id: 'pilot-001', creating: '1' };
+
+      await act(async () => {
+        renderPage();
+      });
+
+      expect(screen.getByText('Creation flow')).toBeInTheDocument();
+    });
+
+    it('lists the abilities of a pilot who can no longer advance', async () => {
+      mockQuery = { id: 'pilot-004' };
+
+      await act(async () => {
+        renderPage();
+      });
+
+      expect(screen.getByText('Special Abilities')).toBeInTheDocument();
+      expect(screen.queryByTestId('add-ability-btn')).not.toBeInTheDocument();
+    });
+  });
+
   describe('Tab Navigation', () => {
     it('renders Overview and Career History tabs', async () => {
       await act(async () => {

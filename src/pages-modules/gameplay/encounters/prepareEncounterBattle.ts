@@ -83,6 +83,7 @@ export async function prepareEncounterBattle({
     readCampaignDesign: campaignId
       ? (unit) => fetchAssignedDesign(campaignId, unit)
       : undefined,
+    optionalRules: gameConfig?.optionalRules,
   });
   if (!prepared.playerAdapted.length || !prepared.opponentAdapted.length)
     throw new Error('Failed to load unit data for one or both forces');
