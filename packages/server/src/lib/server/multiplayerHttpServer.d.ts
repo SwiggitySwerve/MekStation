@@ -1,4 +1,4 @@
-import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 import type { ParsedUrlQuery } from 'node:querystring';
 import type { Duplex } from 'node:stream';
 
@@ -41,4 +41,4 @@ export function resolveListener(options: {
 
 export function startMultiplayerHttpServer(
   options: IMultiplayerHttpServerOptions,
-): Promise<void>;
+): Promise<Server>;

@@ -261,6 +261,7 @@ describe('prebuilt standalone server runtime', () => {
       evaluateEntryRequest: 'function',
     });
     expect(exportTypes(written[1])).toEqual({
+      attachHomeDoor: 'function',
       bindCampaignSyncConnection: 'function',
       bindMultiplayerSocketConnection: 'function',
       bootstrapMultiplayerServer: 'function',
