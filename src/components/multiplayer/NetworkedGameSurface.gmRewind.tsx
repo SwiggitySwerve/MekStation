@@ -20,7 +20,7 @@ import {
 } from './GmRewindPreviewDialog';
 import { dispatchWhenArmed, rewindPreviewArm } from './gmRewindPreviewPhrasing';
 
-export interface INetworkedGmRewindControlsProps {
+export interface IGmRewindProducers {
   /**
    * Asks the authority what a rewind would touch. Commits nothing. Without
    * a revision it asks for the newest point the battle can go back to.
@@ -37,28 +37,39 @@ export interface INetworkedGmRewindControlsProps {
    * after a `committed` result — a refusal must stay on screen.
    */
   readonly onConfirmRewind?: ConfirmGmRewind;
-  /**
-   * The battle waits, or this page catches up, as it does after every rewind.
-   * No new rewind starts then, but the answer to the last one stays readable.
-   */
-  readonly paused?: boolean;
+}
+
+interface INetworkedGmRewindControlsProps {
+  readonly rewind: IGmRewindFlow;
+  /** The battle waits, or this page catches up. No new rewind starts then. */
+  readonly paused: boolean;
+}
+
+export interface IGmRewindFlow {
+  /** Opens the dialog on a new question; absent without a producer. */
+  readonly ask?: () => void;
+  /** Where focus lands when the button the dialog was opened from is gone. */
+  readonly controlsRef: React.RefObject<HTMLDivElement | null>;
+  /** The open dialog, or null. */
+  readonly dialog: React.ReactElement | null;
 }
 
 const NONE: readonly never[] = [];
 
-export function NetworkedGmRewindControls({
+/**
+ * The question, its answer and the dialog. The surface holds this, not the
+ * controls: after every rewind the page drops its copy of the battle and
+ * builds it again, and the answer has to stay readable meanwhile.
+ */
+export function useGmRewindFlow({
   onPreviewRewind,
   rewindPoints = NONE,
   events = NONE,
   onConfirmRewind,
-  paused = false,
-}: INetworkedGmRewindControlsProps): React.ReactElement {
-  const surfaceRef = useRef<HTMLDivElement | null>(null);
-  const previewReasonId = useId();
+}: IGmRewindProducers): IGmRewindFlow {
+  const controlsRef = useRef<HTMLDivElement | null>(null);
   const [open, setOpen] = useState(false);
   const [outcome, setOutcome] = useState<GmRewindPreviewOutcome | null>(null);
-
-  const previewArm = rewindPreviewArm(onPreviewRewind !== undefined, paused);
 
   const latestAskRef = useRef(0);
 
@@ -85,9 +96,44 @@ export function NetworkedGmRewindControls({
     [onPreviewRewind],
   );
 
+  return {
+    ask:
+      onPreviewRewind &&
+      (() => {
+        void askForPreview();
+      }),
+    controlsRef,
+    dialog: open ? (
+      <GmRewindPreviewDialog
+        outcome={outcome}
+        points={rewindPoints}
+        events={events}
+        onChoosePoint={(revision) => {
+          void askForPreview(revision);
+        }}
+        fallbackFocusRef={controlsRef}
+        onRetryPreview={() => {
+          void askForPreview();
+        }}
+        onConfirmRewind={onConfirmRewind}
+        onCancel={() => {
+          setOpen(false);
+          setOutcome(null);
+        }}
+      />
+    ) : null,
+  };
+}
+
+export function NetworkedGmRewindControls({
+  rewind: { ask, controlsRef },
+  paused,
+}: INetworkedGmRewindControlsProps): React.ReactElement {
+  const previewReasonId = useId();
+  const previewArm = rewindPreviewArm(ask !== undefined, paused);
   return (
     <div
-      ref={surfaceRef}
+      ref={controlsRef}
       data-testid="networked-gm-rewind-controls"
       // Programmatically focusable so focus has somewhere to land when the
       // control the dialog was opened from is gone. Never in the tab order.
@@ -102,9 +148,7 @@ export function NetworkedGmRewindControls({
           previewArm.disabledReason !== null ? previewReasonId : undefined
         }
         onClick={() => {
-          dispatchWhenArmed(previewArm, () => {
-            void askForPreview();
-          });
+          dispatchWhenArmed(previewArm, () => ask?.());
         }}
         className="min-h-[44px] rounded border border-sky-500/50 bg-sky-600/20 px-3 py-1.5 text-sm font-medium text-sky-200 hover:bg-sky-600/30 focus:ring-2 focus:ring-sky-400 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
       >
@@ -119,26 +163,6 @@ export function NetworkedGmRewindControls({
         >
           {previewArm.disabledReason}
         </p>
-      )}
-
-      {open && (
-        <GmRewindPreviewDialog
-          outcome={outcome}
-          points={rewindPoints}
-          events={events}
-          onChoosePoint={(revision) => {
-            void askForPreview(revision);
-          }}
-          fallbackFocusRef={surfaceRef}
-          onRetryPreview={() => {
-            void askForPreview();
-          }}
-          onConfirmRewind={onConfirmRewind}
-          onCancel={() => {
-            setOpen(false);
-            setOutcome(null);
-          }}
-        />
       )}
     </div>
   );

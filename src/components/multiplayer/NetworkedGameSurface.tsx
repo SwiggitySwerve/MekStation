@@ -85,7 +85,11 @@ import {
 } from './NetworkedGameSurface.actionContext';
 import { markBoardSelection } from './NetworkedGameSurface.boardMarks';
 import { ConcedeControl } from './NetworkedGameSurface.concede';
-import { NetworkedGmRewindControls } from './NetworkedGameSurface.gmRewind';
+import {
+  NetworkedGmRewindControls,
+  useGmRewindFlow,
+  type IGmRewindFlow,
+} from './NetworkedGameSurface.gmRewind';
 import styles from './NetworkedGameSurface.module.css';
 import {
   NetworkedMoveOverlay,
@@ -224,7 +228,20 @@ export interface INetworkedGameSurfaceProps {
  *   - otherwise the tactical map + `PhaseBanner` + `NetworkedActionBar`,
  *     with the `MatchPauseOverlay` layered on top while paused.
  */
-export function NetworkedGameSurface({
+export function NetworkedGameSurface(
+  props: INetworkedGameSurfaceProps,
+): React.ReactElement {
+  const rewind = useGmRewindFlow({ ...props, events: props.mirrorEvents });
+  return (
+    <>
+      <NetworkedBattle {...props} rewind={rewind} />
+      {rewind.dialog}
+    </>
+  );
+}
+
+function NetworkedBattle({
+  rewind,
   playerAdapted,
   mirrorSession,
   fitViewport = false,
@@ -242,16 +259,15 @@ export function NetworkedGameSurface({
   hostPlayerId,
   onTakeOver,
   onMarkSeatAi,
-  onPreviewRewind,
-  rewindPoints,
-  onConfirmRewind,
   clientLifecycle = LIVE_CLIENT_LIFECYCLE,
   projectionSignal = null,
   spectator = false,
   verifiedLocalSide,
   unitOwners,
   movementCapabilities,
-}: INetworkedGameSurfaceProps): React.ReactElement {
+}: INetworkedGameSurfaceProps & {
+  readonly rewind: IGmRewindFlow;
+}): React.ReactElement {
   // Map-selection state owned here so the action bar stays a controlled
   // presentational component (D3 — the surface is the single source of
   // selection truth).
@@ -632,13 +648,7 @@ export function NetworkedGameSurface({
             the raw player id - a spectator holding the host's id is still a
             spectator - and the lobby route is their only mount. */}
       {authorityProjection.viewerRole === 'host-gm' && !spectator && (
-        <NetworkedGmRewindControls
-          onPreviewRewind={onPreviewRewind}
-          rewindPoints={rewindPoints}
-          events={mirrorEvents}
-          onConfirmRewind={onConfirmRewind}
-          paused={paused}
-        />
+        <NetworkedGmRewindControls rewind={rewind} paused={paused} />
       )}
 
       <NetworkedCommandResultFeed results={commandResults} />

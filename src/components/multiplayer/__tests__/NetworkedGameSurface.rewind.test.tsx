@@ -294,6 +294,10 @@ describe('NetworkedGameSurface — the preview flow', () => {
     await screen.findByTestId('gm-rewind-committed');
     rerender(surface({ ...answers, status: 'paused' }));
     expect(screen.getByTestId('gm-rewind-committed')).toBeInTheDocument();
+    // The page then drops its copy of the battle and builds it again.
+    rerender(surface({ ...answers, mirrorSession: null, mirrorEvents: [] }));
+    expect(screen.getByTestId('gm-rewind-committed')).toBeInTheDocument();
+    rerender(surface({ ...answers, status: 'paused' }));
     await userEvent.click(screen.getByTestId('gm-rewind-cancel'));
     expect(
       screen.getByTestId('networked-gm-rewind-preview-btn'),
