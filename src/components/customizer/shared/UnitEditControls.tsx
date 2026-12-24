@@ -12,24 +12,17 @@ import { getUnitStore } from '@/stores/unitStoreRegistry';
 
 export function UnitEditControls({
   unitId,
-  compact = false,
 }: {
   unitId: string;
-  /** Icon-only buttons for hosts that share a band with other controls. */
-  compact?: boolean;
 }): React.ReactElement | null {
   const store = getUnitStore(unitId);
-  return store ? (
-    <StoreEditControls key={unitId} store={store} compact={compact} />
-  ) : null;
+  return store ? <StoreEditControls key={unitId} store={store} /> : null;
 }
 
 export function StoreEditControls({
   store,
-  compact = false,
 }: {
   store: StoreApi<UnitStore>;
-  compact?: boolean;
 }): React.ReactElement {
   const history = getUnitEditHistory(store);
   const state = useStore(history);
@@ -89,11 +82,6 @@ export function StoreEditControls({
     return () => window.removeEventListener('keydown', handleKey);
   }, [history, perform]);
 
-  // Compact hosts get ghost icon buttons (no border, even when disabled),
-  // like the header's other icon commands. Enabled ones take the primary
-  // text colour so they read clearly brighter than the dimmed disabled state.
-  const variant = compact ? 'ghost' : 'secondary';
-  const buttonClass = `disabled:!text-text-theme-muted disabled:!opacity-50 !min-h-11 ${compact ? '!h-11 !w-11 !p-0 disabled:!border-transparent enabled:!text-text-theme-primary' : '!px-3'}`;
   return (
     <div
       className="flex shrink-0 items-center gap-1"
@@ -101,7 +89,8 @@ export function StoreEditControls({
       aria-label="Edit history"
     >
       <Button
-        variant={variant}
+        variant="ghost"
+        className="min-w-11"
         disabled={!state.canUndo}
         aria-label={state.undoLabel ? `Undo: ${state.undoLabel}` : 'Undo'}
         title={
@@ -109,14 +98,13 @@ export function StoreEditControls({
             ? `Undo: ${state.undoLabel} (Ctrl/Cmd+Z)`
             : 'No edits to undo this session'
         }
-        className={buttonClass}
         onClick={() => perform('undo')}
       >
         <AppIcon name="undo" size="inline" />
-        {!compact && 'Undo'}
       </Button>
       <Button
-        variant={variant}
+        variant="ghost"
+        className="min-w-11"
         disabled={!state.canRedo}
         aria-label={state.redoLabel ? `Redo: ${state.redoLabel}` : 'Redo'}
         title={
@@ -124,11 +112,9 @@ export function StoreEditControls({
             ? `Redo: ${state.redoLabel} (Ctrl/Cmd+Shift+Z)`
             : 'No edits to redo this session'
         }
-        className={buttonClass}
         onClick={() => perform('redo')}
       >
         <AppIcon name="redo" size="inline" />
-        {!compact && 'Redo'}
       </Button>
     </div>
   );

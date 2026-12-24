@@ -27,6 +27,7 @@ import { ceilToHalfTon, isValidWeight } from '@/utils/physical/weightUtils';
 import { ArmorActions } from '../shared/ArmorParts';
 import { useArmorTonnageInput } from '../shared/useArmorTonnageInput';
 import { customizerStyles as cs } from '../styles';
+import { AerospaceArmorDiagram } from './AerospaceArmorDiagram';
 import {
   AerospaceArcAllocationSection,
   AerospaceArmorConfigFields,
@@ -36,6 +37,7 @@ import {
   buildFwsArmorTabViewModel,
   parseFwsArmorTypeSelection,
 } from './fwsArmorTabPresentation';
+import { useAerospaceArmorAutoAllocate } from './useAerospaceArmorAutoAllocate';
 
 // =============================================================================
 // Constants
@@ -148,7 +150,7 @@ export function AerospaceArmorTab({
   const setSupportRating = useAerospaceStore((s) => s.setSupportRating);
   const setArmorTonnage = useAerospaceStore((s) => s.setArmorTonnage);
   const setArcArmor = useAerospaceStore((s) => s.setArcArmor);
-  const autoAllocateArmor = useAerospaceStore((s) => s.autoAllocateArmor);
+  const autoAllocate = useAerospaceArmorAutoAllocate();
   const clearAllArmor = useAerospaceStore((s) => s.clearAllArmor);
 
   // Calculate derived values
@@ -277,8 +279,8 @@ export function AerospaceArmorTab({
 
   const handleAutoAllocate = useCallback(() => {
     if (readOnly || !canAutoAllocate) return;
-    autoAllocateArmor();
-  }, [readOnly, canAutoAllocate, autoAllocateArmor]);
+    autoAllocate();
+  }, [readOnly, canAutoAllocate, autoAllocate]);
 
   const handleMaximizeArmor = useCallback(() => {
     if (readOnly || !canMaximize || !Number.isFinite(maxUsefulTonnage)) return;
@@ -299,7 +301,7 @@ export function AerospaceArmorTab({
       className={`${cs.panel.main} ${className}`}
       data-testid="aerospace-armor-tab"
     >
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-3">
         {/* Armor Configuration Section */}
         <section data-testid="aerospace-armor-config-section">
           <h3 className={cs.text.sectionTitle}>Armor Configuration</h3>
@@ -338,6 +340,11 @@ export function AerospaceArmorTab({
             onClear={clearAllArmor}
             canAutoAllocate={canAutoAllocate}
             canMaximize={canMaximize}
+            offReason={
+              fwsView?.unavailableReason
+                ? { id: unavailableId }
+                : { text: 'Raise the armor weight to get points to allocate.' }
+            }
             readOnly={readOnly}
             testIds={{
               autoAllocate: 'aerospace-armor-auto-allocate',
@@ -355,6 +362,8 @@ export function AerospaceArmorTab({
           readOnly={readOnly}
           onArcArmorChange={handleArcArmorChange}
         />
+
+        <AerospaceArmorDiagram className="lg:col-span-2 xl:col-span-1" />
       </div>
     </div>
   );

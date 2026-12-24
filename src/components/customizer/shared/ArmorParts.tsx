@@ -1,5 +1,5 @@
 /** The parts of the armor tab that the unit types share. */
-import React from 'react';
+import React, { useId } from 'react';
 
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -54,7 +54,7 @@ export function unallocatedTone(
   return points < 0 ? 'error' : 'warning';
 }
 
-/** The points and limits of the design, two in a row; warnings go below. */
+/** The points and limits of the design, one name and number per line; warnings go below. */
 export function ArmorFigures({
   figures,
   children,
@@ -66,12 +66,12 @@ export function ArmorFigures({
 }): React.ReactElement {
   return (
     <div className={`${cs.panel.summary} mb-4`} data-testid={testId}>
-      <dl className="grid grid-cols-2 gap-2 text-sm">
+      <dl className="grid gap-1 text-sm">
         {figures.map(({ label, value, tone, testId: figureTestId }) => (
-          <div key={label} className="flex flex-wrap gap-x-2">
+          <div key={label} className="flex justify-between gap-2">
             <dt className={cs.text.label}>{label}</dt>
             <dd
-              className={tone ? figureTones[tone] : cs.text.value}
+              className={`text-right tabular-nums ${tone ? figureTones[tone] : cs.text.value}`}
               data-testid={figureTestId}
             >
               {value}
@@ -90,6 +90,7 @@ export function ArmorActions({
   onClear,
   canAutoAllocate = true,
   canMaximize = true,
+  offReason,
   readOnly,
   testIds,
 }: {
@@ -98,23 +99,26 @@ export function ArmorActions({
   onClear: () => void;
   canAutoAllocate?: boolean;
   canMaximize?: boolean;
+  /** Why Auto-Allocate is off: a sentence to show, or the id of a visible one. */
+  offReason?: { text: string } | { id: string };
   readOnly: boolean;
   testIds?: { autoAllocate?: string; maximize?: string; clear?: string };
 }): React.ReactElement {
+  const noteId = useId();
+  const off = !readOnly && !canAutoAllocate ? offReason : undefined;
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <Button
         type="button"
-        variant="primary"
         onClick={onAutoAllocate}
         disabled={readOnly || !canAutoAllocate}
+        aria-describedby={off && ('id' in off ? off.id : noteId)}
         data-testid={testIds?.autoAllocate}
       >
         Auto-Allocate
       </Button>
       <Button
         type="button"
-        variant="primary"
         onClick={onMaximize}
         disabled={readOnly || !canMaximize}
         data-testid={testIds?.maximize}
@@ -126,6 +130,11 @@ export function ArmorActions({
         disabled={readOnly}
         data-testid={testIds?.clear}
       />
+      {off && 'text' in off && (
+        <p id={noteId} className={cs.text.label}>
+          {off.text}
+        </p>
+      )}
     </div>
   );
 }

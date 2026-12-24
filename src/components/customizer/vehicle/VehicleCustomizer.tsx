@@ -12,9 +12,10 @@ import { StoreApi } from 'zustand';
 import { VEHICLE_TABS } from '@/components/customizer/shared/tabRegistry';
 import {
   nonMechPanelProps,
+  editorStatsClass,
   focusTabPanel,
 } from '@/components/customizer/tabs/customizerTabPanel';
-import { CustomizerTabs } from '@/components/customizer/tabs/CustomizerTabs';
+import { FamilySectionBar } from '@/components/customizer/tabs/FamilySectionBar';
 import { useCustomizerTabShell } from '@/components/customizer/tabs/useCustomizerTabShell';
 import { useEquipmentRegistry } from '@/hooks/useEquipmentRegistry';
 import { VehicleStoreContext, VehicleStore } from '@/stores/useVehicleStore';
@@ -90,19 +91,19 @@ export function VehicleCustomizer({
       >
         {/* Status Bar */}
         <VehicleStatusBar
-          preview={activeTab === 'preview'}
+          className={editorStatsClass(activeTab)}
           onNavigate={(tabId) => {
             tabBarProps.onTabChange(tabId);
             focusTabPanel(tabId);
           }}
+          sectionBar={(checks) => (
+            <FamilySectionBar
+              {...tabBarProps}
+              readOnly={readOnly}
+              checks={checks}
+            />
+          )}
         >
-          {/* Tab Bar */}
-          <CustomizerTabs
-            {...tabBarProps}
-            readOnly={readOnly}
-            data-testid="vehicle-tab-bar"
-          />
-
           {/* Main Content Area */}
           <div className="flex min-h-0 flex-1 overflow-hidden">
             {/* Tab Content */}
@@ -113,13 +114,15 @@ export function VehicleCustomizer({
               {TabComponent && <TabComponent readOnly={readOnly} />}
             </div>
 
-            {/* Vehicle Diagram Sidebar (visible on large screens) */}
-            <div className="border-border-theme bg-surface-base hidden w-64 overflow-auto border-l p-4 lg:block">
-              <h3 className="text-text-theme-primary mb-3 text-sm font-semibold">
-                Vehicle Overview
-              </h3>
-              <VehicleDiagram />
-            </div>
+            {/* The Armor tab shows this diagram beside its rows. */}
+            {activeTab !== 'armor' && (
+              <div className="border-border-theme bg-surface-base hidden w-64 overflow-auto border-l p-4 lg:block">
+                <h3 className="text-text-theme-primary mb-3 text-sm font-semibold">
+                  Vehicle Overview
+                </h3>
+                <VehicleDiagram />
+              </div>
+            )}
           </div>
         </VehicleStatusBar>
       </div>

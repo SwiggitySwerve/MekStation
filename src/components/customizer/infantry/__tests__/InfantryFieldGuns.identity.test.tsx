@@ -21,6 +21,7 @@ import fs from 'fs';
 import path from 'path';
 import React from 'react';
 
+import { CustomizerConfirmationProvider } from '@/components/customizer/dialogs/CustomizerConfirmationProvider';
 import * as useInfantryStoreModule from '@/stores/useInfantryStore';
 import {
   createInfantryStore,
@@ -44,6 +45,7 @@ import {
 } from '@/utils/serialization/CustomUnitSerializer';
 
 import { InfantryBuildTab } from '../InfantryBuildTab';
+import { InfantryCustomizer } from '../InfantryCustomizer';
 import { InfantryFieldGunsTab } from '../InfantryFieldGunsTab';
 
 const INFANTRY_DIR = 'public/data/units/infantry';
@@ -92,6 +94,24 @@ function renderFieldGunView(
       )}
     </InfantryStoreContext.Provider>,
   );
+}
+
+/**
+ * The build tab has no weight readout of its own: mounts the editor on the
+ * same store and returns the Transport Wt cell of its statistics strip.
+ */
+function renderTransportWeightCell(
+  store: ReturnType<typeof createInfantryStore>,
+): HTMLElement {
+  const { container } = render(
+    <CustomizerConfirmationProvider
+      scope={{ unitId: store.getState().id, unitType: 'Infantry' }}
+    >
+      <InfantryCustomizer store={store} initialTab="platoon" />
+    </CustomizerConfirmationProvider>,
+  );
+  return within(container).getByText('Transport Wt')
+    .parentElement as HTMLElement;
 }
 
 function getFieldGunsPanel(): HTMLElement {
@@ -169,6 +189,13 @@ describe.each(VIEWS)(
       );
       expect(firstRowNode).not.toBeNull();
       expect(thirdRowNode).not.toBeNull();
+      const crew = store
+        .getState()
+        .fieldGuns.reduce((sum, gun) => sum + gun.crewCount, 0);
+      const { squadSize, numberOfSquads } = store.getState();
+      expect(panel).toHaveTextContent(
+        `Field gun crew: ${crew} of ${squadSize * numberOfSquads} troopers`,
+      );
 
       const select = getAddFieldGunSelect();
       const ac5Option = select.querySelector(
@@ -267,6 +294,8 @@ describe.each(VIEWS)(
       renderFieldGunView(kind, store);
 
       expect(duplicateKeyErrors(consoleErrorSpy)).toEqual([]);
+      const weightCell =
+        kind === 'buildTab' ? renderTransportWeightCell(store) : null;
       expect(getFieldGunRemoveButtons()).toHaveLength(2);
       const panel = getFieldGunsPanel();
       const siblingRowNode = panel.querySelector(
@@ -305,9 +334,11 @@ describe.each(VIEWS)(
         initialWeight.weightExact - 10,
         9,
       );
-      if (kind === 'buildTab') {
+      if (weightCell) {
         expect(
-          screen.getByText(formatTons(oneLeftWeight.carryingTons, 1)),
+          within(weightCell).getByText(
+            formatTons(oneLeftWeight.carryingTons, 1),
+          ),
         ).toBeInTheDocument();
       }
       expect(calculateUnitBV(saveUnit(store.getState()))).toBe(
@@ -330,9 +361,11 @@ describe.each(VIEWS)(
         initialWeight.weightExact - 22,
         9,
       );
-      if (kind === 'buildTab') {
+      if (weightCell) {
         expect(
-          screen.getByText(formatTons(zeroLeftWeight.carryingTons, 1)),
+          within(weightCell).getByText(
+            formatTons(zeroLeftWeight.carryingTons, 1),
+          ),
         ).toBeInTheDocument();
       }
       const savedZero = saveUnit(store.getState());

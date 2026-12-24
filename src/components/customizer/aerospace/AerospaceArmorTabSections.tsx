@@ -26,7 +26,6 @@ import {
 } from '../shared/ArmorParts';
 import { customizerStyles as cs } from '../styles';
 import { SelectOptions, type SelectOption } from '../tabs/SelectOptions';
-import { AerospaceArmorDiagram } from './AerospaceArmorDiagram';
 import { getAerospaceArmorArcs } from './aerospaceLocationLabels';
 
 export interface AerospaceArmorConfigFieldsProps {
@@ -268,11 +267,6 @@ export function AerospaceArcAllocationSection({
             }}
           />
         ))}
-      </div>
-
-      {/* Aerospace Armor Diagram */}
-      <div className="mt-6">
-        <AerospaceArmorDiagram />
       </div>
     </section>
   );

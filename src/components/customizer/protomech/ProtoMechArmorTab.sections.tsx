@@ -37,11 +37,11 @@ export function ProtoMechArmorAllocationSection({
         <div className="flex gap-2">
           <Button
             type="button"
-            variant="primary"
+            className="whitespace-nowrap"
             onClick={controls.handleAutoAllocateArmor}
             disabled={readOnly}
           >
-            Auto
+            Auto-Allocate
           </Button>
           <ClearButton
             onClick={controls.handleClearAllArmor}

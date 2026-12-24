@@ -19,9 +19,8 @@ const text = {
   subsection:
     'text-xs font-semibold tracking-wider uppercase text-text-theme-secondary',
 
-  /** Section/panel title */
-  sectionTitle:
-    'text-sm font-semibold tracking-wide text-text-theme-primary mb-4',
+  /** The same card title with its gap to the fields below */
+  sectionTitle: 'text-lg font-semibold text-text-theme-primary mb-4',
 
   /** Form field label */
   label: 'text-sm text-text-theme-secondary',

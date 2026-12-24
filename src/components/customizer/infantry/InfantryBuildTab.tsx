@@ -1,7 +1,6 @@
 import React from 'react';
 
 import { useInfantryStore } from '@/stores/useInfantryStore';
-import { computeInfantryStateCarryingWeight } from '@/unit-editor/infantryState';
 
 import { UnitIdentityCard } from '../shared/EditorParts';
 import {
@@ -13,9 +12,7 @@ import {
   InfantryWeaponsSection,
 } from './InfantryBuildTab.sections';
 import { InfantryFieldGunsSection } from './InfantryFieldGunsSection';
-import { InfantryPlatoonCounter } from './InfantryPlatoonCounter';
 import { InfantryProtectionSection } from './InfantryProtectionSection';
-import { InfantryStatusBar } from './InfantryStatusBar';
 
 interface InfantryBuildTabProps {
   readOnly?: boolean;
@@ -27,7 +24,6 @@ export function InfantryBuildTab({
   platoonOnly = false,
 }: InfantryBuildTabProps): React.ReactElement {
   const state = useInfantryStore((s) => s);
-  const carryingWeight = computeInfantryStateCarryingWeight(state);
   const platoonControls = useInfantryPlatoonControls(readOnly);
   const protectionControls = useInfantryProtectionControls(
     platoonControls.infantryMotive,
@@ -57,15 +53,6 @@ export function InfantryBuildTab({
           <InfantryFieldGunsSection readOnly={readOnly} />
         </>
       )}
-      <InfantryStatusBar
-        platoonStrength={platoonControls.platoonStrength}
-        groundMP={platoonControls.groundMP}
-        jumpMP={platoonControls.jumpMP}
-        fieldGuns={state.fieldGuns}
-        armorKit={protectionControls.armorKit}
-        carryingWeight={carryingWeight}
-      />
-      <InfantryPlatoonCounter />
     </div>
   );
 }

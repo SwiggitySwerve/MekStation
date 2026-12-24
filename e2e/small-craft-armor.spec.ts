@@ -92,9 +92,7 @@ for (const width of [390, 1440]) {
           await armorTab(page);
           const tab = page.getByTestId('aerospace-armor-tab');
           const left = tab.getByTestId('aerospace-arc-input-Left Wing');
-          const right = tab.getByTestId(
-            'aerospace-arc-diagram-input-Right Wing',
-          );
+          const right = tab.getByTestId('aerospace-arc-input-Right Wing');
           await expect(left).toBeEnabled();
           expect(await left.getAttribute('max')).toBeNull();
           expect(await right.getAttribute('max')).toBeNull();

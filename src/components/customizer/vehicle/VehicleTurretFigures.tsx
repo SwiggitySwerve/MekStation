@@ -137,21 +137,28 @@ export function VehicleTurretFigures({
   const weights = computeVehicleWeightFigures(state, (id, isAmmo) =>
     resolveCatalogMountedEquipment(id, isAmmo, isReady),
   );
+  // Weight left on a turret that is gone still needs its figures.
+  const showPrimary = turret !== null || weights.turretMounted !== 0;
+  const showSecondary =
+    !isVTOL &&
+    (secondaryTurret !== null || weights.secondaryTurretMounted !== 0);
   return (
     <div className="mt-4 min-w-0 space-y-3">
-      <TurretFigurePanel
-        title={isVTOL ? 'Chin Turret' : 'Primary Turret'}
-        installed={turret !== null}
-        mounted={weights.turretMounted}
-        equipment={weights.turretEquipment}
-        mechanism={weights.turret}
-        summary={weights.primarySummary}
-        isOmni={isOmni}
-        overloaded={weights.primaryAllowanceOverloaded}
-        isReady={isReady}
-        isUnavailable={isUnavailable}
-      />
-      {!isVTOL && (
+      {showPrimary && (
+        <TurretFigurePanel
+          title={isVTOL ? 'Chin Turret' : 'Primary Turret'}
+          installed={turret !== null}
+          mounted={weights.turretMounted}
+          equipment={weights.turretEquipment}
+          mechanism={weights.turret}
+          summary={weights.primarySummary}
+          isOmni={isOmni}
+          overloaded={weights.primaryAllowanceOverloaded}
+          isReady={isReady}
+          isUnavailable={isUnavailable}
+        />
+      )}
+      {showSecondary && (
         <TurretFigurePanel
           title="Secondary Turret"
           installed={secondaryTurret !== null}

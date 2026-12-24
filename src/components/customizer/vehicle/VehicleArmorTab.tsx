@@ -15,6 +15,7 @@ import { isValidWeight } from '@/utils/physical/weightUtils';
 import { ArmorActions, ArmorLocationRow } from '../shared/ArmorParts';
 import { useArmorTonnageInput } from '../shared/useArmorTonnageInput';
 import { customizerStyles as cs } from '../styles';
+import { useVehicleArmorAutoAllocate } from './useVehicleArmorAutoAllocate';
 import { VehicleArmorDiagram } from './VehicleArmorDiagram';
 import {
   VehicleArmorConfigFields,
@@ -63,7 +64,7 @@ export function VehicleArmorTab({
   const setBarMaterialRating = useVehicleStore((s) => s.setBarMaterialRating);
   const setArmorTonnage = useVehicleStore((s) => s.setArmorTonnage);
   const setLocationArmor = useVehicleStore((s) => s.setLocationArmor);
-  const autoAllocateArmor = useVehicleStore((s) => s.autoAllocateArmor);
+  const autoAllocate = useVehicleArmorAutoAllocate();
   const clearAllArmor = useVehicleStore((s) => s.clearAllArmor);
 
   const unitType = useVehicleStore((s) => s.unitType);
@@ -162,13 +163,8 @@ export function VehicleArmorTab({
 
   const handleAutoAllocate = useCallback(() => {
     if (readOnly || !view.canAutoAllocate || !layout.canAutoAllocate) return;
-    autoAllocateArmor();
-  }, [
-    readOnly,
-    view.canAutoAllocate,
-    layout.canAutoAllocate,
-    autoAllocateArmor,
-  ]);
+    autoAllocate();
+  }, [readOnly, view.canAutoAllocate, layout.canAutoAllocate, autoAllocate]);
 
   const handleMaximizeArmor = useCallback(() => {
     if (readOnly || !view.canMaximize || !isValidWeight(maxUsefulTonnage)) {
@@ -182,7 +178,7 @@ export function VehicleArmorTab({
       className={`${cs.panel.main} ${className}`}
       data-testid="vehicle-armor-tab"
     >
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-3">
         {/* Armor Configuration Section */}
         <section data-testid="vehicle-armor-config-section">
           <h3 className={cs.text.sectionTitle}>Armor Configuration</h3>
@@ -206,7 +202,19 @@ export function VehicleArmorTab({
           />
 
           <ArmorActions
-            testIds={{ maximize: 'vehicle-armor-maximize' }}
+            testIds={{
+              autoAllocate: 'vehicle-armor-auto-allocate',
+              maximize: 'vehicle-armor-maximize',
+            }}
+            offReason={
+              view.unavailableReason
+                ? { id: unavailableId }
+                : {
+                    text: layout.canAutoAllocate
+                      ? 'Raise the armor weight to get points to allocate.'
+                      : 'Automatic allocation is unavailable for this armor layout.',
+                  }
+            }
             readOnly={readOnly}
             onAutoAllocate={handleAutoAllocate}
             onMaximize={handleMaximizeArmor}
@@ -247,12 +255,9 @@ export function VehicleArmorTab({
               );
             })}
           </div>
-
-          {/* Vehicle Armor Diagram */}
-          <div className="mt-6">
-            <VehicleArmorDiagram readOnly={readOnly} />
-          </div>
         </section>
+
+        <VehicleArmorDiagram className="lg:col-span-2 xl:col-span-1" />
       </div>
     </div>
   );

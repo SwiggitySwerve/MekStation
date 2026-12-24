@@ -82,11 +82,11 @@ function allocationOf(total: number) {
   };
 }
 
-function renderStatus(state: AerospaceState, compact = false) {
+function renderStatus(state: AerospaceState) {
   const store = createAerospaceStore(state);
   const view = render(
     <AerospaceStoreContext.Provider value={store}>
-      <AerospaceStatusBar compact={compact} />
+      <AerospaceStatusBar />
     </AerospaceStoreContext.Provider>,
   );
   return { store, view };
@@ -158,7 +158,7 @@ describe('AerospaceStatusBar — Fixed-Wing Support armor figures', () => {
       maxPoints: 8,
     },
   ])(
-    'reports exact allocated green status for canonical BAR FWS: $name',
+    'reports exactly allocated armor without a warning for canonical BAR FWS: $name',
     ({
       tonnage,
       barRating,
@@ -179,8 +179,8 @@ describe('AerospaceStatusBar — Fixed-Wing Support armor figures', () => {
 
       const { root, valueEl, subEl } = armorElements();
       expect(valueEl.textContent).toBe(String(allocated));
-      expect(subEl.textContent).toBe('allocated');
-      expect(valueEl).toHaveClass('text-green-400');
+      expect(subEl.textContent).toBe(`/ ${allocated}`);
+      expect(valueEl).toHaveClass('text-text-theme-primary');
       expect(valueEl).not.toHaveClass('text-red-400');
       expect(root.getAttribute('title')).toContain(`${maxPoints} max`);
     },
@@ -201,8 +201,8 @@ describe('AerospaceStatusBar — Fixed-Wing Support armor figures', () => {
 
     const { valueEl, subEl } = armorElements();
     expect(valueEl.textContent).toBe('19');
-    expect(subEl.textContent).toBe('allocated');
-    expect(valueEl).toHaveClass('text-green-400');
+    expect(subEl.textContent).toBe('/ 19');
+    expect(valueEl).toHaveClass('text-text-theme-primary');
   });
 
   it('uses kilogram-rounded non-BAR FWS density (0.063 t/pt for Standard) without requiring armorTechRating', () => {
@@ -217,8 +217,8 @@ describe('AerospaceStatusBar — Fixed-Wing Support armor figures', () => {
         armorAllocation: allocationOf(47),
       }),
     );
-    expect(armorElements().subEl.textContent).toBe('allocated');
-    expect(armorElements().valueEl).toHaveClass('text-green-400');
+    expect(armorElements().subEl.textContent).toBe('/ 47');
+    expect(armorElements().valueEl).toHaveClass('text-text-theme-primary');
     view.unmount();
 
     // 48 pts at 3.0 t is 1 point over-allocated -> error
@@ -232,48 +232,37 @@ describe('AerospaceStatusBar — Fixed-Wing Support armor figures', () => {
         armorAllocation: allocationOf(48),
       }),
     );
-    expect(armorElements().subEl.textContent).toBe('-1');
+    expect(armorElements().valueEl.textContent).toBe('48');
+    expect(armorElements().subEl.textContent).toBe('/ 47');
     expect(armorElements().valueEl).toHaveClass('text-red-400');
   });
 
-  it.each([false, true])(
-    'warns when the armor rating is removed from a fixed-wing support design, compact=%s',
-    (compact) => {
-      const state = loadCatalogState('King Karnov Transport KC-6.json');
-      const { store, view } = renderStatus(
-        { ...state, armorTechRating: undefined },
-        compact,
-      );
+  it('warns when the armor rating is removed from a fixed-wing support design', () => {
+    const state = loadCatalogState('King Karnov Transport KC-6.json');
+    const { store, view } = renderStatus({
+      ...state,
+      armorTechRating: undefined,
+    });
 
-      expect(view.container.textContent).not.toContain('NaN');
-      if (compact) {
-        const armorEl = screen.getByText('133 armor');
-        expect(armorEl).toHaveClass('text-warning');
-        expect(armorEl).not.toHaveClass('text-red-400');
-        expect(armorEl.getAttribute('title')).toBeTruthy();
-      } else {
-        const { root, valueEl, subEl } = armorElements();
-        expect(valueEl.textContent).toBe('133');
-        expect(subEl.textContent).toBe('—');
-        expect(valueEl).toHaveClass('text-warning');
-        expect(valueEl).not.toHaveClass('text-green-400');
-        expect(valueEl).not.toHaveClass('text-red-400');
-        expect(root.getAttribute('title')).toContain('204 max');
-      }
+    expect(view.container.textContent).not.toContain('NaN');
+    const { root, valueEl, subEl } = armorElements();
+    expect(valueEl.textContent).toBe('133');
+    expect(subEl.textContent).toBe('—');
+    expect(valueEl).toHaveClass('text-warning');
+    expect(valueEl).not.toHaveClass('text-text-theme-primary');
+    expect(valueEl).not.toHaveClass('text-red-400');
+    expect(root.getAttribute('title')).toContain('204 max');
 
-      // Setting Armor Tech Rating D (3) and exact BLK 6.0 t armor unlocks green 0 unallocated
-      act(() => {
-        store.getState().setSupportRating('armorTechRating', 3);
-        store.getState().setArmorTonnage(6.0);
-      });
-      if (!compact) {
-        const { valueEl, subEl } = armorElements();
-        expect(valueEl.textContent).toBe('133');
-        expect(subEl.textContent).toBe('allocated');
-        expect(valueEl).toHaveClass('text-green-400');
-      }
-    },
-  );
+    // Setting Armor Tech Rating D (3) and exact BLK 6.0 t armor leaves 0 unallocated
+    act(() => {
+      store.getState().setSupportRating('armorTechRating', 3);
+      store.getState().setArmorTonnage(6.0);
+    });
+    const rated = armorElements();
+    expect(rated.valueEl.textContent).toBe('133');
+    expect(rated.subEl.textContent).toBe('/ 133');
+    expect(rated.valueEl).toHaveClass('text-text-theme-primary');
+  });
 
   it('shows honest warning for patchwork FWS within cap and error when exceeding legal cap', () => {
     const patchworkWithinCap = makeFwsState(50, {
@@ -294,7 +283,7 @@ describe('AerospaceStatusBar — Fixed-Wing Support armor figures', () => {
     expect(within.valueEl.textContent).toBe('40');
     expect(within.subEl.textContent).toBe('—');
     expect(within.valueEl).toHaveClass('text-warning');
-    expect(within.valueEl).not.toHaveClass('text-green-400');
+    expect(within.valueEl).not.toHaveClass('text-text-theme-primary');
     expect(within.root.getAttribute('title')).toContain('54 max');
     view.unmount();
 
@@ -362,8 +351,8 @@ describe('AerospaceStatusBar — fighterArmor alignment and Small Craft preserva
 
     const { root, valueEl, subEl } = armorElements();
     expect(valueEl.textContent).toBe('50');
-    expect(subEl.textContent).toBe('allocated');
-    expect(valueEl).toHaveClass('text-green-400');
+    expect(subEl.textContent).toBe('/ 50');
+    expect(valueEl).toHaveClass('text-text-theme-primary');
     expect(root.getAttribute('title')).toContain('50 max');
   });
 
@@ -383,8 +372,8 @@ describe('AerospaceStatusBar — fighterArmor alignment and Small Craft preserva
 
     const { valueEl, subEl } = armorElements();
     expect(valueEl.textContent).toBe('400');
-    expect(subEl.textContent).toBe('allocated');
-    expect(valueEl).toHaveClass('text-green-400');
+    expect(subEl.textContent).toBe('/ 400');
+    expect(valueEl).toHaveClass('text-text-theme-primary');
   });
 
   it('uses fighterArmor multiplier for Primitive fighter armor (10.72 pts/t, not 16 pts/t fallback)', () => {
@@ -404,8 +393,8 @@ describe('AerospaceStatusBar — fighterArmor alignment and Small Craft preserva
 
     const { valueEl, subEl } = armorElements();
     expect(valueEl.textContent).toBe('53');
-    expect(subEl.textContent).toBe('allocated');
-    expect(valueEl).toHaveClass('text-green-400');
+    expect(subEl.textContent).toBe('/ 53');
+    expect(valueEl).toHaveClass('text-text-theme-primary');
   });
 
   it('preserves Small Craft armor totals and updates on arc allocation edits', () => {
@@ -418,8 +407,8 @@ describe('AerospaceStatusBar — fighterArmor alignment and Small Craft preserva
       scState.armorAllocation[AerospaceLocation.RIGHT_WING] +
       scState.armorAllocation[AerospaceLocation.AFT];
     expect(armorElements().valueEl.textContent).toBe(String(initialAllocated));
-    expect(armorElements().subEl.textContent).toBe('allocated');
-    expect(armorElements().valueEl).toHaveClass('text-green-400');
+    expect(armorElements().subEl.textContent).toBe(`/ ${initialAllocated}`);
+    expect(armorElements().valueEl).toHaveClass('text-text-theme-primary');
 
     act(() => {
       store
@@ -432,7 +421,7 @@ describe('AerospaceStatusBar — fighterArmor alignment and Small Craft preserva
     expect(armorElements().valueEl.textContent).toBe(
       String(initialAllocated - 5),
     );
-    expect(armorElements().subEl.textContent).toBe('+5');
+    expect(armorElements().subEl.textContent).toBe(`/ ${initialAllocated}`);
     expect(armorElements().valueEl).toHaveClass('text-warning');
   });
 
@@ -461,7 +450,7 @@ describe('AerospaceStatusBar — fighterArmor alignment and Small Craft preserva
     expect(armorElements().root.getAttribute('title')).toContain('400 max');
     first.view.unmount();
 
-    // Canonical zero-armor Boomerang (4.999 t BAR 2 @ D, 0 t, 0 pts) -> green allocated
+    // Canonical zero-armor Boomerang (4.999 t BAR 2 @ D, 0 t, 0 pts) -> nothing left over
     renderStatus(
       makeFwsState(4.999, {
         usesBarArmor: true,
@@ -472,8 +461,8 @@ describe('AerospaceStatusBar — fighterArmor alignment and Small Craft preserva
       }),
     );
     expect(armorElements().valueEl.textContent).toBe('0');
-    expect(armorElements().subEl.textContent).toBe('allocated');
-    expect(armorElements().valueEl).toHaveClass('text-green-400');
+    expect(armorElements().subEl.textContent).toBe('/ 0');
+    expect(armorElements().valueEl).toHaveClass('text-text-theme-primary');
     expect(armorElements().root.getAttribute('title')).toContain('8 max');
   });
 });

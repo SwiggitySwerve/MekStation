@@ -25,9 +25,7 @@ export function EditorCard({
   return (
     <section className={`${cs.panel.main} ${className}`} data-testid={testId}>
       <div className="mb-4 flex items-center justify-between gap-2">
-        <h3 className="text-text-theme-primary text-sm font-semibold tracking-wide">
-          {title}
-        </h3>
+        <h3 className={cs.text.cardTitle}>{title}</h3>
         {action}
       </div>
       {children}

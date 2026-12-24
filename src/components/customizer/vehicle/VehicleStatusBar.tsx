@@ -33,11 +33,11 @@ import { validateVehicleConstruction } from '@/utils/construction/vehicle/vehicl
 import { resolveVehicleChargedWeight } from '@/utils/construction/vehicle/weightComposition';
 import { assessUnitWeight } from '@/utils/validation/unitWeight';
 
-import { BuildStateIcon } from '../shared/BuildStatusLabel';
+import { BuildStatusChip } from '../shared/BuildStatusChip';
+import { getBuildStatusSummary } from '../shared/buildStatusSummary';
 import {
   formatNativeUnitMass,
   formatOptionalNativeKilograms,
-  getNativeMassLabel,
   usesSmallSupportKilogramReadout,
 } from '../shared/unitMassFormatting';
 import {
@@ -48,6 +48,7 @@ import {
 import { useBuildStatusPanel } from '../shared/useBuildStatusPanel';
 import { plural } from '../shared/ValidationSummaryRows';
 import {
+  budgetText,
   StatusItem,
   UnitStatusBar,
   type StatusLevel,
@@ -62,7 +63,6 @@ import {
   computeVehicleWeightBreakdown,
   formatVehicleWeight,
   formatVehicleWeightHint,
-  formatWeightFreePercent,
   getVehicleWeightStatus,
   type VehicleWeightBreakdown,
 } from './VehicleStatusBar.utils';
@@ -74,9 +74,8 @@ import {
 interface VehicleStatusBarProps {
   /** Additional CSS classes */
   className?: string;
-  /** Compact mode for smaller displays */
-  compact?: boolean;
-  preview?: boolean;
+  /** The section tabs, given the checks button that ends their row. */
+  sectionBar?: (checks: React.ReactNode) => React.ReactNode;
   onNavigate?: (tabId: CustomizerTabId) => void;
 }
 type VehicleBvBreakdown = ReturnType<typeof computeVehicleBVFromState>;
@@ -133,12 +132,6 @@ function getArmorStatus(unallocatedArmor: number): StatusLevel {
   return 'success';
 }
 
-function getCompactStatusClass(status: StatusLevel): string {
-  if (status === 'error') return 'text-red-400';
-  if (status === 'warning') return 'text-warning';
-  return 'text-text-theme-secondary';
-}
-
 export function calculateWeightBreakdown(
   state: Pick<
     VehicleStatusStoreState,
@@ -189,13 +182,14 @@ function calculateArmorStats(
     | 'turret'
     | 'secondaryTurret'
   >,
-): { allocated: number; unallocated: number } {
+): { allocated: number; available: number; unallocated: number } {
   const figures = getVehicleArmorEditorFigures({
     ...state,
     profile: getVehicleArmorProfile(state),
   });
   return {
     allocated: figures.allocatedPoints,
+    available: figures.availablePoints,
     unallocated: figures.unallocatedPoints,
   };
 }
@@ -355,10 +349,6 @@ function useVehicleStatusViewState(storeState: VehicleStatusStoreState) {
           unitType,
           isSupportVehicle: unitType === UnitType.SUPPORT_VEHICLE,
         });
-  const remainingWeight =
-    weightAssessment !== null && Number.isFinite(weightAssessment.remaining)
-      ? weightAssessment.remaining
-      : null;
   const massPending =
     !catalogReady &&
     !catalogFailed &&
@@ -369,7 +359,6 @@ function useVehicleStatusViewState(storeState: VehicleStatusStoreState) {
     tonnage,
     unitType,
   });
-  const designMassLabel = getNativeMassLabel(kilogramStandard);
   const designMassText = formatNativeUnitMass(tonnage, { kilogramStandard });
   const turretMountedText =
     (kilogramStandard
@@ -381,12 +370,6 @@ function useVehicleStatusViewState(storeState: VehicleStatusStoreState) {
       massUnavailable,
     );
   const weightStatus = getVehicleWeightStatus(weightAssessment);
-  const overweight = weightStatus === 'error' && weightAssessment !== null;
-  const validationStatus: StatusLevel = validationResult.errors.length
-    ? 'error'
-    : validationResult.isValid && !validationResult.warnings.length
-      ? 'success'
-      : 'warning';
   return {
     ...storeState,
     armorStats,
@@ -394,36 +377,24 @@ function useVehicleStatusViewState(storeState: VehicleStatusStoreState) {
     bvBreakdown,
     catalogFailed,
     catalogErrorMessage: catalogError?.message,
-    designMassLabel,
     designMassText,
     kilogramStandard,
     flankMP: computeFlankMP(storeState.cruiseMP),
-    overweight,
     validationResult,
-    validationStatus,
+    checksPending: !validationResult.errors.length && !validationResult.isValid,
     validationText: validationResult.errors.length
       ? plural(validationResult.errors.length, 'error')
       : validationResult.isValid
         ? validationResult.warnings.length
           ? plural(validationResult.warnings.length, 'warning')
-          : 'OK'
+          : 'Ready'
         : massUnavailable
           ? EQUIPMENT_DATA_UNAVAILABLE_TEXT
           : massPending
             ? 'Loading'
             : 'Incomplete',
-    weightText: formatVehicleWeight(
-      overweight ? weightAssessment.excess : remainingWeight,
-      massPending,
-      massUnavailable,
-      kilogramStandard,
-    ),
-    weightDetail: overweight
-      ? `${formatVehicleWeight(weightAssessment.allocated, false, false, kilogramStandard)} used`
-      : formatWeightFreePercent(
-          remainingWeight,
-          weightAssessment?.design ?? tonnage,
-        ),
+    /** Shown while the used weight is not known. */
+    weightText: formatVehicleWeight(null, massPending, massUnavailable),
     weightTitle: formatVehicleWeightHint(
       weightAssessment,
       weightBreakdown.verifierRounded,
@@ -472,8 +443,7 @@ export function VehicleStatusBar({
 function VehicleReadouts({
   viewState,
   className = '',
-  compact = false,
-  preview = false,
+  sectionBar = (checks) => checks,
   onNavigate,
 }: VehicleStatusBarProps & {
   viewState: ReturnType<typeof useVehicleStatusViewState>;
@@ -487,17 +457,14 @@ function VehicleReadouts({
     catalogFailed,
     catalogErrorMessage,
     cruiseMP,
-    designMassLabel,
     designMassText,
     equipment,
     flankMP,
     turret,
     validationText,
     validationResult,
-    validationStatus,
+    checksPending,
     weightText,
-    weightDetail,
-    overweight,
     weightTitle,
     turretMountedText,
     weightStatus,
@@ -510,9 +477,16 @@ function VehicleReadouts({
 
   const checks = (
     <>
-      <button
-        type="button"
-        aria-haspopup="dialog"
+      <BuildStatusChip
+        summary={getBuildStatusSummary(
+          {
+            errorCount: validationResult.errors.length,
+            warningCount: validationResult.warnings.length,
+            infoCount: 0,
+          },
+          [],
+        )}
+        pendingText={checksPending ? validationText : undefined}
         aria-label={`Review vehicle checks, ${validationText}`}
         title={
           validationResult.errors[0]?.message ??
@@ -524,39 +498,7 @@ function VehicleReadouts({
         aria-expanded={checksPanel.open}
         aria-controls={checksPanel.open ? checksPanel.panelProps.id : undefined}
         onClick={checksPanel.toggle}
-        className="hover:bg-surface-raised focus-visible:outline-accent min-h-11 rounded !p-0 focus-visible:outline-2"
-      >
-        {preview && (
-          <span className="text-text-theme-primary flex min-h-11 w-full items-center justify-between gap-2 px-3 text-sm sm:hidden">
-            <span className="inline-flex items-center gap-2">
-              <BuildStateIcon
-                state={
-                  validationStatus === 'error'
-                    ? 'error'
-                    : validationStatus === 'warning'
-                      ? 'warning'
-                      : 'ready'
-                }
-              />
-              {validationText}
-            </span>
-            <span className="text-text-theme-secondary">Review ›</span>
-          </span>
-        )}
-        {compact ? (
-          <span className={getCompactStatusClass(validationStatus)}>
-            Checks · {validationText}
-          </span>
-        ) : (
-          <StatusItem
-            label="Checks"
-            className={preview ? 'max-sm:hidden' : ''}
-            value={validationText}
-            subValue={validationStatus === 'success' ? 'Details' : 'Review'}
-            status={validationStatus}
-          />
-        )}
-      </button>
+      />
       {checksPanel.open && (
         <VehicleChecksDialog
           result={validationResult}
@@ -580,20 +522,11 @@ function VehicleReadouts({
         aria-label="Show Battle Value breakdown"
         data-testid="vehicle-bv-status-item"
       >
-        {compact ? (
-          <span
-            className="text-text-theme-primary font-medium"
-            title="Battle Value"
-          >
-            BV {bvReadout.text}
-          </span>
-        ) : (
-          <StatusItem
-            label="BV"
-            value={bvReadout.text}
-            subValue={`${Math.round(bvBreakdown.defensive)}D / ${Math.round(bvBreakdown.offensive)}O`}
-          />
-        )}
+        <StatusItem
+          label="BV"
+          value={bvReadout.text}
+          subValue={`${Math.round(bvBreakdown.defensive)}D / ${Math.round(bvBreakdown.offensive)}O`}
+        />
       </button>
       {bvDialogOpen && (
         <VehicleBVBreakdownDialog
@@ -603,102 +536,75 @@ function VehicleReadouts({
       )}
     </>
   ) : bvReadout.unavailableReason ? (
-    compact ? (
-      <span className="text-warning font-medium" title={bvReadout.detail}>
-        BV {bvReadout.text}
-      </span>
-    ) : (
-      <StatusItem
-        label="BV"
-        value={bvReadout.text}
-        subValue={bvReadout.unavailableReason}
-        status={bvReadout.status}
-      />
-    )
+    <StatusItem
+      label="BV"
+      value={bvReadout.text}
+      subValue={bvReadout.unavailableReason}
+      status={bvReadout.status}
+    />
   ) : null;
 
-  if (compact) {
-    return (
-      <UnitStatusBar compact className={className}>
-        <span className="text-text-theme-primary font-medium">
-          {designMassText} {viewState.motionType}
-        </span>
-        <span className="text-text-theme-secondary">
-          {cruiseMP}/{flankMP} MP
-        </span>
-        <span className={getCompactStatusClass(armorStatus)}>
-          {armorStats.allocated} armor
-        </span>
-        <span
-          className={getCompactStatusClass(weightStatus)}
-          title={weightTitle}
-        >
-          {weightText} {overweight ? 'over' : 'free'}
-        </span>
-        {battleValue}
-        {checks}
-      </UnitStatusBar>
-    );
-  }
-
+  const weight = viewState.weightAssessment;
   return (
-    <UnitStatusBar
-      className={`${className} ${
-        preview
-          ? validationStatus === 'success'
-            ? 'max-sm:hidden'
-            : 'max-sm:block max-sm:[&>:not([data-vehicle-checks])]:hidden max-sm:[&>[data-vehicle-checks]]:w-full'
-          : ''
-      }`}
-      testId="vehicle-status"
-    >
-      <StatusItem
-        label={designMassLabel}
-        value={designMassText}
-        subValue={viewState.motionType}
-      />
-
-      <StatusItem
-        label={overweight ? 'Overweight' : 'Weight Free'}
-        value={weightText}
-        subValue={weightDetail}
-        status={weightStatus}
-        title={weightTitle}
-      />
-
-      <StatusItem
-        label="Movement"
-        value={`${cruiseMP}/${flankMP}`}
-        subValue="Cruise/Flank"
-      />
-
-      <StatusItem
-        label="Armor"
-        value={armorStats.allocated}
-        subValue={
-          !Number.isFinite(armorStats.unallocated)
-            ? '—'
-            : armorStats.unallocated < 0
-              ? `${-armorStats.unallocated} over`
-              : armorStats.unallocated > 0
-                ? `${armorStats.unallocated} left`
-                : 'allocated'
-        }
-        status={armorStatus}
-      />
-
-      {turret && (
+    <>
+      <UnitStatusBar className={className} testId="vehicle-status">
         <StatusItem
-          label="Turret"
-          value={turretMountedText}
-          subValue="mounted"
+          label="Weight"
+          {...(weight && Number.isFinite(weight.allocated)
+            ? {
+                ...budgetText(
+                  formatVehicleWeight(
+                    weight.allocated,
+                    false,
+                    false,
+                    viewState.kilogramStandard,
+                  ),
+                  designMassText,
+                ),
+                fill: weight.allocated / weight.design,
+              }
+            : { value: weightText, subValue: `/ ${designMassText}` })}
+          status={weightStatus}
+          title={weightTitle}
         />
-      )}
 
-      <StatusItem label="Equipment" value={equipment.length} subValue="items" />
+        <StatusItem
+          label="Movement"
+          value={`${cruiseMP}/${flankMP}`}
+          subValue={viewState.motionType}
+          title={`Cruise ${cruiseMP}, flank ${flankMP} MP`}
+        />
 
-      {battleValue}
-      {checks}
-    </UnitStatusBar>
+        <StatusItem
+          label="Armor"
+          value={armorStats.allocated}
+          subValue={
+            Number.isFinite(armorStats.available)
+              ? `/ ${armorStats.available}`
+              : '/ —'
+          }
+          fill={armorStats.allocated / armorStats.available || 0}
+          status={armorStatus}
+          title="Points placed of the points the armor weight gives"
+        />
+
+        {turret && (
+          <StatusItem
+            label="Turret"
+            value={turretMountedText}
+            subValue="mounted"
+          />
+        )}
+
+        <StatusItem
+          label="Equipment"
+          value={equipment.length}
+          subValue="items"
+        />
+
+        {battleValue}
+      </UnitStatusBar>
+      {sectionBar(checks)}
+    </>
   );
 }

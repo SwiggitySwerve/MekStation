@@ -28,16 +28,17 @@ import {
 import {
   calculateProtoMechBV,
   calculateProtoPointBV,
+  computeProtoArmorLimits,
   computeProtoWeightBreakdown,
   isProtoUltraheavyTonnage,
 } from '@/utils/construction/protomech';
-import { formatTons } from '@/utils/formatting';
 import { assessUnitWeight } from '@/utils/validation/unitWeight';
 
 import { type IFamilyBuildField } from '../shared/familyBuildGuidance';
 import { FamilyBuildStatus } from '../shared/FamilyBuildStatus';
 import { formatKilograms } from '../shared/unitMassFormatting';
 import {
+  budgetText,
   StatusItem,
   UnitStatusBar,
   type StatusLevel,
@@ -54,8 +55,8 @@ const PROTO_MAX_POINT_SIZE = 5;
 interface ProtoMechStatusBarProps {
   /** Additional CSS classes */
   className?: string;
-  /** Compact mode for smaller displays */
-  compact?: boolean;
+  /** The section tabs, given the checks button that ends their row. */
+  sectionBar?: (checks: React.ReactNode) => React.ReactNode;
   /** Gunnery skill override (defaults to 4 = baseline) */
   gunnery?: number;
   /** Piloting skill override (defaults to 5 = baseline) */
@@ -115,7 +116,7 @@ function resolvePointCount(pointSize: unknown): number | null {
  */
 export function ProtoMechStatusBar({
   className = '',
-  compact = false,
+  sectionBar = (checks) => checks,
   gunnery = 4,
   piloting = 5,
   onNavigate,
@@ -144,6 +145,13 @@ export function ProtoMechStatusBar({
     () => sumByLocation(armorByLocation),
     [armorByLocation],
   );
+
+  const maxArmor = computeProtoArmorLimits(
+    tonnage,
+    chassisType,
+    hasMainGun,
+    structureByLocation,
+  ).total;
 
   const guidance = useMemo(
     () =>
@@ -180,7 +188,6 @@ export function ProtoMechStatusBar({
       unitName={chassisName}
       issues={guidance}
       onNavigate={onNavigate}
-      compact={compact}
     />
   );
 
@@ -255,34 +262,14 @@ export function ProtoMechStatusBar({
       ? 'error'
       : 'warning';
 
-  const weightValue = massKnown
-    ? formatKilograms(weightAssessment.remaining)
-    : 'Unavailable';
-  const weightSubValue = massKnown
-    ? weightAssessment.overweight
-      ? `${formatKilograms(weightAssessment.allocated)} used (Overweight)`
-      : `${formatKilograms(weightAssessment.allocated)} used`
-    : minimumOverweight && minimumAssessment !== null
+  const weightHint =
+    minimumOverweight && minimumAssessment !== null
       ? `>= ${formatKilograms(minimumAssessment.allocated)} used (Overweight)`
       : 'Unresolved mass';
   const weightTitle =
     massKnown && completeMass !== null
       ? `${formatKilograms(weightAssessment.allocated)} of ${formatKilograms(weightAssessment.design)} (single ProtoMech)`
       : `Construction weight unavailable: ${unavailableReasonText}`;
-  const compactWeightText = massKnown
-    ? weightAssessment.overweight
-      ? `${formatKilograms(weightAssessment.remaining)} over`
-      : `${formatKilograms(weightAssessment.remaining)} free`
-    : minimumOverweight
-      ? 'Overweight (mass unavailable)'
-      : 'Mass unavailable';
-  const compactWeightClass =
-    weightStatus === 'error'
-      ? 'text-red-400'
-      : weightStatus === 'warning'
-        ? 'text-warning'
-        : 'text-text-theme-secondary';
-
   // Synthesise just enough of the `IProtoMechUnit` shape for the BV owner.
   const bvUnit = useMemo(
     () =>
@@ -343,88 +330,58 @@ export function ProtoMechStatusBar({
       ? `${validPointCount} × ${breakdown.final} single-unit BV`
       : 'Point count is missing or invalid (expected 1–5); no Point BV fabricated';
 
-  if (compact) {
-    return (
-      <UnitStatusBar compact className={className}>
-        <span className="text-text-theme-primary font-medium">
-          {formatTons(tonnage)} {chassisLabel(chassisType, tonnage)}
-        </span>
-        <span className={compactWeightClass} title={weightTitle}>
-          {compactWeightText}
-        </span>
-        <span className="text-text-theme-secondary">
-          {walkMP}/{flankMP}
-          {jumpMP > 0 ? `/${jumpMP}J` : ''}
-        </span>
-        <span className="text-text-theme-secondary">{totalArmor} armor</span>
-        <span className="text-text-theme-primary font-semibold">
-          BV {breakdown.final}
-          <span
-            className={`ml-1 font-normal ${
-              pointBV !== null ? 'text-text-theme-secondary' : 'text-warning'
-            }`}
-            title={pointBvTitle}
-          >
-            {pointBV !== null && validPointCount !== null
-              ? `(${validPointCount}-proto pt ${pointBV})`
-              : '(pt unavailable)'}
-          </span>
-        </span>
-        {checks}
-      </UnitStatusBar>
-    );
-  }
-
   return (
-    <UnitStatusBar className={className} testId="proto-status-bar">
-      <StatusItem
-        label="Tonnage"
-        value={formatTons(tonnage)}
-        subValue={chassisLabel(chassisType, tonnage)}
-      />
+    <>
+      <UnitStatusBar className={className} testId="proto-status-bar">
+        <StatusItem
+          label="Weight"
+          {...(massKnown
+            ? {
+                ...budgetText(
+                  formatKilograms(weightAssessment.allocated),
+                  formatKilograms(weightAssessment.design),
+                ),
+                fill: weightAssessment.allocated / weightAssessment.design,
+              }
+            : { value: 'Unavailable', subValue: weightHint })}
+          status={weightStatus}
+          title={weightTitle}
+        />
 
-      <StatusItem
-        label="Weight Free"
-        value={weightValue}
-        subValue={weightSubValue}
-        status={weightStatus}
-        title={weightTitle}
-      />
+        <StatusItem
+          label="Movement"
+          value={`${walkMP}/${flankMP}${jumpMP > 0 ? `/${jumpMP}J` : ''}`}
+          subValue={`walk/flank${jumpMP > 0 ? '/jump' : ''}`}
+          title={`${chassisLabel(chassisType, tonnage)}: walk ${walkMP}, flank ${flankMP}, jump ${jumpMP} MP`}
+        />
 
-      <StatusItem
-        label="Movement"
-        value={`${walkMP}/${flankMP}${jumpMP > 0 ? `/${jumpMP}J` : ''}`}
-        subValue="Walk/Flank/Jump"
-      />
+        <StatusItem
+          label="Armor"
+          value={totalArmor}
+          subValue={`/ ${maxArmor} max`}
+          fill={maxArmor > 0 ? totalArmor / maxArmor : undefined}
+        />
 
-      <StatusItem
-        label="Armor"
-        value={totalArmor}
-        subValue="points allocated"
-      />
+        <StatusItem
+          label="Structure"
+          value={sumByLocation(structureByLocation)}
+        />
 
-      <StatusItem
-        label="Structure"
-        value={sumByLocation(structureByLocation)}
-        subValue="points"
-      />
+        <StatusItem
+          label="BV"
+          value={breakdown.final}
+          subValue={`def ${Math.round(breakdown.defensiveBV)} / off ${Math.round(breakdown.offensiveBV)}`}
+        />
 
-      <StatusItem
-        label="BV"
-        value={breakdown.final}
-        subValue={`def ${Math.round(breakdown.defensiveBV)} / off ${Math.round(breakdown.offensiveBV)}`}
-        status="success"
-      />
-
-      <StatusItem
-        label="Point BV"
-        value={pointBvValue}
-        subValue={pointBvSubValue}
-        status={pointBvStatus}
-        title={pointBvTitle}
-      />
-
-      {checks}
-    </UnitStatusBar>
+        <StatusItem
+          label="Point BV"
+          value={pointBvValue}
+          subValue={pointBvSubValue}
+          status={pointBvStatus}
+          title={pointBvTitle}
+        />
+      </UnitStatusBar>
+      {sectionBar(checks)}
+    </>
   );
 }

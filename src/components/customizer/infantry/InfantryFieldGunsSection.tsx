@@ -2,6 +2,7 @@ import React from 'react';
 
 import { Input, Select } from '@/components/ui/Input';
 import { useInfantryStore } from '@/stores/useInfantryStore';
+import { calculatePlatoonStrength } from '@/unit-editor/infantryState';
 
 import { ClearButton, EditorCard } from '../shared/EditorParts';
 import {
@@ -16,6 +17,7 @@ export function InfantryFieldGunsSection({
   readOnly: boolean;
 }): React.ReactElement {
   const infantryMotive = useInfantryStore((s) => s.infantryMotive);
+  const platoonStrength = useInfantryStore(calculatePlatoonStrength);
   const {
     canUseFieldGuns,
     fieldGuns,
@@ -71,6 +73,11 @@ export function InfantryFieldGunsSection({
               )}
             </div>
           ))}
+          <p className="text-text-theme-secondary text-xs">
+            Field gun crew:{' '}
+            {fieldGuns.reduce((sum, gun) => sum + gun.crewCount, 0)} of{' '}
+            {platoonStrength} troopers
+          </p>
         </div>
       ) : (
         <p className="text-text-theme-secondary text-xs">

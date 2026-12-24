@@ -2,8 +2,7 @@
  * Customizer Tabs Component
  *
  * Tabbed navigation for unit configuration sections.
- * Compact: hides icons, keeps labels, start-justifies a scrollable strip
- * with 44px targets. Default: icons+labels, even justification.
+ * One scrollable row of words, starting at the left, with 44px targets.
  */
 
 import React, { useState, useRef, useEffect, useId } from 'react';
@@ -23,7 +22,6 @@ import {
   ErrorTabMarker,
   SectionValidationBadge,
 } from './CustomizerTabBadges';
-import { CUSTOMIZER_TAB_ICONS as TabIcons } from './CustomizerTabIcons';
 import { customizerPanelId, customizerTabId } from './customizerTabPanel';
 import {
   hasKeyboardFocus,
@@ -39,8 +37,6 @@ export interface CustomizerTabConfig {
   id: string;
   /** Tab label */
   label: string;
-  /** Icon (optional) */
-  icon?: React.ReactNode;
   /** Is tab disabled */
   disabled?: boolean;
 }
@@ -57,7 +53,6 @@ interface CustomizerTabsProps {
    * keyboard-focusing a tab with a badge lists them ("1 warning: Runs Hot").
    */
   issueTitles?: TabIssueTitlesByTab;
-  compact?: boolean;
   /**
    * Set of tab ids that have unsaved field changes.
    * When a tab id is present here the label shows a yellow dirty marker (●).
@@ -85,21 +80,20 @@ interface CustomizerTabsProps {
  * Note: Preview tab added for record sheet generation per add-record-sheet-pdf-export change
  */
 export const DEFAULT_CUSTOMIZER_TABS: CustomizerTabConfig[] = [
-  { id: 'overview', label: 'Overview', icon: TabIcons.overview },
-  { id: 'structure', label: 'Structure', icon: TabIcons.structure },
-  { id: 'armor', label: 'Armor', icon: TabIcons.armor },
-  { id: 'equipment', label: 'Equipment', icon: TabIcons.equipment },
-  { id: 'criticals', label: 'Critical Slots', icon: TabIcons.criticals },
-  { id: 'fluff', label: 'Fluff', icon: TabIcons.fluff },
-  { id: 'preview', label: 'Preview', icon: TabIcons.preview },
+  { id: 'overview', label: 'Overview' },
+  { id: 'structure', label: 'Structure' },
+  { id: 'armor', label: 'Armor' },
+  { id: 'equipment', label: 'Equipment' },
+  { id: 'criticals', label: 'Critical Slots' },
+  { id: 'fluff', label: 'Fluff' },
+  { id: 'preview', label: 'Preview' },
 ];
 
 /**
  * Customizer section tabs
  *
- * Compact: hides icons, keeps labels, start-justified scrollable strip
- * with 44px targets. Default: icons+labels, even justification.
- * Scroll indicators appear when tabs overflow.
+ * The bar that holds them draws the line underneath. Scroll indicators
+ * appear when tabs overflow.
  */
 export function CustomizerTabs({
   tabs,
@@ -109,7 +103,6 @@ export function CustomizerTabs({
   className = '',
   validationCounts,
   issueTitles,
-  compact = false,
   dirtyTabs,
   errorTabs,
 }: CustomizerTabsProps): React.ReactElement {
@@ -223,7 +216,7 @@ export function CustomizerTabs({
   return (
     <div
       ref={rootRef}
-      className={`bg-surface-base border-border-theme-subtle relative border-b ${className}`}
+      className={`bg-surface-base relative ${className}`}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget))
           setSectionsOpen(false);
@@ -292,7 +285,7 @@ export function CustomizerTabs({
       <div
         id={sectionsId}
         ref={scrollContainerRef}
-        className={`${workbenchStyles.sectionTablist} scrollbar-thumb-border-theme flex scroll-px-11 scrollbar-thin overflow-x-auto ${compact ? 'justify-start' : 'justify-evenly'}`}
+        className={`${workbenchStyles.sectionTablist} scrollbar-thumb-border-theme flex scroll-px-11 scrollbar-thin justify-start overflow-x-auto`}
         data-sections-open={sectionsOpen}
         role="tablist"
         aria-orientation={sectionsOpen ? 'vertical' : 'horizontal'}
@@ -331,10 +324,7 @@ export function CustomizerTabs({
           const validationId = `customizer-tab-validation-${tab.id}`;
           const issueLines = describeTabIssues(counts, issueTitles?.[tab.id]);
           return (
-            <div
-              key={tab.id}
-              className={compact ? 'flex shrink-0 items-center' : 'contents'}
-            >
+            <div key={tab.id} className="flex shrink-0 items-center">
               <button
                 id={customizerTabId(tab.id)}
                 role="tab"
@@ -369,13 +359,12 @@ export function CustomizerTabs({
                 // from a neighbouring tab, so it never reads as the active
                 // tab or touches its underline. The active tab is amber text
                 // on that underline alone, with no fill.
-                className={`${workbenchStyles.sectionTab} focus-visible:outline-text-theme-primary flex min-h-[44px] min-w-[72px] flex-shrink-0 flex-row items-center justify-center gap-2 border-b-2 px-2 py-2 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-6px] sm:min-h-[44px] sm:min-w-[44px] ${compact ? 'sm:flex-none sm:px-2' : 'sm:flex-1 sm:px-4'} sm:flex-row sm:gap-2 ${
+                className={`${workbenchStyles.sectionTab} focus-visible:outline-text-theme-primary flex min-h-[44px] min-w-[72px] flex-shrink-0 flex-row items-center justify-center gap-2 border-b-2 px-2 py-2 text-sm font-medium whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-6px] sm:min-h-[44px] sm:min-w-[44px] sm:flex-none sm:flex-row sm:gap-2 sm:px-2 ${
                   tab.id === activeTab
                     ? 'text-accent border-accent bg-transparent'
                     : 'text-text-theme-secondary border-transparent bg-transparent'
                 } ${tab.disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'} ${readOnly ? 'pointer-events-none' : ''} `}
               >
-                {!compact && tab.icon}
                 <span className="text-xs sm:text-sm">{tab.label}</span>
                 {/* The check marks the current section in the open phone
                     list only, so it is not rendered otherwise. */}

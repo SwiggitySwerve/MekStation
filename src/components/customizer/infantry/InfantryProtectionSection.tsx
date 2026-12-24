@@ -84,6 +84,10 @@ export function InfantryProtectionSection({
           disabled={readOnly}
         />
       </div>
+      <p className="text-text-theme-secondary mt-3 text-xs">
+        No per-location armor: damage removes troopers, and the armor kit
+        divides it.
+      </p>
     </EditorCard>
   );
 }

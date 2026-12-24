@@ -7,23 +7,12 @@
  *   - Chin Turret when turret.type === TurretType.CHIN
  *   - Rotor       when motionType === VTOL
  *
- * Reads state from useVehicleStore; wires inputs back via setLocationArmor /
- * autoAllocateArmor. Allocation follows the installed-location distribution
- * from pinned MegaMekLab.
- *
- * Accessibility:
- *   - Each per-location numeric input is rendered via the shared
- *     <ArmorAllocationInput> primitive which clamps to the location's max
- *     and supports ArrowLeft/ArrowRight navigation between inputs in the
- *     same group ('vehicle-armor').
- *   - Auto-Allocate prompts an app dialog when the diagram is not in
- *     its default (all-zero) state to prevent accidental loss of work.
+ * Shows the result only: the rows of the armor tab are the one place to edit.
  */
 
-import React, { useCallback, useMemo, useLayoutEffect, useRef } from 'react';
-import { shallow } from 'zustand/vanilla/shallow';
+import React, { useMemo } from 'react';
 
-import { useVehicleStore, useVehicleStoreApi } from '@/stores/useVehicleStore';
+import { useVehicleStore } from '@/stores/useVehicleStore';
 import {
   VehicleLocation,
   VTOLLocation,
@@ -32,14 +21,10 @@ import { getVehicleArmorProfile } from '@/utils/construction/vehicle/armorLimits
 import {
   getMaxVehicleArmorForLocation,
   getVehicleArmorEditorLayout,
-  getVehicleArmorEditorFigures,
-  selectVehicleBarMaterialRating,
   type VehicleArmorLocation,
 } from '@/utils/construction/vehicle/editorArmor';
 
-import { ArmorAllocationInput } from '../armor/ArmorAllocationInput';
 import { ArmorLocationBlock } from '../armor/ArmorLocationBlock';
-import { useCustomizerConfirmation } from '../dialogs/CustomizerConfirmationProvider';
 import { VehicleSixSideArmorDiagram } from './VehicleSixSideArmorDiagram';
 
 // =============================================================================
@@ -48,7 +33,6 @@ import { VehicleSixSideArmorDiagram } from './VehicleSixSideArmorDiagram';
 
 interface VehicleArmorDiagramProps {
   className?: string;
-  readOnly?: boolean;
 }
 
 // =============================================================================
@@ -57,32 +41,18 @@ interface VehicleArmorDiagramProps {
 
 /**
  * Visual armor diagram for vehicles.
- * Displays all active locations with pip rows and numeric inputs.
- * Includes an Auto-Allocate action following the pinned MegaMekLab allocator.
+ * Displays all active locations with their pips and points.
  */
 export function VehicleArmorDiagram({
   className = '',
-  readOnly = false,
 }: VehicleArmorDiagramProps): React.ReactElement {
-  const storeApi = useVehicleStoreApi();
-  const committedStore = useRef(storeApi);
-  useLayoutEffect(() => {
-    committedStore.current = storeApi;
-  }, [storeApi]);
-  const { requestConfirmation } = useCustomizerConfirmation();
   const motionType = useVehicleStore((s) => s.motionType);
   const unitType = useVehicleStore((s) => s.unitType);
   const turret = useVehicleStore((s) => s.turret);
   const secondaryTurret = useVehicleStore((s) => s.secondaryTurret);
   const armorAllocation = useVehicleStore((s) => s.armorAllocation);
   const tonnage = useVehicleStore((s) => s.tonnage);
-  const armorTonnage = useVehicleStore((s) => s.armorTonnage);
-  const armorType = useVehicleStore((s) => s.armorType);
   const usesBarArmor = useVehicleStore((s) => s.usesBarArmor);
-  const barRating = useVehicleStore((s) => s.barRating);
-  const barMaterialRating = useVehicleStore(selectVehicleBarMaterialRating);
-  const armorTechRating = useVehicleStore((s) => s.armorTechRating);
-  const setLocationArmor = useVehicleStore((s) => s.setLocationArmor);
 
   const armorProfile = useMemo(
     () =>
@@ -100,107 +70,11 @@ export function VehicleArmorDiagram({
   const hasSecondaryTurret = armorProfile.hasSecondaryTurret ?? false;
   const layout = getVehicleArmorEditorLayout(armorProfile);
 
-  const handleChange = useCallback(
-    (location: VehicleArmorLocation, raw: number) => {
-      setLocationArmor(location, raw);
-    },
-    [setLocationArmor],
-  );
-
-  // The shared armor owner supplies points, including native BAR armor.
-  const { availablePoints } = getVehicleArmorEditorFigures({
-    tonnage,
-    armorType,
-    armorTonnage,
-    barRating,
-    barMaterialRating,
-    armorTechRating,
-    armorAllocation,
-    profile: armorProfile,
-  });
-
-  const handleAutoAllocate = useCallback(() => {
-    const state = storeApi.getState();
-    if (
-      !Object.values(state.armorAllocation).some((value) => (value ?? 0) > 0)
-    ) {
-      state.autoAllocateArmor();
-      return;
-    }
-    const requested = {
-      id: state.id,
-      unitType: state.unitType,
-      tonnage: state.tonnage,
-      motionType: state.motionType,
-      armorType: state.armorType,
-      armorTonnage: state.armorTonnage,
-      barRating: state.barRating,
-      barMaterialRating: selectVehicleBarMaterialRating(state),
-      armorTechRating: state.armorTechRating,
-      usesBarArmor: state.usesBarArmor,
-      isSuperheavy: state.isSuperheavy,
-      turretType: state.turret?.type,
-      secondaryTurretType: state.secondaryTurret?.type,
-      allocation: { ...state.armorAllocation },
-    };
-    requestConfirmation({
-      title: 'Auto-allocate armor?',
-      message:
-        'Auto-allocate will overwrite your current armor distribution. Continue?',
-      confirmLabel: 'Auto-Allocate',
-      isCurrent: () => {
-        if (committedStore.current !== storeApi) return false;
-        const current = committedStore.current.getState();
-        return (
-          current.id === requested.id &&
-          current.unitType === requested.unitType &&
-          current.tonnage === requested.tonnage &&
-          current.motionType === requested.motionType &&
-          current.armorType === requested.armorType &&
-          current.armorTonnage === requested.armorTonnage &&
-          current.barRating === requested.barRating &&
-          selectVehicleBarMaterialRating(current) ===
-            requested.barMaterialRating &&
-          current.armorTechRating === requested.armorTechRating &&
-          current.usesBarArmor === requested.usesBarArmor &&
-          current.isSuperheavy === requested.isSuperheavy &&
-          current.turret?.type === requested.turretType &&
-          current.secondaryTurret?.type === requested.secondaryTurretType &&
-          shallow(current.armorAllocation, requested.allocation)
-        );
-      },
-      onConfirm: () => committedStore.current.getState().autoAllocateArmor(),
-    });
-  }, [requestConfirmation, storeApi]);
-
   return (
-    <fieldset
-      disabled={readOnly}
+    <div
       className={`bg-surface-base border-border-theme-subtle flex min-w-0 flex-col gap-4 rounded-lg border p-4 ${className}`}
       data-testid="vehicle-armor-diagram"
     >
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <h4 className="text-sm font-semibold text-white">Armor Diagram</h4>
-        <button
-          onClick={handleAutoAllocate}
-          disabled={
-            !Number.isFinite(availablePoints) ||
-            availablePoints === 0 ||
-            !layout.canAutoAllocate
-          }
-          className="rounded bg-blue-600 px-2 py-1 text-xs font-medium text-white hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-50"
-          data-testid="vehicle-armor-auto-allocate"
-        >
-          Auto-Allocate
-        </button>
-      </div>
-
-      {!layout.canAutoAllocate && (
-        <p className="text-text-theme-secondary text-xs">
-          Automatic allocation is unavailable for this armor layout.
-        </p>
-      )}
       {/* Top-down vehicle schematic */}
       <div className="flex justify-center">
         {layout.isSixSide && (
@@ -318,22 +192,10 @@ export function VehicleArmorDiagram({
                 accentClass={accentClass}
                 showPips={!layout.isSixSide}
               />
-              {/* Shared numeric input — clamps + arrow navigation */}
-              <ArmorAllocationInput
-                label={label}
-                value={current}
-                max={max}
-                className="min-h-11 min-w-11"
-                groupId="vehicle-armor"
-                data-testid={`vehicle-armor-input-${key}`}
-                onChange={(next) =>
-                  handleChange(key as VehicleArmorLocation, next)
-                }
-              />
             </div>
           );
         })}
       </div>
-    </fieldset>
+    </div>
   );
 }

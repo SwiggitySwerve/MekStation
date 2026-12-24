@@ -9,6 +9,7 @@ import { Disclosure } from '@/components/ui/Disclosure';
 import type { useBuildStatusPanel } from '../shared/useBuildStatusPanel';
 
 import { getBuildStatusSummary } from '../shared/buildStatusSummary';
+import { usePhoneSaveDetails } from '../shared/usePhoneSaveDetails';
 import { ValidationSummaryPanel } from '../shared/ValidationSummaryPanel';
 import { VehicleChecksContext } from './vehicleCheckFeedback';
 import { formatVehicleWeight } from './VehicleStatusBar.utils';
@@ -50,6 +51,7 @@ export function VehicleChecksDialog({
   onNavigate,
 }: IVehicleChecksDialogProps): React.ReactElement {
   const issues = React.useContext(VehicleChecksContext);
+  const saveDetails = usePhoneSaveDetails();
   const summary = getBuildStatusSummary(
     {
       errorCount: result.errors.length,
@@ -118,6 +120,7 @@ export function VehicleChecksDialog({
               </p>
             )}
           </Disclosure>
+          {saveDetails}
         </>
       }
     />

@@ -13,13 +13,15 @@ import type {
 } from '@/components/customizer/shared/TabSpec';
 
 import { ErrorBoundary } from '@/components/common';
-import { CUSTOMIZER_TAB_ICONS } from '@/components/customizer/tabs/CustomizerTabIcons';
 import {
   editorStatsClass,
   nonMechPanelProps,
 } from '@/components/customizer/tabs/customizerTabPanel';
-import { CustomizerTabs } from '@/components/customizer/tabs/CustomizerTabs';
-import { StatusItem } from '@/components/customizer/tabs/StatusItem';
+import { FamilySectionBar } from '@/components/customizer/tabs/FamilySectionBar';
+import {
+  StatusItem,
+  UnitStatusBar,
+} from '@/components/customizer/tabs/StatusItem';
 import { useCustomizerTabShell } from '@/components/customizer/tabs/useCustomizerTabShell';
 import {
   getCapitalShipView,
@@ -278,19 +280,16 @@ export const CAPITAL_SHIP_TABS: TabSpec[] = [
   {
     id: 'overview',
     label: 'Overview',
-    icon: CUSTOMIZER_TAB_ICONS.overview,
     component: CapitalOverviewPanel,
   },
   {
     id: 'structure',
     label: 'Structure',
-    icon: CUSTOMIZER_TAB_ICONS.structure,
     component: CapitalStructurePanel,
   },
   {
     id: 'preview',
     label: 'Preview',
-    icon: CUSTOMIZER_TAB_ICONS.preview,
     component: CapitalRecordSheetPreview,
   },
 ];
@@ -305,9 +304,7 @@ function CapitalStatusBar({
   const armor = view.armorByArc.reduce((sum, row) => sum + row.count, 0);
   const { bv } = view;
   return (
-    <div
-      className={`bg-surface-base border-border-theme-subtle flex flex-wrap items-center justify-between border-b ${className}`}
-    >
+    <UnitStatusBar className={className}>
       <StatusItem
         label="Tonnage"
         value={fmt(view.tonnage)}
@@ -333,7 +330,7 @@ function CapitalStatusBar({
         </span>
         Capital ships cannot be edited yet.
       </span>
-    </div>
+    </UnitStatusBar>
   );
 }
 
@@ -353,7 +350,7 @@ function CapitalShipCustomizer(): React.ReactElement {
         <CapitalStatusBar view={view} className={editorStatsClass(activeTab)} />
       )}
       {/* Tab navigation stays live; only the panels are read-only. */}
-      <CustomizerTabs {...tabBarProps} />
+      <FamilySectionBar {...tabBarProps} />
       <div {...nonMechPanelProps(activeTab)}>
         {TabComponent && <TabComponent readOnly />}
       </div>

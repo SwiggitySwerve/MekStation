@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import { usePageMenuCommands } from '@/components/desktop/pageMenuCommands';
+import { buttonClasses } from '@/components/ui/Button';
 import { createNewUnitStore } from '@/stores/unit/useUnitStore';
 import { TechBase } from '@/types/enums/TechBase';
 
@@ -24,8 +25,8 @@ it('names the next operation and routes buttons and shortcuts to the selected un
   expect(screen.getByRole('button', { name: 'Undo' })).toBeDisabled();
   for (const name of ['Undo', 'Redo']) {
     expect(screen.getByRole('button', { name })).toHaveClass(
-      'disabled:!text-text-theme-muted',
-      'disabled:!opacity-50',
+      'disabled:!text-text-theme-secondary/60',
+      'disabled:!cursor-not-allowed',
     );
   }
   act(() => one.getState().setYear(3040));
@@ -43,21 +44,17 @@ it('names the next operation and routes buttons and shortcuts to the selected un
   expect(two.getState().year).toBe(3050);
 });
 
-it('draws compact undo and redo as borderless ghost icon buttons', () => {
-  render(<StoreEditControls store={makeStore()} compact />);
+it('draws undo and redo as quiet ghost icon buttons', () => {
+  render(<StoreEditControls store={makeStore()} />);
   for (const name of ['Undo', 'Redo']) {
     const button = screen.getByRole('button', { name });
     expect(button).toHaveClass('bg-transparent', 'border-transparent');
     expect(button).toHaveClass(
-      'disabled:!border-transparent',
-      '!h-11',
-      '!w-11',
+      ...buttonClasses('ghost').split(' '),
+      'min-w-11',
     );
-    // Enabled reads in the primary colour; disabled stays dimmed.
-    expect(button).toHaveClass(
-      'enabled:!text-text-theme-primary',
-      'disabled:!opacity-50',
-    );
+    // Disabled stays dimmed.
+    expect(button).toHaveClass('disabled:!text-text-theme-secondary/60');
     expect(button).not.toHaveClass('border-border-theme');
     expect(button).toHaveTextContent('');
   }

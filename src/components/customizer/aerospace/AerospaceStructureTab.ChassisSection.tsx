@@ -57,6 +57,8 @@ export function ChassisSection({
   const isOmni = useAerospaceStore((s) => s.isOmni);
   const isFixedWingSupport = useAerospaceStore((s) => s.isFixedWingSupport);
 
+  const weightClass = useAerospaceStore((s) => s.weightClass);
+
   const setAerospaceSubType = useAerospaceStore((s) => s.setAerospaceSubType);
   const setIsOmni = useAerospaceStore((s) => s.setIsOmni);
 
@@ -80,6 +82,8 @@ export function ChassisSection({
 
         {isFixedWingSupport && <FixedWingSupportFields readOnly={readOnly} />}
         {!isFixedWingSupport && <AerospaceTonnageField readOnly={readOnly} />}
+
+        <DerivedValue label="Weight Class">{weightClass}</DerivedValue>
 
         <DerivedValue label="Tech Base">
           {techBase === TechBase.INNER_SPHERE ? 'Inner Sphere' : 'Clan'}

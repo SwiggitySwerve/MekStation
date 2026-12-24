@@ -4,6 +4,7 @@
  * Validates:
  *  - All 4 arc labels rendered (Nose / Left Wing / Right Wing / Aft)
  *  - SI bar rendered with data-testid
+ *  - Auto-Allocate and its confirmation, which live on the armor tab
  */
 
 import type { StoreApi } from 'zustand';
@@ -34,6 +35,7 @@ import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { AerospaceArmorDiagram } from '../AerospaceArmorDiagram';
+import { AerospaceArmorTab } from '../AerospaceArmorTab';
 
 jest.mock('@/stores/useAerospaceStore');
 const mockUseAerospaceStore = useAerospaceStore as jest.MockedFunction<
@@ -96,15 +98,16 @@ describe('AerospaceArmorDiagram', () => {
     const siBar = diagram.querySelector(
       '[data-testid="aerospace-si-bar"]',
     ) as HTMLElement;
-    // SI bar must appear before the arc inputs in the DOM
+    // SI bar must appear before the arc figures in the DOM
     const allChildren = Array.from(diagram.children);
     const siIndex = allChildren.indexOf(siBar);
     expect(siIndex).toBeGreaterThanOrEqual(0);
-    // At least one arc input element follows it
-    const arcInput = diagram.querySelector(
-      '[data-testid^="aerospace-arc-diagram-input-"]',
-    );
-    expect(arcInput).toBeInTheDocument();
+    // At least one arc figure follows it
+    expect(
+      siBar.compareDocumentPosition(
+        within(diagram).getByLabelText('Nose armor: 8'),
+      ),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it('renders SI label containing Structural Integrity text', () => {
@@ -117,28 +120,25 @@ describe('AerospaceArmorDiagram — subType propagation', () => {
   // Regression guard (council audit 2026-05-15): the diagram's per-arc caps
   // must be driven by the store's aerospaceSubType. If the subType wire is
   // lost or hardcoded, arc caps silently diverge from the unit's actual type.
-  function lwInput() {
-    return screen.getByTestId(
-      `aerospace-arc-diagram-input-${AerospaceLocation.LEFT_WING}`,
-    );
-  }
-
   it.each([
     AerospaceSubType.AEROSPACE_FIGHTER,
     AerospaceSubType.CONVENTIONAL_FIGHTER,
   ])(
-    'keeps %s Wing inputs free of an independent location cap (MML UnitUtil.getMaxArmor:900-916)',
+    'shows %s Wing armor without an independent location cap (MML UnitUtil.getMaxArmor:900-916)',
     (aerospaceSubType) => {
       mockUseAerospaceStore.mockImplementation((selector) =>
         selector(makeState({ aerospaceSubType }) as unknown as AerospaceStore),
       );
       render(<AerospaceArmorDiagram />);
       expect(screen.getByText('Left Wing')).toBeInTheDocument();
-      expect(lwInput()).not.toHaveAttribute('max');
+      // A capped location reads "... armor: 6 of <max>".
+      expect(screen.getByLabelText('Left Wing armor: 6')).toHaveTextContent(
+        /^Left Wing6$/,
+      );
     },
   );
 
-  it('keeps small-craft Side inputs free of an independent location cap', () => {
+  it('shows small-craft Side armor without an independent location cap', () => {
     mockUseAerospaceStore.mockImplementation((selector) =>
       selector(
         makeState({
@@ -147,11 +147,13 @@ describe('AerospaceArmorDiagram — subType propagation', () => {
       ),
     );
     render(<AerospaceArmorDiagram />);
-    expect(lwInput()).not.toHaveAttribute('max');
+    expect(screen.getByLabelText('Left Side armor: 6')).toHaveTextContent(
+      /^Left Side6$/,
+    );
   });
 });
 
-describe('AerospaceArmorDiagram app confirmation with the real store', () => {
+describe('AerospaceArmorTab Auto-Allocate confirmation with the real store', () => {
   const actualStore = jest.requireActual<
     typeof import('@/stores/useAerospaceStore')
   >('@/stores/useAerospaceStore');
@@ -196,7 +198,7 @@ describe('AerospaceArmorDiagram app confirmation with the real store', () => {
         scope={{ unitId: state.id, unitType: state.unitType }}
       >
         <actualStore.AerospaceStoreContext.Provider value={store}>
-          {mounted && <AerospaceArmorDiagram />}
+          {mounted && <AerospaceArmorTab />}
         </actualStore.AerospaceStoreContext.Provider>
       </CustomizerConfirmationProvider>
     );
