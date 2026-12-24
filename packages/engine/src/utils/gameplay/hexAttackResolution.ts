@@ -98,7 +98,10 @@ function hexShotDamage(input: {
             hasArtemisV: guidance === 'artemis-v',
             hasApollo: isApolloGuided(attacker, weaponId),
           },
-          { ammoBinId: input.ammoBinId },
+          {
+            ammoBinId: input.ammoBinId,
+            munition: attacker.ammoState?.[input.ammoBinId ?? '']?.munition,
+          },
           getPilotClusterModifier({
             abilities: attacker.abilities,
             designatedClusterWeaponType: attacker.designatedClusterWeaponType,

@@ -24,7 +24,7 @@ import { resolveDamage as resolveDamagePipeline } from './damage';
 import { plasmaDamageGroups } from './damage/plasmaCannon';
 import { damageAtRange } from './damage/rangeDamage';
 import { weaponHitKind } from './damage/specialArmor';
-import { hitEffect } from './damage/targetHeat';
+import { hitEffect, infernoMissileGroups } from './damage/targetHeat';
 import { iNarcRoundDamage } from './designatorMarkers';
 import { d6RollerFromDice, type D6Roller, type DiceRoller } from './diceTypes';
 import { createAttackResolvedEvent } from './gameEvents';
@@ -283,13 +283,16 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
       damageGroups: selectedAMSResult?.missileDestroyed
         ? []
         : rackSize
-          ? projectileDamageGroups({
-              weaponId: input.weaponId,
-              weaponName: input.weaponName,
-              perProjectile: weaponDamage / rackSize,
-              landedDamage: damage,
-              optionalRules: currentSession.config.optionalRules,
-            })
+          ? infernoMissileGroups(
+              resolvedWeaponData,
+              projectileDamageGroups({
+                weaponId: input.weaponId,
+                weaponName: input.weaponName,
+                perProjectile: weaponDamage / rackSize,
+                landedDamage: damage,
+                optionalRules: currentSession.config.optionalRules,
+              }),
+            )
           : [damage],
       isClusterRack: rackSize !== undefined,
       isIndirectFire,

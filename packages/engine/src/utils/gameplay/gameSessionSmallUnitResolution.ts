@@ -16,6 +16,9 @@ import type {
   INativeHitEventWriter,
 } from './nativeAttackHitEvents';
 
+import { antiArmorPlatoonPoints, isAntiArmorBin } from './antiArmorMissiles';
+import { missileRackSize } from './clusterWeapons/missileRack';
+import { isInfernoShot } from './damage/targetHeat';
 import {
   createAttackResolvedEvent,
   createDamageAppliedEvent,
@@ -115,13 +118,25 @@ export function emitPlatoonAttackHit(
   output: INativeHitEventWriter,
 ): 'damage' | undefined {
   const { targetState, weaponData } = input;
-  const losses = platoonLosses(
-    targetState,
-    platoon,
-    weaponData.damage,
-    input.grid,
-    input.gas,
+  // Every missile of the rack kills three troopers, past cover and armor
+  // (SRMInfernoHandler.java calcHits, CLIATMHandler.java:160-163,
+  // TWGameManager.java:7748-7778). A squad's shots are not counted this way.
+  const rack = isInfernoShot(weaponData)
+    ? missileRackSize(weaponData.weaponId, weaponData.weaponName)
+    : undefined;
+  const acid = isAntiArmorBin(
+    input.attackerState?.ammoState?.[input.ammoBinId ?? ''],
   );
+  const losses =
+    rack !== undefined && input.attackerState?.combatState?.kind !== 'squad'
+      ? Math.min(3 * rack, targetState.structure[PLATOON_LOCATION] ?? 0)
+      : platoonLosses(
+          targetState,
+          platoon,
+          acid ? antiArmorPlatoonPoints(weaponData.damage) : weaponData.damage,
+          input.grid,
+          input.gas,
+        );
   const left = (targetState.structure[PLATOON_LOCATION] ?? 0) - losses;
   reportHit(input, output, PLATOON_LOCATION, losses);
   if (losses > 0)

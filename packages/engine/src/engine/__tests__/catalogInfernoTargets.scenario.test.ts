@@ -1,0 +1,232 @@
+/**
+ * Inferno missiles fired from a launcher at units that do not track heat
+ * (MegaMek 48fcb2f64 TWGameManager.deliverInfernoMissiles, :7422-7780).
+ */
+import {
+  buildScenario,
+  runPhaseWithResult,
+  ScriptedAttackAI,
+  SequenceRandom,
+} from '@/simulation/runner/__tests__/weaponAttackEvents.test-helpers';
+import {
+  GameEventType,
+  type IAttackResolvedPayload,
+  type ICriticalHitResolvedPayload,
+  type IDamageAppliedPayload,
+  type IGameEvent,
+  type IUnitGameState,
+} from '@/types/gameplay';
+import { SAMPLE_GROUNDED_DROPSHIP } from '@/utils/gameplay/gameState/__tests__/initialization.combatState.fixtures';
+import { resolveNativeAttackHitEvents } from '@/utils/gameplay/nativeAttackHitEvents';
+
+import {
+  catalogBattle,
+  type CatalogUnitFile,
+  readCatalogUnit,
+} from './catalogBattle';
+
+const GUILLOTINE = 'battlemechs/1-age-of-war/advanced/Guillotine GLT-3N';
+const KOSHI = 'battlemechs/5-civil-war/standard/Koshi Z';
+const TANK = 'vehicles/Demolisher II Heavy Tank';
+const PLATOON = 'infantry/bandit-motorized-point-rifle';
+
+/** The unit with every bin matching `slotName` refilled. */
+function loaded(
+  file: string,
+  slotName: RegExp,
+  rounds: string,
+): CatalogUnitFile {
+  const unit = readCatalogUnit(file);
+  return {
+    ...unit,
+    criticalSlots: Object.fromEntries(
+      Object.entries(unit.criticalSlots ?? {}).map(([location, slots]) => [
+        location,
+        slots.map((slot) => (slotName.test(slot ?? '') ? rounds : slot)),
+      ]),
+    ),
+  };
+}
+
+const INFERNO_GUILLOTINE = loaded(
+  GUILLOTINE,
+  /^IS Ammo SRM-6$/,
+  'SRM Inferno Ammo',
+);
+
+const of = <T>(events: readonly IGameEvent[], type: GameEventType): T[] =>
+  events.filter((e) => e.type === type).map((e) => e.payload as T);
+
+const damageDone = (events: readonly IGameEvent[]): number =>
+  of<IDamageAppliedPayload>(events, GameEventType.DamageApplied).reduce(
+    (sum, hit) => sum + hit.damage,
+    0,
+  );
+
+/** Every die of the attack roll and cluster roll at 6, then a front hit whose
+ * critical roll is 12 - 2; the other dice are 3s, which score nothing. */
+const HIT_AND_FIRST_CRITICAL = [6, 6, 6, 6, 3, 4, 6, 3, 6, 3];
+
+function fire(
+  attacker: string | CatalogUnitFile,
+  weapon: RegExp,
+  target: string,
+  dice: readonly number[],
+) {
+  const battle = catalogBattle(attacker, 1, target);
+  const mount = battle.attacker.weapons.find((w) => weapon.test(w.name))!;
+  const { events } = battle.fire([mount.id], dice);
+  return {
+    battle,
+    events,
+    shot: of<IAttackResolvedPayload>(events, GameEventType.AttackResolved)[0],
+  };
+}
+
+it('rolls a location and a critical for each missile on a vehicle, without damage', () => {
+  const { events, shot } = fire(
+    INFERNO_GUILLOTINE,
+    /srm 6/i,
+    TANK,
+    HIT_AND_FIRST_CRITICAL,
+  );
+
+  expect(shot).toMatchObject({ hit: true, damage: 0, location: 'Front' });
+  expect(shot.hitGroups).toHaveLength(6);
+  expect(damageDone(events)).toBe(0);
+  expect(
+    of<ICriticalHitResolvedPayload>(events, GameEventType.CriticalHitResolved),
+  ).not.toHaveLength(0);
+});
+
+it('does the same on a vehicle for Improved Inferno iATM rounds', () => {
+  const { events, shot } = fire(
+    loaded(KOSHI, /Ammo iATM/i, 'Improved Inferno iATM/3 Ammo'),
+    /iatm/i,
+    TANK,
+    [6, 6, 6, 6],
+  );
+
+  // A cluster roll of 12 lands all three missiles.
+  expect(shot.hitGroups).toHaveLength(3);
+  expect(damageDone(events)).toBe(0);
+});
+
+it('burns a vehicle the same way in the simulator', () => {
+  const { attacker, session } = catalogBattle(INFERNO_GUILLOTINE, 1, TANK);
+  const mount = attacker.weapons.find(({ name }) => /srm 6/i.test(name))!;
+  const { units } = session.getSession().currentState;
+  const { events } = runPhaseWithResult({
+    ...buildScenario({
+      attackerWeapons: [mount],
+      attackerStateOverride: {
+        gunnery: 0,
+        ammoState: { ...units.attacker.ammoState },
+      },
+      targetStateOverride: {
+        ...units.target,
+        id: 'opponent-1',
+        position: { q: 0, r: 1 },
+      },
+    }),
+    botPlayer: new ScriptedAttackAI(mount.id),
+    random: new SequenceRandom(HIT_AND_FIRST_CRITICAL),
+  });
+
+  const [shot] = of<IAttackResolvedPayload>(
+    events,
+    GameEventType.AttackResolved,
+  );
+  expect(shot).toMatchObject({ hit: true, damage: 0 });
+  expect(shot.hitGroups).toHaveLength(6);
+  expect(damageDone(events)).toBe(0);
+});
+
+it('kills three troopers of a platoon for every missile of the rack', () => {
+  const { battle, events } = fire(
+    INFERNO_GUILLOTINE,
+    /srm 6/i,
+    PLATOON,
+    [6, 6],
+  );
+  const { structure } = battle.session.getSession().currentState.units.target;
+  const { structure: before } = catalogBattle(
+    INFERNO_GUILLOTINE,
+    1,
+    PLATOON,
+  ).session.getSession().currentState.units.target;
+  const troopers = Object.values(before)[0];
+
+  expect(damageDone(events)).toBe(Math.min(18, troopers));
+  expect(Object.values(structure)[0]).toBe(Math.max(0, troopers - 18));
+});
+
+/** One inferno missile handed to the owner of native hits. */
+function oneMissile(
+  target: IUnitGameState,
+  attackDirection: 'front' | 'right',
+  attackerPosition = { q: 0, r: 0 },
+) {
+  return resolveNativeAttackHitEvents({
+    gameId: 'game',
+    phase: 'weapon_attack' as never,
+    turn: 1,
+    history: [],
+    attackerId: 'attacker',
+    attackerPosition,
+    targetId: 'target',
+    targetState: target,
+    weaponId: 'srm-6',
+    weaponData: {
+      weaponId: 'srm-6',
+      weaponName: 'SRM 6',
+      damage: 2,
+      heat: 4,
+      mode: 'Heat',
+    },
+    attackRollTotal: 8,
+    toHitNumber: 4,
+    attackDirection,
+    diceRoller: () => ({
+      dice: [3, 4],
+      total: 7,
+      isSnakeEyes: false,
+      isBoxcars: false,
+    }),
+    d6Roller: () => 3,
+  })!;
+}
+
+it('strikes a vehicle on the side that faces the launcher', () => {
+  const { units } = catalogBattle(GUILLOTINE, 1, TANK).session.getSession()
+    .currentState;
+
+  expect(
+    of<IAttackResolvedPayload>(
+      oneMissile(units.target, 'right'),
+      GameEventType.AttackResolved,
+    )[0].location,
+  ).toMatch(/right/i);
+});
+
+it('does nothing to a DropShip', () => {
+  const { units } = catalogBattle(GUILLOTINE, 1).session.getSession()
+    .currentState;
+  const dropShip = {
+    ...units.target,
+    id: 'target',
+    position: { q: 2, r: 1 },
+    unitType: SAMPLE_GROUNDED_DROPSHIP.unitType,
+    combatState: {
+      kind: 'aero',
+      state: SAMPLE_GROUNDED_DROPSHIP.aerospaceInit,
+    },
+  } as unknown as IUnitGameState;
+
+  const events = oneMissile(dropShip, 'front', { q: 0, r: 0 });
+
+  expect(events).toHaveLength(1);
+  expect(
+    of<IAttackResolvedPayload>(events, GameEventType.AttackResolved)[0],
+  ).toMatchObject({ damage: 0 });
+});

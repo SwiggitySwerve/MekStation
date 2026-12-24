@@ -282,7 +282,7 @@ function isOneShot(weapon: IWeapon): boolean {
  * Look up the expected cluster hits for an arbitrary rack size.
  * Independent rolls contribute additive means and variances.
  */
-function expectedClusterHitsForSize(
+export function expectedClusterHitsForSize(
   rackSize: number,
   modifier: number,
 ): number {

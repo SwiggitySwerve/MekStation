@@ -1,6 +1,18 @@
+import { findAvailableAmmoBin } from '@/utils/gameplay/ammoTracking/state';
+import { selectedAmmoWeaponType } from '@/utils/gameplay/ammoTracking/weapons';
+import {
+  ANTI_ARMOR_CLUSTER_MODIFIER,
+  ANTI_ARMOR_MISSILE_DAMAGE,
+  antiArmorPlatoonPoints,
+  antiArmorRaisesDamage,
+  isAntiArmorBin,
+} from '@/utils/gameplay/antiArmorMissiles';
 import { missileRackSize } from '@/utils/gameplay/clusterWeapons/missileRack';
 import { isImprovedATM } from '@/utils/gameplay/clusterWeapons/streak';
-import { expectedClusterHits } from '@/utils/gameplay/damage/expectedDamage';
+import {
+  expectedClusterHits,
+  expectedClusterHitsForSize,
+} from '@/utils/gameplay/damage/expectedDamage';
 import { averageHitDamage } from '@/utils/gameplay/damage/targetHeat';
 import { damageThroughBlueShield } from '@/utils/gameplay/gameState/switchedEquipmentState';
 import { averageSmallUnitDamage } from '@/utils/gameplay/smallUnitFire';
@@ -28,16 +40,48 @@ function landedDamage(
 }
 
 /**
+ * How much anti-armor rounds in the bin this weapon draws from change its
+ * damage: fewer missiles land, and each does 3 instead of 2 to the locations
+ * whose armor the acid eats. 1 for any other rounds.
+ */
+function antiArmorShare(
+  weapon: IWeapon,
+  target: IAIUnitState,
+  attacker: Pick<IAIUnitState, 'ammoState'> | undefined,
+): number {
+  const rack = missileRackSize(weapon.id, weapon.name);
+  const bin = findAvailableAmmoBin(
+    attacker?.ammoState ?? {},
+    selectedAmmoWeaponType(weapon),
+    weapon.id,
+  );
+  if (rack === undefined || !isAntiArmorBin(bin)) return 1;
+  const landed =
+    expectedClusterHitsForSize(rack, ANTI_ARMOR_CLUSTER_MODIFIER) /
+    expectedClusterHitsForSize(rack, 0);
+  const armor = Object.values(
+    target.estimatedShotContext?.unit?.armorTypeByLocation ?? {},
+  );
+  const eaten = armor.filter((type) => antiArmorRaisesDamage(type)).length;
+  const perMissile = ANTI_ARMOR_MISSILE_DAMAGE / 2 - 1;
+  return (
+    landed * (1 + (armor.length ? (perMissile * eaten) / armor.length : 0))
+  );
+}
+
+/**
  * What one hit of the weapon does to this target on average. `attacker` says
- * which of its weapons fire indirectly at the target.
+ * which of its weapons fire indirectly at the target and what they are loaded
+ * with.
  */
 export function damageAgainst(
   weapon: IWeapon,
   target: IAIUnitState,
-  attacker?: Pick<IAIUnitState, 'sightByTarget'>,
+  attacker?: Pick<IAIUnitState, 'sightByTarget' | 'ammoState'>,
 ): number {
+  const share = antiArmorShare(weapon, target, attacker);
   const damage = damageThroughBlueShield(
-    landedDamage(weapon, target.unitId, attacker),
+    landedDamage(weapon, target.unitId, attacker) * share,
     weapon.name,
     target.blueShieldActive === true,
   );
@@ -54,6 +98,8 @@ export function damageAgainst(
         clusterRound: false,
         distance: 0,
       });
+  if (onPlatoon !== undefined && share !== 1)
+    return antiArmorPlatoonPoints(onPlatoon);
   return (
     onPlatoon ??
     averageHitDamage(

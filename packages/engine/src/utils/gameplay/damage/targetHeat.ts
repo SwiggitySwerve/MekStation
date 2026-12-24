@@ -65,6 +65,38 @@ export function shotMode(
 }
 
 /**
+ * Whether the shot delivers inferno missiles: `shotMode` marks such a rack
+ * `Heat`, as it does a flamer set to heat.
+ */
+export function isInfernoShot(shot: {
+  readonly weaponId: string;
+  readonly weaponName: string;
+  readonly mode?: WeaponFireMode;
+}): boolean {
+  return shot.mode === 'Heat' && !isFlamer(shot.weaponId, shot.weaponName);
+}
+
+/** Every inferno missile is 2 points of the salvo that lands. */
+const DAMAGE_PER_INFERNO_MISSILE = 2;
+
+/**
+ * The groups of a rack's hit: infernos strike one missile at a time, whatever
+ * the launcher groups its other rounds by (TWGameManager.java:7508-7513,
+ * :7640-7641).
+ */
+export function infernoMissileGroups(
+  shot: Parameters<typeof isInfernoShot>[0],
+  groups: readonly number[],
+): readonly number[] {
+  if (!isInfernoShot(shot)) return groups;
+  const landed = groups.reduce((sum, group) => sum + group, 0);
+  return Array.from(
+    { length: Math.ceil(landed / DAMAGE_PER_INFERNO_MISSILE) },
+    () => DAMAGE_PER_INFERNO_MISSILE,
+  );
+}
+
+/**
  * The damage a preview counts for one hit: what `hitEffect` and
  * `plasmaDamageGroups` do, with the average of their dice.
  */
