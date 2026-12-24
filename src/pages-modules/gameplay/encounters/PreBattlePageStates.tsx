@@ -1,7 +1,13 @@
 import Link from 'next/link';
 import React from 'react';
 
-import { Button, Card, PageLayout, Notice } from '@/components/ui';
+import {
+  Button,
+  Card,
+  LoadingState,
+  Notice,
+  PageLayout,
+} from '@/components/ui';
 
 interface PreBattleLoadingProps {
   backLink: string;
@@ -16,12 +22,7 @@ export function PreBattleLoading({
       backLink={backLink}
       backLabel="Back to Encounters"
     >
-      <div className="flex items-center justify-center py-16">
-        <div className="text-center">
-          <div className="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-4 border-cyan-500 border-t-transparent" />
-          <p className="text-text-theme-muted">Loading encounter data...</p>
-        </div>
-      </div>
+      <LoadingState message="Loading encounter data..." />
     </PageLayout>
   );
 }

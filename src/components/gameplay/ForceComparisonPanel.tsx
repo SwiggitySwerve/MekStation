@@ -22,6 +22,7 @@ import React, { useMemo, useState } from 'react';
 
 import type { IForceSummary } from '@/utils/gameplay/forceSummary';
 
+import { Notice } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import {
   FORCE_COMPARISON_METRIC_LABEL,
@@ -316,12 +317,13 @@ export function ForceComparisonPanel({
       {!collapsed && (
         <div id="force-comparison-body" className="px-4 py-3">
           {!bothConfigured && (
-            <p
-              className="mb-3 rounded border border-amber-500/30 bg-amber-500/10 p-2 text-xs text-amber-300"
+            <Notice
+              tone="warning"
+              className="mb-3"
               data-testid="force-comparison-partial-notice"
             >
               Configure both sides to see comparison
-            </p>
+            </Notice>
           )}
 
           {hint && (
@@ -334,24 +336,30 @@ export function ForceComparisonPanel({
           )}
 
           {(player?.warnings.length ?? 0) > 0 && (
-            <ul
-              className="mb-3 list-disc rounded border border-amber-500/30 bg-amber-500/10 px-5 py-2 text-xs text-amber-300"
+            <Notice
+              tone="warning"
+              className="mb-3"
               data-testid="force-comparison-player-warnings"
             >
-              {player!.warnings.map((w) => (
-                <li key={`p-${w}`}>Player: {w}</li>
-              ))}
-            </ul>
+              <ul className="list-disc pl-4">
+                {player!.warnings.map((w) => (
+                  <li key={`p-${w}`}>Player: {w}</li>
+                ))}
+              </ul>
+            </Notice>
           )}
           {(opponent?.warnings.length ?? 0) > 0 && (
-            <ul
-              className="mb-3 list-disc rounded border border-amber-500/30 bg-amber-500/10 px-5 py-2 text-xs text-amber-300"
+            <Notice
+              tone="warning"
+              className="mb-3"
               data-testid="force-comparison-opponent-warnings"
             >
-              {opponent!.warnings.map((w) => (
-                <li key={`o-${w}`}>Opponent: {w}</li>
-              ))}
-            </ul>
+              <ul className="list-disc pl-4">
+                {opponent!.warnings.map((w) => (
+                  <li key={`o-${w}`}>Opponent: {w}</li>
+                ))}
+              </ul>
+            </Notice>
           )}
 
           <table
