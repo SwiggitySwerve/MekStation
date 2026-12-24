@@ -290,7 +290,12 @@ describe('Edge for a fighter pilot', () => {
       },
     ]);
     expect(unitOf(battle, 'attacker').edgePointsRemaining).toBe(0);
-    expectReplaysTheSame(battle);
+    // The battle sets the place of an aircraft by hand; the pilot is replayed.
+    const { id, events: all } = battle.session.getSession();
+    const { pilotWounds, pilotConscious } = unitOf(battle, 'attacker');
+    expect(
+      hydrateGameSessionFromEvents(id, all).currentState.units.attacker,
+    ).toMatchObject({ edgePointsRemaining: 0, pilotWounds, pilotConscious });
   });
 });
 
