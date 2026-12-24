@@ -11,9 +11,13 @@ import { useEffect, useMemo, useState } from 'react';
 
 import type { DataColumn } from '@/components/ui/DataTable';
 
+import { BattleSidesProvider } from '@/components/gameplay/battleSidesContext';
 import { MvpDisplay } from '@/components/gameplay/MvpDisplay';
 import { BattleLosses } from '@/components/gameplay/post-battle/BattleLosses';
-import { battleResultBanner } from '@/components/gameplay/post-battle/battleResultBanner';
+import {
+  battleResultBanner,
+  freeForAllWinner,
+} from '@/components/gameplay/post-battle/battleResultBanner';
 import {
   PostBattleResultLinks,
   useIsActiveQuickGameMatch,
@@ -63,6 +67,7 @@ function MatchReportHeader({
   readonly report: IPostBattleReport;
 }): React.ReactElement {
   const outcome = battleResultBanner(report.winner);
+  const winnerName = freeForAllWinner(report);
 
   return (
     <div className="mb-8 text-center">
@@ -78,6 +83,7 @@ function MatchReportHeader({
         data-testid="match-report-reason"
       >
         {battleEndLabel(report, outcome.result)}
+        {winnerName && <> &middot; {winnerName}</>}
       </p>
       <p
         className="text-text-theme-secondary mt-1 text-sm"
@@ -291,30 +297,32 @@ export default function MatchReportPage(): React.ReactElement {
   }
 
   return (
-    <>
-      <Head>
-        <title>Match Report - MekStation</title>
-      </Head>
-      <div
-        className="bg-surface-deep min-h-screen px-4 py-10 sm:px-6"
-        data-testid="match-report"
-      >
-        <div className="mx-auto max-w-5xl">
-          <MatchReportHeader report={report} />
-          <MvpSection report={report} isQuickGame={isActiveQuickGameMatch} />
-          <UnitSummaryTable report={report} mvpIds={mvpIds} />
-          <BattleLosses report={report} className="mt-6" />
-          <EventLogSection
-            report={report}
-            eventLogOpen={eventLogOpen}
-            onToggle={() => setEventLogOpen((open) => !open)}
-          />
-          <MatchReportFooter
-            matchId={matchId}
-            showQuickGameResults={isActiveQuickGameMatch}
-          />
+    <BattleSidesProvider units={report.units}>
+      <>
+        <Head>
+          <title>Match Report - MekStation</title>
+        </Head>
+        <div
+          className="bg-surface-deep min-h-screen px-4 py-10 sm:px-6"
+          data-testid="match-report"
+        >
+          <div className="mx-auto max-w-5xl">
+            <MatchReportHeader report={report} />
+            <MvpSection report={report} isQuickGame={isActiveQuickGameMatch} />
+            <UnitSummaryTable report={report} mvpIds={mvpIds} />
+            <BattleLosses report={report} className="mt-6" />
+            <EventLogSection
+              report={report}
+              eventLogOpen={eventLogOpen}
+              onToggle={() => setEventLogOpen((open) => !open)}
+            />
+            <MatchReportFooter
+              matchId={matchId}
+              showQuickGameResults={isActiveQuickGameMatch}
+            />
+          </div>
         </div>
-      </div>
-    </>
+      </>
+    </BattleSidesProvider>
   );
 }

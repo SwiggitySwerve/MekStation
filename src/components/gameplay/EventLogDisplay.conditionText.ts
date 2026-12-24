@@ -96,21 +96,31 @@ type UnitName = (unitId: string) => string;
 interface IConditionText {
   /** What the row says when the event carries too little to go on. */
   readonly label: string;
-  readonly text?: (event: IGameEvent, unitName: UnitName) => string;
+  readonly text?: (
+    event: IGameEvent,
+    unitName: UnitName,
+    sides: readonly GameSide[],
+  ) => string;
   /** The payload field naming the unit that acted. */
   readonly actor?: 'unitId' | 'attackerId' | 'defenderId';
 }
 
 function condition<TPayload>(
   label: string,
-  text?: (payload: TPayload, unitName: UnitName) => string,
+  text?: (
+    payload: TPayload,
+    unitName: UnitName,
+    sides: readonly GameSide[],
+  ) => string,
   actor: IConditionText['actor'] = 'unitId',
 ): IConditionText {
   return {
     label,
     actor,
     text:
-      text && ((event, unitName) => text(event.payload as TPayload, unitName)),
+      text &&
+      ((event, unitName, sides) =>
+        text(event.payload as TPayload, unitName, sides)),
   };
 }
 
@@ -162,7 +172,10 @@ const COMMAND_CHANGED_BY: Record<IUnitControlChangedPayload['reason'], string> =
   };
 
 /** What a game master set, without saying who or why. */
-function gmCorrectionText(p: IGmCorrectionAppliedPayload): string {
+function gmCorrectionText(
+  p: IGmCorrectionAppliedPayload,
+  sides: readonly GameSide[],
+): string {
   switch (p.family) {
     case 'heat':
       return `Heat: ${p.heat}`;
@@ -171,7 +184,7 @@ function gmCorrectionText(p: IGmCorrectionAppliedPayload): string {
     case 'damage':
       return `${humanLocation(p.location)}: armor ${p.armor}, structure ${p.structure}`;
     case 'initiative':
-      return `Initiative: ${turnSideLabel(p.winner)} won, ${turnSideLabel(p.firstMover)} moves first`;
+      return `Initiative: ${turnSideLabel(p.winner, sides)} won, ${turnSideLabel(p.firstMover, sides)} moves first`;
     case 'rescue':
       return 'Rescued from the battlefield';
     case 'objective':
@@ -417,7 +430,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
     ),
   [GameEventType.GmCorrectionApplied]: condition<IGmCorrectionAppliedPayload>(
     'GM correction',
-    (p) => `${gmCorrectionText(p)} (GM)`,
+    (p, _unitName, sides) => `${gmCorrectionText(p, sides)} (GM)`,
   ),
   [GameEventType.UnitControlChanged]: condition<IUnitControlChangedPayload>(
     'Command changed',
@@ -543,6 +556,7 @@ export function isCompleteSentence(text: unknown): text is string {
 export function formatCondition(
   event: IGameEvent,
   unitName: UnitName,
+  sides: readonly GameSide[] = [],
 ): { readonly text: string; readonly unitId?: string } | undefined {
   const entry = CONDITIONS[event.type];
   if (!entry) return undefined;
@@ -550,7 +564,7 @@ export function formatCondition(
   const actor = entry.actor && payload[entry.actor];
   let text: unknown;
   try {
-    text = entry.text?.(event, unitName);
+    text = entry.text?.(event, unitName, sides);
   } catch {
     // A missing nested field; the label still says what happened.
   }

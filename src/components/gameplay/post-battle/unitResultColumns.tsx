@@ -1,7 +1,14 @@
 import type { DataColumn } from '@/components/ui';
+import type { GameSide } from '@/types/gameplay';
 import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
 
+import { useBattleSides } from '../battleSidesContext';
 import { recordedUnitName } from '../recordedUnitName';
+import { sideName } from '../sideLook';
+
+function SideName({ side }: { readonly side: GameSide }): React.ReactElement {
+  return <span>{sideName(side, useBattleSides())}</span>;
+}
 
 type UnitResultColumn = DataColumn<IPostBattleReport['units'][number]>;
 
@@ -19,7 +26,7 @@ export const UNIT_RESULT_COLUMNS: readonly UnitResultColumn[] = [
   {
     key: 'side',
     header: 'Side',
-    cell: (unit) => <span className="capitalize">{unit.side}</span>,
+    cell: (unit) => <SideName side={unit.side} />,
   },
   {
     key: 'dealt',

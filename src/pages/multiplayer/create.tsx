@@ -79,7 +79,7 @@ export default function ChooseMechsPage(): React.ReactElement {
   const [picking, setPicking] = useState<{
     readonly slotIds: readonly string[];
     readonly title: string;
-    readonly side: 'player' | 'opponent';
+    readonly side: IMatchRosterSeatRow['side'];
   } | null>(null);
   const [refusals, setRefusals] = useState<Readonly<Record<string, string>>>(
     {},
@@ -237,7 +237,7 @@ export default function ChooseMechsPage(): React.ReactElement {
       {picking && (
         <MechPickerDialog
           title={picking.title}
-          side={picking.side}
+          side={picking.side === 'player' ? 'player' : 'opponent'}
           mechs={mechs}
           onPick={(unitRef) => {
             changeSeats(picking.slotIds, { unitRef });
