@@ -35,7 +35,7 @@ import {
 } from './runtimeEquipment';
 import { withInfantryAbilityMP } from './runtimeInfantryMP';
 import { withLegDamage, withLegDamageRunLimits } from './runtimeLegDamage';
-import { withMotiveDamage } from './runtimeMotiveDamage';
+import { withImpPulse, withMotiveDamage } from './runtimeMotiveDamage';
 import { withSquadLanding } from './squadFlight';
 
 function normalizedHeight(value: number | undefined): number | undefined {
@@ -407,7 +407,7 @@ export function resolveRuntimeMovementCapability(
   const converted = movesInOtherMode(unit, profile);
   const driven = withMotiveDamage(unit, withInfantryAbilityMP(unit, grounded));
   const jetted = withWorkingJumpJets(unit, driven);
-  const damaged = withLegDamage(unit, jetted, converted);
+  const damaged = withImpPulse(unit, withLegDamage(unit, jetted, converted));
   const adjustments = runtimeMovementCapabilityAdjustments(
     unit,
     damaged,

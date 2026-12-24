@@ -3,15 +3,18 @@ import * as os from 'os';
 import * as path from 'path';
 
 const mockIpcHandle = jest.fn();
+const mockFromWebContents = jest.fn();
+const mockShowSaveDialog = jest.fn();
+const mockShowOpenDialog = jest.fn();
 
 jest.mock('electron', () => ({
   app: {
     getVersion: jest.fn(() => '0.0.0-test'),
   },
-  BrowserWindow: jest.fn(),
+  BrowserWindow: { fromWebContents: mockFromWebContents },
   dialog: {
-    showOpenDialog: jest.fn(),
-    showSaveDialog: jest.fn(),
+    showOpenDialog: mockShowOpenDialog,
+    showSaveDialog: mockShowSaveDialog,
   },
   ipcMain: {
     handle: mockIpcHandle,
@@ -49,8 +52,7 @@ function setupHandlers(
       pendingPageData: jest.fn(async () => null),
       finishPageData: jest.fn(async () => undefined),
     },
-    getMainWindow: jest.fn(() => null),
-    getMenuManager: jest.fn(() => null),
+    setPageCommands: jest.fn(),
     getRecentFilesService: jest.fn(() => null),
     getSettingsService: jest.fn(() => null),
     userDataPath,
@@ -240,10 +242,13 @@ describe('desktop IPC file sandbox', () => {
 
     expect(handlers.has('create-backup')).toBe(false);
     expect(handlers.has('restore-backup')).toBe(false);
-    await expect(handlerFor('export-data')(null, '{}')).resolves.toEqual({
+    mockFromWebContents.mockReturnValue(null);
+    await expect(
+      handlerFor('export-data')({ sender: {} }, '{}'),
+    ).resolves.toEqual({
       status: 'cancelled',
     });
-    expect(exportData).toHaveBeenCalledWith('{}');
+    expect(exportData).toHaveBeenCalledWith('{}', null);
   });
 });
 
@@ -255,17 +260,17 @@ describe('desktop menu and recent unit messages from the page', () => {
 
   it('lets the page enable only known page commands', async () => {
     const setPageCommands = jest.fn();
-    setupHandlers('unused', {
-      getMenuManager: () => ({ setPageCommands }) as never,
-    });
+    const asking = {};
+    mockFromWebContents.mockReturnValue(asking);
+    setupHandlers('unused', { setPageCommands });
     const handler = handlerFor('menu:set-page-commands');
 
-    await handler(null, ['file:save', 'file:quit', 7, 'edit:undo']);
-    await handler(null, 'file:save');
+    await handler({ sender: {} }, ['file:save', 'file:quit', 7, 'edit:undo']);
+    await handler({ sender: {} }, 'file:save');
 
     expect(setPageCommands.mock.calls).toEqual([
-      [['file:save', 'edit:undo']],
-      [[]],
+      [asking, ['file:save', 'edit:undo']],
+      [asking, []],
     ]);
   });
 
@@ -285,5 +290,47 @@ describe('desktop menu and recent unit messages from the page', () => {
     expect(add).not.toHaveBeenCalled();
     await handler(null, unit);
     expect(add).toHaveBeenCalledWith(unit);
+  });
+});
+
+describe('desktop window messages from the page', () => {
+  const double = () => ({
+    close: jest.fn(),
+    isMaximized: jest.fn(() => false),
+    maximize: jest.fn(),
+    minimize: jest.fn(),
+  });
+
+  it('act on the window that sent them', async () => {
+    jest.clearAllMocks();
+    jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    const windows = new Map([
+      ['first', double()],
+      ['second', double()],
+    ]);
+    mockFromWebContents.mockImplementation((sender: string) =>
+      windows.get(sender),
+    );
+    setupHandlers('unused');
+    const from = { sender: 'second' };
+    const second = windows.get('second');
+
+    await handlerFor('minimize-window')(from);
+    await handlerFor('maximize-window')(from);
+    await handlerFor('close-window')(from);
+    await handlerFor('save-file')(from, 'a.json', []);
+    await handlerFor('open-file')(from, []);
+    await handlerFor('select-directory')(from);
+
+    expect(second?.minimize).toHaveBeenCalled();
+    expect(second?.maximize).toHaveBeenCalled();
+    expect(second?.close).toHaveBeenCalled();
+    expect(mockShowSaveDialog.mock.calls[0][0]).toBe(second);
+    expect(mockShowOpenDialog.mock.calls.map(([owner]) => owner)).toEqual([
+      second,
+      second,
+    ]);
+    expect(windows.get('first')?.minimize).not.toHaveBeenCalled();
+    expect(windows.get('first')?.close).not.toHaveBeenCalled();
   });
 });

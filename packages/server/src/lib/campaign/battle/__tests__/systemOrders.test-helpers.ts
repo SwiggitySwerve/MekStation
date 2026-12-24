@@ -152,6 +152,10 @@ export const vtolBattle = (): ICampaignBattle =>
     playerId,
   );
 
+/** The same 'Mech, about to shoot. */
+export const shootingAmmunitionBattle = (): ICampaignBattle =>
+  holdUntil(battleOf(ATLAS, ARCHER), GamePhase.WeaponAttack, playerId);
+
 const jammed = ({ session }: ICampaignBattle): boolean =>
   mayOrderTurretJamCleared(session, playerId);
 

@@ -85,7 +85,17 @@ export function unitEquipment(fullUnit: IFullUnit): ConstructionFacts {
     targetingComputerEquipment:
       hydrateTargetingComputerEquipmentFromFullUnit(fullUnit),
     unitQuirks: hydrateUnitQuirksFromFullUnit(fullUnit),
+    nonFusionEngine: hasNonFusionEngine(fullUnit) || undefined,
   });
+}
+
+/** Every other engine a unit file names burns fuel, splits atoms or is none. */
+function hasNonFusionEngine(fullUnit: IFullUnit): boolean {
+  const type = recordField((fullUnit as Record<string, unknown>).engine)?.type;
+  return (
+    typeof type === 'string' &&
+    /^(ice|fuel.?cell|fission|battery|none|steam|solar)/i.test(type)
+  );
 }
 
 /** The catalog says `structure: { type: 'INDUSTRIAL' }`. */

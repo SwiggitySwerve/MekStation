@@ -88,6 +88,8 @@ export interface IBattleArmorCombatState {
   readonly hasBodyLauncher?: true;
   /** Too heavy, or without the hands, to attack a 'Mech's legs. */
   readonly cannotClimbLegs?: true;
+  /** Fire-resistant armor: a burning hex does it no harm. */
+  readonly fireResistant?: true;
   /** Its only jump comes from a mechanical jump booster. */
   readonly jumpsOnBooster?: true;
   /** Magnetic claws: -1 to swarm, +1 to be shaken off. */

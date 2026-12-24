@@ -20,7 +20,8 @@ import type { IAIPlayer, IPhysicalAttackChoice } from './IAIPlayer';
 import type { IBotBehavior, IAIUnitState, IMove } from './types';
 
 import { SeededRandom } from '../core/SeededRandom';
-import { chooseAimedLocation } from './AIAimedShot';
+import { chooseAim } from './AIAimedShot';
+import { chooseCalledShots } from './AICalledShot';
 import { sprintWhenItCostsNothing } from './AISprint';
 import {
   type IAITierAdvancedParameters,
@@ -494,13 +495,10 @@ export class BotPlayer implements IAIPlayer {
     const indirectWeaponIds = indirect?.size
       ? weapons.filter((id) => indirect.has(id))
       : undefined;
-    const aim = chooseAimedLocation({
-      attacker: aimed,
-      target,
-      volley,
-      weaponModes,
-      grid,
-    });
+    const shot = { attacker: aimed, target, volley, weaponModes, grid };
+    const aim = chooseAim(shot);
+    // A volley with a point to aim at calls no shot (Princess.java:1933-1936).
+    const calledShots = aim ? undefined : chooseCalledShots(shot);
 
     return {
       type: GameEventType.AttackDeclared,
@@ -510,7 +508,10 @@ export class BotPlayer implements IAIPlayer {
         weapons,
         ...(indirectWeaponIds?.length ? { indirectWeaponIds } : {}),
         ...(weaponModes ? { weaponModes } : {}),
-        ...(aim ? { aimedLocations: { [target.unitId]: aim } } : {}),
+        ...(aim?.location
+          ? { aimedLocations: { [target.unitId]: aim.location } }
+          : {}),
+        ...(calledShots ? { calledShots } : {}),
         ...(aimed.secondaryFacing !== arcAttacker.secondaryFacing
           ? { secondaryFacing: aimed.secondaryFacing }
           : {}),

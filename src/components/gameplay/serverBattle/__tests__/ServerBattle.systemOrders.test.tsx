@@ -22,6 +22,7 @@ import {
   flyingSquadBattle,
   jammedGunBattle,
   jammedTankBattle,
+  shootingAmmunitionBattle,
   stealthBattle,
   tankBattle,
 } from '@/lib/campaign/battle/__tests__/systemOrders.test-helpers';
@@ -217,6 +218,21 @@ describe('a campaign battle', () => {
           weaponId: expect.stringMatching(/^dump-ammo:.*ac-20/),
         },
       ],
+    ]);
+  });
+
+  it('opens the ammunition from one button while the unit chooses shots', async () => {
+    render(<Campaign battle={shootingAmmunitionBattle()} />);
+    const label = 'Dump Ammunition (AC/20, Right Torso, 5 rounds)';
+    const dump = () => corner().getAllByRole('button', { name: label })[0];
+    expect(dump()).not.toBeVisible();
+    await userEvent.click(corner().getByText('Dump Ammunition'));
+    await userEvent.click(dump());
+    await userEvent.click(
+      corner().getByRole('button', { name: `Confirm ${label}` }),
+    );
+    expect(onAction.mock.calls).toMatchObject([
+      [{ kind: 'SwitchEquipment', unitId: playerId, on: true }],
     ]);
   });
 

@@ -5,14 +5,19 @@ import type { GmCombatInterventionCorrection } from '@/types/interventions';
 import type { ObjectiveSide } from '@/types/scenario/ScenarioInterfaces';
 
 import { unitLocationDisplayLabel } from '@/components/campaign/campaignStatusLabels';
-import { Input, Select } from '@/components/ui/Input';
+import { ammoBinLabel } from '@/lib/campaign/repair/partDisplayName';
 import { heldDamageValues, structureLocationOf } from '@/lib/interventions';
 import { Facing, GameSide } from '@/types/gameplay';
+import {
+  correctableAmmoBins,
+  tracksHeat,
+} from '@/utils/gameplay/gmCorrectionRules';
 
 import type { IGmTacticalCommandPreviewRequest } from './TacticalActionDock.gmIntervention';
 
 import { FACING_LABELS, FACING_ORDER } from '../FacingPicker.model';
 import { turnSideLabel } from '../turnSequence/turnPresentation';
+import { ChoiceField, NumberField, whole } from './TacticalActionDock.gmFields';
 
 type OnChange = (correction: GmCombatInterventionCorrection) => void;
 
@@ -37,84 +42,86 @@ const SIDE_OPTIONS = [GameSide.Player, GameSide.Opponent].map((side) => ({
   label: turnSideLabel(side),
 }));
 
-const whole = (text: string): number =>
-  text.trim() === '' ? Number.NaN : Number(text);
+/**
+ * Heat, and the rounds of one of the bins a correction can reach. One event
+ * sets one of them, so an edit puts the other field back to what is so.
+ */
+function HeatAmmoEntry({
+  session,
+  unit,
+  onChange,
+}: UnitEntryProps & BattleEntryProps): React.ReactElement | null {
+  const bins = correctableAmmoBins(session, unit.id);
+  const at = (binId: string) => {
+    const bin = bins.find((entry) => entry.binId === binId) ?? bins[0];
+    return {
+      heat: String(unit.heat),
+      binId: bin?.binId ?? '',
+      rounds: String(bin?.remainingRounds ?? ''),
+    };
+  };
+  const [fields, setFields] = useState(() => at(''));
+  const editRounds = (binId: string, rounds: string): void => {
+    setFields({ ...at(binId), rounds });
+    const bin = bins.find((entry) => entry.binId === binId);
+    if (bin)
+      onChange({
+        family: 'heat-ammo',
+        unitId: unit.id,
+        ammoState: { [binId]: { ...bin, remainingRounds: whole(rounds) } },
+      });
+  };
+  // Two bins can share a name; the later ones are numbered.
+  const names = bins.map(ammoBinLabel);
+  const options = bins.map(({ binId, remainingRounds, maxRounds }, index) => {
+    const same = names.slice(0, index).filter((n) => n === names[index]).length;
+    const name = same ? `${names[index]} (${same + 1})` : names[index];
+    return {
+      value: binId,
+      label: `${name}, ${remainingRounds} of ${maxRounds} rounds`,
+    };
+  });
+  const heated = tracksHeat(unit);
+  if (!heated && bins.length === 0) return null;
 
-/** A labelled whole-number field. */
-function NumberField({
-  name,
-  label,
-  value,
-  min,
-  max,
-  onEdit,
-}: {
-  readonly name: string;
-  readonly label: string;
-  readonly value: string;
-  readonly min?: number;
-  readonly max?: number;
-  readonly onEdit: (value: string) => void;
-}): React.ReactElement {
   return (
-    <div className="w-24">
-      <Input
-        type="number"
-        inputMode="numeric"
-        step={1}
-        min={min}
-        max={max}
-        variant="compact"
-        label={label}
-        value={value}
-        onChange={(event) => onEdit(event.target.value)}
-        data-testid={`gm-value-${name}`}
-      />
-    </div>
-  );
-}
-
-/** A labelled list of choices. */
-function ChoiceField({
-  name,
-  label,
-  value,
-  options,
-  onEdit,
-}: {
-  readonly name: string;
-  readonly label: string;
-  readonly value: string;
-  readonly options: ReadonlyArray<{ value: string; label: string }>;
-  readonly onEdit: (value: string) => void;
-}): React.ReactElement {
-  return (
-    <div className="w-44 max-w-full">
-      <Select
-        variant="compact"
-        label={label}
-        value={value}
-        options={options}
-        onChange={(event) => onEdit(event.target.value)}
-        data-testid={`gm-value-${name}`}
-      />
-    </div>
-  );
-}
-
-function HeatEntry({ unit, onChange }: UnitEntryProps): React.ReactElement {
-  const [heat, setHeat] = useState(String(unit.heat));
-  return (
-    <NumberField
-      name="heat"
-      label="Heat"
-      min={0}
-      value={heat}
-      onEdit={(value) => {
-        setHeat(value);
-        onChange({ family: 'heat-ammo', unitId: unit.id, heat: whole(value) });
-      }}
-    />
+    <>
+      {heated && (
+        <NumberField
+          name="heat"
+          label="Heat"
+          min={0}
+          value={fields.heat}
+          onEdit={(heat) => {
+            setFields({ ...at(fields.binId), heat });
+            onChange({
+              family: 'heat-ammo',
+              unitId: unit.id,
+              heat: whole(heat),
+            });
+          }}
+        />
+      )}
+      {bins.length > 0 && (
+        <>
+          <ChoiceField
+            name="bin"
+            label="Ammo Bin"
+            value={fields.binId}
+            options={options}
+            onEdit={(binId) => editRounds(binId, at(binId).rounds)}
+          />
+          <NumberField
+            name="rounds"
+            label="Rounds"
+            min={0}
+            max={bins.find((bin) => bin.binId === fields.binId)?.maxRounds}
+            value={fields.rounds}
+            onEdit={(rounds) => editRounds(fields.binId, rounds)}
+          />
+        </>
+      )}
+    </>
   );
 }
 
@@ -341,7 +348,9 @@ function entryFor({
   if (!unit) return null;
   switch (commandId) {
     case 'gm.set-heat-ammo':
-      return <HeatEntry unit={unit} onChange={onChange} />;
+      return (
+        <HeatAmmoEntry session={session} unit={unit} onChange={onChange} />
+      );
     case 'gm.set-position-facing':
       return <PositionEntry unit={unit} onChange={onChange} />;
     case 'gm.set-damage':

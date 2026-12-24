@@ -1,7 +1,8 @@
 /**
  * The jam orders, Stealth Armor, MASC, Supercharger, Climb, Descend and spotting
- * beside the unit in a server battle, whose dock leaves out the other commands. Dumping ammunition
- * stands among the unit actions. Each shows only while the unit may do it;
+ * beside the unit in a server battle, whose dock leaves out the other commands.
+ * Dumping ammunition stands among the unit actions, or behind one button at the
+ * unit while it chooses its shots. Each shows only while the unit may do it;
  * spotting also shows, with the reason, when only the chosen enemy rules it out.
  */
 import React from 'react';
@@ -18,8 +19,9 @@ import { equipmentOrders } from '@/utils/gameplay/equipmentSwitch';
 import { availableUnitOrders } from '@/utils/gameplay/unitOrders';
 import { mayOrderTurretJamCleared } from '@/utils/gameplay/vehicleTurretLifecycle';
 
-import { BattleOutlet } from '../compactBattle/BattleSurface';
+import { BattleOutlet, useBattleSurface } from '../compactBattle/BattleSurface';
 import { commandMenuItems, MapMenuOrders } from '../compactBattle/MapMenu';
+import { AmmoDumpShelf } from '../TacticalActionDock/AmmoDumpShelf';
 import {
   buildUnitSystemCommands,
   isAmmoDumpCommand,
@@ -63,6 +65,7 @@ export function ServerSystemOrders({
     onGmPreview: () => {},
   });
   const spotRefused = isSpotTargetRefused(ctx);
+  const shooting = !!useBattleSurface()?.shooting;
   const commands = [
     ...buildUnitSystemCommands({
       activeUnitCanClearTurretJam: mayOrderTurretJamCleared(session, unitId),
@@ -93,6 +96,9 @@ export function ServerSystemOrders({
     <>
       <BattleOutlet into="systems">
         {commands.filter((command) => !dumps.includes(command)).map(button)}
+        {shooting && dumps.length > 0 && (
+          <AmmoDumpShelf>{dumps.map(button)}</AmmoDumpShelf>
+        )}
       </BattleOutlet>
       <MapMenuOrders
         items={commandMenuItems(
@@ -103,7 +109,7 @@ export function ServerSystemOrders({
           dispatchCommand,
         )}
       />
-      {dumps.length > 0 && (
+      {!shooting && dumps.length > 0 && (
         <BattleOutlet into="actions">
           {/* One button per bin, with a long name: it wraps in the panel. */}
           <div className="flex min-w-0 flex-wrap items-center gap-1.5 [&_button]:py-1 [&_button]:text-left [&_button]:whitespace-normal [&>*]:max-w-full">
