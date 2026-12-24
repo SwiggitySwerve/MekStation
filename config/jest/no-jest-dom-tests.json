@@ -3521,7 +3521,6 @@
   "src/components/campaign/__tests__/campaignLogLine.test.ts",
   "src/components/campaign/__tests__/campaignStatusLabels.test.ts",
   "src/components/campaign/__tests__/starmapRealms.test.ts",
-  "src/components/campaign/coop/__tests__/CampaignCoopRouteSurfaceConnected.creatorBinding.test.tsx",
   "src/components/campaign/coop/__tests__/CampaignCoopRouteSurfaceConnected.hostRecordRefresh.test.tsx",
   "src/components/campaign/coop/__tests__/campaignCoopSurfaceHelpers.test.ts",
   "src/components/campaign/coop/__tests__/guestUnitCount.test.tsx",
