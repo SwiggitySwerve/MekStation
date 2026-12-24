@@ -75,6 +75,15 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
     type: 'boolean',
     defaultValue: defaults.playWithoutQuirks ?? false,
   },
+  cappedAmmoExplosions: {
+    key: 'cappedAmmoExplosions',
+    group: OptionGroupId.Combat,
+    label: 'Capped Ammo Explosions',
+    description:
+      "An explosion inside a 'Mech does at most 20 damage to its structure, 10 with CASE and 1 with CASE II, and wounds the pilot once.",
+    type: 'boolean',
+    defaultValue: defaults.cappedAmmoExplosions ?? false,
+  },
   useAtBScenarios: {
     key: 'useAtBScenarios',
     group: OptionGroupId.Combat,

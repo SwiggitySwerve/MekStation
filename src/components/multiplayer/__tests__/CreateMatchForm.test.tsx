@@ -37,17 +37,18 @@ describe('CreateMatchForm', () => {
     });
   });
 
-  it('hosts a match without quirks when the player says so', async () => {
+  it.each([
+    ['Play Without Quirks', 'quirks_off'],
+    ['Capped Ammo Explosions', 'capped_ammo_explosions'],
+  ])('hosts a match with %s when the player says so', async (name, rule) => {
     const onSubmit = jest.fn();
     render(<CreateMatchForm onSubmit={onSubmit} />);
 
-    fireEvent.click(
-      screen.getByRole('checkbox', { name: 'Play Without Quirks' }),
-    );
+    fireEvent.click(screen.getByRole('checkbox', { name }));
     fireEvent.click(screen.getByRole('button', { name: 'Create match' }));
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
-    expect(onSubmit.mock.calls[0][0].optionalRules).toEqual(['quirks_off']);
+    expect(onSubmit.mock.calls[0][0].optionalRules).toEqual([rule]);
   });
 
   it.each([false, true])('explains unavailable fog while busy=%s', (busy) => {

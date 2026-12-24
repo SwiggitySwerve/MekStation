@@ -459,6 +459,8 @@ export interface IAmmoExplosionPayload {
   readonly damage: number;
   /** CASE protection that modified downstream damage transfer, when known. */
   readonly caseProtection?: 'none' | 'case' | 'case_ii';
+  /** The most the structure takes; only in a battle with capped explosions. */
+  readonly reducedTo?: number;
   /** Why the bin exploded */
   /** `DumpingHit`: a rear torso hit on a unit dumping the bin. */
   readonly source: 'HeatInduced' | 'CritInduced' | 'DumpingHit';

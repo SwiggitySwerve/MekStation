@@ -7,17 +7,29 @@ import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 
 import { itemAt } from '@/utils/indexed';
 
+import { CAPPED_AMMO_EXPLOSIONS } from '../ammoTracking/cappedExplosions';
 import { QUIRKS_OFF } from './battleQuirks';
 import { findQuirk, hasQuirk } from './catalog';
 import { getRuggedMaintenanceMultiplier } from './defensiveQuirks';
 
 type QuirkOption = Pick<ICampaignOptions, 'playWithoutQuirks'>;
 
+/** The rules a campaign decides for its battles, whatever an encounter holds. */
+export const CAMPAIGN_BATTLE_RULES: readonly string[] = [
+  QUIRKS_OFF,
+  CAPPED_AMMO_EXPLOSIONS,
+];
+
 /** The optional rules every battle the campaign starts takes from it. */
 export function campaignOptionalRules(
-  options: QuirkOption | undefined,
+  options:
+    | Pick<ICampaignOptions, 'playWithoutQuirks' | 'cappedAmmoExplosions'>
+    | undefined,
 ): readonly string[] {
-  return options?.playWithoutQuirks ? [QUIRKS_OFF] : [];
+  return [
+    ...(options?.playWithoutQuirks ? [QUIRKS_OFF] : []),
+    ...(options?.cappedAmmoExplosions ? [CAPPED_AMMO_EXPLOSIONS] : []),
+  ];
 }
 
 /** A unit's quirks as this campaign's own rules see them. */

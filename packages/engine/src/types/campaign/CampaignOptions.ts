@@ -78,6 +78,8 @@ export interface ICampaignOptions {
   readonly trackAmmunition: boolean;
   /** Set to turn unit quirks off in this campaign; they apply otherwise. */
   readonly playWithoutQuirks?: boolean;
+  /** Set to cap what an ammunition explosion does inside a 'Mech. */
+  readonly cappedAmmoExplosions?: boolean;
   readonly useAtBScenarios?: boolean;
   readonly difficultyMultiplier?: number;
 

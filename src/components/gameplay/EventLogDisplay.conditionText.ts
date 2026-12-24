@@ -304,7 +304,7 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.AmmoExplosion]: condition<IAmmoExplosionPayload>(
     'Ammo explosion',
     (p) =>
-      `${p.weaponType ? p.weaponType + ' ammo' : 'Ammo'} exploded in ${humanLocation(p.location)}: ${p.damage} damage`,
+      `${p.weaponType ? p.weaponType + ' ammo' : 'Ammo'} exploded in ${humanLocation(p.location)}: ${p.damage} damage${p.reducedTo === undefined ? '' : `, capped at ${p.reducedTo}`}`,
   ),
   [GameEventType.LocationDestroyed]: condition<ILocationDestroyedPayload>(
     'Location destroyed',
