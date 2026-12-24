@@ -30,7 +30,13 @@ import {
   fatigueLevel,
   fatigueOptions,
 } from '@/lib/campaign/fatigue/fatigue';
-import { soloPersonnelMarket } from '@/lib/campaign/markets/soloPersonnelMarket';
+import {
+  arrivalLine,
+  arrivalsBy,
+  daysToDeliveries,
+  soloMarketsAfter,
+} from '@/lib/campaign/markets/soloUnitMarket';
+import { campaignWithArrivals } from '@/lib/campaign/markets/unitDelivery';
 import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import {
   deserializeCampaignBody,
@@ -66,6 +72,7 @@ import { itemAt } from '@/utils/indexed';
 import type { ISoloAuthority } from '../authority/soloAuthority';
 
 import { projectRosterUnits } from '../authority/campaignSourceGenesis';
+import { withArrivedUnits } from '../authority/soloUnitPurchase';
 
 export interface ISoloRecoveryPlan {
   readonly quote: ISoloRecoveryQuote;
@@ -119,7 +126,7 @@ function restOrders(
   roster: SerializedCampaignRosterState,
   vault: ReadonlyMap<string, IPilot>,
 ): ISoloRecoveryWork[] {
-  const days = new Set<number>();
+  const days = new Set<number>(daysToDeliveries(campaign));
   if (
     roster.units.some(({ unitId }) => {
       const heat = campaign.unitCombatStates[unitId]?.heatEnd;
@@ -190,7 +197,7 @@ function companyDays(
   const after = [campaign];
   return (days) => {
     while (after.length <= days) {
-      const today = itemAt(after, after.length - 1);
+      const today = campaignWithArrivals(itemAt(after, after.length - 1));
       const paid = payDay(today, stores);
       after.push({ ...paid, currentDate: nextCampaignDay(today.currentDate) });
     }
@@ -346,10 +353,11 @@ function projectOrder(
       ? 'The company cannot afford this order.'
       : undefined);
   const checks = previewSoloDayChecks(campaign, roster, work);
+  const arrivals = arrivalsBy(campaign, date);
   const terms = {
     ...order,
     ...(checks && { checks }),
-    details,
+    details: [...details, ...arrivals.map(arrivalLine)],
     endsOn,
     readiness,
     upkeep: upkeep.amount,
@@ -382,10 +390,10 @@ function projectOrder(
         payDay,
       });
     const paid: ICampaignWithCommand = dice ? dice.company : company;
-    return {
+    const next = {
       ...updated,
       ...dice?.changes,
-      personnelMarket: soloPersonnelMarket(campaign, order.days),
+      ...soloMarketsAfter(campaign, order.days),
       recentlyAppliedOutcomes: campaign.recentlyAppliedOutcomes?.filter(
         (outcome) => isWithinOutcomeRetention(outcome, date),
       ),
@@ -398,6 +406,7 @@ function projectOrder(
         }),
       }),
     };
+    return arrivals.length ? withArrivedUnits(next, arrivals) : next;
   };
   return { quote, apply, ...(skills && { skills }) };
 }

@@ -10,6 +10,7 @@ import { assignSoloPilot } from '@/lib/campaign/authority/soloAssignment';
 import { hireSoloRecruit } from '@/lib/campaign/authority/soloHiring';
 import { setSoloOptions } from '@/lib/campaign/authority/soloOptions';
 import { recoverSoloCampaign } from '@/lib/campaign/authority/soloRecovery';
+import { buySoloUnit } from '@/lib/campaign/authority/soloUnitPurchase';
 import { enrollSoloWorkspace } from '@/lib/campaign/authority/soloWorkspace';
 import { publishSoloReplay } from '@/lib/campaign/battle/publishSoloReplay';
 import { soloBattleView } from '@/lib/campaign/battle/soloBattleView';
@@ -54,6 +55,9 @@ export async function executeSoloRequest(
       break;
     case 'Hire':
       hireSoloRecruit(access, command);
+      break;
+    case 'Buy':
+      buySoloUnit(access, command);
       break;
     case 'SetOptions':
       setSoloOptions(access, command);

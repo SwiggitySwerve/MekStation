@@ -13,7 +13,9 @@ import {
 } from '@/types/gameplay/BattleLimits';
 import { minefieldSettingSchema } from '@/utils/gameplay/minefields/minefieldSetting';
 
+import type { ICampaignOptions } from './CampaignOptions';
 import type { CampaignPersonnelRole } from './enums/CampaignPersonnelRole';
+import type { IUnitDelivery, IUnitMarketOffer } from './markets/marketTypes';
 import type { IPersonnelMarketOffer } from './markets/marketTypes';
 import type { IRepairTicket } from './RepairTicket';
 import type { ISalvageReport } from './Salvage';
@@ -112,6 +114,18 @@ export interface ISoloOperationDesk {
   readonly recoveryUnavailable?: string;
   /** Who can be hired; only between deployments. */
   readonly hiring?: readonly IPersonnelMarketOffer[];
+  /**
+   * The unit market; only between deployments, and absent for a campaign
+   * saved without one.
+   */
+  readonly unitMarket?: {
+    readonly offers: readonly IUnitMarketOffer[];
+    readonly onTheWay: readonly IUnitDelivery[];
+    readonly options: Pick<
+      ICampaignOptions,
+      'payForUnits' | 'instantUnitMarketDelivery' | 'qualityNamesReversed'
+    >;
+  };
   readonly transactions: readonly SerializedTransaction[];
   readonly salvage: Readonly<Record<string, ISalvageReport>>;
   readonly receipts: readonly SoloSettlementReceipt[];

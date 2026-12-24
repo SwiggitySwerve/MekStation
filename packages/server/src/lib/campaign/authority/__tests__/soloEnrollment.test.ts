@@ -186,7 +186,6 @@ describe('buildSoloEnrollment', () => {
       expect(body.campaignType).toBe(CampaignType.HOUSE_COMMAND);
       const options = {
         ...applyPreset(CampaignPreset.STANDARD, CampaignType.HOUSE_COMMAND),
-        unitMarketMethod: 'none',
         soloDailyCosts: true,
         soloDayChecks: true,
         soloDayCare: true,

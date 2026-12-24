@@ -8,6 +8,7 @@
  */
 import type { ICampaignDayStores } from '@/lib/campaign/campaignDayStores';
 import type { ICampaign } from '@/types/campaign/Campaign';
+import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type {
   SerializedCampaignBody,
@@ -19,6 +20,7 @@ import type { IPilot } from '@/types/pilot';
 import { addCampaignDays } from '@/lib/campaign/campaignCalendar';
 import { fatigueAfterDays } from '@/lib/campaign/fatigue/fatigue';
 import { createMaintenanceProcessor } from '@/lib/campaign/maintenance/maintenanceProcessor';
+import { campaignWithArrivals } from '@/lib/campaign/markets/unitDelivery';
 import { workingDoctors } from '@/lib/campaign/medical/doctorCapacity';
 import {
   deserializeRosterEntry,
@@ -95,13 +97,13 @@ function maintenanceDates(
   dates: readonly Date[],
 ): readonly Date[] {
   const step = createMaintenanceProcessor(soloDayStores([], new Map()));
-  let clock = campaign.unitMaintenance;
+  let company = campaign;
   return dates.filter((date) => {
-    const { unitMaintenance } = step.process(
-      { ...campaign, currentDate: date, unitMaintenance: clock },
+    company = step.process(
+      campaignWithArrivals({ ...company, currentDate: date }),
       date,
     ).campaign;
-    clock = unitMaintenance;
+    const { unitMaintenance } = company;
     const today = day(date);
     return Object.values(unitMaintenance ?? {}).some(
       ({ lastCheck }) => lastCheck?.date === today,
@@ -275,7 +277,10 @@ export function runSoloDayChecks({
   };
   const notes: string[] = [];
   const unitName = new Map(
-    roster.units.map((unit) => [unit.unitId, unit.unitName]),
+    [
+      ...roster.units,
+      ...((campaign as ICampaignWithCommand).unitDeliveries ?? []),
+    ].map((unit) => [unit.unitId, unit.unitName]),
   );
   const orderedPilotId = ordered.pilot?.pilotId;
   const clinicPatient = clinicPatientOf(ordered);
@@ -298,7 +303,7 @@ export function runSoloDayChecks({
 
   for (let index = 0; index < ordered.days; index++) {
     const date = addCampaignDays(campaign.currentDate, index);
-    const today = { ...current, currentDate: date };
+    const today = campaignWithArrivals({ ...current, currentDate: date });
 
     // The order of the day pipeline: healing and rest, fatigue, turnover,
     // maintenance, pay, events.
