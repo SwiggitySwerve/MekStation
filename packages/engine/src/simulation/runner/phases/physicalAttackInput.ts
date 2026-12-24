@@ -19,6 +19,7 @@ import { carriedWeaponLimb } from '@/utils/gameplay/physicalAttacks/carriedWeapo
 import { physicalAttackCircumstances } from '@/utils/gameplay/physicalAttacks/circumstances';
 import { physicalAttackUnitHeight } from '@/utils/gameplay/physicalAttacks/elevation';
 import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/terrain';
+import { raisedShieldArms } from '@/utils/gameplay/shields';
 import { waterDepthAtPosition } from '@/utils/gameplay/waterDepth';
 
 import type { PhysicalAttackSelection } from './physicalAttackSelection';
@@ -122,6 +123,7 @@ export function buildPhysicalAttackInput(options: {
       rightLegHasTalons: unit.rightLegHasTalons,
       leftArmHasTalons: unit.leftArmHasTalons,
       rightArmHasTalons: unit.rightArmHasTalons,
+      raisedShieldArms: raisedShieldArms(unit),
       leftArmHasClaw: unit.leftArmHasClaw,
       rightArmHasClaw: unit.rightArmHasClaw,
       leftArmCarryingCargo: unit.leftArmCarryingCargo,

@@ -1,11 +1,23 @@
 /**
- * What a shield does without any order (BipedMek.java:154-161,
+ * Shields: what one does without any order, and the order to raise it or hold
+ * it at the side (BipedMek.java:154-161,
  * Mek.java:1839-1865, TWRulesPhysical.java:76-83, MegaMek 48fcb2f64a1b).
  */
-import { GameEventType, type IAttackDeclaredPayload } from '@/types/gameplay';
+import {
+  GameEventType,
+  MovementType,
+  type IAttackDeclaredPayload,
+} from '@/types/gameplay';
+import { shieldOrderId } from '@/types/gameplay/GameSessionStatusEvents';
+import { getLiveWeaponLegality } from '@/utils/gameplay/attackLegality';
+import { equipmentOrders } from '@/utils/gameplay/equipmentSwitch';
+import { shieldToHitByWeapon } from '@/utils/gameplay/shields';
 
 import { catalogBattle } from './catalogBattle';
+import { closeQuarters, declared } from './meleeBattle';
+import { hasMoved } from './unitCircumstances';
 
+const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 const EXPERIMENTAL = 'battlemechs/6-dark-age/experimental';
 /** 75 tons, walk 4, medium shield in the right arm. */
 const BLACK_KNIGHT = `${EXPERIMENTAL}/Black Knight BLK-NT-2Y`;
@@ -57,5 +69,101 @@ describe('a shield, with no order given', () => {
         ?.modifiers?.find(({ name }) => name === 'Shield');
     expect(shield(shieldArm)).toMatchObject({ value: 1 });
     expect(shield(elsewhere.id)).toBeUndefined();
+  });
+});
+
+/** A Black Knight ordered to hold its right arm shield in `mode`. */
+function holding(mode: 'none' | 'active' | 'passive', distance = 3) {
+  const battle = catalogBattle(BLACK_KNIGHT, distance);
+  const { session, attacker } = battle;
+  const order = shieldOrderId('right_arm', mode);
+  session.applyVolley('target', []);
+  if (mode !== 'none') session.switchEquipment('attacker', true, order);
+  const state = () => session.getSession().currentState.units.attacker;
+  const legal = (location: string) => {
+    const weapon = attacker.weapons.find(
+      (candidate) => candidate.location === location,
+    );
+    if (!weapon) throw new Error(`No weapon in ${location}`);
+    return getLiveWeaponLegality(weapon, state()).legal;
+  };
+  return { ...battle, state, legal };
+}
+
+describe('the shield order', () => {
+  it('offers the two other ways to hold a shield', () => {
+    const offered = (mode: 'none' | 'active' | 'passive') =>
+      equipmentOrders(holding(mode).session.getSession(), 'attacker')
+        .filter(({ weaponId }) => weaponId?.startsWith('shield:'))
+        .map(({ label }) => label);
+    expect(offered('none')).toEqual([
+      'Raise Shield (Right Arm)',
+      'Shield Passive (Right Arm)',
+    ]);
+    expect(offered('active')).toEqual([
+      'Lower Shield (Right Arm)',
+      'Shield Passive (Right Arm)',
+    ]);
+  });
+
+  it('stops weapons on the side of a raised shield, in the arm and torso', () => {
+    const { legal } = holding('active');
+    expect([legal('RIGHT_ARM'), legal('LEFT_ARM')]).toEqual([false, true]);
+  });
+
+  it('leaves weapons free with the shield out of the way or at the side', () => {
+    expect(holding('none').legal('RIGHT_ARM')).toBe(true);
+    expect(holding('passive').legal('RIGHT_ARM')).toBe(true);
+  });
+
+  it('adds 2 to hit from the arm that holds it at its side', () => {
+    const { attacker, fire } = holding('passive');
+    const weapon = attacker.weapons.find(
+      ({ location }) => location === 'RIGHT_ARM',
+    );
+    if (!weapon) throw new Error('No weapon in the right arm');
+    const { events } = fire([weapon.id], []);
+    const declaration = events.find(
+      ({ type }) => type === GameEventType.AttackDeclared,
+    )?.payload as IAttackDeclaredPayload;
+    expect(
+      declaration.weaponAttacks?.[0].modifiers?.find(
+        ({ name }) => name === 'Shield',
+      ),
+    ).toMatchObject({ value: 2 });
+  });
+
+  it('adds nothing to a rear weapon of the side torso', () => {
+    const { session } = catalogBattle(CENTURION, 3);
+    session.applyVolley('target', []);
+    session.switchEquipment(
+      'attacker',
+      true,
+      shieldOrderId('left_arm', 'passive'),
+    );
+    const unit = session.getSession().currentState.units.attacker;
+    const rear = 'centurion-cn11-od-er-small-laser-1';
+    expect(shieldToHitByWeapon(unit)?.[rear]).toBeUndefined();
+  });
+
+  it('allows no punch with a raised shield', () => {
+    const punch = (shield: boolean) => {
+      const battle = closeQuarters(BLACK_KNIGHT, ATLAS);
+      const { session } = battle;
+      for (const id of ['target', 'attacker']) {
+        hasMoved(session, id, MovementType.Stationary, 0);
+      }
+      session.completePhysicalAttack('target');
+      if (shield)
+        session.switchEquipment(
+          'attacker',
+          true,
+          shieldOrderId('right_arm', 'active'),
+        );
+      const from = session.getSession().events.length;
+      session.applyPhysicalAttack('attacker', 'target', 'punch', 'rightArm');
+      return declared(session.getSession().events.slice(from)).length;
+    };
+    expect([punch(false), punch(true)]).toEqual([1, 0]);
   });
 });

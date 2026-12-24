@@ -4,7 +4,9 @@
  * 48fcb2f64a1b). Battle Value has its own rules for them.
  */
 import type { IMovementCapability, IUnitGameState } from '@/types/gameplay';
+import type { ShieldMode } from '@/types/gameplay/GameSessionStatusEvents';
 
+import { isCriticalSlotRearMarked } from '@/simulation/runner/criticalSlotWeaponIdentity';
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 
 import { normalizeWeaponMountLocation } from './hullDownRestrictions';
@@ -32,10 +34,16 @@ export interface IArmShield {
   readonly standingSlots: number;
 }
 
-type ShieldedUnit = Pick<
-  IUnitGameState,
-  'criticalSlotManifest' | 'destroyedLocations' | 'componentDamage'
+type ShieldedUnit = Partial<
+  Pick<
+    IUnitGameState,
+    'criticalSlotManifest' | 'destroyedLocations' | 'componentDamage'
+  >
 >;
+
+/** A shielded unit with what decides whether it can hold its shield up. */
+type HoldingUnit = ShieldedUnit &
+  Partial<Pick<IUnitGameState, 'shieldModes' | 'shutdown' | 'pilotConscious'>>;
 
 const SIZE_BY_SLOT_NAME: Readonly<Record<string, ShieldSize>> = {
   smallshield: 'small',
@@ -117,27 +125,95 @@ export function withShields(
 }
 
 /**
- * The to-hit cost of each weapon mounted in an arm with a shield that still has
- * capacity: +1 (TWRulesPhysical.java:76-83, MekWithArms.java:365-405).
- * `undefined` when none costs anything.
+ * How a shield that still has capacity is held. A shut down 'Mech or an
+ * unconscious pilot holds none (MekWithArms.java:298-405).
  */
-export function shieldToHitByWeapon(
-  unit: ShieldedUnit & Pick<IUnitGameState, 'weaponLocationById'>,
-  weapon?: { readonly id: string; readonly location?: string },
-): Readonly<Record<string, number>> | undefined {
-  const arms = new Set<string>(
+export function shieldModeOf(unit: HoldingUnit, arm: ShieldArm): ShieldMode {
+  return unit.shutdown || unit.pilotConscious === false
+    ? 'none'
+    : (unit.shieldModes?.[arm] ?? 'none');
+}
+
+function armsHolding(
+  unit: HoldingUnit,
+  mode: ShieldMode,
+): ReadonlySet<ShieldArm> {
+  return new Set(
     armShields(unit)
-      .filter((shield) => shieldCapacity(unit, shield) > 0)
+      .filter(
+        (shield) =>
+          shieldCapacity(unit, shield) > 0 &&
+          shieldModeOf(unit, shield.arm) === mode,
+      )
       .map((shield) => shield.arm),
   );
-  if (arms.size === 0) return undefined;
+}
+
+/** The arms whose shield is raised. */
+export function raisedShieldArms(unit: HoldingUnit): readonly ShieldArm[] {
+  return Array.from(armsHolding(unit, 'active'));
+}
+
+const SIDE_ARM: Readonly<Partial<Record<string, ShieldArm>>> = {
+  left_arm: 'left_arm',
+  left_torso: 'left_arm',
+  left_leg: 'left_arm',
+  right_arm: 'right_arm',
+  right_torso: 'right_arm',
+  right_leg: 'right_arm',
+};
+
+/** Whether a weapon faces backwards: its slots carry the "(R)" mark. */
+export function isRearMountedWeapon(unit: ShieldedUnit, id: string): boolean {
+  return Object.values(unit.criticalSlotManifest ?? {}).some((slots) =>
+    slots.some(
+      (slot) =>
+        slot.weaponId === id && isCriticalSlotRearMarked(slot.componentName),
+    ),
+  );
+}
+
+/**
+ * The raised shields that cover a location: its own side's, and either one for
+ * the head and the front of the center torso (BipedMek.java:277-291).
+ */
+export function raisedShieldsCovering(
+  unit: HoldingUnit,
+  location: string,
+  rear = false,
+): readonly ShieldArm[] {
+  const raised = raisedShieldArms(unit);
+  const side = SIDE_ARM[location];
+  if (side) return raised.filter((arm) => arm === side);
+  if (rear || (location !== 'center_torso' && location !== 'head')) return [];
+  // The right arm's goes first (Mek.java:6083-6095).
+  return [...raised].sort().reverse();
+}
+
+/**
+ * The to-hit cost of each weapon a shield is in the way of: +2 for a shield at
+ * the side, on its arm and the front of that side torso, and +1 for one held
+ * out of the way, on its arm only (TWRulesPhysical.java:76-83,
+ * MekWithArms.java:323-405). `undefined` when none costs anything.
+ */
+export function shieldToHitByWeapon(
+  unit: HoldingUnit & Pick<IUnitGameState, 'weaponLocationById'>,
+  weapon?: { readonly id: string; readonly location?: string },
+): Readonly<Record<string, number>> | undefined {
+  const atSide = armsHolding(unit, 'passive');
+  const outOfTheWay = armsHolding(unit, 'none');
+  if (atSide.size + outOfTheWay.size === 0) return undefined;
   const locations = {
     ...unit.weaponLocationById,
     ...(weapon?.location ? { [weapon.id]: weapon.location } : {}),
   };
   return Object.fromEntries(
-    Object.entries(locations).flatMap(([id, stored]) =>
-      arms.has(normalizeWeaponMountLocation(stored) ?? '') ? [[id, 1]] : [],
-    ),
+    Object.entries(locations).flatMap(([id, stored]) => {
+      const location = normalizeWeaponMountLocation(stored) ?? '';
+      const rear = isRearMountedWeapon(unit, id);
+      const side = location.endsWith('_leg') ? undefined : SIDE_ARM[location];
+      if (side && !rear && atSide.has(side)) return [[id, 2]];
+      return outOfTheWay.has(location as ShieldArm) ? [[id, 1]] : [];
+    }),
   );
 }

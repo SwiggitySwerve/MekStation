@@ -237,6 +237,7 @@ const SOURCE = {
   pendingAltitudeControlStepCount: 'battle',
   pendingAltitudeControlMpCost: 'battle',
   lamAirMekAltitude: 'battle',
+  shieldModes: 'battle',
 } satisfies Record<keyof IUnitGameState, Source>;
 
 const fields = Object.entries(SOURCE) as [keyof IUnitGameState, Source][];

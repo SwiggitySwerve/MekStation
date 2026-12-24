@@ -48,7 +48,8 @@ export function projectRecordSheetWeapons(
     if (
       live.legal ||
       live.cause === 'linked_to_array' ||
-      live.cause === 'capacitor_charging'
+      live.cause === 'capacitor_charging' ||
+      live.cause === 'shield_raised'
     )
       return weapon;
     if (live.cause === 'jammed') return { ...weapon, jammed: true };

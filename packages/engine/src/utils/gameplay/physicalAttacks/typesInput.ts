@@ -334,6 +334,8 @@ export interface IPhysicalAttackInput {
    * weapons that modify punch damage/to-hit for the matching arm, not as a
    * standalone selectable physical attack type.
    */
+  /** Arms holding a raised shield. */
+  readonly raisedShieldArms?: readonly ('left_arm' | 'right_arm')[];
   readonly leftArmHasClaw?: boolean;
   readonly rightArmHasClaw?: boolean;
   /**

@@ -14,6 +14,8 @@ import {
   ammoDumpOrderId,
   RADICAL_HEAT_SINKS_ORDER_ID,
   vibrobladeOrderId,
+  shieldOrderId,
+  type ShieldMode,
 } from '@/types/gameplay/GameSessionStatusEvents';
 
 import type { DiceRoller } from './diceTypes';
@@ -40,6 +42,7 @@ import {
   radicalHeatSinksDamaged,
   radicalHeatSinkTarget,
 } from './radicalHeatSinks';
+import { armShields, shieldCapacity } from './shields';
 import { getUnitOperability } from './unitOperability';
 
 const LOCATION_LABEL: Readonly<Record<string, string>> = {
@@ -137,6 +140,35 @@ function radicalHeatSinkOrders(
   ];
 }
 
+const SHIELD_DETAIL: Readonly<Record<ShieldMode, string>> = {
+  none: 'Out of the way: +1 to hit with weapons in that arm.',
+  active:
+    'Stops fire on that side. No weapon fire from that side and no punch with that arm.',
+  passive: 'At the side: +2 to hit with that arm and side torso.',
+};
+
+const SHIELD_LABEL: Readonly<Record<ShieldMode, string>> = {
+  none: 'Lower Shield',
+  active: 'Raise Shield',
+  passive: 'Hold Shield at Side',
+};
+
+/** The other two ways to hold each shield that still has capacity. */
+function shieldOrders(unit: IUnitGameState): readonly IEquipmentOrder[] {
+  return armShields(unit).flatMap((shield): IEquipmentOrder[] => {
+    if (shieldCapacity(unit, shield) === 0) return [];
+    const held = unit.shieldModes?.[shield.arm] ?? 'none';
+    return (['none', 'active', 'passive'] as const)
+      .filter((mode) => mode !== held)
+      .map((mode) => ({
+        weaponId: shieldOrderId(shield.arm, mode),
+        on: true,
+        label: `${SHIELD_LABEL[mode]} (${LOCATION_LABEL[shield.arm]})`,
+        detail: SHIELD_DETAIL[mode],
+      }));
+  });
+}
+
 /** One order for each loaded bin of a 'Mech that is not already dumping. */
 function ammoDumpOrders(unit: IUnitGameState): readonly IEquipmentOrder[] {
   // The rear hit that sets a dumping bin off is played for 'Mechs only.
@@ -205,6 +237,7 @@ export function equipmentOrders(
     ...shield,
     ...radicalHeatSinkOrders(unit),
     ...ammoDumpOrders(unit),
+    ...shieldOrders(unit),
     ...capacitorOrders(session, unit),
     ...vibrobladeOrders(unit),
   ];

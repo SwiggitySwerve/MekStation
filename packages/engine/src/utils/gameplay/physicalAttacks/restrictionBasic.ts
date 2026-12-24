@@ -19,6 +19,7 @@ import {
   meleeWeaponNeedsHand,
   meleeWeaponPriorActionRestriction,
   selectedArmCarryingCargo,
+  selectedArmShieldRaised,
   selectedPunchArmDestroyed,
   zweihanderDeclarationRestriction,
 } from './restrictionActionValidationHelpers';
@@ -78,6 +79,14 @@ export function canPunch(
       allowed: false,
       reason: 'Arm fired weapons this turn',
       reasonCode: 'WeaponFiredThisTurn',
+    };
+  }
+
+  if (selectedArmShieldRaised(input)) {
+    return {
+      allowed: false,
+      reason: 'Shield on the punching arm is raised',
+      reasonCode: 'ShieldRaised',
     };
   }
 

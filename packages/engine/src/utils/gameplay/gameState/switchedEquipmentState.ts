@@ -15,6 +15,7 @@ import type {
 import {
   ammoDumpOrderBin,
   RADICAL_HEAT_SINKS_ORDER_ID,
+  shieldOrder,
   vibrobladeOrderArm,
 } from '@/types/gameplay/GameSessionStatusEvents';
 
@@ -292,6 +293,12 @@ export function applyEquipmentSwitched(
   return changeUnit(state, unitId, (unit) => {
     const dumpBin = ammoDumpOrderBin(weaponId);
     if (dumpBin !== undefined) return withAmmoDumpOrdered(unit, dumpBin, on);
+    // A shield changes at once (MiscType.java:4235).
+    const shield = shieldOrder(weaponId);
+    if (shield) {
+      const shieldModes = { ...unit.shieldModes, [shield.arm]: shield.mode };
+      return { ...unit, shieldModes };
+    }
     // Radical heat sinks switch at once, for this turn (MiscType.java:7141).
     if (weaponId === RADICAL_HEAT_SINKS_ORDER_ID)
       return { ...unit, radicalHeatSinksOn: on };

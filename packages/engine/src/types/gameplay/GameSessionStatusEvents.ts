@@ -602,6 +602,37 @@ export interface IEquipmentSwitchedPayload {
 /** A vibroblade is ordered by its arm, in the order's `weaponId`. */
 const VIBROBLADE_ORDER_PREFIX = 'vibroblade:';
 
+/**
+ * How a shield is held: out of the way, up to stop fire, or ready at the side
+ * (MiscType.java:4169-4235, MegaMek 48fcb2f64a1b).
+ */
+export type ShieldMode = 'none' | 'active' | 'passive';
+
+/** The order id that puts an arm's shield in a mode. */
+export function shieldOrderId(
+  arm: 'left_arm' | 'right_arm',
+  mode: ShieldMode,
+): string {
+  return `shield:${arm}:${mode}`;
+}
+
+/** The arm and mode an order id asks for, if it is a shield order. */
+export function shieldOrder(
+  orderId: string | undefined,
+):
+  | { readonly arm: 'left_arm' | 'right_arm'; readonly mode: ShieldMode }
+  | undefined {
+  const match = /^shield:(left_arm|right_arm):(none|active|passive)$/.exec(
+    orderId ?? '',
+  );
+  return match
+    ? {
+        arm: match[1] as 'left_arm' | 'right_arm',
+        mode: match[2] as ShieldMode,
+      }
+    : undefined;
+}
+
 export function vibrobladeOrderId(location: string): string {
   return `${VIBROBLADE_ORDER_PREFIX}${location}`;
 }

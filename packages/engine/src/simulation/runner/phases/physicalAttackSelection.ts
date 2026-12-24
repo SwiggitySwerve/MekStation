@@ -22,6 +22,7 @@ import {
 } from '@/utils/gameplay/physicalAttacks';
 import { carriedPhysicalWeapons } from '@/utils/gameplay/physicalAttacks/carriedWeapons';
 import { physicalAttackCircumstances } from '@/utils/gameplay/physicalAttacks/circumstances';
+import { raisedShieldArms } from '@/utils/gameplay/shields';
 
 import type { IAIPlayer } from '../../ai/IAIPlayer';
 
@@ -295,6 +296,7 @@ function automaticPhysicalAttackSelection(options: {
       rightLegHasTalons: options.unit.rightLegHasTalons,
       leftArmHasTalons: options.unit.leftArmHasTalons,
       rightArmHasTalons: options.unit.rightArmHasTalons,
+      raisedShieldArms: raisedShieldArms(options.unit),
       leftArmHasClaw: options.unit.leftArmHasClaw,
       rightArmHasClaw: options.unit.rightArmHasClaw,
       leftArmCarryingCargo: options.unit.leftArmCarryingCargo,

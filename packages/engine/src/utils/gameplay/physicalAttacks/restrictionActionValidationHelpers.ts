@@ -26,6 +26,7 @@ export {
   grappleSelectsRight,
   selectedArmActuatorDestroyed,
   selectedArmCarryingCargo,
+  selectedArmShieldRaised,
   selectedArmLocation,
   selectedBrushOffArm,
   selectedBrushOffArmMissing,

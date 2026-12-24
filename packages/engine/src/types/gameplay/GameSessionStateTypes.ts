@@ -538,6 +538,15 @@ export interface IUnitGameState {
   readonly stealthArmorOn?: boolean;
   /** The ordered setting, until the next turn starts. */
   readonly pendingStealthArmorOn?: boolean;
+  /** How each arm's shield is held, once ordered; none before that. */
+  readonly shieldModes?: Readonly<
+    Partial<
+      Record<
+        'left_arm' | 'right_arm',
+        import('./GameSessionStatusEvents').ShieldMode
+      >
+    >
+  >;
   /** A Radical Heat Sink System is mounted; it starts switched off. */
   readonly hasRadicalHeatSinks?: boolean;
   /** Switched on for this turn only. */
