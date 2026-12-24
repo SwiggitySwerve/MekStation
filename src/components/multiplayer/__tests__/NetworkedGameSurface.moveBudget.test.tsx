@@ -142,6 +142,18 @@ describe('hosted move budget from the commit check', () => {
     expect(walk.reservedLabel).toBe('stand-up');
     expect(walk.mpCost).toBeGreaterThanOrEqual(walk.reservedMp + 1);
   });
+
+  it('names the MP spent before a fall the mover goes on from', () => {
+    const fallen = withMover(mirror(), {
+      prone: true,
+      movingOnAfterFall: { mpSpent: 1, hexesMoved: 1 },
+    });
+    const run = accepted(preview(fallen, JETS, MovementType.Run));
+    expect(run).toMatchObject({
+      reservedMp: 3,
+      reservedLabel: 'the move before the fall and stand-up',
+    });
+  });
 });
 
 describe('NetworkedMovePanel budget lines', () => {

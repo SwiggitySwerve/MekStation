@@ -22,7 +22,6 @@ import { hasEjectionSystem } from '@/utils/gameplay/ejection';
 import { createUnitEjectedEvent } from '@/utils/gameplay/gameEvents';
 import {
   activateMovementEnhancement as activateMovementEnhancementAction,
-  attemptStandUp as attemptStandUpAction,
   declarePhysicalAttack,
   goProne as goProneAction,
   requestSpot as requestSpotAction,
@@ -61,6 +60,7 @@ import {
   applyInteractiveSessionVolley,
   type IVolleyGroup,
 } from './InteractiveSession.actions';
+import { attemptOrderedStandUp } from './InteractiveSession.actions.failedStand';
 import {
   d6RollerForInteractiveSessionResolvers,
   diceRollerForInteractiveSessionResolvers,
@@ -167,7 +167,7 @@ export function attemptInteractiveSessionStandUp(
   }
 
   context.setSession(
-    attemptStandUpAction(
+    attemptOrderedStandUp(
       session,
       unitId,
       diceRollerForInteractiveSessionResolvers(context),
@@ -323,6 +323,7 @@ export function applyInteractiveSessionPhysicalAttackCommand(
   );
   const attackContext: IPhysicalAttackContext = {
     ...baseContext,
+    attackerJumpMP: movement?.jumpMP,
     ...buildJumpJetAttackSessionContext({
       attackType,
       limb,

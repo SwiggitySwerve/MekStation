@@ -47,6 +47,7 @@ export interface IMovementDeclaredEventOptions {
   readonly standUpSucceeded?: boolean;
   readonly standUpMode?: StandUpMode;
   readonly hullDownExitAttempt?: boolean;
+  readonly afterFall?: true;
   readonly hullDownEntryAttempt?: boolean;
   readonly goProneAttempt?: boolean;
   readonly conversionStepCount?: number;
@@ -160,6 +161,7 @@ export function movementDeclaredPayload(
       ? { standUpMode: options.standUpMode }
       : {}),
     ...(options?.hullDownExitAttempt ? { hullDownExitAttempt: true } : {}),
+    ...(options?.afterFall ? { afterFall: true as const } : {}),
     ...(options?.hullDownEntryAttempt
       ? {
           hullDownEntryAttempt: true,

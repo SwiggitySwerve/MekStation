@@ -163,4 +163,44 @@ export const battleGlyphs = {
     </>
   ),
   aborted: <path d="M8 2h8l6 6v8l-6 6H8l-6-6V8l6-6ZM8 12h8" />,
+  fall: (
+    <path d="M2 21h20M9 3l6 4-6 10-6-4 6-10ZM16 4c4 2 5 6 5 11m-3-2 3 3 2-4" />
+  ),
+  skid: <path d="M2 13c5 0 4-7 9-7h10m-4-4 4 4-4 4M2 21c5 0 4-7 9-7h7" />,
+  sideslip: <path d="M3 5v14M7 8v8M11 12h11m-5-5 5 5-5 5" />,
+  bogged: (
+    <path d="M12 2v10m-4-4 4 4 4-4M2 17q2.5-3 5 0t5 0 5 0 5 0M2 22q2.5-3 5 0t5 0 5 0 5 0" />
+  ),
+  backwards: <path d="M6 8l6-6 6 6H6Zm6 4v10m-5-5 5 5 5-5" />,
+  'partly-backwards': <path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4M7 12h10" />,
+  sprint: <path d="m3 5 6 7-6 7m7-14 6 7-6 7m7-14 4 7-4 7" />,
+  turn: <path d="M4 13a8 8 0 0 1 16 0m-4-1 4 4 3-5M9 17l3-4 3 4H9Z" />,
+  swarm: (
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <g fill="currentColor" stroke="none">
+        <circle cx="12" cy="3" r="2" />
+        <circle cx="20" cy="9" r="2" />
+        <circle cx="17" cy="20" r="2" />
+        <circle cx="6" cy="19" r="2" />
+        <circle cx="4" cy="8" r="2" />
+      </g>
+    </>
+  ),
+  'shake-off': (
+    <>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M12 7V2m-3 3 3-3 3 3M17 15l4 3m-4 1 4-1-1-4M7 15l-4 3m1-4-1 4 4 1" />
+    </>
+  ),
+  motive: (
+    <>
+      <rect x="2" y="8" width="20" height="10" rx="5" />
+      <circle cx="7" cy="13" r="1.5" />
+      <circle cx="17" cy="13" r="1.5" />
+    </>
+  ),
+  immobilized: (
+    <path d="M12 8v13M8 11h8M3 14a9 7 0 0 0 18 0M12 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" />
+  ),
 } satisfies Record<string, React.ReactNode>;

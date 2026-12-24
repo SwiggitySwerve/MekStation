@@ -271,6 +271,8 @@ export function translateDeclareMovement(
     !emittedEvents.some(
       (event) =>
         event.type === GameEventType.MovementDeclared ||
+        // A unit moving on after a fall ends its move with the lock alone.
+        event.type === GameEventType.MovementLocked ||
         // A failed MASC or Supercharger check: the unit stays and may replot.
         event.type === GameEventType.PSRResolved,
     )

@@ -26,12 +26,12 @@ import {
   attemptStandUp,
   declareMovement,
   lockMovement,
+  lockMovementUnlessMovingOn,
 } from '@/utils/gameplay/gameSession';
 import { appendEvent } from '@/utils/gameplay/gameSession';
 import { appendInteractiveMovementTerrainEffects } from '@/utils/gameplay/gameSessionMovementTerrain';
 import { createD6Roller } from '@/utils/gameplay/gameSessionPSRResolution';
 import {
-  calculateMovementHeat,
   getMaxMP,
   gridWithUnitOccupants,
   getHullDownEntryCost,
@@ -41,21 +41,18 @@ import {
   resolveRuntimeMovementCapability,
   validateCommittedMovement,
 } from '@/utils/gameplay/movement';
-import {
-  pendingAltitudeControlMovementCost,
-  type IPendingAltitudeControlMovementCost,
-} from '@/utils/gameplay/movement/altitudeControlAccounting';
+import { pendingAltitudeControlMovementCost } from '@/utils/gameplay/movement/altitudeControlAccounting';
 import { automaticWigeLandingRuntimePatch } from '@/utils/gameplay/movement/automaticWigeLanding';
-import {
-  pendingConversionMovementCost,
-  type IPendingConversionMovementCost,
-} from '@/utils/gameplay/movement/conversionAccounting';
+import { pendingConversionMovementCost } from '@/utils/gameplay/movement/conversionAccounting';
 import { pendingRuntimeMovementOptions } from '@/utils/gameplay/movement/declaredOptions';
-import { hexesEnteredAlongPath } from '@/utils/gameplay/movement/eventPath';
 import { hexesMovedSinceGearChange } from '@/utils/gameplay/movement/mixedMove';
 import { appendMovementBoosterChecks } from '@/utils/gameplay/movementBoosterCheck';
 import { movementAttemptsStandUp } from '@/utils/gameplay/standUpRules';
 
+import {
+  commitFailedStandUpMovement,
+  inPlaceWalkHeat,
+} from './InteractiveSession.actions.failedStand';
 import {
   appendInteractiveMovementInvalid,
   hullDownEntryInvalidDetails,
@@ -146,6 +143,16 @@ export function applyInteractiveSessionMovement(
       mpCost: validation.mpCost,
       heatGenerated: validation.heatGenerated,
     });
+  }
+
+  // Holding after a fall ends the move and keeps what the turn already did.
+  if (
+    unit.movingOnAfterFall &&
+    input.movementType === MovementType.Stationary &&
+    !input.hullDownEntryAttempt &&
+    !input.goProneAttempt
+  ) {
+    return lockMovement(input.session, input.unitId);
   }
 
   let shakeOffMp = 0;
@@ -329,7 +336,14 @@ export function applyInteractiveSessionMovement(
       .slice(beforeStandEventCount)
       .some((event) => event.type === GameEventType.UnitStood);
 
-    if (!standUpSucceeded) return session;
+    // A fall that leaves the unit unable to go on ends its move.
+    if (!standUpSucceeded) {
+      return lockMovementUnlessMovingOn(
+        session,
+        input.unitId,
+        rawMovementCapability,
+      );
+    }
   }
 
   session = declareMovement(
@@ -401,8 +415,11 @@ export function applyInteractiveSessionMovement(
       d6Roller: d6RollerFromDice(input.diceRoller ?? roll2d6),
     });
   }
-  session = lockMovement(session, input.unitId);
-  return session;
+  return lockMovementUnlessMovingOn(
+    session,
+    input.unitId,
+    rawMovementCapability,
+  );
 }
 
 export interface IApplyRuntimeMovementStateInput {
@@ -437,63 +454,4 @@ export function applyInteractiveSessionRuntimeMovementState(
     input.diceRoller,
     input.tonnageByUnit?.get(input.unitId),
   );
-}
-
-function inPlaceWalkHeat(
-  movementCapability: IMovementCapability | undefined,
-): number {
-  return calculateMovementHeat(MovementType.Walk, 0, {
-    movementMode: movementCapability?.movementMode,
-    movementHeatProfile: movementCapability?.movementHeatProfile,
-    partialWingJumpBonus: movementCapability?.partialWingJumpBonus,
-  });
-}
-
-/**
- * Emit the in-place `MovementDeclared` + `MovementLocked` pair for a failed
- * stand-up attempt. Pinned MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
- * `MoveStep.java:580`, `GetUpStep.java:62-63`, `CarefulStandStep.java:61-67`,
- * `MovePathHandler.java:1070,1234-1236,3037-3063`, `Compute.java:3055-3060,3099-3146`
- * — standing in place spends stand-up MP without entering a hex, so actual
- * distance (`delta_distance` / `hexesMoved`) MUST be recorded as `0`.
- */
-function commitFailedStandUpMovement(input: {
-  readonly session: IGameSession;
-  readonly unitId: string;
-  readonly from: IHexCoordinate;
-  readonly facing: Facing;
-  readonly movementType: MovementType;
-  readonly movementCapability: IMovementCapability;
-  readonly standUpMode: StandUpMode;
-  readonly pendingConversion: IPendingConversionMovementCost;
-  readonly pendingAltitudeControl: IPendingAltitudeControlMovementCost;
-}): IGameSession {
-  const failedStandPath: readonly IHexCoordinate[] = [input.from];
-  const spentMp =
-    getStandingCost(input.movementCapability, input.standUpMode) +
-    input.pendingConversion.mpCost +
-    input.pendingAltitudeControl.mpCost;
-  let session = declareMovement(
-    input.session,
-    input.unitId,
-    input.from,
-    input.from,
-    input.facing,
-    input.movementType,
-    spentMp,
-    inPlaceWalkHeat(input.movementCapability),
-    failedStandPath,
-    {
-      standUpAttempt: true,
-      standUpSucceeded: false,
-      standUpMode: input.standUpMode,
-      ...pendingRuntimeMovementOptions(
-        input.pendingConversion,
-        input.pendingAltitudeControl,
-      ),
-      hexesMoved: hexesEnteredAlongPath(failedStandPath),
-    },
-  );
-  session = lockMovement(session, input.unitId);
-  return session;
 }

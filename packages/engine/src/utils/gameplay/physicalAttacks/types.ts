@@ -136,23 +136,6 @@ export function physicalTargetObjectTypeForUnitType(
   return canonical === 'gunemplacement' ? 'gunEmplacement' : undefined;
 }
 
-export function isPhysicalAirborneVtolOrWigeTarget(
-  unitType: string | undefined,
-  motionType: string | undefined,
-  isAirborne: boolean | undefined,
-): boolean {
-  if (!isAirborne) return false;
-
-  const canonical = unitType?.toLowerCase().replace(/[^a-z0-9]/g, '');
-  const canonicalMotion = motionType?.toLowerCase().replace(/[^a-z0-9]/g, '');
-  return (
-    canonical === 'vtol' ||
-    canonical === 'wige' ||
-    canonicalMotion === 'vtol' ||
-    canonicalMotion === 'wige'
-  );
-}
-
 /**
  * Per `implement-physical-attack-phase` task 2.1: canonical declaration
  * shape emitted by players (human UI + bot). `limb` is required for
@@ -306,6 +289,10 @@ export interface IPhysicalAttackTerrainContext {
   readonly targetInBuilding: boolean;
   /** The attacker's hex, for whether it stands on a roof or bridge. */
   readonly attackerTerrainFeatures?: readonly ITerrainFeature[];
+  readonly targetTerrainFeatures?: readonly ITerrainFeature[];
+  /** Ground levels of the two hexes. */
+  readonly attackerHexElevation?: number;
+  readonly targetHexElevation?: number;
   readonly attackerBuildingId?: string;
   readonly targetBuildingId?: string;
   /** What the target's hex adds: woods, smoke, or a shared building. */

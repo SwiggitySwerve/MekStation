@@ -77,8 +77,9 @@ export function executeAIShakeOff(
     shakeOffSwarm: true,
     diceRoller,
   });
-  // A refused order still ends the computer's move.
-  return moved.currentState.units[unitId]?.lockState === LockState.Locked
+  // A refused order still ends the computer's move; a fall may not.
+  const after = moved.currentState.units[unitId];
+  return after?.lockState === LockState.Locked || after?.movingOnAfterFall
     ? moved
     : lockMovement(moved, unitId);
 }

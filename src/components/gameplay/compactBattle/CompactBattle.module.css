@@ -638,6 +638,11 @@ section.panel[data-battle-panel='orders'] {
   flex-direction: column;
   align-items: stretch;
 }
+/* The desktop dock's wide flex basis would be 12rem of height in this column,
+   pushing its sentence below the fold of a phone panel. */
+.orderBody [data-testid='tactical-action-dock-instruction'] {
+  flex: none;
+}
 .orderBody [data-testid='attack-intent-composer'] {
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;

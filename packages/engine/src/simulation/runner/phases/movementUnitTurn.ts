@@ -45,7 +45,8 @@ import {
 } from './movementCommit';
 import {
   canAttemptRunnerStandUp,
-  resolveRunnerStandUpAttempt,
+  resolveRunnerMovingOn,
+  resolveRunnerStandUps,
 } from './movementStandUp';
 import { applyRunnerCombatLog } from './runnerUnitFall';
 import { createGameEvent } from './utils';
@@ -152,17 +153,20 @@ export function runMovementUnitTurn(
     ) {
       return currentState;
     }
-    return resolveRunnerStandUpAttempt({
-      currentState,
-      events,
-      gameId,
-      unitId,
-      d6Roller,
-      grid,
-      environmentalConditions,
-      optionalRules,
-      manifestsByUnit: options.manifestsByUnit,
-    });
+    return resolveRunnerStandUps(
+      {
+        currentState,
+        events,
+        gameId,
+        unitId,
+        d6Roller,
+        grid,
+        environmentalConditions,
+        optionalRules,
+        manifestsByUnit: options.manifestsByUnit,
+      },
+      standUpCapability,
+    );
   }
 
   if (!moveEvent) return currentState;
@@ -231,7 +235,7 @@ export function runMovementUnitTurn(
     return runMovementUnitTurn({ ...options, currentState: boostedState });
   }
 
-  return commitValidatedMovement({
+  const moved = commitValidatedMovement({
     currentState: boostedState,
     events,
     gameId,
@@ -253,6 +257,10 @@ export function runMovementUnitTurn(
     d6Roller,
     manifestsByUnit: options.manifestsByUnit,
   });
+  return resolveRunnerMovingOn(
+    { ...options, currentState: moved, grid },
+    validationCapability,
+  );
 }
 
 function shouldSkipMovementUnit(unit: MovementUnit): boolean {

@@ -130,7 +130,7 @@ export function createSealedChoiceReveal(
       return true;
     }
     if (canSeeLock === undefined) return false;
-    const lock = lockFor(declaration) ?? lockOfStopped(declaration);
+    const lock = lockOfStopped(declaration) ?? lockFor(declaration);
     return lock !== undefined && canSeeLock(lock);
   };
 }
@@ -270,26 +270,43 @@ export function movementLockLookup<T extends IMovementWireEvent>(
  * The lock of a move that stopped on the way. Its fall is told as it happens,
  * so the order goes out in its own place, ahead of the fall, without waiting
  * for the lock to be published: a screen applying the order after the fall
- * would stand the unit up again.
+ * would stand the unit up again. A unit that may move on after the fall has no
+ * lock yet, so the stop itself then releases the order it cut short.
  */
 function stoppedMoveLockLookup<T extends IMovementWireEvent>(
   events: readonly T[],
 ): (declaration: IWireEvent) => T | undefined {
   const lockFor = movementLockLookup(events, Number.MAX_SAFE_INTEGER);
   return (declaration) => {
+    if (
+      !hasUnitLockReveal(events) ||
+      (declaration.type !== GameEventType.MovementDeclared &&
+        declaration.type !== GameEventType.MovementInterrupted)
+    ) {
+      return undefined;
+    }
     const lock = lockFor(declaration);
     const unitId = declarationActorId(declaration);
-    return lock &&
+    const sameMove = (event: T, type: GameEventType) =>
+      event.type === type &&
+      event.turn === declaration.turn &&
+      declarationActorId(event) === unitId;
+    const stop = events.find(
+      (event) =>
+        sameMove(event, GameEventType.MovementInterrupted) &&
+        event.sequence >= declaration.sequence &&
+        (!lock || event.sequence < lock.sequence),
+    );
+    if (!stop) return undefined;
+    const movedOn =
+      !lock ||
       events.some(
         (event) =>
-          event.type === GameEventType.MovementInterrupted &&
-          event.turn === declaration.turn &&
-          event.sequence >= declaration.sequence &&
-          event.sequence < lock.sequence &&
-          declarationActorId(event) === unitId,
-      )
-      ? lock
-      : undefined;
+          sameMove(event, GameEventType.MovementDeclared) &&
+          event.sequence > stop.sequence &&
+          event.sequence < lock.sequence,
+      );
+    return movedOn ? stop : lock;
   };
 }
 

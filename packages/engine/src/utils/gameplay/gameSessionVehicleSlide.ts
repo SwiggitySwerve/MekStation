@@ -60,6 +60,7 @@ export interface IVehicleControlRoll {
   readonly walked: {
     readonly path: readonly IHexCoordinate[];
     readonly hexesMoved: number;
+    readonly mpSpent?: number;
     readonly facing: Facing;
   };
 }
@@ -241,6 +242,8 @@ export function slideUnit(
     at: plan.end,
     facing: walked.facing,
     hexesMoved: walked.hexesMoved + plan.entered.length,
+    // Slid hexes cost no MP.
+    ...(walked.mpSpent !== undefined ? { mpSpent: walked.mpSpent } : {}),
     path,
   };
   let current = appendEvent(

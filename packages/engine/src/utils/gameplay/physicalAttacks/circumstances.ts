@@ -1,4 +1,5 @@
 import type { IUnitGameState } from '@/types/gameplay';
+import type { ITerrainFeature } from '@/types/gameplay/TerrainTypes';
 
 import type { IPhysicalAttackInput } from './types';
 
@@ -30,6 +31,7 @@ import { swarmFacts } from './swarmAttack';
 export function physicalAttackCircumstances(
   attacker: IUnitGameState,
   target: IUnitGameState | undefined | null,
+  targetTerrainFeatures: readonly ITerrainFeature[] = [],
 ): Pick<
   IPhysicalAttackInput,
   | 'attackerMovementModifier'
@@ -69,7 +71,10 @@ export function physicalAttackCircumstances(
   };
   if (!target) return own;
 
-  const facts = buildWeaponAttackTargetToHitState(target, false);
+  // A flyer landed on a roof or bridge earns no flight modifier.
+  const facts = buildWeaponAttackTargetToHitState(target, false, [], {
+    terrainFeatures: targetTerrainFeatures,
+  });
   const legAttack = legAttackFacts(attacker, target);
   const gasAttack = gasAttackFacts(attacker, target);
   const targetArcFromTorso = attackerTorsoArcTo(attacker, target.position);

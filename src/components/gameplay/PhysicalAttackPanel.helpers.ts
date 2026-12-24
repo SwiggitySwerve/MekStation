@@ -184,3 +184,14 @@ export function intentVariantFor(
       return null;
   }
 }
+
+/** Letting go needs no roll (StopSwarmAttackHandler.java). */
+export const needsNoRoll = (attackType: string): boolean =>
+  attackType === 'stop-swarm';
+
+/**
+ * A swarm order damages nothing itself: attaching is DAMAGE_NONE
+ * (SwarmAttackHandler.java:64) and the squad's hits follow turn by turn.
+ */
+export const dealsNoDamage = (attackType: string): boolean =>
+  attackType === 'swarm' || attackType === 'stop-swarm';

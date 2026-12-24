@@ -58,6 +58,11 @@ export interface IMovementDeclaredPayload {
   readonly standUpSucceeded?: boolean;
   readonly standUpMode?: StandUpMode;
   readonly hullDownExitAttempt?: boolean;
+  /**
+   * A later order of a turn whose move a fall ended: `mpUsed` and `hexesMoved`
+   * count the whole turn; `heatGenerated` is only what this order adds.
+   */
+  readonly afterFall?: true;
   readonly hullDownEntryAttempt?: boolean;
   readonly goProneAttempt?: boolean;
   readonly conversionStepCount?: number;
@@ -112,6 +117,11 @@ export interface IMovementInterruptedPayload {
   readonly facing: Facing;
   /** Hexes really entered, in a mixed move since its last change of gear. */
   readonly hexesMoved: number;
+  /**
+   * MP really spent up to where the move stopped; the declaration keeps the
+   * order's `mpUsed`. Absent in battles saved before it was recorded.
+   */
+  readonly mpSpent?: number;
   /** Every hex really entered, origin first; `at` may be another one. */
   readonly path: readonly IHexCoordinate[];
   /** Units pushed out of the hex the unit ended in. */

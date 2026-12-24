@@ -7,29 +7,17 @@ import type {
   IGameCreatedPayload,
   IGameEndedPayload,
   IGameEvent,
-  IHitGroup,
   IIndirectFireSpotterSelectedPayload,
   IInitiativeOrderSetPayload,
   IInitiativeRolledPayload,
-  IMovementDeclaredPayload,
-  IMovementInterruptedPayload,
   IPhysicalAttackResolvedPayload,
   IPilotHitPayload,
-  IPSRResolvedPayload,
   ISpottingDeclaredPayload,
   IViewedSpotterPayload,
 } from '@/types/gameplay';
 
 import { criticalOutcome } from '@/components/gameplay/damageFeedback';
-import { damageLocationShortLabel } from '@/components/gameplay/effects/damageEffectHelpers';
 import { isCompleteSentence } from '@/components/gameplay/EventLogDisplay.conditionText';
-import {
-  movedText,
-  STOPPED,
-  stoppedAfter,
-} from '@/components/gameplay/EventLogDisplay.formatters';
-import { checkName } from '@/components/gameplay/pilotingReadout';
-import { vehicleHitPlaceLabel } from '@/components/gameplay/recordSheetLiveFacts';
 import { rollComparison } from '@/components/gameplay/rollReadout';
 import { deriveLabelNames } from '@/components/gameplay/tabletop/labelNames';
 import { revealedWeaponNames } from '@/components/gameplay/turnSequence/shotSummary';
@@ -53,13 +41,19 @@ import {
   UNIDENTIFIED,
 } from './replayEventLines';
 import {
+  damageAt,
   finite,
+  groupsAt,
   heatRun,
   isHeat,
   isRetold,
+  place,
   repeatsShot,
+  withMpSpent,
+  woundsAt,
 } from './replayLogFolds';
 import { equipmentOrderSign, systemRowParts } from './replayLogSystemRows';
+import { aftermathRow, moveRowParts } from './replayMoveRows';
 import { replayShotSentence } from './replayShotSentence';
 
 export interface IReplayLogUnit {
@@ -107,10 +101,20 @@ export interface IReplayLogTurn {
   readonly rows: IReplayLogRow[];
 }
 
-type RowParts = Omit<
+export type RowParts = Omit<
   IReplayLogRow,
   'id' | 'turn' | 'eventId' | 'index' | 'first' | 'last' | 'sentence'
 >;
+
+/** A unit the event names; one the log cannot name is said to be unknown. */
+function unitAt(
+  units: ReadonlyMap<string, IReplayLogUnit>,
+  id: unknown,
+): IReplayLogUnit | undefined {
+  return typeof id === 'string'
+    ? (units.get(id) ?? { name: UNIDENTIFIED })
+    : undefined;
+}
 
 /** Names and sides exactly as the map labels show them. */
 function mapUnits(
@@ -142,31 +146,6 @@ function mapUnits(
 const isSide = (side: unknown): side is GameSide =>
   side === GameSide.Player || side === GameSide.Opponent;
 
-const place = (location: unknown): string | undefined =>
-  typeof location === 'string'
-    ? (damageLocationShortLabel(location) ?? undefined)
-    : undefined;
-
-/** The same for the target of a shot or blow, which may be a vehicle. */
-const placeHit = (location: unknown): string | undefined =>
-  place(location) ?? vehicleHitPlaceLabel(location);
-
-/** "20 RT" or "20 Turret", or whichever half was recorded. */
-const damageAt = (damage: unknown, location: unknown): string | undefined =>
-  [finite(damage) ? damage : undefined, placeHit(location)]
-    .filter((part) => part !== undefined)
-    .join(' ') || undefined;
-
-/** Where a shot's groups landed: "4 LA, 2 RT". */
-function groupsAt(groups: readonly IHitGroup[]): string {
-  const byPlace = new Map<string, number>();
-  for (const { damage, location } of groups) {
-    const at = placeHit(location) ?? 'cover';
-    byPlace.set(at, (byPlace.get(at) ?? 0) + damage);
-  }
-  return [...byPlace].map(([at, damage]) => `${damage} ${at}`).join(', ');
-}
-
 /** An event's text without the unit's own name, which the row
  * leads with. */
 function textAfterActor(line: string, actor?: string): string {
@@ -184,10 +163,7 @@ function rowParts(
 ): RowParts | undefined {
   const event = events[index];
   if (!event.payload) return undefined;
-  const unit = (id: unknown): IReplayLogUnit | undefined =>
-    typeof id === 'string'
-      ? (units.get(id) ?? { name: UNIDENTIFIED })
-      : undefined;
+  const unit = (id: unknown) => unitAt(units, id);
 
   switch (event.type) {
     case GameEventType.GameCreated:
@@ -200,25 +176,6 @@ function rowParts(
         text: [`Initiative ${player} vs ${opponent}`, initiativeRerolls(roll)]
           .filter(Boolean)
           .join(' · '),
-      };
-    }
-    case GameEventType.MovementDeclared: {
-      const move = event.payload as IMovementDeclaredPayload;
-      if (!finite(move.mpUsed)) return undefined;
-      return {
-        icon: 'movement',
-        actor: unit(move.unitId),
-        text: movedText(move),
-        result: move.mpUsed > 0 ? `${move.mpUsed} MP` : undefined,
-      };
-    }
-    case GameEventType.MovementInterrupted: {
-      const stop = event.payload as IMovementInterruptedPayload;
-      return {
-        icon: 'movement',
-        actor: unit(stop.unitId),
-        text: STOPPED[stop.cause],
-        result: stoppedAfter(stop),
       };
     }
     case GameEventType.AttackResolved: {
@@ -264,6 +221,7 @@ function rowParts(
     case GameEventType.PhysicalAttackResolved: {
       const melee = event.payload as IPhysicalAttackResolvedPayload;
       if (typeof melee.attackType !== 'string') return undefined;
+      const swarms = melee.attackType === 'swarm';
       const kind = physicalAttackTypeLabel(melee.attackType).replace(
         /[-_]/g,
         ' ',
@@ -271,12 +229,15 @@ function rowParts(
       return {
         icon: melee.hit ? 'attack' : 'miss',
         actor: unit(melee.attackerId),
-        text: kind.charAt(0).toUpperCase() + kind.slice(1),
+        text: swarms ? 'Swarm' : kind.charAt(0).toUpperCase() + kind.slice(1),
         target: unit(melee.targetId),
         roll: rollComparison(melee.roll, melee.toHitNumber).trim(),
-        result: melee.hit
-          ? (damageAt(melee.damage, melee.location) ?? 'Hit')
-          : 'Miss',
+        // Attaching does no damage of its own.
+        result: !melee.hit
+          ? 'Miss'
+          : swarms
+            ? undefined
+            : (damageAt(melee.damage, melee.location) ?? 'Hit'),
         muted: !melee.hit,
       };
     }
@@ -327,14 +288,7 @@ function rowParts(
         icon: 'damage',
         actor: unit(wound.unitId),
         text: 'Pilot hit',
-        result: [
-          `${wound.totalWounds}/6`,
-          wound.totalWounds >= 6
-            ? 'killed'
-            : wound.consciousnessCheckPassed === false && 'unconscious',
-        ]
-          .filter(Boolean)
-          .join(' '),
+        result: woundsAt(wound),
       };
     }
     case GameEventType.AmmoExplosion: {
@@ -372,19 +326,8 @@ function rowParts(
         result: place(critical.location),
       };
     }
-    case GameEventType.PSRResolved: {
-      const check = event.payload as IPSRResolvedPayload;
-      if (typeof check.passed !== 'boolean') return undefined;
-      return {
-        icon: 'status',
-        actor: unit(check.unitId),
-        text: checkName(check.reasonCode, check.reason),
-        result: check.passed ? 'Passed' : 'Failed',
-        muted: check.passed,
-      };
-    }
     default:
-      return systemRowParts(event, unit);
+      return moveRowParts(events, index, unit) ?? systemRowParts(event, unit);
   }
 }
 
@@ -393,12 +336,13 @@ function rowParts(
  * Every event belongs to exactly one row, so the playhead always has a row.
  */
 export function replayLog(
-  events: readonly IGameEvent[],
+  recorded: readonly IGameEvent[],
   /** A live battle's log: names of units that joined later, and of every
    * weapon revealed so far. A replay leaves both out and tells nothing early. */
   known: Readonly<Record<string, string>> = {},
   revealed?: Readonly<Record<string, string>>,
 ): readonly IReplayLogTurn[] {
+  const events = withMpSpent(recorded);
   let weapons = revealed ?? {};
   const names = { ...known, ...replayUnitNames(events) };
   const units = mapUnits(events, known);
@@ -409,7 +353,15 @@ export function replayLog(
   /** The first event of a turn that has no row yet. */
   let waiting: number | undefined;
 
-  const addRow = (index: number, last = index, extra?: Partial<RowParts>) => {
+  const addRow = (
+    index: number,
+    last = index,
+    extra?: Partial<RowParts>,
+    /** Events whose sentences the row's tooltip tells. */
+    told: readonly number[] = [index],
+    /** The first event the row covers. */
+    from = index,
+  ) => {
     const line = replayEventLine(events, index, shortNames, weapons);
     const actor = line.unitId ? units.get(line.unitId) : undefined;
     const short = rowParts(events, index, names, units, weapons);
@@ -422,17 +374,22 @@ export function replayLog(
             actor: actor ?? (line.actor ? { name: line.actor } : undefined),
             text: textAfterActor(line.text, actor?.name),
           };
-    const full = replayEventLine(events, index, names, weapons);
+    const sentence = told
+      .map((at) => {
+        const full = replayEventLine(events, at, names, weapons);
+        return [full.actor, full.text].filter(Boolean).join(' ');
+      })
+      .join('. ');
     turns.at(-1)!.rows.push({
       ...parts,
       ...extra,
-      id: events[waiting ?? index].id,
+      id: events[waiting ?? from].id,
       turn: events[index].turn,
       eventId: events[last].id,
       index: last,
-      first: waiting ?? index,
+      first: waiting ?? from,
       last,
-      sentence: [full.actor, full.text].filter(Boolean).join(' '),
+      sentence,
     });
     waiting = undefined;
   };
@@ -476,6 +433,12 @@ export function replayLog(
     if (heat) {
       addRow(i, heat.last, { text: 'Heat', result: heat.result });
       i = heat.last;
+      continue;
+    }
+    const run = aftermathRow(events, i, (id) => unitAt(units, id));
+    if (run) {
+      addRow(run.index, run.last, run.parts, run.told, i);
+      i = run.last;
       continue;
     }
     addRow(i);

@@ -6,7 +6,6 @@ import { hasNativeHitTable } from '@/utils/gameplay/nativeAttackHitEvents';
 import {
   BATTLEMECH_MAX_DISPLACEMENT_ELEVATION_CHANGE,
   computePushDisplacement,
-  isPhysicalAirborneVtolOrWigeTarget,
   isTargetDirectlyAhead,
   isTargetInFrontArc,
   isValidDisplacement,
@@ -20,6 +19,7 @@ import { carriedWeaponLimb } from '@/utils/gameplay/physicalAttacks/carriedWeapo
 import { physicalAttackCircumstances } from '@/utils/gameplay/physicalAttacks/circumstances';
 import { physicalAttackUnitHeight } from '@/utils/gameplay/physicalAttacks/elevation';
 import { frontLegsFired } from '@/utils/gameplay/physicalAttacks/kickLeg';
+import { physicalFlightFacts } from '@/utils/gameplay/physicalAttacks/targetFlight';
 import { buildPhysicalTerrainContext } from '@/utils/gameplay/physicalAttacks/terrain';
 import { raisedShieldArms } from '@/utils/gameplay/shields';
 import { waterDepthAtPosition } from '@/utils/gameplay/waterDepth';
@@ -61,11 +61,8 @@ export function buildPhysicalAttackInput(options: {
   const { attackType, target } = selection;
   const elevationDifference = elevationDifferenceBetween(grid, unit, target);
   const targetHasINarcPods = targetHasBrushOffINarcPods(target);
-  const targetIsAirborneVTOLorWIGE = isPhysicalAirborneVtolOrWigeTarget(
-    target.unitType,
-    target.motionType,
-    target.isAirborne,
-  );
+  const terrainContext =
+    grid && buildPhysicalTerrainContext(unit, target, grid);
   const effectiveLimb =
     selection.declaredLimb ??
     carriedWeaponLimb(unit.criticalSlotManifest, attackType) ??
@@ -195,7 +192,6 @@ export function buildPhysicalAttackInput(options: {
       targetIsPushing: target.isPushing,
       targetDisplacementAttackTargetId: target.displacementAttackTargetId,
       targetedByDisplacementAttackerId: target.targetedByDisplacementAttackerId,
-      targetIsAirborneVTOLorWIGE,
       attackerJumpMP: selection.movement.attackerJumpMP,
       attackerOccupiedBuildingId: unit.occupiedBuildingId,
       targetOccupiedBuildingId: target.occupiedBuildingId,
@@ -221,7 +217,8 @@ export function buildPhysicalAttackInput(options: {
       neuralInterfaceActive: unit.neuralInterfaceActive,
       unitQuirks: unit.unitQuirks,
       elevationDifference,
-      terrainContext: grid && buildPhysicalTerrainContext(unit, target, grid),
+      terrainContext,
+      ...physicalFlightFacts(unit, target, terrainContext),
     },
     effectiveLimb,
     targetHasINarcPods,

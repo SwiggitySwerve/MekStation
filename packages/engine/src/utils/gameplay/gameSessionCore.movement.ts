@@ -6,15 +6,20 @@ import type {
   IMovementCapability,
 } from '@/types/gameplay';
 
-import { GamePhase, MovementType } from '@/types/gameplay';
+import { GamePhase, LockState, MovementType } from '@/types/gameplay';
 
 import { swarmHostId } from './battlearmor/swarm';
 import {
   createMovementDeclaredEvent,
+  createMovementLockedEvent,
   type IMovementDeclaredEventOptions,
 } from './gameEvents';
 import { assertActiveUnit } from './gameSessionActivation';
 import { appendEvent } from './gameSessionEvents';
+import {
+  mayMoveOnAfterFall,
+  orderOfTheTurn,
+} from './movement/movingOnAfterFall';
 import { canDeclareGroundRoute } from './movement/occupancy';
 
 export interface IDeclareMovementOptions extends IMovementDeclaredEventOptions {
@@ -80,6 +85,16 @@ export const declareMovement: DeclareMovement = (...args) => {
   }
   const sequence = session.events.length;
   const { turn } = session.currentState;
+  const { heatGenerated: heatAdded, ...ofTheTurn } = orderOfTheTurn(
+    session,
+    unit,
+    {
+      heatGenerated,
+      hexesMoved: eventOptions.hexesMoved,
+      standFailed:
+        eventOptions.standUpAttempt && !eventOptions.standUpSucceeded,
+    },
+  );
   const event = createMovementDeclaredEvent(
     session.id,
     sequence,
@@ -90,10 +105,37 @@ export const declareMovement: DeclareMovement = (...args) => {
     facing,
     movementType,
     mpUsed,
-    heatGenerated,
+    heatAdded,
     path,
-    eventOptions,
+    { ...eventOptions, ...ofTheTurn },
   );
 
   return appendEvent(session, event);
 };
+
+/**
+ * End the unit's movement, unless a fall leaves it free to move on. Appends the
+ * lock without the active-unit check: a fall may have put the unit out.
+ */
+export function lockMovementUnlessMovingOn(
+  session: IGameSession,
+  unitId: string,
+  capability: IMovementCapability | null | undefined,
+): IGameSession {
+  const unit = session.currentState.units[unitId];
+  if (
+    unit?.lockState === LockState.Locked ||
+    mayMoveOnAfterFall(unit, capability)
+  ) {
+    return session;
+  }
+  return appendEvent(
+    session,
+    createMovementLockedEvent(
+      session.id,
+      session.events.length,
+      session.currentState.turn,
+      unitId,
+    ),
+  );
+}

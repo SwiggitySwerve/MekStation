@@ -177,7 +177,7 @@ describe('PhysicalAttackPanel fog of war', () => {
       expect(screen.queryByText(/Concealed Locust/)).not.toBeInTheDocument();
       expect(
         screen.getByTestId('physical-attack-phase-announcement'),
-      ).toHaveTextContent('1 adjacent target');
+      ).toHaveTextContent('1 target in reach');
     },
   );
 

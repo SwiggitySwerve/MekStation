@@ -67,6 +67,7 @@ import { isPhaseActivationEligible } from './unitOperability';
 export { declareAttack } from './gameSessionCore.attack';
 export {
   declareMovement,
+  lockMovementUnlessMovingOn,
   type IDeclareMovementOptions,
 } from './gameSessionCore.movement';
 

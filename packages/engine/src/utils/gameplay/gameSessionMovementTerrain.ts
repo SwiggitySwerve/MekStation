@@ -164,6 +164,12 @@ export function appendInteractiveMovementTerrainEffects(
       steps: plan.steps,
       grid,
       d6Roller,
+      pricing: {
+        unit: input.mover,
+        capability: options.capability,
+        environmentalConditions: session.config.environmentalConditions,
+        optionalRules: session.config.optionalRules,
+      },
       checkRoller: options.checkRoller,
     },
     plan.terrainChecks,

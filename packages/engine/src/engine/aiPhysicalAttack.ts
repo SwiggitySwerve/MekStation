@@ -4,7 +4,7 @@ import type {
   IPhysicalAttackOrder,
 } from '@/simulation/ai/IAIPlayer';
 import type { IAIUnitState, IWeapon } from '@/simulation/ai/types';
-import type { IHexGrid } from '@/types/gameplay';
+import type { IHexGrid, IMovementCapability } from '@/types/gameplay';
 import type {
   IGameSession,
   IPhysicalAttackDeclaredPayload,
@@ -41,6 +41,8 @@ interface IAIPhysicalAttackTurn {
   readonly pilotingByUnit: ReadonlyMap<string, number>;
   readonly tonnageByUnit?: ReadonlyMap<string, number>;
   readonly grid?: IHexGrid;
+  /** Jump MP limits a DFA on a flying target. */
+  readonly movementByUnit?: ReadonlyMap<string, IMovementCapability>;
   readonly attackTypes?: readonly PhysicalAttackType[];
 }
 
@@ -60,6 +62,7 @@ function declare(
       attackerTonnage: input.tonnageByUnit?.get(unit.id),
       pilotingSkill: input.pilotingByUnit.get(unit.id),
     }),
+    attackerJumpMP: input.movementByUnit?.get(unit.id)?.jumpMP,
     ...(limb ? { limb } : {}),
     ...(twoHandedZweihander ? { twoHandedZweihander } : {}),
   });

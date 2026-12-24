@@ -13,7 +13,15 @@ import GameSessionPage from '@/pages/gameplay/games/[id]';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { useTacticalSettingsStore } from '@/stores/useTacticalSettingsStore';
-import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
+import {
+  GameEventType,
+  GamePhase,
+  GameSide,
+  MovementType,
+} from '@/types/gameplay';
+import { createMovementDeclaredEvent } from '@/utils/gameplay/gameEvents';
+import { createMovementInterruptedEvent } from '@/utils/gameplay/gameEvents/movementInterrupted';
+import { appendEvent } from '@/utils/gameplay/gameSessionEvents';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import locust from '../../../../../public/data/units/battlemechs/1-age-of-war/standard/Locust LCT-1V.json';
@@ -212,4 +220,59 @@ it('leaves every step to the player once switched off', () => {
   const { length } = battle.getSession().events;
   expect(screen.getByTestId('sp-advance-phase-button')).toBeEnabled();
   expect(battle.getSession().events).toHaveLength(length);
+});
+
+it('gives a unit that fell on the way back to the player with its MP left', () => {
+  const battle = start(3);
+  store().setInteractiveSession(battle);
+  render(<GameSessionPage />);
+  for (let step = 0; step < 6 && battle.getActiveUnitId() !== MINE; step++) {
+    if (playersChoice(battle)) choose(battle);
+    else press();
+  }
+  expect(battle.getState().phase).toBe(GamePhase.Movement);
+  expect(store().ui.selectedUnitId).toBe(MINE);
+
+  const before = battle.getSession();
+  const { position, facing } = before.currentState.units[MINE];
+  const fell = appendEvent(
+    appendEvent(
+      before,
+      createMovementDeclaredEvent({
+        gameId: before.id,
+        sequence: before.events.length,
+        turn: before.currentState.turn,
+        unitId: MINE,
+        from: position,
+        to: position,
+        facing,
+        movementType: MovementType.Walk,
+        mpUsed: 6,
+        heatGenerated: 1,
+      }),
+    ),
+    createMovementInterruptedEvent({
+      gameId: before.id,
+      sequence: before.events.length + 1,
+      turn: before.currentState.turn,
+      payload: {
+        unitId: MINE,
+        cause: 'fall',
+        at: position,
+        facing,
+        hexesMoved: 2,
+        mpSpent: 3,
+        path: [position],
+      },
+    }),
+  );
+  jest.spyOn(battle, 'getSession').mockReturnValue(fell);
+  // The committed order puts the unit down.
+  act(() =>
+    useGameplayStore.setState({
+      session: fell,
+      ui: { ...store().ui, selectedUnitId: null },
+    }),
+  );
+  expect(store().ui.selectedUnitId).toBe(MINE);
 });

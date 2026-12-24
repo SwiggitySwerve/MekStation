@@ -56,6 +56,10 @@ export function buildPhysicalTerrainContext(
     attackerTerrainFeatures: terrainFeaturesFromString(
       grid.hexes.get(coordToKey(attacker.position))?.terrain ?? '',
     ),
+    targetTerrainFeatures: terrainFeaturesFromString(targetHex?.terrain ?? ''),
+    attackerHexElevation:
+      grid.hexes.get(coordToKey(attacker.position))?.elevation ?? 0,
+    targetHexElevation: targetHex?.elevation ?? 0,
     attackerInBuilding: attackerBuilding !== undefined,
     targetInBuilding: targetBuilding !== undefined,
     attackerBuildingId: attackerBuilding?.buildingId,

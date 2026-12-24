@@ -68,7 +68,7 @@ export async function expectSameSoloPlay(
   );
 }
 
-/** The unit lost armor but no location or component, and its pilot is fit. */
+/** The unit lost armor but no structure, location or component, and its pilot is fit. */
 export function damagedButDeployable(
   battle: ICampaignBattle,
   rosterUnitId = 'alpha',
@@ -78,7 +78,7 @@ export function damagedButDeployable(
     (entry) => entry.rosterUnitId === rosterUnitId,
   )!;
   const opening = units.find((unit) => unit.id === row.unitId)!;
-  const { armor } = currentState.units[row.unitId];
+  const { armor, structure } = currentState.units[row.unitId];
   return (
     !row.destroyed &&
     row.destroyedLocations.length === 0 &&
@@ -86,6 +86,9 @@ export function damagedButDeployable(
     // Actuators, engine, gyro and the like are recorded as critical hits.
     !row.criticalHits?.length &&
     row.pilotState.wounds === 0 &&
+    Object.entries(opening.campaignCondition!.structure).every(
+      ([location, points]) => structure[location] === points,
+    ) &&
     Object.entries(opening.campaignCondition!.armor).some(
       ([location, points]) => armor[location] < points,
     )

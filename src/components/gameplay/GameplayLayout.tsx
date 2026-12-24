@@ -237,8 +237,12 @@ export function GameplayLayout({
         combatGrid,
         unitWeapons,
         events: session.events,
+        attackerJumpMP: attackerId
+          ? source?.getMovementCapability?.(attackerId)?.jumpMP
+          : undefined,
       }),
     [
+      source,
       serverBattle?.tonnageByUnit,
       isHiddenFromViewer,
       combatGrid,

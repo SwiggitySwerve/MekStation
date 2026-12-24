@@ -15,6 +15,7 @@ export {
   rollInitiative,
   declareMovement,
   lockMovement,
+  lockMovementUnlessMovingOn,
   declareAttack,
   lockAttack,
   lockHeldFire,

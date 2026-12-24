@@ -118,7 +118,19 @@ export function walkRunnerMovementChecks(
           updatedAt: '',
           units: rosterFrom(log.currentState),
         },
-        { declared, fromFacing, steps, grid, d6Roller },
+        {
+          declared,
+          fromFacing,
+          steps,
+          grid,
+          d6Roller,
+          pricing: {
+            unit,
+            capability: options.capability,
+            environmentalConditions: options.environmentalConditions,
+            optionalRules: options.optionalRules,
+          },
+        },
         planned,
       );
       queued = walked.queued.map(({ effect }) => effect);
