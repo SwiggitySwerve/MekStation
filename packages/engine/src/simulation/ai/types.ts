@@ -164,6 +164,8 @@ export interface IAIUnitState {
    * ProtoMech's arms and its main gun. The group of each such weapon.
    */
   readonly oneGroupFires?: ReadonlyMap<string, string>;
+  /** Its battle plays Called Shots. */
+  readonly calledShots?: boolean;
   /** The +1 of a haywire pod it carries. */
   readonly iNarcHaywire?: import('@/types/gameplay').IToHitModifierDetail;
   /** A TAG marks it this turn. */
@@ -182,6 +184,9 @@ export interface IAIUnitState {
 
   /** Available weapons */
   readonly weapons: readonly IWeapon[];
+
+  /** A fire where it ends its move can wreck it. */
+  readonly canBurn?: true;
 
   /** Ammo counts by weapon ID (-1 = unlimited for energy weapons) */
   readonly ammo: Readonly<Record<string, number>>;

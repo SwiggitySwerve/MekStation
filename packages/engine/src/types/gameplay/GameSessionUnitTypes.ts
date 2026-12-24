@@ -320,6 +320,7 @@ export interface IGameUnit {
   readonly rightArmHasTalons?: IUnitGameState['rightArmHasTalons'];
   readonly leftArmHasClaw?: IUnitGameState['leftArmHasClaw'];
   readonly rightArmHasClaw?: IUnitGameState['rightArmHasClaw'];
+  readonly nonFusionEngine?: IUnitGameState['nonFusionEngine'];
   readonly hasStealthArmor?: IUnitGameState['hasStealthArmor'];
   readonly hasBlueShield?: IUnitGameState['hasBlueShield'];
   readonly hasRadicalHeatSinks?: IUnitGameState['hasRadicalHeatSinks'];
@@ -548,6 +549,7 @@ export interface IGameUnit {
       readonly flat: number;
     };
     readonly jumpsOnBooster?: true;
+    readonly fireResistant?: true;
     readonly motion?: 'vtol' | 'umu';
   };
   readonly vehicleInit?: {

@@ -434,6 +434,8 @@ export interface IMovementCapability {
   readonly motiveDamageWalkMP?: number;
   /** Walk MP a ProtoMech's criticals took off, set once they are counted. */
   readonly protoMechWalkMPLost?: number;
+  /** MP already taken off by iATM Improved Magnetic Pulse warheads. */
+  readonly impPulseMP?: number;
 }
 
 /**

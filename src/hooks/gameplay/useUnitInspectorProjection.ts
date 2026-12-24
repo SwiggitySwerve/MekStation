@@ -37,6 +37,7 @@ import {
   getVehicleWeightClass,
   isVehicleUnitType,
 } from '@/utils/construction/vehicle/weightClass';
+import { plural } from '@/utils/formatting/plural';
 import { isUnitCrippled } from '@/utils/gameplay/crippledUnit';
 import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';
 import { infantryKind } from '@/utils/gameplay/infantry/identity';
@@ -180,7 +181,9 @@ function collectCriticalEffects({
 
   if (!componentDamage) {
     if (destroyedLocations.length > 0) {
-      effects.push(`${destroyedLocations.length} location(s) destroyed`);
+      effects.push(
+        `${plural(destroyedLocations.length, 'location')} destroyed`,
+      );
     }
     return effects;
   }
@@ -212,7 +215,7 @@ function collectCriticalEffects({
     effects.push(`Heat Sinks Destroyed ×${componentDamage.heatSinksDestroyed}`);
   }
   if (destroyedLocations.length > 0) {
-    effects.push(`${destroyedLocations.length} location(s) destroyed`);
+    effects.push(`${plural(destroyedLocations.length, 'location')} destroyed`);
   }
 
   return effects;

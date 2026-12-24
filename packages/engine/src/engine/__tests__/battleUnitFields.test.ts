@@ -86,6 +86,7 @@ const SOURCE = {
   heatSinks: { unit: ATLAS },
   heatSinkType: { unit: ATLAS },
   hasTSM: { unit: `${MEKS}/3-succession-wars/standard/Raven RVN-3X` },
+  nonFusionEngine: { unit: 'vehicles/Vedette Medium Tank (Light Gauss)' },
   hasIndustrialStructure: {
     unit: `${MEKS}/1-age-of-war/advanced/Peacekeeper PK-6 SecurityMech`,
   },
@@ -210,6 +211,8 @@ const SOURCE = {
   superchargerUsedThisTurn: 'battle',
   mascTurnsUsed: 'battle',
   superchargerTurnsUsed: 'battle',
+  impHits: 'battle',
+  impHitsLastTurn: 'battle',
   mascFailureLevelIncreasedLastTurn: 'battle',
   superchargerFailureLevelIncreasedLastTurn: 'battle',
   leftArmCarryingCargo: 'battle',

@@ -10,6 +10,7 @@ import type {
 } from './types';
 
 import { isRepresentedAerospaceAirborne } from '../combatAirborne';
+import { isImpEcmAffected } from '../damage/improvedMagneticPulse';
 import {
   isActiveProbeCriticalComponent,
   isECMCriticalComponent,
@@ -37,6 +38,18 @@ export function electronicWarfareFromUnits(
   const activeProbes: IActiveProbe[] = [];
 
   for (const unit of Object.values(units)) {
+    // A unit under Improved Magnetic Pulse is jammed in its own hex by a
+    // field no side owns (ComputeECM.java:508-514).
+    if (!unit.destroyed && isImpEcmAffected(unit))
+      ecmSuites.push({
+        type: 'guardian',
+        mode: 'ecm',
+        operational: true,
+        teamId: 'imp-pulse',
+        position: unit.position,
+        range: 0,
+        entityId: `imp:${unit.id}`,
+      });
     if (!unit.ecmSuites && !unit.activeProbes) continue;
     if (!canRunElectronics(unit)) continue;
     const lost = lostEquipment(unit);

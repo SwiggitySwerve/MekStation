@@ -4,6 +4,7 @@
  */
 
 import type {
+  IHex,
   IHexCoordinate,
   IHexGrid,
 } from '@/types/gameplay/HexGridInterfaces';
@@ -36,6 +37,7 @@ import {
   endpointWaterStatus,
   initialMinimumWaterDepth,
   landToUnderwaterBlocked,
+  terrainWaterDepth,
 } from './lineOfSight.water';
 import { depthUnderSurface } from './movement/fallDrop';
 
@@ -152,13 +154,16 @@ function endpointSight(
 /** `relHeight()` plus the hex level (LosEffects.java:740-748, 48fcb2f64). */
 function topLevel(
   sight: IUnitSightLevel,
-  hexLevel: number,
   grid: IHexGrid,
-  hex: IHexCoordinate,
+  coord: IHexCoordinate,
+  hex: IHex | undefined,
 ): number {
-  return (
-    hexLevel + (sight.heldLevel ?? -depthUnderSurface(grid, hex)) + sight.height
-  );
+  // Only a hex with water has a bottom below its level.
+  const bottom =
+    terrainWaterDepth(hex?.terrain ?? '') > 0
+      ? depthUnderSurface(grid, coord)
+      : 0;
+  return (hex?.elevation ?? 0) + (sight.heldLevel ?? -bottom) + sight.height;
 }
 
 function traceLine(
@@ -181,9 +186,8 @@ function traceLine(
   const toBaseElevation = toHex?.elevation ?? 0;
   // LosEffects.java:655-664,736-747 at 48fcb2f64 bases the absolute
   // height on this candidate hex, which can differ from the center.
-  if (fromSight)
-    fromElevation ??= topLevel(fromSight, fromBaseElevation, grid, from);
-  if (toSight) toElevation ??= topLevel(toSight, toBaseElevation, grid, to);
+  if (fromSight) fromElevation ??= topLevel(fromSight, grid, from, fromHex);
+  if (toSight) toElevation ??= topLevel(toSight, grid, to, toHex);
   const fromWater = {
     ...endpointWaterStatus({
       terrainString: fromHex?.terrain,

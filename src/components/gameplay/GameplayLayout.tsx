@@ -33,6 +33,8 @@ import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement';
 import { standUpTryHeat } from '@/utils/gameplay/movement/declaredHeat';
 import { filterEventsForMovementAnimations } from '@/utils/gameplay/movement/eventLogSync';
 import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
+import { copySessionGrid } from '@/utils/gameplay/sessionTerrain';
+import { applyTerrainOverridesToGrid } from '@/utils/gameplay/terrainState';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 import {
   buildViewerVisibility,
@@ -374,8 +376,18 @@ export function GameplayLayout({
     ],
   );
   const hexTerrain = useMemo(
-    () => (combatGrid ? hexTerrainFromGrid(combatGrid) : []),
-    [combatGrid],
+    // A local battle changes its grid in place, so its changed hexes (fires,
+    // wrecks, fallen walls) are read from the battle's state.
+    () =>
+      combatGrid
+        ? hexTerrainFromGrid(
+            applyTerrainOverridesToGrid(
+              copySessionGrid(combatGrid),
+              currentState.terrainOverrides,
+            ),
+          )
+        : [],
+    [combatGrid, currentState.terrainOverrides],
   );
   const { tacticalProjectionFrame, movementProjectionByHex } =
     useGameplayTacticalProjection({
@@ -632,12 +644,17 @@ export function GameplayLayout({
     () => setPendingMode(null),
     [movementActor, session.id, currentState.turn],
   );
+  // Only the composer's own envelope; it holds still while the pointer moves.
+  const composerReach = intentComposer?.composerActive
+    ? movementRange
+    : undefined;
   const composerDockContext = useMemo<IMovementComposerContext>(
     () => ({
       active: Boolean(
         intentComposer?.composerActive && actionContext.activeUnitId,
       ),
       budgetOptions: intentComposer?.budgetOptions,
+      reach: composerReach,
       finalFacing: intentComposer?.finalFacing,
       choice: [pendingMode, setPendingMode],
       capability: selectedMovementCapability,
@@ -653,6 +670,7 @@ export function GameplayLayout({
     [
       intentComposer?.composerActive,
       intentComposer?.budgetOptions,
+      composerReach,
       intentComposer?.finalFacing,
       pendingMode,
       selectedMovementCapability,

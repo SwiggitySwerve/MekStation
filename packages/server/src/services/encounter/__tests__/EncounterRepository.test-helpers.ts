@@ -548,6 +548,47 @@ describe('EncounterRepository', () => {
   // ===========================================================================
   // Delete Encounter Tests
   // ===========================================================================
+  describe('a loaded board', () => {
+    const board = {
+      name: 'Ridge',
+      radius: 8,
+      width: 16,
+      height: 17,
+      hexesOutside: 64,
+      hexes: [],
+      leftOut: [],
+      simplified: [],
+    };
+
+    const newEncounter = (name: string) =>
+      repository.createEncounter({ name }).id!;
+
+    it('keeps its own radius, and is removed with null', () => {
+      const id = newEncounter('Board');
+      repository.updateEncounter(id, { mapConfig: { board, radius: 8 } });
+      repository.updateEncounter(id, { mapConfig: { radius: 17 } });
+
+      expect(repository.getEncounterById(id)?.mapConfig).toMatchObject({
+        radius: 8,
+        board,
+      });
+
+      repository.updateEncounter(id, { mapConfig: { board: null } });
+      expect(repository.getEncounterById(id)?.mapConfig).not.toHaveProperty(
+        'board',
+      );
+    });
+
+    it('is not used when the stored one fails the check', () => {
+      const id = newEncounter('Tampered');
+      repository.updateEncounter(id, {
+        mapConfig: { board: { ...board, radius: 99 } },
+      });
+
+      expect(repository.getEncounterById(id)?.mapConfig.board).toBeUndefined();
+    });
+  });
+
   describe('deleteEncounter', () => {
     it('should delete existing encounter', () => {
       const createResult = repository.createEncounter({ name: 'To Delete' });

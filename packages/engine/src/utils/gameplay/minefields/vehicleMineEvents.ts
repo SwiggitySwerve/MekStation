@@ -1,10 +1,11 @@
 /**
- * A mine's damage to a unit with its own hit table, as its owners' events, for
- * the battle session and the simulator alike.
+ * A mine's harm to a vehicle, a ProtoMech or a platoon, as the events of the unit's own
+ * owners, for the battle session and the simulator alike.
  */
 import type {
   IGameEvent,
   IGameUnit,
+  IHexCoordinate,
   IHexGrid,
   IUnitGameState,
 } from '@/types/gameplay';
@@ -13,7 +14,10 @@ import { FiringArc, type GamePhase } from '@/types/gameplay';
 
 import type { D6Roller } from '../diceTypes';
 
-import { emitMotiveDamage } from '../gameSessionVehicleAttackResolution';
+import {
+  emitMotiveDamage,
+  emitVehicleInfernoHit,
+} from '../gameSessionVehicleAttackResolution';
 import { applyMotiveDamageToState } from '../motiveDamage';
 import {
   buildNativeDamageBatch,
@@ -33,12 +37,17 @@ export interface IVehicleMineInput {
   readonly grid?: IHexGrid;
 }
 
-/** One blow on the front hit location table (`Minefield.TO_HIT_SIDE`). */
-export function nativeMineBlow(
+/**
+ * One blow on the front hit location table (`Minefield.TO_HIT_SIDE`). `hex` is
+ * the mined hex, whose ground counts for a platoon, when the unit's recorded
+ * position may be further along its move.
+ */
+export function mineBlow(
   input: IVehicleMineInput,
   damage: number,
+  hex?: IHexCoordinate,
 ): readonly IGameEvent[] {
-  const { unit } = input;
+  const unit = hex ? { ...input.unit, position: hex } : input.unit;
   return (
     resolveNativeMeleeHitEvents({
       ...input,
@@ -49,6 +58,30 @@ export function nativeMineBlow(
       hitArc: FiringArc.Front,
     }) ?? []
   );
+}
+
+/** One inferno missile of a mine. */
+export function vehicleMineInferno(
+  input: IVehicleMineInput,
+): readonly IGameEvent[] {
+  const { unit, phase } = input;
+  if (unit.combatState?.kind !== 'vehicle') return [];
+  const vehicle = unit.combatState.state;
+  return buildNativeDamageBatch(
+    { ...input, targetId: unit.id, attackerId: unit.id },
+    (output) =>
+      emitVehicleInfernoHit(
+        {
+          attackerId: unit.id,
+          targetId: unit.id,
+          targetState: unit,
+          roster: input.roster,
+          d6Roller: input.d6Roller,
+        },
+        vehicle,
+        output,
+      ),
+  ).map((event) => ({ ...event, phase }));
 }
 
 /**

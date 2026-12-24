@@ -17,7 +17,6 @@ import {
 } from '@/types/gameplay/CombatLocationTypes';
 import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
-import { groundedDropshipTarget } from './aerospace/groundedDropshipTarget';
 import { CALLED_SHOTS } from './calledShotsId';
 import { calculateFiringArc } from './firingArc';
 import { facingToAngle, hexAngle } from './hexMath';
@@ -28,10 +27,9 @@ import {
 
 /**
  * The directions a shot at this target may be called in (CalledShot.java
- * isValid): all four on a 'Mech, Left and Right on a vehicle or aircraft, none
- * on infantry or ProtoMechs. Low is refused behind partial cover
- * (ComputeAttackerToHitMods.java:125-129). A grounded DropShip takes its side
- * from positions alone here, so it is offered none.
+ * isValid): all four on a 'Mech, Left and Right on a vehicle or aircraft, a
+ * grounded DropShip included, none on infantry or ProtoMechs. Low is refused
+ * behind partial cover (ComputeAttackerToHitMods.java:125-129).
  */
 export function callableShots(
   optionalRules: readonly string[] | undefined,
@@ -40,9 +38,7 @@ export function callableShots(
 ): readonly CalledShot[] {
   if (!target || !optionalRules?.includes(CALLED_SHOTS)) return [];
   const kind = target.combatState?.kind;
-  if (kind === 'vehicle') return ['left', 'right'];
-  if (kind === 'aero')
-    return groundedDropshipTarget(target) ? [] : ['left', 'right'];
+  if (kind === 'vehicle' || kind === 'aero') return ['left', 'right'];
   if (kind || !isBattleMechLikeUnitType(target.unitType)) return [];
   return CALLED_SHOTS_DIRECTIONS.filter(
     (shot) => shot !== 'low' || !partialCover,
@@ -66,8 +62,19 @@ export function calledShotCover(
 }
 
 /**
- * The side a shot strikes. Left and Right judge it as if the target had turned
- * one hexside that way (ComputeSideTable.java:131-137), so from dead ahead a
+ * The facing a target's side is judged from: Left and Right judge it as if it
+ * had turned one hexside that way (ComputeSideTable.java:131-137).
+ */
+export function calledFacing(
+  facing: Facing,
+  called: CalledShot | undefined,
+): Facing {
+  const turn = called === 'left' ? 5 : called === 'right' ? 1 : 0;
+  return ((facing + turn) % 6) as Facing;
+}
+
+/**
+ * The side a shot strikes, judged from `calledFacing`, so from dead ahead a
  * called Left is on the target's right. A 'Mech's front still covers that (its
  * front is 180 degrees, Entity.java:13521-13534), but a vehicle's is only 60
  * (Entity.java:13459-13479), so there a called shot on the edge of the shared
@@ -78,10 +85,10 @@ export function struckArc(
   target: IUnitGameState,
   called: CalledShot | undefined,
 ): FiringArc {
-  const turn = called === 'left' ? 5 : called === 'right' ? 1 : 0;
-  const facing = ((target.facing + turn) % 6) as Facing;
+  const facing = calledFacing(target.facing, called);
   const arc = calculateFiringArc(attacker, target.position, facing);
-  if (!turn || target.combatState?.kind !== 'vehicle') return arc;
+  if (facing === target.facing || target.combatState?.kind !== 'vehicle')
+    return arc;
   const off =
     (hexAngle(target.position, attacker) - facingToAngle(facing) + 360) % 360;
   if (arc !== FiringArc.Front || (off !== 60 && off !== 300)) return arc;

@@ -17,6 +17,7 @@ import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolutio
 import type { ILOSResult } from '@/utils/gameplay/lineOfSight';
 
 import { hydrateC3NetworkStateFromGameState } from '@/utils/gameplay/c3Network';
+import { CALLED_SHOTS } from '@/utils/gameplay/calledShotsId';
 import { narcHelpsToHit } from '@/utils/gameplay/designatorMarkers';
 import { isIndirectFireCapable } from '@/utils/gameplay/indirectFire';
 import { resolveIndirectFireLosContext } from '@/utils/gameplay/indirectFireSpotters';
@@ -92,11 +93,13 @@ export function withAttackSight(
     attacker.unitId
   ];
   const narcRule = narcHelpsToHit(optionalRules);
+  const calledRule = optionalRules?.includes(CALLED_SHOTS) === true;
   const shooter =
     firingFacts ||
     environmentalConditions ||
     currentState.rangedRules ||
-    narcRule
+    narcRule ||
+    calledRule
       ? {
           ...attacker,
           ...(currentState.rangedRules && {
@@ -104,6 +107,7 @@ export function withAttackSight(
           }),
           ...(environmentalConditions && { environmentalConditions }),
           ...(narcRule && { narcHelpsToHit: true }),
+          ...(calledRule && { calledShots: true }),
           ...(firingFacts && { firingFacts }),
         }
       : attacker;

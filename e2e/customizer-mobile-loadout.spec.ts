@@ -499,3 +499,60 @@ test('mobile pending confirmation is discarded across same-document unit history
     contentType: 'application/json',
   });
 });
+
+test.describe('touch drag', () => {
+  test.use({ hasTouch: true, viewport: { width: 1180, height: 820 } });
+
+  test('a held finger drags equipment to another slot @customizer', async ({
+    page,
+  }, testInfo) => {
+    const route = await loadStock(page);
+    await page.goto(route.replace(/(\/customizer\/[^/]+).*/, '$1/criticals'));
+    const arm = page.getByRole('group', { name: 'Left Arm critical slots' });
+    const laser = arm.getByRole('gridcell', { name: /Medium Laser/ });
+    const empty = arm.getByRole('gridcell', { name: 'Empty slot 12' });
+    await expect(laser).toBeVisible();
+    await empty.scrollIntoViewIfNeeded();
+    const mounted = async () =>
+      (await storedEquipment(page))
+        .filter(({ location }) => location === 'Left Arm')
+        .flatMap(({ slots }) => slots ?? []);
+    const before = await mounted();
+
+    const input = await page.context().newCDPSession(page);
+    const finger = (type: string, x: number, y: number) =>
+      input.send('Input.dispatchTouchEvent', {
+        type: type as 'touchStart',
+        touchPoints: type === 'touchEnd' ? [] : [{ x, y }],
+      });
+    const centre = async (cell: Locator) => {
+      const box = (await cell.boundingBox())!;
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    };
+    const ghost = page.getByTestId('touch-drag-ghost');
+    const from = await centre(laser);
+    const to = await centre(empty);
+
+    // A quick stroke moves nothing. Sideways, so the page stays where it is.
+    await finger('touchStart', from.x, from.y);
+    await finger('touchMove', from.x + 40, from.y);
+    await finger('touchMove', to.x, to.y);
+    await expect(ghost).toHaveCount(0);
+    await finger('touchEnd', to.x, to.y);
+    expect(await mounted()).toEqual(before);
+
+    await finger('touchStart', from.x, from.y);
+    await page.waitForTimeout(450);
+    await finger('touchMove', from.x, from.y + 20);
+    await finger('touchMove', to.x, to.y);
+    await expect(ghost).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath('touch-drag.png') });
+    await finger('touchEnd', to.x, to.y);
+    await expect(ghost).toHaveCount(0);
+    await expect(
+      arm.getByRole('gridcell', { name: 'Slot 12: Medium Laser' }),
+    ).toBeVisible();
+    await expect.poll(mounted).toContain(11);
+    expect(before).not.toContain(11);
+  });
+});

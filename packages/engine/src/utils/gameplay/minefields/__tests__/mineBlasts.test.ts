@@ -161,6 +161,86 @@ describe('a vibrabomb under a vehicle', () => {
   });
 });
 
+const TRACKED = 'vehicles/Demolisher Heavy Tank (Defensive)';
+const PLATOON = 'infantry/foot-platoon-rifle';
+
+const ofType = (events: readonly IGameEvent[], type: GameEventType) =>
+  events.filter((event) => event.type === type);
+const payloads = (events: readonly IGameEvent[], type: GameEventType) =>
+  ofType(events, type).map((event) => event.payload);
+
+describe('an EMP mine', () => {
+  const EMP = { type: 'emp', damagePerLeg: 0, density: 5 } as const;
+
+  it('goes off with no roll, shuts a Mech down and is used up', () => {
+    const mined = minedBattle(LOCUST, EMP);
+    // The effect roll is 9 and the duration 4; no die triggers the mine.
+    const events = mined.walkIn([5, 4, 4]);
+
+    expect(
+      payloads(events, GameEventType.EmpMinefieldEffectApplied),
+    ).toMatchObject([
+      { modifiedRoll: 9, effect: 'shutdown', durationTurns: 4 },
+    ]);
+    expect(mined.state().minefields ?? {}).toEqual({});
+    const { id, events: log } = mined.battle.session.getSession();
+    expect(deriveState(id, log).units).toEqual(mined.state().units);
+    const simulated = minedBattle(LOCUST, EMP).simulateIn([5, 4, 4]);
+    expect(simulated.after.units[mined.battle.attacker.id].shutdown).toBe(true);
+    expect(simulated.after.minefields ?? {}).toEqual({});
+  });
+
+  it('is not set off by a unit too light for its setting', () => {
+    // A 20-ton Locust is not more than 30 - 10 tons.
+    const mined = minedBattle(LOCUST, { ...EMP, setting: 30 });
+    const events = mined.walkIn([6, 6, 6]);
+
+    expect(ofType(events, GameEventType.EmpMinefieldEffectApplied)).toEqual([]);
+    expect(Object.keys(mined.state().minefields ?? {})).toHaveLength(1);
+  });
+
+  it('reads an 8 by the type of the unit', () => {
+    const effectOf = (unit: string) =>
+      payloads(
+        minedBattle(unit, EMP).walkIn([4, 4, 2]),
+        GameEventType.EmpMinefieldEffectApplied,
+      );
+
+    expect(effectOf(LOCUST)).toMatchObject([{ effect: 'interference' }]);
+    expect(effectOf(TRACKED)).toMatchObject([{ effect: 'shutdown' }]);
+  });
+
+  it('kills a die of a platoon, twice over in the open', () => {
+    const mined = minedBattle(PLATOON, EMP);
+    const before = mined.state().units[mined.battle.attacker.id];
+    const events = mined.walkIn([3]);
+    const after = mined.state().units[mined.battle.attacker.id];
+
+    expect(ofType(events, GameEventType.EmpMinefieldEffectApplied)).toEqual([]);
+    expect(before.structure.platoon - after.structure.platoon).toBe(6);
+    expect(mined.state().minefields ?? {}).toEqual({});
+  });
+});
+
+describe('an inferno mine under a vehicle', () => {
+  it('rolls a critical at -2 for each missile, with no damage', () => {
+    // Density 4 is two missiles.
+    const mined = minedBattle(TRACKED, {
+      type: 'inferno',
+      damagePerLeg: 0,
+      density: 4,
+    });
+    // Detonation 12; front and a 12 (10 after -2); front and a 7 (5).
+    const events = mined.walkIn([6, 6, 3, 4, 6, 6, 3, 4, 4, 3]);
+
+    expect(payloads(events, GameEventType.CriticalHitResolved)).toHaveLength(1);
+    expect(ofType(events, GameEventType.DamageApplied)).toEqual([]);
+    expect(ofType(events, GameEventType.MotiveDamaged)).toEqual([]);
+    const { id, events: log } = mined.battle.session.getSession();
+    expect(deriveState(id, log).units).toEqual(mined.state().units);
+  });
+});
+
 describe('a ProtoMech in a mined hex', () => {
   const PROTO = 'protomechs/Minotaur';
   const hits = (events: readonly IGameEvent[]) =>

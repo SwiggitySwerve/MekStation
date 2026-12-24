@@ -333,6 +333,15 @@ function collectHeatAndTargetDefenseModifiers({
       description: 'Large target: -1',
     });
   }
+  // ComputeTargetToHitMods.java:331-334.
+  if (target.mountSizeToHit) {
+    modifiers.push({
+      name: 'Mount Size',
+      value: target.mountSizeToHit,
+      source: 'other',
+      description: `Beast mount size: ${target.mountSizeToHit}`,
+    });
+  }
 
   const coverDefense = resolveTargetCoverDefenseModifiers({
     rules,

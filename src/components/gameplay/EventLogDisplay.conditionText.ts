@@ -8,6 +8,7 @@ import type { ObjectiveSide } from '@/types/scenario/ScenarioInterfaces';
  * Redacted and imported events can lack any field, so a sentence is used
  * only when it is complete. Otherwise the row says what kind of event it was.
  */
+import { ammoBinTitle } from '@/lib/campaign/repair/partDisplayName';
 import {
   GameEventType,
   GameSide,
@@ -89,7 +90,20 @@ const TERRAIN_CHANGE_TEXT: Record<ITerrainChangedPayload['reason'], string> = {
   battlefield_wreckage: 'Wreckage left',
   damageable_cover_hit: 'Cover damaged',
   weapons_fire: 'Terrain damaged',
+  fire: 'Fire',
+  smoke: 'Smoke changed',
 };
+
+/** Whether a hit meant to light the hex did, with its roll. */
+function lightingText({
+  hit,
+  ignitionRoll,
+  ignitionNumber,
+}: IHexAttackResolvedPayload): string {
+  if (!hit || ignitionNumber === undefined) return '';
+  const lit = (ignitionRoll ?? ignitionNumber) >= ignitionNumber;
+  return `, ${lit ? 'set it on fire' : 'no fire'}${ignitionRoll === undefined ? '' : rollComparison(ignitionRoll, ignitionNumber)}`;
+}
 
 type UnitName = (unitId: string) => string;
 
@@ -170,6 +184,8 @@ function gmCorrectionText(p: IGmCorrectionAppliedPayload): string {
       return `Placed: ${p.position.q},${p.position.r} ${FACING_LABELS[p.facing]}`;
     case 'damage':
       return `${humanLocation(p.location)}: armor ${p.armor}, structure ${p.structure}`;
+    case 'ammo':
+      return `${ammoBinTitle(p.binId) ?? 'Ammunition'}: ${plural(p.remainingRounds, 'round')}`;
     case 'initiative':
       return `Initiative: ${turnSideLabel(p.winner)} won, ${turnSideLabel(p.firstMover)} moves first`;
     case 'rescue':
@@ -291,13 +307,17 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.HexAttackDeclared]: condition<IHexAttackDeclaredPayload>(
     'Shooting at a hex',
     (p, name) =>
-      `${name(p.attackerId)} shoots at the ${p.targetKind} at ${p.hex.q},${p.hex.r}`,
+      p.targetKind === 'ignite'
+        ? `${name(p.attackerId)} shoots to light ${p.hex.q},${p.hex.r}`
+        : `${name(p.attackerId)} shoots at the ${p.targetKind} at ${p.hex.q},${p.hex.r}`,
     'attackerId',
   ),
   [GameEventType.HexAttackResolved]: condition<IHexAttackResolvedPayload>(
     'Shot at a hex',
     (p, name) =>
-      `${name(p.attackerId)}: ${p.weaponName} ${p.hit ? `hit the ${p.targetKind} at ${p.hex.q},${p.hex.r} for ${p.damage}` : `missed the ${p.targetKind} at ${p.hex.q},${p.hex.r}`}${rollComparison(p.roll, p.toHitNumber)}`,
+      p.targetKind === 'ignite'
+        ? `${name(p.attackerId)}: ${p.weaponName} ${p.hit ? 'hit' : 'missed'} ${p.hex.q},${p.hex.r}${rollComparison(p.roll, p.toHitNumber)}${lightingText(p)}`
+        : `${name(p.attackerId)}: ${p.weaponName} ${p.hit ? `hit the ${p.targetKind} at ${p.hex.q},${p.hex.r} for ${p.damage}` : `missed the ${p.targetKind} at ${p.hex.q},${p.hex.r}`}${rollComparison(p.roll, p.toHitNumber)}`,
     'attackerId',
   ),
   [GameEventType.SpottingDeclared]: condition<ISpottingDeclaredPayload>(

@@ -40,6 +40,10 @@ export function buildTrayMenu({
       label: 'Show MekStation',
       click: showMainWindow,
     },
+    {
+      label: 'New Window',
+      click: () => onMenuCommand('window:new'),
+    },
     { type: 'separator' },
     {
       label: 'Recent Files',
