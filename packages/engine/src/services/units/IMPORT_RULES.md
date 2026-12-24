@@ -107,7 +107,8 @@ file is chosen; when diagnostics exist it labels them construction issues and
 links to the saved unit for review.
 
 The mounted unit-library import entry reaches this API through `useUnitImport`
-and `CustomUnitApiService.importUnit`; source parsing remains owned by the API.
+(one unit) or `useUnitBatchImport` (several), and
+`CustomUnitApiService.importUnit`; source parsing remains owned by the API.
 Accepted definitions retain source text and parser metadata through repository
 persistence; the repository allocates a distinct custom identity. Existing name
 conflicts return 409 without overwriting saved units. The suggested name is the

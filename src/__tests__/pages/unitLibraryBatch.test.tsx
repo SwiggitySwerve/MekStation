@@ -1,0 +1,219 @@
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+
+import { useNativeDialogStub } from '@/components/multiplayer/__tests__/nativeDialog.test-support';
+import { ToastProvider } from '@/components/shared/Toast';
+import { UNIT_IMPORTED_EVENT } from '@/components/units/UnitImportDialog';
+import LibraryPage from '@/pages/units';
+
+useNativeDialogStub();
+
+const push = jest.fn();
+jest.mock('next/router', () => ({ useRouter: () => ({ push }) }));
+
+/** 40 Atlases and 2 Locusts: more than one page of 36. */
+const designs = Array.from({ length: 42 }, (_, index) => ({
+  id: `custom-${index}`,
+  chassis: index < 40 ? 'Atlas' : 'Locust',
+  variant: `V${index}`,
+  tonnage: index < 40 ? 100 : 20,
+  techBase: 'Inner Sphere',
+  era: 'Jihad',
+  rulesLevel: 'STANDARD',
+  unitType: 'BattleMech',
+  weightClass: index < 40 ? 'Assault' : 'Light',
+}));
+
+const envelopeOf = (id: string) => {
+  const design = designs.find((entry) => entry.id === id)!;
+  return {
+    formatVersion: '1.0.0',
+    application: 'mekstation',
+    unit: { id, chassis: design.chassis, model: design.variant },
+  };
+};
+
+let listed = designs;
+let unreadable = new Set<string>();
+let downloads: Blob[] = [];
+let posted: unknown[] = [];
+let mostAtOnce = 0;
+/** One empty folder and one holding the first two designs. */
+const folderItems: Readonly<Record<string, readonly string[]>> = {
+  'folder-lance': ['custom-0', 'custom-1'],
+  'folder-empty': [],
+};
+
+beforeEach(() => {
+  listed = designs;
+  unreadable = new Set();
+  downloads = [];
+  posted = [];
+  mostAtOnce = 0;
+  let reading = 0;
+  URL.createObjectURL = jest.fn((blob: Blob) => {
+    downloads.push(blob);
+    return 'blob:export';
+  });
+  URL.revokeObjectURL = jest.fn();
+  jest.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  jest.spyOn(global, 'fetch').mockImplementation(async (input, init) => {
+    const url = String(input);
+    const reply = (status: number, body: unknown) =>
+      ({
+        ok: status < 400,
+        status,
+        statusText: 'status',
+        json: async () => body,
+      }) as Response;
+    if (url === '/api/units/custom') return reply(200, { units: listed });
+    if (url === '/api/vault/folders')
+      return reply(200, {
+        folders: [
+          { id: 'folder-lance', name: 'Lance', parentId: null },
+          { id: 'folder-empty', name: 'Spare', parentId: null },
+        ],
+      });
+    const folder = url.match(/^\/api\/vault\/folders\/([^/]+)\/items$/);
+    if (folder)
+      return reply(200, {
+        items: folderItems[folder[1]].map((itemId) => ({
+          itemId,
+          itemType: 'unit',
+        })),
+      });
+    if (url === '/api/units/import') {
+      posted.push(JSON.parse(String(init?.body)));
+      return reply(201, { data: { unitId: `custom-new-${posted.length}` } });
+    }
+    const exported = url.match(/^\/api\/units\/custom\/([^/]+)\/export$/);
+    if (!exported) return reply(404, {});
+    reading += 1;
+    mostAtOnce = Math.max(mostAtOnce, reading);
+    await new Promise((resolve) => setTimeout(resolve, 1));
+    reading -= 1;
+    return unreadable.has(exported[1])
+      ? reply(500, { error: 'broken' })
+      : reply(200, envelopeOf(exported[1]));
+  });
+});
+
+afterEach(() => {
+  jest.restoreAllMocks();
+  push.mockReset();
+});
+
+async function openLibrary() {
+  const user = userEvent.setup();
+  render(
+    <ToastProvider>
+      <LibraryPage />
+    </ToastProvider>,
+  );
+  await screen.findByRole('checkbox', { name: 'Select Atlas V0' });
+  return user;
+}
+
+const box = (name: string) =>
+  screen.getByRole('checkbox', { name: `Select ${name}` });
+const press = (name: string) => screen.getByRole('button', { name });
+
+function readText(blob: Blob): Promise<string> {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result as string);
+    reader.readAsText(blob);
+  });
+}
+
+it('keeps a selection across pages and filters and exports one file the import reads back', async () => {
+  const user = await openLibrary();
+  expect(press('Export Selected')).toBeDisabled();
+  await user.click(box('Atlas V1'));
+  await user.type(screen.getByLabelText('Search units'), 'Locust');
+  await user.click(press('Select All'));
+  expect(screen.getByText('3 Selected')).toBeInTheDocument();
+  await user.clear(screen.getByLabelText('Search units'));
+  expect(box('Atlas V1')).toBeChecked();
+  expect(box('Atlas V2')).not.toBeChecked();
+
+  await user.click(press('Select All'));
+  expect(screen.getByText('42 Selected')).toBeInTheDocument();
+  await user.click(press('Clear Selection'));
+  expect(screen.getByText('0 Selected')).toBeInTheDocument();
+
+  await user.click(press('Select All'));
+  await user.click(box('Atlas V0'));
+  await user.dblClick(press('Export Selected'));
+  await waitFor(() => expect(downloads).toHaveLength(1));
+
+  const written = JSON.parse(await readText(downloads[0])) as unknown[];
+  const expected = designs.slice(1).map((design) => envelopeOf(design.id));
+  expect(written).toEqual(expected);
+  expect(mostAtOnce).toBe(4);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(downloads).toHaveLength(1);
+
+  await user.click(press('Import Unit'));
+  await user.upload(
+    screen.getByLabelText('Unit file'),
+    new File([downloads[0]], 'units-export.json'),
+  );
+  await user.click(
+    await screen.findByRole('button', { name: 'Import 41 Units' }),
+  );
+  await waitFor(() => expect(posted).toHaveLength(41));
+  expect(posted).toEqual(expected);
+}, 30000);
+
+it('exports nothing when a design cannot be read, names it and can try again', async () => {
+  const user = await openLibrary();
+  await user.click(box('Atlas V0'));
+  await user.click(box('Atlas V1'));
+  unreadable.add('custom-1');
+  await user.click(press('Export Selected'));
+
+  const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent('Nothing was exported');
+  expect(within(alert).getAllByRole('listitem')).toHaveLength(1);
+  expect(alert).toHaveTextContent('Atlas V1');
+  expect(downloads).toHaveLength(0);
+
+  unreadable.clear();
+  await user.click(press('Try Again'));
+  await waitFor(() => expect(downloads).toHaveLength(1));
+  expect(JSON.parse(await readText(downloads[0]))).toEqual([
+    envelopeOf('custom-0'),
+    envelopeOf('custom-1'),
+  ]);
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+it('drops a selected design that a refresh no longer lists', async () => {
+  const user = await openLibrary();
+  await user.click(box('Atlas V0'));
+  await user.click(box('Atlas V1'));
+  listed = designs.slice(1);
+  act(() => {
+    window.dispatchEvent(new Event(UNIT_IMPORTED_EVENT));
+  });
+  expect(await screen.findByText('1 Selected')).toBeInTheDocument();
+  expect(box('Atlas V1')).toBeChecked();
+});
+
+it.each(['grid', 'list'])(
+  'ticks a card in the %s view without opening the unit',
+  async (view) => {
+    const user = await openLibrary();
+    await user.click(press(`Switch to ${view} view`));
+    const checkbox = box('Atlas V0');
+    expect(checkbox.closest('a')).toBeNull();
+    await user.click(checkbox);
+    await user.click(checkbox.closest('label')!);
+    expect(checkbox).not.toBeChecked();
+    await user.click(checkbox);
+    expect(checkbox).toBeChecked();
+    expect(screen.getByText('1 Selected')).toBeInTheDocument();
+    expect(push).not.toHaveBeenCalled();
+  },
+);
