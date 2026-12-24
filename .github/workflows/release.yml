@@ -204,7 +204,7 @@ jobs:
           - os: macos-15
             platform: mac-arm64
             mac_arch: arm64
-          # The copy keeps the SQLite binary of its host, so each Mac needs a matching one.
+          # The packed server keeps the SQLite binary of its host, so each Mac needs a matching one.
           - os: macos-15-intel
             platform: mac-x64
             mac_arch: x64
@@ -276,7 +276,7 @@ jobs:
           test -d public/record-sheets || { echo "Missing public/record-sheets"; exit 1; }
           test -f public/record-sheets/mm-data-version.json || { echo "Missing mm-data-version.json"; exit 1; }
 
-      - name: Prepare the standalone copy for Electron
+      - name: Prepare the standalone server for Electron
         working-directory: desktop
         shell: bash
         run: npm run rebuild:next-standalone
@@ -290,7 +290,7 @@ jobs:
         if: matrix.platform == 'win'
         working-directory: desktop
         shell: bash
-        # The standalone copy holds the SQLite binary of this x64 runner only.
+        # The standalone server holds the SQLite binary of this x64 runner only.
         run: npx electron-builder --win nsis portable --x64 --config.extraMetadata.version="$APP_VERSION" --publish never
 
       - name: Build Electron application (macOS)

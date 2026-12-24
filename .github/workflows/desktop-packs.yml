@@ -125,7 +125,7 @@ jobs:
           test -d desktop/dist || { echo "Missing desktop/dist"; exit 1; }
           test -f .next/standalone/.next/BUILD_ID || { echo "Missing .next/standalone/.next/BUILD_ID"; exit 1; }
 
-      - name: Prepare the standalone copy for Electron
+      - name: Prepare the standalone server for Electron
         working-directory: desktop
         shell: bash
         run: npm run rebuild:next-standalone
