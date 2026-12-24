@@ -1,7 +1,8 @@
 /**
  * The home door: a second listener, closed until the host opens it for one
  * battle or co-op campaign, that lets a friend on the same home network play it,
- * or shares a design with a link (homeDoorDesignPage.ts). The app's own loopback listener and its same-host rule are not changed by it.
+ * or shares a design with a link (homeDoorDesignPage.ts). The app's own loopback
+ * listener and its same-host rule are not changed by it.
  *
  * It binds one private IPv4 address of this computer. Without a session it
  * answers only the code form; with one, only what homeDoorPolicy.ts lists.
@@ -45,8 +46,9 @@ import {
   type IDoorGame,
   type IHomeAddress,
 } from './homeDoorPolicy';
-import { doorGameInfo, doorRecord, isGameBattle } from './homeDoorRecord';
+import { doorGameInfo, doorRecord } from './homeDoorRecord';
 import { setHomeDoor, type IHomeDoor } from './homeDoorRegistry';
+import { refuseUpgrade, socketMatch } from './homeDoorSocket';
 
 export type { IHomeDoor } from './homeDoorRegistry';
 
@@ -105,31 +107,6 @@ function tokenScope(game: IDoorGame) {
 }
 
 /**
- * The match a socket asks for, or null. The only names taken are `matchId`
- * (the client repeats it) and `playerId`, spelled plainly with this guest's
- * id, and `channel=campaign` for a campaign's session. So there is no dice
- * seed, and no match but the battle, the session, or a battle of the session.
- */
-async function socketMatch(
-  target: string | undefined,
-  game: IDoorGame,
-  guest: { readonly playerId: string },
-): Promise<string | null> {
-  const [path, query, ...rest] = (target ?? '').split('?');
-  if (path !== '/api/multiplayer/socket' || rest.length > 0) return null;
-  const pairs = new Set((query ?? '').split('&'));
-  pairs.delete(`playerId=${encodeURIComponent(guest.playerId)}`);
-  const onChannel = pairs.delete('channel=campaign');
-  const [match, ...others] = Array.from(pairs);
-  if (others.length > 0) return null;
-  if (match === `matchId=${encodeURIComponent(game.matchId)}`)
-    return onChannel === Boolean(game.campaignId) ? game.matchId : null;
-  const id = /^matchId=([\w-]+)$/.exec(match ?? '')?.[1];
-  if (!game.campaignId || onChannel || !id) return null;
-  return (await isGameBattle(id, game)) ? id : null;
-}
-
-/**
  * The door has judged Host and Origin by its own rule, which the app's
  * same-host rule would refuse. The app is asked as this computer asks it.
  */
@@ -140,14 +117,6 @@ function askAsThisComputer(req: IncomingMessage, game: IDoorGame): void {
   req.headers.host = '127.0.0.1';
   if (req.headers.origin) req.headers.origin = 'http://127.0.0.1';
   req.headers[DOOR_GUEST_HEADER] = encodeURIComponent(game.campaignId ?? '');
-}
-
-function refuseUpgrade(socket: Duplex, status: string): void {
-  logger.warn(`[home-door] refused upgrade: ${status}`);
-  // Destroyed, not only ended: a peer that never closes would keep its place.
-  socket.end(`HTTP/1.1 ${status}\r\nContent-Length: 0\r\n\r\n`, () =>
-    socket.destroy(),
-  );
 }
 
 export function createHomeDoor(options: IHomeDoorOptions): IHomeDoor {
