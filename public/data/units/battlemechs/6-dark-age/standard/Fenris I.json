@@ -191,5 +191,7 @@
     "chassis": "CLAN",
     "engine": "CLAN"
   },
+  "isOmni": true,
+  "baseChassisHeatSinks": 12,
   "clanName": "Ice Ferret"
 }

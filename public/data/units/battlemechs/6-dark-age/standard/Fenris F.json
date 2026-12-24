@@ -175,5 +175,7 @@
   "mulId": 7508,
   "role": "Sniper",
   "source": "RG04",
+  "isOmni": true,
+  "baseChassisHeatSinks": 12,
   "clanName": "Ice Ferret"
 }

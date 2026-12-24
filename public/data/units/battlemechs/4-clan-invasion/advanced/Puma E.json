@@ -195,5 +195,7 @@
   "mulId": 2595,
   "role": "Sniper",
   "source": "TR:3050,TR:CI",
+  "isOmni": true,
+  "baseChassisHeatSinks": 8,
   "clanName": "Adder"
 }

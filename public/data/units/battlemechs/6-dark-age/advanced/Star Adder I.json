@@ -199,5 +199,7 @@
     "chassis": "CLAN",
     "engine": "CLAN"
   },
+  "isOmni": true,
+  "baseChassisHeatSinks": 14,
   "clanName": "Blood Asp"
 }

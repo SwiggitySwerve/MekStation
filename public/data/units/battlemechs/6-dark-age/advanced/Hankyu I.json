@@ -188,5 +188,7 @@
   "mulId": 8350,
   "role": "Striker",
   "source": "RG21",
+  "isOmni": true,
+  "baseChassisHeatSinks": 9,
   "clanName": "Arctic Cheetah"
 }

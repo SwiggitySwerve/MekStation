@@ -174,5 +174,7 @@
   "mulId": 8453,
   "role": "Sniper",
   "source": "RG24",
+  "isOmni": true,
+  "baseChassisHeatSinks": 10,
   "clanName": "Skinwalker"
 }

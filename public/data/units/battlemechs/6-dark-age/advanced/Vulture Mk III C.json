@@ -215,5 +215,7 @@
   "mulId": 6274,
   "role": "Skirmisher",
   "source": "TR:3145:C,TR:DA",
+  "isOmni": true,
+  "baseChassisHeatSinks": 12,
   "clanName": "Mad Dog Mk III"
 }

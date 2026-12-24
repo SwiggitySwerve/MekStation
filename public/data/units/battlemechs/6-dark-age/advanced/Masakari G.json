@@ -183,5 +183,7 @@
   "mulId": 8338,
   "role": "Juggernaut",
   "source": "RG20",
+  "isOmni": true,
+  "baseChassisHeatSinks": 13,
   "clanName": "Warhawk"
 }

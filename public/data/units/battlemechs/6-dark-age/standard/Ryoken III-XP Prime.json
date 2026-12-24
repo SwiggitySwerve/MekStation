@@ -194,5 +194,7 @@
     "chassis": "CLAN",
     "engine": "CLAN"
   },
+  "isOmni": true,
+  "baseChassisHeatSinks": 11,
   "clanName": "Skinwalker"
 }

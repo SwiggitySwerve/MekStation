@@ -182,5 +182,7 @@
   },
   "mulId": 265,
   "role": "Brawler",
-  "source": "TR:3058U,Shrap11"
+  "source": "TR:3058U,Shrap11",
+  "isOmni": true,
+  "baseChassisHeatSinks": 8
 }

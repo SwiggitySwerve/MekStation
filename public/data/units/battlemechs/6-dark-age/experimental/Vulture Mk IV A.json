@@ -199,5 +199,7 @@
   "mulId": 6559,
   "role": "Sniper",
   "source": "TR:3145:Merc,TR:DA",
+  "isOmni": true,
+  "baseChassisHeatSinks": 12,
   "clanName": "Mad Dog Mk IV"
 }

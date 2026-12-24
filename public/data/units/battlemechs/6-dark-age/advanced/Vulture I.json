@@ -179,5 +179,7 @@
   "mulId": 7728,
   "role": "Sniper",
   "source": "RG10",
+  "isOmni": true,
+  "baseChassisHeatSinks": 12,
   "clanName": "Mad Dog"
 }

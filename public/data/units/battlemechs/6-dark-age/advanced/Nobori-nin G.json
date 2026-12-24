@@ -198,5 +198,7 @@
   "mulId": 7783,
   "role": "Skirmisher",
   "source": "RG12",
+  "isOmni": true,
+  "baseChassisHeatSinks": 10,
   "clanName": "Huntsman"
 }

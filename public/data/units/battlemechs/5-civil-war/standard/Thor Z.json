@@ -208,5 +208,7 @@
   "mulId": 5821,
   "role": "Skirmisher",
   "source": "WoR,TR:CI,WoRS",
+  "isOmni": true,
+  "baseChassisHeatSinks": 14,
   "clanName": "Summoner"
 }

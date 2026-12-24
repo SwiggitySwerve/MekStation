@@ -187,5 +187,7 @@
   "mulId": 6277,
   "role": "Sniper",
   "source": "TR:3145:C,TR:DA",
+  "isOmni": true,
+  "baseChassisHeatSinks": 10,
   "clanName": "Hel"
 }

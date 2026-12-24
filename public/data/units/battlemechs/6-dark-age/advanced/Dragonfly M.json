@@ -188,5 +188,7 @@
   "mulId": 7587,
   "role": "Striker",
   "source": "RG08",
+  "isOmni": true,
+  "baseChassisHeatSinks": 10,
   "clanName": "Viper"
 }

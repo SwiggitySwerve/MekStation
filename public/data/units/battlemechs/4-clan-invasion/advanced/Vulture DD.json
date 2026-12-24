@@ -195,5 +195,7 @@
   "mulId": 7727,
   "role": "Brawler",
   "source": "RG10",
+  "isOmni": true,
+  "baseChassisHeatSinks": 12,
   "clanName": "Mad Dog"
 }

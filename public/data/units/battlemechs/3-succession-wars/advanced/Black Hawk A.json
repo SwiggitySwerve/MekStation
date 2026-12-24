@@ -188,5 +188,7 @@
   "mulId": 335,
   "role": "Sniper",
   "source": "TR:3050,TR:CI",
+  "isOmni": true,
+  "baseChassisHeatSinks": 10,
   "clanName": "Nova"
 }

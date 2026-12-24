@@ -187,5 +187,7 @@
   "mulId": 1984,
   "role": "Missile Boat",
   "source": "TR:3050,TR:CI",
+  "isOmni": true,
+  "baseChassisHeatSinks": 15,
   "clanName": "Timber Wolf"
 }

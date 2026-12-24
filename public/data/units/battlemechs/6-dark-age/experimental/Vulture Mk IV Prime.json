@@ -199,5 +199,7 @@
   "mulId": 6558,
   "role": "Brawler",
   "source": "TR:3145:Merc,TR:DA",
+  "isOmni": true,
+  "baseChassisHeatSinks": 12,
   "clanName": "Mad Dog Mk IV"
 }

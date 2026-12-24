@@ -195,5 +195,7 @@
   "mulId": 6281,
   "role": "Skirmisher",
   "source": "TR:3145:C,TR:DA",
+  "isOmni": true,
+  "baseChassisHeatSinks": 14,
   "clanName": "Grand Summoner"
 }

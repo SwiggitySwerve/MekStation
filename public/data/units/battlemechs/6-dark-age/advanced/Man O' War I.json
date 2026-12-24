@@ -186,6 +186,8 @@
   "mulId": 7756,
   "role": "Sniper",
   "source": "RG11",
+  "isOmni": true,
+  "baseChassisHeatSinks": 16,
   "clanName": "Gargoyle",
   "weaponQuirks": {
     "LA:2:CLImprovedHeavyLargeLaser": ["stable_weapon"],

@@ -191,5 +191,7 @@
   "mulId": 5862,
   "role": "Skirmisher",
   "source": "HTP:Luzerne,TR:CI",
+  "isOmni": true,
+  "baseChassisHeatSinks": 13,
   "clanName": "Ebon Jaguar"
 }

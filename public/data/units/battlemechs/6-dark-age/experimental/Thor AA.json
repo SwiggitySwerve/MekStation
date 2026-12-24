@@ -180,5 +180,7 @@
   "mulId": 6876,
   "role": "Sniper",
   "source": "RG03",
+  "isOmni": true,
+  "baseChassisHeatSinks": 14,
   "clanName": "Summoner"
 }

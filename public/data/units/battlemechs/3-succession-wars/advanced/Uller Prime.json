@@ -183,5 +183,7 @@
   "mulId": 3347,
   "role": "Sniper",
   "source": "TR:3050,TR:CI",
+  "isOmni": true,
+  "baseChassisHeatSinks": 7,
   "clanName": "Kit Fox"
 }

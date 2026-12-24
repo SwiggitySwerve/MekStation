@@ -183,5 +183,7 @@
   "mulId": 7591,
   "role": "Sniper",
   "source": "BoT",
+  "isOmni": true,
+  "baseChassisHeatSinks": 10,
   "clanName": "Stormcrow"
 }

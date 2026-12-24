@@ -211,5 +211,7 @@
   "mulId": 404,
   "role": "Brawler",
   "source": "TR:3060,RG32",
+  "isOmni": true,
+  "baseChassisHeatSinks": 14,
   "clanName": "Blood Asp"
 }

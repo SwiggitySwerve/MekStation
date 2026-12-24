@@ -205,5 +205,7 @@
   },
   "mulId": 3334,
   "role": "Missile Boat",
-  "source": "RG16"
+  "source": "RG16",
+  "isOmni": true,
+  "baseChassisHeatSinks": 11
 }

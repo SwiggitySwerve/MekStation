@@ -188,5 +188,7 @@
   "mulId": 1208,
   "role": "Skirmisher",
   "source": "TR:3050,TR:CI",
+  "isOmni": true,
+  "baseChassisHeatSinks": 15,
   "clanName": "Executioner"
 }

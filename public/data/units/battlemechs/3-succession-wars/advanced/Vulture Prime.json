@@ -191,5 +191,7 @@
   "mulId": 3473,
   "role": "Missile Boat",
   "source": "TR:3050,TR:CI",
+  "isOmni": true,
+  "baseChassisHeatSinks": 12,
   "clanName": "Mad Dog"
 }

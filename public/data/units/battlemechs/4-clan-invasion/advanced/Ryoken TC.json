@@ -187,5 +187,7 @@
   "mulId": 7592,
   "role": "Skirmisher",
   "source": "BoT",
+  "isOmni": true,
+  "baseChassisHeatSinks": 10,
   "clanName": "Stormcrow"
 }

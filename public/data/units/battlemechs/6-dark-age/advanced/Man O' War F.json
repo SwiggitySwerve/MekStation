@@ -186,6 +186,8 @@
   "mulId": 7755,
   "role": "Brawler",
   "source": "RG11",
+  "isOmni": true,
+  "baseChassisHeatSinks": 16,
   "clanName": "Gargoyle",
   "weaponQuirks": {
     "LA:2:CLRotaryAC2": ["stable_weapon"],

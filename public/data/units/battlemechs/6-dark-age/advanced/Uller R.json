@@ -175,5 +175,7 @@
   "mulId": 6931,
   "role": "Striker",
   "source": "RG11",
+  "isOmni": true,
+  "baseChassisHeatSinks": 7,
   "clanName": "Kit Fox"
 }

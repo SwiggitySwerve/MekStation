@@ -191,5 +191,7 @@
   "mulId": 5822,
   "role": "Skirmisher",
   "source": "WoR,TR:CI,WoRS",
+  "isOmni": true,
+  "baseChassisHeatSinks": 15,
   "clanName": "Timber Wolf"
 }

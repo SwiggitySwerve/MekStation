@@ -183,5 +183,7 @@
     "chassis": "CLAN",
     "engine": "CLAN"
   },
+  "isOmni": true,
+  "baseChassisHeatSinks": 7,
   "clanName": "Kit Fox"
 }

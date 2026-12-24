@@ -192,5 +192,7 @@
   "mulId": 7583,
   "role": "Scout",
   "source": "RG08",
+  "isOmni": true,
+  "baseChassisHeatSinks": 10,
   "clanName": "Viper"
 }

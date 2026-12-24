@@ -192,5 +192,7 @@
   "mulId": 8464,
   "role": "Juggernaut",
   "source": "Shrap08",
+  "isOmni": true,
+  "baseChassisHeatSinks": 11,
   "clanName": "Executioner-B"
 }

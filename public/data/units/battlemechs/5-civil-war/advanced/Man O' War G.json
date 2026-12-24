@@ -198,6 +198,8 @@
   "mulId": 2007,
   "role": "Skirmisher",
   "source": "TR:CI",
+  "isOmni": true,
+  "baseChassisHeatSinks": 16,
   "clanName": "Gargoyle",
   "weaponQuirks": {
     "LA:2:CLAPGaussRifle": ["stable_weapon"],

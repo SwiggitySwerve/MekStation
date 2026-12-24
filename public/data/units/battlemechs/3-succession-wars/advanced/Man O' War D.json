@@ -190,6 +190,8 @@
   "mulId": 2005,
   "role": "Skirmisher",
   "source": "TR:CI",
+  "isOmni": true,
+  "baseChassisHeatSinks": 16,
   "clanName": "Gargoyle",
   "weaponQuirks": {
     "LA:4:CLERLargeLaser": ["stable_weapon"],

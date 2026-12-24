@@ -192,5 +192,7 @@
   "mulId": 1827,
   "role": "Scout",
   "source": "TR:3050,TR:CI",
+  "isOmni": true,
+  "baseChassisHeatSinks": 7,
   "clanName": "Mist Lynx"
 }

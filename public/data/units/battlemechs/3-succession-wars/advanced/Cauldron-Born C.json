@@ -191,5 +191,7 @@
   "mulId": 492,
   "role": "Missile Boat",
   "source": "TR:CI",
+  "isOmni": true,
+  "baseChassisHeatSinks": 13,
   "clanName": "Ebon Jaguar"
 }

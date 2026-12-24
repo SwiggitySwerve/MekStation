@@ -215,5 +215,7 @@
   "mulId": 820,
   "role": "Juggernaut",
   "source": "TR:3085,TR:CI",
+  "isOmni": true,
+  "baseChassisHeatSinks": 12,
   "clanName": "Dire Wolf"
 }

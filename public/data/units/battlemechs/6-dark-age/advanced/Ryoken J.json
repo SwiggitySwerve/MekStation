@@ -175,5 +175,7 @@
   "mulId": 7553,
   "role": "Striker",
   "source": "RG07",
+  "isOmni": true,
+  "baseChassisHeatSinks": 10,
   "clanName": "Stormcrow"
 }

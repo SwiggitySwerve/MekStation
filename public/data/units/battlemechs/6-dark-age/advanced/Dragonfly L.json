@@ -188,5 +188,7 @@
   "mulId": 7586,
   "role": "Sniper",
   "source": "RG08",
+  "isOmni": true,
+  "baseChassisHeatSinks": 10,
   "clanName": "Viper"
 }

@@ -180,5 +180,7 @@
   "mulId": 1381,
   "role": "Missile Boat",
   "source": "TR:CI",
+  "isOmni": true,
+  "baseChassisHeatSinks": 9,
   "clanName": "Arctic Cheetah"
 }

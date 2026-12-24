@@ -198,5 +198,7 @@
   },
   "mulId": 2486,
   "role": "Striker",
-  "source": "TR:3055U,TR:J"
+  "source": "TR:3055U,TR:J",
+  "isOmni": true,
+  "baseChassisHeatSinks": 12
 }

@@ -200,5 +200,7 @@
   "mulId": 3177,
   "role": "Sniper",
   "source": "TR:CI",
+  "isOmni": true,
+  "baseChassisHeatSinks": 14,
   "clanName": "Summoner"
 }

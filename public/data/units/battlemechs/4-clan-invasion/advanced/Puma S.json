@@ -251,5 +251,7 @@
   "mulId": 7483,
   "role": "Scout",
   "source": "RG03",
+  "isOmni": true,
+  "baseChassisHeatSinks": 8,
   "clanName": "Adder"
 }

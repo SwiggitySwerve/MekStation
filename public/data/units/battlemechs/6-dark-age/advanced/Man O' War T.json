@@ -186,6 +186,8 @@
   "mulId": 7754,
   "role": "Skirmisher",
   "source": "RG11",
+  "isOmni": true,
+  "baseChassisHeatSinks": 16,
   "clanName": "Gargoyle",
   "weaponQuirks": {
     "LA:2:CLStreakSRM6": ["stable_weapon"],

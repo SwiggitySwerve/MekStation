@@ -184,5 +184,7 @@
   "mulId": 8168,
   "role": "Skirmisher",
   "source": "RG14",
+  "isOmni": true,
+  "baseChassisHeatSinks": 10,
   "clanName": "Nova"
 }

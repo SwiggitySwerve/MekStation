@@ -204,5 +204,7 @@
   "mulId": 7459,
   "role": "Scout",
   "source": "RG02",
+  "isOmni": true,
+  "baseChassisHeatSinks": 10,
   "clanName": "Mongrel"
 }

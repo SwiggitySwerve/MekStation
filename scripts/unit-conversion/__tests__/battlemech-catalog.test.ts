@@ -194,6 +194,18 @@ describe('BattleMech index', () => {
     ).toStrictEqual(expect.arrayContaining(['wrecking-ball', 'rock-cutter']));
   });
 
+  it('keeps the fixed heat sinks and the Clan name of an OmniMech', () => {
+    const file = path.join(
+      UNITS,
+      '3-succession-wars/advanced/Daishi Prime.json',
+    );
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({
+      isOmni: true,
+      baseChassisHeatSinks: 12,
+      clanName: 'Dire Wolf',
+    });
+  });
+
   it('is fresh for the committed units', () => {
     const text = readFileSync(path.join(UNITS, 'index.json'), 'utf8');
     const { generatedAt }: { generatedAt: string } = JSON.parse(text);

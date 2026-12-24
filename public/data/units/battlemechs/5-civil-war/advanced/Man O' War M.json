@@ -186,6 +186,8 @@
   "mulId": 2009,
   "role": "Sniper",
   "source": "TR:CI",
+  "isOmni": true,
+  "baseChassisHeatSinks": 16,
   "clanName": "Gargoyle",
   "weaponQuirks": {
     "LA:2:CLERPPC": ["stable_weapon"],

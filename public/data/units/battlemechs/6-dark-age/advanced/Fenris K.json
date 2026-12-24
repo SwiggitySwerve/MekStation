@@ -187,5 +187,7 @@
   "mulId": 7504,
   "role": "Striker",
   "source": "RG04",
+  "isOmni": true,
+  "baseChassisHeatSinks": 12,
   "clanName": "Ice Ferret"
 }

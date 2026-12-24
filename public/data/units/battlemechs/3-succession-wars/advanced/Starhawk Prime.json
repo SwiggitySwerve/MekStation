@@ -176,5 +176,7 @@
     }
   },
   "role": "Skirmisher",
-  "source": "Shrap19"
+  "source": "Shrap19",
+  "isOmni": true,
+  "baseChassisHeatSinks": 14
 }

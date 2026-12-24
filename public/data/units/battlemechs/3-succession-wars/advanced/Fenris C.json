@@ -183,5 +183,7 @@
   "mulId": 1048,
   "role": "Missile Boat",
   "source": "TR:CI",
+  "isOmni": true,
+  "baseChassisHeatSinks": 12,
   "clanName": "Ice Ferret"
 }

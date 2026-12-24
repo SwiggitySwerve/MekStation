@@ -203,5 +203,7 @@
   "mulId": 7441,
   "role": "Sniper",
   "source": "RG01",
+  "isOmni": true,
+  "baseChassisHeatSinks": 13,
   "clanName": "Hellbringer"
 }

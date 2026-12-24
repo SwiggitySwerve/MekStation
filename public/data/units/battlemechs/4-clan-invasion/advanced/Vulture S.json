@@ -187,5 +187,7 @@
   "mulId": 7593,
   "role": "Skirmisher",
   "source": "BoT",
+  "isOmni": true,
+  "baseChassisHeatSinks": 12,
   "clanName": "Mad Dog"
 }

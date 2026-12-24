@@ -188,5 +188,7 @@
   },
   "mulId": 6463,
   "role": "Skirmisher",
-  "source": "TR:3145:CC,TR:3145"
+  "source": "TR:3145:CC,TR:3145",
+  "isOmni": true,
+  "baseChassisHeatSinks": 10
 }

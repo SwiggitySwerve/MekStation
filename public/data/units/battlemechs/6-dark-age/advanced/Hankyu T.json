@@ -192,5 +192,7 @@
   "mulId": 8349,
   "role": "Scout",
   "source": "RG21",
+  "isOmni": true,
+  "baseChassisHeatSinks": 9,
   "clanName": "Arctic Cheetah"
 }

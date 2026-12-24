@@ -186,6 +186,8 @@
   "mulId": 2001,
   "role": "Skirmisher",
   "source": "OTP:RC",
+  "isOmni": true,
+  "baseChassisHeatSinks": 16,
   "clanName": "Gargoyle",
   "weaponQuirks": {
     "RA:2:CLERPPC": ["stable_weapon"],

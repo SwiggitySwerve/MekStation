@@ -175,5 +175,7 @@
   "mulId": 3470,
   "role": "Sniper",
   "source": "TR:3050,TR:CI",
+  "isOmni": true,
+  "baseChassisHeatSinks": 12,
   "clanName": "Mad Dog"
 }

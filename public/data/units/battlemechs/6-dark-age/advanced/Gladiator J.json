@@ -184,5 +184,7 @@
   "mulId": 7712,
   "role": "Juggernaut",
   "source": "RG09",
+  "isOmni": true,
+  "baseChassisHeatSinks": 15,
   "clanName": "Executioner"
 }

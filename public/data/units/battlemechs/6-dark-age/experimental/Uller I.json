@@ -178,5 +178,7 @@
   },
   "mulId": 6932,
   "role": "Brawler",
+  "isOmni": true,
+  "baseChassisHeatSinks": 7,
   "clanName": "Kit Fox"
 }

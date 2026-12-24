@@ -192,5 +192,7 @@
   "mulId": 7460,
   "role": "Striker",
   "source": "RG02",
+  "isOmni": true,
+  "baseChassisHeatSinks": 10,
   "clanName": "Mongrel"
 }
