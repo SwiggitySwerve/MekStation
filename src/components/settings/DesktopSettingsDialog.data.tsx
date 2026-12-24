@@ -5,22 +5,10 @@ import { Button } from '@/components/ui';
 import type { TabContentProps } from './DesktopSettingsDialog.tabs';
 import type { IExportDataResult } from './useElectron';
 
-type Outcome = Exclude<IExportDataResult, { status: 'cancelled' }>;
+import { ImportData } from './DesktopSettingsDialog.import';
+import { readBrowserData } from './readBrowserData';
 
-/** What this page keeps in browser storage, or why it could not be read. */
-async function readBrowserData(): Promise<string> {
-  const { captureBrowserStores, serializeBrowserSnapshot } =
-    await import('@/services/persistence/cutover/browser');
-  const captured = await captureBrowserStores({
-    localStorage: window.localStorage,
-    indexedDB: window.indexedDB,
-  });
-  if (captured.ok) return serializeBrowserSnapshot(captured.snapshot);
-  const [first] = captured.refusals;
-  throw new Error(
-    `Nothing was exported, because ${first.location} could not be read: ${first.detail}`,
-  );
-}
+type Outcome = Exclude<IExportDataResult, { status: 'cancelled' }>;
 
 export function DataTab({ api }: TabContentProps): React.ReactElement {
   const [exporting, setExporting] = useState(false);
@@ -50,8 +38,7 @@ export function DataTab({ api }: TabContentProps): React.ReactElement {
       </h3>
       <p className="text-text-theme-secondary text-sm">
         Save your campaigns, matches, custom units and settings to one zip file
-        that you can keep somewhere safe. MekStation cannot import this file
-        back yet.
+        that you can keep somewhere safe, or bring to another computer.
       </p>
       <Button
         variant="secondary"
@@ -80,6 +67,8 @@ export function DataTab({ api }: TabContentProps): React.ReactElement {
           </ul>
         </div>
       )}
+
+      <ImportData api={api} />
     </div>
   );
 }

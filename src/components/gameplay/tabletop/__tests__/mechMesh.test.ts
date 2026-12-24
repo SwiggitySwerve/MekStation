@@ -6,9 +6,6 @@
  * The projector here is a reference built from the integration contract
  * (rotate by steps × 60° clockwise, foreshorten ground y by 0.76, lift by
  * height × sqrt(1 − 0.76²)), not from the implementation.
- *
- * @spec openspec/specs/unit-sprite-system/spec.md
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import {

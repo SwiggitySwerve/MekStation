@@ -1,4 +1,3 @@
-/** @spec openspec/specs/tactical-map-interface/spec.md */
 import type { IHexTerrain, MapIsometricRotationStep } from '@/types/gameplay';
 
 import { HEX_HEIGHT } from '@/constants/hexMap';

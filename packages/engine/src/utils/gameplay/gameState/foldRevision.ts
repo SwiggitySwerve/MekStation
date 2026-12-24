@@ -13,7 +13,7 @@ import type { IGameEvent, IGameState } from '@/types/gameplay';
  * given, while any truncation or rewrite of a log, even one that keeps the
  * last event, produces a new array.
  */
-export interface IFoldRevision {
+interface IFoldRevision {
   readonly events: readonly IGameEvent[];
   readonly length: number;
 }

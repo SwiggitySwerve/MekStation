@@ -11,15 +11,14 @@ export interface IWeaponRangeEndpoint extends IFootprintUnit {
   readonly position: IHexCoordinate;
 }
 
-export interface IWeaponAttackGeometry {
+interface IWeaponAttackGeometry {
   readonly distance: number;
   readonly targetFootprint?: readonly IHexCoordinate[];
 }
 
 export const SAME_HEX_ATTACK_DETAILS =
   'Attacker and target occupy the same hex';
-export const ZERO_RANGE_ATTACK_DETAILS =
-  'Only infantry weapons shoot at zero range';
+const ZERO_RANGE_ATTACK_DETAILS = 'Only infantry weapons shoot at zero range';
 
 export function zeroRangeAttackDetails(
   attacker: IHexCoordinate,

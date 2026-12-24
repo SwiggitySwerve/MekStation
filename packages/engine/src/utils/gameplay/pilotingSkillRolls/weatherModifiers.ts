@@ -6,7 +6,7 @@ import type {
 import { hasSPA } from '../spaModifiers';
 
 /** The part of a battle's conditions that a 'Mech's piloting roll reads. */
-export type IPilotingWeather = Pick<
+type IPilotingWeather = Pick<
   IEnvironmentalConditions,
   'precipitation' | 'wind'
 >;

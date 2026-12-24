@@ -13,7 +13,7 @@ import { buildPsrUnitModifierInputs } from '@/utils/gameplay/pilotingSkillRolls/
 import type { IPlannedMovementTerrainEffect } from './terrainPsrTriggers';
 
 /** The unit facts the session's PSR resolution reads. */
-export interface IMovementCheckForecastUnit {
+interface IMovementCheckForecastUnit {
   readonly state: IUnitGameState;
   readonly unit: IGameUnit | undefined;
 }

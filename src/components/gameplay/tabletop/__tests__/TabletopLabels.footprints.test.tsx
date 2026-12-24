@@ -1,7 +1,6 @@
 /**
  * Foreground annotations read the plates and silhouettes the map drew.
  * Shooting always publishes them; any other board must opt in.
- * @spec openspec/changes/add-guided-battle-demo/specs/tactical-map-interface/spec.md
  */
 import { render } from '@testing-library/react';
 import React, { useContext } from 'react';

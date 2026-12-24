@@ -321,6 +321,45 @@ describe('accepted contract materializes into the source record', () => {
     ).toStrictEqual([remaining.id]);
   });
 
+  it.each([
+    ['house-liao', -1.875],
+    ['Wolf', -0.9375],
+  ])(
+    '(a2) lowers the regard of %s, whom the contract is against',
+    async (targetId, delta) => {
+      const seed = (trackFactionStanding: boolean) =>
+        seedSourceRecord({
+          missions: [],
+          options: { trackFactionStanding, regardChangeMultiplier: 1 },
+          factionStandings: {},
+          contractMarket: {
+            offers: [{ ...offer(STORED_ID), targetId }],
+            declinedOfferIds: [],
+          },
+        });
+      seed(true);
+      const result = await run(acceptContract(STORED_ID), 'cmd-accept');
+      expect(result.kind).toBe('committed');
+      const standing = () =>
+        (
+          bodyOf(readRow(getSQLiteService().getDatabase())) as {
+            readonly factionStandings: Record<
+              string,
+              { readonly regard: number; readonly history: readonly object[] }
+            >;
+          }
+        ).factionStandings[targetId];
+      // One month: 1 + ln(1 + sqrt(1/6)).
+      const factor = 1 + Math.log1p(Math.sqrt(1 / 6));
+      expect(standing().regard).toBeCloseTo(delta * factor, 5);
+      // An entry naming the contract would mark its end as already counted.
+      expect(standing().history[0]).not.toHaveProperty('contractId');
+      // A repeated request neither signs nor costs anything again.
+      await run(acceptContract(STORED_ID), 'cmd-accept');
+      expect(standing().history).toHaveLength(1);
+    },
+  );
+
   it('(b) leaves the row untouched when the append loses its revision', async () => {
     seedSourceRecord({
       missions: [],

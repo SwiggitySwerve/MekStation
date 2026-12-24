@@ -21,7 +21,7 @@ import {
 } from './hitLocation';
 import { resolveTargetCoverOptions } from './terrainCover';
 
-export interface IResolveBattleMechHitLocationInput {
+interface IResolveBattleMechHitLocationInput {
   readonly session: IGameSession;
   readonly payload: IAttackDeclaredPayload;
   readonly targetId: string;
@@ -33,7 +33,7 @@ export interface IResolveBattleMechHitLocationInput {
   readonly criticalD6Roller?: D6Roller;
 }
 
-export interface IBattleMechHitLocationOutcome {
+interface IBattleMechHitLocationOutcome {
   readonly hitLocationResult: IHitLocationResult;
   readonly absorbedByPartialCover: boolean;
 }

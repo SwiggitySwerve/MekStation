@@ -77,7 +77,7 @@ export interface IAITargetEstimateOptions {
   readonly enforceWeaponPlanningLegality?: boolean;
 }
 
-export interface IAITargetToHitEstimateOptions extends IAITargetEstimateOptions {
+interface IAITargetToHitEstimateOptions extends IAITargetEstimateOptions {
   /**
    * Optional specific weapon to evaluate (used per-weapon by
    * `AIFireCoordinator.expectedDamage`). When omitted, the estimator evaluates
@@ -88,7 +88,7 @@ export interface IAITargetToHitEstimateOptions extends IAITargetEstimateOptions 
   readonly weapon?: IWeapon;
 }
 
-export interface IAITargetToHitEstimate {
+interface IAITargetToHitEstimate {
   /** True when direct LOS exists (always `true` when `grid` is omitted). */
   readonly hasLOS: boolean;
   /** True when the estimated shot relies on indirect fire (no direct LOS). */

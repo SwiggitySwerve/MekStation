@@ -19,7 +19,7 @@ interface ICombatEventContext {
   readonly turn: number;
 }
 
-export interface ICreateAttackDeclaredEventInput extends ICombatEventContext {
+interface ICreateAttackDeclaredEventInput extends ICombatEventContext {
   readonly attackerId: string;
   readonly targetId: string;
   readonly weapons: readonly string[];
@@ -134,7 +134,7 @@ export function createAttackLockedEvent(
   };
 }
 
-export interface ICreateAttackResolvedEventInput extends ICombatEventContext {
+interface ICreateAttackResolvedEventInput extends ICombatEventContext {
   readonly attackerId: string;
   readonly targetId: string;
   readonly weaponId: string;
@@ -282,7 +282,7 @@ export function createAttackResolvedEvent(
   };
 }
 
-export interface ICreateAttackInvalidEventInput extends ICombatEventContext {
+interface ICreateAttackInvalidEventInput extends ICombatEventContext {
   readonly attackerId: string;
   readonly targetId: string;
   readonly reason: IAttackInvalidPayload['reason'];

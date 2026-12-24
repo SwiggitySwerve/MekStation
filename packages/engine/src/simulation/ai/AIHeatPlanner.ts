@@ -36,7 +36,7 @@ export const SHUTDOWN_RISK_HEAT = 14;
 /**
  * The result of a multi-turn heat projection.
  */
-export interface IHeatProjection {
+interface IHeatProjection {
   /**
    * Projected heat at the end of each turn in the lookahead window. Index
    * `0` is the end of the first projected turn. The array length equals the

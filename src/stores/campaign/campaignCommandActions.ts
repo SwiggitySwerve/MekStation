@@ -42,6 +42,8 @@ import {
 } from '@/lib/campaign/acquisition/shoppingList';
 import { acceptContract as acceptContractEngine } from '@/lib/campaign/contractMarket';
 import { newContractRules } from '@/lib/campaign/contracts/contractCompletion';
+import { companyPartPrice } from '@/lib/campaign/contracts/employerSupport';
+import { standingsAfterAccept } from '@/lib/campaign/factionStanding/contractStanding';
 import { recruitRosterEntry } from '@/lib/campaign/markets/hiredRecruit';
 import {
   contractOfferRefusal,
@@ -56,7 +58,6 @@ import {
   payForOrder,
   refundOrder,
 } from '@/lib/campaign/repair/orderPayment';
-import { orderedPartPrice } from '@/lib/campaign/repair/supplyPrice';
 import { recordTransaction } from '@/lib/finances/FinanceService';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import { createCampaignLoan } from '@/types/campaign/CampaignLoan';
@@ -196,7 +197,7 @@ export function addAcquisitionRequest(
 
   applyCampaignMutation((campaign) => {
     const partId = partIdFor(params.partId?.trim() || partName);
-    const price = orderedPartPrice(campaign.options, partId, params.quantity);
+    const price = companyPartPrice(campaign, partId, params.quantity);
     const refusal =
       orderChangeRefusal(campaign) ?? orderPriceRefusal(campaign, price);
     if (refusal) {
@@ -496,6 +497,11 @@ export function acceptContractOffer(contractId: string): ICommandActionResult {
     result = { applied: true };
     return {
       missions: accepted.missions,
+      factionStandings: standingsAfterAccept(
+        campaign,
+        offer,
+        campaign.currentDate,
+      ),
       contractMarket: {
         offers: nextOffers,
         declinedOfferIds: (market?.declinedOfferIds ?? []).filter(

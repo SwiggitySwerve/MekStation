@@ -56,7 +56,7 @@ consume that owner. Bundled catalog lookups supply fixed mass/counts; the
 existing calculator and entry-conversion owners supply variable physical sizes.
 All audited `sourceWeaponMountProfiles.json` identities are admitted, including
 fixed shields, spikes and industrial tools categorized as miscellaneous. Its
-`recover` flags describe the old PR-A admission and no longer gate recovery.
+`recover` flags do not gate recovery.
 Other crit-only miscellaneous equipment remains outside this weapon boundary.
 
 Pinned `MtfFile.java:545-548,1053-1068,1086-1175` loads in reverse native
@@ -73,8 +73,7 @@ Incomplete groups and unknown tokens stay in the critical grid; incomplete
 recognized weapons produce parser warnings. Source mount qualifiers remain
 in the raw grid; rear and Omni flags also use existing serialized fields.
 Explicit variable physical mounts are sized and reconciled on reload, while
-unrepresented mounts are recovered for legacy saves. No catalog rewrite or
-new persistence fields are required.
+unrepresented mounts are recovered for legacy saves.
 
 `physicalWeaponFormulas.json` owns the physical formula ASTs used by the
 existing formula registry/evaluator. Fixed sizes and masses remain catalog
@@ -82,9 +81,9 @@ facts. The Claw/Claws aliases share one formula object and native slot identity.
 The legacy enum fallbacks in `PhysicalWeaponTypes.ts` retain their old guards
 and results; source recovery does not call them. BV formulas in
 `packages/engine/src/utils/construction/validate-bv-physical-weapons.ts` measure a separate
-quantity and stay with the BV owner. This extraction changes no source admissions or outputs.
+quantity and stay with the BV owner.
 
-## Crit-only CASE and electronics (PR-D1)
+## Crit-only CASE and electronics
 
 A source cell whose resolved id is an exact `criticalSlotEquipment` row in
 `mtf-component-vocabulary.json`, and whose lookup token is one of that row's
@@ -99,18 +98,18 @@ targeting computer (`mountAs`, `MiscType.java:614-616,1098-1102`), converted
 once to superheavy entries. An incomplete group, an unknown id, or a row whose
 owner yields no criticals stays in the unrecovered residual. Omni pod flags use
 the existing final token projection; rear flags come from the cells.
-`CASE II [IS]`/`ISCASEII` identity stays with `resolveEquipmentId` (#3303).
+`CASE II [IS]`/`ISCASEII` identity stays with `resolveEquipmentId`.
 
 A targeting computer is one mount per type per unit (`MtfFile.java:1076-1084`,
 `hSharedEquip`); Java attaches every later TC cell, in any location, to it.
-PR-D1 recovers it only when every cell of that type in the unit totals the
+The loader recovers it only when every cell of that type in the unit totals the
 owner's computed criticals and sits in one location, and never when the unit
 already holds that TC. A listed TC without slots claims the cells that resolve
-to its stub (the row's `mountAs`), or to its own id. PR-D1 deliberately leaves
-cells in several locations, more cells than computed, or a superheavy mismatch
-in the residual with their notice (no canonical unit; never mints an extra TC);
-Java would recover one shared TC there. A listed slotless Clan TC over
-IS-spelled TC cells still yields two TCs, as on main (no canonical case).
+to its stub (the row's `mountAs`), or to its own id. Cells in several locations,
+more cells than computed, or a superheavy mismatch are deliberately left in the
+residual with their notice (no canonical unit; never mints an extra TC); Java
+would recover one shared TC there. A listed slotless Clan TC over IS-spelled TC
+cells yields two TCs (no canonical case).
 
 ## Distributed movement enhancement
 

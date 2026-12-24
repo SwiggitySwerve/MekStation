@@ -2,8 +2,6 @@
  * Seeded placement of props for each scenery theme: settlements, tiered
  * woods, stones, rubble and minor industrial details, all inside the
  * hex footprint and never overlapping beyond a theme's allowance.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import type { ISceneryRandom } from './sceneryRandom';
 

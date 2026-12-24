@@ -15,6 +15,7 @@ import { MechLocation } from '@/types/construction';
 import { getEquipmentSurfaceClasses } from '@/utils/colors/equipmentColors';
 import { canChangeEquipmentMount } from '@/utils/construction/equipmentMutationPolicy';
 
+import { ArmActuatorControls } from '../critical-slots/ArmActuatorControls';
 import { LocationGrid } from '../critical-slots/LocationGrid';
 import { PhoneLocationNavigation } from '../critical-slots/PhoneLocationNavigation';
 import { useCriticalSlotOverflow } from '../critical-slots/useCriticalSlotOverflow';
@@ -105,6 +106,12 @@ export function CriticalSlotsTab({
       }
       onEquipmentRemove={(index) => handleEquipmentRemove(location, index)}
       onEquipmentDragStart={handleEquipmentDragStart}
+      footer={
+        location === MechLocation.LEFT_ARM ||
+        location === MechLocation.RIGHT_ARM ? (
+          <ArmActuatorControls location={location} readOnly={readOnly} />
+        ) : undefined
+      }
     />
   );
 

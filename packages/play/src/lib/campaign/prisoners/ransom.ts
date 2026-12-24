@@ -6,10 +6,37 @@ import type {
 } from '@/types/campaign/Prisoner';
 
 import { PILOT_TEMPLATES } from '@/constants/PilotConstants';
+import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
+import { MissionStatus } from '@/types/campaign/enums';
+import { isContract } from '@/types/campaign/Mission';
 import { PilotExperienceLevel } from '@/types/pilot';
 
+import type { RandomFn } from '../utils/campaignRng';
+
+/** A monthly offer needs this on 2d6 (PrisonerEventManager.java:74,654-661). */
+const RANSOM_TARGET = 10;
+
+/** Whether this month brings an offer, for either side's prisoners. */
+export function isMonthlyOfferMade(random: RandomFn): boolean {
+  const die = () => Math.floor(random() * 6) + 1;
+  return die() + die() >= RANSOM_TARGET;
+}
+
+/** Monthly offers come only during a contract. */
+export const hasActiveContract = (campaign: ICampaign): boolean =>
+  Array.from(campaign.missions.values()).some(
+    (mission) =>
+      isContract(mission) &&
+      mission.status === MissionStatus.ACTIVE &&
+      !isContractInert(mission),
+  );
+
+/** A monthly offer is for a tenth of the prisoners, at least one (PrisonerRansomEvent.java:61). */
+export const offeredCount = (held: number): number =>
+  Math.max(1, Math.ceil(held * 0.1));
+
 /** MekWarrior ransom by experience (Person.java:496-504, e7adc2c). */
-const RANSOM_VALUES: Record<PilotExperienceLevel, number> = {
+export const RANSOM_VALUES: Record<`${PilotExperienceLevel}`, number> = {
   [PilotExperienceLevel.Green]: 10_000,
   [PilotExperienceLevel.Regular]: 25_000,
   [PilotExperienceLevel.Veteran]: 50_000,
@@ -72,7 +99,7 @@ export function monthlyRansomOffer(
 ): IPrisonerRansomOffer {
   const best = [...prisoners]
     .sort((a, b) => ransomValue(b) - ransomValue(a))
-    .slice(0, Math.max(1, Math.ceil(prisoners.length * 0.1)));
+    .slice(0, offeredCount(prisoners.length));
   return offerFor(best, totalValue(best) / 5, offeredOn);
 }
 

@@ -3,8 +3,6 @@
  * offsets from the hex centre in world units (x east, y south) before the
  * camera turn. The renderer projects them; nothing here reads the camera.
  * Deterministic per coordinate and terrain, decorative only.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 import type { IHexTerrain, ITerrainFeature } from '@/types/gameplay';
 

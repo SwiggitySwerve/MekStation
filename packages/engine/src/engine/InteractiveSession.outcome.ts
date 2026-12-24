@@ -11,14 +11,14 @@ import {
 } from '@/types/gameplay/GameSessionInterfaces';
 import { endGame } from '@/utils/gameplay/gameSession';
 
-export interface IFinalizeSessionOutcomeInput {
+interface IFinalizeSessionOutcomeInput {
   readonly session: IGameSession;
   readonly gameConfig: IGameConfig;
   readonly startedAt: string;
   readonly linkage: IBattleLaunchLinkage;
 }
 
-export interface IFinalizeSessionOutcomeResult {
+interface IFinalizeSessionOutcomeResult {
   readonly session: IGameSession;
   readonly outcome: ICombatOutcome | null;
 }

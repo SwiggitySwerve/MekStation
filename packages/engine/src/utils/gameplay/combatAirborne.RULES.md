@@ -16,8 +16,7 @@ Pinned MegaMek: `48fcb2f64a1b3f2d575707ce5653dad64927b587`.
 - `IAero.java:945-962` restores AERODYNE/SPHEROID on liftOff, including
   liftOff(0); `IAero.java:964-979` sets WHEELED and altitude/elevation0 on land.
   The transported aerospace lifecycle maps grounded to landed/WHEELED and
-  airborne/taking-off/landing to flight mode, under Root's pinned-source
-  lifecycle ruling. No additional native mode transition was identified for
+  airborne/taking-off/landing to flight mode. No additional native mode transition was identified for
   those local labels. Both construction designations satisfy the same flight
   mode disjunction, so this boolean query tests their union; it neither guesses
   the designation nor stores a new mode. A destroyed flight-mode aerospace
@@ -26,8 +25,7 @@ Pinned MegaMek: `48fcb2f64a1b3f2d575707ce5653dad64927b587`.
   mode, rejects building/bridge level >= elevation, otherwise uses elevation>0.
   The existing vehicle altitude controls represent that relative elevation;
   map base elevation and unit height are not substitutes. Unspecified vehicle
-  altitude stays unknown. Other combat-envelope families remain unestablished
-  by this bounded slice.
+  altitude stays unknown. Other combat-envelope families are not established.
 
 Session hydration, projection, runner and live ranged estimation use terrain
 at each participant's own position. Recorded boards use the initial features
@@ -43,8 +41,7 @@ See `toHit/stateHydration.ts`, `combatProjection.toHit.ts` and
 Existing physical `isAirborneVTOLOrWiGEForPhysicalAttack` and movement
 `isAirborneAeroState` answer different eligibility questions with different
 destruction, terrain and supported-mode contracts. They are not copies of
-this full native target predicate and are not replaced here. No Anti-Air
-modifier, quirk registry, catalog/converter, source binding or BV rule changes.
+this full native target predicate and are not replaced by it.
 No complete native airborne/gameplay parity is claimed for other families.
 
 ## Ground-map ranged modifiers

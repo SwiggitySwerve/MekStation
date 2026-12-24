@@ -9,7 +9,7 @@ import {
 // =============================================================================
 
 /** C3 network type */
-export type C3NetworkType = 'master-slave' | 'improved' | 'nova';
+type C3NetworkType = 'master-slave' | 'improved' | 'nova';
 
 /** Role of a unit within a C3 network */
 export type C3UnitRole = 'master' | 'slave' | 'c3i' | 'nova';

@@ -140,6 +140,40 @@ export type IExportDataResult =
   | { readonly status: 'failed'; readonly error: string };
 
 // ============================================================================
+// DATA IMPORT TYPES
+// ============================================================================
+
+/** How much of each kind a set of data holds */
+export interface IDataCounts {
+  readonly customUnits: number;
+  readonly campaigns: number;
+  readonly pilots: number;
+  readonly forces: number;
+  readonly encounters: number;
+  readonly matches: number;
+}
+
+/** Outcome of picking and checking a file to import */
+export type IImportInspection =
+  | {
+      readonly status: 'ready';
+      readonly fileName: string;
+      readonly appVersion: string;
+      readonly exportedAt: string;
+      /** The browser storage in the file, for the page to check and count */
+      readonly browserData: string;
+      readonly incoming: IDataCounts;
+      readonly current: IDataCounts;
+    }
+  | { readonly status: 'cancelled' }
+  | { readonly status: 'failed'; readonly error: string };
+
+/** Outcome of confirming an import */
+export type IImportStartResult =
+  | { readonly status: 'restarting' }
+  | { readonly status: 'failed'; readonly error: string };
+
+// ============================================================================
 // RECENT FILES TYPES
 // ============================================================================
 

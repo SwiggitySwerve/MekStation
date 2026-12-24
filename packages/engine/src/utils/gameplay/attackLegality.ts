@@ -62,7 +62,7 @@ export {
   type LegacyNameOnlyMatchPolicy,
 };
 
-export type AttackerInoperableReason =
+type AttackerInoperableReason =
   | 'destroyed'
   | 'retreated'
   | 'ejected'
@@ -70,13 +70,13 @@ export type AttackerInoperableReason =
   | 'shutdown'
   | 'clearing_jam';
 
-export interface IAttackerOperabilityCheck {
+interface IAttackerOperabilityCheck {
   readonly canAttack: boolean;
   readonly inoperableReason?: AttackerInoperableReason;
   readonly details?: string;
 }
 
-export interface ITargetOnFieldCheck {
+interface ITargetOnFieldCheck {
   readonly onField: boolean;
   readonly details?: string;
 }
@@ -116,7 +116,7 @@ export interface ILiveWeaponCandidate extends IWeaponIdentityCandidate {
   readonly destroyed?: boolean;
 }
 
-export type LiveWeaponInoperableCause =
+type LiveWeaponInoperableCause =
   | 'static_destroyed'
   | 'critical_destroyed'
   | 'equipment_destroyed'
@@ -140,7 +140,7 @@ export type LiveWeaponLegalityResult =
       readonly details: string;
     };
 
-export interface IAttackLiveLegalityFailure {
+interface IAttackLiveLegalityFailure {
   readonly reason: IAttackInvalidPayload['reason'];
   readonly details: string;
   readonly weaponId?: string;

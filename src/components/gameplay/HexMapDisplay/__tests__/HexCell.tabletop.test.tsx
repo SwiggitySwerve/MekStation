@@ -3,8 +3,6 @@
  * offset, the tile art draws around the local origin under one affine,
  * the native top polygon stays the hit path, side walls select their
  * upper tile, and legacy modes render as before.
- *
- * @spec openspec/specs/tactical-map-interface/spec.md
  */
 
 import { fireEvent, render, within } from '@testing-library/react';

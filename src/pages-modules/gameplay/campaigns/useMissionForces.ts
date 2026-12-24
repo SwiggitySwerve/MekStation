@@ -1,0 +1,234 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+
+import type { ICampaign } from '@/types/campaign/Campaign';
+import type { IMissionForceChosenPayload } from '@/types/campaign/CampaignSync';
+
+import { connectStoredCampaignSyncTransport } from '@/lib/campaign/coop/campaignSyncTransport';
+import {
+  boundCampaignSyncTransport,
+  followCampaignSyncSeat,
+  type ICampaignSyncSeat,
+} from '@/lib/campaign/coop/campaignSyncTransportSeat';
+import { readCoopCampaignToken } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
+import {
+  dropCoopParticipation,
+  getCoopLocalPlayerId,
+  getCoopMatchId,
+  type ICoopParticipationRecord,
+  publishCoopParticipation,
+  subscribeCoopParticipation,
+} from '@/lib/campaign/coop/coopRuntimeSession';
+
+import {
+  participationRefusalMessage,
+  participationRefusalReason,
+} from './missionLaunchPage.participationRefusal';
+
+/** Whether a player deploys, and with which force. */
+export type MissionForcePick = Pick<
+  IMissionForceChosenPayload,
+  'choice' | 'forceId'
+>;
+
+const COMMAND_HQ: MissionForcePick = { choice: 'command-hq' };
+
+/** The host starts with the main force, or the first that has units. */
+function openingPick(campaign: ICampaign | null): MissionForcePick {
+  if (campaign?.coopSession?.mode !== 'host') return COMMAND_HQ;
+  const root = campaign.forces.get(campaign.rootForceId);
+  const force = [root, ...Array.from(campaign.forces.values())].find(
+    (candidate) => candidate && candidate.unitIds.length > 0,
+  );
+  return force ? { choice: 'deploy', forceId: force.id } : COMMAND_HQ;
+}
+
+/**
+ * Who brings which force to this mission. The server's record decides: this
+ * holds what it last said about every player, sends this player's picks (and
+ * the game master's for others), and puts back what stands after a refusal.
+ */
+export function useMissionForces(
+  campaign: ICampaign | null,
+  missionId: string | null,
+): {
+  readonly matchId: string | null;
+  readonly localPlayerId: string;
+  readonly localPick: MissionForcePick;
+  readonly records: readonly ICoopParticipationRecord[];
+  readonly refusal: string | null;
+  /** True while a refusal leaves this player with no pick that stands. */
+  readonly unconfirmed: boolean;
+  readonly choose: (playerId: string, pick: MissionForcePick) => void;
+} {
+  const session = campaign?.coopSession;
+  const matchId = getCoopMatchId(session) ?? null;
+  const campaignId = campaign?.id;
+  const role = session?.mode;
+  const roomCode = session?.roomCode;
+  const seatPlayerId = matchId
+    ? readCoopCampaignToken(matchId)?.playerId
+    : undefined;
+  const localPlayerId =
+    seatPlayerId ?? (session ? getCoopLocalPlayerId(session) : 'host');
+  const seat = useMemo<ICampaignSyncSeat | null>(
+    () =>
+      matchId && campaignId && role && seatPlayerId
+        ? { matchId, campaignId, playerId: seatPlayerId, role }
+        : null,
+    [campaignId, matchId, role, seatPlayerId],
+  );
+
+  const [records, setRecords] = useState<readonly ICoopParticipationRecord[]>(
+    [],
+  );
+  const [localPick, setLocalPick] = useState(() => openingPick(campaign));
+  const localPickRef = useRef(localPick);
+  // A pick this player made that the server has not answered yet.
+  const askedRef = useRef(false);
+  const confirmedRef = useRef<MissionForcePick | null>(null);
+  const [refusal, setRefusal] = useState<string | null>(null);
+  const [unconfirmed, setUnconfirmed] = useState(false);
+
+  const showLocalPick = useCallback((pick: MissionForcePick): void => {
+    localPickRef.current = pick;
+    setLocalPick(pick);
+  }, []);
+
+  // The campaign can load after the first render.
+  const openingRef = useRef<string | null>(null);
+  const opening = campaignId && missionId ? `${campaignId}:${missionId}` : null;
+  if (opening !== null && openingRef.current !== opening) {
+    openingRef.current = opening;
+    askedRef.current = false;
+    confirmedRef.current = null;
+    localPickRef.current = openingPick(campaign);
+  }
+  useEffect(() => {
+    setLocalPick(localPickRef.current);
+    setRefusal(null);
+    setUnconfirmed(false);
+  }, [matchId, opening]);
+
+  useEffect(() => {
+    if (!matchId || !missionId || !role) return;
+    publishCoopParticipation({
+      matchId,
+      missionId,
+      playerId: localPlayerId,
+      role,
+      ...localPick,
+    });
+  }, [localPick, localPlayerId, matchId, missionId, role]);
+
+  useEffect(() => {
+    if (!matchId || !missionId || !role || !campaignId) {
+      setRecords([]);
+      return undefined;
+    }
+    const stopRecords = subscribeCoopParticipation(
+      matchId,
+      missionId,
+      setRecords,
+    );
+    connectStoredCampaignSyncTransport({
+      expectedCampaignId: campaignId,
+      matchId,
+      role,
+      roomCode,
+    });
+    // G2-RESEAT-1: A's listener is detached before B's is attached, so a
+    // late A frame publishes nothing; B is told the current pick once.
+    const stopFollowing = seat
+      ? followCampaignSyncSeat(seat, (transport) => {
+          transport.sendParticipation(
+            { missionId, ...localPickRef.current },
+            askedRef.current ? {} : { asDefault: true },
+          );
+          return transport.onFrame((message) => {
+            const reason =
+              message.kind === 'Error'
+                ? participationRefusalReason(message, matchId)
+                : null;
+            if (reason) {
+              const confirmed = confirmedRef.current;
+              askedRef.current = false;
+              setRefusal(
+                participationRefusalMessage(reason, confirmed?.choice ?? null),
+              );
+              setUnconfirmed(confirmed === null);
+              if (confirmed) showLocalPick(confirmed);
+              return;
+            }
+            if (
+              message.kind === 'CampaignEvent' &&
+              message.matchId === matchId
+            ) {
+              const event = message.event as {
+                readonly type?: unknown;
+                readonly payload?: { readonly participantId?: unknown };
+              } | null;
+              const removed = event?.payload?.participantId;
+              if (
+                event?.type === 'ParticipantRemoved' &&
+                typeof removed === 'string'
+              )
+                dropCoopParticipation(matchId, removed);
+              return;
+            }
+            if (
+              message.kind !== 'CampaignParticipation' ||
+              message.matchId !== matchId ||
+              message.participation.missionId !== missionId
+            )
+              return;
+            const { choice, forceId } = message.participation;
+            const pick = { choice, ...(forceId ? { forceId } : {}) };
+            if (message.playerId === seat.playerId) {
+              askedRef.current = false;
+              confirmedRef.current = pick;
+              setUnconfirmed(false);
+              showLocalPick(pick);
+            }
+            publishCoopParticipation({
+              matchId,
+              missionId,
+              playerId: message.playerId,
+              role: message.role,
+              ...pick,
+            });
+          });
+        })
+      : () => undefined;
+    return () => {
+      stopRecords();
+      stopFollowing();
+    };
+  }, [campaignId, matchId, missionId, role, roomCode, seat, showLocalPick]);
+
+  const choose = useCallback(
+    (playerId: string, pick: MissionForcePick): void => {
+      if (!missionId) return;
+      setRefusal(null);
+      const local = playerId === localPlayerId;
+      if (local) {
+        askedRef.current = true;
+        showLocalPick(pick);
+      }
+      (seat && boundCampaignSyncTransport(seat))?.sendParticipation(
+        { missionId, ...pick },
+        local ? {} : { forPlayerId: playerId },
+      );
+    },
+    [localPlayerId, missionId, seat, showLocalPick],
+  );
+
+  return {
+    matchId,
+    localPlayerId,
+    localPick,
+    records,
+    refusal,
+    unconfirmed,
+    choose,
+  };
+}

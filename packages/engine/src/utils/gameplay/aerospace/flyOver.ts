@@ -27,7 +27,7 @@ export const STRAFE_PER_HEX_TO_HIT_PENALTY = 2;
 // Declarations
 // ============================================================================
 
-export interface IStrafeTarget {
+interface IStrafeTarget {
   /** Hex the target occupies (must lie on the aerospace movement path). */
   readonly hex: IHexLikeCoord;
   /** Target unit id. */
@@ -38,7 +38,7 @@ export interface IStrafeTarget {
   readonly arc: AerospaceArc;
 }
 
-export interface IBombDrop {
+interface IBombDrop {
   /** Hex to drop the bomb on. */
   readonly hex: IHexLikeCoord;
   /** Weight/damage of the bomb. */
@@ -49,7 +49,7 @@ export interface IBombDrop {
 // Fly-over declaration + resolution
 // ============================================================================
 
-export interface IFlyOverParams {
+interface IFlyOverParams {
   readonly unitId: string;
   /** The hex path the unit travels this turn (from `aerospaceMovement`). */
   readonly path: readonly IHexLikeCoord[];
@@ -61,7 +61,7 @@ export interface IFlyOverParams {
   readonly hasBombBay: boolean;
 }
 
-export interface IFlyOverResult {
+interface IFlyOverResult {
   readonly event: IAerospaceFlyOverEvent;
   /** Total to-hit penalty accumulated from all strafed hexes. */
   readonly toHitPenalty: number;

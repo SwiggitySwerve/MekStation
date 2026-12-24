@@ -8,6 +8,7 @@ const {
 const { deferredPatterns } = require('./config/jest/deferred-tests');
 const { perfSensitiveTestPatterns } = require('./config/jest/perf-sensitive');
 const { otherPackagesPatterns } = require('./config/jest/test-packages');
+const { otherSectionsPatterns } = require('./config/jest/test-sections');
 const {
   SOURCE_ROOTS,
   inEveryRoot,
@@ -65,8 +66,9 @@ const sharedTestPathIgnorePatterns = [
   '<rootDir>/e2e/',
   '/e2e/',
   'e2e/',
-  // Every project below takes these patterns, so TEST_PACKAGE narrows them all.
+  // Every project below takes these patterns, so both settings narrow them all.
   ...otherPackagesPatterns(process.env.TEST_PACKAGE),
+  ...otherSectionsPatterns(process.env.TEST_PACKAGE, process.env.TEST_SECTIONS),
 ];
 
 const sharedModulePathIgnorePatterns = ['<rootDir>/.claude/worktrees/'];

@@ -30,7 +30,7 @@ import type { IInfantryCombatState } from './state';
  *  - `divisor`  — divisor applied after the trooper-count multiplication
  *                 (comes from `IInfantryWeaponEntry.damageDivisor`).
  */
-export interface IInfantryWeaponRating {
+interface IInfantryWeaponRating {
   readonly rating: number;
   readonly divisor: number;
 }
@@ -42,7 +42,7 @@ export interface IInfantryWeaponRating {
  * (0 or undefined = no secondary). Field-gun crew are subtracted before any
  * rating math.
  */
-export interface IPlatoonFirepowerParams {
+interface IPlatoonFirepowerParams {
   readonly state: IInfantryCombatState;
   readonly primary: IInfantryWeaponRating;
   readonly secondary?: IInfantryWeaponRating;
@@ -50,7 +50,7 @@ export interface IPlatoonFirepowerParams {
 }
 
 /** Decomposed result (mostly for testability). */
-export interface IPlatoonFirepowerBreakdown {
+interface IPlatoonFirepowerBreakdown {
   readonly firingTroopers: number;
   readonly primaryDamage: number;
   readonly secondaryDamage: number;

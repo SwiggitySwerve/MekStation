@@ -14,7 +14,7 @@ import { damageCreditsByEvent } from './combatStatistics';
 import { getDamageAppliedPayload } from './eventPayloads';
 import { applyEvent, createInitialGameState } from './gameState';
 
-export interface IUnitMaterialLoss {
+interface IUnitMaterialLoss {
   readonly armorLost: number;
   readonly structureLost: number;
   /** Damage beyond what was left to destroy, or stopped by special armor. */

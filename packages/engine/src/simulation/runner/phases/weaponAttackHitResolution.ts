@@ -225,7 +225,10 @@ export function resolveWeaponHit(options: {
     d6Roller,
     optionalRules,
   );
-  const damageState = buildDamageState(targetBefore);
+  const damageState = buildDamageState(
+    targetBefore,
+    currentState.units[unitId]?.position,
+  );
 
   // Per `add-combat-fidelity-suite` Phase 3: thread a
   // `criticalContext` into the damage state so `resolveDamage`

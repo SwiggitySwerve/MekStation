@@ -17,6 +17,7 @@ import type {
 } from '@/utils/gameplay/electronicWarfare';
 import type { IInfantryCombatState } from '@/utils/gameplay/infantry/state';
 import type { IProtoMechCombatState } from '@/utils/gameplay/protomech/state';
+import type { VariableRangeMode } from '@/utils/gameplay/quirkModifiers/types';
 
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 
@@ -377,6 +378,11 @@ export interface IUnitGameState {
    */
   readonly secondaryFacing?: Facing;
   /**
+   * Hexsides each weapon in a directional torso mount is turned from the
+   * front, by weapon id. It stays until the mount is turned again.
+   */
+  readonly mountFacings?: Readonly<Record<string, number>>;
+  /**
    * Hexsides clockwise from the hull to a dual-turret vehicle's front turret.
    * It keeps this bearing until turned again (Tank.java:583-585).
    */
@@ -410,6 +416,12 @@ export interface IUnitGameState {
   readonly movementThisTurn: MovementType;
   /** Hexes moved this turn */
   readonly hexesMovedThisTurn: number;
+  /**
+   * MP the unit's movement spent this turn and the turn before. Kept only for
+   * a unit with the Poor Performance quirk.
+   */
+  readonly movementMpThisTurn?: number;
+  readonly movementMpLastTurn?: number;
   /**
    * Source-backed charge legality state derived from MovementDeclared.steps.
    * True when this turn's movement path included BACKWARDS or backward-lateral
@@ -552,6 +564,10 @@ export interface IUnitGameState {
   readonly ecmMode?: ECMMode;
   /** The ordered ECM mode, until the next turn starts. */
   readonly pendingECMMode?: ECMMode;
+  /** What Variable Range Targeting is set to; absent means long. */
+  readonly variableRangeMode?: VariableRangeMode;
+  /** The ordered setting, until the next turn starts. */
+  readonly pendingVariableRangeMode?: VariableRangeMode;
   /** Shut down by order: it starts up only by order. */
   readonly manualShutdown?: boolean;
   /**
@@ -704,6 +720,8 @@ export interface IUnitGameState {
   readonly designatedClusterWeaponType?: string;
   /** The kind of unit Human TRO was taken for. */
   readonly designatedUnitType?: SPAUnitType;
+  /** Points a Cowl quirk has stopped this battle. */
+  readonly cowlDamage?: number;
   /** Unit and weapon quirk ids available to attack/to-hit resolvers. */
   readonly unitQuirks?: readonly string[];
   readonly weaponQuirks?: Readonly<Record<string, readonly string[]>>;

@@ -274,7 +274,7 @@ describe('Contacts Page', () => {
       await renderContacts([]);
       expect(
         screen.getByText(
-          'Add contacts to share vault content and sync with other MekStation users.',
+          'Contacts are kept on this computer. MekStation cannot send them anything.',
         ),
       ).toBeInTheDocument();
     });

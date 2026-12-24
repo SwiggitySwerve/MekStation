@@ -569,7 +569,8 @@ export const CampaignHostIntentSchema = z.object({
 const CampaignParticipationPayloadSchema = z
   .object({
     missionId: z.string().min(1),
-    forceId: z.string().min(1),
+    /** Only a player who stays in Command HQ may bring no force. */
+    forceId: z.string().min(1).optional(),
     choice: CampaignParticipationChoiceSchema,
   })
   .strict();
@@ -582,6 +583,10 @@ export const CampaignParticipationSchema = z.object({
   matchId: matchIdSchema,
   ts: tsSchema,
   playerId: z.string().min(1),
+  /** The player the pick is for, when the game master makes it for them. */
+  forPlayerId: z.string().min(1).optional(),
+  /** Sent on opening the page: keeps the pick that already stands. */
+  asDefault: z.boolean().optional(),
   participation: CampaignParticipationPayloadSchema,
 });
 

@@ -11,7 +11,7 @@ import type {
 
 import { resolveCriticalHits } from './criticalHitResolution';
 
-export const MAXTECH_HEAT_CRITICAL_LOCATIONS: readonly CombatLocation[] = [
+const MAXTECH_HEAT_CRITICAL_LOCATIONS: readonly CombatLocation[] = [
   'head',
   'center_torso',
   'right_torso',

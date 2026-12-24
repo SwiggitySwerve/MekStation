@@ -138,6 +138,9 @@ export function buildWeaponAttackAttackerToHitState(
     designatedRangeBracket: unit.designatedRangeBracket,
     designatedEnvironment: unit.designatedEnvironment,
     unitQuirks: unit.unitQuirks,
+    ...(unit.variableRangeMode && {
+      variableRangeMode: unit.variableRangeMode,
+    }),
     weaponQuirks: unit.weaponQuirks,
   };
 }

@@ -35,7 +35,7 @@ function isDefaultCommunicationsMode(
   return normalizeInitiativeGate(profile?.communicationsMode) === 'default';
 }
 
-export function calculateHQEquipmentInitiativeBonus(
+function calculateHQEquipmentInitiativeBonus(
   profile: IInitiativeEquipmentProfile | undefined,
 ): number {
   const tonnage = profile?.workingCommunicationsTonnage;

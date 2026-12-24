@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 
 import type { IUnitContract } from '@/types/contracts';
 
+import { describeWeaponKey } from '@/components/units/quirkPresentation';
 import { UnitQuirkSummary } from '@/components/units/UnitQuirkSummary';
 
 import { QUIRK_SUMMARY_UNITS } from './quirkSummaryUnits';
@@ -14,43 +15,61 @@ const emptyMaps: IUnitContract['weaponQuirks'][] = [
 
 describe('read-only unit quirk summary', () => {
   it.each(QUIRK_SUMMARY_UNITS)(
-    'preserves the committed $label source locators ($family)',
+    'names each committed $label weapon and location ($family)',
     ({ unit }) => {
       render(<UnitQuirkSummary weaponQuirks={unit.weaponQuirks} />);
 
-      const rows = within(
-        screen.getByRole('list', { name: 'Weapon quirks' }),
-      ).getAllByRole('listitem');
-      expect(rows.map((row) => row.textContent)).toEqual(
-        Object.entries(unit.weaponQuirks).map(
-          ([locator, quirks]) => locator + quirks.join(''),
-        ),
-      );
+      const list = screen.getByRole('list', { name: 'Weapon quirks' });
+      for (const [key, ids] of Object.entries(unit.weaponQuirks)) {
+        expect(within(list).getAllByText(describeWeaponKey(key))).not.toEqual(
+          [],
+        );
+        expect(list).not.toHaveTextContent(key);
+        for (const id of ids) expect(list).not.toHaveTextContent(id);
+      }
     },
   );
 
-  it('retains raw unknown IDs and repeats under distinct and legacy locators', () => {
+  it('says the name, the effect and the location in words', () => {
+    render(
+      <UnitQuirkSummary
+        quirks={[
+          'easy_pilot',
+          'bad_rep_is',
+          'directional_torso_mount:RT',
+          'obsolete:2525',
+        ]}
+        weaponQuirks={{ 'RA:3:ISERPPC': ['accurate'] }}
+      />,
+    );
+    const row = (name: string) => screen.getByText(name).closest('li')!;
+
+    expect(row('Easy to Pilot')).toHaveAttribute('data-tone', 'Good');
+    expect(row('Easy to Pilot')).toHaveTextContent('piloting checks');
+    expect(row('Bad Reputation (Inner Sphere)')).toHaveAttribute(
+      'data-tone',
+      'Bad',
+    );
+    expect(row('Bad Reputation (Inner Sphere)')).toHaveTextContent(
+      'No effect in battle',
+    );
+    expect(row('Directional Torso Mount (Right Torso)')).toBeInTheDocument();
+    expect(row('Obsolete (2525)')).toBeInTheDocument();
+    expect(screen.getByText('ER PPC — Right Arm')).toBeInTheDocument();
+    expect(screen.getByText('Accurate')).toBeInTheDocument();
+  });
+
+  it('keeps unknown ids, repeats and legacy weapon keys', () => {
     render(
       <UnitQuirkSummary
         quirks={['unknown_unit', 'unknown_unit']}
-        weaponQuirks={{
-          'NOS:1:Unknown:Weapon': ['unknown_weapon', 'unknown_weapon'],
-          'NOS:0:Unknown:Weapon': ['unknown_weapon'],
-          'Legacy Weapon Name': ['legacy_quirk'],
-        }}
+        weaponQuirks={{ 'Legacy Weapon Name': ['legacy_quirk'] }}
       />,
     );
 
     expect(screen.getAllByText('unknown_unit')).toHaveLength(2);
-    expect(screen.getAllByText('unknown_weapon')).toHaveLength(3);
-    const rows = within(
-      screen.getByRole('list', { name: 'Weapon quirks' }),
-    ).getAllByRole('listitem');
-    expect(rows.map((row) => row.textContent)).toEqual([
-      'NOS:1:Unknown:Weaponunknown_weaponunknown_weapon',
-      'NOS:0:Unknown:Weaponunknown_weapon',
-      'Legacy Weapon Namelegacy_quirk',
-    ]);
+    expect(screen.getByText('Legacy Weapon Name')).toBeInTheDocument();
+    expect(screen.getByText('legacy_quirk')).toBeInTheDocument();
   });
 
   it.each(emptyMaps)(
@@ -63,12 +82,12 @@ describe('read-only unit quirk summary', () => {
     },
   );
 
-  it('wraps long source locators and weapon IDs without changing their text', () => {
-    const locator = `NOS:0:${'LongWeapon'.repeat(30)}`;
+  it('wraps a long unknown id', () => {
     const id = 'unknown_quirk'.repeat(30);
-    render(<UnitQuirkSummary weaponQuirks={{ [locator]: [id] }} />);
+    render(<UnitQuirkSummary quirks={[id]} />);
 
-    expect(screen.getByText(locator)).toHaveClass('[overflow-wrap:anywhere]');
-    expect(screen.getByText(id)).toHaveClass('whitespace-normal!');
+    expect(screen.getByText(id).closest('li')).toHaveClass(
+      '[overflow-wrap:anywhere]',
+    );
   });
 });

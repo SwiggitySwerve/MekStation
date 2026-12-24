@@ -12,6 +12,7 @@ import type {
   ILobbyUpdated,
   IMatchPaused,
   ISeatTimedOut,
+  IServerMessage,
 } from '@/types/multiplayer/Protocol';
 
 import { connect } from '@/lib/multiplayer/client';
@@ -170,12 +171,14 @@ export function connectMultiplayerSession(
 /**
  * Local-only discriminator for the non-fatal intent notice channel. The
  * server never sends it: a server `Error` frame leaves `kind` unset and
- * is always a refusal; only the client's own rewind bookkeeping marks an
- * informational notice.
+ * is always a refusal; only the client's own handling (a rewind, a host
+ * change) marks an informational notice.
  */
 export enum IntentNoticeKind {
   Rejection = 'rejection',
   PendingOrdersCleared = 'pending-orders-cleared',
+  /** Another player, or this one, took over as host. */
+  HostChanged = 'host-changed',
 }
 
 /** Shown when a committed rewind dropped commands still awaiting an answer. */
@@ -258,13 +261,20 @@ function handleMultiplayerEvent(
     handleSeatTimedOut(raw as ISeatTimedOut, context);
     return;
   }
+  if (kind === 'HostMigrated') {
+    handleHostMigrated(
+      raw as Extract<IServerMessage, { readonly kind: 'HostMigrated' }>,
+      context,
+    );
+    return;
+  }
 
   // A projected authoritative match event carries no envelope `kind` -
   // the client emits the inner event, not the `Event` wrapper. That
   // frame is the server saying "here is history again", which is
-  // exactly what a rebuild refusal was waiting for. Campaign and
-  // host-migration envelopes reach this line too and deliberately do
-  // NOT clear it: they say nothing about this match's tactical stream.
+  // exactly what a rebuild refusal was waiting for. Campaign envelopes
+  // reach this line too and deliberately do NOT clear it: they say
+  // nothing about this match's tactical stream.
   if (kind === null) context.setProjectionSignal(null);
   appendGameEvent(raw, context);
 }
@@ -275,6 +285,34 @@ function handleLobbyUpdated(
 ): void {
   context.lobbyStateRef.current = lobby;
   context.setLobbyState(lobby);
+}
+
+/**
+ * The server moved host privileges: the lobby snapshot takes the new host
+ * id, so host-only controls follow it, and the player is told who it is by
+ * the name on their seat.
+ */
+function handleHostMigrated(
+  migrated: Extract<IServerMessage, { readonly kind: 'HostMigrated' }>,
+  context: EventHandlerContext,
+): void {
+  const lobby = context.lobbyStateRef.current;
+  if (lobby) {
+    handleLobbyUpdated(
+      { ...lobby, hostPlayerId: migrated.hostPlayerId },
+      context,
+    );
+  }
+  const name = lobby?.seats.find(
+    (seat) => seat.occupant?.playerId === migrated.hostPlayerId,
+  )?.occupant?.displayName;
+  context.setIntentError({
+    kind: IntentNoticeKind.HostChanged,
+    reason:
+      migrated.hostPlayerId === context.auth.playerId
+        ? 'You are now the host.'
+        : `${name ?? 'Another player'} is now the host.`,
+  });
 }
 
 function handleMatchPaused(

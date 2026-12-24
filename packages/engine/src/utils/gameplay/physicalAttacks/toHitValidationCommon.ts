@@ -4,7 +4,10 @@ import {
   calculateEnvironmentalSpecialistPhysicalToHitModifier,
   calculateNightPhysicalModifiers,
 } from '@/utils/gameplay/environmentalModifiers';
-import { getBattleFistPunchToHitModifier } from '@/utils/gameplay/quirkModifiers';
+import {
+  getBattleFistPunchToHitModifier,
+  hasOverheadArms,
+} from '@/utils/gameplay/quirkModifiers';
 import {
   calculateFrogmanPhysicalToHitModifier,
   calculateMeleeSpecialistModifier,
@@ -29,10 +32,10 @@ import {
 } from './types';
 
 export const AUTOMATIC_SUCCESS_TO_HIT = 0;
-export const GUN_EMPLACEMENT_AUTOMATIC_HIT_REASON =
+const GUN_EMPLACEMENT_AUTOMATIC_HIT_REASON =
   'Targeting adjacent gun emplacement.';
 export const THRASH_AUTOMATIC_HIT_REASON = 'Thrash attacks always hit.';
-export const PLAYTEST_3_OPTIONAL_RULES = new Set([
+const PLAYTEST_3_OPTIONAL_RULES = new Set([
   'playtest_3',
   'playtest3',
   'tacops_playtest_3',
@@ -246,20 +249,20 @@ export function appendDarknessPhysicalModifiers(
   });
 }
 
-export function selectedPunchArmLocation(
+function selectedPunchArmLocation(
   input: IPhysicalAttackInput,
 ): 'left_arm' | 'right_arm' {
   if (input.arm === 'left' || input.limb === 'leftArm') return 'left_arm';
   return 'right_arm';
 }
 
-export function oppositeArmLocation(
+function oppositeArmLocation(
   location: 'left_arm' | 'right_arm',
 ): 'left_arm' | 'right_arm' {
   return location === 'left_arm' ? 'right_arm' : 'left_arm';
 }
 
-export function locationActuatorDestroyed(
+function locationActuatorDestroyed(
   input: IPhysicalAttackInput,
   location: 'left_arm' | 'right_arm',
   actuator: ActuatorType,
@@ -278,6 +281,7 @@ export function appendMeleeArmActuatorModifiers(
   input: IPhysicalAttackInput,
 ): void {
   if (!meleeWeaponIsArmMounted(input)) return;
+  appendOverheadArmsModifier(modifiers, input);
   if (selectedArmActuatorDown(input, ActuatorType.UPPER_ARM)) {
     modifiers.push({
       name: 'Upper arm actuator destroyed',
@@ -461,6 +465,16 @@ export function appendBattleFistModifier(
     value: modifier,
     source: 'quirk',
   });
+}
+
+/** +2 to punch or to swing a weapon mounted in an arm. */
+export function appendOverheadArmsModifier(
+  modifiers: IPhysicalModifier[],
+  input: IPhysicalAttackInput,
+): void {
+  if (hasOverheadArms(input.unitQuirks ?? [])) {
+    modifiers.push({ name: 'Overhead Arms', value: 2, source: 'quirk' });
+  }
 }
 
 export function jumpJetTargetObjectIsAutomaticSuccess(

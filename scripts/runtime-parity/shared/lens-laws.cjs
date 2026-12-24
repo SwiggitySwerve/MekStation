@@ -2,8 +2,9 @@
 // The save lens laws the BattleMech reopen capture measures, over s = the committed source document, d1 = put(get(s), s)
 // (what the real save writes), d2 = put(get(d1), d1) (the same save of the reopened unit) and v = get(s) (the loaded
 // editor view, as its draft fingerprint). Pure: documents in, sorted `[{path, change}]` out, compared leaf by leaf
-// through document-leaves.cjs with no default elision and no vocabulary normalisation. A CommonJS file only so that
-// both Node and the Jest capture can load it unchanged.
+// through document-leaves.cjs with no default elision and no vocabulary normalisation. For L1 the capture first gives
+// both documents the loader's own era and armor location names (document-names.ts), which the catalog and the save spell
+// differently. A CommonJS file only so that both Node and the Jest capture can load it unchanged.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const { leafDiff } = require('./document-leaves.cjs');
 

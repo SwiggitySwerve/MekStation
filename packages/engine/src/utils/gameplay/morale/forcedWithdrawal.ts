@@ -52,7 +52,7 @@ export function isSideMoraleBroken(level: MoraleLevel): boolean {
  * unit on a broken side is reported as morale-broken even if it is also
  * crippled — matches the spec's per-scenario emphasis.
  */
-export type ForcedWithdrawalReason = 'morale-broken' | 'crippled';
+type ForcedWithdrawalReason = 'morale-broken' | 'crippled';
 
 /**
  * Decide whether `unit` should be forced to withdraw given the side's

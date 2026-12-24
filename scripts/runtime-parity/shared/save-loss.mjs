@@ -7,11 +7,8 @@
 // StoreValidatedSaveUnitDialog). The shared observer reads those inputs from that hook; nothing is
 // recomputed here.
 //
-// Later: C3's stage-1 save-loss comparator (save-loss-detector/DESIGN.md) becomes the one owner of
-// the number, comparing the editor state before a save with the state after a real serializer, JSON
-// and reopen. When it is on main, switch `noSaveLossConfirmation` to call that module (no copy). The
-// callers (rows.mjs, the reopen report) use only the exports below, so that is the whole change.
-// Unknown stays distinct from clean and failed rows stay in the denominator either way.
+// The callers (rows.mjs, the reopen report) use only the exports below. Unknown stays distinct from
+// clean, and failed rows stay in the denominator.
 import { z } from 'zod';
 
 export const NUMBER_SOURCE = 'dialog-inputs:useUnitLoadDiagnostics';

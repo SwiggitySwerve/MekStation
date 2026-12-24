@@ -20,6 +20,7 @@ import type { NextApiRequest, NextApiResponse } from 'next';
 
 import type { IPlayerRef } from '@/types/multiplayer/Player';
 
+import { refuseNewerMatchData } from '@/api-routes/refuseNewerMatchData';
 import {
   rejectMissingQueryString,
   rejectUnexpectedMethod,
@@ -28,7 +29,7 @@ import { authenticateRequest } from '@/lib/multiplayer/server/auth';
 import { usesRosterMembership } from '@/lib/multiplayer/server/authorization/MatchSeatMembershipSource';
 import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchStore';
 import {
-  MatchNotFoundError,
+  isMatchNotFound,
   type IMatchMeta,
 } from '@/lib/multiplayer/server/IMatchStore';
 import { getDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerStore';
@@ -74,7 +75,7 @@ function buildWsUrl(req: NextApiRequest, matchId: string): string {
 // Handler
 // =============================================================================
 
-export default async function handler(
+async function handler(
   req: NextApiRequest,
   res: NextApiResponse<ISpectateResponse | IErrorResponse>,
 ): Promise<void> {
@@ -100,7 +101,7 @@ export default async function handler(
   try {
     meta = await store.getMatchMeta(id);
   } catch (e) {
-    if (e instanceof MatchNotFoundError) {
+    if (isMatchNotFound(e)) {
       res.status(404).json({ error: e.message });
       return;
     }
@@ -183,3 +184,5 @@ export default async function handler(
     wsUrl: buildWsUrl(req, id),
   });
 }
+
+export default refuseNewerMatchData(handler);

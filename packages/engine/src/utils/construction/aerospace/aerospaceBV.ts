@@ -7,10 +7,10 @@
  * Defensive BV uses Structural Integrity (SI) in place of the mech gyro term.
  * Offensive BV combines forward and rear weapon groups; the weaker group
  * contributes at 50%, with Fuselage mounts included in the forward group.
- * Speed factor uses the average of Safe and Max Thrust rather than ground MP.
+ * Speed factor uses Max Thrust rather than ground MP.
  */
 
-/** Public compatibility facade; implementations are split by responsibility. */
+/** Public compatibility facade; implementations are split by responsibility. Rules: RULES.md here. */
 export { resolveLargeAerospaceMountBV } from './dropShipMountBV';
 
 export {

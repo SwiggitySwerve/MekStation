@@ -140,6 +140,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
     mapRadius: number;
     turnLimit: number;
     fogOfWar: boolean;
+    optionalRules?: readonly string[];
     unitBootstrap: readonly IMatchUnitBootstrapEntry[];
   }): Promise<void> {
     await withAuth('create', async (auth) => {
@@ -147,6 +148,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
         mapRadius: value.mapRadius,
         turnLimit: value.turnLimit,
         fogOfWar: value.fogOfWar,
+        ...(value.optionalRules ? { optionalRules: value.optionalRules } : {}),
       };
       const res = await fetch('/api/multiplayer/matches', {
         method: 'POST',

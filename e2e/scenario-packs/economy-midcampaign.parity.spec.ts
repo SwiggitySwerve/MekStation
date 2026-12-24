@@ -47,8 +47,8 @@ test.describe(
       await expect(ledger).toBeVisible({ timeout: 20_000 });
       const rows = page.locator('[data-testid^="ledger-row-"]');
       await expect(rows).toHaveCount(3);
-      await expect(ledger).toContainText('income');
-      await expect(ledger).toContainText('expense');
+      await expect(ledger).toContainText('Income');
+      await expect(ledger).toContainText('Expense');
 
       // Contract status (design D9's invariant summary includes
       // `contractStatuses`) — the mint's committed provenance records the

@@ -51,13 +51,13 @@ export {
   hasAlreadyInterceptedIncomingAttack,
 } from './amsEligibilityUsage';
 
-export type ReactiveAMSDefenderIneligibleReason =
+type ReactiveAMSDefenderIneligibleReason =
   | 'destroyed'
   | 'ejected'
   | 'retreated'
   | 'shutdown';
 
-export interface IReactiveAMSDefenderEligibility {
+interface IReactiveAMSDefenderEligibility {
   readonly eligible: boolean;
   readonly reason?: ReactiveAMSDefenderIneligibleReason;
   readonly details?: string;

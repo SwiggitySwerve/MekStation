@@ -89,9 +89,3 @@ export interface IPhysicalAttackEvent {
     blockerStepOutDecision?: IPhysicalDominoStepOutDecisionPayload;
   };
 }
-
-export type BotGameEvent =
-  | IMovementEvent
-  | IAttackEvent
-  | IRetreatEvent
-  | IPhysicalAttackEvent;

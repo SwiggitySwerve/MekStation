@@ -16,8 +16,8 @@ At MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
   `grantsBenefit` at line151 requires an implant, with hardware additionally
   required in Full Tracking. Pilot Abilities Only needs no hardware.
 - [Entity.java:8941](https://github.com/MegaMek/megamek/blob/48fcb2f64a1b3f2d575707ce5653dad64927b587/megamek/src/megamek/common/units/Entity.java#L8941)
-  applies Hard Pilot only when DNI is inactive. Its quirk and induced-quirk rules
-  belong to Q-gaps, which must consume the verified activity contract.
+  applies Hard Pilot only when DNI is inactive. See
+  [Explicit Hard Pilot](../../utils/gameplay/quirkModifiers/RULES.md#explicit-hard-pilot).
 
 `hasDNIImplant` uses the existing canonical SPA identity projection.
 `hasActiveDNI` takes explicit native `mode` and `hasDNICockpitMod`; missing mode
@@ -29,9 +29,28 @@ absent preserves the existing implicit-active convention. An implant is still
 required. Existing ranged and piloting modifier values and precedence stay intact.
 This adapter does not establish native mode/hardware parity.
 
-Current PSR transport carries SPA ids and the represented flag, but no native
-mode/hardware inputs. Full native quirk integration needs that producer contract;
-do not label it ready from the adapter, a catalog entry or a zero piloting bonus.
+## Mode and hardware transport
+
+`IGameConfig.neuralInterfaceMode` carries the raw native game option through
+GameCreated. `IGameUnit.hasDNICockpitMod` carries verified construction evidence.
+The reducer retains both on runtime unit state, separately from the legacy
+`neuralInterfaceActive` jack-in flag. Missing inputs remain missing; null, blank,
+unknown and explicitly false inputs survive transport unchanged.
+Construction without an equipment/critical-slot inventory keeps hardware unknown.
+Mode is session configuration, never a design fact.
+
+Hardware hydration accepts the native DNI cockpit internal/display identities
+from equipment or critical slots. BA NIU is a separate item; its misleading
+local catalog name cannot establish DNI hardware.
+
+The piloting-roll (PSR) boundary forwards the recorded mode and hardware to
+`hasActiveDNI`. Do not infer native activity from the adapter, a catalog entry or
+a zero piloting bonus. Higher-level engine/runner/host option authoring,
+equipment alias repair and full native gameplay parity are not covered.
+
+Authority: MegaMek `48fcb2f6` `OptionsConstants.java:416`,
+`Entity.java:13356-13379`, `NeuralInterfaceMode.java:91-119`,
+`MiscType.java:4979-5017` and `EquipmentTypeLookup.java:172`.
 
 ## Enhanced imaging
 

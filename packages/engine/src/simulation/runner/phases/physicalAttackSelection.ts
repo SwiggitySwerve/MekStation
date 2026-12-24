@@ -44,7 +44,7 @@ import {
 type PhysicalAttackUnit = IGameState['units'][string];
 type PhysicalAttackComponentDamage = IPhysicalAttackInput['componentDamage'];
 
-export interface PhysicalAttackWeaponUsage {
+interface PhysicalAttackWeaponUsage {
   readonly weaponsFiredFromLeftArm: readonly string[];
   readonly weaponsFiredFromRightArm: readonly string[];
   readonly weaponsFiredFromEitherArm: readonly string[];
@@ -53,7 +53,7 @@ export interface PhysicalAttackWeaponUsage {
   readonly rightLegWeaponFiredThisTurn: boolean;
 }
 
-export interface PhysicalAttackMovementContext {
+interface PhysicalAttackMovementContext {
   readonly hexesMoved: number;
   readonly attackerRanThisTurn: boolean;
   readonly attackerJumpedThisTurn: boolean;

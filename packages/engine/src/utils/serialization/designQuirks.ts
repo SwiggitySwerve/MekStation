@@ -1,0 +1,233 @@
+/**
+ * The one owner of a BattleMech design's quirks. Unit quirks are the file's
+ * until the player edits them. A weapon's quirks sit on its mount, so they
+ * follow the weapon when it moves, and a save re-keys them from where the
+ * mount then is, as MegaMekLab does (MegaMek Mek.java:5241-5247,
+ * Entity.java:19096-19110).
+ */
+import type { IUnitContract } from '@/types/contracts';
+import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
+import type { UnitState } from '@/unit-editor/unitState';
+
+import { mapLocation } from '@/services/conversion/LocationMappings';
+import { MTF_LOCATION_CODES } from '@/services/conversion/MTFParser.mapping';
+import {
+  getTechHintFromToken,
+  resolveEquipmentId,
+} from '@/services/units/unitLoaderService/equipmentResolution';
+import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
+import { TechBase } from '@/types/enums/TechBase';
+import { EquipmentCategory } from '@/types/equipment';
+import { mountedCriticalName } from '@/utils/construction/equipmentBVCatalogData';
+import { getSlotParts } from '@/utils/construction/slotOperations/parts';
+import { nativeQuirkId } from '@/utils/gameplay/quirkModifiers/catalog';
+
+import { parseNativeWeaponQuirkKey } from './weaponQuirkParsing';
+
+type ISourceQuirks = Pick<IUnitContract, 'quirks' | 'weaponQuirks'>;
+type QuirkState = Pick<
+  UnitState,
+  'quirks' | 'namedWeaponQuirks' | 'equipment' | 'bvContext'
+>;
+
+/**
+ * Whether `name`, as a unit file spells a weapon, is this mount. The name owns
+ * its side, independent of any unit or mount mode: a CL-prefixed or
+ * Clan-marked name is the Clan item, any other name the Inner Sphere item.
+ * MegaMek also requires a weapon or club (Entity.java:17284-17287); the
+ * catalog's categories cannot express that, so only ammunition is excluded.
+ */
+function isWeapon(name: string, mount: IMountedEquipmentInstance): boolean {
+  const clan = getTechHintFromToken(name) === 'clan';
+  return (
+    mount.category !== EquipmentCategory.AMMUNITION &&
+    resolveEquipmentId(
+      name,
+      clan ? TechBase.CLAN : TechBase.INNER_SPHERE,
+      clan ? TechBaseMode.CLAN : TechBaseMode.INNER_SPHERE,
+      undefined,
+    ).resolvedId === mount.equipmentId
+  );
+}
+
+/** Whether the mount has the critical slot that a native key names. */
+function holdsCell(
+  mount: IMountedEquipmentInstance,
+  location: string,
+  slot: number,
+): boolean {
+  const named = mapLocation(location);
+  return getSlotParts(mount).some(
+    (part) => part.location === named && part.slots.includes(slot),
+  );
+}
+
+/** The unit's quirks: the player's list, or else the loaded file's. */
+export function unitQuirkIds(state: QuirkState): readonly string[] {
+  const source = state.bvContext?.source as ISourceQuirks | undefined;
+  return state.quirks ?? source?.quirks ?? [];
+}
+
+/**
+ * Puts a unit file's weapon quirks on their mounts. `namedWeaponQuirks` marks a
+ * state that has them, so an edited draft keeps its edits. A state without a
+ * loaded source also takes the unit quirks.
+ */
+export function withDesignQuirks<T extends QuirkState>(
+  state: T,
+  source: unknown,
+): T {
+  const { quirks, weaponQuirks } = (source ?? {}) as ISourceQuirks;
+  const unit =
+    !state.bvContext && quirks && !state.quirks
+      ? { ...state, quirks: [...quirks] }
+      : state;
+  if (!weaponQuirks || state.namedWeaponQuirks) return unit;
+  const equipment = [...state.equipment];
+  const named: Record<string, readonly string[]> = {};
+  for (const [key, ids] of Object.entries(weaponQuirks)) {
+    const native = parseNativeWeaponQuirkKey(key);
+    if (!native) {
+      named[key] = ids;
+      continue;
+    }
+    const at = equipment.findIndex(
+      (mount) =>
+        holdsCell(mount, native.location, native.slot) &&
+        isWeapon(native.weapon, mount),
+    );
+    // An entry that names no mounted weapon is dropped, as MegaMek drops it.
+    if (at < 0) continue;
+    const mount = equipment[at];
+    equipment[at] = {
+      ...mount,
+      weaponQuirks: {
+        ids: [...(mount.weaponQuirks?.ids ?? []), ...ids],
+        weapon: native.weapon,
+        equipmentId: mount.equipmentId,
+        key,
+      },
+    };
+  }
+  return { ...unit, equipment, namedWeaponQuirks: named };
+}
+
+/** The name a unit file gives a mount, checked against the reader above. */
+function weaponToken(mount: IMountedEquipmentInstance): string {
+  const compact = mount.name.replace(/\s+/g, '');
+  const names = [
+    mountedCriticalName(mount.name, mount.equipmentId, true),
+    mount.name,
+    `CL${compact}`,
+    `Clan ${mount.name}`,
+    `IS${compact}`,
+  ];
+  return names.find((name) => isWeapon(name, mount)) ?? mount.name;
+}
+
+/** `LOCATION:SLOT:WEAPON`; undefined while the mount is not placed. */
+function weaponKey(mount: IMountedEquipmentInstance): string | undefined {
+  const { key, weapon } = mount.weaponQuirks!;
+  const read = key ? parseNativeWeaponQuirkKey(key) : undefined;
+  if (read && holdsCell(mount, read.location, read.slot)) return key;
+  const slot = mount.slots?.[0];
+  const code = Object.keys(MTF_LOCATION_CODES).find(
+    (candidate) => mapLocation(candidate) === mount.location,
+  );
+  return code === undefined || slot === undefined
+    ? undefined
+    : `${code}:${slot}:${weapon}`;
+}
+
+/** The `quirks` and `weaponQuirks` a save writes. */
+export function designQuirkFacts(state: QuirkState): ISourceQuirks {
+  const weaponQuirks: Record<string, string[]> = {};
+  for (const mount of state.equipment) {
+    const given = mount.weaponQuirks;
+    // Another item put in the same mount does not inherit the quirk.
+    if (!given || given.equipmentId !== mount.equipmentId) continue;
+    const key = weaponKey(mount);
+    if (key) weaponQuirks[key] = [...given.ids];
+  }
+  // A name key has no slot and stays while any mount is that weapon.
+  for (const [name, ids] of Object.entries(state.namedWeaponQuirks ?? {})) {
+    if (state.equipment.some((mount) => isWeapon(name, mount)))
+      weaponQuirks[name] = [...ids];
+  }
+  const quirks = unitQuirkIds(state);
+  return {
+    ...(quirks.length > 0 ? { quirks: [...quirks] } : {}),
+    ...(Object.keys(weaponQuirks).length > 0 ? { weaponQuirks } : {}),
+  };
+}
+
+export function addUnitQuirk(
+  state: QuirkState,
+  catalogId: string,
+): Pick<UnitState, 'quirks'> {
+  return { quirks: [...unitQuirkIds(state), nativeQuirkId(catalogId)] };
+}
+
+export function removeUnitQuirk(
+  state: QuirkState,
+  index: number,
+): Pick<UnitState, 'quirks'> {
+  const left = unitQuirkIds(state).filter((_, at) => at !== index);
+  const source = state.bvContext?.source as ISourceQuirks | undefined;
+  // An emptied list must still overrule a file that has quirks.
+  return { quirks: left.length > 0 || source?.quirks ? left : undefined };
+}
+
+export function addWeaponQuirk(
+  state: QuirkState,
+  instanceId: string,
+  catalogId: string,
+): Pick<UnitState, 'namedWeaponQuirks' | 'equipment'> {
+  return {
+    namedWeaponQuirks: state.namedWeaponQuirks ?? {},
+    equipment: state.equipment.map((mount) => {
+      if (mount.instanceId !== instanceId) return mount;
+      const given =
+        mount.weaponQuirks?.equipmentId === mount.equipmentId
+          ? mount.weaponQuirks
+          : undefined;
+      return {
+        ...mount,
+        weaponQuirks: {
+          ids: [...(given?.ids ?? []), nativeQuirkId(catalogId)],
+          weapon: given?.weapon ?? weaponToken(mount),
+          equipmentId: mount.equipmentId,
+          key: given?.key,
+        },
+      };
+    }),
+  };
+}
+
+/** `owner` is a mount's instance id, or the name of a name-keyed entry. */
+export function removeWeaponQuirk(
+  state: QuirkState,
+  owner: string,
+  index: number,
+): Pick<UnitState, 'namedWeaponQuirks' | 'equipment'> {
+  const without = (ids: readonly string[]) =>
+    ids.filter((_, at) => at !== index);
+  const named = { ...state.namedWeaponQuirks };
+  if (named[owner]) {
+    const left = without(named[owner]);
+    if (left.length > 0) named[owner] = left;
+    else delete named[owner];
+  }
+  return {
+    namedWeaponQuirks: named,
+    equipment: state.equipment.map((mount) => {
+      if (mount.instanceId !== owner || !mount.weaponQuirks) return mount;
+      const ids = without(mount.weaponQuirks.ids);
+      return {
+        ...mount,
+        weaponQuirks:
+          ids.length > 0 ? { ...mount.weaponQuirks, ids } : undefined,
+      };
+    }),
+  };
+}

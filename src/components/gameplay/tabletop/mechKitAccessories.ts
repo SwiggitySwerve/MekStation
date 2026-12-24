@@ -2,7 +2,6 @@
  * Tabletop mech accessories: the per-family kit that gives each silhouette
  * family its own read (fins, pods, racks, cannons, reactor hump).
  *
- * @spec openspec/specs/unit-sprite-system/spec.md
  *        §Homemade Silhouette Sprite Catalog
  */
 

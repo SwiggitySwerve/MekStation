@@ -24,7 +24,7 @@ import { isRetreatVictory } from '@/utils/gameplay/objectives/retreatVictory';
 import { projectUnitPerformances } from './combatStatistics';
 
 /** Schema version literal -- bump on breaking changes to the report. */
-export type PostBattleReportVersion = 1;
+type PostBattleReportVersion = 1;
 
 /**
  * Runtime constant carrying the current schema version. Persistence

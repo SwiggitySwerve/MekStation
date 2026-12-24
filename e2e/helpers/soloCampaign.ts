@@ -19,6 +19,7 @@ import {
 
 type Amounts = Record<string, number>;
 interface ICondition {
+  combatReady: boolean;
   currentArmorPerLocation: Amounts;
   currentStructurePerLocation: Amounts;
   ammoRemaining: Amounts;

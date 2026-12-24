@@ -201,7 +201,7 @@ export async function openRouteFixture(
         choice: 'deploy' as const,
       },
     ];
-    acceptFixtureParticipation(entry, contributors);
+    await acceptFixtureParticipation(entry, contributors);
     if (!options.pendingRules)
       await reviewFixtureRules(
         entry,

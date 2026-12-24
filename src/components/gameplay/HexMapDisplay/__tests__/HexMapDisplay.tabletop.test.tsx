@@ -1,4 +1,3 @@
-/** @spec openspec/specs/tactical-map-interface/spec.md */
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 
@@ -68,7 +67,6 @@ function mount() {
 }
 
 describe('playable tabletop', () => {
-  /** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
   it('paints the foreground unit above a selected rear base after every camera turn', () => {
     const rear = { ...own, name: 'Atlas AS7-D', isSelected: true };
     const front = {
@@ -142,7 +140,6 @@ describe('playable tabletop', () => {
       expect(layer.outerHTML).not.toContain('Classified');
     }
   });
-  /** @spec openspec/changes/immersive-mobile-battle/specs/tactical-map-interface/spec.md */
   it('offers exploration without selection instructions or an Enter action on a read-only board', () => {
     render(
       <HexMapDisplay

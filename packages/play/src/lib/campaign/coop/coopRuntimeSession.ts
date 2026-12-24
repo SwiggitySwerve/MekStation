@@ -12,15 +12,14 @@
 
 import type { IPendingProposal } from '@/lib/multiplayer/server/CampaignGmArbiter';
 import type { ICampaign } from '@/types/campaign/Campaign';
+import type { IMissionForceChosenPayload } from '@/types/campaign/CampaignSync';
 import type {
-  CoopParticipationChoice,
   GmArbitrationMode,
   GmDecision,
   GuestProposalResult,
   IGuestProposal,
 } from '@/types/campaign/CoopCampaign';
 import type { ICoopSession } from '@/types/campaign/CoopSession';
-import type { IForce } from '@/types/campaign/Force';
 
 import { buildCampaignAuthoritativeState } from '@/lib/campaign/coop/campaignAuthoritativeState';
 import { registerActiveCoopHost } from '@/lib/campaign/coop/coopHostRegistry';
@@ -78,12 +77,6 @@ export function getCoopLocalPlayerId(
   session: Pick<ICoopSession, 'mode'>,
 ): 'host' | 'guest' {
   return session.mode === 'host' ? 'host' : 'guest';
-}
-
-export function getCoopOtherPlayerId(
-  session: Pick<ICoopSession, 'mode'>,
-): 'host' | 'guest' {
-  return session.mode === 'host' ? 'guest' : 'host';
 }
 
 export async function openCoopRuntimeSession(
@@ -276,13 +269,9 @@ function sessionClosed(proposalId: string): GuestProposalResult {
 // Participation broadcast
 // =============================================================================
 
-export interface ICoopParticipationRecord {
+export interface ICoopParticipationRecord extends IMissionForceChosenPayload {
   readonly matchId: string;
-  readonly missionId: string;
-  readonly playerId: 'host' | 'guest' | string;
   readonly role: 'host' | 'guest';
-  readonly choice: CoopParticipationChoice;
-  readonly force: IForce;
 }
 
 type ParticipationListener = (
@@ -302,6 +291,15 @@ export function publishCoopParticipation(
   const bucket = getParticipationBucket(record.matchId, record.missionId);
   bucket.records.set(record.playerId, record);
   notifyParticipation(bucket);
+}
+
+/** Forget a player the game master removed from the session. */
+export function dropCoopParticipation(matchId: string, playerId: string): void {
+  participationByMission.forEach((bucket) => {
+    if (bucket.records.get(playerId)?.matchId !== matchId) return;
+    bucket.records.delete(playerId);
+    notifyParticipation(bucket);
+  });
 }
 
 export function getCoopParticipationRecords(

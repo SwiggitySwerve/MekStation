@@ -25,9 +25,12 @@ it is and no build that does not know it acts on it.
 - **Weekly battles** are kept in `contract.battles` (`contractBattles.ts`). The
   list exists only on a contract signed while the option was on, or one that was
   offered a battle later; without it nothing below applies. On Mondays
-  `scenarioGenerationProcessor` may offer each force one battle, by its role. A
+  `scenarioGenerationProcessor` may offer each force one battle, by its role; a
+  force sent to one contract meets only that enemy, and none finds a company on
+  the road. A
   battle can be fought on the seven days after it is offered. Declining it or letting it pass is a
-  refused engagement: -2, like a defeat, and it counts towards enemy morale. A
+  refused engagement if it is a turning point: -2, like a defeat, and it counts
+  towards enemy morale. A
   result that arrives later still replaces the refusal. A contract that ends
   without any battle fought is a partial success at best. MekHQ would call it a
   success; full pay for no fighting is what the option is there to end.
@@ -56,8 +59,21 @@ Solo operations close after one battle and keep the old rules.
   ends brings a ransom offer for the ones it took.
 - **Standing** (`../factionStanding/contractStanding.ts`) moves once for each
   contract, whichever way it ends.
-- **Salvage** follows the negotiated clause: level 0 gives nothing, a higher
-  level the rolled share (`negotiatedContractTerms`).
+- **Terms** (`contractTerms.ts`) are kept in `contract.terms`: pay, repair
+  support, transport, salvage and command rights each stand on a step from 1 to
+  17 of MekHQ's table. An offer is rolled; pay always starts at the full amount.
+  The company may give up four steps on at most two terms, and two steps buy one
+  raise, twice at most. One administrator may haggle once for each offer. A
+  contract without `terms` keeps the salvage it was signed with.
+  - Repair support is taken off the price of parts an open repair lacks, never
+    of spares, and transport off a journey to the contract's system
+    (`employerSupport.ts`). MekHQ pays its support on repair costs; repairs here
+    cost parts instead.
+  - Exchange salvage (step 3) pays the share in cash and leaves the wrecks.
+  - Command rights decide which weekly battles count as lost when refused
+    (`turningPoint`). A battle that is fought always counts.
+- **Signing** costs regard with the faction the contract is against
+  (`standingsAfterAccept`), in the browser and on the server.
 
 Not built: prisoners after a rout and victory-point targets.
 

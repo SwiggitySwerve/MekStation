@@ -15,7 +15,7 @@ export type UnitExitReason = 'ejected' | 'retreated';
  * - `crewActive`: on the field with a pilot who is not unconscious.
  * - `canAct`: crew active and the unit is not shut down. Action queues use this.
  */
-export interface IUnitOperability {
+interface IUnitOperability {
   readonly exitReason: UnitExitReason | null;
   readonly onField: boolean;
   readonly crewActive: boolean;
@@ -52,7 +52,7 @@ export type UnitStanding =
  * `empShutdownTurns` is deliberately not part of it; the heat-startup gate
  * (`shutdownStartup.ts`) is its reader.
  */
-export interface IUnitLifecycle {
+interface IUnitLifecycle {
   readonly standing: UnitStanding;
   /** `pilotConscious !== false`: a missing flag reads as conscious. */
   readonly crewConscious: boolean;

@@ -458,7 +458,10 @@ function applyHitGroup(
     };
   };
   const damageState = {
-    ...buildDamageStateFromUnit(targetStateForDamage),
+    ...buildDamageStateFromUnit(
+      targetStateForDamage,
+      currentSession.currentState.units[input.attackerId]?.position,
+    ),
     turn: input.turn,
   };
   const d6Roller = () => input.diceRoller().dice[0];

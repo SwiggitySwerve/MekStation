@@ -82,7 +82,7 @@ import {
 } from './weaponAttackFiringModes';
 import { evaluateRunnerShotSight } from './weaponAttackLineOfSight';
 
-export type RunnerMountPreShotLegalityResult =
+type RunnerMountPreShotLegalityResult =
   | {
       readonly legal: true;
       readonly deferredWaterInvalid?: IRepresentedWaterAttackInvalidState;

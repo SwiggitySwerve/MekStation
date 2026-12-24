@@ -147,7 +147,6 @@ it('relabels only named unit candidates and keeps order and amounts', () => {
     totalValueEmployer: 200,
     totalValueMercenary: 400,
     hostileTerritoryPenalty: 1,
-    auctionRequired: false,
   };
   const frozen = JSON.stringify({ allocation, report });
   const names = new Map([['o1', 'Atlas AS7-D']]);

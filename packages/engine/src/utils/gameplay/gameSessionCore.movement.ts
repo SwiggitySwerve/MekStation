@@ -20,7 +20,7 @@ export interface IDeclareMovementOptions extends IMovementDeclaredEventOptions {
   readonly movementByUnit?: ReadonlyMap<string, IMovementCapability>;
 }
 
-export type DeclareMovement = (
+type DeclareMovement = (
   session: IGameSession,
   unitId: string,
   from: IHexCoordinate,

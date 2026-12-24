@@ -29,7 +29,6 @@ import {
 } from './tacticalMapProjection.status';
 
 export {
-  formatTacticalProjectionRuleReferenceLabels,
   formatTacticalProjectionRuleReferences,
   formatTacticalProjectionSourceLabels,
   formatTacticalProjectionSourceReferences,
@@ -46,9 +45,7 @@ export type {
   TacticalMapMovementCostProjectionStatus,
   TacticalMapMovementHazardProjectionStatus,
   TacticalMapMovementProjectionStatus,
-  TacticalMapProjectionFrameSource,
   TacticalMapProjectionSourceChannel,
-  TacticalMapProjectionSourceKind,
 } from './tacticalMapProjection.types';
 
 interface BuildTacticalMapHexProjectionInput {

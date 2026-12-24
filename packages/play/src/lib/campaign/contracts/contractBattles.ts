@@ -35,12 +35,26 @@ export function openBattles(
     .sort((a, b) => a.dueOn.localeCompare(b.dueOn));
 }
 
+/** Whether declining the battle or letting it pass counts as losing it. */
+export const refusalCounts = ({ turningPoint }: IContractBattle): boolean =>
+  turningPoint !== false;
+
+/** What missing these battles costs, in a sentence. */
+export function costOfMissing(missed: readonly IContractBattle[]): string {
+  const counting = missed.filter(refusalCounts).length;
+  if (counting === missed.length) return 'A missed battle counts as lost.';
+  return counting === 0
+    ? 'Missing it does not count against the contract.'
+    : `${counting} of them would count as lost.`;
+}
+
 /** Battles declined or let pass, which count against the contract. */
 export const refusedBattles = (
   contract: IContract,
 ): readonly IContractBattle[] =>
   (contract.battles ?? []).filter(
-    ({ matchId, refusedOn }) => matchId === undefined && refusedOn,
+    (battle) =>
+      battle.matchId === undefined && battle.refusedOn && refusalCounts(battle),
   );
 
 /** The open battle asked for, or the most urgent one. */
@@ -91,7 +105,10 @@ export function refuseBattle<T extends IMission>(
 export function refuseOverdueBattles(
   contract: IContract,
   today: Date,
-): { readonly contract: IContract; readonly missed: number } {
+): {
+  readonly contract: IContract;
+  readonly missed: readonly IContractBattle[];
+} {
   const overdue = openBattles(contract).filter(
     ({ dueOn }) => dueOn <= campaignDay(today),
   );
@@ -100,7 +117,7 @@ export function refuseOverdueBattles(
       (current, { id }) => refuseBattle(current, id, today),
       contract,
     ),
-    missed: overdue.length,
+    missed: overdue,
   };
 }
 

@@ -29,8 +29,11 @@ import type {
 } from '@/types/campaign/Salvage';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
+import { recordTransaction } from '@/lib/finances/FinanceService';
 import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
+import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { isContract } from '@/types/campaign/Mission';
+import { Money } from '@/types/campaign/Money';
 import { logger } from '@/utils/logger';
 
 import type {
@@ -193,13 +196,16 @@ function processOutcome(
     salvageAllocations: nextAllocations,
     salvageReports: nextReports,
     salvageReportedBattleIds: [...reported, outcome.matchId],
+    finances: payExchangedSalvage(campaign, persistedAllocation),
     updatedAt: new Date().toISOString(),
   };
 
   const events: IDayEvent[] = [
     {
       type: 'salvage_allocated',
-      description: `Salvage resolved for battle ${outcome.matchId}: ${persistedAllocation.mercenaryAward.candidates.length} merc / ${persistedAllocation.employerAward.candidates.length} employer`,
+      description: persistedAllocation.exchangePaid
+        ? `The employer kept the salvage and paid ${new Money(persistedAllocation.exchangePaid).format()} for your share`
+        : `Salvage resolved for battle ${outcome.matchId}: ${persistedAllocation.mercenaryAward.candidates.length} merc / ${persistedAllocation.employerAward.candidates.length} employer`,
       severity: 'info',
       data: {
         matchId: outcome.matchId,
@@ -227,6 +233,24 @@ function processOutcome(
   };
 }
 
+/** Cash for salvage the employer kept; one ledger entry for each battle. */
+function payExchangedSalvage(
+  { finances, currentDate }: ICampaign,
+  { exchangePaid, pool }: ISalvageAllocation,
+): ICampaign['finances'] {
+  if (!exchangePaid) return finances;
+  return {
+    ...finances,
+    ...recordTransaction(finances, {
+      id: `tx-salvage-exchange-${pool.battleId}`,
+      type: TransactionType.Salvage,
+      amount: new Money(exchangePaid),
+      date: currentDate,
+      description: 'Share of the salvage, paid in cash by the employer',
+    }),
+  };
+}
+
 /** Turn an allocation into the persisted UI-facing report shape. */
 function toReport(allocation: ISalvageAllocation): ISalvageReport {
   const summary = summarizeAllocation(allocation);
@@ -237,7 +261,9 @@ function toReport(allocation: ISalvageAllocation): ISalvageReport {
     totalValueEmployer: summary.totalValueEmployer,
     totalValueMercenary: summary.totalValueMercenary,
     hostileTerritoryPenalty: summary.hostileTerritoryPenalty,
-    auctionRequired: summary.auctionRequired,
+    ...(summary.exchangePaid !== undefined && {
+      exchangePaid: summary.exchangePaid,
+    }),
   };
 }
 

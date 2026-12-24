@@ -34,6 +34,19 @@ export class DatabaseNewerThanAppError extends Error {
 }
 
 /**
+ * Why this build must not open a database that records `fileVersion`, or
+ * null. `knownVersion` defaults to the head of this build's migration ladder.
+ */
+export function newerDatabaseError(
+  fileVersion: number,
+  knownVersion: number = Math.max(...MIGRATIONS.map((m) => m.version)),
+): DatabaseNewerThanAppError | null {
+  return fileVersion > knownVersion
+    ? new DatabaseNewerThanAppError(fileVersion, knownVersion)
+    : null;
+}
+
+/**
  * Database configuration
  */
 export interface IDatabaseConfig {
@@ -187,10 +200,8 @@ export class SQLiteService implements ISQLiteService {
     // newer build. Running on it could pay or settle data this build cannot
     // read, so refuse before touching it (S1b). The caller's catch closes the
     // handle and never replaces the file.
-    const catalogMax = Math.max(...MIGRATIONS.map((m) => m.version));
-    if (currentVersion > catalogMax) {
-      throw new DatabaseNewerThanAppError(currentVersion, catalogMax);
-    }
+    const newer = newerDatabaseError(currentVersion);
+    if (newer) throw newer;
 
     // Run pending migrations. A test-only cap leaves the file one
     // catalog step short; the next uncapped initialize is the same

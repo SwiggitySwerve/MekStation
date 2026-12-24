@@ -234,14 +234,13 @@ describe('coopRuntimeSession', () => {
   });
 
   it('stores per-mission participation records with force contributions', () => {
-    const force = makeForce('force-guest', ['u-guest-1']);
     publishCoopParticipation({
       matchId: 'match-runtime-1',
       missionId: 'mission-alpha',
       playerId: 'guest',
       role: 'guest',
       choice: 'deploy',
-      force,
+      forceId: 'force-guest',
     });
 
     expect(
@@ -250,7 +249,7 @@ describe('coopRuntimeSession', () => {
       expect.objectContaining({
         playerId: 'guest',
         choice: 'deploy',
-        force,
+        forceId: 'force-guest',
       }),
     ]);
   });

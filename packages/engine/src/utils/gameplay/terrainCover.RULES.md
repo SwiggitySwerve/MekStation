@@ -16,7 +16,14 @@ Pinned MegaMek (`config/reference-policy/derivation.json` `goalPins.megamek`):
   this separate target-hex check. See `WeaponAttackAction.java:783–804`,
   `ComputeToHit.java:699–710` and `LosEffects.java:245,1490–1492`.
   See also the [damage rule](damageableCover.RULES.md).
-- **LOS separation and explicit terrain overrides:**
-  `getTargetCoverInfo` reads live `IHexGrid` hexes (including any applied `terrainOverrides`) and checks only `totalEl === targetAbsHeight` with `attackerAbsHeight <= targetAbsHeight` for horizontal cover; higher intervening elevation/buildings are LOS blockers handled separately by `lineOfSight.ts`. Target-hex woods and smoke remain separate `Target Terrain` modifiers, not partial cover.
+- **Horizontal cover comes from the line of sight.** `getTargetCoverInfo` reads
+  live `IHexGrid` hexes (including applied `terrainOverrides`). When target-hex
+  water and building give none, it reports horizontal cover if `calculateLOS`
+  sets `targetPartialCover`: the line is clear, the hex next to the target tops
+  out exactly at the target's height, the attacker is not higher and the target
+  can take cover (`LosEffects.java:1770-1793`; see
+  [line of sight](lineOfSight.RULES.md)). Higher intervening elevation and
+  buildings are LOS blockers handled by `lineOfSight.ts`. Target-hex woods and
+  smoke remain separate `Target Terrain` modifiers, not partial cover.
 - **SuperHeavy Mek height/water limitation:**
   `Mek.java:2163` (`height() == 2`) and `PartialCover.java:89` (depth-2 water covering depth) are not yet modeled in `getTargetCoverInfo` / `lineOfSight.ts` because LOS height remains standard height `1`.

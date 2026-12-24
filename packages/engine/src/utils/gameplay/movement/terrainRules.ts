@@ -112,15 +112,15 @@ export function waterMovementCostModifier(
     : 3;
 }
 
-export const ROAD_LEVEL_DIRT = 3;
-export const ROAD_LEVEL_GRAVEL = 4;
+const ROAD_LEVEL_DIRT = 3;
+const ROAD_LEVEL_GRAVEL = 4;
 const TAC_OPS_INFANTRY_PAVEMENT_BONUS_OPTION_KEYS = new Set([
   'tacopsinfpavebonus',
   'advancedtacopsinfpavebonus',
 ]);
 const PLAYTEST_2_OPTIONAL_RULE_KEY = 'playtest2';
 
-export function isPavedRoadFeature(feature: ITerrainFeature): boolean {
+function isPavedRoadFeature(feature: ITerrainFeature): boolean {
   return (
     feature.type === TerrainType.Road &&
     feature.level !== ROAD_LEVEL_DIRT &&

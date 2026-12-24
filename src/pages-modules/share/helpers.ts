@@ -2,10 +2,6 @@ import type { IShareLink } from '@/types/vault';
 
 import { formatExpiry } from '@/utils/formatting';
 
-export function buildShareUrl(token: string): string {
-  return `mekstation://share/${token}`;
-}
-
 export function getScopeDisplay(link: IShareLink): string {
   switch (link.scopeType) {
     case 'all':

@@ -120,6 +120,7 @@ export function emitLocationDamageEvents<Log extends ICombatLog>(input: {
         location: locationDamage.location,
         damage: locationDamage.damage,
         phaseDamage: locationDamage.phaseDamage,
+        cowlDamage: locationDamage.cowlDamage,
         armorRemaining: locationDamage.armorRemaining,
         structureRemaining: locationDamage.structureRemaining,
         locationDestroyed: locationDamage.destroyed,

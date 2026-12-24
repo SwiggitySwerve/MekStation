@@ -635,9 +635,9 @@ function savedWeaponQuirks(state: UnitState) {
     .weaponQuirks;
 }
 
-// MegaMek's load rule (Entity.java:17256-17315). Dropping a moved weapon's
-// entry deliberately diverges from MegaMekLab, which re-keys it on save.
-describe('weapon quirks stay only where their weapon sits', () => {
+// MegaMek's load rule (Entity.java:17256-17315). A moved weapon takes its
+// quirk with it and the save re-keys it, as MegaMekLab does.
+describe('weapon quirks stay with their weapon', () => {
   it('drops the quirk of a removed weapon and keeps the others', () => {
     const store = nagaStore();
     const before = savedWeaponQuirks(store.getState());
@@ -653,7 +653,7 @@ describe('weapon quirks stay only where their weapon sits', () => {
     expect(after).toEqual(others);
   });
 
-  it('drops the quirk of a moved weapon and never re-keys it (deliberate divergence from MML)', () => {
+  it('re-keys the quirk of a moved weapon to where it now sits', () => {
     const store = nagaStore();
     const before = savedWeaponQuirks(store.getState()) ?? {};
     expect(before).toHaveProperty(['RA:10:CLERLargeLaser']);
@@ -668,13 +668,16 @@ describe('weapon quirks stay only where their weapon sits', () => {
     expect(
       mountAt(store.getState(), MechLocation.RIGHT_TORSO, 5).instanceId,
     ).toBe(laser.instanceId);
-    const after = savedWeaponQuirks(store.getState()) ?? {};
-    expect(after).not.toHaveProperty(['RA:10:CLERLargeLaser']);
-    expect(Object.keys(after).filter((key) => key.startsWith('RT:5:'))).toEqual(
-      [],
-    );
-    const { 'RA:10:CLERLargeLaser': _moved, ...others } = before;
-    expect(after).toEqual(others);
+    const { 'RA:10:CLERLargeLaser': moved, ...others } = before;
+    expect(savedWeaponQuirks(store.getState())).toEqual({
+      ...others,
+      'RT:5:CLERLargeLaser': moved,
+    });
+    // The reopened design keeps it on the same weapon.
+    expect(
+      mountAt(coldReopen(save(store.getState())), MechLocation.RIGHT_TORSO, 5)
+        .weaponQuirks?.ids,
+    ).toEqual(moved);
   });
 
   it('drops the quirk when a different weapon takes the quirked cells', () => {

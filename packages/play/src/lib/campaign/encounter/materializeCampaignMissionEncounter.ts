@@ -33,6 +33,7 @@ import {
   encounterExists,
   encounterFieldsCurrentDesigns,
   encounterWasFought,
+  syncEncounterQuirkRule,
   type FetchImpl,
   validateExistingEncounter,
 } from './materializeCampaignMissionEncounter.api';
@@ -54,7 +55,8 @@ import {
 type CampaignMissionSource = Pick<
   ICampaign,
   'id' | 'name' | 'missions' | 'refitOrders'
->;
+> &
+  Partial<Pick<ICampaign, 'options'>>;
 
 export interface MaterializeCampaignMissionEncounterInput {
   readonly campaign: CampaignMissionSource;
@@ -270,6 +272,7 @@ export async function materializeCampaignMissionEncounter({
         ) {
           continue;
         }
+        await syncEncounterQuirkRule(scenarioId, campaign.options, fetchImpl);
         logger.diagnostic({
           level: 'info',
           service: MATERIALIZER_LOG_SERVICE,

@@ -64,6 +64,10 @@ import {
 } from '@/types/gameplay';
 import { vibrobladeOrderArm } from '@/types/gameplay/GameSessionStatusEvents';
 import { plural } from '@/utils/formatting/plural';
+import {
+  isMountOrder,
+  mountOrderText,
+} from '@/utils/gameplay/directionalTorsoMounts';
 
 import { humanLocation } from './damageFeedback';
 import { rollComparison } from './rollReadout';
@@ -147,6 +151,8 @@ const UNIT_ORDER_LOG_TEXT: Readonly<Record<UnitOrder, string>> = {
   eccm: 'ECM suite on ECCM from next turn',
   'ecm-eccm': 'ECM suite on ECM & ECCM from next turn',
   'ecm-off': 'ECM suite off from next turn',
+  'target-long': 'Targeting set to long range from next turn',
+  'target-short': 'Targeting set to short range from next turn',
   'shut-down': 'Shut down',
   'start-up': 'Started up',
   dodge: 'Dodging: +2 to physical attacks against it this turn',
@@ -169,11 +175,13 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.EquipmentSwitched]: condition<IEquipmentSwitchedPayload>(
     'Equipment order',
     (p, name) =>
-      vibrobladeOrderArm(p.weaponId)
-        ? `${name(p.unitId)} switches its vibroblade ${p.on ? 'on' : 'off'}`
-        : p.weaponId
-          ? `${name(p.unitId)} ${p.on ? 'charges a PPC capacitor' : 'lets a PPC capacitor charge go'}`
-          : `${name(p.unitId)} switches its Blue Shield ${p.on ? 'on' : 'off'} from next turn`,
+      p.weaponId && isMountOrder(p.weaponId)
+        ? `${name(p.unitId)} ${mountOrderText(p.weaponId, p.on)}`
+        : vibrobladeOrderArm(p.weaponId)
+          ? `${name(p.unitId)} switches its vibroblade ${p.on ? 'on' : 'off'}`
+          : p.weaponId
+            ? `${name(p.unitId)} ${p.on ? 'charges a PPC capacitor' : 'lets a PPC capacitor charge go'}`
+            : `${name(p.unitId)} switches its Blue Shield ${p.on ? 'on' : 'off'} from next turn`,
   ),
   [GameEventType.BlueShieldChecked]: condition<IBlueShieldCheckedPayload>(
     'Blue Shield',

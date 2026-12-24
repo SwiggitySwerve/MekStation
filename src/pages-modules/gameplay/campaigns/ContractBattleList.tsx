@@ -6,7 +6,10 @@ import { useStore } from 'zustand';
 import type { IContract } from '@/types/campaign/Mission';
 
 import { DialogTemplate } from '@/components/ui/DialogTemplate';
-import { openBattles } from '@/lib/campaign/contracts/contractBattles';
+import {
+  openBattles,
+  refusalCounts,
+} from '@/lib/campaign/contracts/contractBattles';
 import { declineContractBattle } from '@/stores/campaign/contractBattleActions';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
@@ -121,8 +124,11 @@ export function ContractBattleList({
         }
       >
         <p className="text-text-theme-secondary text-sm">
-          It counts as a lost battle on this contract and can raise the
-          enemy&apos;s morale at the start of the next month.
+          {battles.some(
+            (battle) => battle.id === declining && !refusalCounts(battle),
+          )
+            ? 'It does not count against the contract.'
+            : "It counts as a lost battle on this contract and can raise the enemy's morale at the start of the next month."}
         </p>
       </DialogTemplate>
     </section>

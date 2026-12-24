@@ -38,6 +38,7 @@ import {
   lastBattleDay,
   offerBattle,
 } from '@/lib/campaign/contracts/contractBattles';
+import { recommendedVerdict } from '@/lib/campaign/contracts/contractCompletion';
 import {
   IDayEvent,
   IDayProcessor,
@@ -109,8 +110,9 @@ function deriveCombatTeamsFromForces(
  * Get combat teams for a contract.
  *
  * `campaign.combatTeams` holds the roles the player assigned. Every other
- * standard force with units is on the front line. All teams apply to every
- * contract.
+ * standard force with units is on the front line. A force the player sent to a
+ * contract (`ICombatTeam.contractId`) meets only that contract's enemy until
+ * the contract is over; every other force meets the enemy of every contract.
  *
  * @param campaign - The campaign (contains combat teams / forces)
  * @param contract - The contract to get teams for
@@ -118,8 +120,9 @@ function deriveCombatTeamsFromForces(
  */
 export function getCombatTeamsForContract(
   campaign: ICampaign,
-  _contract: IContract,
+  contract: IContract,
 ): readonly ICombatTeam[] {
+  const running = new Set(selectActiveContracts(campaign).map(({ id }) => id));
   const assigned = (campaign.combatTeams ?? []).filter(
     ({ forceId }) => campaign.forces.get(forceId)?.unitIds.length !== 0,
   );
@@ -128,7 +131,12 @@ export function getCombatTeamsForContract(
     ...deriveCombatTeamsFromForces(campaign).filter(
       ({ forceId }) => !assigned.some((team) => team.forceId === forceId),
     ),
-  ];
+  ].filter(
+    ({ contractId }) =>
+      contractId === undefined ||
+      contractId === contract.id ||
+      !running.has(contractId),
+  );
 }
 
 /**
@@ -155,6 +163,25 @@ export function enemyStrengthPercent(
     Math.round((opForBV / playerBV) * 100) +
     5 * MORALE_VALUES[contract.moraleLevel ?? AtBMoraleLevel.STALEMATE]
   );
+}
+
+/**
+ * Whether refusing a new battle counts as losing it, by who commands. MekHQ
+ * StratConRulesManager.java:716-739 (e7adc2c); its victory points are our
+ * contract score here.
+ */
+function isTurningPoint(contract: IContract, random: RandomFn): boolean {
+  switch (contract.commandRights) {
+    case 'Integrated':
+      return true;
+    case 'House':
+    case 'Liaison':
+      return random() < 1 / 3;
+    case 'Independent': {
+      const standing = recommendedVerdict(contract);
+      return standing.kind !== 'recommended' || standing.score <= 0;
+    }
+  }
 }
 
 /**
@@ -238,6 +265,7 @@ function runScenarioGeneration(
   date: Date,
   random: RandomFn,
 ): IDayProcessorResult {
+  const commandRoll = createDailyRandom(campaign, date, 'turning-points');
   const events: IDayEvent[] = [];
   let missions = campaign.missions;
 
@@ -248,6 +276,13 @@ function runScenarioGeneration(
 
   // Gate 2: Only run if AtB scenarios are enabled
   if (!campaign.options?.useAtBScenarios) {
+    return { events, campaign };
+  }
+
+  // Gate 3: no battle finds a company on the road, where it could only be
+  // missed. MekHQ asks the same of a contract's force
+  // (ContractUtilities.java:159-162 hasArrivedAtContractLocation, e7adc2c).
+  if (campaign.arrivesOn && date < new Date(campaign.arrivesOn)) {
     return { events, campaign };
   }
 
@@ -314,6 +349,9 @@ function runScenarioGeneration(
         // `playerBV` is a stand-in, so only its share of the enemy is kept.
         // The launch applies that share to the units the player sends.
         strengthPercent: enemyStrengthPercent(contract, opForBV, playerBV),
+        ...(contract.terms && {
+          turningPoint: isTurningPoint(contract, commandRoll),
+        }),
         offeredOn: campaignDay(date),
         dueOn: lastBattleDay(date),
       });

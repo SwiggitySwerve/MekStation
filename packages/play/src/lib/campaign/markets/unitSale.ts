@@ -9,6 +9,7 @@
  * make a unit damaged, as they do not in MekHQ.
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
+import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 
 import {
   equipmentPriceMultiplier,
@@ -19,6 +20,10 @@ import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
 import { NEW_UNIT_MAINTENANCE } from '@/types/campaign/quality/IUnitQuality';
 import { PartQuality } from '@/types/campaign/quality/PartQuality';
+import {
+  campaignUnitQuirks,
+  saleQuirkModifiers,
+} from '@/utils/gameplay/quirkModifiers';
 
 import { isOpenRefitOrder } from '../refit/refitPipeline';
 import { localMarketRefusal } from './offerLifecycle';
@@ -37,10 +42,18 @@ const QUALITY_PRICE: Readonly<Record<PartQuality, number>> = {
   [PartQuality.F]: 1.8,
 };
 
+/** The part of its new price that something of this quality sells for. */
+export const usedPriceShare = (
+  options: Pick<ICampaignOptions, 'usedEquipmentMultiplier'>,
+  quality: PartQuality,
+): number => (options.usedEquipmentMultiplier ?? 0.5) * QUALITY_PRICE[quality];
+
 export interface IUnitSaleValue {
   readonly price: number;
   readonly quality: PartQuality;
   readonly damaged: boolean;
+  /** The quirk multipliers in the price, as the player reads them. */
+  readonly quirks: readonly string[];
 }
 
 /** True when structure or a component of the unit still needs repair. */
@@ -65,22 +78,27 @@ export function isUnitDamagedForSale(
 export function unitSaleValue(
   campaign: ICampaign,
   unitId: string,
-  design: IDesignTechnology,
+  design: IDesignTechnology & { readonly quirks?: readonly string[] },
   newPrice: number,
 ): IUnitSaleValue {
   const { options } = campaign;
   const { quality } =
     campaign.unitMaintenance?.[unitId] ?? NEW_UNIT_MAINTENANCE;
   const damaged = isUnitDamagedForSale(campaign, unitId);
+  const quirks = saleQuirkModifiers(
+    campaignUnitQuirks(options, design.quirks),
+    campaign.currentDate.getUTCFullYear(),
+  );
   return {
     quality,
     damaged,
+    quirks: quirks.map(({ label }) => label),
     price: Math.round(
       newPrice *
         equipmentPriceMultiplier(options, '', design) *
-        (options.usedEquipmentMultiplier ?? 0.5) *
-        QUALITY_PRICE[quality] *
-        (damaged ? (options.damagedEquipmentMultiplier ?? 0.33) : 1),
+        usedPriceShare(options, quality) *
+        (damaged ? (options.damagedEquipmentMultiplier ?? 0.33) : 1) *
+        quirks.reduce((product, { multiplier }) => product * multiplier, 1),
     ),
   };
 }

@@ -12,12 +12,16 @@
 import type Database from 'better-sqlite3';
 
 import type { SQLiteEventJournalWriter } from '@/lib/events/journal/SQLiteEventJournalWriter';
+import type { ICampaignEvent } from '@/types/campaign/CampaignSync';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
+import { newBattleResults } from '@/lib/campaign/coop/coopBattleResult';
+import { freezeCampaignEvent } from '@/lib/campaign/sync/campaignEventScope';
 import { ROOT_EVENT_BRANCH_ID } from '@/lib/events/journal/EventJournalContract';
 import { writeCampaignMigrationMarker } from '@/services/campaignPersistence/CampaignMigrationMarkerStore';
 import {
   campaignRecordRow,
+  readCampaign,
   type CampaignSaveResult,
 } from '@/services/campaignPersistence/CampaignPersistenceService';
 
@@ -63,13 +67,40 @@ function campaignRootRevision(
 }
 
 /**
+ * One `BattleResultRecorded` per battle this co-op record counts and the
+ * stored row does not, from `sequence` on. Read before the row is written.
+ */
+function battleResultEvents(
+  record: SerializedCampaign,
+  sequence: number,
+  ts: string,
+): readonly ICampaignEvent[] {
+  if (!record.body.coopSession) return [];
+  const stored = readCampaign(record.campaignId);
+  if (stored.kind !== 'ok') return [];
+  return newBattleResults(stored.record.body, record.body).map(
+    (payload, index) =>
+      freezeCampaignEvent({
+        sequence: sequence + index,
+        campaignId: record.campaignId,
+        ts,
+        authorPlayerId: 'system',
+        type: 'BattleResultRecorded',
+        scope: 'campaign',
+        payload,
+      }),
+  );
+}
+
+/**
  * Save `envelope` at `baseVersion` and append its snapshot in one immediate
  * transaction the journal writer owns. The snapshot is the planned record's
  * projection with the journal's current pilots, contracts and salvage pool.
  * A refused plan or projection returns before anything is written. A
  * checkpoint appends at the stream's next
  * sequence; a genesis at sequence 0, and a committed genesis also writes
- * the journal-native marker on the same handle. A genesis refused by the
+ * the journal-native marker on the same handle. A co-op record that counts
+ * new battles appends their results ahead of the snapshot. A genesis refused by the
  * revision or command-identity guard keeps the row and writes no marker
  * (what such a create did before); any other append that does not commit
  * throws, and a throw rolls back the row, the append and the marker.
@@ -120,10 +151,16 @@ export async function saveCampaignRecordThroughJournal(
       const record = pin
         ? withNewCampaignRules(plan.record)
         : withJournalHouseRules(plan.record, journalState);
+      // Results go first: the log stamps the state's digest on the batch's
+      // last event, and a reader accepts a snapshot only with its digest.
+      const next = genesis ? 0 : campaignRootRevision(db, campaignId);
+      const results = genesis
+        ? []
+        : battleResultEvents(record, next, input.occurredAt);
       const snapshot = campaignSnapshotCommand({
         envelope: record,
         purpose: input.purpose,
-        sequence: genesis ? 0 : campaignRootRevision(db, campaignId),
+        sequence: next + results.length,
         occurredAt: input.occurredAt,
         journalState: pin
           ? { ...journalState, houseRules: record.body.houseRules }
@@ -135,7 +172,10 @@ export async function saveCampaignRecordThroughJournal(
       return {
         kind: 'ready',
         context: { record, pin },
-        raw: toJournalBatch(snapshot),
+        raw: toJournalBatch({
+          ...snapshot,
+          events: [...results, ...snapshot.events],
+        }),
       };
     },
     (db, { record, pin }, append) => {

@@ -62,7 +62,7 @@ import {
 } from './pilotingSkillRolls';
 
 /** A move about to be made, with the MP its route costs. */
-export interface IBoostedMove {
+interface IBoostedMove {
   readonly unit: IUnitGameState;
   /** The capability the move was validated with. */
   readonly capability: IMovementCapability | undefined;

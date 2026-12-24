@@ -36,7 +36,7 @@ export interface IAIAdvancedContext {
   readonly occupants?: readonly IAIUnitState[];
 }
 
-export interface IAIMovementPostureOptions {
+interface IAIMovementPostureOptions {
   readonly turnRules: IGroundTurnRules;
   readonly standingCost: number;
   readonly startsAfterStanding: boolean;

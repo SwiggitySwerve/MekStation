@@ -5,7 +5,6 @@ import {
   IGameEvent,
   IPhysicalAttackDeclaredPayload,
   IPhysicalAttackResolvedPayload,
-  INeuralInterfaceStateChangedPayload,
   IRetreatTriggeredPayload,
   IUnitEjectedPayload,
   IUnitRetreatedPayload,
@@ -40,7 +39,7 @@ export function createPhysicalAttackLockedEvent(
  * Per `implement-physical-attack-phase` task 2.4: emitted when a unit
  * declares a physical attack (punch / kick / charge / DFA / push / melee).
  */
-export interface ICreatePhysicalAttackDeclaredEventInput {
+interface ICreatePhysicalAttackDeclaredEventInput {
   readonly gameId: string;
   readonly sequence: number;
   readonly turn: number;
@@ -150,7 +149,7 @@ export function createPhysicalAttackDeclaredEvent(
  * physical attack is resolved (hit or miss). On hit, `damage` and
  * `location` are set; on miss they're omitted.
  */
-export interface ICreatePhysicalAttackResolvedEventInput {
+interface ICreatePhysicalAttackResolvedEventInput {
   readonly gameId: string;
   readonly sequence: number;
   readonly turn: number;
@@ -280,7 +279,7 @@ export function createPhysicalAttackResolvedEvent(
  * the phase at the time of trigger so replay consumers can show "X
  * started retreating during Movement on turn 4".
  */
-export interface ICreateRetreatTriggeredEventInput extends IGameplayEventContext {
+interface ICreateRetreatTriggeredEventInput extends IGameplayEventContext {
   readonly edge: 'north' | 'south' | 'east' | 'west';
   readonly reason: 'structural_threshold' | 'vital_crit';
 }
@@ -375,55 +374,6 @@ export function createUnitEjectedEvent(
       turn,
       phase,
       unitId,
-    ),
-    payload,
-  };
-}
-
-export interface ICreateNeuralInterfaceStateChangedEventInput extends IGameplayEventContext {
-  readonly active: boolean;
-  readonly reason: INeuralInterfaceStateChangedPayload['reason'];
-}
-
-export function createNeuralInterfaceStateChangedEvent(
-  input: ICreateNeuralInterfaceStateChangedEventInput | string,
-  ...legacy:
-    | []
-    | [
-        sequence: number,
-        turn: number,
-        phase: GamePhase,
-        unitId: string,
-        active: boolean,
-        reason: INeuralInterfaceStateChangedPayload['reason'],
-      ]
-): IGameEvent {
-  const [sequence, turn, phase, unitId, active, reason] = legacy as [
-    number,
-    number,
-    GamePhase,
-    string,
-    boolean,
-    INeuralInterfaceStateChangedPayload['reason'],
-  ];
-  const eventInput =
-    typeof input !== 'string'
-      ? input
-      : { gameId: input, sequence, turn, phase, unitId, active, reason };
-  const payload: INeuralInterfaceStateChangedPayload = {
-    unitId: eventInput.unitId,
-    active: eventInput.active,
-    turn: eventInput.turn,
-    reason: eventInput.reason,
-  };
-  return {
-    ...createEventBase(
-      eventInput.gameId,
-      eventInput.sequence,
-      GameEventType.NeuralInterfaceStateChanged,
-      eventInput.turn,
-      eventInput.phase,
-      eventInput.unitId,
     ),
     payload,
   };

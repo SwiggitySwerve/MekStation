@@ -107,8 +107,8 @@ export const GENERAL_EVENT_OPTIONS: Record<string, ICampaignOptionMeta> = {
   useRandomEvents: {
     key: 'useRandomEvents',
     group: OptionGroupId.Events,
-    label: 'Use Random Events',
-    description: 'Whether to use random events',
+    label: 'Calendar Events',
+    description: 'The day report tells of holidays and moments in history.',
     type: 'boolean',
     defaultValue: defaults.useRandomEvents,
   },
@@ -124,8 +124,8 @@ export const GENERAL_EVENT_OPTIONS: Record<string, ICampaignOptionMeta> = {
   useLifeEvents: {
     key: 'useLifeEvents',
     group: OptionGroupId.Events,
-    label: 'Use Life Events',
-    description: 'Whether to use life random events',
+    label: 'Holidays',
+    description: "New Year's Day, Commander's Day and the like are celebrated.",
     type: 'boolean',
     defaultValue: defaults.useLifeEvents,
   },
@@ -141,8 +141,9 @@ export const GENERAL_EVENT_OPTIONS: Record<string, ICampaignOptionMeta> = {
   simulateGrayMonday: {
     key: 'simulateGrayMonday',
     group: OptionGroupId.Events,
-    label: 'Simulate Gray Monday',
-    description: 'Whether to simulate Gray Monday historical event',
+    label: 'Gray Monday',
+    description:
+      'In August 3132 the banks fail, and the company loses 99% of its money.',
     type: 'boolean',
     defaultValue: defaults.simulateGrayMonday,
   },

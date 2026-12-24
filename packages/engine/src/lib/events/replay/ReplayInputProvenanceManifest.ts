@@ -83,6 +83,8 @@ export const REPLAY_INPUT_PROVENANCE_MANIFEST = {
   // no randomness, catalog, or clock feeds it.
   ParticipantRemoved: NONE,
   CampaignMissionLaunched: NONE,
+  MissionForceChosen: NONE,
+  BattleResultRecorded: NONE,
   CampaignSnapshotPublished: provenance({ catalogRules: ['state'] }),
 
   // Combat lifecycle / initiative.

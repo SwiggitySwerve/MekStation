@@ -33,7 +33,10 @@ const UtilityEjectCommand: ITacticalCommand = {
   confirmationDetail:
     'The pilot will leave this unit and it will be out of the battle.',
   undoable: false,
-  availability: activeUnitTurnAvailability,
+  availability: (ctx) =>
+    ctx.activeUnitCannotEject
+      ? { available: false, reason: 'This unit has no ejection system.' }
+      : activeUnitTurnAvailability(ctx),
   commit: commitStaticAction('eject'),
 };
 

@@ -514,13 +514,13 @@ export function routeLegMemoized(
 // ---------------------------------------------------------------------------
 
 /** One still-affordable budget the placeable-hex set is computed against. */
-export interface IAffordableBudgetProjection {
+interface IAffordableBudgetProjection {
   readonly mode: MovementType;
   /** Damage/heat-adjusted budget MP for the mode (from `movement-system`). */
   readonly budgetMp: number;
 }
 
-export interface IPlaceableHexRequest {
+interface IPlaceableHexRequest {
   readonly unit: IUnitGameState;
   readonly grid: IHexGrid;
   readonly capability: IMovementCapability;

@@ -57,14 +57,14 @@ export function physicalContextByInteractiveSessionUnit(
   );
 }
 
-export function waterDepthAtInteractiveSession(
+function waterDepthAtInteractiveSession(
   context: IInteractiveSessionRuntimeContext,
   position: IHexCoordinate,
 ): number {
   return waterDepthAt(context.grid, position);
 }
 
-export function environmentHeatEffectAtInteractiveSession(
+function environmentHeatEffectAtInteractiveSession(
   context: IInteractiveSessionRuntimeContext,
   position: IHexCoordinate,
 ): number {

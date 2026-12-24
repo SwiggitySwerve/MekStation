@@ -12,7 +12,7 @@ import type { PhysicalAttackLimb, PhysicalAttackType } from './types';
 import { carriedWeaponLimb, isPhysicalWeaponAttack } from './carriedWeapons';
 
 export const BASE_ALLOWED_PHYSICAL_ATTACKS = 1;
-export const MELEE_MASTER_ALLOWED_PHYSICAL_ATTACKS = 2;
+const MELEE_MASTER_ALLOWED_PHYSICAL_ATTACKS = 2;
 
 export function getAllowedPhysicalAttackCount(
   abilities: readonly string[] = [],

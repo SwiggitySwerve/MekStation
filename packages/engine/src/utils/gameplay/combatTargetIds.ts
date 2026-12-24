@@ -13,7 +13,7 @@ import { combatProjectionStateInputs } from './combatProjection.state';
 import { selectCombatProjectionWeapons } from './combatProjection.weaponSelection';
 import { hexesInRange } from './hexMath';
 
-export interface IDeriveValidWeaponTargetIdsParams {
+interface IDeriveValidWeaponTargetIdsParams {
   readonly currentState: IGameSession['currentState'];
   readonly selectedUnitId: string | null;
   readonly tokens: readonly IUnitToken[];

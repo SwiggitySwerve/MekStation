@@ -16,9 +16,9 @@ export type JumpJetAttackInvalidReason =
 
 export type JumpJetAttackSelectedLeg = 'left' | 'right' | 'both';
 
-export type JumpJetAttackModifierReason = 'JumpJetAttack' | 'AttackerProne';
+type JumpJetAttackModifierReason = 'JumpJetAttack' | 'AttackerProne';
 
-export interface IJumpJetAttackEligibilityInput {
+interface IJumpJetAttackEligibilityInput {
   readonly tacOpsJumpJetAttackEnabled?: boolean;
   readonly commonImpossible?: boolean;
   readonly attackerIsLandAirMek?: boolean;
@@ -40,13 +40,13 @@ export interface IJumpJetAttackEligibilityInput {
   readonly targetDirectlyBehindFeet?: boolean;
 }
 
-export interface IJumpJetAttackEligibilityResult {
+interface IJumpJetAttackEligibilityResult {
   readonly allowed: boolean;
   readonly reason?: string;
   readonly reasonCode?: JumpJetAttackInvalidReason;
 }
 
-export interface IJumpJetAttackDamageInput {
+interface IJumpJetAttackDamageInput {
   readonly selectedLeg: JumpJetAttackSelectedLeg;
   readonly leftReadyJumpJetCount?: number;
   readonly rightReadyJumpJetCount?: number;
@@ -54,18 +54,18 @@ export interface IJumpJetAttackDamageInput {
   readonly rightLegWet?: boolean;
 }
 
-export interface IJumpJetAttackModifier {
+interface IJumpJetAttackModifier {
   readonly value: number;
   readonly reasonCode: JumpJetAttackModifierReason;
   readonly description: string;
 }
 
-export interface IJumpJetAttackToHitModifierInput {
+interface IJumpJetAttackToHitModifierInput {
   readonly attackerProne?: boolean;
   readonly targetIsBuildingFuelTankOrGunEmplacement?: boolean;
 }
 
-export interface IJumpJetAttackToHitModifierResult {
+interface IJumpJetAttackToHitModifierResult {
   readonly automaticSuccess: boolean;
   readonly automaticSuccessReason?: string;
   readonly automaticSuccessReasonCode?: 'AdjacentBuilding';

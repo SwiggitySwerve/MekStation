@@ -601,20 +601,6 @@ describe('CompendiumAdapter', () => {
       expect(result.gyroType).toBe('Heavy-Duty Gyro');
     });
 
-    it('should preserve no-arms quirk as represented stand-up capability', () => {
-      const result = adaptUnitFromData({
-        ...createAtlasData(),
-        quirks: ['no_arms'],
-      } as unknown as IFullUnit);
-
-      expect(result.standUpCapability).toEqual({
-        noMinimalArmsQuirk: true,
-      });
-      expect(toMovementCapability(result).standUpCapability).toEqual({
-        noMinimalArmsQuirk: true,
-      });
-    });
-
     it('should preserve represented TacOps stand-up arm actuator source fields', () => {
       const result = adaptUnitFromData({
         ...createAtlasData(),

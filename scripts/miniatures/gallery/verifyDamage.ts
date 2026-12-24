@@ -95,7 +95,7 @@ export function createDamageCheck(
   const input = {
     assetId: table.chassisId,
     level,
-    table,
+    table: { ...table, hardpoints: ordinary },
     bodySurfaces: [],
     loadout,
     tonnage: sizing.tonnage,

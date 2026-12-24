@@ -25,6 +25,17 @@ export const CONTRACT_TYPES: readonly string[] = Object.freeze([
   'Escort',
 ]);
 
+export const CLAN_EMPLOYERS: readonly string[] = Object.freeze([
+  'Wolf',
+  'Jade Falcon',
+  'Ghost Bear',
+]);
+
+export const MERCENARY_EMPLOYERS: readonly string[] = Object.freeze([
+  'Kell Hounds',
+  "Wolf's Dragoons",
+]);
+
 /**
  * Available employer factions for random selection.
  */
@@ -35,13 +46,8 @@ export const EMPLOYER_FACTIONS: readonly string[] = Object.freeze([
   'Liao',
   'Marik',
   'Kurita',
-  // Clans
-  'Wolf',
-  'Jade Falcon',
-  'Ghost Bear',
-  // Mercenary
-  'Kell Hounds',
-  "Wolf's Dragoons",
+  ...CLAN_EMPLOYERS,
+  ...MERCENARY_EMPLOYERS,
 ]);
 
 /**

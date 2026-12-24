@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-/** Reproduce the portable fixtures through the production family serializers. */
+/** Build one example portable unit document per family through the production family serializers. */
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -143,19 +143,14 @@ export async function generatePortableUnitExamples(): Promise<
   ) as Record<UnitFamily, string>;
 }
 
+// Prints the example for the family named on the command line; writes no file.
 if (require.main === module) {
   generatePortableUnitExamples()
     .then((examples) => {
-      const directory = path.join(process.cwd(), 'docs/data/examples');
-      const check = process.argv.includes('--check');
-      if (!check) fs.mkdirSync(directory, { recursive: true });
-      for (const family of UNIT_FAMILIES) {
-        const file = path.join(directory, `${family}.json`);
-        if (check) {
-          if (fs.readFileSync(file, 'utf8') !== examples[family])
-            throw new Error(`Example drift: ${family}`);
-        } else fs.writeFileSync(file, examples[family]);
-      }
+      const family = UNIT_FAMILIES.find((name) => name === process.argv[2]);
+      if (!family)
+        throw new Error(`Name one family: ${UNIT_FAMILIES.join(', ')}`);
+      process.stdout.write(examples[family]);
     })
     .catch((error: unknown) => {
       process.stderr.write(String(error) + '\n');

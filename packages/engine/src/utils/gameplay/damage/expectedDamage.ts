@@ -441,7 +441,7 @@ export function damageVariance(
  * For non-cluster weapons this returns `{mean: 1, stddev: 0}` — every
  * shot lands one "hit" by definition.
  */
-export interface IClusterHitStats {
+interface IClusterHitStats {
   readonly mean: number;
   readonly stddev: number;
 }

@@ -22,6 +22,7 @@ import { deriveState } from '@/utils/gameplay/gameState';
 type CreatedUnit = IGameCreatedPayload['units'][number];
 
 const OWNER_ONLY_FIELDS = [
+  'abilities',
   'customUnitDefinition',
   'criticalSlotManifest',
   'weaponLocationById',

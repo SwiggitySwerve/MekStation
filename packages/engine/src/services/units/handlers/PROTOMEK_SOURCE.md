@@ -38,8 +38,6 @@ engine tag does not determine it. Construction errors remain attached to
 loaded designs; the existing two-to-nine-ton and Glider rules are not an
 upstream-validity claim.
 
-This slice does not establish internal structure, resolved equipment/mount
+Not established: internal structure, resolved equipment/mount
 qualifiers, mass, cost, BV, native import-to-store, save/reload or full export
-parity. The handler's standard-format deserializer remains unimplemented.
-The scoped exporter tests use explicit store projections, not a production
-source-to-editor path. These gaps remain in the all-family execution ledger.
+parity. The handler's standard-format deserializer is unimplemented.

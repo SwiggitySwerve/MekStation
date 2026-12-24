@@ -49,7 +49,7 @@ export type GearOrder =
   | { readonly kind: 'SwitchStealthArmor'; readonly on: boolean }
   | { readonly kind: 'UnitOrder'; readonly order: 'ecm' | 'eccm' };
 
-export interface IGearSituation {
+interface IGearSituation {
   /** The battle with only the units this side knows of. */
   readonly known: IGameState;
   readonly unit: IUnitGameState;

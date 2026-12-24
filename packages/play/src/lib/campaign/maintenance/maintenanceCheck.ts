@@ -1,7 +1,8 @@
 /**
  * One maintenance check of a unit, after MekHQ e7adc2c6f Maintenance.java:
  * 548-690. MekHQ checks each part; a campaign here keeps one quality for the
- * whole unit, so it makes one check. Damage from a very bad check is left out.
+ * whole unit, so it makes one check, and what that check breaks is one part of
+ * the unit (`maintenanceDamage.ts`).
  */
 import {
   PartQuality,
@@ -31,30 +32,70 @@ const MARGINS: Readonly<
   [PartQuality.F]: { rise: Infinity, fall: -2 },
 };
 
+/**
+ * The damage below each margin, the worst first (Maintenance.java:580-659,
+ * without the milder unofficial rule). Four points destroy the part.
+ */
+const DAMAGE: Readonly<
+  Record<PartQuality, readonly (readonly [below: number, points: number])[]>
+> = {
+  [PartQuality.A]: [
+    [-6, 4],
+    [-4, 3],
+    [-3, 2],
+    [-1, 1],
+  ],
+  [PartQuality.B]: [
+    [-6, 2],
+    [-2, 1],
+  ],
+  [PartQuality.C]: [
+    [-6, 2],
+    [-3, 1],
+  ],
+  [PartQuality.D]: [[-4, 1]],
+  [PartQuality.E]: [[-5, 1]],
+  [PartQuality.F]: [[-6, 1]],
+};
+
+/** What a check at this margin breaks, in points; 0 for most checks. */
+export function maintenanceDamage(
+  quality: PartQuality,
+  margin: number,
+): number {
+  return DAMAGE[quality].find(([below]) => margin < below)?.[1] ?? 0;
+}
+
 export interface IMaintenanceCheckInput {
   readonly quality: PartQuality;
   /** The technician's skill number; absent when nobody had time. */
   readonly techSkill?: number;
   /** The campaign could not pay for its maintenance. */
   readonly unpaid: boolean;
+  /** The sum of the unit's quirk modifiers. */
+  readonly quirkModifier?: number;
 }
 
 export interface IMaintenanceCheckResult {
   readonly roll: number;
   readonly targetNumber: number;
   readonly quality: PartQuality;
+  /** Points of damage to one part. */
+  readonly damage: number;
 }
 
 export function maintenanceTarget({
   quality,
   techSkill,
   unpaid,
+  quirkModifier = 0,
 }: IMaintenanceCheckInput): number {
   return (
     (techSkill ?? UNMAINTAINED_TARGET) +
     MAINTENANCE_BONUS +
     QUALITY_TN_MODIFIER[quality] +
-    (unpaid ? 1 : 0)
+    (unpaid ? 1 : 0) +
+    quirkModifier
   );
 }
 
@@ -70,6 +111,7 @@ export function checkMaintenance(
   return {
     roll,
     targetNumber,
+    damage: maintenanceDamage(input.quality, margin),
     quality:
       margin >= rise
         ? improveQuality(input.quality)

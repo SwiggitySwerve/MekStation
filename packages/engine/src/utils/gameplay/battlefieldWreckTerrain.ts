@@ -31,7 +31,7 @@ type BattleWreckExcludedKind = NonNullable<
   IUnitGameState['combatState']
 >['kind'];
 
-export interface IBattlefieldWreckUnitProfile {
+interface IBattlefieldWreckUnitProfile {
   readonly unitId: string;
   readonly position?: IHexCoordinate;
   readonly weightTons?: number;
@@ -41,7 +41,7 @@ export interface IBattlefieldWreckUnitProfile {
   readonly sourceEventId?: string;
 }
 
-export type BattlefieldWreckTerrainReason =
+type BattlefieldWreckTerrainReason =
   | 'option_disabled'
   | 'missing_position'
   | 'missing_hex'
@@ -50,7 +50,7 @@ export type BattlefieldWreckTerrainReason =
   | 'already_rough'
   | 'terrain_updated';
 
-export interface IBattlefieldWreckTerrainResult {
+interface IBattlefieldWreckTerrainResult {
   readonly changed: boolean;
   readonly reason: BattlefieldWreckTerrainReason;
   readonly unitId?: string;
@@ -68,7 +68,7 @@ function normalizeOptionalRule(rule: string): string {
   return rule.toLowerCase().replace(/[^a-z0-9]+/g, '');
 }
 
-export function hasBattlefieldWreckOptionalRule(
+function hasBattlefieldWreckOptionalRule(
   optionalRules: readonly string[] = [],
 ): boolean {
   return optionalRules.some((rule) =>
