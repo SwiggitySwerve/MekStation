@@ -17,8 +17,6 @@ import {
   MERCENARY_EMPLOYERS,
 } from './contractMarketConstants';
 
-/** How far from the company MekHQ looks (CampaignOption.java:1025-1026). */
-const SEARCH_RADIUS_LY = 800;
 /** MHQConstants.java:56-57; the larger of the two sides counts. */
 const BORDER_LY = 60;
 const CLAN_BORDER_LY = 90;
@@ -39,7 +37,12 @@ const NOBODY = ['ABN', 'PIR'];
 interface ICompany {
   readonly currentSystemId?: string;
   readonly currentDate: Date;
+  readonly options?: { readonly contractSearchRadius?: number };
 }
+
+/** How far from the company MekHQ looks (CampaignOption.java:1025-1026). */
+const searchRadius = ({ options }: ICompany): number =>
+  options?.contractSearchRadius ?? 800;
 
 export interface IContractSides {
   readonly employer: string;
@@ -147,14 +150,13 @@ function candidates(
   known: readonly IStarSystem[],
   home: IStarSystem,
   date: Date,
+  radius: number,
 ): { systems: readonly IStarSystem[]; profile: Profile } {
   const defensive = isDefensive(sides);
   const [attacker, defender] = (
     defensive ? [sides.target, sides.employer] : [sides.employer, sides.target]
   ).map((side) => side.toLowerCase()) as [string, string];
-  const local = known.filter(
-    (system) => apart(system, home) <= SEARCH_RADIUS_LY ** 2,
-  );
+  const local = known.filter((system) => apart(system, home) <= radius ** 2);
   const profile = (sides.type && PROFILES[sides.type]) || 'border';
   const pick = (
     systems: readonly IStarSystem[],
@@ -284,7 +286,7 @@ function sidesInReach(
     let count = 0;
     for (const system of heldBy(known, codes)) {
       const ly = apart(system, home);
-      if (ly <= SEARCH_RADIUS_LY ** 2) count += 1;
+      if (ly <= searchRadius(campaign) ** 2) count += 1;
       if (ly < shortest) [nearest, shortest] = [name, ly];
     }
     if (count > 0) inReach.push({ name, weight: count });
@@ -367,7 +369,13 @@ export function contractSystem(
   const home = homeOf(campaign);
   // systemsOn leaves out retired worlds, and a route reaches every other one,
   // so no jump field is built here (tens of milliseconds for each new date).
-  const found = candidates(sides, map.systemsOn(date), home, date);
+  const found = candidates(
+    sides,
+    map.systemsOn(date),
+    home,
+    date,
+    searchRadius(campaign),
+  );
   const weights = found.systems.map((system) =>
     weightOf(system, found.profile, date),
   );

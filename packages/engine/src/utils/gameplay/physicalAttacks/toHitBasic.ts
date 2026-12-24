@@ -106,6 +106,12 @@ export function calculatePunchToHit(
   }
   appendZweihanderOffArmActuatorModifiers(modifiers, input);
 
+  // Only the punch at a vehicle in its own hex gets this far while prone
+  // (PunchAttackAction.java:272).
+  if (input.attackerProne) {
+    modifiers.push({ name: 'Attacker is prone', value: 2, source: 'other' });
+  }
+
   appendCommonModifiers(modifiers, input);
   appendPilotAdvantageModifiers(modifiers, input);
   appendBattleFistModifier(modifiers, input);

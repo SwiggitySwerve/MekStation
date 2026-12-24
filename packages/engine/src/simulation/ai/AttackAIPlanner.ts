@@ -59,6 +59,11 @@ export class AttackAI {
     return allUnits.filter((target) => {
       if (target.unitId === attacker.unitId) return false;
       if (target.destroyed) return false;
+      if (
+        attacker.chainWhipPartnerId !== undefined &&
+        target.unitId !== attacker.chainWhipPartnerId
+      )
+        return false;
 
       const distance = weaponAttackDistance(attacker, target);
       return distance <= maxWeaponRange;

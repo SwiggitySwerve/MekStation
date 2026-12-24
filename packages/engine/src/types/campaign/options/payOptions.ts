@@ -146,6 +146,12 @@ export const PAY_OPTIONS = byKey([
     'How much of the price of the WarShips a month of a contract pays.',
     PERCENT,
   ),
+  // 931.
+  toggle(
+    'contractPayByUnitType',
+    'Pay By Unit Type',
+    'Contract pay counts a set value for each kind and size of combat unit, whatever it cost, in place of the basis.',
+  ),
   toggle(
     'contractPayBySaleValue',
     'Use Selling Prices',

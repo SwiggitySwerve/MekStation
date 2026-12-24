@@ -1,7 +1,8 @@
-import type {
-  IGameSession,
-  IHexGrid,
-  IPhysicalAttackDeclaredPayload,
+import {
+  GamePhase,
+  type IGameSession,
+  type IHexGrid,
+  type IPhysicalAttackDeclaredPayload,
 } from '@/types/gameplay';
 
 import type { IPhysicalAttackContext } from './gameSessionPhysicalHelpers';
@@ -169,4 +170,13 @@ export function selectedINarcPodForBrushOff(
 ): IPhysicalAttackDeclaredPayload['selectedINarcPod'] | undefined {
   if (attackType !== 'brush-off') return undefined;
   return context.selectedINarcPod ?? target?.iNarcPods?.[0];
+}
+
+/** The phase of a melee order given in the weapon phase; undefined in any other. */
+export function weaponPhase(
+  session: IGameSession,
+): GamePhase.WeaponAttack | undefined {
+  return session.currentState.phase === GamePhase.WeaponAttack
+    ? GamePhase.WeaponAttack
+    : undefined;
 }

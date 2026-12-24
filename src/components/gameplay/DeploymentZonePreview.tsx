@@ -2,10 +2,10 @@
  * DeploymentZonePreview
  *
  * Non-interactive hex grid preview for the pre-battle setup screen.
- * Colors each hex with the terrain `createGridFromTerrainPreset` gives it
+ * Colors each hex with the terrain `createEncounterGrid` gives it
  * (the function the battle builds its grid with; it takes no seed), and
- * overlays per-side deployment zones (Player = west edge band in blue,
- * Opponent = east edge band in red) with semi-transparent tints.
+ * marks the hexes where the units of each side start (Player blue,
+ * Opponent red), from the placement the battle itself uses.
  *
  * The preview is intentionally simple: it does not load tokens, does
  * not respond to clicks, and uses a self-contained SVG so it can sit
@@ -17,9 +17,14 @@ import { useMemo, useState } from 'react';
 import { Card } from '@/components/ui';
 import { hexToPixel as layoutHexToPixel } from '@/constants/hexMap';
 import { TERRAIN_COLORS } from '@/constants/terrain';
-import { TerrainPreset } from '@/types/encounter';
+import { TerrainPreset, type IImportedBoard } from '@/types/encounter';
+import { GameSide } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
-import { createGridFromTerrainPreset } from '@/utils/gameplay/sessionTerrain';
+import { plural } from '@/utils/formatting/plural';
+import { deployPlacementsFor } from '@/utils/gameplay/deployPlacement';
+import { coordToKey } from '@/utils/gameplay/hexMath';
+import { createEncounterGrid } from '@/utils/gameplay/sessionTerrain';
+import { getPrimaryTerrainFeatureFromTerrainTag } from '@/utils/gameplay/terrainMovementCost';
 
 // =============================================================================
 // Public Props
@@ -30,6 +35,10 @@ export interface DeploymentZonePreviewProps {
   radius: number;
   /** Terrain preset selected by the user. */
   preset: TerrainPreset;
+  /** A loaded board file, drawn instead of the preset. */
+  board?: IImportedBoard | null;
+  /** Units each side brings; each has its own start hex. */
+  unitsPerSide: number;
 }
 
 // =============================================================================
@@ -38,9 +47,6 @@ export interface DeploymentZonePreviewProps {
 
 /** Pixel size for the preview hexes (smaller than the main map). */
 const HEX_SIZE = 14;
-
-/** Width of the deployment-zone band on each edge (in hex columns). */
-const ZONE_BAND_WIDTH = 2;
 
 /** Player overlay color (blue) per spec § Zone Overlay. */
 const PLAYER_OVERLAY = 'rgba(59, 130, 246, 0.35)';
@@ -66,33 +72,24 @@ function hexPolygonPoints(cx: number, cy: number): string {
   return points.join(' ');
 }
 
-/**
- * Compute deployment zones from radius. Player = westernmost
- * `ZONE_BAND_WIDTH` columns, Opponent = easternmost. Returns coordinate
- * sets keyed for fast lookup during render.
- */
-function computeZones(radius: number): {
+/** The start hexes of each side, keyed like the hexes below. */
+function startHexes(
+  unitsPerSide: number,
+  radius: number,
+): {
   player: Set<string>;
   opponent: Set<string>;
 } {
-  const player = new Set<string>();
-  const opponent = new Set<string>();
-  const minQ = -radius;
-  const maxQ = radius;
-
-  for (let q = minQ; q <= maxQ; q++) {
-    const r1 = Math.max(-radius, -q - radius);
-    const r2 = Math.min(radius, -q + radius);
-    for (let r = r1; r <= r2; r++) {
-      const key = `${q},${r}`;
-      if (q <= minQ + ZONE_BAND_WIDTH - 1) {
-        player.add(key);
-      } else if (q >= maxQ - ZONE_BAND_WIDTH + 1) {
-        opponent.add(key);
-      }
-    }
-  }
-  return { player, opponent };
+  const units = [GameSide.Player, GameSide.Opponent].flatMap((side) =>
+    Array.from({ length: unitsPerSide }, () => ({ side })),
+  );
+  const keys = deployPlacementsFor(units, radius).map(({ position }) =>
+    coordToKey(position),
+  );
+  return {
+    player: new Set(keys.slice(0, unitsPerSide)),
+    opponent: new Set(keys.slice(unitsPerSide)),
+  };
 }
 
 // =============================================================================
@@ -102,19 +99,29 @@ function computeZones(radius: number): {
 export function DeploymentZonePreview({
   radius,
   preset,
+  board,
+  unitsPerSide,
 }: DeploymentZonePreviewProps): React.ReactElement {
-  // Recompute everything when radius or preset changes — this guarantees
+  // Recompute everything when radius, preset or board changes — this guarantees
   // the spec's "preview updates within the same frame" requirement holds.
   const hexes = useMemo(
     () =>
       Array.from(
-        createGridFromTerrainPreset(radius, preset).hexes.values(),
-        // The generator only writes `TerrainType` values.
-        (hex) => ({ ...hex.coord, terrain: hex.terrain as TerrainType }),
+        createEncounterGrid({ radius, terrain: preset, board }).hexes.values(),
+        // A hex of a board can stack terrain; draw the topmost.
+        (hex) => ({
+          ...hex.coord,
+          terrain:
+            getPrimaryTerrainFeatureFromTerrainTag(hex.terrain)?.type ??
+            TerrainType.Clear,
+        }),
       ),
-    [radius, preset],
+    [radius, preset, board],
   );
-  const zones = useMemo(() => computeZones(radius), [radius]);
+  const zones = useMemo(
+    () => startHexes(unitsPerSide, radius),
+    [unitsPerSide, radius],
+  );
   // Terrain types on this map, in `TerrainType` declaration order.
   const terrains = useMemo(() => {
     const present = new Set(hexes.map((hex) => hex.terrain));
@@ -226,9 +233,9 @@ export function DeploymentZonePreview({
                     ? OPPONENT_OVERLAY
                     : null;
                 const zoneText = inPlayerZone
-                  ? `Player deployment (${playerHexCount} hexes)`
+                  ? `Player deployment (${plural(playerHexCount, 'hex', 'hexes')})`
                   : inOpponentZone
-                    ? `Opponent deployment (${opponentHexCount} hexes)`
+                    ? `Opponent deployment (${plural(opponentHexCount, 'hex', 'hexes')})`
                     : `Hex (${hex.q}, ${hex.r})`;
                 const tooltip = `${prettyTerrainLabel(hex.terrain)} · ${zoneText}`;
 
@@ -301,8 +308,8 @@ export function DeploymentZonePreview({
                 data-testid="deployment-zone-tooltip"
               >
                 {hoveredZone === 'player'
-                  ? `Player deployment · ${playerHexCount} hexes`
-                  : `Opponent deployment · ${opponentHexCount} hexes`}
+                  ? `Player deployment · ${plural(playerHexCount, 'hex', 'hexes')}`
+                  : `Opponent deployment · ${plural(opponentHexCount, 'hex', 'hexes')}`}
               </p>
             )}
           </aside>
@@ -332,6 +339,8 @@ function prettyTerrainLabel(terrain: TerrainType): string {
     case TerrainType.Pavement:
       return 'Pavement';
     default:
-      return terrain;
+      return terrain
+        .replace(/_/g, ' ')
+        .replace(/\b\w/g, (c) => c.toUpperCase());
   }
 }

@@ -8,6 +8,7 @@ import { listCampaignRosterDesigns } from '@/services/units/listCampaignRosterDe
 
 import type { RosterStepProps } from './CreateCampaignPage.types';
 
+import { CatalogSection } from './CreateCampaignPage.CatalogSection';
 import { getAssignedUnitIdForPilot } from './CreateCampaignPage.utils';
 
 /** Test id kept stable for e2e helpers: `add-unit-light-mech`, etc. */
@@ -88,7 +89,8 @@ export function RosterStep({
           </ul>
         ) : (
           <p className="border-border-theme text-text-theme-secondary rounded-lg border border-dashed px-3 py-4 text-center text-sm">
-            No units yet. Add a stock template or a saved design below.
+            No units yet. Add a stock template, a catalog unit or a saved design
+            below.
           </p>
         )}
 
@@ -136,6 +138,8 @@ export function RosterStep({
             />
           ))}
         </ul>
+
+        <CatalogSection onAdd={onAddTemplateUnit} />
 
         <SavedDesignPicker
           loadSavedDesignIndex={loadSavedDesignIndex}
