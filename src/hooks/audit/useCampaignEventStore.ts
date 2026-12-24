@@ -54,6 +54,9 @@ function toEvent(
       ...(campaignDate ? { campaignDate } : {}),
       ...entry.payload,
     },
+    ...(entry.causedBy && {
+      causedBy: { eventId: entry.causedBy, relationship: 'triggered' },
+    }),
     context: {
       campaignId,
       ...('pilotId' in entry.payload ? { pilotId: entry.payload.pilotId } : {}),

@@ -100,6 +100,7 @@ export default function AuditTimelinePage(): React.ReactElement {
           {pagination.total > 0 && (
             <EventTimeline
               events={allEvents}
+              history={everything}
               onEventClick={handleEventClick}
               onLoadMore={loadMore}
               hasMore={pagination.hasMore}
