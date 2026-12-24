@@ -134,9 +134,15 @@ export function unitMarketRolls(
     campaign,
     `unit-market-civilians:${day}`,
   );
+  const armorDice = createKeyedRandom(campaign, `unit-market-armor:${day}`);
+  const infantryDice = createKeyedRandom(
+    campaign,
+    `unit-market-infantry:${day}`,
+  );
   // Vehicles roll after every 'Mech, and the black market after every other
-  // seller of the two; fighters and then civilians follow all. A seller's
-  // fighters are as common as its 'Mechs (AtBMonthlyUnitMarket.java:119-343).
+  // seller of the two; fighters, civilians, squads and platoons follow all. A
+  // seller's fighters and squads are as common as its 'Mechs, and every seller's
+  // platoons are ubiquitous (AtBMonthlyUnitMarket.java:119-343).
   return [
     ...mechsThenVehicles(sources),
     ...mechsThenVehicles(blackMarket),
@@ -152,5 +158,16 @@ export function unitMarketRolls(
       kind: 'civilian' as const,
       dice: civilianDice,
     },
+    ...[...sources, ...blackMarket].map((one) => ({
+      ...one,
+      kind: 'battleArmor' as const,
+      dice: armorDice,
+    })),
+    ...[...sources, ...blackMarket].map((one) => ({
+      ...one,
+      rarity: UnitMarketRarity.UBIQUITOUS,
+      kind: 'infantry' as const,
+      dice: infantryDice,
+    })),
   ];
 }

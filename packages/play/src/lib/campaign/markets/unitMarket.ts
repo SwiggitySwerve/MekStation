@@ -7,11 +7,11 @@
  * black market cheats a buyer follows UnitMarketPane.java:501-518. Neither
  * factory market sells: one needs a company rating (AtBMonthlyUnitMarket.java:246)
  * and the Clan one needs to know which Clan the company is (286-288); the game
- * records neither. Conventional fighters, battle armor, infantry, small craft
- * and larger ships, which MekHQ also offers (119-343), are not listed. The
+ * records neither. Conventional fighters, small craft and larger ships, which
+ * MekHQ also offers (119-343), are not listed. The
  * employer's roll draws from its own unit table and the salvage roll from the
- * enemy's, where the game has one; no table names vehicles or aircraft, so
- * those come from the general list.
+ * enemy's, where the game has one; no table names vehicles, aircraft or
+ * troops, so those come from the general list.
  *
  * The quality of an offer is `offerQuality`; the price does not depend on it.
  * With standing changing the unit market, the employer's regard adds to the

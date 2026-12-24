@@ -101,8 +101,18 @@ is offered none.
 Both roll from dice of their own, keyed by the day, and follow every other
 offer, so they change no 'Mech or vehicle offer.
 
-Conventional fighters, battle armor, infantry and ships are not listed, though
-MekHQ offers them all. MekHQ offers no ProtoMeks, WarShips or space stations.
+Conventional fighters and ships are not listed, though MekHQ offers them.
+MekHQ offers no ProtoMeks, WarShips or space stations.
+
+## Infantry and battle armor
+
+A seller's battle armor is as common as its 'Mechs, and every seller's infantry
+is ubiquitous, each at the seller's price modifier
+(AtBMonthlyUnitMarket.java:119-343). No faction table names troops, so they come
+from the general list of the company's technology, each from its introduction
+year. An offer is one whole platoon or squad. A soldier or a battle armor
+trooper from the personnel market crews it. Both roll from dice of their own,
+keyed by the day, and follow every other offer.
 
 ## The black market
 

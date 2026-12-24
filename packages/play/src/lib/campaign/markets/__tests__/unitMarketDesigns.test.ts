@@ -62,6 +62,8 @@ const units = {
   battlemechs: index('battlemechs'),
   vehicles: index('vehicles'),
   aerospace: index('aerospace'),
+  infantry: index('infantry'),
+  battlearmor: index('battlearmor'),
 };
 /** The catalog family and file a row's design is kept in. */
 function catalogEntry(design: IUnitMarketDesign) {
@@ -99,19 +101,23 @@ it.each(UNIT_MARKET_DESIGNS)('$name', (design) => {
 });
 
 // A campaign crews one with a trade its personnel market hires, and fields it.
-it.each(
-  UNIT_MARKET_DESIGNS.filter(
-    ({ kind }) => kind === 'fighter' || kind === 'civilian',
-  ),
-)('a bought $name can be crewed and fielded', (design) => {
-  const { file } = catalogEntry(design);
-  expect(crewTradeOf(file)).toBe(
-    design.kind === 'fighter'
-      ? CampaignPersonnelRole.AEROSPACE_PILOT
-      : CampaignPersonnelRole.VEHICLE_DRIVER,
-  );
-  expect(() => adaptUnitFromData(file as unknown as IFullUnit)).not.toThrow();
-});
+const CREW_TRADES = {
+  fighter: CampaignPersonnelRole.AEROSPACE_PILOT,
+  civilian: CampaignPersonnelRole.VEHICLE_DRIVER,
+  infantry: CampaignPersonnelRole.SOLDIER,
+  battleArmor: CampaignPersonnelRole.BATTLE_ARMOUR,
+};
+
+it.each(UNIT_MARKET_DESIGNS.filter((one) => one.kind in CREW_TRADES))(
+  'a bought $name can be crewed and fielded',
+  (design) => {
+    const { file } = catalogEntry(design);
+    expect(crewTradeOf(file)).toBe(
+      CREW_TRADES[design.kind as keyof typeof CREW_TRADES],
+    );
+    expect(() => adaptUnitFromData(file as unknown as IFullUnit)).not.toThrow();
+  },
+);
 
 it('has a row for every design a faction table names', () => {
   const rows = new Set(UNIT_MARKET_DESIGNS.map(({ id }) => id));

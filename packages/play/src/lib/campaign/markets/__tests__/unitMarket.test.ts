@@ -46,6 +46,7 @@ import {
   getEndOfMonth,
   generateUnitOffers,
   purchaseUnit,
+  unitOfferPrice,
   type RandomFn,
 } from '../unitMarket';
 import { UNIT_MARKET_DESIGNS } from '../unitMarketDesigns';
@@ -818,6 +819,90 @@ describe('Unit Market', () => {
           expect(offer.pricePercent).toBeLessThanOrEqual(125);
         }
       }
+    });
+  });
+
+  describe('infantry and battle armor', () => {
+    const months = (
+      wanted: 'infantry' | 'battleArmor',
+      campaign: ICampaign = createTestCampaign(),
+    ) =>
+      Array.from({ length: 60 }, (_, rngSeed) =>
+        generateUnitOffers(
+          { ...campaign, rngSeed, currentDate: new Date('3062-03-15') },
+          createSeededRandom(rngSeed + 1),
+        ).filter((one) => kindOf(one.unitId) === wanted),
+      );
+
+    it('sells platoons everywhere in quantity and squads like Mechs', () => {
+      const rarities = (wanted: 'infantry' | 'battleArmor') =>
+        Object.fromEntries(
+          months(wanted)
+            .flat()
+            .map(({ marketType, rarity }) => [marketType, rarity]),
+        );
+      expect(rarities('infantry')).toEqual({
+        [UnitMarketType.OPEN]: UnitMarketRarity.UBIQUITOUS,
+        [UnitMarketType.MERCENARY]: UnitMarketRarity.UBIQUITOUS,
+        [UnitMarketType.BLACK_MARKET]: UnitMarketRarity.UBIQUITOUS,
+      });
+      expect(rarities('battleArmor')).toEqual({
+        [UnitMarketType.OPEN]: UnitMarketRarity.UNCOMMON,
+        [UnitMarketType.MERCENARY]: UnitMarketRarity.UNCOMMON,
+        [UnitMarketType.BLACK_MARKET]: UnitMarketRarity.VERY_RARE,
+      });
+      for (const { unitId, marketType, pricePercent } of [
+        ...months('infantry').flat(),
+        ...months('battleArmor').flat(),
+      ]) {
+        expect(unitId).toMatch(/^(infantry|battlearmor):/);
+        if (marketType !== UnitMarketType.BLACK_MARKET) continue;
+        expect(pricePercent).toBeLessThanOrEqual(75);
+      }
+    });
+
+    it('sells a company the troops of its own technology', () => {
+      const names = months('battleArmor', {
+        ...createTestCampaign(),
+        campaignType: CampaignType.CLAN,
+      })
+        .flat()
+        .map(({ unitName }) => unitName);
+      expect(names.length).toBeGreaterThan(20);
+      expect(names.filter((name) => !name.startsWith('Elemental'))).toEqual([]);
+    });
+
+    it('offers no Inner Sphere battle armor before it is built', () => {
+      expect(
+        generateUnitOffers(createTestCampaign(), () => 0.99).filter(
+          (one) => kindOf(one.unitId) === 'battleArmor',
+        ),
+      ).toEqual([]);
+    });
+
+    it('buys a platoon at its price', () => {
+      const campaign = createTestCampaign();
+      const offers = generateUnitOffers(campaign, createSeededRandom(1));
+      // The cheapest platoon; a black market seller might cheat.
+      const offer = offers
+        .filter(
+          (one) =>
+            kindOf(one.unitId) === 'infantry' &&
+            one.marketType !== UnitMarketType.BLACK_MARKET,
+        )
+        .toSorted((a, b) => unitOfferPrice(a) - unitOfferPrice(b))[0]!;
+      const bought = purchaseUnit(campaign, offer.id, offers);
+      expect(bought).toMatchObject({
+        success: true,
+        cost: unitOfferPrice(offer),
+      });
+      // It may take days to arrive.
+      const delivered = (bought.campaign as ICampaignWithCommand)
+        .unitDeliveries;
+      expect([
+        ...bought.campaign!.forces.get(campaign.rootForceId)!.unitIds,
+        ...(delivered ?? []).map(({ unitId }) => unitId),
+      ]).toContain(bought.unitId);
     });
   });
 

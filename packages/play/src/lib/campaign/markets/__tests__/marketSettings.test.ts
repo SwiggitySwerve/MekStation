@@ -72,12 +72,16 @@ describe('unit market settings', () => {
   });
 
   it('adds the setting to how many units each market has', () => {
-    // Civilians are common enough to leave some: d6 + 10 - 10 - 3 of them.
+    // Ubiquitous rolls leave some: d6 + 10 - 10 - 3 civilians and platoons.
     const few = offersOf(company({ unitMarketRarityModifier: -10 }));
     expect(
-      few.filter(({ marketType }) => marketType !== UnitMarketType.CIVILIAN),
+      few.filter(
+        ({ marketType, unitId }) =>
+          marketType !== UnitMarketType.CIVILIAN &&
+          !unitId.startsWith('infantry:'),
+      ),
     ).toEqual([]);
-    expect(few.length).toBeLessThanOrEqual(3);
+    expect(few.length).toBeLessThan(15);
     expect(offersOf(company(enough)).length).toBeGreaterThan(
       offersOf(company()).length,
     );

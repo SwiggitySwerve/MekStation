@@ -4,12 +4,17 @@ import {
   CIVILIAN_MARKET_DESIGNS,
   FIGHTER_MARKET_DESIGNS,
 } from './unitMarketCraftDesigns';
+import {
+  BATTLE_ARMOR_MARKET_DESIGNS,
+  INFANTRY_MARKET_DESIGNS,
+} from './unitMarketTroopDesigns';
 
 /**
  * The units the unit market sells, each from the year it was introduced:
  * 'Mechs and combat vehicles here, aircraft and civilian support vehicles in
- * `unitMarketCraftDesigns`. Its general lists are well known designs, the Clan ones only for
- * a Clan company.
+ * `unitMarketCraftDesigns`, platoons and squads in `unitMarketTroopDesigns`.
+ * Its general lists are well known designs, the Clan ones only for a Clan
+ * company.
  * An employer or salvage roll for a faction with a unit table of its own draws
  * from that table instead (`factionUnitTables`), and every design a table names
  * has a row here. `baseCost` is what `calculateUnitCost` gives, written down
@@ -24,14 +29,26 @@ export interface IUnitMarketDesign {
   readonly baseCost: number;
   readonly clan: boolean;
   /** What the price settings read (`unitPriceGroup`, `unitPriceTech`). */
-  readonly unitType: 'BattleMech' | 'Vehicle' | 'Aerospace' | 'Support Vehicle';
+  readonly unitType:
+    | 'BattleMech'
+    | 'Vehicle'
+    | 'Aerospace'
+    | 'Support Vehicle'
+    | 'Infantry'
+    | 'BattleArmor';
   readonly techBase: 'CLAN' | 'INNER_SPHERE';
   /** 'Mechs only: their price group goes by size. */
   readonly tonnage?: number;
   /** Sold only through a faction's table, never from a general list. */
   readonly tableOnly?: boolean;
   /** Which of a market's rolls sells it. */
-  readonly kind: 'mech' | 'vehicle' | 'fighter' | 'civilian';
+  readonly kind:
+    | 'mech'
+    | 'vehicle'
+    | 'fighter'
+    | 'civilian'
+    | 'infantry'
+    | 'battleArmor';
 }
 
 const design = (
@@ -602,4 +619,6 @@ export const UNIT_MARKET_DESIGNS: readonly IUnitMarketDesign[] = [
   ),
   ...FIGHTER_MARKET_DESIGNS,
   ...CIVILIAN_MARKET_DESIGNS,
+  ...BATTLE_ARMOR_MARKET_DESIGNS,
+  ...INFANTRY_MARKET_DESIGNS,
 ];

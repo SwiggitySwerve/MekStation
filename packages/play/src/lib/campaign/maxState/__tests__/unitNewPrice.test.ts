@@ -20,6 +20,8 @@ const units = {
   battlemechs: index('battlemechs'),
   vehicles: index('vehicles'),
   aerospace: index('aerospace'),
+  infantry: index('infantry'),
+  battlearmor: index('battlearmor'),
 };
 
 it.each(UNIT_MARKET_DESIGNS)('prices $name', ({ id, baseCost }) => {
