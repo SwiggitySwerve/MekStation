@@ -327,6 +327,7 @@ export interface IGameUnit {
   readonly hasBlueShield?: IUnitGameState['hasBlueShield'];
   readonly hasRadicalHeatSinks?: IUnitGameState['hasRadicalHeatSinks'];
   readonly hasSearchlight?: IUnitGameState['hasSearchlight'];
+  readonly terrainGear?: IUnitGameState['terrainGear'];
   readonly capacitorWeaponIds?: IUnitGameState['capacitorWeaponIds'];
   readonly ecmSuites?: IUnitGameState['ecmSuites'];
   readonly activeProbes?: IUnitGameState['activeProbes'];

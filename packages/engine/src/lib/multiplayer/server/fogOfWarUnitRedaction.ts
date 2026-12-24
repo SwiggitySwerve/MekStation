@@ -33,6 +33,8 @@ const UNIT_FIELDS = {
   isTripod: 'public',
   // A lit light shows on the field, and it changes the number to hit.
   hasSearchlight: 'public',
+  // It decides which hexes the vehicle may enter.
+  terrainGear: 'public',
   armorByLocation: 'public',
   structureByLocation: 'public',
   armsFlipped: 'public',

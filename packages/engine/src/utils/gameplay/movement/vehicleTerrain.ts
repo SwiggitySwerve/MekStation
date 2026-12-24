@@ -1,12 +1,15 @@
 /**
- * The ground a tracked, wheeled or hover vehicle may not enter, and what
- * Cross-Country and Scout Bike change about it (MegaMek 48fcb2f64,
- * Tank.java:838-933, SupportTank.java:235-266, and Mek.java:5090-5125 for
+ * The ground a tracked, wheeled, hover or WiGE vehicle may not enter, and what
+ * Cross-Country, Scout Bike, a bulldozer and a bicycle or monocycle chassis
+ * change about it (MegaMek 48fcb2f64, Tank.java:838-975,
+ * SupportTank.java:235-266, and Mek.java:5090-5125 for
  * 'Mechs on tracks). Water is ruled elsewhere; these maps have no jungle,
  * magma or geysers. Only the hex entered is asked: MegaMek also forbids
  * leaving such a hex (MoveStep.java:4262-4285) since it never puts a unit
  * there, but deployment here may, so leaving stays allowed.
  */
+import type { IUnitGameState } from '@/types/gameplay';
+
 import {
   TerrainType,
   type ITerrainFeature,
@@ -18,7 +21,8 @@ import { hasSPA } from '@/utils/gameplay/spaModifiers/canonicalize';
 import type { IMovementCostContext } from './costContext';
 import type { UnitMovementType } from './types';
 
-type VehicleMotive = 'tracked' | 'wheeled' | 'hover';
+type GroundMotive = 'tracked' | 'wheeled' | 'hover';
+type VehicleMotive = GroundMotive | 'wige';
 
 /** What a vehicle's chassis changes about the ground it may enter. */
 export interface IVehicleTerrainFacts {
@@ -27,26 +31,30 @@ export interface IVehicleTerrainFacts {
   readonly support?: true;
   readonly superheavy?: true;
   readonly scoutBike?: true;
+  /** A support vehicle on a bicycle or monocycle chassis. */
+  readonly cycle?: true;
+  readonly bulldozer?: true;
 }
 
 /** A combat vehicle heavier than this is superheavy (BLKTankFile.java:94-120). */
 const SUPERHEAVY_OVER_TONS = { tracked: 100, wheeled: 80, hover: 50 } as const;
 
-const isMotive = (type: string | undefined): type is VehicleMotive =>
+const isMotive = (type: string | undefined): type is GroundMotive =>
   type === 'tracked' || type === 'wheeled' || type === 'hover';
 
-/** The facts of a tracked, wheeled or hover vehicle; none for other units. */
+/** The facts of a vehicle of these motive types; none for other units. */
 export function vehicleTerrainFacts(unit: {
   readonly unitType?: string;
   readonly motionType?: string;
   readonly tonnage?: number;
   readonly unitQuirks?: readonly string[];
+  readonly terrainGear?: IUnitGameState['terrainGear'];
 }): IVehicleTerrainFacts | undefined {
   const support = unit.unitType === UnitType.SUPPORT_VEHICLE;
   const motive = unit.motionType?.toLowerCase();
-  if (!(support || unit.unitType === UnitType.VEHICLE) || !isMotive(motive)) {
-    return undefined;
-  }
+  if (!(support || unit.unitType === UnitType.VEHICLE)) return undefined;
+  if (motive === 'wige') return { motive };
+  if (!isMotive(motive)) return undefined;
   return {
     motive,
     ...(support && { support }),
@@ -54,6 +62,8 @@ export function vehicleTerrainFacts(unit: {
       superheavy: true,
     }),
     ...(hasQuirk(unit.unitQuirks ?? [], 'scout_bike') && { scoutBike: true }),
+    ...(support && unit.terrainGear?.includes('cycle') && { cycle: true }),
+    ...(unit.terrainGear?.includes('bulldozer') && { bulldozer: true }),
   };
 }
 
@@ -109,16 +119,30 @@ export function vehicleBarringFeature(
   movementType: UnitMovementType,
   context: MoverContext,
 ): ITerrainFeature | undefined {
-  if (!isMotive(movementType)) return undefined;
   const facts = context.vehicleTerrain;
-  const combat = facts?.support !== true;
   const road = features.some(({ type }) => type === TerrainType.Road);
+  // A WiGE flies one level up, below the tops of the woods and over the rest;
+  // a road lets even a support vehicle through (Tank.java:952-973).
+  if (movementType === 'wige' && facts?.motive === 'wige' && !road) {
+    return features.find(
+      ({ type }) =>
+        type === TerrainType.LightWoods || type === TerrainType.HeavyWoods,
+    );
+  }
+  if (!isMotive(movementType)) return undefined;
+  const combat = facts?.support !== true;
   const superheavy = combat && facts?.superheavy === true;
   const trained = !superheavy && crossCountry(context);
   return features.find((feature) => {
     const { type, level } = feature;
     if (!motiveBars(feature, movementType)) return false;
     const rough = type === TerrainType.Rough;
+    if (
+      facts?.bulldozer &&
+      type === TerrainType.Rubble &&
+      movementType !== 'hover'
+    )
+      return false;
     if (combat && road && !(rough && movementType === 'tracked')) return false;
     // Cross-Country leaves only deep snow under wheels.
     if (trained) return type === TerrainType.Snow;
@@ -128,8 +152,7 @@ export function vehicleBarringFeature(
         : !rough && type !== TerrainType.Rubble;
     }
     return !(
-      combat &&
-      facts?.scoutBike &&
+      (facts?.cycle || (combat && facts?.scoutBike)) &&
       type === TerrainType.LightWoods &&
       level === 1 &&
       movementType !== 'tracked'
@@ -176,7 +199,8 @@ export function vehicleEntryBlockedReason({
     motive,
     context,
   );
-  return barring && `${KEEPS[barring.type]} ${motive} vehicles out`;
+  const vehicles = motive === 'wige' ? 'WiGE' : motive;
+  return barring && `${KEEPS[barring.type]} ${vehicles} vehicles out`;
 }
 
 /**

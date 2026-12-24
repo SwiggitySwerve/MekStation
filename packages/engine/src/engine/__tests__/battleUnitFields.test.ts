@@ -47,6 +47,7 @@ const SOURCE = {
   hasSearchlight: {
     unit: 'battlearmor/Constable Pacification Suit [Sensor] (Sqd5)',
   },
+  terrainGear: { unit: 'vehicles/Bombduster' },
   initiativeHQBonus: 'nothing yet',
   initiativeCommandBonus: 'nothing yet',
   neuralInterfaceMode: 'scenario',

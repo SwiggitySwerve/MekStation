@@ -96,6 +96,12 @@ export function unitEquipment(fullUnit: IFullUnit): ConstructionFacts {
     hasRadicalHeatSinks: mounts(fullUnit, 'radicalheatsink'),
     hasSearchlight:
       !lightsByItself(fullUnit.unitType) && mounts(fullUnit, 'searchlight'),
+    terrainGear: [
+      ...(mounts(fullUnit, 'bulldozer') ? ['bulldozer' as const] : []),
+      ...(mounts(fullUnit, 'bicycle') || mounts(fullUnit, 'monocycle')
+        ? ['cycle' as const]
+        : []),
+    ],
     ecmSuites: hydrateECMSuitesFromFullUnit(fullUnit),
     targetingComputerEquipment:
       hydrateTargetingComputerEquipmentFromFullUnit(fullUnit),

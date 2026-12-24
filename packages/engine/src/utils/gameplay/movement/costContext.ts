@@ -4,6 +4,7 @@ import type {
   MovementPavementRoadBonusProfile,
   MovementTerrainProfile,
   IMovementWaterCapability,
+  IUnitGameState,
 } from '@/types/gameplay';
 
 import { MovementType } from '@/types/gameplay';
@@ -82,6 +83,7 @@ export function pilotMovementFacts(unit: {
   readonly unitType?: string;
   readonly motionType?: string;
   readonly tonnage?: number;
+  readonly terrainGear?: IUnitGameState['terrainGear'];
 }): Pick<
   IMovementCostContext,
   | 'pilotAbilities'

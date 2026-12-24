@@ -50,6 +50,8 @@ const WHEELED = 'vehicles/Hetzer Wheeled Assault Gun';
 const HOVER = 'vehicles/Saracen Medium Hover Tank';
 /** 140 tons on tracks. */
 const SUPERHEAVY = 'vehicles/Burke II Superheavy Tank';
+const WIGE = 'vehicles/Fensalir Combat WiGE';
+const BICYCLE = 'vehicles/Assuan Armored Bike';
 const FOE = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 
 const HEAVY = [{ type: TerrainType.HeavyWoods, level: 1 }];
@@ -256,6 +258,35 @@ describe('Scout Bike', () => {
     expect(drive(light).moved).toBe(true);
     const heavy = setUp(file, { ahead: HEAVY, quirks });
     expect(reachAt(heavy, AHEAD)?.reachable).toBe(false);
+  });
+});
+
+describe('special chassis', () => {
+  const RUBBLE = [{ type: TerrainType.Rubble, level: 1 }];
+  const enters = (file: string, ahead: readonly ITerrainFeature[]) =>
+    drive(setUp(file, { ahead }), AHEAD, MovementType.Run).moved;
+
+  it('a bulldozer opens rubble to wheels, and nothing else', () => {
+    expect(enters(WHEELED, RUBBLE)).toBe(false);
+    expect(enters('vehicles/Bombduster', RUBBLE)).toBe(true);
+    expect(enters('vehicles/Bombduster', ROUGH)).toBe(false);
+  });
+
+  it('a bicycle goes into light woods only', () => {
+    expect(enters(BICYCLE, LIGHT)).toBe(true);
+    expect(enters(BICYCLE, HEAVY)).toBe(false);
+  });
+
+  it('a WiGE flies over rough ground and stays out of woods without a road', () => {
+    const battle = setUp(WIGE, { ahead: LIGHT });
+    expect(reachAt(battle, AHEAD)).toMatchObject({
+      reachable: false,
+      blockedReason: 'Light woods keep WiGE vehicles out',
+    });
+    expect(drive(battle).moved).toBe(false);
+    expect(enters(WIGE, HEAVY)).toBe(false);
+    expect(enters(WIGE, [...LIGHT, DIRT_ROAD])).toBe(true);
+    expect(enters(WIGE, ULTRA_ROUGH)).toBe(true);
   });
 });
 

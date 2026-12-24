@@ -839,6 +839,8 @@ export interface IUnitGameState {
   readonly isIlluminated?: boolean;
   /** A light mounted on a unit that is no 'Mech or vehicle; those carry one. */
   readonly hasSearchlight?: boolean;
+  /** Gear that opens ground to a vehicle (`vehicleTerrain.ts`). */
+  readonly terrainGear?: readonly ('bulldozer' | 'cycle')[];
   /**
    * The unit's searchlight, in a battle that opened with searchlights; absent
    * in any other battle and on a unit that carries none.
