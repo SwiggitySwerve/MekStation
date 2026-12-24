@@ -67,7 +67,7 @@ export function Tabs<Id extends string>({
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(tab.id)}
             data-testid={tab['data-testid']}
-            className={`focus-visible:ring-accent flex min-h-9 shrink-0 items-center gap-2 rounded-none border-b-2 px-3 py-1 whitespace-nowrap focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset pointer-coarse:min-h-11 ${
+            className={`focus-visible:ring-accent flex min-h-[44px] shrink-0 items-center gap-2 rounded-none border-b-2 px-3 py-1 whitespace-nowrap focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset md:pointer-fine:min-h-9 ${
               selected
                 ? 'border-accent text-accent'
                 : 'text-text-theme-secondary hover:text-text-theme-primary border-transparent'

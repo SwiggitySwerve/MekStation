@@ -67,6 +67,9 @@ export default function CustomUnitDetailPage(): React.ReactElement {
   return <SavedUnitDetail key={id} id={id} />;
 }
 
+const NOT_IN_LIBRARY =
+  'This unit is not in your library. It may have been deleted.';
+
 /** The library's current record for `id`, or the reason the page shows. */
 async function loadSavedUnit(
   id: string,
@@ -75,6 +78,8 @@ async function loadSavedUnit(
   const response = await fetch(`/api/units/custom/${encodeURIComponent(id)}`, {
     signal,
   });
+  // The server's own answer names the unit by its id, which means nothing here.
+  if (response.status === 404) return NOT_IN_LIBRARY;
   const data = (await response.json()) as UnitData & { error?: string };
   if (!response.ok || !data.chassis || data.id !== id) {
     return data.error || 'Unit not found';
@@ -136,7 +141,7 @@ function SavedUnitDetail({ id }: { readonly id: string }): React.ReactElement {
     return (
       <PageError
         title="Unit Not Found"
-        message={error || 'The requested unit could not be found.'}
+        message={error ?? NOT_IN_LIBRARY}
         backLink="/units"
         backLabel="Back to My Units"
       />

@@ -2194,8 +2194,12 @@ test.describe('library persistence and printing', () => {
                 }),
               ).toBeVisible();
               await expect(
-                page.getByText(`Unit "${savedId}" not found`, { exact: true }),
+                page.getByText(
+                  'This unit is not in your library. It may have been deleted.',
+                  { exact: true },
+                ),
               ).toBeVisible();
+              await expect(page.getByRole('main')).not.toContainText(savedId!);
               await page.screenshot({
                 path: info.outputPath(`removed-${viewport.width}.png`),
                 animations: 'disabled',
