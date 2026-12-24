@@ -35,6 +35,7 @@ import { createEventBase } from './gameEvents/base';
 import { resolveMissileClusterDamage } from './gameSessionAttackResolution.ams';
 import { appendEvent } from './gameSessionEvents';
 import { holdsCharge, ppcHitDamage } from './gameState/switchedEquipmentState';
+import { queueHeavyGaussRecoil } from './heavyGaussRecoil';
 import { hexShotAmmoFamily } from './hexAttack';
 import {
   computeHexTargetTerrainChange,
@@ -136,6 +137,7 @@ function resolveHexShot(
     attackerId,
     jamOnAttackRoll({ id: weaponId, name: weaponName }, 1, roll),
   );
+  session = queueHeavyGaussRecoil(session, attackerId, weaponName);
   session = loseChargedPpcOnTwo(session, attackerId, weaponId, roll);
   const intact = session;
   session = explodeOnTwo(

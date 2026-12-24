@@ -36,7 +36,6 @@ import {
   createAttackInvalidEvent,
   createAttackResolvedEvent,
   createIndirectFireSpotterLostEvent,
-  createPSRTriggeredEvent,
 } from './gameEvents';
 import { assignPhaseAMS } from './gameSessionAttackResolution.ams';
 import {
@@ -59,7 +58,7 @@ import {
   invalidateSameHexAttack,
 } from './gameSessionAttackResolutionValidation';
 import { appendEvent, canAdvancePhase } from './gameSessionCore';
-import { heavyGaussRecoilPsr } from './heavyGaussRecoil';
+import { queueHeavyGaussRecoil } from './heavyGaussRecoil';
 import { resolveHexAttacks } from './hexAttackResolution';
 import { roll2d6 as rollDice } from './hitLocation';
 import { mmlAmmunition } from './mmlRounds';
@@ -511,32 +510,6 @@ function clearRotaryJams(session: IGameSession, d6: D6Roller): IGameSession {
         ),
       session,
     );
-}
-
-/** Records the piloting roll a heavy Gauss rifle's recoil asks of its firer. */
-function queueHeavyGaussRecoil(
-  session: IGameSession,
-  attackerId: string,
-  weaponName: string,
-): IGameSession {
-  const attacker = entryAt(session.currentState.units, attackerId);
-  const psr = heavyGaussRecoilPsr(attacker, weaponName);
-  if (!psr) return session;
-  return appendEvent(
-    session,
-    createPSRTriggeredEvent(
-      session.id,
-      session.events.length,
-      session.currentState.turn,
-      GamePhase.WeaponAttack,
-      attackerId,
-      psr.reason,
-      psr.additionalModifier,
-      psr.reasonCode ?? psr.triggerSource,
-      session.units.find((unit) => unit.id === attackerId)?.piloting,
-      psr.reasonCode,
-    ),
-  );
 }
 
 export function resolveAllAttacks(
