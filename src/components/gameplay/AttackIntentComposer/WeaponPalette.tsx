@@ -25,6 +25,7 @@ import { fireModeLabel } from '@/utils/gameplay/weaponAttackBuilder';
 
 import type { IWeaponPaletteRow } from './composer.types';
 
+import { HeatSign } from '../HeatSign';
 import { recordSheetWeaponLocationLabels } from '../recordSheetLiveFacts';
 import { FOCUS_RING } from './composer.theme';
 
@@ -123,7 +124,7 @@ function ListedWeaponStats({
           title="Heat generated per shot"
           data-testid={`weapon-stat-heat-${row.weaponId}`}
         >
-          <span className={STAT_CAPTION}>Heat</span> {heat}
+          <HeatSign /> {heat}
         </span>
       )}
       {damage !== null && (

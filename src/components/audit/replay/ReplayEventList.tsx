@@ -1,19 +1,20 @@
 import { memo, useEffect, useId, useMemo, useRef } from 'react';
 
+import type { IReplayEventLine } from '@/components/gameplay/battleLog/replayEventLines';
 import type { IFormattedEvent, IGameEvent } from '@/types/gameplay';
 
 import {
   BattleLogRow,
   EVENT_ICON_NAMES,
-} from '@/components/gameplay/BattleLogRow';
+} from '@/components/gameplay/battleLog/BattleLogRow';
+import {
+  replayLog,
+  type IReplayLogRow,
+} from '@/components/gameplay/battleLog/replayLogRows';
 import { getIconColor } from '@/components/gameplay/EventLogDisplay.helpers';
 import { RollText } from '@/components/gameplay/RollText';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { LogHeading } from '@/components/ui/Log';
-
-import type { IReplayEventLine } from './replayEventLines';
-
-import { replayLog, type IReplayLogRow } from './replayLogRows';
 
 interface IReplayEventListProps {
   readonly events: readonly IGameEvent[];

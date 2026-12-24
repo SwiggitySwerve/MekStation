@@ -42,7 +42,7 @@ describe('FinancesPanel', () => {
       />,
     );
     expect(screen.getByTestId('finances-balance')).toHaveTextContent(
-      '2,450,000.00',
+      '2,450,000 C-bills',
     );
   });
 
@@ -192,17 +192,17 @@ describe('FinancesPanel', () => {
     const net = () => within(summary).getByTestId('finance-summary-net');
 
     expect(period).toHaveValue('this-month');
-    expect(net()).toHaveTextContent('1,000.00 C-bills');
+    expect(net()).toHaveTextContent('1,000 C-bills');
 
     fireEvent.change(period, { target: { value: 'last-month' } });
-    expect(net()).toHaveTextContent('-300.00 C-bills');
+    expect(net()).toHaveTextContent('-300 C-bills');
     expect(within(summary).getByText('Salary')).toBeInTheDocument();
 
     fireEvent.change(period, { target: { value: 'all-time' } });
-    expect(net()).toHaveTextContent('700.00 C-bills');
+    expect(net()).toHaveTextContent('700 C-bills');
     expect(
       within(summary).getByTestId('finance-summary-opening'),
-    ).toHaveTextContent('4,300.00 C-bills');
+    ).toHaveTextContent('4,300 C-bills');
   });
 
   it('says so when the period has no transactions', () => {

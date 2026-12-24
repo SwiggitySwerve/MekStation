@@ -31,12 +31,12 @@ it.each<[GameEventType, Record<string, unknown>, string]>([
   [
     GameEventType.AmmoExplosion,
     { unitId: 'a', location: 'left_torso', weaponType: 'LRM 20', damage: 40 },
-    '⚠ LRM 20 ammo exploded in Left Torso: 40 damage',
+    'LRM 20 ammo exploded in Left Torso: 40 damage',
   ],
   [
     GameEventType.LocationDestroyed,
     { unitId: 'a', location: 'left_torso', cascadedTo: 'left_arm' },
-    '✕ Left Torso destroyed, taking Left Arm with it',
+    'Left Torso destroyed, taking Left Arm with it',
   ],
   [
     GameEventType.TransferDamage,
@@ -139,7 +139,7 @@ it.each(Object.values(GameEventType).filter((type) => !DETAILED.has(type)))(
   'keeps %s readable when only the unit is known',
   (type) => {
     const { text } = line(type, { unitId: 'a' });
-    expect(text).toMatch(/^[⚠✕]? ?[A-Z]/);
+    expect(text).toMatch(/^[A-Z]/);
     expect(text).not.toMatch(/undefined|null|NaN|_|\[object/);
   },
 );

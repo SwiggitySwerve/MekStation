@@ -26,6 +26,13 @@ import type {
 } from '@/lib/multiplayer/server/joinableLobbies';
 
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
+import {
+  Badge,
+  Button,
+  EmptyState,
+  LoadingState,
+  Notice,
+} from '@/components/ui';
 
 // =============================================================================
 // Constants
@@ -99,14 +106,14 @@ function MatchRow({
     >
       <div className="min-w-0">
         <p className="text-text-theme-primary flex items-center gap-2 text-sm font-medium">
-          <span className="bg-surface-base rounded px-1.5 py-0.5 font-mono text-xs text-sky-300 uppercase">
+          <Badge variant="sky" size="sm" className="font-mono uppercase">
             {match.layout}
-          </span>
+          </Badge>
           <span className="truncate">{match.hostDisplayName}</span>
           {match.fogOfWar && (
-            <span className="rounded bg-indigo-900/50 px-1.5 py-0.5 text-[10px] text-indigo-300 uppercase">
+            <Badge variant="violet" size="sm" className="uppercase">
               fog
-            </span>
+            </Badge>
           )}
         </p>
         <p className="text-text-theme-secondary mt-0.5 text-xs">
@@ -212,46 +219,38 @@ export function MatchBrowser({
     >
       <div className="mb-4 flex items-center justify-between">
         <h2 className="text-lg font-semibold text-sky-300">Browse Matches</h2>
-        <button
-          type="button"
+        <Button
+          size="sm"
           data-testid="match-browser-refresh"
           onClick={() => {
             void refresh();
           }}
           disabled={state === 'loading'}
-          className="border-border-theme text-text-theme-secondary hover:bg-surface-base disabled:text-text-theme-muted rounded border px-2 py-1 text-xs font-medium disabled:cursor-not-allowed"
         >
           {state === 'loading' ? 'Refreshing…' : 'Refresh'}
-        </button>
+        </Button>
       </div>
 
       <ModeAvailabilityNotice mode="hosted" compact={compactAvailability} />
-      {state === 'error' && error && (
-        <div
-          role="alert"
-          data-testid="match-browser-error"
-          className="mb-3 rounded border border-rose-700 bg-rose-900/30 p-3 text-sm text-rose-200"
-        >
+      {state === 'error' && (
+        <Notice data-testid="match-browser-error" className="mb-3">
           {error}
-        </div>
+        </Notice>
       )}
 
       {state === 'ready' && lobbies.length === 0 && (
-        <p
+        <EmptyState
           data-testid="match-browser-empty"
-          className="border-border-theme-subtle bg-surface-deep/40 text-text-theme-secondary rounded border p-4 text-sm"
-        >
-          No open lobbies right now. Create a match or refresh.
-        </p>
+          title="No open lobbies right now."
+          message="Create a match or refresh."
+        />
       )}
 
       {state === 'loading' && lobbies.length === 0 && (
-        <p
+        <LoadingState
           data-testid="match-browser-loading"
-          className="text-text-theme-secondary text-sm"
-        >
-          Loading open lobbies…
-        </p>
+          message="Loading open lobbies…"
+        />
       )}
 
       {lobbies.length > 0 && (
@@ -262,14 +261,15 @@ export function MatchBrowser({
               match={lobby}
               testId="match-browser-row"
             >
-              <button
-                type="button"
+              <Button
+                variant="primary"
+                size="sm"
                 data-testid="match-browser-join"
                 onClick={() => onJoinLobby(lobby.roomCode)}
-                className="shrink-0 rounded bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-500"
+                className="shrink-0"
               >
                 Join
-              </button>
+              </Button>
             </MatchRow>
           ))}
         </ul>

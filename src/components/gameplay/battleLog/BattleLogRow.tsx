@@ -1,17 +1,15 @@
 import React from 'react';
 
-import type {
-  IReplayLogRow,
-  IReplayLogUnit,
-} from '@/components/audit/replay/replayLogRows';
 import type { AppIconName } from '@/components/ui/AppIcon';
 import type { IFormattedEvent } from '@/types/gameplay';
 
 import { type ILogParty, LogRow, LogSign } from '@/components/ui/Log';
 
+import type { IReplayLogRow, IReplayLogUnit } from './replayLogRows';
+
+import { getIconColor } from '../EventLogDisplay.formatters';
+import { tabletopSideColor } from '../tabletop/TabletopLabels.headingTag';
 import { BattleLogWords, MARKED, openingSign } from './BattleLogWords';
-import { getIconColor } from './EventLogDisplay.formatters';
-import { tabletopSideColor } from './tabletop/TabletopLabels.headingTag';
 
 export const EVENT_ICON_NAMES: Readonly<
   Record<IFormattedEvent['icon'], AppIconName>

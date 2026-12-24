@@ -299,7 +299,6 @@ function EquipmentBrowserContent({
           <div className="flex gap-1">
             <Button
               size="sm"
-              variant="pagination"
               aria-label="First page"
               disabled={isLoading || currentPage <= 1}
               onClick={() => browser.setPage(1)}
@@ -308,7 +307,6 @@ function EquipmentBrowserContent({
             </Button>
             <Button
               size="sm"
-              variant="pagination"
               aria-label="Previous page"
               disabled={isLoading || currentPage <= 1}
               onClick={() => browser.setPage(Math.max(1, currentPage - 1))}
@@ -317,7 +315,6 @@ function EquipmentBrowserContent({
             </Button>
             <Button
               size="sm"
-              variant="pagination"
               aria-label="Next page"
               disabled={isLoading || currentPage >= lastPage}
               onClick={() =>
@@ -328,7 +325,6 @@ function EquipmentBrowserContent({
             </Button>
             <Button
               size="sm"
-              variant="pagination"
               aria-label="Last page"
               disabled={isLoading || currentPage >= lastPage}
               onClick={() => browser.setPage(lastPage)}

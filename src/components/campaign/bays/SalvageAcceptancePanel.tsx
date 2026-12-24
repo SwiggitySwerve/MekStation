@@ -22,15 +22,11 @@ import { CampaignListCard } from '@/components/campaign/CampaignListCard';
 import { Badge, Card, EmptyState } from '@/components/ui';
 import { computeAcceptedSalvageValue } from '@/lib/campaign/bays/campaignBaySelectors';
 import { type SalvageDecision } from '@/stores/campaign/campaignBayActions';
+import { formatCBills } from '@/types/campaign/Money';
 
 // =============================================================================
 // Formatting
 // =============================================================================
-
-/** Format a C-Bills figure for display. */
-function formatCBills(value: number): string {
-  return `${value.toLocaleString('en-US')} C-Bills`;
-}
 
 /** Map a salvage-item status onto a `Badge` colour. */
 function statusClasses(status: ISalvageBayItem['status']): string {

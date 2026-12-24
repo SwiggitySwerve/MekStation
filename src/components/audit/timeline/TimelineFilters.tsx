@@ -5,10 +5,13 @@
 
 import React, { useCallback } from 'react';
 
+import { AppIcon } from '@/components/ui/AppIcon';
 import { Button } from '@/components/ui/Button';
-import { SvgIcon } from '@/components/ui/SvgIcon';
+import { LOG_KINDS } from '@/components/ui/LogKind';
 import { ITimelineFilters } from '@/hooks/audit';
 import { EventCategory } from '@/types/events';
+
+import { EVENT_CATEGORY_KIND } from './EventTimelineItem';
 
 // =============================================================================
 // Types
@@ -120,12 +123,18 @@ export function TimelineFilters({
                 type="button"
                 data-active={isActive}
                 onClick={() => handleCategoryChange(option.value)}
-                className={`rounded-lg border px-3 py-1.5 text-sm font-medium transition-all duration-200 ${
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-sm font-medium transition-all duration-200 ${
                   isActive && !option.value
                     ? 'border-accent bg-accent/10 text-accent'
                     : 'border-border-theme-subtle text-text-theme-secondary hover:text-text-theme-primary'
                 } ${colorClass} `}
               >
+                {option.value && (
+                  <AppIcon
+                    name={LOG_KINDS[EVENT_CATEGORY_KIND[option.value]].icon}
+                    size="inline"
+                  />
+                )}
                 {option.shortLabel}
               </button>
             );
@@ -182,20 +191,7 @@ export function TimelineFilters({
                 onClick={() => handleCategoryChange(undefined)}
                 className="hover:text-text-theme-primary"
               >
-                <SvgIcon
-                  size="inline"
-                  xmlns="http://www.w3.org/2000/svg"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  className="h-3 w-3"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M6 18L18 6M6 6l12 12"
-                  />
-                </SvgIcon>
+                <AppIcon name="close" size="inline" />
               </button>
             </span>
           )}
@@ -207,20 +203,7 @@ export function TimelineFilters({
                 onClick={handleRootEventsToggle}
                 className="hover:text-text-theme-primary"
               >
-                <SvgIcon
-                  size="inline"
-                  xmlns="http://www.w3.org/2000/svg"
-                  fill="none"
-                  viewBox="0 0 24 24"
-                  stroke="currentColor"
-                  className="h-3 w-3"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    d="M6 18L18 6M6 6l12 12"
-                  />
-                </SvgIcon>
+                <AppIcon name="close" size="inline" />
               </button>
             </span>
           )}

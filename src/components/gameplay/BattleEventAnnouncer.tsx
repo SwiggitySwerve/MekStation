@@ -19,11 +19,7 @@ import type {
 
 import { GameEventType } from '@/types/gameplay';
 
-import {
-  isPilotKilled,
-  isPilotUnconscious,
-  stripLeadingGlyph,
-} from './damageFeedback';
+import { isPilotKilled, isPilotUnconscious } from './damageFeedback';
 import { formatEvent } from './EventLogDisplay.formatters';
 import { isTokenVisibleToViewer } from './fogVisibility';
 import { deriveLabelNames } from './tabletop/labelNames';
@@ -52,11 +48,9 @@ function spokenRank(event: IGameEvent): number | null {
   }
 }
 
-/** The event log's wording, without its glyph and always naming the unit. */
+/** The event log's wording, always naming the unit. */
 function spokenLine(event: IGameEvent, unitId: string, name: string): string {
-  const text = stripLeadingGlyph(
-    formatEvent(event, {}, { [unitId]: name }).text,
-  );
+  const { text } = formatEvent(event, {}, { [unitId]: name });
   return text.includes(name) ? text : `${name}: ${text}`;
 }
 

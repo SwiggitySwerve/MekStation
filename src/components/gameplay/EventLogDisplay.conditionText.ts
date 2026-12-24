@@ -301,12 +301,12 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.AmmoExplosion]: condition<IAmmoExplosionPayload>(
     'Ammo explosion',
     (p) =>
-      `⚠ ${p.weaponType ? p.weaponType + ' ammo' : 'Ammo'} exploded in ${humanLocation(p.location)}: ${p.damage} damage`,
+      `${p.weaponType ? p.weaponType + ' ammo' : 'Ammo'} exploded in ${humanLocation(p.location)}: ${p.damage} damage`,
   ),
   [GameEventType.LocationDestroyed]: condition<ILocationDestroyedPayload>(
     'Location destroyed',
     (p) =>
-      `✕ ${humanLocation(p.location)} destroyed${p.cascadedTo ? `, taking ${humanLocation(p.cascadedTo)} with it` : ''}`,
+      `${humanLocation(p.location)} destroyed${p.cascadedTo ? `, taking ${humanLocation(p.cascadedTo)} with it` : ''}`,
   ),
   [GameEventType.TransferDamage]: condition<ITransferDamagePayload>(
     'Damage carried inward',
@@ -408,9 +408,9 @@ const CONDITIONS: Partial<Record<GameEventType, IConditionText>> = {
   [GameEventType.TrooperKilled]: condition<ITrooperKilledPayload>(
     'Trooper killed',
     (p, name) =>
-      `✕ ${name(p.unitId)} loses a trooper, ${p.survivingTroopers} left`,
+      `${name(p.unitId)} loses a trooper, ${p.survivingTroopers} left`,
   ),
-  [GameEventType.SquadEliminated]: condition('✕ Squad wiped out'),
+  [GameEventType.SquadEliminated]: condition('Squad wiped out'),
   [GameEventType.SwarmAttached]: condition<ISwarmAttachedPayload>(
     'Swarm attack',
     (p, name) =>

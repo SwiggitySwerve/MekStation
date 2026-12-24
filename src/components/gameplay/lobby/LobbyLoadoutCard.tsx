@@ -6,6 +6,8 @@ import type {
 } from '@/types/gameplay/GameLobbyInterfaces';
 import type { IPilot } from '@/types/pilot';
 
+import { Badge, Select } from '@/components/ui';
+
 interface LoadoutCardProps {
   readonly side: LobbySide;
   readonly title: string;
@@ -81,9 +83,10 @@ export function LoadoutCard({
                     </button>
                   )}
                 </div>
-                <label className="mt-3 block text-sm">
-                  <span className="text-text-theme-secondary">Pilot</span>
-                  <select
+                <div className="mt-3">
+                  <Select
+                    variant="compact"
+                    label="Pilot"
                     aria-label={`${title} pilot for ${unit.designation}`}
                     value={selectedPilotId}
                     disabled={!editable}
@@ -96,34 +99,30 @@ export function LoadoutCard({
                         onChange,
                       )
                     }
-                    className="border-border-theme bg-surface-deep text-text-theme-primary mt-1 w-full rounded-md border px-3 py-2 text-sm disabled:opacity-60"
-                  >
-                    <option value="">No pilot</option>
-                    {pilots.map((pilot) => {
-                      const label =
+                    placeholder="No pilot"
+                    options={pilots.map((pilot) => {
+                      const name =
                         pilot.callsign ?? pilot.name ?? `Pilot ${pilot.id}`;
                       const assignedElsewhere =
                         assignedPilotIds.has(pilot.id) &&
                         pilot.id !== selectedPilotId;
-                      return (
-                        <option key={pilot.id} value={pilot.id}>
-                          {label} G{pilot.skills.gunnery}/P
-                          {pilot.skills.piloting}
-                          {assignedElsewhere ? ' (move)' : ''}
-                        </option>
-                      );
+                      return {
+                        value: pilot.id,
+                        label: `${name} G${pilot.skills.gunnery}/P${pilot.skills.piloting}${assignedElsewhere ? ' (move)' : ''}`,
+                      };
                     })}
-                  </select>
-                </label>
+                  />
+                </div>
               </li>
             );
           })}
         </ul>
       )}
 
-      <label className="mt-4 block text-sm">
-        <span className="text-text-theme-secondary">Add mech</span>
-        <select
+      <div className="mt-4">
+        <Select
+          variant="compact"
+          label="Add mech"
           aria-label={`Add unit to ${title} loadout`}
           disabled={!canAdd}
           value=""
@@ -138,18 +137,15 @@ export function LoadoutCard({
               });
             }
           }}
-          className="border-border-theme bg-surface-deep text-text-theme-primary mt-1 w-full rounded-md border px-3 py-2 text-sm disabled:opacity-60"
-        >
-          <option value="">
-            {editable ? 'Choose a mech' : 'Remote loadout is read only'}
-          </option>
-          {remainingUnits.map((unit) => (
-            <option key={unit.unitId} value={unit.unitId}>
-              {unit.designation} ({unit.tonnage}T)
-            </option>
-          ))}
-        </select>
-      </label>
+          placeholder={
+            editable ? 'Choose a mech' : 'Remote loadout is read only'
+          }
+          options={remainingUnits.map((unit) => ({
+            value: unit.unitId,
+            label: `${unit.designation} (${unit.tonnage}T)`,
+          }))}
+        />
+      </div>
 
       <p className="text-text-theme-muted mt-3 text-xs">
         {side === 'host' ? 'Player side' : 'Opponent side'}
@@ -164,15 +160,9 @@ export function ReadyBadge({
   readonly ready: boolean;
 }): React.ReactElement {
   return (
-    <span
-      className={`rounded px-2 py-1 text-xs font-medium ${
-        ready
-          ? 'bg-emerald-800 text-emerald-100'
-          : 'bg-surface-base text-text-theme-secondary'
-      }`}
-    >
+    <Badge variant={ready ? 'emerald' : 'muted'}>
       {ready ? 'Ready' : 'Not ready'}
-    </span>
+    </Badge>
   );
 }
 

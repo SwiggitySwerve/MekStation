@@ -7,7 +7,7 @@ import { useId, type ReactElement } from 'react';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 import type { SerializedCampaignRosterEntry } from '@/types/campaign/SerializedCampaign';
 
-import { Badge } from '@/components/ui/Badge';
+import { Badge, Disclosure } from '@/components/ui';
 import { MAX_WOUNDS } from '@/constants/PilotConstants';
 
 import {
@@ -162,11 +162,8 @@ function Condition({
           </li>
         ) : null}
       </ul>
-      <details className="group">
-        <summary className="text-text-theme-secondary focus-visible:ring-accent hover:text-text-theme-primary flex min-h-11 cursor-pointer items-center rounded text-xs focus-visible:ring-2 focus-visible:outline-none">
-          Condition by Location and Bin
-        </summary>
-        <div className="space-y-2 pt-1">
+      <Disclosure title="Condition by Location and Bin">
+        <div className="space-y-2">
           <ConditionTable
             caption={`Armor for ${name}`}
             head="Location"
@@ -183,7 +180,7 @@ function Condition({
             group={state.ammo}
           />
         </div>
-      </details>
+      </Disclosure>
     </div>
   );
 }

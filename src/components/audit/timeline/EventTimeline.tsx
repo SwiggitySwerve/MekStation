@@ -5,7 +5,7 @@
 
 import React, { useRef, useEffect } from 'react';
 
-import { SvgIcon } from '@/components/ui/SvgIcon';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { IBaseEvent } from '@/types/events';
 
 import { EventTimelineItem } from './EventTimelineItem';
@@ -31,74 +31,6 @@ export interface EventTimelineProps {
   className?: string;
   /** Maximum height of the timeline container */
   maxHeight?: string;
-}
-
-// =============================================================================
-// Loading Spinner
-// =============================================================================
-
-function LoadingSpinner(): React.ReactElement {
-  return (
-    <div className="flex items-center justify-center gap-3 py-6">
-      <SvgIcon
-        size="control"
-        className="text-accent h-5 w-5 animate-spin"
-        xmlns="http://www.w3.org/2000/svg"
-        fill="none"
-        viewBox="0 0 24 24"
-      >
-        <circle
-          className="opacity-25"
-          cx="12"
-          cy="12"
-          r="10"
-          stroke="currentColor"
-          strokeWidth="4"
-        />
-        <path
-          className="opacity-75"
-          fill="currentColor"
-          d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-        />
-      </SvgIcon>
-      <span className="text-text-theme-secondary text-sm">
-        Loading more events...
-      </span>
-    </div>
-  );
-}
-
-// =============================================================================
-// Empty State
-// =============================================================================
-
-function EmptyState(): React.ReactElement {
-  return (
-    <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
-      <div className="bg-surface-raised/50 mb-4 flex h-16 w-16 items-center justify-center rounded-2xl">
-        <SvgIcon
-          size="feature"
-          xmlns="http://www.w3.org/2000/svg"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-          className="text-text-theme-muted h-8 w-8"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M12 6v6h4.5m4.5 0a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z"
-          />
-        </SvgIcon>
-      </div>
-      <h3 className="text-text-theme-primary mb-1 text-lg font-medium">
-        No events found
-      </h3>
-      <p className="text-text-theme-muted max-w-xs text-sm">
-        Try adjusting your filters or check back later for new events.
-      </p>
-    </div>
-  );
 }
 
 // =============================================================================
@@ -152,7 +84,19 @@ export function EventTimeline({
       <div
         className={`bg-surface-base/30 border-border-theme-subtle rounded-xl border ${className}`}
       >
-        <EmptyState />
+        <div className="flex flex-col items-center px-6 py-10 text-center">
+          <AppIcon
+            name="clock"
+            size="feature"
+            className="text-text-theme-muted mb-2"
+          />
+          <h3 className="text-text-theme-primary font-medium">
+            No events found
+          </h3>
+          <p className="text-text-theme-muted max-w-xs text-sm">
+            Try adjusting your filters or check back later for new events.
+          </p>
+        </div>
       </div>
     );
   }
@@ -163,26 +107,22 @@ export function EventTimeline({
       className={`bg-surface-base/30 border-border-theme-subtle scrollbar-thumb-border-theme relative scrollbar-thin scrollbar-track-transparent overflow-x-hidden overflow-y-auto rounded-xl border ${className} `}
       style={{ maxHeight }}
     >
-      {/* Timeline Track */}
-      <div className="from-border-theme via-border-theme-subtle pointer-events-none absolute top-0 bottom-0 left-6 w-px bg-gradient-to-b to-transparent" />
-
-      {/* Events List */}
-      <div className="relative space-y-3 p-4">
+      <div className="p-1">
         {events.map((event) => (
-          <div key={event.id} className="relative pl-6">
-            {/* Timeline Dot */}
-            <div className="bg-surface-raised border-border-theme absolute top-4 left-0 z-10 h-3 w-3 rounded-full border-2" />
-
-            <EventTimelineItem
-              event={event}
-              onClick={onEventClick ? () => onEventClick(event) : undefined}
-              isSelected={selectedEventId === event.id}
-            />
-          </div>
+          <EventTimelineItem
+            key={event.id}
+            event={event}
+            onClick={onEventClick ? () => onEventClick(event) : undefined}
+            isSelected={selectedEventId === event.id}
+          />
         ))}
 
-        {/* Loading indicator at bottom */}
-        {isLoading && <LoadingSpinner />}
+        {isLoading && (
+          <div className="text-text-theme-secondary flex items-center justify-center gap-2 py-3 text-sm">
+            <AppIcon name="loader" size="inline" className="animate-spin" />
+            Loading more events...
+          </div>
+        )}
 
         {/* Sentinel element for intersection observer */}
         {hasMore && !isLoading && (
@@ -191,11 +131,9 @@ export function EventTimeline({
 
         {/* End of list indicator */}
         {!hasMore && events.length > 0 && !isLoading && (
-          <div className="py-4 text-center">
-            <span className="text-text-theme-muted bg-surface-raised/50 rounded-full px-3 py-1.5 text-xs">
-              End of timeline
-            </span>
-          </div>
+          <p className="text-text-theme-muted py-2 text-center text-xs">
+            End of timeline
+          </p>
         )}
       </div>
     </div>

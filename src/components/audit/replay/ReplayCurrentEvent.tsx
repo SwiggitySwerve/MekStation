@@ -1,6 +1,5 @@
+import type { IReplayEventLine } from '@/components/gameplay/battleLog/replayEventLines';
 import type { IGameEvent } from '@/types/gameplay';
-
-import type { IReplayEventLine } from './replayEventLines';
 
 import { ReplayEventIcon, ReplayEventText } from './ReplayEventList';
 

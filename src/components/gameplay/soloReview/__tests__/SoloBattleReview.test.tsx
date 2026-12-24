@@ -365,10 +365,10 @@ describe('SoloBattleReview', () => {
     renderReview({ session: seeded });
     const select = screen.getByLabelText('Jump to turn');
     const tokens = select.className.split(/\s+/);
-    // The base select style draws its caret in the right 2.5rem.
-    expect(tokens).toContain('pr-10');
+    // The shared Select keeps its right side free for the caret.
+    expect(tokens).toContain('!pr-9');
     expect(tokens).not.toContain('px-2');
-    expect(tokens).toContain('min-w-[8.5rem]');
+    expect(select.closest('.w-36')).not.toBeNull();
   });
 
   it('makes no network request', () => {

@@ -1,4 +1,3 @@
-/** The implants a campaign can buy for one person, with their prices. */
 import React, { useState } from 'react';
 import { useStore } from 'zustand';
 
@@ -15,6 +14,8 @@ import { rosterRefusal } from '@/stores/campaign/campaignPilotAssignment';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { usePilotById } from '@/stores/usePilotStore';
+/** The implants a campaign can buy for one person, with their prices. */
+import { formatCBills } from '@/types/campaign/Money';
 
 export function ImplantShop({
   pilotId,
@@ -62,7 +63,7 @@ export function ImplantShop({
                   {spa.displayName}
                 </h4>
                 <span className="text-text-theme-secondary text-sm tabular-nums">
-                  {price.toLocaleString('en-US')} C-bills
+                  {formatCBills(price)}
                 </span>
               </div>
               <p className="text-text-theme-secondary text-sm">
