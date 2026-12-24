@@ -3,7 +3,7 @@
  * draws no route on the 2D board or in Orbit: a delivered move only proves
  * the unit is visible after it. A move the viewer saw start keeps its route.
  */
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import type { BattleView3DSceneProps } from '@/components/gameplay/BattleView3D/BattleView3D.types';
@@ -33,6 +33,8 @@ jest.mock('@/components/gameplay/BattleView3D/BattleView3D.scene', () => ({
     return <div data-testid="scene-stub" />;
   },
 }));
+
+const clicks = { handleTokenClick: jest.fn(), handleHexClick: jest.fn() };
 
 const from = { q: -2, r: 2 },
   to = { q: 1, r: 0 };
@@ -71,6 +73,7 @@ function panel(
   view3dActive: boolean,
   tokens: readonly IUnitToken[],
   events: readonly IGameEvent[],
+  overrides: Partial<React.ComponentProps<typeof GameplayMapPanel>> = {},
 ) {
   const session = {
     id: 'trace-origin',
@@ -84,6 +87,7 @@ function panel(
     },
   } as unknown as IGameSession;
   const controls = {
+    ...clicks,
     camera: { zoom: 1, pan: { x: 0, y: 0 } },
     view3d: {
       enabled: view3dActive,
@@ -95,9 +99,7 @@ function panel(
     },
     minimapVisible: false,
     helpOpen: false,
-    handleTokenClick: jest.fn(),
     handleTokenDoubleClick: jest.fn(),
-    handleHexClick: jest.fn(),
     handleMinimapCenterAt: jest.fn(),
     handleMinimapDragPan: jest.fn(),
     handleCloseHelp: jest.fn(),
@@ -135,6 +137,7 @@ function panel(
         physicalAttackIntent={undefined}
         interactivePhase={undefined}
         hitChance={undefined}
+        {...overrides}
       />
     </TacticalCommandShell>
   );
@@ -142,6 +145,7 @@ function panel(
 
 beforeEach(() => {
   sceneProps.current = null;
+  jest.clearAllMocks();
 });
 
 describe.each([
@@ -162,3 +166,30 @@ describe.each([
     expect(sceneProps.current?.traces ?? []).toHaveLength(routes);
   });
 });
+
+it.each([
+  ['orders the move there', true, 1],
+  ['inspects it', false, 0],
+])(
+  'a click on an enemy whose hex is reachable (%s: %s)',
+  async (_label, reachable, orders) => {
+    render(
+      panel(true, [enemy('visible')], [], {
+        movementRange: [
+          { hex: to, mpCost: 2, reachable, movementType: MovementType.Jump },
+        ],
+        intentComposer: {
+          composerActive: true,
+          composedLegs: [],
+          lastWaypointHex: null,
+          onPopLastWaypoint: jest.fn(),
+          onFacingSelect: jest.fn(),
+        },
+      }),
+    );
+    await screen.findByTestId('scene-stub');
+    act(() => sceneProps.current?.onTokenClick?.('enemy'));
+    expect(clicks.handleHexClick).toHaveBeenCalledTimes(orders);
+    expect(clicks.handleTokenClick).toHaveBeenCalledTimes(1 - orders);
+  },
+);
