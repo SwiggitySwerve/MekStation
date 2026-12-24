@@ -7,6 +7,7 @@ import type { IInjury } from '@/types/campaign/Person';
 import type { SerializedCampaignRosterEntry } from '@/types/campaign/SerializedCampaign';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
+import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCampaignOptions';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
@@ -190,6 +191,51 @@ describe('recoverPilotOverTime', () => {
   );
 });
 
+describe('resting under Advanced Medical', () => {
+  const patient = wounded({
+    recoveryTime: 30,
+    injuries: [
+      { ...injury, id: 'short', daysToHeal: 10 },
+      { ...injury, id: 'long', daysToHeal: 30 },
+    ],
+  });
+
+  it('heals every injury at once and leaves the longest one to wait for', () => {
+    expect(
+      recoverPilotOverTime(patient, 4, MedicalSystem.ADVANCED),
+    ).toMatchObject({
+      wounds: 2,
+      recoveryTime: 26,
+      injuries: [{ daysToHeal: 6 }, { daysToHeal: 26 }],
+    });
+    expect(
+      recoverPilotOverTime(patient, 10, MedicalSystem.ADVANCED),
+    ).toMatchObject({
+      wounds: 1,
+      recoveryTime: 20,
+      injuries: [{ id: 'long' }],
+    });
+    expect(
+      recoverPilotOverTime(patient, 30, MedicalSystem.ADVANCED),
+    ).toMatchObject({ status: CampaignPilotStatus.Active, injuries: [] });
+  });
+
+  it('quotes clinic care only while it beats the longest injury', () => {
+    const rules = { ...options, medicalSystem: MedicalSystem.ADVANCED };
+    const [care] = soloPilotOrders(patient, pilot, rules);
+    expect(care).toMatchObject({ days: 2, cost: 2 * SOLO_PILOT_DAY_PRICE });
+    expect(care.details).toContain('2 wounds, 30 days of rest left');
+    expect(care.pilot).toMatchObject({ wounds: 0, injuries: [] });
+    const [late] = soloPilotOrders(
+      recoverPilotOverTime(patient, 28, MedicalSystem.ADVANCED),
+      pilot,
+      rules,
+    );
+    expect(late.blocked).toBeUndefined();
+    expect(late.days).toBe(1);
+  });
+});
+
 describe('soloPilotOrders: care', () => {
   it('offers paid clinic care at one day per wound that returns the pilot to duty', () => {
     const patient = wounded({ injuries: [{ ...injury, permanent: true }] });
@@ -300,6 +346,20 @@ describe('soloPilotOrders: who gets orders', () => {
     soloPilotOrders(entry, pilot, options);
     soloPilotOrders(wounded(), pilot, options);
     expect(JSON.stringify([entry, pilot])).toBe(before);
+  });
+});
+
+describe('soloPilotOrders: paid training', () => {
+  const train = (rules: ICampaignOptions) =>
+    soloPilotOrders(entry, pilot, rules).find((o) => o.kind === 'train');
+
+  it('adds the C-bill price of a new level to the order', () => {
+    const free = train({ ...options, trainingCostsMoney: false });
+    const paid = train({ ...options, trainingCostsMoney: true });
+    expect(free?.cost).toBe(SOLO_PILOT_DAY_PRICE);
+    // The pilot's gunnery 4 to 3 reaches Veteran: 200 support points.
+    expect(paid?.cost).toBe(SOLO_PILOT_DAY_PRICE + 2_000_000);
+    expect(paid?.details.join(' ')).toContain('Training costs');
   });
 });
 

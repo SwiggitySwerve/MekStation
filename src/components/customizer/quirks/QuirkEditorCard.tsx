@@ -1,12 +1,10 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 
 import type { IQuirkCatalogEntry } from '@/utils/gameplay/quirkModifiers';
 
 import { Button } from '@/components/ui/Button';
+import { Select } from '@/components/ui/Input';
 import { UnitQuirkSummary } from '@/components/units/UnitQuirkSummary';
-
-export const SELECT_CLASS =
-  'border-border-theme bg-surface-base text-text-theme-primary min-h-11 w-full min-w-0 rounded border px-2 text-sm';
 
 /** A labelled choice of quirks with its Add button. */
 export function QuirkPicker({
@@ -19,42 +17,40 @@ export function QuirkPicker({
   readonly onAdd: (id: string) => void;
 }): React.ReactElement {
   const [chosen, setChosen] = useState('');
+  const hintId = useId();
   const selected = quirks.find((quirk) => quirk.id === chosen);
   return (
     <div className="min-w-0 space-y-1">
-      <label className="text-text-theme-secondary block min-w-0 text-xs">
-        {label}
-        <select
-          className={SELECT_CLASS}
-          value={selected?.id ?? ''}
-          onChange={(event) => setChosen(event.target.value)}
+      <div className="flex items-end gap-2">
+        <div className="min-w-0 flex-1">
+          <Select
+            variant="compact"
+            label={label}
+            value={selected?.id ?? ''}
+            onChange={(event) => setChosen(event.target.value)}
+            placeholder="Choose a quirk"
+            options={quirks.map((quirk) => ({
+              value: quirk.id,
+              label: `${quirk.name} (${quirk.isPositive ? 'Good' : 'Bad'})`,
+            }))}
+          />
+        </div>
+        <Button
+          type="button"
+          aria-label={`Add ${label}`}
+          aria-describedby={hintId}
+          disabled={!selected}
+          onClick={() => {
+            if (selected) onAdd(selected.id);
+            setChosen('');
+          }}
         >
-          <option value="">Choose a quirk</option>
-          {quirks.map((quirk) => (
-            <option key={quirk.id} value={quirk.id}>
-              {quirk.name} ({quirk.isPositive ? 'Good' : 'Bad'})
-            </option>
-          ))}
-        </select>
-      </label>
-      {selected && (
-        <p className="text-text-theme-secondary text-xs">
-          {selected.combatEffect}
-        </p>
-      )}
-      <Button
-        size="sm"
-        variant="secondary"
-        className="min-h-11"
-        aria-label={`Add ${label}`}
-        disabled={!selected}
-        onClick={() => {
-          if (selected) onAdd(selected.id);
-          setChosen('');
-        }}
-      >
-        Add
-      </Button>
+          Add
+        </Button>
+      </div>
+      <p id={hintId} className="text-text-theme-secondary text-xs">
+        {selected ? selected.combatEffect : 'Pick one from the list to add it.'}
+      </p>
     </div>
   );
 }

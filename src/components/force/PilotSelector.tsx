@@ -7,9 +7,17 @@
 
 import React, { useState, useMemo } from 'react';
 
-import { Card, Badge, Button, Input } from '@/components/ui';
-import { ModalOverlay } from '@/components/ui/ModalOverlay';
-import { IPilot, PilotStatus, getSkillLabel } from '@/types/pilot';
+import { PilotStatusBadge } from '@/components/pilots/PilotStatusBadge';
+import { SkillLevelBadge } from '@/components/pilots/SkillLevel';
+import {
+  Badge,
+  Button,
+  Checkbox,
+  Dialog,
+  EmptyState,
+  SearchField,
+} from '@/components/ui';
+import { IPilot, PilotStatus } from '@/types/pilot';
 
 // =============================================================================
 // Types
@@ -33,42 +41,6 @@ export interface PilotSelectorProps {
 // =============================================================================
 // Helper Functions
 // =============================================================================
-
-function getStatusBadgeVariant(
-  status: PilotStatus,
-): 'emerald' | 'amber' | 'cyan' | 'red' | 'muted' {
-  switch (status) {
-    case PilotStatus.Active:
-      return 'emerald';
-    case PilotStatus.Injured:
-      return 'amber';
-    case PilotStatus.MIA:
-      return 'cyan';
-    case PilotStatus.KIA:
-      return 'red';
-    case PilotStatus.Retired:
-      return 'muted';
-    default:
-      return 'muted';
-  }
-}
-
-function getStatusLabel(status: PilotStatus): string {
-  switch (status) {
-    case PilotStatus.Active:
-      return 'Active';
-    case PilotStatus.Injured:
-      return 'Injured';
-    case PilotStatus.MIA:
-      return 'MIA';
-    case PilotStatus.KIA:
-      return 'KIA';
-    case PilotStatus.Retired:
-      return 'Retired';
-    default:
-      return 'Unknown';
-  }
-}
 
 export function isAvailableForAssignment(pilot: IPilot): boolean {
   return (
@@ -147,22 +119,18 @@ function PilotSelectorFilters({
   return (
     <div className="flex items-center gap-4">
       <div className="flex-1">
-        <Input
-          value={searchQuery}
-          onChange={(e) => onSearchQueryChange(e.target.value)}
+        <SearchField
+          label="Search pilots"
           placeholder="Search pilots..."
-          className="w-full"
+          value={searchQuery}
+          onChange={onSearchQueryChange}
         />
       </div>
-      <label className="text-text-theme-secondary flex cursor-pointer items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={showUnavailable}
-          onChange={(e) => onShowUnavailableChange(e.target.checked)}
-          className="border-border-theme-subtle rounded"
-        />
-        Show unavailable
-      </label>
+      <Checkbox
+        label="Show Unavailable"
+        checked={showUnavailable}
+        onChange={onShowUnavailableChange}
+      />
     </div>
   );
 }
@@ -181,49 +149,45 @@ function PilotCard({
   const isUnavailable = !isAvailableForAssignment(pilot) || isAssigned;
 
   return (
-    <Card
-      key={pilot.id}
-      variant={isUnavailable ? 'dark' : 'interactive'}
-      onClick={isUnavailable ? undefined : () => onSelect(pilot.id)}
-      className={isUnavailable ? 'opacity-50' : ''}
-    >
-      <div className="flex items-center justify-between">
-        <div>
-          <div className="flex items-center gap-2">
+    <li>
+      <button
+        type="button"
+        disabled={isUnavailable}
+        onClick={() => onSelect(pilot.id)}
+        className="border-border-theme-subtle bg-surface-base/30 enabled:hover:border-border-theme enabled:hover:bg-surface-base/50 flex w-full items-center justify-between gap-3 rounded-lg border p-3 text-left"
+      >
+        <span>
+          <span className="flex flex-wrap items-center gap-2">
             <span className="text-text-theme-primary font-medium">
               {pilot.callsign || pilot.name}
             </span>
             {pilot.callsign && (
-              <span className="text-text-theme-secondary text-sm">
-                ({pilot.name})
-              </span>
+              <span className="text-text-theme-secondary">({pilot.name})</span>
             )}
-            <Badge variant={getStatusBadgeVariant(pilot.status)} size="sm">
-              {getStatusLabel(pilot.status)}
-            </Badge>
+            {pilot.status !== PilotStatus.Active && (
+              <PilotStatusBadge status={pilot.status} size="sm" />
+            )}
             {isAssigned && (
               <Badge variant="muted" size="sm">
                 Assigned
               </Badge>
             )}
-          </div>
+          </span>
           {pilot.affiliation && (
-            <div className="text-text-theme-muted mt-1 text-sm">
+            <span className="text-text-theme-secondary mt-1 block text-xs">
               {pilot.affiliation}
-            </div>
+            </span>
           )}
-        </div>
+        </span>
 
-        <div className="text-right">
-          <div className="text-accent font-mono text-lg">
+        <span className="flex flex-col items-end gap-1">
+          <span className="text-accent font-mono">
             {pilot.skills.gunnery}/{pilot.skills.piloting}
-          </div>
-          <div className="text-text-theme-muted text-xs">
-            {getSkillLabel(pilot.skills.gunnery)}
-          </div>
-        </div>
-      </div>
-    </Card>
+          </span>
+          <SkillLevelBadge value={pilot.skills.gunnery} />
+        </span>
+      </button>
+    </li>
   );
 }
 
@@ -239,20 +203,23 @@ function PilotList({
   onSelect,
 }: PilotListProps): React.ReactElement {
   return (
-    <div className="flex-1 space-y-2 overflow-y-auto pr-2">
+    <div className="flex-1 overflow-y-auto pr-2">
       {pilots.length === 0 ? (
-        <div className="text-text-theme-muted py-8 text-center">
-          No pilots found
-        </div>
+        <EmptyState
+          title="No pilots found"
+          message="Change the search, or turn on Show Unavailable."
+        />
       ) : (
-        pilots.map((pilot) => (
-          <PilotCard
-            key={pilot.id}
-            pilot={pilot}
-            isAssigned={assignedPilotIds.includes(pilot.id)}
-            onSelect={onSelect}
-          />
-        ))
+        <ul className="space-y-2">
+          {pilots.map((pilot) => (
+            <PilotCard
+              key={pilot.id}
+              pilot={pilot}
+              isAssigned={assignedPilotIds.includes(pilot.id)}
+              onSelect={onSelect}
+            />
+          ))}
+        </ul>
       )}
     </div>
   );
@@ -289,13 +256,20 @@ export function PilotSelector({
   }
 
   return (
-    <ModalOverlay isOpen={isOpen} onClose={onClose}>
-      <div className="flex max-h-[60vh] flex-col space-y-4 p-6">
-        {/* Title */}
-        <h2 className="text-text-theme-primary text-xl font-semibold">
-          {title}
-        </h2>
-
+    // No close button in the header: the search box takes the first focus.
+    <Dialog
+      isOpen={isOpen}
+      onClose={onClose}
+      title={title}
+      hideCloseButton
+      footer={
+        <Button variant="ghost" onClick={onClose}>
+          Cancel
+        </Button>
+      }
+    >
+      {/* Bounded so that only the list scrolls and Cancel stays above the phone bar. */}
+      <div className="flex max-h-[calc(90vh-11rem)] flex-col gap-4 max-md:max-h-[calc(90vh-16rem)]">
         <PilotSelectorFilters
           searchQuery={searchQuery}
           showUnavailable={showUnavailable}
@@ -308,14 +282,7 @@ export function PilotSelector({
           assignedPilotIds={assignedPilotIds}
           onSelect={handleSelect}
         />
-
-        {/* Footer */}
-        <div className="border-border-theme-subtle flex justify-end border-t pt-4">
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-        </div>
       </div>
-    </ModalOverlay>
+    </Dialog>
   );
 }

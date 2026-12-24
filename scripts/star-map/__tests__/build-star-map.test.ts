@@ -36,6 +36,7 @@ const system = (
   others: ISourceSystem['planet'] = [],
 ): ISourceSystem => ({
   id,
+  spectralType: { source: 'a book', value: 'G2V' },
   xcood: 3,
   ycood: 4.5,
   primarySlot: { source: 'a book', value: 2 },
@@ -51,7 +52,7 @@ const build = (...worlds: ISourceSystem[]) =>
     notice: ['the notice'],
     factions: FACTIONS,
     worlds,
-    jumpPoints: [{ id: 'P 1', xcood: 1, ycood: 2 }],
+    jumpPoints: [{ id: 'P 1', xcood: 1, ycood: 2, spectralType: 'M9V' }],
   });
 
 /** An owner timeline with faction codes in place of numbers. */
@@ -133,6 +134,30 @@ it('leaves small changes of the population out', () => {
   ]);
 });
 
+it('writes the star and when a recharge station stands', () => {
+  const map = build(
+    {
+      ...system('A'),
+      event: [
+        { date: '2400-01-01', zenithCharge: true },
+        { date: '2800-01-01', nadirCharge: { source: 'x', value: true } },
+        { date: '2900-01-01', zenithCharge: false },
+        { date: '3000-01-01', nadirCharge: false },
+      ],
+    },
+    {
+      ...system('B'),
+      spectralType: 'M4III',
+      event: [{ date: '2400-01-01', nadirCharge: false }],
+    },
+  );
+  expect(map.worlds[0].slice(9)).toEqual([42, [0, 1, 30000101, 0]]);
+  expect(map.worlds[1].slice(9)).toEqual([64, []]);
+  expect(() => build({ ...system('C'), spectralType: 'DA4' })).toThrow(
+    'Unknown star',
+  );
+});
+
 it('keeps the ids and names campaigns were saved with', () => {
   const map = build(system('Solaris'), system('Atreus (FWL)'), system('Terra'));
   expect(map.worlds.map(([id, name, source]) => [id, name, source])).toEqual([
@@ -163,7 +188,7 @@ it('copies places, gravity, faction names by year and the notice', () => {
   ]);
   expect(map.notice).toEqual(['the notice']);
   expect(map.source).toContain('/abc/');
-  expect(map.jumpPoints).toEqual([['P 1', 1, 2]]);
+  expect(map.jumpPoints).toEqual([['P 1', 1, 2, 69]]);
 });
 
 it('refuses an unknown faction and two systems with one id', () => {

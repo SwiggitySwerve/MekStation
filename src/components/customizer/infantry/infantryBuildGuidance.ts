@@ -70,7 +70,7 @@ const INFANTRY_FIELDS = {
   antiMech: field(
     'specialization',
     'Specialization',
-    'Anti-Mech Training',
+    "Anti-'Mech Training",
     'inf-anti-mech',
   ),
   fieldGuns: {

@@ -1,5 +1,8 @@
 import React from 'react';
 
+import { Select } from '@/components/ui/Input';
+import { Notice } from '@/components/ui/Notice';
+import { Stepper } from '@/components/ui/Stepper';
 import { BATTLEMECH_TONNAGE } from '@/services/construction/constructionConstants';
 import { formatTons } from '@/utils/formatting';
 
@@ -11,14 +14,13 @@ import type {
 
 import { customizerStyles as cs } from '../styles';
 import {
+  STRUCTURE_CONTROL_WIDTH,
   STRUCTURE_HELP,
   STRUCTURE_LABEL_CELL,
   STRUCTURE_META_END,
   STRUCTURE_ROW_GRID,
   STRUCTURE_ROW_LABEL,
-  STRUCTURE_SELECT,
 } from './StructureTabRowLayout';
-import { StructureStepper } from './StructureTabStepper';
 
 /** "19.0 t · 6 slots": a component's weight and critical-slot cost. */
 function formatCostMeta(weight: number, slots: number): string {
@@ -61,33 +63,30 @@ export function TonnageControl({
       <label className={STRUCTURE_ROW_LABEL} htmlFor="tonnage">
         Tonnage
       </label>
-      <StructureStepper
+      <Stepper
         id="tonnage"
-        inputLabel="Tonnage"
-        decreaseLabel="Decrease tonnage"
-        increaseLabel="Increase tonnage"
+        label="Tonnage"
+        noun="tonnage"
         value={tonnage}
         min={BATTLEMECH_TONNAGE.min}
         max={BATTLEMECH_TONNAGE.max}
         step={BATTLEMECH_TONNAGE.step}
         disabled={readOnly}
-        decreaseDisabled={tonnage <= BATTLEMECH_TONNAGE.min}
-        increaseDisabled={tonnage >= BATTLEMECH_TONNAGE.max}
         describedBy="tonnage-help"
-        onDecrease={() => onChange(tonnage - BATTLEMECH_TONNAGE.step)}
-        onIncrease={() => onChange(tonnage + BATTLEMECH_TONNAGE.step)}
-        onInputChange={(raw) =>
-          onChange(parseInt(raw, 10) || BATTLEMECH_TONNAGE.min)
-        }
+        className={STRUCTURE_CONTROL_WIDTH}
+        onChange={onChange}
+        onInput={(raw) => onChange(parseInt(raw, 10) || BATTLEMECH_TONNAGE.min)}
       />
       <p id="tonnage-help" className={`${STRUCTURE_HELP} m-0`}>
         Range {BATTLEMECH_TONNAGE.min}&ndash;
         {formatTons(BATTLEMECH_TONNAGE.max, 0)}.
       </p>
       {isSuperheavy && (
-        <div className="col-span-full rounded border border-amber-600/40 bg-amber-900/20 px-3 py-2 text-xs text-amber-300">
-          Superheavy: double-slot crits, SUPERHEAVY cockpit/gyro required
-        </div>
+        <Notice tone="warning" className="col-span-full">
+          <p className="text-xs">
+            Superheavy: double-slot crits, SUPERHEAVY cockpit/gyro required
+          </p>
+        </Notice>
       )}
     </div>
   );
@@ -112,21 +111,16 @@ export function MotiveTypeControl({
       <label className={STRUCTURE_ROW_LABEL} htmlFor="motive-type">
         Motive Type
       </label>
-      <select
+      <Select
+        variant="compact"
         id="motive-type"
-        className={STRUCTURE_SELECT}
+        className={STRUCTURE_CONTROL_WIDTH}
         disabled={readOnly}
-        aria-label="Motive Type"
         aria-describedby="configuration-change-help"
         value={configuration}
         onChange={onChange}
-      >
-        {options.map((opt) => (
-          <option key={opt.value} value={opt.value}>
-            {opt.label}
-          </option>
-        ))}
-      </select>
+        options={options}
+      />
       <p id="configuration-change-help" className={`${STRUCTURE_HELP} m-0`}>
         Changing configuration clears armor in removed locations and returns
         their equipment to unassigned.
@@ -244,20 +238,18 @@ function LabeledSelect({
       <label className={STRUCTURE_ROW_LABEL} htmlFor={id}>
         {label}
       </label>
-      <select
+      <Select
+        variant="compact"
         id={id}
-        className={STRUCTURE_SELECT}
+        className={STRUCTURE_CONTROL_WIDTH}
         disabled={disabled}
-        aria-label={label}
         value={value}
         onChange={onChange}
-      >
-        {options.map((option) => (
-          <option key={option.type} value={option.type}>
-            {option.name}
-          </option>
-        ))}
-      </select>
+        options={options.map(({ type, name }) => ({
+          value: type,
+          label: name,
+        }))}
+      />
       <span className={STRUCTURE_META_END}>{meta}</span>
     </div>
   );

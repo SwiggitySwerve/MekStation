@@ -1,25 +1,21 @@
-/**
- * Vehicle Structure Tab Component
- *
- * Configuration of vehicle structural components (tonnage, motion type, engine)
- * and chassis options. Based on StructureTab.tsx patterns for BattleMechs.
- */
+import React, { useCallback, useState } from 'react';
 
-import React, { useCallback, useId, useState } from 'react';
-
+import { Checkbox } from '@/components/ui/Checkbox';
+import { Input, Select } from '@/components/ui/Input';
 import { getVehicleMaxTonnage } from '@/services/construction/constructionConstants';
 import { useVehicleStore } from '@/stores/useVehicleStore';
 import { type VehicleEngineType } from '@/types/construction/EngineType';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
+import { maxExtraCrewSeats } from '@/utils/construction/vehicle/crew';
 import { VehicleStructureType } from '@/utils/construction/vehicle/structure';
 import { formatTons } from '@/utils/formatting';
 import { isValidWeight } from '@/utils/physical/weightUtils';
 
 import { VehicleQuirksCard } from '../quirks/FamilyQuirksCards';
+import { CountField, DerivedValue, SetOnTab } from '../shared/EditorParts';
 import { customizerStyles as cs } from '../styles';
-import { SelectOptions } from '../tabs/SelectOptions';
 import { VehicleSpecialFeaturesSection } from './VehicleSpecialFeaturesSection';
 import {
   getEngineTypeOptions,
@@ -28,11 +24,6 @@ import {
   TURRET_TYPE_OPTIONS,
 } from './vehicleStructureOptions';
 import { VehicleTonnageField } from './VehicleTonnageField';
-
-// =============================================================================
-// =============================================================================
-// Types
-// =============================================================================
 
 interface VehicleStructureTabProps {
   /** Read-only mode */
@@ -43,39 +34,27 @@ interface VehicleStructureTabProps {
 
 /** Partial input never erases an allocation or turns an absent source into zero. */
 function SupportFuelInput({ readOnly }: { readOnly: boolean }) {
-  const id = useId();
   const fuel = useVehicleStore((s) => s.fuelTonnage);
   const setFuel = useVehicleStore((s) => s.setFuelTonnage);
   const [draft, setDraft] = useState<string | null>(null);
   const invalid =
     draft !== null && draft !== '' && !isValidWeight(Number(draft));
   return (
-    <div className="mb-4">
-      <label className={cs.text.label} htmlFor={id}>
-        Fuel mass (t)
-      </label>
-      <input
-        id={id}
-        type="number"
-        min={0}
-        step="any"
-        value={draft ?? fuel ?? ''}
-        disabled={readOnly}
-        aria-invalid={invalid}
-        aria-describedby={invalid ? `${id}-error` : undefined}
-        onBlur={() => setDraft(null)}
-        onChange={({ currentTarget: { value, valueAsNumber } }) => {
-          setDraft(value);
-          if (isValidWeight(valueAsNumber)) setFuel(valueAsNumber);
-        }}
-        className={`${cs.input.number} mt-1 w-24`}
-      />
-      {invalid && (
-        <p id={`${id}-error`} className="text-sm text-red-400">
-          Enter zero or a positive fuel mass.
-        </p>
-      )}
-    </div>
+    <Input
+      variant="compact"
+      label="Fuel mass (t)"
+      type="number"
+      min={0}
+      step="any"
+      value={draft ?? fuel ?? ''}
+      disabled={readOnly}
+      error={invalid ? 'Enter zero or a positive fuel mass.' : undefined}
+      onBlur={() => setDraft(null)}
+      onChange={({ currentTarget: { value, valueAsNumber } }) => {
+        setDraft(value);
+        if (isValidWeight(valueAsNumber)) setFuel(valueAsNumber);
+      }}
+    />
   );
 }
 
@@ -92,7 +71,6 @@ export function VehicleStructureTab({
   readOnly = false,
   className = '',
 }: VehicleStructureTabProps): React.ReactElement {
-  const id = useId();
   // Get vehicle state from context
   const tonnage = useVehicleStore((s) => s.tonnage);
   const motionType = useVehicleStore((s) => s.motionType);
@@ -108,6 +86,8 @@ export function VehicleStructureTab({
   const structureType = useVehicleStore((s) => s.structureType);
   const crewSize = useVehicleStore((s) => s.crewSize);
   const passengerSlots = useVehicleStore((s) => s.passengerSlots);
+  const extraCrewSeats = useVehicleStore((s) => s.extraCrewSeats);
+  const maxSeats = useVehicleStore(maxExtraCrewSeats);
 
   // Special features
   const hasEnvironmentalSealing = useVehicleStore(
@@ -123,10 +103,10 @@ export function VehicleStructureTab({
   const setMotionType = useVehicleStore((s) => s.setMotionType);
   const setEngineType = useVehicleStore((s) => s.setEngineType);
   const setCruiseMP = useVehicleStore((s) => s.setCruiseMP);
-  const setTurretType = useVehicleStore((s) => s.setTurretType);
   const setIsOmni = useVehicleStore((s) => s.setIsOmni);
   const setStructureType = useVehicleStore((s) => s.setStructureType);
   const setPassengerSlots = useVehicleStore((s) => s.setPassengerSlots);
+  const setExtraCrewSeats = useVehicleStore((s) => s.setExtraCrewSeats);
   const setEnvironmentalSealing = useVehicleStore(
     (s) => s.setEnvironmentalSealing,
   );
@@ -151,35 +131,6 @@ export function VehicleStructureTab({
     [setMotionType, setTonnage, tonnage, support],
   );
 
-  const handleEngineTypeChange = useCallback(
-    (e: React.ChangeEvent<HTMLSelectElement>) => {
-      setEngineType(e.target.value as VehicleEngineType);
-    },
-    [setEngineType],
-  );
-
-  const handleCruiseMPChange = useCallback(
-    (newCruiseMP: number) => {
-      const clamped = Math.max(1, Math.min(20, newCruiseMP));
-      setCruiseMP(clamped);
-    },
-    [setCruiseMP],
-  );
-
-  const handleTurretTypeChange = useCallback(
-    (e: React.ChangeEvent<HTMLSelectElement>) => {
-      setTurretType(e.target.value as TurretType);
-    },
-    [setTurretType],
-  );
-
-  // Filter turret options based on motion type
-  const availableTurretOptions =
-    motionType === GroundMotionType.VTOL
-      ? TURRET_TYPE_OPTIONS.filter(
-          (t) => t.value === TurretType.NONE || t.value === TurretType.CHIN,
-        )
-      : TURRET_TYPE_OPTIONS.filter((t) => t.value !== TurretType.CHIN);
   const motionSelectOptions = MOTION_TYPE_OPTIONS.map(({ value, label }) => ({
     value,
     label: `${label} (max ${formatTons(getVehicleMaxTonnage(value, support))})`,
@@ -195,102 +146,86 @@ export function VehicleStructureTab({
         <section data-testid="vehicle-chassis-section">
           <h3 className={cs.text.sectionTitle}>Chassis</h3>
 
-          {/* Tonnage */}
-          <VehicleTonnageField readOnly={readOnly} />
+          <div className="space-y-4">
+            <VehicleTonnageField readOnly={readOnly} />
 
-          {/* Motion Type */}
-          <div className="mb-4">
-            <label className={cs.text.label} htmlFor={`${id}-motion`}>
-              Motion Type
-            </label>
-            <select
-              id={`${id}-motion`}
+            <Select
+              variant="compact"
+              label="Motion Type"
               value={motionType}
               onChange={handleMotionTypeChange}
               disabled={readOnly}
-              className={`${cs.select.full} mt-1`}
+              options={motionSelectOptions}
               data-testid="vehicle-motion-type-select"
-            >
-              <SelectOptions options={motionSelectOptions} />
-            </select>
-          </div>
+            />
 
-          {/* Turret Configuration */}
-          <div className="mb-4">
-            <label className={cs.text.label}>Turret</label>
-            <select
-              value={turret?.type ?? TurretType.NONE}
-              onChange={handleTurretTypeChange}
-              disabled={readOnly}
-              className={`${cs.select.full} mt-1`}
-            >
-              <SelectOptions options={availableTurretOptions} />
-            </select>
-          </div>
+            <DerivedValue label="Turret" note={<SetOnTab tab="Turret" />}>
+              {TURRET_TYPE_OPTIONS.find(
+                ({ value }) => value === (turret?.type ?? TurretType.NONE),
+              )?.label ?? turret?.type}
+            </DerivedValue>
 
-          {/* Internal Structure Type */}
-          <div className="mb-4">
-            <label className={cs.text.label}>Internal Structure</label>
-            <select
+            <Select
+              variant="compact"
+              label="Internal Structure"
               value={structureType}
               onChange={(e) =>
                 setStructureType(e.target.value as VehicleStructureType)
               }
               disabled={readOnly}
-              className={`${cs.select.full} mt-1`}
+              options={STRUCTURE_TYPE_OPTIONS}
               data-testid="vehicle-structure-type-select"
+            />
+
+            {/* Crew: derived from the design (Compute.getFullCrewSize), display
+                only; unknown (null) until the catalog and every mount resolve */}
+            <DerivedValue
+              label="Crew"
+              note={
+                crewSize !== null &&
+                (extraCrewSeats > 0
+                  ? `with ${extraCrewSeats} extra`
+                  : 'required by the design')
+              }
+              data-testid="vehicle-crew-size"
             >
-              <SelectOptions options={STRUCTURE_TYPE_OPTIONS} />
-            </select>
-          </div>
+              {crewSize ?? 'Unknown'}
+            </DerivedValue>
 
-          {/* Crew: derived from the design (Compute.getFullCrewSize), display
-              only; unknown (null) until the catalog and every mount resolve */}
-          <div className="mb-4">
-            <span className={cs.text.label}>Crew</span>
-            <div className="mt-1 flex items-center gap-2">
-              <span data-testid="vehicle-crew-size">
-                {crewSize === null ? 'Unknown' : crewSize}
-              </span>
-              {crewSize !== null && (
-                <span className={cs.text.secondary}>
-                  required by the design
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* Passenger Slots */}
-          <div className="mb-4">
-            <label className={cs.text.label}>Passenger Slots</label>
-            <div className="mt-1 flex items-center gap-2">
-              <input
-                type="number"
-                value={passengerSlots}
-                onChange={(e) => setPassengerSlots(Number(e.target.value))}
+            {/* A support vehicle has seat bays instead. */}
+            {(maxSeats > 0 || extraCrewSeats > 0) && (
+              <CountField
+                label="Extra Crew Seats"
+                note={`0.5 t and one item slot each, at most ${maxSeats}`}
+                error={
+                  extraCrewSeats > maxSeats &&
+                  `${extraCrewSeats} seats, but this vehicle may have at most ${maxSeats}`
+                }
+                value={extraCrewSeats}
+                onChange={setExtraCrewSeats}
                 min={0}
-                max={99}
-                step={1}
+                max={maxSeats}
                 disabled={readOnly}
-                className={`${cs.input.number} w-16`}
-                data-testid="vehicle-passenger-slots-input"
+                testIds={{ input: 'vehicle-extra-crew-seats-input' }}
               />
-              <span className={cs.text.secondary}>passengers</span>
-            </div>
-          </div>
+            )}
 
-          {/* OmniVehicle Toggle */}
-          <div className="mb-4">
-            <label className="flex cursor-pointer items-center gap-2">
-              <input
-                type="checkbox"
-                checked={isOmni}
-                onChange={(e) => setIsOmni(e.target.checked)}
-                disabled={readOnly}
-                className="border-border-theme bg-surface-raised rounded"
-              />
-              <span className={cs.text.label}>OmniVehicle</span>
-            </label>
+            <CountField
+              label="Passenger Slots"
+              value={passengerSlots}
+              onChange={setPassengerSlots}
+              min={0}
+              max={99}
+              disabled={readOnly}
+              testIds={{ input: 'vehicle-passenger-slots-input' }}
+            />
+
+            <Checkbox
+              label="OmniVehicle"
+              checked={isOmni}
+              onChange={setIsOmni}
+              disabled={readOnly}
+            />
           </div>
         </section>
 
@@ -298,72 +233,42 @@ export function VehicleStructureTab({
         <section data-testid="vehicle-engine-section">
           <h3 className={cs.text.sectionTitle}>Engine & Movement</h3>
 
-          {/* Engine Type */}
-          <div className="mb-4">
-            <label className={cs.text.label} htmlFor={`${id}-engine`}>
-              Engine Type
-            </label>
-            <select
-              id={`${id}-engine`}
+          <div className="space-y-4">
+            <Select
+              variant="compact"
+              label="Engine Type"
+              description={isTrailer ? 'Trailers have no engine' : undefined}
               value={engineType}
-              onChange={handleEngineTypeChange}
+              onChange={(e) =>
+                setEngineType(e.target.value as VehicleEngineType)
+              }
               disabled={readOnly || isTrailer}
-              className={`${cs.select.full} mt-1`}
+              options={getEngineTypeOptions(unitType, engineType, isTrailer)}
               data-testid="vehicle-engine-type-select"
-            >
-              <SelectOptions
-                options={getEngineTypeOptions(unitType, engineType, isTrailer)}
-              />
-            </select>
-            {isTrailer && (
-              <p className={cs.text.secondary}>Trailers have no engine</p>
-            )}
-          </div>
+            />
 
-          {/* Engine Rating (read-only, derived) */}
-          <div className="mb-4">
-            <label className={cs.text.label}>Engine Rating</label>
-            <div
-              className={`${cs.text.value} mt-1`}
+            <DerivedValue
+              label="Engine Rating"
               data-testid="vehicle-engine-rating"
             >
               {engineRating}
-            </div>
-          </div>
+            </DerivedValue>
 
-          {/* Cruise MP */}
-          <div className="mb-4">
-            <label className={cs.text.label} htmlFor={`${id}-cruise`}>
-              Cruise MP
-            </label>
-            <div className="mt-1 flex items-center gap-2">
-              <input
-                id={`${id}-cruise`}
-                type="number"
-                value={cruiseMP}
-                onChange={(e) => handleCruiseMPChange(Number(e.target.value))}
-                min={1}
-                max={20}
-                step={1}
-                disabled={readOnly || isTrailer}
-                className={`${cs.input.number} w-16`}
-                data-testid="vehicle-cruise-mp-input"
-              />
-              <span className={cs.text.secondary}>hexes</span>
-            </div>
-          </div>
+            <CountField
+              label="Cruise MP"
+              value={cruiseMP}
+              onChange={(next) => setCruiseMP(Math.max(1, Math.min(20, next)))}
+              min={1}
+              max={20}
+              disabled={readOnly || isTrailer}
+              testIds={{ input: 'vehicle-cruise-mp-input' }}
+            />
 
-          {support && <SupportFuelInput readOnly={readOnly} />}
-
-          {/* Flank MP (read-only, derived) */}
-          <div className="mb-4">
-            <label className={cs.text.label}>Flank MP</label>
-            <div
-              className={`${cs.text.value} mt-1`}
-              data-testid="vehicle-flank-mp"
-            >
+            <DerivedValue label="Flank MP" data-testid="vehicle-flank-mp">
               {flankMP}
-            </div>
+            </DerivedValue>
+
+            {support && <SupportFuelInput readOnly={readOnly} />}
           </div>
         </section>
 

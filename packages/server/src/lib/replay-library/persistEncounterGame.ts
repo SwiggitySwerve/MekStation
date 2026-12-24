@@ -47,6 +47,7 @@ import type { ScenarioTemplateType } from '@/types/encounter/EncounterInterfaces
 import {
   replayBvTotal,
   replayCampaignLink,
+  replayTurnCount,
 } from '@/lib/replay-library/eventMetadata';
 import { GameSide, ReplaySource, type IGameEvent } from '@/types/gameplay';
 import { serializeEvent } from '@/utils/gameplay/gameEvents/serialization';
@@ -138,26 +139,6 @@ export function stampEncounterReplaySource(
 }
 
 /**
- * Count `turn_started` events. Used as the `turns` derivation — same
- * ladder the quick-game pipeline uses so build-time and read-time
- * agree.
- *
- * Duplicated from `persistQuickGame.ts` — shared helper
- * deferred until at least three call sites need the same logic.
- */
-function countTurnStartedEvents(events: readonly IGameEvent[]): number {
-  let count = 0;
-  for (const event of events) {
-    // String-compare against the wire shape rather than re-importing the
-    // typed enum so the module tree stays small.
-    if (event.type === 'turn_started') {
-      count += 1;
-    }
-  }
-  return count;
-}
-
-/**
  * Build the `IEncounterReplayManifestEntry` from a completed encounter
  * session. Pure — no IO. Exported so the service / route can render an
  * optimistic "saved" UI cell from the same shape that lands in
@@ -185,10 +166,7 @@ export function buildEncounterManifestEntry(
   if (winner === 'player') manifestWinner = GameSide.Player;
   else if (winner === 'opponent') manifestWinner = GameSide.Opponent;
 
-  // Turns: count of turn_started events. Encounter sessions don't emit
-  // a final GameEnded.turns explicitly today; the count is the most
-  // robust derivation. Fallback to 0 for crashed-before-turn-1 runs.
-  const turns = countTurnStartedEvents(events);
+  const turns = replayTurnCount(events);
 
   const created = events.find((event) => event.type === 'game_created');
   // Preserve the persistence boundary: malformed events must fail before IO.

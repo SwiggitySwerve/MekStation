@@ -226,3 +226,57 @@ it('rejects malformed extensions instead of silently sending part of an order', 
     }),
   ).toBeNull();
 });
+it('carries an aim for each weapon, and refuses one for a weapon not fired', () => {
+  const order = {
+    attackerId: 'red',
+    targetId: 'blue',
+    weaponIds: ['left'],
+    aimedLocationsByWeaponId: { left: 'turret' as const },
+  };
+  const intent = AttackIntentSchema.parse(
+    toServerIntent(declareAttackIntent('guest', order)),
+  );
+  expect(intent).toEqual({ kind: 'Attack', ...order });
+  expect(campaignActionSchema.parse(intent)).toEqual(intent);
+  const sent = harness();
+  dispatchToEngine(sent.session, intent);
+  expect(sent.applyVolley).toHaveBeenCalledWith('red', [
+    expect.objectContaining({
+      aimedLocationsByWeaponId: { left: 'turret' },
+    }),
+  ]);
+  const refused = harness();
+  expect(() =>
+    dispatchToEngine(refused.session, {
+      ...intent,
+      aimedLocationsByWeaponId: { right: 'turret' },
+    }),
+  ).toThrow();
+  expect(refused.applyVolley).not.toHaveBeenCalled();
+});
+it('carries called shots, and refuses one for a weapon not fired', () => {
+  const order = {
+    attackerId: 'red',
+    targetId: 'blue',
+    weaponIds: ['left'],
+    calledShots: { left: 'high' as const },
+  };
+  const intent = AttackIntentSchema.parse(
+    toServerIntent(declareAttackIntent('guest', order)),
+  );
+  expect(intent).toEqual({ kind: 'Attack', ...order });
+  expect(campaignActionSchema.parse(intent)).toEqual(intent);
+  const sent = harness();
+  dispatchToEngine(sent.session, intent);
+  expect(sent.applyVolley).toHaveBeenCalledWith('red', [
+    expect.objectContaining({ calledShots: { left: 'high' } }),
+  ]);
+  const refused = harness();
+  expect(() =>
+    dispatchToEngine(refused.session, {
+      ...intent,
+      calledShots: { right: 'high' },
+    }),
+  ).toThrow();
+  expect(refused.applyVolley).not.toHaveBeenCalled();
+});

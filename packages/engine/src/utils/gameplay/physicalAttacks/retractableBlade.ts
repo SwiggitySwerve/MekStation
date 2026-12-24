@@ -1,13 +1,16 @@
 /**
- * The one rule for a retractable blade breaking, read by the battle session and
- * the simulator.
+ * The rules of a retractable blade's extra critical check and of its breaking,
+ * read by the battle session and the simulator.
  */
+import type { CombatLocation, IUnitGameState } from '@/types/gameplay';
+
 import type {
   CriticalHitEvent,
   CriticalSlotManifest,
 } from '../criticalHitResolution/types';
 import type { D6Roller } from '../diceTypes';
 
+import { hasNativeHitTable } from '../nativeAttackHitEvents';
 import {
   carriedWeaponLimb,
   slotKey,
@@ -51,4 +54,23 @@ export function rollRetractableBladeBreak(options: {
       destroyed: true,
     },
   };
+}
+
+/**
+ * A blade blow that lands checks for a critical where it struck, whatever the
+ * armor did, before the break roll (TWGameManager.java:12576-12586). Only a
+ * 'Mech takes it here; a location the blow removed has nothing left to hit.
+ */
+export function bladeCriticalLocations(
+  attackType: PhysicalAttackType,
+  hit: boolean,
+  location: CombatLocation | undefined,
+  target: IUnitGameState | undefined,
+): readonly CombatLocation[] {
+  if (!hit || attackType !== 'retractable-blade' || !location) return [];
+  if (!target || target.destroyed || hasNativeHitTable(target)) return [];
+  const gone = target.destroyedLocations.includes(
+    location.replace(/_rear$/, ''),
+  );
+  return gone ? [] : [location];
 }

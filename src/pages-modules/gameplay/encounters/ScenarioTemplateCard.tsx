@@ -1,8 +1,8 @@
 import type { ReactElement } from 'react';
 
-import { Badge, Card } from '@/components/ui';
+import { Card } from '@/components/ui';
+import { settingLabel } from '@/pages-modules/gameplay/encounters/settingLabel';
 import {
-  TerrainPreset,
   VictoryConditionType,
   type IMapConfiguration,
   type IScenarioTemplate,
@@ -11,13 +11,6 @@ import {
 
 interface ScenarioTemplateCardProps {
   template: IScenarioTemplate;
-}
-
-function formatTerrainPreset(terrain: TerrainPreset): string {
-  return terrain
-    .split('_')
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(' ');
 }
 
 function formatVictoryCondition(condition: IVictoryCondition): string {
@@ -46,9 +39,7 @@ function formatVictoryConditions(
 
 function formatMapDefault(mapConfig: IMapConfiguration): string {
   const width = mapConfig.radius * 2 + 1;
-  return `Radius ${mapConfig.radius} (${width}x${width}), ${formatTerrainPreset(
-    mapConfig.terrain,
-  )}`;
+  return `Radius ${mapConfig.radius} (${width}x${width}), ${settingLabel(mapConfig.terrain)}`;
 }
 
 function formatSuggestedBvRange(template: IScenarioTemplate): string {
@@ -73,7 +64,6 @@ export function ScenarioTemplateCard({
               {template.description}
             </p>
           </div>
-          <Badge variant="cyan">{template.type}</Badge>
         </div>
         <div className="mt-4 grid grid-cols-1 gap-3 text-sm md:grid-cols-2">
           <div data-testid="scenario-template-objective">

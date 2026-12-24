@@ -69,6 +69,7 @@ export interface IValidatableUnit {
   /** Whether the unit uses Omni technology (TestEntity.java:1477-1486; Entity.java:1774-1818). */
   readonly isOmni?: boolean;
   readonly engineType?: string;
+  readonly engineRating?: number;
   readonly gyroType?: string;
   readonly cockpitType?: string;
   readonly internalStructureType?: string;
@@ -206,6 +207,11 @@ export interface IUnitValidationOptions extends IValidationOptions {
   readonly campaignYear?: number;
   /** Explicit component validation year (`TestEntity.gameYear`), separate from campaign availability */
   readonly validationYear?: number;
+  /**
+   * What a campaign may not buy for this refit, one sentence a part. Given,
+   * even empty, it takes the place of the design's own component years.
+   */
+  readonly campaignPartLimits?: readonly string[];
   /** Maximum rules level allowed */
   readonly rulesLevelFilter?: RulesLevel;
   /** Skip specific rule IDs */

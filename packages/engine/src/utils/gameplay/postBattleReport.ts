@@ -16,6 +16,7 @@ import type {
   IPhysicalAttackResolvedPayload,
   IShutdownCheckPayload,
 } from '@/types/gameplay';
+import type { BattleResult } from '@/types/gameplay/BattleResult';
 
 import { GameEventType } from '@/types/gameplay';
 import { crippleThreshold } from '@/utils/gameplay/objectives/crippleCondition';
@@ -174,7 +175,7 @@ type EndedReport = Pick<IPostBattleReport, 'reason' | 'winner' | 'log'>;
 /** How Cripple or Force Enemy Retreat ended the battle; null when neither did. */
 export function crippleEndLabel(
   report: EndedReport,
-  perspective: 'winner' | 'loser' = 'winner',
+  result: BattleResult = 'victory',
 ): string | null {
   const opening = report.log.find((e) => e.type === GameEventType.GameCreated)
     ?.payload as IGameCreatedPayload | undefined;
@@ -185,26 +186,21 @@ export function crippleEndLabel(
     return null;
   if (isRetreatVictory(opening?.config?.victoryConditions)) {
     if (report.winner === 'draw') return 'Both Forces Withdrew';
-    return perspective === 'loser'
-      ? 'Your Force Withdrew'
-      : 'Enemy Force Withdrew';
+    return result === 'defeat' ? 'Your Force Withdrew' : 'Enemy Force Withdrew';
   }
   if (crippleThreshold(opening?.config?.victoryConditions) === undefined)
     return null;
   if (report.winner === 'draw') return 'Both Forces Crippled';
-  return perspective === 'loser'
-    ? 'Your Force Crippled'
-    : 'Enemy Force Crippled';
+  return result === 'defeat' ? 'Your Force Crippled' : 'Enemy Force Crippled';
 }
 
 /** The result line of a whole report. */
 export function battleEndLabel(
   report: EndedReport,
-  perspective: 'winner' | 'loser' = 'winner',
+  result: BattleResult = 'victory',
 ): string {
   return (
-    crippleEndLabel(report, perspective) ??
-    victoryReasonLabel(report.reason, perspective)
+    crippleEndLabel(report, result) ?? victoryReasonLabel(report.reason, result)
   );
 }
 
@@ -227,18 +223,23 @@ export function reportUsesCurrentCounting(
   });
 }
 
-/**
- * Per task 7: human-readable label for a victory reason.
- */
+/** Units also leave a battle by retreating, so a loser's need not be wrecks. */
+const DESTRUCTION_LABEL: Readonly<Record<BattleResult, string>> = {
+  victory: 'Last side standing',
+  defeat: 'Your side has no units left',
+  draw: 'No units left on either side',
+};
+
+/** Why the battle ended, in words that fit the reader's own result. */
 export function victoryReasonLabel(
   reason: IPostBattleReport['reason'],
-  perspective: 'winner' | 'loser' = 'winner',
+  result: BattleResult = 'victory',
 ): string {
   switch (reason) {
     case 'destruction':
-      return 'Last side standing';
+      return DESTRUCTION_LABEL[result];
     case 'concede':
-      return perspective === 'loser' ? 'You conceded' : 'Opponent conceded';
+      return result === 'defeat' ? 'You conceded' : 'Opponent conceded';
     case 'turn_limit':
       return 'Turn limit reached';
     case 'objective':

@@ -18,6 +18,7 @@ import {
 } from '@/types/gameplay';
 import { oppositeFacing } from '@/utils/gameplay/movement/backwardMove';
 import { jumpLegMpCost } from '@/utils/gameplay/movement/intentRouting';
+import { moveGears } from '@/utils/gameplay/movement/mixedMove';
 import { itemAt } from '@/utils/indexed';
 
 export type LocomotionItem = Extract<IIntentItem, { kind: 'locomotion' }>;
@@ -165,12 +166,55 @@ export interface IComposedMovementDeclaration {
   /** Full hex path, prefixed with the unit's start hex (matches legacy path). */
   readonly path: readonly IHexCoordinate[];
   readonly backward?: true;
+  /** Path indexes walked backwards when the legs mix the two directions. */
+  readonly backwardHexes?: readonly number[];
+}
+
+/** The draft's path indexes that belong to a leg walked backwards. */
+export function draftBackwardHexes(
+  state: IMovementIntentState,
+): readonly number[] {
+  const hexes: number[] = [];
+  let index = 0;
+  for (const item of state.items) {
+    if (item.kind !== 'locomotion') continue;
+    for (const leg of item.legs) {
+      for (let step = 0; step < leg.path.length; step += 1) {
+        index += 1;
+        if (leg.backward) hexes.push(index);
+      }
+    }
+  }
+  return hexes;
+}
+
+/** Whether a leg goes the other way from the direction now being planned. */
+export function isGearedDraft(state: IMovementIntentState): boolean {
+  return state.items.some(
+    (item) =>
+      item.kind === 'locomotion' &&
+      item.legs.some(
+        (leg) => Boolean(leg.backward) !== Boolean(state.backward),
+      ),
+  );
 }
 
 /**
- * The order Lock In gives for the draft. A backward draft holds the facings
- * it was planned with, so they are turned round again here. Leaving no hex
- * is never a backward move.
+ * A facing as the draft holds it: a draft now planning backwards keeps the
+ * facing of travel, so the unit's own facing is turned round. The same call
+ * turns it back.
+ */
+export function draftFacing(
+  state: IMovementIntentState,
+  facing: Facing,
+): Facing {
+  return state.backward ? oppositeFacing(facing) : facing;
+}
+
+/**
+ * The order Lock In gives for the draft: its facings turned back to the
+ * unit's own, and its backward legs named. Leaving no hex is never a
+ * backward move.
  */
 export function intentToMovementDeclaration(
   state: IMovementIntentState,
@@ -178,22 +222,20 @@ export function intentToMovementDeclaration(
   startHex: IHexCoordinate,
   startFacing: Facing,
 ): IComposedMovementDeclaration | null {
-  if (!state.backward) {
-    return plannedMovementDeclaration(state, lockedMode, startHex, startFacing);
-  }
   const planned = plannedMovementDeclaration(
     state,
     lockedMode,
     startHex,
-    oppositeFacing(startFacing),
+    draftFacing(state, startFacing),
   );
-  return (
-    planned && {
-      ...planned,
-      facing: oppositeFacing(planned.facing),
-      ...(planned.path.length > 1 ? { backward: true } : {}),
-    }
-  );
+  if (!planned) return null;
+  const gears = moveGears(planned.path, draftBackwardHexes(state));
+  return {
+    ...planned,
+    facing: draftFacing(state, planned.facing),
+    ...(gears.kind === 'backward' ? { backward: true } : {}),
+    ...(gears.kind === 'mixed' ? { backwardHexes: gears.backwardHexes } : {}),
+  };
 }
 
 /**

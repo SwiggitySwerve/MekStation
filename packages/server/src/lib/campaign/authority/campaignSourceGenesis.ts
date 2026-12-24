@@ -31,6 +31,7 @@ import type { IForce } from '@/types/campaign/Force';
 import type { SerializedCampaign } from '@/types/campaign/SerializedCampaign';
 
 import { campaignDaysBetween } from '@/lib/campaign/campaignCalendar';
+import { projectForceCommand } from '@/lib/campaign/coop/campaignAuthoritativeState';
 import { freezeCampaignEvent } from '@/lib/campaign/sync/campaignEventScope';
 import { computeCampaignStateDigest } from '@/lib/campaign/sync/campaignStateDigest';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
@@ -63,6 +64,7 @@ export function authoritativeStateFromSerializedCampaign(
   const body = envelope.body;
   const base = createEmptyCampaignState(envelope.campaignId);
   const rosterUnits = projectRosterUnits(envelope);
+  const forceCommand = projectForceCommand(new Map(body.forces));
   return {
     ...base,
     day: dayBetween(body.campaignStartDate, body.currentDate),
@@ -72,6 +74,7 @@ export function authoritativeStateFromSerializedCampaign(
       body.forces,
       new Set(Object.keys(rosterUnits)),
     ),
+    ...(Object.keys(forceCommand).length > 0 && { forceCommand }),
     factionStanding: Object.fromEntries(
       Object.entries(body.factionStandings).map(([factionId, standing]) => [
         factionId,
@@ -218,7 +221,7 @@ export function campaignSnapshotCommand(input: {
   readonly occurredAt: string;
   readonly journalState?: Pick<
     ICampaignAuthoritativeState,
-    'pilots' | 'contracts' | 'salvagePool' | 'houseRules'
+    'pilots' | 'contracts' | 'salvagePool' | 'houseRules' | 'forceCommand'
   >;
 }): CampaignSnapshotCommand {
   let state: ICampaignAuthoritativeState;
@@ -229,6 +232,11 @@ export function campaignSnapshotCommand(input: {
         ? projected
         : {
             ...projected,
+            // A journal that has told of command keeps telling, so clearing
+            // the last commander or company lance reaches a guest.
+            ...(input.journalState.forceCommand && {
+              forceCommand: projected.forceCommand ?? {},
+            }),
             ...(input.journalState.houseRules && {
               houseRules: input.journalState.houseRules,
             }),

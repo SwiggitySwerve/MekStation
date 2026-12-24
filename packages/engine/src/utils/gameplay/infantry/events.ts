@@ -25,8 +25,6 @@ export enum InfantryEventType {
   FIELD_GUN_FIRED = 'FieldGunFired',
   /** The field gun was destroyed (all crew lost). */
   FIELD_GUN_DESTROYED = 'FieldGunDestroyed',
-  /** An anti-mech leg attack was declared + resolved. */
-  ANTI_MECH_LEG_ATTACK = 'AntiMechLegAttack',
 }
 
 // ============================================================================
@@ -97,19 +95,6 @@ export interface IFieldGunDestroyedEvent {
   readonly cause: 'crew_lost' | 'platoon_destroyed';
 }
 
-export interface IAntiMechLegAttackEvent {
-  readonly type: InfantryEventType.ANTI_MECH_LEG_ATTACK;
-  readonly unitId: string;
-  readonly targetUnitId: string;
-  readonly rollTotal: number;
-  readonly targetNumber: number;
-  readonly success: boolean;
-  /** Damage dealt to the mech leg on success, or 0 on failure. */
-  readonly damage: number;
-  /** Counter-casualties taken by the platoon on failure. */
-  readonly counterCasualties: number;
-}
-
 /** Union of all infantry combat events. */
 export type InfantryEvent =
   | IInfantryCasualtiesEvent
@@ -118,5 +103,4 @@ export type InfantryEvent =
   | IInfantryRoutedEvent
   | IInfantryDestroyedEvent
   | IFieldGunFiredEvent
-  | IFieldGunDestroyedEvent
-  | IAntiMechLegAttackEvent;
+  | IFieldGunDestroyedEvent;

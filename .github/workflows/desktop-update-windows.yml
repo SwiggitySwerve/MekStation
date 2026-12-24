@@ -57,7 +57,7 @@ jobs:
         working-directory: desktop
         run: npm run build
 
-      - name: Prepare the standalone copy for Electron
+      - name: Prepare the standalone server for Electron
         working-directory: desktop
         run: npm run rebuild:next-standalone
 

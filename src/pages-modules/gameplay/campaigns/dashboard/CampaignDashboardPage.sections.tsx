@@ -8,7 +8,7 @@ import { CampaignRow } from '@/components/campaign/CampaignRow';
 import { UnitReadinessReasons } from '@/components/campaign/missionLaunchReadinessPanel';
 import {
   computeDamagePercent,
-  readinessVariant,
+  UnitStateBadges,
 } from '@/components/campaign/RosterStateCards';
 import { Badge, Button, EmptyState, PageLayout } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
@@ -111,7 +111,7 @@ export function CampaignHeaderContent({
 }
 
 interface CampaignOperationsCardProps {
-  missionCount: number;
+  finishedCount: number;
   missions: readonly CampaignMissionHistoryItem[];
   isGenerating: boolean;
   isGenerateDisabled: boolean;
@@ -121,7 +121,7 @@ interface CampaignOperationsCardProps {
 
 /** The battles so far, and the button that makes the next one. */
 export function CampaignOperationsCard({
-  missionCount,
+  finishedCount,
   missions,
   isGenerating,
   isGenerateDisabled,
@@ -133,7 +133,7 @@ export function CampaignOperationsCard({
     <CampaignPanel
       className="mb-6"
       title="Missions"
-      note={`${missionCount} mission${missionCount === 1 ? '' : 's'} completed`}
+      note={`${finishedCount} mission${finishedCount === 1 ? '' : 's'} completed`}
       actions={
         <Button
           onClick={onGenerateMission}
@@ -237,9 +237,10 @@ export function CampaignRosterCard({
               data-testid="roster-unit-card"
               title={unit.unitName}
               actions={
-                <Badge variant={readinessVariant(unit.readiness)} size="sm">
-                  {unit.readiness}
-                </Badge>
+                <UnitStateBadges
+                  readiness={unit.readiness}
+                  status={readinessByUnitId?.get(unit.unitId)?.status}
+                />
               }
             >
               <UnitReadinessReasons

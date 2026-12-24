@@ -12,6 +12,7 @@ import {
   contractFieldsFromTerms,
   describeTerm,
   haggleRefusal,
+  isTermLocked,
   moveTerm,
   stepsInHand,
   stepsToBetter,
@@ -35,7 +36,7 @@ const TERM: Record<
   pay: { label: 'Pay', help: 'The share of the full pay you receive.' },
   support: {
     label: 'Repair Support',
-    help: 'The share the employer pays of parts your repairs need. On the best terms it also pays part of the price of units destroyed in battle.',
+    help: 'The share the employer pays of parts your repairs need. On the best terms it also pays part of the price of units lost beyond repair.',
   },
   transport: {
     label: 'Transport',
@@ -121,9 +122,10 @@ export function NegotiateDialog({
       <ul className="divide-border-theme-subtle mt-3 divide-y">
         {CONTRACT_TERMS.map((term) => {
           const { label, help } = TERM[term];
-          const now = describeTerm(term, steps[term]);
-          const before = describeTerm(term, terms.offered[term]);
-          const better = stepsToBetter(term, steps[term]);
+          const now = describeTerm(term, steps[term], terms);
+          const before = describeTerm(term, terms.offered[term], terms);
+          const locked = isTermLocked(terms, term);
+          const better = locked ? undefined : stepsToBetter(term, steps[term]);
           return (
             <li
               key={term}
@@ -132,6 +134,11 @@ export function NegotiateDialog({
               <div className="min-w-0">
                 <p className="text-text-theme-primary font-medium">{label}</p>
                 <p className="text-text-theme-secondary text-xs">{help}</p>
+                {locked && (
+                  <p className="text-text-theme-primary text-xs font-semibold">
+                    Non-Negotiable
+                  </p>
+                )}
                 {better !== undefined && better > 1 && (
                   <p className="text-text-theme-secondary text-xs">
                     Improves after {better} raises.
@@ -142,6 +149,8 @@ export function NegotiateDialog({
                 <IconButton
                   icon="remove"
                   label={`Lower ${label}`}
+                  disabled={locked}
+                  className="disabled:opacity-40"
                   onClick={() => move(term, -1)}
                 />
                 <span className="w-32 text-center text-sm">
@@ -160,6 +169,8 @@ export function NegotiateDialog({
                 <IconButton
                   icon="add"
                   label={`Raise ${label}`}
+                  disabled={locked}
+                  className="disabled:opacity-40"
                   onClick={() => move(term, 1)}
                 />
               </div>

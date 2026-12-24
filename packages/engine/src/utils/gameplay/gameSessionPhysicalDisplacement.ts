@@ -33,8 +33,9 @@ interface IResolvedPhysicalDisplacementOutcome {
  * null occupant ids, so occupancy is rebuilt from the current positions at
  * every resolution, as MegaMek reads the live entities in the hex
  * (Compute.java:638 at 48fcb2f64). No displacement then ends with two
- * independent ground units in one hex. Without `liveUnits`, legacy and
- * simulation callers keep the supplied grid and their exact outcomes.
+ * independent ground units in one hex. The automatic simulator passes them
+ * too. Without `liveUnits`, legacy callers keep the supplied grid and their
+ * exact outcomes.
  */
 export function computeResolvedPhysicalDisplacementOutcome(options: {
   readonly grid?: IHexGrid;

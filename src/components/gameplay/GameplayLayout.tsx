@@ -30,6 +30,7 @@ import {
   type MovementType,
 } from '@/types/gameplay';
 import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement';
+import { standUpTryHeat } from '@/utils/gameplay/movement/declaredHeat';
 import { filterEventsForMovementAnimations } from '@/utils/gameplay/movement/eventLogSync';
 import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
@@ -66,6 +67,7 @@ import {
   buildGameplayTokenProjection,
   resolveFogContactMemory,
 } from './GameplayLayout.tokens';
+import { useHexAttackPick } from './HexAttackDialog';
 import {
   liveFiringWeapons,
   recordSheetHeatDissipation,
@@ -236,8 +238,12 @@ export function GameplayLayout({
         combatGrid,
         unitWeapons,
         events: session.events,
+        attackerJumpMP: attackerId
+          ? source?.getMovementCapability?.(attackerId)?.jumpMP
+          : undefined,
       }),
     [
+      source,
       serverBattle?.tonnageByUnit,
       isHiddenFromViewer,
       combatGrid,
@@ -485,10 +491,13 @@ export function GameplayLayout({
   const actionContext = useMemo(
     () =>
       buildTacticalActionContext({
+        session,
+        grid: combatGrid,
         selectedUnitId: currentState.sequencedTurns
           ? actingUnitId
           : selectedUnitId,
         activeTargetId,
+        focusedTargetId: attackIntent.focusedTargetId,
         commandPreviewInputs,
         movementProjectionByHex,
         physicalAttackTargetId: physicalTargetId,
@@ -503,7 +512,10 @@ export function GameplayLayout({
         selectedMovementCapability,
       }),
     [
+      combatGrid,
+      session,
       activeTargetId,
+      attackIntent.focusedTargetId,
       actingUnitId,
       currentState.sequencedTurns,
       commandPreviewInputs,
@@ -518,7 +530,6 @@ export function GameplayLayout({
       selectedUnitId,
       selectedUnitModel.selectedUnit,
       selectedUnitModel.selectedUnitMapHex,
-      session.config.optionalRules,
     ],
   );
   const phaseAdvanceControl = useMemo(() => {
@@ -544,7 +555,11 @@ export function GameplayLayout({
   ]);
   const { compact, phoneLayout, battleLayout } = useBattlePresentation(
     session.id,
-    Boolean(currentState.sequencedTurns && shellMode === 'combat' && source),
+    Boolean(
+      currentState.sequencedTurns &&
+      (shellMode === 'combat' || shellMode === 'spectator') &&
+      source,
+    ),
   );
   const advance = serverBattle ? serverBattle.advance : phaseAdvanceControl;
   const automaticSteps = useBattleAutomaticSteps({
@@ -572,6 +587,19 @@ export function GameplayLayout({
     events: fogEvents,
     names: eventActorLookup,
   });
+  // A click on woods or a building offers them as the firing unit's target.
+  const hexAttack = useHexAttackPick({
+    session,
+    grid: combatGrid ?? undefined,
+    attackerId:
+      attackComposerActive &&
+      commandGate?.available !== false &&
+      actingUnitId &&
+      currentState.units[actingUnitId]?.side === playerSide
+        ? actingUnitId
+        : null,
+    onHexClick,
+  });
   const controls = useGameplayLayoutControls({
     compact,
     battleLayout,
@@ -579,7 +607,7 @@ export function GameplayLayout({
     selectedUnitId,
     mapInteraction,
     onUnitSelect,
-    onHexClick,
+    onHexClick: hexAttack.onHexClick,
   });
 
   // Movement Intent Composer dock context (tactical-movement-intent-composer,
@@ -659,12 +687,19 @@ export function GameplayLayout({
         attackerId && unit && sessionUnit
           ? recordSheetHeatDissipation(heatSinks[attackerId], sessionUnit, unit)
           : 0,
-      movementHeat: unit ? computeMovementHeat(unit) : 0,
+      movementHeat: unit
+        ? computeMovementHeat(unit) +
+          standUpTryHeat(
+            session.events.filter(({ turn }) => turn === currentState.turn),
+            unit.id,
+          )
+        : 0,
       viewerTokens: tokens,
     };
   }, [
     actionContext.activeUnitId,
     currentState.phase,
+    currentState.turn,
     isPlayerTurn,
     selectedUnitId,
     selectedUnitModel.selectedUnit,
@@ -686,7 +721,7 @@ export function GameplayLayout({
         )
       : null;
 
-  return (
+  const battleScreen = (
     <GameplayLayoutView
       serverBattle={serverBattle}
       compact={compact}
@@ -772,6 +807,12 @@ export function GameplayLayout({
       automaticSteps={automaticSteps}
       onEventLogCollapsedChange={handleEventLogCollapsedChange}
     />
+  );
+  return (
+    <>
+      {battleScreen}
+      {hexAttack.dialog}
+    </>
   );
 }
 

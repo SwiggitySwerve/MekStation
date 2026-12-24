@@ -66,6 +66,8 @@ export function pickPersistedVehicleState(
     structureType: state.structureType,
     crewSize: state.crewSize,
     passengerSlots: state.passengerSlots,
+    // Absent at 0, so drafts saved before the field keep their fingerprint.
+    ...(state.extraCrewSeats ? { extraCrewSeats: state.extraCrewSeats } : {}),
     transporters: state.transporters,
     fuelTonnage: state.fuelTonnage,
     fuelType: state.fuelType,

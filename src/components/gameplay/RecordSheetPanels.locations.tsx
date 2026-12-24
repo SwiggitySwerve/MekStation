@@ -4,6 +4,7 @@ import { ArmorPipRail } from './ArmorPipRail';
 import { LOCATION_NAMES, getStatusColor } from './recordSheet.helpers';
 import {
   LOCATION_GRID,
+  LOCATION_GRID_NO_REAR,
   SHEET_DAMAGE_CHIP,
   SHEET_NUMBER,
   SHEET_TONE,
@@ -24,6 +25,8 @@ interface LocationStatusRowProps {
   destroyed: boolean;
   rearArmor?: number;
   maxRearArmor?: number;
+  /** The table has no rear column, so the row has no rear cell. */
+  noRearColumn?: boolean;
   /**
    * Per `add-damage-feedback-ui` task 2.4: monotonic count of
    * `DamageApplied` events this unit has absorbed at this location.
@@ -50,6 +53,7 @@ export function LocationStatusRow({
   destroyed,
   rearArmor,
   maxRearArmor,
+  noRearColumn = false,
   damageHitCount = 0,
 }: LocationStatusRowProps): React.ReactElement {
   const displayName = label ?? (LOCATION_NAMES[location] || location);
@@ -67,7 +71,7 @@ export function LocationStatusRow({
       data-testid={`location-row-${location}`}
     >
       <div
-        className={`${LOCATION_GRID} ${destroyed ? 'line-through opacity-60' : ''}`}
+        className={`${noRearColumn ? LOCATION_GRID_NO_REAR : LOCATION_GRID} ${destroyed ? 'line-through opacity-60' : ''}`}
       >
         <span
           role="rowheader"
@@ -98,7 +102,7 @@ export function LocationStatusRow({
           >
             {rearArmor}/{maxRearArmor}
           </span>
-        ) : (
+        ) : noRearColumn ? null : (
           <span
             role="cell"
             aria-label="No rear armor"

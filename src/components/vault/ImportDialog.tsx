@@ -8,6 +8,7 @@ import React, { useCallback, useRef } from 'react';
 
 import type { IImportConflict, IImportHandlers } from '@/types/vault';
 
+import { Button, Dialog, Notice } from '@/components/ui';
 import { useVaultImport } from '@/hooks/useVaultImport';
 
 import { ImportDialogSteps } from './ImportDialogSteps';
@@ -78,50 +79,39 @@ export function ImportDialog<T>({
     onClose();
   }, [reset, onClose]);
 
-  if (!isOpen) return null;
-
+  // Only the buttons close it, never Escape or the backdrop.
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-      <div className="bg-surface-base mx-4 w-full max-w-lg rounded-lg p-6">
-        {/* Header */}
-        <h2 className="text-text-theme-primary mb-4 text-xl font-bold">
-          Import Bundle
-        </h2>
+    <Dialog
+      isOpen={isOpen}
+      onClose={handleClose}
+      preventClose
+      hideCloseButton
+      title="Import Bundle"
+      footer={
+        step === 'idle' || step === 'preview' ? (
+          <Button onClick={handleClose}>Cancel</Button>
+        ) : step === 'complete' ? (
+          <Button variant="primary" onClick={handleClose}>
+            Done
+          </Button>
+        ) : undefined
+      }
+    >
+      <Notice>{error}</Notice>
 
-        {/* Error display */}
-        {error && (
-          <div className="mb-4 rounded border border-red-500 bg-red-900/50 px-4 py-2 text-red-200">
-            {error}
-          </div>
-        )}
-
-        <ImportDialogSteps
-          step={step}
-          preview={preview}
-          conflicts={conflicts}
-          result={result}
-          importing={importing}
-          fileInputRef={fileInputRef}
-          onSelectFile={selectFile}
-          onClearFile={clearFile}
-          onImport={handleImport}
-          onResolveConflicts={handleResolveConflicts}
-          onClose={handleClose}
-        />
-
-        {/* Close button for idle/preview states */}
-        {(step === 'idle' || step === 'preview') && (
-          <div className="mt-4 flex justify-end">
-            <button
-              onClick={handleClose}
-              className="bg-surface-raised text-text-theme-primary hover:bg-surface-raised rounded px-4 py-2"
-            >
-              Cancel
-            </button>
-          </div>
-        )}
-      </div>
-    </div>
+      <ImportDialogSteps
+        step={step}
+        preview={preview}
+        conflicts={conflicts}
+        result={result}
+        importing={importing}
+        fileInputRef={fileInputRef}
+        onSelectFile={selectFile}
+        onClearFile={clearFile}
+        onImport={handleImport}
+        onResolveConflicts={handleResolveConflicts}
+      />
+    </Dialog>
   );
 }
 

@@ -102,10 +102,10 @@ it.each(Object.entries(PATHS))(
       Event.PSRTriggered,
       Event.PSRResolved,
       Event.MovementDeclared,
-      Event.MovementLocked,
       Event.UnitFell,
       Event.DamageApplied,
       Event.PilotHit,
+      Event.MovementLocked,
     ]);
     expect(after.currentState.units.p).toMatchObject({
       pilotConscious: false,

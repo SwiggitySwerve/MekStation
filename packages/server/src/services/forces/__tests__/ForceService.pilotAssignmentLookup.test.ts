@@ -231,7 +231,7 @@ describe('ForceService pilot assignment indexed lookup', () => {
     const dupPilotRes = forceService.assignPilot(slotIds[2], pilotId);
     expect(dupPilotRes).toEqual({
       success: false,
-      error: 'Pilot is already assigned to slot 2 in this force',
+      error: 'Dup Pilot is already assigned to slot 2 in this force',
     });
 
     const dupComboRes = forceService.assignPilotAndUnit(
@@ -243,7 +243,7 @@ describe('ForceService pilot assignment indexed lookup', () => {
     );
     expect(dupComboRes).toEqual({
       success: false,
-      error: 'Pilot is already assigned to slot 2 in this force',
+      error: 'Dup Pilot is already assigned to slot 2 in this force',
     });
 
     expect(getAllForcesSpy).not.toHaveBeenCalled();
@@ -283,13 +283,18 @@ describe('ForceService pilot assignment indexed lookup', () => {
     const forceService = getForceService();
     expect(forceService.assignPilot('assign-s3', pilotId)).toEqual({
       success: false,
-      error: 'Pilot is already assigned to slot 2 in this force',
+      error: 'Ordered Dup Pilot is already assigned to slot 2 in this force',
     });
     expect(
       forceService.assignPilotAndUnit('assign-s1', pilotId, 'atlas-as7-d'),
     ).toEqual({
       success: false,
-      error: 'Pilot is already assigned to slot 2 in this force',
+      error: 'Ordered Dup Pilot is already assigned to slot 2 in this force',
+    });
+
+    expect(forceService.validateForce(forceId).errors).toContainEqual({
+      code: 'DUPLICATE_PILOT',
+      message: 'Ordered Dup Pilot is assigned to multiple slots',
     });
   });
 

@@ -236,6 +236,51 @@ describe('A9c server host bootstrap unit-type, weapon-location, and environmenta
     expect(await quirks([QUIRKS_OFF])).toEqual([]);
   });
 
+  it('gives a hosted pilot no Edge points when the match plays without Edge', async () => {
+    const edge = async (optionalRules: readonly string[]) => {
+      const meta = makeMatchMeta({
+        config: { mapRadius: 6, turnLimit: 10, optionalRules },
+        unitBootstrap: [
+          {
+            unitId: 'p',
+            unitRef: 'emperor-emp-5a',
+            side: 'player',
+            abilities: ['edge_when_tac'],
+          },
+          { unitId: 'o', unitRef: 'atlas-as7-d', side: 'opponent' },
+        ],
+      });
+      const bootstrap = await buildMatchHostBootstrapFromMeta(meta, {
+        diceSeed: 101,
+      });
+      return buildHostSession(bootstrap).session.getSession().currentState.units
+        .p.edgePointsRemaining;
+    };
+
+    expect(await edge([])).toBe(1);
+    expect(await edge(['edge_off'])).toBeUndefined();
+  });
+
+  it('gives the units of a hosted match the Core leg damage house rule', async () => {
+    const marked = async (optionalRules: readonly string[]) => {
+      const meta = makeMatchMeta({
+        config: { mapRadius: 6, turnLimit: 10, optionalRules },
+        unitBootstrap: [
+          { unitId: 'p', unitRef: 'emperor-emp-5a', side: 'player' },
+          { unitId: 'o', unitRef: 'atlas-as7-d', side: 'opponent' },
+        ],
+      });
+      const bootstrap = await buildMatchHostBootstrapFromMeta(meta, {
+        diceSeed: 101,
+      });
+      return buildHostSession(bootstrap).session.getSession().currentState.units
+        .p.coreLegDamage;
+    };
+
+    expect(await marked([])).toBeUndefined();
+    expect(await marked(['core_leg_damage'])).toBe(true);
+  });
+
   it('preserves represented unitType, family init, weapons, and canonical weaponLocationById across BattleMech, Tripod, Vehicle, VTOL, Support Vehicle, and Aerospace families', async () => {
     const meta = makeMatchMeta({
       unitBootstrap: [

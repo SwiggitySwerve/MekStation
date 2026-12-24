@@ -147,9 +147,13 @@ export function guestMirrorSummaryOf(input: {
           : 'missing-token',
     balance: mirrorCampaign?.balance,
     salvagePool: mirrorCampaign?.salvagePool,
+    // Every unit of the company, destroyed ones included.
     rosterUnitCount: mirrorCampaign
       ? Object.keys(mirrorCampaign.rosterUnits).length
       : 0,
+    destroyedUnitCount: Object.values(mirrorCampaign?.rosterUnits ?? {}).filter(
+      (unit) => unit.status === 'destroyed',
+    ).length,
     pilotCount: mirrorCampaign ? Object.keys(mirrorCampaign.pilots).length : 0,
     lastSequence: input.mirrorLastSequence,
   };

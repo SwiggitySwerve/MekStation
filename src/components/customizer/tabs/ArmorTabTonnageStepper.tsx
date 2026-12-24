@@ -1,13 +1,12 @@
 /**
- * Armor Tonnage stepper: the joined minus | value | plus control the Structure
- * tab uses (same classes as StructureStepper), with the value shown as tonnes
- * ("19.0 t") so it matches the summary bar. While the field has focus it shows
+ * Armor Tonnage stepper: the shared minus | value | plus control, with the value
+ * shown as tonnes ("19.0 t") so it matches the summary bar. While the field has focus it shows
  * what the user is typing; every edit still commits straight away.
  */
 
 import React from 'react';
 
-import { AppIcon } from '@/components/ui/AppIcon';
+import { Stepper } from '@/components/ui/Stepper';
 import { roundTonnage, tonnageDifference } from '@/utils/physical/tonnage';
 
 import { useArmorTonnageInput } from '../shared/useArmorTonnageInput';
@@ -33,16 +32,25 @@ export function ArmorTabTonnageStepper({
   const unavailable = !Number.isFinite(measured) || !Number.isFinite(max);
 
   return (
-    <div className="flex w-full items-center">
-      <button
-        type="button"
-        onClick={() => onChange(Math.max(0, tonnageDifference(measured, STEP)))}
-        disabled={disabled || unavailable || measured <= 0}
-        className={cs.button.stepperLeft}
-        aria-label="Decrease armor tonnage"
-      >
-        <AppIcon name="remove" size="inline" aria-hidden="true" />
-      </button>
+    <Stepper
+      label="Armor Tonnage"
+      noun="armor tonnage"
+      value={measured}
+      step={STEP}
+      // The next value only gives the direction: the sum is taken in
+      // hundredths, so binary drift and -0 never reach the design.
+      onChange={(next) =>
+        onChange(
+          next < measured
+            ? Math.max(0, tonnageDifference(measured, STEP))
+            : Math.min(max, tonnageDifference(measured, -STEP)),
+        )
+      }
+      disabled={disabled || unavailable}
+      decreaseDisabled={measured <= 0}
+      increaseDisabled={tonnageDifference(max, measured) <= 0}
+      className="w-full"
+    >
       {/* The value box: "19.0" and its unit centred together; the whole box
           focuses the field. */}
       <label className="border-border-theme hover:border-border-theme-strong focus-within:border-accent flex min-h-11 min-w-0 flex-1 cursor-text items-center justify-center gap-1 border bg-[var(--field-surface,var(--surface-deep))] text-sm transition-colors">
@@ -60,19 +68,6 @@ export function ArmorTabTonnageStepper({
           t
         </span>
       </label>
-      <button
-        type="button"
-        onClick={() =>
-          onChange(Math.min(max, tonnageDifference(measured, -STEP)))
-        }
-        disabled={
-          disabled || unavailable || tonnageDifference(max, measured) <= 0
-        }
-        className={cs.button.stepperRight}
-        aria-label="Increase armor tonnage"
-      >
-        <AppIcon name="add" size="inline" aria-hidden="true" />
-      </button>
-    </div>
+    </Stepper>
   );
 }

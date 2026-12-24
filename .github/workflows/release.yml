@@ -204,7 +204,7 @@ jobs:
           - os: macos-15
             platform: mac-arm64
             mac_arch: arm64
-          # The copy keeps the SQLite binary of its host, so each Mac needs a matching one.
+          # The packed server keeps the SQLite binary of its host, so each Mac needs a matching one.
           - os: macos-15-intel
             platform: mac-x64
             mac_arch: x64
@@ -276,7 +276,7 @@ jobs:
           test -d public/record-sheets || { echo "Missing public/record-sheets"; exit 1; }
           test -f public/record-sheets/mm-data-version.json || { echo "Missing mm-data-version.json"; exit 1; }
 
-      - name: Prepare the standalone copy for Electron
+      - name: Prepare the standalone server for Electron
         working-directory: desktop
         shell: bash
         run: npm run rebuild:next-standalone
@@ -290,7 +290,7 @@ jobs:
         if: matrix.platform == 'win'
         working-directory: desktop
         shell: bash
-        # The standalone copy holds the SQLite binary of this x64 runner only.
+        # The standalone server holds the SQLite binary of this x64 runner only.
         run: npx electron-builder --win nsis portable --x64 --config.extraMetadata.version="$APP_VERSION" --publish never
 
       - name: Build Electron application (macOS)
@@ -388,6 +388,30 @@ jobs:
 
       - name: Check every installer is complete
         run: node scripts/ci/package-contents.mjs installers
+
+      # After the installers are checked: the app may write beside itself.
+      # Starts the unpacked app with an empty profile: its server answers, its
+      # window loads the app, and it quits without leaving the server behind.
+      - name: Start the packaged app
+        working-directory: desktop
+        shell: bash
+        timeout-minutes: 8
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          set -euo pipefail
+          # A tag older than the script has no start check.
+          if [ ! -f scripts/smoke-packaged-app.js ]; then
+            echo "This tag has no start check."
+          elif [ "$PLATFORM" = linux ]; then
+            # Ubuntu runners refuse unprivileged user namespaces, so give
+            # Chromium's sandbox its setuid helper rather than turn it off.
+            sudo chown root:root release/linux-unpacked/chrome-sandbox
+            sudo chmod 4755 release/linux-unpacked/chrome-sandbox
+            xvfb-run --auto-servernum node scripts/smoke-packaged-app.js
+          else
+            node scripts/smoke-packaged-app.js
+          fi
 
       - name: Upload artifacts
         uses: actions/upload-artifact@v7
@@ -509,6 +533,10 @@ jobs:
           # Leave room below GitHub's 125k body limit for the commit appendix.
           body=$(jq -r '.body[:50000]' notes.json)
           {
+            # The tag's warnings come first. A tag older than the script has none.
+            if [ -f scripts/ci/release-notes-warnings.mjs ]; then
+              node scripts/ci/release-notes-warnings.mjs "$CURRENT_TAG"
+            fi
             echo "$body"
             echo ""
             echo "Generated notes are limited to 50,000 characters; full history is linked below."

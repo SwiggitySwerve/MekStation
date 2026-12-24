@@ -15,6 +15,7 @@ type Gear = Pick<
   | 'hasRadicalHeatSinks'
   | 'radicalHeatSinksOn'
   | 'radicalHeatSinksFailed'
+  | 'radicalHeatSinksDamagedInMovement'
   | 'criticalSlotManifest'
   | 'destroyedLocations'
 >;
@@ -56,10 +57,29 @@ export function radicalHeatSinkCooling(
 }
 
 /**
- * Heat a damaged system adds each turn: 1, and 1 more when the unit fired
- * (HeatResolver.java:77,136).
+ * Heat a damaged system adds: 1 when it was damaged as movement ended
+ * (TWPhaseEndManager.java:154, HeatResolver.java:76-78), and 1 when the unit
+ * fired (HeatResolver.java:136). Before movement ends, the damage it has now
+ * counts for the first.
  */
 export function radicalHeatSinkDamageHeat(unit: Gear, fired: boolean): number {
-  if (!unit.hasRadicalHeatSinks || !radicalHeatSinksDamaged(unit)) return 0;
-  return fired ? 2 : 1;
+  if (!unit.hasRadicalHeatSinks) return 0;
+  const damaged = radicalHeatSinksDamaged(unit);
+  return (
+    Number(unit.radicalHeatSinksDamagedInMovement ?? damaged) +
+    Number(fired && damaged)
+  );
+}
+
+/** The unit as movement ends, noting once a turn whether its system is damaged. */
+export function afterMovementRadicalHeatSinks<T extends Gear>(unit: T): T {
+  if (
+    !unit.hasRadicalHeatSinks ||
+    unit.radicalHeatSinksDamagedInMovement !== undefined
+  )
+    return unit;
+  return {
+    ...unit,
+    radicalHeatSinksDamagedInMovement: radicalHeatSinksDamaged(unit),
+  };
 }

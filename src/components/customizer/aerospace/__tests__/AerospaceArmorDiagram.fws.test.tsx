@@ -1,6 +1,7 @@
 /**
  * Targeted FWS armor budget, honest unavailable state, stale-confirmation
- * guard, and Small Craft preservation tests for AerospaceArmorDiagram.
+ * guard, and Small Craft preservation tests for the armor tab and the
+ * AerospaceArmorDiagram it shows.
  *
  * Pinned authorities (`config/reference-policy/derivation.json` `goalPins`):
  * - MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
@@ -46,7 +47,7 @@ import {
   type AerospaceState,
 } from '@/unit-editor/aerospaceState';
 
-import { AerospaceArmorDiagram } from '../AerospaceArmorDiagram';
+import { AerospaceArmorTab } from '../AerospaceArmorTab';
 
 const originalShow = Object.getOwnPropertyDescriptor(
   HTMLDialogElement.prototype,
@@ -121,14 +122,14 @@ function makeFwsStore(overrides: Partial<AerospaceState> = {}) {
   });
 }
 
-function renderDiagram(store: StoreApi<AerospaceStore>) {
+function renderTab(store: StoreApi<AerospaceStore>) {
   const state = store.getState();
   return render(
     <CustomizerConfirmationProvider
       scope={{ unitId: state.id, unitType: state.unitType }}
     >
       <AerospaceStoreContext.Provider value={store}>
-        <AerospaceArmorDiagram />
+        <AerospaceArmorTab />
       </AerospaceStoreContext.Provider>
     </CustomizerConfirmationProvider>,
   );
@@ -147,7 +148,7 @@ function confirmDialog() {
   );
 }
 
-describe('AerospaceArmorDiagram — FWS armor budget & unavailable state', () => {
+describe('AerospaceArmorTab — FWS armor budget & unavailable state', () => {
   it('enables Auto-Allocate for sub-5t BAR FWS at 13 kg (0.013 t -> 1 pt, where 16 pts/t fallback gave 0)', () => {
     const store = makeFwsStore({
       tonnage: 4.999,
@@ -158,11 +159,11 @@ describe('AerospaceArmorDiagram — FWS armor budget & unavailable state', () =>
       armorTonnage: 0.013,
       armorAllocation: createEmptyAerospaceArmorAllocation(),
     });
-    renderDiagram(store);
+    renderTab(store);
 
     expect(screen.getByTestId('aerospace-armor-auto-allocate')).toBeEnabled();
     expect(
-      screen.queryByTestId('aerospace-armor-diagram-unavailable'),
+      screen.queryByTestId('aerospace-armor-unavailable'),
     ).not.toBeInTheDocument();
   });
 
@@ -177,7 +178,7 @@ describe('AerospaceArmorDiagram — FWS armor budget & unavailable state', () =>
       armorTonnage: 0.013,
       armorAllocation: createEmptyAerospaceArmorAllocation(),
     });
-    renderDiagram(store);
+    renderTab(store);
     expect(screen.getByTestId('aerospace-armor-auto-allocate')).toBeEnabled();
   });
 
@@ -193,7 +194,7 @@ describe('AerospaceArmorDiagram — FWS armor budget & unavailable state', () =>
       armorTonnage: 0.0625,
       armorAllocation: createEmptyAerospaceArmorAllocation(),
     });
-    renderDiagram(store);
+    renderTab(store);
     expect(screen.getByTestId('aerospace-armor-auto-allocate')).toBeDisabled();
   });
 
@@ -203,17 +204,17 @@ describe('AerospaceArmorDiagram — FWS armor budget & unavailable state', () =>
       armorTonnage: 2.0,
     });
     const allocate = jest.spyOn(store.getState(), 'autoAllocateArmor');
-    renderDiagram(store);
+    renderTab(store);
 
     const autoBtn = screen.getByTestId('aerospace-armor-auto-allocate');
     expect(autoBtn).toBeDisabled();
     expect(
-      screen.getByTestId('aerospace-armor-diagram-unavailable'),
+      screen.getByTestId('aerospace-armor-unavailable'),
     ).toBeInTheDocument();
 
     // Arc inputs preserve actual allocations and remain editable without independent per-arc cap
     const noseInput = screen.getByTestId(
-      `aerospace-arc-diagram-input-${AerospaceLocation.NOSE}`,
+      `aerospace-arc-input-${AerospaceLocation.NOSE}`,
     ) as HTMLInputElement;
     expect(noseInput.value).toBe('14');
     expect(noseInput).not.toHaveAttribute('max');
@@ -235,15 +236,15 @@ describe('AerospaceArmorDiagram — FWS armor budget & unavailable state', () =>
       },
       armorTonnage: 2.0,
     });
-    renderDiagram(store);
+    renderTab(store);
 
     expect(screen.getByTestId('aerospace-armor-auto-allocate')).toBeDisabled();
     expect(
-      screen.getByTestId('aerospace-armor-diagram-unavailable'),
+      screen.getByTestId('aerospace-armor-unavailable'),
     ).toBeInTheDocument();
 
     const aftInput = screen.getByTestId(
-      `aerospace-arc-diagram-input-${AerospaceLocation.AFT}`,
+      `aerospace-arc-input-${AerospaceLocation.AFT}`,
     ) as HTMLInputElement;
     expect(aftInput.value).toBe('6');
     fireEvent.change(aftInput, { target: { value: '10' } });
@@ -258,10 +259,10 @@ describe('AerospaceArmorDiagram — FWS armor budget & unavailable state', () =>
       armorTechRating: 1, // Tech B cannot use BAR 10
       armorTonnage: 5.0,
     });
-    const first = renderDiagram(unsupportedBar);
+    const first = renderTab(unsupportedBar);
     expect(screen.getByTestId('aerospace-armor-auto-allocate')).toBeDisabled();
     expect(
-      screen.getByTestId('aerospace-armor-diagram-unavailable'),
+      screen.getByTestId('aerospace-armor-unavailable'),
     ).toBeInTheDocument();
     first.unmount();
 
@@ -271,15 +272,15 @@ describe('AerospaceArmorDiagram — FWS armor budget & unavailable state', () =>
       barMaterialRating: 6,
       armorTonnage: 2.0,
     });
-    renderDiagram(contradictory);
+    renderTab(contradictory);
     expect(screen.getByTestId('aerospace-armor-auto-allocate')).toBeDisabled();
     expect(
-      screen.getByTestId('aerospace-armor-diagram-unavailable'),
+      screen.getByTestId('aerospace-armor-unavailable'),
     ).toBeInTheDocument();
   });
 });
 
-describe('AerospaceArmorDiagram — FWS stale confirmation guards', () => {
+describe('AerospaceArmorTab — FWS stale confirmation guards', () => {
   it.each([
     ['isFixedWingSupport', { isFixedWingSupport: false }],
     ['usesBarArmor', { usesBarArmor: false }],
@@ -308,7 +309,7 @@ describe('AerospaceArmorDiagram — FWS stale confirmation guards', () => {
     (_label, patch) => {
       const store = makeFwsStore();
       const allocate = jest.spyOn(store.getState(), 'autoAllocateArmor');
-      renderDiagram(store);
+      renderTab(store);
 
       openConfirmDialog();
       act(() => {
@@ -327,7 +328,7 @@ describe('AerospaceArmorDiagram — FWS stale confirmation guards', () => {
     const store = makeFwsStore();
     const allocate = jest.fn();
     store.setState({ autoAllocateArmor: allocate });
-    renderDiagram(store);
+    renderTab(store);
 
     openConfirmDialog();
     act(() => {
@@ -356,15 +357,14 @@ describe('AerospaceArmorDiagram — FWS stale confirmation guards', () => {
       throw new Error('Expected Astrolux SmallCraft');
     }
     const store = createAerospaceStore(mapAerospaceDefinitionToState(parsed));
-    renderDiagram(store);
+    renderTab(store);
 
-    expect(screen.getByText('Left Side')).toBeInTheDocument();
-    expect(screen.getByText('Right Side')).toBeInTheDocument();
+    const diagram = within(screen.getByTestId('aerospace-armor-diagram'));
+    expect(diagram.getByText('Left Side')).toBeInTheDocument();
+    expect(diagram.getByText('Right Side')).toBeInTheDocument();
     expect(screen.getByTestId('aerospace-armor-auto-allocate')).toBeEnabled();
     expect(
-      screen.getByTestId(
-        `aerospace-arc-diagram-input-${AerospaceLocation.LEFT_WING}`,
-      ),
+      screen.getByTestId(`aerospace-arc-input-${AerospaceLocation.LEFT_WING}`),
     ).not.toHaveAttribute('max');
   });
 
@@ -378,11 +378,11 @@ describe('AerospaceArmorDiagram — FWS stale confirmation guards', () => {
       armorTonnage: 0,
       armorAllocation: createEmptyAerospaceArmorAllocation(),
     });
-    renderDiagram(store);
+    renderTab(store);
 
     expect(screen.getByTestId('aerospace-armor-auto-allocate')).toBeDisabled();
     expect(
-      screen.queryByTestId('aerospace-armor-diagram-unavailable'),
+      screen.queryByTestId('aerospace-armor-unavailable'),
     ).not.toBeInTheDocument();
   });
 });

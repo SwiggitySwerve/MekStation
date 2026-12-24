@@ -18,6 +18,7 @@ function cacheTerrainFeatures(
 export function hasFeatureMetadata(feature: ITerrainFeature): boolean {
   return (
     feature.constructionFactor !== undefined ||
+    feature.terrainFactor !== undefined ||
     feature.buildingId !== undefined ||
     feature.fuelTankElevation !== undefined ||
     feature.fuelTankId !== undefined ||

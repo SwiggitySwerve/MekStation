@@ -46,8 +46,12 @@ import { getDefaultMatchStore } from '@/lib/multiplayer/server/getDefaultMatchSt
 import { getDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerStore';
 import { setAiSlot } from '@/lib/multiplayer/server/lobby/lobbyStateMachine';
 import { createMatchWithRoomCodeRetry } from '@/lib/multiplayer/server/matchRoomCodes';
+import {
+  admitMatchUnits,
+  type IMatchUnitRefusal,
+  MatchUnitsRefusedError,
+} from '@/lib/multiplayer/server/matchUnitAdmission';
 import { buildDefaultMatchUnitBootstrap } from '@/lib/multiplayer/server/matchUnitBootstrap';
-import { assertMatchVehiclesCanBattle } from '@/lib/multiplayer/server/matchVehicleAdmission';
 import { generateRoomCode } from '@/lib/p2p/roomCodes';
 import { STANDALONE_HOUSE_RULES } from '@/types/gameplay/HouseRules';
 import {
@@ -56,7 +60,6 @@ import {
   type IMatchSeat,
   type SeatKind,
 } from '@/types/multiplayer/Lobby';
-import { UnsupportedBattleUnitError } from '@/types/unit/CombatUnitFamily';
 import { logger } from '@/utils/logger';
 
 interface ICreateMatchResponse {
@@ -71,6 +74,8 @@ interface ICreateMatchResponse {
 interface IErrorResponse {
   error: string;
   code?: string;
+  /** The units a new match cannot take, each with its reason. */
+  units?: readonly IMatchUnitRefusal[];
 }
 
 const HOST_LOBBY_MATCH_LIMIT = 5;
@@ -223,6 +228,7 @@ function buildMatchMeta(
   body: CreateMultiplayerMatchBody,
   hostPlayerId: string,
   playerIds: string[],
+  unitBootstrap: IMatchMeta['unitBootstrap'],
 ): IMatchMeta {
   const presentation = buildLobbyPresentation(body, hostPlayerId);
   const now = new Date().toISOString();
@@ -247,9 +253,7 @@ function buildMatchMeta(
     layout: body.layout,
     seats: presentation.seats,
     roomCode: presentation.roomCode,
-    unitBootstrap:
-      body.unitBootstrap ??
-      buildDefaultMatchUnitBootstrap(body.layout, body.config.mapRadius),
+    unitBootstrap,
     coopCampaign: body.coopCampaign,
   };
 }
@@ -349,13 +353,18 @@ async function handler(
     }
     return;
   }
+  let units: IMatchMeta['unitBootstrap'];
   try {
-    await assertMatchVehiclesCanBattle(body.unitBootstrap ?? []);
+    units = body.unitBootstrap
+      ? await admitMatchUnits(body.unitBootstrap)
+      : buildDefaultMatchUnitBootstrap(body.layout, body.config.mapRadius);
   } catch (error) {
-    if (!(error instanceof UnsupportedBattleUnitError)) throw error;
-    res
-      .status(400)
-      .json({ error: error.message, code: 'UNSUPPORTED_BATTLE_UNIT' });
+    if (!(error instanceof MatchUnitsRefusedError)) throw error;
+    res.status(400).json({
+      error: error.message,
+      code: 'UNSUPPORTED_BATTLE_UNIT',
+      units: error.units,
+    });
     return;
   }
 
@@ -363,7 +372,7 @@ async function handler(
   if (await rejectOverCapacity(res, store, hostPlayerId)) return;
 
   const playerIds = normalizePlayerIds(body, hostPlayerId);
-  let meta = buildMatchMeta(body, hostPlayerId, playerIds);
+  let meta = buildMatchMeta(body, hostPlayerId, playerIds, units);
 
   try {
     meta = await createMatchWithRoomCodeRetry(store, meta);

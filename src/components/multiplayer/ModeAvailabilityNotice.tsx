@@ -31,20 +31,16 @@ export function ModeAvailabilityNotice({
   return (
     <span
       aria-describedby={describedBy}
-      className={`text-text-theme-secondary min-w-0 whitespace-normal ${compact ? 'inline-flex' : 'my-2 block text-sm'}`}
+      className={`text-text-theme-secondary min-w-0 whitespace-normal ${compact ? 'inline-flex' : 'my-2 flex items-baseline gap-2 text-sm'}`}
     >
       {!sentenceOnly && (
         <span
-          className={`border-border-theme text-text-theme-primary inline-block rounded border font-semibold normal-case ${inlineBadge ? 'px-1 text-[10px] leading-3' : 'px-1.5 py-0.5 text-xs'}`}
+          className={`border-border-theme text-text-theme-primary inline-block shrink-0 rounded border font-semibold normal-case ${inlineBadge ? 'px-1 text-[10px] leading-3' : 'px-1.5 py-0.5 text-xs'}`}
         >
           {notice.label}
         </span>
       )}
-      {!compact && (
-        <span id={sentenceId} className="mt-1 block">
-          {notice.sentence}
-        </span>
-      )}
+      {!compact && <span id={sentenceId}>{notice.sentence}</span>}
     </span>
   );
 }

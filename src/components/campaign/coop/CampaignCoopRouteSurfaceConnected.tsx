@@ -53,7 +53,7 @@ import {
 } from './campaignCoopSurfaceHelpers';
 import { pendingProposalFromWire } from './pendingProposalFromWire';
 import { SharedBattleRulesPanelConnected } from './SharedBattleRulesPanelConnected';
-import { useCampaignApplicationConsumer } from './useCampaignApplicationConsumer';
+import { useCampaignQuietWatch } from './useCampaignQuietWatch';
 import { coopMemberName, useCoopParticipants } from './useCoopParticipants';
 import { promptsRulesRead } from './useSharedBattleRules';
 
@@ -109,6 +109,8 @@ export function CampaignCoopRouteSurfaceConnected({
   const [runtimeReady, setRuntimeReady] = useState(false);
   // True while the campaign transport is retrying a dropped connection.
   const [reconnecting, setReconnecting] = useState(false);
+  // True once the campaign transport has given up for good.
+  const [closed, setClosed] = useState(false);
   const [savedFrames, setSavedFrames] = useState(0);
   const countSavedFrame = useCallback(
     (message: IServerMessage): void => {
@@ -123,7 +125,7 @@ export function CampaignCoopRouteSurfaceConnected({
     rejoins,
     recoveryError,
     bind: watchTransport,
-  } = useCampaignApplicationConsumer();
+  } = useCampaignQuietWatch();
   const applyRefusal = useCallback((message: IServerMessage): void => {
     const refusal = refusalFromFrame(message);
     if (refusal === undefined) return;
@@ -193,6 +195,7 @@ export function CampaignCoopRouteSurfaceConnected({
     });
     if (!transport) return () => undefined;
     const offReconnect = transport.onReconnecting?.(setReconnecting);
+    const offClose = transport.onClose?.(() => setClosed(true));
 
     // The GM's fold of the stream it publishes lives in a module-scoped
     // store (CF11). A remount on the same live bound transport continues
@@ -279,6 +282,8 @@ export function CampaignCoopRouteSurfaceConnected({
     return () => {
       offFrame();
       offReconnect?.();
+      offClose?.();
+      setClosed(false);
       setReconnecting(false);
       watch.dispose();
     };
@@ -413,6 +418,19 @@ export function CampaignCoopRouteSurfaceConnected({
       : 'co-op-guest';
   }, [campaign?.coopSession, matchId]);
 
+  // Read on every render, like the controls that offer the sign-in. A
+  // connection outlives a sign-in that was dropped, and still brings news.
+  const connectionGap = !matchId
+    ? undefined
+    : readCoopCampaignToken(matchId) === null &&
+        getActiveCampaignSyncTransport(matchId) === null
+      ? 'signed-out'
+      : closed
+        ? 'closed'
+        : reconnecting
+          ? 'reconnecting'
+          : undefined;
+
   const guestMirrorSummary = useMemo(() => {
     if (campaign?.coopSession?.mode !== 'guest') return undefined;
     return guestMirrorSummaryOf({
@@ -441,6 +459,7 @@ export function CampaignCoopRouteSurfaceConnected({
       proposalTransport={proposalTransport}
       proposingPlayerId={proposingPlayerId}
       playerNames={playerNames}
+      connectionGap={connectionGap}
       lastRefusalCode={lastRefusalCode}
       lastRefusalAction={lastRefusalAction}
       onClearRefusal={() => {

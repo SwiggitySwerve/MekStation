@@ -17,12 +17,10 @@ import { readCustomRevisionData } from '@/services/units/customCombatRevision';
 import { getUnitRepository } from '@/services/units/UnitRepository';
 import { getVersionRepository } from '@/services/units/VersionRepository';
 import { customCombatSnapshotFamily } from '@/types/contracts/CustomCombatSnapshot';
-import { vehicleBattleRefusal } from '@/types/unit/CombatUnitFamily';
 import {
   formatUnitReference,
   parseUnitReference,
 } from '@/types/unit/UnitIndex';
-import { contractVehicleToBVUnit } from '@/utils/construction/contractBVUnitAdapter';
 
 export function readServerCustomCombatDefinition(
   id: string,
@@ -86,28 +84,13 @@ function parseLibraryPayload(
   );
 }
 
-/**
- * Why no battle can use this construction although it reads correctly: a
- * vehicle with six armor sides. Undefined for every design that can fight.
- */
-export function customCombatBattleRefusal(
-  snapshot: CustomCombatSnapshot,
-): string | undefined {
-  if (!('family' in snapshot) || snapshot.family !== 'vehicles')
-    return undefined;
-  return vehicleBattleRefusal(
-    `${snapshot.chassis} ${snapshot.variant ?? ''}`.trim(),
-    contractVehicleToBVUnit(snapshot).armorByLocation,
-  );
-}
-
 /** Combat references of the saved designs that a battle accepts. */
 export function listServerCustomCombatRefs(): string[] {
   return getUnitRepository()
     .list()
     .flatMap((row) => {
       const snapshot = readServerCustomCombatDefinition(row.id);
-      return snapshot && !customCombatBattleRefusal(snapshot)
+      return snapshot
         ? [formatUnitReference(row.id, customCombatSnapshotFamily(snapshot))]
         : [];
     });

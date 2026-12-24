@@ -41,6 +41,8 @@ export interface WithdrawControlProps {
    * withdrawal. When `true` the picker is replaced by a static badge.
    */
   readonly isWithdrawing: boolean;
+  /** The map edge a withdrawing unit has to reach, named in the badge. */
+  readonly edge?: WithdrawEdge;
   /**
    * Whether the control is interactive. `false` disables the picker
    * and button — e.g. the unit is destroyed, has already retreated, or
@@ -63,11 +65,12 @@ export interface WithdrawControlProps {
 /**
  * Renders an edge picker (radio-style segmented buttons) plus a
  * "Withdraw" action button. Once `isWithdrawing` is true, the control
- * collapses to a read-only "Withdrawing — {edge}" style badge.
+ * collapses to a read-only "Withdrawing to {Edge} Edge" badge.
  */
 export function WithdrawControl({
   unitId,
   isWithdrawing,
+  edge,
   enabled,
   onDeclareWithdrawal,
   className = '',
@@ -90,7 +93,13 @@ export function WithdrawControl({
           className="text-tactical-primary font-medium"
           data-testid="withdraw-status"
         >
-          Withdrawing
+          {edge ? (
+            <>
+              Withdrawing to <span className="capitalize">{edge}</span> Edge
+            </>
+          ) : (
+            'Withdrawing'
+          )}
         </span>
       </div>
     );

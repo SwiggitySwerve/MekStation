@@ -7,12 +7,12 @@ import {
   type IGameEvent,
   type IGameState,
   type IHexCoordinate,
-  type IMovementDeclaredPayload,
   type IMovementLockedPayload,
   type IUnitToken,
 } from '@/types/gameplay';
 import { hexEquals } from '@/utils/gameplay/hexMath';
 import { normalizeMovementEventPath } from '@/utils/gameplay/movement/eventPath';
+import { movementAsMade } from '@/utils/gameplay/movement/movementAsMade';
 import { isTokenVisibleToViewer } from '@/utils/gameplay/viewerTokenVisibility';
 
 export interface IMovementTrace {
@@ -150,7 +150,7 @@ export function visibleMovementTraces(
       continue;
     }
     if (e.type !== GameEventType.MovementDeclared) continue;
-    const move = e.payload as IMovementDeclaredPayload;
+    const move = movementAsMade(events, e);
     const token = visible.get(move.unitId);
     if (!token || !move.from || !move.to) continue;
     const friendly = token.side === friendlySide;

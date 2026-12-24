@@ -16,6 +16,7 @@ import {
   battleRadiusSchema,
   battleTurnLimitSchema,
 } from '@/types/gameplay/BattleLimits';
+import { minefieldSettingOf } from '@/utils/gameplay/minefields/minefieldSetting';
 
 export type SoloPrepareInput = Omit<SoloOperation, 'expected' | 'commandId'>;
 
@@ -88,6 +89,8 @@ export interface ISoloDeploymentDraft {
   readonly turnLimit: string;
   /** Empty means the server matches the opponent. */
   readonly opponentRef: string;
+  /** A Minefields select value; empty is None. */
+  readonly minefields?: string;
 }
 
 export function radiusError(text: string): string | undefined {
@@ -127,6 +130,7 @@ export function prepareInput(
     selectionError(draft.rosterUnitIds.length, draft.radius)
   )
     return undefined;
+  const minefields = minefieldSettingOf(draft.minefields ?? '');
   return {
     offerId: draft.offerId,
     forceId: draft.forceId,
@@ -135,5 +139,6 @@ export function prepareInput(
     radius: Number(draft.radius),
     turnLimit: Number(draft.turnLimit),
     ...(draft.opponentRef ? { opponentRef: draft.opponentRef } : {}),
+    ...(minefields ? { minefields } : {}),
   };
 }

@@ -14,8 +14,9 @@ import type {
   IStatDiffRow,
 } from '@/pages-modules/compare/designDiff';
 
-import { Card } from '@/components/ui';
+import { Card, Notice } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { enumWords } from '@/pages-modules/units/unitWords';
 
 import styles from './DesignDiffView.module.css';
 
@@ -31,16 +32,6 @@ const signedChange = new Intl.NumberFormat('en-US', {
   useGrouping: false,
   maximumFractionDigits: 6,
 });
-
-/** `'LEFT_WING'` -> `'Left Wing'`; names already in words stay as written. */
-function placeName(location: string): string {
-  if (location !== location.toUpperCase()) return location;
-  return location
-    .split('_')
-    .filter(Boolean)
-    .map((word) => word.charAt(0) + word.slice(1).toLowerCase())
-    .join(' ');
-}
 
 function versionLine(design: ILoadedDesign): string | null {
   if (design.version === undefined) return null;
@@ -64,6 +55,7 @@ function SideHeader({
     <div className="min-w-0 px-2 py-1.5 sm:px-3">
       <div className="text-text-theme-secondary text-xs">{label}</div>
       <Link
+        prefetch={false}
         href={design.href}
         className="text-text-theme-primary flex min-h-11 items-center text-sm leading-tight font-semibold hover:underline sm:text-base"
       >
@@ -192,7 +184,7 @@ function ArmorTable({ rows }: { rows: readonly IArmorDiffRow[] }) {
         {rows.map((row) => (
           <ChangeRow
             key={row.location}
-            label={placeName(row.location)}
+            label={enumWords(row.location)}
             changed={row.changed}
           >
             <td className={cell}>
@@ -237,7 +229,7 @@ function EquipmentList({
             {entry.count} × {entry.name}
           </span>
           <span className="text-text-theme-secondary text-right">
-            {placeName(entry.location)}
+            {enumWords(entry.location)}
             {entry.rear && ' (rear-facing)'}
           </span>
         </li>
@@ -260,9 +252,9 @@ function EquipmentSection({ result }: { result: Ready }) {
           <EquipmentList entries={removed} added={false} />
         </>
       ) : (
-        <p className="text-text-theme-secondary">
+        <Notice tone="warning">
           Equipment list missing. Cannot compare mounts.
-        </p>
+        </Notice>
       )}
     </section>
   );
@@ -296,20 +288,19 @@ export function DesignDiffView({
         <SideHeader label="Design" design={design} note={versionLine(design)} />
         <SideHeader
           label={
-            base.source === 'lineage' ? 'Recorded original' : 'Chosen base'
+            base.source === 'lineage' ? 'Recorded Original' : 'Chosen Base'
           }
           design={base}
           note={base.ref.kind === 'stock' ? 'Stock' : versionLine(base)}
         />
       </div>
       {diff.warnings.length > 0 && (
-        <div
-          role="status"
-          className="bg-amber-500/10 p-2 text-sm text-amber-200"
-        >
-          {diff.warnings.map((warning) => (
-            <p key={warning}>{warning}</p>
-          ))}
+        <div className="p-2">
+          <Notice tone="warning">
+            {diff.warnings.map((warning) => (
+              <p key={warning}>{warning}</p>
+            ))}
+          </Notice>
         </div>
       )}
       {(recorded || hasUnchanged) && (
@@ -321,10 +312,10 @@ export function DesignDiffView({
             <button
               type="button"
               aria-expanded={showAll}
-              className="text-accent hover:bg-surface-raised ml-auto flex min-h-[44px] items-center justify-center gap-1 px-1! py-1! text-sm!"
+              className="text-accent hover:bg-surface-raised ml-auto flex min-h-[44px] items-center justify-center gap-1 px-1 py-1 text-sm"
               onClick={() => setShowAll(!showAll)}
             >
-              {showAll ? 'Changes only' : 'Show all'}
+              {showAll ? 'Changes Only' : 'Show All'}
               <AppIcon
                 name={showAll ? 'chevron-up' : 'chevron-down'}
                 size="inline"

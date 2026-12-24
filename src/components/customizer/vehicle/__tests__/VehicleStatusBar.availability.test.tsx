@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import type { IEquipmentItem } from '@/types/equipment';
@@ -69,13 +69,19 @@ const make = (overrides: Partial<VehicleState> = {}) =>
     crewSize: 4,
     ...overrides,
   });
-const tree = (store: ReturnType<typeof make>, compact = false) => (
+const tree = (store: ReturnType<typeof make>) => (
   <VehicleStoreContext.Provider value={store}>
-    <VehicleStatusBar compact={compact} />
+    <VehicleStatusBar />
   </VehicleStoreContext.Provider>
 );
 const value = (label: string) =>
   screen.getByText(label).parentElement?.children[1].textContent;
+const checksButton = () =>
+  screen.getByRole('button', { name: /^Review vehicle checks/ });
+const checks = () =>
+  checksButton()
+    .getAttribute('aria-label')
+    ?.replace('Review vehicle checks, ', '');
 beforeEach(() => {
   localStorage.clear();
   mockReady = true;
@@ -96,28 +102,29 @@ it('shows Loading then Unknown, and recovers to known zero after a real equipmen
   mockReady = false;
   const store = make({ equipment: [mount('source-instance')] });
   const view = render(tree(store));
-  expect(value('Weight Free')).toBe('Loading');
-  expect(value('Checks')).toBe('Loading');
-  expect(
-    screen.getByText('Weight Free').parentElement?.textContent,
-  ).not.toContain('%');
+  expect(value('Weight')).toBe('Loading');
+  expect(checks()).toBe('Loading');
+  expect(screen.getByText('Weight').parentElement?.textContent).not.toContain(
+    '%',
+  );
   mockReady = true;
   view.rerender(tree(store));
-  expect(value('Weight Free')).toBe('Unknown');
-  expect(value('Checks')).toBe('Incomplete');
+  expect(value('Weight')).toBe('Unknown');
+  expect(checks()).toBe('Incomplete');
   catalog.set('zero', item('zero', 0));
   act(() =>
     store.setState({
       equipment: [{ ...mount('source-instance'), equipmentId: 'zero' }],
     }),
   );
-  expect(value('Weight Free')).toBe('29.5 t');
-  expect(value('Checks')).toBe('OK');
+  expect(value('Weight')).toBe('20.5');
+  expect(screen.getByText('/ 50.0 t')).toBeInTheDocument();
+  expect(checks()).toBe('Ready');
 });
 it('keeps an empty load numeric before readiness', () => {
   mockReady = false;
   render(tree(make()));
-  expect(value('Weight Free')).toBe('29.5 t');
+  expect(value('Weight')).toBe('20.5');
 });
 it('reacts to explicit Omni allowances independently of installation', () => {
   mockReady = false;
@@ -126,16 +133,16 @@ it('reacts to explicit Omni allowances independently of installation', () => {
     baseChassisSecondaryTurretWeight: 0.25,
   });
   render(tree(store));
-  expect(value('Weight Free')).toBe('29.5 t');
+  expect(value('Weight')).toBe('20.5');
   act(() => store.getState().setIsOmni(true));
-  expect(value('Weight Free')).toBe('28.0 t');
+  expect(value('Weight')).toBe('22.0');
   act(() =>
     store.setState({
       baseChassisTurretWeight: 0,
       baseChassisSecondaryTurretWeight: 0,
     }),
   );
-  expect(value('Weight Free')).toBe('29.5 t');
+  expect(value('Weight')).toBe('20.5');
   expect(store.getState()).toMatchObject({
     turret: null,
     secondaryTurret: null,
@@ -144,7 +151,7 @@ it('reacts to explicit Omni allowances independently of installation', () => {
 it('keeps invalid source mass Unknown when no mount depends on catalog loading', () => {
   mockReady = false;
   render(tree(make({ isOmni: true, baseChassisTurretWeight: NaN })));
-  expect(value('Weight Free')).toBe('Unknown');
+  expect(value('Weight')).toBe('Unknown');
 });
 it('shows independent secondary overload and removes the synthetic denominator', () => {
   catalog.set('gun', item('gun', 2.5));
@@ -162,46 +169,52 @@ it('shows independent secondary overload and removes the synthetic denominator',
     ],
   });
   render(tree(store));
-  expect(value('Weight Free')).toBe('23.0 t');
-  expect(value('Checks')).toBe('1 error');
+  expect(value('Weight')).toBe('27.0');
+  expect(checks()).toBe('1 error');
   expect(value('Turret')).toBe('2.5 t');
   expect(screen.getByText('Turret').parentElement?.textContent).not.toContain(
     '/',
   );
   act(() => store.setState({ baseChassisSecondaryTurretWeight: 0.5 }));
-  expect(value('Weight Free')).toBe('23.0 t');
-  expect(value('Checks')).toBe('OK');
+  expect(value('Weight')).toBe('27.0');
+  expect(checks()).toBe('Ready');
   act(() => store.setState({ baseChassisSecondaryTurretWeight: 1.5 }));
-  expect(value('Weight Free')).toBe('22.0 t');
+  expect(value('Weight')).toBe('28.0');
   act(() => store.setState({ baseChassisSecondaryTurretWeight: 0 }));
-  expect(value('Weight Free')).toBe('23.5 t');
-  expect(value('Checks')).toBe('1 error');
+  expect(value('Weight')).toBe('26.5');
+  expect(checks()).toBe('1 error');
 });
-it('keeps compact unavailable weight warning-coloured', () => {
-  render(tree(make({ equipment: [mount('unresolved')] }), true));
-  expect(screen.getByText('Unknown free')).toHaveClass('text-warning');
+it('keeps unavailable weight warning-coloured', () => {
+  render(tree(make({ equipment: [mount('unresolved')] })));
+  expect(value('Weight')).toBe('Unknown');
+  expect(screen.getByText('Weight').nextElementSibling).toHaveClass(
+    'text-warning',
+  );
 });
-it('retains compact overweight error colour', () => {
-  render(tree(make({ armorTonnage: 100 }), true));
-  expect(screen.getByText('70.5 t over')).toHaveClass('text-red-400');
+it('retains overweight error colour', () => {
+  render(tree(make({ armorTonnage: 100 })));
+  expect(value('Weight')).toBe('120.5');
+  expect(screen.getByText('Weight').nextElementSibling).toHaveClass(
+    'text-red-400',
+  );
+  fireEvent.click(checksButton());
+  expect(screen.getByText('Overweight by 70.5 t')).toBeInTheDocument();
 });
 
-it('keeps balanced free weight known zero and success-coloured', () => {
+it('keeps a balanced weight known and normal-coloured', () => {
   render(tree(make({ armorTonnage: 29.5 })));
-  expect(value('Weight Free')).toBe('0.0 t');
-  expect(
-    screen.getByText('Weight Free').parentElement?.children[1],
-  ).toHaveClass('text-green-400');
+  expect(value('Weight')).toBe('50.0');
+  expect(screen.getByText('Weight').nextElementSibling).toHaveClass(
+    'text-text-theme-primary',
+  );
 });
 // Crew is derived (3.2-vd 4a-1): a zero crew is no error; pending mass is never VALID.
 it('keeps a pending-mass design loading, never VALID, with no crew rule', () => {
   mockReady = false;
   render(tree(make({ crewSize: 0, equipment: [mount('pending')] })));
-  expect(value('Weight Free')).toBe('Loading');
-  expect(value('Checks')).toBe('Loading');
-  expect(screen.getByText('Checks').parentElement?.textContent).not.toContain(
-    'VAL-VEHICLE-CREW',
-  );
+  expect(value('Weight')).toBe('Loading');
+  expect(checks()).toBe('Loading');
+  expect(checksButton().textContent).not.toContain('VAL-VEHICLE-CREW');
 });
 it('retains independent known errors while mass is still loading', () => {
   mockReady = false;
@@ -211,11 +224,9 @@ it('retains independent known errors while mass is still loading', () => {
     [VehicleLocation.FRONT]: 216,
   };
   render(tree(make({ armorAllocation, equipment: [mount('pending')] })));
-  expect(value('Weight Free')).toBe('Loading');
-  expect(value('Checks')).toBe('1 error');
-  expect(screen.getByText('Checks').parentElement?.children[1]).toHaveClass(
-    'text-red-400',
-  );
+  expect(value('Weight')).toBe('Loading');
+  expect(checks()).toBe('1 error');
+  expect(screen.getByText('1 error')).toHaveClass('text-red-400');
 });
 it('transports structural tech zero to the existing support chassis owner', () => {
   const store = make({
@@ -223,7 +234,7 @@ it('transports structural tech zero to the existing support chassis owner', () =
     structuralTechRating: 5,
   });
   render(tree(store));
-  const before = parseFloat(value('Weight Free') ?? 'NaN');
+  const before = parseFloat(value('Weight') ?? 'NaN');
   const expectedDelta =
     computeSupportStructureWeight(store.getState()) -
     computeSupportStructureWeight({
@@ -231,7 +242,8 @@ it('transports structural tech zero to the existing support chassis owner', () =
       structuralTechRating: 0,
     });
   act(() => store.setState({ structuralTechRating: 0 }));
-  expect(parseFloat(value('Weight Free') ?? 'NaN') - before).toBeCloseTo(
+  // The weight used falls by what the free weight gains.
+  expect(before - parseFloat(value('Weight') ?? 'NaN')).toBeCloseTo(
     expectedDelta,
     5,
   );
@@ -242,25 +254,19 @@ it('shows Unavailable for weight, validation, and BV when catalog load fails', (
   mockError = new Error("Can't load equipment data");
   const store = make({ equipment: [mount('source-instance')] });
   render(tree(store));
-  expect(value('Weight Free')).toBe('Unavailable');
-  expect(value('Checks')).toBe('Unavailable');
+  expect(value('Weight')).toBe('Unavailable');
+  expect(checks()).toBe('Unavailable');
   expect(value('BV')).toBe('Unavailable');
 });
 
-it('reads both BV readouts from the shared BV rule when the catalog fails', () => {
+it('reads the BV readout from the shared BV rule when the catalog fails', () => {
   mockReady = false;
   mockError = new Error('index.json: 500');
   const expected = getBattleValueReadout(undefined, true, mockError.message);
   const store = make({ equipment: [mount('source-instance')] });
-  const { unmount } = render(tree(store));
+  render(tree(store));
   const bv = screen.getByText('BV').parentElement;
   expect(bv?.children[1].textContent).toBe(expected.text);
   expect(bv?.children[2].textContent).toBe(expected.unavailableReason);
   expect(bv?.children[1]).toHaveClass('text-warning');
-  unmount();
-
-  render(tree(store, true));
-  const compact = screen.getByText(`BV ${expected.text}`);
-  expect(compact).toHaveAttribute('title', 'index.json: 500');
-  expect(compact).toHaveClass('text-warning');
 });

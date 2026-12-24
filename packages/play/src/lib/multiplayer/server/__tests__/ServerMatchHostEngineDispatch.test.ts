@@ -2,6 +2,7 @@ import type { InteractiveSession } from '@/engine/InteractiveSession';
 
 import { withUnitState } from '@/__tests__/helpers/sessionState';
 import { LockState, GameSide, MovementType } from '@/types/gameplay';
+import { MoveIntentSchema } from '@/types/multiplayer/Protocol';
 import { createGameSession } from '@/utils/gameplay/gameSession';
 
 import { dispatchToEngine } from '../ServerMatchHostEngineDispatch';
@@ -125,6 +126,38 @@ describe('dispatchToEngine', () => {
       undefined,
       { backward: true },
     );
+  });
+
+  it('hands on the backward steps of a mixed move, and drops bad ones', () => {
+    const applyMovement = jest.fn();
+    const session = { applyMovement } as unknown as InteractiveSession;
+    const order = {
+      kind: 'Move' as const,
+      unitId: 'opp-1',
+      to: { q: 1, r: 0 },
+      path: [
+        { q: 0, r: 0 },
+        { q: 0, r: 1 },
+        { q: 1, r: 0 },
+      ],
+      facing: 1,
+      movementType: 'walk',
+    };
+    dispatchToEngine(session, { ...order, backwardHexes: [1] });
+    expect(applyMovement).toHaveBeenLastCalledWith(
+      'opp-1',
+      order.to,
+      1,
+      MovementType.Walk,
+      order.path,
+      undefined,
+      { backwardHexes: [1] },
+    );
+    for (const forged of [[0], [1.5], ['1']]) {
+      expect(
+        MoveIntentSchema.safeParse({ ...order, backwardHexes: forged }).success,
+      ).toBe(false);
+    }
   });
 
   it.each(['true', 1, 0, null, {}])(

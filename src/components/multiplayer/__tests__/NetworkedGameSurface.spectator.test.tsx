@@ -105,9 +105,7 @@ function renderSpectator(
       onSendGameIntent={jest.fn(() => true)}
       fitViewport={fitViewport}
       roomHeader={
-        fitViewport ? (
-          <a href="/multiplayer">Back to multiplayer hub</a>
-        ) : undefined
+        fitViewport ? <a href="/multiplayer">Back to Multiplayer</a> : undefined
       }
       spectator
     />,
@@ -147,11 +145,11 @@ describe('NetworkedGameSurface — spectator mode', () => {
     );
     const notice = screen.getByRole('alertdialog');
     const exit = within(notice).getByRole('link', {
-      name: 'Back to multiplayer hub',
+      name: 'Back to Multiplayer',
     });
     expect(exit).toHaveAttribute('href', '/multiplayer');
     expect(exit.closest('[inert]')).toBeNull();
-    expect(screen.getAllByText('Back to multiplayer hub')).toHaveLength(1);
+    expect(screen.getAllByText('Back to Multiplayer')).toHaveLength(1);
   });
 
   it('shows the spectator indicator', () => {

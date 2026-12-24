@@ -1,17 +1,21 @@
 /**
- * Version History Dialog Component
- *
  * Dialog for viewing unit version history and restoring a version into the draft.
  */
 
 import React from 'react';
 
-import { AppIcon } from '@/components/ui/AppIcon';
+import { Button } from '@/components/ui/Button';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { IconButton } from '@/components/ui/IconButton';
+import { LoadingState } from '@/components/ui/LoadingState';
 import { LogRow, LogSign } from '@/components/ui/Log';
 import { ModalOverlay } from '@/components/ui/ModalOverlay';
+import { Notice } from '@/components/ui/Notice';
 import { IVersionWithData } from '@/services/units/CustomUnitApiService';
+import { getUnitEra } from '@/types/enums/Era';
 import { IVersionMetadata } from '@/types/persistence/UnitPersistence';
 
+import { DerivedValue } from '../shared/EditorParts';
 import {
   formatNativeUnitMass,
   getNativeMassLabel,
@@ -19,7 +23,6 @@ import {
   usesSmallSupportKilogramReadout,
 } from '../shared/unitMassFormatting';
 import { customizerStyles as cs } from '../styles';
-import { DialogCloseButton } from './dialogPresentation';
 import { useVersionHistoryDialog } from './useVersionHistoryDialog';
 
 export interface VersionHistoryDialogProps {
@@ -55,7 +58,12 @@ function getPreviewSummary(previewData: IVersionWithData) {
   );
 
   return {
-    era: String(unitData.era ?? 'N/A'),
+    era: String(
+      getUnitEra(
+        'year' in unitData ? unitData.year : undefined,
+        'era' in unitData ? unitData.era : undefined,
+      ) ?? 'N/A',
+    ),
     equipmentCount: equipmentArr?.length ?? 0,
     hasEquipment: Boolean(equipmentArr),
     massLabel: getNativeMassLabel(kilogramStandard),
@@ -86,27 +94,17 @@ function VersionList({
   versions: readonly IVersionMetadata[];
 }) {
   if (isLoading) {
-    return (
-      <div className={cs.dialog.loading}>
-        <AppIcon name="loader" size="toolbar" className="mr-2 animate-spin" />
-        Loading...
-      </div>
-    );
+    return <LoadingState message="Loading..." />;
   }
 
-  if (error) {
+  if (error || versions.length === 0) {
     return (
-      <div className="p-4 text-center text-red-400">
-        <AppIcon name="info" size="toolbar" className="mx-auto mb-2" />
-        {error}
-      </div>
-    );
-  }
-
-  if (versions.length === 0) {
-    return (
-      <div className="text-text-theme-secondary p-4 text-center">
-        No version history
+      <div className="p-4">
+        {error ? (
+          <Notice>{error}</Notice>
+        ) : (
+          <EmptyState title="No version history" />
+        )}
       </div>
     );
   }
@@ -185,43 +183,18 @@ function VersionPreview({
   selectedVersion: number | null;
 }) {
   if (selectedVersion === null) {
-    return <EmptyPreview message="Select a version to preview" />;
+    return <EmptyState title="Select a version to preview" />;
   }
 
   if (isLoadingPreview) {
-    return (
-      <div className={`${cs.dialog.loading} h-full`}>
-        <AppIcon name="loader" size="toolbar" className="mr-2 animate-spin" />
-        Loading preview...
-      </div>
-    );
+    return <LoadingState message="Loading preview..." />;
   }
 
   if (previewError || !previewData) {
-    return (
-      <div className={`${cs.dialog.empty} h-full`}>
-        {previewError ?? 'Failed to load preview'}
-      </div>
-    );
+    return <Notice>{previewError ?? 'Failed to load preview'}</Notice>;
   }
 
   return <PreviewDetails previewData={previewData} />;
-}
-
-function EmptyPreview({ message }: { message: string }) {
-  return (
-    <div className={`${cs.dialog.empty} h-full`}>
-      <div className="text-center">
-        <AppIcon
-          name="clock"
-          size="feature"
-          className={cs.dialog.emptyIcon}
-          aria-hidden="true"
-        />
-        <p>{message}</p>
-      </div>
-    </div>
-  );
 }
 
 function PreviewDetails({ previewData }: { previewData: IVersionWithData }) {
@@ -239,83 +212,29 @@ function PreviewDetails({ previewData }: { previewData: IVersionWithData }) {
       </div>
 
       {previewData.notes && (
-        <div className={cs.dialog.infoPanel}>
-          <div className="text-text-theme-secondary mb-1 text-xs">Notes:</div>
-          <div className="text-text-theme-primary">{previewData.notes}</div>
-        </div>
+        <DerivedValue label="Notes">{previewData.notes}</DerivedValue>
       )}
 
       {previewData.revertSource && (
-        <div className={cs.dialog.warningPanel}>
-          <div className="text-accent text-sm">
-            This version was created by reverting from version{' '}
-            {previewData.revertSource}
-          </div>
-        </div>
+        <Notice tone="warning">
+          This version was created by reverting from version{' '}
+          {previewData.revertSource}
+        </Notice>
       )}
 
       <div className="grid grid-cols-2 gap-4">
-        <PreviewSummaryItem label={summary.massLabel} value={summary.tonnage} />
-        <PreviewSummaryItem label="Tech Base" value={summary.techBase} />
-        <PreviewSummaryItem label="Era" value={summary.era} />
-        <PreviewSummaryItem label="Rules Level" value={summary.rulesLevel} />
+        <DerivedValue label={summary.massLabel}>{summary.tonnage}</DerivedValue>
+        <DerivedValue label="Tech Base">{summary.techBase}</DerivedValue>
+        <DerivedValue label="Era">{summary.era}</DerivedValue>
+        <DerivedValue label="Rules Level">{summary.rulesLevel}</DerivedValue>
       </div>
 
       {summary.hasEquipment && (
-        <PreviewSummaryItem
-          label="Equipment"
-          value={`${summary.equipmentCount} items`}
-        />
+        <DerivedValue label="Equipment">
+          {`${summary.equipmentCount} items`}
+        </DerivedValue>
       )}
     </div>
-  );
-}
-
-function PreviewSummaryItem({
-  label,
-  value,
-}: {
-  label: string;
-  value: string;
-}) {
-  return (
-    <div className={cs.dialog.infoPanel}>
-      <div className="text-text-theme-secondary mb-1 text-xs">{label}</div>
-      <div className="text-text-theme-primary">{value}</div>
-    </div>
-  );
-}
-
-function ConfirmVersionButton({
-  isRestoring,
-  onConfirm,
-  selectedVersion,
-}: {
-  isRestoring: boolean;
-  onConfirm: () => void;
-  selectedVersion: number | null;
-}) {
-  const canConfirm = Boolean(selectedVersion) && !isRestoring;
-  const actionLabel = `Restore v${selectedVersion || '?'} into Draft`;
-
-  return (
-    <button
-      type="button"
-      onClick={onConfirm}
-      disabled={!canConfirm}
-      className={`min-w-[120px] ${
-        canConfirm ? cs.dialog.btnWarning : cs.dialog.btnPrimary
-      }`}
-    >
-      {isRestoring ? (
-        <span className="flex items-center gap-2">
-          <AppIcon name="loader" size="inline" className="animate-spin" />
-          Restoring...
-        </span>
-      ) : (
-        actionLabel
-      )}
-    </button>
   );
 }
 
@@ -357,7 +276,7 @@ export function VersionHistoryDialog({
           <h3 className={cs.dialog.headerTitle}>Version History</h3>
           <p className={cs.dialog.headerSubtitle}>{unitName}</p>
         </div>
-        <DialogCloseButton onClose={onClose} />
+        <IconButton icon="close" label="Close dialog" onClick={onClose} />
       </div>
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden sm:flex-row">
@@ -392,27 +311,26 @@ export function VersionHistoryDialog({
           <p className="text-text-theme-muted text-xs">
             Restore changes this draft. Save to library to create a new version.
           </p>
-          {confirmError && (
-            <p className="text-sm text-red-400" role="alert">
-              {confirmError}
-            </p>
-          )}
+          <Notice>{confirmError}</Notice>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className={cs.dialog.btnGhost}
-          >
+          <Button type="button" variant="ghost" onClick={onClose}>
             Close
-          </button>
-          <ConfirmVersionButton
-            isRestoring={isRestoring}
-            onConfirm={() => {
+          </Button>
+          <Button
+            type="button"
+            variant="primary"
+            onClick={() => {
               void handleConfirm();
             }}
-            selectedVersion={selectedVersion}
-          />
+            disabled={!selectedVersion}
+            isLoading={isRestoring}
+            className="min-w-[120px]"
+          >
+            {isRestoring
+              ? 'Restoring...'
+              : `Restore v${selectedVersion || '?'} into Draft`}
+          </Button>
         </div>
       </div>
     </ModalOverlay>

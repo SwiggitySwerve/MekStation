@@ -3,7 +3,10 @@
  * bargained over, signed, saved and fought, and every term does what it says.
  */
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
-import type { IContractTermSteps } from '@/types/campaign/contracts/contractTerms';
+import type {
+  IContractTerms,
+  IContractTermSteps,
+} from '@/types/campaign/contracts/contractTerms';
 import type { IContract } from '@/types/campaign/Mission';
 
 import { generateAtBContracts } from '@/lib/campaign/contractMarket';
@@ -344,10 +347,10 @@ it('takes the employer share off parts a repair lacks, never off spares', () => 
   const spare = order(1);
   expect(spare.cost).toBeGreaterThan(0);
   expect(shared.cost).toBe(Math.round(spare.cost * 0.3));
-  // Cancelling gives back what was paid, not the full price.
+  // Cancelling gives back half of what was paid, not of the full price.
   const funds = balance();
   removeAcquisitionRequest(shared.id);
-  expect(balance() - funds).toBe(shared.cost);
+  expect(balance() - funds).toBe(shared.cost / 2);
 });
 
 it('pays part of the journey to the contract and to nowhere else', () => {
@@ -488,4 +491,87 @@ it('lets a haggle carry support past step 8', () => {
   );
   expect(result.haggle!.margin).toBeGreaterThan(0);
   expect(result.offered.support).toBe(8 + result.haggle!.margin);
+});
+
+describe('non-negotiable terms', () => {
+  it('locks each term of an offer one time in four', () => {
+    // Eight dice for the four rolled terms, then one draw for each term.
+    const draws = [...Array(8).fill(0.5), 0.2, 0.25, 0.9, 0.9, 0.1];
+    const terms = rollContractTerms(
+      AtBContractType.RECON_RAID,
+      new Money(1000),
+      0,
+      () => draws.shift() as number,
+    );
+    expect(terms).toMatchObject({ locked: ['pay', 'command'] });
+    expect(draws).toEqual([]);
+  });
+
+  /** The market's offer, saved and loaded, with these terms locked. */
+  function lockedOffer(locked: IContractTerms['locked']) {
+    market();
+    const campaign = state().campaign as ICampaignWithCommand;
+    const [made] = campaign.contractMarket!.offers;
+    const terms: IContractTerms = { ...made.terms!, locked };
+    const reloaded = deserializeCampaignBody(
+      JSON.parse(
+        JSON.stringify(
+          serializeCampaign({
+            ...campaign,
+            contractMarket: {
+              offers: [{ ...made, terms }],
+              declinedOfferIds: [],
+            },
+          } as ICampaignWithCommand),
+        ),
+      ),
+    ) as ICampaignWithCommand;
+    state().switchCampaign({ ...campaign, ...reloaded });
+  }
+
+  it('can neither raise nor lower a locked term', () => {
+    lockedOffer(['pay']);
+    const refused = {
+      applied: false,
+      reason: 'A non-negotiable term cannot be changed.',
+    };
+    expect(
+      agreeContractTerms(CONTRACT, { ...OFFERED, transport: 4, pay: 8 }),
+    ).toEqual(refused);
+    expect(agreeContractTerms(CONTRACT, { ...OFFERED, pay: 6 })).toEqual(
+      refused,
+    );
+    expect(moveTerm(offer().terms!, OFFERED, 'pay', -1)).toBe(refused.reason);
+  });
+
+  it('does not haggle over a locked term', () => {
+    market();
+    const [negotiator] = useCampaignRosterStore.getState().pilots;
+    // The company rolls two sixes, the employer two ones: a won check.
+    const draws = [0.99, 0.99, 0, 0];
+    const terms: IContractTerms = {
+      ...offer().terms!,
+      locked: ['pay', 'support', 'transport', 'salvage'],
+    };
+    const result = haggle(
+      terms,
+      'davion',
+      negotiator,
+      () => draws.shift() ?? 0,
+    );
+    expect(result.haggle!.moved.length).toBeGreaterThan(0);
+    expect(new Set(result.haggle!.moved)).toEqual(new Set(['command']));
+    expect(result.offered).toEqual({
+      ...OFFERED,
+      command: result.offered.command,
+    });
+  });
+
+  it('has nothing to haggle over when every term is locked', () => {
+    lockedOffer(['pay', 'support', 'transport', 'salvage', 'command']);
+    expect(haggleOverOffer(CONTRACT)).toEqual({
+      applied: false,
+      reason: 'Every term of this offer is non-negotiable.',
+    });
+  });
 });

@@ -22,7 +22,6 @@ import { useEffect, useRef } from 'react';
 
 import type {
   IGameEvent,
-  IMovementDeclaredPayload,
   IUnitToken,
   MovementAnimationMode,
 } from '@/types/gameplay';
@@ -35,6 +34,10 @@ import {
   type TacticalAnimation,
 } from '@/stores/useAnimationQueue';
 import { GameEventType, MovementType } from '@/types/gameplay';
+import {
+  declarationOf,
+  movementAsMade,
+} from '@/utils/gameplay/movement/movementAsMade';
 
 import { durationForPath } from './useMovementTween';
 
@@ -58,6 +61,28 @@ function visibilityByUnit(tokens: readonly IUnitToken[]): Map<string, boolean> {
 function liveMovementAnimationId(eventId: string): string {
   // Same id the store's commit path uses, so a player commit is never queued twice.
   return `movement-${eventId}`;
+}
+
+/**
+ * For a move that stopped in mid-way, told after its declaration was already
+ * animating: drops that tween and returns the declaration to redraw. A tween
+ * that has finished is left alone, and the token snaps to the state.
+ */
+function lateInterruption(
+  events: readonly IGameEvent[],
+  event: IGameEvent,
+  fresh: ReadonlySet<string>,
+): IGameEvent | undefined {
+  if (event.type !== GameEventType.MovementInterrupted) return undefined;
+  const declared = declarationOf(events, event);
+  if (!declared || fresh.has(declared.id)) return undefined;
+  const queue = useAnimationQueue.getState();
+  const id = liveMovementAnimationId(declared.id);
+  if (![...queue.active, ...queue.queue].some((entry) => entry.id === id)) {
+    return undefined;
+  }
+  queue.complete(id);
+  return declared;
 }
 
 export function useLiveMovementAnimations({
@@ -111,13 +136,18 @@ export function useLiveMovementAnimations({
     seenRef.current.visible = visibilityByUnit(tokens);
     const tokenById = new Map(tokens.map((token) => [token.unitId, token]));
 
+    const fresh = new Set<string>();
     for (const event of events) {
       if (seen.has(event.id)) continue;
       seen.add(event.id);
-      if (reducedMotion || event.type !== GameEventType.MovementDeclared) {
-        continue;
-      }
-      const payload = event.payload as IMovementDeclaredPayload;
+      fresh.add(event.id);
+      if (reducedMotion) continue;
+      const declared =
+        event.type === GameEventType.MovementDeclared
+          ? event
+          : lateInterruption(events, event, fresh);
+      if (!declared) continue;
+      const payload = movementAsMade(events, declared);
       const token = tokenById.get(payload.unitId);
       if (
         !token ||

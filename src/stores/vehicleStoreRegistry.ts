@@ -143,6 +143,7 @@ export function duplicateVehicle(
     structureType: sourceState.structureType,
     crewSize: sourceState.crewSize,
     passengerSlots: sourceState.passengerSlots,
+    extraCrewSeats: sourceState.extraCrewSeats,
     ...(sourceState.transporters === undefined
       ? {}
       : { transporters: [...sourceState.transporters] }),

@@ -36,12 +36,12 @@ describe('selectUnitReadiness consolidation', () => {
       baseCampaignHref: '/campaign/1',
     });
     expect(result.status).toBe('blocked');
+    // Damage is not "allowed but risky" while something blocks the unit.
     expect(result.reasons.map((reason) => reason.code)).toEqual([
-      'unit_damaged',
       'pilot_unassigned',
       'repair_queued',
     ]);
-    expect(result.reasons[0].actionHref).toBe(
+    expect(result.reasons[1].actionHref).toBe(
       '/campaign/1/repair-bay?unit=unit-1',
     );
     expect(result.repairTicketCount).toBe(1);
@@ -57,6 +57,7 @@ describe('selectUnitReadiness consolidation', () => {
     expect(result.reasons.map((reason) => reason.code)).toEqual([
       'pilot_unavailable',
     ]);
+    expect(result.reasons[0].message).toContain('has retired and cannot');
     expect(result.repairTicketCount).toBe(0);
   });
 });
@@ -153,6 +154,27 @@ describe('derived readiness', () => {
     ).toMatchObject({ readiness: 'Destroyed', status: 'blocked' });
   });
 
+  it.each([
+    [{ CT: 0, HD: 3 }, 'Destroyed', 'blocked'],
+    [{ CT: 20, HD: 1 }, 'Damaged', 'risky'],
+  ] as const)(
+    'shows battle damage %j the journal has not heard of',
+    (currentStructurePerLocation, readiness, status) => {
+      expect(
+        selectUnitReadiness({
+          unit: assigned,
+          pilot,
+          combatState: { ...state, currentStructurePerLocation },
+          maxState,
+          authority: {
+            kind: 'journal',
+            units: { [unit.unitId]: 'operational' },
+          },
+        }),
+      ).toMatchObject({ readiness, status, unit: { readiness } });
+    },
+  );
+
   it('blocks a missing required pilot', () => {
     expect(selectUnitReadiness({ unit }).status).toBe('blocked');
   });
@@ -199,7 +221,8 @@ describe('derived readiness', () => {
       },
     });
     expect(result.status).toBe(
-      status === 'queued'
+      // Only work a tech is doing keeps the unit home; missing parts do not.
+      status === 'queued' || status === 'parts-needed'
         ? 'risky'
         : status === 'completed' || status === 'cancelled'
           ? 'eligible'
@@ -216,7 +239,7 @@ describe('derived readiness', () => {
         unit: assigned,
         pilot,
         campaign: { repairQueue: [] },
-        repairTickets: [{ ...ticket, status: 'parts-needed' }],
+        repairTickets: [{ ...ticket, status: 'in-progress' }],
       }).status,
     ).toBe('eligible');
   });

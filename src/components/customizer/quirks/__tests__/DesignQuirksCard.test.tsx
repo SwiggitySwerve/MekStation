@@ -20,12 +20,14 @@ import { getUnitEditHistory } from '@/stores/unit/unitEditHistory';
 import { createUnitStore, UnitStoreContext } from '@/stores/unit/useUnitStore';
 import { MechLocation } from '@/types/construction';
 import { TechBase } from '@/types/enums/TechBase';
+import { createMountedEquipment } from '@/types/equipment/MountedEquipment';
 import { Era } from '@/types/temporal/Era';
 import {
   createDefaultUnitState,
   type UnitState,
 } from '@/unit-editor/unitState';
 import { serializeCustomUnitState } from '@/utils/serialization/CustomUnitSerializer';
+import { offeredWeaponQuirks } from '@/utils/serialization/designQuirkRules';
 
 import bellerophon from '../../../../../public/data/units/battlemechs/1-age-of-war/standard/Bellerophon BEL-1X.json';
 import atlas from '../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
@@ -221,6 +223,23 @@ it('offers only the weapon and unit quirks that fit together', () => {
   expect(options('Weapon Quirk')).not.toContain('direct_torso_mount_quad');
 });
 
+it.each([
+  ['ac-20', true],
+  ['lrm-20', true],
+  ['rl10', true],
+  ['plasma-rifle', true],
+  ['medium-laser', false],
+])('offers %s the Ammo Feed Problem quirk: %s', (id, fed) => {
+  const state = load(atlas);
+  const item = getEquipmentLookupService().getById(id)!;
+  const ids = offeredWeaponQuirks(
+    state,
+    createMountedEquipment(item, 'mount'),
+    [],
+  ).map((quirk) => quirk.id);
+  expect(ids.includes('ammo_feed_problems')).toBe(fed);
+});
+
 it("gives a 'Mech's TAG a weapon quirk that changes its shot", () => {
   const { store, choose, press } = setup(load(atlas));
   let instanceId = '';
@@ -239,11 +258,13 @@ it("gives a 'Mech's TAG a weapon quirk that changes its shot", () => {
       .querySelectorAll('option'),
     (option) => option.value,
   ).filter(Boolean);
-  // A TAG makes no heat, so no cooling quirk.
+  // A TAG makes no heat and has no ammunition: no cooling or feed quirk.
   expect(offered.sort()).toEqual([
     'accurate',
     'direct_torso_mount',
     'inaccurate',
+    'misrepaired_weapon',
+    'misreplaced_weapon',
     'stable_weapon',
   ]);
   choose('Weapon Quirk', 'accurate');

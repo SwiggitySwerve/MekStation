@@ -6,6 +6,7 @@ import type {
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { deriveCombatOutcome } from '@/lib/battle-session/outcome/combatOutcome';
+import { readOpponentNewPrices } from '@/lib/campaign/battle/soloSettlementDesign';
 import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 import { itemAt } from '@/utils/indexed';
 
@@ -15,9 +16,10 @@ import {
 } from './matchCompletion';
 
 /**
- * The outcome of a co-op mission, derived from its committed events alone, so
- * asking again gives the same answer. Undefined for any other match, and for
- * a mission that is unfinished or was closed without an ending.
+ * The outcome of a co-op mission: the battle from its committed events, and
+ * the opposing designs' new prices from the designs those events record, else
+ * the catalog. Asking again gives the same answer. Undefined for any other
+ * match, and for a mission that is unfinished or was closed without an ending.
  */
 export async function readCoopMissionOutcome(
   store: IMatchStore,
@@ -27,9 +29,13 @@ export async function readCoopMissionOutcome(
   const events = await readEffectiveCommittedEvents(store, meta.matchId);
   if (!events || !hasCommittedGameEnded(events)) return undefined;
   const session = hydrateGameSessionFromEvents(meta.matchId, [...events]);
-  return deriveCombatOutcome(session, {
+  const outcome = deriveCombatOutcome(session, {
     contractId: meta.config.contractId ?? undefined,
     scenarioId: meta.config.scenarioId ?? undefined,
     capturedAt: itemAt(events, events.length - 1).timestamp,
   });
+  // The campaign day runs in the host's browser, which cannot read designs
+  // there and then, so the prices travel with the outcome.
+  const prices = readOpponentNewPrices(session.units, outcome.unitDeltas);
+  return { ...outcome, opponentNewPrices: prices };
 }

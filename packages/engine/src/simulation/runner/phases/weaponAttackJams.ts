@@ -44,7 +44,7 @@ export function recordRunnerJam(
   };
 }
 
-/** The unit stands still this turn and clears its jam (`unitOrders.ts`). */
+/** The unit is told to clear its jam this turn (`unitOrders.ts`). */
 export function orderJamCleared(
   state: IGameState,
   events: IGameEvent[],

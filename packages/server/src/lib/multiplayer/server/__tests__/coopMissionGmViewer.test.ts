@@ -161,7 +161,7 @@ describe('a co-op GM in a mission', () => {
     );
   });
 
-  it('cannot order any unit, concede or advance the phase while commanding none', async () => {
+  it('cannot order any unit or advance the phase while commanding none', async () => {
     await open('gm', { separateGm: true });
     // A GM who stayed in Command HQ is still listed on the players' side.
     const meta = await battle.store.getMatchMeta(CREW_MATCH);
@@ -175,7 +175,6 @@ describe('a co-op GM in a mission', () => {
 
     for (const intent of [
       { kind: 'AdvancePhase' },
-      { kind: 'Concede', side: 'player' },
       { kind: 'Pass', unitId: 'unit-host' },
       { kind: 'Pass', unitId: 'opponent' },
     ] as const) {

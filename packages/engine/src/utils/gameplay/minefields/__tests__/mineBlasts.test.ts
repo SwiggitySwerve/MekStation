@@ -1,0 +1,161 @@
+/** One mine blast for a player's battle and the simulator alike. */
+import type { IGameEvent, IRepresentedMinefieldState } from '@/types/gameplay';
+
+import { catalogBattle } from '@/engine/__tests__/catalogBattle';
+import { applyMovementMinefieldEffects } from '@/simulation/runner/phases/movementMines';
+import { GameEventType, GamePhase, MovementType } from '@/types/gameplay';
+import { deriveState } from '@/utils/gameplay/gameState';
+import { appendUnitFall } from '@/utils/gameplay/unitFall';
+
+const LOCUST = 'battlemechs/1-age-of-war/standard/Locust LCT-1V';
+
+/** A battle stopped in the Movement phase with a field one hex ahead. */
+function minedBattle(unit: string, minefield: IRepresentedMinefieldState) {
+  const scout = catalogBattle(unit, 6);
+  const start =
+    scout.session.getSession().currentState.units[scout.attacker.id].position;
+  const mined = { q: start.q, r: start.r - 1 };
+  const battle = catalogBattle(unit, 6, undefined, [], {
+    minefields: { [`${mined.q},${mined.r}`]: minefield },
+  });
+  const state = () => battle.session.getSession().currentState;
+  while (state().phase !== GamePhase.Movement) battle.session.advancePhase();
+  const walkIn = (dice: readonly number[]) => {
+    const from = battle.session.getSession().events.length;
+    battle.load(dice);
+    battle.session.applyMovement(
+      battle.attacker.id,
+      mined,
+      state().units[battle.attacker.id].facing,
+      MovementType.Walk,
+    );
+    return battle.session.getSession().events.slice(from);
+  };
+  const simulateIn = (dice: readonly number[]) => {
+    const queue = [...dice];
+    const events: IGameEvent[] = [];
+    const after = applyMovementMinefieldEffects({
+      currentState: state(),
+      events,
+      gameId: battle.session.getSession().id,
+      grid: battle.session.getGrid(),
+      unitId: battle.attacker.id,
+      steps: [
+        {
+          kind: 'forward',
+          index: 0,
+          from: state().units[battle.attacker.id].position,
+          to: mined,
+        },
+      ],
+      d6Roller: () => queue.shift() ?? 3,
+    });
+    return { events, after };
+  };
+  return { battle, mined, state, walkIn, simulateIn };
+}
+
+const crits = (events: readonly IGameEvent[]) =>
+  events.filter((event) => event.type === GameEventType.CriticalHitResolved);
+
+describe('a blast in the simulator', () => {
+  it('rolls the critical hits a player battle rolls', () => {
+    const field = { type: 'conventional', damagePerLeg: 10 } as const;
+    // Detonation 12; the first leg's critical roll is 9, then slot 1.
+    const dice = [6, 6, 5, 4, 1, 1];
+    const played = minedBattle(LOCUST, field).walkIn(dice);
+    const simulated = minedBattle(LOCUST, field).simulateIn(dice);
+
+    expect(crits(played).length).toBeGreaterThan(0);
+    expect(crits(simulated.events).map((event) => event.payload)).toEqual(
+      crits(played).map((event) => event.payload),
+    );
+  });
+});
+
+describe('a Mech that falls in a mined hex', () => {
+  /** The unit stands on the field and falls; `mine` is its detonation roll. */
+  const fallOnMine = (mine: readonly number[]) => {
+    const scout = catalogBattle(LOCUST, 6);
+    const start =
+      scout.session.getSession().currentState.units[scout.attacker.id].position;
+    const battle = catalogBattle(LOCUST, 6, undefined, [], {
+      minefields: {
+        [`${start.q},${start.r}`]: { type: 'conventional', damagePerLeg: 6 },
+      },
+    });
+    const session = battle.session.getSession();
+    // Side, the hit location, the pilot's roll, then the mine.
+    const queue = [3, 3, 3, 3, 3, ...mine];
+    let drawn = 0;
+    const after = appendUnitFall(session, {
+      unitId: battle.attacker.id,
+      pilotingTarget: 5,
+      d6Roller: () => {
+        drawn += 1;
+        return queue.shift() ?? 3;
+      },
+    });
+    const unit = (state: typeof session) =>
+      state.currentState.units[battle.attacker.id];
+    return { before: unit(session), after: unit(after), after_: after, drawn };
+  };
+
+  it('sets it off on 12', () => {
+    const { before, after, after_ } = fallOnMine([6, 6]);
+
+    expect(after.armor.left_leg).toBeLessThan(before.armor.left_leg);
+    expect(after.armor.right_leg).toBeLessThan(before.armor.right_leg);
+    expect(deriveState(after_.id, after_.events).units).toEqual(
+      after_.currentState.units,
+    );
+  });
+
+  it('leaves it on 11', () => {
+    const { before, after, drawn } = fallOnMine([6, 5]);
+
+    expect(after.armor.left_leg).toBe(before.armor.left_leg);
+    expect(drawn).toBe(7);
+  });
+});
+
+describe('a vibrabomb under a vehicle', () => {
+  it('hits the vehicle in its hex when a Mech sets it off', () => {
+    const TRACKED = 'vehicles/Demolisher Heavy Tank (Defensive)';
+    const scout = catalogBattle(LOCUST, 2, TRACKED);
+    const units = scout.session.getSession().currentState.units;
+    const tank = units[scout.target.id].position;
+    const beside = {
+      q: units[scout.attacker.id].position.q,
+      r: units[scout.attacker.id].position.r - 1,
+    };
+    // Set for 10 tons, a 20-ton Mech sets it off from one hex away.
+    const battle = catalogBattle(LOCUST, 2, TRACKED, [], {
+      minefields: {
+        [`${tank.q},${tank.r}`]: {
+          type: 'vibrabomb',
+          damagePerLeg: 0,
+          density: 10,
+          setting: 10,
+        },
+      },
+    });
+    const state = () => battle.session.getSession().currentState;
+    while (state().phase !== GamePhase.Movement) battle.session.advancePhase();
+    const from = battle.session.getSession().events.length;
+    battle.session.applyMovement(
+      battle.attacker.id,
+      beside,
+      state().units[battle.attacker.id].facing,
+      MovementType.Walk,
+    );
+
+    const struck = battle.session
+      .getSession()
+      .events.slice(from)
+      .filter((event) => event.type === GameEventType.DamageApplied)
+      .map((event) => (event.payload as { unitId: string }).unitId);
+    expect(struck).toContain(battle.target.id);
+    expect(struck).not.toContain(battle.attacker.id);
+  });
+});

@@ -2,22 +2,87 @@ import type {
   IGameEvent,
   IGameState,
   IGmCorrectionAppliedPayload,
+  IUnitGameState,
+  IVehicleCombatState,
 } from '@/types/gameplay';
+
+import { torsoStructureMirror } from '@/types/gameplay/CombatLocationHelpers';
 
 import { applyFacingChanged } from './actionLocking';
 import { applyHeatChange } from './damageResolution';
+import { applyObjectiveProgress } from './objectiveReducer';
+import { applyInitiativeOrderSet } from './phaseManagement';
+import { applyUnitRetreated } from './unitExitState';
+import { updateUnitState } from './unitStatePatch';
+
+/**
+ * The unit with one location's armor and structure set, and nothing else
+ * changed. A vehicle keeps the values on its combat state too.
+ */
+function withLocation(
+  unit: IUnitGameState,
+  location: string,
+  armor: number,
+  structure: number,
+): IUnitGameState {
+  const values = (held: IUnitGameState['structure']) => {
+    const mirror = torsoStructureMirror(location);
+    return {
+      ...held,
+      [location]: structure,
+      ...(mirror ? { [mirror]: structure } : {}),
+    };
+  };
+  const next = {
+    ...unit,
+    armor: { ...unit.armor, [location]: armor },
+    structure: values(unit.structure),
+  };
+  if (unit.combatState?.kind !== 'vehicle') return next;
+  const vehicle = unit.combatState.state;
+  return {
+    ...next,
+    combatState: {
+      kind: 'vehicle',
+      state: {
+        ...vehicle,
+        armor: {
+          ...vehicle.armor,
+          [location]: armor,
+        } as IVehicleCombatState['armor'],
+        structure: values(
+          vehicle.structure as IUnitGameState['structure'],
+        ) as IVehicleCombatState['structure'],
+      },
+    },
+  };
+}
 
 /**
  * Sets the values a GM correction names. A unit that changes hex leaves
- * hull-down, as it does when it moves.
+ * hull-down, as it does when it moves. A rescued unit leaves the battle by
+ * the retreat exit.
  */
 export function applyGmCorrectionApplied(
   state: IGameState,
   event: IGameEvent,
 ): IGameState {
   const payload = event.payload as IGmCorrectionAppliedPayload;
+
+  if (payload.family === 'initiative')
+    return applyInitiativeOrderSet(state, payload);
+  if (payload.family === 'objective')
+    return applyObjectiveProgress(state, payload);
+  if (payload.family === 'rescue') return applyUnitRetreated(state, payload);
+
   const unit = state.units[payload.unitId];
   if (!unit) return state;
+
+  if (payload.family === 'damage') {
+    return updateUnitState(state, payload.unitId, () =>
+      withLocation(unit, payload.location, payload.armor, payload.structure),
+    );
+  }
 
   if (payload.family === 'heat') {
     return applyHeatChange(state, {

@@ -45,7 +45,7 @@ export function CampaignRow({
             <button
               type="button"
               aria-pressed={selected}
-              className="app-button focus-visible:ring-accent rounded text-left focus-visible:ring-2 focus-visible:outline-none"
+              className="focus-visible:ring-accent rounded p-0 text-left focus-visible:ring-2 focus-visible:outline-none"
             >
               {title}
             </button>

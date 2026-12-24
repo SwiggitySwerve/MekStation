@@ -96,7 +96,7 @@ export function admitCanonicalExactReference(input: {
   if (parsed.source === 'custom') {
     if (
       catalog?.status === 'ready' &&
-      isExactCustomCombatRef(unitRef) &&
+      isCustomCombatRef(unitRef) &&
       (catalog.customCombatRefs?.has(unitRef) || assigned?.kind === 'bound')
     ) {
       return { admitted: true };
@@ -106,7 +106,7 @@ export function admitCanonicalExactReference(input: {
     // oxfmt-ignore
     return deny(unitId, 'roster_source_custom', `${unitName} is a saved custom design and cannot launch yet.`);
   }
-  if (isExactCustomCombatRef(unitRef)) {
+  if (isCustomCombatRef(unitRef)) {
     // oxfmt-ignore
     return deny(unitId, 'source_ref_mismatch', `${unitName} has a custom catalog reference under a canonical source and cannot launch.`);
   }

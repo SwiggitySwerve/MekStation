@@ -125,6 +125,7 @@ export function useUnitValidation(
       disabled: options?.disabled,
       campaignYear: options?.campaignYear,
       validationYear: options?.validationYear,
+      campaignPartLimits: options?.campaignPartLimits,
       rulesLevelFilter: options?.rulesLevelFilter,
       skipRules: options?.skipRules,
       maxErrors: options?.maxErrors,
@@ -139,6 +140,7 @@ export function useUnitValidation(
       options?.disabled,
       options?.campaignYear,
       options?.validationYear,
+      options?.campaignPartLimits,
       options?.rulesLevelFilter,
       options?.skipRules,
       options?.maxErrors,
@@ -182,6 +184,7 @@ export function useUnitValidation(
       const result = validateUnit(debouncedSnapshot.validatableUnit, {
         campaignYear: debouncedSnapshot.campaignYear,
         validationYear: debouncedSnapshot.validationYear,
+        campaignPartLimits: debouncedSnapshot.campaignPartLimits,
         rulesLevelFilter: debouncedSnapshot.rulesLevelFilter,
         skipRules: debouncedSnapshot.skipRules,
         maxErrors: debouncedSnapshot.maxErrors,

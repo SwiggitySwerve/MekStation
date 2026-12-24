@@ -1,7 +1,6 @@
 import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
 
 import { createSoloCampaign } from '@/lib/campaign/authority/soloCampaign';
-import { selectOpponentUnits } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.forceUnits';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { writeCampaignUnitConstruction } from '@/services/campaignPersistence/CampaignUnitConstructionStore';
@@ -15,6 +14,7 @@ import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract } from '@/types/campaign/Mission';
+import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
 import {
   EncounterStatus,
   TerrainPreset,
@@ -62,7 +62,11 @@ const extraUnitIds = (count: number) =>
   Array.from({ length: count }, (_, index) => `unit-extra-${index + 1}`);
 
 /** Two copies of one design, one pinned custom copy and a reserve unit. */
-function setupCampaign(mode: 'snapshot' | 'journal', extraUnits = 0) {
+function setupCampaign(
+  mode: 'snapshot' | 'journal',
+  extraUnits = 0,
+  unitCombatStates = {},
+) {
   const base = buildPopulatedCampaign();
   const template = [...base.forces.values()][0];
   const extras = extraUnitIds(extraUnits);
@@ -134,7 +138,7 @@ function setupCampaign(mode: 'snapshot' | 'journal', extraUnits = 0) {
       ]),
       rootForceId: forceId,
       missions: new Map([[missionId, mission]]),
-      unitCombatStates: {},
+      unitCombatStates,
     },
     'local-device',
     0,
@@ -252,12 +256,12 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
     ]);
 
     const opposing = opponent.assignments.filter((slot) => slot.unitId);
-    expect(opposing.map((slot) => slot.unitId)).toEqual(
-      selectOpponentUnits({
-        count: 3,
-        seed: `${campaignId}:${missionId}`,
-      }).map((unit) => unit.unitRef),
-    );
+    // Two Awesomes and an Atlas are worth 5,107; these three 5,157.
+    expect(opposing.map((slot) => slot.unitId)).toEqual([
+      'marauder-mad-3r',
+      'atlas-as7-d',
+      'atlas-as7-d',
+    ]);
     const campaignPilots = new Set(Object.values(pilots));
     for (const slot of opposing) {
       expect(slot.rosterUnitId).toBeUndefined();
@@ -268,6 +272,46 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
       });
     }
     expect(new Set(opposing.map((slot) => slot.pilotId)).size).toBe(3);
+  });
+
+  it('refuses a unit with a broken cockpit and says why', () => {
+    const state = {
+      ...createInitialCombatState({
+        unitId: lance[0],
+        armorPerLocation: { center_torso: 30 },
+        structurePerLocation: { center_torso: 20, head: 3 },
+      }),
+      destroyedComponents: [
+        {
+          location: 'head',
+          slot: 2,
+          componentType: 'cockpit',
+          name: 'Cockpit',
+          destroyedAt: 'match-1',
+        },
+      ],
+    };
+    const { access } = setupCampaign(mode, 0, { [lance[0]]: state });
+    expect(() =>
+      inCaller(() => {
+        const selection = materializeSoloDeployment(access, request);
+        return previewSoloEncounter(access, selection);
+      }),
+    ).toThrow("The cockpit is broken. Repair it before this 'Mech goes out.");
+  });
+
+  it('stores the chosen minefields with the mission encounter', () => {
+    const { access } = setupCampaign(mode);
+    const selection = inCaller(() =>
+      materializeSoloDeployment(access, {
+        ...request,
+        minefields: { count: 16, density: 10 },
+      }),
+    );
+    expect(
+      getEncounterService().getEncounter(selection.encounterId)!.mapConfig
+        .minefields,
+    ).toEqual({ count: 16, density: 10 });
   });
 
   it('sizes the opponent to a subset of the force and previews that subset', () => {

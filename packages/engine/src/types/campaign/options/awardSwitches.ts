@@ -1,15 +1,10 @@
 /** One Options page switch for each category of automatic award. */
-import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
-
 import {
-  activeAutoAwardConfig,
   AutoAwardCategory,
   createDefaultAutoAwardConfig,
 } from '@/types/campaign/awards/autoAwardTypes';
 
 import type { IWorkingOption } from './workingOption';
-
-const givesAwards = (o: ICampaignOptions) => activeAutoAwardConfig(o) !== null;
 
 const AWARD_SWITCHES: Readonly<
   Record<AutoAwardCategory, readonly [label: string, description: string]>
@@ -44,7 +39,6 @@ export const awardSwitches: readonly IWorkingOption[] = Object.values(
   AutoAwardCategory,
 ).map((category) => ({
   key: 'autoAwardConfig',
-  appliesWhen: givesAwards,
   part: {
     id: `autoAwardConfig-${category}`,
     label: AWARD_SWITCHES[category][0],

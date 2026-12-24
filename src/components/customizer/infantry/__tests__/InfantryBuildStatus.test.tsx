@@ -83,7 +83,7 @@ describe('Infantry build guidance', () => {
     );
     const stats = screen.getByRole('group', { name: 'Unit statistics' });
     const checks = screen.getByRole('button', {
-      name: /Review infantry checks, OK/,
+      name: /Review infantry checks, Ready/,
     });
     expect(stats).not.toContainElement(checks);
     expect(stats.children).toHaveLength(5);

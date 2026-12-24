@@ -100,7 +100,15 @@ function applyOutcome(
         effects.awards.pilotIds,
       )
     : null;
-  if (awards) events.push(...awards.events);
+  if (awards) {
+    const { matchId } = outcome;
+    events.push(
+      ...awards.events.map((event) => ({
+        ...event,
+        data: { ...event.data, matchId },
+      })),
+    );
+  }
   // R3: an unattributed player delta is written to no unit; it is
   // flagged on the campaign and its delta quarantined outside the payload.
   stores.quarantineUnappliedDeltas(campaign.id, effects.quarantineRecords);

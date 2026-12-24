@@ -225,10 +225,10 @@ describe('ProtoMechArmorTab: allocation', () => {
     );
   });
 
-  it('Auto fills the legal total and Clear empties it', () => {
+  it('Auto-Allocate fills the legal total and Clear empties it', () => {
     const store = createNewProtoMechStore({ tonnage: 5 });
     renderWith(store);
-    fireEvent.click(screen.getByRole('button', { name: 'Auto' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Auto-Allocate' }));
     const total = Object.values(armorOf(store)).reduce((a, b) => a + b, 0);
     expect(total).toBe(24);
     expect(screen.getByTestId('protomech-armor-total-used')).toHaveTextContent(
@@ -253,7 +253,9 @@ describe('ProtoMechArmorTab: allocation', () => {
     );
     expect(screen.getByLabelText('Armor type')).toBeDisabled();
     expect(screen.getByLabelText('Head armor points')).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Auto' })).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: 'Auto-Allocate' }),
+    ).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Clear' })).toBeDisabled();
   });
 });

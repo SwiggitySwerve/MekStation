@@ -182,5 +182,6 @@
   },
   "mulId": 3564,
   "role": "Striker",
-  "source": "XTR:Mercs"
+  "source": "XTR:Mercs",
+  "fullHeadEjection": true
 }

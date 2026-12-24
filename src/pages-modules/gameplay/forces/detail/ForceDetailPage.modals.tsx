@@ -35,6 +35,8 @@ export function EditNameModal({
     setAffiliation(currentAffiliation || '');
   }, [currentAffiliation, currentDescription, currentName]);
   const formId = useId();
+  const reasonId = useId();
+  const hasName = !!name.trim();
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
@@ -57,6 +59,11 @@ export function EditNameModal({
       hideCloseButton
       footer={
         <>
+          {!hasName && (
+            <p id={reasonId} className="text-text-theme-secondary text-xs">
+              Enter a name to save.
+            </p>
+          )}
           <Button
             type="button"
             variant="ghost"
@@ -70,7 +77,8 @@ export function EditNameModal({
             form={formId}
             variant="primary"
             isLoading={isSaving}
-            disabled={!name.trim()}
+            disabled={!hasName}
+            aria-describedby={hasName ? undefined : reasonId}
           >
             Save Changes
           </Button>

@@ -15,6 +15,7 @@ import {
   physicalWindowStart,
   physicalResolutionStarted,
   participatesInPhysicalWindow,
+  type IActivationSource,
 } from './physicalTiming';
 import { isPhaseActivationEligible } from './unitOperability';
 
@@ -59,7 +60,9 @@ export function phaseLockedActors(session: IGameSession): Set<string> {
   return phaseCommitments(session).locked;
 }
 
-function phaseCommitments(session: IGameSession) {
+function phaseCommitments(
+  session: Pick<IActivationSource, 'currentState' | 'events'>,
+) {
   const { phase, turn, sequencedTurns } = session.currentState;
   const start = physicalWindowStart(session.currentState);
   const locked = new Set<string>();
@@ -86,7 +89,7 @@ function phaseCommitments(session: IGameSession) {
 }
 
 /** Eligible actors in alternating order, preserving slots already consumed. */
-export function getPhaseActivationOrder(session: IGameSession): string[] {
+export function getPhaseActivationOrder(session: IActivationSource): string[] {
   const { phase, units } = session.currentState;
   const early = isEarlyPhysical(session.currentState);
   const { locked, volleyStarted } = phaseCommitments(session);

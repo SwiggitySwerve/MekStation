@@ -57,6 +57,20 @@ export function listUnfinishedHostedEncounterMatchIds(
   return rows.map((row) => row.matchId);
 }
 
+/** The encounter a hosted match is linked to, if any. */
+export function readLinkedEncounterId(
+  db: Database.Database,
+  matchId: string,
+): string | undefined {
+  if (!tableExists(db, HOSTED_ENCOUNTER_LINKS_TABLE)) return undefined;
+  const row = db
+    .prepare(
+      `SELECT encounter_id FROM ${HOSTED_ENCOUNTER_LINKS_TABLE} WHERE match_id=?`,
+    )
+    .get(matchId) as { encounter_id: string } | undefined;
+  return row?.encounter_id;
+}
+
 /**
  * Complete the encounter linked to a match whose terminal result is durable.
  * The caller owns that evidence. Unlinked matches and an encounter already
@@ -70,13 +84,9 @@ export function completeHostedEncounter(
   if (!tableExists(db, HOSTED_ENCOUNTER_LINKS_TABLE)) return 'unlinked';
   return db
     .transaction((): HostedEncounterCompletion => {
-      const row = db
-        .prepare(
-          `SELECT encounter_id FROM ${HOSTED_ENCOUNTER_LINKS_TABLE} WHERE match_id=?`,
-        )
-        .get(matchId) as { encounter_id: string } | undefined;
-      if (!row) return 'unlinked';
-      const encounter = readHostedEncounterRow(db, row.encounter_id);
+      const encounterId = readLinkedEncounterId(db, matchId);
+      if (!encounterId) return 'unlinked';
+      const encounter = readHostedEncounterRow(db, encounterId);
       if (!encounter) throw new Error('Hosted encounter is missing');
       if (
         encounter.status === EncounterStatus.Completed &&

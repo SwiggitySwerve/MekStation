@@ -54,7 +54,7 @@ it('opens Preferences with Export Data when the desktop menu asks for it', async
   });
 
   await act(async () => openPreferences());
-  act(() => screen.getByRole('button', { name: 'Data' }).click());
+  act(() => screen.getByRole('tab', { name: 'Data' }).click());
 
   expect(screen.getByRole('button', { name: 'Export Data' })).toBeEnabled();
 });

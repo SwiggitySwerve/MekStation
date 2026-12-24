@@ -1,0 +1,37 @@
+/**
+ * The Core rules a player can switch on as house rules, as ids in
+ * `config.optionalRules`. Total Warfare applies without them.
+ */
+
+export const CORE_LEG_DAMAGE = 'core_leg_damage';
+export const CORE_IMMOBILE_CHARGE = 'core_immobile_charge';
+export const CORE_SEATBELT = 'core_seatbelt';
+export const CORE_WATER = 'core_water';
+
+/** Whether a destroyed hip costs 1 MP and a 'Mech short a leg can still run. */
+export function usesCoreLegDamage(
+  optionalRules: readonly string[] | undefined,
+): boolean {
+  return optionalRules?.includes(CORE_LEG_DAMAGE) ?? false;
+}
+
+/** Whether a charge or death from above counts an immobile target's piloting as 4. */
+export function usesCoreImmobileCharge(
+  optionalRules: readonly string[] | undefined,
+): boolean {
+  return optionalRules?.includes(CORE_IMMOBILE_CHARGE) ?? false;
+}
+
+/** Whether the Core seatbelt check applies. */
+export function usesCoreSeatbelt(
+  optionalRules: readonly string[] | undefined,
+): boolean {
+  return optionalRules?.includes(CORE_SEATBELT) ?? false;
+}
+
+/** Whether the Core water rules apply. */
+export function usesCoreWater(
+  optionalRules: readonly string[] | undefined,
+): boolean {
+  return optionalRules?.includes(CORE_WATER) ?? false;
+}

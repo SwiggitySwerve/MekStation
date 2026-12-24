@@ -2,7 +2,8 @@
  * Aerospace Bomb Bay Construction (Small Craft)
  *
  * ASF and Conventional Fighters carry external bomb loads using a single
- * `hasBombBay` flag and `bombCapacity` (tons). Small Craft, however, can
+ * `hasBombBay` flag and `bombCapacity` (the editor labels it tons; a unit file
+ * gives the number of "Bomb Bay" entries). Small Craft, however, can
  * mount multiple internal bomb bays, each with its own capacity and
  * (optionally) door count for simultaneous launches.
  *

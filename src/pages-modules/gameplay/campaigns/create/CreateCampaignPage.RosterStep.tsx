@@ -4,7 +4,7 @@ import { Badge, Button, IconButton, Notice, Select } from '@/components/ui';
 import { SavedDesignPicker } from '@/components/units/SavedDesignPicker';
 import { WIZARD_REPRESENTATIVE_UNITS } from '@/lib/campaign/wizard/representativeUnits';
 import { CANONICAL_LIBRARY_SOURCE_VERSION } from '@/lib/game-plugin/mekstationGamePlugin';
-import { listCampaignSavedDesigns } from '@/services/units/listCampaignSavedDesigns';
+import { listCampaignRosterDesigns } from '@/services/units/listCampaignRosterDesigns';
 
 import type { RosterStepProps } from './CreateCampaignPage.types';
 
@@ -15,9 +15,6 @@ function stockTemplateTestId(weightClass: string): string {
   return `add-unit-${weightClass.toLowerCase().replace(/\s+/g, '-')}-mech`;
 }
 
-const listSavedDesignIndex = (): Promise<readonly unknown[]> =>
-  listCampaignSavedDesigns();
-
 export function RosterStep({
   selectedUnits,
   selectedPilots,
@@ -27,13 +24,13 @@ export function RosterStep({
   onAddPilot,
   onRemovePilot,
   onAssignPilot,
-  loadSavedDesignIndex = listSavedDesignIndex,
+  loadSavedDesignIndex = listCampaignRosterDesigns,
   enrollmentRefusal = null,
 }: RosterStepProps): React.ReactElement {
   return (
     <CampaignPanel
       title="Configure Roster"
-      note="Select BattleMechs and assign pilots for your campaign."
+      note="Select BattleMechs, vehicles and aircraft and assign pilots for your campaign."
       className="mx-auto max-w-3xl"
     >
       <div className="mb-6 space-y-3">
@@ -196,7 +193,7 @@ export function RosterStep({
           </ul>
         ) : (
           <p className="border-border-theme text-text-theme-secondary rounded-lg border border-dashed px-3 py-4 text-center text-sm">
-            No pilots yet. Add pilots to crew your BattleMechs.
+            No pilots yet. Add pilots to crew your units.
           </p>
         )}
       </div>

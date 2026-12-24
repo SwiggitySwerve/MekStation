@@ -37,6 +37,8 @@ import {
 } from './lateralShift';
 import { movementModeForPath } from './mode';
 
+export { assertMovementStepConservation } from './stepConservation';
+
 export interface IMovementDecomposition {
   readonly steps: readonly IMovementStep[];
   readonly hexesMoved: number;
@@ -55,6 +57,8 @@ interface IDecomposeMovementInput {
   readonly path?: readonly IHexCoordinate[];
   /** The whole move goes backwards (see `backwardMove.ts`). */
   readonly backward?: boolean;
+  /** Path indexes entered backwards in a mixed move (`mixedMove.ts`). */
+  readonly backwardHexes?: readonly number[];
   readonly grid?: IHexGrid;
   readonly movementCapability?: IMovementCapability;
   readonly startedProne?: boolean;
@@ -99,6 +103,10 @@ export function decomposeMovementSteps(
     return { ...planned, steps: planned.steps.map(backwardStep) };
   }
   const netDisplacement = hexDistance(input.from, input.to);
+  // A mixed move may end where it began, so none of the shortcuts below fit.
+  if (input.backwardHexes?.length) {
+    return decomposeGroundMove(input, netDisplacement);
+  }
 
   if (
     input.movementType === MovementType.Stationary ||
@@ -166,11 +174,14 @@ function decomposeGroundMove(
     state.turningMpCost += 2;
   }
 
-  const lateral = tryDecomposeLateralStep(input, state);
+  const backwardHexes = new Set(input.backwardHexes);
+  const lateral = backwardHexes.size
+    ? null
+    : tryDecomposeLateralStep(input, state);
   if (lateral) return lateral;
 
-  for (const hex of path.slice(1)) {
-    appendGroundTransition(state, input, hex);
+  for (const [offset, hex] of path.slice(1).entries()) {
+    appendGroundTransition(state, input, hex, backwardHexes.has(offset + 1));
   }
   appendTurnSteps(state, input.toFacing);
 
@@ -324,23 +335,28 @@ function appendGroundTransition(
   state: IGroundDecompositionState,
   input: IDecomposeMovementInput,
   next: IHexCoordinate,
+  backward: boolean,
 ): void {
   if (hexEquals(state.currentCoord, next)) return;
 
-  const requiredFacing = facingForHexTransition(state.currentCoord, next);
+  const travel = facingForHexTransition(state.currentCoord, next);
+  const requiredFacing =
+    travel !== null && backward ? oppositeFacing(travel) : travel;
+  const direction = backward ? 'backward' : 'forward';
   if (requiredFacing === null) {
     appendForwardStep(
       state,
       input.grid,
       next,
       hexDistance(state.currentCoord, next),
+      direction,
     );
     state.turnsAreFreeBeforeFirstHex = false;
     return;
   }
 
   appendTurnSteps(state, requiredFacing);
-  appendForwardStep(state, input.grid, next, 1);
+  appendForwardStep(state, input.grid, next, 1, direction);
   state.turnsAreFreeBeforeFirstHex = false;
 }
 
@@ -349,13 +365,14 @@ function appendForwardStep(
   grid: IHexGrid | undefined,
   next: IHexCoordinate,
   stepHexes: number,
+  direction: IForwardStep['direction'],
 ): void {
   const { terrain, elevation: toElevation } = lookupTerrain(grid, next);
   const { elevation: fromElevation } = lookupTerrain(grid, state.currentCoord);
   state.steps.push({
     kind: 'forward',
     index: state.nextIndex++,
-    direction: 'forward',
+    direction,
     from: copyHex(state.currentCoord),
     to: copyHex(next),
     mpCost: stepHexes,
@@ -415,34 +432,3 @@ const copyHex = (coord: IHexCoordinate): IHexCoordinate => ({
   q: coord.q,
   r: coord.r,
 });
-
-export function assertMovementStepConservation(
-  decomposition: IMovementDecomposition,
-  mpUsed: number,
-): void {
-  const jumpMp = decomposition.steps
-    .filter((s): s is IJumpStep => s.kind === 'jump')
-    .reduce((acc, s) => acc + s.mpCost, 0);
-  const lateralMp = decomposition.steps
-    .filter((s): s is ILateralStep => s.kind === 'lateral')
-    .reduce((acc, s) => acc + s.mpCost, 0);
-  const lateralStepCount = decomposition.steps.filter(
-    (s) => s.kind === 'lateral',
-  ).length;
-  const lateralSurcharge = lateralMp - lateralStepCount;
-  const total =
-    decomposition.straightHexes +
-    decomposition.turningMpCost +
-    jumpMp +
-    lateralSurcharge;
-
-  if (total !== mpUsed) {
-    throw new Error(
-      `[movement-step decomposition] conservation violation: ` +
-        `straightHexes(${decomposition.straightHexes}) + ` +
-        `turningMpCost(${decomposition.turningMpCost}) + ` +
-        `jumpMp(${jumpMp}) + ` +
-        `lateralSurcharge(${lateralSurcharge}) = ${total} !== mpUsed(${mpUsed})`,
-    );
-  }
-}

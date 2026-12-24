@@ -190,5 +190,6 @@
   "source": "TR:PP,TR:CI",
   "weaponQuirks": {
     "RA:7:ISERPPC": ["jettison_capable"]
-  }
+  },
+  "fullHeadEjection": true
 }

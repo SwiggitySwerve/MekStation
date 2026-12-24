@@ -1,4 +1,5 @@
 import type { IEnvironmentalConditions } from '@/types/gameplay';
+import type { IMinefieldSetting } from '@/utils/gameplay/minefields/minefieldSetting';
 
 import { VictoryConditionType, type IEncounter } from '@/types/encounter';
 import { DEFAULT_CRIPPLE_THRESHOLD } from '@/utils/gameplay/objectives/crippleCondition';
@@ -18,6 +19,7 @@ export interface ICoopMissionMatchConfig {
   /** Set when the encounter uses the Force Enemy Retreat condition. */
   readonly forceRetreat?: true;
   readonly environmentalConditions?: IEnvironmentalConditions;
+  readonly minefields?: IMinefieldSetting;
 }
 
 /**
@@ -49,6 +51,9 @@ export function coopMissionMatchConfig(
     ) && { forceRetreat: true }),
     ...(encounter.mapConfig.conditions && {
       environmentalConditions: encounter.mapConfig.conditions,
+    }),
+    ...(encounter.mapConfig.minefields && {
+      minefields: encounter.mapConfig.minefields,
     }),
   };
 }

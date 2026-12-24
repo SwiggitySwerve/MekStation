@@ -55,6 +55,19 @@ describe('utilityCommands', () => {
     expect(result.available).toBe(false);
   });
 
+  it("request-spot gives the engine's reason when the unit may not spot", () => {
+    const spot = commands.find((c) => c.id === 'utility.request-spot')!;
+    expect(
+      spot.availability(
+        makeCtx({
+          phase: GamePhase.WeaponAttack,
+          targetUnitId: 'target-1',
+          activeUnitSpotRefusal: 'This unit is already spotting.',
+        }),
+      ),
+    ).toEqual({ available: false, reason: 'This unit is already spotting.' });
+  });
+
   it('request-spot commits the active unit and selected target payload', () => {
     const spot = commands.find((c) => c.id === 'utility.request-spot')!;
 

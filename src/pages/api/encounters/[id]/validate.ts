@@ -6,6 +6,8 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import type { IEncounterValidationResult } from '@/types/encounter';
+
 import {
   initializeApiDatabase as initValidateEncounterDb,
   rejectMissingQueryString as readValidateEncounterId,
@@ -14,7 +16,6 @@ import {
   type ApiErrorResponse,
 } from '@/api-routes/routeHelpers';
 import { getEncounterService } from '@/services/encounter/EncounterService';
-import { IEncounterValidationResult } from '@/types/encounter';
 
 // =============================================================================
 // Response Types

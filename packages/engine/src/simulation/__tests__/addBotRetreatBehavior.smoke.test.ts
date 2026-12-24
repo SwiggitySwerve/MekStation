@@ -97,17 +97,17 @@ describe('add-bot-retreat-behavior — smoke test', () => {
     });
 
     it("'nearest' picks the closest edge by axial distance", () => {
-      // Unit close to the north edge (positive r side per implementation):
-      // r=4, mapRadius=5 → dNorth=1, dSouth=9, dEast=5, dWest=5 → north
-      // (Unit far from south).
+      // Unit close to the south edge (positive r, the bottom of the board):
+      // r=4, mapRadius=5 → dNorth=1, dSouth=9, dEast=5, dWest=5 → south
+      // (Unit far from north).
       const result = resolveEdge(baseBehavior, { q: 0, r: 4 }, 5);
-      expect(result).toBe('north');
+      expect(result).toBe('south');
     });
 
-    it('breaks ties in canonical order (north → east → south → west)', () => {
-      // Center of map: equidistant from all 4 edges → north wins
+    it('breaks ties in canonical order (south → east → north → west)', () => {
+      // Center of map: equidistant from all 4 edges → south wins
       const result = resolveEdge(baseBehavior, { q: 0, r: 0 }, 5);
-      expect(result).toBe('north');
+      expect(result).toBe('south');
     });
   });
 

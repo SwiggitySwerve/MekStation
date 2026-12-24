@@ -14,6 +14,7 @@ import { GameEventType } from '@/types/gameplay';
 import type { IAerospaceCombatState } from './state';
 
 import { isRepresentedAerospaceAirborne } from '../combatAirborne';
+import { pilotingFatigueModifier } from '../crewFatigue';
 import { dicePair, roll2d6, type D6Roller } from '../diceTypes';
 import { calculateControlRollQuirkModifier } from '../quirkModifiers/pilotingQuirks';
 import { getHotDogHeatTargetNumberModifier } from '../spaModifiers';
@@ -151,8 +152,10 @@ export function aerospaceControlChecks(
       outOfControl,
     });
   };
+  // A tired crew's +1 is part of every piloting roll (Entity.java:8957).
   const target = (damageThisPhase: number) =>
     piloting +
+    pilotingFatigueModifier(unit) +
     aerospaceControlModifier({
       state,
       damageThisPhase,

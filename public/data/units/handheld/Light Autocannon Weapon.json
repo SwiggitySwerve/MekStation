@@ -1,0 +1,27 @@
+{
+  "id": "light-autocannon-weapon",
+  "chassis": "Light Autocannon Weapon",
+  "model": "",
+  "unitType": "Handheld Weapon",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "EXPERIMENTAL",
+  "era": "CLAN_INVASION",
+  "year": 3062,
+  "tonnage": 6,
+  "armorPoints": 8,
+  "equipment": [
+    {
+      "id": "light-auto-cannon-5",
+      "name": "Light Auto Cannon/5",
+      "location": "GUN"
+    },
+    {
+      "id": "is-ammo-lac-5",
+      "name": "IS Ammo LAC/5:Shots10#",
+      "location": "GUN",
+      "shots": 10
+    }
+  ],
+  "source": "TR:Proto",
+  "sourceTechType": "IS Level 4"
+}

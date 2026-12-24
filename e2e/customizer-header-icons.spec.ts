@@ -82,8 +82,8 @@ test('customizer header symbols stay legible and preserve their actions @customi
     const button = header.getByRole('button', { name, exact: true });
     const symbol = await readSymbol(button);
     expect(symbol).not.toBeNull();
-    // From 1024px Save is a compact labelled button (36px tall, 16px icon),
-    // so it no longer outweighs the header's 24px icon commands.
+    // Save is the shared button (32px tall with a mouse, 16px icon), so it
+    // does not outweigh the header's 24px icon commands.
     const save = name === 'Save active unit to library';
     expect(symbol!.width).toBe(save ? 16 : 24);
     expect(symbol!.size).toBe(save ? 'inline' : 'toolbar');
@@ -104,7 +104,7 @@ test('customizer header symbols stay legible and preserve their actions @customi
     } else {
       expect(symbol!.targetWidth).toBe(44);
     }
-    expect(symbol!.targetHeight).toBe(save ? 36 : 44);
+    expect(symbol!.targetHeight).toBe(save ? 32 : 44);
     measurements.push({ name, ...symbol });
   }
   // Save state is spelled out beside Save, never a bare dot on the button.
@@ -151,7 +151,7 @@ test('customizer header symbols stay legible and preserve their actions @customi
   });
   for (const width of [1055, 768, 320, 360, 390, 320]) {
     await page.setViewportSize({ width, height: 844 });
-    // Save changes height at 1024px and buttons transition their size, so
+    // Save changes height at 768px and buttons transition their size, so
     // read the symbols once it has settled.
     await expect
       .poll(async () =>
@@ -164,7 +164,7 @@ test('customizer header symbols stay legible and preserve their actions @customi
           ))!.targetHeight,
         ),
       )
-      .toBe(width >= 1024 ? 36 : 44);
+      .toBe(width >= 768 ? 32 : 44);
     await expect(menu).toBeInViewport({ ratio: 1 });
     await expect(menu.locator('img')).toBeVisible({ visible: width >= 768 });
     await expect(menu.getByTestId('mekstation-wordmark')).toBeVisible({
@@ -245,13 +245,12 @@ test('customizer header symbols stay legible and preserve their actions @customi
         header.getByRole('button', { name, exact: true }),
       );
       // Phones keep the 24px symbols so drawn glyphs stay at least 20px; the
-      // 44px targets, not the symbols, set the header width. From 1024px
-      // Save is the compact labelled button (16px icon, 36px tall).
-      const compactSave =
-        name === 'Save active unit to library' && width >= 1024;
-      expect(symbol!.width).toBe(compactSave ? 16 : 24);
+      // 44px targets, not the symbols, set the header width. Save is the
+      // shared button: a 16px icon, and 32px tall from 768px with a mouse.
+      const save = name === 'Save active unit to library';
+      expect(symbol!.width).toBe(save ? 16 : 24);
       expect(symbol!.strokeWidth).toBe(2);
-      expect(symbol!.targetHeight).toBe(compactSave ? 36 : 44);
+      expect(symbol!.targetHeight).toBe(save && width >= 768 ? 32 : 44);
       expect(symbol!.centerY).toBeLessThanOrEqual(1);
     }
     const close = header.getByRole('button', { name: /^Close / }).first();

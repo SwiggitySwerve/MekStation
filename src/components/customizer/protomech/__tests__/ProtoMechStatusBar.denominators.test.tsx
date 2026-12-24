@@ -13,7 +13,7 @@
  *   - `ui/protoMek/PMStatusBar.java:46-73` (single-unit status bar)
  */
 
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import fs from 'node:fs';
 import path from 'node:path';
 import React from 'react';
@@ -44,10 +44,10 @@ function open(file: string): Store {
   );
 }
 
-function renderStatusBar(store: Store, compact = false) {
+function renderStatusBar(store: Store) {
   return render(
     <ProtoMechStoreContext.Provider value={store}>
-      <ProtoMechStatusBar compact={compact} />
+      <ProtoMechStatusBar />
     </ProtoMechStoreContext.Provider>,
   );
 }
@@ -59,12 +59,20 @@ function getStatusItemByLabel(label: string): HTMLElement {
   return item;
 }
 
+/** The words for "over weight" are in the checks panel, not on the strip. */
+function openChecks(): HTMLElement {
+  fireEvent.click(
+    screen.getByRole('button', { name: /Review ProtoMech checks, \d+ error/ }),
+  );
+  return screen.getByRole('dialog');
+}
+
 describe('ProtoMechStatusBar Point BV vs single-unit denominators (F5)', () => {
-  it('uses live pointSize (3) instead of hardcoded 5 in full and compact modes', () => {
+  it('uses live pointSize (3) instead of hardcoded 5', () => {
     const store = open('Basilisk 2.json');
     store.getState().setPointSize(3);
 
-    const { unmount } = renderStatusBar(store, false);
+    renderStatusBar(store);
     const singleBvItem = getStatusItemByLabel('BV');
     const pointBvItem = getStatusItemByLabel('Point BV');
 
@@ -73,19 +81,12 @@ describe('ProtoMechStatusBar Point BV vs single-unit denominators (F5)', () => {
     expect(within(pointBvItem).getByText('3-proto point')).toBeInTheDocument();
     expect(screen.queryByText('1185')).toBeNull();
     expect(screen.queryByText('5-proto aggregate')).toBeNull();
-
-    unmount();
-
-    const { container } = renderStatusBar(store, true);
-    expect(container).toHaveTextContent('BV 237');
-    expect(container).toHaveTextContent('(3-proto pt 711)');
-    expect(container).not.toHaveTextContent('1185');
   });
 
   it('scales Point BV for pointSize 1 and 5 via calculateProtoPointBV', () => {
     const store = open('Basilisk 2.json');
     store.getState().setPointSize(1);
-    const { unmount } = renderStatusBar(store, false);
+    const { unmount } = renderStatusBar(store);
     expect(
       within(getStatusItemByLabel('Point BV')).getByText('237'),
     ).toBeInTheDocument();
@@ -95,7 +96,7 @@ describe('ProtoMechStatusBar Point BV vs single-unit denominators (F5)', () => {
     unmount();
 
     store.getState().setPointSize(5);
-    renderStatusBar(store, false);
+    renderStatusBar(store);
     expect(
       within(getStatusItemByLabel('Point BV')).getByText('1185'),
     ).toBeInTheDocument();
@@ -117,7 +118,7 @@ describe('ProtoMechStatusBar Point BV vs single-unit denominators (F5)', () => {
       const store = open('Basilisk 2.json');
       store.setState({ pointSize: badPointSize as number });
 
-      const { unmount } = renderStatusBar(store, false);
+      renderStatusBar(store);
       expect(
         within(getStatusItemByLabel('BV')).getByText('237'),
       ).toBeInTheDocument();
@@ -129,51 +130,43 @@ describe('ProtoMechStatusBar Point BV vs single-unit denominators (F5)', () => {
         within(pointBvItem).getByText('Point count unavailable'),
       ).toBeInTheDocument();
       expect(screen.queryByText('1185')).toBeNull();
-
-      unmount();
-
-      const { container } = renderStatusBar(store, true);
-      expect(container).toHaveTextContent('BV 237');
-      expect(container).toHaveTextContent('(pt unavailable)');
-      expect(container).not.toHaveTextContent('1185');
     },
   );
 });
 
 describe('ProtoMechStatusBar live single-unit construction mass (F5)', () => {
-  it('displays single-unit used/remaining mass in whole kg independently of pointSize', () => {
+  it('displays single-unit used and design mass in whole kg independently of pointSize', () => {
     const store = open('Basilisk ProtoMech (Quad) B.json');
     store.getState().setPointSize(3);
 
-    const { unmount } = renderStatusBar(store, false);
-    const tonnageItem = getStatusItemByLabel('Tonnage');
-    expect(within(tonnageItem).getByText('7.0 t')).toBeInTheDocument();
-
-    const weightItem = getStatusItemByLabel('Weight Free');
-    expect(within(weightItem).getByText('525 kg')).toBeInTheDocument();
-    expect(within(weightItem).getByText('6,475 kg used')).toBeInTheDocument();
+    renderStatusBar(store);
+    const weightItem = getStatusItemByLabel('Weight');
+    expect(within(weightItem).getByText('6,475')).toBeInTheDocument();
+    expect(within(weightItem).getByText('/ 7,000 kg')).toBeInTheDocument();
     expect(weightItem.getAttribute('title')).toContain('6,475 kg');
     expect(weightItem.getAttribute('title')).toContain('7,000 kg');
     expect(screen.queryByText(/35\.0 t|21\.0 t|32\.38 t/)).toBeNull();
-
-    unmount();
-
-    const { container } = renderStatusBar(store, true);
-    expect(container).toHaveTextContent('7.0 t QUAD');
-    expect(container).toHaveTextContent('525 kg free');
+    expect(getStatusItemByLabel('Movement')).toHaveAttribute(
+      'title',
+      expect.stringMatching(/^QUAD: walk /),
+    );
   });
 
-  it('marks an exact-budget ProtoMech as 0 kg remaining with success status', () => {
+  it('marks an exact-budget ProtoMech as fully used with success status', () => {
     const store = open('Centaur.json');
-    renderStatusBar(store, false);
+    renderStatusBar(store);
 
-    const weightItem = getStatusItemByLabel('Weight Free');
-    const valueEl = within(weightItem).getByText('0 kg');
-    expect(valueEl).toHaveClass('text-green-400');
-    expect(within(weightItem).getByText('5,000 kg used')).toBeInTheDocument();
+    const weightItem = getStatusItemByLabel('Weight');
+    const valueEl = within(weightItem).getByText('5,000');
+    expect(valueEl).toHaveClass('text-text-theme-primary');
+    expect(within(weightItem).getByText('/ 5,000 kg')).toBeInTheDocument();
+    expect(weightItem.querySelector('[data-status]')).toHaveAttribute(
+      'data-status',
+      'success',
+    );
   });
 
-  it('flags +1 kg and +4 kg overweight ProtoMechs as red errors and displays +4 kg free in whole kg', () => {
+  it('flags +1 kg and +4 kg overweight ProtoMechs as red errors and shows an under-budget build as normal', () => {
     // Centaur is 5,000 kg exact. -1 Torso armor (-50 kg) + LRM-2 (2) (+34 kg) + MG Proto (4) (+20 kg) = 5,004 kg.
     const over4Store = open('Centaur.json');
     over4Store.setState((state) => ({
@@ -199,18 +192,15 @@ describe('ProtoMechStatusBar live single-unit construction mass (F5)', () => {
       ],
     }));
 
-    const first = renderStatusBar(over4Store, false);
-    const over4Item = getStatusItemByLabel('Weight Free');
-    const over4Val = within(over4Item).getByText('-4 kg');
+    const first = renderStatusBar(over4Store);
+    const over4Item = getStatusItemByLabel('Weight');
+    const over4Val = within(over4Item).getByText('5,004');
     expect(over4Val).toHaveClass('text-red-400');
-    expect(
-      within(over4Item).getByText('5,004 kg used (Overweight)'),
-    ).toBeInTheDocument();
+    expect(within(over4Item).getByText('/ 5,000 kg')).toBeInTheDocument();
+    expect(openChecks()).toHaveTextContent(
+      'Weight: 5004.0 kg is greater than 5000.0 kg',
+    );
     first.unmount();
-
-    const firstCompact = renderStatusBar(over4Store, true);
-    expect(firstCompact.container).toHaveTextContent('-4 kg over');
-    firstCompact.unmount();
 
     // -2 Torso armor (-100 kg) + LRM-2 (2) (+34 kg) + LRM-2 (1) (+17 kg) + MG Proto (9) (+45 kg) = 4,996 kg (+4 kg free).
     const free4Store = open('Centaur.json');
@@ -243,34 +233,28 @@ describe('ProtoMechStatusBar live single-unit construction mass (F5)', () => {
       ],
     }));
 
-    const second = renderStatusBar(free4Store, false);
-    const free4Item = getStatusItemByLabel('Weight Free');
-    const free4Val = within(free4Item).getByText('4 kg');
-    expect(free4Val).not.toHaveClass('text-red-400');
-    expect(free4Val).not.toHaveClass('text-green-400');
-    expect(within(free4Item).getByText('4,996 kg used')).toBeInTheDocument();
-    second.unmount();
-
-    const secondCompact = renderStatusBar(free4Store, true);
-    expect(secondCompact.container).toHaveTextContent('4 kg free');
-    secondCompact.unmount();
+    renderStatusBar(free4Store);
+    const free4Item = getStatusItemByLabel('Weight');
+    const free4Val = within(free4Item).getByText('4,996');
+    expect(free4Val).toHaveClass('text-text-theme-primary');
+    expect(within(free4Item).getByText('/ 5,000 kg')).toBeInTheDocument();
+    expect(free4Item.querySelector('[data-status]')).toHaveAttribute(
+      'data-status',
+      'normal',
+    );
   });
 
-  it('flags canonical overweight Svartalfa 3 with error status in full and compact modes', () => {
+  it('flags canonical overweight Svartalfa 3 with error status', () => {
     const store = open('Svartalfa 3.json');
 
-    const { unmount } = renderStatusBar(store, false);
-    const weightItem = getStatusItemByLabel('Weight Free');
-    const valueEl = within(weightItem).getByText('-100 kg');
+    renderStatusBar(store);
+    const weightItem = getStatusItemByLabel('Weight');
+    const valueEl = within(weightItem).getByText('14,100');
     expect(valueEl).toHaveClass('text-red-400');
-    expect(
-      within(weightItem).getByText('14,100 kg used (Overweight)'),
-    ).toBeInTheDocument();
-
-    unmount();
-
-    const { container } = renderStatusBar(store, true);
-    expect(container).toHaveTextContent('-100 kg over');
+    expect(within(weightItem).getByText('/ 14,000 kg')).toBeInTheDocument();
+    expect(openChecks()).toHaveTextContent(
+      'Weight: 14100.0 kg is greater than 14000.0 kg',
+    );
   });
 
   it('fails closed as Unavailable when an unknown mount prevents complete mass', () => {
@@ -287,16 +271,12 @@ describe('ProtoMechStatusBar live single-unit construction mass (F5)', () => {
       ],
     }));
 
-    const { unmount } = renderStatusBar(store, false);
-    const weightItem = getStatusItemByLabel('Weight Free');
+    renderStatusBar(store);
+    const weightItem = getStatusItemByLabel('Weight');
     const valueEl = within(weightItem).getByText('Unavailable');
     expect(valueEl).toHaveClass('text-warning');
+    expect(within(weightItem).getByText('Unresolved mass')).toBeInTheDocument();
     expect(weightItem.getAttribute('title')).toContain('BogusProtoLaser');
-
-    unmount();
-
-    const { container } = renderStatusBar(store, true);
-    expect(container).toHaveTextContent('Mass unavailable');
   });
 
   it('flags error status when an incomplete build is already overweight on its known lower bound', () => {
@@ -313,8 +293,8 @@ describe('ProtoMechStatusBar live single-unit construction mass (F5)', () => {
       ],
     }));
 
-    renderStatusBar(store, false);
-    const weightItem = getStatusItemByLabel('Weight Free');
+    renderStatusBar(store);
+    const weightItem = getStatusItemByLabel('Weight');
     const valueEl = within(weightItem).getByText('Unavailable');
     expect(valueEl).toHaveClass('text-red-400');
     expect(

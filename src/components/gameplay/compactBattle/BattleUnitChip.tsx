@@ -4,6 +4,7 @@ import { AppIcon } from '@/components/ui/AppIcon';
 
 import type { IBattlePanelControls } from './useBattlePanels';
 
+import { viewerSideOf } from '../GameplayLayout.types';
 import { shortUnitLabels } from '../TacticalTurnRail/TacticalTurnRail.labels';
 import { useBattleSurface } from './BattleSurface';
 import styles from './CompactBattle.module.css';
@@ -38,6 +39,7 @@ export function BattleUnitChip({
         ).get(known)
     : undefined;
   const visibleName = label ?? 'Forces';
+  const neighbour = viewerSideOf(view) ? 'ally' : 'unit';
   const cycle = useAllyCycle(allies, known, surface);
   return (
     <div
@@ -75,8 +77,8 @@ export function BattleUnitChip({
         <button
           type="button"
           data-ally-cycle="previous"
-          aria-label="Previous ally"
-          title="Previous ally"
+          aria-label={`Previous ${neighbour}`}
+          title={`Previous ${neighbour}`}
           onClick={cycle.previous}
         >
           <AppIcon name="chevron-left" size="inline" />
@@ -86,8 +88,8 @@ export function BattleUnitChip({
         <button
           type="button"
           data-ally-cycle="next"
-          aria-label="Next ally"
-          title="Next ally"
+          aria-label={`Next ${neighbour}`}
+          title={`Next ${neighbour}`}
           onClick={cycle.next}
         >
           <AppIcon name="chevron-right" size="inline" />

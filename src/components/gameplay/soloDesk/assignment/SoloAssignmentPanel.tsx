@@ -30,9 +30,12 @@ export function SoloAssignmentPanel({
   onAssign,
 }: ISoloAssignmentPanelProps): ReactElement {
   const noteId = useId();
-  const view = useMemo(() => buildAssignmentView(desk), [desk]);
   const [unitChoice, setUnitChoice] = useState('');
   const [pilotChoice, setPilotChoice] = useState('');
+  const view = useMemo(
+    () => buildAssignmentView(desk, unitChoice),
+    [desk, unitChoice],
+  );
   // A reloaded desk can remove a choice; never send one it no longer offers.
   const unitId = view.units.some((u) => u.value === unitChoice)
     ? unitChoice
@@ -80,7 +83,11 @@ export function SoloAssignmentPanel({
           disabled={busy}
           onChange={(event) => setPilotChoice(event.target.value)}
           options={[...view.pilots]}
-          placeholder="Choose an available pilot"
+          placeholder={
+            view.pilots.length > 0
+              ? 'Choose an available pilot'
+              : 'Nobody of this trade is free'
+          }
         />
         <Button
           type="submit"
@@ -96,6 +103,11 @@ export function SoloAssignmentPanel({
         {incomplete ? 'Choose a unit and a pilot. ' : ''}
         The replaced pilot stays on the roster as a reserve.
       </p>
+      {view.otherTrades && (
+        <p className="text-text-theme-secondary mt-1 text-xs">
+          {view.otherTrades}
+        </p>
+      )}
     </CampaignPanel>
   );
 }

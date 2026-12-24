@@ -40,7 +40,8 @@ interface ILegDamage {
  * The leg damage that slows a 'Mech and spoils its piloting. Each leg counts on
  * its own. A lost leg stands for everything in it, and a destroyed hip for the
  * rest of its leg (MegaMek 48fcb2f64: BipedMek.java:128-141, QuadMek.java:153-167
- * and TWRulesPSR.java:98-125, without the TacOps leg damage option).
+ * and TWRulesPSR.java:98-125, without the TacOps leg damage option). With
+ * `cumulative`, a hip leg's other actuators count too.
  */
 export function legDamage(
   unit: {
@@ -51,6 +52,7 @@ export function legDamage(
     >;
   },
   fourLegged: boolean,
+  cumulative = false,
 ): ILegDamage {
   const legs = fourLegged ? FOUR_LEGS : TWO_OR_THREE_LEGS;
   const isLost = (leg: CombatLocation) =>
@@ -61,9 +63,11 @@ export function legDamage(
       .filter((leg) => !isLost(leg))
       .flatMap((location) => {
         const hit = unit.componentDamage?.actuatorsByLocation?.[location];
-        const counted = hit?.[ActuatorType.HIP]
-          ? [ActuatorType.HIP as const]
-          : BELOW_THE_HIP.filter((actuator) => hit?.[actuator]);
+        const hip = hit?.[ActuatorType.HIP] ? [ActuatorType.HIP as const] : [];
+        const counted =
+          hip.length > 0 && !cumulative
+            ? hip
+            : [...hip, ...BELOW_THE_HIP.filter((actuator) => hit?.[actuator])];
         return counted.map((actuator) => ({ location, actuator }));
       }),
   };

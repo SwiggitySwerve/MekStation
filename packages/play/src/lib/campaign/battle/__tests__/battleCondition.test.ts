@@ -4,7 +4,7 @@ import type { CarriedCriticalHit } from '@/types/gameplay/CampaignCondition';
 
 import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
 
-import { battleCondition } from '../battleCondition';
+import { battleCondition, recordedCondition } from '../battleCondition';
 
 const design = {
   id: 'player-1-atlas',
@@ -118,4 +118,14 @@ it.each([
   ['with a dead pilot', record(), 6],
 ])('refuses a unit %s', (_reason, state, wounds) => {
   expect(() => start(state, wounds)).toThrow(/cannot deploy/);
+});
+
+it('still reads the record a fought battle opened with when the unit may no longer go out', () => {
+  const state = record({
+    currentStructurePerLocation: { center_torso: 0, left_arm: 6 },
+  });
+  expect(recordedCondition(design, { state, pilotWounds: 0 })).toMatchObject({
+    armor: { center_torso: 7, left_arm: 0 },
+    structure: { center_torso: 0, left_arm: 6 },
+  });
 });

@@ -143,7 +143,7 @@ export default async function handler(
   try {
     identity = await unlockIdentity(stored, password);
   } catch {
-    res.status(401).json({ error: 'Invalid password' });
+    res.status(401).json({ error: 'Wrong password. Check it and try again.' });
     return;
   }
 

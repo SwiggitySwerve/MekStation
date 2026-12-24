@@ -13,11 +13,11 @@ import type {
 } from '@/types/multiplayer/Protocol';
 
 import { sideOfPlayer } from '@/lib/multiplayer/server/sideAssignments';
+import { missionSlotId } from '@/lib/multiplayer/unitCommand';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { nowIso } from '@/types/multiplayer/Protocol';
 
 import { intentRefusalMessage } from './intentRefusal';
-import { missionSlotId } from './ServerMatchHostUnitControl';
 
 export interface IServerMatchHostReconnectContext extends IServerMatchHostCaptureContext {
   readonly matchId: string;

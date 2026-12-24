@@ -1,0 +1,110 @@
+{
+  "id": "heavy-sniper-gun-emplacement-3039-fusion",
+  "chassis": "Heavy Sniper Gun Emplacement",
+  "model": "(3039) (Fusion)",
+  "unitType": "Building",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "ADVANCED",
+  "era": "SUCCESSION_WARS",
+  "year": 3039,
+  "tonnage": 0,
+  "buildingType": "Heavy",
+  "buildingClass": "Gun Emplacement",
+  "height": 1,
+  "constructionFactor": 120,
+  "armorPoints": 80,
+  "equipment": [
+    {
+      "id": "autocannon-2",
+      "name": "Autocannon/2(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "autocannon-2",
+      "name": "Autocannon/2(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "isultraac5",
+      "name": "ISUltraAC5(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "isultraac5",
+      "name": "ISUltraAC5(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "machine-gun",
+      "name": "Machine Gun(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "machine-gun",
+      "name": "Machine Gun(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "searchlight",
+      "name": "Searchlight(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-mg-full",
+      "name": "IS Ammo MG - Full",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-ac-2",
+      "name": "IS Ammo AC/2",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-ac-2",
+      "name": "IS Ammo AC/2",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-ac-2",
+      "name": "IS Ammo AC/2",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-ac-2",
+      "name": "IS Ammo AC/2",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-ac-2",
+      "name": "IS Ammo AC/2",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ultra-ac-5-ammo",
+      "name": "IS Ultra AC/5 Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ultra-ac-5-ammo",
+      "name": "IS Ultra AC/5 Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ultra-ac-5-ammo",
+      "name": "IS Ultra AC/5 Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ultra-ac-5-ammo",
+      "name": "IS Ultra AC/5 Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "fusion-powergenerator",
+      "name": "FUSION PowerGenerator:SIZE:13.0",
+      "location": "Level 0",
+      "size": 13
+    }
+  ],
+  "sourceTechType": "IS Level 3"
+}

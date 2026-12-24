@@ -33,6 +33,7 @@ import {
   useBattleDraftStore,
 } from '@/stores/useGameplayStore';
 import { MovementType } from '@/types/gameplay';
+import { shakeOffSwarmOffer } from '@/utils/gameplay/battlearmor/swarmShakeOff';
 import {
   backwardCapability,
   canWalkBackwards,
@@ -47,6 +48,7 @@ import {
   postureActionForKey,
 } from '../help/tacticalShortcuts';
 import { WALK_BACKWARDS_LABEL } from '../movementTypeLabels';
+import { ShakeOffSwarmOrder } from '../ShakeOffSwarmOrder';
 import { BudgetResolver } from './BudgetResolver';
 import { buildCostLedgerRows, CostLedger } from './CostLedger';
 import { movementDecision, type ComposerNextStep } from './movementDecision';
@@ -141,7 +143,7 @@ export function MovementIntentComposer({
     if (!capability || !unit) return [];
     return selectBudgetOptions(movementIntent, {
       capability: movementIntent.backward
-        ? backwardCapability(capability)
+        ? backwardCapability(capability, session?.config.optionalRules)
         : capability,
       currentHeat: unit.heat,
       movementHeatProfile,
@@ -383,6 +385,19 @@ export function MovementIntentComposer({
             onAddPosture={handleAddPosture}
             backward={movementIntent.backward === true}
             onBackward={onBackward}
+          />
+          <ShakeOffSwarmOrder
+            offer={
+              session && unit
+                ? shakeOffSwarmOffer(session, unit.id, capability)
+                : null
+            }
+            disabled={blocked}
+            onOrder={() =>
+              commitComposedMovement(movementIntent, MovementType.Run, {
+                shakeOffSwarm: true,
+              })
+            }
           />
         </div>
       </BattleOutlet>

@@ -1,9 +1,18 @@
 import React from 'react';
 
+import { Button } from '@/components/ui/Button';
+import { Input, Select } from '@/components/ui/Input';
 import { ProtoMechLocation } from '@/types/construction/UnitLocation';
 import { formatOptionalNativeKilograms } from '@/utils/physical/unitMassFormatting';
 
-import { customizerStyles as cs } from '../styles';
+import {
+  ClearButton,
+  DerivedValue,
+  EditorCard,
+  ErrorList,
+  FieldGrid,
+} from '../shared/EditorParts';
+import { SelectOptions } from '../tabs/SelectOptions';
 import {
   LOCATION_LABELS,
   PROTO_ARMOR_TYPE_OPTIONS,
@@ -23,74 +32,54 @@ export function ProtoMechArmorAllocationSection({
   controls: ArmorControls;
 }): React.ReactElement {
   return (
-    <div className={cs.panel.main}>
-      <div className="mb-4 flex items-center justify-between">
-        <h3 className={cs.text.sectionTitle.replace('mb-4', 'mb-0')}>
-          Armor Allocation
-        </h3>
+    <EditorCard
+      title="Armor Allocation"
+      action={
         <div className="flex gap-2">
-          <button
+          <Button
+            type="button"
+            className="whitespace-nowrap"
             onClick={controls.handleAutoAllocateArmor}
             disabled={readOnly}
-            className={cs.button.action}
           >
-            Auto
-          </button>
-          <button
+            Auto-Allocate
+          </Button>
+          <ClearButton
             onClick={controls.handleClearAllArmor}
             disabled={readOnly}
-            className={`${cs.button.action} bg-red-600 hover:bg-red-500`}
-          >
-            Clear
-          </button>
+          />
         </div>
-      </div>
-
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
+      }
+    >
+      <FieldGrid>
         {controls.armorLocations.map((location: ProtoMechLocation) => (
-          <div key={location}>
-            <label
-              htmlFor={`proto-armor-points-${location}`}
-              className={cs.text.label}
-            >
-              {LOCATION_LABELS[location]}
-            </label>
-            <div className="flex items-center gap-2">
-              <input
-                id={`proto-armor-points-${location}`}
-                aria-label={`${LOCATION_LABELS[location]} armor points`}
-                type="number"
-                value={controls.armorByLocation[location] ?? 0}
-                onChange={(event) =>
-                  controls.handleLocationArmorChange(location, event)
-                }
-                disabled={readOnly}
-                min={0}
-                className={cs.input.full}
-              />
-              <span
-                data-testid={`proto-armor-max-${location}`}
-                className={cs.text.secondary}
-              >
+          <Input
+            key={location}
+            id={`proto-armor-points-${location}`}
+            variant="compact"
+            label={LOCATION_LABELS[location]}
+            aria-label={`${LOCATION_LABELS[location]} armor points`}
+            type="number"
+            value={controls.armorByLocation[location] ?? 0}
+            onChange={(event) =>
+              controls.handleLocationArmorChange(location, event)
+            }
+            disabled={readOnly}
+            min={0}
+            suffix={
+              <span data-testid={`proto-armor-max-${location}`}>
                 / {controls.locationLimits[location]}
               </span>
-            </div>
-          </div>
+            }
+          />
         ))}
-      </div>
+      </FieldGrid>
 
-      {controls.errors.length > 0 && (
-        <ul
-          data-testid="protomech-armor-errors"
-          role="alert"
-          className="mt-4 list-disc space-y-1 pl-5 text-xs text-red-400"
-        >
-          {controls.errors.map((error) => (
-            <li key={error}>{error}</li>
-          ))}
-        </ul>
-      )}
-    </div>
+      <ErrorList
+        errors={controls.errors}
+        data-testid="protomech-armor-errors"
+      />
+    </EditorCard>
   );
 }
 
@@ -104,53 +93,32 @@ export function ProtoMechArmorPanelSection({
   const armorWeightText =
     formatOptionalNativeKilograms(controls.armorWeight) ?? 'Unavailable';
   return (
-    <div className={cs.panel.main}>
-      <h3 className={cs.text.sectionTitle}>Armor</h3>
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <div>
-          <label htmlFor="proto-armor-type" className={cs.text.label}>
-            Armor Type
-          </label>
-          <select
-            id="proto-armor-type"
-            aria-label="Armor type"
-            value={controls.armorType}
-            onChange={controls.handleArmorTypeChange}
-            disabled={readOnly}
-            className={cs.select.full}
-          >
-            {PROTO_ARMOR_TYPE_OPTIONS.map(({ value, label }) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label className={cs.text.label}>Armor Points</label>
-          <div className="bg-surface-raised border-border-theme text-text-theme-primary rounded border px-3 py-2 text-sm">
-            <span
-              data-testid="protomech-armor-total-used"
-              className="text-accent font-semibold"
-            >
-              {controls.totalArmor}
-            </span>
-            {' / '}
-            <span data-testid="protomech-armor-total-max">
-              {controls.totalLimit}
-            </span>
-          </div>
-        </div>
-        <div>
-          <span className={cs.text.label}>Armor Weight</span>
-          <output
-            data-testid="protomech-armor-weight"
-            className={`${cs.text.secondary} block`}
-          >
-            {armorWeightText}
-          </output>
-        </div>
-      </div>
-    </div>
+    <EditorCard title="Armor">
+      <FieldGrid>
+        <Select
+          id="proto-armor-type"
+          variant="compact"
+          label="Armor Type"
+          aria-label="Armor type"
+          value={controls.armorType}
+          onChange={controls.handleArmorTypeChange}
+          disabled={readOnly}
+        >
+          <SelectOptions options={PROTO_ARMOR_TYPE_OPTIONS} />
+        </Select>
+        <DerivedValue label="Armor Points">
+          <span data-testid="protomech-armor-total-used">
+            {controls.totalArmor}
+          </span>
+          {' / '}
+          <span data-testid="protomech-armor-total-max">
+            {controls.totalLimit}
+          </span>
+        </DerivedValue>
+        <DerivedValue label="Armor Weight" data-testid="protomech-armor-weight">
+          {armorWeightText}
+        </DerivedValue>
+      </FieldGrid>
+    </EditorCard>
   );
 }

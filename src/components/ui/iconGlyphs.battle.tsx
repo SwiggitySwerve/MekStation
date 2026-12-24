@@ -87,6 +87,14 @@ export const battleGlyphs = {
       <path d="m16 8 3-3m0 0V2m0 3h3" />
     </>
   ),
+  mine: (
+    <g fill="currentColor" stroke="none">
+      <rect x="1" y="14" width="22" height="7" rx="3" />
+      <rect x="5.5" y="9" width="13" height="3.5" rx="1" />
+      <rect x="10" y="5" width="4" height="3" />
+    </g>
+  ),
+  jam: <path d="M2 7h11v5H8l-1.5 6H3l1.2-6H2V7ZM16 6.5l6 6m0-6-6 6" />,
   hand: (
     <path d="M7 11.5V14m0-2.5v-6a1.5 1.5 0 113 0m-3 6a1.5 1.5 0 00-3 0v2a7.5 7.5 0 0015 0v-5a1.5 1.5 0 00-3 0m-6-3V11m0-5.5v-1a1.5 1.5 0 013 0v1m0 0V11m0-5.5a1.5 1.5 0 013 0v3m0 0V11" />
   ),
@@ -147,4 +155,52 @@ export const battleGlyphs = {
     </>
   ),
   unconscious: <path d="M3 9h10L3 21h10M14 3h7l-7 8h7" />,
+  crippled: <path d="M5 3h14M7 3l3 12h4l3-12M8.5 9h7M12 15v7" />,
+  ejected: (
+    <>
+      <path d="M2 10a10 8 0 0 1 20 0H2ZM3 10l8 9M21 10l-8 9" />
+      <circle cx="12" cy="20" r="2" />
+    </>
+  ),
+  aborted: <path d="M8 2h8l6 6v8l-6 6H8l-6-6V8l6-6ZM8 12h8" />,
+  fall: (
+    <path d="M2 21h20M9 3l6 4-6 10-6-4 6-10ZM16 4c4 2 5 6 5 11m-3-2 3 3 2-4" />
+  ),
+  skid: <path d="M2 13c5 0 4-7 9-7h10m-4-4 4 4-4 4M2 21c5 0 4-7 9-7h7" />,
+  sideslip: <path d="M3 5v14M7 8v8M11 12h11m-5-5 5 5-5 5" />,
+  bogged: (
+    <path d="M12 2v10m-4-4 4 4 4-4M2 17q2.5-3 5 0t5 0 5 0 5 0M2 22q2.5-3 5 0t5 0 5 0 5 0" />
+  ),
+  backwards: <path d="M6 8l6-6 6 6H6Zm6 4v10m-5-5 5 5 5-5" />,
+  'partly-backwards': <path d="M12 3v18M8 7l4-4 4 4M8 17l4 4 4-4M7 12h10" />,
+  sprint: <path d="m3 5 6 7-6 7m7-14 6 7-6 7m7-14 4 7-4 7" />,
+  turn: <path d="M4 13a8 8 0 0 1 16 0m-4-1 4 4 3-5M9 17l3-4 3 4H9Z" />,
+  swarm: (
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <g fill="currentColor" stroke="none">
+        <circle cx="12" cy="3" r="2" />
+        <circle cx="20" cy="9" r="2" />
+        <circle cx="17" cy="20" r="2" />
+        <circle cx="6" cy="19" r="2" />
+        <circle cx="4" cy="8" r="2" />
+      </g>
+    </>
+  ),
+  'shake-off': (
+    <>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M12 7V2m-3 3 3-3 3 3M17 15l4 3m-4 1 4-1-1-4M7 15l-4 3m1-4-1 4 4 1" />
+    </>
+  ),
+  motive: (
+    <>
+      <rect x="2" y="8" width="20" height="10" rx="5" />
+      <circle cx="7" cy="13" r="1.5" />
+      <circle cx="17" cy="13" r="1.5" />
+    </>
+  ),
+  immobilized: (
+    <path d="M12 8v13M8 11h8M3 14a9 7 0 0 0 18 0M12 8a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z" />
+  ),
 } satisfies Record<string, React.ReactNode>;

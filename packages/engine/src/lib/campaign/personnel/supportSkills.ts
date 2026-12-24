@@ -58,6 +58,12 @@ const SURGERY_BASE = 11;
 /** SkillType.java:1937, S_TECH_MEK. */
 const TECHNICIAN_BASE = 9;
 
+/** SkillType.java:2310-2312. */
+const ADMINISTRATION_BASE = 8;
+
+/** What a level 0 negotiator needs on two dice (SkillType.java:2343-2345). */
+export const NEGOTIATION_BASE = 10;
+
 /** What every technician needed before they had skills of their own. */
 const OLD_TECHNICIAN = 7;
 
@@ -150,6 +156,32 @@ export function technicianTarget({
   return experienceLevel
     ? TECHNICIAN_BASE - SUPPORT_SKILL_LEVEL[experienceLevel]
     : OLD_TECHNICIAN;
+}
+
+/** What this administrator needs on two dice to find a part (SkillType.java:2310-2312). */
+export function administrationTarget(entry: ICampaignRosterEntry): number {
+  return ADMINISTRATION_BASE - administrationSkill(entry);
+}
+
+/**
+ * The same for Negotiation (SkillType.java:2344-2346). Our administrators have
+ * one level, used for both skills.
+ */
+export function negotiationTarget(entry: ICampaignRosterEntry): number {
+  return NEGOTIATION_BASE - administrationSkill(entry);
+}
+
+/** What a hired applicant of a support job brings, for example "Medicine 8+". */
+export function supportSkillText(
+  recruit: ICampaignRosterEntry,
+): string | undefined {
+  if (treatsPatients(recruit.primaryRole))
+    return `Medicine ${medicineTarget(recruit, null)}+`;
+  if (doesOfficeWork(recruit.primaryRole))
+    return `Administration ${administrationTarget(recruit)}+`;
+  return isTechnician(recruit)
+    ? `Technician ${technicianTarget(recruit)}+`
+    : undefined;
 }
 
 /** What this doctor needs on two dice to heal an injury. */

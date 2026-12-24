@@ -10,6 +10,8 @@ export interface TableSort<Key extends string = string> {
 export interface DataColumn<Row, Key extends string = string> {
   key: Key;
   header: string;
+  /** Only for a screen reader: the cells say what they are, like buttons. */
+  hideHeader?: boolean;
   cell: (row: Row) => React.ReactNode;
   /** Numbers stand right, in even-width digits. */
   numeric?: boolean;
@@ -135,7 +137,7 @@ function HeaderCell<Row, Key extends string>({
           type="button"
           onClick={() => onSort(column.key)}
           aria-label={`Sort by ${column.header}`}
-          className={`hover:text-text-theme-primary focus-visible:ring-accent flex min-h-6 w-full items-center gap-1 !p-0 !text-xs focus-visible:ring-2 focus-visible:outline-none pointer-coarse:min-h-11 ${side} ${direction ? 'text-accent' : ''}`}
+          className={`hover:text-text-theme-primary focus-visible:ring-accent flex min-h-6 w-full items-center gap-1 p-0 text-xs focus-visible:ring-2 focus-visible:outline-none pointer-coarse:min-h-11 ${side} ${direction ? 'text-accent' : ''}`}
         >
           {column.header}
           {direction && (
@@ -145,6 +147,8 @@ function HeaderCell<Row, Key extends string>({
             />
           )}
         </button>
+      ) : column.hideHeader ? (
+        <span className="sr-only">{column.header}</span>
       ) : (
         column.header
       )}

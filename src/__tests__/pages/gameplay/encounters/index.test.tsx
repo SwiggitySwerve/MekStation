@@ -273,25 +273,27 @@ describe('EncountersListPage — broken pills', () => {
 });
 
 describe('EncountersListPage — card navigation', () => {
-  async function clickCard(id: string): Promise<void> {
+  async function cardLink(id: string): Promise<HTMLElement> {
     setupFetchMock({
       encounters: [makeEncounter({ id, name: 'Linked Encounter' })],
       count: 1,
       rawForceIds: { [id]: { playerForceId: null, opponentForceId: null } },
     });
     await renderPage();
-    const card = await screen.findByTestId(`encounter-card-${id}`);
-    await userEvent.click(card);
+    await screen.findByTestId(`encounter-card-${id}`);
+    return screen.getByRole('link', { name: /Linked Encounter/ });
   }
 
   it('opens the encounter detail page', async () => {
-    await clickCard('enc-1');
-    expect(mockRouterPush).toHaveBeenCalledWith('/gameplay/encounters/enc-1');
+    expect(await cardLink('enc-1')).toHaveAttribute(
+      'href',
+      '/gameplay/encounters/enc-1',
+    );
   });
 
   it('escapes an encounter id with path and query characters', async () => {
-    await clickCard('enc/1 #a?b');
-    expect(mockRouterPush).toHaveBeenCalledWith(
+    expect(await cardLink('enc/1 #a?b')).toHaveAttribute(
+      'href',
       '/gameplay/encounters/enc%2F1%20%23a%3Fb',
     );
   });

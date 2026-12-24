@@ -19,10 +19,23 @@ function renderControls(mode: 'fit-width' | 'manual' = 'fit-width') {
 }
 
 describe('RecordSheetPreviewZoomControls', () => {
+  it.each([
+    ['fit-width', 'Fit \u00b7 150%'],
+    ['manual', '150%'],
+  ] as const)(
+    'names the %s button with the text it shows (WCAG 2.5.3)',
+    (mode, shown) => {
+      renderControls(mode);
+      const trigger = screen.getByRole('button', { name: /^Zoom options/ });
+      // Phones hide the mode tag, so the percentage alone must match too.
+      expect(trigger).toHaveAccessibleName(`Zoom options, ${shown}`);
+    },
+  );
+
   it('shows the percentage as the value and the fit mode as a menu choice, with keyboard menu navigation and focus restoration', async () => {
     const user = userEvent.setup();
     const callbacks = renderControls();
-    const trigger = screen.getByRole('button', { name: 'Zoom options' });
+    const trigger = screen.getByRole('button', { name: /^Zoom options/ });
     // The visible value is the percentage, led by a muted "Fit \u00b7" tag while
     // Fit Width tracks the viewer; the full mode name is described to
     // assistive tech and checked in the menu.
@@ -68,7 +81,7 @@ describe('RecordSheetPreviewZoomControls', () => {
   it('shows a percentage alone after manual zoom and dismisses on outside pointer or tab', async () => {
     const user = userEvent.setup();
     const callbacks = renderControls('manual');
-    const trigger = screen.getByRole('button', { name: 'Zoom options' });
+    const trigger = screen.getByRole('button', { name: /^Zoom options/ });
     expect(trigger).toHaveTextContent(/^150%$/);
     expect(screen.queryByTestId('zoom-mode-tag')).not.toBeInTheDocument();
     await user.click(trigger);
@@ -94,7 +107,7 @@ describe('RecordSheetPreviewZoomControls layout', () => {
     const buttons = Array.from(segments.children);
     expect(buttons).toEqual([
       screen.getByRole('button', { name: 'Zoom out' }),
-      screen.getByRole('button', { name: 'Zoom options' }),
+      screen.getByRole('button', { name: /^Zoom options/ }),
       screen.getByRole('button', { name: 'Zoom in' }),
     ]);
     expect(segments).toHaveClass('border', 'divide-x', 'overflow-hidden');

@@ -92,6 +92,7 @@ function validateMovementOnGrid(ctx: IMovementContext, grid: IHexGrid) {
     capability,
     ...(payload.path !== undefined ? { path: payload.path } : {}),
     backward: payload.backward,
+    backwardHexes: payload.backwardHexes,
     hasJustStood,
     environmentalConditions: session.config.environmentalConditions,
     optionalRules: session.config.optionalRules,
@@ -243,6 +244,9 @@ export function translateDeclareMovement(
           movementType: payload.movementType,
           ...(payload.path !== undefined ? { path: payload.path } : {}),
           ...(payload.backward ? { backward: true } : {}),
+          ...(payload.backwardHexes
+            ? { backwardHexes: payload.backwardHexes }
+            : {}),
         },
       };
     }
@@ -259,6 +263,7 @@ export function translateDeclareMovement(
     movementType: payload.movementType,
     ...(payload.path !== undefined ? { path: payload.path } : {}),
     backward: payload.backward,
+    backwardHexes: payload.backwardHexes,
     diceRoller: authority.diceRoller ?? FORBID_UNCONTROLLED_DICE_ROLL,
   });
   const emittedEvents = updatedSession.events.slice(eventCountBefore);
@@ -266,6 +271,8 @@ export function translateDeclareMovement(
     !emittedEvents.some(
       (event) =>
         event.type === GameEventType.MovementDeclared ||
+        // A unit moving on after a fall ends its move with the lock alone.
+        event.type === GameEventType.MovementLocked ||
         // A failed MASC or Supercharger check: the unit stays and may replot.
         event.type === GameEventType.PSRResolved,
     )

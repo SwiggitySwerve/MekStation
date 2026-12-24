@@ -73,6 +73,19 @@ export function mountMekWeapons(
   );
 }
 
+/**
+ * A 'Mech's weapons under location enum keys, as the catalog keys them; a
+ * saved design says `Left Arm`. Applied after its slots have been read, which
+ * match weapons by the file's own spelling.
+ */
+export function mekWeaponKeys(weapons: readonly IWeapon[]): readonly IWeapon[] {
+  return weapons.map((weapon) =>
+    weapon.location === undefined
+      ? weapon
+      : { ...weapon, location: normalizeLocation(weapon.location) },
+  );
+}
+
 /** The weapon in each critical slot, under the location its mounts name. */
 function weaponIdsBySlot(
   weapons: readonly IWeapon[],

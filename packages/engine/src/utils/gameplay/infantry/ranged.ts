@@ -16,6 +16,8 @@ import { normalizedKey } from '@/utils/unit/mekUnitTypeTokens';
 
 import type { IWeaponIdentityCandidate } from '../criticalWeaponManifestStatus';
 
+import { hasSPA } from '../spaModifiers/canonicalize';
+import { hasEnhancedProsthetics } from './closeCombat';
 import { infantryKind } from './identity';
 import { infantryFireTraits } from './rangedFlags';
 
@@ -159,7 +161,8 @@ export function longArmRangeModifier(
  * returns three times infantryRange as the long range.
  */
 export function sameHexInfantryModifiers(
-  unit: IFiringUnit & Pick<IAttackerState, 'infantrySecondary'>,
+  unit: IFiringUnit &
+    Pick<IAttackerState, 'infantrySecondary' | 'abilities' | 'prostheticToHit'>,
   weapon: IWeaponIdentityCandidate,
 ): IToHitModifierDetail[] | undefined {
   const kind = firingInfantryKind(unit);
@@ -187,5 +190,12 @@ export function sameHexInfantryModifiers(
     add('Point-blank burst fire', -1);
   }
   if (range > 0) add('Infantry range', range <= 4 ? -2 : -1);
+  // ComputeAttackerToHitMods.java:160-190: prosthetics of a platoon.
+  if (kind === 'platoon') {
+    const abilities = unit.abilities ?? [];
+    if (unit.prostheticToHit && hasEnhancedProsthetics(abilities))
+      add('Prosthetic melee weapons', unit.prostheticToHit);
+    if (hasSPA(abilities, 'pl_tail')) add('Prosthetic tail', 2);
+  }
   return mods;
 }

@@ -8,6 +8,9 @@ import type {
   ICriticalSlotEntry,
 } from '@/utils/gameplay/criticalHitResolution/types';
 
+import { markCriticalSlotManifestEntryDestroyed } from '../criticalHitResolution/manifest';
+import { afterSwitchedGearCritical } from '../gameState/switchedEquipmentState';
+
 function normalizeEquipmentName(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]/g, '');
 }
@@ -299,7 +302,22 @@ export function applyPhysicalEquipmentCriticalEvents(
     if (event.type !== 'critical_hit_resolved') {
       continue;
     }
-    nextUnit = applyDamagedPhysicalEquipmentCritical(nextUnit, event.payload);
+    const { payload } = event;
+    const damaged = applyDamagedPhysicalEquipmentCritical(nextUnit, payload);
+    // The slot is marked on the unit and a lost capacitor's charge ends, as the
+    // battle's CriticalHitResolved fold does.
+    const criticalSlotManifest = markCriticalSlotManifestEntryDestroyed(
+      damaged.criticalSlotManifest,
+      payload,
+      payload.location,
+    );
+    nextUnit = afterSwitchedGearCritical(
+      criticalSlotManifest === damaged.criticalSlotManifest
+        ? damaged
+        : { ...damaged, criticalSlotManifest },
+      payload,
+      payload.weaponId,
+    );
   }
 
   return nextUnit;

@@ -4,7 +4,6 @@
  * fortnightly check brings events or the overflow choice.
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
-import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IRandomEvent } from '@/types/campaign/events/randomEventTypes';
 import type { IPrisonerDecision } from '@/types/campaign/Prisoner';
 
@@ -22,6 +21,8 @@ import {
   DEFAULT_CAPACITY_PERCENT,
   degradeTemporaryCapacity,
   prisonerCapacity,
+  prisonerPlaces,
+  type IPrisonerGuards,
 } from './capacity';
 import {
   openPrisonerDecision,
@@ -30,6 +31,7 @@ import {
   withoutDecision,
 } from './decisions';
 import { applyPrisonerEffect } from './effects';
+import { captureNews, guardedPrisoners } from './fate';
 import {
   contractEndRansomOffer,
   hasActiveContract,
@@ -54,17 +56,18 @@ function monthlyOffer(
   date: string,
   random: RandomFn,
 ): ICampaign {
+  const guarded = guardedPrisoners(campaign);
   if (
     !date.endsWith('-01') ||
     campaign.prisonerRansomOffer ||
-    !campaign.prisoners?.length ||
+    !guarded.length ||
     !hasActiveContract(campaign) ||
     !isMonthlyOfferMade(random)
   )
     return campaign;
   return {
     ...campaign,
-    prisonerRansomOffer: monthlyRansomOffer(campaign.prisoners, date),
+    prisonerRansomOffer: monthlyRansomOffer(guarded, date),
   };
 }
 
@@ -78,7 +81,7 @@ function contractEndOffer(
   random: RandomFn,
 ): ICampaign {
   if (campaign.prisonerRansomOffer) return campaign;
-  const ended = (campaign.prisoners ?? []).filter((one) => {
+  const ended = guardedPrisoners(campaign).filter((one) => {
     const mission = campaign.missions.get(one.contractId);
     return (
       !one.contractEnded && mission && isTerminalMissionStatus(mission.status)
@@ -105,7 +108,7 @@ function contractEndOffer(
 function settleDecision(
   campaign: ICampaign,
   date: Date,
-  roster: readonly ICampaignRosterEntry[],
+  roster: IPrisonerGuards,
 ): {
   readonly campaign: ICampaign;
   readonly events: readonly IRandomEvent[];
@@ -149,14 +152,15 @@ function settleDecision(
 function fortnightlyCheck(
   campaign: ICampaign,
   date: Date,
-  roster: readonly ICampaignRosterEntry[],
+  roster: IPrisonerGuards,
   random: RandomFn,
 ): {
   readonly campaign: ICampaign;
   readonly events: readonly IRandomEvent[];
 } {
   const day = date.toISOString().slice(0, 10);
-  const held = campaign.prisoners?.length ?? 0;
+  const held = guardedPrisoners(campaign).length;
+  const places = prisonerPlaces(campaign, date);
   const { total } = prisonerCapacity(campaign, roster);
   let next: ICampaign = {
     ...campaign,
@@ -173,6 +177,7 @@ function fortnightlyCheck(
     date,
     random,
     total,
+    places,
   ).map((event) => {
     if (EVENT_RESPONSES.has(event.eventType)) {
       ask({ kind: 'event', openedOn: day, eventType: event.eventType });
@@ -194,14 +199,14 @@ function fortnightlyCheck(
     });
     return { ...event, description: [event.description, ...notes].join(' ') };
   });
-  if (!events.length && held > total) {
+  if (!events.length && places > total) {
     ask(overflowDecision(next, total, day));
     events.push({
       id: `prisoner-overflow-${day}`,
       category: RandomEventCategory.PRISONER,
       severity: RandomEventSeverity.MAJOR,
       title: 'Too Many Prisoners',
-      description: `You hold ${held} prisoners and can guard ${total}. Decide what to do on the Personnel page before the next check.`,
+      description: `You hold ${held} prisoners${places > held ? `, who take ${places} places,` : ''} and can guard ${total}. Decide what to do on the Personnel page before the next check.`,
       effects: [],
       timestamp: date.toISOString(),
     });
@@ -210,14 +215,33 @@ function fortnightlyCheck(
 }
 
 /**
- * Temporary capacity recovers on Mondays; the rest runs on the prisoner option
- * alone. A Monday already worked through is not worked again. Returns the same
- * campaign when the day changes nothing.
+ * The prisoners' day: the news of the captured, then what happens to those
+ * under guard. Returns the same campaign when the day changes nothing.
  */
 export function processPrisonerDay(
   campaign: ICampaign,
   date: Date,
-  roster: readonly ICampaignRosterEntry[],
+  roster: IPrisonerGuards,
+): {
+  readonly campaign: ICampaign;
+  readonly events: readonly IRandomEvent[];
+} {
+  const news = captureNews(campaign, date);
+  const guard = processGuardDay(news.campaign, date, roster);
+  return {
+    campaign: guard.campaign,
+    events: [...news.events, ...guard.events],
+  };
+}
+
+/**
+ * Temporary capacity recovers on Mondays; the rest runs on the prisoner option
+ * alone. A Monday already worked through is not worked again.
+ */
+function processGuardDay(
+  campaign: ICampaign,
+  date: Date,
+  roster: IPrisonerGuards,
 ): {
   readonly campaign: ICampaign;
   readonly events: readonly IRandomEvent[];
@@ -243,7 +267,7 @@ export function processPrisonerDay(
       events: [],
     };
   const settled = settleDecision(recovered, date, roster);
-  if (!settled.campaign.prisoners?.length) return settled;
+  if (!guardedPrisoners(settled.campaign).length) return settled;
   const random = createDailyRandom(campaign, date, 'prisoners');
   const next = monthlyOffer(
     contractEndOffer(lapseOffer(settled.campaign, day), day, random),

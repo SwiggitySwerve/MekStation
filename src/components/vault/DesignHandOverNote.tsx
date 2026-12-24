@@ -15,7 +15,7 @@ export function DesignHandOverNote(): React.ReactElement {
     >
       MekStation cannot send a design with a link. To hand one over, open it
       from{' '}
-      <Link href="/units" className="text-cyan-400 underline">
+      <Link prefetch={false} href="/units" className="text-cyan-400 underline">
         My Units
       </Link>
       , choose Download MTF or Download BLK, and give the file to the other

@@ -25,6 +25,7 @@ import {
 } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { GameStatus } from '@/types/gameplay';
+import { hashState } from '@/utils/events/hashUtils';
 import { deriveState } from '@/utils/gameplay/gameState';
 
 withSoloDatabase();
@@ -222,7 +223,7 @@ it('returns safe, actionable refusals when an offer expires or another tab has s
     status: 409,
     body: {
       code: 'CAMPAIGN_CHANGED',
-      error: expect.stringMatching(/offer expired/i),
+      error: expect.stringMatching(/offers have changed/i),
     },
   });
   const staged = await call({ kind: 'Prepare', input }, credential);
@@ -258,6 +259,37 @@ it('returns safe, actionable refusals when an offer expires or another tab has s
   expect((await call(undefined, credential)).body.desk).toEqual(
     staged.body.desk,
   );
+});
+it('refuses a desk opened before the offers of its day changed, and shows the new ones', async () => {
+  const credential = await create();
+  const desk = (await call(undefined, credential)).body.desk;
+  // How offers were named while a name said nothing about the terms, so a
+  // desk opened before an update could sign what it did not show.
+  const oldName =
+    'contract-' +
+    hashState([id, desk.currentDate, 'solo-contracts:0', 0]).slice(0, 32);
+  const refused = await call(
+    {
+      kind: 'Prepare',
+      input: {
+        ...operationSettings,
+        expected: desk.head,
+        commandId: 'review',
+        offerId: oldName,
+        forceId: desk.forces[0].id,
+      },
+    },
+    credential,
+  );
+  expect(refused).toMatchObject({
+    status: 409,
+    body: {
+      code: 'CAMPAIGN_CHANGED',
+      error:
+        'The contract offers have changed since this page was opened. Nothing was signed. Choose from the offers shown now.',
+    },
+  });
+  expect((await call(undefined, credential)).body.desk).toEqual(desk);
 });
 it('explains the actual map limit before accepting a contract, without echoing request data', async () => {
   const credential = await begin();
@@ -551,4 +583,57 @@ it('can withdraw an unlaunched order and continue with the same roster', async (
     pilots: desk.pilots,
     missions: [],
   });
+});
+it('hires by offer id alone, and tells the owner why an offer is refused', async () => {
+  const credential = await create();
+  const desk: ISoloOperationDesk = (await call(undefined, credential)).body
+    .desk;
+  const [offer] = desk.hiring!;
+  const proposal = { kind: 'Hire', expected: desk.head, offerId: offer.id };
+  expect(await call({ ...proposal, hireCost: 0 }, credential)).toMatchObject({
+    status: 400,
+  });
+  expect(
+    await call({ ...proposal, offerId: 'nobody' }, credential),
+  ).toMatchObject({
+    status: 422,
+    body: { code: 'HIRING_REFUSED', error: 'Offer not found' },
+  });
+  expect((await call(undefined, credential)).body.desk).toEqual(desk);
+  const hired = await call(proposal, credential);
+  expect(hired.body.desk.balance).toBe(desk.balance - offer.hireCost);
+  restart();
+  expect((await call(proposal, credential)).body.desk).toEqual(hired.body.desk);
+});
+
+it('tells the owner why a recruit of another trade cannot take a Mech', async () => {
+  const credential = await create();
+  const desk: ISoloOperationDesk = (await call(undefined, credential)).body
+    .desk;
+  const other = desk.hiring!.find((offer) => offer.role !== 'Pilot')!;
+  const hired: ISoloOperationDesk = (
+    await call(
+      { kind: 'Hire', expected: desk.head, offerId: other.id },
+      credential,
+    )
+  ).body.desk;
+  const [{ unit }] = hired.units;
+  expect(
+    await call(
+      {
+        kind: 'AssignPilot',
+        expected: hired.head,
+        unitId: unit.unitId,
+        pilotId: hired.pilots.at(-1)!.pilotId,
+      },
+      credential,
+    ),
+  ).toMatchObject({
+    status: 422,
+    body: {
+      code: 'SEAT_REFUSED',
+      error: `${other.name}'s trade is ${other.role}. ${unit.unitName} needs the trade Pilot.`,
+    },
+  });
+  expect((await call(undefined, credential)).body.desk).toEqual(hired);
 });

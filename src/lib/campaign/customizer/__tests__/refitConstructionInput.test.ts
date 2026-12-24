@@ -7,6 +7,7 @@ import {
   advanceRefitOrder,
   createRefitOrder,
 } from '@/lib/campaign/refit/refitPipeline';
+import { RefitClass } from '@/types/campaign/Refit';
 import { CockpitType } from '@/types/construction/CockpitType';
 import { GyroType } from '@/types/construction/GyroType';
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
@@ -107,7 +108,9 @@ describe('campaign editor → refit construction gate', () => {
         createRefitOrder({
           id: 'refit-input',
           unitId: state.id,
-          currentConfiguration: target,
+          refitClass: RefitClass.A,
+          estimatedCost: 0,
+          estimatedHours: 1,
           targetConfiguration: target,
           createdAt: '3025-01-01T00:00:00.000Z',
         }),

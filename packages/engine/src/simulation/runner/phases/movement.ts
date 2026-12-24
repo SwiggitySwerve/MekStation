@@ -17,6 +17,7 @@ import type { IViolation } from '../../invariants/types';
 
 import { runStuckRecoveryRolls } from './movementStuckRecovery';
 import { runMovementUnitTurn } from './movementUnitTurn';
+import { runnerTurnOrder } from './turnOrder';
 import { createD6Roller } from './utils';
 
 export function runMovementPhase(options: {
@@ -65,7 +66,7 @@ export function runMovementPhase(options: {
     d6Roller,
   });
 
-  for (const unitId of Object.keys(currentState.units)) {
+  for (const unitId of runnerTurnOrder(currentState)) {
     currentState = runMovementUnitTurn({
       currentState,
       unitId,

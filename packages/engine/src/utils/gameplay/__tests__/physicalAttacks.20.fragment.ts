@@ -1,13 +1,11 @@
 import {
   ActuatorType,
-  GroundMotionType,
   UnitType,
   DEFAULT_COMPONENT_DAMAGE,
   makeInput,
   calculatePunchDamage,
   calculatePunchToHit,
   canDFA,
-  isPhysicalAirborneVtolOrWigeTarget,
 } from './physicalAttacks.test-helpers';
 
 describe('physicalAttacks', () => {
@@ -91,23 +89,6 @@ describe('physicalAttacks', () => {
       ).toMatchObject({
         allowed: true,
       });
-    });
-
-    it('recognizes airborne WIGE targets from vehicle motion type', () => {
-      expect(
-        isPhysicalAirborneVtolOrWigeTarget(
-          UnitType.VEHICLE,
-          GroundMotionType.WIGE,
-          true,
-        ),
-      ).toBe(true);
-      expect(
-        isPhysicalAirborneVtolOrWigeTarget(
-          UnitType.VEHICLE,
-          GroundMotionType.WIGE,
-          false,
-        ),
-      ).toBe(false);
     });
 
     it('disallows DFA when airborne VTOL/WIGE elevation is beyond jump MP', () => {

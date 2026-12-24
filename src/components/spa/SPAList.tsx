@@ -23,6 +23,7 @@ import type { ISPADefinition } from '@/types/spa/SPADefinition';
 import { getOwnedSPADefinition } from '@/lib/spa';
 
 import { SPABadge, type SPABadgeVariant } from './SPABadge';
+import { SPA_CATEGORY_LABELS } from './SPAPicker/types';
 
 // =============================================================================
 // Props
@@ -132,9 +133,12 @@ export function SPAList({
   return (
     <div aria-label={ariaLabel} className={`flex flex-col gap-3 ${className}`}>
       {Array.from(grouped.entries()).map(([category, entries]) => (
-        <section key={category} aria-label={`${category} abilities`}>
-          <h4 className="text-text-theme-muted mb-1.5 text-xs font-semibold tracking-wider uppercase">
-            {category}
+        <section
+          key={category}
+          aria-label={`${SPA_CATEGORY_LABELS[category] ?? category} abilities`}
+        >
+          <h4 className="text-text-theme-secondary mb-1.5 text-xs font-semibold">
+            {SPA_CATEGORY_LABELS[category] ?? category}
           </h4>
           <ul className="flex flex-wrap items-center gap-1.5">
             {entries.map(({ entry }) => (

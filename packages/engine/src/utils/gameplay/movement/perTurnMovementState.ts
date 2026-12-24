@@ -80,6 +80,8 @@ export function perTurnMovementFields(
     evasionBonus: undefined,
     // Preserve absence for dormant units in existing replay digests.
     sprintedThisTurn: unit.sprintedThisTurn === undefined ? undefined : false,
+    ...(unit.skiddedThisTurn ? { skiddedThisTurn: false } : {}),
+    ...(unit.movingOnAfterFall ? { movingOnAfterFall: undefined } : {}),
   };
   if (options.advanceBoosterCounters === false) return movement;
 

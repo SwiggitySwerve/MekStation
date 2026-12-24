@@ -14,6 +14,7 @@ import { ReplayQuarantineRegistry } from '@/lib/events/replay/ReplayQuarantineRe
 import { GameEventType } from '@/types/gameplay';
 import { logger } from '@/utils/logger';
 
+import type { DurableMatchStore } from './DurableMatchStore';
 import type {
   IDeferredCheckpointWrite,
   IMatchRecoveryBlock,
@@ -362,6 +363,25 @@ export function getMatchHostRegistry(): MatchHostRegistry {
 }
 
 /**
+ * Removes the lobbies that never started (`removeStaleLobbies`, durable store
+ * only). Runs at boot before the server listens, so no socket holds one open.
+ * A failure is logged and the boot goes on.
+ */
+function removeStaleLobbiesAtBoot(): void {
+  try {
+    const store = getDefaultMatchStore() as Partial<
+      Pick<DurableMatchStore, 'removeStaleLobbies'>
+    >;
+    const removed = store.removeStaleLobbies?.() ?? 0;
+    if (removed > 0) {
+      logger.info(`[mp-boot] removed ${removed} stale lobby(ies)`);
+    }
+  } catch (error) {
+    logger.error('[mp-boot] stale lobby removal failed', error);
+  }
+}
+
+/**
  * harden-multiplayer-transport (M2), design D3 — server-startup
  * bootstrap. Run ONCE at server boot (before the WebSocket upgrade
  * handler starts accepting connections): re-instantiates a
@@ -388,6 +408,7 @@ export async function bootstrapMultiplayerServer(
   }
   slot.recoveryRan = true;
   await restorePlayerNames();
+  removeStaleLobbiesAtBoot();
   const result = await getMatchHostRegistry().recoverActiveMatches(
     undefined,
     options,

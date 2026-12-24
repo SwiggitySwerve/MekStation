@@ -16,6 +16,7 @@ import { declineContractBattle } from '@/stores/campaign/contractBattleActions';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
 import { battleFacts } from './missionContractDisplay';
+import { SettleBattleButton } from './SettleBattleButton';
 
 export function ContractBattleList({
   campaignId,
@@ -59,7 +60,7 @@ export function ContractBattleList({
                 {name.value}
               </p>
               <CampaignFactList className="mt-1 sm:grid-cols-2" facts={facts} />
-              <div className="mt-2 flex justify-end gap-2">
+              <div className="mt-2 flex flex-wrap justify-end gap-2">
                 {!guest && (
                   <Button
                     onClick={() => setDeclining(battle.id)}
@@ -68,6 +69,7 @@ export function ContractBattleList({
                     Decline
                   </Button>
                 )}
+                <SettleBattleButton contract={contract} battle={battle} />
                 <Link
                   prefetch={false}
                   className={buttonClasses(

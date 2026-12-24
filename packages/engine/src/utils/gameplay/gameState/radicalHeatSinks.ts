@@ -87,8 +87,14 @@ export function applyRadicalHeatSinksChecked(
 export function nextTurnRadicalHeatSinks(
   unit: IUnitGameState,
 ): Partial<IUnitGameState> {
-  const switchedOff =
-    unit.radicalHeatSinksOn === undefined ? {} : { radicalHeatSinksOn: false };
+  const switchedOff = {
+    ...(unit.radicalHeatSinksOn === undefined
+      ? {}
+      : { radicalHeatSinksOn: false }),
+    ...(unit.radicalHeatSinksDamagedInMovement === undefined
+      ? {}
+      : { radicalHeatSinksDamagedInMovement: undefined }),
+  };
   if (unit.radicalHeatSinkUses === undefined) return switchedOff;
   if (unit.radicalHeatSinkUsed) {
     return {

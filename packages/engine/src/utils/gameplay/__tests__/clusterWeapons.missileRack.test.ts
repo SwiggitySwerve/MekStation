@@ -175,6 +175,7 @@ describe('missile rack identification owner', () => {
         weaponName,
         perProjectile: 1,
         landedDamage: 3,
+        optionalRules: undefined,
       }),
     ).toEqual([1, 1, 1]);
     expect(clusterRackSize('gauss-rifle-1', 'Gauss Rifle')).toBeUndefined();

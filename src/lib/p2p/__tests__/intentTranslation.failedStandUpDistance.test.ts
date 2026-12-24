@@ -298,10 +298,10 @@ describe('G8: P2P failed stand-up records explicit zero hexesMoved and matches I
         GameEventType.PSRTriggered,
         GameEventType.PSRResolved,
         GameEventType.MovementDeclared,
-        GameEventType.MovementLocked,
         GameEventType.UnitFell,
         GameEventType.DamageApplied,
         GameEventType.PilotHit,
+        GameEventType.MovementLocked,
       ]);
 
       const declared = translated.events[2].payload as IMovementDeclaredPayload;
@@ -579,10 +579,10 @@ describe('G8: P2P failed stand-up records explicit zero hexesMoved and matches I
         GameEventType.PSRTriggered,
         GameEventType.PSRResolved,
         GameEventType.MovementDeclared,
-        GameEventType.MovementLocked,
         GameEventType.UnitFell,
         GameEventType.DamageApplied,
         GameEventType.PilotHit,
+        GameEventType.MovementLocked,
       ]);
       expect(emitted[2].payload as IMovementDeclaredPayload).toMatchObject({
         from: guestStart.position,

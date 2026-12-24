@@ -14,12 +14,12 @@ interface IFamilyQuirksCardProps {
   readonly readOnly: boolean;
 }
 
-/** Said of the weapon quirks a file brought: no rule here reads them. */
+/** Said of the weapon quirks a file brought, which no card here edits. */
 const carriedNote = (
   weaponQuirks: Readonly<Record<string, readonly string[]>> | undefined,
 ): string | undefined =>
   weaponQuirks &&
-  'Weapon quirks on this design have no effect in battle. Saving keeps them.';
+  'Weapon quirks on this design count in battle. Saving keeps them.';
 
 export function VehicleQuirksCard({
   className,

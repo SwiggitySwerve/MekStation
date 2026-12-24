@@ -37,10 +37,10 @@ export function getFireableWeapons(
 }
 
 /**
- * Check if a weapon fires without ammunition: lasers, PPCs, flamers, the
- * TSEMP cannons, the Light Blazer and the Centurion Weapon System. MegaMek
- * leaves their ammunition type at NA (TSEMPWeapon.java,
- * ISCenturionWeaponSystem.java, 48fcb2f64).
+ * Check if a weapon is an energy weapon by name: lasers, PPCs, flamers, the
+ * TSEMP cannons, the Light Blazer and the Centurion Weapon System. Most fire
+ * without ammunition (TSEMPWeapon.java, ISCenturionWeaponSystem.java,
+ * 48fcb2f64); whether a mount spends rounds is `firesWithoutAmmo`'s answer.
  */
 export function isEnergyWeapon(weaponName: string): boolean {
   const name = weaponName.toLowerCase();
@@ -56,6 +56,23 @@ export function isEnergyWeapon(weaponName: string): boolean {
     name.includes('plasma') ||
     isTAG(name) ||
     /tsemp|blazer|centurion weapon system/.test(name)
+  );
+}
+
+/**
+ * Whether the mount fires with no round to spend: an energy weapon that
+ * carries no bin of its own. A chemical laser is energy and ammunition-fed
+ * (CLChemicalLaserWeapon.java:56-72), so its bins, empty ones too, say it
+ * draws from them; a unit recorded without any still fires it.
+ */
+export function firesWithoutAmmo(
+  ammoState: Readonly<Record<string, IAmmoSlotState>> | undefined,
+  weaponName: string,
+  weaponId?: string,
+): boolean {
+  return (
+    isEnergyWeapon(weaponName) &&
+    !hasBinFor(ammoState ?? {}, [normalizeAmmoWeaponType(weaponName)], weaponId)
   );
 }
 
@@ -230,7 +247,7 @@ export function hasAmmoForAttack(
       ammoState && findAvailableAmmoBin(ammoState, ammoWeaponType, weapon.id);
     return isUsableRoundCount(bin?.remainingRounds);
   }
-  if (isEnergyWeapon(weapon.name)) return true;
+  if (firesWithoutAmmo(ammoState, weapon.name, weapon.id)) return true;
   if (!ammoState || Object.keys(ammoState).length === 0) return true;
   return hasAmmoForWeapon(ammoState, ammoWeaponType, false, weapon.id);
 }

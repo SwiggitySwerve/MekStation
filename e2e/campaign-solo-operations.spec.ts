@@ -66,6 +66,11 @@ test.describe('Solo campaign operations @campaign', () => {
     page,
     context,
   }) => {
+    // Windows of one browser tell each other about a save. This one hears
+    // nothing, as on another device, so the server has to refuse it.
+    await page.addInitScript(() => {
+      Reflect.deleteProperty(window, 'BroadcastChannel');
+    });
     const initial = await createCompany(page);
     const reviewed = await stage(page, initial, initial.units[0].unit.unitId);
     const editor = await context.newPage();
@@ -141,7 +146,7 @@ async function checkFrozenRules(page: Page, expected: string) {
   await expect(summary(page, 'Rules Frozen for This Battle')).toContainText(
     expected,
   );
-  await expect(button(page, 'Return to campaign')).toBeEnabled();
+  await expect(button(page, 'Return to Campaign')).toBeEnabled();
   await expect(button(page, 'Finish with AI')).toBeEnabled();
   await closeBattlePanel(page);
   await expect(battleMenu(page)).toBeFocused();
@@ -259,9 +264,9 @@ async function journey(page: Page, desk: IDesk) {
   await expect(reopened.getByTestId('solo-review-turns')).toHaveText(
     String(final.session.currentState.turn),
   );
-  await expect(button(reopened, 'Apply battle result')).toBeEnabled();
+  await expect(button(reopened, 'Apply Battle Result')).toBeEnabled();
   const receipt = await settleOnce(reopened, desk, final);
-  const returned = await command(reopened, 'Desk', 'Return to campaign');
+  const returned = await command(reopened, 'Desk', 'Return to Campaign');
   await reopened.close();
   const next = await context.newPage();
   const settled = await openCompany(next, desk.campaignId);
@@ -314,19 +319,21 @@ async function journey(page: Page, desk: IDesk) {
   );
   expect(replay.battle).toEqual({ ...final, receipt });
   await reviewReplay(next, replay.battle);
-  await command(next, 'Desk', 'Return to campaign');
-  await stage(next, updated, unitId);
+  await command(next, 'Desk', 'Return to Campaign');
+  // The dice decide whether the first unit comes home fit for another mission.
+  const ready = updated.units.find(({ status }) => status !== 'blocked')!;
+  await stage(next, updated, ready.unit.unitId);
   const second = await launch(next);
   expect(second.session.id).not.toBe(start.session.id);
-  checkOpening(updated, unitId, second);
+  checkOpening(updated, ready.unit.unitId, second);
   expect(second.session.config.houseRules.values).toMatchObject({
     rangedPenaltyPerWound: 1,
     hullDownCover: 'replace',
   });
   await checkFrozenRules(next, 'Using defaults');
   const checkSecond = await recordedCondition(next, await finish(next));
-  const applied = await command(next, 'Apply', 'Apply battle result');
-  const saved = await command(next, 'Desk', 'Return to campaign');
+  const applied = await command(next, 'Apply', 'Apply Battle Result');
+  const saved = await command(next, 'Desk', 'Return to Campaign');
   checkSecond(saved.desk, applied.receipt);
   await checkSettledDesk(next, updated, saved.desk, applied.receipt);
   expect(designs(saved.desk)).toBe(original);
@@ -411,7 +418,7 @@ async function checkDesktopBoardFits(page: Page) {
     }
   }
   await expect(
-    page.getByRole('heading', { name: 'Campaign Battle', level: 1 }),
+    page.getByRole('heading', { name: /Round \d+/, level: 1 }),
   ).toBeAttached();
   await expect(page.getByTestId('battle-rules-summary')).toHaveCount(0);
   await page.setViewportSize(originalSize);

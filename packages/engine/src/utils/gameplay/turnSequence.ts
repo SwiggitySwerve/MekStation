@@ -1,3 +1,5 @@
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
+
 import {
   GamePhase,
   GameSide,
@@ -58,11 +60,12 @@ export function chooseFirstMover(
   );
 }
 
-export function rollInitiative(
-  session: IGameSession,
+/** A session, or the automatic simulator's log of the battle it runs. */
+export function rollInitiative<Log extends ICombatLog>(
+  session: Log,
   movesFirst?: GameSide,
   diceRoller: D6Roller = defaultD6Roller,
-): IGameSession {
+): Log {
   if (session.currentState.phase !== GamePhase.Initiative) {
     throw new Error('Not in initiative phase');
   }

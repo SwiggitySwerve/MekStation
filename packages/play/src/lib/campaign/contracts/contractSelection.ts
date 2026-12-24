@@ -2,7 +2,7 @@
  * Contract Selection - Random attribute selection for contract generation
  *
  * Provides the pure selection functions that pick a contract's type, employer,
- * target, system, duration, salvage percentage, name, and ID. Extracted from
+ * target, duration, salvage percentage, name, and ID. Extracted from
  * contractMarket.ts so the main module focuses on assembling IContract objects
  * while these reusable, individually testable pickers live together.
  *
@@ -27,7 +27,6 @@ import {
   EMPLOYER_FACTIONS,
   SALVAGE_MAX_PERCENT,
   SALVAGE_MIN_PERCENT,
-  SYSTEMS,
 } from './contractMarketConstants';
 import {
   defaultRandom,
@@ -109,16 +108,6 @@ export function randomContractType(random: RandomFn = defaultRandom): string {
 }
 
 /**
- * Select a random employer faction.
- *
- * @param random - Random function (default: Math.random)
- * @returns Random employer faction name
- */
-export function randomEmployer(random: RandomFn = defaultRandom): string {
-  return pickRandom(EMPLOYER_FACTIONS, random);
-}
-
-/**
  * Select a random target faction different from the employer.
  *
  * The employer is filtered out first so a faction is never contracted to
@@ -126,24 +115,16 @@ export function randomEmployer(random: RandomFn = defaultRandom): string {
  *
  * @param employer - Employer faction to exclude
  * @param random - Random function (default: Math.random)
+ * @param factions - The factions to choose from (`employersOn` a date)
  * @returns Random target faction name (different from employer)
  */
 export function randomTarget(
   employer: string,
   random: RandomFn = defaultRandom,
+  factions: readonly string[] = EMPLOYER_FACTIONS,
 ): string {
-  const targets = EMPLOYER_FACTIONS.filter((f) => f !== employer);
+  const targets = factions.filter((f) => f !== employer);
   return pickRandom(targets, random);
-}
-
-/**
- * Select a random star system.
- *
- * @param random - Random function (default: Math.random)
- * @returns Random system name
- */
-export function randomSystem(random: RandomFn = defaultRandom): string {
-  return pickRandom(SYSTEMS, random);
 }
 
 /**

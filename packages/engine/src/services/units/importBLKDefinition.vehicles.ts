@@ -354,6 +354,10 @@ export function projectVehicleBlkDefinition(
     ...(hasClanEngine ? { clanEngine } : {}),
     ...(isOmni ? { isOmni: true } : {}),
     ...(isTrailer ? { isTrailer: true } : {}),
+    // Read by the unit handler (vehicleFeatureTags.ts); support vehicles have none.
+    ...('extraCrewSeats' in unit && unit.extraCrewSeats
+      ? { extraCrewSeats: unit.extraCrewSeats }
+      : {}),
     ...(hasNoControlSystems ? { hasNoControlSystems: true } : {}),
     ...(baseChassisTurretWeight !== undefined
       ? { baseChassisTurretWeight }

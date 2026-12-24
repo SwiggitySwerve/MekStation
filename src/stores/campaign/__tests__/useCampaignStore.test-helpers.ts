@@ -7,6 +7,7 @@
 
 import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
 
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { ICampaignOptions } from '@/types/campaign/Campaign';
 import { IMission } from '@/types/campaign/Campaign';
 import {
@@ -153,6 +154,8 @@ Object.defineProperty(window, 'localStorage', {
 // Tests
 // =============================================================================
 
+beforeAll(loadStarMap);
+
 describe('useCampaignStore', () => {
   let store: ReturnType<typeof createCampaignStore>;
 
@@ -220,13 +223,13 @@ describe('useCampaignStore', () => {
       store.getState().createCampaign('Custom Campaign', 'steiner', {
         salaryMultiplier: 1.5,
         startingFunds: 10000000,
-        useAutoResolve: true,
+        autoEject: false,
       });
 
       const campaign = store.getState().getCampaign();
       expect(campaign?.options.salaryMultiplier).toBe(1.5);
       expect(campaign?.options.startingFunds).toBe(10000000);
-      expect(campaign?.options.useAutoResolve).toBe(true);
+      expect(campaign?.options.autoEject).toBe(false);
       // Default values preserved
       expect(campaign?.options.healingRateMultiplier).toBe(1.0);
     });
@@ -252,18 +255,11 @@ describe('useCampaignStore', () => {
       expect(store.getState().getMissionsStore()).not.toBeNull();
     });
 
-    it("should set current date to the player's calendar date", () => {
-      const dateOf = (now: Date): number =>
-        Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
-
-      const before = dateOf(new Date());
+    it('should start on 1 January 3025 unless the player chose a date', () => {
       store.getState().createCampaign('Test', 'mercenary');
-      const after = dateOf(new Date());
 
       const campaign = store.getState().getCampaign();
-      expect(campaign?.currentDate).toBeInstanceOf(Date);
-      // Two dates only if midnight passed while the test ran.
-      expect([before, after]).toContain(campaign?.currentDate.getTime());
+      expect(campaign?.currentDate).toEqual(new Date('3025-01-01T00:00:00Z'));
     });
 
     it('should initialize empty finances', () => {

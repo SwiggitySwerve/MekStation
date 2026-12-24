@@ -13,6 +13,7 @@ import {
   MovementType,
   type StandUpMode,
 } from '@/types/gameplay';
+import { movementAsMade } from '@/utils/gameplay/movement/movementAsMade';
 
 import type { GetFn, SetFn } from './useGameplayStore.combatFlowTypes';
 
@@ -36,11 +37,16 @@ export function clearPlannedMovementLogic(set: SetFn): void {
  * `MovementDeclared` + `MovementLocked` events) and clear the plan.
  * No-op when session / plan / selected unit are missing.
  *
- * Returns true only when this call appended a `MovementDeclared` for the
- * selected unit; a rejection (`MovementInvalid`) or a skipped commit returns
- * false and leaves the plan and selection for the caller to settle.
+ * Returns true only when this call appended a `MovementDeclared` or
+ * `MovementLocked` for the selected unit; a rejection (`MovementInvalid`) or a
+ * skipped commit returns false and leaves the plan and selection for the
+ * caller to settle.
  */
-export function commitPlannedMovementLogic(get: GetFn, set: SetFn): boolean {
+export function commitPlannedMovementLogic(
+  get: GetFn,
+  set: SetFn,
+  order?: { readonly shakeOffSwarm: true },
+): boolean {
   const { interactiveSession, plannedMovement, session, ui } = get();
   if (!interactiveSession || !plannedMovement || !ui.selectedUnitId) {
     return false;
@@ -73,10 +79,14 @@ export function commitPlannedMovementLogic(get: GetFn, set: SetFn): boolean {
     plannedMovement.movementType,
     plannedMovement.path,
     undefined,
-    { backward: plannedMovement.backward },
+    {
+      backward: plannedMovement.backward,
+      backwardHexes: plannedMovement.backwardHexes,
+      ...order,
+    },
   );
   const nextSession = interactiveSession.getSession();
-  if (!hasNewMovementDeclaredEvent(nextSession, unitId, beforeEventCount)) {
+  if (!hasNewMovementOrderEvent(nextSession, unitId, beforeEventCount)) {
     set({ session: nextSession });
     return false;
   }
@@ -99,13 +109,19 @@ export function commitPlannedMovementLogic(get: GetFn, set: SetFn): boolean {
   return true;
 }
 
-function hasNewMovementDeclaredEvent(
+/** A unit holding after a fall ends its move with the lock alone. */
+function hasNewMovementOrderEvent(
   session: IGameSession,
   unitId: string,
   startIndex: number,
 ): boolean {
   return session.events.slice(startIndex).some((event) => {
-    if (event.type !== GameEventType.MovementDeclared) return false;
+    if (
+      event.type !== GameEventType.MovementDeclared &&
+      event.type !== GameEventType.MovementLocked
+    ) {
+      return false;
+    }
     const payload = event.payload as IMovementDeclaredPayload;
     return payload.unitId === unitId;
   });
@@ -341,7 +357,7 @@ function enqueueCommittedMovementAnimation(args: {
   );
   if (!movementEvent) return;
 
-  const payload = movementEvent.payload as IMovementDeclaredPayload;
+  const payload = movementAsMade(args.session.events, movementEvent);
   const path = payload.path ?? args.fallbackPath;
   const mode = payload.mode ?? movementAnimationModeForType(args.fallbackMode);
   if (!mode || path.length <= 1) return;

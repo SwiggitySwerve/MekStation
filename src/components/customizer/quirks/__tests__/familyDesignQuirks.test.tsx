@@ -207,7 +207,7 @@ describe.each(FAMILIES)('$family design quirks', ({ open, file, quirks }) => {
     expect(open(emptied).store.getState().quirks).toBeUndefined();
     expect(screen.queryByRole('button', { name: /^Remove / })).toBeNull();
     expect(screen.getByRole('list', { name: 'Weapon quirks' })).toBeVisible();
-    expect(screen.getByText(/have no effect in battle/)).toBeVisible();
+    expect(screen.getByText(/on this design count in battle/)).toBeVisible();
     expect(
       screen.queryByRole('combobox', { name: /Weapon/ }),
     ).not.toBeInTheDocument();

@@ -18,7 +18,7 @@ import {
 } from '@/services/persistence/IndexedDBService';
 import { getSavedUnitWeightClassFromData } from '@/services/units/customUnitMetadata';
 import { mapRowsSkippingFailures } from '@/services/units/unitIndexMapper';
-import { Era } from '@/types/enums/Era';
+import { Era, getUnitEra } from '@/types/enums/Era';
 import { TechBase } from '@/types/enums/TechBase';
 import { generateUUID } from '@/utils/uuid';
 
@@ -197,7 +197,7 @@ export class CustomUnitService implements ICustomUnitService {
       variant: unit.variant,
       tonnage,
       techBase: (unit.techBase as TechBase) || TechBase.INNER_SPHERE,
-      era: (unit.era as Era) || Era.LATE_SUCCESSION_WARS,
+      era: getUnitEra(unit.year, unit.era as Era) || Era.LATE_SUCCESSION_WARS,
       weightClass: getSavedUnitWeightClassFromData(
         tonnage,
         unit.unitType,

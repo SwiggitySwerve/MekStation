@@ -37,6 +37,14 @@ describe('StepIndicator', () => {
     });
   });
 
+  it('names only the current step on a phone, the others for screen readers', () => {
+    render(<StepIndicator steps={STEPS} current={1} />);
+
+    expect(screen.getByText('Type')).not.toHaveClass('max-sm:sr-only');
+    for (const step of ['Basic Info', 'Preset', 'Roster', 'Review'])
+      expect(screen.getByText(step)).toHaveClass('max-sm:sr-only');
+  });
+
   it('recovers a later current step without changing the current-step contract', () => {
     render(<StepIndicator steps={STEPS} current={3} />);
 

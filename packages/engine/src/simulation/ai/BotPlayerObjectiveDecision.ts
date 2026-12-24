@@ -4,6 +4,8 @@ import type { IAILanceContext } from './AILancePlanner';
 import type { IScoreMoveContext } from './MoveAI';
 import type { IAIUnitState } from './types';
 
+import { maximumWeaponRange } from './AILoadedWeapon';
+
 export function objectiveMoveFields(
   unitId: string,
   lanceContext?: IAILanceContext,
@@ -53,7 +55,7 @@ export function applyObjectiveTargetDiscipline(
   let maxRange = 0;
   for (const weapon of attacker.weapons) {
     if (weapon.destroyed) continue;
-    const range = weapon.extremeRange ?? weapon.longRange;
+    const range = maximumWeaponRange(attacker, weapon);
     if (range > maxRange) maxRange = range;
   }
   if (maxRange <= 0) return validTargets;

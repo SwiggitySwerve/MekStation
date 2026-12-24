@@ -29,7 +29,7 @@ import {
   combatStateForProjection,
 } from '@/utils/gameplay/combatProjection.state';
 import { selectCombatProjectionWeapons } from '@/utils/gameplay/combatProjection.weaponSelection';
-import { boardINarcPodModifiers } from '@/utils/gameplay/designatorMarkers';
+import { boardNarcPodModifiers } from '@/utils/gameplay/designatorMarkers';
 import { hexEquals } from '@/utils/gameplay/hexMath';
 import { loadedSemiGuided } from '@/utils/gameplay/indirectFireSemiGuided';
 import { recordedSessionGrid } from '@/utils/gameplay/sessionTerrain';
@@ -257,11 +257,15 @@ export function forecastOptionsForAttackPlan({
         ...hydrated,
         damageModifiers: combineAttackModifiers(hydrated.damageModifiers, [
           ...environmental,
-          ...boardINarcPodModifiers(
+          ...boardNarcPodModifiers(
             session.currentState.units,
             selected.state.id,
             targetUnitId,
             descriptor,
+            {
+              isIndirect: isIndirectFire,
+              optionalRules: session.config.optionalRules,
+            },
           ),
         ]),
       };

@@ -1,4 +1,5 @@
 import type {
+  ISwarmAttachedPayload,
   ISwarmDamagePayload,
   ISwarmDismountedPayload,
 } from '@/types/gameplay';
@@ -13,6 +14,21 @@ import {
   createBattleArmorEventBase as createBattleArmorSwarmEventBase,
   type IBattleArmorEventContext,
 } from './battleArmorCommon';
+
+/** A swarm attack roll succeeded: the squad is now attached. */
+export function createSwarmAttachedEvent(
+  input: IBattleArmorEventContext & ISwarmAttachedPayload,
+): IGameEvent {
+  return {
+    ...createBattleArmorSwarmEventBase(input, GameEventType.SwarmAttached),
+    payload: {
+      unitId: input.unitId,
+      targetUnitId: input.targetUnitId,
+      rollTotal: input.rollTotal,
+      targetNumber: input.targetNumber,
+    },
+  };
+}
 
 /**
  * Emitted for every per-turn swarm damage tick while attached.

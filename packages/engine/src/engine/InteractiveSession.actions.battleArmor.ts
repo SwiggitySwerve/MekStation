@@ -1,77 +1,9 @@
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 
-import {
-  calculateSwarmDamage,
-  type IBALegAttackSquadDef,
-  type IBASwarmFireSquadDef,
-} from '@/utils/gameplay/battlearmor/baCombat';
-import {
-  createLegAttackResolvedEvent,
-  createSwarmDamageEvent,
-} from '@/utils/gameplay/gameEvents/battleArmor';
+import { type IBALegAttackSquadDef } from '@/utils/gameplay/battlearmor/baCombat';
+import { createLegAttackResolvedEvent } from '@/utils/gameplay/gameEvents/battleArmor';
 import { appendEvent } from '@/utils/gameplay/gameSession';
 
-interface IApplySwarmFireInput {
-  readonly session: IGameSession;
-  /** Attacker (BA squad) unit id. */
-  readonly squadId: string;
-  /** Host (mek) unit id being swarmed. */
-  readonly hostUnitId: string;
-  /** Squad combat state (new IBASquadCombatState shape). */
-  readonly squad: import('@/types/gameplay').IBASquadCombatState;
-  /** Pre-filtered swarm-eligible weapons + vibroclaw / myomer flags. */
-  readonly squadDef: IBASwarmFireSquadDef;
-  /**
-   * Host location label to stamp on the SwarmDamage event.  Caller picks
-   * this via the PR-L mounted-trooper adapter — front-trooper slots resolve
-   * to front locations; rear-trooper slots to rear locations.
-   */
-  readonly hostLocationLabel: string;
-}
-
-/**
- * Resolve one tick of swarm fire from `squadId` against `hostUnitId`.
- *
- * Computes damage via `calculateSwarmDamage` and appends a single
- * `SwarmDamage` event (using the established `createSwarmDamageEvent`
- * factory from the prior `add-battlearmor-combat-behavior` change — its
- * `unitId / targetUnitId / damage / locationLabel` shape exactly matches
- * what this action needs).
- *
- * Returns the original session unchanged when:
- *   - the attacking squad is destroyed (0 active troopers; damage = 0),
- *   - OR the host or squad units cannot be found in `session.currentState`.
- *
- * Otherwise returns the session with one new `SwarmDamage` event appended.
- * The action handler is intentionally side-effect-free beyond appending
- * the event; damage application to the host mek's armor pipeline lives
- * downstream (PR-L3 wires the dispatch layer that consumes this event).
- */
-export function applyInteractiveSessionSwarmFire(
-  input: IApplySwarmFireInput,
-): IGameSession {
-  const attackerUnit = input.session.currentState.units[input.squadId];
-  const hostUnit = input.session.currentState.units[input.hostUnitId];
-  if (!attackerUnit || !hostUnit) return input.session;
-
-  const damage = calculateSwarmDamage(input.squad, input.squadDef);
-  if (damage <= 0) return input.session;
-
-  const sequence = input.session.events.length;
-  const { turn, phase } = input.session.currentState;
-  const event = createSwarmDamageEvent(
-    input.session.id,
-    sequence,
-    turn,
-    phase,
-    input.squadId,
-    input.hostUnitId,
-    damage,
-    input.hostLocationLabel,
-  );
-
-  return appendEvent(input.session, event);
-}
 // =============================================================================
 // PR-L3 §3 — BA leg-attack action handler (Mek + Vehicle targets)
 // =============================================================================
@@ -90,8 +22,6 @@ export function applyInteractiveSessionSwarmFire(
  *   2. build `squadDef` with the squad's vibroclaw / myomer flags,
  *   3. supply the pre-resolved `ILegAttackResolution` from the resolver
  *      (carries hit / damage / hitLocation / critModifier).
- *
- * Pattern mirror: `applyInteractiveSessionSwarmFire` (PR-L2 §3).
  */
 interface IApplyLegAttackInput {
   readonly session: IGameSession;

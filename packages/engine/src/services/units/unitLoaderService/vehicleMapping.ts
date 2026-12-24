@@ -35,13 +35,12 @@ import {
 import {
   computeFlankMP,
   computeStoredVehicleEngineRating,
-  isSmallSupportVehicle,
 } from '@/utils/construction/vehicle/engine';
 import {
   getPrimaryVehicleTurretType,
   getVehicleMountFlags,
 } from '@/utils/construction/vehicle/equipmentMounts';
-import { smallSupportEquipmentId } from '@/utils/construction/vehicle/smallSupportWeapons';
+import { infantryLightMGEquipmentId } from '@/utils/construction/vehicle/smallSupportWeapons';
 import {
   mapVehicleInternalType,
   resolveSavedVehicleEquipmentId,
@@ -322,6 +321,10 @@ export function normalizeVehicleConfiguration(
     turret: configuredTurret,
     secondaryTurret,
     isTrailer: definition.isTrailer ?? false,
+    extraCrewSeats:
+      unitType === UnitType.SUPPORT_VEHICLE
+        ? 0
+        : (definition.extraCrewSeats ?? 0),
     // BLKTankFile.java:268-270, BLKLargeSupportTankFile.java:188-190,
     // BLKSupportVTOLFile.java:189-191 (MegaMek 48fcb2f64a1b); BLKVTOLFile never
     // reads hasNoControlSystems. Preserve explicit true/false and leave absence
@@ -353,7 +356,6 @@ export function normalizeVehicleConfiguration(
       techBase,
       mapTechBaseMode(definition.techBase ?? 'INNER_SPHERE'),
       motionType === GroundMotionType.VTOL,
-      unitType === UnitType.SUPPORT_VEHICLE && isSmallSupportVehicle(tonnage),
     ),
     ...mapUnitTechBaseIdentity('vehicles', definition),
     ...carriedQuirkFacts(definition),
@@ -429,7 +431,6 @@ export function mapVehicleEquipment(
   techBase: TechBase,
   techBaseMode: TechBaseMode,
   chinTurret: boolean,
-  smallSupport = false,
 ): IVehicleMountedEquipment[] {
   return (equipment ?? []).map((item, index) => {
     const location = resolveVehicleContractLocation(item.location);
@@ -458,7 +459,7 @@ export function mapVehicleEquipment(
           resolvedId: explicitCategoryDef.id,
         }
       : resolveEquipmentId(
-          smallSupport ? smallSupportEquipmentId(item.id) : item.id,
+          infantryLightMGEquipmentId(item.id),
           techBase,
           techBaseMode,
           undefined,

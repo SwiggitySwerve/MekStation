@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { Select } from '@/components/ui/Input';
 
 import type { TabDisplayInfo } from './tabTypes';
 
@@ -86,22 +87,19 @@ export function UnitActionsMenu({
           className="bg-surface-base border-border-theme absolute top-full right-0 z-50 mt-1 w-64 max-w-[90vw] rounded-lg border p-1 shadow-xl"
         >
           {tabs.length > 1 && (
-            <label className="text-text-theme-secondary block px-3 py-2 text-xs">
-              Open Units
-              <select
+            <div className="px-3 py-2">
+              <Select
+                variant="compact"
+                label="Open Units"
                 aria-label="Switch open unit"
                 value={activeTabId ?? ''}
                 onChange={(event) => run(() => onSelectTab(event.target.value))}
-                className="bg-surface-raised border-border-theme text-text-theme-primary mt-1 min-h-11 w-full rounded border px-2 text-sm"
-              >
-                {tabs.map((tab) => (
-                  <option key={tab.id} value={tab.id}>
-                    {tab.name}
-                    {tab.isModified ? ' •' : ''}
-                  </option>
-                ))}
-              </select>
-            </label>
+                options={tabs.map((tab) => ({
+                  value: tab.id,
+                  label: `${tab.name}${tab.isModified ? ' •' : ''}`,
+                }))}
+              />
+            </div>
           )}
           {onDuplicate && (
             <button

@@ -5,17 +5,29 @@
  *
  * Follows MekHQ e7adc2c6f Campaign.checkAcquisition (Campaign.java:4840-4860)
  * and RefitPurchaseCheck.canBuyTechBase (RefitPurchaseCheck.java:66-76). As
- * there, a campaign that finds parts without a roll has no limits, and a part
- * the catalog does not know (armor points, structure, a typed name of an older
- * save) has none either.
+ * there, a campaign that finds parts without a roll has none of those limits,
+ * and a part the catalog does not know (armor points, structure, a typed name
+ * of an older save) has none either. A price group a player closed is ours: it
+ * holds for every campaign and every part, known or not.
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { SerializedCampaignBody } from '@/types/campaign/SerializedCampaign';
+import type { RulesLevel } from '@/types/enums/RulesLevel';
 import type { EquipmentCatalogEntry } from '@/utils/construction/equipmentBV/types';
 
+import {
+  partPriceTech,
+  type IDesignTechnology,
+} from '@/lib/finances/equipmentPrice';
+import { partPriceGroup } from '@/lib/finances/partPriceGroup';
+import { groupMayBuy } from '@/lib/finances/priceSettings';
 import { parseRulesLevel } from '@/services/units/EnumParserRegistry';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { withPartLimits } from '@/types/campaign/options/partLimits';
+import {
+  priceGroup,
+  type PriceTech,
+} from '@/types/campaign/options/priceGroups';
 import { RULES_LEVEL_ORDER } from '@/types/enums/RulesLevel';
 import {
   getEquipmentDependencyRevision,
@@ -24,6 +36,7 @@ import {
 import { getEquipmentEntry } from '@/utils/construction/equipmentBV/resolution';
 
 import { partIdFor } from '../partIdentity';
+import { unitPartOrder } from '../repair/supplyPrice';
 
 export interface IOrderablePart {
   readonly partId: string;
@@ -34,6 +47,26 @@ export interface IOrderablePart {
 type Orderer = Pick<ICampaign, 'campaignType' | 'options'> & {
   readonly currentDate: Date | string;
 };
+
+/**
+ * An engine, gyro, cockpit, armor or structure. The equipment catalog has no
+ * entry for these, so whoever asks says what the limits need to know.
+ */
+export interface ISystemPart {
+  /** The id its price goes by, for example `engine`. */
+  readonly partId: string;
+  readonly name: string;
+  readonly rulesLevel: RulesLevel;
+  readonly introductionYear?: number;
+  readonly technology: IDesignTechnology;
+}
+
+interface ILimitedPart {
+  readonly id: string;
+  readonly name: string;
+  readonly level: number;
+  readonly introduced?: number;
+}
 
 const TECH_SIDES: Readonly<Record<string, IOrderablePart['techSide']>> = {
   INNER_SPHERE: 'Inner Sphere',
@@ -49,20 +82,49 @@ const levelOf = (part: EquipmentCatalogEntry): number =>
  */
 const FIRST_BATTLEMECH_YEAR = 2439;
 
-function entryRefusal(
-  { campaignType, currentDate, options: saved }: Orderer,
-  part: EquipmentCatalogEntry,
+const TECH_WORDS: Readonly<Record<PriceTech, string>> = {
+  innerSphere: 'Inner Sphere',
+  clan: 'Clan',
+  shared: 'common',
+};
+
+/**
+ * What the price groups and the two technology switches say about a part.
+ * `group` names the group whose own setting decided, if one did.
+ */
+function buyingRule(
+  { options }: Pick<Orderer, 'options'>,
+  partId: string,
+  technology?: IDesignTechnology,
+) {
+  const tech = partPriceTech(partId, technology);
+  const { value, from } = groupMayBuy(options, partPriceGroup(partId), tech);
+  const decided = priceGroup(from);
+  return {
+    mayBuy: value,
+    tech: TECH_WORDS[tech],
+    group: decided?.parent ? decided.label : undefined,
+  };
+}
+
+const closedGroup = (tech: string, group: string): string =>
+  `The campaign's price settings do not allow buying ${tech} ${group}.`;
+
+function limitRefusal(
+  { currentDate, options: saved }: Orderer,
+  part: ILimitedPart,
+  technology?: IDesignTechnology,
 ): string | undefined {
   const options = withPartLimits(saved);
+  const rule = buyingRule({ options: saved }, part.id, technology);
+  if (rule.group && !rule.mayBuy)
+    return `${part.name}: ${closedGroup(rule.tech, rule.group)}`;
   if (!options.useAcquisitionSystem) return undefined;
-  if (part.techBase === 'CLAN' && !options.allowClanEquipment)
-    return `${part.name} is a Clan part, and the campaign's options do not allow Clan equipment.`;
-  if (levelOf(part) > options.techLevel)
+  if (!rule.group && !rule.mayBuy)
+    return `${part.name} is ${rule.tech === 'Clan' ? 'a' : 'an'} ${rule.tech} part, and the campaign's options do not allow ${rule.tech} equipment.`;
+  if (part.level > options.techLevel)
     return `${part.name} is above the technology level in the campaign's options.`;
-  const introduced =
-    campaignType === CampaignType.CLAN
-      ? (part.clanIntroductionYear ?? part.introductionYear)
-      : part.introductionYear;
+  const { introduced } = part;
   const year = new Date(currentDate).getUTCFullYear();
   if (
     options.limitByYear &&
@@ -74,13 +136,48 @@ function entryRefusal(
   return undefined;
 }
 
+const entryRefusal = (
+  campaign: Orderer,
+  part: EquipmentCatalogEntry,
+): string | undefined =>
+  limitRefusal(campaign, {
+    id: part.id,
+    name: part.name,
+    level: levelOf(part),
+    introduced:
+      campaign.campaignType === CampaignType.CLAN
+        ? (part.clanIntroductionYear ?? part.introductionYear)
+        : part.introductionYear,
+  });
+
+/** The same limits for a part the equipment catalog does not hold. */
+export const systemPartRefusal = (
+  campaign: Orderer,
+  part: ISystemPart,
+): string | undefined =>
+  limitRefusal(
+    campaign,
+    {
+      id: part.partId,
+      name: part.name,
+      level: RULES_LEVEL_ORDER[part.rulesLevel],
+      introduced: part.introductionYear,
+    },
+    part.technology,
+  );
+
 /** Why the campaign's options do not let it order this part, if they do not. */
 export function partOrderRefusal(
   campaign: Orderer,
   partId: string,
 ): string | undefined {
-  const part = getEquipmentEntry(partIdFor(partId));
-  return part && entryRefusal(campaign, part);
+  const id = partIdFor(partId);
+  const part = getEquipmentEntry(id);
+  if (part) return entryRefusal(campaign, part);
+  const rule = buyingRule(campaign, id);
+  return rule.group && !rule.mayBuy
+    ? closedGroup(rule.tech, rule.group)
+    : undefined;
 }
 
 /** Gear of foot soldiers and battle armor, hull types and freight. */
@@ -133,15 +230,24 @@ function readCatalog(): readonly EquipmentCatalogEntry[] {
 let catalog: readonly EquipmentCatalogEntry[] = [];
 let catalogRevision = -1;
 
-/** Every catalog part this campaign can order today, by name. */
-export function orderableParts(campaign: Orderer): readonly IOrderablePart[] {
+/**
+ * Every catalog part this campaign can order today, by name. A part priced by
+ * the unit is listed only while `unitPartOrder` allows ordering it.
+ */
+export function orderableParts(
+  campaign: Orderer & Partial<Pick<ICampaign, 'repairQueue' | 'unitMaxStates'>>,
+): readonly IOrderablePart[] {
   if (catalogRevision !== getEquipmentDependencyRevision()) {
     catalog = readCatalog();
     // Reading loads the catalog, which moves the revision.
     catalogRevision = getEquipmentDependencyRevision();
   }
   return catalog
-    .filter((part) => !entryRefusal(campaign, part))
+    .filter(
+      (part) =>
+        !entryRefusal(campaign, part) &&
+        !unitPartOrder(campaign, part.id).refusal,
+    )
     .map(({ id, name, techBase }) => ({
       partId: id,
       partName: name,

@@ -20,7 +20,7 @@ import React from 'react';
 
 import type { ISPADefinition, SPASource } from '@/types/spa/SPADefinition';
 
-import { AppIcon } from '@/components/ui/AppIcon';
+import { IconButton } from '@/components/ui';
 import { ModalOverlay } from '@/components/ui/ModalOverlay';
 
 import type { SPADesignation, SPAPickerMode } from './SPAPicker/types';
@@ -77,11 +77,12 @@ export function SPAPickerModal({
       onClose={onClose}
       className="max-h-[85vh] w-[760px] overflow-hidden"
     >
-      <div className="flex h-full max-h-[85vh] flex-col">
+      {/* Bounded so that the list stays above the phone bar. */}
+      <div className="flex max-h-[85vh] flex-col max-md:max-h-[calc(100vh-10rem)]">
         {/* Header — standard close-button pattern used across modals. */}
         <div className="border-border-theme-subtle bg-surface-deep/50 flex flex-shrink-0 items-center justify-between border-b px-6 py-4">
           <div>
-            <h2 className="text-text-theme-primary text-xl font-bold">
+            <h2 className="text-text-theme-primary text-lg font-bold">
               {title}
             </h2>
             <p className="text-text-theme-secondary text-sm">
@@ -90,14 +91,7 @@ export function SPAPickerModal({
                 : 'Browse the unified SPA catalog'}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="text-text-theme-secondary hover:text-text-theme-primary hover:bg-surface-raised rounded-lg p-2 transition-colors"
-            aria-label="Close"
-          >
-            <AppIcon name="close" size="control" />
-          </button>
+          <IconButton icon="close" label="Close" onClick={onClose} />
         </div>
 
         {/* Picker body — keep the modal scrollable but avoid double-scrolling. */}

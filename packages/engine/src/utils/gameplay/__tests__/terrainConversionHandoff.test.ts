@@ -52,6 +52,7 @@ import {
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { toMovementCapability } from '@/utils/gameplay/adaptedUnitProjection';
+import { diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
 import {
   advancePhase,
   createGameSession,
@@ -244,6 +245,7 @@ describe('G3 post-declare terrain & running-damage handoff for converting QuadVe
           facing: Facing.North,
           movementType: MovementType.Walk,
           path: [start, north],
+          diceRoller: diceRollerFromD6(() => 6),
         });
 
         const declaredEvent = moved.events.find(
@@ -419,6 +421,7 @@ describe('G3 post-declare terrain & running-damage handoff for converting QuadVe
         facing: Facing.North,
         movementType: MovementType.Walk,
         path: [start, north],
+        diceRoller: diceRollerFromD6(() => 6),
       });
 
       expect(triggeredPsrCodes(moved.events)).toEqual([
@@ -621,9 +624,11 @@ describe('G3 post-declare terrain & running-damage handoff for converting QuadVe
           nextState.units['arion-r1'].pendingConversionMpCost,
         ).toBeUndefined();
         expect(triggeredPsrCodes(events)).toEqual([expectedPsr]);
+        // Rolled where it was met (8 against 4 passes), so nothing is queued.
         expect(
-          nextState.units['arion-r1'].pendingPSRs?.map((psr) => psr.reasonCode),
-        ).toEqual([expectedPsr]);
+          events.filter((event) => event.type === GameEventType.PSRResolved),
+        ).toHaveLength(1);
+        expect(nextState.units['arion-r1'].pendingPSRs ?? []).toEqual([]);
       },
     );
 

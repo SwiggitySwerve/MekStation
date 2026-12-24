@@ -8,11 +8,7 @@ import type { PendingPeerTracker } from '@/lib/multiplayer/server/reconnection/P
 import type { IServerMatchHostCaptureContext } from '@/lib/multiplayer/server/ServerMatchHostCaptureContext';
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import type { IPlayerRef } from '@/types/multiplayer/Player';
-import type {
-  IIntent,
-  ILobbyUpdated,
-  IServerMessage,
-} from '@/types/multiplayer/Protocol';
+import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { intentRefusalMessage } from '@/lib/multiplayer/server/intentRefusal';
 import {
@@ -35,7 +31,11 @@ import {
   battleSidesOfSeats,
   sideOfPlayer,
 } from '@/lib/multiplayer/server/sideAssignments';
-import { mayTakeOverSeat } from '@/lib/multiplayer/unitCommand';
+import {
+  mayTakeOverSeat,
+  missionTakeOverPlayer,
+  readUnitOwners,
+} from '@/lib/multiplayer/unitCommand';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { InvalidMatchStatusTransitionError } from '@/types/multiplayer/MatchStatus';
 import { nowIso } from '@/types/multiplayer/Protocol';
@@ -44,9 +44,9 @@ import { logger } from '@/utils/logger';
 import {
   disconnectedSlots,
   LAUNCH_WAITS_FOR_DISCONNECTED,
-  lobbyFrame,
 } from './lobby/lobbyPresence';
 import { updateMatchSeats, type SeatUpdateResult } from './lobby/seatUpdate';
+import { lobbyUpdate } from './lobbyUpdate';
 import { markMatchCompleted } from './matchCompletion';
 
 export interface IServerMatchHostLobbyContext extends IServerMatchHostCaptureContext {
@@ -258,19 +258,24 @@ export async function handleLobbyIntent(
   // the player who returns finds their seat and gets the unit back.
   if (intent.kind === 'TakeOver') {
     const seats = meta.seats ?? [];
-    const playerId = seats.find((seat) => seat.slotId === intent.slotId)
-      ?.occupant?.playerId;
+    const awaited = awaitedSlots(ctx);
+    // A mission has no seats: its launch recorded who owns which unit.
+    const playerId = meta.coopMission
+      ? missionTakeOverPlayer(
+          readUnitOwners(meta.unitBootstrap),
+          awaited,
+          intent.slotId,
+          envelope.playerId,
+        )
+      : mayTakeOverSeat(seats, awaited, intent.slotId, envelope.playerId)
+        ? seats.find((seat) => seat.slotId === intent.slotId)?.occupant
+            ?.playerId
+        : undefined;
     if (
       playerId === undefined ||
       // Its units are pooled: nobody there takes over from anybody.
       meta.coopCampaign !== undefined ||
-      !lobbyIntentAllowedInStatus(intent.kind, meta.status) ||
-      !mayTakeOverSeat(
-        seats,
-        awaitedSlots(ctx),
-        intent.slotId,
-        envelope.playerId,
-      )
+      !lobbyIntentAllowedInStatus(intent.kind, meta.status)
     )
       return refuse(
         new LobbyStateError(
@@ -349,10 +354,12 @@ export async function handleLobbyIntent(
     await ctx.noteSeatReplaced(attempt.mutation.clearPendingFor);
   }
 
-  const update: ILobbyUpdated = {
-    ...lobbyFrame(result.meta, ctx.isConnected),
-    intentId: envelope.intentId,
-  };
+  const update = lobbyUpdate(
+    result.meta,
+    ctx.session.getSession(),
+    ctx.isConnected,
+    envelope.intentId,
+  );
   ctx.broadcast(update);
   out.push(update);
   ctx.maybeResume();

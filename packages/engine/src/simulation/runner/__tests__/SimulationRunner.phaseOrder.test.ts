@@ -21,10 +21,18 @@ describe('SimulationRunner phase order', () => {
 
     const lastIndexByTurn = new Map<number, number>();
     const seenPhases = new Set<GamePhase>();
+    const shot = new Set<number>();
     for (const event of result.events) {
       if (event.turn === 0) continue; // GameCreated seed event
-      const index = GAME_PHASE_ORDER.indexOf(event.phase);
-      expect(index).toBeGreaterThanOrEqual(0);
+      expect(GAME_PHASE_ORDER).toContain(event.phase);
+      // Charges, Death From Above and Street Fighter use the early melee window
+      // between movement and shooting, stamped with the melee phase.
+      const early =
+        event.phase === GamePhase.PhysicalAttack && !shot.has(event.turn);
+      if (event.phase === GamePhase.WeaponAttack) shot.add(event.turn);
+      const index = GAME_PHASE_ORDER.indexOf(
+        early ? GamePhase.Movement : event.phase,
+      );
       const last = lastIndexByTurn.get(event.turn) ?? 0;
       expect(index).toBeGreaterThanOrEqual(last);
       lastIndexByTurn.set(event.turn, index);

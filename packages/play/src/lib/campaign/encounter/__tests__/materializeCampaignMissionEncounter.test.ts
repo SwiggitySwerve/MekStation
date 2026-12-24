@@ -206,6 +206,50 @@ describe('materializeCampaignMissionEncounter', () => {
     disableDiagnosticCapture(true);
   });
 
+  it('refuses a unit with a broken cockpit and says why', async () => {
+    const roster = makeRoster();
+    const unit = roster[0];
+    const fetchImpl = makeMaterializationFetch([]);
+    const state = {
+      ...createInitialCombatState({
+        unitId: unit.unitId,
+        armorPerLocation: { center_torso: 30 },
+        structurePerLocation: { center_torso: 20, head: 3 },
+      }),
+      destroyedComponents: [
+        {
+          location: 'head',
+          slot: 2,
+          componentType: 'cockpit',
+          name: 'Cockpit',
+          destroyedAt: 'match-1',
+        },
+      ],
+    };
+    await expect(
+      materializeCampaignMissionEncounter({
+        campaign: makeCampaign(),
+        missionId: 'contract-1',
+        rosterUnits: roster,
+        catalog: readyCatalog,
+        fetchImpl,
+        readinessContext: {
+          campaign: { unitCombatStates: { [unit.unitId]: state } },
+          pilots: [
+            {
+              pilotId: unit.pilotId ?? '',
+              pilotName: 'Ari',
+              status: CampaignPilotStatus.Active,
+            },
+          ],
+        },
+      }),
+    ).rejects.toThrow(
+      "The cockpit is broken. Repair it before this 'Mech goes out.",
+    );
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it('plays a campaign without quirks in the mission a player launches', async () => {
     const calls: FetchCall[] = [];
     await materializeCampaignMissionEncounter({
@@ -225,11 +269,69 @@ describe('materializeCampaignMissionEncounter', () => {
   });
 
   it.each([
-    ['turns quirks off in', true, [], ['quirks_off']],
-    ['turns quirks back on in', false, ['quirks_off'], []],
+    ['turns quirks off in', { playWithoutQuirks: true }, [], ['quirks_off']],
+    ['turns quirks back on in', {}, ['quirks_off'], []],
+    ['turns Edge off in', { useEdge: false }, [], ['edge_off']],
+    ['turns Edge back on in', { useEdge: true }, ['edge_off'], []],
+    [
+      'caps ammunition explosions in',
+      { cappedAmmoExplosions: true },
+      ['forced_withdrawal'],
+      ['forced_withdrawal', 'capped_ammo_explosions'],
+    ],
+    [
+      'plays the other Core rules in',
+      {
+        coreLegDamage: true,
+        coreImmobileCharge: true,
+        coreSeatbelt: true,
+        coreWater: true,
+        walkBackwardsLevels: true,
+        tacopsSprint: true,
+      },
+      [],
+      [
+        'core_leg_damage',
+        'core_immobile_charge',
+        'core_seatbelt',
+        'core_water',
+        'tacops_walk_backwards',
+        'tacops_sprint',
+      ],
+    ],
+    [
+      'gives Narc pods their to-hit bonus in',
+      { narcImprovesToHit: true },
+      ['capped_ammo_explosions'],
+      ['narc_to_hit'],
+    ],
+    [
+      'turns called shots on for',
+      { calledShots: true },
+      [],
+      ['tacops_called_shots'],
+    ],
+    [
+      'groups ATM hits by six in',
+      { atmGroupsOfSix: true },
+      [],
+      ['atm_groups_of_six'],
+    ],
+    [
+      'lets a prone unit fire with one arm in',
+      { proneFireWithOneArm: true },
+      [],
+      ['prone_fire_one_arm'],
+    ],
+    [
+      'counts ECM at the two ends in',
+      { ecmLineEndsOnly: true },
+      [],
+      ['ecm_line_ends_only'],
+    ],
   ])(
     '%s an encounter the mission already has',
-    async (_, playWithoutQuirks, held, wanted) => {
+    async (_, options, held, wanted) => {
       const calls: FetchCall[] = [];
       const fetchImpl = jest.fn(async (input, init) => {
         calls.push({ url: requestUrl(input), init });
@@ -245,7 +347,7 @@ describe('materializeCampaignMissionEncounter', () => {
       const result = await materializeCampaignMissionEncounter({
         campaign: {
           ...makeCampaign(['enc-1']),
-          options: { playWithoutQuirks } as ICampaign['options'],
+          options: options as ICampaign['options'],
         },
         missionId: 'contract-1',
         rosterUnits: makeRoster(),
@@ -336,7 +438,8 @@ describe('materializeCampaignMissionEncounter', () => {
     expect(calls.map((call) => call.url)).toEqual([
       '/api/encounters/enc-existing',
       '/api/encounters/enc-existing/validate',
-      // Read once more for the campaign's quirk setting.
+      // Read again for the units it fields and the campaign's quirk setting.
+      '/api/encounters/enc-existing',
       '/api/encounters/enc-existing',
     ]);
     expect(getCapturedDiagnostics()).toEqual(

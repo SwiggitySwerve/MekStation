@@ -44,3 +44,23 @@ export function getVehicleEquipmentLocationAbbr(
 export function getAerospaceEquipmentLocationAbbr(contractArc: string): string {
   return AEROSPACE_LOCATIONS[contractArc] ?? contractArc;
 }
+
+/**
+ * Whether a unit file's location abbreviation names the contract location
+ * ("TU" and "TURRET", "NOS" and "NOSE"). The dual turret codes are
+ * Tank.java:177: RT is the rear turret, FT the front one.
+ */
+export function isEquipmentLocationCode(
+  code: string,
+  location: string,
+): boolean {
+  const plain = (value: string) => value.replace(/[^a-z]/gi, '').toUpperCase();
+  const tag = plain(location);
+  if (code === 'RT') return tag === 'TURRET';
+  if (code === 'FT') return tag === 'TURRET2';
+  return [VEHICLE_LOCATIONS, AEROSPACE_LOCATIONS].some((table) =>
+    Object.entries(table).some(
+      ([name, abbr]) => abbr === code && plain(name) === tag,
+    ),
+  );
+}

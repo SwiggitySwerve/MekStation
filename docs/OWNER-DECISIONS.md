@@ -37,10 +37,20 @@ _Source:_ `openspec/planning/2026-09-12-roadmap-completion/roadmap.json`, `OD-mv
 - **Before anyone else is hosted, add identity and ownership.** Campaign records without a sign-in are acceptable only while the server answers on this machine for one person. _Chosen by an agent under a general instruction, 22 September 2026._ _Source:_ `roadmap.json`, `OB-2`.
 
 - **Shared games run between equal devices, led by a game master.** 23 December 2026: "we would have a way to spin up a game on any device and have people able to join that game", "we have each of the independent devices keep track of their own stuff. Everybody synchronizes and agrees and has a consensus about what happened", "You should probably get your information source from the original where the game is happening, but it shouldn't be only dependent on that". And: "we do need somebody to lead the game in general, and it can't be one of the players because they won't have the ability to see all of the information". Players' devices may hold hidden information, but "it should be unavailable to them until it's shown". Encryption was named as one possible way. The proposal is in [Shared games between devices](SHARED-GAMES-DESIGN.md).
+- **An employer that pays for a lost unit takes the wreck** (24 December 2026). The player chooses between the money and the wreck, so a unit is never paid for twice.
+- **A new campaign starts on a date the player chooses, 1 January 3025 by default** (24 December 2026). Common start years are one click away; campaigns that exist keep their date.
+- **JumpShips recharge as in MekHQ** (24 December 2026): by the star's class and recharge stations, and only for the stops between start and end.
+- **More campaign answers of 24 December 2026.** Ordered parts cost their catalog price; a part without one stays at 10,000 C-bills. A 'Mech with a broken cockpit or a lost head stays home until it is repaired. In a co-op mission only the host may give up for everyone, and the host may take over a missing player's 'Mechs at once. The co-op unit count shows destroyed units separately.
+- **Hidden information in shared battles** (24 December 2026). Players on one side share what their units see. A first contact is revealed step by step. The last place a unit was seen stays, marked as old, until it is proven wrong. When a unit nobody has seen is destroyed, the other side learns nothing. Watchers see only what both sides know; the game master sees everything and may reveal something by hand, which is recorded.
+- **Secrets and the game master's device** (24 December 2026). After a battle everything is shown. If the game master's device disappears, the battle waits until they are back, hand over the lead or open the game on another device.
+- **Old matches** (24 December 2026). Finished battles and their replays stay until the player deletes them. Lobbies that never started are removed after a week.
+- **The warning about uneven sides stays at 20% Battle Value** (24 December 2026).
 
 ## Gun emplacements are for look-up only
 
-24 December 2026: "yes, look-up only for gun emplacements". This replaces the exclusion of 1 November 2026. The unit list finds them and each has a page. They cannot join a force, battle or campaign, and cannot be edited, compared or imported. The rule is `LOOK_UP_ONLY_FAMILIES` in `packages/engine/src/types/unit/UnitIndex.ts`. Buildings and handheld weapons were not decided and stay out.
+24 December 2026: "yes, look-up only for gun emplacements". This replaces the exclusion of 1 November 2026. The unit list finds them and each has a page. They cannot join a force, battle or campaign, and cannot be edited, compared or imported. The rule is `LOOK_UP_ONLY_FAMILIES` in `packages/engine/src/types/unit/UnitIndex.ts`.
+
+Later the same day the owner also approved the 106 buildings and 32 handheld weapons as units to look up only, under the same rule.
 
 ## How screens read
 
@@ -84,6 +94,12 @@ Answers of 22 December 2026. The result is described in [Packages](../packages/R
 Answers of 23 December 2026.
 
 - **Total Warfare or MegaMek's Core rules: decided line by line.** "it will depend. Most of Megamech core rules are built such that it is easier to interpret by the rules engine, and we can probably make some customizations and edits such that it will fit into Total. Warfare's frame, but I want to preserve what we have today and go through line by line to figure out what disagreements there are and what we should do about it." Until a line is answered, its rule stays as it is. The lines are in [Rule sets](RULE-SETS.md).
+  - Ammunition exploding in a 'Mech (lines 29 and 30), 24 December 2026: Total Warfare stays the standard; the milder Core rule is offered as a house rule.
+  - Hip and leg damage (lines 57 and 58), 24 December 2026: Total Warfare stays the standard; the milder Core rule is offered as a house rule.
+  - Narc (line 12), the pilot's seatbelt roll (line 48), water (lines 52 and 61) and charges at an immobile target (line 75), 24 December 2026: "A for all", so Total Warfare stays the standard and each Core rule is offered as a house rule. The same answer was given for lines where MekStation already follows Total Warfare only.
+  - ATM damage groups (line 15), 24 December 2026: change to Total Warfare's groups of 5 points; the Core groups of 6 used until then are offered as a house rule.
+  - Shooting while prone (line 4), 24 December 2026: change to Total Warfare, so a 'Mech on two legs needs both arms; Core's one-armed shooting is offered as a house rule.
+  - ECM between two units (line 91), 24 December 2026: Total Warfare for everything, so every hex on the line counts; Core's "only the two ends" is offered as a house rule.
 - **Wrong equipment catalog values are corrected to match MegaMek as they are found.** First a named list, then: "Yeah fix the catalog errors as you find them". Every old and new value is reported.
 - **Quirks always apply, and can be turned off.** "Usually quirks are just a thing that will always happen all the time. [...] go ahead and build in the ability for them to be disabled if somebody really wants to".
 - **A shared game needs a game master.** "game master should probably be required, handing off combat to some kind of AI is not the best option right now but probably explore the possibilities". An automatic referee stays an idea to look into. The design is in [Shared games](SHARED-GAMES-DESIGN.md).

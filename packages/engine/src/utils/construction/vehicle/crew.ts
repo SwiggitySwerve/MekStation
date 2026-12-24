@@ -20,6 +20,7 @@ import { SupportVehicleSizeClass } from '@/types/unit/VehicleInterfaces';
 import { AMS_WEAPON_IDS } from '@/utils/equipment/equipmentConstants';
 
 import { getSupportVehicleSizeClass } from './engine';
+import { combatVehicleItemSlots } from './itemSlots';
 import {
   computeVehicleMountedWeightFigures,
   type EquipmentResolver,
@@ -32,6 +33,8 @@ export interface VehicleCrewState extends VehicleMountedWeightState {
   readonly tonnage: number;
   readonly motionType: GroundMotionType;
   readonly isTrailer?: boolean;
+  /** Combat vehicle crew seats beyond the required crew (BLK `extra_seats`). */
+  readonly extraCrewSeats?: number;
   /** Structural TechRating index, A = 0 to F = 5 (support gunners use E and F). */
   readonly structuralTechRating?: number;
 }
@@ -64,14 +67,14 @@ const hasMisc = (mounts: readonly VehicleMountFigure[], id: string) =>
  * :7696-7722), mobile field base combat tech and astechs (1 + 4 each,
  * :7724-7747) and field kitchens (3 each). Null when a mass it needs is unknown.
  * MASH size is Mounted.getSize(), 1 when the source names none (the same reader
- * the mass owner uses). Tank extra crew seats (:7664-7666, BLK `extra_seats`) are
- * omitted: the converter carries no such fact and no pinned mm-data 50f7efef unit
- * uses the tag.
+ * the mass owner uses). Each extra crew seat of a combat vehicle is one more
+ * (:7664-7666).
  */
 function additionalNonGunner(
   mounts: readonly VehicleMountFigure[],
+  extraCrewSeats: number,
 ): number | null {
-  let crew = 0;
+  let crew = extraCrewSeats;
   for (const mount of mounts.filter(isMisc)) {
     if (mount.id.startsWith('communications-equipment')) {
       if (mount.weight === null) return null;
@@ -179,7 +182,7 @@ export function computeVehicleCrewFigures(
       gunnerNeeds: 0,
       additionalNonGunner: 0,
     };
-  const additional = additionalNonGunner(mounts);
+  const additional = additionalNonGunner(mounts, state.extraCrewSeats ?? 0);
   const trailer = isTrailer(state, mounts);
   const isNotCrewed =
     trailer &&
@@ -227,6 +230,29 @@ export function computeVehicleCrewFigures(
     gunnerNeeds: gunners,
     additionalNonGunner: additional,
   };
+}
+
+/** Tons of one extra crew seat (TestTank.java:296-298, MegaMek 48fcb2f64). */
+export const EXTRA_CREW_SEAT_TONS = 0.5;
+
+/**
+ * The most extra crew seats a vehicle may have; 0 when it may have none.
+ *
+ * Combat vehicles only, VTOLs, superheavies and trailers of every motion type
+ * among them (MegaMekLab 62bf1936 CVChassisView). Support vehicles have seat
+ * bays instead: their loaders and verifier never read the seats.
+ *
+ * MegaMekLab's spinner has no upper bound. The bound here is the vehicle's item
+ * slots: each seat takes one (Tank.java:2676), so any higher count is refused by
+ * the verifier (TestTank.java:331-337). Mounted items leave fewer free; the slot
+ * check reports that.
+ */
+export function maxExtraCrewSeats(
+  state: Pick<VehicleCrewState, 'unitType' | 'tonnage'>,
+): number {
+  return state.unitType === UnitType.SUPPORT_VEHICLE
+    ? 0
+    : combatVehicleItemSlots(state.tonnage);
 }
 
 /**

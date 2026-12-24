@@ -48,7 +48,6 @@ describe('EncounterCard force pills', () => {
             unitCount: 5,
           },
         }}
-        onClick={() => {}}
       />,
     );
 
@@ -66,7 +65,6 @@ describe('EncounterCard force pills', () => {
             pilotSkillTemplate: PilotSkillTemplate.Veteran,
           },
         }}
-        onClick={() => {}}
       />,
     );
 

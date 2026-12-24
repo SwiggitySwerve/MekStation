@@ -14,6 +14,7 @@ export {
   getJumpJetEquipment,
   createJumpJetEquipmentList,
   filterOutJumpJets,
+  resizeJumpJetEquipment,
 } from './jumpJetUtils';
 
 export {
@@ -31,6 +32,7 @@ export {
   getHeatSinkEquipment,
   createHeatSinkEquipmentList,
   filterOutHeatSinks,
+  resizeHeatSinkEquipment,
 } from './heatSinkEquipmentUtils';
 
 export {

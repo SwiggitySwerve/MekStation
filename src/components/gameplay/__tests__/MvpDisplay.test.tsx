@@ -49,6 +49,25 @@ function report(
 }
 
 describe('MvpDisplay', () => {
+  it('shows the pilot above the unit when the name is known', () => {
+    render(
+      <MvpDisplay
+        report={report(
+          GameSide.Player,
+          [unit('p1', GameSide.Player, 292)],
+          'p1',
+        )}
+        pilotNames={{ p1: 'Major Test' }}
+      />,
+    );
+    expect(screen.getByTestId('mvp-pilot-name')).toHaveTextContent(
+      'Major Test',
+    );
+    expect(screen.getByTestId('mvp-unit-name')).toHaveTextContent(
+      'p1 designation',
+    );
+  });
+
   it('explains a draw instead of claiming the winning side dealt no damage', () => {
     render(
       <MvpDisplay

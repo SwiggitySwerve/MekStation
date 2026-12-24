@@ -12,19 +12,15 @@
  * Per-location limits come from the construction owner using current topology
  * and original structure. Layout and silhouette fidelity remain separate.
  *
- * Accessibility:
- *   - Per-location numeric inputs use the shared <ArmorAllocationInput> with
- *     ArrowLeft/ArrowRight navigation between siblings in the
- *     'protomech-armor' group.
+ * Shows the result only: the fields of the armor tab are the one place to edit.
  */
 
-import React, { useCallback, useMemo } from 'react';
+import React, { useMemo } from 'react';
 
 import { useProtoMechStore } from '@/stores/useProtoMechStore';
 import { ProtoMechLocation } from '@/types/construction/UnitLocation';
 import { computeProtoArmorLimits } from '@/utils/construction/protomech';
 
-import { ArmorAllocationInput } from '../armor/ArmorAllocationInput';
 import { ArmorLocationBlock } from '../armor/ArmorLocationBlock';
 
 // =============================================================================
@@ -52,7 +48,7 @@ const BASE_LOCATIONS: { loc: ProtoMechLocation; label: string }[] = [
  * Compact ProtoMech armor diagram.
  *
  * Sized to work inside a 5-column flex row for full-point display.
- * Inputs are small number spinners; pip rows use 6px pips to stay narrow.
+ * Pip rows use 6px pips to stay narrow.
  */
 export function ProtoMechArmorDiagram({
   className = '',
@@ -67,17 +63,6 @@ export function ProtoMechArmorDiagram({
     [tonnage, chassisType, hasMainGun, structure],
   );
 
-  // ProtoMech store exposes setLocationArmor.
-  const setLocationArmor = useProtoMechStore((s) => s.setLocationArmor);
-
-  const handleChange = useCallback(
-    (loc: ProtoMechLocation, raw: number) => {
-      const max = limits[loc];
-      setLocationArmor(loc, Math.max(0, Math.min(max, raw)));
-    },
-    [setLocationArmor, limits],
-  );
-
   const locations = hasMainGun
     ? [...BASE_LOCATIONS, { loc: ProtoMechLocation.MAIN_GUN, label: 'MG' }]
     : BASE_LOCATIONS;
@@ -87,11 +72,6 @@ export function ProtoMechArmorDiagram({
       className={`bg-surface-base border-border-theme-subtle flex w-full max-w-[200px] flex-col gap-2 rounded-lg border p-3 ${className}`}
       data-testid="protomech-armor-diagram"
     >
-      {/* Compact header */}
-      <h4 className="text-center text-[10px] font-semibold tracking-wide text-white uppercase">
-        Armor
-      </h4>
-
       {/* Minimal ProtoMech silhouette */}
       <div className="flex justify-center">
         <svg viewBox="0 0 60 80" className="h-16 w-auto" aria-hidden="true">
@@ -171,15 +151,6 @@ export function ProtoMechArmorDiagram({
                 max={max}
                 pipSize={6}
                 accentClass="text-cyan-400"
-              />
-              <ArmorAllocationInput
-                label={label}
-                value={current}
-                max={max}
-                groupId="protomech-armor"
-                data-testid={`proto-armor-input-${loc}`}
-                className="px-1 py-0.5 text-[10px]"
-                onChange={(next) => handleChange(loc, next)}
               />
             </div>
           );

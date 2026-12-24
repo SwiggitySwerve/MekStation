@@ -368,7 +368,7 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
         offerId: first.offers[0].id,
         forceId: first.forces[0].id,
       }),
-    ).toThrow(/offer expired/i);
+    ).toThrow(/offers have changed/i);
     unchanged();
 
     // The care quote was priced against the old head.

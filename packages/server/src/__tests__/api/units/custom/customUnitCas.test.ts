@@ -1,6 +1,6 @@
 /**
  * Optimistic compare-and-swap for custom unit overwrites, against a real
- * SQLite database: the repository and the PUT route together.
+ * SQLite database: the repository with the PUT and revert routes.
  */
 import type { NextApiRequest, NextApiResponse } from 'next';
 
@@ -9,6 +9,7 @@ import { createMocks } from 'node-mocks-http';
 import path from 'path';
 
 import handler from '@/pages/api/units/custom/[id]';
+import revertHandler from '@/pages/api/units/custom/[id]/revert/[version]';
 import {
   getSQLiteService,
   resetSQLiteService,
@@ -219,4 +220,70 @@ describe('PUT /api/units/custom/:id baseVersion CAS', () => {
       expect(storedArmor(id)).toBe(100);
     },
   );
+});
+
+describe('POST /api/units/custom/:id/revert/:version baseVersion CAS', () => {
+  async function restoreFirst(id: string, body: Record<string, unknown>) {
+    const { req, res } = createMocks<NextApiRequest, NextApiResponse>({
+      method: 'POST',
+      query: { id, version: '1' },
+      body,
+    });
+    await revertHandler(req, res);
+    return {
+      status: res._getStatusCode(),
+      body: JSON.parse(res._getData() as string) as Record<string, unknown>,
+    };
+  }
+
+  /** A design whose page was opened at version 2 and then saved elsewhere. */
+  async function savedSinceOpened(): Promise<string> {
+    const id = createUnit(100);
+    await put(id, { data: edit(150), baseVersion: 1 });
+    await put(id, { data: edit(175), baseVersion: 2 });
+    return id;
+  }
+
+  it('answers a stale restore with 409 and changes nothing', async () => {
+    const id = await savedSinceOpened();
+    const before = getUnitRepository().getById(id);
+    const history = historyOf(id);
+
+    const result = await restoreFirst(id, { baseVersion: 2 });
+
+    expect(result.status).toBe(409);
+    expect(result.body).toMatchObject({
+      success: false,
+      kind: 'conflict',
+      currentVersion: 3,
+      error: { errorCode: UnitErrorCode.VERSION_CONFLICT, currentVersion: 3 },
+    });
+    expect(getUnitRepository().getById(id)).toEqual(before);
+    expect(historyOf(id)).toEqual(history);
+  });
+
+  it.each([
+    ['the current baseVersion', { baseVersion: 3 }],
+    ['no baseVersion, as a save without one does', {}],
+  ])('restores with %s', async (_name, body) => {
+    const id = await savedSinceOpened();
+
+    expect(await restoreFirst(id, body)).toEqual({
+      status: 200,
+      body: { success: true, data: { id, version: 4 } },
+    });
+    expect(storedArmor(id)).toBe(100);
+  });
+
+  it('rejects a malformed baseVersion with 400 and writes nothing', async () => {
+    const id = await savedSinceOpened();
+
+    const result = await restoreFirst(id, { baseVersion: '3' });
+
+    expect(result.status).toBe(400);
+    expect(result.body).toMatchObject({
+      error: { errorCode: UnitErrorCode.VALIDATION_ERROR },
+    });
+    expect(historyOf(id)).toHaveLength(3);
+  });
 });

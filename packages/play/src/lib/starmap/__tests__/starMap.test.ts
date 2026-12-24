@@ -65,9 +65,9 @@ describe('the star map', () => {
       expect(starMap().resolveId(id)).toBe(id);
       // The company may stand there: it can leave within one travel order.
       if (id !== 'terra') {
-        expect(starMap().jumpsBetween(id, 'terra', RANGE)).toBeLessThanOrEqual(
-          100,
-        );
+        expect(
+          starMap().jumpsBetween(id, 'terra', RANGE, in3025),
+        ).toBeLessThanOrEqual(100);
       }
     },
   );
@@ -81,7 +81,9 @@ describe('the star map', () => {
     expect(ids.has('terra')).toBe(true);
     for (const id of ['alpha-coronis', 'black-brian']) {
       expect(ids.has(id)).toBe(false);
-      expect(starMap().jumpsBetween('terra', id, RANGE)).toBeUndefined();
+      expect(
+        starMap().jumpsBetween('terra', id, RANGE, in3025),
+      ).toBeUndefined();
     }
   });
 
@@ -141,7 +143,7 @@ describe('a route', () => {
   beforeAll(loadStarMap);
 
   it('goes by real systems, none further than one jump apart', () => {
-    const route = starMap().routeBetween('terra', 'luthien', RANGE)!;
+    const route = starMap().routeBetween('terra', 'luthien', RANGE, in3025)!;
     const names = route.map(({ name }) => name);
     expect(names[0]).toBe('Terra');
     expect(names.at(-1)).toBe('Luthien');
@@ -152,16 +154,16 @@ describe('a route', () => {
         Math.hypot(position.x - from.x, position.y - from.y),
       ).toBeLessThanOrEqual(RANGE);
     });
-    expect(starMap().jumpsBetween('terra', 'luthien', RANGE)).toBe(
+    expect(starMap().jumpsBetween('terra', 'luthien', RANGE, in3025)).toBe(
       route.length - 1,
     );
   });
 
   it('is one jump between neighbours and none to where you are', () => {
-    expect(starMap().jumpsBetween('terra', 'dieron', RANGE)).toBe(1);
-    expect(starMap().jumpsBetween('terra', 'terra', RANGE)).toBe(0);
+    expect(starMap().jumpsBetween('terra', 'dieron', RANGE, in3025)).toBe(1);
+    expect(starMap().jumpsBetween('terra', 'terra', RANGE, in3025)).toBe(0);
     expect(
-      starMap().jumpsBetween('terra', 'no-such-system', RANGE),
+      starMap().jumpsBetween('terra', 'no-such-system', RANGE, in3025),
     ).toBeUndefined();
   });
 });

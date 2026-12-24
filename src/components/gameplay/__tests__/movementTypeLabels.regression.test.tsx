@@ -76,7 +76,7 @@ describe('movement mode labels', () => {
       />,
     );
     expect(screen.getByTestId(`budget-option-${mode}`)).toHaveAccessibleName(
-      `${name} budget 5 MP; heat +1; your fire +1`,
+      `${name} budget 5 MP; heat +1; ${mode === MovementType.Sprint ? 'no attacks' : 'your fire +1'}`,
     );
     expect(screen.getByTestId(`budget-option-${mode}`)).toHaveTextContent(name);
     expect(

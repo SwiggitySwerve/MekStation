@@ -55,6 +55,7 @@ function submitSingleUnit(router: NextRouter): Promise<void> {
   return submitCampaignCreation({
     campaignType: CampaignType.MERCENARY,
     description: '',
+    startDate: '3025-01-01',
     name: 'Force Reconciliation Co.',
     pilotAssignments: {},
     router,

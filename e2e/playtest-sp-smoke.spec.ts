@@ -214,6 +214,17 @@ async function walkPostBattleTabs(page: Page): Promise<void> {
       // Best-effort content check; not strict — the regex only fails if
       // the panel is completely empty after click.
       void panelHas;
+      // The page ends below the buttons, however long the battle was.
+      expect(
+        await page
+          .getByTestId('exit-btn')
+          .evaluate(
+            (button) =>
+              document.documentElement.scrollHeight -
+              window.scrollY -
+              button.getBoundingClientRect().bottom,
+          ),
+      ).toBeLessThan(400);
     }
   }
 }

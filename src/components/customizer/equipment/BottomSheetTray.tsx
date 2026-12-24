@@ -94,6 +94,7 @@ export function BottomSheetTray({
     return equipment.map((item) => ({
       instanceId: item.instanceId,
       name: item.name,
+      techTwin: item.techTwin,
       category: item.category,
       weight: item.weight,
       criticalSlots: item.criticalSlots,
@@ -171,7 +172,9 @@ export function BottomSheetTray({
           showStats={false}
         />
         {onBrowseEquipment && !isExpanded && (
-          <BrowseEquipmentButton onClick={onBrowseEquipment} />
+          <div className="mr-2 shrink-0">
+            <BrowseEquipmentButton onClick={onBrowseEquipment} />
+          </div>
         )}
       </div>
 

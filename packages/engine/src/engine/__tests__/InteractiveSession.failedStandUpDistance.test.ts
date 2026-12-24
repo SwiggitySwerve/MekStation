@@ -350,10 +350,11 @@ describe('G8: human failed stand-up records explicit zero hexesMoved and accurat
       GameEventType.PSRTriggered,
       GameEventType.PSRResolved,
       GameEventType.MovementDeclared,
-      GameEventType.MovementLocked,
       GameEventType.UnitFell,
       GameEventType.DamageApplied,
       GameEventType.PilotHit,
+      // MP was left to try again, but the fall knocked the pilot out.
+      GameEventType.MovementLocked,
     ]);
     expect(walkEmitted[2].payload as IMovementDeclaredPayload).toMatchObject({
       from: origin,

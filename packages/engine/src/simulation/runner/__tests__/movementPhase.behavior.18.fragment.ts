@@ -18,7 +18,7 @@ import {
   psrPayloads,
 } from './movementPhase.behavior.test-helpers';
 
-it('queues depth-aware entering-water PSRs from complex terrain features', () => {
+it('rolls depth-aware entering-water PSRs on the way from complex terrain features', () => {
   const target = { q: 1, r: 0 };
   const grid = setTerrainFeatures(createMinimalGrid(3), target, [
     { type: TerrainType.Water, level: 2 },
@@ -36,24 +36,19 @@ it('queues depth-aware entering-water PSRs from complex terrain features', () =>
   const payloads = psrPayloads(events);
 
   expect(next.units['player-1'].position).toEqual(target);
-  expect(next.units['player-1'].pendingPSRs).toContainEqual(
-    expect.objectContaining({
-      reasonCode: PSRTrigger.EnteringWater,
-      terrainLevel: 2,
-      additionalModifier: 0,
-    }),
-  );
+  expect(next.units['player-1'].pendingPSRs ?? []).toEqual([]);
   expect(payloads).toContainEqual(
     expect.objectContaining({
       unitId: 'player-1',
       reasonCode: PSRTrigger.EnteringWater,
+      terrainLevel: 2,
       additionalModifier: 0,
       triggerSource: expect.stringMatching(/^movement-step:/),
     }),
   );
 });
 
-it('queues building-collapse PSRs when explicit unit load exceeds building CF', () => {
+it('rolls building-collapse PSRs on the way when explicit unit load exceeds building CF', () => {
   const target = { q: 1, r: 0 };
   const grid = setTerrainFeatures(createMinimalGrid(3), target, [
     { type: TerrainType.Building, level: 2, constructionFactor: 40 },
@@ -71,12 +66,7 @@ it('queues building-collapse PSRs when explicit unit load exceeds building CF', 
   const payloads = psrPayloads(events);
 
   expect(next.units['player-1'].position).toEqual(target);
-  expect(next.units['player-1'].pendingPSRs).toContainEqual(
-    expect.objectContaining({
-      reasonCode: PSRTrigger.BuildingCollapse,
-      additionalModifier: 0,
-    }),
-  );
+  expect(next.units['player-1'].pendingPSRs ?? []).toEqual([]);
   expect(payloads).toContainEqual(
     expect.objectContaining({
       unitId: 'player-1',
@@ -130,7 +120,7 @@ it('queues no PSR when a unit leaves water terrain', () => {
   expect(psrPayloads(events)).toEqual([]);
 });
 
-it('queues skid PSRs when a running unit changes facing on pavement', () => {
+it('rolls skid PSRs on the way when a running unit changes facing on pavement', () => {
   const target = { q: 0, r: -1 };
   const grid = setTerrain(createMinimalGrid(3), target, TerrainType.Pavement);
 
@@ -146,9 +136,7 @@ it('queues skid PSRs when a running unit changes facing on pavement', () => {
   const payloads = psrPayloads(events);
 
   expect(next.units['player-1'].position).toEqual(target);
-  expect(next.units['player-1'].pendingPSRs).toContainEqual(
-    expect.objectContaining({ reasonCode: PSRTrigger.Skidding }),
-  );
+  expect(next.units['player-1'].pendingPSRs ?? []).toEqual([]);
   expect(payloads).toContainEqual(
     expect.objectContaining({
       additionalModifier: -1,

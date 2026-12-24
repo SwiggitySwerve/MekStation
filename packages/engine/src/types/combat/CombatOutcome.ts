@@ -16,6 +16,7 @@
 
 import type { BattleUnitManifest } from '@/types/campaign/BattleUnitManifest';
 import type { RosterUnitSource } from '@/types/campaign/RosterUnitSource';
+import type { IUnitNewPrice } from '@/types/campaign/UnitCombatState';
 import type {
   CampaignCondition,
   CarriedCriticalHit,
@@ -194,6 +195,12 @@ export interface ICombatOutcome {
    * an applied outcome is `IAppliedCombatOutcome.appliedOn`.
    */
   readonly capturedAt: string;
+  /**
+   * What the opposing designs cost new, by `unitRef`, from a server that can
+   * read them. The day's salvage step values wrecks from it; absent on other
+   * outcomes, which are valued from the battle value estimate.
+   */
+  readonly opponentNewPrices?: Readonly<Record<string, IUnitNewPrice>>;
 }
 
 /**

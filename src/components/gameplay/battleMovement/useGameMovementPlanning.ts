@@ -173,8 +173,8 @@ export function useGameMovementPlanning({
     (state) => state.movementIntent.backward === true,
   );
   const mover = useMemo(
-    () => plannedMover(selectedUnitState, capability, backward),
-    [selectedUnitState, capability, backward],
+    () => plannedMover(selectedUnitState, capability, backward, optionalRules),
+    [selectedUnitState, capability, backward, optionalRules],
   );
 
   const baseMovementRangeHexes = useMemo(

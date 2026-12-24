@@ -10,6 +10,7 @@ import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExten
 import { _resetDayPipeline } from '@/lib/campaign/dayPipeline';
 import { _resetBuiltinRegistration } from '@/lib/campaign/processors';
 import { planBattleOutcome } from '@/lib/campaign/processors/planBattleOutcome';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { acceptContractOffer } from '@/stores/campaign/campaignCommandActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
@@ -32,6 +33,8 @@ import {
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
+
+beforeAll(loadStarMap);
 
 afterEach(() => {
   useCampaignPersistenceStore.getState().reset();

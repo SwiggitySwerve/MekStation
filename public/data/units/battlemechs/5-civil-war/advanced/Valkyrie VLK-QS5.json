@@ -175,5 +175,6 @@
   },
   "mulId": 3379,
   "role": "Missile Boat",
-  "source": "TR:3085,BattleCorps"
+  "source": "TR:3085,BattleCorps",
+  "fullHeadEjection": true
 }

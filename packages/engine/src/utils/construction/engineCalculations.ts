@@ -258,10 +258,14 @@ function isPrimitiveCockpit(cockpitType: string): boolean {
   return /^primitive(?:[ _-]industrial)?$/i.test(cockpitType);
 }
 
+/** A rating above this is a large engine (MegaMek 48fcb2f64 Engine.java:259-261). */
+export const LARGE_ENGINE_ABOVE_RATING = 400;
+
 /**
- * Get center torso slots required for engine
- *
- * Based on rating brackets per TechManual.
+ * Center torso slots of a 'Mech engine: 3 compact; else 8 above rating 400
+ * (large); else the engine type's own count, 6 for an unknown type
+ * (MegaMek 48fcb2f64 Engine.java:609-645, getCenterTorsoCriticalSlots). A
+ * superheavy halves the count where the slots are laid out.
  *
  * @param rating - Engine rating
  * @param engineType - Type of engine
@@ -271,20 +275,9 @@ export function getEngineCTSlots(
   rating: number,
   engineType: EngineType,
 ): number {
-  const definition = getEngineDefinition(engineType);
-  if (!definition) {
-    return 6;
-  }
-
-  // Compact engines use 3 slots
-  if (engineType === EngineType.COMPACT) {
-    return 3;
-  }
-
-  // Standard slot count based on rating
-  // Rating 1-100: 3 slots, 101-200: 4 slots, 201-300: 5 slots, 301+: 6 slots
-  // However, the standard definition uses 6 as base
-  return definition.ctSlots;
+  if (engineType === EngineType.COMPACT) return 3;
+  if (rating > LARGE_ENGINE_ABOVE_RATING) return 8;
+  return getEngineDefinition(engineType)?.ctSlots ?? 6;
 }
 
 /**

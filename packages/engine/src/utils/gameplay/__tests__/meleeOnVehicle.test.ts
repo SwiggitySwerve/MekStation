@@ -7,7 +7,10 @@ import type { IGameUnit } from '@/types/gameplay';
 
 import { loadReplayLibraryNdjson } from '@/lib/events/replay/ReplayLibraryLoadPipeline';
 import { EngineType } from '@/types/construction/EngineType';
-import { VehicleLocation } from '@/types/construction/UnitLocation';
+import {
+  VehicleLocation,
+  VTOLLocation,
+} from '@/types/construction/UnitLocation';
 import { FiringArc, GameEventType, GameSide } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -45,7 +48,12 @@ const mech = {
 } as IGameUnit;
 
 /** A blow that lands on the vehicle; every die shows the given number. */
-function strike(hitArc: FiringArc, damage: number, die: number) {
+function strike(
+  hitArc: FiringArc,
+  damage: number,
+  die: number,
+  target: IGameUnit = vehicle,
+) {
   const session = createGameSession(
     {
       mapRadius: 10,
@@ -53,7 +61,7 @@ function strike(hitArc: FiringArc, damage: number, die: number) {
       victoryConditions: ['elimination'],
       optionalRules: [],
     },
-    [mech, vehicle],
+    [mech, target],
   );
   const { units } = session.currentState;
   const after = appendPhysicalAttackDamageEvents({
@@ -109,6 +117,32 @@ describe('melee on a vehicle', () => {
     expect(combat?.kind === 'vehicle' && combat.state.armor).toMatchObject({
       [location]: Math.max(0, left),
     });
+  });
+
+  it('takes the rotor off a VTOL it hits (TWGameManager.java:12861-12868)', () => {
+    const vtol = {
+      ...vehicle,
+      vehicleInit: {
+        ...vehicle.vehicleInit,
+        motionType: GroundMotionType.VTOL,
+        armor: { ...vehicle.vehicleInit?.armor, [VTOLLocation.ROTOR]: 2 },
+        structure: {
+          ...vehicle.vehicleInit?.structure,
+          [VTOLLocation.ROTOR]: 2,
+        },
+      },
+    } as IGameUnit;
+    const { added, after } = strike(FiringArc.Front, 5, 3, vtol);
+    expect(
+      added.filter((e) => e.type === GameEventType.VehicleImmobilized),
+    ).toHaveLength(1);
+    expect(
+      added.find((e) => e.type === GameEventType.CriticalHitResolved)?.payload,
+    ).toMatchObject({ unitId: 'tank', effect: 'rotor_destroyed' });
+    const combat = after.currentState.units.tank.combatState;
+    expect(combat?.kind === 'vehicle' && combat.state.motive.immobilized).toBe(
+      true,
+    );
   });
 
   it('writes a log the replay can read', () => {

@@ -3,14 +3,19 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 
 import type { CustomizerTabId } from '@/hooks/useCustomizerRouter';
+import type { UnitValidationState } from '@/hooks/useUnitValidation';
 
 import { Badge } from '@/components/ui';
+import { Button } from '@/components/ui/Button';
+import { Notice } from '@/components/ui/Notice';
+import { useWeightValidation } from '@/hooks/validation/useWeightValidation';
 import { navigateToCampaignCustomizerReturn } from '@/lib/campaign/customizer/campaignCustomizerNavigation';
 import { buildCampaignCustomizerReturnHref } from '@/lib/campaign/customizer/campaignCustomizerRoute';
 import {
-  countRefitConfigurationChanges,
+  describeRefitChanges,
   extractMechBuildConfigFromUnitState,
 } from '@/lib/campaign/customizer/campaignCustomizerSession';
+import { NO_REFIT_WORK } from '@/lib/campaign/refit/refitWork';
 import {
   commitRefitOrder,
   quoteRefit,
@@ -22,8 +27,14 @@ import {
 import { useUnitStore, useUnitStoreApi } from '@/stores/useUnitStore';
 import { formatCBills } from '@/types/campaign/Money';
 import { validateConstruction } from '@/utils/construction/constructionRules/validation';
+import {
+  getPrimaryFixTab,
+  TAB_LABELS,
+} from '@/utils/validation/validationNavigation';
 
 import { useCampaignCustomizerSession } from './CampaignCustomizerSessionContext';
+import { RefitClassReasons } from './RefitClassReasons';
+import { refitWorkOf } from './refitWorkOf';
 import { saveRefitDesign } from './saveRefitDesign';
 
 function validationTabFor(message: string): CustomizerTabId {
@@ -45,7 +56,10 @@ function validationTabFor(message: string): CustomizerTabId {
 
 export function CampaignRefitCommandBar({
   onTabChange,
+  issues,
 }: {
+  /** What the editor's issue list shows, so the two always agree. */
+  readonly issues: UnitValidationState['result'];
   readonly onTabChange: (tabId: CustomizerTabId) => void;
 }): React.ReactElement | null {
   const session = useCampaignCustomizerSession();
@@ -63,22 +77,53 @@ export function CampaignRefitCommandBar({
     () => validateConstruction(targetConfiguration),
     [targetConfiguration],
   );
-  const changeCount = useMemo(
+  const edited = useUnitStore((state) => state);
+  const changes = useMemo(
     () =>
       session
-        ? countRefitConfigurationChanges(
+        ? describeRefitChanges(
             session.currentConfiguration,
             targetConfiguration,
+            session.openedDesign,
+            edited,
           )
-        : 0,
-    [session, targetConfiguration],
+        : null,
+    [session, targetConfiguration, edited],
   );
+  const changeCount = changes?.count ?? 0;
+  const unplaced = changes?.unplaced ?? [];
+  // The build configuration holds no weapons, so its validation misses theirs.
+  const weight = useWeightValidation();
+  const isLegal = validation.isValid && weight.isValid && unplaced.length === 0;
+  const work = useMemo(
+    () =>
+      session && isLegal && changeCount > 0
+        ? refitWorkOf(session, edited)
+        : null,
+    [session, isLegal, changeCount, edited],
+  );
+  const canOrder = Boolean(work?.refitClass);
   const quote =
-    session && validation.isValid && changeCount > 0 && pendingOrderId === null
-      ? quoteRefit(session.currentConfiguration, targetConfiguration)
-      : null;
+    work?.refitClass && pendingOrderId === null ? quoteRefit(work) : null;
+  // A part limit has its own sentence in the price line.
+  const editorErrors = (issues?.results ?? [])
+    .flatMap(({ errors }) => errors)
+    .filter(({ message }) => !quote?.limits.includes(message));
+  const isOrderable =
+    isLegal && editorErrors.length === 0 && !quote?.limits.length;
+  const toResolve = validation.isValid
+    ? isLegal
+      ? editorErrors.map(({ category, message }) => ({
+          tab: getPrimaryFixTab(category),
+          message,
+        }))
+      : []
+    : validation.errors.map((message) => ({
+        tab: validationTabFor(message),
+        message,
+      }));
   const canSaveRefit =
-    (pendingOrderId !== null || (validation.isValid && changeCount > 0)) &&
+    (pendingOrderId !== null || (canOrder && isOrderable)) &&
     !quote?.refusal &&
     !isSaving;
 
@@ -120,21 +165,25 @@ export function CampaignRefitCommandBar({
           );
           return;
         }
-        const latestChangeCount = countRefitConfigurationChanges(
+        const latest = describeRefitChanges(
           session.currentConfiguration,
           latestTarget,
+          session.openedDesign,
+          store.getState(),
         );
-        if (latestChangeCount === 0) {
-          setSaveError(
-            'Make at least one refit change before saving an order.',
-          );
+        if (latest.count === 0) {
+          setSaveError('Change something on this unit before saving an order.');
+          return;
+        }
+        if (latest.unplaced.length > 0) {
+          setSaveError(unplacedMessage(latest.unplaced));
           return;
         }
         const result = await commitRefitOrder({
           campaignId: session.route.campaignId,
           unitId: session.route.unitId,
-          currentConfiguration: session.currentConfiguration,
           targetConfiguration: latestTarget,
+          work: refitWorkOf(session, store.getState()),
           saveDesign: () => saveRefitDesign(store.getState().id),
         });
         if (!result.applied || !result.order) {
@@ -184,8 +233,8 @@ export function CampaignRefitCommandBar({
           <h2 className="text-text-theme-primary text-sm font-semibold">
             Campaign Refit: {session.unit.unitName}
           </h2>
-          <Badge variant={validation.isValid ? 'success' : 'red'} size="sm">
-            {validation.isValid ? 'Valid Target' : 'Blocked Target'}
+          <Badge variant={isOrderable ? 'success' : 'red'} size="sm">
+            {isOrderable ? 'Valid Target' : 'Blocked Target'}
           </Badge>
           {isModified ? (
             <Badge variant="warning" size="sm">
@@ -202,7 +251,7 @@ export function CampaignRefitCommandBar({
           className="text-text-theme-primary mt-1 text-xs font-medium"
           data-testid="campaign-refit-change-count"
         >
-          {changeCount} build field{changeCount === 1 ? '' : 's'} changed
+          {changeCount} change{changeCount === 1 ? '' : 's'} to this unit
         </p>
         {quote ? (
           <p
@@ -215,6 +264,29 @@ export function CampaignRefitCommandBar({
                 : `This refit costs ${formatCBills(quote.price)}, paid when you order it.`)}
           </p>
         ) : null}
+        {quote?.fromStores.length ? (
+          <p
+            className="text-text-theme-primary mt-0.5 text-xs"
+            data-testid="campaign-refit-stores"
+          >
+            From your stores:{' '}
+            {quote.fromStores
+              .map(({ name, quantity }) =>
+                quantity > 1 ? `${quantity} × ${name}` : name,
+              )
+              .join(', ')}
+            .
+          </p>
+        ) : null}
+        {work?.refitClass ? <RefitClassReasons work={work} /> : null}
+        {work && !work.refitClass ? (
+          <p
+            className="mt-0.5 text-xs text-rose-200"
+            data-testid="campaign-refit-no-work"
+          >
+            {NO_REFIT_WORK}
+          </p>
+        ) : null}
         <p
           className="text-text-theme-secondary mt-0.5 max-w-full truncate text-xs"
           data-testid="campaign-refit-context"
@@ -223,75 +295,88 @@ export function CampaignRefitCommandBar({
           {refitContextSummary}
         </p>
 
-        {!validation.isValid ? (
-          <div className="mt-2" data-testid="campaign-refit-validation">
-            <p className="text-xs font-semibold text-rose-200">
-              Resolve before saving
-            </p>
+        {toResolve.length > 0 ? (
+          <Notice
+            className="mt-2"
+            title="Resolve before saving"
+            data-testid="campaign-refit-validation"
+          >
             <ul className="mt-1 flex flex-wrap gap-2">
-              {validation.errors.slice(0, 4).map((error) => {
-                const tab = validationTabFor(error);
-                return (
-                  <li key={error}>
-                    <button
-                      type="button"
-                      onClick={() => onTabChange(tab)}
-                      className="rounded border border-rose-700/70 px-2 py-1 text-left text-xs text-rose-100 hover:border-rose-400"
-                    >
-                      {tab}: {error}
-                    </button>
-                  </li>
-                );
-              })}
+              {toResolve.slice(0, 4).map(({ tab, message }) => (
+                <li key={message}>
+                  <button
+                    type="button"
+                    onClick={() => onTabChange(tab)}
+                    className="rounded border border-rose-700/70 px-2 py-1 text-left text-sm text-rose-100 hover:border-rose-400"
+                  >
+                    {TAB_LABELS[tab]}: {message}
+                  </button>
+                </li>
+              ))}
             </ul>
-          </div>
+          </Notice>
         ) : null}
 
-        {saveError ? (
-          <p
-            role="alert"
-            className="mt-2 text-xs text-rose-200"
-            data-testid="campaign-refit-save-error"
-          >
-            {saveError}
-          </p>
-        ) : null}
+        <Notice className="mt-2" data-testid="campaign-refit-save-error">
+          {saveError}
+        </Notice>
         {validation.isValid && changeCount === 0 ? (
           <p
             className="text-text-theme-secondary mt-2 text-xs"
             data-testid="campaign-refit-no-delta"
           >
-            No refit order will be created until at least one build field
-            changes.
+            No refit order will be created until you change something on this
+            unit.
+          </p>
+        ) : null}
+        {validation.isValid && !weight.isValid ? (
+          <p
+            className="mt-2 text-xs text-rose-200"
+            data-testid="campaign-refit-overweight"
+          >
+            This design is {-weight.remainingWeight}{' '}
+            {weight.remainingWeight === -1 ? 'ton' : 'tons'} too heavy. Remove
+            something before ordering.
+          </p>
+        ) : null}
+        {unplaced.length > 0 ? (
+          <p
+            className="mt-2 text-xs text-rose-200"
+            data-testid="campaign-refit-unplaced"
+          >
+            {unplacedMessage(unplaced)}
           </p>
         ) : null}
       </div>
 
       <div className="flex flex-wrap justify-end gap-2">
-        <button
+        <Button
           type="button"
           onClick={handleCancel}
-          className="border-border-theme-subtle text-text-theme-secondary hover:text-text-theme-primary rounded border px-3 py-2 text-sm"
           data-testid="campaign-refit-cancel"
         >
           Cancel
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
+          variant="primary"
           onClick={handleSave}
           disabled={!canSaveRefit}
-          className={
-            canSaveRefit
-              ? 'rounded border border-sky-500/60 bg-sky-600/20 px-3 py-2 text-sm font-semibold text-sky-100'
-              : 'border-border-theme bg-surface-deep/40 text-text-theme-muted cursor-not-allowed rounded border px-3 py-2 text-sm font-semibold'
-          }
           data-testid="campaign-refit-save"
         >
           {pendingOrderId ? 'Retry Save' : 'Save Refit Order'}
-        </button>
+        </Button>
       </div>
     </section>
   );
+}
+
+function unplacedMessage(names: readonly string[]): string {
+  const items = Array.from(new Set(names)).map((name) => {
+    const many = names.filter((other) => other === name).length;
+    return many > 1 ? `${many} × ${name}` : name;
+  });
+  return `Place these items on the unit before ordering: ${items.join(', ')}.`;
 }
 
 function refitSaveFailureMessage(

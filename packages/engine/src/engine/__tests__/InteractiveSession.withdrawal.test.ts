@@ -21,6 +21,7 @@ import {
   type IGameUnit,
 } from '@/types/gameplay';
 import { createPhysicalAttackResolvedEvent } from '@/utils/gameplay/gameEvents/statusPhysical';
+import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 import { deriveState } from '@/utils/gameplay/gameState/gameStateReducer';
 
 import type { IAdaptedUnit } from '../types';
@@ -34,7 +35,7 @@ import { InteractiveSession } from '../InteractiveSession';
 
 // `createGameSession` deploys player units on row r = +5
 // (`PLAYER_DEPLOY_ROW`). Using a map radius of 5 makes that deploy row
-// the north edge, so a unit declaring withdrawal toward 'north' is
+// the south edge, so a unit declaring withdrawal toward 'south' is
 // already on its target edge and exits on the next phase advance.
 const MAP_RADIUS = 5;
 
@@ -57,8 +58,8 @@ function makeAdaptedUnit(id: string, side: GameSide): IAdaptedUnit {
   return {
     id,
     side,
-    // Player units deploy on the north edge (r = +mapRadius); place
-    // them right there so a withdrawal toward 'north' exits at once.
+    // Player units deploy on the south edge (r = +mapRadius); place
+    // them right there so a withdrawal toward 'south' exits at once.
     position:
       side === GameSide.Player
         ? { q: 0, r: MAP_RADIUS }
@@ -125,30 +126,30 @@ function makeSession(): InteractiveSession {
 describe('InteractiveSession.declareWithdrawal', () => {
   it('emits a player WithdrawalDeclared event and flags the unit', () => {
     const session = makeSession();
-    session.declareWithdrawal('unit-player', 'north');
+    session.declareWithdrawal('unit-player', 'south');
 
     const events = session.getSession().events;
     const declared = events.find(
       (e) => e.type === GameEventType.WithdrawalDeclared,
     );
     expect(declared).toBeDefined();
-    expect((declared!.payload as { edge: string }).edge).toBe('north');
+    expect((declared!.payload as { edge: string }).edge).toBe('south');
     expect((declared!.payload as { declaredBy: string }).declaredBy).toBe(
       'player',
     );
 
     const unit = session.getState().units['unit-player'];
     expect(unit.isWithdrawing).toBe(true);
-    expect(unit.retreatTargetEdge).toBe('north');
+    expect(unit.retreatTargetEdge).toBe('south');
   });
 
   it('routes the withdrawing unit off the map via UnitRetreated', () => {
     const session = makeSession();
-    session.declareWithdrawal('unit-player', 'north');
+    session.declareWithdrawal('unit-player', 'south');
 
     // Advance through the Movement phase — the engine's end-of-phase
     // morale/withdrawal pass runs the edge-exit check. The player unit
-    // is already on the north edge, so it exits immediately.
+    // is already on the south edge, so it exits immediately.
     // Initiative → Movement.
     session.advancePhase();
     // Movement → WeaponAttack (runs the morale + withdrawal pass).
@@ -166,21 +167,21 @@ describe('InteractiveSession.declareWithdrawal', () => {
 
   it('is sticky — the withdrawal cannot be cancelled or re-aimed', () => {
     const session = makeSession();
-    session.declareWithdrawal('unit-player', 'north');
+    session.declareWithdrawal('unit-player', 'south');
     const countAfterFirst = session.getSession().events.length;
 
     // A second declaration toward a different edge is a no-op.
-    session.declareWithdrawal('unit-player', 'south');
+    session.declareWithdrawal('unit-player', 'north');
     expect(session.getSession().events.length).toBe(countAfterFirst);
     expect(session.getState().units['unit-player'].retreatTargetEdge).toBe(
-      'north',
+      'south',
     );
   });
 });
 
 // A successful grapple moves the attacker onto the target. Keep the
 // withdrawing unit on its actual deploy edge by making it the target.
-it.each(['north', 'south'] as const)(
+it.each(['south', 'north'] as const)(
   'C9: release a grapple only when withdrawal reaches the declared %s edge',
   (edge) => {
     const session = makeSession();
@@ -212,7 +213,7 @@ it.each(['north', 'south'] as const)(
     session.advancePhase();
     session.advancePhase();
     const units = session.getState().units;
-    if (edge === 'north') {
+    if (edge === 'south') {
       expect(units['unit-player'].hasRetreated).toBe(true);
       expect(units['unit-opponent'].grappledUnitId).toBeUndefined();
     } else {
@@ -225,3 +226,31 @@ it.each(['north', 'south'] as const)(
     );
   },
 );
+
+// A battle saved while 'north' still meant the bottom row: the log replays as
+// recorded, and the unit now has the top row to reach.
+it('keeps playing a saved withdrawal whose edge name has changed ends', () => {
+  const session = makeSession();
+  session.advancePhase();
+  session.declareWithdrawal('unit-player', 'north');
+  const start = session.getState().units['unit-player'].position;
+  const moved = { q: start.q, r: start.r - 1 };
+  session.applyMovement('unit-player', moved, Facing.North, MovementType.Walk);
+  const saved = session.getSession();
+  const loaded = hydrateGameSessionFromEvents(saved.id, saved.events);
+  expect(loaded.currentState.units).toEqual(saved.currentState.units);
+
+  const resumed = InteractiveSession.fromSession(loaded, () => 3);
+  resumed.advancePhase();
+  resumed.advancePhase();
+  expect(resumed.getState().units['unit-player']).toMatchObject({
+    position: moved,
+    isWithdrawing: true,
+    retreatTargetEdge: 'north',
+  });
+  expect(
+    resumed
+      .getSession()
+      .events.filter((e) => e.type === GameEventType.UnitRetreated),
+  ).toHaveLength(0);
+});

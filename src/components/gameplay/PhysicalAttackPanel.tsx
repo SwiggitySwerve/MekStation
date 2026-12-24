@@ -238,6 +238,10 @@ export function PhysicalAttackPanel({
     ],
   );
 
+  const attackerJumpMP = selected
+    ? interactiveSession?.getMovementCapability?.(selected.id)?.jumpMP
+    : undefined;
+
   /**
    * Per task 3.1-3.3: project the engine's `getEligiblePhysicalAttacks`
    * into one row per attack type. Rows include both eligible and
@@ -256,6 +260,7 @@ export function PhysicalAttackPanel({
         targetTonnage,
         physicalGrid,
         attackerWeapons,
+        attackerJumpMP,
       }),
     [
       selected,
@@ -267,6 +272,7 @@ export function PhysicalAttackPanel({
       targetTonnage,
       physicalGrid,
       attackerWeapons,
+      attackerJumpMP,
     ],
   );
 
@@ -287,6 +293,7 @@ export function PhysicalAttackPanel({
         targetTonnage,
         physicalGrid,
         attackerWeapons,
+        attackerJumpMP,
         emptyDamage: EMPTY_DAMAGE,
       }),
     [
@@ -299,6 +306,7 @@ export function PhysicalAttackPanel({
       targetTonnage,
       physicalGrid,
       attackerWeapons,
+      attackerJumpMP,
     ],
   );
 
@@ -438,6 +446,7 @@ export function PhysicalAttackPanel({
     <PhysicalAttackPlanView
       className={className}
       isSquad={selected?.state.combatState?.kind === 'squad'}
+      attackerPosition={selected.state.position}
       meleeTargets={meleeTargets}
       selectedTargetId={selectedMeleeTarget?.id}
       onSelectTarget={handleSelectTarget}

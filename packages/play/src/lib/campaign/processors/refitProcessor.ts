@@ -7,7 +7,8 @@
  * `hoursCompleted` reaches its `estimatedHours` the order completes: the
  * unit's repair limits and any damage still to repair move to the order's
  * saved design (`refitDesign.ts`), repairs of parts it no longer has are
- * cancelled, its campaign configuration
+ * cancelled, work beyond Class B lowers its quality by one level, its campaign
+ * configuration
  * (`campaign.unitConfigurations[unitId]`) becomes the order's
  * `targetConfiguration`, and a day event is emitted. The roster is not part
  * of the campaign: the day's install moves the roster unit to the design
@@ -32,12 +33,16 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IRefitOrder, IRefitTargetDesign } from '@/types/campaign/Refit';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
+import { NEW_UNIT_MAINTENANCE } from '@/types/campaign/quality/IUnitQuality';
+import { degradeQuality } from '@/types/campaign/quality/PartQuality';
+
 import {
   DayPhase,
   type IDayEvent,
   type IDayProcessor,
   type IDayProcessorResult,
 } from '../dayPipeline';
+import { refitClassLabel } from '../refit/refitClass';
 import { refittedCombatState, refitDesignName } from '../refit/refitDesign';
 import {
   DEFAULT_DAILY_REFIT_HOURS,
@@ -82,6 +87,7 @@ export const refitProcessor: IDayProcessor = {
     const existingConfigs = campaign.unitConfigurations ?? {};
     const nextConfigs: Record<string, MechBuildConfig> = { ...existingConfigs };
     const designs = new Map<string, IRefitTargetDesign>();
+    let { unitMaintenance } = campaign;
 
     const nextOrders: IRefitOrder[] = orders.map((order) => {
       if (!isActiveRefitOrder(order) || conflictingUnitIds.has(order.unitId)) {
@@ -107,7 +113,7 @@ export const refitProcessor: IDayProcessor = {
         nextConfigs[order.unitId] = order.targetConfiguration;
         events.push({
           type: 'refit-completed',
-          description: `Refit to ${refitDesignName(targetDesign)} completed (${order.refitClass})`,
+          description: `Refit to ${refitDesignName(targetDesign)} completed (${refitClassLabel(order.refitClass)})`,
           severity: 'info',
           data: {
             refitOrderId: order.id,
@@ -116,6 +122,20 @@ export const refitProcessor: IDayProcessor = {
             estimatedHours: order.estimatedHours,
           },
         });
+        const kept = unitMaintenance?.[order.unitId] ?? NEW_UNIT_MAINTENANCE;
+        const quality = degradeQuality(kept.quality);
+        if (order.costsQuality && quality !== kept.quality) {
+          unitMaintenance = {
+            ...unitMaintenance,
+            [order.unitId]: { ...kept, quality },
+          };
+          events.push({
+            type: 'refit-quality-lost',
+            description: `${refitDesignName(targetDesign)} drops to quality ${quality}: ${refitClassLabel(order.refitClass)} work was done without a refit kit.`,
+            severity: 'warning',
+            data: { refitOrderId: order.id, unitId: order.unitId },
+          });
+        }
       } else {
         events.push({
           type: 'refit-progressed',
@@ -157,6 +177,7 @@ export const refitProcessor: IDayProcessor = {
       ...campaign,
       refitOrders: nextOrders,
       unitConfigurations: nextConfigs,
+      ...(unitMaintenance && { unitMaintenance }),
       ...(designs.size > 0 ? { unitCombatStates, unitMaxStates } : {}),
       ...(repairQueue ? { repairQueue } : {}),
     };

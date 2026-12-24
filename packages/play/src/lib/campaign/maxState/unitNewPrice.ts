@@ -5,32 +5,59 @@
  */
 import type { IUnitNewPrice } from '@/types/campaign/UnitCombatState';
 
-import {
-  createEquipmentPriceLookup,
-  type EquipmentPriceLookup,
-  type IPricedEquipment,
-} from '@/lib/unit-cost/priceLookup';
+import { catalogPrice } from '@/lib/unit-cost/catalogPrice';
+import { ratedEngineName } from '@/lib/unit-cost/ratedEngine';
 import { calculateUnitCost } from '@/lib/unit-cost/unitCost';
-import {
-  AMMUNITION_CATALOG_FILES,
-  ELECTRONICS_CATALOG_FILES,
-  MISCELLANEOUS_CATALOG_FILES,
-  WEAPON_CATALOG_FILES,
-} from '@/utils/construction/equipmentBV/catalogData';
+import { unitPriceGroup } from '@/types/campaign/options/priceGroups';
 import { logger } from '@/utils/logger';
 
-let lookup: EquipmentPriceLookup | undefined;
+import { partIdFor } from '../partIdentity';
+import { isStandInPrice, listPrice, supplyKindOf } from '../repair/supplyPrice';
+import { unitUpkeepFacts } from './unitUpkeepFacts';
 
-function bundledPrices(): EquipmentPriceLookup {
-  lookup ??= createEquipmentPriceLookup(
-    [
-      ...WEAPON_CATALOG_FILES,
-      ...AMMUNITION_CATALOG_FILES,
-      ...ELECTRONICS_CATALOG_FILES,
-      ...MISCELLANEOUS_CATALOG_FILES,
-    ].flatMap((file) => (file.items ?? []) as unknown as IPricedEquipment[]),
+/** Parts repairs ask for that the critical slots may not spell out. */
+const SYSTEM_PARTS = [
+  'standard-armor-pt',
+  'Engine',
+  'Gyro',
+  'Cockpit',
+  'Sensors',
+  'Life Support',
+  'Upper Arm Actuator',
+  'Lower Arm Actuator',
+  'Hand Actuator',
+  'Upper Leg Actuator',
+  'Lower Leg Actuator',
+  'Foot Actuator',
+  ...[
+    'head',
+    'center_torso',
+    'left_torso',
+    'right_torso',
+    'left_arm',
+    'right_arm',
+    'left_leg',
+    'right_leg',
+    'center_leg',
+  ].map((location) => `internal-structure-${location}`),
+];
+
+/** The price of one of each part that this design, and only a design, prices. */
+function unitPartPrices(design: object): Record<string, number> {
+  const { criticalSlots } = design as {
+    readonly criticalSlots?: Readonly<Record<string, readonly unknown[]>>;
+  };
+  const slots = Object.values(criticalSlots ?? {})
+    .flat()
+    .filter((slot): slot is string => typeof slot === 'string');
+  return Object.fromEntries(
+    Array.from(new Set([...SYSTEM_PARTS, ...slots]))
+      .filter((part) => isStandInPrice(part) && !isStandInPrice(part, design))
+      .map((part) => [
+        partIdFor(part),
+        listPrice(supplyKindOf(part), part, design),
+      ]),
   );
-  return lookup;
 }
 
 /**
@@ -45,10 +72,20 @@ export function unitNewPrice(design: unknown): IUnitNewPrice | undefined {
     readonly techBaseMode?: unknown;
   };
   try {
-    const total = calculateUnitCost(design, bundledPrices())?.total;
+    const total = calculateUnitCost(design, catalogPrice)?.total;
     if (!total || !Number.isFinite(total) || total < 0) return;
+    const partPrices = unitPartPrices(design);
+    const priceGroup = unitPriceGroup(design);
+    const enginePart = priceGroup.startsWith('mech')
+      ? ratedEngineName(design)
+      : undefined;
+    const upkeep = unitUpkeepFacts(design);
     return {
       cBills: total,
+      ...(enginePart && { enginePart }),
+      ...(upkeep && { upkeep }),
+      ...(Object.keys(partPrices).length > 0 && { partPrices }),
+      priceGroup,
       ...(typeof techBase === 'string' && { techBase }),
       ...(typeof techBaseMode === 'string' && { techBaseMode }),
     };

@@ -1,0 +1,274 @@
+/**
+ * Resolve the declared fire at hexes: dice, ammunition, heat and terrain.
+ * Without such a declaration nothing is rolled or appended.
+ */
+import type {
+  IGameSession,
+  IHexAttackDeclaredPayload,
+  IHexGrid,
+  IUnitGameState,
+  IWeaponAttackData,
+} from '@/types/gameplay';
+
+import { GameEventType, GamePhase } from '@/types/gameplay';
+import { entryAt } from '@/utils/indexed';
+
+import { consumeShotAmmo, firesWithoutAmmo } from './ammoTracking';
+import { isApolloGuided } from './apolloGuidance';
+import { ammoFeedFault, explodeOnTwo } from './attackRollExplosion';
+import { jamOnAttackRoll, recordWeaponJam } from './autocannonJam';
+import {
+  clusterRackSize,
+  missSpendsAmmoAndHeat,
+  roundsPerShot,
+  weaponClusterModifier,
+} from './clusterWeapons';
+import { damageAtRange } from './damage/rangeDamage';
+import { iNarcRoundDamage } from './designatorMarkers';
+import { d6RollerFromDice, type DiceRoller } from './diceTypes';
+import { loseChargedPpcOnTwo } from './equipmentSwitch';
+import {
+  createAmmoConsumedEvent,
+  createTerrainChangedEvent,
+} from './gameEvents';
+import { createEventBase } from './gameEvents/base';
+import { resolveMissileClusterDamage } from './gameSessionAttackResolution.ams';
+import { appendEvent } from './gameSessionEvents';
+import { holdsCharge, ppcHitDamage } from './gameState/switchedEquipmentState';
+import { queueHeavyGaussRecoil } from './heavyGaussRecoil';
+import { hexShotAmmoFamily } from './hexAttack';
+import {
+  computeHexTargetTerrainChange,
+  hexTargetAllShotsHit,
+} from './hexTarget';
+import { missileHitModifier } from './missileGuidance';
+import { rollSkillCheck, hasGunneryAptitude } from './naturalAptitude';
+import { effectiveSessionGrid } from './sessionTerrain';
+import { getPilotClusterModifier } from './specialWeaponMechanics';
+import { weaponTypeText } from './weaponTypeText';
+
+/**
+ * Damage a hit does to the hex: every projectile when all shots hit, else the
+ * missiles the cluster roll lands.
+ */
+function hexShotDamage(input: {
+  readonly shot: IWeaponAttackData;
+  readonly attacker: IUnitGameState;
+  readonly ammoBinId: string | undefined;
+  readonly distance: number;
+  readonly allShotsHit: boolean;
+  readonly diceRoller: DiceRoller;
+}): number {
+  const { shot, attacker, distance } = input;
+  const { weaponId, weaponName, guidance } = shot;
+  const damage = iNarcRoundDamage(
+    input.ammoBinId,
+    ppcHitDamage(
+      damageAtRange(weaponName, shot.damage, distance),
+      weaponName,
+      holdsCharge(attacker.ppcCapacitors?.[weaponId]),
+    ),
+  );
+  if (input.allShotsHit || !clusterRackSize(weaponId, weaponName, distance))
+    return damage;
+  return (
+    resolveMissileClusterDamage({
+      range: distance,
+      clusterModifier:
+        weaponClusterModifier(weaponId, weaponName, distance) +
+        missileHitModifier(
+          weaponTypeText(weaponId, weaponName),
+          {
+            hasArtemisIV: guidance === 'artemis-iv',
+            hasPrototypeArtemisIV: guidance === 'prototype-artemis-iv',
+            hasArtemisV: guidance === 'artemis-v',
+            hasApollo: isApolloGuided(attacker, weaponId),
+          },
+          { ammoBinId: input.ammoBinId },
+          getPilotClusterModifier({
+            abilities: attacker.abilities,
+            designatedClusterWeaponType: attacker.designatedClusterWeaponType,
+            weaponId,
+            weaponName,
+            range: distance,
+          }),
+        ),
+      weaponId,
+      weaponName,
+      damage,
+      diceRoller: input.diceRoller,
+    }) ?? damage
+  );
+}
+
+/** One weapon of one declaration. */
+function resolveHexShot(
+  start: IGameSession,
+  declared: IHexAttackDeclaredPayload,
+  shot: IWeaponAttackData,
+  diceRoller: DiceRoller,
+  grid: IHexGrid | undefined,
+): IGameSession {
+  const { attackerId, hex, targetKind, range } = declared;
+  const { weaponId, weaponName } = shot;
+  const { turn } = start.currentState;
+  const attacker = entryAt(start.currentState.units, attackerId);
+  const ammoState = attacker.ammoState ?? {};
+  const drawn = firesWithoutAmmo(ammoState, weaponName, weaponId)
+    ? undefined
+    : consumeShotAmmo(
+        ammoState,
+        attackerId,
+        hexShotAmmoFamily(weaponId, weaponName, ammoState),
+        roundsPerShot(weaponId, weaponName),
+        weaponId,
+      );
+  // The bin was emptied or destroyed after the declaration: nothing fires.
+  if (drawn && !drawn.length) return start;
+
+  const roll = rollSkillCheck(
+    diceRoller,
+    hasGunneryAptitude(attacker.abilities),
+  ).total;
+  const toHitNumber = shot.toHitNumber ?? 0;
+  let hit = roll >= toHitNumber;
+  const d6 = d6RollerFromDice(diceRoller);
+  let session = recordWeaponJam(
+    start,
+    attackerId,
+    jamOnAttackRoll({ id: weaponId, name: weaponName }, 1, roll, attacker, d6),
+  );
+  session = queueHeavyGaussRecoil(session, attackerId, weaponName);
+  session = loseChargedPpcOnTwo(session, attackerId, weaponId, roll);
+  const intact = session;
+  session = explodeOnTwo(
+    session,
+    {
+      unitId: attackerId,
+      weaponId,
+      weaponName,
+      mode: undefined,
+      attackRoll: roll,
+    },
+    d6,
+  );
+  const [fed] = drawn ?? [];
+  if (fed) {
+    session = ammoFeedFault(
+      session,
+      {
+        unitId: attackerId,
+        weaponId,
+        weaponName,
+        attackRoll: roll,
+        binId: fed.event.binId,
+        roundsLeft: fed.event.roundsRemaining,
+      },
+      d6,
+    );
+  }
+  if (session !== intact) hit = false;
+
+  const spends = hit || missSpendsAmmoAndHeat(weaponId, weaponName);
+  if (spends) {
+    for (const { event } of drawn ?? []) {
+      session = appendEvent(
+        session,
+        createAmmoConsumedEvent(
+          session.id,
+          session.events.length,
+          turn,
+          GamePhase.WeaponAttack,
+          attackerId,
+          event.binId,
+          event.weaponType,
+          event.roundsConsumed,
+          event.roundsRemaining,
+        ),
+      );
+    }
+  }
+  const damage = hit
+    ? hexShotDamage({
+        shot,
+        attacker,
+        ammoBinId: drawn?.[0]?.event.binId,
+        distance: range,
+        allShotsHit: hexTargetAllShotsHit(targetKind, range),
+        diceRoller,
+      })
+    : 0;
+  session = appendEvent(session, {
+    ...createEventBase(
+      session.id,
+      session.events.length,
+      GameEventType.HexAttackResolved,
+      turn,
+      GamePhase.WeaponAttack,
+      attackerId,
+    ),
+    payload: {
+      attackerId,
+      hex,
+      targetKind,
+      weaponId,
+      weaponName,
+      roll,
+      toHitNumber,
+      hit,
+      damage,
+      heat: spends ? shot.heat : 0,
+      shotsFired: 1,
+    },
+  });
+  const board = effectiveSessionGrid(session, grid);
+  const change =
+    board &&
+    computeHexTargetTerrainChange({
+      grid: board,
+      hex,
+      kind: targetKind,
+      damage,
+      attackerId,
+    });
+  return change
+    ? appendEvent(
+        session,
+        createTerrainChangedEvent(
+          session.id,
+          session.events.length,
+          turn,
+          GamePhase.WeaponAttack,
+          change,
+        ),
+      )
+    : session;
+}
+
+/** Every declaration at a hex this turn that has not been resolved yet. */
+export function resolveHexAttacks(
+  session: IGameSession,
+  diceRoller: DiceRoller,
+  grid: IHexGrid | undefined,
+): IGameSession {
+  const { turn } = session.currentState;
+  const thisTurn = session.events.filter((event) => event.turn === turn);
+  const resolved = new Set(
+    thisTurn
+      .filter((event) => event.type === GameEventType.HexAttackResolved)
+      .map((event) => event.actorId),
+  );
+  return thisTurn
+    .filter(
+      (event) =>
+        event.type === GameEventType.HexAttackDeclared &&
+        !resolved.has(event.actorId),
+    )
+    .reduce((board, event) => {
+      const declared = event.payload as IHexAttackDeclaredPayload;
+      return declared.weaponAttacks.reduce(
+        (next, shot) => resolveHexShot(next, declared, shot, diceRoller, grid),
+        board,
+      );
+    }, session);
+}

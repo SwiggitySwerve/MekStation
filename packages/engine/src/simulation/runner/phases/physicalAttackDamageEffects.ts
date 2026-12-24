@@ -1,9 +1,9 @@
 import type { IGameState } from '@/types/gameplay';
 
 import { applyEvent } from '@/utils/gameplay/gameState';
+import { applyPheromoneImpairment } from '@/utils/gameplay/gameState/physicalAttackResolution';
 import {
   chargeAttackerHitArc,
-  isZweihanderPhysicalAttackType,
   rollMeleeHitLocation,
   splitPhysicalDamageIntoClusters,
 } from '@/utils/gameplay/physicalAttacks';
@@ -11,13 +11,19 @@ import {
   CHAIN_WHIP_SNARE_PSR,
   rollChainWhipSnare,
 } from '@/utils/gameplay/physicalAttacks/chainWhip';
+import { strikingLimb } from '@/utils/gameplay/physicalAttacks/kickLeg';
 import {
   LANCE_PIERCE_CRITICAL_MODIFIER,
   LANCE_PIERCE_DAMAGE,
   rollLancePierce,
 } from '@/utils/gameplay/physicalAttacks/lancePenetration';
-import { rollRetractableBladeBreak } from '@/utils/gameplay/physicalAttacks/retractableBlade';
+import {
+  bladeCriticalLocations,
+  rollRetractableBladeBreak,
+} from '@/utils/gameplay/physicalAttacks/retractableBlade';
+import { destroysVtolRotor } from '@/utils/gameplay/physicalAttacks/rotorStrike';
 import { hasWorkingSpikes } from '@/utils/gameplay/physicalAttacks/spikes';
+import { zweihanderCriticalLocations } from '@/utils/gameplay/physicalAttacks/zweihander';
 import { getWeakLegsCriticalLocations } from '@/utils/gameplay/quirkModifiers';
 import { entryAt } from '@/utils/indexed';
 
@@ -34,8 +40,8 @@ import { applyPhysicalDamage } from './physicalAttackDamageApplication';
 import {
   clearBrushOffSwarmingState,
   removeOneBrushOffINarcPod,
-  zweihanderSelfCriticalLocations,
 } from './physicalAttackHelpers';
+import { applyLegAttackCheck } from './physicalAttackLegCheck';
 import { queuePendingPSR } from './physicalAttackPsr';
 import { applyGrappleState } from './physicalAttackState';
 
@@ -49,6 +55,7 @@ export function applyPhysicalDamageEffects(
   let currentState = applyTargetPhysicalDamage(options);
   currentState = applyPushSpikes({ ...options, state: currentState });
   currentState = applyBladeBreak({ ...options, state: currentState });
+  currentState = applyLegAttackCheck({ ...options, state: currentState });
   currentState = applyWeakLegsChecks(
     { ...options, state: currentState },
     'target',
@@ -56,6 +63,11 @@ export function applyPhysicalDamageEffects(
   currentState = applyChainWhipSnare({ ...options, state: currentState });
   currentState = applyBrushOffHitEffects({ ...options, state: currentState });
   currentState = applyGrappleHitEffects({ ...options, state: currentState });
+  if (options.result.hit && options.attackType === 'pheromone-gas')
+    currentState = {
+      ...currentState,
+      units: applyPheromoneImpairment(currentState.units, options.target.id),
+    };
   currentState = applyTwoHandedZweihanderCriticals({
     ...options,
     state: currentState,
@@ -128,17 +140,41 @@ function applyTargetPhysicalDamage(
     firstHitEdge: options.result.hitLocationEdge,
     manifestsByUnit: options.manifestsByUnit,
     lance: options.attackType === 'lance',
+    gas: options.attackType === 'toxin-gas',
+    destroysRotor: destroysVtolRotor(options.attackType),
     spikes: {
       attackType: options.attackType,
       otherId: options.unitId,
-      limb: options.effectiveLimb,
+      limb: strikingLimb(
+        options.attackType,
+        options.effectiveLimb,
+        options.state.units[options.unitId],
+        options.target,
+      ),
     },
   });
   return applyLancePierce({ ...options, state });
 }
 
 function applyBladeBreak(options: PhysicalAttackResolutionOptions): IGameState {
-  const { events, state, unitId } = options;
+  const { events, unitId } = options;
+  const state = applyPhysicalCriticalHits({
+    state: options.state,
+    events,
+    gameId: options.gameId,
+    unitId: options.target.id,
+    sourceUnitId: unitId,
+    locations: bladeCriticalLocations(
+      options.attackType,
+      options.result.hit,
+      options.result.hitLocation,
+      options.state.units[options.target.id],
+    ),
+    rollNumber: true,
+    d6Roller: options.d6Roller,
+    optionalRules: options.optionalRules,
+    manifestsByUnit: options.manifestsByUnit,
+  });
   const broken = rollRetractableBladeBreak({
     attackType: options.attackType,
     hit: options.result.hit,
@@ -247,22 +283,17 @@ function applyGrappleHitEffects(
 function applyTwoHandedZweihanderCriticals(
   options: PhysicalAttackResolutionOptions,
 ): IGameState {
-  if (
-    !options.declaredTwoHandedZweihander ||
-    options.result.restrictionReasonCode !== undefined ||
-    !isZweihanderPhysicalAttackType(options.attackType)
-  ) {
-    return options.state;
-  }
   return applyPhysicalCriticalHits({
     state: options.state,
     events: options.events,
     gameId: options.gameId,
     unitId: options.unitId,
-    locations: zweihanderSelfCriticalLocations(
-      options.attackType,
+    locations: zweihanderCriticalLocations(
+      options.attackInput,
+      options.result,
       options.effectiveLimb,
     ),
+    rollNumber: true,
     d6Roller: options.d6Roller,
     optionalRules: options.optionalRules,
     sourceUnitId: options.unitId,

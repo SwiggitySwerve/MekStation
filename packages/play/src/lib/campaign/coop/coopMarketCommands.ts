@@ -167,8 +167,6 @@ const HIRE_REFUSAL_SENTENCES: Readonly<Record<string, string>> = {
 
 const ACCEPT_REFUSAL_SENTENCES: Readonly<Record<string, string>> = {
   ...SHARED_REFUSAL_SENTENCES,
-  'insufficient-standing':
-    "The campaign's standing with this employer is too low to accept.",
   'offer-not-found': "This contract is no longer on the host's market.",
   'offer-consumed': 'This contract has already been accepted.',
   'offer-declined': 'This contract was declined and cannot be accepted.',

@@ -2,22 +2,31 @@ import type {
   Facing,
   IGameSession,
   IHexCoordinate,
+  IHexGrid,
   IMovementCapability,
 } from '@/types/gameplay';
 
-import { GamePhase, MovementType } from '@/types/gameplay';
+import { GamePhase, LockState, MovementType } from '@/types/gameplay';
 
+import { swarmHostId } from './battlearmor/swarm';
 import {
   createMovementDeclaredEvent,
+  createMovementLockedEvent,
   type IMovementDeclaredEventOptions,
 } from './gameEvents';
 import { assertActiveUnit } from './gameSessionActivation';
 import { appendEvent } from './gameSessionEvents';
+import {
+  mayMoveOnAfterFall,
+  orderOfTheTurn,
+} from './movement/movingOnAfterFall';
 import { canDeclareGroundRoute } from './movement/occupancy';
 
 export interface IDeclareMovementOptions extends IMovementDeclaredEventOptions {
   /** Server or local engine input for occupancy. Never copied into an event. */
   readonly movementByUnit?: ReadonlyMap<string, IMovementCapability>;
+  /** The board, so occupancy sees how deep each hex is. Never copied either. */
+  readonly grid?: IHexGrid;
 }
 
 type DeclareMovement = (
@@ -57,7 +66,10 @@ export const declareMovement: DeclareMovement = (...args) => {
   }
 
   assertActiveUnit(session, unitId);
-  const { movementByUnit, ...eventOptions } = options ?? {};
+  if (swarmHostId(unit) !== undefined) {
+    throw new Error('A swarming squad moves only with its host');
+  }
+  const { movementByUnit, grid, ...eventOptions } = options ?? {};
   if (
     !canDeclareGroundRoute(
       session.currentState,
@@ -66,12 +78,23 @@ export const declareMovement: DeclareMovement = (...args) => {
       movementType === MovementType.Jump,
       path,
       movementByUnit,
+      grid,
     )
   ) {
     throw new Error('Movement route is occupied');
   }
   const sequence = session.events.length;
   const { turn } = session.currentState;
+  const { heatGenerated: heatAdded, ...ofTheTurn } = orderOfTheTurn(
+    session,
+    unit,
+    {
+      heatGenerated,
+      hexesMoved: eventOptions.hexesMoved,
+      standFailed:
+        eventOptions.standUpAttempt && !eventOptions.standUpSucceeded,
+    },
+  );
   const event = createMovementDeclaredEvent(
     session.id,
     sequence,
@@ -82,10 +105,37 @@ export const declareMovement: DeclareMovement = (...args) => {
     facing,
     movementType,
     mpUsed,
-    heatGenerated,
+    heatAdded,
     path,
-    eventOptions,
+    { ...eventOptions, ...ofTheTurn },
   );
 
   return appendEvent(session, event);
 };
+
+/**
+ * End the unit's movement, unless a fall leaves it free to move on. Appends the
+ * lock without the active-unit check: a fall may have put the unit out.
+ */
+export function lockMovementUnlessMovingOn(
+  session: IGameSession,
+  unitId: string,
+  capability: IMovementCapability | null | undefined,
+): IGameSession {
+  const unit = session.currentState.units[unitId];
+  if (
+    unit?.lockState === LockState.Locked ||
+    mayMoveOnAfterFall(unit, capability)
+  ) {
+    return session;
+  }
+  return appendEvent(
+    session,
+    createMovementLockedEvent(
+      session.id,
+      session.events.length,
+      session.currentState.turn,
+      unitId,
+    ),
+  );
+}

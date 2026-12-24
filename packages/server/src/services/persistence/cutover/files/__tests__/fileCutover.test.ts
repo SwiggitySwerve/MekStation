@@ -486,6 +486,53 @@ describe('backupFiles and restoreFiles', () => {
     ).toBe(false);
   });
 
+  it.each([
+    ['a backup', 'backup'],
+    ['a restore', 'restore'],
+  ])(
+    'leaves no partly written file when %s is interrupted',
+    async (_label, operation) => {
+      const source = await makeRoot('src');
+      const backupRoot = await makeRoot('backup', {});
+      const target = await makeRoot('target', {});
+      const input = { sourceRoot: source, backupRoot, files: REQUESTS };
+      if (operation === 'restore') await backupFiles(input);
+      const written =
+        operation === 'restore'
+          ? target
+          : path.join(backupRoot, BACKUP_FILES_DIR);
+      const destination = path.join(written, 'exports', 'lance.mekbundle');
+      const writeFile = fs.writeFile;
+      let visibleWhileWriting: boolean | undefined;
+      // Writes half of the bundle's bytes, then fails like a full disk.
+      const spy = jest
+        .spyOn(fs, 'writeFile')
+        .mockImplementation(async (file, data, options) => {
+          if (
+            !Buffer.from(data as Uint8Array).equals(
+              Buffer.from(TREE['exports/lance.mekbundle']),
+            )
+          ) {
+            return writeFile(file, data, options);
+          }
+          await writeFile(file, (data as Uint8Array).slice(0, 40), options);
+          visibleWhileWriting = await exists(destination);
+          throw Object.assign(new Error('disk full'), { code: 'ENOSPC' });
+        });
+      const run = () =>
+        operation === 'restore'
+          ? restoreFiles({ backupRoot, targetRoot: target })
+          : backupFiles(input);
+
+      await expect(run()).rejects.toThrow('disk full');
+      spy.mockRestore();
+
+      expect(visibleWhileWriting).toBe(false);
+      expect(await fs.readdir(path.dirname(destination))).toEqual([]);
+      expect((await run()).ok).toBe(true);
+    },
+  );
+
   it('refuses overlapping roots', async () => {
     const source = await makeRoot('src');
     const nested = path.join(source, 'backup');

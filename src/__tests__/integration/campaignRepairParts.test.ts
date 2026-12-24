@@ -17,6 +17,7 @@ import {
   useCampaignStore as campaignStore,
 } from '@/stores/campaign/useCampaignStore';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
+import { campaignDateFrom } from '@/types/campaign/campaignStart';
 import { Money } from '@/types/campaign/Money';
 
 const UNIT = 'roster-1';
@@ -61,7 +62,10 @@ function componentTicket(name: string): IRepairTicket {
 
 function seed(updates: Partial<ICampaign> = {}): ICampaign {
   const store = campaignStore();
-  store.getState().createCampaign('Parts', 'mercenary');
+  // A year in which every part ordered here is on sale.
+  store.getState().createCampaign('Parts', 'mercenary', undefined, {
+    startDate: campaignDateFrom('3062-01-01'),
+  });
   const base = store.getState().campaign!;
   store.getState().updateCampaign({
     options: { ...base.options, useAcquisitionSystem: true },
@@ -146,8 +150,8 @@ it('names every part a damaged unit needs so each can be ordered', () => {
   const needs = partsNeeded(repairQueue, [], undefined);
   expect(needs.map((need) => [need.partName, need.quantity])).toEqual([
     ['Armor Points', 7],
-    ['Internal Structure (CT)', 3],
-    ['Ammo Rounds (ct-3-ammo-lrm-20)', 5],
+    ['Internal Structure, Center Torso', 3],
+    ['LRM 20 Ammo, Center Torso', 5],
   ]);
   for (const need of needs)
     addAcquisitionRequest({ ...need, availability: AvailabilityRating.A });

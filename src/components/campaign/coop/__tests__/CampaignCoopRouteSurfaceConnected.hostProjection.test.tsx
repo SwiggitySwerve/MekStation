@@ -16,7 +16,6 @@
 
 import { act, cleanup, render, screen } from '@testing-library/react';
 
-import type { ICampaignAuthoritativeFold } from '@/lib/campaign/coop/campaignAuthoritativeFold';
 import type {
   CampaignSyncFrameHandler,
   ICampaignSyncTransport,
@@ -30,7 +29,7 @@ import type {
 } from '@/types/campaign/CampaignSync';
 import type { IServerMessage } from '@/types/multiplayer/Protocol';
 
-import { QUIET_WINDOW_MS } from '@/components/campaign/coop/useCampaignApplicationConsumer';
+import { QUIET_WINDOW_MS } from '@/components/campaign/coop/useCampaignQuietWatch';
 import {
   _resetCampaignSyncTransportsForTest,
   connectCampaignSyncTransport,
@@ -77,37 +76,6 @@ jest.mock('@/lib/campaign/coop/coopRuntimeSession', () => {
     ...actual,
     openCoopRuntimeSession: jest.fn().mockResolvedValue(null),
     subscribeCoopPendingProposals: jest.fn(() => () => undefined),
-  };
-});
-
-// The host fold is a ref inside the surface; the folds it is built from stay
-// real and are recorded, so a row can read the GM's launch facts at the
-// moment an ACK leaves. `mockDropLiveFact` injects an incorrect adjunct.
-const mockHostFolds: ICampaignAuthoritativeFold[] = [];
-/** The fold each hydration started from: EMPTY unless a lineage continued. */
-const mockHydrationInputs: ICampaignAuthoritativeFold[] = [];
-let mockDropLiveFact = false;
-jest.mock('@/lib/campaign/coop/campaignAuthoritativeFold', () => {
-  const actual = jest.requireActual(
-    '@/lib/campaign/coop/campaignAuthoritativeFold',
-  );
-  const recorded =
-    (name: 'foldCampaignHydration' | 'foldCampaignEvent') =>
-    (...args: unknown[]) => {
-      if (name === 'foldCampaignHydration') {
-        mockHydrationInputs.push(args[0] as ICampaignAuthoritativeFold);
-      }
-      let fold = actual[name](...args) as ICampaignAuthoritativeFold | null;
-      if (fold && name === 'foldCampaignEvent' && mockDropLiveFact) {
-        fold = { ...fold, launchFacts: fold.launchFacts?.slice(0, -1) };
-      }
-      if (fold) mockHostFolds.push(fold);
-      return fold;
-    };
-  return {
-    ...actual,
-    foldCampaignHydration: recorded('foldCampaignHydration'),
-    foldCampaignEvent: recorded('foldCampaignEvent'),
   };
 });
 
@@ -695,11 +663,8 @@ function launchFact(sequence: number): ICampaignEvent {
   } as ICampaignEvent;
 }
 
-/** A hydration baseline plus its complete launch bundle. */
-function hydrationFrame(
-  balance: number,
-  hydrationFacts: readonly ICampaignEvent[] = [],
-): IServerMessage {
+/** A join baseline at sequence -1. */
+function joinBaselineFrame(balance: number): IServerMessage {
   return {
     kind: 'CampaignSnapshot',
     matchId: MATCH_ID,
@@ -716,7 +681,6 @@ function hydrationFrame(
         state: { ...createEmptyCampaignState(CAMPAIGN_ID), balance },
       },
     },
-    hydrationFacts: [...hydrationFacts],
   } as IServerMessage;
 }
 
@@ -840,9 +804,6 @@ describe('CampaignCoopRouteSurfaceConnected - a GM on its live bound transport (
     useCampaignMirrorStore.getState().reset();
     resetCampaignStore();
     window.sessionStorage.clear();
-    mockHostFolds.length = 0;
-    mockHydrationInputs.length = 0;
-    mockDropLiveFact = false;
     for (const matchId of [MATCH_ID, OTHER_MATCH_ID]) {
       storeCoopCampaignToken({
         matchId,
@@ -1056,7 +1017,7 @@ describe('CampaignCoopRouteSurfaceConnected - a GM on its live bound transport (
     jest.useFakeTimers();
     const first = await mountHost();
     await settled();
-    await delivered(connection, hydrationFrame(800_000, [launchFact(2)]));
+    await delivered(connection, joinBaselineFrame(800_000));
     await delivered(connection, eventFrame(launchFact(3)));
 
     first.unmount();
@@ -1084,7 +1045,7 @@ describe('CampaignCoopRouteSurfaceConnected - a GM on its live bound transport (
     await mountHost();
     await settled();
 
-    await delivered(connection, hydrationFrame(800_000));
+    await delivered(connection, joinBaselineFrame(800_000));
     await elapse(2 * QUIET_WINDOW_MS);
 
     expect(connection.connects).toHaveLength(1);
@@ -1155,7 +1116,7 @@ describe('CampaignCoopRouteSurfaceConnected - a GM on its live bound transport (
     await settled();
     first.unmount();
 
-    await inject(connection, hydrationFrame(800_000, [launchFact(2)]));
+    await inject(connection, joinBaselineFrame(800_000));
     await mountHost();
     await settled();
     await elapse(QUIET_WINDOW_MS - 1);
@@ -1172,7 +1133,7 @@ describe('CampaignCoopRouteSurfaceConnected - a GM on its live bound transport (
     jest.useFakeTimers();
     const first = await mountHost();
     await settled();
-    await delivered(connection, hydrationFrame(800_000, [launchFact(2)]));
+    await delivered(connection, joinBaselineFrame(800_000));
     await delivered(connection, eventFrame(launchFact(3)));
     first.unmount();
 
@@ -1195,7 +1156,7 @@ describe('CampaignCoopRouteSurfaceConnected - a GM on its live bound transport (
     const connection = installReusedBoundTransport();
     const first = await mountHost();
     await settled();
-    await inject(connection, hydrationFrame(800_000));
+    await inject(connection, joinBaselineFrame(800_000));
     await settled();
     await inject(connection, eventFrame(fundsEvent(1, 750_000)));
     await settled();

@@ -9,6 +9,7 @@ import {
   type LogKind,
   LogMoney,
 } from '@/components/ui/LogKind';
+import { displayPartNames } from '@/lib/campaign/repair/partDisplayName';
 import { withWholeCBills } from '@/types/campaign/Money';
 
 import { campaignLogLine, type ICampaignLogPart } from './campaignLogLine';
@@ -24,10 +25,26 @@ export function CampaignLogWords({
   readonly parts: readonly ICampaignLogPart[];
   readonly rowKind: LogKind;
 }): React.ReactElement {
+  // The icon says "Contract", so what is left starts the sentence. After any
+  // other word stands a name, which keeps its own letters.
+  const start =
+    rowKind === 'contract'
+      ? parts.findIndex(({ kind }) => kind !== rowKind)
+      : -1;
   return (
     <>
       {parts.map(({ text, kind }, index) => {
-        if (!kind) return <LogMoney key={index} text={text} />;
+        if (!kind)
+          return (
+            <LogMoney
+              key={index}
+              text={
+                index === start
+                  ? text.charAt(0).toUpperCase() + text.slice(1)
+                  : text
+              }
+            />
+          );
         if (kind === rowKind)
           return (
             <span key={index} className="sr-only">
@@ -56,7 +73,7 @@ export function CampaignLogRow({
   React.ComponentProps<typeof KindLogRow>,
   'kind' | 'word' | 'text' | 'title'
 >): React.ReactElement {
-  const message = withWholeCBills(entry.message);
+  const message = displayPartNames(withWholeCBills(entry.message));
   const { kind, parts, outcome } = campaignLogLine(entry.category, message);
   return (
     <KindLogRow

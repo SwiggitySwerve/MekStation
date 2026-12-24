@@ -7,4 +7,10 @@
  */
 
 // Re-export everything from the canonical source
-export { Era, ALL_ERAS, getEraForYear, isYearInEra } from '../temporal/Era';
+export {
+  Era,
+  ALL_ERAS,
+  getEraForYear,
+  getUnitEra,
+  isYearInEra,
+} from '../temporal/Era';

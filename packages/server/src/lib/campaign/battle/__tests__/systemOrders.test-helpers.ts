@@ -3,7 +3,12 @@ import { findBattle } from '@/__tests__/helpers/findBattle';
 import { readCatalogUnit } from '@/engine/__tests__/catalogBattle';
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { campaignActivation } from '@/lib/campaign/battle/campaignAction';
-import { GamePhase, GameSide } from '@/types/gameplay';
+import {
+  GamePhase,
+  GameSide,
+  TerrainType,
+  type IHexTerrain,
+} from '@/types/gameplay';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 import { mayOrderTurretJamCleared } from '@/utils/gameplay/vehicleTurretLifecycle';
 import {
@@ -31,6 +36,7 @@ export function battleOf(
   opponent: string,
   seed = 1,
   abilities?: readonly string[],
+  hexTerrain?: readonly IHexTerrain[],
 ): ICampaignBattle {
   const { session, deployment } = open({
     sequencedTurns: true,
@@ -48,6 +54,7 @@ export function battleOf(
     matchId: session.id,
     startedAt: session.createdAt,
     config: session.config,
+    hexTerrain,
     deployment: {
       ...deployment,
       playerAdapted: [adapted(player, GameSide.Player, playerId)],
@@ -105,6 +112,22 @@ export const capacitorBattle = (): ICampaignBattle =>
 
 export const tankBattle = (): ICampaignBattle =>
   holdUntil(battleOf(DEMOLISHER, ATLAS), GamePhase.WeaponAttack, playerId);
+
+/** The same tank with a belt of heavy woods between it and the Atlas. */
+export const blindTankBattle = (): ICampaignBattle => {
+  const woods: IHexTerrain[] = [-1, 0, 1].flatMap((r) =>
+    Array.from({ length: 11 }, (_, index) => ({
+      coordinate: { q: index - 5, r },
+      elevation: 0,
+      features: [{ type: TerrainType.HeavyWoods, level: 2 }],
+    })),
+  );
+  return holdUntil(
+    battleOf(DEMOLISHER, ATLAS, 1, undefined, woods),
+    GamePhase.WeaponAttack,
+    playerId,
+  );
+};
 
 /** A tank with a supercharger, about to move. */
 export const boosterBattle = (): ICampaignBattle =>

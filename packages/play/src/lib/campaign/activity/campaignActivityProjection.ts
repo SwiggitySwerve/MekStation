@@ -140,7 +140,9 @@ function describeCampaignFact(
       const { pilot, cost } = event.payload;
       return {
         category: 'personnel',
-        message: `Hired ${pilot.name} for ${formatCBills(cost)}`,
+        message: cost
+          ? `Hired ${pilot.name} for ${formatCBills(cost)}`
+          : `Hired ${pilot.name}`,
       };
     }
     case 'ContractAccepted': {

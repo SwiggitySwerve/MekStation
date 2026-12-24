@@ -28,6 +28,7 @@ import {
   renderPendingCampaignPage,
   useCampaignPageShell,
 } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
+import { plural } from '@/utils/formatting/plural';
 
 type SystemAnnotationTone = 'safe' | 'warn' | 'risk';
 
@@ -202,7 +203,7 @@ function CampaignStarmap({
           label: 'Elapsed',
           value: (
             <span data-testid="starmap-elapsed-days">
-              {travelPreview?.elapsedDays ?? 0} days
+              {plural(travelPreview?.elapsedDays ?? 0, 'day')}
             </span>
           ),
         },
@@ -213,7 +214,9 @@ function CampaignStarmap({
                 label: 'Travel Fees',
                 value: (
                   <span data-testid="starmap-travel-fees">
-                    {travelPreview.travelFees.format()}
+                    {campaign.options.payForTransport === false
+                      ? 'Free'
+                      : travelPreview.travelFees.format()}
                   </span>
                 ),
               },

@@ -12,6 +12,12 @@ import {
 } from '@/constants/scenario/battleConditions';
 import { TerrainPreset } from '@/types/encounter';
 import { normalizeUnitReferenceSafe } from '@/types/unit/UnitReference';
+import {
+  MINEFIELD_HELP,
+  MINEFIELD_OPTIONS,
+  minefieldChoiceId,
+  minefieldSettingOf,
+} from '@/utils/gameplay/minefields/minefieldSetting';
 
 function resolveAssignedUnitName(
   unitNameByRef: ReadonlyMap<string, string>,
@@ -197,7 +203,7 @@ export function ForceCard({
           </div>
         ) : (
           <p className="text-text-theme-muted text-sm">
-            {forceRef.unitCount} units assigned
+            {plural(forceRef.unitCount, 'unit')} assigned
           </p>
         )}
       </div>
@@ -355,6 +361,23 @@ export function MapConfigEditor({
           />
         </div>
         <div className="mt-4">
+          <Select
+            label="Minefields"
+            id="minefields-select"
+            data-testid="minefields-select"
+            description={MINEFIELD_HELP}
+            value={minefieldChoiceId(mapConfig.minefields)}
+            disabled={disabled}
+            // `null`, not absent: an update keeps every key it does not name.
+            onChange={(e) =>
+              onChange({
+                minefields: minefieldSettingOf(e.target.value) ?? null,
+              })
+            }
+            options={[...MINEFIELD_OPTIONS]}
+          />
+        </div>
+        <div className="mt-4">
           <BattleConditionsControls
             conditions={mapConfig.conditions}
             disabled={disabled}
@@ -375,5 +398,6 @@ export {
   ScenarioRulesEditor,
   SCENARIO_OPTIONAL_RULES,
 } from './ScenarioRulesEditor';
+import { plural } from '@/utils/formatting/plural';
 export { ScenarioTemplateCard } from './ScenarioTemplateCard';
 export { SkirmishLauncher } from './SkirmishLauncher';

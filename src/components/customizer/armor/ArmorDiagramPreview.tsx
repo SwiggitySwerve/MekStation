@@ -9,19 +9,18 @@ import React, { useState, useMemo } from 'react';
 
 import type { MechConfigType } from '@/types/construction/MechConfigType';
 
-import { SchematicDiagram } from '@/components/armor/schematic';
-import { AppIcon } from '@/components/ui/AppIcon';
 import {
   ArmorDiagramVariant,
-  ArmorDiagramMode,
   resolveArmorDiagramVariant,
 } from '@/stores/useCustomizerSettingsStore';
 import { MechLocation } from '@/types/construction';
-import {
-  getSampleArmorData,
-  SAMPLE_BIPED_ARMOR_DATA,
-} from '@/utils/armor/armorDataRegistry';
+import { getSampleArmorData } from '@/utils/armor/armorDataRegistry';
 
+import {
+  VARIANT_NAMES,
+  VARIANT_DESCRIPTIONS,
+  VARIANT_IDS,
+} from './shared/VariantConstants';
 import {
   CleanTechDiagram,
   NeonOperatorDiagram,
@@ -29,15 +28,6 @@ import {
   PremiumMaterialDiagram,
   MegaMekDiagram,
 } from './variants';
-
-// Backward compatibility alias
-const SAMPLE_ARMOR_DATA = SAMPLE_BIPED_ARMOR_DATA;
-
-import {
-  VARIANT_NAMES,
-  VARIANT_DESCRIPTIONS,
-  VARIANT_IDS,
-} from './shared/VariantConstants';
 
 /**
  * Variant metadata
@@ -200,123 +190,6 @@ export function ArmorDiagramPreview({
       >
         {renderDiagram()}
       </div>
-    </div>
-  );
-}
-
-/**
- * Mode metadata
- */
-const DIAGRAM_MODE_INFO: Record<
-  ArmorDiagramMode,
-  { name: string; description: string; features: string[] }
-> = {
-  schematic: {
-    name: 'Schematic',
-    description: 'Grid-based layout with anatomical positioning',
-    features: [
-      'CSS grid layout',
-      'Color-coded health bars',
-      'Front/rear split display',
-      'Desktop and mobile layouts',
-    ],
-  },
-  silhouette: {
-    name: 'Silhouette',
-    description: 'SVG mech outline with visual styling',
-    features: [
-      'Realistic mech silhouette',
-      'Multiple style variants',
-      'Interactive hover states',
-      'Visual armor fill indicators',
-    ],
-  },
-};
-
-interface ArmorDiagramModePreviewProps {
-  /** Currently selected mode */
-  selectedMode: ArmorDiagramMode;
-  /** Callback when a mode is selected */
-  onSelectMode: (mode: ArmorDiagramMode) => void;
-  /** Optional: className */
-  className?: string;
-}
-
-/**
- * Side-by-side mode preview for selection
- */
-export function ArmorDiagramModePreview({
-  selectedMode,
-  onSelectMode,
-  className = '',
-}: ArmorDiagramModePreviewProps): React.ReactElement {
-  const [selectedLocation, setSelectedLocation] = useState<MechLocation | null>(
-    null,
-  );
-  const modes: ArmorDiagramMode[] = ['schematic', 'silhouette'];
-
-  const handleLocationClick = (location: MechLocation) => {
-    setSelectedLocation((prev) => (prev === location ? null : location));
-  };
-
-  return (
-    <div className={`grid grid-cols-1 gap-4 lg:grid-cols-2 ${className}`}>
-      {modes.map((mode) => {
-        const info = DIAGRAM_MODE_INFO[mode];
-        const isSelected = selectedMode === mode;
-
-        return (
-          <div
-            key={mode}
-            className={`cursor-pointer overflow-hidden rounded-lg border-2 p-3 transition-all ${
-              isSelected
-                ? 'border-accent bg-accent/5'
-                : 'border-border-theme-subtle hover:border-border-theme bg-surface-base/30'
-            }`}
-            onClick={() => onSelectMode(mode)}
-          >
-            <div className="mb-2 flex items-center justify-between">
-              <div>
-                <div className="text-text-theme-primary text-sm font-medium">
-                  {info.name}
-                </div>
-                <div className="text-text-theme-secondary text-xs">
-                  {info.description}
-                </div>
-              </div>
-              {isSelected && (
-                <div className="bg-accent flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-full">
-                  <AppIcon
-                    name="check"
-                    size="inline"
-                    className="h-3 w-3 text-white"
-                    aria-hidden="true"
-                  />
-                </div>
-              )}
-            </div>
-            {/* Preview container */}
-            <div className="relative h-[280px] overflow-hidden">
-              <div className="absolute top-0 left-1/2 origin-top -translate-x-1/2 scale-50">
-                {mode === 'schematic' ? (
-                  <SchematicDiagram
-                    armorData={SAMPLE_ARMOR_DATA}
-                    selectedLocation={selectedLocation}
-                    onLocationClick={handleLocationClick}
-                  />
-                ) : (
-                  <CleanTechDiagram
-                    armorData={SAMPLE_ARMOR_DATA}
-                    selectedLocation={selectedLocation}
-                    unallocatedPoints={12}
-                    onLocationClick={handleLocationClick}
-                  />
-                )}
-              </div>
-            </div>
-          </div>
-        );
-      })}
     </div>
   );
 }

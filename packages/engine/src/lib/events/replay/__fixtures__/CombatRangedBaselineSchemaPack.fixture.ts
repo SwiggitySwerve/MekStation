@@ -172,6 +172,35 @@ export const VALID_COMBAT_RANGED_EVENT_PAYLOADS: Readonly<
     roll: 8,
     targetNumber: 7,
   },
+  hex_attack_declared: {
+    attackerId: 'player-1-atlas-as7-d',
+    hex: { q: 2, r: -1 },
+    targetKind: 'woods',
+    range: 4,
+    weaponAttacks: [
+      {
+        weaponId: 'weapon-ml-1',
+        weaponName: 'Medium Laser',
+        damage: 5,
+        heat: 3,
+        toHitNumber: 4,
+        modifiers: [],
+      },
+    ],
+  },
+  hex_attack_resolved: {
+    attackerId: 'player-1-atlas-as7-d',
+    hex: { q: 2, r: -1 },
+    targetKind: 'woods',
+    weaponId: 'weapon-ml-1',
+    weaponName: 'Medium Laser',
+    roll: 8,
+    toHitNumber: 4,
+    hit: true,
+    damage: 5,
+    heat: 3,
+    shotsFired: 1,
+  },
 });
 
 /**

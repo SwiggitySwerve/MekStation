@@ -33,7 +33,7 @@ async function open(files: File[]) {
       <UnitImportDialog onClose={onClose} onImported={onImported} />
     </ToastProvider>,
   );
-  await user.upload(screen.getByLabelText('Unit file'), files);
+  await user.upload(screen.getByLabelText('Unit File'), files);
   return { user, onImported, onClose, view };
 }
 
@@ -81,7 +81,7 @@ it('lists every file, keeps a bad one from stopping the rest, and imports them i
   expect(onImported).toHaveBeenCalledTimes(1);
   expect(onImported).toHaveBeenCalledWith('custom-atlas');
   // The files are fixed once anything was sent.
-  expect(screen.queryByLabelText('Unit file')).toBeNull();
+  expect(screen.queryByLabelText('Unit File')).toBeNull();
   expect(screen.queryByRole('button', { name: /^Import \d/ })).toBeNull();
 });
 
@@ -116,7 +116,7 @@ it('retries only the failed line and imports a taken one under the edited name',
   await waitFor(() => expect(line('Wasp.mtf')).toHaveTextContent('Imported'));
   expect(post).toHaveBeenCalledTimes(3);
 
-  const field = screen.getByLabelText('New variant for Atlas AS7-D');
+  const field = screen.getByLabelText('New Variant for Atlas AS7-D');
   expect(field).toHaveValue('AS7-D-Custom-1');
   await user.clear(field);
   await user.type(field, 'AS7-D-Mine{Enter}');

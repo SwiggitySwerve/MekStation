@@ -11,10 +11,6 @@ import {
   buildSlotsByLocation,
   getLocationsForConfiguration,
   getLocationDisplayName,
-  createSlotLocationEntry,
-  getTotalSlotsUsed,
-  getTotalSlotsAvailable,
-  getOverflowLocations,
   LOCATION_DISPLAY_NAMES,
   type IEquipmentSlotInfo,
 } from '@/utils/validation/slotValidationUtils';
@@ -222,92 +218,6 @@ describe('Slot Validation Utilities', () => {
       expect(getLocationDisplayName(MechLocation.FRONT_LEFT_LEG)).toBe(
         'Front Left Leg',
       );
-    });
-  });
-
-  describe('createSlotLocationEntry', () => {
-    it('should create valid slot location entry', () => {
-      const entry = createSlotLocationEntry(5, 12, 'Left Arm');
-
-      expect(entry.used).toBe(5);
-      expect(entry.max).toBe(12);
-      expect(entry.displayName).toBe('Left Arm');
-    });
-  });
-
-  describe('getTotalSlotsUsed', () => {
-    it('should sum all used slots', () => {
-      const equipment: IEquipmentSlotInfo[] = [
-        createMockEquipment(MechLocation.LEFT_ARM, [0, 1, 2]),
-        createMockEquipment(MechLocation.RIGHT_ARM, [0, 1]),
-        createMockEquipment(MechLocation.CENTER_TORSO, [0]),
-      ];
-
-      const slotsByLocation = buildSlotsByLocation(
-        equipment,
-        MechConfiguration.BIPED,
-      );
-      const total = getTotalSlotsUsed(slotsByLocation);
-
-      expect(total).toBe(6);
-    });
-
-    it('should return 0 for empty equipment', () => {
-      const slotsByLocation = buildSlotsByLocation([], MechConfiguration.BIPED);
-      const total = getTotalSlotsUsed(slotsByLocation);
-
-      expect(total).toBe(0);
-    });
-  });
-
-  describe('getTotalSlotsAvailable', () => {
-    it('should sum all max slots', () => {
-      const slotsByLocation = buildSlotsByLocation([], MechConfiguration.BIPED);
-      const total = getTotalSlotsAvailable(slotsByLocation);
-
-      // Biped: Head(6) + CT(12) + LT(12) + RT(12) + LA(12) + RA(12) + LL(6) + RL(6) = 78
-      expect(total).toBe(78);
-    });
-  });
-
-  describe('getOverflowLocations', () => {
-    it('should return empty array when no overflow', () => {
-      const slotsByLocation = buildSlotsByLocation([], MechConfiguration.BIPED);
-      const overflow = getOverflowLocations(slotsByLocation);
-
-      expect(overflow).toEqual([]);
-    });
-
-    it('should detect overflow locations', () => {
-      // Create equipment that exceeds capacity
-      const equipment: IEquipmentSlotInfo[] = [];
-      // Fill head with more than 6 slots worth
-      for (let i = 0; i < 8; i++) {
-        equipment.push(createMockEquipment(MechLocation.HEAD, [i]));
-      }
-
-      const slotsByLocation = buildSlotsByLocation(
-        equipment,
-        MechConfiguration.BIPED,
-      );
-      const overflow = getOverflowLocations(slotsByLocation);
-
-      expect(overflow).toContain('Head');
-    });
-
-    it('should return display names for overflow locations', () => {
-      const equipment: IEquipmentSlotInfo[] = [];
-      for (let i = 0; i < 15; i++) {
-        equipment.push(createMockEquipment(MechLocation.LEFT_ARM, [i]));
-      }
-
-      const slotsByLocation = buildSlotsByLocation(
-        equipment,
-        MechConfiguration.BIPED,
-      );
-      const overflow = getOverflowLocations(slotsByLocation);
-
-      expect(overflow).toContain('Left Arm');
     });
   });
 });

@@ -61,7 +61,6 @@ import {
   createGameSession,
   startGame,
 } from '@/utils/gameplay/gameSession';
-import { resolvePendingPSRs } from '@/utils/gameplay/gameSessionPSRResolution';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import { coordToKey } from '@/utils/gameplay/hexMath';
 import { validateCommittedMovement } from '@/utils/gameplay/movement/commitValidation';
@@ -205,7 +204,7 @@ describe('Finding 1: SimulationRunner hull-down / standing reserve parity for le
     mekLegProfile: 'quad',
   };
 
-  it('C1: hull-down QuadMek MA lateral shift commits standingCost + entryCost, decomposes to lateral (turningMpCost=0), skips phantom Skidding / double Ice, emits Water-1 + RunningDamagedGyro, and consumes 0 commit dice', () => {
+  it('C1: hull-down QuadMek MA lateral shift commits standingCost + entryCost, decomposes to lateral (turningMpCost=0), skips phantom Skidding / double Ice, emits Water-1 + RunningDamagedGyro, and rolls only the mid-move checks', () => {
     // 1. Target Pavement Run: 2 hull-down exit + 1 entry = 3 MP; lateral => 0 Skidding PSRs.
     const pavementGrid = makeGrid({
       [coordToKey(ORIGIN)]: TerrainType.Pavement,
@@ -284,7 +283,7 @@ describe('Finding 1: SimulationRunner hull-down / standing reserve parity for le
     ]);
 
     // 3. Step-1 Run from Pavement into Depth-1 Water with damaged gyro:
-    // 2 hull-down exit + 2 water-1 entry = 4 MP; RunningDamagedGyro then EnteringWater @ movement-step:0, 0 Skidding.
+    // 2 hull-down exit + 2 water-1 entry = 4 MP; EnteringWater then RunningDamagedGyro @ movement-step:0, 0 Skidding.
     const waterGrid = makeGrid({
       [coordToKey(ORIGIN)]: TerrainType.Pavement,
       [coordToKey(LATERAL_RIGHT)]: WATER_1,
@@ -332,14 +331,15 @@ describe('Finding 1: SimulationRunner hull-down / standing reserve parity for le
       }),
     ]);
     expect(psrRecords(waterRun.events)).toEqual([
-      {
-        reasonCode: PSRTrigger.RunningDamagedGyro,
-        additionalModifier: 0,
-        triggerSource: 'movement-step:0',
-      },
+      // Water is rolled where it is met; the running check waits for the end.
       {
         reasonCode: PSRTrigger.EnteringWater,
         additionalModifier: -1,
+        triggerSource: 'movement-step:0',
+      },
+      {
+        reasonCode: PSRTrigger.RunningDamagedGyro,
+        additionalModifier: 0,
         triggerSource: 'movement-step:0',
       },
     ]);
@@ -570,7 +570,7 @@ describe('Finding 2: interactive supplied vs unsupplied Maneuvering Ace lateral 
 
     // End-to-end applyInteractiveSessionMovement: supplied and unsupplied both commit mpUsed=3
     // on Walk/Run from Pavement into Depth-1 Water, emit EnteringWater @ movement-step:0 with 0 Skidding,
-    // and consume exact 2 d6 rolls on PSR resolution.
+    // and consume exact 2 d6 rolls where the water is met.
     for (const includePath of [false, true]) {
       const session = sessionAtMovement({ abilities: ['maneuvering_ace'] });
       const u = session.currentState.units.m1;
@@ -579,9 +579,11 @@ describe('Finding 2: interactive supplied vs unsupplied Maneuvering Ace lateral 
         [coordToKey(u.position)]: TerrainType.Pavement,
         [coordToKey(target)]: WATER_1,
       });
+      const roller = jest.fn(fixed2d6(12));
       const moved = applyInteractiveSessionMovement({
         session,
         grid,
+        diceRoller: roller,
         movementByUnit: new Map([['m1', bipedCap]]),
         unitId: 'm1',
         to: target,
@@ -605,8 +607,6 @@ describe('Finding 2: interactive supplied vs unsupplied Maneuvering Ace lateral 
           triggerSource: 'movement-step:0',
         },
       ]);
-      const roller = jest.fn(fixed2d6(12));
-      resolvePendingPSRs(moved, roller);
       expect(roller).toHaveBeenCalledTimes(2);
     }
 
@@ -615,8 +615,10 @@ describe('Finding 2: interactive supplied vs unsupplied Maneuvering Ace lateral 
     const swampSession = sessionAtMovement({ abilities: ['maneuvering_ace'] });
     const su = swampSession.currentState.units.m1;
     const swampTarget = lateralRightOf(su.position, su.facing);
+    const swampRoller = jest.fn(fixed2d6(12));
     const movedSwamp = applyInteractiveSessionMovement({
       session: swampSession,
+      diceRoller: swampRoller,
       grid: makeGrid({ [coordToKey(swampTarget)]: QUICKSAND }),
       movementByUnit: new Map([['m1', { walkMP: 3, runMP: 5, jumpMP: 0 }]]),
       unitId: 'm1',
@@ -630,10 +632,8 @@ describe('Finding 2: interactive supplied vs unsupplied Maneuvering Ace lateral 
       .find((e) => e.type === GameEventType.MovementDeclared)
       ?.payload as IMovementDeclaredPayload;
     expect(swampDeclared.mpUsed).toBe(3);
-    const swampRoller = jest.fn(fixed2d6(12));
-    const resolvedSwamp = resolvePendingPSRs(movedSwamp, swampRoller);
     expect(swampRoller).toHaveBeenCalledTimes(2);
-    expect(resolvedSwamp.currentState.units.m1.isStuck).toBe(true);
+    expect(movedSwamp.currentState.units.m1.isStuck).toBe(true);
   });
 
   it('C4: Quad MA supplied vs unsupplied parity holds across exact-MP budgets (where projection alone fails), prone stand-up, standalone UnitStood, hull-down exit, conversion reserve, and pavement road bonus', () => {

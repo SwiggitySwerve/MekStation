@@ -33,19 +33,31 @@ import { getAllUnits } from '@/types/campaign/Force';
 import { Money } from '@/types/campaign/Money';
 
 import {
+  type IContractCrew,
+  monthlyContractBase,
+  NO_CREW,
+} from './contracts/contractBase';
+import {
   calculateContractLength,
   contractLengthToDays,
 } from './contracts/contractLength';
 import {
+  contractEmployer,
+  contractSystem,
+  contractTarget,
+} from './contracts/contractLocation';
+import {
   ATB_BASE_PAY_PER_MONTH_BY_TYPE,
   ATB_MIN_CONTRACT_BASE_PAY,
   CBILLS_PER_BV,
+  employersOn,
   PLACEHOLDER_BV_PER_UNIT,
 } from './contracts/contractMarketConstants';
 import {
   buildContractRecord,
   buildOutcomePaymentTerms,
 } from './contracts/contractPayment';
+import { withContractPayOptions } from './contracts/contractPayOptions';
 import {
   defaultRandom,
   type RandomFn,
@@ -56,8 +68,6 @@ import {
   generateRandomDuration,
   generateRandomSalvagePercent,
   randomContractType,
-  randomEmployer,
-  randomSystem,
   randomTarget,
   selectAtBContractType,
   selectFollowupContractType,
@@ -87,7 +97,6 @@ export {
   PLACEHOLDER_BV_PER_UNIT,
   SALVAGE_MAX_PERCENT,
   SALVAGE_MIN_PERCENT,
-  SYSTEMS,
 } from './contracts/contractMarketConstants';
 export type { RandomFn } from './contracts/contractRandomHelpers';
 export {
@@ -95,8 +104,6 @@ export {
   generateRandomDuration,
   generateRandomSalvagePercent,
   randomContractType,
-  randomEmployer,
-  randomSystem,
   randomTarget,
   selectAtBContractType,
 } from './contracts/contractSelection';
@@ -142,8 +149,9 @@ export function calculateAtBBasePayment(
 /**
  * Generate random contracts for a campaign.
  *
- * Creates contracts with random types, employers, targets, systems,
- * and payment terms scaled to the campaign's force BV.
+ * Creates contracts with random types, sides near the company, a system on
+ * their border and payment terms scaled to the campaign's force BV. Needs the
+ * star map (loadStarMap).
  *
  * @param campaign - Campaign to generate contracts for
  * @param count - Number of contracts to generate (default 5)
@@ -168,9 +176,13 @@ export function generateContracts(
 
   for (let i = 0; i < count; i++) {
     const type = randomContractType(random);
-    const employer = randomEmployer(random);
-    const target = randomTarget(employer, random);
-    const system = randomSystem(random);
+    const employer = contractEmployer(campaign, random());
+    const target = contractTarget(campaign, employer, random());
+    const system = contractSystem(
+      campaign,
+      { employer, target, typeName: type },
+      random(),
+    );
     const duration = generateRandomDuration(random);
     const salvagePercent = generateRandomSalvagePercent(random);
 
@@ -198,6 +210,7 @@ export function generateContracts(
  * Generate AtB contracts with 19 contract types, variable lengths, and negotiated clauses.
  *
  * This is the expanded version that uses AtB contract types instead of the 5 legacy types.
+ * Needs the star map (loadStarMap).
  *
  * @param campaign - Campaign to generate contracts for
  * @param count - Number of contracts to generate (default 5)
@@ -205,6 +218,7 @@ export function generateContracts(
  * @param factionStandingMod - Added to every offer's clause rolls (default 0),
  * on top of what each employer's own standing adds
  * @param random - Random function for testability
+ * @param crew - The paid people, for a campaign whose pay rests on them
  * @returns Array of generated contracts with AtB types and clauses
  */
 export function generateAtBContracts(
@@ -214,32 +228,42 @@ export function generateAtBContracts(
   factionStandingMod: number = 0,
   random: RandomFn = defaultRandom,
   idForOffer: (index: number) => string = generateContractId,
+  crew: IContractCrew = NO_CREW,
 ): IContract[] {
   const contracts: IContract[] = [];
+  // Undefined keeps the monthly rate of the kind of work.
+  const monthly = monthlyContractBase(campaign, crew);
 
   for (let i = 0; i < count; i++) {
     const atbType = selectAtBContractType(random);
     const typeDef = CONTRACT_TYPE_DEFINITIONS[atbType];
-    const employer = randomEmployer(random);
-    const target = randomTarget(employer, random);
-    const system = randomSystem(random);
+    const employer = contractEmployer(campaign, random());
+    const target = contractTarget(campaign, employer, random());
+    const system = contractSystem(
+      campaign,
+      { employer, target, type: atbType },
+      random(),
+    );
 
     // Variable contract length
     const lengthMonths = calculateContractLength(atbType, random);
     const durationDays = contractLengthToDays(lengthMonths);
 
-    const basePayment = calculateAtBBasePayment(atbType, durationDays).multiply(
-      getContractPayMultiplier(campaign, employer),
+    const basePayment = (
+      monthly === undefined
+        ? calculateAtBBasePayment(atbType, durationDays)
+        : new Money(Math.round((monthly * durationDays) / 30))
+    ).multiply(getContractPayMultiplier(campaign, employer));
+    const rolled = rollContractTerms(
+      atbType,
+      basePayment,
+      negotiatorSkill +
+        factionStandingMod +
+        getContractNegotiationModifier(campaign, employer),
+      random,
     );
     const terms = contractFieldsFromTerms(
-      rollContractTerms(
-        atbType,
-        basePayment,
-        negotiatorSkill +
-          factionStandingMod +
-          getContractNegotiationModifier(campaign, employer),
-        random,
-      ),
+      withContractPayOptions(campaign.options, rolled),
     );
 
     const contract = buildContractRecord({
@@ -367,7 +391,11 @@ export function generateFollowupContract(
 
   const employer = completedContract.employerId;
   const system = completedContract.systemId;
-  const target = randomTarget(employer, random);
+  const target = randomTarget(
+    employer,
+    random,
+    employersOn(campaign.currentDate),
+  );
   const _forceBV = calculateForceBV(campaign);
 
   // Determine contract type - different from the completed one

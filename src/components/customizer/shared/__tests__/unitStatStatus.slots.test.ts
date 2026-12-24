@@ -1,6 +1,16 @@
-import { describeSlotFill, getSlotFillStatus } from '../unitStatStatus';
+import {
+  describeSlotFill,
+  getSlotFillStatus,
+  getSlotsShown,
+} from '../unitStatStatus';
 
 describe('slot fill readout', () => {
+  it('shows placed slots, and the full demand once it is over capacity', () => {
+    expect(getSlotsShown({ used: 36, total: 78, placed: 31 })).toBe(31);
+    expect(getSlotsShown({ used: 36, total: 78 })).toBe(36);
+    expect(getSlotsShown({ used: 80, total: 78, placed: 31 })).toBe(80);
+  });
+
   const placed = { used: 66, total: 78 };
 
   it('is normal when everything is placed and under capacity', () => {

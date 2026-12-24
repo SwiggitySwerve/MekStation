@@ -7,6 +7,9 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import type { IEncounterOperationResult } from '@/services/encounter/EncounterRepository';
+import type { IEncounter } from '@/types/encounter';
+
 import {
   initializeApiDatabase as initPlayerForceDb,
   rejectMissingQueryString as readPlayerEncounterId,
@@ -14,9 +17,7 @@ import {
   sendOperationFailure as sendPlayerForceFailure,
   type ApiErrorResponse,
 } from '@/api-routes/routeHelpers';
-import { IEncounterOperationResult } from '@/services/encounter/EncounterRepository';
 import { getEncounterService } from '@/services/encounter/EncounterService';
-import { IEncounter } from '@/types/encounter';
 
 const ENCOUNTERS_ID_PLAYER_FORCE_TS_FAILED_TO_SET_PLAYER_FORCE_1 =
   'Failed to set player force';

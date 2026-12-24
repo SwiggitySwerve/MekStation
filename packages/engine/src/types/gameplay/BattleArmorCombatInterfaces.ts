@@ -88,6 +88,10 @@ export interface IBattleArmorCombatState {
   readonly cannotClimbLegs?: true;
   /** Its only jump comes from a mechanical jump booster. */
   readonly jumpsOnBooster?: true;
+  /** Magnetic claws: -1 to swarm, +1 to be shaken off. */
+  readonly hasMagneticClaws?: true;
+  /** Weapon damage while swarming: each trooper's, and the suits' own. */
+  readonly swarmDamage?: { readonly perTrooper: number; readonly flat: number };
   /** How the squad moves when it does not walk or jump. */
   readonly motion?: 'vtol' | 'umu';
 
@@ -311,7 +315,10 @@ export interface ISwarmDismountedPayload {
     | 'dismount_roll'
     | 'go_prone_dislodgement'
     | 'squad_destroyed'
-    | 'target_destroyed';
+    | 'target_destroyed'
+    | 'let_go'
+    | 'host_jumped'
+    | 'host_fell';
   readonly dismountDamage: number;
 }
 

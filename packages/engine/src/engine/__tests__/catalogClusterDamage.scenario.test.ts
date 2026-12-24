@@ -6,6 +6,7 @@
 import type { IAttackResolvedPayload, IGameEvent } from '@/types/gameplay';
 
 import { GameEventType } from '@/types/gameplay';
+import { ATM_GROUPS_OF_SIX } from '@/utils/gameplay/clusterWeapons/atmGroups';
 
 import { adaptUnitFromData } from '../adapters/CompendiumAdapter';
 import {
@@ -32,8 +33,9 @@ function shoot(
   distance: number,
   dice: readonly number[],
   target?: string,
+  rules?: readonly string[],
 ) {
-  const battle = catalogBattle(find(unit), distance, target);
+  const battle = catalogBattle(find(unit), distance, target, rules);
   const weapon = battle.attacker.weapons.find((w) => w.name === weaponName);
   if (!weapon) throw new Error(`No ${weaponName} on ${unit}`);
   const { events } = battle.fire([weapon.id], [...HIT, ...dice]);
@@ -128,10 +130,14 @@ describe('cluster weapons of a catalog unit in battle', () => {
     },
   );
 
-  it('splits an ATM 6 by six points of damage', () => {
+  // TWRulesWeapons.java:65; the Core rule is CoreRulesWeapons.java:62.
+  it.each([
+    [[], [5, 5]],
+    [[ATM_GROUPS_OF_SIX], [6, 4]],
+  ])('with the rules %j splits an ATM 6 into %j', (rules, groups) => {
     // Roll 7, two better for its own guidance: five missiles of two points.
-    const { applied } = shoot('Cougar E', 'ATM 6', 6, SEVEN);
-    expect(applied.map((hit) => hit.damage)).toEqual([6, 4]);
+    const { applied } = shoot('Cougar E', 'ATM 6', 6, SEVEN, undefined, rules);
+    expect(applied.map((hit) => hit.damage)).toEqual(groups);
   });
 
   it('spreads the groups over a vehicle as well', () => {

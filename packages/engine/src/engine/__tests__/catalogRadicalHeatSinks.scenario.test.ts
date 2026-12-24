@@ -7,8 +7,10 @@ import { SeededRandom } from '@/simulation/core';
 import { runHeatPhase } from '@/simulation/runner/phases/postCombatHeat';
 import { GameEventType, GamePhase, type IGameEvent } from '@/types/gameplay';
 import { equipmentOrders } from '@/utils/gameplay/equipmentSwitch';
+import { createCriticalHitResolvedEvent } from '@/utils/gameplay/gameEvents';
 
 import { catalogBattle, type ICatalogBattle } from './catalogBattle';
+import { recordEvent } from './recordEvent';
 
 const LAMENT = 'battlemechs/6-dark-age/experimental/Lament LMT-2R';
 const ORDER = 'radical-heat-sinks';
@@ -138,6 +140,32 @@ describe('a Lament LMT-2R with a Radical Heat Sink System', () => {
     const after = volley(battle, []);
     expect(after.sunk).toEqual([30]);
     expect(after.firing).toEqual([(failed.firing[0] ?? 0) + 2]);
+  });
+
+  it('adds its movement point only from the turn after a hit in the firing', () => {
+    const plain = volley(catalogBattle(LAMENT, 6), []).firing[0];
+    const battle = catalogBattle(LAMENT, 6);
+    const slotIndex = unit(battle).criticalSlotManifest!.right_torso!.findIndex(
+      (slot) => slot.componentName.includes('Radical'),
+    );
+    recordEvent(battle.session, (game, sequence) =>
+      createCriticalHitResolvedEvent({
+        gameId: game.id,
+        sequence,
+        turn: game.currentState.turn,
+        phase: GamePhase.WeaponAttack,
+        unitId: 'attacker',
+        location: 'right_torso',
+        slotIndex,
+        componentType: 'equipment',
+        componentName: 'Radical Heat Sink System',
+        effect: 'destroyed',
+        destroyed: true,
+      }),
+    );
+
+    expect(volley(battle, []).firing).toEqual([(plain ?? 0) + 1]);
+    expect(volley(battle, []).firing).toEqual([(plain ?? 0) + 2]);
   });
 
   it('does not count the system as a heat sink when a critical hits it', () => {

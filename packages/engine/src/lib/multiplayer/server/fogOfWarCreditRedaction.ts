@@ -106,6 +106,23 @@ export function withoutHiddenSource(
   );
 }
 
+/**
+ * An indirect-fire event names the unit that spotted. A hidden one is left
+ * out; the rest of the event, and the stored copy, are unchanged.
+ */
+export function withoutHiddenSpotter(
+  event: IGameEvent,
+  isKnown: UnitKnownToViewer,
+): IGameEvent {
+  const { spotterId } = event.payload as { readonly spotterId?: string | null };
+  return redactHiddenCredit(
+    event,
+    spotterId ?? undefined,
+    Boolean(spotterId && isKnown(spotterId)),
+    ['spotterId'],
+  );
+}
+
 /** Leaves hidden vehicles out of the list of those that shed iNarc pods. */
 export function withoutHiddenSweptUnits(
   event: IGameEvent,

@@ -74,6 +74,15 @@ export interface IUnitDetails
   metadata?: IPageUnitMetadata;
   /** Gun emplacements only. */
   isTurret?: boolean;
+  /** Buildings and handheld weapons. */
+  armorPoints?: number;
+  /** Buildings only, as the next three. */
+  buildingType?: string;
+  buildingClass?: string;
+  height?: number;
+  constructionFactor?: number;
+  source?: string;
+  role?: string;
 }
 
 /**

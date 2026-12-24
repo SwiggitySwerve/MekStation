@@ -60,7 +60,6 @@ import {
   appendInteractiveMovementTerrainEffects,
   buildInteractiveMovementTerrainEvents,
 } from '@/utils/gameplay/gameSessionMovementTerrain';
-import { resolvePendingPSRs } from '@/utils/gameplay/gameSessionPSRResolution';
 import { DEFAULT_COMPONENT_DAMAGE } from '@/utils/gameplay/gameState/initialization';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
 import { coordToKey } from '@/utils/gameplay/hexMath';
@@ -656,7 +655,7 @@ describe('L3-L4: eventPathDecomposition authoritative lateral disambiguation, st
 });
 
 describe('L5: SimulationRunner request/commit end-to-end lateral terrain PSRs, order & dice counts', () => {
-  it('L5a: MA step-1 Run lateral shift from pavement into depth-1 water with damaged gyro emits lateral step, RunningDamagedGyro then EnteringWater, zero phantom Skidding, and 0 dice rolls during commit', () => {
+  it('L5a: MA step-1 Run lateral shift from pavement into depth-1 water with damaged gyro emits lateral step, EnteringWater then RunningDamagedGyro, zero phantom Skidding, and rolls only the water dice during commit', () => {
     const grid = makeGrid({
       [coordToKey(ORIGIN)]: TerrainType.Pavement,
       [coordToKey(LATERAL_RIGHT)]: WATER_1,
@@ -697,18 +696,19 @@ describe('L5: SimulationRunner request/commit end-to-end lateral terrain PSRs, o
       }),
     ]);
     expect(psrRecords(events)).toEqual([
-      {
-        reasonCode: PSRTrigger.RunningDamagedGyro,
-        additionalModifier: 0,
-        triggerSource: 'movement-step:0',
-      },
+      // Water is rolled where it is met; the running check waits for the end.
       {
         reasonCode: PSRTrigger.EnteringWater,
         additionalModifier: -1,
         triggerSource: 'movement-step:0',
       },
+      {
+        reasonCode: PSRTrigger.RunningDamagedGyro,
+        additionalModifier: 0,
+        triggerSource: 'movement-step:0',
+      },
     ]);
-    expect(rngSpy).toHaveBeenCalledTimes(0);
+    expect(rngSpy).toHaveBeenCalledTimes(2);
   });
 
   it('L5b: non-MA commitValidatedMovement with startsAfterStanding=true on pavement/ice keeps turn-forward-turn and emits expected Skidding / double Ice PSRs', () => {
@@ -909,7 +909,7 @@ describe('L6: InteractiveSession & gameSessionMovementTerrain request/commit, PS
       },
     ]);
 
-    // Verify end-to-end append + resolvePendingPSRs dice counts:
+    // Verify end-to-end append dice counts:
     // 1. Water depth 1 (non-auto-fail) -> 2 d6 draws (createD6Roller draws 1 d6 per call).
     session = declareMovement(
       session,
@@ -923,12 +923,14 @@ describe('L6: InteractiveSession & gameSessionMovementTerrain request/commit, PS
       [from, target],
     );
     const beforeTerrain = session.events.length;
+    // Water is rolled where the walk meets it: two dice, at once.
+    const waterDiceRoller = jest.fn(() => 6);
     session = appendInteractiveMovementTerrainEffects(session, {
       grid,
       unitId: 'm1',
       fromFacing: facing,
       capability,
-      d6Roller: () => 1,
+      d6Roller: waterDiceRoller,
     });
     expect(psrRecords(session.events.slice(beforeTerrain))).toEqual([
       {
@@ -937,8 +939,6 @@ describe('L6: InteractiveSession & gameSessionMovementTerrain request/commit, PS
         triggerSource: 'movement-step:0',
       },
     ]);
-    const waterDiceRoller = jest.fn(fixed2d6(12));
-    resolvePendingPSRs(session, waterDiceRoller);
     expect(waterDiceRoller).toHaveBeenCalledTimes(2);
 
     // 2. Depth-2 swamp (quicksand, automaticFailure) on lateral shift:
@@ -967,6 +967,7 @@ describe('L6: InteractiveSession & gameSessionMovementTerrain request/commit, PS
       1,
       [qFrom, qTarget],
     );
+    const quicksandDiceRoller = jest.fn(() => 6);
     quicksandSession = appendInteractiveMovementTerrainEffects(
       quicksandSession,
       {
@@ -974,18 +975,13 @@ describe('L6: InteractiveSession & gameSessionMovementTerrain request/commit, PS
         unitId: 'm1',
         fromFacing: qFacing,
         capability,
-        d6Roller: () => 1,
+        d6Roller: quicksandDiceRoller,
       },
     );
-    const quicksandDiceRoller = jest.fn(fixed2d6(12));
-    const resolvedQuicksand = resolvePendingPSRs(
-      quicksandSession,
-      quicksandDiceRoller,
-    );
     expect(quicksandDiceRoller).toHaveBeenCalledTimes(2);
-    expect(resolvedQuicksand.currentState.units.m1.isStuck).toBe(true);
+    expect(quicksandSession.currentState.units.m1.isStuck).toBe(true);
     expect(
-      resolvedQuicksand.events.some(
+      quicksandSession.events.some(
         (event) =>
           event.type === GameEventType.PSRResolved &&
           (event.payload as { automaticFailure?: boolean }).automaticFailure ===

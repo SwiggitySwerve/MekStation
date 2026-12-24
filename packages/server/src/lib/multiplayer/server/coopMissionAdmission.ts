@@ -7,6 +7,7 @@ import type {
   IMatchUnitBootstrapEntry,
 } from '@/lib/multiplayer/server/IMatchStore';
 import type { IAssignedCatalogUnit } from '@/types/campaign/AssignedDesign';
+import type { CampaignType } from '@/types/campaign/CampaignType';
 import type { SerializedCampaignRosterEntry } from '@/types/campaign/SerializedCampaign';
 import type { IPilotSkills } from '@/types/pilot';
 
@@ -26,8 +27,10 @@ import {
 } from '@/lib/campaign/battle/battleCondition';
 import { openBattles } from '@/lib/campaign/contracts/contractBattles';
 import { COOP_MISSION_UNIT_LIMIT } from '@/lib/campaign/coop/coopMissionMatchConfig';
+import { whyCampaignUnitStaysHome } from '@/lib/campaign/coop/missionForces';
 import { selectBattleOpponents } from '@/lib/campaign/encounter/battleOpponents';
 import { selectOpponentUnits } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.forceUnits';
+import { battleCrewFatigue } from '@/lib/campaign/fatigue/fatigue';
 import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import {
   selectUnitReadiness,
@@ -41,7 +44,7 @@ import {
   listActiveCampaignSessionParticipants,
 } from '@/services/campaignPersistence/CampaignSessionParticipantStore';
 import { hasSoloBinding } from '@/services/campaignPersistence/SoloCampaignStore';
-import { resolveNodeCanonicalUnitStats } from '@/services/forces/ForceRepository.helpers.server';
+import { fieldedBattleValue } from '@/services/forces/ForceRepository.helpers.server';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { getPilotRepository } from '@/services/pilots';
 import { contractBattleIds } from '@/types/campaign/Mission';
@@ -67,6 +70,8 @@ export type CoopUnitRecord = ICampaignUnitRecord & {
   /** Absent for a unit without a known pilot, who fights as Regular. */
   readonly skills?: IPilotSkills;
   readonly pilotAbilities?: PilotAbilityProjection;
+  /** Only in a campaign with fatigue on (`battleCrewFatigue`). */
+  readonly fatiguePoints?: number;
 };
 /** Keyed by roster unit id. */
 export type CoopUnitRecords = ReadonlyMap<string, CoopUnitRecord>;
@@ -106,15 +111,21 @@ function pilotSkills({
   return skills && { gunnery: skills.gunnery, piloting: skills.piloting };
 }
 
-/** From the pilot's own record, or a recruit's offer when there is none yet. */
-function pilotAbilities({
-  pilotId,
-  statblockData,
-}: SerializedCampaignRosterEntry): PilotAbilityProjection {
+/**
+ * From the pilot's own record, or a recruit's offer when there is none yet.
+ * These replace the hosted unit's, so they take the match's rules too.
+ */
+function pilotAbilities(
+  { pilotId, statblockData }: SerializedCampaignRosterEntry,
+  optionalRules: readonly string[] | undefined,
+): PilotAbilityProjection {
   const record = getPilotRepository().getById(pilotId);
   return record
-    ? projectAssignedPilotAbilities(record)
-    : projectSkirmishPilotAbilities({ abilities: statblockData?.abilityIds });
+    ? projectAssignedPilotAbilities(record, optionalRules)
+    : projectSkirmishPilotAbilities(
+        { abilities: statblockData?.abilityIds },
+        optionalRules,
+      );
 }
 
 /** How many battles the saved contract already counts. */
@@ -180,6 +191,15 @@ export function admitCoopMission(
     if (error instanceof SharedRulesForbidden)
       throw new CoopMissionRefusal(403, 'COOP_MISSION_FORBIDDEN');
     throw new CoopMissionRefusal(409, 'COOP_MISSION_RULES_REVIEW_REQUIRED');
+  }
+  // A pick of a unit that stays home no longer counts below, so the launch
+  // says why here instead of asking for the pick again.
+  for (const unitId of mission.contributions
+    .filter((contribution) => contribution.choice === 'deploy')
+    .flatMap((contribution) => contribution.unitIds)) {
+    const why = whyCampaignUnitStaysHome(campaign.record.body, unitId);
+    if (why)
+      throw new CoopMissionRefusal(409, 'COOP_MISSION_UNIT_NOT_READY', why);
   }
   const records = entry.getParticipationRecords(mission.missionId);
   const members = listActiveCampaignSessionParticipants(
@@ -280,13 +300,24 @@ export function admitCoopMission(
     const pilot = storedRoster?.pilots.find(
       (entry) => entry.pilotId === unit.pilotId,
     );
+    const crewFatigue = battleCrewFatigue(
+      {
+        ...campaign.record.body,
+        campaignType: campaign.record.body.campaignType as CampaignType,
+      },
+      pilot && deserializeRosterEntry(pilot),
+      (pilot && getPilotRepository().getById(pilot.pilotId)) ?? null,
+      undefined,
+    );
     unitRecords.set(unitId, {
+      ...(crewFatigue && { fatiguePoints: crewFatigue.points }),
       name: unit.unitName,
       state: campaign.record.body.unitCombatStates[unitId],
       pilotWounds: pilotBattleWounds(pilot && deserializeRosterEntry(pilot)),
       pilotId: pilot?.pilotId,
       skills: pilot && pilotSkills(pilot),
-      pilotAbilities: pilot && pilotAbilities(pilot),
+      pilotAbilities:
+        pilot && pilotAbilities(pilot, body.config?.optionalRules),
     });
   }
   const playerUnits = body.unitBootstrap
@@ -346,13 +377,13 @@ export function admitCoopMission(
     campaign.record.body.missions.find(([id]) => id === mission.missionId)?.[1],
   ).find(({ id }) => id === body.config?.scenarioId);
   const playerBV = battle
-    ? playerUnits.reduce((sum, { unitId, unitRef }) => {
-        const link = { campaignId: mission.campaignId, rosterUnitId: unitId };
-        const stats =
-          resolveNodeCanonicalUnitStats(unitRef, link) ??
-          resolveNodeCanonicalUnitStats(unitRef);
-        return sum + (stats?.bv ?? 0);
-      }, 0)
+    ? fieldedBattleValue(
+        mission.campaignId,
+        playerUnits.map(({ unitId, unitRef }) => ({
+          rosterUnitId: unitId,
+          unitRef,
+        })),
+      )
     : 0;
   const opponents = (
     battle && playerBV > 0

@@ -10,6 +10,17 @@ interface IContractPaymentActivityOptions {
   readonly campaignDay?: number;
   readonly dayId?: string;
   readonly timestamp?: string;
+  /** The entry a payment event follows from, where the caller logs it. */
+  readonly causeOf?: (event: IDayEvent) => string | undefined;
+}
+
+/** The id of the entry for a contract's final payment. */
+export function contractPayoutEntryId(
+  campaignId: string,
+  contractId: string,
+  dayId: string,
+): string {
+  return `act-finances-contract-payout-${campaignId}-${contractId}-${dayId}`;
 }
 
 export function appendContractPaymentActivityEntries(
@@ -60,8 +71,10 @@ export function appendContractPaymentActivityEntries(
     const contractName =
       typeof data.contractName === 'string' ? data.contractName : contractId;
 
+    const causedBy = options.causeOf?.(event);
     append({
-      id: `act-finances-contract-payout-${campaign.id}-${contractId}-${dayId}`,
+      id: contractPayoutEntryId(campaign.id, contractId, dayId),
+      ...(causedBy && { causedBy }),
       category: 'finances',
       timestamp,
       campaignDay,

@@ -103,8 +103,14 @@ describe('planBattleOutcome', () => {
       'contract_payment',
       'faction_standing_changed',
       'faction_standing_changed',
+      'personnel_news',
     ]);
     expect(plan.events[0]?.data?.battleRecordPilotIds).toEqual(['pilot-1']);
+    // The standing lines name the contract whose end moved them.
+    expect(plan.events.slice(-3, -1).map((e) => e.data?.contractId)).toEqual([
+      'contract-1',
+      'contract-1',
+    ]);
     expect(plan.summary).toEqual({
       matchId: 'match-1',
       pilotsUpdated: ['pilot-1'],

@@ -1,6 +1,7 @@
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IForce } from '@/types/campaign/Force';
 
+import { loadStarMap } from '@/lib/starmap/starMap';
 /**
  * D-2 seam tests — production registration of the financial, turnover,
  * faction-standing, and vocational-training day processors.
@@ -47,6 +48,9 @@ import {
   registerBuiltinProcessors,
   _resetBuiltinRegistration,
 } from '../processorRegistration';
+
+// A month start draws contract offers, which need the map.
+beforeAll(loadStarMap);
 
 // D-10 (W3.4) made daily processor rolls come from the campaign's seeded
 // streams instead of Math.random. This suite steers roll OUTCOMES

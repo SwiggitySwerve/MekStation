@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import React from 'react';
 
 import {
@@ -28,6 +28,12 @@ function makeLightStore(weightPerTrooper: number) {
   return store;
 }
 
+/** The Weight/Trooper cell of the statistics strip. */
+function trooperWeightCell(): HTMLElement {
+  const stats = screen.getByRole('group', { name: 'Unit statistics' });
+  return within(stats).getByText('Weight/Trooper').parentElement as HTMLElement;
+}
+
 describe('BattleArmor weight readouts — whole-kg policy with measured kg display', () => {
   it('shows 750 kg without error on Light (750 kg max)', () => {
     const store = makeLightStore(750);
@@ -37,10 +43,11 @@ describe('BattleArmor weight readouts — whole-kg policy with measured kg displ
       </BattleArmorStoreContext.Provider>,
     );
 
-    const statusValue = screen.getByText('750 kg');
+    const cell = within(trooperWeightCell());
+    const statusValue = cell.getByText('750');
     expect(statusValue).toBeInTheDocument();
     expect(statusValue.className).not.toContain('text-red-400');
-    expect(screen.getByText('max 750 kg')).toBeInTheDocument();
+    expect(cell.getByText('/ 750 kg')).toBeInTheDocument();
     expect(screen.getByTestId('ba-trooper-mass-summary')).toHaveTextContent(
       '750 / 750 kg max',
     );
@@ -63,9 +70,11 @@ describe('BattleArmor weight readouts — whole-kg policy with measured kg displ
         </BattleArmorStoreContext.Provider>,
       );
 
-      const statusValue = screen.getByText(`${overweightKg} kg`);
+      const cell = within(trooperWeightCell());
+      const statusValue = cell.getByText(String(overweightKg));
       expect(statusValue).toBeInTheDocument();
       expect(statusValue.className).toContain('text-red-400');
+      expect(cell.getByText('/ 750 kg')).toBeInTheDocument();
 
       const alert = screen.getByTestId('ba-trooper-mass-error');
       expect(alert).toHaveAttribute('role', 'alert');
@@ -193,8 +202,10 @@ describe('BattleArmor weight readouts — whole-kg policy with measured kg displ
       </BattleArmorStoreContext.Provider>,
     );
 
-    const statusValue = screen.getByText('0 kg');
+    const cell = within(trooperWeightCell());
+    const statusValue = cell.getByText('0');
     expect(statusValue.className).toContain('text-red-400');
+    expect(cell.getByText('/ 750 kg')).toBeInTheDocument();
     expect(screen.getByTestId('ba-trooper-mass-error')).toHaveAttribute(
       'role',
       'alert',

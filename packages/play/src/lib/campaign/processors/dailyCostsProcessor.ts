@@ -25,7 +25,12 @@ export function createDailyCostsProcessor(
         stores.roster.getState().pilots,
       );
 
-      if (result.costs.total.isZero() && result.loans.length === 0) {
+      const { peacetime } = result;
+      if (
+        result.costs.total.isZero() &&
+        result.loans.length === 0 &&
+        peacetime.length === 0
+      ) {
         return { events: [], campaign };
       }
 
@@ -37,6 +42,24 @@ export function createDailyCostsProcessor(
           description: `Daily costs: ${result.costs.total.format()} (${result.costs.personnelCount} personnel, ${result.costs.unitCount} units)`,
           severity: result.finances.balance.isNegative() ? 'warning' : 'info',
           data: asEventDataRecord(result.costs),
+        });
+      }
+
+      // One event a bill, as financialProcessor tells payroll and food.
+      let balance = result.finances.balance;
+      for (const tx of peacetime) balance = balance.add(tx.amount);
+      for (const tx of peacetime) {
+        balance = balance.subtract(tx.amount);
+        events.push({
+          type: 'transaction',
+          description: `${tx.description}: ${tx.amount.format()}`,
+          severity: balance.isNegative() ? 'warning' : 'info',
+          data: {
+            transactionType: tx.type,
+            amount: tx.amount.amount,
+            description: tx.description,
+            balance: balance.amount,
+          },
         });
       }
 

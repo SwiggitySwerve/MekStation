@@ -27,6 +27,13 @@ export interface ISourceSystem {
   readonly xcood: number;
   readonly ycood: number;
   readonly primarySlot?: Sourced<number>;
+  readonly spectralType?: Sourced<string>;
+  /** Recharge stations built and lost, by date. */
+  readonly event?: readonly {
+    readonly date: string;
+    readonly nadirCharge?: Sourced<boolean>;
+    readonly zenithCharge?: Sourced<boolean>;
+  }[];
   readonly planet?: readonly ISourcePlanet[];
 }
 
@@ -133,6 +140,38 @@ const sortedEvents = (planet: ISourcePlanet): readonly ISourceEvent[] =>
   [...(planet.event ?? [])].sort(
     (a, b) => dayNumber(a.date) - dayNumber(b.date),
   );
+
+/**
+ * The star's class as the map writes it (StarType.java:217-236). The pinned
+ * data has no class past M; another one stops the build.
+ */
+function starOf(system: ISourceSystem): number {
+  const type = valueOf(system.spectralType) ?? '';
+  const [, spectral, subtype] =
+    /^([OBAFGKM])(\d(?:\.\d+)?)(?:I|V|a|b)+$/.exec(type) ?? [];
+  if (!spectral) throw new Error(`Unknown star "${type}" of ${system.id}`);
+  return 'OBAFGKM'.indexOf(spectral) * 10 + Number(subtype);
+}
+
+/**
+ * Whether a recharge station stands at either jump point, by day; none before
+ * the first (PlanetarySystem.java:651-664, 853-865).
+ */
+function stationChanges(system: ISourceSystem): number[] {
+  let nadir = false;
+  let zenith = false;
+  const changes = timeline(
+    [...(system.event ?? [])]
+      .sort((a, b) => dayNumber(a.date) - dayNumber(b.date))
+      .map((event) => {
+        nadir = valueOf(event.nadirCharge) ?? nadir;
+        zenith = valueOf(event.zenithCharge) ?? zenith;
+        return [dayNumber(event.date), nadir || zenith ? 1 : 0] as const;
+      }),
+  );
+  // "None" at the start needs no entry.
+  return changes[1] === 0 ? changes.slice(2) : changes;
+}
 
 /**
  * Who owns the system: the owners of all its planets together, without
@@ -303,6 +342,8 @@ export function buildStarMap(source: {
         }),
       ),
       timeline(populationChanges(events)),
+      starOf(system),
+      stationChanges(system),
     ];
   });
   worlds.push(
@@ -316,6 +357,9 @@ export function buildStarMap(source: {
         0,
         [0, ownerIndex([owner])],
         [],
+        [],
+        // Nobody can jump there, so nobody recharges there.
+        0,
         [],
       ],
     ),
@@ -331,10 +375,11 @@ export function buildStarMap(source: {
     owners: owners.entries,
     ratings: ratings.entries,
     worlds,
-    jumpPoints: source.jumpPoints.map(({ id, xcood, ycood }) => [
-      id,
-      xcood,
-      ycood,
+    jumpPoints: source.jumpPoints.map((point) => [
+      point.id,
+      point.xcood,
+      point.ycood,
+      starOf(point),
     ]),
   };
 }

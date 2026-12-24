@@ -1,6 +1,7 @@
 import type { ChangeEvent, ReactElement } from 'react';
 
-import { customizerStyles as cs } from '../styles';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
 
 export function SaveDialogFields({
   chassis,
@@ -23,52 +24,40 @@ export function SaveDialogFields({
 }): ReactElement {
   return (
     <>
-      <div>
-        <label
-          htmlFor="chassis"
-          className="text-text-theme-secondary mb-1 block text-sm font-medium"
-        >
-          Chassis Name
-        </label>
-        <input
-          id="chassis"
-          type="text"
-          value={chassis}
-          disabled={isSaving}
-          onChange={handleChassisChange}
-          placeholder="e.g., Atlas, Timber Wolf"
-          className={`${cs.dialog.input} ${inputConflictClass}`}
-        />
-      </div>
+      <Input
+        variant="compact"
+        label="Chassis Name"
+        id="chassis"
+        type="text"
+        value={chassis}
+        disabled={isSaving}
+        onChange={handleChassisChange}
+        placeholder="e.g., Atlas, Timber Wolf"
+        className={inputConflictClass}
+      />
 
-      <div>
-        <label
-          htmlFor="variant"
-          className="text-text-theme-secondary mb-1 block text-sm font-medium"
-        >
-          Variant Designation
-        </label>
-        <div className="flex gap-2">
-          <input
-            id="variant"
-            type="text"
-            value={variant}
+      <div className="flex items-end gap-2">
+        <Input
+          variant="compact"
+          label="Variant Designation"
+          id="variant"
+          type="text"
+          value={variant}
+          disabled={isSaving}
+          onChange={handleVariantChange}
+          placeholder="e.g., AS7-D, Prime"
+          className={inputConflictClass}
+        />
+        {hasConflict && (
+          <Button
+            type="button"
+            onClick={handleAutoSuggest}
             disabled={isSaving}
-            onChange={handleVariantChange}
-            placeholder="e.g., AS7-D, Prime"
-            className={`flex-1 ${cs.dialog.input} ${inputConflictClass}`}
-          />
-          {hasConflict && (
-            <button
-              onClick={handleAutoSuggest}
-              disabled={isSaving}
-              className={cs.dialog.btnSecondary}
-              title="Suggest unique name"
-            >
-              Suggest
-            </button>
-          )}
-        </div>
+            title="Suggest unique name"
+          >
+            Suggest
+          </Button>
+        )}
       </div>
     </>
   );

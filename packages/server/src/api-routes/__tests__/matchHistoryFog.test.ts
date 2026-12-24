@@ -351,6 +351,23 @@ const ALL_SECRETS = [
   POST_STATE_DIGEST,
 ];
 
+const HIDDEN_MINE = '7,-5';
+
+/** The opening lays a hidden field and every event records dice. */
+function withHiddenMine(event: IGameEvent): IGameEvent {
+  const mine = { damagePerLeg: 0, density: 10, hidden: true };
+  return {
+    ...event,
+    payload: {
+      ...event.payload,
+      rolls: [6, 6],
+      ...(event.type === GameEventType.GameCreated
+        ? { minefields: { [HIDDEN_MINE]: mine } }
+        : {}),
+    },
+  } as unknown as IGameEvent;
+}
+
 /** The stored mirror envelope fields the digest census mutates. */
 interface ICensusEnvelope {
   readonly matchEvent: {
@@ -769,6 +786,7 @@ describe('fog of war on the HTTP match-history chain', () => {
         ...deps,
         matchMeta: {
           getMatchMeta: async () => ({ config: m.config }) as IMatchMeta,
+          getEvents: async () => [],
         },
       });
       await expect(
@@ -783,6 +801,7 @@ describe('fog of war on the HTTP match-history chain', () => {
           getMatchMeta: async () => {
             throw Error('unknown');
           },
+          getEvents: async () => [],
         },
       });
       await expect(
@@ -792,6 +811,42 @@ describe('fog of war on the HTTP match-history chain', () => {
         }),
       ).rejects.toMatchObject({ message: 'fog-projection-unavailable' });
     });
+    it('a hidden minefield, its dice and the state digest reach no export', async () => {
+      // The export route reads the root branch, which the mirror never
+      // writes, so the parent's answer is supplied here.
+      for (const event of matchEvents().map(withHiddenMine))
+        await store.appendEvent(MATCH_ID, event);
+      const facts = matchEvents()
+        .map(withHiddenMine)
+        .map((matchEvent) => ({
+          projectedEventIdentity: matchEvent.id,
+          fact: {
+            factType: matchEvent.type,
+            sequenceHint: matchEvent.sequence + 1,
+            payload: {
+              matchEvent,
+              expectedPostStateDigest: POST_STATE_DIGEST,
+            },
+          },
+        }));
+      const parent = jest
+        .spyOn(ViewerProjectionService.prototype, 'projectWithIdentities')
+        .mockResolvedValue({
+          projection: { facts: facts.map((entry) => entry.fact) },
+          identifiedFacts: facts,
+        } as never);
+      for (const holder of [host, opponent, spectator]) {
+        const result = await getExport(holder);
+        expect(result.statusCode).toBe(200);
+        const blob = JSON.stringify(result.body);
+        expect(blob).toContain(ID.created);
+        expect(blob).not.toContain(HIDDEN_MINE);
+        expect(blob).not.toContain('"rolls"');
+        expect(blob).not.toContain(POST_STATE_DIGEST);
+      }
+      parent.mockRestore();
+    });
+
     it('every viewer gets exactly the parent projection, unchanged', async () => {
       const db = getSQLiteService().getDatabase();
       const plain = new ViewerProjectionService({

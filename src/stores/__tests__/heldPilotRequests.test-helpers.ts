@@ -14,6 +14,7 @@ import type { IPilot } from '@/types/pilot';
 
 import pilotByIdHandler from '@/pages/api/pilots/[id]';
 import improveGunneryHandler from '@/pages/api/pilots/[id]/improve-gunnery';
+import trainLeadershipHandler from '@/pages/api/pilots/[id]/train-leadership';
 import campaignRosterHandler from '@/pages/api/pilots/campaign-roster';
 import pilotsHandler from '@/pages/api/pilots/index';
 import { getPilotRepository } from '@/services/pilots';
@@ -88,10 +89,16 @@ function routePilotRequest(request: HeldRequest): Promise<Response> {
       request.body,
     );
   }
-  const [, id = '', upgrade] =
-    /^\/api\/pilots\/([^/]+)(\/improve-gunnery)?$/.exec(request.path) ?? [];
+  const [, id = '', action] =
+    /^\/api\/pilots\/([^/]+)(\/improve-gunnery|\/train-leadership)?$/.exec(
+      request.path,
+    ) ?? [];
   return callPilotHandler(
-    upgrade ? improveGunneryHandler : pilotByIdHandler,
+    action === '/train-leadership'
+      ? trainLeadershipHandler
+      : action
+        ? improveGunneryHandler
+        : pilotByIdHandler,
     request.method,
     { id },
     request.body,

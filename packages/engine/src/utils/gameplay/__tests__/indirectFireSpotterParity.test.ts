@@ -181,7 +181,6 @@ function makeInfantryCombatState(
       fieldGunOperational: false,
       fieldGunCrew: 0,
       fieldGunAmmo: 0,
-      antiMechCommitted: false,
       hasAntiMechTraining: false,
       destroyed: overrides.destroyed ?? false,
     },

@@ -25,6 +25,7 @@ import {
   type IInspectorSupplementalData,
   type UseUnitInspectorProjectionOptions,
 } from '@/hooks/gameplay/useUnitInspectorProjection';
+import { swarmStatusLines } from '@/utils/gameplay/battlearmor/swarm';
 
 import { FoggedContactPanel } from '../FoggedContactPanel';
 import { smallUnitKind, SmallUnitStatus } from '../SmallUnitStatus';
@@ -47,8 +48,8 @@ export interface TacticalUnitInspectorProps {
   readonly session: IGameSession;
   /** Local viewer's player id (from TacticalCommandShell context). */
   readonly viewerPlayerId: PlayerId;
-  /** The game side the viewer controls. */
-  readonly viewerSide: GameSide;
+  /** The game side the viewer controls; null for a watcher. */
+  readonly viewerSide: GameSide | null;
   /**
    * Per-opponent intel tier map from `ITacticalShellState.opponentVisibilityScopes`.
    * An empty map means no per-opponent redaction policy has been set
@@ -112,6 +113,18 @@ export function TacticalUnitInspector({
     />
   );
 
+  // A rider shares its host's hex, so fog hides both or neither. A viewer the
+  // intel policy tells no opponent names is told only of its own units.
+  const swarmLines =
+    state && projection.kind === 'target'
+      ? swarmStatusLines(
+          state,
+          session.units.filter(
+            (unit) => unit.side === viewerSide || projection.name !== null,
+          ),
+        )
+      : [];
+
   return (
     <div
       className={`bg-surface-base h-full overflow-y-auto ${className}`}
@@ -121,7 +134,11 @@ export function TacticalUnitInspector({
         <FriendlyView projection={projection} smallUnit={smallUnit} />
       )}
       {projection.kind === 'target' && (
-        <TargetView projection={projection} smallUnit={smallUnit} />
+        <TargetView
+          projection={projection}
+          smallUnit={smallUnit}
+          swarmLines={swarmLines}
+        />
       )}
       {projection.kind === 'redacted' && <RedactedView />}
       {projection.kind === 'lastKnown' && (

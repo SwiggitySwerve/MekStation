@@ -215,6 +215,11 @@ const MECH_UNIT_LOCATIONS = [
 /** The one location of a gun emplacement (GunEmplacement.java:81-87). */
 const GUN_EMPLACEMENT_LOCATIONS = ['GUNS'] as const;
 
+/** The one floor of each published building; the one location of a handheld weapon
+ * (HandheldWeapon.java:100-102). */
+const BUILDING_LOCATIONS = ['Level 0'] as const;
+const HANDHELD_WEAPON_LOCATIONS = ['GUN'] as const;
+
 const CAPITAL_SHIP_LOCATIONS = Object.values(CapitalShipLocation);
 
 const UNIT_LOCATIONS_BY_UNIT_TYPE = {
@@ -235,6 +240,8 @@ const UNIT_LOCATIONS_BY_UNIT_TYPE = {
   [UnitType.INFANTRY]: Object.values(InfantryLocation),
   [UnitType.SUPPORT_VEHICLE]: Object.values(SupportVehicleLocation),
   [UnitType.GUN_EMPLACEMENT]: GUN_EMPLACEMENT_LOCATIONS,
+  [UnitType.BUILDING]: BUILDING_LOCATIONS,
+  [UnitType.HANDHELD_WEAPON]: HANDHELD_WEAPON_LOCATIONS,
 } as const satisfies Readonly<Record<UnitType, readonly string[]>>;
 
 /**

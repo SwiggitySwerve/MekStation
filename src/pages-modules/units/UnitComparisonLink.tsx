@@ -2,6 +2,7 @@ import Link from 'next/link';
 
 import type { UnitFamily } from '@/types/unit/UnitIndex';
 
+import { buttonClasses } from '@/components/ui';
 import {
   buildDesignCompareHref,
   buildStockCompareHref,
@@ -27,12 +28,8 @@ export function UnitComparisonLink(
     ? buildStockCompareHref(target.id, target.family)
     : buildDesignCompareHref({ id: target.id, version: target.version });
   return (
-    <Link
-      href={href}
-      prefetch={false}
-      className="border-border-theme text-text-theme-primary hover:border-accent focus-visible:ring-accent inline-flex min-h-10 items-center justify-center rounded-md border px-3 text-sm font-medium focus-visible:ring-2"
-    >
-      {stock ? 'Compare with saved design' : 'Compare design'}
+    <Link href={href} prefetch={false} className={buttonClasses()}>
+      {stock ? 'Compare With Saved Design' : 'Compare Design'}
     </Link>
   );
 }

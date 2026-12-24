@@ -435,6 +435,10 @@ export function exportVehicleUnit(
     if (!isSupport && 'isTrailer' in unit && unit.isTrailer) {
       lines.push(tag('trailer', '1'));
     }
+    // BLKFile.java:1302-1304: written only when there are seats.
+    if (!isSupport && 'extraCrewSeats' in unit && unit.extraCrewSeats) {
+      lines.push(tag('extra_seats', unit.extraCrewSeats.toString()));
+    }
 
     return {
       success: true,

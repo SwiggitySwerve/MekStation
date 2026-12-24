@@ -1,8 +1,8 @@
 /**
  * A co-op mission played from start to finish by two browsers: the host makes
  * a second force, the guest brings theirs, the host stays in Command HQ and
- * launches, the guest takes the first turn and concedes, and the battle counts
- * on the campaign both of them see.
+ * launches, the guest takes the first turn, the host concedes from there, and
+ * the battle counts on the campaign both of them see.
  */
 import {
   expect,
@@ -100,6 +100,11 @@ test('two players launch a co-op mission, fight it and see it counted', async ({
       await page
         .getByRole('button', { name: 'I Have Reviewed These Rules' })
         .click();
+    // The host opens with the main force; until the guest hears of it, that
+    // force looks free and Deploy would take it.
+    await expect(guest.getByTestId('mission-forces')).toContainText(
+      'The Game Master: Co-op Mission',
+    );
     await guest.getByRole('button', { name: /^deploy onto the map/i }).click();
     await host.getByRole('button', { name: /^remain in command hq/i }).click();
     await expect(
@@ -114,7 +119,7 @@ test('two players launch a co-op mission, fight it and see it counted', async ({
     ).toBeVisible();
 
     await guest.getByTestId('coop-join-mission').click();
-    await expect(battleAdvance(guest)).toContainText('Roll initiative');
+    await expect(battleAdvance(guest)).toContainText('Roll Initiative');
     await battleAdvance(guest).click();
     // The winner of the roll chooses; the computer chooses for itself.
     const goFirst = guest.getByRole('button', {
@@ -126,9 +131,10 @@ test('two players launch a co-op mission, fight it and see it counted', async ({
     if (await goFirst.isVisible()) await goFirst.click();
     await expect(myMove).toBeVisible();
 
-    await openBattleDetails(guest, 'Match details');
-    await guest.getByTestId('concede-button').click();
-    await guest.getByTestId('concede-button-confirm').click();
+    await openBattleDetails(guest, 'Match Details');
+    await expect(guest.getByTestId('concede-button')).toHaveCount(0);
+    await host.getByTestId('concede-button').click();
+    await host.getByTestId('concede-button-confirm').click();
     await expect(guest.getByText('Opponent wins')).toBeVisible();
 
     await Promise.all(

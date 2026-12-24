@@ -278,3 +278,111 @@ describe('U96 co-op host day advance: the command first, then the save', () => {
     expect(run.toasts.join(' ')).not.toContain('progression-blocked-behind');
   });
 });
+
+describe("a co-op host's two windows take turns moving the clock", () => {
+  beforeEach(resetWorld);
+  afterEach(() => {
+    resetWorld();
+    Reflect.deleteProperty(navigator, 'locks');
+  });
+
+  /** Browser locks with this campaign's clock held by another window. */
+  function lockHeldElsewhere(): { release: () => void } {
+    let release = (): void => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    Object.defineProperty(navigator, 'locks', {
+      configurable: true,
+      value: {
+        request: async (
+          _name: string,
+          first: unknown,
+          second?: (lock: null) => unknown,
+        ) => {
+          if (second) return second(null);
+          await held;
+          return (first as (lock: object) => unknown)({});
+        },
+      },
+    });
+    return { release: () => release() };
+  }
+
+  /** A saved host campaign, live here, and its server and host. */
+  async function hostedCampaign() {
+    const store = getCampaignStore();
+    store.getState().createCampaign('Two Windows', 'mercenary', undefined, {
+      coopSession: createHostCoopSession('ROOM42', MATCH_ID),
+    });
+    const server: IFakeServer = { record: null, timeline: [] };
+    stubServer(server);
+    installCampaignPersistenceWiring();
+    useCampaignPersistenceStore.getState().markDirty();
+    await useCampaignPersistenceStore.getState().saveCampaign();
+    registerCampaignSyncTransport(hostTransport(server, 'commit'));
+    const record = server.record as unknown as SerializedCampaign;
+    const day = record.body.currentDate;
+    const next = new Date(Date.parse(day) + DAY_MS).toISOString();
+    const write = (body: Partial<SerializedCampaign['body']>): void => {
+      const row = server.record as SerializedCampaign;
+      server.record = {
+        ...row,
+        version: row.version + 1,
+        body: { ...row.body, ...body },
+      };
+    };
+    return { store, server, day, next, write };
+  }
+
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 20));
+
+  it('waits while the other window saves its day, then advances', async () => {
+    const { store, server, day, next, write } = await hostedCampaign();
+    // The other window's day: committed by the host, its work not saved yet.
+    write({ currentDate: next, owedDayWork: [day] });
+    await useCampaignPersistenceStore.getState().refreshAfterCommittedCommand({
+      kind: 'committed',
+      state: { campaignId: store.getState().campaign?.id ?? '' },
+    });
+    const { release } = lockHeldElsewhere();
+    server.timeline.length = 0;
+
+    const advancing = store.getState().advanceDay();
+    await settle();
+    expect(server.timeline).toEqual([]);
+    expect(store.getState().dayAdvanceInFlight).toBe(true);
+
+    write({ owedDayWork: undefined });
+    release();
+    expect(await advancing).not.toBeNull();
+    expect(server.timeline.map(({ step }) => step)).toContain(
+      'intent:AdvanceDay',
+    );
+    expect(store.getState().campaign?.currentDate.toISOString()).toBe(
+      new Date(Date.parse(next) + DAY_MS).toISOString(),
+    );
+    expect(store.getState().campaign?.owedDayWork).toBeUndefined();
+    expect(useCampaignPersistenceStore.getState().saveState).not.toBe(
+      'conflict',
+    );
+    expect(store.getState().dayAdvanceInFlight).toBe(false);
+  });
+
+  it('applies nothing when the other window advanced the same day', async () => {
+    const { store, server, next, write } = await hostedCampaign();
+    const { release } = lockHeldElsewhere();
+    server.timeline.length = 0;
+    const advancing = store.getState().advanceDay();
+    write({ currentDate: next });
+    release();
+    expect(await advancing).toBeNull();
+    expect(server.timeline).toEqual([{ step: 'GET' }]);
+    expect(store.getState().campaign?.currentDate.toISOString()).toBe(next);
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.stringContaining('already advanced in another window'),
+      }),
+    );
+  });
+});

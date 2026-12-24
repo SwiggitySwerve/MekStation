@@ -1,0 +1,60 @@
+{
+  "id": "light-shredder-gun-emplacement-2300-external",
+  "chassis": "Light Shredder Gun Emplacement",
+  "model": "(2300) (External)",
+  "unitType": "Building",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "STANDARD",
+  "era": "AGE_OF_WAR",
+  "year": 2300,
+  "tonnage": 0,
+  "buildingType": "Light",
+  "buildingClass": "Gun Emplacement",
+  "height": 1,
+  "constructionFactor": 30,
+  "armorPoints": 20,
+  "equipment": [
+    {
+      "id": "srm-2",
+      "name": "SRM 2(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "srm-2",
+      "name": "SRM 2(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "srm-2",
+      "name": "SRM 2(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "searchlight",
+      "name": "Searchlight(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-srm-2",
+      "name": "IS Ammo SRM-2",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-srm-2",
+      "name": "IS Ammo SRM-2",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-ammo-srm-2",
+      "name": "IS Ammo SRM-2",
+      "location": "Level 0"
+    },
+    {
+      "id": "external-powergenerator",
+      "name": "EXTERNAL PowerGenerator:SIZE:4.0",
+      "location": "Level 0",
+      "size": 4
+    }
+  ],
+  "sourceTechType": "IS Level 2"
+}

@@ -27,10 +27,10 @@ files:
 
 # Extra resources to include (outside of app.asar)
 extraResources:
-  # Standalone output for packing (prepared by desktop/scripts/rebuild-next-standalone.js).
-  # Keep this separate from ../.next/standalone so `npm run start` remains plain-Node compatible.
-  # This payload already includes `.next/static` after `npm run build` hydration.
-  - from: '.tmp/next-standalone-electron'
+  # The hydrated standalone server, which already includes `.next/static`
+  # (checked by desktop/scripts/rebuild-next-standalone.js). Plain Node and
+  # Electron load the same SQLite binary, so it is packed as `npm run build` left it.
+  - from: '../.next/standalone'
     to: 'next-standalone'
     # afterPack copies the canonical public tree once, with retries.
     filter:
@@ -40,7 +40,7 @@ extraResources:
   # electron-builder 26 excludes a directory whose relative path is exactly
   # `node_modules`; root this FileSet inside the standalone dependency tree so
   # the packaged server retains its complete runtime closure.
-  - from: '.tmp/next-standalone-electron/node_modules'
+  - from: '../.next/standalone/node_modules'
     to: 'next-standalone/node_modules'
     filter:
       - '**/*'

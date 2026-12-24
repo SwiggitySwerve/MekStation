@@ -71,6 +71,14 @@ export const campaignGlyphs = {
       <path d="M7.5 9.5h9M7.5 14.5h9" />
     </>
   ),
+  salary: (
+    <>
+      <circle cx="9" cy="6" r="4" />
+      <path d="M2 21v-3a5 5 0 0 1 5-5h3" />
+      <circle cx="17" cy="17" r="5" />
+      <path d="M17 15v4" />
+    </>
+  ),
   repair: (
     <path d="M21 6a6 6 0 0 1-8 7l-7 8-3-3 8-7a6 6 0 0 1 7-8l-4 4 3 3 4-4Z" />
   ),

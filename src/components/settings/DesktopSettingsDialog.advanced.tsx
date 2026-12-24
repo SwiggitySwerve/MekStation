@@ -1,7 +1,6 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 
-import { Button } from '@/components/ui';
-import { Dialog } from '@/components/ui/Dialog';
+import { Button, Checkbox, Dialog, Input, Notice } from '@/components/ui';
 
 import type { TabContentProps } from './DesktopSettingsDialog.tabs';
 import type { IElectronAPI } from './useElectron';
@@ -115,38 +114,27 @@ export function AdvancedTab({
         Advanced Settings
       </h3>
 
-      <div className="space-y-2">
-        <label className="text-text-theme-secondary text-sm font-medium">
-          Data Directory
-        </label>
-        <div className="flex gap-2">
-          <input
-            type="text"
-            value={localSettings.dataDirectory}
-            onChange={(e) =>
-              updateLocalSetting('dataDirectory', e.target.value)
-            }
-            placeholder="Default data location"
-            className="bg-surface-raised border-border-theme placeholder-text-theme-secondary text-text-theme-primary flex-1 rounded border px-3 py-2 text-sm"
-          />
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => handleSelectDirectory('dataDirectory')}
-          >
-            Browse
-          </Button>
-        </div>
-        <p className="text-text-theme-secondary text-xs">
-          Leave empty to use default location
-        </p>
+      <div className="flex items-end gap-2">
+        <Input
+          label="Data Directory"
+          description="Leave empty to use default location"
+          value={localSettings.dataDirectory}
+          onChange={(e) => updateLocalSetting('dataDirectory', e.target.value)}
+          placeholder="Default data location"
+        />
+        <Button
+          variant="secondary"
+          size="sm"
+          className="shrink-0"
+          onClick={() => handleSelectDirectory('dataDirectory')}
+        >
+          Browse
+        </Button>
       </div>
 
-      <div className="space-y-2">
-        <label className="text-text-theme-secondary text-sm font-medium">
-          Maximum recent files
-        </label>
-        <input
+      <div className="max-w-40">
+        <Input
+          label="Maximum recent files"
           type="number"
           min={5}
           max={50}
@@ -154,24 +142,15 @@ export function AdvancedTab({
           onChange={(e) =>
             updateLocalSetting('maxRecentFiles', parseInt(e.target.value) || 15)
           }
-          className="bg-surface-raised border-border-theme text-text-theme-primary w-24 rounded border px-3 py-2 text-sm"
         />
       </div>
 
       <div className="border-border-theme-subtle border-t pt-4">
-        <label className="flex cursor-pointer items-center gap-3">
-          <input
-            type="checkbox"
-            checked={localSettings.enableDevTools}
-            onChange={(e) =>
-              updateLocalSetting('enableDevTools', e.target.checked)
-            }
-            className="border-border-theme bg-surface-raised text-accent focus:ring-accent h-4 w-4 rounded"
-          />
-          <span className="text-text-theme-secondary text-sm">
-            Enable developer tools in production
-          </span>
-        </label>
+        <Checkbox
+          label="Enable developer tools in production"
+          checked={localSettings.enableDevTools}
+          onChange={(checked) => updateLocalSetting('enableDevTools', checked)}
+        />
       </div>
 
       <div className="border-border-theme-subtle space-y-3 border-t pt-4">
@@ -208,17 +187,18 @@ export function AdvancedTab({
           </span>
         </div>
         {!api && (
-          <p className="text-text-theme-secondary text-sm">
+          <Notice tone="info">
             Cache management is available in the desktop application.
-          </p>
+          </Notice>
         )}
         {cacheStatus && (
-          <p
-            role={cacheStatus.error ? 'alert' : 'status'}
-            className="text-text-theme-primary text-sm"
+          <Notice
+            tone={
+              cacheStatus.error ? 'error' : clearingCache ? 'info' : 'success'
+            }
           >
             {cacheStatus.message}
-          </p>
+          </Notice>
         )}
       </div>
       <Dialog

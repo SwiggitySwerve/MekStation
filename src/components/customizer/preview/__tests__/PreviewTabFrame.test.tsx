@@ -121,10 +121,10 @@ describe('PreviewTabFrame', () => {
     render(<Harness />);
 
     expect(
-      screen.getByRole('button', { name: 'Zoom options' }),
+      screen.getByRole('button', { name: /^Zoom options/ }),
     ).toHaveTextContent('Fit Width');
     expect(
-      screen.getByRole('button', { name: 'Zoom options' }),
+      screen.getByRole('button', { name: /^Zoom options/ }),
     ).not.toHaveTextContent('Fit Page');
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     // (900 - 48) / 612
@@ -138,16 +138,16 @@ describe('PreviewTabFrame', () => {
 
     await userEvent
       .setup()
-      .click(screen.getByRole('button', { name: 'Zoom options' }));
+      .click(screen.getByRole('button', { name: /^Zoom options/ }));
     await userEvent
       .setup()
       .click(screen.getByRole('menuitemradio', { name: '100%' }));
 
     expect(
-      screen.getByRole('button', { name: 'Zoom options' }),
+      screen.getByRole('button', { name: /^Zoom options/ }),
     ).toHaveTextContent('100%');
     expect(
-      screen.getByRole('button', { name: 'Zoom options' }),
+      screen.getByRole('button', { name: /^Zoom options/ }),
     ).not.toHaveTextContent('Fit Width');
     expect(screen.getByLabelText('Current zoom')).toHaveTextContent('100%');
     expect(screen.getByTestId('sheet-canvas').style.width).toBe('612px');
@@ -185,7 +185,9 @@ describe('PreviewTabFrame', () => {
       const { rerender } = render(<Harness />);
       const quick = screen.getByRole('region', { name: 'Quick Sheet' });
       expect(screen.queryByTestId('sheet-canvas')).toBeNull();
-      expect(screen.queryByRole('button', { name: 'Zoom options' })).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: /^Zoom options/ }),
+      ).toBeNull();
       expect(
         within(quick).getByRole('heading', { name: 'Test Railcar' }),
       ).toBeVisible();

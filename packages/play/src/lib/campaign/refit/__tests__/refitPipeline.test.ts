@@ -5,6 +5,7 @@
 
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
+import { RefitClass } from '@/types/campaign/Refit';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { CockpitType } from '@/types/construction/CockpitType';
 import { EngineType } from '@/types/construction/EngineType';
@@ -48,7 +49,9 @@ describe('refit lifecycle admission and cancellation', () => {
     createRefitOrder({
       id: 'refit-lifecycle',
       unitId: 'unit-1',
-      currentConfiguration: VALID,
+      refitClass: RefitClass.A,
+      estimatedCost: 1_250,
+      estimatedHours: 20,
       targetConfiguration: VALID,
       createdAt: CREATED_AT,
     });
@@ -118,16 +121,18 @@ describe('createRefitOrder', () => {
     const order = createRefitOrder({
       id: 'refit-1',
       unitId: 'unit-1',
-      currentConfiguration: VALID,
+      refitClass: RefitClass.A,
+      estimatedCost: 1_250,
+      estimatedHours: 20,
       targetConfiguration: { ...VALID, totalArmorPoints: 200 },
       createdAt: CREATED_AT,
     });
 
     expect(order.unitId).toBe('unit-1');
     expect(order.targetConfiguration.totalArmorPoints).toBe(200);
-    expect(order.refitClass).toBeDefined();
-    expect(order.estimatedCost).toBeGreaterThan(0);
-    expect(order.estimatedHours).toBeGreaterThan(0);
+    expect(order.refitClass).toBe(RefitClass.A);
+    expect(order.estimatedCost).toBe(1_250);
+    expect(order.estimatedHours).toBe(20);
     expect(order.hoursCompleted).toBe(0);
     expect(order.status).toBe('proposed');
   });
@@ -138,7 +143,9 @@ describe('advanceRefitOrder — construction-validation gate', () => {
     const order = createRefitOrder({
       id: 'refit-2',
       unitId: 'unit-1',
-      currentConfiguration: VALID,
+      refitClass: RefitClass.A,
+      estimatedCost: 1_250,
+      estimatedHours: 20,
       targetConfiguration: { ...VALID, totalArmorPoints: 180 },
       createdAt: CREATED_AT,
     });
@@ -154,7 +161,9 @@ describe('advanceRefitOrder — construction-validation gate', () => {
     const order = createRefitOrder({
       id: 'refit-3',
       unitId: 'unit-1',
-      currentConfiguration: VALID,
+      refitClass: RefitClass.A,
+      estimatedCost: 1_250,
+      estimatedHours: 20,
       targetConfiguration: INVALID,
       createdAt: CREATED_AT,
     });
@@ -170,7 +179,9 @@ describe('advanceRefitOrder — construction-validation gate', () => {
     const order = createRefitOrder({
       id: 'refit-4',
       unitId: 'unit-1',
-      currentConfiguration: VALID,
+      refitClass: RefitClass.A,
+      estimatedCost: 1_250,
+      estimatedHours: 20,
       targetConfiguration: { ...VALID, totalArmorPoints: 180 },
       createdAt: CREATED_AT,
     });
@@ -186,7 +197,9 @@ describe('applyRefitHours', () => {
     const order = createRefitOrder({
       id: 'refit-5',
       unitId: 'unit-1',
-      currentConfiguration: VALID,
+      refitClass: RefitClass.A,
+      estimatedCost: 1_250,
+      estimatedHours: 20,
       targetConfiguration: { ...VALID, totalArmorPoints: 180 },
       createdAt: CREATED_AT,
     });

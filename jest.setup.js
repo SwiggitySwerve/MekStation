@@ -177,3 +177,17 @@ global.console = {
   // warn: jest.fn(),
   // error: jest.fn(),
 };
+
+// The match log writes an event in the background as soon as it happens. A test
+// that does not wait for the write would end its file with the fake browser
+// database still working, which then fails in the torn-down environment. A file
+// that has such a database gives it the turns of the event loop to finish.
+const { setImmediate: nextTurn } = jest.requireActual('timers');
+afterAll(async () => {
+  if (typeof globalThis.indexedDB === 'undefined') return;
+  for (let turn = 0; turn < 1000; turn += 1) {
+    await new Promise((resolve) => {
+      nextTurn(resolve);
+    });
+  }
+});

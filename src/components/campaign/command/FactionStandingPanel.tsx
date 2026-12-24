@@ -10,9 +10,12 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { factionName } from '@/components/campaign/factionName';
 import { buttonClasses, EmptyState } from '@/components/ui';
+import { standingChangesHousingCost } from '@/lib/campaign/factionStanding/housingStanding';
+import { getBarracksCostMultiplier } from '@/lib/campaign/factionStanding/standingEffects';
 import {
   getContractNegotiationModifier,
   getContractPayMultiplier,
+  getUnitMarketStandingModifier,
 } from '@/lib/campaign/markets/marketStandingIntegration';
 import {
   STANDING_LEVEL_NAMES,
@@ -50,18 +53,49 @@ function RegardBar({ regard }: { regard: number }): React.ReactElement {
   );
 }
 
-function effectLines(campaign: ICampaign, factionId: string) {
+function effectLines(
+  campaign: ICampaign,
+  { factionId, level }: IFactionStanding,
+) {
   const pay = Math.round(
     (getContractPayMultiplier(campaign, factionId) - 1) * 100,
   );
   const rolls = getContractNegotiationModifier(campaign, factionId);
+  // No pay line when standing does not change contract pay.
+  const payLine =
+    campaign.options.standingChangesContractPay === false
+      ? []
+      : [
+          {
+            value: pay,
+            text: pay
+              ? `Contract base pay ${signed(pay, 0)}%`
+              : 'Normal contract pay',
+          },
+        ];
+  const offers = getUnitMarketStandingModifier(campaign, factionId);
+  // MekHQ never raises the bill, whatever the regard.
+  const housing = standingChangesHousingCost(campaign)
+    ? Math.round((1 - getBarracksCostMultiplier(level)) * 100)
+    : 0;
   return [
-    {
-      value: pay,
-      text: pay
-        ? `Contract base pay ${signed(pay, 0)}%`
-        : 'Normal contract pay',
-    },
+    ...payLine,
+    ...(offers
+      ? [
+          {
+            value: offers,
+            text: `Units on offer ${signed(offers, 0)} on its rolls`,
+          },
+        ]
+      : []),
+    ...(housing > 0
+      ? [
+          {
+            value: housing,
+            text: `Food and housing ${housing}% cheaper on its planets`,
+          },
+        ]
+      : []),
     {
       value: rolls,
       text: rolls
@@ -92,7 +126,7 @@ function FactionCard({
     >
       <RegardBar regard={regard} />
       <ul className="mt-3 space-y-1 text-sm">
-        {effectLines(campaign, factionId).map(({ text, value }) => (
+        {effectLines(campaign, standing).map(({ text, value }) => (
           <li key={text} className={tone(value)}>
             {text}
           </li>

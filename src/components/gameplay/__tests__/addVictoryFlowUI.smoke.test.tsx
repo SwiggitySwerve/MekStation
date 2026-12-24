@@ -260,12 +260,12 @@ describe('add-victory-flow-ui — smoke test', () => {
       );
 
       fireEvent.click(screen.getByTestId('concede-button'));
-      const review = screen.getByRole('group', { name: 'Concede match?' });
+      const review = screen.getByRole('group', { name: 'Concede Match?' });
       expect(screen.queryByRole('dialog')).toBeNull();
       expect(
         within(review).getByTestId('concede-confirm-text'),
       ).toHaveTextContent(
-        /Concede match\? Your forces will withdraw\. This cannot be undone\./,
+        /Concede Match\? Your forces will withdraw\. This cannot be undone\./,
       );
     });
 
@@ -350,6 +350,17 @@ describe('add-victory-flow-ui — smoke test', () => {
       expect(outcome).toHaveAttribute('data-outcome', 'victory');
       expect(screen.getByTestId('victory-reason')).toHaveTextContent(
         /Last side standing/,
+      );
+    });
+
+    it('tells the loser their side has no units left', () => {
+      const session = buildCompletedSession({
+        winner: GameSide.Opponent,
+        reason: 'destruction',
+      });
+      render(<VictoryScreen session={session} playerSide={GameSide.Player} />);
+      expect(screen.getByTestId('victory-reason')).toHaveTextContent(
+        'Your side has no units left',
       );
     });
 

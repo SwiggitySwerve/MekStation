@@ -55,7 +55,10 @@ describe('L0-06 engine crit slots follow the engine type', () => {
     [EngineType.XXL_CLAN, [0, 1, 2, 7, 8, 9], [0, 1, 2, 3]],
     [EngineType.COMPACT, [0, 1, 2], []],
   ])('%s: CT engine %j, side torso engine %j', (engineType, ct, side) => {
-    const manifest = buildStructuralCriticalSlotManifest({ engineType });
+    const manifest = buildStructuralCriticalSlotManifest({
+      engineType,
+      engineRating: 250,
+    });
     expect(slots(manifest, 'center_torso')).toEqual(ct);
     expect(slots(manifest, 'center_torso', 'gyro')).toEqual([3, 4, 5, 6]);
     expect(slots(manifest, 'left_torso')).toEqual(side);

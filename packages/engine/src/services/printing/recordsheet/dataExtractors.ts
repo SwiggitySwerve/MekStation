@@ -119,6 +119,7 @@ export function extractCriticals(
   // Calculate engine slot requirements
   const engineSlots = getEngineSlots(
     unit.engine.type,
+    unit.engine.rating,
     unit.techBase,
     unit.tonnage,
   );

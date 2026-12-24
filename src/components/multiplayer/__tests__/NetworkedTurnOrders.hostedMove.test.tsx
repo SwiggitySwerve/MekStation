@@ -196,6 +196,31 @@ describe('hosted move order: walking backwards', () => {
   });
 });
 
+describe('hosted move order: Power Reverse', () => {
+  const REVERSING: IMovementCapability = { ...NO_JETS, powerReverse: true };
+
+  it('offers a run backwards and sends it with the order', () => {
+    const session = sequencedMovement();
+    const draft = draftFor(session, REVERSING, MovementType.Run);
+    const send = renderOrders(session, { ...draft, backward: true });
+    expect(modeOptions()).toEqual([
+      'Walk',
+      'Walk Backwards',
+      'Run',
+      'Run Backwards',
+    ]);
+    expect(
+      screen.getByRole('combobox', { name: 'Movement mode' }),
+    ).toHaveDisplayValue('Run Backwards');
+    fireEvent.click(screen.getByRole('button', { name: 'Move to 0, 1' }));
+    expect(toServerIntent(send.mock.calls[0][0])).toMatchObject({
+      kind: 'Move',
+      movementType: 'run',
+      backward: true,
+    });
+  });
+});
+
 describe('hosted move order: hold position', () => {
   it('declares a stationary move at the actor hex and current facing', () => {
     const session = withActor(sequencedMovement(), {

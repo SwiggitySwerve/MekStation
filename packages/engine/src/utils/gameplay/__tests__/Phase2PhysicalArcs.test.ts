@@ -103,6 +103,7 @@ function attack(
               weaponsFiredFromRightArm: [],
               weaponsFiredFromEitherArm: [],
               weaponsFiredThisTurn: [],
+              attackerFiredThisTurn: false,
               leftLegWeaponFiredThisTurn: false,
               rightLegWeaponFiredThisTurn: false,
             },

@@ -28,24 +28,20 @@ export const STRUCTURE_LABEL_CELL = 'col-start-1 row-start-1';
 
 export const STRUCTURE_ROW_LABEL = `${cs.text.label} font-medium ${STRUCTURE_LABEL_CELL}`;
 
-/** Every select fills the control column (never wider than 360px). */
-export const STRUCTURE_SELECT = `${cs.select.full} max-w-[22.5rem]`;
-
 /** Width of every control: fills the control column, never wider than 360px. */
 export const STRUCTURE_CONTROL_WIDTH = 'w-full max-w-[22.5rem]';
 
 /**
  * Derived readout laid out like a stepper: the row has the stepper's width,
  * and the value sits in a read-only box exactly where a stepper's value field
- * is, between two spacers as wide as the stepper's - and + buttons (16px icon,
- * the global 1rem button padding, 1px borders). The box is a recessed,
+ * is, between two spacers as wide as the stepper's 44px - and + buttons. The box is a recessed,
  * borderless well (deep surface) with the lock icon, so it reads as read-only
  * rather than as an outlined disabled control, and the helper explains why it
  * cannot be edited.
  */
 export const STRUCTURE_READONLY_ROW = `flex shrink-0 items-center ${STRUCTURE_CONTROL_WIDTH}`;
 
-export const STRUCTURE_READONLY_SPACER = 'w-[50px] shrink-0';
+export const STRUCTURE_READONLY_SPACER = 'w-11 shrink-0';
 
 export const STRUCTURE_READONLY_FIELD =
   'text-text-theme-primary bg-surface-deep inline-flex min-h-11 min-w-11 flex-1 items-center justify-center gap-2 rounded border border-transparent px-2 text-sm tabular-nums';

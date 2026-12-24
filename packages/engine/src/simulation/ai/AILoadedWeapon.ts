@@ -1,0 +1,52 @@
+import {
+  hasAmmoForAttack,
+  selectedAmmoWeaponType,
+} from '@/utils/gameplay/ammoTracking/weapons';
+import { loadedWeapon } from '@/utils/gameplay/mmlRounds';
+
+import type { IAIUnitState, IWeapon } from './types';
+
+import { MML_LRM_MODE_ID, selectAmmoMode } from './AIWeaponModeSelector';
+
+/**
+ * The weapon with the ammunition the computer fires it with at `distance`: a
+ * multi-missile launcher past five hexes has the reach, brackets and damage of
+ * its long-range missiles while it has any (MegaMek 48fcb2f64a1b Princess
+ * FireControl.java:3812-3852). Any other weapon is returned as it is.
+ */
+export function weaponAsFiredAt(
+  attacker: Pick<IAIUnitState, 'ammoState'>,
+  weapon: IWeapon,
+  distance: number,
+): IWeapon {
+  const { firingModes } = weapon;
+  if (firingModes?.kind !== 'ammo-mode') return weapon;
+  const mode = selectAmmoMode(firingModes.modes, {
+    distance,
+    hasRounds: (candidate) =>
+      hasAmmoForAttack(
+        attacker.ammoState,
+        weapon,
+        selectedAmmoWeaponType(weapon, candidate),
+      ),
+  });
+  if (mode.id !== MML_LRM_MODE_ID) return weapon;
+  const loaded = loadedWeapon(weapon, MML_LRM_MODE_ID, attacker.ammoState);
+  // A weapon already loaded keeps the damage worked out for its target.
+  return loaded.longRange === weapon.longRange
+    ? weapon
+    : { ...loaded, ammoWeaponType: weapon.ammoWeaponType, firingModes };
+}
+
+/** How far the weapon reaches with the ammunition it has. */
+export function maximumWeaponRange(
+  attacker: Pick<IAIUnitState, 'ammoState'>,
+  weapon: IWeapon,
+): number {
+  const { extremeRange, longRange } = weaponAsFiredAt(
+    attacker,
+    weapon,
+    Infinity,
+  );
+  return extremeRange ?? longRange;
+}

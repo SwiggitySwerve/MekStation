@@ -8,6 +8,7 @@ import {
 import type { IMovementCostContext } from './costContext';
 import type { UnitMovementType } from './types';
 
+import { usesCoreWater } from '../coreRules';
 import { isRunningMovementStep } from './mode';
 
 function hasAmphibiousWaterMovement(
@@ -30,11 +31,16 @@ function isWaterRunExemptMotive(movementType: UnitMovementType): boolean {
   );
 }
 
-function isPlaytest2RunWaterExemptMotive(
+/**
+ * A 'Mech may run into water under playtest 2 and under the Core water house
+ * rule (CoreRulesMovement.java:60-83).
+ */
+function isMekRunWaterExempt(
   movementType: UnitMovementType,
   context: IMovementCostContext,
 ): boolean {
   if (
+    !usesCoreWater(context.optionalRules) &&
     !hasOptionalRule(context.optionalRules ?? [], PLAYTEST_2_OPTIONAL_RULE_KEY)
   ) {
     return false;
@@ -74,7 +80,7 @@ export function blocksWaterMovement(
   if (
     isRunningWaterEntry &&
     !isWaterRunExemptMotive(movementType) &&
-    !isPlaytest2RunWaterExemptMotive(movementType, context) &&
+    !isMekRunWaterExempt(movementType, context) &&
     !context.isFirstStep
   ) {
     return !context.waterCapability?.fullyAmphibious;

@@ -68,7 +68,7 @@ async function openDemoBattle(page: Page): Promise<void> {
     timeout: 20_000,
   });
   await expect(page.locator('[data-battle-root]')).toBeVisible();
-  await expect(battleAdvance(page)).toContainText('Roll initiative');
+  await expect(battleAdvance(page)).toContainText('Roll Initiative');
 }
 
 test.describe('Event Log Display @events @gameplay', () => {
@@ -129,6 +129,6 @@ test.describe('Event Log Display @events @gameplay', () => {
     await expect(drawer).toBeHidden();
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     // Reading the log never advanced the battle.
-    await expect(battleAdvance(page)).toContainText('Roll initiative');
+    await expect(battleAdvance(page)).toContainText('Roll Initiative');
   });
 });

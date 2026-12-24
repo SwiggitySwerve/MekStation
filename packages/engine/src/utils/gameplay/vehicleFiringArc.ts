@@ -9,6 +9,7 @@
  */
 
 import {
+  SuperHeavyVehicleLocation,
   VehicleLocation,
   VTOLLocation,
 } from '@/types/construction/UnitLocation';
@@ -18,6 +19,7 @@ import {
   type IHexCoordinate,
   type IUnitGameState,
   type IVehicleCombatState,
+  type VehicleArmorLocation,
 } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
@@ -88,7 +90,7 @@ export function getTurretArcs(
  * return 360° coverage (all four arcs) or Front if locked.
  */
 export function getVehicleWeaponArcs(params: {
-  readonly mountLocation: VehicleLocation | VTOLLocation;
+  readonly mountLocation: VehicleArmorLocation;
   readonly isTurretMounted: boolean;
   readonly isSponsonMounted: boolean;
   readonly turretType?: TurretType;
@@ -110,11 +112,15 @@ export function getVehicleWeaponArcs(params: {
   if (params.isSponsonMounted) {
     // Sponsons are effectively turrets of type SPONSON_LEFT / SPONSON_RIGHT;
     // caller typically specifies the side via mountLocation.
-    if (params.mountLocation === VehicleLocation.LEFT) {
-      return getTurretArcs(TurretType.SPONSON_LEFT, params.turretLocked);
-    }
-    if (params.mountLocation === VehicleLocation.RIGHT) {
-      return getTurretArcs(TurretType.SPONSON_RIGHT, params.turretLocked);
+    switch (params.mountLocation) {
+      case VehicleLocation.LEFT:
+      case SuperHeavyVehicleLocation.FRONT_LEFT:
+      case SuperHeavyVehicleLocation.REAR_LEFT:
+        return getTurretArcs(TurretType.SPONSON_LEFT, params.turretLocked);
+      case VehicleLocation.RIGHT:
+      case SuperHeavyVehicleLocation.FRONT_RIGHT:
+      case SuperHeavyVehicleLocation.REAR_RIGHT:
+        return getTurretArcs(TurretType.SPONSON_RIGHT, params.turretLocked);
     }
   }
 
@@ -125,8 +131,13 @@ export function getVehicleWeaponArcs(params: {
     case VehicleLocation.FRONT:
       return [FiringArc.Front];
     case VehicleLocation.LEFT:
+    // A corner covers its flank's side arc (SuperHeavyTank.java:383-406).
+    case SuperHeavyVehicleLocation.FRONT_LEFT:
+    case SuperHeavyVehicleLocation.REAR_LEFT:
       return [FiringArc.Left];
     case VehicleLocation.RIGHT:
+    case SuperHeavyVehicleLocation.FRONT_RIGHT:
+    case SuperHeavyVehicleLocation.REAR_RIGHT:
       return [FiringArc.Right];
     case VehicleLocation.REAR:
       return [FiringArc.Rear];
@@ -143,7 +154,7 @@ export function canVehicleWeaponReach(params: {
   readonly attackerPos: IHexCoordinate;
   readonly targetPos: IHexCoordinate;
   readonly targetFacing: Facing;
-  readonly mountLocation: VehicleLocation | VTOLLocation;
+  readonly mountLocation: VehicleArmorLocation;
   readonly isTurretMounted: boolean;
   readonly isSponsonMounted: boolean;
   readonly turretType?: TurretType;

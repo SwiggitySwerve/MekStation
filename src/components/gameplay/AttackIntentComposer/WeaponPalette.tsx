@@ -27,6 +27,7 @@ import type { IWeaponPaletteRow } from './composer.types';
 
 import { HeatSign } from '../HeatSign';
 import { recordSheetWeaponLocationLabels } from '../recordSheetLiveFacts';
+import { WeaponAimControl, WeaponCallControl } from './AimControl';
 import { FOCUS_RING } from './composer.theme';
 
 export interface WeaponPaletteProps {
@@ -303,11 +304,24 @@ function WeaponRow({
             >
               {row.fireModes.map((mode) => (
                 <option key={mode} value={mode}>
-                  {fireModeLabel(mode, row.weaponId, row.weaponName)}
+                  {fireModeLabel(
+                    mode,
+                    row.weaponId,
+                    row.weaponName,
+                    row.fireModes,
+                  )}
                 </option>
               ))}
             </select>
           )}
+          <WeaponAimControl
+            row={row}
+            className={`border-tactical-border bg-tactical-surface text-tactical-text min-h-11 rounded border px-1 py-0 text-[11px] lg:pointer-fine:min-h-0 ${FOCUS_RING}`}
+          />
+          <WeaponCallControl
+            row={row}
+            className={`border-tactical-border bg-tactical-surface text-tactical-text min-h-11 rounded border px-1 py-0 text-[11px] lg:pointer-fine:min-h-0 ${FOCUS_RING}`}
+          />
           {assigned && (
             <span
               className="text-tactical-text-secondary min-w-0"

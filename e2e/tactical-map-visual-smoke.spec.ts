@@ -2470,7 +2470,7 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
     await expect(standDestination).toHaveAttribute('data-terrain-cost', '0');
     await expect(standDestination).toHaveAttribute('data-elevation-delta', '0');
     await expect(standDestination).toHaveAttribute('data-elevation-cost', '0');
-    await expect(standDestination).toHaveAttribute('data-heat-generated', '1');
+    await expect(standDestination).toHaveAttribute('data-heat-generated', '2');
     await expect(standDestination).toHaveAttribute(
       'data-stand-up-required',
       'true',
@@ -2505,7 +2505,7 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
     );
     await expect(movementBadge).toHaveAttribute(
       'data-movement-badge-heat-generated',
-      '1',
+      '2',
     );
 
     const standBadge = page.getByTestId('hex-stand-up-badge-2-0');
@@ -3939,7 +3939,8 @@ test.describe('Tactical map visual smoke @smoke @game', () => {
       'data-combat-indirect-reason',
       'Indirect fire via INARC beacon (+1)',
     );
-    await expect(targetHex).toHaveAttribute('data-combat-to-hit-number', '7');
+    // Gunnery 4, medium range +2, indirect +1, homing on the iNarc pod -1.
+    await expect(targetHex).toHaveAttribute('data-combat-to-hit-number', '6');
     await expect(targetHex).toHaveAttribute(
       'aria-label',
       /Indirect fire via INARC beacon \(\+1\)/,

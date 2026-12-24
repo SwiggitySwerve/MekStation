@@ -150,12 +150,17 @@ async function attemptLaunch(options: {
   readonly optionalRules?: readonly string[];
   readonly victoryConditions?: IEncounter['victoryConditions'];
   readonly conditions?: IEncounter['mapConfig']['conditions'];
+  readonly minefieldSetting?: IEncounter['mapConfig']['minefields'];
 }) {
   mockScaffolds.length = 0;
   const base = makeEncounter(options.optionalRules ?? []);
   const encounter: IEncounter = {
     ...base,
-    mapConfig: { ...base.mapConfig, conditions: options.conditions },
+    mapConfig: {
+      ...base.mapConfig,
+      conditions: options.conditions,
+      minefields: options.minefieldSetting,
+    },
     ...(options.victoryConditions && {
       victoryConditions: options.victoryConditions,
     }),
@@ -187,6 +192,7 @@ async function launch(options: {
   readonly optionalRules?: readonly string[];
   readonly victoryConditions?: IEncounter['victoryConditions'];
   readonly conditions?: IEncounter['mapConfig']['conditions'];
+  readonly minefieldSetting?: IEncounter['mapConfig']['minefields'];
 }): Promise<{ live: IGameSession; scaffold: IGameSession }> {
   const { setInteractiveSession, showToast } = await attemptLaunch(options);
   expect(showToast).not.toHaveBeenCalledWith(
@@ -249,6 +255,17 @@ describe('skirmish launch opening', () => {
       expect(opening(session).minefields).toEqual(minefields);
       expect(session.currentState.minefields).toEqual(minefields);
     }
+  });
+
+  it('lays the fields the encounter asks for, and none without the setting', async () => {
+    const { live } = await launch({
+      seedOverride: 5,
+      minefieldSetting: { count: 8, density: 10 },
+    });
+    expect(Object.keys(live.currentState.minefields ?? {})).toHaveLength(8);
+    mockScaffolds.length = 0;
+    const plain = await launch({ seedOverride: 5 });
+    expect(plain.live.currentState.minefields).toBeUndefined();
   });
 
   it('records the launched grid terrain on both openings', async () => {

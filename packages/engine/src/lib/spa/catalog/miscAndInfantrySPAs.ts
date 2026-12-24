@@ -10,7 +10,6 @@ import { support } from './builders';
 export const MISC_SPAS: readonly ISPADefinition[] = [
   support({
     id: 'eagle_eyes',
-    missingSystem: 'minefields',
     displayName: "Eagle's Eyes",
     description: 'Mines go off under this unit on 2 more than usual.',
     pipelines: ['sensors'],
@@ -67,9 +66,8 @@ export const MISC_SPAS: readonly ISPADefinition[] = [
 export const INFANTRY_SPAS: readonly ISPADefinition[] = [
   {
     id: 'foot_cav',
-    missingSystem: 'infantry',
     displayName: 'Foot Cavalry',
-    description: '+1 MP on foot; can support dual-weapon carry.',
+    description: '+1 MP on foot or jumping; easier going for leg infantry.',
     category: 'infantry',
     source: 'CamOps',
     xpCost: 15,
@@ -80,9 +78,9 @@ export const INFANTRY_SPAS: readonly ISPADefinition[] = [
   },
   {
     id: 'urban_guerrilla',
-    missingSystem: 'infantry',
     displayName: 'Urban Guerrilla',
-    description: 'Bonuses to urban concealment, defense, and local support.',
+    description:
+      '+1 to be hit in urban terrain; sheltered on roads and pavement.',
     category: 'infantry',
     source: 'CamOps',
     xpCost: 15,

@@ -31,6 +31,7 @@ export function buildWeaponAttackModifierPayload(options: {
   readonly toHitCalc: ReturnType<typeof calculateToHit>;
   readonly indirectFirePenalty: number;
   readonly iNarcHomingModifier: IToHitModifier | null;
+  readonly narcPodModifier?: IToHitModifier | null;
   readonly iNarcHaywireModifier: IToHitModifier | null;
   readonly grid: IHexGrid | undefined;
   readonly lineOfSight: ReturnType<typeof validateLineOfSightForAttack>;
@@ -52,6 +53,7 @@ export function buildWeaponAttackModifierPayload(options: {
     iNarcHomingModifier,
     indirectFirePenalty,
     lineOfSight,
+    narcPodModifier,
     semiGuidedTagContext,
     target,
     targetPosition,
@@ -70,10 +72,11 @@ export function buildWeaponAttackModifierPayload(options: {
           },
         ]
       : baseModifiers;
-  const guidanceAdjustedModifiers =
-    iNarcHomingModifier !== null
-      ? [...declaredModifiers, iNarcHomingModifier]
-      : declaredModifiers;
+  const guidanceAdjustedModifiers = [
+    ...declaredModifiers,
+    ...(iNarcHomingModifier ? [iNarcHomingModifier] : []),
+    ...(narcPodModifier ? [narcPodModifier] : []),
+  ];
   const iNarcAdjustedModifiers =
     iNarcHaywireModifier !== null
       ? [...guidanceAdjustedModifiers, iNarcHaywireModifier]

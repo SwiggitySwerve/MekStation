@@ -17,6 +17,10 @@ import type {
 
 import { rulesFingerprint } from '@/constants/appVersion';
 import {
+  openingHidesMinefields,
+  playerMinefieldEvents,
+} from '@/lib/battle-session/hiddenMinefields';
+import {
   AuthorizedViewerError,
   AuthorizedViewerResolver,
   mintVerifiedPrincipal,
@@ -60,7 +64,7 @@ import {
   refuseFogSocket,
   FOG_REFUSAL,
 } from './fogMatchAdmission';
-import { lobbyFrame } from './lobby/lobbyPresence';
+import { lobbyUpdate } from './lobbyUpdate';
 
 /** Reads the peers a match was logged with. */
 interface IReconnectMetadataReader {
@@ -336,7 +340,11 @@ export async function handleReconnectRequest(
     matchId: ctx.matchId,
     metadata,
     channel,
-    getEventsFromSeq: (seq) => getEventsFromSeq(ctx, seq),
+    // Both peers of this channel are players.
+    getEventsFromSeq: async (seq) =>
+      playerMinefieldEvents(await getEventsFromSeq(ctx, 0)).filter(
+        (event) => event.sequence >= seq,
+      ),
   });
 }
 
@@ -484,7 +492,7 @@ function sendLobbyBaseline(
   viewer: IAuthorizedViewer,
   meta: IMatchMeta,
 ): boolean {
-  const update = lobbyFrame(meta, ctx.isConnected);
+  const update = lobbyUpdate(meta, ctx.session.getSession(), ctx.isConnected);
   const guarded = MATCH_WIRE_PUBLICATION_BOUNDARY.guardBaseline(viewer, update);
   if (guarded.kind === 'failure') {
     sendJoinGuardError(ctx, socket, guarded.error.message);
@@ -645,7 +653,10 @@ async function sealedChoiceAudienceContext(ctx: IServerMatchHostReplayContext) {
       meta.config,
     );
   } catch {
-    return undefined;
+    // Without seats nothing sealed is shown, and no dice of a mined battle.
+    return {
+      hidesMinefields: openingHidesMinefields(ctx.session.getSession().events),
+    };
   }
 }
 

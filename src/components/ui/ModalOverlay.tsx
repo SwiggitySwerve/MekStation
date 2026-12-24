@@ -129,6 +129,7 @@ function useModalLifecycle<T extends HTMLElement>(
   }, [isOpen, modalRef, native]);
 }
 
+/** Above the app's own bars (z-50), so the backdrop covers those too. */
 function CenteredModalOverlay({
   fullScreenOnMobile = false,
   isOpen,
@@ -162,7 +163,7 @@ function CenteredModalOverlay({
   if (!isOpen) return null;
   const content = (
     <div
-      className={`bg-surface-deep/80 fixed inset-0 flex items-center justify-center sm:p-6 ${fullScreenOnMobile ? 'z-[100] p-0' : 'z-50 p-4'}`}
+      className={`bg-surface-deep/80 fixed inset-0 flex items-center justify-center sm:p-6 ${fullScreenOnMobile ? 'z-[100] p-0' : 'z-[60] p-4'}`}
       onPointerDown={(event) => event.stopPropagation()}
       onClick={(event) => {
         event.stopPropagation();
@@ -172,7 +173,7 @@ function CenteredModalOverlay({
       <div
         ref={modalRef}
         tabIndex={-1}
-        className={`bg-surface-base border-border-theme w-full shadow-xl ${fullScreenOnMobile ? 'h-dvh max-h-dvh overflow-hidden border-0 pt-[env(safe-area-inset-top)] sm:h-auto sm:max-h-[90vh] sm:rounded-lg sm:border sm:pt-0' : 'max-h-[90vh] overflow-auto rounded-lg border'} ${className}`}
+        className={`bg-surface-base border-border-theme w-full shadow-xl ${fullScreenOnMobile ? 'h-dvh max-h-dvh overflow-hidden border-0 pt-[env(safe-area-inset-top)] sm:h-auto sm:max-h-[90vh] sm:rounded-lg sm:border sm:pt-0' : 'max-h-[90dvh] overflow-auto rounded-lg border'} ${className}`}
         role="dialog"
         aria-modal="true"
         aria-labelledby={ariaLabelledBy}
@@ -208,7 +209,7 @@ function NativeModal({
   if (typeof document === 'undefined') return null;
   const layout = fullScreen
     ? 'bg-surface-deep fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none overflow-hidden border-0 p-0 text-inherit'
-    : 'bg-surface-base border-border-theme fixed inset-0 m-auto max-h-[90vh] w-[calc(100%-2rem)] max-w-lg overflow-auto rounded-lg border p-0 text-inherit shadow-xl backdrop:bg-surface-deep/80';
+    : 'bg-surface-base border-border-theme fixed inset-0 m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-lg overflow-auto rounded-lg border p-0 text-inherit shadow-xl backdrop:bg-surface-deep/80';
   return createPortal(
     <dialog
       ref={dialogRef}

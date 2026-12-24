@@ -137,11 +137,12 @@ export function networkedMoverContext(
 /** The mover as a walk backwards is planned (see `backwardMove.ts`). */
 export function backwardMoverContext(
   context: INetworkedMoverContext,
+  optionalRules?: readonly string[],
 ): INetworkedMoverContext {
   return {
     ...context,
     unit: backwardMover(context.unit),
-    capability: backwardCapability(context.capability),
+    capability: backwardCapability(context.capability, optionalRules),
   };
 }
 
@@ -192,6 +193,21 @@ export function networkedJumpRange(
 ): readonly IMovementRangeHex[] {
   return mergeJumpMovementRangeHexes(
     legalRange(session, context, MovementType.Jump),
+    legalRange(session, context, MovementType.Run),
+    legalRange(session, context, MovementType.Walk),
+  );
+}
+
+/**
+ * Legal sprint destinations from the same projection, merged with the walk
+ * and run options of each hex.
+ */
+export function networkedSprintRange(
+  session: IGameSession,
+  context: INetworkedMoverContext,
+): readonly IMovementRangeHex[] {
+  return mergeJumpMovementRangeHexes(
+    legalRange(session, context, MovementType.Sprint),
     legalRange(session, context, MovementType.Run),
     legalRange(session, context, MovementType.Walk),
   );
@@ -253,7 +269,8 @@ export function previewNetworkedMove(
   draft: INetworkedMoveDraft,
 ): NetworkedMovePreview {
   if (draft.backward) {
-    return previewNetworkedMove(session, backwardMoverContext(context), {
+    const mover = backwardMoverContext(context, session.config.optionalRules);
+    return previewNetworkedMove(session, mover, {
       ...draft,
       backward: false,
       facing: oppositeFacing(draft.facing),

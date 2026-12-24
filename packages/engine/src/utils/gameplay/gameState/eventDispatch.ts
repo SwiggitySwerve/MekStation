@@ -2,6 +2,7 @@ import {
   GameEventType,
   type IAMSInterceptionPayload,
   type IAmmoConsumedPayload,
+  type IHexAttackResolvedPayload,
   type IAttackDeclaredPayload,
   type IAttackResolvedPayload,
   type IAttacksRevealedPayload,
@@ -25,6 +26,7 @@ import {
   type IMotiveDamagedPayload,
   type IVTOLCrashCheckPayload,
   type IMovementDeclaredPayload,
+  type IMovementInterruptedPayload,
   type IMovementEnhancementActivatedPayload,
   type INeuralInterfaceStateChangedPayload,
   type IObjectiveCapturedPayload,
@@ -42,6 +44,7 @@ import {
   type IShutdownCheckPayload,
   type ISpottingDeclaredPayload,
   type IStartupAttemptPayload,
+  type ISwarmAttachedPayload,
   type ISwarmDismountedPayload,
   type ITerrainChangedPayload,
   type IUnitDestroyedPayload,
@@ -52,12 +55,19 @@ import {
   type IUnitStuckPayload,
   type IStealthArmorSwitchedPayload,
   type IUnitOrderGivenPayload,
+  type IC3NetworkChosenPayload,
   type IWeaponJamChangedPayload,
   type IWithdrawalDeclaredPayload,
 } from '@/types/gameplay';
 
-import { removeSquadSwarmState } from '../attackLinks';
+import {
+  applySwarmAttached,
+  applySwarmDismounted,
+  followSwarmHosts,
+} from '../battlearmor/swarmState';
+import { applyC3NetworkChosen } from '../c3Network/order';
 import { withTargetHeat } from '../damage/targetHeat';
+import { applyCoolingFlawChecked } from '../flawedCooling';
 import {
   applyAttackDeclared,
   applyAttackLocked,
@@ -109,6 +119,7 @@ import {
   applyGameEnded,
   applyGameStarted,
 } from './lifecycle';
+import { applyMovementInterrupted } from './movementInterrupted';
 import {
   applyObjectiveCaptured,
   applyObjectiveLost,
@@ -170,7 +181,11 @@ function applyAttackResolvedEdgeSpend(
 /** The attacker's fired weapons, one entry per shot the event reports. */
 function applyShotsFired(
   state: IGameState,
-  { attackerId, weaponId, shotsFired }: IAttackResolvedPayload,
+  {
+    attackerId,
+    weaponId,
+    shotsFired,
+  }: Pick<IAttackResolvedPayload, 'attackerId' | 'weaponId' | 'shotsFired'>,
 ): IGameState {
   const attacker = state.units[attackerId];
   if (shotsFired === undefined || !attacker) return state;
@@ -190,6 +205,18 @@ function applyShotsFired(
   };
 }
 
+/** A shot at a hex marks its weapon fired and spends a charged capacitor. */
+function applyHexAttackResolved(
+  state: IGameState,
+  { attackerId, weaponId, shotsFired }: IHexAttackResolvedPayload,
+): IGameState {
+  return spendPpcCharge(
+    applyShotsFired(state, { attackerId, weaponId, shotsFired }),
+    attackerId,
+    weaponId,
+  );
+}
+
 function applyAttackResolved(
   state: IGameState,
   payload: IAttackResolvedPayload,
@@ -203,36 +230,6 @@ function applyAttackResolved(
     payload.targetId,
     payload.targetHeat,
   );
-}
-
-function applySwarmDismounted(
-  state: IGameState,
-  payload: ISwarmDismountedPayload,
-): IGameState {
-  const unit = state.units[payload.unitId];
-  if (!unit) {
-    return state;
-  }
-
-  const combatState =
-    unit.combatState?.kind === 'squad'
-      ? {
-          ...unit.combatState,
-          state: removeSquadSwarmState(unit.combatState.state),
-        }
-      : unit.combatState;
-
-  return {
-    ...state,
-    units: {
-      ...state.units,
-      [payload.unitId]: {
-        ...unit,
-        isSwarming: false,
-        ...(combatState ? { combatState } : {}),
-      },
-    },
-  };
 }
 
 const noStateChange: EventHandler = (state) => state;
@@ -256,6 +253,9 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
     applyMovementDeclared,
   ),
   [GameEventType.MovementLocked]: applyMovementLocked,
+  [GameEventType.MovementInterrupted]: withPayload<IMovementInterruptedPayload>(
+    applyMovementInterrupted,
+  ),
   [GameEventType.RuntimeMovementStateChanged]:
     withPayload<IRuntimeMovementStateChangedPayload>(
       applyRuntimeMovementStateChanged,
@@ -266,11 +266,14 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
     ),
   [GameEventType.EquipmentSwitched]: withPayload(applyEquipmentSwitched),
   [GameEventType.BlueShieldChecked]: withPayload(applyBlueShieldChecked),
+  [GameEventType.CoolingFlawChecked]: withPayload(applyCoolingFlawChecked),
   [GameEventType.RadicalHeatSinksChecked]: withPayload(
     applyRadicalHeatSinksChecked,
   ),
   [GameEventType.StealthArmorSwitched]:
     withPayload<IStealthArmorSwitchedPayload>(applyStealthArmorSwitched),
+  [GameEventType.C3NetworkChosen]:
+    withPayload<IC3NetworkChosenPayload>(applyC3NetworkChosen),
   [GameEventType.UnitOrderGiven]:
     withPayload<IUnitOrderGivenPayload>(applyUnitOrderGiven),
   [GameEventType.FacingChanged]:
@@ -287,6 +290,11 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
   ),
   [GameEventType.VTOLCrashCheck]:
     withPayload<IVTOLCrashCheckPayload>(applyVTOLCrashCheck),
+  // The declaration changes nothing: the lock that follows it does.
+  [GameEventType.HexAttackDeclared]: (state) => state,
+  [GameEventType.HexAttackResolved]: withPayload<IHexAttackResolvedPayload>(
+    applyHexAttackResolved,
+  ),
   [GameEventType.HeatGenerated]: withPayload<IHeatPayload>(applyHeatChange),
   [GameEventType.HeatDissipated]: withPayload<IHeatPayload>(applyHeatChange),
   [GameEventType.PilotHit]: withPayload<IPilotHitPayload>(applyPilotHit),
@@ -364,6 +372,8 @@ const EVENT_HANDLERS: Partial<Record<GameEventType, EventHandler>> = {
     withPayload<IEmpMinefieldEffectAppliedPayload>(
       applyEmpMinefieldEffectApplied,
     ),
+  [GameEventType.SwarmAttached]:
+    withPayload<ISwarmAttachedPayload>(applySwarmAttached),
   [GameEventType.SwarmDismounted]:
     withPayload<ISwarmDismountedPayload>(applySwarmDismounted),
   [GameEventType.AttackResolved]:
@@ -381,5 +391,7 @@ export function applyEvent(state: IGameState, event: IGameEvent): IGameState {
   const inPhase = state.directResolution
     ? applyStampedPhase(state, event.phase)
     : state;
-  return (EVENT_HANDLERS[event.type] ?? noStateChange)(inPhase, event);
+  return followSwarmHosts(
+    (EVENT_HANDLERS[event.type] ?? noStateChange)(inPhase, event),
+  );
 }

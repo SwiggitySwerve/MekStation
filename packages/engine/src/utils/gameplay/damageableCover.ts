@@ -292,17 +292,53 @@ export function computeDamageableCoverTerrainChange(
     return undefined;
   }
 
-  const key = coordToKey(provider.coord);
-  const hex = grid.hexes.get(key);
+  return reducedConstructionFactor({
+    grid,
+    coord: provider.coord,
+    damage,
+    attackerId,
+    reason: 'damageable_cover_hit',
+    matches: (feature, elevation) =>
+      coverProviderMatchesFeature(provider, feature, elevation),
+  });
+}
+
+/**
+ * The change a shot aimed at the building in `coord` makes: the same
+ * construction factor rule as a hit its cover absorbs. Fuel tanks are left.
+ */
+export function computeBuildingDamageTerrainChange(options: {
+  readonly grid: IHexGrid;
+  readonly coord: IHexCoordinate;
+  readonly damage: number;
+  readonly attackerId: string;
+}): ITerrainChangedPayload | undefined {
+  if (!Number.isFinite(options.damage) || options.damage <= 0) return undefined;
+  return reducedConstructionFactor({
+    ...options,
+    reason: 'weapons_fire',
+    matches: (feature) =>
+      feature.type === TerrainType.Building && !isFuelTankFeature(feature),
+  });
+}
+
+/** Lower the first matching feature with a known CF; remove it at 0. */
+function reducedConstructionFactor(options: {
+  readonly grid: IHexGrid;
+  readonly coord: IHexCoordinate;
+  readonly damage: number;
+  readonly attackerId: string;
+  readonly reason: ITerrainChangedPayload['reason'];
+  readonly matches: (feature: ITerrainFeature, elevation: number) => boolean;
+}): ITerrainChangedPayload | undefined {
+  const { attackerId, coord, damage, grid, matches, reason } = options;
+  const hex = grid.hexes.get(coordToKey(coord));
   if (!hex) return undefined;
 
   let changed = false;
   const nextFeatures = terrainFeaturesFromString(hex.terrain).flatMap(
     (feature) => {
-      if (
-        changed ||
-        !coverProviderMatchesFeature(provider, feature, hex.elevation)
-      ) {
+      if (changed || !matches(feature, hex.elevation)) {
         return [feature];
       }
 
@@ -328,12 +364,12 @@ export function computeDamageableCoverTerrainChange(
   if (!changed) return undefined;
 
   return {
-    hex: provider.coord,
+    hex: coord,
     terrain: terrainStringFromFeatures(nextFeatures),
     elevation: hex.elevation,
     previousTerrain: hex.terrain,
     previousElevation: hex.elevation,
-    reason: 'damageable_cover_hit',
+    reason,
     sourceUnitId: attackerId,
   };
 }

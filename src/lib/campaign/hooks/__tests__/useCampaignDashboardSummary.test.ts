@@ -35,6 +35,7 @@ import {
 } from '@/types/campaign/enums';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract } from '@/types/campaign/Mission';
+import { Money } from '@/types/campaign/Money';
 
 function makeUnit(
   overrides: Partial<IRosterUnitProjection> = {},
@@ -200,6 +201,23 @@ describe('campaign dashboard active-contract summary', () => {
     unmount();
   });
 
+  it('counts no days of money in debt', () => {
+    const campaign = createCampaign('Debt Co.', 'mercenary');
+    act(() => {
+      useCampaignStore().setState({
+        campaign: {
+          ...campaign,
+          finances: { transactions: [], balance: new Money(-350) },
+        },
+      });
+      useCampaignRosterStore.setState({ pilots: [makePilot()] });
+    });
+
+    const { result } = renderHook(() => useCampaignDashboardSummary());
+
+    expect(result.current?.finances.runwayDays).toBe(0);
+  });
+
   it('counts the battles fought for the active contract, each once', () => {
     const contract = createContract({
       id: 'fought-contract',
@@ -333,16 +351,18 @@ it('counts only active tickets in the dashboard depth', () => {
     createdAt: '3025-01-01',
     status: 'queued' as const,
   };
-  expect(
-    extractForceSnapshot({
-      ...createCampaign('Repair count', 'mercenary'),
-      repairQueue: [
-        ticket,
-        { ...ticket, ticketId: 'done', status: 'completed' },
-        { ...ticket, ticketId: 'cancelled', status: 'cancelled' },
-      ],
-    }).repairQueueDepth,
-  ).toBe(1);
+  const snapshot = extractForceSnapshot({
+    ...createCampaign('Repair count', 'mercenary'),
+    repairQueue: [
+      ticket,
+      { ...ticket, ticketId: 'second job' },
+      { ...ticket, ticketId: 'done', unitId: 'v', status: 'completed' },
+      { ...ticket, ticketId: 'cancelled', unitId: 'w', status: 'cancelled' },
+    ],
+  });
+  expect(snapshot.repairQueueDepth).toBe(2);
+  // Two open jobs on one unit are one unit in repair.
+  expect(snapshot.unitsInRepair).toBe(1);
 });
 
 describe('the queued battle result and who hosts', () => {

@@ -12,6 +12,7 @@ import type { CriticalHitEvent } from './criticalHitResolution';
 import type { D6Roller } from './diceTypes';
 
 import {
+  cappedExplosionField,
   caseProtectionForLocation,
   resolveAmmoExplosion,
   resolveBattleMechAmmoExplosionPilotDamage,
@@ -241,6 +242,7 @@ function appendExplosionPilotDamage<Log extends ICombatLog>(
     totalDamage: totalExplosionDamage,
     caseProtection,
     pilotAbilities: unit.abilities,
+    optionalRules: session.config.optionalRules,
   });
   if (wounds <= 0) {
     return { session, pilotDestroyed: false };
@@ -335,6 +337,11 @@ export function appendAmmoBinExplosionEvents<Log extends ICombatLog>(input: {
         weaponType: explosion.weaponType,
         roundsDestroyed: bin.remainingRounds,
         caseProtection: explosion.caseProtection,
+        ...cappedExplosionField(
+          input.session.config.optionalRules,
+          explosion.totalDamage,
+          explosion.caseProtection,
+        ),
       },
     ),
   );

@@ -2,12 +2,15 @@
  * Run one validated owner request. Only the source can provide
  * the battle, the campaign and the amounts awarded after combat.
  */
+import type { ICampaignBattle } from '@/lib/campaign/battle/campaignBattle';
 import type { SoloCommand, SoloReply } from '@/lib/campaign/battle/soloCommand';
 
 import { executeSoloCampaignCommand } from '@/lib/campaign/authority/campaignCommandPipeline';
 import { assignSoloPilot } from '@/lib/campaign/authority/soloAssignment';
+import { hireSoloRecruit } from '@/lib/campaign/authority/soloHiring';
 import { recoverSoloCampaign } from '@/lib/campaign/authority/soloRecovery';
 import { enrollSoloWorkspace } from '@/lib/campaign/authority/soloWorkspace';
+import { publishSoloReplay } from '@/lib/campaign/battle/publishSoloReplay';
 import { soloBattleView } from '@/lib/campaign/battle/soloBattleView';
 import {
   commitSoloAction,
@@ -23,6 +26,12 @@ import {
 import { applySoloBattle } from '@/lib/campaign/battle/soloSettlement';
 import { isCampaignJournalAuthorityEnabled } from '@/lib/campaign/sync/campaignJournalAuthorityEnabled';
 import { type ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
+
+/** Answers a combat command; the command that ends the battle saves its replay. */
+async function played(access: ISoloCampaignAccess, battle: ICampaignBattle) {
+  await publishSoloReplay(access, battle);
+  return { battle: soloBattleView(access, battle) };
+}
 
 export async function executeSoloRequest(
   access: ISoloCampaignAccess,
@@ -42,6 +51,9 @@ export async function executeSoloRequest(
     case 'AssignPilot':
       assignSoloPilot(access, command);
       break;
+    case 'Hire':
+      hireSoloRecruit(access, command);
+      break;
     case 'Recover':
       recoverSoloCampaign(access, command);
       break;
@@ -59,31 +71,25 @@ export async function executeSoloRequest(
         ),
       };
     case 'Action':
-      return {
-        battle: soloBattleView(
+      return played(
+        access,
+        commitSoloAction(
           access,
-          commitSoloAction(
-            access,
-            command.matchId,
-            command.expectedEvents,
-            command.action,
-          ),
+          command.matchId,
+          command.expectedEvents,
+          command.action,
         ),
-      };
+      );
     case 'StepOpponent':
-      return {
-        battle: soloBattleView(
-          access,
-          stepSoloOpponent(access, command.matchId, command.expectedEvents),
-        ),
-      };
+      return played(
+        access,
+        stepSoloOpponent(access, command.matchId, command.expectedEvents),
+      );
     case 'Simulate':
-      return {
-        battle: soloBattleView(
-          access,
-          simulateSoloBattle(access, command.matchId, command.expectedEvents),
-        ),
-      };
+      return played(
+        access,
+        simulateSoloBattle(access, command.matchId, command.expectedEvents),
+      );
     case 'Apply':
       return { receipt: applySoloBattle(access, command.matchId) };
   }

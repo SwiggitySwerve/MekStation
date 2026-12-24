@@ -32,7 +32,7 @@ export async function getJson(
 
 export type ComparisonUnit = Pick<
   IUnitIndexEntry,
-  'id' | 'name' | 'chassis' | 'family' | 'tonnage' | 'techBase'
+  'id' | 'name' | 'chassis' | 'family' | 'tonnage' | 'techBase' | 'isMixedTech'
 >;
 
 function isComparisonUnit(value: unknown): value is ComparisonUnit {

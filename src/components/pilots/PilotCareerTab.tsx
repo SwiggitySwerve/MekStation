@@ -19,7 +19,6 @@ import { IBaseEvent } from '@/types/events';
 
 export interface PilotCareerTabProps {
   pilotId: string;
-  pilotName: string;
 }
 
 // =============================================================================
@@ -28,7 +27,6 @@ export interface PilotCareerTabProps {
 
 export function PilotCareerTab({
   pilotId,
-  pilotName,
 }: PilotCareerTabProps): React.ReactElement {
   const [selectedEventId, setSelectedEventId] = useState<string>();
   const {
@@ -53,14 +51,10 @@ export function PilotCareerTab({
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-text-theme-primary text-lg font-semibold">
-            Career History
-          </h2>
-          <p className="text-text-theme-secondary text-sm">
-            Event timeline for {pilotName}
-          </p>
-        </div>
+        <p className="text-text-theme-secondary text-sm" role="status">
+          {everything.length > 0 &&
+            `${pagination.total} ${pagination.total === 1 ? 'event' : 'events'}`}
+        </p>
         <IconButton icon="refresh" label="Refresh timeline" onClick={refresh} />
       </div>
 
@@ -77,9 +71,6 @@ export function PilotCareerTab({
             onChange={setFilters}
             events={everything}
           />
-          <p className="text-text-theme-secondary text-sm" role="status">
-            {pagination.total} {pagination.total === 1 ? 'event' : 'events'}
-          </p>
           <EventTimeline
             events={allEvents}
             onEventClick={handleEventClick}

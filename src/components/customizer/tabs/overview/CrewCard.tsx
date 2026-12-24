@@ -12,6 +12,7 @@
 
 import React, { useEffect, useState } from 'react';
 
+import { Input } from '@/components/ui/Input';
 import { useUnitStore } from '@/stores/useUnitStore';
 import {
   getMechCrewType,
@@ -104,65 +105,46 @@ function SeatRow({
   };
   const skillInvalid = (text: string): boolean =>
     text !== '' && parseSkill(text) === undefined;
-  const field = `${cs.input.full} ${cs.input.noSpinners}`;
-
   return (
     <div
       data-testid={`crew-seat-${slotIndex}`}
       data-role={role}
       className="grid grid-cols-2 gap-x-3 gap-y-3 @lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)] @lg:gap-x-4"
     >
-      <div className={`${cs.layout.field} col-span-2 @lg:col-span-1`}>
-        <label className={cs.text.label} htmlFor={`crew-${slotIndex}-name`}>
-          {role}
-        </label>
-        <input
-          id={`crew-${slotIndex}-name`}
+      <div className="col-span-2 @lg:col-span-1">
+        <Input
+          variant="compact"
           type="text"
+          label={role}
           aria-label={`${role} Name`}
           value={draft.name}
           onChange={(e) => update({ name: e.target.value })}
           disabled={readOnly}
-          className={cs.input.full}
           placeholder="Unassigned"
         />
       </div>
-      <div className={cs.layout.field}>
-        <label className={cs.text.label} htmlFor={`crew-${slotIndex}-gunnery`}>
-          Gunnery
-        </label>
-        <input
-          id={`crew-${slotIndex}-gunnery`}
+      {(
+        [
+          ['gunnery', 'Gunnery'],
+          ['piloting', 'Piloting'],
+        ] as const
+      ).map(([skill, label]) => (
+        <Input
+          key={skill}
+          variant="compact"
           type="number"
           inputMode="numeric"
-          aria-label={`${role} Gunnery`}
-          aria-invalid={skillInvalid(draft.gunnery) || undefined}
-          value={draft.gunnery}
-          onChange={(e) => update({ gunnery: e.target.value })}
+          label={label}
+          aria-label={`${role} ${label}`}
+          aria-invalid={skillInvalid(draft[skill]) || undefined}
+          value={draft[skill]}
+          onChange={(e) => update({ [skill]: e.target.value })}
           disabled={readOnly}
           min={0}
           max={MAX_CREW_SKILL}
-          className={field}
+          className={cs.input.noSpinners}
         />
-      </div>
-      <div className={cs.layout.field}>
-        <label className={cs.text.label} htmlFor={`crew-${slotIndex}-piloting`}>
-          Piloting
-        </label>
-        <input
-          id={`crew-${slotIndex}-piloting`}
-          type="number"
-          inputMode="numeric"
-          aria-label={`${role} Piloting`}
-          aria-invalid={skillInvalid(draft.piloting) || undefined}
-          value={draft.piloting}
-          onChange={(e) => update({ piloting: e.target.value })}
-          disabled={readOnly}
-          min={0}
-          max={MAX_CREW_SKILL}
-          className={field}
-        />
-      </div>
+      ))}
     </div>
   );
 }

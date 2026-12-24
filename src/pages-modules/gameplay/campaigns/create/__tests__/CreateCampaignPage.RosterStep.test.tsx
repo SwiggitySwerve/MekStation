@@ -7,13 +7,9 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import { RosterStep } from '../CreateCampaignPage.RosterStep';
 
-jest.mock(
-  '@/services/units/listCampaignSavedDesigns',
-  () => ({
-    listCampaignSavedDesigns: jest.fn(),
-  }),
-  { virtual: true },
-);
+jest.mock('@/services/units/listCampaignSavedDesigns', () => ({
+  listCampaignSavedDesigns: jest.fn(),
+}));
 
 const listSavedDesignsMock = listCampaignSavedDesigns as jest.MockedFunction<
   typeof listCampaignSavedDesigns
@@ -78,6 +74,45 @@ describe('CreateCampaignPage RosterStep', () => {
       'custom-whm-6r-saved',
     );
     expect(listSavedDesignsMock).toHaveBeenCalledWith();
+  });
+
+  it('offers saved vehicles and aircraft by family, and no troopers', async () => {
+    const onAddTemplateUnit = jest.fn();
+    const saved = (id: string, unitType: UnitType) => ({
+      id,
+      name: id,
+      tonnage: 50,
+      unitType,
+      currentVersion: 2,
+    });
+    listSavedDesignsMock.mockResolvedValue([
+      saved('custom-tank', UnitType.VEHICLE),
+      saved('custom-fighter', UnitType.AEROSPACE),
+      saved('custom-platoon', UnitType.INFANTRY),
+      saved('custom-squad', UnitType.BATTLE_ARMOR),
+      saved('custom-proto', UnitType.PROTOMECH),
+    ]);
+
+    render(
+      <RosterStep
+        selectedUnits={[]}
+        selectedPilots={[]}
+        pilotAssignments={{}}
+        onAddTemplateUnit={onAddTemplateUnit}
+        onRemoveUnit={noop}
+        onAddPilot={noop}
+        onRemovePilot={noop}
+        onAssignPilot={noop}
+      />,
+    );
+
+    for (const button of await screen.findAllByRole('button', {
+      name: /^Add saved design/,
+    }))
+      fireEvent.click(button);
+    expect(
+      onAddTemplateUnit.mock.calls.map(([, , unitRef]) => unitRef),
+    ).toEqual(['vehicles:custom-tank', 'aerospace:custom-fighter']);
   });
 
   it('shows representative unit names and passes unitRef when adding a template unit', async () => {
@@ -194,6 +229,6 @@ describe('CreateCampaignPage RosterStep', () => {
       undefined,
     );
     expect(screen.getByText('Stock Templates')).toBeTruthy();
-    expect(screen.getByText('1 saved designs unavailable')).toBeTruthy();
+    expect(screen.getByText('1 saved design unavailable')).toBeTruthy();
   });
 });

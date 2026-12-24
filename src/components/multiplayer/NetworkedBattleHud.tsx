@@ -128,7 +128,7 @@ export function NetworkedBattleHud({
         hidden={!open}
         id={menuId}
         data-testid="networked-surface-side"
-        aria-label="Match details"
+        aria-label="Match Details"
         className={styles.menu}
         onKeyDown={(event) => {
           if (

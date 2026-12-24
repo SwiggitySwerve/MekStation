@@ -127,11 +127,9 @@ describe('describeDockInstruction', () => {
     ).toMatch(/target/i);
   });
 
-  // Live Quick Skirmish: the map click on an adjacent enemy does nothing in
-  // Physical Attack, and the panel's target choice never reaches the dock,
-  // so the dock points at the Physical Attacks panel without claiming either.
+  // The Physical Attacks panel stands right above the dock and gives the hint.
   it.each([null, 'enemy-1'])(
-    'points to the Physical Attacks panel whatever the dock target (%s)',
+    'leaves the hint to the Physical Attacks panel whatever the dock target (%s)',
     (targetUnitId) => {
       const text = describeDockInstruction({
         phase: GamePhase.PhysicalAttack,
@@ -141,10 +139,7 @@ describe('describeDockInstruction', () => {
         targetUnitId,
         pendingUnitCount: 1,
       });
-      expect(text).toBe(
-        'In the Physical Attacks panel, choose a target and declare an attack, or skip this unit.',
-      );
-      expect(text).not.toMatch(/map|select an adjacent target/i);
+      expect(text).toBe('');
     },
   );
 
@@ -204,8 +199,8 @@ describe('describeDockInstruction', () => {
     ).toBe('Select a unit to move.');
   });
 
-  // Live sequenced play: the rail's advance reads `Lock movement` /
-  // `Lock shooting`, not End Phase, and declared shots only resolve when
+  // Live sequenced play: the rail's advance reads `Lock Movement` /
+  // `Lock Shooting`, not End Phase, and declared shots only resolve when
   // shooting locks, so the dock names the rail's action and says why.
   describe('sequenced phase completion', () => {
     const done = (phase: GamePhase, phaseAdvanceLabel?: string) =>
@@ -219,28 +214,28 @@ describe('describeDockInstruction', () => {
         phaseAdvanceLabel,
       });
 
-    it('names Lock movement once every unit has moved', () => {
-      expect(done(GamePhase.Movement, 'Lock movement')).toBe(
-        'All units have moved. Lock movement to continue.',
+    it('names Lock Movement once every unit has moved', () => {
+      expect(done(GamePhase.Movement, 'Lock Movement')).toBe(
+        'All units have moved. Lock Movement to continue.',
       );
     });
 
-    it('teaches that declared shots resolve together at Lock shooting', () => {
-      expect(done(GamePhase.WeaponAttack, 'Lock shooting')).toBe(
-        'All shots are declared. Lock shooting to resolve them together.',
+    it('teaches that declared shots resolve together at Lock Shooting', () => {
+      expect(done(GamePhase.WeaponAttack, 'Lock Shooting')).toBe(
+        'All shots are declared. Lock Shooting to resolve them together.',
       );
     });
 
     it('names the melee advance the rail shows', () => {
-      expect(done(GamePhase.PhysicalAttack, 'Resolve early melee')).toBe(
-        'All units have acted. Resolve early melee to continue.',
+      expect(done(GamePhase.PhysicalAttack, 'Resolve Early Melee')).toBe(
+        'All units have acted. Resolve Early Melee to continue.',
       );
     });
 
     it.each([GamePhase.Movement, GamePhase.WeaponAttack])(
       'never says End Phase in sequenced %s',
       (phase) => {
-        expect(done(phase, 'Lock movement')).not.toMatch(/end the phase/i);
+        expect(done(phase, 'Lock Movement')).not.toMatch(/end the phase/i);
       },
     );
 
@@ -258,7 +253,7 @@ describe('describeDockInstruction', () => {
           activeUnitId: null,
           targetUnitId: null,
           pendingUnitCount: 1,
-          phaseAdvanceLabel: 'Lock movement',
+          phaseAdvanceLabel: 'Lock Movement',
         }),
       ).toBe('Select a unit to move.');
     });
@@ -271,7 +266,7 @@ describe('describeDockInstruction', () => {
           activeUnitId: null,
           targetUnitId: null,
           pendingUnitCount: 0,
-          phaseAdvanceLabel: 'Lock shooting',
+          phaseAdvanceLabel: 'Lock Shooting',
         }),
       ).toBe('Waiting for your turn.');
     });

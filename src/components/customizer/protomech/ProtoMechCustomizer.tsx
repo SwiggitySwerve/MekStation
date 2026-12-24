@@ -17,7 +17,7 @@ import {
   editorStatsClass,
   nonMechPanelProps,
 } from '@/components/customizer/tabs/customizerTabPanel';
-import { CustomizerTabs } from '@/components/customizer/tabs/CustomizerTabs';
+import { FamilySectionBar } from '@/components/customizer/tabs/FamilySectionBar';
 import { useCustomizerTabShell } from '@/components/customizer/tabs/useCustomizerTabShell';
 import {
   ProtoMechStoreContext,
@@ -82,10 +82,14 @@ function ProtoMechCustomizerInner({
           tabBarProps.onTabChange(field.tabId);
           focusFamilyBuildField(field);
         }}
+        sectionBar={(checks) => (
+          <FamilySectionBar
+            {...tabBarProps}
+            readOnly={readOnly}
+            checks={checks}
+          />
+        )}
       />
-
-      {/* Tab Bar */}
-      <CustomizerTabs {...tabBarProps} readOnly={readOnly} />
 
       {/* Main Content Area */}
       <div {...nonMechPanelProps(activeTab)}>

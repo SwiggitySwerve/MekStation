@@ -1,5 +1,6 @@
-import React, { useId } from 'react';
+import React from 'react';
 
+import { Input, Select } from '@/components/ui/Input';
 import { useAerospaceStore } from '@/stores/useAerospaceStore';
 import {
   getFixedWingSupportLimits,
@@ -8,8 +9,10 @@ import {
 import { formatTons } from '@/utils/formatting';
 import { formatTonnage } from '@/utils/physical/tonnage';
 
+import { DerivedValue, FieldGrid, SetOnTab } from '../shared/EditorParts';
 import { useDesignTonnageInput } from '../shared/useDesignTonnageInput';
 import { customizerStyles as cs } from '../styles';
+import { SelectOptions } from '../tabs/SelectOptions';
 import {
   FWS_TECH_RATING_OPTIONS,
   getFwsArmorIdentitySummary,
@@ -26,25 +29,17 @@ export function FixedWingSupportTonnageField({
   const limits = getFixedWingSupportLimits(tonnage);
   const input = useDesignTonnageInput(tonnage, setTonnage);
   return (
-    <>
-      <label className={`${cs.text.label} block`}>
-        Fixed-Wing Support Tonnage
-        <input
-          type="number"
-          disabled={readOnly}
-          min={limits.minTonnageExclusive}
-          max={limits.maxTonnage}
-          step="any"
-          {...input}
-          className={`${cs.input.full} mt-1 min-h-11`}
-        />
-      </label>
-      <p className="text-text-theme-secondary text-xs">
-        Greater than {formatTonnage(limits.minTonnageExclusive)} to{' '}
-        {formatTons(limits.maxTonnage, 0)}; large above{' '}
-        {formatTons(limits.largeThreshold, 0)}.
-      </p>
-    </>
+    <Input
+      variant="compact"
+      label="Fixed-Wing Support Tonnage"
+      description={`Greater than ${formatTonnage(limits.minTonnageExclusive)} to ${formatTons(limits.maxTonnage, 0)}; large above ${formatTons(limits.largeThreshold, 0)}.`}
+      type="number"
+      disabled={readOnly}
+      min={limits.minTonnageExclusive}
+      max={limits.maxTonnage}
+      step="any"
+      {...input}
+    />
   );
 }
 
@@ -54,7 +49,6 @@ export function FixedWingSupportFields({
 }: {
   readOnly: boolean;
 }): React.ReactElement {
-  const idPrefix = useId();
   const tonnage = useAerospaceStore((s) => s.tonnage);
   const armorType = useAerospaceStore((s) => s.armorType);
   const usesBarArmor = useAerospaceStore((s) => s.usesBarArmor);
@@ -81,10 +75,6 @@ export function FixedWingSupportFields({
     })),
     barRating,
   );
-  const armorTechOptions = getPreservedNumberOptions(
-    FWS_TECH_RATING_OPTIONS,
-    armorTechRating,
-  );
   const fields = [
     {
       label: 'BAR',
@@ -110,75 +100,57 @@ export function FixedWingSupportFields({
       disabled: false,
       note: undefined,
     },
-    {
-      label: 'Armor Tech Rating',
-      field: 'armorTechRating',
-      value: armorTechRating,
-      options: armorTechOptions,
-      disabled: !identity.isBarArmor,
-      note: identity.isBarArmor
-        ? undefined
-        : 'Applies to uniform BAR armor only.',
-    },
   ] as const;
   return (
     <fieldset
       disabled={readOnly}
-      className="mb-4 min-w-0 space-y-3"
+      className="min-w-0"
       data-testid="fixed-wing-support-fields"
     >
       <legend className={cs.text.sectionTitle}>Fixed-Wing Support</legend>
-      <FixedWingSupportTonnageField readOnly={readOnly} />
-      {fields.map(({ label, field, value, options, disabled, note }) => {
-        const noteId = note ? `${idPrefix}-${field}-note` : undefined;
-        return (
-          <div key={field} className="space-y-1">
-            <label className={`${cs.text.label} block`}>
-              {label}
-              <select
-                value={value ?? ''}
-                disabled={readOnly || disabled}
-                aria-describedby={noteId}
-                onChange={(e) =>
-                  setSupportRating(
-                    field,
-                    e.target.value === '' ? undefined : Number(e.target.value),
-                  )
-                }
-                className={`${cs.select.full} mt-1 min-h-11`}
-              >
-                <option value="">Unknown</option>
-                {options.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {note && (
-              <p id={noteId} className="text-text-theme-secondary text-xs">
-                {note}
-              </p>
-            )}
-          </div>
-        );
-      })}
-      <dl className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
-        <div>
-          <dt className={cs.text.label}>Fire-Control Type</dt>
-          <dd aria-label="Fire-Control Type" className={cs.text.value}>
+      <FieldGrid>
+        <FixedWingSupportTonnageField readOnly={readOnly} />
+        {fields.map(({ label, field, value, options, disabled, note }) => (
+          <Select
+            key={field}
+            variant="compact"
+            label={label}
+            description={note}
+            value={value ?? ''}
+            disabled={readOnly || disabled}
+            onChange={(e) =>
+              setSupportRating(
+                field,
+                e.target.value === '' ? undefined : Number(e.target.value),
+              )
+            }
+            placeholder="Unknown"
+          >
+            <SelectOptions options={options} />
+          </Select>
+        ))}
+        <DerivedValue
+          label="Armor Tech Rating"
+          note={<SetOnTab tab="Armor" />}
+          data-testid="fixed-wing-armor-tech-rating"
+        >
+          {FWS_TECH_RATING_OPTIONS.find(
+            ({ value }) => value === armorTechRating,
+          )?.label ??
+            armorTechRating ??
+            'Unknown'}
+        </DerivedValue>
+        <DerivedValue label="Fire-Control Type">
+          <span aria-label="Fire-Control Type">
             {getFixedWingSupportFireControl(
               equipment.map((m) => m.equipmentId),
             )}
-          </dd>
-        </div>
-        <div>
-          <dt className={cs.text.label}>Available Item Slots</dt>
-          <dd aria-label="Available Item Slots" className={cs.text.value}>
-            {limits.itemSlots}
-          </dd>
-        </div>
-      </dl>
+          </span>
+        </DerivedValue>
+        <DerivedValue label="Available Item Slots">
+          <span aria-label="Available Item Slots">{limits.itemSlots}</span>
+        </DerivedValue>
+      </FieldGrid>
     </fieldset>
   );
 }

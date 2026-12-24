@@ -12,6 +12,7 @@ import type { IDayEvent } from '@/lib/campaign/dayPipeline';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
 import { toast } from '@/components/shared/Toast';
+import { dueUnitDeliveries } from '@/lib/campaign/markets/unitDelivery';
 import { persistDayAwardGrants } from '@/lib/campaign/processors';
 import { rosterAfterRefits } from '@/lib/campaign/refit/refitDesign';
 import { ICampaign } from '@/types/campaign/Campaign';
@@ -39,6 +40,7 @@ import {
   recordStoredCampaign,
   rollbackDayAdvance,
 } from './dayAdvanceSnapshot';
+import { deliverDueUnits } from './unitDeliveryActions';
 import { announceAwardGrants } from './useAwardNoticeStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 
@@ -134,7 +136,8 @@ export function advanceDayLocally(
 }
 
 /**
- * Write a day to the stores (`install`) and save it. Returns the day report
+ * Write a day to the stores (`install`) and save it, then enrol the bought
+ * units that are due. Returns the day report
  * once the save committed, or null; a day that is not saved is rolled back
  * to `snapshot` and reported with a toast.
  */
@@ -161,7 +164,9 @@ export function commitDay(
   } catch (error) {
     return fail(errorMessage(error));
   }
-  const settle = (result: CampaignCommitResult): DayReport | null => {
+  const settle = (
+    result: CampaignCommitResult,
+  ): MaybePromise<DayReport | null> => {
     // A recoverable refusal (no credential the server accepts) is not a
     // rejection: the persistence layer keeps the change, pending, for a later
     // save once the player renews it, so the day stands. It is not committed,
@@ -175,7 +180,12 @@ export function commitDay(
     persistDayAwardGrants(day.events, campaignDayStores);
     announceAwardGrants(day.events);
     void syncCampaignPilotRecords();
-    return result.committed ? day.committedReport : null;
+    if (!result.committed) return null;
+    // Bought units that are due join once the day is saved.
+    const saved = get().campaign;
+    return saved && dueUnitDeliveries(saved).length > 0
+      ? deliverDueUnits(get).then(() => day.committedReport)
+      : day.committedReport;
   };
   return isPromiseLike(saveResult)
     ? saveResult.then(settle, (error) => fail(errorMessage(error)))

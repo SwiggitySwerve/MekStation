@@ -137,7 +137,7 @@ it('keeps prone stand-up movement legal between browser projection and commit va
     terrainCost: 0,
     elevationDelta: 0,
     elevationCost: 0,
-    heatGenerated: 1,
+    heatGenerated: 2, // walking 1, the try to stand 1
     standUpRequired: true,
     standUpMode: 'normal',
     standUpCost: 2,
@@ -157,6 +157,7 @@ it('keeps prone stand-up movement legal between browser projection and commit va
   }
 
   expect(result.mpCost).toBe(projection.mpCost);
-  expect(result.heatGenerated).toBe(projection.heatGenerated);
+  // The try to stand has its own heat, counted when it is rolled.
+  expect(result.heatGenerated).toBe(1);
   expect(result.path).toEqual(projection.path);
 });

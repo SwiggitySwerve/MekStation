@@ -212,6 +212,7 @@ export async function launchCoopMission(
         crippleThreshold: matchConfig.crippleThreshold,
         forceRetreat: matchConfig.forceRetreat,
         environmentalConditions: matchConfig.environmentalConditions,
+        minefields: matchConfig.minefields,
         contractId: baseEncounter.campaignMeta?.contractId,
         scenarioId: baseEncounter.campaignMeta?.scenarioId,
         encounterId: baseEncounter.id,

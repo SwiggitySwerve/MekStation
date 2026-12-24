@@ -1,0 +1,314 @@
+import { act, renderHook } from '@testing-library/react';
+
+import type { IAdaptedUnit } from '@/engine/types';
+import type { GmTacticalCommandId } from '@/lib/interventions';
+import type { IGameEvent, ITacticalCommandContext } from '@/types/gameplay';
+import type {
+  GmCombatInterventionCorrection,
+  IGmCombatInterventionDomainPayload,
+  IGmCombatInterventionState,
+} from '@/types/interventions';
+import type { IObjectiveMarker } from '@/types/scenario/ScenarioInterfaces';
+
+import { GameEngine } from '@/engine/GameEngine';
+import { InteractiveSession } from '@/engine/InteractiveSession';
+import { applyGmCombatProjectedEffects } from '@/lib/interventions/GmCombatInterventionProjection';
+import {
+  Facing,
+  GameEventType,
+  GamePhase,
+  GameSide,
+  MovementType,
+} from '@/types/gameplay';
+import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
+
+import { useGmTacticalInterventionSurface } from '../gmTacticalInterventionSurface';
+
+const ARMOR = { head: 9, center_torso: 20, center_torso_rear: 6, left_arm: 10 };
+const STRUCTURE = { head: 3, center_torso: 16, left_arm: 8 };
+const OBJECTIVE: IObjectiveMarker = {
+  id: 'objective-1',
+  hexKey: '1,0',
+  objectiveType: 'capture',
+  owningSide: 'neutral',
+  controlSide: 'neutral',
+  controlRule: 'sole-occupancy',
+  holdTurnsRequired: 3,
+  holdProgress: 0,
+};
+const SIDES = [
+  ['a', GameSide.Player, 0, 3],
+  ['c', GameSide.Player, 2, 2],
+  ['b', GameSide.Opponent, 0, -3],
+] as const;
+
+const unit = ([id, side, q, r]: (typeof SIDES)[number]) =>
+  ({
+    id,
+    side,
+    position: { q, r },
+    facing: Facing.North,
+    heat: 0,
+    movementThisTurn: MovementType.Stationary,
+    hexesMovedThisTurn: 0,
+    armor: { ...ARMOR },
+    structure: { ...STRUCTURE },
+    destroyedLocations: [],
+    destroyedEquipment: [],
+    ammo: {},
+    pilotWounds: 0,
+    pilotConscious: true,
+    destroyed: false,
+    lockState: 'pending',
+    weapons: [],
+    walkMP: 4,
+    runMP: 6,
+    jumpMP: 0,
+  }) as unknown as IAdaptedUnit;
+
+const UNITS = SIDES.map(unit);
+const GAME_UNITS = SIDES.map(([id, side]) => ({
+  id,
+  side,
+  name: `Unit ${id.toUpperCase()}`,
+  unitRef: id,
+  pilotRef: 'default',
+  gunnery: 4,
+  piloting: 5,
+}));
+
+function liveBattle() {
+  return new GameEngine({
+    seed: 3,
+    mapRadius: 5,
+  }).createInteractiveSession(UNITS.slice(0, 2), UNITS.slice(2), GAME_UNITS);
+}
+
+/** Objectives ride the GameCreated event, so put one there and restore. */
+function battleWithObjective() {
+  const session = liveBattle().getSession();
+  const events = session.events.map((event) =>
+    event.type === GameEventType.GameCreated
+      ? {
+          ...event,
+          payload: {
+            ...event.payload,
+            objectives: { [OBJECTIVE.hexKey]: OBJECTIVE },
+          },
+        }
+      : event,
+  ) as IGameEvent[];
+  return InteractiveSession.fromLocalSessionWithUnits(
+    hydrateGameSessionFromEvents(
+      session.id,
+      JSON.parse(JSON.stringify(events)),
+    ),
+    UNITS,
+  );
+}
+
+const ctx: ITacticalCommandContext = {
+  activeUnitId: 'a',
+  selectedUnitId: 'a',
+  targetUnitId: null,
+  hoveredHex: null,
+  phase: GamePhase.Movement,
+  canAct: true,
+};
+
+function request(commandId: GmTacticalCommandId) {
+  return {
+    commandId,
+    ctx,
+    command: {
+      id: commandId,
+      category: 'gm' as const,
+      label: commandId,
+      phaseConstraints: [GamePhase.Movement],
+      requiresConfirmation: true,
+      undoable: true,
+      availability: () => ({ available: true as const }),
+      commit: () => ({ actionId: 'gm-intervention.preview' }),
+    },
+  };
+}
+
+function mount(engine = liveBattle()) {
+  const hook = renderHook(() =>
+    useGmTacticalInterventionSurface({
+      enabled: true,
+      session: engine.getSession(),
+      interactiveSession: engine,
+      setSession: jest.fn(),
+    }),
+  );
+  const preview = (
+    commandId: GmTacticalCommandId,
+    correction?: GmCombatInterventionCorrection,
+  ) => hook.result.current!.preview({ ...request(commandId), correction });
+  const approve = (value: ReturnType<typeof preview>) => {
+    // The ledger's pure projection has to end where the engine's event does.
+    const projected = applyGmCombatProjectedEffects(
+      engine.getState() as IGmCombatInterventionState,
+      (value.domainPayload as IGmCombatInterventionDomainPayload)
+        .projectedEffects,
+    );
+    act(() => {
+      expect(hook.result.current!.approve?.(value)).toMatchObject({
+        status: 'approved',
+        appended: true,
+      });
+    });
+    const after = engine.getState();
+    expect(projected.units).toEqual(after.units);
+    expect(projected.objectives).toEqual(after.objectives);
+    const order = (state: typeof after) => [
+      state.initiativeWinner,
+      state.firstMover,
+      state.activationIndex,
+    ];
+    expect(order(projected)).toEqual(order(after));
+    const last = engine.getSession().events.at(-1)!;
+    expect(last.type).toBe(GameEventType.GmCorrectionApplied);
+    expect(JSON.stringify(last)).not.toContain(value.privateMetadata!.reason);
+    return last.payload;
+  };
+  return { engine, preview, approve };
+}
+
+describe('GM damage, initiative, rescue and objective corrections', () => {
+  it('sets armor and structure at one location', () => {
+    const { engine, preview, approve } = mount();
+    expect(preview('gm.set-damage')).toMatchObject({
+      status: 'blocked',
+      reason: 'Enter a value that differs from the current one.',
+    });
+    const value = preview('gm.set-damage', {
+      family: 'damage-critical',
+      unitId: 'a',
+      armor: { left_arm: 4 },
+      structure: { left_arm: 5 },
+    });
+    expect(value.status).toBe('ready');
+    expect(value.publicEffect?.summary).toBe(
+      'GM correction of damage for Unit A.',
+    );
+    expect(approve(value)).toMatchObject({
+      family: 'damage',
+      unitId: 'a',
+      location: 'left_arm',
+      armor: 4,
+      structure: 5,
+    });
+    engine.advancePhase();
+    expect(engine.getState().units.a.armor).toEqual({ ...ARMOR, left_arm: 4 });
+    expect(engine.getState().units.a.structure).toEqual({
+      ...STRUCTURE,
+      left_arm: 5,
+    });
+  });
+
+  it('keeps one torso structure across front and rear', () => {
+    const { engine, preview, approve } = mount();
+    approve(
+      preview('gm.set-damage', {
+        family: 'damage-critical',
+        unitId: 'a',
+        armor: { center_torso_rear: 2 },
+        structure: { center_torso: 11 },
+      }),
+    );
+    expect(engine.getState().units.a.armor.center_torso_rear).toBe(2);
+    expect(engine.getState().units.a.structure.center_torso).toBe(11);
+  });
+
+  it('shows why the engine refuses a damage value', () => {
+    const { engine, preview } = mount();
+    const events = engine.getSession().events.length;
+    const value = preview('gm.set-damage', {
+      family: 'damage-critical',
+      unitId: 'a',
+      armor: { left_arm: -1 },
+      structure: { left_arm: 8 },
+    });
+    expect(value.status).toBe('blocked');
+    expect(value.reason).toBe('Armor must be a whole number, 0 to 10.');
+    expect(engine.getSession().events).toHaveLength(events);
+  });
+
+  it('sets who won initiative and who moves first', () => {
+    const { engine, preview, approve } = mount();
+    engine.advancePhase();
+    const { initiativeWinner } = engine.getState();
+    const other =
+      initiativeWinner === GameSide.Player
+        ? GameSide.Opponent
+        : GameSide.Player;
+    const value = preview('gm.set-initiative', {
+      family: 'turn-order',
+      initiativeWinner: other,
+      firstMover: other,
+    });
+    expect(value.reason).toBeUndefined();
+    expect(value.status).toBe('ready');
+    expect(approve(value)).toMatchObject({
+      family: 'initiative',
+      winner: other,
+      firstMover: other,
+    });
+    engine.advancePhase();
+    expect(engine.getState()).toMatchObject({
+      initiativeWinner: other,
+      firstMover: other,
+    });
+  });
+
+  it('marks a unit rescued, and refuses it a second time', () => {
+    const { engine, preview, approve } = mount();
+    const value = preview('gm.set-lifecycle');
+    expect(value.status).toBe('ready');
+    expect(value.publicEffect?.summary).toBe('GM marked Unit A as rescued.');
+    expect(approve(value)).toMatchObject({ family: 'rescue', unitId: 'a' });
+    engine.advancePhase();
+    expect(engine.getState().units.a).toMatchObject({
+      hasRetreated: true,
+      destroyed: false,
+    });
+    expect(preview('gm.set-lifecycle')).toMatchObject({
+      status: 'blocked',
+      reason: 'This unit has left the battle.',
+    });
+  });
+
+  it('sets the controller and turns held of an objective', async () => {
+    const { engine, preview, approve } = mount(await battleWithObjective());
+    const value = preview('gm.set-objective', {
+      family: 'objective-state',
+      objectiveId: OBJECTIVE.id,
+      patch: { controlSide: 'opponent', holdProgress: 2 },
+    });
+    expect(value.status).toBe('ready');
+    expect(value.publicEffect?.summary).toBe(
+      'GM correction of an objective marker.',
+    );
+    expect(approve(value)).toMatchObject({
+      family: 'objective',
+      objectiveId: OBJECTIVE.id,
+      controlSide: 'opponent',
+      holdProgress: 2,
+    });
+    engine.advancePhase();
+    expect(engine.getState().objectives?.[OBJECTIVE.hexKey]).toMatchObject({
+      controlSide: 'opponent',
+      holdProgress: 2,
+    });
+  });
+
+  it('says a battle without objectives has none', () => {
+    const { preview } = mount();
+    expect(preview('gm.set-objective')).toMatchObject({
+      status: 'blocked',
+      reason: 'This battle has no objectives.',
+    });
+  });
+});

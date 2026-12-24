@@ -4,8 +4,10 @@ import {
   calculateForceTotals,
   createQuickGameUnit,
 } from '@/types/quickgame';
+import { parseUnitReference } from '@/types/unit/UnitIndex';
 import { calculateAdjustedBV } from '@/utils/construction/battleValuePilot';
 import { calculateUnitBV } from '@/utils/construction/bvAdapter';
+import { infantryKind } from '@/utils/gameplay/infantry/identity';
 
 export type QuickGameUnitWithBaseBV = IQuickGameUnit & {
   readonly baseBV?: number;
@@ -20,6 +22,18 @@ function assertValidQuickGameBV(bv: unknown, context: string): number {
     throw new Error(`Invalid Battle Value for ${context}: ${String(bv)}`);
   }
   return bv;
+}
+
+/**
+ * The tonnage a Quick Game records for a unit of this reference: platoons and
+ * squads have none (a squad's catalog `tonnage` is its size).
+ */
+export function quickGameTonnage(
+  reference: string,
+  tonnage: number | undefined,
+): number {
+  const { family } = parseUnitReference(reference);
+  return infantryKind({ unitType: family }) ? 0 : (tonnage ?? 0);
 }
 
 /**

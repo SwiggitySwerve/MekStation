@@ -15,6 +15,7 @@ import type {
   ChassisArchetype,
 } from '@/types/gameplay/UnitSpriteTypes';
 
+import { unitDesignation } from '@/lib/battle-session/unitDesignation';
 import { mechWeightClass } from '@/lib/battle-session/unitStateToToken';
 import { Facing, TokenUnitType } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
@@ -28,6 +29,8 @@ import { normalizeStructureBaseline } from './useHexMapStateFromEvents.pips';
 export interface UnitAccumulator {
   readonly unitId: string;
   readonly name: string;
+  /** The short name on the counter. */
+  readonly designation: string;
   readonly side: IGameUnit['side'];
   readonly unitType: TokenUnitType;
   readonly mechArchetype: ChassisArchetype;
@@ -83,15 +86,6 @@ function tokenTypeFor(unitType: UnitType | undefined): TokenUnitType {
     : TokenUnitType.Mech;
 }
 
-function designationFor(name: string): string {
-  return name
-    .split(/[\s-]+/)
-    .map((word) => (word.length > 0 ? word[0] : ''))
-    .join('')
-    .toUpperCase()
-    .slice(0, 4);
-}
-
 export function seedAccumulator(unit: IGameUnit): UnitAccumulator {
   const tokenType = tokenTypeFor(unit.unitType);
   const initialStructureByCode =
@@ -101,6 +95,7 @@ export function seedAccumulator(unit: IGameUnit): UnitAccumulator {
   const acc: UnitAccumulator = {
     unitId: unit.id,
     name: unit.name,
+    designation: unitDesignation(unit.name, unit.unitType),
     side: unit.side,
     unitType: tokenType,
     mechArchetype: unit.isQuad === true ? 'quad' : 'humanoid',
@@ -160,7 +155,6 @@ export function applyPlatoonCount(
 }
 
 export function accumulatorToToken(acc: UnitAccumulator): IUnitToken {
-  const designation = designationFor(acc.name);
   const base = {
     unitId: acc.unitId,
     name: acc.name,
@@ -176,7 +170,7 @@ export function accumulatorToToken(acc: UnitAccumulator): IUnitToken {
     // mutated it but the token never carried the result. Project it so
     // the replay viewer can render prone tokens.
     isProne: acc.prone,
-    designation,
+    designation: acc.designation,
   } as const;
 
   switch (acc.unitType) {

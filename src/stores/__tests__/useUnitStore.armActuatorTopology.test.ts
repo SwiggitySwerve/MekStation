@@ -23,6 +23,7 @@ it('loads the canonical Warhammer arm heat sinks without inventing hand actuator
       state.equipment,
       state.configuration,
       state.engineType,
+      state.engineRating,
       state.gyroType,
       state.armActuators,
     ),
@@ -32,6 +33,7 @@ it('loads the canonical Warhammer arm heat sinks without inventing hand actuator
       buildLocationSlots(
         location,
         state.engineType,
+        state.engineRating,
         state.gyroType,
         state.equipment,
         state.armActuators,
@@ -74,6 +76,7 @@ it('keeps omitted hands and exact heat-sink slots through library serialization 
       loaded.equipment,
       loaded.configuration,
       loaded.engineType,
+      loaded.engineRating,
       loaded.gyroType,
       loaded.armActuators,
     ),

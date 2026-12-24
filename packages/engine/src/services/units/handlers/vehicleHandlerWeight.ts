@@ -35,6 +35,7 @@ type NativeTankWeightUnit = Pick<
   | 'totalArmorPoints'
   | 'internalStructureType'
   | 'equipment'
+  | 'extraCrewSeats'
   | 'turret'
   | 'secondaryTurret'
   | keyof IVehicleTurretSourceContext
@@ -56,6 +57,7 @@ type NativeVTOLWeightUnit = Pick<
   | 'totalArmorPoints'
   | 'internalStructureType'
   | 'equipment'
+  | 'extraCrewSeats'
   | 'chinTurret'
   | keyof IVehicleTurretSourceContext
 >;
@@ -164,6 +166,7 @@ function computeNativeCombatVehicleWeight(
     equipment: unit.equipment,
     transporters: source.transporters ?? [],
     hasNoControlSystems: unit.hasNoControlSystems,
+    extraCrewSeats: unit.extraCrewSeats,
   });
   return result.ok ? result.breakdown : undefined;
 }

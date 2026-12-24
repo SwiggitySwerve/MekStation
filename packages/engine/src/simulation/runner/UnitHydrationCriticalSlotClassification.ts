@@ -18,6 +18,7 @@ import {
   equipmentExplosionMetadataForCriticalSlot,
   hotLoadedCriticalMetadataFromEquipmentEntry,
   isBlueShieldParticleFieldDamperCriticalSlot,
+  isDefensivePodCriticalSlot,
   isEmergencyCoolantSystemCriticalSlot,
   isExtendedFuelTankCriticalSlot,
   isPrototypeImprovedJumpJetCriticalSlot,
@@ -121,6 +122,14 @@ const FIXED_EXPLOSIVE_EQUIPMENT_CLASSIFIERS: readonly {
   {
     matches: isEmergencyCoolantSystemCriticalSlot,
     explosionDamage: 5,
+  },
+  {
+    matches: (normalized) => isDefensivePodCriticalSlot(normalized, 'b'),
+    explosionDamage: weaponExplosionDamage('B-Pod'),
+  },
+  {
+    matches: (normalized) => isDefensivePodCriticalSlot(normalized, 'm'),
+    explosionDamage: weaponExplosionDamage('M-Pod'),
   },
 ];
 

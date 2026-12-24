@@ -118,7 +118,7 @@ it('imports from the mounted library through the real client, refreshes, and hyd
   await user.click(await screen.findByRole('button', { name: 'Import Unit' }));
   const dialog = screen.getByRole('dialog', { name: 'Import Unit' });
   await user.upload(
-    within(dialog).getByLabelText('Unit file'),
+    within(dialog).getByLabelText('Unit File'),
     new File([row.content], 'vehicle.blk'),
   );
   await user.click(within(dialog).getByRole('button', { name: /^Import$/ }));

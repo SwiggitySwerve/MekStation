@@ -7,6 +7,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { createDailyRandom } from '@/lib/campaign/utils/campaignRng';
 import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
+import { plural } from '@/utils/formatting/plural';
 
 import type { ICampaignDayStores } from '../campaignDayStores';
 
@@ -43,7 +44,7 @@ export function createHealingProcessor(
             type: 'healing',
             description: event.returnedToActive
               ? `${event.personName} returned to active duty`
-              : `${event.personName} healed ${event.healedInjuries.length} injury(s)`,
+              : `${event.personName} healed ${plural(event.healedInjuries.length, 'injury', 'injuries')}`,
             severity: 'info' as const,
             data: asEventDataRecord(event),
           })),

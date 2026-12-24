@@ -7,7 +7,12 @@ import {
 } from '@/utils/gameplay/ammoTracking/weapons';
 import { isAMSMount } from '@/utils/gameplay/amsEligibility';
 import { applyLiveWeaponLegalityToWeapons } from '@/utils/gameplay/attackLegality';
-import { isTagDesignatorWeapon } from '@/utils/gameplay/designatorMarkers';
+import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
+import {
+  iNarcHaywireModifier,
+  iNarcLoadedStatus,
+  isTagDesignatorWeapon,
+} from '@/utils/gameplay/designatorMarkers';
 import { applyDestroyedArtemisFcsToWeapons } from '@/utils/gameplay/fireControlLoss';
 import {
   blueShieldActive,
@@ -16,7 +21,10 @@ import {
 } from '@/utils/gameplay/gameState/switchedEquipmentState';
 import { standingHeat, workingHeatSinkCapacity } from '@/utils/gameplay/heat';
 import { workingMachineGunArray } from '@/utils/gameplay/machineGunArrays';
-import { iNarcHomingTeams } from '@/utils/gameplay/missileGuidance';
+import {
+  iNarcHomingTeams,
+  narcPodTeams,
+} from '@/utils/gameplay/missileGuidance';
 import { pilotMovementFacts } from '@/utils/gameplay/movement/costContext';
 import { nativeDamageTargetBlockedReason } from '@/utils/gameplay/nativeDamageTarget';
 import { combatComputerCooling } from '@/utils/gameplay/quirkModifiers';
@@ -109,6 +117,7 @@ export function projectAIUnit(
   const attackerState = buildWeaponAttackAttackerToHitState(unit, gunnery);
   const targetState = buildWeaponAttackTargetToHitState(unit, false);
   const projectedAirborne = targetState.isAirborne ?? unit.isAirborne;
+  const haywire = iNarcHaywireModifier(unit);
 
   return {
     unitId: unit.id,
@@ -133,7 +142,12 @@ export function projectAIUnit(
     ...(unit.iNarcPods?.length
       ? { iNarcHomingTeams: iNarcHomingTeams(unit) }
       : {}),
+    ...(unit.iNarcPods?.length || unit.narcedBy?.length
+      ? { narcPodTeams: narcPodTeams(unit) }
+      : {}),
     ...(blueShieldActive(unit) ? { blueShieldActive: true } : {}),
+    ...(haywire && { iNarcHaywire: haywire }),
+    ...(unit.tagDesignated && { tagDesignated: true }),
     side: unit.side,
     ammoState: unit.ammoState,
     heatDissipation: heatDissipationForAI(unit),
@@ -147,6 +161,7 @@ export function projectAIUnit(
           // It does no damage, and the computer does not plan around a mark.
           .filter((weapon) => !isTagDesignatorWeapon(weapon))
           .map((weapon) => workingMachineGunArray(weapon, locatedWeapons, unit))
+          .map((weapon) => iNarcLoadedStatus(weapon, unit.ammoState))
           .map((weapon) =>
             holdsCharge(unit.ppcCapacitors?.[weapon.id])
               ? {
@@ -180,6 +195,7 @@ export function projectAIUnit(
     ...(unit.combatState?.kind !== undefined
       ? { combatStateKind: unit.combatState.kind }
       : {}),
+    ...(!tracksHeat(unit) && { tracksHeat: false }),
     ...(projectedAirborne !== undefined
       ? { isAirborne: projectedAirborne }
       : {}),
@@ -190,6 +206,7 @@ export function projectAIUnit(
     estimatedShotContext: {
       attackerState,
       targetState,
+      unit,
       terrainUnit: {
         combatState: unit.combatState,
         pilotSpas: unit.pilotSpas,

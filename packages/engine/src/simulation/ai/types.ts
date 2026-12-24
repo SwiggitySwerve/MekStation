@@ -155,6 +155,16 @@ export interface IAIUnitState {
     Record<string, import('@/types/gameplay').IAmmoSlotState>
   >;
   readonly iNarcHomingTeams?: readonly string[];
+  /** The teams with a Narc or a homing iNarc pod on it. */
+  readonly narcPodTeams?: readonly string[];
+  /** Its battle plays the Core rule for Narc pods. */
+  readonly narcHelpsToHit?: boolean;
+  /** Prone, it fires the weapons of one arm: the arm of each arm weapon. */
+  readonly oneArmFires?: ReadonlyMap<string, string>;
+  /** The +1 of a haywire pod it carries. */
+  readonly iNarcHaywire?: import('@/types/gameplay').IToHitModifierDetail;
+  /** A TAG marks it this turn. */
+  readonly tagDesignated?: boolean;
   /** Its Blue Shield is up, which halves PPC hits. */
   readonly blueShieldActive?: boolean;
 
@@ -242,6 +252,9 @@ export interface IAIUnitState {
    * back to `unitType`.
    */
   readonly combatStateKind?: string;
+
+  /** False for a unit without a heat scale (`tracksHeat`); omitted = it has one. */
+  readonly tracksHeat?: boolean;
 
   /** True when an aerospace/DropShip unit is airborne (excludes grounded LOS blocking). */
   readonly isAirborne?: boolean;
@@ -368,6 +381,8 @@ export interface IAIEstimatedShotContext {
   readonly attackerState: IAttackerState;
   /** Hydrated target to-hit state (`partialCover: false`; board cover resolved per shot). */
   readonly targetState: ITargetState;
+  /** The unit as the battle holds it, for rules that read it whole. */
+  readonly unit?: IUnitGameState;
   /** Board-dependent facts are resolved at the current positions, after movement. */
   readonly terrainUnit: Pick<
     IUnitGameState,

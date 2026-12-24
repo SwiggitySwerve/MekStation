@@ -85,6 +85,22 @@ describe('StockCompareView', () => {
     expect(screen.getByText('No Units Selected')).toBeInTheDocument();
   });
 
+  it('says that a design is Mixed', async () => {
+    jest.mocked(global.fetch).mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        success: true,
+        data: [{ ...atlasEntry, isMixedTech: true }],
+      }),
+    } as Response);
+    render(<StockCompareView />);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'atl' } });
+    expect(
+      await screen.findByRole('button', { name: /Add Atlas/ }),
+    ).toHaveTextContent('100t - Mixed');
+  });
+
   it('still searches the catalog and adds a stock unit', async () => {
     render(<StockCompareView />);
     expect(global.fetch).toHaveBeenCalledWith(
@@ -108,5 +124,10 @@ describe('StockCompareView', () => {
     expect(
       await screen.findByText('You can add 3 more units to compare'),
     ).toBeInTheDocument();
+    // One table serves every width, so each stat is named once.
+    expect(screen.getAllByRole('table')).toHaveLength(1);
+    expect(screen.getAllByRole('rowheader', { name: 'Tonnage' })).toHaveLength(
+      1,
+    );
   });
 });

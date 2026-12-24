@@ -76,21 +76,17 @@ function mockStoreState(overrides: Record<string, unknown> = {}) {
   mockUseVehicleStore.mockImplementation((selector) => selector(state));
 }
 
-function renderBar(
-  overrides: Record<string, unknown> = {},
-  props: { compact?: boolean } = {},
-) {
+function renderBar(overrides: Record<string, unknown> = {}) {
   mockStoreState(overrides);
-  return render(<VehicleStatusBar {...props} />);
+  return render(<VehicleStatusBar />);
 }
 
 function rerenderBar(
   view: ReturnType<typeof render>,
   overrides: Record<string, unknown>,
-  props: { compact?: boolean } = {},
 ) {
   mockStoreState(overrides);
-  view.rerender(<VehicleStatusBar {...props} />);
+  view.rerender(<VehicleStatusBar />);
 }
 
 /** Text of the StatusItem with the given label: [value, subValue?]. */
@@ -98,34 +94,52 @@ function item(label: string): string[] {
   const root = screen.getByText(label).parentElement as HTMLElement;
   return Array.from(root.children)
     .slice(1)
+    .filter((c) => c.getAttribute('aria-hidden') !== 'true')
     .map((c) => c.textContent ?? '');
 }
 
-function weightFree(): number {
-  return parseFloat(item('Weight Free')[0]);
+/** The element that shows the value of the StatusItem with the given label. */
+function valueElement(label: string): Element | null {
+  return screen.getByText(label).nextElementSibling;
 }
 
-describe.each([false, true])('vehicle checks (compact=%s)', (compact) => {
+/** Points placed "of" the points the armor weight pays for, from the tooltip. */
+function paidArmor(): string {
+  const title = screen.getByText('Armor').parentElement?.getAttribute('title');
+  return title?.replace(/ available.*$/, '') ?? '';
+}
+
+/** Free tons: the design weight under the Weight cell minus the weight used. */
+function weightFree(): number {
+  const [used, design] = item('Weight');
+  return Number(design.replace(/^\/ | t$/g, '')) - Number(used);
+}
+
+/** What the checks button says, taken from its accessible name. */
+function checks(): string {
+  const name = screen
+    .getByRole('button', { name: /^Review vehicle checks/ })
+    .getAttribute('aria-label');
+  return name?.replace('Review vehicle checks, ', '') ?? '';
+}
+
+describe('vehicle checks', () => {
   it('shows every reason, offers the matching section and clears corrected errors', () => {
     const onNavigate = jest.fn();
     mockStoreState({
       armorTonnage: 40,
       armorAllocation: { ...ARMOR, Front: 170 },
     });
-    const view = render(
-      <VehicleStatusBar compact={compact} onNavigate={onNavigate} />,
-    );
+    const view = render(<VehicleStatusBar onNavigate={onNavigate} />);
     const trigger = screen.getByRole('button', {
       name: /Review vehicle checks.*2 errors/i,
     });
     expect(trigger).not.toHaveTextContent('VAL-VEHICLE');
-    if (compact) {
-      expect(screen.getByText('10.5 t over')).toBeVisible();
-    } else {
-      expect(item('Overweight')).toEqual(['10.5 t', '60.5 t used']);
-      expect(item('Armor')).toEqual(['240', '25 over']);
-      expect(screen.queryByText(/^-.*%$/)).toBeNull();
-    }
+    expect(item('Weight')).toEqual(['60.5', '/ 50.0 t']);
+    expect(valueElement('Weight')).toHaveClass('text-red-400');
+    expect(paidArmor()).toBe('240 of 215');
+    expect(valueElement('Armor')).toHaveClass('text-red-400');
+    expect(screen.queryByText(/^-.*%$/)).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.click(trigger);
     const panel = within(
@@ -151,10 +165,10 @@ describe.each([false, true])('vehicle checks (compact=%s)', (compact) => {
     );
     expect(onNavigate).toHaveBeenCalledWith('armor');
     expect(screen.queryByRole('dialog')).toBeNull();
-    rerenderBar(view, {}, { compact });
+    rerenderBar(view, {});
     expect(screen.queryByText(/2 errors/)).toBeNull();
     fireEvent.click(
-      screen.getByRole('button', { name: /Review vehicle checks.*OK/i }),
+      screen.getByRole('button', { name: /Review vehicle checks.*Ready/i }),
     );
     expect(screen.queryByText(/exceeds maximum/)).toBeNull();
     expect(screen.getByText('Weight breakdown')).toBeVisible();
@@ -168,7 +182,7 @@ describe.each([false, true])('vehicle checks (compact=%s)', (compact) => {
   it('keeps the equipment shortcut when weight is the only violation', () => {
     mockStoreState({ armorTonnage: 40 });
     const onNavigate = jest.fn();
-    render(<VehicleStatusBar compact={compact} onNavigate={onNavigate} />);
+    render(<VehicleStatusBar onNavigate={onNavigate} />);
     fireEvent.click(
       screen.getByRole('button', { name: /Review vehicle checks/ }),
     );
@@ -183,7 +197,7 @@ describe.each([false, true])('vehicle checks (compact=%s)', (compact) => {
   it('offers the equipment correction for a misplaced component even with unresolved mass', () => {
     const onNavigate = jest.fn();
     mockStoreState({ ...mapToVehicleState(bellonaLaser) });
-    render(<VehicleStatusBar compact={compact} onNavigate={onNavigate} />);
+    render(<VehicleStatusBar onNavigate={onNavigate} />);
     fireEvent.click(
       screen.getByRole('button', { name: /Review vehicle checks.*1 error/i }),
     );
@@ -199,33 +213,40 @@ describe.each([false, true])('vehicle checks (compact=%s)', (compact) => {
 });
 
 describe('VehicleStatusBar — full layout', () => {
-  it('updates odd-cruise movement in full and compact displays', () => {
+  it('updates odd-cruise movement', () => {
     const view = renderBar({ cruiseMP: 3 });
-    expect(item('Movement')).toEqual(['3/5', 'Cruise/Flank']);
+    expect(item('Movement')).toEqual(['3/5', 'Tracked']);
     rerenderBar(view, { cruiseMP: 5 });
-    expect(item('Movement')).toEqual(['5/8', 'Cruise/Flank']);
-    rerenderBar(view, { cruiseMP: 17 }, { compact: true });
-    expect(screen.getByText('17/26 MP')).toBeInTheDocument();
+    expect(item('Movement')).toEqual(['5/8', 'Tracked']);
+    rerenderBar(view, { cruiseMP: 17 });
+    expect(item('Movement')).toEqual(['17/26', 'Tracked']);
   });
 
   it('shows tonnage, motion, movement and equipment count', () => {
     renderBar({ equipment: UNRESOLVED_EQUIPMENT });
-    expect(item('Tonnage')).toEqual(['50.0 t', 'Tracked']);
-    expect(item('Movement')).toEqual(['4/6', 'Cruise/Flank']);
+    expect(item('Weight')).toEqual(['Loading', '/ 50.0 t']);
+    expect(item('Movement')).toEqual(['4/6', 'Tracked']);
+    expect(screen.getByText('Movement').parentElement).toHaveAttribute(
+      'title',
+      'Cruise 4, flank 6 MP',
+    );
     expect(item('Equipment')).toEqual(['3', 'items']);
   });
 
   it('shows allocated armor and the unallocated remainder', () => {
     // 8 t of standard armor = 128 points; 100 allocated
     renderBar();
-    expect(item('Armor')).toEqual(['100', '28 left']);
+    expect(paidArmor()).toBe('100 of 128');
+    // The strip counts against the most the design can carry, as a 'Mech's does.
+    expect(item('Armor')).toEqual(['100', '/ 215']);
   });
 
   it('reports a class-total excess independently of concentrated location armor', () => {
     renderBar({ armorTonnage: 40, armorAllocation: { ...ARMOR, Front: 170 } });
-    expect(item('Armor')).toEqual(['240', '25 over']);
+    expect(paidArmor()).toBe('240 of 215');
+    expect(valueElement('Armor')).toHaveClass('text-red-400');
     // The class total is the shared source rule's (one owner, 3.2-vd 4a-1).
-    expect(item('Checks')).toEqual(['2 errors', 'Review']);
+    expect(checks()).toBe('2 errors');
   });
 
   it('recomputes BAR armor points when armor technology or BAR rating changes', () => {
@@ -238,31 +259,33 @@ describe('VehicleStatusBar — full layout', () => {
       armorAllocation: { ...createEmptyVehicleArmorAllocation(), Front: 19 },
     };
     const view = renderBar(state);
-    expect(item('Armor')).toEqual(['19', 'allocated']);
+    expect(paidArmor()).toBe('19 of 19');
     rerenderBar(view, { ...state, armorTechRating: 4 });
-    expect(item('Armor')).toEqual(['19', '2 over']);
+    expect(paidArmor()).toBe('19 of 17');
+    expect(valueElement('Armor')).toHaveClass('text-red-400');
     rerenderBar(view, { ...state, armorTechRating: 4, barRating: 8 });
-    expect(item('Armor')).toEqual(['19', '3 left']);
+    expect(paidArmor()).toBe('19 of 22');
   });
 
   it('recomputes the class ceiling when tonnage or support motion changes', () => {
     const view = renderBar({ armorTonnage: 40 });
-    expect(item('Armor')).toEqual(['100', '115 left']);
+    expect(paidArmor()).toBe('100 of 215');
     rerenderBar(view, { armorTonnage: 40, tonnage: 60 });
-    expect(item('Armor')).toEqual(['100', '150 left']);
+    expect(paidArmor()).toBe('100 of 250');
     rerenderBar(view, { armorTonnage: 40, unitType: UnitType.SUPPORT_VEHICLE });
-    expect(item('Armor')).toEqual(['100', '4 left']);
+    expect(paidArmor()).toBe('100 of 104');
     rerenderBar(view, {
       armorTonnage: 40,
       unitType: UnitType.SUPPORT_VEHICLE,
       motionType: GroundMotionType.HOVER,
     });
-    expect(item('Armor')).toEqual(['100', '46 over']);
+    expect(paidArmor()).toBe('100 of 54');
+    expect(valueElement('Armor')).toHaveClass('text-red-400');
   });
 
   it('reports fully allocated armor', () => {
     renderBar({ armorTonnage: 100 / 16, armorAllocation: ARMOR });
-    expect(item('Armor')).toEqual(['100', 'allocated']);
+    expect(paidArmor()).toBe('100 of 100');
   });
 
   it('shows the turret item only when a turret is present', () => {
@@ -283,7 +306,7 @@ describe('VehicleStatusBar — full layout', () => {
   it('offers a review of the current error count', () => {
     const view = renderBar();
     // Crew is derived; VAL-VEHICLE-CREW and its tests go (PARITY-PLAN).
-    expect(item('Checks')).toEqual(['OK', 'Details']);
+    expect(checks()).toBe('Ready');
 
     rerenderBar(view, {
       tonnage: 500,
@@ -292,7 +315,7 @@ describe('VehicleStatusBar — full layout', () => {
     });
     // Engine rating, the stale four-side Left/Right allocation on the six-side
     // chassis, and the shared source rule's 200 t SuperHeavy limit.
-    expect(item('Checks')).toEqual(['4 errors', 'Review']);
+    expect(checks()).toBe('4 errors');
   });
 });
 
@@ -304,7 +327,7 @@ describe('VehicleStatusBar — shared vehicle owner (4a)', () => {
 
   it('shows canonical Bellona INVALID for its CASE placement, not a crew error', () => {
     renderBar({ ...bellona() });
-    expect(item('Checks')).toEqual(['1 error', 'Review']);
+    expect(checks()).toBe('1 error');
   });
 
   it('re-reads the live store: moving Bellona CASE into the Body clears the reason', () => {
@@ -321,7 +344,7 @@ describe('VehicleStatusBar — shared vehicle owner (4a)', () => {
           : mount,
       ),
     });
-    expect(item('Checks')[0]).not.toMatch(/err/);
+    expect(checks()).not.toMatch(/err/);
     rerenderBar(view, { ...state });
     expect(
       screen.getByRole('button', { name: /Review vehicle checks/ }),
@@ -330,7 +353,7 @@ describe('VehicleStatusBar — shared vehicle owner (4a)', () => {
 
   it('never raises the retired stated-crew rule', () => {
     renderBar({ crewSize: 0 });
-    expect(item('Checks')).toEqual(['OK', 'Details']);
+    expect(checks()).toBe('Ready');
   });
 });
 
@@ -382,19 +405,20 @@ describe('VehicleStatusBar — reacts to the store fields it derives from', () =
 
   it('weight free is unaffected by cruise MP alone', () => {
     const view = renderBar();
-    const before = item('Weight Free');
+    const before = item('Weight');
     rerenderBar(view, { cruiseMP: 6 });
-    expect(item('Weight Free')).toEqual(before);
-    expect(item('Movement')).toEqual(['6/9', 'Cruise/Flank']);
+    expect(item('Weight')).toEqual(before);
+    expect(item('Movement')).toEqual(['6/9', 'Tracked']);
   });
 
   it('armor stats follow armor allocation and armor tonnage', () => {
     const view = renderBar();
     rerenderBar(view, { armorAllocation: FRONT_40 });
-    expect(item('Armor')).toEqual(['110', '18 left']);
+    expect(paidArmor()).toBe('110 of 128');
 
     rerenderBar(view, { armorAllocation: FRONT_40, armorTonnage: 4 });
-    expect(item('Armor')).toEqual(['110', '46 over']);
+    expect(paidArmor()).toBe('110 of 64');
+    expect(valueElement('Armor')).toHaveClass('text-red-400');
   });
 
   it('BV recomputes when armor allocation changes', () => {
@@ -427,15 +451,12 @@ describe('VehicleStatusBar — reacts to the store fields it derives from', () =
   });
 });
 
-describe('VehicleStatusBar — compact layout', () => {
-  it('shows tonnage, MP, armor, free weight and BV on one line', () => {
-    const { container } = renderBar({}, { compact: true });
-    const text = container.textContent ?? '';
-    expect(text).toContain('50.0 t Tracked');
-    expect(text).toContain('4/6 MP');
-    expect(text).toContain('100 armor');
-    expect(text).toMatch(/-?\d+\.\d t free/);
-    expect(text).toMatch(/BV \d+/);
-    expect(screen.queryByText('Weight Free')).not.toBeInTheDocument();
+describe('VehicleStatusBar — the strip', () => {
+  it('shows weight, MP, armor and BV together', () => {
+    renderBar();
+    expect(item('Weight')).toEqual(['28.5', '/ 50.0 t']);
+    expect(item('Movement')).toEqual(['4/6', 'Tracked']);
+    expect(item('Armor')).toEqual(['100', '/ 215']);
+    expect(item('BV')[0]).toMatch(/^[\d,]+$/);
   });
 });

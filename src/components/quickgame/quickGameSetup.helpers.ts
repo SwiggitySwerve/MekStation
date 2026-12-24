@@ -1,6 +1,9 @@
 import type { IQuickGameUnitRequest } from '@/types/quickgame';
 
-import { resolveQuickGameDefinitionBV } from '@/lib/battle-session/quickGameBV';
+import {
+  quickGameTonnage,
+  resolveQuickGameDefinitionBV,
+} from '@/lib/battle-session/quickGameBV';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { isMechUnit } from '@/types/unit/BaseUnitInterfaces';
 import { isSkirmishFamily } from '@/types/unit/CombatUnitFamily';
@@ -9,7 +12,6 @@ import {
   parseUnitReference,
   type UnitFamily,
 } from '@/types/unit/UnitIndex';
-import { infantryKind } from '@/utils/gameplay/infantry/identity';
 
 import locustLct1V from '../../../public/data/units/battlemechs/1-age-of-war/standard/Locust LCT-1V.json';
 import shadowHawkShd2H from '../../../public/data/units/battlemechs/1-age-of-war/standard/Shadow Hawk SHD-2H.json';
@@ -86,7 +88,7 @@ export async function loadQuickGameStockDesign(
       ...definition,
       id: formatUnitReference(id, family),
       model,
-      tonnage: infantryKind({ unitType: family }) ? 0 : definition.tonnage,
+      tonnage: quickGameTonnage(reference, definition.tonnage),
     },
     {
       maxArmor: adapted.armor,

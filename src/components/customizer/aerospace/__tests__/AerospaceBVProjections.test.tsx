@@ -44,34 +44,30 @@ function nanookStore() {
   return createAerospaceStore(mapAerospaceDefinitionToState(unit));
 }
 
-it.each([true, false])(
-  'shows patchwork BV in the real status bar, compact=%s',
-  (compact) => {
-    const store = nanookStore();
-    const view = render(
-      <AerospaceStoreContext.Provider value={store}>
-        <AerospaceStatusBar compact={compact} />
-      </AerospaceStoreContext.Provider>,
-    );
-    expect(view.container.textContent).toContain('1571');
-    if (!compact)
-      expect(view.container.textContent).toContain('D 368 / O 1204');
-    const armorAllocation = store.getState().armorAllocation;
-    act(() =>
-      store.setState({ armorAllocation: { ...armorAllocation, Nose: 12 } }),
-    );
-    expect(view.container.textContent).toContain('1511');
-    act(() => store.setState({ armorAllocation }));
-    act(() =>
-      store.setState({
-        armorTypeByArc: { ...store.getState().armorTypeByArc, NOSE: 3 },
-      }),
-    );
-    expect(view.container.textContent).toContain('1619');
-    act(() => store.getState().setArmorType(ArmorTypeEnum.STANDARD));
-    expect(view.container.textContent).toContain('1490');
-  },
-);
+it('shows patchwork BV in the real status bar', () => {
+  const store = nanookStore();
+  const view = render(
+    <AerospaceStoreContext.Provider value={store}>
+      <AerospaceStatusBar />
+    </AerospaceStoreContext.Provider>,
+  );
+  expect(view.container.textContent).toContain('1571');
+  expect(view.container.textContent).toContain('D 368 / O 1204');
+  const armorAllocation = store.getState().armorAllocation;
+  act(() =>
+    store.setState({ armorAllocation: { ...armorAllocation, Nose: 12 } }),
+  );
+  expect(view.container.textContent).toContain('1511');
+  act(() => store.setState({ armorAllocation }));
+  act(() =>
+    store.setState({
+      armorTypeByArc: { ...store.getState().armorTypeByArc, NOSE: 3 },
+    }),
+  );
+  expect(view.container.textContent).toContain('1619');
+  act(() => store.getState().setArmorType(ArmorTypeEnum.STANDARD));
+  expect(view.container.textContent).toContain('1490');
+});
 
 it('updates canvas and PDF BV from both real record-sheet callers', async () => {
   const store = nanookStore(),

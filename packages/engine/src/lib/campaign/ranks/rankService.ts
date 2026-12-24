@@ -217,7 +217,18 @@ export function getTimeInRank(
   currentDate: string,
 ): TimeInRankResult {
   // lastPromotionDate mirrors old person.lastRankChangeDate; hireDate mirrors recruitmentDate
-  const startDate = entry.lastPromotionDate ?? entry.hireDate;
+  return timeSince(entry.lastPromotionDate ?? entry.hireDate, currentDate);
+}
+
+/** How long someone has served in this campaign, from the day of hire. */
+export function getTimeInService(
+  entry: Pick<ICampaignRosterEntry, 'hireDate'>,
+  currentDate: string,
+): TimeInRankResult {
+  return timeSince(entry.hireDate, currentDate);
+}
+
+function timeSince(startDate: Date, currentDate: string): TimeInRankResult {
   const endDate = new Date(currentDate);
   const start = new Date(startDate);
 

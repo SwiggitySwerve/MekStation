@@ -47,6 +47,7 @@ interface IPreparedEncounterBattle {
   readonly engineConfig: Partial<EncounterBattleConfig> & {
     readonly mapRadius: number;
     readonly houseRules?: RecordedHouseRules;
+    readonly minefieldSetting?: IMapConfiguration['minefields'];
     readonly grid: ReturnType<typeof createGridFromTerrainPreset>;
   };
 }
@@ -83,16 +84,19 @@ export async function prepareEncounterBattle({
     readCampaignDesign: campaignId
       ? (unit) => fetchAssignedDesign(campaignId, unit)
       : undefined,
+    optionalRules: gameConfig?.optionalRules,
   });
   if (!prepared.playerAdapted.length || !prepared.opponentAdapted.length)
     throw new Error('Failed to load unit data for one or both forces');
 
   // The forecast starts from the same damage as the battle.
+  const campaign = getCampaignStore().getState().campaign;
   const gameUnits = roster
     ? withCampaignConditions(
         prepared,
-        getCampaignStore().getState().campaign?.unitCombatStates,
+        campaign?.unitCombatStates,
         useCampaignRosterStore.getState().pilots,
+        campaign ? { campaign, crew: pilots } : undefined,
       )
     : prepared.gameUnits;
 
@@ -102,6 +106,9 @@ export async function prepareEncounterBattle({
     prepared: { ...prepared, gameUnits },
     engineConfig: {
       ...(houseRules ? { houseRules } : {}),
+      ...(mapConfig?.minefields
+        ? { minefieldSetting: mapConfig.minefields }
+        : {}),
       mapRadius,
       turnLimit: gameConfig?.turnLimit,
       victoryConditions:

@@ -50,6 +50,12 @@ export interface ITerrainFeature {
   /** Level/depth/intensity (0 = none, 1+ = increasing) */
   readonly level: number;
 
+  /**
+   * For woods: what is left of the terrain factor after weapons fire. Absent on
+   * untouched woods.
+   */
+  readonly terrainFactor?: number;
+
   /** For buildings: Construction Factor */
   readonly constructionFactor?: number;
 

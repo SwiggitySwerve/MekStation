@@ -235,6 +235,14 @@ test.describe('Tripod and QuadVee crew seats', () => {
               name: 'Source placements kept read-only',
             }),
           ).toHaveCount(0);
+          // At 4 MP the heavier frame would need a 420 engine, which leaves it
+          // overweight. The smaller engine holds all of 10 heat sinks.
+          await page
+            .getByRole('spinbutton', { name: 'Heat sink count' })
+            .fill('10');
+          await page
+            .getByRole('spinbutton', { name: 'Walk MP', exact: true })
+            .fill('3');
           await page
             .getByRole('spinbutton', { name: 'Tonnage', exact: true })
             .fill(String(unit.tonnage));

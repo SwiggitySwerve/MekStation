@@ -68,6 +68,8 @@ export async function seedRehearsalMatches(
   );
   const live = new GameEngine({
     ...meta.config,
+    // The engine takes laid fields here, not a match's setting.
+    minefields: undefined,
     seed: 42,
   }).createInteractiveSession(playerUnits, opponentUnits, gameUnits);
   // Suspend after initiative and movement, before either side can end the battle.

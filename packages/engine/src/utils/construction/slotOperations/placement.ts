@@ -104,6 +104,7 @@ export function getEquipmentSlotIssues(
   equipment: readonly IMountedEquipmentInstance[],
   configuration: MechConfiguration,
   engineType: EngineType,
+  engineRating: number,
   gyroType: GyroType,
   armActuators?: ArmActuatorConfig,
   cockpitType?: string,
@@ -153,6 +154,7 @@ export function getEquipmentSlotIssues(
       const fixed = getFixedSlotIndices(
         partLocation,
         engineType,
+        engineRating,
         gyroType,
         armActuators,
         cockpitType,

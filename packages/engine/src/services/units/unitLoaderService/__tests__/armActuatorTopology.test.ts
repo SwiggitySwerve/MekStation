@@ -15,6 +15,7 @@ it('still rejects a heat sink overlapping an installed hand actuator', () => {
       state.equipment,
       state.configuration,
       state.engineType,
+      state.engineRating,
       state.gyroType,
     ),
   ).toEqual(

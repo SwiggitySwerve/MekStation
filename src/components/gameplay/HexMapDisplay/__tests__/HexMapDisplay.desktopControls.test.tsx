@@ -124,7 +124,9 @@ describe('Edge map view controls without a battle surface', () => {
       ...STRIP_ORDER,
     ]);
     for (const id of VIEW_IDS) expect(screen.queryByTestId(id)).toBeNull();
-    expect(screen.getByTestId('map-view-toggle')).toHaveAccessibleName('View');
+    expect(screen.getByTestId('map-view-toggle')).toHaveAccessibleName(
+      /^View \d+°$/,
+    );
     expect(screen.getByTestId('map-layers-toggle')).toHaveAccessibleName(
       'Layers',
     );

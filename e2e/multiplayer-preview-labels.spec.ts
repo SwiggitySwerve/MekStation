@@ -39,7 +39,7 @@ test('vault help separates sharing from disabled battles @game', async ({
   page,
 }) => {
   await page.goto('/settings');
-  await page.getByRole('button', { name: /^P2P Sync/ }).click();
+  await page.getByRole('tab', { name: 'P2P Sync', exact: true }).click();
   await expect(page.getByText(p2p, { exact: true })).toBeVisible();
   await expect(
     page.getByText('Share vault items with peers').first(),

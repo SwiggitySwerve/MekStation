@@ -11,22 +11,27 @@ import {
   ActivateMovementEnhancementIntentSchema,
   AdvancePhaseIntentSchema,
   AttackIntentSchema,
+  HexAttackIntentSchema,
   ClearTurretJamIntentSchema,
   ClearWeaponJamIntentSchema,
   ConcedeIntentSchema,
   MoveIntentSchema,
   PassIntentSchema,
   PhysicalIntentSchema,
+  RequestSpotIntentSchema,
   SwitchStealthArmorIntentSchema,
   SwitchEquipmentIntentSchema,
   UnitOrderIntentSchema,
+  C3NetworkIntentSchema,
 } from '@/types/multiplayer/Protocol';
+import { chooseC3Network } from '@/utils/gameplay/c3Network/order';
 import { mayOrderEquipmentSwitch } from '@/utils/gameplay/equipmentSwitch';
 import {
   getActivePhaseUnitId,
   GameplayActionRefused as CampaignActionRefused,
 } from '@/utils/gameplay/gameSessionActivation';
 import { mayOrderMovementEnhancement } from '@/utils/gameplay/movement/movementBoosterState';
+import { spotRefusal } from '@/utils/gameplay/spotRefusal';
 import {
   mayOrderStealthArmorSwitch,
   orderedStealthArmorOn,
@@ -43,7 +48,9 @@ export const campaignActionSchema = z.discriminatedUnion('kind', [
     movementType: z.enum(MovementType),
   }).strict(),
   AttackIntentSchema.strict(),
+  HexAttackIntentSchema.strict(),
   PhysicalIntentSchema.strict(),
+  RequestSpotIntentSchema.strict(),
   AdvancePhaseIntentSchema.strict(),
   ConcedeIntentSchema.strict(),
   PassIntentSchema.strict(),
@@ -52,6 +59,7 @@ export const campaignActionSchema = z.discriminatedUnion('kind', [
   SwitchStealthArmorIntentSchema.strict(),
   SwitchEquipmentIntentSchema.strict(),
   UnitOrderIntentSchema.strict(),
+  C3NetworkIntentSchema.strict(),
   ActivateMovementEnhancementIntentSchema.strict(),
 ]);
 
@@ -84,6 +92,12 @@ export function parseCampaignAction(
   const action = parsed.data;
   const active = campaignActivation(session);
   if (action.kind === 'Concede') return action;
+  // Not part of an activation: any of the side's units may be chosen.
+  if (action.kind === 'ChooseC3Network') {
+    if (chooseC3Network(session, action.unitId, action.peerId) === session)
+      throw new CampaignActionRefused('That C3 link cannot be chosen now');
+    return action;
+  }
   if (action.kind === 'AdvancePhase') {
     if (
       Boolean(pendingInitiativeWinner(session)) !==
@@ -101,11 +115,16 @@ export function parseCampaignAction(
     throw new CampaignActionRefused('Expected the active campaign unit');
   const { phase, units } = session.currentState;
   if (
-    (action.kind === 'Attack' && phase !== GamePhase.WeaponAttack) ||
+    ((action.kind === 'Attack' || action.kind === 'HexAttack') &&
+      phase !== GamePhase.WeaponAttack) ||
     (action.kind === 'Move' && phase !== GamePhase.Movement) ||
     (action.kind === 'Physical' && phase !== GamePhase.PhysicalAttack)
   )
     throw new CampaignActionRefused('Action is not available in this phase');
+  if (action.kind === 'RequestSpot') {
+    const refusal = spotRefusal(session, unitId, action.targetId);
+    if (refusal) throw new CampaignActionRefused(refusal);
+  }
   if (
     action.kind === 'ClearTurretJam' &&
     !mayOrderTurretJamCleared(session, unitId)

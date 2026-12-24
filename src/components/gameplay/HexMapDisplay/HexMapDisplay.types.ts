@@ -64,7 +64,7 @@ export interface HexMapDisplayProps {
   optionalRules?: readonly string[];
   environmentalConditions?: IEnvironmentalConditions;
   friendlySide?: GameSide;
-  /** With no controlling seat, announce absolute side names. Only affects labels. */
+  /** With no controlling seat, name the sides neutrally and let the camera follow either. */
   spectator?: boolean;
   objectives?: Readonly<Record<string, IObjectiveMarker>>;
   highlightPath?: readonly IHexCoordinate[];

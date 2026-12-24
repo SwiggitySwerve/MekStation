@@ -24,6 +24,11 @@ export interface PilotStatusProps {
   wounds: number;
   conscious: boolean;
   /**
+   * A vehicle crew's state (`vehicleCrewState`), shown in place of the wound
+   * track: a crew takes no pilot wounds.
+   */
+  crew?: readonly string[];
+  /**
    * Per `add-damage-feedback-ui` task 1.1 + 5.1 + 5.2: monotonic
    * counter of `PilotHit` events consumed by the parent
    * `RecordSheetDisplay`. Each increment re-triggers the amber
@@ -43,6 +48,7 @@ export function PilotStatus({
   piloting,
   wounds,
   conscious,
+  crew,
   pilotHitCount = 0,
 }: PilotStatusProps): React.ReactElement {
   // Per task 5.2: pulse the wound track amber for 500ms whenever a
@@ -131,6 +137,21 @@ export function PilotStatus({
           </div>
         </dl>
       </div>
+      {crew && (
+        <p
+          className="mt-2 flex flex-wrap items-center gap-2 py-0.5"
+          data-testid="crew-state"
+        >
+          <span className={`w-14 ${SHEET_LABEL}`}>State</span>{' '}
+          {crew.length === 0
+            ? 'Unhurt'
+            : crew.map((state) => (
+                <span key={state} className={SHEET_DAMAGE_CHIP}>
+                  {state}
+                </span>
+              ))}
+        </p>
+      )}
       {/*
         Per `add-damage-feedback-ui` task 5.2: the wound track frame
         pulses amber for 500ms on a new PilotHit, then fades. The
@@ -139,32 +160,34 @@ export function PilotStatus({
         working. The group carries the wound count as text so the
         track is not read from colour alone.
       */}
-      <div
-        role="group"
-        aria-label={`Wounds: ${wounds} of ${PILOT_WOUND_TRACK}`}
-        className={`relative -mx-1 mt-2 flex items-center gap-2 rounded px-1 py-0.5 transition-shadow duration-500 ${
-          isPulsing
-            ? 'bg-[#f6bc54]/10 shadow-[0_0_0_2px_rgba(246,188,84,0.7)]'
-            : ''
-        }`}
-        data-testid="pilot-wounds"
-        data-pulsing={isPulsing || undefined}
-      >
-        <span aria-hidden="true" className={`w-14 ${SHEET_LABEL}`}>
-          Wounds
-        </span>
-        <span aria-hidden="true" className="flex items-center gap-1">
-          {woundIndicators}
-        </span>
-        <span
-          aria-hidden="true"
-          className={`ml-auto text-xs ${SHEET_NUMBER} ${
-            wounds > 0 ? SHEET_TONE.coral : SHEET_TONE.muted
+      {!crew && (
+        <div
+          role="group"
+          aria-label={`Wounds: ${wounds} of ${PILOT_WOUND_TRACK}`}
+          className={`relative -mx-1 mt-2 flex items-center gap-2 rounded px-1 py-0.5 transition-shadow duration-500 ${
+            isPulsing
+              ? 'bg-[#f6bc54]/10 shadow-[0_0_0_2px_rgba(246,188,84,0.7)]'
+              : ''
           }`}
+          data-testid="pilot-wounds"
+          data-pulsing={isPulsing || undefined}
         >
-          {wounds}/{PILOT_WOUND_TRACK}
-        </span>
-      </div>
+          <span aria-hidden="true" className={`w-14 ${SHEET_LABEL}`}>
+            Wounds
+          </span>
+          <span aria-hidden="true" className="flex items-center gap-1">
+            {woundIndicators}
+          </span>
+          <span
+            aria-hidden="true"
+            className={`ml-auto text-xs ${SHEET_NUMBER} ${
+              wounds > 0 ? SHEET_TONE.coral : SHEET_TONE.muted
+            }`}
+          >
+            {wounds}/{PILOT_WOUND_TRACK}
+          </span>
+        </div>
+      )}
     </div>
   );
 }

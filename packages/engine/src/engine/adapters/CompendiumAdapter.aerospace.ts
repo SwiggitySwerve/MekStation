@@ -31,7 +31,10 @@ import { arcArmorKey } from '@/utils/gameplay/aerospace/state';
 
 import type { IAdaptedUnit, IAdaptUnitOptions } from '../types';
 
-import { applyInitialDamageToArmor } from './CompendiumAdapter.armor';
+import {
+  applyInitialDamageToArmor,
+  recordedArmorTypes,
+} from './CompendiumAdapter.armor';
 import { unitHeightFromUnitData } from './CompendiumAdapter.movementHeight';
 import {
   battleWeapons,
@@ -147,6 +150,14 @@ export function tryAdaptAerospaceUnit(
     movementThisTurn: MovementType.Stationary,
     hexesMovedThisTurn: 0,
     armor,
+    // An aircraft has one armor type, on every arc.
+    ...recordedArmorTypes(
+      sourceArmor.type
+        ? Object.fromEntries(
+            Object.keys(armor).map((arc) => [arc, sourceArmor.type]),
+          )
+        : undefined,
+    ),
     structure: { si: maxSI },
     startingInternalStructure: { si: maxSI },
     aerospaceInit,

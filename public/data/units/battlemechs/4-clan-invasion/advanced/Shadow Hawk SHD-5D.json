@@ -190,5 +190,6 @@
   },
   "mulId": 2905,
   "role": "Skirmisher",
-  "source": "TR:3085S,TR:PP"
+  "source": "TR:3085S,TR:PP",
+  "fullHeadEjection": true
 }

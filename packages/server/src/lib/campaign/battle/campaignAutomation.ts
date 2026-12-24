@@ -9,6 +9,7 @@ import {
   chooseAIPhysicalAttack,
   shouldAIDodge,
 } from '@/engine/aiPhysicalAttack';
+import { chooseAIShakeOffOrder } from '@/engine/aiShakeOffSwarm';
 import {
   buildEnemyAIUnits,
   chooseInteractiveGearOrders,
@@ -24,7 +25,7 @@ import { shouldClearRotaryJams } from '@/simulation/ai/AIUnitOrders';
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { MAX_TURNS } from '@/simulation/runner/SimulationRunnerConstants';
-import { GamePhase, GameStatus } from '@/types/gameplay';
+import { GamePhase, GameStatus, MovementType } from '@/types/gameplay';
 import { opposingSide } from '@/utils/gameplay/morale/moraleShift';
 import { gridWithUnitOccupants } from '@/utils/gameplay/movement/occupancy';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
@@ -74,7 +75,7 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
       return { kind: 'UnitOrder', unitId, order: 'clear-jam' };
     const raw = maps.movementByUnit.get(unitId);
     if (!raw) throw new Error('Missing campaign movement profile');
-    const proposal = chooseAIMovement({
+    const turn = {
       session,
       unitId,
       unit,
@@ -88,7 +89,21 @@ export function chooseCampaignAction(battle: ICampaignBattle): CampaignAction {
         session.currentState,
       ),
       capability: resolveRuntimeMovementCapability(unit, raw) ?? raw,
-    });
+    };
+    const proposal = chooseAIMovement(turn);
+    const shakeOff = chooseAIShakeOffOrder(turn, proposal);
+    if (shakeOff) {
+      const { to, facing, path } = shakeOff;
+      return {
+        kind: 'Move',
+        unitId,
+        to,
+        facing,
+        movementType: MovementType.Run,
+        ...(path ? { path: [...path] } : {}),
+        shakeOffSwarm: true,
+      };
+    }
     if (!proposal) return pass;
     const { to, facing, movementType, backward } = proposal.payload;
     return {

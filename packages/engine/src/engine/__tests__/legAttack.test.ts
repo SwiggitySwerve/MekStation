@@ -40,6 +40,7 @@ import {
 const SQUAD = 'battlearmor/Elemental Battle Armor [Laser](Sqd5)';
 const ATLAS = 'battlemechs/2-star-league/standard/Atlas AS7-D';
 const BOOSTED = 'battlearmor/Sylph Battle Armor XR(Sqd4)';
+const BAKA = 'battlearmor/IS Standard Battle Armor (Baka) [LRR](Sqd5)';
 
 const facts: ILegAttackFacts = {
   squadSize: 5,
@@ -235,6 +236,32 @@ it.each([
       .getSession()
       .events.some(({ type }) => type === GameEventType.PhysicalAttackDeclared),
   ).toBe(false);
+  expectReloads(battle);
+});
+
+// Its body launchers are one-shots (BattleArmor.java:954-981).
+it('a Baka squad attacks legs only once its one-shot launchers are fired', () => {
+  const battle = catalogBattle(BAKA, 0);
+  const { session, attacker } = battle;
+  const legOrders = () =>
+    session
+      .getSession()
+      .events.filter(
+        ({ type }) => type === GameEventType.PhysicalAttackDeclared,
+      ).length;
+  const launchers = (attacker.weapons ?? [])
+    .filter(({ name }) => name.includes('SRM'))
+    .map(({ id }) => id);
+  expect(launchers).toHaveLength(2);
+  session.advancePhase();
+  session.applyPhysicalAttack('attacker', 'target', 'leg-attack');
+  expect(legOrders()).toBe(0);
+  battle.nextWeaponPhase();
+  battle.fire(launchers, [6, 6]);
+  battle.nextWeaponPhase();
+  session.advancePhase();
+  session.applyPhysicalAttack('attacker', 'target', 'leg-attack');
+  expect(legOrders()).toBe(1);
   expectReloads(battle);
 });
 

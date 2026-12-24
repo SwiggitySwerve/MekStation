@@ -45,7 +45,12 @@ export function createSpottingDeclaredEvent(
   unitId: string,
   targetId: string,
 ): IGameEvent {
-  const payload: ISpottingDeclaredPayload = { unitId, targetId, turn };
+  const payload: ISpottingDeclaredPayload = {
+    unitId,
+    targetId,
+    turn,
+    mayFire: true,
+  };
 
   return {
     ...createEventBase(

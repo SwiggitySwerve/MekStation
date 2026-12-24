@@ -5,7 +5,7 @@
  * These extend/override the generic Mech category rules with
  * BattleMech-specific constraints from the TechManual.
  *
- * VAL-BM-001 through VAL-BM-016.
+ * VAL-BM-001 through VAL-BM-017.
  */
 
 import {
@@ -37,6 +37,7 @@ import { BattleMechAmmoTechLevel } from './BattleMechAmmoTechLevel';
 import { BattleMechArmorLimits } from './BattleMechArmorLimits';
 import { BattleMechIntroductionYear } from './BattleMechIntroductionYear';
 import {
+  BattleMechCenterTorsoRoom,
   BattleMechLAMLimits,
   BattleMechLegGear,
   BattleMechSuperheavyGyro,
@@ -388,4 +389,5 @@ export const BATTLEMECH_RULES: readonly IUnitValidationRuleDefinition[] = [
   BattleMechLAMLimits,
   BattleMechLegGear,
   BattleMechSuperheavyGyro,
+  BattleMechCenterTorsoRoom,
 ];

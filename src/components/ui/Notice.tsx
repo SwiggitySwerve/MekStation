@@ -65,7 +65,7 @@ export function Notice({
       <AppIcon name={icon} size="inline" className={mark} />
       <div className="min-w-0 flex-1 basis-40 [overflow-wrap:anywhere]">
         {title && <Title className={`font-semibold ${mark}`}>{title}</Title>}
-        {children}
+        {title && children ? <div>{children}</div> : children}
       </div>
       {action}
     </div>

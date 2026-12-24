@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import React from 'react';
 
@@ -60,7 +60,7 @@ function openDesign(edit: Partial<VehicleState> = {}) {
   });
   render(
     <VehicleStoreContext.Provider value={store}>
-      <VehicleStatusBar compact />
+      <VehicleStatusBar />
       <Sheet />
     </VehicleStoreContext.Provider>,
   );
@@ -128,14 +128,15 @@ function expectEverywhere(state: VehicleState, expected: number) {
   const saved = save(state);
   const reopened = mapToVehicleState(JSON.parse(JSON.stringify(saved)));
   expect({
-    status: screen.getByTitle('Battle Value').textContent,
+    status: within(screen.getByTestId('vehicle-bv-status-item')).getByText('BV')
+      .nextElementSibling?.textContent,
     sheet: screen.getByTestId('sheet-bv').textContent,
     editor: computeVehicleBVFromState(state).final,
     saved: calculateUnitBV(saved),
     reopened: computeVehicleBVFromState(reopened).final,
     engine: adaptVehicleConstruction(saved, {}).bv,
   }).toEqual({
-    status: 'BV ' + expected.toLocaleString(),
+    status: expected.toLocaleString(),
     sheet: String(expected),
     editor: expected,
     saved: expected,

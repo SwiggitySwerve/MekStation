@@ -28,13 +28,22 @@ import { promises as fs } from 'node:fs';
 import path from 'node:path';
 
 import type {
+  IEncounterReplayManifestEntry,
   IQuickReplayManifestEntry,
   IReplayManifestEntry,
 } from '@/lib/replay-library/types';
 
+import {
+  isPlaceholderSummary,
+  recordedForceSummaries,
+} from '@/lib/replay-library/forceSummary';
 import { ReplaySource } from '@/types/gameplay';
 
-import { readRecordedBv } from './recordedBv';
+import {
+  readRecordedBv,
+  readRecordedOpening,
+  readRecordedTurns,
+} from './recordedBv';
 
 /**
  * Options for the writer. `cwd` lets tests inject a tmpdir without polluting
@@ -242,8 +251,24 @@ export async function repairQuickManifestMetadata(
   });
 }
 
-/** One-time repair of legacy zero sentinels. Only the derived index is written. */
-export async function repairStoredManifestBv(
+/** Campaign battles were listed with 0 turns until December 2026. */
+export function lacksTurns(entry: IReplayManifestEntry | undefined): boolean {
+  return entry?.replaySource === ReplaySource.Encounter && entry.turns === 0;
+}
+
+/** Co-op missions were listed as "(missing force) vs (no opponent)". */
+export function lacksForces(
+  entry: IReplayManifestEntry | undefined,
+): entry is IEncounterReplayManifestEntry {
+  return (
+    entry?.replaySource === ReplaySource.Encounter &&
+    (isPlaceholderSummary(entry.playerForceSummary) ||
+      isPlaceholderSummary(entry.opponentSummary))
+  );
+}
+
+/** One-time repair of legacy zero sentinels and placeholder texts. Only the derived index is written. */
+export async function repairStoredManifest(
   options: IAppendManifestEntryOptions = {},
 ): Promise<readonly IReplayManifestEntry[]> {
   const indexPath = resolveIndexPath(options.cwd);
@@ -251,7 +276,26 @@ export async function repairStoredManifestBv(
     const entries = await readExistingManifest(indexPath);
     let changed = false;
     const repaired: IReplayManifestEntry[] = [];
-    for (const entry of entries) {
+    for (const stored of entries) {
+      let entry = stored;
+      if (lacksTurns(stored) && typeof stored.path === 'string') {
+        const turns = await readRecordedTurns(
+          path.dirname(indexPath),
+          stored.path,
+        );
+        if (turns > 0) {
+          entry = { ...stored, turns };
+          changed = true;
+        }
+      }
+      if (lacksForces(entry)) {
+        const opening =
+          typeof entry.path === 'string'
+            ? await readRecordedOpening(path.dirname(indexPath), entry.path)
+            : null;
+        entry = { ...entry, ...recordedForceSummaries(opening, entry) };
+        changed = true;
+      }
       if (entry?.bvTotal !== 0 || entry.bvTotalRecorded === true) {
         repaired.push(entry);
         continue;

@@ -17,6 +17,7 @@ import type { IAIUnitState, IWeapon } from '../ai/types';
 import type { ISimulationConfig } from '../core/types';
 
 import { projectAIUnit } from '../ai/AIUnitProjection';
+import { withFireModes } from '../ai/AIWeaponFireModes';
 import { facingForPositionedUnit } from '../deployment';
 import { createGridFromMapPreset } from '../presetTerrain';
 
@@ -151,7 +152,13 @@ export function toAIUnitState(
       ? hydratedWeapons
       : [createMinimalWeapon(`${unit.id}-weapon-1`)];
   return {
-    ...projectAIUnit(unit, weapons, unit.gunnery ?? DEFAULT_GUNNERY, {}),
+    ...projectAIUnit(
+      unit,
+      // The modes a player's battle offers the computer.
+      weapons.map((weapon) => withFireModes(weapon, unit)),
+      unit.gunnery ?? DEFAULT_GUNNERY,
+      {},
+    ),
     piloting: unit.piloting ?? DEFAULT_PILOTING,
     ...(unit.isWithdrawing && {
       isRetreating: true,

@@ -1,13 +1,14 @@
 /**
  * Battle Armor Structure Tab Component
  *
- * Configuration of BA chassis, weight class, motion type, and manipulators.
+ * Chassis type, weight class and suit mass; shows the movement and the
+ * manipulators, which have tabs of their own.
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
 
+import { Input, Select } from '@/components/ui/Input';
 import { useBattleArmorStore } from '@/stores/useBattleArmorStore';
-import { TechBase } from '@/types/enums/TechBase';
 import {
   BAWeightClass,
   BA_WEIGHT_CLASS_LIMITS,
@@ -23,46 +24,38 @@ import {
 import { deriveBattleArmorSuitMassFromState } from '@/utils/construction/battlearmor/suitMass';
 import { roundWeightToNearestKg } from '@/utils/physical/weightUtils';
 
+import {
+  DerivedValue,
+  EditorCard,
+  FieldGrid,
+  SetOnTab,
+} from '../shared/EditorParts';
 import { customizerStyles as cs } from '../styles';
-import { BattleArmorManipulatorSection } from './BattleArmorManipulatorSection';
-import { BattleArmorMovementSection } from './BattleArmorStructureTab.parts';
 
-// =============================================================================
-// Constants
-// =============================================================================
-
-const CHASSIS_TYPE_OPTIONS = Object.values(BattleArmorChassisType);
-const WEIGHT_CLASS_OPTIONS = Object.values(BattleArmorWeightClass);
-
-// =============================================================================
-// Types
-// =============================================================================
+const toOptions = (values: string[]) =>
+  values.map((value) => ({ value, label: value }));
+const CHASSIS_TYPE_OPTIONS = toOptions(Object.values(BattleArmorChassisType));
+const WEIGHT_CLASS_OPTIONS = toOptions(Object.values(BattleArmorWeightClass));
 
 interface BattleArmorStructureTabProps {
   readOnly?: boolean;
 }
 
-// =============================================================================
-// Component
-// =============================================================================
-
 export function BattleArmorStructureTab({
   readOnly = false,
 }: BattleArmorStructureTabProps): React.ReactElement {
-  // Get state from store
-  const chassis = useBattleArmorStore((s) => s.chassis);
-  const model = useBattleArmorStore((s) => s.model);
-  const techBase = useBattleArmorStore((s) => s.techBase);
+  const motionType = useBattleArmorStore((s) => s.motionType);
+  const groundMP = useBattleArmorStore((s) => s.groundMP);
+  const jumpMP = useBattleArmorStore((s) => s.jumpMP);
+  const umuMP = useBattleArmorStore((s) => s.umuMP);
+  const leftManipulator = useBattleArmorStore((s) => s.leftManipulator);
+  const rightManipulator = useBattleArmorStore((s) => s.rightManipulator);
   const chassisType = useBattleArmorStore((s) => s.chassisType);
   const weightClass = useBattleArmorStore((s) => s.weightClass);
   const weightPerTrooper = useBattleArmorStore((s) => s.weightPerTrooper);
   const squadSize = useBattleArmorStore((s) => s.squadSize);
   const suitMassState = useBattleArmorStore((s) => s);
 
-  // Get actions
-  const setChassis = useBattleArmorStore((s) => s.setChassis);
-  const setModel = useBattleArmorStore((s) => s.setModel);
-  const setTechBase = useBattleArmorStore((s) => s.setTechBase);
   const setChassisType = useBattleArmorStore((s) => s.setChassisType);
   const setWeightClass = useBattleArmorStore((s) => s.setWeightClass);
   const setWeightPerTrooper = useBattleArmorStore((s) => s.setWeightPerTrooper);
@@ -144,110 +137,37 @@ export function BattleArmorStructureTab({
         : roundWeightToNearestKg((weightPerTrooper * squadSize) / 1000)
       : Number.NaN;
 
-  // Handlers
-  const handleChassisChange = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      if (!readOnly) setChassis(e.target.value);
-    },
-    [setChassis, readOnly],
-  );
-
-  const handleModelChange = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      if (!readOnly) setModel(e.target.value);
-    },
-    [setModel, readOnly],
-  );
-
   return (
     <div className="space-y-6">
-      {/* Identity Section */}
-      <div className={cs.panel.main}>
-        <h3 className={cs.text.sectionTitle}>Identity</h3>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <EditorCard title="Chassis Configuration">
+        <FieldGrid>
+          <Select
+            variant="compact"
+            label="Chassis Type"
+            value={chassisType}
+            onChange={(e) =>
+              !readOnly &&
+              setChassisType(e.target.value as BattleArmorChassisType)
+            }
+            disabled={readOnly}
+            options={CHASSIS_TYPE_OPTIONS}
+          />
+          <Select
+            variant="compact"
+            label="Weight Class"
+            value={weightClass}
+            onChange={(e) =>
+              !readOnly &&
+              setWeightClass(e.target.value as BattleArmorWeightClass)
+            }
+            disabled={readOnly}
+            options={WEIGHT_CLASS_OPTIONS}
+          />
           <div>
-            <label className={cs.text.label}>Chassis Name</label>
-            <input
-              type="text"
-              value={chassis}
-              onChange={handleChassisChange}
-              disabled={readOnly}
-              className={cs.input.full}
-            />
-          </div>
-          <div>
-            <label className={cs.text.label}>Model/Variant</label>
-            <input
-              type="text"
-              value={model}
-              onChange={handleModelChange}
-              disabled={readOnly}
-              className={cs.input.full}
-            />
-          </div>
-          <div>
-            <label className={cs.text.label}>Tech Base</label>
-            <select
-              value={techBase}
-              onChange={(e) =>
-                !readOnly && setTechBase(e.target.value as TechBase)
-              }
-              disabled={readOnly}
-              className={cs.select.full}
-            >
-              <option value={TechBase.INNER_SPHERE}>Inner Sphere</option>
-              <option value={TechBase.CLAN}>Clan</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      {/* Chassis Configuration */}
-      <div className={cs.panel.main}>
-        <h3 className={cs.text.sectionTitle}>Chassis Configuration</h3>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <div>
-            <label className={cs.text.label}>Chassis Type</label>
-            <select
-              value={chassisType}
-              onChange={(e) =>
-                !readOnly &&
-                setChassisType(e.target.value as BattleArmorChassisType)
-              }
-              disabled={readOnly}
-              className={cs.select.full}
-            >
-              {CHASSIS_TYPE_OPTIONS.map((type) => (
-                <option key={type} value={type}>
-                  {type}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className={cs.text.label}>Weight Class</label>
-            <select
-              value={weightClass}
-              onChange={(e) =>
-                !readOnly &&
-                setWeightClass(e.target.value as BattleArmorWeightClass)
-              }
-              disabled={readOnly}
-              className={cs.select.full}
-            >
-              {WEIGHT_CLASS_OPTIONS.map((wc) => (
-                <option key={wc} value={wc}>
-                  {wc}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label htmlFor="ba-weight-per-trooper" className={cs.text.label}>
-              Weight/Trooper (kg)
-            </label>
-            <input
+            <Input
               id="ba-weight-per-trooper"
+              variant="compact"
+              label="Weight/Trooper (kg)"
               type="number"
               value={displayedMassValue}
               onChange={handleWeightPerTrooperChange}
@@ -256,12 +176,11 @@ export function BattleArmorStructureTab({
               max={BA_WEIGHT_CLASS_LIMITS[BAWeightClass.ASSAULT].maxMassKg}
               step={1}
               aria-invalid={massInputInvalid}
-              className={cs.input.full}
             />
             {!massInputInvalid ? (
               <p
                 data-testid="ba-trooper-mass-summary"
-                className={cs.text.secondary}
+                className={`${cs.text.secondary} mt-1`}
               >
                 {weightPerTrooper} / {maxMassKg} kg max
               </p>
@@ -289,13 +208,28 @@ export function BattleArmorStructureTab({
               · {squadSize} t transport
             </p>
           </div>
-        </div>
-      </div>
+        </FieldGrid>
+      </EditorCard>
 
-      {/* Movement */}
-      <BattleArmorMovementSection readOnly={readOnly} />
+      <EditorCard title="Movement" action={<SetOnTab tab="Jump/UMU" />}>
+        <FieldGrid valuesOnly>
+          <DerivedValue label="Motion Type">{motionType}</DerivedValue>
+          <DerivedValue label="Ground MP">{groundMP}</DerivedValue>
+          <DerivedValue label="Jump MP">{jumpMP}</DerivedValue>
+          <DerivedValue label="UMU MP">{umuMP}</DerivedValue>
+        </FieldGrid>
+      </EditorCard>
 
-      <BattleArmorManipulatorSection readOnly={readOnly} />
+      <EditorCard title="Manipulators" action={<SetOnTab tab="Manipulators" />}>
+        <FieldGrid valuesOnly>
+          <DerivedValue label="Left Manipulator">
+            {leftManipulator}
+          </DerivedValue>
+          <DerivedValue label="Right Manipulator">
+            {rightManipulator}
+          </DerivedValue>
+        </FieldGrid>
+      </EditorCard>
     </div>
   );
 }

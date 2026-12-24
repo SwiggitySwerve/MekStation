@@ -188,5 +188,6 @@
   "source": "TR:3085S,TR:J",
   "weaponQuirks": {
     "RA:7:ISLightGaussRifle": ["jettison_capable"]
-  }
+  },
+  "fullHeadEjection": true
 }

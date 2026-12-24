@@ -5,12 +5,15 @@ import {
   activateMovementEnhancementIntent,
   clearTurretJamIntent,
   clearWeaponJamIntent,
+  chooseC3NetworkIntent,
   concedeIntent,
   declareAttackIntent,
+  declareHexAttackIntent,
   declareMovementIntent,
   declarePhysicalIntent,
   endPhaseIntent,
   passActivationIntent,
+  requestSpotIntent,
   switchStealthArmorIntent,
   switchEquipmentIntent,
   unitOrderIntent,
@@ -30,6 +33,10 @@ export function hostedBattleIntent(
       return concedeIntent(peer, {
         side: order.side === 'player' ? GameSide.Player : GameSide.Opponent,
       });
+    case 'RequestSpot': {
+      const { unitId, targetId } = order;
+      return requestSpotIntent(peer, { unitId, targetId });
+    }
     case 'ClearTurretJam':
       return clearTurretJamIntent(peer, { unitId: order.unitId });
     case 'ClearWeaponJam':
@@ -44,6 +51,10 @@ export function hostedBattleIntent(
     case 'SwitchEquipment': {
       const { unitId, on, weaponId } = order;
       return switchEquipmentIntent(peer, { unitId, on, weaponId });
+    }
+    case 'ChooseC3Network': {
+      const { unitId, peerId } = order;
+      return chooseC3NetworkIntent(peer, { unitId, peerId });
     }
     case 'UnitOrder': {
       const { unitId, order: given } = order;
@@ -60,6 +71,10 @@ export function hostedBattleIntent(
     case 'Physical': {
       const { kind: _, ...payload } = order;
       return declarePhysicalIntent(peer, payload);
+    }
+    case 'HexAttack': {
+      const { kind: _, ...payload } = order;
+      return declareHexAttackIntent(peer, payload);
     }
     case 'Attack': {
       const { kind: _, secondaryTargets, ...payload } = order;

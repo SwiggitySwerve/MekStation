@@ -59,6 +59,8 @@ export interface ILocomotionLeg {
   readonly path: readonly IHexCoordinate[];
   /** Terrain-adjusted MP for the leg, per movement-system. */
   readonly mpCost: number;
+  /** This leg is walked backwards. */
+  readonly backward?: true;
 }
 
 /**

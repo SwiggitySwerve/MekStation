@@ -16,16 +16,15 @@ export {
   hasINarcPodType,
 } from '@/utils/gameplay/missileGuidance';
 
-/** The unit a confusable shot goes to instead: the nearest Nemesis pod in its
- * way. The simulator moves the whole shot there. */
-export function findINarcNemesisRedirectTarget(options: {
+/** The units with a Nemesis pod that a confusable shot goes for first. */
+export function findINarcNemesisInterceptors(options: {
   currentState: IGameState;
   attackerId: string;
   targetId: string;
   weapon: IWeapon;
   selectedMode: IWeaponFiringMode | undefined;
   ammoWeaponType: string;
-}): string | undefined {
+}): readonly string[] {
   const { weapon } = options;
   return nemesisInterceptors(
     options.currentState.units,
@@ -41,7 +40,7 @@ export function findINarcNemesisRedirectTarget(options: {
         weapon.hasPrototypeArtemisIV === true ||
         weapon.hasArtemisV === true,
     },
-  )[0];
+  );
 }
 
 export function emitDesignatorMarkerApplied(options: {

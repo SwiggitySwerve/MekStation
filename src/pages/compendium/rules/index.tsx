@@ -340,7 +340,7 @@ export default function ConstructionRulesPage(): React.ReactElement {
 
   return (
     <CompendiumLayout
-      title="CONSTRUCTION RULES"
+      title="Construction Rules"
       subtitle="Complete reference for BattleMech construction"
       breadcrumbs={[{ label: 'Construction Rules' }]}
     >

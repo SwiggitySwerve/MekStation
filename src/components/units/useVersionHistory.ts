@@ -16,7 +16,10 @@ import {
 import { type RulesLevel } from '@/types/enums/RulesLevel';
 import { type TechBase } from '@/types/enums/TechBase';
 import { type WeightClass } from '@/types/enums/WeightClass';
-import { type IVersionMetadata } from '@/types/persistence/UnitPersistence';
+import {
+  type IVersionMetadata,
+  UnitErrorCode,
+} from '@/types/persistence/UnitPersistence';
 import { isSavedDesignVersion } from '@/types/unit/UnitDefinition';
 import { logger } from '@/utils/logger';
 
@@ -230,13 +233,15 @@ export interface IRestoreVersion {
 }
 
 /**
- * The confirm-then-restore flow. `onRestored` reloads the page's design; the
- * confirm stays busy until it settles, and a second confirm meanwhile does
- * nothing.
+ * The confirm-then-restore flow. `currentVersion` is the one the page shows;
+ * a design saved since is not restored over. `reload` reloads the page's
+ * design, after a restore and after that refusal; the confirm stays busy until
+ * it settles, and a second confirm meanwhile does nothing.
  */
 export function useRestoreVersion(
   unitId: string,
-  onRestored: () => Promise<void>,
+  currentVersion: number | undefined,
+  reload: () => Promise<void>,
 ): IRestoreVersion {
   const [target, setTarget] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
@@ -253,7 +258,9 @@ export function useRestoreVersion(
     if (!running.current) setTarget(null);
   };
   const confirm = async () => {
-    if (running.current || target === null) return;
+    if (running.current || target === null || currentVersion === undefined) {
+      return;
+    }
     running.current = true;
     setBusy(true);
     setError(null);
@@ -261,14 +268,30 @@ export function useRestoreVersion(
       // Loaded on use, so the unit page does not carry the editor's serializers.
       const { restoreLibraryVersion } =
         await import('@/components/customizer/tabs/unitLibrarySave');
-      const result = await restoreLibraryVersion(unitId, target);
+      const result = await restoreLibraryVersion(
+        unitId,
+        target,
+        currentVersion,
+      );
       if (!result.success) {
-        setError(result.error.message);
+        const { errorCode, message, currentVersion: newer } = result.error;
+        if (errorCode !== UnitErrorCode.VERSION_CONFLICT) {
+          setError(message);
+          return;
+        }
+        const refused = `This design was saved as version ${newer} after you opened it, so nothing was restored.`;
+        try {
+          await reload();
+          setError(`${refused} The page now shows version ${newer}.`);
+        } catch (reloadError) {
+          logger.error('Failed to reload a newer design:', reloadError);
+          setError(`${refused} Reload the page to see it.`);
+        }
         return;
       }
       const made = result.data.version;
       try {
-        await onRestored();
+        await reload();
         setOutcome(`Version ${target} was restored as version ${made}.`);
       } catch (reloadError) {
         logger.error('Failed to reload a restored design:', reloadError);

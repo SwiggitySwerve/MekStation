@@ -32,6 +32,33 @@ function createReport(
 }
 
 describe('DayReportPanel', () => {
+  it('shows salaries and maintenance as their own icons', () => {
+    const report = createReport('2025-01-01T00:00:00.000Z');
+    render(
+      <DayReportPanel
+        reports={[
+          {
+            ...report,
+            costs: {
+              ...report.costs,
+              salaries: new Money(10),
+              maintenance: new Money(5),
+              total: new Money(15),
+            },
+          },
+        ]}
+        onDismiss={jest.fn()}
+      />,
+    );
+    const icon = (title: string) =>
+      screen
+        .getByTitle(title)
+        .querySelector('[data-icon-name]')
+        ?.getAttribute('data-icon-name');
+    expect(icon('Salaries')).toBe('salary');
+    expect(icon('Maintenance')).toBe('repair');
+  });
+
   it('says which battles were not fought, for one day and for several', () => {
     const sentence = 'Nobody in Alpha Lance could deploy.';
     const report = createReport('2025-01-01T00:00:00.000Z', {

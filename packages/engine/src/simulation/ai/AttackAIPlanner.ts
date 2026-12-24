@@ -11,7 +11,9 @@ import type { SeededRandom } from '../core/SeededRandom';
 import type { IAIUnitState, IWeapon } from './types';
 
 import { computeAmmoRunway } from './AIAmmoRunway';
+import { maximumWeaponRange } from './AILoadedWeapon';
 import {
+  canHit,
   estimateAIAttackToHit,
   hasEngageablePlannedWeapons,
   type IAITargetEstimateOptions,
@@ -33,7 +35,6 @@ import {
   selectPlannableWeapons,
   orderWeaponsByEfficiency,
   bracketRankFor,
-  maximumWeaponRange,
 } from './AttackAIWeaponSelection';
 
 export class AttackAI {
@@ -46,7 +47,9 @@ export class AttackAI {
     }
 
     const maxWeaponRange = Math.max(
-      ...attacker.weapons.filter((w) => !w.destroyed).map(maximumWeaponRange),
+      ...attacker.weapons
+        .filter((w) => !w.destroyed)
+        .map((weapon) => maximumWeaponRange(attacker, weapon)),
     );
 
     if (maxWeaponRange === 0 || maxWeaponRange === -Infinity) {
@@ -194,7 +197,8 @@ export class AttackAI {
       attacker,
       target,
       options.grid !== undefined ? { grid: options.grid } : undefined,
-    );
+      // A shot that needs 13 or more cannot hit; it only makes heat.
+    ).filter((weapon) => canHit(attacker, target, weapon, options.grid));
     const distance = weaponAttackDistance(attacker, target);
 
     const pilot = {

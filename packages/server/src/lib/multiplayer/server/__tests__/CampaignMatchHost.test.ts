@@ -480,9 +480,7 @@ describe('CampaignMatchHost — rejected intent', () => {
     }
   });
 
-  it('a contract intent is rejected only by an employer that outlawed the company', async () => {
-    // The standing gate judges the employer the MARKET stored. The payload
-    // names a caller-supplied employer with no standing record at all.
+  it('a guest may sign with an employer that outlawed the company, as the host may', async () => {
     const signAt = async (kurita: number) => {
       const { host } = makeHost(
         stateWith({ factionStanding: { kurita } }),
@@ -494,13 +492,8 @@ describe('CampaignMatchHost — rejected intent', () => {
       await host.open();
       return host.handleIntent(acceptContract('contract-1'));
     };
-    // One failed contract does not close an employer's door.
     expect((await signAt(-5)).ok).toBe(true);
-    const result = await signAt(-41);
-    expect(result.ok).toBe(false);
-    if (!result.ok) {
-      expect(result.reason).toBe('insufficient-standing');
-    }
+    expect((await signAt(-41)).ok).toBe(true);
   });
 
   it('an over-pool salvage allocation is rejected', async () => {

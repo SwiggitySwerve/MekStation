@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 
+import { Button } from '@/components/ui/Button';
 import { TechBase } from '@/types/enums/TechBase';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
@@ -244,23 +245,20 @@ export function UnitSetupForm({
         >
           {description}
         </span>
-        <div className="flex grow gap-2">
+        <div className="flex grow gap-2 max-sm:basis-full">
           {onClose && (
-            <button
-              type="button"
-              onClick={onClose}
-              className="text-text-theme-secondary hover:bg-surface-raised min-h-11 rounded-md px-3"
-            >
+            <Button type="button" variant="ghost" onClick={onClose}>
               Cancel
-            </button>
+            </Button>
           )}
-          <button
+          <Button
             type="submit"
+            variant="primary"
             disabled={disabled}
-            className="bg-accent hover:bg-accent-hover text-on-accent focus-visible:outline-text-theme-primary min-h-11 flex-1 rounded-md px-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
+            className="flex-1"
           >
             Create Unit
-          </button>
+          </Button>
         </div>
       </div>
     </form>

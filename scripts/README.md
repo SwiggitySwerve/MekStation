@@ -11,6 +11,7 @@ Run a script from the repository root. Most have a command in [`package.json`](.
 | `unit-conversion/`   | Turns MegaMek unit files into the catalog in `public/data/units`                                      | `units:convert`, `units:validate`                               |
 | `unit-sources/`      | Records where each unit came from                                                                     | `units:provenance`, `units:inventory`, `units:reference-policy` |
 | `equipment-catalog/` | Builds the equipment files from MegaMek and checks them against it                                    | `node scripts/equipment-catalog/generate.mjs`                   |
+| `unit-cost/`         | Compares unit and equipment prices with MegaMek's own                                                 | [`README.md`](./unit-cost/README.md)                            |
 | `schema/`            | Generates the types in `packages/engine/src/types/contracts/generated`; prints example unit documents | `schema:gen`, `schema:gen-check`                                |
 | `mm-data/`           | Fetches and checks MegaMek's record sheets and other files                                            | `fetch:assets`, `validate:assets`                               |
 | `validate-units/`    | Compares 'Mech Battle Value with MegaMek's published numbers                                          | `validate:bv`                                                   |

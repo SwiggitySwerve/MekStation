@@ -27,10 +27,12 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 jest.mock('@/stores/useAerospaceStore', () => ({
   useAerospaceStore: jest.fn(),
+  useAerospaceStoreApi: jest.fn(),
 }));
 
 jest.mock('@/stores/useVehicleStore', () => ({
   useVehicleStore: jest.fn(),
+  useVehicleStoreApi: jest.fn(),
 }));
 
 jest.mock('@/components/customizer/aerospace/AerospaceArmorDiagram', () => ({

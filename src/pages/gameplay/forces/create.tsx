@@ -3,13 +3,11 @@ import { useRouter } from 'next/router';
  * Force Creation Page
  * Create a new force with name, type, and affiliation.
  */
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useId } from 'react';
 
 import { useToast } from '@/components/shared/Toast';
 import {
   PageLayout,
-  Card,
-  CardSection,
   Button,
   Input,
   Textarea,
@@ -29,7 +27,6 @@ interface ForceTypeOption {
   name: string;
   description: string;
   slots: number;
-  faction: string;
 }
 
 const FORCE_TYPE_OPTIONS: ForceTypeOption[] = [
@@ -38,42 +35,36 @@ const FORCE_TYPE_OPTIONS: ForceTypeOption[] = [
     name: 'Lance',
     description: 'Standard Inner Sphere tactical unit',
     slots: 4,
-    faction: 'Inner Sphere',
   },
   {
     type: ForceType.Star,
     name: 'Star',
     description: 'Standard Clan tactical unit',
     slots: 5,
-    faction: 'Clan',
   },
   {
     type: ForceType.Level_II,
     name: 'Level II',
     description: 'ComStar/Word of Blake tactical unit',
     slots: 6,
-    faction: 'ComStar',
   },
   {
     type: ForceType.Company,
     name: 'Company',
     description: 'Three lances combined',
     slots: 12,
-    faction: 'Inner Sphere',
   },
   {
     type: ForceType.Binary,
     name: 'Binary',
     description: 'Two stars combined',
     slots: 10,
-    faction: 'Clan',
   },
   {
     type: ForceType.Custom,
     name: 'Custom',
     description: 'Custom force configuration',
     slots: 4,
-    faction: 'Any',
   },
 ];
 
@@ -97,22 +88,20 @@ function ForceTypeCard({
       type="button"
       onClick={onClick}
       data-testid={`force-type-${option.type}`}
+      aria-pressed={isSelected}
       className={`rounded-lg border-2 p-4 text-left transition-all duration-200 ${
         isSelected
           ? 'border-accent bg-accent/10'
           : 'border-border-theme-subtle hover:border-border-theme bg-surface-raised/50'
       } `}
     >
-      <div className="mb-2 flex items-start justify-between">
+      <div className="mb-2 flex items-start justify-between gap-2">
         <h3 className="text-text-theme-primary font-bold">{option.name}</h3>
         <Badge variant={isSelected ? 'amber' : 'slate'} size="sm">
           {option.slots} slots
         </Badge>
       </div>
-      <p className="text-text-theme-secondary mb-2 text-sm">
-        {option.description}
-      </p>
-      <span className="text-text-theme-muted text-xs">{option.faction}</span>
+      <p className="text-text-theme-secondary text-sm">{option.description}</p>
     </button>
   );
 }
@@ -137,6 +126,7 @@ export default function CreateForcePage(): React.ReactElement {
 
   // Validation
   const isValid = name.trim().length >= 2;
+  const reasonId = useId();
 
   // Handle form submission
   const handleSubmit = useCallback(
@@ -181,8 +171,6 @@ export default function CreateForcePage(): React.ReactElement {
     router.push('/gameplay/forces');
   }, [router]);
 
-  const selectedOption = FORCE_TYPE_OPTIONS.find((o) => o.type === forceType);
-
   return (
     <PageLayout
       title="Create Force"
@@ -193,66 +181,42 @@ export default function CreateForcePage(): React.ReactElement {
       <form onSubmit={handleSubmit} className="mx-auto max-w-3xl space-y-6">
         <Notice>{error}</Notice>
 
-        {/* Force Identity */}
-        <Card variant="dark">
-          <CardSection title="Force Identity" />
-          <div className="space-y-4">
-            <div>
-              <label
-                htmlFor="name"
-                className="text-text-theme-secondary mb-1.5 block text-sm font-medium"
-              >
-                Force Name *
-              </label>
-              <Input
-                id="name"
-                type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Enter force name..."
-                required
-                autoFocus
-                data-testid="force-name-input"
-              />
-              <p className="text-text-theme-muted mt-1 text-xs">
-                Minimum 2 characters
-              </p>
-            </div>
+        <div className="space-y-4">
+          <Input
+            id="name"
+            label="Force Name *"
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Enter force name..."
+            required
+            autoFocus
+            data-testid="force-name-input"
+          />
+          <Input
+            id="affiliation"
+            label="Affiliation"
+            type="text"
+            value={affiliation}
+            onChange={(e) => setAffiliation(e.target.value)}
+            placeholder="e.g., House Steiner, Clan Wolf..."
+            data-testid="force-affiliation-input"
+          />
+          <Textarea
+            id="description"
+            label="Description"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Optional notes about this force..."
+            rows={3}
+            data-testid="force-description-input"
+          />
+        </div>
 
-            <div>
-              <label
-                htmlFor="affiliation"
-                className="text-text-theme-secondary mb-1.5 block text-sm font-medium"
-              >
-                Affiliation
-              </label>
-              <Input
-                id="affiliation"
-                type="text"
-                value={affiliation}
-                onChange={(e) => setAffiliation(e.target.value)}
-                placeholder="e.g., House Steiner, Clan Wolf..."
-                data-testid="force-affiliation-input"
-              />
-            </div>
-
-            <div>
-              <Textarea
-                id="description"
-                label="Description"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                placeholder="Optional notes about this force..."
-                rows={3}
-                data-testid="force-description-input"
-              />
-            </div>
-          </div>
-        </Card>
-
-        {/* Force Type Selection */}
-        <Card variant="dark">
-          <CardSection title="Force Type" />
+        <fieldset>
+          <legend className="text-text-theme-primary mb-3 text-lg font-semibold">
+            Force Type
+          </legend>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {FORCE_TYPE_OPTIONS.map((option) => (
               <ForceTypeCard
@@ -263,46 +227,32 @@ export default function CreateForcePage(): React.ReactElement {
               />
             ))}
           </div>
-
-          {/* Selected type info */}
-          {selectedOption && (
-            <div className="bg-surface-raised/50 border-border-theme-subtle mt-6 rounded-lg border p-4">
-              <div className="flex items-center gap-3">
-                <div className="bg-accent/10 flex h-12 w-12 items-center justify-center rounded-lg">
-                  <span className="text-accent text-xl font-bold">
-                    {selectedOption.slots}
-                  </span>
-                </div>
-                <div>
-                  <h4 className="text-text-theme-primary font-medium">
-                    {selectedOption.name}
-                  </h4>
-                  <p className="text-text-theme-secondary text-sm">
-                    {selectedOption.slots} assignment slots will be created
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
-        </Card>
+        </fieldset>
 
         {/* Actions */}
-        <div className="border-border-theme-subtle flex items-center justify-end gap-4 border-t pt-4">
+        <div className="border-border-theme-subtle flex flex-wrap items-center justify-end gap-2 border-t pt-4">
           <Button
             type="button"
             variant="ghost"
             onClick={handleCancel}
             disabled={isLoading}
             data-testid="cancel-btn"
+            className="mr-auto"
           >
             Cancel
           </Button>
+          {!isValid && (
+            <p id={reasonId} className="text-text-theme-secondary text-xs">
+              Enter a force name of at least 2 characters.
+            </p>
+          )}
           <Button
             type="submit"
             variant="primary"
             disabled={!isValid}
             isLoading={isLoading}
             data-testid="submit-force-btn"
+            aria-describedby={isValid ? undefined : reasonId}
             leftIcon={<AppIcon name="add" size="inline" />}
           >
             Create Force

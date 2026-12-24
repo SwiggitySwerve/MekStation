@@ -208,7 +208,11 @@ describe('runner queueMovementTerrainPSRs adapter', () => {
         heatGenerated: 0,
         d6Roller: () => 6,
       });
-      return (next.units.m1.pendingPSRs ?? []).map((psr) => psr.reasonCode);
+      // The check is rolled where it is met, so read what was triggered.
+      expect(next.units.m1.pendingPSRs ?? []).toEqual([]);
+      return events
+        .filter((event) => event.type === GameEventType.PSRTriggered)
+        .map((event) => (event.payload as IPSRTriggeredPayload).reasonCode);
     };
 
     expect(commit('biped_swim')).not.toContain(PSRTrigger.EnteringWater);

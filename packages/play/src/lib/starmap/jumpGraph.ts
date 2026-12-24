@@ -1,7 +1,53 @@
-/** Which systems a JumpShip can reach from another one, and by which way. */
+/**
+ * Which systems a JumpShip can reach from another one, by which way, and how
+ * long it recharges at each stop.
+ */
 import { itemAt } from '@/utils/indexed';
 
-import type { IStarMapFile } from './starMapFile';
+import type { IStarMapFile, StarMapStar, StarMapTimeline } from './starMapFile';
+
+import { dayOf, valueOn } from './starMapFile';
+
+/**
+ * Hours a JumpShip recharges at a stop: 141 plus the star's class number
+ * (MekHQ StarType.java:248-268), at most 176 where a recharge station stands
+ * (PlanetarySystem.java:708-715).
+ */
+function rechargeHours(star: StarMapStar, hasStation: boolean): number {
+  const solar = 141 + star;
+  return Math.ceil(hasStation ? Math.min(176, solar) : solar);
+}
+
+/**
+ * Kilometres from a star to its jump point, ten to a spectral class from B0 to
+ * M9 (MekHQ e7adc2c6f StarUtil.java:146-162). Class O has none: it is endless.
+ */
+// prettier-ignore
+const JUMP_POINT_KM = [
+  347840509855, 282065439915, 229404075188, 187117766777, 153063985045,
+  125563499718, 103287722257, 85198295036, 70467069133, 58438309136,
+  48590182199, 40506291619, 33853487850, 28364525294, 23824470101,
+  20060019532, 16931086050, 14324152109, 12147004515, 10324556364,
+  8795520975, 7509758447, 6426154651, 5510915132, 4736208289,
+  4079054583, 3520442982, 3044611112, 2638462416, 2291092549,
+  1993403717, 1737789950, 1517879732, 1328325100, 1164628460,
+  1023000099, 900240718, 793644393, 700918272, 620115976,
+  549582283, 487907078, 433886958, 386493164, 344844735,
+  308186014, 275867748, 247331200, 222094749, 199742590,
+  179915179, 162301133, 146630374, 132668292, 120210786,
+  109080037, 99120895, 90197803, 82192147, 75000000,
+];
+const STANDARD_GRAVITY = 9.80665;
+
+/**
+ * Days from orbit to the jump point at 1 g, turning over half way (MekHQ
+ * Planet.java:823-826). The map has no orbit radius, so only the star's
+ * distance counts (Planet.java:829-836 adds the orbit, about 1% near a G star).
+ */
+function daysFromStar(star: StarMapStar): number {
+  const km = JUMP_POINT_KM[star - 10] ?? Infinity;
+  return Math.sqrt((km * 1000) / STANDARD_GRAVITY) / 43_200;
+}
 
 export interface IRouteStop {
   /** Absent at an empty point between systems. */
@@ -10,7 +56,16 @@ export interface IRouteStop {
   readonly position: { readonly x: number; readonly y: number };
 }
 
+/** A stop of a route on the date it was planned for. */
+export interface IRechargeStop extends IRouteStop {
+  /** What a JumpShip waits here before it can jump on. */
+  readonly rechargeHours: number;
+  readonly hasRechargeStation: boolean;
+}
+
 export interface IJumpGraph {
+  /** Days from the system's planet to its jump point at 1 g. */
+  daysToJumpPoint(id: string): number | undefined;
   /**
    * Jumps from `fromId` to `toId` along `routeBetween`; undefined when there
    * is no way.
@@ -19,21 +74,27 @@ export interface IJumpGraph {
     fromId: string,
     toId: string,
     rangeLy: number,
+    date: Date,
   ): number | undefined;
   /**
-   * The way with the fewest jumps, of those the shortest, both ends included.
-   * It may stop at empty points MegaMek puts between far systems.
+   * The quickest way on `date`, both ends included: the fewest recharge hours
+   * at the stops between them, as MekHQ plans it (Campaign.java:4409,
+   * RouteAlternativesPlanner.java:294-371). Equal ways go by the fewest jumps,
+   * then the shortest. It may stop at empty points MegaMek puts between far
+   * systems.
    */
   routeBetween(
     fromId: string,
     toId: string,
     rangeLy: number,
-  ): readonly IRouteStop[] | undefined;
+    date: Date,
+  ): readonly IRechargeStop[] | undefined;
 }
 
 interface IField {
   readonly from: number;
   readonly rangeLy: number;
+  readonly day: number;
   /** Jumps from `from`, -1 when out of reach. */
   readonly jumps: Int32Array;
   readonly previous: Int32Array;
@@ -54,6 +115,16 @@ export function createJumpGraph({
       position: { x, y: -y },
     })),
   ];
+  // Empty points have a star of their own and no stations.
+  const stars = [
+    ...worlds.map((row) => row[9]),
+    ...jumpPoints.map((row) => row[3]),
+  ];
+  const stations: readonly StarMapTimeline[] = worlds.map((row) => row[10]);
+  const hasStation = (index: number, day: number): boolean =>
+    valueOn(stations[index] ?? [], day) === 1;
+  const hoursAt = (index: number, day: number): number =>
+    rechargeHours(itemAt(stars, index), hasStation(index, day));
   const cells = stops.map(({ position }, index) => ({ index, position }));
   const indexById = new Map(worlds.map(([id], index) => [id, index]));
   /** A retired world can be left but not entered. */
@@ -81,63 +152,105 @@ export function createJumpGraph({
     };
   }
 
-  /** Every stop's way from `from`, one jump further at a time. */
-  function fieldFrom(from: number, rangeLy: number): IField {
+  /**
+   * Every stop's way from `from`, in order of the recharge hours to get there.
+   * A wait is never zero, so once the origin's neighbours are in, every stop
+   * of one hour count is settled before any of them is left.
+   */
+  function fieldFrom(from: number, rangeLy: number, day: number): IField {
     const near = squaresOf(rangeLy);
+    const hours = new Int32Array(stops.length).fill(-1);
     const jumps = new Int32Array(stops.length).fill(-1);
     const previous = new Int32Array(stops.length).fill(-1);
     const light = new Float64Array(stops.length);
+    hours[from] = 0;
     jumps[from] = 0;
-    let reached = [from];
-    for (let count = 1; reached.length > 0; count++) {
-      const next: number[] = [];
-      for (const here of reached) {
-        const origin = itemAt(stops, here).position;
-        const { x, y } = origin;
-        // Number() leaves the value as it is; only the type changes.
-        const lightHere = Number(light[here]);
-        for (const { index: there, position } of near(origin)) {
-          const isNew = jumps[there] === -1;
-          if ((!isNew && jumps[there] !== count) || isClosed(there)) continue;
-          const leg = Math.hypot(position.x - x, position.y - y);
-          if (leg > rangeLy) continue;
-          if (isNew) next.push(there);
-          else if (Number(light[there]) <= lightHere + leg) continue;
-          jumps[there] = count;
-          previous[there] = here;
-          light[there] = lightHere + leg;
+    /** The stops found so far, by their hours. */
+    const waiting: number[][] = [];
+
+    function leave(here: number, wait: number): void {
+      const origin = itemAt(stops, here).position;
+      const { x, y } = origin;
+      // Number() leaves the value as it is; only the type changes.
+      const total = Number(hours[here]) + wait;
+      const count = Number(jumps[here]) + 1;
+      const lightHere = Number(light[here]);
+      for (const { index: there, position } of near(origin)) {
+        const known = Number(hours[there]);
+        if (there === from || isClosed(there)) continue;
+        if (known !== -1 && known < total) continue;
+        const leg = Math.hypot(position.x - x, position.y - y);
+        if (leg > rangeLy) continue;
+        if (known === total) {
+          const most = Number(jumps[there]);
+          if (most < count) continue;
+          if (most === count && Number(light[there]) <= lightHere + leg) {
+            continue;
+          }
+        } else {
+          (waiting[total] ??= []).push(there);
         }
+        hours[there] = total;
+        jumps[there] = count;
+        previous[there] = here;
+        light[there] = lightHere + leg;
       }
-      reached = next;
     }
-    return { from, rangeLy, jumps, previous };
+
+    // The JumpShip leaves the start charged.
+    leave(from, 0);
+    // The list grows while it is read.
+    for (let total = 0; total < waiting.length; total++) {
+      for (const here of waiting[total] ?? []) {
+        // A quicker way found later moved this stop to fewer hours.
+        if (hours[here] === total) leave(here, hoursAt(here, day));
+      }
+    }
+    return { from, rangeLy, day, jumps, previous };
   }
 
   // A player looks at many destinations from one place.
   let last: IField | undefined;
-  function field(fromId: string, rangeLy: number): IField | undefined {
+  function field(
+    fromId: string,
+    rangeLy: number,
+    day: number,
+  ): IField | undefined {
     const from = indexById.get(fromId);
     if (from === undefined) return undefined;
-    if (last?.from !== from || last.rangeLy !== rangeLy) {
-      last = fieldFrom(from, rangeLy);
+    if (last?.from !== from || last.rangeLy !== rangeLy || last.day !== day) {
+      last = fieldFrom(from, rangeLy, day);
     }
     return last;
   }
 
   return {
-    jumpsBetween(fromId, toId, rangeLy) {
+    daysToJumpPoint(id) {
+      const index = indexById.get(id);
+      return index === undefined
+        ? undefined
+        : daysFromStar(itemAt(stars, index));
+    },
+    jumpsBetween(fromId, toId, rangeLy, date) {
       const to = indexById.get(toId);
       const jumps =
-        to === undefined ? -1 : (field(fromId, rangeLy)?.jumps[to] ?? -1);
+        to === undefined
+          ? -1
+          : (field(fromId, rangeLy, dayOf(date))?.jumps[to] ?? -1);
       return jumps === -1 ? undefined : jumps;
     },
-    routeBetween(fromId, toId, rangeLy) {
+    routeBetween(fromId, toId, rangeLy, date) {
       const to = indexById.get(toId);
-      const ways = field(fromId, rangeLy);
+      const day = dayOf(date);
+      const ways = field(fromId, rangeLy, day);
       if (to === undefined || !ways || ways.jumps[to] === -1) return undefined;
-      const route: IRouteStop[] = [];
+      const route: IRechargeStop[] = [];
       for (let at = to; at !== -1; at = itemAt(ways.previous, at)) {
-        route.unshift(itemAt(stops, at));
+        route.unshift({
+          ...itemAt(stops, at),
+          rechargeHours: hoursAt(at, day),
+          hasRechargeStation: hasStation(at, day),
+        });
       }
       return route;
     },

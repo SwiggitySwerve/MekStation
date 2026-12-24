@@ -6,6 +6,7 @@ import type {
 } from '@/hooks/useVaultImport';
 import type { IImportConflict, IImportResult } from '@/types/vault';
 
+import { Button, LoadingState, Notice, Select } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 
 type ImportStep = UseVaultImportState['step'];
@@ -21,7 +22,6 @@ interface ImportDialogStepsProps {
   onClearFile: () => void;
   onImport: () => void | Promise<void>;
   onResolveConflicts: (resolutions: IImportConflict[]) => void | Promise<void>;
-  onClose: () => void;
 }
 
 export function ImportDialogSteps({
@@ -35,7 +35,6 @@ export function ImportDialogSteps({
   onClearFile,
   onImport,
   onResolveConflicts,
-  onClose,
 }: ImportDialogStepsProps): React.ReactElement | null {
   switch (step) {
     case 'idle':
@@ -63,9 +62,9 @@ export function ImportDialogSteps({
         />
       ) : null;
     case 'importing':
-      return <ImportingStep />;
+      return <LoadingState message="Importing..." />;
     case 'complete':
-      return result ? <CompleteStep result={result} onClose={onClose} /> : null;
+      return result ? <CompleteStep result={result} /> : null;
   }
 }
 
@@ -140,16 +139,12 @@ function PreviewStep({
 }: PreviewStepProps): React.ReactElement {
   if (!preview.valid) {
     return (
-      <div className="py-4 text-center">
-        <div className="mb-2 text-red-400">Invalid Bundle</div>
-        <p className="text-text-theme-secondary text-sm">{preview.error}</p>
-        <button
-          onClick={onClearFile}
-          className="bg-surface-raised text-text-theme-primary hover:bg-surface-raised mt-4 rounded px-4 py-2"
-        >
-          Try Another File
-        </button>
-      </div>
+      <Notice
+        title="Invalid Bundle"
+        action={<Button onClick={onClearFile}>Try Another File</Button>}
+      >
+        {preview.error}
+      </Notice>
     );
   }
 
@@ -192,47 +187,27 @@ function PreviewStep({
       </div>
 
       <div className="flex gap-3">
-        <button
-          onClick={onClearFile}
-          className="bg-surface-raised text-text-theme-primary hover:bg-surface-raised flex-1 rounded px-4 py-2"
-        >
+        <Button onClick={onClearFile} className="flex-1">
           Select Different File
-        </button>
-        <button
+        </Button>
+        <Button
+          variant="primary"
           onClick={onImport}
-          disabled={importing}
-          className="bg-accent text-on-accent hover:bg-accent-hover flex-1 rounded px-4 py-2 disabled:opacity-50"
+          isLoading={importing}
+          className="flex-1"
         >
           {importing ? 'Importing...' : 'Import'}
-        </button>
+        </Button>
       </div>
-    </div>
-  );
-}
-
-function ImportingStep(): React.ReactElement {
-  return (
-    <div className="py-8 text-center">
-      <AppIcon
-        name="loader"
-        size="hero"
-        className="mb-4 animate-spin"
-        aria-hidden="true"
-      />
-      <p className="text-text-theme-secondary">Importing...</p>
     </div>
   );
 }
 
 interface CompleteStepProps {
   result: IImportResult;
-  onClose: () => void;
 }
 
-function CompleteStep({
-  result,
-  onClose,
-}: CompleteStepProps): React.ReactElement {
+function CompleteStep({ result }: CompleteStepProps): React.ReactElement {
   return (
     <div className="py-4 text-center">
       <AppIcon
@@ -253,12 +228,6 @@ function CompleteStep({
           <p>Replaced: {result.data.replacedCount}</p>
         )}
       </div>
-      <button
-        onClick={onClose}
-        className="bg-accent text-on-accent hover:bg-accent-hover mt-4 rounded px-4 py-2"
-      >
-        Done
-      </button>
     </div>
   );
 }
@@ -308,7 +277,9 @@ function ConflictResolver({
             <div className="text-text-theme-secondary mb-2 text-sm">
               Conflicts with: {conflict.existingItemName}
             </div>
-            <select
+            <Select
+              aria-label={`Resolution for ${conflict.bundleItemName}`}
+              variant="compact"
               value={conflict.resolution}
               onChange={(event) =>
                 handleResolutionChange(
@@ -316,30 +287,24 @@ function ConflictResolver({
                   event.target.value as IImportConflict['resolution'],
                 )
               }
-              className="border-border-theme-strong bg-surface-raised text-text-theme-primary w-full rounded border px-3 py-2"
-            >
-              <option value="skip">Skip (Keep Existing)</option>
-              <option value="replace">Replace Existing</option>
-              <option value="rename">Import as Copy</option>
-              <option value="keep_both">Keep Both</option>
-            </select>
+              options={[
+                { value: 'skip', label: 'Skip (Keep Existing)' },
+                { value: 'replace', label: 'Replace Existing' },
+                { value: 'rename', label: 'Import as Copy' },
+                { value: 'keep_both', label: 'Keep Both' },
+              ]}
+            />
           </div>
         ))}
       </div>
 
       <div className="flex gap-3">
-        <button
-          onClick={onCancel}
-          className="bg-surface-raised text-text-theme-primary hover:bg-surface-raised flex-1 rounded px-4 py-2"
-        >
+        <Button onClick={onCancel} className="flex-1">
           Cancel
-        </button>
-        <button
-          onClick={handleApply}
-          className="bg-accent text-on-accent hover:bg-accent-hover flex-1 rounded px-4 py-2"
-        >
+        </Button>
+        <Button variant="primary" onClick={handleApply} className="flex-1">
           Apply & Import
-        </button>
+        </Button>
       </div>
     </div>
   );

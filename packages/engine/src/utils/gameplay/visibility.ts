@@ -191,11 +191,7 @@ export function canPlayerSeeUnit(
     if (!isUnitOwnedByPlayer(playerId, observer, visibilityState)) {
       continue;
     }
-    if (
-      hexDistance(observer.position, target.position) > getSensorRange(observer)
-    ) {
-      continue;
-    }
+    if (!isWithinSensorRange(observer, target)) continue;
 
     losContext ??= resolveVisibilityLineOfSightContext(visibilityState);
     if (observerHasLineOfSight(observer, target, losContext)) {
@@ -292,6 +288,16 @@ export function getOwnerIdForSide(
   });
 
   return assignment?.playerId ?? side;
+}
+
+/** Whether the target stands inside the observer's own sensor range. */
+export function isWithinSensorRange(
+  observer: IUnitGameState,
+  target: IUnitGameState,
+): boolean {
+  return (
+    hexDistance(observer.position, target.position) <= getSensorRange(observer)
+  );
 }
 
 function getSensorRange(unit: IUnitGameState): number {

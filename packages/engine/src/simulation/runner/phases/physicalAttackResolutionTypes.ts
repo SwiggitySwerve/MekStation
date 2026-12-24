@@ -6,6 +6,7 @@ import type {
   IPhysicalDominoStepOutDecisionPayload,
 } from '@/types/gameplay';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
+import type { computeResolvedPhysicalDisplacementOutcome } from '@/utils/gameplay/gameSessionPhysicalDisplacement';
 import type {
   IPhysicalAttackInput,
   PhysicalAttackINarcPodSelection,
@@ -14,12 +15,10 @@ import type {
   resolvePhysicalAttack,
 } from '@/utils/gameplay/physicalAttacks';
 
-import type { computePhysicalDisplacementOutcome } from './physicalAttackDisplacement';
-
 type PhysicalAttackResult = ReturnType<typeof resolvePhysicalAttack>;
 export type PhysicalAttackUnit = IGameState['units'][string];
 export type PhysicalDisplacementOutcome = ReturnType<
-  typeof computePhysicalDisplacementOutcome
+  typeof computeResolvedPhysicalDisplacementOutcome
 >;
 export type PhysicalDisplacement =
   PhysicalDisplacementOutcome['displacements'][number];

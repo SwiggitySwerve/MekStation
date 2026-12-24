@@ -53,6 +53,7 @@ it('assigns Goliath GOL-6M turret weapons their critical slots', () => {
       state.equipment,
       state.configuration,
       state.engineType,
+      state.engineRating,
       state.gyroType,
       state.armActuators,
       state.cockpitType,

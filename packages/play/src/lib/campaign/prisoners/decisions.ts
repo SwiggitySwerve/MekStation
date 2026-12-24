@@ -3,12 +3,12 @@
  * prisoners than the company can hold, or a response to an event.
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
-import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IContract } from '@/types/campaign/Mission';
 import type { IPrisonerDecision } from '@/types/campaign/Prisoner';
 
 import { selectActiveContracts } from '@/lib/campaign/campaignCommandSelectors';
 import { AtBMoraleLevel } from '@/types/campaign/scenario/scenarioTypes';
+import { plural } from '@/utils/formatting/plural';
 import { itemAt } from '@/utils/indexed';
 
 import type { IPrisonerEventResponse } from '../events/prisoner/eventResponses';
@@ -20,13 +20,18 @@ import {
 } from '../factionStanding/standingService';
 import { shiftMorale } from '../processors/contractEventsProcessor';
 import { createKeyedRandom, type RandomFn } from '../utils/campaignRng';
-import { prisonerCapacity } from './capacity';
+import {
+  prisonerCapacity,
+  prisonerPlaces,
+  type IPrisonerGuards,
+} from './capacity';
 import {
   applyPrisonerEffect,
   drawIds,
   withCapacityChange,
   type IPrisonerChange,
 } from './effects';
+import { guardedPrisoners } from './fate';
 import { withoutPrisoners } from './ransom';
 
 type OverflowDecision = Extract<IPrisonerDecision, { kind: 'overflow' }>;
@@ -42,14 +47,15 @@ const BREACH_GROUP = 50;
 /** The stored matter with its date, and who is still held of those it names. */
 export function openPrisonerDecision(
   campaign: ICampaign,
-  roster: readonly ICampaignRosterEntry[],
+  roster: IPrisonerGuards,
 ): IPrisonerDecision | undefined {
   const decision = campaign.prisonerCustody?.decision;
-  const held = campaign.prisoners ?? [];
+  const held = guardedPrisoners(campaign);
   if (!decision || !held.length || campaign.options.usePrisonerEvents === false)
     return undefined;
   if (decision.kind === 'event') return decision;
-  if (held.length <= prisonerCapacity(campaign, roster).total) return undefined;
+  if (prisonerPlaces(campaign) <= prisonerCapacity(campaign, roster).total)
+    return undefined;
   const still = (ids: readonly string[]) =>
     ids.filter((id) => held.some((one) => one.id === id));
   const freeIds = still(decision.freeIds);
@@ -60,7 +66,7 @@ export function openPrisonerDecision(
 }
 
 /**
- * The choice for an overflow: free a tenth more than are too many, or execute
+ * The choice for an overflow: free a tenth more than the places too many, or execute
  * a tenth of all, at least one either way. Who is meant is drawn now, from one
  * shuffled order (PrisonerEventManager.java:647-654, e7adc2c).
  */
@@ -69,17 +75,18 @@ export function overflowDecision(
   capacity: number,
   openedOn: string,
 ): OverflowDecision {
-  const ids = (campaign.prisoners ?? []).map(({ id }) => id);
+  const ids = guardedPrisoners(campaign).map(({ id }) => id);
   const order = drawIds(
     ids,
     ids.length,
     createKeyedRandom(campaign, `prisoner-overflow:${openedOn}`),
   );
   const atLeastOne = (value: number) => Math.max(1, Math.round(value));
+  const tooMany = prisonerPlaces(campaign, new Date(openedOn)) - capacity;
   return {
     kind: 'overflow',
     openedOn,
-    freeIds: order.slice(0, atLeastOne((ids.length - capacity) * 1.1)),
+    freeIds: order.slice(0, atLeastOne(tooMany * 1.1)),
     executeIds: order.slice(0, atLeastOne(ids.length * 0.1)),
   };
 }
@@ -137,7 +144,10 @@ function free(
   );
   return {
     campaign: breach.campaign,
-    note: [`${decision.freeIds.length} prisoner(s) were freed.`, breach.note]
+    note: [
+      `${plural(decision.freeIds.length, 'prisoner was', 'prisoners were')} freed.`,
+      breach.note,
+    ]
       .filter(Boolean)
       .join(' '),
   };
@@ -167,7 +177,7 @@ function execute(
     delta,
   );
   const notes = [
-    `${victims.length} prisoner(s) were executed.`,
+    `${plural(victims.length, 'prisoner was', 'prisoners were')} executed.`,
     backfired
       ? `It backfired: holding capacity fell by ${-delta} points for now.`
       : `The rest are subdued: holding capacity rose by ${delta} points for now.`,

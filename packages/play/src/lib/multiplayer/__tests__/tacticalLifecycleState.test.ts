@@ -351,6 +351,38 @@ describe('version-4 unit lock reveals the locked move only', () => {
     ).not.toBe('sealed');
   });
 
+  it('lets a unit that may move on after a fall be ordered again', () => {
+    const move = (sequence: number, type: GameEventType, payload: object) => ({
+      ...declared('unit-a', sequence),
+      type,
+      payload: { unitId: 'unit-a', ...payload },
+    });
+    const sealed = (...events: ReturnType<typeof move>[]) =>
+      deriveTacticalWireFacts([opening(true), ...events], GameSide.Player)
+        .sealedChoiceAwaitingReveal;
+    const walk = move(1, GameEventType.MovementDeclared, { mpUsed: 4 });
+
+    // An order still on its way to its lock stays sealed.
+    expect(sealed(walk)).toBe(true);
+    expect(
+      sealed(
+        walk,
+        move(2, GameEventType.MovementInterrupted, {
+          cause: 'fall',
+          mpSpent: 2,
+        }),
+      ),
+    ).toBe(false);
+    expect(
+      sealed(
+        move(1, GameEventType.MovementDeclared, {
+          standUpAttempt: true,
+          standUpSucceeded: false,
+        }),
+      ),
+    ).toBe(false);
+  });
+
   it('does not read one unit lock as the whole movement phase finalizing', () => {
     const facts = deriveTacticalWireFacts(
       [opening(true), declared('unit-a', 1), locked('unit-a', 2)],

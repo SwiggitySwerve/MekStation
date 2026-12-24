@@ -2,12 +2,12 @@ import { LOCATION_SLOT_COUNTS, MechLocation } from '@/types/construction';
 import { getCockpitSystemSlots } from '@/types/construction/CockpitType';
 import {
   type EngineType,
-  getEngineDefinition,
   getEngineSideTorsoSlots,
 } from '@/types/construction/EngineType';
 import { GyroType, getGyroDefinition } from '@/types/construction/GyroType';
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 import { getEquipmentCritEntries } from '@/utils/construction/constructionRules/tonnage';
+import { getEngineCTSlots } from '@/utils/construction/engineCalculations';
 
 export type ArmActuatorConfig = Readonly<
   Partial<
@@ -77,6 +77,7 @@ export function getFixedLimbSlotNames(
 export function getFixedSlotNames(
   location: MechLocation,
   engineType: EngineType,
+  engineRating: number,
   gyroType: GyroType,
   armActuators?: ArmActuatorConfig,
   cockpitType?: string,
@@ -95,7 +96,7 @@ export function getFixedSlotNames(
         : cockpit.head;
     case MechLocation.CENTER_TORSO: {
       const engine = getEquipmentCritEntries(
-        getEngineDefinition(engineType)?.ctSlots ?? 6,
+        getEngineCTSlots(engineRating, engineType),
         superheavy,
       );
       const gyro = getEquipmentCritEntries(

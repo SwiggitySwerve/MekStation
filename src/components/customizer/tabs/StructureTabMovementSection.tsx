@@ -1,6 +1,8 @@
 import React from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { Select } from '@/components/ui/Input';
+import { Stepper } from '@/components/ui/Stepper';
 import { MAX_ENGINE_RATING } from '@/hooks/useMovementCalculations';
 import { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
 import {
@@ -19,6 +21,7 @@ import type {
 import { customizerStyles as cs } from '../styles';
 import {
   STRUCTURE_CARD,
+  STRUCTURE_CONTROL_WIDTH,
   STRUCTURE_HELP,
   STRUCTURE_META,
   STRUCTURE_READONLY_FIELD,
@@ -27,57 +30,8 @@ import {
   STRUCTURE_ROW_GRID,
   STRUCTURE_ROW_LABEL,
   STRUCTURE_ROW_STACK,
-  STRUCTURE_SELECT,
 } from './StructureTabRowLayout';
-import { StructureStepper } from './StructureTabStepper';
 
-/**
- * Jump Type stays usable with no jump jets, but reads as secondary until a
- * Jump MP is set.
- */
-const JUMP_TYPE_IDLE_SELECT = STRUCTURE_SELECT.replace(
-  'text-text-theme-primary',
-  'text-text-theme-secondary',
-).replace('border-border-theme', 'border-border-theme-subtle');
-
-function MobilityStepper({
-  id,
-  name,
-  value,
-  min,
-  max,
-  readOnly,
-  describedBy,
-  onChange,
-}: {
-  readonly id: string;
-  readonly name: string;
-  readonly value: number;
-  readonly min: number;
-  readonly max: number;
-  readonly readOnly: boolean;
-  readonly describedBy?: string;
-  readonly onChange: (next: number) => void;
-}): React.ReactElement {
-  return (
-    <StructureStepper
-      id={id}
-      inputLabel={name}
-      decreaseLabel={`Decrease ${name}`}
-      increaseLabel={`Increase ${name}`}
-      value={value}
-      min={min}
-      max={max}
-      disabled={readOnly}
-      decreaseDisabled={value <= min}
-      increaseDisabled={value >= max}
-      describedBy={describedBy}
-      onDecrease={() => onChange(value - 1)}
-      onIncrease={() => onChange(value + 1)}
-      onInputChange={(raw) => onChange(parseInt(raw, 10) || min)}
-    />
-  );
-}
 /** "→ 3 final": the resulting value after the base setting is applied. */
 function FinalValue({
   name,
@@ -169,15 +123,19 @@ export function StructureTabMovementSection({
           <label className={STRUCTURE_ROW_LABEL} htmlFor="walk-mp">
             Walk MP
           </label>
-          <MobilityStepper
+          <Stepper
             id="walk-mp"
-            name="Walk MP"
+            label="Walk MP"
             value={walkMP}
             min={walkMPRange.min}
             max={walkMPRange.max}
-            readOnly={readOnly}
+            disabled={readOnly}
             describedBy="walk-mp-help"
+            className={STRUCTURE_CONTROL_WIDTH}
             onChange={handleWalkMPChange}
+            onInput={(raw) =>
+              handleWalkMPChange(parseInt(raw, 10) || walkMPRange.min)
+            }
           />
           <div className={STRUCTURE_META}>
             <FinalValue name="Walk MP">{walkMP}</FinalValue>
@@ -238,15 +196,17 @@ export function StructureTabMovementSection({
           <label className={STRUCTURE_ROW_LABEL} htmlFor="jump-mp">
             Jump MP
           </label>
-          <MobilityStepper
+          <Stepper
             id="jump-mp"
-            name="Jump MP"
+            label="Jump MP"
             value={jumpMP}
             min={0}
             max={maxJumpMP}
-            readOnly={readOnly}
+            disabled={readOnly}
             describedBy="jump-mp-help"
+            className={STRUCTURE_CONTROL_WIDTH}
             onChange={handleJumpMPChange}
+            onInput={(raw) => handleJumpMPChange(parseInt(raw, 10) || 0)}
           />
           <div className={STRUCTURE_META}>
             <FinalValue name="Jump MP">{jumpMP}</FinalValue>
@@ -264,23 +224,20 @@ export function StructureTabMovementSection({
           <label className={STRUCTURE_ROW_LABEL} htmlFor="jump-type">
             Jump Type
           </label>
-          <select
+          {/* Stays usable with no jump jets, but reads as secondary until
+              a Jump MP is set. */}
+          <Select
+            variant="compact"
             id="jump-type"
-            className={jumpMP === 0 ? JUMP_TYPE_IDLE_SELECT : STRUCTURE_SELECT}
+            className={`${STRUCTURE_CONTROL_WIDTH} ${jumpMP === 0 ? 'text-text-theme-secondary' : ''}`}
             disabled={readOnly}
-            aria-label="Jump Type"
             aria-describedby={jumpMP === 0 ? 'jump-type-help' : undefined}
             value={jumpJetType}
             onChange={handleJumpJetTypeChange}
-          >
-            {JUMP_JET_DEFINITIONS.filter(
+            options={JUMP_JET_DEFINITIONS.filter(
               (def) => def.type !== JumpJetType.MECHANICAL,
-            ).map((def) => (
-              <option key={def.type} value={def.type}>
-                {def.name}
-              </option>
-            ))}
-          </select>
+            ).map((def) => ({ value: def.type, label: def.name }))}
+          />
           {jumpMP === 0 && (
             <p id="jump-type-help" className={`${STRUCTURE_HELP} m-0`}>
               No jump jets installed
@@ -292,20 +249,19 @@ export function StructureTabMovementSection({
           <label className={STRUCTURE_ROW_LABEL} htmlFor="movement-enhancement">
             Enhancement
           </label>
-          <select
-            className={STRUCTURE_SELECT}
+          <Select
+            variant="compact"
+            className={STRUCTURE_CONTROL_WIDTH}
             disabled={readOnly}
             id="movement-enhancement"
             aria-label="Movement Enhancement"
             value={enhancement ?? ''}
             onChange={handleEnhancementChange}
-          >
-            {enhancementOptions.map((opt) => (
-              <option key={opt.value ?? 'none'} value={opt.value ?? ''}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
+            options={enhancementOptions.map((opt) => ({
+              value: opt.value ?? '',
+              label: opt.label,
+            }))}
+          />
           {enhancement && (
             <p className={`${STRUCTURE_HELP} m-0`}>
               {enhancement === MovementEnhancementType.MASC &&

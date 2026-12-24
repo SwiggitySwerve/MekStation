@@ -1,4 +1,4 @@
-import { useCallback, useMemo, type ChangeEvent } from 'react';
+import { useCallback, useMemo } from 'react';
 
 import type { IProtoMechMountedEquipment } from '@/types/unit/PersonnelInterfaces';
 
@@ -22,7 +22,7 @@ export interface ProtoMechMainGunTabControls {
   slotLimit: number;
   /** Pinned placement findings plus the absent-mount topology error. */
   errors: readonly string[];
-  handleMainGunChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  handleMainGunChange: (checked: boolean) => void;
   handleRemoveMount: (instanceId: string) => void;
 }
 
@@ -81,9 +81,9 @@ export function useProtoMechMainGunTabControls(
   }, [hasMainGun, tonnage, quad, equipment, mainGunArmor]);
 
   const handleMainGunChange = useCallback(
-    (event: ChangeEvent<HTMLInputElement>) => {
+    (checked: boolean) => {
       if (!readOnly) {
-        setMainGun(event.target.checked);
+        setMainGun(checked);
       }
     },
     [readOnly, setMainGun],

@@ -168,7 +168,7 @@ export function InfantryPlatoonCounter({
 
       {/* No per-location armor notice — TM §infantry damage */}
       <div className="border-border-theme-subtle rounded border border-dashed px-3 py-2">
-        <p className="text-text-theme-secondary text-[10px] leading-relaxed">
+        <p className="text-text-theme-secondary text-xs leading-relaxed">
           <span className="text-text-theme-primary font-semibold">
             No per-location armor.
           </span>{' '}

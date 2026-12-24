@@ -1,6 +1,7 @@
 /**
  * A journey asks first when a contract battle's last day falls within the
- * days it takes, and leaves at once when nothing does.
+ * days it takes, and leaves at once when nothing does. A closed system is
+ * not offered.
  */
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -8,6 +9,7 @@ import React from 'react';
 
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 
+import { createDefaultStanding } from '@/lib/campaign/factionStanding/standingService';
 import CampaignStarmapPage from '@/pages/gameplay/campaigns/[id]/starmap';
 import {
   resetCampaignStore,
@@ -42,7 +44,7 @@ jest.mock('@/pages-modules/gameplay/campaigns/campaignPageShell', () => ({
 
 const travelToSystem = jest.fn(() => true);
 
-function show(dueOn?: string): void {
+function show(dueOn?: string, regardWithKurita = 0): void {
   const campaign = {
     ...createCampaign('Gray Dawn', 'mercenary'),
     currentDate: new Date('3025-01-02T00:00:00.000Z'),
@@ -52,7 +54,8 @@ function show(dueOn?: string): void {
       id: 'c',
       name: 'Border Raid',
       employerId: 'Davion',
-      targetId: 'Kurita',
+      // Not Kurita: a contract's sides open their own systems.
+      targetId: 'Liao',
       status: MissionStatus.ACTIVE,
       endDate: '3025-12-31T00:00:00.000Z',
     }),
@@ -64,6 +67,12 @@ function show(dueOn?: string): void {
         ...campaign,
         finances: { ...campaign.finances, balance: new Money(50_000_000) },
         missions: new Map([['c', contract]]),
+        factionStandings: {
+          Kurita: {
+            ...createDefaultStanding('Kurita'),
+            regard: regardWithKurita,
+          },
+        },
       } as ICampaignWithCommand,
       travelToSystem,
     });
@@ -98,4 +107,14 @@ it('counts the days of the journey and travels only when confirmed', async () =>
   expect(travelToSystem).not.toHaveBeenCalled();
   await userEvent.click(screen.getByRole('button', { name: 'Advance Anyway' }));
   expect(travelToSystem).toHaveBeenCalledTimes(1);
+});
+
+it('says why a system is closed and does not offer the jump', async () => {
+  show(undefined, -50);
+  await approveTravel();
+  expect(screen.getByTestId('starmap-travel-action-reason')).toHaveTextContent(
+    'Luthien is closed to the company: it is held by Draconis Combine, where the company is outlawed.',
+  );
+  expect(screen.getByTestId('starmap-travel-btn')).toBeDisabled();
+  expect(travelToSystem).not.toHaveBeenCalled();
 });

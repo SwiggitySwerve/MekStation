@@ -124,7 +124,7 @@ export function SPABadge({
       {noEffect && (
         <p className="mb-2 leading-snug text-amber-300">{noEffect.note}</p>
       )}
-      <p className="text-text-theme-muted text-[10px] tracking-wide uppercase">
+      <p className="text-text-theme-secondary">
         Source: {spa.source}
         {xpSpent !== undefined && (
           <>

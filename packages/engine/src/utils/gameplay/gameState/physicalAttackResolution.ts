@@ -5,7 +5,8 @@ import type {
 
 import { removeEquivalentINarcPod } from '@/utils/gameplay/specialWeaponMechanics';
 
-import { removeSquadSwarmState, releasedGrappleState } from '../attackLinks';
+import { releasedGrappleState } from '../attackLinks';
+import { releaseSwarm } from '../battlearmor/swarmState';
 import { hexNeighbor } from '../hexMath';
 
 function facingToward(
@@ -50,7 +51,30 @@ export function applyPhysicalAttackResolved(
     units = applyBreakGrappleResolution(units, payload);
   }
 
+  if (payload.hit && payload.attackType === 'pheromone-gas') {
+    units = applyPheromoneImpairment(units, payload.targetId);
+  }
+
   return { ...state, units };
+}
+
+/** PheromoneAttackAction's effect: it lasts the battle (TWGameManager.java:13857-13860). */
+export function applyPheromoneImpairment(
+  units: IGameState['units'],
+  targetId: string,
+): IGameState['units'] {
+  const target = units[targetId];
+  if (target?.combatState?.kind !== 'platoon') return units;
+  return {
+    ...units,
+    [targetId]: {
+      ...target,
+      combatState: {
+        kind: 'platoon',
+        state: { ...target.combatState.state, pheromoneImpaired: true },
+      },
+    },
+  };
 }
 
 function applyPhysicalHitPayload(
@@ -58,6 +82,11 @@ function applyPhysicalHitPayload(
   payload: IPhysicalAttackResolvedPayload,
 ): IGameState['units'] {
   let updatedUnits = applyTargetDamage(units, payload);
+
+  // A squad brushed off is no longer attached (BrushOffAttackHandler).
+  if (payload.attackType === 'brush-off') {
+    updatedUnits = releaseSwarm(updatedUnits, payload.targetId);
+  }
 
   if (payload.attackType === 'grapple') {
     updatedUnits = applyGrappleResolution(updatedUnits, payload);
@@ -100,20 +129,11 @@ function buildBrushOffTargetState(
       : payload.selectedINarcPod
         ? removeEquivalentINarcPod(target.iNarcPods, payload.selectedINarcPod)
         : target.iNarcPods.slice(1);
-  const combatState =
-    target.combatState?.kind === 'squad'
-      ? {
-          ...target.combatState,
-          state: removeSquadSwarmState(target.combatState.state),
-        }
-      : target.combatState;
-
   return {
     isSwarming: false,
     ...(brushOffINarcPods !== undefined
       ? { iNarcPods: brushOffINarcPods }
       : {}),
-    ...(combatState ? { combatState } : {}),
   };
 }
 

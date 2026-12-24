@@ -53,6 +53,7 @@ import {
   buildNetworkedTacticalAuthorityProjection,
   extractPlayerSafeCommandResults,
 } from '@/lib/command-screen';
+import { concedeIntent } from '@/lib/multiplayer/gameIntentMap';
 import { hostedBattleIntent } from '@/lib/multiplayer/hostedBattleIntent';
 import { type NetworkedMovementCapabilities } from '@/lib/multiplayer/hostedMovementPlan';
 import { tacticalCommandAvailability } from '@/lib/multiplayer/tacticalCommandGate';
@@ -86,6 +87,7 @@ import {
   networkedOrderAvailability,
 } from './NetworkedGameSurface.actionContext';
 import { markBoardSelection } from './NetworkedGameSurface.boardMarks';
+import { ConcedeControl } from './NetworkedGameSurface.concede';
 import { NetworkedHostGmControls } from './NetworkedGameSurface.gmCorrection';
 import { NetworkedGmRewindControls } from './NetworkedGameSurface.gmRewind';
 import styles from './NetworkedGameSurface.module.css';
@@ -116,6 +118,7 @@ import {
   UnitControlNotice,
   useCrewCommand,
 } from './NetworkedGameSurface.unitControl';
+import { MenuOutlet } from './NetworkedMenuOutlet';
 import {
   quietBattleStatus,
   TacticalLifecycleStateBanner,
@@ -402,10 +405,13 @@ export function NetworkedGameSurface({
   // Keep the seated board mounted through the last volley. A completed
   // game is still available for inspection until the server closes it.
   const completed = mirrorSession?.currentState.status === GameStatus.Completed;
+  // Somebody who watches gets a player's board without the orders. The shared
+  // board hides units by side, so a fogged match keeps the plain watcher's map.
+  const sharedWatcher =
+    spectator && fitViewport && !mirrorSession?.config.fogOfWar;
   const sharedPlayer =
     alternating &&
-    !spectator &&
-    localSide !== null &&
+    (sharedWatcher || (!spectator && localSide !== null)) &&
     (mirrorSession?.currentState.status === GameStatus.Active || completed) &&
     (fitViewport || !!verifiedLocalSide);
   // The delivery log can still contain the seed stripped by display hydration.
@@ -473,9 +479,14 @@ export function NetworkedGameSurface({
         )}
       />
     ) : null;
+  // The shared board is headed by its round and phase.
+  const watchTitle = spectator && fitViewport && (
+    <h1 className="sr-only">Watch Match</h1>
+  );
   if (status === 'closed' && closedInfo) {
     return (
       <>
+        {watchTitle}
         {roomHeader}
         <MatchClosedPanel info={closedInfo} />
         {review}
@@ -488,6 +499,7 @@ export function NetworkedGameSurface({
   if (!mirrorSession) {
     return (
       <>
+        {watchTitle}
         {roomHeader}
         <MatchLoadingState />
       </>
@@ -512,6 +524,13 @@ export function NetworkedGameSurface({
           hostPlayerId={playerId}
           onTakeOver={onTakeOver}
           onMarkSeatAi={onMarkSeatAi}
+          mission={
+            unitOwners && {
+              owners: unitOwners,
+              units: state.units,
+              unitName: (unitId) => unitNames.get(unitId)?.full ?? 'a unit',
+            }
+          }
         />
       )}
       {roomHeader}
@@ -579,7 +598,22 @@ export function NetworkedGameSurface({
   const orders = (menuHost?: HTMLElement | null, detailsOnly = false) => (
     <>
       {spectator ? (
-        <SpectatorIndicator compact={fitViewport} />
+        <>
+          <SpectatorIndicator compact={fitViewport} />
+          {crew.leadsMission && !completed && (
+            <MenuOutlet host={menuHost}>
+              <ConcedeControl
+                enabled={!paused && !crew.offline}
+                authorityKey={mirrorSession.id + ':host'}
+                onConcede={() =>
+                  onSendGameIntent(
+                    concedeIntent(playerId, { side: GameSide.Player }),
+                  )
+                }
+              />
+            </MenuOutlet>
+          )}
+        </>
       ) : (
         <NetworkedActionBar
           detailsOnly={detailsOnly}
@@ -643,9 +677,10 @@ export function NetworkedGameSurface({
       <NetworkedCommandResultFeed results={commandResults} />
     </>
   );
-  if (playerSession && localSide) {
+  if (playerSession && (localSide || sharedWatcher)) {
+    const boardSide = localSide ?? GameSide.Player;
     const gate = networkedOrderAvailability(crew.gate, paused);
-    const peer = mirrorSession.sideOwners?.[localSide] ?? localSide;
+    const peer = mirrorSession.sideOwners?.[boardSide] ?? boardSide;
     const quiet = quietBattleStatus(tacticalLifecycle);
     return (
       <section
@@ -661,13 +696,14 @@ export function NetworkedGameSurface({
           <ServerBattle
             session={playerSession}
             activeUnitId={projectActiveUnitId(playerSession)}
-            playerSide={localSide}
+            playerSide={boardSide}
+            watching={spectator && <SpectatorIndicator compact />}
             gate={gate}
             commandedBy={crew.commandedBy}
             playerAdapted={playerAdapted}
             movementCapabilities={movementCapabilities}
             onOrder={(order) => {
-              if (!gate.available || status !== 'ready') return;
+              if (spectator || !gate.available || status !== 'ready') return;
               onSendGameIntent(hostedBattleIntent(peer, order));
             }}
             mode="hosted"
@@ -685,7 +721,7 @@ export function NetworkedGameSurface({
                     {tacticalLifecycle.message}
                   </p>
                 )}
-                {!completed && orders(undefined, true)}
+                {!completed && !spectator && orders(undefined, true)}
                 {details}
               </aside>
             }
@@ -695,9 +731,9 @@ export function NetworkedGameSurface({
                   <TacticalLifecycleStateBanner posture={tacticalLifecycle} />
                 </div>
                 {crewNotice}
-                {/* The board and Match details share a single description.
+                {/* The board and Match Details share a single description.
                     The live banner already announces stream interruptions. */}
-                {!gate.available && (
+                {!gate.available && !spectator && (
                   <p
                     id={NETWORKED_ACTION_REFUSAL_ID}
                     role={
@@ -811,6 +847,7 @@ export function NetworkedGameSurface({
         data-fit-viewport="true"
         className={styles.room}
       >
+        {watchTitle}
         {board}
       </section>
     );
@@ -840,7 +877,7 @@ export function NetworkedGameSurface({
       </div>
       <aside
         data-testid="networked-surface-side"
-        aria-label="Match details"
+        aria-label="Match Details"
         className="flex min-w-0 flex-col gap-3 lg:max-h-[calc(100svh-6rem)] lg:overflow-y-auto"
       >
         {review}

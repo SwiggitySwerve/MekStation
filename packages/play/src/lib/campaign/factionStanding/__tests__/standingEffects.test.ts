@@ -200,7 +200,7 @@ describe('Faction Standing Effects', () => {
     });
 
     it('should have correct values for all levels', () => {
-      const expected = [3.0, 2.5, 2.0, 1.5, 1.0, 0.9, 0.85, 0.8, 0.75];
+      const expected = [3.0, 2.0, 1.75, 1.5, 1.0, 1.0, 0.85, 0.8, 0.75];
       for (let i = 0; i <= 8; i++) {
         expect(getBarracksCostMultiplier(i as FactionStandingLevel)).toBe(
           expected[i],
@@ -210,9 +210,9 @@ describe('Faction Standing Effects', () => {
   });
 
   describe('getUnitMarketRarityModifier', () => {
-    it('should return -2 at Level 0', () => {
+    it('should return -3 at Level 0', () => {
       expect(getUnitMarketRarityModifier(FactionStandingLevel.LEVEL_0)).toBe(
-        -2,
+        -3,
       );
     });
 
@@ -225,7 +225,7 @@ describe('Faction Standing Effects', () => {
     });
 
     it('should have correct values for all levels', () => {
-      const expected = [-2, -1, -1, 0, 0, 1, 2, 2, 3];
+      const expected = [-3, -2, -1, 0, 0, 0, 1, 2, 3];
       for (let i = 0; i <= 8; i++) {
         expect(getUnitMarketRarityModifier(i as FactionStandingLevel)).toBe(
           expected[i],
@@ -340,7 +340,7 @@ describe('Faction Standing Effects', () => {
       expect(effects.batchallDisabled).toBe(true);
       expect(effects.recruitment).toEqual({ tickets: 0, rollModifier: -3 });
       expect(effects.barracksCost).toBe(3.0);
-      expect(effects.unitMarketRarity).toBe(-2);
+      expect(effects.unitMarketRarity).toBe(-3);
       expect(effects.contractPay).toBe(0.6);
       expect(effects.startSupportPoints).toBe(-3);
       expect(effects.periodicSupportPoints).toBe(-4);

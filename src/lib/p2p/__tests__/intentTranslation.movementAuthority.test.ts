@@ -789,7 +789,7 @@ describe('Phase 2 P2P fallback movement authority', () => {
           },
         });
 
-        // 1. Passing stand-up PSR (2d6 = 8 >= TN 5): consumes 1 roll, stands, moves to S1 (water triggers PSR), locks.
+        // 1. Passing stand-up PSR (2d6 = 8 >= TN 5): consumes 1 roll, stands, moves to S1 (water PSR rolled on entry), locks.
         const passDice = countingDiceRoller(4, 4);
         const passed = translateIntentToEvents(
           buildDeclareMovementIntent(GUEST_PEER, {
@@ -809,7 +809,8 @@ describe('Phase 2 P2P fallback movement authority', () => {
             diceRoller: passDice.roller,
           },
         );
-        expect(passDice.count()).toBe(1);
+        // One pair for the stand-up, then one per die for the water met on the way.
+        expect(passDice.count()).toBe(3);
         expect(passed.ok).toBe(true);
         if (!passed.ok) return;
         expect(passed.events.map((e) => e.type)).toEqual([
@@ -818,6 +819,7 @@ describe('Phase 2 P2P fallback movement authority', () => {
           GameEventType.UnitStood,
           GameEventType.MovementDeclared,
           GameEventType.PSRTriggered,
+          GameEventType.PSRResolved,
           GameEventType.MovementLocked,
         ]);
         expect(passed.events[0].payload as IPSRTriggeredPayload).toMatchObject({
@@ -872,10 +874,10 @@ describe('Phase 2 P2P fallback movement authority', () => {
           GameEventType.PSRTriggered,
           GameEventType.PSRResolved,
           GameEventType.MovementDeclared,
-          GameEventType.MovementLocked,
           GameEventType.UnitFell,
           GameEventType.DamageApplied,
           GameEventType.PilotHit,
+          GameEventType.MovementLocked,
         ]);
         expect(failed.events[1].payload as IPSRResolvedPayload).toMatchObject({
           passed: false,

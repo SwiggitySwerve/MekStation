@@ -32,6 +32,7 @@ const SLOTTED_ARMOR_TYPES: readonly ArmorTypeEnum[] = [
 export function getFixedSlotIndices(
   location: MechLocation,
   engineType: EngineType,
+  engineRating: number,
   gyroType: GyroType,
   armActuators?: ArmActuatorConfig,
   cockpitType?: string,
@@ -41,6 +42,7 @@ export function getFixedSlotIndices(
     getFixedSlotNames(
       location,
       engineType,
+      engineRating,
       gyroType,
       armActuators,
       cockpitType,
@@ -52,6 +54,7 @@ export function getFixedSlotIndices(
 export function getAvailableSlotIndices(
   location: MechLocation,
   engineType: EngineType,
+  engineRating: number,
   gyroType: GyroType,
   equipment: readonly IMountedEquipmentInstance[],
   armActuators?: ArmActuatorConfig,
@@ -62,6 +65,7 @@ export function getAvailableSlotIndices(
   const fixedSlots = getFixedSlotIndices(
     location,
     engineType,
+    engineRating,
     gyroType,
     armActuators,
     cockpitType,

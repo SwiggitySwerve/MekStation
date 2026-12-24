@@ -297,11 +297,6 @@ describe('PilotCreationWizard - Review Step', () => {
     expect(button).toBeDefined();
   });
 
-  it('should display Gunnery/Piloting label', () => {
-    navigateToReviewStep();
-    expect(screen.getByText('Gunnery/Piloting')).toBeInTheDocument();
-  });
-
   it('should display Combat Skills section', () => {
     navigateToReviewStep();
     expect(screen.getByText('Combat Skills')).toBeInTheDocument();
@@ -369,7 +364,7 @@ describe('PilotCreationWizard - Statblock Mode', () => {
     fireEvent.click(screen.getByText('Continue'));
 
     expect(
-      screen.getByText(/Statblock pilots are not saved to the database/),
+      screen.getByText(/Statblock pilots are not saved to your roster/),
     ).toBeInTheDocument();
   });
 });
@@ -425,7 +420,7 @@ describe('PilotCreationWizard - completion regressions', () => {
       expect(submit).toBeDisabled();
       fireEvent.click(submit);
       expect(create).toHaveBeenCalledTimes(1);
-      fireEvent.click(screen.getByRole('button', { name: 'Return to roster' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Return to Roster' }));
       expect(onClose).toHaveBeenCalledTimes(1);
     },
   );
@@ -443,7 +438,7 @@ describe('PilotCreationWizard - completion regressions', () => {
     );
     expect(mockPush).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Create Pilot' })).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Return to roster' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Return to Roster' }));
     expect(mockPush).toHaveBeenCalledTimes(1);
     expect(mockPush).toHaveBeenCalledWith('/gameplay/pilots');
   });
@@ -459,7 +454,7 @@ describe('PilotCreationWizard - completion regressions', () => {
     );
     expect(screen.getByRole('button', { name: 'Create Pilot' })).toBeDisabled();
     expect(
-      screen.getByRole('button', { name: 'Return to roster' }),
+      screen.getByRole('button', { name: 'Return to Roster' }),
     ).toBeEnabled();
     rerender(<PilotCreationWizard {...props} isOpen={false} />);
     rerender(<PilotCreationWizard {...props} />);
@@ -560,7 +555,10 @@ describe('PilotCreationWizard - completion regressions', () => {
       expect(within(preview).getByText('2')).toBeInTheDocument();
       expect(within(preview).getByText('3')).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-      expect(screen.getAllByText('2/3').length).toBeGreaterThan(0);
+      const review = screen.getByText('Combat Skills').parentElement;
+      if (!review) throw new Error('Missing reviewed skills');
+      expect(within(review).getByText('2')).toBeInTheDocument();
+      expect(within(review).getByText('3')).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Create Pilot' }));
       await waitFor(() =>
         expect(mockCreateRandom).toHaveBeenCalledWith(

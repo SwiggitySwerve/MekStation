@@ -23,7 +23,7 @@ import {
   isPlasmaRifle,
   tracksHeat,
 } from './plasmaCannon';
-import { hitKindArmorFor } from './specialArmor';
+import { absorbWithArmor, hitKindArmorFor } from './specialArmor';
 
 const EXTERNAL_HEAT_CAP_PER_TURN = 15;
 
@@ -98,14 +98,20 @@ export function hitEffect(
   const heat = heatOnly ? heatInsteadOfDamage(shot) : plasmaHeat(shot, d6);
   if (heat === undefined) return { damage: shot.damage };
   const damage = heatOnly ? 0 : shot.damage;
-  const armorLeft = (target.armor[location] ?? 0) - damage;
+  // The armor that is left once the hit is on it, so after reflective armor
+  // has halved it (PlasmaRifleHandler.java:81,101). Only a plasma hit does
+  // damage here, and it is an energy hit.
+  const armor = target.armor[location] ?? 0;
+  const armorType = target.armorTypeByLocation?.[location];
+  const armorLeft =
+    armor - absorbWithArmor(armor, damage, armorType, 'energy').armorDamage;
   return {
     damage,
     targetHeat:
       armorLeft > 0
         ? heatThroughArmor(
             heat,
-            target.armorTypeByLocation?.[location],
+            armorType,
             isMissileWeapon(shot.weaponName),
             optionalRules?.some((rule) => PLAYTEST_3.test(rule)) ?? false,
           )

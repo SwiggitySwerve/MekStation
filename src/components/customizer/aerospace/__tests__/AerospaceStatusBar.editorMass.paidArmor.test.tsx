@@ -21,6 +21,13 @@ afterEach(() => {
   localStorage.clear();
 });
 
+/** The strip's Weight cell as "used / design". */
+function weightText() {
+  const root = screen.getByText('Weight', { selector: 'span' })
+    .parentElement as HTMLElement;
+  return `${root.children[1].textContent} ${root.children[2].textContent}`;
+}
+
 describe('Live customizer UI integration (AerospaceStatusBar + AerospaceStructureTab)', () => {
   it('shows paid mass in AerospaceStatusBar and fighter over-allocation in AerospaceStructureTab without false positives on patchwork', () => {
     const ahab = loadCatalogAerospaceState('Ahab AHB-443.json');
@@ -37,14 +44,14 @@ describe('Live customizer UI integration (AerospaceStatusBar + AerospaceStructur
       </CustomizerConfirmationProvider>,
     );
 
-    expect(view.container.textContent).toContain('90.0 t used');
+    expect(weightText()).toBe('90.0 / 90.0 t');
     expect(screen.queryByText(/exceeds available armor/i)).toBeNull();
 
     // Clearing all armor points keeps paid 15.5 t -> still 90.0 t used, no over-allocation error
     act(() => {
       store.getState().clearAllArmor();
     });
-    expect(view.container.textContent).toContain('90.0 t used');
+    expect(weightText()).toBe('90.0 / 90.0 t');
     expect(screen.queryByText(/exceeds available armor/i)).toBeNull();
 
     // Restoring points and over-allocating Nose 84 -> 100 (total 264 > 248 available at 15.5 t)
@@ -54,7 +61,7 @@ describe('Live customizer UI integration (AerospaceStatusBar + AerospaceStructur
       store.getState().setArcArmor(AerospaceLocation.RIGHT_WING, 60);
       store.getState().setArcArmor(AerospaceLocation.AFT, 44);
     });
-    expect(view.container.textContent).toContain('90.0 t used');
+    expect(weightText()).toBe('90.0 / 90.0 t');
     expect(
       screen.getByText('Total armor 264 exceeds available armor 248.'),
     ).toBeInTheDocument();
@@ -63,7 +70,7 @@ describe('Live customizer UI integration (AerospaceStatusBar + AerospaceStructur
     act(() => {
       store.getState().setArmorTonnage(16.5);
     });
-    expect(view.container.textContent).toContain('91.0 t used');
+    expect(weightText()).toBe('91.0 / 90.0 t');
     expect(screen.queryByText(/exceeds available armor/i)).toBeNull();
 
     view.unmount();

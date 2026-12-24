@@ -4,7 +4,106 @@ import type {
 } from '@/types/campaign/PartsInventory';
 import type { IRepairPartRequirement } from '@/types/campaign/RepairTicket';
 
+import { ratedEngine } from '@/lib/unit-cost/ratedEngine';
+
+import { takeCompatibleAmmo } from './compatibleAmmunition';
 import { partIdFor } from './partIdentity';
+
+/** An engine stored without a rating, by any of the names saves have used. */
+const UNRATED_ENGINE = /(?:^|-)engine$/;
+
+/**
+ * The stock ids that fill a need for `partId`, the one to use first ahead: the
+ * part itself and, for a rated engine, then the engines of unknown rating,
+ * which fit any unit.
+ */
+function fittingIds(
+  partId: string,
+  stocked: Iterable<string>,
+): readonly string[] {
+  if (!ratedEngine(partId)) return [partId];
+  return [
+    partId,
+    ...Array.from(stocked).filter((id) => UNRATED_ENGINE.test(id)),
+  ];
+}
+
+/** How many in `counts` could fill a need for `partId`. */
+export function countFitting(
+  counts: ReadonlyMap<string, number>,
+  partId: string,
+): number {
+  return fittingIds(partId, counts.keys()).reduce(
+    (sum, id) => sum + (counts.get(id) ?? 0),
+    0,
+  );
+}
+
+/**
+ * Takes what fills `quantity` of `partId` out of `counts` and returns how many
+ * are still short. With `compatibleAmmo` (the campaign option), ammunition the
+ * bin's own stock does not cover comes from other stored ammunition that fits.
+ * This is the one place that decides what stores can fill a need.
+ */
+export function takeFromCounts(
+  counts: Map<string, number>,
+  partId: string,
+  quantity: number,
+  compatibleAmmo = false,
+): number {
+  let short = quantity;
+  for (const id of fittingIds(partId, counts.keys())) {
+    const taken = Math.min(short, counts.get(id) ?? 0);
+    if (taken <= 0) continue;
+    counts.set(id, (counts.get(id) ?? 0) - taken);
+    short -= taken;
+  }
+  return compatibleAmmo ? takeCompatibleAmmo(counts, partId, short) : short;
+}
+
+/**
+ * How many of each need `counts` cannot fill, in the order given; what fills
+ * them is taken out. Every need gets its own stock before any need takes
+ * compatible ammunition. `spares` of a need is the part of its quantity held as
+ * a stock level, which only the exact part fills.
+ */
+export function coverNeeds(
+  counts: Map<string, number>,
+  needs: readonly {
+    readonly partId: string;
+    readonly quantity: number;
+    readonly spares?: number;
+  }[],
+  compatibleAmmo = false,
+): readonly number[] {
+  const spares = needs.map((need) => (compatibleAmmo ? (need.spares ?? 0) : 0));
+  const short = needs.map(
+    (need, index) => need.quantity - (spares[index] ?? 0),
+  );
+  const order = exactNeedsFirst(
+    needs.map((need, index) => ({ partId: need.partId, index })),
+  );
+  for (const { partId, index } of order)
+    short[index] = takeFromCounts(counts, partId, short[index] ?? 0);
+  if (!compatibleAmmo) return short;
+  for (const { partId, index } of order)
+    short[index] = takeCompatibleAmmo(counts, partId, short[index] ?? 0);
+  for (const { partId, index } of order)
+    short[index] =
+      (short[index] ?? 0) + takeFromCounts(counts, partId, spares[index] ?? 0);
+  return short;
+}
+
+/**
+ * Needs in the order stock is promised to them: exact parts before rated
+ * engines, so an engine of unknown rating goes to a need that names no rating.
+ */
+export function exactNeedsFirst<T extends { readonly partId: string }>(
+  needs: readonly T[],
+): readonly T[] {
+  const rated = (need: T) => Number(ratedEngine(need.partId) !== undefined);
+  return needs.toSorted((a, b) => rated(a) - rated(b));
+}
 
 export function addInventoryItem(
   inventory: IPartsInventory | undefined,
@@ -33,30 +132,71 @@ export function addInventoryItem(
 export function hasRequiredParts(
   inventory: IPartsInventory | undefined,
   requirements: readonly IRepairPartRequirement[],
+  compatibleAmmo = false,
 ): boolean {
-  const counts = countParts(inventory);
-  return requirements.every((requirement) => {
-    if (requirement.matched) return true;
-    return (
-      (counts.get(partIdFor(requirement.partId)) ?? 0) >= requirement.quantity
-    );
-  });
+  const counts = new Map(countParts(inventory));
+  return requirements.every(
+    (requirement) =>
+      requirement.matched ||
+      takeFromCounts(
+        counts,
+        partIdFor(requirement.partId),
+        requirement.quantity,
+        compatibleAmmo,
+      ) === 0,
+  );
 }
 
+/**
+ * Stores less what the requirements take. Rounds that a conversion leaves over
+ * are added back under the bin they were loaded for.
+ */
 export function consumeRequiredParts(
   inventory: IPartsInventory | undefined,
   requirements: readonly IRepairPartRequirement[],
+  compatibleAmmo = false,
 ): IPartsInventory {
   let next: IPartsInventory = [...(inventory ?? [])];
   for (const requirement of requirements) {
     if (requirement.matched || requirement.quantity <= 0) continue;
-    next = consumePart(
-      next,
-      partIdFor(requirement.partId),
-      requirement.quantity,
-    );
+    const before = countParts(next);
+    const after = new Map(before);
+    const partId = partIdFor(requirement.partId);
+    takeFromCounts(after, partId, requirement.quantity, compatibleAmmo);
+    for (const [id, count] of Array.from(after)) {
+      const change = count - (before.get(id) ?? 0);
+      if (change < 0) next = consumePart(next, id, -change);
+      else if (change > 0) next = returnRounds(next, id, change);
+    }
   }
   return next;
+}
+
+/** Adds converted rounds to the part's first lot, or to a new lot. */
+function returnRounds(
+  inventory: IPartsInventory,
+  partId: string,
+  quantity: number,
+): IPartsInventory {
+  const index = inventory.findIndex((lot) => partIdFor(lot.partId) === partId);
+  const lot = inventory[index];
+  if (lot)
+    return inventory.with(index, {
+      ...lot,
+      quantity: lot.quantity + quantity,
+    });
+  // Only a conversion returns rounds, and it took them from another lot.
+  return [
+    ...inventory,
+    {
+      inventoryId: `converted-ammo-${partId}`,
+      partId,
+      partName: `Ammo Rounds (${partId.replace(/^ammo-/, '')})`,
+      quantity,
+      source: 'manual',
+      acquiredAt: new Date(0).toISOString(),
+    },
+  ];
 }
 
 /** Stock on hand by `partIdFor` name. */

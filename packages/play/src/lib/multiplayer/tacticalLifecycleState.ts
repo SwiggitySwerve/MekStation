@@ -205,13 +205,43 @@ export function deriveTacticalWireFacts(
     }
     if (event.side === localSide && isMatchWireSealedDeclaration(event)) {
       const locked =
-        event.type === GameEventType.MovementDeclared &&
+        (event.type === GameEventType.MovementDeclared ||
+          event.type === GameEventType.MovementInterrupted) &&
         movementLockLookup(events, itemAt(ordered, 0).sequence)(event) !==
           undefined;
-      return { sealedChoiceAwaitingReveal: !locked, finalizationLanded: false };
+      return {
+        sealedChoiceAwaitingReveal: !locked && !mayMoveOn(events, event),
+        finalizationLanded: false,
+      };
     }
   }
   return { sealedChoiceAwaitingReveal: false, finalizationLanded: false };
+}
+
+/**
+ * Whether a fall ended this order and no lock followed: the unit still has MP
+ * and waits for its next order. A failed stand-up is such a fall.
+ */
+function mayMoveOn(
+  events: readonly ITacticalLifecycleWireEvent[],
+  order: ITacticalLifecycleWireEvent,
+): boolean {
+  const fell =
+    order.type === GameEventType.MovementInterrupted
+      ? stringField(order.payload, 'cause') === 'fall'
+      : order.type === GameEventType.MovementDeclared &&
+        typeof order.payload === 'object' &&
+        order.payload !== null &&
+        Reflect.get(order.payload, 'standUpSucceeded') === false;
+  return (
+    fell &&
+    !events.some(
+      (event) =>
+        event.type === GameEventType.MovementLocked &&
+        event.actorId === order.actorId &&
+        event.sequence > order.sequence,
+    )
+  );
 }
 
 function deriveState(input: ITacticalLifecycleInput): TacticalLifecycleState {

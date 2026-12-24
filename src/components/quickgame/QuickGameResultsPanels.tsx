@@ -205,7 +205,8 @@ function TimelinePanel({
       </p>
     );
   return (
-    <div className="max-h-96 overflow-y-auto p-2">
+    // Positioned, or the rows' hidden words would stretch the page below it.
+    <div className="relative max-h-96 overflow-y-auto p-2">
       {turns.map(({ label, rows }) => (
         <React.Fragment key={rows[0].id}>
           <LogHeading>{label}</LogHeading>

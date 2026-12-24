@@ -104,7 +104,7 @@ describe('an Atlas AS7-D dumping ammunition', () => {
     expect(unit(battle).ammoState?.[binId]?.remainingRounds).toBe(4);
     battle.nextWeaponPhase();
 
-    expect(runMP(battle)).toBe(3);
+    expect(runMP(battle)).toBe(0);
     expect(
       withAmmoDumpLimits(unit(battle), { walkMP: 3, runMP: 5, jumpMP: 2 })
         .jumpMP,
@@ -119,6 +119,35 @@ describe('an Atlas AS7-D dumping ammunition', () => {
     battle.nextWeaponPhase();
     expect(unit(battle).ammoState?.[binId]?.remainingRounds).toBe(0);
     expect(runMP(battle)).toBe(5);
+  });
+
+  it('may not call a walk a run while dumping', () => {
+    /** What a two-hex move of this kind leaves the attacker having done. */
+    function moved(dumps: boolean, type: MovementType) {
+      const battle = catalogBattle(ATLAS, 6);
+      activate(battle);
+      if (dumps) order(battle, 'attacker', ac20Bin(battle).binId);
+      do battle.session.advancePhase();
+      while (
+        battle.session.getSession().currentState.phase !== GamePhase.Movement
+      );
+      const { position } = unit(battle);
+      for (const id of ['target', 'attacker']) {
+        battle.session.applyMovement(
+          id,
+          id === 'attacker'
+            ? { q: position.q, r: position.r - 2 }
+            : unit(battle, id).position,
+          Facing.North,
+          id === 'attacker' ? type : MovementType.Stationary,
+        );
+      }
+      return unit(battle).movementThisTurn;
+    }
+
+    expect(moved(false, MovementType.Run)).toBe(MovementType.Run);
+    expect(moved(true, MovementType.Walk)).toBe(MovementType.Walk);
+    expect(moved(true, MovementType.Run)).not.toBe(MovementType.Run);
   });
 
   /** The target turns its back, then takes an AC/20 hit on location 7. */

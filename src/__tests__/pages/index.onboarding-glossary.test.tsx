@@ -28,7 +28,7 @@ describe('HomePage onboarding entry', () => {
   beforeEach(() => {
     (globalThis as unknown as { fetch: jest.Mock }).fetch = jest.fn(
       async (url: string) => {
-        if (url === '/api/catalog?countOnly=true') {
+        if (url === '/api/catalog?family=all&countOnly=true') {
           return { json: async () => ({ success: true, count: 3025 }) };
         }
         if (url === '/api/equipment/catalog?countOnly=true') {
@@ -71,7 +71,7 @@ describe('HomePage onboarding entry', () => {
 
     const fetchMock = (globalThis as unknown as { fetch: jest.Mock }).fetch;
     const requestedUrls = fetchMock.mock.calls.map(([url]) => url);
-    expect(requestedUrls).toContain('/api/catalog?countOnly=true');
+    expect(requestedUrls).toContain('/api/catalog?family=all&countOnly=true');
     expect(requestedUrls).not.toContain('/api/catalog');
   });
 });

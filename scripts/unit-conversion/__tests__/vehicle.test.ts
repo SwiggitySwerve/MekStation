@@ -303,3 +303,18 @@ describe('Vehicle quirks and fluff', () => {
     expect(vehicle.fileName('A/B "C": D?')).toBe('A-B -C-- D-');
   });
 });
+
+describe('Extra crew seats', () => {
+  // BLKTankFile.java:135-137 reads the block; the support loaders do not.
+  it('keeps extra_seats of a combat vehicle', () => {
+    expect(qualifiers({ UnitType: 'Tank', extra_seats: '2' })).toStrictEqual({
+      extraCrewSeats: 2,
+    });
+    expect(
+      qualifiers({ UnitType: 'SupportTank', extra_seats: '2' }),
+    ).toStrictEqual({});
+    expect(convertVehicle(vehicleText({ extra_seats: 2 })).extraCrewSeats).toBe(
+      2,
+    );
+  });
+});

@@ -55,13 +55,12 @@ export function ArmActuatorControls({
     return null;
 
   return (
-    <div className="border-border-theme flex flex-wrap gap-1 border-t p-1">
+    <div className="border-border-theme flex flex-wrap gap-2 border-t p-1">
       {controls.map(({ part, installed, text, refusal }) => (
         <Button
           key={part}
-          size="sm"
           variant="secondary"
-          className="min-h-11 flex-1 lg:pointer-fine:min-h-[30px]"
+          className="flex-1"
           disabled={readOnly || refusal !== undefined}
           onClick={() => setArmActuator(location, part, !installed)}
         >

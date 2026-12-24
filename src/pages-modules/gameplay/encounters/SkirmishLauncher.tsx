@@ -38,6 +38,8 @@ interface SkirmishLauncherProps {
   onAssignOpponentPilot: (unitId: string, pilot: IPilot | null) => void;
   onLaunch: (config: ISkirmishLaunchConfig) => void;
   isLaunching?: boolean;
+  /** A setting is still being saved: a battle would start with the old one. */
+  isSaving?: boolean;
   /** Optional override for slots per side. Defaults to 2 (Phase 1). */
   slotsPerSide?: number;
 }
@@ -64,6 +66,7 @@ export function SkirmishLauncher({
   onAssignOpponentPilot,
   onLaunch,
   isLaunching = false,
+  isSaving = false,
   slotsPerSide = DEFAULT_SLOTS_PER_SIDE,
 }: SkirmishLauncherProps): React.ReactElement {
   const config: ISkirmishLaunchConfig = {
@@ -168,7 +171,7 @@ export function SkirmishLauncher({
             }
             onLaunch(config);
           }}
-          disabled={validationError !== null || isLaunching}
+          disabled={validationError !== null || isLaunching || isSaving}
           title={
             validationError
               ? validationError
@@ -178,7 +181,7 @@ export function SkirmishLauncher({
           }
           className="bg-accent text-on-accent hover:bg-accent-hover disabled:bg-surface-raised disabled:text-text-theme-secondary rounded-lg px-6 py-3 text-sm font-medium transition-colors disabled:cursor-not-allowed"
           data-testid="launch-skirmish-btn"
-          aria-disabled={validationError !== null || isLaunching}
+          aria-disabled={validationError !== null || isLaunching || isSaving}
         >
           {isLaunching ? 'Launching…' : 'Launch Skirmish'}
         </button>

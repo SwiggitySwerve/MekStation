@@ -41,6 +41,8 @@ import {
 import { createGameSession } from '@/utils/gameplay/gameSessionCore';
 import { battlePatchError } from '@/utils/gameplay/houseRules';
 import { identitySeed } from '@/utils/gameplay/identitySeed';
+import { layMinefields } from '@/utils/gameplay/minefields/minefieldSetting';
+import { createMinimalGrid } from '@/utils/gameplay/sessionTerrain';
 import { generateUUID } from '@/utils/uuid';
 
 import { getForceRepository } from '../forces/ForceRepository';
@@ -360,22 +362,8 @@ export class EncounterService {
 
     // Per `link-encounters-to-replays` PR 3: stamp the encounter snapshot
     // onto the GameCreated event payload. This is what the replay-library
-    // backfill scan reads when rebuilding the manifest from disk. The raw
-    // force ids come from the repository so a broken-force encounter
-    // (Change A territory) still pins which force used to be assigned.
-    // The `getEncounterWithRawIds` lookup is optional — older repository
-    // mocks (jest fixtures predating the cascade-broken-refs PR) do not
-    // implement it; in that case the meta builder falls back to the
-    // hydrated `playerForce` / `opponentForce` slots which is the
-    // common-case path anyway.
-    const withRawIds =
-      typeof this.repository.getEncounterWithRawIds === 'function'
-        ? this.repository.getEncounterWithRawIds(id)
-        : null;
-    const encounterMeta = buildEncounterMeta(
-      encounter,
-      withRawIds?.rawForceIds,
-    );
+    // backfill scan reads when rebuilding the manifest from disk.
+    const encounterMeta = buildEncounterMeta(encounter, units);
 
     // Adapt catalog/custom construction and record a detached snapshot
     // on each custom unit before GameCreated. Canonical units missing
@@ -411,7 +399,16 @@ export class EncounterService {
           }
         : config,
       recordedUnits,
-      { id: matchId, encounterMeta, sequencedTurns: true },
+      {
+        id: matchId,
+        encounterMeta,
+        sequencedTurns: true,
+        minefields: layMinefields(
+          createMinimalGrid(config.mapRadius),
+          identitySeed(matchId),
+          encounter.mapConfig.minefields,
+        ),
+      },
     );
     return this.repository.linkGameSession(id, session.id, {}, session.events);
   };

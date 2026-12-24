@@ -29,6 +29,7 @@ interface IApplyHeatInducedAmmoExplosionsOptions {
   readonly targetNumberModifier?: number;
   readonly maxTechHeatScale?: boolean;
   readonly manifestsByUnit?: Map<string, CriticalSlotManifest>;
+  readonly optionalRules?: readonly string[];
 }
 
 function explosionDamageForBin(
@@ -119,6 +120,7 @@ export function applyHeatInducedAmmoExplosions(
         d6Roller,
         weaponsByUnit: unitWeapons && new Map([[unitId, unitWeapons]]),
         manifestsByUnit: options.manifestsByUnit,
+        optionalRules: options.optionalRules,
         phase: GamePhase.Heat,
       },
       currentState,

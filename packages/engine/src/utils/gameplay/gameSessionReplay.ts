@@ -26,6 +26,7 @@ const gameLogMessages: Record<string, string | ((actorId?: string) => string)> =
     initiative_rolled: 'Initiative rolled',
     initiative_order_set: 'Initiative order set',
     movement_declared: (actorId) => `Unit ${actorId} moved`,
+    movement_interrupted: (actorId) => `Unit ${actorId} stopped early`,
     movement_locked: (actorId) => `Unit ${actorId} locked movement`,
     attack_declared: (actorId) => `Unit ${actorId} declared attack`,
     attacks_revealed: 'Attacks revealed',

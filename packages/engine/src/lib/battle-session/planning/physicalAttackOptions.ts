@@ -32,6 +32,8 @@ interface BuildPhysicalAttackOptionsParams {
    * Omitted means a full-information view.
    */
   readonly isTargetHidden?: (unitId: string) => boolean;
+  /** The attacker's engine jump MP, which limits a DFA on a flying target. */
+  readonly attackerJumpMP?: number;
 }
 
 export function buildPhysicalAttackOptionsByTargetId({
@@ -44,6 +46,7 @@ export function buildPhysicalAttackOptionsByTargetId({
   events,
   tonnageByUnitId,
   isTargetHidden,
+  attackerJumpMP,
 }: BuildPhysicalAttackOptionsParams): Readonly<
   Record<string, readonly IPhysicalAttackOption[]>
 > {
@@ -80,6 +83,7 @@ export function buildPhysicalAttackOptionsByTargetId({
             attackerUnitType: attackerBinding?.unitType,
             attackerMovementMode: attackerBinding?.movementMode,
             optionalRules,
+            attackerJumpMP,
             targetUnitType: targetBinding?.unitType,
             ...eligibilityWeaponUsage,
             attackerRanThisTurn:
@@ -112,6 +116,7 @@ export function physicalOptionsByTarget(
   attackerId: string,
   grid: IHexGrid,
   isTargetHidden?: (unitId: string) => boolean,
+  attackerJumpMP?: number,
 ): Readonly<Record<string, readonly IPhysicalAttackOption[]>> {
   return buildPhysicalAttackOptionsByTargetId({
     currentState: session.currentState,
@@ -122,6 +127,7 @@ export function physicalOptionsByTarget(
     events: session.events,
     tonnageByUnitId,
     isTargetHidden,
+    attackerJumpMP,
   });
 }
 

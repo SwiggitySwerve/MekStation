@@ -1,7 +1,8 @@
 /**
  * The improved ATM locks on like a Streak launcher: a hit lands every
  * missile, a miss fires nothing (CLIATMHandler.java:412-466, MegaMek
- * 48fcb2f64a1b). Standard rounds do 2 a missile, in the ATM's groups.
+ * 48fcb2f64a1b). Standard rounds do 2 a missile, in the ATM's
+ * groups of 5 (TWRulesWeapons.java:65).
  */
 import type { IGameEvent } from '@/types/gameplay';
 
@@ -13,8 +14,8 @@ const of = <T>(events: readonly IGameEvent[], type: GameEventType) =>
   events.filter((e) => e.type === type).map((e) => e.payload as T);
 
 describe.each([
-  ['Dragonfly Z', /-iatm-3-/, [6]],
-  ['Pariah (Septicemia) Z', /-iatm-12-/, [6, 6, 6, 6]],
+  ['Dragonfly Z', /-iatm-3-/, [5, 1]],
+  ['Pariah (Septicemia) Z', /-iatm-12-/, [5, 5, 5, 5, 4]],
 ])('%s iATM', (name, mount, groups) => {
   const fire = (dice: readonly number[]) => {
     const battle = catalogBattle(`battlemechs/5-civil-war/standard/${name}`, 8);

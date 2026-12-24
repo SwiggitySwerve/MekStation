@@ -22,11 +22,13 @@ import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { PilotAbilitiesPanel } from '@/components/pilots/PilotAbilitiesPanel';
 import { PilotProgressionPanel } from '@/components/pilots/PilotProgressionPanel';
 import { Button, TabPanel, Tabs } from '@/components/ui';
+import { supportSkillText } from '@/lib/campaign/personnel/supportSkills';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { usePilotById } from '@/stores/usePilotStore';
 
 import { CrewAssignmentPanel } from './CrewAssignmentPanel';
 import { ImplantShop } from './ImplantShop';
+import { LeadershipSkill } from './LeadershipSkill';
 import { ServicePanel } from './ServicePanel';
 
 // =============================================================================
@@ -71,9 +73,8 @@ export function PersonnelSidePanel({
 }: PersonnelSidePanelProps): React.ReactElement | null {
   const [activeTab, setActiveTab] = useState<Tab>('progression');
   const pilot = usePilotById(pilotId);
-  const rosterName = useCampaignRosterStore(
-    (state) =>
-      state.pilots.find((entry) => entry.pilotId === pilotId)?.pilotName,
+  const entry = useCampaignRosterStore((state) =>
+    state.pilots.find((one) => one.pilotId === pilotId),
   );
 
   if (!isOpen) {
@@ -84,31 +85,30 @@ export function PersonnelSidePanel({
     <p className="text-text-theme-secondary p-4 text-sm">{readOnlyReason}</p>
   );
 
+  // Only people who can fight have a pilot record.
+  const skill = entry && supportSkillText(entry);
+  const noRecord = (
+    <p className="text-text-theme-secondary p-4 text-sm">
+      {skill
+        ? `${entry.primaryRole}, ${skill}. Skills and abilities can be bought for combat crew only.`
+        : 'Pilot not found in vault — this campaign may reference a deleted pilot.'}
+    </p>
+  );
+
   const renderProgression = (): React.ReactElement => {
     if (readOnlyReason) return renderReadOnly();
-    if (!pilot) {
-      return (
-        <p className="text-text-theme-secondary p-4 text-sm">
-          Pilot not found in vault — this campaign may reference a deleted
-          pilot.
-        </p>
-      );
-    }
+    if (!pilot) return noRecord;
     return (
-      <PilotProgressionPanel pilot={pilot} campaignTerms={campaignTerms} />
+      <>
+        <PilotProgressionPanel pilot={pilot} campaignTerms={campaignTerms} />
+        <LeadershipSkill pilotId={pilotId} />
+      </>
     );
   };
 
   const renderAbilities = (): React.ReactElement => {
     if (readOnlyReason) return renderReadOnly();
-    if (!pilot) {
-      return (
-        <p className="text-text-theme-secondary p-4 text-sm">
-          Pilot not found in vault — this campaign may reference a deleted
-          pilot.
-        </p>
-      );
-    }
+    if (!pilot) return noRecord;
     return (
       <>
         <PilotAbilitiesPanel pilot={pilot} isCreationFlow={false} />
@@ -119,7 +119,7 @@ export function PersonnelSidePanel({
 
   return (
     <CampaignPanel
-      title={pilot?.name ?? rosterName ?? 'Pilot'}
+      title={pilot?.name ?? entry?.pilotName ?? 'Pilot'}
       data-testid="personnel-side-panel"
       actions={
         <Button

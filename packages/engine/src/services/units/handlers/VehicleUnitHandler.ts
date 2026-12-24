@@ -62,6 +62,7 @@ import {
 import {
   getBooleanFromRawTags,
   hasVehicleEquipmentFeature,
+  readExtraCrewSeats,
 } from './vehicleFeatureTags';
 import {
   calculateGroundVehicleHandlerBV,
@@ -284,6 +285,7 @@ export class VehicleUnitHandler extends AbstractUnitTypeHandler<IVehicle> {
       limitedAmphibious,
       hasTrailerHitch,
       isTrailer,
+      ...readExtraCrewSeats(rawTags, errors),
       ...(hasNoControlSystems ? { hasNoControlSystems: true } : {}),
       transporters: document.transporters ?? [],
       errors,

@@ -1,50 +1,19 @@
-import Link from 'next/link';
 import { useRouter } from 'next/router';
-/**
- * Pilot Creation Page
- * Simple page wrapper for the PilotCreationWizard component.
- */
-import { useState, useCallback } from 'react';
+import { useState } from 'react';
 
 import { PilotCreationWizard } from '@/components/pilots/PilotCreationWizard';
-import { PageLayout, Card, Button } from '@/components/ui';
-import { AppIcon } from '@/components/ui/AppIcon';
+import { PageLayout } from '@/components/ui';
 
-// =============================================================================
-// Main Page Component
-// =============================================================================
-
+/** The page under the creation wizard; leaving the wizard leaves the page. */
 export default function CreatePilotPage(): React.ReactElement {
   const router = useRouter();
   const [isWizardOpen, setIsWizardOpen] = useState(true);
 
-  // Handle wizard close (back to roster)
-  const handleClose = useCallback(() => {
+  // Closed first, so that nothing can be pressed while the route loads.
+  const leave = (path: string) => {
     setIsWizardOpen(false);
-    router.push('/gameplay/pilots');
-  }, [router]);
-
-  // Handle successful pilot creation. Phase 5 Wave 2a appends
-  // `?creating=1` so the detail page's `<PilotAbilitiesPanel>` opens in
-  // creation flow — that lets the player tweak SPAs (remove free
-  // origin-only picks, add flaws) before the campaign starts.
-  const handleCreated = useCallback(
-    (pilotId: string | null) => {
-      setIsWizardOpen(false);
-      if (pilotId) {
-        router.push(`/gameplay/pilots/${pilotId}?creating=1`);
-      } else {
-        // If no ID (statblock pilot), go back to roster
-        router.push('/gameplay/pilots');
-      }
-    },
-    [router],
-  );
-
-  // Handle reopen wizard
-  const handleReopenWizard = useCallback(() => {
-    setIsWizardOpen(true);
-  }, []);
+    router.push(path);
+  };
 
   return (
     <PageLayout
@@ -53,37 +22,19 @@ export default function CreatePilotPage(): React.ReactElement {
       backLink="/gameplay/pilots"
       backLabel="Back to Roster"
     >
-      {/* Info Card shown when wizard is closed */}
-      {!isWizardOpen && (
-        <Card variant="dark" className="py-12 text-center">
-          <div className="bg-accent/10 mx-auto mb-6 flex h-20 w-20 items-center justify-center rounded-2xl">
-            <AppIcon name="pilot" size="feature" className="text-accent" />
-          </div>
-
-          <h2 className="text-text-theme-primary mb-2 text-xl font-bold">
-            Create a New Pilot
-          </h2>
-          <p className="text-text-theme-secondary mx-auto mb-6 max-w-md">
-            Use the wizard to create a new MechWarrior with customized skills,
-            or generate one from templates.
-          </p>
-
-          <div className="flex items-center justify-center gap-4">
-            <Button variant="primary" onClick={handleReopenWizard}>
-              Open Creation Wizard
-            </Button>
-            <Link href="/gameplay/pilots">
-              <Button variant="secondary">Return to Roster</Button>
-            </Link>
-          </div>
-        </Card>
-      )}
-
-      {/* Creation Wizard Modal */}
       <PilotCreationWizard
         isOpen={isWizardOpen}
-        onClose={handleClose}
-        onCreated={handleCreated}
+        onClose={() => leave('/gameplay/pilots')}
+        // `?creating=1` opens the detail page's abilities in creation flow, so
+        // origin-only picks and flaws can still change. A statblock pilot has
+        // no detail page.
+        onCreated={(pilotId) =>
+          leave(
+            pilotId
+              ? `/gameplay/pilots/${pilotId}?creating=1`
+              : '/gameplay/pilots',
+          )
+        }
       />
     </PageLayout>
   );

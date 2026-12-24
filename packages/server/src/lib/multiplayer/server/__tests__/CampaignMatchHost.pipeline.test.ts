@@ -22,7 +22,7 @@ import { CampaignProjectionDivergenceError } from '@/lib/campaign/sync/ICampaign
 // later pass, including the rebuild's replay, stays faithful.
 let armDayAdvanceApplyDrift = false;
 let dayAdvanceApplications = 0;
-// P2CG1B: the same drift, armed for a ParticipantRemoved commit instead.
+// The same drift, armed for a ParticipantRemoved commit instead.
 let armRemovalApplyDrift = false;
 let removalApplications = 0;
 jest.mock('@/lib/campaign/sync/applyCampaignEvent', () => {
@@ -60,10 +60,6 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import type { ICampaignEventStore } from '@/lib/campaign/sync/ICampaignEventStore';
-
-import { CAMPAIGN_APPEND_CONTROLS_UNSUPPORTED } from '@/lib/campaign/sync/ICampaignEventStore';
-import { InMemoryCampaignEventStore } from '@/lib/campaign/sync/InMemoryCampaignEventStore';
 import {
   JournalCampaignEventStore,
   type ICampaignJournalEnvelope,
@@ -72,6 +68,7 @@ import { InMemoryEventJournal } from '@/lib/events/journal/InMemoryEventJournal'
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { CampaignMatchHost } from '@/lib/multiplayer/server/CampaignMatchHost';
 import { EVENT_JOURNAL_MIGRATION } from '@/services/persistence/SQLiteService.eventJournal.migration';
+import { CAMPAIGN_STALE_HEAD } from '@/types/campaign/CampaignSync';
 
 const NOW = '3025-01-03T00:00:00.000Z';
 
@@ -238,13 +235,12 @@ describe('CampaignMatchHost over a batch-capable journal store', () => {
 });
 
 /**
- * P2CG1B: operation controls through the locked host door over a REAL
- * file-backed SQLite journal. The commit under test is the generic,
- * non-progression RemoveParticipant command, and every durability claim is
- * read through a second connection to the file (or after closing and
- * reopening it), never through the host's own projection.
+ * The locked host door over a REAL file-backed SQLite journal. The commit
+ * under test is the generic, non-progression RemoveParticipant command, and
+ * every durability claim is read through a second connection to the file (or
+ * after closing and reopening it), never through the host's own projection.
  */
-describe('CampaignMatchHost controlled commits over a file-backed SQLite journal (P2CG1B)', () => {
+describe('CampaignMatchHost commits over a file-backed SQLite journal', () => {
   const CAMPAIGN = 'campaign-sqlite';
   let directory: string;
   let file: string;
@@ -314,129 +310,25 @@ describe('CampaignMatchHost controlled commits over a file-backed SQLite journal
     return (host as unknown as { readonly lockDepth: number }).lockDepth;
   }
 
-  it('a late guard refusal returns typed with no append, projection move or subscriber call; the same operation then commits once', async () => {
-    const before = host.getState();
-    const guardSaw: boolean[] = [];
-
-    const refused = await host.applyHostIntentWithControls!(
-      removal('intent-remove-late'),
-      {
-        guard: (handle) => {
-          guardSaw.push(handle.inTransaction);
-          return { kind: 'refused', reason: 'not-converged' };
-        },
-        onCommitted: () => log.push('notify'),
-        afterRelease: () => log.push('cleanup'),
-      },
-    );
-
-    expect(refused).toEqual({
-      kind: 'refused',
-      refusal: { kind: 'refused', reason: 'not-converged' },
-    });
-    expect(guardSaw).toEqual([true]);
-    expect(host.getState()).toBe(before);
-    expect(log).toEqual(['cleanup']);
-    expect(durableRemoval(commandIdOf('intent-remove-late'))).toEqual([]);
-
-    const accepted = await host.applyHostIntentWithControls!(
-      removal('intent-remove-late'),
-      {
-        guard: () => null,
-        onCommitted: () => log.push('notify'),
-        afterRelease: () => log.push('cleanup'),
-      },
-    );
-    expect(accepted).toMatchObject({
-      kind: 'committed',
-      events: [{ type: 'ParticipantRemoved' }],
-    });
-    expect(log).toEqual([
-      'cleanup',
-      'notify',
-      'publish:ParticipantRemoved',
-      'cleanup',
-    ]);
-    expect(durableRemoval(commandIdOf('intent-remove-late'))).toEqual([
-      'ParticipantRemoved',
-    ]);
-  });
-
-  it('a guard on a store without the capability refuses before the first event, on the plain batch store and on the per-event fallback', async () => {
-    const plainBatch = new InMemoryCampaignEventStore();
-    const inner = new InMemoryCampaignEventStore();
-    const perEventOnly: ICampaignEventStore = {
-      appendEvent: (campaignId, event) => inner.appendEvent(campaignId, event),
-      getEvents: (campaignId, fromSeq) => inner.getEvents(campaignId, fromSeq),
-      highestSequence: (campaignId) => inner.highestSequence(campaignId),
-    };
-    for (const eventStore of [plainBatch, perEventOnly]) {
-      const memoryHost = new CampaignMatchHost({
-        campaignId: CAMPAIGN,
-        hostPlayerId: 'pid-host',
-        eventStore,
-        initialState: initialState(CAMPAIGN),
-      });
-      await memoryHost.open();
-      const headBefore = await eventStore.highestSequence(CAMPAIGN);
-      let guardCalls = 0;
-      const cleanups: string[] = [];
-
-      const outcome = await memoryHost.applyHostIntentWithControls!(
-        removal('intent-remove-incapable'),
-        {
-          guard: () => {
-            guardCalls += 1;
-            return null;
-          },
-          afterRelease: () => cleanups.push('cleanup'),
-        },
-      );
-
-      expect(outcome).toEqual({
-        kind: 'refused',
-        refusal: {
-          kind: 'refused',
-          reason: CAMPAIGN_APPEND_CONTROLS_UNSUPPORTED,
-        },
-      });
-      expect(guardCalls).toBe(0);
-      expect(cleanups).toEqual(['cleanup']);
-      expect(await eventStore.highestSequence(CAMPAIGN)).toBe(headBefore);
-    }
-  });
-
-  it('a genuine removal notifies after the native commit and before publication; cleanup runs after the lock releases; the receipt survives a reopen', async () => {
+  it('a removal publishes after the native commit, releases the lock and survives a reopen', async () => {
     const commandId = commandIdOf('intent-remove-1');
-    let depthAtCleanup = -1;
+    host.subscribe(() => {
+      log.push(`owner-in-transaction:${String(db.inTransaction)}`);
+      log.push(`durable:${durableRemoval(commandId).join(',')}`);
+    });
 
-    const outcome = await host.applyHostIntentWithControls!(
-      removal('intent-remove-1'),
-      {
-        onCommitted: (batch) => {
-          log.push(`notify:${batch.commandId}`);
-          log.push(`owner-in-transaction:${String(db.inTransaction)}`);
-          log.push(`durable:${durableRemoval(batch.commandId).join(',')}`);
-        },
-        afterRelease: () => {
-          depthAtCleanup = lockDepth();
-          log.push('cleanup');
-        },
-      },
-    );
+    const result = await host.applyHostIntent(removal('intent-remove-1'));
 
-    expect(outcome).toMatchObject({
-      kind: 'committed',
+    expect(result).toMatchObject({
+      ok: true,
       events: [{ type: 'ParticipantRemoved' }],
     });
     expect(log).toEqual([
-      `notify:${commandId}`,
+      'publish:ParticipantRemoved',
       'owner-in-transaction:false',
       'durable:ParticipantRemoved',
-      'publish:ParticipantRemoved',
-      'cleanup',
     ]);
-    expect(depthAtCleanup).toBe(0);
+    expect(lockDepth()).toBe(0);
 
     db.close();
     const reopened = new Database(file);
@@ -457,10 +349,8 @@ describe('CampaignMatchHost controlled commits over a file-backed SQLite journal
     ['verification drift', 'drift'],
     ['verification drift with a failed rebuild', 'drift-rebuild'],
     ['a failed subscriber', 'subscriber'],
-    ['a failed commit notification', 'notify'],
-    ['a failed cleanup callback', 'cleanup'],
   ])(
-    'after a genuine removal commit, %s keeps the durable removal, drains the other steps and reports committed-unsettled',
+    'after a removal commit, %s keeps the durable removal and throws every error',
     async (_label, failure) => {
       const commandId = commandIdOf(`intent-remove-${failure}`);
       const injected = new Error(`injected ${failure} failure`);
@@ -481,49 +371,27 @@ describe('CampaignMatchHost controlled commits over a file-backed SQLite journal
         );
       }
 
-      const outcome = await host.applyHostIntentWithControls!(
-        removal(`intent-remove-${failure}`),
-        {
-          onCommitted: () => {
-            reached.push('notify');
-            if (failure === 'notify') throw injected;
-          },
-          afterRelease: () => {
-            reached.push('cleanup');
-            if (failure === 'cleanup') throw injected;
-          },
-        },
-      );
+      const thrown: unknown = await host
+        .applyHostIntent(removal(`intent-remove-${failure}`))
+        .catch((error: unknown) => error);
 
-      expect(outcome.kind).toBe('committed-unsettled');
-      if (outcome.kind !== 'committed-unsettled') return;
-      expect(outcome.commandId).toBe(commandId);
-      expect(outcome.events.map((event) => event.type)).toEqual([
-        'ParticipantRemoved',
-      ]);
       expect(durableRemoval(commandId)).toEqual(['ParticipantRemoved']);
-      expect(reached).toContain('notify');
-      expect(reached).toContain('cleanup');
       if (failure === 'drift') {
-        expect(outcome.errors).toEqual([
-          expect.any(CampaignProjectionDivergenceError),
-        ]);
+        expect(thrown).toBeInstanceOf(CampaignProjectionDivergenceError);
       } else if (failure === 'drift-rebuild') {
-        expect(outcome.errors).toEqual([
+        expect((thrown as AggregateError).errors).toEqual([
           expect.any(CampaignProjectionDivergenceError),
           injected,
         ]);
       } else {
-        expect(outcome.errors).toEqual([injected]);
+        expect(thrown).toBe(injected);
+        expect(reached).toEqual(['late-subscriber:ParticipantRemoved']);
       }
       if (failure.startsWith('drift')) {
         expect(host.hasDetectedDivergence()).toBe(true);
         expect(log).toEqual([]);
       } else {
         expect(log).toEqual(['publish:ParticipantRemoved']);
-      }
-      if (failure === 'subscriber') {
-        expect(reached).toContain('late-subscriber:ParticipantRemoved');
       }
       if (failure !== 'drift-rebuild') {
         expect(host.getState()).toEqual(
@@ -533,7 +401,7 @@ describe('CampaignMatchHost controlled commits over a file-backed SQLite journal
     },
   );
 
-  it('a precommit extension failure rolls back: no removal row, no notification, commit-uncertain with the original error, cleanup still runs', async () => {
+  it('a precommit extension failure rolls back: no removal row, nothing published, the original error thrown', async () => {
     const commandId = commandIdOf('intent-remove-rollback');
     const failure = new Error('saved-record rewrite failed');
     store.rewriteRecordAfterCommand = () => {
@@ -541,51 +409,35 @@ describe('CampaignMatchHost controlled commits over a file-backed SQLite journal
     };
     const before = host.getState();
 
-    const outcome = await host.applyHostIntentWithControls!(
-      removal('intent-remove-rollback'),
-      {
-        onCommitted: () => log.push('notify'),
-        afterRelease: () => log.push('cleanup'),
-      },
-    );
+    await expect(
+      host.applyHostIntent(removal('intent-remove-rollback')),
+    ).rejects.toBe(failure);
 
-    expect(outcome).toEqual({
-      kind: 'commit-uncertain',
-      commandId,
-      error: failure,
-    });
-    expect(log).toEqual(['cleanup']);
+    expect(log).toEqual([]);
     expect(host.getState()).toBe(before);
     // The owner's genuine readback resolves the uncertainty: nothing landed.
     expect(await store.getCommandReceipt(CAMPAIGN, commandId)).toBeNull();
     expect(durableRemoval(commandId)).toEqual([]);
   });
 
-  it('an uncertain outcome is resolved only by genuine readback, which finds the committed removal', async () => {
+  it('an uncertain append applies nothing; readback finds the committed removal', async () => {
     const commandId = commandIdOf('intent-remove-uncertain');
     const lost = new Error('connection lost after COMMIT');
-    const real = store.appendControlledCommandBatch!;
+    const real = store.appendCommandBatch;
     jest
-      .spyOn(store, 'appendControlledCommandBatch')
-      .mockImplementationOnce(async (campaignId, input, controls) => {
-        await real(campaignId, input, controls);
+      .spyOn(store, 'appendCommandBatch')
+      .mockImplementationOnce(async (campaignId, input) => {
+        await real(campaignId, input);
         throw lost;
       });
     const before = host.getState();
 
-    const outcome = await host.applyHostIntentWithControls!(
-      removal('intent-remove-uncertain'),
-      { afterRelease: () => log.push('cleanup') },
-    );
+    await expect(
+      host.applyHostIntent(removal('intent-remove-uncertain')),
+    ).rejects.toBe(lost);
 
-    // Not a refusal and not zero-append: the host cannot know, so it says so.
-    expect(outcome).toEqual({
-      kind: 'commit-uncertain',
-      commandId,
-      error: lost,
-    });
     expect(host.getState()).toBe(before);
-    expect(log).toEqual(['cleanup']);
+    expect(log).toEqual([]);
     const readback = await store.getCommandReceipt(CAMPAIGN, commandId);
     expect(readback?.events.map((event) => event.type)).toEqual([
       'ParticipantRemoved',
@@ -593,37 +445,17 @@ describe('CampaignMatchHost controlled commits over a file-backed SQLite journal
     expect(durableRemoval(commandId)).toEqual(['ParticipantRemoved']);
   });
 
-  it('an exact duplicate removal answers from the original receipt: one journal effect, no second application, broadcast or notification, and the next door still runs', async () => {
+  it('an exact duplicate removal answers from the original receipt and the next command still runs', async () => {
     const commandId = commandIdOf('intent-remove-dup');
-    const controls = {
-      onCommitted: (batch: { readonly commandId: string }) =>
-        log.push(`notify:${batch.commandId}`),
-      afterRelease: () => log.push('cleanup'),
-    };
 
-    const first = await host.applyHostIntentWithControls!(
-      removal('intent-remove-dup'),
-      controls,
-    );
+    const first = await host.applyHostIntent(removal('intent-remove-dup'));
     const stateAfterFirst = host.getState();
-    const retry = await host.applyHostIntentWithControls!(
-      removal('intent-remove-dup'),
-      controls,
-    );
+    const retry = await host.applyHostIntent(removal('intent-remove-dup'));
 
-    expect(first.kind).toBe('committed');
-    if (first.kind !== 'committed') return;
-    expect(retry).toEqual({
-      kind: 'answered',
-      result: { ok: true, events: first.events },
-    });
+    expect(first.ok).toBe(true);
+    expect(retry).toEqual(first);
     expect(host.getState()).toBe(stateAfterFirst);
-    expect(log).toEqual([
-      `notify:${commandId}`,
-      'publish:ParticipantRemoved',
-      'cleanup',
-      'cleanup',
-    ]);
+    expect(log).toEqual(['publish:ParticipantRemoved']);
     expect(durableRemoval(commandId)).toEqual(['ParticipantRemoved']);
 
     const next = await host.applyHostIntent({
@@ -635,105 +467,34 @@ describe('CampaignMatchHost controlled commits over a file-backed SQLite journal
     expect(next.ok).toBe(true);
     expect(host.getState().day).toBe(1);
   });
-  it('P2CG1R: the not-committed hook reaches the adapter unchanged and runs inside the open append on a real post-guard conflict', async () => {
+
+  it('a lost revision race answers stale-head, applies nothing, and the retry commits', async () => {
     const commandId = commandIdOf('intent-remove-conflict');
-    const real = store.appendControlledCommandBatch!;
-    const forwarded: unknown[] = [];
+    const real = store.appendCommandBatch;
     jest
-      .spyOn(store, 'appendControlledCommandBatch')
-      .mockImplementationOnce((campaignId, input, controls) => {
-        forwarded.push(Reflect.get(controls, 'onNotCommitted'));
-        // Aimed one revision ahead: the real SQL revision check refuses
-        // inside the append, after the guard admitted.
-        return real(
-          campaignId,
-          { ...input, expectedRevision: (input.expectedRevision ?? 0) + 1 },
-          controls,
-        );
-      });
-    const onNotCommitted = () =>
-      log.push(
-        `not-committed:in-transaction=${String(db.inTransaction)}:depth=${lockDepth()}`,
+      .spyOn(store, 'appendCommandBatch')
+      .mockImplementationOnce((campaignId, input) =>
+        // Aimed one revision ahead: the real SQL revision check refuses.
+        real(campaignId, {
+          ...input,
+          expectedRevision: (input.expectedRevision ?? 0) + 1,
+        }),
       );
-    const controls = {
-      guard: () => {
-        log.push('guard');
-        return null;
-      },
-      onCommitted: () => log.push('notify'),
-      onNotCommitted,
-      afterRelease: () => log.push('cleanup'),
-    };
     const before = host.getState();
 
-    const outcome = await host.applyHostIntentWithControls!(
+    const refused = await host.applyHostIntent(
       removal('intent-remove-conflict'),
-      controls,
     );
 
-    expect(outcome.kind).toBe('lost-race');
-    expect(forwarded).toEqual([onNotCommitted]);
-    expect(forwarded[0]).toBe(onNotCommitted);
-    expect(log).toEqual([
-      'guard',
-      'not-committed:in-transaction=true:depth=1',
-      'cleanup',
-    ]);
+    expect(refused).toMatchObject({ ok: false, code: CAMPAIGN_STALE_HEAD });
+    expect(log).toEqual([]);
     expect(host.getState()).toBe(before);
     expect(durableRemoval(commandId)).toEqual([]);
 
-    // The same operation then commits once and never signals not-committed.
-    log.length = 0;
-    const accepted = await host.applyHostIntentWithControls!(
+    const accepted = await host.applyHostIntent(
       removal('intent-remove-conflict'),
-      controls,
     );
-    expect(accepted.kind).toBe('committed');
-    expect(log).toEqual([
-      'guard',
-      'notify',
-      'publish:ParticipantRemoved',
-      'cleanup',
-    ]);
-  });
-
-  it('P2CG1R: hook-only controls on a store without the capability refuse before the first event', async () => {
-    const plainBatch = new InMemoryCampaignEventStore();
-    const inner = new InMemoryCampaignEventStore();
-    const perEventOnly: ICampaignEventStore = {
-      appendEvent: (campaignId, event) => inner.appendEvent(campaignId, event),
-      getEvents: (campaignId, fromSeq) => inner.getEvents(campaignId, fromSeq),
-      highestSequence: (campaignId) => inner.highestSequence(campaignId),
-    };
-    for (const eventStore of [plainBatch, perEventOnly]) {
-      const memoryHost = new CampaignMatchHost({
-        campaignId: CAMPAIGN,
-        hostPlayerId: 'pid-host',
-        eventStore,
-        initialState: initialState(CAMPAIGN),
-      });
-      await memoryHost.open();
-      const headBefore = await eventStore.highestSequence(CAMPAIGN);
-      const signals: string[] = [];
-      const hookOnly = {
-        onNotCommitted: () => signals.push('not-committed'),
-        afterRelease: () => signals.push('cleanup'),
-      };
-
-      const outcome = await memoryHost.applyHostIntentWithControls!(
-        removal('intent-remove-hook-only'),
-        hookOnly,
-      );
-
-      expect(outcome).toEqual({
-        kind: 'refused',
-        refusal: {
-          kind: 'refused',
-          reason: CAMPAIGN_APPEND_CONTROLS_UNSUPPORTED,
-        },
-      });
-      expect(signals).toEqual(['cleanup']);
-      expect(await eventStore.highestSequence(CAMPAIGN)).toBe(headBefore);
-    }
+    expect(accepted.ok).toBe(true);
+    expect(log).toEqual(['publish:ParticipantRemoved']);
   });
 });

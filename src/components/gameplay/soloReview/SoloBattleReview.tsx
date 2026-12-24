@@ -12,9 +12,11 @@ import type { IPostBattleReport } from '@/utils/gameplay/postBattleReport';
 import { BattleRulesSummary } from '@/components/gameplay/campaignRules/BattleRulesSummary';
 import { MvpDisplay } from '@/components/gameplay/MvpDisplay';
 import { BattleLosses } from '@/components/gameplay/post-battle/BattleLosses';
+import { useNamedReport } from '@/components/gameplay/post-battle/useNamedReport';
 import { Button, Notice } from '@/components/ui';
 import { soloReplaySource } from '@/hooks/replay/soloReplayOpening';
 import { GameStatus } from '@/types/gameplay';
+import { battleResultForSide } from '@/types/gameplay/BattleResult';
 import { battleEndLabel } from '@/utils/gameplay/postBattleReport';
 import { scrollArrivalToTop } from '@/utils/scrollParent';
 
@@ -109,6 +111,7 @@ export function SoloBattleReview({
   onReturn,
   openingState,
 }: ISoloBattleReviewProps): ReactElement {
+  const named = useNamedReport(report);
   const outcome = outcomeFor(report.winner);
   const complete = session.currentState.status === GameStatus.Completed;
   const receiptMatches = !receipt || receipt.matchId === report.matchId;
@@ -146,10 +149,7 @@ export function SoloBattleReview({
           <div>
             <dt className="text-text-theme-secondary text-xs">Reason</dt>
             <dd className="text-text-theme-primary text-sm font-medium">
-              {battleEndLabel(
-                report,
-                outcome === 'defeat' ? 'loser' : 'winner',
-              )}
+              {battleEndLabel(report, battleResultForSide(report.winner))}
             </dd>
           </div>
           <div>
@@ -193,19 +193,19 @@ export function SoloBattleReview({
       >
         {canApply && (
           <Button variant="primary" onClick={onApply} isLoading={busy}>
-            Apply battle result
+            Apply Battle Result
           </Button>
         )}
-        <Button onClick={onReturn}>Return to campaign</Button>
+        <Button onClick={onReturn}>Return to Campaign</Button>
         <p role="status" className="text-text-theme-secondary text-sm">
           {canApply && busy ? 'Applying battle result…' : ''}
         </p>
       </div>
 
-      <MvpDisplay report={report} heading="h2" designationOnly />
-      <UnitReportTable report={report} finalState={session.currentState} />
+      <MvpDisplay report={named} heading="h2" />
+      <UnitReportTable report={named} finalState={session.currentState} />
       <BattleLosses
-        report={report}
+        report={named}
         openingState={
           source.kind === 'verified-opening' ? source.openingState : undefined
         }

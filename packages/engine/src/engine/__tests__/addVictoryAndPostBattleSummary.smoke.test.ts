@@ -266,8 +266,14 @@ describe('add-victory-and-post-battle-summary — smoke test', () => {
       expect(victoryReasonLabel('objective')).toBe('Objective complete');
     });
 
-    it('uses "You conceded" perspective when loser perspective requested', () => {
-      expect(victoryReasonLabel('concede', 'loser')).toBe('You conceded');
+    it('uses words that fit a lost or drawn battle', () => {
+      expect(victoryReasonLabel('concede', 'defeat')).toBe('You conceded');
+      expect(victoryReasonLabel('destruction', 'defeat')).toBe(
+        'Your side has no units left',
+      );
+      expect(victoryReasonLabel('destruction', 'draw')).toBe(
+        'No units left on either side',
+      );
     });
   });
 

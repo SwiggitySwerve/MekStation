@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import type { FolderItemKind } from './folderItemKinds';
+
 import { listUnitFolders, type IUnitFolder } from './unitFolderApi';
 
 export type UnitFoldersState =
@@ -11,7 +13,7 @@ export type UnitFoldersState =
  * Loads the folders on mount and again on `reload`. A reload keeps the loaded
  * folders on screen until the new answer arrives; only the latest answer counts.
  */
-export function useUnitFolders(): {
+export function useUnitFolders(kind: FolderItemKind = 'unit'): {
   readonly state: UnitFoldersState;
   readonly reload: () => Promise<void>;
 } {
@@ -24,7 +26,7 @@ export function useUnitFolders(): {
       current.status === 'ready' ? current : { status: 'loading' },
     );
     try {
-      const folders = await listUnitFolders();
+      const folders = await listUnitFolders(kind);
       if (request === latest.current) setState({ status: 'ready', folders });
     } catch (error) {
       if (request === latest.current)
@@ -33,7 +35,7 @@ export function useUnitFolders(): {
           message: error instanceof Error ? error.message : 'Request failed.',
         });
     }
-  }, []);
+  }, [kind]);
 
   useEffect(() => {
     void reload();

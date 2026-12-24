@@ -108,6 +108,7 @@ const fixedSlots = (state: UnitState, location: MechLocation) =>
   getFixedSlotNames(
     location,
     state.engineType,
+    state.engineRating,
     state.gyroType,
     state.armActuators,
     state.cockpitType,

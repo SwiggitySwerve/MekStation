@@ -77,7 +77,7 @@ so an unlisted name there is an error rather than a guess.
 The file is a converter input: the converter imports it, so a change here invalidates old strict-export receipts.
 
 `criticalSlotMarkers` is also read by the unit loader's sole source-cell
-recogniser, `criticalSlotEquipment.ts`. The spellings are native armor and
+recogniser, `criticalSlotRecognition.ts`. The spellings are native armor and
 structure markers, each with its defining
 `ArmorType.java` or `MiscType.java` factory cited on the entry at the same pin.
 These are slot allocations, not extra armor/structure mass. A recognized name

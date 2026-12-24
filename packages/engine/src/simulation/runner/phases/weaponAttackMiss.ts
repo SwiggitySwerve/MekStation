@@ -17,6 +17,7 @@ export function resolveWeaponAttackMiss(options: {
   readonly targetId: string;
   readonly weaponId: string;
   readonly weapon: IWeapon;
+  readonly indirect: boolean;
   /** Heat and shots of the mode, a shot that had no round left included. */
   readonly modeHeat: number;
   readonly modeShots: number;
@@ -33,6 +34,7 @@ export function resolveWeaponAttackMiss(options: {
     events,
     firingArc,
     gameId,
+    indirect,
     modeHeat,
     modeShots,
     shotsFired,
@@ -43,7 +45,10 @@ export function resolveWeaponAttackMiss(options: {
   } = options;
   let { currentState } = options;
 
-  const spendOnMiss = shouldSpendAmmoAndHeatOnMiss(weapon);
+  const spendOnMiss = shouldSpendAmmoAndHeatOnMiss(
+    weapon,
+    indirect ? 'Indirect' : undefined,
+  );
   if (spendOnMiss) {
     currentState = markWeaponFiredForHeat(
       currentState,

@@ -69,6 +69,10 @@ export function applyMoralePass<Log extends ICombatLog>(session: Log): Log {
  * a paired `WithdrawalDeclared` (`declaredBy: 'forced'`) latches
  * `isWithdrawing` + the unit's target edge.
  *
+ * A withdrawing unit of a player is not made to move: MegaMek leaves that to
+ * the player and only steers a computer's units (48fcb2f64
+ * ForcedWithdrawalOrderCommand.java:84-87, ForcedWithdrawalOrder.java:57-62).
+ *
  * When the rule is off the function is a no-op — nothing is
  * withdrawn, units fight to destruction (spec scenario "Rule disabled
  * leaves units fighting").

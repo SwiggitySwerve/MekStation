@@ -22,6 +22,7 @@ import {
 } from '@/lib/campaign/coop/campaignSyncTransport';
 import { getDayPipeline, _resetDayPipeline } from '@/lib/campaign/dayPipeline';
 import { _resetBuiltinRegistration } from '@/lib/campaign/processors';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import {
   installCampaignPersistenceWiring,
   uninstallCampaignPersistenceWiring,
@@ -211,6 +212,8 @@ async function coopHostCampaign() {
   registerCampaignSyncTransport(host.transport);
   return { store, server, host };
 }
+
+beforeAll(loadStarMap);
 
 describe('K13 single-flight day advance', () => {
   beforeEach(resetWorld);

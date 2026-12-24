@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { useRouter } from 'next/router';
 /**
  * Encounters List Page
@@ -8,18 +9,20 @@ import { useEffect, useState, useCallback } from 'react';
 import { EncounterCard } from '@/components/gameplay/encounters/EncounterCard';
 import {
   PageLayout,
-  LoadingState,
-  Card,
-  Input,
+  LoadingCards,
   Button,
   EmptyState,
   Notice,
+  SearchField,
 } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { pressedTint } from '@/components/units/pressedTint';
 import { buildEncounterDetailHref } from '@/lib/encounters/encounterRouteIdentity';
 import { useEncounterSelector } from '@/stores/useEncounterStore';
-import { IEncounter, EncounterStatus } from '@/types/encounter';
+import { EncounterStatus } from '@/types/encounter';
 import { getStatusLabel } from '@/utils/encounterStatus';
+
+const GRID_COLUMNS = 'md:grid-cols-2 lg:grid-cols-3';
 
 // =============================================================================
 // Main Page Component
@@ -66,14 +69,6 @@ export default function EncountersListPage(): React.ReactElement {
     initialize();
   }, [loadEncounters]);
 
-  // Handle search input
-  const handleSearchChange = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      setSearchQuery(e.target.value);
-    },
-    [setSearchQuery],
-  );
-
   // Navigate to create page
   const handleCreateEncounter = useCallback(() => {
     router.push('/gameplay/encounters/create');
@@ -91,25 +86,12 @@ export default function EncountersListPage(): React.ReactElement {
     }
   }, [seedSampleEncounters]);
 
-  // Navigate to encounter detail
-  const handleEncounterClick = useCallback(
-    (encounter: IEncounter) => {
-      selectEncounter(encounter.id);
-      router.push(buildEncounterDetailHref(encounter.id, {}));
-    },
-    [router, selectEncounter],
-  );
-
-  if (!isInitialized || isLoading) {
-    return <LoadingState fullPage message="Loading encounters..." />;
-  }
-
+  const isReady = isInitialized && !isLoading;
   // Truly-empty (no filter, no search) is the only state where seeding
   // makes sense. A filtered empty state still has encounters in the DB
   // and the user is just narrowing — adding 4 starter encounters there
   // would be confusing.
-  const isTrulyEmpty =
-    filteredEncounters.length === 0 && !searchQuery && statusFilter === 'all';
+  const isFiltered = Boolean(searchQuery) || statusFilter !== 'all';
 
   return (
     <PageLayout
@@ -127,110 +109,102 @@ export default function EncountersListPage(): React.ReactElement {
         </Button>
       }
     >
-      {/* Filters */}
-      <Card className="mb-6">
-        <div className="flex flex-col gap-4 sm:flex-row">
-          {/* Search */}
-          <div className="flex-1">
-            <Input
-              type="text"
-              placeholder="Search encounters..."
-              value={searchQuery}
-              onChange={handleSearchChange}
-              aria-label="Search encounters"
-              data-testid="encounter-search"
-            />
-          </div>
-
-          {/* Status Filter */}
-          <div className="flex gap-2" data-testid="status-filter">
-            {(
-              [
-                'all',
-                EncounterStatus.Draft,
-                EncounterStatus.Ready,
-                EncounterStatus.Launched,
-              ] as const
-            ).map((status) => (
-              <Button
-                key={status}
-                variant={statusFilter === status ? 'primary' : 'secondary'}
-                size="sm"
-                onClick={() => setStatusFilter(status)}
-                data-testid={`status-option-${status}`}
-              >
-                {status === 'all'
-                  ? 'All'
-                  : getStatusLabel(status as EncounterStatus)}
-              </Button>
-            ))}
-          </div>
-        </div>
-
-        {/* Results count */}
-        <div className="text-text-theme-secondary mt-4 text-sm">
-          Showing {filteredEncounters.length} encounter
-          {filteredEncounters.length !== 1 ? 's' : ''}
-          {(searchQuery || statusFilter !== 'all') && (
-            <span className="text-accent ml-1">(filtered)</span>
-          )}
-        </div>
-      </Card>
-
-      <Notice className="mb-6">{error}</Notice>
-
-      {/* Encounters Grid */}
-      {filteredEncounters.length === 0 ? (
-        <EmptyState
-          data-testid="encounters-empty-state"
-          icon={
-            <div className="bg-surface-raised/50 mx-auto flex h-16 w-16 items-center justify-center rounded-full">
-              <AppIcon
-                name="encounter"
-                size="feature"
-                className="text-text-theme-muted"
-              />
-            </div>
-          }
-          title={
-            searchQuery || statusFilter !== 'all'
-              ? 'No encounters match your filters'
-              : 'No encounters yet'
-          }
-          message={
-            searchQuery || statusFilter !== 'all'
-              ? 'Try adjusting your search or filters'
-              : 'Create an encounter to set up a battle scenario'
-          }
-          action={
-            isTrulyEmpty ? (
-              <div className="flex flex-wrap items-center justify-center gap-3">
-                <Button variant="primary" onClick={handleCreateEncounter}>
-                  Create First Encounter
-                </Button>
-                <Button
-                  variant="secondary"
-                  onClick={handleSeedSamples}
-                  disabled={isSeeding}
-                  data-testid="seed-samples-btn"
-                >
-                  {isSeeding ? 'Seeding...' : 'Seed sample encounters'}
-                </Button>
-              </div>
-            ) : null
-          }
+      <div className="mb-2 flex flex-col gap-2 md:flex-row">
+        <SearchField
+          label="Search encounters"
+          placeholder="Search encounters..."
+          value={searchQuery}
+          onChange={setSearchQuery}
+          data-testid="encounter-search"
         />
-      ) : (
-        <div className="grid grid-cols-1 gap-4 pb-20 md:grid-cols-2 lg:grid-cols-3">
-          {filteredEncounters.map((encounter) => (
-            <EncounterCard
-              key={encounter.id}
-              encounter={encounter}
-              rawForceIds={getEncounterRawForceIds(encounter.id)}
-              onClick={() => handleEncounterClick(encounter)}
-            />
+        <div
+          role="group"
+          aria-label="Status"
+          className="flex shrink-0 flex-wrap items-center gap-2"
+          data-testid="status-filter"
+        >
+          {(
+            [
+              'all',
+              EncounterStatus.Draft,
+              EncounterStatus.Ready,
+              EncounterStatus.Launched,
+            ] as const
+          ).map((status) => (
+            <Button
+              key={status}
+              aria-pressed={statusFilter === status}
+              className={pressedTint}
+              onClick={() => setStatusFilter(status)}
+              data-testid={`status-option-${status}`}
+            >
+              {status === 'all' ? 'All' : getStatusLabel(status)}
+            </Button>
           ))}
         </div>
+      </div>
+
+      <Notice className="mb-4">{error}</Notice>
+
+      {!isReady ? (
+        <LoadingCards count={6} className={GRID_COLUMNS} />
+      ) : (
+        <>
+          <p className="text-text-theme-secondary mb-4 text-sm">
+            Showing {filteredEncounters.length} encounter
+            {filteredEncounters.length !== 1 ? 's' : ''}
+            {isFiltered && <span className="text-accent ml-1">(filtered)</span>}
+          </p>
+
+          {filteredEncounters.length === 0 ? (
+            <EmptyState
+              data-testid="encounters-empty-state"
+              icon={<AppIcon name="encounter" size="feature" />}
+              title={
+                isFiltered
+                  ? 'No encounters match your filters'
+                  : 'No encounters yet'
+              }
+              message={
+                isFiltered
+                  ? 'Try adjusting your search or filters'
+                  : 'Create an encounter to set up a battle scenario'
+              }
+              action={
+                isFiltered ? null : (
+                  <div className="flex flex-wrap items-center justify-center gap-3">
+                    <Button onClick={handleCreateEncounter}>
+                      Create First Encounter
+                    </Button>
+                    <Button
+                      onClick={handleSeedSamples}
+                      isLoading={isSeeding}
+                      data-testid="seed-samples-btn"
+                    >
+                      Add Sample Encounters
+                    </Button>
+                  </div>
+                )
+              }
+            />
+          ) : (
+            <div className={`grid grid-cols-1 gap-4 pb-20 ${GRID_COLUMNS}`}>
+              {filteredEncounters.map((encounter) => (
+                <Link
+                  prefetch={false}
+                  key={encounter.id}
+                  href={buildEncounterDetailHref(encounter.id, {})}
+                  onClick={() => selectEncounter(encounter.id)}
+                >
+                  <EncounterCard
+                    encounter={encounter}
+                    rawForceIds={getEncounterRawForceIds(encounter.id)}
+                  />
+                </Link>
+              ))}
+            </div>
+          )}
+        </>
       )}
     </PageLayout>
   );

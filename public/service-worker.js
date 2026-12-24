@@ -36,9 +36,13 @@ function noteReport(id) {
   }
 }
 
+// What a page navigation gets when the app's server cannot be reached.
+const OFFLINE_PAGE = '/offline.html';
+
 // Assets to cache on install
 const STATIC_ASSETS = [
   '/manifest.json',
+  OFFLINE_PAGE,
   '/icons/icon.svg',
   '/icons/icon-192x192.png',
   '/icons/icon-512x512.png',
@@ -157,10 +161,14 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  if (request.mode === 'navigate') {
+    event.respondWith(navigationResponse(request));
+    return;
+  }
+
   // Never recover HTML or Next page data that can reference a retired build.
   if (
     request.destination === 'document' ||
-    request.mode === 'navigate' ||
     url.pathname.startsWith('/_next/data/') ||
     /\.html$/i.test(url.pathname)
   ) {
@@ -193,6 +201,22 @@ self.addEventListener('fetch', (event) => {
   // Default: Network First
   event.respondWith(networkFirst(request));
 });
+
+/**
+ * Page navigation: the network's answer, server error responses included, and
+ * never a stored app page (it can reference a retired build). When the request
+ * itself fails, the precached offline page; the network error if that is not
+ * cached.
+ */
+async function navigationResponse(request) {
+  try {
+    return await fetch(request, { cache: 'no-store' });
+  } catch (error) {
+    const offline = await caches.match(OFFLINE_PAGE, { cacheName: CACHE_NAME });
+    if (offline) return offline;
+    throw error;
+  }
+}
 
 /**
  * Cache First Strategy

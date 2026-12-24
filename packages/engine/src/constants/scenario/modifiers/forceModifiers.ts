@@ -80,7 +80,7 @@ export const DAMAGED_UNITS = defineBattleModifier({
   id: 'damaged_units',
   name: 'Battered Force',
   descriptionParts: [
-    'Your force has seen recent action. Each unit starts with 10-30% armor damage randomly distributed.',
+    "Your force has seen recent action. Each of your 'Mechs, vehicles and aircraft starts with 10-30% of its armor gone, spread at random. Infantry and battle armor start whole.",
   ],
   effect: ModifierEffect.Negative,
   applicability: {

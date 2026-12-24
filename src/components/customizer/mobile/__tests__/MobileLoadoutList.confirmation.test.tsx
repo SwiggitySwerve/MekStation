@@ -97,6 +97,37 @@ function open() {
   fireEvent.click(screen.getByRole('button', { name: 'Clear All' }));
   return screen.getByRole('dialog', { name: 'Clear equipment loadout?' });
 }
+it('counts every item, and lists its three parts', () => {
+  const placed = { ...one, isAllocated: true, location: 'Left Arm' };
+  render(
+    viewOf({
+      ...props,
+      equipment: [
+        { ...one, instanceId: 'sink', name: 'Heat Sink', isRemovable: false },
+        { ...placed, instanceId: 'laser' },
+        { ...placed, instanceId: 'case', name: 'CASE', isRemovable: false },
+        { ...placed, instanceId: 'masc', name: 'MASC', isRemovable: false },
+      ],
+    }),
+  );
+  expect(
+    screen.getByRole('heading', { name: 'Equipment Loadout' })
+      .nextElementSibling,
+  ).toHaveTextContent(/^4$/);
+  expect(screen.getByRole('button', { name: /^Unassigned/ })).toHaveTextContent(
+    '(1)',
+  );
+  expect(screen.getByRole('button', { name: /^Allocated/ })).toHaveTextContent(
+    '(1)',
+  );
+  const fixed = screen.getByRole('button', { name: /^Fixed Systems/ });
+  expect(fixed).toHaveTextContent('(2)');
+  fireEvent.click(fixed);
+  expect(screen.getByText('MASC')).toBeVisible();
+  // Only the laser can be removed.
+  expect(screen.getAllByRole('button', { name: /^Remove / })).toHaveLength(1);
+});
+
 describe('Mobile bulk removal confirmation', () => {
   it('Cancel preserves equipment, selection and pending focus', () => {
     const view = render(viewOf());

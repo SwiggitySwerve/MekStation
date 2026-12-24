@@ -13,8 +13,10 @@ import type { IComponentTechBases } from '@/types/construction/TechBaseConfigura
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 import type { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 import type { ISerializedStructure } from '@/types/unit/UnitSerialization';
+import type { ArmActuatorConfig } from '@/utils/construction/slotOperations/topology';
 
 import { UnitStats } from '@/components/customizer/shared/UnitInfoBanner';
+import { getSlotsShown } from '@/components/customizer/shared/unitStatStatus';
 import { useStableEditableMechProjectionInput } from '@/hooks/useEditableMechProjectionInput';
 import { useEquipmentCalculations } from '@/hooks/useEquipmentCalculations';
 import { useEquipmentRegistry } from '@/hooks/useEquipmentRegistry';
@@ -38,12 +40,11 @@ import {
   getMovementModifiersFromEquipment,
   type JumpJetType,
 } from '@/utils/construction/movementCalculations';
-import {
-  getSlotPlacementSummary,
-  hasAssignedCriticalSlots,
-} from '@/utils/construction/slotOperations/placement';
+import { getSlotPlacementSummary } from '@/utils/construction/slotOperations/placement';
 import { logger } from '@/utils/logger';
 import { roundTonnage, tonnageDifference } from '@/utils/physical/tonnage';
+
+import { getEquipmentNeedingPlacement } from './tabs/CriticalSlotsTab.placement';
 
 interface UnitEditorStatsInput {
   bvContext?: IMechBVContext;
@@ -68,6 +69,7 @@ interface UnitEditorStatsInput {
   armorTonnage: number;
   armorAllocation: IArmorAllocation;
   equipment: readonly IMountedEquipmentInstance[];
+  armActuators?: ArmActuatorConfig;
   jumpMP: number;
   jumpJetType: JumpJetType;
   validation: Pick<
@@ -81,6 +83,8 @@ interface UnitEditorStatsResult {
   equipmentWeight: number;
   unitStats: UnitStats;
   mobileLoadoutStats: MobileLoadoutStats;
+  /** Items still to place, as Critical Slots lists them. */
+  unplaced: readonly IMountedEquipmentInstance[];
 }
 
 export function useUnitEditorRoutingStats(
@@ -105,6 +109,7 @@ export function useUnitEditorRoutingStats(
     armorTonnage,
     armorAllocation,
     equipment,
+    armActuators,
     jumpMP,
     jumpJetType,
     validation,
@@ -292,14 +297,39 @@ export function useUnitEditorRoutingStats(
     ],
   );
 
+  const unplaced = useMemo(
+    () =>
+      getEquipmentNeedingPlacement(
+        equipment,
+        configuration,
+        engineType,
+        engineRating,
+        gyroType,
+        armActuators,
+        cockpitType,
+        tonnage,
+      ),
+    [
+      equipment,
+      configuration,
+      engineType,
+      engineRating,
+      gyroType,
+      armActuators,
+      cockpitType,
+      tonnage,
+    ],
+  );
+
   const mobileLoadoutStats: MobileLoadoutStats = useMemo(() => {
-    const unassignedCount = equipment.filter(
-      (e) => !hasAssignedCriticalSlots(e),
-    ).length;
     return {
       weightUsed: totalWeight,
       weightMax: tonnage,
-      slotsUsed: totalSlotsUsed,
+      slotsUsed: getSlotsShown({
+        used: totalSlotsUsed,
+        total: totalSlots,
+        placed: totalSlotsUsed - slotPlacement.pendingSlots,
+      }),
       slotsMax: totalSlots,
       heatGenerated: heatProfile?.heatGenerated,
       heatDissipation:
@@ -308,14 +338,16 @@ export function useUnitEditorRoutingStats(
       equipmentDataUnavailable,
       equipmentDataError,
       equipmentCount: equipment.length,
-      unassignedCount,
+      unassignedCount: unplaced.length,
     };
   }, [
     equipment,
+    unplaced,
     tonnage,
     totalWeight,
     totalSlotsUsed,
     totalSlots,
+    slotPlacement,
     heatProfile,
     calculations.totalHeatDissipation,
     battleValue,
@@ -326,6 +358,7 @@ export function useUnitEditorRoutingStats(
   return {
     unitStats,
     mobileLoadoutStats,
+    unplaced,
     calculations,
     equipmentWeight:
       calculations.installedMass?.payload ?? equipmentCalcs.totalWeight,

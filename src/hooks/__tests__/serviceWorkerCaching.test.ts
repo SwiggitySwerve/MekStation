@@ -119,7 +119,10 @@ function workerHarness(
     }
     const contents = entries;
     return {
-      match: async (request: WorkerRequest) => {
+      match: async (request: WorkerRequest | string) => {
+        // A URL string asks for one precached file: no stand-in body for it.
+        if (typeof request === 'string')
+          return contents.get(`http://127.0.0.1:3642${request}`)?.clone();
         const hit =
           contents.get(request.url)?.clone() ??
           (cachedBody === null ? undefined : assetResponse(cachedBody));
@@ -129,7 +132,13 @@ function workerHarness(
         await putGate;
         contents.set(request.url, response);
       },
-      addAll: jest.fn(async () => undefined),
+      addAll: jest.fn(async (urls: string[]) => {
+        for (const url of urls)
+          contents.set(
+            `http://127.0.0.1:3642${url}`,
+            assetResponse(`PRECACHED ${url}`),
+          );
+      }),
     };
   };
   const caches = {
@@ -358,20 +367,50 @@ describe('shipped service worker asset delivery', () => {
     expect(worker.network).not.toHaveBeenCalled();
   });
 
-  it('rejects offline navigation rather than returning HTML for a dead build', async () => {
-    const worker = workerHarness('CACHED_DOCUMENT');
-    worker.network.mockRejectedValueOnce(new Error('NETWORK_OFFLINE'));
-    await expect(worker.dispatch('/customizer', 'document')).rejects.toThrow(
-      'NETWORK_OFFLINE',
-    );
+  it.each(['build-A', 'development'])(
+    'answers a page navigation with the offline page when the server cannot be reached (%s)',
+    async (build) => {
+      const worker = workerHarness('CACHED_DOCUMENT', build);
+      await worker.lifecycle('install');
+      worker.network.mockRejectedValueOnce(new Error('NETWORK_OFFLINE'));
+      const response = await worker.dispatch('/customizer', 'document', {
+        mode: 'navigate',
+      });
+      expect(await response?.text()).toBe('PRECACHED /offline.html');
+    },
+  );
+
+  it('passes a server error page through to a navigation', async () => {
+    const worker = workerHarness(null, 'build-A');
+    await worker.lifecycle('install');
+    worker.network.mockResolvedValueOnce({
+      ...assetResponse('SERVER_ERROR'),
+      ok: false,
+    });
+    const response = await worker.dispatch('/customizer', 'document', {
+      mode: 'navigate',
+    });
+    expect(await response?.text()).toBe('SERVER_ERROR');
   });
 
-  it('rejects offline navigation without an empty document fallback', async () => {
-    const worker = workerHarness(null);
+  it.each(['/_next/data/build-A/customizer.json', '/record-sheets/a.html'])(
+    'keeps the network failure for a request that is not a navigation: %s',
+    async (path) => {
+      const worker = workerHarness('CACHED_DOCUMENT', 'build-A');
+      await worker.lifecycle('install');
+      worker.network.mockRejectedValueOnce(new Error('NETWORK_OFFLINE'));
+      await expect(worker.dispatch(path, '')).rejects.toThrow(
+        'NETWORK_OFFLINE',
+      );
+    },
+  );
+
+  it('keeps the network failure when the offline page is not cached, never other HTML', async () => {
+    const worker = workerHarness('CACHED_DOCUMENT');
     worker.network.mockRejectedValueOnce(new Error('NETWORK_OFFLINE'));
-    await expect(worker.dispatch('/customizer', 'document')).rejects.toThrow(
-      'NETWORK_OFFLINE',
-    );
+    await expect(
+      worker.dispatch('/customizer', 'document', { mode: 'navigate' }),
+    ).rejects.toThrow('NETWORK_OFFLINE');
   });
 
   it('does not intercept cross-origin or non-GET requests', () => {

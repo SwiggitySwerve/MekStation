@@ -118,6 +118,45 @@ describe('VersionRepository restore', () => {
     expect(getUnitRepository().getById(id)?.data).toBe(third);
   });
 
+  it('refuses a restore from a version that is no longer current', () => {
+    open(50);
+    const id = saveVersions(3);
+    const third = read(id, 3);
+
+    expect(getVersionRepository().revert(id, 1, undefined, 2)).toMatchObject({
+      success: false,
+      error: { errorCode: 'VERSION_CONFLICT', currentVersion: 3 },
+    });
+    expect(kept(id)).toEqual([3, 2, 1]);
+    expect(getUnitRepository().getById(id)).toMatchObject({
+      currentVersion: 3,
+      data: third,
+    });
+  });
+
+  it.each([
+    ['the current base version', 3],
+    ['no base version', undefined],
+  ])('restores with %s', (_name, baseVersion) => {
+    open(50);
+    const id = saveVersions(3);
+
+    expect(
+      getVersionRepository().revert(id, 1, undefined, baseVersion),
+    ).toEqual({ success: true, data: { id, version: 4 } });
+  });
+
+  it('refuses a base version that is not a version number', () => {
+    open(50);
+    const id = saveVersions(3);
+
+    expect(getVersionRepository().revert(id, 1, undefined, 0)).toMatchObject({
+      success: false,
+      error: { errorCode: 'VALIDATION_ERROR' },
+    });
+    expect(kept(id)).toEqual([3, 2, 1]);
+  });
+
   it('holds the write lock from reading the current version', () => {
     open(50);
     const id = saveVersions(3);

@@ -36,6 +36,8 @@ export {
   filterCatalog,
   type TonnageFilter,
 } from './UnitPicker.catalog';
+import { plural } from '@/utils/formatting/plural';
+
 import { ModelThumbnail } from './miniatureAssets/ModelThumbnail';
 import { useMiniatureChoices } from './miniatureAssets/preferences';
 import { SmallUnitLine } from './smallUnitLine';
@@ -112,7 +114,8 @@ export function useCanonicalUnitCatalog(
 
 interface ICatalogControls {
   readonly family: UnitFamily;
-  readonly setFamily: (family: UnitFamily) => void;
+  /** Absent where only one family can be chosen. */
+  readonly setFamily?: (family: UnitFamily) => void;
   readonly side: 'player' | 'opponent';
   readonly title: string;
   readonly searchQuery: string;
@@ -175,7 +178,7 @@ export function CatalogPicker({
   );
 }
 
-function CatalogControls({
+export function CatalogControls({
   family,
   setFamily,
   side,
@@ -187,22 +190,27 @@ function CatalogControls({
 }: ICatalogControls): React.ReactElement {
   return (
     <div className="mb-3 grid grid-cols-1 gap-2 md:grid-cols-2">
-      <Select
-        variant="compact"
-        value={family}
-        aria-label={`Unit family for ${title}`}
-        onChange={(event) => {
-          const value = event.target.value;
-          if (isUnitFamily(value) && isSkirmishFamily(value)) setFamily(value);
-        }}
-        options={SKIRMISH_UNIT_FAMILIES.map((value) => ({
-          value,
-          label: FAMILY_LABELS[value],
-        }))}
-      />
-      <p className="text-text-theme-muted text-xs">
-        Capital ships are read-only.{unavailableFamilies()}
-      </p>
+      {setFamily && (
+        <>
+          <Select
+            variant="compact"
+            value={family}
+            aria-label={`Unit family for ${title}`}
+            onChange={(event) => {
+              const value = event.target.value;
+              if (isUnitFamily(value) && isSkirmishFamily(value))
+                setFamily(value);
+            }}
+            options={SKIRMISH_UNIT_FAMILIES.map((value) => ({
+              value,
+              label: FAMILY_LABELS[value],
+            }))}
+          />
+          <p className="text-text-theme-muted text-xs">
+            Capital ships are read-only.{unavailableFamilies()}
+          </p>
+        </>
+      )}
       <SearchField
         variant="compact"
         label={`Search units for ${title}`}
@@ -243,6 +251,7 @@ function CatalogControls({
 }
 
 export function CatalogResults({
+  action = 'Add',
   disabled,
   setPage,
   side,
@@ -253,6 +262,8 @@ export function CatalogResults({
   remainingSlots,
   onAdd,
 }: {
+  /** What pressing a unit does, in one word. */
+  readonly action?: string;
   readonly disabled?: boolean;
   readonly setPage?: (value: number) => void;
   readonly side: 'player' | 'opponent';
@@ -332,7 +343,7 @@ export function CatalogResults({
         aria-label={
           remainingSlots === undefined
             ? title + ' available units'
-            : `${title} available units (${remainingSlots} slot(s) open)`
+            : `${title} available units (${plural(remainingSlots, 'slot')} open)`
         }
       >
         {entries.map((entry) => (
@@ -340,6 +351,7 @@ export function CatalogResults({
             key={formatUnitReference(entry.id, entry.family)}
             side={side}
             entry={entry}
+            action={action}
             choice={choices.get(entry.id)}
             disabled={disabled}
             onAdd={onAdd}
@@ -351,6 +363,7 @@ export function CatalogResults({
 }
 
 function CatalogUnitRow({
+  action,
   choice,
   disabled,
   side,
@@ -359,6 +372,7 @@ function CatalogUnitRow({
 }: {
   readonly side: 'player' | 'opponent';
   readonly entry: IUnitIndexEntry;
+  readonly action: string;
   readonly choice?: string;
   readonly disabled?: boolean;
   readonly onAdd: (selection: ISkirmishUnitSelection) => void;
@@ -373,7 +387,7 @@ function CatalogUnitRow({
         onClick={() => onAdd(toSelection(entry))}
         className="bg-surface-base border-border-theme-subtle hover:bg-surface-raised flex w-full items-center justify-between rounded border px-3 py-2 text-left text-sm transition-colors"
         data-testid={`${side}-catalog-${formatUnitReference(entry.id, entry.family)}`}
-        aria-label={`Add ${entry.chassis} ${entry.variant}`}
+        aria-label={`${action} ${entry.chassis} ${entry.variant}`}
       >
         {asset && (
           <ModelThumbnail asset={asset} className="mr-2 size-12 shrink-0" />
@@ -396,7 +410,7 @@ function CatalogUnitRow({
               3D
             </span>
           )}
-          Add
+          {action}
         </span>
       </button>
     </li>

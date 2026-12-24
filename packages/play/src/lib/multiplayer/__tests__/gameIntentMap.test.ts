@@ -27,6 +27,7 @@ import {
   toServerIntent,
   withdrawIntent,
 } from '../gameIntentMap';
+import { hostedBattleIntent } from '../hostedBattleIntent';
 
 const PEER = 'player';
 
@@ -409,6 +410,22 @@ describe('toServerIntent — declarePhysical', () => {
       });
       expect(IntentPayloadSchema.safeParse(wire).success).toBe(true);
     }
+  });
+
+  it('carries a two-handed Zweihander blow from a battle order to the wire', () => {
+    const order = {
+      kind: 'Physical',
+      attackerId: 'player-1',
+      targetId: 'opponent-1',
+      attackType: 'punch',
+      limb: 'rightArm',
+      twoHandedZweihander: true,
+    } as const;
+
+    const wire = toServerIntent(hostedBattleIntent(PEER, order));
+
+    expect(wire).toEqual(order);
+    expect(IntentPayloadSchema.parse(wire)).toEqual(order);
   });
 
   it('returns null for an unsupported physical attack type', () => {

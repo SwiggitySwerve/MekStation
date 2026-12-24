@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import React from 'react';
 
 import { usePageMenuCommands } from '@/components/desktop/pageMenuCommands';
+import { buttonClasses } from '@/components/ui/Button';
 import { ServiceError } from '@/services/core/errors';
 import { RecordSheetArmorValueError } from '@/services/printing/recordsheet/armorValueGuard';
 import { PaperSize } from '@/types/printing';
@@ -203,19 +204,16 @@ describe('PreviewToolbar', () => {
 });
 
 describe('PreviewToolbar emphasis', () => {
-  it('shows Download PDF as a strong secondary, leaving amber to the header save', () => {
+  it('shows Download PDF and Print as secondaries, leaving amber to the header save', () => {
     renderToolbar();
     const download = screen.getByRole('button', { name: 'Download PDF' });
     expect(download.className).not.toMatch(/\bbg-accent\b/);
-    expect(download).toHaveClass(
-      'border-border-theme-strong',
-      'bg-surface-raised',
-      'font-semibold',
-    );
-    // Print stays the quieter secondary.
-    expect(screen.getByRole('button', { name: 'Print' })).not.toHaveClass(
-      'font-semibold',
-    );
+    for (const button of [
+      download,
+      screen.getByRole('button', { name: 'Print' }),
+    ]) {
+      expect(button).toHaveClass(...buttonClasses('secondary').split(' '));
+    }
   });
 
   it('labels the paper select "Paper" without a colon and keeps its name', () => {

@@ -140,7 +140,7 @@ export function UnitTab({
               .join(' \u00b7 ')}
             onClick={onSelect}
             onDoubleClick={handleDoubleClick}
-            className="focus-visible:outline-text-theme-primary flex min-h-11 w-full min-w-0 items-center gap-2 rounded text-left text-xs focus-visible:outline-2 focus-visible:outline-offset-[-2px] max-sm:!px-0 max-sm:!py-0 max-sm:leading-4"
+            className="focus-visible:outline-text-theme-primary flex min-h-11 w-full min-w-0 items-center gap-2 rounded text-left text-sm focus-visible:outline-2 focus-visible:outline-offset-[-2px] max-sm:!px-0 max-sm:!py-0 max-sm:leading-4"
           >
             <span
               data-unit-tab-name

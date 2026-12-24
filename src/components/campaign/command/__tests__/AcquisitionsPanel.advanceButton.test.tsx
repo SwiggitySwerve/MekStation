@@ -26,6 +26,7 @@ function renderPanel(isAdvancing?: boolean) {
   const onAdvanceDay = jest.fn();
   render(
     <AcquisitionsPanel
+      refundOf={(paid) => paid * 0.4}
       parts={PARTS}
       shoppingList={{ items: [] }}
       partsInventory={[]}

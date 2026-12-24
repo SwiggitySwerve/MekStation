@@ -7,14 +7,17 @@
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 import type { UnitState } from '@/unit-editor/unitState';
 
+import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { MechLocation } from '@/types/construction';
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 import { EquipmentCategory } from '@/types/equipment';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { hasNativeWeaponBVFlag } from '@/utils/construction/equipmentBV/nativeWeaponFlags';
+import { requiresExternalAmmunition } from '@/utils/equipment/ammunitionCompatibility';
 import {
   findQuirk,
   QUIRK_CATALOG,
+  WEAPON_QUIRK_IDS,
   type IQuirkCatalogEntry,
 } from '@/utils/gameplay/quirkModifiers';
 
@@ -126,6 +129,17 @@ function allowedOnUnit(id: string, unit: QuirkCarrier): boolean {
   }
 }
 
+/** Fed from a bin or, like a rocket launcher, holding its own missiles. */
+function usesAmmunition(weapon: IMountedEquipmentInstance): boolean {
+  if (weapon.category === EquipmentCategory.MISSILE_WEAPON) return true;
+  const catalog = getEquipmentLookupService();
+  const item = catalog.getById(weapon.equipmentId);
+  return (
+    item !== undefined &&
+    requiresExternalAmmunition(item, catalog.getAllEquipment())
+  );
+}
+
 function allowedOnWeapon(
   id: string,
   unit: QuirkCarrier,
@@ -138,6 +152,8 @@ function allowedOnWeapon(
       !/heavy\s*gauss/i.test(weapon.name)
     );
   if (id.endsWith('_cooling')) return weapon.heat > 0;
+  // WeaponQuirks.java:144-151: only a weapon fed from ammunition can jam its feed.
+  if (id === WEAPON_QUIRK_IDS.AMMO_FEED_PROBLEMS) return usesAmmunition(weapon);
   return true;
 }
 

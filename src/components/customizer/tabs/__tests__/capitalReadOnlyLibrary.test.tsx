@@ -604,7 +604,7 @@ describe('capital custom-record read-only lifecycle', () => {
       screen.queryByRole('link', { name: 'Edit' }),
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: 'Open read-only' }),
+      screen.queryByRole('button', { name: 'Open Read-Only' }),
     ).not.toBeInTheDocument();
     await userEvent.click(edit);
     await waitFor(() =>
@@ -657,7 +657,7 @@ describe('capital custom-record read-only lifecycle', () => {
     expect(screen.getByRole('button', { name: 'Edit' })).toBeEnabled();
   });
 
-  it('saved capital details offer Open read-only and open the frozen custom-source viewer', async () => {
+  it('saved capital details offer Open Read-Only and open the frozen custom-source viewer', async () => {
     const id = seed({ ...readCapital(capitalFiles[0]), family: 'capital' });
     mockDetailId = id;
     render(
@@ -665,7 +665,7 @@ describe('capital custom-record read-only lifecycle', () => {
         <CustomUnitDetailPage />
       </React.StrictMode>,
     );
-    const open = await screen.findByRole('button', { name: 'Open read-only' });
+    const open = await screen.findByRole('button', { name: 'Open Read-Only' });
     expect(
       await screen.findByRole('listitem', { name: 'Combat' }),
     ).toHaveTextContent('Not Eligible');
@@ -689,7 +689,7 @@ describe('capital custom-record read-only lifecycle', () => {
   it('opens no tab and does not navigate when the page is left mid-open', async () => {
     mockDetailId = seed({ ...readCapital(capitalFiles[0]), family: 'capital' });
     const { unmount } = render(<CustomUnitDetailPage />);
-    const open = await screen.findByRole('button', { name: 'Open read-only' });
+    const open = await screen.findByRole('button', { name: 'Open Read-Only' });
     const realList = customUnitApiService.list.bind(customUnitApiService);
     let release: () => void = () => undefined;
     const held = new Promise<void>((resolve) => {

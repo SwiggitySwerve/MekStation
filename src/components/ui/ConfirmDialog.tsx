@@ -53,6 +53,7 @@ export function ConfirmDialog({
       footer={
         <>
           <Button
+            variant="ghost"
             onClick={onCancel}
             disabled={busy}
             data-testid="cancel-delete-btn"

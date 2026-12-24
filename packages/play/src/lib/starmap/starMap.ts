@@ -16,13 +16,10 @@ import type {
 
 import { itemAt } from '@/utils/indexed';
 
-import type {
-  IStarMapFile,
-  StarMapTimeline,
-  StarMapWorldRow,
-} from './starMapFile';
+import type { IStarMapFile, StarMapWorldRow } from './starMapFile';
 
 import { createJumpGraph, type IJumpGraph } from './jumpGraph';
+import { dayOf, valueOn } from './starMapFile';
 
 export interface IStarMap extends IJumpGraph {
   /**
@@ -32,6 +29,8 @@ export interface IStarMap extends IJumpGraph {
   systemsOn(date: Date): readonly IStarSystem[];
   /** The system with this id, retired and undiscovered ones included. */
   findSystem(id: string, date: Date): IStarSystem | undefined;
+  /** Whether every faction that holds the system on `date` is a Clan. */
+  isClanOnly(id: string, date: Date): boolean;
   /** The id of a system named by id or by name; contracts save the name. */
   resolveId(idOrName: string): string | undefined;
   /** Gravity and ratings of the main planet of the system with this id. */
@@ -71,19 +70,6 @@ export function starMap(): IStarMap {
   }
   return loaded;
 }
-
-function valueOn(timeline: StarMapTimeline, day: number): number | undefined {
-  let value: number | undefined;
-  for (let i = 0; i < timeline.length && itemAt(timeline, i) <= day; i += 2) {
-    value = timeline[i + 1];
-  }
-  return value;
-}
-
-const dayOf = (date: Date): number =>
-  date.getUTCFullYear() * 10_000 +
-  (date.getUTCMonth() + 1) * 100 +
-  date.getUTCDate();
 
 /** `color` mixed with white until it shows on a dark map. */
 function readable(color: string): string {
@@ -205,6 +191,16 @@ function createStarMap(file: IStarMapFile): IStarMap {
     findSystem(id, date) {
       const row = rowById.get(id);
       return row && systemOf(row, dayOf(date));
+    },
+    isClanOnly(id, date) {
+      const row = rowById.get(id);
+      const owner = row && valueOn(row[6], dayOf(date));
+      return (
+        owner !== undefined &&
+        itemAt(file.owners, owner).every(
+          (index) => itemAt(file.factions, index)[3] === 'clan',
+        )
+      );
     },
     resolveId: (idOrName) =>
       rowById.has(idOrName) ? idOrName : idByName.get(idOrName),

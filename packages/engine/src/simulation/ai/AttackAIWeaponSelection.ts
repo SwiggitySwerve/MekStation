@@ -33,6 +33,8 @@ import {
 
 import type { IAIUnitState, IWeapon } from './types';
 
+import { weaponAsFiredAt } from './AILoadedWeapon';
+
 export interface IAttackPlanningOptions {
   /** Optional encounter grid used to evaluate represented underwater/torpedo rules. */
   readonly grid?: IHexGrid;
@@ -266,10 +268,6 @@ export function bracketRankFor(weapon: IWeapon, distance: number): number {
   return 3;
 }
 
-export function maximumWeaponRange(weapon: IWeapon): number {
-  return weapon.extremeRange ?? weapon.longRange;
-}
-
 /**
  * Single-owner check for whether a weapon is live, within range, and
  * ammo-ready for AI target estimation and weapon planning.
@@ -280,12 +278,27 @@ export function isAIWeaponReachableWithAmmo(
   distance: number,
 ): boolean {
   if (weapon.destroyed) return false;
-  if (distance > maximumWeaponRange(weapon)) return false;
+  const { extremeRange, longRange } = weaponAsFiredAt(
+    attacker,
+    weapon,
+    distance,
+  );
+  if (distance > (extremeRange ?? longRange)) return false;
   if (distance === 0 && !canFireInSameHex(attacker, weapon)) return false;
   const remaining = attacker.ammo[weapon.id];
   if (isSelfSuppliedArm(attacker, weapon))
     return remaining === undefined || remaining > 0;
   return hasAmmoForAI(weapon, remaining);
+}
+
+/** The weapons that reach that far, each with the ammunition it would fire. */
+export function weaponsInReach(
+  attacker: IAIUnitState,
+  distance: number,
+): readonly IWeapon[] {
+  return attacker.weapons
+    .filter((weapon) => isAIWeaponReachableWithAmmo(attacker, weapon, distance))
+    .map((weapon) => weaponAsFiredAt(attacker, weapon, distance));
 }
 
 /**
@@ -306,11 +319,7 @@ export function filterPlannableWeapons(
     options,
     geometry,
   );
-  return attacker.weapons.filter(
-    (weapon) =>
-      isAIWeaponReachableWithAmmo(attacker, weapon, distance) &&
-      canPlanWeapon(weapon),
-  );
+  return weaponsInReach(attacker, distance).filter(canPlanWeapon);
 }
 
 /**
@@ -326,12 +335,14 @@ export function selectPlannableWeapons(
   const geometry = weaponAttackGeometry(attacker, target);
   const { distance } = geometry;
   const viable = filterPlannableWeapons(attacker, target, options, geometry);
-  const hasAnyAboveMinRange = viable.some(
-    (w) => w.minRange === 0 || distance > w.minRange,
+  // An MML takes long-range missiles only where they beat its short-range ones.
+  const aboveMinRange = viable.filter(
+    (w) =>
+      w.minRange === 0 ||
+      distance > w.minRange ||
+      w.firingModes?.kind === 'ammo-mode',
   );
-  return hasAnyAboveMinRange
-    ? viable.filter((w) => w.minRange === 0 || distance > w.minRange)
-    : viable;
+  return aboveMinRange.length > 0 ? aboveMinRange : viable;
 }
 
 /**

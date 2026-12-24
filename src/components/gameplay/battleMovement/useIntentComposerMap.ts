@@ -119,11 +119,12 @@ export function plannedMover(
   unit: IUnitGameState | null,
   capability: IMovementCapability | null,
   backward: boolean,
+  optionalRules?: readonly string[],
 ): Pick<IntentComposerMapParams, 'unit' | 'capability'> {
   return backward
     ? {
         unit: unit && backwardMover(unit),
-        capability: capability && backwardCapability(capability),
+        capability: capability && backwardCapability(capability, optionalRules),
       }
     : { unit, capability };
 }
@@ -146,8 +147,8 @@ export function useIntentComposerMap({
   // faces the other way. Only the facings going in and out are turned round.
   const backward = movementIntent.backward === true;
   const { unit, capability } = useMemo(
-    () => plannedMover(actualUnit, actualCapability, backward),
-    [actualUnit, actualCapability, backward],
+    () => plannedMover(actualUnit, actualCapability, backward, optionalRules),
+    [actualUnit, actualCapability, backward, optionalRules],
   );
   const appendWaypoint = useGameplaySelector((state) => state.appendWaypoint);
   const popWaypoint = useGameplaySelector((state) => state.popWaypoint);

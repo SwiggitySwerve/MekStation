@@ -1,39 +1,51 @@
 /**
  * Every reason that counts in a turnover check, in the order the day report
  * lists them. MekHQ `RetirementDefectionTracker.java` (e7adc2c) also counts
- * fatigue, management skill, unit rating, origin and family; this app has none
- * of those (docs/OPEN-WORK.md).
+ * family, which this app does not track (docs/OPEN-WORK.md).
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
+import { fatigueOptions } from '../fatigue/fatigue';
 import {
   getAgeModifier,
   getBaseTargetModifier,
+  getClanOriginModifier,
+  getFactionLoyaltyModifier,
+  getFatigueModifier,
   getFounderModifier,
   getHostileTerritoryModifier,
   getInjuryModifier,
   getLoyaltyModifier,
+  getManagementSkillModifier,
+  getMercenaryOriginModifier,
   getMissionStatusModifier,
   getOfficeModifier,
   getOfficerModifier,
   getPirateModifier,
+  getPirateOriginModifier,
   getRecentPromotionModifier,
   getServiceContractModifier,
   getSharesModifier,
   getSkillDesirabilityModifier,
+  getTacticalGeniusModifier,
+  getUnitRatingModifier,
 } from './modifiers';
 
 interface TurnoverModifierDefinition {
   readonly id: string;
   /** Shown in the day report. */
   readonly displayName: string;
+  /** Absent: the reason is listed in every campaign. */
+  readonly appliesTo?: (campaign: ICampaign) => boolean;
   readonly evaluate: (
     entry: ICampaignRosterEntry,
     pilot: IPilot | null,
     campaign: ICampaign,
     roster: readonly ICampaignRosterEntry[],
+    /** Pilot records of the roster, by pilot id. */
+    pilots: ReadonlyMap<string, IPilot>,
   ) => number;
 }
 
@@ -68,15 +80,34 @@ export const TURNOVER_MODIFIER_REGISTRY: readonly TurnoverModifierDefinition[] =
         getRecentPromotionModifier(entry, pilot, campaign),
     },
     {
+      id: 'fatigue',
+      displayName: 'Fatigue',
+      appliesTo: (campaign) => fatigueOptions(campaign).useFatigue,
+      evaluate: (entry, pilot, campaign) =>
+        getFatigueModifier(entry, pilot, campaign),
+    },
+    {
       id: 'hrStrain',
       displayName: 'Too Few Administrators',
       evaluate: (_entry, _pilot, campaign, roster) =>
         getOfficeModifier(campaign, roster),
     },
     {
+      id: 'managementSkill',
+      displayName: 'Management Skill',
+      evaluate: (entry, _pilot, _campaign, roster, pilots) =>
+        getManagementSkillModifier(entry, roster, pilots),
+    },
+    {
       id: 'shares',
       displayName: 'Profit Shares',
       evaluate: (_entry, _pilot, campaign) => getSharesModifier(campaign),
+    },
+    {
+      id: 'unitRating',
+      displayName: 'Unit Rating',
+      evaluate: (_entry, _pilot, _campaign, roster, pilots) =>
+        getUnitRatingModifier(roster, pilots),
     },
     {
       id: 'hostileTerritory',
@@ -101,6 +132,30 @@ export const TURNOVER_MODIFIER_REGISTRY: readonly TurnoverModifierDefinition[] =
       evaluate: (_entry, _pilot, campaign) => getPirateModifier(campaign),
     },
     {
+      id: 'factionLoyalty',
+      displayName: 'Faction Loyalty',
+      evaluate: (entry, _pilot, campaign) =>
+        getFactionLoyaltyModifier(entry, campaign),
+    },
+    {
+      id: 'pirateOrigin',
+      displayName: 'Pirate Origin',
+      evaluate: (entry, _pilot, campaign) =>
+        getPirateOriginModifier(entry, campaign),
+    },
+    {
+      id: 'mercenaryOrigin',
+      displayName: 'Mercenary Origin',
+      evaluate: (entry, _pilot, campaign) =>
+        getMercenaryOriginModifier(entry, campaign),
+    },
+    {
+      id: 'clanOrigin',
+      displayName: 'Clan Origin',
+      evaluate: (entry, _pilot, campaign) =>
+        getClanOriginModifier(entry, campaign),
+    },
+    {
       id: 'age',
       displayName: 'Age',
       evaluate: (entry, pilot, campaign) =>
@@ -116,5 +171,15 @@ export const TURNOVER_MODIFIER_REGISTRY: readonly TurnoverModifierDefinition[] =
       displayName: 'Officer Status',
       evaluate: (entry, pilot, campaign) =>
         getOfficerModifier(entry, pilot, campaign),
+    },
+    {
+      id: 'tacticalGenius',
+      displayName: 'Tactical Genius',
+      evaluate: (entry, pilot, campaign) =>
+        getTacticalGeniusModifier(
+          entry,
+          pilot,
+          getOfficerModifier(entry, pilot, campaign),
+        ),
     },
   ];

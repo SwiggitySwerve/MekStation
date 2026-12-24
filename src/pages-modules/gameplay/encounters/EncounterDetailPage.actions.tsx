@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useCallback } from 'react';
 
@@ -13,9 +12,9 @@ export function EncounterScenarioGeneratorSection({
 }: EncounterScenarioGeneratorSectionProps): React.ReactElement {
   return (
     <Card className="mt-6" data-testid="scenario-generator-section">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-text-theme-primary text-lg font-medium">
+          <h2 className="text-text-theme-primary text-lg font-semibold">
             Auto-Generate Scenario
           </h2>
           <p className="text-text-theme-muted mt-1 text-sm">
@@ -35,30 +34,21 @@ export function EncounterScenarioGeneratorSection({
 }
 
 interface EncounterActionsFooterProps {
-  encounterId: string;
   onDelete: () => void;
 }
 
 export function EncounterActionsFooter({
-  encounterId,
   onDelete,
 }: EncounterActionsFooterProps): React.ReactElement {
   return (
-    <div className="border-border-theme-subtle mt-6 flex justify-between border-t pt-6">
+    <div className="border-border-theme-subtle mt-6 border-t pt-6">
       <Button
-        variant="ghost"
-        className="text-red-400 hover:bg-red-900/20 hover:text-red-300"
+        variant="danger"
         onClick={onDelete}
         data-testid="delete-encounter-btn"
       >
         Delete Encounter
       </Button>
-
-      <Link href={`/gameplay/encounters/${encounterId}/edit`}>
-        <Button variant="secondary" data-testid="edit-encounter-btn">
-          Edit Settings
-        </Button>
-      </Link>
     </div>
   );
 }

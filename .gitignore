@@ -107,14 +107,16 @@ data/
 /public/data/equipment/_schema/*
 !/public/data/equipment/_schema/unit-schema.json
 
-# Converted vehicle, aerospace, capital-ship and gun emplacement catalogs stage
-# without `git add -f`.
+# Converted vehicle, aerospace, capital-ship, gun emplacement, building and
+# handheld weapon catalogs stage without `git add -f`.
 !/public/data/units/
 /public/data/units/*
 !/public/data/units/vehicles/
 !/public/data/units/aerospace/
 !/public/data/units/capital/
 !/public/data/units/gunemplacements/
+!/public/data/units/buildings/
+!/public/data/units/handheld/
 
 # Traverse only Git-tracked catalog directories; keep all other contents ignored.
 /public/data/custom-units/**

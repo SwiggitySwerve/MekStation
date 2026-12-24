@@ -1,5 +1,5 @@
 /**
- * What happens when a unit enters a mined hex, for the player's battle, hosted
+ * What happens when a unit enters or falls in a mined hex, for the player's battle, hosted
  * matches, the computer player and the simulator. Each caller supplies an
  * `IMineHost` that records the outcome its own way; the dice, the targets and
  * the damage are decided here.
@@ -77,6 +77,7 @@ type MineStep = {
 
 const DEFAULT_MINE_DETONATION_TARGET = 9;
 const EAGLE_EYES_MINE_DETONATION_TARGET_MODIFIER = 2;
+const FALL_MINE_DETONATION_TARGET = 12;
 const EMP_BATTLEMECH_NO_EFFECT_MAX = 6;
 const EMP_BATTLEMECH_INTERFERENCE_MAX = 8;
 /** Damage comes in blows of five (TWGameManager.java:8152-8161). */
@@ -161,8 +162,44 @@ export function enterMinedHex(
   if (!minefield || minefield.effect === 'active-ground-suppressed') return;
   if (!detonates(unit, host.d6Roller, minefield.detonationTarget)) return;
 
-  applyMinefieldToMech(host, unitId, to, minefield);
+  setOffOnMech(host, unitId, to, minefield);
+}
 
+/**
+ * A 'Mech that falls in a mined hex may set the field off, on 12 whatever else
+ * applies (TWGameManager.java:25160-25162). Only the fields a unit steps into
+ * can: not EMP or vibrabomb fields (:7988-7992), nor an active field, which
+ * waits for a jump (:8050-8055). No piloting check is queued: the unit is down.
+ */
+export function fallIntoMinedHex(host: IMineHost, unitId: string): void {
+  const unit = host.state().units[unitId];
+  if (!unit || unit.destroyed || !isMineableMech(unit)) return;
+  const minefield = minefieldAt(host.state(), host.grid, unit.position, {
+    isGroundEntry: true,
+  });
+  if (
+    minefield?.effect !== 'conventional-damage' &&
+    minefield?.effect !== 'inferno-external-heat'
+  ) {
+    return;
+  }
+  if (roll2d6(host.d6Roller).total < FALL_MINE_DETONATION_TARGET) return;
+  setOffOnMech(
+    { ...host, queuePsr: () => undefined, settleMech: () => undefined },
+    unitId,
+    unit.position,
+    minefield,
+  );
+}
+
+/** The blast under a 'Mech, then what the detonation does to the field. */
+function setOffOnMech(
+  host: IMineHost,
+  unitId: string,
+  hex: IHexCoordinate,
+  minefield: RepresentedMinefieldEntry,
+): void {
+  applyMinefieldToMech(host, unitId, hex, minefield);
   if (minefield.stateCoord && minefield.stateMinefield) {
     changeAfterDetonation(
       host,
@@ -178,8 +215,8 @@ export function enterMinedHex(
  * MegaMek 48fcb2f64: a flying unit sets nothing off (:7964-7966), a jump only
  * an active field (:8051-8055), hover and WiGE need 12 whatever else applies
  * (:8058-8079), and the field's strength comes in blows of five on the front
- * table followed by one motive roll as from a side (:8152-8171). Inferno, EMP
- * and vibrabomb fields do nothing to vehicles here.
+ * table followed by one motive roll as from a side (:8152-8171). Inferno and
+ * EMP fields do nothing to vehicles here.
  */
 function enterMinedHexByVehicle(
   host: IMineHost,
@@ -191,13 +228,8 @@ function enterMinedHexByVehicle(
   },
 ): void {
   if (unit.combatState?.kind !== 'vehicle') return;
-  const { motionType, altitude = 0 } = unit.combatState.state;
-  // A VTOL is flying unless it is recorded as landed.
-  const flying =
-    motionType === GroundMotionType.VTOL
-      ? unit.combatState.state.altitude !== 0
-      : altitude > 0;
-  if (flying) return;
+  const { motionType } = unit.combatState.state;
+  if (isFlyingVehicle(unit)) return;
 
   const minefield = minefieldAt(host.state(), host.grid, to, {
     isGroundEntry: entry.isGroundEntry ?? true,
@@ -212,16 +244,13 @@ function enterMinedHexByVehicle(
     : detonates(unit, host.d6Roller, minefield.detonationTarget);
   if (!triggered) return;
 
-  const strength = Math.trunc(
-    minefield.stateMinefield?.density ?? minefield.damagePerLeg ?? 0,
+  blastVehicle(
+    host,
+    unit.id,
+    Math.trunc(
+      minefield.stateMinefield?.density ?? minefield.damagePerLeg ?? 0,
+    ),
   );
-  for (let left = strength; left > 0; left -= MINE_CLUSTER) {
-    if (entryAt(host.state().units, unit.id).destroyed) break;
-    host.strikeVehicle(unit.id, Math.min(MINE_CLUSTER, left));
-  }
-  if (!entryAt(host.state().units, unit.id).destroyed) {
-    host.shakeVehicleMotive(unit.id);
-  }
 
   if (minefield.stateCoord && minefield.stateMinefield) {
     changeAfterDetonation(
@@ -230,6 +259,26 @@ function enterMinedHexByVehicle(
       minefield.stateCoord,
       minefield.stateMinefield,
     );
+  }
+}
+
+/** A VTOL is flying unless it is recorded as landed. */
+function isFlyingVehicle(unit: IUnitGameState): boolean {
+  if (unit.combatState?.kind !== 'vehicle') return false;
+  const { motionType, altitude } = unit.combatState.state;
+  return motionType === GroundMotionType.VTOL
+    ? altitude !== 0
+    : (altitude ?? 0) > 0;
+}
+
+/** The field's strength in blows of five on the front table, then motive. */
+function blastVehicle(host: IMineHost, unitId: string, strength: number): void {
+  for (let left = strength; left > 0; left -= MINE_CLUSTER) {
+    if (entryAt(host.state().units, unitId).destroyed) break;
+    host.strikeVehicle(unitId, Math.min(MINE_CLUSTER, left));
+  }
+  if (!entryAt(host.state().units, unitId).destroyed) {
+    host.shakeVehicleMotive(unitId);
   }
 }
 
@@ -374,7 +423,9 @@ function fireVibrabombs(
       mineCoord,
       distance === 0,
     )) {
-      strikeByDensity(host, target, density);
+      const vehicle =
+        host.state().units[target]?.combatState?.kind === 'vehicle';
+      (vehicle ? blastVehicle : strikeByDensity)(host, target, density);
     }
     changeAfterDetonation(host, unitId, mineCoord, minefield);
   }
@@ -397,7 +448,10 @@ function strikeByDensity(
   host.settleMech(unitId);
 }
 
-/** The unit that set it off when it stands in the hex, and every 'Mech there. */
+/**
+ * The 'Mech that set it off when it stands in the hex, and every 'Mech and
+ * ground vehicle there (TWGameManager.java:8712-8780).
+ */
 function vibrabombTargets(
   state: IGameState,
   movingUnitId: string,
@@ -409,7 +463,8 @@ function vibrabombTargets(
     if (
       unit.destroyed ||
       unit.isAirborne ||
-      !isMineableMech(unit) ||
+      !(isMineableMech(unit) || unit.combatState?.kind === 'vehicle') ||
+      isFlyingVehicle(unit) ||
       (id === movingUnitId && !movingUnitInMineHex) ||
       !hexEquals(unit.position, mineCoord)
     ) {

@@ -6,6 +6,8 @@
 import React, { Component, ErrorInfo, ReactNode } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { Button } from '@/components/ui/Button';
+import { Disclosure } from '@/components/ui/Disclosure';
 import { logger } from '@/utils/logger';
 
 interface ErrorBoundaryState {
@@ -290,32 +292,24 @@ export class ErrorBoundary extends Component<
 
           <div className="flex flex-wrap gap-3">
             {this.state.canRecover && (
-              <button
-                onClick={this.handleRecovery}
-                className="min-h-[44px] rounded bg-red-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-red-700"
-              >
+              <Button variant="danger" onClick={this.handleRecovery}>
                 Try Again ({this.state.recoveryAttempts + 1}/
                 {this.props.maxRecoveryAttempts ||
                   ErrorBoundary.MAX_RECOVERY_ATTEMPTS}
                 )
-              </button>
+              </Button>
             )}
 
-            <button
-              onClick={this.handleReset}
-              className="bg-surface-base text-text-theme-primary border-border-theme hover:bg-surface-raised min-h-[44px] rounded border px-4 py-2 text-sm font-medium transition-colors"
-            >
-              Reset
-            </button>
+            <Button onClick={this.handleReset}>Reset</Button>
 
-            <button
+            <Button
+              variant="primary"
               onClick={this.handleReportError}
-              disabled={this.state.reportStatus === 'pending'}
+              isLoading={this.state.reportStatus === 'pending'}
               aria-busy={this.state.reportStatus === 'pending'}
-              className="bg-accent text-on-accent hover:bg-accent-hover min-h-[44px] rounded px-4 py-2 text-sm font-medium transition-colors disabled:cursor-wait disabled:opacity-60"
             >
               Report Error
-            </button>
+            </Button>
           </div>
 
           {this.state.reportStatus !== 'idle' && (
@@ -332,14 +326,14 @@ export class ErrorBoundary extends Component<
           )}
 
           {process.env.NODE_ENV === 'development' && this.state.error && (
-            <details className="mt-4">
-              <summary className="text-text-theme-secondary hover:text-text-theme-primary cursor-pointer text-sm">
-                Show Error Details (Development)
-              </summary>
-              <pre className="bg-surface-base border-border-theme mt-2 max-h-40 overflow-auto rounded border p-3 text-xs text-red-400">
+            <Disclosure
+              title="Show Error Details (Development)"
+              className="border-border-theme mt-4 rounded border"
+            >
+              <pre className="bg-surface-base border-border-theme max-h-40 overflow-auto rounded border p-3 text-xs text-red-400">
                 {this.state.error.stack}
               </pre>
-            </details>
+            </Disclosure>
           )}
         </div>
       );

@@ -25,6 +25,7 @@ import {
   resolveMovementCapabilityWithUnitLegProfile,
   resolveSingleForwardLateralShiftSurcharge,
 } from '@/utils/gameplay/movement/lateralShift';
+import { mpSpentBeforeFall } from '@/utils/gameplay/movement/movingOnAfterFall';
 import {
   hasPendingStandaloneStandUp,
   resolveStandingPostureAccounting,
@@ -77,8 +78,9 @@ function unitStandingMpCostForMode(
 }
 
 /**
- * Standing-up MP not yet represented by an explicit stand-up posture item in
- * the composed ledger. Returns 0 once `STAND_UP` / `CAREFUL_STAND` is already
+ * MP the draft does not list: what the unit spent before a fall it moves on
+ * from, and standing-up MP not yet represented by an explicit stand-up posture item in
+ * the composed ledger. No standing MP once `STAND_UP` / `CAREFUL_STAND` is already
  * in the ledger so remaining-MP calculations never double-count standing up.
  */
 export function implicitStandingMpCostForIntent(
@@ -88,10 +90,13 @@ export function implicitStandingMpCostForIntent(
   mode: MovementType,
   hasJustStood = false,
 ): number {
+  const spent = mpSpentBeforeFall(unit);
   if (hasStandUpPostureBeforeLocomotion(intent)) {
-    return 0;
+    return spent;
   }
-  return unitStandingMpCostForMode(unit, capability, mode, hasJustStood);
+  return (
+    spent + unitStandingMpCostForMode(unit, capability, mode, hasJustStood)
+  );
 }
 
 /**

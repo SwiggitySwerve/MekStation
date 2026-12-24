@@ -93,6 +93,14 @@ export function SoloDeploymentReview({
       value: `Ends when turn ${settings.turnLimit} begins`,
     },
     { label: 'Opponent', value: opponentLabel(settings.opponentRef) },
+    ...(settings.minefields
+      ? [
+          {
+            label: 'Minefields',
+            value: `${settings.minefields.count} hidden`,
+          },
+        ]
+      : []),
   ];
 
   return (

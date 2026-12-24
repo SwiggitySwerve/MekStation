@@ -57,6 +57,8 @@ export const UNIT_DEFINITION_FAMILIES = {
   infantry: { unitTypes: [UnitType.INFANTRY], store: 'infantry' },
   protomechs: { unitTypes: [UnitType.PROTOMECH], store: 'protomech' },
   gunemplacements: { unitTypes: [UnitType.GUN_EMPLACEMENT], store: null },
+  buildings: { unitTypes: [UnitType.BUILDING], store: null },
+  handheld: { unitTypes: [UnitType.HANDHELD_WEAPON], store: null },
 } as const satisfies Record<
   UnitFamily,
   {

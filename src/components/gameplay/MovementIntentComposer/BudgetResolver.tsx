@@ -127,7 +127,7 @@ function BudgetOptionRow({
         aria-describedby={
           checksId ? `${descriptionId} ${checksId}` : descriptionId
         }
-        aria-label={`${MOVEMENT_TYPE_LABEL[budget.mode]} budget ${budget.budgetMp} MP; heat +${budget.heatGenerated}; your fire ${signed(budget.attackerToHitModifier)}`}
+        aria-label={`${MOVEMENT_TYPE_LABEL[budget.mode]} budget ${budget.budgetMp} MP; heat +${budget.heatGenerated}; ${budget.mode === MovementType.Sprint ? 'no attacks' : `your fire ${signed(budget.attackerToHitModifier)}`}`}
         // Two tight lines (mode + MP, then heat + to-hit): 40px for fine
         // pointers, 44px for coarse ones.
         // The shared battle marks the selected mode with a ring.

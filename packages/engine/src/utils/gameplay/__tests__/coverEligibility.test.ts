@@ -486,7 +486,7 @@ describe('Cover eligibility — non-Mech targets in building hexes & Mek hull-do
       hullDown: true,
       combatState: {
         kind: 'vehicle',
-        state: { motive: { immobilized: false } } as never,
+        state: { armor: {}, motive: { immobilized: false } } as never,
       },
     });
     const attacker = makeToken({

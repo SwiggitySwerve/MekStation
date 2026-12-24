@@ -278,6 +278,7 @@ export function measureVehicleUnitWeight(
     baseChassisSponsonPintleWeight: unit.baseChassisSponsonPintleWeight,
     equipment: unit.equipment,
     transporters: unit.transporters,
+    extraCrewSeats: unit.extraCrewSeats,
     hasNoControlSystems: unit.hasNoControlSystems === true,
   });
 }
@@ -404,6 +405,7 @@ export function measureVTOLUnitWeight(
     baseChassisSponsonPintleWeight: unit.baseChassisSponsonPintleWeight,
     equipment: unit.equipment,
     transporters: unit.transporters,
+    extraCrewSeats: unit.extraCrewSeats,
     // Unlike BLKTankFile.java:268-270, BLKVTOLFile never reads hasNoControlSystems.
     hasNoControlSystems: false,
   });

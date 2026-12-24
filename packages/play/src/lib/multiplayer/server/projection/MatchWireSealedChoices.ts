@@ -1,5 +1,6 @@
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 
+import { openingHidesMinefields } from '@/lib/battle-session/hiddenMinefields';
 import {
   createSealedChoiceReveal,
   declarationActorId,
@@ -64,6 +65,7 @@ export function createMatchWireSealedChoiceAudienceContext(
     });
   };
   return {
+    hidesMinefields: openingHidesMinefields(events),
     isSealedChoiceRevealed(event: unknown, viewer?: IAuthorizedViewer) {
       if (viewer === undefined) {
         // No audience: only a public reveal, which fog never makes.

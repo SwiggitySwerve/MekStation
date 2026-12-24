@@ -26,6 +26,7 @@ import { weaponAttackDistance } from '@/utils/gameplay/weaponAttackDistance';
 import type { IAITargetEstimateOptions } from './AITargetToHitEstimate';
 import type { IAIUnitState } from './types';
 
+import { maximumWeaponRange } from './AILoadedWeapon';
 import { scoreTarget } from './AttackAI';
 
 /**
@@ -61,7 +62,7 @@ function canEngage(friendly: IAIUnitState, enemy: IAIUnitState): boolean {
   let maxRange = 0;
   for (const weapon of friendly.weapons) {
     if (weapon.destroyed) continue;
-    const range = weapon.extremeRange ?? weapon.longRange;
+    const range = maximumWeaponRange(friendly, weapon);
     if (range > maxRange) maxRange = range;
   }
   if (maxRange <= 0) return false;

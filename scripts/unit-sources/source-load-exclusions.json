@@ -8,13 +8,13 @@
   {
     "prefix": "advancedbuildings/",
     "status": "excluded",
-    "reason": "Owner exclusion 2026-11-01",
+    "reason": "For look-up only, never loaded for play (owner decision 2026-12-24)",
     "entityClass": "megamek.common.units.BuildingEntity"
   },
   {
     "prefix": "handheld/",
     "status": "excluded",
-    "reason": "Owner exclusion 2026-11-01",
+    "reason": "For look-up only, never loaded for play (owner decision 2026-12-24)",
     "entityClass": "megamek.common.equipment.HandheldWeapon"
   },
   {

@@ -6,26 +6,19 @@
  * it. The real engine then plays one full turn: the player's own movement and
  * weapon attack are accepted, and replay rebuilds the same vehicle state.
  *
- * Solo campaign enrollment refuses saved non-BattleMech designs. A catalog
- * vehicle in the same company still enrolls, so the refusal is the saved
- * custom family rule, not the vehicle itself.
+ * Solo campaign enrollment takes the saved vehicle and pins its revision, as
+ * it takes a catalog vehicle.
  */
 import type { SoloEnrollment } from '@/types/campaign/SoloEnrollment';
 
-import {
-  type AssignedConstruction,
-  adaptAssignedConstruction,
-} from '@/engine/adapters/adaptAssignedDesign';
 import { soloDatabase } from '@/lib/campaign/authority/soloAuthority';
 import { enrollSoloWorkspace } from '@/lib/campaign/authority/soloWorkspace';
 import {
   freshAccess,
   twoUnitCompany,
 } from '@/lib/campaign/battle/__tests__/soloOperationsFixture';
-import { unitMaxStateFromAdapted } from '@/lib/campaign/maxState/unitMaxStateResolver';
 import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { resolveAssignedConstruction } from '@/services/campaignPersistence/resolveAssignedConstruction';
-import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import {
   listServerCustomCombatRefs,
   readServerCustomCombatDefinition,
@@ -215,53 +208,61 @@ describe('solo campaign enrollment', () => {
     });
   }
 
-  it.each([
-    ['vehicle', () => save(bulwarkDefinition(), 'vehicles')],
-    ['aerospace fighter', saveStuka],
-  ])('refuses a saved custom %s and commits nothing', (_label, saveDesign) => {
-    const ref = saveDesign();
-    // Every earlier enrollment step accepts this revision: it resolves,
-    // adapts with its recorded copy and yields construction limits. Only
-    // the saved custom family rule is left to refuse it.
+  it('enrolls a saved custom vehicle at its saved revision', () => {
+    const ref = save(bulwarkDefinition(), 'vehicles');
     const data = resolveAssignedConstruction(soloDatabase(), {
       unitRef: ref,
       unitSource: 'custom',
       sourceVersion: 1,
     });
-    expect(data).not.toBeNull();
-    const design = JSON.parse(data!);
-    const adapted = adaptAssignedConstruction(ref, {
-      unitSource: 'custom',
-      design,
-    } as AssignedConstruction);
-    expect(adapted.customUnitDefinition).toMatchObject({
-      family: parseUnitReference(ref).family,
-    });
-    expect(() => unitMaxStateFromAdapted('alpha', adapted)).not.toThrow();
-    const tonnage: number = design.tonnage;
     const access = freshAccess();
-    expect(() =>
-      enrollSoloWorkspace(
-        access,
-        companyWith({
-          id: 'alpha',
-          unitRef: ref,
-          unitSource: 'custom',
-          sourceVersion: 1,
-          name: 'Saved Bulwark',
-          tonnage,
-        }),
-        'snapshot',
-      ),
-    ).toThrow(
-      `Design ${ref} for "Saved Bulwark" is unavailable or unsupported.`,
+    enrollSoloWorkspace(
+      access,
+      companyWith({
+        id: 'alpha',
+        unitRef: ref,
+        unitSource: 'custom',
+        sourceVersion: 1,
+        name: 'Saved Bulwark',
+        tonnage: JSON.parse(data!).tonnage,
+      }),
+      'snapshot',
     );
-    expect(getPilotRepository().list()).toHaveLength(0);
-    expect(readCampaign(access.campaignId).kind).toBe('not_found');
-    const pinned = soloDatabase()
-      .prepare('SELECT COUNT(*) AS n FROM campaign_unit_assignment')
-      .get() as { readonly n: number };
-    expect(pinned.n).toBe(0);
+    const read = readCampaign(access.campaignId);
+    if (read.kind !== 'ok') throw new Error(read.kind);
+    expect(read.record.body.rosterProjection?.units[0]).toMatchObject({
+      unitId: 'alpha',
+      unitRef: ref,
+      unitSource: 'custom',
+    });
+  });
+
+  it('takes a saved custom aerospace fighter and pins its revision', () => {
+    const ref = saveStuka();
+    const data = resolveAssignedConstruction(soloDatabase(), {
+      unitRef: ref,
+      unitSource: 'custom',
+      sourceVersion: 1,
+    });
+    const access = freshAccess();
+    enrollSoloWorkspace(
+      access,
+      companyWith({
+        id: 'alpha',
+        unitRef: ref,
+        unitSource: 'custom',
+        sourceVersion: 1,
+        name: 'Saved Stuka',
+        tonnage: JSON.parse(data!).tonnage,
+      }),
+      'snapshot',
+    );
+    const read = readCampaign(access.campaignId);
+    if (read.kind !== 'ok') throw new Error(read.kind);
+    expect(read.record.body.rosterProjection?.units[0]).toMatchObject({
+      unitRef: ref,
+      unitSource: 'custom',
+    });
   });
 
   it('still enrolls the catalog Manticore in the same company slot', () => {

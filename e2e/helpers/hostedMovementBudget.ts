@@ -5,28 +5,16 @@ import { expect, type Page } from '@playwright/test';
 
 import { plotGroundRoute } from './interactiveQuickSkirmish';
 
-/** Unit ids the 1v1 lobby roster assigns, and their stock MP.
- * Local data: walk at public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json:50
- * and 3-succession-wars/standard/Marauder MAD-3R.json:50, both jump 0 (:51).
- * Pinned sources (goalPins in config/reference-policy/derivation.json):
- * - mm-data 50f7efef data/mekfiles/meks/3039u/Atlas AS7-D.mtf: mass:100 (:38),
- *   engine:300 Fusion Engine (:39), myomer:Standard (:41), walk mp:3 (:44),
- *   jump mp:0 (:45). Marauder MAD-3R.mtf in the same folder: mass:75 (:38),
- *   engine:300 Fusion Engine (:39), myomer:Standard (:41), walk mp:4 (:44),
- *   jump mp:0 (:45).
- * - MegaMek 48fcb2f64 megamek/src/megamek/common/loaders/MtfFile.java: jump MP
- *   is read from the file (:364); the walk mp line is skipped (:1722-1723) and
- *   the engine is built from its rating (:398, :403). Mek.java:1711 then sets
- *   walk to calculateWalk(), rating / tonnage (:1733): 300/100 = 3, 300/75 = 4.
- * - Run: neither unit has MASC or a supercharger, so Mek.java:1758 defers to
- *   Entity.java:4016, ceil(1.5 x walk): Atlas 5, Marauder 6. Both carry
- *   armor:Standard(Inner Sphere) (.mtf:47), so the hardened-armor reduction
- *   at Mek.java:1761 is zero (Mek.java:6670).
- * Turn one carries no heat, so these are the budgets.
+/**
+ * Unit ids of the 'Mechs the live match picks, and their stock MP.
+ * Both units' catalog files (public/data/units/battlemechs: Warhammer WHM-6R,
+ * BattleMaster BLR-1G) say walk 4 and jump 0. Neither has MASC or a
+ * supercharger, so MegaMek 48fcb2f64 Entity.java:4016 gives run
+ * ceil(1.5 x walk) = 6. Turn one carries no heat, so these are the budgets.
  */
 const ACTORS = {
-  atlas: { unitId: 'player-1-atlas-as7-d', walk: 3, run: 5 },
-  marauder: { unitId: 'opponent-1-marauder-mad-3r', walk: 4, run: 6 },
+  warhammer: { unitId: 'player-1-warhammer-whm-6r', walk: 4, run: 6 },
+  battlemaster: { unitId: 'opponent-1-battlemaster-blr-1g', walk: 4, run: 6 },
 } as const;
 
 export interface IHostedMovementBudget {
@@ -122,7 +110,7 @@ export async function removeHostedLeg(page: Page): Promise<void> {
 /** Read the actual cost with each mode selected, then remove the leg without submitting it. */
 export async function checkHostedMovementBudget(
   page: Page,
-  actor: 'atlas' | 'marauder',
+  actor: 'warhammer' | 'battlemaster',
 ): Promise<IHostedMovementBudget> {
   const { unitId, walk, run } = ACTORS[actor];
   await expect(page.getByTestId('unit-token-' + unitId)).toBeVisible();

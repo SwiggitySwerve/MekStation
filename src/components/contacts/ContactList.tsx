@@ -1,169 +1,150 @@
 import { useState } from 'react';
 
-import type { IContact, ContactStatus } from '@/types/vault';
+import type { IContact } from '@/types/vault';
 
-import { Card, Badge, Button, EmptyState } from '@/components/ui';
+import {
+  Badge,
+  Card,
+  ConfirmDialog,
+  EmptyState,
+  IconButton,
+} from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 
-import { ContactCardActions } from './ContactDeleteDialog';
-import {
-  formatLastSeen,
-  truncateFriendCode,
-  getDisplayName,
-  getStatusDisplay,
-  getAvatarInitials,
-  getAvatarColor,
-  ContactFilterStats,
-} from './ContactFilters';
+function getAvatarInitials(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  if (parts.length >= 2) {
+    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  }
+  return name.slice(0, 2).toUpperCase();
+}
+
+function getAvatarColor(id: string): string {
+  const colors = [
+    'bg-gradient-to-br from-cyan-600 to-cyan-800',
+    'bg-gradient-to-br from-violet-600 to-violet-800',
+    'bg-gradient-to-br from-emerald-600 to-emerald-800',
+    'bg-gradient-to-br from-amber-600 to-amber-800',
+    'bg-gradient-to-br from-rose-600 to-rose-800',
+    'bg-gradient-to-br from-sky-600 to-sky-800',
+    'bg-gradient-to-br from-fuchsia-600 to-fuchsia-800',
+    'bg-gradient-to-br from-teal-600 to-teal-800',
+  ];
+  let hash = 0;
+  for (let i = 0; i < id.length; i++) {
+    hash = (hash << 5) - hash + id.charCodeAt(i);
+    hash |= 0;
+  }
+  return colors[Math.abs(hash) % colors.length];
+}
 
 interface ContactCardProps {
   contact: IContact;
-  status: ContactStatus;
   isProcessing: boolean;
-  showDeleteConfirm: boolean;
   onEdit: () => void;
   onToggleTrust: () => void;
   onDelete: () => void;
-  onConfirmDelete: () => void;
-  onCancelDelete: () => void;
 }
 
+/**
+ * One contact: the name, the friend code once and whole, and the actions. A
+ * contact without a nickname or a name of their own is named by the code.
+ */
 function ContactCard({
   contact,
-  status,
   isProcessing,
-  showDeleteConfirm,
   onEdit,
   onToggleTrust,
   onDelete,
-  onConfirmDelete,
-  onCancelDelete,
 }: ContactCardProps): React.ReactElement {
-  const displayName = getDisplayName(contact);
-  const statusDisplay = getStatusDisplay(status);
-  const avatarColor = getAvatarColor(contact.id);
-  const initials = getAvatarInitials(displayName.primary);
+  const name = contact.nickname || contact.displayName;
+  const ownName =
+    name !== contact.displayName && contact.displayName !== contact.friendCode
+      ? contact.displayName
+      : null;
 
   return (
-    <Card
-      variant="dark"
-      className="group hover:border-border-theme relative overflow-hidden transition-all duration-200"
-    >
-      {/* Subtle gradient overlay on hover */}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-cyan-500/0 to-violet-500/0 transition-all duration-300 group-hover:from-cyan-500/5 group-hover:to-violet-500/5" />
-
-      <div className="relative flex items-start gap-4">
-        {/* Avatar */}
+    <Card variant="dark">
+      <div className="flex items-start gap-4">
         <div
-          className={`relative h-14 w-14 flex-shrink-0 rounded-xl ${avatarColor} flex items-center justify-center shadow-lg`}
+          aria-hidden="true"
+          className={`flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-xl ${getAvatarColor(contact.id)} shadow-lg`}
         >
-          <span className="text-lg font-bold text-white/90">{initials}</span>
-          {/* Status indicator dot */}
-          <div
-            className={`border-surface-base absolute -right-1 -bottom-1 h-4 w-4 rounded-full border-2 ${
-              status === 'online'
-                ? 'bg-emerald-500'
-                : status === 'syncing'
-                  ? 'animate-pulse bg-cyan-500'
-                  : status === 'connecting'
-                    ? 'animate-pulse bg-amber-500'
-                    : 'bg-surface-raised'
-            }`}
-          />
+          <span className="text-lg font-bold text-white/90">
+            {getAvatarInitials(name)}
+          </span>
         </div>
 
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h3 className="text-text-theme-primary truncate font-semibold">
-                  {displayName.primary}
-                </h3>
-                {contact.isTrusted && (
-                  <AppIcon name="shield-check" className="text-emerald-400" />
-                )}
-              </div>
-              {displayName.secondary && (
-                <p className="text-text-theme-muted truncate text-sm">
-                  {displayName.secondary}
-                </p>
-              )}
-            </div>
-
-            <Badge
-              variant={statusDisplay.variant}
-              size="sm"
-              className="flex-shrink-0"
-            >
-              {status === 'syncing' && (
-                <AppIcon name="sensors" className="mr-1 animate-pulse" />
-              )}
-              {statusDisplay.label}
-            </Badge>
+            <h2 className="text-text-theme-primary min-w-0 font-semibold break-words">
+              {name}
+            </h2>
+            {contact.isTrusted && (
+              <Badge variant="emerald" size="sm" className="flex-shrink-0">
+                Trusted
+              </Badge>
+            )}
           </div>
-
-          <div className="mt-2 flex items-center gap-2">
-            <span className="text-text-theme-muted bg-surface-raised/50 rounded px-2 py-0.5 font-mono text-xs">
-              {truncateFriendCode(contact.friendCode)}
-            </span>
-            <span className="text-text-theme-muted text-xs">
-              Last seen: {formatLastSeen(contact.lastSeenAt)}
-            </span>
-          </div>
-
+          {ownName && (
+            <p className="text-text-theme-secondary truncate text-sm">
+              {ownName}
+            </p>
+          )}
+          {name !== contact.friendCode && (
+            <p className="text-text-theme-primary mt-1 font-mono text-sm break-all">
+              {contact.friendCode}
+            </p>
+          )}
           {contact.notes && (
             <p className="text-text-theme-secondary mt-2 line-clamp-1 text-sm">
               {contact.notes}
             </p>
           )}
-
-          {!contact.isTrusted && (
-            <div className="mt-2 flex items-center gap-1.5 text-xs text-amber-400/80">
-              <AppIcon name="shield-alert" />
-              <span>Unverified</span>
-            </div>
-          )}
         </div>
       </div>
 
-      <ContactCardActions
-        isTrusted={contact.isTrusted}
-        isProcessing={isProcessing}
-        showDeleteConfirm={showDeleteConfirm}
-        onEdit={onEdit}
-        onToggleTrust={onToggleTrust}
-        onDelete={onDelete}
-        onConfirmDelete={onConfirmDelete}
-        onCancelDelete={onCancelDelete}
-      />
+      <div className="border-border-theme-subtle/50 mt-4 flex items-center justify-end gap-2 border-t pt-4">
+        <IconButton
+          icon="edit"
+          label="Edit nickname & notes"
+          onClick={onEdit}
+          disabled={isProcessing}
+        />
+        <IconButton
+          icon={contact.isTrusted ? 'shield-check' : 'shield-alert'}
+          label={contact.isTrusted ? 'Remove trust' : 'Mark as trusted'}
+          onClick={onToggleTrust}
+          disabled={isProcessing}
+          className={contact.isTrusted ? 'enabled:text-emerald-400' : ''}
+        />
+        <IconButton
+          icon="trash"
+          label="Delete contact"
+          onClick={onDelete}
+          disabled={isProcessing}
+          className="enabled:text-red-400/70 enabled:hover:text-red-400"
+        />
+      </div>
     </Card>
   );
 }
 
 export interface ContactListProps {
   contacts: IContact[];
-  contactStatuses: Record<string, ContactStatus>;
   onEdit: (contact: IContact) => void;
   onToggleTrust: (contact: IContact) => Promise<void>;
   onDelete: (contact: IContact) => Promise<void>;
-  onOpenAddDialog: () => void;
 }
 
 export function ContactList({
   contacts,
-  contactStatuses,
   onEdit,
   onToggleTrust,
   onDelete,
-  onOpenAddDialog,
 }: ContactListProps): React.ReactElement {
   const [processingId, setProcessingId] = useState<string | null>(null);
-  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
-
-  const trustedCount = contacts.filter((c) => c.isTrusted).length;
-  const onlineCount = Object.values(contactStatuses).filter(
-    (s) => s === 'online',
-  ).length;
+  const [deleting, setDeleting] = useState<IContact | null>(null);
 
   const handleToggleTrust = async (contact: IContact) => {
     setProcessingId(contact.id);
@@ -178,7 +159,7 @@ export function ContactList({
     setProcessingId(contact.id);
     try {
       await onDelete(contact);
-      setDeleteConfirmId(null);
+      setDeleting(null);
     } finally {
       setProcessingId(null);
     }
@@ -196,43 +177,37 @@ export function ContactList({
         }
         title="No contacts yet"
         message="Contacts are kept on this computer. MekStation cannot send them anything."
-        action={
-          <Button
-            variant="primary"
-            onClick={onOpenAddDialog}
-            leftIcon={<AppIcon name="add-person" />}
-            className="!bg-cyan-600 hover:!bg-cyan-500"
-          >
-            Add Your First Contact
-          </Button>
-        }
       />
     );
   }
 
   return (
     <>
-      <ContactFilterStats
-        onlineCount={onlineCount}
-        trustedCount={trustedCount}
-      />
-
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
         {contacts.map((contact) => (
           <ContactCard
             key={contact.id}
             contact={contact}
-            status={contactStatuses[contact.id] || 'offline'}
             isProcessing={processingId === contact.id}
-            showDeleteConfirm={deleteConfirmId === contact.id}
             onEdit={() => onEdit(contact)}
             onToggleTrust={() => handleToggleTrust(contact)}
-            onDelete={() => setDeleteConfirmId(contact.id)}
-            onConfirmDelete={() => handleDelete(contact)}
-            onCancelDelete={() => setDeleteConfirmId(null)}
+            onDelete={() => setDeleting(contact)}
           />
         ))}
       </div>
+      <ConfirmDialog
+        isOpen={deleting !== null}
+        title="Delete Contact?"
+        confirmLabel="Delete Contact"
+        busy={processingId !== null}
+        onCancel={() => setDeleting(null)}
+        onConfirm={() => {
+          if (deleting) void handleDelete(deleting);
+        }}
+      >
+        {deleting && (deleting.nickname || deleting.displayName)} is removed
+        from your contacts. This cannot be undone.
+      </ConfirmDialog>
     </>
   );
 }

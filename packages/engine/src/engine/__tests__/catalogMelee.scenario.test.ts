@@ -12,7 +12,6 @@ import type {
 
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { runPhysicalAttackForUnit } from '@/simulation/runner/phases/physicalAttackTurn';
 import { GameEventType, GamePhase, MovementType } from '@/types/gameplay';
 import { createUnitStuckEvent } from '@/utils/gameplay/gameEvents';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
@@ -23,6 +22,7 @@ import { chooseAIPhysicalAttack } from '../aiPhysicalAttack';
 import { toAIUnitState } from '../GameEngine.helpers';
 import { catalogBattle, type ICatalogBattleSetting } from './catalogBattle';
 import { recordEvent } from './recordEvent';
+import { runPhysicalAttackForUnit } from './runPhysicalAttackForUnit';
 import { simulatedDuel } from './simulatedDuel';
 import { hasFallen, hasMoved, hasShutDown } from './unitCircumstances';
 
@@ -210,7 +210,9 @@ describe('what both units did this turn', () => {
 });
 
 it('kicks with its real weight in a simulated battle', () => {
-  const kicks = simulatedDuel(1, ATLAS)
+  // Several battles: one alone may hold no kick that hits.
+  const kicks = [1, 2, 3]
+    .flatMap((seed) => simulatedDuel(seed, ATLAS))
     .filter(({ type }) => type === GameEventType.PhysicalAttackResolved)
     .map(({ payload }) => payload as IPhysicalAttackResolvedPayload)
     .filter(({ attackType, hit }) => attackType === 'kick' && hit);

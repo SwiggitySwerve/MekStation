@@ -1,0 +1,85 @@
+{
+  "id": "assault-flak-gun-emplacement-3025-fusion",
+  "chassis": "Assault Flak Gun Emplacement",
+  "model": "(3025) (Fusion)",
+  "unitType": "Building",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "ADVANCED",
+  "era": "SUCCESSION_WARS",
+  "year": 3025,
+  "tonnage": 0,
+  "buildingType": "Hardened",
+  "buildingClass": "Gun Emplacement",
+  "height": 1,
+  "constructionFactor": 150,
+  "armorPoints": 150,
+  "equipment": [
+    {
+      "id": "islongtomcannon",
+      "name": "ISLongTomCannon(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "searchlight",
+      "name": "Searchlight(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "islongtomcannonammo",
+      "name": "ISLongTomCannonAmmo",
+      "location": "Level 0"
+    },
+    {
+      "id": "islongtomcannonammo",
+      "name": "ISLongTomCannonAmmo",
+      "location": "Level 0"
+    },
+    {
+      "id": "islongtomcannonammo",
+      "name": "ISLongTomCannonAmmo",
+      "location": "Level 0"
+    },
+    {
+      "id": "islongtomcannonammo",
+      "name": "ISLongTomCannonAmmo",
+      "location": "Level 0"
+    },
+    {
+      "id": "islongtomcannonammo",
+      "name": "ISLongTomCannonAmmo",
+      "location": "Level 0"
+    },
+    {
+      "id": "islongtomcannonammo",
+      "name": "ISLongTomCannonAmmo",
+      "location": "Level 0"
+    },
+    {
+      "id": "islongtomcannonammo",
+      "name": "ISLongTomCannonAmmo",
+      "location": "Level 0"
+    },
+    {
+      "id": "islongtomcannonammo",
+      "name": "ISLongTomCannonAmmo",
+      "location": "Level 0"
+    },
+    {
+      "id": "islongtomcannonammo",
+      "name": "ISLongTomCannonAmmo",
+      "location": "Level 0"
+    },
+    {
+      "id": "islongtomcannonammo",
+      "name": "ISLongTomCannonAmmo",
+      "location": "Level 0"
+    },
+    {
+      "id": "fusion-powergenerator",
+      "name": "FUSION PowerGenerator:SIZE:16.0",
+      "location": "Level 0",
+      "size": 16
+    }
+  ],
+  "sourceTechType": "IS Level 3"
+}

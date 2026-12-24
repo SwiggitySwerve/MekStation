@@ -382,7 +382,7 @@ describe('multiplayer client', () => {
       matchId: 'm1',
       ts: nowIsoForTest(),
       code: 'INVALID_INTENT',
-      reason: 'Intent could not be applied.',
+      reason: 'That order is not possible now.',
       intentId,
     });
     expect(client.lifecycle().pendingIntentCount).toBe(0);
@@ -390,7 +390,7 @@ describe('multiplayer client', () => {
     expect(errors).toEqual([
       expect.objectContaining({
         code: 'INVALID_INTENT',
-        reason: 'Intent could not be applied.',
+        reason: 'That order is not possible now.',
       }),
     ]);
     client.close();
@@ -673,6 +673,45 @@ describe('multiplayer client', () => {
 
     expect(f.lastSocket().readyState).toBe(3);
   });
+
+  it.each([
+    ['stopped answering', true],
+    ['never opened', false],
+  ])(
+    'reconnects past a socket that %s and never reports its close',
+    (_name, opened) => {
+      const f = makeMockSocketFactory();
+      const closes: unknown[] = [];
+      const client = connect(
+        'ws://localhost/x',
+        'm1',
+        { playerId: 'p1', token: 'tok' },
+        { socketFactory: f.factory },
+      );
+      client.on('close', (reason) => closes.push(reason));
+      const dead = f.lastSocket();
+      // A peer that is gone answers no close handshake either.
+      dead.close = () => undefined;
+      if (opened) dead.fireOpen();
+
+      jest.advanceTimersByTime(HEARTBEAT_TIMEOUT_MS + 1);
+      expect(closes).toHaveLength(1);
+      jest.advanceTimersByTime(5_000);
+      const next = f.lastSocket();
+      expect(next).not.toBe(dead);
+      next.fireOpen();
+
+      // Whatever the dead socket still reports changes nothing.
+      dead.onopen?.({});
+      dead.onclose?.({});
+      expect(closes).toHaveLength(1);
+      expect(f.lastSocket()).toBe(next);
+      expect(next.sentRaw.map((raw) => JSON.parse(raw).kind)).toEqual([
+        'SessionJoin',
+      ]);
+      client.close();
+    },
+  );
 
   it('stays connected while the server is still talking', () => {
     // The control. A liveness deadline that fires regardless of traffic

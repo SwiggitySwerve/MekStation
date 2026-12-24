@@ -44,7 +44,6 @@ import {
   CAMPAIGN_ROSTER_STORE_NAME,
   CAMPAIGN_ROSTER_STORE_VERSION,
 } from '@/services/persistence/browserStoreNames';
-import { clientSafeStorage } from '@/stores/utils/clientSafeStorage';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 import type {
@@ -55,6 +54,7 @@ import type {
 
 import { generateId } from './campaignRosterStore.helpers';
 import { getCampaignStoreForRoster } from './campaignStoreAccessor';
+import { rosterWindowStorage } from './campaignWindowCopies';
 
 // Re-export the public type surface so existing importers
 // (`GameSessionPage.states.tsx`, `CampaignDashboardPage.utils.ts`, etc.)
@@ -261,7 +261,7 @@ export const useCampaignRosterStore = create<CampaignRosterStore>()(
     }),
     {
       name: CAMPAIGN_ROSTER_STORE_NAME,
-      storage: createJSONStorage(() => clientSafeStorage),
+      storage: createJSONStorage(() => rosterWindowStorage),
       // Version 3 backfills legacy placeholder roster units with canonical
       // representative refs. Version 2 added required `primaryRole` and
       // `rankIndex` fields. Existing v0/v1 entries get defaulted on load:

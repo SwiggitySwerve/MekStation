@@ -7,6 +7,7 @@
 
 import type { EngineType } from '@/types/construction/EngineType';
 import type {
+  SuperHeavyVehicleLocation,
   VehicleLocation,
   VTOLLocation,
 } from '@/types/construction/UnitLocation';
@@ -20,7 +21,8 @@ import type { TurretType } from '@/types/unit/VehicleInterfaces';
 /**
  * The locations a vehicle hit location roll can resolve to.
  *
- * `turret_2` is the second of two turrets; only a VTOL has a `rotor`.
+ * `turret_2` is the second of two turrets; only a VTOL has a `rotor`. Only a
+ * vehicle with six armor sides has corners, and it has no left or right side.
  */
 export type VehicleHitLocation =
   | 'front'
@@ -29,12 +31,41 @@ export type VehicleHitLocation =
   | 'rear'
   | 'turret'
   | 'turret_2'
-  | 'rotor';
+  | 'rotor'
+  | 'front_right'
+  | 'front_left'
+  | 'rear_right'
+  | 'rear_left';
+
+/** The four places only a six-sided vehicle has. */
+export type VehicleCornerLocation =
+  | SuperHeavyVehicleLocation.FRONT_RIGHT
+  | SuperHeavyVehicleLocation.FRONT_LEFT
+  | SuperHeavyVehicleLocation.REAR_RIGHT
+  | SuperHeavyVehicleLocation.REAR_LEFT;
+
+/** A place a vehicle carries armor, structure and weapons. */
+export type VehicleArmorLocation =
+  | VehicleLocation
+  | VTOLLocation
+  | VehicleCornerLocation;
 
 /**
  * Which arc the attacker hit from, relative to the target vehicle's facing.
  */
 export type VehicleAttackDirection = 'front' | 'left' | 'right' | 'rear';
+
+/** The side of a six-sided vehicle that faces an attacker. */
+export type VehicleSixSide =
+  | 'front'
+  | 'front_right'
+  | 'front_left'
+  | 'rear_right'
+  | 'rear_left'
+  | 'rear';
+
+/** SuperHeavyTank or LargeSupportTank: each has its own six-side table. */
+export type VehicleSixSideClass = 'superheavy' | 'large_support';
 
 /**
  * Outcome of a vehicle hit-location roll.
@@ -42,7 +73,7 @@ export type VehicleAttackDirection = 'front' | 'left' | 'right' | 'rear';
 export interface IVehicleHitLocationResult {
   readonly dice: readonly [number, number];
   readonly roll: number;
-  readonly direction: VehicleAttackDirection;
+  readonly direction: VehicleAttackDirection | VehicleSixSide;
   readonly location: VehicleHitLocation;
   /** True when the table entry marks a TAC (Through-Armor Critical) trigger. */
   readonly isTAC: boolean;
@@ -191,19 +222,15 @@ export interface IVehicleCombatState {
   /** Engine type used by vehicle critical-hit fuel-tank / engine-hit effects. */
   readonly engineType?: EngineType | string | number;
   /** Armor remaining per vehicle location. */
-  readonly armor: Readonly<
-    Partial<Record<VehicleLocation | VTOLLocation, number>>
-  >;
+  readonly armor: Readonly<Partial<Record<VehicleArmorLocation, number>>>;
   /** Internal structure remaining per vehicle location. */
-  readonly structure: Readonly<
-    Partial<Record<VehicleLocation | VTOLLocation, number>>
-  >;
+  readonly structure: Readonly<Partial<Record<VehicleArmorLocation, number>>>;
   /**
    * Locations built without armor. Absent when there are none. Armor a
    * campaign unit has already lost does not put a location here.
    */
-  readonly unarmoredLocations?: readonly (VehicleLocation | VTOLLocation)[];
-  readonly destroyedLocations: readonly (VehicleLocation | VTOLLocation)[];
+  readonly unarmoredLocations?: readonly VehicleArmorLocation[];
+  readonly destroyedLocations: readonly VehicleArmorLocation[];
   readonly motive: IMotiveDamageState;
   readonly turretLock: ITurretLockState;
   /**
@@ -239,7 +266,7 @@ export interface IVehicleCombatState {
  * Per-location damage resolution outcome for a vehicle.
  */
 export interface IVehicleLocationDamage {
-  readonly location: VehicleLocation | VTOLLocation;
+  readonly location: VehicleArmorLocation;
   readonly damage: number;
   readonly armorDamage: number;
   readonly structureDamage: number;

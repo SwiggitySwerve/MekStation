@@ -103,3 +103,58 @@ it('identifies a unit without abilities by the same string as before', () => {
     '["unit-1","atlas-as7-d","player","host","Atlas 1","pilot-1",3,4,[-2,1]]',
   );
 });
+
+it('sends a recorded pilot out with no Edge points when the mission plays without Edge', async () => {
+  fixture = await openRevisionFixture(() => ({
+    host: [{ unitId: 'unit-ace', unitRef: 'atlas-as7-d' }],
+    guest: [{ unitId: 'unit-guest', unitRef: 'marauder-mad-3r' }],
+  }));
+  applyCampaignPilotRecords(getSQLiteService().getDatabase(), {
+    campaignId: fixture.campaignId,
+    pilots: [
+      {
+        pilotId: 'pilot-unit-ace',
+        earned: 0,
+        unspent: 0,
+        recruit: { name: 'Ace', gunnery: 1, piloting: 2 },
+      },
+    ],
+  });
+  assert.ok(
+    getPilotRepository().addAbility('pilot-unit-ace', 'edge_when_tac').success,
+  );
+
+  const response = await post(
+    {
+      ...fixture.request,
+      config: { ...fixture.request.config, optionalRules: ['edge_off'] },
+    },
+    fixture.host,
+  );
+  assert.equal(response.status, 201, JSON.stringify(response.body));
+  const { matchId } = CreatedSchema.parse(response.body);
+  const ace = (await launchedUnits(fixture.store, matchId)).get('unit-ace');
+  expect(ace?.abilities).toEqual(['edge_when_tac']);
+  expect(ace).not.toHaveProperty('edgePointsRemaining');
+});
+
+it('sends every crew of a fatigue campaign out with its fatigue', async () => {
+  fixture = await openRevisionFixture(() => ({
+    host: [{ unitId: 'unit-ace', unitRef: 'atlas-as7-d', fatigue: 9 }],
+    guest: [{ unitId: 'unit-guest', unitRef: 'marauder-mad-3r' }],
+  }));
+
+  const response = await post(fixture.request, fixture.host);
+  assert.equal(response.status, 201, JSON.stringify(response.body));
+  const { matchId } = CreatedSchema.parse(response.body);
+  const launched = await launchedUnits(fixture.store, matchId);
+  expect(launched.get('unit-ace')?.crewFatigue).toEqual({ points: 9 });
+  expect(launched.get('unit-guest')?.crewFatigue).toEqual({ points: 0 });
+  const opponents = Array.from(launched.values()).filter(
+    (unit) => unit.side === 'opponent',
+  );
+  expect(opponents.length).toBeGreaterThan(0);
+  for (const opponent of opponents) {
+    expect(opponent.crewFatigue).toEqual({ points: 0 });
+  }
+});

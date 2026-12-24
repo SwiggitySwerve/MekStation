@@ -47,7 +47,7 @@ describe('ProtoMech build guidance', () => {
     expect(getProtoMechBuildGuidance(store.getState())).toEqual([]);
     render(<ProtoMechCustomizer store={store} />);
     expect(
-      screen.getByRole('button', { name: /Review ProtoMech checks, OK/ }),
+      screen.getByRole('button', { name: /Review ProtoMech checks, Ready/ }),
     ).toBeInTheDocument();
   });
 

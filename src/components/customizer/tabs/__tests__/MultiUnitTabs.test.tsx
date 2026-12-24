@@ -356,7 +356,7 @@ describe('MultiUnitTabs', () => {
       expect(screen.getByTestId('tab-bar')).toBeInTheDocument();
     });
 
-    it('hosts edit history in a layout slot and keeps its own row without one', () => {
+    it('hosts edit history in a layout slot and draws none without one', () => {
       mockGetUnitStore.mockReturnValue(
         createNewUnitStore({
           name: 'Slot Mech',
@@ -370,9 +370,8 @@ describe('MultiUnitTabs', () => {
         </MultiUnitTabs>,
       );
       expect(screen.queryByTestId('unit-edit-status-slot')).toBeNull();
-      expect(screen.getByRole('button', { name: 'Undo' })).toHaveTextContent(
-        'Undo',
-      );
+      expect(screen.queryByRole('group', { name: 'Edit history' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
       // Desktop names the save state beside Save, in the shared wording.
       expect(screen.getByTestId('unit-save-label')).toHaveTextContent(
         'Not in Library',

@@ -211,6 +211,8 @@ export function buildGameplayTokens(
   );
   return Object.entries(params.currentState.units).flatMap(
     ([unitId, state]) => {
+      // A unit that withdrew is off the map, and its hex is free.
+      if (state.hasRetreated) return [];
       const unitInfo = params.unitInfoLookup[unitId] || UNKNOWN_UNIT_INFO;
       const visibility = deriveTokenVisibility(
         params,

@@ -280,6 +280,21 @@ describe('getNumShares', () => {
     expect(getNumShares(makeEntry(), pilot, mockSystem)).toBe(expected);
   });
 
+  it('without shares for everyone, only counts those with a Mech pilot job', () => {
+    const limited = (overrides: Partial<ICampaignRosterEntry>) =>
+      getNumShares(makeEntry(overrides), null, mockSystem, false);
+    const tech = CampaignPersonnelRole.TECH;
+    expect(limited({ primaryRole: tech, rankIndex: 40 })).toBe(0);
+    expect(shares({ primaryRole: tech })).toBe(1);
+    expect(limited({ primaryRole: CampaignPersonnelRole.PILOT })).toBe(1);
+    expect(
+      limited({
+        primaryRole: tech,
+        secondaryRole: CampaignPersonnelRole.PILOT,
+      }),
+    ).toBe(1);
+  });
+
   it('adds one for each named officer rank up to their own', () => {
     expect(shares({ rankIndex: 30 })).toBe(1);
     expect(shares({ rankIndex: 31 })).toBe(2);

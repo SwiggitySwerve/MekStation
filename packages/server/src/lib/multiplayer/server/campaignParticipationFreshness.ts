@@ -4,8 +4,8 @@
  *
  * A participation record is a player saying "this force, this mission,
  * deploying or not". The campaign then keeps moving underneath it —
- * days advance, battles resolve, mechs are destroyed — and nothing
- * revisited that choice.
+ * days advance, battles resolve, mechs are destroyed or damaged so they
+ * must stay home — and nothing revisited that choice.
  *
  * The revision counter that looks like it should have caught this does
  * not: `ICampaignHostRegistryEntry.advanceRevision` is never called by
@@ -35,6 +35,24 @@
 import type { ICampaignParticipationRecord } from '@/lib/campaign/coop/campaignForceRecords';
 import type { ICampaignRosterUnit } from '@/types/campaign/CampaignSync';
 
+import { whyCampaignUnitStaysHome } from '@/lib/campaign/coop/missionForces';
+import { readCampaign } from '@/services/campaignPersistence/CampaignPersistenceService';
+import { getSQLiteService } from '@/services/persistence/SQLiteService';
+
+/**
+ * Reads the saved campaign once and answers whether damage keeps one of its
+ * units home. With no database or no readable record, no unit does.
+ */
+export function savedCampaignStaysHome(
+  campaignId: string,
+): (unitId: string) => boolean {
+  const saved = getSQLiteService().isInitialized()
+    ? readCampaign(campaignId)
+    : undefined;
+  const body = saved?.kind === 'ok' ? saved.record.body : undefined;
+  return (unitId) => whyCampaignUnitStaysHome(body, unitId) !== undefined;
+}
+
 /**
  * Whether a unit can still be taken on a mission.
  *
@@ -56,14 +74,17 @@ export function unitIsDeployable(
  *
  * A `command-hq` choice survives anything: that player is not putting
  * units on the map, so the state of their force cannot invalidate it.
- * Only a `deploy` choice depends on its units still existing.
+ * Only a `deploy` choice depends on its units still existing and on none
+ * of them staying home for its damage.
  */
 export function participationIsFresh(
   record: ICampaignParticipationRecord,
   rosterUnits: Readonly<Record<string, ICampaignRosterUnit>>,
+  unitStaysHome?: (unitId: string) => boolean,
 ): boolean {
   if (record.choice !== 'deploy') return true;
-  return (record.force?.unitIds ?? []).every((unitId) =>
-    unitIsDeployable(unitId, rosterUnits),
+  return (record.force?.unitIds ?? []).every(
+    (unitId) =>
+      unitIsDeployable(unitId, rosterUnits) && !unitStaysHome?.(unitId),
   );
 }

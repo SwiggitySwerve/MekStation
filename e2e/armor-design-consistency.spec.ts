@@ -151,10 +151,10 @@ test('armor designs retain distinct materials, common geometry and themed panels
       .size,
   ).toBe(3);
   for (const [name, color] of [
-    ['Petrol teal', 'rgb(14, 53, 61)'],
-    ['Field olive', 'rgb(42, 56, 30)'],
-    ['Classic slate', 'rgb(30, 41, 59)'],
-    ['Royal violet', 'rgb(44, 28, 71)'],
+    ['Petrol Teal', 'rgb(14, 53, 61)'],
+    ['Field Olive', 'rgb(42, 56, 30)'],
+    ['Classic Slate', 'rgb(30, 41, 59)'],
+    ['Royal Violet', 'rgb(44, 28, 71)'],
     ['Burgundy', 'rgb(62, 29, 48)'],
     ['Copper', 'rgb(63, 42, 27)'],
     ['Neon', 'rgb(15, 23, 42)'],
@@ -162,7 +162,7 @@ test('armor designs retain distinct materials, common geometry and themed panels
     ['Obsidian', 'rgb(22, 27, 34)'],
     ['Cobalt', 'rgb(9, 23, 55)'],
     ['Hangar', 'rgb(26, 23, 19)'],
-    ['Olive steel', 'rgb(22, 24, 18)'],
+    ['Olive Steel', 'rgb(22, 24, 18)'],
     ['Gunmetal', 'rgb(20, 24, 26)'],
   ]) {
     await page.goto('/settings#appearance');

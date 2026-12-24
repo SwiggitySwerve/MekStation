@@ -386,7 +386,7 @@ describe('frozen main-writer old saves', () => {
       expect(screen.queryByRole('button', { name: 'Save anyway' })).toBeNull();
       const dialog = screen.getByRole('dialog');
       expect(dialog.textContent).toBe(
-        `Save UnitChassis NameVariant DesignationSuggestConflicts with existing custom unitFull Unit Name:${state.chassis} ${state.model}CancelOverwrite`,
+        `Save UnitChassis NameVariant DesignationSuggestConflicts with existing custom unitFull Unit Name${state.chassis} ${state.model}CancelOverwrite`,
       );
       expect(
         within(dialog)

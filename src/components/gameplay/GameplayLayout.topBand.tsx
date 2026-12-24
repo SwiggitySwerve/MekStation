@@ -5,6 +5,7 @@ import type { ShellMode } from '@/types/gameplay/TacticalShellInterfaces';
 
 import { battleGoal } from '@/utils/gameplay/objectives/crippleVictory';
 
+import { viewerSideOf } from './GameplayLayout.types';
 import { ShellSlot } from './TacticalCommandShell';
 import {
   TacticalTurnRail,
@@ -76,7 +77,10 @@ export function GameplayTopBand({
         }
         phaseHelp={
           session.currentState.sequencedTurns
-            ? turnInstruction(session.currentState, playerSide)
+            ? turnInstruction(
+                session.currentState,
+                viewerSideOf({ shellMode, playerSide }),
+              )
             : undefined
         }
         goal={battleGoal(session.currentState, session.config.turnLimit)}

@@ -6,6 +6,7 @@ import { Era } from '@/types/enums/Era';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { MIXED_TECH_LABEL } from '@/utils/unit/unitTechLabel';
 
 // The service guards a unit's shape before caching it, so a unit payload needs
 // at least these fields; each test overrides only what it cares about.
@@ -554,6 +555,32 @@ describe('CanonicalUnitService', () => {
 
       expect(results.length).toBe(1);
       expect(results[0].techBase).toBe(TechBase.CLAN);
+    });
+
+    it('counts a mixed design as Mixed, not as its chassis side', async () => {
+      (global.fetch as jest.Mock).mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          units: [
+            ['pure', 'INNER_SPHERE'],
+            ['mixed', 'MIXED'],
+          ].map(([id, techBase]) => ({
+            id,
+            chassis: id,
+            model: 'X',
+            tonnage: 50,
+            techBase,
+            year: 3050,
+            path: `${id}.json`,
+          })),
+        }),
+      });
+
+      const pure = await service.query({ techBase: TechBase.INNER_SPHERE });
+      const mixed = await service.query({ techBase: MIXED_TECH_LABEL });
+
+      expect(pure.map((unit) => unit.id)).toEqual(['pure']);
+      expect(mixed.map((unit) => unit.id)).toEqual(['mixed']);
     });
 
     it('should filter by era', async () => {

@@ -32,6 +32,7 @@ import { soloOperationDesk } from '@/lib/campaign/battle/soloOperations';
 import { applySoloBattle } from '@/lib/campaign/battle/soloSettlement';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { GameSide, GameStatus } from '@/types/gameplay';
+import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
 
 import { inventorySqliteLinks } from '../../links/inventorySqliteLinks';
 import {
@@ -201,16 +202,19 @@ it.each(['snapshot', 'journal'] as const)(
         const loaded = loadSoloBattle(access, id);
         expect(loaded).toEqual(paused);
         const current = campaignActivation(loaded.session);
-        const actual =
-          current &&
-          loaded.session.currentState.units[current].side === GameSide.Opponent
-            ? stepSoloOpponent(access, id, loaded.session.events.length)
-            : commitSoloAction(
-                access,
-                id,
-                loaded.session.events.length,
-                chooseCampaignAction(loaded),
-              );
+        const enemysTurn =
+          pendingInitiativeWinner(loaded.session) === GameSide.Opponent ||
+          (!!current &&
+            loaded.session.currentState.units[current].side ===
+              GameSide.Opponent);
+        const actual = enemysTurn
+          ? stepSoloOpponent(access, id, loaded.session.events.length)
+          : commitSoloAction(
+              access,
+              id,
+              loaded.session.events.length,
+              chooseCampaignAction(loaded),
+            );
         expect(actual).toEqual(next);
         const finished = simulateSoloBattle(
           access,

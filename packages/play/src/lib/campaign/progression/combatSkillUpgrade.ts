@@ -11,11 +11,17 @@ import { SKILL_CATALOG } from '@/constants/campaign/skillCatalog';
 import { isValidSkillValue, MIN_SKILL_VALUE } from '@/constants/PilotConstants';
 import { entryAt } from '@/utils/indexed';
 
+import type { SkillTrainingTerms } from './skillTrainingCost';
+
 import { getSkillImprovementCostWithTraits } from './skillCostTraits';
 
 /** The campaign facts that change the price. */
 export type CampaignSkillTerms = Pick<ICampaignRosterEntry, 'traits'> &
-  Partial<Pick<ICampaignOptions, 'xpCostMultiplier'>>;
+  Partial<Pick<ICampaignOptions, 'xpCostMultiplier'>> &
+  SkillTrainingTerms & {
+    /** The campaign's balance, which pays for training in C-bills. */
+    readonly funds?: number;
+  };
 
 /**
  * XP to lower `rating` by one, or undefined when there is no such step: the

@@ -1,4 +1,4 @@
-import { Era, getEraForYear } from '@/types/temporal/Era';
+import { Era, getEraForYear, getUnitEra } from '@/types/temporal/Era';
 
 import { mapRawIndexEntry } from '../unitIndexMapper';
 import { datedMechRow } from './eraLabels.test-helpers';
@@ -49,4 +49,12 @@ it('ignores a mech folder bucket that disagrees with its year', () => {
 it('keeps a row with no year without assigning an era', () => {
   const { year: _year, ...undated } = datedMechRow;
   expect(mapRawIndexEntry(undated).era).toBeUndefined();
+});
+
+it('takes a unit era from its year, and the stored label only without one', () => {
+  expect(getUnitEra(3075, 'CIVIL_WAR')).toBe(Era.JIHAD);
+  for (const year of [undefined, null, '3075', NaN, 0, -1, 3075.5]) {
+    expect(getUnitEra(year, 'CIVIL_WAR')).toBe('CIVIL_WAR');
+    expect(getUnitEra(year)).toBeUndefined();
+  }
 });

@@ -7,7 +7,17 @@ import type {
 
 import { BattleConditionsControls } from '@/components/gameplay/BattleConditionsControls';
 import { Button, Card, Select } from '@/components/ui';
-import { BATTLE_SETUP_RULES } from '@/constants/scenario/battleSetupRules';
+import { Disclosure } from '@/components/ui/Disclosure';
+import { Switch } from '@/components/ui/Switch';
+import {
+  BATTLE_SETUP_RULES,
+  CORE_RULES,
+  CORE_RULES_HEADING,
+  isSetupRuleOn,
+  ruleGroupTitle,
+  withSetupRule,
+  type IBattleSetupRule,
+} from '@/constants/scenario/battleSetupRules';
 import { expectedOpponentBV } from '@/lib/quick-game/quickGameOpponent';
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';
 import { BiomeType } from '@/types/scenario';
@@ -211,59 +221,12 @@ function BattleModifiersControl({
   );
 }
 
-interface RuleSwitchProps {
-  readonly id: string;
-  readonly label: string;
-  readonly description: string;
-  readonly checked: boolean;
-  readonly onChange: (checked: boolean) => void;
-}
-
-function RuleSwitch({
-  id,
-  label,
-  description,
-  checked,
-  onChange,
-}: RuleSwitchProps): React.ReactElement {
-  return (
-    <div className="flex items-center justify-between gap-4">
-      <div>
-        <label
-          className="text-text-theme-secondary text-sm font-medium"
-          htmlFor={id}
-        >
-          {label}
-        </label>
-        <p className="text-text-theme-muted mt-0.5 text-xs">{description}</p>
-      </div>
-      <button
-        id={id}
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        onClick={() => onChange(!checked)}
-        className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
-          checked ? 'bg-cyan-500' : 'bg-surface-raised'
-        }`}
-      >
-        <span
-          className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white transition-transform ${
-            checked ? 'translate-x-5' : ''
-          }`}
-        />
-      </button>
-    </div>
-  );
-}
-
 function NegativeModifiersToggle({
   config,
   setScenarioConfig,
 }: ScenarioControlProps): React.ReactElement {
   return (
-    <RuleSwitch
-      id="quick-game-negative-modifiers"
+    <Switch
       label="Allow Negative Modifiers"
       description="Include modifiers that work against you"
       checked={config?.allowNegativeModifiers ?? true}
@@ -279,24 +242,27 @@ function BattleRulesControl({
   setScenarioConfig,
 }: ScenarioControlProps): React.ReactElement {
   const chosen = config?.optionalRules ?? [];
+  const ruleSwitch = (rule: IBattleSetupRule) => (
+    <Switch
+      key={rule.id}
+      label={rule.label}
+      description={rule.description}
+      checked={isSetupRuleOn(rule, chosen)}
+      onChange={(checked) =>
+        setScenarioConfig({
+          optionalRules: withSetupRule(rule, checked, chosen),
+        })
+      }
+    />
+  );
   return (
     <>
-      {BATTLE_SETUP_RULES.map(({ id, label, description }) => (
-        <RuleSwitch
-          key={id}
-          id={`quick-game-${id}`}
-          label={label}
-          description={description}
-          checked={chosen.includes(id)}
-          onChange={(checked) =>
-            setScenarioConfig({
-              optionalRules: checked
-                ? [...chosen, id]
-                : chosen.filter((rule) => rule !== id),
-            })
-          }
-        />
-      ))}
+      {BATTLE_SETUP_RULES.map(ruleSwitch)}
+      <Disclosure
+        title={ruleGroupTitle(CORE_RULES_HEADING, CORE_RULES, chosen)}
+      >
+        <div className="space-y-6">{CORE_RULES.map(ruleSwitch)}</div>
+      </Disclosure>
     </>
   );
 }

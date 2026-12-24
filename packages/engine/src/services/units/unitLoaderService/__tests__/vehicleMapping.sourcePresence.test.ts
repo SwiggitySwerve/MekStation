@@ -62,7 +62,8 @@ describe('stated jump MP', () => {
     const saved = { ...save(mapToVehicleState(source)), id: 'custom-jump' };
     expect(saved.movement.jumpMP).toBe(0);
     const recorded = projectCustomCombatSnapshot(saved);
-    expect(recorded?.movement).toEqual({ cruiseMP: 4, flankMP: 6 });
+    expect(recorded).toHaveProperty('movement', { cruiseMP: 4, flankMP: 6 });
+    expect(recorded).not.toHaveProperty('movement.jumpMP');
     expect(recordedCustomCombatSnapshotSchema.safeParse(recorded).success).toBe(
       true,
     );

@@ -213,10 +213,7 @@ function prisonerChoiceWarnings(
   days: number,
   stores: ICampaignDayStores,
 ): readonly IDayWarning[] {
-  const decision = openPrisonerDecision(
-    campaign,
-    stores.roster.getState().pilots,
-  );
+  const decision = openPrisonerDecision(campaign, stores.roster.getState());
   const passes =
     decision &&
     Array.from({ length: days }, (_, index) =>

@@ -15,7 +15,9 @@ const LOCAL_WORKERS = 3;
 
 /** Jest options whose value is the next argument, so that is not a file. */
 const TAKES_VALUE =
-  /^(?:-[tcwm]|--(?:testNamePattern|maxWorkers|config|shard|testTimeout|outputFile|reporters|seed|selectProjects|cacheDirectory|maxConcurrency|workerIdleMemoryLimit))$/;
+  /^(?:-[tcwm]|--(?:testNamePattern|maxWorkers|config|shard|testTimeout|outputFile|reporters|seed|cacheDirectory|maxConcurrency|workerIdleMemoryLimit))$/;
+/** Jest takes every word after these, up to the next option, as a project name. */
+const TAKES_NAMES = /^--(?:selectProjects|ignoreProjects)(?:=.*)?$/;
 /** Options that pick files themselves, or run no test at all. */
 const PICKS_FILES =
   /^(?:-o|--(?:onlyChanged|onlyFailures|changedSince|lastCommit|findRelatedTests|watch|listTests|showConfig|help|version|clearCache|testPathPatterns?)(?:=.*)?)$/;
@@ -28,11 +30,41 @@ export const isHosted = (env = process.env) =>
 
 /** Whether these Jest arguments leave every file in: no path and no picker. */
 export function runsEveryFile(args) {
-  return !args.some(
-    (arg, i) =>
-      PICKS_FILES.test(arg) ||
-      (!arg.startsWith('-') && !TAKES_VALUE.test(args[i - 1] ?? '')),
-  );
+  let names = false;
+  return !args.some((arg, i) => {
+    if (!arg.startsWith('-'))
+      return !names && !TAKES_VALUE.test(args[i - 1] ?? '');
+    names = TAKES_NAMES.test(arg);
+    return PICKS_FILES.test(arg);
+  });
+}
+
+/** The Jest command, as opposed to a worker or a tool that loads the config. */
+const JEST_CLI = /[\\/](?:\.bin[\\/]jest|jest(?:-cli)?[\\/]bin[\\/]jest\.js)$/;
+/** Another config picks its own files; `--all` says that everything is meant. */
+const CHOSEN = /^(?:--all|(?:-c|--config)(?:=.*)?)$/;
+
+/** Set by a script that has already decided that its Jest run may start. */
+export const CHECKED_ENV = 'MEK_JEST_CHECKED';
+
+/**
+ * Why `npx jest` with these `process.argv` may not start, or null. Only a
+ * local run of the Jest command that leaves every file in is refused.
+ */
+export function bareRunRefusal(argv, env = process.env) {
+  const [, command = '', ...args] = argv;
+  const allowed =
+    !JEST_CLI.test(command) ||
+    isHosted(env) ||
+    env[CHECKED_ENV] ||
+    args.some((arg) => CHOSEN.test(arg)) ||
+    !runsEveryFile(args);
+  if (allowed) return null;
+  return [
+    'This would run every test. Nothing ran.',
+    'Tests of what you changed: npm run test:changed',
+    'Or name test files before any --selectProjects. All of them: npm test -- --all',
+  ].join('\n');
 }
 
 /** `args` with a worker limit, unless they already set one. */

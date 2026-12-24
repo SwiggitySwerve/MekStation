@@ -1,4 +1,5 @@
 /** The player's pilot assignments on the live campaign roster. */
+import { crewTradeRefusal } from '@/lib/campaign/personnel/crewTrade';
 import { isRosterPilotDeployable } from '@/lib/campaign/personnel/statusRules';
 
 import type { ICommandActionResult } from './campaignCommandActions';
@@ -28,7 +29,8 @@ export function assignCampaignPilot(
   const refusal = rosterRefusal();
   if (refusal) return { applied: false, reason: refusal };
   const roster = useCampaignRosterStore.getState();
-  if (!roster.units.some((unit) => unit.unitId === unitId))
+  const unit = roster.units.find((entry) => entry.unitId === unitId);
+  if (!unit)
     return { applied: false, reason: 'That unit is not on the roster.' };
   const pilot = roster.pilots.find((entry) => entry.pilotId === pilotId);
   if (!pilot)
@@ -37,6 +39,13 @@ export function assignCampaignPilot(
     return { applied: false, reason: `${pilot.pilotName} cannot deploy.` };
   if (roster.getUnitReadiness(unitId) === 'Destroyed')
     return { applied: false, reason: 'That unit is destroyed.' };
+  const limits = getCampaignStore().getState().campaign?.unitMaxStates;
+  const wrongTrade = crewTradeRefusal(
+    pilot,
+    unit.unitName,
+    limits?.[unitId]?.crewRole,
+  );
+  if (wrongTrade) return { applied: false, reason: wrongTrade };
   roster.assignPilot(unitId, pilotId);
   useCampaignPersistenceStore.getState().markDirty();
   return { applied: true };

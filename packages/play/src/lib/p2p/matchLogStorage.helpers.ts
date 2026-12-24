@@ -10,7 +10,6 @@ import {
   type IMatchLogFlushInfo,
   type IMatchMetadataRecord,
   type IMatchMetadataUpsert,
-  type IPurgeOldMatchesResult,
   type MatchLogStoreName,
 } from './matchLogStorageSchema';
 
@@ -19,58 +18,6 @@ export interface IPendingEventWrite {
   readonly outcomePublication?: IPendingOutcomePublication;
   readonly resolve: (record: IMatchEventRecord) => void;
   readonly reject: (error: Error) => void;
-}
-
-/** Completion metadata must never get ahead of the persisted terminal event. */
-export function purgeOldMatchesInDatabase(
-  db: IDBDatabase,
-  now: string,
-  retentionMs: number,
-): Promise<IPurgeOldMatchesResult> {
-  const nowMs = Date.parse(now);
-  const cutoff = (Number.isFinite(nowMs) ? nowMs : Date.now()) - retentionMs;
-  return new Promise<IPurgeOldMatchesResult>((resolve, reject) => {
-    const transaction = db.transaction(
-      [
-        MATCH_LOG_STORES.MATCHES,
-        MATCH_LOG_STORES.MATCH_EVENTS,
-        MATCH_LOG_STORES.OUTCOME_PUBLICATIONS,
-      ],
-      'readwrite',
-    );
-    const matchesStore = transaction.objectStore(MATCH_LOG_STORES.MATCHES);
-    const eventsStore = transaction.objectStore(MATCH_LOG_STORES.MATCH_EVENTS);
-    const purgedMatchIds: string[] = [];
-    let purgedEventCount = 0;
-    const cursorRequest = matchesStore.openCursor();
-    cursorRequest.onsuccess = () => {
-      const cursor = cursorRequest.result;
-      if (!cursor) return;
-      const metadata = cursor.value as IMatchMetadataRecord;
-      if (shouldPurgeMatch(metadata, cutoff)) {
-        const range = matchSequenceRange(metadata.matchId);
-        purgedMatchIds.push(metadata.matchId);
-        const countRequest = eventsStore.count(range);
-        countRequest.onsuccess = () => {
-          purgedEventCount += countRequest.result;
-          eventsStore.delete(range);
-        };
-        transaction
-          .objectStore(MATCH_LOG_STORES.OUTCOME_PUBLICATIONS)
-          .delete(
-            IDBKeyRange.bound([metadata.matchId, ''], [metadata.matchId, []]),
-          );
-        cursor.delete();
-      }
-      cursor.continue();
-    };
-    transaction.oncomplete = () =>
-      resolve({ purgedMatchIds, purgedEventCount });
-    transaction.onerror = () =>
-      reject(toStorageError('Failed to purge old matches', transaction.error));
-    transaction.onabort = () =>
-      reject(toStorageError('Old match purge aborted', transaction.error));
-  });
 }
 
 export function migrateMatchLogDatabase(
@@ -103,22 +50,31 @@ export function migrateMatchLogDatabase(
   });
 }
 
+/**
+ * Writes a batch of events, with the outcome publication of a terminal event
+ * in the same transaction, and the matches' last activity in a second one.
+ *
+ * Without such a publication the events need no answer, so their transaction is
+ * committed at once. Left to commit by itself it waits until every answer has
+ * reached the page, and a page that closes before then loses the whole batch.
+ */
 export function persistBatchInTransaction(
   db: IDBDatabase,
   batch: readonly IPendingEventWrite[],
   onFlushTransaction?: (info: IMatchLogFlushInfo) => void,
 ): Promise<void> {
   return new Promise<void>((resolve, reject) => {
+    const terminal = batch.some((write) => write.outcomePublication);
     const transaction = db.transaction(
       [
         MATCH_LOG_STORES.MATCH_EVENTS,
-        MATCH_LOG_STORES.MATCHES,
-        MATCH_LOG_STORES.OUTCOME_PUBLICATIONS,
+        ...(terminal ? [MATCH_LOG_STORES.OUTCOME_PUBLICATIONS] : []),
       ],
       'readwrite',
     );
+    const matches = db.transaction(MATCH_LOG_STORES.MATCHES, 'readwrite');
     const eventStore = transaction.objectStore(MATCH_LOG_STORES.MATCH_EVENTS);
-    const matchStore = transaction.objectStore(MATCH_LOG_STORES.MATCHES);
+    const matchStore = matches.objectStore(MATCH_LOG_STORES.MATCHES);
     const latestSavedAtByMatch = new Map<string, string>();
 
     try {
@@ -173,25 +129,33 @@ export function persistBatchInTransaction(
         recordCount: batch.length,
         matchIds: Array.from(latestSavedAtByMatch.keys()),
       });
+      if (!terminal) transaction.commit();
     } catch (error) {
       transaction.abort();
+      matches.abort();
       reject(toStorageError('Failed to persist match event batch', error));
       return;
     }
 
-    transaction.oncomplete = () => {
-      resolve();
-    };
-    transaction.onerror = () => {
+    Promise.all([stored(transaction), stored(matches)]).then(
+      () => resolve(),
+      reject,
+    );
+  });
+}
+
+/** Resolves when the event transaction is stored, rejects when it is not. */
+function stored(transaction: IDBTransaction): Promise<void> {
+  return new Promise((resolve, reject) => {
+    transaction.oncomplete = () => resolve();
+    transaction.onerror = () =>
       reject(
         toStorageError('Match event transaction failed', transaction.error),
       );
-    };
-    transaction.onabort = () => {
+    transaction.onabort = () =>
       reject(
         toStorageError('Match event transaction aborted', transaction.error),
       );
-    };
   });
 }
 
@@ -252,17 +216,6 @@ export function deleteEventsForMatchInDatabase(
   });
 }
 
-function shouldPurgeMatch(
-  metadata: IMatchMetadataRecord,
-  cutoff: number,
-): boolean {
-  if (metadata.status !== 'completed') {
-    return false;
-  }
-  const lastActivityMs = Date.parse(metadata.lastActivity);
-  return Number.isFinite(lastActivityMs) && lastActivityMs < cutoff;
-}
-
 export function requestToPromise<T>(
   request: IDBRequest<T>,
   errorMessage: string,
@@ -275,14 +228,6 @@ export function requestToPromise<T>(
       reject(toStorageError(errorMessage, request.error));
     };
   });
-}
-
-export function scheduleNextFrame(callback: () => void): void {
-  if (typeof globalThis.requestAnimationFrame === 'function') {
-    globalThis.requestAnimationFrame(() => callback());
-    return;
-  }
-  globalThis.setTimeout(callback, 0);
 }
 
 export function toStorageError(message: string, cause: unknown): Error {

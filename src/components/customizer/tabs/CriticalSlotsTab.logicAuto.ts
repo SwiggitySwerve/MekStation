@@ -31,6 +31,7 @@ interface AssignmentActionArgs {
   readonly readOnly: boolean;
   readonly equipment: EquipmentList;
   readonly engineType: EngineType;
+  readonly engineRating: number;
   readonly gyroType: GyroType;
   readonly armActuators?: ArmActuatorConfig;
   readonly cockpitType?: string;
@@ -78,6 +79,7 @@ export function runFillAction(args: AssignmentActionArgs): void {
     fillUnhittableSlots(
       args.equipment,
       args.engineType,
+      args.engineRating,
       args.gyroType,
       args.configuration,
       args.armActuators,
@@ -93,6 +95,7 @@ export function runCompactAction(args: AssignmentActionArgs): void {
     compactEquipmentSlots(
       args.equipment,
       args.engineType,
+      args.engineRating,
       args.gyroType,
       args.configuration,
       args.isOmni,
@@ -109,6 +112,7 @@ export function runSortAction(args: AssignmentActionArgs): void {
     sortEquipmentBySize(
       args.equipment,
       args.engineType,
+      args.engineRating,
       args.gyroType,
       args.configuration,
       args.isOmni,
@@ -123,6 +127,7 @@ export function scheduleAutoFillUnhittables({
   readOnly,
   equipment,
   engineType,
+  engineRating,
   gyroType,
   armActuators,
   cockpitType,
@@ -142,6 +147,7 @@ export function scheduleAutoFillUnhittables({
       fillUnhittableSlots(
         equipment,
         engineType,
+        engineRating,
         gyroType,
         configuration,
         armActuators,
@@ -162,6 +168,7 @@ function chooseAutoOrganizeResult({
   autoModeSettings,
   equipment,
   engineType,
+  engineRating,
   gyroType,
   armActuators,
   cockpitType,
@@ -175,6 +182,7 @@ function chooseAutoOrganizeResult({
     return sortEquipmentBySize(
       equipment,
       engineType,
+      engineRating,
       gyroType,
       configuration,
       isOmni,
@@ -186,6 +194,7 @@ function chooseAutoOrganizeResult({
     return compactEquipmentSlots(
       equipment,
       engineType,
+      engineRating,
       gyroType,
       configuration,
       isOmni,
@@ -215,6 +224,7 @@ export function scheduleAutoOrganizeEquipment({
   readOnly,
   equipment,
   engineType,
+  engineRating,
   gyroType,
   armActuators,
   cockpitType,
@@ -237,6 +247,7 @@ export function scheduleAutoOrganizeEquipment({
         autoModeSettings,
         equipment,
         engineType,
+        engineRating,
         gyroType,
         armActuators,
         cockpitType,

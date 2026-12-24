@@ -37,7 +37,7 @@ import {
   MovementType,
   type IGameEvent,
 } from '@/types/gameplay';
-import { formatUnitReference } from '@/types/unit/UnitIndex';
+import { formatUnitReference, type UnitFamily } from '@/types/unit/UnitIndex';
 import { deriveState } from '@/utils/gameplay/gameState';
 import { hexNeighbor } from '@/utils/gameplay/hexMath';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
@@ -90,7 +90,7 @@ export function aerospaceEditorState(ref: string) {
 /** Save to the production library as revision 1 and return its combat ref. */
 export function saveToLibrary(
   data: { readonly chassis?: string; readonly variant?: string },
-  family: 'vehicles' | 'aerospace',
+  family: Exclude<UnitFamily, 'protomechs' | 'capital' | 'gunemplacements'>,
 ): string {
   const created = getUnitRepository().create({
     chassis: data.chassis ?? '',

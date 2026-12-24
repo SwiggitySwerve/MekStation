@@ -10,7 +10,7 @@ npm run test:changed -- --list       # say what it would run
 
 It runs the tests named after a changed file and the tests that import it, and says why it picked each one. When that is more than 25 files it runs nothing and names the sections to pick from. It does not find a test that reaches your change only through other modules. For such a change, also run the section it belongs to.
 
-On your own machine, a whole package or everything needs `--all`. Without it the command lists the sections. At most three test runs work at once on one machine, and further ones wait. CI has none of these limits, because it sets `CI`. `npx jest` skips them all, so always give it a file.
+On your own machine, a whole package or everything needs `--all`. Without it the command lists the sections. At most three test runs work at once on one machine, and further ones wait. CI has none of these limits, because it sets `CI`. A bare `npx jest` that would run every test is refused too ([`jest.config.js`](../../jest.config.js)); it takes no slot, so prefer `npm run test:changed`. Name test files before `--selectProjects`: Jest reads the words after it as project names.
 
 ## Run one package's tests
 

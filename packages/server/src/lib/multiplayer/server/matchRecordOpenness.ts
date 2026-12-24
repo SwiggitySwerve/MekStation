@@ -12,6 +12,7 @@ import type {
   IGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
 
+import { isUnknownMinefield } from '@/lib/battle-session/hiddenMinefields';
 import { filterSealedChoices } from '@/lib/battle-session/sealedChoices';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { itemAt } from '@/utils/indexed';
@@ -33,10 +34,11 @@ export const fogRefused = (): IMatchRecordRefusal =>
 
 const NOBODY: ReadonlySet<string> = new Set();
 
+/** What the openness rules read of an entry. */
+type IOpennessEntry = Pick<IMatchRecordEntry, 'sequence' | 'event'>;
+
 /** The first order in `entries` that its side has not shown yet. */
-function firstSealedChoice(
-  entries: readonly IMatchRecordEntry[],
-): number | null {
+function firstSealedChoice(entries: readonly IOpennessEntry[]): number | null {
   const open = filterSealedChoices(
     { events: entries.map(({ event }) => event) },
     NOBODY,
@@ -70,7 +72,7 @@ export function openEntries(
  * locked parts of docs/SHARED-GAMES-DESIGN.md to settle.
  */
 export function hiddenInformation(
-  entries: readonly IMatchRecordEntry[],
+  entries: readonly IOpennessEntry[],
   state: IGameState | null | undefined,
 ): IMatchRecordRefusal | null {
   const opening = entries.find(
@@ -92,7 +94,7 @@ export function hiddenInformation(
       `This build cannot play the record, so it cannot tell whether it hides anything. ${NOT_YET}`,
     );
   return Object.values(state.minefields ?? {}).some(
-    (mines) => mines.hidden && !mines.revealed && !mines.detonated,
+    (mines) => isUnknownMinefield(mines) && !mines.detonated,
   )
     ? refused(
         'hidden-information',

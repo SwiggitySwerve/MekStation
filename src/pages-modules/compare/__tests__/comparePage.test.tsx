@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { renderToString } from 'react-dom/server.node';
 
 import ComparePage from '@/pages/compare';
@@ -50,9 +50,9 @@ describe('ComparePage', () => {
       screen.getByRole('textbox', { name: 'Search units to compare' }),
     ).toBeInTheDocument();
     expect(screen.queryByTestId('design-view')).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Stock Units' })).toHaveAttribute(
-      'aria-current',
-      'page',
+    expect(screen.getByRole('tab', { name: 'Stock Units' })).toHaveAttribute(
+      'aria-selected',
+      'true',
     );
   });
 
@@ -70,9 +70,9 @@ describe('ComparePage', () => {
         base: { kind: 'stock', id: 'Atlas AS7-D' },
       }),
     );
-    expect(screen.getByRole('link', { name: 'Saved Design' })).toHaveAttribute(
-      'aria-current',
-      'page',
+    expect(screen.getByRole('tab', { name: 'Saved Design' })).toHaveAttribute(
+      'aria-selected',
+      'true',
     );
   });
 
@@ -116,11 +116,14 @@ describe('ComparePage', () => {
   it('keeps the saved design mode compact with short mode labels', () => {
     router.query = { mode: 'design' };
     render(<ComparePage />);
-    const modes = screen.getByRole('navigation', { name: 'Comparison mode' });
-    const labels = Array.from(modes.querySelectorAll('a')).map(
-      (link) => link.textContent,
-    );
-    expect(labels).toEqual(['Stock Units', 'Saved Design']);
+    const modes = screen.getByRole('tablist', { name: 'Comparison mode' });
+    const tabs = within(modes).getAllByRole('tab');
+    expect(tabs.map((tab) => tab.textContent)).toEqual([
+      'Stock Units',
+      'Saved Design',
+    ]);
+    fireEvent.click(tabs[0]);
+    expect(router.push).toHaveBeenCalledWith('/compare');
     expect(screen.getByTestId('page-title')).toHaveTextContent(
       'Unit Comparison',
     );

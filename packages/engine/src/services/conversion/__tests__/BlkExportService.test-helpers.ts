@@ -96,6 +96,7 @@ export const createMockVehicleState = (
   structureType: VehicleStructureType.STANDARD,
   crewSize: 0,
   passengerSlots: 0,
+  extraCrewSeats: 0,
   barRating: null,
   powerAmpWeight: 0,
   equipment: [],

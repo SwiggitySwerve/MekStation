@@ -125,7 +125,7 @@ jobs:
           test -d desktop/dist || { echo "Missing desktop/dist"; exit 1; }
           test -f .next/standalone/.next/BUILD_ID || { echo "Missing .next/standalone/.next/BUILD_ID"; exit 1; }
 
-      - name: Prepare the standalone copy for Electron
+      - name: Prepare the standalone server for Electron
         working-directory: desktop
         shell: bash
         run: npm run rebuild:next-standalone
@@ -158,3 +158,11 @@ jobs:
         working-directory: desktop
         shell: bash
         run: npm run test:packaged-security -- --output-dir=release
+
+      # Starts the unpacked app with an empty profile: its server answers, its
+      # window loads the app, and it quits without leaving the server behind.
+      - name: Start the packaged app
+        working-directory: desktop
+        shell: bash
+        timeout-minutes: 8
+        run: node scripts/smoke-packaged-app.js

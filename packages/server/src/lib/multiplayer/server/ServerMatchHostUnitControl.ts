@@ -24,6 +24,7 @@ import type { IServerMessage } from '@/types/multiplayer/Protocol';
 import {
   fieldCommands,
   matchUnitOwners,
+  missionSlotId,
   type ICommandedUnit,
   type UnitOwners,
 } from '@/lib/multiplayer/unitCommand';
@@ -46,9 +47,6 @@ interface ICrew {
   /** Seat of each player; null in a co-op mission, which has no seats. */
   readonly slots: ReadonlyMap<string, string> | null;
 }
-
-/** P1A missions persist participant identities without lobby seats. */
-export const missionSlotId = (playerId: string): string => `coop:${playerId}`;
 
 interface IUnitControlSituation {
   readonly hostPlayerId: string;
@@ -263,14 +261,21 @@ export class ServerMatchHostUnitControl {
    * Commanders who are away and have no reconnect time running yet. In a
    * hosted match only those a connected teammate could stand in for: the
    * battle waits for the others, because their time would end in defeat.
+   * After a restart all of them, once any seated player is connected: each
+   * is awaited as one who just lost the connection.
    */
-  unannouncedAbsentees(): readonly string[] {
+  unannouncedAbsentees(restarted: boolean): readonly string[] {
     const connected = this.host.connectedSince();
+    const slots = this.crew?.slots;
+    const opened =
+      restarted &&
+      Array.from(slots?.keys() ?? []).some((id) => connected.has(id));
     return this.commanders().filter(
       (playerId) =>
         !this.lost.has(playerId) &&
         !connected.has(playerId) &&
-        (!this.crew?.slots ||
+        (!slots ||
+          opened ||
           this.teammatesOf(playerId).some((other) => connected.has(other))),
     );
   }

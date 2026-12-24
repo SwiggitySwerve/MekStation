@@ -24,6 +24,7 @@ import {
   type Page,
 } from '@playwright/test';
 
+import { createMatch } from './helpers/createMatch';
 import {
   EXPIRED_INVITE_WIRE,
   refuseExpiredRoomCodeOnCampaignWire,
@@ -66,22 +67,6 @@ type MatchAuthority = {
   }[];
   readonly seats?: readonly Seat[];
 };
-
-async function connectLobby(page: Page, password: string): Promise<Token> {
-  await expect(page.getByRole('heading', { name: 'Unlock vault' })).toBeVisible(
-    { timeout: 20_000 },
-  );
-  await page.getByPlaceholder('Vault password').fill(password);
-  const tokenResponse = page.waitForResponse(
-    (response) =>
-      response.url().includes('/api/multiplayer/auth/token') &&
-      response.request().method() === 'POST' &&
-      response.status() === 200,
-    { timeout: 30_000 },
-  );
-  await page.getByRole('button', { name: 'Connect to lobby' }).click();
-  return readToken(tokenResponse);
-}
 
 async function readToken(
   response: Promise<import('@playwright/test').Response>,
@@ -142,7 +127,7 @@ test('E2E-16 expired participant reauthenticates without a URL bearer @E2E-16', 
     );
     identities.push(hostIdentity.id);
     await hostPage.goto('/multiplayer');
-    await hostPage.getByPlaceholder('Vault password').fill(HOST_PASSWORD);
+    await hostPage.getByLabel('Vault Password').fill(HOST_PASSWORD);
     await hostPage.getByLabel('Display name').fill('Token Host');
     await hostPage.getByLabel('Map radius').fill('4');
     await hostPage.getByLabel('Turn limit').fill('5');
@@ -164,11 +149,10 @@ test('E2E-16 expired participant reauthenticates without a URL bearer @E2E-16', 
       hostPage.waitForURL(/\/multiplayer\/lobby\/[A-Z0-9]+$/, {
         timeout: 30_000,
       }),
-      hostPage.getByRole('button', { name: 'Create match' }).click(),
+      createMatch(hostPage),
     ]);
     hostToken = await readToken(createTokenResponse);
     match = await readMatch(createdResponse);
-    await connectLobby(hostPage, HOST_PASSWORD);
 
     const guestIdentity = await seedIdentity(
       request,
@@ -177,21 +161,28 @@ test('E2E-16 expired participant reauthenticates without a URL bearer @E2E-16', 
     );
     identities.push(guestIdentity.id);
     await guestPage.goto('/multiplayer');
-    await guestPage.getByPlaceholder('Vault password').fill(GUEST_PASSWORD);
+    await guestPage.getByLabel('Vault Password').fill(GUEST_PASSWORD);
     await guestPage.getByLabel('Room code').fill(match.roomCode);
-    await Promise.all([
-      guestPage.waitForURL(/\/multiplayer\/lobby\/[A-Z0-9]+$/, {
-        timeout: 30_000,
-      }),
-      guestPage.getByRole('button', { name: 'Join match' }).click(),
-    ]);
 
     const armed = await request.post('/api/e2e/token-ttl', {
       headers: { [RUN_ID_HEADER]: e2eRunId() },
       data: { ttlMs: SHORT_TOKEN_TTL_MS },
     });
     expect(armed.status(), await armed.text()).toBe(200);
-    const shortToken = await connectLobby(guestPage, GUEST_PASSWORD);
+    const shortTokenResponse = guestPage.waitForResponse(
+      (response) =>
+        response.url().includes('/api/multiplayer/auth/token') &&
+        response.request().method() === 'POST' &&
+        response.status() === 200,
+      { timeout: 30_000 },
+    );
+    await Promise.all([
+      guestPage.waitForURL(/\/multiplayer\/lobby\/[A-Z0-9]+$/, {
+        timeout: 30_000,
+      }),
+      guestPage.getByRole('button', { name: 'Join match' }).click(),
+    ]);
+    const shortToken = await readToken(shortTokenResponse);
     // Mutant: ignore the guarded override and emit the normal one-hour
     // credential. The expiry would not occur in this live test window.
     expect(Date.parse(shortToken.expiresAt) - Date.now()).toBeLessThanOrEqual(
@@ -251,12 +242,12 @@ test('E2E-16 expired participant reauthenticates without a URL bearer @E2E-16', 
     // Accepting an expired credential would keep the game surface visible
     // instead of returning to the vault prompt after the stale redial.
     await expect(
-      guestPage.getByRole('heading', { name: 'Unlock vault' }),
+      guestPage.getByRole('button', { name: 'Connect to Lobby' }),
     ).toBeVisible({ timeout: 90_000 });
     expect(guestSocketUrls.length).toBeGreaterThan(
       socketCountBeforeStaleReload,
     );
-    await guestPage.getByPlaceholder('Vault password').fill(GUEST_PASSWORD);
+    await guestPage.getByLabel('Vault Password').fill(GUEST_PASSWORD);
     const remintResponse = guestPage.waitForResponse(
       (response) =>
         response.url().includes('/api/multiplayer/auth/token') &&
@@ -399,9 +390,7 @@ test('E2E-17 active route uses durable identity after invite expiry @token-pack 
     );
     identities.push(newcomer.id);
     await newcomerPage.goto('/multiplayer');
-    await newcomerPage
-      .getByPlaceholder('Vault password')
-      .fill(NEWCOMER_PASSWORD);
+    await newcomerPage.getByLabel('Vault Password').fill(NEWCOMER_PASSWORD);
     await newcomerPage.getByLabel('Room code').fill(staleRoomCode);
     const inviteResponse = newcomerPage.waitForResponse(
       (response) =>

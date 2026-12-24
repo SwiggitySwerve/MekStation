@@ -71,6 +71,13 @@ export const UNIT_QUIRK_IDS = {
   // Anti-Mek physical attack quirks
   PROTECTED_ACTUATORS: 'protected_actuators',
   EXPOSED_ACTUATORS: 'exposed_actuators',
+
+  // Vehicle quirks
+  FRAGILE_FUEL: 'fragile_fuel',
+  POWER_REVERSE: 'power_reverse',
+
+  // Heat fault
+  FLAWED_COOLING: 'flawed_cooling',
 } as const;
 
 /** Weapon quirk identifiers */
@@ -81,6 +88,9 @@ export const WEAPON_QUIRK_IDS = {
   IMPROVED_COOLING: 'improved_cooling',
   POOR_COOLING: 'poor_cooling',
   NO_COOLING: 'no_cooling',
+  MISREPAIRED: 'misrepaired_weapon',
+  MISREPLACED: 'misreplaced_weapon',
+  AMMO_FEED_PROBLEMS: 'ammo_feed_problems',
 } as const;
 
 // =============================================================================
@@ -105,7 +115,6 @@ const WITHOUT_EFFECT: readonly (readonly [
   ['imp_sensors', 'Improved Sensors', true],
   ['internal_bomb', 'Internal Bomb Bay', true],
   ['nimble_jumper', 'Nimble Jumper', true],
-  ['power_reverse', 'Power Reverse', true],
   ['rumble_seat', 'Rumble Seat', true],
   ['scout_bike', 'Scout Bike', true],
   ['searchlight', 'Searchlight', true],
@@ -120,8 +129,6 @@ const WITHOUT_EFFECT: readonly (readonly [
   ['bad_rep_clan', 'Bad Reputation (Clans)', false, 'campaign'],
   ['difficult_eject', 'Difficult Ejection', false],
   ['em_inter_whole', 'EM Interference (Whole Unit)', false],
-  ['flawed_cooling', 'Flawed Cooling System', false],
-  ['fragile_fuel', 'Fragile Fuel Tank', false],
   ['gas_hog', 'Gas Hog', false],
   ['illegal_design', 'Illegal Design', false],
   ['large_dropper', 'Large Dropper', false],
@@ -139,11 +146,8 @@ const WITHOUT_EFFECT: readonly (readonly [
   ['weak_undercarriage', 'Weak Undercarriage', false],
   ['jettison_capable', 'Jettison-Capable Weapon', true, 'weapon'],
   ['mod_weapons', 'Modular Weapon', true, 'weapon'],
-  ['ammo_feed_problems', 'Ammo Feed Problem', false, 'weapon'],
   ['em_interference', 'EM Interference', false, 'weapon'],
   ['exposed_linkage', 'Exposed Weapon Linkage', false, 'weapon'],
-  ['misrepaired_weapon', 'Misrepaired Weapon', false, 'weapon'],
-  ['misreplaced_weapon', 'Misreplaced Weapon', false, 'weapon'],
   ['non_functional', 'Non-Functional Weapon', false, 'weapon'],
   ['static_feed', 'Static Ammo Feed', false, 'weapon'],
 ];
@@ -166,6 +170,14 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
       },
     ]),
   ),
+  [UNIT_QUIRK_IDS.POWER_REVERSE]: {
+    id: UNIT_QUIRK_IDS.POWER_REVERSE,
+    name: 'Power Reverse',
+    category: 'combat',
+    pipelines: ['movement'],
+    combatEffect: 'A tracked or wheeled vehicle may back away at flank speed',
+    isPositive: true,
+  },
   easy_maintain: {
     id: 'easy_maintain',
     name: 'Easy to Maintain',
@@ -601,18 +613,16 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
     id: UNIT_QUIRK_IDS.PROTECTED_ACTUATORS,
     name: 'Protected Actuators',
     category: 'physical',
-    // Swarm and leg attacks are not played yet.
-    pipelines: [],
-    combatEffect: NO_BATTLE_EFFECT,
+    pipelines: ['to-hit'],
+    combatEffect: '+1 to-hit for leg and swarm attacks on this unit',
     isPositive: true,
   },
   [UNIT_QUIRK_IDS.EXPOSED_ACTUATORS]: {
     id: UNIT_QUIRK_IDS.EXPOSED_ACTUATORS,
     name: 'Exposed Actuators',
     category: 'physical',
-    // Swarm and leg attacks are not played yet.
-    pipelines: [],
-    combatEffect: NO_BATTLE_EFFECT,
+    pipelines: ['to-hit'],
+    combatEffect: '-1 to-hit for leg and swarm attacks on this unit',
     isPositive: false,
   },
 
@@ -663,6 +673,49 @@ export const QUIRK_CATALOG: Record<string, IQuirkCatalogEntry> = {
     category: 'weapon',
     pipelines: ['heat'],
     combatEffect: '+2 heat for this weapon',
+    isPositive: false,
+  },
+  [WEAPON_QUIRK_IDS.MISREPAIRED]: {
+    id: WEAPON_QUIRK_IDS.MISREPAIRED,
+    name: 'Misrepaired Weapon',
+    category: 'weapon',
+    pipelines: ['to-hit'],
+    combatEffect: '+1 to-hit for this weapon',
+    isPositive: false,
+  },
+  [WEAPON_QUIRK_IDS.MISREPLACED]: {
+    id: WEAPON_QUIRK_IDS.MISREPLACED,
+    name: 'Misreplaced Weapon',
+    category: 'weapon',
+    pipelines: ['to-hit'],
+    combatEffect: '+1 to-hit for this weapon',
+    isPositive: false,
+  },
+  [WEAPON_QUIRK_IDS.AMMO_FEED_PROBLEMS]: {
+    id: WEAPON_QUIRK_IDS.AMMO_FEED_PROBLEMS,
+    name: 'Ammo Feed Problem',
+    category: 'weapon',
+    pipelines: ['damage'],
+    combatEffect:
+      'On an attack roll of 2 the weapon may jam or a round may go off in it',
+    isPositive: false,
+  },
+  [UNIT_QUIRK_IDS.FLAWED_COOLING]: {
+    id: UNIT_QUIRK_IDS.FLAWED_COOLING,
+    name: 'Flawed Cooling System',
+    category: 'combat',
+    pipelines: ['heat'],
+    combatEffect:
+      'Heavy damage, a fall or a physical attack may break the cooling: 5 more heat a turn',
+    isPositive: false,
+  },
+  [UNIT_QUIRK_IDS.FRAGILE_FUEL]: {
+    id: UNIT_QUIRK_IDS.FRAGILE_FUEL,
+    name: 'Fragile Fuel Tank',
+    category: 'combat',
+    pipelines: ['damage'],
+    combatEffect:
+      'A critical hit on a vehicle with a fuel engine may blow its tank',
     isPositive: false,
   },
 };

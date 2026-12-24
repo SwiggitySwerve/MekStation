@@ -5,6 +5,7 @@ import type {
   IGameSession,
 } from '@/types/gameplay/GameSessionInterfaces';
 
+import { isBatteredForceOpening } from '@/constants/scenario/modifiers/batteredForce';
 import { isCoopMissionMatchId } from '@/lib/campaign/coop/coopMissionMatchId';
 import { eventStorageCopy } from '@/lib/events/replay/eventValues';
 import {
@@ -127,8 +128,9 @@ export function isPublicHistoryFor(
       if (event.type !== GameEventType.GameCreated) return true;
       const opening = readBattleOpening(event.payload as IGameCreatedPayload);
       if (!opening.config?.houseRules) return !binding;
-      // Only a campaign's own launch may say its units start damaged, and
-      // only for the player's side: the campaign keeps no opponent records.
+      // Units may start damaged only for the player's side, and only two ways:
+      // a campaign's own launch (the campaign keeps no opponent records), or a
+      // standalone battle with exactly the Battered Force damage of its seed.
       return (
         event === events[0] &&
         invalidBattleEventIndex(matchId, events, false) === -1 &&
@@ -137,11 +139,13 @@ export function isPublicHistoryFor(
           opening.config.houseRules,
           binding?.houseRules ?? STANDALONE_HOUSE_RULES,
         ) &&
-        !opening.units.some(
+        (opening.units.every(
           (unit) =>
-            Object.hasOwn(unit, 'campaignCondition') &&
-            !(binding && unit.side === GameSide.Player),
-        )
+            !Object.hasOwn(unit, 'campaignCondition') ||
+            (binding && unit.side === GameSide.Player),
+        ) ||
+          (!binding &&
+            isBatteredForceOpening(opening.units, opening.config.seed)))
       );
     });
   } catch {

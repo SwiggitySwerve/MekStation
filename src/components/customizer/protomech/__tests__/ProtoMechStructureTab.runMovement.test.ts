@@ -28,14 +28,9 @@ jest.mock('@/utils/construction/protomech/protoMechBV', () => {
 describe('Pinned undamaged ProtoMech running movement', () => {
   afterEach(() => clearAllProtoMechStores(true));
 
-  it.each([
-    [false, false],
-    [false, true],
-    [true, false],
-    [true, true],
-  ])(
-    'displays saved flank consistently after storage reload (compact=%s, booster=%s)',
-    (compact, booster) => {
+  it.each([false, true])(
+    'displays saved flank consistently after storage reload (booster=%s)',
+    (booster) => {
       const id = '11111111-2222-4333-8444-555555555555';
       const saved = {
         ...createDefaultProtoMechState({ tonnage: 2, id }),
@@ -59,7 +54,7 @@ describe('Pinned undamaged ProtoMech running movement', () => {
             readOnly: false,
             controls,
           }),
-          createElement(ProtoMechStatusBar, { compact }),
+          createElement(ProtoMechStatusBar),
         );
       }
       const view = render(

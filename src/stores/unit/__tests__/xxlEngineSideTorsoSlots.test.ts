@@ -69,6 +69,7 @@ const reserved = (state: UnitState, location = MechLocation.LEFT_TORSO) =>
     ...getFixedSlotIndices(
       location,
       state.engineType,
+      state.engineRating,
       state.gyroType,
       state.armActuators,
       state.cockpitType,
@@ -80,6 +81,7 @@ const issues = (state: UnitState) =>
     state.equipment,
     state.configuration,
     state.engineType,
+    state.engineRating,
     state.gyroType,
     state.armActuators,
     state.cockpitType,
@@ -154,7 +156,7 @@ describe('XXL engine side-torso slots', () => {
     ['Light Engine', 'Inner Sphere', 2],
     ['Standard Fusion', 'Inner Sphere', 0],
   ])('the record sheet prints a %s (%s) with %i', (type, techBase, n) => {
-    expect(getEngineSlots(type, techBase, 75).sideTorso).toBe(n);
+    expect(getEngineSlots(type, 300, techBase, 75).sideTorso).toBe(n);
   });
 
   it('counts the construction step total from the same number', () => {

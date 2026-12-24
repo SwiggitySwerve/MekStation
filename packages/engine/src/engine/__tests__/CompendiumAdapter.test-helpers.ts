@@ -1621,13 +1621,16 @@ it.each([0, 1, 2, 3])(
     const lastHeat = session.events.findLastIndex(
       (e) => e.type === GameEventType.HeatDissipated && e.actorId === 'target',
     );
+    // A conventional fighter keeps no heat, so it never cools down.
+    expect(lastHeat > 0).toBe(
+      cases[index][1] !== UnitType.CONVENTIONAL_FIGHTER,
+    );
     const cooled = deriveState(
       session.id,
-      session.events.slice(0, lastHeat + 1),
+      lastHeat > 0 ? session.events.slice(0, lastHeat + 1) : session.events,
     ).units.target;
     if (cooled.combatState?.kind !== 'aero')
       throw new Error('Expected aerospace state');
-    expect(lastHeat).toBeGreaterThan(0);
     expect(cooled.combatState.state.heat).toBe(cooled.heat);
     expect(deriveState(session.id, session.events)).toEqual(
       session.currentState,

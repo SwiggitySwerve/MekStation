@@ -26,18 +26,17 @@ successful approvals.
 - Co-op freshness compares the caller's state before dispatch. Host-side journal
   version comparison requires a separate transport contract. These rules do not
   cover the local application path for co-op time corrections.
-- The tactical live-session support decision belongs to
-  `GmTacticalCommandPreviewAdapter.getGmTacticalCorrectionBlockReason`. Damage,
-  initiative, lifecycle and objective corrections are blocked: they have no
-  battle event, so the next game action would discard them. The command registry
-  and tactical preview/approval surface consume this same decision. Stale ready
-  previews are rechecked and unknown preview IDs refuse before preparation,
-  engine calls, session updates or ledger writes.
-- Advance Phase is event-backed through `InteractiveSession.advancePhase`. Heat
-  and position/facing are event-backed through
-  `InteractiveSession.applyGmCorrection`, which writes `GmCorrectionApplied` with
-  the unit's exact new values. `getGmCorrectionRefusal` in the engine owns which
-  values fit the battle. Ammunition has no event yet.
+- Advance Phase is event-backed through `InteractiveSession.advancePhase`. Heat,
+  position/facing, damage at one location, initiative (winner and first mover),
+  rescue and an objective's controller with its turns held are event-backed
+  through `InteractiveSession.applyGmCorrection`, which writes
+  `GmCorrectionApplied` with the exact new values.
+  `getGmCorrectionRefusal` in the engine owns which values fit the battle.
+  Ammunition has no event yet.
+- Stale ready previews are rechecked, and unknown preview IDs refuse before
+  preparation, engine calls, session updates or ledger writes.
+- Public summaries name the unit, never its id, and the dock shows no state
+  references.
 - The event carries no reason or note; those stay in the GM ledger.
 - Corrections work only in a battle played on this device. A battle shared with a
   peer refuses them, and a hosted battle has no GM tools.

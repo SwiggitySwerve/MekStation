@@ -163,21 +163,23 @@ const WEATHER: Readonly<
 };
 
 /**
- * The scenario's light, weather, wind and gravity, as the battle uses them. Its
- * temperatures are never extreme enough to matter, and its atmosphere does
- * nothing in battle yet.
+ * The scenario's light, weather, wind, gravity and thin air, as the battle uses
+ * them. Its temperatures are never extreme enough to matter, and its other
+ * atmospheres do nothing in battle.
  */
 function battleConditionsOf({
   light,
   weather = 'clear',
   wind,
   gravity = 1,
+  atmosphere,
 }: IScenarioConditions): IEnvironmentalConditions {
   return battleConditions({
     ...(light && { light }),
     ...(wind && { wind }),
     ...WEATHER_OPTIONS.find(({ value }) => value === WEATHER[weather])?.sets,
     gravity: Math.round(gravity * 100) / 100,
+    ...(atmosphere === 'thin' && { atmosphere }),
   });
 }
 

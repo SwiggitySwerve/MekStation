@@ -55,7 +55,6 @@ export interface IOpForGeneratorConfig {
    * Year for temporal filtering of units.
    * When specified, only units available in this year will be selected.
    * Uses introductionYear and extinctionYear from unit data.
-   * @see filterByYear in availabilityUtils
    */
   readonly year?: number;
   /** Unit type mix ratios */

@@ -160,24 +160,3 @@ describe.each([
     },
   );
 });
-
-describe('DurableMatchStore prepared create status guard', () => {
-  it('refuses a completed prepared create, stores nothing and releases the hold', async () => {
-    const store = new DurableMatchStore({ path: ':memory:' });
-    try {
-      expect(() =>
-        store.createMatchPrepared?.(
-          makeMeta('born-done', 'completed'),
-          [],
-          () => null,
-        ),
-      ).toThrow(expect.objectContaining(TRANSITION_ERROR));
-      expect(store.size()).toBe(0);
-      // A leaked IMMEDIATE hold would make this create throw.
-      await store.createMatch(makeMeta('next', 'active'));
-      expect(store.size()).toBe(1);
-    } finally {
-      store.close();
-    }
-  });
-});

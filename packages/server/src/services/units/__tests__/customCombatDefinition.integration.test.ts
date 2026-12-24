@@ -212,7 +212,7 @@ it('reads server construction, seeds the exact runtime unit, recovers it, remain
 
 it('does not grant eligibility from saved metadata with missing construction or unsupported chassis topology', async () => {
   const invalid = save({ ...atlas, movement: undefined }, 'Incomplete');
-  const unsupported = save({ ...atlas, configuration: 'Quad' }, 'Quad');
+  const unsupported = save({ ...atlas, configuration: 'QuadVee' }, 'QuadVee');
   expect(listServerCustomCombatRefs()).toEqual([]);
   for (const id of [invalid, unsupported]) {
     await expect(

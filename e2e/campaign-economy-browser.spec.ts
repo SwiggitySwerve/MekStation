@@ -489,7 +489,7 @@ test.describe('Campaign economy browser proof', () => {
         await waitForLoadedCampaign(page, seeded.campaignId);
         await expect(page.getByTestId('salvage-panel')).toBeVisible();
         await expect(page.getByTestId('salvage-row-enemy-atlas')).toContainText(
-          'Unknown Mech',
+          'Atlas AS7-D',
         );
         // The allocator awards candidates before the player enrolls them.
         // Decline then accept exercises the real enrollment decision.
@@ -499,11 +499,11 @@ test.describe('Campaign economy browser proof', () => {
         );
         await page.getByTestId('salvage-accept-enemy-atlas').click();
         await expect(page.getByTestId('salvage-value-total')).toContainText(
-          '625,000 C-bills',
+          '2,406,500 C-bills',
         );
         const salvageSnapshot = await readCampaignEconomySnapshot(page);
         expect(salvageSnapshot).toMatchObject({
-          acceptedSalvageValue: 625_000,
+          acceptedSalvageValue: 2_406_500,
           salvageStatuses: [['enemy-atlas', 'accepted']],
         });
         await expect
@@ -545,10 +545,10 @@ test.describe('Campaign economy browser proof', () => {
         await waitForLoadedCampaign(page, seeded.campaignId);
         await expect(page.getByTestId('salvage-panel')).toBeVisible();
         await expect(page.getByTestId('salvage-value-total')).toContainText(
-          '625,000 C-bills',
+          '2,406,500 C-bills',
         );
         await expect(readCampaignEconomySnapshot(page)).resolves.toMatchObject({
-          acceptedSalvageValue: 625_000,
+          acceptedSalvageValue: 2_406_500,
           salvageStatuses: [['enemy-atlas', 'accepted']],
         });
 
@@ -610,7 +610,7 @@ test.describe('Campaign economy browser proof', () => {
           page.getByTestId('day-advance-current-date'),
         ).toHaveAttribute('datetime', '3025-01-02');
         await expect(readCampaignEconomySnapshot(page)).resolves.toMatchObject({
-          acceptedSalvageValue: 625_000,
+          acceptedSalvageValue: 2_406_500,
           balance: advancedSnapshot.balance,
           currentDate: '3025-01-02',
           loanCount: 1,

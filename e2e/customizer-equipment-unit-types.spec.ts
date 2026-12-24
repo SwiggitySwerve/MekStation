@@ -28,7 +28,7 @@ async function openUnit(
     })
     .filter({
       has: page.locator('td:nth-child(2)', {
-        hasText: new RegExp(`^\\s*${model}\\s*$`),
+        hasText: new RegExp(`^\\s*${model || '—'}\\s*$`),
       }),
     });
   await expect(row).toHaveCount(1);
@@ -97,3 +97,60 @@ test('family eligibility and ProtoMech ammo survive real catalog switches @custo
     page.getByRole('button', { name: 'Add Bombast Laser', exact: true }),
   ).toHaveCount(0);
 });
+
+for (const [width, height] of [
+  [1440, 900],
+  [390, 844],
+]) {
+  for (const [type, section] of [
+    ['BattleMech', 'Equipment'],
+    ['Vehicle', 'Equipment'],
+    ['Aerospace', 'Equipment'],
+    ['Battle Armor', 'Squad'],
+    ['ProtoMech', 'Equipment'],
+  ]) {
+    test(`${type} at ${width}px shows equipment rows, also with a full loadout @customizer`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width, height });
+      await page.goto('/customizer');
+      const form = page.getByRole('form', { name: 'New unit' });
+      await form
+        .getByRole('radio', { name: type })
+        .first()
+        .check({ force: true });
+      await form.getByRole('button', { name: 'Create Unit' }).click();
+      const tab = page.getByRole('tab', {
+        name: section,
+        exact: true,
+        includeHidden: true,
+      });
+      await tab.waitFor({ state: 'attached' });
+      if (!(await tab.isVisible()))
+        await page.getByRole('button', { name: /^Section:/ }).click();
+      await tab.click();
+      const list = page.getByTestId('equipment-catalog-scroll');
+      const rows = list.getByRole('listitem');
+      await expect(rows.first()).toBeAttached();
+      const wholeRows = async () => {
+        await list.scrollIntoViewIfNeeded();
+        return list.evaluate((node) => {
+          const box = node.getBoundingClientRect();
+          return [...node.querySelectorAll('li')].filter((row) => {
+            const { top, bottom, height } = row.getBoundingClientRect();
+            return height > 20 && top >= box.top && bottom <= box.bottom;
+          }).length;
+        });
+      };
+      expect(await wholeRows()).toBeGreaterThanOrEqual(2);
+      // Mounted equipment below the list must not squeeze it away.
+      const add = list.getByRole('button', { name: /^Add / }).first();
+      for (let count = 0; count < 8; count++) await add.click();
+      expect(await wholeRows()).toBeGreaterThanOrEqual(2);
+      await page.screenshot({
+        path: testInfo.outputPath('equipment-rows.png'),
+        animations: 'disabled',
+      });
+    });
+  }
+}

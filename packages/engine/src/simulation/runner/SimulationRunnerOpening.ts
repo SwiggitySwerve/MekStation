@@ -10,6 +10,8 @@ import type {
 
 import { RECORDED_BATTLE_RELEASE } from '@/types/gameplay/ReplayFidelityVersion';
 import { readBattleOpening } from '@/utils/gameplay/battleOpening';
+import { seedEcmLineRule } from '@/utils/gameplay/electronicWarfare/lineRule';
+import { withBattleCoreLegDamage } from '@/utils/gameplay/movement/runtimeLegDamage';
 import { seedCrippleVictory } from '@/utils/gameplay/objectives/crippleVictory';
 import { seedRetreatVictory } from '@/utils/gameplay/objectives/retreatVictory';
 import { withBattleConditions } from '@/utils/gameplay/pilotingSkillRolls/weatherModifiers';
@@ -61,14 +63,18 @@ export function createRunnerOpening({
   // Play on the verified recorded values, as the GameCreated fold does.
   const state = {
     ...initialState,
-    units: withBattleConditions(
-      initialState.units,
-      opening.config.environmentalConditions,
+    units: withBattleCoreLegDamage(
+      withBattleConditions(
+        initialState.units,
+        opening.config.environmentalConditions,
+      ),
+      opening.config.optionalRules,
     ),
     rangedRules: opening.config.houseRules!.values,
     ...seedCrippleVictory(opening.config.victoryConditions, initialState.units),
     ...seedRetreatVictory(opening.config.victoryConditions),
     ...seedTurnLimitByDamage(opening.config.optionalRules, initialState.units),
+    ...seedEcmLineRule(opening.config.optionalRules),
   };
   return { opening, state };
 }

@@ -15,7 +15,7 @@ Therefore GM completion bypasses elapsed work time but blocks an atomic ticket w
 
 ## Paying for supplies
 
-Labor is free. Parts are paid for when they are ordered, at the [supply prices](supplyPrice.ts) the Solo workshop charges, under `payForRepairs`, `payForAmmunition` and `acquisitionCostMultiplier`. An order for stores belongs to no unit, so only the part's own technology raises its price. An order the campaign cannot pay for is refused. The [order](orderPayment.ts) keeps what was paid, and cancelling it before it arrives returns exactly that. The day step never charges, so a day played twice cannot charge twice. Orders from older saves were free and return nothing.
+Labor is free. Parts are paid for when they are ordered, at the [supply prices](supplyPrice.ts) the Solo workshop charges (owner decision of 24 December 2026): a component costs its equipment catalog price (`costCBills`) and a round its share of its bin's `costPerTon`. Armor, structure and whatever the catalog prices at nothing are priced from the unit they are for, as MekHQ prices a spare part ([system part cost](../../../../../engine/src/lib/unit-cost/systemPartCost.ts)): a point of armor is its type's price per ton over its points per ton, a point of structure its location's MekHQ price over the location's points, and engine, gyro, cockpit, sensors, life support, actuators, jump jets and items priced by the unit follow their MekHQ or MegaMek formula. Only BattleMechs are priced this way, and combat vehicles for armor and engine. Flat stand-in rates (625 a point of armor, 1,250 of structure, 100 a round, 10,000 a component) remain for an order for no unit, a part MekHQ does not sell alone (hip, shoulder), patchwork armor, a design that lacks the data and every other unit type; `isStandInPrice` says which. Part sales, restocking, employer support and the value of salvaged parts use the same prices. Orders are paid under `payForRepairs`, `payForAmmunition` and `acquisitionCostMultiplier`. An order for stores belongs to no unit, so only the part's own technology raises its price. An order the campaign cannot pay for is refused. The [order](orderPayment.ts) keeps what was paid, and cancelling it before it arrives returns exactly that. The day step never charges, so a day played twice cannot charge twice. Orders from older saves were free and return nothing.
 
 ## Second battles
 
@@ -28,6 +28,22 @@ The [Solo workshop](../recovery/RULES.md) uses the same ticket completion and st
 Rebuilding a location restores `combatReady` only when that location is the center torso. Any other repair leaves the flag as it was, so an arm cannot bring back a unit with a destroyed engine.
 
 A vehicle's motive system and its wounded crew positions are component tickets without a part: they take the hours of a component and nothing from stores. MekHQ has no replacement for a motive system either (`MekHQ/src/mekhq/campaign/parts/MotiveSystem.java:163-166`).
+
+## Orders for parts priced by the unit
+
+An order names no unit. [`unitPartOrder`](supplyPrice.ts) gives an armor point, structure point, engine, gyro or other part priced by the unit the dearest price among the units whose open repairs need it, from `unitMaxStates[].newPrice.partPrices`. With no such repair the order is refused, so the order list leaves the part out and the restock skips it, spare armor included. A needed part its unit cannot price, and every part of a save without `partPrices`, keep the stand-in price. Orders already placed keep their price.
+
+Part ids do not name the unit. A part bought at one unit's price fits any repair that asks for the same id, such as an engine of another rating.
+
+## Battle wrecks
+
+[`isBeyondRepair`](beyondRepair.ts) is the one answer to whether a unit can ever be repaired. Orders, reconciliation and battle loss compensation ask it.
+
+- A destroyed player unit on a field the player did not hold stays there and is lost (`ResolveScenarioTracker.java:637`), as is a unit whose pilot ejected there.
+- A recovered 'Mech is lost without its center torso. A vehicle is lost without any location but a turret, the rotor or the body (`Unit.java:1073-1100`). Engine hits, a dead pilot or an ammunition explosion do not lose a unit whose frame holds.
+- A recovered wreck is saved with `wreckRecovered` and cannot deploy until no location, part or structure point is missing; armor and ammunition may stay short, as on any damaged unit. With nothing broken (only the pilot was lost) it can fight at once.
+- A record that cannot fight and has no `wreckRecovered` is written off, which keeps every unit destroyed in an older save lost, paid or not.
+- A wreck the player keeps instead of the employer's money counts as recovered (`keepBattleLossWreck`), also from a lost field.
 
 ## Lifecycle and pruning
 

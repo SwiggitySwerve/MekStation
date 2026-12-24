@@ -167,9 +167,11 @@ export function resolvePSR(...args: ResolvePSRArgs): IPSRResult {
     isTripodMek: input.isTripodMek,
     destroyedLocations: input.destroyedLocations,
     unitType: input.unitType,
+    sprintedThisTurn: input.sprintedThisTurn,
     cockpitType: input.cockpitType,
     headSensorHits: input.headSensorHits,
     weatherModifiers: input.weatherModifiers,
+    fatigueModifier: input.fatigueModifier,
     pilotingSkill,
   });
 
@@ -259,10 +261,12 @@ export function resolveAllPSRs(...args: ResolveAllPSRsArgs): IPSRBatchResult {
       isTripodMek: input.isTripodMek,
       destroyedLocations: input.destroyedLocations,
       unitType: input.unitType,
+      sprintedThisTurn: input.sprintedThisTurn,
       pilotConscious: input.pilotConscious,
       cockpitType: input.cockpitType,
       headSensorHits: input.headSensorHits,
       weatherModifiers: input.weatherModifiers,
+      fatigueModifier: input.fatigueModifier,
     });
     results.push(result);
 

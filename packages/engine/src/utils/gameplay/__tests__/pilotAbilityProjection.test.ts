@@ -4,6 +4,7 @@ import {
   projectAssignedPilotAbilities,
   projectSkirmishPilotAbilities,
 } from '../pilotAbilityProjection';
+import { campaignOptionalRules } from '../quirkModifiers';
 
 const owned = (
   abilityId: string,
@@ -51,5 +52,33 @@ describe('choices a pilot takes into battle', () => {
       abilities: ['human_tro'],
       designatedUnitType: 'vehicle',
     });
+  });
+});
+
+describe('a campaign with Use Edge off', () => {
+  const abilities = [
+    { abilityId: 'edge_when_tac', acquiredDate: '3050-01-01' },
+  ];
+
+  it('gives its battles the no-Edge rule only when the option is off', () => {
+    expect(campaignOptionalRules({ useEdge: false })).toEqual(['edge_off']);
+    expect(campaignOptionalRules({ useEdge: true })).toEqual([]);
+    expect(campaignOptionalRules(undefined)).toEqual([]);
+    expect(
+      campaignOptionalRules({ useEdge: false, playWithoutQuirks: true }),
+    ).toEqual(['quirks_off', 'edge_off']);
+  });
+
+  it('starts a pilot with no Edge points and keeps the abilities', () => {
+    const on = projectAssignedPilotAbilities({ abilities }, []);
+    expect(on.edgePointsRemaining).toBe(1);
+    expect(projectSkirmishPilotAbilities(on, []).edgePointsRemaining).toBe(1);
+
+    for (const off of [
+      projectAssignedPilotAbilities({ abilities }, ['edge_off']),
+      projectSkirmishPilotAbilities(on, ['edge_off']),
+    ]) {
+      expect(off).toEqual({ abilities: ['edge_when_tac'] });
+    }
   });
 });

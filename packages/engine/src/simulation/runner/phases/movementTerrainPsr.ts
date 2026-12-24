@@ -13,6 +13,7 @@ import {
 } from '@/utils/gameplay/gameEvents/statusChecks';
 import {
   planMovementTerrainEffects,
+  type MovementTerrainEffect,
   type TerrainBearingMovementStep,
 } from '@/utils/gameplay/movement/terrainPsrTriggers';
 import { projectPsrTriggerTarget } from '@/utils/gameplay/pilotingSkillRolls/eventTargets';
@@ -35,7 +36,10 @@ export function queueMovementTerrainPSRs(options: {
   movementMode?: MovementMotiveMode;
   unitHeightProfile?: MovementUnitHeightProfile;
   convertingNow?: boolean;
+  optionalRules?: readonly string[];
   steps: readonly TerrainBearingMovementStep[];
+  /** Effects already planned; the checks rolled on the way are not in them. */
+  planned?: readonly MovementTerrainEffect[];
 }): IGameState {
   const {
     convertingNow,
@@ -49,16 +53,19 @@ export function queueMovementTerrainPSRs(options: {
     unitId,
   } = options;
   let currentState = options.currentState;
-  const effects = planMovementTerrainEffects({
-    grid,
-    unitId,
-    unit: currentState.units[unitId],
-    movementType,
-    movementMode,
-    unitHeightProfile,
-    convertingNow,
-    steps,
-  });
+  const effects =
+    options.planned ??
+    planMovementTerrainEffects({
+      grid,
+      unitId,
+      unit: currentState.units[unitId],
+      movementType,
+      movementMode,
+      unitHeightProfile,
+      convertingNow,
+      optionalRules: options.optionalRules,
+      steps,
+    });
 
   for (const effect of effects) {
     if (effect.kind === 'stuck') {

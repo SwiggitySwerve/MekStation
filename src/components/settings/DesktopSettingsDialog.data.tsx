@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 
-import { Button } from '@/components/ui';
+import { Button, Notice } from '@/components/ui';
 
 import type { TabContentProps } from './DesktopSettingsDialog.tabs';
 import type { IExportDataResult } from './useElectron';
@@ -49,15 +49,10 @@ export function DataTab({ api }: TabContentProps): React.ReactElement {
       </Button>
 
       {outcome?.status === 'failed' && (
-        <p role="alert" className="text-text-theme-primary text-sm">
-          The export failed. {outcome.error}
-        </p>
+        <Notice>The export failed. {outcome.error}</Notice>
       )}
       {outcome?.status === 'saved' && (
-        <div
-          role="status"
-          className="text-text-theme-primary space-y-2 text-sm break-words"
-        >
+        <Notice tone="success">
           <p>Your data was saved to {outcome.filePath}</p>
           <p>Left out:</p>
           <ul className="text-text-theme-secondary list-disc pl-5">
@@ -65,7 +60,7 @@ export function DataTab({ api }: TabContentProps): React.ReactElement {
               <li key={item}>{item}</li>
             ))}
           </ul>
-        </div>
+        </Notice>
       )}
 
       <ImportData api={api} />

@@ -2,7 +2,7 @@ import type { ReactElement } from 'react';
 
 import type { INameValidationResult } from '@/services/units/UnitNameValidator';
 
-import { customizerStyles as cs } from '../styles';
+import { Button } from '@/components/ui/Button';
 
 export type SaveDialogStatus =
   | 'idle'
@@ -12,13 +12,15 @@ export type SaveDialogStatus =
   | 'custom-conflict'
   | 'error';
 
+/** The dialog's status lines, which say why Save is off. */
+export const SAVE_BLOCKED_ID = 'save-unit-status';
+
 export function SaveDialogFooter({
   canSave,
   isSaving,
   handleSave,
   handleSaveAsNew,
   onCancel,
-  saveButtonClass,
   status,
   validationResult,
 }: {
@@ -27,41 +29,39 @@ export function SaveDialogFooter({
   handleSave: () => void;
   handleSaveAsNew: () => void;
   onCancel: () => void;
-  saveButtonClass: string;
   status: SaveDialogStatus;
   validationResult: INameValidationResult | null;
 }): ReactElement {
   return (
     <>
-      <button
+      <Button
+        type="button"
+        variant="ghost"
         onClick={onCancel}
         disabled={isSaving}
-        className={cs.dialog.btnGhost}
       >
         Cancel
-      </button>
+      </Button>
 
       {status === 'custom-conflict' && validationResult?.suggestedName && (
-        <button
-          onClick={handleSaveAsNew}
-          disabled={isSaving}
-          className={cs.dialog.btnSecondary}
-        >
+        <Button type="button" onClick={handleSaveAsNew} disabled={isSaving}>
           Save As New
-        </button>
+        </Button>
       )}
 
-      <button
+      <Button
+        type="button"
+        variant="primary"
         onClick={handleSave}
         disabled={!canSave}
-        className={`min-w-[100px] ${saveButtonClass}`}
+        aria-describedby={canSave ? undefined : SAVE_BLOCKED_ID}
       >
         {isSaving
           ? 'Saving...'
           : status === 'custom-conflict'
             ? 'Overwrite'
             : 'Save'}
-      </button>
+      </Button>
     </>
   );
 }

@@ -195,23 +195,28 @@ describe('SoloBattleReview', () => {
       );
       const state = finished.currentState.units[unit.unitId];
       expect(values[6]).toBe(String(state.pilotWounds));
+      // A unit that is out says so with an icon.
+      if (state.destroyed)
+        expect(
+          row.lastElementChild?.querySelector('[data-icon-name]'),
+        ).toHaveAttribute('data-icon-name', 'destroyed');
     }
   });
 
   it('applies only through the apply button and returns at any time', () => {
     const view = renderReview();
     fireEvent.click(
-      screen.getByRole('button', { name: 'Apply battle result' }),
+      screen.getByRole('button', { name: 'Apply Battle Result' }),
     );
     expect(view.onApply).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole('button', { name: 'Return to campaign' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Return to Campaign' }));
     expect(view.onReturn).toHaveBeenCalledTimes(1);
     expect(view.onApply).toHaveBeenCalledTimes(1);
   });
 
   it('blocks a second apply while busy but still allows return', () => {
     const view = renderReview({ busy: true });
-    const apply = screen.getByRole('button', { name: 'Apply battle result' });
+    const apply = screen.getByRole('button', { name: 'Apply Battle Result' });
     expect(apply).toBeDisabled();
     fireEvent.click(apply);
     expect(view.onApply).not.toHaveBeenCalled();
@@ -219,14 +224,14 @@ describe('SoloBattleReview', () => {
       'Applying battle result',
     );
     expect(
-      screen.getByRole('button', { name: 'Return to campaign' }),
+      screen.getByRole('button', { name: 'Return to Campaign' }),
     ).toBeEnabled();
   });
 
   it('shows the receipt totals and no apply button once applied', () => {
     renderReview({ receipt });
     expect(
-      screen.queryByRole('button', { name: 'Apply battle result' }),
+      screen.queryByRole('button', { name: 'Apply Battle Result' }),
     ).not.toBeInTheDocument();
     const panel = screen.getByTestId('solo-review-receipt');
     expect(
@@ -248,7 +253,7 @@ describe('SoloBattleReview', () => {
     ]);
     expect(panel).toHaveTextContent('2026-12-14 09:30 UTC');
     expect(
-      screen.getByRole('button', { name: 'Return to campaign' }),
+      screen.getByRole('button', { name: 'Return to Campaign' }),
     ).toBeEnabled();
   });
 
@@ -262,7 +267,7 @@ describe('SoloBattleReview', () => {
     );
     expect(screen.queryByTestId('solo-review-receipt')).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: 'Apply battle result' }),
+      screen.queryByRole('button', { name: 'Apply Battle Result' }),
     ).not.toBeInTheDocument();
   });
 
@@ -273,7 +278,7 @@ describe('SoloBattleReview', () => {
     };
     renderReview({ session: active });
     expect(
-      screen.queryByRole('button', { name: 'Apply battle result' }),
+      screen.queryByRole('button', { name: 'Apply Battle Result' }),
     ).not.toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('has not finished');
   });
@@ -330,6 +335,9 @@ describe('SoloBattleReview', () => {
       target: { value: String(moved) },
     });
     expect(cursor).toHaveTextContent(`Event ${moved + 1} of ${total}`);
+    // The move is told by the log's own row: icons, and the MP as the value.
+    expect(cursor.querySelector('[data-icon-name]')).not.toBeNull();
+    expect(cursor).toHaveTextContent(/\d MP/);
     const expected = deriveState(seeded.id, seeded.events.slice(0, moved + 1))
       .units[playerId];
     const values = cells(stateRow(playerId));
@@ -366,12 +374,12 @@ describe('SoloBattleReview', () => {
     const select = screen.getByLabelText('Jump to turn');
     const tokens = select.className.split(/\s+/);
     // The shared Select keeps its right side free for the caret.
-    expect(tokens).toContain('!pr-9');
+    expect(tokens).toContain('pr-9');
     expect(tokens).not.toContain('px-2');
     expect(select.closest('.w-36')).not.toBeNull();
   });
 
-  it('makes no network request', () => {
+  it('reads the static catalog for a design name and asks the server nothing', () => {
     const fetchSpy = jest.fn();
     const original = global.fetch;
     global.fetch = fetchSpy;
@@ -379,9 +387,12 @@ describe('SoloBattleReview', () => {
       renderReview({ session: seeded });
       fireEvent.click(screen.getByRole('button', { name: 'Next event' }));
       fireEvent.click(
-        screen.getByRole('button', { name: 'Apply battle result' }),
+        screen.getByRole('button', { name: 'Apply Battle Result' }),
       );
-      expect(fetchSpy).not.toHaveBeenCalled();
+      // The Awesome is no stock design of the wizard.
+      expect(fetchSpy.mock.calls.map(([url]) => url)).toEqual([
+        '/data/units/battlemechs/index.json',
+      ]);
     } finally {
       global.fetch = original;
     }

@@ -38,7 +38,8 @@ async function loadFromLibrary(
   const row = dialog
     .getByRole('row')
     .filter({ has: cell(1, chassis) })
-    .filter({ has: cell(2, model) });
+    // A unit without a model shows a dash.
+    .filter({ has: cell(2, model || '—') });
   await expect(row).toHaveCount(1);
   await row.click();
   await dialog.getByRole('button', { name: 'Load Unit', exact: true }).click();

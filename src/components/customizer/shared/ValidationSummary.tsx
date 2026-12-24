@@ -67,7 +67,6 @@ const buttonClass =
 const sizeClass = 'px-3 text-[0.8125rem]';
 /**
  * Phone: a 44px chip filling its stat-strip column, 13px text at the default
- * size. Important overrides beat the global unlayered `button` padding and
  * size. The height stays 44px in px so larger text never pushes the chip out
  * of its 48px band; the text scales and the label truncates (the accessible
  * name and tooltip keep the full words) instead of spilling over its

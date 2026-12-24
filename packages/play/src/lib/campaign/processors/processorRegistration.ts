@@ -2,8 +2,9 @@ import type { ICampaignDayStores } from '../campaignDayStores';
 
 import { restockProcessor } from '../acquisition/autoLogistics';
 import { getDayPipeline, type IDayProcessor } from '../dayPipeline';
+import { createFatigueProcessor } from '../fatigue/fatigueProcessor';
 import { createMaintenanceProcessor } from '../maintenance/maintenanceProcessor';
-import { acquisitionProcessor } from './acquisitionProcessor';
+import { createAcquisitionProcessor } from './acquisitionProcessor';
 import { createAgingProcessor } from './agingProcessor';
 import { createAutoAwardsProcessor } from './autoAwardsProcessor';
 import { contractEventsProcessor } from './contractEventsProcessor';
@@ -15,7 +16,7 @@ import { createFinancialProcessor } from './financialProcessor';
 import { createHealingProcessor } from './healingProcessor';
 import { createInventoryProjectionProcessor } from './inventoryProjectionProcessor';
 import {
-  contractMarketProcessor,
+  createContractMarketProcessor,
   personnelMarketProcessor,
   unitMarketProcessor,
 } from './marketProcessors';
@@ -82,6 +83,8 @@ export function builtinProcessors(
     createMaintenanceProcessor(stores),
     repairProgressProcessor,
     createHealingProcessor(stores),
+    // Before turnover, which counts the fatigue left after Monday's recovery.
+    createFatigueProcessor(stores),
     createAgingProcessor(stores),
     contractProcessor,
     // Monthly enemy-morale check (phase MISSIONS + 10): after post-battle and the
@@ -110,7 +113,7 @@ export function builtinProcessors(
     createTurnoverProcessor(stores),
     // Orders for stores are placed before the day's orders are looked for.
     restockProcessor,
-    acquisitionProcessor,
+    createAcquisitionProcessor(stores),
     // Per `add-campaign-refit-and-prestige` design D5/D9: the refit
     // processor runs in DayPhase.UNITS (alongside maintenance/repair work);
     // the morale processor runs in DayPhase.EVENTS, after the battle-effects
@@ -126,7 +129,7 @@ export function builtinProcessors(
     createRandomEventsProcessor(stores),
     unitMarketProcessor,
     personnelMarketProcessor,
-    contractMarketProcessor,
+    createContractMarketProcessor(stores),
     // Per `add-campaign-combat-loop`: scenario generation (phase EVENTS)
     // emits `scenario_generated`; the bridge (phase EVENTS + 10) consumes
     // those events into launchable encounters. Both are registered here

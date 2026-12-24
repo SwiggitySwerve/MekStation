@@ -95,7 +95,7 @@ it('fires the arm weapons of a saved design to their own side', async () => {
 it.each([
   null,
   { ...saved, movement: undefined },
-  { ...saved, configuration: 'Quad' },
+  { ...saved, configuration: 'QuadVee' },
   { ...saved, unitType: 'OmniMech' },
   { ...saved, id: 'custom-other-id' },
 ])(
@@ -112,7 +112,7 @@ it('refuses the vehicle-only engine types on the recorded snapshot', () => {
   // The shared generated engine enum also serves vehicles (BLKFile.java:88,90:
   // NONE = 8, STEAM = 10). A BattleMech snapshot must still refuse them.
   const projected = parseCustomCombatDefinition(saved, saved.id);
-  if (!projected) {
+  if (!projected || !('engine' in projected)) {
     throw new Error('expected a valid custom combat snapshot');
   }
   for (const type of ['NONE', 'STEAM']) {
@@ -134,7 +134,7 @@ it('keeps BLK source qualifiers out of the recorded BattleMech snapshot', () => 
     { ...saved, isOmni: false },
     saved.id,
   );
-  if (!projected) {
+  if (!projected || !('engine' in projected)) {
     throw new Error('expected a valid custom combat snapshot');
   }
   expect('isOmni' in projected).toBe(false);
@@ -220,7 +220,7 @@ it('allows exactly the eleven BattleMech engine types on the recorded snapshot',
 
 it('rejects unknown nested construction keys on the recorded snapshot', () => {
   const projected = parseCustomCombatDefinition(saved, saved.id);
-  if (!projected) {
+  if (!projected || !('engine' in projected)) {
     throw new Error('expected a valid custom combat snapshot');
   }
   expect(

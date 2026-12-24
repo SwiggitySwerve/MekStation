@@ -9,6 +9,8 @@ import type { MissionsStore } from './useMissionsStore';
 
 interface CampaignStoreForRosterState {
   campaign: ICampaign | null;
+  /** A day is being advanced; optional for test doubles. */
+  dayAdvanceInFlight?: boolean;
   /**
    * Id of a campaign that entered the store by storage rehydration. The
    * persistence store reads it to tell a legacy browser copy from a
@@ -30,7 +32,10 @@ interface CampaignStoreForRosterState {
   getMissionsStore?: () => StoreApi<MissionsStore> | null;
 }
 
-type CampaignStoreForRoster = StoreApi<CampaignStoreForRosterState>;
+type CampaignStoreForRoster = StoreApi<CampaignStoreForRosterState> & {
+  /** Zustand's persist API; optional for test doubles. */
+  persist?: { rehydrate: () => Promise<void> | void };
+};
 
 let getCampaignStore: (() => CampaignStoreForRoster) | null = null;
 
@@ -70,6 +75,19 @@ export function installServerCampaign(campaign: ICampaign): void {
   serverInstall = { store, campaign: null };
   try {
     store.getState().switchCampaign(campaign, 'server');
+  } finally {
+    serverInstall = previous;
+  }
+}
+
+/** Read the stored campaign back into the store, without that being an edit. */
+export function rehydrateStoredCampaign(): void {
+  const store = getCampaignStoreForRoster();
+  if (!store) return;
+  const previous = serverInstall;
+  serverInstall = { store, campaign: null };
+  try {
+    void store.persist?.rehydrate();
   } finally {
     serverInstall = previous;
   }

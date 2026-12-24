@@ -5,6 +5,27 @@ import type { ICampaignOptionMeta } from './campaignOptionMeta';
 import { defaults, OptionGroupId } from './campaignOptionMeta';
 
 export const TURNOVER_MARKET_OPTIONS: Record<string, ICampaignOptionMeta> = {
+  useFatigue: {
+    key: 'useFatigue',
+    group: OptionGroupId.Personnel,
+    label: 'Fatigue',
+    description:
+      'People tire in battle and recover each Monday, faster between contracts. Tired people are more likely to leave.',
+    type: 'boolean',
+    defaultValue: defaults.useFatigue ?? false,
+  },
+  fatigueRate: {
+    key: 'fatigueRate',
+    group: OptionGroupId.Personnel,
+    label: 'Fatigue Per Battle',
+    description:
+      'Points of fatigue for each battle, and again for each new wound. From 5 points someone is tired.',
+    type: 'number',
+    min: 1,
+    max: 10,
+    step: 1,
+    defaultValue: defaults.fatigueRate ?? 1,
+  },
   useTurnover: {
     key: 'useTurnover',
     group: OptionGroupId.Turnover,

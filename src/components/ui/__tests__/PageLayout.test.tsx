@@ -128,24 +128,6 @@ describe('PageLayout Components', () => {
       );
       expect(screen.getByTestId('header-btn')).toBeInTheDocument();
     });
-
-    it('should apply gradient background when gradient=true', () => {
-      const { container } = render(
-        <PageLayout title="Test" gradient>
-          Content
-        </PageLayout>,
-      );
-      expect(container.firstChild).toHaveClass('bg-gradient-to-br');
-    });
-
-    it('should not apply gradient when gradient=false', () => {
-      const { container } = render(
-        <PageLayout title="Test" gradient={false}>
-          Content
-        </PageLayout>,
-      );
-      expect(container.firstChild).not.toHaveClass('bg-gradient-to-br');
-    });
   });
 
   describe('PageError', () => {

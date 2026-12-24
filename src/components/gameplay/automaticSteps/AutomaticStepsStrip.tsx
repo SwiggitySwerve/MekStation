@@ -4,19 +4,16 @@
  */
 import React, { useId, useMemo, useState } from 'react';
 
-import type { IFormattedEvent } from '@/types/gameplay';
-
 import { AppIcon } from '@/components/ui/AppIcon';
-import { LogHeading, LogRow } from '@/components/ui/Log';
+import { LogHeading } from '@/components/ui/Log';
 import { useTacticalSettingsStore } from '@/stores/useTacticalSettingsStore';
 import { plural } from '@/utils/formatting/plural';
 
 import type { IAutomaticSteps } from './useAutomaticSteps';
 
-import { EVENT_ICON_NAMES } from '../battleLog/BattleLogRow';
-import { BattleLogWords } from '../battleLog/BattleLogWords';
-import { formatEvent } from '../EventLogDisplay.formatters';
-import { getIconColor, getPhaseDisplayName } from '../EventLogDisplay.helpers';
+import { BattleLogRow } from '../battleLog/BattleLogRow';
+import { type IReplayLogRow, replayLog } from '../battleLog/replayLogRows';
+import { getPhaseDisplayName } from '../EventLogDisplay.helpers';
 
 const BUTTON =
   'text-tactical-text hover:bg-tactical-surface-hover focus-visible:outline-tactical-primary min-h-11 min-w-11 rounded-md px-3 text-xs font-semibold focus-visible:outline-2';
@@ -42,13 +39,17 @@ export function AutomaticStepsStrip({
   const open = start !== null && openRun === start;
   const groups = useMemo(() => {
     if (!open) return [];
-    const byPhase: { title: string; key: number; lines: IFormattedEvent[] }[] =
+    const byPhase: { title: string; key: number; lines: IReplayLogRow[] }[] =
       [];
-    for (const event of skipped) {
+    const rows = replayLog(skipped, names, weaponNames).flatMap(
+      (turn) => turn.rows,
+    );
+    for (const row of rows) {
+      const event = skipped[row.first];
       const title = `Turn ${event.turn} · ${getPhaseDisplayName(event.phase)}`;
       if (byPhase.at(-1)?.title !== title)
         byPhase.push({ title, key: event.sequence, lines: [] });
-      byPhase.at(-1)!.lines.push(formatEvent(event, weaponNames, names));
+      byPhase.at(-1)!.lines.push(row);
     }
     return byPhase;
   }, [open, skipped, weaponNames, names]);
@@ -125,14 +126,9 @@ export function AutomaticStepsStrip({
           <div key={key} className="mb-2">
             <LogHeading>{title}</LogHeading>
             <ul>
-              {lines.map(({ icon, text }, index) => (
-                // Lines repeat; a run only ever grows at its end.
-                <li key={index}>
-                  <LogRow
-                    icon={EVENT_ICON_NAMES[icon]}
-                    iconClassName={getIconColor(icon)}
-                    text={<BattleLogWords text={text} />}
-                  />
+              {lines.map((row) => (
+                <li key={row.id}>
+                  <BattleLogRow row={row} showRoll />
                 </li>
               ))}
             </ul>

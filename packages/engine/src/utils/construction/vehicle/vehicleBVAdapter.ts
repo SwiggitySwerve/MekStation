@@ -277,6 +277,8 @@ export interface VehicleBVStateSubset {
   secondaryTurret: { type: TurretType } | null;
   barRating: number | null;
   equipment: readonly IVehicleMountedEquipment[];
+  /** No Battle Value; the status bar weighs and slot-checks these facts. */
+  extraCrewSeats?: number;
   gunnery?: number;
   piloting?: number;
 }
@@ -301,6 +303,7 @@ export function selectVehicleBVState(
     secondaryTurret: state.secondaryTurret,
     barRating: state.barRating,
     equipment: state.equipment,
+    extraCrewSeats: state.extraCrewSeats,
   } satisfies VehicleBVStateSubset &
     Record<keyof VehicleState & keyof VehicleBVStateSubset, unknown>;
 }

@@ -15,7 +15,7 @@ import {
   editorStatsClass,
   nonMechPanelProps,
 } from '@/components/customizer/tabs/customizerTabPanel';
-import { CustomizerTabs } from '@/components/customizer/tabs/CustomizerTabs';
+import { FamilySectionBar } from '@/components/customizer/tabs/FamilySectionBar';
 import { useCustomizerTabShell } from '@/components/customizer/tabs/useCustomizerTabShell';
 import {
   AerospaceStoreContext,
@@ -88,13 +88,13 @@ function AerospaceCustomizerInner({
           tabBarProps.onTabChange(field.tabId);
           focusFamilyBuildField(field);
         }}
-      />
-
-      {/* Tab Bar */}
-      <CustomizerTabs
-        {...tabBarProps}
-        readOnly={readOnly}
-        data-testid="aerospace-tab-bar"
+        sectionBar={(checks) => (
+          <FamilySectionBar
+            {...tabBarProps}
+            readOnly={readOnly}
+            checks={checks}
+          />
+        )}
       />
 
       {/* Main Content Area */}
@@ -107,7 +107,7 @@ function AerospaceCustomizerInner({
           {TabComponent && <TabComponent readOnly={readOnly} />}
         </div>
 
-        {/* Aerospace Diagram Sidebar (visible on large screens) */}
+        {/* Diagram side panel (large screens) */}
         <div
           className="border-border-theme bg-surface-base hidden w-64 overflow-auto border-l p-4 lg:block"
           data-testid="aerospace-diagram-sidebar"

@@ -305,6 +305,7 @@ function createAmmoCookoffUnits(
       // A standard engine: the lost side torso takes no engine slot with it.
       criticalSlotManifest: buildStructuralCriticalSlotManifest({
         engineType: EngineType.STANDARD,
+        engineRating: 250,
       }),
       ...(caseProtection !== undefined ? { caseProtection } : {}),
     },

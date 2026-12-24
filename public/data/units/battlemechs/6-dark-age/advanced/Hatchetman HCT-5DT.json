@@ -201,5 +201,6 @@
   },
   "mulId": 8438,
   "role": "Brawler",
-  "source": "Shrap07"
+  "source": "Shrap07",
+  "fullHeadEjection": true
 }

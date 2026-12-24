@@ -44,6 +44,7 @@ import type {
 } from './TacticalActionDock';
 import type { PhaseAdvanceControlProps } from './TacticalTurnRail';
 
+import { C3NetworkOrder } from './C3NetworkOrder';
 import { PlayableBattle } from './compactBattle/PlayableBattle';
 import { useBattleFullscreen } from './compactBattle/useBattleFullscreen';
 import { GameplayActionDockSlot } from './GameplayLayout.actionDockSlot';
@@ -55,6 +56,7 @@ import {
 import { GameplayMainContentArea } from './GameplayLayout.mainContent';
 import { RecordSheetBody } from './GameplayLayout.sections';
 import { GameplayTopBand } from './GameplayLayout.topBand';
+import { viewerSideOf } from './GameplayLayout.types';
 import { TacticalCommandShell } from './TacticalCommandShell';
 import { TacticalTurnRail } from './TacticalTurnRail';
 import { LocalTurnBar } from './turnSequence/LocalTurnBar';
@@ -204,6 +206,7 @@ export function GameplayLayoutView(
   const busy = commandGate?.available === false || !isPlayerTurn;
   const passControl =
     liveControls &&
+    viewerSideOf(view) &&
     activeId &&
     session.currentState.units[activeId]?.side === playerSide &&
     !view.serverBattle?.commandedBy?.(activeId)
@@ -239,7 +242,7 @@ export function GameplayLayoutView(
       ? (session.units.find((unit) => unit.id === id) ?? null)
       : null;
     const contact = id ? fogContactFor(id) : null;
-    return (
+    const sheet = (
       <RecordSheetBody
         selectedUnitId={id}
         selectedUnit={
@@ -259,7 +262,22 @@ export function GameplayLayoutView(
         {...supplemental}
         unitSpas={unitSpas}
         visibleEvents={visibleEvents}
+        roster={session.units}
       />
+    );
+    return (
+      <>
+        {id && !contact && !view.serverBattle?.commandedBy?.(id) && (
+          <C3NetworkOrder
+            session={session}
+            unitId={id}
+            playerSide={playerSide}
+            disabled={commandGate?.available === false}
+            onAction={onAction}
+          />
+        )}
+        {sheet}
+      </>
     );
   };
   const recordSheetBody = sheetFor(selectedUnitId);
@@ -276,7 +294,7 @@ export function GameplayLayoutView(
           selectedUnitId={id}
           session={session}
           viewerPlayerId={localFogPlayerId}
-          viewerSide={playerSide}
+          viewerSide={viewerSideOf(view)}
           fogContactFor={fogContactFor}
           supplemental={supplemental}
           friendlyRecordSheet={sheetFor(id)}
@@ -291,7 +309,7 @@ export function GameplayLayoutView(
         session={session}
         activeUnitId={compact ? null : activeId}
         events={visibleEvents}
-        viewer={playerSide}
+        viewer={viewerSideOf(view)}
         busy={busy}
         names={eventActorLookup}
         weaponNames={eventWeaponLookup}
@@ -314,6 +332,7 @@ export function GameplayLayoutView(
   const board = (
     <GameplayMainContentArea
       serverBattle={view.serverBattle}
+      watching={shellMode === 'spectator'}
       planningPanel={planningPanel}
       eventLog={eventLog}
       containerRef={containerRef}

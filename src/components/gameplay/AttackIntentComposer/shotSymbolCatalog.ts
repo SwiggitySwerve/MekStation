@@ -208,6 +208,10 @@ export const shotSymbols = {
     'iNARC homing beacon',
     'M12 10v11m-4 0h8M8 5a6 6 0 0 0 0 10m8-10a6 6 0 0 1 0 10M5 2a10 10 0 0 0 0 16m14-16a10 10 0 0 1 0 16',
   ),
+  narc_pod_core_rule: sensorsAndGuidance(
+    'Narc pod',
+    'M9 12h6v6l-3 4-3-4zM12 12V8M7 7a7 7 0 0 1 10 0M4 4a11 11 0 0 1 16 0',
+  ),
   inarc_haywire: sensorsAndGuidance(
     'iNARC haywire',
     'M5 5a10 10 0 0 0 0 14m14-14a10 10 0 0 1 0 14M14 2 8 13h6l-4 9',

@@ -3,7 +3,9 @@ import type { IUnitGameState } from '@/types/gameplay';
 import { makeMediumLaser } from '@/engine/__tests__/attackSessionFixtures';
 import { toAIUnitState } from '@/engine/GameEngine.helpers';
 import { Facing, GameSide, MovementType } from '@/types/gameplay';
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
+import { createVehicleCombatState } from '@/utils/gameplay/vehicleDamage';
 
 import type { IWeapon } from '../ai/types';
 
@@ -43,6 +45,21 @@ describe('heat when the computer player chooses shots', () => {
 
   it('holds back when it is already hot', () => {
     expect(shots(battery, { heatSinks: 10, heat: 10 })).toHaveLength(1);
+  });
+
+  it('fires everything from a vehicle, which keeps no heat', () => {
+    const sides: Record<string, number> = { Front: 20, Rear: 20 };
+    const combatState = {
+      kind: 'vehicle' as const,
+      state: createVehicleCombatState({
+        unitId: 'a',
+        motionType: GroundMotionType.TRACKED,
+        originalCruiseMP: 4,
+        armor: sides,
+        structure: sides,
+      }),
+    };
+    expect(shots(battery, { heatSinks: 10, combatState })).toHaveLength(3);
   });
 });
 

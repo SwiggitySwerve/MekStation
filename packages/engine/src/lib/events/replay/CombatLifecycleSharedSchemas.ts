@@ -22,6 +22,7 @@ import { z } from 'zod';
 import { EngineType } from '@/types/construction/EngineType';
 import { ActuatorType } from '@/types/construction/MechConfigTypes';
 import {
+  SuperHeavyVehicleLocation,
   VehicleLocation,
   VTOLLocation,
 } from '@/types/construction/UnitLocation';
@@ -527,8 +528,10 @@ const infantryInitSchema = z
     armorPerTrooper: finiteNumber,
     // IInfantry
     damageDivisor: finiteNumber.positive().optional(),
+    sealedSuits: z.boolean().optional(),
     hasPheromoneEffuser: z.boolean().optional(),
     isArmorEncumbering: z.boolean().optional(),
+    isMountainTroops: z.boolean().optional(),
     hasArmorKit: z.boolean().optional(),
     bvArmorFlags: z
       .array(z.enum(['dest', 'sneakcamo', 'sneakir', 'sneakecm']))
@@ -564,6 +567,7 @@ const infantryInitSchema = z
     augmentationType: z.string().optional(),
     canSwarm: z.boolean(),
     canLegAttack: z.boolean(),
+    damagePerTrooper: finiteNumber.optional(),
     bvBreakdown: infantryBVBreakdownSchema.optional(),
   })
   .strict();
@@ -605,23 +609,30 @@ const battleArmorInitSchema = z
     hasMyomerBooster: z.literal(true).optional(),
     hasBodyLauncher: z.literal(true).optional(),
     cannotClimbLegs: z.literal(true).optional(),
+    hasMagneticClaws: z.literal(true).optional(),
+    swarmDamage: z
+      .object({ perTrooper: finiteNumber, flat: finiteNumber })
+      .strict()
+      .optional(),
     jumpsOnBooster: z.literal(true).optional(),
     motion: z.enum(['vtol', 'umu']).optional(),
   })
   .strict();
 
 const vehicleArmorLocationSchema = z.union([
+  z.nativeEnum(SuperHeavyVehicleLocation),
   z.nativeEnum(VehicleLocation),
   z.nativeEnum(VTOLLocation),
 ]);
 
-// Deduplicated literal vocabulary of VehicleLocation + VTOLLocation values,
+// Deduplicated literal vocabulary of the vehicle location values,
 // usable as a partialRecord key schema for the per-location maps.
 const vehicleArmorLocationKeySchema = z.enum(
   Array.from(
     new Set<string>([
       ...Object.values(VehicleLocation),
       ...Object.values(VTOLLocation),
+      ...Object.values(SuperHeavyVehicleLocation),
     ]),
   ) as [string, ...string[]],
 );
@@ -769,6 +780,13 @@ export const gameUnitSchema = z
           ]),
           damagePerTrooper: finiteNumber.optional(),
           burst: z.boolean().optional(),
+          prostheticDamage: finiteNumber.optional(),
+          prostheticAntiInfantryDamage: finiteNumber.optional(),
+          extraLimbDamage: finiteNumber.optional(),
+          extraLimbAntiInfantryDamage: finiteNumber.optional(),
+          prostheticToHit: finiteNumber.optional(),
+          mountDamage: finiteNumber.optional(),
+          mountBurstDice: finiteNumber.optional(),
           isMissile: z.boolean().optional(),
           rackSize: finiteNumber.optional(),
           damagePerHit: finiteNumber.optional(),
@@ -816,6 +834,7 @@ export const gameUnitSchema = z
     isEvading: z.boolean().optional(),
     evasionBonus: finiteNumber.optional(),
     sprintedThisTurn: z.boolean().optional(),
+    skiddedThisTurn: z.boolean().optional(),
     isLoadingOrUnloadingCargo: z.boolean().optional(),
     leftArmCarryingCargo: z.boolean().optional(),
     rightArmCarryingCargo: z.boolean().optional(),

@@ -14,7 +14,10 @@
  */
 
 import type { WeaponFireMode } from '@/types/gameplay';
-import type { AimedLocation } from '@/types/gameplay/CombatLocationTypes';
+import type {
+  AimedLocation,
+  CalledShot,
+} from '@/types/gameplay/CombatLocationTypes';
 
 /**
  * The weapon's own listed facts, copied verbatim from its `IWeaponStatus`
@@ -85,6 +88,10 @@ export interface IWeaponPaletteRow {
   readonly fireModes: readonly WeaponFireMode[];
   /** The location this assigned weapon aims at. */
   readonly aimedAt: string | null;
+  /** Where this assigned weapon may aim; empty when it may not. */
+  readonly aimOptions: IAimControl['options'];
+  /** Where this assigned weapon's shot may be called; empty when it may not. */
+  readonly callOptions: readonly CalledShot[];
   /** Listed heat, damage and ranges; null when the record carries none. */
   readonly listedStats: IListedWeaponStats | null;
 }

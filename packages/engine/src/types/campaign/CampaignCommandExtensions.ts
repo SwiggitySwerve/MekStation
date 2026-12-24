@@ -24,6 +24,7 @@ import type { ICampaign } from './Campaign';
 import type { ICampaignLoan } from './CampaignLoan';
 import type {
   IPersonnelMarketOffer,
+  IUnitDelivery,
   IUnitMarketOffer,
 } from './markets/marketTypes';
 import type { IContract } from './Mission';
@@ -92,6 +93,9 @@ export interface ICampaignCommandExtensions {
    * is real, persisted state a future Unit Market page can render.
    */
   readonly unitMarket?: readonly IUnitMarketOffer[];
+
+  /** Bought units that have not arrived yet. */
+  readonly unitDeliveries?: readonly IUnitDelivery[];
 }
 
 /** `ICampaign` widened with the optional command-tier extension fields. */

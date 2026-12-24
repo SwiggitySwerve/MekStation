@@ -4,6 +4,7 @@ import {
   type CombatLocation,
   FiringArc,
   type IGameSession,
+  type IUnitGameState,
 } from '@/types/gameplay';
 import { entryAt } from '@/utils/indexed';
 
@@ -39,6 +40,7 @@ import {
   LANCE_PIERCE_DAMAGE,
   rollLancePierce,
 } from './physicalAttacks/lancePenetration';
+import { destroysVtolRotor } from './physicalAttacks/rotorStrike';
 import { getWeakLegsCriticalLocations } from './quirkModifiers';
 
 export { appendPhysicalLocationDamage, resolvePhysicalLocationDamage };
@@ -85,6 +87,10 @@ function appendNativeMeleeDamage(
       d6Roller: options.d6Roller,
       grid: options.grid,
       lance: options.payload.attackType === 'lance',
+      gas: options.payload.attackType === 'toxin-gas',
+      destroysRotor:
+        unitId === options.payload.targetId &&
+        destroysVtolRotor(options.payload.attackType),
     });
     if (events) currentSession = events.reduce(appendEvent, currentSession);
   }
@@ -383,11 +389,25 @@ function appendLegAttackCheck(
     sourceUnitId: payload.attackerId,
     d6Roller: options.d6Roller,
     locations: [hitLocation],
-    criticalHitModifier:
-      (specialArmorFor(target.armorTypeByLocation?.[hitLocation]) === 'hardened'
-        ? LEG_ATTACK_HARDENED_CRIT_MODIFIER
-        : 0) + humanTroCriticalModifier(attacker, target),
+    criticalHitModifier: legAttackCriticalModifier(
+      attacker,
+      target,
+      hitLocation,
+    ),
   });
+}
+
+/** What hardened armor and Human TRO add to a leg attack's critical roll. */
+export function legAttackCriticalModifier(
+  attacker: IUnitGameState | undefined,
+  target: IUnitGameState,
+  location: string,
+): number {
+  return (
+    (specialArmorFor(target.armorTypeByLocation?.[location]) === 'hardened'
+      ? LEG_ATTACK_HARDENED_CRIT_MODIFIER
+      : 0) + humanTroCriticalModifier(attacker, target)
+  );
 }
 
 function appendWeakLegsChecks(

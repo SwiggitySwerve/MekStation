@@ -255,8 +255,8 @@ describe('committed missile attacks use the cluster table', () => {
       // ATMHandler.java:236-252: two is added to the roll.
       hits: [...ATM_12_HITS.slice(2), 12, 12],
       perMissile: 2,
-      // CoreRulesWeapons.java:62-64.
-      group: 6,
+      // TWRulesWeapons.java:65.
+      group: 5,
     },
   ];
 

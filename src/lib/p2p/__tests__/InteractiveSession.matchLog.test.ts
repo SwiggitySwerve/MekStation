@@ -386,7 +386,7 @@ describe('InteractiveSession match log persistence wiring', () => {
     expect(matchLogStorage.markMatchCompleted).not.toHaveBeenCalled();
   });
 
-  it('persists completion metadata and makes an old single-player match eligible for retention cleanup', async () => {
+  it('persists completion metadata when a single-player match is conceded', async () => {
     installFreshIndexedDB();
     const storage = new MatchLogStorage({
       dbName: 'single-player-completion-retention',
@@ -415,9 +415,6 @@ describe('InteractiveSession match log persistence wiring', () => {
           status: 'completed',
           lastActivity: '2026-10-01T00:00:00.000Z',
         }),
-      );
-      expect((await storage.purgeOldMatches()).purgedMatchIds).toContain(
-        launch.id,
       );
     } finally {
       jest.useRealTimers();

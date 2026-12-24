@@ -34,5 +34,6 @@ module.exports = {
       },
     ],
   },
+  transformIgnorePatterns: require('./transform-ignore'),
   testTimeout: 1800000,
 };

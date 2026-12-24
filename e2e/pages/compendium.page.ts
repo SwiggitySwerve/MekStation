@@ -160,6 +160,14 @@ export class UnitBrowserPage extends BasePage {
       .waitFor();
   }
 
+  /** The catalog has answered: rows, or the line that there are none. */
+  async waitForUnits(): Promise<void> {
+    await this.page
+      .getByRole('table', { name: 'Units' })
+      .or(this.page.getByText(/no units are available in this family/i))
+      .waitFor();
+  }
+
   async search(query: string): Promise<void> {
     await this.searchInput.fill(query);
     // Wait for filtering to apply

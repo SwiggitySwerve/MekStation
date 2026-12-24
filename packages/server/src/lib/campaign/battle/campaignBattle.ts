@@ -8,6 +8,7 @@ import type {
   ICombatOutcome,
   IUnitCombatDelta,
 } from '@/types/combat/CombatOutcome';
+import type { IGameCreatedPayload } from '@/types/gameplay';
 import type {
   IEncounterMeta,
   IGameConfig,
@@ -38,6 +39,7 @@ import {
   decideCommandBatch,
   digestCommandPostState,
 } from '@/lib/multiplayer/server/ServerMatchHostDecision';
+import { repeatsBatchDice } from '@/simulation/core/recoverBattleDice';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   GameEventType,
@@ -74,6 +76,7 @@ export interface ICampaignBattleInput {
   readonly config: IGameConfig;
   readonly encounterMeta?: IEncounterMeta;
   readonly hexTerrain?: readonly IHexTerrain[];
+  readonly minefields?: IGameCreatedPayload['minefields'];
   readonly deployment: ICampaignDeployment & {
     readonly gameUnits: readonly IGameUnit[];
   };
@@ -187,6 +190,7 @@ export function createCampaignBattle(
     createdAt: input.startedAt,
     encounterMeta: input.encounterMeta,
     hexTerrain: input.hexTerrain,
+    minefields: input.minefields,
   });
   const events = startGame(initial, GameSide.Player).events.map((event) =>
     recordedEvent(event, input.startedAt),
@@ -231,7 +235,7 @@ export function resolveCampaignAction(
     if (actor !== side)
       throw new CampaignActionRefused('A player cannot act for the opponent');
   }
-  if (action.kind === 'Attack') {
+  if (action.kind === 'Attack' || action.kind === 'HexAttack') {
     const shooter = [
       ...deployment.playerAdapted,
       ...deployment.opponentAdapted,
@@ -407,10 +411,9 @@ function checkBatchDice(batch: readonly IGameEvent[]): void {
   const recorded = batch.map(
     (event) => (event.payload as { rolls?: unknown }).rolls !== undefined,
   );
-  // Vehicle damage repeats two dice of the capture on its own event.
   const misplaced = batch.some(
-    ({ type }, index) =>
-      index > 0 && recorded[index] && type !== GameEventType.MotiveDamaged,
+    (event, index) =>
+      index > 0 && recorded[index] && !repeatsBatchDice(event, false),
   );
   const missing =
     !recorded[0] &&

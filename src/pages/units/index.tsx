@@ -10,6 +10,7 @@ import type {
 
 import {
   Button,
+  buttonClasses,
   EmptyState,
   PageError,
   PageLayout,
@@ -72,15 +73,8 @@ function UnitResults({
   if (units.length === 0) {
     return (
       <EmptyState
-        title="No custom units yet"
-        message="Create custom units using the unit builder or import existing units."
-        action={
-          <div className="flex gap-3">
-            <Link href="/customizer">
-              <Button variant="primary">Create Unit</Button>
-            </Link>
-          </div>
-        }
+        title="No units yet"
+        message="Create a unit in the customizer or import a unit file."
       />
     );
   }
@@ -200,7 +194,7 @@ export default function CustomUnitsListPage(): React.ReactElement {
   const clearFilters = () => setFilters(EMPTY_FILTERS);
 
   if (loading) {
-    return <LoadingState fullPage message="Loading custom units..." />;
+    return <LoadingState fullPage message="Loading your units..." />;
   }
 
   if (error) {
@@ -209,12 +203,27 @@ export default function CustomUnitsListPage(): React.ReactElement {
 
   return (
     <PageLayout
-      title="Custom Units"
-      subtitle={`${filteredUnits.length} custom units`}
+      title="My Units"
+      subtitle={
+        filteredUnits.length < folderUnits.length
+          ? `${filteredUnits.length} of ${folderUnits.length} designs match.`
+          : 'Open a design to check or edit it.'
+      }
       maxWidth="wide"
+      headerContent={
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={() => setImportOpen(true)}>Import Unit</Button>
+          <Link
+            prefetch={false}
+            href="/customizer"
+            className={buttonClasses('primary')}
+          >
+            Create Unit
+          </Link>
+        </div>
+      }
     >
       <FilterToolbar
-        onImport={() => setImportOpen(true)}
         viewMode={viewMode}
         filters={filters}
         showFilters={showFilters}
@@ -265,10 +274,7 @@ export default function CustomUnitsListPage(): React.ReactElement {
       />
 
       {totalPages > 1 && (
-        <div className="mt-4 flex items-center justify-between">
-          <span className="text-text-theme-muted text-xs">
-            Page {currentPage} of {totalPages}
-          </span>
+        <div className="mt-4">
           <PaginationButtons
             currentPage={currentPage}
             totalPages={totalPages}

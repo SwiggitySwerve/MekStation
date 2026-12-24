@@ -22,7 +22,10 @@ import {
   useCampaignStore as campaignStore,
 } from '@/stores/campaign/useCampaignStore';
 import { Money } from '@/types/campaign/Money';
-import { campaignOptionSections } from '@/types/campaign/options/workingOptions';
+import {
+  campaignOptionSections,
+  campaignOptionsWith,
+} from '@/types/campaign/options/workingOptions';
 
 const live = (): ICampaign => campaignStore().getState().campaign!;
 
@@ -177,9 +180,11 @@ it('offers the switch on the campaign options page', () => {
     .flatMap(({ fields }) => fields)
     .find(({ meta }) => meta.key === 'playWithoutQuirks');
   expect(field).toMatchObject({
-    value: false,
-    meta: { label: 'Play Without Quirks', type: 'boolean' },
+    value: true,
+    meta: { label: 'Use Design Quirks', type: 'boolean' },
   });
+  const off = campaignOptionsWith(live().options, 'playWithoutQuirks', false);
+  expect(off.playWithoutQuirks).toBe(true);
 });
 
 it('sells a well regarded unit for more and an obsolete one for less', () => {

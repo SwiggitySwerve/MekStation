@@ -15,6 +15,7 @@ import {
 import { type D6Roller, type DiceRoller } from './diceTypes';
 import { type calculateFiringArc } from './firingArc';
 import {
+  determineCalledHitLocation,
   determineHitLocationFromRoll,
   isLegLocation,
   type IHitLocationOptions,
@@ -108,6 +109,27 @@ function hasRecordedTargetPartialCover(
 export function resolveBattleMechHitLocation(
   input: IResolveBattleMechHitLocationInput,
 ): IBattleMechHitLocationOutcome {
+  const called = input.weaponData.calledShotDirection;
+  if (called === 'high' || called === 'low') {
+    // Neither table strikes what partial cover hides.
+    return {
+      hitLocationResult: determineCalledHitLocation(
+        called,
+        input.firingArc,
+        input.criticalD6Roller ?? (() => input.diceRoller().dice[0] ?? 1),
+        {
+          isTripod: input.targetState.isTripod,
+          edge: {
+            edgePointsRemaining: input.targetState.edgePointsRemaining,
+            pilotAbilities: input.targetState.abilities ?? [],
+            turn: input.turn,
+            unitId: input.targetId,
+          },
+        },
+      ),
+      absorbedByPartialCover: false,
+    };
+  }
   return resolveRecordedMekHit({
     rules: input.session.currentState.rangedRules,
     eligible: isEligibleForMekCoverHitLocation(

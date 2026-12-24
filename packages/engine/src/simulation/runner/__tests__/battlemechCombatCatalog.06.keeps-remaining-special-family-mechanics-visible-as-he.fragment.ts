@@ -33,7 +33,7 @@ it('gives every official MML an SRM and an LRM mode and names the other special 
     });
     expect(aiWeapon.firingModes?.modes.map((mode) => mode.id)).toEqual([
       'srm',
-      'lrm',
+      'LRM',
     ]);
   }
 

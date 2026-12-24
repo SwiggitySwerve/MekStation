@@ -15,6 +15,7 @@ import {
 } from '@/lib/campaign/partsInventory';
 import { isCenterTorso } from '@/types/campaign/UnitCombatState';
 
+import { returnRepairedWreck } from './beyondRepair';
 import { withoutReplacedComponent } from './repairQueueBuilder';
 
 /**
@@ -55,6 +56,19 @@ export function canTransitionRepairTicketStatus(
 }
 
 export function applyCompletedRepair(
+  state: IUnitCombatState,
+  ticket: IRepairTicket,
+  maxState: IUnitMaxState | undefined,
+  updatedAt: string,
+): IUnitCombatState {
+  return returnRepairedWreck(
+    repairedState(state, ticket, maxState, updatedAt),
+    maxState,
+  );
+}
+
+/** The record with this one ticket's work done. */
+function repairedState(
   state: IUnitCombatState,
   ticket: IRepairTicket,
   maxState: IUnitMaxState | undefined,
@@ -137,10 +151,12 @@ function repairStructure(
   return {
     ...repaired,
     destroyedLocations,
-    // Only a rebuilt center torso brings back a unit that could not fight.
+    // Only a rebuilt center torso brings back a unit that could not fight. A
+    // recovered wreck instead waits until nothing on it is broken.
     combatReady:
       state.combatReady ||
-      (location !== undefined &&
+      (!state.wreckRecovered &&
+        location !== undefined &&
         isCenterTorso(location) &&
         // A location with no record converts to NaN, which is not above zero.
         Number(repaired.currentStructurePerLocation[location]) > 0),
@@ -221,6 +237,8 @@ export function completeRepairTicket(
   state: IUnitCombatState | undefined,
   maxState: IUnitMaxState | undefined,
   updatedAt: string,
+  /** The campaign's `compatibleAmmunition` option. */
+  compatibleAmmo = false,
 ):
   | {
       readonly kind: 'blocked';
@@ -234,7 +252,7 @@ export function completeRepairTicket(
     } {
   if (!canTransitionRepairTicketStatus(ticket.status, 'completed'))
     return { kind: 'blocked', reason: 'ticket-terminal' };
-  if (!hasRequiredParts(inventory, ticket.partsRequired))
+  if (!hasRequiredParts(inventory, ticket.partsRequired, compatibleAmmo))
     return { kind: 'blocked', reason: 'missing-parts' };
   return {
     kind: 'completed',
@@ -244,7 +262,11 @@ export function completeRepairTicket(
       remainingHours: 0,
       completedAt: updatedAt,
     },
-    inventory: consumeRequiredParts(inventory, ticket.partsRequired),
+    inventory: consumeRequiredParts(
+      inventory,
+      ticket.partsRequired,
+      compatibleAmmo,
+    ),
     state: state
       ? applyCompletedRepair(state, ticket, maxState, updatedAt)
       : undefined,

@@ -5,7 +5,9 @@ import type {
   InfantrySpecialization,
 } from '@/types/unit/PersonnelInterfaces';
 
-import { customizerStyles as cs } from '../styles';
+import { Select } from '@/components/ui/Input';
+
+import { CheckField, EditorCard, FieldGrid } from '../shared/EditorParts';
 import { SNEAK_SUIT_MOTIVE_ERROR } from './InfantryBuildTab.logic';
 
 interface InfantryProtectionSectionProps {
@@ -33,85 +35,57 @@ export function InfantryProtectionSection({
   setSpecialization,
   setAntiMechTraining,
 }: InfantryProtectionSectionProps): React.ReactElement {
-  const protection = React.useId(),
-    specializationId = React.useId(),
-    hint = React.useId();
   return (
-    <div className={cs.panel.main}>
-      <h3 className={cs.text.sectionTitle}>Protection & Specialization</h3>
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <div>
-          <label htmlFor={protection} className={cs.text.label}>
-            Armor Kit
-          </label>
-          <select
-            id={protection}
-            data-build-field="inf-armor-kit"
-            aria-invalid={showSneakSuitError || undefined}
-            aria-describedby={showSneakSuitError ? hint : undefined}
-            value={armorKit}
-            onChange={(event) =>
-              !readOnly && setArmorKit(event.target.value as InfantryArmorKit)
-            }
-            disabled={readOnly}
-            className={cs.select.full}
-          >
-            {showSneakSuitError && (
-              <option value={armorKit} disabled>
-                {armorKit}
-              </option>
-            )}
-            {armorKitOptions.map((kit) => (
-              <option key={kit} value={kit}>
-                {kit}
-              </option>
-            ))}
-          </select>
+    <EditorCard title="Protection & Specialization">
+      <FieldGrid>
+        <Select
+          variant="compact"
+          label="Armor Kit"
+          data-build-field="inf-armor-kit"
+          error={showSneakSuitError ? SNEAK_SUIT_MOTIVE_ERROR : undefined}
+          value={armorKit}
+          onChange={(event) =>
+            !readOnly && setArmorKit(event.target.value as InfantryArmorKit)
+          }
+          disabled={readOnly}
+        >
           {showSneakSuitError && (
-            <p role="alert" id={hint} className="mt-1 text-sm text-red-400">
-              {SNEAK_SUIT_MOTIVE_ERROR}
-            </p>
+            <option value={armorKit} disabled>
+              {armorKit}
+            </option>
           )}
-        </div>
-        <div>
-          <label htmlFor={specializationId} className={cs.text.label}>
-            Specialization
-          </label>
-          <select
-            id={specializationId}
-            value={specialization}
-            onChange={(event) =>
-              !readOnly &&
-              setSpecialization(event.target.value as InfantrySpecialization)
-            }
-            disabled={readOnly}
-            className={cs.select.full}
-          >
-            {specializationOptions.map((spec) => (
-              <option key={spec} value={spec}>
-                {spec}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div className="flex items-end">
-          <label className="flex cursor-pointer items-center gap-2 pb-2">
-            <input
-              type="checkbox"
-              data-build-field="inf-anti-mech"
-              checked={hasAntiMechTraining}
-              onChange={(event) =>
-                !readOnly && setAntiMechTraining(event.target.checked)
-              }
-              disabled={readOnly}
-              className="border-border-theme bg-surface-raised rounded"
-            />
-            <span className="text-text-theme-primary text-sm">
-              Anti-Mech Training
-            </span>
-          </label>
-        </div>
-      </div>
-    </div>
+          {armorKitOptions.map((kit) => (
+            <option key={kit} value={kit}>
+              {kit}
+            </option>
+          ))}
+        </Select>
+        <Select
+          variant="compact"
+          label="Specialization"
+          value={specialization}
+          onChange={(event) =>
+            !readOnly &&
+            setSpecialization(event.target.value as InfantrySpecialization)
+          }
+          disabled={readOnly}
+          options={specializationOptions.map((value) => ({
+            value,
+            label: value,
+          }))}
+        />
+        <CheckField
+          label="Anti-'Mech Training"
+          data-build-field="inf-anti-mech"
+          checked={hasAntiMechTraining}
+          onChange={setAntiMechTraining}
+          disabled={readOnly}
+        />
+      </FieldGrid>
+      <p className="text-text-theme-secondary mt-3 text-xs">
+        No per-location armor: damage removes troopers, and the armor kit
+        divides it.
+      </p>
+    </EditorCard>
   );
 }

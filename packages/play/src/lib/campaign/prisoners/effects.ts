@@ -9,12 +9,14 @@ import { recordTransaction } from '@/lib/finances/FinanceService';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money, formatCBills } from '@/types/campaign/Money';
 import { MORALE_DEFAULT } from '@/types/campaign/Prestige';
+import { plural } from '@/utils/formatting/plural';
 import { itemAt } from '@/utils/indexed';
 
 import type { RandomFn } from '../utils/campaignRng';
 
 import { evaluateMoraleTransition } from '../prestige/moraleStateMachine';
 import { changedCapacityPercent, DEFAULT_CAPACITY_PERCENT } from './capacity';
+import { guardedPrisoners } from './fate';
 import { withoutPrisoners } from './ransom';
 
 export type PrisonerEffect =
@@ -121,7 +123,7 @@ export function applyPrisonerEffect(
     effect.type !== 'prisoner_release'
   )
     return { campaign };
-  const ids = (campaign.prisoners ?? []).map(({ id }) => id);
+  const ids = guardedPrisoners(campaign).map(({ id }) => id);
   if (!ids.length) return { campaign };
   const gone = drawIds(
     ids,
@@ -137,6 +139,6 @@ export function applyPrisonerEffect(
   }[effect.type];
   return {
     campaign: { ...campaign, ...withoutPrisoners(campaign, gone) },
-    note: `${gone.length} prisoner(s) ${fate}.`,
+    note: `${plural(gone.length, 'prisoner')} ${fate}.`,
   };
 }

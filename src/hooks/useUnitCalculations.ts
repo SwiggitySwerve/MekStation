@@ -12,10 +12,7 @@ import type { EditorWeightSelections } from '@/utils/construction/editorMechWeig
  */
 import { MechLocation } from '@/types/construction';
 import { getCockpitDefinition } from '@/types/construction/CockpitType';
-import {
-  getEngineDefinition,
-  getEngineSideTorsoSlots,
-} from '@/types/construction/EngineType';
+import { getEngineSideTorsoSlots } from '@/types/construction/EngineType';
 import { getInternalStructureDefinition } from '@/types/construction/InternalStructureType';
 import {
   MechConfiguration,
@@ -24,7 +21,10 @@ import {
 } from '@/types/construction/MechConfigurationSystem';
 import { getArmorCriticalSlots } from '@/utils/construction/armorCalculations';
 import { getEditorMechWeightBreakdown } from '@/utils/construction/editorMechWeight';
-import { calculateRatedWalkMP } from '@/utils/construction/engineCalculations';
+import {
+  calculateRatedWalkMP,
+  getEngineCTSlots,
+} from '@/utils/construction/engineCalculations';
 import { getGyroCriticalSlots } from '@/utils/construction/gyroCalculations';
 import {
   measureMechInstalledMass,
@@ -81,7 +81,6 @@ export function useUnitCalculations(
 ): UnitCalculations {
   return useMemo(() => {
     // Get component definitions
-    const engineDef = getEngineDefinition(selections.engineType);
     const structureDef = getInternalStructureDefinition(
       selections.internalStructureType,
     );
@@ -113,7 +112,10 @@ export function useUnitCalculations(
     // =========================================================================
 
     // Engine slots (CT + side torsos)
-    const ctSlots = engineDef?.ctSlots ?? 6;
+    const ctSlots = getEngineCTSlots(
+      selections.engineRating,
+      selections.engineType,
+    );
     const sideSlots =
       getEngineSideTorsoSlots(selections.engineType, tonnage > 100) * 2;
     const engineSlots = ctSlots + sideSlots;

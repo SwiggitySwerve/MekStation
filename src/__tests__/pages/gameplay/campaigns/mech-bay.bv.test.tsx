@@ -5,13 +5,19 @@ import type { IRefitOrder } from '@/types/campaign/Refit';
 import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 
 import { DEFAULT_UNIT_CONFIGURATION } from '@/lib/campaign/refit/unitConfiguration';
+import { parseCustomCombatDefinition } from '@/services/units/customCombatDefinition';
 import { RefitClass } from '@/types/campaign/Refit';
+import { calculateUnitBV } from '@/utils/construction/bvAdapter';
+
+import atlas from '../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 
 const mockLoadCampaign = jest.fn();
 const mockRawCanonicalGetIndex = jest.fn();
 const mockCancelRefitOrder = jest.fn();
 const mockSaveCampaign = jest.fn();
 const mockBaySaveError = jest.fn<React.ReactElement | null, []>(() => null);
+const mockFetchAssignedDesign = jest.fn();
+const mockGetCustomVersion = jest.fn();
 const mockCampaign = {
   id: 'campaign-1',
   name: 'BV Smoke Campaign',
@@ -53,6 +59,18 @@ jest.mock('@/stores/campaign/useCampaignPersistenceStore', () => ({
 
 jest.mock('@/lib/campaign/readiness/useReadinessAuthority', () => ({
   useReadinessAuthority: () => ({ kind: 'snapshot' }),
+}));
+
+jest.mock('@/lib/campaign/fetchAssignedDesign', () => ({
+  fetchAssignedDesign: (...args: unknown[]) => mockFetchAssignedDesign(...args),
+}));
+
+jest.mock('@/services/units/CustomUnitApiService', () => ({
+  customUnitApiService: {
+    list: async () => [],
+    getById: jest.fn(),
+    getVersion: (...args: unknown[]) => mockGetCustomVersion(...args),
+  },
 }));
 
 jest.mock('@/services/units/CanonicalUnitService', () => ({
@@ -102,9 +120,16 @@ jest.mock('@/pages-modules/gameplay/campaigns/campaignPageShell', () => ({
   renderCampaignBaySaveError: () => mockBaySaveError(),
   CampaignPageFrameFromShell: ({
     children,
+    frame,
   }: {
     readonly children: React.ReactNode;
-  }) => <div data-testid="campaign-page-frame">{children}</div>,
+    readonly frame: { readonly subtitle: string };
+  }) => (
+    <div data-testid="campaign-page-frame">
+      <p data-testid="frame-subtitle">{frame.subtitle}</p>
+      {children}
+    </div>
+  ),
 }));
 
 import MechBayPage from '@/pages/gameplay/campaigns/[id]/mech-bay';
@@ -247,5 +272,62 @@ describe('MechBayPage BV loading', () => {
     ).toHaveTextContent('Weight: 100 tons');
     expect(global.fetch).toHaveBeenCalledWith('/api/units?includeBV=true');
     expect(mockRawCanonicalGetIndex).not.toHaveBeenCalled();
+  });
+
+  it('counts destroyed units apart in a co-op campaign', async () => {
+    const mechsOnly = mockRosterState.units;
+    mockRosterState.units = [
+      ...mechsOnly,
+      { ...mechsOnly[0], unitId: 'wreck', readiness: 'Destroyed' as 'Ready' },
+    ];
+    Object.assign(mockCampaign, { coopSession: { mode: 'host' } });
+    try {
+      render(<MechBayPage />);
+      expect(screen.getByTestId('frame-subtitle')).toHaveTextContent(
+        'BV Smoke Campaign — 2 units, 1 destroyed',
+      );
+    } finally {
+      mockRosterState.units = mechsOnly;
+      Reflect.deleteProperty(mockCampaign, 'coopSession');
+    }
+    await waitFor(() => expect(global.fetch).toHaveBeenCalled());
+  });
+
+  // After a refit, or an Add of a saved design, the library list has no BV:
+  // the number comes from the construction the unit is bound to.
+  it.each([
+    ['the copy the campaign pinned', 'bound'],
+    ['its saved version when nothing is pinned', 'unbound'],
+  ])('reads a custom unit BV from %s', async (_name, kind) => {
+    const design = { ...atlas, id: 'custom-refit', variant: 'Refit' };
+    const expected = calculateUnitBV(
+      parseCustomCombatDefinition(design, 'custom-refit'),
+    );
+    mockFetchAssignedDesign.mockResolvedValue(
+      kind === 'bound' ? { kind, unitSource: 'custom', design } : { kind },
+    );
+    mockGetCustomVersion.mockResolvedValue({ version: 2, data: design });
+    const mechsOnly = mockRosterState.units;
+    mockRosterState.units = [
+      {
+        ...mechsOnly[0],
+        unitId: 'refitted',
+        unitRef: 'custom-refit',
+        ...{ unitSource: 'custom', sourceVersion: 2 },
+      },
+    ];
+    try {
+      render(<MechBayPage />);
+      const row = await screen.findByTestId('mech-bay-loadout-refitted');
+      await waitFor(() =>
+        expect(row).toHaveTextContent(
+          `BV: ${expected.toLocaleString()} (available)`,
+        ),
+      );
+      if (kind === 'unbound')
+        expect(mockGetCustomVersion).toHaveBeenCalledWith('custom-refit', 2);
+    } finally {
+      mockRosterState.units = mechsOnly;
+    }
   });
 });

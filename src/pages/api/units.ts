@@ -8,7 +8,7 @@
  *
  * Query Parameters:
  * - id: Get specific unit by ID
- * - techBase: Filter by tech base (INNER_SPHERE, CLAN, BOTH)
+ * - techBase: Filter by tech base (Inner Sphere, Clan, Mixed)
  * - era: Filter by era
  * - weightClass: Filter by weight class (LIGHT, MEDIUM, HEAVY, ASSAULT)
  * - unitType: Filter by unit type (BattleMech, Vehicle, etc.)
@@ -29,18 +29,22 @@ import { IUnitQueryCriteria } from '@/services/core/types';
 import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import { getNodeCanonicalUnitService } from '@/services/units/NodeCanonicalUnitService';
 import { Era } from '@/types/enums/Era';
-import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { isUnitFamily, matchesUnitFamily } from '@/types/unit/UnitIndex';
+import {
+  UNIT_TECH_LABELS,
+  unitTechLabel,
+  type UnitTechLabel,
+} from '@/utils/unit/unitTechLabel';
 
 type UnitsApiResponse = ApiDataResponse;
 
 /**
- * Type guard to validate TechBase enum value
+ * Type guard to validate a technology label
  */
-function isValidTechBase(value: string): value is TechBase {
-  return Object.values(TechBase).includes(value as TechBase);
+function isValidTechBase(value: string): value is UnitTechLabel {
+  return UNIT_TECH_LABELS.some((label) => label === value);
 }
 
 /**
@@ -91,7 +95,7 @@ function filterUnitsByCriteria(
       return false;
     if (
       criteria.techBase !== undefined &&
-      unit.techBase !== criteria.techBase
+      unitTechLabel(unit) !== criteria.techBase
     ) {
       return false;
     }

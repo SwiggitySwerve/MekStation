@@ -10,9 +10,9 @@ import {
   isOutcomeApplied,
   mergeBattleOutcomeState,
 } from './campaignBattleOutcomeState';
+import { emitBattleActivityEntries } from './campaignDayActivity';
 import { campaignDayStores } from './campaignDayStores';
 import { syncCampaignPilotRecords } from './campaignPilotRecords';
-import { appendContractPaymentActivityEntries } from './contractPaymentActivity';
 import { announceAwardGrants } from './useAwardNoticeStore';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 import {
@@ -228,7 +228,7 @@ function retryLoadedOutcome(
         .processedBattleIds,
       outcomeApplyErrors: nextErrors,
     });
-    appendContractPaymentActivityEntries(
+    emitBattleActivityEntries(
       get().appendActivityLogEntry,
       result.campaign,
       result.events,

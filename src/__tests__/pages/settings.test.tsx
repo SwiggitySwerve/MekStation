@@ -51,15 +51,6 @@ jest.mock('next/router', () => ({
   }),
 }));
 
-jest.mock('@/components/customizer/armor/ArmorDiagramPreview', () => ({
-  ArmorDiagramModePreview: ({
-    selectedMode,
-  }: {
-    selectedMode: string;
-    onSelectMode: (m: string) => void;
-  }) => <div data-testid="armor-diagram-preview">Mode: {selectedMode}</div>,
-}));
-
 jest.mock('@/components/customizer/armor/ArmorDiagramSettings', () => ({
   ArmorDiagramSettings: () => (
     <div data-testid="armor-diagram-settings">ArmorDiagramSettings</div>
@@ -134,15 +125,22 @@ function renderSettings() {
   return render(<SettingsPage />);
 }
 
-function clickSectionHeader(sectionTitle: string) {
-  const buttons = screen.getAllByText(sectionTitle);
-  const sectionButton = buttons.find(
-    (el) => el.closest('button') && !el.closest('a'),
-  );
+function openSection(name: string) {
   act(() => {
-    fireEvent.click(sectionButton!.closest('button')!);
+    fireEvent.click(screen.getByRole('tab', { name }));
   });
 }
+
+const TITLES = [
+  'Appearance',
+  'Customizer',
+  'Vault & Sharing',
+  'P2P Sync',
+  'UI Behavior',
+  'Accessibility',
+  'Audit Log',
+  'Reset',
+];
 
 beforeEach(() => {
   act(() => {
@@ -171,82 +169,53 @@ describe('Settings Page', () => {
     });
   });
 
-  describe('Section Presence', () => {
-    it('renders all 8 section titles', () => {
+  describe('Section Tabs', () => {
+    it('names the 8 sections once, as tabs', () => {
       renderSettings();
 
-      expect(screen.getAllByText('Appearance').length).toBeGreaterThanOrEqual(
-        1,
+      expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(
+        TITLES,
       );
-      expect(screen.getAllByText('Customizer').length).toBeGreaterThanOrEqual(
-        1,
+      expect(screen.queryByRole('heading', { name: 'Appearance' })).toBeNull();
+    });
+
+    it('shows the appearance section alone by default', () => {
+      renderSettings();
+
+      expect(screen.getByText('UI Theme')).toBeVisible();
+      expect(screen.getByText('Confirm Before Closing')).not.toBeVisible();
+      expect(screen.getByRole('tab', { name: 'Appearance' })).toHaveAttribute(
+        'aria-selected',
+        'true',
       );
-      expect(
-        screen.getAllByText('Vault & Sharing').length,
-      ).toBeGreaterThanOrEqual(1);
-      expect(screen.getAllByText('P2P Sync').length).toBeGreaterThanOrEqual(1);
-      expect(screen.getAllByText('UI Behavior').length).toBeGreaterThanOrEqual(
-        1,
-      );
-      expect(
-        screen.getAllByText('Accessibility').length,
-      ).toBeGreaterThanOrEqual(1);
-      expect(screen.getAllByText('Audit Log').length).toBeGreaterThanOrEqual(1);
-      expect(screen.getAllByText('Reset').length).toBeGreaterThanOrEqual(1);
-    });
-  });
-
-  describe('Quick Navigation', () => {
-    it('renders Jump to label and all 8 nav links', () => {
-      renderSettings();
-      expect(screen.getByText('Jump to:')).toBeInTheDocument();
-
-      const navLinks = screen
-        .getAllByRole('link')
-        .filter((link) => link.getAttribute('href')?.startsWith('#'));
-      expect(navLinks.length).toBe(8);
-    });
-  });
-
-  describe('Section Navigation', () => {
-    it('expands appearance section by default', () => {
-      renderSettings();
-
-      expect(
-        screen.getByText(
-          'Colors apply immediately and save automatically on this device. Preview and save font and motion changes below.',
-        ),
-      ).toBeInTheDocument();
     });
 
-    it('switches active section when clicking a different section header', () => {
+    it('shows the chosen section and writes its hash', () => {
       renderSettings();
-      clickSectionHeader('UI Behavior');
+      openSection('Accessibility');
 
-      expect(screen.getByText('Confirm Before Closing')).toBeInTheDocument();
+      expect(screen.getByText('High Contrast')).toBeVisible();
+      expect(screen.getByText('Reduce Motion')).toBeVisible();
+      expect(screen.getByText('UI Theme')).not.toBeVisible();
+      expect(window.location.hash).toBe('#accessibility');
     });
 
-    it('switches to accessibility section showing its toggles', () => {
+    it('follows the hash on load and when it changes', () => {
+      window.location.hash = '#ui-behavior';
       renderSettings();
-      clickSectionHeader('Accessibility');
-
-      expect(screen.getByText('High Contrast')).toBeInTheDocument();
-      expect(screen.getByText('Reduce Motion')).toBeInTheDocument();
-    });
-
-    it('navigates to section via quick nav link', () => {
-      renderSettings();
-
-      const navLink = screen
-        .getAllByRole('link')
-        .find((link) => link.getAttribute('href') === '#reset');
-      expect(navLink).toBeDefined();
+      expect(screen.getByText('Confirm Before Closing')).toBeVisible();
 
       act(() => {
-        fireEvent.click(navLink!);
+        window.history.replaceState(null, '', '#vault');
+        window.dispatchEvent(new HashChangeEvent('hashchange'));
       });
+      expect(screen.getByTestId('vault-identity-section')).toBeVisible();
 
-      expect(screen.getByText('Reset All Settings')).toBeInTheDocument();
+      act(() => {
+        window.history.replaceState(null, '', window.location.pathname);
+        window.dispatchEvent(new HashChangeEvent('hashchange'));
+      });
+      expect(screen.getByText('UI Theme')).toBeVisible();
     });
   });
 
@@ -287,11 +256,11 @@ describe('Settings Page', () => {
         'Gunmetal',
         'Cobalt',
         'Hangar',
-        'Olive steel',
-        'Petrol teal',
-        'Field olive',
-        'Classic slate',
-        'Royal violet',
+        'Olive Steel',
+        'Petrol Teal',
+        'Field Olive',
+        'Classic Slate',
+        'Royal Violet',
         'Burgundy',
         'Copper',
         'Neon',
@@ -304,10 +273,12 @@ describe('Settings Page', () => {
       }
     });
 
-    it('shows "Appearance settings saved" when no unsaved changes', () => {
+    it('offers no save while there is nothing to save', () => {
       renderSettings();
 
-      expect(screen.getByText('Appearance settings saved')).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Save Appearance' }),
+      ).not.toBeInTheDocument();
     });
 
     it('persists accent color immediately without an appearance draft', () => {
@@ -318,15 +289,14 @@ describe('Settings Page', () => {
         fireEvent.click(cyanButton);
       });
 
-      expect(screen.getByText('Appearance settings saved')).toBeInTheDocument();
       expect(useAppearanceStore.getState().accentColor).toBe('cyan');
       expect(
         JSON.parse(localStorage.getItem('mekstation-appearance')!).state
           .accentColor,
       ).toBe('cyan');
       expect(
-        screen.getByRole('button', { name: 'Save Appearance' }),
-      ).toBeDisabled();
+        screen.queryByRole('button', { name: 'Save Appearance' }),
+      ).not.toBeInTheDocument();
     });
 
     it('requires saving font changes independently of palette changes', () => {
@@ -338,26 +308,38 @@ describe('Settings Page', () => {
         });
       });
 
-      const saveButton = screen.getByText('Save Appearance');
-      expect(saveButton).not.toBeDisabled();
+      fireEvent.click(screen.getByRole('button', { name: 'Save Appearance' }));
+      expect(useAppearanceStore.getState().fontSize).toBe('large');
+      expect(
+        screen.queryByRole('button', { name: 'Save Appearance' }),
+      ).not.toBeInTheDocument();
     });
   });
 
   describe('Customizer Section', () => {
-    it('renders customizer content when section is expanded', () => {
+    it('previews the chosen armor diagram once', () => {
       renderSettings();
-      clickSectionHeader('Customizer');
+      openSection('Customizer');
 
-      expect(screen.getByTestId('armor-diagram-preview')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Schematic' }));
+      expect(screen.getAllByText('Armor Allocation')).toHaveLength(1);
+      expect(screen.queryByTestId('armor-diagram-settings')).toBeNull();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Silhouette' }));
+      expect(screen.getByTestId('armor-diagram-settings')).toBeVisible();
+      expect(screen.queryByText('Armor Allocation')).toBeNull();
+      expect(useCustomizerSettingsStore.getState().armorDiagramMode).toBe(
+        'silhouette',
+      );
     });
   });
 
   describe('Vault & Sharing Section', () => {
-    it('renders vault identity section when expanded', () => {
+    it('renders vault identity section when chosen', () => {
       renderSettings();
-      clickSectionHeader('Vault & Sharing');
+      openSection('Vault & Sharing');
 
-      expect(screen.getByTestId('vault-identity-section')).toBeInTheDocument();
+      expect(screen.getByTestId('vault-identity-section')).toBeVisible();
     });
   });
 
@@ -368,7 +350,7 @@ describe('Settings Page', () => {
       (status) => {
         jest.replaceProperty(modeAvailability.p2p, 'status', status);
         renderSettings();
-        clickSectionHeader('P2P Sync');
+        openSection('P2P Sync');
         expect(
           screen.getAllByText('Share vault items with peers').length,
         ).toBeGreaterThan(0);
@@ -381,7 +363,7 @@ describe('Settings Page', () => {
 
     it('renders P2P sync controls when expanded', () => {
       renderSettings();
-      clickSectionHeader('P2P Sync');
+      openSection('P2P Sync');
 
       expect(screen.getByTestId('sync-status-indicator')).toBeInTheDocument();
       expect(screen.getByText('Your Display Name')).toBeInTheDocument();
@@ -393,7 +375,7 @@ describe('Settings Page', () => {
   describe('UI Behavior Section', () => {
     it('renders both toggles when expanded', () => {
       renderSettings();
-      clickSectionHeader('UI Behavior');
+      openSection('UI Behavior');
 
       expect(screen.getByText('Confirm Before Closing')).toBeInTheDocument();
       expect(screen.getByText('Show Tooltips')).toBeInTheDocument();
@@ -403,7 +385,7 @@ describe('Settings Page', () => {
   describe('Audit Log Section', () => {
     it('renders audit log content with event timeline and replay player links', () => {
       renderSettings();
-      clickSectionHeader('Audit Log');
+      openSection('Audit Log');
 
       expect(screen.getByText('Event Timeline')).toBeInTheDocument();
       expect(screen.getByText('Replay Player')).toBeInTheDocument();
@@ -422,14 +404,36 @@ describe('Settings Page', () => {
   });
 
   describe('Reset Section', () => {
-    it('renders reset button when section is expanded', () => {
+    it('renders the reset button with what it does', () => {
       renderSettings();
-      clickSectionHeader('Reset');
+      openSection('Reset');
 
-      expect(screen.getByText('Reset All Settings')).toBeInTheDocument();
       expect(
-        screen.getByText('Restore all settings to their default values'),
-      ).toBeInTheDocument();
+        screen.getByRole('button', { name: 'Reset All Settings' }),
+      ).toBeVisible();
+      expect(
+        screen.getByText('Restore all settings to their default values.'),
+      ).toBeVisible();
+    });
+
+    it('withdraws its question when another section is shown', () => {
+      // jsdom has no native dialog methods.
+      HTMLDialogElement.prototype.showModal = function () {
+        this.setAttribute('open', '');
+      };
+      HTMLDialogElement.prototype.close = function () {
+        this.removeAttribute('open');
+      };
+      renderSettings();
+      openSection('Reset');
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Reset All Settings' }),
+      );
+      expect(screen.getByText('Reset All Settings?')).toBeInTheDocument();
+
+      openSection('Appearance');
+      openSection('Reset');
+      expect(screen.queryByText('Reset All Settings?')).not.toBeInTheDocument();
     });
   });
 

@@ -1,4 +1,5 @@
 import { weaponTypeText } from '../weaponTypeText';
+import { ATM_GROUPS_OF_SIX } from './atmGroups';
 import { isSilverBulletGauss, machineGunArraySize } from './missileRack';
 
 /**
@@ -15,8 +16,15 @@ export function damageForProjectiles(
   return (totalDamage / rackSize) * landedProjectiles;
 }
 
-/** ATM damage points per hit location (CoreRulesWeapons.java:62-64). */
-const ATM_GROUP_DAMAGE = 6;
+/**
+ * ATM damage points per hit location, whatever the round: 5 in Total Warfare
+ * (TWRulesWeapons.java:65), 6 by the Core rule (CoreRulesWeapons.java:62). An
+ * improved ATM's handler is an ATM's (CLIATMHandler.java).
+ */
+function atmGroupDamage(optionalRules: readonly string[] | undefined): number {
+  return optionalRules?.includes(ATM_GROUPS_OF_SIX) ? 6 : 5;
+}
+
 /** Projectiles of one damage point that hit a location together. */
 const PROJECTILES_PER_GROUP = 5;
 
@@ -35,6 +43,7 @@ export function projectileDamageGroups(input: {
   readonly weaponName: string;
   readonly perProjectile: number;
   readonly landedDamage: number;
+  readonly optionalRules: readonly string[] | undefined;
 }): readonly number[] {
   const { landedDamage, perProjectile } = input;
   if (machineGunArraySize(input.weaponId, input.weaponName) !== undefined) {
@@ -42,7 +51,7 @@ export function projectileDamageGroups(input: {
   }
   let groupDamage = perProjectile * PROJECTILES_PER_GROUP;
   if (/atm/i.test(weaponTypeText(input.weaponId, input.weaponName))) {
-    groupDamage = ATM_GROUP_DAMAGE;
+    groupDamage = atmGroupDamage(input.optionalRules);
   } else if (
     perProjectile > 1 ||
     isSilverBulletGauss(input.weaponId, input.weaponName)

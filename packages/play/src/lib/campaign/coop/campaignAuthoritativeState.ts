@@ -1,14 +1,17 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type {
   ICampaignAuthoritativeState,
+  ICampaignForceCommand,
   ICampaignRosterUnit,
 } from '@/types/campaign/CampaignSync';
+import type { IForce } from '@/types/campaign/Force';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
 
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { parseRosterUnitSource } from '@/types/campaign/RosterUnitSource';
 
 import { campaignDaysBetween } from '../campaignCalendar';
+import { isCompany } from '../campaignForces';
 
 const READINESS_STATUS = {
   Ready: 'operational',
@@ -22,14 +25,39 @@ export function buildCampaignAuthoritativeState(
 ): ICampaignAuthoritativeState {
   const base = createEmptyCampaignState(campaign.id);
   const projected = projectRosterUnits(campaign, rosterUnits);
+  const forceCommand = projectForceCommand(campaign.forces);
   return {
     ...base,
     day: campaignDayFor(campaign),
     balance: readCampaignBalance(campaign),
     rosterUnits: projected,
     forceUnits: projectForceUnits(campaign, new Set(Object.keys(projected))),
+    ...(Object.keys(forceCommand).length > 0 && { forceCommand }),
     factionStanding: buildFactionStanding(campaign),
   };
+}
+
+/**
+ * The chosen commander and the company of each force that has one, in force
+ * id order. Empty when no force has either.
+ */
+export function projectForceCommand(
+  forces: ReadonlyMap<string, IForce>,
+): Readonly<Record<string, ICampaignForceCommand>> {
+  const command: Record<string, ICampaignForceCommand> = {};
+  const ordered = Array.from(forces.values()).sort((left, right) =>
+    left.id.localeCompare(right.id),
+  );
+  for (const { id, commanderId, parentForceId } of ordered) {
+    const parent = parentForceId ? forces.get(parentForceId) : undefined;
+    const inCompany = parent !== undefined && isCompany(parent);
+    if (commanderId === undefined && !inCompany) continue;
+    command[id] = {
+      ...(commanderId !== undefined && { commanderId }),
+      ...(inCompany && { parentForceId }),
+    };
+  }
+  return command;
 }
 
 function projectRosterUnits(

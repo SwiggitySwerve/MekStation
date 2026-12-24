@@ -14,6 +14,15 @@ const {
   inEveryRoot,
   locateAll,
 } = require('./scripts/lib/package-roots.cjs');
+// Node requires this ES module directly, so the rule has one owner.
+const { bareRunRefusal } = require('./scripts/jest/local-run.mjs');
+
+// A bare `npx jest` on a developer machine would run every test.
+const refusal = bareRunRefusal(process.argv);
+if (refusal) {
+  console.error(refusal);
+  process.exit(1);
+}
 
 const createJestConfig = nextJest({
   // Provide the path to your Next.js app to load next.config.js and .env files
@@ -59,9 +68,8 @@ const sharedTestPathIgnorePatterns = [
   '<rootDir>/.claude/worktrees/',
   '<rootDir>/desktop/',
   '<rootDir>/node_modules/',
+  // Only the Playwright folder: scripts/e2e/ holds unit tests.
   '<rootDir>/e2e/',
-  '/e2e/',
-  'e2e/',
   // Every project below takes these patterns, so both settings narrow them all.
   ...otherPackagesPatterns(process.env.TEST_PACKAGE),
   ...otherSectionsPatterns(process.env.TEST_PACKAGE, process.env.TEST_SECTIONS),
@@ -114,10 +122,8 @@ const unitJestConfig = {
   coveragePathIgnorePatterns: sharedCoveragePathIgnorePatterns,
   modulePathIgnorePatterns: sharedModulePathIgnorePatterns,
   transform: sharedTransform,
-  // The body builder uses Three's ESM ConvexHull implementation.
-  transformIgnorePatterns: [
-    'node_modules/(?!three/examples/jsm/math/|svg-pathdata/)',
-  ],
+  // The body builder uses Three's ESM ConvexHull implementation, the record sheet svg-pathdata.
+  transformIgnorePatterns: require('./config/jest/transform-ignore'),
 };
 
 // =============================================================================

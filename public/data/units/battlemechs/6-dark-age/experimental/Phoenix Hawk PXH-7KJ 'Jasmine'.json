@@ -182,5 +182,6 @@
   },
   "mulId": 8372,
   "role": "Striker",
-  "source": "XTR:Royal Fantasy"
+  "source": "XTR:Royal Fantasy",
+  "fullHeadEjection": true
 }

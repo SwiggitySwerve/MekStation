@@ -20,6 +20,7 @@ import {
   fireEvent,
   render,
   screen,
+  within,
 } from '@testing-library/react';
 import React from 'react';
 
@@ -112,20 +113,23 @@ describe('AerospaceArmorTab and construction owner — pinned ASF & CF armor lim
     fireEvent.click(screen.getByTestId('aerospace-armor-maximize'));
     expect(store.getState().armorTonnage).toBe(25);
 
-    // No independent per-arc cap: 120 points in Nose is allowed in both tab and diagram inputs.
+    // No independent per-arc cap: the tab takes 120 and 200 points in Nose, and the diagram shows no Nose maximum.
     const tabNose = screen.getByTestId(
       `aerospace-arc-input-${AerospaceLocation.NOSE}`,
     );
-    const diagramNose = screen.getByTestId(
-      `aerospace-arc-diagram-input-${AerospaceLocation.NOSE}`,
-    );
+    const diagram = within(screen.getByTestId('aerospace-armor-diagram'));
     expect(tabNose).not.toHaveAttribute('max');
-    expect(diagramNose).not.toHaveAttribute('max');
+    expect(diagram.getByLabelText('Nose armor: 0')).toHaveTextContent(
+      /^Nose0$/,
+    );
 
     fireEvent.change(tabNose, { target: { value: '120' } });
     expect(store.getState().armorAllocation[AerospaceLocation.NOSE]).toBe(120);
-    fireEvent.change(diagramNose, { target: { value: '200' } });
+    fireEvent.change(tabNose, { target: { value: '200' } });
     expect(store.getState().armorAllocation[AerospaceLocation.NOSE]).toBe(200);
+    expect(diagram.getByLabelText('Nose armor: 200')).toHaveTextContent(
+      /^Nose200$/,
+    );
   });
 
   it('caps available points and autoAllocateArmor at 400 pts for 50 t Clan Ferro-Fibrous ASF at 21.0 t (403 raw)', () => {
@@ -153,7 +157,7 @@ describe('AerospaceArmorTab and construction owner — pinned ASF & CF armor lim
       '400',
     );
 
-    fireEvent.click(screen.getAllByTestId('aerospace-armor-auto-allocate')[0]);
+    fireEvent.click(screen.getByTestId('aerospace-armor-auto-allocate'));
     const alloc = store.getState().armorAllocation;
     const total =
       alloc[AerospaceLocation.NOSE] +
@@ -187,7 +191,7 @@ describe('AerospaceArmorTab and construction owner — pinned ASF & CF armor lim
       '50',
     );
 
-    fireEvent.click(screen.getAllByTestId('aerospace-armor-auto-allocate')[0]);
+    fireEvent.click(screen.getByTestId('aerospace-armor-auto-allocate'));
     const alloc = store.getState().armorAllocation;
     const total =
       alloc[AerospaceLocation.NOSE] +

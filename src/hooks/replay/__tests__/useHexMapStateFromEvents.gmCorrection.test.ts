@@ -34,3 +34,58 @@ it('shows a GM correction on the replay map', () => {
     facing: 2,
   });
 });
+
+it('shows a GM damage correction on the replay pips', () => {
+  const damage = (sequence: number, armor: number, structure: number) =>
+    event(sequence, {
+      family: 'damage',
+      unitId: 'player-1',
+      location: 'left_arm',
+      armor,
+      structure,
+    });
+  const created = {
+    ...event(1, {
+      config: { mapRadius: 5 },
+      units: [
+        {
+          id: 'player-1',
+          name: 'Atlas',
+          side: 'player',
+          unitType: 'BattleMech',
+          structureByLocation: { left_arm: 17 },
+        },
+      ],
+    }),
+    type: GameEventType.GameCreated,
+  } as IGameEvent;
+  const leftArm = (correction: IGameEvent) => {
+    const [token] = deriveHexMapStateFromEvents(
+      [created, correction],
+      correction.sequence,
+    ).tokens;
+    return 'armorPipState' in token
+      ? token.armorPipState?.locations
+      : undefined;
+  };
+
+  expect(leftArm(damage(2, 5, 17))).toMatchObject({ leftArm: 'partial' });
+  expect(leftArm(damage(2, 0, 17))).toMatchObject({ leftArm: 'structure' });
+  expect(leftArm(damage(2, 5, 9))).toMatchObject({ leftArm: 'structure' });
+});
+
+it('leaves tokens alone for a correction of no single unit', () => {
+  const events = [
+    event(1, { family: 'initiative', winner: 'player', firstMover: 'player' }),
+    event(2, {
+      family: 'objective',
+      objectiveId: 'o',
+      controlSide: 'player',
+      holdProgress: 1,
+    }),
+    event(3, { family: 'rescue', unitId: 'player-1' }),
+  ];
+  expect(deriveHexMapStateFromEvents(events, 3).tokens).toEqual(
+    deriveHexMapStateFromEvents(events.slice(2), 3).tokens,
+  );
+});

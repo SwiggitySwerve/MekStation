@@ -5,31 +5,13 @@
  * log and an unhandled rejection.
  */
 
-import type { NextApiRequest, NextApiResponse } from 'next';
-
 import { EventEmitter } from 'node:events';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
-import handler from '@/pages/api/multiplayer/matches';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameEventType, GameSide } from '@/types/gameplay';
 import { type IServerMessage } from '@/types/multiplayer/Protocol';
 import { UnreadableStoredEventError } from '@/utils/gameplay/gameEvents/serialization';
-
-jest.mock('@/lib/multiplayer/server/auth', () => ({
-  authenticateRequest: jest.fn().mockResolvedValue({
-    ok: true,
-    playerId: 'pid_host',
-    publicKey: 'host-public-key',
-    token: {
-      playerId: 'pid_host',
-      issuedAt: '2026-04-30T00:00:00.000Z',
-      expiresAt: '2026-04-30T01:00:00.000Z',
-      publicKey: 'host-public-key',
-      signature: 'host-signature',
-    },
-  }),
-}));
 
 // Catalog adaptation is the only double on the registry path; the same
 // stand-in MatchHostRegistry.unitBootstrap.test.ts uses.
@@ -81,16 +63,12 @@ jest.mock('@/engine/adapters/CompendiumAdapter', () => {
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 
 import { bindMultiplayerSocketConnection } from '../bindMultiplayerSocketConnection';
-import {
-  _resetDefaultMatchStore,
-  _setDefaultMatchStoreForTests,
-} from '../getDefaultMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { MatchHostRegistry } from '../MatchHostRegistry';
 import { buildDefaultMatchUnitBootstrap } from '../matchUnitBootstrap';
 import { ServerMatchHost } from '../ServerMatchHost';
 
-/** A lone high surrogate: the create schema accepts it, the serializer refuses it. */
+/** A lone high surrogate: the serializer refuses it. */
 const LONE_SURROGATE_NAME = 'Atlas \uD800';
 
 class WireSocket extends EventEmitter {
@@ -180,7 +158,6 @@ beforeEach(() => {
 afterEach(() => {
   process.off('unhandledRejection', recordUnhandled);
   jest.restoreAllMocks();
-  _resetDefaultMatchStore();
 });
 
 describe('opening-event save fails closed', () => {
@@ -295,44 +272,11 @@ describe('opening-event save fails closed', () => {
     }
   });
 
-  it('POST create with a lone-surrogate unit name never serves the match over the socket', async () => {
+  it('a stored lobby with a lone-surrogate unit name is never served over the socket', async () => {
     const store = new InMemoryMatchStore({ quiet: true });
-    _setDefaultMatchStoreForTests(store);
-    const units = buildDefaultMatchUnitBootstrap('1v1', 6).map((unit, index) =>
-      index === 0 ? { ...unit, name: LONE_SURROGATE_NAME } : unit,
-    );
-    let status = 0;
-    let body: { matchId?: string } | undefined;
-    const req = {
-      method: 'POST',
-      headers: { host: 'test.local' },
-      query: {},
-      body: {
-        config: { mapRadius: 6, turnLimit: 8 },
-        layout: '1v1',
-        displayName: 'Host',
-        unitBootstrap: units,
-      },
-    } as unknown as NextApiRequest;
-    const res = {
-      status(code: number) {
-        status = code;
-        return this;
-      },
-      json(payload: { matchId?: string }) {
-        body = payload;
-        return this;
-      },
-      setHeader() {
-        return this;
-      },
-    } as unknown as NextApiResponse;
-
-    await handler(req, res);
-    // The POST only records the lobby; the host is built on first socket.
-    expect(status).toBe(201);
-    const matchId = body?.matchId;
-    if (matchId === undefined) throw new Error('create returned no matchId');
+    // Create Match takes names from the catalog, so only a stored row has one.
+    const { matchId } = meta('socket-refused');
+    await store.createMatch(meta(matchId, LONE_SURROGATE_NAME));
 
     const registry = new MatchHostRegistry({ store });
     const socket = new WireSocket();

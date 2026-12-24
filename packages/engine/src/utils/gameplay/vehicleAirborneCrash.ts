@@ -18,6 +18,7 @@ import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { itemAt } from '@/utils/indexed';
 
+import { pilotingFatigueModifier } from './crewFatigue';
 import { type D6Roller } from './diceTypes';
 import { computeEffectiveMP, steeringPenalty } from './motiveDamage';
 import { hasPilotingAptitude, rollSkillDice } from './naturalAptitude';
@@ -30,7 +31,7 @@ export interface IStruckVehicle {
   readonly unit: IUnitGameState;
 }
 
-interface IFlight {
+export interface IFlight {
   readonly before: IVehicleCombatState;
   readonly after: IStruckVehicle;
   /** Critical hits of this hit, in the order they were rolled. */
@@ -124,19 +125,33 @@ function canRollToLand(
 }
 
 /**
- * Driving skill, worse by steering damage, 1 with the commander or copilot hit,
- * 2 with the driver hit (Tank.java:1484-1493) and 3 without the flight
- * stabilizer.
+ * What hits have added to a vehicle's driving rolls: steering damage, 1 with
+ * the commander or copilot hit, 2 with the driver hit (Tank.java:1484-1493) and
+ * 3 without the flight stabilizer.
  */
-function drivingTarget({ unit, vehicle }: IStruckVehicle): number {
+export function vehicleDamageDrivingModifier({
+  unit,
+  vehicle,
+}: IStruckVehicle): number {
   const rotor =
     unit.componentDamage?.vehicleCriticalsByLocation?.[VTOLLocation.ROTOR];
   return (
-    (unit.piloting ?? 5) +
     steeringPenalty(vehicle.motive) +
     (vehicle.motive.commanderHits > 0 ? 1 : 0) +
     (vehicle.motive.driverHits > 0 ? 2 : 0) +
     (rotor?.flightStabilizerHit === true ? 3 : 0)
+  );
+}
+
+/**
+ * Driving skill, damage and a tired crew, for the rolls that take nothing from
+ * `calculatePSRModifiers`, which adds the crew's fatigue itself.
+ */
+export function drivingTarget(struck: IStruckVehicle): number {
+  return (
+    (struck.unit.piloting ?? 5) +
+    vehicleDamageDrivingModifier(struck) +
+    pilotingFatigueModifier(struck.unit)
   );
 }
 
@@ -241,7 +256,10 @@ function drivingRoll(flight: IFlight, { unit }: IStruckVehicle): number {
 }
 
 /** Set down at once: a driving roll, 4 harder for a VTOL, or a crash. */
-function forceLanding(flight: IFlight, struck: IStruckVehicle): IStruckVehicle {
+export function forceLanding(
+  flight: IFlight,
+  struck: IStruckVehicle,
+): IStruckVehicle {
   const { unit, vehicle } = struck;
   const altitude = vehicle.altitude ?? 0;
   const isWiGE = vehicle.motionType === GroundMotionType.WIGE;
@@ -340,4 +358,40 @@ export function sinkStoppedHovercraft(
     level(features, TerrainType.Ice) === 0
     ? destroyed(struck, 'sinking')
     : struck;
+}
+
+/**
+ * A VTOL or WiGE that sideslips into terrain comes down where it is with a
+ * tenth of its weight for every hex moved (TW p.68,
+ * AirborneVehicleCrashHandler.java:107-109, 725-760). It is lost on ground it
+ * cannot land on, and a VTOL without a fusion engine that loses hull
+ * structure.
+ */
+export function sideslipCrash(
+  flight: IFlight,
+  struck: IStruckVehicle,
+  hexesMoved: number,
+  side: VehicleAttackDirection,
+): IStruckVehicle {
+  const { unit, vehicle } = struck;
+  const isWiGE = vehicle.motionType === GroundMotionType.WIGE;
+  const features = terrainFeaturesAt(flight.grid, unit.position);
+  const damage = Math.ceil((hexesMoved * flight.tonnage) / 10);
+  flight.report({
+    unitId: unit.id,
+    altitude: vehicle.altitude ?? 0,
+    fallDamage: damage,
+    result: 'crashed',
+    altitudeAfter: 0,
+  });
+  const hull = hullStructure(vehicle);
+  let fallen = atAltitude(struck, 0);
+  for (let left = damage; left > 0 && !fallen.vehicle.destroyed; left -= 5) {
+    fallen = flight.strike(fallen, side, Math.min(5, left), false);
+  }
+  const lost = isWiGE
+    ? !canLandIn(features)
+    : !canRollToLand(features, false) ||
+      (!flight.fusionEngine && hullStructure(fallen.vehicle) < hull);
+  return lost ? destroyed(fallen, 'crash') : fallen;
 }

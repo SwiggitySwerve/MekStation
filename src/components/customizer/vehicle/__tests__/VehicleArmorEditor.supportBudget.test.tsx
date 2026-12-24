@@ -1,7 +1,7 @@
 /**
  * Focused editor component tests for Support Vehicle non-BAR armor budgets and
- * BAR material-vs-protection separation across VehicleArmorTab,
- * VehicleArmorDiagram, and VehicleStatusBar.
+ * BAR material-vs-protection separation across VehicleArmorTab and
+ * VehicleStatusBar.
  */
 import {
   act,
@@ -34,7 +34,6 @@ import {
   type VehicleState,
 } from '@/unit-editor/vehicleState';
 
-import { VehicleArmorDiagram } from '../VehicleArmorDiagram';
 import { VehicleArmorTab } from '../VehicleArmorTab';
 import { VehicleStatusBar } from '../VehicleStatusBar';
 import { VehicleStructureTab } from '../VehicleStructureTab';
@@ -137,7 +136,13 @@ function statusItem(label: string): string[] {
   const root = screen.getByText(label).parentElement as HTMLElement;
   return Array.from(root.children)
     .slice(1)
+    .filter((c) => c.getAttribute('aria-hidden') !== 'true')
     .map((c) => c.textContent ?? '');
+}
+
+/** The number of the Armor cell, which carries the over or under colour. */
+function armorValue(): Element {
+  return screen.getByText('Armor').nextElementSibling as Element;
 }
 
 function makeSupportBarStore(patch: BarMaterialStatePatch = {}) {
@@ -209,24 +214,29 @@ describe('Canonical non-BAR support vehicles agree between editor tab and status
 
     const summary = within(screen.getByTestId('vehicle-armor-summary'));
     expect(
-      summary.getByText('Available Points:').nextElementSibling,
+      summary.getByText('Available Points').nextElementSibling,
     ).toHaveTextContent('31');
+    expect(summary.getByText('Allocated').nextElementSibling).toHaveTextContent(
+      '32',
+    );
     expect(
-      summary.getByText('Allocated:').nextElementSibling,
-    ).toHaveTextContent('32');
-    expect(
-      summary.getByText('Unallocated:').nextElementSibling,
+      summary.getByText('Unallocated').nextElementSibling,
     ).toHaveTextContent('-1');
     expect(screen.getByTestId('vehicle-armor-tonnage-input')).toHaveAttribute(
       'max',
       '3',
     );
-    expect(statusItem('Armor')).toEqual(['32', '1 over']);
+    expect(statusItem('Armor')).toEqual(['32', '/ 44']);
+    expect(armorValue()).toHaveClass('text-red-400');
     // Pinned MegaMek 48fcb2f64: Air Car (40 t ICE Hover, non-BAR Standard, fuel 0) has 4 real errors:
     // ICE fuel (TestSupportVehicle.java:1020-1025), armor over-allocation (32 > 31), Advanced armor
     // requires Armored Chassis Mod (TestSupportVehicle.java:1291-1297; heavy-armor > 50kg/pt does NOT
     // fire on non-BAR per ArmorType.java:347-349), and overweight (42.00t > 40t).
-    expect(statusItem('Checks')).toEqual(['4 errors', 'Review']);
+    expect(
+      screen.getByRole('button', {
+        name: 'Review vehicle checks, 4 errors',
+      }),
+    ).toBeInTheDocument();
   });
 
   it('renders Brunel Dump Truck (LRM) with 150 available points, 2 overated, 19.5 t max, and verdict intact', () => {
@@ -243,20 +253,25 @@ describe('Canonical non-BAR support vehicles agree between editor tab and status
 
     const summary = within(screen.getByTestId('vehicle-armor-summary'));
     expect(
-      summary.getByText('Available Points:').nextElementSibling,
+      summary.getByText('Available Points').nextElementSibling,
     ).toHaveTextContent('150');
+    expect(summary.getByText('Allocated').nextElementSibling).toHaveTextContent(
+      '152',
+    );
     expect(
-      summary.getByText('Allocated:').nextElementSibling,
-    ).toHaveTextContent('152');
-    expect(
-      summary.getByText('Unallocated:').nextElementSibling,
+      summary.getByText('Unallocated').nextElementSibling,
     ).toHaveTextContent('-2');
     expect(screen.getByTestId('vehicle-armor-tonnage-input')).toHaveAttribute(
       'max',
       '19.5',
     );
-    expect(statusItem('Armor')).toEqual(['152', '2 over']);
-    expect(statusItem('Checks')).toEqual(['3 errors', 'Review']);
+    expect(statusItem('Armor')).toEqual(['152', '/ 304']);
+    expect(armorValue()).toHaveClass('text-red-400');
+    expect(
+      screen.getByRole('button', {
+        name: 'Review vehicle checks, 3 errors',
+      }),
+    ).toBeInTheDocument();
 
     // Clicking Maximize applies pinned MML UnitUtil.getMaximumArmorTonnage (19.5 t, not 19.0 t)
     fireEvent.click(screen.getByRole('button', { name: 'Maximize' }));
@@ -264,7 +279,7 @@ describe('Canonical non-BAR support vehicles agree between editor tab and status
   });
 });
 
-describe('BAR material separation across tab labels, figures, status bar, diagram, and stale-action guard', () => {
+describe('BAR material separation across tab labels, figures, status bar, and stale-action guard', () => {
   it('separates barMaterialRating from barRating in VehicleArmorTab labels and figures and reacts live to store changes', () => {
     const store = makeSupportBarStore({
       barMaterialRating: 10,
@@ -281,7 +296,7 @@ describe('BAR material separation across tab labels, figures, status bar, diagra
     const summary = within(screen.getByTestId('vehicle-armor-summary'));
     // BAR 10 Tech F = 0.052 t/pt -> 1 t buys 19 pts; max 104 -> 5.5 t
     expect(
-      summary.getByText('Available Points:').nextElementSibling,
+      summary.getByText('Available Points').nextElementSibling,
     ).toHaveTextContent('19');
     expect(screen.getByTestId('vehicle-armor-tonnage-input')).toHaveAttribute(
       'max',
@@ -294,7 +309,7 @@ describe('BAR material separation across tab labels, figures, status bar, diagra
     );
     expect(barOption).toHaveTextContent('BAR 8 (rating 5)');
     expect(
-      summary.getByText('Available Points:').nextElementSibling,
+      summary.getByText('Available Points').nextElementSibling,
     ).toHaveTextContent('23');
     expect(screen.getByTestId('vehicle-armor-tonnage-input')).toHaveAttribute(
       'max',
@@ -305,7 +320,7 @@ describe('BAR material separation across tab labels, figures, status bar, diagra
     act(() => store.setState({ barRating: 7 }));
     expect(barOption).toHaveTextContent('BAR 8 (rating 7)');
     expect(
-      summary.getByText('Available Points:').nextElementSibling,
+      summary.getByText('Available Points').nextElementSibling,
     ).toHaveTextContent('23');
     expect(screen.getByTestId('vehicle-armor-tonnage-input')).toHaveAttribute(
       'max',
@@ -322,12 +337,12 @@ describe('BAR material separation across tab labels, figures, status bar, diagra
     );
     expect(barOption).toHaveTextContent('BAR');
     expect(
-      summary.getByText('Available Points:').nextElementSibling,
+      summary.getByText('Available Points').nextElementSibling,
     ).toHaveTextContent('—');
     expect(screen.getByTestId('vehicle-armor-tonnage-input')).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Maximize' })).toBeDisabled();
     expect(
-      screen.getAllByRole('button', { name: 'Auto-Allocate' })[0],
+      screen.getByRole('button', { name: 'Auto-Allocate' }),
     ).toBeDisabled();
   });
 
@@ -344,21 +359,24 @@ describe('BAR material separation across tab labels, figures, status bar, diagra
     });
     renderWithStore(store, <VehicleStatusBar />);
 
-    // BAR 10 Tech F: 1 t -> 19 pts; 19 allocated -> 0 unalloc ("allocated")
-    expect(statusItem('Armor')).toEqual(['19', 'allocated']);
+    // BAR 10 Tech F: 1 t -> 19 pts; 19 allocated -> 0 unallocated
+    expect(statusItem('Armor')).toEqual(['19', '/ 104']);
+    expect(armorValue()).toHaveClass('text-text-theme-primary');
 
-    // Mutating ONLY barMaterialRating (10 -> 8 -> 23 pts) updates Armor live
+    // Mutating ONLY barMaterialRating (10 -> 8 -> 23 pts) updates its verdict live
     act(() =>
       store.setState({ barMaterialRating: 8 } as BarMaterialStatePatch),
     );
-    expect(statusItem('Armor')).toEqual(['19', '4 left']);
+    expect(statusItem('Armor')).toEqual(['19', '/ 104']);
+    expect(armorValue()).toHaveClass('text-warning');
 
     // Mutating ONLY protection barRating (5 -> 4) keeps BAR 8 material budget intact
     act(() => store.setState({ barRating: 4 }));
-    expect(statusItem('Armor')).toEqual(['19', '4 left']);
+    expect(statusItem('Armor')).toEqual(['19', '/ 104']);
+    expect(armorValue()).toHaveClass('text-warning');
   });
 
-  it('subscribes VehicleArmorDiagram to barMaterialRating and guards stale auto-allocate confirmations on material change', () => {
+  it('subscribes the VehicleArmorTab Auto-Allocate to barMaterialRating and guards stale auto-allocate confirmations on material change', () => {
     // BAR 10 at Tech C (index 2) has 0 weight-per-point -> 0 available points -> disabled
     const store = makeSupportBarStore({
       barMaterialRating: 10,
@@ -370,7 +388,7 @@ describe('BAR material separation across tab labels, figures, status bar, diagra
         [VehicleLocation.FRONT]: 10,
       },
     });
-    renderWithStore(store, <VehicleArmorDiagram />);
+    renderWithStore(store, <VehicleArmorTab />);
 
     const autoBtn = screen.getByTestId('vehicle-armor-auto-allocate');
     expect(autoBtn).toBeDisabled();

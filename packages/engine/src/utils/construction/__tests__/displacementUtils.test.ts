@@ -33,7 +33,9 @@ describe('displacementUtils', () => {
         // @ts-expect-error - MockEquipment is partial for testing
         equipment,
         EngineType.STANDARD,
+        250,
         EngineType.STANDARD,
+        250,
         GyroType.STANDARD,
         GyroType.STANDARD,
       );
@@ -51,7 +53,9 @@ describe('displacementUtils', () => {
         // @ts-expect-error - MockEquipment is partial for testing
         equipment,
         EngineType.STANDARD,
+        250,
         EngineType.XL_IS,
+        250,
         GyroType.STANDARD,
         GyroType.STANDARD,
       );
@@ -71,7 +75,9 @@ describe('displacementUtils', () => {
         // @ts-expect-error - MockEquipment is partial for testing
         equipment,
         EngineType.STANDARD,
+        250,
         EngineType.STANDARD,
+        250,
         GyroType.STANDARD,
         GyroType.XL,
       );
@@ -87,7 +93,9 @@ describe('displacementUtils', () => {
         // @ts-expect-error - MockEquipment is partial for testing
         equipment,
         EngineType.STANDARD,
+        250,
         EngineType.XL_IS,
+        250,
         GyroType.STANDARD,
         GyroType.STANDARD,
       );
@@ -103,7 +111,9 @@ describe('displacementUtils', () => {
         // @ts-expect-error - MockEquipment is partial for testing
         equipment,
         EngineType.STANDARD,
+        250,
         EngineType.XL_IS,
+        250,
         GyroType.STANDARD,
         GyroType.STANDARD,
       );
@@ -119,7 +129,9 @@ describe('displacementUtils', () => {
         // @ts-expect-error - MockEquipment is partial for testing
         equipment,
         EngineType.STANDARD,
+        250,
         EngineType.XL_IS,
+        250,
         GyroType.STANDARD,
       );
 
@@ -135,6 +147,7 @@ describe('displacementUtils', () => {
         // @ts-expect-error - MockEquipment is partial for testing
         equipment,
         EngineType.STANDARD,
+        250,
         GyroType.STANDARD,
         GyroType.COMPACT,
       );

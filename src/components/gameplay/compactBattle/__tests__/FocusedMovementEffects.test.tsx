@@ -164,6 +164,18 @@ describe('FocusedMovementEffects', () => {
     );
   });
 
+  it('says a sprint leaves no attacks instead of an own-fire penalty', () => {
+    draft(2);
+    render(
+      <FocusedMovementEffects
+        view={view({ budgets: [{ ...RUN, mode: MovementType.Sprint }] })}
+        unitId="actor"
+      />,
+    );
+    expect(values()).toContain('fire:No Attacks');
+    expect(readout()).not.toHaveAccessibleName(/Your fire/);
+  });
+
   it('previews the only legal mode without a pick', () => {
     draft(2);
     render(

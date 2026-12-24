@@ -79,6 +79,8 @@ export interface IRosterSeed {
   readonly unitId: string;
   readonly unitRef: string;
   readonly sourceVersion?: number;
+  /** The pilot's campaign fatigue; any value turns the option on. */
+  readonly fatigue?: number;
   /** The pilot is a recruit with this offer data and no record yet. */
   readonly recruit?: IPilotSkills & {
     readonly abilityIds?: readonly string[];
@@ -125,6 +127,10 @@ async function seedCampaign(
   const campaign = {
     ...base,
     id: campaignId,
+    options: {
+      ...base.options,
+      useFatigue: [...host, ...guest].some((u) => u.fatigue !== undefined),
+    },
     rootForceId: 'force-host',
     forces: new Map([
       [
@@ -158,8 +164,9 @@ async function seedCampaign(
       chassisVariant: 'Fixture',
       readiness: 'Ready',
     })),
-    pilots: units.map(({ unitId, recruit }) => ({
+    pilots: units.map(({ unitId, recruit, fatigue }) => ({
       pilotId: `pilot-${unitId}`,
+      ...(fatigue === undefined ? {} : { fatigue }),
       ...(recruit ? { statblockData: { name: unitId, ...recruit } } : {}),
       pilotName: unitId,
       status: CampaignPilotStatus.Active,

@@ -9,6 +9,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 
 import { customizerStyles as cs } from '@/components/customizer/styles';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { Input, Textarea } from '@/components/ui/Input';
 
 /** Stable DOM id for a field name or label. */
 export function fieldId(name: string): string {
@@ -30,57 +31,32 @@ export function formatSystemLabel(system: string): string {
     .join(' ');
 }
 
-function disabledClasses(disabled: boolean): string {
-  return disabled ? 'cursor-not-allowed opacity-60' : '';
-}
-
-const OPTIONAL_TAG = 'text-text-theme-muted text-sm';
+const DISABLED_FIELD = 'disabled:cursor-not-allowed disabled:opacity-60';
 
 /**
- * Field label with a muted "(Optional)" tag while an optional field is empty,
- * the same marker the Overview form uses.
- * `section` uses the small-caps section-label style the rest of the
+ * Field label. `section` uses the small-caps section-label style the rest of the
  * customizer uses for sub-section headings.
  */
 export function FieldLabel({
   htmlFor,
   label,
-  showOptional,
   variant = 'plain',
 }: {
   htmlFor: string;
   label: string;
-  showOptional: boolean;
   variant?: 'plain' | 'section';
 }): React.ReactElement {
   return (
-    <div className="mb-1.5 flex items-baseline gap-2">
+    <div className="mb-1.5">
       <label
         className={variant === 'section' ? cs.text.subsection : cs.text.label}
         htmlFor={htmlFor}
       >
         {label}
       </label>
-      {showOptional && <span className={OPTIONAL_TAG}>(Optional)</span>}
     </div>
   );
 }
-
-/**
- * The box around a narrative textarea. It owns the border, fill, vertical
- * padding and focus ring so the textarea inside can be sized to its content
- * with no partial line peeking into its padding. It matches the single-line
- * inputs beside it (same inset fill and shadow, the shared calm field border,
- * strong border on hover, accent border and ring on focus) and shows a text
- * cursor, so a long paragraph reads as an editable field, not a quote panel.
- */
-const TEXTAREA_FRAME =
-  'relative w-full rounded border border-[var(--field-border,var(--border-default))] bg-[var(--field-surface,var(--surface-deep))] py-2 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent';
-const TEXTAREA_FRAME_EDITABLE =
-  'cursor-text shadow-[inset_0_1px_2px_rgb(0_0_0/0.22)] hover:border-border-theme-strong';
-
-const TEXTAREA_BASE =
-  'block w-full resize-none overflow-y-hidden rounded-none border-0 bg-transparent px-3 py-0 text-text-theme-primary shadow-none focus:shadow-none focus:outline-none disabled:bg-transparent';
 
 /**
  * Textarea that always grows to show its full content, so what you see is
@@ -97,7 +73,9 @@ export function AutoSizeTextarea({
     const textarea = ref.current;
     if (!textarea) return;
     textarea.style.height = 'auto';
-    textarea.style.height = `${textarea.scrollHeight}px`;
+    // scrollHeight leaves out the border, which the set height includes.
+    const border = textarea.offsetHeight - textarea.clientHeight;
+    textarea.style.height = `${textarea.scrollHeight + border}px`;
   }, []);
 
   useLayoutEffect(resize, [props.value, resize]);
@@ -116,25 +94,13 @@ export function AutoSizeTextarea({
   }, [resize]);
 
   return (
-    <div
-      className={`${TEXTAREA_FRAME} ${props.disabled ? disabledClasses(true) : TEXTAREA_FRAME_EDITABLE}`}
-      onMouseDown={(event) => {
-        if (event.target !== event.currentTarget) return;
-        event.preventDefault();
-        ref.current?.focus();
-      }}
-    >
-      <textarea
-        ref={ref}
-        {...props}
-        className={`${TEXTAREA_BASE} ${className}`}
-      />
-    </div>
+    <Textarea
+      ref={ref}
+      {...props}
+      className={`block overflow-y-hidden ${DISABLED_FIELD} ${className}`}
+    />
   );
 }
-
-/** The app's normal placeholder: muted colour, upright text. */
-const INPUT_CLASSES = `${cs.input.full} placeholder:text-text-theme-muted min-h-11 scroll-mt-20`;
 
 /**
  * The side-label grid every right-column field uses (Combat Role, the
@@ -161,7 +127,6 @@ const REMOVE_BUTTON = [
 export function NameValueRow({
   id,
   label,
-  optional = false,
   placeholder,
   value,
   disabled,
@@ -172,8 +137,6 @@ export function NameValueRow({
 }: {
   id: string;
   label: string;
-  /** Show an "(Optional)" tag while the value is empty. */
-  optional?: boolean;
   placeholder?: string;
   value: string;
   disabled: boolean;
@@ -182,25 +145,22 @@ export function NameValueRow({
   removeLabel?: string;
   removeTitle?: string;
 }): React.ReactElement {
-  const showOptional = optional && !disabled && value === '';
   return (
     <div className={`group/row ${SIDE_LABEL_ROW}`}>
       <div className="min-w-0">
         <label htmlFor={id} className={`${cs.text.label} break-words`}>
           {label}
         </label>
-        {showOptional && (
-          <span className={`${OPTIONAL_TAG} block`}>(Optional)</span>
-        )}
       </div>
       <div className="relative min-w-0">
-        <input
+        <Input
+          variant="compact"
           id={id}
           value={value}
           placeholder={placeholder}
           disabled={disabled}
           onChange={(event) => onChange(event.target.value)}
-          className={`${INPUT_CLASSES} ${onRemove ? 'pr-11' : ''} ${disabledClasses(disabled)}`}
+          className={`placeholder:text-text-theme-muted scroll-mt-20 ${onRemove ? 'pr-11' : ''} ${DISABLED_FIELD}`}
         />
         {onRemove && (
           <button

@@ -46,9 +46,30 @@ export function groupEquipment(
   });
 }
 
-export function isFixedSystem(
-  item: LoadoutEquipmentItem,
+type LoadoutPart = Pick<
+  LoadoutEquipmentItem,
+  'isAllocated' | 'isRemovable' | 'isOmniPodMounted'
+>;
+
+/**
+ * The loadout in its three parts, which add up to all of it. An item still to
+ * place is unassigned even when the player cannot remove it.
+ */
+export function splitLoadout<T extends LoadoutPart>(
+  equipment: readonly T[],
   isOmni: boolean,
-): boolean {
+): { unassigned: T[]; mounted: T[]; fixedSystems: T[] } {
+  const unassigned: T[] = [];
+  const mounted: T[] = [];
+  const fixedSystems: T[] = [];
+  for (const item of equipment) {
+    if (!item.isAllocated) unassigned.push(item);
+    else if (isFixedSystem(item, isOmni)) fixedSystems.push(item);
+    else mounted.push(item);
+  }
+  return { unassigned, mounted, fixedSystems };
+}
+
+export function isFixedSystem(item: LoadoutPart, isOmni: boolean): boolean {
   return !item.isRemovable || (isOmni && item.isOmniPodMounted === false);
 }

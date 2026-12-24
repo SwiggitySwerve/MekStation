@@ -2,10 +2,6 @@
  * Gameplay movement, attack preview, panel, event log, and UI state types.
  */
 
-import type {
-  VehicleLocation,
-  VTOLLocation,
-} from '@/types/construction/UnitLocation';
 import type { WeaponCategory } from '@/types/equipment/weapons/interfaces';
 
 import type { AimedLocation } from './CombatLocationTypes';
@@ -19,6 +15,7 @@ import type {
   MovementType,
 } from './HexGridInterfaces';
 import type { WeaponFireMode } from './IndirectFireInterfaces';
+import type { VehicleArmorLocation } from './VehicleCombatInterfaces';
 
 import { DEFAULT_LAYOUT_CONFIG } from './GameplayUIMapTokenTypes';
 import { GamePhase, type GameSide } from './GameSessionInterfaces';
@@ -304,7 +301,7 @@ export interface IWeaponStatus {
    */
   readonly mountingArcs?: readonly FiringArc[];
   /** Vehicle mount location, when this weapon belongs to a vehicle. */
-  readonly vehicleMountLocation?: VehicleLocation | VTOLLocation;
+  readonly vehicleMountLocation?: VehicleArmorLocation;
   /** True when the weapon is mounted in the vehicle primary turret. */
   readonly vehicleIsTurretMounted?: boolean;
   /** The guns a machine gun array fires together. */

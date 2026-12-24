@@ -171,5 +171,6 @@
   },
   "mulId": 3526,
   "role": "Scout",
-  "source": "TR:3085"
+  "source": "TR:3085",
+  "fullHeadEjection": true
 }

@@ -19,6 +19,7 @@ import { GamePhase, GameSide } from '@/types/gameplay';
 
 import { getPhaseDisplayName } from './EventLogDisplay.helpers';
 import { getPhaseBgClass } from './TacticalTurnRail/TacticalTurnRail';
+import { turnSideLabel } from './turnSequence/turnPresentation';
 
 export const PHASE_ANNOUNCE_DWELL_MS = 1600;
 export const PHASE_ANNOUNCE_FADE_MS = 300;
@@ -34,7 +35,8 @@ export interface PhaseChangeAnnouncerProps {
   readonly phase: GamePhase;
   readonly turn: number;
   readonly firstMover?: GameSide;
-  readonly playerSide: GameSide;
+  /** Null for a watcher, who reads the sides by name. */
+  readonly playerSide: GameSide | null;
 }
 
 type AnnouncementStage = 'shown' | 'fading';
@@ -80,7 +82,7 @@ export function PhaseChangeAnnouncer({
 
   const initiativeLine =
     phase === GamePhase.Movement && firstMover !== undefined
-      ? `${firstMover === playerSide ? 'Allied' : 'Opposing'} force moves first`
+      ? `${playerSide === null ? turnSideLabel(firstMover) : firstMover === playerSide ? 'Allied' : 'Opposing'} force moves first`
       : null;
 
   return (

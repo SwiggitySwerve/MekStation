@@ -198,9 +198,6 @@ describe('the loader mappers never map an owner tag to a different member', () =
     expect(wrong).toEqual([]);
   });
 
-  // The legacy ValueMappings.mapArmorType is deliberately not asserted: its
-  // substring fallback (ValueMappings.ts:475-480) maps FERRO_LAMELLOR to
-  // Ferro-Fibrous (IS), an existing defect recorded as OPEN in the fold's PR.
   // Pinned exactly: these tags already fall back to Standard in the legacy registry
   // (EnumParserRegistry.ts armor map). That is an existing defect recorded OPEN in the
   // fold's PR; the list is pinned so a further tag losing its member fails here.

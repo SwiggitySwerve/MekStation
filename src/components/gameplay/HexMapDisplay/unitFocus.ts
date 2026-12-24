@@ -10,10 +10,14 @@ import {
   type ICameraFitHex,
 } from './useMapInteraction.focusPlacement';
 
-export function isFocusableAlly(token: IUnitToken, side: GameSide): boolean {
+/** `side` is null for a watcher, whose camera may follow either side. */
+export function isFocusableAlly(
+  token: IUnitToken,
+  side: GameSide | null,
+): boolean {
   return (
     isTokenVisibleToViewer(token) &&
-    token.side === side &&
+    (side === null || token.side === side) &&
     !token.isDestroyed &&
     !(token.unitType === TokenUnitType.BattleArmor && token.mountedOn)
   );
@@ -28,7 +32,7 @@ export function unitFocusHexes(
   id: string | null,
   movementActor: string | null,
   range: readonly IMovementRangeHex[],
-  side: GameSide,
+  side: GameSide | null,
 ): readonly ICameraFitHex[] {
   if (!id) return [];
   const token = tokens.find((t) => t.unitId === id);

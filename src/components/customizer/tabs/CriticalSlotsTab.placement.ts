@@ -22,8 +22,8 @@ import type { LocationData } from '../critical-slots';
 
 /**
  * Equipment the Critical Slots tab lists in its "to place" banner: not yet in
- * slots, or flagged by a placement issue. The editor shell uses the same
- * answer to avoid repeating the banner's message in the tab issue notice.
+ * slots, or flagged by a placement issue. Every other count of unplaced items
+ * in the customizer asks here too.
  */
 function selectEquipmentNeedingPlacement(
   equipment: readonly IMountedEquipmentInstance[],
@@ -40,6 +40,7 @@ export function getEquipmentNeedingPlacement(
   equipment: readonly IMountedEquipmentInstance[],
   configuration: MechConfiguration,
   engineType: EngineType,
+  engineRating: number,
   gyroType: GyroType,
   armActuators?: ArmActuatorConfig,
   cockpitType?: string,
@@ -51,6 +52,7 @@ export function getEquipmentNeedingPlacement(
       equipment,
       configuration,
       engineType,
+      engineRating,
       gyroType,
       armActuators,
       cockpitType,
@@ -73,6 +75,7 @@ interface UseCriticalSlotPlacementArgs {
   readonly selectedEquipment: IMountedEquipmentInstance | null;
   readonly configuration: MechConfiguration;
   readonly engineType: EngineType;
+  readonly engineRating: number;
   readonly gyroType: GyroType;
   readonly armActuators?: ArmActuatorConfig;
   readonly cockpitType?: string;
@@ -107,6 +110,7 @@ export function useCriticalSlotPlacement({
   selectedEquipment,
   configuration,
   engineType,
+  engineRating,
   gyroType,
   armActuators,
   cockpitType,
@@ -126,6 +130,7 @@ export function useCriticalSlotPlacement({
         equipment,
         configuration,
         engineType,
+        engineRating,
         gyroType,
         armActuators,
         cockpitType,
@@ -135,6 +140,7 @@ export function useCriticalSlotPlacement({
       equipment,
       configuration,
       engineType,
+      engineRating,
       gyroType,
       armActuators,
       cockpitType,

@@ -183,10 +183,9 @@ describe('CampaignSyncSession - scope-filtered fan-out (integration)', () => {
     expect(gmSeen.some((e) => e.scope === 'gm')).toBe(true);
   });
 
-  it('a withheld event still advances the delivered watermark', async () => {
-    // Convergence must not wait forever on a fact a player will never
-    // receive - the concealment-arithmetic trade-off is recorded in the
-    // 11.1 receipts and owned by the delegated delivery-epoch work.
+  it('a withheld event leaves a caught-up player caught up', async () => {
+    // A player never sees the event, so nobody may wait for them to
+    // acknowledge it.
     const { host, session } = newSession();
     await session.open();
     const roomCode = session.getRoomCode() ?? '';
@@ -196,12 +195,9 @@ describe('CampaignSyncSession - scope-filtered fan-out (integration)', () => {
     const committed = await host._commitEventsForTests(gmFact());
     const hidden = committed[committed.length - 1];
 
-    // The player never saw it, yet acknowledging the head is accepted
-    // because delivery was RECORDED at the boundary's withhold.
-    const ack = session.noteParticipantAcknowledged(P1_ID, hidden.sequence);
-    // "applied" IS the proof: had the withhold skipped delivery
-    // recording, the guard would answer ahead-of-delivery.
+    // Already counted: not 'ahead-of-delivery', and nothing left to apply.
     // Falsification: skip noteDelivered on withhold and this reds.
-    expect(ack).toBe('applied');
+    const ack = session.noteParticipantAcknowledged(P1_ID, hidden.sequence);
+    expect(ack).toBe('stale');
   });
 });

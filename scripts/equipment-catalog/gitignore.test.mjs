@@ -209,7 +209,7 @@ test('new unreviewed catalog contents and artifacts remain ignored', () => {
   for (const dir of catalogDirectories) {
     // These three pre-existing generator scopes intentionally accept new output.
     if (
-      /^public\/data\/units\/(aerospace|capital|gunemplacements|vehicles)(\/|$)/.test(
+      /^public\/data\/units\/(aerospace|buildings|capital|gunemplacements|handheld|vehicles)(\/|$)/.test(
         dir,
       )
     )
@@ -245,6 +245,8 @@ test('existing generator exceptions and artifact exclusions remain narrow', () =
     'aerospace',
     'capital',
     'gunemplacements',
+    'buildings',
+    'handheld',
   ]) {
     assertIgnored(`public/data/units/${family}/new-converted.json`, false);
   }

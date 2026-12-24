@@ -2,7 +2,9 @@
  * Faction Standing System
  *
  * Defines the types and constants for tracking faction standing in campaigns.
- * Standing ranges from -60 (Outlawed) to +60 (Honored) across 9 levels.
+ * Standing ranges from -60 (Outlawed) to +60 (Honored) across 9 levels. A
+ * change of regard stops at Friendly (+40); Allied and Honored are MekHQ's
+ * levels for a company's own faction, and show only for older saved standing.
  *
  * Based on MekHQ's FactionStandings system.
  */

@@ -87,12 +87,13 @@ function press(): void {
   act(() => button.click());
 }
 
-function play(seed: number, automatic: boolean, turns: number) {
+/** Plays to the end: automatic steps do not stop between two turns. */
+function play(seed: number, automatic: boolean) {
   useTacticalSettingsStore.getState().setAutomaticSteps(automatic);
   render(<Campaign first={open({ sequencedTurns: true, seed })} />);
   const stops: string[] = [];
   let presses = 0;
-  while (active() && battle.session.currentState.turn <= turns) {
+  while (active()) {
     if (playersChoice()) {
       choose();
       continue;
@@ -115,8 +116,8 @@ afterEach(() => useTacticalSettingsStore.getState().resetToDefaults());
 it.each([10923, 7])(
   'records the same battle as stepping by hand (seed %i)',
   (seed) => {
-    const byHand = play(seed, false, 10);
-    const automatic = play(seed, true, 10);
+    const byHand = play(seed, false);
+    const automatic = play(seed, true);
     expect(automatic.played.commands).toEqual(byHand.played.commands);
     expect(automatic.played.session.events).toEqual(
       byHand.played.session.events,

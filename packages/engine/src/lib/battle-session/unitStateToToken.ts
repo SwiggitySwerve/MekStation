@@ -40,6 +40,8 @@ import {
 } from '@/utils/gameplay/weaponMountFiringArc';
 import { isBattleMechLikeUnitType } from '@/utils/unit/mekUnitTypeTokens';
 
+import { unitDesignation } from './unitDesignation';
+
 const VEHICLE_MOTION_TYPE_BY_GROUND_MOTION: Readonly<
   Record<GroundMotionType, VehicleMotionType>
 > = {
@@ -317,12 +319,10 @@ export function unitStateToToken(
   isHidden = false,
 ): IUnitToken {
   // A parenthesized pilot belongs in the full label, never in the initials.
-  const designation = (unitInfo.designName ?? unitInfo.name)
-    .split(/[\s-]+/)
-    .map((word) => word[0])
-    .join('')
-    .toUpperCase()
-    .slice(0, 4);
+  const designation = unitDesignation(
+    unitInfo.designName ?? unitInfo.name,
+    unitInfo.unitType,
+  );
 
   // Project effective torso/secondary facing for standing BattleMechs without
   // mutating chassis `facing` (so token renderers keep body orientation intact

@@ -1,10 +1,26 @@
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 
-import { getFixedSlotContent } from '../criticalSlotUtils';
+import { getEngineSlots, getFixedSlotContent } from '../criticalSlotUtils';
 
 const NO_SIDE_TORSO_ENGINE = { ct: 6, sideTorso: 0 };
 
 describe('criticalSlotUtils', () => {
+  // MegaMek 48fcb2f64 Engine.java:609-645: 3 compact, 6, or 8 above rating 400.
+  it.each([
+    ['Compact', 300, [0, 1, 2]],
+    ['Standard Fusion', 400, [0, 1, 2, 7, 8, 9]],
+    ['XXL Engine', 425, [0, 1, 2, 7, 8, 9, 10, 11]],
+  ])('prints the center torso cells of a %s %i', (type, rating, cells) => {
+    const engine = getEngineSlots(type, rating, 'Inner Sphere', 75);
+    expect(
+      Array.from({ length: 12 }, (_, slot) => slot).filter(
+        (slot) =>
+          getFixedSlotContent(MechLocation.CENTER_TORSO, slot, engine, 4) ===
+          'ENGINE_PLACEHOLDER',
+      ),
+    ).toEqual(cells);
+  });
+
   describe('getFixedSlotContent', () => {
     it('maps head fixed systems and empty fourth slot', () => {
       const headSlots = Array.from({ length: 7 }, (_, slotIndex) =>

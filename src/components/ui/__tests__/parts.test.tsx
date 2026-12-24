@@ -2,18 +2,39 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import React, { useState } from 'react';
 
 import {
+  Button,
   Checkbox,
   ConfirmDialog,
   DataTable,
   Disclosure,
   EmptyState,
   IconButton,
+  Input,
   LoadingState,
   Notice,
   SearchField,
   TabPanel,
   Tabs,
 } from '@/components/ui';
+
+it('gives a button, an icon button and a compact field one height for touch and one for a mouse', () => {
+  render(
+    <>
+      <Button>Save</Button>
+      <IconButton icon="close" label="Close" />
+      <Input variant="compact" aria-label="Tonnage" />
+    </>,
+  );
+  const heights = (el: HTMLElement) =>
+    el.className
+      .split(' ')
+      .filter((name) => /^(\S+:)?(min-)?h-/.test(name))
+      .map((name) => name.replace('min-h-', 'h-'));
+  const rule = ['h-[44px]', 'md:pointer-fine:h-8'];
+  expect(heights(screen.getByRole('button', { name: 'Save' }))).toEqual(rule);
+  expect(heights(screen.getByRole('button', { name: 'Close' }))).toEqual(rule);
+  expect(heights(screen.getByLabelText('Tonnage'))).toEqual(rule);
+});
 
 describe('ConfirmDialog', () => {
   const ask = (props: Partial<React.ComponentProps<typeof ConfirmDialog>>) => {
@@ -217,6 +238,30 @@ describe('small parts', () => {
     expect(screen.getByText('Numbers')).not.toBeVisible();
     fireEvent.click(screen.getByText('Raw Data'));
     expect(screen.getByText('Numbers')).toBeVisible();
+  });
+
+  it('a Disclosure turns its own arrow only, not that of one inside it', () => {
+    render(
+      <Disclosure title="Outer">
+        <Disclosure title="Inner">
+          <p>Numbers</p>
+        </Disclosure>
+      </Disclosure>,
+    );
+    // The condition in the arrow's "rotate-180" class, asked of the real tree.
+    const isTurned = (title: string): boolean => {
+      const arrow = screen.getByText(title).querySelector('svg');
+      const condition = /\[(\S+)\]:rotate-180/.exec(
+        arrow?.getAttribute('class') ?? '',
+      )?.[1];
+      if (!arrow || !condition) throw new Error(`No turning arrow: ${title}`);
+      return arrow.matches(condition.replace('&', '*'));
+    };
+    expect([isTurned('Outer'), isTurned('Inner')]).toEqual([false, false]);
+    fireEvent.click(screen.getByText('Outer'));
+    expect([isTurned('Outer'), isTurned('Inner')]).toEqual([true, false]);
+    fireEvent.click(screen.getByText('Inner'));
+    expect([isTurned('Outer'), isTurned('Inner')]).toEqual([true, true]);
   });
 
   it('LoadingState and EmptyState say what is going on', () => {

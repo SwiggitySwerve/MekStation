@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 
+import { Select } from '@/components/ui/Input';
 import { useUnitStore } from '@/stores/useUnitStore';
 import { EquipmentCategory } from '@/types/equipment';
 import { isTAG } from '@/utils/gameplay/specialWeaponMechanics/defensiveSystems';
@@ -11,7 +12,7 @@ import {
 } from '@/utils/serialization/designQuirkRules';
 import { unitQuirkIds } from '@/utils/serialization/designQuirks';
 
-import { QuirkEditorCard, QuirkPicker, SELECT_CLASS } from './QuirkEditorCard';
+import { QuirkEditorCard, QuirkPicker } from './QuirkEditorCard';
 
 const WEAPON_CATEGORIES: readonly EquipmentCategory[] = [
   EquipmentCategory.ENERGY_WEAPON,
@@ -91,21 +92,17 @@ export function DesignQuirksCard({
       onRemoveWeapon={removeWeaponQuirk}
       weaponControls={
         <div className="min-w-0 space-y-2">
-          <label className="text-text-theme-secondary block min-w-0 text-xs">
-            Weapon
-            <select
-              className={SELECT_CLASS}
-              value={weapon?.instanceId ?? ''}
-              onChange={(event) => setWeaponId(event.target.value)}
-            >
-              <option value="">Choose a weapon</option>
-              {weapons.map((mount) => (
-                <option key={mount.instanceId} value={mount.instanceId}>
-                  {mountLabel(mount)}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Select
+            variant="compact"
+            label="Weapon"
+            value={weapon?.instanceId ?? ''}
+            onChange={(event) => setWeaponId(event.target.value)}
+            placeholder="Choose a weapon"
+            options={weapons.map((mount) => ({
+              value: mount.instanceId,
+              label: mountLabel(mount),
+            }))}
+          />
           {weapon && (
             <QuirkPicker
               label="Weapon Quirk"

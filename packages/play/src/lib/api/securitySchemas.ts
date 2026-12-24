@@ -10,6 +10,7 @@ import { RangeBracket } from '@/types/gameplay/HexGridInterfaces';
 import { TeamLayoutSchema } from '@/types/multiplayer/Lobby';
 import { MultiplayerEntityIdSchema } from '@/types/multiplayer/MultiplayerEntityId';
 import { SPA_UNIT_TYPES } from '@/types/pilot/SPADesignation';
+import { minefieldSettingSchema } from '@/utils/gameplay/minefields/minefieldSetting';
 
 const PASSWORD_MAX_LENGTH = 512;
 const DISPLAY_NAME_MAX_LENGTH = 64;
@@ -126,6 +127,7 @@ const MatchConfigSchema = z
     fogOfWar: z.boolean().optional(),
     optionalRules: z.array(z.string().trim().min(1).max(80)).max(32).optional(),
     environmentalConditions: environmentalConditionsSchema.optional(),
+    minefields: minefieldSettingSchema.optional(),
     contractId: OptionalEntityIdSchema,
     scenarioId: OptionalEntityIdSchema,
     encounterId: OptionalEntityIdSchema,
@@ -170,6 +172,17 @@ const CampaignAuthoritativeStateSchema = z
     rosterUnits: z.record(z.string(), CampaignRosterUnitSchema),
     forceUnits: z
       .record(z.string(), z.array(MultiplayerEntityIdSchema))
+      .optional(),
+    forceCommand: z
+      .record(
+        z.string(),
+        z
+          .object({
+            commanderId: MultiplayerEntityIdSchema.optional(),
+            parentForceId: MultiplayerEntityIdSchema.optional(),
+          })
+          .strict(),
+      )
       .optional(),
     pilots: z.record(z.string(), CampaignRosterPilotSchema),
     contracts: z.record(z.string(), CampaignAcceptedContractSchema),

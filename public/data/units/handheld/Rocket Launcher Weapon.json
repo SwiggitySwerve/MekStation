@@ -1,0 +1,36 @@
+{
+  "id": "rocket-launcher-weapon",
+  "chassis": "Rocket Launcher Weapon",
+  "model": "",
+  "unitType": "Handheld Weapon",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "EXPERIMENTAL",
+  "era": "CLAN_INVASION",
+  "year": 3064,
+  "tonnage": 2,
+  "armorPoints": 0,
+  "equipment": [
+    {
+      "id": "rl10",
+      "name": "RL10",
+      "location": "GUN"
+    },
+    {
+      "id": "rl10",
+      "name": "RL10",
+      "location": "GUN"
+    },
+    {
+      "id": "rl10",
+      "name": "RL10",
+      "location": "GUN"
+    },
+    {
+      "id": "rl10",
+      "name": "RL10",
+      "location": "GUN"
+    }
+  ],
+  "source": "TR:I",
+  "sourceTechType": "IS Level 4"
+}

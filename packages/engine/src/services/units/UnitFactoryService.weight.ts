@@ -226,6 +226,7 @@ export function prepareSerializedMechFacts(
     {
       configuration: normalized.configuration,
       engineType: engine.type,
+      engineRating: engine.rating,
       gyroType: gyro.type,
       cockpitType: normalized.cockpitType,
       armActuators: normalized.armActuators,

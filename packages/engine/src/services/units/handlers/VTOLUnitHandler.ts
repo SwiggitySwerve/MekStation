@@ -55,6 +55,7 @@ import {
   pushSourceLoadNumberErrors,
   withConstructionDiagnostics,
 } from './unitHandlerShared';
+import { readExtraCrewSeats } from './vehicleFeatureTags';
 import {
   calculateGroundVehicleHandlerBV,
   extractCombatVehiclePatchwork,
@@ -190,6 +191,7 @@ export class VTOLUnitHandler extends AbstractUnitTypeHandler<IVTOL> {
       chinTurret,
       equipment,
       transporters: document.transporters ?? [],
+      ...readExtraCrewSeats(document.rawTags, errors),
       rotorType,
       rotorHits,
       errors,

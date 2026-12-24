@@ -58,6 +58,7 @@ it.each([nova, avatar])(
       state.equipment,
       state.configuration,
       state.engineType,
+      state.engineRating,
       state.gyroType,
       state.armActuators,
     );

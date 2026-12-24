@@ -73,6 +73,9 @@ const COMBAT_BATTLE_ARMOR_PAYLOAD_SCHEMAS = {
         'go_prone_dislodgement',
         'squad_destroyed',
         'target_destroyed',
+        'let_go',
+        'host_jumped',
+        'host_fell',
       ]),
       dismountDamage: finiteNumber,
     })

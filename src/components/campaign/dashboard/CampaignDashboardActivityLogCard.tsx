@@ -53,7 +53,7 @@ export function ActivityLogCard({
           href={`/gameplay/campaigns/${campaignId}/log`}
           className="text-xs text-sky-400 hover:text-sky-200"
         >
-          View full log →
+          View Full Log →
         </Link>
       }
     >

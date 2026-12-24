@@ -124,8 +124,12 @@ export function meleeWeaponElevationRestriction(
   const difference =
     input.elevationDifference ??
     (context && context.targetBaseElevation - context.attackerBaseElevation);
+  // A flying VTOL or WiGE may be up to three levels above the attacker's base
+  // (ClubAttackAction.java:446-451).
   const outOfReach =
-    !verticalBandsOverlap({ ...input, elevationDifference: difference }) ||
+    (input.targetIsAirborneVTOLorWIGE
+      ? (difference ?? 0) < 0 || (difference ?? 0) > 3
+      : !verticalBandsOverlap({ ...input, elevationDifference: difference })) ||
     (input.targetProne === true && (difference ?? 0) !== 1);
   return outOfReach
     ? blocked('Target elevation not in range', 'TargetElevationNotInRange')

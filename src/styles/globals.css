@@ -32,6 +32,9 @@
   /* Warning tier (text-warning, border-warning, bg-warning): legal-but-risky states. Orange, never the amber brand accent. */
   --color-warning: var(--warning);
 
+  /* Danger (text-danger): the words of a button that loses something. */
+  --color-danger: var(--danger);
+
   /* Text theme colors (text-text-theme-*) */
   --color-text-theme-primary: var(--text-primary);
   --color-text-theme-secondary: var(--text-secondary);
@@ -118,6 +121,9 @@
 
   /* Warning Color (orange-400): 6.4:1 on --surface-base, 5:1 on its 10% tint. Alerts only; the amber accent stays the action color. */
   --warning: #fb923c;
+
+  /* Danger words: as readable as secondary text in every palette, 9:1 on the default one. */
+  --danger: #fca5a5;
 
   /* Font Size (updated by GlobalStyleProvider) */
   --font-size-base: 16px;
@@ -299,20 +305,36 @@ body {
   }
 }
 
-/* Button styling. The shared `Button` (`app-button`) has its own. */
-button:where(:not(.app-button)) {
-  cursor: pointer;
-  font-weight: 500;
-  border-radius: 0.375rem;
-  padding: 0.5rem 1rem;
-  font-size: 0.875rem;
-  line-height: 1.25rem;
-  transition: all 0.15s ease-in-out;
-}
+/* What a button looks like when its own classes say nothing. In the base layer,
+   so any utility on the button wins. */
+@layer base {
+  button {
+    cursor: pointer;
+    font-weight: 500;
+    border-radius: 0.375rem;
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    transition: all 0.15s ease-in-out;
+  }
 
-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
+  button:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  /* A button with little padding still gives a finger 36px. */
+  @media (pointer: coarse) {
+    button:is(
+      [class~='p-1'],
+      [class~='p-1.5'],
+      [class~='py-0.5'],
+      [class~='py-1'],
+      [class~='py-1.5']
+    ) {
+      min-height: 2.25rem;
+    }
+  }
 }
 
 /* Custom Theme Classes */
@@ -828,47 +850,6 @@ button:disabled {
   @apply p-1 text-text-theme-secondary hover:text-text-theme-primary transition-colors;
 }
 
-/* Dialog Buttons */
-.dialog-btn-primary {
-  @apply px-4 py-2 text-sm font-medium bg-accent hover:bg-accent-hover text-on-accent rounded transition-colors min-h-[44px];
-}
-
-.dialog-btn-primary:disabled {
-  @apply bg-surface-raised text-text-theme-muted cursor-not-allowed;
-}
-
-.dialog-btn-secondary {
-  @apply px-4 py-2 text-sm font-medium bg-surface-raised hover:bg-surface-base text-text-theme-primary rounded transition-colors min-h-[44px];
-}
-
-.dialog-btn-ghost {
-  @apply px-4 py-2 text-sm font-medium text-text-theme-primary hover:text-text-theme-primary transition-colors min-h-[44px];
-}
-
-.dialog-btn-warning {
-  @apply px-4 py-2 text-sm font-medium bg-amber-600 hover:bg-amber-500 text-white rounded transition-colors min-h-[44px];
-}
-
-.dialog-btn-danger {
-  @apply px-4 py-2 text-sm font-medium bg-red-600 hover:bg-red-500 text-white rounded-lg transition-colors min-h-[44px];
-}
-
-/* Dialog Inputs */
-.dialog-input {
-  @apply w-full px-3 py-2 bg-surface-raised border border-[var(--field-border)] hover:border-border-theme-strong rounded-lg text-text-theme-primary
-         placeholder-text-theme-muted focus:outline-none focus:ring-2 focus:ring-accent min-h-[44px];
-}
-
-.dialog-input-search {
-  @apply w-full pl-10 pr-4 py-2 bg-surface-raised border border-[var(--field-border)] hover:border-border-theme-strong rounded-lg text-text-theme-primary
-         placeholder-text-theme-muted focus:outline-none focus:ring-2 focus:ring-accent min-h-[44px];
-}
-
-.dialog-select {
-  @apply pl-3 pr-10 py-1.5 bg-surface-raised border border-[var(--field-border)] hover:border-border-theme-strong rounded text-text-theme-primary text-sm
-         focus:outline-none focus:ring-2 focus:ring-accent min-h-[44px];
-}
-
 /* Dialog Tables */
 .dialog-table {
   @apply w-full text-sm;
@@ -893,81 +874,6 @@ button:disabled {
 
 .dialog-table-row-selected {
   @apply bg-accent-muted;
-}
-
-/* Dialog Info Panels */
-.dialog-info-panel {
-  @apply p-3 bg-surface-raised/50 rounded-lg;
-}
-
-.dialog-warning-panel {
-  @apply p-3 bg-amber-500/10 border border-amber-500/30 rounded-lg;
-}
-
-.dialog-error-panel {
-  @apply p-3 bg-red-500/10 border border-red-500/30 rounded-lg;
-}
-
-.dialog-success-panel {
-  @apply p-3 bg-green-500/10 border border-green-500/30 rounded-lg;
-}
-
-/* Dialog States */
-.dialog-loading {
-  @apply flex items-center justify-center h-48 text-text-theme-secondary;
-}
-
-.dialog-empty {
-  @apply flex items-center justify-center h-48 text-text-theme-secondary;
-}
-
-.dialog-empty-icon {
-  @apply w-12 h-12 mx-auto mb-2 text-text-theme-muted;
-}
-
-/* Dialog Drop Zone */
-.dialog-dropzone {
-  @apply relative p-8 border-2 border-dashed rounded-lg text-center transition-colors
-         border-border-theme-strong hover:border-border-theme;
-}
-
-.dialog-dropzone-active {
-  @apply border-accent bg-accent-muted;
-}
-
-/* Dialog Warning Icon Container */
-.dialog-warning-icon {
-  @apply flex-shrink-0 w-12 h-12 flex items-center justify-center bg-amber-500/20 rounded-full;
-}
-
-/* ========================================
-   FILTER/TOOLBAR UTILITY CLASSES
-   ======================================== */
-
-/*
- * Reusable filter bar and toolbar classes.
- */
-
-.filter-bar {
-  @apply px-4 py-3 flex flex-wrap gap-3;
-}
-
-.filter-input {
-  @apply flex-1 min-w-[200px];
-}
-
-.filter-input input {
-  @apply w-full px-3 py-2 bg-surface-raised border border-border-theme-strong rounded text-text-theme-primary
-         placeholder-text-theme-muted text-sm focus:outline-none focus:border-accent min-h-[44px];
-}
-
-.filter-select {
-  @apply px-3 py-2 bg-surface-raised border border-border-theme-strong rounded text-text-theme-primary text-sm
-         focus:outline-none focus:border-accent min-h-[44px];
-}
-
-.filter-clear-btn {
-  @apply px-3 py-2 text-sm text-text-theme-secondary hover:text-text-theme-primary transition-colors;
 }
 
 /* ========================================
@@ -1393,6 +1299,8 @@ button:disabled {
   --text-primary: #f6f4ed;
   --text-secondary: #c1cbb0;
   --text-muted: #c1cbb0;
+  /* The lightest raised surface of all palettes. */
+  --danger: #ffb4b4;
   --scrollbar-thumb: #697e51;
   --scrollbar-thumb-hover: #c1cbb0;
   --scrollbar-track: #141c0d;
@@ -1573,7 +1481,7 @@ button:disabled {
   --tactical-primary: #f6bc54;
   --tactical-allied: #6fd6ea;
   --tactical-opposing: #ff8f7d;
-  --tactical-danger: #fca5a5;
+  --tactical-danger: var(--danger);
   --tactical-success: #6ee7b7;
 }
 
@@ -1689,6 +1597,7 @@ button:disabled {
     --text-secondary: #333333;
     --text-muted: #666666;
     --accent-primary: #b45309;
+    --danger: #b91c1c;
   }
 
   /* The tactical HUD prints light like the rest of the page. */
@@ -1705,7 +1614,6 @@ button:disabled {
     --tactical-primary: var(--accent-primary);
     --tactical-allied: #0e7490;
     --tactical-opposing: #b91c1c;
-    --tactical-danger: #b91c1c;
     --tactical-success: #047857;
   }
 

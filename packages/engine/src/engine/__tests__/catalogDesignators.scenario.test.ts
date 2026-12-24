@@ -9,6 +9,7 @@ import type {
   IGameEvent,
 } from '@/types/gameplay';
 
+import { withAttackSight } from '@/simulation/ai/AIAttackSight';
 import { estimateAIAttackToHit } from '@/simulation/ai/AITargetToHitEstimate';
 import { filterPlannableWeapons } from '@/simulation/ai/AttackAIWeaponSelection';
 import {
@@ -20,6 +21,7 @@ import {
 import { projectCommittedAttack } from '@/utils/gameplay/combatProjection.committedAttack';
 import { createDamageAppliedEvent } from '@/utils/gameplay/gameEvents';
 import { deriveState } from '@/utils/gameplay/gameState';
+import { NARC_TO_HIT } from '@/utils/gameplay/narcToHitId';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 import { buildWeaponAttacks } from '@/utils/gameplay/weaponAttackBuilder';
 
@@ -280,43 +282,50 @@ describe('a Narc pod in a player battle', () => {
     expect(srmDamage(battle)).toBe(srmDamage(catalogBattle(KINTARO, 3)));
   });
 
-  it('takes 1 off the to-hit number for missiles homing on an iNarc pod', () => {
-    const declared = (battle: ICatalogBattle) => {
-      const srm = weapon(battle, /SRM 6/);
-      const attacker = toAIUnitState(
-        unitState(battle, battle.attacker.id),
+  const declared = (battle: ICatalogBattle) => {
+    const srm = weapon(battle, /SRM 6/);
+    const attacker = toAIUnitState(
+      unitState(battle, battle.attacker.id),
+      battle.attacker.weapons,
+      4,
+    );
+    const target = toAIUnitState(unitState(battle), battle.target.weapons, 4);
+    const { config, currentState, events: past } = battle.session.getSession();
+    const shooter = withAttackSight(attacker, [target], undefined, {
+      currentState,
+      events: past,
+      optionalRules: config.optionalRules,
+    });
+    const computer = estimateAIAttackToHit(shooter, target, {
+      weapon: srm,
+    }).finalToHit;
+    const session = battle.session.getSession();
+    const { units } = session.currentState;
+    const preview = projectCommittedAttack({
+      input: {
+        session,
+        grid: createRecoveredGridFromSession(session),
+        attackerId: battle.attacker.id,
+        targetId: battle.target.id,
+      },
+      weaponAttacks: buildWeaponAttacks(
+        [srm.id],
         battle.attacker.weapons,
-        4,
-      );
-      const target = toAIUnitState(unitState(battle), battle.target.weapons, 4);
-      const computer = estimateAIAttackToHit(attacker, target, {
-        weapon: srm,
-      }).finalToHit;
-      const session = battle.session.getSession();
-      const { units } = session.currentState;
-      const preview = projectCommittedAttack({
-        input: {
-          session,
-          grid: createRecoveredGridFromSession(session),
-          attackerId: battle.attacker.id,
-          targetId: battle.target.id,
-        },
-        weaponAttacks: buildWeaponAttacks(
-          [srm.id],
-          battle.attacker.weapons,
-          battle.attacker.id,
-          undefined,
-          { attackerUnit: units[battle.attacker.id] },
-        ),
-        targetHex: units[battle.target.id].position,
-      })?.toHitModifiers;
-      const { events } = battle.fire([srm.id], [1, 1]);
-      const payload = payloads<IAttackDeclaredPayload>(
-        events,
-        GameEventType.AttackDeclared,
-      )[0];
-      return { payload, computer, preview };
-    };
+        battle.attacker.id,
+        undefined,
+        { attackerUnit: units[battle.attacker.id] },
+      ),
+      targetHex: units[battle.target.id].position,
+    })?.toHitModifiers;
+    const { events } = battle.fire([srm.id], [1, 1]);
+    const payload = payloads<IAttackDeclaredPayload>(
+      events,
+      GameEventType.AttackDeclared,
+    )[0];
+    return { payload, computer, preview };
+  };
+
+  it('takes 1 off the to-hit number for missiles homing on an iNarc pod', () => {
     const narced = catalogBattle(INARC_KINTARO, 3);
     const inarc = weapon(narced, /iNARC/i);
     const hit = narced.fire([inarc.id], [6, 6, 4, 3]);
@@ -344,4 +353,34 @@ describe('a Narc pod in a player battle', () => {
       expect.objectContaining({ name: 'iNARC Homing', value: -1 }),
     );
   });
+
+  // ComputeToHit.java:1739-1743 and CoreRulesAmmo.java:75-77. The iNarc
+  // homing -1 (ComputeToHit.java:965-968) is there under either rule.
+  it.each([
+    ['a Narc pod', KINTARO, /NARC/i, [], 0],
+    ['a Narc pod', KINTARO, /NARC/i, [NARC_TO_HIT], -1],
+    ['an iNarc pod', INARC_KINTARO, /iNARC/i, [], -1],
+    ['an iNarc pod', INARC_KINTARO, /iNARC/i, [NARC_TO_HIT], -2],
+  ] as const)(
+    'missiles at %s on %s, %s with the rules %j, change to-hit by %i',
+    (_, file, launcher, rules, change) => {
+      const battle = () => catalogBattle(file, 3, undefined, rules);
+      const narced = battle();
+      narced.fire([weapon(narced, launcher).id], [6, 6, 4, 3]);
+      narced.nextWeaponPhase();
+      const clean = battle();
+      clean.nextWeaponPhase();
+
+      const guided = declared(narced);
+      const unguided = declared(clean);
+
+      expect(guided.payload.toHitNumber - unguided.payload.toHitNumber).toBe(
+        change,
+      );
+      expect(guided.computer - unguided.computer).toBe(change);
+      const total = (modifiers: typeof guided.preview) =>
+        modifiers!.reduce((sum, { value }) => sum + value, 0);
+      expect(total(guided.preview) - total(unguided.preview)).toBe(change);
+    },
+  );
 });

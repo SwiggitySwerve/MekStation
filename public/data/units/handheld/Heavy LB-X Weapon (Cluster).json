@@ -1,0 +1,27 @@
+{
+  "id": "heavy-lb-x-weapon-cluster",
+  "chassis": "Heavy LB-X Weapon",
+  "model": "(Cluster)",
+  "unitType": "Handheld Weapon",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "EXPERIMENTAL",
+  "era": "CLAN_INVASION",
+  "year": 3055,
+  "tonnage": 12,
+  "armorPoints": 8,
+  "equipment": [
+    {
+      "id": "islbxac10",
+      "name": "ISLBXAC10",
+      "location": "GUN"
+    },
+    {
+      "id": "is-lb-10-x-cluster-ammo",
+      "name": "IS LB 10-X Cluster Ammo:Shots5#",
+      "location": "GUN",
+      "shots": 5
+    }
+  ],
+  "source": "TR:Proto",
+  "sourceTechType": "IS Level 4"
+}

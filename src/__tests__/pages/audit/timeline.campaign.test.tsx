@@ -224,3 +224,35 @@ it('names an event in words and keeps its ids in the raw data', async () => {
   ).toBeInTheDocument();
   store.clear();
 });
+
+it('keeps what led to an entry across a reload, and can hide what followed', () => {
+  openCompany();
+  const store = useCampaignStore();
+  const { id } = store.getState().campaign!;
+  const write = (entryId: string, message: string, causedBy?: string) =>
+    store.getState().appendActivityLogEntry({
+      id: entryId,
+      campaignId: id,
+      campaignDay: 1,
+      category: 'battle',
+      timestamp: '2026-01-01T00:00:00.000Z',
+      message,
+      ...(causedBy && { causedBy }),
+      payload: { event: 'day-event', dayEventType: 'note', severity: 'info' },
+    });
+  act(() => {
+    write('cause', 'The battle');
+    write('effect', 'The prisoners', 'cause');
+  });
+  resetCampaignStore();
+  render(<AuditTimelinePage />);
+
+  fireEvent.click(screen.getByLabelText('Hide Follow-Up Events'));
+  expect(screen.queryByText(/The prisoners/)).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: /The battle/ }));
+  expect(
+    within(screen.getByRole('region', { name: 'What Followed' })).getByText(
+      /The prisoners/,
+    ),
+  ).toBeInTheDocument();
+});

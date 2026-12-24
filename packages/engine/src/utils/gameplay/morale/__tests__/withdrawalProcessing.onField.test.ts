@@ -57,7 +57,7 @@ describe('applyWithdrawalEdgeExits skip guards (C1 PR2 site 4)', () => {
             'player-1': {
               ...base.currentState.units['player-1'],
               ...flags,
-              retreatTargetEdge: 'north',
+              retreatTargetEdge: 'south',
             },
           },
         },

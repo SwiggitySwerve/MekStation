@@ -51,10 +51,6 @@ import {
 } from '@/lib/multiplayer/server/campaignGmArbiterTimeout';
 import { validateCampaignIntent } from '@/lib/multiplayer/server/CampaignMatchHostIntent';
 import {
-  campaignProgressionLateRefusal,
-  isCampaignProgressionLateRefusal,
-} from '@/lib/multiplayer/server/CampaignProgressionGate';
-import {
   CAMPAIGN_STALE_HEAD,
   INVALID_CAMPAIGN_INTENT,
 } from '@/types/campaign/CampaignSync';
@@ -62,9 +58,6 @@ import { toProposalVetoError } from '@/types/campaign/CoopCampaign';
 import { parseGuestProposal } from '@/types/campaign/coopCampaignSchemas';
 
 import type { CampaignMatchHost } from './CampaignMatchHost';
-import type { CampaignDoorOutcome } from './CampaignMatchHost.doors';
-
-import { resultOfDoor } from './CampaignMatchHost.doors';
 
 export { PRODUCTION_PROPOSAL_TIMEOUT_MS } from '@/lib/multiplayer/server/campaignGmArbiterTimeout';
 
@@ -122,21 +115,6 @@ export type PendingProposalListener = (
  * uses those same paths instead of discarding the result.
  */
 export type ProposalResolvedListener = (result: GuestProposalResult) => void;
-
-/**
- * P2CG1D: one guarded progression commit. `valid` is read inside the
- * pre-append guard; `consumed` runs from the commit notification, in the
- * same synchronous span as the COMMIT.
- */
-export interface ICampaignProposalReservation {
-  readonly valid: () => boolean;
-  readonly consumed: () => void;
-}
-
-export type CampaignGuardedCommit = (
-  intent: IGuestProposal['intent'],
-  reservation: ICampaignProposalReservation,
-) => Promise<CampaignDoorOutcome>;
 
 // =============================================================================
 // Arbiter
@@ -202,11 +180,6 @@ export class CampaignGmArbiter {
    * the proposal before timeout fires.
    */
   private readonly timers = new Map<string, unknown>();
-  /** P2CG1D: the one guarded attempt per pending approval. */
-  private readonly approving = new Map<
-    string,
-    Promise<GuestProposalResult | null>
-  >();
   private closed = false;
 
   /** Transport checks this immediately before submit, without an intervening await. */
@@ -351,7 +324,6 @@ export class CampaignGmArbiter {
    */
   submitProposal = async (
     rawProposal: unknown,
-    guarded?: CampaignGuardedCommit,
   ): Promise<GuestProposalResult> => {
     // Step 1 — parse the proposal envelope (and its wrapped intent).
     const proposal = parseGuestProposal(rawProposal);
@@ -376,7 +348,7 @@ export class CampaignGmArbiter {
         reason: this.closed ? 'session-closed' : 'malformed-intent',
       };
     }
-    // Reserve before an auto-approved/guarded commit can yield. Keep the id
+    // Reserve before an auto-approved commit can yield. Keep the id
     // after resolution so a replay cannot commit a different intent under it.
     this.submittedIds.add(proposal.proposalId);
 
@@ -396,12 +368,7 @@ export class CampaignGmArbiter {
 
     // Step 3 — mode branch.
     if (this.mode === 'auto-approve') {
-      if (guarded === undefined || proposal.intent.kind !== 'AdvanceDay') {
-        return this.commitProposal(proposal);
-      }
-      const result = await this.commitGuarded(proposal, guarded);
-      if (result !== null) return result;
-      throw campaignProgressionLateRefusal('proposal-reservation-invalid');
+      return this.commitProposal(proposal);
     }
 
     // `host-review` — queue the proposal with the campaign context the
@@ -431,39 +398,10 @@ export class CampaignGmArbiter {
   decide = async (
     proposalId: string,
     decision: GmDecision,
-    guarded?: CampaignGuardedCommit,
   ): Promise<GuestProposalResult | null> => {
-    const inflight = this.approving.get(proposalId);
-    if (decision === 'approve' && inflight !== undefined) {
-      // Coalesced: shares the attempt's refusal, else is a duplicate.
-      return inflight.then(
-        () => null,
-        (error: unknown) => {
-          if (isCampaignProgressionLateRefusal(error)) throw error;
-          return null;
-        },
-      );
-    }
     const entry = this.pending.get(proposalId);
     if (entry === undefined) {
       return null;
-    }
-    if (
-      decision === 'approve' &&
-      guarded !== undefined &&
-      entry.proposal.intent.kind === 'AdvanceDay'
-    ) {
-      const attempt: Promise<GuestProposalResult | null> = this.commitGuarded(
-        entry.proposal,
-        guarded,
-        entry,
-      ).finally(() => {
-        if (this.approving.get(proposalId) === attempt) {
-          this.approving.delete(proposalId);
-        }
-      });
-      this.approving.set(proposalId, attempt);
-      return attempt;
     }
     // The proposal leaves the queue regardless of the decision.
     this.pending.delete(proposalId);
@@ -571,45 +509,6 @@ export class CampaignGmArbiter {
       proposal,
       await this.host.applyHostIntent(proposal.intent),
     );
-  }
-
-  /**
-   * P2CG1D guarded commit. A pending approval keeps its entry, timer and
-   * deadline until the commit consumes it; timeout, veto or close make
-   * `valid` false, so the guard refuses before any write. A refusal leaves
-   * a still-valid entry as it was and throws the gate's late refusal; null
-   * means another path already resolved the proposal.
-   */
-  private async commitGuarded(
-    proposal: IGuestProposal,
-    guarded: CampaignGuardedCommit,
-    entry?: IPendingProposal,
-  ): Promise<GuestProposalResult | null> {
-    const { proposalId } = proposal;
-    const valid = () =>
-      !this.closed &&
-      (entry === undefined || this.pending.get(proposalId) === entry);
-    let consumed = false;
-    const consume = () => {
-      if (consumed || entry === undefined || !valid()) return;
-      consumed = true;
-      this.pending.delete(proposalId);
-      this.cancelTimeoutFor(proposalId);
-    };
-    const outcome = await guarded(proposal.intent, {
-      valid,
-      consumed: consume,
-    });
-    if (outcome.kind === 'refused') {
-      if (entry !== undefined && !valid()) return null;
-      throw campaignProgressionLateRefusal(outcome.refusal.reason);
-    }
-    const unwritten =
-      outcome.kind === 'answered' || outcome.kind === 'lost-race';
-    if (unwritten && entry !== undefined && !consumed && !valid()) return null;
-    consume();
-    if (consumed) this.notifyPending();
-    return this.proposalResult(proposal, resultOfDoor(outcome));
   }
 
   private proposalResult(

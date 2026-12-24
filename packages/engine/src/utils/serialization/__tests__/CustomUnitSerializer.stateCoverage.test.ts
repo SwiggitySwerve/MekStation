@@ -261,6 +261,7 @@ const NOT_CARRIED_BY_MECH_WRITER: Readonly<Record<string, string>> = {
   baseChassisTurret2Weight: 'Vehicle Omni second turret allowance.',
   baseChassisSponsonPintleWeight: 'Vehicle Omni sponson/pintle allowance.',
   baseChassisFireConWeight: 'Vehicle Omni fire-control allowance.',
+  extraCrewSeats: 'Combat vehicle crew seats; no BattleMech has them.',
   transporters: 'Vehicle/aerospace transport bays.',
   fuel: 'Support vehicle tons or aerospace points.',
   fuelType: 'Support vehicle fuel type.',

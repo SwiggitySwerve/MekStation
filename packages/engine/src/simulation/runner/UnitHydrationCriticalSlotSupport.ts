@@ -38,6 +38,18 @@ export function isEmergencyCoolantSystemCriticalSlot(
   );
 }
 
+/** `ISBPod`, `ISMPod:OMNI`, `ISBPod (OMNIPOD)`. */
+export function isDefensivePodCriticalSlot(
+  normalized: string,
+  kind: 'b' | 'm',
+): boolean {
+  return (
+    /^([bm])pod(?:omni(?:pod)?)?$/.exec(
+      normalizedWithoutTechPrefix(normalized),
+    )?.[1] === kind
+  );
+}
+
 export function isBlueShieldParticleFieldDamperCriticalSlot(
   normalized: string,
 ): boolean {

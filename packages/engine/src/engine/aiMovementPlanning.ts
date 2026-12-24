@@ -161,7 +161,10 @@ function plannedProposal(input: IAIMovementProposal): IAIMovementProposal {
   return {
     ...input,
     unit: backwardMover(unit),
-    capability: backwardCapability(capability),
+    capability: backwardCapability(
+      capability,
+      input.session.config.optionalRules,
+    ),
     moveEvent: {
       ...moveEvent,
       payload: {

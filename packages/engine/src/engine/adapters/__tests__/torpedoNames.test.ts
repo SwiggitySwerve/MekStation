@@ -85,6 +85,7 @@ describe('torpedo launcher names', () => {
         weaponName: name,
         perProjectile: each,
         landedDamage: 8,
+        optionalRules: undefined,
       }),
     ).toEqual(groups);
   });

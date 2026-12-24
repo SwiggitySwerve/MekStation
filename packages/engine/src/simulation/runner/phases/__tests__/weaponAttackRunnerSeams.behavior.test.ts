@@ -984,6 +984,7 @@ describe("Seam 6: runAttackPhase declares every unit's fire before resolving any
           opponent1.id,
           buildStructuralCriticalSlotManifest({
             engineType: EngineType.STANDARD,
+            engineRating: 250,
           }),
         ],
       ]),

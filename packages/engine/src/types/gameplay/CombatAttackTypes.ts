@@ -2,15 +2,12 @@
  * Combat attack declaration and resolution types.
  */
 
-import type {
-  VehicleLocation,
-  VTOLLocation,
-} from '../construction/UnitLocation';
 import type { WeaponCategory } from '../equipment/weapons/interfaces';
 import type { AimedLocation, CombatLocation } from './CombatLocationTypes';
 import type { IToHitModifier } from './GameSessionAttackEvents';
 import type { FiringArc, RangeBracket } from './HexGridInterfaces';
 import type { WeaponFireMode } from './IndirectFireInterfaces';
+import type { VehicleArmorLocation } from './VehicleCombatInterfaces';
 
 import { MechLocation } from '../construction/CriticalSlotAllocation';
 
@@ -88,7 +85,7 @@ export interface IWeaponAttack {
   /** Mounted chassis location, when known. */
   readonly location?: string;
   /** Vehicle mount location, when this attack originates from a vehicle. */
-  readonly vehicleMountLocation?: VehicleLocation | VTOLLocation;
+  readonly vehicleMountLocation?: VehicleArmorLocation;
   /** True when the attack weapon is mounted in the vehicle primary turret. */
   readonly vehicleIsTurretMounted?: boolean;
   /** Damage per hit */
@@ -123,6 +120,8 @@ export interface IWeaponAttack {
   }[];
   /** Attack declares a TacOps-style called shot. */
   readonly calledShot?: boolean;
+  /** Where a called shot was called; absent on a plain `calledShot`. */
+  readonly calledShotDirection?: import('./CombatLocationTypes').CalledShot;
   /** Called-shot setup was provided by a teammate. */
   readonly teammateCalledShot?: boolean;
 }

@@ -17,7 +17,6 @@ import {
 import {
   applyRunnerGroundObjectDrop,
   applyRunnerGroundObjectPickup,
-  applyRunnerGroundObjectThrow,
 } from '../phases/groundObjectActions';
 import { resetTurnState } from '../SimulationRunnerState';
 
@@ -142,7 +141,6 @@ describe('runner ground object actions', () => {
       gameId: pickedUp.gameId,
       unitId: 'player-1',
       objectId: 'girder-1',
-      to: { q: 1, r: 0 },
     });
 
     expect(events).toHaveLength(2);
@@ -155,7 +153,7 @@ describe('runner ground object actions', () => {
       payload: {
         unitId: 'player-1',
         objectId: 'girder-1',
-        to: { q: 1, r: 0 },
+        to: { q: 0, r: 0 },
         reason: 'drop',
       },
     });
@@ -166,7 +164,7 @@ describe('runner ground object actions', () => {
       isLoadingOrUnloadingCargo: true,
     });
     expect(dropped.groundObjects?.['girder-1']).toMatchObject({
-      position: { q: 1, r: 0 },
+      position: { q: 0, r: 0 },
     });
     expect(dropped.groundObjects?.['girder-1'].carriedByUnitId).toBeUndefined();
     expect(dropped.groundObjects?.['girder-1'].carryLocation).toBeUndefined();
@@ -212,52 +210,5 @@ describe('runner ground object actions', () => {
     expect(state.groundObjects?.['girder-1']).toMatchObject({
       position: { q: 0, r: 0 },
     });
-  });
-
-  it('emits a represented throw release event without resolving throw damage', () => {
-    const events: IGameEvent[] = [];
-    const state = createState();
-    const pickedUp = applyRunnerGroundObjectPickup({
-      state,
-      events,
-      gameId: state.gameId,
-      unitId: 'player-1',
-      objectId: 'girder-1',
-    });
-
-    const thrown = applyRunnerGroundObjectThrow({
-      state: pickedUp,
-      events,
-      gameId: pickedUp.gameId,
-      unitId: 'player-1',
-      objectId: 'girder-1',
-      to: { q: 2, r: -1 },
-    });
-
-    expect(events).toHaveLength(2);
-    expect(events[1]).toMatchObject({
-      type: GameEventType.GroundObjectDropped,
-      sequence: 1,
-      turn: 3,
-      phase: GamePhase.Movement,
-      actorId: 'player-1',
-      payload: {
-        unitId: 'player-1',
-        objectId: 'girder-1',
-        to: { q: 2, r: -1 },
-        reason: 'throw',
-      },
-    });
-    expect(thrown.units['player-1']).toMatchObject({
-      leftArmCarryingCargo: false,
-      rightArmCarryingCargo: false,
-      carriedGroundObjectIds: [],
-      isLoadingOrUnloadingCargo: true,
-    });
-    expect(thrown.groundObjects?.['girder-1']).toMatchObject({
-      position: { q: 2, r: -1 },
-    });
-    expect(thrown.groundObjects?.['girder-1'].carriedByUnitId).toBeUndefined();
-    expect(thrown.groundObjects?.['girder-1'].carryLocation).toBeUndefined();
   });
 });

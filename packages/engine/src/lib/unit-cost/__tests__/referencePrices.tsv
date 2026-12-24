@@ -1,0 +1,111 @@
+# unit file under public/data/units<TAB>MegaMek's price in C-bills
+# BattleMechs: ultralight to superheavy
+battlemechs/1-age-of-war/standard/Flea FLE-14.json	1336875
+battlemechs/1-age-of-war/standard/Commando COM-2D.json	1891250
+battlemechs/3-succession-wars/standard/Jenner JR7-D.json	3198375
+battlemechs/2-star-league/standard/Hunchback HBK-4G.json	3467875
+battlemechs/3-succession-wars/standard/Marauder MAD-3R.json	6635125
+battlemechs/2-star-league/standard/Atlas AS7-D.json	9626000
+battlemechs/6-dark-age/standard/Orca OC-1X.json	98353000
+# quad, tripod, land-air, QuadVee
+battlemechs/1-age-of-war/standard/Scorpion SCP-1N.json	5201800
+battlemechs/6-dark-age/experimental/Triskelion TRK-4V.json	21317187.5
+battlemechs/2-star-league/experimental/Phoenix Hawk LAM PHX-HK2.json	4416875
+battlemechs/6-dark-age/experimental/Boreas A.json	7458000
+# primitive, industrial, Clan Omni, Clan, mixed
+battlemechs/1-age-of-war/standard/Mackie MSK-5S.json	9247000
+battlemechs/2-star-league/advanced/Crosscut ED-X1 LoggerMech.json	1485005
+battlemechs/3-succession-wars/advanced/Mad Cat Prime.json	24233125
+battlemechs/3-succession-wars/advanced/Shadow Hawk IIC 2.json	4723302.5
+battlemechs/6-dark-age/standard/Atlas III AS7-D2.json	14254000
+# combat vehicles
+vehicles/Manticore Heavy Tank.json	2640800
+vehicles/Demon Tank.json	2185950
+vehicles/Saracen Medium Hover Tank.json	813025
+vehicles/Cyrano Gunship.json	1850000
+vehicles/Monitor Naval Vessel.json	1568531.25
+vehicles/Sea Skimmer Hydrofoil.json	370000
+vehicles/Neptune Submarine.json	4614000
+vehicles/Pandion Combat WiGE.json	2333700
+vehicles/Destrier Siege Vehicle.json	74944000
+# support vehicles: small, medium, large, VTOL, fixed wing
+vehicles/Ibex RV.json	6066.32
+vehicles/Stoat Scout Car.json	102716.25
+vehicles/Brunel Dump Truck.json	888671.88
+vehicles/Cobra VTOL Transport.json	217875
+aerospace/Mustang Fighter.json	2163200
+# conventional and aerospace fighters, small craft
+aerospace/Mechbuster.json	767791.67
+aerospace/Sparrowhawk SPR-H5.json	1740870
+aerospace/Corsair CSR-V12.json	2293958.34
+aerospace/Stuka STU-K5.json	6156000
+aerospace/Visigoth A.json	12126725
+aerospace/Shuttle ST-46.json	4353300
+aerospace/DropShuttle K-1.json	9497250
+# DropShips, aerodyne then spheroid, small to large
+capital/Leopard (2537).json	168084000
+capital/Gazelle (2531).json	177055200
+capital/Vengeance (2682).json	382996800
+capital/Union (2708).json	214715200
+capital/Overlord (2762).json	321146000
+capital/Behemoth (2658).json	642723200
+# JumpShips, WarShips, space stations
+capital/Scout JumpShip (2712).json	389542980
+capital/Invader JumpShip (2631).json	676880666.67
+capital/Vincent Corvette Mk 39.json	5350766000
+capital/McKenna Battleship (2652).json	30974056800
+capital/Habitat Small (2400).json	392471500
+# infantry: foot, motorized, jump, mechanized, field gun
+infantry/foot-platoon-srm.json	1170492.8
+infantry/motorized-platoon-mg.json	6983802.42
+infantry/jump-platoon-lrm.json	9133841.72
+infantry/mechanized-tracked-platoon-mg.json	2793520.97
+infantry/mechanized-wheeled-platoon-mg.json	2560323.61
+infantry/mechanized-hover-platoon-mg.json	2327126.25
+infantry/field-gunners-ac10.json	2032381.53
+# battle armor
+battlearmor/Elemental Battle Armor [Laser](Sqd5).json	3501650
+battlearmor/IS Standard Battle Armor [Magnetic](Sqd4).json	2820000
+battlearmor/Gray Death Heavy Suit (Sqd4).json	2198320
+# ProtoMechs
+protomechs/Roc.json	839388.25
+protomechs/Satyr.json	708188
+protomechs/Siren.json	635922
+
+# catalog id<TAB>catalog<TAB>MegaMek's name<TAB>MegaMek's price in C-bills
+# Inner Sphere weapons
+ac-20	equipment	Autocannon/20	300000
+lb-10-x-ac	equipment	ISLBXAC10	400000
+gauss-rifle	equipment	ISGaussRifle	300000
+heavy-gauss-rifle	equipment	ISHeavyGaussRifle	500000
+medium-laser	equipment	Medium Laser	40000
+er-large-laser	equipment	ISERLargeLaser	200000
+medium-pulse-laser	equipment	ISMediumPulseLaser	60000
+er-ppc	equipment	ISERPPC	300000
+lrm-20	equipment	LRM 20	250000
+srm-6	equipment	SRM 6	80000
+machine-gun	equipment	Machine Gun	5000
+arrow-iv-launcher	equipment	ISArrowIV	450000
+# Clan weapons
+clan-er-medium-laser	equipment	CLERMediumLaser	80000
+clan-er-large-laser	equipment	CLERLargeLaser	200000
+clan-large-pulse-laser	equipment	CLLargePulseLaser	175000
+clan-gauss-rifle	equipment	CLGaussRifle	300000
+ap-gauss-rifle	equipment	CLAPGaussRifle	8500
+clan-streak-srm-6	equipment	CLStreakSRM6	120000
+# ammunition, by the ton
+ac-10-ammo	ammunition	IS Ammo AC/10	6000
+gauss-ammo	ammunition	IS Gauss Ammo	20000
+lrm-ammo	ammunition	IS Ammo LRM-5	30000
+srm-ammo	ammunition	IS Ammo SRM-2	27000
+clan-ultra-ac-20-ammo-registry	ammunition	Clan Ultra AC/20 Ammo	20000
+clan-ams-ammo	ammunition	CLAMS Ammo	2000
+# electronics and other equipment
+guardian-ecm	equipment	ISGuardianECMSuite	200000
+clan-ecm	equipment	CLECMSuite	200000
+beagle-active-probe	equipment	BeagleActiveProbe	200000
+clan-active-probe	equipment	CLActiveProbe	200000
+c3-master	equipment	ISC3MasterUnit	1500000
+tag	equipment	ISTAG	50000
+artemisiv	equipment	ISArtemisIV	100000
+caseii	equipment	ISCASEII	175000

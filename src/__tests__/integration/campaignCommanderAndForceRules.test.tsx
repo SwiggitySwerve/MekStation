@@ -349,10 +349,17 @@ describe('the options page', () => {
   }
   const shown = () =>
     campaignOptionSections(live().options).flatMap((s) => s.fields);
+  /** A section has nothing on the page until it is opened. */
+  const open = (...titles: string[]) => {
+    const jump = screen.getByLabelText('Go To Section');
+    for (const title of titles)
+      fireEvent.change(jump, { target: { value: title } });
+  };
 
   it('offers the new options, each while it does something', () => {
     setOptions({ useTurnover: false });
     render(<Page />);
+    open('Healing', 'Force Organization', 'Personnel', 'Awards');
     for (const label of [
       'Healing Waiting Period',
       'Units Per Lance',
@@ -360,13 +367,13 @@ describe('the options page', () => {
       'Enforce Formation Rules',
     ])
       expect(screen.getByLabelText(label)).toBeInTheDocument();
-    expect(screen.queryByLabelText('Commander Never Leaves')).toBeNull();
-    expect(screen.queryByLabelText('Kill Awards')).toBeNull();
+    expect(screen.getByLabelText('Commander Never Leaves')).toBeDisabled();
+    expect(screen.getByLabelText('Kill Awards')).toBeDisabled();
     act(() => {
       changeCampaignOption('useTurnover', true);
       changeCampaignOption('automaticAwards', true);
     });
-    expect(screen.getByLabelText('Commander Never Leaves')).toBeInTheDocument();
+    expect(screen.getByLabelText('Commander Never Leaves')).toBeEnabled();
     expect(
       shown().filter((field) => field.id.startsWith('autoAwardConfig-')),
     ).toHaveLength(11);
@@ -376,6 +383,7 @@ describe('the options page', () => {
     changeCampaignOption('automaticAwards', true);
     expect(live().options.autoAwardConfig).toBeUndefined();
     render(<Page />);
+    open('Awards');
     const kills = screen.getByLabelText('Kill Awards');
     expect(kills).toBeChecked();
     fireEvent.click(kills);

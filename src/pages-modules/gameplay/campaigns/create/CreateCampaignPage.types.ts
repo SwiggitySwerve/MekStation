@@ -22,6 +22,9 @@ export type PilotAssignments = Record<string, string>;
 export interface BasicInfoStepProps {
   name: string;
   description: string;
+  /** `YYYY-MM-DD`. */
+  startDate: string;
+  onStartDateChange: (day: string) => void;
   onNameChange: (value: string) => void;
   onDescriptionChange: (value: string) => void;
 }
@@ -56,6 +59,7 @@ export interface RosterStepProps {
 }
 
 export interface ReviewStepProps {
+  startDate: string;
   name: string;
   description: string;
   campaignType: CampaignType;

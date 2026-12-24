@@ -9,12 +9,12 @@ import {
   canWeaponFireIndirectly,
   indirectTrajectoryBlockedReason,
 } from '@/utils/gameplay/attackLegality';
+import { needsIndirectAskedFor } from '@/utils/gameplay/indirectFire';
 import {
   calculateLOS,
   type ILOSResult,
   type ILOSCalculationOptions,
 } from '@/utils/gameplay/lineOfSight';
-import { isMultiMissileLauncher } from '@/utils/gameplay/mmlRounds';
 import { overheadArmsSight } from '@/utils/gameplay/overheadArms';
 import {
   prepareWeaponSight,
@@ -92,7 +92,7 @@ export function evaluateRunnerShotSight(
   // MegaMek 48fcb2f64, ComputeToHit.java:412-477, ComputeToHitIsImpossible.java:532-535.
   if (
     (options.fireMode !== undefined ||
-      isMultiMissileLauncher(weaponId, weaponName)) &&
+      needsIndirectAskedFor(weaponId, weaponName)) &&
     !canWeaponFireIndirectly(weaponId, options.fireMode, weaponName)
   ) {
     return {

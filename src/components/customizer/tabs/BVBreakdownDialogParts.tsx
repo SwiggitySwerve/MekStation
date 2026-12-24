@@ -4,50 +4,20 @@
 
 import React from 'react';
 
-import { AppIcon } from '@/components/ui/AppIcon';
+import { Dialog } from '@/components/ui/Dialog';
 
-import { BreakdownDialogShell } from './BreakdownDialogShell';
-
-/**
- * A titled modal that closes from its close button or a click outside the
- * panel.
- */
+/** The dialog of a breakdown; it is mounted only while it is open. */
 export function BVBreakdownDialogFrame({
-  titleId,
   onClose,
   children,
 }: {
-  titleId: string;
   onClose: () => void;
   children: React.ReactNode;
 }): React.ReactElement {
   return (
-    <BreakdownDialogShell
-      onClose={onClose}
-      overlayClassName="fixed inset-0 z-50 flex items-center justify-center bg-surface-deep/80"
-      panelClassName="bg-surface-base border-border-theme-subtle max-h-[80vh] w-[480px] max-w-[90vw] overflow-auto rounded-lg border p-6 shadow-2xl"
-      labelledBy={titleId}
-    >
-      <div className="mb-4 flex items-start justify-between">
-        <h2
-          id={titleId}
-          className="text-text-theme-primary text-xl font-semibold"
-        >
-          Battle Value Breakdown
-        </h2>
-        <button
-          type="button"
-          onClick={onClose}
-          className="text-text-theme-secondary hover:text-text-theme-primary"
-          aria-label="Close"
-        >
-          {' '}
-          <AppIcon name="close" size="control" aria-hidden="true" />
-        </button>
-      </div>
-
+    <Dialog isOpen onClose={onClose} title="Battle Value Breakdown">
       <div className="space-y-3 text-sm">{children}</div>
-    </BreakdownDialogShell>
+    </Dialog>
   );
 }
 

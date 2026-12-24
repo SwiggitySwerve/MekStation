@@ -12,9 +12,9 @@
 
 import type Database from 'better-sqlite3';
 
-import type { CampaignLaunchPrecedence } from '@/lib/campaign/sync/campaignPublicAppliedView';
 import type {
   CampaignManifestVerdict,
+  CampaignProgressionRefusal,
   ICampaignProgressionReaders,
 } from '@/lib/multiplayer/server/CampaignProgressionGate';
 import type { ICoordinatedCorrectionSaga } from '@/lib/multiplayer/server/history/CoordinatedCorrectionSagaTypes';
@@ -37,6 +37,15 @@ import {
   readCoordinatedCorrectionSagaByOutcomeId,
   readCoordinatedCorrectionSagaByOutcomeIdStrict,
 } from './history/CoordinatedOutcomeCorrectionSaga';
+
+/** Strict branch/saga/artifact context. `unavailable` is an unreadable input, never known absence. */
+export type CampaignLaunchPrecedence =
+  | { readonly kind: 'clear' }
+  | {
+      readonly kind: 'blocked';
+      readonly reason: CampaignProgressionRefusal['reason'];
+    }
+  | { readonly kind: 'unavailable' };
 
 /**
  * Production readers. Each call returns null when SQLiteService has not

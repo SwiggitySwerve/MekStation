@@ -15,6 +15,7 @@ import type {
 import { IconButton } from '@/components/ui/IconButton';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { DEFAULT_MAP_LAYER_STATE } from '@/types/gameplay';
+import { swarmStatusLines } from '@/utils/gameplay/battlearmor/swarm';
 import { isPhaseActivationEligible } from '@/utils/gameplay/unitOperability';
 
 import type { IFoggedContact } from './fogVisibility';
@@ -197,6 +198,8 @@ interface RecordSheetBodyProps {
   readonly heatSinks: Record<string, number>;
   readonly unitSpas: Record<string, readonly IPilotSpaSummary[]>;
   readonly visibleEvents: readonly IGameEvent[];
+  /** Every unit of the battle, to name who swarms whom. */
+  readonly roster?: readonly IGameUnit[];
 }
 
 export function RecordSheetBody({
@@ -212,6 +215,7 @@ export function RecordSheetBody({
   heatSinks,
   unitSpas,
   visibleEvents,
+  roster,
 }: RecordSheetBodyProps): React.ReactElement {
   if (selectedUnitFogContact && selectedUnitInfo) {
     return (
@@ -261,6 +265,7 @@ export function RecordSheetBody({
       spas={selectedUnitId ? (unitSpas[selectedUnitId] ?? []) : []}
       unitId={selectedUnitId ?? undefined}
       events={visibleEvents}
+      swarmLines={swarmStatusLines(selectedUnit, roster ?? [])}
       armorPerTrooper={
         selectedUnitFromSession.battleArmorInit?.armorPointsPerTrooper
       }
@@ -379,6 +384,7 @@ export function WithdrawalTrailingActions({
         <WithdrawControl
           unitId={selectedUnit.id}
           isWithdrawing
+          edge={selectedUnit.retreatTargetEdge}
           enabled={false}
           onDeclareWithdrawal={() => {}}
         />

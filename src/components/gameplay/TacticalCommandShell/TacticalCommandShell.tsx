@@ -230,21 +230,27 @@ export function TacticalCommandShell({
     for (const evt of session?.events ?? []) {
       if (evt.turn !== session?.currentState?.turn) continue;
       if (evt.type === GameEventType.IndirectFireSpotterSelected) {
-        const p = evt.payload as IElectedSpotter;
+        // No `spotterId` means this viewer may not know the spotter: there
+        // is no unit to badge.
+        const p = evt.payload as Partial<IElectedSpotter> &
+          Pick<IElectedSpotter, 'attackerId'>;
         const exists = spotters.some(
           (s) => s.spotterId === p.spotterId && s.attackerId === p.attackerId,
         );
-        if (!exists) {
+        if (p.spotterId && !exists) {
           spotters.push({
             spotterId: p.spotterId,
             attackerId: p.attackerId,
           });
         }
       } else if (evt.type === GameEventType.IndirectFireSpotterLost) {
-        const p = evt.payload as IElectedSpotter;
+        const p = evt.payload as Partial<IElectedSpotter> &
+          Pick<IElectedSpotter, 'attackerId'>;
+        // An unnamed lost spotter drops every pair of that attacker.
         spotters = spotters.filter(
           (s) =>
-            !(s.spotterId === p.spotterId && s.attackerId === p.attackerId),
+            s.attackerId !== p.attackerId ||
+            (p.spotterId !== undefined && s.spotterId !== p.spotterId),
         );
       }
     }

@@ -36,7 +36,7 @@ import type { IPersonTraits } from './progression/progressionTypes';
  *
  * **Field provenance (employment):** `salary`, `hireDate` are the only new
  * employment fields wired in this PR cycle. Additional fields (`lifestyle`,
- * `contractTerms`, `fatigue`, `prisonerStatus`, `campaignAwards`) are
+ * `contractTerms`, `prisonerStatus`, `campaignAwards`) are
  * documented in the ADR but deferred — none of the 12 features being
  * repointed in this change read those fields. They land in a follow-up.
  */
@@ -251,6 +251,12 @@ export interface ICampaignRosterEntry {
   /** Finished jobs since the last experience earned for them. */
   readonly tasksTowardXp?: number;
 
+  /** Points of battle fatigue (`fatigue/fatigue.ts`); absent means none. */
+  readonly fatigue?: number;
+
+  /** A Clan warrior taken as a bondsman, who draws no pay and never leaves. */
+  readonly isBondsman?: boolean;
+
   /** Loyalty score, 3 to 18; higher is more loyal. */
   readonly loyalty?: number;
 
@@ -265,4 +271,10 @@ export interface ICampaignRosterEntry {
 
   /** Ability id this person gained by becoming a veteran in this campaign. */
   readonly veteranAbility?: string;
+
+  /** Faction a recruit came from; absent means the campaign's own. */
+  readonly originFaction?: string;
+
+  /** Leadership skill level bought here, 1 to 10; absent means none. */
+  readonly leadership?: number;
 }

@@ -12,6 +12,8 @@ import type {
   IGmCombatTurnOrderCorrection,
 } from '@/types/interventions';
 
+import { torsoStructureMirror } from '@/types/gameplay/CombatLocationHelpers';
+
 import {
   attackResolutionRef,
   buildObjectiveMarkerAfter,
@@ -170,7 +172,7 @@ function buildDamageCriticalEffect(
       ? { ...unit.armor, ...correction.armor }
       : undefined,
     structure: correction.structure
-      ? { ...unit.structure, ...correction.structure }
+      ? { ...unit.structure, ...withTorsoMirrors(correction.structure) }
       : undefined,
     componentDamage: correction.componentDamage,
     destroyedLocations: correction.destroyedLocations,
@@ -206,6 +208,18 @@ function buildDamageCriticalEffect(
       publicSummary: summary,
     },
   };
+}
+
+/** Front and rear of a torso share one structure, as in the engine. */
+function withTorsoMirrors(
+  structure: Record<string, number>,
+): Record<string, number> {
+  const next = { ...structure };
+  for (const [location, value] of Object.entries(structure)) {
+    const mirror = torsoStructureMirror(location);
+    if (mirror) next[mirror] = value;
+  }
+  return next;
 }
 
 function buildHeatAmmoEffect(

@@ -411,8 +411,7 @@ describe('NetworkedGameSurface — rejected intent', () => {
       intentError: { code: 'INVALID_INTENT', reason: 'wrong phase' },
     });
     const toast = screen.getByTestId('intent-error-toast');
-    expect(toast).toHaveTextContent('INVALID_INTENT');
-    expect(toast).toHaveTextContent('wrong phase');
+    expect(toast).toHaveTextContent(/^wrong phase$/);
     // The surface itself stays mounted — the connection is unaffected.
     expect(screen.getByTestId('networked-game-surface')).toBeInTheDocument();
   });
@@ -629,7 +628,7 @@ describe('NetworkedGameSurface — lifecycle', () => {
         ])
           expect(screen.queryByTestId(id)).toBeNull();
         fireEvent.click(screen.getByTestId('compact-menu'));
-        fireEvent.click(screen.getByRole('button', { name: 'Match details' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Match Details' }));
         expect(screen.getByTestId('networked-surface-side')).toBeVisible();
         expect(screen.queryByTestId('concede-button')).toBeNull();
         expect(screen.queryByTestId('eject-button')).toBeNull();

@@ -13,6 +13,7 @@ import type { ILateralShiftUnitContext } from './costContext';
 import type { IGroundTurnRules } from './groundTurnRules';
 
 import { hexDistance, hexEquals } from '../hexMath';
+import { backwardCapability } from './backwardMove';
 import {
   getMovementStepCostBreakdown,
   getPavementRoadBonusMP,
@@ -123,6 +124,8 @@ export function validateSuppliedMovementPath(input: {
   readonly environmentalSpecialty?: string;
   /** Explicit typed unit/chassis facts for lateral shift legality. */
   readonly lateralShiftUnit?: ILateralShiftUnitContext;
+  /** Path indexes entered backwards in a mixed move (`mixedMove.ts`). */
+  readonly backwardHexes?: readonly number[];
 }): ISuppliedMovementPathValidation {
   const first = input.path[0];
   const last = input.path[input.path.length - 1];
@@ -171,17 +174,24 @@ export function validateSuppliedMovementPath(input: {
     input.movementType,
     input.capability,
   );
+  const costFacts = {
+    environmentalConditions: input.environmentalConditions,
+    optionalRules: input.optionalRules,
+    pilotAbilities: input.pilotAbilities,
+    animalMimicGait: input.animalMimicGait,
+    environmentalSpecialty: input.environmentalSpecialty,
+    lateralShiftUnit: input.lateralShiftUnit,
+  };
   const costContext = movementCostContextForCapability(
     input.movementType,
     input.capability,
-    {
-      environmentalConditions: input.environmentalConditions,
-      optionalRules: input.optionalRules,
-      pilotAbilities: input.pilotAbilities,
-      animalMimicGait: input.animalMimicGait,
-      environmentalSpecialty: input.environmentalSpecialty,
-      lateralShiftUnit: input.lateralShiftUnit,
-    },
+    costFacts,
+  );
+  const backwardHexes = new Set(input.backwardHexes);
+  const backwardContext = movementCostContextForCapability(
+    input.movementType,
+    backwardCapability(input.capability, input.optionalRules),
+    costFacts,
   );
   const pavementRoadBonusMP = getPavementRoadBonusMP(movementMode, costContext);
   let isPavementRoadBonusPath = pavementRoadBonusMP > 0;
@@ -231,7 +241,10 @@ export function validateSuppliedMovementPath(input: {
       current,
       movementMode,
       previous,
-      movementCostContextForStep(costContext, i === 1),
+      movementCostContextForStep(
+        backwardHexes.has(i) ? backwardContext : costContext,
+        i === 1,
+      ),
     );
     if (step.blockedReason || !Number.isFinite(step.mpCost)) {
       return {
@@ -262,18 +275,20 @@ export function validateSuppliedMovementPath(input: {
     }
   }
 
-  const lateralSurcharge = lateralShiftMpSurcharge({
-    from: input.from,
-    to: input.to,
-    fromFacing: input.fromFacing,
-    toFacing: input.toFacing,
-    movementType: input.movementType,
-    path: input.path,
-    movementCapability: input.capability,
-    turnRules: input.turnRules,
-    startsAfterStanding: input.startsAfterStanding,
-    movementContext: costContext,
-  });
+  const lateralSurcharge = backwardHexes.size
+    ? null
+    : lateralShiftMpSurcharge({
+        from: input.from,
+        to: input.to,
+        fromFacing: input.fromFacing,
+        toFacing: input.toFacing,
+        movementType: input.movementType,
+        path: input.path,
+        movementCapability: input.capability,
+        turnRules: input.turnRules,
+        startsAfterStanding: input.startsAfterStanding,
+        movementContext: costContext,
+      });
   const turningCost =
     lateralSurcharge ??
     calculateGroundPathTurningMpCost({
@@ -282,6 +297,7 @@ export function validateSuppliedMovementPath(input: {
       toFacing: input.toFacing,
       startsAfterStanding: input.startsAfterStanding,
       turnRules: input.turnRules,
+      backwardHexes: input.backwardHexes,
     });
   totalCost += turningCost;
   const maxAllowedCost =

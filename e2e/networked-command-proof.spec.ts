@@ -48,7 +48,7 @@ test.describe('Networked command browser proof', () => {
     await assertNoMekStationLoading(page);
     await page.getByTestId('network-proof-reset').click();
     await expectBattleRoot(page);
-    await openBattleDetails(page, 'Match details');
+    await openBattleDetails(page, 'Match Details');
 
     await expect(page.getByTestId('networked-game-surface')).toBeVisible();
     await expect(
@@ -73,7 +73,7 @@ test.describe('Networked command browser proof', () => {
       .innerText();
 
     await page.getByTestId('network-proof-role-guest').click();
-    await openBattleDetails(page, 'Match details');
+    await openBattleDetails(page, 'Match Details');
     await expect(
       page.getByTestId('network-command-authority-summary'),
     ).toContainText('Guest public mirror');
@@ -107,11 +107,11 @@ test.describe('Networked command browser proof', () => {
 
     await page.getByTestId('concede-button').click();
     await expect(confirmConcede).toBeVisible();
-    await expect(confirmConcede).toHaveText('Concede match');
+    await expect(confirmConcede).toHaveText('Concede Match');
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    const confirmation = page.getByRole('group', { name: 'Concede match?' });
+    const confirmation = page.getByRole('group', { name: 'Concede Match?' });
     await expectFullyInViewAndHittable(
-      confirmation.getByText('Concede match?', { exact: true }),
+      confirmation.getByText('Concede Match?', { exact: true }),
       'concede title',
     );
     await expectFullyInViewAndHittable(confirmConcede, 'concede confirm');
@@ -141,7 +141,7 @@ test.describe('Networked command browser proof', () => {
     await page.reload();
     await assertNoMekStationLoading(page);
     await expectBattleRoot(page);
-    await openBattleDetails(page, 'Match details');
+    await openBattleDetails(page, 'Match Details');
     await expect(page.getByTestId('networked-game-surface')).toBeVisible();
     await expect(
       page.getByTestId('network-command-authority-summary'),

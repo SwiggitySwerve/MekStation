@@ -9,4 +9,5 @@ Every log in the app is built from `LogRow` and `LogHeading` in [`Log.tsx`](Log.
 - Keep a word only when no icon is clear without it, for example a rare event or a reason. Then use as few words as possible.
 - Draw the icon with `LogSign`. It keeps the word for screen readers and for search, and the row's tooltip gives the full sentence.
 - What a record is about (money in or out, repair, hired, killed, contract, victory...) has one icon, colour and word, in the `LOG_KINDS` table of [`LogKind.tsx`](LogKind.tsx). `KindLogRow` draws a row of that kind. An amount of money goes through `LogMoney`, which puts the C-bills sign in place of the word. Which words of a campaign message an icon replaces stands in [`campaignLogLine.ts`](../campaign/campaignLogLine.ts).
+- How a unit ended a battle (intact, crippled, ejected, retreated...) in a result list goes through `UnitEndSign`, in the same file.
 - The words the battle log replaces are listed once, in [`BattleLogWords.tsx`](../gameplay/battleLog/BattleLogWords.tsx). Dice and target numbers are in [`RollText.tsx`](../gameplay/RollText.tsx).

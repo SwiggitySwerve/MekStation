@@ -19,6 +19,7 @@ import {
 } from './gameSessionAttackResolutionValidation';
 import { coordToKey } from './hexMath';
 import { formatLOSBlockedDetails } from './lineOfSight';
+import { chargingAttackerAttackDetails } from './physicalAttacks/chargeAndFire';
 import {
   getMinimumRangePenalty,
   getWeaponRangeBracket,
@@ -221,6 +222,7 @@ export function deriveAttackInvalidState({
   attackerId,
   attackerIsEvading,
   attackerSprintedThisTurn,
+  attackerMadeMovementAttack,
 }: {
   readonly hasTarget: boolean;
   readonly distance: number;
@@ -251,6 +253,7 @@ export function deriveAttackInvalidState({
    */
   readonly attackerIsEvading: boolean;
   readonly attackerSprintedThisTurn: boolean;
+  readonly attackerMadeMovementAttack: boolean;
 }): {
   readonly reason?: IAttackInvalidPayload['reason'];
   readonly details?: string;
@@ -309,6 +312,12 @@ export function deriveAttackInvalidState({
       details: evadingAttackerAttackDetails(attackerId),
     };
   }
+  if (attackerMadeMovementAttack) {
+    return {
+      reason: 'AttackerCharging',
+      details: chargingAttackerAttackDetails(attackerId),
+    };
+  }
   if (attackerSprintedThisTurn) {
     return {
       reason: 'AttackerSprinted',
@@ -331,6 +340,7 @@ export function blockedReasonForHex(
     'OutOfAmmo',
     'AttackerEvading',
     'AttackerSprinted',
+    'AttackerCharging',
   ]);
 
   if (reason && detailsReasons.has(reason)) {

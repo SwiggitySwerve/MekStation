@@ -16,6 +16,7 @@ import {
 import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 import { itemAt } from '@/utils/indexed';
 
+import { swarmSitsOutPhase } from '../battlearmor/swarm';
 import { applyEvent } from './eventDispatch';
 import {
   foldRevisionMatches,
@@ -149,7 +150,8 @@ export function getUnitsAwaitingAction(
 
 export function allUnitsLocked(state: IGameState): boolean {
   const activeUnits = Object.values(state.units).filter(
-    (unit) => getUnitOperability(unit).canAct,
+    (unit) =>
+      getUnitOperability(unit).canAct && !swarmSitsOutPhase(unit, state.phase),
   );
 
   return activeUnits.every(

@@ -1,11 +1,9 @@
-/** The search box, view switch and filters above the Custom Units list. */
-import Link from 'next/link';
-
+/** The search box, view switch and filters above the My Units list. */
 import type { ViewMode } from '@/components/ui';
 import type { FilterState } from '@/pages-modules/units/list.types';
 
-import { Button, Input, Select, ViewModeToggle } from '@/components/ui';
-import { AppIcon } from '@/components/ui/AppIcon';
+import { FiltersButton } from '@/components/shared/FiltersButton';
+import { Button, SearchField, Select, ViewModeToggle } from '@/components/ui';
 import {
   UNIT_TYPE_CONFIG,
   WEIGHT_CLASS_CONFIG,
@@ -19,7 +17,6 @@ import {
 } from '@/utils/unit/unitTechLabel';
 
 interface FilterToolbarProps extends Omit<FilterPanelProps, 'onClearFilters'> {
-  readonly onImport: () => void;
   readonly viewMode: ViewMode;
   readonly showFilters: boolean;
   readonly activeFilterCount: number;
@@ -69,56 +66,29 @@ export function FilterToolbar({
   viewMode,
   filters,
   showFilters,
-  hasActiveFilters,
   activeFilterCount,
   onViewModeChange,
   onFilterChange,
   onToggleFilters,
-  onImport,
 }: FilterToolbarProps): React.ReactElement {
   return (
-    <div className="mb-6 flex min-w-0 flex-wrap items-center justify-between gap-4">
-      <div className="flex min-w-0 flex-wrap items-center gap-3">
-        <ViewModeToggle mode={viewMode} onChange={onViewModeChange} />
+    <div className="mb-4 flex min-w-0 flex-wrap items-center gap-3">
+      <ViewModeToggle mode={viewMode} onChange={onViewModeChange} />
 
-        <div className="w-64 max-w-full">
-          <Input
-            type="text"
-            placeholder="Search units..."
-            value={filters.search}
-            onChange={(e) => onFilterChange('search', e.target.value)}
-            accent="emerald"
-            aria-label="Search units"
-            className="!py-1.5 text-sm"
-          />
-        </div>
-
-        <button
-          onClick={onToggleFilters}
-          className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
-            showFilters || hasActiveFilters
-              ? 'bg-accent text-on-accent'
-              : 'bg-surface-raised/50 text-text-theme-primary/80 hover:bg-surface-raised'
-          }`}
-        >
-          <AppIcon name="filter" size="inline" />
-          Filters
-          {activeFilterCount > 0 && (
-            <span className="rounded-full bg-white/20 px-1.5 py-0.5 text-xs">
-              {activeFilterCount}
-            </span>
-          )}
-        </button>
+      <div className="w-full max-sm:order-last sm:w-64">
+        <SearchField
+          label="Search units"
+          placeholder="Search units..."
+          value={filters.search}
+          onChange={(value) => onFilterChange('search', value)}
+        />
       </div>
 
-      <div className="flex shrink-0 flex-wrap gap-2">
-        <Button variant="secondary" onClick={onImport}>
-          Import Unit
-        </Button>
-        <Link href="/customizer">
-          <Button variant="primary">Create Unit</Button>
-        </Link>
-      </div>
+      <FiltersButton
+        open={showFilters}
+        count={activeFilterCount}
+        onToggle={onToggleFilters}
+      />
     </div>
   );
 }
@@ -131,15 +101,13 @@ export function FilterPanel({
 }: FilterPanelProps): React.ReactElement {
   return (
     <div className="bg-surface-base/40 border-border-theme-subtle/50 animate-fadeIn mb-4 rounded-lg border p-3">
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Select
           value={filters.unitType}
           onChange={(e) => onFilterChange('unitType', e.target.value)}
           options={unitTypeOptions}
           placeholder="Unit Type"
-          accent="emerald"
           aria-label="Filter by unit type"
-          className="w-40"
         />
         <Select
           value={filters.techBase}
@@ -148,18 +116,14 @@ export function FilterPanel({
           }
           options={techBaseOptions}
           placeholder="Tech Base"
-          accent="emerald"
           aria-label="Filter by tech base"
-          className="w-36"
         />
         <Select
           value={filters.rulesLevel}
           onChange={(e) => onFilterChange('rulesLevel', e.target.value)}
           options={rulesLevelOptions}
           placeholder="Rules Level"
-          accent="emerald"
           aria-label="Filter by rules level"
-          className="w-36"
         />
         <Select
           value={filters.weightClass}
@@ -168,21 +132,14 @@ export function FilterPanel({
           }
           options={weightClassOptions}
           placeholder="Weight Class"
-          accent="emerald"
           aria-label="Filter by weight class"
-          className="w-36"
         />
-        {hasActiveFilters && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={onClearFilters}
-            className="text-text-theme-secondary hover:text-text-theme-primary"
-          >
-            Clear All
-          </Button>
-        )}
       </div>
+      {hasActiveFilters && (
+        <Button variant="ghost" className="mt-2" onClick={onClearFilters}>
+          Clear All
+        </Button>
+      )}
     </div>
   );
 }

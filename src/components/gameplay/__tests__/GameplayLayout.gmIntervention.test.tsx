@@ -111,7 +111,7 @@ describe('GameplayLayout tactical GM intervention wiring', () => {
 
     const playerLog = screen.getByTestId('gm-intervention-player-log');
     expect(playerLog).toHaveTextContent('Atlas armor corrected by the GM.');
-    expect(playerLog).toHaveTextContent('unit:unit-player-1:armor');
+    expect(playerLog).not.toHaveTextContent('unit-player-1');
     expect(playerLog).not.toHaveTextContent('Hidden GM-only table note.');
     expect(playerLog).not.toHaveTextContent(
       'Private correction because imported armor was stale.',

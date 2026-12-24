@@ -10,6 +10,7 @@ import React, { useState } from 'react';
 import type { ISerializedFluff } from '@/types/unit/UnitSerialization';
 
 import { customizerStyles as cs } from '@/components/customizer/styles';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { Button } from '@/components/ui/Button';
 
 import { fieldId, formatSystemLabel, NameValueRow } from './FluffFields';
@@ -70,7 +71,6 @@ export function FluffManufacturingCard({
         <NameValueRow
           id="fluff-manufacturer"
           label="Manufacturer"
-          optional
           value={fluff.manufacturer ?? ''}
           disabled={!editable}
           onChange={(value) => update('manufacturer', value)}
@@ -78,7 +78,6 @@ export function FluffManufacturingCard({
         <NameValueRow
           id="fluff-primary-factory"
           label="Primary Factory"
-          optional
           value={fluff.primaryFactory ?? ''}
           disabled={!editable}
           onChange={(value) => update('primaryFactory', value)}
@@ -135,9 +134,8 @@ export function FluffManufacturingCard({
           <Button
             type="button"
             variant="secondary"
-            size="sm"
             fullWidth
-            leftIcon={<span aria-hidden="true">+</span>}
+            leftIcon={<AppIcon name="add" size="inline" />}
             aria-describedby={ADD_HINT_ID}
             disabled={!trimmedSystem || isDuplicate}
             onClick={addSystem}

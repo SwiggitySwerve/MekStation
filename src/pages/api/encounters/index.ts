@@ -7,6 +7,8 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import type { IEncounter, ICreateEncounterInput } from '@/types/encounter';
+
 import {
   initializeApiDatabase,
   sendCaughtApiError,
@@ -15,10 +17,9 @@ import {
 } from '@/api-routes/routeHelpers';
 import {
   getEncounterRepository,
-  IEncounterOperationResult,
+  type IEncounterOperationResult,
 } from '@/services/encounter/EncounterRepository';
 import { getEncounterService } from '@/services/encounter/EncounterService';
-import { IEncounter, ICreateEncounterInput } from '@/types/encounter';
 
 // =============================================================================
 // Response Types

@@ -46,7 +46,6 @@ describe('ResetSettings in-app confirmation', () => {
     HTMLDialogElement.prototype,
     'close',
   );
-  const props = { isExpanded: true, onToggle: jest.fn(), onRef: jest.fn() };
 
   beforeAll(() => {
     Object.defineProperty(HTMLDialogElement.prototype, 'showModal', {
@@ -86,12 +85,12 @@ describe('ResetSettings in-app confirmation', () => {
   });
 
   function open() {
-    fireEvent.click(screen.getAllByRole('button', { name: 'Reset' }).at(-1)!);
+    fireEvent.click(screen.getByRole('button', { name: 'Reset All Settings' }));
     return screen.getByRole('dialog', { name: 'Reset All Settings?' });
   }
 
   it('opens the shared top-layer dialog without resetting a store', () => {
-    render(<ResetSettings {...props} />);
+    render(<ResetSettings />);
     const dialog = open();
     expect(dialog.tagName).toBe('DIALOG');
     expect(dialog).toHaveAttribute('open');
@@ -101,7 +100,7 @@ describe('ResetSettings in-app confirmation', () => {
   it.each(['Cancel', 'Close dialog', 'Escape'])(
     '%s dismisses without changing settings',
     (action) => {
-      render(<ResetSettings {...props} />);
+      render(<ResetSettings />);
       const dialog = open();
       if (action === 'Escape')
         fireEvent(dialog, new Event('cancel', { cancelable: true }));
@@ -113,7 +112,7 @@ describe('ResetSettings in-app confirmation', () => {
   );
 
   it('consumes approval synchronously once and preserves all four reset calls in order', () => {
-    render(<ResetSettings {...props} />);
+    render(<ResetSettings />);
     const approve = within(open()).getByRole('button', {
       name: 'Reset Settings',
     });
@@ -142,23 +141,11 @@ describe('ResetSettings in-app confirmation', () => {
     expect(mockAppearance).toHaveBeenCalledTimes(2);
   });
 
-  it('invalidates a pending decision on collapse and requires a new confirmation', () => {
-    const view = render(<ResetSettings {...props} />);
-    open();
-    view.rerender(<ResetSettings {...props} isExpanded={false} />);
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    view.rerender(<ResetSettings {...props} />);
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(mockOrder).toEqual([]);
-    open();
-    expect(mockOrder).toEqual([]);
-  });
-
   it('does not retain a pending decision after unmount', () => {
-    const view = render(<ResetSettings {...props} />);
+    const view = render(<ResetSettings />);
     open();
     view.unmount();
-    render(<ResetSettings {...props} />);
+    render(<ResetSettings />);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(mockOrder).toEqual([]);
   });

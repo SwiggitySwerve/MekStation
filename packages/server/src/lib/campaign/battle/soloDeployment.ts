@@ -3,6 +3,7 @@
  * No display value can overwrite a construction, pilot or journal identity.
  */
 import type { ISoloSource } from '@/lib/campaign/authority/soloAuthority';
+import type { CampaignType } from '@/types/campaign/CampaignType';
 import type { IEncounter } from '@/types/encounter';
 import type { IForce } from '@/types/force';
 import type { IGameUnit } from '@/types/gameplay';
@@ -17,6 +18,8 @@ import {
   soloDeploymentBlocker,
 } from '@/lib/campaign/battle/soloUnitReadiness';
 import { prepareFastForwardDesigns } from '@/lib/campaign/fastForward/fastForwardDesigns';
+import { battleCrewFatigue } from '@/lib/campaign/fatigue/fatigue';
+import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
 import {
   admitCampaignLaunch,
   readyCanonicalCatalog,
@@ -229,14 +232,33 @@ export function readSoloDeployment(
         pilots,
         campaignRoster: selectedUnits,
         readCampaignDesign: designs.readCampaignDesign,
+        optionalRules: ('encounter' in input ? input.encounter : input)
+          .optionalRules,
         adaptUnbound: async (id, options) => {
           const design = opponents.get(id);
           if (!design) throw new Error('Unreviewed opponent construction');
           return adaptUnitFromData(design, options);
         },
       });
+      const tired = (
+        unit: IGameUnit,
+        crew?: (typeof roster)[number]['pilot'],
+      ): IGameUnit => {
+        const crewFatigue = battleCrewFatigue(
+          {
+            ...source.record.body,
+            campaignType: source.record.body.campaignType as CampaignType,
+          },
+          crew && deserializeRosterEntry(crew),
+          pilots.find(({ id }) => id === crew?.pilotId) ?? null,
+          [...prepared.playerAdapted, ...prepared.opponentAdapted].find(
+            ({ id }) => id === unit.id,
+          )?.crewSlots,
+        );
+        return crewFatigue ? { ...unit, crewFatigue } : unit;
+      };
       const gameUnits = prepared.gameUnits.map((unit): IGameUnit => {
-        if (unit.side !== GameSide.Player) return unit;
+        if (unit.side !== GameSide.Player) return tired(unit);
         const entry = prepared.unitManifest[unit.id];
         const instance =
           entry &&
@@ -248,7 +270,7 @@ export function readSoloDeployment(
         const { state } = instance;
         // The Solo clock cools machines, so heat left on the record is real.
         return {
-          ...unit,
+          ...tired(unit, instance.pilot),
           campaignCondition: battleCondition(design, {
             name: unit.name,
             state,

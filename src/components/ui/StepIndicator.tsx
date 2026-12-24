@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 
 import { AppIcon } from './AppIcon';
 
-/** Where you are in a set of steps. The row scrolls on a narrow screen. */
+/** Where you are in a set of steps. A phone names only the current step, so the row fits. */
 export function StepIndicator({
   steps,
   current,
@@ -23,16 +23,19 @@ export function StepIndicator({
 
   return (
     <div className="overflow-x-auto py-1" data-testid={testId}>
-      <ol className="mx-auto flex w-max items-center gap-2">
+      <ol className="mx-auto flex w-max items-center gap-1 sm:gap-2">
         {steps.map((step, index) => {
           const done = index < current;
           const here = index === current;
           return (
-            <li key={step} className="flex items-center gap-2 text-sm">
+            <li
+              key={step}
+              className="relative flex items-center gap-1 text-sm sm:gap-2"
+            >
               {index > 0 && (
                 <span
                   aria-hidden="true"
-                  className={`h-0.5 w-3 sm:w-10 ${done || here ? 'bg-accent' : 'bg-border-theme'}`}
+                  className={`h-0.5 w-2 sm:w-10 ${done || here ? 'bg-accent' : 'bg-border-theme'}`}
                 />
               )}
               <span
@@ -54,7 +57,9 @@ export function StepIndicator({
               </span>
               <span
                 className={
-                  here ? 'text-accent font-medium' : 'text-text-theme-secondary'
+                  here
+                    ? 'text-accent font-medium'
+                    : 'text-text-theme-secondary max-sm:sr-only'
                 }
               >
                 {step}

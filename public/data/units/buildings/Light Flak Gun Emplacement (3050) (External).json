@@ -1,0 +1,55 @@
+{
+  "id": "light-flak-gun-emplacement-3050-external",
+  "chassis": "Light Flak Gun Emplacement",
+  "model": "(3050) (External)",
+  "unitType": "Building",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "ADVANCED",
+  "era": "CLAN_INVASION",
+  "year": 3050,
+  "tonnage": 0,
+  "buildingType": "Light",
+  "buildingClass": "Gun Emplacement",
+  "height": 1,
+  "constructionFactor": 30,
+  "armorPoints": 20,
+  "equipment": [
+    {
+      "id": "islbxac2",
+      "name": "ISLBXAC2(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "islbxac2",
+      "name": "ISLBXAC2(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "searchlight",
+      "name": "Searchlight(ST)",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-lb-2-x-cluster-ammo",
+      "name": "IS LB 2-X Cluster Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-lb-2-x-cluster-ammo",
+      "name": "IS LB 2-X Cluster Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "is-lb-2-x-cluster-ammo",
+      "name": "IS LB 2-X Cluster Ammo",
+      "location": "Level 0"
+    },
+    {
+      "id": "external-powergenerator",
+      "name": "EXTERNAL PowerGenerator:SIZE:4.0",
+      "location": "Level 0",
+      "size": 4
+    }
+  ],
+  "sourceTechType": "IS Level 3"
+}

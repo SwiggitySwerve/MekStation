@@ -1,7 +1,7 @@
 /**
- * Pays for an order when it is placed and gives the money back when it is
- * cancelled in time. The order keeps the price it was paid (`price`), so a
- * refund never exceeds the payment and an order from before orders cost
+ * Pays for an order when it is placed and gives money back when it is
+ * cancelled in time: the campaign's refund share of the price the order keeps
+ * (`price`), so a refund never exceeds the payment and an order from before orders cost
  * anything gives nothing back.
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
@@ -57,16 +57,31 @@ export function payForOrder(
   return record(campaign, `tx-order-${orderId}`, type, price, description);
 }
 
+/**
+ * What comes back when an order paid at `price` is cancelled, in whole C-bills
+ * (MekHQ gui/adapter/PartsTableMouseAdapter.java:127-143). A save without the
+ * setting gets all of it.
+ */
+export function orderRefund(
+  { options }: Pick<ICampaign, 'options'>,
+  price: number,
+): number {
+  const share = options.cancelledOrderRefundMultiplier;
+  return share === undefined || share === 1
+    ? price
+    : Math.min(price, Math.round(price * share));
+}
+
 /** The caller removes or closes the order in the same change. */
 export function refundOrder(
-  campaign: Pick<ICampaign, 'finances' | 'currentDate'>,
+  campaign: Pick<ICampaign, 'finances' | 'currentDate' | 'options'>,
   { orderId, price, description }: Omit<IOrderPayment, 'type'>,
 ): ICampaign['finances'] {
   return record(
     campaign,
     `tx-refund-${orderId}`,
     TransactionType.Income,
-    price,
+    orderRefund(campaign, price),
     description,
   );
 }

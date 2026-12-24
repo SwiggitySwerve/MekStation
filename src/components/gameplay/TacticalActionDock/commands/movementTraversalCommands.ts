@@ -19,6 +19,7 @@ import {
   type ITacticalCommandContext,
 } from '@/types/gameplay';
 import { getMaxMP } from '@/utils/gameplay/movement';
+import { CLEARING_JAM_MOVE_REASON } from '@/utils/gameplay/movement/jamClearingMove';
 
 import { postureShortcutFor } from '../../help/tacticalShortcuts';
 import { movementActiveTurnUnavailableReason } from './movementCommandAvailability';
@@ -54,6 +55,8 @@ function evadeCapabilityUnavailableReason(
   ctx: ITacticalCommandContext,
 ): string | null {
   if (!ctx.movementCapability) return null;
+  if (ctx.movementCapability.runBarred === CLEARING_JAM_MOVE_REASON)
+    return CLEARING_JAM_MOVE_REASON;
   const rawMP = getMaxMP(ctx.movementCapability, MovementType.Evade);
   if (rawMP <= 0) return 'No evade capability.';
   return null;

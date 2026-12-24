@@ -22,6 +22,7 @@ import {
 import { getBrowserPage } from '@/utils/browserPage';
 import { itemAt } from '@/utils/indexed';
 import { RecentCache } from '@/utils/recentCache';
+import { unitTechLabel } from '@/utils/unit/unitTechLabel';
 
 import type { IUnitIndexEntry, IUnitQueryCriteria } from '../core/types';
 
@@ -326,7 +327,7 @@ export class CanonicalUnitService implements ICanonicalUnitService {
     let results = await this.getIndex({ family: criteria.family });
 
     if (criteria.techBase !== undefined) {
-      results = results.filter((e) => e.techBase === criteria.techBase);
+      results = results.filter((e) => unitTechLabel(e) === criteria.techBase);
     }
 
     if (criteria.era !== undefined) {

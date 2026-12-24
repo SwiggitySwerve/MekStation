@@ -5,6 +5,16 @@ import type { IPhysicalAttackOption } from '@/utils/gameplay/physicalAttacks/typ
 
 import { PhysicalAttackOptionList } from '../PhysicalAttackPanel.renderers';
 
+const NO_DAMAGE: IPhysicalAttackOption['damage'] = {
+  targetDamage: 0,
+  attackerDamage: 0,
+  targetPSR: false,
+  attackerPSR: false,
+  attackerPSRModifier: 0,
+  hitTable: 'normal',
+  targetDisplaced: false,
+};
+
 function makeOption(
   overrides: Partial<IPhysicalAttackOption> & {
     finalToHit: number;
@@ -82,5 +92,44 @@ describe('PhysicalAttackOptionList TN copy', () => {
       'Punch (L Arm) — TN 6+, 5 damage',
     );
     expect(within(row).getByRole('button', { name: /Declare/ })).toBeEnabled();
+  });
+
+  it('shows damage as an icon beside its number', () => {
+    renderList([makeOption({ finalToHit: 6 })]);
+    expect(screen.getByTitle('Damage')).toHaveTextContent('5 dmg');
+    expect(screen.getByTitle('Damage').querySelector('svg')).not.toBeNull();
+  });
+
+  it.each([
+    ['pheromone-gas', '+1', 'the target needs 1 more to hit'],
+    ['push', '1', 'moves the target 1 hex'],
+  ] as const)(
+    'shows what %s does instead of no damage',
+    (type, value, words) => {
+      renderList([
+        {
+          ...makeOption({ attackType: type, finalToHit: 6 }),
+          damage: NO_DAMAGE,
+        },
+      ]);
+      const effect = screen.getByTitle(new RegExp(words));
+      expect(effect.querySelector('b')).toHaveTextContent(value);
+      expect(effect.querySelector('svg')).not.toBeNull();
+      expect(screen.queryByText(/dmg/)).toBeNull();
+      expect(
+        screen.getByRole('group', { name: new RegExp(words) }),
+      ).toBeInTheDocument();
+    },
+  );
+
+  it('leaves out the damage of an attack that does none', () => {
+    renderList([
+      {
+        ...makeOption({ attackType: 'trip', finalToHit: 6 }),
+        damage: NO_DAMAGE,
+      },
+    ]);
+    const row = screen.getByRole('group', { name: /no damage/ });
+    expect(row.textContent).not.toMatch(/dmg/);
   });
 });

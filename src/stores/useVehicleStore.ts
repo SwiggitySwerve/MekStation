@@ -41,6 +41,7 @@ import {
 } from '@/unit-editor/vehicleState';
 import { getSupportArmorBarRating } from '@/utils/construction/vehicle/armor';
 import { getVehicleArmorProfile } from '@/utils/construction/vehicle/armorLimits';
+import { maxExtraCrewSeats } from '@/utils/construction/vehicle/crew';
 import { computeFlankMP } from '@/utils/construction/vehicle/engine';
 import { VehicleStructureType } from '@/utils/construction/vehicle/structure';
 
@@ -195,6 +196,16 @@ export function createVehicleStore(
             isModified: true,
             lastModifiedAt: Date.now(),
           }),
+
+        setExtraCrewSeats: (seats: number) =>
+          set((state) => ({
+            extraCrewSeats: Math.min(
+              maxExtraCrewSeats(state),
+              Math.max(0, Math.trunc(seats) || 0),
+            ),
+            isModified: true,
+            lastModifiedAt: Date.now(),
+          })),
 
         setTransporters: (transporters) =>
           set({

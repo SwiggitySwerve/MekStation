@@ -47,9 +47,7 @@ it.each(['disabled', 'available'] as const)(
   'sharing entry obeys %s, including direct callbacks',
   async (status) => {
     jest.replaceProperty(modeAvailability.p2p, 'status', status);
-    render(
-      <P2PSyncSettings isExpanded onToggle={jest.fn()} onRef={jest.fn()} />,
-    );
+    render(<P2PSyncSettings />);
     const connect = screen.getByRole('button', {
       name: 'Connect',
     });

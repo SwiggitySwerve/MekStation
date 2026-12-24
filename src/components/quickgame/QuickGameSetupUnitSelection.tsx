@@ -214,7 +214,7 @@ export function UnitSelectionStep(): React.ReactElement {
               {browse ? 'Units with 3D models' : 'Available Units'}
             </h3>
             <Button type="button" size="sm" onClick={() => setBrowse(!browse)}>
-              {browse ? 'Show starter units' : 'Browse 3D models'}
+              {browse ? 'Show Starter Units' : 'Browse 3D Models'}
             </Button>
           </div>
           <p className="text-text-theme-muted mt-1 text-xs">
@@ -297,12 +297,11 @@ export function UnitSelectionStep(): React.ReactElement {
 
       <Card className="mb-6 p-4">
         <p className="text-text-theme-muted mb-3 text-sm">
-          Saved two-legged BattleMechs, vehicles and aircraft from your library
-          that can fight.
+          Saved BattleMechs, vehicles, aircraft, infantry and battle armor from
+          your library that can fight.
         </p>
         <SavedDesignPicker
           loadSavedDesignIndex={listQuickGameSavedDesigns}
-          battleMechsOnly={false}
           onAdd={(_name, _tonnage, id) => void handleAddDesign(id, 'saved')}
         />
         {pending === 'saved' && (

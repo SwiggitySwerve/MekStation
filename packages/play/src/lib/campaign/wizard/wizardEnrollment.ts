@@ -51,12 +51,14 @@ export type InitialRosterPilotEntry<THireDate> = Pick<
 /**
  * A freshly enrolled pilot's roster state. The hire date stays in the
  * caller's representation (a `Date` in the store, ISO text in an envelope);
- * callers add `assignedUnitId` in their own shape.
+ * callers add `assignedUnitId` in their own shape. `trade` is what their unit
+ * asks for; a reserve is a 'Mech pilot.
  */
 export function initialRosterPilotEntry<THireDate>(
   pilotId: string,
   pilotName: string,
   hireDate: THireDate,
+  trade: CampaignPersonnelRole = CampaignPersonnelRole.PILOT,
 ): InitialRosterPilotEntry<THireDate> {
   return {
     pilotId,
@@ -69,7 +71,7 @@ export function initialRosterPilotEntry<THireDate>(
     campaignMissions: 0,
     recoveryTime: 0,
     hireDate,
-    primaryRole: CampaignPersonnelRole.PILOT,
+    primaryRole: trade,
     rankIndex: 0,
   };
 }

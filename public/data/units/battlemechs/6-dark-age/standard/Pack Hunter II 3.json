@@ -177,5 +177,6 @@
   "componentTechBases": {
     "chassis": "CLAN",
     "engine": "CLAN"
-  }
+  },
+  "fullHeadEjection": true
 }

@@ -2,6 +2,7 @@
  * Cycle detection algorithm and detector tracking state
  */
 
+import type { IMovementInterruptedPayload } from '@/types/gameplay';
 import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 import type { IAnomaly } from '@/types/simulation-viewer/IAnomaly';
 
@@ -108,6 +109,13 @@ export class StateCycleDetectionEngine {
     state.currentTurn = event.turn;
 
     switch (event.type) {
+      case GameEventType.MovementInterrupted: {
+        // The move stopped short of the destination its declaration named.
+        const { unitId, at } = event.payload as IMovementInterruptedPayload;
+        state.unitPosition.set(unitId, { q: at.q, r: at.r });
+        break;
+      }
+
       case GameEventType.MovementDeclared:
       case GameEventType.MovementLocked:
         this.processMovement(event, state);

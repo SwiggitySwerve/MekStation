@@ -7,9 +7,17 @@
 import type { IHitLocationEdgeSpend } from '@/types/gameplay/GameSessionAttackEvents';
 import type { IFallDrop } from '@/types/gameplay/GameSessionStateTypes';
 
-import { type CombatLocation, type Facing, FiringArc } from '@/types/gameplay';
+import { DEFAULT_PILOTING } from '@/constants/PilotConstants';
+import {
+  type CombatLocation,
+  type Facing,
+  FiringArc,
+  type IGameUnit,
+  type IUnitGameState,
+} from '@/types/gameplay';
 import { entryAt } from '@/utils/indexed';
 
+import { usesCoreSeatbelt } from './coreRules';
 import { scaleFallDamage } from './environmentalModifiers';
 import {
   type D6Roller,
@@ -234,11 +242,41 @@ interface IFallPilotDamageAvoidanceResult {
   readonly pilotDamage: number;
 }
 
+/** What the Core seatbelt check reads instead of the failed roll's target. */
+interface ICoreSeatbelt {
+  readonly piloting: number;
+  readonly shutdown: boolean;
+}
+
+/**
+ * The seatbelt facts of a falling unit when the battle plays the Core check,
+ * else undefined. `roster` supplies the skill a unit's state does not carry.
+ */
+export function coreSeatbeltFor(
+  optionalRules: readonly string[] | undefined,
+  unit: IUnitGameState,
+  roster?: readonly IGameUnit[],
+): ICoreSeatbelt | undefined {
+  if (!usesCoreSeatbelt(optionalRules)) return undefined;
+  return {
+    piloting:
+      unit.piloting ??
+      roster?.find(({ id }) => id === unit.id)?.piloting ??
+      DEFAULT_PILOTING,
+    shutdown: unit.shutdown === true,
+  };
+}
+
 /**
  * The pilot's roll to avoid a wound in a fall. The target is the piloting
  * target the unit just failed, without any automatic failure, plus one for
  * each level fallen after the first (TWGameManager.java:25176-25275 and
  * TWRulesPilot.java:122). An unconscious pilot is always hurt, with no roll.
+ *
+ * With `core` (a house rule) the target is the piloting skill plus every level
+ * fallen, and damage to the unit adds nothing. A shut down unit is immobile, so
+ * its pilot is hurt with no roll (CoreRulesPilot.java:218-242,
+ * RulesPilot.java:245, Entity.java:2532-2533).
  */
 export function resolveFallPilotDamageAvoidance(
   pilotingTarget: number,
@@ -246,12 +284,15 @@ export function resolveFallPilotDamageAvoidance(
   diceRoller: D6Roller,
   pilotAbilities: readonly string[] = [],
   pilotConscious: boolean = true,
+  core?: ICoreSeatbelt,
 ): IFallPilotDamageAvoidanceResult {
-  const targetNumber = pilotingTarget + Math.max(0, fallHeight - 1);
+  const targetNumber = core
+    ? core.piloting + Math.max(0, fallHeight)
+    : pilotingTarget + Math.max(0, fallHeight - 1);
   const immune = FALL_PILOT_DAMAGE_IMMUNITY_IDS.some((id) =>
     pilotAbilities.includes(id),
   );
-  if (immune || !pilotConscious) {
+  if (immune || !pilotConscious || core?.shutdown) {
     return {
       targetNumber,
       roll: immune ? Infinity : 0,

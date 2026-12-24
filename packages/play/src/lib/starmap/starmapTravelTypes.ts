@@ -2,7 +2,7 @@ import type { IDayEvent } from '@/lib/campaign/dayPipeline';
 import type { Money } from '@/types/campaign/Money';
 import type { IStarSystem } from '@/types/starmap/StarSystem';
 
-import type { IRouteStop } from './jumpGraph';
+import type { IRechargeStop } from './jumpGraph';
 import type { IStarmapRouteLeg } from './starmapTravelRoute';
 import type { IStarmapTravelRules } from './starmapTravelRules';
 
@@ -28,9 +28,11 @@ export interface IStarmapRouteContract {
 }
 
 export interface IStarmapProgressSummary {
-  readonly repairProgressEvents: number;
+  /** Units some repair work was done on. */
+  readonly repairProgressUnits: number;
   readonly repairCompletedEvents: number;
-  readonly repairBlockedEvents: number;
+  /** Units with a repair that waits for parts. */
+  readonly repairBlockedUnits: number;
   readonly medicalProjection: 'external-roster';
   readonly medicalSummary: string;
 }
@@ -43,7 +45,7 @@ export interface IStarmapTravelPreview {
   readonly fromSystem: IStarSystem;
   readonly destinationSystem?: IStarSystem;
   /** From departure to arrival, both included; empty without a route. */
-  readonly route: readonly IRouteStop[];
+  readonly route: readonly IRechargeStop[];
   readonly routeLegs: readonly IStarmapRouteLeg[];
   /** In the order the journey reaches them. */
   readonly routeContracts: readonly IStarmapRouteContract[];

@@ -28,16 +28,21 @@ import {
   PostBattleResultLinks,
   useIsActiveQuickGameMatch,
 } from '@/components/gameplay/post-battle/PostBattleResultLinks';
-import { UNIT_RESULT_COLUMNS } from '@/components/gameplay/post-battle/unitResultColumns';
+import {
+  UNIT_RESULT_COLUMNS,
+  UNIT_RESULT_TABLE_CLASS,
+} from '@/components/gameplay/post-battle/unitResultColumns';
+import { useNamedReport } from '@/components/gameplay/post-battle/useNamedReport';
 import {
   unitStatusKind,
   UNIT_STATUS_LABEL,
   UNIT_STATUS_TONE,
 } from '@/components/gameplay/soloReview/unitStatusWording';
 import { CompletedVolley } from '@/components/gameplay/turnSequence/LocalTurnBar';
-import { Button } from '@/components/ui/Button';
+import { Button, buttonClasses } from '@/components/ui/Button';
 import { DataTable } from '@/components/ui/DataTable';
 import { LoadingState } from '@/components/ui/LoadingState';
+import { PageError } from '@/components/ui/PageLayout';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { GameSide } from '@/types/gameplay';
 import { REPLAY_FIDELITY_READER_MAX_QUERY } from '@/types/gameplay/ReplayFidelityVersion';
@@ -90,7 +95,9 @@ export function VictoryScreen({
   reviewHref = null,
   showQuickGameResults = false,
 }: VictoryScreenProps): React.ReactElement {
-  const report = useMemo(() => derivePostBattleReport(session), [session]);
+  const report = useNamedReport(
+    useMemo(() => derivePostBattleReport(session), [session]),
+  );
 
   const {
     result: outcome,
@@ -98,11 +105,7 @@ export function VictoryScreen({
     color: outcomeColorClass,
   } = battleResultBanner(report.winner, playerSide);
 
-  // battleEndLabel takes 'winner'|'loser' perspective. The loser
-  // gets the personalized "You conceded" copy.
-  const perspective: 'winner' | 'loser' =
-    outcome === 'defeat' ? 'loser' : 'winner';
-  const reasonText = battleEndLabel(report, perspective);
+  const reasonText = battleEndLabel(report, outcome);
 
   const unitColumns: DataColumn<IPostBattleReport['units'][number]>[] = [
     ...UNIT_RESULT_COLUMNS,
@@ -124,7 +127,7 @@ export function VictoryScreen({
 
   return (
     <div
-      className="bg-surface-deep min-h-screen px-6 py-10"
+      className="bg-surface-deep min-h-screen px-4 py-10 sm:px-6"
       data-testid="victory-screen"
     >
       <div className="mx-auto max-w-5xl">
@@ -155,8 +158,7 @@ export function VictoryScreen({
           {/* A Quick Game has no pilot roster: name the MVP by its unit. */}
           <MvpDisplay
             report={report}
-            pilotNames={pilotNames}
-            designationOnly={showQuickGameResults}
+            pilotNames={showQuickGameResults ? undefined : pilotNames}
           />
         </div>
 
@@ -167,6 +169,7 @@ export function VictoryScreen({
         >
           <DataTable
             label="Unit results"
+            className={UNIT_RESULT_TABLE_CLASS}
             columns={unitColumns}
             rows={report.units}
             rowKey={(unit) => unit.unitId}
@@ -186,8 +189,9 @@ export function VictoryScreen({
         <div className="mt-10 flex flex-col items-center gap-3">
           {reviewHref ? (
             <Link
+              prefetch={false}
               href={reviewHref}
-              className="inline-flex min-h-[44px] items-center rounded-lg bg-emerald-600 px-6 py-3 text-base font-semibold text-white hover:bg-emerald-700"
+              className={buttonClasses('primary')}
               data-testid="victory-continue-to-review"
             >
               Continue to Review
@@ -203,12 +207,9 @@ export function VictoryScreen({
             </Button>
           ) : (
             <Link
+              prefetch={false}
               href="/gameplay/encounters"
-              className={
-                reviewHref
-                  ? 'text-text-theme-secondary inline-flex min-h-[44px] items-center px-3 py-2 text-sm hover:underline'
-                  : 'bg-accent text-on-accent hover:bg-accent-hover inline-flex min-h-[44px] items-center rounded-lg px-6 py-3 text-base font-medium'
-              }
+              className={buttonClasses(reviewHref ? 'secondary' : 'primary')}
               data-testid="victory-back"
             >
               Back to Encounter Hub
@@ -311,25 +312,15 @@ export default function VictoryPage(): React.ReactElement {
   // re-hydrate the in-memory session.
   if (!session || (sessionId && session.id !== sessionId)) {
     return (
-      <div
-        className="bg-surface-deep flex h-screen flex-col items-center justify-center gap-4 px-6 text-center"
-        data-testid="victory-no-session"
-      >
-        <h2 className="text-text-theme-primary text-xl font-semibold">
-          No active session
-        </h2>
-        <p className="text-text-theme-secondary text-sm">
-          The post-battle report needs the in-memory session. Return to the game
-          and concede from there.
-        </p>
-        <Link
-          href={
+      <div data-testid="victory-no-session">
+        <PageError
+          title="No Open Battle"
+          message="The report needs the battle that was open in this tab. Open the battle again and end it from there."
+          backLink={
             sessionId ? `/gameplay/games/${sessionId}` : '/gameplay/encounters'
           }
-          className="bg-accent text-on-accent hover:bg-accent-hover inline-flex min-h-[44px] items-center rounded-lg px-5 py-3 text-sm font-medium"
-        >
-          Back to game
-        </Link>
+          backLabel={sessionId ? 'Back to Game' : 'Back to Encounters'}
+        />
       </div>
     );
   }

@@ -27,6 +27,7 @@ import {
   startGame,
 } from '@/utils/gameplay/gameSessionCore';
 import { createHexGrid } from '@/utils/gameplay/hexGrid';
+import { TACOPS_SPRINT } from '@/utils/gameplay/movement/movementRuleIds';
 
 import {
   buildActivateMovementEnhancementIntent,
@@ -153,7 +154,12 @@ function withGuestAbilities(
 function authority(): IIntentTranslationAuthorityContext {
   return {
     movementGrid: createHexGrid({ radius: 8 }),
-    movementByUnit: new Map([['guest-0', { walkMP: 4, runMP: 6, jumpMP: 0 }]]),
+    movementByUnit: new Map([
+      [
+        'guest-0',
+        { walkMP: 4, runMP: 6, jumpMP: 0, movementHeatProfile: 'mek' },
+      ],
+    ]),
     weaponsByUnit: new Map([['guest-0', [fixtureWeapon()]]]),
   };
 }
@@ -362,7 +368,11 @@ it('translates guest-owned TacOps Evade with authoritative run-mode heat', () =>
 });
 
 it('translates guest-owned TacOps Sprint with authoritative run-mode animation and sprint heat', () => {
-  const session = withPhase(fixtureSession(), GamePhase.Movement);
+  const started = withPhase(fixtureSession(), GamePhase.Movement);
+  const session = {
+    ...started,
+    config: { ...started.config, optionalRules: [TACOPS_SPRINT] },
+  };
   const move = guestForwardMove(session);
   const intent = buildDeclareMovementIntent(GUEST_PEER, {
     unitId: 'guest-0',

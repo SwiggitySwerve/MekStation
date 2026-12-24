@@ -7,14 +7,11 @@ import { selectRandomEvent } from '@/lib/campaign/events/eventProbability';
 import {
   RandomEventCategory,
   RandomEventSeverity,
-  MINOR_PRISONER_EVENTS,
-  MAJOR_PRISONER_EVENTS,
   type PrisonerEventType,
 } from '@/types/campaign/events/randomEventTypes';
 
 import type { IPrisonerEventDefinition } from './minorEventDefinitions';
 
-import { EVENT_RESPONSES } from './eventResponses';
 import { MAJOR_EVENT_DEFINITIONS } from './majorEventDefinitions';
 import { MINOR_EVENT_DEFINITIONS } from './minorEventDefinitions';
 
@@ -83,38 +80,23 @@ export function isPrisonerEventDay(date: Date): boolean {
 }
 
 /**
- * Only events that change something, or ask for an answer, are drawn; a notice
- * alone is left out.
- */
-const withEffects = <T extends PrisonerEventType>(
-  types: readonly T[],
-  definitions: ReadonlyMap<PrisonerEventType, IPrisonerEventDefinition>,
-): IPrisonerEventDefinition[] =>
-  types.flatMap((type) => {
-    const def = definitions.get(type);
-    return def &&
-      (EVENT_RESPONSES.has(type) ||
-        def.effects.some(({ type: kind }) => kind !== 'notification'))
-      ? [def]
-      : [];
-  });
-
-/**
  * The fortnightly check (PrisonerEventManager.java:520-563, e7adc2c): nothing
  * under 25 prisoners and within capacity; otherwise a d50 under the overflow
  * percentage (or a 0) brings an event, and a second such roll with more than
- * 25 makes it a major one. The caller passes the capacity (prisonerCapacity).
+ * 25 makes it a major one. The caller passes the capacity (prisonerCapacity)
+ * and, when wounded prisoners take more places than there are of them, the
+ * places taken (prisonerPlaces).
  */
 export function processPrisonerEvents(
   prisonerCount: number,
   date: Date,
   random: RandomFn,
   baseCapacity: number = 100,
+  places: number = prisonerCount,
 ): IPrisonerEvent[] {
   if (prisonerCount === 0 || !isPrisonerEventDay(date)) return [];
   const overflow = Math.round(
-    calculatePrisonerCapacity(prisonerCount, baseCapacity).overflowPercentage *
-      100,
+    calculatePrisonerCapacity(places, baseCapacity).overflowPercentage * 100,
   );
   if (overflow <= 0 && prisonerCount < MINIMUM_PRISONER_COUNT) return [];
   const hits = () => {
@@ -123,12 +105,8 @@ export function processPrisonerEvents(
   };
   if (!hits()) return [];
   const major = prisonerCount > MINIMUM_PRISONER_COUNT && hits();
-  const def = selectRandomEvent(
-    major
-      ? withEffects(MAJOR_PRISONER_EVENTS, MAJOR_EVENT_DEFINITIONS)
-      : withEffects(MINOR_PRISONER_EVENTS, MINOR_EVENT_DEFINITIONS),
-    random,
-  );
+  const definitions = major ? MAJOR_EVENT_DEFINITIONS : MINOR_EVENT_DEFINITIONS;
+  const def = selectRandomEvent(Array.from(definitions.values()), random);
   return [
     createPrisonerEvent(
       def,

@@ -7,6 +7,8 @@ import {
 } from '@testing-library/react';
 
 import { CriticalSlotsToolbar } from '@/components/customizer/tabs/CriticalSlotsToolbar';
+import { buttonClasses } from '@/components/ui/Button';
+import { CONTROL_SQUARE } from '@/components/ui/controlSize';
 
 const makeProps = () => ({
   autoFillUnhittables: false,
@@ -25,26 +27,22 @@ const makeProps = () => ({
 it('runs the existing sort action directly without resetting equipment', () => {
   const props = makeProps();
   render(<CriticalSlotsToolbar {...props} />);
-  // The shared Button is an outline; the menu's icon button has a fill.
-  for (const [name, look] of [
-    ['Auto-Arrange', 'border-border-theme-strong/60'],
-    ['Reset slot assignments', 'border-border-theme-strong/60'],
-    ['Critical slot tools', 'bg-surface-raised'],
-  ]) {
+  // Both wear the shared secondary role, at the shared touch height. Cream
+  // text, so enabled tools never read as disabled grey chips.
+  for (const name of ['Auto-Arrange', 'Reset slot assignments']) {
     expect(screen.getByRole('button', { name })).toHaveClass(
-      '!h-11',
-      'border',
-      look,
-    );
-    // Cream text, so enabled tools never read as disabled grey chips.
-    expect(screen.getByRole('button', { name }).className).toMatch(
-      /(^|\s)!?text-text-theme-primary(\s|$)/,
+      ...buttonClasses('secondary').split(' '),
+      'text-text-theme-primary',
     );
   }
   // Reset is destructive: a red outline on hover and keyboard focus.
   expect(
     screen.getByRole('button', { name: 'Reset slot assignments' }),
-  ).toHaveClass('hover:!border-red-400', 'focus-visible:!border-red-400');
+  ).toHaveClass('hover:border-red-400', 'focus-visible:border-red-400');
+  // The menu opener is the shared icon button, 44 px for touch.
+  expect(
+    screen.getByRole('button', { name: 'Critical slot tools' }),
+  ).toHaveClass(...CONTROL_SQUARE.split(' '));
   fireEvent.click(screen.getByRole('button', { name: 'Auto-Arrange' }));
   expect(props.onSort).toHaveBeenCalledTimes(1);
   expect(props.onReset).not.toHaveBeenCalled();

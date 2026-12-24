@@ -25,6 +25,7 @@ function createLocationAssignments(
   location: MechLocation,
   locationEquipment: readonly IMountedEquipmentInstance[],
   engineType: EngineType,
+  engineRating: number,
   gyroType: GyroType,
   configuration: MechConfiguration,
   isOmni: boolean,
@@ -35,6 +36,7 @@ function createLocationAssignments(
   const fixedSlots = getFixedSlotIndices(
     location,
     engineType,
+    engineRating,
     gyroType,
     armActuators,
     cockpitType,
@@ -97,6 +99,7 @@ function createLocationAssignments(
 function organizeEquipment(
   equipment: readonly IMountedEquipmentInstance[],
   engineType: EngineType,
+  engineRating: number,
   gyroType: GyroType,
   configuration: MechConfiguration,
   comparator: EquipmentComparator,
@@ -128,6 +131,7 @@ function organizeEquipment(
       location,
       locationEquipment,
       engineType,
+      engineRating,
       gyroType,
       configuration,
       isOmni,
@@ -181,6 +185,7 @@ function organizeEquipment(
 export function compactEquipmentSlots(
   equipment: readonly IMountedEquipmentInstance[],
   engineType: EngineType,
+  engineRating: number,
   gyroType: GyroType,
   configuration: MechConfiguration = MechConfiguration.BIPED,
   isOmni = false,
@@ -190,6 +195,7 @@ export function compactEquipmentSlots(
   return organizeEquipment(
     equipment,
     engineType,
+    engineRating,
     gyroType,
     configuration,
     (a, b) => {
@@ -206,6 +212,7 @@ export function compactEquipmentSlots(
 export function sortEquipmentBySize(
   equipment: readonly IMountedEquipmentInstance[],
   engineType: EngineType,
+  engineRating: number,
   gyroType: GyroType,
   configuration: MechConfiguration = MechConfiguration.BIPED,
   isOmni = false,
@@ -215,6 +222,7 @@ export function sortEquipmentBySize(
   return organizeEquipment(
     equipment,
     engineType,
+    engineRating,
     gyroType,
     configuration,
     (a, b) => {

@@ -7,6 +7,7 @@ import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { createSoloCampaign } from '@/lib/campaign/authority/soloCampaign';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { resetEncounterRepository } from '@/services/encounter/EncounterRepository';
 import {
   getEncounterService,
@@ -36,6 +37,9 @@ import { ForceType } from '@/types/force';
 import { PilotType } from '@/types/pilot';
 
 import { createSoloScenarioEncounter } from '../soloScenario';
+
+// A month start draws contract offers, which need the map.
+beforeAll(loadStarMap);
 
 let temp: string;
 function close() {

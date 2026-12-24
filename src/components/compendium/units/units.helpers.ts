@@ -1,3 +1,4 @@
+import { enumWords } from '@/pages-modules/units/unitWords';
 import {
   matchesRulesLevelFilter,
   parseRulesLevel,
@@ -38,10 +39,11 @@ function rulesLevelSortValue(unit: IUnitEntry): number | undefined {
   return level === undefined ? undefined : RULES_LEVEL_ORDER[level];
 }
 
-/** Table label for a stored level: short name, the text as written, or a dash. */
+/** Table label for a stored level: short name, the text in words, or a dash. */
 export function rulesLevelLabel(value: string | undefined): string {
   const level = parseRulesLevel(value);
-  return (level && RULES_LEVEL_LABELS[level]) ?? value ?? '—';
+  if (level) return RULES_LEVEL_LABELS[level] ?? level;
+  return value ? enumWords(value) : '—';
 }
 
 /** The select filters (tech base, weight class, rules level) a unit satisfies. */

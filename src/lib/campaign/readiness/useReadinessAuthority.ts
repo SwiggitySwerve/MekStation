@@ -10,6 +10,16 @@ const LOADING: ReadinessAuthority = Object.freeze({
   kind: 'loading',
 });
 
+/** What the server says about which units may deploy, read once. */
+export async function readReadinessAuthority(
+  campaignId: string,
+): Promise<ReadinessAuthority> {
+  const head = await readCampaignLaunchHead(campaignId);
+  return head.kind === 'unavailable'
+    ? { kind: 'blocked', reason: 'Readiness authority is unavailable.' }
+    : (head.readinessAuthority ?? SNAPSHOT_READINESS_AUTHORITY);
+}
+
 /** Read-only authority, refreshed when the owning campaign snapshot changes. */
 export function useReadinessAuthority(
   campaignId: string | undefined,
@@ -23,16 +33,9 @@ export function useReadinessAuthority(
   useEffect(() => {
     if (!campaignId) return;
     let cancelled = false;
-    void readCampaignLaunchHead(campaignId).then((head) => {
+    void readReadinessAuthority(campaignId).then((authority) => {
       if (cancelled) return;
-      setLoaded({
-        campaignId,
-        refreshKey,
-        authority:
-          head.kind === 'unavailable'
-            ? { kind: 'blocked', reason: 'Readiness authority is unavailable.' }
-            : (head.readinessAuthority ?? SNAPSHOT_READINESS_AUTHORITY),
-      });
+      setLoaded({ campaignId, refreshKey, authority });
     });
     return () => {
       cancelled = true;

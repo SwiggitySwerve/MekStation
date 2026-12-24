@@ -26,8 +26,13 @@ import {
 } from 'zustand';
 
 import type { InteractiveSession } from '@/engine/GameEngine';
-import type { AimedLocation } from '@/types/gameplay/CombatLocationTypes';
+import type { IWeapon } from '@/simulation/ai/types';
+import type {
+  AimedLocation,
+  CalledShot,
+} from '@/types/gameplay/CombatLocationTypes';
 import type { IRuntimeMovementStateChangedPayload } from '@/types/gameplay/GameSessionMovementEvents';
+import type { IHexAttackOrder } from '@/utils/gameplay/hexAttack';
 import type { VehicleTurret } from '@/utils/gameplay/vehicleTurretLifecycle';
 
 import { recoverInteractiveSession } from '@/engine/InteractiveSession';
@@ -37,6 +42,8 @@ import {
   focusTargetReducer,
   INITIAL_ATTACK_INTENT_STATE,
   setAimedLocationReducer,
+  setWeaponAimReducer,
+  setWeaponCallReducer,
   setAssignmentModeReducer,
   setComposedTwistReducer,
   toggleWeaponAssignmentReducer,
@@ -79,11 +86,13 @@ import {
   type StandUpMode,
 } from '@/types/gameplay';
 import { RECONNECT_GRACE_MS } from '@/types/multiplayer/Protocol';
+import { shakeOffSwarmMove } from '@/utils/gameplay/battlearmor/swarmShakeOff';
 import { logger } from '@/utils/logger';
 
 import {
   clearAttackComposerState,
   commitComposedVolleyLogic,
+  commitHexAttackLogic,
   holdFireLogic,
 } from './useGameplayStore.attackIntent';
 import {
@@ -349,6 +358,8 @@ interface GameplayActions {
   commitComposedMovement: (
     intent: IMovementIntentState,
     lockedMode: MovementType,
+    /** The driver of a swarmed vehicle shakes the squad off with the move. */
+    order?: { readonly shakeOffSwarm: true },
   ) => void;
   /**
    * Per `attack-phase-intent-composer` (design D6/D7): Attack Intent
@@ -363,11 +374,19 @@ interface GameplayActions {
   setComposedTwist: (twist: Facing | null, turret?: VehicleTurret) => void;
   /** Aim at one location of a target; null stops aiming. */
   setAimedLocation: (targetId: string, location: AimedLocation | null) => void;
+  /** One assigned weapon's own aim; `null` fires it unaimed. */
+  setWeaponAim: (weaponId: string, location: AimedLocation | null) => void;
+  /** One assigned weapon's called shot; `null` calls none. */
+  setWeaponCall: (weaponId: string, call: CalledShot | null) => void;
   clearAttackIntent: () => void;
   /** Fire: commit the composed twist + volley atomically, then reset. */
   commitComposedVolley: () => void;
   /** Explicit decline-to-attack: lock with no declarations, then reset. */
   holdFire: () => void;
+  /** The weapons of a unit this screen may order to shoot at a hex. */
+  hexAttackWeapons: (unitId: string) => readonly IWeapon[];
+  /** Declare the unit's fire at a hex. */
+  commitHexAttack: (order: IHexAttackOrder) => void;
 }
 
 type GameplayStore = GameplayState & GameplayActions;
@@ -703,7 +722,7 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
     set((state) => ({
       movementIntent: lockInReducer(state.movementIntent, mode),
     })),
-  commitComposedMovement: (intent, lockedMode) => {
+  commitComposedMovement: (intent, lockedMode, order) => {
     const { interactiveSession, ui } = get();
     if (!interactiveSession || !ui.selectedUnitId) return;
 
@@ -714,12 +733,15 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
 
     // Translate the composed intent into the single applyMovement-shaped
     // declaration, using the unit's current hex/facing as the path anchor.
-    const declaration = intentToMovementDeclaration(
+    const composed = intentToMovementDeclaration(
       intent,
       lockedMode,
       unitState.position,
       unitState.facing,
     );
+    const declaration = order
+      ? shakeOffSwarmMove(composed, unitState)
+      : composed;
     if (!declaration) {
       // Nothing to commit — still reset the composition so a stale intent
       // never lingers into the next activation.
@@ -738,9 +760,10 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
         movementType: declaration.movementType,
         path: declaration.path,
         backward: declaration.backward,
+        backwardHexes: declaration.backwardHexes,
       },
     });
-    if (commitPlannedMovementLogic(get, set)) {
+    if (commitPlannedMovementLogic(get, set, order)) {
       set({ movementIntent: resetCompositionReducer() });
       return;
     }
@@ -780,6 +803,14 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
     set((state) => ({
       attackIntent: setComposedTwistReducer(state.attackIntent, twist, turret),
     })),
+  setWeaponAim: (weaponId, location) =>
+    set((state) => ({
+      attackIntent: setWeaponAimReducer(state.attackIntent, weaponId, location),
+    })),
+  setWeaponCall: (weaponId, call) =>
+    set((state) => ({
+      attackIntent: setWeaponCallReducer(state.attackIntent, weaponId, call),
+    })),
   setAimedLocation: (targetId, location) =>
     set((state) => ({
       attackIntent: setAimedLocationReducer(
@@ -791,6 +822,9 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
   clearAttackIntent: () => set({ attackIntent: clearAttackIntentReducer() }),
   commitComposedVolley: () => commitComposedVolleyLogic(get, set),
   holdFire: () => holdFireLogic(get, set),
+  hexAttackWeapons: (unitId) =>
+    get().interactiveSession?.getUnitWeapons(unitId) ?? [],
+  commitHexAttack: (order) => commitHexAttackLogic(get, set, order),
 });
 
 export const useGameplayStore = create<GameplayStore>(gameplayStateCreator);

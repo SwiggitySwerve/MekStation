@@ -120,6 +120,7 @@ describe('PreviewTab builders', () => {
       [equipmentAt(MechLocation.LEFT_ARM, [4])],
       MechConfiguration.BIPED,
       EngineType.STANDARD,
+      250,
       GyroType.STANDARD,
     );
 

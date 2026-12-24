@@ -93,6 +93,7 @@ export interface IRawSerializedUnit {
   readonly clanName?: string;
   /** MTF heat sink kit header, retained through edits and independent copies. */
   readonly riscHeatSinkOverrideKit?: boolean;
+  readonly fullHeadEjection?: boolean;
   /** Mixed Tech per-component selections, keyed by TechBaseComponent. */
   readonly componentTechBases?: Readonly<
     Partial<Record<string, 'INNER_SPHERE' | 'CLAN'>>

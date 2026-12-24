@@ -1,8 +1,8 @@
 import type {
-  VehicleLocation,
-  VTOLLocation,
-} from '@/types/construction/UnitLocation';
-import type { IComponentDamageState, IGameUnit } from '@/types/gameplay';
+  IComponentDamageState,
+  IGameUnit,
+  VehicleArmorLocation,
+} from '@/types/gameplay';
 
 import type { IVehicleCriticalTableContext } from './vehicleCriticalTables';
 
@@ -20,7 +20,7 @@ type VehicleCriticalAvailabilityContext = Partial<
 
 export function vehicleCriticalAvailabilityContext(
   targetUnit: IGameUnit | undefined,
-  location: VehicleLocation | VTOLLocation,
+  location: VehicleArmorLocation,
   componentDamage?: IComponentDamageState,
 ): VehicleCriticalAvailabilityContext {
   const runtimeDamage = componentDamage?.vehicleCriticalsByLocation?.[location];
@@ -74,15 +74,15 @@ export function vehicleCriticalAvailabilityContext(
 }
 
 function locationAvailability(
-  locations: readonly (VehicleLocation | VTOLLocation)[] | undefined,
-  location: VehicleLocation | VTOLLocation,
+  locations: readonly VehicleArmorLocation[] | undefined,
+  location: VehicleArmorLocation,
 ): boolean | undefined {
   return locations === undefined ? undefined : locations.includes(location);
 }
 
 function locationCountAvailability(
   counts: Partial<Record<string, number>> | undefined,
-  location: VehicleLocation | VTOLLocation,
+  location: VehicleArmorLocation,
   unavailableCount = 0,
 ): boolean | undefined {
   return counts === undefined

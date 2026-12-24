@@ -171,7 +171,6 @@ export {
 export {
   MATCH_LOG_DB_NAME,
   MATCH_LOG_DB_VERSION,
-  MATCH_LOG_RETENTION_MS,
   MATCH_LOG_STORES,
   MatchLogStorage,
   MatchLogStorageError,
@@ -183,14 +182,12 @@ export {
   markMatchCompleted,
   matchLogStorage,
   migrateMatchLogDatabase,
-  purgeOldMatches,
   upsertMatchMetadata,
   type IMatchEventRecord,
   type IMatchLogFlushInfo,
   type IMatchLogStorageOptions,
   type IMatchMetadataRecord,
   type IMatchMetadataUpsert,
-  type IPurgeOldMatchesResult,
   type MatchLogStatus,
   type MatchLogStoreName,
 } from '@/lib/p2p/matchLogStorage';

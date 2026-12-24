@@ -9,8 +9,6 @@ import type {
 
 import { createDemoSession } from '@/__fixtures__/gameplay';
 import { GameEngine } from '@/engine/GameEngine';
-import { ActionLedger } from '@/lib/interventions/ActionLedger';
-import { InterventionLedger } from '@/lib/interventions/InterventionLedger';
 import {
   Facing,
   GameEventType,
@@ -202,69 +200,6 @@ describe('gmTacticalInterventionSurface', () => {
       preview.privateMetadata?.reason,
     );
   });
-
-  it.each([
-    'gm.set-damage',
-    'gm.set-initiative',
-    'gm.set-lifecycle',
-    'gm.set-objective',
-  ] as const)(
-    'blocks %s, including stale ready previews, without mutation or records',
-    (commandId) => {
-      const session = createDemoSession();
-      const before = JSON.parse(JSON.stringify(session.currentState));
-      const interventionAppend = jest.spyOn(
-        InterventionLedger.prototype,
-        'appendApprovedRecord',
-      );
-      const actionAppend = jest.spyOn(
-        ActionLedger.prototype,
-        'appendGmInterventionRecord',
-      );
-      const setSession = jest.fn();
-      const { interactiveSession, outsideEventLog } = eventBackedEngine({
-        advancePhase: jest.fn(),
-        getSession: () => session,
-      });
-      const { result } = renderHook(() =>
-        useGmTacticalInterventionSurface({
-          enabled: true,
-          session,
-          interactiveSession,
-          setSession,
-        }),
-      );
-      const preview = result.current!.preview({
-        commandId,
-        command: makeCommand(commandId),
-        ctx: { ...makeCtx(), hoveredHex: { q: 2, r: 2 } },
-      });
-      const reason =
-        'Damage, initiative, rescue and objective corrections are unavailable: the next game action would discard them.';
-      expect(preview).toMatchObject({ status: 'blocked', reason });
-      for (const candidate of [
-        preview,
-        { ...preview, status: 'ready' as const },
-      ]) {
-        act(() => {
-          expect(result.current!.approve?.(candidate)).toEqual({
-            status: 'blocked',
-            appended: false,
-            reason,
-          });
-        });
-      }
-      expect(session.currentState).toEqual(before);
-      expect(interventionAppend).not.toHaveBeenCalled();
-      expect(actionAppend).not.toHaveBeenCalled();
-      interventionAppend.mockRestore();
-      actionAppend.mockRestore();
-      expect(outsideEventLog).toEqual([]);
-      expect(interactiveSession.advancePhase).not.toHaveBeenCalled();
-      expect(setSession).not.toHaveBeenCalled();
-      expect(result.current?.playerLog).toEqual([]);
-    },
-  );
 
   describe('heat and position corrections', () => {
     function liveBattle() {

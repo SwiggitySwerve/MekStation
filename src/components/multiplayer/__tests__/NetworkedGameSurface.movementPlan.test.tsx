@@ -14,7 +14,10 @@ import type {
 import type { IGameIntent } from '@/types/gameplay/GameSessionInterfaces';
 
 import { toServerIntent } from '@/lib/multiplayer/gameIntentMap';
-import { networkedMoverContext } from '@/lib/multiplayer/hostedMovementPlan';
+import {
+  networkedMoverContext,
+  type NetworkedMovePreview,
+} from '@/lib/multiplayer/hostedMovementPlan';
 import { buildMirrorSession } from '@/lib/multiplayer/mirrorMatchSession';
 import { GameSide, MovementType } from '@/types/gameplay';
 import { coordToKey, hexNeighbors } from '@/utils/gameplay/hexMath';
@@ -404,4 +407,28 @@ describe('NetworkedMoveForecast', () => {
     ).toHaveTextContent('Walk forecast unavailable');
     expect(screen.queryByTestId('networked-move-forecast-heat')).toBeNull();
   });
+});
+
+it('says a sprint leaves no attacks instead of an own to-hit penalty', () => {
+  render(
+    <NetworkedMoveForecast
+      movementType={MovementType.Sprint}
+      preview={
+        {
+          kind: 'accepted',
+          mpCost: 6,
+          budgetMp: 6,
+          forecast: {
+            heatGenerated: 3,
+            attackerToHitModifier: 2,
+            evasion: 1,
+            checks: [],
+          },
+        } as unknown as NetworkedMovePreview
+      }
+    />,
+  );
+  expect(
+    screen.getByTestId('networked-move-forecast-to-hit'),
+  ).toHaveTextContent('No Attacks');
 });

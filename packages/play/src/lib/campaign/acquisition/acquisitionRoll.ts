@@ -33,6 +33,38 @@ export function calculateAcquisitionTN(
   return baseTN + totalMod;
 }
 
+/**
+ * What the availability rating adds when a person's skill sets the number to
+ * roll. MekHQ e7adc2c6f parts/Availability.java:50-70.
+ */
+const AVAILABILITY_MODIFIER: Readonly<Record<AvailabilityRating, number>> = {
+  A: -4,
+  B: -3,
+  C: -2,
+  D: -1,
+  E: 0,
+  F: 2,
+  X: 5,
+};
+
+/**
+ * What two dice must show. With a searcher's own `skillTarget` the availability
+ * rating is a modifier and the fixed tables, consumable or not, are left out.
+ */
+export function acquisitionTarget(
+  availability: AvailabilityRating,
+  isConsumable: boolean,
+  modifiers: readonly IAcquisitionModifier[],
+  skillTarget?: number,
+): number {
+  return skillTarget === undefined
+    ? calculateAcquisitionTN(availability, isConsumable, modifiers)
+    : modifiers.reduce(
+        (sum, m) => sum + m.value,
+        skillTarget + AVAILABILITY_MODIFIER[availability],
+      );
+}
+
 export function roll2d6(random: RandomFn = Math.random): number {
   const die1 = Math.floor(random() * 6) + 1;
   const die2 = Math.floor(random() * 6) + 1;
@@ -45,11 +77,13 @@ export function performAcquisitionRoll(
   isConsumable: boolean,
   modifiers: readonly IAcquisitionModifier[],
   random: RandomFn = Math.random,
+  skillTarget?: number,
 ): IAcquisitionResult {
-  const targetNumber = calculateAcquisitionTN(
+  const targetNumber = acquisitionTarget(
     availability,
     isConsumable,
     modifiers,
+    skillTarget,
   );
   const roll = roll2d6(random);
   const margin = roll - targetNumber;

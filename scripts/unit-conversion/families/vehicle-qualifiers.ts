@@ -34,6 +34,20 @@ const WHOLE_NUMBER_BLOCKS: readonly (readonly [
   field: string,
 ])[] = [...TECH_RATINGS, ['internal_type', 'internalType']];
 
+// BLKTankFile.java:135-137; the support loaders never read the seats. BLKVTOLFile
+// skips them too, but BLKFile.java:1302-1304 writes them for a VTOL.
+const SEATS_IGNORED: ReadonlySet<string | undefined> = new Set([
+  'SupportTank',
+  'LargeSupportTank',
+  'SupportVTOL',
+]);
+
+function extraCrewSeats(tags: BlkTags): number | undefined {
+  if (!tags.has('extra_seats') || SEATS_IGNORED.has(getText(tags, 'UnitType')))
+    return undefined;
+  return readInteger(tags, 'extra_seats') || undefined;
+}
+
 /** The block is read without regard to case (BLKTankFile.java:268-270). */
 function hasNoControlSystems(tags: BlkTags): boolean {
   if (CONTROL_SYSTEMS_IGNORED.has(getText(tags, 'UnitType'))) return false;
@@ -56,6 +70,7 @@ export function vehicleQualifiers(tags: BlkTags): JsonObject {
     // Presence alone decides these two, whatever the block holds.
     isTrailer: tags.has('trailer') ? true : undefined,
     hasNoControlSystems: hasNoControlSystems(tags) ? true : undefined,
+    extraCrewSeats: extraCrewSeats(tags),
     clanEngine: shared.clanEngine,
     ...numbers,
     fuelType: fuelType === undefined ? undefined : strip(String(fuelType)),

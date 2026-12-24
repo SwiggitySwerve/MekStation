@@ -186,5 +186,6 @@
   "source": "TR:3085",
   "weaponQuirks": {
     "RA:4:Light PPC": ["jettison_capable"]
-  }
+  },
+  "fullHeadEjection": true
 }

@@ -5,6 +5,7 @@ import React from 'react';
 
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 
+import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
@@ -89,6 +90,31 @@ describe('patient care', () => {
     );
     expect(person('Ann').assignedDoctorId).toBe('Cy');
     expect(useCampaignPersistenceStore.getState().dirty).toBe(true);
+  });
+
+  it('shows days to heal and the odds of a doctor under Advanced', () => {
+    const { options } = campaignStore().getState().campaign!;
+    campaignStore()
+      .getState()
+      .updateCampaign({
+        options: { ...options, medicalSystem: MedicalSystem.ADVANCED },
+      });
+    addPerson('Ann', {
+      status: CampaignPilotStatus.Wounded,
+      wounds: 1,
+      recoveryTime: 30,
+      injuries: [{ ...injury, daysToHeal: 30 }],
+    });
+    addPerson('Bo', doctor(MarketExperienceLevel.ELITE));
+    render(<PatientCare pilotId="Ann" />);
+
+    expect(
+      screen.getByText(/broken arm \(left arm\): 30 days to heal/i),
+    ).toBeVisible();
+    expect(screen.queryByText(/of rest/)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('option', { name: 'Bo (Mistake 6%, Quicker 20%)' }),
+    ).toBeInTheDocument();
   });
 
   it('orders and cancels surgery for someone back on duty', () => {

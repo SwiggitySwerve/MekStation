@@ -3,9 +3,11 @@
 `attackLinks.ts` owns release of the relationships represented in
 `IUnitGameState`: grapple partner/status, squad `swarmingUnitId` with the
 top-level `isSwarming` flag, and displacement target/attacker references.
-The host has no reciprocal swarm list in this state model; cleanup scans squad
-references to the exiting host. `IBASquadCombatState.swarmedByUnitIds` is a
-different resolver context, not a persisted field to add here.
+A swarmed host names its squad in `swarmedByUnitId`; exit cleanup scans squad
+references to the exiting host and clears that field too.
+`battlearmor/swarmState.ts` owns attaching and letting go.
+`IBASquadCombatState.swarmedByUnitIds` is a different resolver context, not a
+persisted field to add here.
 
 ## Pinned MegaMek behavior
 
@@ -58,7 +60,5 @@ the target key. The battle-armor `setSwarmTarget` setter still supports assignin
 - DFA/push/displacement declaration flags have initialization/pass-through
   writers but no in-play lifecycle writer. Cleanup clears represented relationships
   without implementing those declarations.
-- `resolveSwarmAttach` has no production caller and `SwarmAttached` has no
-  reducer. Attaching a swarm is a separate feature; cleanup tests seed the
-  represented squad state directly.
-- Brush-off release differs between the reducer and runner.
+- The standalone runner never starts a swarm. A swarmed host that jumps there
+  drops the squad with no shake-off roll or damage.

@@ -19,6 +19,8 @@
 
 import type { CarriedCriticalHit } from '@/types/gameplay/CampaignCondition';
 
+import type { CampaignPersonnelRole } from './enums/CampaignPersonnelRole';
+
 /**
  * A single component destroyed by a critical hit during combat.
  *
@@ -68,6 +70,12 @@ export interface IUnitCombatState {
   readonly ammoRemaining: Readonly<Record<string, number>>;
   /** Deployment eligibility flag; isUnitCombatReady also checks CT structure. */
   readonly combatReady: boolean;
+  /**
+   * Marks a destroyed unit that was brought off the field with its frame
+   * whole, so the workshop can repair it. A record without it that cannot
+   * fight is written off, as every destroyed unit was in older saves.
+   */
+  readonly wreckRecovered?: true;
   /** Match id of the most recent applied outcome (null if untouched). */
   readonly lastCombatOutcomeId: string | null;
   /** ISO-8601 timestamp of last update (null if untouched). */
@@ -112,6 +120,82 @@ export interface IUnitNewPrice {
   readonly cBills: number;
   readonly techBase?: string;
   readonly techBaseMode?: string;
+  /** Which group prices it (`priceGroups.ts`); absent in older saves. */
+  readonly priceGroup?: string;
+  /**
+   * C-bills, before the price settings, for one of each part priced by this
+   * unit, keyed by part id. Absent in older saves.
+   */
+  readonly partPrices?: Readonly<Record<string, number>>;
+  /**
+   * The part name of a 'Mech's own engine (`ratedEngine.ts`). Absent in older
+   * saves until a load fills it, and when the design does not give a rating.
+   */
+  readonly enginePart?: string;
+  /** Absent in older saves until a load fills it. */
+  readonly upkeep?: IUnitUpkeepFacts;
+}
+
+/** What a unit's design says about the cost of keeping it. */
+export interface IUnitUpkeepFacts {
+  readonly tons: number;
+  readonly omni?: true;
+  /** A conventional fighter, not an aerospace one. */
+  readonly conventionalFighter?: true;
+  /** Squads of a conventional infantry platoon. */
+  readonly squads?: number;
+  /** Troopers in a battle armor squad. */
+  readonly suits?: number;
+  /** C-bills a month in peacetime, before the campaign's options. */
+  readonly runningCosts?: IUnitRunningCosts;
+}
+
+export interface IUnitRunningCosts {
+  readonly spareParts: number;
+  readonly ammunition: number;
+  /** Fuel other than hydrogen. */
+  readonly fuel: number;
+  /** Tons of hydrogen burnt a month, and tons the unit's own engine makes. */
+  readonly hydrogenUsed?: number;
+  readonly hydrogenMade?: number;
+  /** What the parts-by-technology option multiplies the spare parts by. */
+  readonly technology?: IUnitRunningTechnology;
+}
+
+/** A design's facts for MekHQ's extended parts modifier. */
+export interface IUnitRunningTechnology {
+  /** MegaMek's tech rating, when it is E or F and certain. */
+  readonly rating?: 'E' | 'F';
+  readonly engine?: 'xl' | 'light' | 'standardFusionVehicle';
+  readonly clan?: true;
+}
+
+/** One mounted item that a failed maintenance check can break. */
+export interface IUnitMountedPart {
+  readonly location: string;
+  /**
+   * Its first critical slot, and how many slots in a row are this item. A
+   * weapon records one: its `weaponId` names all of them.
+   */
+  readonly slotIndex: number;
+  readonly slotCount: number;
+  readonly componentType:
+    | 'weapon'
+    | 'equipment'
+    | 'heat_sink'
+    | 'jump_jet'
+    | 'actuator'
+    // A system is listed slot by slot; the unit has one of each.
+    | 'engine'
+    | 'gyro'
+    | 'sensor'
+    | 'life_support'
+    | 'cockpit';
+  readonly componentName: string;
+  readonly weaponId?: string;
+  /** The weapon a fire control system or pulse module serves. */
+  readonly linkedCriticalWeaponId?: string;
+  readonly linkedCriticalWeaponName?: string;
 }
 
 /**
@@ -144,14 +228,33 @@ export interface IUnitMaxState {
   };
   /** Absent on older saves until a load fills it, and when no price is known. */
   readonly newPrice?: IUnitNewPrice;
+  /**
+   * The trade a person needs to crew the design (`crewTradeOf`). Absent on
+   * older saves until a load fills it, and when no trade is known.
+   */
+  readonly crewRole?: CampaignPersonnelRole;
   /** The design's quirks that the campaign day reads; absent when none. */
   readonly maintenanceQuirks?: readonly string[];
+  /**
+   * A VTOL's design cruise MP, and an aircraft's design safe thrust, which
+   * damage can use up (`whyUnitStaysHome`). Absent on older saves until a
+   * load of the assigned copy fills it, and absent means not judged.
+   */
+  readonly cruiseMP?: number;
+  readonly safeThrust?: number;
+  /** Safe thrust each engine hit takes: 1 on a small craft; absent means 2. */
+  readonly thrustPerEngineHit?: number;
   /** Max armor points per location code (e.g., `LT`, `CT`). */
   readonly maxArmorPerLocation: Readonly<Record<string, number>>;
   /** Max internal structure points per location code. */
   readonly maxStructurePerLocation: Readonly<Record<string, number>>;
   /** Max rounds per ammo bin id. */
   readonly maxAmmoPerBin: Readonly<Record<string, number>>;
+  /**
+   * The design's mounted items. Only 'Mechs have them; absent on older saves
+   * until a load of the assigned copy fills it.
+   */
+  readonly mountedParts?: readonly IUnitMountedPart[];
 }
 
 /**

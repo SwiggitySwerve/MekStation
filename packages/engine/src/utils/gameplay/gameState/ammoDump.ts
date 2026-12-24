@@ -56,23 +56,21 @@ export function isDumpingAmmo(unit: Bins): boolean {
 }
 
 /**
- * No running, sprinting or jumping while dumping (MoveStep.java:3915-3930):
- * the faster moves go no further than a walk.
+ * No running, sprinting or jumping while dumping (MoveStep.java:3915-3930), not
+ * even over a distance a walk would cover.
  */
 export function withAmmoDumpLimits(
   unit: Bins,
   capability: IMovementCapability,
 ): IMovementCapability {
   if (!isDumpingAmmo(unit)) return capability;
-  const { walkMP } = capability;
   return {
     ...capability,
-    runMP: walkMP,
+    walkOnly: true as const,
+    runMP: 0,
     jumpMP: 0,
-    ...(capability.sprintMP !== undefined ? { sprintMP: walkMP } : {}),
-    ...(capability.unboostedRunMP !== undefined
-      ? { unboostedRunMP: walkMP }
-      : {}),
+    ...(capability.sprintMP !== undefined ? { sprintMP: 0 } : {}),
+    ...(capability.unboostedRunMP !== undefined ? { unboostedRunMP: 0 } : {}),
   };
 }
 

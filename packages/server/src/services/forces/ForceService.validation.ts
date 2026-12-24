@@ -148,9 +148,10 @@ export function validateForce(force: IForce): IForceValidation {
     seenPilots.add(pilotId);
   }
   duplicatePilots.forEach((duplicatePilotId) => {
+    const name = pilotRepo.getById(duplicatePilotId)?.name ?? 'A pilot';
     errors.push({
       code: 'DUPLICATE_PILOT',
-      message: `Pilot ${duplicatePilotId} is assigned to multiple slots`,
+      message: `${name} is assigned to multiple slots`,
     });
   });
 

@@ -54,6 +54,10 @@ export function SoloRecoveryPanel({
   // A refreshed desk can drop or requote an order; never keep a stale one.
   const selected = quotes.find((quote) => quote.id === choice);
   const hasOrders = quotes.length > 0;
+  // What happened during the days of the latest order, kept on its receipt.
+  const last = desk.transactions
+    .filter((row) => row.id.startsWith('solo-recovery-'))
+    .at(-1);
 
   useEffect(() => {
     if (choice && !selected) setChoice('');
@@ -66,7 +70,7 @@ export function SoloRecoveryPanel({
   if (desk.operation !== null) return null;
   if (desk.recoveryUnavailable)
     return <Notice tone="warning">{desk.recoveryUnavailable}</Notice>;
-  if (!hasOrders && outcome?.kind !== 'done') return null;
+  if (!hasOrders && outcome?.kind !== 'done' && !last?.notes) return null;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -167,6 +171,21 @@ export function SoloRecoveryPanel({
       >
         {message}
       </p>
+      {last?.notes && (
+        <div className="mt-3 text-sm" data-testid="recovery-results">
+          <h3 className="text-text-theme-muted text-xs font-semibold tracking-wide uppercase">
+            Last Order Results
+          </h3>
+          <p className="text-text-theme-primary mt-1 break-words">
+            {last.description}
+          </p>
+          <ul className="text-text-theme-secondary mt-1 list-disc space-y-0.5 pl-5 break-words">
+            {last.notes.map((line, index) => (
+              <li key={index}>{line}</li>
+            ))}
+          </ul>
+        </div>
+      )}
     </CampaignPanel>
   );
 }

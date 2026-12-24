@@ -116,6 +116,17 @@ function decisionRefused(
   return entry.proposal.intent.kind === 'AdvanceDay';
 }
 
+/** Whether the reason is written out: with a recovery, or beside a withheld control. */
+function blockedReasonShown(
+  lifecycle: IGmLifecyclePosture,
+  pendingCount: number,
+): boolean {
+  return (
+    lifecycle.recovery !== null ||
+    (!lifecycle.commandsEnabled && pendingCount > 0)
+  );
+}
+
 /**
  * The id of the element stating WHY a control is withheld.
  *
@@ -255,7 +266,7 @@ export function HostGmReviewSurface({
         always-present reason for a surface that is working would be a
         permanent warning about nothing.
       */}
-        {lifecycle?.recovery && (
+        {lifecycle && blockedReasonShown(lifecycle, pending.length) && (
           <p
             id={GM_BLOCKED_REASON_ID}
             data-testid="gm-command-blocked-reason"

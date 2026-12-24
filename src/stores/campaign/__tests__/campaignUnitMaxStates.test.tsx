@@ -23,9 +23,12 @@ import { fetchAssignedDesign } from '@/lib/campaign/fetchAssignedDesign';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { customUnitApiService } from '@/services/units/CustomUnitApiService';
+import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { CampaignType } from '@/types/campaign/CampaignType';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 
 import atlas from '../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
+import scorpion from '../../../../public/data/units/vehicles/Scorpion Light Tank.json';
 
 jest.mock('@/services/units/CanonicalUnitService', () => {
   const unitStore: Record<string, unknown> = {};
@@ -76,6 +79,10 @@ import {
   installCampaignPersistenceWiring,
   uninstallCampaignPersistenceWiring,
 } from '../campaignPersistenceWiring';
+import {
+  assignCampaignPilot,
+  unassignCampaignPilot,
+} from '../campaignPilotAssignment';
 import { registerCampaignStoreAccessor } from '../campaignStoreAccessor';
 import {
   ensureCampaignUnitMaxStates,
@@ -944,6 +951,65 @@ describe('campaign unit max-state population', () => {
       },
     );
 
+    it('gives the tank crew of an older save its trade, so it can leave and come back', async () => {
+      const persisted = buildPopulatedCampaign();
+      const tank = projection({
+        unitId: 'tank',
+        unitName: 'Scorpion Light Tank',
+        unitRef: 'vehicles:scorpion-light-tank',
+        pilotId: 'ann',
+      });
+      const pilot = {
+        pilotId: 'ann',
+        pilotName: 'Ann',
+        status: CampaignPilotStatus.Active,
+        wounds: 0,
+        recoveryTime: 0,
+        xp: 0,
+        campaignXpEarned: 0,
+        campaignKills: 0,
+        campaignMissions: 0,
+        hireDate: '3025-01-01T00:00:00.000Z',
+        primaryRole: CampaignPersonnelRole.PILOT,
+        rankIndex: 0,
+      };
+      const envelope = buildSerializedCampaign(persisted, 'device-y', 3, {
+        campaignId: persisted.id,
+        units: [tank],
+        pilots: [
+          { ...pilot, assignedUnitId: 'tank' },
+          { ...pilot, pilotId: 'bo', pilotName: 'Bo' },
+        ],
+        missions: [],
+        activeMissionId: null,
+        missionCount: 0,
+      });
+      jest.spyOn(global, 'fetch').mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => envelope,
+      } as Response);
+      jest.mocked(fetchAssignedDesign).mockResolvedValue({
+        kind: 'bound',
+        unitSource: 'canonical',
+        design: scorpion as never,
+        digest: CANONICAL_DIGEST,
+      });
+      const save = useCampaignPersistenceStore.getState;
+      const roles = () =>
+        useCampaignRosterStore.getState().pilots.map((p) => p.primaryRole);
+
+      expect(await save().loadCampaign(persisted.id)).toBe(true);
+      expect(roles()).toEqual(['Vehicle Driver', 'Pilot']);
+      // The change is owed to the server like any other edit.
+      expect(save().dirty).toBe(true);
+
+      expect(unassignCampaignPilot('ann')).toEqual({ applied: true });
+      expect(assignCampaignPilot('tank', 'bo').applied).toBe(false);
+      expect(assignCampaignPilot('tank', 'ann')).toEqual({ applied: true });
+      expect(useCampaignRosterStore.getState().units[0].pilotId).toBe('ann');
+    });
+
     it('keeps the legacy fallback only for a truly unbound unit', async () => {
       jest.mocked(customUnitApiService.getVersion).mockResolvedValue({
         version: 1,
@@ -952,7 +1018,24 @@ describe('campaign unit max-state population', () => {
         revertSource: null,
         data: savedCustom as unknown as IFullUnit,
       });
-      const existing = { 'unit-1': limits('unit-1', 99) };
+      // Its price, running costs and trade are known, so nothing is read again.
+      const existing = {
+        'unit-1': limits('unit-1', 99, {
+          newPrice: {
+            cBills: 1,
+            upkeep: {
+              tons: 50,
+              runningCosts: {
+                spareParts: 500,
+                ammunition: 0,
+                fuel: 0,
+                hydrogenMade: 280,
+              },
+            },
+          },
+          crewRole: CampaignPersonnelRole.PILOT,
+        }),
+      };
 
       const next = await prepareCampaignUnitMaxStates(
         [canonicalRow, customRow],
@@ -974,6 +1057,16 @@ describe('campaign unit max-state population', () => {
       expect(
         await prepareCampaignUnitMaxStates([canonicalRow], existing, 'camp-1'),
       ).toBe(existing);
+
+      // A save from before the trade was kept takes it, and nothing else.
+      const { crewRole: _trade, ...older } = existing['unit-1'];
+      expect(
+        await prepareCampaignUnitMaxStates(
+          [canonicalRow],
+          { 'unit-1': older },
+          'camp-1',
+        ),
+      ).toEqual(existing);
     });
 
     it('keeps the exact-version path before the wizard has a server row', async () => {

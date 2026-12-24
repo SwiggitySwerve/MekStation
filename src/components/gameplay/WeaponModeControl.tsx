@@ -57,7 +57,7 @@ export function WeaponModeControl({
           data-testid={`weapon-mode-${option.toLowerCase()}-${weaponId}`}
           onClick={() => onModeChange(option)}
         >
-          {fireModeLabel(option, weaponId, weaponName)}
+          {fireModeLabel(option, weaponId, weaponName, offered)}
         </button>
       ))}
     </div>

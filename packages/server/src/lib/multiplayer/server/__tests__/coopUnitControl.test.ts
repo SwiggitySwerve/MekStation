@@ -267,6 +267,55 @@ describe.each([true, false])('co-op unit control, journal=%s', (authority) => {
   });
 });
 
+describe('the host of a mission', () => {
+  const concede = (by: string) =>
+    battle.order(by, { kind: 'Concede', side: 'player' });
+  const takeOver = (by: string) =>
+    battle.order(by, { kind: 'TakeOver', slotId: 'coop:guest' });
+
+  it('is the only player who may concede, and others read why', async () => {
+    await open();
+    for (const by of ['guest', 'ally'])
+      expect(refusals(await concede(by))).toEqual([
+        'INVALID_INTENT: Only the host can concede this mission.',
+      ]);
+    expect(await battle.ended()).toBe(false);
+    expect(accepted(await concede('host'))).toBe(true);
+    expect(await battle.ended()).toBe(true);
+  });
+
+  it('may concede while commanding no unit', async () => {
+    await open({ separateGm: true });
+    expect(accepted(await concede('gm'))).toBe(true);
+    expect(battle.state.result).toMatchObject({ winner: 'opponent' });
+  });
+
+  it('takes over a missing player at once until they return', async () => {
+    await open();
+    await battle.untilActive('unit-guest');
+    await battle.drop('guest');
+
+    expect(accepted(await takeOver('host'))).toBe(true);
+
+    expect(await changes()).toEqual(GUEST_TO_HOST);
+    expect(battle.host.isPausedForReconnect()).toBe(false);
+    await battle.join('guest');
+    await battle.nextPhase('host');
+    expect(await changes()).toEqual([...GUEST_TO_HOST, ...GUEST_BACK]);
+  });
+
+  it.each([
+    ['another player', 'ally', true, false],
+    ['the host while the player is here', 'host', false, false],
+    ['a host without units in the battle', 'gm', true, true],
+  ])('refuses a take-over by %s', async (_who, by, dropped, separateGm) => {
+    await open({ separateGm });
+    if (dropped) await battle.drop('guest');
+    expect(refusals(await takeOver(by))).toHaveLength(1);
+    expect(await changes()).toEqual([]);
+  });
+});
+
 describe('who stands in', () => {
   it('the longest-connected teammate stands in for the host', async () => {
     await open();
@@ -505,7 +554,6 @@ describe('orders that may not pass', () => {
     ['a player', 'the enemy side', 'guest', 'opponent'],
     ['the host', 'the enemy side', 'host', 'opponent'],
     ['a GM without units', 'the enemy side', 'gm', 'opponent'],
-    ['a GM without units', "the players' side", 'gm', 'player'],
   ] as const)(
     'refuses %s who concedes for %s',
     async (_who, _for, by, side) => {

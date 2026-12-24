@@ -87,6 +87,7 @@ export function useCriticalSlotsTabLogic({
     useUnitStore((s) => s.configuration) ?? MechConfiguration.BIPED;
   const equipment = useUnitStore((s) => s.equipment);
   const engineType = useUnitStore((s) => s.engineType);
+  const engineRating = useUnitStore((s) => s.engineRating);
   const gyroType = useUnitStore((s) => s.gyroType);
   const cockpitType = useUnitStore((s) => s.cockpitType);
   const armActuators = useUnitStore((s) => s.armActuators);
@@ -118,6 +119,7 @@ export function useCriticalSlotsTabLogic({
       const slots = buildLocationSlots(
         location,
         engineType,
+        engineRating,
         gyroType,
         excludedEquipmentId
           ? equipment.filter((item) => item.instanceId !== excludedEquipmentId)
@@ -136,6 +138,7 @@ export function useCriticalSlotsTabLogic({
     [
       equipment,
       engineType,
+      engineRating,
       gyroType,
       armActuators,
       cockpitType,
@@ -220,77 +223,42 @@ export function useCriticalSlotsTabLogic({
     resetEquipmentLocations(readOnly, equipment, clearEquipmentLocation);
   }, [readOnly, equipment, clearEquipmentLocation]);
 
-  const handleFill = useCallback(() => {
-    runFillAction({
+  /** What every fill, compact and sort action needs. */
+  const assignment = useMemo(
+    () => ({
       readOnly,
       equipment,
       engineType,
+      engineRating,
       gyroType,
       armActuators,
       cockpitType,
       configuration,
       isOmni,
       bulkUpdateEquipmentLocations,
-    });
-  }, [
-    readOnly,
-    equipment,
-    engineType,
-    gyroType,
-    armActuators,
-    cockpitType,
-    configuration,
-    isOmni,
-    bulkUpdateEquipmentLocations,
-  ]);
+    }),
+    [
+      readOnly,
+      equipment,
+      engineType,
+      engineRating,
+      gyroType,
+      armActuators,
+      cockpitType,
+      configuration,
+      isOmni,
+      bulkUpdateEquipmentLocations,
+    ],
+  );
 
-  const handleCompact = useCallback(() => {
-    runCompactAction({
-      readOnly,
-      equipment,
-      engineType,
-      gyroType,
-      armActuators,
-      cockpitType,
-      configuration,
-      isOmni,
-      bulkUpdateEquipmentLocations,
-    });
-  }, [
-    readOnly,
-    equipment,
-    engineType,
-    gyroType,
-    armActuators,
-    cockpitType,
-    configuration,
-    isOmni,
-    bulkUpdateEquipmentLocations,
-  ]);
+  const handleFill = useCallback(() => runFillAction(assignment), [assignment]);
 
-  const handleSort = useCallback(() => {
-    runSortAction({
-      readOnly,
-      equipment,
-      engineType,
-      gyroType,
-      armActuators,
-      cockpitType,
-      configuration,
-      isOmni,
-      bulkUpdateEquipmentLocations,
-    });
-  }, [
-    readOnly,
-    equipment,
-    engineType,
-    gyroType,
-    armActuators,
-    cockpitType,
-    configuration,
-    isOmni,
-    bulkUpdateEquipmentLocations,
-  ]);
+  const handleCompact = useCallback(
+    () => runCompactAction(assignment),
+    [assignment],
+  );
+
+  const handleSort = useCallback(() => runSortAction(assignment), [assignment]);
 
   const isAutoRunning = useRef(false);
 
@@ -301,32 +269,12 @@ export function useCriticalSlotsTabLogic({
   useEffect(
     () =>
       scheduleAutoFillUnhittables({
-        readOnly,
-        equipment,
-        engineType,
-        gyroType,
-        armActuators,
-        cockpitType,
-        configuration,
-        isOmni,
-        bulkUpdateEquipmentLocations,
+        ...assignment,
         autoModeSettings,
         isAutoRunning,
         unallocatedUnhittableCount,
       }),
-    [
-      unallocatedUnhittableCount,
-      autoModeSettings,
-      readOnly,
-      equipment,
-      engineType,
-      gyroType,
-      armActuators,
-      cockpitType,
-      configuration,
-      isOmni,
-      bulkUpdateEquipmentLocations,
-    ],
+    [unallocatedUnhittableCount, autoModeSettings, assignment],
   );
 
   const placementFingerprint = useMemo(
@@ -337,31 +285,11 @@ export function useCriticalSlotsTabLogic({
   useEffect(
     () =>
       scheduleAutoOrganizeEquipment({
-        readOnly,
-        equipment,
-        engineType,
-        gyroType,
-        armActuators,
-        cockpitType,
-        configuration,
-        isOmni,
-        bulkUpdateEquipmentLocations,
+        ...assignment,
         autoModeSettings,
         isAutoRunning,
       }),
-    [
-      placementFingerprint,
-      readOnly,
-      autoModeSettings,
-      equipment,
-      engineType,
-      gyroType,
-      armActuators,
-      cockpitType,
-      configuration,
-      isOmni,
-      bulkUpdateEquipmentLocations,
-    ],
+    [placementFingerprint, autoModeSettings, assignment],
   );
 
   const handleEquipmentDragStart = useCallback(
@@ -386,6 +314,7 @@ export function useCriticalSlotsTabLogic({
     selectedEquipment,
     configuration,
     engineType,
+    engineRating,
     gyroType,
     armActuators,
     cockpitType,

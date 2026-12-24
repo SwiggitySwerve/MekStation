@@ -91,6 +91,8 @@ export interface MedicalBayProps {
   readonly renderCare?: (pilotId: string) => React.ReactNode;
   /** Campaign id, for the way to the missions from an empty bay. */
   readonly campaignId?: string;
+  /** The campaign uses Advanced Medical. */
+  readonly advanced?: boolean;
 }
 
 /**
@@ -102,6 +104,7 @@ export function MedicalBay({
   medicalBay,
   renderCare,
   campaignId,
+  advanced,
 }: MedicalBayProps): React.ReactElement {
   if (medicalBay.length === 0) {
     return (
@@ -130,7 +133,9 @@ export function MedicalBay({
       data-testid="medical-bay-list"
       note={
         <p data-testid="medical-bay-recovery-note">
-          Wounds heal with rest in about a week each, and sooner with a doctor.
+          {advanced
+            ? 'Injuries heal side by side, a day at a time. A doctor treats each once, which can shorten or lengthen it. Without a doctor it may stall.'
+            : 'Wounds heal with rest in about a week each, and sooner with a doctor.'}{' '}
           Advance the day to progress recovery.
         </p>
       }

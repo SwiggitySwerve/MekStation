@@ -12,11 +12,14 @@ import React, { useCallback, useMemo } from 'react';
 
 import type { LocationArmorData } from '@/types/construction/LocationArmorData';
 
-import { AppIcon } from '@/components/ui/AppIcon';
+import { IconButton } from '@/components/ui/IconButton';
+import { Input } from '@/components/ui/Input';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { FRONT_ARMOR_COLOR, REAR_ARMOR_COLOR } from '@/utils/armor/armorColors';
 import { getArmorFaceMaximums } from '@/utils/armor/armorFaceMaximums';
 import { getMaxArmorForLocation } from '@/utils/construction/armorCalculations';
+
+import { customizerStyles as cs } from '../styles';
 
 // =============================================================================
 // Types
@@ -116,8 +119,7 @@ export function LocationArmorEditor({
   );
 
   // Common styles
-  const inputClass =
-    'min-h-11 w-16 px-1.5 py-1 bg-surface-raised border border-border-theme-strong rounded text-text-theme-primary text-sm text-center font-medium [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none';
+  const inputClass = `!w-16 text-center font-medium ${cs.input.noSpinners}`;
   const labelClass = 'text-xs font-semibold uppercase tracking-wide';
   // Embedded, the editor is a raised panel, so its empty tracks drop to the
   // page tone to stay visible against it.
@@ -142,18 +144,7 @@ export function LocationArmorEditor({
         <h4 className="text-text-theme-primary text-base font-semibold">
           {getLocationName(location)}
         </h4>
-        <button
-          onClick={onClose}
-          className={`${embedded ? 'hover:bg-border-theme' : 'hover:bg-surface-raised'} focus-visible:ring-accent flex min-h-11 min-w-11 items-center justify-center rounded p-1 transition-colors focus-visible:ring-2`}
-          aria-label="Close editor"
-        >
-          <AppIcon
-            name="close"
-            size="inline"
-            className="text-text-theme-secondary"
-            aria-hidden="true"
-          />
-        </button>
+        <IconButton icon="close" label="Close editor" onClick={onClose} />
       </div>
 
       {/* Front Armor Control */}
@@ -178,19 +169,22 @@ export function LocationArmorEditor({
               backgroundImage: `linear-gradient(to right, ${FRONT_ARMOR_COLOR} 0%, ${FRONT_ARMOR_COLOR} ${maxFront > 0 ? (front / maxFront) * 100 : 0}%, ${emptyTrack} ${maxFront > 0 ? (front / maxFront) * 100 : 0}%, ${emptyTrack} 100%)`,
             }}
           />
-          <input
-            type="number"
-            aria-label={`${location} front armor`}
-            value={front}
-            onChange={(e) =>
-              handleFrontChange(parseInt(e.target.value, 10) || 0)
-            }
-            disabled={readOnly}
-            min={0}
-            max={maxFront}
-            className={inputClass}
-            style={{ borderColor: FRONT_ARMOR_COLOR }}
-          />
+          <div className="shrink-0">
+            <Input
+              variant="compact"
+              type="number"
+              aria-label={`${location} front armor`}
+              value={front}
+              onChange={(e) =>
+                handleFrontChange(parseInt(e.target.value, 10) || 0)
+              }
+              disabled={readOnly}
+              min={0}
+              max={maxFront}
+              className={inputClass}
+              style={{ borderColor: FRONT_ARMOR_COLOR }}
+            />
+          </div>
         </div>
       </div>
 
@@ -217,19 +211,22 @@ export function LocationArmorEditor({
                 backgroundImage: `linear-gradient(to right, ${REAR_ARMOR_COLOR} 0%, ${REAR_ARMOR_COLOR} ${maxRear > 0 ? (rear / maxRear) * 100 : 0}%, ${emptyTrack} ${maxRear > 0 ? (rear / maxRear) * 100 : 0}%, ${emptyTrack} 100%)`,
               }}
             />
-            <input
-              type="number"
-              aria-label={`${location} rear armor`}
-              value={rear}
-              onChange={(e) =>
-                handleRearChange(parseInt(e.target.value, 10) || 0)
-              }
-              disabled={readOnly}
-              min={0}
-              max={maxRear}
-              className={inputClass}
-              style={{ borderColor: REAR_ARMOR_COLOR }}
-            />
+            <div className="shrink-0">
+              <Input
+                variant="compact"
+                type="number"
+                aria-label={`${location} rear armor`}
+                value={rear}
+                onChange={(e) =>
+                  handleRearChange(parseInt(e.target.value, 10) || 0)
+                }
+                disabled={readOnly}
+                min={0}
+                max={maxRear}
+                className={inputClass}
+                style={{ borderColor: REAR_ARMOR_COLOR }}
+              />
+            </div>
           </div>
         </div>
       )}

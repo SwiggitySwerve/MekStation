@@ -74,6 +74,8 @@ export interface EquipmentValidationData {
 export interface StructureValidationData {
   /** Engine type */
   engineType: string;
+  /** Engine rating */
+  engineRating: number;
   /** Gyro type */
   gyroType: string;
   /** Cockpit type */

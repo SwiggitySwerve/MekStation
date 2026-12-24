@@ -14,6 +14,7 @@ import { UnitLoaderService } from '@/services/units/unitLoaderService/unitLoader
 import { initializeUnitValidationRules } from '@/services/validation/initializeUnitValidation';
 import { validateUnit } from '@/services/validation/UnitValidationOrchestrator';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
+import { CockpitType } from '@/types/construction/CockpitType';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { EngineType } from '@/types/construction/EngineType';
 import { GyroType } from '@/types/construction/GyroType';
@@ -164,6 +165,70 @@ describe('superheavy gyro', () => {
     expect(
       messages({ ...stinger(), gyroType: GyroType.SUPERHEAVY }, 'VAL-BM-016'),
     ).toEqual(["Only a 'Mech over 100 tons can use a superheavy gyro."]);
+  });
+});
+
+// MegaMekLab 62bf1936 BMStructureTab.java:612-683, 1203-1241: engine, gyro and
+// cockpit must fit the 12 center torso slots; superheavies are exempt.
+// MegaMek 48fcb2f64 Engine.java:297: a compact engine cannot be large.
+describe('center torso room', () => {
+  const bare = (change: Partial<UnitState>): UnitState => ({
+    ...load('3-succession-wars/advanced/Axman AXM-1N.json'),
+    equipment: [],
+    ...change,
+  });
+  const full = (slots: number) =>
+    `The engine, gyro and cockpit need ${slots} center torso slots, but there are 12.`;
+  const compact = 'A compact engine cannot be rated above 400.';
+
+  it.each<[string, Partial<UnitState>, string[]]>([
+    [
+      'a torso cockpit with an XL gyro',
+      { cockpitType: CockpitType.TORSO_MOUNTED, gyroType: GyroType.XL },
+      [full(14)],
+    ],
+    [
+      'a VRRP cockpit with an XL gyro',
+      { cockpitType: CockpitType.VRRP, gyroType: GyroType.XL },
+      [full(14)],
+    ],
+    [
+      'a torso cockpit, an XL gyro and a compact engine',
+      {
+        cockpitType: CockpitType.TORSO_MOUNTED,
+        gyroType: GyroType.XL,
+        engineType: EngineType.COMPACT,
+      },
+      [],
+    ],
+    ['a large engine with a standard gyro', { engineRating: 425 }, []],
+    [
+      'a large engine with an XL gyro',
+      { engineRating: 425, gyroType: GyroType.XL },
+      [full(14)],
+    ],
+    [
+      'a compact engine rated 450',
+      { tonnage: 75, engineRating: 450, engineType: EngineType.COMPACT },
+      [compact],
+    ],
+    [
+      'a compact engine rated 400',
+      { engineRating: 400, engineType: EngineType.COMPACT },
+      [],
+    ],
+  ])('judges %s', (_name, change, expected) => {
+    expect(messages(bare(change), 'VAL-BM-017')).toEqual(expected);
+  });
+
+  it('leaves a superheavy alone', () => {
+    const orca = load('6-dark-age/standard/Orca OC-1X.json');
+    expect(
+      messages(
+        { ...orca, engineRating: 450, cockpitType: CockpitType.TORSO_MOUNTED },
+        'VAL-BM-017',
+      ),
+    ).toEqual([]);
   });
 });
 

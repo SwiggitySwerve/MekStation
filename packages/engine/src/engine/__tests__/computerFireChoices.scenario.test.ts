@@ -8,7 +8,12 @@ import type {
   IPhysicalAttackDeclaredPayload,
 } from '@/types/gameplay';
 
-import { GameEventType, GamePhase, GameSide } from '@/types/gameplay';
+import {
+  GameEventType,
+  GamePhase,
+  GameSide,
+  MovementType,
+} from '@/types/gameplay';
 
 import {
   catalogBattle,
@@ -84,7 +89,7 @@ describe('the computer', () => {
     expect(chosenModes(TEMPLAR, 1, /laser/i)).not.toContain('Pulse');
   });
 
-  it('stands still to clear a jammed Rotary', () => {
+  it('clears a jammed Rotary and walks at most', () => {
     const battle = catalogBattle(CENTURION, 4);
     const rotary = battle.attacker.weapons.find(({ name }) =>
       /rotary/i.test(name),
@@ -92,7 +97,12 @@ describe('the computer', () => {
     battle.fire([rotary.id], [1, 1], { [rotary.id]: 'Burst6' });
     expect(stateOf(battle).jammedWeapons).toEqual([rotary.id]);
     goTo(battle, GamePhase.Movement);
-    expect(orders(computerTurn(battle))).toEqual(['clear-jam']);
+    const turn = computerTurn(battle);
+    expect(orders(turn)).toEqual(['clear-jam']);
+    expect([MovementType.Walk, MovementType.Stationary]).toContain(
+      stateOf(battle).movementThisTurn,
+    );
+    expect(stateOf(battle).clearingJams).toBe(true);
   });
 
   it('switches a vibroblade on beside an enemy, strikes, and switches it off', () => {

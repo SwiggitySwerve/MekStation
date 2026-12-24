@@ -178,5 +178,6 @@
   "source": "OTP:FR",
   "weaponQuirks": {
     "RA:4:ISLargeXPulseLaser": ["jettison_capable"]
-  }
+  },
+  "fullHeadEjection": true
 }

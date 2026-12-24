@@ -49,6 +49,7 @@ import {
   type IActionControlContext,
 } from './NetworkedGameSurface.actionContext';
 import { BranchRecoveryInstruction } from './NetworkedGameSurface.branchRecovery';
+import { ConcedeControl } from './NetworkedGameSurface.concede';
 import { WaitingForOpponentIndicator } from './NetworkedGameSurface.overlays';
 import { MenuOutlet } from './NetworkedMenuOutlet';
 import {
@@ -88,7 +89,10 @@ export interface INetworkedActionBarProps {
    */
   readonly commandGate?: CommandAvailability;
   /** What a teammate's units mean for this player's orders. */
-  readonly crew?: Pick<ICrewCommand, 'waitingFor' | 'concedeRefusal'>;
+  readonly crew?: Pick<
+    ICrewCommand,
+    'waitingFor' | 'concedeRefusal' | 'hidesConcede' | 'offline'
+  >;
   /**
    * Server recoveryAction from a branch refusal, rendered verbatim.
    * Absent or empty means the bar names no recovery of its own.
@@ -182,23 +186,26 @@ export function NetworkedActionBar({
   });
 
   const concedeRefusal = crew?.concedeRefusal;
+  const offline = crew?.offline ?? controlContext.refused;
   const concedeReasonId = useId();
   // A teammate's active unit is theirs to eject, not this player's.
   const ownActorId = crew?.waitingFor
     ? null
     : activeLocalOrderId(session, ownership.localSide);
-  const concede = (
+  const concede = crew?.hidesConcede ? null : (
     <>
       <ConcedeControl
-        enabled={!paused && !controlContext.refused && !concedeRefusal}
+        enabled={!paused && !offline && !concedeRefusal}
         describedBy={
-          concedeRefusal ? concedeReasonId : controlContext.describedBy
+          concedeRefusal
+            ? concedeReasonId
+            : paused || offline
+              ? controlContext.describedBy
+              : undefined
         }
         authorityKey={session.id + ':' + localSide}
         onConcede={() =>
-          controlContext.onSendIntent(
-            concedeIntent(authorPeerId, { side: localSide }),
-          )
+          onSendIntent(concedeIntent(authorPeerId, { side: localSide }))
         }
       />
       {concedeRefusal && (
@@ -500,53 +507,5 @@ function sendEjectIntent(context: IActionControlContext): void {
   if (!context.selectedUnitId) return;
   context.onSendIntent(
     ejectIntent(context.authorPeerId, { unitId: context.selectedUnitId }),
-  );
-}
-
-// =============================================================================
-// Concede control
-// =============================================================================
-
-interface IConcedeControlProps {
-  readonly enabled: boolean;
-  readonly describedBy?: string | undefined;
-  /** Session and seat the forfeit is sent for; a change closes the dialog. */
-  readonly authorityKey: string;
-  readonly onConcede: () => void;
-}
-
-/**
- * The concede control is available in every phase regardless of the
- * turn-ownership gate — a player may always forfeit. It is still gated
- * by `paused` (D6) so a concede cannot race a reconnect, and by the
- * lifecycle gate (19.2): a forfeit is an engine-mutating command like
- * any other, and the server refuses it while history is rebuilding.
- * Leaving it live would offer the player the one irreversible action on
- * a board the client already knows is not the server's. The tap only
- * opens a confirmation; the forfeit is sent once, from its confirm button.
- */
-function ConcedeControl({
-  enabled,
-  describedBy,
-  authorityKey,
-  onConcede,
-}: IConcedeControlProps): React.ReactElement {
-  return (
-    <ConfirmedOrder
-      testId="concede-button"
-      label="Concede"
-      enabled={enabled}
-      describedBy={describedBy}
-      authorityKey={authorityKey}
-      title="Concede match?"
-      body="Your forces withdraw and the battle ends as a loss for every unit on your side. This cannot be undone."
-      confirmLabel="Concede match"
-      triggerClassName={
-        enabled
-          ? 'min-h-11 rounded border border-rose-700 px-3 py-1.5 text-sm font-medium text-rose-300 hover:bg-rose-900/30'
-          : 'border-border-theme text-text-theme-muted min-h-11 cursor-not-allowed rounded border px-3 py-1.5 text-sm font-medium'
-      }
-      onConfirm={onConcede}
-    />
   );
 }

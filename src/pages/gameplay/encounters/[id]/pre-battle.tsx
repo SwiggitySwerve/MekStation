@@ -15,7 +15,7 @@ import type { IForceSummary } from '@/utils/gameplay/forceSummary';
 
 import { ForceComparisonPanel } from '@/components/gameplay/ForceComparisonPanel';
 import { useToast } from '@/components/shared/Toast';
-import { PageLayout, Notice } from '@/components/ui';
+import { Card, PageLayout, Notice } from '@/components/ui';
 import {
   buildPreBattleLaunchLinkage,
   resolveLaunchCampaign,
@@ -46,6 +46,7 @@ import {
   PreBattleLoading,
   PreBattleNotFound,
 } from '@/pages-modules/gameplay/encounters/PreBattlePageStates';
+import { useEncounterEdits } from '@/pages-modules/gameplay/encounters/useEncounterEdits';
 import {
   usePreBattleLaunch,
   type ILaunchRetry,
@@ -248,6 +249,9 @@ export default function PreBattlePage(): React.ReactElement {
     playerForce,
     opponentForce,
   );
+  const { withEdits, change, isSaving } = useEncounterEdits(async (edit) => {
+    if (encounterId) await updateEncounter(encounterId, edit);
+  });
   const rules = useEncounterBattleRules(encounter?.id, resolvedCampaign);
   const launchGameConfig = encounter
     ? buildGameConfigFromEncounter(encounter, launchLinkage)
@@ -315,7 +319,8 @@ export default function PreBattlePage(): React.ReactElement {
     router,
   });
 
-  if (!isInitialized || encountersLoading) {
+  // Saving a setting reloads the encounter; the open page stays as it is.
+  if (!isInitialized || (encountersLoading && !encounter)) {
     // Hydration constraint: this branch is server-rendered, where
     // encounterRouteIdentityFromRouter resolves no id (empty query, no
     // window), while the client's first render recovers the id from
@@ -345,6 +350,7 @@ export default function PreBattlePage(): React.ReactElement {
     return <PreBattleNotFound />;
   }
 
+  const edited = withEdits(encounter);
   const hasBothForces = Boolean(
     encounter.playerForce && encounter.opponentForce,
   );
@@ -405,26 +411,29 @@ export default function PreBattlePage(): React.ReactElement {
           </>
         )}
 
-        <BattlefieldCard mapConfig={encounter.mapConfig} />
+        <BattlefieldCard mapConfig={edited.mapConfig} />
 
         <MapConfigEditor
-          mapConfig={encounter.mapConfig}
+          mapConfig={edited.mapConfig}
           disabled={isResolving || isSkirmishLaunching || !!retry}
           onChange={(next) => {
-            void updateEncounter(encounter.id, {
-              mapConfig: { ...encounter.mapConfig, ...next },
-            });
+            change({ mapConfig: { ...edited.mapConfig, ...next } });
           }}
         />
 
-        <ScenarioRulesEditor
-          victoryConditions={encounter.victoryConditions}
-          optionalRules={encounter.optionalRules}
-          disabled={isResolving || isSkirmishLaunching || !!retry}
-          onChange={(next) => {
-            void updateEncounter(encounter.id, next);
-          }}
-        />
+        <Card className="mb-6">
+          <div className="p-4">
+            <h3 className="text-text-theme-secondary mb-3 text-sm font-medium">
+              Scenario Rules
+            </h3>
+            <ScenarioRulesEditor
+              victoryConditions={edited.victoryConditions}
+              optionalRules={edited.optionalRules}
+              disabled={isResolving || isSkirmishLaunching || !!retry}
+              onChange={change}
+            />
+          </div>
+        </Card>
 
         <EncounterBattleRules {...rules} />
         {!resolvedCampaign.campaignId && !resolvedCampaign.conflict && (
@@ -451,6 +460,7 @@ export default function PreBattlePage(): React.ReactElement {
                 void launchSkirmish(config);
               }}
               isLaunching={isSkirmishLaunching}
+              isSaving={isSaving}
             />
           </div>
         )}
@@ -485,6 +495,7 @@ export default function PreBattlePage(): React.ReactElement {
               onNetworked1v1={startNetworked1v1}
               networked1v1DisabledReason={networked1v1Error}
               isResolving={isResolving}
+              isSaving={isSaving}
             />
           </div>
         )}

@@ -111,6 +111,9 @@ describe('resolveCoopMissionEntry', () => {
           ...(meta() as { coopMission: object }).coopMission,
           deployingPlayerIds: ['pid_guest'],
         },
+        unitBootstrap: [
+          { unitId: 'u-guest', side: 'player', ownerPlayerId: 'pid_guest' },
+        ],
       }),
       { ...EXPECTED, playerId: 'pid_host' },
     );
@@ -119,6 +122,7 @@ describe('resolveCoopMissionEntry', () => {
       matchId: MATCH_ID,
       playerId: 'pid_host',
       hostPlayerId: 'pid_host',
+      unitOwners: new Map([['u-guest', 'pid_guest']]),
     });
   });
 

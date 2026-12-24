@@ -14,6 +14,7 @@ import { getLiveWeaponLegality } from '@/utils/gameplay/attackLegality';
 import { projectCommittedAttack } from '@/utils/gameplay/combatProjection.committedAttack';
 import { weaponsWithArrays } from '@/utils/gameplay/machineGunArrays';
 import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
+import { proneFireBlockedReason } from '@/utils/gameplay/proneFire';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
 import { sessionCombatState } from '@/utils/gameplay/unitRosterTypes';
 import { buildWeaponAttacks } from '@/utils/gameplay/weaponAttackBuilder';
@@ -66,6 +67,34 @@ function readyNote(
  * server still validates the declaration it receives.
  */
 export function weaponOptions(
+  session: IGameSession,
+  grid: IHexGrid,
+  adapted: Pick<ISoloCombatProfile, 'id' | 'weapons'>,
+  targetId: string | null,
+  /** What the player ticked, in order; every weapon when left out. */
+  chosenWeaponIds: readonly string[] = adapted.weapons.map(({ id }) => id),
+): readonly IWeaponOption[] {
+  const options = unitWeaponOptions(session, grid, adapted, targetId);
+  const attacker = session.currentState.units[adapted.id];
+  const available = new Set(
+    options.filter((option) => option.available).map(({ id }) => id),
+  );
+  const context = {
+    optionalRules: session.config.optionalRules,
+    declaredWeaponIds: chosenWeaponIds.filter((id) => available.has(id)),
+    roster: adapted.weapons,
+  };
+  return options.map((option) => {
+    const weapon = adapted.weapons.find(({ id }) => id === option.id);
+    const reason =
+      option.available &&
+      weapon &&
+      proneFireBlockedReason(attacker, weapon, context);
+    return reason ? { ...option, available: false, note: reason } : option;
+  });
+}
+
+function unitWeaponOptions(
   session: IGameSession,
   grid: IHexGrid,
   adapted: Pick<ISoloCombatProfile, 'id' | 'weapons'>,

@@ -11,6 +11,7 @@ import {
   _resetBuiltinRegistration,
   registerBuiltinProcessors,
 } from '@/lib/campaign/processors';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
 import {
@@ -29,6 +30,9 @@ import {
   useCampaignRosterStore,
 } from '../../campaign/__tests__/campaignDayStores.test-helpers';
 import { buildGmTimeCascadeProjectedEffect } from '../GmTimeCascadePreview';
+
+// A month start draws contract offers, which need the map.
+beforeAll(loadStarMap);
 
 /** Processors whose charges a jump must repeat; the rest are left out of it. */
 const UPKEEP_TYPES: ReadonlySet<TransactionType> = new Set([

@@ -4,6 +4,8 @@ import type { IEquipmentItem } from '@/types/equipment';
 
 import { Button } from '@/components/ui/Button';
 import { Dialog } from '@/components/ui/Dialog';
+import { Select } from '@/components/ui/Input';
+import { Notice } from '@/components/ui/Notice';
 import { previewCatalogEquipmentPlacement } from '@/stores/unit/catalogEquipmentPlacement';
 import { useUnitStore } from '@/stores/useUnitStore';
 import { MechLocation } from '@/types/construction';
@@ -71,57 +73,43 @@ export function CatalogPlacementDialog({
           </p>
         )}
         {preview.error ? (
-          <p role="alert" className="text-text-theme-primary text-sm">
-            {preview.error}
-          </p>
+          <Notice>{preview.error}</Notice>
         ) : (
           <>
-            <label className="text-text-theme-primary block text-sm">
-              Location
-              <select
-                aria-label="Equipment location"
-                value={location}
-                onChange={(event) => {
-                  setLocation(event.target.value as MechLocation | '');
-                  setError(null);
-                }}
-                className="bg-surface-raised border-border-theme focus:outline-accent mt-2 min-h-11 w-full rounded border px-3 focus:outline-2"
-              >
-                <option value="">Choose a location…</option>
-                {preview.locations.map((candidate) => (
-                  <option
-                    key={candidate.location}
-                    value={candidate.location}
-                    disabled={!candidate.canFit}
-                  >
-                    {candidate.location} · {candidate.availableSlots} free
-                    {candidate.canFit ? '' : ` — ${candidate.reason}`}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <Select
+              variant="compact"
+              label="Location"
+              aria-label="Equipment location"
+              value={location}
+              onChange={(event) => {
+                setLocation(event.target.value as MechLocation | '');
+                setError(null);
+              }}
+              placeholder="Choose a location…"
+              options={preview.locations.map((candidate) => ({
+                value: candidate.location,
+                label: `${candidate.location} · ${candidate.availableSlots} free${candidate.canFit ? '' : ` — ${candidate.reason}`}`,
+                disabled: !candidate.canFit,
+              }))}
+            />
             <p className="text-text-theme-secondary text-xs">
               Choose a legal location. Existing equipment stays in place. Cancel
               leaves the unit unchanged.
             </p>
             {!preview.locations.some((candidate) => candidate.canFit) && (
-              <p role="alert" className="text-text-theme-primary text-sm">
+              <Notice>
                 No legal location has enough contiguous space. You can add it
                 unassigned and adjust the loadout in Critical Slots.
-              </p>
+              </Notice>
             )}
             {location && !option?.canFit && (
-              <p role="alert" className="text-text-theme-primary text-sm">
+              <Notice>
                 {option?.reason ?? 'This location is no longer available.'}
-              </p>
+              </Notice>
             )}
           </>
         )}
-        {error && (
-          <p role="alert" className="text-text-theme-primary text-sm">
-            {error}
-          </p>
-        )}
+        <Notice>{error}</Notice>
       </div>
     </Dialog>
   );

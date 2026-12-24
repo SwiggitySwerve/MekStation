@@ -108,6 +108,8 @@ export function getAllEquipmentItems(): IEquipmentItem[] {
       rulesLevel: weapon.rulesLevel,
       weight: weapon.weight,
       heat: weapon.heat,
+      damage: weapon.damage,
+      ranges: weapon.ranges,
       criticalSlots: weapon.criticalSlots,
       costCBills: weapon.costCBills,
       battleValue: weapon.battleValue,

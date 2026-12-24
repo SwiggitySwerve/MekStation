@@ -3,6 +3,10 @@ import { createHash } from 'node:crypto';
 
 import fixtures from './fixtures/unit-library-import.pinned.json';
 
+// The tests share one library and import the same pinned unit, so side by
+// side one of them would be told that the name is taken.
+test.describe.configure({ mode: 'default' });
+
 test('retains unsupported-family, malformed-source and server diagnostics with recovery @customizer', async ({
   page,
   request,
@@ -11,16 +15,20 @@ test('retains unsupported-family, malformed-source and server diagnostics with r
   await page.goto('/units');
   await page.getByRole('button', { name: 'Import Unit', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Import Unit', exact: true });
-  // Handheld weapons are owner-excluded and remain unsupported as BLK families expand.
-  await dialog.getByLabel('Unit file', { exact: true }).setInputFiles({
+  // Handheld weapons can be looked up in the catalog, never imported.
+  await dialog.getByLabel('Unit File', { exact: true }).setInputFiles({
     name: 'unsupported.blk',
     mimeType: 'text/plain',
-    buffer: Buffer.from('<UnitType>\nHandheldWeapon\n</UnitType>\n'),
+    buffer: Buffer.from(
+      '<UnitType>\nHandheldWeapon\n</UnitType>\n<Name>\nLight Laser Weapon\n</Name>\n<year>\n3055\n</year>\n<type>\nIS Level 4\n</type>\n<tonnage>\n6.0\n</tonnage>\n',
+    ),
   });
   await dialog.getByRole('button', { name: 'Import', exact: true }).click();
-  await expect(dialog.getByRole('alert')).toContainText('HandheldWeapon');
-  await dialog.getByRole('button', { name: 'Choose another file' }).click();
-  await dialog.getByLabel('Unit file', { exact: true }).setInputFiles({
+  await expect(dialog.getByRole('alert')).toContainText(
+    'handheld weapons are for look-up only',
+  );
+  await dialog.getByRole('button', { name: 'Choose Another File' }).click();
+  await dialog.getByLabel('Unit File', { exact: true }).setInputFiles({
     name: 'malformed.mtf',
     mimeType: 'text/plain',
     buffer: Buffer.from('not a unit'),
@@ -29,8 +37,8 @@ test('retains unsupported-family, malformed-source and server diagnostics with r
   await expect(dialog.getByRole('alert')).toContainText(
     /pars|missing|invalid/i,
   );
-  await dialog.getByRole('button', { name: 'Choose another file' }).click();
-  await dialog.getByLabel('Unit file', { exact: true }).setInputFiles({
+  await dialog.getByRole('button', { name: 'Choose Another File' }).click();
+  await dialog.getByLabel('Unit File', { exact: true }).setInputFiles({
     name: 'recovery.mtf',
     mimeType: 'text/plain',
     buffer: Buffer.from(fixtures.rows[0].base64, 'base64'),
@@ -98,7 +106,7 @@ test('imports pinned MTF and vehicle BLK into the library and reopens after relo
       ).toBeFocused();
       await page.keyboard.press('Tab');
       await expect(close).toBeFocused();
-      await dialog.getByLabel('Unit file', { exact: true }).setInputFiles({
+      await dialog.getByLabel('Unit File', { exact: true }).setInputFiles({
         name: source.path.split('/').pop()!,
         mimeType: 'text/plain',
         buffer,
@@ -204,7 +212,7 @@ test('imports a pinned battle armor BLK and opens it in the editor with its mani
       name: 'Import Unit',
       exact: true,
     });
-    await dialog.getByLabel('Unit file', { exact: true }).setInputFiles({
+    await dialog.getByLabel('Unit File', { exact: true }).setInputFiles({
       name: source.path.split('/').pop()!,
       mimeType: 'text/plain',
       buffer,
@@ -242,14 +250,14 @@ test('imports a pinned battle armor BLK and opens it in the editor with its mani
     await expect(library).toBeHidden();
     const shell = page.getByTestId('battlearmor-customizer');
     await expect(shell).toBeVisible();
-    await shell.getByRole('tab', { name: 'Chassis', exact: true }).click();
+    await shell.getByRole('tab', { name: 'Manipulators', exact: true }).click();
     // Pinned Java: left BAHeavyBattleClaw (after a searchlight), right BABasicManipulator.
     const manipulator = (label: string) =>
       shell.locator(`div:has(> label:text-is("${label}")) > select`);
     await expect(manipulator('Left Manipulator')).toHaveValue('Heavy Battle');
     await expect(manipulator('Right Manipulator')).toHaveValue('Basic');
     await page.screenshot({
-      path: testInfo.outputPath('imported-battle-armor-chassis.png'),
+      path: testInfo.outputPath('imported-battle-armor-manipulators.png'),
     });
   } finally {
     if (id) await request.delete(`/api/units/custom/${id}`);

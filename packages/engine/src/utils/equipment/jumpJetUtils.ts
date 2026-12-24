@@ -18,7 +18,10 @@ import {
 import { JumpJetType } from '@/utils/construction/movementCalculations';
 import { generateUUID } from '@/utils/uuid';
 
-import { createConfigurationMountedEquipment } from './configurationMountedEquipment';
+import {
+  createConfigurationMountedEquipment,
+  resizeConfigurationEquipment,
+} from './configurationMountedEquipment';
 import { JUMP_JET_EQUIPMENT_IDS } from './equipmentConstants';
 
 const JUMP_JET_FALLBACKS: Record<string, IMiscEquipment> = {
@@ -156,5 +159,21 @@ export function filterOutJumpJets(
 ): IMountedEquipmentInstance[] {
   return equipment.filter(
     (e) => !JUMP_JET_EQUIPMENT_IDS.includes(e.equipmentId),
+  );
+}
+
+/** The equipment with one jump jet of this type for each jump MP. */
+export function resizeJumpJetEquipment(
+  equipment: readonly IMountedEquipmentInstance[],
+  tonnage: number,
+  jumpMP: number,
+  jumpJetType: JumpJetType,
+): IMountedEquipmentInstance[] {
+  return resizeConfigurationEquipment(
+    equipment,
+    getJumpJetEquipmentId(tonnage, jumpJetType),
+    JUMP_JET_EQUIPMENT_IDS,
+    jumpMP,
+    (missing) => createJumpJetEquipmentList(tonnage, missing, jumpJetType),
   );
 }

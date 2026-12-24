@@ -410,10 +410,13 @@ export async function saveUnitToLibrary(request: {
  * Makes a stored version of a library unit its newest version; the server keeps
  * the one it replaces. An open editor tab still holds the older receipt, so its
  * next save is refused as stale instead of overwriting the restored version.
+ * `baseVersion` is the current version the caller was showing: the server
+ * refuses the restore if the unit has been saved since.
  */
 export function restoreLibraryVersion(
   unitId: string,
   version: number,
+  baseVersion: number,
 ): ReturnType<typeof customUnitApiService.revert> {
-  return customUnitApiService.revert(unitId, version);
+  return customUnitApiService.revert(unitId, version, undefined, baseVersion);
 }

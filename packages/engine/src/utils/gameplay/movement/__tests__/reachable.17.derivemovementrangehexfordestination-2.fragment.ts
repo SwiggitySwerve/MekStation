@@ -73,10 +73,27 @@ describe('deriveMovementRangeHexForDestination', () => {
       movementMode: 'walk',
     });
     expect(elevationProjection).toMatchObject({
-      reachable: false,
-      mpCost: 3,
-      terrainCost: 0,
+      reachable: true,
+      mpCost: 1,
       elevationDelta: 1,
+    });
+
+    // The next hex has its full price: 1 and 2 for the level.
+    const further = deriveMovementRangeHexForDestination(
+      southFacingUnit,
+      MovementType.Walk,
+      setHex(
+        createHexGrid({ radius: 5 }),
+        { q: 0, r: 2 },
+        TerrainType.Clear,
+        1,
+      ),
+      { ...cap, walkMP: 3, runMP: 3 },
+      { q: 0, r: 2 },
+    );
+    expect(further).toMatchObject({
+      reachable: false,
+      mpCost: 4,
       elevationCost: 2,
       movementInvalidReason: 'InsufficientMP',
     });

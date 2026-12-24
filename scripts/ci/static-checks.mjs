@@ -155,9 +155,10 @@ export const STATIC_CHECKS = [
   },
   {
     // The `a11y` Jest project: **/*.a11y.test.(ts|tsx).
+    // Naming the config lets the whole project start locally (jest.config.js).
     name: 'A11y Tests',
     run: [
-      'npx jest --selectProjects a11y --ci --maxWorkers=2 --cacheDirectory="$RUNNER_TEMP/jest-cache-a11y"',
+      'npx jest --config jest.config.js --selectProjects a11y --ci --maxWorkers=2 --cacheDirectory="$RUNNER_TEMP/jest-cache-a11y"',
     ],
     gates: ['code', 'web'],
     seconds: 50,

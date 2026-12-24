@@ -14,6 +14,10 @@ import {
 import { canUnitGoProne } from '@/utils/gameplay/gameSessionProne';
 import { getHeatAdjustedMovementCapability } from '@/utils/gameplay/movement/calculations';
 import { isMekStyleHullDownExitCapability } from '@/utils/gameplay/movement/hullDownExit';
+import {
+  mayMoveOnAfterFall,
+  mpSpentBeforeFall,
+} from '@/utils/gameplay/movement/movingOnAfterFall';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
 import { isStuckMovementBlocked } from '@/utils/gameplay/movement/stuckState';
 import {
@@ -213,4 +217,62 @@ export function resolveRunnerStandUpAttempt(
       },
     },
   };
+}
+
+/**
+ * A failed stand is a fall: try again while the unit may move on. The runner
+ * records no order for a stand in place, so it counts the MP here.
+ */
+export function resolveRunnerStandUps(
+  options: Parameters<typeof resolveRunnerStandUpAttempt>[0],
+  capability: IMovementCapability,
+): IGameState {
+  const { unitId } = options;
+  const spent = mpSpentBeforeFall(options.currentState.units[unitId]!);
+  const state = resolveRunnerStandUpAttempt(options);
+  const unit = state.units[unitId]!;
+  const after: IGameState = {
+    ...state,
+    units: {
+      ...state.units,
+      [unitId]: {
+        ...unit,
+        movingOnAfterFall: unit.prone
+          ? {
+              mpSpent: spent + getStandingCost(capability),
+              hexesMoved: unit.hexesMovedThisTurn,
+            }
+          : undefined,
+      },
+    },
+  };
+  return mayMoveOnAfterFall(after.units[unitId], capability)
+    ? resolveRunnerStandUps({ ...options, currentState: after }, capability)
+    : endRunnerMovingOn(after, unitId);
+}
+
+/** Forget the MP a finished move had used. */
+function endRunnerMovingOn(state: IGameState, unitId: string): IGameState {
+  const unit = state.units[unitId];
+  if (!unit?.movingOnAfterFall) return state;
+  const { movingOnAfterFall: _ended, ...rest } = unit;
+  return { ...state, units: { ...state.units, [unitId]: rest } };
+}
+
+/** A unit that fell on the way may move on: the runner has it stand. */
+export function resolveRunnerMovingOn(
+  options: Parameters<typeof resolveRunnerStandUpAttempt>[0],
+  capability: IMovementCapability,
+): IGameState {
+  const { currentState, optionalRules, unitId } = options;
+  const fallen = currentState.units[unitId]!;
+  return mayMoveOnAfterFall(fallen, capability) &&
+    canAttemptRunnerStandUp({
+      unit: fallen,
+      capability,
+      validationHeat: fallen.heat,
+      optionalRules,
+    })
+    ? resolveRunnerStandUps(options, capability)
+    : endRunnerMovingOn(currentState, unitId);
 }

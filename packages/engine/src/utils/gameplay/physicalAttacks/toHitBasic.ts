@@ -18,6 +18,7 @@ import {
   UPPER_ARM_PUNCH_MODIFIER,
   UPPER_LEG_KICK_MODIFIER,
 } from './constants';
+import { kickActuatorDestroyed } from './kickLeg';
 import { selectedArmActuatorDown } from './restrictionLimbValidationHelpers';
 import {
   canCharge,
@@ -146,7 +147,6 @@ export function calculateKickToHit(
   }
 
   const modifiers: IPhysicalModifier[] = [];
-  const actuators = input.componentDamage.actuators;
 
   // TWRulesUnits.java:48, KickAttackAction.java:317-322.
   if (input.muleKick) {
@@ -158,7 +158,7 @@ export function calculateKickToHit(
     modifiers.push({ name: 'Stomping infantry', value: 3, source: 'other' });
   }
 
-  if (actuators[ActuatorType.UPPER_LEG]) {
+  if (kickActuatorDestroyed(input, ActuatorType.UPPER_LEG)) {
     modifiers.push({
       name: 'Upper leg actuator destroyed',
       value: UPPER_LEG_KICK_MODIFIER,
@@ -166,7 +166,7 @@ export function calculateKickToHit(
     });
   }
 
-  if (actuators[ActuatorType.LOWER_LEG]) {
+  if (kickActuatorDestroyed(input, ActuatorType.LOWER_LEG)) {
     modifiers.push({
       name: 'Lower leg actuator destroyed',
       value: LOWER_LEG_KICK_MODIFIER,
@@ -174,7 +174,7 @@ export function calculateKickToHit(
     });
   }
 
-  if (actuators[ActuatorType.FOOT]) {
+  if (kickActuatorDestroyed(input, ActuatorType.FOOT)) {
     modifiers.push({
       name: 'Foot actuator destroyed',
       value: FOOT_KICK_MODIFIER,
@@ -217,11 +217,7 @@ export function calculateChargeToHit(
   const modifiers: IPhysicalModifier[] = [];
 
   appendCommonModifiers(modifiers, input);
-  appendPilotingDifferentialModifier(
-    modifiers,
-    input.pilotingSkill,
-    input.targetPilotingSkill,
-  );
+  appendPilotingDifferentialModifier(modifiers, input);
   appendPilotAdvantageModifiers(modifiers, input);
   appendDarknessPhysicalModifiers(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);
@@ -259,11 +255,7 @@ export function calculateDFAToHit(
 
   appendDfaTargetClassModifier(modifiers, input.targetUnitType);
   appendCommonModifiers(modifiers, input);
-  appendPilotingDifferentialModifier(
-    modifiers,
-    input.pilotingSkill,
-    input.targetPilotingSkill,
-  );
+  appendPilotingDifferentialModifier(modifiers, input);
   appendPilotAdvantageModifiers(modifiers, input);
   appendDarknessPhysicalModifiers(modifiers, input);
   appendFrogmanPhysicalModifier(modifiers, input);

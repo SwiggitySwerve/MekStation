@@ -6,17 +6,16 @@
 
 import React, { useMemo } from 'react';
 
-import { StatusItem } from '../tabs/StatusItem';
-import { BuildStateIcon, BuildStatusLabel } from './BuildStatusLabel';
+import { BuildStatusChip } from './BuildStatusChip';
 import { getBuildStatusSummary } from './buildStatusSummary';
 import {
-  familyBuildStatus,
   familyFieldDestinationLabel,
   toFamilyValidationIssue,
   type IFamilyBuildField,
   type IFamilyBuildIssue,
 } from './familyBuildGuidance';
 import { useBuildStatusPanel } from './useBuildStatusPanel';
+import { usePhoneSaveDetails } from './usePhoneSaveDetails';
 import { ValidationSummaryPanel } from './ValidationSummaryPanel';
 import {
   type FixDestination,
@@ -30,8 +29,6 @@ interface IFamilyBuildStatusProps {
   readonly issues: readonly IFamilyBuildIssue[];
   /** Opens the field's tab and focuses its control. */
   readonly onNavigate?: (field: IFamilyBuildField) => void;
-  readonly compact?: boolean;
-  readonly className?: string;
 }
 
 export function FamilyBuildStatus({
@@ -39,20 +36,18 @@ export function FamilyBuildStatus({
   unitName,
   issues,
   onNavigate,
-  compact = false,
-  className = '',
 }: IFamilyBuildStatusProps): React.ReactElement {
   const panel = useBuildStatusPanel();
-  const status = familyBuildStatus(issues);
+  const saveDetails = usePhoneSaveDetails();
+  const errorCount = issues.filter((i) => i.severity === 'error').length;
   const summary = getBuildStatusSummary(
     {
-      errorCount: status.errorCount,
-      warningCount: status.warningCount,
+      errorCount,
+      warningCount: issues.length - errorCount,
       infoCount: 0,
     },
     [],
   );
-  const label = summary.state === 'ready' ? status.text : summary.headline;
   const entries = useMemo(
     () =>
       issues.map((issue) => ({
@@ -76,42 +71,18 @@ export function FamilyBuildStatus({
       },
     ];
   };
-  const first = issues[0]?.message;
   return (
     <>
-      <button
-        type="button"
-        aria-haspopup="dialog"
-        aria-label={`Review ${familyLabel} checks, ${label}`}
-        title={first}
+      <BuildStatusChip
+        summary={summary}
+        aria-label={`Review ${familyLabel} checks, ${summary.headline}`}
+        title={issues[0]?.message}
         data-family-checks
         ref={panel.trigger}
         aria-expanded={panel.open}
         aria-controls={panel.open ? panel.panelProps.id : undefined}
         onClick={panel.toggle}
-        className={`hover:bg-surface-raised focus-visible:outline-accent min-h-11 rounded !p-0 focus-visible:outline-2 ${className}`}
-      >
-        {compact ? (
-          <span className="text-text-theme-secondary inline-flex items-center gap-1">
-            <span className="hidden sm:inline">Checks</span>
-            {summary.state === 'ready' ? (
-              <>
-                <BuildStateIcon state="ready" />
-                {status.text}
-              </>
-            ) : (
-              <BuildStatusLabel compact summary={summary} />
-            )}
-          </span>
-        ) : (
-          <StatusItem
-            label="Checks"
-            value={status.text}
-            subValue={status.status === 'success' ? 'Details' : 'Review'}
-            status={status.status}
-          />
-        )}
-      </button>
+      />
       {panel.open && (
         <ValidationSummaryPanel
           {...panel.panelProps}
@@ -123,6 +94,7 @@ export function FamilyBuildStatus({
           validationUnavailable={false}
           issueDestinations={destinations}
           noteDestinations={() => []}
+          details={saveDetails}
         />
       )}
     </>

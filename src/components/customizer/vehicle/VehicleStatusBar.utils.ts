@@ -46,22 +46,6 @@ export function getVehicleWeightStatus(
   return 'normal';
 }
 
-export function formatWeightFreePercent(
-  remaining: number | null,
-  tonnage: number,
-): string | undefined {
-  if (
-    remaining === null ||
-    !Number.isFinite(remaining) ||
-    !Number.isFinite(tonnage) ||
-    tonnage <= 0
-  ) {
-    return undefined;
-  }
-  const percent = Math.round((remaining / tonnage) * 100);
-  return `${percent === 0 ? 0 : percent}%`;
-}
-
 export interface VehicleWeightHintOptions {
   readonly kilogramStandard?: boolean;
   readonly isLoading?: boolean;

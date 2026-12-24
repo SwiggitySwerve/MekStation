@@ -2,6 +2,7 @@
 import { createPortal } from 'react-dom';
 
 import { trapFocus } from '@/components/ui/ModalOverlay';
+import { Notice } from '@/components/ui/Notice';
 
 import { type BuildStatusSummary } from './buildStatusSummary';
 import { type StatusPanelLayout } from './statusPanelLayout';
@@ -172,13 +173,12 @@ export function ValidationSummaryPanel({
         </ValidationPanelHeader>
         <div className="min-h-0 overflow-y-auto overscroll-contain">
           {validationUnavailable && (
-            <p
-              role="alert"
-              className="text-text-theme-primary px-4 py-3 text-sm"
-            >
-              Validation unavailable. Reopen the design to check it before
-              saving or exporting.
-            </p>
+            <div className="px-4 py-3">
+              <Notice>
+                Validation unavailable. Reopen the design to check it before
+                saving or exporting.
+              </Notice>
+            </div>
           )}
           {RULE_GROUPS.map(({ severity, title }) => {
             const group = shown.filter((item) => item.severity === severity);

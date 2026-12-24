@@ -75,9 +75,13 @@ export interface IMedicalCheckResult {
   /** Margin of success/failure (positive = success, negative = failure) */
   readonly margin: number;
 
-  /** Outcome of the medical check */
+  /**
+   * Outcome of the medical check. `treated` is Advanced Medical's ordinary
+   * treatment: the injury keeps its healing time.
+   */
   readonly outcome:
     | 'healed'
+    | 'treated'
     | 'no_change'
     | 'worsened'
     | 'permanent_healed'
@@ -178,6 +182,7 @@ export function isMedicalCheckResult(
     typeof result.margin === 'number' &&
     [
       'healed',
+      'treated',
       'no_change',
       'worsened',
       'permanent_healed',

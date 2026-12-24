@@ -31,6 +31,7 @@ import {
 import { cockpitPilotingModifiers } from './cockpitModifier';
 import { reactorShutdownPSRModifier } from './environmentFactories';
 import { legPilotingModifiers } from './legModifiers';
+import { getPSRTrigger, isTerrainPSR } from './psrTrigger';
 import { type IPSRModifier, PSRTrigger } from './types';
 
 export interface IPSRResolutionOptions extends Pick<
@@ -47,6 +48,10 @@ export interface IPSRResolutionOptions extends Pick<
   readonly isTripodMek?: boolean;
   readonly destroyedLocations?: readonly string[];
   readonly unitType?: string;
+  /** The unit sprinted this turn. */
+  readonly sprintedThisTurn?: boolean;
+  /** What the crew's campaign fatigue adds (`pilotingFatigueModifier`). */
+  readonly fatigueModifier?: number;
   readonly pilotingSkill?: number;
   /** False when nobody is awake to roll; the check then fails (`resolvePSR`). */
   readonly pilotConscious?: boolean;
@@ -77,6 +82,8 @@ interface INormalizedPSRResolutionOptions extends Pick<
   readonly isTripodMek?: boolean;
   readonly destroyedLocations?: readonly string[];
   readonly unitType?: string;
+  readonly sprintedThisTurn?: boolean;
+  readonly fatigueModifier?: number;
   readonly pilotingSkill?: number;
   readonly pilotConscious?: boolean;
   /** Recorded only for the cockpits that change a piloting roll. */
@@ -105,25 +112,6 @@ interface INormalizedPSRModifierInput extends INormalizedPSRResolutionOptions {
   readonly psr: IPendingPSR;
   readonly componentDamage: IComponentDamageState;
   readonly pilotWounds: number;
-}
-
-const TERRAIN_PSR_TRIGGERS = new Set<PSRTrigger>([
-  PSRTrigger.EnteringRubble,
-  PSRTrigger.RunningRoughTerrain,
-  PSRTrigger.MovingOnIce,
-  PSRTrigger.EnteringWater,
-  PSRTrigger.ExitingWater,
-  PSRTrigger.Skidding,
-  PSRTrigger.SwampBogDown,
-  PSRTrigger.BuildingCollapse,
-]);
-
-function getPSRTrigger(psr: IPendingPSR): PSRTrigger {
-  return (psr.reasonCode ?? psr.triggerSource) as PSRTrigger;
-}
-
-function isTerrainPSR(psr: IPendingPSR): boolean {
-  return TERRAIN_PSR_TRIGGERS.has(getPSRTrigger(psr));
 }
 
 function isReadonlyStringArray(
@@ -168,6 +156,8 @@ export function normalizeResolutionOptions(
     cockpitType: options.cockpitType,
     headSensorHits: options.headSensorHits,
     weatherModifiers: options.weatherModifiers,
+    sprintedThisTurn: options.sprintedThisTurn,
+    fatigueModifier: options.fatigueModifier,
   };
 }
 
@@ -202,6 +192,8 @@ function normalizeModifierInput(
       cockpitType: input.cockpitType,
       headSensorHits: input.headSensorHits,
       weatherModifiers: input.weatherModifiers,
+      sprintedThisTurn: input.sprintedThisTurn,
+      fatigueModifier: input.fatigueModifier,
     };
   }
 
@@ -255,6 +247,17 @@ export function calculatePSRModifiers(
   for (const { name, value } of input.weatherModifiers ?? []) {
     appendModifier(modifiers, name, value, 'weather');
   }
+  // Every piloting roll of a unit that sprinted takes +2 (Entity.java:8985,
+  // getBasePilotingRoll() at 8851 reads the unit's own move).
+  if (input.sprintedThisTurn) {
+    appendModifier(modifiers, 'Sprinting', 2, 'movement');
+  }
+  appendModifier(
+    modifiers,
+    'Pilot Fatigue',
+    input.fatigueModifier ?? 0,
+    'fatigue',
+  );
   appendAdditionalPSRModifier(psr, modifiers);
   appendQuirkModifier(input, modifiers);
   appendTriggerSpaModifiers(input, modifiers);
@@ -308,14 +311,10 @@ function appendCockpitModifiers(
   input: INormalizedPSRModifierInput,
   modifiers: IPSRModifier[],
 ): void {
+  const { sensorHits } = input.componentDamage;
   for (const { name, value } of cockpitPilotingModifiers({
-    cockpitType: input.cockpitType,
-    sensorHits: input.componentDamage.sensorHits,
-    headSensorHits: input.headSensorHits,
-    pilotAbilities: input.pilotAbilities,
-    neuralInterfaceMode: input.neuralInterfaceMode,
-    hasDNICockpitMod: input.hasDNICockpitMod,
-    isTripodMek: input.isTripodMek,
+    ...input,
+    sensorHits,
   })) {
     appendModifier(modifiers, name, value, 'cockpit');
   }

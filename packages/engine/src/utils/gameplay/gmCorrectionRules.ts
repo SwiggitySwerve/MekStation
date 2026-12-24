@@ -1,18 +1,27 @@
 import type {
+  IGameSession,
   IGameState,
+  IGameUnit,
   IGmCorrectionAppliedPayload,
   IHexGrid,
   IUnitGameState,
 } from '@/types/gameplay';
 
-import { Facing, GameStatus } from '@/types/gameplay';
+import { Facing, GameEventType, GamePhase, GameStatus } from '@/types/gameplay';
+import { torsoStructureMirror } from '@/types/gameplay/CombatLocationHelpers';
 
+import { phaseLockedActors } from './gameSessionActivation';
 import { coordToKey } from './hexMath';
 import { gridForForcedMovement } from './movement/occupancy';
 import { isGroundedDropShipOccupant } from './movement/stacking';
 import { getUnitOperability } from './unitOperability';
 
 const UNCHANGED = 'Enter a value that differs from the current one.';
+
+type Correction<F extends IGmCorrectionAppliedPayload['family']> = Extract<
+  IGmCorrectionAppliedPayload,
+  { readonly family: F }
+>;
 
 /** Units held to another unit, which moving alone would leave half linked. */
 function isLinked(state: IGameState, unit: IUnitGameState): boolean {
@@ -31,20 +40,163 @@ function isLinked(state: IGameState, unit: IUnitGameState): boolean {
   );
 }
 
+/** Events that show a unit has begun to act in a phase. */
+const DECLARATIONS: ReadonlySet<GameEventType> = new Set([
+  GameEventType.MovementDeclared,
+  GameEventType.AttackDeclared,
+  GameEventType.PhysicalAttackDeclared,
+]);
+
+function initiativeRefusal(
+  session: IGameSession,
+  { winner, firstMover }: Correction<'initiative'>,
+): string | undefined {
+  const state = session.currentState;
+  const { turn, phase } = state;
+  if (phase === GamePhase.Heat || phase === GamePhase.End)
+    return 'This turn has no unit activations left, so the order cannot change.';
+  const rolled = session.events.some(
+    (event) =>
+      event.turn === turn &&
+      (event.type === GameEventType.InitiativeRolled ||
+        event.type === GameEventType.InitiativeOrderSet),
+  );
+  // Without alternating turns, leaving the initiative phase rolls again.
+  if (!rolled || (phase === GamePhase.Initiative && !state.sequencedTurns))
+    return 'Initiative has not been rolled for this turn.';
+  if (
+    phaseLockedActors(session).size > 0 ||
+    session.events.some(
+      (event) =>
+        event.turn === turn &&
+        event.phase === phase &&
+        DECLARATIONS.has(event.type),
+    )
+  )
+    return 'A unit has already acted in this phase, so the order cannot change.';
+  return winner === state.initiativeWinner && firstMover === state.firstMover
+    ? UNCHANGED
+    : undefined;
+}
+
+function objectiveRefusal(
+  state: IGameState,
+  { objectiveId, controlSide, holdProgress }: Correction<'objective'>,
+): string | undefined {
+  const marker = Object.values(state.objectives ?? {}).find(
+    (held) => held.id === objectiveId,
+  );
+  if (!marker) return `There is no objective "${objectiveId}" in this battle.`;
+  const most = Math.max(0, marker.holdTurnsRequired - 1);
+  if (
+    !Number.isSafeInteger(holdProgress) ||
+    holdProgress < 0 ||
+    holdProgress > most
+  )
+    return `Turns held must be a whole number, 0 to ${most}: a correction never itself wins the battle.`;
+  return controlSide === marker.controlSide &&
+    holdProgress === marker.holdProgress
+    ? UNCHANGED
+    : undefined;
+}
+
+/**
+ * Armor and structure at one location, now and as built. Only BattleMechs
+ * and vehicles keep both by location; other kinds give the refusal instead.
+ * A location the unit does not have has no built values.
+ */
+function locationValues(
+  unit: IUnitGameState,
+  built: IGameUnit | undefined,
+  location: string,
+) {
+  const combat = unit.combatState;
+  if (combat && combat.kind !== 'vehicle') return undefined;
+  const now: {
+    readonly armor: Readonly<Record<string, number>>;
+    readonly structure: Readonly<Record<string, number>>;
+  } = combat ? combat.state : unit;
+  const full = combat
+    ? built?.vehicleInit
+    : built && {
+        armor: built.armorByLocation,
+        structure: built.structureByLocation,
+      };
+  // A rear torso location shares the front's structure.
+  const front =
+    !combat && location.endsWith('_rear')
+      ? (torsoStructureMirror(location) ?? location)
+      : location;
+  const fullArmor: Readonly<Record<string, number>> = full?.armor ?? {};
+  const fullStructure: Readonly<Record<string, number>> = full?.structure ?? {};
+  return {
+    armor: now.armor[location],
+    structure: now.structure[front],
+    maxArmor: fullArmor[location],
+    maxStructure: fullStructure[front],
+    destroyed:
+      unit.destroyedLocations.includes(location) ||
+      unit.destroyedLocations.includes(front),
+  };
+}
+
+function damageRefusal(
+  session: IGameSession,
+  unit: IUnitGameState,
+  { location, armor, structure }: Correction<'damage'>,
+): string | undefined {
+  const values = locationValues(
+    unit,
+    session.units.find((built) => built.id === unit.id),
+    location,
+  );
+  if (!values)
+    return 'Damage can be corrected only on BattleMechs and vehicles.';
+  const { maxArmor, maxStructure } = values;
+  if (maxArmor === undefined || maxStructure === undefined)
+    return `This unit has no "${location}" location with recorded armor and structure.`;
+  if (values.destroyed || !values.structure)
+    return 'A correction neither destroys nor restores a location, and this one is destroyed.';
+  if (!Number.isSafeInteger(armor) || armor < 0 || armor > maxArmor)
+    return `Armor must be a whole number, 0 to ${maxArmor}.`;
+  if (
+    !Number.isSafeInteger(structure) ||
+    structure < 1 ||
+    structure > maxStructure
+  )
+    return `Structure must be a whole number, 1 to ${maxStructure}: a correction neither destroys nor restores a location.`;
+  return armor === values.armor && structure === values.structure
+    ? UNCHANGED
+    : undefined;
+}
+
 /**
  * Why a GM correction cannot be applied to this battle, or undefined when it
  * can. The preview and the engine both ask here.
  */
 export function getGmCorrectionRefusal(
-  state: IGameState,
+  session: IGameSession,
   grid: IHexGrid,
   correction: IGmCorrectionAppliedPayload,
 ): string | undefined {
+  const state = session.currentState;
   if (state.status !== GameStatus.Active) return 'Game is not active';
+  if (correction.family === 'initiative')
+    return initiativeRefusal(session, correction);
+  if (correction.family === 'objective')
+    return objectiveRefusal(state, correction);
   const unit = state.units[correction.unitId];
   if (!unit) return `Unit "${correction.unitId}" is not in this battle.`;
   if (!getUnitOperability(unit).onField)
     return 'This unit has left the battle.';
+
+  if (correction.family === 'damage')
+    return damageRefusal(session, unit, correction);
+
+  if (correction.family === 'rescue')
+    return isLinked(state, unit)
+      ? 'This unit is linked to another unit and cannot be rescued.'
+      : undefined;
 
   if (correction.family === 'heat') {
     if (unit.combatState && unit.combatState.kind !== 'aero')

@@ -4,7 +4,7 @@
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContract } from '@/types/campaign/Mission';
-import type { IPrisoner } from '@/types/campaign/Prisoner';
+import type { IFallenCaptive, IPrisoner } from '@/types/campaign/Prisoner';
 import type {
   ICombatOutcome,
   IUnitCombatDelta,
@@ -12,6 +12,7 @@ import type {
 import type { IGameCreatedPayload } from '@/types/gameplay';
 
 import { readDeltaExitReason } from '@/lib/battle-session/outcome/deltaExitReason';
+import { CampaignType } from '@/types/campaign/CampaignType';
 import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
 import { isContract } from '@/types/campaign/Mission';
 import {
@@ -22,6 +23,13 @@ import { GameEventType, GameSide } from '@/types/gameplay';
 
 import { generateRandomName } from '../markets/personnelMarket';
 import { createKeyedRandom, type RandomFn } from '../utils/campaignRng';
+import {
+  bondsmanDate,
+  capturingForce,
+  defectionChance,
+  isClanFaction,
+  rollFate,
+} from './fate';
 
 /**
  * 8, -1 for holding the field, +4 for a pilot going to ground, -1 for VTOLs
@@ -30,9 +38,6 @@ import { createKeyedRandom, type RandomFn } from '../utils/campaignRng';
 const CAPTURE_TARGET = 10;
 /** Two tries at an ejected pilot (CapturePrisoners.java:81). */
 const CAPTURE_ATTEMPTS = 2;
-/** 1 in 100, 1 in 80 from mercenaries (CapturePrisoners.java:83-84,365-389). */
-const DEFECTION_CHANCE = 100;
-const MERCENARY_DEFECTION_CHANCE = 80;
 
 const die = (random: RandomFn): number => Math.floor(random() * 6) + 1;
 
@@ -100,47 +105,83 @@ function isCaptured(
 }
 
 /**
- * The campaign's prisoners after this battle, or nothing to change. Needs a
+ * The campaign fields after this battle's captures, or nothing to change: the
+ * new prisoners and bondsmen, and those who took their own life. Needs a
  * contract, a win and prisoner events on. Rolls come from the campaign seed,
- * the match and the unit, so applying a match again takes the same people.
+ * the match and the unit, so applying a match again takes the same people;
+ * the dice for a warrior's fate have a stream of their own.
  */
 export function capturePrisoners(
   campaign: ICampaign,
   outcome: ICombatOutcome,
   playerWon: boolean,
-): { readonly prisoners?: readonly IPrisoner[] } {
+): Partial<Pick<ICampaign, 'prisoners' | 'prisonerCustody'>> {
   const contract = captureContract(campaign, outcome);
   if (!playerWon || !contract) return {};
   const created = outcome.report.log.find(
     (event) => event.type === GameEventType.GameCreated,
   )?.payload as IGameCreatedPayload | undefined;
-  const chance = /^merc/i.test(contract.targetId)
-    ? MERCENARY_DEFECTION_CHANCE
-    : DEFECTION_CHANCE;
+  const faction = contract.targetId;
+  const captor = capturingForce(campaign);
   const held = campaign.prisoners ?? [];
+  const before = campaign.prisonerCustody?.fallen ?? [];
+  const fallen: IFallenCaptive[] = [];
   const taken = outcome.unitDeltas.flatMap((delta): IPrisoner[] => {
     const id = `prisoner-${outcome.matchId}-${delta.unitId}`;
     const random = createKeyedRandom(campaign, id);
     if (
       delta.side !== GameSide.Opponent ||
-      held.some((one) => one.id === id) ||
+      [...held, ...before].some((one) => one.id === id) ||
       !isCaptured(outcome, delta, random)
     )
       return [];
     const unit = created?.units.find((one) => one.id === delta.unitId);
+    // A battle records no enemy pilot names.
+    const name = generateRandomName(random);
+    const fateRandom = createKeyedRandom(campaign, `${id}:fate`);
+    const fate = rollFate(
+      faction,
+      captor,
+      campaign.currentDate.getUTCFullYear(),
+      fateRandom,
+    );
+    if (fate === 'seppuku' || fate === 'bondsref') {
+      fallen.push({ id, name, faction, how: fate });
+      return [];
+    }
+    // A Clan offers its prisoners no way over, and a Clan warrior who would
+    // change sides becomes a bondsman (CapturePrisoners.java:249-260).
+    const wouldJoin =
+      captor !== CampaignType.CLAN &&
+      Math.floor(random() * defectionChance(faction, captor)) === 0;
+    const bondsman =
+      fate === 'bondsman' || (wouldJoin && isClanFaction(faction));
     return [
       {
         id,
-        // A battle records no enemy pilot names.
-        name: generateRandomName(random),
-        faction: contract.targetId,
+        name,
+        faction,
         ...(unit && { gunnery: unit.gunnery, piloting: unit.piloting }),
         capturedOn: campaign.currentDate.toISOString().slice(0, 10),
         matchId: outcome.matchId,
         contractId: contract.id,
-        willingToDefect: Math.floor(random() * chance) === 0,
+        willingToDefect: wouldJoin && !bondsman,
+        ...(delta.pilotState.wounds > 0 && {
+          wounds: delta.pilotState.wounds,
+        }),
+        ...(bondsman && {
+          bondsmanFrom: bondsmanDate(campaign.currentDate, fateRandom),
+        }),
       },
     ];
   });
-  return taken.length ? { prisoners: [...held, ...taken] } : {};
+  return {
+    ...(taken.length && { prisoners: [...held, ...taken] }),
+    ...(fallen.length && {
+      prisonerCustody: {
+        ...campaign.prisonerCustody,
+        fallen: [...before, ...fallen],
+      },
+    }),
+  };
 }

@@ -9,6 +9,7 @@ import {
   administrationSkill,
   isAdministrator,
 } from '@/lib/campaign/personnel/supportSkills';
+import { capturingForce } from '@/lib/campaign/prisoners/fate';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
 import { AtBContractType } from '@/types/campaign/contracts/contractTypes';
@@ -109,6 +110,6 @@ export function getHostileTerritoryModifier({ missions }: ICampaign): number {
     : 0;
 }
 
-export function getPirateModifier({ campaignType }: ICampaign): number {
-  return campaignType === CampaignType.PIRATE ? 1 : 0;
+export function getPirateModifier(campaign: ICampaign): number {
+  return capturingForce(campaign) === CampaignType.PIRATE ? 1 : 0;
 }

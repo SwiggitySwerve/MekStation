@@ -10,7 +10,9 @@ export type EdgeBattleMechTriggerType =
   | 'edge_when_tac'
   | 'edge_when_ko'
   | 'edge_when_aero_ko'
-  | 'edge_when_explosion';
+  | 'edge_when_explosion'
+  | 'edge_when_uac_jams_or_malfunctions'
+  | 'edge_when_risc_fail';
 
 type RepresentedBattleMechEdgeTriggerType =
   | EdgeBattleMechTriggerType
@@ -77,6 +79,14 @@ export const EDGE_TRIGGERS: Record<
     name: 'MASC / Supercharger Failure',
     description: 'Reroll a MASC or supercharger failure check',
   },
+  edge_when_uac_jams_or_malfunctions: {
+    name: 'Autocannon Jam',
+    description: 'Reroll the attack roll that jams an autocannon',
+  },
+  edge_when_risc_fail: {
+    name: 'RISC Malfunction',
+    description: 'Reroll the attack roll that blows up a RISC pulse module',
+  },
   edge_when_aero_alt_loss: {
     name: 'Aero Altitude Loss',
     description: 'Reroll an aerospace altitude-loss check',
@@ -109,6 +119,8 @@ export const REPRESENTED_BATTLEMECH_EDGE_TRIGGERS = [
   'edge_when_ko',
   'edge_when_explosion',
   'edge_when_masc_fails',
+  'edge_when_uac_jams_or_malfunctions',
+  'edge_when_risc_fail',
 ] as const satisfies readonly RepresentedBattleMechEdgeTriggerType[];
 
 export const OUT_OF_SCOPE_AEROSPACE_EDGE_TRIGGERS = [
@@ -264,5 +276,36 @@ export function resolveEdgeBattleMechTrigger(
     trigger,
     edgeState: nextEdgeState,
     edgePointsRemaining: nextEdgeState.remainingPoints,
+  };
+}
+
+/**
+ * Edge on a weapon's own check of its attack roll: with the trigger and a
+ * point left, one is spent and two new dice are rolled
+ * (UltraWeaponHandler.java:223-239, EnergyWeaponHandler.java:83-100). The
+ * caller judges the new roll against the same range. No dice are drawn
+ * otherwise.
+ */
+export function rerollAttackCheck(
+  unit: {
+    readonly id: string;
+    readonly abilities?: readonly string[];
+    readonly edgePointsRemaining?: number;
+  },
+  trigger: 'edge_when_uac_jams_or_malfunctions' | 'edge_when_risc_fail',
+  d6: () => number,
+):
+  | {
+      readonly roll: number;
+      readonly edgeTrigger: EdgeBattleMechTriggerType;
+      readonly edgePointsRemaining: number;
+    }
+  | undefined {
+  const points = unit.edgePointsRemaining ?? 0;
+  if (!unit.abilities?.includes(trigger) || points <= 0) return undefined;
+  return {
+    roll: d6() + d6(),
+    edgeTrigger: trigger,
+    edgePointsRemaining: points - 1,
   };
 }

@@ -161,7 +161,7 @@ describe('ServerMatchHost lobby intents', () => {
               kind: 'Error',
               code: 'INVALID_INTENT',
               intentId: 'status-refusal',
-              reason: 'Intent could not be applied.',
+              reason: 'That order is not possible now.',
             }),
           ]);
           expect(await store.getMatchMeta(matchId)).toEqual(before);
@@ -277,7 +277,7 @@ describe('ServerMatchHost lobby intents', () => {
         kind: 'Error',
         code: 'INVALID_INTENT',
         intentId: 'launch-race',
-        reason: 'Intent could not be applied.',
+        reason: 'That order is not possible now.',
       }),
     ]);
     expect((await store.getMatchMeta(matchId)).status).toBe('completed');
@@ -308,7 +308,7 @@ describe('ServerMatchHost lobby intents', () => {
         kind: 'Error',
         code: 'INVALID_INTENT',
         intentId: 'launch-refused',
-        reason: 'Intent could not be applied.',
+        reason: 'That order is not possible now.',
       }),
     ]);
     expect(warn).toHaveBeenCalledWith(

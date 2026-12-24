@@ -6,12 +6,15 @@
  */
 import type { IWeapon } from '@/simulation/ai/types';
 
+import { SeededRandom } from '@/simulation/core/SeededRandom';
+import { runHeatPhase } from '@/simulation/runner/phases';
 import { applyHeatInducedAmmoExplosions } from '@/simulation/runner/phases/heatAmmoExplosions';
 import { applyCritAmmoExplosions } from '@/simulation/runner/phases/weaponAttackAmmoExplosions';
 import {
   GameEventType,
   GamePhase,
   GameSide,
+  type IAmmoExplosionPayload,
   type IDamageAppliedPayload,
   type IGameEvent,
   type IGameSession,
@@ -19,6 +22,7 @@ import {
   type IUnitGameState,
 } from '@/types/gameplay';
 
+import { CAPPED_AMMO_EXPLOSIONS } from '../ammoTracking';
 import {
   buildCriticalSlotManifest,
   type CriticalHitEvent,
@@ -37,7 +41,11 @@ const BIN = 'bin-1';
 
 interface IScenario {
   readonly location: string;
-  readonly level: 'case' | 'case_ii';
+  readonly level: 'none' | 'case' | 'case_ii';
+  /** The house rule that caps what an explosion does. */
+  readonly capped?: boolean;
+  /** Structure and protection of the centre torso behind the location. */
+  readonly inner?: { readonly structure?: number; readonly level?: 'case' };
   /** One round, so this is the explosion's whole damage. */
   readonly damage: number;
   readonly armor: number;
@@ -47,6 +55,9 @@ interface IScenario {
   readonly currentArmor?: number;
   readonly secondBin?: boolean;
 }
+
+const rulesOf = (scenario: IScenario): string[] =>
+  scenario.capped ? [CAPPED_AMMO_EXPLOSIONS] : [];
 
 function sessionFor(scenario: IScenario): IGameSession {
   const { location } = scenario;
@@ -58,7 +69,7 @@ function sessionFor(scenario: IScenario): IGameSession {
       mapRadius: 5,
       turnLimit: 0,
       victoryConditions: ['elimination'],
-      optionalRules: [],
+      optionalRules: rulesOf(scenario),
     },
     [GameSide.Player, GameSide.Opponent].map((side) => ({
       id: side === GameSide.Player ? 'attacker' : 'target',
@@ -73,8 +84,16 @@ function sessionFor(scenario: IScenario): IGameSession {
         [location]: scenario.armor,
         ...rear,
       },
-      structureByLocation: { center_torso: 21, [location]: scenario.structure },
-      caseProtection: { [location]: scenario.level },
+      structureByLocation: {
+        center_torso: scenario.inner?.structure ?? 21,
+        [location]: scenario.structure,
+      },
+      caseProtection: {
+        ...(scenario.level === 'none' ? {} : { [location]: scenario.level }),
+        ...(scenario.inner?.level
+          ? { center_torso: scenario.inner.level }
+          : {}),
+      },
       ammoConstruction: bins.map((binId) => ({
         binId,
         weaponType: 'AC/20',
@@ -226,6 +245,7 @@ const SITES: ReadonlyArray<readonly [string, Site]> = [
         d6Roller: d6Stream(dice),
         weaponsByUnit: new Map([['target', weaponsFor(scenario)]]),
         manifestsByUnit: manifests,
+        optionalRules: rulesOf(scenario),
         critUnitDestroyed: false,
         critDestructionCause: undefined,
       });
@@ -253,6 +273,7 @@ const SITES: ReadonlyArray<readonly [string, Site]> = [
         d6Roller: d6Stream([1, 1, ...dice]),
         unitWeapons: weaponsFor(scenario),
         manifestsByUnit: manifests,
+        optionalRules: rulesOf(scenario),
       });
       return {
         unit: currentState.units.target,
@@ -398,4 +419,118 @@ describe.each(SITES)('explosion containment: %s', (_name, explode) => {
     expect(outcome.unit.structure.center_torso).toBe(21);
     expect(outcome.unit.destroyed).toBe(false);
   });
+});
+
+/** MegaMek 48fcb2f64a1b CoreRulesExplosions.java:57-111, CoreRulesPilot.java:188. */
+describe.each(SITES)('capped explosions: %s', (_name, explode) => {
+  const torso = {
+    location: 'right_torso',
+    armor: 20,
+    rear: 15,
+    structure: 30,
+    capped: true,
+    damage: 100,
+  } as const;
+  const limitOf = (outcome: IOutcome) =>
+    outcome.events
+      .filter((event) => event.type === GameEventType.AmmoExplosion)
+      .map((event) => (event.payload as IAmmoExplosionPayload).reducedTo);
+
+  it('without CASE does 20 to the structure and blows out all rear armor', () => {
+    const outcome = explode({ ...torso, level: 'none' }, []);
+
+    expect(damageTo(outcome)).toEqual([
+      ['right_torso_rear', 15],
+      ['right_torso', 20],
+    ]);
+    expect(outcome.unit.armor.right_torso).toBe(20);
+    expect(outcome.unit.structure.right_torso).toBe(10);
+    expect(limitOf(outcome)).toEqual([20]);
+  });
+
+  it('with CASE does 10 to the structure and at most 10 to the rear armor', () => {
+    const outcome = explode({ ...torso, level: 'case' }, []);
+
+    expect(damageTo(outcome)).toEqual([
+      ['right_torso_rear', 10],
+      ['right_torso', 10],
+    ]);
+    expect(outcome.unit.structure.right_torso).toBe(20);
+    expect(limitOf(outcome)).toEqual([10]);
+  });
+
+  it('leaves a small explosion and the armor alone', () => {
+    const outcome = explode({ ...torso, level: 'none', damage: 20 }, []);
+
+    expect(damageTo(outcome)).toEqual([['right_torso', 20]]);
+    expect(outcome.unit.armor.right_torso_rear).toBe(15);
+  });
+
+  it('carries only the rest of the 20 inward when the location is lost', () => {
+    const outcome = explode({ ...torso, level: 'none', structure: 12 }, []);
+
+    expect(outcome.unit.destroyedLocations).toContain('right_torso');
+    expect(outcome.unit.structure.center_torso).toBe(13);
+    expect(outcome.unit.destroyed).toBe(false);
+    expect(
+      outcome.events
+        .filter((event) => event.type === GameEventType.TransferDamage)
+        .map((event) => event.payload),
+    ).toEqual([
+      expect.objectContaining({
+        fromLocation: 'right_torso',
+        toLocation: 'center_torso',
+        damage: 8,
+      }),
+    ]);
+  });
+
+  it('caps what is carried inward by the CASE of the next location', () => {
+    const outcome = explode(
+      { ...torso, level: 'none', structure: 5, inner: { level: 'case' } },
+      [],
+    );
+
+    expect(outcome.unit.structure.center_torso).toBe(11);
+  });
+
+  it.each([
+    [true, 1],
+    [false, 2],
+  ] as const)('capped %s wounds the pilot %i time(s)', (capped, wounds) => {
+    const outcome = explode({ ...torso, level: 'case', capped }, []);
+
+    expect(outcome.unit.pilotWounds).toBe(wounds);
+    if (!capped) expect(limitOf(outcome)).toEqual([undefined]);
+  });
+});
+
+it('the simulator plays its heat phase by the capped explosions of the battle', () => {
+  const scenario: IScenario = {
+    location: 'right_torso',
+    level: 'none',
+    damage: 100,
+    armor: 20,
+    rear: 15,
+    structure: 30,
+  };
+  const { currentState } = sessionFor(scenario);
+  const events: IGameEvent[] = [];
+  const state = runHeatPhase({
+    state: {
+      ...currentState,
+      phase: GamePhase.Heat,
+      units: {
+        ...currentState.units,
+        target: { ...currentState.units.target, heat: 80 },
+      },
+    },
+    events,
+    gameId: currentState.gameId,
+    random: new SeededRandom(1),
+    weaponsByUnit: new Map([['target', weaponsFor(scenario)]]),
+    optionalRules: [CAPPED_AMMO_EXPLOSIONS],
+  });
+
+  expect(state.units.target.structure.right_torso).toBe(10);
 });

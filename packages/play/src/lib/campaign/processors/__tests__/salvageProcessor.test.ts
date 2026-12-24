@@ -13,6 +13,7 @@ import {
   serializeCampaign,
   deserializeCampaignBody,
 } from '@/lib/campaign/persistence';
+import { getCanonicalUnitService } from '@/services/units/CanonicalUnitService';
 import {
   type ICampaign,
   createDefaultCampaignOptions,
@@ -30,6 +31,9 @@ import {
 } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
+import locust from '../../../../../../../public/data/units/battlemechs/1-age-of-war/standard/Locust LCT-1V.json';
+import { unitNewPrice } from '../../maxState/unitNewPrice';
+import { loadWreckDesigns } from '../../salvage/wreckDesigns';
 import {
   applySalvage,
   salvageProcessor,
@@ -291,5 +295,117 @@ describe('salvageProcessor (day pipeline)', () => {
     const result = salvageProcessor.process(campaign, campaign.currentDate);
     expect(result.events).toHaveLength(0);
     expect(result.campaign).toBe(campaign);
+  });
+});
+
+describe("salvageProcessor - a hosted battle's opponent prices", () => {
+  const wreck = makeDelta({
+    unitRef: 'atlas-as7-d',
+    finalStatus: UnitFinalStatus.Damaged,
+  });
+  const prices = {
+    'atlas-as7-d': {
+      cBills: 9_626_000,
+      priceGroup: 'innerSphereUnit' as const,
+    },
+  };
+  const hosted = makeOutcome({
+    unitDeltas: [wreck],
+    opponentNewPrices: prices,
+  });
+
+  const contract = createContract({
+    id: 'contract-1',
+    name: 'Test',
+    employerId: 'davion',
+    targetId: 'liao',
+    salvageRights: 'Integrated',
+  });
+
+  /** The campaign with `outcome` queued, saved and loaded again. */
+  function reloaded(outcome: ICombatOutcome): ICampaignWithSalvageState {
+    const queued = makeCampaign(contract, {
+      pendingBattleOutcomes: [outcome],
+    });
+    return deserializeCampaignBody(
+      JSON.parse(JSON.stringify(serializeCampaign(queued))),
+    );
+  }
+
+  const awarded = (campaign: ICampaign) =>
+    (campaign as ICampaignWithSalvageState).salvageAllocations?.['match-1']
+      ?.pool.candidates;
+
+  it('values the queued wreck as solo settlement does, after a reload', () => {
+    const day = salvageProcessor.process(reloaded(hosted), new Date());
+    // Solo settlement hands the same prices to `applySalvage` directly.
+    const solo = applySalvage(
+      makeOutcome({ unitDeltas: [wreck] }),
+      makeCampaign(contract),
+      undefined,
+      prices,
+    );
+    expect(awarded(day.campaign)).toEqual(awarded(solo.campaign));
+    expect(awarded(day.campaign)?.[0]?.originalValue).toBe(9_626_000);
+  });
+
+  it('keeps the estimate for an outcome without prices', () => {
+    const unpriced = makeOutcome({ unitDeltas: [wreck] });
+    const day = salvageProcessor.process(reloaded(unpriced), new Date());
+    const direct = applySalvage(unpriced, makeCampaign(contract));
+    expect(awarded(day.campaign)).toEqual(awarded(direct.campaign));
+    expect(awarded(day.campaign)?.[0]?.originalValue).not.toBe(9_626_000);
+  });
+});
+
+describe('salvageProcessor - a battle played in this browser', () => {
+  const contract = createContract({
+    id: 'contract-1',
+    name: 'Test',
+    employerId: 'davion',
+    targetId: 'liao',
+    salvageRights: 'Integrated',
+  });
+  const wreckOf = async (unitRef: string) => {
+    const outcome = makeOutcome({
+      unitDeltas: [
+        makeDelta({ unitRef, finalStatus: UnitFinalStatus.Destroyed }),
+      ],
+    });
+    await loadWreckDesigns([outcome]);
+    const { campaign } = salvageProcessor.process(
+      makeCampaign(contract, { pendingBattleOutcomes: [outcome] }),
+      new Date(),
+    );
+    return (campaign as ICampaignWithSalvageState).salvageAllocations?.[
+      outcome.matchId
+    ]?.pool.candidates[0];
+  };
+  afterEach(() => jest.restoreAllMocks());
+
+  it('names and prices the wreck by its design, read once', async () => {
+    const read = jest
+      .spyOn(getCanonicalUnitService(), 'getById')
+      .mockResolvedValue(locust as never);
+    const wreck = await wreckOf('locust-lct-1v');
+    expect(wreck).toMatchObject({
+      designation: 'Locust LCT-1V',
+      originalValue: unitNewPrice(locust)?.cBills,
+    });
+    expect(wreck?.originalValue).not.toBe(2_500_000);
+    await wreckOf('locust-lct-1v');
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the estimate for a design that cannot be read, and tries again', async () => {
+    const read = jest
+      .spyOn(getCanonicalUnitService(), 'getById')
+      .mockRejectedValue(new Error('offline'));
+    expect(await wreckOf('gone-1')).toMatchObject({
+      designation: 'Unknown Mech',
+      originalValue: 2_500_000,
+    });
+    await wreckOf('gone-1');
+    expect(read).toHaveBeenCalledTimes(2);
   });
 });

@@ -1,5 +1,5 @@
 /** Confirms a restore, and shows why the server refused one. */
-import { Button } from '@/components/ui';
+import { Button, Notice } from '@/components/ui';
 import { Dialog } from '@/components/ui/Dialog';
 
 import type { IRestoreVersion } from './useVersionHistory';
@@ -23,7 +23,7 @@ export function VersionHistoryRestoreDialog({
       preventClose={busy}
       title="Restore Version"
       footer={
-        <div className="flex flex-wrap justify-end gap-2">
+        <>
           <Button
             type="button"
             variant="secondary"
@@ -40,21 +40,14 @@ export function VersionHistoryRestoreDialog({
           >
             Restore Version {version}
           </Button>
-        </div>
+        </>
       }
     >
       <p className="text-text-theme-primary text-sm">
         A new version is made from version {version}, and the current version{' '}
         {currentVersion} stays in the history.
       </p>
-      {error && (
-        <p
-          role="alert"
-          className="mt-3 text-sm [overflow-wrap:anywhere] text-red-400"
-        >
-          {error}
-        </p>
-      )}
+      <Notice className="mt-3">{error}</Notice>
     </Dialog>
   );
 }

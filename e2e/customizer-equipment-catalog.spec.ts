@@ -851,7 +851,10 @@ test('catalog rows stay dense and column-aligned on desktop and mobile @customiz
   await expect(wide).toHaveAttribute('aria-pressed', 'false');
   await expectColumnsAligned(page, rows.first());
   await noDocumentOverflow(page);
-  await search.fill(longest.name);
+  // A shared name carries its technology after a comma in the label.
+  await search.fill(
+    longest.name.replace(/, (Inner Sphere|Clan|Inner Sphere and Clan)$/, ''),
+  );
   const longRow = page.getByTestId('equipment-catalog-row').first();
   await expect(
     longRow.getByRole('button', {

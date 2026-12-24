@@ -9,8 +9,17 @@ import React, { useState, useMemo } from 'react';
 
 import type { UnitFamily } from '@/types/unit/UnitIndex';
 
-import { Card, Badge, Button, Input } from '@/components/ui';
-import { ModalOverlay } from '@/components/ui/ModalOverlay';
+import {
+  Badge,
+  Button,
+  Checkbox,
+  Dialog,
+  EmptyState,
+  SearchField,
+  Select,
+  TechBaseBadge,
+} from '@/components/ui';
+import { TechBase } from '@/types/enums/TechBase';
 import {
   buildNormalizedUnitReferenceSet,
   isUnitReferenceAssigned,
@@ -53,40 +62,40 @@ export interface UnitSelectorProps {
 }
 
 // =============================================================================
-// Helper Functions
+// Filter Choices
 // =============================================================================
 
-function getWeightClassVariant(
-  weightClass: string,
-): 'emerald' | 'amber' | 'orange' | 'red' | 'muted' {
-  switch (weightClass.toLowerCase()) {
-    case 'light':
-      return 'emerald';
-    case 'medium':
-      return 'amber';
-    case 'heavy':
-      return 'orange';
-    case 'assault':
-      return 'red';
-    default:
-      return 'muted';
-  }
-}
+const WEIGHT_CLASS_OPTIONS = [
+  { value: 'all', label: 'All' },
+  { value: 'light', label: 'Light' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'heavy', label: 'Heavy' },
+  { value: 'assault', label: 'Assault' },
+];
 
-function getTechBaseVariant(
-  techBase: string,
-): 'cyan' | 'emerald' | 'violet' | 'muted' {
-  switch (techBase.toLowerCase()) {
-    case 'clan':
-      return 'cyan';
-    case 'is':
-      return 'emerald';
-    case 'mixed':
-      return 'violet';
-    default:
-      return 'muted';
-  }
-}
+const TECH_BASE_OPTIONS = [
+  { value: 'all', label: 'All' },
+  { value: 'is', label: 'Inner Sphere' },
+  { value: 'clan', label: 'Clan' },
+  { value: 'mixed', label: 'Mixed' },
+];
+
+// =============================================================================
+// Display Rules
+// =============================================================================
+
+const isBattleMech = ({ family }: UnitInfo): boolean =>
+  family === undefined || family === 'battlemechs';
+
+/** How many matching units the list draws; the rest are found by searching. */
+const DRAWN_UNITS = 100;
+
+const WEIGHT_CLASS_VARIANTS = {
+  Light: 'emerald',
+  Medium: 'amber',
+  Heavy: 'orange',
+  Assault: 'red',
+} as const;
 
 // =============================================================================
 // Component
@@ -150,12 +159,16 @@ export function UnitSelector({
         );
       })
       .sort((a, b) => {
-        // Sort by: unassigned first, then by known BV descending (absent/invalid BV last)
+        // Sort by: unassigned first, BattleMechs before the rest (a WarShip has the
+        // highest value of all), then known BV descending (absent/invalid BV last)
         const aAssigned = isUnitReferenceAssigned(assignedSet, a.id, a.family);
         const bAssigned = isUnitReferenceAssigned(assignedSet, b.id, b.family);
 
         if (aAssigned !== bAssigned) {
           return aAssigned ? 1 : -1;
+        }
+        if (isBattleMech(a) !== isBattleMech(b)) {
+          return isBattleMech(a) ? -1 : 1;
         }
 
         return (
@@ -183,174 +196,166 @@ export function UnitSelector({
   }
 
   return (
-    <ModalOverlay isOpen={isOpen} onClose={onClose} className="max-w-2xl">
-      <div className="flex max-h-[70vh] flex-col space-y-4 p-6">
-        {/* Title */}
-        <h2 className="text-text-theme-primary text-xl font-semibold">
-          {title}
-        </h2>
-
+    // No close button in the header: the search box takes the first focus.
+    <Dialog
+      isOpen={isOpen}
+      onClose={onClose}
+      title={title}
+      className="max-w-2xl"
+      hideCloseButton
+      footer={
+        <Button variant="ghost" onClick={onClose}>
+          Cancel
+        </Button>
+      }
+    >
+      {/* Bounded so that only the list scrolls and Cancel stays above the phone bar. */}
+      <div className="flex max-h-[calc(90vh-11rem)] flex-col gap-4 max-md:max-h-[calc(90vh-16rem)]">
         {/* Search */}
-        <Input
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
+        <SearchField
+          label="Search units"
           placeholder="Search by name, chassis, or model..."
-          className="w-full"
+          value={searchQuery}
+          onChange={setSearchQuery}
         />
 
         {/* Filters */}
-        <div className="flex flex-wrap items-center gap-4">
-          {/* Weight class filter */}
-          <div className="flex items-center gap-2">
-            <span className="text-text-theme-muted text-sm">Weight:</span>
-            <select
-              value={weightClassFilter}
-              onChange={(e) => setWeightClassFilter(e.target.value)}
-              className="bg-surface-raised border-border-theme-subtle text-text-theme-primary rounded border px-2 py-1 text-sm"
-            >
-              <option value="all">All</option>
-              <option value="light">Light</option>
-              <option value="medium">Medium</option>
-              <option value="heavy">Heavy</option>
-              <option value="assault">Assault</option>
-            </select>
-          </div>
-
-          {/* Tech base filter */}
-          <div className="flex items-center gap-2">
-            <span className="text-text-theme-muted text-sm">Tech:</span>
-            <select
-              value={techBaseFilter}
-              onChange={(e) => setTechBaseFilter(e.target.value)}
-              className="bg-surface-raised border-border-theme-subtle text-text-theme-primary rounded border px-2 py-1 text-sm"
-            >
-              <option value="all">All</option>
-              <option value="is">Inner Sphere</option>
-              <option value="clan">Clan</option>
-              <option value="mixed">Mixed</option>
-            </select>
-          </div>
-
-          {/* Show assigned toggle */}
-          <label className="text-text-theme-secondary flex cursor-pointer items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={showAssigned}
-              onChange={(e) => setShowAssigned(e.target.checked)}
-              className="border-border-theme-subtle rounded"
-            />
-            Show assigned
-          </label>
+        <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-[1fr_1fr_auto]">
+          <Select
+            label="Weight Class"
+            variant="compact"
+            value={weightClassFilter}
+            onChange={(e) => setWeightClassFilter(e.target.value)}
+            options={WEIGHT_CLASS_OPTIONS}
+          />
+          <Select
+            label="Tech Base"
+            variant="compact"
+            value={techBaseFilter}
+            onChange={(e) => setTechBaseFilter(e.target.value)}
+            options={TECH_BASE_OPTIONS}
+          />
+          <Checkbox
+            label="Show Assigned"
+            checked={showAssigned}
+            onChange={setShowAssigned}
+            className="col-span-2 sm:col-span-1"
+          />
         </div>
 
         {/* Unit list */}
-        <div className="flex-1 space-y-2 overflow-y-auto pr-2">
+        <div className="flex-1 overflow-y-auto pr-2">
           {filteredUnits.length === 0 ? (
-            <div className="text-text-theme-muted py-8 text-center">
-              No units found
-            </div>
+            <EmptyState
+              title="No units found"
+              message="Change the search or the filters."
+            />
           ) : (
-            filteredUnits.map((unit) => {
-              const isAssigned = isUnitReferenceAssigned(
-                assignedSet,
-                unit.id,
-                unit.family,
-              );
-              const knownBV = toKnownNonNegativeStat(unit.bv);
-              const knownTonnage = toKnownNonNegativeStat(unit.tonnage);
-              const small = infantryKind({ unitType: unit.family });
-              const unitKey =
-                normalizeUnitReferenceSafe(unit.id, unit.family) ?? unit.id;
+            <ul className="space-y-2">
+              {filteredUnits.slice(0, DRAWN_UNITS).map((unit) => {
+                const isAssigned = isUnitReferenceAssigned(
+                  assignedSet,
+                  unit.id,
+                  unit.family,
+                );
+                const knownBV = toKnownNonNegativeStat(unit.bv);
+                const knownTonnage = toKnownNonNegativeStat(unit.tonnage);
+                const small = infantryKind({ unitType: unit.family });
+                const unitKey =
+                  normalizeUnitReferenceSafe(unit.id, unit.family) ?? unit.id;
+                const design = `${unit.chassis} ${unit.model}`;
 
-              return (
-                <Card
-                  key={unitKey}
-                  variant={isAssigned ? 'dark' : 'interactive'}
-                  onClick={isAssigned ? undefined : () => handleSelect(unit.id)}
-                  className={isAssigned ? 'opacity-50' : ''}
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-text-theme-primary font-medium">
-                          {unit.name}
-                        </span>
-                        {unit.family && unit.family !== 'battlemechs' && (
-                          <Badge variant="slate" size="sm">
-                            {small === 'platoon'
-                              ? 'Platoon'
-                              : small === 'squad'
-                                ? 'Battle Armor'
-                                : (unit.unitType ?? unit.family)}
-                          </Badge>
-                        )}
-                        <Badge
-                          variant={getWeightClassVariant(unit.weightClass)}
-                          size="sm"
-                        >
-                          {unit.weightClass}
-                        </Badge>
-                        <Badge
-                          variant={getTechBaseVariant(unit.techBase)}
-                          size="sm"
-                        >
-                          {unit.techBase}
-                        </Badge>
-                        {isAssigned && (
-                          <Badge variant="muted" size="sm">
-                            Assigned
-                          </Badge>
-                        )}
-                      </div>
-                      <div className="text-text-theme-secondary mt-1 text-sm">
-                        {unit.chassis} {unit.model}
-                      </div>
-                    </div>
-
-                    <div className="ml-4 text-right">
-                      <div className="text-accent font-mono text-lg font-bold">
-                        {knownBV !== null ? (
-                          knownBV.toLocaleString()
-                        ) : (
-                          <span
-                            className="text-text-theme-muted"
-                            aria-label="Battle Value unavailable"
+                return (
+                  <li key={unitKey}>
+                    <button
+                      type="button"
+                      disabled={isAssigned}
+                      onClick={() => handleSelect(unit.id)}
+                      className="border-border-theme-subtle bg-surface-base/30 enabled:hover:border-border-theme enabled:hover:bg-surface-base/50 flex w-full items-center justify-between gap-4 rounded-lg border p-3 text-left"
+                    >
+                      <span className="flex-1">
+                        <span className="flex flex-wrap items-center gap-2">
+                          <span className="text-text-theme-primary font-medium">
+                            {unit.name}
+                          </span>
+                          {unit.family && unit.family !== 'battlemechs' && (
+                            <Badge variant="slate" size="sm">
+                              {small === 'platoon'
+                                ? 'Platoon'
+                                : small === 'squad'
+                                  ? 'Battle Armor'
+                                  : (unit.unitType ?? unit.family)}
+                            </Badge>
+                          )}
+                          <Badge
+                            variant={WEIGHT_CLASS_VARIANTS[unit.weightClass]}
+                            size="sm"
                           >
-                            —
+                            {unit.weightClass}
+                          </Badge>
+                          <TechBaseBadge
+                            techBase={
+                              unit.techBase === 'Clan'
+                                ? TechBase.CLAN
+                                : TechBase.INNER_SPHERE
+                            }
+                            isMixedTech={
+                              unit.techBase === 'Mixed' ? true : undefined
+                            }
+                          />
+                          {isAssigned && (
+                            <Badge variant="muted" size="sm">
+                              Assigned
+                            </Badge>
+                          )}
+                        </span>
+                        {design !== unit.name && (
+                          <span className="text-text-theme-secondary mt-1 block text-xs">
+                            {design}
                           </span>
                         )}
-                      </div>
-                      <div className="text-text-theme-muted font-mono text-sm">
-                        {small ? (
-                          // The catalog's battle armor "tonnage" is its
-                          // squad size; a platoon has none.
-                          small === 'squad' && `${unit.tonnage} Troopers`
-                        ) : knownTonnage !== null ? (
-                          `${knownTonnage}t`
-                        ) : (
-                          <span aria-label="Tonnage unavailable">—</span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </Card>
-              );
-            })
+                      </span>
+
+                      <span className="text-right">
+                        <span className="text-accent block font-mono font-bold">
+                          {knownBV !== null ? (
+                            knownBV.toLocaleString()
+                          ) : (
+                            <span
+                              className="text-text-theme-secondary"
+                              aria-label="Battle Value unavailable"
+                            >
+                              —
+                            </span>
+                          )}
+                        </span>
+                        <span className="text-text-theme-secondary block font-mono text-xs">
+                          {small ? (
+                            // The catalog's battle armor "tonnage" is its
+                            // squad size; a platoon has none.
+                            small === 'squad' && `${unit.tonnage} Troopers`
+                          ) : knownTonnage !== null ? (
+                            `${knownTonnage.toLocaleString('en-US')}t`
+                          ) : (
+                            <span aria-label="Tonnage unavailable">—</span>
+                          )}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
           )}
         </div>
 
         {/* Results count */}
-        <div className="text-text-theme-muted text-sm">
-          Showing {filteredUnits.length} of {units.length} units
-        </div>
-
-        {/* Footer */}
-        <div className="border-border-theme-subtle flex justify-end border-t pt-4">
-          <Button variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
+        <div className="text-text-theme-secondary text-sm">
+          {filteredUnits.length > DRAWN_UNITS
+            ? `Showing ${DRAWN_UNITS} of ${filteredUnits.length.toLocaleString('en-US')}. Search to narrow the list.`
+            : `Showing ${filteredUnits.length} of ${units.length.toLocaleString('en-US')} units`}
         </div>
       </div>
-    </ModalOverlay>
+    </Dialog>
   );
 }

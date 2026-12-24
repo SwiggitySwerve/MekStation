@@ -100,6 +100,13 @@ export function getSlotFillStatus(fill: ISlotFill): StatStatus {
   return getCapacityStatus(fill.used, fill.total);
 }
 
+/** The slots figure of every readout: placed slots; over capacity the full demand. */
+export function getSlotsShown(fill: ISlotFill): number {
+  return getSlotFillStatus(fill) === 'error'
+    ? fill.used
+    : (fill.placed ?? fill.used);
+}
+
 /**
  * Slots filled by placed items, not the slots reserved by unplaced ones, so
  * the figure matches what a tabletop player would count on the sheet. The

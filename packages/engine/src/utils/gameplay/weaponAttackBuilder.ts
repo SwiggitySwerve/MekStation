@@ -17,6 +17,7 @@
 import type { IAttackEvent } from '@/simulation/ai/AIPlayerEvents';
 import type { IWeapon } from '@/simulation/ai/types';
 import type { IWeaponAttack } from '@/types/gameplay/CombatInterfaces';
+import type { CalledShot } from '@/types/gameplay/CombatLocationTypes';
 
 import { WeaponCategory } from '@/types/equipment/weapons/interfaces';
 import {
@@ -39,22 +40,27 @@ export { resolveLiveWeaponLegalityRoster } from './criticalWeaponIdentity';
 import { itemAt } from '@/utils/indexed';
 
 import { isFlamer } from './damage/targetHeat';
+import { iNarcFireModes, isINarcBeaconWeapon } from './designatorMarkers';
 import { applyDestroyedArtemisFcsToWeapons } from './fireControlLoss';
 import { workingMachineGunArray } from './machineGunArrays';
-import { loadedWeapon } from './mmlRounds';
+import { loadedWeapon, mmlFireModes } from './mmlRounds';
 import { workingRiscPulseModule } from './riscPulseModule';
 import { isMissileWeapon } from './specialWeaponMechanics/missileMechanics';
 import { effectiveWeaponLocation } from './weaponMountArcProfile';
 
-/** An ammo or rate-of-fire selection can coexist with an indirect trajectory. */
+/**
+ * An ammo or rate-of-fire selection can coexist with an indirect trajectory:
+ * an MML's long-range missiles asked for along one are an indirect shot.
+ */
 export function requestedWeaponFireMode(
   weaponId: string,
   plan: Pick<IAttackEvent['payload'], 'weaponModes' | 'indirectWeaponIds'>,
 ): WeaponFireMode | undefined {
   const mode = plan.weaponModes?.[weaponId];
   const fireMode = WEAPON_FIRE_MODES.find((known) => known === mode);
-  if (fireMode) return fireMode;
-  return plan.indirectWeaponIds?.includes(weaponId) ? 'Indirect' : undefined;
+  const lobbed = plan.indirectWeaponIds?.includes(weaponId);
+  if (fireMode && !(lobbed && fireMode === 'LRM')) return fireMode;
+  return lobbed ? 'Indirect' : undefined;
 }
 
 /** The modes a player picks from; empty when the weapon fires only one way. */
@@ -67,18 +73,35 @@ export function weaponFireModes(
   if (workingRiscPulseModule(unit, weaponId)) return ['Direct', 'Pulse'];
   const autocannon = autocannonFireModes(weaponId, weaponName, unit?.ammoState);
   if (autocannon) return autocannon;
+  const mml = mmlFireModes(weaponId, weaponName, unit?.ammoState);
+  if (mml) return mml;
+  const pods = iNarcFireModes(
+    { id: weaponId, name: weaponName },
+    unit?.ammoState,
+  );
+  if (pods) return pods;
   return isIndirectFireCapable(weaponId, weaponName)
     ? ['Direct', 'Indirect']
     : [];
 }
 
-/** What the player reads for a mode of this weapon. */
+/**
+ * What the player reads for a mode of this weapon. `offered` names the modes
+ * beside it: next to the LRM mode, an MML's direct shot is its SRM one.
+ */
 export function fireModeLabel(
   mode: WeaponFireMode,
   weaponId: string,
   weaponName?: string,
+  offered?: readonly WeaponFireMode[],
 ): string {
   if (mode === 'Direct' && isFlamer(weaponId, weaponName)) return 'Damage';
+  if (mode === 'Direct' && offered?.includes('LRM')) return 'SRM';
+  if (
+    mode === 'Direct' &&
+    isINarcBeaconWeapon({ id: weaponId, name: weaponName })
+  )
+    return 'Homing';
   return autocannonModeLabel(mode, weaponId, weaponName) ?? mode;
 }
 
@@ -99,8 +122,17 @@ export function resolveWeaponFireMode(
     : (offered[0] ?? 'Direct');
 }
 
+/** `true` pays the cost alone; a direction also moves the hit. */
+function calledShotOf(asked: boolean | CalledShot | undefined) {
+  if (!asked) return {};
+  return {
+    calledShot: true,
+    ...(asked !== true && { calledShotDirection: asked }),
+  };
+}
+
 export interface IWeaponAttackIntentOptions {
-  readonly calledShots?: Readonly<Record<string, boolean>>;
+  readonly calledShots?: Readonly<Record<string, boolean | CalledShot>>;
   readonly teammateCalledShots?: Readonly<Record<string, boolean>>;
   /**
    * Optional live attacker unit state. When provided, `buildWeaponAttack`
@@ -191,7 +223,7 @@ export function buildWeaponAttack(
     extremeRange: wData.extremeRange,
     isCluster: false,
     isTorpedo: wData.isTorpedo,
-    ...(options?.calledShots?.[weaponId] === true ? { calledShot: true } : {}),
+    ...calledShotOf(options?.calledShots?.[weaponId]),
     ...(options?.teammateCalledShots?.[weaponId] === true
       ? { teammateCalledShot: true }
       : {}),

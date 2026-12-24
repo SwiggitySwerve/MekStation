@@ -58,6 +58,7 @@ export const repairProgressProcessor: IDayProcessor = {
     let remainingHours: number =
       DEFAULT_DAILY_REPAIR_HOURS - maintenanceShiftHours(campaign, date);
     let inventory = extended.partsInventory ?? [];
+    const compatibleAmmo = campaign.options?.compatibleAmmunition ?? false;
     const unitCombatStates: Record<string, IUnitCombatState> = {
       ...campaign.unitCombatStates,
     };
@@ -69,7 +70,7 @@ export const repairProgressProcessor: IDayProcessor = {
         return ticket;
       }
 
-      if (!hasRequiredParts(inventory, ticket.partsRequired)) {
+      if (!hasRequiredParts(inventory, ticket.partsRequired, compatibleAmmo)) {
         changed = changed || ticket.status !== 'parts-needed';
         events.push({
           type: 'repair_blocked',
@@ -115,6 +116,7 @@ export const repairProgressProcessor: IDayProcessor = {
         unitCombatStates[ticket.unitId],
         extended.unitMaxStates?.[ticket.unitId],
         date.toISOString(),
+        compatibleAmmo,
       );
       // Parts were checked before allocating work; terminal tickets were skipped.
       if (completion.kind === 'blocked') return ticket;

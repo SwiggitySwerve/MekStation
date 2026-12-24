@@ -27,4 +27,7 @@ export interface Transaction extends IIdentifiable {
 
   /** Description of the transaction */
   description: string;
+
+  /** What happened during the days a solo order took. */
+  notes?: readonly string[];
 }

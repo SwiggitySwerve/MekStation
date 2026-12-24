@@ -9,6 +9,7 @@ import type { ITemporalEntity } from '@/types/core/ITemporalEntity';
 import type { RulesLevel } from '../enums/RulesLevel';
 import type { TechBase } from '../enums/TechBase';
 import type { EquipmentCategory } from './EquipmentCategory';
+import type { IWeapon } from './weapons/interfaces';
 
 /**
  * Unified equipment item (for listing/browsing)
@@ -45,6 +46,10 @@ export interface IEquipmentItem extends Pick<
   readonly weight: number;
   /** Raw construction heat, before BV-specific modifiers; absent when unknown. */
   readonly heat?: number;
+  /** A weapon's catalog damage, as `resolveCatalogDamage` reads it for a battle. */
+  readonly damage?: IWeapon['damage'];
+  /** A weapon's range brackets in hexes; a melee weapon has none. */
+  readonly ranges?: IWeapon['ranges'];
   readonly criticalSlots: number;
   readonly costCBills: number;
   readonly battleValue: number;

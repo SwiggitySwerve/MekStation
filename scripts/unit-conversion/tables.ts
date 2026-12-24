@@ -104,6 +104,12 @@ const ERA_STARTS: readonly (readonly [year: number, era: string])[] = [
   [2005, 'AGE_OF_WAR'],
 ];
 
+/**
+ * The `era` label a conversion writes into a unit file. It is coarse and partly
+ * wrong (3068-3080 reads CIVIL_WAR, where `Era.ts` from mm-data says Jihad),
+ * so no reader may trust it when the unit has a year: `getUnitEra` decides.
+ * It stays because the committed unit files equal a fresh conversion.
+ */
 export function eraOfYear(year: number): string {
   const row = ERA_STARTS.find(([start]) => year >= start);
   return row ? row[1] : 'EARLY_SPACEFLIGHT';

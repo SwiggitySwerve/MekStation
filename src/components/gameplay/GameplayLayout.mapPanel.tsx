@@ -87,6 +87,7 @@ export function GameplayMapPanel({
   miniatureRoster,
   selectedWeaponIds,
   playerSide,
+  watching = false,
   highlightPath,
   hoverMpCost,
   hoverUnreachable,
@@ -114,6 +115,7 @@ export function GameplayMapPanel({
   readonly activeTargetId: string | null;
   readonly selectedWeaponIds?: readonly string[];
   readonly playerSide: GameSide;
+  readonly watching?: boolean;
   readonly highlightPath: readonly { readonly q: number; readonly r: number }[];
   readonly hoverMpCost: number | undefined;
   readonly hoverUnreachable: boolean;
@@ -143,6 +145,7 @@ export function GameplayMapPanel({
         if (
           session.currentState.phase === GamePhase.WeaponAttack &&
           target &&
+          !watching &&
           target.side !== playerSide &&
           surface.activeId
         ) {
@@ -264,6 +267,8 @@ export function GameplayMapPanel({
     isOriginWitnessed,
   ]);
   const facingAnchor = intentComposer?.lastWaypointHex ?? selectedHex;
+  // After a fall a unit cannot turn where it lies: it stands and moves, or ends.
+  const liesAfterFall = selectedUnit?.movingOnAfterFall !== undefined;
   const view3d = controls.view3d;
   const view3dToggleRef = useRef<HTMLButtonElement>(null);
   // Orbit unmounts on context loss. Its toggle may have moved back into
@@ -318,6 +323,7 @@ export function GameplayMapPanel({
           optionalRules={session.config.optionalRules}
           environmentalConditions={session.config.environmentalConditions}
           friendlySide={playerSide}
+          spectator={watching}
           highlightPath={highlightPath}
           hoverMpCost={hoverMpCost}
           hoverUnreachable={hoverUnreachable}
@@ -404,17 +410,19 @@ export function GameplayMapPanel({
                 helpOpen={!surface && controls.helpOpen}
                 onCloseHelp={controls.handleCloseHelp}
               />
-              {intentComposer?.composerActive && facingAnchor && (
-                <BattleOutlet into="facing">
-                  <FacingPickerOverlay
-                    key={selectedUnit?.id}
-                    anchorHex={facingAnchor}
-                    inPlace={!intentComposer.lastWaypointHex}
-                    selected={intentComposer.finalFacing}
-                    onSelect={intentComposer.onFacingSelect}
-                  />
-                </BattleOutlet>
-              )}
+              {intentComposer?.composerActive &&
+                facingAnchor &&
+                (intentComposer.lastWaypointHex || !liesAfterFall) && (
+                  <BattleOutlet into="facing">
+                    <FacingPickerOverlay
+                      key={selectedUnit?.id}
+                      anchorHex={facingAnchor}
+                      inPlace={!intentComposer.lastWaypointHex}
+                      selected={intentComposer.finalFacing}
+                      onSelect={intentComposer.onFacingSelect}
+                    />
+                  </BattleOutlet>
+                )}
               {surface?.hud}
             </>
           }
@@ -434,7 +442,7 @@ export function GameplayMapPanel({
           phase={session.currentState.phase}
           turn={session.currentState.turn}
           firstMover={session.currentState.firstMover}
-          playerSide={playerSide}
+          playerSide={watching ? null : playerSide}
         />
         <BattleEventAnnouncer
           sessionId={session.id}

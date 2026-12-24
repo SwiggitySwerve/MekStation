@@ -168,6 +168,8 @@ export class EquipmentRegistry {
     this.isInitialized = false;
     this.clearNameMappings();
     this.lastError = error;
+    // Over before anyone hears of it, so a retry from a listener loads again.
+    this.inFlightInit = null;
     this.notifyListeners();
     return 'failed';
   }

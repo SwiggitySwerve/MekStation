@@ -69,7 +69,7 @@ describe('LocalTurnBar melee guidance', () => {
       screen.queryByRole('region', { name: 'Initiative order' }),
     ).toBeNull();
     expect(onAction).not.toHaveBeenCalled();
-    expect(advanceLabel(session.currentState)).toBe('Resolve early melee');
+    expect(advanceLabel(session.currentState)).toBe('Resolve Early Melee');
   });
 
   it.each([
@@ -94,7 +94,7 @@ describe('LocalTurnBar melee guidance', () => {
       screen.queryByRole('region', { name: 'Initiative order' }),
     ).toBeNull();
     expect(onAction).not.toHaveBeenCalled();
-    expect(advanceLabel(session.currentState)).toBe('Resolve melee');
+    expect(advanceLabel(session.currentState)).toBe('Resolve Melee');
   });
 
   it('never tells the opposing seat that the enemy actor is evading', () => {

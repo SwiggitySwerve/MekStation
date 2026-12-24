@@ -110,6 +110,9 @@ export function lbxRoundType(rack: number, round: 'slug' | 'cluster'): string {
 /** An LB-X bin that does not name cluster rounds holds slugs. */
 const LBX_GROUP = /^AC_LBX(?:_THB)?:/;
 
+/** An iNarc bin that does not name its pod holds homing pods. */
+const INARC_GROUP = /^INARC:/;
+
 const ammunitionTypes = new Map<string, IAmmunitionType>();
 
 /**
@@ -132,7 +135,11 @@ function ammunitionTypeOf(key: string): IAmmunitionType {
       getMechDiagnosticAmmoBVGroup(candidate);
   }
   const round = (
-    LBX_GROUP.test(group ?? '') ? /(slug|cluster)/ : /^mml-?\d+.*(lrm|srm)/
+    LBX_GROUP.test(group ?? '')
+      ? /(slug|cluster)/
+      : INARC_GROUP.test(group ?? '')
+        ? /(homing|explosive|haywire|nemesis|ecm)/
+        : /^mml-?\d+.*(lrm|srm)/
   ).exec(normalized)?.[1];
   const type: IAmmunitionType = {
     group: group ?? normalized,
@@ -233,7 +240,13 @@ function isSameAmmunition(weaponType: string, binType: string): boolean {
     return srmTubes(weaponType) !== undefined;
   const a = ammunitionTypeOf(weaponType);
   const b = ammunitionTypeOf(binType);
-  const held = b.round ?? (LBX_GROUP.test(b.group) ? 'slug' : undefined);
+  const held =
+    b.round ??
+    (LBX_GROUP.test(b.group)
+      ? 'slug'
+      : INARC_GROUP.test(b.group)
+        ? 'homing'
+        : undefined);
   return a.group === b.group && (!a.round || !held || a.round === held);
 }
 

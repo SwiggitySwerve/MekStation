@@ -144,14 +144,22 @@ describe('the status bar', () => {
         <ProtoMechStatusBar />
       </ProtoMechStoreContext.Provider>,
     );
-    expect(screen.getByText('QUAD UHVY')).toBeInTheDocument();
+    // The motive is in the Movement title.
+    expect(screen.getByText('Movement').parentElement).toHaveAttribute(
+      'title',
+      expect.stringMatching(/^QUAD UHVY: walk /),
+    );
     unmount();
     render(
       <ProtoMechStoreContext.Provider value={open('Centaur.json')}>
         <ProtoMechStatusBar />
       </ProtoMechStoreContext.Provider>,
     );
-    expect(screen.getByText('BIPED')).toBeInTheDocument();
+    expect(screen.getByText('Movement').parentElement).toHaveAttribute(
+      'title',
+      expect.stringMatching(/^BIPED: walk /),
+    );
     expect(screen.queryByText(/UHVY/)).toBeNull();
+    expect(screen.queryByTitle(/UHVY/)).toBeNull();
   });
 });

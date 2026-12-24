@@ -9,7 +9,7 @@
 import type { ICustomUnitIndexEntry } from '@/types/persistence/UnitPersistence';
 import type { UnitFamily } from '@/types/unit/UnitIndex';
 
-import { getEraForYear } from '@/types/enums/Era';
+import { getUnitEra } from '@/types/enums/Era';
 import { BLK_UNIT_TYPE_MAP } from '@/types/formats/BlkFormat';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
@@ -124,10 +124,7 @@ export function mapRawIndexEntry(
     variant: raw.model,
     tonnage: raw.tonnage,
     ...unitTechFields(raw.techBase),
-    era:
-      typeof raw.year === 'number' && Number.isInteger(raw.year) && raw.year > 0
-        ? getEraForYear(raw.year)
-        : undefined,
+    era: getUnitEra(raw.year),
     weightClass,
     unitType,
     filePath: `/data/units/${family}/${raw.path}`,

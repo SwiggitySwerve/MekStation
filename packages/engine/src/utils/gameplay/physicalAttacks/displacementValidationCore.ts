@@ -395,6 +395,8 @@ function isValidDisplacementInternal(
   visitedOccupants: ReadonlySet<string>,
 ): boolean {
   if (!isInBounds(grid, coord)) return false;
+  // Refused even to the ship itself, so a domino cannot shift it along.
+  if (grid.groundedDropShipHexes?.has(coordKey(coord))) return false;
   const hex = grid.hexes.get(coordKey(coord));
   if (hex && isBattleMechDisplacementTerrainProhibited(hex.terrain)) {
     return false;

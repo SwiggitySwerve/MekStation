@@ -13,7 +13,6 @@ import {
   createGameSession,
   declareGroundObjectDrop,
   declareGroundObjectPickup,
-  declareGroundObjectThrow,
   hydrateGameSessionFromEvents,
   startGame,
 } from '../gameSession';
@@ -168,51 +167,6 @@ describe('ground object carry actions', () => {
     ).toBeUndefined();
     expect(
       replayed.currentState.groundObjects?.[OBJECT_ID].carryLocation,
-    ).toBeUndefined();
-    expect(replayed.currentState.units[CARRIER_ID]).toMatchObject({
-      leftArmCarryingCargo: false,
-      rightArmCarryingCargo: false,
-      isLoadingOrUnloadingCargo: true,
-      carriedGroundObjectIds: [],
-    });
-  });
-
-  it('event-sources throw release to a declared hex without claiming throw damage', () => {
-    const thrownTo = { q: -1, r: 4 };
-    const pickupResult = declareGroundObjectPickup(
-      makeSession(12),
-      CARRIER_ID,
-      OBJECT_ID,
-    );
-    expect(pickupResult.ok).toBe(true);
-    if (!pickupResult.ok) return;
-
-    const throwResult = declareGroundObjectThrow(
-      pickupResult.session,
-      CARRIER_ID,
-      OBJECT_ID,
-      thrownTo,
-    );
-
-    expect(throwResult.ok).toBe(true);
-    if (!throwResult.ok) return;
-
-    const throwEvent = throwResult.session.events.at(-1);
-    expect(throwEvent?.type).toBe(GameEventType.GroundObjectDropped);
-    expect(throwEvent?.payload).toMatchObject({
-      unitId: CARRIER_ID,
-      objectId: OBJECT_ID,
-      to: thrownTo,
-      reason: 'throw',
-    });
-
-    const replayed = replay(throwResult.session);
-    expect(replayed.currentState.groundObjects?.[OBJECT_ID]).toMatchObject({
-      id: OBJECT_ID,
-      position: thrownTo,
-    });
-    expect(
-      replayed.currentState.groundObjects?.[OBJECT_ID].carriedByUnitId,
     ).toBeUndefined();
     expect(replayed.currentState.units[CARRIER_ID]).toMatchObject({
       leftArmCarryingCargo: false,

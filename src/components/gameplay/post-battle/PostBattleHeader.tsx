@@ -2,7 +2,7 @@
  * PostBattleHeader
  *
  * Top-of-page header for the post-battle review surface. Shows the
- * outcome banner (Victory / Defeat / Draw), the match id, and the
+ * outcome banner (Victory / Defeat / Draw) and the
  * linked contract name when present. Mirrors the visual treatment of
  * the existing victory screen so the two pages feel like siblings.
  *
@@ -14,12 +14,17 @@
 
 import React from 'react';
 
+import type { BattleResult } from '@/types/gameplay/BattleResult';
+
 import {
   type ICombatOutcome,
   CombatEndReason,
 } from '@/types/combat/CombatOutcome';
 import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
-import { crippleEndLabel } from '@/utils/gameplay/postBattleReport';
+import {
+  crippleEndLabel,
+  victoryReasonLabel,
+} from '@/utils/gameplay/postBattleReport';
 
 import { battleResultBanner } from './battleResultBanner';
 
@@ -32,25 +37,21 @@ export interface PostBattleHeaderProps {
   readonly contractName?: string | null;
 }
 
-/**
- * Map the engine's `CombatEndReason` enum onto a short, human-readable
- * label rendered in the header. The engine uses snake-case identifiers,
- * the UI uses Title Case.
- */
-function endReasonLabel(reason: CombatEndReason): string {
+/** The same words as the victory screen, from this player's side. */
+function endReasonLabel(reason: CombatEndReason, result: BattleResult): string {
   switch (reason) {
     case CombatEndReason.Destruction:
-      return 'Destruction';
+      return victoryReasonLabel('destruction', result);
     case CombatEndReason.Concede:
-      return 'Concede';
+      return victoryReasonLabel('concede', result);
     case CombatEndReason.TurnLimit:
-      return 'Turn Limit';
+      return victoryReasonLabel('turn_limit');
     case CombatEndReason.ObjectiveMet:
-      return 'Objective Met';
+      return victoryReasonLabel('objective');
     case CombatEndReason.Withdrawal:
       return 'Withdrawal';
-    default:
-      return String(reason);
+    case CombatEndReason.Aborted:
+      return 'Battle aborted';
   }
 }
 
@@ -81,17 +82,9 @@ export function PostBattleHeader({
         className="text-text-theme-secondary mt-2 text-base"
         data-testid="post-battle-end-reason"
       >
-        {crippleEndLabel(
-          outcome.report,
-          outcomeKey === 'defeat' ? 'loser' : 'winner',
-        ) ?? endReasonLabel(outcome.endReason)}{' '}
+        {crippleEndLabel(outcome.report, outcomeKey) ??
+          endReasonLabel(outcome.endReason, outcomeKey)}{' '}
         &middot; Turn {outcome.report.turnCount}
-      </p>
-      <p
-        className="text-text-theme-muted mt-1 font-mono text-xs"
-        data-testid="post-battle-match-id"
-      >
-        Match {outcome.matchId}
       </p>
       {contractName ? (
         <p

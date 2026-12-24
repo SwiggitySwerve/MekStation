@@ -279,3 +279,32 @@ describe('clearing a jammed Rotary', () => {
     expect(stateOf(battle).clearingJams).toBeFalsy();
   });
 });
+
+/**
+ * A Clan prototype Ultra is lost on an attack roll of 3 or less with two shots,
+ * and that attack misses (PrototypeCLUltraWeaponHandler.java:77-84).
+ */
+describe('the prototype Ultra of an Enfield END-6J-EC', () => {
+  const ENFIELD = `${MEKS}/3-succession-wars/standard/Enfield END-6J-EC`;
+  const fired = (mode: WeaponFireMode, dice: readonly number[]) =>
+    shoot(ENFIELD, /ultra/i, mode, dice);
+
+  it('is lost, and misses, on a 3 with two shots', () => {
+    const { battle, events, gun, resolved } = fired('Burst2', [1, 2]);
+
+    expect(resolved.hit).toBe(false);
+    expect(stateOf(battle).componentDamage?.weaponsDestroyed).toEqual([gun.id]);
+    expect(stateOf(battle).jammedWeapons).toEqual([gun.id]);
+    expect(drawn(battle, events)).toEqual([[expect.any(String), 2]]);
+  });
+
+  it('works on a 4, and with one shot', () => {
+    for (const { battle } of [
+      fired('Burst2', [2, 2]),
+      fired('Direct', [1, 2]),
+    ]) {
+      expect(stateOf(battle).componentDamage?.weaponsDestroyed).toEqual([]);
+      expect(stateOf(battle).jammedWeapons ?? []).toEqual([]);
+    }
+  });
+});

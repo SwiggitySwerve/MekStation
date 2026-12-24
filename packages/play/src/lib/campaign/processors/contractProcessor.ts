@@ -22,6 +22,7 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { Transaction } from '@/types/campaign/Transaction';
 import type { ICombatOutcome } from '@/types/combat/CombatOutcome';
 
+import { recordTransaction } from '@/lib/finances/FinanceService';
 import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
 import { isContract, type IMission } from '@/types/campaign/Mission';
 import { logger } from '@/utils/logger';
@@ -129,8 +130,11 @@ export const contractProcessor: IDayProcessor = {
         queued.filter((one) => one.contractId === id).map((one) => one.matchId),
       );
       workingMissions.set(id, day.contract);
-      for (const payment of day.payments) balance = balance.add(payment.amount);
-      transactions = [...transactions, ...day.payments];
+      for (const payment of day.payments)
+        ({ balance, transactions } = recordTransaction(
+          { balance, transactions },
+          payment,
+        ));
       events.push(...day.events);
     }
 
@@ -167,13 +171,21 @@ export const contractProcessor: IDayProcessor = {
 
     // Contracts that ended today, by date, by settlement or from the queue.
     let ended = updatedExtended;
+    const endedIds: string[] = [];
     for (const [id, mission] of Array.from(workingMissions)) {
       if (!isContract(mission)) continue;
       const before = campaign.missions.get(id)?.status;
       if (mission.status === before && !closedThisRun.includes(id)) continue;
       ended = applyContractStanding(ended, mission, campaign.currentDate);
+      endedIds.push(id);
     }
-    events.push(...standingChangeEvents(campaign, ended));
+    events.push(
+      ...standingChangeEvents(
+        campaign,
+        ended,
+        endedIds.length === 1 ? endedIds[0] : undefined,
+      ),
+    );
 
     return { events, campaign: ended };
   },

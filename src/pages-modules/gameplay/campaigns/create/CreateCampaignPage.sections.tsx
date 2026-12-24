@@ -3,6 +3,7 @@ import type { AppIconName } from '@/components/ui/AppIcon';
 import { CampaignChoiceCard } from '@/components/campaign/CampaignChoiceCard';
 import { CampaignFactList } from '@/components/campaign/CampaignFactList';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
+import { CampaignStartField } from '@/components/campaign/CampaignStartField';
 import { Input, Textarea } from '@/components/ui';
 import { ALL_PRESETS, CampaignPreset } from '@/types/campaign/CampaignPreset';
 import {
@@ -58,8 +59,10 @@ const PRESET_FEATURES: Record<CampaignPreset, readonly string[]> = {
 export function BasicInfoStep({
   name,
   description,
+  startDate,
   onNameChange,
   onDescriptionChange,
+  onStartDateChange,
 }: BasicInfoStepProps): React.ReactElement {
   return (
     <CampaignPanel title="Campaign Details" className="mx-auto max-w-3xl">
@@ -74,6 +77,7 @@ export function BasicInfoStep({
           required
           data-testid="campaign-name-input"
         />
+        <CampaignStartField value={startDate} onChange={onStartDateChange} />
         <Textarea
           id="description"
           label="Description"
@@ -164,6 +168,7 @@ export function PresetStep({
 export { RosterStep } from './CreateCampaignPage.RosterStep';
 
 export function ReviewStep({
+  startDate,
   name,
   description,
   campaignType,
@@ -184,6 +189,7 @@ export function ReviewStep({
             label: 'Campaign Type',
             value: CAMPAIGN_TYPE_DISPLAY[campaignType],
           },
+          { label: 'Start Date', value: startDate },
           { label: 'Preset', value: selectedPresetName ?? 'Custom' },
           {
             label: 'Roster',

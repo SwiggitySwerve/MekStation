@@ -86,7 +86,7 @@ function breakSideMorale(session: IGameSession, side: GameSide): IGameSession {
   );
 }
 
-const nearestEdge = () => 'north' as const;
+const nearestEdge = () => 'south' as const;
 
 // ---------------------------------------------------------------------------
 // Forced-withdrawal predicates
@@ -287,13 +287,13 @@ describe('Player Withdrawal Declaration', () => {
 describe('Withdrawal Map-Edge Exit', () => {
   it('emits UnitRetreated when a withdrawing unit reaches its edge', () => {
     let session = newSession();
-    session = declarePlayerWithdrawal(session, 'player-1', 'north');
+    session = declarePlayerWithdrawal(session, 'player-1', 'south');
 
     // The unit starts at its deploy hex; the edge-exit check should
     // not fire until the unit is on the edge. Force the position to a
-    // north-edge hex by replaying with the unit moved (deploy rows put
+    // south-edge hex by replaying with the unit moved (deploy rows put
     // the player at r=5; mapRadius is 5, so the player deploy row IS
-    // the north edge — the exit fires immediately).
+    // the south edge — the exit fires immediately).
     session = applyWithdrawalEdgeExits(session);
 
     const retreated = session.events.find(
@@ -313,7 +313,7 @@ describe('Withdrawal Map-Edge Exit', () => {
 
   it('does not emit UnitRetreated for an ejected withdrawing unit', () => {
     let session = newSession();
-    session = declarePlayerWithdrawal(session, 'player-1', 'north');
+    session = declarePlayerWithdrawal(session, 'player-1', 'south');
     session = appendEvent(
       session,
       createUnitEjectedEvent(
@@ -347,8 +347,8 @@ describe('Withdrawal Map-Edge Exit', () => {
 describe('Failed Withdrawal Handling', () => {
   it('a withdrawing unit destroyed before its edge is a combat loss', () => {
     let session = newSession();
-    session = declarePlayerWithdrawal(session, 'player-2', 'south');
-    // player-2 deploys at r=5 (north edge); 'south' is the far edge,
+    session = declarePlayerWithdrawal(session, 'player-2', 'north');
+    // player-2 deploys at r=5 (south edge); 'north' is the far edge,
     // so it has NOT reached its edge. Destroy it.
     session = appendEvent(
       session,

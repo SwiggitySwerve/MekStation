@@ -259,6 +259,38 @@ function mapLaunchFacts(state: IGameState): void {
   }
 }
 
+// A movement check is now rolled where the unit meets it (MegaMek 48fcb2f64,
+// MovePathHandler.java doSkillCheckWhileMoving), so the walk command records
+// the roll and the bog-down the old writer only recorded at the end of the
+// phase: the same 4 dice and the same two events, moved up behind the trigger.
+const rolledFrom = 1;
+const oldResolved = old.session.events.findIndex(
+  (event) => event.type === GameEventType.PSRResolved,
+);
+const oldTrigger = old.session.events.findIndex(
+  (event) => event.type === GameEventType.PSRTriggered,
+);
+const newOrder = old.session.events.map((_, index) => index);
+newOrder.splice(oldTrigger + 1, 0, ...newOrder.splice(oldResolved, 2));
+
+// What the earlier roll changes until the old writer makes it too: the check
+// is no longer pending, the walker is stuck, and the turn's events sit two
+// places later.
+function mapBogDownRolledOnTheWalk(wanted: IGameState, live: IGameState): void {
+  const walker = wanted.units[swampWalkPayload.unitId];
+  expect(walker.pendingPSRs).toHaveLength(1);
+  expect(walker.isStuck).toBe(false);
+  Reflect.set(walker, 'pendingPSRs', deserialize(serialize([])));
+  Reflect.set(walker, 'isStuck', true);
+  Reflect.set(walker, 'canUnstickByJumping', true);
+  const facts = (state: IGameState) =>
+    state.turnEvents.map(({ type, turn, phase, payload }) =>
+      JSON.stringify({ type, turn, phase, payload }),
+    );
+  expect(facts(live)).toEqual(facts(wanted));
+  Reflect.set(wanted, 'turnEvents', deserialize(serialize(live.turnEvents)));
+}
+
 function journalPendingCount(eventCount: number): number {
   const pending: { unitId: string; reason: string }[] = [];
   for (const event of old.session.events.slice(0, eventCount)) {
@@ -459,9 +491,21 @@ it('preserves all four interactive swamp draws and replays every later turn', as
     expect(session.getState().turn).toBe(expected.turn);
     expect(session.getState().phase).toBe(expected.phase);
     const shared = command <= lastSharedCommand;
+    // Between the walk and the end of its turn the live battle is ahead of
+    // the old writer by the bog-down roll: two events and four dice.
+    const ahead = command >= rolledFrom && command < lastSharedCommand;
+    const diceAfter = ahead
+      ? oldRolls.swamp.diceThroughCommand
+      : expected.diceAfter;
     if (shared) {
-      expect(session.getSession().events).toHaveLength(expected.eventsBefore);
-      expect(dice).toHaveLength(expected.diceBefore);
+      expect(session.getSession().events).toHaveLength(
+        expected.eventsBefore + (command > rolledFrom ? 2 : 0),
+      );
+      expect(dice).toHaveLength(
+        command > rolledFrom
+          ? oldRolls.swamp.diceThroughCommand
+          : expected.diceBefore,
+      );
     }
     if (expected.label === 'walk into swamp level 2') {
       session.applyMovement(
@@ -498,11 +542,13 @@ it('preserves all four interactive swamp draws and replays every later turn', as
       session.concede(GameSide.Player);
     else session.advancePhase();
     if (shared) {
-      expect(dice).toHaveLength(expected.diceAfter);
+      expect(dice).toHaveLength(diceAfter);
       expect(dice).toEqual(
-        oldRolls.dice.slice(0, expected.diceAfter).map((die) => die.value),
+        oldRolls.dice.slice(0, diceAfter).map((die) => die.value),
       );
-      expect(session.getSession().events).toHaveLength(expected.eventsAfter);
+      expect(session.getSession().events).toHaveLength(
+        expected.eventsAfter + (ahead ? 2 : 0),
+      );
       const mapped = mapPendingDeepSwamp(oldStates[command].state);
       mapAtlasSecondLaser(mapped.state.units['player-0']);
       mapLaunchFacts(mapped.state);
@@ -513,11 +559,13 @@ it('preserves all four interactive swamp draws and replays every later turn', as
         deserialize(serialize(expectedRules.values)),
       );
       expect(mapped.count).toBe(journalPendingCount(expected.eventsAfter));
+      const wanted = mapInteractiveHexesMoved(
+        mapped.state,
+        expected.eventsAfter,
+      );
+      if (ahead) mapBogDownRolledOnTheWalk(wanted, session.getState());
       expect(
-        isDeepStrictEqual(
-          mapInteractiveHexesMoved(mapped.state, expected.eventsAfter),
-          deserialize(serialize(session.getState())),
-        ),
+        isDeepStrictEqual(wanted, deserialize(serialize(session.getState()))),
       ).toBe(true);
     }
     await matchLogStorage.flushPendingWrites();
@@ -553,7 +601,7 @@ it('preserves all four interactive swamp draws and replays every later turn', as
   });
   expect(dice.slice(4, 8)).toEqual([4, 3, 5, 2]);
   const events = session.getSession().events;
-  expect(events[19].payload).toMatchObject({
+  expect(events[oldTrigger + 1].payload).toMatchObject({
     automaticFailure: true,
     passed: false,
     roll: 9,
@@ -619,6 +667,23 @@ it('preserves all four interactive swamp draws and replays every later turn', as
     })
     .join(',')}]`;
   expect(changedEvents).toBe(5);
+  // The roll and the bog-down move up behind their trigger; ids, sequences and
+  // clock readings are handed out by position.
+  const oldOrder = JSON.parse(expectedText) as typeof events;
+  const expectedEvents = oldOrder.map((place, index) => {
+    const source = oldOrder[newOrder[index]];
+    return {
+      ...source,
+      id: place.id,
+      sequence: place.sequence,
+      timestamp: place.timestamp,
+      // Only the two moved events now happen in the movement phase.
+      phase:
+        newOrder[index] === oldResolved || newOrder[index] === oldResolved + 1
+          ? oldOrder[oldTrigger].phase
+          : source.phase,
+    };
+  });
   // Only the producer stamp, its verified rule selection and the units'
   // construction facts are new.
   const stripped = JSON.parse(JSON.stringify(events)) as typeof events;
@@ -633,9 +698,7 @@ it('preserves all four interactive swamp draws and replays every later turn', as
       Reflect.deleteProperty(unit, name);
   }
   // The order of a record's fields carries nothing, so compare the values.
-  expect(stripped.slice(0, sharedEvents)).toStrictEqual(
-    JSON.parse(expectedText),
-  );
+  expect(stripped.slice(0, sharedEvents)).toStrictEqual(expectedEvents);
   expect({
     dice: dice.slice(8),
     events: stripped

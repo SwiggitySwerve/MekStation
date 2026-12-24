@@ -79,10 +79,11 @@ export const GENERAL_EVENT_OPTIONS: Record<string, ICampaignOptionMeta> = {
     group: OptionGroupId.General,
     label: 'Restock Stores',
     description:
-      'Every Monday, order the parts repairs need and top up spare armor and ammunition.',
+      'Every Monday, order the parts repairs need and top up spares to the stock levels.',
     type: 'boolean',
     defaultValue: defaults.restockParts,
   },
+  // Not on the Options page: only older saves are read by it.
   restockLevelPercent: {
     key: 'restockLevelPercent',
     group: OptionGroupId.General,

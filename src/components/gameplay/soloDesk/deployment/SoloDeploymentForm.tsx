@@ -12,6 +12,10 @@ import type {
 import { Button, Checkbox, Input, Select } from '@/components/ui';
 import { WIZARD_REPRESENTATIVE_UNITS } from '@/lib/campaign/wizard/representativeUnits';
 import { TerrainPreset } from '@/types/encounter';
+import {
+  MINEFIELD_HELP,
+  MINEFIELD_OPTIONS,
+} from '@/utils/gameplay/minefields/minefieldSetting';
 
 import { variantSuffix } from '../roster/soloRosterModel';
 import {
@@ -134,6 +138,7 @@ export function SoloDeploymentForm({
     String(SOLO_DEPLOYMENT_DEFAULTS.turnLimit),
   );
   const [opponentRef, setOpponentRef] = useState('');
+  const [minefields, setMinefields] = useState('');
 
   const offer = desk.offers.find((item) => item.id === offerId);
   const candidates = forceUnits(desk, forceId);
@@ -148,6 +153,7 @@ export function SoloDeploymentForm({
     radius,
     turnLimit,
     opponentRef,
+    minefields,
   });
 
   // Why the proposal cannot be reviewed. The unit messages are already on the
@@ -283,6 +289,13 @@ export function SoloDeploymentForm({
           value={terrain}
           onChange={(event) => setTerrain(event.target.value as TerrainPreset)}
           options={terrainOptions}
+        />
+        <Select
+          label="Minefields"
+          description={MINEFIELD_HELP}
+          value={minefields}
+          onChange={(event) => setMinefields(event.target.value)}
+          options={[...MINEFIELD_OPTIONS]}
         />
         <Select
           label="Opponent"

@@ -43,11 +43,8 @@ export function lifecyclePatch(
         destructionCause: correction.destructionCause ?? 'damage',
       };
     case 'rescued':
-      return {
-        ...inactiveLifecyclePatch(),
-        hasRetreated: true,
-        rescued: true,
-      };
+      // The engine's rescue event takes the retreat exit and writes no more.
+      return { hasRetreated: true };
   }
 }
 

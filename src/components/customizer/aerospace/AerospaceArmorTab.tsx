@@ -24,8 +24,10 @@ import {
 import { getFwsArmorEditorFigures } from '@/utils/construction/aerospace/fwsEditorArmor';
 import { ceilToHalfTon, isValidWeight } from '@/utils/physical/weightUtils';
 
+import { ArmorActions } from '../shared/ArmorParts';
 import { useArmorTonnageInput } from '../shared/useArmorTonnageInput';
 import { customizerStyles as cs } from '../styles';
+import { AerospaceArmorDiagram } from './AerospaceArmorDiagram';
 import {
   AerospaceArcAllocationSection,
   AerospaceArmorConfigFields,
@@ -35,6 +37,7 @@ import {
   buildFwsArmorTabViewModel,
   parseFwsArmorTypeSelection,
 } from './fwsArmorTabPresentation';
+import { useAerospaceArmorAutoAllocate } from './useAerospaceArmorAutoAllocate';
 
 // =============================================================================
 // Constants
@@ -79,12 +82,7 @@ export function AerospaceArmorTab({
   readOnly = false,
   className = '',
 }: AerospaceArmorTabProps): React.ReactElement {
-  const idPrefix = useId();
-  const armorTypeId = `${idPrefix}-armor-type`;
-  const armorTechRatingId = `${idPrefix}-armor-tech-rating`;
-  const armorTonnageId = `${idPrefix}-armor-tonnage`;
-  const barNoteId = `${idPrefix}-bar-note`;
-  const unavailableId = `${idPrefix}-unavailable`;
+  const unavailableId = useId();
 
   // Get state from store
   const tonnage = useAerospaceStore((s) => s.tonnage);
@@ -152,7 +150,7 @@ export function AerospaceArmorTab({
   const setSupportRating = useAerospaceStore((s) => s.setSupportRating);
   const setArmorTonnage = useAerospaceStore((s) => s.setArmorTonnage);
   const setArcArmor = useAerospaceStore((s) => s.setArcArmor);
-  const autoAllocateArmor = useAerospaceStore((s) => s.autoAllocateArmor);
+  const autoAllocate = useAerospaceArmorAutoAllocate();
   const clearAllArmor = useAerospaceStore((s) => s.clearAllArmor);
 
   // Calculate derived values
@@ -281,8 +279,8 @@ export function AerospaceArmorTab({
 
   const handleAutoAllocate = useCallback(() => {
     if (readOnly || !canAutoAllocate) return;
-    autoAllocateArmor();
-  }, [readOnly, canAutoAllocate, autoAllocateArmor]);
+    autoAllocate();
+  }, [readOnly, canAutoAllocate, autoAllocate]);
 
   const handleMaximizeArmor = useCallback(() => {
     if (readOnly || !canMaximize || !Number.isFinite(maxUsefulTonnage)) return;
@@ -309,10 +307,6 @@ export function AerospaceArmorTab({
           <h3 className={cs.text.sectionTitle}>Armor Configuration</h3>
 
           <AerospaceArmorConfigFields
-            armorTypeId={armorTypeId}
-            armorTechRatingId={armorTechRatingId}
-            armorTonnageId={armorTonnageId}
-            barNoteId={barNoteId}
             unavailableId={unavailableId}
             readOnly={readOnly}
             armorType={armorType}
@@ -340,47 +334,37 @@ export function AerospaceArmorTab({
             unavailableId={unavailableId}
           />
 
-          {/* Action Buttons */}
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={handleAutoAllocate}
-              disabled={readOnly || !canAutoAllocate}
-              className={cs.button.action}
-              data-testid="aerospace-armor-auto-allocate"
-            >
-              Auto-Allocate
-            </button>
-            <button
-              type="button"
-              onClick={handleMaximizeArmor}
-              disabled={readOnly || !canMaximize}
-              className={cs.button.action}
-              data-testid="aerospace-armor-maximize"
-            >
-              Maximize
-            </button>
-            <button
-              type="button"
-              onClick={clearAllArmor}
-              disabled={readOnly}
-              className={`${cs.button.action} bg-red-600 hover:bg-red-500`}
-              data-testid="aerospace-armor-clear"
-            >
-              Clear
-            </button>
-          </div>
+          <ArmorActions
+            onAutoAllocate={handleAutoAllocate}
+            onMaximize={handleMaximizeArmor}
+            onClear={clearAllArmor}
+            canAutoAllocate={canAutoAllocate}
+            canMaximize={canMaximize}
+            offReason={
+              fwsView?.unavailableReason
+                ? { id: unavailableId }
+                : { text: 'Raise the armor weight to get points to allocate.' }
+            }
+            readOnly={readOnly}
+            testIds={{
+              autoAllocate: 'aerospace-armor-auto-allocate',
+              maximize: 'aerospace-armor-maximize',
+              clear: 'aerospace-armor-clear',
+            }}
+          />
         </section>
 
-        {/* Arc Allocation Section */}
-        <AerospaceArcAllocationSection
-          idPrefix={idPrefix}
-          subType={subType}
-          tonnage={tonnage}
-          armorAllocation={armorAllocation}
-          readOnly={readOnly}
-          onArcArmorChange={handleArcArmorChange}
-        />
+        {/* Arc Allocation Section, with the diagram under it */}
+        <div>
+          <AerospaceArcAllocationSection
+            subType={subType}
+            tonnage={tonnage}
+            armorAllocation={armorAllocation}
+            readOnly={readOnly}
+            onArcArmorChange={handleArcArmorChange}
+          />
+          <AerospaceArmorDiagram className="mt-4" />
+        </div>
       </div>
     </div>
   );

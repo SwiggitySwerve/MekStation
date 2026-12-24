@@ -16,6 +16,7 @@ import { CampaignType } from '@/types/campaign/CampaignType';
 import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCampaignOptions';
 import { Money } from '@/types/campaign/Money';
 import { MoraleState } from '@/types/campaign/Prestige';
+import { RefitClass } from '@/types/campaign/Refit';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { CockpitType } from '@/types/construction/CockpitType';
 import { EngineType } from '@/types/construction/EngineType';
@@ -89,7 +90,9 @@ describe('refit integration — launch, advance, swap (task 9.1)', () => {
     const proposed = createRefitOrder({
       id: 'refit-int-1',
       unitId: 'unit-1',
-      currentConfiguration: CURRENT_CONFIG,
+      refitClass: RefitClass.F,
+      estimatedCost: 294_000,
+      estimatedHours: 440,
       targetConfiguration: TARGET_CONFIG,
       createdAt: TEST_DATE.toISOString(),
     });

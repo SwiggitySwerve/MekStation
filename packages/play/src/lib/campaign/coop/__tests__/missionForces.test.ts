@@ -172,3 +172,50 @@ describe('mission forces', () => {
     ]);
   });
 });
+
+describe('a force holding a unit that stays home', () => {
+  const unitStaysHome = (unitId: string): boolean => unitId === 'a1';
+  const attempt = (
+    picks: MissionForces,
+    actorId: string,
+    wanted: IMissionForceChosenPayload,
+    asDefault?: boolean,
+  ) =>
+    decideMissionForce({
+      picks,
+      forceUnits,
+      unitStaysHome,
+      actorId,
+      gameMasterId: 'gm',
+      isParticipant: () => true,
+      pick: wanted,
+      asDefault,
+    });
+  const refused = { ok: false, reason: 'unit-stays-home' };
+
+  it('is refused to its player, to the game master and as a default', () => {
+    expect(attempt([], 'ann', pick('ann', 'alpha'))).toEqual(refused);
+    expect(attempt([], 'gm', pick('ann', 'alpha'))).toEqual(refused);
+    expect(attempt([], 'gm', pick('gm', 'alpha'), true)).toEqual(refused);
+    // Asking again for the pick that stood before the damage is refused too.
+    expect(
+      attempt(picksOf(pick('ann', 'alpha')), 'ann', pick('ann', 'alpha')),
+    ).toEqual(refused);
+  });
+
+  it('leaves the other forces and Command HQ open', () => {
+    expect(attempt([], 'ann', pick('ann', 'bravo')).ok).toBe(true);
+    expect(attempt([], 'ann', pick('ann')).ok).toBe(true);
+  });
+
+  it('lets a default replace a pick that no longer counts', () => {
+    const picks = picksOf(pick('gm', 'alpha'));
+    expect(attempt(picks, 'gm', pick('gm', 'bravo'), true)).toEqual({
+      ok: true,
+      unchanged: false,
+    });
+    expect(
+      attempt(picksOf(pick('gm', 'bravo')), 'gm', pick('gm', 'charlie'), true),
+    ).toEqual({ ok: true, unchanged: true });
+  });
+});

@@ -170,5 +170,6 @@
   },
   "mulId": 3565,
   "role": "Sniper",
-  "source": "TR:3085"
+  "source": "TR:3085",
+  "fullHeadEjection": true
 }

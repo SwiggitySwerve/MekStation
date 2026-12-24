@@ -13,6 +13,7 @@ import type { IGameplayLayoutViewProps } from '../GameplayLayout.render';
 import type { BattlePanel, IBattleSurface, MapSection } from './BattleSurface';
 
 import { withholdUnmarkedFogTokens } from '../fogVisibility';
+import { viewerSideOf } from '../GameplayLayout.types';
 import { isAnyDialogOpen } from '../help/tacticalShortcuts';
 import { isFocusableAlly } from '../HexMapDisplay/unitFocus';
 
@@ -83,6 +84,7 @@ export function useBattlePanels(
     playerSide,
     selectedUnitId,
   } = view;
+  const viewerSide = viewerSideOf(view);
   const { turn, phase } = session.currentState;
   const active = queue.activeUnitId;
   const [turning, setTurning] = useState(false);
@@ -189,10 +191,10 @@ export function useBattlePanels(
     () =>
       new Set(
         withholdUnmarkedFogTokens(view.tokens, session.config.fogOfWar === true)
-          .filter((token) => isFocusableAlly(token, playerSide))
+          .filter((token) => isFocusableAlly(token, viewerSide))
           .map((token) => token.unitId),
       ),
-    [view.tokens, session.config.fogOfWar, playerSide],
+    [view.tokens, session.config.fogOfWar, viewerSide],
   );
   const canFocus = useCallback(
     (id: string) => !controls.view3d.active && allies.has(id),

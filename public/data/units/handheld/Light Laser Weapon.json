@@ -1,0 +1,21 @@
+{
+  "id": "light-laser-weapon",
+  "chassis": "Light Laser Weapon",
+  "model": "",
+  "unitType": "Handheld Weapon",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "EXPERIMENTAL",
+  "era": "CLAN_INVASION",
+  "year": 3055,
+  "tonnage": 6,
+  "armorPoints": 32,
+  "equipment": [
+    {
+      "id": "medium-laser",
+      "name": "Medium Laser",
+      "location": "GUN"
+    }
+  ],
+  "source": "TR:Proto",
+  "sourceTechType": "IS Level 4"
+}

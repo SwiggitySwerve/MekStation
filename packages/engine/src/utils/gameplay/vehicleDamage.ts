@@ -17,10 +17,12 @@ import type {
   IVehicleHitLocationResult,
   IVehicleLocationDamage,
   IVehicleResolveDamageResult,
+  VehicleArmorLocation,
   VehicleHitLocation,
 } from '@/types/gameplay';
 
 import {
+  SuperHeavyVehicleLocation,
   VehicleLocation,
   VTOLLocation,
 } from '@/types/construction/UnitLocation';
@@ -44,11 +46,11 @@ import {
 // =============================================================================
 
 /**
- * Map a hit-location table result onto a `VehicleLocation` / `VTOLLocation`.
+ * Map a hit-location table result onto the location that carries the armor.
  */
 export function vehicleHitLocationToArmorKey(
   location: VehicleHitLocation,
-): VehicleLocation | VTOLLocation {
+): VehicleArmorLocation {
   switch (location) {
     case 'front':
       return VehicleLocation.FRONT;
@@ -64,6 +66,14 @@ export function vehicleHitLocationToArmorKey(
       return VehicleLocation.TURRET_2;
     case 'rotor':
       return VTOLLocation.ROTOR;
+    case 'front_right':
+      return SuperHeavyVehicleLocation.FRONT_RIGHT;
+    case 'front_left':
+      return SuperHeavyVehicleLocation.FRONT_LEFT;
+    case 'rear_right':
+      return SuperHeavyVehicleLocation.REAR_RIGHT;
+    case 'rear_left':
+      return SuperHeavyVehicleLocation.REAR_LEFT;
   }
 }
 
@@ -77,7 +87,7 @@ export function vehicleHitLocationToArmorKey(
  */
 export function applyVehicleDamageToLocation(
   state: IVehicleCombatState,
-  location: VehicleLocation | VTOLLocation,
+  location: VehicleArmorLocation,
   damage: number,
   armorType?: string,
   /** Past the armor, to the structure. */
@@ -176,6 +186,8 @@ export interface IVehicleResolveDamageOptions {
   readonly physical?: boolean;
   /** An energy weapon's hit, which reflective armor halves. */
   readonly energy?: boolean;
+  /** An armor-piercing round, which hardened armor does not reduce. */
+  readonly armorPiercing?: boolean;
   /** The damage goes past the armor to the structure. */
   readonly internal?: boolean;
 }
@@ -216,6 +228,17 @@ export function motiveRollFor(
   );
 }
 
+/** What the hit is to the armor it strikes. */
+function vehicleHitKind({
+  physical,
+  energy,
+  armorPiercing,
+}: IVehicleResolveDamageOptions): ArmorHitKind | undefined {
+  if (physical) return 'physical';
+  if (armorPiercing) return 'armor-piercing';
+  return energy ? 'energy' : undefined;
+}
+
 /**
  * Apply damage to a vehicle's hit location: armor, then structure, then what
  * the location roll does to the motive system. A vehicle that loses any
@@ -235,7 +258,7 @@ export function vehicleResolveDamage(
     hit.location === 'rotor' ? damageToRotor(damage, options.physical) : damage,
     options.armorTypeByLocation?.[armorKey],
     options.internal,
-    options.physical ? 'physical' : options.energy ? 'energy' : undefined,
+    vehicleHitKind(options),
   );
   const motiveRoll =
     damage > 0 ? motiveRollFor(struck, hit, options) : undefined;
@@ -269,8 +292,8 @@ export function createVehicleCombatState(params: {
   readonly unitId: string;
   readonly motionType: GroundMotionType;
   readonly originalCruiseMP: number;
-  readonly armor: Partial<Record<VehicleLocation | VTOLLocation, number>>;
-  readonly structure: Partial<Record<VehicleLocation | VTOLLocation, number>>;
+  readonly armor: Partial<Record<VehicleArmorLocation, number>>;
+  readonly structure: Partial<Record<VehicleArmorLocation, number>>;
   readonly altitude?: number;
   readonly turretType?: IVehicleCombatState['turretType'];
 }): IVehicleCombatState {

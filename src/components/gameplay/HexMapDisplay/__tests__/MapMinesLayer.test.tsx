@@ -8,6 +8,8 @@ import { applyMinefieldChanged } from '@/utils/gameplay/gameState/terrainReducer
 import { minefieldAfterDetonation } from '@/utils/gameplay/minefields/mineState';
 
 import { HexMapDisplay } from '../HexMapDisplay';
+import { MapMinesLayer } from '../MapMinesLayer';
+import { TabletopScaleContext } from '../TabletopContext';
 
 const HERE = { q: 1, r: 0 };
 
@@ -49,11 +51,43 @@ it('says nothing of a field nobody has found', () => {
 
 it('draws a field that went off with its density, and no other', () => {
   board(goesOff(laid(10)));
-  expect(screen.getByTestId('map-mine-1,0')).toHaveTextContent('10');
+  const mine = screen.getByTestId('map-mine-1,0');
+  expect(mine).toHaveTextContent(/^10$/);
+  // The mine of the log and the map key, not the warning triangle.
+  expect(mine.querySelector('[data-icon-name="mine"]')).not.toBeNull();
   expect(screen.queryByTestId('map-mine-0,1')).toBeNull();
 });
 
 it('draws no field that is spent', () => {
   board(goesOff(laid(undefined)));
   expect(screen.queryByTestId('map-mines-layer')).toBeNull();
+});
+
+it('keeps the mine at a readable size at every zoom of the board', () => {
+  const minefields = { '1,0': { damagePerLeg: 0, density: 10 } };
+  const at = (scale: number) => {
+    const { container, unmount } = render(
+      <TabletopScaleContext.Provider value={scale}>
+        <svg>
+          <MapMinesLayer minefields={minefields} />
+        </svg>
+      </TabletopScaleContext.Provider>,
+    );
+    const icon = container.querySelector('[data-icon-name="mine"]')!;
+    const factor = Number(
+      /scale\(([\d.]+)\)/.exec(
+        icon.parentElement!.getAttribute('transform')!,
+      )![1],
+    );
+    const text = container.textContent;
+    unmount();
+    return { pixels: 24 * factor * scale, text };
+  };
+  for (const scale of [0.1, 0.3, 0.5, 1, 3]) {
+    expect(at(scale).pixels).toBeGreaterThanOrEqual(19.99);
+    expect(at(scale).pixels).toBeLessThanOrEqual(36.01);
+  }
+  // A small hex has room for the icon alone.
+  expect(at(0.3).text).toBe('');
+  expect(at(1).text).toBe('10');
 });

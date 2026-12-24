@@ -73,7 +73,9 @@ it('queues represented inferno coordinate minefield heat when domino displacemen
     },
   );
   const minefieldChanged = events.find(
-    (event) => event.type === GameEventType.MinefieldChanged,
+    (event) =>
+      event.type === GameEventType.MinefieldChanged &&
+      (event.payload as IMinefieldChangedPayload).operation === 'set',
   );
   const minefieldPayload = minefieldChanged?.payload as
     | IMinefieldChangedPayload

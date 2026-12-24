@@ -304,7 +304,7 @@ it.each(['AERODYNE', 'SPHEROID'])(
         `aerospace-arc-input-${AerospaceLocation.LEFT_WING}`,
       );
       const right = screen.getByTestId(
-        `aerospace-arc-diagram-input-${AerospaceLocation.RIGHT_WING}`,
+        `aerospace-arc-input-${AerospaceLocation.RIGHT_WING}`,
       );
       expect((left as HTMLInputElement).disabled).toBe(false);
       expect(left.hasAttribute('max')).toBe(false);

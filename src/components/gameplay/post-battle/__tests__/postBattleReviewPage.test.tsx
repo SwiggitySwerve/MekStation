@@ -230,6 +230,14 @@ describe('PostBattleReviewPage — Apply before the pilot vault loaded (review F
     usePilotStore.setState({ pilots: [], error: null, vaultLoaded: false });
   });
 
+  it('names the pilot from the campaign roster', () => {
+    seedUnloadedVault(200);
+    render(<PostBattleReviewPage />);
+    expect(screen.getByTestId('pilot-row-unit-1')).toHaveTextContent(
+      'Review Pilot',
+    );
+  });
+
   it('loads the vault, then applies: the roster and the record each move by one, and the record is saved', async () => {
     seedUnloadedVault(200);
     render(<PostBattleReviewPage />);

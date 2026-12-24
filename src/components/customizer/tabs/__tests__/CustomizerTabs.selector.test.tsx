@@ -18,7 +18,6 @@ function Sections() {
         activeTab={activeTab}
         onTabChange={setActiveTab}
         validationCounts={counts}
-        compact
       />
       <button type="button">Outside</button>
     </>

@@ -59,11 +59,9 @@ export const standalonePrimaryEntries: readonly SweptScreenEntry[] = [
     ],
     quarantine: quarantineAllViewports(
       'clickable',
-      'The plain-text "Back to dashboard" backlink (src/pages/onboarding.tsx, `text-sm` with no button ' +
-        'chrome or responsive size classes) renders at ~16px tall -- below the 32px touch-target floor -- at ' +
-        'every sweep viewport (the height is fixed regardless of container width). Pre-existing; first ' +
-        'surfaced by this sweep.',
-      "Give the onboarding backlink the same button-affordance padding PageLayout's backLink pattern uses elsewhere.",
+      'The "Back to Dashboard" link (PageLayout `backLink`, no button chrome or responsive size classes) ' +
+        'renders below the 32px touch-target floor at every sweep viewport.',
+      "Give PageLayout's back link button-affordance padding.",
     ),
     overlapTargets: [
       affordance({
@@ -210,7 +208,7 @@ export const standalonePrimaryEntries: readonly SweptScreenEntry[] = [
       }),
       affordance({
         label: 'active-only filter',
-        role: 'button',
+        role: 'checkbox',
         name: /Active Only/i,
       }),
     ],

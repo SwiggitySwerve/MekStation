@@ -367,8 +367,8 @@ describe('CompactFilterBar', () => {
       expect(button).toHaveAccessibleName(
         'Visibility filters: Inner Sphere · Available in 3028, No Prototypes',
       );
-      expect(button.querySelector('.sm\\:hidden')).toHaveTextContent(
-        '· IS · 3028 +1',
+      expect(button.querySelector('span.sm\\:hidden')).toHaveTextContent(
+        'IS · 3028 +1',
       );
     });
 

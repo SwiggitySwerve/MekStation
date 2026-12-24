@@ -17,8 +17,10 @@ import type {
 } from '@/types/gameplay';
 
 import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
+import { isMountOrder } from '@/utils/gameplay/directionalTorsoMounts';
 
 import { useBattleSurface } from '../compactBattle/BattleSurface';
+import { SWITCH_EQUIPMENT_COMMAND } from './commands/facingCommands';
 import { CommandTooltip } from './CommandTooltip';
 import {
   ADVANCE_BUTTON,
@@ -28,6 +30,10 @@ import {
   RISKY_BUTTON,
 } from './TacticalActionDock.theme';
 
+/** A refusal in view under its button, on the board's own ground. */
+const REFUSAL_LINE =
+  'bg-tactical-surface/90 text-tactical-text mt-1 block w-max max-w-60 rounded-md px-2 py-0.5 text-xs';
+
 export type CommandButtonVariant = 'order' | 'advance' | 'risky';
 
 interface CommandButtonProps {
@@ -36,6 +42,8 @@ interface CommandButtonProps {
   readonly onActivate: (trigger: HTMLButtonElement) => void;
   /** Visual weight. Danger commands always render as `risky`. */
   readonly variant?: CommandButtonVariant;
+  /** Show why the order is refused under the button, not only on hover. */
+  readonly showReason?: boolean;
 }
 
 /** Commands the local movement and battle menu can expose in an icon row. */
@@ -56,17 +64,27 @@ const COMPACT_ICONS: Readonly<Partial<Record<string, AppIconName>>> = {
   'movement.convert.vehicle': 'chevrons-right',
 };
 
+/** An order whose icon stands before its words; a phone may drop the words. */
+const leadingIcon = (id: string): AppIconName | undefined => {
+  if (id === 'utility.request-spot') return 'spotter';
+  return isMountOrder(id.slice(SWITCH_EQUIPMENT_COMMAND.length + 1))
+    ? 'rotate-right'
+    : undefined;
+};
+
 export function CommandButton({
   command,
   availability,
   onActivate,
   variant = 'order',
+  showReason = false,
 }: CommandButtonProps): React.ReactElement {
   const [hover, setHover] = useState(false);
   const disabled = !availability.available;
   const danger = isDangerCommand(command);
   const icon =
     useBattleSurface() !== null ? COMPACT_ICONS[command.id] : undefined;
+  const leading = leadingIcon(command.id);
   const tone = danger ? 'risky' : variant;
   const className = disabled
     ? GATED_BUTTON
@@ -103,7 +121,14 @@ export function CommandButton({
         }
         title={command.label}
       >
-        {icon ? <AppIcon name={icon} className="size-5" /> : command.label}
+        {leading && <AppIcon name={leading} size="inline" />}
+        {icon ? (
+          <AppIcon name={icon} className="size-5" />
+        ) : leading ? (
+          <span data-order-words>{command.label}</span>
+        ) : (
+          command.label
+        )}
         {!icon && command.hotkey && (
           <kbd className={HOTKEY_CHIP} aria-hidden="true">
             ({command.hotkey})
@@ -124,11 +149,15 @@ export function CommandButton({
         remains the visible one for sighted users.
       */}
       {!availability.available && (
-        <span id={`command-disabled-reason-${command.id}`} className="sr-only">
+        <span
+          id={`command-disabled-reason-${command.id}`}
+          className={showReason ? REFUSAL_LINE : 'sr-only'}
+          data-refusal={showReason || undefined}
+        >
           {availability.reason}
         </span>
       )}
-      {hover && !icon && (
+      {hover && !icon && !(disabled && showReason) && (
         <CommandTooltip command={command} availability={availability} />
       )}
     </div>

@@ -191,10 +191,12 @@ it('ends a save that waits on a source that never loads with a visible error', a
     ).toBeInTheDocument();
     act(() => jest.advanceTimersByTime(15_000));
     expect(
-      screen.getByText(
-        'The design check did not finish, so the unit was not saved. Try saving again.',
-      ),
-    ).toHaveAttribute('role', 'alert');
+      screen
+        .getByText(
+          'The design check did not finish, so the unit was not saved. Try saving again.',
+        )
+        .closest('[role="alert"]'),
+    ).toBeInTheDocument();
     expect(save).not.toHaveBeenCalled();
   } finally {
     jest.useRealTimers();

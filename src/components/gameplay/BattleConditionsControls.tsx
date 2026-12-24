@@ -1,16 +1,19 @@
 /**
- * Light, weather, wind and gravity of a battle about to be set up. Quick Game
- * and encounters share it. Each choice says what it does.
+ * Light, weather, wind, gravity, air pressure and temperature of a battle about
+ * to be set up. Quick Game and encounters share it. Each choice says what it
+ * does.
  */
 import type { IEnvironmentalConditions } from '@/types/gameplay';
 
 import { Input, Select } from '@/components/ui';
 import {
+  ATMOSPHERE_OPTIONS,
   battleConditions,
   chosenLight,
   chosenWeather,
   GRAVITY_RANGE,
   LIGHT_OPTIONS,
+  TEMPERATURE_OPTIONS,
   WEATHER_OPTIONS,
   WIND_OPTIONS,
 } from '@/constants/scenario/battleConditions';
@@ -74,7 +77,14 @@ export function BattleConditionsControls({
   disabled,
   openLabel,
 }: BattleConditionsControlsProps): React.ReactElement {
-  const { light, wind, gravity = 1, ...weather } = conditions;
+  const {
+    light,
+    wind,
+    gravity = 1,
+    atmosphere,
+    temperature,
+    ...weather
+  } = conditions;
   const isOpen = (chosen: unknown) => !!openLabel && chosen === undefined;
   // A choice left open is not kept at all, so what decides it still can.
   const change = (
@@ -135,6 +145,22 @@ export function BattleConditionsControls({
         openLabel={openLabel}
         disabled={disabled}
         onChange={(value) => change({ wind: value || undefined })}
+      />
+      <ConditionSelect
+        label="Air Pressure"
+        value={isOpen(atmosphere) ? '' : (atmosphere ?? 'standard')}
+        options={ATMOSPHERE_OPTIONS}
+        openLabel={openLabel}
+        disabled={disabled}
+        onChange={(value) => change({ atmosphere: value || undefined })}
+      />
+      <ConditionSelect
+        label="Temperature"
+        value={isOpen(temperature) ? '' : (temperature ?? 'normal')}
+        options={TEMPERATURE_OPTIONS}
+        openLabel={openLabel}
+        disabled={disabled}
+        onChange={(value) => change({ temperature: value || undefined })}
       />
       <div>
         <Input

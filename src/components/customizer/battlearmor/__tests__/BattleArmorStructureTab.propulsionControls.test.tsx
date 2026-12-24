@@ -1,8 +1,8 @@
 /**
  * Battle Armor Structure Tab — UMU MP & Mechanical Jump Boosters UI Controls Tests
  *
- * Proves that exposing UMU MP and Mechanical Jump Boosters controls in
- * `BattleArmorStructureTab` binds to the existing `useBattleArmorStore` actions
+ * Proves that the UMU MP and Mechanical Jump Boosters controls of the
+ * Jump/UMU tab bind to the existing `useBattleArmorStore` actions
  * (`setMotionType`, `setJumpMP`, `setUmuMP`, `setMechanicalJumpBoosters`),
  * updates live mass & equipment accurately on real catalog suits, and honors
  * `readOnly` mode.
@@ -23,6 +23,7 @@ import { UnitContract, type IUnitContract } from '@/types/contracts';
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 
 import { BattleArmorCustomizer } from '../BattleArmorCustomizer';
+import { BattleArmorJumpUMUTab } from '../BattleArmorJumpUMUTab';
 import { BattleArmorStructureTab } from '../BattleArmorStructureTab';
 
 jest.mock('../../equipment/EquipmentBrowser', () => ({
@@ -49,7 +50,8 @@ describe('BattleArmorStructureTab — UMU MP and Mechanical Jump Boosters contro
     );
     render(
       <BattleArmorStoreContext.Provider value={store}>
-        <BattleArmorCustomizer store={store} initialTab="chassis" />
+        <BattleArmorCustomizer store={store} initialTab="jumpUMU" />
+        <BattleArmorStructureTab />
       </BattleArmorStoreContext.Provider>,
     );
 
@@ -133,6 +135,7 @@ describe('BattleArmorStructureTab — UMU MP and Mechanical Jump Boosters contro
     );
     const { unmount } = render(
       <BattleArmorStoreContext.Provider value={achileusStore}>
+        <BattleArmorJumpUMUTab />
         <BattleArmorStructureTab />
       </BattleArmorStoreContext.Provider>,
     );
@@ -150,6 +153,7 @@ describe('BattleArmorStructureTab — UMU MP and Mechanical Jump Boosters contro
     const ailetteStore = makeCatalogStore('Ailette Rescue PA(L) (Sqd4).json');
     render(
       <BattleArmorStoreContext.Provider value={ailetteStore}>
+        <BattleArmorJumpUMUTab />
         <BattleArmorStructureTab />
       </BattleArmorStoreContext.Provider>,
     );
@@ -185,7 +189,7 @@ describe('BattleArmorStructureTab — UMU MP and Mechanical Jump Boosters contro
     );
     render(
       <BattleArmorStoreContext.Provider value={store}>
-        <BattleArmorStructureTab readOnly />
+        <BattleArmorJumpUMUTab readOnly />
       </BattleArmorStoreContext.Provider>,
     );
 

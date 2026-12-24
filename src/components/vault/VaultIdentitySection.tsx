@@ -5,9 +5,9 @@
  * Integrates with the identity store and API endpoints.
  */
 
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState, useCallback, useId } from 'react';
 
-import { Notice } from '@/components/ui';
+import { Button, Input, LoadingState, Notice } from '@/components/ui';
 import {
   useIdentitySelector,
   selectFriendCode,
@@ -75,82 +75,54 @@ function CreateIdentityForm({
   const displayError = localError || error;
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="rounded-lg border border-blue-500/30 bg-blue-500/10 p-4 text-sm text-blue-200">
-        <div className="mb-1 font-medium">Create Your Vault Identity</div>
-        <p className="text-blue-300/80">
-          Your vault identity is used to sign and verify shared content. Choose
-          a display name others will see and a password to protect your signing
-          key.
-        </p>
-      </div>
+    <form onSubmit={handleSubmit} className="max-w-md space-y-4">
+      <p className="text-text-theme-secondary text-sm">
+        Create a vault identity to sign the content you share.
+      </p>
 
       <Notice>{displayError}</Notice>
 
-      <div>
-        <label className="text-text-theme-primary mb-1 block text-sm font-medium">
-          Display Name
-        </label>
-        <input
-          type="text"
-          value={displayName}
-          onChange={(e) => setDisplayName(e.target.value)}
-          placeholder="Your name or alias"
-          className="bg-surface-raised border-border-theme text-text-theme-primary placeholder-text-theme-muted focus:ring-accent w-full rounded-lg border px-3 py-2 focus:ring-2 focus:outline-none"
-          maxLength={100}
-        />
-        <p className="text-text-theme-secondary mt-1 text-xs">
-          This name will appear on content you share with others.
-        </p>
-      </div>
+      <Input
+        label="Display Name"
+        description="Others see this name on content you share."
+        value={displayName}
+        onChange={(e) => setDisplayName(e.target.value)}
+        placeholder="Your name or alias"
+        maxLength={100}
+      />
 
       <div>
-        <label className="text-text-theme-primary mb-1 block text-sm font-medium">
-          Password
-        </label>
-        <input
+        <Input
           type="password"
+          label="Password"
+          description="Encrypts your private signing key."
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           placeholder="At least 8 characters"
-          aria-describedby="vault-password-help vault-password-warning"
-          className="bg-surface-raised border-border-theme text-text-theme-primary placeholder-text-theme-muted focus:ring-accent w-full rounded-lg border px-3 py-2 focus:ring-2 focus:outline-none"
+          aria-describedby="vault-password-warning"
         />
-        <p
-          id="vault-password-help"
-          className="text-text-theme-secondary mt-1 text-xs"
-        >
-          Used to encrypt your private signing key. Choose a strong password.
-        </p>
-        <p
-          id="vault-password-warning"
-          className="mt-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200"
-        >
-          <strong>Warning:</strong> This password cannot be recovered or reset.
-          If you forget it, you will not be able to unlock this vault identity.
-        </p>
+        <div id="vault-password-warning" className="mt-2">
+          <Notice tone="warning">
+            <strong>Warning:</strong> This password cannot be recovered or
+            reset. If you forget it, you will not be able to unlock this vault
+            identity.
+          </Notice>
+        </div>
       </div>
 
-      <div>
-        <label className="text-text-theme-primary mb-1 block text-sm font-medium">
-          Confirm Password
-        </label>
-        <input
-          type="password"
-          value={confirmPassword}
-          onChange={(e) => setConfirmPassword(e.target.value)}
-          placeholder="Confirm your password"
-          className="bg-surface-raised border-border-theme text-text-theme-primary placeholder-text-theme-muted focus:ring-accent w-full rounded-lg border px-3 py-2 focus:ring-2 focus:outline-none"
-        />
-      </div>
+      <Input
+        type="password"
+        label="Confirm Password"
+        value={confirmPassword}
+        onChange={(e) => setConfirmPassword(e.target.value)}
+        placeholder="Confirm your password"
+      />
 
-      <button
-        type="submit"
-        disabled={loading}
-        className="bg-accent hover:bg-accent-hover text-on-accent w-full rounded-lg px-4 py-2 font-medium transition-colors disabled:opacity-50"
-      >
-        {loading ? 'Creating Identity...' : 'Create Identity'}
-      </button>
+      <div className="flex justify-end">
+        <Button type="submit" variant="primary" isLoading={loading}>
+          {loading ? 'Creating Identity...' : 'Create Identity'}
+        </Button>
+      </div>
     </form>
   );
 }
@@ -166,6 +138,7 @@ function UnlockIdentityForm({
   onSuccess: () => void;
 }): React.ReactElement {
   const [password, setPassword] = useState('');
+  const reasonId = useId();
   const unlockIdentity = useIdentitySelector((state) => state.unlockIdentity);
   const loading = useIdentitySelector((state) => state.loading);
   const error = useIdentitySelector((state) => state.error);
@@ -186,38 +159,36 @@ function UnlockIdentityForm({
   );
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-4 text-sm">
-        <div className="mb-1 font-medium text-amber-200">Vault Locked</div>
-        <p className="text-amber-300/80">
+    <form onSubmit={handleSubmit} className="max-w-md space-y-4">
+      <div id={reasonId}>
+        <Notice tone="warning" title="Vault Locked">
           Enter your password to unlock your vault identity as{' '}
           <strong>{displayName}</strong>.
-        </p>
+        </Notice>
       </div>
 
       <Notice>{error}</Notice>
 
-      <div>
-        <label className="text-text-theme-primary mb-1 block text-sm font-medium">
-          Password
-        </label>
-        <input
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          placeholder="Enter your vault password"
-          className="bg-surface-raised border-border-theme text-text-theme-primary placeholder-text-theme-muted focus:ring-accent w-full rounded-lg border px-3 py-2 focus:ring-2 focus:outline-none"
-          autoFocus
-        />
-      </div>
+      <Input
+        type="password"
+        label="Password"
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+        placeholder="Enter your vault password"
+        autoFocus
+      />
 
-      <button
-        type="submit"
-        disabled={loading || !password}
-        className="bg-accent hover:bg-accent-hover text-on-accent w-full rounded-lg px-4 py-2 font-medium transition-colors disabled:opacity-50"
-      >
-        {loading ? 'Unlocking...' : 'Unlock Vault'}
-      </button>
+      <div className="flex justify-end">
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={!password}
+          aria-describedby={password ? undefined : reasonId}
+          isLoading={loading}
+        >
+          {loading ? 'Unlocking...' : 'Unlock Vault'}
+        </Button>
+      </div>
     </form>
   );
 }
@@ -242,53 +213,29 @@ function UnlockedIdentityDisplay(): React.ReactElement {
   if (!publicIdentity) return <></>;
 
   return (
-    <div className="space-y-4">
-      <div className="rounded-lg border border-green-500/30 bg-green-500/10 p-4">
-        <div className="mb-3 flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <div className="bg-accent/20 text-accent flex h-8 w-8 items-center justify-center rounded-full font-bold">
-              {publicIdentity.displayName.charAt(0).toUpperCase()}
-            </div>
-            <div>
-              <div className="text-text-theme-primary font-medium">
-                {publicIdentity.displayName}
-              </div>
-              <div className="text-xs text-green-400">Vault Unlocked</div>
-            </div>
-          </div>
-          <button
-            onClick={lockIdentity}
-            className="bg-surface-raised hover:bg-surface-raised/80 text-text-theme-secondary rounded-md px-3 py-1.5 text-sm transition-colors"
-          >
-            Lock
-          </button>
-        </div>
+    <div className="max-w-md space-y-4">
+      <Notice
+        tone="success"
+        title={publicIdentity.displayName}
+        action={<Button onClick={lockIdentity}>Lock</Button>}
+      >
+        <p className="text-xs text-emerald-400">Vault Unlocked</p>
+      </Notice>
 
-        <div className="bg-surface-deep/50 rounded-lg p-3">
-          <div className="text-text-theme-secondary mb-1 text-xs">
-            Your Friend Code
-          </div>
-          <div className="flex items-center justify-between">
-            <code className="text-text-theme-primary font-mono text-sm tracking-wider">
-              {friendCode}
-            </code>
-            <button
-              onClick={handleCopyFriendCode}
-              className="bg-surface-raised hover:bg-surface-raised/80 text-text-theme-secondary rounded px-2 py-1 text-xs transition-colors"
-            >
-              {copied ? 'Copied!' : 'Copy'}
-            </button>
-          </div>
-          <p className="text-text-theme-muted mt-2 text-xs">
-            Share this code with others so they can verify content you share.
-          </p>
+      <div className="bg-surface-deep/50 border-border-theme-subtle rounded-lg border p-3">
+        <div className="text-text-theme-secondary mb-1 text-xs">
+          Your Friend Code
         </div>
-      </div>
-
-      <div className="text-text-theme-secondary text-sm">
-        <p>
-          Your vault identity is used to sign content you export. Recipients can
-          verify the authenticity of shared units, pilots, and forces.
+        <div className="flex items-center justify-between">
+          <code className="text-text-theme-primary font-mono text-sm tracking-wider">
+            {friendCode}
+          </code>
+          <Button onClick={handleCopyFriendCode}>
+            {copied ? 'Copied!' : 'Copy'}
+          </Button>
+        </div>
+        <p className="text-text-theme-secondary mt-2 text-xs">
+          Share this code so others can verify the content you share.
         </p>
       </div>
     </div>
@@ -316,13 +263,7 @@ export function VaultIdentitySection(): React.ReactElement {
 
   // Loading state
   if (!initialized || loading) {
-    return (
-      <div className="flex items-center justify-center py-8">
-        <div className="text-text-theme-secondary">
-          Loading vault identity...
-        </div>
-      </div>
-    );
+    return <LoadingState message="Loading vault identity..." />;
   }
 
   // No identity - show create form

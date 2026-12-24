@@ -4,6 +4,8 @@ import type { IArmorSaveLoss } from '@/services/units/unitLoaderService/armorSav
 import type { INameValidationResult } from '@/services/units/UnitNameValidator';
 import type { IUnrecoveredCriticalSlot } from '@/types/unit/UnitLoadDiagnostics';
 
+import { Notice } from '@/components/ui/Notice';
+
 import type { ConstructionValidationState } from './SaveUnitDialogConstructionStatus';
 import type { SaveDialogStatus } from './SaveUnitDialogFooter';
 
@@ -65,7 +67,7 @@ export function getSaveBlockedReason(
 /**
  * The polite live region stays mounted so the waiting message is announced;
  * a refusal is an alert. In the loss confirmation, where the name and
- * construction panels are hidden, a settled reason is shown beside the button.
+ * construction panels are hidden, a settled reason is shown the same way.
  */
 export function SaveUnitDialogSaveProgress({
   isQueued,
@@ -85,15 +87,7 @@ export function SaveUnitDialogSaveProgress({
       >
         {isQueued ? DEFERRED_SAVE_WAITING_MESSAGE : ''}
       </p>
-      {refusal ? (
-        <p role="alert" className="text-sm text-red-400">
-          {refusal}
-        </p>
-      ) : (
-        confirmationReason && (
-          <p className="text-sm text-red-400">{confirmationReason}</p>
-        )
-      )}
+      <Notice>{refusal || confirmationReason}</Notice>
     </>
   );
 }

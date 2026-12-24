@@ -2,6 +2,8 @@ import { hasSPA } from '@/utils/gameplay/spaModifiers/canonicalize';
 
 import type { CASEProtectionLevel } from './types';
 
+import { explosionsAreCapped } from './cappedExplosions';
+
 const BATTLEMECH_AMMO_EXPLOSION_PILOT_DAMAGE = 2;
 
 interface IResolveBattleMechAmmoExplosionPilotDamageOptions {
@@ -9,6 +11,8 @@ interface IResolveBattleMechAmmoExplosionPilotDamageOptions {
   readonly pilotAbilities?: readonly string[];
   readonly caseProtection?: CASEProtectionLevel;
   readonly advancedCasePilotDamage?: boolean;
+  /** The battle's rules: capped explosions wound once (CoreRulesPilot.java:188). */
+  readonly optionalRules?: readonly string[];
 }
 
 function hasSourceBackedIronMan(abilities: readonly string[]): boolean {
@@ -41,11 +45,12 @@ export function resolveBattleMechAmmoExplosionPilotDamage(
     return 0;
   }
 
-  const reducedByCase =
-    options.advancedCasePilotDamage === true &&
-    options.caseProtection !== undefined &&
-    options.caseProtection !== 'none';
-  let damage = reducedByCase ? 1 : BATTLEMECH_AMMO_EXPLOSION_PILOT_DAMAGE;
+  const reduced =
+    explosionsAreCapped(options.optionalRules) ||
+    (options.advancedCasePilotDamage === true &&
+      options.caseProtection !== undefined &&
+      options.caseProtection !== 'none');
+  let damage = reduced ? 1 : BATTLEMECH_AMMO_EXPLOSION_PILOT_DAMAGE;
   if (
     hasSourceBackedPainResistance(pilotAbilities) ||
     hasSourceBackedIronMan(pilotAbilities)

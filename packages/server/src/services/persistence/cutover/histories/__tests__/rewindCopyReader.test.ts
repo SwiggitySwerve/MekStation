@@ -38,13 +38,13 @@ jest.mock('@/services/persistence/SQLiteService', () => {
 let dir: string;
 let paths: IHistoryStorePaths;
 let continued: IRewoundStores;
+let live: IGameEvent[];
 let scratch = 0;
 
 beforeAll(async () => {
   dir = mkdtempSync(path.join(tmpdir(), 'rewind-copy-reader-'));
   paths = await buildHistoryStores(dir);
   const db = new Database(paths.matchPath, { readonly: true });
-  let live: IGameEvent[];
   try {
     live = (
       db
@@ -114,8 +114,11 @@ describe('ServerMatchHostRewindRebuild copy reads', () => {
       });
       expect(continued.played[2]).toMatchObject({
         type: GameEventType.InitiativeRolled,
-        payload: { playerRoll: 9, opponentRoll: 5 },
+        payload: live[2].payload,
       });
+      expect(activated!.events[2].payload).not.toEqual(
+        continued.played[2].payload,
+      );
 
       const explicit = await rewind.readActivatedBranchGameEvents(
         continued.matchId,

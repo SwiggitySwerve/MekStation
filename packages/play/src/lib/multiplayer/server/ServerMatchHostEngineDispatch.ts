@@ -46,7 +46,7 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
       );
       return;
     }
-    if (intent.backward) {
+    if (intent.backward || intent.backwardHexes || intent.shakeOffSwarm) {
       session.applyMovement(
         intent.unitId,
         intent.to,
@@ -54,7 +54,11 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
         movementType,
         intent.path,
         undefined,
-        { backward: true },
+        {
+          backward: intent.backward,
+          backwardHexes: intent.backwardHexes,
+          shakeOffSwarm: intent.shakeOffSwarm,
+        },
       );
     } else if (intent.path) {
       session.applyMovement(
@@ -94,6 +98,9 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
   SwitchEquipment: (session, intent) => {
     session.switchEquipment(intent.unitId, intent.on, intent.weaponId);
   },
+  ChooseC3Network: (session, intent) => {
+    session.chooseC3Network(intent.unitId, intent.peerId);
+  },
   UnitOrder: (session, intent) => {
     session.giveUnitOrder(intent.unitId, intent.order);
   },
@@ -103,6 +110,8 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
       intent.secondaryTargets ||
       intent.modesByWeaponId ||
       intent.aimedLocation ||
+      intent.aimedLocationsByWeaponId ||
+      intent.calledShots ||
       intent.secondaryFacing !== undefined ||
       intent.frontTurretFacing !== undefined
     ) {
@@ -139,6 +148,11 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
       return;
     }
     session.applyAttack(attackerId, targetId, weaponIds);
+  },
+  HexAttack: (session, intent) => {
+    assertDeclarationOpen(session, intent.attackerId);
+    // The engine checks the hex and every weapon, and throws on a refusal.
+    session.applyHexAttack(intent);
   },
   Physical: (session, intent) => {
     assertDeclarationOpen(session, intent.attackerId);

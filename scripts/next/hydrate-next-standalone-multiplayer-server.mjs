@@ -18,6 +18,7 @@ import {
   runtimeLoaders,
 } from './runtime-packages.mjs';
 import { bundleServerRuntime } from './server-runtime-bundle.mjs';
+import { storeBattleValues } from './store-battle-values.mjs';
 
 const require = createRequire(import.meta.url);
 const {
@@ -152,8 +153,7 @@ async function copyRuntimeLoaders(runtimePackages) {
 
 // public/ and the source roots are hard-linked: about 14,000 checkout files whose copying
 // was most of this step. Nothing writes into the image, deleting it only drops
-// links, and Docker COPY, artifact uploads and the Electron image copy read the
-// bytes into independent files. Git replaces files, so a checkout leaves the
+// links, and Docker COPY, artifact uploads and electron-builder only read them. Git replaces files, so a checkout leaves the
 // image alone; an in-place edit after the build shows until the next build.
 const linkCheckoutFiles = { link: true };
 
@@ -435,6 +435,9 @@ async function main() {
   // loading bundles built from the old one.
   const serverRuntimeDir = path.join(standaloneDir, SERVER_RUNTIME_BUNDLE_DIR);
   fs.rmSync(serverRuntimeDir, { recursive: true, force: true });
+  const battleValues = storeBattleValues(root, standaloneDir);
+  // Awaited below; a failure of an earlier step is reported first.
+  battleValues.catch(() => undefined);
   fs.writeFileSync(standaloneConfigPath, `${nextConfigJson}\n`);
   fs.copyFileSync(
     path.join(root, 'server.js'),
@@ -511,6 +514,7 @@ async function main() {
       serverRuntime.externals,
       runtimePackages.requests,
     );
+    await battleValues;
   } catch (error) {
     fs.rmSync(serverRuntimeDir, { recursive: true, force: true });
     throw error;

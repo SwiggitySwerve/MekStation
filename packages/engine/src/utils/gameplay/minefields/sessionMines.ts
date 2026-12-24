@@ -1,11 +1,13 @@
 /**
- * Mines in an event-sourced battle: the player's, a hosted match and the
- * computer player. Every outcome of `mineEntry` becomes events through the
- * session's own damage, critical, destruction and piloting-check owners.
+ * Mines in an event-sourced battle: the player's, a hosted match, the computer
+ * player and the simulator. Every outcome of `mineEntry` becomes events through
+ * the shared damage, critical, destruction and piloting-check owners.
  */
 import type {
+  ICombatLog,
   IGameEvent,
   IGameSession,
+  IHexCoordinate,
   IHexGrid,
   IMovementDeclaredPayload,
   IPhysicalDisplacement,
@@ -28,7 +30,13 @@ import {
 } from '../gameSessionPhysicalDamageEvents';
 import { checkAndQueueDamagePSRs } from '../gameSessionPSR';
 import { coordToKey } from '../hexMath';
-import { enterMinedHex, enterMinedSteps, type IMineHost } from './mineEntry';
+import { effectiveSessionGrid } from '../sessionTerrain';
+import {
+  enterMinedHex,
+  enterMinedSteps,
+  fallIntoMinedHex,
+  type IMineHost,
+} from './mineEntry';
 import { revealRepresentedMinefield } from './mineState';
 import {
   type IVehicleMineInput,
@@ -41,15 +49,16 @@ interface ISessionMineOptions {
   readonly d6Roller: D6Roller;
 }
 
-function runSessionMines(
-  session: IGameSession,
+/** Run `run` against a battle's log; `phase` is stamped on what it records. */
+export function appendMineEffects<Log extends ICombatLog>(
+  log: Log,
   { grid, d6Roller }: ISessionMineOptions,
   phase: GamePhase,
   run: (host: IMineHost) => void,
-): IGameSession {
-  let current = session;
+): Log {
+  let current: ICombatLog = log;
   const sessionUnit = (unitId: string) =>
-    current.units.find((unit) => unit.id === unitId);
+    current.units?.find((unit) => unit.id === unitId);
   const append = (
     create: (gameId: string, sequence: number, turn: number) => IGameEvent,
   ): void => {
@@ -124,7 +133,9 @@ function runSessionMines(
           reason: psr.reason,
           additionalModifier: psr.additionalModifier,
           triggerSource: psr.triggerSource,
-          basePilotingSkill: sessionUnit(unitId)?.piloting,
+          basePilotingSkill:
+            sessionUnit(unitId)?.piloting ??
+            current.currentState.units[unitId]?.piloting,
           reasonCode: psr.reasonCode,
         }),
       ),
@@ -158,7 +169,24 @@ function runSessionMines(
       ),
   });
 
-  return current;
+  return current as Log;
+}
+
+interface IGroundEntry {
+  readonly kind: 'forward';
+  readonly from: IHexCoordinate | undefined;
+  readonly to: IHexCoordinate;
+}
+
+/** The hexes of a ground route after the first, each entered from the last. */
+export function groundEntries(
+  path: readonly IHexCoordinate[],
+): readonly IGroundEntry[] {
+  return path.slice(1).map((to, index) => ({
+    kind: 'forward',
+    from: path[index],
+    to,
+  }));
 }
 
 /**
@@ -176,13 +204,33 @@ export function appendMovementMines(
   const steps =
     movementType === MovementType.Jump
       ? [{ kind: 'jump', from, to }]
-      : path.slice(1).map((hex, index) => ({
-          kind: 'forward',
-          from: path[index],
-          to: hex,
-        }));
-  return runSessionMines(session, options, GamePhase.Movement, (host) =>
+      : groundEntries(path);
+  return appendMineEffects(session, options, GamePhase.Movement, (host) =>
     enterMinedSteps(host, unitId, steps),
+  );
+}
+
+/**
+ * The mine under a unit that has just fallen. `grid` omitted: the board the
+ * battle recorded.
+ */
+export function appendFallMines<Log extends ICombatLog>(
+  log: Log,
+  options: {
+    readonly unitId: string;
+    readonly grid: IHexGrid | undefined;
+    readonly d6Roller: D6Roller;
+  },
+): Log {
+  const grid = effectiveSessionGrid(log, options.grid) ?? {
+    config: { radius: 0 },
+    hexes: new Map(),
+  };
+  return appendMineEffects(
+    log,
+    { grid, d6Roller: options.d6Roller },
+    log.currentState.phase,
+    (host) => fallIntoMinedHex(host, options.unitId),
   );
 }
 
@@ -193,14 +241,16 @@ export function appendDisplacementMines(
     readonly grid: IHexGrid | undefined;
     readonly d6Roller: D6Roller;
     readonly displacements: readonly IPhysicalDisplacement[];
+    /** The phase the units were pushed in; the physical phase when left out. */
+    readonly phase?: GamePhase;
   },
 ): IGameSession {
   const { grid, d6Roller, displacements } = options;
   if (!grid) return session;
-  return runSessionMines(
+  return appendMineEffects(
     session,
     { grid, d6Roller },
-    GamePhase.PhysicalAttack,
+    options.phase ?? GamePhase.PhysicalAttack,
     (host) => {
       for (const { unitId, from, to } of displacements) {
         if (coordToKey(from) === coordToKey(to)) continue;

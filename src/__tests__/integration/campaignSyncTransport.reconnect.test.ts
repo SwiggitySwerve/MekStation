@@ -14,6 +14,8 @@ import {
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
 import { encodeTokenForWire } from '@/types/multiplayer/Player';
 import {
+  HEARTBEAT_INTERVAL_MS,
+  HEARTBEAT_TIMEOUT_MS,
   RECONNECT_INITIAL_MS,
   RECONNECT_MAX_MS,
 } from '@/types/multiplayer/Protocol';
@@ -196,6 +198,110 @@ describe('campaign transport reconnect', () => {
     expect(h.sockets).toHaveLength(2);
     expect(closed).not.toHaveBeenCalled();
     expect(getActiveCampaignSyncTransport('m1')).toBe(h.transport);
+  });
+
+  const heartbeat = { kind: 'Heartbeat', matchId: 'm1', ts };
+  /** A socket the server has beaten on, as every current server does. */
+  const beating = () => {
+    const h = harness();
+    h.open();
+    h.inject(heartbeat);
+    return h;
+  };
+
+  it('gives up a silent socket without waiting for its close, once', () => {
+    const h = beating();
+    const errors = jest.fn();
+    const states: boolean[] = [];
+    h.transport.onError(errors);
+    h.transport.onReconnecting?.((value) => states.push(value));
+    const dead = h.latest();
+
+    jest.advanceTimersByTime(HEARTBEAT_TIMEOUT_MS - 1);
+    expect(states).toEqual([]);
+    jest.advanceTimersByTime(1);
+    expect(dead.readyState).toBe(3);
+    expect(states).toEqual([true]);
+    h.transport.sendDecision('proposal-1', 'approve');
+    jest.advanceTimersByTime(RECONNECT_INITIAL_MS);
+    h.open();
+    dead.onclose?.({});
+    dead.onmessage?.({ data: JSON.stringify(dayEvent(9)) });
+    jest.advanceTimersByTime(HEARTBEAT_INTERVAL_MS);
+    h.inject(heartbeat);
+
+    expect(h.sockets).toHaveLength(2);
+    expect(states).toEqual([true, false]);
+    expect(errors).toHaveBeenCalledTimes(1);
+    expect(h.transport.lastSeq()).toBe(-1);
+    expect(h.sent().map((frame) => frame.kind)).toEqual([
+      'CampaignJoin',
+      'CampaignDecision',
+      'Heartbeat',
+    ]);
+  });
+
+  it('keeps a socket that goes on hearing frames of any kind', () => {
+    const h = beating();
+    for (let sequence = 1; sequence <= 12; sequence += 1) {
+      jest.advanceTimersByTime(HEARTBEAT_INTERVAL_MS);
+      h.inject(dayEvent(sequence));
+    }
+    expect(h.sockets).toHaveLength(1);
+  });
+
+  it('times the replacement socket from its open', () => {
+    const h = beating();
+    h.drop();
+    jest.advanceTimersByTime(RECONNECT_INITIAL_MS);
+    h.open();
+    jest.advanceTimersByTime(HEARTBEAT_TIMEOUT_MS + RECONNECT_MAX_MS);
+    expect(h.sockets).toHaveLength(3);
+  });
+
+  it('does not time an open socket to a server that never beats', () => {
+    const h = harness();
+    h.open();
+    h.inject(dayEvent(1));
+    jest.advanceTimersByTime(HEARTBEAT_TIMEOUT_MS * 4);
+    expect(h.sockets).toHaveLength(1);
+  });
+
+  it('gives up a socket that never opens and keeps retrying', () => {
+    const h = harness();
+    const states: boolean[] = [];
+    h.transport.onReconnecting?.((value) => states.push(value));
+    h.open();
+    h.drop();
+    jest.advanceTimersByTime(RECONNECT_INITIAL_MS);
+    jest.advanceTimersByTime(HEARTBEAT_TIMEOUT_MS + RECONNECT_INITIAL_MS * 2);
+    expect(h.sockets).toHaveLength(3);
+    jest.advanceTimersByTime(HEARTBEAT_TIMEOUT_MS + RECONNECT_INITIAL_MS * 4);
+    expect(h.sockets).toHaveLength(4);
+    expect(states).toEqual([true]);
+  });
+
+  it('leaves no timer behind after close()', () => {
+    const h = beating();
+    h.transport.close();
+    expect(jest.getTimerCount()).toBe(0);
+  });
+
+  it('does not reconnect a refused socket that then goes silent', () => {
+    const h = beating();
+    const closed = jest.fn();
+    h.transport.onClose?.(closed);
+    h.inject({
+      kind: 'Error',
+      matchId: 'm1',
+      ts,
+      code: 'AUTH_REJECTED',
+      reason: 'membership-revoked',
+    });
+    jest.advanceTimersByTime(HEARTBEAT_TIMEOUT_MS);
+    expect(closed).toHaveBeenCalledTimes(1);
+    expect(jest.getTimerCount()).toBe(0);
+    expect(h.sockets).toHaveLength(1);
   });
 
   it('does not retry after close()', () => {

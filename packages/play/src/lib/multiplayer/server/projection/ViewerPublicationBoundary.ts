@@ -26,11 +26,14 @@
  * not touch is still the object the authority published.
  */
 
+import type { IGameEvent } from '@/types/gameplay';
 import type {
   IEventMessage,
   IReplayChunk,
   IServerMessage,
 } from '@/types/multiplayer/Protocol';
+
+import { withoutDiceRecord } from '@/lib/battle-session/hiddenMinefields';
 
 import type { IAuthorizedViewer } from '../authorization/AuthorizedViewer';
 import type { IReplayStreamFrames } from '../reconnection/replayStream';
@@ -358,7 +361,13 @@ export class ViewerPublicationBoundary {
     if (projected.kind === 'failure') {
       return { kind: 'failure', error: projected.error };
     }
-    return { kind: 'send', value: projected.event };
+    if (context?.hidesMinefields !== true || viewer.role === 'gm') {
+      return { kind: 'send', value: projected.event };
+    }
+    return {
+      kind: 'send',
+      value: withoutDiceRecord(projected.event as IGameEvent),
+    };
   }
 
   /**

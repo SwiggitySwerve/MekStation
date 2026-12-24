@@ -102,7 +102,9 @@ export function canGrapplePhysical(
 
   const grappleRestriction = canGrapple({
     tacOpsGrapplingEnabled: grapplingEnabled(input),
-    attackerIsAirborneVTOLorWIGE: input.attackerIsAirborne,
+    // GrappleAttackAction.java:230
+    attackerIsAirborneVTOLorWIGE:
+      input.attackerIsAirborne || input.attackerIsAirborneVTOLOrWiGE,
     commonImpossibleReasonCode:
       input.commonPhysicalImpossibleReasonCode ??
       (input.attackerGrappledTargetId !== undefined
@@ -166,7 +168,9 @@ export function canBreakGrapplePhysical(
     !attackerIsProtoMek && legacyOrMekUnitType(input.attackerUnitType);
   const breakGrappleRestriction = canBreakGrapple({
     tacOpsGrapplingEnabled: grapplingEnabled(input),
-    attackerIsAirborneVTOLorWIGE: input.attackerIsAirborne,
+    // BreakGrappleAttackAction.java:92
+    attackerIsAirborneVTOLorWIGE:
+      input.attackerIsAirborne || input.attackerIsAirborneVTOLOrWiGE,
     commonImpossibleReasonCode:
       input.commonPhysicalImpossibleReasonCode ??
       (input.attackerGrappledTargetId !== undefined
@@ -201,7 +205,9 @@ export function canTripPhysical(
     targetIsMek: tripTargetIsMek(input),
     attackerAlreadyGrappled: input.attackerAlreadyGrappled,
     targetIsFriendly: input.targetIsFriendly,
-    attackerIsAirborneVTOLorWIGE: input.attackerIsAirborne,
+    // TripAttackAction.java:114
+    attackerIsAirborneVTOLorWIGE:
+      input.attackerIsAirborne || input.attackerIsAirborneVTOLOrWiGE,
     targetDistance: input.targetDistance,
     targetInFrontArc: input.targetInFrontArc,
     attackerProne: input.attackerProne,

@@ -5,6 +5,7 @@ import {
   GameSide,
   type IGameEvent,
 } from '@/types/gameplay';
+import { SHAKE_OFF_SWARM_REASON } from '@/utils/gameplay/battlearmor/swarmShakeOff';
 
 import { replayLog } from '../replayLogRows';
 
@@ -103,5 +104,60 @@ it('tells an ammunition explosion and the end of the battle in short', () => {
     'Ammo explosion: LRM 20: 40 LT',
     'Ammo explosion: 40 LT',
     'Game ended · Draw: turn limit',
+  ]);
+});
+
+it('says how a move went, what a slide covered and which roll shook a squad off', () => {
+  const events = [
+    opening,
+    event(1, T.MovementDeclared, {
+      unitId: 'p1',
+      movementType: 'walk',
+      mpUsed: 3,
+      backwardHexes: [2],
+    }),
+    event(2, T.MovementInterrupted, {
+      unitId: 'p1',
+      cause: 'skid',
+      hexesMoved: 5,
+    }),
+    event(3, T.PSRResolved, {
+      unitId: 'p1',
+      reason: SHAKE_OFF_SWARM_REASON,
+      passed: false,
+    }),
+  ];
+  expect(rows(events)).toEqual([
+    'Walked partly backwards: 3 MP',
+    'Skidded: 5 hexes',
+    'Shake off swarm: Failed',
+  ]);
+});
+
+it('names the side of a vehicle that shots, missiles and blows hit', () => {
+  const events = [
+    opening,
+    event(1, T.AttackDeclared, declared),
+    event(2, T.AttackResolved, {
+      ...shot,
+      damage: 9,
+      hitGroups: [hit(5, 'Front Right'), hit(4, 'Turret')],
+    }),
+    event(3, T.AttackResolved, { ...shot, damage: 5, location: 'Left' }),
+    event(4, T.PhysicalAttackResolved, {
+      attackerId: 'p1',
+      targetId: 'o1',
+      attackType: 'kick',
+      roll: 7,
+      toHitNumber: 5,
+      hit: true,
+      damage: 16,
+      location: 'Rear',
+    }),
+  ];
+  expect(rows(events)).toEqual([
+    'LRM 10: 5 Front Right, 4 Turret',
+    'LRM 10: 5 Left Side',
+    'Kick: 16 Rear',
   ]);
 });

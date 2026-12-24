@@ -199,9 +199,9 @@ it('blocks a journal-operational unit whose saved condition is destroyed', () =>
     campaign: campaign(state),
     authority: journal('operational'),
   });
-  expect(verdict.readiness).toBe('Ready');
+  expect(verdict.readiness).toBe('Destroyed');
   expect(soloDeploymentBlocker(verdict)).toBe(
-    'This unit has destroyed locations or components that cannot be deployed',
+    'Unit is destroyed and cannot deploy.',
   );
 });
 
@@ -239,7 +239,6 @@ it('reports roster disagreement before campaign readiness, as the launch does', 
   ).toEqual([
     'blocker:pilot_assignment_mismatch',
     'blocker:unit_condition_invalid',
-    'warning:unit_damaged',
     'blocker:repair_blocking',
   ]);
   const verdict = selectSoloUnitReadiness({

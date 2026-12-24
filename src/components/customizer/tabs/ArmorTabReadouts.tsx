@@ -10,7 +10,7 @@
 import React from 'react';
 
 import { SeverityIcon } from '@/components/customizer/shared/BuildStatusLabel';
-import { AppIcon } from '@/components/ui/AppIcon';
+import { Disclosure } from '@/components/ui/Disclosure';
 
 import { customizerStyles as cs } from '../styles';
 
@@ -52,17 +52,14 @@ export function ArmorTabReadouts({
       </div>
       {/* Open by default: the ledger fills the inspector beside the
           taller diagram instead of leaving an empty band. */}
-      <details className="group mt-3" open>
-        <summary className="focus-visible:ring-accent text-text-theme-secondary hover:text-text-theme-primary flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none [&::-webkit-details-marker]:hidden">
-          Advanced Allocation Details
-          <AppIcon
-            name="chevron-down"
-            size="inline"
-            className="shrink-0 transition-transform group-open:rotate-180"
-            aria-hidden="true"
-          />
-        </summary>
-        <div className="border-border-theme-subtle mt-3 space-y-2 border-l pl-3">
+      {/* -mx-3 cancels the part's padding, so the title and ledger line up
+          with the row above. */}
+      <Disclosure
+        title="Advanced Allocation Details"
+        className="-mx-3 mt-3"
+        open
+      >
+        <div className="border-border-theme-subtle space-y-2 border-l pl-3">
           <div className={`${cs.layout.rowBetween} text-sm`}>
             <span className={cs.text.label}>Allocated Armor Points</span>
             <span className={`${cs.text.value} tabular-nums`}>
@@ -91,7 +88,7 @@ export function ArmorTabReadouts({
             </div>
           )}
         </div>
-      </details>
+      </Disclosure>
     </div>
   );
 }

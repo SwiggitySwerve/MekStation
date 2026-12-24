@@ -9,23 +9,43 @@ import type {
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
 import { GameEventType, GamePhase, PSRTrigger } from '@/types/gameplay';
-import { projectPsrTriggerTarget } from '@/utils/gameplay/pilotingSkillRolls/eventTargets';
 import { entryAt } from '@/utils/indexed';
 
-import { createPSRTriggeredEvent, createUnitStuckEvent } from './gameEvents';
+import { extremeGravityEvents } from './extremeGravityEvents';
+import { createUnitStuckEvent } from './gameEvents';
 import { appendEvent } from './gameSessionEvents';
+import {
+  movementCheckEvent,
+  walkMovementChecks,
+} from './gameSessionMidMoveChecks';
 import { appendMovementMines } from './minefields/sessionMines';
 import {
+  planDeclaredExtremeGravity,
+  planInteractiveMovement,
   planInteractiveMovementChecks,
   type IInteractiveMovementTerrainInput,
+  type IPlannedMovementCheck,
 } from './movement/interactiveMovementCheckPlan';
 import {
   projectMovementCheckForecast,
   type IMovementCheckForecast,
 } from './movement/movementCheckForecast';
+import { type IPlannedMovementTerrainEffect } from './movement/terrainPsrTriggers';
 
 export type { IInteractiveMovementTerrainInput } from './movement/interactiveMovementCheckPlan';
 export type { IMovementCheckForecast } from './movement/movementCheckForecast';
+
+/**
+ * The gravity check is rolled at once, with its own trigger event, and a
+ * vehicle's skid or sideslip is never a queued piloting roll.
+ */
+function isQueuedCheck({ effect, control }: IPlannedMovementCheck): boolean {
+  return (
+    !control &&
+    (effect.kind !== 'psr' ||
+      effect.psr.reasonCode !== PSRTrigger.ExtremeGravity)
+  );
+}
 
 /**
  * Build the movement PSR events for one interactive movement from the shared
@@ -38,52 +58,44 @@ export function buildInteractiveMovementTerrainEvents(
   startSequence: number,
 ): readonly IGameEvent[] {
   const { declared } = input;
-  const planned = planInteractiveMovementChecks(session, input, startSequence);
-  const sessionUnit = session.units.find((unit) => unit.id === declared.unitId);
-  const piloting = sessionUnit?.piloting;
-  const { turn } = session.currentState;
+  // The gravity check is rolled at once, with its own trigger event.
+  const planned = planInteractiveMovementChecks(
+    session,
+    input,
+    startSequence,
+  ).filter(isQueuedCheck);
+  return checkEvents(session, declared.unitId, planned, startSequence);
+}
 
+/** The events of checks that are not rolled on the way. */
+function checkEvents(
+  session: IGameSession,
+  unitId: string,
+  planned: readonly IPlannedMovementTerrainEffect[],
+  startSequence: number,
+): readonly IGameEvent[] {
   return planned.map(({ effect }, offset) => {
     const sequence = startSequence + offset;
-    if (effect.kind === 'stuck') {
-      return createUnitStuckEvent(
-        session.id,
-        sequence,
-        turn,
-        GamePhase.Movement,
-        declared.unitId,
-        effect.reason,
-        effect.reasonCode,
-      );
-    }
-    const { psr } = effect;
-    return createPSRTriggeredEvent({
-      gameId: session.id,
-      sequence,
-      turn,
-      phase: GamePhase.Movement,
-      unitId: declared.unitId,
-      reason: psr.reason,
-      additionalModifier: psr.additionalModifier,
-      triggerSource: psr.triggerSource,
-      basePilotingSkill: piloting,
-      reasonCode: psr.reasonCode,
-      fallDrop: psr.fallDrop,
-      // Only the water depth is read again, by Frogman.
-      terrainLevel:
-        psr.reasonCode === PSRTrigger.EnteringWater
-          ? psr.terrainLevel
-          : undefined,
-      ...projectPsrTriggerTarget(psr),
-    });
+    return effect.kind === 'stuck'
+      ? createUnitStuckEvent(
+          session.id,
+          sequence,
+          session.currentState.turn,
+          GamePhase.Movement,
+          unitId,
+          effect.reason,
+          effect.reasonCode,
+        )
+      : movementCheckEvent(session, sequence, unitId, effect.psr);
   });
 }
 
 /**
- * Forecast the movement checks the declared route would queue at commit,
- * before the movement is locked: the same planner and order as
+ * Forecast the movement checks the declared route would raise, before the
+ * movement is locked: the same planner and order as
  * `buildInteractiveMovementTerrainEvents`, each placed on its step's hex with
- * the target number `resolvePendingPSRs` would roll against when known.
+ * the target number it would be rolled against when known. It assumes every
+ * check passes, so checks past a likely fall are listed too.
  * `input.declared` is the would-be declaration and `input.mover` the unit as
  * it will stand after moving. Rolls nothing, creates no events and writes
  * nothing.
@@ -104,10 +116,12 @@ export function forecastMovementChecks(
 }
 
 /**
- * Append the terrain events for the movement the session just declared, then
- * set off the mines on its way, which is the only part that rolls dice. The
- * last event must be that unit's `MovementDeclared`; call this once, right
- * after `declareMovement` and before the movement is locked.
+ * Play out the movement the session just declared: roll the checks it meets on
+ * the way (`walkMovementChecks`), queue the ones rolled after it, roll its
+ * extreme gravity check and set off the mines on the hexes really entered. A
+ * check that ends the move leaves the rest undone. The last event must be that
+ * unit's `MovementDeclared`; call this once, right after `declareMovement` and
+ * before the movement is locked.
  */
 export function appendInteractiveMovementTerrainEffects(
   session: IGameSession,
@@ -116,39 +130,79 @@ export function appendInteractiveMovementTerrainEffects(
     readonly unitId: string;
     readonly fromFacing: Facing;
     readonly capability?: IMovementCapability;
-    /** The battle's dice; drawn only when the route enters a mined hex. */
+    /** The battle's dice. */
     readonly d6Roller: D6Roller;
+    /** Dice of the piloting checks rolled on the way; `d6Roller` otherwise. */
+    readonly checkRoller?: D6Roller;
   },
 ): IGameSession {
+  const { grid, unitId, fromFacing, d6Roller } = options;
   const last = session.events[session.events.length - 1];
   const declared = last?.payload as IMovementDeclaredPayload | undefined;
   if (
     last?.type !== GameEventType.MovementDeclared ||
-    declared?.unitId !== options.unitId
+    declared?.unitId !== unitId
   ) {
     throw new Error(
-      `Terrain effects need ${options.unitId}'s MovementDeclared as the last event`,
+      `Terrain effects need ${unitId}'s MovementDeclared as the last event`,
     );
   }
 
-  const events = buildInteractiveMovementTerrainEvents(
+  const input = {
+    grid,
+    declared,
+    fromFacing,
+    mover: entryAt(session.currentState.units, unitId),
+    capability: options.capability,
+  };
+  const plan = planInteractiveMovement(session, input, session.events.length);
+  const walked = walkMovementChecks(
     session,
     {
-      grid: options.grid,
       declared,
-      fromFacing: options.fromFacing,
-      mover: entryAt(session.currentState.units, options.unitId),
-      capability: options.capability,
+      fromFacing,
+      steps: plan.steps,
+      grid,
+      d6Roller,
+      pricing: {
+        unit: input.mover,
+        capability: options.capability,
+        environmentalConditions: session.config.environmentalConditions,
+        optionalRules: session.config.optionalRules,
+      },
+      checkRoller: options.checkRoller,
     },
-    session.events.length,
+    plan.terrainChecks,
   );
-  const moved = events.reduce(
-    (next, event) => appendEvent(next, event),
-    session,
-  );
+  const { ended } = walked;
+  let moved = walked.session;
+  // A unit that fell rolls nothing more; one that only stopped still does.
+  const unit = entryAt(moved.currentState.units, unitId);
+  if (!(ended && (unit.prone || unit.destroyed))) {
+    moved = checkEvents(
+      moved,
+      unitId,
+      [...plan.endChecks, ...walked.queued].filter(isQueuedCheck),
+      moved.events.length,
+    ).reduce((next, event) => appendEvent(next, event), moved);
+  }
+  const gravity = ended ? null : planDeclaredExtremeGravity(session, input);
+  if (gravity) {
+    moved = extremeGravityEvents(moved, {
+      unitId,
+      check: gravity,
+      d6Roller,
+    }).reduce((next, event) => appendEvent(next, event), moved);
+  }
   return appendMovementMines(moved, {
-    grid: options.grid,
-    declared,
-    d6Roller: options.d6Roller,
+    grid,
+    declared: ended
+      ? {
+          ...declared,
+          to: ended.path[ended.path.length - 1] ?? declared.from,
+          path: ended.path,
+        }
+      : declared,
+    d6Roller,
   });
 }

@@ -302,11 +302,17 @@ describe('Quick Game Units tab condition', () => {
     });
     renderUnits(session, recordedGame());
 
-    expect(within(row('Wolverine WVR-6R')).getByText('Ejected')).toHaveClass(
-      'text-amber-400',
+    const icon = (unit: HTMLElement, title: string) =>
+      within(unit).getByTitle(title).querySelector('[data-icon-name]');
+    expect(icon(row('Wolverine WVR-6R'), 'Ejected')).toHaveAttribute(
+      'data-icon-name',
+      'ejected',
     );
     const enemy = row('Enemy Mech');
-    expect(within(enemy).getByText('Destroyed')).toHaveClass('text-red-400');
+    expect(icon(enemy, 'Destroyed')).toHaveAttribute(
+      'data-icon-name',
+      'destroyed',
+    );
     expect(within(enemy).queryByText(/%$/)).toBeNull();
   });
 

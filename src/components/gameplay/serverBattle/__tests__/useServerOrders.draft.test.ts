@@ -10,13 +10,20 @@ const session = {
   currentState: { phase: GamePhase.Movement, units: {} },
 } as unknown as IGameSession;
 const send = jest.fn();
+const weaponsOf = () => [];
 
 describe('the draft store behind a server-owned activation', () => {
   it('keeps one draft per order key and never renders the previous one', () => {
     const rendered: { key: string; store: unknown }[] = [];
     const { result, rerender } = renderHook(
       ({ orderKey }) => {
-        const store = useServerOrders(session, 'unit-1', orderKey, send);
+        const store = useServerOrders(
+          session,
+          'unit-1',
+          orderKey,
+          send,
+          weaponsOf,
+        );
         rendered.push({ key: orderKey, store });
         return store;
       },

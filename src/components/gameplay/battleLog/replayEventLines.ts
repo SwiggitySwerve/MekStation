@@ -3,6 +3,7 @@ import type {
   IGameCreatedPayload,
   IGameEvent,
   IMovementDeclaredPayload,
+  IMovementInterruptedPayload,
 } from '@/types/gameplay';
 
 import { formatAuditEventType } from '@/components/audit/auditEventFormatters';
@@ -76,6 +77,10 @@ function logSentence(
 }
 
 function movementPath(event: IGameEvent): string | undefined {
+  if (event.type === GameEventType.MovementInterrupted) {
+    const { at } = event.payload as Partial<IMovementInterruptedPayload>;
+    return isHexCoordinate(at) ? `Stopped at ${at.q},${at.r}` : undefined;
+  }
   if (event.type !== GameEventType.MovementDeclared) return undefined;
   const move = event.payload as Partial<IMovementDeclaredPayload> | null;
   if (!isHexCoordinate(move?.from) || !isHexCoordinate(move?.to))

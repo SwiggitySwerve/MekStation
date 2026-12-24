@@ -246,24 +246,21 @@ export function getMovementStepCostBreakdown(
     !terrain.hasPavementSurfaceFeature
       ? 1
       : 0;
-  // A 0 MP platoon's one hex costs 1 MP whatever is in it (MoveStep.java:3295).
-  const totalCost = context.minimalGroundMover
-    ? 1
-    : Math.max(
-        1,
-        baseCost +
-          terrainCost +
-          elevation.elevationCost -
-          infantryWoodsDiscount,
-      );
+  const listedCost = Math.max(
+    1,
+    baseCost + terrainCost + elevation.elevationCost - infantryWoodsDiscount,
+  );
+  const maxMP = context.isFirstStep ? context.firstHexMaxMP : undefined;
+  const capped = maxMP !== undefined && listedCost > maxMP;
+  const totalCost = capped ? maxMP : listedCost;
 
   return {
     mpCost: totalCost,
     baseCost,
-    terrainCost: context.minimalGroundMover
-      ? 0
+    terrainCost: capped
+      ? totalCost - baseCost
       : totalCost - baseCost - elevation.elevationCost,
-    elevationCost: context.minimalGroundMover ? 0 : elevation.elevationCost,
+    elevationCost: capped ? 0 : elevation.elevationCost,
     elevationDelta: elevation.elevationDelta,
   };
 }

@@ -46,7 +46,18 @@ function isRepresentedAirborneVTOLOrWiGE(
   }
   if (elevation === undefined) return undefined;
   if (elevation <= 0) return false;
-  return !terrainFeatures.some(
+  return !isOnOrInStructure(terrainFeatures, elevation);
+}
+
+/**
+ * True on or inside a building or bridge of the hex: its level is at least the
+ * elevation above the hex surface (Entity.java:14133-14141).
+ */
+export function isOnOrInStructure(
+  terrainFeatures: readonly ITerrainFeature[],
+  elevation: number,
+): boolean {
+  return terrainFeatures.some(
     (feature) =>
       (feature.type === TerrainType.Building ||
         feature.type === TerrainType.Bridge) &&

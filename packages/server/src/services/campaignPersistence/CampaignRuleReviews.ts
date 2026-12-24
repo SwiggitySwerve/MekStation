@@ -8,13 +8,13 @@ import { randomUUID } from 'node:crypto';
 
 import type { ICampaignLaunchHead } from '@/lib/campaign/encounter/readCampaignLaunchHead';
 import type { ICampaignSessionMembership } from '@/lib/events/storeCapabilityPorts';
+import type { ICampaignWireViewer } from '@/lib/multiplayer/server/campaignWireScopeBoundary';
 import type {
   BattleRulesRequest,
   SharedRulesView,
 } from '@/types/campaign/SharedBattleRules';
 import type { IHouseRuleReview } from '@/utils/gameplay/houseRules';
 
-import { campaignViewerAuthorityFingerprint } from '@/lib/campaign/sync/campaignPublicAppliedView';
 import { hashState } from '@/utils/events/hashUtils';
 
 interface IReviewRow {
@@ -36,6 +36,25 @@ export function ensureRuleReviews(db: Database.Database): void {
  binding TEXT NOT NULL, offer_id TEXT NOT NULL UNIQUE, reviewed INTEGER NOT NULL CHECK(reviewed IN (0,1)),
  PRIMARY KEY(campaign_id,session_id,participant_id)
  )`);
+}
+
+/** Canonical v1 authority identity of one viewer. Includes membership
+ * incarnation and proven public scope, never presentation state.
+ */
+function campaignViewerAuthorityFingerprint(
+  membership: ICampaignSessionMembership,
+  viewer: ICampaignWireViewer,
+): string {
+  return JSON.stringify([
+    1,
+    membership.campaignId,
+    membership.sessionId,
+    membership.participantId,
+    membership.seat,
+    membership.boundAt,
+    viewer.participantId,
+    viewer.isGm,
+  ]);
 }
 
 /** Read-only launch checks never create an offer on a participant's behalf. */

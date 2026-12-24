@@ -50,7 +50,11 @@ let requests: string[];
 /** Answers a request in place of the real route; null lets the route answer. */
 let override: (request: string) => Promise<Reply> | Reply | null;
 
-async function route(method: 'GET' | 'POST', url: string): Promise<Reply> {
+async function route(
+  method: 'GET' | 'POST',
+  url: string,
+  body?: BodyInit | null,
+): Promise<Reply> {
   const match =
     /^\/api\/units\/custom\/([^/]+)(?:\/(versions|revert)(?:\/(\d+))?)?$/.exec(
       url,
@@ -61,7 +65,7 @@ async function route(method: 'GET' | 'POST', url: string): Promise<Reply> {
     method,
     query: version ? { id, version } : { id },
   });
-  req.body = {};
+  req.body = body ? JSON.parse(String(body)) : {};
   const handler =
     operation === 'revert'
       ? revertHandler
@@ -79,7 +83,8 @@ const testFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const request = `${method} ${String(input)}`;
   requests.push(request);
   const reply =
-    (await override(request)) ?? (await route(method, String(input)));
+    (await override(request)) ??
+    (await route(method, String(input), init?.body));
   return {
     ok: reply.status < 300,
     status: reply.status,
@@ -278,6 +283,36 @@ it('asks before restoring, restores once, and shows the new version', async () =
   expect(await row(3)).toBeInTheDocument();
 });
 
+it('restores nothing over a save made after the page was opened', async () => {
+  const id = seed(2);
+  await open(id);
+  const elsewhere = getUnitRepository().update(id, { data: design(7) });
+  expect(elsewhere.success).toBe(true);
+
+  await userEvent.click(
+    within(await row(1)).getByRole('button', { name: 'Restore Version 1' }),
+  );
+  const dialog = screen.getByRole('dialog');
+  const confirm = () =>
+    userEvent.click(
+      within(dialog).getByRole('button', { name: 'Restore Version 1' }),
+    );
+  await confirm();
+
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+    'This design was saved as version 3 after you opened it, so nothing was restored. The page now shows version 3.',
+  );
+  expect(getUnitRepository().getById(id)?.currentVersion).toBe(3);
+  await waitFor(() => expect(walk()).toBe('7'));
+  expect(dialog).toHaveTextContent('the current version 3 stays');
+
+  // Asked again with the newer save on screen, the restore goes through.
+  await confirm();
+  expect(
+    await screen.findByText('Version 1 was restored as version 4.'),
+  ).toBeInTheDocument();
+});
+
 it.each([
   ['a string', { error: 'The library is locked.' }],
   [
@@ -367,3 +402,14 @@ it.each(['99', 'abc', '0'])(
     ).toBeNull();
   },
 );
+
+it('shows the era of each version by its year', async () => {
+  const id = seed(1);
+  const saved = getUnitRepository().update(id, {
+    data: { ...design(4), year: 3075, era: 'CIVIL_WAR' },
+  });
+  if (!saved.success) throw new Error(saved.error.message);
+  await open(id);
+  const era = () => screen.getByText(/^Era: /).textContent;
+  expect(era()).toBe('Era: Jihad');
+});

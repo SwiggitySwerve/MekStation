@@ -49,6 +49,7 @@ import {
   campaignRefusalFromServerErrorCode,
   deriveGmLifecyclePosture,
   toCampaignLifecyclePosture,
+  type GmConnectionGap,
 } from '@/lib/campaign/lifecycle/campaignLifecycleState';
 import { COOP_GUEST_MARKET_REFUSAL } from '@/lib/campaign/markets/offerLifecycle';
 import { campaignSyncPostureFromMirrorStatus } from '@/lib/campaign/replica/campaignSyncUxState';
@@ -62,6 +63,7 @@ import {
   type IGuestActionDescriptor,
 } from './GuestProposalSurface';
 import { HostGmReviewSurface } from './HostGmReviewSurface';
+import { unitCountText } from './unitCountText';
 import { useGuestProposals } from './useGuestProposals';
 
 // =============================================================================
@@ -227,6 +229,8 @@ export interface CampaignCoopRouteSurfaceProps {
    * surfaces - a guest is never handed the full stream.
    */
   readonly auditEvents?: readonly ICampaignEvent[];
+  /** Host-side: why this window does not hear the server; absent when it does. */
+  readonly connectionGap?: GmConnectionGap;
   /**
    * The error code of the last refusal the campaign server sent this
    * host, verbatim off the wire. Mapped to a posture by the single door
@@ -249,6 +253,8 @@ export interface CampaignCoopRouteSurfaceProps {
     readonly balance?: number;
     readonly salvagePool?: number;
     readonly rosterUnitCount?: number;
+    /** How many of `rosterUnitCount` are destroyed. */
+    readonly destroyedUnitCount?: number;
     readonly pilotCount?: number;
     readonly lastSequence?: number;
   };
@@ -288,6 +294,7 @@ export function CampaignCoopRouteSurface(
     playerNames,
     proposingPlayerId = 'co-op-guest',
     auditEvents = [],
+    connectionGap,
     lastRefusalCode = null,
     lastRefusalAction = null,
     onClearRefusal = () => {},
@@ -321,6 +328,7 @@ export function CampaignCoopRouteSurface(
   const gmLifecycle = useMemo(
     () =>
       deriveGmLifecyclePosture({
+        connectionGap,
         refusal:
           lastRefusalCode === null
             ? null
@@ -330,7 +338,12 @@ export function CampaignCoopRouteSurface(
               ),
         pendingProposalCount: pendingProposals.length,
       }),
-    [lastRefusalAction, lastRefusalCode, pendingProposals.length],
+    [
+      connectionGap,
+      lastRefusalAction,
+      lastRefusalCode,
+      pendingProposals.length,
+    ],
   );
   // The guest's posture.
   //
@@ -482,7 +495,11 @@ export function CampaignCoopRouteSurface(
               <div>
                 <dt className="text-sky-300/80">Units</dt>
                 <dd data-testid="guest-mirror-unit-count">
-                  {guestMirrorSummary.rosterUnitCount ?? 0}
+                  {unitCountText(
+                    guestMirrorSummary.rosterUnitCount ?? 0,
+                    guestMirrorSummary.destroyedUnitCount ?? 0,
+                    true,
+                  )}
                 </dd>
               </div>
               <div>

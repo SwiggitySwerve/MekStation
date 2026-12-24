@@ -293,12 +293,6 @@ export const UNOWNED_APPEND_ALLOWED_TEST_FILES: Readonly<
       reason:
         'setup edited an owned state in place (unseen by the A6 collector; exposed by the P1 freeze), now a new unstamped state; append refolds (main and P1 unowned path); dominant: setupSessionAtMovement (InteractiveSession.runtimeMovementState.test.ts)',
     },
-  'packages/engine/src/engine/__tests__/InteractiveSession.swarmFire.scenario.test.ts':
-    {
-      category: 'fixture-fold-diverges',
-      reason:
-        'setup edited an owned state in place (unseen by the A6 collector; exposed by the P1 freeze), now a new unstamped state; append refolds (main and P1 unowned path); dominant: applyInteractiveSessionSwarmFire (InteractiveSession.actions.battleArmor.ts)',
-    },
   'packages/engine/src/engine/__tests__/InteractiveSession.volley.scenario.test.ts':
     {
       category: 'fixture-fold-diverges',
@@ -389,5 +383,5 @@ export const UNOWNED_APPEND_CATEGORY_CEILINGS: Readonly<
 > = {
   'production-path': 0,
   'fixture-fold-equal': 12,
-  'fixture-fold-diverges': 49,
+  'fixture-fold-diverges': 48,
 };

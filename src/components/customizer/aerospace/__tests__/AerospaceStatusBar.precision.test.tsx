@@ -13,7 +13,7 @@
  *   `TestSupportVehicle` with 0 t overweight tolerance.
  */
 
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import React from 'react';
 
 import type { AerospaceEditorMassResult } from '@/utils/construction/aerospace/editorMass';
@@ -92,7 +92,6 @@ function renderStatus(options: {
   used: number;
   unitType: 'AeroSpaceFighter' | 'FixedWingSupport' | 'SmallCraft';
   isFixedWingSupport?: boolean;
-  compact?: boolean;
 }) {
   mockComputeAerospaceEditorMass.mockReturnValue(
     makeAvailableMass(options.unitType, options.tonnage, options.used),
@@ -108,19 +107,27 @@ function renderStatus(options: {
   );
   const view = render(
     <AerospaceStoreContext.Provider value={store}>
-      <AerospaceStatusBar compact={options.compact} />
+      <AerospaceStatusBar />
     </AerospaceStoreContext.Provider>,
   );
   return { view };
 }
 
-function weightFreeElements() {
-  const root = screen.getByText('Weight Free').parentElement as HTMLElement;
+function weightElements() {
+  const root = screen.getByText('Weight').parentElement as HTMLElement;
   return {
     root,
     valueEl: root.children[1] as HTMLElement,
     subEl: root.children[2] as HTMLElement,
   };
+}
+
+/** Opens the checks panel, where the amount over the limit is worded. */
+function checksPanelText() {
+  fireEvent.click(
+    screen.getByRole('button', { name: /Review aerospace checks/ }),
+  );
+  return screen.getByRole('dialog').textContent;
 }
 
 afterEach(() => {
@@ -135,12 +142,18 @@ describe('AerospaceStatusBar precision and overweight boundaries', () => {
       unitType: 'FixedWingSupport',
       isFixedWingSupport: true,
     });
-    const over5 = weightFreeElements();
-    expect(over5.valueEl.textContent).toBe('-5 kg');
+    const over5 = weightElements();
+    expect(over5.valueEl.textContent).toBe('5,004');
     expect(over5.valueEl).toHaveClass('text-red-400');
-    expect(over5.subEl.textContent).toBe('5,004 kg used');
-    expect(document.body.textContent).not.toMatch(/\d+\.\d{3}/);
-    expect(document.body.textContent).not.toContain('-0.0');
+    expect(over5.subEl.textContent).toBe('/ 4,999 kg');
+    // Read the strip and the panel apart: joined, "×1.50" runs into "3 errors".
+    const stats = screen.getByRole('group', { name: 'Unit statistics' });
+    const panel = checksPanelText();
+    expect(panel).toContain('Overweight by 5 kg');
+    for (const text of [stats.textContent, panel]) {
+      expect(text).not.toMatch(/\d+\.\d{3}/);
+      expect(text).not.toContain('-0.0');
+    }
     over5Kg.view.unmount();
 
     const over1Kg = renderStatus({
@@ -149,21 +162,23 @@ describe('AerospaceStatusBar precision and overweight boundaries', () => {
       unitType: 'FixedWingSupport',
       isFixedWingSupport: true,
     });
-    expect(weightFreeElements().valueEl.textContent).toBe('-1 kg');
-    expect(weightFreeElements().valueEl).toHaveClass('text-red-400');
-    expect(weightFreeElements().subEl.textContent).toBe('5,000 kg used');
+    expect(weightElements().valueEl.textContent).toBe('5,000');
+    expect(weightElements().valueEl).toHaveClass('text-red-400');
+    expect(weightElements().subEl.textContent).toBe('/ 4,999 kg');
+    expect(checksPanelText()).toContain('Overweight by 1 kg');
     over1Kg.view.unmount();
 
-    // Sub-kg exact 4.9994 (+400 g) -> ceilSupportWeight = 5,000 kg -> -1 kg error.
+    // Sub-kg exact 4.9994 (+400 g) -> ceilSupportWeight = 5,000 kg -> 1 kg error.
     const subKgOver = renderStatus({
       tonnage: 4.999,
       used: 4.9994,
       unitType: 'FixedWingSupport',
       isFixedWingSupport: true,
     });
-    expect(weightFreeElements().valueEl.textContent).toBe('-1 kg');
-    expect(weightFreeElements().valueEl).toHaveClass('text-red-400');
-    expect(weightFreeElements().subEl.textContent).toBe('5,000 kg used');
+    expect(weightElements().valueEl.textContent).toBe('5,000');
+    expect(weightElements().valueEl).toHaveClass('text-red-400');
+    expect(weightElements().subEl.textContent).toBe('/ 4,999 kg');
+    expect(checksPanelText()).toContain('Overweight by 1 kg');
     subKgOver.view.unmount();
 
     const exact = renderStatus({
@@ -172,9 +187,9 @@ describe('AerospaceStatusBar precision and overweight boundaries', () => {
       unitType: 'FixedWingSupport',
       isFixedWingSupport: true,
     });
-    expect(weightFreeElements().valueEl.textContent).toBe('0 kg');
-    expect(weightFreeElements().valueEl).toHaveClass('text-green-400');
-    expect(weightFreeElements().subEl.textContent).toBe('4,999 kg used');
+    expect(weightElements().valueEl.textContent).toBe('4,999');
+    expect(weightElements().valueEl).toHaveClass('text-text-theme-primary');
+    expect(weightElements().subEl.textContent).toBe('/ 4,999 kg');
     exact.view.unmount();
 
     const under4Kg = renderStatus({
@@ -183,21 +198,21 @@ describe('AerospaceStatusBar precision and overweight boundaries', () => {
       unitType: 'FixedWingSupport',
       isFixedWingSupport: true,
     });
-    expect(weightFreeElements().valueEl.textContent).toBe('4 kg');
-    expect(weightFreeElements().valueEl).toHaveClass('text-text-theme-primary');
-    expect(weightFreeElements().subEl.textContent).toBe('4,995 kg used');
+    expect(weightElements().valueEl.textContent).toBe('4,995');
+    expect(weightElements().valueEl).toHaveClass('text-text-theme-primary');
+    expect(weightElements().subEl.textContent).toBe('/ 4,999 kg');
   });
 
-  it('displays whole-kg free capacity on <5t FWS and keeps >=5t FWS on 0.01 t precision', () => {
+  it('displays whole-kg used weight on <5t FWS and keeps >=5t FWS on 0.01 t precision', () => {
     const { view } = renderStatus({
       tonnage: 4.999,
       used: 4.99,
       unitType: 'FixedWingSupport',
       isFixedWingSupport: true,
     });
-    expect(weightFreeElements().valueEl.textContent).toBe('9 kg');
-    expect(weightFreeElements().subEl.textContent).toBe('4,990 kg used');
-    expect(weightFreeElements().valueEl).toHaveClass('text-text-theme-primary');
+    expect(weightElements().valueEl.textContent).toBe('4,990');
+    expect(weightElements().subEl.textContent).toBe('/ 4,999 kg');
+    expect(weightElements().valueEl).toHaveClass('text-text-theme-primary');
     view.unmount();
 
     renderStatus({
@@ -206,51 +221,37 @@ describe('AerospaceStatusBar precision and overweight boundaries', () => {
       unitType: 'FixedWingSupport',
       isFixedWingSupport: true,
     });
-    const { valueEl, subEl } = weightFreeElements();
-    expect(valueEl.textContent).toBe('-0.01 t');
-    expect(subEl.textContent).toBe('50.01 t used');
+    const { valueEl, subEl } = weightElements();
+    expect(valueEl.textContent).toBe('50.01');
+    expect(subEl.textContent).toBe('/ 50.0 t');
     expect(valueEl).toHaveClass('text-red-400');
+    expect(checksPanelText()).toContain('Overweight by 0.01 t');
   });
 
-  it.each([false, true])(
-    'treats 0.25 t aerospace excess as allowed warning and 0.26 t as error, compact=%s',
-    (compact) => {
-      const allowed = renderStatus({
-        tonnage: 50,
-        used: 50.25,
-        unitType: 'AeroSpaceFighter',
-        compact,
-      });
-      if (compact) {
-        const el = screen.getByText('-0.25 t free');
-        expect(el).toHaveClass('text-warning');
-        expect(el).not.toHaveClass('text-red-400');
-        expect(el.getAttribute('title')).toContain('50.25 t');
-      } else {
-        const { root, valueEl, subEl } = weightFreeElements();
-        expect(valueEl.textContent).toBe('-0.25 t');
-        expect(subEl.textContent).toBe('50.25 t used');
-        expect(valueEl).toHaveClass('text-warning');
-        expect(valueEl).not.toHaveClass('text-red-400');
-        expect(root.getAttribute('title')).toContain('50.25 t');
-      }
-      allowed.view.unmount();
+  it('treats 0.25 t aerospace excess as allowed warning and 0.26 t as error', () => {
+    const allowed = renderStatus({
+      tonnage: 50,
+      used: 50.25,
+      unitType: 'AeroSpaceFighter',
+    });
+    const { root, valueEl, subEl } = weightElements();
+    expect(valueEl.textContent).toBe('50.25');
+    expect(subEl.textContent).toBe('/ 50.0 t');
+    expect(valueEl).toHaveClass('text-warning');
+    expect(valueEl).not.toHaveClass('text-red-400');
+    expect(root.getAttribute('title')).toContain('50.25 t');
+    expect(checksPanelText()).not.toContain('Overweight by');
+    allowed.view.unmount();
 
-      renderStatus({
-        tonnage: 50,
-        used: 50.26,
-        unitType: 'AeroSpaceFighter',
-        compact,
-      });
-      if (compact) {
-        expect(screen.getByText('-0.26 t free')).toHaveClass('text-red-400');
-      } else {
-        const { valueEl } = weightFreeElements();
-        expect(valueEl.textContent).toBe('-0.26 t');
-        expect(valueEl).toHaveClass('text-red-400');
-      }
-    },
-  );
+    renderStatus({
+      tonnage: 50,
+      used: 50.26,
+      unitType: 'AeroSpaceFighter',
+    });
+    expect(weightElements().valueEl.textContent).toBe('50.26');
+    expect(weightElements().valueEl).toHaveClass('text-red-400');
+    expect(checksPanelText()).toContain('Overweight by 0.01 t');
+  });
 
   it('preserves explicit Unavailable state for non-finite mass without fabricating zero', () => {
     renderStatus({
@@ -258,47 +259,30 @@ describe('AerospaceStatusBar precision and overweight boundaries', () => {
       used: Number.NaN,
       unitType: 'AeroSpaceFighter',
     });
-    const { valueEl } = weightFreeElements();
+    const { valueEl } = weightElements();
     expect(valueEl.textContent).toBe('Unavailable');
     expect(valueEl).toHaveClass('text-warning');
     expect(valueEl.textContent).not.toContain('— t');
   });
 
-  it('displays whole-kg Mass and Weight Free readouts for sub-5t Fixed-Wing Support and keeps 5 t on 0.01 t', () => {
-    const full = renderStatus({
+  it('displays whole-kg Weight readouts for sub-5t Fixed-Wing Support and keeps 5 t on 0.01 t', () => {
+    const small = renderStatus({
       tonnage: 4.999,
       used: 5.004,
       unitType: 'FixedWingSupport',
       isFixedWingSupport: true,
     });
-    const massRoot = screen.getByText('Mass').parentElement as HTMLElement;
-    expect(massRoot.children[1].textContent).toBe('4,999 kg');
-    expect(massRoot.children[2].textContent).toBe('Small Support Vehicle');
     expect(screen.queryByText('Tonnage')).not.toBeInTheDocument();
 
-    const { root, valueEl, subEl } = weightFreeElements();
-    expect(valueEl.textContent).toBe('-5 kg');
+    const { root, valueEl, subEl } = weightElements();
+    expect(valueEl.textContent).toBe('5,004');
     expect(valueEl).toHaveClass('text-red-400');
-    expect(subEl.textContent).toBe('5,004 kg used');
+    expect(subEl.textContent).toBe('/ 4,999 kg');
+    expect(root.getAttribute('title')).toMatch(/^Small Support Vehicle\. /);
     expect(root.getAttribute('title')).toContain('4,999 kg');
     expect(root.getAttribute('title')).toContain('5,004 kg');
     expect(root.getAttribute('title')).not.toContain('of 5.0 t');
-    full.view.unmount();
-
-    const compact = renderStatus({
-      tonnage: 4.999,
-      used: 5.004,
-      unitType: 'FixedWingSupport',
-      isFixedWingSupport: true,
-      compact: true,
-    });
-    expect(
-      screen.getByText('4,999 kg · Small Support Vehicle'),
-    ).toBeInTheDocument();
-    const compactWeight = screen.getByText('-5 kg free');
-    expect(compactWeight).toBeInTheDocument();
-    expect(compactWeight).toHaveClass('text-red-400');
-    compact.view.unmount();
+    small.view.unmount();
 
     renderStatus({
       tonnage: 5,
@@ -306,10 +290,12 @@ describe('AerospaceStatusBar precision and overweight boundaries', () => {
       unitType: 'FixedWingSupport',
       isFixedWingSupport: true,
     });
-    const tonRoot = screen.getByText('Tonnage').parentElement as HTMLElement;
-    expect(tonRoot.children[1].textContent).toBe('5.0 t');
-    expect(tonRoot.children[2].textContent).toBe('Medium Support Vehicle');
-    expect(weightFreeElements().valueEl.textContent).toBe('0.0 t');
-    expect(weightFreeElements().valueEl).toHaveClass('text-green-400');
+    const tons = weightElements();
+    expect(tons.subEl.textContent).toBe('/ 5.0 t');
+    expect(tons.root.getAttribute('title')).toMatch(
+      /^Medium Support Vehicle\. /,
+    );
+    expect(tons.valueEl.textContent).toBe('5.0');
+    expect(tons.valueEl).toHaveClass('text-text-theme-primary');
   });
 });

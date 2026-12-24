@@ -18,6 +18,7 @@ import type {
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 import { useAnimationQueue } from '@/stores/useAnimationQueue';
 import { Facing, GameEventType, MovementType } from '@/types/gameplay';
+import { movementAsMade } from '@/utils/gameplay/movement/movementAsMade';
 
 export interface IUseReplayMovementAnimationsOptions {
   /** Stable replay surface identifier, e.g. `replay` or `quickgame-replay`. */
@@ -103,7 +104,7 @@ export function useReplayMovementAnimations(
       if (event.sequence <= prev) continue;
       if (event.sequence > next) break;
 
-      const payload = event.payload as IMovementDeclaredPayload;
+      const payload = movementAsMade(events, event);
       enqueueMovementForEvent(event, payload, opts.mapId);
     }
 

@@ -4,7 +4,12 @@ import type {
   PhysicalAttackType,
 } from './types';
 
+import { calculateGasAttackToHit } from './gasAttack';
 import { calculateLegAttackToHit } from './legAttack';
+import {
+  calculateStopSwarmToHit,
+  calculateSwarmAttackToHit,
+} from './swarmAttack';
 import {
   calculateChargeToHit,
   calculateDFAToHit,
@@ -41,6 +46,10 @@ const PHYSICAL_TO_HIT_RESOLVERS = {
   grapple: calculateGrappleToHit,
   'break-grapple': calculateBreakGrappleToHit,
   'leg-attack': calculateLegAttackToHit,
+  'toxin-gas': calculateGasAttackToHit,
+  'pheromone-gas': calculateGasAttackToHit,
+  swarm: calculateSwarmAttackToHit,
+  'stop-swarm': calculateStopSwarmToHit,
   hatchet: calculateMeleeWeaponToHit,
   sword: calculateMeleeWeaponToHit,
   mace: calculateMeleeWeaponToHit,

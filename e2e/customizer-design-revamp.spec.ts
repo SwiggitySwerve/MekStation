@@ -69,8 +69,7 @@ async function expectFittedPreview(page: Page) {
   await expect(controls).toBeInViewport({ ratio: 1 });
   // Paper opens fitted to the available width, with the mode announced at all sizes.
   const zoomButton = controls.getByRole('button', {
-    name: 'Zoom options',
-    exact: true,
+    name: /^Zoom options/,
   });
   await expect(zoomButton).toHaveAccessibleDescription(/^Fit Width, \d+%$/);
   if (phone) await expect(zoomButton.getByTestId('zoom-mode-tag')).toBeHidden();

@@ -1,0 +1,472 @@
+/**
+ * GM corrections of damage, initiative, rescue and objective: each is one
+ * recorded event that the next phase, a replay and a restart all keep.
+ */
+import type { IWeapon } from '@/simulation/ai/types';
+import type {
+  IGameEvent,
+  IGameUnit,
+} from '@/types/gameplay/GameSessionInterfaces';
+import type { IGmCorrectionAppliedPayload } from '@/types/gameplay/GameSessionStatusEvents';
+
+import { createReplayBaselineDomainRegistry } from '@/lib/events/replay/ReplayBaselineDomainRegistry';
+import { VehicleLocation } from '@/types/construction/UnitLocation';
+import {
+  Facing,
+  GameEventType,
+  GamePhase,
+  GameSide,
+  GameStatus,
+  MovementType,
+} from '@/types/gameplay';
+import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { createUnitRetreatedEvent } from '@/utils/gameplay/gameEvents/statusPhysical';
+import { getActivePhaseUnitId } from '@/utils/gameplay/gameSessionActivation';
+import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSessionCore';
+import { deriveState } from '@/utils/gameplay/gameState';
+
+import type { IAdaptedUnit, IGameEngineConfig } from '../types';
+
+import { GameEngine } from '../GameEngine';
+import { InteractiveSession } from '../InteractiveSession';
+
+const LOCATIONS = [
+  'head',
+  'center_torso',
+  'left_torso',
+  'right_torso',
+  'left_arm',
+  'right_arm',
+  'left_leg',
+  'right_leg',
+] as const;
+
+const POINTS = Object.fromEntries(LOCATIONS.map((name) => [name, 10]));
+
+function adapted(
+  id: string,
+  side: GameSide,
+  q: number,
+  extra: Record<string, unknown> = {},
+): IAdaptedUnit {
+  return {
+    id,
+    side,
+    position: { q, r: side === GameSide.Player ? 3 : -3 },
+    facing: side === GameSide.Player ? Facing.North : Facing.South,
+    heat: 0,
+    movementThisTurn: MovementType.Stationary,
+    hexesMovedThisTurn: 0,
+    armor: { ...POINTS, center_torso_rear: 5 },
+    structure: POINTS,
+    destroyedLocations: [],
+    destroyedEquipment: [],
+    ammo: {},
+    pilotWounds: 0,
+    pilotConscious: true,
+    destroyed: false,
+    lockState: 'pending',
+    weapons: [] as IWeapon[],
+    walkMP: 4,
+    runMP: 6,
+    jumpMP: 0,
+    ...extra,
+  } as unknown as IAdaptedUnit;
+}
+
+const vehicle = {
+  unitType: 'Vehicle',
+  armor: {},
+  structure: {},
+  vehicleInit: {
+    motionType: GroundMotionType.TRACKED,
+    originalCruiseMP: 4,
+    armor: { [VehicleLocation.FRONT]: 20, [VehicleLocation.REAR]: 10 },
+    structure: { [VehicleLocation.FRONT]: 5, [VehicleLocation.REAR]: 5 },
+  },
+};
+
+const UNITS = [
+  adapted('a', GameSide.Player, 0),
+  adapted('c', GameSide.Player, 2, vehicle),
+  adapted('b', GameSide.Opponent, 0),
+];
+
+const GAME_UNITS: IGameUnit[] = UNITS.map(({ id, side }) => ({
+  id,
+  name: id,
+  side,
+  unitRef: id,
+  pilotRef: 'default',
+  gunnery: 4,
+  piloting: 5,
+}));
+
+function battle(config: Partial<IGameEngineConfig> = {}) {
+  return new GameEngine({
+    seed: 7,
+    mapRadius: 5,
+    ...config,
+  }).createInteractiveSession(
+    UNITS.filter((u) => u.side === GameSide.Player),
+    UNITS.filter((u) => u.side === GameSide.Opponent),
+    GAME_UNITS,
+  );
+}
+
+/** The same battle restored from its recorded events. */
+function restored(
+  session: InteractiveSession,
+  events = session.getSession().events,
+) {
+  return InteractiveSession.fromLocalSessionWithUnits(
+    hydrateGameSessionFromEvents(
+      session.getSession().id,
+      JSON.parse(JSON.stringify(events)),
+    ),
+    UNITS,
+  );
+}
+
+/** The live state, a replay of the log and a restart must all agree. */
+async function expectKept(session: InteractiveSession) {
+  const { id, events, currentState } = session.getSession();
+  expect(deriveState(id, events).units).toEqual(currentState.units);
+  const restarted = await restored(session);
+  expect(restarted.getState().units).toEqual(currentState.units);
+  expect(restarted.getState().objectives).toEqual(currentState.objectives);
+  expect(restarted.getState().firstMover).toBe(currentState.firstMover);
+}
+
+function expectRefused(
+  session: InteractiveSession,
+  correction: IGmCorrectionAppliedPayload,
+  reason: RegExp,
+) {
+  const before = session.getSession().events.length;
+  expect(() => session.applyGmCorrection(correction)).toThrow(reason);
+  expect(session.getSession().events).toHaveLength(before);
+}
+
+const damage = (
+  unitId: string,
+  location: string,
+  armor: number,
+  structure: number,
+) => ({ family: 'damage' as const, unitId, location, armor, structure });
+
+describe('GM damage correction', () => {
+  it('sets one location of a BattleMech and nothing else', async () => {
+    const session = battle();
+    const before = session.getState().units.a;
+    session.applyGmCorrection(damage('a', 'left_arm', 3, 7));
+    expect(session.getState().units.a).toEqual({
+      ...before,
+      armor: { ...before.armor, left_arm: 3 },
+      structure: { ...before.structure, left_arm: 7 },
+    });
+    session.advancePhase();
+    expect(session.getState().units.a.armor.left_arm).toBe(3);
+    await expectKept(session);
+  });
+
+  it('keys rear armor apart and shares the torso structure', async () => {
+    const session = battle();
+    session.applyGmCorrection(damage('a', 'center_torso_rear', 1, 6));
+    const unit = session.getState().units.a;
+    expect(unit.armor).toMatchObject({
+      center_torso: 10,
+      center_torso_rear: 1,
+    });
+    expect(unit.structure).toMatchObject({
+      center_torso: 6,
+      center_torso_rear: 6,
+    });
+    await expectKept(session);
+  });
+
+  it('sets a vehicle location where its damage rules read it', async () => {
+    const session = battle();
+    session.applyGmCorrection(damage('c', VehicleLocation.FRONT, 4, 2));
+    const unit = session.getState().units.c;
+    expect(unit.combatState).toMatchObject({
+      kind: 'vehicle',
+      state: {
+        armor: { [VehicleLocation.FRONT]: 4, [VehicleLocation.REAR]: 10 },
+        structure: { [VehicleLocation.FRONT]: 2, [VehicleLocation.REAR]: 5 },
+      },
+    });
+    expect(unit.armor[VehicleLocation.FRONT]).toBe(4);
+    session.advancePhase();
+    await expectKept(session);
+  });
+
+  it.each([
+    [damage('a', 'left_arm', 10, 10), /differs/],
+    [damage('a', 'left_arm', 11, 10), /Armor must be .* 0 to 10/],
+    [damage('a', 'left_arm', -1, 10), /Armor must be/],
+    [damage('a', 'left_arm', 1.5, 10), /Armor must be/],
+    [damage('a', 'left_arm', 10, 0), /Structure must be .* 1 to 10/],
+    [damage('a', 'left_arm', 10, 11), /Structure must be/],
+    [damage('a', 'turret', 1, 1), /no .*location/],
+    [damage('c', VehicleLocation.FRONT, 21, 5), /0 to 20/],
+    [damage('c', 'left_arm', 1, 1), /no .*location/],
+  ])('refuses %j and records nothing', (correction, reason) => {
+    expectRefused(battle(), correction, reason);
+  });
+
+  it('neither destroys nor restores a location', () => {
+    const session = battle();
+    const { id, events } = session.getSession();
+    session.appendEvent({
+      id: 'gone',
+      gameId: id,
+      sequence: events.length,
+      timestamp: '2026-12-24T00:00:00.000Z',
+      turn: 1,
+      phase: GamePhase.Initiative,
+      type: GameEventType.DamageApplied,
+      payload: {
+        unitId: 'a',
+        location: 'left_arm',
+        damage: 20,
+        armorRemaining: 0,
+        structureRemaining: 0,
+        locationDestroyed: true,
+      },
+    });
+    expectRefused(
+      session,
+      damage('a', 'left_arm', 5, 5),
+      /neither destroys nor restores/,
+    );
+  });
+});
+
+describe('GM initiative correction', () => {
+  const player = {
+    family: 'initiative' as const,
+    winner: GameSide.Player,
+    firstMover: GameSide.Player,
+  };
+  const opponent = {
+    family: 'initiative' as const,
+    winner: GameSide.Opponent,
+    firstMover: GameSide.Opponent,
+  };
+
+  it('changes who acts for the rest of the turn', async () => {
+    const session = battle({ sequencedTurns: true });
+    session.advancePhase();
+    session.applyGmCorrection(player);
+    session.applyGmCorrection(opponent);
+    session.advancePhase();
+    expect(session.getState().phase).toBe(GamePhase.Movement);
+    expect(getActivePhaseUnitId(session.getSession())).toBe('b');
+    session.applyGmCorrection(player);
+    expect(getActivePhaseUnitId(session.getSession())).toBe('a');
+    expect(session.getState()).toMatchObject({
+      initiativeWinner: GameSide.Player,
+      firstMover: GameSide.Player,
+    });
+    await expectKept(session);
+    const restarted = await restored(session);
+    expect(getActivePhaseUnitId(restarted.getSession())).toBe('a');
+    expectRefused(session, player, /differs/);
+  });
+
+  it('is refused before the roll and after a unit has acted', () => {
+    const session = battle({ sequencedTurns: true });
+    expectRefused(session, player, /not been rolled/);
+    session.advancePhase();
+    session.applyGmCorrection(player);
+    session.advancePhase();
+    session.passActivation('a');
+    expectRefused(session, opponent, /already acted/);
+  });
+
+  it('is refused once the turn has no activations left', () => {
+    const session = battle();
+    while (session.getState().phase !== GamePhase.Heat) session.advancePhase();
+    const { initiativeWinner } = session.getState();
+    expectRefused(
+      session,
+      initiativeWinner === GameSide.Player ? opponent : player,
+      /no unit activations left/,
+    );
+  });
+
+  it('is refused while the phase would roll initiative again', () => {
+    const session = battle();
+    session.advancePhase();
+    while (session.getState().phase !== GamePhase.Initiative)
+      session.advancePhase();
+    expectRefused(session, player, /not been rolled/);
+  });
+});
+
+describe('GM rescue', () => {
+  const rescue = (unitId: string) => ({
+    family: 'rescue' as const,
+    unitId,
+  });
+
+  it('takes the unit out alive and recovered', async () => {
+    const session = battle();
+    session.applyGmCorrection(rescue('a'));
+    expect(session.getState().units.a).toMatchObject({
+      hasRetreated: true,
+      destroyed: false,
+    });
+    expect(session.getState().status).toBe(GameStatus.Active);
+    session.advancePhase();
+    await expectKept(session);
+    expectRefused(session, rescue('a'), /left the battle/);
+    session.concede(GameSide.Opponent);
+    const delta = session.getOutcome().unitDeltas.find((u) => u.unitId === 'a');
+    expect(delta).toMatchObject({
+      exitReason: 'retreated',
+      destroyed: false,
+      pilotState: { killed: false },
+    });
+  });
+
+  it('ends the battle as the last retreat of a side does', async () => {
+    const rescued = battle();
+    rescued.applyGmCorrection(rescue('b'));
+    const retreated = battle();
+    const { id, events } = retreated.getSession();
+    retreated.appendEvent(
+      createUnitRetreatedEvent(
+        id,
+        events.length,
+        1,
+        GamePhase.Initiative,
+        'b',
+        'north',
+      ),
+    );
+    retreated.advancePhase();
+    const ending = (session: InteractiveSession) =>
+      session
+        .getSession()
+        .events.find((e) => e.type === GameEventType.GameEnded)?.payload;
+    expect(ending(rescued)).toMatchObject({ winner: GameSide.Player });
+    // Only the dice drawn differ: advancing the phase rolls initiative.
+    const { winner, reason, turns } = ending(retreated) as Record<
+      string,
+      unknown
+    >;
+    expect(ending(rescued)).toMatchObject({ winner, reason, turns });
+    expect(rescued.getState().status).toBe(GameStatus.Completed);
+    const replayed = deriveState(id, rescued.getSession().events);
+    expect(replayed.status).toBe(GameStatus.Completed);
+    expect(replayed.units.b.hasRetreated).toBe(true);
+  });
+
+  it('refuses a unit linked to another', () => {
+    const session = battle();
+    const { id, events } = session.getSession();
+    session.appendEvent({
+      id: 'grapple',
+      gameId: id,
+      sequence: events.length,
+      timestamp: '2026-12-24T00:00:00.000Z',
+      turn: 1,
+      phase: GamePhase.Initiative,
+      type: GameEventType.PhysicalAttackResolved,
+      payload: {
+        attackerId: 'a',
+        targetId: 'b',
+        attackType: 'grapple',
+        roll: 12,
+        toHitNumber: 2,
+        hit: true,
+      },
+    });
+    expectRefused(session, rescue('a'), /linked .*cannot be rescued/);
+    expectRefused(session, rescue('b'), /linked .*cannot be rescued/);
+  });
+});
+
+describe('GM objective correction', () => {
+  async function withObjective() {
+    const session = battle();
+    const events = session.getSession().events.map((event) =>
+      event.type === GameEventType.GameCreated
+        ? {
+            ...event,
+            payload: {
+              ...event.payload,
+              objectives: {
+                '1,0': {
+                  id: 'objective-1',
+                  hexKey: '1,0',
+                  objectiveType: 'capture',
+                  owningSide: 'neutral',
+                  controlSide: 'neutral',
+                  controlRule: 'sole-occupancy',
+                  holdTurnsRequired: 3,
+                  holdProgress: 0,
+                },
+              },
+            },
+          }
+        : event,
+    );
+    return restored(session, events as IGameEvent[]);
+  }
+
+  const marker = (controlSide: 'player' | 'neutral', holdProgress: number) => ({
+    family: 'objective' as const,
+    objectiveId: 'objective-1',
+    controlSide,
+    holdProgress,
+  });
+
+  it('sets the controller and hold progress', async () => {
+    const session = await withObjective();
+    session.applyGmCorrection(marker('player', 2));
+    session.advancePhase();
+    expect(session.getState().objectives?.['1,0']).toMatchObject({
+      controlSide: 'player',
+      holdProgress: 2,
+    });
+    expect(session.getState().status).toBe(GameStatus.Active);
+    await expectKept(session);
+  });
+
+  it.each([
+    [marker('neutral', 0), /differs/],
+    [marker('player', 3), /0 to 2.*never .*wins/],
+    [marker('player', -1), /0 to 2/],
+    [marker('player', 0.5), /0 to 2/],
+    [{ ...marker('player', 1), objectiveId: 'nowhere' }, /no objective/i],
+  ])('refuses %j', async (correction, reason) => {
+    expectRefused(await withObjective(), correction, reason);
+  });
+});
+
+describe('GM correction replay schema', () => {
+  it.each([
+    damage('a', 'left_arm', 0, 1),
+    {
+      family: 'initiative',
+      winner: GameSide.Player,
+      firstMover: GameSide.Opponent,
+    },
+    { family: 'rescue', unitId: 'a' },
+    {
+      family: 'objective',
+      objectiveId: 'o',
+      controlSide: 'neutral',
+      holdProgress: 0,
+    },
+  ])('reads %j and refuses a reason on it', (payload) => {
+    const registry = createReplayBaselineDomainRegistry();
+    const read = (value: unknown) =>
+      registry.upcast(GameEventType.GmCorrectionApplied, 1, value);
+    expect(() => read(payload)).not.toThrow();
+    expect(() => read({ ...payload, reason: 'secret' })).toThrow();
+  });
+});

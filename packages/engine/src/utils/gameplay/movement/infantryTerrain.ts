@@ -64,8 +64,8 @@ function stopsVehicleInfantry(
 }
 
 /**
- * Why infantry may not enter a hex: water for those on foot, and each
- * mechanized motive's terrain unless a road or bridge crosses it (MegaMek
+ * Why infantry may not enter a hex: water for those on foot (a beast wades as
+ * deep as it can, ConvInfantry.java:1953), and each mechanized motive's terrain unless a road or bridge crosses it (MegaMek
  * 48fcb2f64, ConvInfantry.java:1861-1958, BattleArmor.java:1972).
  */
 export function infantryEntryBlockedReason(input: {
@@ -82,7 +82,7 @@ export function infantryEntryBlockedReason(input: {
   if (terrain.hasPavementSurfaceFeature) return undefined;
   if (
     isFootBound(movementType, context) &&
-    terrain.waterLevel > 0 &&
+    terrain.waterLevel > (context.infantryTraits?.mount?.maxWaterDepth ?? 0) &&
     !terrain.hasSurfaceIce &&
     !context.waterCapability?.fullyAmphibious
   ) {
@@ -102,7 +102,7 @@ export function infantryEntryBlockedReason(input: {
 /**
  * The MP a feature adds for infantry where it differs from the general table,
  * else `undefined` (MegaMek 48fcb2f64, Terrain.java:404-690 `movementCost`,
- * MoveStep.java:3601-3625).
+ * MoveStep.java:3601-3625). A large beast pays extra for a building hex.
  */
 export function infantryFeatureCost(
   { type, level }: ITerrainFeature,
@@ -120,7 +120,9 @@ export function infantryFeatureCost(
     case TerrainType.Snow:
       return level >= 2 ? undefined : softGround;
     case TerrainType.Building:
-      return onFoot ? 0 : undefined;
+      return onFoot
+        ? (context.infantryTraits?.mount?.buildingMP ?? 0)
+        : undefined;
     case TerrainType.HeavyIndustrial:
       return 0;
     default:

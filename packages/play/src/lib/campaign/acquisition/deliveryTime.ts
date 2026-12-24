@@ -24,20 +24,27 @@ export function roll1d6(random: RandomFn = Math.random): number {
 }
 
 /**
+ * Roll how many transit units a delivery of an availability number takes.
+ * MekHQ e7adc2c6f Campaign.java:5641-5646 (Campaign Operations p. 51).
+ */
+export function transitUnitsFor(
+  availability: number,
+  random: RandomFn = Math.random,
+): number {
+  const BASE_MODIFIER = 7;
+  const rawTime = (BASE_MODIFIER + roll1d6(random) + availability) / 4;
+  return Math.max(1, Math.floor(rawTime));
+}
+
+/**
  * Roll how many transit units a part takes. The number has no unit of its own:
  * deliveryDateFrom turns it into a date with the campaign's transit unit.
- * MekHQ e7adc2c6f Campaign.java:5641-5646 (Campaign Operations p. 51).
  */
 export function rollTransitUnits(
   availability: AvailabilityRating,
   random: RandomFn = Math.random,
 ): number {
-  const BASE_MODIFIER = 7;
-  const availabilityIndex = AVAILABILITY_INDEX[availability];
-  const diceRoll = roll1d6(random);
-
-  const rawTime = (BASE_MODIFIER + diceRoll + availabilityIndex) / 4;
-  return Math.max(1, Math.floor(rawTime));
+  return transitUnitsFor(AVAILABILITY_INDEX[availability], random);
 }
 
 /**

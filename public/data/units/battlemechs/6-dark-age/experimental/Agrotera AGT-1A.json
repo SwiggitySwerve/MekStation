@@ -190,5 +190,6 @@
   },
   "mulId": 6459,
   "role": "Striker",
-  "source": "TR:3145:CC,TR:DA"
+  "source": "TR:3145:CC,TR:DA",
+  "fullHeadEjection": true
 }

@@ -328,7 +328,6 @@ export {
   PUNCH_HIT_TABLE,
   KICK_HIT_TABLE,
   TSM_ACTIVATION_HEAT,
-  isPhysicalAirborneVtolOrWigeTarget,
   isThrashAttackAutomaticSuccess,
   sourceContainsGroundedDropShip,
   canBreakGrapple,

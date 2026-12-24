@@ -18,6 +18,7 @@ import type {
   IMovementCapability,
 } from '@/types/gameplay/HexGridInterfaces';
 import type { UnitFamily } from '@/types/unit/UnitIndex';
+import type { IMinefieldSetting } from '@/utils/gameplay/minefields/minefieldSetting';
 
 /**
  * Injected reader for persisted custom construction. Server callers pass
@@ -57,6 +58,8 @@ export interface IGameEngineConfig {
   readonly houseRules?: IGameConfig['houseRules'];
   /** Explicit starting state from the scenario, persisted in the opening. */
   readonly minefields?: IGameCreatedPayload['minefields'];
+  /** Fields to lay from the seed, when `minefields` names none. */
+  readonly minefieldSetting?: IMinefieldSetting | null;
   /** When present, stamp the match conditions into GameCreated for replay. */
   readonly environmentalConditions?: IGameConfig['environmentalConditions'];
 }
@@ -69,8 +72,20 @@ export interface IGameEngineConfig {
  * Extended unit game state with engine-specific data.
  * Carries weapon and movement capability info alongside the base state.
  */
+/**
+ * An anti-personnel pod of a vehicle: a weapon to a critical hit, which may
+ * jam, destroy and explode it, but no gun, as no order here fires one.
+ */
+export type IVehiclePod = Pick<
+  IWeapon,
+  'id' | 'name' | 'heat' | 'destroyed' | 'vehicleMountLocation'
+> & { readonly name: 'B-Pod' | 'M-Pod' };
+
 export interface IAdaptedUnit extends IUnitGameState {
+  /** Seats of a multi-crew cockpit (`mekCrewSlots`); absent means one. */
+  readonly crewSlots?: number;
   readonly vehicleInit?: IGameUnit['vehicleInit'];
+  readonly vehiclePods?: readonly IVehiclePod[];
   readonly infantryInit?: IGameUnit['infantryInit'];
   readonly battleArmorInit?: IGameUnit['battleArmorInit'];
   readonly bv?: number;
@@ -98,6 +113,7 @@ export interface IAdaptedUnit extends IUnitGameState {
   readonly unitHeightProfile?: IMovementCapability['unitHeightProfile'];
   readonly waterCapability?: IMovementCapability['waterCapability'];
   readonly standUpCapability?: IMovementCapability['standUpCapability'];
+  readonly infantryTraits?: IMovementCapability['infantryTraits'];
 }
 
 // =============================================================================

@@ -34,14 +34,17 @@ const INVENTORY_MOVEMENT_DISCRIMINANTS = [
   'movement_declared',
   'movement_invalid',
   'movement_locked',
+  'movement_interrupted',
   'runtime_movement_state_changed',
   'movement_enhancement_activated',
   'facing_changed',
   'stealth_armor_switched',
   'unit_order_given',
+  'c3_network_chosen',
   'equipment_switched',
   'blue_shield_checked',
   'radical_heat_sinks_checked',
+  'cooling_flaw_checked',
 ] as const;
 
 type MutablePayload = Record<string, unknown>;
@@ -76,6 +79,11 @@ const MUTATIONS: Readonly<
     (p) => (p['retryable'] = true),
     (p) => (p['reason'] = 'OutOfFuel'),
   ],
+  movement_interrupted: [
+    (p) => delete p['path'],
+    (p) => (p['cause'] = 'trip'),
+    (p) => (p['mpUsed'] = 2),
+  ],
   movement_locked: [
     (p) => delete p['unitId'],
     (p) => (p['lockedBy'] = 'host'),
@@ -106,9 +114,19 @@ const MUTATIONS: Readonly<
     (p) => (p['order'] = 'jump'),
     (p) => (p['pending'] = true),
   ],
+  c3_network_chosen: [
+    (p) => delete p['peerId'],
+    (p) => (p['peerId'] = 3),
+    (p) => (p['master'] = true),
+  ],
   equipment_switched: [
     (p) => delete p['on'],
     (p) => (p['on'] = 'off'),
+    (p) => (p['pending'] = true),
+  ],
+  cooling_flaw_checked: [
+    (p) => delete p['reason'],
+    (p) => (p['roll'] = 'low'),
     (p) => (p['pending'] = true),
   ],
   radical_heat_sinks_checked: [
@@ -185,6 +203,16 @@ describe('combat movement baseline schema pack', () => {
       }
     },
   );
+
+  it('accepts the backward entries of a mixed move', () => {
+    const payload = {
+      ...clone(LEGACY_MOVEMENT_DECLARED_PAYLOAD),
+      backwardHexes: [1],
+    };
+    expect(() =>
+      registry.upcast('movement_declared', 1, payload),
+    ).not.toThrow();
+  });
 
   it('fails closed on unknown discriminants and unknown versions', () => {
     expect(() => registry.upcast('movement_undone', 1, {})).toThrow(

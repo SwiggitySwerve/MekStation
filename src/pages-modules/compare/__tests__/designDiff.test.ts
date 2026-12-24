@@ -91,8 +91,8 @@ describe('diffDesigns stats', () => {
     expect(rows['Jump MP']).toMatchObject({ delta: 2 });
     expect(rows['Heat Sinks']).not.toHaveProperty('delta');
     expect(rows['Heat Sinks']).toMatchObject({
-      design: '20 DOUBLE',
-      base: '20 SINGLE',
+      design: '20 Double',
+      base: '20 Single',
     });
     expect(rows['Total Armor']).toMatchObject({
       design: '141 pts',

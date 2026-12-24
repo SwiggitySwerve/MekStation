@@ -30,8 +30,11 @@ import { getEngineTypeOptions } from '../vehicleStructureOptions';
 jest.mock('@/hooks/useEquipmentRegistry', () => ({
   useEquipmentRegistry: () => ({ isReady: false }),
 }));
-const free = () =>
-  screen.getByText('Weight Free').parentElement?.children[1].textContent;
+/** Value and sub text of the Weight cell: used weight and design weight. */
+const weight = () => {
+  const cell = screen.getByText('Weight').parentElement;
+  return `${cell?.children[1].textContent} ${cell?.children[2].textContent}`;
+};
 const makeState = () => ({
   ...createDefaultVehicleState({
     name: 'Reactive controls',
@@ -50,22 +53,22 @@ it('reacts through real store actions and preserves no-controls across persisten
     </VehicleStoreContext.Provider>,
   );
   // Tracked 20t, rating80: installed engine4, structure2, controls1.
-  expect(free()).toBe('13.0 t');
+  expect(weight()).toBe('7.0 / 20.0 t');
   act(() => store.getState().setHasNoControlSystems(true));
-  expect(free()).toBe('14.0 t');
+  expect(weight()).toBe('6.0 / 20.0 t');
   act(() => store.getState().setMotionType(M.HOVER));
   // Rating10 hover engine floor4, structure2, lift2; no controls.
-  expect(free()).toBe('12.0 t');
+  expect(weight()).toBe('8.0 / 20.0 t');
   act(() => store.getState().setHasNoControlSystems(false));
-  expect(free()).toBe('11.0 t');
+  expect(weight()).toBe('9.0 / 20.0 t');
   act(() => store.getState().setTonnage(21));
-  expect(free()).toBe('10.0 t');
+  expect(weight()).toBe('11.0 / 21.0 t');
   act(() => store.setState({ unitType: UnitType.SUPPORT_VEHICLE }));
   // Family alone drops the combat-only controls1.5/lift2.5 terms, and the
   // engine takes the support table (Engine.java:396-404, 470-474): the hover
   // 20% minimum 4.2 t rounds to the nearest half ton (RoundWeight.SV_ENGINE), 4.0.
   // Support D chassis is ceil(21 * .25) = 5.5 t.
-  expect(free()).toBe('11.5 t');
+  expect(weight()).toBe('9.5 / 21.0 t');
   act(() => store.getState().setHasNoControlSystems(true));
   const restored = hydrateOrCreateVehicle(store.getState().id, {
     name: 'Fallback',

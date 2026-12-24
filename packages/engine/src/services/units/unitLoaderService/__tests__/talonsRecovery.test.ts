@@ -61,6 +61,7 @@ it.each([
         getAvailableSlotIndices(
           part.location,
           state.engineType,
+          state.engineRating,
           state.gyroType,
           state.equipment,
           state.armActuators,

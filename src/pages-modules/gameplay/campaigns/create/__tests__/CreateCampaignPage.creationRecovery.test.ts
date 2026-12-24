@@ -14,6 +14,7 @@ import { CampaignPreset } from '@/types/campaign/CampaignPreset';
 import { CampaignType } from '@/types/campaign/CampaignType';
 
 import {
+  forgetFailedCreation,
   resetCampaignCreationSubmitState,
   submitCampaignCreation,
 } from '../CreateCampaignPage.submit';
@@ -69,6 +70,7 @@ describe('campaign wizard creation recovery', () => {
     return {
       campaignType: CampaignType.MERCENARY,
       description: '',
+      startDate: '3025-01-01',
       name: 'Recovery Co.',
       pilotAssignments: { 'unit-a': 'pilot-a', 'unit-b': 'pilot-b' },
       router: { push } as unknown as NextRouter,
@@ -93,7 +95,6 @@ describe('campaign wizard creation recovery', () => {
       .spyOn(usePilotStore.getState(), 'createPilot')
       .mockResolvedValueOnce('vault-first-attempt')
       .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce('vault-a')
       .mockResolvedValueOnce('vault-b');
     const submission = input();
 
@@ -106,16 +107,17 @@ describe('campaign wizard creation recovery', () => {
 
     await submitCampaignCreation(submission);
 
-    expect(createPilot).toHaveBeenCalledTimes(4);
+    // The first pilot is in the vault already.
+    expect(createPilot).toHaveBeenCalledTimes(3);
     expect(puts).toHaveLength(1);
     expect(
       puts[0].envelope.body.rosterProjection?.units.map((unit) => unit.pilotId),
-    ).toEqual(['vault-a', 'vault-b']);
+    ).toEqual(['vault-first-attempt', 'vault-b']);
     expect(
       puts[0].envelope.body.rosterProjection?.pilots.map(
         (pilot) => pilot.pilotId,
       ),
-    ).toEqual(['vault-a', 'vault-b']);
+    ).toEqual(['vault-first-attempt', 'vault-b']);
     expect(submission.router.push).toHaveBeenCalledTimes(1);
   });
 
@@ -157,6 +159,86 @@ describe('campaign wizard creation recovery', () => {
     expect(submission.router.push).toHaveBeenCalledTimes(1);
   });
 
+  it('saves the current choices after a save failure, as the same campaign', async () => {
+    const createPilot = jest
+      .spyOn(usePilotStore.getState(), 'createPilot')
+      .mockResolvedValueOnce('vault-a')
+      .mockResolvedValueOnce('vault-b')
+      .mockResolvedValueOnce('vault-c');
+    const deletePilot = jest
+      .spyOn(usePilotStore.getState(), 'deletePilot')
+      .mockResolvedValue(true);
+    const submission = input();
+    failSave = true;
+    await submitCampaignCreation(submission);
+    const first = puts[0].envelope;
+
+    failSave = false;
+    await submitCampaignCreation({
+      ...submission,
+      name: 'Renamed Co.',
+      campaignType: CampaignType.CLAN,
+      description: 'Now a Clan',
+      startDate: '3050-01-01',
+      pilotAssignments: { 'unit-b': 'pilot-c' },
+      selectedPilots: [
+        submission.selectedPilots[1],
+        { id: 'pilot-c', name: 'Three' },
+      ],
+      selectedUnits: [submission.selectedUnits[1]],
+    });
+
+    // Nobody is entered in the vault twice, and the one left out is gone.
+    expect(deletePilot.mock.calls).toEqual([['vault-a']]);
+    expect(createPilot).toHaveBeenCalledTimes(3);
+    const { envelope, baseVersion } = puts[puts.length - 1];
+    expect(envelope.campaignId).toBe(first.campaignId);
+    expect(baseVersion).toBe(puts[0].baseVersion);
+    const { body } = envelope;
+    expect(body).toMatchObject({
+      name: 'Renamed Co.',
+      campaignType: CampaignType.CLAN,
+      description: 'Now a Clan',
+    });
+    expect(JSON.stringify(body.currentDate)).toContain('3050-01-01');
+    expect(body.rosterProjection?.pilots.map((one) => one.pilotId)).toEqual([
+      'vault-b',
+      'vault-c',
+    ]);
+    expect(
+      body.rosterProjection?.units.map((one) => [one.unitId, one.pilotId]),
+    ).toEqual([['unit-b', 'vault-c']]);
+    const forces = useCampaignStore()
+      .getState()
+      .getForcesStore()!
+      .getState()
+      .getAllForces();
+    expect(forces.map((force) => force.unitIds)).toEqual([['unit-b']]);
+    expect(submission.router.push).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the campaign alone once the player has left the page', async () => {
+    jest
+      .spyOn(usePilotStore.getState(), 'createPilot')
+      .mockResolvedValueOnce('vault-a')
+      .mockResolvedValueOnce('vault-b')
+      .mockResolvedValueOnce('vault-c')
+      .mockResolvedValueOnce('vault-d');
+    failSave = true;
+    await submitCampaignCreation(input());
+    const first = puts[0].envelope.campaignId;
+
+    // It is saved later and played; then the player makes another.
+    failSave = false;
+    await useCampaignPersistenceStore.getState().saveCampaign();
+    forgetFailedCreation();
+    await submitCampaignCreation({ ...input(), name: 'Second Co.' });
+
+    const last = puts[puts.length - 1].envelope;
+    expect(last.body.name).toBe('Second Co.');
+    expect(last.campaignId).not.toBe(first);
+  });
+
   it('repopulates after maxima preparation fails partway through assembly', async () => {
     const createPilot = jest
       .spyOn(usePilotStore.getState(), 'createPilot')
@@ -176,7 +258,7 @@ describe('campaign wizard creation recovery', () => {
 
     await submitCampaignCreation(submission);
 
-    expect(createPilot).toHaveBeenCalledTimes(2);
+    expect(createPilot).toHaveBeenCalledTimes(1);
     expect(puts[0].envelope.body.rosterProjection?.pilots).toHaveLength(1);
     expect(puts[0].envelope.body.rosterProjection?.units).toHaveLength(2);
   });

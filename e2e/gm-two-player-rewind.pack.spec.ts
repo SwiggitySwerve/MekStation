@@ -231,9 +231,7 @@ test('E2E-42 all contexts converge on new head @rewind-pack @E2E-42', async ({
         waitUntil: 'domcontentloaded',
       },
     );
-    await spectatorPage
-      .getByPlaceholder('Vault password')
-      .fill(SPECTATOR_PASSWORD);
+    await spectatorPage.getByLabel('Vault Password').fill(SPECTATOR_PASSWORD);
     const { token: spectatorToken } = await captureAuthToken(
       spectatorPage,
       () => spectatorPage.getByRole('button', { name: 'Watch match' }).click(),
@@ -440,7 +438,7 @@ test('E2E-76 rewind confirmation prevents accidental invalidation @rewind-pack @
   await withRewindMatch(browser, request, async (match) => {
     const eventsBefore = storeCensus(match.matchId).events;
     // The guest's opened battle menu never offers the GM control.
-    await openBattleDetails(match.guestPage, 'Match details');
+    await openBattleDetails(match.guestPage, 'Match Details');
     await expect(
       match.guestPage.getByTestId('networked-surface-side'),
     ).toBeVisible();

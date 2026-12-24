@@ -10,6 +10,7 @@ import { toast } from '@/components/shared/Toast';
 import { _resetDayPipeline } from '@/lib/campaign/dayPipeline';
 import { _resetBuiltinRegistration } from '@/lib/campaign/processors';
 import { resetEventStore } from '@/lib/events/EventStoreService';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { createCampaignStore } from '@/stores/campaign/useCampaignStore';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
@@ -25,6 +26,8 @@ import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 import { resetSequence } from '@/utils/events/eventFactory';
 
 jest.mock('@/components/shared/Toast', () => ({ toast: jest.fn() }));
+
+beforeAll(loadStarMap);
 
 const localStorageMock = (() => {
   let store: Record<string, string> = {};

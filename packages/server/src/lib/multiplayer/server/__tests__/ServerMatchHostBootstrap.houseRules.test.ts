@@ -10,7 +10,10 @@ import type {
 } from '@/types/gameplay/GameSessionInterfaces';
 import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 
-import { CreateCoopMissionMatchBodySchema } from '@/lib/api/securitySchemas';
+import {
+  CreateCoopMissionMatchBodySchema,
+  CreateMultiplayerMatchBodySchema,
+} from '@/lib/api/securitySchemas';
 import { GameEventType } from '@/types/gameplay/GameSessionInterfaces';
 import { CURRENT_REPLAY_FIDELITY_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { historicalBattleOpening } from '@/utils/gameplay/__tests__/historicalBattle';
@@ -337,3 +340,59 @@ describe.each(['memory', 'durable'])(
     });
   },
 );
+
+describe('hosted opening: minefields', () => {
+  const FEW = { count: 8, density: 10 };
+  const open = async (meta: IMatchMeta, diceSeed?: number) =>
+    buildHostSession(
+      await buildMatchHostBootstrapFromMeta(meta, { diceSeed }),
+    ).session.getSession();
+
+  it('lays the configured fields on the server, into state and opening', async () => {
+    const meta = createdMeta({ minefields: FEW, houseRules: RECORDED });
+    const live = await open(meta, 77);
+    const fields = live.currentState.minefields ?? {};
+
+    expect(Object.keys(fields)).toHaveLength(8);
+    expect(openingOf(live.events).minefields).toEqual(fields);
+    expect((await open(meta, 77)).currentState.minefields).toEqual(fields);
+  });
+
+  it('does not place them by the public simulation seed', async () => {
+    const meta = createdMeta({ minefields: FEW, houseRules: RECORDED });
+    const laid = [];
+    for (let match = 0; match < 3; match++)
+      laid.push(JSON.stringify((await open(meta)).currentState.minefields));
+    expect(new Set(laid).size).toBeGreaterThan(1);
+  });
+
+  it('opens a match without the setting with no fields', async () => {
+    const live = await open(createdMeta({ houseRules: RECORDED }), 77);
+    expect(live.currentState.minefields).toBeUndefined();
+    expect(openingOf(live.events)).not.toHaveProperty('minefields');
+  });
+
+  it('refuses a count the choices do not have, at the wire and at the host', async () => {
+    const body = (minefields?: unknown) => ({
+      layout: '1v1',
+      config: {
+        mapRadius: 8,
+        turnLimit: 8,
+        ...(minefields ? { minefields } : {}),
+      },
+    });
+    const parse = (minefields?: unknown) =>
+      CreateMultiplayerMatchBodySchema.safeParse(body(minefields));
+    expect(parse(FEW)).toMatchObject({
+      success: true,
+      data: { config: { minefields: FEW } },
+    });
+    expect(parse().success).toBe(true);
+    expect(parse({ count: 5000, density: 10 }).success).toBe(false);
+    await expect(
+      buildMatchHostBootstrapFromMeta(
+        createdMeta({ minefields: { count: 5000, density: 10 } }),
+      ),
+    ).rejects.toThrow(/Unsupported minefield setting/);
+  });
+});

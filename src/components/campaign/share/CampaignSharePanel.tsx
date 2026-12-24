@@ -96,10 +96,43 @@ function grantRow(
   );
 }
 
+/** The grants a source handed out, oldest guest numbered first. */
+function GrantList({
+  grants,
+  onRevoke,
+}: Required<
+  Pick<CampaignSharePanelProps, 'grants' | 'onRevoke'>
+>): React.ReactElement {
+  if (grants.length === 0)
+    return (
+      <p
+        data-testid="campaign-share-empty"
+        className="text-text-theme-muted text-sm"
+      >
+        This campaign has not been shared.
+      </p>
+    );
+  // Grants arrive newest first; a player's number follows the oldest.
+  const guestIds = Array.from(
+    new Set([...grants].reverse().map((grant) => grant.participantId)),
+  );
+  const playerName = (participantId: string): string =>
+    guestName(participantId, guestIds);
+  return (
+    <ul className="space-y-2">
+      {grants.map((grant) => grantRow(grant, playerName, onRevoke))}
+    </ul>
+  );
+}
+
 /**
- * The share surface. Renders a notice instead of controls whenever this
+ * The share surface. Shows a notice instead of controls whenever this
  * host cannot actually hand out access: a legacy copy has no source to
  * share from, and a replica holds someone else's campaign.
+ *
+ * One box for every case, with `children` in the same place: the authority
+ * arrives after the page is usable, and a box that changed with it would
+ * close a dialog the player had already opened.
  */
 export function CampaignSharePanel(
   props: CampaignSharePanelProps,
@@ -114,41 +147,8 @@ export function CampaignSharePanel(
     children,
   } = props;
 
-  // Checked before authority, because a legacy copy has none. Saying so
-  // beats the alternative this replaces - a share panel that silently
-  // renders nothing, leaving the owner to guess why.
-  if (legacyUnadopted) {
-    return (
-      <section data-testid="campaign-share-panel" className="mt-4">
-        <Notice tone="warning" data-testid="campaign-share-legacy-notice">
-          This campaign is a legacy copy stored only in this browser. Adopt it
-          onto this server to share it with other players.
-        </Notice>
-        {children}
-      </section>
-    );
-  }
-
-  if (authority === null) return <>{children}</>;
-
-  if (authority.role === 'replica') {
-    return (
-      <section data-testid="campaign-share-panel" className="mt-4">
-        <Notice tone="info" data-testid="campaign-share-replica-notice">
-          This is a shared copy of a campaign hosted elsewhere. Sharing and
-          revoking are done by the campaign owner.
-        </Notice>
-        {children}
-      </section>
-    );
-  }
-
-  // Grants arrive newest first; a player's number follows the oldest.
-  const guestIds = Array.from(
-    new Set([...grants].reverse().map((grant) => grant.participantId)),
-  );
-  const playerName = (participantId: string): string =>
-    guestName(participantId, guestIds);
+  // Not loaded yet: say nothing about sharing rather than assume it.
+  if (authority === null && !legacyUnadopted && !children) return null;
 
   return (
     <CampaignPanel
@@ -157,17 +157,19 @@ export function CampaignSharePanel(
       data-testid="campaign-share-panel"
       className="mt-4"
     >
-      {grants.length === 0 ? (
-        <p
-          data-testid="campaign-share-empty"
-          className="text-text-theme-muted text-sm"
-        >
-          This campaign has not been shared.
-        </p>
+      {/* Checked before authority, because a legacy copy has none. */}
+      {legacyUnadopted ? (
+        <Notice tone="warning" data-testid="campaign-share-legacy-notice">
+          This campaign is a legacy copy stored only in this browser. Adopt it
+          onto this server to share it with other players.
+        </Notice>
+      ) : authority?.role === 'replica' ? (
+        <Notice tone="info" data-testid="campaign-share-replica-notice">
+          This is a shared copy of a campaign hosted elsewhere. Sharing and
+          revoking are done by the campaign owner.
+        </Notice>
       ) : (
-        <ul className="space-y-2">
-          {grants.map((grant) => grantRow(grant, playerName, onRevoke))}
-        </ul>
+        authority && <GrantList grants={grants} onRevoke={onRevoke} />
       )}
       {children}
     </CampaignPanel>

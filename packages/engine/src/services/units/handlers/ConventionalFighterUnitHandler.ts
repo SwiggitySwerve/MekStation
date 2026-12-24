@@ -29,7 +29,7 @@ import {
   createFailureResult,
 } from './AbstractUnitTypeHandler';
 import {
-  hasBombEquipment,
+  countBombBays,
   parseAerospaceBasics,
   parseAerospaceEquipment,
   parseFighterCockpitType,
@@ -101,8 +101,8 @@ export class ConventionalFighterUnitHandler extends AbstractUnitTypeHandler<ICon
     const equipment = parseAerospaceEquipment(document);
 
     // Bomb bay
-    const hasBombBay = hasBombEquipment(document);
-    const bombCapacity = hasBombBay ? Math.floor(document.tonnage * 0.1) : 0;
+    const bombCapacity = countBombBays(document);
+    const hasBombBay = bombCapacity > 0;
 
     // Tonnage limits for conventional fighters
     errors.push(...this.sourceSizeErrors(document.tonnage));

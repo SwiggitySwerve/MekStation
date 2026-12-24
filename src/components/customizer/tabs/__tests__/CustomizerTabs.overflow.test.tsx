@@ -21,7 +21,6 @@ describe('CustomizerTabs overflow cues', () => {
         tabs={DEFAULT_CUSTOMIZER_TABS}
         activeTab="overview"
         onTabChange={jest.fn()}
-        compact
       />,
     );
     const list = screen.getByRole('tablist');

@@ -236,16 +236,18 @@ export function calculateVdniRangedToHitModifier(
 }
 
 /**
- * Multi-modal sensory implants: -1 for a platoon, or for anyone with an active
- * direct neural interface; the two never stack with each other
- * (ComputeAttackerToHitMods.java:474-510).
+ * Sensory implants: -1 for a platoon with a laser or multi-modal implant, or
+ * for anyone with a multi-modal one and an active direct neural interface;
+ * they never stack (ComputeAttackerToHitMods.java:474-510).
  */
 export function calculateSensoryImplantModifier(
   abilities: readonly string[],
   conventionalInfantry: boolean,
   neuralInterfaceActive = true,
 ): IToHitModifierDetail | null {
+  const laser = conventionalInfantry && hasSPA(abilities, 'cyber_imp_laser');
   if (
+    !laser &&
     !hasSPA(abilities, 'mm_implants') &&
     !hasSPA(abilities, 'enh_mm_implants')
   ) {
@@ -262,7 +264,7 @@ export function calculateSensoryImplantModifier(
     name: 'Sensory implants',
     value: -1,
     source: 'spa',
-    description: 'Multi-modal implants: -1 ranged attack to-hit',
+    description: 'Sensory implants: -1 ranged attack to-hit',
   };
 }
 

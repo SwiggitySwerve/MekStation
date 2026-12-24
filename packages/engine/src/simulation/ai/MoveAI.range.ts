@@ -13,12 +13,10 @@ import { getProbability } from '@/utils/gameplay/toHit/aggregation';
 
 import type { IAIUnitState } from './types';
 
+import { maximumWeaponRange } from './AILoadedWeapon';
 import { estimateAIAttackToHit } from './AITargetToHitEstimate';
 import { damageAgainst } from './AIWeaponDamage';
-import {
-  isAIWeaponReachableWithAmmo,
-  maximumWeaponRange,
-} from './AttackAIWeaponSelection';
+import { weaponsInReach } from './AttackAIWeaponSelection';
 
 /** What the computer player assumes for its kicks when none is recorded. */
 const DEFAULT_TONNAGE = 65;
@@ -54,8 +52,7 @@ function expectedWeaponDamage(
   distance: number,
 ): number {
   let damage = 0;
-  for (const weapon of unit.weapons) {
-    if (!isAIWeaponReachableWithAmmo(unit, weapon, distance)) continue;
+  for (const weapon of weaponsInReach(unit, distance)) {
     damage +=
       damageAgainst(weapon, enemy) *
       estimateAIAttackToHit(unit, enemy, { weapon }).probability2d6;
@@ -75,7 +72,10 @@ export class RangeEstimates {
 
   constructor(private readonly unit: IAIUnitState) {
     this.kick = expectedKickDamage(unit);
-    this.reach = Math.max(1, ...unit.weapons.map(maximumWeaponRange));
+    this.reach = Math.max(
+      1,
+      ...unit.weapons.map((weapon) => maximumWeaponRange(unit, weapon)),
+    );
   }
 
   /** Expected damage at distance 0, 1, 2 and so on up to the longest range. */

@@ -7,8 +7,8 @@
  * referenced force was deleted).
  *
  * Per affected slot:
- *  - One banner row with the broken-id called out by name.
- *  - One "Clear missing X force" button that routes through the
+ *  - One banner row that says which side lost its force.
+ *  - One "Clear Missing X Force" button that routes through the
  *    relevant clear-action on `useEncounterStore`:
  *      * Player slot   → `clearPlayerForce(id)` → DELETE
  *                        `/api/encounters/[id]/player-force`
@@ -80,7 +80,7 @@ export function EncounterRepairBanner({
   return (
     <Notice
       tone="warning"
-      title="Broken force reference"
+      title="Force Missing"
       className="mb-6"
       data-testid="encounter-repair-banner"
     >
@@ -91,20 +91,14 @@ export function EncounterRepairBanner({
             data-testid="repair-banner-player"
           >
             <p className="text-sm">
-              This encounter has a broken force reference. The force{' '}
-              <code className="rounded bg-yellow-900/40 px-1 py-0.5 text-xs">
-                {missingPlayerForceId}
-              </code>{' '}
-              was deleted.
+              The player force of this encounter was deleted.
             </p>
             <Button
-              variant="secondary"
-              size="sm"
               onClick={handleClearPlayer}
               disabled={isClearingPlayer}
               data-testid="clear-missing-player-force-btn"
             >
-              {isClearingPlayer ? 'Clearing...' : 'Clear missing player force'}
+              {isClearingPlayer ? 'Clearing...' : 'Clear Missing Player Force'}
             </Button>
           </div>
         )}
@@ -115,22 +109,16 @@ export function EncounterRepairBanner({
             data-testid="repair-banner-opponent"
           >
             <p className="text-sm">
-              This encounter has a broken force reference. The force{' '}
-              <code className="rounded bg-yellow-900/40 px-1 py-0.5 text-xs">
-                {missingOpponentForceId}
-              </code>{' '}
-              was deleted.
+              The opponent force of this encounter was deleted.
             </p>
             <Button
-              variant="secondary"
-              size="sm"
               onClick={handleClearOpponent}
               disabled={isClearingOpponent}
               data-testid="clear-missing-opponent-force-btn"
             >
               {isClearingOpponent
                 ? 'Clearing...'
-                : 'Clear missing opponent force'}
+                : 'Clear Missing Opponent Force'}
             </Button>
           </div>
         )}

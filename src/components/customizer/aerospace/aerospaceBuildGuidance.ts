@@ -25,7 +25,12 @@ const structure = (fieldLabel: string, testId: string): IFamilyBuildField => ({
 /** Controls in the aerospace tabs (`AEROSPACE_TABS`). */
 const AERO_FIELDS = {
   tonnage: structure('Tonnage', 'aerospace-tonnage-select'),
-  thrust: structure('Safe Thrust', 'aerospace-safe-thrust-input'),
+  thrust: {
+    tabId: 'velocity',
+    tabLabel: 'Velocity',
+    fieldLabel: 'Safe Thrust',
+    selector: '[data-testid="aerospace-safe-thrust-input"]',
+  },
   si: structure('Structural Integrity', 'aerospace-si-input'),
   fuel: structure('Fuel', 'aerospace-fuel-tons-input'),
   crew: structure('Crew', 'aerospace-crew-input'),

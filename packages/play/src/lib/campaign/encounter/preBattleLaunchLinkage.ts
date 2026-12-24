@@ -3,6 +3,7 @@ import type { IForce } from '@/types/force';
 import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort';
 
 import { isReplayBvTotal } from '@/lib/replay-library/eventMetadata';
+import { encounterForceSummaries } from '@/lib/replay-library/forceSummary';
 import { calculateForceTotals } from '@/types/quickgame/QuickGameInterfaces';
 
 export interface IPreBattleLaunchLinkageInput {
@@ -20,23 +21,6 @@ function queryValue(
   }
   const trimmed = candidate.trim();
   return trimmed.length > 0 ? trimmed : null;
-}
-
-function forceSummary(force: IEncounter['playerForce']): string {
-  if (!force) {
-    return '(missing force)';
-  }
-  return `${force.forceName} (${force.totalBV} BV, ${force.unitCount} units)`;
-}
-
-function opponentSummary(encounter: IEncounter): string {
-  if (encounter.opponentForce !== undefined) {
-    return forceSummary(encounter.opponentForce);
-  }
-  if (encounter.opForConfig) {
-    return 'Generated OpFor';
-  }
-  return '(no opponent)';
 }
 
 export function buildPreBattleLaunchLinkage({
@@ -81,8 +65,7 @@ export function buildPreBattleLaunchLinkage({
       encounterId: encounter.id,
       encounterName: encounter.name,
       templateType: encounter.template ?? null,
-      playerForceSummary: forceSummary(encounter.playerForce),
-      opponentSummary: opponentSummary(encounter),
+      ...encounterForceSummaries(encounter),
     },
   };
 }

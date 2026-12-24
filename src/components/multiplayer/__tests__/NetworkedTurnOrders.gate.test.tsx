@@ -332,8 +332,8 @@ const IRREVERSIBLE = [
   },
   {
     trigger: 'Concede',
-    dialog: 'Concede match?',
-    confirm: 'Concede match',
+    dialog: 'Concede Match?',
+    confirm: 'Concede Match',
     wire: { kind: 'Concede', side: 'player' },
   },
 ] as const;

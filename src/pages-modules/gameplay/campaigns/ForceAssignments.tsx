@@ -5,13 +5,20 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { Button, Input, Notice, Select } from '@/components/ui';
-import { forceRuleBreaches } from '@/lib/campaign/campaignForces';
+import {
+  companyTitle,
+  forceRuleBreaches,
+  isCompany,
+} from '@/lib/campaign/campaignForces';
 import { readUnitTechBases } from '@/lib/campaign/campaignUnitTechBases';
 import {
   addForce,
   moveUnitToForce,
 } from '@/stores/campaign/campaignForceActions';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
+import { FormationLevel } from '@/types/campaign/enums';
+
+import { useCommandRoster } from './ForceCommand';
 
 export function ForceAssignments({
   campaign,
@@ -19,6 +26,7 @@ export function ForceAssignments({
   readonly campaign: ICampaign;
 }): React.ReactElement | null {
   const units = useCampaignRosterStore((state) => state.units);
+  const roster = useCommandRoster();
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,12 +55,18 @@ export function ForceAssignments({
   };
   const forces = Array.from(campaign.forces.values());
   const breaches = forces.flatMap((force) =>
-    forceRuleBreaches(campaign, force, (unitId) => techBases.get(unitId)),
+    forceRuleBreaches(campaign, force, (unitId) => techBases.get(unitId), {
+      forces: campaign.forces,
+      roster,
+    }),
   );
-  const options = forces.map((force) => ({
-    value: force.id,
-    label: force.name,
-  }));
+  // A company takes no unit; one that already holds some still shows them.
+  const options = forces
+    .filter((force) => !isCompany(force) || force.unitIds.length > 0)
+    .map((force) => ({ value: force.id, label: force.name }));
+  const create = (level?: FormationLevel.COMPANY): void => {
+    void run(addForce(name, level)).then((added) => added && setName(''));
+  };
 
   return (
     <CampaignPanel
@@ -64,7 +78,7 @@ export function ForceAssignments({
         className="flex flex-wrap items-end gap-3"
         onSubmit={(event) => {
           event.preventDefault();
-          void run(addForce(name)).then((added) => added && setName(''));
+          create();
         }}
       >
         <div className="min-w-0 flex-1 basis-48">
@@ -78,6 +92,13 @@ export function ForceAssignments({
         </div>
         <Button type="submit" disabled={busy}>
           Add Force
+        </Button>
+        <Button
+          type="button"
+          disabled={busy}
+          onClick={() => create(FormationLevel.COMPANY)}
+        >
+          Add {companyTitle(campaign.campaignType)}
         </Button>
       </form>
       {breaches.length > 0 && (

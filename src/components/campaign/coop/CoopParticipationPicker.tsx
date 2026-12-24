@@ -39,6 +39,8 @@ export interface CoopParticipationPickerProps {
   readonly otherPlayerChoice?: CoopParticipationChoice;
   /** False when there is no force to deploy with. */
   readonly canDeploy?: boolean;
+  /** Why not, when there is more to say than that there is no force. */
+  readonly cannotDeployReason?: React.ReactNode;
   /** What belongs to the choice, such as which force. */
   readonly children?: React.ReactNode;
   /** Optional class override. */
@@ -83,6 +85,7 @@ export function CoopParticipationPicker({
   onChange,
   otherPlayerChoice,
   canDeploy = true,
+  cannotDeployReason,
   children,
   className = '',
 }: CoopParticipationPickerProps): React.ReactElement {
@@ -136,9 +139,9 @@ export function CoopParticipationPicker({
       </div>
 
       {!canDeploy && (
-        <p id={noForceId} className="text-text-theme-secondary mt-2 text-xs">
-          You have no force to deploy with.
-        </p>
+        <div id={noForceId} className="text-text-theme-secondary mt-2 text-xs">
+          {cannotDeployReason ?? 'You have no force to deploy with.'}
+        </div>
       )}
 
       {children && <div className="mt-3">{children}</div>}

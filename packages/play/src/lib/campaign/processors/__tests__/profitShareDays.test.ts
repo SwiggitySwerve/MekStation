@@ -4,6 +4,7 @@ import type { IContract } from '@/types/campaign/Mission';
 import { assertLedgerReconciles } from '@/lib/campaign/fastForward/invariants/ledger';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
@@ -109,6 +110,16 @@ describe('profit shares over campaign days', () => {
       makeRosterPilot('gone', { status: CampaignPilotStatus.KIA }),
     ]);
     expect(shares(playDay(company()).campaign)).toEqual([]);
+  });
+
+  it('without shares for everyone, pays none to a company of technicians', () => {
+    resetCampaignDays([
+      makeRosterPilot('tess', { primaryRole: CampaignPersonnelRole.TECH }),
+    ]);
+    expect(shares(playDay(company({ sharesForAll: false })).campaign)).toEqual(
+      [],
+    );
+    expect(shares(playDay(company()).campaign)).toHaveLength(1);
   });
 
   it('pays nothing and says so when the money is not there', () => {

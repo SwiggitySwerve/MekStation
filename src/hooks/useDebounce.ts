@@ -1,15 +1,12 @@
 /**
- * Debounce Hooks
+ * Debounce Hook
  *
- * React hooks for debouncing values and callbacks to prevent excessive updates
- * during rapid user input.
+ * Delays a changing value to prevent excessive updates during rapid user input.
  *
  * @module hooks/useDebounce
  */
 
-import { useState, useEffect, useRef } from 'react';
-
-import { debounce } from '@/utils/debounce';
+import { useState, useEffect } from 'react';
 
 /**
  * Debounces a value by delaying updates until after the specified delay
@@ -53,67 +50,4 @@ export function useDebounce<T>(value: T, delay: number = 300): T {
   }, [value, delay]);
 
   return debouncedValue;
-}
-
-/**
- * Creates a debounced version of a callback function that delays execution
- * until after the specified delay has elapsed since the last invocation.
- *
- * @template T - Callback function type
- * @param callback - The callback function to debounce
- * @param delay - The number of milliseconds to delay (default: 300)
- * @returns Debounced callback with stable reference and cancel method
- *
- * @example
- * ```typescript
- * function ValidationPanel() {
- *   const validate = useDebouncedCallback((unit: Unit) => {
- *     logger.debug('Validating:', unit);
- *     // Expensive validation logic
- *   }, 300);
- *
- *   useEffect(() => {
- *     validate(currentUnit);
- *
- *     // Cancel pending validation on unmount
- *     return () => validate.cancel();
- *   }, [currentUnit]);
- *
- *   return <div>Validation Panel</div>;
- * }
- * ```
- */
-export function useDebouncedCallback<
-  T extends (...args: Parameters<T>) => ReturnType<T>,
->(callback: T, delay: number = 300): T & { cancel: () => void } {
-  const callbackRef = useRef(callback);
-
-  // Update ref when callback changes (but don't recreate debounced function)
-  useEffect(() => {
-    callbackRef.current = callback;
-  }, [callback]);
-
-  // Create stable debounced function that uses latest callback via ref
-  const debouncedCallback = useRef(
-    debounce((...args: Parameters<T>) => {
-      callbackRef.current(...args);
-    }, delay),
-  );
-
-  // Update delay if it changes
-  useEffect(() => {
-    debouncedCallback.current.cancel();
-    debouncedCallback.current = debounce((...args: Parameters<T>) => {
-      callbackRef.current(...args);
-    }, delay);
-  }, [delay]);
-
-  // Cleanup: cancel pending execution on unmount
-  useEffect(() => {
-    return () => {
-      debouncedCallback.current.cancel();
-    };
-  }, []);
-
-  return debouncedCallback.current as T & { cancel: () => void };
 }

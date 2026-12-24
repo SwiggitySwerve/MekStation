@@ -5,14 +5,13 @@ import {
   validateSavedDesignIndex,
   type SavedDesignOption,
 } from '@/services/units/savedDesignIndex';
+import { plural } from '@/utils/formatting/plural';
 
 export function SavedDesignPicker({
   loadSavedDesignIndex,
-  battleMechsOnly = true,
   onAdd,
 }: {
   loadSavedDesignIndex: () => Promise<readonly unknown[]>;
-  battleMechsOnly?: boolean;
   onAdd: (
     name: string,
     tonnage: number,
@@ -32,7 +31,7 @@ export function SavedDesignPicker({
     void loadSavedDesignIndex()
       .then((rows) => {
         if (!live) return;
-        const mapped = validateSavedDesignIndex(rows, battleMechsOnly);
+        const mapped = validateSavedDesignIndex(rows);
         setState({
           status: 'ready',
           options: mapped.options,
@@ -45,7 +44,7 @@ export function SavedDesignPicker({
     return () => {
       live = false;
     };
-  }, [tick, loadSavedDesignIndex, battleMechsOnly]);
+  }, [tick, loadSavedDesignIndex]);
   const { status, options, rejected } = state;
   const statusMessage =
     status === 'loading'
@@ -55,8 +54,8 @@ export function SavedDesignPicker({
         : options.length === 0
           ? 'No saved designs'
           : rejected > 0
-            ? `${rejected} saved designs unavailable`
-            : `${options.length} saved designs ready`;
+            ? `${plural(rejected, 'saved design')} unavailable`
+            : `${plural(options.length, 'saved design')} ready`;
   return (
     <div className="mb-4">
       <h3 className="text-text-theme-primary mb-2 text-sm font-medium">
@@ -68,7 +67,6 @@ export function SavedDesignPicker({
       {status === 'error' ? (
         <Button
           variant="secondary"
-          size="sm"
           aria-label="Retry saved designs"
           onClick={() => setTick((value) => value + 1)}
         >
@@ -93,9 +91,11 @@ export function SavedDesignPicker({
               }
               className="border-border-theme-subtle bg-surface-deep hover:border-accent/50 flex items-center gap-3 rounded-lg border p-3 text-left"
             >
-              <span className="text-accent text-sm font-bold">
-                {option.tonnage}t
-              </span>
+              {option.tonnage > 0 && (
+                <span className="text-accent text-sm font-bold">
+                  {option.tonnage}t
+                </span>
+              )}
               <span className="text-text-theme-primary text-sm font-medium">
                 {option.name}
               </span>

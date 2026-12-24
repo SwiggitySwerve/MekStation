@@ -26,6 +26,7 @@ import {
   expect,
   request as playwrightRequest,
   test,
+  type BrowserContext,
   type Page,
 } from '@playwright/test';
 import fs from 'node:fs';
@@ -297,6 +298,16 @@ async function openAsPackHost(
     (key) => window.localStorage.setItem(key, 'pid_pack_host'),
     `${HOSTED_COOP_MATCH_KEY_PREFIX}${session.matchId}`,
   );
+}
+
+/** What a browser that loaded a hosting pack remembers of being its host. */
+export async function hostedCoopEntries(
+  context: BrowserContext,
+): Promise<{ name: string; value: string }[]> {
+  const { origins } = await context.storageState();
+  return origins
+    .flatMap((origin) => origin.localStorage)
+    .filter(({ name }) => name.startsWith(HOSTED_COOP_MATCH_KEY_PREFIX));
 }
 
 // =============================================================================

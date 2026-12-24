@@ -16,7 +16,6 @@ export enum SavedDesignEligibilityReason {
   /** The type is supported but the saved construction fails the combat check. */
   INVALID_CONSTRUCTION = 'invalid-construction',
   /** The construction is sound, but battles know only four armor sides. */
-  SIX_ARMOR_SIDES = 'six-armor-sides',
   /** Solo refuses because the design cannot enter combat at all. */
   NOT_COMBAT_ELIGIBLE = 'not-combat-eligible',
   /** The design can fight, but Solo enrollment refuses its unit family. */

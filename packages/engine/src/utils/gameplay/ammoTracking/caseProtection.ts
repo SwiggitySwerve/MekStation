@@ -4,7 +4,10 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
-import { getFrontCombatLocation } from '@/types/gameplay';
+import {
+  getFrontCombatLocation,
+  getTransferCombatLocation,
+} from '@/types/gameplay';
 
 import type { CriticalSlotManifest } from '../criticalHitResolution/types';
 import type { IResolveDamageResult, IUnitDamageState } from '../damage/types';
@@ -17,9 +20,12 @@ import { resolveInternalDamage } from '../damage/resolve';
 import { roll2d6 } from '../hitLocation';
 import { getPrototypeCriticalHitModifier } from '../quirkModifiers';
 import { criticalSlotsNow } from '../weaponExplosion';
+import { cappedExplosionDamage, explosionsAreCapped } from './cappedExplosions';
 
 const CASE_II_STRUCTURE_DAMAGE = 1;
 const CASE_II_NO_CRITICALS_TARGET = 8;
+/** CoreRulesExplosions.java:84. */
+const CASE_CAPPED_ARMOR_LOSS = 10;
 
 export function caseProtectionForLocation(
   unit: Pick<IUnitGameState, 'caseProtection'>,
@@ -43,16 +49,30 @@ export function startingArmorForCaseII(
  * up to the damage; a head, arm or leg loses front armor up to the damage and
  * no more than half its original armor, rounded up.
  */
-function blowOffCaseIIArmor(
+function caseIIArmorLoss(
   state: IUnitDamageState,
   location: CombatLocation,
   damage: number,
   startingArmor: number | undefined,
+): number {
+  if (rearArmorOf(location)) return damage;
+  const original = startingArmor ?? state.armor[location] ?? 0;
+  return Math.min(damage, Math.ceil(original / 2));
+}
+
+function rearArmorOf(location: CombatLocation) {
+  return getRearArmorLocation(`${location}_rear` as CombatLocation);
+}
+
+/** Blow armor off from inside: a torso's rear armor, else the location's own. */
+function blowOffArmor(
+  state: IUnitDamageState,
+  location: CombatLocation,
+  damage: number,
 ): { state: IUnitDamageState; locationDamages: ILocationDamage[] } {
-  const torso = getRearArmorLocation(`${location}_rear` as CombatLocation);
+  const torso = rearArmorOf(location);
   const current = torso ? state.rearArmor[torso] : (state.armor[location] ?? 0);
-  const cap = torso ? Infinity : Math.ceil((startingArmor ?? current) / 2);
-  const lost = Math.min(damage, cap, current);
+  const lost = Math.min(damage, current);
   if (lost <= 0) return { state, locationDamages: [] };
 
   const armorLocation = torso
@@ -91,6 +111,12 @@ function blowOffCaseIIArmor(
  * - CASE II: armor is blown off for the damage less one, one point reaches the
  *   structure, and 2d6 of 8 or more prevents criticals
  *   (TWRulesExplosions.java:75-135).
+ *
+ * Under the house rule in `cappedExplosions.ts` the structure takes no more
+ * than the cap. In a location that survives, the rest blows out armor: all of
+ * it, or 10 points with CASE (CoreRulesExplosions.java:57-111). In one that is
+ * lost, what is left of the cap goes inward, where the next location's own
+ * protection caps it again. CASE II stays as above.
  */
 export function resolveExplosionDamage(options: {
   readonly unit: IUnitGameState;
@@ -109,19 +135,36 @@ export function resolveExplosionDamage(options: {
   const caseProtection = caseProtectionForLocation(unit, location);
   const structure = Math.max(0, options.damageState.structure[location] ?? 0);
   const caseII = caseProtection === 'case_ii' && totalDamage > 0;
+  const capped = explosionsAreCapped(options.optionalRules);
+  const contained = caseII
+    ? CASE_II_STRUCTURE_DAMAGE
+    : capped
+      ? cappedExplosionDamage(totalDamage, caseProtection)
+      : totalDamage;
 
-  const blowOff = caseII
-    ? blowOffCaseIIArmor(
-        options.damageState,
-        location,
-        totalDamage - CASE_II_STRUCTURE_DAMAGE,
-        unit.startingArmor?.[location],
-      )
-    : { state: options.damageState, locationDamages: [] };
+  let armorLoss = 0;
+  if (caseII) {
+    armorLoss = caseIIArmorLoss(
+      options.damageState,
+      location,
+      totalDamage - contained,
+      unit.startingArmor?.[location],
+    );
+  } else if (totalDamage > contained && structure > contained) {
+    armorLoss =
+      caseProtection === 'case'
+        ? Math.min(totalDamage - contained, CASE_CAPPED_ARMOR_LOSS)
+        : Infinity;
+  }
+  const blowOff = blowOffArmor(options.damageState, location, armorLoss);
   const criticalsPrevented =
     caseII && roll2d6(d6Roller).total >= CASE_II_NO_CRITICALS_TARGET;
 
-  const contained = caseII ? CASE_II_STRUCTURE_DAMAGE : totalDamage;
+  // What goes inward under the cap is resolved below, one location at a time.
+  const next =
+    capped && caseProtection === 'none' && contained > structure
+      ? getTransferCombatLocation(location)
+      : null;
   const resolved = resolveInternalDamage(
     {
       ...blowOff.state,
@@ -138,20 +181,83 @@ export function resolveExplosionDamage(options: {
       },
     },
     location,
-    caseProtection === 'none' ? contained : Math.min(contained, structure),
+    caseProtection === 'none' && !next
+      ? contained
+      : Math.min(contained, structure),
     d6Roller,
     {
       applyHeadPilotDamage: false,
       rollCriticalHits: !criticalsPrevented && options.rollCriticals !== false,
     },
   );
-  return {
+  const own: IResolveDamageResult = {
     ...resolved,
     result: {
       ...resolved.result,
       locationDamages: [
         ...blowOff.locationDamages,
         ...resolved.result.locationDamages,
+      ],
+    },
+  };
+  if (!next || resolved.result.unitDestroyed) return own;
+
+  const carried = contained - structure;
+  return followedInward(
+    own,
+    { damage: contained, carried, next },
+    resolveExplosionDamage({
+      ...options,
+      unit: {
+        ...unit,
+        componentDamage: resolved.componentDamage ?? unit.componentDamage,
+      },
+      damageState: resolved.state,
+      manifest: resolved.manifest ?? options.manifest,
+      location: next,
+      totalDamage: carried,
+    }),
+  );
+}
+
+/** One explosion's result over the location it began in and those behind it. */
+function followedInward(
+  outer: IResolveDamageResult,
+  transfer: {
+    readonly damage: number;
+    readonly carried: number;
+    readonly next: CombatLocation;
+  },
+  inner: IResolveDamageResult,
+): IResolveDamageResult {
+  return {
+    ...inner,
+    componentDamage: inner.componentDamage ?? outer.componentDamage,
+    manifest: inner.manifest ?? outer.manifest,
+    criticalEvents: [
+      ...(outer.criticalEvents ?? []),
+      ...(inner.criticalEvents ?? []),
+    ],
+    neuralFeedbackPilotDamage: [
+      ...(outer.neuralFeedbackPilotDamage ?? []),
+      ...(inner.neuralFeedbackPilotDamage ?? []),
+    ],
+    eiFeedbackPilotDamage:
+      inner.eiFeedbackPilotDamage ?? outer.eiFeedbackPilotDamage,
+    result: {
+      ...inner.result,
+      criticalHits: [
+        ...outer.result.criticalHits,
+        ...inner.result.criticalHits,
+      ],
+      locationDamages: [
+        ...outer.result.locationDamages.map((hit) => ({
+          ...hit,
+          damage: transfer.damage,
+          transferredDamage: transfer.carried,
+          transferLocation: transfer.next,
+        })),
+        ...inner.result.locationDamages,
       ],
     },
   };

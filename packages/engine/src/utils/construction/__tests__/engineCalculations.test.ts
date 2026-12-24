@@ -134,6 +134,16 @@ describe('engine slot accounting', () => {
     expect(getTotalEngineSlots(200, EngineType.STANDARD)).toBe(6);
   });
 
+  // MegaMek 48fcb2f64 Engine.java:259-261 (LARGE_ENGINE above 400) and
+  // :609-645 (getCenterTorsoCriticalSlots): two more CT slots.
+  it('a large engine takes 8 CT slots, a compact one still 3', () => {
+    expect(getEngineCTSlots(400, EngineType.STANDARD)).toBe(6);
+    expect(getEngineCTSlots(405, EngineType.STANDARD)).toBe(8);
+    expect(getEngineCTSlots(450, EngineType.XL_IS)).toBe(8);
+    expect(getEngineCTSlots(450, EngineType.COMPACT)).toBe(3);
+    expect(getTotalEngineSlots(450, EngineType.XL_IS)).toBe(14);
+  });
+
   it('IS XL: 6 CT + 3 per side = 12 total', () => {
     expect(getEngineSideTorsoSlots(EngineType.XL_IS)).toBe(3);
     expect(getTotalEngineSlots(200, EngineType.XL_IS)).toBe(12);

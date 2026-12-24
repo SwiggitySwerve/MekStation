@@ -8,7 +8,11 @@
  * the same shape as MegaMek's Tank / VTOL getCriticalEffect implementations.
  */
 
-import type { IVehicleCritRollResult, VehicleCritKind } from '@/types/gameplay';
+import type {
+  IVehicleCritRollResult,
+  VehicleArmorLocation,
+  VehicleCritKind,
+} from '@/types/gameplay';
 
 import { EngineType } from '@/types/construction/EngineType';
 import {
@@ -20,7 +24,7 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 export interface IVehicleCriticalTableContext {
   /** Added to the 2d6 roll, such as the -2 of hardened armor. */
   readonly rollModifier?: number;
-  readonly location: VehicleLocation | VTOLLocation;
+  readonly location: VehicleArmorLocation;
   readonly motionType: GroundMotionType;
   readonly engineType?: EngineType | string | number;
   readonly hasEngine?: boolean;
@@ -70,6 +74,10 @@ function tankCritKindFromRoll(
   roll: number,
   context: IVehicleCriticalTableContext,
 ): VehicleCritKind {
+  // The corners of a six-sided vehicle are side locations
+  // (SuperHeavyTank.java:478-481). MegaMek's `Tank.getCriticalEffect` compares
+  // with its own rear index, which on those vehicles is the rear right corner;
+  // here the rear table goes to the rear.
   switch (context.location) {
     case VehicleLocation.FRONT:
       return tableLookup(roll, TANK_FRONT_CRITS, context);

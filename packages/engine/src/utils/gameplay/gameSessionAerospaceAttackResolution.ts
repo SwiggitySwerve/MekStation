@@ -16,9 +16,11 @@ import {
 import { dispatchHitLocation, targetIsSmallCraft } from './aerospace/dispatch';
 import {
   AerospaceAttackDirection,
+  arcArmorKey,
   getArcArmor,
   type IAerospaceCombatState,
 } from './aerospace/state';
+import { weaponHitKind } from './damage/specialArmor';
 import { hitEffect } from './damage/targetHeat';
 import {
   createAttackResolvedEvent,
@@ -53,10 +55,12 @@ export function emitAerospaceAttackHit(
       options: { diceRoller },
     });
   if (!hit) throw new TypeError('Aerospace dispatch returned no hit location');
+  // The unit keeps its armor and armor types by arc key, `leftWing`.
+  const arcKey = arcArmorKey(hit.arc as Parameters<typeof arcArmorKey>[0]);
   const { damage, targetHeat } = hitEffect(
     input.weaponData,
     input.targetState,
-    hit.arc,
+    arcKey,
     diceRoller,
   );
   output.emit(
@@ -85,6 +89,12 @@ export function emitAerospaceAttackHit(
       state,
       arc: hit.arc,
       damage,
+      armorType: input.targetState.armorTypeByLocation?.[arcKey],
+      hitKind: weaponHitKind(
+        input.weaponId,
+        input.weaponData.weaponName,
+        input.attackerState?.ammoState?.[input.ammoBinId ?? ''],
+      ),
       isTAC: hit.isTAC,
       diceRoller,
     },

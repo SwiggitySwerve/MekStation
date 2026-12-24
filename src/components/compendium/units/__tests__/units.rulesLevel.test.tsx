@@ -168,7 +168,8 @@ describe('rules-level label', () => {
     expect(rulesLevelLabel(value)).toBe(label);
   });
 
-  it('shows an unknown level as written and a missing one as a dash', () => {
+  it('shows an unknown level in words and a missing one as a dash', () => {
+    expect(rulesLevelLabel('UNOFFICIAL')).toBe('Unofficial');
     expect(rulesLevelLabel('Bogus')).toBe('Bogus');
     expect(rulesLevelLabel(undefined)).toBe('—');
   });

@@ -210,6 +210,9 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
   );
   const rackSize = clusterRackSize(input.weaponId, input.weaponName, distance);
   const shot = rackSize ? shotContext() : undefined;
+  // Only an improved ATM both locks on and fires indirectly; the indirect shot
+  // has no lock (CLIATMHandler.java:508-511).
+  const streakLockBroken = isIndirectFire || shot?.streakLockBroken;
   const clusterModifier = rackSize
     ? weaponClusterModifier(input.weaponId, input.weaponName, distance) +
       missileHitModifier(
@@ -238,7 +241,7 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
   const selectedAMSResult = resolveSelectedAMSCluster({
     range: distance,
     clusterModifier,
-    streakLockBroken: shot?.streakLockBroken,
+    streakLockBroken,
     session: currentSession,
     payload: input.payload,
     weaponId: input.weaponId,
@@ -261,7 +264,7 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
     const clusterDamage = resolveMissileClusterDamage({
       range: distance,
       clusterModifier,
-      streakLockBroken: shot?.streakLockBroken,
+      streakLockBroken,
       weaponId: input.weaponId,
       weaponName: input.weaponName,
       damage: weaponDamage,
@@ -285,6 +288,7 @@ export function prepareWeaponHit(input: IResolveWeaponHitInput): {
               weaponName: input.weaponName,
               perProjectile: weaponDamage / rackSize,
               landedDamage: damage,
+              optionalRules: currentSession.config.optionalRules,
             })
           : [damage],
       isClusterRack: rackSize !== undefined,
@@ -506,6 +510,10 @@ function applyHitGroup(
     turn: input.turn,
   };
   const d6Roller = () => itemAt(input.diceRoller().dice, 0);
+  const roundBin =
+    currentSession.currentState.units[input.attackerId]?.ammoState?.[
+      input.ammoBinIdForResolved ?? ''
+    ];
   const damageResult = resolveDamagePipeline(
     damageState,
     location as CombatLocation,
@@ -513,7 +521,7 @@ function applyHitGroup(
     d6Roller,
     {
       rollCriticalHits: false,
-      hitKind: weaponHitKind(input.weaponId, input.weaponName),
+      hitKind: weaponHitKind(input.weaponId, input.weaponName, roundBin),
       shields: true,
     },
   );
@@ -535,10 +543,7 @@ function applyHitGroup(
     hitLocationRollTotal: hitLocationResult.roll.total,
     d6Roller,
     buildTargetCriticalEdgeOptions,
-    roundBin:
-      currentSession.currentState.units[input.attackerId]?.ammoState?.[
-        input.ammoBinIdForResolved ?? ''
-      ],
+    roundBin,
   });
   currentSession = emitDamagePsrEvents({
     session: criticals.session,

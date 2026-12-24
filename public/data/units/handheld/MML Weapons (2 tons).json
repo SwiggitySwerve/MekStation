@@ -1,0 +1,26 @@
+{
+  "id": "mml-weapons-2-tons",
+  "chassis": "MML Weapons (2 tons)",
+  "model": "",
+  "unitType": "Handheld Weapon",
+  "techBase": "INNER_SPHERE",
+  "rulesLevel": "EXPERIMENTAL",
+  "era": "CLAN_INVASION",
+  "year": 3062,
+  "tonnage": 2,
+  "armorPoints": 0,
+  "equipment": [
+    {
+      "id": "ismml3",
+      "name": "ISMML3",
+      "location": "GUN"
+    },
+    {
+      "id": "is-ammo-mml-3-lrm",
+      "name": "IS Ammo MML-3 LRM:Shots20#",
+      "location": "GUN",
+      "shots": 20
+    }
+  ],
+  "sourceTechType": "IS Level 4"
+}

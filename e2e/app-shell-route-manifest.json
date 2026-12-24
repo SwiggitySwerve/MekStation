@@ -228,6 +228,7 @@
       "label": "multiplayer lobby and spectate routes",
       "patterns": [
         "/gameplay/lobby/[roomCode]",
+        "/multiplayer/create",
         "/multiplayer/lobby/[roomCode]",
         "/multiplayer/spectate/[matchId]"
       ],

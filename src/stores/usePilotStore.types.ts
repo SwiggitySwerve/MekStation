@@ -104,11 +104,13 @@ export interface PilotStoreActions {
   improveGunnery: (
     pilotId: string,
     terms?: CampaignSkillTerms,
+    onSpent?: () => void,
   ) => Promise<boolean>;
   /** Improve piloting skill, at the price of a campaign when given its terms */
   improvePiloting: (
     pilotId: string,
     terms?: CampaignSkillTerms,
+    onSpent?: () => void,
   ) => Promise<boolean>;
   /** Apply wound to pilot */
   applyWound: (pilotId: string) => Promise<boolean>;

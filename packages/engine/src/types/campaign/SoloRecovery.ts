@@ -48,6 +48,12 @@ export interface ISoloRecoveryQuote {
   readonly balanceAfter: number;
   readonly stock: readonly ISoloRecoveryStock[];
   readonly blocked?: string;
+  /** Steps that run during the days. Their results are known only after the
+   * order is accepted. */
+  readonly checks?: {
+    readonly lines: readonly string[];
+    readonly balanceMayChange: boolean;
+  };
   readonly readiness: readonly {
     readonly unitId: string;
     readonly status: MissionReadinessUnitStatus;

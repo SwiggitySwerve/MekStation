@@ -40,7 +40,7 @@ export function SearchField({
           placeholder={placeholder}
           value={value}
           onChange={(event) => onChange(event.target.value)}
-          className={`!pr-11 !pl-9 ${className}`}
+          className={`pr-11 pl-9 ${className}`}
         />
         {value && (
           <IconButton

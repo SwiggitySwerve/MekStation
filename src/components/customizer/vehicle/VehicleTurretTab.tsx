@@ -1,13 +1,9 @@
-/**
- * Vehicle Turret Tab Component
- *
- * Management of vehicle turret configuration and turret-mounted weapons.
- * Allows configuring turret type, viewing turret weight rules,
- * and managing which weapons are mounted in the turret.
- */
-
 import React, { useCallback, useMemo } from 'react';
 
+import { Button } from '@/components/ui/Button';
+import { Checkbox } from '@/components/ui/Checkbox';
+import { EmptyState } from '@/components/ui/EmptyState';
+import { Select } from '@/components/ui/Input';
 import { useVehicleStore } from '@/stores/useVehicleStore';
 import { VehicleLocation } from '@/types/construction/UnitLocation';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
@@ -17,6 +13,7 @@ import {
   TurretType,
 } from '@/types/unit/VehicleInterfaces';
 
+import { ReadOnlyNotice } from '../shared/EditorParts';
 import { customizerStyles as cs } from '../styles';
 import { VehicleTurretFigures } from './VehicleTurretFigures';
 
@@ -29,21 +26,13 @@ interface VehicleTurretTabProps {
 
 type TurretOption = { value: TurretType; label: string; description: string };
 type SelectHandler = (e: React.ChangeEvent<HTMLSelectElement>) => void;
-type CheckboxHandler = (e: React.ChangeEvent<HTMLInputElement>) => void;
 type EquipmentAction = (instanceId: string) => void;
 type TurretStats = {
   equipmentCount: number;
 };
-type SelectProps = {
-  disabled: boolean;
-  onChange: SelectHandler;
-  options: TurretOption[];
-  testId?: string;
-  value: TurretType;
-};
 type SecondaryProps = {
   hasSecondaryTurret: boolean;
-  onSecondaryTurretToggle: CheckboxHandler;
+  onSecondaryTurretToggle: (enabled: boolean) => void;
   onSecondaryTurretTypeChange: SelectHandler;
   readOnly: boolean;
   secondaryTurret: ITurretConfiguration | null;
@@ -104,30 +93,6 @@ function getSecondaryTurretTypeOptions(): TurretOption[] {
   );
 }
 
-function TurretOptionSelect({
-  disabled,
-  onChange,
-  options,
-  testId,
-  value,
-}: SelectProps) {
-  return (
-    <select
-      value={value}
-      onChange={onChange}
-      disabled={disabled}
-      data-testid={testId}
-      className={`${cs.select.full} mt-1`}
-    >
-      {options.map((option) => (
-        <option key={option.value} value={option.value}>
-          {option.label}
-        </option>
-      ))}
-    </select>
-  );
-}
-
 function SecondaryTurretControl({
   hasSecondaryTurret,
   onSecondaryTurretToggle,
@@ -138,27 +103,24 @@ function SecondaryTurretControl({
 }: SecondaryProps) {
   return (
     <div className="mb-4">
-      <label className="text-text-theme-primary flex cursor-pointer items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={hasSecondaryTurret}
-          onChange={onSecondaryTurretToggle}
-          disabled={readOnly}
-          data-testid="vehicle-secondary-turret-toggle"
-          aria-label="Enable secondary turret"
-          className="border-border-theme h-4 w-4 rounded"
-        />
-        Secondary Turret
-      </label>
+      <Checkbox
+        label="Secondary Turret"
+        checked={hasSecondaryTurret}
+        onChange={onSecondaryTurretToggle}
+        disabled={readOnly}
+        data-testid="vehicle-secondary-turret-toggle"
+        aria-label="Enable secondary turret"
+      />
       {hasSecondaryTurret && (
         <div className="mt-2">
-          <label className={cs.text.label}>Secondary Turret Type</label>
-          <TurretOptionSelect
+          <Select
+            variant="compact"
+            label="Secondary Turret Type"
             value={secondaryTurret?.type ?? TurretType.SINGLE}
             onChange={onSecondaryTurretTypeChange}
             disabled={readOnly}
             options={secondaryTurretTypeOptions}
-            testId="vehicle-secondary-turret-type"
+            data-testid="vehicle-secondary-turret-type"
           />
         </div>
       )}
@@ -230,18 +192,17 @@ function TurretConfigurationSection({
     <section>
       <h3 className={cs.text.sectionTitle}>Turret Configuration</h3>
       <div className="mb-4">
-        <label className={cs.text.label}>Turret Type</label>
-        <TurretOptionSelect
+        <Select
+          variant="compact"
+          label="Turret Type"
+          description={
+            turretOptions.find((o) => o.value === turret?.type)?.description
+          }
           value={turret?.type ?? TurretType.NONE}
           onChange={onTurretTypeChange}
           disabled={readOnly}
           options={turretOptions}
         />
-        {turret && (
-          <p className="text-text-theme-secondary mt-1 text-xs">
-            {turretOptions.find((o) => o.value === turret.type)?.description}
-          </p>
-        )}
       </div>
       {canHaveSecondaryTurret && (
         <SecondaryTurretControl
@@ -259,12 +220,10 @@ function TurretConfigurationSection({
           <TurretWeightInfo />
         </>
       ) : (
-        <div className={cs.panel.empty}>
-          <p className="text-text-theme-secondary">No turret configured</p>
-          <p className="text-text-theme-secondary/70 mt-1 text-xs">
-            Select a turret type above to enable turret weapon mounting
-          </p>
-        </div>
+        <EmptyState
+          title="No turret configured"
+          message="Select a turret type above to enable turret weapon mounting"
+        />
       )}
       <VehicleTurretFigures isVTOL={isVTOL} />
     </section>
@@ -279,22 +238,20 @@ function TurretWeaponsSection({
   readOnly,
   turretEquipment,
 }: WeaponsProps) {
-  const emptyMessage = hasTurret
-    ? 'No weapons in turret'
-    : 'Configure a turret first';
   return (
     <section>
       <h3 className={cs.text.sectionTitle}>Turret Weapons</h3>
       {!hasTurret || turretEquipment.length === 0 ? (
-        <div className={cs.panel.empty}>
-          <p className="text-text-theme-secondary">{emptyMessage}</p>
-          {hasTurret && (
-            <p className="text-text-theme-secondary/70 mt-1 text-xs">
-              Move weapons from the list below or add equipment in the Equipment
-              tab
-            </p>
-          )}
-        </div>
+        <EmptyState
+          title={
+            hasTurret ? 'No weapons in turret' : 'Configure a turret first'
+          }
+          message={
+            hasTurret
+              ? 'Move weapons from the list below or add equipment in the Equipment tab'
+              : undefined
+          }
+        />
       ) : (
         <div className="mb-4 space-y-2">
           {turretEquipment.map((item) => (
@@ -370,13 +327,6 @@ export function VehicleTurretTab({
     },
     [setTurretType, readOnly],
   );
-  const handleSecondaryTurretToggle = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      if (readOnly) return;
-      setHasSecondaryTurret(e.target.checked);
-    },
-    [setHasSecondaryTurret, readOnly],
-  );
   const handleSecondaryTurretTypeChange = useCallback(
     (e: React.ChangeEvent<HTMLSelectElement>) => {
       if (readOnly) return;
@@ -406,7 +356,7 @@ export function VehicleTurretTab({
           isVTOL={isVTOL}
           canHaveSecondaryTurret={!isVTOL && hasTurret}
           hasSecondaryTurret={hasSecondaryTurret}
-          onSecondaryTurretToggle={handleSecondaryTurretToggle}
+          onSecondaryTurretToggle={setHasSecondaryTurret}
           onSecondaryTurretTypeChange={handleSecondaryTurretTypeChange}
           onTurretTypeChange={handleTurretTypeChange}
           readOnly={readOnly}
@@ -425,11 +375,7 @@ export function VehicleTurretTab({
           turretEquipment={turretEquipment}
         />
       </div>
-      {readOnly && (
-        <div className={`${cs.panel.notice} mt-4`}>
-          This vehicle is in read-only mode. Changes cannot be made.
-        </div>
-      )}
+      {readOnly && <ReadOnlyNotice unit="vehicle" className="mt-4" />}
     </div>
   );
 }
@@ -440,7 +386,7 @@ function TurretEquipmentRow({
   readOnly,
 }: RowProps & { onRemove: EquipmentAction }) {
   return (
-    <div className="flex items-center gap-2 rounded border border-amber-700/50 bg-amber-900/20 p-2">
+    <div className="flex items-center gap-2 rounded border border-amber-700/50 bg-amber-900/20 px-2 py-1">
       <div className="min-w-0 flex-1">
         <span className="text-text-theme-primary block truncate text-sm">
           {item.name}
@@ -449,14 +395,14 @@ function TurretEquipmentRow({
           <span className="text-xs text-cyan-400">Rear-Facing</span>
         )}
       </div>
-      <button
+      <Button
+        type="button"
         onClick={() => onRemove(item.id)}
         disabled={readOnly}
-        className={`${cs.button.action} bg-surface-raised hover:bg-surface-base text-text-theme-primary`}
         title="Remove from turret"
       >
         Remove
-      </button>
+      </Button>
     </div>
   );
 }
@@ -476,14 +422,15 @@ function AvailableEquipmentRow({
           {item.location}
         </span>
       </div>
-      <button
+      <Button
+        type="button"
+        variant="primary"
         onClick={() => onAddToTurret(item.id)}
         disabled={readOnly}
-        className="rounded bg-amber-700 px-2 py-0.5 text-xs text-white transition-colors hover:bg-amber-600 disabled:opacity-50"
         title="Move to turret"
       >
         + Turret
-      </button>
+      </Button>
     </div>
   );
 }

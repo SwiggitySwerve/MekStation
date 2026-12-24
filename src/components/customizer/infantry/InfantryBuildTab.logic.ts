@@ -3,7 +3,6 @@ import { useCallback, useMemo, useState, type ChangeEvent } from 'react';
 import type { InfantryBVWeaponField } from '@/unit-editor/infantryState';
 
 import { useInfantryStore } from '@/stores/useInfantryStore';
-import { TechBase } from '@/types/enums/TechBase';
 import {
   InfantryMotive,
   SNEAK_ELIGIBLE_MOTIVES,
@@ -14,16 +13,12 @@ import {
   InfantryArmorKit,
   InfantrySpecialization,
 } from '@/types/unit/PersonnelInterfaces';
-import {
-  HEAVY_WEAPON_MOTIVES,
-  totalTroopers,
-} from '@/utils/construction/infantry/platoonComposition';
+import { HEAVY_WEAPON_MOTIVES } from '@/utils/construction/infantry/platoonComposition';
 import {
   getInfantryWeaponTable,
   getPrimaryWeaponOptions,
 } from '@/utils/construction/infantry/weaponTable';
 
-export { useInfantryFieldGunControls } from './infantryFieldGuns.helpers';
 import {
   editorSecondaryDefault,
   editorSecondaryWeaponLimit,
@@ -45,24 +40,14 @@ const SNEAK_KIT_VALUES = new Set<string>([
   InfantryArmorKit.SNEAK_COMPLETE,
 ]);
 
-export interface InfantryIdentityControls {
-  chassis: string;
-  model: string;
-  techBase: TechBase;
-  handleChassisChange: (event: ChangeEvent<HTMLInputElement>) => void;
-  handleModelChange: (event: ChangeEvent<HTMLInputElement>) => void;
-  handleTechBaseChange: (event: ChangeEvent<HTMLSelectElement>) => void;
-}
-
 export interface InfantryPlatoonControls {
   infantryMotive: InfantryMotive;
   platoonComposition: IPlatoonComposition;
-  platoonStrength: number;
   groundMP: number;
   jumpMP: number;
   handleMotiveChange: (event: ChangeEvent<HTMLSelectElement>) => void;
-  handleSquadsChange: (event: ChangeEvent<HTMLInputElement>) => void;
-  handleTroopersPerSquadChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  handleSquadsChange: (count: number) => void;
+  handleTroopersPerSquadChange: (count: number) => void;
   /** Why the last Troopers / Squad entry was refused, if it was. */
   troopersPerSquadRefusal: string | undefined;
 }
@@ -122,53 +107,6 @@ function getArmorKitOptions(
   );
 }
 
-export function useInfantryIdentityControls(
-  readOnly: boolean,
-): InfantryIdentityControls {
-  const chassis = useInfantryStore((s) => s.chassis);
-  const model = useInfantryStore((s) => s.model);
-  const techBase = useInfantryStore((s) => s.techBase);
-  const setChassis = useInfantryStore((s) => s.setChassis);
-  const setModel = useInfantryStore((s) => s.setModel);
-  const setTechBase = useInfantryStore((s) => s.setTechBase);
-
-  const handleChassisChange = useCallback(
-    (event: ChangeEvent<HTMLInputElement>) => {
-      if (!readOnly) {
-        setChassis(event.target.value);
-      }
-    },
-    [readOnly, setChassis],
-  );
-
-  const handleModelChange = useCallback(
-    (event: ChangeEvent<HTMLInputElement>) => {
-      if (!readOnly) {
-        setModel(event.target.value);
-      }
-    },
-    [readOnly, setModel],
-  );
-
-  const handleTechBaseChange = useCallback(
-    (event: ChangeEvent<HTMLSelectElement>) => {
-      if (!readOnly) {
-        setTechBase(event.target.value as TechBase);
-      }
-    },
-    [readOnly, setTechBase],
-  );
-
-  return {
-    chassis,
-    model,
-    techBase,
-    handleChassisChange,
-    handleModelChange,
-    handleTechBaseChange,
-  };
-}
-
 export function useInfantryPlatoonControls(
   readOnly: boolean,
 ): InfantryPlatoonControls {
@@ -184,11 +122,6 @@ export function useInfantryPlatoonControls(
     (s) => s.setPlatoonComposition,
   );
 
-  const platoonStrength = useMemo(
-    () => totalTroopers(platoonComposition),
-    [platoonComposition],
-  );
-
   const handleMotiveChange = useCallback(
     (event: ChangeEvent<HTMLSelectElement>) => {
       if (!readOnly) {
@@ -199,10 +132,10 @@ export function useInfantryPlatoonControls(
   );
 
   const handleSquadsChange = useCallback(
-    (event: ChangeEvent<HTMLInputElement>) => {
+    (count: number) => {
       if (!readOnly) {
         setPlatoonComposition({
-          squads: clampPlatoonCount(Number(event.target.value)),
+          squads: clampPlatoonCount(count),
           troopersPerSquad: platoonComposition.troopersPerSquad,
         });
       }
@@ -211,11 +144,11 @@ export function useInfantryPlatoonControls(
   );
 
   const handleTroopersPerSquadChange = useCallback(
-    (event: ChangeEvent<HTMLInputElement>) => {
+    (count: number) => {
       if (readOnly) {
         return;
       }
-      const troopersPerSquad = clampPlatoonCount(Number(event.target.value));
+      const troopersPerSquad = clampPlatoonCount(count);
       const refusal = troopersPerSquadRefusal(
         troopersPerSquad,
         secondaryWeapon,
@@ -241,7 +174,6 @@ export function useInfantryPlatoonControls(
   return {
     infantryMotive,
     platoonComposition,
-    platoonStrength,
     groundMP,
     jumpMP,
     handleMotiveChange,

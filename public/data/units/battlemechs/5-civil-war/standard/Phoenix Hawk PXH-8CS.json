@@ -177,5 +177,6 @@
   "source": "TR:3085",
   "weaponQuirks": {
     "RA:7:ISSNPPC": ["jettison_capable"]
-  }
+  },
+  "fullHeadEjection": true
 }

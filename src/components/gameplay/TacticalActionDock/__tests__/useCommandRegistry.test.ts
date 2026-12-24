@@ -80,6 +80,26 @@ describe('buildCommandRegistry', () => {
     expect(ids).not.toContain('physical.punch');
   });
 
+  it('offers a platoon the gas attacks the rules list for its target', () => {
+    const ids = (attackType?: 'toxin-gas') =>
+      buildCommandRegistry(
+        {
+          ...makeCtx({
+            phase: GamePhase.PhysicalAttack,
+            targetPhysicalAttackOptions: attackType
+              ? ([{ attackType }] as never)
+              : [],
+          }),
+          activeUnitSmallKind: 'platoon',
+        } as ITacticalCommandContext,
+        'combat',
+      ).map((command) => command.id);
+    expect(ids('toxin-gas')).toContain('physical.toxin-gas');
+    expect(ids('toxin-gas')).not.toContain('physical.pheromone-gas');
+    expect(ids('toxin-gas')).not.toContain('physical.punch');
+    expect(ids()).not.toContain('physical.toxin-gas');
+  });
+
   it('PhysicalAttack phase surfaces physical attacks + end-phase', () => {
     const commands = buildCommandRegistry(
       makeCtx({ phase: GamePhase.PhysicalAttack }),
@@ -109,25 +129,6 @@ describe('buildCommandRegistry', () => {
       const commands = buildCommandRegistry(makeCtx(), mode);
       const ids = commands.map((c) => c.id);
       expect(ids.some((id) => id.startsWith('gm.'))).toBe(false);
-    }
-  });
-
-  it.each([
-    'gm.set-damage',
-    'gm.set-initiative',
-    'gm.set-lifecycle',
-    'gm.set-objective',
-  ])('keeps %s disabled in every phase', (commandId) => {
-    for (const phase of Object.values(GamePhase)) {
-      const ctx = makeCtx({ phase });
-      const command = buildCommandRegistry(ctx, 'gm').find(
-        (entry) => entry.id === commandId,
-      );
-      expect(command?.availability(ctx)).toEqual({
-        available: false,
-        reason:
-          'Damage, initiative, rescue and objective corrections are unavailable: the next game action would discard them.',
-      });
     }
   });
 

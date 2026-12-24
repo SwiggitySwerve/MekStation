@@ -129,7 +129,8 @@ function buildSession(
         defender: {
           id: 'defender',
           side: GameSide.Opponent,
-          position: { q: 1, r: 0 },
+          // Straight ahead: a leg kicks only to the front.
+          position: { q: 0, r: -1 },
           facing: 0,
           heat: 0,
           movementThisTurn: MovementType.Walk,

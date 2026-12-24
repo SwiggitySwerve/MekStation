@@ -20,6 +20,7 @@ import {
   isValidWoundsValue,
   MIN_SKILL_VALUE,
 } from '@/constants/PilotConstants';
+import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
 import {
   canReturnToDuty,
   hasLeftoverWounds,
@@ -35,6 +36,7 @@ import type { ISoloRecoveryWork } from './soloRecoveryWork';
 import { healInjuries } from '../medical/healing';
 import { deserializeRosterEntry } from '../persistence/rosterEntry';
 import { campaignSkillUpgradeCost } from '../progression/combatSkillUpgrade';
+import { skillTrainingPrice } from '../progression/skillTrainingCost';
 import { awardVocationalXP } from '../progression/xpAwards';
 
 /** Provisional Solo price for one clinic or simulator day, in C-bills. */
@@ -77,13 +79,17 @@ function returnedToDuty(
 
 /**
  * Apply `days` of passive recovery. A Wounded or Critical pilot's counter
- * and injuries drop by the elapsed days. A Solo company has no doctor and no
- * surgery, so here an injury never becomes permanent. Some older saves already restored Active after
- * the last day of recovery but retained the wound count.
+ * and injuries drop by the elapsed days: one injury after another, or under
+ * Advanced Medical all of them at once, the counter then being the longest
+ * one's. No doctor treats anyone here and nothing is rolled: an untreated
+ * injury simply rests, it neither stalls nor becomes permanent. Some older
+ * saves already restored Active after the last day of recovery but retained
+ * the wound count.
  */
 export function recoverPilotOverTime(
   entry: SerializedCampaignRosterEntry,
   days: number,
+  medicalSystem?: MedicalSystem,
 ): SerializedCampaignRosterEntry {
   if (!Number.isInteger(days) || days < 0)
     throw new RangeError(`Elapsed days must be a whole number, got ${days}`);
@@ -93,7 +99,11 @@ export function recoverPilotOverTime(
     recoveryBlocker(entry)
   )
     return entry;
-  const { injuries, recoveryTime, wounds } = healInjuries(entry, days);
+  const { injuries, recoveryTime, wounds } = healInjuries(
+    entry,
+    days,
+    medicalSystem === MedicalSystem.ADVANCED,
+  );
   return canReturnToDuty(injuries, recoveryTime)
     ? returnedToDuty(entry)
     : {
@@ -104,6 +114,11 @@ export function recoverPilotOverTime(
       };
 }
 
+/**
+ * The clinic takes one day a wound under either medical system and returns
+ * the pilot to duty. It is offered only when that beats the rest left, which
+ * under Advanced Medical is the longest injury's.
+ */
 function careOrder(entry: SerializedCampaignRosterEntry): ISoloRecoveryWork {
   const base = {
     kind: 'care' as const,
@@ -249,12 +264,14 @@ function trainOrder(
       blocked: 'The campaign XP cost could not be verified.',
     };
   const training = { skill: name, xpCost: cost };
+  const fee = skillTrainingPrice(skill, rating, options);
   const details = [
     `${name} ${rating} → ${next} (lower is better)`,
     xp === undefined || xp < cost
       ? `Costs ${cost} XP. ${xpNow}.`
       : `Campaign XP ${xp} → ${xp - cost} (${cost} XP)`,
     price,
+    ...(fee > 0 ? [`Training costs ${formatCBills(fee)}`] : []),
   ];
   if (xp === undefined)
     return { ...common, title, details, blocked: 'XP record is missing' };
@@ -268,6 +285,7 @@ function trainOrder(
     };
   return {
     ...common,
+    cost: common.cost + fee,
     training,
     title,
     details,

@@ -3,7 +3,7 @@
  *
  * Renders the Wave 3a `ISalvageReport` as a two-column UI: per-side
  * totals on top, candidate list below. When `report` is null/empty
- * shows the "No salvage" empty state.
+ * says why there is nothing to list.
  *
  * Pure presentational — caller is responsible for fetching the
  * `ISalvageReport` from the salvage engine before render.
@@ -17,12 +17,13 @@ import { Badge } from '@/components/ui/Badge';
 import { Card, CardSection } from '@/components/ui/Card';
 import { wholeCBills } from '@/types/campaign/Money';
 import {
+  DamageLevel,
   type ISalvageCandidate,
   type ISalvageReport,
 } from '@/types/campaign/Salvage';
 
 export interface SalvagePanelProps {
-  /** Engine-derived salvage report; null when no pool was generated. */
+  /** The salvage report; null while the campaign has not worked it out. */
   readonly report: ISalvageReport | null;
 }
 
@@ -44,6 +45,23 @@ function dispositionBadgeVariant(
   return 'slate';
 }
 
+const DISPOSITION_LABEL: Readonly<
+  Record<ISalvageCandidate['disposition'], string>
+> = {
+  mercenary: 'Your Company',
+  employer: 'Employer',
+  'auction-mercenary': 'Your Company (Auction)',
+  'auction-employer': 'Employer (Auction)',
+};
+
+const DAMAGE_LABEL: Readonly<Record<DamageLevel, string>> = {
+  [DamageLevel.Intact]: 'Intact',
+  [DamageLevel.Light]: 'Light damage',
+  [DamageLevel.Moderate]: 'Moderate damage',
+  [DamageLevel.Heavy]: 'Heavy damage',
+  [DamageLevel.Destroyed]: 'Destroyed',
+};
+
 function CandidateRow({
   candidate,
 }: {
@@ -59,7 +77,7 @@ function CandidateRow({
           {candidate.designation}
         </div>
         <div className="text-text-theme-secondary mt-0.5 text-xs">
-          {candidate.damageLevel} &middot;{' '}
+          {DAMAGE_LABEL[candidate.damageLevel]} &middot;{' '}
           {Math.round(candidate.recoveryPercentage * 100)}% recovery
         </div>
       </div>
@@ -71,7 +89,7 @@ function CandidateRow({
           variant={dispositionBadgeVariant(candidate.disposition)}
           size="sm"
         >
-          {candidate.disposition}
+          {DISPOSITION_LABEL[candidate.disposition]}
         </Badge>
       </div>
     </li>
@@ -90,7 +108,9 @@ export function SalvagePanel({
             className="text-text-theme-secondary text-sm"
             data-testid="salvage-empty"
           >
-            No salvage recovered from this engagement.
+            {report
+              ? 'No salvage recovered from this battle.'
+              : 'Salvage is worked out when the campaign day advances.'}
           </p>
         </CardSection>
       </Card>
@@ -115,8 +135,8 @@ export function SalvagePanel({
           data-testid="salvage-totals"
         >
           <div className="bg-surface-raised/30 rounded-md p-3">
-            <div className="text-text-theme-secondary text-xs tracking-wider uppercase">
-              Mercenary
+            <div className="text-text-theme-secondary text-xs">
+              Your Company
             </div>
             <div
               className="mt-1 font-mono text-emerald-400"
@@ -126,9 +146,7 @@ export function SalvagePanel({
             </div>
           </div>
           <div className="bg-surface-raised/30 rounded-md p-3">
-            <div className="text-text-theme-secondary text-xs tracking-wider uppercase">
-              Employer
-            </div>
+            <div className="text-text-theme-secondary text-xs">Employer</div>
             <div
               className="mt-1 font-mono text-cyan-400"
               data-testid="salvage-total-employer"
@@ -147,8 +165,8 @@ export function SalvagePanel({
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div data-testid="salvage-mercenary-list">
-            <div className="text-text-theme-secondary mb-2 text-xs font-semibold uppercase">
-              Mercenary award ({mercenaryCandidates.length})
+            <div className="text-text-theme-secondary mb-2 text-xs font-semibold">
+              Your Share ({mercenaryCandidates.length})
             </div>
             {mercenaryCandidates.length === 0 ? (
               <p className="text-text-theme-muted text-xs">None</p>
@@ -161,8 +179,8 @@ export function SalvagePanel({
             )}
           </div>
           <div data-testid="salvage-employer-list">
-            <div className="text-text-theme-secondary mb-2 text-xs font-semibold uppercase">
-              Employer award ({employerCandidates.length})
+            <div className="text-text-theme-secondary mb-2 text-xs font-semibold">
+              Employer Share ({employerCandidates.length})
             </div>
             {employerCandidates.length === 0 ? (
               <p className="text-text-theme-muted text-xs">None</p>

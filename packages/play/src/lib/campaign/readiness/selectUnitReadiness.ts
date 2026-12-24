@@ -22,6 +22,7 @@ import { isRosterPilotDeployable } from '@/lib/campaign/personnel/statusRules';
 import { isActiveRefitOrder } from '@/lib/campaign/refit/refitPipeline';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
 import { deriveRosterReadiness } from '@/types/campaign/RosterUnitProjection';
+import { whyUnitStaysHome } from '@/types/campaign/unitStaysHome';
 
 export type {
   IMissionReadinessReason,
@@ -82,11 +83,6 @@ export interface ISelectUnitReadinessInput {
   readonly baseCampaignHref?: string;
 }
 
-const BLOCKING_REPAIR_STATUSES = new Set<IRepairBayItem['status']>([
-  'in-progress',
-  'parts-needed',
-]);
-
 function repairDetailHref(
   baseCampaignHref: string | undefined,
   unitId: string,
@@ -115,6 +111,19 @@ export function readinessStatusFromReasons(
   return 'eligible';
 }
 
+const WEAR = { Ready: 0, Damaged: 1, Destroyed: 2 } as const;
+
+/**
+ * A battle fought in the browser is written to the combat state and not to the
+ * journal, whose status can lag it. Neither revives what the other lost.
+ */
+function worse(
+  journal: IRosterUnitProjection['readiness'],
+  condition: IRosterUnitProjection['readiness'] = 'Ready',
+): IRosterUnitProjection['readiness'] {
+  return WEAR[condition] > WEAR[journal] ? condition : journal;
+}
+
 /** Per-unit campaign readiness; catalog and mission limits belong to the caller. */
 export function selectUnitReadiness({
   unit,
@@ -140,12 +149,11 @@ export function selectUnitReadiness({
       : journalStatus === 'damaged'
         ? 'Damaged'
         : 'Destroyed';
+  const condition = state && deriveRosterReadiness(state, maxima);
   let readiness =
     authority.kind === 'journal'
-      ? journalReadiness
-      : state
-        ? deriveRosterReadiness(state, maxima)
-        : unit.readiness;
+      ? worse(journalReadiness, condition)
+      : (condition ?? unit.readiness);
   // With no maxima, an old armor-only damage cache cannot be disproved.
   if (
     authority.kind !== 'journal' &&
@@ -183,16 +191,26 @@ export function selectUnitReadiness({
       subjectId: unit.unitId,
       message: 'Unit is missing from the authoritative roster.',
     });
-  const blockingRepairTickets = repairTickets.filter((ticket) =>
-    BLOCKING_REPAIR_STATUSES.has(ticket.status),
+  const blockingRepairTickets = repairTickets.filter(
+    (ticket) => ticket.status === 'in-progress',
   );
+  const staysHome = state && whyUnitStaysHome(state, maxima);
   if (readiness === 'Destroyed') {
     reasons.push({
       code: 'unit_destroyed',
       severity: 'blocker',
       subjectId: unit.unitId,
       message: 'Unit is destroyed and cannot deploy.',
-      actionLabel: 'Open repair detail',
+      actionLabel: 'Open Repair Detail',
+      actionHref: repairDetailHref(baseCampaignHref, unit.unitId),
+    });
+  } else if (staysHome) {
+    reasons.push({
+      code: 'unit_stays_home',
+      severity: 'blocker',
+      subjectId: unit.unitId,
+      message: staysHome,
+      actionLabel: 'Open Repair Detail',
       actionHref: repairDetailHref(baseCampaignHref, unit.unitId),
     });
   } else if (readiness === 'Damaged') {
@@ -219,7 +237,7 @@ export function selectUnitReadiness({
         code: 'pilot_unavailable',
         severity: 'blocker',
         subjectId: unit.unitId,
-        message: `${pilot.pilotName} is ${pilot.departureReason ?? pilot.status} and cannot deploy.`,
+        message: `${pilot.pilotName} ${pilot.departureReason ? `has ${pilot.departureReason}` : `is ${pilot.status}`} and cannot deploy.`,
       });
     }
   } else {
@@ -256,7 +274,7 @@ export function selectUnitReadiness({
       message: `${blockingRepairTickets.length} repair ticket${
         blockingRepairTickets.length === 1 ? '' : 's'
       } must be resolved before deployment.`,
-      actionLabel: 'Open repair detail',
+      actionLabel: 'Open Repair Detail',
       actionHref: repairDetailHref(baseCampaignHref, unit.unitId),
     });
   } else if (repairTickets.length > 0) {
@@ -272,11 +290,16 @@ export function selectUnitReadiness({
     });
   }
 
+  // "Launch is allowed" is untrue while anything blocks the unit.
+  const blocked = reasons.some(({ severity }) => severity === 'blocker');
+  const shown = blocked
+    ? reasons.filter(({ code }) => code !== 'unit_damaged')
+    : reasons;
   return {
     unit: readiness === unit.readiness ? unit : { ...unit, readiness },
     readiness,
-    status: readinessStatusFromReasons(reasons),
-    reasons,
+    status: readinessStatusFromReasons(shown),
+    reasons: shown,
     repairTicketCount: repairTickets.length,
     blockingRepairTicketCount: blockingRepairTickets.length,
   };

@@ -294,7 +294,8 @@ function explicitWeaponsFiredFromArmForCommit(
   if (
     attackType === 'thrash' ||
     attackType === 'grapple' ||
-    attackType === 'leg-attack'
+    attackType === 'leg-attack' ||
+    attackType === 'swarm'
   ) {
     return undefined;
   }

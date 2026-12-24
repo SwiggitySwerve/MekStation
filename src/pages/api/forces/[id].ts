@@ -8,10 +8,14 @@
 
 import type { NextApiRequest, NextApiResponse } from 'next';
 
+import type { IForceOperationResult } from '@/services/forces/ForceRepository';
+import type { IForce, IUpdateForceRequest } from '@/types/force';
+
 import {
   forceHoldsSoloLink,
   SOLO_WORKSPACE_REFUSAL,
 } from '@/api-routes/legacySoloWorkspaceGuard';
+import { removeDeletedFromFolders } from '@/api-routes/removeDeletedFromFolders';
 import {
   initializeApiDatabase as initForceDb,
   rejectMissingQueryString as readForceId,
@@ -19,14 +23,12 @@ import {
   sendOperationFailure as sendForceFailure,
   type ApiErrorResponse,
 } from '@/api-routes/routeHelpers';
-import { IForceOperationResult } from '@/services/forces/ForceRepository';
 import { getForceService } from '@/services/forces/ForceService';
 import {
   INVALID_FORCE_STATUS_ERROR,
   parseForceStatus,
 } from '@/services/forces/forceStatus';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
-import { IForce, IUpdateForceRequest } from '@/types/force';
 
 const FORCES_ID_TS_FAILED_TO_GET_FORCE_1 = 'Failed to get force';
 const FORCES_ID_TS_FAILED_TO_UPDATE_FORCE_2 = 'Failed to update force';
@@ -138,7 +140,7 @@ function handlePatch(
 /**
  * DELETE /api/forces/[id] - Delete a force
  */
-function handleDelete(
+async function handleDelete(
   forceService: ReturnType<typeof getForceService>,
   id: string,
   res: NextApiResponse<DeleteResponse | ApiErrorResponse>,
@@ -151,6 +153,7 @@ function handleDelete(
     const result = forceService.deleteForce(id);
 
     if (result.success) {
+      await removeDeletedFromFolders(id, 'force');
       return res.status(200).json(result);
     } else {
       sendForceFailure(res, result, FORCES_ID_TS_FAILED_TO_DELETE_FORCE_3);

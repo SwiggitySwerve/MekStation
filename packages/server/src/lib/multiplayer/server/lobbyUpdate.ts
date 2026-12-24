@@ -1,0 +1,62 @@
+import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
+import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
+import type { ILobbyUpdated } from '@/types/multiplayer/Protocol';
+
+import { changedRuleLabels } from '@/constants/scenario/battleSetupRules';
+import { unitsOfSeats } from '@/lib/multiplayer/server/sideAssignments';
+import { nowIso } from '@/types/multiplayer/Protocol';
+import { minefieldSummary } from '@/utils/gameplay/minefields/minefieldSetting';
+import { battleGoal } from '@/utils/gameplay/objectives/crippleVictory';
+
+import { disconnectedSlots } from './lobby/lobbyPresence';
+
+/**
+ * What the host set up, for the lobby. The goal and the units come from the
+ * battle the server has already built, so they are the ones that start. With
+ * fog of war no unit is named.
+ */
+function matchSetup(
+  { config, seats }: IMatchMeta,
+  { currentState, units }: IGameSession,
+): ILobbyUpdated['match'] {
+  return {
+    mapRadius: config.mapRadius,
+    goal: battleGoal(currentState, config.turnLimit).label,
+    rules: [
+      ...changedRuleLabels(config.optionalRules),
+      minefieldSummary(config.minefields),
+    ].filter((label) => label !== undefined),
+    units: config.fogOfWar
+      ? {}
+      : Object.fromEntries(
+          Array.from(unitsOfSeats(seats ?? [], units), ([slotId, owned]) => [
+            slotId,
+            owned.map((unit) => unit.name),
+          ]),
+        ),
+  };
+}
+
+/**
+ * The lobby as every member sees it now: the setup until the launch, and the
+ * seats whose player lost the connection.
+ */
+export function lobbyUpdate(
+  meta: IMatchMeta,
+  session: IGameSession,
+  isConnected: (playerId: string) => boolean,
+  intentId?: string,
+): ILobbyUpdated {
+  const lost = disconnectedSlots(meta, isConnected);
+  return {
+    kind: 'LobbyUpdated',
+    ...(intentId !== undefined && { intentId }),
+    matchId: meta.matchId,
+    ts: nowIso(),
+    seats: [...(meta.seats ?? [])],
+    status: meta.status,
+    hostPlayerId: meta.hostPlayerId,
+    ...(meta.status === 'lobby' && { match: matchSetup(meta, session) }),
+    ...(lost.length > 0 && { disconnectedSlots: lost }),
+  };
+}

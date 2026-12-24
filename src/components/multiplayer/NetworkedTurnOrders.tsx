@@ -28,6 +28,7 @@ import {
   type IUnitToken,
 } from '@/types/gameplay';
 import { hasEjectionSystem } from '@/utils/gameplay/ejection';
+import { nativeDamageTargetBlockedReason } from '@/utils/gameplay/nativeDamageTarget';
 import { isEarlyPhysical } from '@/utils/gameplay/physicalTiming';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 import { pendingInitiativeWinner } from '@/utils/gameplay/turnSequence';
@@ -247,7 +248,9 @@ function AttackOrder({
       visible.has(token.unitId) &&
       target.side !== state.units[id].side &&
       getUnitOperability(target).onField &&
-      (!melee || legalPhysicalOptions(options[token.unitId]).length > 0)
+      (melee
+        ? legalPhysicalOptions(options[token.unitId]).length > 0
+        : nativeDamageTargetBlockedReason(target) === undefined)
     );
   });
   const targetId = targets.find((t) => t.unitId === targetUnitId)?.unitId;

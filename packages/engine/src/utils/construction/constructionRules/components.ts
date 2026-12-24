@@ -11,10 +11,7 @@ import type { HeatSinkType } from '@/types/construction/HeatSinkType';
 import type { InternalStructureType } from '@/types/construction/InternalStructureType';
 
 import { getCockpitDefinition } from '@/types/construction/CockpitType';
-import {
-  getEngineDefinition,
-  getEngineSideTorsoSlots,
-} from '@/types/construction/EngineType';
+import { getEngineSideTorsoSlots } from '@/types/construction/EngineType';
 import { getInternalStructureDefinition } from '@/types/construction/InternalStructureType';
 
 import type { IStructureWeightContext } from '../structureCalculations';
@@ -24,6 +21,7 @@ import {
   calculateEngineWeight,
   calculateIntegralHeatSinks,
   calculateRatedWalkMP,
+  getEngineCTSlots,
   validateEngineRating,
 } from '../engineCalculations';
 import { calculateGyroWeight, getGyroCriticalSlots } from '../gyroCalculations';
@@ -98,8 +96,7 @@ export function calculateEngine(
   }
 
   const weight = calculateEngineWeight(engineRating, engineType);
-  const definition = getEngineDefinition(engineType);
-  const ctSlots = definition?.ctSlots ?? 6;
+  const ctSlots = getEngineCTSlots(engineRating, engineType);
   const sideSlots = getEngineSideTorsoSlots(engineType, tonnage > 100) * 2;
   const criticalSlots = ctSlots + sideSlots;
 

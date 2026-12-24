@@ -19,7 +19,6 @@ import {
 import {
   GamePhase as Phase,
   GameSide as Side,
-  type IGameSession,
   type IUnitGameState,
 } from '@/types/gameplay';
 
@@ -257,7 +256,7 @@ describe('mutation demonstration', () => {
   it('kills a melee window that treats a destroyed neighbour as an enemy on the field', () => {
     const ghostTargets = (actual: TimingModule) => ({
       participatesInPhysicalWindow: (
-        session: IGameSession,
+        session: Parameters<TimingModule['participatesInPhysicalWindow']>[0],
         unit: IUnitGameState,
         early: boolean,
       ) => {

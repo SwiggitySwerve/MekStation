@@ -27,7 +27,11 @@ function hasPrivateBattleFields(payload: IGameCreatedPayload): boolean {
   return (
     Object.hasOwn(payload, 'turnSequence') ||
     Object.hasOwn(payload.config ?? {}, 'houseRules') ||
-    (payload.units?.some((unit) => Object.hasOwn(unit, 'campaignCondition')) ??
+    (payload.units?.some(
+      (unit) =>
+        Object.hasOwn(unit, 'campaignCondition') ||
+        Object.hasOwn(unit, 'crewFatigue'),
+    ) ??
       false)
   );
 }
@@ -48,7 +52,7 @@ export function readBattleOpening(
   if (!battleRuleEnabled(payload, 'recordedHouseRules')) {
     if (hasPrivateBattleFields(payload))
       throw new Error(
-        'houseRules, campaignCondition and turnSequence require a recorded battle opening',
+        'houseRules, campaignCondition, crewFatigue and turnSequence require a recorded battle opening',
       );
     return payload;
   }

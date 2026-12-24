@@ -159,6 +159,23 @@ export function insufficientMpRangeHex({
   };
 }
 
+/**
+ * The MP `path` may cost: the road bonus in `maxPathCost` counts only when
+ * every hex entered has a surface that gives it, as the commit check rules.
+ */
+export function allowedPathCostFor(
+  grid: IHexGrid,
+  path: readonly IHexCoordinate[],
+  movementMode: UnitMovementType,
+  pathBudget: number,
+  maxPathCost: number,
+): number {
+  const onRoad = path
+    .slice(1)
+    .every((step) => hexHasPavementRoadBonusSurface(grid, step, movementMode));
+  return maxPathCost > pathBudget && onRoad ? maxPathCost : pathBudget;
+}
+
 export function overBudgetRangeHex({
   grid,
   path,
@@ -190,14 +207,13 @@ export function overBudgetRangeHex({
     movementMode,
     costContext,
   );
-  const pathUsesPavementRoadBonus =
-    maxPathCost > pathBudget &&
-    path
-      .slice(1)
-      .every((step) =>
-        hexHasPavementRoadBonusSurface(grid, step, movementMode),
-      );
-  const allowedPathCost = pathUsesPavementRoadBonus ? maxPathCost : pathBudget;
+  const allowedPathCost = allowedPathCostFor(
+    grid,
+    path,
+    movementMode,
+    pathBudget,
+    maxPathCost,
+  );
   const cost = pathCost + turningCost + standingCost;
   const allowedTotalCost = allowedPathCost + standingCost;
   const finalStep = finalStepCost(grid, path, movementMode, costContext);

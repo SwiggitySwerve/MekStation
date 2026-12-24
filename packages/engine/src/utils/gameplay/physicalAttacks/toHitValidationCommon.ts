@@ -1,5 +1,6 @@
 import { hasRepresentedActiveEI } from '@/lib/spa/neuralInterface';
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
+import { usesCoreImmobileCharge } from '@/utils/gameplay/coreRules';
 import {
   calculateEnvironmentalSpecialistPhysicalToHitModifier,
   calculateNightPhysicalModifiers,
@@ -342,12 +343,19 @@ export function appendDfaTargetClassModifier(
   }
 }
 
-/** Charge and Death from Above (TWRulesPhysical.java:379). */
+/**
+ * Charge and Death from Above (TWRulesPhysical.java:379). The Core house rule
+ * counts an immobile target's piloting as 4 (CoreRulesPhysical.java:295-303).
+ */
 export function appendPilotingDifferentialModifier(
   modifiers: IPhysicalModifier[],
-  attackerPilotingSkill: number,
-  targetPilotingSkill: number | undefined,
+  input: IPhysicalAttackInput,
 ): void {
+  const attackerPilotingSkill = input.pilotingSkill;
+  const targetPilotingSkill =
+    input.targetImmobile && usesCoreImmobileCharge(input.optionalRules)
+      ? 4
+      : input.targetPilotingSkill;
   if (
     targetPilotingSkill === undefined ||
     attackerPilotingSkill === targetPilotingSkill

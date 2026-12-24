@@ -21,7 +21,12 @@ import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import { AppIcon, Button, IconButton, Notice } from '@/components/ui';
 import { IntentNoticeKind } from '@/hooks/useMultiplayerSession';
 import { MATCH_PAUSE_MESSAGES } from '@/lib/multiplayer/matchPauseCopy';
-import { mayTakeOverSeat } from '@/lib/multiplayer/unitCommand';
+import {
+  fieldCommands,
+  mayTakeOverSeat,
+  missionTakeOverPlayer,
+  type UnitOwners,
+} from '@/lib/multiplayer/unitCommand';
 
 // =============================================================================
 // Loading state
@@ -265,35 +270,65 @@ export interface IAwaitedSeatActionsProps {
   readonly hostPlayerId: string;
   readonly onTakeOver?: (slotId: string) => void;
   readonly onMarkSeatAi?: (slotId: string) => void;
+  /** A co-op mission has no seats; its owners and units stand in for them. */
+  readonly mission?: {
+    readonly owners: UnitOwners;
+    readonly units: Parameters<typeof fieldCommands>[1];
+    readonly unitName: (unitId: string) => string;
+  };
 }
 
 /**
  * The host's ways out of a pause, for each awaited player: command the unit
  * of a teammate until they return, or hand any seat to the computer. A co-op
- * mission has no seats, so it renders nothing there.
+ * mission offers only the take-over, and names it by the units.
  */
 export function AwaitedSeatActions({
   seats,
   pendingSlots,
   hostPlayerId,
   onTakeOver,
-  onMarkSeatAi,
+  onMarkSeatAi: markSeatAi,
+  mission,
 }: IAwaitedSeatActionsProps): React.ReactElement | null {
-  const awaited = seats
-    .filter((seat) => isPlayer(seat) && pendingSlots.includes(seat.slotId))
-    .map((seat) => ({
-      slotId: seat.slotId,
-      name: seat.occupant?.displayName,
-      takeOver:
-        onTakeOver &&
-        mayTakeOverSeat(seats, pendingSlots, seat.slotId, hostPlayerId)
-          ? onTakeOver
-          : undefined,
-    }));
+  const onMarkSeatAi = mission ? undefined : markSeatAi;
+  const awaited = mission
+    ? pendingSlots.flatMap((slotId) => {
+        const player = missionTakeOverPlayer(
+          mission.owners,
+          pendingSlots,
+          slotId,
+          hostPlayerId,
+        );
+        if (player === undefined) return [];
+        const names = fieldCommands(mission.owners, mission.units)
+          .filter(({ commander }) => commander === player)
+          .map(({ unitId }) => mission.unitName(unitId));
+        return [
+          {
+            slotId,
+            name: undefined,
+            label: `Take Over ${names.join(', ')}`,
+            takeOver: onTakeOver,
+          },
+        ];
+      })
+    : seats
+        .filter((seat) => isPlayer(seat) && pendingSlots.includes(seat.slotId))
+        .map((seat) => ({
+          slotId: seat.slotId,
+          name: seat.occupant?.displayName,
+          label: `Take Over For ${seat.occupant?.displayName}`,
+          takeOver:
+            onTakeOver &&
+            mayTakeOverSeat(seats, pendingSlots, seat.slotId, hostPlayerId)
+              ? onTakeOver
+              : undefined,
+        }));
   if (awaited.length === 0 || !(onTakeOver || onMarkSeatAi)) return null;
   return (
     <div className="my-3 flex max-w-sm flex-col items-center gap-2">
-      {awaited.map(({ slotId, name, takeOver }) => (
+      {awaited.map(({ slotId, name, label, takeOver }) => (
         <React.Fragment key={slotId}>
           {takeOver && (
             <Button
@@ -301,7 +336,7 @@ export function AwaitedSeatActions({
               variant="primary"
               onClick={() => takeOver(slotId)}
             >
-              Take Over For {name}
+              {label}
             </Button>
           )}
           {onMarkSeatAi && (
@@ -358,7 +393,7 @@ export function MatchClosedPanel({
         data-testid="match-closed-hub-link"
         className="mt-5 inline-block rounded bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-500"
       >
-        Back to multiplayer hub
+        Back to Multiplayer
       </Link>
     </section>
   );
@@ -376,13 +411,32 @@ export interface IIntentErrorToastProps {
   readonly onDismiss: () => void;
 }
 
+const OUT_OF_DATE = 'The battle has moved on. Look again, then give the order.';
+
+/** Refusals whose reason is a word for the program, not for the player. */
+const REFUSAL_WORDS: Readonly<Record<string, string>> = {
+  AUTH_REJECTED: 'That order is not yours to give.',
+  UNKNOWN_INTENT: 'The server does not know that order. Reload the page.',
+  BAD_ENVELOPE: 'The server could not read that order. Reload the page.',
+  PROTOCOL_VIOLATION:
+    'The battle shown here no longer matches the server. Reload the page.',
+  RATE_LIMITED: 'Too many orders at once. Wait a moment, then try again.',
+  DUPLICATE_INTENT: 'That order was already given.',
+  STALE_BRANCH: OUT_OF_DATE,
+  CAMPAIGN_STALE_HEAD: OUT_OF_DATE,
+  PROJECTION_REBUILDING:
+    'The server is loading the battle again. Try again in a moment.',
+  GM_ONLY: 'Only the game master can do that.',
+  MATCH_QUARANTINED:
+    'The record of this battle is damaged, so it takes no more orders.',
+};
+
 /**
  * Non-fatal notification for a rejected intent (D3). The connection
  * stays open and the mirror is unchanged — this only tells the player
  * the server declined the action (wrong phase, unauthorized unit, ...).
  * A rewind that cleared pending orders and a host change are not
- * refusals, so they render as a polite status notice without the "Action
- * rejected" prefix.
+ * refusals, so they render as a polite status notice.
  */
 export function IntentErrorToast({
   kind,
@@ -408,14 +462,14 @@ export function IntentErrorToast({
         />
       }
     >
-      <span>
+      <span data-code={code}>
         {informational ? (
           reason
         ) : (
           <>
-            Action rejected
-            {code ? ` (${code})` : ''}
-            {reason ? `: ${reason}` : '.'}
+            {(code && REFUSAL_WORDS[code]) ??
+              reason ??
+              'The server refused that order.'}
           </>
         )}
       </span>

@@ -11,6 +11,7 @@ import type {
   IGameplayUIState,
   IGameSession,
 } from '@/types/gameplay';
+import type { IHexAttackOrder } from '@/utils/gameplay/hexAttack';
 import type { VehicleTurret } from '@/utils/gameplay/vehicleTurretLifecycle';
 
 import {
@@ -206,4 +207,27 @@ export function holdFireLogic(get: GetFn, set: SetFn): void {
     interactiveSession.getSession(),
     set,
   );
+}
+
+/** Fire the selected unit's chosen weapons at a hex and release it. */
+export function commitHexAttackLogic(
+  get: GetFn,
+  set: SetFn,
+  order: IHexAttackOrder,
+): void {
+  const { interactiveSession, session } = get();
+  if (!interactiveSession) return;
+  const currentPhase =
+    session?.currentState.phase ?? interactiveSession.getState().phase;
+  if (
+    !allowIntentInPhase({
+      currentPhase,
+      requiredPhase: GamePhase.WeaponAttack,
+      intent: 'attack',
+    })
+  ) {
+    return;
+  }
+  interactiveSession.applyHexAttack(order);
+  finishCommit(interactiveSession, set);
 }

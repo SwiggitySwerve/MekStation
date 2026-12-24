@@ -114,6 +114,7 @@ function MiniatureInspector({
   const configuration = useUnitStore((s) => s.configuration);
   const equipment = useUnitStore((s) => s.equipment);
   const engineType = useUnitStore((s) => s.engineType);
+  const engineRating = useUnitStore((s) => s.engineRating);
   const gyroType = useUnitStore((s) => s.gyroType);
   const armActuators = useUnitStore((s) => s.armActuators);
   const cockpitType = useUnitStore((s) => s.cockpitType);
@@ -145,6 +146,7 @@ function MiniatureInspector({
           equipment,
           configuration,
           engineType,
+          engineRating,
           gyroType,
           armActuators,
           cockpitType,
@@ -155,6 +157,7 @@ function MiniatureInspector({
       equipment,
       configuration,
       engineType,
+      engineRating,
       gyroType,
       armActuators,
       cockpitType,

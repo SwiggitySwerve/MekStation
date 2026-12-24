@@ -21,10 +21,11 @@ import {
   type IRepairTicket,
   type RepairTicketKind,
 } from '@/types/campaign/RepairTicket';
+import { plural } from '@/utils/formatting/plural';
 
 export interface RepairPreviewPanelProps {
-  /** Tickets generated for this match by the repair queue builder. */
-  readonly tickets: readonly IRepairTicket[];
+  /** This battle's tickets; null while the campaign has not worked them out. */
+  readonly tickets: readonly IRepairTicket[] | null;
 }
 
 /**
@@ -72,7 +73,7 @@ function kindBadgeVariant(
 export function RepairPreviewPanel({
   tickets,
 }: RepairPreviewPanelProps): React.ReactElement {
-  if (tickets.length === 0) {
+  if (!tickets?.length) {
     return (
       <Card data-testid="repair-preview-panel">
         <CardSection title="Repair Preview" titleColor="cyan">
@@ -80,7 +81,9 @@ export function RepairPreviewPanel({
             className="text-text-theme-secondary text-sm"
             data-testid="repair-empty"
           >
-            No repairs needed — all units returned in service.
+            {tickets
+              ? 'No repairs needed — all units returned in service.'
+              : 'Repairs are worked out when the campaign day advances.'}
           </p>
         </CardSection>
       </Card>
@@ -107,8 +110,8 @@ export function RepairPreviewPanel({
             data-testid="repair-totals"
           >
             <div>
-              <div className="text-text-theme-secondary text-xs tracking-wider uppercase">
-                Tickets queued
+              <div className="text-text-theme-secondary text-xs">
+                Tickets Queued
               </div>
               <div
                 className="text-text-theme-primary font-mono text-lg"
@@ -118,8 +121,8 @@ export function RepairPreviewPanel({
               </div>
             </div>
             <div className="text-right">
-              <div className="text-text-theme-secondary text-xs tracking-wider uppercase">
-                Tech-hours
+              <div className="text-text-theme-secondary text-xs">
+                Tech-Hours
               </div>
               <div
                 className="font-mono text-lg text-cyan-400"
@@ -135,7 +138,7 @@ export function RepairPreviewPanel({
               className="text-xs text-amber-400"
               data-testid="repair-unmatched-parts"
             >
-              {unmatchedParts} part(s) need procurement before work can start.
+              {plural(unmatchedParts, 'part')} to buy before work can start.
             </div>
           ) : null}
 
@@ -151,7 +154,7 @@ export function RepairPreviewPanel({
                     {repairKindShortLabel(g.kind)}
                   </Badge>
                   <span className="text-text-theme-secondary text-xs">
-                    {g.count} ticket{g.count === 1 ? '' : 's'}
+                    {plural(g.count, 'ticket')}
                   </span>
                 </div>
                 <div className="text-text-theme-primary font-mono text-sm">

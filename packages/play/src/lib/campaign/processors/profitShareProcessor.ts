@@ -8,10 +8,10 @@
  * comes from the payment's, so a repeated day cannot pay it twice.
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
-import type { Transaction } from '@/types/campaign/Transaction';
 
 import { getNumShares } from '@/lib/campaign/ranks/rankPay';
 import { campaignRankSystem } from '@/lib/campaign/ranks/rankSystems';
+import { recordTransaction } from '@/lib/finances/FinanceService';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 
 import type { ICampaignDayStores } from '../campaignDayStores';
@@ -41,12 +41,18 @@ const news = (
 function sharesHeld(campaign: ICampaign, stores: ICampaignDayStores): number {
   const pilots = buildPilotLookup(stores.vault.getState().pilots);
   const rankSystem = campaignRankSystem(campaign.options.rankSystemCode);
+  const sharesForAll = campaign.options.sharesForAll ?? true;
   return stores.roster
     .getState()
     .pilots.reduce(
       (sum, entry) =>
         sum +
-        getNumShares(entry, pilots.get(entry.pilotId) ?? null, rankSystem),
+        getNumShares(
+          entry,
+          pilots.get(entry.pilotId) ?? null,
+          rankSystem,
+          sharesForAll,
+        ),
       0,
     );
 }
@@ -79,13 +85,12 @@ export function createProfitShareProcessor(
       if (due.length === 0 || sharesHeld(campaign, stores) === 0)
         return { events: [], campaign };
 
-      let balance = campaign.finances.balance;
-      const paid: Transaction[] = [];
+      let finances = campaign.finances;
       const events: IDayEvent[] = [];
       for (const income of due) {
-        const amount = income.amount.multiply(percent / 100);
+        const amount = income.amount.multiply(percent / 100).rounded();
         if (!amount.isPositive()) continue;
-        if (amount.compareTo(balance) > 0) {
+        if (amount.compareTo(finances.balance) > 0) {
           events.push(
             news(
               `Profit shares of ${amount.format()} were not paid: there is not enough money.`,
@@ -94,8 +99,7 @@ export function createProfitShareProcessor(
           );
           continue;
         }
-        balance = balance.subtract(amount);
-        paid.push({
+        finances = recordTransaction(finances, {
           id: `tx-shares-${income.id}`,
           type: TransactionType.Expense,
           amount,
@@ -109,11 +113,7 @@ export function createProfitShareProcessor(
         events,
         campaign: {
           ...campaign,
-          finances: {
-            ...campaign.finances,
-            balance,
-            transactions: [...transactions, ...paid],
-          },
+          finances,
         },
       };
     },

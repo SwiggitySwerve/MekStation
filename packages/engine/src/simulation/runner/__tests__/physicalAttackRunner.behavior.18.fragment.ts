@@ -68,19 +68,15 @@ it('hydrates grounded DropShip source context for DFA hit displacement', () => {
       to: { q: 1, r: 2 },
       reason: 'dfa',
     },
-    {
-      unitId: 'player-1',
-      from: { q: 0, r: 0 },
-      to: { q: 1, r: 0 },
-      reason: 'dfa',
-    },
   ]);
   expect(result.units['opponent-1'].position).toEqual({ q: 1, r: 2 });
   expect(result.units['grounded-dropship'].position).toEqual({
     q: 1,
     r: 0,
   });
-  expect(result.units['player-1'].position).toEqual({ q: 1, r: 0 });
+  // The ship still fills the target's hex, so the attacker does not follow,
+  // as in a player's battle (`withoutSharedFollowThrough`).
+  expect(result.units['player-1'].position).toEqual({ q: 0, r: 0 });
 });
 
 it('applies source-backed DFA miss target displacement and attacker fall-in', () => {

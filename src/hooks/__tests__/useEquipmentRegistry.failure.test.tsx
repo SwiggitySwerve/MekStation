@@ -125,12 +125,36 @@ describe('useEquipmentRegistry on failed and partial loads', () => {
     expect(getEquipmentRegistry().isReady()).toBe(false);
 
     failPpc = false;
-    result.current.retry();
+    act(() => result.current.retry());
 
     await waitFor(() => expect(result.current.isReady).toBe(true));
     expect(result.current.error).toBeNull();
     expect(getEquipmentRegistry().isReady()).toBe(true);
     expect(getEquipmentRegistry().lookup('ppc').found).toBe(true);
+  });
+
+  it('starts a new load when a reader retries the moment a failure is announced', async () => {
+    let fails = true;
+    global.fetch = jest.fn(
+      async (url: string | URL): Promise<ControlledResponse> => {
+        if (String(url).endsWith('/index.json')) return okJson(indexData);
+        return fails
+          ? { ok: false, status: 503, json: async () => undefined }
+          : okJson({ items: [laserWeapon] });
+      },
+    ) as unknown as typeof fetch;
+    const registry = getEquipmentRegistry();
+    const retried = new Promise((resolve) => {
+      const unsubscribe = registry.subscribe(() => {
+        if (!registry.getError()) return;
+        unsubscribe();
+        fails = false;
+        resolve(registry.initialize());
+      });
+    });
+
+    expect(await registry.initialize()).toBe('failed');
+    expect(await retried).toBe('ready');
   });
 
   it('does not auto-retry an existing failure on a new mount; retry() refetches once', async () => {

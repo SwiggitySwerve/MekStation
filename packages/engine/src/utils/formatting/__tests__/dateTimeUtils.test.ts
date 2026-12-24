@@ -5,79 +5,11 @@
  */
 
 import {
-  formatBytes,
-  formatNumber,
   formatNumberWithSeparators,
   formatDate,
-  formatFullDateTime,
   formatRelativeTime,
   formatExpiry,
-  formatLastSeen,
 } from '../dateTimeUtils';
-
-// =============================================================================
-// Byte Formatting Tests
-// =============================================================================
-
-describe('formatBytes', () => {
-  it('should return "0 B" for 0 bytes', () => {
-    expect(formatBytes(0)).toBe('0 B');
-  });
-
-  it('should format bytes correctly', () => {
-    expect(formatBytes(500)).toBe('500 B');
-    expect(formatBytes(1023)).toBe('1023 B');
-  });
-
-  it('should format kilobytes correctly', () => {
-    expect(formatBytes(1024)).toBe('1 KB');
-    expect(formatBytes(1536)).toBe('1.5 KB');
-    expect(formatBytes(10240)).toBe('10 KB');
-  });
-
-  it('should format megabytes correctly', () => {
-    expect(formatBytes(1048576)).toBe('1 MB');
-    expect(formatBytes(1572864)).toBe('1.5 MB');
-  });
-
-  it('should format gigabytes correctly', () => {
-    expect(formatBytes(1073741824)).toBe('1 GB');
-  });
-
-  it('should format terabytes correctly', () => {
-    expect(formatBytes(1099511627776)).toBe('1 TB');
-  });
-});
-
-// =============================================================================
-// Number Formatting Tests
-// =============================================================================
-
-describe('formatNumber', () => {
-  it('should return number as string for values under 1000', () => {
-    expect(formatNumber(0)).toBe('0');
-    expect(formatNumber(1)).toBe('1');
-    expect(formatNumber(999)).toBe('999');
-  });
-
-  it('should format thousands with K suffix', () => {
-    expect(formatNumber(1000)).toBe('1K');
-    expect(formatNumber(1500)).toBe('1.5K');
-    expect(formatNumber(10000)).toBe('10K');
-    expect(formatNumber(999999)).toBe('1000K');
-  });
-
-  it('should format millions with M suffix', () => {
-    expect(formatNumber(1000000)).toBe('1M');
-    expect(formatNumber(1500000)).toBe('1.5M');
-    expect(formatNumber(10000000)).toBe('10M');
-  });
-
-  it('should remove trailing .0', () => {
-    expect(formatNumber(1000)).toBe('1K');
-    expect(formatNumber(2000000)).toBe('2M');
-  });
-});
 
 describe('formatNumberWithSeparators', () => {
   it('should format with default en-US locale', () => {
@@ -110,18 +42,6 @@ describe('formatDate', () => {
       year: 'numeric',
     });
     expect(result).toContain('June');
-  });
-});
-
-describe('formatFullDateTime', () => {
-  it('should format with date and time', () => {
-    const result = formatFullDateTime('2025-01-15T14:30:00Z');
-    // Should contain date parts
-    expect(result).toContain('Jan');
-    expect(result).toContain('15');
-    expect(result).toContain('2025');
-    // Should contain time
-    expect(result).toMatch(/\d{1,2}:\d{2}/);
   });
 });
 
@@ -232,24 +152,5 @@ describe('formatExpiry', () => {
     const result = formatExpiry(inTwoMonths);
     expect(result.text).toContain('Mar');
     expect(result.isExpired).toBe(false);
-  });
-});
-
-// =============================================================================
-// Last Seen Formatting Tests
-// =============================================================================
-
-describe('formatLastSeen', () => {
-  it('should return "Never seen" for null/undefined', () => {
-    expect(formatLastSeen(null)).toBe('Never seen');
-    expect(formatLastSeen(undefined)).toBe('Never seen');
-  });
-
-  it('should format valid dates using formatRelativeTime', () => {
-    // Just verify it calls through to formatRelativeTime
-    const recentDate = new Date().toISOString();
-    const result = formatLastSeen(recentDate);
-    // Should be some time-based result, not "Never seen"
-    expect(result).not.toBe('Never seen');
   });
 });

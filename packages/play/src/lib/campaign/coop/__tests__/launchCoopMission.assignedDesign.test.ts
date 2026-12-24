@@ -19,6 +19,7 @@ import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { createContract } from '@/types/campaign/Mission';
+import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
 
 import atlas from '../../../../../../../public/data/units/battlemechs/2-star-league/standard/Atlas AS7-D.json';
 
@@ -106,7 +107,9 @@ function contribution(): ICoopForceContribution {
   };
 }
 
-async function prepare() {
+async function prepare(
+  unitCombatStates: ReturnType<typeof createCampaign>['unitCombatStates'] = {},
+) {
   const mission = createContract({
     id: 'mission-1',
     name: 'Border Raid',
@@ -119,6 +122,7 @@ async function prepare() {
     campaign: {
       ...createCampaign('K15', 'mercenary'),
       id: 'campaign-1',
+      unitCombatStates,
       missions: new Map([[mission.id, mission]]),
     },
     missionKey: mission.id,
@@ -172,6 +176,35 @@ describe('prepareCoopMissionLaunch with assigned designs', () => {
         selectedUnits: admission.selectedUnits,
       }),
     ).toEqual({ admitted: true });
+  });
+
+  it('refuses a unit with a broken cockpit and says why', async () => {
+    fetchAssignedDesign.mockResolvedValue({
+      kind: 'bound',
+      unitSource: 'custom',
+      digest: 'a'.repeat(64),
+      design: { ...atlas, id: deleted.unitRef },
+    });
+    const state = {
+      ...createInitialCombatState({
+        unitId: deleted.unitId,
+        armorPerLocation: { center_torso: 30 },
+        structurePerLocation: { center_torso: 20, head: 3 },
+      }),
+      destroyedComponents: [
+        {
+          location: 'head',
+          slot: 2,
+          componentType: 'cockpit',
+          name: 'Cockpit',
+          destroyedAt: 'match-1',
+        },
+      ],
+    };
+
+    await expect(prepare({ [deleted.unitId]: state })).rejects.toThrow(
+      "The cockpit is broken. Repair it before this 'Mech goes out.",
+    );
   });
 
   it('refuses a refused copy before the launch head is read', async () => {

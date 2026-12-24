@@ -2,6 +2,7 @@ import type {
   ICampaignBattle,
   ICampaignBattleOutcome,
 } from '@/lib/campaign/battle/campaignBattle';
+import type { SalvageNewPrices } from '@/lib/campaign/salvage/salvageEngine';
 /**
  * Attribute only the player units present at launch. The immutable battle
  * supplies final condition. The campaign supplies prior condition and the
@@ -19,7 +20,7 @@ import type {
 } from '@/types/campaign/UnitCombatState';
 import type { IPilot } from '@/types/pilot';
 
-import { battleCondition } from '@/lib/campaign/battle/battleCondition';
+import { recordedCondition } from '@/lib/campaign/battle/battleCondition';
 import { settledRoster } from '@/lib/campaign/battle/settledRoster';
 import {
   labelSoloSalvage,
@@ -105,8 +106,7 @@ export function attributeSoloDeployment(
       (current.unitId !== id ||
         hashState(condition) !==
           hashState(
-            battleCondition(design, {
-              name: unit.unitName,
+            recordedCondition(design, {
               state: current,
               pilotWounds: pilot.wounds,
               heat: current.heatEnd,
@@ -120,6 +120,7 @@ export function attributeSoloDeployment(
     const newPrice = newPrices?.get(id) ?? prior?.newPrice;
     unitMaxStates[id] = unitMaxStateFromAdapted(id, design, {
       ...(newPrice && { newPrice }),
+      ...(prior?.crewRole && { crewRole: prior.crewRole }),
       ...(prior?.designRevision && { designRevision: prior.designRevision }),
       assignedCopy: { ...identity, digest },
     });
@@ -142,6 +143,7 @@ export function planSoloSettlement(
   designDigests: ReadonlyMap<string, string>,
   nowIso: string,
   newPrices?: ReadonlyMap<string, IUnitNewPrice>,
+  salvagePrices?: SalvageNewPrices,
 ): ISoloSettlementPlan {
   const { combat, encounterId, campaignId } = outcome;
   const { matchId, report } = combat;
@@ -182,7 +184,12 @@ export function planSoloSettlement(
     (combat.contractId && plan.summary.contractUpdated !== combat.contractId)
   )
     throw new Error('Cannot attribute the complete battle outcome');
-  const salvaged = applySalvage(combat, plan.campaign);
+  const salvaged = applySalvage(
+    combat,
+    plan.campaign,
+    undefined,
+    salvagePrices,
+  );
   const allocation = salvaged.campaign.salvageReports?.[matchId];
   const allocated = salvaged.campaign.salvageAllocations?.[matchId];
   if (!salvaged.summary.allocationCreated || !allocation || !allocated)

@@ -132,7 +132,11 @@ describe('InteractiveSession movement validation', () => {
   });
 
   it('commits TacOps Sprint beyond run MP with sprint state and heat', () => {
-    const session = createMovementPhaseSession();
+    const base = createMovementPhaseSession();
+    const session = {
+      ...base,
+      config: { ...base.config, optionalRules: ['tacops_sprint'] },
+    };
     const from = session.currentState.units['unit-player'].position;
     const target = { q: from.q, r: from.r - 4 };
 
@@ -140,7 +144,16 @@ describe('InteractiveSession movement validation', () => {
       session,
       grid: createHexGrid({ radius: 8 }),
       movementByUnit: new Map([
-        ['unit-player', { walkMP: 2, runMP: 3, sprintMP: 4, jumpMP: 0 }],
+        [
+          'unit-player',
+          {
+            walkMP: 2,
+            runMP: 3,
+            sprintMP: 4,
+            jumpMP: 0,
+            movementHeatProfile: 'mek',
+          },
+        ],
       ]),
       unitId: 'unit-player',
       to: target,

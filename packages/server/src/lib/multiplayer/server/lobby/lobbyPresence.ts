@@ -4,8 +4,6 @@
  */
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 
-import { nowIso, type ILobbyUpdated } from '@/types/multiplayer/Protocol';
-
 /**
  * Whether the match has a lobby whose host has not launched it. A co-op
  * campaign and a co-op mission have no such lobby.
@@ -44,23 +42,6 @@ export function disconnectedSlots(
       ? [slotId]
       : [],
   );
-}
-
-/** The lobby as it is now, naming the seats that lost their connection. */
-export function lobbyFrame(
-  meta: IMatchMeta,
-  isConnected: (playerId: string) => boolean,
-): ILobbyUpdated {
-  const slots = disconnectedSlots(meta, isConnected);
-  return {
-    kind: 'LobbyUpdated',
-    matchId: meta.matchId,
-    ts: nowIso(),
-    seats: [...(meta.seats ?? [])],
-    status: meta.status,
-    hostPlayerId: meta.hostPlayerId,
-    ...(slots.length > 0 ? { disconnectedSlots: slots } : {}),
-  };
 }
 
 /** What the host reads when a launch is refused for a player who is gone. */

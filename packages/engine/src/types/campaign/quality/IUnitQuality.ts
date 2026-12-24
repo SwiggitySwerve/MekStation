@@ -1,10 +1,15 @@
 import { DEFAULT_UNIT_QUALITY, type PartQuality } from './PartQuality';
 
-/** Points of armor or structure a bad check cost one location. */
+/** What a bad check cost one part of a unit. */
 export interface IMaintenanceDamage {
-  readonly kind: 'armor' | 'structure';
+  readonly kind: 'armor' | 'structure' | 'component';
   readonly location: string;
+  /** Points of armor or structure lost; 1 for a broken item. */
   readonly points: number;
+  /** The broken item's name. */
+  readonly name?: string;
+  /** The whole location went with its structure. */
+  readonly lost?: boolean;
 }
 
 /** The last maintenance check of a unit. */
@@ -18,10 +23,20 @@ export interface IMaintenanceRecord {
   readonly roll: number;
   readonly targetNumber: number;
   readonly qualityBefore: PartQuality;
-  /** What a very bad check broke. */
-  readonly damage?: IMaintenanceDamage;
+  /**
+   * What the failed part checks broke. Older saves hold the single damage
+   * alone; read it with `maintenanceDamagesOf`.
+   */
+  readonly damage?: IMaintenanceDamage | readonly IMaintenanceDamage[];
   /** The quirk modifiers in the target number, as the player reads them. */
   readonly quirks?: readonly string[];
+}
+
+/** The damage of a check, from a record of any age. */
+export function maintenanceDamagesOf(
+  check: IMaintenanceRecord | undefined,
+): readonly IMaintenanceDamage[] {
+  return [check?.damage ?? []].flat();
 }
 
 /** How well a unit has been kept. A unit without one has standard quality. */

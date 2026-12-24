@@ -4,7 +4,7 @@
  * One cruise -> flank table, asserted through each site that derives flank
  * from cruise: the construction owner, engine validation, the store actions
  * (cruise and engine-rating edits), the default state, the BV state adapter,
- * the status bar (full and compact) and the new-unit template summary.
+ * the status bar (value and title) and the new-unit template summary.
  * Changing the rounding rule is one edit to FLANK_BY_CRUISE; a site that
  * disagrees with the table fails on its own line. The default state has a
  * fixed cruise of 4, where floor and ceil agree, so that site is pinned at
@@ -62,10 +62,10 @@ function baseState(overrides: Record<string, unknown> = {}) {
   return { ...createDefaultVehicleState(OPTIONS), ...overrides };
 }
 
-function renderBar(cruiseMP: number, compact: boolean) {
+function renderBar(cruiseMP: number) {
   const state = baseState({ cruiseMP }) as unknown as VehicleStore;
   mockUseVehicleStore.mockImplementation((selector) => selector(state));
-  return render(<VehicleStatusBar compact={compact} />);
+  return render(<VehicleStatusBar />);
 }
 
 describe('vehicle base flank consumers', () => {
@@ -123,14 +123,15 @@ describe('vehicle base flank consumers', () => {
   );
 
   it.each(FLANK_BY_CRUISE)(
-    'status bar shows cruise %s with flank %s in both layouts',
+    'status bar shows cruise %s with flank %s',
     (cruise, flank) => {
-      const full = renderBar(cruise, false);
-      const movement = screen.getByText('Movement').parentElement!;
-      expect(movement.textContent).toContain(`${cruise}/${flank}`);
-      full.unmount();
-      renderBar(cruise, true);
-      expect(screen.getByText(`${cruise}/${flank} MP`)).toBeInTheDocument();
+      renderBar(cruise);
+      const label = screen.getByText('Movement');
+      expect(label.nextElementSibling?.textContent).toBe(`${cruise}/${flank}`);
+      expect(label.parentElement).toHaveAttribute(
+        'title',
+        `Cruise ${cruise}, flank ${flank} MP`,
+      );
     },
   );
 

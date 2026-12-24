@@ -164,8 +164,9 @@ import {
 import { getCampaignHostRegistry } from './CampaignHostRegistry';
 import { driveCoopOpponent } from './CoopOpponentDriver';
 import { bindViewerDeliveryPersist } from './DurableMatchStore.viewerDelivery';
-import { holdsLobbySeat, lobbyFrame } from './lobby/lobbyPresence';
+import { holdsLobbySeat } from './lobby/lobbyPresence';
 import { updateMatchSeats } from './lobby/seatUpdate';
+import { lobbyUpdate } from './lobbyUpdate';
 import {
   deriveMatchJournalAuthorityStartedHead,
   type IMatchJournalAuthorityStartedHead,
@@ -350,6 +351,8 @@ export class ServerMatchHost {
    */
   private pendingRewindRebuild: IRewindRebuildRequest | null = null;
   private readonly openingSaved: Promise<void>;
+  /** True for a host rebuilt from the store after a server restart. */
+  private readonly restarted: boolean;
 
   /**
    * Construct directly from an existing `InteractiveSession`. Used by
@@ -380,6 +383,7 @@ export class ServerMatchHost {
     } = {},
   ) {
     this.session = session;
+    this.restarted = options.recovered === true;
     this.campaignGmHost = bindCampaignGmHostProbe(store);
     this.deliveryCursors = new ViewerDeliveryCursors(
       bindViewerDeliveryPersist(matchId, store),
@@ -1070,12 +1074,14 @@ export class ServerMatchHost {
   }
 
   /**
-   * After a restart nobody's reconnect time is running. Start it for each
-   * commander who had been in this battle and is not back yet. A player who
-   * never opened the battle is waited for, as before.
+   * Start the reconnect time of each absent commander who had been in this
+   * battle and has none running (see `unannouncedAbsentees`). A player who
+   * never opened the battle is waited for without one.
    */
   private async startMissingReconnectTimes(): Promise<void> {
-    for (const playerId of this.unitControl.unannouncedAbsentees())
+    for (const playerId of this.unitControl.unannouncedAbsentees(
+      this.restarted,
+    ))
       if (
         !this.pendingPeers.isPending(playerId) &&
         (this.rewindReplayCeiling !== null ||
@@ -1140,7 +1146,7 @@ export class ServerMatchHost {
       if (removal.kind === 'applied') {
         // Keep delivery cursors/acks by viewer identity: a later authenticated
         // re-registration resumes the same stream (including after restart).
-        this.broadcast(lobbyFrame(removal.meta, this.lifecycle.hasPlayer));
+        this.broadcast(this.lobbyNow(removal.meta));
       }
       return;
     }
@@ -1156,13 +1162,21 @@ export class ServerMatchHost {
     await this.maybeMarkPlayerPending(playerId);
   }
 
+  /** The lobby as every member sees it now. */
+  private lobbyNow(meta: IMatchMeta) {
+    return lobbyUpdate(
+      meta,
+      this.session.getSession(),
+      this.lifecycle.hasPlayer,
+    );
+  }
+
   /**
    * Sends the lobby again when a seated player's connection is lost or back.
    * A match that has started pauses instead.
    */
   private announceLobbyPresence(meta: IMatchMeta, playerId: string): void {
-    if (holdsLobbySeat(meta, playerId))
-      this.broadcast(lobbyFrame(meta, this.lifecycle.hasPlayer));
+    if (holdsLobbySeat(meta, playerId)) this.broadcast(this.lobbyNow(meta));
   }
 
   /**

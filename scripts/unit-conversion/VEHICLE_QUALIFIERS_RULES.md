@@ -18,6 +18,7 @@ The converter calls this owner once. Hydration and construction rules are separa
 | fuelType                       | same                 | Explicit source fuel identifier                                     |
 | trailer                        | isTrailer            | Presence marker                                                     |
 | hasNoControlSystems            | hasNoControlSystems  | Presence marker (loaders that read it; ignored on VTOL/SupportTank) |
+| extra_seats                    | extraCrewSeats       | Whole number above 0; ignored on support vehicles                   |
 | clan_engine                    | clanEngine           | Independent explicit boolean, never inferred from chassis tech      |
 | structural_tech_rating         | structuralTechRating | Source tech index 0 through 5                                       |
 | engine_tech_rating             | engineTechRating     | Source tech index 0 through 5                                       |

@@ -1,0 +1,220 @@
+/**
+ * One campaign open in two windows of the same browser: a save in one shows
+ * in the other, unsaved work is never overwritten in silence, and the host of
+ * a co-op session is the host in both.
+ *
+ * MOCK MODE (for mock-mode-auditor): `hybrid`. The production build, its API
+ * routes and the SQLite store are real. One case fails a window's campaign
+ * PUTs to keep its edit unsaved; no response is fabricated.
+ *
+ * @tags @campaign @coop
+ */
+
+import {
+  expect,
+  test,
+  type APIRequestContext,
+  type Page,
+  type Route,
+} from '@playwright/test';
+
+import {
+  advanceDayInUi,
+  campaignDateText,
+  openDashboard,
+  seedSavedCampaign,
+} from './helpers/campaignFlow';
+
+const PASSWORD = 'HostPassword123!';
+
+test.use({ serviceWorkers: 'block' });
+test.describe.configure({ timeout: 90_000 });
+
+function savedInWindow(page: Page, campaignId: string) {
+  return page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PUT' &&
+      response.url().includes(`/api/campaigns/${campaignId}`),
+    { timeout: 20_000 },
+  );
+}
+
+/** Keeps the window's campaign saves from leaving until `release`. */
+async function holdSaves(page: Page, campaignId: string) {
+  let release = (): void => undefined;
+  const released = new Promise<void>((resolve) => (release = resolve));
+  let arrive = (): void => undefined;
+  const reached = new Promise<void>((resolve) => (arrive = resolve));
+  const url = `**/api/campaigns/${campaignId}`;
+  const hold = async (route: Route): Promise<void> => {
+    if (route.request().method() === 'PUT') {
+      arrive();
+      await released;
+    }
+    await route.fallback();
+  };
+  await page.route(url, hold);
+  return {
+    reached,
+    release: async () => {
+      release();
+      await page.unroute(url, hold);
+    },
+  };
+}
+
+/** The vault identity routes exist only for this run's id. */
+function runHeaders(): Record<string, string> {
+  return { 'x-playwright-e2e-run-id': process.env.PLAYWRIGHT_E2E_RUN_ID ?? '' };
+}
+
+async function hostCampaign(
+  page: Page,
+  request: APIRequestContext,
+): Promise<{ campaignId: string; identityId: string }> {
+  const identity = await request.post('/api/e2e/vault-identity', {
+    headers: runHeaders(),
+    data: { displayName: 'Two Window Host', password: PASSWORD },
+  });
+  expect(identity.status(), await identity.text()).toBe(201);
+  const { id: identityId } = (await identity.json()) as { id: string };
+  await page.goto('/gameplay/campaigns');
+  await page.getByTestId('create-coop-password-input').fill(PASSWORD);
+  await page.getByTestId('create-coop-campaign-btn').click();
+  await page.waitForURL(/\/gameplay\/campaigns\/[^/]+$/, { timeout: 30_000 });
+  await expect(page.getByTestId('end-coop-session-btn')).toBeVisible({
+    timeout: 20_000,
+  });
+  return {
+    campaignId: new URL(page.url()).pathname.split('/').at(-1) ?? '',
+    identityId,
+  };
+}
+
+test('a save in one window shows in the other, and unsaved work is kept', async ({
+  context,
+  page: first,
+}) => {
+  const campaignId = await seedSavedCampaign(first, 'Two Windows');
+  const second = await context.newPage();
+  await openDashboard(second, campaignId);
+
+  const saved = savedInWindow(first, campaignId);
+  const day = await advanceDayInUi(first);
+  expect((await saved).status()).toBe(200);
+  await expect.poll(() => campaignDateText(second)).toBe(day);
+
+  // The first window's next day cannot be saved while the second moves on.
+  await first.route(`**/api/campaigns/${campaignId}`, (route) =>
+    route.request().method() === 'PUT' ? route.abort() : route.fallback(),
+  );
+  await advanceDayInUi(first);
+  const own = await advanceDayInUi(first);
+  const secondSaved = savedInWindow(second, campaignId);
+  const theirs = await advanceDayInUi(second);
+  expect((await secondSaved).status()).toBe(200);
+  await expect(
+    first.getByText(/was changed in another window/i).first(),
+  ).toBeVisible();
+  expect(await campaignDateText(first)).toBe(own);
+  expect(await campaignDateText(second)).toBe(theirs);
+
+  // Its own days survive the reload, and the player chooses.
+  await first.unroute(`**/api/campaigns/${campaignId}`);
+  await first.reload();
+  await expect(
+    first.getByTestId('campaign-pending-write-conflict'),
+  ).toBeVisible({
+    timeout: 20_000,
+  });
+  expect(await campaignDateText(first)).toBe(own);
+  await first.getByTestId('campaign-conflict-take-server-btn').click();
+  await expect.poll(() => campaignDateText(first)).toBe(theirs);
+});
+
+test("the host's other windows are the host too", async ({
+  context,
+  page: first,
+  request,
+}) => {
+  const { campaignId, identityId } = await hostCampaign(first, request);
+  try {
+    const second = await context.newPage();
+    await openDashboard(second, campaignId);
+    await expect(second.getByTestId('end-coop-session-btn')).toBeVisible();
+    await expect(second.getByTestId('sign-in-coop-session-btn')).toHaveCount(0);
+
+    // Days pass in either window; both show them and the server has them. The
+    // other window's next day is asked for while this one's is being saved.
+    for (const [acting, watching] of [
+      [second, first],
+      [first, second],
+    ]) {
+      const heldSave = await holdSaves(acting, campaignId);
+      const day = await advanceDayInUi(acting);
+      await expect.poll(() => campaignDateText(watching)).toBe(day);
+      await heldSave.reached;
+      const saved = savedInWindow(watching, campaignId);
+      await watching.getByTestId('advance-day-btn').click();
+      await expect(watching.getByTestId('advance-day-btn')).toBeDisabled();
+      expect(await campaignDateText(watching)).toBe(day);
+      await heldSave.release();
+      expect((await saved).status()).toBe(200);
+      await expect.poll(() => campaignDateText(watching)).not.toBe(day);
+      await expect
+        .poll(() => campaignDateText(acting))
+        .toBe(await campaignDateText(watching));
+      for (const page of [acting, watching]) {
+        await expect(page.getByTestId('advance-day-btn')).toBeEnabled();
+        await expect(page.getByTestId('campaign-save-refused')).toHaveCount(0);
+        await expect(page.getByTestId('campaign-save-conflict')).toHaveCount(0);
+      }
+    }
+
+    // With every other window closed the host signs in again.
+    await first.close();
+    await second.close();
+    const later = await context.newPage();
+    await openDashboard(later, campaignId);
+    await later.getByTestId('sign-in-coop-session-btn').click();
+    await later.getByLabel('Vault Password').fill(PASSWORD);
+    await later.getByTestId('sign-in-coop-session-confirm').click();
+    await expect(later.getByTestId('sign-in-coop-session-dialog')).toHaveCount(
+      0,
+      { timeout: 20_000 },
+    );
+    await expect(later.getByTestId('sign-in-coop-session-btn')).toHaveCount(0);
+    await expect(later.getByTestId('end-coop-session-btn')).toBeVisible({
+      timeout: 20_000,
+    });
+    const day = await advanceDayInUi(later);
+    await expect
+      .poll(async () => {
+        const row = await request.get(`/api/campaigns/${campaignId}`);
+        const body = (await row.json()) as { body: { currentDate: string } };
+        return new Date(body.body.currentDate).toISOString().slice(0, 10);
+      })
+      .toBe(
+        await later
+          .getByTestId('day-advance-current-date')
+          .getAttribute('datetime'),
+      );
+    expect(await campaignDateText(later)).toBe(day);
+
+    // Ending it in one window ends it in the other.
+    const fourth = await context.newPage();
+    await openDashboard(fourth, campaignId);
+    await fourth.getByTestId('end-coop-session-btn').click();
+    await fourth.getByTestId('end-coop-session-confirm').click();
+    for (const page of [fourth, later]) {
+      await expect(page.getByTestId('host-coop-session-btn')).toBeVisible({
+        timeout: 20_000,
+      });
+    }
+  } finally {
+    await request.delete('/api/e2e/vault-identity', {
+      headers: runHeaders(),
+      data: { ids: [identityId] },
+    });
+  }
+});

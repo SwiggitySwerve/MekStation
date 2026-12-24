@@ -220,6 +220,21 @@ test('a Raven can fire its TAG @game', async ({ page }, info) => {
   });
 });
 
+test('the words for a weapon without targets leave the map key free @game', async ({
+  page,
+}, info) => {
+  await startMovement(page, 'atlas-as7-d', 'Atlas AS7-D');
+  await holdUntilShooting(page);
+  await openWeaponWheel(page);
+  await page.getByRole('button', { name: /^AC\/20/ }).click();
+  await onBothScreens(page, info, 'no-targets', async () => {
+    const words = page.getByText('No targets for AC/20');
+    const box = (await words.boundingBox())!;
+    const key = (await page.getByTestId('map-paint-key').boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(key.x);
+  });
+});
+
 test('a Colossus charges a PPC capacitor @game', async ({ page }, info) => {
   await startMovement(page, 'colossus-cls-5s', 'Colossus CLS-5S');
   await giveOrder(page, info, 'Charge PPC Capacitor (Left Arm)');
@@ -287,7 +302,8 @@ test('a tank uses its supercharger and turns both its turrets @game', async ({
   const rear = page.getByTestId('turret-option-rear');
   const front = page.getByTestId('front-turret-option-right-front');
   await onBothScreens(page, info, 'turrets', async () => {
-    const heat = (await page.getByTestId('attack-heat-ledger').boundingBox())!;
+    // A tank keeps no heat, so no heat forecast stands beside the turret dials.
+    await expect(page.getByTestId('attack-heat-ledger')).toHaveCount(0);
     for (const [name, facingOption] of [
       ['turret', rear],
       ['front-turret', front],
@@ -295,12 +311,6 @@ test('a tank uses its supercharger and turns both its turrets @game', async ({
       await page.getByTestId(`show-${name}`).click();
       await facingOption.click();
       await expect(facingOption).toHaveAttribute('aria-checked', 'true');
-      const dial = (await page
-        .getByTestId(`attack-${name}-control`)
-        .boundingBox())!;
-      expect(
-        heat.y + heat.height <= dial.y || heat.x + heat.width <= dial.x,
-      ).toBe(true);
     }
   });
   await page.evaluate(

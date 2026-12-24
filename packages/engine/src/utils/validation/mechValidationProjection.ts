@@ -173,6 +173,7 @@ function projectMechStructure(
 ): StructureValidationData {
   return {
     engineType: selections.engineType,
+    engineRating: selections.engineRating,
     gyroType: selections.gyroType,
     cockpitType: selections.cockpitType,
     internalStructureType: selections.internalStructureType,
@@ -194,6 +195,7 @@ function projectMechEquipment(
     | 'equipment'
     | 'configuration'
     | 'engineType'
+    | 'engineRating'
     | 'gyroType'
     | 'cockpitType'
     | 'armActuators'
@@ -211,6 +213,7 @@ function projectMechEquipment(
       state.equipment,
       state.configuration,
       state.engineType,
+      state.engineRating,
       state.gyroType,
       state.armActuators,
       state.cockpitType,

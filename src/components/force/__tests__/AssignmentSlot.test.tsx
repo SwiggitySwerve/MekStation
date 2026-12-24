@@ -129,7 +129,7 @@ describe('AssignmentSlot — known zero tonnage/BV vs unavailable absent values'
     );
 
     expect(screen.getByText('100t')).toBeInTheDocument();
-    expect(screen.getByText('1897 BV')).toBeInTheDocument();
+    expect(screen.getByText('1,897 BV')).toBeInTheDocument();
 
     rerender(
       <AssignmentSlot
@@ -273,6 +273,6 @@ describe('AssignmentSlot — known zero tonnage/BV vs unavailable absent values'
     const slot4 = screen.getByText('#4').closest('.group') as HTMLElement;
     expect(within(slot4).getByText("Tomahawk 'C'")).toBeInTheDocument();
     expect(within(slot4).getByText('45t')).toBeInTheDocument();
-    expect(within(slot4).getByText('1200 BV')).toBeInTheDocument();
+    expect(within(slot4).getByText('1,200 BV')).toBeInTheDocument();
   });
 });

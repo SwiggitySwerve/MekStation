@@ -13,7 +13,7 @@
  *   - State changes (purchase + remove) flow through `usePilotStore`
  *     so the rest of the app (roster, mech assignment) sees fresh data.
  *   - The "Remove" affordance is rendered for every row but disabled
- *     outside the creation flow, with an explanatory tooltip — that's
+ *     outside the creation flow, with the reason in text above the list — that's
  *     less surprising than hiding it entirely (per spec task 6.3).
  *   - When a flaw is added, the panel surfaces the XP grant in a toast
  *     so the user understands why their XP pool went up.
@@ -21,7 +21,7 @@
  *     XP price remain selectable. The pilot service validates purchases.
  */
 
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useId, useMemo, useState } from 'react';
 
 import type { SPADesignation } from '@/components/spa/SPAPicker/types';
 import type { IPilot, IPilotAbilityRef } from '@/types/pilot';
@@ -33,7 +33,7 @@ import {
   SPA_CATEGORY_LABELS,
 } from '@/components/spa/SPAPicker';
 import { SPAPickerModal } from '@/components/spa/SPAPickerModal';
-import { Badge, Button, Card, CardSection } from '@/components/ui';
+import { Badge, Button, Card, Notice } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { getOwnedSPADefinition, spaNoEffect } from '@/lib/spa';
 import { usePilotSelector } from '@/stores/usePilotStore';
@@ -53,6 +53,8 @@ export interface IPilotAbilitiesPanelProps {
    *  store refreshes pilots automatically; this hook lets parent
    *  components run side-effects (e.g. analytics, focus). */
   onPilotChange?: () => void;
+  /** Inside the progression panel, which shows the XP and the error. */
+  embedded?: boolean;
 }
 
 // =============================================================================
@@ -65,6 +67,8 @@ interface OwnedRowProps {
   isCreationFlow: boolean;
   onRemove: () => void;
   isRemoving: boolean;
+  /** The line that says why Remove is off. */
+  lockedReasonId: string;
 }
 
 /**
@@ -80,7 +84,19 @@ function OwnedAbilityRow({
   isCreationFlow,
   onRemove,
   isRemoving,
+  lockedReasonId,
 }: OwnedRowProps): React.ReactElement {
+  const removeButton = (
+    <Button
+      disabled={!isCreationFlow || isRemoving}
+      onClick={onRemove}
+      isLoading={isRemoving}
+      aria-describedby={isCreationFlow ? undefined : lockedReasonId}
+    >
+      Remove
+    </Button>
+  );
+
   // Unresolvable id — render a minimal card so the user can still see
   // the row exists and remove it during creation.
   if (!spa) {
@@ -89,15 +105,7 @@ function OwnedAbilityRow({
         <span className="text-text-theme-muted text-sm">
           Unknown ability: {abilityRef.abilityId}
         </span>
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={!isCreationFlow || isRemoving}
-          onClick={onRemove}
-          isLoading={isRemoving}
-        >
-          Remove
-        </Button>
+        {removeButton}
       </li>
     );
   }
@@ -135,9 +143,7 @@ function OwnedAbilityRow({
               Origin
             </Badge>
           )}
-          <span className="border-border-theme-subtle bg-surface-base text-text-theme-secondary rounded border px-1.5 py-0.5 text-[10px] font-medium tracking-wide uppercase">
-            {spa.source}
-          </span>
+          <Badge size="sm">{spa.source}</Badge>
         </div>
         <p className="text-text-theme-secondary mt-1 text-sm">
           {spa.description}
@@ -154,20 +160,7 @@ function OwnedAbilityRow({
               : `+${-abilityRef.xpSpent} XP`}
           </span>
         )}
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={!isCreationFlow || isRemoving}
-          onClick={onRemove}
-          isLoading={isRemoving}
-          title={
-            isCreationFlow
-              ? undefined
-              : 'Abilities cannot be removed after creation'
-          }
-        >
-          Remove
-        </Button>
+        {removeButton}
       </div>
     </li>
   );
@@ -185,7 +178,9 @@ export function PilotAbilitiesPanel({
   pilot,
   isCreationFlow = false,
   onPilotChange,
+  embedded = false,
 }: IPilotAbilitiesPanelProps): React.ReactElement {
+  const lockedReasonId = useId();
   const purchaseSPA = usePilotSelector((state) => state.purchaseSPA);
   const removeSPA = usePilotSelector((state) => state.removeSPA);
   const error = usePilotSelector((state) => state.error);
@@ -280,53 +275,61 @@ export function PilotAbilitiesPanel({
 
   return (
     <Card variant="dark">
-      <CardSection title="Abilities">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="text-text-theme-primary text-lg font-semibold">
+          Abilities
+        </h3>
+        {!embedded && (
           <Badge variant="amber" size="sm">
             {availableXp} XP available
           </Badge>
-          {isCreationFlow && (
-            <Badge variant="cyan" size="sm">
-              Creation flow
-            </Badge>
-          )}
-          <div className="flex-1" />
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => setModalOpen(true)}
-            data-testid="add-ability-btn"
-            leftIcon={<AppIcon name="add" size="inline" />}
-          >
-            Add Ability
-          </Button>
-        </div>
-      </CardSection>
+        )}
+        {isCreationFlow && (
+          <Badge variant="cyan" size="sm">
+            New Pilot
+          </Badge>
+        )}
+        <div className="flex-1" />
+        <Button
+          onClick={() => setModalOpen(true)}
+          data-testid="add-ability-btn"
+          leftIcon={<AppIcon name="add" size="inline" />}
+        >
+          Add Ability
+        </Button>
+      </div>
 
       {ownedRows.length === 0 ? (
-        <div className="bg-surface-raised/20 border-border-theme-subtle text-text-theme-secondary mt-4 rounded-lg border border-dashed p-6 text-center text-sm">
-          No abilities yet — open the picker to browse the unified catalog.
-        </div>
+        <p className="text-text-theme-secondary mt-4 text-sm">
+          No abilities yet. Abilities bought with XP appear here.
+        </p>
       ) : (
-        <ul className="mt-4 flex flex-col gap-2" aria-label="Owned abilities">
-          {ownedRows.map(({ abilityRef, spa }) => (
-            <OwnedAbilityRow
-              key={abilityRef.abilityId}
-              abilityRef={abilityRef}
-              spa={spa}
-              isCreationFlow={isCreationFlow}
-              onRemove={() => handleRemove(abilityRef)}
-              isRemoving={pendingId === abilityRef.abilityId}
-            />
-          ))}
-        </ul>
+        <>
+          {!isCreationFlow && (
+            <p
+              id={lockedReasonId}
+              className="text-text-theme-secondary mt-2 text-xs"
+            >
+              Abilities cannot be removed after creation.
+            </p>
+          )}
+          <ul className="mt-4 flex flex-col gap-2" aria-label="Owned abilities">
+            {ownedRows.map(({ abilityRef, spa }) => (
+              <OwnedAbilityRow
+                key={abilityRef.abilityId}
+                abilityRef={abilityRef}
+                spa={spa}
+                isCreationFlow={isCreationFlow}
+                onRemove={() => handleRemove(abilityRef)}
+                isRemoving={pendingId === abilityRef.abilityId}
+                lockedReasonId={lockedReasonId}
+              />
+            ))}
+          </ul>
+        </>
       )}
 
-      {error && (
-        <div className="mt-4 rounded border border-red-600/30 bg-red-900/20 p-3 text-sm text-red-400">
-          {error}
-        </div>
-      )}
+      {!embedded && <Notice className="mt-4">{error}</Notice>}
 
       <SPAPickerModal
         isOpen={isModalOpen}

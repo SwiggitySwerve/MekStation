@@ -4,6 +4,18 @@ describe('campaignLogLine', () => {
   // Each word an icon says is written as <kind>.
   it.each([
     [
+      'personnel',
+      'Ari Voss was killed in battle',
+      'killed',
+      'Ari Voss<killed>',
+    ],
+    [
+      'personnel',
+      'Ari Voss was wounded in battle (2/6)',
+      'wounded',
+      'Ari Voss<wounded> (2/6)',
+    ],
+    [
       'finances',
       'Spent 4,000 C-bills — fuel (balance 9 C-bills)',
       'moneyOut',
@@ -72,10 +84,52 @@ describe('campaignLogLine', () => {
     ],
     ['acquisitions', 'Sold Stinger', 'sold', '<sold>Stinger'],
     [
+      'acquisitions',
+      'Received 604,960 C-bills for the wreck of Stinger',
+      'moneyIn',
+      '<moneyIn>604,960 C-bills for the wreck of Stinger',
+    ],
+    [
+      'acquisitions',
+      'Kept the wreck of Stinger instead of 604,960 C-bills',
+      'salvage',
+      'Kept the wreck of Stinger instead of 604,960 C-bills',
+    ],
+    [
+      'battle',
+      'Stinger was lost in battle. The employer offers 604,960 C-bills for the wreck, 40% of its price.',
+      'destroyed',
+      'Stinger was lost in battle. The employer offers 604,960 C-bills for the wreck, 40% of its price.',
+    ],
+    [
       'personnel',
       'Rook was promoted to Sergeant',
       'promoted',
       'Rook was promoted to Sergeant',
+    ],
+    [
+      'finances',
+      'Daily salaries for 5 personnel',
+      'moneyOut',
+      'Daily <salary> for 5 personnel',
+    ],
+    [
+      'finances',
+      'Monthly salaries for 5 personnel',
+      'moneyOut',
+      'Monthly <salary> for 5 personnel',
+    ],
+    [
+      'finances',
+      'Daily maintenance for 3 units',
+      'moneyOut',
+      'Daily <maintenance> for 3 units',
+    ],
+    [
+      'technical',
+      'Salvage allocation match-1 corrected by the GM.',
+      'salvage',
+      '<salvage>match-1 corrected by the GM.',
     ],
     // The same words inside a name or a reason stay text.
     [

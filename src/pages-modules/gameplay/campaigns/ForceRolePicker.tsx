@@ -1,4 +1,7 @@
-/** What a force does on contracts, how often it meets the enemy, and whose. */
+/**
+ * What a force is for: a combat force, whose contract role sets how often it
+ * meets the enemy and whose, or a security force that guards prisoners.
+ */
 import { useState } from 'react';
 
 import type { ICommandActionResult } from '@/stores/campaign/campaignCommandActions';
@@ -8,6 +11,7 @@ import type { IForce } from '@/types/campaign/Force';
 import { Notice, Select } from '@/components/ui';
 import { selectActiveContracts } from '@/lib/campaign/campaignCommandSelectors';
 import { BASE_BATTLE_CHANCE } from '@/lib/campaign/scenario/battleChance';
+import { assignForceType } from '@/stores/campaign/campaignForceActions';
 import {
   assignForceContract,
   assignForceRole,
@@ -16,6 +20,8 @@ import {
 import { ForceRole } from '@/types/campaign/enums';
 
 import { FORCE_ROLES } from './missionContractDisplay';
+
+const FORCE_TYPES = [ForceRole.STANDARD, ForceRole.SECURITY] as const;
 
 export function ForceRolePicker({
   campaign,
@@ -27,13 +33,19 @@ export function ForceRolePicker({
   readonly indent: number;
 }): React.ReactElement | null {
   const [error, setError] = useState<string | null>(null);
+  const security = force.forceType === ForceRole.SECURITY;
   // Only a combat force with units can be met by the enemy.
-  if (
-    !campaign.options.useAtBScenarios ||
-    force.forceType !== ForceRole.STANDARD ||
-    force.unitIds.length === 0
-  )
-    return null;
+  const fights =
+    campaign.options.useAtBScenarios &&
+    force.forceType === ForceRole.STANDARD &&
+    force.unitIds.length > 0;
+  // A security force stays listed, so that it can be turned back.
+  const typed =
+    security ||
+    (force.forceType === ForceRole.STANDARD &&
+      force.unitIds.length > 0 &&
+      campaign.options.usePrisonerEvents !== false);
+  if (!fights && !typed) return null;
   const team = campaign.combatTeams?.find(
     ({ forceId }) => forceId === force.id,
   );
@@ -49,24 +61,49 @@ export function ForceRolePicker({
       className="flex flex-wrap items-start gap-3 px-3 pb-3"
       style={{ paddingLeft: `${indent + 40}px` }}
     >
-      <div className="w-60 max-w-full">
-        <Select
-          variant="compact"
-          label="Contract Role"
-          description={`${BASE_BATTLE_CHANCE[role]}% chance of a battle each week`}
-          value={role}
-          disabled={guest}
-          data-testid={`force-role-${force.id}`}
-          options={FORCE_ROLES}
-          onChange={(event) => {
-            const picked = FORCE_ROLES.find(
-              ({ value }) => value === event.target.value,
-            );
-            if (picked) show(assignForceRole(force.id, picked.value));
-          }}
-        />
-      </div>
-      {contracts.length > 1 && (
+      {typed && (
+        <div className="w-60 max-w-full">
+          <Select
+            variant="compact"
+            label="Force Type"
+            description={
+              security
+                ? 'Guards prisoners and is not met by the enemy'
+                : 'A security force guards prisoners instead of fighting'
+            }
+            value={force.forceType}
+            disabled={guest}
+            data-testid={`force-type-${force.id}`}
+            options={FORCE_TYPES.map((value) => ({ value, label: value }))}
+            onChange={(event) => {
+              const picked = FORCE_TYPES.find(
+                (value) => value === event.target.value,
+              );
+              if (picked) void assignForceType(force.id, picked).then(setError);
+            }}
+          />
+        </div>
+      )}
+      {fights && (
+        <div className="w-60 max-w-full">
+          <Select
+            variant="compact"
+            label="Contract Role"
+            description={`${BASE_BATTLE_CHANCE[role]}% chance of a battle each week`}
+            value={role}
+            disabled={guest}
+            data-testid={`force-role-${force.id}`}
+            options={FORCE_ROLES}
+            onChange={(event) => {
+              const picked = FORCE_ROLES.find(
+                ({ value }) => value === event.target.value,
+              );
+              if (picked) show(assignForceRole(force.id, picked.value));
+            }}
+          />
+        </div>
+      )}
+      {fights && contracts.length > 1 && (
         <div className="w-60 max-w-full">
           <Select
             variant="compact"

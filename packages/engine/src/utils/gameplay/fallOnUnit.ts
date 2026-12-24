@@ -32,6 +32,7 @@ import {
 import {
   rollMeleeHitLocation,
   splitPhysicalDamageIntoClusters,
+  type PhysicalHitTable,
 } from './physicalAttacks';
 import { physicalAttackCircumstances } from './physicalAttacks/circumstances';
 import { calculateTargetTerrainModifierFromHex } from './toHit/environmentModifiers';
@@ -99,7 +100,7 @@ export function settleFallsOnUnits(
 }
 
 /** A vehicle or a DropShip cannot get out of the way (TWGameManager.java:9461). */
-function rollCollision(
+export function rollCollision(
   target: IUnitGameState,
   grid: IHexGrid,
   d6Roller: D6Roller,
@@ -126,11 +127,42 @@ export function fallOnUnitEvents(
   fall: IFallOnUnit,
   options: { readonly d6Roller: D6Roller; readonly grid?: IHexGrid },
 ): readonly IGameEvent[] {
+  return struckInGroupsEvents(
+    log,
+    {
+      targetId: fall.targetId,
+      sourceId: fall.unitId,
+      groups: splitPhysicalDamageIntoClusters(fall.damage),
+      arc: FiringArc.Front,
+      fromFront: true,
+      table: 'punch',
+    },
+    options,
+  );
+}
+
+/**
+ * Damage in groups to a unit struck by another one or by the ground, from one
+ * side: a 'Mech rolls on `table`, another unit on its own side table.
+ */
+export function struckInGroupsEvents(
+  log: ICombatLog,
+  blow: {
+    readonly targetId: string;
+    readonly sourceId: string;
+    readonly groups: readonly number[];
+    readonly arc: FiringArc;
+    /** The blow lands on the front side, whatever the source's hex. */
+    readonly fromFront?: boolean;
+    readonly table: PhysicalHitTable;
+  },
+  options: { readonly d6Roller: D6Roller; readonly grid?: IHexGrid },
+): readonly IGameEvent[] {
   const { d6Roller, grid } = options;
   const { phase, turn } = log.currentState;
-  const { targetId, unitId } = fall;
+  const { targetId, sourceId, arc, table } = blow;
   let current = log;
-  for (const damage of splitPhysicalDamageIntoClusters(fall.damage)) {
+  for (const damage of blow.groups) {
     const { units } = current.currentState;
     const target = units[targetId];
     if (!target || target.destroyed) break;
@@ -141,29 +173,30 @@ export function fallOnUnitEvents(
         phase,
         history: current.events,
         roster: current.units,
-        attackerId: unitId,
-        attackerPosition: units[unitId]?.position,
+        attackerId: sourceId,
+        attackerPosition: units[sourceId]?.position,
         targetState: target,
         damage,
-        hitArc: FiringArc.Front,
+        hitArc: arc,
+        fromFront: blow.fromFront,
         d6Roller,
         grid,
       });
       current = (events ?? []).reduce(appendEvent, current);
       continue;
     }
-    const { location, edge } = rollMeleeHitLocation('punch', {
+    const { location, edge } = rollMeleeHitLocation(table, {
       defender: target,
       turn,
       d6Roller,
-      arc: FiringArc.Front,
+      arc,
     });
     current = appendPhysicalLocationDamage({
       session: current,
       turn,
       phase,
       unitId: targetId,
-      sourceUnitId: unitId,
+      sourceUnitId: sourceId,
       d6Roller,
       edge,
       damageResult: resolvePhysicalLocationDamage(

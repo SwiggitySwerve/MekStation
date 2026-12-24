@@ -375,6 +375,7 @@ describe('CampaignsListPage — co-op entry points', () => {
       expect.objectContaining({
         startingFunds: PRESET_STARTING_FUNDS[CampaignPreset.STANDARD],
       }),
+      { startDate: new Date('3025-01-01T00:00:00.000Z') },
     );
     expect(mockUpdateCampaign).toHaveBeenCalledWith({
       name: 'Co-op Campaign ABC234',

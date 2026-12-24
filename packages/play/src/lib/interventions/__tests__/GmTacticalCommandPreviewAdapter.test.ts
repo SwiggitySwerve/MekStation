@@ -24,7 +24,6 @@ import { chooseFirstMover } from '@/utils/gameplay/turnSequence';
 
 import {
   buildGmTacticalCommandIntent,
-  getGmTacticalCorrectionBlockReason,
   createGmTacticalCommandPreview,
   GM_TACTICAL_PREVIEW_ACTION_ID,
   registerGmCombatInterventionImplementer,
@@ -123,28 +122,6 @@ function makeLedger(): InterventionLedger<IGmCombatInterventionState> {
 }
 
 describe('GmTacticalCommandPreviewAdapter', () => {
-  it.each([
-    'gm.set-damage',
-    'gm.set-initiative',
-    'gm.set-lifecycle',
-    'gm.set-objective',
-  ])('owns the temporary live-session support reason for %s', (commandId) => {
-    expect(getGmTacticalCorrectionBlockReason(commandId)).toBe(
-      'Damage, initiative, rescue and objective corrections are unavailable: the next game action would discard them.',
-    );
-  });
-
-  it.each([
-    'gm.advance-phase',
-    'gm.set-position-facing',
-    'gm.set-heat-ammo',
-    'gm.correct-attack',
-    'gm.reload-unit',
-    'gm.grant-resource',
-  ])('does not replace existing support semantics for %s', (commandId) => {
-    expect(getGmTacticalCorrectionBlockReason(commandId)).toBeUndefined();
-  });
-
   it('builds structured preview intents for command descriptors', () => {
     expect(buildGmTacticalCommandIntent('gm.reload-unit', makeCtx())).toEqual({
       commandId: 'gm.reload-unit',

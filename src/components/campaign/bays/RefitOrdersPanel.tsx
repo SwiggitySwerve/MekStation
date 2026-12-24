@@ -5,16 +5,20 @@ import type { IRefitOrder } from '@/types/campaign/Refit';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
 import { Button, Notice } from '@/components/ui';
+import { refitClassLabel } from '@/lib/campaign/refit/refitClass';
 import {
   getConflictingRefitUnitIds,
   getOpenRefitOrders,
 } from '@/lib/campaign/refit/refitPipeline';
+import { formatCBills } from '@/types/campaign/Money';
 
 interface RefitOrdersPanelProps {
   readonly orders: readonly IRefitOrder[];
   /** Each roster unit's name, by unit id. */
   readonly unitNames?: ReadonlyMap<string, string>;
   readonly readOnly?: boolean;
+  /** C-bills that come back when an order paid at this price is cancelled. */
+  readonly refundOf: (paid: number) => number;
   /** Resolves successfully only after the campaign save is acknowledged. */
   readonly onCancel: (
     orderId: string,
@@ -30,11 +34,25 @@ type CancellationState =
       readonly message: string;
     };
 
+/** What cancelling the order returns, in words. */
+function whatComesBack(
+  { price, storedParts, hoursCompleted }: IRefitOrder,
+  refundOf: RefitOrdersPanelProps['refundOf'],
+): string {
+  if (hoursCompleted > 0) return 'No refund: work has started.';
+  const money = price ? `Refund: ${formatCBills(refundOf(price))}` : '';
+  if (!storedParts) return money;
+  return money
+    ? `${money} and the parts from stores`
+    : 'The parts from stores come back.';
+}
+
 /** Display refit history without owning campaign mutations or rules. */
 export function RefitOrdersPanel({
   orders,
   unitNames,
   readOnly = false,
+  refundOf,
   onCancel,
 }: RefitOrdersPanelProps): React.ReactElement {
   const [operation, setOperation] = useState<CancellationState>({
@@ -118,27 +136,42 @@ export function RefitOrdersPanel({
                   <span>
                     {order.status === 'proposed' ? 'Proposed' : 'In Progress'}
                   </span>
+                  <span>{refitClassLabel(order.refitClass)}</span>
                   <CampaignFact icon="clock" word="Time">
                     {order.hoursCompleted}/{order.estimatedHours}h
                   </CampaignFact>
                 </>
               }
               actions={
-                <Button
-                  type="button"
-                  variant="danger"
-                  disabled={readOnly || busy || operation.status === 'error'}
-                  aria-describedby={
-                    readOnly
-                      ? noteId
-                      : operation.status === 'error'
-                        ? errorId
-                        : undefined
-                  }
-                  onClick={() => void cancel(order.id)}
-                >
-                  Cancel Refit
-                </Button>
+                <>
+                  {order.price || order.storedParts ? (
+                    <span
+                      id={`${noteId}-${order.id}`}
+                      className="text-text-theme-secondary text-sm"
+                    >
+                      {whatComesBack(order, refundOf)}
+                    </span>
+                  ) : null}
+                  <Button
+                    type="button"
+                    variant="danger"
+                    disabled={readOnly || busy || operation.status === 'error'}
+                    aria-describedby={
+                      [
+                        (order.price || order.storedParts) &&
+                          `${noteId}-${order.id}`,
+                        readOnly
+                          ? noteId
+                          : operation.status === 'error' && errorId,
+                      ]
+                        .filter(Boolean)
+                        .join(' ') || undefined
+                    }
+                    onClick={() => void cancel(order.id)}
+                  >
+                    Cancel Refit
+                  </Button>
+                </>
               }
             >
               {conflicts.has(order.unitId) && (

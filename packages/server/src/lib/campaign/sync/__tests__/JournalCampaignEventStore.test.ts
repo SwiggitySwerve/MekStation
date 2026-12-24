@@ -43,7 +43,6 @@ import { canonicalizeJsonV1 } from '@/lib/events/journal/EventJournalCanonicaliz
 import { canonicalizeCommandIdentityV1 } from '@/lib/events/journal/EventJournalCommandIdentity';
 import { InMemoryEventJournal } from '@/lib/events/journal/InMemoryEventJournal';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
-import { DurableMatchStore } from '@/lib/multiplayer/server/DurableMatchStore';
 import { EVENT_JOURNAL_MIGRATION } from '@/services/persistence/SQLiteService.eventJournal.migration';
 import { AtBContractType } from '@/types/campaign/contracts/contractTypes';
 import { MissionStatus } from '@/types/campaign/enums/MissionStatus';
@@ -1266,68 +1265,23 @@ describe('P2CG1B borrowed append, prewrite guard and actual-commit signal (real 
     plain.db.close();
   });
   /**
-   * P2CG1R (H-OPEN-1 / CF-E1): a real P2CG1C match reservation (M) taken in
-   * the guard. The trace records M's transaction control with whether the
-   * append's own transaction (C) is still open; a microtask queued at BEGIN
-   * records 'tick' and then writes a foreign row on M - the write a late
-   * (microtask) release would let nest under M and then discard.
+   * P2CG1R controls that trace when the not-committed signal runs: whether
+   * the append's own transaction is still open, and its order against a
+   * microtask queued from the guard.
    */
-  function reservedMatch(campaign: Database.Database) {
-    const file = path.join(directory, 'match.sqlite');
-    const matches = new DurableMatchStore({ path: file });
-    const match = matches.getDatabase();
-    match.exec('CREATE TABLE r_foreign (id INTEGER PRIMARY KEY)');
+  function tracedControls(campaign: Database.Database) {
     const trail: string[] = [];
-    const exec = match.exec.bind(match);
-    jest.spyOn(match, 'exec').mockImplementation((sql: string) => {
-      if (/^(BEGIN|COMMIT|ROLLBACK)/.test(sql)) {
-        trail.push(`M:${sql}:C-open=${String(campaign.inTransaction)}`);
-        if (sql === 'BEGIN IMMEDIATE') {
-          queueMicrotask(() => {
-            trail.push('tick');
-            match.transaction(() =>
-              match.prepare('INSERT INTO r_foreign DEFAULT VALUES').run(),
-            )();
-          });
-        }
-      }
-      return exec(sql);
-    });
-    let held: { release(): void } | null = null;
-    let signals = 0;
     const controls = {
       guard: () => {
-        held = matches.reserveMatchProgression();
+        queueMicrotask(() => trail.push('tick'));
         trail.push('guard');
         return null;
       },
       onNotCommitted: () => {
-        signals += 1;
-        const hold = held;
-        held = null;
-        hold?.release();
+        trail.push(`not-committed:open=${String(campaign.inTransaction)}`);
       },
     };
-    const foreignRows = () => {
-      const other = new Database(file, { readonly: true });
-      try {
-        return (
-          other.prepare('SELECT COUNT(*) AS n FROM r_foreign').get() as {
-            readonly n: number;
-          }
-        ).n;
-      } finally {
-        other.close();
-      }
-    };
-    return {
-      trail,
-      controls,
-      signals: () => signals,
-      foreignRows,
-      idle: () => !match.inTransaction,
-      close: () => matches.close(),
-    };
+    return { trail, controls };
   }
 
   const abortTrigger =
@@ -1338,7 +1292,7 @@ describe('P2CG1B borrowed append, prewrite guard and actual-commit signal (real 
     ['a native append abort', 'abort'],
     ['a throwing saved-record extension', 'extension'],
   ] as const)(
-    'P2CG1R: %s after the guard admitted releases M inside the append, before a queued foreign write',
+    'P2CG1R: %s after the guard admitted signals not-committed once, inside the open append',
     async (_label, failure) => {
       const { db, journal } = openFile(`r-${failure}.sqlite`);
       const store = new JournalCampaignEventStore(journal);
@@ -1357,11 +1311,11 @@ describe('P2CG1B borrowed append, prewrite guard and actual-commit signal (real 
         };
       }
       const before = durableCounts(db);
-      const match = reservedMatch(db);
+      const traced = tracedControls(db);
       try {
         const notified: ICampaignCommittedBatch[] = [];
         const controls = {
-          ...match.controls,
+          ...traced.controls,
           onCommitted: (batch: ICampaignCommittedBatch) => notified.push(batch),
         };
         // The conflict row aims at revision 0, already taken: the SQL
@@ -1388,20 +1342,14 @@ describe('P2CG1B borrowed append, prewrite guard and actual-commit signal (real 
         }
         await new Promise((resolve) => setTimeout(resolve, 0));
 
-        expect(match.trail).toEqual([
-          'M:BEGIN IMMEDIATE:C-open=true',
+        expect(traced.trail).toEqual([
           'guard',
-          'M:ROLLBACK:C-open=true',
+          'not-committed:open=true',
           'tick',
         ]);
-        expect(match.signals()).toBe(1);
-        // Released before the queued write ran, so it committed on its own.
-        expect(match.foreignRows()).toBe(1);
-        expect(match.idle()).toBe(true);
         expect(notified).toEqual([]);
         expect(durableCounts(db)).toEqual(before);
       } finally {
-        match.close();
         db.close();
       }
     },

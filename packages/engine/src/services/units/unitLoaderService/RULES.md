@@ -2,10 +2,11 @@
 
 ## Critical-entry recognition and sizing context
 
-`criticalSlotEquipment.ts` owns `recognizeCriticalSlotEntries`. It resolves
-source cells once, preserves raw/parsed token evidence, and computes actual
-primary/split/spread coverage. Recognition alone does not admit a new recovery
-kind. The diagnostic residual is the missing subset of those same facts.
+`criticalSlotRecognition.ts` owns `recognizeCriticalSlotEntries`. It resolves
+source cells once (`criticalSlotResolution.ts`), preserves raw/parsed token
+evidence, and computes actual primary/split/spread coverage. Recognition alone
+does not admit a new recovery kind. The diagnostic residual is the missing
+subset of those same facts.
 `mtf-component-vocabulary.json:criticalSlotMarkers` owns native marker names,
 material/tech metadata and individual pinned citations; no editor/saver names
 table is needed.
@@ -31,9 +32,10 @@ a recovery switch.
 
 ## Shared callable recovery dispatcher
 
-`recoverCriticalSlotEntries(input: ICriticalSlotRecoveryInput)` returns zero or
-more mounted allocations without mutating its input. It is the only switch
-that creates missing critical-entry mounts: ammo, bomb bays, sinks, grouped
+`recoverCriticalSlotEntries(input: ICriticalSlotRecoveryInput)` in
+`criticalSlotRecovery.ts` returns zero or more mounted allocations without
+mutating its input. It is the only switch that creates missing critical-entry
+mounts: ammo, bomb bays, sinks, grouped
 source weapons, CASE, electronics and mobility enhancements. The exhaustive
 kind switch has no default arm: armor and structure markers,
 configuration-system and unclassified kinds explicitly return no allocations.

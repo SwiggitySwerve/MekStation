@@ -30,6 +30,7 @@ import {
   type IUnitStuckPayload,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { diceRollerFromD6, type DiceRoller } from '@/utils/gameplay/diceTypes';
 import {
   advancePhase,
   appendEvent,
@@ -107,6 +108,7 @@ function move(
   options: {
     movementType?: MovementType;
     movementByUnit?: Map<string, IMovementCapability>;
+    diceRoller?: DiceRoller;
   } = {},
 ): IGameSession {
   const path: IHexCoordinate[] = [];
@@ -120,6 +122,8 @@ function move(
     facing: Facing.Southeast,
     movementType: options.movementType ?? MovementType.Walk,
     path,
+    // Every check passes unless a test says otherwise.
+    diceRoller: options.diceRoller ?? diceRollerFromD6(() => 6),
   });
 }
 
@@ -131,7 +135,7 @@ function appended(
 }
 
 describe('interactive movement terrain PSR wiring', () => {
-  it('T-I1 a session walk into water queues one PSR between declare and lock, resolved at End', () => {
+  it('T-I1 a session walk into water rolls one PSR between declare and lock, and no more at End', () => {
     const session = sessionAtMovement();
     const grid = makeGrid({ '1,0': WATER_1 });
 
@@ -141,6 +145,7 @@ describe('interactive movement terrain PSR wiring', () => {
     expect(events.map((event) => event.type)).toEqual([
       GameEventType.MovementDeclared,
       GameEventType.PSRTriggered,
+      GameEventType.PSRResolved,
       GameEventType.MovementLocked,
     ]);
     expect(events[1].phase).toBe(GamePhase.Movement);
@@ -152,18 +157,13 @@ describe('interactive movement terrain PSR wiring', () => {
       triggerSource: 'movement-step:0',
       basePilotingSkill: 5,
     });
-    expect(moved.currentState.units.m1.pendingPSRs).toHaveLength(1);
-
-    const drained = resolvePendingPSRs(moved, fixed2d6(12));
-    const resolved = appended(moved, drained).filter(
-      (event) => event.type === GameEventType.PSRResolved,
-    );
-    expect(resolved).toHaveLength(1);
-    expect(resolved[0].payload).toMatchObject({
+    expect(events[2].payload).toMatchObject({
       unitId: 'm1',
       reasonCode: PSRTrigger.EnteringWater,
       passed: true,
     });
+    expect(moved.currentState.units.m1.pendingPSRs).toEqual([]);
+    expect(resolvePendingPSRs(moved, fixed2d6(12))).toEqual(moved);
   });
 
   it('T-I2 interactive and runner commits queue the same PSRs for the same move', () => {
@@ -229,13 +229,12 @@ describe('interactive movement terrain PSR wiring', () => {
   it('T-I3 a failed interactive ground bog-down sticks the unit with jump eligibility', () => {
     const session = sessionAtMovement();
     const grid = makeGrid({ '1,0': TerrainType.Swamp });
-    const moved = move(session, grid, NEXT);
-    expect(psrTuples(appended(session, moved))).toEqual([
+    const drained = move(session, grid, NEXT, { diceRoller: fixed2d6(2) });
+    expect(psrTuples(appended(session, drained))).toEqual([
       [PSRTrigger.SwampBogDown, 0, 'movement-step:0'],
     ]);
 
-    const drained = resolvePendingPSRs(moved, fixed2d6(2));
-    const stuck = appended(moved, drained).filter(
+    const stuck = appended(session, drained).filter(
       (event) => event.type === GameEventType.UnitStuck,
     );
     expect(stuck).toHaveLength(1);
@@ -314,7 +313,7 @@ describe('interactive movement terrain PSR wiring', () => {
     expect(moved.currentState.units.m1.canUnstickByJumping).toBeUndefined();
   });
 
-  it('T-I8 each trigger is queued once and the reducer replays the appended events to the same state', () => {
+  it('T-I8 each trigger is rolled once and the reducer replays the appended events to the same state', () => {
     const session = sessionAtMovement();
     const grid = makeGrid({
       '1,0': TerrainType.Rubble,
@@ -331,10 +330,11 @@ describe('interactive movement terrain PSR wiring', () => {
       (state, event) => applyEvent(state, event),
       session.currentState,
     );
-    expect(replayed.units.m1.pendingPSRs).toEqual(
-      moved.currentState.units.m1.pendingPSRs,
-    );
-    expect(replayed.units.m1.pendingPSRs).toHaveLength(2);
+    expect(replayed.units.m1).toEqual(moved.currentState.units.m1);
+    expect(replayed.units.m1.pendingPSRs).toEqual([]);
+    expect(
+      events.filter((event) => event.type === GameEventType.PSRResolved),
+    ).toHaveLength(2);
   });
 
   it('T-I9 a move across clear terrain appends exactly the events it did before', () => {
@@ -415,7 +415,7 @@ describe('interactive terrain PSRs on the AI, engine and P2P paths', () => {
       .map((event) => event.type);
   }
 
-  it('T-I5 the interactive AI turn queues the terrain PSR for its move', () => {
+  it('T-I5 the interactive AI turn rolls the terrain PSR for its move', () => {
     let session = aiSession();
     const before = session;
     const { from, to, facing, grid } = waterOneHexAhead(session, OPPONENT_ID);
@@ -438,6 +438,7 @@ describe('interactive terrain PSRs on the AI, engine and P2P paths', () => {
         tonnageByUnit: new Map(),
         grid,
         botPlayer: stubBot(OPPONENT_ID, to, from, facing),
+        d6Roller: () => 6,
       },
       OPPONENT_ID,
     );
@@ -445,12 +446,13 @@ describe('interactive terrain PSRs on the AI, engine and P2P paths', () => {
     expect(unitEvents(appended(before, session), OPPONENT_ID)).toEqual([
       GameEventType.MovementDeclared,
       GameEventType.PSRTriggered,
+      GameEventType.PSRResolved,
       GameEventType.MovementLocked,
     ]);
-    expect(session.currentState.units[OPPONENT_ID].pendingPSRs).toHaveLength(1);
+    expect(session.currentState.units[OPPONENT_ID].pendingPSRs).toEqual([]);
   });
 
-  it('T-I6 GameEngine movement (runToCompletion) queues the terrain PSR for a bot move', () => {
+  it('T-I6 GameEngine movement (runToCompletion) rolls the terrain PSR for a bot move', () => {
     const session = aiSession();
     const { from, to, facing, grid } = waterOneHexAhead(session, OPPONENT_ID);
     const moved = runMovementPhase(
@@ -463,11 +465,13 @@ describe('interactive terrain PSRs on the AI, engine and P2P paths', () => {
         [PLAYER_ID, { walkMP: 6, runMP: 9, jumpMP: 0 }],
       ]),
       new Map(),
+      () => 6,
     );
 
     expect(unitEvents(appended(session, moved), OPPONENT_ID)).toEqual([
       GameEventType.MovementDeclared,
       GameEventType.PSRTriggered,
+      GameEventType.PSRResolved,
       GameEventType.MovementLocked,
     ]);
     expect(psrTuples(appended(session, moved))).toEqual([

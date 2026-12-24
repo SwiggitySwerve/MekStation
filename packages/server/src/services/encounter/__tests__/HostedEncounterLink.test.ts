@@ -107,6 +107,24 @@ describe('linkHostedEncounter', () => {
     expect(row(id).updatedAt).toBe(linkedAt);
   });
 
+  it('sends minefields to the match and refuses a match without them', () => {
+    const id = newEncounter();
+    getEncounterRepository().updateEncounter(id, {
+      mapConfig: { minefields: { count: 8, density: 10 } },
+    });
+    const { minefields, ...without } = match(id).config;
+    expect(minefields).toEqual({ count: 8, density: 10 });
+    expect(
+      linkHostedEncounter(db(), identity(id), {
+        active: true,
+        config: without,
+      }),
+    ).toMatchObject({ kind: 'refused' });
+    expect(linkHostedEncounter(db(), identity(id), match(id))).toMatchObject({
+      kind: 'created',
+    });
+  });
+
   it('sends the Cripple condition to the match and refuses a match without it', () => {
     const id = newEncounter();
     getEncounterRepository().updateEncounter(id, {

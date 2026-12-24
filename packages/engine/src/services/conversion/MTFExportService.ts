@@ -144,6 +144,10 @@ export class MTFExportService {
         lines.push(`cockpit:${cockpitType}`);
         lines.push(`gyro:${gyroType}`);
       }
+      // Mek.java:5321-5325.
+      if (unit.fullHeadEjection) {
+        lines.push('ejection:Full Head Ejection System');
+      }
       if (unit.riscHeatSinkOverrideKit) {
         lines.push('heat sink kit:RISC Heat Sink Override Kit');
       }

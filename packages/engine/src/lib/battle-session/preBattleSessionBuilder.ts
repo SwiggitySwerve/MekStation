@@ -60,6 +60,8 @@ interface IBuildPreparedBattleDataInput {
    * its assigned revision.
    */
   campaignRoster?: readonly CampaignRosterBinding[] | null;
+  /** The battle's optional rules; they decide whether pilots start with Edge. */
+  readonly optionalRules?: readonly string[];
 }
 
 export interface IPreparedBattleData {
@@ -280,6 +282,7 @@ function buildGameUnits(
   opponentAdapted: readonly IAdaptedUnit[],
   pilots: readonly IPilot[],
   playerResolvedUnitRefs: readonly (string | undefined)[] = [],
+  optionalRules?: readonly string[],
 ): IGameUnit[] {
   return [
     ...playerAssignments.map((assignment, index) => {
@@ -296,7 +299,7 @@ function buildGameUnits(
         gunnery: getPilotSkills(assignment.pilotId, pilots).gunnery,
         piloting: getPilotSkills(assignment.pilotId, pilots).piloting,
         pilotToughness: getPilotToughness(assignment.pilotId, pilots),
-        ...projectAssignedPilotAbilities(pilot),
+        ...projectAssignedPilotAbilities(pilot, optionalRules),
         ...frozenCustomDefinition(playerAdapted[index]),
       };
     }),
@@ -314,7 +317,7 @@ function buildGameUnits(
         gunnery: getPilotSkills(assignment.pilotId, pilots).gunnery,
         piloting: getPilotSkills(assignment.pilotId, pilots).piloting,
         pilotToughness: getPilotToughness(assignment.pilotId, pilots),
-        ...projectAssignedPilotAbilities(pilot),
+        ...projectAssignedPilotAbilities(pilot, optionalRules),
         ...frozenCustomDefinition(opponentAdapted[index]),
       };
     }),
@@ -361,6 +364,7 @@ export async function buildPreparedBattleData({
   pilots,
   campaignRoster,
   campaignDefinitionReader,
+  optionalRules,
 }: IBuildPreparedBattleDataInput): Promise<IPreparedBattleData> {
   const playerAssignments =
     playerForce?.assignments.filter(hasAssignedUnit) ?? [];
@@ -404,6 +408,7 @@ export async function buildPreparedBattleData({
     opponentSessionAdapted,
     pilots,
     playerResolvedUnitRefs,
+    optionalRules,
   );
 
   return {

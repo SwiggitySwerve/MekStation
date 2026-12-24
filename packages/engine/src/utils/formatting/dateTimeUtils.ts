@@ -1,45 +1,4 @@
-/**
- * Date, Time, and Number Formatting Utilities
- *
- * Centralized formatting functions for consistent display across the application.
- * Consolidates previously duplicated formatting logic from components.
- */
-
-// =============================================================================
-// Byte Formatting
-// =============================================================================
-
-/**
- * Format bytes into human-readable size (e.g., "1.5 MB")
- * @param bytes - Number of bytes to format
- * @returns Formatted string with appropriate unit
- */
-export function formatBytes(bytes: number): string {
-  if (bytes === 0) return '0 B';
-  const k = 1024;
-  const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
-  const i = Math.floor(Math.log(bytes) / Math.log(k));
-  return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
-}
-
-// =============================================================================
-// Number Formatting
-// =============================================================================
-
-/**
- * Format number with K/M suffix for compact display
- * @param num - Number to format
- * @returns Formatted string (e.g., "1.5K", "2M")
- */
-export function formatNumber(num: number): string {
-  if (num >= 1000000) {
-    return (num / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
-  }
-  if (num >= 1000) {
-    return (num / 1000).toFixed(1).replace(/\.0$/, '') + 'K';
-  }
-  return num.toString();
-}
+/** Number, date and time formatting for display. */
 
 /**
  * Format number with locale-specific thousands separators
@@ -74,22 +33,6 @@ export function formatDate(
 ): string {
   const date = new Date(isoDate);
   return date.toLocaleDateString('en-US', options);
-}
-
-/**
- * Format ISO date string into full date with time
- * @param isoDate - ISO 8601 date string
- * @returns Formatted date and time string
- */
-export function formatFullDateTime(isoDate: string): string {
-  const date = new Date(isoDate);
-  return date.toLocaleString('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
 }
 
 // =============================================================================
@@ -176,14 +119,4 @@ export function formatExpiry(isoDate: string | null): {
     }),
     isExpired: false,
   };
-}
-
-/**
- * Format last seen time for contacts/users
- * @param isoDate - ISO 8601 date string or null
- * @returns Human-readable "last seen" string
- */
-export function formatLastSeen(isoDate: string | null | undefined): string {
-  if (!isoDate) return 'Never seen';
-  return formatRelativeTime(isoDate, 'Never seen');
 }

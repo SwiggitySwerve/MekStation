@@ -25,11 +25,6 @@ import type { ICoopBattleConsequences } from '@/types/campaign/CoopBattleConsequ
 import type { CoopParticipationChoice } from '@/types/campaign/CoopCampaign';
 import type { CampaignHouseRules } from '@/types/gameplay/HouseRules';
 
-import {
-  FactionStandingLevel,
-  STANDING_LEVEL_THRESHOLDS,
-} from './factionStanding/IFactionStanding';
-
 // =============================================================================
 // Authoritative campaign state — the ledger projection
 // =============================================================================
@@ -76,6 +71,14 @@ export interface ICampaignAcceptedContract {
   readonly employerFactionId: string;
 }
 
+/** Who commands one force and which company it is in. */
+export interface ICampaignForceCommand {
+  /** The player's chosen commander; absent when rank decides. */
+  readonly commanderId?: string;
+  /** The company the force is in; absent outside a company. */
+  readonly parentForceId?: string;
+}
+
 /**
  * The host's authoritative campaign ledger state. This is the single
  * source of truth a `CampaignMatchHost` validates intents against, the
@@ -99,14 +102,19 @@ export interface ICampaignAuthoritativeState {
   readonly rosterUnits: Readonly<Record<string, ICampaignRosterUnit>>;
   /** Deterministic `forceId -> unitIds` membership. */
   readonly forceUnits?: Readonly<Record<string, readonly string[]>>;
+  /**
+   * `forceId -> command`, for forces with a chosen commander or inside a
+   * company. A state whose campaign never had either omits the key; `{}`
+   * says that there is none now.
+   */
+  readonly forceCommand?: Readonly<Record<string, ICampaignForceCommand>>;
   /** Hired pilots, keyed by `pilotId`. */
   readonly pilots: Readonly<Record<string, ICampaignRosterPilot>>;
   /** Accepted contracts, keyed by `contractId`. */
   readonly contracts: Readonly<Record<string, ICampaignAcceptedContract>>;
   /**
-   * Faction standing by faction id. A higher value is friendlier; a
-   * contract intent is rejected when the employer's standing is below
-   * `CONTRACT_MIN_STANDING`. Absent factions are treated as neutral (0).
+   * Faction standing by faction id. A higher value is friendlier. Absent
+   * factions are treated as neutral (0). It never refuses a contract.
    */
   readonly factionStanding: Readonly<Record<string, number>>;
   /**
@@ -115,13 +123,6 @@ export interface ICampaignAuthoritativeState {
    */
   readonly salvagePool: number;
 }
-
-/**
- * The least regard at which an employer signs a guest's contract. Only an
- * employer that has outlawed the company refuses; the host has no such limit.
- */
-export const CONTRACT_MIN_STANDING =
-  STANDING_LEVEL_THRESHOLDS[FactionStandingLevel.LEVEL_1].max;
 
 /**
  * Build the empty authoritative state for a fresh shared campaign.
@@ -665,7 +666,6 @@ export const INTENT_IDENTITY_CONFLICT_REASON = 'intent-identity-conflict';
  */
 export type CampaignIntentRejectionReason =
   | 'insufficient-funds'
-  | 'insufficient-standing'
   | 'insufficient-salvage'
   | 'host-only'
   | 'malformed-intent'
@@ -683,7 +683,9 @@ export type CampaignIntentRejectionReason =
   /** The offer lapsed before the authoritative campaign date. */
   | 'offer-expired'
   /** The player declined this contract offer; it cannot be signed. */
-  | 'offer-declined';
+  | 'offer-declined'
+  /** A journey to a system closed to the company (starmap/systemAccess). */
+  | 'system-closed';
 
 /**
  * The result of validating one campaign intent against authoritative

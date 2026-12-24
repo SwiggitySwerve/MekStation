@@ -9,6 +9,7 @@ import { getActiveCampaignSyncTransport } from '@/lib/campaign/coop/campaignSync
 import {
   clearCoopCampaignToken,
   readCoopCampaignToken,
+  readHostedCoopMatch,
   storeCoopCampaignToken,
 } from '@/lib/campaign/coop/coopCampaignAuthTokenStore';
 import { markCoopSessionEnded } from '@/lib/campaign/coop/coopSessionEnded';
@@ -67,9 +68,28 @@ function storeHostToken(matchId: string, auth: IMintedCoopCredential): void {
   rememberCoopCredential(matchId, 'primary', auth.token.playerId);
 }
 
-/** Whether ending `matchId` needs the host to sign in again first. */
+/** Whether this window holds no sign-in for the `matchId` it hosts. */
 export function needsHostSignIn(matchId: string | undefined): boolean {
   return matchId !== undefined && readCoopCampaignToken(matchId) === null;
+}
+
+/**
+ * Sign the host of the open campaign in again in this window. Throws the
+ * reason, with nothing stored, when the password is refused or belongs to a
+ * player who does not host this session.
+ */
+export async function signInAsHost(password: string): Promise<void> {
+  const matchId = getCoopMatchId(
+    getCampaignStore().getState().campaign?.coopSession,
+  );
+  if (!matchId) return;
+  const auth = await mintCoopCredential('primary', password);
+  if (auth.token.playerId !== readHostedCoopMatch(matchId)) {
+    throw new Error(
+      'This session was started by another player, who has to sign in here.',
+    );
+  }
+  storeHostToken(matchId, auth);
 }
 
 /**

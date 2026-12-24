@@ -57,7 +57,7 @@ it('treats real battle wounds and trains the same pilot before the next paid mis
   await expectSameCustomPlay(async (mode) => {
     const { designId, access, first, final } = await findSoloBattle({
       needs: "two wounds for alpha's pilot in a 'Mech with no location lost",
-      firstSeed: 37,
+      firstSeed: 102,
       seeds: 250,
       play: async (rngSeed) => {
         restartWithLibrary();
@@ -67,7 +67,7 @@ it('treats real battle wounds and trains the same pilot before the next paid mis
           currentDate: '2026-01-01T00:00:00.000Z',
           rngSeed,
         });
-        const first = await deploy(access, 'field-care', 'atlas-as7-d');
+        const first = await deploy(access, 'field-care', 'hunchback-hbk-4g');
         const { id, events } = first.session;
         const final = simulateSoloBattle(access, id, events.length);
         return { designId, access, first, final };
@@ -108,7 +108,11 @@ it('treats real battle wounds and trains the same pilot before the next paid mis
       restartWithLibrary();
       recoverSoloCampaign(access, command);
       const after = read();
-      expect(after.balance).toBe(before.balance - quote!.cost - quote!.upkeep);
+      // Upkeep has cents, so the sum is compared to the cent.
+      expect(after.balance).toBeCloseTo(
+        before.balance - quote!.cost - quote!.upkeep,
+        2,
+      );
       expect(after.currentDate).toBe(quote!.endsOn);
       expect(orderRows(after.transactions)).toHaveLength(
         orderRows(before.transactions).length + 1,

@@ -10,6 +10,7 @@ import { BattleRulesSummary } from '@/components/gameplay/campaignRules/BattleRu
 import { SoloBattleBoard } from '@/components/gameplay/soloBattle/SoloBattleBoard';
 import { SoloAssignmentPanel } from '@/components/gameplay/soloDesk/assignment/SoloAssignmentPanel';
 import { SoloDeploymentPanel } from '@/components/gameplay/soloDesk/deployment/SoloDeploymentPanel';
+import { SoloHiringPanel } from '@/components/gameplay/soloDesk/hiring/SoloHiringPanel';
 import { SoloRecoveryPanel } from '@/components/gameplay/soloDesk/recovery/SoloRecoveryPanel';
 import { SoloRosterPanel } from '@/components/gameplay/soloDesk/roster/SoloRosterPanel';
 import { SoloCampaignHistory } from '@/components/gameplay/soloDesk/SoloCampaignHistory';
@@ -76,7 +77,7 @@ function BattleScreen({
             />
           ) : (
             <Notice
-              action={<Button onClick={onReturn}>Return to campaign</Button>}
+              action={<Button onClick={onReturn}>Return to Campaign</Button>}
             >
               Battle review unavailable.
             </Notice>
@@ -87,7 +88,7 @@ function BattleScreen({
   }
   const returnButton = (
     <Button variant="secondary" disabled={busy} onClick={onReturn}>
-      Return to campaign
+      Return to Campaign
     </Button>
   );
   const rules = (
@@ -153,7 +154,7 @@ export function SoloOperationsScreen(props: ISoloScreenProps): ReactElement {
         <ErrorNotice controller={controller} />
         {busy && <LoadingState message="Loading saved campaign…" />}
         {props.matchId && !busy && (
-          <Button onClick={() => onOpen()}>Return to campaign</Button>
+          <Button onClick={() => onOpen()}>Return to Campaign</Button>
         )}
       </PageLayout>
     );
@@ -220,6 +221,13 @@ export function SoloOperationsScreen(props: ISoloScreenProps): ReactElement {
             busy={busy}
             onRecover={(quoteId) =>
               submit({ kind: 'Recover', expected: desk.head, quoteId })
+            }
+          />
+          <SoloHiringPanel
+            desk={desk}
+            busy={busy}
+            onHire={(offerId) =>
+              void submit({ kind: 'Hire', expected: desk.head, offerId })
             }
           />
           {desk.rules && (

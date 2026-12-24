@@ -20,6 +20,7 @@ import {
 } from './targetingQuirks';
 import {
   calculateAccurateWeaponModifier,
+  calculateBadRepairModifiers,
   calculateInaccurateWeaponModifier,
   calculateStableWeaponModifier,
   getWeaponQuirks,
@@ -88,6 +89,8 @@ export function calculateAttackerQuirkModifiers(
 
       const inaccurateMod = calculateInaccurateWeaponModifier(wpnQuirks);
       if (inaccurateMod) modifiers.push(inaccurateMod);
+
+      modifiers.push(...calculateBadRepairModifiers(wpnQuirks));
 
       const stableMod = calculateStableWeaponModifier(
         wpnQuirks,

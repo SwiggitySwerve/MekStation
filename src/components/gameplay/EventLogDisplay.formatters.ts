@@ -8,6 +8,7 @@ import {
 } from '@/components/gameplay/damageFeedback';
 import { formatCondition } from '@/components/gameplay/EventLogDisplay.conditionText';
 import { formatRuntimeMovementStateChangedEvent } from '@/components/gameplay/EventLogDisplay.runtimeMovement';
+import { recordSheetWeaponLocationLabels } from '@/components/gameplay/recordSheetLiveFacts';
 import {
   GameEventType,
   GameSide,
@@ -26,6 +27,8 @@ import {
   type IGameEvent,
   type IInitiativeOrderSetPayload,
   type IInitiativeRolledPayload,
+  type IMovementDeclaredPayload,
+  type IMovementInterruptedPayload,
   type IPhaseChangedPayload,
   type IAttackDeclaredPayload,
   type IPhysicalAttackDeclaredPayload,
@@ -35,6 +38,11 @@ import {
   type IPSRResolvedPayload,
   type IUnitFellPayload,
   type IUnitDestroyedPayload,
+  type IIndirectFireForwardObserverPayload,
+  type IIndirectFireSpotterLostPayload,
+  type IIndirectFireSpotterSelectedPayload,
+  type IViewedSpotterPayload,
+  UNSEEN_SPOTTER_NAME,
 } from '@/types/gameplay';
 import { plural } from '@/utils/formatting/plural';
 import { shotsOfMode } from '@/utils/gameplay/autocannonModes';
@@ -108,12 +116,15 @@ const EVENT_ICON_BY_TYPE: Partial<
   [GameEventType.MovementDeclared]: 'movement',
   [GameEventType.MovementInvalid]: 'movement',
   [GameEventType.MovementLocked]: 'movement',
+  [GameEventType.MovementInterrupted]: 'movement',
   [GameEventType.FacingChanged]: 'movement',
   [GameEventType.RuntimeMovementStateChanged]: 'movement',
   [GameEventType.AttackDeclared]: 'attack',
   [GameEventType.AttackLocked]: 'attack',
   [GameEventType.AttacksRevealed]: 'attack',
   [GameEventType.AttackResolved]: 'attack',
+  [GameEventType.HexAttackDeclared]: 'attack',
+  [GameEventType.HexAttackResolved]: 'attack',
   [GameEventType.PhysicalAttackDeclared]: 'attack',
   [GameEventType.PhysicalAttackResolved]: 'attack',
   [GameEventType.DamageApplied]: 'damage',
@@ -182,7 +193,7 @@ function formatInitiativeRolled(event: IGameEvent): IEventFormatParts {
 }
 
 /** What each kind of move reads as. */
-export const MOVED: Partial<Record<string, string>> = {
+const MOVED: Partial<Record<string, string>> = {
   [MovementType.Stationary]: 'Stood still',
   [MovementType.Walk]: 'Walked',
   [MovementType.Run]: 'Ran',
@@ -191,16 +202,55 @@ export const MOVED: Partial<Record<string, string>> = {
   [MovementType.Jump]: 'Jumped',
 };
 
+/** How a declared move went, such as "Walked partly backwards". */
+export function movedText({
+  movementType,
+  backward,
+  backwardHexes,
+}: Pick<
+  IMovementDeclaredPayload,
+  'movementType' | 'backward' | 'backwardHexes'
+>): string {
+  const way = backward
+    ? ' backwards'
+    : backwardHexes
+      ? ' partly backwards'
+      : '';
+  return `${MOVED[movementType] ?? 'Moved'}${way}`;
+}
+
 function formatMovementDeclared(event: IGameEvent): IEventFormatParts {
-  const payload = event.payload as {
-    unitId: string;
-    movementType: string;
-    mpUsed: number;
-    backward?: true;
-  };
+  const payload = event.payload as IMovementDeclaredPayload;
   return {
     unitId: payload.unitId,
-    text: `${MOVED[payload.movementType] ?? 'Moved'}${payload.backward ? ' backwards' : ''} (${payload.mpUsed} MP)`,
+    text: `${movedText(payload)} (${payload.mpUsed} MP)`,
+  };
+}
+
+/** Why a declared move ended early, and after how many hexes. */
+export const STOPPED: Record<IMovementInterruptedPayload['cause'], string> = {
+  fall: 'Fell while moving',
+  skid: 'Skidded',
+  sideslip: 'Sideslipped',
+  'bog-down': 'Bogged down while moving',
+};
+
+/** The hexes of a move that ended early; a slide counts those driven too. */
+export function stoppedAfter({
+  cause,
+  hexesMoved,
+}: Pick<IMovementInterruptedPayload, 'cause' | 'hexesMoved'>): string {
+  const slid = cause === 'skid' || cause === 'sideslip';
+  return `${plural(hexesMoved, 'hex', 'hexes')}${slid ? ' in all' : ''}`;
+}
+
+function formatMovementInterrupted(event: IGameEvent): IEventFormatParts {
+  const stop = event.payload as IMovementInterruptedPayload;
+  const { unitId, cause, hexesMoved } = stop;
+  const how = STOPPED[cause] ?? 'Stopped while moving';
+  return {
+    unitId,
+    text: hexesMoved === undefined ? how : `${how} (${stoppedAfter(stop)})`,
   };
 }
 
@@ -246,9 +296,20 @@ function formatAttackDeclared(
         : '';
     })
     .join('');
-  const [aimed] = [payload, ...(payload.weaponAttacks ?? [])].flatMap(
-    ({ aimedLocation }) => aimedLocation ?? [],
-  );
+  // Weapons may aim apart, so every location aimed at is named once.
+  const aimed = Array.from(
+    new Set(
+      [payload, ...(payload.weaponAttacks ?? [])].flatMap(
+        ({ aimedLocation }) => aimedLocation ?? [],
+      ),
+    ),
+    (location) => `the ${recordSheetWeaponLocationLabels(location).full}`,
+  ).join(' and ');
+  const calls = (payload.weaponAttacks ?? [])
+    .flatMap(({ weaponName, calledShotDirection: at }) =>
+      at ? [`, ${weaponName} called ${at}`] : [],
+    )
+    .join('');
   // A target this viewer cannot name is left out, not shown as an id.
   const target =
     payload.targetId && unitName(payload.targetId) !== payload.targetId
@@ -256,7 +317,7 @@ function formatAttackDeclared(
       : '';
   return {
     unitId: payload.attackerId,
-    text: `Aimed ${plural(payload.weapons.length, 'weapon')}${target}, needs ${payload.toHitNumber}+${modes}${aimed ? `, aimed at the ${humanLocation(aimed)}` : ''}`,
+    text: `Aimed ${plural(payload.weapons.length, 'weapon')}${target}, needs ${payload.toHitNumber}+${modes}${calls}${aimed ? `, aimed at ${aimed}` : ''}`,
   };
 }
 
@@ -523,15 +584,14 @@ function formatIndirectFireSpotterSelected(
   event: IGameEvent,
   { unitName }: IEventFormatContext,
 ): IEventFormatParts {
-  const payload = event.payload as {
-    attackerId: string;
-    spotterId: string;
-    weaponId: string;
-    toHitPenalty: number;
-  };
+  const payload =
+    event.payload as IViewedSpotterPayload<IIndirectFireSpotterSelectedPayload>;
+  const spotter = payload.spotterId
+    ? unitName(payload.spotterId)
+    : UNSEEN_SPOTTER_NAME;
   return {
     unitId: payload.attackerId,
-    text: `Indirect fire: spotted by ${unitName(payload.spotterId)} (+${payload.toHitPenalty} TN)`,
+    text: `Indirect fire: spotted by ${spotter} (+${payload.toHitPenalty} TN)`,
   };
 }
 
@@ -551,13 +611,14 @@ function formatIndirectFireForwardObserver(
   event: IGameEvent,
   { unitName }: IEventFormatContext,
 ): IEventFormatParts {
-  const payload = event.payload as {
-    attackerId: string;
-    spotterId: string;
-  };
+  const payload =
+    event.payload as IViewedSpotterPayload<IIndirectFireForwardObserverPayload>;
+  const observer = payload.spotterId
+    ? `Forward Observer ${unitName(payload.spotterId)}`
+    : 'an unseen Forward Observer';
   return {
     unitId: payload.attackerId,
-    text: `Indirect fire: Forward Observer ${unitName(payload.spotterId)} cancels walking penalty`,
+    text: `Indirect fire: ${observer} cancels walking penalty`,
   };
 }
 
@@ -565,14 +626,14 @@ function formatIndirectFireSpotterLost(
   event: IGameEvent,
   { unitName }: IEventFormatContext,
 ): IEventFormatParts {
-  const payload = event.payload as {
-    attackerId: string;
-    spotterId: string;
-    reason: string;
-  };
+  const payload =
+    event.payload as IViewedSpotterPayload<IIndirectFireSpotterLostPayload>;
+  const spotter = payload.spotterId
+    ? `spotter ${unitName(payload.spotterId)}`
+    : UNSEEN_SPOTTER_NAME;
   return {
     unitId: payload.attackerId,
-    text: `Indirect fire: spotter ${unitName(payload.spotterId)} lost — attack misses (${payload.reason})`,
+    text: `Indirect fire: ${spotter} lost — attack misses (${payload.reason})`,
   };
 }
 
@@ -604,6 +665,7 @@ const EVENT_FORMATTERS: Partial<Record<GameEventType, EventFormatter>> = {
   [GameEventType.InitiativeOrderSet]: formatInitiativeOrder,
   [GameEventType.MovementDeclared]: formatMovementDeclared,
   [GameEventType.MovementLocked]: orderLock('Movement locked'),
+  [GameEventType.MovementInterrupted]: formatMovementInterrupted,
   [GameEventType.AttackLocked]: formatAttackLocked,
   [GameEventType.PhysicalAttackLocked]: orderLock('Melee locked'),
   [GameEventType.MovementInvalid]: formatMovementInvalid,
@@ -611,6 +673,10 @@ const EVENT_FORMATTERS: Partial<Record<GameEventType, EventFormatter>> = {
     formatRuntimeMovementStateChanged,
   [GameEventType.AttackDeclared]: formatAttackDeclared,
   [GameEventType.AttackResolved]: formatAttackResolved,
+  [GameEventType.HexAttackResolved]: (event, { unitName }) => ({
+    ...formatCondition(event, unitName)!,
+    icon: (event.payload as { hit: boolean }).hit ? 'attack' : 'miss',
+  }),
   [GameEventType.PhysicalAttackDeclared]: formatPhysicalAttackDeclared,
   [GameEventType.PhysicalAttackResolved]: formatPhysicalAttackResolved,
   [GameEventType.DamageApplied]: formatDamageApplied,

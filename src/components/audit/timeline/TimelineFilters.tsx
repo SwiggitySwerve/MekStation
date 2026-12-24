@@ -1,12 +1,14 @@
-/** The one row above a timeline: search, category, dates. */
+/** The one row above a timeline: search, category, dates, saved searches. */
 import React, { useMemo, useState } from 'react';
 
 import type { ITimelineFilters } from '@/hooks/audit';
 import type { IBaseEvent } from '@/types/events';
 
 import { Button, Checkbox, Input, SearchField, Select } from '@/components/ui';
+import { daysBefore, recentDays } from '@/hooks/audit/useSavedSearches';
 
 import { eventTypeLabel } from './EventTimelineItem';
+import { SavedSearches } from './SavedSearches';
 
 interface TimelineFiltersProps {
   readonly filters: ITimelineFilters;
@@ -15,9 +17,10 @@ interface TimelineFiltersProps {
   readonly events: readonly IBaseEvent[];
   /** Today in the campaign, as an ISO day; without it no dates are offered. */
   readonly campaignToday?: string;
+  /** Lets the player keep these filters under a name. */
+  readonly keepSearches?: boolean;
 }
 
-const DAY_MS = 86_400_000;
 const DATES = [
   { value: '', label: 'All Dates' },
   { value: '7', label: 'Last 7 Days' },
@@ -25,9 +28,6 @@ const DATES = [
   { value: '365', label: 'Last Year' },
   { value: 'custom', label: 'Custom Range' },
 ];
-
-const daysBefore = (today: string, days: number): string =>
-  new Date(Date.parse(today) - days * DAY_MS).toISOString().slice(0, 10);
 
 function CampaignDates({
   dates,
@@ -39,13 +39,9 @@ function CampaignDates({
   readonly onChange: (dates: ITimelineFilters['campaignDates']) => void;
 }): React.ReactElement {
   const [isCustom, setIsCustom] = useState(false);
-  const recent = DATES.find(
-    ({ value }) =>
-      Number(value) &&
-      !dates?.to &&
-      dates?.from === daysBefore(today, Number(value)),
-  );
-  const value = isCustom || (dates && !recent) ? 'custom' : recent?.value;
+  const recent = recentDays(dates, today);
+  const value =
+    isCustom || (dates && !recent) ? 'custom' : recent && String(recent);
   return (
     <>
       <div className="min-w-36 flex-1 sm:max-w-44">
@@ -89,17 +85,27 @@ export function TimelineFilters({
   onChange,
   events,
   campaignToday,
+  keepSearches = false,
 }: TimelineFiltersProps): React.ReactElement {
+  const { types, searchQuery, campaignDates, rootEventsOnly } = filters;
+  // A picked search can name a type that no event here has.
   const categories = useMemo(
     () => [
       { value: '', label: 'All Categories' },
-      ...[...new Set(events.map(({ type }) => type))]
+      ...[...new Set([...events.map(({ type }) => type), ...(types ?? [])])]
         .map((type) => ({ value: type, label: eventTypeLabel(type) }))
         .sort((a, b) => a.label.localeCompare(b.label)),
     ],
-    [events],
+    [events, types],
   );
-  const { types, searchQuery, campaignDates, rootEventsOnly } = filters;
+  // Picking a search redraws the dates, so an open custom range closes.
+  const [picks, setPicks] = useState(0);
+  const isFiltered = !!(
+    searchQuery ||
+    types ||
+    campaignDates ||
+    rootEventsOnly
+  );
   return (
     <div
       className="mb-4 flex flex-wrap items-center gap-2"
@@ -129,6 +135,7 @@ export function TimelineFilters({
       </div>
       {campaignToday && (
         <CampaignDates
+          key={picks}
           dates={campaignDates}
           today={campaignToday}
           onChange={(dates) => onChange({ ...filters, campaignDates: dates })}
@@ -143,13 +150,24 @@ export function TimelineFilters({
           }
         />
       )}
-      {(searchQuery || types || campaignDates || rootEventsOnly) && (
+      {isFiltered && (
         <Button
           variant="ghost"
           onClick={() => onChange({ context: filters.context })}
         >
           Clear Filters
         </Button>
+      )}
+      {keepSearches && (
+        <SavedSearches
+          filters={filters}
+          canSave={isFiltered}
+          campaignToday={campaignToday}
+          onPick={(picked) => {
+            setPicks((count) => count + 1);
+            onChange({ context: filters.context, ...picked });
+          }}
+        />
       )}
     </div>
   );

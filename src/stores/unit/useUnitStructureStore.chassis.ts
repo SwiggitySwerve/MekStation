@@ -21,7 +21,10 @@ import { syncFrankenStructureToChassis } from '@/utils/construction/structureCal
 
 import type { UnitSliceSetFn } from './unitSliceTypes';
 
-import { applyTonnageChange } from './useUnitStructureStore.helpers';
+import {
+  applyTonnageChange,
+  fitHeatSinks,
+} from './useUnitStructureStore.helpers';
 
 export interface ChassisActions {
   setTonnage: (tonnage: number) => void;
@@ -41,6 +44,7 @@ export function createChassisActions(set: UnitSliceSetFn): ChassisActions {
           newTonnage: tonnage,
           engineRating: state.engineRating,
           engineType: state.engineType,
+          gyroType: state.gyroType,
           cockpitType: state.cockpitType,
           enhancement: state.enhancement,
           techBase: state.techBase,
@@ -63,7 +67,14 @@ export function createChassisActions(set: UnitSliceSetFn): ChassisActions {
                 ? GyroType.STANDARD
                 : state.gyroType,
           engineRating,
-          equipment,
+          // The new engine may hold more or fewer heat sinks.
+          equipment: fitHeatSinks(
+            equipment,
+            engineRating,
+            state.engineType,
+            state.heatSinkType,
+            state.heatSinkCount,
+          ),
           ...(state.frankenStructure !== undefined
             ? {
                 frankenStructure: syncFrankenStructureToChassis(

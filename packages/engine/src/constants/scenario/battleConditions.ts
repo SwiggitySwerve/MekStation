@@ -1,11 +1,14 @@
 /**
- * The light, weather, wind and gravity a battle can be set up with, and what
- * each does. The rules live in `environmentalModifiers.ts` and
- * `movementStepCost.ts`; the texts here only tell the player about them.
+ * The light, weather, wind, gravity, air pressure and temperature a battle can
+ * be set up with, and what each does. The rules live in
+ * `environmentalModifiers.ts`, `movementStepCost.ts` and
+ * `runtimeCapability.ts`; the texts here only tell the player about them.
  */
 import type {
+  AtmosphereCondition,
   IEnvironmentalConditions,
   LightCondition,
+  TemperatureCondition,
   WindCondition,
 } from '@/types/gameplay';
 
@@ -126,6 +129,35 @@ export const WIND_OPTIONS: readonly IConditionOption<WindCondition>[] = [
   },
 ];
 
+/** Thinner air than this needs hull breaches, which battles do not have yet. */
+export const ATMOSPHERE_OPTIONS: readonly IConditionOption<AtmosphereCondition>[] =
+  [
+    { value: 'standard', label: 'Standard', effect: 'No effect.' },
+    {
+      value: 'thin',
+      label: 'Thin',
+      effect:
+        'Hovercraft, VTOLs and WiGEs lose 2 MP, and a partial wing lifts and cools less.',
+    },
+  ];
+
+export const TEMPERATURE_OPTIONS: readonly IConditionOption<TemperatureCondition>[] =
+  [
+    { value: 'normal', label: 'Normal', effect: 'No effect.' },
+    {
+      value: 'extreme_heat',
+      label: 'Extreme Heat',
+      effect:
+        'Heat sinks remove 2 less heat a turn, vehicles and ProtoMechs lose 2 MP and infantry platoons cannot fight.',
+    },
+    {
+      value: 'extreme_cold',
+      label: 'Extreme Cold',
+      effect:
+        'Heat sinks remove 2 more heat a turn, vehicles and ProtoMechs lose 2 MP and infantry platoons cannot fight.',
+    },
+  ];
+
 /** MegaMek 48fcb2f64 PlanetaryConditionsDialog.java accepts the same range. */
 export const GRAVITY_RANGE = { min: 0.1, max: 10 } as const;
 
@@ -156,9 +188,8 @@ export function battleConditions(
 export function describeBattleConditions(
   conditions: Partial<IEnvironmentalConditions> | undefined,
 ): string {
-  const { light, wind, gravity, ...weather } = battleConditions(
-    conditions ?? {},
-  );
+  const { light, wind, gravity, atmosphere, temperature, ...weather } =
+    battleConditions(conditions ?? {});
   const label = <T extends string>(
     options: readonly IConditionOption<T>[],
     chosen: T,
@@ -168,6 +199,10 @@ export function describeBattleConditions(
     label(WEATHER_OPTIONS, chosenWeather(weather)),
     ...(wind === 'none' ? [] : [label(WIND_OPTIONS, wind)]),
     ...(gravity === 1 ? [] : [`${gravity} G`]),
+    ...(atmosphere === 'thin' ? ['Thin Air'] : []),
+    ...(temperature === 'normal'
+      ? []
+      : [label(TEMPERATURE_OPTIONS, temperature)]),
   ];
   return parts.filter(Boolean).join(', ');
 }

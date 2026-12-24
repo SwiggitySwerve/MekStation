@@ -131,6 +131,7 @@ it('does not place pod equipment into a preserved fixed mount during compaction'
   const result = compactEquipmentSlots(
     before.equipment,
     before.engineType,
+    before.engineRating,
     before.gyroType,
     before.configuration,
   );

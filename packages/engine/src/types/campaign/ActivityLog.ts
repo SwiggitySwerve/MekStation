@@ -167,6 +167,13 @@ export interface IDayEventActivityPayload {
   readonly severity: 'info' | 'warning' | 'critical';
 }
 
+/** Ids of what an entry is about, for links to it. */
+export interface IActivityAbout {
+  readonly pilotId?: string;
+  readonly unitId?: string;
+  readonly matchId?: string;
+}
+
 /**
  * Common fields on every IActivityLogEntry. Carried inline by each
  * union member so the discriminant `category` is at the top level
@@ -185,6 +192,13 @@ interface IActivityLogEntryBase {
   readonly message: string;
   /** Campaign the entry belongs to; absent on entries saved without it. */
   readonly campaignId?: string;
+  /**
+   * Id of the entry that brought this one, where its writer knew it. The cause
+   * may have been trimmed from the log since.
+   */
+  readonly causedBy?: string;
+  /** The person, unit or battle the entry is about, where it is one. */
+  readonly about?: IActivityAbout;
 }
 
 /** Per-category discriminated union member. */

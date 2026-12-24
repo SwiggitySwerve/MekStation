@@ -6,13 +6,13 @@ import type {
 
 import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { runPhysicalAttackForUnit } from '@/simulation/runner/phases/physicalAttackTurn';
 import { GameEventType, GamePhase } from '@/types/gameplay';
 import { createRecoveredGridFromSession } from '@/utils/gameplay/sessionTerrain';
 
 import { chooseAIPhysicalAttack } from '../aiPhysicalAttack';
 import { toAIUnitState } from '../GameEngine.helpers';
 import { catalogBattle } from './catalogBattle';
+import { runPhysicalAttackForUnit } from './runPhysicalAttackForUnit';
 
 export function closeQuarters(attacker: string, target: string) {
   const battle = catalogBattle(attacker, 1, target);

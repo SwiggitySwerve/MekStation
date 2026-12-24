@@ -3,6 +3,10 @@
  * Extracted from GameSessionInterfaces.ts to keep focused type modules under the lint line cap.
  */
 
+import type {
+  IFallOnUnit,
+  IPhysicalDisplacement,
+} from './GameSessionAttackEvents';
 import type { MovementAnimationMode } from './GameSessionCoreTypes';
 import type {
   Facing,
@@ -39,6 +43,13 @@ export interface IMovementDeclaredPayload {
   readonly path?: readonly IHexCoordinate[];
   /** The unit walked backwards. Absent on every other move. */
   readonly backward?: true;
+  /**
+   * Path indexes entered backwards in a move that also went forwards (see
+   * `movement/mixedMove.ts`). Absent on every other move.
+   */
+  readonly backwardHexes?: readonly number[];
+  /** A vehicle's driver tried to shake a swarming squad off with this move. */
+  readonly shakeOffSwarm?: true;
   /** MP spent */
   readonly mpUsed: number;
   /** Heat generated */
@@ -47,6 +58,11 @@ export interface IMovementDeclaredPayload {
   readonly standUpSucceeded?: boolean;
   readonly standUpMode?: StandUpMode;
   readonly hullDownExitAttempt?: boolean;
+  /**
+   * A later order of a turn whose move a fall ended: `mpUsed` and `hexesMoved`
+   * count the whole turn; `heatGenerated` is only what this order adds.
+   */
+  readonly afterFall?: true;
   readonly hullDownEntryAttempt?: boolean;
   readonly goProneAttempt?: boolean;
   readonly conversionStepCount?: number;
@@ -56,7 +72,8 @@ export interface IMovementDeclaredPayload {
   /**
    * Per `enrich-movement-declared-with-chain-and-displacement` (movement-system
    * delta — Movement Decomposition Fields): total hex transitions in the
-   * move (`path.length - 1`). Equals the count of forward + backward +
+   * move (`path.length - 1`; in a mixed move only those since the last change
+   * between forwards and backwards). Equals the count of forward + backward +
    * lateral + jump steps that result in a hex-position change. Optional
    * for legacy event-stream compat.
    */
@@ -86,6 +103,31 @@ export interface IMovementDeclaredPayload {
    * compat. Discriminated union keyed on `kind`.
    */
   readonly steps?: readonly IMovementStep[];
+}
+
+/**
+ * A move that ended before its declared end. It follows the `MovementDeclared`
+ * it corrects, which stays as ordered; MP and heat stay as declared.
+ */
+export interface IMovementInterruptedPayload {
+  readonly unitId: string;
+  readonly cause: 'fall' | 'skid' | 'sideslip' | 'bog-down';
+  /** Where the unit is now. */
+  readonly at: IHexCoordinate;
+  readonly facing: Facing;
+  /** Hexes really entered, in a mixed move since its last change of gear. */
+  readonly hexesMoved: number;
+  /**
+   * MP really spent up to where the move stopped; the declaration keeps the
+   * order's `mpUsed`. Absent in battles saved before it was recorded.
+   */
+  readonly mpSpent?: number;
+  /** Every hex really entered, origin first; `at` may be another one. */
+  readonly path: readonly IHexCoordinate[];
+  /** Units pushed out of the hex the unit ended in. */
+  readonly displaced?: readonly IPhysicalDisplacement[];
+  /** The unit dropped two or more levels onto another one. */
+  readonly fallOnUnit?: IFallOnUnit;
 }
 
 export interface IMovementInvalidPayload {
@@ -257,6 +299,12 @@ export type UnitOrder = (typeof UNIT_ORDERS)[number];
 export interface IUnitOrderGivenPayload {
   readonly unitId: string;
   readonly order: UnitOrder;
+}
+
+/** The unit links with `peerId`'s network, or leaves its own when null. */
+export interface IC3NetworkChosenPayload {
+  readonly unitId: string;
+  readonly peerId: string | null;
 }
 
 export interface IFacingChangedPayload {

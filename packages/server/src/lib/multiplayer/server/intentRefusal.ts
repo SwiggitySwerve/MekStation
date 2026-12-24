@@ -13,7 +13,7 @@ import { logger } from '@/utils/logger';
 export const INTENT_REFUSAL_REASONS = {
   BAD_ENVELOPE: 'Invalid message.',
   PROTOCOL_VIOLATION: 'Invalid protocol message.',
-  INVALID_INTENT: 'Intent could not be applied.',
+  INVALID_INTENT: 'That order is not possible now.',
   UNKNOWN_INTENT: 'Unsupported intent.',
   UNKNOWN_MATCH: 'Match is closed.',
   AUTH_REJECTED: 'Intent is not authorized.',
@@ -107,6 +107,8 @@ export function rejectAuditedIntent(
   viewer: IAuthorizedViewer,
   code: Extract<IServerMessage, { kind: 'Error' }>['code'],
   reason: string,
+  /** Words the sender may read in place of the general ones. */
+  shown?: string,
 ): readonly IServerMessage[] {
   ctx.commandRejectionAudit?.recordCommandRejection({
     viewer,
@@ -115,12 +117,10 @@ export function rejectAuditedIntent(
     intent: envelope.intent,
     occurredAt: nowIso(),
   });
-  const err = intentRefusalMessage(
-    ctx.matchId,
-    code,
-    reason,
-    envelope.intentId,
-  );
+  const err = {
+    ...intentRefusalMessage(ctx.matchId, code, reason, envelope.intentId),
+    ...(shown === undefined ? {} : { reason: shown }),
+  };
   ctx.sendRefusal(err);
   return [err];
 }

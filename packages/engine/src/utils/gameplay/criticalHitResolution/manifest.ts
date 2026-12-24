@@ -1,10 +1,10 @@
 import {
   type EngineType,
-  getEngineDefinition,
   getEngineSideTorsoSlots,
 } from '@/types/construction/EngineType';
 import { GyroType, getGyroDefinition } from '@/types/construction/GyroType';
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
+import { getEngineCTSlots } from '@/utils/construction/engineCalculations';
 
 import type {
   CombatLocation,
@@ -268,6 +268,7 @@ const fixedSlots = (
 
 interface IStructuralCriticalSlotOptions {
   readonly engineType: EngineType;
+  readonly engineRating: number;
   readonly gyroType?: GyroType;
   readonly isSuperheavy?: boolean;
 }
@@ -280,8 +281,10 @@ interface IStructuralCriticalSlotOptions {
 export function buildStructuralCriticalSlotManifest(
   options: IStructuralCriticalSlotOptions,
 ): CriticalSlotManifest {
-  const engine = getEngineDefinition(options.engineType);
-  const ctEngineSlots = engine?.ctSlots ?? 6;
+  const ctEngineSlots = getEngineCTSlots(
+    options.engineRating,
+    options.engineType,
+  );
   const sideTorsoSlots = getEngineSideTorsoSlots(
     options.engineType,
     options.isSuperheavy,
@@ -330,4 +333,32 @@ export function normalizeLocation(location: CombatLocation): string {
     default:
       return location;
   }
+}
+
+/** The manifest with the slot a critical hit destroyed marked so. */
+export function markCriticalSlotManifestEntryDestroyed(
+  manifest: CriticalSlotManifest | undefined,
+  payload: {
+    readonly slotIndex: number;
+    readonly destroyed: boolean;
+  },
+  location: string,
+): CriticalSlotManifest | undefined {
+  if (!manifest || !payload.destroyed) {
+    return manifest;
+  }
+
+  const slots = manifest[location];
+  if (!slots) {
+    return manifest;
+  }
+
+  return {
+    ...manifest,
+    [location]: slots.map((slot) =>
+      slot.slotIndex === payload.slotIndex
+        ? { ...slot, destroyed: true }
+        : slot,
+    ),
+  };
 }

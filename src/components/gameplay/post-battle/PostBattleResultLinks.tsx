@@ -14,6 +14,7 @@
 
 import Link from 'next/link';
 
+import { buttonClasses } from '@/components/ui';
 import { useQuickGameStore } from '@/stores/useQuickGameStore';
 
 const QUICK_GAME_RESULTS_HREF = '/gameplay/quick';
@@ -43,8 +44,7 @@ export interface PostBattleResultLinksProps {
   readonly testIdPrefix: string;
 }
 
-const LINK_CLASS =
-  'text-text-theme-secondary inline-flex min-h-[44px] items-center px-3 py-2 text-sm hover:underline';
+const LINK_CLASS = buttonClasses('ghost');
 
 export function PostBattleResultLinks({
   matchId,
@@ -56,6 +56,7 @@ export function PostBattleResultLinks({
     <div className="flex flex-wrap items-center justify-center gap-2">
       {showQuickGameResults ? (
         <Link
+          prefetch={false}
           href={QUICK_GAME_RESULTS_HREF}
           className={LINK_CLASS}
           data-testid={`${testIdPrefix}-quick-game-results`}
@@ -64,6 +65,7 @@ export function PostBattleResultLinks({
         </Link>
       ) : null}
       <Link
+        prefetch={false}
         href={matchReplayHref(matchId)}
         className={LINK_CLASS}
         data-testid={`${testIdPrefix}-watch-replay`}

@@ -134,7 +134,7 @@ export interface IAerospace extends IAerospaceUnit {
   /** Has bomb bay */
   readonly hasBombBay: boolean;
 
-  /** Bomb capacity (tons) */
+  /** Bomb capacity: a unit file gives the number of bays; the editor labels it tons */
   readonly bombCapacity: number;
 
   /** Current bomb load */
@@ -202,7 +202,7 @@ export interface IConventionalFighter extends IAerospaceUnit {
   /** Has bomb bay */
   readonly hasBombBay: boolean;
 
-  /** Bomb capacity (tons) */
+  /** Bomb capacity: a unit file gives the number of bays; the editor labels it tons */
   readonly bombCapacity: number;
 }
 

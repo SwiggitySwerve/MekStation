@@ -300,7 +300,7 @@ describe('D-1 — campaign persistence round-trip (save → reload seam)', () =>
     useCampaignStore()
       .getState()
       .updateCampaign({
-        finances: { transactions: [], balance: new Money(100_000) },
+        finances: { transactions: [], balance: new Money(1_000_000) },
       });
     addAcquisitionRequest({
       partName: 'PPC',

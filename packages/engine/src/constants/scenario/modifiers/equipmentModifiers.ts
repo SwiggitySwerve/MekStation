@@ -1,4 +1,5 @@
 import { ModifierEffect, ScenarioObjectiveType } from '@/types/scenario';
+import { MINEFIELD_CHOICES } from '@/utils/gameplay/minefields/minefieldSetting';
 
 import { defineBattleModifier } from './modifierDefinition';
 
@@ -23,7 +24,7 @@ export const MINEFIELD = defineBattleModifier({
       mineDamage: 10,
       deploymentZone: 'center',
     },
-    minefields: { count: 8, density: 10 },
+    minefields: MINEFIELD_CHOICES[0].setting,
   },
   tags: ['hazard', 'mines', 'difficulty'],
 });

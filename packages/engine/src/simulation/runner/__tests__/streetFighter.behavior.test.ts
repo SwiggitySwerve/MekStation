@@ -130,9 +130,14 @@ describe('Street Fighter in the simulator', () => {
           ).toBe(true);
         }
 
-        // The other pilot still fights after shooting.
-        for (const reply of declaredBy(turn, 'opponent-1'))
+        // The other pilot still punches and kicks after shooting; only a charge
+        // or a jump onto a target comes first.
+        for (const reply of declaredBy(turn, 'opponent-1')) {
+          const { attackType: kind } =
+            reply.payload as IPhysicalAttackDeclaredPayload;
+          if (kind === 'charge' || kind === 'dfa') continue;
           expect(turn.indexOf(reply)).toBeGreaterThan(firstShot);
+        }
       }
     }
     expect(early).toBeGreaterThan(0);

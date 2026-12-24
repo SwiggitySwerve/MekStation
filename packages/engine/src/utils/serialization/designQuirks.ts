@@ -171,6 +171,8 @@ export function mountedWeaponQuirks(
     return mounts.some(
       (mount) =>
         mount.equipmentId.split(':', 1)[0] === id ||
+        // A save names the mount for display; its id is the file's name.
+        mount.equipmentId.toLowerCase() === name.toLowerCase() ||
         plain(mount.name) === plain(name) ||
         plain(mount.equipmentId) === plain(name),
     );

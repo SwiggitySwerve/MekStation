@@ -39,9 +39,9 @@ export function distanceToEdge(
 ): number {
   switch (edge) {
     case 'north':
-      return mapRadius - position.r;
-    case 'south':
       return position.r - -mapRadius;
+    case 'south':
+      return mapRadius - position.r;
     case 'east':
       return mapRadius - position.q;
     case 'west':

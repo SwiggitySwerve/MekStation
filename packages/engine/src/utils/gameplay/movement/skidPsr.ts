@@ -13,6 +13,7 @@ import {
   hasTerrainFeature,
   terrainAt,
   terrainFeaturesFromTag,
+  terrainPilotingModifier,
 } from './terrainFeatureQueries';
 import { isPavementSurfaceFeature } from './terrainRules';
 
@@ -84,13 +85,23 @@ export function planSkiddingPSRs(
   ) {
     return [];
   }
+  const features = terrainFeaturesFromTag(
+    terrainAt(context.grid, context.step.at),
+  );
+  // Ice that is not also a paved surface adds its own +4 (checkSkid,
+  // Entity.java:9486-9489).
+  const ice =
+    hasTerrainFeature(features, TerrainType.Ice) &&
+    !features.some(
+      (feature) => feature.level > 0 && isPavementSurfaceFeature(feature),
+    );
   return [
     createSkiddingPSR(
       context.unitId,
       context.step.index,
       calculateMovementBeforeSkidModifier(
         countHexesMovedBeforeStep(context.steps, context.step.index),
-      ),
+      ) + (ice ? terrainPilotingModifier(features) : 0),
     ),
   ];
 }
@@ -124,7 +135,7 @@ function countHexesMovedBeforeStep(
   ).length;
 }
 
-function calculateMovementBeforeSkidModifier(distance: number): number {
+export function calculateMovementBeforeSkidModifier(distance: number): number {
   return movementBeforeSkidModifiers.find(([min]) => distance > min)?.[1] ?? -1;
 }
 

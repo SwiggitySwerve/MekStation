@@ -2,7 +2,7 @@
  * Tests for supplemental MegaMek verifier mass details/hints in VehicleStatusBar.
  *
  * Local 0.01 t assessment, remaining space, status color, and validity stay unchanged;
- * the existing `Weight Free` status item tooltip (`title`) surfaces the MegaMek
+ * the existing `Weight` status item tooltip (`title`) surfaces the MegaMek
  * verifier rounded tonnage only for supported `TestTank` vehicles/VTOLs when it
  * differs from the local allocated value.
  */
@@ -171,7 +171,7 @@ describe('formatVehicleWeightHint', () => {
 });
 
 describe('VehicleStatusBar MegaMek verifier tooltip integration', () => {
-  it('surfaces MegaMek verifier hint in full and compact layouts for combat tanks while leaving local assessment unchanged', () => {
+  it('surfaces MegaMek verifier hint on the weight item for combat tanks while leaving local assessment unchanged', () => {
     // 50 t tracked fusion 100: engine 4.5 + controls 2.5 + structure 5 = 12 t fixed.
     // + 37.75 t payload => 49.75 t exact (0.25 t free locally, 50.0 t verifier).
     catalog.set('payload-sm1a', makeItem('payload-sm1a', 37.75));
@@ -193,31 +193,18 @@ describe('VehicleStatusBar MegaMek verifier tooltip integration', () => {
       equipment: [makeMount('payload-sm1a')],
     });
 
-    const full = render(
+    render(
       <VehicleStoreContext.Provider value={store}>
         <VehicleStatusBar />
       </VehicleStoreContext.Provider>,
     );
-    const weightRoot = screen.getByText('Weight Free')
-      .parentElement as HTMLElement;
-    expect(weightRoot.children[1].textContent).toBe('0.25 t');
-    expect(weightRoot.children[2].textContent).toBe('1%');
+    const weightRoot = screen.getByText('Weight').parentElement as HTMLElement;
+    expect(weightRoot.children[1].textContent).toBe('49.75');
+    expect(weightRoot.children[2].textContent).toBe('/ 50.0 t');
     expect(weightRoot).toHaveAttribute(
       'title',
       '49.75 t of 50.0 t used; MegaMek verifier: 50.0 t',
     );
-    full.unmount();
-
-    const compact = render(
-      <VehicleStoreContext.Provider value={store}>
-        <VehicleStatusBar compact />
-      </VehicleStoreContext.Provider>,
-    );
-    expect(screen.getByText('0.25 t free')).toHaveAttribute(
-      'title',
-      '49.75 t of 50.0 t used; MegaMek verifier: 50.0 t',
-    );
-    compact.unmount();
   });
 
   it('flags verifier overweight divergence on a locally passing 50.004 t combat tank without failing local validity', () => {
@@ -245,16 +232,17 @@ describe('VehicleStatusBar MegaMek verifier tooltip integration', () => {
         <VehicleStatusBar />
       </VehicleStoreContext.Provider>,
     );
-    const weightRoot = screen.getByText('Weight Free')
-      .parentElement as HTMLElement;
-    expect(weightRoot.children[1].textContent).toBe('0.0 t');
-    expect(weightRoot.children[1]).toHaveClass('text-green-400');
+    const weightRoot = screen.getByText('Weight').parentElement as HTMLElement;
+    expect(weightRoot.children[1].textContent).toBe('50.0');
+    expect(weightRoot.children[2].textContent).toBe('/ 50.0 t');
+    expect(weightRoot.children[1]).toHaveClass('text-text-theme-primary');
     expect(weightRoot).toHaveAttribute(
       'title',
       '50.0 t of 50.0 t used; MegaMek verifier: 50.5 t (overweight)',
     );
-    const validRoot = screen.getByText('Checks').parentElement as HTMLElement;
-    expect(validRoot.children[1].textContent).toBe('OK');
+    expect(
+      screen.getByRole('button', { name: /^Review vehicle checks/ }),
+    ).toHaveAccessibleName('Review vehicle checks, Ready');
   });
 
   it('surfaces MegaMek verifier hint for combat VTOLs and omits it for support vehicles', () => {
@@ -283,7 +271,7 @@ describe('VehicleStatusBar MegaMek verifier tooltip integration', () => {
         <VehicleStatusBar />
       </VehicleStoreContext.Provider>,
     );
-    expect(screen.getByText('Weight Free').parentElement).toHaveAttribute(
+    expect(screen.getByText('Weight').parentElement).toHaveAttribute(
       'title',
       '19.75 t of 20.0 t used; MegaMek verifier: 20.0 t',
     );
@@ -317,8 +305,7 @@ describe('VehicleStatusBar MegaMek verifier tooltip integration', () => {
       </VehicleStoreContext.Provider>,
     );
     const svTitle =
-      screen.getByText('Weight Free').parentElement?.getAttribute('title') ??
-      '';
+      screen.getByText('Weight').parentElement?.getAttribute('title') ?? '';
     expect(svTitle).toContain('of 20.0 t used');
     expect(svTitle).not.toContain('MegaMek verifier');
   });

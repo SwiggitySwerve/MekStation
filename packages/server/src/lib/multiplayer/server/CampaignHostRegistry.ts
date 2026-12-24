@@ -33,7 +33,10 @@ import {
   PRODUCTION_PROPOSAL_TIMEOUT_MS,
 } from '@/lib/multiplayer/server/CampaignGmArbiter';
 import { CampaignMatchHost } from '@/lib/multiplayer/server/CampaignMatchHost';
-import { participationIsFresh } from '@/lib/multiplayer/server/campaignParticipationFreshness';
+import {
+  participationIsFresh,
+  savedCampaignStaysHome,
+} from '@/lib/multiplayer/server/campaignParticipationFreshness';
 import { CampaignSyncSession } from '@/lib/multiplayer/server/CampaignSyncSession';
 
 import type { CampaignEventStoreDurability } from './getCampaignEventStore';
@@ -169,13 +172,16 @@ class CampaignHostRegistryEntry implements ICampaignHostRegistryEntry {
     // lost a mech to it is no longer ready, and saying so here rather
     // than storing a flag means no invalidation path can forget to.
     const { rosterUnits, forceUnits } = this.host.getState();
+    const staysHome = savedCampaignStaysHome(this.campaignId);
     return missionParticipation({
       picks: this.missionForces,
       missionId,
       matchId: this.matchId,
       gameMasterId: this.hostPlayerId,
       forceUnits: forceUnits ?? {},
-    }).filter((record) => participationIsFresh(record, rosterUnits ?? {}));
+    }).filter((record) =>
+      participationIsFresh(record, rosterUnits ?? {}, staysHome),
+    );
   };
 
   advanceRevision = (next: number): void => {

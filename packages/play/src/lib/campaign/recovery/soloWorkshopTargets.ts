@@ -11,6 +11,7 @@ import type {
   IUnitMaxState,
 } from '@/types/campaign/UnitCombatState';
 
+import { ratedEngine } from '@/lib/unit-cost/ratedEngine';
 import { itemAt } from '@/utils/indexed';
 
 import {
@@ -59,7 +60,11 @@ function validWork(ticket: IRepairTicket, reference: IRepairTicket): boolean {
     ticket.partsRequired.length === reference.partsRequired.length &&
     ticket.partsRequired.every(
       (part) =>
-        part.partId === itemAt(reference.partsRequired, 0).partId &&
+        (part.partId === itemAt(reference.partsRequired, 0).partId ||
+          // A ticket from before engines had ratings asks for the plain part.
+          (part.partId === reference.componentName &&
+            ratedEngine(itemAt(reference.partsRequired, 0).partId) !==
+              undefined)) &&
         part.quantity === points &&
         typeof part.matched === 'boolean' &&
         (!part.matched || !!part.matchedFromInventoryId),

@@ -175,8 +175,88 @@ describe('MechBay', () => {
     expect(
       screen.getByTestId(`mech-bay-maintenance-${second.unitId}`),
     ).toHaveTextContent('Quality: D (Standard). Not checked yet.');
+    rerender(
+      <MechBay
+        units={SAMPLE_ROSTER_UNITS}
+        repairBay={[]}
+        campaignId="c1"
+        qualityNamesReversed
+        maintenanceByUnitId={{
+          [first.unitId]: {
+            quality: PartQuality.A,
+            cycleDays: 0,
+            lastCheck: {
+              date: '3025-01-08',
+              maintained: true,
+              shiftHours: 1,
+              roll: 2,
+              targetNumber: 9,
+              qualityBefore: PartQuality.B,
+            },
+          },
+        }}
+      />,
+    );
+    expect(
+      screen.getByTestId(`mech-bay-maintenance-${first.unitId}`),
+    ).toHaveTextContent('Quality: F (Worst).');
+    expect(
+      screen.getByTestId(`mech-bay-maintenance-${first.unitId}`),
+    ).toHaveTextContent('was E.');
     rerender(bay());
     expect(screen.queryByText(/Quality:/)).not.toBeInTheDocument();
+  });
+
+  it('shows one damage of an older save, and several of one check', () => {
+    const [first, second] = SAMPLE_ROSTER_UNITS;
+    const kept = (
+      damage: NonNullable<IUnitMaintenance['lastCheck']>['damage'],
+    ): IUnitMaintenance => ({
+      quality: PartQuality.D,
+      cycleDays: 0,
+      lastCheck: {
+        date: '3025-01-08',
+        maintained: true,
+        shiftHours: 1,
+        roll: 2,
+        targetNumber: 9,
+        qualityBefore: PartQuality.D,
+        damage,
+      },
+    });
+    render(
+      <MechBay
+        units={SAMPLE_ROSTER_UNITS}
+        repairBay={[]}
+        campaignId="c1"
+        maintenanceByUnitId={{
+          [first.unitId]: kept({
+            kind: 'armor',
+            location: 'left_arm',
+            points: 2,
+          }),
+          [second.unitId]: kept([
+            { kind: 'armor', location: 'head', points: 1 },
+            { kind: 'armor', location: 'left_arm', points: 2 },
+            { kind: 'structure', location: 'right_arm', points: 4, lost: true },
+            {
+              kind: 'component',
+              location: 'left_torso',
+              points: 1,
+              name: 'Medium Laser',
+            },
+          ]),
+        }}
+      />,
+    );
+    expect(
+      screen.getByTestId(`mech-bay-maintenance-${first.unitId}`),
+    ).toHaveTextContent('no change, 2 armor (Left Arm).');
+    expect(
+      screen.getByTestId(`mech-bay-maintenance-${second.unitId}`),
+    ).toHaveTextContent(
+      'no change, 3 armor (Head, Left Arm), Right Arm destroyed, Medium Laser broken (Left Torso).',
+    );
   });
 
   it('provides a Repair Bay drill-down link per row', () => {

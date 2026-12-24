@@ -2,6 +2,7 @@ import React, { createContext, useContext } from 'react';
 
 import type { CampaignCustomizerRouteState } from '@/lib/campaign/customizer/campaignCustomizerRoute';
 import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjection';
+import type { UnitState } from '@/unit-editor/unitState';
 import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 
 export interface CampaignCustomizerSession {
@@ -9,6 +10,8 @@ export interface CampaignCustomizerSession {
   readonly unit: IRosterUnitProjection;
   readonly campaignName: string;
   readonly currentConfiguration: MechBuildConfig;
+  /** The unit's own design as opened; null for a unit that has none. */
+  readonly openedDesign: UnitState | null;
   readonly returnHref: string;
 }
 

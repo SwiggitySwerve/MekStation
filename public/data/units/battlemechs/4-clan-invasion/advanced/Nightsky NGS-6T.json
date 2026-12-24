@@ -193,5 +193,6 @@
   "source": "TR:3085S,TR:CI",
   "weaponQuirks": {
     "RA:4:Hatchet": ["mod_weapons"]
-  }
+  },
+  "fullHeadEjection": true
 }

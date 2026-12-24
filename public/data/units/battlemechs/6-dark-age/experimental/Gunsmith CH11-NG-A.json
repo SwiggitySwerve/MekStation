@@ -188,5 +188,6 @@
       "TARGETING": "Jalastar"
     }
   },
-  "role": "Striker"
+  "role": "Striker",
+  "fullHeadEjection": true
 }

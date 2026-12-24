@@ -18,7 +18,7 @@
 import type { ResultType } from '@/types/common/result';
 import type { IUnitIndexEntry } from '@/types/unit/UnitIndex';
 
-import { Era } from '@/types/enums/Era';
+import { Era, getUnitEra } from '@/types/enums/Era';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { getWeightClass, type WeightClass } from '@/types/enums/WeightClass';
@@ -96,6 +96,8 @@ export interface CustomUnitRow {
   is_fixed_wing_support?: unknown;
   editor_aerospace_sub_type?: unknown;
   editor_is_fixed_wing_support?: unknown;
+  /** Listed rows only: the design's year, which decides the listed era. */
+  year?: unknown;
   id: string;
   chassis: string;
   variant: string;
@@ -141,7 +143,8 @@ export function mapCustomUnitRowToIndexEntry(
     variant: row.variant,
     tonnage: row.tonnage,
     ...unitTechFields(row.tech_base),
-    era: row.era as Era,
+    // The list shows the year's era; the record keeps the saved string.
+    era: getUnitEra(row.year, row.era as Era) as Era,
     rulesLevel: row.rules_level as RulesLevel,
     unitType: row.unit_type,
     weightClass: getSavedCustomUnitWeightClass({

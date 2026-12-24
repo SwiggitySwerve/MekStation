@@ -6,6 +6,7 @@ import type { IWeaponIdentityCandidate } from './criticalWeaponManifestStatus';
 import { createAttackInvalidEvent } from './gameEvents';
 import { appendEvent } from './gameSessionEvents';
 import { canFireInSameHex } from './infantry/ranged';
+import { chargingAttackerAttackDetails } from './physicalAttacks/chargeAndFire';
 import { sessionCombatState } from './unitRosterTypes';
 import {
   weaponAttackDistance,
@@ -181,6 +182,31 @@ export function invalidateEvadingAttackerAttack(
           weaponId,
           details,
         ),
+      ),
+    session,
+  );
+}
+
+export function invalidateChargingAttackerAttack(
+  session: IGameSession,
+  attackerId: string,
+  targetId: string,
+  weaponIds: readonly string[],
+): IGameSession | null {
+  const attacker = session.currentState.units[attackerId];
+  if (!attacker?.madeMovementAttackThisTurn) return null;
+
+  const details = chargingAttackerAttackDetails(attackerId);
+  const eventWeaponIds = weaponIds.length > 0 ? weaponIds : [undefined];
+  return eventWeaponIds.reduce(
+    (currentSession, weaponId) =>
+      appendAttackInvalid(
+        currentSession,
+        attackerId,
+        targetId,
+        'AttackerCharging',
+        details,
+        weaponId,
       ),
     session,
   );

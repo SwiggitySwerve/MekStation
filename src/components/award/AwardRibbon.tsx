@@ -35,9 +35,9 @@ interface AwardRibbonProps {
 
 const sizeConfig = {
   sm: {
-    badge: 'w-6 h-6 text-[10px]',
+    badge: 'w-6 h-6 text-xs',
     gap: 'gap-1',
-    overflow: 'text-[10px] px-1.5',
+    overflow: 'text-xs px-1.5',
   },
   md: {
     badge: 'w-8 h-8 text-xs',

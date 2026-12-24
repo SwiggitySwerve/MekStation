@@ -179,5 +179,6 @@
   },
   "mulId": 3375,
   "role": "Sniper",
-  "source": "TR:3085,BattleCorps"
+  "source": "TR:3085,BattleCorps",
+  "fullHeadEjection": true
 }

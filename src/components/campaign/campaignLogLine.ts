@@ -49,6 +49,8 @@ const MESSAGE_KINDS: readonly (readonly [
     /^(?:Received [\d,.]+ C-|Final payment for contract|Contract ".*" final payment)/,
     'moneyIn',
   ],
+  [/^Kept the wreck of /, 'salvage'],
+  [/ was lost in battle\. The employer offers /, 'destroyed'],
   [/^Sold /, 'sold'],
   [/^(?:Bought|Purchased) /, 'bought'],
   [/^Hired /, 'hired'],
@@ -58,11 +60,13 @@ const MESSAGE_KINDS: readonly (readonly [
   [/^Repair blocked for /, 'repair', 'failed'],
   [/^Refit to .* completed\b/, 'refit', 'done'],
   [/^Refit to /, 'refit'],
-  [/^Allocated .* of salvage/, 'salvage'],
+  [/^(?:Allocated .* of salvage|Salvage allocation )/, 'salvage'],
   [/^Everyone earned .* experience/, 'experience'],
   [/^Jumped to /, 'travel'],
   [/ promoted\b/, 'promoted'],
   [/ recovered$/, 'healed'],
+  [/ was killed in battle$/, 'killed'],
+  [/ was wounded in battle \(/, 'wounded'],
   [/ destroyed$/, 'destroyed'],
 ];
 
@@ -74,6 +78,9 @@ const WORD_KINDS: readonly (readonly [RegExp, LogKind])[] = [
   [/^Spent (?=[\d,.]+ C-)/, 'moneyOut'],
   [/^Received (?=[\d,.]+ C-)/, 'moneyIn'],
   [/^Daily costs: /, 'date'],
+  [/(?<=^(?:Daily|Monthly) )salaries(?= for )/, 'salary'],
+  [/(?<=^Daily )maintenance(?= for )/, 'maintenance'],
+  [/^Salvage allocation (?=.* corrected by the GM\.$)/, 'salvage'],
   [/^Travel fees: /, 'travel'],
   [/^Loan (?:re)?payment(?::? |$)/, 'loan'],
   [/^Sold /, 'sold'],
@@ -90,6 +97,8 @@ const WORD_KINDS: readonly (readonly [RegExp, LogKind])[] = [
   [/(?<=\()balance (?=-?[\d,.]+ C-)/, 'balance'],
   [/(?<=^Battle recorded: .*, )contract paid /, 'moneyIn'],
   [/ recovered$/, 'healed'],
+  [/ was killed in battle$/, 'killed'],
+  [/ was wounded in battle(?= \()/, 'wounded'],
   [/ destroyed$/, 'destroyed'],
 ];
 const WORDS = new RegExp(

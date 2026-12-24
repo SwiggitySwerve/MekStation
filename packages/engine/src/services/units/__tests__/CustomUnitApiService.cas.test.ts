@@ -77,3 +77,30 @@ describe('CustomUnitApiService.save baseVersion', () => {
     ).resolves.toEqual({ success: false, error: 'Conflict' });
   });
 });
+
+describe('CustomUnitApiService.revert baseVersion', () => {
+  it('sends the base version the page was showing', async () => {
+    respond(200, { success: true, data: { id: 'custom-1', version: 4 } });
+    await new CustomUnitApiService().revert('custom-1', 1, undefined, 3);
+    expect(sentBody()).toEqual({ baseVersion: 3 });
+  });
+
+  it('keeps the conflict code and the current version of a 409', async () => {
+    respond(409, {
+      success: false,
+      kind: 'conflict',
+      currentVersion: 5,
+      error: { message: 'Unit changed', errorCode: 'VERSION_CONFLICT' },
+    });
+    await expect(
+      new CustomUnitApiService().revert('custom-1', 1, undefined, 3),
+    ).resolves.toEqual({
+      success: false,
+      error: {
+        message: 'Unit changed',
+        errorCode: 'VERSION_CONFLICT',
+        currentVersion: 5,
+      },
+    });
+  });
+});

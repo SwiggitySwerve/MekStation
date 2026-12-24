@@ -5,10 +5,7 @@ export {
 } from './InteractiveSession.actions.attack';
 export type { IVolleyGroup } from './InteractiveSession.actions.attack';
 export type { IApplyAttackInput } from './InteractiveSession.actions.attackTypes';
-export {
-  applyInteractiveSessionLegAttack,
-  applyInteractiveSessionSwarmFire,
-} from './InteractiveSession.actions.battleArmor';
+export { applyInteractiveSessionLegAttack } from './InteractiveSession.actions.battleArmor';
 export type { IBALegAttackSquadDef } from './InteractiveSession.actions.battleArmor';
 export {
   applyInteractiveSessionMovement,

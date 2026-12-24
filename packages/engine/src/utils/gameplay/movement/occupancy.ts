@@ -9,6 +9,7 @@ import type {
 
 import { coordToKey, hexNeighbors } from '../hexMath';
 import { groundedDropShipFootprint } from '../unitFootprint';
+import { depthUnderSurface } from './fallDrop';
 import { leavesMovementOrigin } from './movementAccess';
 import {
   isGroundedDropShipOccupant,
@@ -101,6 +102,24 @@ function occupiedHexes(
   return hexes;
 }
 
+/**
+ * Mark every hex under a landed DropShip. A DropShip is never displaced, and
+ * nothing is displaced into one (MegaMek 48fcb2f64, Compute.java:985-992,
+ * 1025-1029). Returns the same grid when none stands on the board.
+ */
+export function gridWithGroundedDropShips(
+  grid: IHexGrid,
+  units: UnitCollection,
+): IHexGrid {
+  const keys = Object.values(units)
+    .filter(isGroundedDropShipOccupant)
+    .flatMap((ship) => groundedDropShipFootprint(ship.position))
+    .map(coordToKey);
+  return keys.length > 0
+    ? { ...grid, groundedDropShipHexes: new Set(keys) }
+    : grid;
+}
+
 export function gridForForcedMovement(
   grid: IHexGrid,
   units: UnitCollection,
@@ -113,14 +132,17 @@ export function gridForForcedMovement(
       group.map(({ unit }) => unit.id),
     );
   return {
-    ...grid,
+    ...gridWithGroundedDropShips(grid, units),
     hexes: occupiedHexes(grid, occupants),
     movementOccupancy: undefined,
     displacementOccupants,
   };
 }
 
-/** Coordinates supplied directly by a caller still need the same landing rule as the map. */
+/**
+ * Coordinates supplied directly by a caller still need the same landing rule as
+ * the map. Without `grid` every hex counts as dry, which only refuses more.
+ */
 export function canDeclareGroundRoute(
   state: IGameState,
   mover: IUnitGameState,
@@ -128,6 +150,7 @@ export function canDeclareGroundRoute(
   jumping: boolean,
   path?: readonly IHexCoordinate[],
   capabilities?: CapabilityLookup,
+  grid?: IHexGrid,
 ): boolean {
   if (!state.sequencedTurns || !leavesMovementOrigin(mover.position, to, path))
     return true;
@@ -138,6 +161,7 @@ export function canDeclareGroundRoute(
       actor,
       occupants.get(coordToKey(hex)) ?? [],
       state,
+      grid ? depthUnderSurface(grid, hex) : 0,
     );
   if (!jumping) {
     if (!at(mover.position).canLeaveStart) return false;
@@ -169,7 +193,8 @@ export function gridWithUnitOccupants(
   const actor = travellingActor(mover, capabilities, rules);
   const byHex = new Map<string, IMovementStackingDecision>();
   for (const [key, group] of occupants) {
-    byHex.set(key, movementStackingDecision(actor, group, rules));
+    const depth = depthUnderSurface(grid, hexes.get(key)!.coord);
+    byHex.set(key, movementStackingDecision(actor, group, rules, depth));
   }
   if (isGroundedDropShipOccupant(mover)) {
     // The ship must be able to land in every covered hex. Check the

@@ -1,87 +1,76 @@
+import type { Badge } from '@/components/ui';
+
 import { WeightClass } from '@/types/enums/WeightClass';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 export const ITEMS_PER_PAGE = 36;
 
-export const UNIT_TYPE_CONFIG: Record<
-  string,
-  { label: string; badgeVariant: string; color: string }
-> = {
+type UnitTypeDisplay = {
+  label: string;
+  badgeVariant: React.ComponentProps<typeof Badge>['variant'];
+};
+
+export const UNIT_TYPE_CONFIG: Record<string, UnitTypeDisplay> = {
   [UnitType.BATTLEMECH]: {
     label: 'BattleMech',
     badgeVariant: 'emerald',
-    color: 'bg-emerald-500',
   },
   [UnitType.OMNIMECH]: {
     label: 'OmniMech',
     badgeVariant: 'teal',
-    color: 'bg-teal-500',
   },
   [UnitType.INDUSTRIALMECH]: {
     label: 'IndustrialMech',
     badgeVariant: 'slate',
-    color: 'bg-surface-raised',
   },
   [UnitType.PROTOMECH]: {
     label: 'ProtoMech',
     badgeVariant: 'violet',
-    color: 'bg-violet-500',
   },
   [UnitType.VEHICLE]: {
     label: 'Vehicle',
     badgeVariant: 'amber',
-    color: 'bg-amber-500',
   },
-  [UnitType.VTOL]: { label: 'VTOL', badgeVariant: 'sky', color: 'bg-sky-500' },
+  [UnitType.VTOL]: { label: 'VTOL', badgeVariant: 'sky' },
   [UnitType.SUPPORT_VEHICLE]: {
     label: 'Support Vehicle',
     badgeVariant: 'slate',
-    color: 'bg-surface-raised',
   },
   [UnitType.AEROSPACE]: {
     label: 'Aerospace',
     badgeVariant: 'cyan',
-    color: 'bg-cyan-500',
   },
   [UnitType.CONVENTIONAL_FIGHTER]: {
     label: 'Conv. Fighter',
     badgeVariant: 'sky',
-    color: 'bg-sky-400',
   },
   [UnitType.SMALL_CRAFT]: {
     label: 'Small Craft',
-    badgeVariant: 'indigo',
-    color: 'bg-indigo-500',
+    badgeVariant: 'blue',
   },
   [UnitType.DROPSHIP]: {
     label: 'DropShip',
     badgeVariant: 'fuchsia',
-    color: 'bg-fuchsia-500',
   },
   [UnitType.JUMPSHIP]: {
     label: 'JumpShip',
     badgeVariant: 'purple',
-    color: 'bg-purple-500',
   },
   [UnitType.WARSHIP]: {
     label: 'WarShip',
     badgeVariant: 'rose',
-    color: 'bg-rose-500',
   },
   [UnitType.SPACE_STATION]: {
     label: 'Space Station',
     badgeVariant: 'pink',
-    color: 'bg-pink-500',
   },
   [UnitType.INFANTRY]: {
     label: 'Infantry',
     badgeVariant: 'lime',
-    color: 'bg-lime-500',
   },
   [UnitType.BATTLE_ARMOR]: {
     label: 'Battle Armor',
     badgeVariant: 'yellow',
-    color: 'bg-yellow-500',
   },
 };
 
@@ -133,17 +122,9 @@ export const WEIGHT_CLASS_CONFIG: Record<
   },
 };
 
-export function getUnitTypeDisplay(unitType: string): {
-  label: string;
-  badgeVariant: string;
-  color: string;
-} {
+export function getUnitTypeDisplay(unitType: string): UnitTypeDisplay {
   return (
-    UNIT_TYPE_CONFIG[unitType] || {
-      label: unitType,
-      badgeVariant: 'slate',
-      color: 'bg-surface-raised',
-    }
+    UNIT_TYPE_CONFIG[unitType] || { label: unitType, badgeVariant: 'slate' }
   );
 }
 

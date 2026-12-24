@@ -552,6 +552,7 @@ export function buildEditableMechBVInput(mech: IEditableMech): UnitData {
     ...(source?.riscHeatSinkOverrideKit === true && {
       riscHeatSinkOverrideKit: true,
     }),
+    ...(source?.fullHeadEjection === true && { fullHeadEjection: true }),
     ...(source?.sourceDefinition && {
       sourceDefinition: source.sourceDefinition,
     }),

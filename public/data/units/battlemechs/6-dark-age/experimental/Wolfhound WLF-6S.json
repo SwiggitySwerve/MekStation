@@ -186,5 +186,6 @@
   },
   "mulId": 8223,
   "role": "Striker",
-  "source": "RG17"
+  "source": "RG17",
+  "fullHeadEjection": true
 }

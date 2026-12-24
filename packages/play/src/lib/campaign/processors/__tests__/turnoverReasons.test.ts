@@ -18,6 +18,14 @@ import {
 
 const DAY = '3030-02-01T00:00:00.000Z';
 
+/** A campaign from before salaries by role and by skill had options. */
+const OLD_SALARIES: Partial<ICampaignOptions> = {
+  baseSalaryMekPilot: undefined,
+  baseSalaryDoctor: undefined,
+  baseSalaryAdministrator: undefined,
+  salaryExperienceRule: undefined,
+};
+
 /** Everyone leaves: no roll reaches the target number. */
 function leaveDay(
   people: readonly ICampaignRosterEntry[],
@@ -52,12 +60,14 @@ function leaveDay(
   };
 }
 
-// Ten years of service, 30 years old, Regular: no reason of their own.
+// Ten years of service, 30 years old, Regular, from a great house: no reason
+// of their own.
 const person = (overrides: Partial<ICampaignRosterEntry> = {}) =>
   makeRosterPilot('p1', {
     hireDate: new Date('3020-01-01T00:00:00Z'),
     birthDate: '3000-01-01',
     agedTo: 30,
+    originFaction: 'Davion',
     experienceLevel: MarketExperienceLevel.REGULAR,
     ...overrides,
   });
@@ -79,7 +89,7 @@ it.each<[string, Partial<ICampaignRosterEntry>, Record<string, number>]>([
   [
     'elite',
     { experienceLevel: MarketExperienceLevel.ELITE },
-    { 'Skill Desirability': 2 },
+    { 'Skill Desirability': 2, 'Unit Rating': -1 },
   ],
   [
     'green',
@@ -93,7 +103,7 @@ it.each<[string, Partial<ICampaignRosterEntry>, Record<string, number>]>([
       agedTo: 55,
       experienceLevel: MarketExperienceLevel.ELITE,
     },
-    { Age: 3 },
+    { Age: 3, 'Unit Rating': -1 },
   ],
   ['very old', { birthDate: '2955-01-01', agedTo: 75 }, { Age: 5 }],
   [
@@ -147,7 +157,7 @@ it('counts big profit shares and life in a pirate band', () => {
     leaveDay([person()], { useShareSystem: true, sharesPercent: 20 }).reasons,
   ).toEqual({});
   expect(
-    leaveDay([person()], {}, { campaignType: CampaignType.PIRATE }).reasons,
+    leaveDay([person()], {}, { factionId: CampaignType.PIRATE }).reasons,
   ).toEqual({ 'Pirate Band': 1 });
 });
 
@@ -172,7 +182,7 @@ it('counts missing office staff only when that is on', () => {
 });
 
 it('pays from the real salary, and nothing to someone who breaks a contract', () => {
-  const roleBased = { useRoleBasedSalaries: true };
+  const roleBased = { ...OLD_SALARIES, useRoleBasedSalaries: true };
   // Low target numbers keep them from deserting: 2d6 is below 13, not below 9.
   const options = { ...roleBased, turnoverFixedTargetNumber: 13 };
   const pay = (overrides: Partial<ICampaignRosterEntry>, extra = {}) => {
@@ -218,6 +228,7 @@ it('pays a second job in the monthly salaries', () => {
     resetCampaignDays([person({ secondaryRole })]);
     const { campaign } = playDay({
       ...createCampaign('Payday', 'mercenary', {
+        ...OLD_SALARIES,
         useRoleBasedSalaries: true,
         useTurnover: false,
       }),

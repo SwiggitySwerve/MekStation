@@ -15,17 +15,23 @@ import {
   type IMovementCapability,
 } from '@/types/gameplay/HexGridInterfaces';
 import { applyAirMekLandingControlPSR } from '@/utils/gameplay/airMekLandingPsr';
+import {
+  appendShakeOffSwarm,
+  shakeOffSwarmMoveBlockedReason,
+  shakeOffSwarmMpCost,
+} from '@/utils/gameplay/battlearmor/swarmShakeOff';
 import { d6RollerFromDice, roll2d6 } from '@/utils/gameplay/diceTypes';
 import { createRuntimeMovementStateChangedEvent } from '@/utils/gameplay/gameEvents';
 import {
   attemptStandUp,
   declareMovement,
   lockMovement,
+  lockMovementUnlessMovingOn,
 } from '@/utils/gameplay/gameSession';
 import { appendEvent } from '@/utils/gameplay/gameSession';
 import { appendInteractiveMovementTerrainEffects } from '@/utils/gameplay/gameSessionMovementTerrain';
+import { createD6Roller } from '@/utils/gameplay/gameSessionPSRResolution';
 import {
-  calculateMovementHeat,
   getMaxMP,
   gridWithUnitOccupants,
   getHullDownEntryCost,
@@ -35,20 +41,18 @@ import {
   resolveRuntimeMovementCapability,
   validateCommittedMovement,
 } from '@/utils/gameplay/movement';
-import {
-  pendingAltitudeControlMovementCost,
-  type IPendingAltitudeControlMovementCost,
-} from '@/utils/gameplay/movement/altitudeControlAccounting';
+import { pendingAltitudeControlMovementCost } from '@/utils/gameplay/movement/altitudeControlAccounting';
 import { automaticWigeLandingRuntimePatch } from '@/utils/gameplay/movement/automaticWigeLanding';
-import {
-  pendingConversionMovementCost,
-  type IPendingConversionMovementCost,
-} from '@/utils/gameplay/movement/conversionAccounting';
+import { pendingConversionMovementCost } from '@/utils/gameplay/movement/conversionAccounting';
 import { pendingRuntimeMovementOptions } from '@/utils/gameplay/movement/declaredOptions';
-import { hexesEnteredAlongPath } from '@/utils/gameplay/movement/eventPath';
+import { hexesMovedSinceGearChange } from '@/utils/gameplay/movement/mixedMove';
 import { appendMovementBoosterChecks } from '@/utils/gameplay/movementBoosterCheck';
 import { movementAttemptsStandUp } from '@/utils/gameplay/standUpRules';
 
+import {
+  commitFailedStandUpMovement,
+  inPlaceWalkHeat,
+} from './InteractiveSession.actions.failedStand';
 import {
   appendInteractiveMovementInvalid,
   hullDownEntryInvalidDetails,
@@ -67,6 +71,10 @@ export interface IApplyMovementInput {
   readonly path?: readonly IHexCoordinate[];
   /** The unit walks backwards to `to`. */
   readonly backward?: boolean;
+  /** Path indexes entered backwards, for a move that mixes the two. */
+  readonly backwardHexes?: readonly number[];
+  /** The driver of a swarmed vehicle shakes the squad off with this move. */
+  readonly shakeOffSwarm?: boolean;
   /** Optional authoritative roller for stand-up PSR resolution. */
   readonly diceRoller?: DiceRoller;
   /** Normal GET_UP or TacOps CAREFUL_STAND for prone stand-up attempts. */
@@ -115,6 +123,7 @@ export function applyInteractiveSessionMovement(
     capability: movementCapability,
     path: input.path,
     backward: input.backward,
+    backwardHexes: input.backwardHexes,
     standUpMode: input.standUpMode,
     hasJustStood,
     environmentalConditions: input.session.config.environmentalConditions,
@@ -134,6 +143,41 @@ export function applyInteractiveSessionMovement(
       mpCost: validation.mpCost,
       heatGenerated: validation.heatGenerated,
     });
+  }
+
+  // Holding after a fall ends the move and keeps what the turn already did.
+  if (
+    unit.movingOnAfterFall &&
+    input.movementType === MovementType.Stationary &&
+    !input.hullDownEntryAttempt &&
+    !input.goProneAttempt
+  ) {
+    return lockMovement(input.session, input.unitId);
+  }
+
+  let shakeOffMp = 0;
+  if (input.shakeOffSwarm) {
+    const reason = shakeOffSwarmMoveBlockedReason(
+      unit,
+      movementCapability,
+      input.movementType,
+      validation.mpCost,
+    );
+    if (reason || !movementCapability) {
+      return appendInteractiveMovementInvalid({
+        session: input.session,
+        unitId: input.unitId,
+        from,
+        to: input.to,
+        facing: input.facing,
+        movementType: input.movementType,
+        reason: 'InvalidDestination',
+        details: reason ?? undefined,
+        mpCost: validation.mpCost,
+        heatGenerated: validation.heatGenerated,
+      });
+    }
+    shakeOffMp = shakeOffSwarmMpCost(unit, movementCapability);
   }
 
   if (input.hullDownEntryAttempt === true) {
@@ -254,7 +298,7 @@ export function applyInteractiveSessionMovement(
       unit,
       capability: movementCapability,
       movementType: input.movementType,
-      mpUsed: validation.mpCost,
+      mpUsed: validation.mpCost + shakeOffMp,
       heatPenalty: getHeatMovementPenalty(unit.heat),
       optionalRules: input.session.config.optionalRules,
     },
@@ -286,12 +330,20 @@ export function applyInteractiveSessionMovement(
           pendingConversion,
           pendingAltitudeControl,
         }),
+      input.movementType,
     );
     standUpSucceeded = session.events
       .slice(beforeStandEventCount)
       .some((event) => event.type === GameEventType.UnitStood);
 
-    if (!standUpSucceeded) return session;
+    // A fall that leaves the unit unable to go on ends its move.
+    if (!standUpSucceeded) {
+      return lockMovementUnlessMovingOn(
+        session,
+        input.unitId,
+        rawMovementCapability,
+      );
+    }
   }
 
   session = declareMovement(
@@ -301,12 +353,15 @@ export function applyInteractiveSessionMovement(
     input.to,
     input.facing,
     input.movementType,
-    validation.mpCost,
+    validation.mpCost + shakeOffMp,
     validation.heatGenerated,
     validation.path,
     {
       movementByUnit: input.movementByUnit,
-      backward: input.backward,
+      grid: input.grid,
+      backward: input.backward || validation.backward,
+      backwardHexes: validation.backwardHexes,
+      shakeOffSwarm: input.shakeOffSwarm,
       standUpAttempt,
       standUpSucceeded,
       standUpMode,
@@ -315,7 +370,10 @@ export function applyInteractiveSessionMovement(
         pendingConversion,
         pendingAltitudeControl,
       ),
-      hexesMoved: hexesEnteredAlongPath(validation.path),
+      hexesMoved: hexesMovedSinceGearChange(
+        validation.path,
+        validation.backwardHexes,
+      ),
     },
   );
   session = appendInteractiveMovementTerrainEffects(session, {
@@ -324,6 +382,7 @@ export function applyInteractiveSessionMovement(
     fromFacing: unit.facing,
     capability: movementCapability,
     d6Roller: d6RollerFromDice(input.diceRoller ?? roll2d6),
+    checkRoller: createD6Roller(input.diceRoller ?? roll2d6),
   });
   const automaticLandingPatch = automaticWigeLandingRuntimePatch(
     unit,
@@ -344,8 +403,23 @@ export function applyInteractiveSessionMovement(
       ),
     );
   }
-  session = lockMovement(session, input.unitId);
-  return session;
+  if (input.shakeOffSwarm) {
+    const squadId = unit.swarmedByUnitId ?? '';
+    const squad = input.session.currentState.units[squadId]?.combatState;
+    session = appendShakeOffSwarm(session, {
+      unitId: input.unitId,
+      grid: input.grid,
+      squadFlies:
+        (input.movementByUnit.get(squadId)?.jumpMP ?? 0) > 0 ||
+        (squad?.kind === 'squad' && squad.state.motion === 'vtol'),
+      d6Roller: d6RollerFromDice(input.diceRoller ?? roll2d6),
+    });
+  }
+  return lockMovementUnlessMovingOn(
+    session,
+    input.unitId,
+    rawMovementCapability,
+  );
 }
 
 export interface IApplyRuntimeMovementStateInput {
@@ -380,63 +454,4 @@ export function applyInteractiveSessionRuntimeMovementState(
     input.diceRoller,
     input.tonnageByUnit?.get(input.unitId),
   );
-}
-
-function inPlaceWalkHeat(
-  movementCapability: IMovementCapability | undefined,
-): number {
-  return calculateMovementHeat(MovementType.Walk, 0, {
-    movementMode: movementCapability?.movementMode,
-    movementHeatProfile: movementCapability?.movementHeatProfile,
-    partialWingJumpBonus: movementCapability?.partialWingJumpBonus,
-  });
-}
-
-/**
- * Emit the in-place `MovementDeclared` + `MovementLocked` pair for a failed
- * stand-up attempt. Pinned MegaMek `48fcb2f64a1b3f2d575707ce5653dad64927b587`:
- * `MoveStep.java:580`, `GetUpStep.java:62-63`, `CarefulStandStep.java:61-67`,
- * `MovePathHandler.java:1070,1234-1236,3037-3063`, `Compute.java:3055-3060,3099-3146`
- * — standing in place spends stand-up MP without entering a hex, so actual
- * distance (`delta_distance` / `hexesMoved`) MUST be recorded as `0`.
- */
-function commitFailedStandUpMovement(input: {
-  readonly session: IGameSession;
-  readonly unitId: string;
-  readonly from: IHexCoordinate;
-  readonly facing: Facing;
-  readonly movementType: MovementType;
-  readonly movementCapability: IMovementCapability;
-  readonly standUpMode: StandUpMode;
-  readonly pendingConversion: IPendingConversionMovementCost;
-  readonly pendingAltitudeControl: IPendingAltitudeControlMovementCost;
-}): IGameSession {
-  const failedStandPath: readonly IHexCoordinate[] = [input.from];
-  const spentMp =
-    getStandingCost(input.movementCapability, input.standUpMode) +
-    input.pendingConversion.mpCost +
-    input.pendingAltitudeControl.mpCost;
-  let session = declareMovement(
-    input.session,
-    input.unitId,
-    input.from,
-    input.from,
-    input.facing,
-    input.movementType,
-    spentMp,
-    inPlaceWalkHeat(input.movementCapability),
-    failedStandPath,
-    {
-      standUpAttempt: true,
-      standUpSucceeded: false,
-      standUpMode: input.standUpMode,
-      ...pendingRuntimeMovementOptions(
-        input.pendingConversion,
-        input.pendingAltitudeControl,
-      ),
-      hexesMoved: hexesEnteredAlongPath(failedStandPath),
-    },
-  );
-  session = lockMovement(session, input.unitId);
-  return session;
 }

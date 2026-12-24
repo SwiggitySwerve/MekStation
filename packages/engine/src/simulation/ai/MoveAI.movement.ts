@@ -21,6 +21,7 @@ import {
 import {
   backwardCapability,
   backwardMover,
+  mayMoveBackward,
   oppositeFacing,
 } from '@/utils/gameplay/movement/backwardMove';
 import { resolveMovementCostContextForCapability } from '@/utils/gameplay/movement/costContext';
@@ -243,7 +244,7 @@ export function getValidMoveCandidates(
 }
 
 /**
- * The walking moves plus those only a backward walk makes: the same hex with
+ * The moves plus those only a backward move makes: the same hex with
  * another facing within the MP. A hex and facing a forward walk also reaches
  * is offered once, forwards, so the unit can still charge.
  */
@@ -253,7 +254,8 @@ export function withBackwardWalks(
     typeof getValidMoveCandidates
   >
 ): readonly IMove[] {
-  if (movementType !== MovementType.Walk) return forward;
+  const backwards = backwardCapability(capability, rest[0]?.optionalRules);
+  if (!mayMoveBackward(backwards, movementType)) return forward;
   const key = ({ destination, facing }: IMove): string =>
     `${coordToKey(destination)}:${facing}`;
   const offered = new Set(forward.map(key));
@@ -261,7 +263,7 @@ export function withBackwardWalks(
     grid,
     backwardMover(position),
     movementType,
-    backwardCapability(capability),
+    backwards,
     ...rest,
   )
     .filter(({ destination }) => !hexEquals(destination, position.coord))

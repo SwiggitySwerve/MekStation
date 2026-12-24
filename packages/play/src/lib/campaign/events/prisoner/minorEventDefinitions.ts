@@ -20,13 +20,7 @@ export const MINOR_EVENT_DEFINITIONS: ReadonlyMap<
       title: 'Prisoner Argument',
       description:
         'Two prisoners got into a heated argument about who was right.',
-      effects: [
-        {
-          type: 'notification',
-          message: 'Prisoners arguing in holding area',
-          severity: 'info',
-        },
-      ],
+      effects: [],
     },
   ],
   [
@@ -35,13 +29,7 @@ export const MINOR_EVENT_DEFINITIONS: ReadonlyMap<
       type: PrisonerEventType.WILD_STORIES,
       title: 'Wild Stories',
       description: 'A prisoner entertains the guards with wild war stories.',
-      effects: [
-        {
-          type: 'notification',
-          message: 'Prisoner telling wild stories',
-          severity: 'info',
-        },
-      ],
+      effects: [],
     },
   ],
   [
@@ -51,13 +39,7 @@ export const MINOR_EVENT_DEFINITIONS: ReadonlyMap<
       title: 'Prisoner Conversations',
       description:
         'Some prisoners have been having quiet conversations about home.',
-      effects: [
-        {
-          type: 'notification',
-          message: 'Prisoners reminiscing about home',
-          severity: 'info',
-        },
-      ],
+      effects: [],
     },
   ],
   [
@@ -76,13 +58,7 @@ export const MINOR_EVENT_DEFINITIONS: ReadonlyMap<
       title: 'Prisoner Trade',
       description:
         'Prisoners have been trading personal items among themselves.',
-      effects: [
-        {
-          type: 'notification',
-          message: 'Prisoners bartering with each other',
-          severity: 'info',
-        },
-      ],
+      effects: [],
     },
   ],
   [
@@ -92,13 +68,7 @@ export const MINOR_EVENT_DEFINITIONS: ReadonlyMap<
       title: 'Veteran Prisoner',
       description:
         'A veteran prisoner shares tactical insights that impress the guards.',
-      effects: [
-        {
-          type: 'notification',
-          message: 'Veteran prisoner shares war knowledge',
-          severity: 'info',
-        },
-      ],
+      effects: [],
     },
   ],
   [
@@ -108,13 +78,7 @@ export const MINOR_EVENT_DEFINITIONS: ReadonlyMap<
       title: 'Graffiti Found',
       description:
         'Guards discover graffiti scratched into the holding cell walls.',
-      effects: [
-        {
-          type: 'notification',
-          message: 'Graffiti found in prisoner holding',
-          severity: 'info',
-        },
-      ],
+      effects: [],
     },
   ],
   [
@@ -123,13 +87,7 @@ export const MINOR_EVENT_DEFINITIONS: ReadonlyMap<
       type: PrisonerEventType.PRAYER,
       title: 'Prisoner Prayer',
       description: 'Prisoners hold a quiet prayer service together.',
-      effects: [
-        {
-          type: 'notification',
-          message: 'Prisoners holding prayer service',
-          severity: 'info',
-        },
-      ],
+      effects: [],
     },
   ],
   [
@@ -139,13 +97,7 @@ export const MINOR_EVENT_DEFINITIONS: ReadonlyMap<
       title: 'Bartering',
       description:
         'Prisoners attempt to barter with the guards for small comforts.',
-      effects: [
-        {
-          type: 'notification',
-          message: 'Prisoners trying to barter with guards',
-          severity: 'info',
-        },
-      ],
+      effects: [],
     },
   ],
   [
@@ -154,13 +106,7 @@ export const MINOR_EVENT_DEFINITIONS: ReadonlyMap<
       type: PrisonerEventType.SONGS,
       title: 'Prisoner Songs',
       description: 'The prisoners are singing their faction anthem.',
-      effects: [
-        {
-          type: 'notification',
-          message: 'Prisoners singing faction songs',
-          severity: 'info',
-        },
-      ],
+      effects: [],
     },
   ],
   [
@@ -179,13 +125,7 @@ export const MINOR_EVENT_DEFINITIONS: ReadonlyMap<
       title: 'Plotting Overheard',
       description:
         'Guards overhear prisoners plotting something. Extra watch assigned.',
-      effects: [
-        {
-          type: 'notification',
-          message: 'Prisoner plotting detected',
-          severity: 'warning',
-        },
-      ],
+      effects: [],
     },
   ],
   [
@@ -195,13 +135,7 @@ export const MINOR_EVENT_DEFINITIONS: ReadonlyMap<
       title: 'Letter Request',
       description:
         'A prisoner requests to write a letter to family. Permission granted.',
-      effects: [
-        {
-          type: 'notification',
-          message: 'Prisoner writes letter home',
-          severity: 'info',
-        },
-      ],
+      effects: [],
     },
   ],
   [
@@ -225,13 +159,7 @@ export const MINOR_EVENT_DEFINITIONS: ReadonlyMap<
       type: PrisonerEventType.PARANOIA,
       title: 'Prisoner Paranoia',
       description: 'A prisoner is showing signs of paranoia and distrust.',
-      effects: [
-        {
-          type: 'notification',
-          message: 'Prisoner showing paranoid behavior',
-          severity: 'info',
-        },
-      ],
+      effects: [],
     },
   ],
   [
@@ -240,13 +168,7 @@ export const MINOR_EVENT_DEFINITIONS: ReadonlyMap<
       type: PrisonerEventType.SINGING,
       title: 'Singing',
       description: 'A prisoner sings quietly to themselves through the night.',
-      effects: [
-        {
-          type: 'notification',
-          message: 'Prisoner singing through the night',
-          severity: 'info',
-        },
-      ],
+      effects: [],
     },
   ],
   [
@@ -255,13 +177,7 @@ export const MINOR_EVENT_DEFINITIONS: ReadonlyMap<
       type: PrisonerEventType.HOLIDAY,
       title: 'Holiday Observance',
       description: 'Prisoners observe a holiday from their faction calendar.',
-      effects: [
-        {
-          type: 'notification',
-          message: 'Prisoners observe faction holiday',
-          severity: 'info',
-        },
-      ],
+      effects: [],
     },
   ],
   [
@@ -271,13 +187,7 @@ export const MINOR_EVENT_DEFINITIONS: ReadonlyMap<
       title: 'Whispers',
       description:
         'Hushed whispers among the prisoners. Guards increase patrols.',
-      effects: [
-        {
-          type: 'notification',
-          message: 'Increased whispering among prisoners',
-          severity: 'info',
-        },
-      ],
+      effects: [],
     },
   ],
   [
@@ -287,13 +197,7 @@ export const MINOR_EVENT_DEFINITIONS: ReadonlyMap<
       title: 'Sentimental Item',
       description:
         'A prisoner clutches a photo of loved ones. Guards allow it.',
-      effects: [
-        {
-          type: 'notification',
-          message: 'Prisoner cherishes personal memento',
-          severity: 'info',
-        },
-      ],
+      effects: [],
     },
   ],
   [
@@ -303,13 +207,7 @@ export const MINOR_EVENT_DEFINITIONS: ReadonlyMap<
       title: 'Photo Discovered',
       description:
         "A prisoner's personal photo reveals information about their unit.",
-      effects: [
-        {
-          type: 'notification',
-          message: 'Intelligence found in prisoner photo',
-          severity: 'info',
-        },
-      ],
+      effects: [],
     },
   ],
 ]);

@@ -170,7 +170,7 @@ describe('UnitFolderBar', () => {
     global.fetch = originalFetch;
   });
 
-  it('counts only designs that still exist and names nested folders by path', async () => {
+  it('counts only designs that still exist, those in folders inside included', async () => {
     const lance = folder('folder-1', 'Lance', ['atlas', 'deleted-design']);
     lance.items.push({ itemId: 'locust', itemType: 'pilot' });
     fakeServer([lance, folder('folder-2', 'Scouts', ['locust'], 'folder-1')]);
@@ -179,8 +179,9 @@ describe('UnitFolderBar', () => {
 
     expect(button('All Designs 3')).toHaveAttribute('aria-pressed', 'true');
     expect(button('Not In A Folder 1')).toBeInTheDocument();
-    expect(button('Lance 1')).toBeInTheDocument();
-    expect(button('Lance / Scouts 1')).toBeInTheDocument();
+    expect(button('Lance 2')).toBeInTheDocument();
+    press('Lance 2');
+    expect(button('Scouts 1')).toBeInTheDocument();
   });
 
   it('lists the chosen folder, the unfiled designs, or all of them', async () => {
@@ -192,13 +193,15 @@ describe('UnitFolderBar', () => {
     expect(listed()).toEqual(['atlas']);
     expect(button('Lance 1')).toHaveAttribute('aria-pressed', 'true');
 
+    // Inside a folder the bar shows that folder's level only.
+    press('All Designs 3');
     press('Not In A Folder 2');
     expect(listed()).toEqual(['locust', 'hunchback']);
 
     press('All Designs 3');
     expect(listed()).toEqual(DESIGNS);
     // Once on mount and once per change, although every render made a new callback.
-    expect(onFilter).toHaveBeenCalledTimes(4);
+    expect(onFilter).toHaveBeenCalledTimes(5);
   });
 
   it('asks for no more than four folders at a time', async () => {

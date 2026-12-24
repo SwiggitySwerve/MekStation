@@ -116,12 +116,26 @@ function item(label: string): string[] {
   const root = screen.getByText(label).parentElement as HTMLElement;
   return Array.from(root.children)
     .slice(1)
+    .filter((c) => c.getAttribute('aria-hidden') !== 'true')
     .map((c) => c.textContent ?? '');
+}
+
+/** The accessible name of the checks button. */
+function checksName(): string | null {
+  return screen
+    .getByRole('button', { name: /^Review vehicle checks/ })
+    .getAttribute('aria-label');
+}
+
+/** Free tons: the design weight under the Weight cell minus the weight used. */
+function shownFree(): number {
+  const [used, design] = item('Weight');
+  return Number(design.replace(/^\/ | t$/g, '')) - Number(used);
 }
 
 function weightFree(overrides: Record<string, unknown> = {}): number {
   const { unmount } = renderBar(overrides);
-  const value = parseFloat(item('Weight Free')[0]);
+  const value = shownFree();
   unmount();
   return value;
 }
@@ -160,7 +174,10 @@ describe('VehicleStatusBar — reference unit', () => {
 
   it('exposes the unresolved converted rating with installed shielding', () => {
     renderBar({ ...TAMERLANE, engineRating: 240 });
-    expect(item('Overweight')[0]).toBe('9.0 t');
+    expect(item('Weight')).toEqual(['29.0', '/ 20.0 t']);
+    expect(screen.getByText('Weight').nextElementSibling?.className).toContain(
+      'text-red-400',
+    );
   });
 
   it('explicit no-controls removes only the one-ton control term', () => {
@@ -387,9 +404,9 @@ describe('VehicleStatusBar — turret weight', () => {
       ...SMALL_ENGINE,
     });
     expect(screen.getByText('60.0 t').className).not.toContain('text-red-400');
-    expect(
-      screen.getByText('Overweight').nextElementSibling?.className,
-    ).toContain('text-red-400');
+    expect(screen.getByText('Weight').nextElementSibling?.className).toContain(
+      'text-red-400',
+    );
   });
 });
 
@@ -502,7 +519,7 @@ describe('VehicleStatusBar — Valid', () => {
 
   it('is OK for the legal baseline', () => {
     renderBar(LEGAL);
-    expect(item('Checks')).toEqual(['OK', 'Details']);
+    expect(checksName()).toBe('Review vehicle checks, Ready');
   });
 
   it('raises no turret weight error for a turret carrying equipment', () => {
@@ -511,7 +528,7 @@ describe('VehicleStatusBar — Valid', () => {
       turret: turretConfig(),
       equipment: [inTurret('ac-10', 'eq-1')],
     });
-    expect(item('Checks')).toEqual(['OK', 'Details']);
+    expect(checksName()).toBe('Review vehicle checks, Ready');
   });
 
   it('passes an ICE vehicle with lasers, whose amplifiers the bar installs', () => {
@@ -524,7 +541,7 @@ describe('VehicleStatusBar — Valid', () => {
         mounted('medium-laser', 'eq-2'),
       ],
     });
-    expect(item('Checks')).toEqual(['OK', 'Details']);
+    expect(checksName()).toBe('Review vehicle checks, Ready');
   });
 
   it.each([
@@ -545,7 +562,7 @@ describe('VehicleStatusBar — Valid', () => {
       engineType,
       equipment: [mounted(equipmentId, 'eq-1')],
     });
-    expect(item('Checks')).toEqual(['OK', 'Details']);
+    expect(checksName()).toBe('Review vehicle checks, Ready');
   });
 });
 
@@ -556,7 +573,7 @@ describe('VehicleStatusBar — reacts to equipment moving', () => {
       equipment: [mounted('ac-10', 'eq-1')],
       ...SMALL_ENGINE,
     });
-    const before = parseFloat(item('Weight Free')[0]);
+    const before = shownFree();
     mockUseVehicleStore.mockImplementation((selector) =>
       selector({
         ...createDefaultVehicleState({
@@ -572,7 +589,7 @@ describe('VehicleStatusBar — reacts to equipment moving', () => {
       } as unknown as VehicleStore),
     );
     view.rerender(<VehicleStatusBar />);
-    expect(parseFloat(item('Weight Free')[0])).toBe(before - 1.5);
+    expect(shownFree()).toBe(before - 1.5);
   });
 });
 

@@ -2,10 +2,11 @@
  * AwardDetailModal Component
  * Modal showing full award details, requirements progress, and lore.
  */
-import React, { useEffect, useCallback } from 'react';
+import React, { useId } from 'react';
 
-import { Badge, Button } from '@/components/ui';
+import { Badge, IconButton } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { ModalOverlay } from '@/components/ui/ModalOverlay';
 import { checkAwardCriteria } from '@/lib/campaign/awards/awardCriteria';
 import { derivePilotStats } from '@/lib/campaign/awards/derivePilotStats';
 import {
@@ -84,67 +85,45 @@ export function AwardDetailModal({
   const rarityBg = getRarityBackground(award.rarity);
   const rarityRing = getRarityRingColor(award.rarity);
   const iconLetter = award.name.charAt(0).toUpperCase();
-
-  // Handle escape key
-  const handleKeyDown = useCallback(
-    (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        onClose();
-      }
-    },
-    [onClose],
-  );
-
-  useEffect(() => {
-    if (isOpen) {
-      document.addEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = 'hidden';
-    }
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = '';
-    };
-  }, [isOpen, handleKeyDown]);
+  const titleId = useId();
 
   if (!isOpen) return null;
 
+  // Its own layout (centred art and name), so the frame and not `Dialog`.
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Backdrop */}
-      <div
-        className="absolute inset-0 bg-black/70 backdrop-blur-sm"
-        onClick={onClose}
-      />
-
-      {/* Modal */}
-      <div
-        className={`bg-surface-base border-border-theme-subtle relative w-full max-w-md transform rounded-2xl border shadow-2xl transition-all duration-300 ${isOpen ? 'scale-100 opacity-100' : 'scale-95 opacity-0'} `}
-      >
+    <ModalOverlay
+      isOpen={isOpen}
+      onClose={onClose}
+      className="max-w-md"
+      ariaLabelledBy={titleId}
+    >
+      <div className="relative">
         {/* Close Button */}
-        <button
+        <IconButton
+          icon="close"
+          label="Close dialog"
           onClick={onClose}
-          className="text-text-theme-muted hover:text-text-theme-primary hover:bg-surface-raised absolute top-4 right-4 z-10 flex h-8 w-8 items-center justify-center rounded-full transition-colors"
-        >
-          <AppIcon name="close" size="control" />
-        </button>
+          className="absolute top-3 right-3 z-10"
+        />
 
         {/* Header with Icon */}
         <div className="border-border-theme-subtle relative border-b px-6 pt-8 pb-6 text-center">
           {/* Decorative glow for legendary */}
           {award.rarity === AwardRarity.Legendary && isEarned && (
-            <div className="absolute inset-0 rounded-t-2xl bg-gradient-to-b from-amber-500/10 to-transparent" />
+            <div className="absolute inset-0 rounded-t-lg bg-gradient-to-b from-amber-500/10 to-transparent" />
           )}
 
           {/* Award Icon */}
           <div
-            className={`relative inline-flex h-24 w-24 items-center justify-center rounded-full border-2 ${rarityBg} ${isEarned ? `${rarityColor} ring-4 ${rarityRing}` : 'text-text-theme-muted opacity-50'} mb-4 text-3xl font-bold uppercase`}
+            className={`relative inline-flex h-24 w-24 items-center justify-center rounded-full border-2 ${rarityBg} ${isEarned ? `${rarityColor} ring-4 ${rarityRing}` : 'text-text-theme-muted opacity-50'} mb-4 text-2xl font-bold uppercase`}
           >
             {isEarned ? iconLetter : <AppIcon name="lock" size="feature" />}
           </div>
 
           {/* Award Name */}
           <h2
-            className={`mb-2 text-xl font-bold ${isEarned ? 'text-text-theme-primary' : 'text-text-theme-muted'}`}
+            id={titleId}
+            className={`mb-2 text-lg font-bold ${isEarned ? 'text-text-theme-primary' : 'text-text-theme-muted'}`}
           >
             {isEarned ? award.name : '???'}
           </h2>
@@ -259,22 +238,12 @@ export function AwardDetailModal({
                   <p className="text-text-theme-secondary text-sm font-medium">
                     Not Yet Earned
                   </p>
-                  <p className="text-text-theme-muted text-xs">
-                    Keep playing to unlock this award!
-                  </p>
                 </div>
               </div>
             </div>
           )}
         </div>
-
-        {/* Footer */}
-        <div className="px-6 pb-6">
-          <Button variant="secondary" fullWidth onClick={onClose}>
-            Close
-          </Button>
-        </div>
       </div>
-    </div>
+    </ModalOverlay>
   );
 }

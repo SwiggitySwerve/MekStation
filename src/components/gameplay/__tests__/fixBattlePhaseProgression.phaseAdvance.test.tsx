@@ -497,7 +497,7 @@ describe('fix-battle-phase-progression Task Group 2', () => {
       renderAdoptedSession(host);
       expectSharedBattle(WIDE);
       expect(screen.getByTestId('sp-advance-phase-button')).toHaveTextContent(
-        'Roll initiative',
+        'Roll Initiative',
       );
       expect(screen.getByTestId('compact-controls')).toContainElement(
         screen.getByTestId('sp-advance-phase-button'),

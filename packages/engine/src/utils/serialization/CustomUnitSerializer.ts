@@ -306,6 +306,7 @@ function serializeCriticalSlots(
     const fixed = getFixedSlotNames(
       location,
       state.engineType,
+      state.engineRating,
       state.gyroType,
       state.armActuators,
       state.cockpitType,
@@ -570,6 +571,7 @@ export function serializeCustomVehicleState(
       state.unitType === UnitType.SUPPORT_VEHICLE,
     ),
     isTrailer: state.isTrailer,
+    ...(state.extraCrewSeats ? { extraCrewSeats: state.extraCrewSeats } : {}),
     ...statedHasNoControlSystems,
     // BLKFile.java:1290-1292 (MegaMek 48fcb2f64a1b): only support vehicles
     // serialize fuel tonnage; explicit zero stays 0, omitted stays absent.

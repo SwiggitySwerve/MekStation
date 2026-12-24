@@ -180,6 +180,18 @@ describe('physicalAttacks', () => {
       });
     });
 
+    it('disallows an attacker that sprinted', () => {
+      expect(
+        canPunch(
+          makeInput({
+            attackType: 'punch',
+            attackerSprinted: true,
+            targetDistance: 1,
+          }),
+        ),
+      ).toMatchObject({ allowed: false, reasonCode: 'AttackerSprinted' });
+    });
+
     it('disallows evading attackers across supported physical attack families', () => {
       expect(
         canPunch(

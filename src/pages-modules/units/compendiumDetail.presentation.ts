@@ -58,6 +58,8 @@ export function getCompendiumDetailPresentation(
       };
     }
     case 'gunemplacements':
+    case 'buildings':
+    case 'handheld':
       return { armor, movementStats: [] };
   }
   const exhaustive: never = family;
