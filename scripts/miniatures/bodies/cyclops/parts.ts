@@ -16,7 +16,7 @@ import {
   type Point2,
   type Vec3,
 } from '../mesh';
-import { centre, extrude } from '../shapes';
+import { centre, cutRect, extrude } from '../shapes';
 import { hull, lathe, place } from '../solids';
 
 /** Name endings of a part's right and left copy. */
@@ -34,22 +34,7 @@ export const rect = (
   [x0, z1],
 ];
 
-export const octagon = (
-  x0: number,
-  x1: number,
-  z0: number,
-  z1: number,
-  c: number,
-): Point2[] => [
-  [x0 + c, z0],
-  [x1 - c, z0],
-  [x1, z0 + c],
-  [x1, z1 - c],
-  [x1 - c, z1],
-  [x0 + c, z1],
-  [x0, z1 - c],
-  [x0, z0 + c],
-];
+export { cutRect as octagon };
 
 /** Plate with a convex outline [[x, z]] facing +Y: its face at y = thick,
  * chamfered by `bevel`, its base sunk `sink` behind y 0 so that no seam shows
@@ -74,7 +59,9 @@ export function onPlane([n, d]: Plane, at: Vec3, axis: 0 | 1 | 2): Vec3 {
   return p;
 }
 
-/** Corners of the convex solid the planes bound. */
+/** Corners of the convex solid the planes bound. plates.ts finds them face by
+ * face, in another order; the hull's triangles follow the order, so sharing
+ * that would change the bytes of the pinned file. */
 function corners(planes: readonly Plane[]): Vec3[] {
   const out: Vec3[] = [];
   for (let i = 0; i < planes.length; i++)
