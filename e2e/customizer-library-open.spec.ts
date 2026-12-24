@@ -2335,12 +2335,21 @@ test.describe('library persistence and printing', () => {
           ).toBeVisible();
         }
         await openPaperView(page);
+        // Its 56 mounts print as 12 bay rows, which fit the front page.
+        await expect(
+          shell.getByRole('img', {
+            name: /Crucible Station.* record sheet page/,
+          }),
+        ).toHaveCount(1);
+        // This station has more bays than the front page holds.
+        await library(page, 'Capitol System Defense Station', '(3051)');
+        await section(page, 'Preview');
+        await openPaperView(page);
         const images = shell.getByRole('img', {
-          name: /Crucible Station record sheet page/,
+          name: /Capitol System Defense Station.* record sheet page/,
         });
-        await expect(images.first()).toBeVisible();
-        const count = await images.count();
-        expect(count).toBeGreaterThan(1);
+        const count = 2;
+        await expect(images).toHaveCount(count);
         const source = await images
           .first()
           .evaluate((el) =>
@@ -2357,7 +2366,7 @@ test.describe('library persistence and printing', () => {
           .toBe(1);
         const capture = (await printCaptures(page))[0];
         expect(capture.sheetCount).toBe(count);
-        expect(capture.typeName).toBe('Crucible Station');
+        expect(capture.typeName).toBe('Capitol System Defense Station (3051)');
         await expectPrintWindowClosesAfterPrint(page);
         const downloadPromise = page.waitForEvent('download');
         await page
