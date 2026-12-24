@@ -4,6 +4,7 @@ import type {
   IHexGrid,
   IMovementCapability,
   IMovementDeclaredPayload,
+  IMovementStep,
   IUnitGameState,
 } from '@/types/gameplay';
 
@@ -85,8 +86,9 @@ export function planDeclaredExtremeGravity(
  * The single movement-check planner for interactive movement: the
  * running-with-damage roll (`planRunningWithDamagePSR`, on the last step)
  * first, then the sprint booster rolls (`planSprintBoosterPSRs`), then the
- * terrain effects (`planMovementTerrainEffectSteps`), the order the runner
- * queues them in. Steps come from the canonical
+ * terrain effects (`planMovementTerrainEffectSteps`). Commit rolls terrain
+ * checks where they are met (`walkMovementChecks`) and the others after the
+ * move. Steps come from the canonical
  * decomposition of the declared path. Sequenced-turn battles (producer 4)
  * use the producer-4 skid rules (`planSkiddingPSRs`).
  */
@@ -95,6 +97,24 @@ export function planInteractiveMovementChecks(
   input: IInteractiveMovementTerrainInput,
   startSequence: number,
 ): readonly IPlannedMovementTerrainEffect[] {
+  const plan = planInteractiveMovement(session, input, startSequence);
+  return [...plan.endChecks, ...plan.terrainChecks];
+}
+
+/** A declared move's steps and its checks, split by when they are rolled. */
+export interface IInteractiveMovementPlan {
+  readonly steps: readonly IMovementStep[];
+  /** Rolled after the whole move: gravity, running damage, sprint boosters. */
+  readonly endChecks: readonly IPlannedMovementTerrainEffect[];
+  /** Met on the way, in step order. */
+  readonly terrainChecks: readonly IPlannedMovementTerrainEffect[];
+}
+
+export function planInteractiveMovement(
+  session: IGameSession,
+  input: IInteractiveMovementTerrainInput,
+  startSequence: number,
+): IInteractiveMovementPlan {
   const { capability, declared, fromFacing, grid, mover } = input;
   const sessionUnit = session.units.find((unit) => unit.id === declared.unitId);
   const effectiveMover = resolveTerrainMover(mover, sessionUnit);
@@ -165,7 +185,7 @@ export function planInteractiveMovementChecks(
   });
   const lastStep = steps[steps.length - 1];
   const gravity = planDeclaredExtremeGravity(session, input);
-  return [
+  const endChecks: readonly IPlannedMovementTerrainEffect[] = [
     ...(gravity && lastStep
       ? [{ effect: { kind: 'psr' as const, psr: gravity.psr }, step: lastStep }]
       : []),
@@ -193,26 +213,27 @@ export function planInteractiveMovementChecks(
           step: lastStep,
         }))
       : []),
-    ...planMovementTerrainEffectSteps({
-      grid,
-      unitId: declared.unitId,
-      unit: effectiveMover,
-      movementType: declared.movementType,
-      movementMode: effectiveCapability?.movementMode,
-      unitHeightProfile: effectiveCapability?.unitHeightProfile,
-      optionalRules: session.config.optionalRules,
-      ...(declaredConvertingNow ? { convertingNow: true } : {}),
-      ...(session.currentState.sequencedTurns === true
-        ? {
-            sequencedTurnSkids: true,
-            ...(standingAccounting.startsAfterStanding
-              ? { startsAfterStanding: true }
-              : {}),
-          }
-        : {}),
-      steps,
-    }),
   ];
+  const terrainChecks = planMovementTerrainEffectSteps({
+    grid,
+    unitId: declared.unitId,
+    unit: effectiveMover,
+    movementType: declared.movementType,
+    movementMode: effectiveCapability?.movementMode,
+    unitHeightProfile: effectiveCapability?.unitHeightProfile,
+    optionalRules: session.config.optionalRules,
+    ...(declaredConvertingNow ? { convertingNow: true } : {}),
+    ...(session.currentState.sequencedTurns === true
+      ? {
+          sequencedTurnSkids: true,
+          ...(standingAccounting.startsAfterStanding
+            ? { startsAfterStanding: true }
+            : {}),
+        }
+      : {}),
+    steps,
+  });
+  return { steps, endChecks, terrainChecks };
 }
 
 function resolveTerrainMover(

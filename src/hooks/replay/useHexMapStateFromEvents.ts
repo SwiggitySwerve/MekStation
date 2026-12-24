@@ -48,6 +48,7 @@ import { logger } from '@/utils/logger';
 import type { UnitAccumulator } from './useHexMapStateFromEvents.tokens';
 
 import { applyGmCorrectionToToken } from './useHexMapStateFromEvents.gmCorrection';
+import { applyMovementInterruptedEvent } from './useHexMapStateFromEvents.movementInterrupted';
 import {
   applyComponentDestroyedToPips,
   applyDamageAppliedToPips,
@@ -84,6 +85,7 @@ const REPLAY_EVENT_HANDLERS: Readonly<
   [GameEventType.GameCreated]: applyGameCreatedEvent,
   [GameEventType.TerrainChanged]: applyTerrainChangedEvent,
   [GameEventType.MovementDeclared]: applyMovementDeclaredEvent,
+  [GameEventType.MovementInterrupted]: applyMovementInterruptedEvent,
   [GameEventType.DamageApplied]: applyDamageAppliedEvent,
   [GameEventType.LocationDestroyed]: applyLocationDestroyedEvent,
   [GameEventType.TransferDamage]: applyTransferDamageEvent,

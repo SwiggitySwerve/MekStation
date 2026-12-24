@@ -11,6 +11,7 @@ import type {
   IInitiativeOrderSetPayload,
   IInitiativeRolledPayload,
   IMovementDeclaredPayload,
+  IMovementInterruptedPayload,
   IPhysicalAttackResolvedPayload,
   IPilotHitPayload,
   IPSRResolvedPayload,
@@ -20,7 +21,10 @@ import type {
 import { criticalOutcome } from '@/components/gameplay/damageFeedback';
 import { damageLocationShortLabel } from '@/components/gameplay/effects/damageEffectHelpers';
 import { isCompleteSentence } from '@/components/gameplay/EventLogDisplay.conditionText';
-import { MOVED } from '@/components/gameplay/EventLogDisplay.formatters';
+import {
+  MOVED,
+  STOPPED,
+} from '@/components/gameplay/EventLogDisplay.formatters';
 import { checkName } from '@/components/gameplay/pilotingReadout';
 import { rollComparison } from '@/components/gameplay/rollReadout';
 import { deriveLabelNames } from '@/components/gameplay/tabletop/labelNames';
@@ -195,6 +199,15 @@ function rowParts(
         actor: unit(move.unitId),
         text: MOVED[move.movementType] ?? 'Moved',
         result: move.mpUsed > 0 ? `${move.mpUsed} MP` : undefined,
+      };
+    }
+    case GameEventType.MovementInterrupted: {
+      const stop = event.payload as IMovementInterruptedPayload;
+      return {
+        icon: 'movement',
+        actor: unit(stop.unitId),
+        text: STOPPED[stop.cause],
+        result: `${stop.hexesMoved} ${stop.hexesMoved === 1 ? 'hex' : 'hexes'}`,
       };
     }
     case GameEventType.AttackResolved: {

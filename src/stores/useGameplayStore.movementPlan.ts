@@ -13,6 +13,7 @@ import {
   MovementType,
   type StandUpMode,
 } from '@/types/gameplay';
+import { movementAsMade } from '@/utils/gameplay/movement/movementAsMade';
 
 import type { GetFn, SetFn } from './useGameplayStore.combatFlowTypes';
 
@@ -349,7 +350,7 @@ function enqueueCommittedMovementAnimation(args: {
   );
   if (!movementEvent) return;
 
-  const payload = movementEvent.payload as IMovementDeclaredPayload;
+  const payload = movementAsMade(args.session.events, movementEvent);
   const path = payload.path ?? args.fallbackPath;
   const mode = payload.mode ?? movementAnimationModeForType(args.fallbackMode);
   if (!mode || path.length <= 1) return;

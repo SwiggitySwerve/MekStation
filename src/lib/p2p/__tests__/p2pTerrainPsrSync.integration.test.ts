@@ -20,6 +20,7 @@ import {
   type IPSRTriggeredPayload,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
+import { diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
 import {
   advancePhase,
   appendEvent,
@@ -137,6 +138,8 @@ describe('P2P sync of interactive terrain PSRs', () => {
         movementByUnit: new Map([
           ['guest-0', { walkMP: 4, runMP: 6, jumpMP: 0 }],
         ]),
+        // The water is rolled on the way, with the host's dice: a pass.
+        diceRoller: diceRollerFromD6(() => 6),
       }),
       appendEvent: (event: IGameEvent) => {
         hostSession = appendEvent(hostSession, event);
@@ -170,22 +173,22 @@ describe('P2P sync of interactive terrain PSRs', () => {
     expect(moveEvents.map((event) => event.type)).toEqual([
       GameEventType.MovementDeclared,
       GameEventType.PSRTriggered,
+      GameEventType.PSRResolved,
       GameEventType.MovementLocked,
     ]);
     expect(moveEvents.map((event) => event.sequence)).toEqual([
       beforeMove,
       beforeMove + 1,
       beforeMove + 2,
+      beforeMove + 3,
     ]);
     expect((moveEvents[1].payload as IPSRTriggeredPayload).reasonCode).toBe(
       PSRTrigger.EnteringWater,
     );
 
-    // Live guest mirror converges with the host, PSR queued once.
+    // Live guest mirror converges with the host, PSR rolled once.
     expectConverged(hostSession, guestSession);
-    expect(guestSession.currentState.units['guest-0'].pendingPSRs).toHaveLength(
-      1,
-    );
+    expect(guestSession.currentState.units['guest-0'].pendingPSRs).toEqual([]);
 
     // Reconnect: a fresh mirror rebuilt from the replay stream converges too,
     // even with the events chunked and delivered out of order.

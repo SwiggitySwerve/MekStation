@@ -99,7 +99,7 @@ export function settleFallsOnUnits(
 }
 
 /** A vehicle or a DropShip cannot get out of the way (TWGameManager.java:9461). */
-function rollCollision(
+export function rollCollision(
   target: IUnitGameState,
   grid: IHexGrid,
   d6Roller: D6Roller,

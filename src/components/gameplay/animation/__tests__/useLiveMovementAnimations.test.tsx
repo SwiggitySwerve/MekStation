@@ -343,3 +343,52 @@ describe('useLiveMovementAnimations', () => {
     expect(useAnimationQueue.getState().isActive).toBe(false);
   });
 });
+
+describe('a move that stopped on the way', () => {
+  const stopped = {
+    id: 'evt-2',
+    sequence: 2,
+    type: GameEventType.MovementInterrupted,
+    payload: {
+      unitId: 'bot',
+      cause: 'fall',
+      at: { q: 1, r: 0 },
+      facing: Facing.South,
+      hexesMoved: 1,
+      path: [
+        { q: 0, r: 0 },
+        { q: 1, r: 0 },
+      ],
+    },
+  } as unknown as IGameEvent;
+
+  const routes = () => {
+    const queue = useAnimationQueue.getState();
+    return [...queue.active, ...queue.queue].map((entry) =>
+      entry.kind === 'movement' ? entry.path : [],
+    );
+  };
+
+  beforeEach(() => {
+    mockReducedMotion.mockReturnValue(false);
+    useAnimationQueue.getState().reset();
+  });
+
+  it.each([
+    ['with its declaration', false],
+    ['after its declaration, as a hosted match sends it', true],
+  ])('tweens only as far as the unit got when told %s', (_label, apart) => {
+    const view = renderLive([], [token('bot')]);
+    const declared = moveEvent(1, 'bot');
+    if (apart) act(() => view.rerender({ events: [declared] }));
+    act(() => view.rerender({ events: [declared, stopped] }));
+
+    expect(routes()).toEqual([
+      [
+        { q: 0, r: 0 },
+        { q: 1, r: 0 },
+      ],
+    ]);
+    view.unmount();
+  });
+});

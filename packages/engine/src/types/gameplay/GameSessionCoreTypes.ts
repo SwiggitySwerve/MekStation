@@ -89,6 +89,8 @@ export enum GameEventType {
   MovementDeclared = 'movement_declared',
   MovementInvalid = 'movement_invalid',
   MovementLocked = 'movement_locked',
+  /** A declared move ended early; corrects the `MovementDeclared` before it. */
+  MovementInterrupted = 'movement_interrupted',
   RuntimeMovementStateChanged = 'runtime_movement_state_changed',
   MovementEnhancementActivated = 'movement_enhancement_activated',
   FacingChanged = 'facing_changed',

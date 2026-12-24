@@ -205,7 +205,8 @@ export function deriveTacticalWireFacts(
     }
     if (event.side === localSide && isMatchWireSealedDeclaration(event)) {
       const locked =
-        event.type === GameEventType.MovementDeclared &&
+        (event.type === GameEventType.MovementDeclared ||
+          event.type === GameEventType.MovementInterrupted) &&
         movementLockLookup(events, itemAt(ordered, 0).sequence)(event) !==
           undefined;
       return { sealedChoiceAwaitingReveal: !locked, finalizationLanded: false };

@@ -3,6 +3,10 @@
  * Extracted from GameSessionInterfaces.ts to keep focused type modules under the lint line cap.
  */
 
+import type {
+  IFallOnUnit,
+  IPhysicalDisplacement,
+} from './GameSessionAttackEvents';
 import type { MovementAnimationMode } from './GameSessionCoreTypes';
 import type {
   Facing,
@@ -94,6 +98,26 @@ export interface IMovementDeclaredPayload {
    * compat. Discriminated union keyed on `kind`.
    */
   readonly steps?: readonly IMovementStep[];
+}
+
+/**
+ * A move that ended before its declared end. It follows the `MovementDeclared`
+ * it corrects, which stays as ordered; MP and heat stay as declared.
+ */
+export interface IMovementInterruptedPayload {
+  readonly unitId: string;
+  readonly cause: 'fall' | 'skid' | 'sideslip' | 'bog-down';
+  /** Where the unit is now. */
+  readonly at: IHexCoordinate;
+  readonly facing: Facing;
+  /** Hexes really entered this move. */
+  readonly hexesMoved: number;
+  /** Every hex really entered, origin first; `at` may be another one. */
+  readonly path: readonly IHexCoordinate[];
+  /** Units pushed out of the hex the unit ended in. */
+  readonly displaced?: readonly IPhysicalDisplacement[];
+  /** The unit dropped two or more levels onto another one. */
+  readonly fallOnUnit?: IFallOnUnit;
 }
 
 export interface IMovementInvalidPayload {

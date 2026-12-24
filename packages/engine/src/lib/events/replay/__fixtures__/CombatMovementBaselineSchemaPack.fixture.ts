@@ -101,6 +101,17 @@ export const VALID_COMBAT_MOVEMENT_EVENT_PAYLOADS: Readonly<
     heatGenerated: 0,
   },
   movement_locked: { unitId: 'player-1-atlas-as7-d' },
+  movement_interrupted: {
+    unitId: 'player-1-atlas-as7-d',
+    cause: 'fall',
+    at: { q: 1, r: 0 },
+    facing: 2,
+    hexesMoved: 1,
+    path: [
+      { q: 0, r: 0 },
+      { q: 1, r: 0 },
+    ],
+  },
   runtime_movement_state_changed: {
     unitId: 'opponent-2-lam',
     source: 'conversion_action',
