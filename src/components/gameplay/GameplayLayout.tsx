@@ -545,7 +545,11 @@ export function GameplayLayout({
   ]);
   const { compact, phoneLayout, battleLayout } = useBattlePresentation(
     session.id,
-    Boolean(currentState.sequencedTurns && shellMode === 'combat' && source),
+    Boolean(
+      currentState.sequencedTurns &&
+      (shellMode === 'combat' || shellMode === 'spectator') &&
+      source,
+    ),
   );
   const advance = serverBattle ? serverBattle.advance : phaseAdvanceControl;
   const automaticSteps = useBattleAutomaticSteps({

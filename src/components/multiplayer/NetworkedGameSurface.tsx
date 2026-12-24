@@ -402,10 +402,13 @@ export function NetworkedGameSurface({
   // Keep the seated board mounted through the last volley. A completed
   // game is still available for inspection until the server closes it.
   const completed = mirrorSession?.currentState.status === GameStatus.Completed;
+  // Somebody who watches gets a player's board without the orders. The shared
+  // board hides units by side, so a fogged match keeps the plain watcher's map.
+  const sharedWatcher =
+    spectator && fitViewport && !mirrorSession?.config.fogOfWar;
   const sharedPlayer =
     alternating &&
-    !spectator &&
-    localSide !== null &&
+    (sharedWatcher || (!spectator && localSide !== null)) &&
     (mirrorSession?.currentState.status === GameStatus.Active || completed) &&
     (fitViewport || !!verifiedLocalSide);
   // The delivery log can still contain the seed stripped by display hydration.
@@ -473,9 +476,14 @@ export function NetworkedGameSurface({
         )}
       />
     ) : null;
+  // The shared board is headed by its round and phase.
+  const watchTitle = spectator && fitViewport && (
+    <h1 className="sr-only">Watch Match</h1>
+  );
   if (status === 'closed' && closedInfo) {
     return (
       <>
+        {watchTitle}
         {roomHeader}
         <MatchClosedPanel info={closedInfo} />
         {review}
@@ -488,6 +496,7 @@ export function NetworkedGameSurface({
   if (!mirrorSession) {
     return (
       <>
+        {watchTitle}
         {roomHeader}
         <MatchLoadingState />
       </>
@@ -643,9 +652,10 @@ export function NetworkedGameSurface({
       <NetworkedCommandResultFeed results={commandResults} />
     </>
   );
-  if (playerSession && localSide) {
+  if (playerSession && (localSide || sharedWatcher)) {
+    const boardSide = localSide ?? GameSide.Player;
     const gate = networkedOrderAvailability(crew.gate, paused);
-    const peer = mirrorSession.sideOwners?.[localSide] ?? localSide;
+    const peer = mirrorSession.sideOwners?.[boardSide] ?? boardSide;
     const quiet = quietBattleStatus(tacticalLifecycle);
     return (
       <section
@@ -661,13 +671,14 @@ export function NetworkedGameSurface({
           <ServerBattle
             session={playerSession}
             activeUnitId={projectActiveUnitId(playerSession)}
-            playerSide={localSide}
+            playerSide={boardSide}
+            watching={spectator && <SpectatorIndicator compact />}
             gate={gate}
             commandedBy={crew.commandedBy}
             playerAdapted={playerAdapted}
             movementCapabilities={movementCapabilities}
             onOrder={(order) => {
-              if (!gate.available || status !== 'ready') return;
+              if (spectator || !gate.available || status !== 'ready') return;
               onSendGameIntent(hostedBattleIntent(peer, order));
             }}
             mode="hosted"
@@ -685,7 +696,7 @@ export function NetworkedGameSurface({
                     {tacticalLifecycle.message}
                   </p>
                 )}
-                {!completed && orders(undefined, true)}
+                {!completed && !spectator && orders(undefined, true)}
                 {details}
               </aside>
             }
@@ -697,7 +708,7 @@ export function NetworkedGameSurface({
                 {crewNotice}
                 {/* The board and Match details share a single description.
                     The live banner already announces stream interruptions. */}
-                {!gate.available && (
+                {!gate.available && !spectator && (
                   <p
                     id={NETWORKED_ACTION_REFUSAL_ID}
                     role={
@@ -811,6 +822,7 @@ export function NetworkedGameSurface({
         data-fit-viewport="true"
         className={styles.room}
       >
+        {watchTitle}
         {board}
       </section>
     );
