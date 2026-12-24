@@ -144,6 +144,43 @@ describe('a platoon with 0 MP', () => {
   });
 });
 
+// MoveStep.java:2481-2494.
+describe('a platoon with 1 MP', () => {
+  const ROUGH: readonly Feature[] = [[TerrainType.Rough, 1]];
+
+  it('walks its first hex whatever that costs', () => {
+    expect(cost(FOOT, [])).toBe(1);
+    expect(cost(FOOT, ROUGH)).toBe(1);
+    expect(cost(FOOT, ROUGH, 1)).toBe(1);
+    expect(cost(SQUAD, ROUGH)).toBe(1);
+  });
+
+  it('goes no further, up no cliff-high step and into no water', () => {
+    expect(commit(FOOT, board([[EAST, ROUGH]]), TWO_EAST).valid).toBe(false);
+    expect(cost(FOOT, [], 2)).toBe('no');
+    expect(cost(FOOT, [[TerrainType.Water, 1]])).toBe('no');
+  });
+
+  it('shows that hex in the range overlay', () => {
+    const { unit, capability } = platoon(FOOT);
+    const reachable = deriveReachableHexes(
+      unit,
+      MovementType.Walk,
+      board([[EAST, ROUGH, 1]]),
+      capability,
+    ).filter((hex) => hex.reachable);
+    expect(reachable.length).toBe(6);
+  });
+});
+
+it('lets 3 MP infantry walk one hex of 4 MP, but not after another hex', () => {
+  const steep: readonly Feature[] = [[TerrainType.Rough, 1]];
+  expect(cost(MOTORIZED, steep, 1)).toBe(3);
+  expect(commit(MOTORIZED, board([[TWO_EAST, steep, 1]]), TWO_EAST).valid).toBe(
+    false,
+  );
+});
+
 describe('infantry terrain', () => {
   it('keeps platoons and squads that cannot swim out of water', () => {
     for (const rel of [FOOT, MOTORIZED, TRACKED, WHEELED, SQUAD]) {
@@ -151,7 +188,6 @@ describe('infantry terrain', () => {
     }
     expect(cost(HOVER, [[TerrainType.Water, 2]])).toBe(1);
     expect(cost(SCUBA, [[TerrainType.Water, 2]])).toBe(1);
-    // Ice costs 1 more MP, so a 1 MP foot platoon cannot be the witness.
     expect(
       cost(MOTORIZED, [
         [TerrainType.Water, 1],
