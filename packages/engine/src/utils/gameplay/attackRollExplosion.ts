@@ -11,7 +11,7 @@ import { GamePhase } from '@/types/gameplay';
 /**
  * Weapons lost as they fire: a laser's RISC pulse module and a Hyper-Velocity
  * autocannon blow up on an attack roll of 2, a weapon with an Ammo Feed Problem
- * may, and a Clan prototype Ultra firing twice is destroyed on a 3 or less
+ * may, and a Clan prototype Ultra is destroyed by the jam that spoils its shot
  * (MegaMek 48fcb2f64a1b).
  */
 import { entryAt } from '@/utils/indexed';
@@ -19,8 +19,11 @@ import { entryAt } from '@/utils/indexed';
 import type { ICriticalSlotEntry } from './criticalHitResolution/types';
 import type { D6Roller } from './diceTypes';
 
-import { recordWeaponJam } from './autocannonJam';
-import { isClanPrototypeUltra } from './autocannonModes';
+import {
+  jamSpoilsShot,
+  recordWeaponJam,
+  type WeaponJam,
+} from './autocannonJam';
 import { resolveCriticalHits } from './criticalHitResolution';
 import { appendCritInducedAmmoExplosionEvents } from './gameSessionAttackResolution.ammoExplosions';
 import { emitCriticalEvents } from './gameSessionAttackResolutionHelpers';
@@ -47,6 +50,8 @@ interface IShotRoll {
   readonly weaponName: string;
   readonly mode: WeaponFireMode | undefined;
   readonly attackRoll: number;
+  /** The jam the roll caused (`jamOnAttackRoll`), which counts shots fired. */
+  readonly jam?: WeaponJam;
 }
 
 /** The first whole slot of the gun. */
@@ -68,11 +73,9 @@ function explodingSlot(
   unit: IUnitGameState,
   shot: IShotRoll,
 ): { location: string; entry: ICriticalSlotEntry } | undefined {
-  // PrototypeCLUltraWeaponHandler.java:77-84.
-  const prototype =
-    shot.mode === 'Burst2' &&
-    shot.attackRoll <= 3 &&
-    isClanPrototypeUltra(shot.weaponId);
+  // A prototype Ultra lost as it jams
+  // (PrototypeCLUltraWeaponHandler.java:77-84).
+  const prototype = jamSpoilsShot(shot.jam);
   if (shot.attackRoll !== 2 && !prototype) return undefined;
   // PulseLaserWeaponHandler.java:72-79.
   if (shot.mode === 'Pulse') return workingRiscPulseModule(unit, shot.weaponId);
