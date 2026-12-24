@@ -11,6 +11,7 @@
  */
 
 import { DayPhase } from '@/lib/campaign/dayPipeline';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import {
   ICampaign,
   createDefaultCampaignOptions,
@@ -121,6 +122,8 @@ function createMockTeam(overrides?: Partial<ICombatTeam>): ICombatTeam {
 // =============================================================================
 // Tests
 // =============================================================================
+
+beforeAll(loadStarMap);
 
 describe('scenarioGenerationProcessor', () => {
   describe('processor interface', () => {
@@ -605,6 +608,22 @@ describe('scenarioGenerationProcessor', () => {
       const result = processor.process(campaign, campaign.currentDate);
       expect(result.events.length).toBeGreaterThan(0);
       expect(result.events[0].data?.conditions).toBeDefined();
+    });
+
+    it("fights in the gravity of the contract's planet", () => {
+      const processor = createScenarioGenerationProcessor(
+        createConstantRandom(0.3),
+      );
+      const campaign = createMockCampaign({
+        currentDate: new Date('2025-01-27'),
+        options: { ...createMockCampaign().options, useAtBScenarios: true },
+        combatTeams: [createMockTeam()],
+        missions: new Map([
+          ['contract-001', { ...createMockContract(), systemId: 'Tamar' }],
+        ]),
+      });
+      const { events } = processor.process(campaign, campaign.currentDate);
+      expect(events[0].data?.conditions).toMatchObject({ gravity: 1.2 });
     });
 
     it('should include light level in conditions', () => {

@@ -76,9 +76,10 @@ interface IStockGuns {
   readonly tonnage: number;
 }
 
-/** How far the housings of the stock guns on this arm reach below their
- * axis. A launcher stands wholly in front of the plate. */
+/** How far the stock gun housings reach below the lens axis. Launchers
+ * use separate mounts and do not determine the plate height. */
 function lowestHousing(
+  assetId: string,
   { loadouts, tonnage }: IStockGuns,
   { location }: IArmOptic,
   level: MountLevel,
@@ -89,6 +90,9 @@ function lowestHousing(
       .filter((m) => m.location === location && !m.isRearMounted)
       .map(weaponModuleStyle),
   );
+  // Keep one plate on the Metro 1 print even when a scoped gallery run
+  // omits the UM-R96. Its Small X-Pulse Laser reaches lowest over the cap.
+  if (assetId === 'urbanmech-metro-1') styles.add('pulse.x-pulse.s1');
   let low = 0;
   for (const style of styles) {
     if (!style || isLauncherStyle(style)) continue;
@@ -200,7 +204,7 @@ export function urbanmechLensPlate(
   const optic = preview && urbanmechUpperLens(assetId, preview.optic);
   if (!preview || !optic || optic === preview.optic) return preview;
   const [studio, board] = [MountLevel.Studio, MountLevel.Board].map((level) =>
-    plated(preview[level], optic, lowestHousing(guns, optic, level)),
+    plated(preview[level], optic, lowestHousing(assetId, guns, optic, level)),
   );
   return studio && board ? { ...preview, studio, board } : preview;
 }
