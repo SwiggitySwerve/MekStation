@@ -28,10 +28,12 @@ export interface IStarmapDisplaySystem {
   readonly faction: string;
   /** The owner's colour. */
   readonly color: string;
+  /** Every owner's colour; a disputed system shows them all. */
+  readonly ownerColors?: readonly string[];
   readonly population?: number;
   /** Named before every other system. */
   readonly isCapital?: boolean;
-  /** Drawn without the glow that joins a realm's systems. */
+  /** Belongs to no realm, so no realm's land reaches it. */
   readonly isAbandoned?: boolean;
 }
 

@@ -48,6 +48,7 @@ function fakeContext(): Partial<CanvasRenderingContext2D> {
   return {
     arc: nothing,
     beginPath: nothing,
+    closePath: nothing,
     fill: nothing,
     fillRect: nothing,
     fillText: (text: string) => void names.push(text),
