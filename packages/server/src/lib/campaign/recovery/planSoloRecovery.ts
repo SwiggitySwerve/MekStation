@@ -186,7 +186,7 @@ function companyDays(
 ): (days: number) => ICampaign {
   if (!campaign.options.soloDailyCosts) return () => campaign;
   const pilots = roster.pilots.map(deserializeRosterEntry);
-  const stores = soloDayStores(pilots, vault, undefined, roster.units);
+  const stores = soloDayStores(pilots, vault, roster.units);
   const after = [campaign];
   return (days) => {
     while (after.length <= days) {
@@ -345,12 +345,7 @@ function projectOrder(
     (balance.isNegative() && amount.isPositive()
       ? 'The company cannot afford this order.'
       : undefined);
-  const checks = previewSoloDayChecks(
-    campaign,
-    roster,
-    order.days,
-    work.pilot?.pilotId,
-  );
+  const checks = previewSoloDayChecks(campaign, roster, work);
   const terms = {
     ...order,
     ...(checks && { checks }),

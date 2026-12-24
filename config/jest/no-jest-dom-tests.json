@@ -2417,6 +2417,7 @@
   "packages/server/src/lib/campaign/rebuild/__tests__/campaignCandidateBase.test.ts",
   "packages/server/src/lib/campaign/rebuild/__tests__/campaignReplacementReplay.test.ts",
   "packages/server/src/lib/campaign/rebuild/__tests__/campaignRetroactiveCorrectionCommit.test.ts",
+  "packages/server/src/lib/campaign/recovery/__tests__/soloDayCare.test.ts",
   "packages/server/src/lib/campaign/recovery/__tests__/soloDayChecks.test.ts",
   "packages/server/src/lib/campaign/recovery/__tests__/soloRecoveryDays.test.ts",
   "packages/server/src/lib/campaign/replica/__tests__/CampaignReplicaSyncClient.test.ts",

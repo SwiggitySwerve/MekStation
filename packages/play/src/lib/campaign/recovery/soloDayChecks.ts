@@ -1,8 +1,10 @@
 /**
- * The steps that roll dice during the days a Solo order takes: turnover,
- * maintenance checks and calendar events. A quote names them without rolling.
- * Accepting it runs them day by day with the processors any campaign day runs.
- * Prisoner and captive events are left out: the Solo desk cannot answer them.
+ * What happens during the days a Solo order takes besides rest and pay:
+ * turnover, maintenance checks and calendar events, and with `soloDayCare` a
+ * hired doctor's work and captured people coming home. A quote names them
+ * without rolling. Accepting it runs them day by day with the steps any
+ * campaign day runs, in the day's order. Prisoner events are left out: the Solo
+ * desk cannot answer them.
  */
 import type { ICampaignDayStores } from '@/lib/campaign/campaignDayStores';
 import type { ICampaign } from '@/types/campaign/Campaign';
@@ -17,49 +19,52 @@ import type { IPilot } from '@/types/pilot';
 import { addCampaignDays } from '@/lib/campaign/campaignCalendar';
 import { fatigueAfterDays } from '@/lib/campaign/fatigue/fatigue';
 import { createMaintenanceProcessor } from '@/lib/campaign/maintenance/maintenanceProcessor';
-import { deserializeRosterEntry } from '@/lib/campaign/persistence/rosterEntry';
+import { workingDoctors } from '@/lib/campaign/medical/doctorCapacity';
+import {
+  deserializeRosterEntry,
+  serializeRosterEntry,
+} from '@/lib/campaign/persistence/rosterEntry';
+import { isRosterPilotRecovering } from '@/lib/campaign/personnel/statusRules';
+import {
+  homecoming,
+  processCaptiveDay,
+} from '@/lib/campaign/prisoners/captives';
+import { createHealingProcessor } from '@/lib/campaign/processors/healingProcessor';
 import { processCalendarEvents } from '@/lib/campaign/processors/randomEventsProcessor';
 import {
   createTurnoverProcessor,
   shouldRunTurnover,
 } from '@/lib/campaign/processors/turnoverProcessor';
-import { restPilot } from '@/lib/campaign/recovery/soloPilotRecovery';
+import {
+  restDaysNeeded,
+  restPilot,
+} from '@/lib/campaign/recovery/soloPilotRecovery';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignPilotStatus';
 import { formatCBills } from '@/types/campaign/Money';
 import { deriveRosterReadiness } from '@/types/campaign/RosterUnitProjection';
 import { isUnitCombatReady } from '@/types/campaign/UnitCombatState';
 
-/** What a turnover check changes on a roster entry. */
-type Departure = Partial<
-  Pick<ICampaignRosterEntry, 'status' | 'departureReason'>
->;
-
 /**
- * Day processor stores held in memory. Roster patches are kept in `patches`;
- * the steps a Solo day runs never write the vault.
+ * Day processor stores held in memory. Roster patches change the entries the
+ * next step reads; the steps a Solo day runs never write the vault.
  */
 export function soloDayStores(
   entries: readonly ICampaignRosterEntry[],
   vault: ReadonlyMap<string, IPilot>,
-  patches = new Map<string, Departure>(),
   units: SerializedCampaignRosterState['units'] = [],
 ): ICampaignDayStores {
+  let pilots = entries;
+  const applyPilotPatches = (
+    patches: ReadonlyMap<string, Partial<ICampaignRosterEntry>>,
+  ) => {
+    pilots = pilots.map((entry) => {
+      const patch = patches.get(entry.pilotId);
+      return patch ? { ...entry, ...patch } : entry;
+    });
+  };
   return {
     roster: {
-      getState: () => ({
-        units,
-        pilots: entries.map((entry) => ({
-          ...entry,
-          ...patches.get(entry.pilotId),
-        })),
-        applyPilotPatches: (
-          next: ReadonlyMap<string, Partial<ICampaignRosterEntry>>,
-        ) => {
-          next.forEach(({ status, departureReason }, id) =>
-            patches.set(id, { status, departureReason }),
-          );
-        },
-      }),
+      getState: () => ({ units, pilots, applyPilotPatches }),
     },
     vault: {
       getState: () => ({
@@ -116,19 +121,74 @@ function restedEntry(
     : restPilot(entry, campaign, days);
 }
 
+/** The doctors fit to treat somebody other than the patient in the clinic. */
+function doctorsAtWork(
+  entries: readonly ICampaignRosterEntry[],
+  clinicPatient?: string,
+): readonly ICampaignRosterEntry[] {
+  const others = entries.filter((entry) => entry.pilotId !== clinicPatient);
+  return others.some(isRosterPilotRecovering) ? workingDoctors(others) : [];
+}
+
+/** What a preview needs to know about the order's pilot. */
+interface IOrderedPilot {
+  readonly kind?: string;
+  readonly pilot?: { readonly pilotId: string };
+}
+
+const clinicPatientOf = ({ kind, pilot }: IOrderedPilot) =>
+  kind === 'care' ? pilot?.pilotId : undefined;
+
+/** The doctor's work and the homecomings, named before anything is rolled. */
+function previewDayCare(
+  campaign: ICampaign,
+  roster: SerializedCampaignRosterState,
+  dates: readonly Date[],
+  ordered: IOrderedPilot,
+): string[] {
+  if (!campaign.options.soloDayCare) return [];
+  const lines: string[] = [];
+  const doctors = new Set<string>();
+  dates.forEach((_date, index) => {
+    const entries = roster.pilots.map((entry) =>
+      deserializeRosterEntry(
+        restedEntry(entry, campaign, index, ordered.pilot?.pilotId),
+      ),
+    );
+    for (const doctor of doctorsAtWork(entries, clinicPatientOf(ordered)))
+      doctors.add(doctor.pilotName);
+  });
+  if (doctors.size)
+    lines.push(
+      `${[...doctors].join(', ')} ${doctors.size === 1 ? 'treats' : 'treat'} the wounded on these days. A doctor's checks are rolled when you accept and may shorten or lengthen the recovery quoted here.`,
+    );
+  // Who comes home depends on how the contract ended, not on a roll.
+  const { freed } = processCaptiveDay(
+    campaign,
+    dates[0]!,
+    roster.pilots.map(deserializeRosterEntry),
+  );
+  if (freed.length)
+    lines.push(
+      `${freed.length} of your people ${freed.length === 1 ? 'comes' : 'come'} home from captivity on ${day(dates[0]!)}.`,
+    );
+  return lines;
+}
+
 /** What will be rolled or happen over the next `days` days, without doing it. */
 export function previewSoloDayChecks(
   campaign: ICampaign,
   roster: SerializedCampaignRosterState,
-  days: number,
-  orderedPilotId?: string,
+  ordered: IOrderedPilot & { readonly days: number },
 ): ISoloRecoveryQuote['checks'] {
   const { options } = campaign;
+  const { days } = ordered;
+  const orderedPilotId = ordered.pilot?.pilotId;
   if (!options.soloDayChecks) return undefined;
   const dates = Array.from({ length: days }, (_, index) =>
     addCampaignDays(campaign.currentDate, index),
   );
-  const lines: string[] = [];
+  const lines = previewDayCare(campaign, roster, dates, ordered);
   const due = maintenanceDates(campaign, dates);
   if (due.length)
     lines.push(
@@ -168,7 +228,11 @@ interface ISoloDayOutcome {
   readonly notes: readonly string[];
   readonly changes: Pick<
     SerializedCampaignBody,
-    'unitCombatStates' | 'unitMaintenance' | 'repairQueue' | 'rosterProjection'
+    | 'unitCombatStates'
+    | 'unitMaintenance'
+    | 'repairQueue'
+    | 'rosterProjection'
+    | 'capturedPeople'
   >;
 }
 
@@ -191,9 +255,10 @@ export function runSoloDayChecks({
   readonly roster: SerializedCampaignRosterState;
   readonly vault: ReadonlyMap<string, IPilot>;
   readonly ordered: {
+    readonly kind?: string;
     readonly unitId?: string;
     readonly days: number;
-    readonly pilot?: { readonly pilotId: string };
+    readonly pilot?: SerializedCampaignRosterState['pilots'][number];
   };
   readonly after: SerializedCampaignBody;
   readonly payDay: (today: ICampaign, stores: ICampaignDayStores) => ICampaign;
@@ -208,31 +273,73 @@ export function runSoloDayChecks({
     unitCombatStates: states,
     repairQueue: after.repairQueue,
   };
-  const patches = new Map<string, Departure>();
   const notes: string[] = [];
   const unitName = new Map(
     roster.units.map((unit) => [unit.unitId, unit.unitName]),
   );
+  const orderedPilotId = ordered.pilot?.pilotId;
+  const clinicPatient = clinicPatientOf(ordered);
+  // Practice and training are paid for before the days; the clinic's result
+  // stands at their end, so its patient starts as they are.
+  const stores = soloDayStores(
+    roster.pilots.map((entry) =>
+      deserializeRosterEntry(
+        entry.pilotId === orderedPilotId && entry.pilotId !== clinicPatient
+          ? ordered.pilot!
+          : entry,
+      ),
+    ),
+    vault,
+    roster.units,
+  );
+  const { getState } = stores.roster;
+  const initial = getState().pilots;
+  const treating = new Set<string>();
 
   for (let index = 0; index < ordered.days; index++) {
     const date = addCampaignDays(campaign.currentDate, index);
-    // Everyone's rest up to and including today, then who has left so far.
-    const entries = roster.pilots.map((entry) =>
-      deserializeRosterEntry(
-        fatigueAfterDays(
-          restedEntry(entry, campaign, index + 1, ordered.pilot?.pilotId),
-          campaign,
-          index + 1,
-        ),
+    const today = { ...current, currentDate: date };
+
+    // The order of the day pipeline: healing and rest, fatigue, turnover,
+    // maintenance, pay, events.
+    const doctors = campaign.options.soloDayCare
+      ? doctorsAtWork(getState().pilots, clinicPatient)
+      : [];
+    if (doctors.length) {
+      for (const doctor of doctors) treating.add(doctor.pilotName);
+      // The clinic's patient takes no doctor's bed.
+      const healing = createHealingProcessor({
+        ...stores,
+        roster: {
+          getState: () => ({
+            ...getState(),
+            pilots: getState().pilots.filter(
+              (entry) => entry.pilotId !== clinicPatient,
+            ),
+          }),
+        },
+      }).process(today, date);
+      for (const event of healing.events)
+        notes.push(`${day(date)}: ${event.description}.`.replace(/\.\.$/, '.'));
+    }
+    getState().applyPilotPatches(
+      new Map(
+        getState().pilots.map((entry) => {
+          const saved = serializeRosterEntry(entry);
+          const rested =
+            doctors.length || entry.pilotId === clinicPatient
+              ? saved
+              : restPilot(saved, today, 1);
+          const next = fatigueAfterDays(rested, today, 1);
+          return [
+            entry.pilotId,
+            next === saved ? entry : deserializeRosterEntry(next),
+          ];
+        }),
       ),
     );
-    const stores = soloDayStores(entries, vault, patches, roster.units);
 
-    // The order of the day pipeline: turnover, maintenance, pay, events.
-    const turnover = createTurnoverProcessor(stores).process(
-      { ...current, currentDate: date },
-      date,
-    );
+    const turnover = createTurnoverProcessor(stores).process(today, date);
     for (const event of turnover.events) {
       const payout = Number(event.data?.payout ?? 0);
       notes.push(
@@ -251,6 +358,18 @@ export function runSoloDayChecks({
       );
     }
     current = payDay(maintenance.campaign, stores);
+    if (campaign.options.soloDayCare) {
+      const captives = processCaptiveDay(current, date, getState().pilots);
+      current = captives.campaign;
+      getState().applyPilotPatches(
+        homecoming(captives.freed, getState().pilots),
+      );
+      for (const entry of getState().pilots)
+        if (captives.freed.includes(entry.pilotId))
+          notes.push(
+            `${day(date)}: ${entry.pilotName} came home from captivity.`,
+          );
+    }
     if (campaign.options.useRandomEvents !== false) {
       const calendar = processCalendarEvents(current, date);
       current = calendar.campaign;
@@ -258,6 +377,33 @@ export function runSoloDayChecks({
         notes.push(`${day(date)}: ${event.title}: ${event.description}`);
     }
   }
+
+  if (treating.size)
+    notes.unshift(`${[...treating].join(', ')} treated the wounded.`);
+  const pilots = getState().pilots.map((entry, index) => {
+    const before = initial[index]!;
+    const rested = after.rosterProjection!.pilots[index]!;
+    if (entry.pilotId === clinicPatient)
+      return entry.departureReason === before.departureReason
+        ? rested
+        : {
+            ...rested,
+            status: entry.status,
+            departureReason: entry.departureReason,
+          };
+    if (entry === before) return rested;
+    const earned = (entry.xp ?? 0) - (before.xp ?? 0);
+    if (treating.size && earned > 0)
+      notes.push(
+        `${entry.pilotName} earned ${earned} XP treating the wounded.`,
+      );
+    // Somebody a doctor left hurt: say how long they have now.
+    if (treating.size && isRosterPilotRecovering(entry))
+      notes.push(
+        `${entry.pilotName} has ${restDaysNeeded(serializeRosterEntry(entry), { ...campaign, currentDate: addCampaignDays(campaign.currentDate, ordered.days) })} days of rest left.`,
+      );
+    return serializeRosterEntry(entry);
+  });
 
   const unitCombatStates = { ...current.unitCombatStates };
   // The order's result stands for a unit that was in the workshop.
@@ -272,6 +418,10 @@ export function runSoloDayChecks({
       unitCombatStates,
       unitMaintenance: current.unitMaintenance,
       repairQueue: current.repairQueue,
+      ...(campaign.options.soloDayCare && {
+        // Without the offer a day may bring: the desk cannot answer one.
+        capturedPeople: current.capturedPeople,
+      }),
       rosterProjection: {
         ...projection,
         units: projection.units.map((unit) => {
@@ -286,10 +436,7 @@ export function runSoloDayChecks({
                 ),
               };
         }),
-        pilots: projection.pilots.map((entry) => ({
-          ...entry,
-          ...patches.get(entry.pilotId),
-        })),
+        pilots,
       },
     },
   };

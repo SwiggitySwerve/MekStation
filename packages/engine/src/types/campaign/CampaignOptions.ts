@@ -94,6 +94,10 @@ export interface ICampaignOptions
    * maintenance checks and calendar events. Set when a solo campaign is
    * created; absent in older ones, which roll nothing. */
   readonly soloDayChecks?: boolean;
+  /** With `soloDayChecks`, those days also bring a hired doctor's work and
+   * captured people home. Set when a solo campaign is created; absent in older
+   * ones, whose days stay as they were. */
+  readonly soloDayCare?: boolean;
   readonly useLoanSystem: boolean;
   readonly useTaxes: boolean;
   readonly taxRate: number;
