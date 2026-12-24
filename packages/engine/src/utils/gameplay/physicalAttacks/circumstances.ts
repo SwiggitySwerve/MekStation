@@ -30,6 +30,7 @@ export function physicalAttackCircumstances(
 ): Pick<
   IPhysicalAttackInput,
   | 'attackerMovementModifier'
+  | 'attackerSprinted'
   | 'targetMovementModifier'
   | 'targetProne'
   | 'targetImmobile'
@@ -56,6 +57,7 @@ export function physicalAttackCircumstances(
   const attackerHasModularArmor = hasWorkingModularArmor(attacker);
   const own = {
     attackerMovementModifier,
+    attackerSprinted: attacker.sprintedThisTurn,
     attackerHasModularArmor,
     attackerCriticalSlots: attacker.criticalSlotManifest,
   };

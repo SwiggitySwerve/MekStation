@@ -108,6 +108,8 @@ export interface IPhysicalAttackInput {
    * cannot make normal physical attacks.
    */
   readonly attackerEvading?: boolean;
+  /** An attacker that sprinted makes no physical attack. */
+  readonly attackerSprinted?: boolean;
   /**
    * Source-backed spotting penalty: a unit that declared SpotAction-style
    * target spotting applies +1 to its own weapon and physical attacks.

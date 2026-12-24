@@ -106,6 +106,7 @@ const PSR_REASON_CATEGORY_BY_TRIGGER = {
   [PSRTrigger.AirMekLanding]: 'movement',
   [PSRTrigger.RunningDamagedHip]: 'movement',
   [PSRTrigger.RunningDamagedGyro]: 'movement',
+  [PSRTrigger.SprintingWithBooster]: 'movement',
   [PSRTrigger.ControlledSideslip]: 'movement',
   [PSRTrigger.FlankingAndTurning]: 'movement',
   [PSRTrigger.OutOfControl]: 'movement',

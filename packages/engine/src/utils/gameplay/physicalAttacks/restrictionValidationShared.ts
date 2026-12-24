@@ -7,12 +7,12 @@ import type {
   PhysicalTargetObjectType,
 } from './types';
 
-export function blocked(
-  reason: string,
-  reasonCode: PhysicalAttackInvalidReason,
-): IPhysicalAttackRestriction {
-  return { allowed: false, reason, reasonCode };
-}
+import {
+  attackerPhysicalStateRestriction,
+  blocked,
+} from './restrictionAttackerState';
+
+export { blocked };
 
 const INVALID_PHYSICAL_TARGET_OBJECT_TYPES = new Set([
   'buildingIgnite',
@@ -152,37 +152,6 @@ function targetLifecycleRestriction(
     return blocked(
       'Physical attacks cannot target ejected units',
       'TargetEjected',
-    );
-  }
-
-  return undefined;
-}
-
-function attackerPhysicalStateRestriction(
-  input: IPhysicalAttackInput,
-): IPhysicalAttackRestriction | undefined {
-  if (
-    input.attackerBoardId !== undefined &&
-    input.targetBoardId !== undefined &&
-    input.attackerBoardId !== input.targetBoardId
-  ) {
-    return blocked(
-      'Physical attacks require attacker and target on the same board',
-      'DifferentBoard',
-    );
-  }
-
-  if (input.attackerEvading) {
-    return blocked(
-      'Physical attacks cannot be made while evading',
-      'AttackerEvading',
-    );
-  }
-
-  if (input.attackerLoadingOrUnloadingCargo) {
-    return blocked(
-      'Physical attacks cannot be made while loading or unloading cargo',
-      'AttackerCargoInteraction',
     );
   }
 

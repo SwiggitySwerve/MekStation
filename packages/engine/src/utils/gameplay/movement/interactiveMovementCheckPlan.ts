@@ -7,6 +7,7 @@ import type {
   IUnitGameState,
 } from '@/types/gameplay';
 
+import { getHeatMovementPenalty } from '@/constants/heat';
 import { GameEventType, MovementType } from '@/types/gameplay';
 
 import {
@@ -34,6 +35,7 @@ import {
   type IDeclaredConversionEvidence,
 } from './lateralShift';
 import { planRunningWithDamagePSR } from './runningDamagePsr';
+import { planSprintBoosterPSRs } from './sprint';
 import {
   hasPendingStandaloneStandUp,
   resolveStandingPostureAccounting,
@@ -82,8 +84,9 @@ export function planDeclaredExtremeGravity(
 /**
  * The single movement-check planner for interactive movement: the
  * running-with-damage roll (`planRunningWithDamagePSR`, on the last step)
- * first, then the terrain effects (`planMovementTerrainEffectSteps`), the
- * order the runner queues them in. Steps come from the canonical
+ * first, then the sprint booster rolls (`planSprintBoosterPSRs`), then the
+ * terrain effects (`planMovementTerrainEffectSteps`), the order the runner
+ * queues them in. Steps come from the canonical
  * decomposition of the declared path. Sequenced-turn battles (producer 4)
  * use the producer-4 skid rules (`planSkiddingPSRs`).
  */
@@ -173,6 +176,20 @@ export function planInteractiveMovementChecks(
           },
         ]
       : []),
+    ...(lastStep
+      ? planSprintBoosterPSRs({
+          unitId: declared.unitId,
+          unit: effectiveMover,
+          movementType: declared.movementType,
+          mpUsed: declared.mpUsed,
+          capability: effectiveCapability,
+          heatPenalty: getHeatMovementPenalty(effectiveMover.heat),
+          stepIndex: lastStep.index,
+        }).map((psr) => ({
+          effect: { kind: 'psr' as const, psr },
+          step: lastStep,
+        }))
+      : []),
     ...planMovementTerrainEffectSteps({
       grid,
       unitId: declared.unitId,
@@ -180,6 +197,7 @@ export function planInteractiveMovementChecks(
       movementType: declared.movementType,
       movementMode: effectiveCapability?.movementMode,
       unitHeightProfile: effectiveCapability?.unitHeightProfile,
+      optionalRules: session.config.optionalRules,
       ...(declaredConvertingNow ? { convertingNow: true } : {}),
       ...(session.currentState.sequencedTurns === true
         ? {

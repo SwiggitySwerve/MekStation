@@ -23,6 +23,7 @@ const ALL_REASON_CODES = [
   'SameLimbUsedThisTurn',
   'InvalidArmSelection',
   'AttackerEvading',
+  'AttackerSprinted',
   'AttackerCargoInteraction',
   'AttackerStuck',
   'NoJumpThisTurn',

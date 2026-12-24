@@ -57,6 +57,7 @@ export {
 
 export {
   createRunningDamagedHipPSR,
+  createSprintingWithBoosterPSR,
   createRunningDamagedGyroPSR,
   createControlledSideslipPSR,
   createFlankingAndTurningPSR,

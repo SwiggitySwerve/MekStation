@@ -22,6 +22,7 @@ import { hydrateGameSessionFromEvents } from '@/utils/gameplay/gameSession';
 import { hexNeighbor } from '@/utils/gameplay/hexMath';
 import { forecastAcceptedMove } from '@/utils/gameplay/movement/acceptedMoveForecast';
 import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runtimeCapability';
+import { TACOPS_SPRINT } from '@/utils/gameplay/movement/sprint';
 import { projectAssignedPilotAbilities } from '@/utils/gameplay/pilotAbilityProjection';
 
 import { catalogTurnUnit } from '../adapters/__tests__/catalogTurnUnit.test-support';
@@ -48,6 +49,7 @@ function battle(
   rel: string,
   dice: number[],
   pilot: Partial<Pick<IGameUnit, 'abilities' | 'edgePointsRemaining'>> = {},
+  optionalRules: string[] = [],
 ) {
   const player = { ...catalogTurnUnit(rel), id: 'p' };
   const opponent = {
@@ -75,7 +77,7 @@ function battle(
     })),
     {},
     () => queue.shift() ?? 4,
-    [],
+    optionalRules,
     ['elimination'],
     8,
   );
@@ -186,6 +188,25 @@ it('rolls nothing for a booster the move did not need, and does not wear it', ()
 
   toMovement(session);
   expect(session.getState().units.p.mascTurnsUsed).toBe(0);
+});
+
+it('adds the sprint piloting rolls when a sprint runs on MASC', () => {
+  const session = battle(MERCURY, [6, 6], {}, [TACOPS_SPRINT]);
+  session.activateMovementEnhancement('p', 'MASC');
+  const events = move(session, 18, MovementType.Sprint);
+
+  expect(moved(events)).toBe(true);
+  expect(
+    events
+      .filter((event) => event.type === GameEventType.PSRTriggered)
+      .map((event) => (event.payload as { reasonCode?: string }).reasonCode),
+  ).toEqual([
+    MASC,
+    PSRTrigger.SprintingWithBooster,
+    PSRTrigger.SprintingWithBooster,
+  ]);
+  expect(session.getState().units.p.pendingPSRs).toHaveLength(2);
+  expectReplaysTheSame(session);
 });
 
 it('raises the target number when MASC is used turn after turn', () => {

@@ -41,6 +41,7 @@ import { groundTurnRulesForUnit } from './groundTurnRules';
 import { lateralShiftUnitContextForUnit } from './lateralShift';
 import { deriveMovementRangeHexForDestination } from './reachable';
 import { resolveRuntimeMovementCapability } from './runtimeCapability';
+import { sprintBlockedReason } from './sprint';
 import { jumpPostureBlockedReason } from './standaloneStandUp';
 import { planMovement, type IPlannedMovement } from './validation';
 
@@ -144,6 +145,13 @@ export function validateCommittedMovement(
       mpCost: context.reservedCost,
       heatGenerated: 0,
     };
+  }
+  if (input.movementType === MovementType.Sprint) {
+    const details = sprintBlockedReason(
+      context.movementCapability,
+      input.optionalRules,
+    );
+    if (details) return { valid: false, reason: 'InvalidDestination', details };
   }
   const projection = deriveMovementRangeHexForDestination(
     input.unit,

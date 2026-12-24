@@ -48,6 +48,7 @@ import {
   calculateAttackerMovementModifier,
   calculateMovementHeat,
 } from '@/utils/gameplay/movement/modifiers';
+import { sprintBlockedReason } from '@/utils/gameplay/movement/sprint';
 import {
   hasPendingStandaloneStandUp,
   jumpPostureBlockedReason,
@@ -282,11 +283,13 @@ export function lockInReducer(
 
 /**
  * The candidate movement modes projected as Movement Budgets. Walk/Run/Jump
- * are the intent-first budgets; Jump is only offered when the unit has jump MP.
+ * are the intent-first budgets; Jump is only offered when the unit has jump MP,
+ * and Sprint only under the optional rule (`sprintBlockedReason`).
  */
 const CANDIDATE_MODES: readonly MovementType[] = [
   MovementType.Walk,
   MovementType.Run,
+  MovementType.Sprint,
   MovementType.Jump,
 ];
 
@@ -407,6 +410,15 @@ export function selectBudgetOptions(
   for (const mode of CANDIDATE_MODES) {
     const { capability } = context;
     if (capability.backward && !mayMoveBackward(capability, mode)) continue;
+    if (
+      mode === MovementType.Sprint &&
+      sprintBlockedReason(
+        effectiveCapability,
+        context.session?.config.optionalRules,
+      )
+    ) {
+      continue;
+    }
     const budgetMp = getEnvironmentalMaxMP(
       effectiveCapability,
       mode,

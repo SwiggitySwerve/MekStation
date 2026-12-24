@@ -61,6 +61,7 @@ export enum PSRTrigger {
   // Movement with damage triggers
   RunningDamagedHip = 'running_damaged_hip',
   RunningDamagedGyro = 'running_damaged_gyro',
+  SprintingWithBooster = 'sprinting_with_booster',
   ControlledSideslip = 'controlled_sideslip',
   FlankingAndTurning = 'flanking_and_turning',
   OutOfControl = 'out_of_control',

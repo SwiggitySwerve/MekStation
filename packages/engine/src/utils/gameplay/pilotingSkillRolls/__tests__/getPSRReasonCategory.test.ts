@@ -1,6 +1,6 @@
 /**
  * Tests for `getPSRReasonCategory` — the bucket helper that partitions
- * the 39-code `PSRTrigger` taxonomy into the four `PSRReasonCategory`
+ * the 40-code `PSRTrigger` taxonomy into the four `PSRReasonCategory`
  * buckets (movement / damage / heat / recovery).
  */
 import {
@@ -32,7 +32,7 @@ describe('getPSRReasonCategory', () => {
     });
   });
 
-  describe('exhaustive partitioning over all 39 codes', () => {
+  describe('exhaustive partitioning over all 40 codes', () => {
     const allTriggers = Object.values(PSRTrigger) as readonly PSRTrigger[];
 
     it('enumerates the canonical PSRTrigger codes', () => {
@@ -46,10 +46,10 @@ describe('getPSRReasonCategory', () => {
       // pending checks, represented out-of-control movement checks, the
       // movement-start swamp recovery roll, being fallen on and the heavy
       // Gauss recoil roll, extreme gravity and the backward level change, for a
-      // total of 39. These counts
+      // total of 40. These counts
       // are stable; if either changes the
       // test fails and forces a spec / enum reconciliation.
-      expect(allTriggers).toHaveLength(39);
+      expect(allTriggers).toHaveLength(40);
     });
 
     it('every PSRTrigger value maps to exactly one of the four buckets', () => {
@@ -82,7 +82,7 @@ describe('getPSRReasonCategory', () => {
     });
 
     it('matches the canonical partition documented in the spec', () => {
-      // 28 movement + 8 damage + 1 heat + 2 recovery = 39
+      // 29 movement + 8 damage + 1 heat + 2 recovery = 40
       // (8 + 21 + 1 + 1; the spec text mentions 27 but the enum carries
       // 32 — the bucket helper treats every enum member, regardless).
       const buckets: Record<PSRReasonCategory, number> = {
@@ -95,7 +95,7 @@ describe('getPSRReasonCategory', () => {
         buckets[getPSRReasonCategory(trigger)] += 1;
       }
       expect(buckets.damage).toBe(8);
-      expect(buckets.movement).toBe(28);
+      expect(buckets.movement).toBe(29);
       expect(buckets.heat).toBe(1);
       expect(buckets.recovery).toBe(2);
     });
@@ -132,6 +132,7 @@ describe('getPSRReasonCategory', () => {
       PSRTrigger.AirMekLanding,
       PSRTrigger.RunningDamagedHip,
       PSRTrigger.RunningDamagedGyro,
+      PSRTrigger.SprintingWithBooster,
       PSRTrigger.ControlledSideslip,
       PSRTrigger.FlankingAndTurning,
       PSRTrigger.OutOfControl,
