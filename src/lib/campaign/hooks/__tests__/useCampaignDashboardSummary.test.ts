@@ -333,16 +333,18 @@ it('counts only active tickets in the dashboard depth', () => {
     createdAt: '3025-01-01',
     status: 'queued' as const,
   };
-  expect(
-    extractForceSnapshot({
-      ...createCampaign('Repair count', 'mercenary'),
-      repairQueue: [
-        ticket,
-        { ...ticket, ticketId: 'done', status: 'completed' },
-        { ...ticket, ticketId: 'cancelled', status: 'cancelled' },
-      ],
-    }).repairQueueDepth,
-  ).toBe(1);
+  const snapshot = extractForceSnapshot({
+    ...createCampaign('Repair count', 'mercenary'),
+    repairQueue: [
+      ticket,
+      { ...ticket, ticketId: 'second job' },
+      { ...ticket, ticketId: 'done', unitId: 'v', status: 'completed' },
+      { ...ticket, ticketId: 'cancelled', unitId: 'w', status: 'cancelled' },
+    ],
+  });
+  expect(snapshot.repairQueueDepth).toBe(2);
+  // Two open jobs on one unit are one unit in repair.
+  expect(snapshot.unitsInRepair).toBe(1);
 });
 
 describe('the queued battle result and who hosts', () => {

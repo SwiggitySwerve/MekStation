@@ -149,6 +149,37 @@ describe('starmap travel preview', () => {
     expect(loaded.arrivesOn).toBe('3025-04-11T00:00:00.000Z');
   });
 
+  it('counts a unit whose repairs wait for parts once, not once a job and day', () => {
+    const job = {
+      unitId: 'atlas-1',
+      kind: 'armor' as const,
+      expectedHours: 16,
+      partsRequired: [
+        { partId: 'standard-armor-pt', quantity: 4, matched: false },
+      ],
+      source: 'combat' as const,
+      matchId: 'match-1',
+      createdAt: '3025-01-01T00:00:00.000Z',
+      status: 'parts-needed' as const,
+    };
+    const preview = buildStarmapTravelPreview(
+      {
+        ...makeCampaign(),
+        repairQueue: [
+          { ...job, ticketId: 'one' },
+          { ...job, ticketId: 'two' },
+        ],
+      },
+      'outreach',
+      campaignDayStores,
+      { generatedAt: '3025-01-01T12:00:00.000Z' },
+    );
+
+    expect(preview.elapsedDays).toBeGreaterThan(1);
+    expect(preview.progressSummary.repairBlockedUnits).toBe(1);
+    expect(preview.progressSummary.repairProgressUnits).toBe(0);
+  });
+
   it('summarizes repair progress from pure travel-day processors', () => {
     const repairTicket: IRepairTicket = {
       ticketId: 'repair-rt',
@@ -194,7 +225,7 @@ describe('starmap travel preview', () => {
     );
 
     expect(preview.status).toBe('ready');
-    expect(preview.progressSummary.repairProgressEvents).toBeGreaterThan(0);
+    expect(preview.progressSummary.repairProgressUnits).toBe(1);
     expect(preview.progressSummary.repairCompletedEvents).toBe(1);
     expect(preview.progressSummary.medicalSummary).toBe(
       'Pilots recover during the journey; this estimate does not show it.',
