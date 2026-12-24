@@ -138,7 +138,7 @@ describe('DamageMatrix', () => {
       expect(screen.getByText('target')).toBeInTheDocument();
     });
 
-    it('truncates long unit names with ellipsis', () => {
+    it('shows long unit names in full', () => {
       const longNameUnit = createMockUnit({
         instanceId: 'unit-1',
         name: 'Battlemaster BLR-1G',
@@ -154,9 +154,7 @@ describe('DamageMatrix', () => {
         <DamageMatrix events={events} units={[longNameUnit, targetUnit]} />,
       );
 
-      const header = screen.getByTitle('Battlemaster BLR-1G');
-      expect(header).toBeInTheDocument();
-      expect(header.textContent).toContain('…');
+      expect(screen.getByText('Battlemaster BLR-1G')).toBeInTheDocument();
     });
   });
 

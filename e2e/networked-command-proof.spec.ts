@@ -48,7 +48,7 @@ test.describe('Networked command browser proof', () => {
     await assertNoMekStationLoading(page);
     await page.getByTestId('network-proof-reset').click();
     await expectBattleRoot(page);
-    await openBattleDetails(page, 'Match details');
+    await openBattleDetails(page, 'Match Details');
 
     await expect(page.getByTestId('networked-game-surface')).toBeVisible();
     await expect(
@@ -73,7 +73,7 @@ test.describe('Networked command browser proof', () => {
       .innerText();
 
     await page.getByTestId('network-proof-role-guest').click();
-    await openBattleDetails(page, 'Match details');
+    await openBattleDetails(page, 'Match Details');
     await expect(
       page.getByTestId('network-command-authority-summary'),
     ).toContainText('Guest public mirror');
@@ -141,7 +141,7 @@ test.describe('Networked command browser proof', () => {
     await page.reload();
     await assertNoMekStationLoading(page);
     await expectBattleRoot(page);
-    await openBattleDetails(page, 'Match details');
+    await openBattleDetails(page, 'Match Details');
     await expect(page.getByTestId('networked-game-surface')).toBeVisible();
     await expect(
       page.getByTestId('network-command-authority-summary'),

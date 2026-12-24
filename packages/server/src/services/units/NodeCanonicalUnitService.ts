@@ -49,7 +49,11 @@ import { logger } from '@/utils/logger';
 import { RecentCache } from '@/utils/recentCache';
 import { unitTechLabel } from '@/utils/unit/unitTechLabel';
 
-import { NodeCatalogBVEnricher, type UnitBVCalculator } from './nodeCatalogBV';
+import {
+  NodeCatalogBVEnricher,
+  STORED_BATTLE_VALUES,
+  type UnitBVCalculator,
+} from './nodeCatalogBV';
 
 const isJestRuntime =
   typeof process !== 'undefined' &&
@@ -160,6 +164,7 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
     this.bvEnricher = new NodeCatalogBVEnricher({
       chunkSize: options.bvChunkSize,
       calculateBV: options.calculateBV,
+      storedValuesPath: path.join(this.projectRoot, STORED_BATTLE_VALUES),
     });
   }
 
