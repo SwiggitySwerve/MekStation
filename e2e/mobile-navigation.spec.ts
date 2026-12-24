@@ -743,13 +743,18 @@ test('a tall dialog keeps its buttons in view, above the bottom bar', async ({
 
   const dialog = page.getByRole('dialog', { name: 'Add Contact' });
   await expect(dialog).toBeVisible();
-  // Taller than the screen, or this proves nothing.
-  expect(
-    await dialog.evaluate((el) => el.scrollHeight - el.clientHeight),
-  ).toBeGreaterThan(0);
+  // Scrolls whichever part scrolls; taller than the screen, or this proves nothing.
+  const scrollDialog = (top: number) =>
+    dialog.evaluate((el, to) => {
+      const scroller = [el, ...Array.from(el.children)].find(
+        (part) => part.scrollHeight > part.clientHeight + 1,
+      );
+      scroller?.scrollTo(0, to);
+      return Boolean(scroller);
+    }, top);
   const cancel = dialog.getByRole('button', { name: 'Cancel' });
   for (const scrollTop of [0, 10_000]) {
-    await dialog.evaluate((el, top) => el.scrollTo(0, top), scrollTop);
+    expect(await scrollDialog(scrollTop)).toBe(true);
     await expect(cancel).toBeInViewport({ ratio: 1 });
     // The button itself is on top at its lower edge, not the bottom bar.
     expect(
@@ -765,7 +770,7 @@ test('a tall dialog keeps its buttons in view, above the bottom bar', async ({
   }
   // A field the keyboard moves to is not hidden behind the buttons.
   const notes = dialog.getByLabel('Notes (Optional)');
-  await dialog.evaluate((el) => el.scrollTo(0, 0));
+  await scrollDialog(0);
   await notes.focus();
   const footerTop = (await cancel.boundingBox())?.y ?? 0;
   const field = await notes.boundingBox();
