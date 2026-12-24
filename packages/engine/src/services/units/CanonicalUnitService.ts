@@ -285,15 +285,15 @@ export class CanonicalUnitService implements ICanonicalUnitService {
         if (!file) {
           return null;
         }
-        const unit = withPublishedModel(file);
         // Guard the shape before caching so no reader sees (or keeps) a
         // payload that is not a unit. Strict callers get the field issue;
         // lenient ones get null. Full contract validation runs in CI.
         assertUnitShape(
-          unit,
+          file,
           { id: entry.id, family: family ?? 'battlemechs' },
           entry.filePath,
         );
+        const unit = withPublishedModel(file);
         if (this.unitLoads.get(loadKey) === registered.load)
           this.unitCache.set(key, unit);
         return unit;
