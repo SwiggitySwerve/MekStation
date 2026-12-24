@@ -11,6 +11,7 @@ import { getDayPipeline } from '@/lib/campaign/dayPipeline';
 import { registerBuiltinProcessors } from '@/lib/campaign/processors';
 import { DEFAULT_UNIT_CONFIGURATION } from '@/lib/campaign/refit/unitConfiguration';
 import { createLoan } from '@/lib/finances/loanService';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { usePilotStore } from '@/stores/usePilotStore';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
@@ -177,6 +178,8 @@ function result(store: ReturnType<typeof company>) {
     bankLoan: campaign.finances.loans,
   };
 }
+
+beforeAll(loadStarMap);
 
 describe('travel days are campaign days', () => {
   beforeEach(() => {

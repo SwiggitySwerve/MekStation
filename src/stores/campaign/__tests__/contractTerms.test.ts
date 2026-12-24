@@ -28,7 +28,7 @@ import {
 import { applyPreset } from '@/lib/campaign/presetService';
 import { registerBuiltinProcessors } from '@/lib/campaign/processors';
 import { scenarioGenerationProcessor } from '@/lib/campaign/processors/scenarioGenerationProcessor';
-import { resolveSystemId } from '@/lib/starmap/loadInnerSphereSeed';
+import { loadStarMap, starMap } from '@/lib/starmap/starMap';
 import { buildStarmapTravelPreview } from '@/lib/starmap/starmapTravelPreview';
 import { AvailabilityRating } from '@/types/campaign/acquisition/acquisitionTypes';
 import { CampaignPreset } from '@/types/campaign/CampaignPreset';
@@ -202,6 +202,8 @@ function split(): { player: number; total: number } {
   };
 }
 
+beforeAll(loadStarMap);
+
 beforeEach(() => {
   jest.useFakeTimers();
   registerBuiltinProcessors(campaignDayStores);
@@ -350,14 +352,15 @@ it('takes the employer share off parts a repair lacks, never off spares', () => 
 
 it('pays part of the journey to the contract and to nowhere else', () => {
   const made = sign({ transport: 7 });
-  const there = resolveSystemId(made.systemId)!;
+  const there = starMap().resolveId(made.systemId)!;
   const elsewhere = there === 'tharkad' ? 'sian' : 'tharkad';
   const fee = (systemId: string) =>
     buildStarmapTravelPreview(state().campaign!, systemId, campaignDayStores)
       .travelFees.amount;
   const [shared, full] = [fee(there), fee(elsewhere)];
   state().updateCampaign({ missions: new Map() });
-  expect(fee(there)).toBe(shared * 2);
+  // Half of an odd number of cents is rounded.
+  expect(fee(there)).toBeCloseTo(shared * 2, 1);
   expect(fee(elsewhere)).toBe(full);
 });
 

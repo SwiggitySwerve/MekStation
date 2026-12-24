@@ -16,6 +16,7 @@ import type {
   IServerMessage,
 } from '@/types/multiplayer/Protocol';
 
+import { rulesFingerprint } from '@/constants/appVersion';
 import {
   AuthorizedViewerError,
   AuthorizedViewerResolver,
@@ -351,6 +352,14 @@ export function bindReconnectChannel(
 }
 
 /**
+ * Whether two builds are known to play by other rules. A client from before
+ * the fingerprint sends none; its replay version is still checked.
+ */
+function buildsDiffer(theirs?: string, ours?: string): boolean {
+  return theirs !== undefined && ours !== undefined && theirs !== ours;
+}
+
+/**
  * Handle a SessionJoin: resolve the joining socket's viewer first, then
  * route baseline + replay through the publication guards. Viewer
  * resolution failure sends a typed Close and no frames. Guard failure
@@ -375,6 +384,7 @@ export async function handleSessionJoin(
   requestedMatchId = ctx.matchId,
   replayFidelityReaderMaxVersion?: number,
   attachCompatibleSocket?: () => void,
+  joiningRules?: string,
 ): Promise<boolean> {
   if (requestedMatchId !== ctx.matchId) {
     ctx.safeSend(socket, {
@@ -399,6 +409,7 @@ export async function handleSessionJoin(
   const created = ctx.session
     .getSession()
     .events.find((event) => event.type === GameEventType.GameCreated);
+  let playsAlike = !buildsDiffer(joiningRules, rulesFingerprint());
   try {
     if (created)
       readReplayFidelityVersion(
@@ -411,6 +422,9 @@ export async function handleSessionJoin(
       error.code !== 'reload-required'
     )
       throw error;
+    playsAlike = false;
+  }
+  if (!playsAlike) {
     const meta = await ctx.store.getMatchMeta(ctx.matchId);
     // Use the stored status, including lobby: never invent an active match.
     if (!sendLobbyBaseline(ctx, socket, viewer, meta)) return false;

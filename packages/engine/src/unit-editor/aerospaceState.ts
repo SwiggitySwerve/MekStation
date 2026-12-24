@@ -1,3 +1,7 @@
+import type {
+  ICarriedQuirks,
+  IUnitQuirkActions,
+} from '@/types/unit/CarriedQuirks';
 import type { IUnitPublicationSource } from '@/types/unit/UnitPublication';
 import type { StoreEquipmentCollectionActions } from '@/unit-editor/equipmentStoreActions';
 /**
@@ -10,10 +14,6 @@ import type { StoreEquipmentCollectionActions } from '@/unit-editor/equipmentSto
  * heat sink pool, sub-type discriminant, and crew fields.
  */
 import type { UnitIdentityActions } from '@/unit-editor/unitStoreIdentityActions';
-import type {
-  ICarriedQuirks,
-  IUnitQuirkActions,
-} from '@/utils/serialization/designQuirks';
 
 import { aerospaceStructuralIntegrity } from '@/services/conversion/BlkParserService.helpers';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';

@@ -68,7 +68,8 @@ export const SYSTEMS: readonly string[] = Object.freeze([
   'Arc-Royal',
   'Coventry',
   'Tikonov',
-  'Strana Mechty',
+  // Not Strana Mechty: it is 74 jumps from Terra.
+  'Tamar',
 ]);
 
 /**

@@ -101,7 +101,7 @@ export interface TacticalCommandShellProps {
   /**
    * Match session id. When provided, persisted tray state is read from
    * and written to `sessionStorage` keyed by this id (per task 2.3).
-   * Pass `null`/omit for non-match shells (preview, storybook, tests).
+   * Pass `null`/omit for non-match shells (preview, tests).
    */
   sessionId?: string | null;
   /** Hosting layout subtree. */
@@ -309,7 +309,7 @@ export function useShellSlotRegistryContext(): IShellSlotRegistry {
  *
  * Unlike `useTacticalShell()`, this hook returns an empty array when
  * called outside a `<TacticalCommandShell>` — used by token / inspector
- * components that may also render in storybook / standalone test
+ * components that may also render in standalone test
  * contexts where wrapping the whole shell would be over-scaffolding.
  *
  * Inside a shell, returns the live `electedSpotters` list (event-driven

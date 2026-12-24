@@ -15,7 +15,7 @@ import { findBaseline, reportScoreboard } from './parity-scoreboard-github.mjs';
 const run = (id, extra = {}) => ({
   id,
   run_attempt: 1,
-  event: 'push',
+  event: 'schedule',
   head_branch: 'main',
   conclusion: 'success',
   head_sha: String(id).padStart(40, 'a'),
@@ -52,7 +52,7 @@ test('baseline selection excludes current, dispatch, failed and non-main runs', 
   });
   assert.equal(result.run.id, 4);
   assert.equal(result.artifact.id, 44);
-  assert.match(calls[0], /branch=main.*event=push.*status=success/);
+  assert.match(calls[0], /branch=main.*event=schedule.*status=success/);
 });
 
 test('no runs or no retained artifact yields baseline null', async () => {

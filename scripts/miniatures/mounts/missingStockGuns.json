@@ -616,15 +616,7 @@
     ]
   },
   "dervish-dv-6m": {
-    "dervish-dv-8d2-lightbringer": [
-      "withheld: Spikes (Head)",
-      "missing: ER Medium Laser (Left Arm)",
-      "missing: ER Medium Laser (Right Arm)"
-    ],
-    "dervish-dv-9d": [
-      "shared: MML 5 + MML 5 (Left Torso)",
-      "shared: MML 5 + MML 5 (Right Torso)"
-    ]
+    "dervish-dv-8d2-lightbringer": ["withheld: Spikes (Head)"]
   },
   "deva-c-dva-ob-infernus": {
     "deva-c-dva-oa-dominus": [
@@ -977,17 +969,6 @@
   },
   "hellstar-standard": {
     "hellstar-3": ["missing: Medium Pulse Laser (Clan) (Center Torso)"]
-  },
-  "hermes-ii-her-4k": {
-    "hermes-ii-her-2m-mercury": [
-      "missing: Machine Gun (Right Torso)",
-      "missing: Machine Gun (Right Torso)",
-      "missing: Medium Laser (Right Torso)"
-    ],
-    "hermes-ii-her-5c": [
-      "missing: ER Medium Laser (Right Arm)",
-      "missing: ER Medium Laser (Right Arm)"
-    ]
   },
   "hitotsume-kozo-hkz-1f": {
     "hitotsume-kozo-hkz-1f": [

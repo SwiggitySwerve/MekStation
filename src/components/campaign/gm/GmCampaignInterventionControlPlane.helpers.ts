@@ -19,7 +19,7 @@ import type {
 } from '@/types/interventions';
 
 import { signFor } from '@/lib/campaign/fastForward/invariants/ledger';
-import { findSystemById } from '@/lib/starmap/loadInnerSphereSeed';
+import { starMap } from '@/lib/starmap/starMap';
 import { Money } from '@/types/campaign/Money';
 import {
   type Transaction,
@@ -153,7 +153,7 @@ export function buildTimeCascadeCommand({
   readonly now: () => string;
 }): IInterventionLedgerCommand<IGmTimeCascadeInterventionCommandPayload> {
   const destination = destinationSystemId
-    ? findSystemById(destinationSystemId)
+    ? starMap().findSystem(destinationSystemId, campaign.currentDate)
     : undefined;
   return {
     domain: 'time',

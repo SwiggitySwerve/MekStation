@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 
 import type { Transaction } from '@/types/campaign/Transaction';
+import type { IStarSystem } from '@/types/starmap/StarSystem';
 
+import { StarSystemSearch } from '@/components/campaign/StarSystemSearch';
 import { Button, Input, Select } from '@/components/ui';
 
 import type {
@@ -77,16 +79,11 @@ const FIX_EFFECTS: Readonly<
  */
 const MAX_DAYS = 365;
 
-/** A system a jump can take the company to. */
-export interface IGmJumpDestination {
-  readonly id: string;
-  readonly name: string;
-  /** Days the trip takes. */
-  readonly days: number;
-}
-
 interface GmCampaignInterventionActionsProps {
-  readonly destinations: readonly IGmJumpDestination[];
+  /** The star systems a jump can travel to; none until the map is there. */
+  readonly systems: readonly IStarSystem[];
+  /** Days the trip to a system takes; undefined when there is no way. */
+  readonly tripDaysTo: (systemId: string) => number | undefined;
   /** The campaign's finance entries, oldest first. */
   readonly transactions: readonly Transaction[];
   readonly fixTargets: Readonly<
@@ -104,7 +101,8 @@ interface GmCampaignInterventionActionsProps {
 }
 
 export function GmCampaignInterventionActions({
-  destinations,
+  systems,
+  tripDaysTo,
   transactions,
   fixTargets,
   canGenerate,
@@ -145,7 +143,8 @@ export function GmCampaignInterventionActions({
     (entry ? String(Math.abs(entryEffectCents(entry)) / 100) : '');
   const [daysText, setDaysText] = useState('1');
   const [destinationId, setDestinationId] = useState('');
-  const destination = destinations.find(({ id }) => id === destinationId);
+  const destination = systems.find(({ id }) => id === destinationId);
+  const tripDays = destination && tripDaysTo(destination.id);
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -173,10 +172,14 @@ export function GmCampaignInterventionActions({
     } else if (
       correctionType === 'time' &&
       destination &&
-      days < destination.days
+      !(tripDays && days >= tripDays)
     ) {
       setError(
-        `The trip to ${destination.name} takes ${destination.days} days. Enter at least that many.`,
+        !tripDays
+          ? `No JumpShip can reach ${destination.name}.`
+          : tripDays > MAX_DAYS
+            ? `The trip to ${destination.name} takes ${tripDays} days, more than one time jump can hold.`
+            : `The trip to ${destination.name} takes ${tripDays} days. Enter at least that many.`,
       );
     } else if (!why) {
       setError('Write a reason for this correction.');
@@ -282,29 +285,30 @@ export function GmCampaignInterventionActions({
       {correctionType === 'time' ? (
         <>
           <div className="min-w-[16rem] flex-1">
-            <Select
+            <StarSystemSearch
               label="Travel To"
-              options={[
-                { value: '', label: 'Stay Here' },
-                ...destinations.map(({ id, name, days }) => ({
-                  value: id,
-                  label: `${name} (${days} days)`,
-                })),
-              ]}
-              value={destination?.id ?? ''}
-              onChange={(event) =>
+              systems={systems}
+              selected={destination}
+              onSelect={(id) =>
                 edit(() => {
-                  const chosen = destinations.find(
-                    ({ id }) => id === event.target.value,
-                  );
-                  setDestinationId(chosen?.id ?? '');
-                  if (chosen && !(Number(daysText) >= chosen.days)) {
-                    setDaysText(String(chosen.days));
+                  setDestinationId(id);
+                  const needed = tripDaysTo(id);
+                  if (needed && !(Number(daysText) >= needed)) {
+                    setDaysText(String(needed));
                   }
                 })
               }
-              data-testid="gm-ledger-destination"
             />
+            {destination ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => edit(() => setDestinationId(''))}
+                data-testid="gm-ledger-stay"
+              >
+                Stay Here
+              </Button>
+            ) : null}
           </div>
           <div className="w-40">
             <Input

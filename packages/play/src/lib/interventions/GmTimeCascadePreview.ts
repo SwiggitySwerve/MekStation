@@ -9,7 +9,7 @@ import type {
 } from '@/types/interventions';
 
 import { rehearseDays, type IDayRehearsal } from '@/lib/campaign/dayRehearsal';
-import { findSystemById } from '@/lib/starmap/loadInnerSphereSeed';
+import { starMap } from '@/lib/starmap/starMap';
 import {
   buildStarmapTravelPreview,
   departForSystem,
@@ -95,7 +95,7 @@ export function buildGmTimeCascadeProjectedEffect(
 
   if (
     correction.destinationSystemId &&
-    !findSystemById(correction.destinationSystemId)
+    !starMap().resolveId(correction.destinationSystemId)
   ) {
     return failure(
       'time-cascade-destination-unknown',

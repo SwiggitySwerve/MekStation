@@ -11,7 +11,7 @@ import {
   rejectUnexpectedMethod,
   type ApiErrorResponse,
 } from '@/api-routes/routeHelpers';
-import { MATCH_STORE_SUPERSESSION_USER_VERSION } from '@/lib/multiplayer/server/DurableMatchStore.supersede';
+import { MATCH_STORE_USER_VERSION } from '@/lib/multiplayer/server/DurableMatchStore.supersede';
 import { newerDatabaseError } from '@/services/persistence/SQLiteService';
 
 export default function handler(
@@ -28,6 +28,6 @@ export default function handler(
   }
   const newer =
     newerDatabaseError(main) ??
-    newerDatabaseError(matches, MATCH_STORE_SUPERSESSION_USER_VERSION);
+    newerDatabaseError(matches, MATCH_STORE_USER_VERSION);
   res.status(200).json({ refusal: newer?.message ?? null });
 }

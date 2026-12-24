@@ -13,6 +13,7 @@ import type {
   IGmTimeCascadePublicEffect,
 } from '@/types/interventions';
 
+import { useStarMap } from '@/components/campaign/useStarMap';
 import { loadPilotVaultFor } from '@/lib/campaign/processors/pilotVaultReadiness';
 import { ActionLedger } from '@/lib/interventions/ActionLedger';
 import { registerGmCampaignInterventionImplementers } from '@/lib/interventions/GmCampaignInterventionImplementer';
@@ -24,7 +25,7 @@ import {
 import { registerGmTimeCascadeInterventionImplementer } from '@/lib/interventions/GmTimeCascadeInterventionImplementer';
 import { projectTimeCascadeEffectsForRecord } from '@/lib/interventions/GmTimeCascadeProjection';
 import { InterventionLedger } from '@/lib/interventions/InterventionLedger';
-import { travelDestinations } from '@/lib/starmap/starmapTravelPreview';
+import { travelDaysBetween } from '@/lib/starmap/starmapTravelPreview';
 import { campaignDayStores } from '@/stores/campaign/campaignDayStores';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore as getCampaignStore } from '@/stores/campaign/useCampaignStore';
@@ -141,9 +142,17 @@ export function GmCampaignInterventionControlPlane({
     [persistedRows, sessionGmRows],
   );
   const rosterUnits = useCampaignRosterStore((state) => state.units);
-  const destinations = useMemo(
-    () => travelDestinations(campaign.currentSystemId),
-    [campaign.currentSystemId],
+  const { map: starMap } = useStarMap();
+  const hasMap = typeof starMap === 'object';
+  const here = campaign.currentSystemId ?? 'terra';
+  const systems = useMemo(
+    () =>
+      typeof starMap === 'object'
+        ? starMap
+            .systemsOn(campaign.currentDate)
+            .filter(({ id }) => id !== here)
+        : [],
+    [starMap, campaign.currentDate, here],
   );
   // A queued battle is applied on the next day and needs the pilot records;
   // load them now so the preview applies it as the jump will.
@@ -421,7 +430,8 @@ export function GmCampaignInterventionControlPlane({
       />
 
       <GmCampaignInterventionActions
-        destinations={destinations}
+        systems={systems}
+        tripDaysTo={(id) => (hasMap ? travelDaysBetween(here, id) : undefined)}
         transactions={campaign.finances.transactions}
         fixTargets={gmFixTargets(campaign, rosterUnits)}
         canGenerate={view.canGenerate}

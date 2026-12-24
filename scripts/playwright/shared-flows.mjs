@@ -20,12 +20,7 @@ const matchesGlob = (file, glob) =>
 const prFlows = (map) => map.flows.filter(({ tier }) => tier === 'pr');
 
 // Files the built app never loads, so they cannot change a browser flow.
-const NOT_IN_APP = [
-  /(^|\/)__tests__\//,
-  /\.test\.[cm]?[jt]sx?$/,
-  /\.stories\.[cm]?[jt]sx?$/,
-  /\.mdx?$/,
-];
+const NOT_IN_APP = [/(^|\/)__tests__\//, /\.test\.[cm]?[jt]sx?$/, /\.mdx?$/];
 const appFilesOf = (changed) =>
   changed.filter((file) => !NOT_IN_APP.some((pattern) => pattern.test(file)));
 // The first changed app file that matches one of the flow's globs.

@@ -1,0 +1,180 @@
+import type { StarMapTimeline } from '../../../packages/play/src/lib/starmap/starMapFile';
+
+import {
+  buildStarMap,
+  type ISourceFaction,
+  type ISourceSystem,
+  systemSlug,
+} from '../build-star-map';
+
+const faction = (
+  key: string,
+  extra: Partial<ISourceFaction> = {},
+): ISourceFaction => ({
+  key,
+  name: `The ${key}`,
+  color: { red: 1, green: 16, blue: 255 },
+  ...extra,
+});
+
+const FACTIONS = [
+  faction('FS', {
+    nameChanges: { 3060: 'Late', 3028: 'Early' },
+    capital: 'Atreus (FWL)',
+    capitalChanges: { 2900: 'New Avalon' },
+  }),
+  faction('DC'),
+  faction('ABN', { tags: ['ABANDONED'] }),
+  faction('IND'),
+  faction('CLAN', { tags: ['CLAN'] }),
+];
+
+/** One main planet with these events. */
+const system = (
+  id: string,
+  event: NonNullable<ISourceSystem['planet']>[number]['event'] = [],
+  others: ISourceSystem['planet'] = [],
+): ISourceSystem => ({
+  id,
+  xcood: 3,
+  ycood: 4.5,
+  primarySlot: { source: 'a book', value: 2 },
+  planet: [
+    ...others,
+    { name: id, sysPos: 2, gravity: { source: 'x', value: 0.9 }, event },
+  ],
+});
+
+const build = (...worlds: ISourceSystem[]) =>
+  buildStarMap({
+    commit: 'abc',
+    notice: ['the notice'],
+    factions: FACTIONS,
+    worlds,
+    jumpPoints: [{ id: 'P 1', xcood: 1, ycood: 2 }],
+  });
+
+/** An owner timeline with faction codes in place of numbers. */
+function owners(map: ReturnType<typeof build>, timeline: StarMapTimeline) {
+  return Array.from({ length: timeline.length / 2 }, (_, index) => [
+    timeline[index * 2],
+    map.owners[timeline[index * 2 + 1]]
+      .map((at) => map.factions[at][0])
+      .join('/'),
+  ]);
+}
+
+it('keeps the owner the map begins with and every later change once', () => {
+  const map = build(
+    system('A', [
+      { date: '3040-01-19', faction: { source: 'canon', value: ['FS', 'DC'] } },
+      { date: '2300-01-01', faction: 'IND' },
+      { date: '2700-05-05', faction: 'DC.PDZ' },
+      { date: '2900-01-01', faction: 'DC' },
+      { date: '3050-02-03', faction: ['FS'] },
+    ]),
+  );
+  expect(owners(map, map.worlds[0][6])).toEqual([
+    [0, 'DC'],
+    [30400119, 'DC/FS'],
+    [30500203, 'FS'],
+  ]);
+});
+
+it('counts every planet of a system, and an abandoned one only alone', () => {
+  const map = build(
+    system(
+      'A',
+      [{ date: '2800-01-01', faction: 'ABN' }],
+      [
+        {
+          name: 'Other',
+          sysPos: 1,
+          event: [
+            { date: '2700-01-01', faction: 'FS' },
+            { date: '2850-01-01', faction: 'ABN' },
+          ],
+        },
+      ],
+    ),
+  );
+  expect(owners(map, map.worlds[0][6])).toEqual([
+    [0, 'FS'],
+    [28500101, 'ABN'],
+  ]);
+});
+
+it('writes ratings as technology, industry and output', () => {
+  const map = build(
+    system('A', [
+      { date: '2500-01-01', socioIndustrial: 'ADV-A-B-C-D' },
+      { date: '2900-01-01', socioIndustrial: { value: 'X-X-B-D-F' } },
+    ]),
+  );
+  const [, first, day, second] = map.worlds[0][7];
+  expect([map.ratings[first], day, map.ratings[second]]).toEqual([
+    'VAC',
+    29000101,
+    'RFD',
+  ]);
+});
+
+it('leaves small changes of the population out', () => {
+  const map = build(
+    system('A', [
+      { date: '2700-01-01', population: 1_234_567 },
+      { date: '2800-01-01', population: 1_500_000 },
+      { date: '2900-01-01', population: 3_000_000 },
+      { date: '3000-01-01', population: 0 },
+    ]),
+  );
+  expect(map.worlds[0][8]).toEqual([
+    0, 1_200_000, 29000101, 3_000_000, 30000101, 0,
+  ]);
+});
+
+it('keeps the ids and names campaigns were saved with', () => {
+  const map = build(system('Solaris'), system('Atreus (FWL)'), system('Terra'));
+  expect(map.worlds.map(([id, name, source]) => [id, name, source])).toEqual([
+    ['solaris-vii', 'Solaris VII', 'Solaris'],
+    ['atreus', 'Atreus', 'Atreus (FWL)'],
+    ['terra', 'Terra', 0],
+    ['alpha-coronis', 'Alpha Coronis', -1],
+    ['black-brian', 'Black Brian', -1],
+  ]);
+});
+
+it('copies places, gravity, faction names by year and the notice', () => {
+  const map = build(system('A', [{ date: '2700-01-01', faction: 'FS' }]));
+  expect(map.worlds[0].slice(3, 6)).toEqual([3, 4.5, 0.9]);
+  expect(map.factions[0]).toEqual([
+    'FS',
+    'The FS',
+    '#0110ff',
+    '',
+    [
+      [3028, 'Early'],
+      [3060, 'Late'],
+    ],
+    [
+      [0, 'atreus'],
+      [2900, 'new-avalon'],
+    ],
+  ]);
+  expect(map.notice).toEqual(['the notice']);
+  expect(map.source).toContain('/abc/');
+  expect(map.jumpPoints).toEqual([['P 1', 1, 2]]);
+});
+
+it('refuses an unknown faction and two systems with one id', () => {
+  expect(() =>
+    build(system('A', [{ date: '2700-01-01', faction: 'NOPE' }])),
+  ).toThrow('Unknown faction NOPE');
+  expect(() => build(system('St. Ives'), system('St Ives'))).toThrow(
+    'share an id',
+  );
+});
+
+it('makes an id from any name', () => {
+  expect(systemSlug("Bob's Château (FS)")).toBe('bobs-chateau-fs');
+});

@@ -18,10 +18,6 @@ export { Button, PaginationButtons } from './Button';
 export { Card, CardSection } from './Card';
 export type { CardAccentColor } from './Card';
 
-// CategoryCard
-export { CategoryCard } from './CategoryCard';
-export type { AccentColor } from './CategoryCard';
-
 // Input
 export { Input, Select, SearchInput, Textarea } from './Input';
 

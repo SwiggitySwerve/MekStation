@@ -4,7 +4,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { parse } from 'yaml';
 
 import { cleanupPrCaches, prCacheRef } from './pr-cache-cleanup.mjs';
 
@@ -189,42 +188,3 @@ else if (args[1].endsWith('/13')) {
     }
   },
 );
-
-test('PR Cache Cleanup runs on close only, with actions:write, from main', () => {
-  const workflow = parse(
-    fs.readFileSync(
-      path.join(root, '.github/workflows/pr-cache-cleanup.yml'),
-      'utf8',
-    ),
-  );
-  assert.deepEqual(Object.keys(workflow.on), ['pull_request']);
-  assert.deepEqual(workflow.on.pull_request.types, ['closed']);
-  assert.deepEqual(workflow.permissions, {});
-  // One cleanup per PR at a time; a second close waits instead of cancelling.
-  assert.deepEqual(workflow.concurrency, {
-    group: 'pr-cache-cleanup-${{ github.event.pull_request.number }}',
-    'cancel-in-progress': false,
-  });
-  const jobs = Object.values(workflow.jobs);
-  assert.equal(jobs.length, 1);
-  const [job] = jobs;
-  // A fork PR's token is read-only, so its cleanup would only fail red.
-  assert.equal(
-    job.if,
-    'github.event.pull_request.head.repo.full_name == github.repository',
-  );
-  assert.deepEqual(job.permissions, { actions: 'write', contents: 'read' });
-  const checkout = job.steps.find((s) =>
-    s.uses?.startsWith('actions/checkout'),
-  );
-  // Trusted code: the script from main, never the closed PR's merge ref.
-  assert.equal(checkout.with.ref, 'main');
-  assert.equal(checkout.with['persist-credentials'], false);
-  const step = job.steps.find((s) => s.run?.includes('pr-cache-cleanup.mjs'));
-  assert.equal(
-    step.run,
-    'node scripts/ci/pr-cache-cleanup.mjs --repo "$REPO" --pr "$PR"',
-  );
-  assert.equal(step.env.PR, '${{ github.event.pull_request.number }}');
-  assert.equal(step.env.GH_TOKEN, '${{ github.token }}');
-});

@@ -12,6 +12,7 @@ import { useStore } from 'zustand';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { serializeCampaign } from '@/lib/campaign/persistence/serializeCampaign';
+import { loadStarMap } from '@/lib/starmap/starMap';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import {
   resetCampaignStore,
@@ -137,7 +138,11 @@ function type(testId: string, value: string): void {
 
 function previewJump(days: string, destination = ''): void {
   type('gm-ledger-correction-type', 'time');
-  type('gm-ledger-destination', destination);
+  if (destination) {
+    const search = screen.getByRole('combobox', { name: 'Travel To' });
+    fireEvent.change(search, { target: { value: destination } });
+    fireEvent.keyDown(search, { key: 'Enter' });
+  }
   type('gm-ledger-days', days);
   type('gm-ledger-reason', 'Table ruling');
   fireEvent.click(screen.getByTestId('gm-ledger-preview-btn'));
@@ -150,7 +155,8 @@ async function approve(): Promise<void> {
 }
 
 describe('a game master time jump', () => {
-  beforeAll(() => {
+  beforeAll(async () => {
+    await loadStarMap();
     jest.useFakeTimers({ now: new Date('2026-12-23T12:00:00.000Z') });
   });
   afterAll(() => {
@@ -228,11 +234,11 @@ describe('a game master time jump', () => {
 
     open(company());
     render(<Ledger />);
-    previewJump(String(days - 1), 'new-avalon');
+    previewJump(String(days - 1), 'New Avalon');
     expect(screen.getByTestId('gm-ledger-input-error')).toHaveTextContent(
       `The trip to New Avalon takes ${days} days.`,
     );
-    previewJump(String(days + 2), 'new-avalon');
+    previewJump(String(days + 2), 'New Avalon');
     await approve();
 
     expect(live().currentSystemId).toBe('new-avalon');

@@ -316,7 +316,7 @@ describe('market pages local admission (K14a)', () => {
 });
 
 describe('the roll an order needs', () => {
-  const order = (planetAffectsParts: boolean, availability: string) => {
+  const order = async (planetAffectsParts: boolean, availability: string) => {
     useCampaignStore().setState({
       campaign: {
         ...createCampaign('Orders', 'mercenary', {
@@ -340,7 +340,8 @@ describe('the roll an order needs', () => {
       },
     });
     render(<AcquisitionsPage />);
-    return screen.getByTestId('acquisition-roll-order').textContent;
+    // A roll that counts the planet waits for the star map.
+    return (await screen.findByTestId('acquisition-roll-order')).textContent;
   };
 
   afterEach(() => resetCampaignStore());
@@ -349,7 +350,7 @@ describe('the roll an order needs', () => {
     [false, 'D', 'Found on a roll of 8 or more on two dice.'],
     [true, 'D', 'Found on a roll of 10 or more on two dice.'],
     [true, 'F', 'This part cannot be found on this planet.'],
-  ])('planet counts: %s, availability %s: %s', (planet, rating, text) => {
-    expect(order(planet, rating)).toBe(text);
+  ])('planet counts: %s, availability %s: %s', async (planet, rating, text) => {
+    expect(await order(planet, rating)).toBe(text);
   });
 });

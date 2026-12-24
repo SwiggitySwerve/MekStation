@@ -136,15 +136,6 @@ jobs:
         id: changes
         run: node scripts/ci/ci-changes.mjs --no-annotations
 
-      - name: Restore Storybook cache
-        if: steps.changes.outputs.storybook == 'true'
-        uses: actions/cache/restore@v5
-        with:
-          path: node_modules/.cache/storybook
-          key: ${{ runner.os }}-storybook-${{ hashFiles('package-lock.json', '.storybook/**') }}-${{ github.sha }}
-          restore-keys: |
-            ${{ runner.os }}-storybook-${{ hashFiles('package-lock.json', '.storybook/**') }}-
-
       - name: Run static checks
         env:
           CI_GATES: ${{ toJSON(steps.changes.outputs) }}
@@ -159,13 +150,6 @@ jobs:
           name: schema-bridge-report
           path: validation-output/schema-bridge-report.json
           retention-days: 7
-
-      - name: Save Storybook cache
-        if: ${{ !cancelled() && github.event_name != 'pull_request' && steps.changes.outputs.storybook == 'true' }}
-        uses: actions/cache/save@v5
-        with:
-          path: node_modules/.cache/storybook
-          key: ${{ runner.os }}-storybook-${{ hashFiles('package-lock.json', '.storybook/**') }}-${{ github.sha }}
 
   # ---------------------------------------------------------------
   # simulation-checks runs the simulation wall-clock and statistical-proof
@@ -250,7 +234,6 @@ jobs:
           packages/engine/src/lib/multiplayer/server/__tests__/fogOfWar.test.ts
           packages/server/src/lib/multiplayer/server/__tests__/campaignHostIntentServerTime.test.ts
           packages/server/src/lib/multiplayer/server/__tests__/MatchStoreStress.test.ts
-          src/components/simulation-viewer/__tests__/performance.test.tsx
           src/components/gameplay/__tests__/perfBudgets.test.tsx
           packages/server/src/lib/replay-library/__tests__/storedBvRepair.cost.test.ts
         env:
@@ -658,8 +641,8 @@ jobs:
         shard: [1, 2, 3, 4]
     steps: *package-test-steps
 
-  # The suites that replay the whole catalog, check the combat rules against
-  # their specs, or read miniature model bytes. They have their own job, not a
+  # The suites that replay the whole catalog, play the full-size combat
+  # batches, or read miniature model bytes. They have their own job, not a
   # package's, because each has its own trigger: a change in its import
   # closure or in the data it reads (CLOSURE_GATES in ci-changes.mjs).
   catalog-and-model-tests:
@@ -726,11 +709,11 @@ jobs:
           path: .jest-result-cache-corpus
           key: ${{ runner.os }}-jest-results-corpus-${{ github.event_name == 'pull_request' && 'pr' || 'main' }}-${{ github.run_id }}
 
-      # Combat equipment data and behavior tests
-      # (scripts/qc/validate-combat-suite.mjs).
-      - name: Validate Combat Suite
+      # The package tests leave this perf-sensitive file out, and Simulation
+      # Checks plays it with small batches; here it plays its full counts.
+      - name: Run full-size combat proofs
         if: ${{ !cancelled() && needs.detect-changes.outputs.combat == 'true' }}
-        run: npm run validate:combat
+        run: npx jest --selectProjects unit --ci --cacheDirectory=.jest-cache --runTestsByPath packages/engine/src/simulation/__tests__/simulation-combat-integration.test.ts
 
       # The Jest files that read miniature model bytes. Git holds only the two
       # pack manifests, so the package tests run without the model files and

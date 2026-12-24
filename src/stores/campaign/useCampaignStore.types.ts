@@ -192,7 +192,8 @@ export interface CampaignActions {
    * Preview campaign travel to a different star system.
    *
    * The preview is an estimate and writes nothing: route legality, jump
-   * legs, fees, elapsed days, deadline warnings and projected costs.
+   * legs, fees, elapsed days, deadline warnings and projected costs. It
+   * needs the star map (loadStarMap); `travelToSystem` fetches it itself.
    */
   previewTravelToSystem: (systemId: string) => IStarmapTravelPreview | null;
   /**

@@ -134,15 +134,15 @@ test.describe('Viewport layout sweep -- screen inventory guard', () => {
 
     // 32 standalone (28 unique primary route files, Guided Battle, the
     // miniature workshop, and the P2P lobby and solo operations refusal states)
-    // + 2 recovery + 3 static-catalog + 18 pack-seeded + 12 excluded = 67
-    // entries; 5 harness patterns are auto-excluded and never enter the
+    // + 2 recovery + 3 static-catalog + 21 pack-seeded + 13 excluded = 71
+    // entries; 3 harness patterns are auto-excluded and never enter the
     // inventory (design D5 context).
     expect(counts.get('standalone')).toBe(32);
     expect(counts.get('recovery')).toBe(2);
     expect(counts.get('static-catalog')).toBe(3);
-    expect(counts.get('pack-seeded')).toBe(18);
-    expect(counts.get('excluded')).toBe(12);
-    expect(SCREEN_INVENTORY.length).toBe(67);
+    expect(counts.get('pack-seeded')).toBe(21);
+    expect(counts.get('excluded')).toBe(13);
+    expect(SCREEN_INVENTORY.length).toBe(71);
     expect(SWEPT_NOW_ENTRIES.length).toBe(37);
   });
 });

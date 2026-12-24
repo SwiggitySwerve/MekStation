@@ -5,7 +5,7 @@
  * the window become padding on the list so the scroll height and the
  * scrollbar stay those of the whole log. Rows are keyed and measured by
  * event id, not by index: the log is newest-first, so every append shifts
- * every index, and an index key (react-window's) would redraw every mounted
+ * every index, and an index key would redraw every mounted
  * row per append and mis-assign every cached height.
  *
  * The scroll position is held as content, not pixels: the top, the end, a

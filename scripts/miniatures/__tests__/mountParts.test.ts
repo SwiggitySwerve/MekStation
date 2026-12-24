@@ -71,13 +71,9 @@ import { assetId, readBodyRecipes } from '../mounts/bodies';
 import { buildPreparedBodyArtifacts, preparedBodyId } from '../mounts/build';
 import { LEVELS, MountLevel } from '../mounts/geometry';
 import { hash } from '../preview';
+import { readGlbCopyright } from '../readAsset';
 import { readRecipes } from '../recipes';
-import {
-  checkMounts,
-  galleryOrigins,
-  mountCreditFromBare,
-  readGlbCopyright,
-} from '../verify';
+import { checkMounts, galleryOrigins, mountCreditFromBare } from '../verify';
 
 // jsdom has `window`, so the equipment reader would fetch. Read the files.
 jest.mock('@/services/equipment/EquipmentFileReader', () =>

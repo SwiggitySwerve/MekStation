@@ -13,11 +13,6 @@ import {
 } from '@/lib/campaign/processors';
 import { createFinancialProcessor } from '@/lib/campaign/processors/financialProcessor';
 import { projectDays, sumDailyCosts } from '@/lib/campaign/projectDays';
-import {
-  findSystemById,
-  loadInnerSphereSeed,
-  resolveSystemId,
-} from '@/lib/starmap/loadInnerSphereSeed';
 import { isTerminalMissionStatus } from '@/types/campaign/enums/MissionStatus';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
@@ -28,10 +23,10 @@ import type {
   IStarmapTravelPreview,
 } from './starmapTravelTypes';
 
+import { starMap } from './starMap';
 import {
   buildStarmapRouteLegs,
   calculateTravelFee,
-  distanceBetweenSystems,
 } from './starmapTravelRoute';
 import {
   DEFAULT_STARMAP_TRAVEL_RULES,
@@ -65,44 +60,27 @@ const estimateProcessors = (
     createFinancialProcessor(stores),
   ].sort((a, b) => a.phase - b.phase);
 
-/** Jumps and days for `distanceLy`. */
-function tripLength(
-  distanceLy: number,
-  rules: IStarmapTravelRules,
-): { readonly jumpCount: number; readonly elapsedDays: number } {
-  const jumpCount = Math.max(
-    1,
-    Math.ceil(distanceLy / rules.maxJumpDistanceLy),
-  );
-  return {
-    jumpCount,
-    elapsedDays:
-      jumpCount * rules.rechargeDaysPerJump + rules.transitBufferDays,
-  };
-}
+const tripDays = (jumpCount: number, rules: IStarmapTravelRules): number =>
+  jumpCount * rules.rechargeDaysPerJump + rules.transitBufferDays;
 
-/** Every system one travel order reaches from `fromSystemId`, by name. */
-export function travelDestinations(
-  fromSystemId = 'terra',
+/**
+ * Days one travel order takes between two systems; undefined when there is no
+ * way or no trip. Needs the star map (loadStarMap).
+ */
+export function travelDaysBetween(
+  fromSystemId: string,
+  toSystemId: string,
   rules: IStarmapTravelRules = DEFAULT_STARMAP_TRAVEL_RULES,
-): readonly {
-  readonly id: string;
-  readonly name: string;
-  readonly days: number;
-}[] {
-  const from = findSystemById(fromSystemId) ?? findSystemById('terra');
-  if (!from) return [];
-  return loadInnerSphereSeed()
-    .systems.filter(({ id }) => id !== from.id)
-    .map((system) => ({
-      system,
-      ...tripLength(distanceBetweenSystems(from, system), rules),
-    }))
-    .filter(({ jumpCount }) => jumpCount <= rules.maxJumpsPerTravelOrder)
-    .map(({ system: { id, name }, elapsedDays: days }) => ({ id, name, days }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+): number | undefined {
+  const jumpCount = starMap().jumpsBetween(
+    fromSystemId,
+    toSystemId,
+    rules.maxJumpDistanceLy,
+  );
+  return jumpCount ? tripDays(jumpCount, rules) : undefined;
 }
 
+/** Needs the star map (loadStarMap). */
 export function buildStarmapTravelPreview(
   campaign: ICampaign,
   destinationSystemId: string,
@@ -111,19 +89,22 @@ export function buildStarmapTravelPreview(
 ): IStarmapTravelPreview {
   const rules = options.rules ?? DEFAULT_STARMAP_TRAVEL_RULES;
   const generatedAt = options.generatedAt ?? new Date().toISOString();
-  const fromSystem = findSystemById(campaign.currentSystemId ?? 'terra');
-  const fallbackFrom = fromSystem ?? findSystemById('terra');
-  if (!fallbackFrom) {
-    throw new Error('Starmap seed is missing canonical Terra system.');
-  }
+  const map = starMap();
+  const fromSystem =
+    map.findSystem(campaign.currentSystemId ?? 'terra', campaign.currentDate) ??
+    map.findSystem('terra', campaign.currentDate);
+  if (!fromSystem) throw new Error('The star map has no Terra.');
 
-  const destinationSystem = findSystemById(destinationSystemId);
+  const destinationSystem = map.findSystem(
+    destinationSystemId,
+    campaign.currentDate,
+  );
   const departureDate = campaign.currentDate.toISOString();
   const emptyProgress = buildProgressSummary([]);
   if (!destinationSystem) {
     return blockedPreview({
       campaign,
-      fromSystem: fallbackFrom,
+      fromSystem,
       rules,
       generatedAt,
       departureDate,
@@ -137,7 +118,7 @@ export function buildStarmapTravelPreview(
   if (currentSystemId === destinationSystem.id) {
     return blockedPreview({
       campaign,
-      fromSystem: fallbackFrom,
+      fromSystem,
       destinationSystem,
       rules,
       generatedAt,
@@ -148,15 +129,28 @@ export function buildStarmapTravelPreview(
     });
   }
 
-  const distanceLy = distanceBetweenSystems(fallbackFrom, destinationSystem);
-  const { jumpCount, elapsedDays } = tripLength(distanceLy, rules);
-  const routeLegs = buildStarmapRouteLegs({
-    fromSystem: fallbackFrom,
-    destinationSystem,
-    jumpCount,
-    distanceLy,
-    rules,
-  });
+  const route = map.routeBetween(
+    fromSystem.id,
+    destinationSystem.id,
+    rules.maxJumpDistanceLy,
+  );
+  if (!route) {
+    return blockedPreview({
+      campaign,
+      fromSystem,
+      destinationSystem,
+      rules,
+      generatedAt,
+      departureDate,
+      reason: `No JumpShip can reach ${destinationSystem.name}.`,
+      code: 'destination-unreachable',
+      progressSummary: emptyProgress,
+    });
+  }
+  const routeLegs = buildStarmapRouteLegs(route);
+  const jumpCount = routeLegs.length;
+  const distanceLy = routeLegs.reduce((sum, leg) => sum + leg.distanceLy, 0);
+  const elapsedDays = tripDays(jumpCount, rules);
   const arrivalDate = addCampaignDays(
     campaign.currentDate,
     elapsedDays,
@@ -177,13 +171,10 @@ export function buildStarmapTravelPreview(
       status: 'blocked',
       reasons: projectionBlockedReasons,
       rules,
-      fromSystem: fallbackFrom,
+      fromSystem,
       destinationSystem,
-      routeLegs: routeLegs.map((leg) => ({
-        ...leg,
-        status: 'illegal',
-        reasons: [...leg.reasons, ...projectionBlockedReasons],
-      })),
+      route,
+      routeLegs,
       distanceLy,
       jumpCount,
       elapsedDays,
@@ -203,7 +194,7 @@ export function buildStarmapTravelPreview(
 
   const campaignWithTravelFee = departForSystem(campaign, {
     destinationSystem,
-    fromSystem: fallbackFrom,
+    fromSystem,
     jumpCount,
     distanceLy,
     elapsedDays,
@@ -228,8 +219,9 @@ export function buildStarmapTravelPreview(
     status: 'ready',
     reasons: [],
     rules,
-    fromSystem: fallbackFrom,
+    fromSystem,
     destinationSystem,
+    route,
     routeLegs,
     distanceLy,
     jumpCount,
@@ -301,7 +293,7 @@ function buildDeadlineWarnings(
   return Array.from(campaign.missions.values())
     .filter(
       (mission): mission is IContract | IMission =>
-        resolveSystemId(mission.systemId) === destinationSystem.id &&
+        starMap().resolveId(mission.systemId) === destinationSystem.id &&
         !isTerminalMissionStatus(mission.status) &&
         typeof mission.endDate === 'string',
     )
@@ -360,6 +352,7 @@ function blockedPreview(input: {
     rules: input.rules,
     fromSystem: input.fromSystem,
     destinationSystem: input.destinationSystem,
+    route: [],
     routeLegs: [],
     distanceLy: 0,
     jumpCount: 0,
