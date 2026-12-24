@@ -239,13 +239,21 @@ function weaponMountArcsFromEquipment(
     const arc = aerospaceMountArc(
       stringField(item, 'location', 'mountLocation', 'locationKey'),
     );
+    // Wing guns fire ahead, or behind when mounted so (Aero.java:1244-1257);
+    // which half of that arc a wing covers is in weaponMountFiringArc.ts.
+    const wing = equipmentBooleanField(item, 'isRearMounted')
+      ? [FiringArc.Rear]
+      : [FiringArc.Front];
+    const spheroid = /spheroid/i.test(
+      stringField(unitData, 'motionType') ?? '',
+    );
     const mapping: Record<AerospaceArc, readonly FiringArc[]> = {
       [AerospaceArc.NOSE]: [FiringArc.Front],
       [AerospaceArc.AFT]: [FiringArc.Rear],
-      [AerospaceArc.LEFT_WING]: [FiringArc.Left],
-      [AerospaceArc.LEFT_SIDE]: [FiringArc.Left],
-      [AerospaceArc.RIGHT_WING]: [FiringArc.Right],
-      [AerospaceArc.RIGHT_SIDE]: [FiringArc.Right],
+      [AerospaceArc.LEFT_WING]: wing,
+      [AerospaceArc.LEFT_SIDE]: spheroid ? [FiringArc.Left] : wing,
+      [AerospaceArc.RIGHT_WING]: wing,
+      [AerospaceArc.RIGHT_SIDE]: spheroid ? [FiringArc.Right] : wing,
       [AerospaceArc.FUSELAGE]: Object.values(FiringArc),
     };
     const mountingArcs = mapping[arc];
