@@ -12,6 +12,7 @@ import {
   setupSolo,
 } from '@/lib/campaign/battle/__tests__/soloFixture';
 import {
+  enrollSeededCompany,
   twoUnitCompany,
   operationSettings,
 } from '@/lib/campaign/battle/__tests__/soloOperationsFixture';
@@ -24,6 +25,7 @@ import {
   listCampaignSummaries,
 } from '@/services/campaignPersistence/CampaignPersistenceService';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
+import { soloEnrollmentSchema } from '@/types/campaign/SoloEnrollment';
 import { GameStatus } from '@/types/gameplay';
 import { hashState } from '@/utils/events/hashUtils';
 import { deriveState } from '@/utils/gameplay/gameState';
@@ -88,6 +90,17 @@ async function create() {
     body: { campaignId: id },
     cache: 'private, no-store',
   });
+  return credential;
+}
+/** The same company with fixed dice, so the hiring list is always the same. */
+async function createSeeded() {
+  const credential = await begin();
+  enrollSeededCompany(
+    { campaignId: id, credential },
+    'journal',
+    soloEnrollmentSchema.parse(twoUnitCompany()),
+    { currentDate: '3025-01-01T00:00:00.000Z', rngSeed: 1 },
+  );
   return credential;
 }
 it('checks the entry guard, JSON, verb, query, production access and command shape before a write', async () => {
@@ -585,7 +598,7 @@ it('can withdraw an unlaunched order and continue with the same roster', async (
   });
 });
 it('hires by offer id alone, and tells the owner why an offer is refused', async () => {
-  const credential = await create();
+  const credential = await createSeeded();
   const desk: ISoloOperationDesk = (await call(undefined, credential)).body
     .desk;
   const [offer] = desk.hiring!;
@@ -607,7 +620,7 @@ it('hires by offer id alone, and tells the owner why an offer is refused', async
 });
 
 it('tells the owner why a recruit of another trade cannot take a Mech', async () => {
-  const credential = await create();
+  const credential = await createSeeded();
   const desk: ISoloOperationDesk = (await call(undefined, credential)).body
     .desk;
   const other = desk.hiring!.find((offer) => offer.role !== 'Pilot')!;
