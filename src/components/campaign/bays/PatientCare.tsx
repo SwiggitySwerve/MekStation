@@ -78,7 +78,11 @@ export function PatientCare({
                   <Button
                     variant="secondary"
                     disabled={!injury.surgeryOrdered && !!refusal}
-                    title={refusal}
+                    aria-describedby={
+                      !injury.surgeryOrdered && refusal
+                        ? `surgery-refusal-${injury.id}`
+                        : undefined
+                    }
                     onClick={() =>
                       report(
                         orderSurgery(
@@ -92,6 +96,18 @@ export function PatientCare({
                     {injury.surgeryOrdered ? 'Cancel Surgery' : 'Order Surgery'}
                   </Button>
                 )}
+                {alive &&
+                  injury.permanent &&
+                  !injury.hasProsthetic &&
+                  !injury.surgeryOrdered &&
+                  refusal && (
+                    <span
+                      id={`surgery-refusal-${injury.id}`}
+                      className="text-text-theme-secondary text-xs"
+                    >
+                      {refusal}
+                    </span>
+                  )}
               </li>
             );
           })}
@@ -140,13 +156,13 @@ export function PermanentInjuries(): React.ReactElement | null {
   if (people.length === 0) return null;
   return (
     <CampaignPanel title="Permanent Injuries" data-testid="permanent-injuries">
-      <div className="space-y-2">
+      <ul className="space-y-2">
         {people.map((entry) => (
           <CampaignRow key={entry.pilotId} title={entry.pilotName}>
             <PatientCare pilotId={entry.pilotId} />
           </CampaignRow>
         ))}
-      </div>
+      </ul>
     </CampaignPanel>
   );
 }

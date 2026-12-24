@@ -167,10 +167,10 @@ it.each(['playing', 'ended', null] as const)(
       /cannot read the saved rules for future battles/i,
     );
     expect(
-      screen.queryByRole('button', { name: 'Edit battle rules' }),
+      screen.queryByRole('button', { name: 'Edit Battle Rules' }),
     ).toBeNull();
     expect(
-      screen.queryByRole('button', { name: 'Review deployment' }),
+      screen.queryByRole('button', { name: 'Review Deployment' }),
     ).toBeNull();
     expect(screen.queryByRole('button', { name: 'Assign Pilot' })).toBeNull();
     expect(
@@ -178,7 +178,7 @@ it.each(['playing', 'ended', null] as const)(
     ).toHaveTextContent('First contact');
     if (kind) {
       await user.click(
-        button(kind === 'playing' ? 'Resume battle' : 'Review battle'),
+        button(kind === 'playing' ? 'Resume Battle' : 'Review Battle'),
       );
       expect(onOpen).toHaveBeenCalledWith(matchId);
     }
@@ -229,7 +229,7 @@ it('opens the campaign roster and history, proposes a subset, then launches the 
   expect(
     screen.getByRole('region', { name: 'Mission history' }),
   ).toHaveTextContent('First contact');
-  await user.click(button('Review deployment'));
+  await user.click(button('Review Deployment'));
   expect(command(1)).toMatchObject({
     kind: 'Prepare',
     input: {
@@ -241,7 +241,7 @@ it('opens the campaign roster and history, proposes a subset, then launches the 
     },
   });
   await user.click(
-    await screen.findByRole('button', { name: 'Launch battle' }),
+    await screen.findByRole('button', { name: 'Launch Battle' }),
   );
   expect(command(2)).toEqual({ kind: 'Launch', request: review });
   expect(onOpen).toHaveBeenCalledWith(matchId);
@@ -257,11 +257,11 @@ it('opens the campaign roster and history, proposes a subset, then launches the 
   ).toBeEnabled();
   expect(request).toHaveBeenCalledTimes(3);
   expect(
-    screen.getByRole('region', { name: 'Rules frozen for this battle' }),
+    screen.getByRole('region', { name: 'Rules Frozen for This Battle' }),
   ).toHaveTextContent('Using defaults');
   expect(
     screen.getByRole('heading', {
-      name: 'Rules frozen for this battle',
+      name: 'Rules Frozen for This Battle',
       level: 2,
     }),
   ).toBeVisible();
@@ -301,16 +301,16 @@ it('cancels an unpublished choice, then keeps a stale proposal separate while th
     );
   render(<SoloOperationsScreen campaignId={campaignId} onOpen={jest.fn()} />);
   await user.click(
-    await screen.findByRole('button', { name: 'Edit battle rules' }),
+    await screen.findByRole('button', { name: 'Edit Battle Rules' }),
   );
   await user.click(screen.getByRole('radio', { name: '0' }));
-  await user.click(button('Cancel rule changes'));
+  await user.click(button('Cancel Rule Changes'));
   expect(request).toHaveBeenCalledTimes(1);
-  await user.click(button('Edit battle rules'));
+  await user.click(button('Edit Battle Rules'));
   expect(screen.getByRole('radio', { name: '+1 (default)' })).toBeChecked();
   await user.click(screen.getByRole('radio', { name: '0' }));
-  await user.click(button('Review rule changes'));
-  await user.click(button('Save battle rules'));
+  await user.click(button('Review Rule Changes'));
+  await user.click(button('Save Battle Rules'));
   expect(command(1)).toMatchObject({
     kind: 'SetHouseRules',
     expected: head,
@@ -318,26 +318,26 @@ it('cancels an unpublished choice, then keeps a stale proposal separate while th
   });
   expect(command(1).selection).not.toHaveProperty('revision');
   const fresh = await screen.findByRole('region', {
-    name: 'Saved rules for future battles',
+    name: 'Saved Rules for Future Battles',
   });
   await waitFor(() =>
     expect(fresh).toHaveTextContent('Hull-down in partial cover'),
   );
   expect(screen.getByRole('radio', { name: '0' })).toBeChecked();
   expect(
-    screen.queryByRole('button', { name: 'Save battle rules' }),
+    screen.queryByRole('button', { name: 'Save Battle Rules' }),
   ).toBeNull();
   expect(request).toHaveBeenCalledTimes(3);
-  await user.click(button('Review rule changes'));
-  await user.click(button('Save battle rules'));
+  await user.click(button('Review Rule Changes'));
+  await user.click(button('Save Battle Rules'));
   expect(command(3).expected).toEqual(currentHead);
   expect(command(3).commandId).not.toEqual(command(1).commandId);
   expect(
-    await screen.findByRole('button', { name: 'Edit battle rules' }),
+    await screen.findByRole('button', { name: 'Edit Battle Rules' }),
   ).toBeVisible();
   expect(
     within(
-      screen.getByRole('region', { name: 'Saved rules for future battles' }),
+      screen.getByRole('region', { name: 'Saved Rules for Future Battles' }),
     ).getByRole('list', { name: 'Changed rules' }),
   ).toHaveTextContent('Ranged penalty');
 });
@@ -434,7 +434,13 @@ it('refreshes a stale pilot proposal without resubmitting it against a changed r
   expect(screen.getByTestId('campaign-balance')).toHaveTextContent(
     '23,456 C-Bills',
   );
-  expect(button('Assign Pilot')).toBeDisabled();
+  // The reloaded desk has no free pilot: the reason stands, no control does.
+  expect(
+    screen.getByText('No pilot is free to take a unit.'),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: 'Assign Pilot' }),
+  ).not.toBeInTheDocument();
 });
 it('uses the authoritative event count, preserves the completed result after a lost reply and retries only its id', async () => {
   const user = userEvent.setup();
@@ -532,10 +538,10 @@ it('retries a deployment review whose reply was lost with the same review id, an
     .mockRejectedValueOnce(new Error('fetch failed'));
   render(<SoloOperationsScreen campaignId={campaignId} onOpen={jest.fn()} />);
   await user.click(
-    await screen.findByRole('button', { name: 'Review deployment' }),
+    await screen.findByRole('button', { name: 'Review Deployment' }),
   );
   expect(await screen.findByRole('alert')).toHaveTextContent(/retry|reload/i);
-  await user.click(button('Review deployment'));
+  await user.click(button('Review Deployment'));
   await waitFor(() => expect(request).toHaveBeenCalledTimes(3));
   expect(command(1).kind).toBe('Prepare');
   expect(command(2)).toEqual(command(1));
@@ -544,8 +550,8 @@ it('retries a deployment review whose reply was lost with the same review id, an
     screen.getByRole('combobox', { name: 'Terrain' }),
     'urban',
   );
-  await waitFor(() => expect(button('Review deployment')).toBeEnabled());
-  await user.click(button('Review deployment'));
+  await waitFor(() => expect(button('Review Deployment')).toBeEnabled());
+  await user.click(button('Review Deployment'));
   await waitFor(() => expect(request).toHaveBeenCalledTimes(4));
   expect(command(3).input.terrain).toBe('urban');
   expect(command(3).input.commandId).not.toEqual(command(1).input.commandId);
@@ -573,21 +579,21 @@ it.each([
       .mockResolvedValueOnce(respond({ desk: desk() }));
     render(<SoloOperationsScreen campaignId={campaignId} onOpen={jest.fn()} />);
     await user.click(
-      await screen.findByRole('button', { name: 'Review deployment' }),
+      await screen.findByRole('button', { name: 'Review Deployment' }),
     );
     if (lost === 'prepare') {
       await user.click(
-        await screen.findByRole('button', { name: 'Reload saved state' }),
+        await screen.findByRole('button', { name: 'Reload Saved State' }),
       );
       await user.click(
-        await screen.findByRole('button', { name: 'Cancel deployment' }),
+        await screen.findByRole('button', { name: 'Cancel Deployment' }),
       );
     } else {
       await user.click(
-        await screen.findByRole('button', { name: 'Cancel deployment' }),
+        await screen.findByRole('button', { name: 'Cancel Deployment' }),
       );
       await user.click(
-        await screen.findByRole('button', { name: 'Reload saved state' }),
+        await screen.findByRole('button', { name: 'Reload Saved State' }),
       );
     }
     const cancel = command(lost === 'prepare' ? 3 : 2);
@@ -596,7 +602,7 @@ it.each([
       launchId: command(1).input.commandId,
     });
     await user.click(
-      await screen.findByRole('button', { name: 'Review deployment' }),
+      await screen.findByRole('button', { name: 'Review Deployment' }),
     );
     await waitFor(() => expect(request).toHaveBeenCalledTimes(5));
     expect(command(4)).toMatchObject({
@@ -639,18 +645,18 @@ it.each([
       );
     render(<SoloOperationsScreen campaignId={campaignId} onOpen={jest.fn()} />);
     await user.click(
-      await screen.findByRole('button', { name: 'Review deployment' }),
+      await screen.findByRole('button', { name: 'Review Deployment' }),
     );
     expect(await screen.findByRole('alert')).toHaveTextContent(/retry|reload/i);
     await user.selectOptions(
       screen.getByRole('combobox', { name: 'Terrain' }),
       'urban',
     );
-    await user.click(button('Review deployment'));
+    await user.click(button('Review Deployment'));
     await waitFor(() => expect(request).toHaveBeenCalledTimes(4));
     expect(command(2).input.commandId).not.toEqual(command(1).input.commandId);
     expect(
-      await screen.findByRole('button', { name: 'Cancel deployment' }),
+      await screen.findByRole('button', { name: 'Cancel Deployment' }),
     ).toBeVisible();
     expect(screen.getByRole('alert')).toHaveTextContent(/pending deployment/i);
     if (notice)
@@ -674,10 +680,10 @@ it('does not call a review earlier once its own reply confirmed it', async () =>
     );
   render(<SoloOperationsScreen campaignId={campaignId} onOpen={jest.fn()} />);
   await user.click(
-    await screen.findByRole('button', { name: 'Review deployment' }),
+    await screen.findByRole('button', { name: 'Review Deployment' }),
   );
   expect(
-    await screen.findByRole('button', { name: 'Cancel deployment' }),
+    await screen.findByRole('button', { name: 'Cancel Deployment' }),
   ).toBeVisible();
   expect(screen.queryByText(earlierReviewNotice)).toBeNull();
 });

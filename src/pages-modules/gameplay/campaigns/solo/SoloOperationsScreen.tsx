@@ -29,7 +29,7 @@ function ErrorNotice({ controller }: { controller: Controller }): ReactElement {
       className="mb-4"
       action={
         <Button variant="secondary" disabled={busy} onClick={reload}>
-          Reload saved state
+          Reload Saved State
         </Button>
       }
     >
@@ -93,7 +93,7 @@ function BattleScreen({
   const rules = (
     <BattleRulesSummary
       heading="h2"
-      title="Rules frozen for this battle"
+      title="Rules Frozen for This Battle"
       rules={session.config.houseRules}
     />
   );
@@ -123,7 +123,7 @@ function BattleScreen({
   if (live) return board;
   return (
     <PageLayout
-      title="Campaign battle"
+      title="Campaign Battle"
       maxWidth="wide"
       headerContent={returnButton}
     >
@@ -174,12 +174,12 @@ export function SoloOperationsScreen(props: ISoloScreenProps): ReactElement {
   return (
     <PageLayout
       title={desk.name}
-      subtitle={'Solo operations · ' + desk.currentDate.slice(0, 10)}
+      subtitle={'Solo Operations · ' + desk.currentDate.slice(0, 10)}
       backLink="/gameplay/campaigns"
       backLabel="Campaigns"
       maxWidth="wide"
       headerContent={
-        <Button variant="secondary" disabled={busy} onClick={reload}>
+        <Button variant="ghost" disabled={busy} onClick={reload}>
           Refresh Campaign
         </Button>
       }

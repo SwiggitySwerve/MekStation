@@ -47,48 +47,48 @@ export function CapturedPeopleCard({
               {offer.pilotIds.length} of {captives.length}. The offer lapses at
               the start of next month.
             </p>
-            <Button variant="primary" onClick={() => run(ransomCaptives())}>
-              Pay Ransom
-            </Button>
+            <Button onClick={() => run(ransomCaptives())}>Pay Ransom</Button>
           </div>
         )}
         <Notice>{refusal}</Notice>
-        {captives.map((captive) => {
-          const { pilotId, faction, capturedOn } = captive;
-          const name =
-            pilots.find((one) => one.pilotId === pilotId)?.pilotName ??
-            'Unknown';
-          return (
-            <CampaignRow
-              key={pilotId}
-              title={name}
-              facts={
-                <>
-                  <span>Held by: {faction}</span>
-                  <CampaignFact icon="calendar" word="Captured">
-                    {capturedOn}
-                  </CampaignFact>
-                </>
-              }
-              actions={
-                <>
-                  {offer?.pilotIds.includes(pilotId) && (
-                    <Badge variant="amber">Ransom Asked</Badge>
-                  )}
-                  {isContractOver(campaign, captive) && (
-                    <Button
-                      aria-label={`Buy Back ${name}`}
-                      onClick={() => run(ransomCaptives(pilotId))}
-                    >
-                      Buy Back for{' '}
-                      {formatCBills(captiveValue([pilotId], pilots))}
-                    </Button>
-                  )}
-                </>
-              }
-            />
-          );
-        })}
+        <ul className="space-y-2">
+          {captives.map((captive) => {
+            const { pilotId, faction, capturedOn } = captive;
+            const name =
+              pilots.find((one) => one.pilotId === pilotId)?.pilotName ??
+              'Unknown';
+            return (
+              <CampaignRow
+                key={pilotId}
+                title={name}
+                facts={
+                  <>
+                    <span>Held by: {faction}</span>
+                    <CampaignFact icon="calendar" word="Captured">
+                      {capturedOn}
+                    </CampaignFact>
+                  </>
+                }
+                actions={
+                  <>
+                    {offer?.pilotIds.includes(pilotId) && (
+                      <Badge variant="amber">Ransom Asked</Badge>
+                    )}
+                    {isContractOver(campaign, captive) && (
+                      <Button
+                        aria-label={`Buy Back ${name}`}
+                        onClick={() => run(ransomCaptives(pilotId))}
+                      >
+                        Buy Back for{' '}
+                        {formatCBills(captiveValue([pilotId], pilots))}
+                      </Button>
+                    )}
+                  </>
+                }
+              />
+            );
+          })}
+        </ul>
       </div>
     </CampaignPanel>
   );

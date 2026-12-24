@@ -2,7 +2,7 @@
  * Campaign save-status card
  *
  * Surfaces campaign persistence metadata on the dashboard — the
- * last-saved timestamp, the save-state, and a manual "Save now" action
+ * last-saved timestamp, the save-state, and a manual "Save Now" action
  * that issues an immediate `PUT` bypassing the auto-save debounce
  * (tasks 5.2). When the save-state is `conflict` it reports the server's
  * typed refusal and offers the one safe recovery: take the server's
@@ -210,7 +210,7 @@ export function CampaignSaveStatusCard({
     saveConflict,
   });
   // The contract-rules reader gate (S1b): this copy of MekStation cannot take
-  // the campaign. Neither Save now nor a retry can succeed, so neither shows.
+  // the campaign. Neither Save Now nor a retry can succeed, so neither shows.
   const rulesRefusal =
     saveState === 'error' &&
     saveRefusal !== null &&
@@ -241,7 +241,6 @@ export function CampaignSaveStatusCard({
           <div className="flex shrink-0 flex-wrap items-center gap-2">
             {launchConflict && (
               <Button
-                variant="primary"
                 onClick={handleResyncLaunch}
                 disabled={resyncing}
                 data-testid="campaign-launch-resync-btn"
@@ -254,7 +253,6 @@ export function CampaignSaveStatusCard({
               // "Keep My Version" re-sent the stale envelope at the server's
               // version, which silently discarded the other writer's change.
               <Button
-                variant="primary"
                 onClick={handleTakeServer}
                 data-testid="campaign-conflict-take-server-btn"
               >
@@ -263,7 +261,6 @@ export function CampaignSaveStatusCard({
             ) : rulesRefusal ? (
               canReload && (
                 <Button
-                  variant="primary"
                   onClick={reloadPage}
                   data-testid="campaign-lifecycle-reload-btn"
                 >
@@ -272,12 +269,11 @@ export function CampaignSaveStatusCard({
               )
             ) : (
               <Button
-                variant="primary"
                 onClick={handleSaveNow}
                 disabled={saveState === 'saving'}
                 data-testid="campaign-save-now-btn"
               >
-                {saveState === 'saving' ? 'Saving…' : 'Save now'}
+                {saveState === 'saving' ? 'Saving…' : 'Save Now'}
               </Button>
             )}
           </div>
@@ -306,7 +302,7 @@ export function CampaignSaveStatusCard({
           !pendingWriteConflict &&
           flushSkip && (
             <Notice tone="warning" data-testid="campaign-flush-skipped">
-              Too large to save when closing. Use Save now.
+              Too large to save when closing. Use Save Now.
             </Notice>
           )}
         {saveState === 'error' && errorMessage && !saveRefusal && (

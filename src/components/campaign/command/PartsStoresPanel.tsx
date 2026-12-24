@@ -59,7 +59,8 @@ function PartRow({
             />
           </div>
           <Button
-            variant="secondary"
+            variant="danger"
+            aria-describedby={noteId}
             disabled={!!refusal}
             aria-label={`Sell ${partName}`}
             onClick={() => onSell(partId, quantity)}
@@ -82,7 +83,7 @@ export function PartsStoresPanel({
   ...sale
 }: PartsStoresPanelProps): React.ReactElement {
   return (
-    <CampaignPanel title="Parts In Stores" className="mt-6">
+    <CampaignPanel title="Parts In Stores" className="mt-4">
       {parts.length === 0 ? (
         <EmptyState
           title="No Parts In Stores"
@@ -90,11 +91,11 @@ export function PartsStoresPanel({
           data-testid="command-empty"
         />
       ) : (
-        <div className="space-y-2">
+        <ul className="space-y-2">
           {parts.map((part) => (
             <PartRow key={part.partId} part={part} {...sale} />
           ))}
-        </div>
+        </ul>
       )}
     </CampaignPanel>
   );

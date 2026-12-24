@@ -1,6 +1,7 @@
-import React, { useRef, useState } from 'react';
+import React, { useId, useRef, useState } from 'react';
 
-import { Button, Checkbox, Input, Select } from '@/components/ui';
+import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
+import { Badge, Button, Checkbox, Input, Select } from '@/components/ui';
 import {
   listLocalSeats,
   LocalSeatRequestError,
@@ -8,6 +9,17 @@ import {
   type ILocalSeatPublic,
   type LocalSeatId,
 } from '@/lib/campaign/coop/localSeatCredentialStore';
+
+const SEAT_NAME: Readonly<Record<LocalSeatId, string>> = {
+  'local-seat-1': 'Local Seat 1',
+  'local-seat-2': 'Local Seat 2',
+};
+
+const SEAT_STATUS = {
+  unprovisioned: { label: 'Not Set Up', variant: 'muted' },
+  active: { label: 'Active', variant: 'success' },
+  revoked: { label: 'Revoked', variant: 'red' },
+} as const;
 
 /** Unknown outcomes (network/5xx) and stale or absent seats need fresh state first. */
 function needsRefresh(error: LocalSeatRequestError): boolean {
@@ -21,6 +33,7 @@ function needsRefresh(error: LocalSeatRequestError): boolean {
 }
 
 export function LocalSeatOperatorPanel(): React.ReactElement {
+  const revokeReasonId = useId();
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const working = useRef(false);
@@ -126,7 +139,7 @@ export function LocalSeatOperatorPanel(): React.ReactElement {
     }
   }
   return (
-    <section className="border-border-theme bg-surface-deep/50 mb-6 rounded-lg border px-4 py-3">
+    <div className="border-border-theme-subtle mt-4 border-t pt-4 text-sm">
       <Button
         disabled={busy}
         aria-expanded={open}
@@ -144,18 +157,37 @@ export function LocalSeatOperatorPanel(): React.ReactElement {
             not isolated.
           </p>
           <p>
-            Re-provisioning creates a new playerId and requires GM readmission.
+            Re-provisioning creates a new player identity and requires GM
+            readmission.
           </p>
           <p>
             Revocation applies only to the next token mint or renewal. An
             existing bearer remains effective until expiry. The prior principal
             remains a campaign member until explicitly removed.
           </p>
-          <ul aria-label="Local seat states">
+          <ul aria-label="Local Seat States" className="space-y-2">
             {seats.map((seat) => (
-              <li key={seat.seatId}>
-                {`${seat.seatId}: ${seat.status}; label: ${seat.label ?? 'none'}; playerId: ${seat.playerId ?? 'none'}; generation: ${seat.generation}; locked until: ${seat.lockedUntil ?? 'not locked'}`}
-              </li>
+              <CampaignRow
+                key={seat.seatId}
+                title={SEAT_NAME[seat.seatId]}
+                facts={
+                  <>
+                    {seat.label && <span>{seat.label}</span>}
+                    {seat.lockedUntil && (
+                      <CampaignFact icon="lock" word="Locked Until">
+                        <time dateTime={seat.lockedUntil}>
+                          {new Date(seat.lockedUntil).toLocaleString()}
+                        </time>
+                      </CampaignFact>
+                    )}
+                  </>
+                }
+                actions={
+                  <Badge variant={SEAT_STATUS[seat.status].variant}>
+                    {SEAT_STATUS[seat.status].label}
+                  </Badge>
+                }
+              />
             ))}
           </ul>
           {message && <p role="alert">{message}</p>}
@@ -176,7 +208,7 @@ export function LocalSeatOperatorPanel(): React.ReactElement {
                 value={seatId}
                 options={seats.map((seat) => ({
                   value: seat.seatId,
-                  label: seat.seatId,
+                  label: SEAT_NAME[seat.seatId],
                 }))}
                 onChange={(event) => {
                   const selected = seats.find(
@@ -216,7 +248,7 @@ export function LocalSeatOperatorPanel(): React.ReactElement {
                 />
               )}
               <div className="flex flex-wrap gap-2">
-                <Button type="submit" variant="primary">
+                <Button type="submit">
                   {reprovision
                     ? 'Re-provision Seat (New Identity)'
                     : 'Provision Seat'}
@@ -224,15 +256,21 @@ export function LocalSeatOperatorPanel(): React.ReactElement {
                 <Button
                   variant="danger"
                   disabled={!reprovision}
+                  aria-describedby={reprovision ? undefined : revokeReasonId}
                   onClick={() => void submit('revoke')}
                 >
                   Revoke Seat
                 </Button>
               </div>
+              {!reprovision && (
+                <p id={revokeReasonId} className="text-text-theme-secondary">
+                  Only an active seat can be revoked.
+                </p>
+              )}
             </fieldset>
           </form>
         </div>
       )}
-    </section>
+    </div>
   );
 }

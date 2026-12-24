@@ -13,10 +13,13 @@ interface CampaignRowProps {
   /** 4 for a row under an h3. */
   readonly level?: 3 | 4;
   readonly className?: string;
+  /** Opens this entry: the title becomes a button and the whole row reacts. */
+  readonly onSelect?: () => void;
+  readonly selected?: boolean;
   readonly 'data-testid'?: string;
 }
 
-/** One person, unit, offer or part in a campaign list. */
+/** One person, unit, offer or part in a campaign list: a direct child of a `<ul>`. */
 export function CampaignRow({
   title,
   facts,
@@ -24,17 +27,31 @@ export function CampaignRow({
   actions,
   level = 3,
   className = '',
+  onSelect,
+  selected = false,
   'data-testid': testId,
 }: CampaignRowProps): React.ReactElement {
   const Heading = `h${level}` as 'h3' | 'h4';
   return (
-    <div
+    <li
       data-testid={testId}
-      className={`bg-surface-base/50 border-border-theme-subtle flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border px-3 py-2 ${className}`}
+      onClick={onSelect}
+      className={`bg-surface-raised/40 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg px-3 py-2 ${onSelect ? 'hover:bg-surface-raised cursor-pointer' : ''} ${selected ? 'ring-accent ring-2 ring-inset' : ''} ${className}`}
     >
       <div className="min-w-0 flex-1 basis-60">
         <Heading className="text-text-theme-primary text-sm font-semibold [overflow-wrap:anywhere]">
-          {title}
+          {onSelect ? (
+            // The click reaches the row, which opens the entry once.
+            <button
+              type="button"
+              aria-pressed={selected}
+              className="app-button focus-visible:ring-accent rounded text-left focus-visible:ring-2 focus-visible:outline-none"
+            >
+              {title}
+            </button>
+          ) : (
+            title
+          )}
         </Heading>
         {facts && (
           <div className="text-text-theme-secondary mt-0.5 flex flex-wrap items-center gap-x-4 gap-y-0.5 text-[13px]">
@@ -46,7 +63,7 @@ export function CampaignRow({
       {actions && (
         <div className="flex flex-wrap items-center gap-2">{actions}</div>
       )}
-    </div>
+    </li>
   );
 }
 

@@ -19,8 +19,13 @@ import {
 
 const names: Record<CoopCredentialChoice, string> = {
   primary: 'Primary vault identity',
-  seat1: 'Local seat 1',
-  seat2: 'Local seat 2',
+  seat1: 'Local Seat 1',
+  seat2: 'Local Seat 2',
+};
+
+const seatNames: Readonly<Record<string, string>> = {
+  'local-seat-1': names.seat1,
+  'local-seat-2': names.seat2,
 };
 
 function errorText(error: unknown): string {
@@ -135,8 +140,8 @@ export function LocalSeatCredentialPanel(): React.ReactElement {
         <ul className="mt-2" aria-label="Public local seat availability">
           {seats.map((seat) => (
             <li key={seat.seatId}>
-              {seat.seatId}: {seat.label ?? 'Unnamed'} — {seat.status}
-              {seat.playerId ? ` — ${seat.playerId}` : ''}
+              {seatNames[seat.seatId] ?? seat.seatId}: {seat.label ?? 'Unnamed'}{' '}
+              — {seat.status}
               {seat.lockedUntil ? ' — temporarily locked' : ''}
             </li>
           ))}
@@ -317,9 +322,7 @@ export function CoopCredentialRenewal({
             void renew();
           }}
         >
-          <p className="mt-2">
-            Joined as {names[status.choice]} — {status.playerId}
-          </p>
+          <p className="mt-2">Joined as {names[status.choice]}</p>
           <div className="mt-2 flex flex-wrap items-end gap-2">
             <div className="max-w-xs">
               <Input

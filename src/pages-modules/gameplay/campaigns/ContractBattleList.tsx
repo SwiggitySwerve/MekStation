@@ -1,12 +1,12 @@
 /** The battles a contract offers now, each to fight or to decline. */
+import Link from 'next/link';
 import { useState } from 'react';
 import { useStore } from 'zustand';
 
 import type { IContract } from '@/types/campaign/Mission';
 
 import { CampaignFactList } from '@/components/campaign/CampaignFactList';
-import { CampaignLinkButton } from '@/components/campaign/CampaignLinkButton';
-import { Button, ConfirmDialog, Notice } from '@/components/ui';
+import { Button, buttonClasses, ConfirmDialog, Notice } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import {
   openBattles,
@@ -20,9 +20,12 @@ import { battleFacts } from './missionContractDisplay';
 export function ContractBattleList({
   campaignId,
   contract,
+  next = false,
 }: {
   readonly campaignId: string;
   readonly contract: IContract;
+  /** The first battle is the main button of the page. */
+  readonly next?: boolean;
 }): React.ReactElement | null {
   const campaign = useStore(useCampaignStore(), (state) => state.campaign);
   const [error, setError] = useState<string | null>(null);
@@ -50,7 +53,7 @@ export function ContractBattleList({
             <li
               key={battle.id}
               data-testid={`contract-battle-${battle.id}`}
-              className="border-border-theme-subtle rounded-lg border p-3"
+              className="bg-surface-raised/40 rounded-lg p-3"
             >
               <p className="text-text-theme-primary text-sm font-semibold">
                 {name.value}
@@ -65,9 +68,10 @@ export function ContractBattleList({
                     Decline
                   </Button>
                 )}
-                <CampaignLinkButton
-                  variant="primary"
-                  className="min-h-11"
+                <Link
+                  className={buttonClasses(
+                    next && index === 0 ? 'primary' : 'secondary',
+                  )}
                   href={`${launchHref}?battle=${encodeURIComponent(battle.id)}`}
                   data-testid={
                     index === 0
@@ -77,7 +81,7 @@ export function ContractBattleList({
                 >
                   <AppIcon name="swords" size="inline" />
                   Fight
-                </CampaignLinkButton>
+                </Link>
               </div>
             </li>
           );

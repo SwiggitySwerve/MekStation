@@ -28,7 +28,7 @@ import { PersonnelSidePanel } from '@/components/campaign/personnel/PersonnelSid
 import { PrisonersCard } from '@/components/campaign/personnel/PrisonersCard';
 import { UnitPilotPicker } from '@/components/campaign/personnel/UnitPilotPicker';
 import { getPilotStatusStyles } from '@/components/campaign/RosterStateCards';
-import { Badge, Button, EmptyState, PageLayout } from '@/components/ui';
+import { Badge, EmptyState, PageLayout, TabPanel, Tabs } from '@/components/ui';
 import { calculateAge } from '@/lib/campaign/events/eventProbability';
 import { holdsCommand } from '@/lib/campaign/personnel/statusRules';
 import { birthDateOf } from '@/lib/campaign/progression/aging';
@@ -97,89 +97,48 @@ function PilotRosterRow({
 }: PilotRosterRowProps): React.ReactElement {
   const xp = useSpendableXp(pilot);
   return (
-    <div className="cursor-pointer" onClick={onClick}>
-      <CampaignRow
-        className={
-          isSelected ? '!border-accent !border-2' : 'hover:!border-accent/50'
-        }
-        data-testid={`pilot-row-${pilot.pilotId}`}
-        title={
-          <>
-            <RankPrefix entry={pilot} />
-            {pilot.pilotName}
-          </>
-        }
-        facts={
-          <>
-            {holdsCommand(pilot) && (
-              <CampaignFact icon="award" word="Post">
-                Commander
-              </CampaignFact>
-            )}
-            {age !== undefined && <span>Age {age}</span>}
-            <CampaignFact icon="star" word="XP">
-              {xp}
+    <CampaignRow
+      onSelect={onClick}
+      selected={isSelected}
+      data-testid={`pilot-row-${pilot.pilotId}`}
+      title={
+        <>
+          <RankPrefix entry={pilot} />
+          {pilot.pilotName}
+        </>
+      }
+      facts={
+        <>
+          {holdsCommand(pilot) && (
+            <CampaignFact icon="award" word="Post">
+              Commander
             </CampaignFact>
-            <CampaignFact icon="wound" word="Wounds">
-              {pilot.wounds}/6
+          )}
+          {age !== undefined && <span>Age {age}</span>}
+          <CampaignFact icon="star" word="XP">
+            {xp}
+          </CampaignFact>
+          <CampaignFact icon="wound" word="Wounds">
+            {pilot.wounds}/6
+          </CampaignFact>
+          {pilot.assignedUnitId && (
+            <CampaignFact icon="mech" word="Unit">
+              {unitName ?? pilot.assignedUnitId}
             </CampaignFact>
-            {pilot.assignedUnitId && (
-              <CampaignFact icon="mech" word="Unit">
-                {unitName ?? pilot.assignedUnitId}
-              </CampaignFact>
-            )}
-          </>
-        }
-        actions={
-          <Badge variant={getPilotStatusStyles(pilot.status).badge}>
-            {STATUS_LABEL[pilot.status]}
-          </Badge>
-        }
-      />
-    </div>
+          )}
+        </>
+      }
+      actions={
+        <Badge variant={getPilotStatusStyles(pilot.status).badge}>
+          {STATUS_LABEL[pilot.status]}
+        </Badge>
+      }
+    />
   );
 }
 
-// =============================================================================
-// Status Filter
-// =============================================================================
-
-interface StatusFilterProps {
-  pilots: readonly ICampaignRosterEntry[];
-  /** The statuses somebody has, in the order they are offered. */
-  statuses: readonly CampaignPilotStatus[];
-  /** Null shows everybody. */
-  value: CampaignPilotStatus | null;
-  onChange: (status: CampaignPilotStatus | null) => void;
-}
-
-/** One button for everybody and one for each status, each with its count. */
-function StatusFilter({
-  pilots,
-  statuses,
-  value,
-  onChange,
-}: StatusFilterProps): React.ReactElement {
-  return (
-    <div role="group" aria-label="Status" className="flex flex-wrap gap-2">
-      {[null, ...statuses].map((status) => (
-        <Button
-          key={status ?? 'all'}
-          variant={value === status ? 'primary' : 'secondary'}
-          aria-pressed={value === status}
-          onClick={() => onChange(status)}
-        >
-          {status === null ? 'All' : STATUS_LABEL[status]} (
-          {
-            pilots.filter((pilot) => status === null || pilot.status === status)
-              .length
-          }
-          )
-        </Button>
-      ))}
-    </div>
-  );
-}
+/** Joins the status tabs to the list below them. */
+const STATUS_TABS_ID = 'personnel-status';
 
 // =============================================================================
 // Main Page Component
@@ -233,10 +192,27 @@ export default function PersonnelPage(): React.ReactElement {
       : undefined;
   };
 
+  const roster = (
+    <ul className="space-y-2">
+      {shown.map((pilot) => (
+        <PilotRosterRow
+          key={pilot.pilotId}
+          pilot={pilot}
+          age={ageOf(pilot)}
+          unitName={
+            units.find((unit) => unit.unitId === pilot.assignedUnitId)?.unitName
+          }
+          isSelected={selectedPilotId === pilot.pilotId}
+          onClick={() => setSelectedPilotId(pilot.pilotId)}
+        />
+      ))}
+    </ul>
+  );
+
   return (
     <PageLayout
       title="Personnel"
-      subtitle={`${campaign.name} — ${pilots.length} pilots`}
+      subtitle={campaign.name}
       maxWidth="wide"
       breadcrumbs={shell.breadcrumbs}
     >
@@ -263,28 +239,32 @@ export default function PersonnelPage(): React.ReactElement {
       ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[2fr_3fr]">
           {/* Left: pilot roster grid */}
-          <div className="space-y-3">
+          <div>
             {statuses.length > 1 && (
-              <StatusFilter
-                pilots={pilots}
-                statuses={statuses}
-                value={status}
-                onChange={setStatusFilter}
+              <Tabs
+                idBase={STATUS_TABS_ID}
+                label="Status"
+                className="mb-3"
+                tabs={[null, ...statuses].map((id) => ({
+                  id: id ?? 'all',
+                  label: id === null ? 'All' : STATUS_LABEL[id],
+                  count: pilots.filter(
+                    (pilot) => id === null || pilot.status === id,
+                  ).length,
+                }))}
+                active={status ?? 'all'}
+                onChange={(id) =>
+                  setStatusFilter(statuses.find((one) => one === id) ?? null)
+                }
               />
             )}
-            {shown.map((pilot) => (
-              <PilotRosterRow
-                key={pilot.pilotId}
-                pilot={pilot}
-                age={ageOf(pilot)}
-                unitName={
-                  units.find((unit) => unit.unitId === pilot.assignedUnitId)
-                    ?.unitName
-                }
-                isSelected={selectedPilotId === pilot.pilotId}
-                onClick={() => setSelectedPilotId(pilot.pilotId)}
-              />
-            ))}
+            {statuses.length > 1 ? (
+              <TabPanel idBase={STATUS_TABS_ID} active={status ?? 'all'}>
+                {roster}
+              </TabPanel>
+            ) : (
+              roster
+            )}
           </div>
 
           {/* Right: side panel column */}

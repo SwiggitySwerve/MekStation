@@ -41,7 +41,9 @@ export default function SalvagePage(): React.ReactElement {
   const salvageBay = selectSalvageBay(campaign);
   const frame = {
     title: 'Salvage',
-    subtitle: `${campaign.name} - ${salvageBay.length} salvage candidates`,
+    subtitle: salvageBay.length
+      ? `${campaign.name} — ${salvageBay.length} salvage ${salvageBay.length === 1 ? 'candidate' : 'candidates'}`
+      : campaign.name,
     currentPage: 'salvage',
   } as const;
   const saveError = CampaignShell.renderCampaignBaySaveError(
@@ -83,6 +85,7 @@ export default function SalvagePage(): React.ReactElement {
           <SalvageAcceptancePanel
             salvageBay={salvageBay}
             onDecide={handleDecide}
+            campaignId={campaign.id}
           />
         </fieldset>
       )}

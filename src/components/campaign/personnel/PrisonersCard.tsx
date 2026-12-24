@@ -92,48 +92,50 @@ export function PrisonersCard({
               at the start of next month.
             </p>
             {!guest && (
-              <Button variant="primary" onClick={() => run(ransomPrisoner())}>
+              <Button onClick={() => run(ransomPrisoner())}>
                 Accept Ransom
               </Button>
             )}
           </div>
         )}
         <Notice>{refusal}</Notice>
-        {prisoners.map((prisoner) => (
-          <CampaignRow
-            key={prisoner.id}
-            title={prisoner.name}
-            facts={
-              <>
-                <span>Enemy: {prisoner.faction}</span>
-                <CampaignFact icon="calendar" word="Captured">
-                  {prisoner.capturedOn}
-                </CampaignFact>
-                <span>{skillsLine(prisoner)}</span>
-              </>
-            }
-            actions={
-              <>
-                {prisoner.willingToDefect && (
-                  <Badge variant="emerald">Willing to Join</Badge>
-                )}
-                {offer?.prisonerIds.includes(prisoner.id) && (
-                  <Badge variant="amber">Ransom Offered</Badge>
-                )}
-                {!guest && prisoner.willingToDefect && (
-                  <Button onClick={() => run(recruitPrisoner(prisoner.id))}>
-                    Recruit
-                  </Button>
-                )}
-                {!guest && (
-                  <Button onClick={() => setReleasing(prisoner)}>
-                    Release
-                  </Button>
-                )}
-              </>
-            }
-          />
-        ))}
+        <ul className="space-y-2">
+          {prisoners.map((prisoner) => (
+            <CampaignRow
+              key={prisoner.id}
+              title={prisoner.name}
+              facts={
+                <>
+                  <span>Enemy: {prisoner.faction}</span>
+                  <CampaignFact icon="calendar" word="Captured">
+                    {prisoner.capturedOn}
+                  </CampaignFact>
+                  <span>{skillsLine(prisoner)}</span>
+                </>
+              }
+              actions={
+                <>
+                  {prisoner.willingToDefect && (
+                    <Badge variant="emerald">Willing to Join</Badge>
+                  )}
+                  {offer?.prisonerIds.includes(prisoner.id) && (
+                    <Badge variant="amber">Ransom Offered</Badge>
+                  )}
+                  {!guest && prisoner.willingToDefect && (
+                    <Button onClick={() => run(recruitPrisoner(prisoner.id))}>
+                      Recruit
+                    </Button>
+                  )}
+                  {!guest && (
+                    <Button onClick={() => setReleasing(prisoner)}>
+                      Release
+                    </Button>
+                  )}
+                </>
+              }
+            />
+          ))}
+        </ul>
       </div>
       <ConfirmDialog
         isOpen={releasing !== null}

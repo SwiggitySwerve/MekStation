@@ -20,7 +20,7 @@ export function SoloBattlesChoice({
   readonly onChange: (enabled: boolean) => void;
 }): React.ReactElement {
   return (
-    <Card className="mx-auto mt-4 max-w-2xl" data-testid="solo-battles-choice">
+    <Card className="mx-auto mt-4 max-w-3xl" data-testid="solo-battles-choice">
       <Checkbox
         label="Solo Campaign Battles"
         description="Still in development. Opens Solo Operations instead of the ordinary campaign dashboard, with battles against computer-controlled opponents. Needs at least one unit and one pilot. Damage, spent ammunition and pilot wounds carry into later missions. The server keeps this campaign, and only the browser or app that created it can open it."
@@ -40,7 +40,10 @@ export function SoloBattleRulesPanel({
   readonly onChange: (next: HouseRulesDraft) => void;
 }): React.ReactElement {
   return (
-    <div className="mx-auto mt-6 max-w-4xl" data-testid="solo-battle-rules">
+    <div
+      className="border-border-theme-subtle bg-surface-base/50 mx-auto mt-4 max-w-3xl rounded-xl border p-4"
+      data-testid="solo-battle-rules"
+    >
       <p className="text-text-theme-secondary mb-2 text-sm">
         Solo battles use these rules. The defaults need no changes.
       </p>
@@ -60,10 +63,10 @@ export function SoloReviewPanel({
 }): React.ReactElement {
   const review = reviewDraft(battleRules);
   return (
-    <div className="mx-auto mt-4 max-w-2xl space-y-4">
+    <div className="mx-auto mt-4 max-w-3xl space-y-4">
       {review.ok && (
         <BattleRulesSummary
-          title="Solo battle rules"
+          title="Solo Battle Rules"
           rules={review.review.recorded}
         />
       )}

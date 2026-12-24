@@ -54,38 +54,38 @@ function grantRow(
 ): React.ReactElement {
   const revoked = grant.revokedAt != null;
   return (
-    <li key={grant.grantId} data-testid={`share-grant-${grant.grantId}`}>
-      <CampaignRow
-        level={4}
-        title={grant.participantId}
-        actions={
-          revoked ? (
-            <Badge
-              data-testid={`share-grant-revoked-${grant.grantId}`}
-              variant="muted"
-              size="sm"
-            >
-              revoked
-            </Badge>
-          ) : (
-            <Button
-              variant="danger"
-              data-testid={`share-grant-revoke-${grant.grantId}`}
-              onClick={() => onRevoke(grant.grantId)}
-            >
-              Revoke
-            </Button>
-          )
-        }
+    <CampaignRow
+      key={grant.grantId}
+      data-testid={`share-grant-${grant.grantId}`}
+      level={4}
+      title={`Player ${grant.participantId.slice(0, 8)}`}
+      actions={
+        revoked ? (
+          <Badge
+            data-testid={`share-grant-revoked-${grant.grantId}`}
+            variant="muted"
+            size="sm"
+          >
+            Revoked
+          </Badge>
+        ) : (
+          <Button
+            variant="danger"
+            data-testid={`share-grant-revoke-${grant.grantId}`}
+            onClick={() => onRevoke(grant.grantId)}
+          >
+            Revoke
+          </Button>
+        )
+      }
+    >
+      <p
+        data-testid={`share-grant-scopes-${grant.grantId}`}
+        className="text-text-theme-secondary truncate font-mono text-xs"
       >
-        <p
-          data-testid={`share-grant-scopes-${grant.grantId}`}
-          className="text-text-theme-secondary truncate font-mono text-xs"
-        >
-          {grant.scopes.join(', ')}
-        </p>
-      </CampaignRow>
-    </li>
+        {grant.scopes.join(', ')}
+      </p>
+    </CampaignRow>
   );
 }
 
@@ -148,7 +148,7 @@ export function CampaignSharePanel(
           This campaign has not been shared.
         </p>
       ) : (
-        <ul className="space-y-1">
+        <ul className="space-y-2">
           {grants.map((grant) => grantRow(grant, onRevoke))}
         </ul>
       )}

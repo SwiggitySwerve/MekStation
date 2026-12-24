@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
 import { Button, Dialog, Input, Notice } from '@/components/ui';
 import {
@@ -364,10 +365,9 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
 
   return (
     <>
-      <LocalSeatOperatorPanel />
-      <section className="border-border-theme bg-surface-deep/50 mb-6 rounded-lg border px-4 py-3">
+      <CampaignPanel className="mt-8" title="Play Together">
         <ModeAvailabilityNotice mode="coop" />
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="mt-3 flex flex-wrap items-center gap-2">
           <Button
             variant="secondary"
             onClick={() => {
@@ -440,7 +440,8 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
             />
           </div>
         )}
-      </section>
+        <LocalSeatOperatorPanel />
+      </CampaignPanel>
 
       <Dialog
         isOpen={joinOpen}
@@ -467,6 +468,7 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
               }}
               data-testid="join-coop-submit-btn"
               disabled={joinBusy || joinCode.length === 0}
+              aria-describedby="join-coop-room-code-hint"
             >
               {joinBusy ? 'Joining...' : 'Join'}
             </Button>
@@ -474,11 +476,14 @@ export function CampaignCoopEntryPanel(): React.ReactElement {
         }
       >
         <ModeAvailabilityNotice mode="coop" />
-        <p className="text-text-theme-secondary text-sm">
+        <p
+          id="join-coop-room-code-hint"
+          className="text-text-theme-secondary text-sm"
+        >
           Enter the 6-character room code your host shared with you.
         </p>
         <Input
-          label="Room code"
+          label="Room Code"
           id="join-coop-room-code"
           data-testid="join-coop-room-code-input"
           type="text"

@@ -105,6 +105,11 @@ const STATUS_VARIANTS: Partial<
   'submission-failed': 'red',
 };
 
+/** What a proposal is, in the words of its button. */
+function intentWords(kind: string): string {
+  return kind.replace(/([a-z])([A-Z])/g, '$1 $2');
+}
+
 /**
  * The id of the element stating WHY a control is withheld.
  *
@@ -229,19 +234,18 @@ export function GuestProposalSurface({
           data-testid="guest-command-authority-projection"
           className="mb-3 flex flex-wrap gap-2 text-xs"
         >
-          <Badge
+          <p
             data-testid="guest-command-authority-summary"
-            variant="sky"
-            className="!whitespace-normal"
+            className="w-full text-sky-300"
           >
             {authorityProjection.summary}
-          </Badge>
-          <Badge
+          </p>
+          <p
             data-testid="guest-command-authority-path"
-            className="!whitespace-normal"
+            className="text-text-theme-secondary w-full"
           >
             {authorityProjection.commandPath}
-          </Badge>
+          </p>
           {authorityProjection.publicResultOnly && (
             <Badge
               data-testid="guest-command-authority-public-only"
@@ -341,33 +345,29 @@ export function GuestProposalSurface({
       >
         {newestDecision === undefined
           ? ''
-          : `${newestDecision.proposal.intent.kind}: ${newestDecision.outcomeLabel}`}
+          : `${intentWords(newestDecision.proposal.intent.kind)}: ${newestDecision.outcomeLabel}`}
       </p>
 
       {/* Proposal feed — pending indicators and resolved outcomes. */}
       {api.proposals.length > 0 && (
         <ul data-testid="guest-proposal-feed" className="mt-4 space-y-2">
           {api.proposals.map((tracked) => (
-            <li
+            <CampaignRow
               key={tracked.proposal.proposalId}
               data-testid={`guest-proposal-${tracked.status}`}
-            >
-              <CampaignRow
-                level={4}
-                title={tracked.proposal.intent.kind}
-                actions={
-                  <Badge
-                    variant={STATUS_VARIANTS[tracked.status] ?? 'sky'}
-                    size="sm"
-                    className="!whitespace-normal"
-                  >
-                    {tracked.status === 'pending'
-                      ? 'Awaiting GM decision…'
-                      : tracked.outcomeLabel}
-                  </Badge>
-                }
-              />
-            </li>
+              level={4}
+              title={intentWords(tracked.proposal.intent.kind)}
+              actions={
+                <Badge
+                  variant={STATUS_VARIANTS[tracked.status] ?? 'sky'}
+                  size="sm"
+                >
+                  {tracked.status === 'pending'
+                    ? 'Awaiting GM decision…'
+                    : tracked.outcomeLabel}
+                </Badge>
+              }
+            />
           ))}
         </ul>
       )}

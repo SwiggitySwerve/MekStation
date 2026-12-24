@@ -100,7 +100,9 @@ export function NegotiateDialog({
       subtitle={offer.name}
       footer={
         <>
-          <Button onClick={onClose}>Cancel</Button>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
           <Button
             variant="primary"
             onClick={() => {
@@ -179,11 +181,12 @@ export function NegotiateDialog({
       <div className="border-border-theme mt-4 border-t pt-3">
         <Button
           disabled={noHaggle !== undefined}
+          aria-describedby="haggle-about"
           onClick={() => save(haggleOverOffer(offer.id))}
         >
           Haggle Over the Offer
         </Button>
-        <p className="text-text-theme-secondary mt-2 text-sm">
+        <p id="haggle-about" className="text-text-theme-secondary mt-2 text-sm">
           {terms.haggle
             ? haggleResult(terms.haggle)
             : (noHaggle ??

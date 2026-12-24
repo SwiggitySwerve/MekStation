@@ -2,7 +2,7 @@
  * Read-only summary of the rules recorded for a battle. It shows the record
  * exactly and never substitutes today's defaults for a missing or bad record.
  */
-import { useId, useState, type ReactElement } from 'react';
+import { useId, useState, type ReactElement, type ReactNode } from 'react';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { Button, Notice } from '@/components/ui';
@@ -26,12 +26,15 @@ export interface IBattleRulesSummaryProps {
   readonly rules?: RecordedHouseRules;
   readonly title?: string;
   readonly heading?: 'h2' | 'h3';
+  /** What belongs to these rules: their scope and how to change them. */
+  readonly children?: ReactNode;
 }
 
 export function BattleRulesSummary({
   rules,
-  title = 'Battle rules',
+  title = 'Battle Rules',
   heading = 'h3',
+  children,
 }: IBattleRulesSummaryProps): ReactElement {
   const parsed =
     rules === undefined ? undefined : recordedHouseRulesSchema.safeParse(rules);
@@ -67,6 +70,7 @@ export function BattleRulesSummary({
       ) : (
         <RecordedRules record={record} changes={review.review.changes} />
       )}
+      {children && <div className="mt-3 space-y-3">{children}</div>}
     </CampaignPanel>
   );
 }
@@ -118,7 +122,7 @@ function RecordedRules({
           />
         }
       >
-        {expanded ? 'Hide all rules' : 'Show all rules'}
+        {expanded ? 'Hide All Rules' : 'Show All Rules'}
       </Button>
       <ul
         id={panelId}

@@ -4,64 +4,17 @@ import React from 'react';
 import type { IStarmapSystemLens } from '@/lib/starmap/starmapTravelLenses';
 import type { IStarmapTravelPreview } from '@/lib/starmap/starmapTravelTypes';
 
+import { CampaignFactList } from '@/components/campaign/CampaignFactList';
 import { Notice } from '@/components/ui';
 
-export function Metric({
-  label,
-  testId,
-  value,
-}: {
-  readonly label: string;
-  readonly testId: string;
-  readonly value: string;
-}): React.ReactElement {
-  return (
-    <div className="border-border-theme-subtle bg-surface-deep rounded border px-3 py-2 text-sm">
-      <div className="text-text-theme-secondary text-xs font-semibold tracking-wider uppercase">
-        {label}
-      </div>
-      <div className="text-text-theme-primary font-mono" data-testid={testId}>
-        {value}
-      </div>
-    </div>
-  );
-}
-
+/** The journey to the selected system: costs, route and what waits on it. */
 export function StarmapPreviewDetails({
   preview,
 }: {
-  readonly preview: IStarmapTravelPreview | null;
+  readonly preview: IStarmapTravelPreview;
 }): React.ReactElement {
-  if (!preview) {
-    return (
-      <div
-        className="text-text-theme-secondary text-sm"
-        data-testid="starmap-travel-preview"
-      >
-        No route selected.
-      </div>
-    );
-  }
-
   return (
-    <div className="space-y-3 text-sm" data-testid="starmap-travel-preview">
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Metric
-          label="Travel Fees"
-          value={preview.travelFees.format()}
-          testId="starmap-travel-fees"
-        />
-        <Metric
-          label="Upkeep"
-          value={preview.dailyCosts.format()}
-          testId="starmap-daily-costs"
-        />
-        <Metric
-          label="Projected Funds"
-          value={preview.projectedFunds.format()}
-          testId="starmap-projected-funds"
-        />
-      </div>
+    <div className="space-y-3 text-sm">
       {preview.employerShare ? (
         <p className="text-text-theme-secondary">
           Your employer there pays {Math.round(preview.employerShare * 100)}% of
@@ -69,21 +22,13 @@ export function StarmapPreviewDetails({
         </p>
       ) : null}
 
-      {preview.reasons.length > 0 ? (
-        <ul className="text-danger space-y-1" data-testid="starmap-blockers">
-          {preview.reasons.map((reason) => (
-            <li key={reason}>{formatTravelReason(reason)}</li>
-          ))}
-        </ul>
-      ) : null}
-
       {preview.routeLegs.length > 0 ? (
         <div>
-          <div className="text-text-theme-secondary text-xs font-semibold uppercase">
+          <h3 className="text-text-theme-secondary text-xs font-semibold uppercase">
             Route: {formatDistance(preview.distanceLy)} Light-Years
-          </div>
+          </h3>
           <ol
-            className="text-text-theme-primary mt-1 flex max-h-32 flex-wrap gap-x-4 gap-y-1 overflow-y-auto font-mono"
+            className="text-text-theme-primary mt-1 flex max-h-32 flex-wrap gap-x-4 gap-y-1 overflow-y-auto tabular-nums"
             data-testid="starmap-route"
           >
             {preview.routeLegs.map((leg) => (
@@ -100,9 +45,9 @@ export function StarmapPreviewDetails({
 
       {preview.routeContracts.length > 0 ? (
         <div className="border-accent bg-accent/15 rounded border-l-4 px-3 py-2">
-          <div className="text-accent text-xs font-semibold uppercase">
+          <h3 className="text-accent text-xs font-semibold uppercase">
             Contracts on This Route
-          </div>
+          </h3>
           <ul
             className="text-text-theme-primary mt-1 space-y-1"
             data-testid="starmap-route-contracts"
@@ -127,16 +72,17 @@ export function StarmapPreviewDetails({
         </Notice>
       ) : null}
 
-      <div className="text-text-theme-secondary text-xs">
+      <p className="text-text-theme-secondary text-xs">
         Repair: {preview.progressSummary.repairProgressEvents} progress,{' '}
         {preview.progressSummary.repairCompletedEvents} complete,{' '}
         {preview.progressSummary.repairBlockedEvents} blocked. Medical:{' '}
         {preview.progressSummary.medicalSummary}
-      </div>
+      </p>
     </div>
   );
 }
 
+/** What waits in the selected system, and how far it is. */
 export function StarmapLensDetails({
   lens,
   isCurrentSystem,
@@ -146,62 +92,58 @@ export function StarmapLensDetails({
 }): React.ReactElement {
   if (!lens) {
     return (
-      <div
-        className="text-text-theme-secondary text-sm"
-        data-testid="starmap-lens-panel"
-      >
-        No destination lens.
-      </div>
+      <p className="text-text-theme-secondary text-sm">
+        Nothing is known about this system.
+      </p>
     );
   }
+  const value = (text: string, testId: string): React.ReactElement => (
+    <span className="capitalize" data-testid={testId}>
+      {text}
+    </span>
+  );
 
   return (
-    <div className="space-y-3 text-sm" data-testid="starmap-lens-panel">
-      <div>
-        <div className="text-text-theme-secondary text-xs font-semibold tracking-wider uppercase">
-          Selected Destination
-        </div>
-        <div
-          className="text-text-theme-primary font-mono"
-          data-testid="starmap-selected-system"
-        >
-          {lens.systemName}
-        </div>
-      </div>
-      <div className="grid grid-cols-2 gap-2">
-        <Metric
-          label="Faction"
-          value={lens.faction}
-          testId="starmap-lens-faction"
-        />
-        <Metric
-          label="Risk"
-          value={lens.riskLevel}
-          testId="starmap-lens-risk"
-        />
-        <Metric
-          label="Market"
-          value={lens.marketQuality}
-          testId="starmap-lens-market"
-        />
-        <Metric
-          label="Contracts"
-          value={String(lens.contractCount)}
-          testId="starmap-lens-contracts"
-        />
-      </div>
-      <div className="text-text-theme-secondary text-xs">
+    <div className="space-y-3 text-sm">
+      <p
+        className="text-text-theme-primary text-lg font-semibold"
+        data-testid="starmap-selected-system"
+      >
+        {isCurrentSystem ? (
+          <span data-testid="starmap-current-system">{lens.systemName}</span>
+        ) : (
+          lens.systemName
+        )}
+      </p>
+      <CampaignFactList
+        facts={[
+          {
+            label: 'Faction',
+            value: value(lens.faction, 'starmap-lens-faction'),
+          },
+          { label: 'Risk', value: value(lens.riskLevel, 'starmap-lens-risk') },
+          {
+            label: 'Market',
+            value: value(lens.marketQuality, 'starmap-lens-market'),
+          },
+          {
+            label: 'Contracts',
+            value: value(String(lens.contractCount), 'starmap-lens-contracts'),
+          },
+        ]}
+      />
+      <p className="text-text-theme-secondary text-xs">
         {isCurrentSystem
-          ? 'Current campaign location. Select another system to plan travel.'
+          ? ''
           : lens.jumpsRequired === undefined
-            ? 'No JumpShip can get there.'
+            ? 'No JumpShip can get there. '
             : lens.jumpsRequired === 1
-              ? 'Single-jump reachable.'
-              : `${lens.jumpsRequired} jump route.`}{' '}
+              ? 'Single-jump reachable. '
+              : `${lens.jumpsRequired} jump route. `}
         {lens.nearestDeadlineDate
           ? `Nearest deadline ${formatDate(lens.nearestDeadlineDate)}.`
           : 'No local deadline pressure.'}
-      </div>
+      </p>
     </div>
   );
 }

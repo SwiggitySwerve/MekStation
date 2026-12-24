@@ -36,7 +36,7 @@ export function CoopSessionControls({
       className="mb-6 flex flex-wrap items-center gap-3 focus:outline-none"
     >
       <Button
-        variant="secondary"
+        variant={hosting ? 'danger' : 'secondary'}
         onClick={() => setOpen(true)}
         data-testid={hosting ? 'end-coop-session-btn' : 'host-coop-session-btn'}
       >
@@ -116,6 +116,7 @@ function CoopSessionDialog({
         <div className="flex flex-wrap justify-end gap-3">
           <Button
             type="button"
+            variant="ghost"
             onClick={onClose}
             disabled={busy}
             data-testid={`${action}-coop-session-cancel`}
@@ -126,7 +127,7 @@ function CoopSessionDialog({
             ref={confirmRef}
             type="submit"
             form={formId}
-            variant={hosting ? 'danger' : 'primary'}
+            variant={hosting ? 'danger-confirm' : 'primary'}
             disabled={busy}
             data-testid={`${action}-coop-session-confirm`}
           >

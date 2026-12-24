@@ -123,7 +123,7 @@ export function PersonnelSidePanel({
       data-testid="personnel-side-panel"
       actions={
         <Button
-          variant="secondary"
+          variant="ghost"
           onClick={onClose}
           data-testid="personnel-side-panel-close"
         >

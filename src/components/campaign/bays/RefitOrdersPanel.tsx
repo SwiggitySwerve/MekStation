@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 
 import type { IRefitOrder } from '@/types/campaign/Refit';
 
@@ -12,6 +12,8 @@ import {
 
 interface RefitOrdersPanelProps {
   readonly orders: readonly IRefitOrder[];
+  /** Each roster unit's name, by unit id. */
+  readonly unitNames?: ReadonlyMap<string, string>;
   readonly readOnly?: boolean;
   /** Resolves successfully only after the campaign save is acknowledged. */
   readonly onCancel: (
@@ -31,6 +33,7 @@ type CancellationState =
 /** Display refit history without owning campaign mutations or rules. */
 export function RefitOrdersPanel({
   orders,
+  unitNames,
   readOnly = false,
   onCancel,
 }: RefitOrdersPanelProps): React.ReactElement {
@@ -40,6 +43,8 @@ export function RefitOrdersPanel({
   const openOrders = getOpenRefitOrders(orders);
   const conflicts = getConflictingRefitUnitIds(orders);
   const busy = operation.status === 'saving';
+  const noteId = useId();
+  const errorId = useId();
 
   const cancel = async (orderId: string) => {
     if (readOnly || busy) return;
@@ -71,7 +76,9 @@ export function RefitOrdersPanel({
     <CampaignPanel
       title="Refit Orders"
       className="mt-4"
-      note={readOnly && 'Only the host can cancel refit orders.'}
+      note={
+        readOnly && <p id={noteId}>Only the host can cancel refit orders.</p>
+      }
     >
       <div className="space-y-2">
         {operation.status === 'saved' && (
@@ -89,47 +96,59 @@ export function RefitOrdersPanel({
               </Button>
             }
           >
-            {operation.message}
+            <span id={errorId}>{operation.message}</span>
           </Notice>
         )}
         {openOrders.length === 0 && (
-          <p className="text-text-theme-secondary text-sm">
-            No open refit orders.
-          </p>
+          <div className="text-text-theme-secondary text-sm">
+            <p>No open refit orders.</p>
+            {!readOnly && <p>Press Refit on a unit to order one.</p>}
+          </div>
         )}
-        {openOrders.map((order) => (
-          <CampaignRow
-            key={order.id}
-            data-testid={`refit-order-${order.id}`}
-            title={order.unitId}
-            facts={
-              <>
-                <span className="font-mono break-all">{order.id}</span>
-                <span>
-                  {order.status === 'proposed' ? 'Proposed' : 'In Progress'}
-                </span>
-                <CampaignFact icon="clock" word="Time">
-                  {order.hoursCompleted}/{order.estimatedHours}h
-                </CampaignFact>
-              </>
-            }
-            actions={
-              <Button
-                type="button"
-                disabled={readOnly || busy || operation.status === 'error'}
-                onClick={() => void cancel(order.id)}
-              >
-                Cancel Refit
-              </Button>
-            }
-          >
-            {conflicts.has(order.unitId) && (
-              <p className="text-text-theme-primary mt-1 text-sm">
-                Multiple open refits pause this unit until only one remains.
-              </p>
-            )}
-          </CampaignRow>
-        ))}
+        <ul className="space-y-2">
+          {openOrders.map((order) => (
+            <CampaignRow
+              key={order.id}
+              data-testid={`refit-order-${order.id}`}
+              title={
+                unitNames?.get(order.unitId) ?? 'Unit no longer on the roster'
+              }
+              facts={
+                <>
+                  <span>
+                    {order.status === 'proposed' ? 'Proposed' : 'In Progress'}
+                  </span>
+                  <CampaignFact icon="clock" word="Time">
+                    {order.hoursCompleted}/{order.estimatedHours}h
+                  </CampaignFact>
+                </>
+              }
+              actions={
+                <Button
+                  type="button"
+                  variant="danger"
+                  disabled={readOnly || busy || operation.status === 'error'}
+                  aria-describedby={
+                    readOnly
+                      ? noteId
+                      : operation.status === 'error'
+                        ? errorId
+                        : undefined
+                  }
+                  onClick={() => void cancel(order.id)}
+                >
+                  Cancel Refit
+                </Button>
+              }
+            >
+              {conflicts.has(order.unitId) && (
+                <p className="text-text-theme-primary mt-1 text-sm">
+                  Multiple open refits pause this unit until only one remains.
+                </p>
+              )}
+            </CampaignRow>
+          ))}
+        </ul>
       </div>
     </CampaignPanel>
   );

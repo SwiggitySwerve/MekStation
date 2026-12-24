@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useId } from 'react';
 import { useStore } from 'zustand';
 
 import type { IMissionReadinessUnitProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
@@ -10,22 +10,17 @@ import {
   computeDamagePercent,
   readinessVariant,
 } from '@/components/campaign/RosterStateCards';
-import {
-  Badge,
-  Button,
-  EmptyState,
-  PageLayout,
-  StatCard,
-} from '@/components/ui';
+import { Badge, Button, EmptyState, PageLayout } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
-import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { useCampaignStore } from '@/stores/campaign/useCampaignStore';
 
 import type {
-  CampaignDashboardCampaign,
+  CampaignMissionHistoryItem,
   CampaignRosterUnit,
 } from './CampaignDashboardPage.types';
+
+import { getMissionResultBadge } from './CampaignDashboardPage.utils';
 
 interface CampaignNotFoundStateProps {
   onCreateCampaign: () => void;
@@ -77,17 +72,22 @@ export function CampaignHeaderContent({
       <div className="text-right">
         <p className="text-text-theme-secondary text-sm">Current Date</p>
         <p className="text-text-theme-primary text-lg font-semibold">
-          {formatCampaignDate(currentDate)}
+          <time
+            dateTime={currentDate.toISOString().slice(0, 10)}
+            data-testid="day-advance-current-date"
+          >
+            {formatCampaignDate(currentDate)}
+          </time>
         </p>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button
-          variant="primary"
-          onClick={onAdvanceDay}
+          variant="secondary"
+          onClick={onAdvanceMonth}
           disabled={isAdvancing}
-          data-testid="advance-day-btn"
+          data-testid="advance-month-btn"
         >
-          Advance Day
+          Advance Month
         </Button>
         <Button
           variant="secondary"
@@ -98,79 +98,47 @@ export function CampaignHeaderContent({
           Advance Week
         </Button>
         <Button
-          variant="secondary"
-          onClick={onAdvanceMonth}
+          variant="primary"
+          onClick={onAdvanceDay}
           disabled={isAdvancing}
-          data-testid="advance-month-btn"
+          data-testid="advance-day-btn"
         >
-          Advance Month
+          Advance Day
         </Button>
       </div>
     </div>
   );
 }
 
-interface CampaignStatsGridProps {
-  campaign: CampaignDashboardCampaign;
-}
-
-export function CampaignStatsGrid({
-  campaign,
-}: CampaignStatsGridProps): React.ReactElement {
-  // Per PR4 of `wire-iperson-hard-cutover`: roster store is the canonical
-  // personnel source — no legacy `campaign.personnel.size` fallback.
-  const personnelCount = useCampaignRosterStore((s) => s.pilots.length);
-  return (
-    <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
-      <StatCard
-        label="Personnel"
-        value={personnelCount}
-        icon={<AppIcon name="pilot" size="feature" />}
-      />
-      <StatCard
-        label="Forces"
-        value={campaign.forces.size}
-        icon={<AppIcon name="force" size="feature" />}
-      />
-      <StatCard
-        label="Missions"
-        value={campaign.missions.size}
-        icon={<AppIcon name="mission" size="feature" />}
-      />
-      <StatCard
-        label="Balance"
-        value={campaign.finances.balance.format()}
-        icon={<AppIcon name="money" size="feature" />}
-      />
-    </div>
-  );
-}
-
 interface CampaignOperationsCardProps {
   missionCount: number;
+  missions: readonly CampaignMissionHistoryItem[];
   isGenerating: boolean;
   isGenerateDisabled: boolean;
   readinessSummary?: string;
   onGenerateMission: () => void;
 }
 
+/** The battles so far, and the button that makes the next one. */
 export function CampaignOperationsCard({
   missionCount,
+  missions,
   isGenerating,
   isGenerateDisabled,
   readinessSummary,
   onGenerateMission,
 }: CampaignOperationsCardProps): React.ReactElement {
+  const reasonId = useId();
   return (
     <CampaignPanel
       className="mb-6"
-      title="Operations"
-      note={`${missionCount} missions completed`}
+      title="Missions"
+      note={`${missionCount} mission${missionCount === 1 ? '' : 's'} completed`}
       actions={
         <Button
-          variant="primary"
           onClick={onGenerateMission}
           disabled={isGenerateDisabled}
+          aria-describedby={readinessSummary ? reasonId : undefined}
           data-testid="generate-mission-btn"
         >
           {isGenerating ? 'Generating...' : 'Generate Mission'}
@@ -179,17 +147,43 @@ export function CampaignOperationsCard({
     >
       {readinessSummary ? (
         <p
+          id={reasonId}
           className="text-text-theme-secondary text-sm"
           data-testid="campaign-operations-readiness-summary"
         >
           {readinessSummary}
         </p>
       ) : null}
+      {missions.length > 0 && (
+        <ul className="mt-3 space-y-2">
+          {missions.map((mission) => (
+            <CampaignRow
+              key={mission.id}
+              data-testid="mission-history-item"
+              title={mission.name}
+              facts={`#${mission.missionNumber}`}
+              actions={
+                <Badge
+                  variant={getMissionResultBadge(mission.result)}
+                  size="sm"
+                  className="capitalize"
+                >
+                  {mission.result === 'pending'
+                    ? 'In Progress'
+                    : mission.result}
+                </Badge>
+              }
+            />
+          ))}
+        </ul>
+      )}
     </CampaignPanel>
   );
 }
 
 interface CampaignRosterCardProps {
+  /** The force in numbers, under the title. */
+  counts?: React.ReactNode;
   units: CampaignRosterUnit[];
   readinessByUnitId?: ReadonlyMap<string, IMissionReadinessUnitProjection>;
 }
@@ -223,18 +217,19 @@ function DashboardRosterUnitDamageBar({
 }
 
 export function CampaignRosterCard({
+  counts,
   units,
   readinessByUnitId,
 }: CampaignRosterCardProps): React.ReactElement {
   return (
-    <CampaignPanel className="mb-6" title="Roster">
+    <CampaignPanel className="mb-6" title="Roster" note={counts}>
       {units.length === 0 ? (
         <EmptyState
           title="No Units in Roster"
           message="Create a new campaign with units to get started."
         />
       ) : (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
           {units.map((unit) => (
             <CampaignRow
               key={unit.unitId}
@@ -256,7 +251,7 @@ export function CampaignRosterCard({
               )}
             </CampaignRow>
           ))}
-        </div>
+        </ul>
       )}
     </CampaignPanel>
   );

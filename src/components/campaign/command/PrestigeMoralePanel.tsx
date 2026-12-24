@@ -13,6 +13,7 @@
  * @module components/campaign/command/PrestigeMoralePanel
  */
 
+import Link from 'next/link';
 import React from 'react';
 
 import type {
@@ -23,7 +24,7 @@ import type {
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignRow } from '@/components/campaign/CampaignRow';
-import { Badge, EmptyState } from '@/components/ui';
+import { Badge, buttonClasses, EmptyState } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { MORALE_STATE_ORDER, PRESTIGE_MAX } from '@/types/campaign/Prestige';
 
@@ -59,8 +60,6 @@ function MoraleCard({
   return (
     <CampaignPanel
       title="Company Morale"
-      level={3}
-      note="Current company morale state"
       data-testid="prestige-morale-card"
       actions={
         <Badge
@@ -74,15 +73,15 @@ function MoraleCard({
         </Badge>
       }
     >
-      <h4 className="text-text-theme-secondary mb-2 text-xs font-semibold tracking-wider uppercase">
-        Recent Transitions
-      </h4>
+      <h3 className="text-text-theme-secondary mb-2 text-xs font-semibold tracking-wider uppercase">
+        Recent Changes
+      </h3>
       {recent.length === 0 ? (
         <p
           className="text-text-theme-secondary text-sm"
           data-testid="morale-transitions-empty"
         >
-          No morale transitions recorded yet.
+          Morale has not changed yet.
         </p>
       ) : (
         <ul className="space-y-1" data-testid="morale-transitions-list">
@@ -122,15 +121,33 @@ function MoraleCard({
 
 interface PrestigeListProps {
   readonly unitPrestige: readonly IUnitPrestige[];
+  /** Unit names by unit id. */
+  readonly unitNames: Readonly<Record<string, string>>;
+  /** Where battles are started; without it the empty list has no link. */
+  readonly campaignHref?: string;
 }
 
 /** Per-unit prestige scores. */
-function PrestigeList({ unitPrestige }: PrestigeListProps): React.ReactElement {
+function PrestigeList({
+  unitPrestige,
+  unitNames,
+  campaignHref,
+}: PrestigeListProps): React.ReactElement {
   if (unitPrestige.length === 0) {
     return (
       <EmptyState
         title="No Prestige Tracked Yet"
         message="Unit prestige is recorded after a unit's first battle."
+        action={
+          campaignHref && (
+            <Link
+              href={`${campaignHref}/missions`}
+              className={buttonClasses('primary')}
+            >
+              Go to Missions
+            </Link>
+          )
+        }
         data-testid="command-empty"
       />
     );
@@ -140,12 +157,11 @@ function PrestigeList({ unitPrestige }: PrestigeListProps): React.ReactElement {
   const sorted = [...unitPrestige].sort((a, b) => b.score - a.score);
 
   return (
-    <div className="space-y-2" data-testid="prestige-list">
+    <ul className="space-y-2" data-testid="prestige-list">
       {sorted.map((record) => (
         <CampaignRow
           key={record.unitId}
-          title={record.unitId}
-          level={4}
+          title={unitNames[record.unitId] ?? record.unitId}
           data-testid={`prestige-row-${record.unitId}`}
           actions={
             <>
@@ -167,7 +183,7 @@ function PrestigeList({ unitPrestige }: PrestigeListProps): React.ReactElement {
           }
         />
       ))}
-    </div>
+    </ul>
   );
 }
 
@@ -182,6 +198,9 @@ export interface PrestigeMoralePanelProps {
   readonly moraleTransitions: readonly IMoraleTransition[];
   /** Per-unit prestige records. */
   readonly unitPrestige: readonly IUnitPrestige[];
+  /** Unit names by unit id; a unit without one is listed by its id. */
+  readonly unitNames?: Readonly<Record<string, string>>;
+  readonly campaignHref?: string;
 }
 
 /**
@@ -192,12 +211,18 @@ export function PrestigeMoralePanel({
   moraleState,
   moraleTransitions,
   unitPrestige,
+  unitNames = {},
+  campaignHref,
 }: PrestigeMoralePanelProps): React.ReactElement {
   return (
-    <div className="space-y-6" data-testid="prestige-morale-panel">
+    <div className="space-y-4" data-testid="prestige-morale-panel">
       <MoraleCard moraleState={moraleState} transitions={moraleTransitions} />
-      <CampaignPanel title="Unit Prestige" level={3}>
-        <PrestigeList unitPrestige={unitPrestige} />
+      <CampaignPanel title="Unit Prestige">
+        <PrestigeList
+          unitPrestige={unitPrestige}
+          unitNames={unitNames}
+          campaignHref={campaignHref}
+        />
       </CampaignPanel>
     </div>
   );

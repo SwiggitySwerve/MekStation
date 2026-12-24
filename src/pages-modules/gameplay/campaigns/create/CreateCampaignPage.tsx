@@ -166,10 +166,10 @@ function CampaignWizardActions({
   const isReviewStep = currentStep === WIZARD_STEPS.length - 1;
 
   return (
-    <div className="mx-auto flex max-w-2xl justify-between">
+    <div className="mx-auto flex max-w-3xl justify-between">
       <Button
         type="button"
-        variant="secondary"
+        variant="ghost"
         onClick={isFirstStep ? onCancel : onBack}
         data-testid={isFirstStep ? 'wizard-cancel-btn' : 'wizard-back-btn'}
       >
@@ -370,7 +370,7 @@ export default function CreateCampaignPage(): React.ReactElement {
         {soloPanels[currentStep]}
       </div>
 
-      <Notice className="mx-auto mb-6 max-w-2xl" data-testid="name-error">
+      <Notice className="mx-auto mb-6 max-w-3xl" data-testid="name-error">
         {localError}
       </Notice>
 

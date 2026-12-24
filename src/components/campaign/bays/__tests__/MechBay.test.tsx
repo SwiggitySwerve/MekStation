@@ -137,8 +137,8 @@ describe('MechBay', () => {
     ).toHaveTextContent('1 ticket');
     // unit-warhammer has no tickets.
     expect(
-      screen.getByTestId('mech-bay-ticket-count-unit-warhammer'),
-    ).toHaveTextContent('0 tickets');
+      screen.queryByTestId('mech-bay-ticket-count-unit-warhammer'),
+    ).not.toBeInTheDocument();
   });
 
   it('shows quality and the last maintenance check while checks are on', () => {
@@ -170,11 +170,11 @@ describe('MechBay', () => {
     expect(
       screen.getByTestId(`mech-bay-maintenance-${first.unitId}`),
     ).toHaveTextContent(
-      'Quality: C (Below Average) | Last Check: 3025-01-08, rolled 4 against 9, was D, no technician had time',
+      'Quality: C (Below Average). Last check 3025-01-08: rolled 4 against 9, was D, no technician had time.',
     );
     expect(
       screen.getByTestId(`mech-bay-maintenance-${second.unitId}`),
-    ).toHaveTextContent('Quality: D (Standard) | Not checked yet');
+    ).toHaveTextContent('Quality: D (Standard). Not checked yet.');
     rerender(bay());
     expect(screen.queryByText(/Quality:/)).not.toBeInTheDocument();
   });

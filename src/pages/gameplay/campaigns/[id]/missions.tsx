@@ -2,15 +2,22 @@
  * Campaign Missions Page
  * View and manage contracts and missions.
  */
+import Link from 'next/link';
 import { useState } from 'react';
 
 import { CampaignAvailabilityFooter } from '@/components/campaign/CampaignAvailabilityFooter';
 import { CampaignFactList } from '@/components/campaign/CampaignFactList';
-import { CampaignLinkButton } from '@/components/campaign/CampaignLinkButton';
 import { CampaignNavigation } from '@/components/campaign/CampaignNavigation';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignFact } from '@/components/campaign/CampaignRow';
-import { Badge, Button, EmptyState, PageLayout } from '@/components/ui';
+import {
+  Badge,
+  buttonClasses,
+  EmptyState,
+  PageLayout,
+  TabPanel,
+  Tabs,
+} from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { openBattles } from '@/lib/campaign/contracts/contractBattles';
@@ -52,22 +59,35 @@ const FILTERS = [
   { id: MissionStatus.SUCCESS, label: 'Completed' },
 ] as const;
 
+/** Joins the status tabs to the missions below them. */
+const TABS_ID = 'mission-status';
+
+/** A battle of this mission can be launched from its card. */
+function isFightable(mission: IMission): boolean {
+  return (
+    mission.status === MissionStatus.ACTIVE &&
+    (!isContract(mission) || contractInertReason(mission as IContract) === null)
+  );
+}
+
 interface MissionCardProps {
   campaignId: string;
   mission: IMission;
+  /** The mission to go on with: its button is the main one of the page. */
+  next?: boolean;
 }
 
 export function MissionCard({
   campaignId,
   mission,
+  next = false,
 }: MissionCardProps): React.ReactElement {
   const contract = isContract(mission) ? (mission as IContract) : null;
   // A contract this build cannot process is shown read-only (S1b): no launch,
   // and it says why.
   const inertReason = contract ? contractInertReason(contract) : null;
 
-  const fightable =
-    mission.status === MissionStatus.ACTIVE && inertReason === null;
+  const fightable = isFightable(mission);
 
   return (
     <CampaignPanel
@@ -77,7 +97,6 @@ export function MissionCard({
       note={mission.description}
       actions={
         <div className="flex flex-wrap items-center gap-2">
-          {contract && <Badge variant="amber">Contract</Badge>}
           {inertReason && (
             <span
               title={
@@ -123,13 +142,9 @@ export function MissionCard({
             {mission.systemId}
           </CampaignFact>
         )}
-        {contract?.startDate && (
-          <CampaignFact icon="calendar" word="Start Date">
-            {formatCampaignDate(new Date(contract.startDate))}
-          </CampaignFact>
-        )}
-        {contract?.endDate && (
-          <CampaignFact icon="hold-at-end" word="End Date">
+        {contract?.startDate && contract.endDate && (
+          <CampaignFact icon="calendar" word="Dates">
+            {formatCampaignDate(new Date(contract.startDate))} –{' '}
             {formatCampaignDate(new Date(contract.endDate))}
           </CampaignFact>
         )}
@@ -140,34 +155,38 @@ export function MissionCard({
           ...(contract && inertReason === null
             ? [...contractTermFacts(contract), ...contractProgress(contract)]
             : []),
-          {
-            label: 'Scenarios',
-            value:
-              mission.scenarioIds.length > 0
-                ? `${mission.scenarioIds.length} (deployment available)`
-                : '0',
-          },
+          ...(mission.scenarioIds.length > 0
+            ? [
+                {
+                  label: 'Scenarios',
+                  value: `${mission.scenarioIds.length} (deployment available)`,
+                },
+              ]
+            : []),
         ]}
       />
 
       {fightable && contract && (
-        <ContractBattleList campaignId={campaignId} contract={contract} />
+        <ContractBattleList
+          campaignId={campaignId}
+          contract={contract}
+          next={next}
+        />
       )}
 
       {fightable && (contract || openBattles(mission).length === 0) && (
         <div className="border-border-theme mt-4 flex flex-wrap justify-end gap-2 border-t pt-3">
           {contract && <EndContractButton contract={contract} />}
           {openBattles(mission).length === 0 && (
-            <CampaignLinkButton
-              variant="primary"
-              className="min-h-11"
+            <Link
+              className={buttonClasses(next ? 'primary' : 'secondary')}
               href={`/gameplay/campaigns/${encodeURIComponent(
                 campaignId,
               )}/missions/${encodeURIComponent(mission.id)}/launch`}
               data-testid={`mission-launch-${mission.id}`}
             >
               Launch
-            </CampaignLinkButton>
+            </Link>
           )}
         </div>
       )}
@@ -181,7 +200,7 @@ export function MissionCard({
 
 export default function MissionsPage(): React.ReactElement {
   const shell = useCampaignPageShell('Missions');
-  const [filter, setFilter] = useState<'all' | MissionStatus>('all');
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]['id']>('all');
 
   // Hydration fix — see PT-102 (`src/pages/gameplay/campaigns/index.tsx`).
   // Show loading state during SSR/hydration
@@ -199,11 +218,15 @@ export default function MissionsPage(): React.ReactElement {
     filter === 'all'
       ? allMissions
       : allMissions.filter((m) => m.status === filter);
+  const fightable = filteredMissions.filter(isFightable);
+  const nextMission =
+    fightable.find((mission) => openBattles(mission).length > 0) ??
+    fightable[0];
 
   return (
     <PageLayout
       title="Missions"
-      subtitle={`${campaign.name} - ${allMissions.length} total missions`}
+      subtitle={campaign.name}
       maxWidth="wide"
       breadcrumbs={shell.breadcrumbs}
     >
@@ -214,51 +237,57 @@ export default function MissionsPage(): React.ReactElement {
         coopSession={campaign.coopSession}
       />
 
-      {/* Filter Tabs */}
-      {allMissions.length > 0 && (
-        <div
-          role="group"
-          aria-label="Mission Status"
-          className="mb-4 flex flex-wrap gap-2"
-        >
-          {FILTERS.map(({ id, label }) => (
-            <Button
-              key={id}
-              variant={filter === id ? 'primary' : 'secondary'}
-              aria-pressed={filter === id}
-              onClick={() => setFilter(id)}
-            >
-              {label} (
-              {id === 'all'
-                ? allMissions.length
-                : allMissions.filter((m) => m.status === id).length}
-              )
-            </Button>
-          ))}
-        </div>
-      )}
-
-      {/* Missions Grid */}
-      {filteredMissions.length === 0 ? (
+      {allMissions.length === 0 ? (
         <EmptyState
           icon={<AppIcon name="mission" size="feature" />}
-          title={filter === 'all' ? 'No Missions' : `No ${filter} Missions`}
-          message={
-            filter === 'all'
-              ? 'This campaign has no missions or contracts yet.'
-              : `No missions with status: ${filter}`
+          title="No Missions"
+          message="A contract from the market brings the first mission."
+          action={
+            <Link
+              className={buttonClasses('primary')}
+              href={`/gameplay/campaigns/${encodeURIComponent(campaign.id)}/contract-market`}
+            >
+              Browse Contracts
+            </Link>
           }
         />
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {filteredMissions.map((mission) => (
-            <MissionCard
-              key={mission.id}
-              campaignId={campaign.id}
-              mission={mission}
-            />
-          ))}
-        </div>
+        <>
+          <Tabs
+            idBase={TABS_ID}
+            label="Mission Status"
+            className="mb-4"
+            tabs={FILTERS.map(({ id, label }) => ({
+              id,
+              label,
+              count:
+                id === 'all'
+                  ? allMissions.length
+                  : allMissions.filter((m) => m.status === id).length,
+            }))}
+            active={filter}
+            onChange={setFilter}
+          />
+          <TabPanel idBase={TABS_ID} active={filter}>
+            {filteredMissions.length === 0 ? (
+              <EmptyState
+                icon={<AppIcon name="mission" size="feature" />}
+                title={`No ${FILTERS.find(({ id }) => id === filter)?.label} Missions`}
+              />
+            ) : (
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                {filteredMissions.map((mission) => (
+                  <MissionCard
+                    key={mission.id}
+                    campaignId={campaign.id}
+                    mission={mission}
+                    next={mission === nextMission}
+                  />
+                ))}
+              </div>
+            )}
+          </TabPanel>
+        </>
       )}
       <CampaignAvailabilityFooter
         campaignId={campaign.id}

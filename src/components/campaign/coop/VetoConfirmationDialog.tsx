@@ -48,12 +48,12 @@ export function VetoConfirmationDialog({
       data-testid="veto-confirmation"
       footer={
         <div className="flex flex-wrap justify-end gap-2">
-          <Button data-testid="veto-cancel" onClick={onCancel}>
+          <Button variant="ghost" data-testid="veto-cancel" onClick={onCancel}>
             Keep Proposal
           </Button>
           <Button
             ref={confirmRef}
-            variant="danger"
+            variant="danger-confirm"
             data-testid="veto-confirm"
             onClick={onConfirm}
           >

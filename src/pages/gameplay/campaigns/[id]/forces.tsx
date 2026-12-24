@@ -22,7 +22,7 @@ import {
 import { ForceAssignments } from '@/pages-modules/gameplay/campaigns/ForceAssignments';
 import { ForceRolePicker } from '@/pages-modules/gameplay/campaigns/ForceRolePicker';
 import { useGuestForces } from '@/pages-modules/gameplay/campaigns/useGuestForces';
-import { FormationLevel } from '@/types/campaign/enums';
+import { ForceRole, FormationLevel } from '@/types/campaign/enums';
 import { IForce } from '@/types/campaign/Force';
 
 // =============================================================================
@@ -37,12 +37,12 @@ interface ForceNodeProps {
 }
 
 const FORMATION_VARIANT: Partial<
-  Record<FormationLevel, 'blue' | 'emerald' | 'yellow' | 'red'>
+  Record<FormationLevel, 'blue' | 'emerald' | 'yellow' | 'violet'>
 > = {
   [FormationLevel.LANCE]: 'blue',
   [FormationLevel.COMPANY]: 'emerald',
   [FormationLevel.BATTALION]: 'yellow',
-  [FormationLevel.REGIMENT]: 'red',
+  [FormationLevel.REGIMENT]: 'violet',
 };
 
 function ForceNode({
@@ -56,7 +56,7 @@ function ForceNode({
   const indent = level * 24;
 
   return (
-    <div>
+    <li>
       <div
         className="hover:bg-surface-raised/50 flex cursor-pointer flex-wrap items-center gap-3 rounded p-3 transition-colors"
         style={{ paddingLeft: `${indent + 12}px` }}
@@ -85,10 +85,11 @@ function ForceNode({
           {force.formationLevel}
         </Badge>
 
-        {/* Force Type */}
-        <span className="text-text-theme-secondary text-sm">
-          {force.forceType}
-        </span>
+        {force.forceType !== ForceRole.STANDARD && (
+          <span className="text-text-theme-secondary text-sm">
+            {force.forceType}
+          </span>
+        )}
 
         {/* Unit Count */}
         <span className="text-text-theme-secondary text-sm">
@@ -100,7 +101,7 @@ function ForceNode({
 
       {/* Child Forces */}
       {hasChildren && isExpanded && (
-        <div>
+        <ul>
           {force.subForceIds.map((subForceId) => {
             const subForce = allForces.get(subForceId);
             if (!subForce) return null;
@@ -114,9 +115,9 @@ function ForceNode({
               />
             );
           })}
-        </div>
+        </ul>
       )}
-    </div>
+    </li>
   );
 }
 
@@ -125,19 +126,14 @@ function ForceNode({
 // =============================================================================
 
 export default function ForcesPage(): React.ReactElement {
-  const { campaign, isClient, breadcrumbs } =
-    useCampaignPageShell('Forces (TO&E)');
+  const { campaign, isClient, breadcrumbs } = useCampaignPageShell('Forces');
   useGuestForces(campaign);
 
   // Hydration fix — see PT-102 (`src/pages/gameplay/campaigns/index.tsx`).
   // Show loading state during SSR/hydration
   if (!isClient) {
     return (
-      <PageLayout
-        title="Forces (TO&E)"
-        subtitle="Loading forces..."
-        maxWidth="wide"
-      >
+      <PageLayout title="Forces" subtitle="Loading forces..." maxWidth="wide">
         <LoadingState />
       </PageLayout>
     );
@@ -160,8 +156,8 @@ export default function ForcesPage(): React.ReactElement {
   return (
     <CampaignPageFrame
       campaign={campaign}
-      title="Forces (TO&E)"
-      subtitle={`${campaign.name} - Table of Organization and Equipment`}
+      title="Forces"
+      subtitle={campaign.name}
       currentPage="forces"
       breadcrumbs={breadcrumbs}
     >
@@ -180,18 +176,15 @@ export default function ForcesPage(): React.ReactElement {
           message="This campaign has no force organization defined."
         />
       ) : (
-        <CampaignPanel
-          title="Force Hierarchy"
-          note={`${campaign.forces.size} total forces`}
-        >
-          <div className="space-y-1">
+        <CampaignPanel title="Force Hierarchy">
+          <ul className="space-y-1">
             <ForceNode
               campaign={campaign}
               force={rootForce}
               allForces={campaign.forces}
               level={0}
             />
-          </div>
+          </ul>
         </CampaignPanel>
       )}
       {rootForce && <ForceAssignments campaign={campaign} />}

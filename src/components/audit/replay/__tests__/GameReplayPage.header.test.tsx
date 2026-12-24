@@ -81,7 +81,7 @@ describe('ReplayHeader battle rules', () => {
         within(region).queryByRole('radio'),
     ).toBeNull();
     const toggle = within(region).getByRole('button', {
-      name: 'Show all rules',
+      name: 'Show All Rules',
     });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await userEvent.click(toggle);

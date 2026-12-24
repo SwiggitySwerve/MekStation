@@ -3,7 +3,7 @@
  * stays private until the owner confirms the exact comparison; a fresh head
  * invalidates that comparison but preserves the draft.
  */
-import { useState, type ReactElement, type ReactNode } from 'react';
+import { useId, useState, type ReactElement, type ReactNode } from 'react';
 
 import type { SetHouseRules, SoloHead } from '@/types/campaign/SoloCampaign';
 import type { HouseRulesDraft } from '@/types/gameplay/HouseRules';
@@ -41,9 +41,9 @@ export function BattleRulesDraftFlow({
   busy,
   onSave,
   allowUnchanged = false,
-  editLabel = 'Edit battle rules',
+  editLabel = 'Edit Battle Rules',
   changesTitle = 'Changes from the saved rules',
-  saveLabel = 'Save battle rules',
+  saveLabel = 'Save Battle Rules',
   savedMessage = 'Battle rules saved for future battles.',
   staleNotice,
   idleActions,
@@ -60,6 +60,8 @@ export function BattleRulesDraftFlow({
     : [];
   const unsavable = !proposed?.ok || (!allowUnchanged && changes.length === 0);
   const confirm = review?.expected === head ? review : undefined;
+  const unchangedId = useId();
+  const unchanged = !allowUnchanged && proposed?.ok && changes.length === 0;
   function edit(value?: HouseRulesDraft) {
     setMessage('');
     setReview(undefined);
@@ -118,10 +120,14 @@ export function BattleRulesDraftFlow({
               {staleNotice}
             </p>
           )}
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="ghost" disabled={busy} onClick={() => edit()}>
+              Cancel Rule Changes
+            </Button>
             {confirm ? (
               <Button
-                variant="primary"
+                // A pending choice is the page's next step; a change is not.
+                variant={allowUnchanged ? 'primary' : 'secondary'}
                 disabled={busy || unsavable}
                 onClick={() => void save(confirm)}
               >
@@ -130,6 +136,7 @@ export function BattleRulesDraftFlow({
             ) : (
               <Button
                 disabled={busy || unsavable}
+                aria-describedby={unchanged ? unchangedId : undefined}
                 onClick={() =>
                   setReview({
                     kind: 'SetHouseRules',
@@ -139,12 +146,14 @@ export function BattleRulesDraftFlow({
                   })
                 }
               >
-                Review rule changes
+                Review Rule Changes
               </Button>
             )}
-            <Button variant="secondary" disabled={busy} onClick={() => edit()}>
-              Cancel rule changes
-            </Button>
+            {unchanged && (
+              <p id={unchangedId} className="text-text-theme-secondary text-sm">
+                Change a rule to review it.
+              </p>
+            )}
           </div>
         </>
       )}

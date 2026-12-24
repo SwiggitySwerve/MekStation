@@ -3,6 +3,7 @@
  * each would sell for. A sale takes two steps, because the price is only known
  * once the unit has been valued and a sold unit is gone.
  */
+import Link from 'next/link';
 import React from 'react';
 
 import type { IUnitMarketOffer } from '@/types/campaign/markets/marketTypes';
@@ -10,7 +11,7 @@ import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjectio
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
-import { Button, EmptyState } from '@/components/ui';
+import { Button, buttonClasses, EmptyState } from '@/components/ui';
 import { unitOfferPrice } from '@/lib/campaign/markets/unitMarket';
 import { UnitMarketType } from '@/types/campaign/markets/marketTypes';
 import { Money } from '@/types/campaign/Money';
@@ -57,6 +58,8 @@ export interface UnitMarketPanelProps {
   readonly onAskPrice: (unitId: string) => void;
   readonly onSell: (sale: IUnitSaleOffer) => void;
   readonly onKeep: () => void;
+  /** Where days are advanced; without it the empty market has no link. */
+  readonly campaignHref?: string;
 }
 
 const line = 'text-text-theme-secondary mt-1 text-xs';
@@ -73,6 +76,7 @@ export function UnitMarketPanel({
   onAskPrice,
   onSell,
   onKeep,
+  campaignHref,
 }: UnitMarketPanelProps): React.ReactElement {
   const held = busy || !!blockedReason;
   return (
@@ -84,15 +88,26 @@ export function UnitMarketPanel({
             message={
               marketOpen
                 ? 'New offers arrive on the first day of each month.'
-                : 'The unit market is off. Turn it on on the Options page.'
+                : 'The unit market is off. Turn it on in Options.'
+            }
+            action={
+              campaignHref && (
+                <Link
+                  href={marketOpen ? campaignHref : `${campaignHref}/options`}
+                  className={buttonClasses('secondary')}
+                >
+                  {marketOpen ? 'Go to the Dashboard' : 'Open Options'}
+                </Link>
+              )
             }
             data-testid="command-empty"
           />
         ) : (
-          <div className="space-y-2">
+          <ul className="space-y-2">
             {offers.map((offer) => {
               const price = unitOfferPrice(offer);
               const short = price > balance;
+              const whyId = `buy-unit-why-${offer.id}`;
               return (
                 <CampaignRow
                   key={offer.id}
@@ -104,28 +119,47 @@ export function UnitMarketPanel({
                         {SELLER[offer.marketType]}
                       </CampaignFact>
                       <span>Quality: {quality(offer.quality)}</span>
-                      <CampaignFact icon="money" word="Price">
-                        {cbills(price)} ({offer.pricePercent}% of new)
-                      </CampaignFact>
                       <CampaignFact icon="calendar" word="Until">
                         {offer.expirationDate}
                       </CampaignFact>
                     </>
                   }
                   actions={
-                    <Button
-                      disabled={held || short}
-                      title={blockedReason}
-                      onClick={() => onBuy(offer.id)}
-                      data-testid={`buy-unit-${offer.id}`}
-                    >
-                      {short ? 'Too Expensive' : 'Buy'}
-                    </Button>
+                    <>
+                      <span className="text-right">
+                        <span className="text-text-theme-primary block text-sm font-semibold tabular-nums">
+                          {cbills(price)} ({offer.pricePercent}% of new)
+                        </span>
+                        {short && (
+                          <span
+                            id={whyId}
+                            className="block text-xs text-red-400"
+                          >
+                            Not enough funds
+                          </span>
+                        )}
+                      </span>
+                      <Button
+                        disabled={held || short}
+                        title={blockedReason}
+                        aria-describedby={
+                          short
+                            ? whyId
+                            : blockedReason
+                              ? 'market-blocked-reason'
+                              : undefined
+                        }
+                        onClick={() => onBuy(offer.id)}
+                        data-testid={`buy-unit-${offer.id}`}
+                      >
+                        Buy
+                      </Button>
+                    </>
                   }
                 />
               );
             })}
-          </div>
+          </ul>
         )}
       </CampaignPanel>
 
@@ -137,7 +171,7 @@ export function UnitMarketPanel({
             data-testid="command-empty"
           />
         ) : (
-          <div className="space-y-2">
+          <ul className="space-y-2">
             {units.map((unit) => {
               const quote = sale?.unitId === unit.unitId ? sale : null;
               return (
@@ -154,14 +188,18 @@ export function UnitMarketPanel({
                     quote ? (
                       <>
                         <Button
-                          variant="secondary"
+                          variant="ghost"
                           disabled={busy}
                           onClick={onKeep}
                         >
                           Keep
                         </Button>
                         <Button
+                          variant="danger"
                           disabled={held}
+                          aria-describedby={
+                            blockedReason ? 'market-blocked-reason' : undefined
+                          }
                           onClick={() => onSell(quote)}
                           data-testid={`sell-unit-${unit.unitId}`}
                         >
@@ -173,6 +211,9 @@ export function UnitMarketPanel({
                         variant="secondary"
                         disabled={held}
                         title={blockedReason}
+                        aria-describedby={
+                          blockedReason ? 'market-blocked-reason' : undefined
+                        }
                         onClick={() => onAskPrice(unit.unitId)}
                         data-testid={`price-unit-${unit.unitId}`}
                       >
@@ -207,7 +248,7 @@ export function UnitMarketPanel({
                 </CampaignRow>
               );
             })}
-          </div>
+          </ul>
         )}
       </CampaignPanel>
     </div>

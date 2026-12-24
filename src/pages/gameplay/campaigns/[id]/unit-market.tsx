@@ -51,7 +51,7 @@ export default function UnitMarketPage(): React.ReactElement {
   const blockedReason = unitTradeRefusal(campaign, dayAdvanceInFlight);
   const frame = {
     title: 'Unit Market',
-    subtitle: `${campaign.name} — ${campaign.finances.balance.format()} available`,
+    subtitle: `${campaign.finances.balance.format()} available`,
     currentPage: 'unit-market',
     coopRouteId: 'unit-market',
   } as const;
@@ -79,9 +79,11 @@ export default function UnitMarketPage(): React.ReactElement {
 
   return (
     <CampaignPageFrameFromShell shell={shell} frame={frame}>
-      <Notice tone="info" className="mb-3">
-        {blockedReason}
-      </Notice>
+      <div id="market-blocked-reason">
+        <Notice tone="info" className="mb-3">
+          {blockedReason}
+        </Notice>
+      </div>
       {feedback ?? (
         <UnitMarketPanel
           offers={offers}
@@ -113,6 +115,7 @@ export default function UnitMarketPage(): React.ReactElement {
             })
           }
           onKeep={() => setSale(null)}
+          campaignHref={`/gameplay/campaigns/${campaign.id}`}
         />
       )}
     </CampaignPageFrameFromShell>

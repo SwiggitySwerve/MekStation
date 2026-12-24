@@ -71,11 +71,12 @@ export function ForceAssignments({
           <Input
             label="New Force Name"
             value={name}
+            required
             maxLength={60}
             onChange={(event) => setName(event.target.value)}
           />
         </div>
-        <Button type="submit" disabled={busy || name.trim() === ''}>
+        <Button type="submit" disabled={busy}>
           Add Force
         </Button>
       </form>

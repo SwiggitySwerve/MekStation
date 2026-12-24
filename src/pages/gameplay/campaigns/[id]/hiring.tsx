@@ -37,6 +37,7 @@ import {
 import { useGuestMarketRefresh } from '@/pages-modules/gameplay/campaigns/useGuestMarketRefresh';
 import { hireCandidate } from '@/stores/campaign/campaignCommandActions';
 import { useCampaignPersistenceStore } from '@/stores/campaign/useCampaignPersistenceStore';
+import { plural } from '@/utils/formatting/plural';
 
 const HIRING_LOADING = {
   title: 'Personnel & Hiring',
@@ -81,7 +82,7 @@ export default function HiringPage(): React.ReactElement {
   const candidates = selectPersonnelMarket(campaign);
   const frame = {
     title: 'Personnel & Hiring',
-    subtitle: `${campaign.name} — ${candidates.length} candidates on the market`,
+    subtitle: `${plural(candidates.length, 'candidate')}. Funds: ${campaign.finances.balance.format()}`,
     currentPage: 'hiring',
     coopRouteId: 'hiring',
   } as const;
@@ -137,15 +138,18 @@ export default function HiringPage(): React.ReactElement {
 
   return (
     <CampaignPageFrameFromShell shell={shell} frame={frame}>
-      <Notice tone="info" className="mb-3">
-        {blockedReason}
-      </Notice>
+      <div id="market-blocked-reason">
+        <Notice tone="info" className="mb-3">
+          {blockedReason}
+        </Notice>
+      </div>
       {feedback ?? (
         <HiringPanel
           candidates={candidates}
           onHire={handleHire}
           hiringOfferId={hiringOfferId}
           blockedReason={blockedReason}
+          campaignHref={`/gameplay/campaigns/${campaign.id}`}
         />
       )}
     </CampaignPageFrameFromShell>

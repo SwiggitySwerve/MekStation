@@ -10,7 +10,7 @@ import React, { useState } from 'react';
 import type { Transaction } from '@/types/campaign/Transaction';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
-import { Select } from '@/components/ui';
+import { Disclosure, Select } from '@/components/ui';
 import {
   FinancePeriodChoice,
   financePeriodFor,
@@ -49,7 +49,7 @@ function AmountRow({
       data-testid={testId}
     >
       <dt className="text-text-theme-secondary">{label}</dt>
-      <dd className="text-text-theme-primary ml-auto font-mono">
+      <dd className="text-text-theme-primary ml-auto tabular-nums">
         {amount.format()}
       </dd>
     </div>
@@ -78,7 +78,7 @@ export function FinanceSummarySection({
 
   return (
     <CampaignPanel title="Finance Summary" data-testid="finance-summary">
-      <div className="space-y-4">
+      <div className="max-w-xl space-y-4">
         <div className="sm:max-w-xs">
           <Select
             label="Period"
@@ -117,16 +117,16 @@ export function FinanceSummarySection({
                 amount={summary.net}
                 testId="finance-summary-net"
               />
-              <AmountRow
-                label="Closing Balance"
-                amount={summary.closingBalance}
-              />
+              {/* The balance today already stands at the top of the page. */}
+              {summary.closingBalance.format() === balance.format() ? null : (
+                <AmountRow
+                  label="Closing Balance"
+                  amount={summary.closingBalance}
+                />
+              )}
             </dl>
 
-            <div>
-              <h3 className="text-text-theme-primary mb-1 text-sm font-semibold">
-                By Category
-              </h3>
+            <Disclosure title="By Category">
               <dl className="space-y-1">
                 {summary.categories.map(({ type, total }) => (
                   <AmountRow
@@ -136,7 +136,7 @@ export function FinanceSummarySection({
                   />
                 ))}
               </dl>
-            </div>
+            </Disclosure>
           </>
         )}
       </div>

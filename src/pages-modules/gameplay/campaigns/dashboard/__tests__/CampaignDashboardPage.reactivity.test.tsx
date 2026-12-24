@@ -133,13 +133,6 @@ jest.mock(
   }),
 );
 jest.mock(
-  '@/pages-modules/gameplay/campaigns/dashboard/CampaignDashboardPage.cards',
-  () => ({
-    CampaignInformationCard: () => <div data-testid="info-card" />,
-    CampaignMissionHistoryCard: () => <div data-testid="mission-card" />,
-  }),
-);
-jest.mock(
   '@/pages-modules/gameplay/campaigns/dashboard/CampaignDashboardPage.hooks',
   () => ({
     useClientReady: () => true,

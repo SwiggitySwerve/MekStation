@@ -11,12 +11,14 @@
  * @module components/campaign/bays/MedicalBay
  */
 
+import Link from 'next/link';
 import React from 'react';
 
 import type { IMedicalBayItem } from '@/types/campaign/CampaignInventory';
 
+import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
-import { Badge, EmptyState } from '@/components/ui';
+import { Badge, buttonClasses, EmptyState } from '@/components/ui';
 
 const INJURY_VARIANT = {
   none: 'slate',
@@ -61,10 +63,15 @@ function MedicalBayRow({ item, care }: MedicalBayRowProps): React.ReactElement {
       }
       actions={
         <>
-          <Badge variant={INJURY_VARIANT[item.injuryLevel]}>
+          <Badge
+            variant={INJURY_VARIANT[item.injuryLevel]}
+            className={item.injuryLevel === 'kia' ? 'uppercase' : 'capitalize'}
+          >
             {item.injuryLevel}
           </Badge>
-          <Badge variant={STATUS_VARIANT[item.status]}>{item.status}</Badge>
+          <Badge variant={STATUS_VARIANT[item.status]} className="capitalize">
+            {item.status}
+          </Badge>
         </>
       }
     >
@@ -82,6 +89,8 @@ export interface MedicalBayProps {
   readonly medicalBay: readonly IMedicalBayItem[];
   /** The care controls of one patient. */
   readonly renderCare?: (pilotId: string) => React.ReactNode;
+  /** Campaign id, for the way to the missions from an empty bay. */
+  readonly campaignId?: string;
 }
 
 /**
@@ -92,34 +101,48 @@ export interface MedicalBayProps {
 export function MedicalBay({
   medicalBay,
   renderCare,
+  campaignId,
 }: MedicalBayProps): React.ReactElement {
   if (medicalBay.length === 0) {
     return (
       <EmptyState
         title="No Pilots in the Infirmary"
         message="Injured pilots appear here after a battle. Everyone is fit for duty."
+        action={
+          campaignId && (
+            <Link
+              href={`/gameplay/campaigns/${campaignId}/missions`}
+              className={buttonClasses('secondary')}
+            >
+              Go to Missions
+            </Link>
+          )
+        }
         data-testid="bay-empty"
       />
     );
   }
 
   return (
-    <div className="space-y-3" data-testid="medical-bay-list">
-      <p
-        className="text-text-theme-muted text-xs italic"
-        data-testid="medical-bay-recovery-note"
-      >
-        Wounds heal with rest in about a week each, and sooner with a doctor.
-        Advance the day to progress recovery.
-      </p>
-
-      {medicalBay.map((item) => (
-        <MedicalBayRow
-          key={item.pilotId}
-          item={item}
-          care={renderCare?.(item.pilotId)}
-        />
-      ))}
-    </div>
+    <CampaignPanel
+      title="Patients"
+      data-testid="medical-bay-list"
+      note={
+        <p data-testid="medical-bay-recovery-note">
+          Wounds heal with rest in about a week each, and sooner with a doctor.
+          Advance the day to progress recovery.
+        </p>
+      }
+    >
+      <ul className="space-y-2">
+        {medicalBay.map((item) => (
+          <MedicalBayRow
+            key={item.pilotId}
+            item={item}
+            care={renderCare?.(item.pilotId)}
+          />
+        ))}
+      </ul>
+    </CampaignPanel>
   );
 }

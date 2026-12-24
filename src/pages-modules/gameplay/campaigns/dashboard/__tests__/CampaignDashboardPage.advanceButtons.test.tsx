@@ -101,13 +101,6 @@ jest.mock(
   () => ({ PendingOutcomesBanner: () => <div /> }),
 );
 jest.mock(
-  '@/pages-modules/gameplay/campaigns/dashboard/CampaignDashboardPage.cards',
-  () => ({
-    CampaignInformationCard: () => <div />,
-    CampaignMissionHistoryCard: () => <div />,
-  }),
-);
-jest.mock(
   '@/pages-modules/gameplay/campaigns/dashboard/CampaignDashboardPage.hooks',
   () => ({
     useClientReady: () => true,

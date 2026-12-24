@@ -255,8 +255,7 @@ export function CampaignNavigation({
     testId: string,
     groupTabs: readonly NavTab[],
   ): React.ReactElement => {
-    const activeTab = groupTabs.find((tab) => tab.id === currentPage);
-    const isActive = activeTab !== undefined;
+    const isActive = groupTabs.some((tab) => tab.id === currentPage);
 
     return (
       <details
@@ -266,6 +265,7 @@ export function CampaignNavigation({
         key={label}
       >
         <summary
+          aria-current={isActive ? 'true' : undefined}
           className={`flex cursor-pointer list-none items-center gap-2 rounded px-3 py-2 text-sm transition-colors marker:content-none [&::-webkit-details-marker]:hidden ${
             isActive
               ? 'bg-accent/10 text-accent font-semibold'
@@ -274,11 +274,6 @@ export function CampaignNavigation({
           data-testid={testId}
         >
           <span>{label}</span>
-          {activeTab ? (
-            <span className="text-xs normal-case opacity-80">
-              {activeTab.label}
-            </span>
-          ) : null}
           <AppIcon
             name="chevron-down"
             size="inline"

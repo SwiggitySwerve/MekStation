@@ -86,27 +86,26 @@ export function CrewAssignmentPanel({
           ) : (
             <ul className="space-y-2" data-testid="available-slots">
               {empty.map((unit) => (
-                <li key={unit.unitId}>
-                  <CampaignRow
-                    level={4}
-                    title={unit.unitName}
-                    actions={
-                      <Button
-                        variant="primary"
-                        aria-label={`Assign to ${unit.unitName}`}
-                        onClick={() =>
-                          setError(
-                            assignCampaignPilot(unit.unitId, pilotId).reason ??
-                              null,
-                          )
-                        }
-                        data-testid={`assign-button-${unit.unitId}`}
-                      >
-                        Assign
-                      </Button>
-                    }
-                  />
-                </li>
+                <CampaignRow
+                  key={unit.unitId}
+                  level={4}
+                  title={unit.unitName}
+                  actions={
+                    <Button
+                      variant="primary"
+                      aria-label={`Assign to ${unit.unitName}`}
+                      onClick={() =>
+                        setError(
+                          assignCampaignPilot(unit.unitId, pilotId).reason ??
+                            null,
+                        )
+                      }
+                      data-testid={`assign-button-${unit.unitId}`}
+                    >
+                      Assign
+                    </Button>
+                  }
+                />
               ))}
             </ul>
           )}

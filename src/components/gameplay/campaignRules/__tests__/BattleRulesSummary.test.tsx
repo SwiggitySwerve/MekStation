@@ -17,7 +17,7 @@ const recorded = (
 describe('BattleRulesSummary', () => {
   it('says explicitly that rules were not recorded and invents no values', () => {
     render(<BattleRulesSummary />);
-    const region = screen.getByRole('region', { name: 'Battle rules' });
+    const region = screen.getByRole('region', { name: 'Battle Rules' });
     expect(within(region).getByText('Rules not recorded')).toBeInTheDocument();
     expect(region).not.toHaveTextContent(/Using defaults|\+1|Replace/);
     expect(within(region).queryByRole('button')).toBeNull();
@@ -25,7 +25,7 @@ describe('BattleRulesSummary', () => {
 
   it('says “Using defaults” with the version when nothing changed', () => {
     render(<BattleRulesSummary rules={recorded()} />);
-    const region = screen.getByRole('region', { name: 'Battle rules' });
+    const region = screen.getByRole('region', { name: 'Battle Rules' });
     expect(region).toHaveTextContent('MekStation v1');
     expect(region).toHaveTextContent('Using defaults');
   });
@@ -34,7 +34,7 @@ describe('BattleRulesSummary', () => {
     render(
       <BattleRulesSummary rules={recorded({ rangedPenaltyPerWound: 0 })} />,
     );
-    const region = screen.getByRole('region', { name: 'Battle rules' });
+    const region = screen.getByRole('region', { name: 'Battle Rules' });
     expect(region).toHaveTextContent('1 house rule');
     expect(region).not.toHaveTextContent('Using defaults');
     const changes = within(region).getByRole('list', { name: 'Changed rules' });
@@ -46,12 +46,12 @@ describe('BattleRulesSummary', () => {
   it('counts several changes and uses the title', () => {
     render(
       <BattleRulesSummary
-        title="Rules for this battle"
+        title="Rules for This Battle"
         rules={recorded({ rangedPenaltyPerWound: 0, hullDownCover: 'stack' })}
       />,
     );
     const region = screen.getByRole('region', {
-      name: 'Rules for this battle',
+      name: 'Rules for This Battle',
     });
     expect(region).toHaveTextContent('2 house rules');
     expect(region).toHaveTextContent(
@@ -62,7 +62,7 @@ describe('BattleRulesSummary', () => {
   it('expands every rule with its default and the recorded value by keyboard', async () => {
     const user = userEvent.setup();
     render(<BattleRulesSummary rules={recorded({ hullDownCover: 'stack' })} />);
-    const toggle = screen.getByRole('button', { name: 'Show all rules' });
+    const toggle = screen.getByRole('button', { name: 'Show All Rules' });
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
     const panelId = toggle.getAttribute('aria-controls');
     expect(panelId).toBeTruthy();
@@ -71,7 +71,7 @@ describe('BattleRulesSummary', () => {
     toggle.focus();
     await user.keyboard('{Enter}');
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    expect(toggle).toHaveAccessibleName('Hide all rules');
+    expect(toggle).toHaveAccessibleName('Hide All Rules');
     const panel = document.getElementById(panelId!)!;
     expect(panel).toBeVisible();
 
@@ -127,7 +127,7 @@ describe('BattleRulesSummary', () => {
     ],
   ])('reports %s instead of substituting defaults', (_label, rules) => {
     render(<BattleRulesSummary rules={rules as never} />);
-    const region = screen.getByRole('region', { name: 'Battle rules' });
+    const region = screen.getByRole('region', { name: 'Battle Rules' });
     expect(within(region).getByRole('alert')).toHaveTextContent(
       'The recorded battle rules could not be read',
     );

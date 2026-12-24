@@ -135,13 +135,12 @@ export function SoloRosterPanel({
               className="grid gap-2 sm:grid-cols-2"
             >
               {view.reserve.map((pilot) => (
-                <li key={pilot.pilotId}>
-                  <CampaignRow
-                    level={4}
-                    title={pilot.pilotName}
-                    facts={<PilotFacts pilot={pilot} />}
-                  />
-                </li>
+                <CampaignRow
+                  key={pilot.pilotId}
+                  level={4}
+                  title={pilot.pilotName}
+                  facts={<PilotFacts pilot={pilot} />}
+                />
               ))}
             </ul>
           </section>

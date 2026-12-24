@@ -14,12 +14,19 @@
  * @module components/campaign/bays/SalvageAcceptancePanel
  */
 
+import Link from 'next/link';
 import React from 'react';
 
 import type { ISalvageBayItem } from '@/types/campaign/CampaignInventory';
 
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
-import { Badge, Button, Card, EmptyState } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  buttonClasses,
+  Card,
+  EmptyState,
+} from '@/components/ui';
 import { computeAcceptedSalvageValue } from '@/lib/campaign/bays/campaignBaySelectors';
 import { type SalvageDecision } from '@/stores/campaign/campaignBayActions';
 import { formatCBills } from '@/types/campaign/Money';
@@ -56,9 +63,6 @@ function SalvageRow({ item, onDecide }: SalvageRowProps): React.ReactElement {
       title={item.designation}
       facts={
         <>
-          <CampaignFact icon="mech" word="From">
-            <span className="font-mono">{item.sourceUnitId}</span>
-          </CampaignFact>
           <CampaignFact
             icon="money"
             word="Value"
@@ -66,22 +70,37 @@ function SalvageRow({ item, onDecide }: SalvageRowProps): React.ReactElement {
           >
             {formatCBills(item.recoveredValue)}
           </CampaignFact>
-          <span>{item.disposition} share</span>
+          <span className="capitalize">{item.disposition} share</span>
         </>
       }
       actions={
         <>
-          <Badge variant={STATUS_VARIANT[item.status]}>{item.status}</Badge>
+          <span id={`salvage-status-${item.partId}`}>
+            <Badge variant={STATUS_VARIANT[item.status]} className="capitalize">
+              {item.status}
+            </Badge>
+          </span>
           <Button
             onClick={() => onDecide(item.partId, 'accepted')}
             disabled={item.status === 'accepted'}
+            aria-describedby={
+              item.status === 'accepted'
+                ? `salvage-status-${item.partId}`
+                : undefined
+            }
             data-testid={`salvage-accept-${item.partId}`}
           >
             Accept
           </Button>
           <Button
+            variant="danger"
             onClick={() => onDecide(item.partId, 'declined')}
             disabled={item.status === 'declined' || item.status === 'accepted'}
+            aria-describedby={
+              item.status === 'pending'
+                ? undefined
+                : `salvage-status-${item.partId}`
+            }
             data-testid={`salvage-decline-${item.partId}`}
           >
             Decline
@@ -104,6 +123,8 @@ export interface SalvageAcceptancePanelProps {
    * `setSalvageItemStatus`.
    */
   readonly onDecide: (partId: string, decision: SalvageDecision) => void;
+  /** Campaign id, for the way to the missions from an empty list. */
+  readonly campaignId?: string;
 }
 
 /**
@@ -115,12 +136,23 @@ export interface SalvageAcceptancePanelProps {
 export function SalvageAcceptancePanel({
   salvageBay,
   onDecide,
+  campaignId,
 }: SalvageAcceptancePanelProps): React.ReactElement {
   if (salvageBay.length === 0) {
     return (
       <EmptyState
         title="No Salvage to Review"
         message="Salvage candidates appear here after a contract battle is resolved."
+        action={
+          campaignId && (
+            <Link
+              href={`/gameplay/campaigns/${campaignId}/missions`}
+              className={buttonClasses('secondary')}
+            >
+              Go to Missions
+            </Link>
+          )
+        }
         data-testid="bay-empty"
       />
     );
@@ -147,11 +179,11 @@ export function SalvageAcceptancePanel({
         </div>
       </Card>
 
-      <div className="space-y-3">
+      <ul className="space-y-2">
         {salvageBay.map((item) => (
           <SalvageRow key={item.partId} item={item} onDecide={onDecide} />
         ))}
-      </div>
+      </ul>
     </div>
   );
 }

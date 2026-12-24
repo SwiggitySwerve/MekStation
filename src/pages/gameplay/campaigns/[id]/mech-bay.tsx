@@ -250,6 +250,7 @@ export default function MechBayPage(): React.ReactElement {
       <RefitOrdersPanel
         key={campaign.id}
         orders={campaign.refitOrders ?? []}
+        unitNames={new Map(units.map((u) => [u.unitId, u.unitName]))}
         readOnly={campaign.coopSession?.mode === 'guest'}
         onCancel={async (orderId) => {
           const result = await cancelCampaignRefitOrder(campaign.id, orderId);

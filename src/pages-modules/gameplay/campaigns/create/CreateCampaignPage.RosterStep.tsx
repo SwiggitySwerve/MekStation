@@ -33,71 +33,22 @@ export function RosterStep({
   return (
     <CampaignPanel
       title="Configure Roster"
-      note="Select BattleMechs and assign pilots for your campaign"
-      className="mx-auto max-w-2xl"
+      note="Select BattleMechs and assign pilots for your campaign."
+      className="mx-auto max-w-3xl"
     >
-      <div className="mb-6">
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className="text-text-theme-primary text-sm font-medium">
-            Units ({selectedUnits.length})
-          </h3>
-        </div>
-
-        <h3 className="text-text-theme-primary mb-2 text-sm font-medium">
-          Stock Templates
+      <div className="mb-6 space-y-3">
+        <h3 className="text-text-theme-primary text-sm font-medium">
+          Units ({selectedUnits.length})
         </h3>
-        <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {WIZARD_REPRESENTATIVE_UNITS.map((representativeUnit) => (
-            <button
-              key={representativeUnit.unitRef}
-              type="button"
-              aria-label={`Add stock template ${representativeUnit.unitName}`}
-              onClick={() =>
-                onAddTemplateUnit(
-                  representativeUnit.unitName,
-                  representativeUnit.tonnage,
-                  representativeUnit.unitRef,
-                  'canonical',
-                  CANONICAL_LIBRARY_SOURCE_VERSION,
-                )
-              }
-              className="border-border-theme-subtle bg-surface-deep hover:border-accent/50 hover:bg-surface-raised/50 flex items-center gap-3 rounded-lg border p-3 text-left transition-all"
-              data-testid={stockTemplateTestId(representativeUnit.weightClass)}
-            >
-              <div className="bg-accent/10 text-accent flex h-10 w-10 items-center justify-center rounded-lg text-sm font-bold">
-                {representativeUnit.tonnage}t
-              </div>
-              <div>
-                <div className="text-text-theme-primary text-sm font-medium">
-                  {representativeUnit.weightClass} -{' '}
-                  {representativeUnit.unitName}
-                </div>
-                <div className="text-text-theme-muted text-xs">
-                  Walk {representativeUnit.walkMP} / Jump{' '}
-                  {representativeUnit.jumpMP}
-                </div>
-              </div>
-            </button>
-          ))}
-        </div>
 
-        <SavedDesignPicker
-          loadSavedDesignIndex={loadSavedDesignIndex}
-          onAdd={(name, tonnage, unitRef, sourceVersion) =>
-            onAddTemplateUnit(name, tonnage, unitRef, 'custom', sourceVersion)
-          }
-        />
+        {enrollmentRefusal ? <Notice>{enrollmentRefusal}</Notice> : null}
 
-        {enrollmentRefusal ? (
-          <Notice className="mb-4">{enrollmentRefusal}</Notice>
-        ) : null}
-
-        {selectedUnits.length > 0 && (
-          <div className="space-y-2">
+        {selectedUnits.length > 0 ? (
+          <ul className="space-y-2">
             {selectedUnits.map((unit) => (
-              <div
+              <li
                 key={unit.id}
-                className="bg-surface-deep border-border-theme-subtle flex flex-wrap items-center justify-between gap-2 rounded-lg border p-3"
+                className="border-border-theme-subtle bg-surface-base/50 flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2"
                 data-testid={`roster-unit-${unit.id}`}
                 data-unit-ref={unit.unitRef ?? ''}
                 data-unit-source={unit.unitSource ?? ''}
@@ -133,16 +84,66 @@ export function RosterStep({
                     onClick={() => onRemoveUnit(unit.id)}
                   />
                 </div>
-              </div>
+              </li>
             ))}
-          </div>
-        )}
-
-        {selectedUnits.length === 0 && (
-          <p className="text-text-theme-muted py-4 text-center text-sm">
-            Click a unit type above to add it to your roster
+          </ul>
+        ) : (
+          <p className="border-border-theme text-text-theme-secondary rounded-lg border border-dashed px-3 py-4 text-center text-sm">
+            No units yet. Add a stock template or a saved design below.
           </p>
         )}
+
+        <h3 className="text-text-theme-primary pt-2 text-sm font-medium">
+          Stock Templates
+        </h3>
+        {/* Rows, not choice cards: each press adds another copy. */}
+        <ul className="grid gap-2 sm:grid-cols-2">
+          {WIZARD_REPRESENTATIVE_UNITS.map((representativeUnit) => (
+            <CampaignRow
+              key={representativeUnit.unitRef}
+              level={4}
+              title={representativeUnit.unitName}
+              facts={
+                <>
+                  <CampaignFact icon="weight" word="Weight">
+                    {`${representativeUnit.weightClass}, ${representativeUnit.tonnage}t`}
+                  </CampaignFact>
+                  <span>
+                    Walk {representativeUnit.walkMP} / Jump{' '}
+                    {representativeUnit.jumpMP}
+                  </span>
+                </>
+              }
+              actions={
+                <Button
+                  variant="secondary"
+                  aria-label={`Add stock template ${representativeUnit.unitName}`}
+                  onClick={() =>
+                    onAddTemplateUnit(
+                      representativeUnit.unitName,
+                      representativeUnit.tonnage,
+                      representativeUnit.unitRef,
+                      'canonical',
+                      CANONICAL_LIBRARY_SOURCE_VERSION,
+                    )
+                  }
+                  data-testid={stockTemplateTestId(
+                    representativeUnit.weightClass,
+                  )}
+                >
+                  Add
+                </Button>
+              }
+            />
+          ))}
+        </ul>
+
+        <SavedDesignPicker
+          loadSavedDesignIndex={loadSavedDesignIndex}
+          onAdd={(name, tonnage, unitRef, sourceVersion) =>
+            onAddTemplateUnit(name, tonnage, unitRef, 'custom', sourceVersion)
+          }
+        />
       </div>
 
       <div>
@@ -160,7 +161,7 @@ export function RosterStep({
         </div>
 
         {selectedPilots.length > 0 ? (
-          <div className="space-y-2">
+          <ul className="space-y-2">
             {selectedPilots.map((pilot) => {
               const assignedUnitId = getAssignedUnitIdForPilot(
                 pilotAssignments,
@@ -192,10 +193,10 @@ export function RosterStep({
                 />
               );
             })}
-          </div>
+          </ul>
         ) : (
-          <p className="text-text-theme-muted py-4 text-center text-sm">
-            Add pilots to crew your BattleMechs
+          <p className="border-border-theme text-text-theme-secondary rounded-lg border border-dashed px-3 py-4 text-center text-sm">
+            No pilots yet. Add pilots to crew your BattleMechs.
           </p>
         )}
       </div>

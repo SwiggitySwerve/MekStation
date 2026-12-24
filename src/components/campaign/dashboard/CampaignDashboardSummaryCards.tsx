@@ -11,19 +11,19 @@ import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
 import { wholeCBills } from '@/types/campaign/Money';
 
 import { CampaignFactList } from '../CampaignFactList';
-import { CampaignLinkButton } from '../CampaignLinkButton';
 import { CampaignPanel } from '../CampaignPanel';
 import { CampaignFact } from '../CampaignRow';
 
-export interface IForceSnapshotCardProps {
+export interface IForceCountsProps {
   readonly campaignId: string;
   readonly snapshot: IForceSnapshotSummary;
 }
 
-export function ForceSnapshotCard({
+/** How many machines and people the force has, each a link to their page. */
+export function ForceCounts({
   campaignId,
   snapshot,
-}: IForceSnapshotCardProps): React.ReactElement {
+}: IForceCountsProps): React.ReactElement {
   const counts: readonly {
     id: string;
     page: string;
@@ -35,14 +35,14 @@ export function ForceSnapshotCard({
       id: 'mech-count',
       page: 'forces',
       icon: 'mech',
-      word: 'mechs',
+      word: snapshot.mechCount === 1 ? 'mech' : 'mechs',
       count: snapshot.mechCount,
     },
     {
       id: 'pilot-count',
       page: 'personnel',
       icon: 'pilot',
-      word: 'pilots',
+      word: snapshot.pilotCount === 1 ? 'pilot' : 'pilots',
       count: snapshot.pilotCount,
     },
     {
@@ -61,26 +61,22 @@ export function ForceSnapshotCard({
     },
   ];
   return (
-    <CampaignPanel
-      level={3}
-      title="Force Snapshot"
-      data-testid="dashboard-card-force-snapshot"
-    >
-      <ul className="grid grid-cols-2 gap-2">
-        {counts.map(({ id, page, icon, word, count }) => (
-          <li key={id}>
-            <CampaignLinkButton
-              data-testid={`force-snapshot-${id}`}
-              href={`/gameplay/campaigns/${campaignId}/${page}`}
-              className="w-full !justify-start"
-            >
-              <AppIcon name={icon} size="control" />
-              <span className="font-mono">{count}</span> {word}
-            </CampaignLinkButton>
-          </li>
-        ))}
-      </ul>
-    </CampaignPanel>
+    <ul className="flex flex-wrap gap-x-5 gap-y-1">
+      {counts.map(({ id, page, icon, word, count }) => (
+        <li key={id}>
+          <Link
+            data-testid={`force-snapshot-${id}`}
+            href={`/gameplay/campaigns/${campaignId}/${page}`}
+            className="inline-flex items-center gap-1.5 text-sky-400 hover:text-sky-200 pointer-coarse:min-h-11"
+          >
+            <AppIcon name={icon} size="inline" />
+            <span>
+              {count} {word}
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -100,16 +96,12 @@ export function ActiveContractCard({
         title="Active Contract"
         data-testid="dashboard-card-active-contract"
       >
-        <div className="text-text-theme-secondary text-sm">
-          <p data-testid="active-contract-empty">No active contract.</p>
-          <CampaignLinkButton
-            data-testid="active-contract-cta-browse"
-            href={`/gameplay/campaigns/${campaignId}/contract-market`}
-            className="mt-2"
-          >
-            Browse Contracts
-          </CampaignLinkButton>
-        </div>
+        <p
+          data-testid="active-contract-empty"
+          className="text-text-theme-secondary text-sm"
+        >
+          No active contract.
+        </p>
       </CampaignPanel>
     );
   }
@@ -149,14 +141,18 @@ export function ActiveContractCard({
       </p>
       <div className="text-text-theme-secondary mt-2 text-xs">
         <span data-testid="active-contract-objectives-progress">
-          {contract.battlesFought} / {contract.battlesTotal} battles fought
+          {contract.battlesTotal > 0
+            ? `${contract.battlesFought} / ${contract.battlesTotal} battles fought`
+            : 'No battles yet'}
         </span>
-        <div className="bg-surface-base mt-1 h-1.5 w-full rounded">
-          <div
-            className="h-1.5 rounded bg-sky-500"
-            style={{ width: `${completionPct}%` }}
-          />
-        </div>
+        {contract.battlesTotal > 0 && (
+          <div className="bg-surface-base mt-1 h-1.5 w-full rounded">
+            <div
+              className="h-1.5 rounded bg-sky-500"
+              style={{ width: `${completionPct}%` }}
+            />
+          </div>
+        )}
       </div>
     </CampaignPanel>
   );

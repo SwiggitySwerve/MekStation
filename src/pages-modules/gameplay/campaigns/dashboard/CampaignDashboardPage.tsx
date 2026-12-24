@@ -12,13 +12,16 @@ import {
 } from '@/components/campaign/coop';
 import { CoopPlayersPanel } from '@/components/campaign/coop/CoopPlayersPanel';
 import { CampaignDashboard } from '@/components/campaign/dashboard/CampaignDashboard';
+import { ForceCounts } from '@/components/campaign/dashboard/CampaignDashboardCards';
 import { DayReportPanel } from '@/components/campaign/DayReportPanel';
+import { factionName } from '@/components/campaign/factionName';
 import { CampaignSharePanelConnected } from '@/components/campaign/share';
 import { Button, Notice, PageLayout } from '@/components/ui';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { selectRepairBay } from '@/lib/campaign/bays/campaignBaySelectors';
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
 import { materializeCampaignMissionEncounter } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter';
+import { extractForceSnapshot } from '@/lib/campaign/hooks/useCampaignDashboardSummary';
 import { useDayAdvanceInFlight } from '@/lib/campaign/hooks/useDayAdvanceInFlight';
 import { getDeviceId } from '@/lib/campaign/persistence/deviceId';
 import { readLaunchAssignedDesigns } from '@/lib/campaign/readiness/assignedDesignAdmission';
@@ -62,10 +65,6 @@ import type {
 } from './CampaignDashboardPage.types';
 
 import {
-  CampaignInformationCard,
-  CampaignMissionHistoryCard,
-} from './CampaignDashboardPage.cards';
-import {
   useCampaignDayReports,
   useCampaignLaunchHead,
   useClientReady,
@@ -82,7 +81,6 @@ import {
   CampaignNotFoundState,
   CampaignOperationsCard,
   CampaignRosterCard,
-  CampaignStatsGrid,
 } from './CampaignDashboardPage.sections';
 import { CampaignSaveStatusCard } from './CampaignSaveStatusCard';
 import { DailyBattleAuditFeed } from './DailyBattleAuditFeed';
@@ -373,10 +371,27 @@ export default function CampaignDashboardPage(): React.ReactElement {
     );
   }
 
+  /*
+   * Share surface (task 2.2). Reads the campaign's STORED authority,
+   * so a replica shows the shared-copy notice rather than share
+   * controls that the server would refuse anyway. The local co-op
+   * role goes with it: on a shared server a guest reads the HOST's
+   * record, so the authority alone cannot tell the two browsers
+   * apart, and only the mode keeps a guest from asking for the GM's
+   * grant list.
+   */
+  const sharePanel = (
+    <CampaignSharePanelConnected
+      campaignId={campaign.id}
+      coopMode={campaign.coopSession?.mode}
+      matchId={getCoopMatchId(campaign.coopSession)}
+    />
+  );
+
   return (
     <PageLayout
       title={campaign.name}
-      subtitle={`Faction: ${campaign.factionId}`}
+      subtitle={`Faction: ${factionName(campaign.factionId)}`}
       maxWidth="wide"
       headerContent={
         <CampaignHeaderContent
@@ -408,37 +423,13 @@ export default function CampaignDashboardPage(): React.ReactElement {
         routeId="dashboard"
         dashboardMount
       />
-      <CoopSessionControls coopSession={campaign.coopSession} />
+      {campaign.coopSession && (
+        <CoopSessionControls coopSession={campaign.coopSession} />
+      )}
       <CoopPlayersPanel coopSession={campaign.coopSession} />
 
-      {/*
-       * Share surface (task 2.2). Reads the campaign's STORED authority,
-       * so a replica shows the shared-copy notice rather than share
-       * controls that the server would refuse anyway. The local co-op
-       * role goes with it: on a shared server a guest reads the HOST's
-       * record, so the authority alone cannot tell the two browsers
-       * apart, and only the mode keeps a guest from asking for the GM's
-       * grant list.
-       */}
-      <CampaignSharePanelConnected
-        campaignId={campaign.id}
-        coopMode={campaign.coopSession?.mode}
-        matchId={getCoopMatchId(campaign.coopSession)}
-      />
-
-      {/*
-       * Campaign Command Center (`add-campaign-command-center`, Wave 6.1.B).
-       * The 6-card dashboard is the new at-a-glance landing surface — force
-       * snapshot, active contract, finances, day advance, activity log,
-       * quick actions. Mounted at the top so the operator sees the
-       * collated state before the operational widgets below.
-       */}
-      <CampaignDashboard />
+      {campaign.coopSession && sharePanel}
       {dayWarningDialog}
-
-      <CampaignSaveStatusCard
-        onResynced={() => setResyncs((count) => count + 1)}
-      />
 
       <PendingOutcomesBanner
         outcomes={pendingOutcomes}
@@ -469,8 +460,6 @@ export default function CampaignDashboardPage(): React.ReactElement {
         }
       />
 
-      <DailyBattleAuditFeed entries={auditEntries} />
-
       {dayReports.length > 0 && (
         <DayReportPanel
           reports={dayReports}
@@ -478,10 +467,11 @@ export default function CampaignDashboardPage(): React.ReactElement {
         />
       )}
 
-      <CampaignStatsGrid campaign={campaign} />
+      <CampaignDashboard />
 
       <CampaignOperationsCard
         missionCount={missionCount}
+        missions={missions}
         isGenerating={isGenerating}
         isGenerateDisabled={
           isGenerating || !missionReadinessProjection.canLaunch
@@ -495,6 +485,16 @@ export default function CampaignDashboardPage(): React.ReactElement {
       </Notice>
 
       <CampaignRosterCard
+        counts={
+          <ForceCounts
+            campaignId={campaign.id}
+            snapshot={extractForceSnapshot(
+              campaign as CampaignDashboardCampaign & ICampaign,
+              units,
+              pilots,
+            )}
+          />
+        }
         units={units}
         readinessByUnitId={
           new Map(
@@ -505,15 +505,27 @@ export default function CampaignDashboardPage(): React.ReactElement {
           )
         }
       />
-      <CampaignMissionHistoryCard missions={missions} />
+      <DailyBattleAuditFeed entries={auditEntries} />
 
-      <CampaignInformationCard campaign={campaign} />
+      <CampaignSaveStatusCard
+        onResynced={() => setResyncs((count) => count + 1)}
+      />
+
+      {!campaign.coopSession && (
+        <>
+          {sharePanel}
+          <CoopSessionControls />
+        </>
+      )}
 
       <Notice className="my-4" data-testid="delete-campaign-error">
         {deleteError}
       </Notice>
 
-      <div className="border-border-theme-subtle mt-6 flex justify-end border-t pt-6">
+      <div className="border-border-theme-subtle mt-6 flex flex-wrap items-center justify-between gap-4 border-t pt-6">
+        <p className="text-text-theme-secondary text-sm">
+          Created {new Date(campaign.createdAt).toLocaleDateString()}
+        </p>
         <Button
           variant="danger"
           onClick={() => setShowDeleteConfirm(true)}

@@ -2,6 +2,7 @@ import React from 'react';
 
 import type { Transaction } from '@/types/campaign/Transaction';
 
+import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { Badge, Notice } from '@/components/ui';
 
 import type { GmLedgerPreview } from './GmCampaignInterventionControlPlane.helpers';
@@ -27,6 +28,25 @@ export interface IGmPreviewBase {
   readonly date: string;
   readonly transactions: readonly Transaction[];
 }
+
+/** Players read words for the engine's domain, kind and status names. */
+const DOMAIN_WORDS: Readonly<Record<string, string>> = {
+  economy: 'Funds',
+  repair: 'Repairs',
+  salvage: 'Salvage',
+  'post-combat': 'Post-Battle',
+  time: 'Campaign Time',
+};
+const KIND_WORDS: Readonly<Record<string, string>> = {
+  undo: 'Reversal',
+  fix: 'Fix',
+  reload: 'Reload',
+};
+const STATUS_WORDS: Readonly<Record<string, string>> = {
+  ready: 'Preview ready',
+  'requires-manual-takeover': 'Needs manual takeover',
+  blocked: 'Preview blocked',
+};
 
 export function GmPreviewPanel({
   preview,
@@ -63,23 +83,25 @@ export function GmPreviewPanel({
     fundsEffect?.before.balanceCents ?? base.balanceCents;
 
   return (
-    <div
-      className="border-border-theme bg-surface-base rounded-md border p-4"
+    <CampaignPanel
+      title="Correction Preview"
       data-testid="gm-ledger-preview-panel"
+      actions={
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge>{DOMAIN_WORDS[preview.domain] ?? preview.domain}</Badge>
+          <Badge>{KIND_WORDS[preview.kind] ?? preview.kind}</Badge>
+          {/* Preview status folded off the status-card bar into the live preview,
+              where the GM reads it alongside the projected effect it describes. */}
+          <span data-testid="gm-ledger-preview-status">
+            {approvedApplied ? (
+              <Badge variant="success">Correction approved</Badge>
+            ) : (
+              <Badge>{STATUS_WORDS[preview.status] ?? preview.status}</Badge>
+            )}
+          </span>
+        </div>
+      }
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <Badge>{preview.domain}</Badge>
-        <Badge>{preview.kind}</Badge>
-        {/* Preview status folded off the status-card bar into the live preview,
-            where the GM reads it alongside the projected effect it describes. */}
-        <span data-testid="gm-ledger-preview-status">
-          {approvedApplied ? (
-            <Badge variant="success">approved</Badge>
-          ) : (
-            <Badge>{preview.status}</Badge>
-          )}
-        </span>
-      </div>
       <Notice
         tone="warning"
         className="mt-3"
@@ -202,7 +224,7 @@ export function GmPreviewPanel({
           ))}
         </ul>
       ) : null}
-    </div>
+    </CampaignPanel>
   );
 }
 

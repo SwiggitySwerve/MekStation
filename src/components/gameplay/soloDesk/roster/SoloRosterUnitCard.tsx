@@ -120,14 +120,10 @@ function Condition({
 }: {
   readonly view: IRosterUnitView;
   readonly name: string;
-}): ReactElement {
+}): ReactElement | null {
   const state = view.condition;
-  if (state.kind === 'unrecorded')
-    return (
-      <p className="text-text-theme-secondary text-sm">
-        No saved condition yet
-      </p>
-    );
+  // An undamaged unit that never fought has nothing to report.
+  if (state.kind === 'unrecorded') return null;
   const lines: readonly [string, string][] = [
     ['Armor', state.armor.summary],
     ['Structure', state.structure.summary],
@@ -242,7 +238,7 @@ export function SoloRosterUnitCard({
   return (
     <article
       aria-labelledby={headingId}
-      className="border-border-theme-subtle bg-surface-base/50 space-y-3 rounded-lg border p-3"
+      className="border-border-theme-subtle space-y-3 border-t pt-3"
       data-testid={`solo-roster-unit-${entry.unit.unitId}`}
     >
       <header className="flex flex-wrap items-start justify-between gap-2">
@@ -302,9 +298,7 @@ export function SoloRosterUnitCard({
 
       {repairs.length > 0 ? (
         <RepairItems tickets={repairs} label={`Repairs for ${name}`} />
-      ) : (
-        <p className="text-text-theme-secondary text-xs">No active repairs</p>
-      )}
+      ) : null}
     </article>
   );
 }

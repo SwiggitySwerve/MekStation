@@ -99,7 +99,7 @@ export function CampaignOptionsPanel({
   onChange,
 }: CampaignOptionsPanelProps): React.ReactElement {
   return (
-    <div className="space-y-6" data-testid="campaign-options-panel">
+    <div className="max-w-3xl space-y-4" data-testid="campaign-options-panel">
       {lockedReason ? (
         <p className="text-text-theme-secondary text-sm">{lockedReason}</p>
       ) : null}
@@ -139,7 +139,7 @@ export function CampaignOptionsPanel({
                     </label>
                     <p
                       id={`${id}-about`}
-                      className="text-text-theme-secondary text-sm"
+                      className="text-text-theme-secondary text-xs"
                     >
                       {description}
                     </p>

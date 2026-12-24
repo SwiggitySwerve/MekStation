@@ -57,7 +57,12 @@ export function ConfirmStrip({
       </p>
       <div className="text-text-theme-secondary mt-1 text-sm">{children}</div>
       <div className="mt-3 flex flex-wrap gap-2">
-        <Button ref={cancelRef} type="button" onClick={onCancel}>
+        <Button
+          ref={cancelRef}
+          type="button"
+          variant="ghost"
+          onClick={onCancel}
+        >
           {cancelLabel}
         </Button>
         <Button

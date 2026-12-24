@@ -1,6 +1,6 @@
 /**
  * The advance buttons ask before days that would cost the player something.
- * Real dashboard, real store and real day step.
+ * Real page header, real store and real day step.
  */
 import {
   act,
@@ -15,7 +15,6 @@ import React from 'react';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 import type { IContract } from '@/types/campaign/Mission';
 
-import { CampaignDashboard } from '@/components/campaign/dashboard/CampaignDashboard';
 import { openBattles } from '@/lib/campaign/contracts/contractBattles';
 import { useCampaignDashboardSummary } from '@/lib/campaign/hooks/useCampaignDashboardSummary';
 import { applyPreset } from '@/lib/campaign/presetService';
@@ -37,15 +36,7 @@ import { Money } from '@/types/campaign/Money';
 import { createPaymentTerms } from '@/types/campaign/PaymentTerms';
 import { CombatRole } from '@/types/campaign/scenario/scenarioTypes';
 
-jest.mock('@/lib/campaign/hooks/useCampaignActivityFeed', () => ({
-  ...jest.requireActual('@/lib/campaign/hooks/useCampaignActivityFeed'),
-  useCampaignActivityFeed: () => ({
-    source: 'authoritative',
-    status: 'ready',
-    entries: [],
-    viewerSeat: 'gm',
-  }),
-}));
+import { DayHeader } from './CampaignDayHeader.test-support';
 
 const CONTRACT = 'contract-1';
 const state = () => campaignStore().getState();
@@ -120,8 +111,8 @@ afterEach(() => {
 });
 
 it('advances at once when nothing needs a warning', async () => {
-  render(<CampaignDashboard />);
-  await press('day-advance-one-day');
+  render(<DayHeader />);
+  await press('advance-day-btn');
   expect(dialog()).toBeNull();
   expect(today()).toBe('3025-01-02');
 });
@@ -129,9 +120,9 @@ it('advances at once when nothing needs a warning', async () => {
 it('asks before the last day of a battle passes, and advances once', async () => {
   act(() => void untilLastBattleDay());
   const due = today();
-  render(<CampaignDashboard />);
+  render(<DayHeader />);
 
-  await press('day-advance-one-day');
+  await press('advance-day-btn');
   expect(dialog()).toHaveTextContent('Before You Advance');
   expect(dialog()).toHaveTextContent('Border Raid');
   expect(
@@ -146,7 +137,7 @@ it('asks before the last day of a battle passes, and advances once', async () =>
   expect(dialog()).toBeNull();
   expect(today()).toBe(due);
 
-  await press('day-advance-one-day');
+  await press('advance-day-btn');
   await userEvent.dblClick(
     screen.getByRole('button', { name: 'Advance Anyway' }),
   );

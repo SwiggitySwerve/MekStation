@@ -98,7 +98,6 @@ export function BattleRulesEditor({
   return (
     <section
       aria-labelledby={`${id}-heading`}
-      className="border-border-theme-subtle bg-surface-raised/40 rounded-lg border p-4"
       data-testid="battle-rules-editor"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
@@ -108,9 +107,9 @@ export function BattleRulesEditor({
           tabIndex={-1}
           className="text-text-theme-primary focus-visible:ring-text-theme-primary rounded text-sm font-semibold focus-visible:ring-2 focus-visible:outline-none"
         >
-          Battle rules
+          Battle Rules
         </h3>
-        <p className="text-text-theme-muted text-xs">
+        <p id={`${id}-count`} className="text-text-theme-muted text-xs">
           {baseName} ·{' '}
           <span className="text-text-theme-secondary font-medium">
             {review.ok
@@ -172,16 +171,18 @@ export function BattleRulesEditor({
           ref={resetAllRef}
           type="button"
           disabled={disabled || overrideCount === 0}
+          // The count above says there is nothing to reset.
+          aria-describedby={overrideCount === 0 ? `${id}-count` : undefined}
           onClick={() => setConfirmingReset(true)}
         >
-          Reset all choices
+          Reset All Choices
         </Button>
       </div>
       {confirmingReset && (
         <ConfirmStrip
-          title="Reset all choices?"
-          confirmLabel="Reset all"
-          cancelLabel="Keep changes"
+          title="Reset All Choices?"
+          confirmLabel="Reset All"
+          cancelLabel="Keep Changes"
           danger
           disabled={disabled}
           onConfirm={resetAll}

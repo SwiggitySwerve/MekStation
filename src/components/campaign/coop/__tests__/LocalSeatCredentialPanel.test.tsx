@@ -237,8 +237,8 @@ describe('LocalSeatCredentialPanel chooser (LS12-LS15)', () => {
       Array.from(chooser.options).map((o) => [o.value, o.textContent]),
     ).toEqual([
       ['primary', 'Primary vault identity'],
-      ['seat1', 'Local seat 1'],
-      ['seat2', 'Local seat 2'],
+      ['seat1', 'Local Seat 1'],
+      ['seat2', 'Local Seat 2'],
     ]);
     expect(chooser).toHaveValue('primary');
 
@@ -270,7 +270,7 @@ describe('LocalSeatCredentialPanel chooser (LS12-LS15)', () => {
       within(region).getByRole('list', {
         name: 'Public local seat availability',
       }),
-    ).toHaveTextContent('local-seat-1');
+    ).toHaveTextContent('Local Seat 1');
 
     fireEvent.change(chooser, { target: { value: 'seat1' } });
     expect(within(region).queryByRole('alert')).toBeNull();
@@ -448,8 +448,8 @@ describe('CoopCredentialRenewal explicit renewal (LS17-LS20)', () => {
         choice === 'primary'
           ? 'Primary vault identity'
           : choice === 'seat1'
-            ? 'Local seat 1'
-            : 'Local seat 2'
+            ? 'Local Seat 1'
+            : 'Local Seat 2'
       }`,
     ) as HTMLInputElement;
   const renewButton = () =>
@@ -987,7 +987,7 @@ describe('LS21 three identities on one authority', () => {
       window.dispatchEvent(new Event('focus'));
     });
     expect(flatText(renewalRegion())).toContain('expires within four minutes');
-    fireEvent.change(screen.getByLabelText('Password for Local seat 1'), {
+    fireEvent.change(screen.getByLabelText('Password for Local Seat 1'), {
       target: { value: passwords.seat1 },
     });
     fireEvent.click(screen.getByRole('button', { name: /renew and reload/i }));
@@ -1015,7 +1015,7 @@ describe('LS21 three identities on one authority', () => {
     });
     expect(flatText(renewalRegion())).toContain('sign-in expired');
     expect(fetchMockCalls()).toBe(callsBeforeRecovery);
-    fireEvent.change(screen.getByLabelText('Password for Local seat 1'), {
+    fireEvent.change(screen.getByLabelText('Password for Local Seat 1'), {
       target: { value: passwords.seat1 },
     });
     fireEvent.click(

@@ -56,6 +56,8 @@ export interface HostGmReviewSurfaceProps {
   readonly onManualTakeover?: (proposalId: string) => void;
   readonly onGmCorrection?: (proposalId: string) => void;
   readonly authorityProjection?: ICommandAuthorityProjection;
+  /** Names of the session's players, by player id. */
+  readonly playerNames?: ReadonlyMap<string, string>;
   /**
    * The host's lifecycle posture (umbrella 19.1/19.2). Omitted on
    * surfaces with no campaign session behind them, which keeps their
@@ -143,6 +145,7 @@ export function HostGmReviewSurface({
   onManualTakeover,
   onGmCorrection,
   authorityProjection,
+  playerNames,
   lifecycle,
   onClearLifecycleRefusal = () => {},
   className = '',
@@ -320,19 +323,18 @@ export function HostGmReviewSurface({
             data-testid="host-command-authority-projection"
             className="mb-3 flex flex-wrap gap-2 text-xs"
           >
-            <Badge
+            <p
               data-testid="host-command-authority-summary"
-              variant="emerald"
-              className="!whitespace-normal"
+              className="w-full text-emerald-300"
             >
               {authorityProjection.summary}
-            </Badge>
-            <Badge
+            </p>
+            <p
               data-testid="host-command-authority-path"
-              className="!whitespace-normal"
+              className="text-text-theme-secondary w-full"
             >
               {authorityProjection.commandPath}
-            </Badge>
+            </p>
             {authorityProjection.canViewPrivateGmMetadata && (
               <Badge
                 data-testid="host-command-authority-private"
@@ -361,97 +363,95 @@ export function HostGmReviewSurface({
               const refused = decisionRefused(entry, 'approve', lifecycle);
               const { proposalId, proposingPlayerId } = entry.proposal;
               return (
-                <li
+                <CampaignRow
                   key={proposalId}
                   data-testid={`pending-proposal-${proposalId}`}
-                >
-                  <CampaignRow
-                    level={4}
-                    // What the proposal does.
-                    title={entry.effectSummary}
-                    facts={
-                      <>
-                        <CampaignFact
-                          icon="money"
-                          word="Current balance"
-                          data-testid={`proposal-balance-${proposalId}`}
-                        >
-                          {formatCBills(entry.balanceAtSubmit)}
-                        </CampaignFact>
-                        {entry.relevantStanding !== null && (
-                          <span data-testid={`proposal-standing-${proposalId}`}>
-                            Faction standing: {entry.relevantStanding}
-                          </span>
-                        )}
-                        <CampaignFact icon="pilot" word="Proposing player">
-                          {proposingPlayerId}
-                        </CampaignFact>
-                      </>
-                    }
-                    actions={
-                      <>
-                        {onPreview && (
-                          <Button
-                            data-testid={`preview-${proposalId}`}
-                            onClick={() => onPreview(proposalId)}
-                          >
-                            Preview
-                          </Button>
-                        )}
+                  level={4}
+                  // What the proposal does.
+                  title={entry.effectSummary}
+                  facts={
+                    <>
+                      <CampaignFact
+                        icon="money"
+                        word="Current balance"
+                        data-testid={`proposal-balance-${proposalId}`}
+                      >
+                        {formatCBills(entry.balanceAtSubmit)}
+                      </CampaignFact>
+                      {entry.relevantStanding !== null && (
+                        <span data-testid={`proposal-standing-${proposalId}`}>
+                          Faction standing: {entry.relevantStanding}
+                        </span>
+                      )}
+                      <CampaignFact icon="pilot" word="Proposing player">
+                        {playerNames?.get(proposingPlayerId) ??
+                          `Player ${proposingPlayerId.slice(0, 8)}`}
+                      </CampaignFact>
+                    </>
+                  }
+                  actions={
+                    <>
+                      {onPreview && (
                         <Button
-                          data-testid={`approve-${proposalId}`}
-                          disabled={refused}
-                          // The reason rides the control, so a disabled button
-                          // is not a mystery. `aria-describedby` reaches a
-                          // screen reader; the `data-` attribute is only a
-                          // locator.
-                          aria-describedby={
-                            refused ? GM_BLOCKED_REASON_ID : undefined
-                          }
-                          data-lifecycle-blocked={refused ? 'true' : undefined}
-                          // Remembering which approve control holds focus is
-                          // what lets a refusal rescue it.
-                          onFocus={() => {
-                            focusedApproveRef.current = proposalId;
-                          }}
-                          onClick={() => decide(entry, 'approve')}
+                          data-testid={`preview-${proposalId}`}
+                          onClick={() => onPreview(proposalId)}
                         >
-                          Approve
+                          Preview
                         </Button>
+                      )}
+                      <Button
+                        data-testid={`approve-${proposalId}`}
+                        disabled={refused}
+                        // The reason rides the control, so a disabled button
+                        // is not a mystery. `aria-describedby` reaches a
+                        // screen reader; the `data-` attribute is only a
+                        // locator.
+                        aria-describedby={
+                          refused ? GM_BLOCKED_REASON_ID : undefined
+                        }
+                        data-lifecycle-blocked={refused ? 'true' : undefined}
+                        // Remembering which approve control holds focus is
+                        // what lets a refusal rescue it.
+                        onFocus={() => {
+                          focusedApproveRef.current = proposalId;
+                        }}
+                        onClick={() => decide(entry, 'approve')}
+                      >
+                        Approve
+                      </Button>
+                      <Button
+                        variant="danger"
+                        data-testid={`veto-${proposalId}`}
+                        // Any other control taking focus clears the rescue
+                        // target.
+                        onFocus={() => {
+                          focusedApproveRef.current = null;
+                        }}
+                        // Irreversible from the guest's side, so it opens a
+                        // question instead of deciding.
+                        onClick={() => setVetoTarget(entry)}
+                      >
+                        Veto
+                      </Button>
+                      {onManualTakeover && (
                         <Button
-                          variant="danger"
-                          data-testid={`veto-${proposalId}`}
-                          // Any other control taking focus clears the rescue
-                          // target.
-                          onFocus={() => {
-                            focusedApproveRef.current = null;
-                          }}
-                          // Irreversible from the guest's side, so it opens a
-                          // question instead of deciding.
-                          onClick={() => setVetoTarget(entry)}
+                          data-testid={`manual-takeover-${proposalId}`}
+                          onClick={() => onManualTakeover(proposalId)}
                         >
-                          Veto
+                          Manual
                         </Button>
-                        {onManualTakeover && (
-                          <Button
-                            data-testid={`manual-takeover-${proposalId}`}
-                            onClick={() => onManualTakeover(proposalId)}
-                          >
-                            Manual
-                          </Button>
-                        )}
-                        {onGmCorrection && (
-                          <Button
-                            data-testid={`gm-correction-${proposalId}`}
-                            onClick={() => onGmCorrection(proposalId)}
-                          >
-                            GM Fix
-                          </Button>
-                        )}
-                      </>
-                    }
-                  />
-                </li>
+                      )}
+                      {onGmCorrection && (
+                        <Button
+                          data-testid={`gm-correction-${proposalId}`}
+                          onClick={() => onGmCorrection(proposalId)}
+                        >
+                          GM Fix
+                        </Button>
+                      )}
+                    </>
+                  }
+                />
               );
             })}
           </ul>

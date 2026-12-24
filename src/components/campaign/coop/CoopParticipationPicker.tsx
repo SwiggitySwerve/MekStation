@@ -13,7 +13,7 @@
  * shows whether the current selection would block the launch.
  */
 
-import React from 'react';
+import React, { useId } from 'react';
 
 import type { CoopParticipationChoice } from '@/types/campaign/CoopCampaign';
 
@@ -86,6 +86,7 @@ export function CoopParticipationPicker({
   children,
   className = '',
 }: CoopParticipationPickerProps): React.ReactElement {
+  const noForceId = useId();
   // A launch is blocked when BOTH players chose `command-hq` — there is
   // no one to fight the mission (design D2).
   const wouldBlockLaunch =
@@ -109,6 +110,7 @@ export function CoopParticipationPicker({
               data-testid={`participation-${option.choice}`}
               aria-pressed={selected}
               disabled={disabled}
+              aria-describedby={disabled ? noForceId : undefined}
               onClick={() => onChange(option.choice)}
               className={
                 selected
@@ -132,6 +134,12 @@ export function CoopParticipationPicker({
           );
         })}
       </div>
+
+      {!canDeploy && (
+        <p id={noForceId} className="text-text-theme-secondary mt-2 text-xs">
+          You have no force to deploy with.
+        </p>
+      )}
 
       {children && <div className="mt-3">{children}</div>}
 

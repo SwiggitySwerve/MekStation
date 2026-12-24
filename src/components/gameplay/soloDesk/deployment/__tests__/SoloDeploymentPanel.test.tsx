@@ -173,17 +173,17 @@ describe('SoloDeploymentPanel — preparing an operation', () => {
       TerrainPreset.Clear,
     );
     expect(
-      within(form).getByRole('spinbutton', { name: 'Map radius (hexes)' }),
+      within(form).getByRole('spinbutton', { name: 'Map Radius (Hexes)' }),
     ).toHaveValue(5);
     expect(
-      within(form).getByRole('spinbutton', { name: 'Turn limit' }),
+      within(form).getByRole('spinbutton', { name: 'Turn Limit' }),
     ).toHaveValue(10);
     expect(
       within(form).getByRole('combobox', { name: 'Opponent' }),
     ).toHaveValue('');
 
     await user.click(
-      within(form).getByRole('button', { name: 'Review deployment' }),
+      within(form).getByRole('button', { name: 'Review Deployment' }),
     );
     expect(onPrepare).toHaveBeenCalledTimes(1);
     expect(onPrepare).toHaveBeenCalledWith({
@@ -231,7 +231,7 @@ describe('SoloDeploymentPanel — preparing an operation', () => {
       TerrainPreset.LightWoods,
     );
     const radius = screen.getByRole('spinbutton', {
-      name: 'Map radius (hexes)',
+      name: 'Map Radius (Hexes)',
     });
     await user.clear(radius);
     await user.type(radius, '8');
@@ -239,7 +239,7 @@ describe('SoloDeploymentPanel — preparing an operation', () => {
       screen.getByRole('combobox', { name: 'Opponent' }),
       'Marauder MAD-3R',
     );
-    await user.click(screen.getByRole('button', { name: 'Review deployment' }));
+    await user.click(screen.getByRole('button', { name: 'Review Deployment' }));
     expect(onPrepare).toHaveBeenCalledWith({
       offerId: 'offer-garrison',
       forceId: 'force-alpha',
@@ -262,7 +262,7 @@ describe('SoloDeploymentPanel — preparing an operation', () => {
       screen.getByRole('checkbox', { name: /Shadow Hawk SHD-2H.*Cy Tan/ }),
     ).toBeChecked();
     expect(screen.queryByRole('checkbox', { name: /Hunchback/ })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Review deployment' }));
+    await user.click(screen.getByRole('button', { name: 'Review Deployment' }));
     expect(onPrepare.mock.calls[0][0]).toMatchObject({
       forceId: 'force-bravo',
       rosterUnitIds: ['unit-shadow'],
@@ -272,9 +272,9 @@ describe('SoloDeploymentPanel — preparing an operation', () => {
   it('holds the proposal while the map is outside the shared battle limits or no unit is chosen', async () => {
     const user = userEvent.setup();
     const { onPrepare } = renderPanel(desk());
-    const submit = screen.getByRole('button', { name: 'Review deployment' });
+    const submit = screen.getByRole('button', { name: 'Review Deployment' });
     const radius = screen.getByRole('spinbutton', {
-      name: 'Map radius (hexes)',
+      name: 'Map Radius (Hexes)',
     });
     await user.clear(radius);
     await user.type(radius, '51');
@@ -287,7 +287,7 @@ describe('SoloDeploymentPanel — preparing an operation', () => {
     await user.type(radius, '50');
     expect(submit).toBeEnabled();
 
-    const turns = screen.getByRole('spinbutton', { name: 'Turn limit' });
+    const turns = screen.getByRole('spinbutton', { name: 'Turn Limit' });
     await user.clear(turns);
     await user.type(turns, '0');
     expect(turns).toHaveAccessibleDescription(
@@ -318,12 +318,12 @@ describe('SoloDeploymentPanel — preparing an operation', () => {
         forces: [{ id: 'force-trio', name: 'Trio', unitIds: trio }],
       }),
     );
-    const submit = screen.getByRole('button', { name: 'Review deployment' });
+    const submit = screen.getByRole('button', { name: 'Review Deployment' });
     const roster = screen.getByRole('group', { name: 'Units to Deploy' });
     await user.click(screen.getByRole('checkbox', { name: /Shadow Hawk/ }));
     await user.click(screen.getByRole('checkbox', { name: /Wasp/ }));
     const radius = screen.getByRole('spinbutton', {
-      name: 'Map radius (hexes)',
+      name: 'Map Radius (Hexes)',
     });
     await user.clear(radius);
     await user.type(radius, '1');
@@ -367,7 +367,7 @@ describe('SoloDeploymentPanel — preparing an operation', () => {
         ],
       }),
     );
-    const submit = screen.getByRole('button', { name: 'Review deployment' });
+    const submit = screen.getByRole('button', { name: 'Review Deployment' });
     for (const unit of many.slice(1))
       await user.click(
         screen.getByRole('checkbox', {
@@ -389,7 +389,7 @@ describe('SoloDeploymentPanel — preparing an operation', () => {
   it('disables the proposal while a request is in flight', () => {
     renderPanel(desk(), true);
     expect(
-      screen.getByRole('button', { name: 'Review deployment' }),
+      screen.getByRole('button', { name: 'Review Deployment' }),
     ).toBeDisabled();
   });
 
@@ -397,7 +397,7 @@ describe('SoloDeploymentPanel — preparing an operation', () => {
     renderPanel(desk(null, { offers: [] }));
     expect(screen.getByText('No contracts are on offer.')).toBeInTheDocument();
     expect(
-      screen.queryByRole('button', { name: 'Review deployment' }),
+      screen.queryByRole('button', { name: 'Review Deployment' }),
     ).toBeNull();
   });
 });
@@ -425,11 +425,11 @@ describe('SoloDeploymentPanel — reviewing, waiting and playing', () => {
     const user = userEvent.setup();
     const { onLaunch, onCancel } = renderPanel(desk(review));
     const panel = screen.getByRole('region', { name: 'Review Deployment' });
-    const player = within(panel).getByRole('list', { name: 'Your lineup' });
+    const player = within(panel).getByRole('list', { name: 'Your Lineup' });
     expect(player).toHaveTextContent('Hunchback HBK-4G');
     expect(player).toHaveTextContent('Bo Reyes');
     expect(
-      within(panel).getByRole('list', { name: 'Opposing lineup' }),
+      within(panel).getByRole('list', { name: 'Opposing Lineup' }),
     ).toHaveTextContent('Locust LCT-1V (Opposing Pilot 1)');
     const settings = within(panel).getByRole('region', {
       name: 'Battle Settings',
@@ -442,16 +442,16 @@ describe('SoloDeploymentPanel — reviewing, waiting and playing', () => {
       within(panel).getByRole('region', { name: 'Offered Terms' }),
     ).toHaveTextContent('Border Raid');
     const battleRules = within(panel).getByRole('region', {
-      name: 'Rules for this battle',
+      name: 'Rules for This Battle',
     });
     expect(battleRules).toHaveTextContent('1 house rule');
 
     await user.click(
-      within(panel).getByRole('button', { name: 'Launch battle' }),
+      within(panel).getByRole('button', { name: 'Launch Battle' }),
     );
     expect(onLaunch).toHaveBeenCalledWith(request);
     await user.click(
-      within(panel).getByRole('button', { name: 'Cancel deployment' }),
+      within(panel).getByRole('button', { name: 'Cancel Deployment' }),
     );
     expect(onCancel).toHaveBeenCalledWith('launch-7');
   });
@@ -460,7 +460,7 @@ describe('SoloDeploymentPanel — reviewing, waiting and playing', () => {
     renderPanel(
       desk({ ...review, opponents: ['locust-lct-1v', 'custom-ref-9'] }),
     );
-    const lineup = screen.getByRole('list', { name: 'Opposing lineup' });
+    const lineup = screen.getByRole('list', { name: 'Opposing Lineup' });
     const items = within(lineup).getAllByRole('listitem');
     expect(items.map((item) => item.textContent)).toEqual([
       'Locust LCT-1V',
@@ -479,7 +479,7 @@ describe('SoloDeploymentPanel — reviewing, waiting and playing', () => {
         desk({ ...review, settings: { ...review.settings, turnLimit } }),
       );
       const settings = screen.getByRole('region', { name: 'Battle Settings' });
-      const label = within(settings).getByText('Turn limit');
+      const label = within(settings).getByText('Turn Limit');
       expect(label.tagName).toBe('DT');
       expect(label.nextElementSibling).toHaveTextContent(
         new RegExp(`^${cutoff}$`),
@@ -502,10 +502,10 @@ describe('SoloDeploymentPanel — reviewing, waiting and playing', () => {
   it('disables launch and cancel while busy', () => {
     renderPanel(desk(review), true);
     expect(
-      screen.getByRole('button', { name: 'Launch battle' }),
+      screen.getByRole('button', { name: 'Launch Battle' }),
     ).toBeDisabled();
     expect(
-      screen.getByRole('button', { name: 'Cancel deployment' }),
+      screen.getByRole('button', { name: 'Cancel Deployment' }),
     ).toBeDisabled();
   });
 
@@ -521,8 +521,8 @@ describe('SoloDeploymentPanel — reviewing, waiting and playing', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'A pilot is no longer on the roster',
     );
-    expect(screen.queryByRole('button', { name: 'Launch battle' })).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Cancel deployment' }));
+    expect(screen.queryByRole('button', { name: 'Launch Battle' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Cancel Deployment' }));
     expect(onCancel).toHaveBeenCalledWith('launch-9');
     expect(onLaunch).not.toHaveBeenCalled();
   });
@@ -540,7 +540,7 @@ describe('SoloDeploymentPanel — reviewing, waiting and playing', () => {
     expect(
       screen.getByRole('region', { name: 'Battle in Progress' }),
     ).toHaveTextContent('Border Raid, turn 4');
-    await user.click(screen.getByRole('button', { name: 'Resume battle' }));
+    await user.click(screen.getByRole('button', { name: 'Resume Battle' }));
     expect(playing.onOpen).toHaveBeenCalledWith('match-3');
   });
 
@@ -557,7 +557,7 @@ describe('SoloDeploymentPanel — reviewing, waiting and playing', () => {
     expect(
       screen.getByRole('region', { name: 'Battle Ended' }),
     ).toHaveTextContent('Garrison Duty, turn 9');
-    await user.click(screen.getByRole('button', { name: 'Review battle' }));
+    await user.click(screen.getByRole('button', { name: 'Review Battle' }));
     expect(ended.onOpen).toHaveBeenCalledWith('match-4');
   });
 });

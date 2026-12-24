@@ -11,7 +11,7 @@ import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignFact } from '@/components/campaign/CampaignRow';
 import { BattleRulesSummary } from '@/components/gameplay/campaignRules/BattleRulesSummary';
-import { Badge, Checkbox, LoadingState } from '@/components/ui';
+import { Badge, buttonClasses, Checkbox, LoadingState } from '@/components/ui';
 import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
 import { isVehicleReference } from '@/types/unit/UnitIndex';
 
@@ -162,6 +162,7 @@ export function MissionReadinessPanel({
                       <Badge
                         variant={readinessStatusVariant(unitProjection.status)}
                         size="sm"
+                        className="capitalize"
                       >
                         <AppIcon
                           name={readinessStatusGlyph(unitProjection.status)}
@@ -189,13 +190,9 @@ export function MissionReadinessPanel({
                       reasons={unitProjection.reasons}
                     />
                     {buildCustomizeHref && !isVehicleReference(unit.unitRef) ? (
-                      // Real button affordance at AA contrast (re-audit UXF-02:
-                      // the old sky-100-on-10%-tint label washed out inside the
-                      // warning card) — but still visually SECONDARY to the
-                      // amber 'Assign pilot' remediation link above it.
                       <a
                         href={buildCustomizeHref(unit.unitId)}
-                        className="mt-2 inline-flex rounded border border-sky-300 bg-sky-500/20 px-2.5 py-1 text-xs font-semibold text-sky-50 hover:bg-sky-500/30"
+                        className={`${buttonClasses('secondary')} mt-2`}
                         data-testid={`mission-readiness-customize-${unit.unitId}`}
                       >
                         Open Refit Editor

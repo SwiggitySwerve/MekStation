@@ -131,7 +131,7 @@ export function NameSearch({
         onChange={(event) => type(event.target.value)}
         onKeyDown={handleKeyDown}
         onBlur={() => setQuery(null)}
-        className="font-mono text-sm"
+        className="text-sm"
         data-testid={testId}
       />
       {isOpen ? (

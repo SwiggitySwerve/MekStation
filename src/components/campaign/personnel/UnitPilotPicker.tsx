@@ -45,34 +45,35 @@ export function UnitPilotPicker({
                 from their unit first.
               </p>
             ) : (
-              free.map((pilot) => (
-                <CampaignRow
-                  key={pilot.pilotId}
-                  title={pilot.pilotName}
-                  facts={
-                    wreckOf(pilot.pilotId) && (
-                      <CampaignFact icon="mech" word="Unit">
-                        {wreckOf(pilot.pilotId)} Destroyed
-                      </CampaignFact>
-                    )
-                  }
-                  actions={
-                    <Button
-                      variant="primary"
-                      aria-label={`Assign ${pilot.pilotName}`}
-                      onClick={() =>
-                        setError(
-                          assignCampaignPilot(unitId, pilot.pilotId).reason ??
-                            null,
-                        )
-                      }
-                      data-testid={`assign-pilot-${pilot.pilotId}`}
-                    >
-                      Assign
-                    </Button>
-                  }
-                />
-              ))
+              <ul className="space-y-2">
+                {free.map((pilot) => (
+                  <CampaignRow
+                    key={pilot.pilotId}
+                    title={pilot.pilotName}
+                    facts={
+                      wreckOf(pilot.pilotId) && (
+                        <CampaignFact icon="mech" word="Unit">
+                          {wreckOf(pilot.pilotId)} Destroyed
+                        </CampaignFact>
+                      )
+                    }
+                    actions={
+                      <Button
+                        aria-label={`Assign ${pilot.pilotName}`}
+                        onClick={() =>
+                          setError(
+                            assignCampaignPilot(unitId, pilot.pilotId).reason ??
+                              null,
+                          )
+                        }
+                        data-testid={`assign-pilot-${pilot.pilotId}`}
+                      >
+                        Assign
+                      </Button>
+                    }
+                  />
+                ))}
+              </ul>
             )}
             <Notice>{error}</Notice>
           </div>

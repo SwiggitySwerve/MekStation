@@ -159,7 +159,7 @@ export function BattleRulePresetPanel({
         <div className="min-w-0 flex-1">
           <Input
             ref={nameRef}
-            label="Preset name"
+            label="Preset Name"
             type="text"
             value={name}
             maxLength={BATTLE_RULE_PRESET_NAME_MAX_LENGTH}
@@ -183,7 +183,7 @@ export function BattleRulePresetPanel({
           disabled={disabled || !writable || !draftValid}
           onClick={save}
         >
-          Save as preset
+          Save as Preset
         </Button>
       </div>
 
@@ -196,7 +196,7 @@ export function BattleRulePresetPanel({
           <div className="min-w-0 flex-1">
             <Select
               ref={selectRef}
-              label="Saved presets"
+              label="Saved Presets"
               value={selected?.name}
               disabled={disabled}
               onChange={(event) => {
@@ -218,7 +218,7 @@ export function BattleRulePresetPanel({
                 selected && setPending({ kind: 'apply', preset: selected })
               }
             >
-              Apply preset
+              Apply Preset
             </Button>
             <Button
               ref={deleteRef}
@@ -228,7 +228,7 @@ export function BattleRulePresetPanel({
                 selected && setPending({ kind: 'delete', preset: selected })
               }
             >
-              Delete preset
+              Delete Preset
             </Button>
           </div>
         </div>
@@ -237,7 +237,7 @@ export function BattleRulePresetPanel({
       {pending?.kind === 'apply' && (
         <ConfirmStrip
           title={`Apply “${pending.preset.name}”?`}
-          confirmLabel="Apply to draft"
+          confirmLabel="Apply to Draft"
           disabled={disabled}
           onConfirm={() => confirmApply(pending.preset)}
           onCancel={() => closePending(applyRef.current)}

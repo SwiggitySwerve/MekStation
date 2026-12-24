@@ -13,6 +13,7 @@
  * @module components/campaign/bays/RepairBay
  */
 
+import Link from 'next/link';
 import React from 'react';
 
 import type { IRepairBayItem } from '@/types/campaign/CampaignInventory';
@@ -24,7 +25,7 @@ import {
   repairStatusDisplayLabel,
   unitLocationDisplayLabel,
 } from '@/components/campaign/campaignStatusLabels';
-import { Badge, EmptyState, IconButton } from '@/components/ui';
+import { Badge, buttonClasses, EmptyState, IconButton } from '@/components/ui';
 import { groupRepairBayByUnit } from '@/lib/campaign/bays/campaignBaySelectors';
 import { formatTechHours } from '@/lib/campaign/repair/techHours';
 
@@ -118,25 +119,30 @@ function RepairTicketRow({
           <Badge variant={STATUS_VARIANT[status]}>
             {repairStatusDisplayLabel(status === 'done' ? 'completed' : status)}
           </Badge>
-          {/* Priority reorder controls — the only mutation (design D3). */}
-          <IconButton
-            icon="arrow-up"
-            iconSize="inline"
-            label="Raise Repair Priority"
-            onClick={onMoveUp}
-            disabled={isFirst}
-            className="disabled:opacity-30"
-            data-testid={`repair-ticket-up-${ticket.ticketId}`}
-          />
-          <IconButton
-            icon="arrow-down"
-            iconSize="inline"
-            label="Lower Repair Priority"
-            onClick={onMoveDown}
-            disabled={isLast}
-            className="disabled:opacity-30"
-            data-testid={`repair-ticket-down-${ticket.ticketId}`}
-          />
+          {/* Priority reorder controls — the only mutation (design D3). One
+              ticket alone has no order to change. */}
+          {!(isFirst && isLast) && (
+            <>
+              <IconButton
+                icon="arrow-up"
+                iconSize="inline"
+                label="Raise Repair Priority"
+                onClick={onMoveUp}
+                disabled={isFirst}
+                className="disabled:opacity-30"
+                data-testid={`repair-ticket-up-${ticket.ticketId}`}
+              />
+              <IconButton
+                icon="arrow-down"
+                iconSize="inline"
+                label="Lower Repair Priority"
+                onClick={onMoveDown}
+                disabled={isLast}
+                className="disabled:opacity-30"
+                data-testid={`repair-ticket-down-${ticket.ticketId}`}
+              />
+            </>
+          )}
         </>
       }
     />
@@ -150,7 +156,7 @@ function RepairTicketRow({
 interface RepairUnitGroupProps {
   /** The unit this group belongs to. */
   readonly unitId: string;
-  /** The unit's name; a unit that has left the roster shows its id. */
+  /** The unit's name, while the unit is on the roster. */
   readonly unitName?: string;
   /** The tickets for this unit, in current work order. */
   readonly tickets: readonly IRepairBayItem[];
@@ -187,22 +193,24 @@ function RepairUnitGroup({
   return (
     <div className="space-y-2" data-testid={`repair-unit-group-${unitId}`}>
       <h3 className="text-text-theme-primary text-sm font-semibold">
-        {unitName ?? unitId}
+        {unitName ?? 'Unit no longer on the roster'}
         <span className="text-text-theme-muted ml-2 text-xs font-normal">
           {tickets.length} {tickets.length === 1 ? 'ticket' : 'tickets'}
         </span>
       </h3>
-      {tickets.map((ticket, index) => (
-        <RepairTicketRow
-          key={ticket.ticketId}
-          ticket={ticket}
-          inStores={inStores?.has(ticket.ticketId) ?? false}
-          isFirst={index === 0}
-          isLast={index === tickets.length - 1}
-          onMoveUp={() => move(index, -1)}
-          onMoveDown={() => move(index, 1)}
-        />
-      ))}
+      <ul className="space-y-2">
+        {tickets.map((ticket, index) => (
+          <RepairTicketRow
+            key={ticket.ticketId}
+            ticket={ticket}
+            inStores={inStores?.has(ticket.ticketId) ?? false}
+            isFirst={index === 0}
+            isLast={index === tickets.length - 1}
+            onMoveUp={() => move(index, -1)}
+            onMoveDown={() => move(index, 1)}
+          />
+        ))}
+      </ul>
     </div>
   );
 }
@@ -228,6 +236,8 @@ export interface RepairBayProps {
    * in from the Mech Bay (`?unit=` query param).
    */
   readonly focusUnitId?: string;
+  /** Campaign id, for the way to the missions from an empty bay. */
+  readonly campaignId?: string;
 }
 
 /**
@@ -241,12 +251,23 @@ export function RepairBay({
   inStores,
   onReorder,
   focusUnitId,
+  campaignId,
 }: RepairBayProps): React.ReactElement {
   if (repairBay.length === 0) {
     return (
       <EmptyState
         title="No Repair Tickets"
         message="Repair tickets appear here after a battle damages a unit."
+        action={
+          campaignId && (
+            <Link
+              href={`/gameplay/campaigns/${campaignId}/missions`}
+              className={buttonClasses('secondary')}
+            >
+              Go to Missions
+            </Link>
+          )
+        }
         data-testid="bay-empty"
       />
     );

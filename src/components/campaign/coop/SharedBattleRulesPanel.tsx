@@ -59,11 +59,11 @@ export function SharedBattleRulesPanel({
   const error = actionError || loadError;
   return (
     <CampaignPanel
-      title="Campaign battle rules"
+      title="Campaign Battle Rules"
       data-testid="shared-battle-rules"
       actions={
         <Button variant="secondary" onClick={onRefresh}>
-          Refresh rules
+          Refresh Rules
         </Button>
       }
     >
@@ -141,7 +141,7 @@ function ReviewStatus({
             disabled={busy}
             onClick={() => void onAcknowledge()}
           >
-            I have reviewed these rules
+            I Have Reviewed These Rules
           </Button>
         )
       )}

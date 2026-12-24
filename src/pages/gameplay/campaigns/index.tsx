@@ -13,8 +13,10 @@ import type {
 import type { ICampaignSummary } from '@/types/campaign/SerializedCampaign';
 
 import { CampaignFact } from '@/components/campaign/CampaignRow';
+import { factionName } from '@/components/campaign/factionName';
 import { plural } from '@/components/gameplay/soloDesk/roster/soloRosterModel';
 import {
+  Badge,
   PageLayout,
   Card,
   Button,
@@ -62,23 +64,24 @@ function CampaignCard({
 }: CampaignCardProps): React.ReactElement {
   // Per PR4 of `wire-iperson-hard-cutover`: roster store is the canonical
   // personnel source - no legacy `campaign.personnel.size` fallback.
+  // The roster store holds only the open campaign; no other count is known.
   const personnelCount = useCampaignRosterStore(
-    (s) => campaign.solo?.personnel ?? s.pilots.length,
+    (s) =>
+      campaign.solo?.personnel ??
+      (s.campaignId === campaign.id ? s.pilots.length : undefined),
   );
   return (
     <Card
-      className="hover:border-accent/50 group cursor-pointer transition-all"
+      className="hover:border-accent/50 group h-full cursor-pointer transition-all"
       onClick={onClick}
       data-testid={`campaign-card-${campaign.id}`}
     >
-      <h3 className="text-text-theme-primary group-hover:text-accent mb-2 text-lg font-semibold transition-colors">
-        {campaign.name}
-      </h3>
-      {campaign.solo && (
-        <span className="text-accent mb-3 inline-block text-sm font-medium">
-          Solo Campaign Battles
-        </span>
-      )}
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-text-theme-primary group-hover:text-accent text-base font-semibold transition-colors">
+          {campaign.name}
+        </h2>
+        {campaign.solo && <Badge variant="amber">Solo Campaign Battles</Badge>}
+      </div>
 
       {campaign.legacyUnadopted && (
         <Notice
@@ -104,22 +107,24 @@ function CampaignCard({
         </Notice>
       )}
 
-      <p className="text-text-theme-secondary mb-3 text-sm">
-        Faction: {campaign.factionId}
-      </p>
-
-      <CampaignFact icon="calendar" word="Date" className="mb-4 flex text-sm">
-        {formatCampaignDate(campaign.currentDate)}
-      </CampaignFact>
-
-      <div className="text-text-theme-secondary flex flex-wrap gap-4 text-sm">
-        <span>{personnelCount} Personnel</span>
-        <span>{plural(campaign.forcesCount ?? 0, 'Force')}</span>
-        <span>{plural(campaign.missionsCount ?? 0, 'Mission')}</span>
+      <div className="text-text-theme-secondary flex flex-wrap gap-x-4 gap-y-1 text-sm">
+        <CampaignFact icon="calendar" word="Date">
+          {formatCampaignDate(campaign.currentDate)}
+        </CampaignFact>
+        <span>Faction: {factionName(campaign.factionId)}</span>
         {typeof campaign.balance === 'number' && (
           <CampaignFact icon="money" word="Balance">
             {formatCBills(campaign.balance)}
           </CampaignFact>
+        )}
+        {personnelCount !== undefined && (
+          <span>{personnelCount} Personnel</span>
+        )}
+        {campaign.forcesCount !== undefined && (
+          <span>{plural(campaign.forcesCount, 'Force')}</span>
+        )}
+        {campaign.missionsCount !== undefined && (
+          <span>{plural(campaign.missionsCount, 'Mission')}</span>
         )}
       </div>
     </Card>
@@ -297,7 +302,7 @@ export default function CampaignsListPage(): React.ReactElement {
     return (
       <PageLayout
         title="Campaigns"
-        subtitle="Multi-mission operations with persistent roster and resources"
+        subtitle="Go on with a campaign, or start a new one."
         maxWidth="wide"
       >
         <LoadingCards count={3} className="md:grid-cols-2 lg:grid-cols-3" />
@@ -305,24 +310,28 @@ export default function CampaignsListPage(): React.ReactElement {
     );
   }
 
+  const isEmpty =
+    campaigns.length === 0 &&
+    campaignListOmissions.length === 0 &&
+    !campaignListError;
+  const newCampaign = (
+    <Button
+      variant="primary"
+      onClick={handleCreateCampaign}
+      data-testid="create-campaign-btn"
+      leftIcon={<AppIcon name="add" size="inline" />}
+    >
+      New Campaign
+    </Button>
+  );
+
   return (
     <PageLayout
       title="Campaigns"
-      subtitle="Multi-mission operations with persistent roster and resources"
+      subtitle="Go on with a campaign, or start a new one."
       maxWidth="wide"
-      headerContent={
-        <Button
-          variant="primary"
-          onClick={handleCreateCampaign}
-          data-testid="create-campaign-btn"
-          leftIcon={<AppIcon name="add" size="inline" />}
-        >
-          New Campaign
-        </Button>
-      }
+      headerContent={isEmpty ? undefined : newCampaign}
     >
-      <CampaignCoopEntryPanel />
-
       {campaignListError && campaigns.length > 0 && (
         <Notice tone="warning" className="mb-4">
           Stored campaign list could not refresh: {campaignListError}
@@ -338,10 +347,7 @@ export default function CampaignsListPage(): React.ReactElement {
         <Notice
           title="Campaign List Unavailable"
           action={
-            <Button
-              variant="primary"
-              onClick={() => setListRetryToken((token) => token + 1)}
-            >
+            <Button onClick={() => setListRetryToken((token) => token + 1)}>
               Retry
             </Button>
           }
@@ -349,7 +355,7 @@ export default function CampaignsListPage(): React.ReactElement {
         >
           The server campaign list could not be loaded: {campaignListError}
         </Notice>
-      ) : campaigns.length === 0 && campaignListOmissions.length === 0 ? (
+      ) : isEmpty ? (
         <EmptyState
           icon={
             <div className="bg-surface-raised/50 mx-auto flex h-16 w-16 items-center justify-center rounded-full">
@@ -362,34 +368,33 @@ export default function CampaignsListPage(): React.ReactElement {
           }
           title="No Campaigns Yet"
           message="Start a new campaign to lead your mercenary company through multi-mission operations"
-          action={
-            <Button variant="primary" onClick={handleCreateCampaign}>
-              Create First Campaign
-            </Button>
-          }
+          action={newCampaign}
           data-testid="campaigns-empty-state"
         />
       ) : (
-        <div className="grid grid-cols-1 gap-4 pb-20 md:grid-cols-2 lg:grid-cols-3">
+        <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           {campaigns.map((campaign) => (
-            <CampaignCard
-              key={campaign.id}
-              campaign={campaign}
-              onClick={() => handleCampaignClick(campaign)}
-              onAdopt={() => {
-                void (async () => {
-                  // Re-read the list afterwards: the server is what says
-                  // whether the campaign is now held, not this click.
-                  await useCampaignPersistenceStore
-                    .getState()
-                    .adoptLegacyCampaign();
-                  setListRetryToken((token) => token + 1);
-                })();
-              }}
-            />
+            <li key={campaign.id}>
+              <CampaignCard
+                campaign={campaign}
+                onClick={() => handleCampaignClick(campaign)}
+                onAdopt={() => {
+                  void (async () => {
+                    // Re-read the list afterwards: the server is what says
+                    // whether the campaign is now held, not this click.
+                    await useCampaignPersistenceStore
+                      .getState()
+                      .adoptLegacyCampaign();
+                    setListRetryToken((token) => token + 1);
+                  })();
+                }}
+              />
+            </li>
           ))}
-        </div>
+        </ul>
       )}
+
+      <CampaignCoopEntryPanel />
     </PageLayout>
   );
 }

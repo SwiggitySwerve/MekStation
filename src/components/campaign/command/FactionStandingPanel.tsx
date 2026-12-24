@@ -8,7 +8,8 @@ import React from 'react';
 import type { ICampaign } from '@/types/campaign/Campaign';
 
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
-import { Card, EmptyState } from '@/components/ui';
+import { factionName } from '@/components/campaign/factionName';
+import { buttonClasses, EmptyState } from '@/components/ui';
 import {
   getContractNegotiationModifier,
   getContractPayMultiplier,
@@ -81,8 +82,7 @@ function FactionCard({
   const recent = history.slice(-SHOWN_CHANGES).reverse();
   return (
     <CampaignPanel
-      title={factionId}
-      level={3}
+      title={factionName(factionId)}
       data-testid={`faction-standing-${factionId}`}
       actions={
         <span className={`font-semibold ${tone(regard)}`}>
@@ -100,9 +100,9 @@ function FactionCard({
       </ul>
       {recent.length > 0 && (
         <>
-          <h4 className="text-text-theme-secondary mt-4 mb-2 text-xs font-semibold tracking-wider uppercase">
+          <h3 className="text-text-theme-secondary mt-4 mb-2 text-xs font-semibold tracking-wider uppercase">
             Recent Changes
-          </h4>
+          </h3>
           <ul className="space-y-1 text-sm">
             {recent.map((change, index) => (
               <li
@@ -131,18 +131,19 @@ export function FactionStandingPanel({
 }): React.ReactElement {
   if (!campaign.options.trackFactionStanding) {
     return (
-      <Card className="p-5">
-        <p className="text-text-theme-secondary text-sm">
-          Faction standing is off for this campaign. Turn it on in{' '}
+      <EmptyState
+        title="Faction Standing Is Off"
+        message="Turn it on to see how each faction regards your company."
+        action={
           <Link
             href={`/gameplay/campaigns/${campaign.id}/options`}
-            className="text-accent underline"
+            className={buttonClasses('primary')}
           >
             Options
           </Link>
-          .
-        </p>
-      </Card>
+        }
+        data-testid="command-empty"
+      />
     );
   }
 
@@ -154,6 +155,14 @@ export function FactionStandingPanel({
       <EmptyState
         title="No Faction Standing Yet"
         message="Standing changes when a contract ends."
+        action={
+          <Link
+            href={`/gameplay/campaigns/${campaign.id}/missions`}
+            className={buttonClasses('primary')}
+          >
+            Go to Missions
+          </Link>
+        }
         data-testid="command-empty"
       />
     );

@@ -104,30 +104,27 @@ function HostPlayers({
     >
       <ul className="space-y-2">
         {list.participants.map((member) => (
-          <li key={member.participantId}>
-            <CampaignRow
-              title={coopMemberName(member)}
-              facts={
-                <>
-                  {member.isGameMaster && (
-                    <Badge variant="amber" size="sm">
-                      Game Master
-                    </Badge>
-                  )}
-                  <span>
-                    {member.connected ? 'Connected' : 'Not Connected'}
-                  </span>
-                </>
-              }
-              actions={
-                !member.isGameMaster && (
-                  <Button onClick={() => setLeaving(member)}>
-                    Remove Player
-                  </Button>
-                )
-              }
-            />
-          </li>
+          <CampaignRow
+            key={member.participantId}
+            title={coopMemberName(member)}
+            facts={
+              <>
+                {member.isGameMaster && (
+                  <Badge variant="amber" size="sm">
+                    Game Master
+                  </Badge>
+                )}
+                <span>{member.connected ? 'Connected' : 'Not Connected'}</span>
+              </>
+            }
+            actions={
+              !member.isGameMaster && (
+                <Button variant="danger" onClick={() => setLeaving(member)}>
+                  Remove Player
+                </Button>
+              )
+            }
+          />
         ))}
       </ul>
       {leaving && (
@@ -138,7 +135,7 @@ function HostPlayers({
           title="Remove Player?"
           footer={
             <div className="flex flex-wrap justify-end gap-3">
-              <Button variant="secondary" onClick={close} disabled={busy}>
+              <Button variant="ghost" onClick={close} disabled={busy}>
                 Keep Player
               </Button>
               <Button

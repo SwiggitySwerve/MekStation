@@ -37,7 +37,7 @@ export function SoloDeploymentPanel({
   const operation = desk.operation;
   if (operation === null)
     return (
-      <CampaignPanel title="Deployment" data-testid="solo-deploy-panel">
+      <CampaignPanel title="Prepare Deployment" data-testid="solo-deploy-panel">
         <SoloDeploymentForm
           key={desk.campaignId}
           desk={desk}
@@ -72,11 +72,12 @@ export function SoloDeploymentPanel({
           <Notice>{operation.reason}</Notice>
           <Button
             className="mt-3"
+            variant="ghost"
             disabled={busy}
             onClick={() => onCancel(operation.launchId)}
             data-testid="solo-deploy-cancel"
           >
-            Cancel deployment
+            Cancel Deployment
           </Button>
         </CampaignPanel>
       );
@@ -98,7 +99,7 @@ export function SoloDeploymentPanel({
             onClick={() => onOpen(operation.matchId)}
             data-testid="solo-deploy-open"
           >
-            {playing ? 'Resume battle' : 'Review battle'}
+            {playing ? 'Resume Battle' : 'Review Battle'}
           </Button>
         </CampaignPanel>
       );

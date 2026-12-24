@@ -3,7 +3,7 @@
  * the offered terms and the campaign's current rules. Launch sends back the
  * server's own request unchanged.
  */
-import type { ComponentProps, ReactElement } from 'react';
+import { useId, type ComponentProps, type ReactElement } from 'react';
 
 import type { SoloLaunch } from '@/types/campaign/SoloEncounter';
 import type {
@@ -23,7 +23,7 @@ import {
 } from './soloDeploymentModel';
 import { OfferTerms } from './SoloDeploymentSections';
 
-const DEPLOYMENT_RULES_TITLE = 'Rules for this battle';
+const DEPLOYMENT_RULES_TITLE = 'Rules for This Battle';
 
 type ReviewStatus = Extract<SoloOperationStatus, { kind: 'review' }>;
 
@@ -69,6 +69,7 @@ export function SoloDeploymentReview({
   onLaunch,
   onCancel,
 }: ISoloDeploymentReviewProps): ReactElement {
+  const noRulesId = useId();
   const { settings, offer, request, opponents } = status;
   const player = settings.rosterUnitIds.map((unitId) => {
     const unit = desk.units.find((item) => item.unit.unitId === unitId)?.unit;
@@ -86,9 +87,9 @@ export function SoloDeploymentReview({
   const rows: ComponentProps<typeof CampaignFactList>['facts'] = [
     { label: 'Force', value: forceName },
     { label: 'Terrain', value: TERRAIN_LABEL[settings.terrain] },
-    { label: 'Map radius', value: `${settings.radius} hexes` },
+    { label: 'Map Radius', value: `${settings.radius} hexes` },
     {
-      label: 'Turn limit',
+      label: 'Turn Limit',
       value: `Ends when turn ${settings.turnLimit} begins`,
     },
     { label: 'Opponent', value: opponentLabel(settings.opponentRef) },
@@ -97,9 +98,9 @@ export function SoloDeploymentReview({
   return (
     <div className="space-y-4">
       <div className="grid gap-4 md:grid-cols-2">
-        <Lineup title="Your lineup" items={player} />
+        <Lineup title="Your Lineup" items={player} />
         <Lineup
-          title="Opposing lineup"
+          title="Opposing Lineup"
           items={opponents.map((ref, index) => ({
             key: `${index}-${ref}`,
             name: opponentLabel(ref),
@@ -118,23 +119,29 @@ export function SoloDeploymentReview({
           rules={desk.rules.recorded}
         />
       )}
-      <div className="flex flex-wrap gap-3">
+      <div className="flex flex-wrap items-center gap-2">
         <Button
-          variant="primary"
-          disabled={busy || !desk.rules}
-          onClick={() => onLaunch(request)}
-          data-testid="solo-deploy-launch"
-        >
-          Launch battle
-        </Button>
-        <Button
-          variant="secondary"
+          variant="ghost"
           disabled={busy}
           onClick={() => onCancel(request.launchId)}
           data-testid="solo-deploy-cancel"
         >
-          Cancel deployment
+          Cancel Deployment
         </Button>
+        <Button
+          variant="primary"
+          disabled={busy || !desk.rules}
+          aria-describedby={desk.rules ? undefined : noRulesId}
+          onClick={() => onLaunch(request)}
+          data-testid="solo-deploy-launch"
+        >
+          Launch Battle
+        </Button>
+        {!desk.rules && (
+          <p id={noRulesId} className="text-text-theme-secondary text-sm">
+            Confirm the battle rules before launching.
+          </p>
+        )}
       </div>
     </div>
   );

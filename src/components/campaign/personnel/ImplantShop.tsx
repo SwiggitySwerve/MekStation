@@ -47,49 +47,53 @@ export function ImplantShop({
       <div className="space-y-2">
         {blocked && <p className="text-sm text-amber-300">{blocked}</p>}
         <Notice>{error}</Notice>
-        {getAllSPAs().map((spa) => {
-          if (!isSoldImplant(spa.id)) return null;
-          const price = IMPLANT_PRICES[spa.id];
-          const owned = hasImplant(entry, pilot, spa.id);
-          const tooDear = orderPriceRefusal(campaign, price);
-          return (
-            <CampaignRow
-              key={spa.id}
-              level={4}
-              data-testid={`implant-${spa.id}`}
-              title={spa.displayName}
-              facts={
-                <CampaignFact
-                  icon="money"
-                  word="Price"
-                  className="tabular-nums"
-                >
-                  {formatCBills(price)}
-                </CampaignFact>
-              }
-              actions={
-                owned ? (
-                  <Badge variant="amber">Owned</Badge>
-                ) : (
-                  <Button
-                    variant="secondary"
-                    disabled={!!(blocked ?? tooDear)}
-                    onClick={() => setError(buyImplant(pilotId, spa.id).reason)}
+        <ul className="space-y-2">
+          {getAllSPAs().map((spa) => {
+            if (!isSoldImplant(spa.id)) return null;
+            const price = IMPLANT_PRICES[spa.id];
+            const owned = hasImplant(entry, pilot, spa.id);
+            const tooDear = orderPriceRefusal(campaign, price);
+            return (
+              <CampaignRow
+                key={spa.id}
+                level={4}
+                data-testid={`implant-${spa.id}`}
+                title={spa.displayName}
+                facts={
+                  <CampaignFact
+                    icon="money"
+                    word="Price"
+                    className="tabular-nums"
                   >
-                    Buy
-                  </Button>
-                )
-              }
-            >
-              <p className="text-text-theme-secondary text-sm">
-                {spa.description}
-              </p>
-              {!owned && !blocked && tooDear && (
-                <p className="text-sm text-amber-300">{tooDear}</p>
-              )}
-            </CampaignRow>
-          );
-        })}
+                    {formatCBills(price)}
+                  </CampaignFact>
+                }
+                actions={
+                  owned ? (
+                    <Badge variant="amber">Owned</Badge>
+                  ) : (
+                    <Button
+                      variant="secondary"
+                      disabled={!!(blocked ?? tooDear)}
+                      onClick={() =>
+                        setError(buyImplant(pilotId, spa.id).reason)
+                      }
+                    >
+                      Buy
+                    </Button>
+                  )
+                }
+              >
+                <p className="text-text-theme-secondary text-sm">
+                  {spa.description}
+                </p>
+                {!owned && !blocked && tooDear && (
+                  <p className="text-sm text-amber-300">{tooDear}</p>
+                )}
+              </CampaignRow>
+            );
+          })}
+        </ul>
       </div>
     </CampaignPanel>
   );

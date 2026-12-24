@@ -248,19 +248,22 @@ describe('LocalSeatOperatorPanel', () => {
     await waitFor(() => expect(provisionButton()).toBeEnabled());
     expect(store.listLocalSeats).toHaveBeenCalledTimes(1);
     const rows = within(
-      screen.getByRole('list', { name: 'Local seat states' }),
+      screen.getByRole('list', { name: 'Local Seat States' }),
     ).getAllByRole('listitem');
     expect(rows).toHaveLength(2);
-    expect(rows[0]).toHaveTextContent('local-seat-1: unprovisioned');
-    expect(rows[1]).toHaveTextContent('local-seat-2: revoked');
+    expect(rows[0]).toHaveTextContent('Local Seat 1Not Set Up');
+    expect(rows[1]).toHaveTextContent('Local Seat 2');
+    expect(rows[1]).toHaveTextContent('Revoked');
     expect(rows[1]).toHaveTextContent('Gunner');
-    expect(rows[1]).toHaveTextContent('player-two');
-    expect(rows[1]).toHaveTextContent('2026-10-19T03:00:00.000Z');
+    expect(rows[1].querySelector('time')).toHaveAttribute(
+      'datetime',
+      '2026-10-19T03:00:00.000Z',
+    );
     expect(
       screen.getByText(/operator can impersonate either local seat/i),
     ).toHaveTextContent(/shared OS access is not isolated/i);
     expect(
-      screen.getByText(/re-provisioning creates a new playerId/i),
+      screen.getByText(/re-provisioning creates a new player identity/i),
     ).toHaveTextContent(/requires GM readmission/i);
     expect(
       screen.getByText(
@@ -297,7 +300,9 @@ describe('LocalSeatOperatorPanel', () => {
       pending.resolve({ ...outcome(1, seats(2)), replayed: true }),
     );
     expectCleared();
-    expect(screen.getByRole('list')).toHaveTextContent('generation: 2');
+    expect(
+      within(screen.getByRole('list')).getAllByRole('listitem')[0],
+    ).toHaveTextContent('Scout');
     credentials('primary-again', 'replacement');
     fireEvent.click(provisionButton());
     await waitFor(() => expect(store.writeLocalSeat).toHaveBeenCalledTimes(2));
@@ -493,7 +498,9 @@ describe('LocalSeatOperatorPanel', () => {
       operatorPassword: 'operator-revoke',
     });
     await waitFor(() =>
-      expect(screen.getByRole('list')).toHaveTextContent('generation: 5'),
+      expect(
+        within(screen.getByRole('list')).getAllByRole('listitem')[1],
+      ).toHaveTextContent('Revoked'),
     );
   });
 

@@ -135,7 +135,7 @@ export function SoloRecoveryPanel({
               <div className="flex flex-wrap items-center gap-3">
                 <Button
                   type="submit"
-                  variant="primary"
+                  variant="secondary"
                   className="w-full sm:w-auto"
                   disabled={busy || Boolean(selected.blocked)}
                   isLoading={sending}
