@@ -23,8 +23,7 @@ import {
 import { AppIcon } from '@/components/ui/AppIcon';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { openBattles } from '@/lib/campaign/contracts/contractBattles';
-import { useHostConnection } from '@/lib/campaign/hooks/useHostConnection';
-import { useHostsCoopSession } from '@/lib/campaign/hooks/useHostsCoopSession';
+import { useCampaignHostConnection } from '@/lib/campaign/hooks/useHostConnection';
 import {
   getLoadedCampaign,
   renderPendingCampaignPage,
@@ -38,7 +37,6 @@ import {
   contractTermFacts,
 } from '@/pages-modules/gameplay/campaigns/missionContractDisplay';
 import { contractInertReason } from '@/types/campaign/ContractLifecycleRules';
-import { getCoopMatchId } from '@/types/campaign/CoopSession';
 import { MissionStatus } from '@/types/campaign/enums';
 import { IMission, IContract } from '@/types/campaign/Mission';
 import { isContract } from '@/types/campaign/Mission';
@@ -135,6 +133,7 @@ export function MissionCard({
         </div>
       }
     >
+      {notice}
       <div className="text-text-theme-primary flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
         {contract && (
           <>
@@ -183,14 +182,14 @@ export function MissionCard({
             ? [
                 {
                   label: 'Scenarios',
-                  value: `${mission.scenarioIds.length} (deployment available)`,
+                  value: battleOpen
+                    ? mission.scenarioIds.length
+                    : `${mission.scenarioIds.length} (deployment available)`,
                 },
               ]
             : []),
         ]}
       />
-
-      {notice}
 
       {fightable && contract && (
         <ContractBattleList
@@ -202,7 +201,7 @@ export function MissionCard({
 
       {fightable &&
         (contract || (openBattles(mission).length === 0 && !battleOpen)) && (
-          <div className="border-border-theme mt-4 flex flex-wrap justify-end gap-2 border-t pt-3">
+          <div className="border-border-theme mt-4 flex flex-wrap justify-end gap-2 border-t pt-3 empty:hidden">
             {contract && <EndContractButton contract={contract} />}
             {openBattles(mission).length === 0 && !battleOpen && (
               <Link
@@ -231,9 +230,7 @@ export default function MissionsPage(): React.ReactElement {
   const [filter, setFilter] = useState<(typeof FILTERS)[number]['id']>('all');
   const session = shell.campaign?.coopSession;
   const { battles, refresh } = useCoopBattles(shell.campaign?.id, session);
-  const hosts = useHostsCoopSession(session);
-  // A battle waits while its game master is gone.
-  useHostConnection(shell.campaign?.id, hosts ? getCoopMatchId(session) : null);
+  useCampaignHostConnection(shell.campaign);
 
   // Hydration fix — see PT-102 (`src/pages/gameplay/campaigns/index.tsx`).
   // Show loading state during SSR/hydration
