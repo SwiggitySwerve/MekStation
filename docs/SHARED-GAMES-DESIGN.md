@@ -140,7 +140,7 @@ Battles from before step 1 stay readable as they are and are never signed afterw
 - An entry that says "continued by another device or build", and one that says "rewound". Today only the signer changes, and a rewind is kept outside the record.
 - A state fingerprint without sealed choices, or one that is sent only after they are shown.
 - Sign the players' orders.
-- Put into events what still lives beside them: a seat handed to the computer during a battle, and the names of players in a co-op mission.
+- Put into events what still lives beside them: a seat handed to the computer during a battle.
 
 ## Questions for the owner
 

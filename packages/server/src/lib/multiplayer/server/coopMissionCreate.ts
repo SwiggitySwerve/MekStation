@@ -35,6 +35,7 @@ import {
   buildMatchHostBootstrapFromMeta,
   MatchUnitReferenceError,
 } from './matchUnitBootstrap';
+import { namesOfPlayers } from './playerNames';
 import { buildHostSession } from './ServerMatchHostBootstrap';
 
 export function isCoopMissionBody(
@@ -156,6 +157,7 @@ async function runCoopMissionCreate(
         admitted.unitBootstrap,
         admitted.houseRules,
       );
+      const names = await namesOfPlayers(admitted.playerIds);
       const now = new Date().toISOString();
       const proposed: IMatchMeta = {
         matchId,
@@ -189,6 +191,7 @@ async function runCoopMissionCreate(
               ),
             ).sort(),
           ),
+          playerNames: Object.fromEntries(names),
           ...(admitted.assignedCatalogUnits === undefined
             ? {}
             : { assignedCatalogUnits: admitted.assignedCatalogUnits }),

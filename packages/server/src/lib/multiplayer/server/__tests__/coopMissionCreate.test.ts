@@ -5,6 +5,7 @@ import type { ICampaignHostBatchDoors } from '@/lib/multiplayer/server/campaignH
 
 import * as selector from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.forceUnits';
 import { MatchStoreSequenceCollisionError } from '@/lib/multiplayer/server/IMatchStore';
+import { getDefaultPlayerStore } from '@/lib/multiplayer/server/InMemoryPlayerStore';
 import { foldMatchSession } from '@/lib/multiplayer/server/MatchSessionProjector';
 import {
   GameEventType,
@@ -139,6 +140,41 @@ describe('co-op mission create through real auth, SQLite and combat hosts', () =
       ]),
     );
     expect(events).toEqual(host.getSessionForTests().events);
+  });
+
+  it('names the players in the record of the battle', async () => {
+    const players = getDefaultPlayerStore();
+    for (const [{ playerId }, displayName] of [
+      [fixture.host, 'Robin'],
+      // Signed in without a name, so the profile carries the id.
+      [fixture.guest, fixture.guest.playerId],
+    ] as const) {
+      await players.getOrCreatePlayer({
+        playerId,
+        publicKey: 'key',
+        displayName,
+      });
+      await players.updateProfile(playerId, { displayName });
+    }
+
+    const response = await post(fixture.request, fixture.host);
+
+    const { matchId } = MissionReplySchema.parse(response.body);
+    const check = fixture.store.checkMatchRecord(matchId);
+    assert.ok(check.kind === 'intact');
+    expect(check.header.players).toEqual([
+      {
+        playerId: fixture.host.playerId,
+        displayName: 'Robin',
+        side: 'player',
+        unitIds: ['unit-host'],
+      },
+      {
+        playerId: fixture.guest.playerId,
+        side: 'player',
+        unitIds: ['unit-guest'],
+      },
+    ]);
   });
 
   it('excludes a command-HQ contribution from the combat bootstrap', async () => {

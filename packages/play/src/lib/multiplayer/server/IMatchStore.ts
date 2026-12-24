@@ -143,6 +143,8 @@ export interface IMatchCoopMission {
   };
   readonly requestFingerprint: string;
   readonly deployingPlayerIds?: readonly string[];
+  /** Names by player id at the launch; a mission has no seats to hold them. */
+  readonly playerNames?: Readonly<Record<string, string>>;
   /**
    * Roster identity and assigned-copy digest of each bound player built-in,
    * so recovery reads the server's copy instead of today's catalog. Never

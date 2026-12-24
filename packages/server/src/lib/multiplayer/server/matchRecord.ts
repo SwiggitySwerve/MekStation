@@ -40,16 +40,18 @@ export function describeMatchRecord(
   meta: IMatchMeta,
   startedAt: string,
 ): IMatchRecordHeader {
-  const names = new Map(
-    (meta.seats ?? []).flatMap(({ kind, occupant }) =>
-      kind === 'human' && occupant
-        ? [[occupant.playerId, occupant.displayName] as const]
-        : [],
-    ),
+  const seated = (meta.seats ?? []).flatMap(({ kind, occupant }) =>
+    kind === 'human' && occupant ? [occupant] : [],
   );
+  const names = new Map([
+    ...Object.entries(meta.coopMission?.playerNames ?? {}),
+    ...seated.map(
+      ({ playerId, displayName }) => [playerId, displayName] as const,
+    ),
+  ]);
   const playing = new Set([
     ...meta.sideAssignments.map(({ playerId }) => playerId),
-    ...Array.from(names.keys()),
+    ...seated.map(({ playerId }) => playerId),
   ]);
   const bootstrap = meta.unitBootstrap ?? [];
   const owners = matchUnitOwners(
