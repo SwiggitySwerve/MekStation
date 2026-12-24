@@ -1,7 +1,9 @@
 // Owns the PR and Nightly browser-test inventories, retry policies and duration
 // allocation. A timing miss changes a weight only: selection always comes from
 // live tests. A suite may set `split: 'test'` (allocate per test instead of per
-// file) and `fileWeights: true` (weigh by timing.fileMilliseconds).
+// file) and `fileWeights: true` (weigh by timing.fileMilliseconds). `lanes: n`
+// runs a shard's part of the suite as n Playwright runs side by side, each with
+// its own server, port and database; `workers` counts the workers of one lane.
 import crypto from 'node:crypto';
 
 import { median } from '../lib/statistics.mjs';
@@ -10,6 +12,7 @@ export const CI_SUITES = [
   {
     name: 'gates',
     workers: 1,
+    lanes: 3,
     options: ['--retries=0', '--trace=retain-on-failure'],
     split: 'test',
     files: [
@@ -61,7 +64,10 @@ export function suitesForDataSpecs(dataSpecs = []) {
         ...CI_SUITES,
         {
           name: 'data',
+          // Never more workers instead of lanes: the multiplayer and solo
+          // campaign specs fail when they share one server.
           workers: 1,
+          lanes: 3,
           options: [],
           fileWeights: true,
           // Whole files, except one whose independent tests take longer than
@@ -114,7 +120,11 @@ export const prCensusArgs = (suites) => [
   ...UNARMED_ARGS,
 ];
 
-export const prTaskArgs = (suite, list) => [
+export const prTaskArgs = (
+  suite,
+  list,
+  output = `test-results/${suite.name}`,
+) => [
   ...suite.files.map((f) => `e2e/${f}`),
   `--test-list=${list}`,
   '--project=chromium',
@@ -122,7 +132,7 @@ export const prTaskArgs = (suite, list) => [
   ...suite.options,
   ...SNAPSHOT_ARGS,
   ...UNARMED_ARGS,
-  `--output=test-results/${suite.name}`,
+  `--output=${output}`,
 ];
 
 export const nightlyCensusArgs = () => [...SNAPSHOT_ARGS, ...UNARMED_ARGS];
@@ -350,9 +360,10 @@ export function planSuiteShards(tests, timing, shardCount, suites) {
     if (rawDuration === undefined) unknownKeys.push(test.key);
     group.tests.push(test);
     // Weigh by effective wall-clock duration (raw test time divided by the
-    // suite's worker count) so 1-worker gate files balance evenly across shards
-    // alongside 4-worker library and smoke tests.
-    group.milliseconds += (rawDuration ?? fallback) / suite.workers;
+    // tests the suite runs at once) so suites with different lane and worker
+    // counts balance evenly across shards.
+    group.milliseconds +=
+      (rawDuration ?? fallback) / (suite.workers * (suite.lanes ?? 1));
     groups.set(groupKey, group);
   }
   const shards = Array.from({ length: shardCount }, (_, index) => ({
@@ -387,6 +398,33 @@ export function planSuiteShards(tests, timing, shardCount, suites) {
     unknown: unknownKeys.length,
     unknownKeys: unknownKeys.sort(compare),
     shards,
+  };
+}
+
+/**
+ * Split one shard's part of a suite over its lanes with the same planner, so
+ * files that stay whole across shards stay whole here too. Returns one test
+ * list per lane; a lane that would get no test is left out.
+ */
+export function planLanes(task, suite, timing) {
+  const files = new Set(task.tests.map(({ file }) => file));
+  const plan = planSuiteShards(task.tests, timing, suite.lanes ?? 1, [
+    { ...suite, files: suite.files.filter((file) => files.has(file)) },
+  ]);
+  const lanes = shardTestLists(plan).filter((tests) => tests.length);
+  assertShardsCoverCensus(lanes, task.tests);
+  return lanes;
+}
+
+/** Playwright arguments and environment of one lane; a lone lane adds nothing. */
+export function laneInvocation(suite, lane, laneCount, basePort) {
+  const folder = laneCount > 1 ? `/lane-${lane}` : '';
+  return {
+    name: laneCount > 1 ? `${suite.name}-lane-${lane}` : suite.name,
+    output: `test-results/${suite.name}${folder}`,
+    html: `playwright-report-${suite.name}${folder}`,
+    // Steps of 100 from 3600 pass by the reserved port 3773.
+    port: basePort + (lane - 1) * 100,
   };
 }
 
