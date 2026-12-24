@@ -150,16 +150,32 @@
       var(--effects-space, 0px)
   );
   left: calc(
-    max(var(--edge), env(safe-area-inset-left)) + var(--targets-space, 0px)
+    max(var(--edge), env(safe-area-inset-left)) + var(--targets-space, 0px) +
+      max(var(--chips-space, 0px), var(--forces-space, 0px))
   );
 }
 .battle:has([data-testid='compact-targets']) {
   --targets-space: 6.25rem;
 }
+/* The open forces list unfolds over that corner: the key stands beside it. */
+.battle[data-panel='team'] .field [data-testid='map-paint-key'] {
+  --forces-space: calc(var(--unit-name-width) + 4px);
+}
+@container battle (orientation: landscape) {
+  .battle[data-panel='team'] .field [data-testid='map-paint-key'] {
+    --forces-space: calc(var(--unit-name-width) + 50px);
+  }
+}
 @container battle (orientation: portrait) {
   .field [data-testid='map-paint-key'] {
     --key-rows: 2;
     max-width: 7.25rem;
+  }
+  /* The chips of the unit's movement are a column up the left edge. */
+  .battle:has(.effectsRow:not([hidden]) [data-effect])
+    .field
+    [data-testid='map-paint-key'] {
+    --chips-space: 48px;
   }
   /* A column of orders would lift the key onto the units: it goes on top. */
   .battle:has(.systems:not([hidden]) button)

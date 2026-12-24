@@ -5,6 +5,7 @@ import {
   validateSavedDesignIndex,
   type SavedDesignOption,
 } from '@/services/units/savedDesignIndex';
+import { plural } from '@/utils/formatting/plural';
 
 export function SavedDesignPicker({
   loadSavedDesignIndex,
@@ -53,8 +54,8 @@ export function SavedDesignPicker({
         : options.length === 0
           ? 'No saved designs'
           : rejected > 0
-            ? `${rejected} saved designs unavailable`
-            : `${options.length} saved designs ready`;
+            ? `${plural(rejected, 'saved design')} unavailable`
+            : `${plural(options.length, 'saved design')} ready`;
   return (
     <div className="mb-4">
       <h3 className="text-text-theme-primary mb-2 text-sm font-medium">
