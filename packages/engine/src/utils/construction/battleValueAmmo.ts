@@ -260,7 +260,7 @@ const AMMO_WEAPON_TYPE_ALIASES: Record<string, string[]> = {
   'lb-2-x': ['lb-2-x-ac'],
   lrtorpedo: ['lrm-15', 'lrm-10', 'lrm-5', 'lrm-20'],
   srtorpedo: ['srm-6', 'srm-4', 'srm-2'],
-  'ac-10-primitive': ['ac-10'],
+  'ac-10-primitive': ['autocannon-10-primitive-registry'],
   'ac-5-primitive': ['ac-5'],
   'ac-20-primitive': ['ac-20'],
   impammosrm6: ['improved-srm-6'],
