@@ -15,6 +15,7 @@
 
 import React from 'react';
 
+import { AppIcon } from '@/components/ui/AppIcon';
 import { locomotionCostsForMode } from '@/lib/battle-session/planning/movementIntent.composition';
 import {
   MovementType,
@@ -171,7 +172,8 @@ export function CostLedger({
             className="bg-tactical-danger/15 text-tactical-danger rounded px-1.5 text-[11px] leading-5 font-semibold"
             data-testid="movement-cost-ledger-recompute-flag"
           >
-            {'⚠ No valid mode'}
+            <AppIcon name="warning" size="inline" />
+            {' No valid mode'}
           </span>
         )}
       </div>
@@ -226,7 +228,7 @@ export function CostLedger({
                     aria-label={`Remove ${row.label}`}
                     className="text-tactical-text-muted hover:bg-tactical-surface-hover hover:text-tactical-text focus-visible:ring-tactical-primary flex size-11 items-center justify-center rounded focus-visible:ring-1 focus-visible:outline-none pointer-fine:size-5"
                   >
-                    {'×'}
+                    <AppIcon name="close" size="inline" />
                   </button>
                 )}
               </span>

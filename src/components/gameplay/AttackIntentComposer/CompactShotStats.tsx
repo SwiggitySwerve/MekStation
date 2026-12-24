@@ -353,11 +353,13 @@ export function CompactVolleyLedger({
             title={c.detail}
           >
             <ShotIcon symbol={c.id} />
-            {c.state === 'safe'
-              ? '✓'
-              : c.state === 'auto'
-                ? '!'
-                : c.targetNumber + '+'}
+            {c.state === 'safe' ? (
+              <AppIcon name="check" size="inline" />
+            ) : c.state === 'auto' ? (
+              '!'
+            ) : (
+              c.targetNumber + '+'
+            )}
           </small>
         ))}
       </span>

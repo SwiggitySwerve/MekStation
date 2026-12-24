@@ -2,7 +2,7 @@ import React from 'react';
 
 import type { IContact, ContactStatus } from '@/types/vault';
 
-import { SvgIcon } from '@/components/ui/SvgIcon';
+import { AppIcon } from '@/components/ui/AppIcon';
 
 // =============================================================================
 // Shared Types
@@ -115,54 +115,6 @@ export function getAvatarColor(id: string): string {
 }
 
 // =============================================================================
-// Shared Icons
-// =============================================================================
-
-export function UserPlusIcon({
-  className = '',
-}: {
-  className?: string;
-}): React.ReactElement {
-  return (
-    <SvgIcon
-      xmlns="http://www.w3.org/2000/svg"
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-      className={className}
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        d="M19 7.5v3m0 0v3m0-3h3m-3 0h-3m-2.25-4.125a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zM4 19.235v-.11a6.375 6.375 0 0112.75 0v.109A12.318 12.318 0 0110.374 21c-2.331 0-4.512-.645-6.374-1.766z"
-      />
-    </SvgIcon>
-  );
-}
-
-export function ShieldCheckIcon({
-  className = '',
-}: {
-  className?: string;
-}): React.ReactElement {
-  return (
-    <SvgIcon
-      xmlns="http://www.w3.org/2000/svg"
-      fill="none"
-      viewBox="0 0 24 24"
-      stroke="currentColor"
-      className={className}
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z"
-      />
-    </SvgIcon>
-  );
-}
-
-// =============================================================================
 // Contact Filter Stats
 // =============================================================================
 
@@ -187,7 +139,7 @@ export function ContactFilterStats({
         </span>
       </div>
       <div className="bg-surface-base/30 border-border-theme-subtle flex items-center gap-2 rounded-lg border px-4 py-2">
-        <ShieldCheckIcon className="h-4 w-4 text-emerald-400" />
+        <AppIcon name="shield-check" className="text-emerald-400" />
         <span className="text-text-theme-secondary text-sm">
           <span className="text-text-theme-primary font-medium">
             {trustedCount}

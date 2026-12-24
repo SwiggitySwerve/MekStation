@@ -16,7 +16,7 @@ import React, {
   useMemo,
 } from 'react';
 
-import { SvgIcon } from '@/components/ui/SvgIcon';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { logger } from '@/utils/logger';
 
 // =============================================================================
@@ -121,70 +121,10 @@ const VARIANT_STYLES: Record<
  * Variant icons
  */
 const VARIANT_ICONS: Record<ToastVariant, React.ReactNode> = {
-  success: (
-    <SvgIcon
-      size="control"
-      className="h-5 w-5"
-      fill="none"
-      stroke="currentColor"
-      viewBox="0 0 24 24"
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={2}
-        d="M5 13l4 4L19 7"
-      />
-    </SvgIcon>
-  ),
-  error: (
-    <SvgIcon
-      size="control"
-      className="h-5 w-5"
-      fill="none"
-      stroke="currentColor"
-      viewBox="0 0 24 24"
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={2}
-        d="M6 18L18 6M6 6l12 12"
-      />
-    </SvgIcon>
-  ),
-  warning: (
-    <SvgIcon
-      size="control"
-      className="h-5 w-5"
-      fill="none"
-      stroke="currentColor"
-      viewBox="0 0 24 24"
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={2}
-        d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-      />
-    </SvgIcon>
-  ),
-  info: (
-    <SvgIcon
-      size="control"
-      className="h-5 w-5"
-      fill="none"
-      stroke="currentColor"
-      viewBox="0 0 24 24"
-    >
-      <path
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        strokeWidth={2}
-        d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-      />
-    </SvgIcon>
-  ),
+  success: <AppIcon name="check" />,
+  error: <AppIcon name="close" />,
+  warning: <AppIcon name="warning" />,
+  info: <AppIcon name="info" />,
 };
 
 // =============================================================================
@@ -297,20 +237,7 @@ function Toast({
         className={`col-start-3 row-start-1 -my-2.5 -mr-2.5 flex h-11 w-11 flex-shrink-0 items-center justify-center rounded !p-0 transition-colors hover:bg-white/10 ${styles.text}`}
         aria-label="Dismiss notification"
       >
-        <SvgIcon
-          size="inline"
-          className="h-4 w-4"
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2}
-            d="M6 18L18 6M6 6l12 12"
-          />
-        </SvgIcon>
+        <AppIcon name="close" size="inline" />
       </button>
     </div>
   );

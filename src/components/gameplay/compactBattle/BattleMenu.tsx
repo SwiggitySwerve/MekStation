@@ -59,22 +59,10 @@ export function BattleFullscreenButton({
           }
           onClick={toggleFullscreen}
         >
-          <svg
-            aria-hidden="true"
-            viewBox="0 0 24 24"
-            className="inline-block size-4"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-          >
-            <path
-              d={
-                fullscreen.active
-                  ? 'M21 10h-7V3m0 7 7-7M3 14h7v7m0-7-7 7'
-                  : 'M14 3h7v7M21 3l-6.5 6.5M10 21H3v-7M3 21l6.5-6.5'
-              }
-            />
-          </svg>
+          <AppIcon
+            name={fullscreen.active ? 'fullscreen-exit' : 'fullscreen'}
+            size="inline"
+          />
           {!iconOnly && (
             <span>
               {fullscreen.active ? 'Exit fullscreen' : 'Enter fullscreen'}

@@ -13,7 +13,7 @@ import {
   QuickGameResults,
 } from '@/components/quickgame';
 import { Button, Card } from '@/components/ui';
-import { SvgIcon } from '@/components/ui/SvgIcon';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { QuickGamePlay } from '@/pages-modules/gameplay/quick/QuickGamePlay';
 import { useQuickGameSelector } from '@/stores/useQuickGameStore';
 import { QuickGameStep } from '@/types/quickgame';
@@ -64,20 +64,7 @@ function StepIndicator({
                 }`}
               >
                 {isCompleted ? (
-                  <SvgIcon
-                    size="inline"
-                    className="h-4 w-4"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M5 13l4 4L19 7"
-                    />
-                  </SvgIcon>
+                  <AppIcon name="check" size="inline" />
                 ) : (
                   index + 1
                 )}
@@ -115,20 +102,7 @@ function WelcomeScreen({ onStart }: WelcomeScreenProps): React.ReactElement {
       <Card className="w-full max-w-lg p-8 text-center">
         <div className="mb-6">
           <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-cyan-500/20">
-            <SvgIcon
-              size="feature"
-              className="h-8 w-8 text-cyan-400"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M13 10V3L4 14h7v7l9-11h-7z"
-              />
-            </SvgIcon>
+            <AppIcon name="quick" size="feature" className="text-cyan-400" />
           </div>
           <h1 className="mb-2 text-2xl font-bold text-white">Quick Game</h1>
           <p className="text-text-theme-secondary">
@@ -140,20 +114,11 @@ function WelcomeScreen({ onStart }: WelcomeScreenProps): React.ReactElement {
         <div className="mb-8 space-y-3 text-left">
           <div className="flex items-start gap-3">
             <div className="mt-0.5 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded bg-emerald-500/20">
-              <SvgIcon
+              <AppIcon
+                name="check"
                 size="inline"
-                className="h-4 w-4 text-emerald-400"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M5 13l4 4L19 7"
-                />
-              </SvgIcon>
+                className="text-emerald-400"
+              />
             </div>
             <div>
               <p className="text-sm font-medium text-white">
@@ -166,20 +131,11 @@ function WelcomeScreen({ onStart }: WelcomeScreenProps): React.ReactElement {
           </div>
           <div className="flex items-start gap-3">
             <div className="mt-0.5 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded bg-emerald-500/20">
-              <SvgIcon
+              <AppIcon
+                name="check"
                 size="inline"
-                className="h-4 w-4 text-emerald-400"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M5 13l4 4L19 7"
-                />
-              </SvgIcon>
+                className="text-emerald-400"
+              />
             </div>
             <div>
               <p className="text-sm font-medium text-white">
@@ -192,20 +148,11 @@ function WelcomeScreen({ onStart }: WelcomeScreenProps): React.ReactElement {
           </div>
           <div className="flex items-start gap-3">
             <div className="mt-0.5 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded bg-emerald-500/20">
-              <SvgIcon
+              <AppIcon
+                name="check"
                 size="inline"
-                className="h-4 w-4 text-emerald-400"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M5 13l4 4L19 7"
-                />
-              </SvgIcon>
+                className="text-emerald-400"
+              />
             </div>
             <div>
               <p className="text-sm font-medium text-white">Session replay</p>
@@ -333,20 +280,7 @@ export default function QuickGamePage(): React.ReactElement {
                 className="text-text-theme-secondary transition-colors hover:text-white"
                 aria-label="Back to games"
               >
-                <SvgIcon
-                  size="control"
-                  className="h-5 w-5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M10 19l-7-7m0 0l7-7m-7 7h18"
-                  />
-                </SvgIcon>
+                <AppIcon name="arrow-left" />
               </button>
               <h1 className="text-lg font-semibold text-white">Quick Game</h1>
             </div>
@@ -368,20 +302,7 @@ export default function QuickGamePage(): React.ReactElement {
                 className="text-red-400 hover:text-red-300"
                 aria-label="Dismiss error"
               >
-                <SvgIcon
-                  size="inline"
-                  className="h-4 w-4"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M6 18L18 6M6 6l12 12"
-                  />
-                </SvgIcon>
+                <AppIcon name="close" size="inline" />
               </button>
             </div>
           </div>

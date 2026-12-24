@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import React, { ReactElement, useRef, useEffect } from 'react';
 
-import { ChevronDownIcon } from './icons/NavigationIcons';
+import { AppIcon } from '@/components/ui/AppIcon';
 
 export interface NavItemConfig {
   href: string;
@@ -87,7 +87,8 @@ export function DropdownMenu({
       >
         {icon && <span className="h-5 w-5">{icon}</span>}
         {!iconOnly && <span>{label}</span>}
-        <ChevronDownIcon
+        <AppIcon
+          name="chevron-down"
           className={`h-3 w-3 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
         />
       </button>

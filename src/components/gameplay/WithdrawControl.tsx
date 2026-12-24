@@ -15,6 +15,8 @@
 
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 
+import { AppIcon } from '@/components/ui/AppIcon';
+
 // =============================================================================
 // Types
 // =============================================================================
@@ -30,42 +32,6 @@ const WITHDRAW_EDGES: readonly WithdrawEdge[] = [
 ];
 
 const IRREVERSIBLE_NOTE = 'Withdrawal cannot be cancelled once declared.';
-
-/** Exit arrow: marks withdrawal as a unit leaving the map. */
-function WithdrawIcon(): React.ReactElement {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 16 16"
-      className="size-3.5 shrink-0"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M6 3H3.5v10H6M9.5 5l3 3-3 3M12.5 8H6.5" />
-    </svg>
-  );
-}
-
-/** Warning triangle beside the permanence note. */
-function WarningIcon(): React.ReactElement {
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 16 16"
-      className="mt-px size-3.5 shrink-0"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M8 2.5 14 13H2L8 2.5ZM8 6.5v3M8 11.25v.01" />
-    </svg>
-  );
-}
 
 export interface WithdrawControlProps {
   /** Unit this control declares withdrawal for. */
@@ -169,7 +135,7 @@ export function WithdrawControl({
           className="text-tactical-danger flex items-start gap-1.5 text-xs leading-snug"
           data-testid="withdraw-irreversible-note"
         >
-          <WarningIcon />
+          <AppIcon name="warning" size="inline" className="mt-px" />
           <span>{IRREVERSIBLE_NOTE}</span>
         </p>
         <button
@@ -181,7 +147,7 @@ export function WithdrawControl({
           aria-describedby={noteId}
           className="border-tactical-danger/80 bg-tactical-danger/20 text-tactical-danger hover:bg-tactical-danger/30 focus-visible:ring-tactical-primary/70 inline-flex min-h-11 items-center justify-center gap-1.5 rounded-md border px-3 text-[13px] font-semibold transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 lg:pointer-fine:min-h-9"
         >
-          <WithdrawIcon />
+          <AppIcon name="sign-out" size="inline" />
           <span>
             Withdraw <span className="capitalize">{selectedEdge}</span>
           </span>
@@ -239,7 +205,7 @@ export function WithdrawDisclosure({
         className="border-tactical-warning/45 text-tactical-warning hover:border-tactical-warning/80 hover:bg-tactical-warning/10 focus-visible:ring-tactical-primary/70 aria-expanded:border-tactical-warning/80 aria-expanded:bg-tactical-warning/10 inline-flex min-h-11 items-center gap-1.5 rounded-md border px-2.5 text-[13px] font-medium whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:outline-none lg:pointer-fine:min-h-9"
         data-testid="withdraw-disclosure-toggle"
       >
-        <WithdrawIcon />
+        <AppIcon name="sign-out" size="inline" />
         Withdraw…
       </button>
       <div

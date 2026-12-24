@@ -18,6 +18,7 @@
 
 import React from 'react';
 
+import { AppIcon } from '@/components/ui/AppIcon';
 import { useBattleArmorStore } from '@/stores/useBattleArmorStore';
 import { BattleArmorWeightClass } from '@/types/unit/PersonnelInterfaces';
 
@@ -120,14 +121,13 @@ export function BattleArmorPipGrid({
                   className="text-amber-400"
                   title="Squad leader"
                   aria-label="Squad leader"
-                  style={{ fontSize: 10 }}
                 >
-                  ★
+                  <AppIcon name="star" size="inline" className="block" />
                 </span>
               )}
               {i !== 0 && (
                 // Spacer to keep columns aligned
-                <span style={{ fontSize: 10, visibility: 'hidden' }}>★</span>
+                <span className="h-4" />
               )}
 
               {/* Pip column — delegates to shared primitive */}

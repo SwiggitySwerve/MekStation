@@ -7,8 +7,6 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import type { ReplayProjection } from './GameReplayPage.types';
 import type { IReplayBattleRules } from './replayBattleRules';
 
-import { BackIcon, HelpIcon } from './GameReplayPage.icons';
-
 interface ReplayHeaderProps {
   readonly gameId: string;
   readonly replaySourceLabel: string | null;
@@ -70,7 +68,7 @@ export function ReplayHeader({
           className="text-text-theme-secondary hover:text-text-theme-primary touch-target flex flex-shrink-0 items-center justify-center rounded-lg transition-colors"
           aria-label="Back to game details"
         >
-          <BackIcon />
+          <AppIcon name="arrow-left" />
         </Link>
         <div className="flex min-w-0 flex-col sm:flex-row sm:items-center sm:gap-4">
           <h1
@@ -115,7 +113,7 @@ export function ReplayHeader({
           aria-label="Show keyboard shortcuts"
           aria-expanded={showKeyboardHelp}
         >
-          <HelpIcon />
+          <AppIcon name="help" />
         </button>
         {onOpenDetails && (
           <button

@@ -26,7 +26,7 @@ import React from 'react';
 
 import { ModalOverlay } from '@/components/customizer/dialogs/ModalOverlay';
 import { cs } from '@/components/customizer/styles';
-import { SvgIcon } from '@/components/ui/SvgIcon';
+import { AppIcon } from '@/components/ui/AppIcon';
 
 export interface DialogTemplateProps {
   /** Use the native centered top layer above an existing modal. */
@@ -119,21 +119,7 @@ export function DialogTemplate({
             aria-label="Close dialog"
             disabled={preventClose}
           >
-            <SvgIcon
-              size="control"
-              className="h-5 w-5"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-              aria-hidden="true"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M6 18L18 6M6 6l12 12"
-              />
-            </SvgIcon>
+            <AppIcon name="close" />
           </button>
         )}
       </div>

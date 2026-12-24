@@ -3,14 +3,7 @@ import React, { useState } from 'react';
 
 import { CompendiumLayout } from '@/components/compendium';
 import { RULE_SECTIONS } from '@/components/compendium/compendium.constants';
-import {
-  SearchIcon,
-  EquipmentIcon,
-  MechIcon,
-  ArrowIcon,
-  ChartIcon,
-  BookIcon,
-} from '@/components/compendium/CompendiumIcons';
+import { AppIcon } from '@/components/ui/AppIcon';
 
 export default function CompendiumPage(): React.ReactElement {
   const [searchQuery, setSearchQuery] = useState('');
@@ -22,7 +15,10 @@ export default function CompendiumPage(): React.ReactElement {
   // Header actions with search
   const headerActions = (
     <div className="relative w-full sm:w-auto">
-      <SearchIcon className="text-text-theme-secondary absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2" />
+      <AppIcon
+        name="search"
+        className="text-text-theme-secondary absolute top-1/2 left-3 -translate-y-1/2"
+      />
       <input
         type="search"
         placeholder="Filter rule sections…"
@@ -77,9 +73,12 @@ export default function CompendiumPage(): React.ReactElement {
               <div className="relative z-10 flex h-full flex-col justify-between">
                 <div className="flex items-start justify-between">
                   <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/20 p-3 text-emerald-400">
-                    <MechIcon />
+                    <AppIcon name="mech" />
                   </div>
-                  <ArrowIcon className="h-5 w-5 text-emerald-500/50 transition-all group-hover:translate-x-1 group-hover:text-emerald-400" />
+                  <AppIcon
+                    name="arrow-right"
+                    className="text-emerald-500/50 transition-all group-hover:translate-x-1 group-hover:text-emerald-400"
+                  />
                 </div>
                 <div>
                   <h3 className="text-text-theme-primary text-xl font-bold transition-colors group-hover:text-emerald-300">
@@ -117,9 +116,12 @@ export default function CompendiumPage(): React.ReactElement {
               <div className="relative z-10 flex h-full flex-col justify-between">
                 <div className="flex items-start justify-between">
                   <div className="rounded-xl border border-cyan-500/30 bg-cyan-500/20 p-3 text-cyan-400">
-                    <EquipmentIcon />
+                    <AppIcon name="equipment" />
                   </div>
-                  <ArrowIcon className="h-5 w-5 text-cyan-500/50 transition-all group-hover:translate-x-1 group-hover:text-cyan-400" />
+                  <AppIcon
+                    name="arrow-right"
+                    className="text-cyan-500/50 transition-all group-hover:translate-x-1 group-hover:text-cyan-400"
+                  />
                 </div>
                 <div>
                   <h3 className="text-text-theme-primary text-xl font-bold transition-colors group-hover:text-cyan-300">
@@ -150,7 +152,7 @@ export default function CompendiumPage(): React.ReactElement {
               <div className="relative z-10">
                 <div className="mb-5 flex items-center gap-3">
                   <div className="rounded-lg bg-amber-500/20 p-2 text-amber-400">
-                    <ChartIcon />
+                    <AppIcon name="document" />
                   </div>
                   <h3 className="text-sm font-semibold tracking-wider text-amber-400 uppercase">
                     Quick Reference
@@ -205,7 +207,7 @@ export default function CompendiumPage(): React.ReactElement {
             <div className="mb-5 flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <div className="rounded-lg bg-rose-500/20 p-2 text-rose-400">
-                  <BookIcon />
+                  <AppIcon name="book" />
                 </div>
                 <h3 className="text-text-theme-secondary text-sm font-semibold tracking-wider uppercase">
                   Construction Rules
@@ -216,7 +218,7 @@ export default function CompendiumPage(): React.ReactElement {
                 className="text-text-theme-muted hover:text-accent flex items-center gap-1 text-xs transition-colors"
               >
                 View all
-                <ArrowIcon className="h-3 w-3" />
+                <AppIcon name="arrow-right" />
               </Link>
             </div>
 

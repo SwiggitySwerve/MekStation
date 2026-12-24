@@ -4,6 +4,7 @@
  */
 import type { IUnitGameState } from '@/types/gameplay';
 
+import { AppIcon } from '@/components/ui/AppIcon';
 import { infantryKind } from '@/utils/gameplay/infantry/identity';
 import { trooperLocation } from '@/utils/gameplay/infantry/smallUnitLocations';
 
@@ -84,7 +85,9 @@ function TrooperRows({
                 {trooper.armorRemaining} / {max}
               </span>
             ) : (
-              <span className="font-bold text-red-400">✕ Dead</span>
+              <span className="font-bold text-red-400">
+                <AppIcon name="close" size="inline" /> Dead
+              </span>
             )}
           </li>
         );

@@ -1,8 +1,9 @@
 import React from 'react';
 
+import { AppIcon } from '@/components/ui/AppIcon';
+
 import type { MapView3dToggleState } from './HexMapDisplay.types';
 
-import { OrbitIcon, IsometricIcon } from './HexMapDisplay.controlIcons';
 import {
   controlButtonClass,
   TOOLBAR_PANEL_CLASS,
@@ -37,7 +38,7 @@ export function View3dToggleButton({
       data-testid="battle-view-3d-toggle"
       data-control-tone={tone}
     >
-      {iconOnly && <OrbitIcon />}
+      {iconOnly && <AppIcon name="orbit" />}
       <span
         className={iconOnly ? 'sr-only' : undefined}
         data-testid="battle-view-3d-toggle-label"
@@ -82,7 +83,7 @@ export function OrbitReturnButton({
       data-testid="orbit-return-tabletop"
       data-control-tone="idle"
     >
-      {iconOnly ? <IsometricIcon /> : 'Back to Tabletop'}
+      {iconOnly ? <AppIcon name="isometric" /> : 'Back to Tabletop'}
     </button>
   );
 }

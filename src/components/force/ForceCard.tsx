@@ -8,7 +8,7 @@
 import React from 'react';
 
 import { Card, Badge } from '@/components/ui';
-import { SvgIcon } from '@/components/ui/SvgIcon';
+import { AppIcon } from '@/components/ui/AppIcon';
 import {
   IForce,
   IForceSummary,
@@ -196,20 +196,7 @@ export function ForceCard({
         {/* Arrow indicator */}
         {onClick && (
           <div className="flex-shrink-0 opacity-0 transition-opacity group-hover:opacity-100">
-            <SvgIcon
-              size="control"
-              className="text-text-theme-muted h-5 w-5"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M9 5l7 7-7 7"
-              />
-            </SvgIcon>
+            <AppIcon name="chevron-right" className="text-text-theme-muted" />
           </div>
         )}
       </div>

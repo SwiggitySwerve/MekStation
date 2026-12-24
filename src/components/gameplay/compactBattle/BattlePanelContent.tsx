@@ -7,7 +7,6 @@ import { isEarlyPhysical } from '@/utils/gameplay/physicalTiming';
 import type { ComposerNextStep } from '../MovementIntentComposer/movementDecision';
 import type { IBattleControlsProps } from './PlayableBattle';
 
-import { MinimapIcon } from '../HexMapDisplay/HexMapDisplay.controlIcons';
 import { ShellSlot } from '../TacticalCommandShell';
 import { PassActivation } from '../TacticalTurnRail/PassActivation';
 import {
@@ -292,7 +291,7 @@ export function BattlePanelContent({
               aria-pressed={controls.minimapVisible}
               onClick={controls.handleToggleMinimap}
             >
-              <MinimapIcon />
+              <AppIcon name="minimap" />
             </button>
           )}
         </div>

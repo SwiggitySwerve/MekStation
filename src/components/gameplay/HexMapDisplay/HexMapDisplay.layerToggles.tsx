@@ -7,19 +7,12 @@ import React from 'react';
 
 import type { MapLayerId } from '@/types/gameplay';
 
+import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
+
 import type { IOverlayLayerAvailability } from './HexMapDisplay.optionalLayers';
 import type { MapInteractionState } from './useMapInteraction';
 
 import { COVER_LAYER_GUIDE } from './coverLayerGuide';
-import {
-  CoverIcon,
-  ElevationIcon,
-  FiringArcIcon,
-  LosIcon,
-  MovementIcon,
-  ObjectivesIcon,
-  SensorsIcon,
-} from './HexMapDisplay.controlIcons';
 import { controlButtonClass } from './HexMapDisplay.controlParts';
 
 type OverlayToggleProjectionChannel =
@@ -84,7 +77,7 @@ export interface ILayerToggleSpec {
    * accessible name whether the label is shown or hidden.
    */
   readonly name: string;
-  readonly Icon: () => React.ReactElement;
+  readonly icon: AppIconName;
   readonly visible: (interaction: MapInteractionState) => boolean;
   readonly toggle: (interaction: MapInteractionState) => void;
 }
@@ -101,7 +94,7 @@ export const LAYER_TOGGLES: readonly ILayerToggleSpec[] = [
     description:
       'Shows extra MP to enter terrain above the normal cost. Plan a move to see the total MP for the route.',
     name: 'Movement',
-    Icon: MovementIcon,
+    icon: 'movement',
     visible: (i) => i.showMovementOverlay,
     toggle: (i) => i.setShowMovementOverlay((v) => !v),
   },
@@ -115,7 +108,7 @@ export const LAYER_TOGGLES: readonly ILayerToggleSpec[] = [
     description:
       'Zoom in to see climbs and drops from the selected unit’s elevation. With no selection, heights are relative to level zero.',
     name: 'Elevation',
-    Icon: ElevationIcon,
+    icon: 'elevation',
     visible: (i) => i.showElevationBadges,
     toggle: (i) => i.setShowElevationBadges((v) => !v),
   },
@@ -128,7 +121,7 @@ export const LAYER_TOGGLES: readonly ILayerToggleSpec[] = [
     title: 'Cover from terrain',
     description: COVER_LAYER_GUIDE,
     name: 'Cover',
-    Icon: CoverIcon,
+    icon: 'cover',
     visible: (i) => i.showCoverOverlay,
     toggle: (i) => i.setShowCoverOverlay((v) => !v),
   },
@@ -142,7 +135,7 @@ export const LAYER_TOGGLES: readonly ILayerToggleSpec[] = [
     description:
       "Shows the selected friendly unit's front, side and rear arcs. A separate range check determines which weapons can fire.",
     name: 'Firing arcs',
-    Icon: FiringArcIcon,
+    icon: 'firing-arc',
     visible: (i) => i.showFiringArcOverlay,
     toggle: (i) => i.setShowFiringArcOverlay((v) => !v),
   },
@@ -156,7 +149,7 @@ export const LAYER_TOGGLES: readonly ILayerToggleSpec[] = [
     description:
       'While moving, yellow shows sight from your planned hex. Dots mean partial sight. When shooting, hover or tap to check a blocked line.',
     name: 'Line of sight',
-    Icon: LosIcon,
+    icon: 'eye',
     visible: (i) => i.showLOSOverlay,
     toggle: (i) => i.setShowLOSOverlay((v) => !v),
   },
@@ -172,7 +165,7 @@ const OBJECTIVES_TOGGLE: ILayerToggleSpec = {
   title: 'Objective markers',
   description: 'Shows objective hexes and which side controls each one.',
   name: 'Objectives',
-  Icon: ObjectivesIcon,
+  icon: 'objective',
   visible: (i) => i.layerState.objectives.visible,
   toggle: (i) => i.setLayerVisibility('objectives', (v) => !v),
 };
@@ -186,7 +179,7 @@ const SENSORS_TOGGLE: ILayerToggleSpec = {
   title: 'Sensor ranges',
   description: "Rings show how far each visible unit's sensors reach.",
   name: 'Sensors',
-  Icon: SensorsIcon,
+  icon: 'sensors',
   visible: (i) => i.layerState.sensors.visible,
   toggle: (i) => i.setLayerVisibility('sensors', (v) => !v),
 };
@@ -226,7 +219,6 @@ export function LayerToggle({
   const descriptionId = React.useId();
   const visible = spec.visible(interaction);
   const tone = visible ? 'layer-active' : 'idle';
-  const { Icon } = spec;
   return (
     <>
       <button
@@ -249,7 +241,7 @@ export function LayerToggle({
           spec.surface,
         )}
       >
-        <Icon />
+        <AppIcon name={spec.icon} />
         {showName && (
           <span className="whitespace-nowrap" aria-hidden="true">
             {spec.name}

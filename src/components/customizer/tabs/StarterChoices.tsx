@@ -1,5 +1,7 @@
 import React, { useId } from 'react';
 
+import { AppIcon } from '@/components/ui/AppIcon';
+
 interface IStarterChoice<T> {
   value: T;
   name: string;
@@ -48,12 +50,11 @@ export function StarterChoices<T>({
             />
             <span>
               {value === selected && (
-                <span
-                  aria-hidden="true"
-                  className="absolute top-0.5 right-1 text-[10px] leading-none"
-                >
-                  ✓
-                </span>
+                <AppIcon
+                  name="check"
+                  size="inline"
+                  className="absolute top-0.5 right-0.5"
+                />
               )}
               {name}
             </span>

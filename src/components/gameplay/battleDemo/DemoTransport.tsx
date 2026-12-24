@@ -2,8 +2,7 @@
  */
 import React, { useEffect, useRef } from 'react';
 
-import { AppIcon } from '@/components/ui/AppIcon';
-import { SvgIcon } from '@/components/ui/SvgIcon';
+import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
 
 import type { IDemoPlayback, IDemoStep } from './types';
 
@@ -27,23 +26,6 @@ const BUTTON_CLASS =
 
 const PRIMARY_CLASS =
   'inline-flex size-[44px] [@media(min-width:64rem)_and_(min-height:37.5rem)_and_(pointer:fine)]:size-9 shrink-0 p-0! items-center justify-center rounded-full bg-accent text-on-accent transition-colors hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface-raised';
-
-const glyphs = {
-  play: <path d="M7 4.5v15l12.5-7.5L7 4.5Z" fill="currentColor" />,
-  pause: <path d="M6.5 4.5h4v15h-4zM13.5 4.5h4v15h-4z" fill="currentColor" />,
-  previous: <path d="M6 5v14M19 5l-9 7 9 7V5Z" />,
-  next: <path d="M18 5v14M5 5l9 7-9 7V5Z" />,
-  restart: <path d="M3 12a9 9 0 1 0 3-6.7M3 4v5h5" />,
-  replay: <path d="M20 12a8 8 0 1 1-2.3-5.7M20 4v5h-5M10 9v6l5-3-5-3Z" />,
-  loop: (
-    <path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3" />
-  ),
-  holdAtEnd: <path d="M3 12h10M9 7l5 5-5 5M18 5v14M21 5v14" />,
-} as const;
-
-function Glyph({ name }: { readonly name: keyof typeof glyphs }) {
-  return <SvgIcon size="toolbar">{glyphs[name]}</SvgIcon>;
-}
 
 /** Keys reach the demo only when nothing else on the page is focused. */
 function isUnclaimedKeyTarget(target: EventTarget | null): boolean {
@@ -146,7 +128,7 @@ function StepProgressSlider({
 /** The same commands are inline on a wide display and named in the phone sheet. */
 function extraControls(playback: IDemoPlayback, labelled: boolean) {
   const button = (
-    icon: keyof typeof glyphs,
+    icon: AppIconName,
     label: string,
     activate: () => void,
     pressed?: boolean,
@@ -164,7 +146,7 @@ function extraControls(playback: IDemoPlayback, labelled: boolean) {
             ' aria-pressed:bg-accent-muted aria-pressed:text-text-theme-primary'
       }
     >
-      <Glyph name={icon} />
+      <AppIcon name={icon} size="toolbar" />
       {labelled && (
         <>
           {label}
@@ -192,7 +174,7 @@ function extraControls(playback: IDemoPlayback, labelled: boolean) {
       playback.loop,
     ),
     hold: button(
-      'holdAtEnd',
+      'hold-at-end',
       'Pause at step end',
       () => playback.setPauseAtStepEnd(!playback.pauseAtStepEnd),
       playback.pauseAtStepEnd,
@@ -268,7 +250,7 @@ export function DemoTransport({
           if (!disabled) playback.playStep(index);
         }}
       >
-        <Glyph name={back ? 'previous' : 'next'} />
+        <AppIcon name={back ? 'step-back' : 'step-forward'} size="toolbar" />
       </button>
     );
   };
@@ -286,7 +268,7 @@ export function DemoTransport({
         className={PRIMARY_CLASS}
         onClick={playback.toggle}
       >
-        <Glyph name={playback.playing ? 'pause' : 'play'} />
+        <AppIcon name={playback.playing ? 'pause' : 'play'} size="toolbar" />
       </button>
       {stepButton(1)}
     </div>

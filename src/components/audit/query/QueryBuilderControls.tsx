@@ -2,14 +2,13 @@ import React from 'react';
 
 import type { IEventQueryFilters } from '@/types/events';
 
+import { AppIcon } from '@/components/ui/AppIcon';
 import { Button } from '@/components/ui/Button';
-import { SvgIcon } from '@/components/ui/SvgIcon';
 
 import type { getActiveFilters } from './queryBuilder.helpers';
 
 import { FilterChip } from './FilterChip';
 import { formatEventType } from './queryBuilder.helpers';
-import { SearchIcon, ClearIcon } from './QueryBuilderIcons';
 
 type ActiveFilter = ReturnType<typeof getActiveFilters>[number];
 
@@ -56,19 +55,7 @@ export function RootEventsToggle({
           } `}
         >
           {isActive && (
-            <SvgIcon
-              size="inline"
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 20 20"
-              fill="currentColor"
-              className="text-surface-deep h-3 w-3"
-            >
-              <path
-                fillRule="evenodd"
-                d="M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.143Z"
-                clipRule="evenodd"
-              />
-            </SvgIcon>
+            <AppIcon name="check" size="inline" className="text-surface-deep" />
           )}
         </span>
         Root Events Only
@@ -160,7 +147,7 @@ export function QueryBuilderActions({
         type="submit"
         variant="primary"
         isLoading={isLoading}
-        leftIcon={<SearchIcon />}
+        leftIcon={<AppIcon name="search" size="inline" />}
       >
         Search Events
       </Button>
@@ -168,7 +155,7 @@ export function QueryBuilderActions({
         type="button"
         variant="ghost"
         onClick={onClear}
-        leftIcon={<ClearIcon />}
+        leftIcon={<AppIcon name="close" size="inline" />}
         disabled={!hasActiveFilters}
       >
         Clear All

@@ -114,7 +114,14 @@ function EquipmentBrowserContent({
     >
       <span className={workbenchStyles.catalogSortLabel}>{label}</span>
       <span aria-hidden="true" className={workbenchStyles.catalogSortArrow}>
-        {sortColumn === column && sortDirection === 'desc' ? '▼' : '▲'}
+        <AppIcon
+          name={
+            sortColumn === column && sortDirection === 'desc'
+              ? 'chevron-down'
+              : 'chevron-up'
+          }
+          size="inline"
+        />
       </span>
     </Button>
   );

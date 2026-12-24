@@ -7,6 +7,8 @@ import type {
   IForceSnapshotSummary,
 } from '@/lib/campaign/hooks/useCampaignDashboardSummary';
 
+import { AppIcon } from '@/components/ui/AppIcon';
+
 import { DashboardCard } from './CampaignDashboardCardShell';
 
 export interface IForceSnapshotCardProps {
@@ -109,7 +111,7 @@ export function ActiveContractCard({
           href={`/gameplay/campaigns/${campaignId}/missions`}
           className="text-xs text-sky-400 hover:text-sky-200"
         >
-          View missions →
+          View Missions <AppIcon name="arrow-right" size="inline" />
         </Link>
       }
     >
@@ -158,7 +160,7 @@ export function FinancesCard({
           href={`/gameplay/campaigns/${campaignId}/finances`}
           className="text-xs text-sky-400 hover:text-sky-200"
         >
-          View ledger →
+          View Ledger <AppIcon name="arrow-right" size="inline" />
         </Link>
       }
     >

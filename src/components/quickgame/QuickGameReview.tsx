@@ -4,7 +4,7 @@
  */
 
 import { Button, Card } from '@/components/ui';
-import { SvgIcon } from '@/components/ui/SvgIcon';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { describeBattleConditions } from '@/constants/scenario/battleConditions';
 import { BATTLE_SETUP_RULES } from '@/constants/scenario/battleSetupRules';
 import { getAppliedModifiers } from '@/constants/scenario/modifiers';
@@ -176,50 +176,11 @@ function ModifierDisplay(): React.ReactElement {
                 }`}
               >
                 {modifier.effect === 'positive' ? (
-                  <SvgIcon
-                    size="inline"
-                    className="h-3 w-3"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M5 13l4 4L19 7"
-                    />
-                  </SvgIcon>
+                  <AppIcon name="check" size="inline" />
                 ) : modifier.effect === 'negative' ? (
-                  <SvgIcon
-                    size="inline"
-                    className="h-3 w-3"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M6 18L18 6M6 6l12 12"
-                    />
-                  </SvgIcon>
+                  <AppIcon name="close" size="inline" />
                 ) : (
-                  <SvgIcon
-                    size="inline"
-                    className="h-3 w-3"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M20 12H4"
-                    />
-                  </SvgIcon>
+                  <AppIcon name="remove" size="inline" />
                 )}
               </div>
               <div>
@@ -377,20 +338,11 @@ export function QuickGameReview(): React.ReactElement {
               ) ?? false,
             ).map((condition) => (
               <li key={condition} className="flex items-start gap-2 text-sm">
-                <SvgIcon
+                <AppIcon
+                  name="check-circle"
                   size="inline"
-                  className="mt-0.5 h-4 w-4 flex-shrink-0 text-emerald-400"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-                  />
-                </SvgIcon>
+                  className="mt-0.5 text-emerald-400"
+                />
                 <span className="text-text-theme-secondary">{condition}</span>
               </li>
             ))}

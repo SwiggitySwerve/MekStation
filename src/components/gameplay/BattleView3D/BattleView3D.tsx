@@ -17,15 +17,12 @@ import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
 import type { MapIsometricRotationStep } from '@/types/gameplay';
 
+import { AppIcon } from '@/components/ui/AppIcon';
 import { usePrefersReducedMotion } from '@/hooks/useReducedMotion';
 import { useTacticalSettingsStore } from '@/stores/useTacticalSettingsStore';
 
 import type { BattleView3DBoardProps } from './BattleView3D.types';
 
-import {
-  RotateLeftIcon,
-  RotateRightIcon,
-} from '../HexMapDisplay/HexMapDisplay.controlIcons';
 import { formatIsometricRotationDegrees } from '../HexMapDisplay/HexMapDisplay.projectionControls';
 import {
   waypointRouteDescription,
@@ -154,7 +151,7 @@ export function BattleView3D({
           aria-label="Rotate Orbit Camera Left"
           data-testid="battle-view-3d-rotate-left"
         >
-          <RotateLeftIcon />
+          <AppIcon name="rotate-left" />
         </button>
         <button
           type="button"
@@ -164,7 +161,7 @@ export function BattleView3D({
           aria-label="Rotate Orbit Camera Right"
           data-testid="battle-view-3d-rotate-right"
         >
-          <RotateRightIcon />
+          <AppIcon name="rotate-right" />
         </button>
         <div
           className="bg-surface-deep/85 text-text-theme-primary pointer-events-none rounded px-2 py-1 text-[10px] font-semibold shadow"

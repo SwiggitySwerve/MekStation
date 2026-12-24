@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom';
 
 import { AppIcon } from '@/components/ui/AppIcon';
 import { Button } from '@/components/ui/Button';
-import { SvgIcon } from '@/components/ui/SvgIcon';
 
 import { ResetConfirmationDialog } from '../dialogs/ResetConfirmationDialog';
 import { ColorLegend } from '../shared/ColorLegend';
@@ -226,9 +225,7 @@ export function CriticalSlotsToolbar({
                   {active ? (
                     <AppIcon name="check" size="inline" aria-hidden="true" />
                   ) : (
-                    <SvgIcon size="inline" aria-hidden="true">
-                      <circle cx="12" cy="12" r="8" />
-                    </SvgIcon>
+                    <AppIcon name="circle" size="inline" />
                   )}
                 </span>
               </button>
