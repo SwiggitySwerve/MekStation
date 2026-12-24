@@ -1,7 +1,14 @@
 import { useRouter } from 'next/router';
 import { useEffect, useState } from 'react';
 
+import type { IEquipmentItem } from '@/types/equipment';
+
 import { CompendiumLayout } from '@/components/compendium';
+import {
+  fixedAmount,
+  weaponDamage,
+  weaponRanges,
+} from '@/components/compendium/equipment/weaponFacts';
 import {
   LoadingState,
   PageError,
@@ -22,7 +29,10 @@ import { enumWords, rulesLevelName } from '@/pages-modules/units/unitWords';
 import { formatCBills } from '@/types/campaign/Money';
 import { TechBase } from '@/types/enums/TechBase';
 
-interface EquipmentData {
+interface EquipmentData extends Pick<
+  IEquipmentItem,
+  'damage' | 'ranges' | 'ammoPerTon' | 'variableEquipmentId'
+> {
   id: string;
   name: string;
   category?: string;
@@ -33,15 +43,7 @@ interface EquipmentData {
   criticalSlots?: number;
   costCBills?: number;
 
-  // Weapon-specific
-  damage?: number;
   heat?: number;
-  minimumRange?: number;
-  shortRange?: number;
-  mediumRange?: number;
-  longRange?: number;
-  extremeRange?: number;
-  ammoPerTon?: number;
 
   // Temporal
   introductionYear?: number;
@@ -78,11 +80,20 @@ function EquipmentBadges({
   );
 }
 
+/** For a hatchet or a MASC, whose size follows the unit that carries it. */
+const VARIES = 'Varies by Unit';
+
 function PhysicalPropertiesCard({
   equipment,
 }: {
   readonly equipment: EquipmentData;
 }): React.ReactElement {
+  const [weight, slots, cost, battleValue] = [
+    equipment.weight,
+    equipment.criticalSlots,
+    equipment.costCBills,
+    equipment.battleValue,
+  ].map((amount) => fixedAmount(amount, equipment));
   return (
     <CardSection
       asCard
@@ -92,20 +103,23 @@ function PhysicalPropertiesCard({
     >
       <StatList>
         {equipment.weight !== undefined && (
-          <StatRow label="Weight" value={`${equipment.weight} tons`} />
+          <StatRow
+            label="Weight"
+            value={weight === undefined ? VARIES : `${weight} tons`}
+          />
         )}
         {equipment.criticalSlots !== undefined && (
-          <StatRow label="Critical Slots" value={equipment.criticalSlots} />
+          <StatRow label="Critical Slots" value={slots ?? VARIES} />
         )}
         {equipment.costCBills !== undefined && (
           <StatRow
             label="Cost"
-            value={formatCBills(equipment.costCBills)}
+            value={cost === undefined ? VARIES : formatCBills(cost)}
             highlight
           />
         )}
         {equipment.battleValue !== undefined && (
-          <StatRow label="Battle Value" value={equipment.battleValue} />
+          <StatRow label="Battle Value" value={battleValue ?? VARIES} />
         )}
       </StatList>
     </CardSection>
@@ -139,17 +153,16 @@ function AvailabilityCard({
   );
 }
 
+/** What a weapon does; nothing for equipment that is no weapon. */
 function CombatStatsGrid({
   equipment,
 }: {
   readonly equipment: EquipmentData;
 }): React.ReactElement | null {
-  if (!equipment.category?.includes('WEAPON')) {
-    return null;
-  }
+  const damage = weaponDamage(equipment);
+  if (!damage) return null;
 
-  const hasRangeData =
-    equipment.shortRange || equipment.mediumRange || equipment.longRange;
+  const ranges = weaponRanges(equipment);
 
   return (
     <StatGrid cols={2} className="mb-6">
@@ -160,42 +173,31 @@ function CombatStatsGrid({
         titleColor="rose"
       >
         <StatList>
-          {equipment.damage !== undefined && (
-            <StatRow label="Damage" value={equipment.damage} highlight />
-          )}
+          <StatRow label="Damage" value={damage.full} highlight />
           {equipment.heat !== undefined && (
             <StatRow label="Heat" value={equipment.heat} />
           )}
-          {equipment.ammoPerTon !== undefined && (
-            <StatRow label="Ammo/Ton" value={equipment.ammoPerTon} />
+          {!!equipment.ammoPerTon && (
+            <StatRow label="Shots per Ton" value={equipment.ammoPerTon} />
           )}
         </StatList>
       </CardSection>
 
-      {hasRangeData && (
+      {ranges.length > 0 && (
         <CardSection
           asCard
-          title="Range Profile"
+          title="Range"
           icon={<AppIcon name="range" />}
           titleColor="emerald"
         >
           <StatList>
-            {equipment.minimumRange !== undefined &&
-              equipment.minimumRange > 0 && (
-                <StatRow label="Minimum" value={equipment.minimumRange} />
-              )}
-            {equipment.shortRange !== undefined && (
-              <StatRow label="Short Range" value={equipment.shortRange} />
-            )}
-            {equipment.mediumRange !== undefined && (
-              <StatRow label="Medium Range" value={equipment.mediumRange} />
-            )}
-            {equipment.longRange !== undefined && (
-              <StatRow label="Long Range" value={equipment.longRange} />
-            )}
-            {equipment.extremeRange !== undefined && (
-              <StatRow label="Extreme Range" value={equipment.extremeRange} />
-            )}
+            {ranges.map(({ label, hexes }) => (
+              <StatRow
+                key={label}
+                label={label}
+                value={hexes === 1 ? '1 hex' : `${hexes} hexes`}
+              />
+            ))}
           </StatList>
         </CardSection>
       )}
@@ -301,13 +303,13 @@ export default function EquipmentDetailPage(): React.ReactElement {
     >
       <EquipmentBadges equipment={equipment} />
 
-      {/* Basic Stats */}
+      <CombatStatsGrid equipment={equipment} />
+
       <StatGrid cols={2} className="mb-6">
         <PhysicalPropertiesCard equipment={equipment} />
         <AvailabilityCard equipment={equipment} />
       </StatGrid>
 
-      <CombatStatsGrid equipment={equipment} />
       <SpecialRulesCard rules={equipment.specialRules} />
       <DescriptionCard description={equipment.description} />
     </CompendiumLayout>

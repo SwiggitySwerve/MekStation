@@ -5,6 +5,7 @@
 import Link from 'next/link';
 
 import type { DataColumn } from '@/components/ui';
+import type { IEquipmentItem } from '@/types/equipment';
 
 import { Badge, DataTable, TechBaseBadge } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
@@ -13,8 +14,12 @@ import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
 
 import { getEquipmentDisplayColors } from './equipment.helpers';
+import { fixedAmount, weaponDamage, weaponRangeText } from './weaponFacts';
 
-export interface EquipmentEntry {
+export interface EquipmentEntry extends Pick<
+  IEquipmentItem,
+  'damage' | 'ranges' | 'ammoPerTon' | 'variableEquipmentId'
+> {
   id: string;
   name: string;
   category?: EquipmentCategory;
@@ -23,7 +28,6 @@ export interface EquipmentEntry {
   rulesLevel?: RulesLevel;
   weight?: number;
   criticalSlots?: number;
-  damage?: number;
   heat?: number;
   costCBills?: number;
   introductionYear?: number;
@@ -41,6 +45,8 @@ export function EquipmentGridView({
     <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
       {equipment.map((eq) => {
         const colors = getEquipmentDisplayColors(eq.category, eq.name);
+        const damage = weaponDamage(eq)?.short;
+        const range = weaponRangeText(eq);
 
         return (
           <Link
@@ -64,7 +70,7 @@ export function EquipmentGridView({
 
               {/* Stats row - compact inline */}
               <div className="text-text-theme-secondary mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                {eq.weight !== undefined && (
+                {fixedAmount(eq.weight, eq) !== undefined && (
                   <span>
                     <span className="text-text-theme-primary/80 font-mono">
                       {eq.weight}
@@ -72,7 +78,7 @@ export function EquipmentGridView({
                     t
                   </span>
                 )}
-                {eq.criticalSlots !== undefined && (
+                {fixedAmount(eq.criticalSlots, eq) !== undefined && (
                   <span>
                     <span className="text-text-theme-primary/80 font-mono">
                       {eq.criticalSlots}
@@ -80,9 +86,9 @@ export function EquipmentGridView({
                     slots
                   </span>
                 )}
-                {eq.damage !== undefined && (
+                {damage && (
                   <span>
-                    <span className="font-mono text-cyan-400">{eq.damage}</span>{' '}
+                    <span className="font-mono text-cyan-400">{damage}</span>{' '}
                     dmg
                   </span>
                 )}
@@ -90,6 +96,14 @@ export function EquipmentGridView({
                   <span>
                     <span className="text-accent font-mono">{eq.heat}</span>{' '}
                     heat
+                  </span>
+                )}
+                {range && (
+                  <span>
+                    <span className="text-text-theme-primary/80 font-mono">
+                      {range}
+                    </span>{' '}
+                    range
                   </span>
                 )}
               </div>
@@ -132,6 +146,8 @@ export function EquipmentListView({
     <div className="space-y-1">
       {equipment.map((eq) => {
         const colors = getEquipmentDisplayColors(eq.category, eq.name);
+        const damage = weaponDamage(eq)?.short;
+        const range = weaponRangeText(eq);
 
         return (
           <Link
@@ -154,18 +170,19 @@ export function EquipmentListView({
 
               {/* Quick stats */}
               <div className="text-text-theme-muted hidden flex-shrink-0 items-center gap-3 text-xs sm:flex">
-                {eq.weight !== undefined && (
-                  <span className="font-mono">{eq.weight}t</span>
+                {fixedAmount(eq.weight, eq) !== undefined && (
+                  <span className="font-mono">{eq.weight} t</span>
                 )}
-                {eq.criticalSlots !== undefined && (
-                  <span className="font-mono">{eq.criticalSlots}sl</span>
+                {fixedAmount(eq.criticalSlots, eq) !== undefined && (
+                  <span className="font-mono">{eq.criticalSlots} slots</span>
                 )}
-                {eq.damage !== undefined && (
-                  <span className="font-mono text-cyan-500">{eq.damage}d</span>
+                {damage && (
+                  <span className="font-mono text-cyan-500">{damage} dmg</span>
                 )}
                 {eq.heat !== undefined && (
-                  <span className="text-accent font-mono">{eq.heat}h</span>
+                  <span className="text-accent font-mono">{eq.heat} heat</span>
                 )}
+                {range && <span className="font-mono">{range} range</span>}
               </div>
 
               {/* Badges */}
@@ -275,25 +292,45 @@ const EQUIPMENT_COLUMNS: readonly DataColumn<EquipmentEntry>[] = [
     key: 'weight',
     header: 'Weight',
     numeric: true,
-    cell: (eq) => (eq.weight !== undefined ? `${eq.weight}` : '-'),
+    cell: (eq) => fixedAmount(eq.weight, eq) ?? 'Varies',
   },
   {
     key: 'slots',
     header: 'Slots',
     numeric: true,
-    cell: (eq) => eq.criticalSlots ?? '-',
+    cell: (eq) => fixedAmount(eq.criticalSlots, eq) ?? 'Varies',
   },
   {
     key: 'damage',
     header: 'Damage',
     numeric: true,
-    cell: (eq) => <span className="text-cyan-400">{eq.damage ?? '-'}</span>,
+    cell: (eq) => (
+      <span className="text-cyan-400">{weaponDamage(eq)?.short ?? '-'}</span>
+    ),
   },
   {
     key: 'heat',
     header: 'Heat',
     numeric: true,
     cell: (eq) => <span className="text-accent">{eq.heat ?? '-'}</span>,
+  },
+  {
+    key: 'minimum',
+    header: 'Min Range',
+    numeric: true,
+    cell: (eq) => eq.ranges?.minimum || '-',
+  },
+  {
+    key: 'range',
+    header: 'Range (S/M/L)',
+    numeric: true,
+    cell: (eq) => weaponRangeText(eq) ?? '-',
+  },
+  {
+    key: 'shots',
+    header: 'Shots/Ton',
+    numeric: true,
+    cell: (eq) => eq.ammoPerTon || '-',
   },
 ];
 
