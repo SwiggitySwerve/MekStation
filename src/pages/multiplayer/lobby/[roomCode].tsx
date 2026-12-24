@@ -125,7 +125,7 @@ function LobbyResolveError({
   readonly error: string;
 }): React.ReactElement {
   return (
-    <div className="text-text-theme-primary mx-auto max-w-2xl px-4 py-8">
+    <div className="text-text-theme-primary mx-auto max-w-2xl px-4 pt-4 pb-8 md:pt-8">
       <MatchPageHeader title="Lobby Not Found" />
       <Notice>{error}</Notice>
     </div>
@@ -146,7 +146,7 @@ function LobbyAuthPrompt({
   readonly onSubmit: () => void;
 }): React.ReactElement {
   return (
-    <div className="text-text-theme-primary mx-auto max-w-md px-4 py-8">
+    <div className="text-text-theme-primary mx-auto max-w-md px-4 pt-4 pb-8 md:pt-8">
       <MatchPageHeader title="Lobby">
         <RoomCode code={roomCode} />
       </MatchPageHeader>
@@ -194,7 +194,7 @@ function LobbyJoiningState({
   readonly error?: ReturnType<typeof useMultiplayerSession>['error'];
 }): React.ReactElement {
   return (
-    <div className="text-text-theme-primary mx-auto max-w-2xl px-4 py-8">
+    <div className="text-text-theme-primary mx-auto max-w-2xl px-4 pt-4 pb-8 md:pt-8">
       <MatchPageHeader title="Lobby" />
       <LoadingState message="Joining lobby..." />
       {error && <Notice className="mt-2">{error.reason}</Notice>}
@@ -210,7 +210,7 @@ function LobbyUnavailableState({
   return (
     <div
       data-testid="multiplayer-unavailable-panel"
-      className="text-text-theme-primary mx-auto max-w-2xl px-4 py-8"
+      className="text-text-theme-primary mx-auto max-w-2xl px-4 pt-4 pb-8 md:pt-8"
     >
       <MatchPageHeader
         title={onReconnect ? 'Connection Lost' : 'Multiplayer Unavailable'}
@@ -238,7 +238,7 @@ function LobbyClosedState(): React.ReactElement {
   return (
     <div
       data-testid="multiplayer-lobby-closed"
-      className="text-text-theme-primary mx-auto max-w-2xl px-4 py-8"
+      className="text-text-theme-primary mx-auto max-w-2xl px-4 pt-4 pb-8 md:pt-8"
     >
       <MatchPageHeader title="Lobby Ended" />
       <Notice tone="info">
@@ -268,11 +268,12 @@ function LobbyFullState({
     seatNews = replacedByHost
       ? 'You no longer have a seat. The host gave it to the computer.'
       : 'You lost your seat. The computer has it now.';
-  else if (lostSeat) seatNews = 'You no longer have a seat.';
+  // The last list came before the loss, so it does not show who has the seat.
+  else if (lostSeat) seatNews = 'You lost your seat.';
   return (
     <div
       data-testid="multiplayer-lobby-full"
-      className="text-text-theme-primary mx-auto max-w-2xl px-4 py-8"
+      className="text-text-theme-primary mx-auto max-w-2xl px-4 pt-4 pb-8 md:pt-8"
     >
       <MatchPageHeader title="Lobby Full" />
       <Notice

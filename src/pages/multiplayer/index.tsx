@@ -169,6 +169,7 @@ export default function MultiplayerHubPage(): React.ReactElement {
               {/* Beside the field, below the height of its label. */}
               <Button
                 type="submit"
+                aria-describedby="password-reason"
                 variant="primary"
                 className="shrink-0 md:mt-6 md:self-start md:pointer-fine:min-h-9"
                 disabled={busy === 'auth' || !password}

@@ -90,11 +90,11 @@ export function SideRoster({
             aria-label={`${seatName(row)} Pilot: ${row.pilotName}, Gunnery ${row.gunnery}, Piloting ${row.piloting}`}
             onClick={() => onEditPilot(row.slotId)}
           >
-            <span className="flex min-w-0 flex-col items-start text-left leading-[18px] sm:flex-row sm:items-baseline sm:gap-1">
-              <span className="max-w-full min-w-0 [overflow-wrap:anywhere]">
+            <span className="flex min-w-0 flex-col items-start text-left leading-[18px] sm:block">
+              <span className="max-w-full [overflow-wrap:anywhere]">
                 {row.pilotName}
-              </span>
-              <span className="shrink-0 tabular-nums">
+              </span>{' '}
+              <span className="whitespace-nowrap tabular-nums">
                 <span className="max-sm:hidden">· </span>
                 {pilotSkills(row.gunnery, row.piloting)}
               </span>

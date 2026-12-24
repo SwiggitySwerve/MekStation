@@ -32,7 +32,7 @@ function SpectatorAuthPrompt({
 }): React.ReactElement {
   const match = useMemo(() => recallRunningMatch(matchId), [matchId]);
   return (
-    <div className="text-text-theme-primary mx-auto max-w-md px-4 py-8">
+    <div className="text-text-theme-primary mx-auto max-w-md px-4 pt-4 pb-8 md:pt-8">
       <MatchPageHeader title="Watch Match">
         {match && (
           <p
@@ -91,7 +91,7 @@ function SpectatorRegisterError({
   readonly error: string;
 }): React.ReactElement {
   return (
-    <div className="text-text-theme-primary mx-auto max-w-2xl px-4 py-8">
+    <div className="text-text-theme-primary mx-auto max-w-2xl px-4 pt-4 pb-8 md:pt-8">
       <MatchPageHeader title="Cannot Watch This Match" />
       <Notice>{error}</Notice>
     </div>
@@ -172,6 +172,7 @@ export default function SpectatePage(): React.ReactElement {
 
   return (
     <LobbyMatchFrame notice={sessionErrorNotice(session)}>
+      <h1 className="sr-only">Watch Match</h1>
       <NetworkedGameSurface
         roomHeader={<LobbyMatchHeader spectator />}
         fitViewport
