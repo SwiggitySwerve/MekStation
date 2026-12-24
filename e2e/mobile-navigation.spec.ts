@@ -768,13 +768,21 @@ test('a tall dialog keeps its buttons in view, above the bottom bar', async ({
       }),
     ).toBe(true);
   }
-  // A field the keyboard moves to is not hidden behind the buttons.
-  const notes = dialog.getByLabel('Notes (Optional)');
+  // A field that starts below the buttons' edge comes into view when focused.
+  await page.setViewportSize({ width: 390, height: 390 });
   await scrollDialog(0);
-  await notes.focus();
-  const footerTop = (await cancel.boundingBox())?.y ?? 0;
-  const field = await notes.boundingBox();
-  expect((field?.y ?? 0) + (field?.height ?? 0)).toBeLessThanOrEqual(footerTop);
+  const notes = dialog.getByLabel('Notes (Optional)');
+  const firstLineIsOnTop = () =>
+    notes.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const x = box.left + box.width / 2;
+      return document.elementFromPoint(x, box.top + 16) === el;
+    });
+  expect(await firstLineIsOnTop()).toBe(false);
+  await dialog.getByLabel('Nickname (Optional)').focus();
+  await page.keyboard.press('Tab');
+  await expect(notes).toBeFocused();
+  await expect.poll(firstLineIsOnTop).toBe(true);
 });
 
 test.describe('Responsive Layout', () => {
