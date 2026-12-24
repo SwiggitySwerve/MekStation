@@ -6,37 +6,8 @@
  * structure, actuators, engine, gyro, jump jets, heat sinks, armor, then
  * weapons and equipment (with ammunition and Clan CASE).
  */
-import fs from 'node:fs';
-import path from 'node:path';
-
 import { calculateMechCost, type IMechCostUnit } from '../mechCost';
-import {
-  createEquipmentPriceLookup,
-  type IPricedEquipment,
-} from '../priceLookup';
-
-const DATA = path.join(process.cwd(), 'public/data');
-
-function catalogItems(directory: string): IPricedEquipment[] {
-  return fs.readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
-    const file = path.join(directory, entry.name);
-    if (entry.isDirectory()) return catalogItems(file);
-    const parsed = JSON.parse(fs.readFileSync(file, 'utf8')) as {
-      items?: IPricedEquipment[];
-    };
-    return parsed.items ?? [];
-  });
-}
-
-const priceOf = createEquipmentPriceLookup(
-  catalogItems(path.join(DATA, 'equipment/official')),
-);
-
-function unit(file: string): IMechCostUnit {
-  return JSON.parse(
-    fs.readFileSync(path.join(DATA, 'units/battlemechs', file), 'utf8'),
-  ) as IMechCostUnit;
-}
+import { priceOf, unit } from './mechCost.test-helpers';
 
 const ATLAS = '2-star-league/standard/Atlas AS7-D.json';
 
@@ -147,13 +118,13 @@ describe('calculateMechCost', () => {
     // + 144000 + 2000 + 65000 = 1851200
     // 2 ML 80000 + AC/10 200000 + hatchet 15000 (3 t)
     // + 2 t ammo at 6000 (AmmoType.java:4653) = 307000
-    // 2158200 x 1.45 = 3129390
+    // + full head ejection 1725000; 3883200 x 1.45 = 5630640
     expect(
       calculateMechCost(
         unit('3-succession-wars/standard/Hatchetman HCT-3F.json'),
         priceOf,
       ),
-    ).toEqual({ total: 3_129_390, unpriced: [] });
+    ).toEqual({ total: 5_630_640, unpriced: [] });
   });
 
   it('prices an armor the editor cannot select (industrial)', () => {

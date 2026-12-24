@@ -77,7 +77,9 @@ for (const [family, source] of Object.entries(SOURCES)) {
     if (!file.endsWith('.json') || /(^|\/)index\.json$/.test(file)) continue;
     const design = JSON.parse(readFileSync(join(folder, file), 'utf8'));
     if (!design.chassis) continue;
-    const matches = byName.get(nameKey(design.chassis, design.model)) ?? [];
+    // The files say "Unknown" where MegaMek leaves the model empty.
+    const model = design.model === 'Unknown' ? '' : design.model;
+    const matches = byName.get(nameKey(design.chassis, model)) ?? [];
     const reference = matches[0];
     const kind = reference?.kind ?? `no reference (${design.unitType})`;
     if (values.kind && kind !== values.kind) continue;

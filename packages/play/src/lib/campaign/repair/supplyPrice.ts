@@ -4,19 +4,21 @@
  * support, salvage values and refit orders all ask here.
  *
  * A component costs its equipment catalog price, and a round its share of its
- * bin's price. Armor, structure and whatever the catalog cannot price
- * (engine, gyro, actuators, items priced by the unit) take the flat rates.
+ * bin's price. Armor, structure and frame parts are priced from the unit they
+ * are for (`systemPartCost.ts`). What neither prices, and any such part ordered
+ * for no unit, takes a flat stand-in rate, which `isStandInPrice` tells.
  * Prices come from the catalog files built into the app, so the browser and the
  * server agree. Labor is free and parts already in stores cost nothing.
  */
 import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 import type { RepairTicketKind } from '@/types/campaign/RepairTicket';
 
-import {
-  partPriceMultiplier,
-  type IDesignTechnology,
-} from '@/lib/finances/equipmentPrice';
+import { partPriceMultiplier } from '@/lib/finances/equipmentPrice';
 import { catalogPrice } from '@/lib/unit-cost/catalogPrice';
+import {
+  systemPartCost,
+  type IPartDesign,
+} from '@/lib/unit-cost/systemPartCost';
 import {
   AMMUNITION_CATALOG_FILES,
   ELECTRONICS_CATALOG_FILES,
@@ -26,7 +28,7 @@ import {
 
 import { partIdFor } from '../partIdentity';
 
-/** C-bills per point, round or component where the catalog has no price. */
+/** Stand-in C-bills per point, round or component where nothing prices it. */
 export const SUPPLY_RATES = {
   armor: 625,
   structure: 1250,
@@ -69,51 +71,78 @@ export function supplyKindOf(part: string): SupplyKind {
   return /(?:^|-)ammo(?:-|$)/.test(partId) ? 'ammo' : 'component';
 }
 
+/** The price the catalog or the unit gives one of a part, if either does. */
+function knownPrice(
+  kind: SupplyKind,
+  part: string,
+  design: IPartDesign | undefined,
+): number | undefined {
+  const partId = partIdFor(part);
+  if (kind === 'ammo') {
+    const bin = BIN_PART.exec(partId)?.[1] ?? '';
+    const price = catalogPrice(bin, 'ammunition');
+    const shots = SHOTS_PER_BIN.get(bin);
+    return price && shots ? price / shots : undefined;
+  }
+  const listed =
+    kind === 'component' ? catalogPrice(partId, 'equipment') : undefined;
+  return listed || (design && systemPartCost(partId, design));
+}
+
 /**
  * C-bills for one of a part before the campaign's price settings. A catalog
- * price of 0 is no price.
+ * price of 0 is no price. `design` is the unit the part is for.
  */
-export function listPrice(kind: SupplyKind, part: string): number {
-  if (kind === 'component')
-    return catalogPrice(partIdFor(part), 'equipment') || SUPPLY_RATES[kind];
-  if (kind !== 'ammo') return SUPPLY_RATES[kind];
-  const bin = BIN_PART.exec(partIdFor(part))?.[1] ?? '';
-  const price = catalogPrice(bin, 'ammunition');
-  const shots = SHOTS_PER_BIN.get(bin);
-  return price && shots ? price / shots : SUPPLY_RATES[kind];
+export function listPrice(
+  kind: SupplyKind,
+  part: string,
+  design?: IPartDesign,
+): number {
+  return knownPrice(kind, part, design) ?? SUPPLY_RATES[kind];
+}
+
+/** Whether `listPrice` answers with a flat stand-in rate and not a price. */
+export function isStandInPrice(part: string, design?: IPartDesign): boolean {
+  return knownPrice(supplyKindOf(part), part, design) === undefined;
 }
 
 /**
  * Whole C-bills for `quantity` of one part. `design` is the unit the part is
- * for; an order for stores has none, so only the part's own technology counts.
+ * for; an order for stores has none, so only the part's own technology raises
+ * the price and a part priced by the unit takes its stand-in.
  */
 export function supplyPrice(
   options: ICampaignOptions,
   kind: SupplyKind,
   partId: string,
   quantity: number,
-  design: IDesignTechnology = {},
+  design: IPartDesign = {},
 ): number {
   const pays =
     kind === 'ammo' ? options.payForAmmunition : options.payForRepairs;
   return pays
     ? Math.round(
         quantity *
-          listPrice(kind, partId) *
+          listPrice(kind, partId, design) *
           options.acquisitionCostMultiplier *
           partPriceMultiplier(options, partId, design),
       )
     : 0;
 }
 
-/** What the campaign pays for `quantity` of a part ordered for stores. */
+/**
+ * What the campaign pays for `quantity` of a part ordered for stores. Without
+ * the `design` of a unit, a part priced by the unit takes its stand-in.
+ */
 export function orderedPartPrice(
   options: ICampaignOptions,
   part: string,
   quantity: number,
+  design?: IPartDesign,
 ): number {
   const partId = partIdFor(part);
-  return supplyPrice(options, supplyKindOf(partId), partId, quantity);
+  const kind = supplyKindOf(partId);
+  return supplyPrice(options, kind, partId, quantity, design);
 }
 
 /** Whole C-bills for a refit, from the fixed estimate of its order. */

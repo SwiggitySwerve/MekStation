@@ -81,16 +81,41 @@ it('names a part it cannot price and keeps the rest', () => {
   expect(
     priceNew({
       ...vedette,
-      equipment: [...vedette.equipment!, { name: 'Hitch', location: 'REAR' }],
+      equipment: [
+        ...vedette.equipment!,
+        { name: 'No Such Part', location: 'REAR' },
+      ],
     }),
-  ).toEqual({ total: 725_750, unpriced: ['Hitch'] });
+  ).toEqual({ total: 725_750, unpriced: ['No Such Part'] });
 });
 
-it('has no price for a support vehicle', () => {
+it('prices a free fitting at nothing', () => {
+  const vedette = vehicle('Vedette Medium Tank');
   expect(
     priceNew({
-      ...vehicle('Vedette Medium Tank'),
-      unitType: 'Support Vehicle',
+      ...vedette,
+      equipment: [...vedette.equipment!, { name: 'Hitch', location: 'REAR' }],
     }),
-  ).toBeUndefined();
+  ).toEqual({ total: 725_750, unpriced: [] });
+});
+
+it.each([
+  // 66666.67 + 15000 + 25000 + 15000 + 100000 (lift) + ammo 500 + sensors
+  // 51000 + mast 50000 + MG 10000 + radio 10000 + jet booster 160 x 10000
+  // = 1943166.67 x (1 + 25/30)
+  ['Kestrel VTOL (Scout)', 3_562_472.23],
+  // 326666.67 + 110000 + 35000 + 20000 + turret 2500 + AP Gauss 34000 +
+  // lasers 160000 + motive system (10% of 35 t, 3.5 t) 350000 + ammo 1000 +
+  // two Clan CASE 100000 + lift 70000 = 1209166.67 x 1.7
+  ['Hephaestus Jump Tank (AP)', 2_055_583.34],
+  // 716666.67 + 100000 + 50000 + 25000 + sinks 8000 + turret 5000 + guns,
+  // ammo 753000 + Clan CASE for the turret and the plasma rounds 100000 +
+  // lift 100000 = 1857666.67 x 1.25 (Omni) x 2
+  ['Epona Pursuit Tank E', 4_644_166.67],
+  // 36100000 + 212500 + 95000 + 50000 + sinks 70000 (each PPC capacitor adds
+  // 5 heat) + turret 12500 (capacitors weigh in it) + PPCs 900000 +
+  // capacitors 450000 + computer 50000 = 37940000 x 1.95
+  ['Schrek II-X PPC Carrier', 73_983_000],
+])('prices the %s', (name, total) => {
+  expect(priceNew(vehicle(name))).toEqual({ total, unpriced: [] });
 });

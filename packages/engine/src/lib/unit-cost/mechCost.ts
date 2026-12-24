@@ -1,7 +1,6 @@
 /**
  * The C-bill price of a canonical BattleMech, after MegaMek 48fcb2f64
- * common/cost/MekCostCalculator.java ("MCC"). Full head ejection is not priced:
- * unit files do not record it.
+ * common/cost/MekCostCalculator.java ("MCC").
  */
 import type { IMechCostUnit } from './mechCostSlots';
 import type { EquipmentPriceLookup } from './priceLookup';

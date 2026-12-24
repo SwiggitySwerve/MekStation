@@ -24,7 +24,6 @@ import { GyroType } from '@/types/construction/GyroType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
 import { isSuperHeavy } from '@/utils/construction/constructionRules/tonnage';
-import { getEquipmentEntry } from '@/utils/construction/equipmentBV/resolution';
 import { roundStandardConstructionMass } from '@/utils/construction/roundedMass';
 
 import {
@@ -34,7 +33,7 @@ import {
 } from './mechCostSlots';
 
 /** MCC:54-78. */
-const COCKPIT_COST: Readonly<Record<CockpitType, number>> = {
+export const COCKPIT_COST: Readonly<Record<CockpitType, number>> = {
   [CockpitType.STANDARD]: 200_000,
   [CockpitType.SMALL]: 175_000,
   [CockpitType.COMMAND_CONSOLE]: 700_000,
@@ -71,7 +70,7 @@ const ENGINE_BASE_COST: Readonly<Record<EngineType, number>> = {
 };
 
 /** MCC:95-103: the price per started 100 points of walk MP x tonnage. */
-const GYRO_COST: Readonly<Record<GyroType, number>> = {
+export const GYRO_COST: Readonly<Record<GyroType, number>> = {
   [GyroType.STANDARD]: 300_000,
   [GyroType.XL]: 750_000 * 0.5,
   [GyroType.COMPACT]: 400_000 * 1.5,
@@ -81,7 +80,7 @@ const GYRO_COST: Readonly<Record<GyroType, number>> = {
 };
 
 /** MCC:197-218: price per ton of the unit, [normal, superheavy]. */
-const STRUCTURE_COST: Readonly<
+export const STRUCTURE_COST: Readonly<
   Record<InternalStructureType, readonly [number, number]>
 > = {
   [InternalStructureType.STANDARD]: [400, 4_000],
@@ -223,8 +222,10 @@ function gyroCost(unit: IMechCostUnit, unpriced: Set<string>): number {
 }
 
 /**
- * MCC:104-118. Jump MP comes from the installed jets, so a partial wing's
- * bonus is not paid for twice. A booster's own item price is equipment.
+ * MCC:104-118. Jump MP is the file's own number (MtfFile.java:364), one less
+ * with modular armor (Entity.java:4112-4118). The first jet decides the rate;
+ * prototype improved jets pay the standard one (Mek.java:2015-2031). A booster
+ * is paid here and not again as equipment.
  */
 function jumpCost(
   unit: IMechCostUnit,
@@ -235,20 +236,24 @@ function jumpCost(
   const boosterCost = booster * booster * unit.tonnage * 150;
   const umu = slots.filter((s) => s.key === 'umu').length;
   if (umu) return umu * umu * unit.tonnage * 200 + boosterCost;
-  const jets = slots.filter((s) => /jumpjet/.test(s.key));
-  const count = jets.reduce(
-    (sum, jet) => sum + 1 / (getEquipmentEntry(jet.token)?.criticalSlots || 1),
-    0,
-  );
-  const perPoint = jets.some((s) => s.key.includes('improved')) ? 500 : 200;
-  return count * count * unit.tonnage * perPoint + boosterCost;
+  const modular = slots.some((s) => s.key.endsWith('modulararmor'));
+  const mp = Math.max(0, (unit.movement?.jump ?? 0) - (modular ? 1 : 0));
+  const jet = slots.find((s) => s.key.includes('jumpjet'))?.key ?? '';
+  const improved = jet.includes('improved') && !jet.includes('prototype');
+  return mp * mp * unit.tonnage * (improved ? 500 : 200) + boosterCost;
 }
 
 /**
  * MCC:119-123. Inherited from MegaMek: a mek with fewer than ten single heat
- * sinks gets a negative line.
+ * sinks gets a negative line. Every compact sink also costs 3000 as an item
+ * (MiscType.java:6960-6991), and one double compact item makes the line count
+ * double sinks (Mek.java:4560-4569).
  */
-function heatSinkCost(unit: IMechCostUnit, unpriced: Set<string>): number {
+function heatSinkCost(
+  unit: IMechCostUnit,
+  slots: readonly IMechCostSlot[],
+  unpriced: Set<string>,
+): number {
   if (!unit.heatSinks) {
     unpriced.add('heat sinks');
     return 0;
@@ -259,8 +264,12 @@ function heatSinkCost(unit: IMechCostUnit, unpriced: Set<string>): number {
     unpriced.add(`heat sinks ${source}`);
     return 0;
   }
-  const double = type !== HeatSinkType.SINGLE && type !== HeatSinkType.COMPACT;
-  return double ? 6_000 * count : 2_000 * (count - 10);
+  const compact = type === HeatSinkType.COMPACT;
+  const double = compact
+    ? slots.some((slot) => slot.key === '2compactheatsinks')
+    : type !== HeatSinkType.SINGLE;
+  const items = compact ? 3_000 * count : 0;
+  return items + (double ? 6_000 * count : 2_000 * (count - 10));
 }
 
 /**
@@ -355,7 +364,7 @@ export function armorCost(
 /**
  * Everything but weapons, equipment, ammunition and structure: cockpit, life
  * support, sensors, musculature, actuators, engine, gyro, jump jets, heat
- * sinks, armored system slots and armor (MCC:83-145).
+ * sinks, full head ejection, armored system slots and armor (MCC:83-145).
  */
 export function mechSystemCost(
   unit: IMechCostUnit,
@@ -371,7 +380,9 @@ export function mechSystemCost(
     engineCost(unit, unpriced) +
     gyroCost(unit, unpriced) +
     jumpCost(unit, slots) +
-    heatSinkCost(unit, unpriced) +
+    heatSinkCost(unit, slots, unpriced) +
+    // MCC:124.
+    (unit.fullHeadEjection ? 1_725_000 : 0) +
     150_000 * slots.filter((s) => s.armored && isSystemSlot(s)).length +
     armorCost(unit, unpriced)
   );
