@@ -37,19 +37,8 @@ export function ShotIcon({
       return <CoverIcon size="inline" />;
     case '@terrain':
       return <TerrainIcon size="inline" />;
-    case '@roll':
-      return (
-        <SvgIcon size="inline">
-          <rect x="2.5" y="2.5" width="19" height="19" rx="4" />
-          <g fill="currentColor" stroke="none">
-            <circle cx="7.5" cy="7.5" r="1.65" />
-            <circle cx="16.5" cy="7.5" r="1.65" />
-            <circle cx="12" cy="12" r="1.65" />
-            <circle cx="7.5" cy="16.5" r="1.65" />
-            <circle cx="16.5" cy="16.5" r="1.65" />
-          </g>
-        </SvgIcon>
-      );
+    case '@to-hit':
+      return <AppIcon name="to-hit" size="inline" />;
     default:
       return (
         <SvgIcon size="inline">

@@ -19,6 +19,7 @@ import { FacingPicker } from '../FacingPicker';
 import { FACING_LABELS } from '../FacingPicker.model';
 import { WALK_BACKWARDS_LABEL } from '../movementTypeLabels';
 import { attackTypeLabel } from '../PhysicalAttackPanel.helpers';
+import { RollText } from '../RollText';
 import { SHOTS_LOCK_GUIDANCE } from '../turnSequence/turnPresentation';
 import {
   ADVANCE_PHASE_ACTION,
@@ -324,9 +325,13 @@ export function PhysicalControls(
               <span className="flex w-full flex-wrap justify-between gap-x-2">
                 <span>{attackTypeLabel(option.attackType, option.limb)}</span>
                 <span className="text-text-theme-secondary text-xs">
-                  {option.toHit.automaticHit
-                    ? 'Automatic hit'
-                    : `TN ${option.toHit.finalToHit}`}{' '}
+                  <RollText
+                    text={
+                      option.toHit.automaticHit
+                        ? 'Automatic hit'
+                        : `TN ${option.toHit.finalToHit}`
+                    }
+                  />{' '}
                   · {option.damage.targetDamage} dmg
                 </span>
               </span>

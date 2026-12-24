@@ -1,5 +1,6 @@
 import React from 'react';
 
+import { crossedSwords } from './crossedSwords';
 import { SvgIcon, type SvgIconProps } from './SvgIcon';
 
 const glyphs = {
@@ -171,8 +172,25 @@ const glyphs = {
   flame: (
     <path d="M12 2c2 5-4 6-2 11 2-1 4-3 4-6 4 4 6 6 6 9a8 8 0 0 1-16 0c0-4 4-7 8-14Z" />
   ),
-  swords: (
-    <path d="m3 2 5 2 11 13m-6 0 6-6M21 22l-6-6M21 2l-5 2L5 17m0-6 6 6M3 22l6-6" />
+  swords: crossedSwords,
+  roll: (
+    <>
+      <rect x="2.5" y="2.5" width="19" height="19" rx="4" />
+      <g fill="currentColor" stroke="none">
+        <circle cx="7.5" cy="7.5" r="1.65" />
+        <circle cx="16.5" cy="7.5" r="1.65" />
+        <circle cx="12" cy="12" r="1.65" />
+        <circle cx="7.5" cy="16.5" r="1.65" />
+        <circle cx="16.5" cy="16.5" r="1.65" />
+      </g>
+    </>
+  ),
+  'to-hit': (
+    <>
+      <circle cx="12" cy="12" r="10" />
+      <circle cx="12" cy="12" r="5.5" />
+      <circle cx="12" cy="12" r="1.75" fill="currentColor" stroke="none" />
+    </>
   ),
   impact: <path d="m12 2 2 6 6-4-3 7 5 3-7 1 1 7-5-5-6 5 2-8-5-3 7-2 3-7Z" />,
   'arrow-up': <path d="M12 21V3m-7 7 7-7 7 7" />,

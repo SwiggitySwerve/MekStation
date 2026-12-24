@@ -401,7 +401,7 @@ async function reviewHostedHistory(page: Page, info: TestInfo) {
     .getByTestId('event-text')
     .filter({ hasText: / (HIT|MISSED) \(/ });
   await expect(shots.first()).toBeVisible();
-  const firstResult = await shots.first().innerText();
+  const firstResult = (await shots.first().textContent())!;
   const weapon = firstResult.split(/ (?:HIT|MISSED) \(/)[0];
   expect(weapon).not.toMatch(/^(atlas-|marauder-|Attack$)/i);
   expect(firstResult).not.toContain('_');
@@ -1197,7 +1197,7 @@ test.describe('multiplayer live vault-auth flow', () => {
         const position = review.getByTestId('shooting-review-position');
         await expect(position).toHaveAttribute('data-shot-sequence', /^\d+$/);
         return {
-          text: await shotText.innerText(),
+          text: await shotText.textContent(),
           sequence: await position.getAttribute('data-shot-sequence'),
           weaponId: await position.getAttribute('data-weapon-id'),
         };
@@ -1249,7 +1249,7 @@ test.describe('multiplayer live vault-auth flow', () => {
         .getByLabel('Shooting results', { exact: true })
         .locator('p')
         .first();
-      const rolled = results[1].text.match(/rolled \d+, needed \d+\+/)![0];
+      const rolled = results[1].text!.match(/rolled \d+, needed \d+\+/)![0];
       await expect(observerShot).toContainText(rolled);
       await expectResultTitle(winner, 1);
       await spectatorPage.screenshot({

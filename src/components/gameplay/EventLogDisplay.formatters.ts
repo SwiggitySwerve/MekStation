@@ -132,8 +132,9 @@ const EVENT_ICON_BY_TYPE: Partial<
 
 const ICON_COLOR_BY_ICON: Record<IFormattedEvent['icon'], string> = {
   movement: 'text-green-600',
-  attack: 'text-red-600',
-  miss: 'text-text-theme-muted',
+  // The swords are silver by themselves; a miss only fades them.
+  attack: '',
+  miss: 'opacity-50',
   destroyed: 'text-tactical-danger',
   damage: 'text-orange-600',
   heat: 'text-yellow-600',

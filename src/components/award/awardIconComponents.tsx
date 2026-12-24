@@ -1,5 +1,7 @@
 import React from 'react';
 
+import { crossedSwords } from '@/components/ui/crossedSwords';
+
 import type { IconProps } from './awardIcons.types';
 
 type IconComponent = React.FC<IconProps>;
@@ -20,11 +22,7 @@ export const SwordsIcon: IconComponent = ({
     strokeLinecap="round"
     strokeLinejoin="round"
   >
-    <path d="M21 3L9 15" />
-    <path d="M14 4L20 10" />
-    <path d="M3 21L15 9" />
-    <path d="M4 14L10 20" />
-    <path d="M14.5 9.5L9.5 14.5" />
+    {crossedSwords}
   </svg>
 );
 

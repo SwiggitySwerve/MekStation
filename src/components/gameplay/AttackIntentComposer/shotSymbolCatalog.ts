@@ -8,7 +8,7 @@ type Drawing =
   | '@heat'
   | '@cover'
   | '@terrain'
-  | '@roll'
+  | '@to-hit'
   | '@impact'
   | '@lock';
 
@@ -41,7 +41,7 @@ export const shotSymbols = {
     'Obstruction',
     'M3 3 21 21M6.5 6.5C3.5 8.6 2 12 2 12s4 7 10 7c2 0 3.9-.8 5.5-1.5M10 5.2 12 5c6 0 10 7 10 7s-.6 1.4-2 3M10 10a3 3 0 0 0 4 4',
   ),
-  roll: shotBasics('Roll needed', '@roll'),
+  roll: shotBasics('Roll needed', '@to-hit'),
   expected: shotBasics(
     'Expected damage',
     'M3 19h18M3 15c5 0 5-11 9-11s4 11 9 11M12 9v2m0 4v1',

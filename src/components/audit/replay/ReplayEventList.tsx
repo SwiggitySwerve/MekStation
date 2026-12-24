@@ -4,6 +4,7 @@ import type { IFormattedEvent, IGameEvent } from '@/types/gameplay';
 
 import { getIconColor } from '@/components/gameplay/EventLogDisplay.helpers';
 import { EVENT_ICON_NAMES } from '@/components/gameplay/EventLogDisplayRow';
+import { RollText } from '@/components/gameplay/RollText';
 import { tabletopSideColor } from '@/components/gameplay/tabletop/TabletopLabels.headingTag';
 import { AppIcon } from '@/components/ui/AppIcon';
 
@@ -86,7 +87,7 @@ const ReplayLogRow = memo(function ReplayLogRow({
     >
       <ReplayEventIcon icon={row.icon} />{' '}
       <span className="min-w-0 flex-1 break-words">
-        {row.actor && <LogUnit unit={row.actor} />} {row.text}
+        {row.actor && <LogUnit unit={row.actor} />} <RollText text={row.text} />
         {row.target && (
           <>
             {' '}
@@ -138,7 +139,9 @@ export function ReplayEventText({
   return (
     <>
       {line.actor && <span className="font-semibold">{line.actor}</span>}{' '}
-      <span>{line.text}</span>
+      <span>
+        <RollText text={line.text} />
+      </span>
     </>
   );
 }

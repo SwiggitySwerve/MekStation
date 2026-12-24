@@ -662,7 +662,7 @@ test.describe('tactical pre-serialization privacy', () => {
       await closeShooting(fixture, [shot]);
 
       const liveReview = await reviewShots(second.page);
-      const liveShot = await liveReview.locator('p').first().innerText();
+      const liveShot = (await liveReview.locator('p').first().textContent())!;
       const liveOutcome = await liveReview
         .getByTestId('shot-outcome')
         .innerText();

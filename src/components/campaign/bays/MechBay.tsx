@@ -24,6 +24,7 @@ import type { IRosterUnitProjection } from '@/types/campaign/RosterUnitProjectio
 import { CampaignListCard } from '@/components/campaign/CampaignListCard';
 import { unitLocationDisplayLabel } from '@/components/campaign/campaignStatusLabels';
 import { UnitReadinessReasons } from '@/components/campaign/missionLaunchReadinessPanel';
+import { RollText } from '@/components/gameplay/RollText';
 import { Badge } from '@/components/ui';
 import { NEW_UNIT_MAINTENANCE } from '@/types/campaign/quality/IUnitQuality';
 import { getQualityDisplayName } from '@/types/campaign/quality/PartQuality';
@@ -163,7 +164,7 @@ function MechBayRow({
               className="text-text-theme-secondary mt-1 text-xs"
               data-testid={`mech-bay-maintenance-${unit.unitId}`}
             >
-              {maintenanceText(maintenance)}
+              <RollText text={maintenanceText(maintenance)} />
             </p>
           ) : null}
           {unresolvedSource ? (
