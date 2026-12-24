@@ -22,6 +22,7 @@ export { PageError, PageLayout } from './PageLayout';
 export { SearchField } from './SearchField';
 export { StatCard, StatGrid, StatList, StatRow } from './StatDisplay';
 export { StepIndicator } from './StepIndicator';
+export { Stepper } from './Stepper';
 export { Switch } from './Switch';
 export { TabPanel, Tabs } from './Tabs';
 export type { TabItem } from './Tabs';

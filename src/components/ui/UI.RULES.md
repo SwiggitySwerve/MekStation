@@ -10,6 +10,8 @@ One part per job, in this folder. A screen composes parts; it does not draw its 
 | Dialog                                           | `Dialog`                                     | `<Dialog isOpen={open} onClose={close} title="Save Unit" footer={buttons}>`             |
 | Question before a loss                           | `ConfirmDialog`                              | `<ConfirmDialog isOpen={asking} title="Delete Pilot?" confirmLabel="Delete Pilot" ...>` |
 | Text, number                                     | `Input`, `Textarea`                          | `<Input label="Name" error={problem} />`                                                |
+| Number with a unit                               | `Input` with `suffix`                        | `<Input label="Tonnage" type="number" suffix="t" />`                                    |
+| Number changed in steps                          | `Stepper`                                    | `<Stepper label="Walk MP" value={4} min={1} max={8} onChange={setWalk} />`              |
 | One of a list                                    | `Select`                                     | `<Select label="Era" options={eras} />`                                                 |
 | Search box                                       | `SearchField`                                | `<SearchField label="Search units" value={text} onChange={setText} />`                  |
 | Yes or no in a form or list                      | `Checkbox`                                   | `<Checkbox label="Fog of War" checked={fog} onChange={setFog} />`                       |

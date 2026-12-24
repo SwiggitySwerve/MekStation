@@ -13,7 +13,7 @@ type ButtonVariant =
   | 'pagination'
   | 'danger'
   | 'success';
-type ButtonSize = 'sm' | 'md' | 'lg';
+type ButtonSize = 'compact' | 'sm' | 'md' | 'lg';
 
 interface ButtonProps extends React.ComponentPropsWithRef<'button'> {
   variant?: ButtonVariant;
@@ -47,7 +47,9 @@ const variantClasses: Record<ButtonVariant, string> = {
 export const disabledButtonClasses =
   'disabled:!border disabled:!border-solid disabled:!border-border-theme disabled:!bg-transparent disabled:!text-text-theme-secondary/85 disabled:!opacity-100 disabled:!shadow-none disabled:!cursor-not-allowed';
 
+/** `compact` stands beside `compact` fields: 36 px with a mouse, 44 px for touch. */
 const sizeClasses: Record<ButtonSize, string> = {
+  compact: '!px-3 !py-1 text-sm min-h-9 pointer-coarse:min-h-11',
   sm: 'px-3 py-1.5 text-sm min-h-[44px]',
   md: 'px-4 py-2 text-sm min-h-[44px]',
   lg: 'px-6 py-3 text-base min-h-[44px]',

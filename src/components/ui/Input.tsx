@@ -94,6 +94,8 @@ function Field({
 interface InputProps extends React.ComponentPropsWithRef<'input'>, FieldTexts {
   accent?: InputAccent;
   variant?: InputVariant;
+  /** A unit or limit behind a short number field, for example "t". */
+  suffix?: React.ReactNode;
 }
 
 export function Input({
@@ -102,6 +104,7 @@ export function Input({
   label,
   description,
   error,
+  suffix,
   className = '',
   id,
   'aria-describedby': describedBy,
@@ -109,13 +112,23 @@ export function Input({
 }: InputProps): React.ReactElement {
   const texts = { label, description, error };
   const ids = useFieldIds(texts, id || props.name, describedBy);
+  const input = (
+    <input
+      {...ids.control}
+      className={`${controlClasses} ${variantClasses[variant]} ${accentFocusClasses[accent]} ${error ? 'border-red-500' : ''} ${suffix ? '!w-20 text-center' : ''} ${className}`}
+      {...props}
+    />
+  );
   return (
     <Field texts={texts} ids={ids}>
-      <input
-        {...ids.control}
-        className={`${controlClasses} ${variantClasses[variant]} ${accentFocusClasses[accent]} ${error ? 'border-red-500' : ''} ${className}`}
-        {...props}
-      />
+      {suffix ? (
+        <div className="text-text-theme-secondary flex items-center gap-2 text-xs">
+          {input}
+          {suffix}
+        </div>
+      ) : (
+        input
+      )}
     </Field>
   );
 }
