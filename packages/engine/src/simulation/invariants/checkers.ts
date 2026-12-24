@@ -3,9 +3,9 @@
  * Pure functions that check game state invariants.
  */
 
-import { IGameState, IGameEvent, GamePhase } from '@/types/gameplay';
+import { type IGameState, type IGameEvent, GamePhase } from '@/types/gameplay';
 
-import { IViolation } from './types';
+import type { IViolation } from './types';
 
 function coordKey(q: number, r: number): string {
   return `${q},${r}`;

@@ -11,7 +11,7 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType, IVTOL } from '@/types/unit/VehicleInterfaces';
 
-import { VTOLUnitHandler, createVTOLHandler } from '../VTOLUnitHandler';
+import { type VTOLUnitHandler, createVTOLHandler } from '../VTOLUnitHandler';
 // ============================================================================
 import {
   createMockBlkDocument,

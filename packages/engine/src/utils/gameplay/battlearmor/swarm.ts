@@ -19,7 +19,7 @@ import type {
   IBattleArmorSwarmDismountResult,
 } from '@/types/gameplay';
 
-import { D6Roller, defaultD6Roller, roll2d6 } from '../diceTypes';
+import { type D6Roller, defaultD6Roller, roll2d6 } from '../diceTypes';
 import { battleArmorResolveDamage } from './damage';
 import { getSurvivingTroopers, setSwarmTarget } from './state';
 

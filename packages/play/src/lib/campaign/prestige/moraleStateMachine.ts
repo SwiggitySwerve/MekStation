@@ -28,7 +28,7 @@ import type {
 
 import {
   MORALE_STATE_ORDER,
-  MoraleState,
+  type MoraleState,
   moraleRank,
 } from '@/types/campaign/Prestige';
 

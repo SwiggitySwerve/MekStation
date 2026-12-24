@@ -5,21 +5,22 @@
  * Supports standard aerospace fighters, conventional fighters, and small craft.
  */
 
+import type { IBlkDocument } from '@/types/formats/BlkFormat';
+import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
+import type { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
+
 import {
   decodeBlkConstructionEngine,
   isClanBlkEngine,
 } from '@/services/conversion/blkEngineIdentity';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { TechBase } from '@/types/enums/TechBase';
-import { IBlkDocument } from '@/types/formats/BlkFormat';
 import {
   AerospaceCockpitType,
-  IAerospace,
+  type IAerospace,
 } from '@/types/unit/AerospaceInterfaces';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { ISerializedUnit } from '@/types/unit/UnitSerialization';
-import { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
 import { calculateAerospaceBVFromUnit } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
 import { aerospaceEngineTons } from '@/utils/construction/aerospace/sourceWeight';
 import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightClass';
@@ -35,8 +36,8 @@ import {
   parseAerospaceEquipment,
 } from './aerospaceUnitHandlerShared';
 import {
-  UnitFieldParseMessages,
-  UnitValidationMessages,
+  type UnitFieldParseMessages,
+  type UnitValidationMessages,
   combineCommonUnitFields,
   createParseMessages,
   createValidationMessages,

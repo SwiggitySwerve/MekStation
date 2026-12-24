@@ -5,26 +5,27 @@ import {
   UNIT_TEMPLATES,
 } from '@/constants/scenario/unitTemplates';
 import {
-  IGameSession,
-  IGameState,
-  IGameUnit,
-  IUnitGameState,
+  type IGameSession,
+  type IGameState,
+  type IGameUnit,
+  type IUnitGameState,
   GamePhase,
   GameStatus,
   GameSide,
   LockState,
 } from '@/types/gameplay/GameSessionInterfaces';
 import {
-  IHexGrid,
-  IHex,
-  IHexCoordinate,
-  Facing,
+  type IHexGrid,
+  type IHex,
+  type IHexCoordinate,
+  type Facing,
   MovementType,
 } from '@/types/gameplay/HexGridInterfaces';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 
-import { SeededRandom } from '../core/SeededRandom';
-import { ISimulationConfig } from '../core/types';
+import type { SeededRandom } from '../core/SeededRandom';
+import type { ISimulationConfig } from '../core/types';
+
 import { WeightedTable } from '../core/WeightedTable';
 import { simulationDeployment } from '../deployment';
 import {

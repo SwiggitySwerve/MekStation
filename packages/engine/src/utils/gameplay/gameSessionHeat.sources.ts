@@ -2,11 +2,11 @@ import { BASE_HEAT_SINKS } from '@/constants/heat';
 import {
   GameEventType,
   GamePhase,
-  IAMSInterceptionPayload,
-  IAttackDeclaredPayload,
-  IEnvironmentalConditions,
-  IGameEvent,
-  IGameSession,
+  type IAMSInterceptionPayload,
+  type IAttackDeclaredPayload,
+  type IEnvironmentalConditions,
+  type IGameEvent,
+  type IGameSession,
 } from '@/types/gameplay';
 import { logger } from '@/utils/logger';
 

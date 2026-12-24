@@ -3,6 +3,7 @@ import type {
   IMatchMeta,
   IMatchStore,
 } from '@/lib/multiplayer/server/IMatchStore';
+import type { ViewerDeliveryCursors } from '@/lib/multiplayer/server/projection/ViewerDeliveryCursors';
 import type { RollCapture } from '@/lib/multiplayer/server/RollCapture';
 import type { ServerMatchBroadcaster } from '@/lib/multiplayer/server/ServerMatchBroadcaster';
 import type { ServerMatchSocketLifecycle } from '@/lib/multiplayer/server/ServerMatchSocketLifecycle';
@@ -24,7 +25,7 @@ import {
 import {
   filterEventForPlayer,
   filterEventForSpectator,
-  FogOfWarVisibilityCache,
+  type FogOfWarVisibilityCache,
 } from '@/lib/multiplayer/server/fogOfWar';
 import { isSpectatorPlayer } from '@/lib/multiplayer/server/lobby/spectatorSeats';
 import { readReadableRevealedDeclarations } from '@/lib/multiplayer/server/MatchPublicationReadability';
@@ -32,7 +33,6 @@ import {
   createMatchWireSealedChoiceAudienceContext,
   isMatchWireSealedDeclaration,
 } from '@/lib/multiplayer/server/projection/MatchWireSealedChoices';
-import { ViewerDeliveryCursors } from '@/lib/multiplayer/server/projection/ViewerDeliveryCursors';
 import { MATCH_WIRE_PUBLICATION_BOUNDARY } from '@/lib/multiplayer/server/projection/ViewerPublicationBoundary';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { prepareEventForSerialization } from '@/utils/gameplay/gameEvents/serialization';

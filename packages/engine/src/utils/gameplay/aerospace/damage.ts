@@ -6,7 +6,8 @@
  * (`floor(excess / 10)`), and SI destruction destroys the whole unit.
  */
 
-import { AerospaceArc } from '../../../types/unit/AerospaceInterfaces';
+import type { AerospaceArc } from '../../../types/unit/AerospaceInterfaces';
+
 import { type D6Roller, defaultD6Roller } from '../diceTypes';
 import {
   resolveAerospaceCriticalHit,

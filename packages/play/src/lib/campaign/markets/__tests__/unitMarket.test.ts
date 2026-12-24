@@ -12,11 +12,12 @@
 
 import type { IRandomAssignmentTable } from '@/constants/scenario/rats/ratTypes';
 import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
+import type { IFinances } from '@/types/campaign/IFinances';
 
 import { FS_CLAN_INVASION_RAT } from '@/constants/scenario/rats/clanInvasionRats';
 import { DC_SUCCESSION_WARS_RAT } from '@/constants/scenario/rats/successionWarsRats';
 import {
-  ICampaign,
+  type ICampaign,
   createDefaultCampaignOptions,
 } from '@/types/campaign/Campaign';
 import { CampaignType } from '@/types/campaign/CampaignType';
@@ -29,7 +30,6 @@ import {
   FormationLevel,
   MissionStatus,
 } from '@/types/campaign/enums';
-import { IFinances } from '@/types/campaign/IFinances';
 import {
   UnitMarketRarity,
   UnitMarketType,
@@ -45,7 +45,7 @@ import {
   getEndOfMonth,
   generateUnitOffers,
   purchaseUnit,
-  RandomFn,
+  type RandomFn,
 } from '../unitMarket';
 import { UNIT_MARKET_DESIGNS } from '../unitMarketDesigns';
 

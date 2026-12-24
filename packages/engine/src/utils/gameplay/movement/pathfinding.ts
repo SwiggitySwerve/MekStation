@@ -2,7 +2,8 @@
  * Pathfinding Algorithms
  */
 
-import { IHexCoordinate, IHexGrid } from '@/types/gameplay';
+import type { IHexCoordinate, IHexGrid } from '@/types/gameplay';
+
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 
 import type { UnitMovementType } from './types';

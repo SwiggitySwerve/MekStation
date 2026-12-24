@@ -1,4 +1,5 @@
-import { IGameState } from '@/types/gameplay';
+import type { IGameState } from '@/types/gameplay';
+
 import { applyEvent } from '@/utils/gameplay/gameState';
 import {
   chargeAttackerHitArc,

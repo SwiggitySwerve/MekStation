@@ -1,7 +1,7 @@
+import type { BotPlayer } from '@/simulation/ai/BotPlayer';
 import type { IWeapon } from '@/simulation/ai/types';
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 
-import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { createRetreatTriggeredEvent } from '@/utils/gameplay/gameEvents';
 import { appendEvent } from '@/utils/gameplay/gameSession';
 

@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+import type { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
+import type { TechBase } from '@/types/enums/TechBase';
+
 import {
   blkEngineCode,
   decodeBlkVehicleEngine,
@@ -9,15 +12,13 @@ import { mapVehicleTurretContext } from '@/services/conversion/vehicleTurretCont
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { resolveBarMaterialRating } from '@/types/construction/SupportArmorCodes';
-import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { UnitContract } from '@/types/contracts';
-import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
   TurretType,
-  IVehicleMountedEquipment,
+  type IVehicleMountedEquipment,
 } from '@/types/unit/VehicleInterfaces';
 import { parseVehicleEditor } from '@/types/unit/VehicleSerialization';
 import { setTurretTypeLogic } from '@/unit-editor/vehicleActions';

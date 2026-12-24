@@ -3,9 +3,9 @@ import type {
   IHexGrid,
   IMovementRangeHex,
 } from '@/types/gameplay';
+import type { MovementType } from '@/types/gameplay';
 import type { IMovementInvalidPayload } from '@/types/gameplay/GameSessionMovementEvents';
 
-import { MovementType } from '@/types/gameplay';
 import { hexDistance, hexLine } from '@/utils/gameplay/hexMath';
 
 import type { UnitMovementType } from './types';

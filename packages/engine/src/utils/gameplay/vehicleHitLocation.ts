@@ -7,13 +7,13 @@
  * own VTOL table (`VTOL.java:248-263`), give the right side, which is used here.
  */
 
-import {
+import type {
   IVehicleHitLocationResult,
   VehicleAttackDirection,
   VehicleHitLocation,
 } from '@/types/gameplay';
 
-import { D6Roller, defaultD6Roller, roll2d6 } from './diceTypes';
+import { type D6Roller, defaultD6Roller, roll2d6 } from './diceTypes';
 
 /** The side facing the attacker. */
 const STRUCK_SIDE: Readonly<

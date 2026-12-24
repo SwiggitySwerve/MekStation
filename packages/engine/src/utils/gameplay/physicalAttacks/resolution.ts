@@ -1,5 +1,5 @@
 import {
-  CombatLocation,
+  type CombatLocation,
   FiringArc,
   type IUnitGameState,
 } from '@/types/gameplay';
@@ -12,7 +12,7 @@ import type {
 
 import { calculateFiringArc } from '../firingArc';
 import {
-  D6Roller,
+  type D6Roller,
   type IPhysicalHitLocationOptions,
   resolveKickHitFromRoll,
   determineHitLocation,

@@ -36,7 +36,7 @@ import {
 import { movementLegPath } from '@/lib/battle-session/planning/movementIntent.composition';
 import { withSameHexMovementOptions } from '@/lib/battle-session/planning/movementRangeOptions';
 import {
-  Facing,
+  type Facing,
   MovementType,
   type IBudgetOption,
   type IEnvironmentalConditions,

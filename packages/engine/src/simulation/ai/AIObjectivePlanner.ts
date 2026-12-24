@@ -24,12 +24,12 @@
  */
 
 import type { IGameSession, IHexCoordinate } from '@/types/gameplay';
+import type { GameSide } from '@/types/gameplay';
 import type {
   IObjectiveMarker,
   ObjectiveMarkerType,
 } from '@/types/scenario/ScenarioInterfaces';
 
-import { GameSide } from '@/types/gameplay';
 import { coordToKey, keyToCoord } from '@/utils/gameplay/hexMath';
 import {
   ATTACKER_SIDE,

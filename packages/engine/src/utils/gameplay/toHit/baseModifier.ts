@@ -1,4 +1,4 @@
-import { IToHitModifierDetail } from '@/types/gameplay';
+import type { IToHitModifierDetail } from '@/types/gameplay';
 
 export function createBaseModifier(gunnery: number): IToHitModifierDetail {
   return {

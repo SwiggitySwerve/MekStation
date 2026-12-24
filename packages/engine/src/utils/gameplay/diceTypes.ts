@@ -7,7 +7,7 @@
  * - DiceRoller: Returns a full 2d6 roll result object with snake eyes/boxcars detection (used by gameSession, specialWeapons)
  */
 
-import { IDiceRoll } from '@/types/gameplay';
+import type { IDiceRoll } from '@/types/gameplay';
 
 // =============================================================================
 // Dice Roller Types

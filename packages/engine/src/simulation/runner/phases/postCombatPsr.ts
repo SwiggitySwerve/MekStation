@@ -14,7 +14,8 @@ import {
 import { failedBogDownGrantsJumpUnstick } from '@/utils/gameplay/movement/stuckState';
 import { canFall } from '@/utils/gameplay/movement/terrainPsrTriggers';
 
-import { SeededRandom } from '../../core/SeededRandom';
+import type { SeededRandom } from '../../core/SeededRandom';
+
 import {
   DEFAULT_COMPONENT_DAMAGE,
   DEFAULT_PILOTING,

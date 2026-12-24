@@ -5,8 +5,7 @@ import type {
   IPersonnelMarketOffer,
   IUnitMarketOffer,
 } from '@/types/campaign/markets/marketTypes';
-
-import { Money } from '@/types/campaign/Money';
+import type { Money } from '@/types/campaign/Money';
 
 import { removeExpiredOffers } from './personnelMarket';
 

@@ -1,8 +1,8 @@
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { STRUCTURE_POINTS_TABLE } from '@/types/construction/InternalStructureType';
 import {
-  IRecordSheetStructure,
-  ILocationStructure,
+  type IRecordSheetStructure,
+  type ILocationStructure,
   LOCATION_NAMES,
   LOCATION_ABBREVIATIONS,
 } from '@/types/printing';

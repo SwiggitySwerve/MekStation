@@ -1,10 +1,10 @@
 import type { IHex, IUnitGameState } from '@/types/gameplay';
+import type { IToHitModifierDetail } from '@/types/gameplay';
 
 import { hasRepresentedActiveEI } from '@/lib/spa/neuralInterface';
-import { IToHitModifierDetail } from '@/types/gameplay';
 import {
   TerrainType,
-  ITerrainFeature,
+  type ITerrainFeature,
   TERRAIN_PROPERTIES,
 } from '@/types/gameplay/TerrainTypes';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';

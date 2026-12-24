@@ -6,16 +6,20 @@
  * class to implement unit-type-specific behavior.
  */
 
-import { IBlkDocument, BLK_UNIT_TYPE_MAP } from '@/types/formats/BlkFormat';
-import { IBaseUnit } from '@/types/unit/BaseUnitInterfaces';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { ISerializedUnit } from '@/types/unit/UnitSerialization';
+import type { IBaseUnit } from '@/types/unit/BaseUnitInterfaces';
+import type { UnitType } from '@/types/unit/BattleMechInterfaces';
+import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
+
 import {
-  IUnitParseResult,
-  IUnitSerializeResult,
-  IUnitValidateResult,
+  type IBlkDocument,
+  BLK_UNIT_TYPE_MAP,
+} from '@/types/formats/BlkFormat';
+import {
+  type IUnitParseResult,
+  type IUnitSerializeResult,
+  type IUnitValidateResult,
   type UnitHandlerValidationOptions,
-  UnitCategory,
+  type UnitCategory,
   getUnitCategory,
 } from '@/types/unit/UnitTypeHandler';
 import { assessAerospaceSource } from '@/utils/construction/aerospace/sourceValidation';
@@ -39,7 +43,7 @@ import {
 } from './nativeSourceConstruction';
 import {
   withConstructionDiagnostics,
-  UnitValidationMessages,
+  type UnitValidationMessages,
   createParseMessages,
   createValidationMessages,
   decodeBlkTechnologyHeader,

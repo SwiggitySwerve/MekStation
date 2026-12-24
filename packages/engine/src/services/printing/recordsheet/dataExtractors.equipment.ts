@@ -1,8 +1,9 @@
+import type { MechLocation } from '@/types/construction/CriticalSlotAllocation';
+
 import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupService';
-import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
-import { IAmmunition, WeaponCategory } from '@/types/equipment';
+import { type IAmmunition, WeaponCategory } from '@/types/equipment';
 import {
-  IRecordSheetEquipment,
+  type IRecordSheetEquipment,
   LOCATION_ABBREVIATIONS,
 } from '@/types/printing';
 import { getEquipmentEntry } from '@/utils/construction/equipmentBVResolver';

@@ -1,7 +1,7 @@
+import type { IGameState, CombatLocation } from '@/types/gameplay';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 import type { IResolveDamageResult } from '@/utils/gameplay/damage/types';
 
-import { IGameState, type CombatLocation } from '@/types/gameplay';
 import { INARC_EXPLOSIVE_DAMAGE } from '@/utils/gameplay/designatorMarkers';
 import { applyPhysicalEquipmentCriticalEvents } from '@/utils/gameplay/physicalAttacks/equipmentLifecycle';
 import { resolveLowProfileGlancingHit } from '@/utils/gameplay/quirkModifiers';

@@ -1,4 +1,4 @@
-import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+import type { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
 import type { AmmoBVPools } from '../battleValueOffensiveTypes';
 

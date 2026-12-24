@@ -1,11 +1,11 @@
 import type { IEnvironmentalConditions } from '@/types/gameplay';
 import type { IBattleModifier } from '@/types/scenario';
-
-import {
+import type {
   BiomeType,
   ModifierEffect,
   ScenarioObjectiveType,
 } from '@/types/scenario';
+
 import { createEnvironmentalConditions } from '@/utils/gameplay/environmentalModifiers';
 
 import {

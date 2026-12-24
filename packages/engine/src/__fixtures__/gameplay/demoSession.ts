@@ -5,22 +5,22 @@
  */
 
 import {
-  IGameSession,
-  IGameState,
-  IGameEvent,
-  IGameConfig,
-  IGameCreatedPayload,
-  IGameStartedPayload,
+  type IGameSession,
+  type IGameState,
+  type IGameEvent,
+  type IGameConfig,
+  type IGameCreatedPayload,
+  type IGameStartedPayload,
   GamePhase,
   GameStatus,
   GameSide,
   GameEventType,
   LockState,
-  IWeaponStatus,
-  IPilotSpaSummary,
+  type IWeaponStatus,
+  type IPilotSpaSummary,
   Facing,
   MovementType,
-  ITurnStartedPayload,
+  type ITurnStartedPayload,
 } from '@/types/gameplay';
 import { createGameCreatedEvent } from '@/utils/gameplay/gameEvents/lifecycle';
 

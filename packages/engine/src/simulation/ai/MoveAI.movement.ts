@@ -6,7 +6,7 @@ import type {
 } from '@/types/gameplay';
 
 import { getHeatMovementPenalty } from '@/constants/heat';
-import { Facing, MovementType } from '@/types/gameplay';
+import { type Facing, MovementType } from '@/types/gameplay';
 import { isInBounds } from '@/utils/gameplay/hexGrid';
 import { coordToKey, hexDistance, hexEquals } from '@/utils/gameplay/hexMath';
 import {

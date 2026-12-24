@@ -1,3 +1,11 @@
+import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
+import type { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
+import type {
+  IVTOL,
+  IVehicleMountedEquipment,
+  ITurretConfiguration,
+} from '@/types/unit/VehicleInterfaces';
+
 /**
  * VTOL Unit Handler
  *
@@ -13,20 +21,13 @@ import { projectCombatVehicleTurretSource } from '@/services/conversion/blkVehic
 import { VTOLLocation } from '@/types/construction/UnitLocation';
 import {
   BLK_VTOL_ARMOR_LOCATIONS,
-  IBlkDocument,
+  type IBlkDocument,
 } from '@/types/formats/BlkFormat';
 import {
   GroundMotionType,
-  IGroundMovement,
+  type IGroundMovement,
 } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { ISerializedUnit } from '@/types/unit/UnitSerialization';
-import { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
-import {
-  IVTOL,
-  IVehicleMountedEquipment,
-  ITurretConfiguration,
-} from '@/types/unit/VehicleInterfaces';
 import { getTankMaxTotalArmor } from '@/utils/construction/vehicle/armor';
 import {
   computeEngineRating,
@@ -44,8 +45,8 @@ import {
   createFailureResult,
 } from './AbstractUnitTypeHandler';
 import {
-  UnitFieldParseMessages,
-  UnitValidationMessages,
+  type UnitFieldParseMessages,
+  type UnitValidationMessages,
   combineCommonUnitFields,
   createParseMessages,
   getRawTagString,

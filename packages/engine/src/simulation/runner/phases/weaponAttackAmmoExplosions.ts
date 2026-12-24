@@ -8,9 +8,9 @@ import type { IResolveDamageResult } from '@/utils/gameplay/damage';
 import {
   GameEventType,
   GamePhase,
-  IGameEvent,
-  IGameState,
-  IAmmoSlotState,
+  type IGameEvent,
+  type IGameState,
+  type IAmmoSlotState,
 } from '@/types/gameplay';
 import {
   caseProtectionForLocation,

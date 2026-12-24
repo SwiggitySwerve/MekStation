@@ -1,12 +1,13 @@
-import type { AimedLocation } from '@/types/gameplay/CombatLocationTypes';
-import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
-
-import {
-  type IEnvironmentalConditions,
+import type {
+  IEnvironmentalConditions,
   IGameEvent,
   IGameState,
   IHexGrid,
 } from '@/types/gameplay';
+import type { AimedLocation } from '@/types/gameplay/CombatLocationTypes';
+import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
+import type { ILOSDamageableCoverProvider } from '@/utils/gameplay/lineOfSight';
+
 import { aimedLocationOf } from '@/utils/gameplay/aimedShots';
 import { resolveTargetDamageableCoverProvider } from '@/utils/gameplay/damageableCover';
 import {
@@ -14,7 +15,6 @@ import {
   electronicWarfareFromUnits,
 } from '@/utils/gameplay/electronicWarfare';
 import { calculateFiringArc } from '@/utils/gameplay/firingArc';
-import { type ILOSDamageableCoverProvider } from '@/utils/gameplay/lineOfSight';
 import { recordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts';
 import { terrainFeaturesAt } from '@/utils/gameplay/sessionTerrain';
 import {
@@ -50,7 +50,7 @@ import {
 import { iNarcHomingTeams } from './weaponAttackDesignatorMarkers';
 import { isClusterSlugMode } from './weaponAttackFiringModeClassifiers';
 import {
-  getSelectedFiringMode,
+  type getSelectedFiringMode,
   isSemiGuidedAmmoSelectedForWeapon,
   isWeaponJammed,
 } from './weaponAttackFiringModes';

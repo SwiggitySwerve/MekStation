@@ -1,8 +1,8 @@
 import { decodeBlkVehicleEngine } from '@/services/conversion/blkEngineIdentity';
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import {
-  ISupportVehicle,
-  IVehicleMountedEquipment,
+  type ISupportVehicle,
+  type IVehicleMountedEquipment,
   TurretType,
 } from '@/types/unit/VehicleInterfaces';
 import {

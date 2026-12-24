@@ -25,12 +25,20 @@ import validateHandler from '@/pages/api/forces/[id]/validate';
 import assignmentHandler from '@/pages/api/forces/assignments/[id]';
 import swapHandler from '@/pages/api/forces/assignments/swap';
 import indexHandler from '@/pages/api/forces/index';
-import { getForceService, ForceService } from '@/services/forces/ForceService';
+import {
+  getForceService,
+  type ForceService,
+} from '@/services/forces/ForceService';
 import {
   getSQLiteService,
-  SQLiteService,
+  type SQLiteService,
 } from '@/services/persistence/SQLiteService';
-import { ForceType, ForceStatus, ForcePosition, IForce } from '@/types/force';
+import {
+  ForceType,
+  ForceStatus,
+  ForcePosition,
+  type IForce,
+} from '@/types/force';
 
 // =============================================================================
 // Response Types for Type-Safe Testing

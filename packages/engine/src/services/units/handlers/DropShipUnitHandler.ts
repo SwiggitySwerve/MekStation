@@ -5,18 +5,21 @@
  * DropShips are large aerospace transport craft capable of planetary landing.
  */
 
-import { IBlkDocument } from '@/types/formats/BlkFormat';
+import type { IBlkDocument } from '@/types/formats/BlkFormat';
+import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
+import type { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
+
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
-  IDropShip,
+  type IDropShip,
   DropShipDesignType,
   BayType,
   CapitalArc,
 } from '@/types/unit/CapitalShipInterfaces';
-import { ISerializedUnit } from '@/types/unit/UnitSerialization';
-import { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
 import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightClass';
+
+import type { ITransportBayTypeRule } from './transportBayParsing';
 
 import {
   AbstractUnitTypeHandler,
@@ -33,10 +36,9 @@ import {
   parseCapitalVesselBasics,
   parseDropShipArmorByArc,
 } from './capitalShipHandlerShared';
-import { type ITransportBayTypeRule } from './transportBayParsing';
 import {
-  UnitFieldParseMessages,
-  UnitValidationMessages,
+  type UnitFieldParseMessages,
+  type UnitValidationMessages,
   combineCommonUnitFields,
   createParseMessages,
   createValidationMessages,

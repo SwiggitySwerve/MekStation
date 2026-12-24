@@ -1,11 +1,11 @@
-import type { ILOSDamageableCoverProvider } from '@/utils/gameplay/lineOfSight';
-
-import {
+import type {
   IGameEvent,
   IGameState,
   IHexGrid,
-  type CombatLocation,
+  CombatLocation,
 } from '@/types/gameplay';
+import type { ILOSDamageableCoverProvider } from '@/utils/gameplay/lineOfSight';
+
 import {
   designatorMarkerPayload,
   isINarcBeaconWeapon,

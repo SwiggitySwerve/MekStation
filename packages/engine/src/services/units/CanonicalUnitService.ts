@@ -21,7 +21,8 @@ import {
 } from '@/types/unit/UnitIndex';
 import { getBrowserPage } from '@/utils/browserPage';
 
-import { IUnitIndexEntry, IUnitQueryCriteria } from '../core/types';
+import type { IUnitIndexEntry, IUnitQueryCriteria } from '../core/types';
+
 import { mapRawIndexRows, type RawUnitIndexEntry } from './unitIndexMapper';
 import { assertUnitShape } from './unitShapeGuard';
 

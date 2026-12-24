@@ -4,6 +4,7 @@
  * Handles persistence of vault permissions to SQLite.
  */
 
+import type { ICrudRepository } from '@/services/core/ICrudRepository';
 import type {
   IPermissionGrant,
   IStoredPermission,
@@ -16,7 +17,6 @@ import {
   createSingleton,
   type SingletonFactory,
 } from '@/services/core/createSingleton';
-import { ICrudRepository } from '@/services/core/ICrudRepository';
 import { getSQLiteService } from '@/services/persistence';
 import { VALID_VAULT_EXPIRY_SQL } from '@/services/vault/vaultExpiry';
 

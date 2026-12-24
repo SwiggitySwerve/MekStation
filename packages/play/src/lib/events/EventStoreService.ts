@@ -3,17 +3,18 @@
  * In-memory event storage with query capabilities.
  */
 
-import {
-  createSingleton,
-  type SingletonFactory,
-} from '@/services/core/createSingleton';
-import {
+import type {
   IBaseEvent,
   IEventQueryFilters,
   IEventQueryOptions,
   IEventQueryResult,
   EventCategory,
 } from '@/types/events';
+
+import {
+  createSingleton,
+  type SingletonFactory,
+} from '@/services/core/createSingleton';
 
 // =============================================================================
 // Event Store Service

@@ -1,4 +1,4 @@
-import { GameSide } from '@/types/gameplay/GameSessionInterfaces';
+import type { GameSide } from '@/types/gameplay/GameSessionInterfaces';
 
 export interface BasicBattleUnit {
   readonly id: string;

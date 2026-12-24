@@ -5,8 +5,8 @@
  */
 import type { IUnitContract } from '@/types/contracts';
 import type { TechBase } from '@/types/enums/TechBase';
+import type { UnitType } from '@/types/unit/BattleMechInterfaces';
 
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 import {
   contractUnitToBVUnit,

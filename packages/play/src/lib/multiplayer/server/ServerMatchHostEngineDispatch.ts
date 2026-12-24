@@ -6,7 +6,7 @@ import {
   GameSide,
   type IGameEvent,
 } from '@/types/gameplay/GameSessionInterfaces';
-import { Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
+import { type Facing, MovementType } from '@/types/gameplay/HexGridInterfaces';
 import {
   COMMITTED_DECLARATION_REASON,
   GameplayActionRefused,

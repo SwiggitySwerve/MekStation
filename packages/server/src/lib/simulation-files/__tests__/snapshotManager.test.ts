@@ -7,11 +7,12 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
+import type { ISnapshot } from '@/lib/simulation-files/SnapshotManager';
+import type { ISimulationConfig } from '@/simulation/core/types';
+import type { IViolation } from '@/simulation/invariants/types';
+import type { ISimulationRunResult } from '@/simulation/runner/types';
+
 import { SnapshotManager } from '@/lib/simulation-files/SnapshotManager';
-import { ISnapshot } from '@/lib/simulation-files/SnapshotManager';
-import { ISimulationConfig } from '@/simulation/core/types';
-import { IViolation } from '@/simulation/invariants/types';
-import { ISimulationRunResult } from '@/simulation/runner/types';
 
 // Test directory
 const TEST_SNAPSHOT_DIR = path.join(

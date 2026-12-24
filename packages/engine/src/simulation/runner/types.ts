@@ -6,10 +6,9 @@
 import type { IAnomaly } from '@/types/simulation-viewer/IAnomaly';
 import type { IKeyMoment } from '@/types/simulation-viewer/IKeyMoment';
 
+import type { ISimulationResult } from '../core/types';
+import type { IViolation } from '../invariants/types';
 import type { MatchTerminalState } from './matchTerminalState';
-
-import { ISimulationResult } from '../core/types';
-import { IViolation } from '../invariants/types';
 
 /**
  * Configuration for simulation anomaly/key-moment detectors.

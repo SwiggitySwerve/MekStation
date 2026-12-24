@@ -1,5 +1,5 @@
 import {
-  GameEventType,
+  type GameEventType,
   GamePhase,
   GameSide,
   createBattleState,

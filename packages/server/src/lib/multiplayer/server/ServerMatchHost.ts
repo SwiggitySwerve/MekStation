@@ -38,6 +38,7 @@
  *   - Outcome bus passthrough (Wave 5 wires it).
  */
 
+import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { IAdaptedUnit } from '@/engine/types';
 import type { CampaignSyncSession } from '@/lib/multiplayer/server/CampaignSyncSession';
 import type { IServerDiceRoller } from '@/lib/multiplayer/server/IServerDiceRoller';
@@ -53,7 +54,6 @@ import type {
 } from '@/types/gameplay/GameSessionInterfaces';
 import type { IPlayerRef } from '@/types/multiplayer/Player';
 
-import { InteractiveSession } from '@/engine/InteractiveSession';
 import {
   matchLacksRevealProjection,
   refuseFogSocket,

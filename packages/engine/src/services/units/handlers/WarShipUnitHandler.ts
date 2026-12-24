@@ -5,12 +5,13 @@
  * WarShips are large military spacecraft with K-F jump drives.
  */
 
-import { IBlkDocument } from '@/types/formats/BlkFormat';
+import type { IBlkDocument } from '@/types/formats/BlkFormat';
+import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
+import type { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
+
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { IWarShip, CapitalArc } from '@/types/unit/CapitalShipInterfaces';
-import { ISerializedUnit } from '@/types/unit/UnitSerialization';
-import { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
+import { type IWarShip, CapitalArc } from '@/types/unit/CapitalShipInterfaces';
 import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightClass';
 
 import {
@@ -25,8 +26,8 @@ import {
   parseCapitalVesselBasics,
 } from './capitalShipHandlerShared';
 import {
-  UnitFieldParseMessages,
-  UnitValidationMessages,
+  type UnitFieldParseMessages,
+  type UnitValidationMessages,
   combineCommonUnitFields,
   createParseMessages,
   serializeConfigurationWithRulesLevel,

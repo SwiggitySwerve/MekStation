@@ -1,15 +1,19 @@
 import type { IHitLocationEdgeSpend } from '@/types/gameplay/GameSessionAttackEvents';
+import type {
+  PhysicalAttackLimb,
+  PhysicalAttackType,
+} from '@/utils/gameplay/physicalAttacks/types';
 
 import {
-  CombatLocation,
+  type CombatLocation,
   FiringArc,
   GameEventType,
   GamePhase,
-  IGameCreatedPayload,
-  IGameEvent,
-  IGameState,
-  IHexGrid,
-  IUnitGameState,
+  type IGameCreatedPayload,
+  type IGameEvent,
+  type IGameState,
+  type IHexGrid,
+  type IUnitGameState,
 } from '@/types/gameplay';
 import {
   resolveCriticalHits,
@@ -33,10 +37,6 @@ import {
 } from '@/utils/gameplay/physicalAttacks';
 import { applyPhysicalEquipmentCriticalEvents } from '@/utils/gameplay/physicalAttacks/equipmentLifecycle';
 import { spikedBlow } from '@/utils/gameplay/physicalAttacks/spikes';
-import {
-  type PhysicalAttackLimb,
-  type PhysicalAttackType,
-} from '@/utils/gameplay/physicalAttacks/types';
 import { criticalSlotsNow } from '@/utils/gameplay/weaponExplosion';
 
 import { applyNativeRunnerEvents } from '../SimulationRunner.nativeUnits';

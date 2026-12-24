@@ -5,7 +5,12 @@ import type {
 } from '@/types/unit/BaseUnitInterfaces';
 import type { IUnitValidateResult } from '@/types/unit/UnitTypeHandler';
 
-import { Era, TechBase, RulesLevel, WeightClass } from '@/types/enums';
+import {
+  type Era,
+  TechBase,
+  RulesLevel,
+  type WeightClass,
+} from '@/types/enums';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
   UNOFFICIAL_RULES_LEVEL,

@@ -13,7 +13,7 @@ import { TechBase } from '@/types/enums/TechBase';
 import { BAArmorType } from '@/types/unit/BattleArmorInterfaces';
 import {
   BattleArmorChassisType,
-  ManipulatorType,
+  type ManipulatorType,
   type IBattleArmorMountedEquipment,
 } from '@/types/unit/PersonnelInterfaces';
 

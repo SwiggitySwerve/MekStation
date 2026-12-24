@@ -7,12 +7,12 @@
  * Based on MekHQ ShoppingList.java queue management patterns.
  */
 
-import type { IPartsInventoryItem } from '@/types/campaign/PartsInventory';
-
-import {
+import type {
   IAcquisitionRequest,
   IShoppingList,
 } from '@/types/campaign/acquisition/acquisitionTypes';
+import type { IPartsInventoryItem } from '@/types/campaign/PartsInventory';
+
 import { generateUUID } from '@/utils/uuid';
 
 import { campaignDaysBetween } from '../campaignCalendar';

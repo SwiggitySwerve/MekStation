@@ -2,8 +2,9 @@
  * Targeting and defensive quirk modifiers.
  */
 
+import type { IToHitModifierDetail } from '@/types/gameplay';
+
 import { RangeBracket } from '@/types/gameplay';
-import { IToHitModifierDetail } from '@/types/gameplay';
 
 import type { VariableRangeMode } from './types';
 

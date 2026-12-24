@@ -3,15 +3,15 @@
  * Implements BattleTech hit location tables and damage location determination.
  */
 
-import type { AimedLocation } from '@/types/gameplay/CombatLocationTypes';
-import type { IHitLocationEdgeSpend } from '@/types/gameplay/GameSessionAttackEvents';
-
-import { FiringArc } from '@/types/gameplay';
-import {
+import type {
   CombatLocation,
   IDiceRoll,
   IHitLocationResult,
 } from '@/types/gameplay';
+import type { AimedLocation } from '@/types/gameplay/CombatLocationTypes';
+import type { IHitLocationEdgeSpend } from '@/types/gameplay/GameSessionAttackEvents';
+
+import { FiringArc } from '@/types/gameplay';
 export { type D6Roller, defaultD6Roller, rollD6, roll2d6 } from './diceTypes';
 import { type D6Roller, defaultD6Roller, rollD6, roll2d6 } from './diceTypes';
 import {

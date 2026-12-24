@@ -15,7 +15,7 @@ import type {
 import { createSingleton } from '@/services/core/createSingleton';
 
 import {
-  VersionHistoryRepository,
+  type VersionHistoryRepository,
   getVersionHistoryRepository,
 } from './VersionHistoryRepository';
 

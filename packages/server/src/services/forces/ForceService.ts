@@ -10,12 +10,12 @@ import {
   type SingletonFactory,
 } from '@/services/core/createSingleton';
 import {
-  IForce,
-  IForceWithHierarchy,
-  IForceSummary,
-  IForceValidation,
-  ICreateForceRequest,
-  IUpdateForceRequest,
+  type IForce,
+  type IForceWithHierarchy,
+  type IForceSummary,
+  type IForceValidation,
+  type ICreateForceRequest,
+  type IUpdateForceRequest,
   ForcePosition,
   canHaveSubForces,
 } from '@/types/force';
@@ -23,8 +23,8 @@ import {
 import { getPilotRepository } from '../pilots/PilotRepository';
 import {
   getForceRepository,
-  ForceRepository,
-  IForceOperationResult,
+  type ForceRepository,
+  type IForceOperationResult,
 } from './ForceRepository';
 import {
   buildForceHierarchy,

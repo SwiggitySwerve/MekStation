@@ -1,7 +1,3 @@
-import {
-  createSingleton,
-  type SingletonFactory,
-} from '@/services/core/createSingleton';
 /**
  * Equipment Lookup Service
  *
@@ -9,15 +5,20 @@ import {
  * Uses JSON-based equipment loading as primary source with hardcoded
  * TypeScript constants as fallback during transition.
  */
-import { TechBase } from '@/types/enums/TechBase';
+import type { TechBase } from '@/types/enums/TechBase';
+import type { UnitType } from '@/types/unit/BattleMechInterfaces';
+
+import {
+  createSingleton,
+  type SingletonFactory,
+} from '@/services/core/createSingleton';
 import {
   EquipmentCategory,
-  IEquipmentItem,
-  IWeapon,
-  IAmmunition,
+  type IEquipmentItem,
+  type IWeapon,
+  type IAmmunition,
 } from '@/types/equipment';
 import { MiscEquipmentCategory } from '@/types/equipment/MiscEquipmentTypes';
-import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { weaponCategoryToEquipmentCategory } from '@/utils/equipment/categoryRegistry';
 import {
   getAllAmmunition as getAllAmmunitionFallback,
@@ -29,10 +30,11 @@ import { isOfTechBase } from '@/utils/equipment/equipmentTechSide';
 import { logger } from '@/utils/logger';
 import { isAvailableInYear } from '@/utils/temporal/availabilityUtils';
 
-import { IEquipmentQueryCriteria } from '../core/types';
+import type { IEquipmentQueryCriteria } from '../core/types';
+
 import {
   getEquipmentLoader,
-  IEquipmentLoadResult,
+  type IEquipmentLoadResult,
 } from './EquipmentLoaderService';
 
 /**

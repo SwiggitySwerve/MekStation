@@ -8,7 +8,7 @@
  */
 
 import {
-  AtBContractType,
+  type AtBContractType,
   CONTRACT_TYPE_DEFINITIONS,
 } from '@/types/campaign/contracts/contractTypes';
 

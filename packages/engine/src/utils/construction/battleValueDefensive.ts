@@ -1,4 +1,5 @@
-import { EngineType } from '../../types/construction/EngineType';
+import type { EngineType } from '../../types/construction/EngineType';
+
 import {
   getArmorBVMultiplier,
   getNativeArmorName,

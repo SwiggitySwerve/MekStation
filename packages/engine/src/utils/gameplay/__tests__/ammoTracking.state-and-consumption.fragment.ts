@@ -1,6 +1,5 @@
 import type { IUnitGameState } from '@/types/gameplay';
-
-import { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
+import type { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
 
 import {
   initializeAmmoState,
@@ -17,7 +16,7 @@ import {
   findAvailableAmmoBin,
   isEnergyWeapon,
   normalizeAmmoWeaponType,
-  IAmmoConstructionData,
+  type IAmmoConstructionData,
   caseProtectionForLocation,
   resolveBattleMechAmmoExplosionPilotDamage,
 } from '../ammoTracking';

@@ -1,5 +1,4 @@
-import { getFamilyForUnitType } from '@/services/units/unitLoaderService/definitionTypes';
-import {
+import type {
   IForce,
   IAssignment,
   IForceStats,
@@ -7,6 +6,8 @@ import {
   ForceStatus,
   ForcePosition,
 } from '@/types/force';
+
+import { getFamilyForUnitType } from '@/services/units/unitLoaderService/definitionTypes';
 import { isMechUnit } from '@/types/unit/BaseUnitInterfaces';
 import {
   isUnitFamily,

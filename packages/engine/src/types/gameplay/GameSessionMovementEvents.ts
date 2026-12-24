@@ -4,8 +4,7 @@
  */
 
 import type { MovementAnimationMode } from './GameSessionCoreTypes';
-
-import {
+import type {
   Facing,
   IHexCoordinate,
   MovementConversionMode,

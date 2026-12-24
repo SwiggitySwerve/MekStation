@@ -1,23 +1,24 @@
+import type {
+  CombatLocation,
+  IGameEvent,
+  IGameState,
+  IUnitGameState,
+  GamePhase,
+} from '@/types/gameplay';
+import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
+import type { D6Roller } from '@/utils/gameplay/hitLocation';
+
 import {
   applyDamageResultToState,
   buildDamageState,
 } from '@/simulation/runner/SimulationRunnerState';
-import {
-  CombatLocation,
-  type IGameEvent,
-  type IGameState,
-  type IUnitGameState,
-  type GamePhase,
-} from '@/types/gameplay';
 import { buildDefaultComponentDamageState } from '@/utils/gameplay/componentDamage';
-import { type CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 import {
   type IUnitDamageState,
   type IResolveDamageResult,
   phaseDamageOf,
   resolveDamage,
 } from '@/utils/gameplay/damage';
-import { type D6Roller } from '@/utils/gameplay/hitLocation';
 import { criticalSlotsNow } from '@/utils/gameplay/weaponExplosion';
 
 import {

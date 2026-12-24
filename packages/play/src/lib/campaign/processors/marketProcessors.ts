@@ -21,6 +21,9 @@
  * @module lib/campaign/processors/marketProcessors
  */
 
+import type { ICampaign } from '@/types/campaign/Campaign';
+import type { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
+
 import { generateAtBContracts } from '@/lib/campaign/contractMarket';
 import { normalizeMarketOffers } from '@/lib/campaign/markets/offerLifecycle';
 import {
@@ -30,14 +33,12 @@ import {
 } from '@/lib/campaign/markets/personnelMarket';
 import { generateUnitOffers } from '@/lib/campaign/markets/unitMarket';
 import { createDailyRandom } from '@/lib/campaign/utils/campaignRng';
-import { ICampaign } from '@/types/campaign/Campaign';
-import { ICampaignWithCommand } from '@/types/campaign/CampaignCommandExtensions';
 
 import {
-  IDayProcessor,
-  IDayProcessorResult,
+  type IDayProcessor,
+  type IDayProcessorResult,
   DayPhase,
-  IDayEvent,
+  type IDayEvent,
   isFirstOfMonth,
 } from '../dayPipeline';
 

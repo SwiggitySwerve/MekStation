@@ -15,16 +15,17 @@
  * @design D6 — vault-sample + template-synthesis, no store writes
  */
 
-import { SeededRandom } from '@/simulation/core/SeededRandom';
-import { PilotSkillTemplate } from '@/types/encounter/EncounterInterfaces';
+import type { SeededRandom } from '@/simulation/core/SeededRandom';
+import type { PilotSkillTemplate } from '@/types/encounter/EncounterInterfaces';
+
 import {
-  IPilot,
-  IPilotSkills,
+  type IPilot,
+  type IPilotSkills,
   PilotStatus,
   PilotType,
 } from '@/types/pilot/PilotInterfaces';
 
-import { IPilotSkillTemplate, resolveBand } from './pilotSkillBands';
+import { type IPilotSkillTemplate, resolveBand } from './pilotSkillBands';
 
 // =============================================================================
 // Public Types

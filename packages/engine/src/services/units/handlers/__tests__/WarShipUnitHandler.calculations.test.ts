@@ -10,7 +10,7 @@ import { CapitalArc } from '@/types/unit/CapitalShipInterfaces';
 import { calculateLargeAerospaceBV } from '@/utils/construction/aerospace/dropShipComplete';
 
 import {
-  WarShipUnitHandler,
+  type WarShipUnitHandler,
   createWarShipHandler,
 } from '../WarShipUnitHandler';
 // ============================================================================

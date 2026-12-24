@@ -1,10 +1,10 @@
 import {
   GameEventType,
-  GamePhase,
-  IAmmoExplosionPayload,
-  ICriticalHitPayload,
-  ICriticalHitResolvedPayload,
-  IGameEvent,
+  type GamePhase,
+  type IAmmoExplosionPayload,
+  type ICriticalHitPayload,
+  type ICriticalHitResolvedPayload,
+  type IGameEvent,
 } from '@/types/gameplay';
 
 import type { IGameplayEventContext } from './eventContext';

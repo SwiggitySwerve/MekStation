@@ -7,8 +7,9 @@
  * - RoundWeight.java:56,119-121
  */
 
+import type { ArmorTypeEnum } from '@/types/construction/ArmorType';
+
 import { JAVA_PRIMITIVE_FIGHTER_ARMOR_CODE } from '@/types/construction/ArmorIntroduction';
-import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { TechBase } from '@/types/enums/TechBase';
 import { isClanTechLevel } from '@/types/formats/ArmorTechSide';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';

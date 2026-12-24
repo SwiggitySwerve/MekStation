@@ -7,7 +7,7 @@ import {
   createC3Unit,
   createEmptyC3State,
   calculateLOS,
-  IGameState,
+  type IGameState,
   createUnit,
   createGrid,
   createWeaponAttackState,

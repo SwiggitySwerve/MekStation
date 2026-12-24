@@ -25,7 +25,7 @@ import {
 
 import {
   getShareLinkRepository,
-  ShareLinkRepository,
+  type ShareLinkRepository,
 } from './ShareLinkRepository';
 
 // =============================================================================

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from '@jest/globals';
 
 import {
   GameSide,
-  IReplayManifestEntry,
+  type IReplayManifestEntry,
   ReplaySource,
   fs,
   gameCreatedEvent,

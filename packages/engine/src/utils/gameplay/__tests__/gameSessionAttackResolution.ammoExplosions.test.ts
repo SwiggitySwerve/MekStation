@@ -2,22 +2,22 @@ import type { IWeapon } from '@/simulation/ai/types';
 
 import { applyCritAmmoExplosions } from '@/simulation/runner/phases/weaponAttackAmmoExplosions';
 import {
-  CombatLocation,
+  type CombatLocation,
   GameEventType,
   GamePhase,
   GameSide,
   Facing,
   MovementType,
   RangeBracket,
-  IAmmoExplosionPayload,
-  IDamageAppliedPayload,
-  IGameEvent,
-  IGameConfig,
-  IGameSession,
-  IGameState,
-  IGameUnit,
-  IHexCoordinate,
-  IWeaponAttack,
+  type IAmmoExplosionPayload,
+  type IDamageAppliedPayload,
+  type IGameEvent,
+  type IGameConfig,
+  type IGameSession,
+  type IGameState,
+  type IGameUnit,
+  type IHexCoordinate,
+  type IWeaponAttack,
 } from '@/types/gameplay';
 
 import type { IResolveDamageResult } from '../damage';

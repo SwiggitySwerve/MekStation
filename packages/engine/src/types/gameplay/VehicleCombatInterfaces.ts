@@ -6,13 +6,12 @@
  */
 
 import type { EngineType } from '@/types/construction/EngineType';
-
-import {
+import type {
   VehicleLocation,
   VTOLLocation,
 } from '@/types/construction/UnitLocation';
-import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
-import { TurretType } from '@/types/unit/VehicleInterfaces';
+import type { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+import type { TurretType } from '@/types/unit/VehicleInterfaces';
 
 // =============================================================================
 // Hit Location (Vehicle)

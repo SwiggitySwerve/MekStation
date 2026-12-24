@@ -7,7 +7,10 @@
 
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
-import { UnitTypeRegistry, getUnitTypeRegistry } from '../../UnitTypeRegistry';
+import {
+  type UnitTypeRegistry,
+  getUnitTypeRegistry,
+} from '../../UnitTypeRegistry';
 import {
   initializeUnitTypeHandlers,
   resetHandlerInitialization,

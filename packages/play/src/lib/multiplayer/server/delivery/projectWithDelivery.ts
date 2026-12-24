@@ -28,7 +28,7 @@ import { isAuthorizedViewer } from '@/lib/multiplayer/server/authorization/Autho
 
 import {
   DELIVERY_EPOCH_MESSAGES,
-  DELIVERY_EPOCH_STALE_MESSAGE,
+  type DELIVERY_EPOCH_STALE_MESSAGE,
   DeliveryEpochError,
   type IDeliveryCursor,
   type IDeliveryEpochBaseline,

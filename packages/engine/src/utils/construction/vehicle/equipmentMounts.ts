@@ -14,11 +14,12 @@
  * - Pod-mounted flag for OmniVehicles
  */
 
+import type { IBlkDocument } from '@/types/formats/BlkFormat';
+
 import { VehicleLocation } from '@/types/construction/UnitLocation';
-import { IBlkDocument } from '@/types/formats/BlkFormat';
 import {
-  IVehicleMountedEquipment,
-  ITurretConfiguration,
+  type IVehicleMountedEquipment,
+  type ITurretConfiguration,
   TurretType,
 } from '@/types/unit/VehicleInterfaces';
 

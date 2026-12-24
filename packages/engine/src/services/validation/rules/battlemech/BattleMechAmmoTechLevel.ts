@@ -3,8 +3,8 @@ import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
 import {
-  IUnitValidationError,
-  IUnitValidationRuleDefinition,
+  type IUnitValidationError,
+  type IUnitValidationRuleDefinition,
   UnitValidationSeverity,
 } from '@/types/validation/UnitValidationInterfaces';
 

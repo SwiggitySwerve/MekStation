@@ -1,10 +1,11 @@
-import {
-  type Facing,
-  type IHexCoordinate,
-  type IHexGrid,
-  type IPhysicalDisplacement,
+import type {
+  Facing,
+  IHexCoordinate,
+  IHexGrid,
+  IPhysicalDisplacement,
 } from '@/types/gameplay';
 
+import type { D6Roller } from '../diceTypes';
 import type {
   IBreakGrappleDisplacementOutcome,
   IChargeDisplacementOutcome,
@@ -15,7 +16,6 @@ import type {
   IValidDisplacementSearchOptions,
 } from './displacementValidationCore';
 
-import { D6Roller } from '../diceTypes';
 import {
   BATTLEMECH_MAX_DISPLACEMENT_ELEVATION_CHANGE,
   DISPLACEMENT_OFFSETS,

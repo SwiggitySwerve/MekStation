@@ -5,13 +5,13 @@
  * and injury worsening mechanics.
  */
 
+import type { ICampaignOptions } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
+import type { IInjury } from '@/types/campaign/Person';
 
 import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
-import { ICampaignOptions } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
-import { IInjury } from '@/types/campaign/Person';
 
 import {
   advancedMedicalCheck,

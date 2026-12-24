@@ -6,6 +6,10 @@
  * Includes shuttles, assault boats, and armed cutters.
  */
 
+import type { IBlkDocument } from '@/types/formats/BlkFormat';
+import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
+import type { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
+
 import { blkEngineCode } from '@/services/conversion/blkEngineIdentity';
 import {
   parseNativeSmallCraftArmorWeight,
@@ -13,20 +17,17 @@ import {
 } from '@/services/conversion/smallCraftArmorWeight';
 import { SmallCraftLocation } from '@/types/construction/UnitLocation';
 import armorOrder from '@/types/formats/blk-aerospace-armor.json';
-import { IBlkDocument } from '@/types/formats/BlkFormat';
 import {
   AerospaceArc,
   AerospaceSubType,
-  ISmallCraft,
-  ISmallCraftMountedEquipment,
+  type ISmallCraft,
+  type ISmallCraftMountedEquipment,
 } from '@/types/unit/AerospaceInterfaces';
 import {
   AerospaceMotionType,
-  IAerospaceMovement,
+  type IAerospaceMovement,
 } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { ISerializedUnit } from '@/types/unit/UnitSerialization';
-import { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
 import { normalizeArcLocation } from '@/utils/construction/aerospace/aerospaceBVArcs';
 import { calculateAerospaceBVFromUnit } from '@/utils/construction/aerospace/aerospaceBVUnitAdapter';
 import { isRearMountedAerospaceEquipment } from '@/utils/construction/aerospace/aerospaceMountFlags';
@@ -39,8 +40,8 @@ import {
   createFailureResult,
 } from './AbstractUnitTypeHandler';
 import {
-  UnitFieldParseMessages,
-  UnitValidationMessages,
+  type UnitFieldParseMessages,
+  type UnitValidationMessages,
   combineCommonUnitFields,
   createParseMessages,
   createValidationMessages,

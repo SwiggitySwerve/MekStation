@@ -1,4 +1,4 @@
-import { ISerializedFluff } from '@/types/unit/UnitSerialization';
+import type { ISerializedFluff } from '@/types/unit/UnitSerialization';
 
 import { normalizeEquipmentId, normalizeLocation } from './MTFParser.mapping';
 import {

@@ -3,7 +3,7 @@
  */
 
 import { ForceRole, FormationLevel } from '../enums';
-import { IForce, getAllParents } from '../Force';
+import { type IForce, getAllParents } from '../Force';
 
 describe('getAllParents', () => {
   it('should return empty array for root force', () => {

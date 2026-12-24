@@ -69,11 +69,11 @@ import {
   type IHexGrid,
 } from '@/types/gameplay/HexGridInterfaces';
 
+import type { InteractiveSession } from '../InteractiveSession';
 import type { IAdaptedUnit } from '../types';
 
 import { GameEngine } from '../GameEngine';
 import { createMinimalGrid } from '../GameEngine.helpers';
-import { InteractiveSession } from '../InteractiveSession';
 
 const DEFAULT_MAP_RADIUS = 6;
 const DEFAULT_TURN_LIMIT = 8;

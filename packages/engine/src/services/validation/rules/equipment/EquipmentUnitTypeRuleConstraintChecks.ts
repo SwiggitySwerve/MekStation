@@ -2,19 +2,20 @@ import { EquipmentBehaviorFlag } from '@/types/enums/EquipmentFlag';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
 import {
-  IUnitValidationRuleDefinition,
-  IUnitValidationContext,
-  IUnitValidationRuleResult,
-  IUnitValidationError,
+  type IUnitValidationRuleDefinition,
+  type IUnitValidationContext,
+  type IUnitValidationRuleResult,
+  type IUnitValidationError,
   UnitValidationSeverity,
 } from '@/types/validation/UnitValidationInterfaces';
+
+import type { IValidatableEquipmentItem } from './EquipmentUnitTypeRuleTypes';
 
 import {
   createRuleResult,
   createEmptyRuleResult,
   addRuleDiagnostic,
 } from '../ruleResults';
-import { IValidatableEquipmentItem } from './EquipmentUnitTypeRuleTypes';
 
 const EQUIPMENT_UNIT_TYPE_RULE_CONSTRAINT_CHECKS_EQUIPMENT_CATEGORY =
   ValidationCategory.EQUIPMENT;

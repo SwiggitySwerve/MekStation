@@ -1,11 +1,11 @@
-import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
-
-import {
-  type IEnvironmentalConditions,
+import type {
+  IEnvironmentalConditions,
   IGameEvent,
   IGameState,
   IHexGrid,
 } from '@/types/gameplay';
+import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
+
 import { workingMachineGunArray } from '@/utils/gameplay/machineGunArrays';
 import { loadedWeapon } from '@/utils/gameplay/mmlRounds';
 import { requestedWeaponFireMode } from '@/utils/gameplay/weaponAttackBuilder';

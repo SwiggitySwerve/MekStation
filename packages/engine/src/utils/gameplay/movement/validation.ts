@@ -4,15 +4,15 @@
 
 import { getHeatMovementPenalty } from '@/constants/heat';
 import {
-  Facing,
-  IEnvironmentalConditions,
-  IHexCoordinate,
-  IHexGrid,
-  IMovementCapability,
-  IMovementValidation,
-  IUnitPosition,
+  type Facing,
+  type IEnvironmentalConditions,
+  type IHexCoordinate,
+  type IHexGrid,
+  type IMovementCapability,
+  type IMovementValidation,
+  type IUnitPosition,
   MovementType,
-  StandUpMode,
+  type StandUpMode,
 } from '@/types/gameplay';
 
 import type { UnitMovementType } from './types';

@@ -3,8 +3,8 @@ import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolutio
 import {
   GameEventType,
   GamePhase,
-  IGameEvent,
-  IGameState,
+  type IGameEvent,
+  type IGameState,
 } from '@/types/gameplay';
 import { consumeAmmo } from '@/utils/gameplay/ammoTracking';
 import { usableAMSAmmoState } from '@/utils/gameplay/amsEligibility';

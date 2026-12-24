@@ -1,7 +1,11 @@
 import type { IHitLocationEdgeSpend } from '@/types/gameplay/GameSessionAttackEvents';
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
-import { CombatLocation, FiringArc, IGameSession } from '@/types/gameplay';
+import {
+  type CombatLocation,
+  FiringArc,
+  type IGameSession,
+} from '@/types/gameplay';
 
 import { LEG_ATTACK_HARDENED_CRIT_MODIFIER } from './battlearmor/legAttackResolver';
 import { humanTroCriticalModifier } from './criticalHitResolution/humanTro';

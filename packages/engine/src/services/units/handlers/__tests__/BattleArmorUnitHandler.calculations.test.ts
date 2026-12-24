@@ -18,7 +18,7 @@ import {
 import { calculateBattleArmorBVFromUnit } from '@/utils/construction/battlearmor/battleArmorBVAdapter';
 
 import {
-  BattleArmorUnitHandler,
+  type BattleArmorUnitHandler,
   createBattleArmorHandler,
 } from '../BattleArmorUnitHandler';
 // ============================================================================

@@ -1,5 +1,6 @@
+import type { IValidatableUnit } from '@/types/validation/UnitValidationInterfaces';
+
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { IValidatableUnit } from '@/types/validation/UnitValidationInterfaces';
 
 export interface IAerospaceUnit extends IValidatableUnit {
   engine?: { type: string; rating: number };

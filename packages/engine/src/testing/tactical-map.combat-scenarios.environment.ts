@@ -12,7 +12,7 @@ import {
 import { tacticalMapSelectedWeapons } from './tactical-map.combat-scenarios.core';
 import {
   tacticalMapCombatState,
-  tacticalMapUnitWeapons,
+  type tacticalMapUnitWeapons,
 } from './tactical-map.fixtures';
 
 export const tacticalMapUnderwaterEnvironmentTargetId = 'underwater-target';

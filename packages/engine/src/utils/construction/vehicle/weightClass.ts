@@ -17,8 +17,9 @@
  * converter calls this function too.
  */
 
+import type { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+
 import { WeightClass } from '@/types/enums/WeightClass';
-import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 import {

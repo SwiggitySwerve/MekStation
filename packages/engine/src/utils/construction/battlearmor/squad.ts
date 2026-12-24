@@ -6,14 +6,15 @@
  * Requirement: Squad Composition
  */
 
-import { TechBase } from '@/types/enums/TechBase';
+import type { TechBase } from '@/types/enums/TechBase';
+
 import {
   BA_SQUAD_SIZE_MAX,
   BA_SQUAD_SIZE_MIN,
   BA_VALIDATION_RULES,
-  IBAEquipmentMount,
-  IBAWeaponMount,
-  IBattleArmorUnit,
+  type IBAEquipmentMount,
+  type IBAWeaponMount,
+  type IBattleArmorUnit,
   defaultSquadSize,
 } from '@/types/unit/BattleArmorInterfaces';
 

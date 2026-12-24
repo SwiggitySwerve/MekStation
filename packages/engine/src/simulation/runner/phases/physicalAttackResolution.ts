@@ -1,4 +1,5 @@
-import { IGameState, IHexGrid } from '@/types/gameplay';
+import type { IGameState, IHexGrid } from '@/types/gameplay';
+
 import { settleFallsOnUnits } from '@/utils/gameplay/fallOnUnit';
 
 import type {

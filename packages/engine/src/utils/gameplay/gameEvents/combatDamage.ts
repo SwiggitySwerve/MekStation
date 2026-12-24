@@ -3,11 +3,11 @@ import type { IHitLocationEdgeSpend } from '@/types/gameplay/GameSessionAttackEv
 import {
   GameEventType,
   GamePhase,
-  IComponentDestroyedPayload,
-  IDamageAppliedPayload,
-  IGameEvent,
-  ILocationDestroyedPayload,
-  ITransferDamagePayload,
+  type IComponentDestroyedPayload,
+  type IDamageAppliedPayload,
+  type IGameEvent,
+  type ILocationDestroyedPayload,
+  type ITransferDamagePayload,
 } from '@/types/gameplay';
 
 import { createEventBase } from './base';

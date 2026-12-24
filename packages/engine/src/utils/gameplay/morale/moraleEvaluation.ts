@@ -11,7 +11,7 @@
 
 import {
   GameEventType,
-  GamePhase,
+  type GamePhase,
   GameSide,
   type IGameEvent,
   type IGameState,

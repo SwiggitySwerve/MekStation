@@ -19,7 +19,7 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { ISerializedUnit } from '@/types/unit/UnitSerialization';
 
 import {
-  ConventionalFighterUnitHandler,
+  type ConventionalFighterUnitHandler,
   createConventionalFighterHandler,
 } from '../ConventionalFighterUnitHandler';
 // ============================================================================

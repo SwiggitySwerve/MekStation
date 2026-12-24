@@ -8,7 +8,7 @@ import { EncounterStatus } from '@/types/encounter';
 import {
   getStatusColor,
   getStatusLabel,
-  StatusBadgeColor,
+  type StatusBadgeColor,
 } from '../encounterStatus';
 
 describe('encounterStatus', () => {

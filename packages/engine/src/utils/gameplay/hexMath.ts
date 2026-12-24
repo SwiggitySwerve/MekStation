@@ -4,8 +4,8 @@
  */
 
 import {
-  IHexCoordinate,
-  ICubeCoordinate,
+  type IHexCoordinate,
+  type ICubeCoordinate,
   AXIAL_DIRECTION_DELTAS,
   Facing,
 } from '@/types/gameplay';

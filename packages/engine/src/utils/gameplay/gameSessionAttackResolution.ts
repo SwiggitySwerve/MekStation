@@ -1,9 +1,9 @@
 import {
   GameEventType,
   GamePhase,
-  IAttackDeclaredPayload,
-  IGameEvent,
-  IGameSession,
+  type IAttackDeclaredPayload,
+  type IGameEvent,
+  type IGameSession,
   type IHexGrid,
 } from '@/types/gameplay';
 import { logger } from '@/utils/logger';

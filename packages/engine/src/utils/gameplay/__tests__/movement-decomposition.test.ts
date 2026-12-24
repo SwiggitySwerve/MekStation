@@ -23,16 +23,16 @@
 
 import {
   Facing,
-  IChargeDeclaredStep,
-  IForwardStep,
-  IJumpStep,
-  IMovementStep,
-  IStandUpStep,
-  ITurnStep,
+  type IChargeDeclaredStep,
+  type IForwardStep,
+  type IJumpStep,
+  type IMovementStep,
+  type IStandUpStep,
+  type ITurnStep,
   MovementType,
 } from '@/types/gameplay';
 import {
-  IMovementDecomposition,
+  type IMovementDecomposition,
   assertMovementStepConservation,
   decomposeMovementSteps,
 } from '@/utils/gameplay/movement/eventPath';

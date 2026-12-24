@@ -21,7 +21,7 @@ import type {
   ITrooperState,
 } from '@/types/gameplay';
 
-import { D6Roller, defaultD6Roller } from '@/utils/gameplay/diceTypes';
+import { type D6Roller, defaultD6Roller } from '@/utils/gameplay/diceTypes';
 
 // =============================================================================
 // §1 — Squad state helpers

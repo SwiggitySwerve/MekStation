@@ -12,8 +12,8 @@
  * fight on their own in the default MVP.
  */
 
-import { D6Roller, defaultD6Roller, roll2d6 } from '../diceTypes';
-import { ProtoEvent, ProtoEventType } from './events';
+import { type D6Roller, defaultD6Roller, roll2d6 } from '../diceTypes';
+import { type ProtoEvent, ProtoEventType } from './events';
 
 // =============================================================================
 // Cluster distribution table

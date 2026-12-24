@@ -1,6 +1,6 @@
 /** Vehicle armor editor figures and pinned automatic allocation. See RULES.md. */
 import {
-  ArmorTypeEnum,
+  type ArmorTypeEnum,
   getArmorDefinition,
 } from '@/types/construction/ArmorType';
 import { resolveBarMaterialRating } from '@/types/construction/SupportArmorCodes';

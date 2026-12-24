@@ -12,14 +12,14 @@ import { TechBase, RulesLevel, Era } from '@/types/enums';
 import { EquipmentBehaviorFlag } from '@/types/enums/EquipmentFlag';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
-  IValidatableUnit,
-  IUnitValidationContext,
+  type IValidatableUnit,
+  type IUnitValidationContext,
   UnitCategory,
   UnitValidationSeverity,
 } from '@/types/validation/UnitValidationInterfaces';
 
 import {
-  IValidatableEquipmentItem,
+  type IValidatableEquipmentItem,
   EquipmentUnitTypeCompatibility,
   EquipmentLocationCompatibility,
   TurretMountingRequirements,

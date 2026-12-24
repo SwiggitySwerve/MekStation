@@ -1,5 +1,6 @@
-import { GamePhase, IGameSession } from '@/types/gameplay';
+import { GamePhase, type IGameSession } from '@/types/gameplay';
 
+import type { DiceRoller } from './diceTypes';
 import type {
   HeatCriticalContext,
   IResolveHeatPhaseOptions,
@@ -10,7 +11,6 @@ import {
   buildDefaultCriticalSlotManifest,
   type CriticalSlotManifest,
 } from './criticalHitResolution';
-import { type DiceRoller } from './diceTypes';
 import { checkBlueShield, checkRadicalHeatSinks } from './equipmentSwitch';
 import { resolveHeatForUnit } from './gameSessionHeat.effects';
 import {

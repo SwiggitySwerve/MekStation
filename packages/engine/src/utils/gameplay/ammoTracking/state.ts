@@ -3,10 +3,11 @@
  * Initialization, consumption, availability checks, bin selection, totals, and queries.
  */
 
-import {
+import type {
   IAmmoSlotState,
   IAmmoConsumedPayload,
 } from '@/types/gameplay/GameSessionInterfaces';
+
 import {
   getMachineGunArrayBVGroup,
   getMechDiagnosticAmmoBVGroup,

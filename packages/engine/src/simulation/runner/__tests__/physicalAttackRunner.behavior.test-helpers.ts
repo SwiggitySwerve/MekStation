@@ -3,33 +3,34 @@
  * the shared physical-attack rules but historically skipped by the runner.
  */
 
+import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
+import type {
+  PhysicalAttackINarcPodSelection,
+  PhysicalAttackLimb,
+  PhysicalAttackType,
+} from '@/utils/gameplay/physicalAttacks';
+
 import {
   Facing,
   GameEventType,
   GamePhase,
   GameSide,
   GameStatus,
-  IGameEvent,
-  IGameState,
-  IHex,
-  IHexGrid,
-  IDamageAppliedPayload,
-  IRepresentedMinefieldState,
-  IPhysicalAttackDeclaredPayload,
-  IMovementCapability,
-  IPhysicalAttackResolvedPayload,
-  IUnitGameState,
+  type IGameEvent,
+  type IGameState,
+  type IHex,
+  type IHexGrid,
+  type IDamageAppliedPayload,
+  type IRepresentedMinefieldState,
+  type IPhysicalAttackDeclaredPayload,
+  type IMovementCapability,
+  type IPhysicalAttackResolvedPayload,
+  type IUnitGameState,
   LockState,
   MovementType,
-  PSRTrigger,
+  type PSRTrigger,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
-import { type CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
-import {
-  type PhysicalAttackINarcPodSelection,
-  type PhysicalAttackLimb,
-  type PhysicalAttackType,
-} from '@/utils/gameplay/physicalAttacks';
 
 import type {
   IAIPlayer,

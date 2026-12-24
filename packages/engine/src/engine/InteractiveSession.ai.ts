@@ -1,4 +1,9 @@
+import type { BotPlayer, IAttackEvent } from '@/simulation/ai/BotPlayer';
 import type { IAIUnitState, IWeapon } from '@/simulation/ai/types';
+import type {
+  IHexGrid,
+  IMovementCapability,
+} from '@/types/gameplay/HexGridInterfaces';
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
 import { withAttackSight } from '@/simulation/ai/AIAttackSight';
@@ -6,19 +11,14 @@ import {
   chooseGearOrders,
   type GearOrder,
 } from '@/simulation/ai/AISwitchedGear';
-import { BotPlayer, type IAttackEvent } from '@/simulation/ai/BotPlayer';
 import { hasReachedEdge } from '@/simulation/ai/RetreatAI';
 import {
   GamePhase,
-  GameSide,
+  type GameSide,
   type IGameEvent,
   type IGameSession,
   type IUnitGameState,
 } from '@/types/gameplay/GameSessionInterfaces';
-import {
-  type IHexGrid,
-  type IMovementCapability,
-} from '@/types/gameplay/HexGridInterfaces';
 import {
   createRetreatTriggeredEvent,
   createUnitRetreatedEvent,

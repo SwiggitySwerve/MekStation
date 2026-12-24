@@ -4,8 +4,8 @@
  */
 
 import {
-  IHexCoordinate,
-  IRangeResult,
+  type IHexCoordinate,
+  type IRangeResult,
   RangeBracket,
   RANGE_BRACKET_DEFINITIONS,
 } from '@/types/gameplay';

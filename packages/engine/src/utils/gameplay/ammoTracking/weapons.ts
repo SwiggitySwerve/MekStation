@@ -4,8 +4,7 @@
  */
 
 import type { IUnitGameState, IWeaponAttack } from '@/types/gameplay';
-
-import { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
+import type { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
 
 import { isSelfSuppliedArm } from '../infantry/ranged';
 import { isTAG } from '../specialWeaponMechanics/defensiveSystems';

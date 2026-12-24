@@ -10,7 +10,12 @@ import {
   type IFogProjection,
   type IUnitStateToTokenFlags,
 } from '@/lib/battle-session/unitStateToToken';
-import { Facing, GameEventType, GamePhase, GameSide } from '@/types/gameplay';
+import {
+  type Facing,
+  GameEventType,
+  GamePhase,
+  GameSide,
+} from '@/types/gameplay';
 import { readBattleDeployment } from '@/utils/gameplay/deployPlacement';
 import {
   deriveTokenVisibility,

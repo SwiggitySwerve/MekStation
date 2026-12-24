@@ -5,7 +5,7 @@
 
 import { sha256 as sha256Pure } from 'js-sha256';
 
-import { IBaseEvent, IEventChunk } from '@/types/events';
+import type { IBaseEvent, IEventChunk } from '@/types/events';
 
 // =============================================================================
 // Deterministic JSON Serialization

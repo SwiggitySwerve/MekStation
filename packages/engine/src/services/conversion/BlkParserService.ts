@@ -11,16 +11,17 @@
  * - Tags are case-sensitive
  */
 
-import {
+import type {
   IBlkDocument,
   IBlkParseResult,
-  type BlkDispatchParseResult,
-  type IVehicleBlkResult,
-  type IAerospaceBlkResult,
-  type IBattleArmorBlkResult,
-  type IInfantryBlkResult,
-  type IProtoMechBlkResult,
+  BlkDispatchParseResult,
+  IVehicleBlkResult,
+  IAerospaceBlkResult,
+  IBattleArmorBlkResult,
+  IInfantryBlkResult,
+  IProtoMechBlkResult,
 } from '../../types/formats/BlkFormat';
+
 import { UnitType } from '../../types/unit/BattleMechInterfaces';
 import {
   createSingleton,

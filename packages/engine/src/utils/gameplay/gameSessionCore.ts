@@ -2,18 +2,20 @@
 import {
   GameEventType,
   GamePhase,
-  GameSide,
+  type GameSide,
   GameStatus,
-  IEncounterMeta,
-  IGameConfig,
-  IGameCreatedPayload,
-  IGameEvent,
-  IGameSession,
-  IGameUnit,
-  IHexTerrain,
+  type IEncounterMeta,
+  type IGameConfig,
+  type IGameCreatedPayload,
+  type IGameEvent,
+  type IGameSession,
+  type IGameUnit,
+  type IHexTerrain,
   LockState,
 } from '@/types/gameplay';
 import { generateUUID } from '@/utils/uuid';
+
+import type { IC3NetworkState } from './c3Network';
 
 import {
   invalidBattleEventIndex,
@@ -22,7 +24,6 @@ import {
   battleRuleEnabled,
   type IBattleContinuation,
 } from './battleOpening';
-import { type IC3NetworkState } from './c3Network';
 import {
   createAttackLockedEvent,
   createGameCreatedEvent,

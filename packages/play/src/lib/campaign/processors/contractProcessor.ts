@@ -29,10 +29,10 @@ import { logger } from '@/utils/logger';
 import { advanceContract } from '../contracts/advanceContract';
 import { processContracts } from '../dayAdvancement';
 import {
-  IDayProcessor,
-  IDayProcessorResult,
+  type IDayProcessor,
+  type IDayProcessorResult,
   DayPhase,
-  IDayEvent,
+  type IDayEvent,
 } from '../dayPipeline';
 import {
   applyContractStanding,

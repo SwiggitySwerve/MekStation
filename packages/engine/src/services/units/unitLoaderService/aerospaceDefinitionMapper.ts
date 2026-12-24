@@ -14,13 +14,13 @@ import {
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import {
   AerospaceCockpitType,
-  IAerospaceMountedEquipment,
+  type IAerospaceMountedEquipment,
 } from '@/types/unit/AerospaceInterfaces';
 import { aerospaceEditorSchema } from '@/types/unit/AerospaceSerialization';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import {
-  AerospaceState,
-  IAerospaceArmorAllocation,
+  type AerospaceState,
+  type IAerospaceArmorAllocation,
   aerospaceEngineRatingForDesign,
   aerospaceEngineTypeForEngine,
   aerospaceHeatSinkPool,

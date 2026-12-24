@@ -1,3 +1,10 @@
+import type {
+  IProtoMech,
+  IProtoMechMountedEquipment,
+} from '@/types/unit/PersonnelInterfaces';
+import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
+import type { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
+
 import { readBlkArmorTechLevel } from '@/services/conversion/blkConstructionFields';
 import { readBlkProtoBooster } from '@/services/conversion/BlkProtoEquipment';
 /**
@@ -11,25 +18,19 @@ import { TechBase } from '@/types/enums';
 import {
   BLK_PROTOMECH_ARMOR_LOCATIONS,
   BLK_PROTOMECH_CHASSIS,
-  IBlkDocument,
+  type IBlkDocument,
 } from '@/types/formats/BlkFormat';
 import {
   SquadMotionType,
-  ISquadMovement,
+  type ISquadMovement,
 } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import {
-  IProtoMech,
-  IProtoMechMountedEquipment,
-} from '@/types/unit/PersonnelInterfaces';
 import {
   ProtoChassis,
   ProtoLocation,
   type IProtoArmorByLocation,
   type IProtoMechUnit,
 } from '@/types/unit/ProtoMechInterfaces';
-import { ISerializedUnit } from '@/types/unit/UnitSerialization';
-import { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
 import {
   computeProtoEngineRating,
   computeRunMP,
@@ -54,8 +55,8 @@ import {
   createFailureResult,
 } from './AbstractUnitTypeHandler';
 import {
-  UnitFieldParseMessages,
-  UnitValidationMessages,
+  type UnitFieldParseMessages,
+  type UnitValidationMessages,
   buildCommonUnitFields,
   createParseMessages,
   createValidationMessages,

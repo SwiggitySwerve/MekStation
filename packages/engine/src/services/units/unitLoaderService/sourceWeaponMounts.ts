@@ -2,10 +2,10 @@ import { getEquipmentCalculatorService } from '@/services/equipment/EquipmentCal
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
-import { EquipmentCategory, IEquipmentItem } from '@/types/equipment';
+import { EquipmentCategory, type IEquipmentItem } from '@/types/equipment';
 import {
   createMountedEquipment,
-  IMountedEquipmentInstance,
+  type IMountedEquipmentInstance,
 } from '@/types/equipment/MountedEquipment';
 import profiles from '@/types/equipment/sourceWeaponMountProfiles.json';
 import { WeaponCategory } from '@/types/equipment/weapons/interfaces';

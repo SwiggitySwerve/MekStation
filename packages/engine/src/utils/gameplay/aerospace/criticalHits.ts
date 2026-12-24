@@ -14,7 +14,8 @@
  * to a deterministic "5 fuel lost" consequence).
  */
 
-import { AerospaceArc } from '../../../types/unit/AerospaceInterfaces';
+import type { AerospaceArc } from '../../../types/unit/AerospaceInterfaces';
+
 import { defaultD6Roller, roll2d6, type D6Roller } from '../diceTypes';
 import {
   AerospaceEventType,

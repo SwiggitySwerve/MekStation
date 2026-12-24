@@ -13,7 +13,7 @@ import {
 } from '@/services/persistence/SQLiteService';
 // Jest is the testing framework used in this project
 import {
-  UnitRepository,
+  type UnitRepository,
   getUnitRepository,
   resetUnitRepository,
 } from '@/services/units/UnitRepository';

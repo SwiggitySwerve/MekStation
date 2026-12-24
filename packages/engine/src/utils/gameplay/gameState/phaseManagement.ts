@@ -1,10 +1,10 @@
 import {
   GamePhase,
-  IGameEvent,
-  IGameState,
-  IInitiativeOrderSetPayload,
-  IInitiativeRolledPayload,
-  IPhaseChangedPayload,
+  type IGameEvent,
+  type IGameState,
+  type IInitiativeOrderSetPayload,
+  type IInitiativeRolledPayload,
+  type IPhaseChangedPayload,
   LockState,
 } from '@/types/gameplay';
 import { sweepINarcPods } from '@/utils/gameplay/iNarcPodSweep';

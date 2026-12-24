@@ -4,10 +4,9 @@
  */
 
 import type { IPilotAward } from '../award/AwardInterfaces';
+import type { IEntity } from '../core/IEntity';
 import type { BattleResult } from '../gameplay/BattleResult';
 import type { ISPADesignation } from './SPADesignation';
-
-import { IEntity } from '../core/IEntity';
 
 // =============================================================================
 // Enums

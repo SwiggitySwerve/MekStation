@@ -1,5 +1,6 @@
+import type { IAward, AwardRarity, AwardCategory } from './AwardInterfaces';
+
 import { AWARD_CATALOG } from './AwardCatalogData';
-import { IAward, AwardRarity, AwardCategory } from './AwardInterfaces';
 
 export function getAwardById(id: string): IAward | undefined {
   return AWARD_CATALOG.find((award) => award.id === id);

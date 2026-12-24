@@ -22,7 +22,7 @@
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
-import { CombatLocation, FiringArc } from '@/types/gameplay';
+import { type CombatLocation, FiringArc } from '@/types/gameplay';
 
 import { phaseDamageField, resolveDamage } from '../damage';
 import { createDamageAppliedEvent } from '../gameEvents';

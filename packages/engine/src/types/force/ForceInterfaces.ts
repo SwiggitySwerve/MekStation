@@ -4,9 +4,8 @@
  * Core type definitions for force organization and pilot-mech assignments.
  */
 
+import type { IEntity } from '../core/IEntity';
 import type { UnitFamily } from '../unit/UnitIndex';
-
-import { IEntity } from '../core/IEntity';
 
 // =============================================================================
 // Enums

@@ -7,7 +7,7 @@
 import type { IHitLocationEdgeSpend } from '@/types/gameplay/GameSessionAttackEvents';
 import type { IFallDrop } from '@/types/gameplay/GameSessionStateTypes';
 
-import { CombatLocation, Facing, FiringArc } from '@/types/gameplay';
+import { type CombatLocation, type Facing, FiringArc } from '@/types/gameplay';
 
 import { scaleFallDamage } from './environmentalModifiers';
 import {

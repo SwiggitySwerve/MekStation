@@ -22,7 +22,7 @@ import type { D6Roller } from '@/utils/gameplay/diceTypes';
 import { EngineType } from '@/types/construction/EngineType';
 import {
   VehicleLocation,
-  VTOLLocation,
+  type VTOLLocation,
 } from '@/types/construction/UnitLocation';
 import { Facing } from '@/types/gameplay/HexGridInterfaces';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';

@@ -19,9 +19,9 @@ import type { ICampaignDayStores } from '../campaignDayStores';
 
 import { DEFAULT_DAILY_MAINTENANCE } from '../dayAdvancement';
 import {
-  IDayProcessor,
-  IDayProcessorResult,
-  IDayEvent,
+  type IDayProcessor,
+  type IDayProcessorResult,
+  type IDayEvent,
   DayPhase,
   isFirstOfMonth,
   isFirstOfQuarter,

@@ -3,6 +3,8 @@
  * must supply all of them: a fold per trigger made long battles quadratic.
  */
 
+import type * as gameState from '@/utils/gameplay/gameState';
+
 import {
   GameEventType,
   GamePhase,
@@ -13,7 +15,6 @@ import {
 import { createUnitDestroyedEvent } from '@/utils/gameplay/gameEvents';
 import { createGameSession, startGame } from '@/utils/gameplay/gameSession';
 import { appendEvent } from '@/utils/gameplay/gameSessionCore';
-import * as gameState from '@/utils/gameplay/gameState';
 
 import { deriveAllMoraleShifts } from '../moraleEvaluation';
 

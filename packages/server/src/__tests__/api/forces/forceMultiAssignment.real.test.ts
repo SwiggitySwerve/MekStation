@@ -22,7 +22,7 @@ import {
   resetPilotRepository,
 } from '@/services/pilots/PilotRepository';
 import { resetPilotService } from '@/services/pilots/PilotService';
-import { IForce, ForceType, ForceStatus } from '@/types/force';
+import { type IForce, ForceType, ForceStatus } from '@/types/force';
 import { PilotType, PilotStatus } from '@/types/pilot';
 
 interface CreateForceResponse {

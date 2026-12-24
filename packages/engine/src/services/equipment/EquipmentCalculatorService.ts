@@ -12,17 +12,18 @@ import {
   type SingletonFactory,
 } from '@/services/core/createSingleton';
 
-import { ValidationError } from '../core/errors';
-import {
+import type {
   IVariableEquipmentContext,
   ICalculatedEquipmentProperties,
 } from '../core/types';
+
+import { ValidationError } from '../core/errors';
 import {
   formulaEvaluator,
-  IFormulaEvaluator,
-  FormulaContext,
+  type IFormulaEvaluator,
+  type FormulaContext,
 } from './FormulaEvaluator';
-import { formulaRegistry, IFormulaRegistry } from './FormulaRegistry';
+import { formulaRegistry, type IFormulaRegistry } from './FormulaRegistry';
 import { VARIABLE_EQUIPMENT_FORMULAS } from './variableEquipmentFormulas';
 
 /**

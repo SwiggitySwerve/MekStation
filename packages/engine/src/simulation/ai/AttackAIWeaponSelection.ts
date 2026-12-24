@@ -1,6 +1,6 @@
 import type { IHexGrid } from '@/types/gameplay';
+import type { FiringArc } from '@/types/gameplay';
 
-import { FiringArc } from '@/types/gameplay';
 import { hasAmmoForAI } from '@/utils/gameplay/ammoTracking/weapons';
 import { determineArc } from '@/utils/gameplay/firingArcs';
 import {

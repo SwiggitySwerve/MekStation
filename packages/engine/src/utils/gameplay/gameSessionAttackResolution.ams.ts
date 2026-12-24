@@ -1,11 +1,11 @@
 import {
   GameEventType,
   GamePhase,
-  IAMSInterceptionPayload,
-  IAttackDeclaredPayload,
-  IGameEvent,
-  IGameSession,
-  ISelectedAMSWeaponMountData,
+  type IAMSInterceptionPayload,
+  type IAttackDeclaredPayload,
+  type IGameEvent,
+  type IGameSession,
+  type ISelectedAMSWeaponMountData,
 } from '@/types/gameplay';
 
 import type { ILiveWeaponCandidate } from './attackLegality';

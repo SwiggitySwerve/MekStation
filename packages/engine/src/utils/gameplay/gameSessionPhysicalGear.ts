@@ -5,13 +5,14 @@
 import type { IPhysicalAttackDeclaredPayload } from '@/types/gameplay';
 
 import {
-  CombatLocation,
+  type CombatLocation,
   GamePhase,
-  IGameSession,
-  IHexGrid,
+  type IGameSession,
+  type IHexGrid,
 } from '@/types/gameplay';
 
-import { type D6Roller } from './diceTypes';
+import type { D6Roller } from './diceTypes';
+
 import { emitCriticalEvents } from './gameSessionAttackResolutionHelpers';
 import {
   appendPhysicalLocationDamage,

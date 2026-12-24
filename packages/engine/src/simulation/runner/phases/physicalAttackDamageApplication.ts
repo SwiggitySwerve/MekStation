@@ -1,12 +1,12 @@
 import type { IHitLocationEdgeSpend } from '@/types/gameplay/GameSessionAttackEvents';
 
 import {
-  CombatLocation,
+  type CombatLocation,
   GameEventType,
   GamePhase,
-  IGameEvent,
-  IGameState,
-  IUnitGameState,
+  type IGameEvent,
+  type IGameState,
+  type IUnitGameState,
 } from '@/types/gameplay';
 import {
   buildDefaultCriticalSlotManifest,

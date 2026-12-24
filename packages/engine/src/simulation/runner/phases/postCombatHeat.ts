@@ -9,8 +9,8 @@ import { declaredMovementHeatForUnit } from '@/utils/gameplay/movement/declaredH
 import { getHeatStartupShutdownAction } from '@/utils/gameplay/shutdownStartup';
 
 import type { IWeapon } from '../../ai/types';
+import type { SeededRandom } from '../../core/SeededRandom';
 
-import { SeededRandom } from '../../core/SeededRandom';
 import {
   computeHeatAccounting,
   createHeatEmissionContext,

@@ -18,7 +18,11 @@
 
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { PilotSkillTemplate } from '@/types/encounter/EncounterInterfaces';
-import { IPilot, PilotStatus, PilotType } from '@/types/pilot/PilotInterfaces';
+import {
+  type IPilot,
+  PilotStatus,
+  PilotType,
+} from '@/types/pilot/PilotInterfaces';
 
 import {
   ELITE_BAND,
@@ -28,7 +32,7 @@ import {
 } from '../pilotSkillBands';
 import {
   generateRandomPilots,
-  IRandomPilotOptions,
+  type IRandomPilotOptions,
 } from '../randomPilotGenerator';
 
 // =============================================================================

@@ -1,5 +1,5 @@
 import {
-  Facing,
+  type Facing,
   GamePhase,
   GameStatus,
   type IFacingChangedPayload,

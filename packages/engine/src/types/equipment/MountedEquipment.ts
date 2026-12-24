@@ -5,8 +5,8 @@
  * Each instance represents a single piece of equipment added to the unit.
  */
 
-import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
-import { TechBase } from '@/types/enums/TechBase';
+import type { MechLocation } from '@/types/construction/CriticalSlotAllocation';
+import type { TechBase } from '@/types/enums/TechBase';
 
 import type { IEquipmentItem } from './EquipmentItem';
 

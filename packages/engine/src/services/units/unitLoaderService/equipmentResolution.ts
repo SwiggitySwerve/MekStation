@@ -11,7 +11,7 @@ import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
-import { EquipmentCategory, IEquipmentItem } from '@/types/equipment';
+import { EquipmentCategory, type IEquipmentItem } from '@/types/equipment';
 import {
   isAmmunitionEquipmentId,
   loadAmmunitionCatalog,

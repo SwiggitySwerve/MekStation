@@ -29,22 +29,22 @@ import {
   GamePhase,
   GameSide,
   GameStatus,
-  IGameEvent,
-  IGameState,
-  IHeatEffectAppliedPayload,
-  IHeatPayload,
-  IShutdownCheckPayload,
-  IUnitGameState,
+  type IGameEvent,
+  type IGameState,
+  type IHeatEffectAppliedPayload,
+  type IHeatPayload,
+  type IShutdownCheckPayload,
+  type IUnitGameState,
   LockState,
   MovementType,
 } from '@/types/gameplay';
 
 import type { IWeapon } from '../ai/types';
+import type { IViolation } from '../invariants/types';
 
 import { BotPlayer } from '../ai/BotPlayer';
 import { SeededRandom } from '../core/SeededRandom';
 import { InvariantRunner } from '../invariants/InvariantRunner';
-import { IViolation } from '../invariants/types';
 import { runHeatPhase } from '../runner/phases/postCombat';
 import { runAttackPhase } from '../runner/phases/weaponAttack';
 import { DEFAULT_COMPONENT_DAMAGE } from '../runner/SimulationRunnerConstants';

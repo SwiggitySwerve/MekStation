@@ -13,8 +13,8 @@ import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';
 
 import type { IProtoMechCombatState } from './state';
 
-import { D6Roller, defaultD6Roller, roll2d6 } from '../diceTypes';
-import { ProtoEvent, ProtoEventType } from './events';
+import { type D6Roller, defaultD6Roller, roll2d6 } from '../diceTypes';
+import { type ProtoEvent, ProtoEventType } from './events';
 
 // =============================================================================
 // To-hit bonus

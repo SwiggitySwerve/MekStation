@@ -4,8 +4,7 @@ import type {
   IProtoMechBVResolvedZeroMount,
   IProtoMechBVWeaponMount,
 } from '@/types/unit/BVBreakdownTypes';
-
-import { IProtoMechUnit } from '@/types/unit/ProtoMechInterfaces';
+import type { IProtoMechUnit } from '@/types/unit/ProtoMechInterfaces';
 
 import {
   addBVToAmmoCapGroup,

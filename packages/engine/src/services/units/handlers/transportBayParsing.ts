@@ -1,4 +1,7 @@
-import { BayType, ITransportBay } from '@/types/unit/CapitalShipInterfaces';
+import {
+  BayType,
+  type ITransportBay,
+} from '@/types/unit/CapitalShipInterfaces';
 
 export interface ITransportBayTypeRule {
   readonly tokens: readonly string[];

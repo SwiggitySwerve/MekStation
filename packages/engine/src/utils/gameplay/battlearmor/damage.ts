@@ -19,7 +19,7 @@ import type {
 } from '@/types/gameplay';
 
 import { countClusterHits, rollClusterParts } from '../clusterWeapons/hitTable';
-import { D6Roller, defaultD6Roller, roll2d6 } from '../diceTypes';
+import { type D6Roller, defaultD6Roller, roll2d6 } from '../diceTypes';
 import {
   adjustTrooperArmor,
   getSurvivingTrooperIndices,

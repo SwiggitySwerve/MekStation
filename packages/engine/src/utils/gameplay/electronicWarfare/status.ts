@@ -1,5 +1,7 @@
 import type { IHexCoordinate } from '@/types/gameplay';
 
+import type { IECMStatus, IElectronicWarfareState } from './types';
+
 import { hexLineWithPerpendicularNudge } from '../lineOfSight.geometry';
 import { calculateECCMCountering } from './countering';
 import {
@@ -7,7 +9,6 @@ import {
   getFriendlyECCMSources,
   getFriendlyECMSources,
 } from './ecmSources';
-import { IECMStatus, IElectronicWarfareState } from './types';
 
 export function resolveECMStatus(
   position: IHexCoordinate,

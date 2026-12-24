@@ -15,12 +15,12 @@ import {
 import {
   PilotType,
   PilotStatus,
-  ICreatePilotOptions,
+  type ICreatePilotOptions,
   DEFAULT_PILOT_SKILLS,
 } from '@/types/pilot';
 
 import {
-  PilotRepository,
+  type PilotRepository,
   getPilotRepository,
   resetPilotRepository,
   PilotErrorCode,

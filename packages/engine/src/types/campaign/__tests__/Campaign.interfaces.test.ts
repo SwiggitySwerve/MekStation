@@ -13,11 +13,16 @@
 
 import { MedicalSystem } from '@/lib/campaign/medical/medicalTypes';
 
-import { ICampaign, IMission, createDefaultCampaignOptions } from '../Campaign';
+import type { IForce } from '../Force';
+import type { IFinances } from '../IFinances';
+
+import {
+  type ICampaign,
+  type IMission,
+  createDefaultCampaignOptions,
+} from '../Campaign';
 import { CampaignType } from '../CampaignType';
 import { MissionStatus, ForceRole, FormationLevel } from '../enums';
-import { IForce } from '../Force';
-import { IFinances } from '../IFinances';
 import { Money } from '../Money';
 
 // =============================================================================

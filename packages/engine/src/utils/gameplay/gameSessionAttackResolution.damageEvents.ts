@@ -5,13 +5,14 @@ import type {
 } from '@/types/gameplay/GameSessionStateTypes';
 
 import {
-  CombatLocation,
+  type CombatLocation,
   GamePhase,
-  IGameSession,
+  type IGameSession,
   PSRTrigger,
 } from '@/types/gameplay';
 
 import type { CriticalHitEvent } from './criticalHitResolution/types';
+import type { D6Roller } from './diceTypes';
 
 import { armorPiercingCriticalModifier } from './armorPiercing';
 import {
@@ -23,9 +24,8 @@ import {
   armorNegatedHit,
   hardenedCriticalModifier,
   phaseDamageField,
-  resolveDamage as resolveDamagePipeline,
+  type resolveDamage as resolveDamagePipeline,
 } from './damage';
-import { type D6Roller } from './diceTypes';
 import {
   createDamageAppliedEvent,
   createLocationDestroyedEvent,
@@ -42,7 +42,7 @@ import {
   appendUnitDestroyedEvent,
   buildDefaultComponentDamageState,
   emitCriticalEvents,
-  firingArcToString,
+  type firingArcToString,
 } from './gameSessionAttackResolutionHelpers';
 import { appendEvent } from './gameSessionCore';
 import { isSmallUnit } from './infantry/identity';

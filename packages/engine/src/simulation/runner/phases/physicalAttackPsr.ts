@@ -1,8 +1,9 @@
-import { IGameState, IPendingPSR } from '@/types/gameplay';
-import {
+import type { IGameState, IPendingPSR } from '@/types/gameplay';
+import type {
   IPhysicalAttackResult,
   PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
+
 import {
   createChargedPSR,
   createChargeMissPSR,

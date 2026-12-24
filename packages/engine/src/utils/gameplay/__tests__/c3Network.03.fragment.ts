@@ -1,6 +1,8 @@
 import { RangeBracket } from '@/types/gameplay';
 import { MovementType, IAttackerState, ITargetState } from '@/types/gameplay';
 
+import type { IWeaponRangeProfile } from '../range';
+
 import {
   createC3MasterSlaveNetwork,
   createC3iNetwork,
@@ -20,13 +22,12 @@ import {
   C3I_MAX_UNITS,
   C3_NOVA_MAX_UNITS,
   IC3NetworkUnit,
-  IC3Network,
+  type IC3Network,
 } from '../c3Network';
 import {
   createEmptyEWState,
   resolveC3ECMDisruption,
 } from '../electronicWarfare';
-import { IWeaponRangeProfile } from '../range';
 import { calculateToHitWithC3 } from '../toHit';
 
 const MEDIUM_LASER: IWeaponRangeProfile = {

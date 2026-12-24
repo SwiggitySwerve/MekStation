@@ -7,16 +7,16 @@ import { getEquipmentLookupService } from '@/services/equipment/EquipmentLookupS
 import { getEquipmentRegistry } from '@/services/equipment/EquipmentRegistry';
 import {
   LOCATION_SLOT_COUNTS,
-  MechLocation,
+  type MechLocation,
 } from '@/types/construction/CriticalSlotAllocation';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
 import { isValidLocationForConfig } from '@/types/construction/mechConfigHelpers';
 import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
 import { TechBase } from '@/types/enums/TechBase';
-import { EquipmentCategory, IEquipmentItem } from '@/types/equipment';
+import { EquipmentCategory, type IEquipmentItem } from '@/types/equipment';
 import {
   createMountedEquipment,
-  IMountedEquipmentInstance,
+  type IMountedEquipmentInstance,
 } from '@/types/equipment/MountedEquipment';
 import vocabulary from '@/types/formats/mtf-component-vocabulary.json';
 import {

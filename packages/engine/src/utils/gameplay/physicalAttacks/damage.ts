@@ -1,7 +1,8 @@
+import type { IFormula } from '@/types/equipment/VariableEquipment';
+
 import { formulaEvaluator } from '@/services/equipment/FormulaEvaluator';
 import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import physicalWeaponFormulas from '@/types/equipment/physicalWeaponFormulas.json';
-import { type IFormula } from '@/types/equipment/VariableEquipment';
 import { hasReinforcedLegs } from '@/utils/gameplay/quirkModifiers';
 import { getMeleeSpecialistDamageBonus } from '@/utils/gameplay/spaModifiers';
 import { hasSPA } from '@/utils/gameplay/spaModifiers/canonicalize';
@@ -27,7 +28,10 @@ import {
   attackerHasActiveTsm,
   normalizedUnitType,
 } from './toHitValidationCommon';
-import { IPhysicalAttackInput, isZweihanderPhysicalAttackType } from './types';
+import {
+  type IPhysicalAttackInput,
+  isZweihanderPhysicalAttackType,
+} from './types';
 
 const weaponFormulas = physicalWeaponFormulas as Readonly<
   Record<keyof typeof physicalWeaponFormulas, { readonly damage: IFormula }>

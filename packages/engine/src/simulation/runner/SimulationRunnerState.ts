@@ -6,15 +6,15 @@ import type {
 import type { IUnitDamageState } from '@/utils/gameplay/damage';
 
 import {
-  CombatLocation,
+  type CombatLocation,
   type CombatLocationValues,
   GamePhase,
   GameSide,
   GameStatus,
-  IGameState,
-  IHexCoordinate,
-  IMovementStep,
-  IUnitGameState,
+  type IGameState,
+  type IHexCoordinate,
+  type IMovementStep,
+  type IUnitGameState,
   MovementType,
 } from '@/types/gameplay';
 import { clearAttackLinks } from '@/utils/gameplay/attackLinks';

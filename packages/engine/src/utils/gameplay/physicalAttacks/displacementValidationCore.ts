@@ -8,12 +8,12 @@
  */
 
 import {
-  Facing,
+  type Facing,
   FiringArc,
-  IHexCoordinate,
-  IHexGrid,
+  type IHexCoordinate,
+  type IHexGrid,
   type IPhysicalDominoStepOutDecisionPayload,
-  IPhysicalDisplacement,
+  type IPhysicalDisplacement,
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 

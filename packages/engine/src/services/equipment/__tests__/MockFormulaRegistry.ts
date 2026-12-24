@@ -4,10 +4,11 @@
  * Mock implementation of IFormulaRegistry for testing.
  */
 
-import { IFormulaRegistry } from '@/services/equipment/FormulaRegistry';
+import type { IFormulaRegistry } from '@/services/equipment/FormulaRegistry';
+
 import { VARIABLE_EQUIPMENT_FORMULAS } from '@/services/equipment/variableEquipmentFormulas';
 import {
-  IVariableFormulas,
+  type IVariableFormulas,
   ceilDivide,
   floorDivide,
   equalsWeight,

@@ -1,4 +1,5 @@
-import { IGameState, IToHitModifier } from '@/types/gameplay';
+import type { IGameState, IToHitModifier } from '@/types/gameplay';
+
 import { iNarcHomingModifier } from '@/utils/gameplay/designatorMarkers';
 
 import type { IWeapon } from '../../ai/types';

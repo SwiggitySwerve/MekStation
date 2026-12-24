@@ -1,4 +1,4 @@
-import { Facing, FiringArc, IHexCoordinate } from '@/types/gameplay';
+import { Facing, FiringArc, type IHexCoordinate } from '@/types/gameplay';
 
 import {
   calculateFiringArc,

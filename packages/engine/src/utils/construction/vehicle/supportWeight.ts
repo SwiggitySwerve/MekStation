@@ -6,14 +6,15 @@ import {
   roundSupportComponentWeight,
 } from './supportRounding';
 export { ceilSupportWeight } from './supportRounding';
+import type {
+  ISupportVehicle,
+  IVehicleMountedEquipment,
+} from '@/types/unit/VehicleInterfaces';
+
 import { decodeNativeArmorType } from '@/services/conversion/BlkArmorCodes';
 import { decodeBlkVehicleEngine } from '@/services/conversion/blkEngineIdentity';
 import { JAVA_PATCHWORK_ARMOR_CODE } from '@/types/construction/ArmorType';
 import { TechBase } from '@/types/enums/TechBase';
-import {
-  ISupportVehicle,
-  IVehicleMountedEquipment,
-} from '@/types/unit/VehicleInterfaces';
 import { isValidWeight } from '@/utils/physical/weightUtils';
 
 import { constructionAllocation } from '../roundedMass';

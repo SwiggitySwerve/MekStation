@@ -1,15 +1,16 @@
-import { LOCATION_SLOT_COUNTS, MechLocation } from '@/types/construction';
-import { EngineType } from '@/types/construction/EngineType';
-import { GyroType } from '@/types/construction/GyroType';
+import type { EngineType } from '@/types/construction/EngineType';
+import type { GyroType } from '@/types/construction/GyroType';
+import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
+
+import { LOCATION_SLOT_COUNTS, type MechLocation } from '@/types/construction';
 import {
-  MechConfiguration,
+  type MechConfiguration,
   getLocationsForConfig,
 } from '@/types/construction/MechConfigurationSystem';
 import { EquipmentCategory } from '@/types/equipment';
 import { isValidLocationForEquipment } from '@/types/equipment/EquipmentPlacement';
-import { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 import {
-  ICriticalSlotIssue,
+  type ICriticalSlotIssue,
   UnitValidationSeverity,
 } from '@/types/validation/UnitValidationInterfaces';
 

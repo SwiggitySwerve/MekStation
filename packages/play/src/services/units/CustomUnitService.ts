@@ -4,17 +4,18 @@
  * CRUD operations for user-created unit variants stored in IndexedDB.
  */
 
+import type { IUnitIndexEntry } from '@/services/core/types';
+import type { IFullUnit } from '@/services/units/CanonicalUnitService';
+
 import {
   createSingleton,
   type SingletonFactory,
 } from '@/services/core/createSingleton';
 import { NotFoundError } from '@/services/core/errors';
-import { IUnitIndexEntry } from '@/services/core/types';
 import {
   getIndexedDBService,
   STORES,
 } from '@/services/persistence/IndexedDBService';
-import { IFullUnit } from '@/services/units/CanonicalUnitService';
 import { getSavedUnitWeightClassFromData } from '@/services/units/customUnitMetadata';
 import { mapRowsSkippingFailures } from '@/services/units/unitIndexMapper';
 import { Era } from '@/types/enums/Era';

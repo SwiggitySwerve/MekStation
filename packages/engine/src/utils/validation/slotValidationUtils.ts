@@ -1,20 +1,20 @@
 import type { IEquipmentSlotAllocation } from '@/types/equipment/MountedEquipment';
-
-import {
-  MechLocation,
-  LOCATION_SLOT_COUNTS,
-} from '@/types/construction/CriticalSlotAllocation';
 /**
  * Slot Validation Utilities
  *
  * Pure functions for building per-location critical slot data for validation.
  * Extracts slot calculation logic from useUnitValidation hook.
  */
-import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
-import {
+import type { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
+import type {
   ISlotsByLocation,
   ISlotLocationEntry,
 } from '@/types/validation/UnitValidationInterfaces';
+
+import {
+  MechLocation,
+  LOCATION_SLOT_COUNTS,
+} from '@/types/construction/CriticalSlotAllocation';
 import { representedCriticalSlots } from '@/utils/construction/slotOperations/parts';
 import {
   getLocationsForConfiguration as getLocationsFromRegistry,

@@ -1,4 +1,3 @@
-import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
 /**
  * Weapon Utility Functions
  *
@@ -11,8 +10,13 @@ import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService'
  * violating the rule that `packages/engine/src/types/` should not depend on runtime
  * services. Import these helpers from this runtime module directly.
  */
-import { TechBase } from '@/types/enums/TechBase';
-import { IWeapon, WeaponCategory } from '@/types/equipment/weapons/interfaces';
+import type { TechBase } from '@/types/enums/TechBase';
+
+import { getEquipmentLoader } from '@/services/equipment/EquipmentLoaderService';
+import {
+  type IWeapon,
+  WeaponCategory,
+} from '@/types/equipment/weapons/interfaces';
 
 /**
  * Get all standard weapons (excluding artillery and capital weapons)

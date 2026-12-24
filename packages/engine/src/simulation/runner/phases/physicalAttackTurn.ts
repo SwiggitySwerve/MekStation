@@ -3,10 +3,10 @@ import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolutio
 import {
   GameEventType,
   type IEnvironmentalConditions,
-  IGameEvent,
-  IGameState,
-  IHexGrid,
-  IMovementCapability,
+  type IGameEvent,
+  type IGameState,
+  type IHexGrid,
+  type IMovementCapability,
   type IPhysicalAttackDeclaredPayload,
 } from '@/types/gameplay';
 import {
@@ -24,8 +24,8 @@ import {
 } from '@/utils/gameplay/physicalTiming';
 
 import type { IAIPlayer } from '../../ai/IAIPlayer';
+import type { SeededRandom } from '../../core/SeededRandom';
 
-import { SeededRandom } from '../../core/SeededRandom';
 import { buildPhysicalAttackInput } from './physicalAttackInput';
 import { applyPhysicalAttackResolution } from './physicalAttackResolution';
 import {

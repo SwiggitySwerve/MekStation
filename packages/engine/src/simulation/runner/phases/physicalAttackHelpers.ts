@@ -1,18 +1,19 @@
-import {
+import type {
   CombatLocation,
   IGameState,
   IHexCoordinate,
   IHexGrid,
   IPendingPSR,
 } from '@/types/gameplay';
+
 import { planDisplacementTerrainPSRs } from '@/utils/gameplay/movement/terrainPsrTriggers';
 import {
-  IPhysicalAttackInput,
+  type IPhysicalAttackInput,
   type PhysicalAttackINarcPodSelection,
   type PhysicalAttackLimb,
   isTargetDirectlyAhead,
   isZweihanderPhysicalAttackType,
-  PhysicalAttackType,
+  type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
 import {
   isPhysicalWeaponAttack,

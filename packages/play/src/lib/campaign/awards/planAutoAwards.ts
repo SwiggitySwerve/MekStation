@@ -1,3 +1,8 @@
+import type { IAward, IPilotAward } from '@/types/award/AwardInterfaces';
+import type { ICampaign } from '@/types/campaign/Campaign';
+import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
+import type { IPilot } from '@/types/pilot/PilotInterfaces';
+
 /**
  * Pure auto-award planning: no store reads, no writes, server-safe.
  *
@@ -9,21 +14,20 @@
  */
 import { buildPilotLookup } from '@/lib/campaign/utils/pilotLookup';
 import { getAutoGrantableAwards } from '@/types/award/AwardCatalog';
-import { IAward, IPilotAward } from '@/types/award/AwardInterfaces';
 import {
   activeAutoAwardConfig,
   AUTO_AWARD_TRIGGER_CATEGORIES,
-  AutoAwardTrigger,
-  IAutoAwardConfig,
-  IAwardGrantEvent,
+  type AutoAwardTrigger,
+  type IAutoAwardConfig,
+  type IAwardGrantEvent,
 } from '@/types/campaign/awards/autoAwardTypes';
-import { ICampaign } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
-import { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import { isCivilianRole } from '@/types/campaign/enums/CampaignPersonnelRole';
-import { IPilot } from '@/types/pilot/PilotInterfaces';
 
-import { checkAwardsForCategory, ICheckerContext } from './categoryCheckers';
+import {
+  checkAwardsForCategory,
+  type ICheckerContext,
+} from './categoryCheckers';
 
 /** What one auto-award evaluation reads. */
 export interface IAutoAwardInput {

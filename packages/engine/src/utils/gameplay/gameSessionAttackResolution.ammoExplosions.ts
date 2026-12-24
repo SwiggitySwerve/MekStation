@@ -1,13 +1,14 @@
 import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 
 import {
-  CombatLocation,
+  type CombatLocation,
   GamePhase,
-  IAmmoSlotState,
-  IGameSession,
+  type IAmmoSlotState,
+  type IGameSession,
 } from '@/types/gameplay';
 
 import type { CriticalHitEvent } from './criticalHitResolution';
+import type { D6Roller } from './diceTypes';
 
 import {
   caseProtectionForLocation,
@@ -21,7 +22,6 @@ import {
   PILOT_DEATH_WOUND_THRESHOLD,
   resolvePilotConsciousnessCheck,
 } from './damage';
-import { type D6Roller } from './diceTypes';
 import {
   createAmmoConsumedEvent,
   createAmmoExplosionEvent,

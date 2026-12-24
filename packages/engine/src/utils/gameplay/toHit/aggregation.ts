@@ -1,7 +1,7 @@
 import type { IToHitModifier } from '@/types/gameplay';
+import type { IToHitCalculation, IToHitModifierDetail } from '@/types/gameplay';
 
-import { MovementType, RangeBracket } from '@/types/gameplay';
-import { IToHitCalculation, IToHitModifierDetail } from '@/types/gameplay';
+import { MovementType, type RangeBracket } from '@/types/gameplay';
 
 import { bestTwoOfThreeProbability } from '../naturalAptitude';
 import { createBaseModifier } from './baseModifier';

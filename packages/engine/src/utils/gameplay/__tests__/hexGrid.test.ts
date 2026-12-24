@@ -5,7 +5,8 @@
 
 import { describe, it, expect } from '@jest/globals';
 
-import { IHexCoordinate } from '@/types/gameplay';
+import type { IHexCoordinate } from '@/types/gameplay';
+
 import {
   createHex,
   createHexGrid,

@@ -10,7 +10,7 @@
  */
 
 import {
-  GameSide,
+  type GameSide,
   MORALE_LEVELS,
   type IGameConfig,
   type IGameState,

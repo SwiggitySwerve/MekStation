@@ -3,7 +3,7 @@
  * Create and manage hex grids for gameplay.
  */
 
-import {
+import type {
   IHexCoordinate,
   IHex,
   IHexGrid,

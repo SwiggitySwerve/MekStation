@@ -3,13 +3,13 @@ import type { UnitDestroyedCause } from '@/types/gameplay/UnitDestroyedCause';
 import {
   GameEventType,
   GamePhase,
-  IGameEvent,
-  IGameState,
+  type IGameEvent,
+  type IGameState,
 } from '@/types/gameplay';
 import { consumeShotAmmo, isEnergyWeapon } from '@/utils/gameplay/ammoTracking';
 import { platoonAmmunition } from '@/utils/gameplay/ammoTracking/weapons';
 import { roundsPerShot } from '@/utils/gameplay/clusterWeapons';
-import { phaseDamageField, resolveDamage } from '@/utils/gameplay/damage';
+import { phaseDamageField, type resolveDamage } from '@/utils/gameplay/damage';
 import { canFall } from '@/utils/gameplay/movement/terrainPsrTriggers';
 import { checkPhaseDamagePSR } from '@/utils/gameplay/pilotingSkillRolls';
 

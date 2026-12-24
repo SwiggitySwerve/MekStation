@@ -1,8 +1,9 @@
 import { MechLocation } from '@/types/construction/MechConfigurationSystem';
 import { MechConfiguration } from '@/types/unit/BattleMechInterfaces';
 
+import type { ArmorAllocationResult } from './types';
+
 import { getMaxArmorForLocation, getMaxHeadArmor } from './limits';
-import { ArmorAllocationResult } from './types';
 
 export function getRecommendedArmorDistribution(): Record<string, number> {
   return {

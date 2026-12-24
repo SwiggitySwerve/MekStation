@@ -6,15 +6,17 @@
 
 import { LOCATION_SLOT_COUNTS } from '@/types/construction/CriticalSlotAllocation';
 import {
-  IRecordSheetHeader,
-  IRecordSheetMovement,
-  IRecordSheetHeatSinks,
-  ILocationCriticals,
-  IRecordSheetCriticalSlot,
+  type IRecordSheetHeader,
+  type IRecordSheetMovement,
+  type IRecordSheetHeatSinks,
+  type ILocationCriticals,
+  type IRecordSheetCriticalSlot,
   LOCATION_ABBREVIATIONS,
   LOCATION_NAMES,
 } from '@/types/printing';
 import { composeUnitName } from '@/utils/unit/composeUnitName';
+
+import type { IUnitConfig } from './types';
 
 import {
   getFixedSlotContent,
@@ -24,7 +26,6 @@ import {
 } from './criticalSlotUtils';
 import { isUnhittableEquipmentName } from './equipmentUtils';
 import { getMechType, getCriticalLocationsForMechType } from './mechTypeUtils';
-import { IUnitConfig } from './types';
 
 export { extractArmor } from './dataExtractors.armor';
 export { extractStructure } from './dataExtractors.structure';

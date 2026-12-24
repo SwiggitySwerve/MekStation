@@ -1,11 +1,12 @@
-import { IComponentDamageState } from '@/types/gameplay';
+import type { IComponentDamageState } from '@/types/gameplay';
 
-import { collectPhysicalAttackCandidates } from './decisionCandidates';
-import {
+import type {
   IChooseBestPhysicalAttackOptions,
   IPhysicalAttackInput,
   PhysicalAttackType,
 } from './types';
+
+import { collectPhysicalAttackCandidates } from './decisionCandidates';
 
 export function chooseBestPhysicalAttack(
   attackerTonnage: number,

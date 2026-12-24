@@ -5,8 +5,8 @@
 
 import {
   GameEventType,
-  IGameEvent,
-  IPhysicalAttackResolvedPayload,
+  type IGameEvent,
+  type IPhysicalAttackResolvedPayload,
   MovementType,
   PSRTrigger,
 } from '@/types/gameplay';

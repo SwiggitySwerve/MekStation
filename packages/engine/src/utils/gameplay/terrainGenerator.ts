@@ -1,7 +1,7 @@
 import {
   TerrainType,
-  IHexTerrain,
-  ITerrainFeature,
+  type IHexTerrain,
+  type ITerrainFeature,
   type IGeneratedMap,
 } from '@/types/gameplay/TerrainTypes';
 

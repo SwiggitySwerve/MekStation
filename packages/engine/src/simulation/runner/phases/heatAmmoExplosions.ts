@@ -4,10 +4,10 @@ import type { D6Roller } from '@/utils/gameplay/diceTypes';
 import { getAmmoExplosionTN } from '@/constants/heat';
 import {
   GamePhase,
-  IAmmoSlotState,
-  IGameEvent,
-  IGameState,
-  IUnitGameState,
+  type IAmmoSlotState,
+  type IGameEvent,
+  type IGameState,
+  type IUnitGameState,
 } from '@/types/gameplay';
 
 import type { IWeapon } from '../../ai/types';

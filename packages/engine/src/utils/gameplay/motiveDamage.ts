@@ -4,16 +4,17 @@
  * is decided by the hit location roll, `vehicleHitLocation.ts`.
  */
 
-import {
+import type {
   IEffectiveVehicleMP,
   IMotiveDamageRollResult,
   IMotiveDamageState,
   MotiveDamageSeverity,
 } from '@/types/gameplay';
+
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { computeFlankMP } from '@/utils/construction/vehicle/engine';
 
-import { D6Roller, roll2d6 } from './diceTypes';
+import { type D6Roller, roll2d6 } from './diceTypes';
 
 // =============================================================================
 // Motive-Damage Table

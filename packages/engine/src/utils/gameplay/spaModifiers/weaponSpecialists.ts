@@ -3,8 +3,9 @@
  * Gunnery-focused SPA modifiers for weapon specialization and range mastery.
  */
 
+import type { IToHitModifierDetail } from '@/types/gameplay';
+
 import { RangeBracket } from '@/types/gameplay';
-import { IToHitModifierDetail } from '@/types/gameplay';
 
 import { hasSPA } from './canonicalize';
 

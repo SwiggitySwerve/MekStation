@@ -1,11 +1,16 @@
 import {
-  CombatLocation,
+  type CombatLocation,
   getFrontCombatLocation,
   getTransferCombatLocation,
   isRearCombatLocation,
 } from '@/types/gameplay';
 
 import type { ArmorHitKind } from './specialArmor';
+import type {
+  IDamageWithTransferResult,
+  ILocationDamageResult,
+  IUnitDamageState,
+} from './types';
 
 import {
   addDestroyedLocation,
@@ -14,11 +19,6 @@ import {
   isLocationDestroyed,
 } from './helpers';
 import { applyDamageToLocationCore } from './locationApplication';
-import {
-  IDamageWithTransferResult,
-  ILocationDamageResult,
-  IUnitDamageState,
-} from './types';
 
 export function applyDamageToLocation(
   state: IUnitDamageState,

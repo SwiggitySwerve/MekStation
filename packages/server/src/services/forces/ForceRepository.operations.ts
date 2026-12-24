@@ -7,9 +7,9 @@ import {
   parseForceStatus,
 } from '@/services/forces/forceStatus';
 import {
-  ICreateForceRequest,
-  IUpdateForceRequest,
-  IUpdateAssignmentRequest,
+  type ICreateForceRequest,
+  type IUpdateForceRequest,
+  type IUpdateAssignmentRequest,
   ForceStatus,
   ForcePosition,
   getDefaultSlotCount,

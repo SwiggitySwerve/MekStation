@@ -1,13 +1,14 @@
-import { D6Roller, roll2d6 } from '../hitLocation';
-import { createEdgeState, resolveEdgeBattleMechTrigger } from '../spaModifiers';
-import { normalizeLocation } from './manifest';
-import {
+import type {
   CombatLocation,
   CriticalSlotManifest,
   ICriticalEdgeOptions,
   ICriticalHitDeterminationResult,
   ICriticalSlotEntry,
 } from './types';
+
+import { type D6Roller, roll2d6 } from '../hitLocation';
+import { createEdgeState, resolveEdgeBattleMechTrigger } from '../spaModifiers';
+import { normalizeLocation } from './manifest';
 
 const CRITICAL_EXPLOSION_EDGE_TRIGGER = 'edge_when_explosion' as const;
 

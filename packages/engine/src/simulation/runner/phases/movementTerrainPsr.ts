@@ -3,7 +3,7 @@ import {
   type IGameEvent,
   type IGameState,
   type IHexGrid,
-  MovementType,
+  type MovementType,
   type MovementMotiveMode,
   type MovementUnitHeightProfile,
 } from '@/types/gameplay';

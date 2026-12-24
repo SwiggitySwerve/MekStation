@@ -2,8 +2,8 @@ import {
   C3_MASTER_SLAVE_MAX_UNITS,
   C3I_MAX_UNITS,
   C3_NOVA_MAX_UNITS,
-  IC3Network,
-  IC3NetworkUnit,
+  type IC3Network,
+  type IC3NetworkUnit,
 } from './types';
 
 /**

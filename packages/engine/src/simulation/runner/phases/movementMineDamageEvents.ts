@@ -1,5 +1,5 @@
 import {
-  CombatLocation,
+  type CombatLocation,
   GameEventType,
   type IGameEvent,
   type IGameState,

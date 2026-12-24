@@ -16,17 +16,18 @@ import { TechBase } from '@/types/enums/TechBase';
 import { calculateTotalBV } from '@/utils/construction/battleValueTotals';
 import { calcTotalStructure } from '@/utils/construction/validate-bv-unit-derived';
 
-import {
-  CalculationService,
-  getCalculationService,
-  _resetCalculationService,
-} from '../CalculationService';
-import { calculateTotalArmorPoints } from '../CalculationService.calculations';
-import {
+import type {
   IEditableMech,
   IArmorAllocation,
   IEquipmentSlot,
 } from '../editableMech.types';
+
+import {
+  type CalculationService,
+  getCalculationService,
+  _resetCalculationService,
+} from '../CalculationService';
+import { calculateTotalArmorPoints } from '../CalculationService.calculations';
 
 // =============================================================================
 // Mock Equipment Registry

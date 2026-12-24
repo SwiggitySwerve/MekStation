@@ -19,7 +19,7 @@ import { deriveBattleArmorSourceMass } from '@/utils/construction/battlearmor/so
 import { projectBattleArmorStateToBlkSource } from '@/utils/construction/battlearmor/suitMassProjection';
 import { getEditorSaveEra } from '@/utils/serialization/CustomUnitSerializer';
 
-import { mapBattleArmorDefinitionToState } from '../smallUnitDefinitionMapper';
+import type { mapBattleArmorDefinitionToState } from '../smallUnitDefinitionMapper';
 
 const BA_DIR = 'public/data/units/battlearmor';
 

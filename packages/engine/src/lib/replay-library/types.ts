@@ -11,8 +11,7 @@
  */
 
 import type { ScenarioTemplateType } from '@/types/encounter/EncounterInterfaces';
-
-import { GameSide, ReplaySource } from '@/types/gameplay';
+import type { GameSide, ReplaySource } from '@/types/gameplay';
 
 /**
  * Fields shared by every replay source. BV is recorded at launch and copied

@@ -1,7 +1,7 @@
+import type { TechBase } from '@/types/enums/TechBase';
 import type { ISupportVehicle } from '@/types/unit/VehicleInterfaces';
 import type { SupportRegistryMass } from '@/utils/construction/vehicle/supportPayload';
 
-import { TechBase } from '@/types/enums/TechBase';
 import { getNativeWeightLookupToken } from '@/utils/construction/equipmentBV/normalization';
 import { isRegistryEquipment } from '@/utils/construction/equipmentBVCatalogData';
 import { computeSupportVehicleWeight } from '@/utils/construction/vehicle/supportWeight';

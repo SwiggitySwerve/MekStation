@@ -1,3 +1,6 @@
+import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
+import type { IForce } from '@/types/campaign/Force';
+
 /**
  * D-2 seam tests — production registration of the financial, turnover,
  * faction-standing, and vocational-training day processors.
@@ -15,11 +18,10 @@
  * timer advanced) — not the module logic in isolation.
  */
 import {
-  ICampaign,
+  type ICampaign,
   createDefaultCampaignOptions,
 } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
-import { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import {
   CampaignPersonnelRole,
@@ -28,9 +30,12 @@ import {
 } from '@/types/campaign/enums';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { FactionStandingLevel } from '@/types/campaign/factionStanding/IFactionStanding';
-import { IForce } from '@/types/campaign/Force';
 import { Money } from '@/types/campaign/Money';
-import { IPilot, PilotStatus, PilotType } from '@/types/pilot/PilotInterfaces';
+import {
+  type IPilot,
+  PilotStatus,
+  PilotType,
+} from '@/types/pilot/PilotInterfaces';
 
 import {
   campaignDayStores,

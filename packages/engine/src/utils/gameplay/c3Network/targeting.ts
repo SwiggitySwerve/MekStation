@@ -1,20 +1,21 @@
-import { IHexCoordinate, RangeBracket } from '@/types/gameplay';
+import { type IHexCoordinate, RangeBracket } from '@/types/gameplay';
+
+import type {
+  IC3NetworkState,
+  IC3NetworkUnit,
+  IC3TargetingOptions,
+  IC3TargetingResult,
+} from './types';
 
 import {
   getWeaponRangeBracket,
-  IWeaponRangeProfile,
+  type IWeaponRangeProfile,
   isBetterBracket,
   nextBracketOut,
 } from '../range';
 import { isDropShipUnit } from '../unitFootprint';
 import { weaponAttackDistance } from '../weaponAttackDistance';
 import { getUnitNetwork } from './state';
-import {
-  IC3NetworkState,
-  IC3NetworkUnit,
-  IC3TargetingOptions,
-  IC3TargetingResult,
-} from './types';
 
 /**
  * Get the best range bracket to a target from all operational, non-ECM-disrupted

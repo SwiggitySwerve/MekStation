@@ -29,7 +29,7 @@ import { SeededD6Roller, SeededRandom } from '@/simulation/core';
 import {
   FiringArc,
   GameEventType,
-  GamePhase,
+  type GamePhase,
   GameSide,
   GameStatus,
   MovementType,

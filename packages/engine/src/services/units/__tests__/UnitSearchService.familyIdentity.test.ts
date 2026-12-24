@@ -1,6 +1,9 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+import type { ICustomUnitIndexEntry } from '@/types/persistence/UnitPersistence';
+import type { IUnitIndexEntry, UnitFamily } from '@/types/unit/UnitIndex';
+
 import {
   getCanonicalUnitService,
   resetCanonicalUnitService,
@@ -11,9 +14,7 @@ import { Era } from '@/types/enums/Era';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
 import { WeightClass } from '@/types/enums/WeightClass';
-import { ICustomUnitIndexEntry } from '@/types/persistence/UnitPersistence';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { IUnitIndexEntry, UnitFamily } from '@/types/unit/UnitIndex';
 
 type ListedCustomUnit = ICustomUnitIndexEntry & { family?: UnitFamily };
 

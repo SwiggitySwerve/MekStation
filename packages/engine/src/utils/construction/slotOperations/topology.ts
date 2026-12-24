@@ -1,7 +1,7 @@
 import { LOCATION_SLOT_COUNTS, MechLocation } from '@/types/construction';
 import { getCockpitSystemSlots } from '@/types/construction/CockpitType';
 import {
-  EngineType,
+  type EngineType,
   getEngineDefinition,
   getEngineSideTorsoSlots,
 } from '@/types/construction/EngineType';

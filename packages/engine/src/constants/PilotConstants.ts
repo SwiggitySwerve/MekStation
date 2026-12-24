@@ -4,8 +4,8 @@
  */
 
 import {
-  IPilotSkills,
-  IPilotTemplate,
+  type IPilotSkills,
+  type IPilotTemplate,
   PilotExperienceLevel,
 } from '@/types/pilot/PilotInterfaces';
 

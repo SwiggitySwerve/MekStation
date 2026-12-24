@@ -4,7 +4,7 @@
  */
 import type { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 
-import { ScenarioObjectiveType } from './ScenarioEnums';
+import type { ScenarioObjectiveType } from './ScenarioEnums';
 
 // =============================================================================
 // Type Guards

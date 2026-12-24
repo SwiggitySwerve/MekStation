@@ -1,16 +1,16 @@
+import type {
+  IGameEvent,
+  IGameState,
+  IHexGrid,
+  IAttackResolvedPayload,
+  CombatLocation,
+  IAmmoSlotState,
+} from '@/types/gameplay';
 import type { AimedLocation } from '@/types/gameplay/CombatLocationTypes';
 import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 import type { ILOSDamageableCoverProvider } from '@/utils/gameplay/lineOfSight';
 
-import {
-  IGameEvent,
-  IGameState,
-  IHexGrid,
-  type IAttackResolvedPayload,
-  type CombatLocation,
-  IAmmoSlotState,
-} from '@/types/gameplay';
 import { armorPiercingCriticalModifier } from '@/utils/gameplay/armorPiercing';
 import {
   checkTACTrigger,
@@ -46,7 +46,7 @@ import {
 } from './weaponAttackAmmoExplosions';
 import { emitCritEvents, toFiringArc } from './weaponAttackHelpers';
 import {
-  DestructionCause,
+  type DestructionCause,
   applyDamageThresholdPSR,
   consumeWeaponAmmo,
   emitDamageChainEvents,

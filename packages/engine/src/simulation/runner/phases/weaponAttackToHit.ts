@@ -1,12 +1,12 @@
-import type { IC3NetworkState } from '@/utils/gameplay/c3Network';
-
-import {
+import type {
   IAttackerState,
   IGameState,
   IHexGrid,
   ITargetState,
   RangeBracket,
 } from '@/types/gameplay';
+import type { IC3NetworkState } from '@/utils/gameplay/c3Network';
+
 import { calculateGroundToAirAltitudeModifier } from '@/utils/gameplay/aerospace/groundToAir';
 import { buildC3TargetingOptions } from '@/utils/gameplay/combatProjection.conditions';
 import { isGroundToGroundGameAttack } from '@/utils/gameplay/groundToGround';

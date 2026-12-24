@@ -4,7 +4,11 @@
  */
 
 import { HEX6_LABELS } from '@/lib/battle-session/facingRules';
-import { IHexCoordinate, IUnitPosition, Facing } from '@/types/gameplay';
+import {
+  type IHexCoordinate,
+  type IUnitPosition,
+  Facing,
+} from '@/types/gameplay';
 
 // =============================================================================
 // Position Creation

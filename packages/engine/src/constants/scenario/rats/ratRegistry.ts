@@ -3,7 +3,7 @@ import type { IRandomAssignmentTable, IRATEntry } from './ratTypes';
 import { ERA_DEFINITIONS } from '../../../types/temporal/Era';
 import { CW_CLAN_INVASION_RAT, FS_CLAN_INVASION_RAT } from './clanInvasionRats';
 import { PIRATES_GENERIC_RAT } from './piratesRat';
-import { Era, Faction, FACTION_NAMES, UnitTypeCategory } from './ratTypes';
+import { Era, Faction, FACTION_NAMES, type UnitTypeCategory } from './ratTypes';
 import {
   DC_SUCCESSION_WARS_RAT,
   LC_SUCCESSION_WARS_RAT,

@@ -2,7 +2,7 @@
  * Quirk catalog and ID constants.
  */
 
-import { IQuirkCatalogEntry } from './types';
+import type { IQuirkCatalogEntry } from './types';
 
 // =============================================================================
 // Quirk ID Constants

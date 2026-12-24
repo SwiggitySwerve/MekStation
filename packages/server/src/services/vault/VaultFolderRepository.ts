@@ -4,6 +4,7 @@
  * Handles persistence of vault folders and folder-item assignments to SQLite.
  */
 
+import type { ICrudRepository } from '@/services/core/ICrudRepository';
 import type {
   IVaultFolder,
   IStoredVaultFolder,
@@ -16,7 +17,6 @@ import {
   createSingleton,
   type SingletonFactory,
 } from '@/services/core/createSingleton';
-import { ICrudRepository } from '@/services/core/ICrudRepository';
 import { getSQLiteService } from '@/services/persistence';
 import {
   VAULT_FOLDER_SCHEMA_SQL,

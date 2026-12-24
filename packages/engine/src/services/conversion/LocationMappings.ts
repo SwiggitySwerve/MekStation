@@ -5,7 +5,8 @@
  * Handles abbreviated formats (LA, RA) and full names (Left Arm, Right Arm).
  */
 
-import { IArmorAllocation } from '@/types/construction/ComponentInterfaces';
+import type { IArmorAllocation } from '@/types/construction/ComponentInterfaces';
+
 import {
   MechLocation,
   LOCATION_SLOT_COUNTS,

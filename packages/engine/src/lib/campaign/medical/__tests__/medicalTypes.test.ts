@@ -1,7 +1,7 @@
 import {
   MedicalSystem,
-  IMedicalCheckResult,
-  ISurgeryResult,
+  type IMedicalCheckResult,
+  type ISurgeryResult,
   isMedicalSystem,
   isMedicalCheckResult,
   isSurgeryResult,

@@ -8,10 +8,10 @@ import type { ITemporalEntity } from '@/types/core/ITemporalEntity';
  * This file only contains type exports and empty arrays for backwards compatibility.
  */
 
-import { EquipmentFlag } from '../enums/EquipmentFlag';
-import { RulesLevel } from '../enums/RulesLevel';
-import { TechBase } from '../enums/TechBase';
-import { UnitType } from '../unit/BattleMechInterfaces';
+import type { EquipmentFlag } from '../enums/EquipmentFlag';
+import type { RulesLevel } from '../enums/RulesLevel';
+import type { TechBase } from '../enums/TechBase';
+import type { UnitType } from '../unit/BattleMechInterfaces';
 
 /**
  * Electronics category

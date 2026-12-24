@@ -1,12 +1,12 @@
 import {
   GameEventType,
   GamePhase,
-  IFallOnUnit,
-  IGameEvent,
-  IGameSession,
-  IHexGrid,
-  IPhysicalDisplacement,
-  IPhysicalAttackDeclaredPayload,
+  type IFallOnUnit,
+  type IGameEvent,
+  type IGameSession,
+  type IHexGrid,
+  type IPhysicalDisplacement,
+  type IPhysicalAttackDeclaredPayload,
 } from '@/types/gameplay';
 
 import type { DiceRoller } from './diceTypes';

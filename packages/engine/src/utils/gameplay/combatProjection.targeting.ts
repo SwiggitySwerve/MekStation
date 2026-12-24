@@ -6,11 +6,11 @@ import type {
   IUnitToken,
   IWeaponStatus,
 } from '@/types/gameplay';
+import type { RangeBracket } from '@/types/gameplay';
 import type { classifyLOS } from '@/utils/overlays/losClassifier';
 
-import { RangeBracket } from '@/types/gameplay';
+import type { determineArc } from './firingArcs';
 
-import { determineArc } from './firingArcs';
 import {
   evadingAttackerAttackDetails,
   sprintingAttackerAttackDetails,

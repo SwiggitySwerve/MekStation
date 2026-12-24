@@ -1,4 +1,4 @@
-import { GamePhase, IGameState } from '@/types/gameplay';
+import { GamePhase, type IGameState } from '@/types/gameplay';
 import { createPSRTriggeredEvent } from '@/utils/gameplay/gameEvents/statusChecks';
 import { sourceContainsGroundedDropShip } from '@/utils/gameplay/physicalAttacks';
 import { projectPsrTriggerTarget } from '@/utils/gameplay/pilotingSkillRolls/eventTargets';

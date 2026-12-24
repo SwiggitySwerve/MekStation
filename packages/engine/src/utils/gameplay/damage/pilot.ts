@@ -1,4 +1,9 @@
 import type { D6Roller } from '../diceTypes';
+import type {
+  IPilotDamageResultWithState,
+  IUnitDamageState,
+  PilotDamageSource,
+} from './types';
 
 import { roll2d6 } from '../hitLocation';
 import { hasSPA } from '../spaModifiers';
@@ -8,11 +13,6 @@ import {
   resolveEdgeBattleMechTrigger,
 } from '../spaModifiers';
 import { PILOT_DEATH_WOUND_THRESHOLD } from './constants';
-import {
-  IPilotDamageResultWithState,
-  IUnitDamageState,
-  PilotDamageSource,
-} from './types';
 
 /** Either trigger rerolls a knock-out, once per hit (RulesPilot.java:108-109). */
 const PILOT_KO_EDGE_TRIGGERS = ['edge_when_ko', 'edge_when_aero_ko'] as const;

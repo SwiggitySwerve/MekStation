@@ -4,12 +4,12 @@
  * Shared types and interfaces for construction validation.
  */
 
-import { ArmorTypeEnum } from '@/types/construction/ArmorType';
-import { CockpitType } from '@/types/construction/CockpitType';
-import { EngineType } from '@/types/construction/EngineType';
-import { GyroType } from '@/types/construction/GyroType';
-import { HeatSinkType } from '@/types/construction/HeatSinkType';
-import { InternalStructureType } from '@/types/construction/InternalStructureType';
+import type { ArmorTypeEnum } from '@/types/construction/ArmorType';
+import type { CockpitType } from '@/types/construction/CockpitType';
+import type { EngineType } from '@/types/construction/EngineType';
+import type { GyroType } from '@/types/construction/GyroType';
+import type { HeatSinkType } from '@/types/construction/HeatSinkType';
+import type { InternalStructureType } from '@/types/construction/InternalStructureType';
 
 import type { JumpJetType } from '../movementCalculations';
 import type { IStructureWeightContext } from '../structureCalculations';

@@ -6,7 +6,8 @@
  * must leave sqlite_master and the seeded row byte-equal.
  */
 
-import Database from 'better-sqlite3';
+import type Database from 'better-sqlite3';
+
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';

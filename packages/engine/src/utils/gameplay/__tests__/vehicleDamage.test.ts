@@ -9,11 +9,12 @@
  *  - Rotor destruction → crash check + immobilized (task 7.2)
  */
 
+import type { IVehicleHitLocationResult } from '@/types/gameplay';
+
 import {
   VehicleLocation,
   VTOLLocation,
 } from '@/types/construction/UnitLocation';
-import { IVehicleHitLocationResult } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 
 import {

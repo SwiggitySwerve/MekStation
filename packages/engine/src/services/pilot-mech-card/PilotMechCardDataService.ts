@@ -5,12 +5,13 @@
  * Handles calculation of effective combat statistics.
  */
 
-import { IUnitCardData } from '@/services/unit-card';
-import { IPilot, PilotStatus } from '@/types/pilot';
-import {
+import type { IUnitCardData } from '@/services/unit-card';
+import type {
   IPilotMechCardData,
   IPilotMechCardMechData,
 } from '@/types/pilot/pilot-mech-card';
+
+import { type IPilot, PilotStatus } from '@/types/pilot';
 import { consciousnessTargetForHits } from '@/utils/gameplay/damage/pilot';
 
 // =============================================================================

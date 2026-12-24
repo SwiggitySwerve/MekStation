@@ -1,22 +1,23 @@
 import { EngineType } from '@/types/construction/EngineType';
 import {
   VehicleLocation,
-  VTOLLocation,
+  type VTOLLocation,
 } from '@/types/construction/UnitLocation';
 import {
   GamePhase,
-  IAmmoSlotState,
+  type IAmmoSlotState,
   type ICriticalHitResolvedPayload,
   type IGameUnit,
-  IUnitGameState,
+  type IUnitGameState,
   type IVehicleCombatState,
-  IVehicleCritRollResult,
-  IVehicleHitLocationResult,
-  IVehicleLocationDamage,
-  IVehicleResolveDamageResult,
-  VehicleCritKind,
+  type IVehicleCritRollResult,
+  type IVehicleHitLocationResult,
+  type IVehicleLocationDamage,
+  type IVehicleResolveDamageResult,
+  type VehicleCritKind,
 } from '@/types/gameplay';
 
+import type { D6Roller } from './diceTypes';
 import type { INativeHitEventWriter } from './nativeAttackHitEvents';
 
 import { armorPiercingCriticalModifier } from './armorPiercing';
@@ -25,7 +26,6 @@ import {
   armorNegatedHit,
   hardenedCriticalModifier,
 } from './damage/specialArmor';
-import { type D6Roller } from './diceTypes';
 import {
   createAmmoExplosionEvent,
   createComponentDestroyedEvent,

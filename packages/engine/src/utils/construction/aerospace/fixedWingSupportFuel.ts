@@ -19,13 +19,13 @@
  */
 
 import type { IBlkDocument } from '@/types/formats/BlkFormat';
+import type { AerospaceEngineType } from '@/types/unit/AerospaceInterfaces';
 
 import {
   blkEngineName,
   encodeBlkEngine,
 } from '@/services/conversion/blkEngineIdentity';
 import { TechBase } from '@/types/enums/TechBase';
-import { AerospaceEngineType } from '@/types/unit/AerospaceInterfaces';
 
 import type { AerospaceEditorMassState } from './editorMassTypes';
 import type { AerospaceValidationError } from './validationRules.types';

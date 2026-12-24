@@ -2,7 +2,8 @@
  * Movement Point Calculations
  */
 
-import { IHexCoordinate, IHexGrid } from '@/types/gameplay';
+import type { IHexCoordinate, IHexGrid } from '@/types/gameplay';
+
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 

@@ -3,10 +3,11 @@
  * Implements PSR resolution logic, modifier calculation, and batch processing.
  */
 
-import { IComponentDamageState, IPendingPSR } from '@/types/gameplay';
+import type { IComponentDamageState, IPendingPSR } from '@/types/gameplay';
+
+import type { D6Roller } from '../hitLocation';
 
 import { defaultD6Roller } from '../diceTypes';
-import { D6Roller } from '../hitLocation';
 import { hasPilotingAptitude, rollSkillDice } from '../naturalAptitude';
 import { legsCannotHold } from './legModifiers';
 import {
@@ -15,7 +16,7 @@ import {
   type IPSRResolutionOptions,
   normalizeResolutionOptions,
 } from './modifierResolution';
-import { IPSRResult, IPSRBatchResult, PSRTrigger } from './types';
+import { type IPSRResult, type IPSRBatchResult, PSRTrigger } from './types';
 
 interface IPSRResolveInput extends IPSRModifierCalculationInput {
   readonly pilotingSkill: number;

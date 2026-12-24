@@ -4,9 +4,9 @@ import {
   GameEventType,
   GamePhase,
   type IEnvironmentalConditions,
-  IGameEvent,
-  IGameState,
-  IHexGrid,
+  type IGameEvent,
+  type IGameState,
+  type IHexGrid,
 } from '@/types/gameplay';
 import { torsoTwistPayload } from '@/utils/gameplay/gameSessionTorsoTwist';
 import { turretTurnPayload } from '@/utils/gameplay/gameSessionVehiclePivot';

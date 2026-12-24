@@ -2,7 +2,7 @@ import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolutio
 
 import { getHeatMovementPenalty } from '@/constants/heat';
 import {
-  Facing,
+  type Facing,
   GameEventType,
   GamePhase,
   type IEnvironmentalConditions,

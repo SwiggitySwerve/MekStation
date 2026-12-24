@@ -6,9 +6,9 @@ import {
 } from '@/constants/heat';
 import {
   GamePhase,
-  IAmmoSlotState,
-  IGameEvent,
-  IGameSession,
+  type IAmmoSlotState,
+  type IGameEvent,
+  type IGameSession,
 } from '@/types/gameplay';
 
 import type {

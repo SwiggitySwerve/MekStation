@@ -30,7 +30,7 @@ import type { IAIUnitState } from '@/simulation/ai/types';
 import type { ISimulationConfig } from '@/simulation/core/types';
 
 import {
-  Facing,
+  type Facing,
   GameEventType,
   GameSide,
   MovementType,

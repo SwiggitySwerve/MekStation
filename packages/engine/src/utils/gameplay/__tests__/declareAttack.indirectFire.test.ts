@@ -25,10 +25,10 @@ import {
   GameEventType,
   GameSide,
   GamePhase,
-  IGameConfig,
-  IGameUnit,
-  IAttackDeclaredPayload,
-  IWeaponAttack,
+  type IGameConfig,
+  type IGameUnit,
+  type IAttackDeclaredPayload,
+  type IWeaponAttack,
   RangeBracket,
 } from '@/types/gameplay';
 

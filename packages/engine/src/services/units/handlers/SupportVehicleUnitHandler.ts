@@ -1,3 +1,11 @@
+import type { IBlkDocument } from '@/types/formats/BlkFormat';
+import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
+import type { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
+import type {
+  ISupportVehicle,
+  IVehicleMountedEquipment,
+} from '@/types/unit/VehicleInterfaces';
+
 /**
  * Support Vehicle Unit Handler
  *
@@ -21,18 +29,11 @@ import {
   VTOLLocation,
   VehicleLocation,
 } from '@/types/construction/UnitLocation';
-import { IBlkDocument } from '@/types/formats/BlkFormat';
 import {
   GroundMotionType,
-  IGroundMovement,
+  type IGroundMovement,
 } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { ISerializedUnit } from '@/types/unit/UnitSerialization';
-import { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
-import {
-  ISupportVehicle,
-  IVehicleMountedEquipment,
-} from '@/types/unit/VehicleInterfaces';
 import { hasNativeBlkHeader } from '@/utils/construction/blkSourceMass';
 import { getSupportVehicleMaxTotalArmor } from '@/utils/construction/vehicle/armor';
 import { deriveVehicleCrew } from '@/utils/construction/vehicle/crew';
@@ -64,8 +65,8 @@ import {
   withSupportVehicleWeight,
 } from './supportRegistryMass';
 import {
-  UnitFieldParseMessages,
-  UnitValidationMessages,
+  type UnitFieldParseMessages,
+  type UnitValidationMessages,
   combineCommonUnitFields,
   createParseMessages,
   getRawTagNumber,

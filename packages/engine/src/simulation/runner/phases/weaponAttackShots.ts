@@ -2,13 +2,13 @@ import type { AimedLocation } from '@/types/gameplay/CombatLocationTypes';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 
 import {
-  FiringArc,
+  type FiringArc,
   GameEventType,
   GamePhase,
-  IGameEvent,
-  IGameState,
-  IHexGrid,
-  RangeBracket,
+  type IGameEvent,
+  type IGameState,
+  type IHexGrid,
+  type RangeBracket,
 } from '@/types/gameplay';
 import { findAvailableAmmoBin } from '@/utils/gameplay/ammoTracking';
 import { jamOnAttackRoll } from '@/utils/gameplay/autocannonJam';
@@ -27,15 +27,17 @@ import { smallUnitDamageGroups } from '@/utils/gameplay/smallUnitFire';
 import { incomingArcOnMount } from '@/utils/gameplay/weaponMountFiringArc';
 
 import type { IWeapon } from '../../ai/types';
+import type { validateLineOfSightForAttack } from './weaponAttackLineOfSight';
+import type { buildWeaponAttackModifierPayload } from './weaponAttackModifierPayload';
 
-import { createD6Roller, createGameEvent } from './utils';
+import { type createD6Roller, createGameEvent } from './utils';
 import { applyAMSInterceptionResult } from './weaponAttackAMSResolution';
 import {
   appendWeaponAttackInvalidEvent,
   isUnavailableWeaponAttackTarget,
 } from './weaponAttackContext';
 import {
-  getSelectedFiringMode,
+  type getSelectedFiringMode,
   hasAmmoForValidShot,
   markWeaponFiredForHeat,
   resolveSpecialProjectileHit,
@@ -48,9 +50,7 @@ import { resolveWeaponHit } from './weaponAttackHitResolution';
 import { consumeWeaponRounds } from './weaponAttackHitResolution.helpers';
 import { appendWeaponAttackIndirectFireEvents } from './weaponAttackIndirectFireEvents';
 import { recordRunnerJam } from './weaponAttackJams';
-import { validateLineOfSightForAttack } from './weaponAttackLineOfSight';
 import { resolveWeaponAttackMiss } from './weaponAttackMiss';
-import { buildWeaponAttackModifierPayload } from './weaponAttackModifierPayload';
 import { applyHeavyGaussRecoilPSR } from './weaponAttackPsrTriggers';
 import { withShotsFired } from './weaponAttackShotsFired';
 

@@ -1,12 +1,13 @@
-import {
+import type {
   CombatLocation,
   IAttackDeclaredPayload,
   IGameSession,
-  type IHexGrid,
+  IHexGrid,
   IWeaponAttackData,
 } from '@/types/gameplay';
 
 import type { ILiveWeaponCandidate } from './attackLegality';
+import type { calculateFiringArc } from './firingArc';
 
 import { isApolloGuided } from './apolloGuidance';
 import { isExplicitIndirectWeapon } from './attackResolutionLifecycle';
@@ -24,7 +25,6 @@ import { weaponHitKind } from './damage/specialArmor';
 import { hitEffect } from './damage/targetHeat';
 import { iNarcRoundDamage } from './designatorMarkers';
 import { d6RollerFromDice, type D6Roller, type DiceRoller } from './diceTypes';
-import { calculateFiringArc } from './firingArc';
 import { createAttackResolvedEvent } from './gameEvents';
 import { appendDumpingAmmoExplosions } from './gameSessionAttackResolution.ammoExplosions';
 import {

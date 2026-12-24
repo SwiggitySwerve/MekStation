@@ -1,6 +1,6 @@
 ﻿import { ProtoMechLocation as L } from '@/types/construction/UnitLocation';
 import {
-  IProtoArmorMaxByTonnage,
+  type IProtoArmorMaxByTonnage,
   ProtoChassis,
 } from '@/types/unit/ProtoMechInterfaces';
 

@@ -1,10 +1,11 @@
-import {
+import type {
   IActuatorDamage,
   IIndirectFire,
   ISecondaryTarget,
   IToHitModifierDetail,
-  type IUnitGameState,
+  IUnitGameState,
 } from '@/types/gameplay';
+
 import { DEFAULT_HOUSE_RULES } from '@/types/gameplay/HouseRules';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 

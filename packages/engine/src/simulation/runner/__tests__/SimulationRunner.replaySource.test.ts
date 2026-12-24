@@ -21,9 +21,10 @@
  *     `ReplaySource.Swarm`.
  */
 
-import { GameEventType, IGameEvent, ReplaySource } from '@/types/gameplay';
+import { GameEventType, type IGameEvent, ReplaySource } from '@/types/gameplay';
 
-import { ISimulationConfig } from '../../core/types';
+import type { ISimulationConfig } from '../../core/types';
+
 import { SimulationRunner } from '../SimulationRunner';
 
 function makeConfig(

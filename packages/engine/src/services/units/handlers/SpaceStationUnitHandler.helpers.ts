@@ -4,11 +4,12 @@
  * Extracted helper methods for parsing and data transformation.
  */
 
-import { IBlkDocument } from '@/types/formats/BlkFormat';
+import type { IBlkDocument } from '@/types/formats/BlkFormat';
+
 import {
-  ICapitalCrewConfiguration,
-  ICrewQuarters,
-  ITransportBay,
+  type ICapitalCrewConfiguration,
+  type ICrewQuarters,
+  type ITransportBay,
   QuartersType,
 } from '@/types/unit/CapitalShipInterfaces';
 

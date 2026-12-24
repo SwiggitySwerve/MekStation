@@ -19,6 +19,7 @@
  * host-owned command, or a structured rejection back.
  */
 
+import type { IWeapon } from '@/simulation/ai/types';
 import type {
   Facing,
   IHexCoordinate,
@@ -28,10 +29,9 @@ import type {
 } from '@/types/gameplay/HexGridInterfaces';
 import type { DiceRoller } from '@/utils/gameplay/diceTypes';
 
-import { type IWeapon } from '@/simulation/ai/types';
 import {
   GamePhase,
-  GameSide,
+  type GameSide,
   type IGameEvent,
   type IGameIntent,
   type IGameSession,

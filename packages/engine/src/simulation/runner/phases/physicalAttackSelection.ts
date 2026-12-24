@@ -1,8 +1,8 @@
 import {
-  IGameEvent,
-  IGameState,
-  IHexGrid,
-  IMovementCapability,
+  type IGameEvent,
+  type IGameState,
+  type IHexGrid,
+  type IMovementCapability,
   type IPhysicalDominoStepOutDecisionPayload,
   MovementType,
 } from '@/types/gameplay';
@@ -25,8 +25,8 @@ import { physicalAttackCircumstances } from '@/utils/gameplay/physicalAttacks/ci
 import { raisedShieldArms } from '@/utils/gameplay/shields';
 
 import type { IAIPlayer } from '../../ai/IAIPlayer';
+import type { SeededRandom } from '../../core/SeededRandom';
 
-import { SeededRandom } from '../../core/SeededRandom';
 import {
   DEFAULT_COMPONENT_DAMAGE,
   DEFAULT_PILOTING,

@@ -1,7 +1,7 @@
+import type { TechBase } from '@/types/enums/TechBase';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 
 import { MovementEnhancementType } from '@/types/construction/MovementEnhancement';
-import { TechBase } from '@/types/enums/TechBase';
 import { JumpJetType } from '@/utils/construction/movementCalculations';
 import { getEnhancementEquipmentId } from '@/utils/equipment/enhancementEquipmentUtils';
 

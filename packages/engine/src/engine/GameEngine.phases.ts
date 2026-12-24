@@ -1,13 +1,13 @@
+import type { BotPlayer } from '@/simulation/ai/BotPlayer';
 import type { IWeapon } from '@/simulation/ai/types';
+import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
+import type {
+  IHexGrid,
+  IMovementCapability,
+} from '@/types/gameplay/HexGridInterfaces';
 
 import { withAttackSight } from '@/simulation/ai/AIAttackSight';
-import { BotPlayer } from '@/simulation/ai/BotPlayer';
 import { hasReachedEdge } from '@/simulation/ai/RetreatAI';
-import { type IGameSession } from '@/types/gameplay/GameSessionInterfaces';
-import {
-  type IHexGrid,
-  type IMovementCapability,
-} from '@/types/gameplay/HexGridInterfaces';
 import {
   type D6Roller,
   defaultD6Roller,

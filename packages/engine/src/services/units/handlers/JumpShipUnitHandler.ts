@@ -5,12 +5,13 @@
  * JumpShips are large interstellar transport vessels equipped with Kearny-Fuchida drives.
  */
 
+import type { IBlkDocument } from '@/types/formats/BlkFormat';
+import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
+import type { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
+
 import { CapitalShipLocation } from '@/types/construction/UnitLocation';
-import { IBlkDocument } from '@/types/formats/BlkFormat';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { ISerializedUnit } from '@/types/unit/UnitSerialization';
-import { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
 import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightClass';
 
 import type { IJumpShip } from './JumpShipUnitHandler.types';
@@ -35,8 +36,8 @@ import {
   parseTransportBays,
 } from './JumpShipUnitHandler.helpers';
 import {
-  UnitFieldParseMessages,
-  UnitValidationMessages,
+  type UnitFieldParseMessages,
+  type UnitValidationMessages,
   combineCommonUnitFields,
   createParseMessages,
   serializeConfigurationWithRulesLevel,

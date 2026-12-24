@@ -8,8 +8,8 @@ import {
   GameEventType,
   GamePhase,
   GameSide,
-  IGameConfig,
-  IGameUnit,
+  type IGameConfig,
+  type IGameUnit,
 } from '@/types/gameplay';
 import { STANDALONE_HOUSE_RULES } from '@/types/gameplay/HouseRules';
 import { identitySeed } from '@/utils/gameplay/identitySeed';

@@ -1,4 +1,4 @@
-import { IBlkDocument } from '@/types/formats/BlkFormat';
+import type { IBlkDocument } from '@/types/formats/BlkFormat';
 
 import type { IJumpShip } from './JumpShipUnitHandler.types';
 

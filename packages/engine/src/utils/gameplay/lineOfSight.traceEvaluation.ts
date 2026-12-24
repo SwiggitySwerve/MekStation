@@ -1,7 +1,7 @@
 import type { IHexCoordinate } from '@/types/gameplay/HexGridInterfaces';
 
 import {
-  ITerrainFeature,
+  type ITerrainFeature,
   TERRAIN_PROPERTIES,
   TerrainType,
 } from '@/types/gameplay/TerrainTypes';
@@ -30,8 +30,8 @@ import {
 } from './lineOfSight.terrain';
 import {
   blockedResult,
-  ILOSInterveningTraceState,
-  ITraceContext,
+  type ILOSInterveningTraceState,
+  type ITraceContext,
 } from './lineOfSight.traceState';
 import { terrainWaterDepth } from './lineOfSight.water';
 

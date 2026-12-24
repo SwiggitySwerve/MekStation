@@ -10,9 +10,9 @@ import {
 import { TechBase, RulesLevel, Era } from '@/types/enums';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
-  IUnitValidationContext,
+  type IUnitValidationContext,
   UnitCategory,
-  IValidatableUnit,
+  type IValidatableUnit,
 } from '@/types/validation/UnitValidationInterfaces';
 
 describe('MechCategoryRules', () => {

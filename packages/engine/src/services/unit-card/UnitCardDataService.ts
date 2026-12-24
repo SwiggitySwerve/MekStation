@@ -5,13 +5,14 @@
  * Supports all unit types: BattleMechs, Vehicles, Aerospace, Battle Armor, Infantry, ProtoMechs.
  */
 
-import { RulesLevel } from '@/types/enums/RulesLevel';
-import { TechBase } from '@/types/enums/TechBase';
-import { WeightClass } from '@/types/enums/WeightClass';
-import {
+import type {
   WeaponCategory,
   WeaponRanges,
 } from '@/types/equipment/weapons/interfaces';
+
+import { RulesLevel } from '@/types/enums/RulesLevel';
+import { TechBase } from '@/types/enums/TechBase';
+import { WeightClass } from '@/types/enums/WeightClass';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 
 // =============================================================================

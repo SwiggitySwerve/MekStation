@@ -47,7 +47,7 @@ jest.mock('@/utils/gameplay/movement/pathfinding', () => {
 
 import {
   AXIAL_DIRECTION_DELTAS,
-  Facing,
+  type Facing,
   GameEventType,
   GamePhase,
   GameSide,

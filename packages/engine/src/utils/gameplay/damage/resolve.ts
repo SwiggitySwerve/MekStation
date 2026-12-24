@@ -1,7 +1,11 @@
-import { CombatLocation, getTransferCombatLocation } from '@/types/gameplay';
+import {
+  type CombatLocation,
+  getTransferCombatLocation,
+} from '@/types/gameplay';
 
 import type { D6Roller } from '../diceTypes';
 import type { ArmorHitKind } from './specialArmor';
+import type { IResolveDamageResult, IUnitDamageState } from './types';
 
 import { absorbWithShields } from '../shields';
 import { finalizeDamageResolution } from './finalize';
@@ -11,7 +15,6 @@ import {
   applyInternalDamageWithTransfer,
 } from './location';
 import { phaseDamageField } from './specialArmor';
-import { IResolveDamageResult, IUnitDamageState } from './types';
 
 /**
  * The hit after any shield in its way, then armor and structure

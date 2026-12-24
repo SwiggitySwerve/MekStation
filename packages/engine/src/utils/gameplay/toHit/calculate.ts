@@ -1,11 +1,12 @@
-import { RangeBracket } from '@/types/gameplay';
-import {
+import type { RangeBracket } from '@/types/gameplay';
+import type {
   IAttackerState,
   ICombatContext,
   ITargetState,
   IToHitCalculation,
   IToHitModifierDetail,
 } from '@/types/gameplay';
+
 import {
   DEFAULT_HOUSE_RULES,
   type RangedRules,

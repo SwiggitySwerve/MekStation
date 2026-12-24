@@ -1,11 +1,11 @@
 import {
   GamePhase,
   GameStatus,
-  IGameCreatedPayload,
-  IGameEndedPayload,
-  IGameStartedPayload,
-  IGameState,
-  IUnitGameState,
+  type IGameCreatedPayload,
+  type IGameEndedPayload,
+  type IGameStartedPayload,
+  type IGameState,
+  type IUnitGameState,
 } from '@/types/gameplay';
 
 import { battleRuleEnabled } from '../battleOpening';

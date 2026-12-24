@@ -6,11 +6,11 @@
 import { describe, it, expect } from '@jest/globals';
 
 import {
-  IUnitPosition,
+  type IUnitPosition,
   MovementType,
   Facing,
-  IHexGrid,
-  IHexCoordinate,
+  type IHexGrid,
+  type IHexCoordinate,
   type IMovementCapability,
 } from '@/types/gameplay';
 import { TerrainType } from '@/types/gameplay/TerrainTypes';
