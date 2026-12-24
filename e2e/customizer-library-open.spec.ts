@@ -1922,12 +1922,12 @@ test.describe('library persistence and printing', () => {
           mass: '4,875 kg',
         },
       ]) {
-        test(`fractional mass in Overview and Structure for ${unit.chassis} @customizer`, async ({
+        test(`fractional mass set on Structure and shown on Overview for ${unit.chassis} @customizer`, async ({
           page,
         }) => {
           await page.goto('/customizer');
           await library(page, unit.chassis, '');
-          await section(page, 'Overview');
+          await section(page, 'Structure');
           const field = page.getByRole('spinbutton', { name: /Tonnage$/ });
           await expect(field).toHaveValue(unit.initial);
           await field.fill('');
@@ -1936,6 +1936,10 @@ test.describe('library persistence and printing', () => {
           await expect(
             statusItem(page.locator('body'), 'Weight'),
           ).toContainText(unit.mass);
+          await section(page, 'Overview');
+          await expect(page.getByTestId('non-mech-tonnage')).toHaveText(
+            `${unit.edited} t`,
+          );
           await section(page, 'Structure');
           await expect(field).toHaveValue(unit.edited);
         });
