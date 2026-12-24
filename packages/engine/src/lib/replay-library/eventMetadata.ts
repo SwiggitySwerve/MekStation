@@ -51,6 +51,22 @@ export function replayBvTotal(
   return found ? total : undefined;
 }
 
+/**
+ * The campaign a published opening belongs to. The publication gate
+ * (`isPublicHistoryFor`) accepts an opening that records house rules only when
+ * its campaignId is the one in the server's stored launch receipt. It does not
+ * check an opening without house rules, so that campaignId is ignored.
+ */
+export function replayCampaignLink(
+  gameCreated: IGameEvent | null | undefined,
+): { readonly campaignId: string } | undefined {
+  const config = record(record(gameCreated?.payload)?.config);
+  const campaignId = config?.campaignId;
+  return config?.houseRules && typeof campaignId === 'string' && campaignId
+    ? { campaignId }
+    : undefined;
+}
+
 /** Record a known total without changing the replay's source identity. */
 export function stampReplayBvTotal(
   event: IGameEvent,

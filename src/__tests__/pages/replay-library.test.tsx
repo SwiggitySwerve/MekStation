@@ -209,14 +209,13 @@ beforeEach(() => {
 describe('ReplayLibraryPage', () => {
   // ===========================================================================
   // Per `link-encounters-to-replays` PR 3: Encounter source variant tests.
-  // The page gains a 6th source-filter button (All / Swarm / Quick / PvP /
-  // Campaign / Encounter), the row renders the encounter snapshot
+  // The page has an Encounter source-filter button, the row renders the encounter snapshot
   // (encounterName, templateType, summary strings), the source filter
   // restricts to encounter-only rows, and Watch fetches via the
   // `/api/replay-library/encounter/<gameId>` route.
   // ===========================================================================
 
-  it('renders 6 source-filter buttons (All / Swarm / Quick / PvP / Campaign / Encounter)', async () => {
+  it('renders 5 source-filter buttons (All / Swarm / Quick / Campaign / Encounter)', async () => {
     setupFetchMock({ entries: [], total: 0 });
 
     await renderLibrary();
@@ -228,14 +227,57 @@ describe('ReplayLibraryPage', () => {
     expect(screen.getByTestId('source-filter-all')).toBeInTheDocument();
     expect(screen.getByTestId('source-filter-swarm')).toBeInTheDocument();
     expect(screen.getByTestId('source-filter-quick')).toBeInTheDocument();
-    expect(screen.getByTestId('source-filter-pvp')).toBeInTheDocument();
+    expect(screen.queryByTestId('source-filter-pvp')).not.toBeInTheDocument();
     expect(screen.getByTestId('source-filter-campaign')).toBeInTheDocument();
     expect(screen.getByTestId('source-filter-encounter')).toBeInTheDocument();
 
-    // Strict count assertion — adding a 7th filter without updating
+    // Strict count assertion — adding a 6th filter without updating
     // SOURCE_FILTERS would fail this.
     const filterStrip = screen.getByTestId('source-filter');
-    expect(filterStrip.querySelectorAll('button').length).toBe(6);
+    expect(filterStrip.querySelectorAll('button').length).toBe(5);
+  });
+
+  it('lists a campaign battle under Campaign and All, not under Encounter', async () => {
+    const entries = [
+      makeEncounterEntry({ id: 'enc-plain' }),
+      makeEncounterEntry({
+        id: 'enc-campaign',
+        path: 'encounter/enc-campaign.jsonl',
+        campaign: { campaignId: 'campaign-1' },
+      } as Partial<IReplayManifestEntry>),
+    ];
+    setupFetchMock({ entries, total: entries.length });
+
+    await renderLibrary();
+
+    expect(screen.getByTestId('replay-row-enc-plain')).toBeInTheDocument();
+    expect(screen.getByTestId('replay-row-enc-campaign')).toBeInTheDocument();
+
+    await act(async () => {
+      screen.getByTestId('source-filter-encounter').click();
+    });
+    expect(screen.getByTestId('replay-row-enc-plain')).toBeInTheDocument();
+    expect(
+      screen.queryByTestId('replay-row-enc-campaign'),
+    ).not.toBeInTheDocument();
+
+    await act(async () => {
+      screen.getByTestId('source-filter-campaign').click();
+    });
+    expect(
+      screen.queryByTestId('replay-row-enc-plain'),
+    ).not.toBeInTheDocument();
+    expect(screen.getByTestId('replay-row-enc-campaign')).toHaveTextContent(
+      'campaign',
+    );
+
+    // Watching still reads the encounter partition, where the file is.
+    await act(async () => {
+      screen.getByTestId('replay-watch-enc-campaign').click();
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      `/api/replay-library/encounter/enc-campaign?${REPLAY_FIDELITY_READER_MAX_QUERY}`,
+    );
   });
 
   it('lists entries from a mocked /api/replay-library fetch', async () => {

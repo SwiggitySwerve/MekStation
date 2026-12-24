@@ -18,6 +18,7 @@ import {
 } from '@/components/replay-library/ReplayBlockedHistoryPanel';
 import {
   IReplayLibraryListResponse,
+  libraryTab,
   ReplayRow,
   SOURCE_FILTERS,
   SourceFilter,
@@ -197,7 +198,7 @@ function ReplayLibraryPage(): React.ReactElement {
   const { viewer, handleBackToList, handleWatch } = useReplayViewer();
   const filteredEntries = useMemo(() => {
     if (filter === 'all') return entries;
-    return entries.filter((entry) => entry.replaySource === filter);
+    return entries.filter((entry) => libraryTab(entry) === filter);
   }, [entries, filter]);
 
   if (loading) {
