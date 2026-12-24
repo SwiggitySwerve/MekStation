@@ -171,9 +171,9 @@ describe('the match everybody is about to play', () => {
     expect(setup()).toBe('2 vs 2 · 3 of 4 Seats Filled');
   });
 
-  it('shows an old free-for-all as the battle it is', () => {
+  it('says that a free-for-all is everyone alone', () => {
     renderLobby('host', defaultSeats('ffa-4'));
-    expect(setup()).toMatch(/^1 vs 3 · /);
+    expect(setup()).toMatch(/^1 vs 1 vs 1 vs 1 · /);
   });
 });
 
