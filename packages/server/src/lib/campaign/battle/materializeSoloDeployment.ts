@@ -18,12 +18,14 @@ import {
   soloFormationFor,
 } from '@/lib/campaign/battle/soloDeploymentCapacity';
 import {
+  selectClosestOpponentUnits,
   selectOpponentUnits,
   type AssignedForceUnit,
 } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.forceUnits';
 import { representativeUnitByRef } from '@/lib/campaign/wizard/representativeUnits';
 import { getEncounterService } from '@/services/encounter/EncounterService';
 import { getForceRepository } from '@/services/forces/ForceRepository';
+import { fieldedBattleValue } from '@/services/forces/ForceRepository.helpers.server';
 import { getPilotRepository } from '@/services/pilots/PilotRepository';
 import { soloRequestIdSchema } from '@/types/campaign/SoloCampaign';
 import {
@@ -88,11 +90,21 @@ function selectedUnits(
 function opponentUnits(
   campaignId: string,
   missionId: string,
-  count: number,
+  player: readonly AssignedForceUnit[],
   opponentRef: string | undefined,
 ): readonly AssignedForceUnit[] {
-  if (opponentRef === undefined)
-    return selectOpponentUnits({ count, seed: `${campaignId}:${missionId}` });
+  const count = player.length;
+  if (opponentRef === undefined) {
+    const playerBV = fieldedBattleValue(campaignId, player);
+    return playerBV > 0
+      ? selectClosestOpponentUnits({
+          battleValueOf: (unitRef) =>
+            fieldedBattleValue(campaignId, [{ unitRef }]),
+          count,
+          playerBV,
+        })
+      : selectOpponentUnits({ count, seed: `${campaignId}:${missionId}` });
+  }
   if (!representativeUnitByRef(opponentRef))
     throw new Error('Unsupported opponent design');
   return Array.from({ length: count }, () => ({ unitRef: opponentRef }));
@@ -177,7 +189,7 @@ export function materializeSoloDeployment(
   const opponents = opponentUnits(
     campaignId,
     missionId,
-    player.length,
+    player,
     input.opponentRef,
   );
   const mission = source.record.body.missions.find(

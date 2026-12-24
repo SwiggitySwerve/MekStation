@@ -1,7 +1,6 @@
 import type { ISoloCampaignAccess } from '@/types/campaign/SoloCampaign';
 
 import { createSoloCampaign } from '@/lib/campaign/authority/soloCampaign';
-import { selectOpponentUnits } from '@/lib/campaign/encounter/materializeCampaignMissionEncounter.forceUnits';
 import { buildPopulatedCampaign } from '@/lib/campaign/persistence/__tests__/campaignFixture';
 import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnvelope';
 import { writeCampaignUnitConstruction } from '@/services/campaignPersistence/CampaignUnitConstructionStore';
@@ -257,12 +256,12 @@ describe.each(['snapshot', 'journal'] as const)('%s campaign', (mode) => {
     ]);
 
     const opposing = opponent.assignments.filter((slot) => slot.unitId);
-    expect(opposing.map((slot) => slot.unitId)).toEqual(
-      selectOpponentUnits({
-        count: 3,
-        seed: `${campaignId}:${missionId}`,
-      }).map((unit) => unit.unitRef),
-    );
+    // Two Awesomes and an Atlas are worth 5,107; these three 5,157.
+    expect(opposing.map((slot) => slot.unitId)).toEqual([
+      'marauder-mad-3r',
+      'atlas-as7-d',
+      'atlas-as7-d',
+    ]);
     const campaignPilots = new Set(Object.values(pilots));
     for (const slot of opposing) {
       expect(slot.rosterUnitId).toBeUndefined();

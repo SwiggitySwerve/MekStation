@@ -30,6 +30,7 @@ import {
   type MovementType,
 } from '@/types/gameplay';
 import { hasPendingStandaloneStandUp } from '@/utils/gameplay/movement';
+import { standUpTryHeat } from '@/utils/gameplay/movement/declaredHeat';
 import { filterEventsForMovementAnimations } from '@/utils/gameplay/movement/eventLogSync';
 import { hasGunneryAptitude } from '@/utils/gameplay/naturalAptitude';
 import { getTwoD6HitProbability } from '@/utils/gameplay/toHit/forecast';
@@ -686,12 +687,19 @@ export function GameplayLayout({
         attackerId && unit && sessionUnit
           ? recordSheetHeatDissipation(heatSinks[attackerId], sessionUnit, unit)
           : 0,
-      movementHeat: unit ? computeMovementHeat(unit) : 0,
+      movementHeat: unit
+        ? computeMovementHeat(unit) +
+          standUpTryHeat(
+            session.events.filter(({ turn }) => turn === currentState.turn),
+            unit.id,
+          )
+        : 0,
       viewerTokens: tokens,
     };
   }, [
     actionContext.activeUnitId,
     currentState.phase,
+    currentState.turn,
     isPlayerTurn,
     selectedUnitId,
     selectedUnitModel.selectedUnit,
