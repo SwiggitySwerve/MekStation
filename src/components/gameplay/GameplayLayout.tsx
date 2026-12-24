@@ -523,7 +523,6 @@ export function GameplayLayout({
       selectedUnitId,
       selectedUnitModel.selectedUnit,
       selectedUnitModel.selectedUnitMapHex,
-      session.config.optionalRules,
     ],
   );
   const phaseAdvanceControl = useMemo(() => {
