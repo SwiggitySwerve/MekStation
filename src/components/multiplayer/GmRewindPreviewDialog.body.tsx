@@ -14,11 +14,13 @@ import { describeRewindBlastRadius } from './gmRewindPreviewPhrasing';
 export function RewindPreviewBody({
   descriptionId,
   outcome,
+  place,
 }: {
   readonly descriptionId: string;
+  readonly place: string;
   readonly outcome: Extract<GmRewindPreviewOutcome, { kind: 'preview' }>;
 }): React.ReactElement {
-  const radius = describeRewindBlastRadius(outcome);
+  const radius = describeRewindBlastRadius(outcome, place);
   return (
     <div
       id={descriptionId}
@@ -34,7 +36,7 @@ export function RewindPreviewBody({
         </ul>
       )}
       <p className="text-text-theme-muted mt-2">
-        Nothing has been changed yet. Looking costs nothing.
+        Nothing has been changed yet.
       </p>
     </div>
   );

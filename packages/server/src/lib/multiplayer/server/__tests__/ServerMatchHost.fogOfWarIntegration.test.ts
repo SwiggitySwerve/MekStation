@@ -32,6 +32,7 @@ import { deriveState } from '@/utils/gameplay/gameState';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { buildMatchHostBootstrapFromMeta } from '../matchUnitBootstrap';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
+import { recordOnHost } from './viewerHead.test-helpers';
 
 // B14 seam: this suite pins the existing per-viewer fog filter beneath the
 // B14 refusal. Production has no per-viewer reveal projection and refuses.
@@ -247,6 +248,7 @@ describe('ServerMatchHost fog-of-war integration', () => {
     const { host, store, matchId } = await makeHost(true);
     const hiddenEvent = movementLockedEvent('opp-21', host.highestSeq() + 1);
     await store.appendEvent(matchId, hiddenEvent);
+    recordOnHost(host, hiddenEvent);
 
     const hostSock = makeSocket();
     const oppSock = makeSocket();
@@ -288,6 +290,7 @@ describe('ServerMatchHost fog-of-war integration', () => {
     const visibleLock = movementLockedEvent('player-scout', sequence++);
     for (const event of [movedOut, hiddenLock, movedBack, visibleLock]) {
       await store.appendEvent(matchId, event);
+      recordOnHost(host, event);
     }
 
     const oppSock = makeSocket();

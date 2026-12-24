@@ -322,6 +322,29 @@ export async function handleIntent(
   }
 
   const admission = await admitMatchIntent(ctx, envelope);
+  // Two players may end the same phase at once. The second press has what it
+  // asked for: it is answered, and it does not end the next phase too. It was
+  // given on the head the first one moved, so it is stale only in position.
+  const samePhasePress =
+    admission.kind === 'fresh' ||
+    (admission.kind === 'refused' &&
+      admission.code === 'STALE_BRANCH' &&
+      ctx.viewerHead?.streamGeneration ===
+        envelope.expectedHead?.streamGeneration);
+  if (
+    samePhasePress &&
+    phaseAlreadyEnded(ctx.session.getSession(), envelope.intent)
+  ) {
+    if (envelope.intentId == null) return [];
+    const ack: IServerMessage = {
+      kind: 'IntentAck',
+      matchId: ctx.matchId,
+      ts: nowIso(),
+      intentId: envelope.intentId,
+    };
+    ctx.sendRefusal(ack);
+    return [ack];
+  }
   if (admission.kind === 'refused') {
     return rejectCommand(
       ctx,
@@ -339,20 +362,6 @@ export async function handleIntent(
       admission.receipt,
     );
     return result.messages;
-  }
-
-  // Two players may end the same phase at once. The second press has what it
-  // asked for: it is answered, and it does not end the next phase too.
-  if (phaseAlreadyEnded(ctx.session.getSession(), envelope.intent)) {
-    if (envelope.intentId == null) return [];
-    const ack: IServerMessage = {
-      kind: 'IntentAck',
-      matchId: ctx.matchId,
-      ts: nowIso(),
-      intentId: envelope.intentId,
-    };
-    ctx.sendRefusal(ack);
-    return [ack];
   }
 
   // Only a new decision depends on whose unit or initiative choice it is

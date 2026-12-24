@@ -18,6 +18,7 @@ import * as contexts from '@/lib/multiplayer/server/ServerMatchHostContexts';
 import * as engine from '@/lib/multiplayer/server/ServerMatchHostEngineDispatch';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import { GameSide, GameStatus } from '@/types/gameplay';
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import {
   nowIso,
@@ -37,6 +38,7 @@ import { bindMultiplayerSocketConnection } from '../bindMultiplayerSocketConnect
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost } from '../ServerMatchHost';
 import * as decisions from '../ServerMatchHostDecision';
+import { quotingHead } from './viewerHead.test-helpers';
 
 jest.mock('@/lib/multiplayer/server/ServerMatchHostContexts', () => {
   const actual = jest.requireActual<
@@ -166,10 +168,22 @@ async function fixture() {
     });
     expect(bound).not.toBeNull();
   }
-  Object.values(sockets).forEach((socket) => {
-    socket.frames.length = 0;
-  });
-  return { host, store, sockets };
+  // Each client joins, so it holds the head its orders have to quote.
+  const joined = {} as Record<keyof typeof sockets, IServerMessage[]>;
+  for (const key of ['p1', 'p2', 'watch', 'second'] as const) {
+    await host.handleSessionJoin(
+      sockets[key],
+      key === 'second' ? 'p1' : key,
+      undefined,
+      MATCH,
+      undefined,
+      REPLAY_FIDELITY_READER_MAX_VERSION,
+    );
+  }
+  for (const key of ['p1', 'p2', 'watch', 'second'] as const) {
+    joined[key] = sockets[key].frames.splice(0);
+  }
+  return { host, store, sockets, joined };
 }
 type Fixture = Awaited<ReturnType<typeof fixture>>;
 function envelope(playerId = 'p1'): IIntent {
@@ -236,6 +250,8 @@ interface Case {
   name: string;
   code: IErrorCode;
   sender?: 'p1' | 'watch';
+  /** A battle begun before the journal: its host runs without one. */
+  unjournaled?: true;
   prepare: (f: Fixture, intent: IIntent) => void | Promise<void>;
 }
 const cases: Case[] = [
@@ -391,6 +407,8 @@ const cases: Case[] = [
   {
     name: 'duplicate intent',
     code: 'DUPLICATE_INTENT',
+    // A journaled host acknowledges an exact resend instead.
+    unjournaled: true,
     prepare: () => {
       jest
         .spyOn(AcceptedIntentTracker.prototype, 'isDuplicate')
@@ -422,6 +440,7 @@ const cases: Case[] = [
   {
     name: 'legacy engine exception',
     code: 'INVALID_INTENT',
+    unjournaled: true,
     prepare: () => {
       jest.spyOn(engine, 'dispatchToEngine').mockImplementation(() => {
         throw new Error(RAW);
@@ -648,13 +667,19 @@ describe('hosted refusal privacy with two players and a spectator', () => {
   });
   afterEach(async () => {
     jest.restoreAllMocks();
+    journalAuthority._setCombatJournalAuthorityModeForTests(null);
     journalAuthority._setApplyCommittedForTests(null);
     await f.host.closeMatch();
   });
   it.each(cases)(
     '$name replies only to its sender with $code',
-    async ({ name, code, sender = 'p1', prepare }) => {
-      const intent = envelope(sender);
+    async ({ name, code, sender = 'p1', unjournaled, prepare }) => {
+      if (unjournaled) {
+        await f.host.closeMatch();
+        journalAuthority._setCombatJournalAuthorityModeForTests('off');
+        f = await fixture();
+      }
+      const intent = quotingHead(envelope(sender), f.joined[sender]);
       await prepare(f, intent);
       const logs = jest.spyOn(logger, 'warn');
       const before = f.host.getSessionForTests().events.length;
@@ -694,11 +719,14 @@ describe('hosted refusal privacy with two players and a spectator', () => {
     },
   );
   it('delivers a real bound wire intent refusal and keeps all other sockets silent', async () => {
-    jest.spyOn(engine, 'dispatchToEngine').mockImplementation(() => {
+    jest.spyOn(decisions, 'decideCommandBatch').mockImplementation(() => {
       throw new Error(RAW);
     });
     const call = jest.spyOn(f.host, 'handleIntent');
-    f.sockets.p1.emit('message', JSON.stringify(envelope()));
+    f.sockets.p1.emit(
+      'message',
+      JSON.stringify(quotingHead(envelope(), f.joined.p1)),
+    );
     await Promise.resolve();
     await Promise.resolve();
     await call.mock.results[0].value;
@@ -717,11 +745,15 @@ describe('hosted refusal privacy with two players and a spectator', () => {
   });
   it('never falls back to broadcasting for a missing or released connection key', async () => {
     f.host.releaseConnection('p1');
-    jest.spyOn(engine, 'dispatchToEngine').mockImplementation(() => {
+    jest.spyOn(decisions, 'decideCommandBatch').mockImplementation(() => {
       throw new Error(RAW);
     });
     for (const key of ['p1', 'missing'])
-      await f.host.handleIntent(envelope(), key, 'p1');
+      await f.host.handleIntent(
+        quotingHead(envelope(), f.joined.p1),
+        key,
+        'p1',
+      );
     for (const socket of Object.values(f.sockets))
       expect(socket.frames).toEqual([]);
   });

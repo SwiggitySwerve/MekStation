@@ -36,6 +36,7 @@ import {
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
 import { raceMetaWrites } from './matchMetaRace.test-helpers';
+import { recordOnHost } from './viewerHead.test-helpers';
 
 // B14 seam: this suite pins the existing per-viewer fog filter beneath the
 // B14 refusal. Production has no per-viewer reveal projection and refuses.
@@ -602,6 +603,7 @@ async function deliver(
   await broadcast(host, control);
   await broadcast(host, declaration);
   await store.appendEvent('match-spectator', declaration);
+  recordOnHost(host, declaration);
   const replay = makeSocket();
   await host.sendReplay(replay, 0, viewerId);
   return { live, replay, control, declaration };
@@ -668,6 +670,7 @@ describe('B10 current seats govern, not a snapshot', () => {
     const kind = SEALED_CASES[1]!;
     const declaration = sealedEvent(kind, 'opp-0', await nextSeq(host, store));
     await store.appendEvent(matchId, declaration);
+    recordOnHost(host, declaration);
     const sock = makeSocket();
     host.attachSocket(sock, 'pid_watcher');
     await host.handleSessionJoin(
@@ -708,6 +711,7 @@ describe('B10 current seats govern, not a snapshot', () => {
       const first = sealedEvent(kind, 'opp-0', await nextSeq(host, store));
       await broadcast(host, first);
       await store.appendEvent(matchId, first);
+      recordOnHost(host, first);
       expect(wireOf(live)).toContain(first.id);
 
       // Reseat to spectator; the side assignment is left exactly as it was.
@@ -724,6 +728,7 @@ describe('B10 current seats govern, not a snapshot', () => {
       const second = sealedEvent(kind, 'opp-1', await nextSeq(host, store));
       await broadcast(host, second);
       await store.appendEvent(matchId, second);
+      recordOnHost(host, second);
       expect(wireOf(live)).not.toContain(second.id);
 
       const replay = makeSocket();

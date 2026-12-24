@@ -5,8 +5,8 @@
  * the relaunch by polling an HTTP route for a 200. That poll passes at once
  * when nothing died, and their other assertions are also satisfied by a
  * normal commit, so a death that never fired (a fault seam missing on a
- * commit path, a fault that was not armed) left them green. Under the
- * combat-journal arm, E2E-01/02's host death never fired, and they passed
+ * commit path, a fault that was not armed) left them green. When the
+ * journal first led a match, E2E-01/02's host death never fired, and they passed
  * "survives restart" without a restart.
  *
  * HOW: `/api/health` reports `timestamp` and `uptime`, where `uptime`

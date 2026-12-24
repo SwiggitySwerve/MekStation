@@ -6,7 +6,7 @@ import type {
   IMultiplayerError,
 } from '@/hooks/useMultiplayerSession';
 import type { IClientLifecycleState } from '@/lib/multiplayer/client';
-import type { GmCombatRewindCommitResult } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
+import type { IGmRewindPoint } from '@/lib/multiplayer/server/history/GmCombatRewindResult';
 import type { TacticalLifecycleProjectionSignal } from '@/lib/multiplayer/tacticalLifecycleState';
 import type { UnitOwners } from '@/lib/multiplayer/unitCommand';
 /**
@@ -73,11 +73,8 @@ import {
 } from '@/types/gameplay/GameSessionInterfaces';
 import { isTokenVisibleToViewer } from '@/utils/gameplay/viewerTokenVisibility';
 
+import type { ConfirmGmRewind } from './GmRewindPreviewDialog';
 import type { GmRewindPreviewOutcome } from './gmRewindPreviewPhrasing';
-import type {
-  GmCorrectionApproveHandler,
-  GmCorrectionPreviewHandler,
-} from './NetworkedGameSurface.gmCorrection';
 
 import { NetworkedBattleHistory } from './NetworkedBattleHistory';
 import { NetworkedBattleHud } from './NetworkedBattleHud';
@@ -88,7 +85,6 @@ import {
 } from './NetworkedGameSurface.actionContext';
 import { markBoardSelection } from './NetworkedGameSurface.boardMarks';
 import { ConcedeControl } from './NetworkedGameSurface.concede';
-import { NetworkedHostGmControls } from './NetworkedGameSurface.gmCorrection';
 import { NetworkedGmRewindControls } from './NetworkedGameSurface.gmRewind';
 import styles from './NetworkedGameSurface.module.css';
 import {
@@ -167,25 +163,6 @@ export interface INetworkedGameSurfaceProps {
   /** Hand an awaited player's seat to the computer; only the host sees it. */
   readonly onMarkSeatAi?: (slotId: string) => void;
   /**
-   * The GM correction controls (umbrella 19.3, roadmap U5b). They render
-   * ONLY when a caller supplies both - the no-op defaults are gone, which
-   * is defect #15 fixed at the cause. Until U5b the only caller that did
-   * was `/e2e/networked-command-proof`; the production lobby route now
-   * binds them to `useGmCorrectionProducers`, so the host GM finally has
-   * the correction surface E2E-25 starts from. The signatures accept a
-   * promise-returning producer while staying assignable from the proof
-   * page's `() => void` stubs.
-   */
-  readonly onPreviewHostGmCorrection?: GmCorrectionPreviewHandler;
-  readonly onApproveHostGmCorrection?: GmCorrectionApproveHandler;
-  readonly canApproveHostGmCorrection?: boolean;
-  /**
-   * Carries the GM's private correction reason to the producer that
-   * attaches it to the commit. Absent means this caller cannot carry one,
-   * and the field is not rendered rather than rendered inert.
-   */
-  readonly onPrivateReasonChange?: (reason: string) => void;
-  /**
    * Asks the authority what a rewind to a chosen revision would touch
    * (umbrella 19.3). The lobby page binds `previewGmCombatRewind`, which
    * returns the route union plus `unavailable` for transport failures so
@@ -193,12 +170,15 @@ export interface INetworkedGameSurfaceProps {
    * that has not wired it) means the control renders disabled with the
    * reason rather than looking live.
    */
-  readonly onPreviewRewind?: () => Promise<GmRewindPreviewOutcome>;
+  readonly onPreviewRewind?: (
+    targetRevision?: number,
+  ) => Promise<GmRewindPreviewOutcome>;
+  readonly rewindPoints?: readonly IGmRewindPoint[];
   /**
    * Applies the preview the GM was shown. The dialog awaits this and
    * stays open on a refusal so the reason is not dropped.
    */
-  readonly onConfirmRewind?: () => Promise<GmCombatRewindCommitResult>;
+  readonly onConfirmRewind?: ConfirmGmRewind;
   /** Public connection/delivery facts exposed by the multiplayer client. */
   readonly clientLifecycle?: IClientLifecycleState;
   /** Branch-gated history signal; null in the live multiplayer client today. */
@@ -262,11 +242,8 @@ export function NetworkedGameSurface({
   hostPlayerId,
   onTakeOver,
   onMarkSeatAi,
-  onPreviewHostGmCorrection,
-  onApproveHostGmCorrection,
-  canApproveHostGmCorrection = false,
-  onPrivateReasonChange,
   onPreviewRewind,
+  rewindPoints,
   onConfirmRewind,
   clientLifecycle = LIVE_CLIENT_LIFECYCLE,
   projectionSignal = null,
@@ -654,25 +631,15 @@ export function NetworkedGameSurface({
       {/* GM authority controls are gated by the PROJECTION's role, not by
             the raw player id - a spectator holding the host's id is still a
             spectator - and the lobby route is their only mount. */}
-      {authorityProjection.viewerRole === 'host-gm' &&
-        !spectator &&
-        !paused && (
-          <>
-            {onPreviewHostGmCorrection !== undefined &&
-              onApproveHostGmCorrection !== undefined && (
-                <NetworkedHostGmControls
-                  onPreview={onPreviewHostGmCorrection}
-                  onApprove={onApproveHostGmCorrection}
-                  canApprove={canApproveHostGmCorrection}
-                  onPrivateReasonChange={onPrivateReasonChange}
-                />
-              )}
-            <NetworkedGmRewindControls
-              onPreviewRewind={onPreviewRewind}
-              onConfirmRewind={onConfirmRewind}
-            />
-          </>
-        )}
+      {authorityProjection.viewerRole === 'host-gm' && !spectator && (
+        <NetworkedGmRewindControls
+          onPreviewRewind={onPreviewRewind}
+          rewindPoints={rewindPoints}
+          events={mirrorEvents}
+          onConfirmRewind={onConfirmRewind}
+          paused={paused}
+        />
+      )}
 
       <NetworkedCommandResultFeed results={commandResults} />
     </>

@@ -58,8 +58,8 @@ skipped, an unreadable one is a notice, and the step never fails the job.
 ## Nightly suite set
 
 `ci-e2e-plan.mjs` also owns the Nightly suite (`nightlySuites`): one single-worker
-suite over every spec file in the Chromium census with `@E2E-19|@E2E-25`
-excluded. `node scripts/playwright/run-ci-e2e.mjs --suite-set nightly --shard=I/N`
+suite over every spec file in the Chromium census.
+`node scripts/playwright/run-ci-e2e.mjs --suite-set nightly --shard=I/N`
 (N is required) plans that census with the same planner, using
 `nightly-durations.json`, then runs shard I. Each shard re-derives the plan and
 fails if the N shard plans do not partition the census, if its own shard plans
@@ -105,8 +105,6 @@ Changes selects PR browser specs from it (`flowSpecsForChanges` in
   trigger (`unit-spec-refs.mjs`) follows the same rule: it drops env-gated
   tooling, and lists nightly-only specs that name a changed unit in one such
   warning instead of running them.
-- PR listings and runs leave out `@E2E-19|@E2E-25` as Nightly does: those
-  privacy-pack rows need the combat-journal arm only Nightly's armed step sets.
 - A PR that changes this file runs every `pr`-tier flow whose `tier`, `paths`
   or `specs` differ between the base and head maps, with both versions' specs; a spec it takes
   off PR selection altogether is printed in the Detect Changes log, not run.

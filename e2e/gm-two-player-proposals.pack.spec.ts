@@ -97,10 +97,10 @@ test('E2E-30 concurrent proposals stay attributable and independently resolvable
     const reviewItems = gm.page.locator('[data-testid^="pending-proposal-"]');
     await expect(reviewItems).toHaveCount(2, { timeout: 30_000 });
     const itemOne = reviewItems.filter({
-      hasText: playerOne.identity.playerId,
+      hasText: `GM2P ${playerOne.role} `,
     });
     const itemTwo = reviewItems.filter({
-      hasText: playerTwo.identity.playerId,
+      hasText: `GM2P ${playerTwo.role} `,
     });
     await expect(itemOne).toHaveCount(1);
     await expect(itemTwo).toHaveCount(1);
@@ -224,10 +224,10 @@ test('E2E-29 veto and timeout commit nothing and clear only own pending UI @prop
     const reviewItems = gm.page.locator('[data-testid^="pending-proposal-"]');
     await expect(reviewItems).toHaveCount(2, { timeout: 30_000 });
     const proposalOne = await proposalIdOf(
-      reviewItems.filter({ hasText: playerOne.identity.playerId }),
+      reviewItems.filter({ hasText: `GM2P ${playerOne.role} ` }),
     );
     const proposalTwo = await proposalIdOf(
-      reviewItems.filter({ hasText: playerTwo.identity.playerId }),
+      reviewItems.filter({ hasText: `GM2P ${playerTwo.role} ` }),
     );
 
     // Finding #101: veto-<id> only opens VetoConfirmationDialog.

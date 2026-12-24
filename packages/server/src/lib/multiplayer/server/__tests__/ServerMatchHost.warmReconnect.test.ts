@@ -17,8 +17,9 @@
  *
  * Modes: `offline` drops the guest while the GM rewinds; `attached`
  * rewinds with the guest connected; `issued-after-push` rewinds first and
- * issues the order on the replacement; `no-rewind` and `default` keep
- * history, with journal authority enabled and at the process default.
+ * issues the order on the replacement; `no-rewind` and `unjournaled` keep
+ * history, with journal authority enabled and on the older host without a
+ * journal.
  * Commands: `Concede` and `AdvancePhase` lose the outgoing write;
  * `Delivered` commits AdvancePhase and loses every reply; `None` sends
  * nothing.
@@ -75,7 +76,7 @@ type Mode =
   | 'attached'
   | 'issued-after-push'
   | 'no-rewind'
-  | 'default';
+  | 'unjournaled';
 
 interface IWarmReconnectCase {
   readonly command: Command;
@@ -133,17 +134,17 @@ const CASES: readonly IWarmReconnectCase[] = [
   },
   {
     command: 'Concede',
-    mode: 'default',
+    mode: 'unjournaled',
     appended: [GameEventType.GameEnded],
     recovery: false,
   },
   {
     command: 'AdvancePhase',
-    mode: 'default',
+    mode: 'unjournaled',
     appended: [GameEventType.PhaseChanged],
     recovery: false,
   },
-  { command: 'Delivered', mode: 'default', appended: [], recovery: false },
+  { command: 'Delivered', mode: 'unjournaled', appended: [], recovery: false },
 ];
 
 /** Orders issued on history the GM then superseded. */
@@ -288,10 +289,12 @@ jest.setTimeout(30000);
 describe('ServerMatchHost warm reconnect across a GM rewind', () => {
   it.each(CASES)('$command order, $mode guest', async (testCase) => {
     const { command, mode } = testCase;
-    const journalAuthority = mode !== 'default';
+    const journalAuthority = mode !== 'unjournaled';
     const stale = isStale(mode);
     const files = await createWarmReconnectFiles();
-    _setCombatJournalAuthorityModeForTests(journalAuthority ? 'enabled' : null);
+    _setCombatJournalAuthorityModeForTests(
+      journalAuthority ? 'enabled' : 'off',
+    );
     let wire: IWarmReconnectWire | undefined;
     try {
       const store = files.store();

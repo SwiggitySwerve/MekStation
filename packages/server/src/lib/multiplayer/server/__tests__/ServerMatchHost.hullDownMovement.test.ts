@@ -29,7 +29,7 @@ import type {
   IMovementDeclaredPayload,
   IMovementInvalidPayload,
 } from '@/types/gameplay';
-import type { IServerMessage } from '@/types/multiplayer/Protocol';
+import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import {
@@ -72,6 +72,7 @@ import {
   decideCommandBatch,
   digestCommandPostState,
 } from '../ServerMatchHostDecision';
+import { quotingHead } from './viewerHead.test-helpers';
 
 const HOST_PLAYER = 'pid_host';
 const GUEST_PLAYER = 'pid_guest';
@@ -93,8 +94,21 @@ class MockWireSocket extends EventEmitter implements IMatchSocket {
     this.emit('close');
   }
 
+  /** An order goes out as a client sends it: quoting the head it was sent. */
   inbound(raw: unknown): void {
-    this.emit('message', typeof raw === 'string' ? raw : JSON.stringify(raw));
+    if (typeof raw === 'string') {
+      this.emit('message', raw);
+      return;
+    }
+    const message = raw as { readonly kind?: string };
+    this.emit(
+      'message',
+      JSON.stringify(
+        message.kind === 'Intent'
+          ? quotingHead(message as IIntent, this.sent)
+          : message,
+      ),
+    );
   }
 }
 

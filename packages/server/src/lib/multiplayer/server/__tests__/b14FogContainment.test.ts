@@ -44,6 +44,7 @@ import {
 } from '../../../../../../../scripts/lib/package-roots.cjs';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost, type IMatchSocket } from '../ServerMatchHost';
+import { recordOnHost } from './viewerHead.test-helpers';
 
 /**
  * The legacy-filter availability seam, byte for byte (B14-0A/B14-0B). Only
@@ -615,6 +616,7 @@ describe('B14-0 fog containment', () => {
       60,
     );
     await store.appendEvent(matchId, declaration);
+    recordOnHost(host, declaration);
     const original = store.getMatchMeta.bind(store);
     let calls = 0;
     const read = jest
@@ -653,6 +655,7 @@ describe('B14-0 fog containment', () => {
       61,
     );
     await store.appendEvent(matchId, declaration);
+    recordOnHost(host, declaration);
     for (const viewer of ['pid_opp', 'pid_watcher']) {
       const live = makeSocket();
       host.attachSocket(live, viewer);

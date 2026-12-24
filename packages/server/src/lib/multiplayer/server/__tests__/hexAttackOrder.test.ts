@@ -33,19 +33,24 @@ afterEach(async () => {
   resetCanonicalUnitService();
 });
 
+/** The hex next to where `unit-guest` stands when the woods are fired on. */
+const WOODS = { q: 0, r: 5 };
+
 /** `unit-guest` is active and light woods stand next to it. */
 async function open() {
-  battle = await CrewBattle.open({ authority: false });
+  battle = await CrewBattle.open({
+    terrain: ({ hexes }) =>
+      hexes.set(coordToKey(WOODS), {
+        ...hexes.get(coordToKey(WOODS))!,
+        terrain: TerrainType.LightWoods,
+      }),
+  });
   await battle.untilPhase(GamePhase.WeaponAttack);
   await battle.untilActive('unit-guest');
   const session = Reflect.get(battle.host, 'session') as InteractiveSession;
   const { position } = battle.state.units['unit-guest'];
   const hex = { q: position.q + 1, r: position.r };
-  const { hexes } = session.getGrid();
-  hexes.set(coordToKey(hex), {
-    ...hexes.get(coordToKey(hex))!,
-    terrain: TerrainType.LightWoods,
-  });
+  expect(hex).toEqual(WOODS);
   // The Atlas carries rear weapons; the order names what the preview offers.
   const weaponIds = previewHexAttack({
     session: session.getSession(),

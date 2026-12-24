@@ -673,11 +673,12 @@ async function captureNetworkedCommandScreens(
   await expectBattleRoot(page);
   await openBattleDetails(page, 'Match Details');
   await expect(page.getByTestId('networked-game-surface')).toBeVisible();
-  await page.getByTestId('networked-gm-preview-btn').click();
+  await page.getByTestId('networked-gm-rewind-preview-btn').click();
   await expect(page.getByTestId('network-proof-preview-status')).toContainText(
     'Preview ready',
   );
-  await page.getByTestId('networked-gm-approve-btn').click();
+  await page.getByTestId('gm-rewind-confirm').click();
+  await page.getByTestId('gm-rewind-cancel').click();
   await expect(page.getByTestId('network-command-result-feed')).toContainText(
     'Atlas armor corrected by the host GM.',
   );

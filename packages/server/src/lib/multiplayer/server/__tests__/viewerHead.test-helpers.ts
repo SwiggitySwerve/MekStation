@@ -13,6 +13,10 @@
  * delivery). A new generation restarts the cursor.
  */
 
+import type { InteractiveSession } from '@/engine/InteractiveSession';
+import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
+
+import { recordEvent } from '@/engine/__tests__/recordEvent';
 import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { nowIso, type IIntent } from '@/types/multiplayer/Protocol';
 
@@ -85,6 +89,44 @@ export function headOf(frames: readonly unknown[]): IViewerHead {
   const head = viewerHeadFromFrames(frames);
   if (!head) throw new Error('The viewer has no stream generation');
   return head;
+}
+
+/**
+ * The order as a client sends it: quoting the head of the frames its socket
+ * was sent. A host without a journal sends no head and none is quoted.
+ */
+export function quotingHead(
+  envelope: IIntent,
+  frames: readonly unknown[],
+): IIntent {
+  const expectedHead = viewerHeadFromFrames(frames);
+  return expectedHead ? { ...envelope, expectedHead } : envelope;
+}
+
+/**
+ * The generation a seat's client was told when it first joined, read without
+ * issuing that seat any delivery: a replay from past the end of the log.
+ */
+export async function heldGeneration(
+  host: ServerMatchHost,
+  playerId: string,
+): Promise<string> {
+  const frames: IWireFrame[] = [];
+  await host.sendReplay(
+    recordingSocket(frames),
+    Number.MAX_SAFE_INTEGER,
+    playerId,
+  );
+  return headOf(frames).streamGeneration;
+}
+
+/**
+ * Put a hand-written event into the live battle. A journaled host replays no
+ * further than the battle it has applied, so an event that is only in the
+ * store would be missing from a replay whatever the audience rules say.
+ */
+export function recordOnHost(host: ServerMatchHost, event: IGameEvent): void {
+  recordEvent(Reflect.get(host, 'session') as InteractiveSession, () => event);
 }
 
 export function replayStarts(frames: readonly IWireFrame[]): IWireFrame[] {

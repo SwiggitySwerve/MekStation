@@ -45,6 +45,7 @@ import type { IMatchSocket } from '../ServerMatchSocketTypes';
 import { bindMultiplayerSocketConnection } from '../bindMultiplayerSocketConnection';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { ServerMatchHost } from '../ServerMatchHost';
+import { headOf, quotingHead } from './viewerHead.test-helpers';
 
 const HOST = 'pid_host';
 const GUEST = 'pid_guest';
@@ -89,6 +90,7 @@ class WireSocket extends EventEmitter implements IMatchSocket {
         kind: 'DeliveryAck',
         matchId: MATCH,
         ts: new Date().toISOString(),
+        streamGeneration: headOf(this.sent).streamGeneration,
         deliverySequence: Math.max(
           0,
           ...this.read().map(({ sequence }) => sequence ?? 0),
@@ -217,16 +219,22 @@ async function hosted(battle: IBattle) {
     if (!wire) throw new Error(`No wire form of ${intent.type}`);
     sent += 1;
     clock += 1000;
-    sockets.get(playerId)?.emit(
+    const socket = sockets.get(playerId)!;
+    socket.emit(
       'message',
-      JSON.stringify({
-        kind: 'Intent',
-        matchId: MATCH,
-        ts: new Date().toISOString(),
-        playerId,
-        intent: wire,
-        intentId: `intent-${sent}`,
-      }),
+      JSON.stringify(
+        quotingHead(
+          {
+            kind: 'Intent',
+            matchId: MATCH,
+            ts: new Date().toISOString(),
+            playerId,
+            intent: wire,
+            intentId: `intent-${sent}`,
+          },
+          socket.sent,
+        ),
+      ),
     );
     await flush();
     sockets.forEach((socket) => socket.ack());

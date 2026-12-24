@@ -23,6 +23,11 @@ import type { IGameEvent } from '@/types/gameplay/GameSessionInterfaces';
 
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { type IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
+import { _setCombatJournalAuthorityModeForTests } from '@/lib/multiplayer/server/matchJournalAuthority';
+import {
+  getSQLiteService,
+  resetSQLiteService,
+} from '@/services/persistence/SQLiteService';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   Facing,
@@ -31,6 +36,7 @@ import {
   MovementType,
   type IGameUnit,
 } from '@/types/gameplay';
+import { REPLAY_FIDELITY_READER_MAX_VERSION } from '@/types/gameplay/ReplayFidelityVersion';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 import { type IIntent, nowIso } from '@/types/multiplayer/Protocol';
 import { logger } from '@/utils/logger';
@@ -44,6 +50,7 @@ import {
   rebuildSessionFromEvents,
 } from '../MatchRecovery';
 import { ServerMatchHost } from '../ServerMatchHost';
+import { quotingHead } from './viewerHead.test-helpers';
 
 function adapted(
   id: string,
@@ -195,6 +202,14 @@ async function seatedDurableHost(matchId: string, store: DurableMatchStore) {
   await Promise.resolve();
   const sockA = makeSocket();
   expect(await host.admitSocket(sockA, 'pA', 'conn-a')).not.toBeNull();
+  await host.handleSessionJoin(
+    sockA,
+    'pA',
+    undefined,
+    undefined,
+    undefined,
+    REPLAY_FIDELITY_READER_MAX_VERSION,
+  );
   return { host, sockA };
 }
 
@@ -202,16 +217,20 @@ async function advance(
   host: ServerMatchHost,
   matchId: string,
   n: number,
+  socket: ReturnType<typeof makeSocket>,
 ): Promise<void> {
   await host.handleIntent(
-    {
-      kind: 'Intent',
-      matchId,
-      ts: nowIso(),
-      playerId: 'pA',
-      intentId: `adv-${matchId}-${n}`,
-      intent: { kind: 'AdvancePhase' },
-    } as unknown as IIntent,
+    quotingHead(
+      {
+        kind: 'Intent',
+        matchId,
+        ts: nowIso(),
+        playerId: 'pA',
+        intentId: `adv-${matchId}-${n}`,
+        intent: { kind: 'AdvancePhase' },
+      } as unknown as IIntent,
+      socket.sent,
+    ),
     'conn-a',
     'pA',
   );
@@ -221,6 +240,8 @@ describe('live commands commit as durable publication batches (7.1)', () => {
   let store: DurableMatchStore;
 
   beforeEach(() => {
+    resetSQLiteService();
+    getSQLiteService({ path: ':memory:' }).initialize();
     store = new DurableMatchStore({ path: ':memory:' });
   });
 
@@ -228,13 +249,15 @@ describe('live commands commit as durable publication batches (7.1)', () => {
     jest.restoreAllMocks();
     jest.useRealTimers();
     _setFailAtHeadUpdateForTests(false);
+    _setCombatJournalAuthorityModeForTests(null);
     store.close();
+    resetSQLiteService();
   });
 
   it('a live command leaves a receipt whose rows are already marked published', async () => {
     const matchId = 'm-outbox-live';
     const { host, sockA } = await seatedDurableHost(matchId, store);
-    await advance(host, matchId, 0);
+    await advance(host, matchId, 0, sockA);
 
     const delivered = eventFrames(sockA);
     expect(delivered.length).toBeGreaterThan(0);
@@ -267,7 +290,7 @@ describe('live commands commit as durable publication batches (7.1)', () => {
   it('a batch a dead process committed but never sent is delivered on recovery, once', async () => {
     const matchId = 'm-outbox-crash';
     const { host, sockA } = await seatedDurableHost(matchId, store);
-    await advance(host, matchId, 0);
+    await advance(host, matchId, 0, sockA);
     const liveCount = eventFrames(sockA).length;
     expect(liveCount).toBeGreaterThan(0);
 
@@ -320,8 +343,8 @@ describe('live commands commit as durable publication batches (7.1)', () => {
 
   it('recovery itself leaves no pending publications behind', async () => {
     const matchId = 'm-outbox-drain';
-    const { host } = await seatedDurableHost(matchId, store);
-    await advance(host, matchId, 0);
+    const { host, sockA } = await seatedDurableHost(matchId, store);
+    await advance(host, matchId, 0, sockA);
     const stored = await store.getEvents(matchId);
     const template = stored[stored.length - 1] as IGameEvent;
     await store.appendCommandBatch(matchId, {
@@ -339,63 +362,75 @@ describe('live commands commit as durable publication batches (7.1)', () => {
     expect(await store.listPendingPublications(matchId)).toEqual([]);
   });
 
-  it('a failed transaction yields a typed failure, no frames, and no durable rows', async () => {
-    const matchId = 'm-outbox-fail';
-    const { host, sockA } = await seatedDurableHost(matchId, store);
-    const sockB = makeSocket();
-    const secondSockA = makeSocket();
-    expect(await host.admitSocket(sockB, 'pB', 'conn-b')).not.toBeNull();
-    expect(
-      await host.admitSocket(secondSockA, 'pA', 'conn-a-second'),
-    ).not.toBeNull();
-    for (const socket of [sockA, sockB, secondSockA]) socket.sent.length = 0;
-    // Keep lifecycle timestamps stable so complete Close frames can be compared.
-    const at = '2026-11-10T00:00:00.000Z';
-    jest.useFakeTimers({ now: new Date(at) });
-    const refused = jest.spyOn(logger, 'warn').mockImplementation(() => {});
-    const before = eventFrames(sockA).length;
-    const storedBefore = (await store.getEvents(matchId)).length;
+  // A journaled battle stays open after a failed write; the older host,
+  // without a journal, closes it.
+  it.each<[string, 'enabled' | 'off']>([
+    ['a journaled battle', 'enabled'],
+    ['a battle without a journal', 'off'],
+  ])(
+    'a failed transaction yields a typed failure, no frames, and no durable rows: %s',
+    async (_host, mode) => {
+      _setCombatJournalAuthorityModeForTests(mode);
+      const matchId = 'm-outbox-fail';
+      const { host, sockA } = await seatedDurableHost(matchId, store);
+      const sockB = makeSocket();
+      const secondSockA = makeSocket();
+      expect(await host.admitSocket(sockB, 'pB', 'conn-b')).not.toBeNull();
+      expect(
+        await host.admitSocket(secondSockA, 'pA', 'conn-a-second'),
+      ).not.toBeNull();
+      // What the submitter held when it sent the order.
+      const held = { ...sockA, sent: [...sockA.sent] };
+      for (const socket of [sockA, sockB, secondSockA]) socket.sent.length = 0;
+      const closes = mode === 'off';
+      // Keep lifecycle timestamps stable so complete Close frames can be compared.
+      const at = '2026-11-10T00:00:00.000Z';
+      jest.useFakeTimers({ now: new Date(at) });
+      const refused = jest.spyOn(logger, 'warn').mockImplementation(() => {});
+      const before = eventFrames(sockA).length;
+      const storedBefore = (await store.getEvents(matchId)).length;
 
-    _setFailAtHeadUpdateForTests(true);
-    await advance(host, matchId, 0);
-    _setFailAtHeadUpdateForTests(false);
+      _setFailAtHeadUpdateForTests(true);
+      await advance(host, matchId, 0, held);
+      _setFailAtHeadUpdateForTests(false);
 
-    // Truthful typed failure; no committed-result frame for the intent.
-    expect(
-      errorFrames(sockA).some((frame) => frame.code === 'STORE_FAILURE'),
-    ).toBe(true);
-    expect(eventFrames(sockA).length).toBe(before);
-    const close = { kind: 'Close', matchId, ts: at, reason: 'Match closed' };
-    expect(sockA.sent).toEqual([
-      expect.objectContaining({
-        kind: 'Error',
-        matchId,
-        code: 'STORE_FAILURE',
-        reason: 'Unable to save the command.',
-        intentId: 'adv-' + matchId + '-0',
-      }),
-      close,
-    ]);
-    for (const peer of [sockB, secondSockA]) {
-      expect(errorFrames(peer)).toEqual([]);
-      expect(eventFrames(peer)).toEqual([]);
-      // Exact equality rejects actor, intent, unit, engine or command details,
-      // and also rejects any additional frame or extra Close field.
-      expect(peer.sent).toEqual([close]);
-    }
-    expect(sockB.sent).toEqual(secondSockA.sent);
-    expect(refused).toHaveBeenCalledWith(
-      '[multiplayer] intent refused',
-      expect.objectContaining({
-        matchId,
-        code: 'STORE_FAILURE',
-        diagnostic: 'test-crash-at-head-update',
-      }),
-    );
+      // Truthful typed failure; no committed-result frame for the intent.
+      expect(
+        errorFrames(sockA).some((frame) => frame.code === 'STORE_FAILURE'),
+      ).toBe(true);
+      expect(eventFrames(sockA).length).toBe(before);
+      const close = { kind: 'Close', matchId, ts: at, reason: 'Match closed' };
+      expect(sockA.sent).toEqual([
+        expect.objectContaining({
+          kind: 'Error',
+          matchId,
+          code: 'STORE_FAILURE',
+          reason: 'Unable to save the command.',
+          intentId: 'adv-' + matchId + '-0',
+        }),
+        ...(closes ? [close] : []),
+      ]);
+      for (const peer of [sockB, secondSockA]) {
+        expect(errorFrames(peer)).toEqual([]);
+        expect(eventFrames(peer)).toEqual([]);
+        // Exact equality rejects actor, intent, unit, engine or command details,
+        // and also rejects any additional frame or extra Close field.
+        expect(peer.sent).toEqual(closes ? [close] : []);
+      }
+      expect(sockB.sent).toEqual(secondSockA.sent);
+      expect(refused).toHaveBeenCalledWith(
+        '[multiplayer] intent refused',
+        expect.objectContaining({
+          matchId,
+          code: 'STORE_FAILURE',
+          diagnostic: 'test-crash-at-head-update',
+        }),
+      );
 
-    // Nothing durable either: the transaction rolled back events and
-    // outbox rows together, so there is nothing to resume later.
-    expect((await store.getEvents(matchId)).length).toBe(storedBefore);
-    expect(await store.listPendingPublications(matchId)).toEqual([]);
-  });
+      // Nothing durable either: the transaction rolled back events and
+      // outbox rows together, so there is nothing to resume later.
+      expect((await store.getEvents(matchId)).length).toBe(storedBefore);
+      expect(await store.listPendingPublications(matchId)).toEqual([]);
+    },
+  );
 });

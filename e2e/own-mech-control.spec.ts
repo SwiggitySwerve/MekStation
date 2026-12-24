@@ -22,6 +22,7 @@ import {
   seedIdentity,
   tapErrorFrames,
 } from './helpers/gmTwoPlayerMatchFlow';
+import { sendOrder } from './helpers/gmTwoPlayerOrders';
 import {
   battleAdvance,
   closeBattlePanel,
@@ -136,13 +137,9 @@ test('each player commands their own unit and the host can take over', async ({
       matchId: string;
       playerId: string;
     };
-    beaSocket.inject({
-      kind: 'Intent',
-      matchId: joined.matchId,
-      playerId: joined.playerId,
-      ts: new Date().toISOString(),
-      intentId: 'forged-pass',
-      intent: { kind: 'Pass', unitId: 'dana-atlas' },
+    sendOrder({ tap: beaSocket, ...joined }, 'forged-pass', {
+      kind: 'Pass',
+      unitId: 'dana-atlas',
     });
     await expect
       .poll(() => beaSocket.frames)

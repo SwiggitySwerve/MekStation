@@ -775,7 +775,8 @@ describe('ServerMatchHost rewind reaches connected players', () => {
   }
 
   /**
-   * Writes the play log as one command batch (combat journal mode
+   * Writes the play log as two command batches, split at the log's target
+   * revision (combat journal mode
    * enabled, so the mirror writes the journal the commit anchors to),
    * stands up a live host on it and commits the rewind to the log's
    * target revision. The host is not rebuilt yet.
@@ -974,7 +975,8 @@ function routeMeta(matchId: string, host: IHolder, guest: IHolder): IMatchMeta {
 }
 
 /**
- * Creates the match and commits its play log as one command batch.
+ * Creates the match and commits its play log as two command batches, the
+ * first ending at the log's target revision.
  * Plain: GameCreated, GameStarted and two phase changes (initiative ->
  * movement -> weapon attack). Fog: the same with the player-side unit's
  * movement declared in the movement phase, and a GM-only record
@@ -1037,12 +1039,20 @@ async function writePlayLog(
           : event,
       )
     : session.events;
-  const committed = await matchStore.appendCommandBatch(log.matchId, {
-    commandId: 'play-log',
-    actorId: meta.hostPlayerId,
-    expectedRevision: 0,
-    events: events as readonly IGameEvent[],
-  });
-  expect(committed.kind).toBe('committed');
+  const stored = events as readonly IGameEvent[];
+  for (const [commandId, first, batch] of [
+    ['play-log', 0, stored.slice(0, log.targetRevision)],
+    ['play-log-rest', log.targetRevision, stored.slice(log.targetRevision)],
+  ] as const) {
+    // A log that stops at the target has no second order.
+    if (batch.length === 0) continue;
+    const committed = await matchStore.appendCommandBatch(log.matchId, {
+      commandId,
+      actorId: meta.hostPlayerId,
+      expectedRevision: first,
+      events: batch,
+    });
+    expect(committed.kind).toBe('committed');
+  }
   return meta;
 }

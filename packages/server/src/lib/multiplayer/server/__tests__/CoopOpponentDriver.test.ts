@@ -192,7 +192,7 @@ async function fixture(
   diceSeed = 1,
   options: { secondOpponent?: boolean; cryptoDice?: boolean } = {},
 ) {
-  _setCombatJournalAuthorityModeForTests(enabled ? 'enabled' : null);
+  _setCombatJournalAuthorityModeForTests(enabled ? 'enabled' : 'off');
   const created = getUnitRepository().create({
     chassis: 'Atlas',
     variant: 'PAI',
@@ -2479,6 +2479,7 @@ describe.each([false, true])(
 
 // Roadmap 2.5.2: mode 'off' writes no journal rows; see matchJournalAuthority.ts.
 // Real host, real DurableMatchStore, real SQLiteService journal tables.
+// Battles begun before the journal keep a host without one.
 describe('journal authority mode off', () => {
   function journalRowCounts() {
     const db = getSQLiteService().getDatabase();
@@ -2505,7 +2506,7 @@ describe('journal authority mode off', () => {
   };
 
   it('writes no journal rows for a player intent and a co-op opponent command, and recovers the same digest from match events alone', async () => {
-    expect(COMBAT_JOURNAL_AUTHORITY_MODE).toBe('off');
+    expect(COMBAT_JOURNAL_AUTHORITY_MODE).toBe('enabled');
     await fixture(false);
     expect(getCombatJournalAuthorityMode()).toBe('off');
     await intent({ kind: 'AdvancePhase' }, 'start-movement');

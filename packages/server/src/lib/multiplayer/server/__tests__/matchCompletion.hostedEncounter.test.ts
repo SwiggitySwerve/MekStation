@@ -722,14 +722,19 @@ describe('boot repair of a hosted link whose completion failed', () => {
       ) as IGameEvent[];
       expect(stored.at(-1)?.type).toBe(GameEventType.GameEnded);
       await store.createMatch(rewound);
-      await expect(
-        store.appendCommandBatch!(matchId, {
-          commandId: 'opening-log',
-          actorId: 'p1',
-          expectedRevision: 0,
-          events: stored,
-        }),
-      ).resolves.toMatchObject({ kind: 'committed' });
+      // Two orders, so the rewind target is where one order ends.
+      for (const [commandId, expectedRevision, events] of [
+        ['opening-log', 0, stored.slice(0, targetRevision)],
+        ['ending', targetRevision, stored.slice(targetRevision)],
+      ] as const)
+        await expect(
+          store.appendCommandBatch!(matchId, {
+            commandId,
+            actorId: 'p1',
+            expectedRevision,
+            events,
+          }),
+        ).resolves.toMatchObject({ kind: 'committed' });
       const encounterId = linkedEncounter(matchId);
       const db = getSQLiteService().getDatabase();
       const branches = new SQLiteEventHistoryBranchStore(db);

@@ -271,6 +271,7 @@ describe('real client against a real fog-of-war server', () => {
           kind: string;
           lastSeq?: number;
           deliveryCursor?: number;
+          streamGeneration?: string;
         };
         if (message.kind !== 'SessionJoin') return;
         // Queued rather than awaited inline: the resync is written from
@@ -284,6 +285,7 @@ describe('real client against a real fog-of-war server', () => {
             MATCH_ID,
             message.deliveryCursor,
             REPLAY_FIDELITY_READER_MAX_VERSION,
+            message.streamGeneration,
           ),
         );
       },
@@ -458,6 +460,7 @@ describe('real client against a real fog-of-war server', () => {
           kind: string;
           lastSeq?: number;
           deliveryCursor?: number;
+          streamGeneration?: string;
         };
         if (message.kind !== 'SessionJoin') return;
         joinMessages.push({
@@ -472,6 +475,7 @@ describe('real client against a real fog-of-war server', () => {
             MATCH_ID,
             message.deliveryCursor,
             REPLAY_FIDELITY_READER_MAX_VERSION,
+            message.streamGeneration,
           ),
         );
       },

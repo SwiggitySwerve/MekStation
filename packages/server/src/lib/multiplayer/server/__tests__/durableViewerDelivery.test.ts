@@ -25,6 +25,10 @@ import {
   MAX_VIEWER_UNACKED,
   ViewerDeliveryCursors,
 } from '@/lib/multiplayer/server/projection/ViewerDeliveryCursors';
+import {
+  getSQLiteService,
+  resetSQLiteService,
+} from '@/services/persistence/SQLiteService';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
   Facing,
@@ -41,6 +45,7 @@ import { DurableMatchStore } from '../DurableMatchStore';
 import { InMemoryMatchStore } from '../InMemoryMatchStore';
 import { recoverActiveMatches } from '../MatchRecovery';
 import { ServerMatchHost } from '../ServerMatchHost';
+import { headOf } from './viewerHead.test-helpers';
 
 function adapted(
   id: string,
@@ -212,6 +217,21 @@ async function seatedDurableHost(
   return { host, sockA };
 }
 
+/** Join as a client does, so its wire names the generation it resumes. */
+async function join(
+  host: ServerMatchHost,
+  socket: ReturnType<typeof makeSocket>,
+): Promise<void> {
+  await host.handleSessionJoin(
+    socket,
+    'pA',
+    undefined,
+    undefined,
+    undefined,
+    REPLAY_FIDELITY_READER_MAX_VERSION,
+  );
+}
+
 async function advance(
   host: ServerMatchHost,
   matchId: string,
@@ -252,11 +272,14 @@ describe('durable viewer delivery mapping', () => {
   let store: DurableMatchStore;
 
   beforeEach(() => {
+    resetSQLiteService();
+    getSQLiteService({ path: ':memory:' }).initialize();
     store = new DurableMatchStore({ path: ':memory:' });
   });
 
   afterEach(() => {
     store.close();
+    resetSQLiteService();
   });
 
   it.each(['pA', 'spectator'])(
@@ -284,14 +307,20 @@ describe('durable viewer delivery mapping', () => {
         REPLAY_FIDELITY_READER_MAX_VERSION,
       );
       let step = 0;
+      const ack = (deliverySequence: number) =>
+        host.handleDeliveryAck(
+          viewerId,
+          deliverySequence,
+          headOf(socket.sent).streamGeneration,
+        );
       while (host.viewerIssued(viewerId) <= MAX_VIEWER_UNACKED && step < 100) {
-        await host.handleDeliveryAck(viewerId, host.viewerIssued(viewerId) - 1);
+        await ack(host.viewerIssued(viewerId) - 1);
         await advance(host, matchId, step++);
       }
       const issued = host.viewerIssued(viewerId);
       expect(issued).toBeGreaterThan(MAX_VIEWER_UNACKED);
       const acked = issued - 2;
-      await host.handleDeliveryAck(viewerId, acked);
+      await ack(acked);
       const expectedTail = deliveredEvents(socket).filter(
         (event) => (event.deliverySequence ?? -1) > acked,
       );
@@ -320,6 +349,7 @@ describe('durable viewer delivery mapping', () => {
         matchId,
         acked,
         REPLAY_FIDELITY_READER_MAX_VERSION,
+        headOf(socket.sent).streamGeneration,
       );
       expect(deliveredEvents(resumed)).toEqual(expectedTail);
       const before = resumed.sent.length;
@@ -396,6 +426,7 @@ describe('durable viewer delivery mapping', () => {
     const matchId = 'm-durable-resume';
     const otherId = 'm-durable-other';
     const { host, sockA } = await seatedDurableHost(matchId, store);
+    await join(host, sockA);
     for (let n = 0; n < 3; n += 1) await advance(host, matchId, n);
 
     const live = deliveredEvents(sockA);
@@ -419,6 +450,7 @@ describe('durable viewer delivery mapping', () => {
       matchId,
       0,
       REPLAY_FIDELITY_READER_MAX_VERSION,
+      headOf(sockA.sent).streamGeneration,
     );
 
     const replayed = deliveredEvents(resumeSocket);
@@ -430,6 +462,7 @@ describe('durable viewer delivery mapping', () => {
   it('PROCESS RESTART: rebuilt host delivers the tail once to a reconnecting client; a later command is seen', async () => {
     const matchId = 'm-durable-restart-client';
     const { host, sockA } = await seatedDurableHost(matchId, store);
+    await join(host, sockA);
     for (let n = 0; n < 3; n += 1) await advance(host, matchId, n);
     const live = deliveredEvents(sockA);
     expect(live.length).toBeGreaterThan(1);
@@ -456,6 +489,7 @@ describe('durable viewer delivery mapping', () => {
             matchId,
             0,
             REPLAY_FIDELITY_READER_MAX_VERSION,
+            headOf(sockA.sent).streamGeneration,
           ),
         );
       },
