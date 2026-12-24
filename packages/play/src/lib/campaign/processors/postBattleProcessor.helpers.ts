@@ -39,6 +39,7 @@ import { recordContractResult } from '../contracts/contractCompletion';
 import { battleInjuries, DAYS_PER_WOUND } from '../medical/healing';
 import { transitionMissionStatus } from '../missionStatusMachine';
 import { awardKillXP, awardScenarioXP } from '../progression/xpAwards';
+import { recoverWreck } from '../repair/beyondRepair';
 import { createDailyRandom } from '../utils/campaignRng';
 
 // =============================================================================
@@ -357,7 +358,8 @@ function lessBattleLoss(
  * whole, so its loss is measured from `maxState`.
  *
  * `lostOnField` marks a unit left behind as a wreck the player does not
- * recover (see `isLostOnField`); it is no longer combat ready.
+ * recover (see `isLostOnField`); it is no longer combat ready. A player unit
+ * destroyed but recovered may be repaired (`recoverWreck`).
  * `onSkippedLocation` hears about every armor/structure value that was not
  * a finite number and so was not written.
  */
@@ -424,7 +426,10 @@ export function applyUnitDelta(
       destroyedAt: matchId,
     }));
 
-  return {
+  const knockedOut =
+    delta.finalStatus === UnitFinalStatus.Destroyed || delta.destroyed;
+  const { wreckRecovered } = base;
+  const next: IUnitCombatState = {
     unitId: delta.unitId,
     currentArmorPerLocation: lessBattleLoss(
       base.currentArmorPerLocation,
@@ -449,19 +454,23 @@ export function applyUnitDelta(
       started?.ammo,
       delta.ammoRemaining,
     ),
-    combatReady:
-      base.combatReady &&
-      delta.finalStatus !== UnitFinalStatus.Destroyed &&
-      !delta.destroyed &&
-      !lostOnField,
+    combatReady: base.combatReady && !knockedOut && !lostOnField,
     lastCombatOutcomeId: matchId,
     lastUpdated: nowIso,
+    ...(wreckRecovered && !lostOnField && { wreckRecovered }),
   };
+  // A unit that already could not fight and is not a recovered wreck stays so.
+  return knockedOut &&
+    !lostOnField &&
+    delta.side === GameSide.Player &&
+    (base.combatReady || wreckRecovered)
+    ? recoverWreck(next, maxState)
+    : next;
 }
 
 /**
- * A player unit whose pilot ejected is a wreck left on the field. MekHQ
- * recovers it only when the player controls the field
+ * A destroyed player unit, or one whose pilot ejected, is a wreck on the
+ * field. MekHQ recovers it only when the player controls the field
  * (`assignFoundEntity(wreck, !control)`, ResolveScenarioTracker.java:637);
  * the post-battle winner stands in for control here. A unit that retreated
  * is never lost (ResolveScenarioTracker.java:595).
@@ -474,7 +483,9 @@ export function isLostOnField(
   return (
     delta.side === GameSide.Player &&
     !wonByPlayer &&
-    readDeltaExitReason(outcome, delta) === 'ejected'
+    (delta.destroyed ||
+      delta.finalStatus === UnitFinalStatus.Destroyed ||
+      readDeltaExitReason(outcome, delta) === 'ejected')
   );
 }
 

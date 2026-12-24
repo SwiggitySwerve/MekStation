@@ -12,23 +12,22 @@ import { isContractInert } from '@/types/campaign/ContractLifecycleRules';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { isContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
-import { deriveRosterReadiness } from '@/types/campaign/RosterUnitProjection';
 
 import type { IOutcomeUnitWritePlan } from '../battleUnitManifest';
 import type { IDayEvent } from '../dayPipeline';
 
+import { isBeyondRepair } from '../repair/beyondRepair';
 import { isActiveRepairTicket } from '../repair/repairTicketLifecycle';
 import { battleLossShare } from './contractTerms';
 
 /**
  * Pays the outcome's contract share for each unit this battle put beyond
- * repair, once per match and unit. A destroyed unit gets no repair order, so
- * every unit this battle destroyed counts. MekHQ pays for fewer: it repairs a
- * destroyed 'Mech that keeps its center torso (Unit.java:1073-1080,
- * ResolveScenarioTracker.java:2376-2399 at e7adc2c), which is not built here.
- * The price is the purchase price (CampaignOption.java:939-940, sale value is
- * off by default). A paid unit's open repair orders are cancelled, because
- * finishing a center torso order would bring the unit back.
+ * repair (`isBeyondRepair`), once per match and unit: a unit left on a lost
+ * field, or without its frame (ResolveScenarioTracker.java:2376-2399 at
+ * e7adc2c). A recovered wreck is repaired instead. The price is the purchase
+ * price (CampaignOption.java:939-940, sale value is off by default). A paid
+ * unit's open repair orders are cancelled, because finishing a center torso
+ * order would bring the unit back.
  *
  * Returns `after` itself when nothing is paid, with the day events that tell
  * the player.
@@ -59,13 +58,11 @@ export function payBattleLosses<T extends ICampaign>({
 
   for (const { delta, rosterUnitId: unitId } of plan.writes) {
     const limits = after.unitMaxStates?.[unitId];
-    // Heat cools after the battle, so it does not keep a unit destroyed.
-    const destroyed = (state: IUnitCombatState | undefined): boolean =>
-      !!state &&
-      deriveRosterReadiness({ ...state, heatEnd: 0 }, limits) === 'Destroyed';
+    const lost = (state: IUnitCombatState | undefined): boolean =>
+      !!state && isBeyondRepair(state, limits);
     if (
-      !destroyed(after.unitCombatStates[unitId]) ||
-      destroyed(before.unitCombatStates[unitId])
+      !lost(after.unitCombatStates[unitId]) ||
+      lost(before.unitCombatStates[unitId])
     )
       continue;
 

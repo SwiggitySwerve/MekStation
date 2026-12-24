@@ -16,10 +16,10 @@ import { addCampaignDays } from '@/lib/campaign/campaignCalendar';
 import { partIdFor } from '@/lib/campaign/partIdentity';
 import { countParts } from '@/lib/campaign/partsInventory';
 import { repairProgressProcessor } from '@/lib/campaign/processors/repairProgressProcessor';
+import { isBeyondRepair } from '@/lib/campaign/repair/beyondRepair';
 import { isActiveRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
 import { supplyPrice } from '@/lib/campaign/repair/supplyPrice';
 import { formatTechHours } from '@/lib/campaign/repair/techHours';
-import { deriveRosterReadiness } from '@/types/campaign/RosterUnitProjection';
 
 import type { ISoloRecoveryWork } from './soloRecoveryWork';
 
@@ -41,12 +41,7 @@ export function soloWorkshopOrders(
     const design = verifiedDesigns.get(unit.unitId);
     const state = campaign.unitCombatStates[unit.unitId];
     const max = campaign.unitMaxStates?.[unit.unitId];
-    if (
-      unit.readiness === 'Destroyed' ||
-      !state ||
-      deriveRosterReadiness(state, max) === 'Destroyed'
-    )
-      return [];
+    if (!state || isBeyondRepair(state, max)) return [];
     const targets = unitTargets(
       queue,
       unit.unitId,

@@ -68,6 +68,12 @@ export interface IUnitCombatState {
   readonly ammoRemaining: Readonly<Record<string, number>>;
   /** Deployment eligibility flag; isUnitCombatReady also checks CT structure. */
   readonly combatReady: boolean;
+  /**
+   * Marks a destroyed unit that was brought off the field with its frame
+   * whole, so the workshop can repair it. A record without it that cannot
+   * fight is written off, as every destroyed unit was in older saves.
+   */
+  readonly wreckRecovered?: true;
   /** Match id of the most recent applied outcome (null if untouched). */
   readonly lastCombatOutcomeId: string | null;
   /** ISO-8601 timestamp of last update (null if untouched). */
