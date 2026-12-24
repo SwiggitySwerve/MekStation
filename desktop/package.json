@@ -31,22 +31,14 @@
     "rebuild:next-standalone": "node scripts/rebuild-next-standalone.js",
     "pack": "npm run rebuild:next-standalone && electron-builder --dir",
     "dist": "npm run rebuild:next-standalone && electron-builder",
-    "dist:win": "npm run rebuild:next-standalone && electron-builder --win",
-    "dist:mac": "npm run rebuild:next-standalone && electron-builder --mac",
-    "dist:linux": "npm run rebuild:next-standalone && electron-builder --linux",
-    "dist:all": "npm run rebuild:next-standalone && electron-builder --mac --win --linux",
     "clean": "rimraf dist build release",
     "postinstall": "electron-builder install-app-deps",
     "test": "jest",
     "lint": "oxlint",
     "prepare": "npm run build",
     "type-check": "tsc --noEmit && tsc -p tsconfig.test.json --noEmit",
-    "icons:generate": "node scripts/generate-icons.js",
-    "test:build": "node scripts/test-build.js all",
-    "test:packaged-security": "node scripts/validate-packaged-security.js",
-    "test:build:win": "node scripts/test-build.js win",
-    "test:build:mac": "node scripts/test-build.js mac",
-    "test:build:linux": "node scripts/test-build.js linux"
+    "test:build": "node scripts/test-build.js",
+    "test:packaged-security": "node scripts/validate-packaged-security.js"
   },
   "dependencies": {
     "electron-updater": "^6.8.9"

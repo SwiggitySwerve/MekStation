@@ -2,10 +2,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { UnitContract } from '@/types/contracts';
+import { calculateBattleValueForUnit } from '@/utils/construction/battleValueCalculations';
 
 import type { RawUnitIndexEntry } from '../unitIndexMapper';
 
-it('parses every infantry file and keeps samples outside the indexed catalog', () => {
+it('parses and prices every infantry design, with samples kept off the index', () => {
   const directory = path.resolve('public/data/units/infantry');
   const index = JSON.parse(
     fs.readFileSync(path.join(directory, 'index.json'), 'utf8'),
@@ -39,6 +40,10 @@ it('parses every infantry file and keeps samples outside the indexed catalog', (
     } else {
       expect(unit).toEqual(raw);
       expect(unit.unitType).toBe('Infantry');
+      // The dispatcher reads the converter record itself, not editor state.
+      const bv = calculateBattleValueForUnit(raw);
+      expect(bv?.kind).toBe('infantry');
+      expect(bv?.breakdown.final).toBeGreaterThan(0);
       expect([...samples.values()]).not.toContain(unit.id);
       expect([...samples.keys()]).not.toContain(path.basename(file));
       expect(index.units.find((entry) => entry.path === file)).toMatchObject({

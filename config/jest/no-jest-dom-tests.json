@@ -3272,8 +3272,6 @@
   "scripts/validate-units/__tests__/validate-bv-split-gauss.test.ts",
   "scripts/validate-units/__tests__/validate-bv-vibroblade-heat.test.ts",
   "scripts/validate-units/__tests__/validate-bv-vrrp.test.ts",
-  "scripts/validate-units/__tests__/validate-vehicle-bv.test.ts",
-  "scripts/validate-units/__tests__/wave4-bv-report-output.test.ts",
   "src/__tests__/architecture/gameSessionLiteralOwnership.test.ts",
   "src/__tests__/architecture/mojibakeGuard.test.ts",
   "src/__tests__/architecture/unownedAppendAllowList.test.ts",
