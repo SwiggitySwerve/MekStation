@@ -313,12 +313,12 @@ export function UnitStatusRow({
     <div className="border-border-theme/50 hover:bg-surface-base/30 border-b px-4 py-3 transition-colors last:border-b-0">
       <div className="flex items-center justify-between">
         <div className="min-w-0 flex-1">
-          <p className="text-text-theme-primary truncate font-medium">
+          <p className="text-text-theme-primary font-medium break-words">
             {unit.name}
           </p>
           <div className="text-text-theme-muted flex items-center gap-2 text-xs">
             {unit.pilotName && (
-              <span className="truncate">{unit.pilotName}</span>
+              <span className="min-w-0 break-words">{unit.pilotName}</span>
             )}
             <span
               className={
