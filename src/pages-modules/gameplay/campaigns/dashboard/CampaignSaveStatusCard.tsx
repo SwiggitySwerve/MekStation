@@ -42,12 +42,13 @@
 import React, { useCallback, useState, useSyncExternalStore } from 'react';
 import { useStore } from 'zustand';
 
+import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import {
   CAMPAIGN_SAVE_CARD_ID,
   describeSaveState,
 } from '@/components/campaign/campaignSaveStatus';
 import { isElectron } from '@/components/settings/useElectron';
-import { Badge, Button, Card } from '@/components/ui';
+import { Badge, Button, Notice } from '@/components/ui';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import {
   isLifecycleRefusalCode,
@@ -86,10 +87,7 @@ function PendingWriteConflictDetail({
   const campaignStore = useCampaignStore();
   const localDate = useStore(campaignStore, (s) => s.campaign?.currentDate);
   return (
-    <div
-      className="mt-1 space-y-1 text-sm text-red-400"
-      data-testid="campaign-pending-write-conflict"
-    >
+    <Notice data-testid="campaign-pending-write-conflict">
       <p>
         Unsaved changes from your last session were not saved, and the server
         has moved on since. Nothing was sent and nothing was replaced.
@@ -107,7 +105,7 @@ function PendingWriteConflictDetail({
         Your changes stay in this window until you choose. Using the
         server&apos;s version discards them for good.
       </p>
-    </div>
+    </Notice>
   );
 }
 
@@ -120,14 +118,11 @@ function BattleOutcomeDiscardWarning(): React.ReactElement | null {
   );
   if (pendingCount === 0) return null;
   return (
-    <p
-      className="mt-1 text-sm text-red-400"
-      data-testid="campaign-conflict-battle-warning"
-    >
+    <Notice data-testid="campaign-conflict-battle-warning">
       This browser has pending battle results. Nothing is changed until you
       choose. Use Server Version discards these battle results along with your
       other local changes.
-    </p>
+    </Notice>
   );
 }
 
@@ -233,186 +228,166 @@ export function CampaignSaveStatusCard({
   );
 
   return (
-    <Card className="mb-6" data-testid="campaign-save-status-card">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="min-w-0">
-          <div className="mb-1 flex flex-wrap items-center gap-2">
-            <h2
-              id={CAMPAIGN_SAVE_CARD_ID}
-              tabIndex={-1}
-              className="text-text-theme-primary text-lg font-semibold"
-            >
-              Campaign Save
-            </h2>
-            <Badge variant={status.variant} size="sm">
-              {status.label}
-            </Badge>
+    <CampaignPanel
+      className="mb-6"
+      data-testid="campaign-save-status-card"
+      title="Campaign Save"
+      headingId={CAMPAIGN_SAVE_CARD_ID}
+      actions={
+        <div className="flex flex-1 flex-wrap items-center justify-between gap-2">
+          <Badge variant={status.variant} size="sm">
+            {status.label}
+          </Badge>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            {launchConflict && (
+              <Button
+                variant="primary"
+                onClick={handleResyncLaunch}
+                disabled={resyncing}
+                data-testid="campaign-launch-resync-btn"
+              >
+                Resync to Current
+              </Button>
+            )}
+            {saveState === 'conflict' ? (
+              // One action, because there is one honest move. The removed
+              // "Keep My Version" re-sent the stale envelope at the server's
+              // version, which silently discarded the other writer's change.
+              <Button
+                variant="primary"
+                onClick={handleTakeServer}
+                data-testid="campaign-conflict-take-server-btn"
+              >
+                Use Server Version
+              </Button>
+            ) : rulesRefusal ? (
+              canReload && (
+                <Button
+                  variant="primary"
+                  onClick={reloadPage}
+                  data-testid="campaign-lifecycle-reload-btn"
+                >
+                  Reload
+                </Button>
+              )
+            ) : (
+              <Button
+                variant="primary"
+                onClick={handleSaveNow}
+                disabled={saveState === 'saving'}
+                data-testid="campaign-save-now-btn"
+              >
+                {saveState === 'saving' ? 'Saving…' : 'Save now'}
+              </Button>
+            )}
           </div>
+        </div>
+      }
+    >
+      <div className="space-y-2">
+        <p
+          className="text-text-theme-secondary text-sm"
+          data-testid="campaign-last-saved"
+        >
+          Last saved: {formatLastSaved(metadata.lastSavedAt)}
+        </p>
+        {dirty && saveState === 'idle' && (
           <p
             className="text-text-theme-secondary text-sm"
-            data-testid="campaign-last-saved"
+            data-testid="campaign-save-pending-detail"
           >
-            Last saved: {formatLastSaved(metadata.lastSavedAt)}
+            {recoveredPendingWrite
+              ? 'Found changes from your last session that the server does not have. Saving now.'
+              : 'Saving automatically in a moment.'}
           </p>
-          {dirty && saveState === 'idle' && (
-            <p
-              className="text-text-theme-secondary text-sm"
-              data-testid="campaign-save-pending-detail"
-            >
-              {recoveredPendingWrite
-                ? 'Found changes from your last session that the server does not have. Saving now.'
-                : 'Saving automatically in a moment.'}
-            </p>
+        )}
+        {dirty &&
+          saveState !== 'saving' &&
+          !pendingWriteConflict &&
+          flushSkip && (
+            <Notice tone="warning" data-testid="campaign-flush-skipped">
+              Too large to save when closing. Use Save now.
+            </Notice>
           )}
-          {dirty &&
-            saveState !== 'saving' &&
-            !pendingWriteConflict &&
-            flushSkip && (
-              <p
-                className="mt-1 text-sm text-yellow-400"
-                data-testid="campaign-flush-skipped"
-              >
-                Too large to save when closing. Use Save now.
-              </p>
-            )}
-          {saveState === 'error' && errorMessage && !saveRefusal && (
-            <p className="mt-1 text-sm text-yellow-400">
-              {errorMessage} — playing offline; changes are kept locally.
-            </p>
-          )}
-          {rulesRefusal && (
-            <p
-              className="mt-1 text-sm text-red-400"
-              data-testid="campaign-lifecycle-refused"
-            >
-              {rulesRefusal.message}
-            </p>
-          )}
-          {outdatedTabNotices.map((notice) => (
-            <p
-              key={notice.campaignId}
-              className="mt-1 text-sm text-yellow-400"
-              data-testid={`campaign-outdated-tab-${notice.campaignId}`}
-            >
-              Changes made to{' '}
-              {notice.campaignName === null
-                ? 'this campaign'
-                : `“${notice.campaignName}”`}{' '}
-              in an outdated tab were not kept. You are looking at the newer
-              version.{' '}
-              <button
-                type="button"
-                className="underline"
+        {saveState === 'error' && errorMessage && !saveRefusal && (
+          <Notice tone="warning">
+            {errorMessage} — playing offline; changes are kept locally.
+          </Notice>
+        )}
+        {rulesRefusal && (
+          <Notice data-testid="campaign-lifecycle-refused">
+            {rulesRefusal.message}
+          </Notice>
+        )}
+        {outdatedTabNotices.map((notice) => (
+          <Notice
+            tone="warning"
+            key={notice.campaignId}
+            data-testid={`campaign-outdated-tab-${notice.campaignId}`}
+            action={
+              <Button
+                size="sm"
                 onClick={() => dismissOutdatedTabNotice(notice.campaignId)}
               >
                 Dismiss
-              </button>
-            </p>
-          ))}
-          {saveState === 'error' && saveRefusal && !rulesRefusal && (
-            <p
-              className="mt-1 text-sm text-red-400"
-              data-testid="campaign-save-refused"
-            >
-              Save refused ({saveRefusal.code}): {saveRefusal.message}. Your
-              unsaved changes are kept in this window.
-            </p>
-          )}
-          {status.unsentDetail && (
-            <p role="status" className="text-text-theme-secondary text-sm">
-              {status.unsentDetail}
-            </p>
-          )}
-          {pendingWriteConflict && saveConflict && (
-            <PendingWriteConflictDetail
-              conflict={saveConflict}
-              serverRecord={conflictServerRecord}
-            />
-          )}
-          {saveState === 'conflict' && !pendingWriteConflict && (
-            <p
-              className="mt-1 text-sm text-red-400"
-              data-testid="campaign-save-conflict"
-            >
-              Save refused
-              {saveConflict ? ` (${saveConflict.reason})` : ''}: this campaign
-              was changed elsewhere
-              {saveConflict
-                ? ` and is now at version ${saveConflict.currentVersion}`
-                : ''}
-              . Your unsaved edits cannot be applied on top of it - take the
-              server version and redo them.
-            </p>
-          )}
-          {saveState === 'conflict' && <BattleOutcomeDiscardWarning />}
-          {launchConflict && (
-            <p
-              className="mt-1 text-sm text-red-400"
-              data-testid="campaign-launch-conflict"
-            >
-              Launch refused ({launchConflict.code}): the campaign has moved on
-              to revision {launchConflict.activeHead.revision}. Resync to launch
-              from the current state.
-            </p>
-          )}
-          {/* A save conflict or refusal has its own block that says why. */}
-          {launchConflict &&
-            failedFor === launchConflict &&
-            saveState !== 'conflict' &&
-            !saveRefusal && (
-              <p
-                role="alert"
-                className="mt-1 text-sm text-red-400"
-                data-testid="campaign-launch-resync-failed"
-              >
-                The campaign could not be resynced. Try again.
-              </p>
-            )}
-        </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-2">
-          {launchConflict && (
-            <Button
-              variant="primary"
-              onClick={handleResyncLaunch}
-              disabled={resyncing}
-              data-testid="campaign-launch-resync-btn"
-            >
-              Resync to Current
-            </Button>
-          )}
-          {saveState === 'conflict' ? (
-            // One action, because there is one honest move. The removed
-            // "Keep My Version" re-sent the stale envelope at the server's
-            // version, which silently discarded the other writer's change.
-            <Button
-              variant="primary"
-              onClick={handleTakeServer}
-              data-testid="campaign-conflict-take-server-btn"
-            >
-              Use Server Version
-            </Button>
-          ) : rulesRefusal ? (
-            canReload && (
-              <Button
-                variant="primary"
-                onClick={reloadPage}
-                data-testid="campaign-lifecycle-reload-btn"
-              >
-                Reload
               </Button>
-            )
-          ) : (
-            <Button
-              variant="primary"
-              onClick={handleSaveNow}
-              disabled={saveState === 'saving'}
-              data-testid="campaign-save-now-btn"
-            >
-              {saveState === 'saving' ? 'Saving…' : 'Save now'}
-            </Button>
+            }
+          >
+            Changes made to{' '}
+            {notice.campaignName === null
+              ? 'this campaign'
+              : `“${notice.campaignName}”`}{' '}
+            in an outdated tab were not kept. You are looking at the newer
+            version.
+          </Notice>
+        ))}
+        {saveState === 'error' && saveRefusal && !rulesRefusal && (
+          <Notice data-testid="campaign-save-refused">
+            Save refused ({saveRefusal.code}): {saveRefusal.message}. Your
+            unsaved changes are kept in this window.
+          </Notice>
+        )}
+        {status.unsentDetail && (
+          <p role="status" className="text-text-theme-secondary text-sm">
+            {status.unsentDetail}
+          </p>
+        )}
+        {pendingWriteConflict && saveConflict && (
+          <PendingWriteConflictDetail
+            conflict={saveConflict}
+            serverRecord={conflictServerRecord}
+          />
+        )}
+        {saveState === 'conflict' && !pendingWriteConflict && (
+          <Notice data-testid="campaign-save-conflict">
+            Save refused
+            {saveConflict ? ` (${saveConflict.reason})` : ''}: this campaign was
+            changed elsewhere
+            {saveConflict
+              ? ` and is now at version ${saveConflict.currentVersion}`
+              : ''}
+            . Your unsaved edits cannot be applied on top of it - take the
+            server version and redo them.
+          </Notice>
+        )}
+        {saveState === 'conflict' && <BattleOutcomeDiscardWarning />}
+        {launchConflict && (
+          <Notice data-testid="campaign-launch-conflict">
+            Launch refused ({launchConflict.code}): the campaign has moved on to
+            revision {launchConflict.activeHead.revision}. Resync to launch from
+            the current state.
+          </Notice>
+        )}
+        {/* A save conflict or refusal has its own block that says why. */}
+        {launchConflict &&
+          failedFor === launchConflict &&
+          saveState !== 'conflict' &&
+          !saveRefusal && (
+            <Notice data-testid="campaign-launch-resync-failed">
+              The campaign could not be resynced. Try again.
+            </Notice>
           )}
-        </div>
       </div>
-    </Card>
+    </CampaignPanel>
   );
 }

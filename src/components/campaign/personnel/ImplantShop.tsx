@@ -2,7 +2,9 @@
 import React, { useState } from 'react';
 import { useStore } from 'zustand';
 
-import { Button } from '@/components/ui';
+import { CampaignPanel } from '@/components/campaign/CampaignPanel';
+import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
+import { Badge, Button, Notice } from '@/components/ui';
 import { orderPriceRefusal } from '@/lib/campaign/repair/orderPayment';
 import { getAllSPAs } from '@/lib/spa';
 import { IMPLANT_PRICES, isSoldImplant } from '@/lib/spa/catalog/implantPrices';
@@ -35,43 +37,39 @@ export function ImplantShop({
   const blocked = rosterRefusal() ?? implantBuyerRefusal(entry, pilot);
 
   return (
-    <section className="mt-4 space-y-2" data-testid="implant-shop">
-      <h3 className="text-text-theme-primary text-base font-semibold">
-        Implants
-      </h3>
-      {blocked && <p className="text-sm text-amber-300">{blocked}</p>}
-      {error && (
-        <p className="text-sm text-red-400" role="alert">
-          {error}
-        </p>
-      )}
-      <ul className="space-y-2">
+    <CampaignPanel
+      title="Implants"
+      level={3}
+      className="mt-4"
+      data-testid="implant-shop"
+    >
+      <div className="space-y-2">
+        {blocked && <p className="text-sm text-amber-300">{blocked}</p>}
+        <Notice>{error}</Notice>
         {getAllSPAs().map((spa) => {
           if (!isSoldImplant(spa.id)) return null;
           const price = IMPLANT_PRICES[spa.id];
           const owned = hasImplant(entry, pilot, spa.id);
           const tooDear = orderPriceRefusal(campaign, price);
           return (
-            <li
+            <CampaignRow
               key={spa.id}
+              level={4}
               data-testid={`implant-${spa.id}`}
-              className="border-border-theme-subtle bg-surface-raised/40 space-y-1 rounded-lg border p-3"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h4 className="text-text-theme-primary text-sm font-semibold">
-                  {spa.displayName}
-                </h4>
-                <span className="text-text-theme-secondary text-sm tabular-nums">
+              title={spa.displayName}
+              facts={
+                <CampaignFact
+                  icon="money"
+                  word="Price"
+                  className="tabular-nums"
+                >
                   {price.toLocaleString('en-US')} C-bills
-                </span>
-              </div>
-              <p className="text-text-theme-secondary text-sm">
-                {spa.description}
-              </p>
-              {owned ? (
-                <p className="text-accent text-sm font-medium">Owned</p>
-              ) : (
-                <>
+                </CampaignFact>
+              }
+              actions={
+                owned ? (
+                  <Badge variant="amber">Owned</Badge>
+                ) : (
                   <Button
                     variant="secondary"
                     size="sm"
@@ -80,15 +78,19 @@ export function ImplantShop({
                   >
                     Buy
                   </Button>
-                  {!blocked && tooDear && (
-                    <p className="text-sm text-amber-300">{tooDear}</p>
-                  )}
-                </>
+                )
+              }
+            >
+              <p className="text-text-theme-secondary text-sm">
+                {spa.description}
+              </p>
+              {!owned && !blocked && tooDear && (
+                <p className="text-sm text-amber-300">{tooDear}</p>
               )}
-            </li>
+            </CampaignRow>
           );
         })}
-      </ul>
-    </section>
+      </div>
+    </CampaignPanel>
   );
 }

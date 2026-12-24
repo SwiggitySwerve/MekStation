@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 
-import { Button, Card, Input, Select } from '@/components/ui';
+import { CampaignPanel } from '@/components/campaign/CampaignPanel';
+import { Button, Input, Notice, Select } from '@/components/ui';
 import { forceRuleBreaches } from '@/lib/campaign/campaignForces';
 import { readUnitTechBases } from '@/lib/campaign/campaignUnitTechBases';
 import {
@@ -54,15 +55,13 @@ export function ForceAssignments({
   }));
 
   return (
-    <Card className="mt-6">
-      <h2 className="text-text-theme-primary text-lg font-semibold">
-        Units by Force
-      </h2>
-      <p className="text-text-theme-secondary mt-1 text-sm">
-        In a co-op mission each player brings one force.
-      </p>
+    <CampaignPanel
+      className="mt-6"
+      title="Units by Force"
+      note="In a co-op mission each player brings one force."
+    >
       <form
-        className="mt-4 flex flex-wrap items-end gap-3"
+        className="flex flex-wrap items-end gap-3"
         onSubmit={(event) => {
           event.preventDefault();
           void run(addForce(name)).then((added) => added && setName(''));
@@ -81,20 +80,15 @@ export function ForceAssignments({
         </Button>
       </form>
       {breaches.length > 0 && (
-        <ul
-          aria-label="Force Rule Warnings"
-          className="mt-3 text-sm text-amber-300"
-        >
-          {breaches.map((breach) => (
-            <li key={breach}>{breach}</li>
-          ))}
-        </ul>
+        <Notice tone="warning" className="mt-3">
+          <ul aria-label="Force Rule Warnings">
+            {breaches.map((breach) => (
+              <li key={breach}>{breach}</li>
+            ))}
+          </ul>
+        </Notice>
       )}
-      {error && (
-        <p role="alert" className="mt-3 text-sm text-rose-300">
-          {error}
-        </p>
-      )}
+      <Notice className="mt-3">{error}</Notice>
       <ul className="mt-4 grid gap-3 sm:grid-cols-2">
         {units.map((unit) => {
           const held = forces.find((force) =>
@@ -117,6 +111,6 @@ export function ForceAssignments({
           );
         })}
       </ul>
-    </Card>
+    </CampaignPanel>
   );
 }

@@ -14,7 +14,7 @@ import { CoopPlayersPanel } from '@/components/campaign/coop/CoopPlayersPanel';
 import { CampaignDashboard } from '@/components/campaign/dashboard/CampaignDashboard';
 import { DayReportPanel } from '@/components/campaign/DayReportPanel';
 import { CampaignSharePanelConnected } from '@/components/campaign/share';
-import { Button, PageLayout } from '@/components/ui';
+import { Button, Notice, PageLayout } from '@/components/ui';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { selectRepairBay } from '@/lib/campaign/bays/campaignBaySelectors';
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
@@ -34,7 +34,10 @@ import {
 import { useAssignedDesignAdmissions } from '@/lib/campaign/readiness/useAssignedDesignAdmissions';
 import { useReadinessAuthority } from '@/lib/campaign/readiness/useReadinessAuthority';
 import { buildEncounterDetailHref } from '@/lib/encounters/encounterRouteIdentity';
-import { useCampaignRouteLoader } from '@/pages-modules/gameplay/campaigns/campaignPageShell';
+import {
+  CampaignLoadingState,
+  useCampaignRouteLoader,
+} from '@/pages-modules/gameplay/campaigns/campaignPageShell';
 import { syncLaunchedMission } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.launch';
 import { installCampaignPersistenceWiring } from '@/stores/campaign/campaignPersistenceWiring';
 import { generateId } from '@/stores/campaign/campaignRosterStore.helpers';
@@ -61,7 +64,6 @@ import type {
 import {
   CampaignInformationCard,
   CampaignMissionHistoryCard,
-  CampaignQuickActionsCard,
 } from './CampaignDashboardPage.cards';
 import {
   useCampaignDayReports,
@@ -77,7 +79,6 @@ import {
 } from './CampaignDashboardPage.launch';
 import {
   CampaignHeaderContent,
-  CampaignLoadingState,
   CampaignNotFoundState,
   CampaignOperationsCard,
   CampaignRosterCard,
@@ -330,13 +331,6 @@ export default function CampaignDashboardPage(): React.ReactElement {
     store,
   ]);
 
-  const handleNavigate = useCallback(
-    (href: string) => {
-      router.push(href);
-    },
-    [router],
-  );
-
   const handleDeleteCampaign = useCallback(async () => {
     if (!campaign) return;
 
@@ -366,7 +360,9 @@ export default function CampaignDashboardPage(): React.ReactElement {
   }, [campaign, router]);
 
   if (!isClient || routeLoader.isLoadingCampaign) {
-    return <CampaignLoadingState />;
+    return (
+      <CampaignLoadingState title="Campaign" subtitle="Loading campaign..." />
+    );
   }
 
   if (!campaign) {
@@ -494,14 +490,9 @@ export default function CampaignDashboardPage(): React.ReactElement {
         onGenerateMission={handleGenerateMission}
       />
 
-      {missionGenerationError && (
-        <p
-          className="mt-4 rounded-lg border border-red-700 bg-red-950/40 p-3 text-sm text-red-200"
-          data-testid="generate-mission-error"
-        >
-          {missionGenerationError}
-        </p>
-      )}
+      <Notice className="my-4" data-testid="generate-mission-error">
+        {missionGenerationError}
+      </Notice>
 
       <CampaignRosterCard
         units={units}
@@ -516,20 +507,11 @@ export default function CampaignDashboardPage(): React.ReactElement {
       />
       <CampaignMissionHistoryCard missions={missions} />
 
-      <CampaignQuickActionsCard
-        campaignId={campaign.id}
-        onNavigate={handleNavigate}
-      />
       <CampaignInformationCard campaign={campaign} />
 
-      {deleteError && (
-        <p
-          className="mt-4 rounded-lg border border-red-700 bg-red-950/40 p-3 text-sm text-red-200"
-          data-testid="delete-campaign-error"
-        >
-          {deleteError}
-        </p>
-      )}
+      <Notice className="my-4" data-testid="delete-campaign-error">
+        {deleteError}
+      </Notice>
 
       <div className="border-border-theme-subtle mt-6 flex justify-end border-t pt-6">
         <Button

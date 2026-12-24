@@ -7,9 +7,12 @@ import type {
   IForceSnapshotSummary,
 } from '@/lib/campaign/hooks/useCampaignDashboardSummary';
 
-import { AppIcon } from '@/components/ui/AppIcon';
+import { AppIcon, type AppIconName } from '@/components/ui/AppIcon';
 
-import { DashboardCard } from './CampaignDashboardCardShell';
+import { CampaignFactList } from '../CampaignFactList';
+import { CampaignLinkButton } from '../CampaignLinkButton';
+import { CampaignPanel } from '../CampaignPanel';
+import { CampaignFact } from '../CampaignRow';
 
 export interface IForceSnapshotCardProps {
   readonly campaignId: string;
@@ -20,52 +23,63 @@ export function ForceSnapshotCard({
   campaignId,
   snapshot,
 }: IForceSnapshotCardProps): React.ReactElement {
+  const counts: readonly {
+    id: string;
+    page: string;
+    icon: AppIconName;
+    word: string;
+    count: number;
+  }[] = [
+    {
+      id: 'mech-count',
+      page: 'forces',
+      icon: 'mech',
+      word: 'mechs',
+      count: snapshot.mechCount,
+    },
+    {
+      id: 'pilot-count',
+      page: 'personnel',
+      icon: 'pilot',
+      word: 'pilots',
+      count: snapshot.pilotCount,
+    },
+    {
+      id: 'injured-count',
+      page: 'medical-bay',
+      icon: 'wound',
+      word: 'injured',
+      count: snapshot.injuredPilotCount,
+    },
+    {
+      id: 'repair-depth',
+      page: 'repair-bay',
+      icon: 'equipment',
+      word: 'in repair',
+      count: snapshot.repairQueueDepth,
+    },
+  ];
   return (
-    <DashboardCard
+    <CampaignPanel
+      level={3}
       title="Force Snapshot"
-      testid="dashboard-card-force-snapshot"
+      data-testid="dashboard-card-force-snapshot"
     >
-      <ul className="text-text-theme-primary space-y-2 text-sm">
-        <li>
-          <Link
-            data-testid="force-snapshot-mech-count"
-            href={`/gameplay/campaigns/${campaignId}/forces`}
-            className="hover:text-sky-400"
-          >
-            <span className="font-mono">{snapshot.mechCount}</span> mechs
-          </Link>
-        </li>
-        <li>
-          <Link
-            data-testid="force-snapshot-pilot-count"
-            href={`/gameplay/campaigns/${campaignId}/personnel`}
-            className="hover:text-sky-400"
-          >
-            <span className="font-mono">{snapshot.pilotCount}</span> pilots
-          </Link>
-        </li>
-        <li>
-          <Link
-            data-testid="force-snapshot-injured-count"
-            href={`/gameplay/campaigns/${campaignId}/medical-bay`}
-            className="hover:text-sky-400"
-          >
-            <span className="font-mono">{snapshot.injuredPilotCount}</span>{' '}
-            injured
-          </Link>
-        </li>
-        <li>
-          <Link
-            data-testid="force-snapshot-repair-depth"
-            href={`/gameplay/campaigns/${campaignId}/repair-bay`}
-            className="hover:text-sky-400"
-          >
-            <span className="font-mono">{snapshot.repairQueueDepth}</span> in
-            repair
-          </Link>
-        </li>
+      <ul className="grid grid-cols-2 gap-2">
+        {counts.map(({ id, page, icon, word, count }) => (
+          <li key={id}>
+            <CampaignLinkButton
+              data-testid={`force-snapshot-${id}`}
+              href={`/gameplay/campaigns/${campaignId}/${page}`}
+              className="w-full !justify-start"
+            >
+              <AppIcon name={icon} size="control" />
+              <span className="font-mono">{count}</span> {word}
+            </CampaignLinkButton>
+          </li>
+        ))}
       </ul>
-    </DashboardCard>
+    </CampaignPanel>
   );
 }
 
@@ -80,21 +94,22 @@ export function ActiveContractCard({
 }: IActiveContractCardProps): React.ReactElement {
   if (!summary.contract) {
     return (
-      <DashboardCard
+      <CampaignPanel
+        level={3}
         title="Active Contract"
-        testid="dashboard-card-active-contract"
+        data-testid="dashboard-card-active-contract"
       >
         <div className="text-text-theme-secondary text-sm">
           <p data-testid="active-contract-empty">No active contract.</p>
-          <Link
+          <CampaignLinkButton
             data-testid="active-contract-cta-browse"
             href={`/gameplay/campaigns/${campaignId}/contract-market`}
-            className="mt-2 inline-block rounded border border-sky-600 px-3 py-1 text-sky-300 hover:bg-sky-900/30"
+            className="mt-2"
           >
-            Browse contracts
-          </Link>
+            Browse Contracts
+          </CampaignLinkButton>
         </div>
-      </DashboardCard>
+      </CampaignPanel>
     );
   }
   const { contract } = summary;
@@ -103,13 +118,14 @@ export function ActiveContractCard({
       ? 0
       : Math.floor((contract.battlesFought / contract.battlesTotal) * 100);
   return (
-    <DashboardCard
+    <CampaignPanel
+      level={3}
       title="Active Contract"
-      testid="dashboard-card-active-contract"
+      data-testid="dashboard-card-active-contract"
       footer={
         <Link
           href={`/gameplay/campaigns/${campaignId}/missions`}
-          className="text-xs text-sky-400 hover:text-sky-200"
+          className="text-sky-400 hover:text-sky-200"
         >
           View Missions <AppIcon name="arrow-right" size="inline" />
         </Link>
@@ -118,14 +134,17 @@ export function ActiveContractCard({
       <p className="text-text-theme-primary text-base font-semibold">
         {contract.name}
       </p>
-      <p className="text-text-theme-secondary text-xs">
-        Employer: {contract.employer}
-      </p>
-      <p
-        data-testid="active-contract-days-remaining"
-        className="text-text-theme-secondary mt-2 text-sm"
-      >
-        {contract.daysRemaining} days remaining
+      <p className="text-text-theme-secondary flex flex-wrap gap-x-4 text-[13px]">
+        <CampaignFact icon="players" word="Employer">
+          {contract.employer}
+        </CampaignFact>
+        <CampaignFact
+          icon="clock"
+          word="Time Left"
+          data-testid="active-contract-days-remaining"
+        >
+          {contract.daysRemaining} days remaining
+        </CampaignFact>
       </p>
       <div className="text-text-theme-secondary mt-2 text-xs">
         <span data-testid="active-contract-objectives-progress">
@@ -138,7 +157,7 @@ export function ActiveContractCard({
           />
         </div>
       </div>
-    </DashboardCard>
+    </CampaignPanel>
   );
 }
 
@@ -151,14 +170,29 @@ export function FinancesCard({
   campaignId,
   summary,
 }: IFinancesCardProps): React.ReactElement {
+  const dailyCosts = [
+    { label: 'Salaries', id: 'salaries', amount: summary.dailySalariesAmount },
+    {
+      label: 'Maintenance',
+      id: 'maintenance',
+      amount: summary.dailyMaintenanceAmount,
+    },
+    {
+      label: 'Loan Repayment',
+      id: 'loan-repayment',
+      amount: summary.dailyLoanRepaymentAmount,
+    },
+    { label: 'Total', id: 'total', amount: summary.dailyTotalAmount },
+  ];
   return (
-    <DashboardCard
+    <CampaignPanel
+      level={3}
       title="Finances"
-      testid="dashboard-card-finances"
+      data-testid="dashboard-card-finances"
       footer={
         <Link
           href={`/gameplay/campaigns/${campaignId}/finances`}
-          className="text-xs text-sky-400 hover:text-sky-200"
+          className="text-sky-400 hover:text-sky-200"
         >
           View Ledger <AppIcon name="arrow-right" size="inline" />
         </Link>
@@ -170,38 +204,17 @@ export function FinancesCard({
       >
         {summary.balanceFormatted}
       </p>
-      <dl className="mt-3 grid grid-cols-2 gap-y-1 text-xs">
-        <dt className="text-text-theme-secondary">Salaries</dt>
-        <dd
-          data-testid="finances-daily-salaries"
-          className="text-text-theme-primary text-right font-mono"
-        >
-          {summary.dailySalariesAmount.toLocaleString()}/day
-        </dd>
-        <dt className="text-text-theme-secondary">Maintenance</dt>
-        <dd
-          data-testid="finances-daily-maintenance"
-          className="text-text-theme-primary text-right font-mono"
-        >
-          {summary.dailyMaintenanceAmount.toLocaleString()}/day
-        </dd>
-        <dt className="text-text-theme-secondary">Loan repay</dt>
-        <dd
-          data-testid="finances-daily-loan-repayment"
-          className="text-text-theme-primary text-right font-mono"
-        >
-          {summary.dailyLoanRepaymentAmount.toLocaleString()}/day
-        </dd>
-        <dt className="border-border-theme text-text-theme-secondary border-t pt-1">
-          Total
-        </dt>
-        <dd
-          data-testid="finances-daily-total"
-          className="border-border-theme text-text-theme-primary border-t pt-1 text-right font-mono"
-        >
-          {summary.dailyTotalAmount.toLocaleString()}/day
-        </dd>
-      </dl>
+      <CampaignFactList
+        className="mt-3"
+        facts={dailyCosts.map(({ label, id, amount }) => ({
+          label,
+          value: (
+            <span className="font-mono" data-testid={`finances-daily-${id}`}>
+              {amount.toLocaleString()}/day
+            </span>
+          ),
+        }))}
+      />
       <p
         data-testid="finances-runway-days"
         className="text-text-theme-secondary mt-2 text-xs"
@@ -211,6 +224,6 @@ export function FinancesCard({
           ? '∞'
           : `${summary.runwayDays} days`}
       </p>
-    </DashboardCard>
+    </CampaignPanel>
   );
 }

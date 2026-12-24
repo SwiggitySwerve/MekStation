@@ -20,13 +20,15 @@ import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry'
 
 import { CampaignAvailabilityFooter } from '@/components/campaign/CampaignAvailabilityFooter';
 import { CampaignNavigation } from '@/components/campaign/CampaignNavigation';
+import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
 import { PILOT_STATUS_LABEL } from '@/components/campaign/campaignStatusLabels';
 import { CampaignCoopRouteSurfaceConnected } from '@/components/campaign/coop';
 import { CapturedPeopleCard } from '@/components/campaign/personnel/CapturedPeopleCard';
 import { PersonnelSidePanel } from '@/components/campaign/personnel/PersonnelSidePanel';
 import { PrisonersCard } from '@/components/campaign/personnel/PrisonersCard';
 import { UnitPilotPicker } from '@/components/campaign/personnel/UnitPilotPicker';
-import { Button, Card, EmptyState, PageLayout } from '@/components/ui';
+import { getPilotStatusStyles } from '@/components/campaign/RosterStateCards';
+import { Badge, Button, EmptyState, PageLayout } from '@/components/ui';
 import { calculateAge } from '@/lib/campaign/events/eventProbability';
 import { holdsCommand } from '@/lib/campaign/personnel/statusRules';
 import { birthDateOf } from '@/lib/campaign/progression/aging';
@@ -95,33 +97,46 @@ function PilotRosterRow({
 }: PilotRosterRowProps): React.ReactElement {
   const xp = useSpendableXp(pilot);
   return (
-    <Card
-      className={`cursor-pointer p-4 transition-colors ${
-        isSelected ? 'border-accent border-2' : 'hover:border-accent/50'
-      }`}
-      onClick={onClick}
-      data-testid={`pilot-row-${pilot.pilotId}`}
-    >
-      <div className="flex items-center justify-between">
-        <div>
-          <h3 className="text-text-theme-primary text-base font-semibold">
+    <div className="cursor-pointer" onClick={onClick}>
+      <CampaignRow
+        className={
+          isSelected ? '!border-accent !border-2' : 'hover:!border-accent/50'
+        }
+        data-testid={`pilot-row-${pilot.pilotId}`}
+        title={
+          <>
             <RankPrefix entry={pilot} />
             {pilot.pilotName}
-          </h3>
-          <p className="text-text-theme-secondary mt-1 text-xs">
-            {holdsCommand(pilot) && 'Commander · '}
+          </>
+        }
+        facts={
+          <>
+            {holdsCommand(pilot) && (
+              <CampaignFact icon="award" word="Post">
+                Commander
+              </CampaignFact>
+            )}
+            {age !== undefined && <span>Age {age}</span>}
+            <CampaignFact icon="star" word="XP">
+              {xp}
+            </CampaignFact>
+            <CampaignFact icon="wound" word="Wounds">
+              {pilot.wounds}/6
+            </CampaignFact>
+            {pilot.assignedUnitId && (
+              <CampaignFact icon="mech" word="Unit">
+                {unitName ?? pilot.assignedUnitId}
+              </CampaignFact>
+            )}
+          </>
+        }
+        actions={
+          <Badge variant={getPilotStatusStyles(pilot.status).badge}>
             {STATUS_LABEL[pilot.status]}
-            {age !== undefined && ` · Age ${age}`} · XP {xp} · Wounds{' '}
-            {pilot.wounds}/6
-          </p>
-        </div>
-        {pilot.assignedUnitId && (
-          <span className="text-text-theme-muted text-xs">
-            {unitName ?? pilot.assignedUnitId}
-          </span>
-        )}
-      </div>
-    </Card>
+          </Badge>
+        }
+      />
+    </div>
   );
 }
 
@@ -151,7 +166,6 @@ function StatusFilter({
         <Button
           key={status ?? 'all'}
           variant={value === status ? 'primary' : 'secondary'}
-          className="min-h-11"
           aria-pressed={value === status}
           onClick={() => onChange(status)}
         >
@@ -243,7 +257,7 @@ export default function PersonnelPage(): React.ReactElement {
       <PrisonersCard campaign={campaign} />
       {pilots.length === 0 ? (
         <EmptyState
-          title="No pilots in this campaign roster"
+          title="No Pilots in This Campaign Roster"
           message="Add pilots during campaign creation to see them here."
         />
       ) : (
@@ -291,11 +305,7 @@ export default function PersonnelPage(): React.ReactElement {
                 }
               />
             ) : (
-              <Card className="border-border-theme-subtle border-2 border-dashed p-8 text-center">
-                <p className="text-text-theme-secondary text-sm">
-                  Select a pilot to view progression, abilities, and assignment.
-                </p>
-              </Card>
+              <EmptyState title="Select a pilot to view progression, abilities, and assignment." />
             )}
           </div>
         </div>

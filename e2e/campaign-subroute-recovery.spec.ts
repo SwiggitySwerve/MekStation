@@ -322,7 +322,7 @@ const GENERATED_CAMPAIGN_ROUTES: readonly RouteAssertion[] = [
   {
     label: 'personnel route empty roster recovery',
     path: ({ campaignId }) => `/gameplay/campaigns/${campaignId}/personnel`,
-    surface: (page) => page.getByText('No pilots in this campaign roster'),
+    surface: (page) => page.getByText('No Pilots in This Campaign Roster'),
   },
   {
     label: 'mission launch direct action',

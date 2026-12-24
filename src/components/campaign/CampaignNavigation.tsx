@@ -26,6 +26,7 @@ import type { ICoopSession } from '@/types/campaign/CoopSession';
 
 import { CoopCredentialRenewal } from '@/components/campaign/coop/LocalSeatCredentialPanel';
 import { ModeAvailabilityNotice } from '@/components/multiplayer/ModeAvailabilityNotice';
+import { AppIcon } from '@/components/ui/AppIcon';
 import { canUseCampaignGmControls } from '@/lib/campaign/campaignAuthority';
 import { getCoopMatchId } from '@/lib/campaign/coop/coopRuntimeSession';
 import { useHostsCoopSession } from '@/lib/campaign/hooks/useHostsCoopSession';
@@ -278,12 +279,11 @@ export function CampaignNavigation({
               {activeTab.label}
             </span>
           ) : null}
-          <span
-            aria-hidden="true"
+          <AppIcon
+            name="chevron-down"
+            size="inline"
             className="text-text-theme-secondary transition-transform group-open:rotate-180"
-          >
-            v
-          </span>
+          />
         </summary>
         <div className="border-border-theme bg-surface-base absolute top-full left-0 z-30 mt-2 hidden min-w-56 flex-col gap-1 rounded-md border p-2 shadow-lg group-open:flex">
           {groupTabs.map((tab) => renderTab(tab, 'menu'))}

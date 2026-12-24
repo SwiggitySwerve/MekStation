@@ -10,8 +10,9 @@ import type { ICommandActionResult } from '@/stores/campaign/campaignCommandActi
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IPrisoner } from '@/types/campaign/Prisoner';
 
-import { Badge, Button, Card } from '@/components/ui';
-import { Dialog } from '@/components/ui/Dialog';
+import { CampaignPanel } from '@/components/campaign/CampaignPanel';
+import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
+import { Badge, Button, ConfirmDialog, Notice } from '@/components/ui';
 import { prisonerCapacity } from '@/lib/campaign/prisoners/capacity';
 import { openPrisonerDecision } from '@/lib/campaign/prisoners/decisions';
 import {
@@ -56,79 +57,73 @@ export function PrisonersCard({
   };
 
   return (
-    <Card className="mb-4 p-4" data-testid="prisoners-card">
-      <h2 className="text-text-theme-primary text-lg font-semibold">
-        Prisoners
-      </h2>
-      {campaign.options.usePrisonerEvents !== false && (
-        <p className="text-text-theme-secondary text-sm">
-          <span className="text-text-theme-primary font-medium">
-            Held / Capacity: {prisoners.length} / {capacity.total}
-          </span>{' '}
-          (Base {capacity.base}, Soldiers {capacity.soldiers} × 5, Battle Armor{' '}
-          {capacity.battleArmour} × 20, at {capacity.percent}%)
-        </p>
-      )}
-      {decision && (
-        <PrisonerMatter
-          campaign={campaign}
-          decision={decision}
-          capacity={capacity.total}
-          onAnswer={(answerId) => answer(decision.openedOn, answerId)}
-        />
-      )}
-      {outcome && (
-        <p className="text-text-theme-primary mt-2 text-sm" role="status">
-          {outcome}
-        </p>
-      )}
-      {offer && (
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-          <p className="text-text-theme-secondary text-sm">
-            Ransom offered: {offer.amount.toLocaleString('en-US')} C-bills for{' '}
-            {offer.prisonerIds.length} of {prisoners.length}. The offer lapses
-            at the start of next month.
-          </p>
-          {!guest && (
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={() => run(ransomPrisoner())}
-            >
-              Accept Ransom
-            </Button>
-          )}
-        </div>
-      )}
-      {refusal && (
-        <p className="mt-2 text-sm text-red-400" role="alert">
-          {refusal}
-        </p>
-      )}
-      <ul className="divide-border-theme-subtle mt-2 divide-y">
+    <CampaignPanel
+      title="Prisoners"
+      className="mb-4"
+      data-testid="prisoners-card"
+      note={
+        campaign.options.usePrisonerEvents !== false && (
+          <>
+            <span className="text-text-theme-primary font-medium">
+              Held / Capacity: {prisoners.length} / {capacity.total}
+            </span>{' '}
+            (Base {capacity.base}, Soldiers {capacity.soldiers} × 5, Battle
+            Armor {capacity.battleArmour} × 20, at {capacity.percent}%)
+          </>
+        )
+      }
+    >
+      <div className="space-y-2">
+        {decision && (
+          <PrisonerMatter
+            campaign={campaign}
+            decision={decision}
+            capacity={capacity.total}
+            onAnswer={(answerId) => answer(decision.openedOn, answerId)}
+          />
+        )}
+        <Notice tone="info">{outcome}</Notice>
+        {offer && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-text-theme-secondary text-sm">
+              Ransom offered: {offer.amount.toLocaleString('en-US')} C-bills for{' '}
+              {offer.prisonerIds.length} of {prisoners.length}. The offer lapses
+              at the start of next month.
+            </p>
+            {!guest && (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => run(ransomPrisoner())}
+              >
+                Accept Ransom
+              </Button>
+            )}
+          </div>
+        )}
+        <Notice>{refusal}</Notice>
         {prisoners.map((prisoner) => (
-          <li
+          <CampaignRow
             key={prisoner.id}
-            className="flex flex-wrap items-center justify-between gap-2 py-3"
-          >
-            <div className="min-w-0">
-              <p className="text-text-theme-primary flex flex-wrap items-center gap-2 font-medium">
-                {prisoner.name}
+            title={prisoner.name}
+            facts={
+              <>
+                <span>Enemy: {prisoner.faction}</span>
+                <CampaignFact icon="calendar" word="Captured">
+                  {prisoner.capturedOn}
+                </CampaignFact>
+                <span>{skillsLine(prisoner)}</span>
+              </>
+            }
+            actions={
+              <>
                 {prisoner.willingToDefect && (
                   <Badge variant="emerald">Willing to Join</Badge>
                 )}
                 {offer?.prisonerIds.includes(prisoner.id) && (
                   <Badge variant="amber">Ransom Offered</Badge>
                 )}
-              </p>
-              <p className="text-text-theme-secondary text-xs">
-                {prisoner.faction} · Captured {prisoner.capturedOn} ·{' '}
-                {skillsLine(prisoner)}
-              </p>
-            </div>
-            {!guest && (
-              <div className="flex gap-2">
-                {prisoner.willingToDefect && (
+                {!guest && prisoner.willingToDefect && (
                   <Button
                     size="sm"
                     onClick={() => run(recruitPrisoner(prisoner.id))}
@@ -136,37 +131,29 @@ export function PrisonersCard({
                     Recruit
                   </Button>
                 )}
-                <Button size="sm" onClick={() => setReleasing(prisoner)}>
-                  Release
-                </Button>
-              </div>
-            )}
-          </li>
+                {!guest && (
+                  <Button size="sm" onClick={() => setReleasing(prisoner)}>
+                    Release
+                  </Button>
+                )}
+              </>
+            }
+          />
         ))}
-      </ul>
-      <Dialog
+      </div>
+      <ConfirmDialog
         isOpen={releasing !== null}
-        onClose={() => setReleasing(null)}
         title="Release Prisoner"
-        footer={
-          <>
-            <Button onClick={() => setReleasing(null)}>Cancel</Button>
-            <Button
-              variant="primary"
-              onClick={() => {
-                if (releasing) run(releasePrisoner(releasing.id));
-                setReleasing(null);
-              }}
-            >
-              Release Prisoner
-            </Button>
-          </>
-        }
+        confirmLabel="Release Prisoner"
+        tone="primary"
+        onCancel={() => setReleasing(null)}
+        onConfirm={() => {
+          if (releasing) run(releasePrisoner(releasing.id));
+          setReleasing(null);
+        }}
       >
-        <p className="text-text-theme-secondary text-sm">
-          {releasing?.name} goes home and cannot be ransomed or recruited.
-        </p>
-      </Dialog>
-    </Card>
+        {releasing?.name} goes home and cannot be ransomed or recruited.
+      </ConfirmDialog>
+    </CampaignPanel>
   );
 }

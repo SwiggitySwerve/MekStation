@@ -15,46 +15,22 @@ import React from 'react';
 
 import type { IMedicalBayItem } from '@/types/campaign/CampaignInventory';
 
-import { CampaignListCard } from '@/components/campaign/CampaignListCard';
+import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
 import { Badge, EmptyState } from '@/components/ui';
 
-// =============================================================================
-// Injury Level Badge
-// =============================================================================
+const INJURY_VARIANT = {
+  none: 'slate',
+  light: 'amber',
+  serious: 'orange',
+  critical: 'red',
+  kia: 'red',
+} as const;
 
-/** Map a pilot injury level onto a `Badge` colour. */
-function injuryClasses(level: IMedicalBayItem['injuryLevel']): string {
-  switch (level) {
-    case 'none':
-      return 'bg-surface-raised/20 text-text-theme-secondary';
-    case 'light':
-      return 'bg-amber-500/20 text-amber-400';
-    case 'serious':
-      return 'bg-orange-500/20 text-orange-400';
-    case 'critical':
-      return 'bg-red-500/20 text-red-400';
-    case 'kia':
-    default:
-      return 'bg-red-900/40 text-red-300';
-  }
-}
-
-/** Map a medical-entry lifecycle status onto a `Badge` colour. */
-function statusClasses(status: IMedicalBayItem['status']): string {
-  switch (status) {
-    case 'ready':
-      return 'bg-emerald-500/20 text-emerald-400';
-    case 'discharged':
-      return 'bg-surface-raised/20 text-text-theme-secondary';
-    case 'recovering':
-    default:
-      return 'bg-blue-500/20 text-blue-400';
-  }
-}
-
-// =============================================================================
-// Pilot Row
-// =============================================================================
+const STATUS_VARIANT = {
+  ready: 'emerald',
+  discharged: 'slate',
+  recovering: 'blue',
+} as const;
 
 interface MedicalBayRowProps {
   /** The medical-bay line item. */
@@ -65,37 +41,35 @@ interface MedicalBayRowProps {
 /** One injured pilot: the injury, recovery time, status and care. */
 function MedicalBayRow({ item, care }: MedicalBayRowProps): React.ReactElement {
   return (
-    <CampaignListCard
-      testId={`medical-bay-row-${item.pilotId}`}
-      left={
-        <>
-          <h3 className="text-text-theme-primary truncate text-base font-semibold">
-            {item.pilotName}
-          </h3>
-          <p
-            className="text-text-theme-secondary mt-1 text-xs"
-            data-testid={`medical-bay-recovery-${item.pilotId}`}
-          >
-            {item.status === 'ready'
-              ? 'Cleared for active duty'
-              : item.status === 'discharged'
-                ? 'Discharged from the roster'
-                : `${item.daysToRecover} ${
-                    item.daysToRecover === 1 ? 'day' : 'days'
-                  } to recover`}
-          </p>
-          {care}
-        </>
+    <CampaignRow
+      data-testid={`medical-bay-row-${item.pilotId}`}
+      title={item.pilotName}
+      facts={
+        <CampaignFact
+          icon="clock"
+          word="Recovery"
+          data-testid={`medical-bay-recovery-${item.pilotId}`}
+        >
+          {item.status === 'ready'
+            ? 'Cleared for active duty'
+            : item.status === 'discharged'
+              ? 'Discharged from the roster'
+              : `${item.daysToRecover} ${
+                  item.daysToRecover === 1 ? 'day' : 'days'
+                } to recover`}
+        </CampaignFact>
       }
-      right={
-        <div className="flex items-center gap-3">
-          <Badge className={injuryClasses(item.injuryLevel)}>
+      actions={
+        <>
+          <Badge variant={INJURY_VARIANT[item.injuryLevel]}>
             {item.injuryLevel}
           </Badge>
-          <Badge className={statusClasses(item.status)}>{item.status}</Badge>
-        </div>
+          <Badge variant={STATUS_VARIANT[item.status]}>{item.status}</Badge>
+        </>
       }
-    />
+    >
+      {care}
+    </CampaignRow>
   );
 }
 
@@ -122,7 +96,7 @@ export function MedicalBay({
   if (medicalBay.length === 0) {
     return (
       <EmptyState
-        title="No pilots in the infirmary"
+        title="No Pilots in the Infirmary"
         message="Injured pilots appear here after a battle. Everyone is fit for duty."
         data-testid="bay-empty"
       />

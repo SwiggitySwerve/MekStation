@@ -4,6 +4,7 @@ import React from 'react';
 import type { ICoopParticipationRecord } from '@/lib/campaign/coop/coopRuntimeSession';
 import type { IForce } from '@/types/campaign/Force';
 
+import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CoopParticipationPicker } from '@/components/campaign/coop';
 import { Select } from '@/components/ui';
 
@@ -124,16 +125,7 @@ export function MissionForcesPanel({
       </CoopParticipationPicker>
 
       {others.length > 0 && (
-        <section
-          aria-labelledby="mission-other-players"
-          className="border-border-theme bg-surface-deep/60 rounded-xl border p-4"
-        >
-          <h3
-            id="mission-other-players"
-            className="text-text-theme-secondary mb-3 text-sm font-semibold tracking-wide uppercase"
-          >
-            Other Players
-          </h3>
+        <CampaignPanel level={3} title="Other Players">
           <ul className="space-y-3">
             {others.map(({ playerId, name, record }) => (
               <li key={playerId}>
@@ -165,7 +157,7 @@ export function MissionForcesPanel({
               </li>
             ))}
           </ul>
-        </section>
+        </CampaignPanel>
       )}
     </div>
   );

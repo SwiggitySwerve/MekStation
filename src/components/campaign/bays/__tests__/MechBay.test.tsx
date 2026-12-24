@@ -5,7 +5,7 @@
  * unit" and "Mech Bay empty state".
  */
 
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -412,7 +412,7 @@ describe('MechBay', () => {
     ];
     const resolved = resolveMechBayLoadout({ units, canonicalIndex: [{ id: 'warhammer-whm-6r', tonnage: 70, bv: 1299 }], savedDesigns: [{ id: savedId, tonnage: 70, battleValue: 1312 }] });
     render(<MechBay units={units} unitTonnageById={resolved.unitTonnageById} unitBattleValueById={resolved.unitBattleValueById} unresolvedUnitIds={resolved.unresolvedUnitIds} customBvAvailableIds={resolved.customBvAvailableIds} repairBay={[]} campaignId="campaign-1" />);
-    const heading = screen.getByRole('heading', { name: savedName });
+    const heading = within(screen.getByRole('heading', { name: savedName })).getByText(savedName);
     expect(heading).toHaveAttribute('data-unit-ref', savedId);
     expect(heading).toHaveAttribute('data-unit-source', 'custom');
     expect(screen.getByTestId(`mech-bay-loadout-${rosterInstanceId}`)).toHaveTextContent('Weight: 70 tons');

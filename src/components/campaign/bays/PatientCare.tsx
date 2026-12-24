@@ -5,7 +5,9 @@ import { useStore } from 'zustand';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
 import type { IInjury } from '@/types/campaign/Person';
 
-import { Button, Card } from '@/components/ui';
+import { CampaignPanel } from '@/components/campaign/CampaignPanel';
+import { CampaignRow } from '@/components/campaign/CampaignRow';
+import { Button, Notice, Select } from '@/components/ui';
 import {
   assignDoctors,
   surgeryRefusal,
@@ -98,24 +100,22 @@ export function PatientCare({
       )}
       {alive && (recovering || lasting(patient)) && (
         <div className="space-y-1">
-          <label className="text-text-theme-secondary flex flex-wrap items-center gap-2 text-sm">
-            Doctor
-            <select
-              className="bg-surface-raised border-border-theme text-text-theme-primary min-h-11 max-w-full rounded border px-2 text-sm"
-              value={patient.assignedDoctorId ?? ''}
-              onChange={({ target }) =>
-                report(chooseDoctor(pilotId, target.value || undefined))
-              }
-            >
-              <option value="">Automatic</option>
-              {doctors.map((doctor) => (
-                <option key={doctor.pilotId} value={doctor.pilotId}>
-                  {doctor.pilotName} (Medicine{' '}
-                  {medicineTarget(doctor, pilots.get(doctor.pilotId) ?? null)}+)
-                </option>
-              ))}
-            </select>
-          </label>
+          <Select
+            variant="compact"
+            label="Doctor"
+            value={patient.assignedDoctorId ?? ''}
+            onChange={({ target }) =>
+              report(chooseDoctor(pilotId, target.value || undefined))
+            }
+          >
+            <option value="">Automatic</option>
+            {doctors.map((doctor) => (
+              <option key={doctor.pilotId} value={doctor.pilotId}>
+                {doctor.pilotName} (Medicine{' '}
+                {medicineTarget(doctor, pilots.get(doctor.pilotId) ?? null)}+)
+              </option>
+            ))}
+          </Select>
           <p className="text-text-theme-secondary text-xs">
             {doctors.length === 0
               ? 'No doctor is fit to work, so only rest helps.'
@@ -127,11 +127,7 @@ export function PatientCare({
           </p>
         </div>
       )}
-      {error && (
-        <p className="text-sm text-red-400" role="alert">
-          {error}
-        </p>
-      )}
+      <Notice>{error}</Notice>
     </div>
   );
 }
@@ -144,18 +140,14 @@ export function PermanentInjuries(): React.ReactElement | null {
   );
   if (people.length === 0) return null;
   return (
-    <section className="space-y-3" data-testid="permanent-injuries">
-      <h2 className="text-text-theme-primary text-lg font-semibold">
-        Permanent Injuries
-      </h2>
-      {people.map((entry) => (
-        <Card key={entry.pilotId} className="p-4">
-          <h3 className="text-text-theme-primary text-base font-semibold">
-            {entry.pilotName}
-          </h3>
-          <PatientCare pilotId={entry.pilotId} />
-        </Card>
-      ))}
-    </section>
+    <CampaignPanel title="Permanent Injuries" data-testid="permanent-injuries">
+      <div className="space-y-2">
+        {people.map((entry) => (
+          <CampaignRow key={entry.pilotId} title={entry.pilotName}>
+            <PatientCare pilotId={entry.pilotId} />
+          </CampaignRow>
+        ))}
+      </div>
+    </CampaignPanel>
   );
 }

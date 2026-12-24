@@ -18,8 +18,8 @@ import React from 'react';
 
 import type { ISalvageBayItem } from '@/types/campaign/CampaignInventory';
 
-import { CampaignListCard } from '@/components/campaign/CampaignListCard';
-import { Badge, Card, EmptyState } from '@/components/ui';
+import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
+import { Badge, Button, Card, EmptyState } from '@/components/ui';
 import { computeAcceptedSalvageValue } from '@/lib/campaign/bays/campaignBaySelectors';
 import { type SalvageDecision } from '@/stores/campaign/campaignBayActions';
 
@@ -32,18 +32,11 @@ function formatCBills(value: number): string {
   return `${value.toLocaleString('en-US')} C-Bills`;
 }
 
-/** Map a salvage-item status onto a `Badge` colour. */
-function statusClasses(status: ISalvageBayItem['status']): string {
-  switch (status) {
-    case 'accepted':
-      return 'bg-emerald-500/20 text-emerald-400';
-    case 'declined':
-      return 'bg-red-500/20 text-red-400';
-    case 'pending':
-    default:
-      return 'bg-amber-500/20 text-amber-400';
-  }
-}
+const STATUS_VARIANT = {
+  accepted: 'emerald',
+  declined: 'red',
+  pending: 'amber',
+} as const;
 
 // =============================================================================
 // Salvage Row
@@ -62,49 +55,45 @@ interface SalvageRowProps {
  */
 function SalvageRow({ item, onDecide }: SalvageRowProps): React.ReactElement {
   return (
-    <CampaignListCard
-      testId={`salvage-row-${item.partId}`}
-      left={
+    <CampaignRow
+      data-testid={`salvage-row-${item.partId}`}
+      title={item.designation}
+      facts={
         <>
-          <h3 className="text-text-theme-primary truncate text-base font-semibold">
-            {item.designation}
-          </h3>
-          <p className="text-text-theme-secondary mt-1 text-xs">
-            from <span className="font-mono">{item.sourceUnitId}</span> ·{' '}
-            <span data-testid={`salvage-value-${item.partId}`}>
-              {formatCBills(item.recoveredValue)}
-            </span>{' '}
-            · {item.disposition} share
-          </p>
+          <CampaignFact icon="mech" word="From">
+            <span className="font-mono">{item.sourceUnitId}</span>
+          </CampaignFact>
+          <CampaignFact
+            icon="money"
+            word="Value"
+            data-testid={`salvage-value-${item.partId}`}
+          >
+            {formatCBills(item.recoveredValue)}
+          </CampaignFact>
+          <span>{item.disposition} share</span>
         </>
       }
-      right={
-        <div className="flex items-center gap-3">
-          <Badge className={statusClasses(item.status)}>{item.status}</Badge>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => onDecide(item.partId, 'accepted')}
-              disabled={item.status === 'accepted'}
-              className="rounded bg-emerald-600/80 px-3 py-1 text-sm font-medium text-white transition-colors hover:bg-emerald-600 disabled:cursor-not-allowed disabled:opacity-40"
-              data-testid={`salvage-accept-${item.partId}`}
-            >
-              Accept
-            </button>
-            <button
-              type="button"
-              onClick={() => onDecide(item.partId, 'declined')}
-              disabled={
-                item.status === 'declined' || item.status === 'accepted'
-              }
-              className="bg-surface-raised hover:bg-border-theme text-text-theme-primary rounded px-3 py-1 text-sm font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-40"
-              data-testid={`salvage-decline-${item.partId}`}
-            >
-              Decline
-            </button>
-          </div>
-        </div>
+      actions={
+        <>
+          <Badge variant={STATUS_VARIANT[item.status]}>{item.status}</Badge>
+          <Button
+            variant="success"
+            size="sm"
+            onClick={() => onDecide(item.partId, 'accepted')}
+            disabled={item.status === 'accepted'}
+            data-testid={`salvage-accept-${item.partId}`}
+          >
+            Accept
+          </Button>
+          <Button
+            size="sm"
+            onClick={() => onDecide(item.partId, 'declined')}
+            disabled={item.status === 'declined' || item.status === 'accepted'}
+            data-testid={`salvage-decline-${item.partId}`}
+          >
+            Decline
+          </Button>
+        </>
       }
     />
   );
@@ -137,7 +126,7 @@ export function SalvageAcceptancePanel({
   if (salvageBay.length === 0) {
     return (
       <EmptyState
-        title="No salvage to review"
+        title="No Salvage to Review"
         message="Salvage candidates appear here after a contract battle is resolved."
         data-testid="bay-empty"
       />

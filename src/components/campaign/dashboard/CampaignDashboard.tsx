@@ -82,7 +82,7 @@ export function CampaignDashboard({
   return (
     <section
       data-testid="campaign-dashboard"
-      className="grid grid-cols-1 gap-4 lg:grid-cols-3"
+      className="my-6 grid grid-cols-1 gap-4 lg:grid-cols-3"
     >
       <ForceSnapshotCard
         campaignId={summary.campaignId}

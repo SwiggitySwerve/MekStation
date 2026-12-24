@@ -7,7 +7,8 @@
 
 import React, { useState } from 'react';
 
-import { Button } from '@/components/ui';
+import { CampaignRow } from '@/components/campaign/CampaignRow';
+import { Button, Notice } from '@/components/ui';
 import { isRosterPilotDeployable } from '@/lib/campaign/personnel/statusRules';
 import {
   assignCampaignPilot,
@@ -86,27 +87,27 @@ export function CrewAssignmentPanel({
           ) : (
             <ul className="space-y-2" data-testid="available-slots">
               {empty.map((unit) => (
-                <li
-                  key={unit.unitId}
-                  className="border-border-theme-subtle flex items-center justify-between rounded border p-2"
-                >
-                  <span className="text-text-theme-secondary text-sm">
-                    {unit.unitName}
-                  </span>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    aria-label={`Assign to ${unit.unitName}`}
-                    onClick={() =>
-                      setError(
-                        assignCampaignPilot(unit.unitId, pilotId).reason ??
-                          null,
-                      )
+                <li key={unit.unitId}>
+                  <CampaignRow
+                    level={4}
+                    title={unit.unitName}
+                    actions={
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        aria-label={`Assign to ${unit.unitName}`}
+                        onClick={() =>
+                          setError(
+                            assignCampaignPilot(unit.unitId, pilotId).reason ??
+                              null,
+                          )
+                        }
+                        data-testid={`assign-button-${unit.unitId}`}
+                      >
+                        Assign
+                      </Button>
                     }
-                    data-testid={`assign-button-${unit.unitId}`}
-                  >
-                    Assign
-                  </Button>
+                  />
                 </li>
               ))}
             </ul>
@@ -114,15 +115,7 @@ export function CrewAssignmentPanel({
         </div>
       )}
 
-      {error && (
-        <p
-          className="rounded border border-red-600/30 bg-red-900/20 p-2 text-sm text-red-400"
-          role="alert"
-          data-testid="assignment-error"
-        >
-          {error}
-        </p>
-      )}
+      <Notice data-testid="assignment-error">{error}</Notice>
     </div>
   );
 }

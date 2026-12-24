@@ -30,6 +30,7 @@ jest.mock('next/router', () => ({
   }),
 }));
 jest.mock('@/components/ui', () => ({
+  Notice: jest.requireActual('@/components/ui/Notice').Notice,
   PageLayout: ({
     title,
     headerContent,
@@ -104,7 +105,6 @@ jest.mock(
   () => ({
     CampaignInformationCard: () => <div />,
     CampaignMissionHistoryCard: () => <div />,
-    CampaignQuickActionsCard: () => <div />,
   }),
 );
 jest.mock(

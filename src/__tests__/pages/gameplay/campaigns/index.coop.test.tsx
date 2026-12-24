@@ -483,7 +483,8 @@ describe('CampaignsListPage — co-op entry points', () => {
     fireEvent.click(screen.getByTestId('join-coop-campaign-btn'));
     expect(screen.getByTestId('join-coop-dialog')).toBeInTheDocument();
 
-    fireEvent.keyDown(window, { key: 'Escape' });
+    // A real key press lands on the focused element inside the dialog.
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
 
     await waitFor(() => {
       expect(screen.queryByTestId('join-coop-dialog')).not.toBeInTheDocument();

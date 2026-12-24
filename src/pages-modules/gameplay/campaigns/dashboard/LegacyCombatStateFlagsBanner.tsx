@@ -19,7 +19,7 @@ import type {
   LegacyCombatStateFlagReason,
 } from '@/types/campaign/LegacyCombatStateMigration';
 
-import { Button } from '@/components/ui';
+import { Button, Notice } from '@/components/ui';
 import { legacyCombatStateFlagKey } from '@/types/campaign/LegacyCombatStateMigration';
 
 const REASON_TEXT: Record<LegacyCombatStateFlagReason, string> = {
@@ -71,15 +71,12 @@ export function LegacyCombatStateFlagsBanner({
 }: LegacyCombatStateFlagsBannerProps): React.ReactElement | null {
   if (!flags || flags.length === 0) return null;
   return (
-    <div
-      className="mb-6 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3"
+    <Notice
+      tone="warning"
+      className="mb-6"
       data-testid="legacy-combat-state-flags"
-      role="status"
+      title={`${flags.length} damage record${flags.length === 1 ? ' was' : 's were'} not applied to any unit`}
     >
-      <p className="text-text-theme-primary text-sm font-semibold">
-        {flags.length} damage record{flags.length === 1 ? ' was' : 's were'} not
-        applied to any unit
-      </p>
       <ul className="mt-2 space-y-2">
         {flags.map((flag) => {
           const key = legacyCombatStateFlagKey(flag);
@@ -108,6 +105,6 @@ export function LegacyCombatStateFlagsBanner({
       <p className="text-text-theme-secondary mt-2 text-xs">
         Check these units&apos; damage by hand.
       </p>
-    </div>
+    </Notice>
   );
 }

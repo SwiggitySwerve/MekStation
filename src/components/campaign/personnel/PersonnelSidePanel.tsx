@@ -18,9 +18,10 @@ import React, { useState } from 'react';
 
 import type { CampaignSkillTerms } from '@/lib/campaign/progression/combatSkillUpgrade';
 
+import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { PilotAbilitiesPanel } from '@/components/pilots/PilotAbilitiesPanel';
 import { PilotProgressionPanel } from '@/components/pilots/PilotProgressionPanel';
-import { Button, Card, TabPanel, Tabs } from '@/components/ui';
+import { Button, TabPanel, Tabs } from '@/components/ui';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { usePilotById } from '@/stores/usePilotStore';
 
@@ -117,15 +118,10 @@ export function PersonnelSidePanel({
   };
 
   return (
-    <Card
-      className="border-border-theme bg-surface-deep flex flex-col gap-4 border p-4"
+    <CampaignPanel
+      title={pilot?.name ?? rosterName ?? 'Pilot'}
       data-testid="personnel-side-panel"
-    >
-      {/* Header with close button */}
-      <div className="flex items-center justify-between">
-        <h2 className="text-text-theme-primary text-lg font-semibold">
-          {pilot?.name ?? rosterName ?? 'Pilot'}
-        </h2>
+      actions={
         <Button
           variant="secondary"
           size="sm"
@@ -134,17 +130,16 @@ export function PersonnelSidePanel({
         >
           Close
         </Button>
-      </div>
-
+      }
+    >
       <Tabs
         idBase={TABS_ID}
-        label="Pilot details"
+        label="Pilot Details"
         tabs={TABS}
         active={activeTab}
         onChange={setActiveTab}
       />
 
-      {/* Tab body */}
       <TabPanel
         idBase={TABS_ID}
         active={activeTab}
@@ -157,6 +152,6 @@ export function PersonnelSidePanel({
         )}
         {activeTab === 'service' && <ServicePanel pilotId={pilotId} />}
       </TabPanel>
-    </Card>
+    </CampaignPanel>
   );
 }

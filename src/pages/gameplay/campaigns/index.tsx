@@ -12,8 +12,16 @@ import type {
 } from '@/lib/campaign/persistence';
 import type { ICampaignSummary } from '@/types/campaign/SerializedCampaign';
 
+import { CampaignFact } from '@/components/campaign/CampaignRow';
 import { plural } from '@/components/gameplay/soloDesk/roster/soloRosterModel';
-import { PageLayout, Card, Button, EmptyState } from '@/components/ui';
+import {
+  PageLayout,
+  Card,
+  Button,
+  EmptyState,
+  LoadingCards,
+  Notice,
+} from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { readCampaignListOmissionsFromResponse } from '@/lib/campaign/persistence';
@@ -67,47 +75,50 @@ function CampaignCard({
       </h3>
       {campaign.solo && (
         <span className="text-accent mb-3 inline-block text-sm font-medium">
-          Solo campaign battles
+          Solo Campaign Battles
         </span>
       )}
 
       {campaign.legacyUnadopted && (
-        <div
-          className="mb-3 rounded border border-amber-700 bg-amber-900/20 p-2 text-xs text-amber-200"
+        <Notice
+          tone="warning"
+          className="mb-3"
           data-testid={`campaign-legacy-${campaign.id}`}
+          action={
+            <Button
+              variant="secondary"
+              data-testid={`campaign-adopt-${campaign.id}`}
+              onClick={(event) => {
+                // The card itself navigates; adopting is a different intent.
+                event.stopPropagation();
+                onAdopt?.();
+              }}
+            >
+              Adopt
+            </Button>
+          }
         >
-          <p className="mb-2">
-            Stored only in this browser. Adopt it onto this server to share it
-            with other players.
-          </p>
-          <Button
-            variant="secondary"
-            data-testid={`campaign-adopt-${campaign.id}`}
-            onClick={(event) => {
-              // The card itself navigates; adopting is a different intent.
-              event.stopPropagation();
-              onAdopt?.();
-            }}
-          >
-            Adopt
-          </Button>
-        </div>
+          Stored only in this browser. Adopt it onto this server to share it
+          with other players.
+        </Notice>
       )}
 
       <p className="text-text-theme-secondary mb-3 text-sm">
         Faction: {campaign.factionId}
       </p>
 
-      <p className="text-text-theme-secondary mb-4 text-sm">
-        Date: {formatCampaignDate(campaign.currentDate)}
-      </p>
+      <CampaignFact icon="calendar" word="Date" className="mb-4 flex text-sm">
+        {formatCampaignDate(campaign.currentDate)}
+      </CampaignFact>
 
       <div className="text-text-theme-secondary flex flex-wrap gap-4 text-sm">
         <span>{personnelCount} Personnel</span>
         <span>{plural(campaign.forcesCount ?? 0, 'Force')}</span>
         <span>{plural(campaign.missionsCount ?? 0, 'Mission')}</span>
         {typeof campaign.balance === 'number' && (
-          <span>{campaign.balance.toLocaleString()} C-bills</span>
+          <CampaignFact icon="money" word="Balance">
+            {campaign.balance.toLocaleString()} C-bills
+          </CampaignFact>
         )}
       </div>
     </Card>
@@ -175,15 +186,16 @@ function CampaignListOmissionsNotice({
     .map((entry) => `${entry.id} (${omissionReasonLabel(entry.reason)})`)
     .join(', ');
   return (
-    <p
-      className="mb-4 rounded-lg border border-amber-700 bg-amber-900/20 p-3 text-sm text-amber-200"
+    <Notice
+      tone="warning"
+      className="mb-4"
       data-testid="campaigns-list-omissions"
     >
       {omitted.length} stored campaign{omitted.length === 1 ? '' : 's'} could
       not be read and {omitted.length === 1 ? 'needs' : 'need'} repair:{' '}
       {details}. {omitted.length === 1 ? 'It still exists' : 'They still exist'}{' '}
       on the server.
-    </p>
+    </Notice>
   );
 }
 
@@ -287,18 +299,7 @@ export default function CampaignsListPage(): React.ReactElement {
         subtitle="Multi-mission operations with persistent roster and resources"
         maxWidth="wide"
       >
-        <div className="animate-pulse">
-          <Card className="mb-6 h-20">
-            <div className="h-full" />
-          </Card>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {[1, 2, 3].map((i) => (
-              <Card key={i} className="h-64">
-                <div className="h-full" />
-              </Card>
-            ))}
-          </div>
-        </div>
+        <LoadingCards count={3} className="md:grid-cols-2 lg:grid-cols-3" />
       </PageLayout>
     );
   }
@@ -322,9 +323,9 @@ export default function CampaignsListPage(): React.ReactElement {
       <CampaignCoopEntryPanel />
 
       {campaignListError && campaigns.length > 0 && (
-        <p className="mb-4 rounded-lg border border-amber-700 bg-amber-900/20 p-3 text-sm text-amber-200">
+        <Notice tone="warning" className="mb-4">
           Stored campaign list could not refresh: {campaignListError}
-        </p>
+        </Notice>
       )}
 
       <CampaignListOmissionsNotice omitted={campaignListOmissions} />
@@ -333,9 +334,8 @@ export default function CampaignsListPage(): React.ReactElement {
         // Per campaign-authority, "no campaigns" is a server-list claim the
         // client cannot make when the list request failed - a failed fetch
         // with an empty store must surface the failure, never the empty state.
-        <EmptyState
-          title="Campaign list unavailable"
-          message={`The server campaign list could not be loaded: ${campaignListError}`}
+        <Notice
+          title="Campaign List Unavailable"
           action={
             <Button
               variant="primary"
@@ -345,7 +345,9 @@ export default function CampaignsListPage(): React.ReactElement {
             </Button>
           }
           data-testid="campaigns-list-error"
-        />
+        >
+          The server campaign list could not be loaded: {campaignListError}
+        </Notice>
       ) : campaigns.length === 0 && campaignListOmissions.length === 0 ? (
         <EmptyState
           icon={
@@ -357,7 +359,7 @@ export default function CampaignsListPage(): React.ReactElement {
               />
             </div>
           }
-          title="No campaigns yet"
+          title="No Campaigns Yet"
           message="Start a new campaign to lead your mercenary company through multi-mission operations"
           action={
             <Button variant="primary" onClick={handleCreateCampaign}>

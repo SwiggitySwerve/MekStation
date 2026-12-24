@@ -3,12 +3,16 @@ import { useStore } from 'zustand';
 
 import type { IMissionReadinessUnitProjection } from '@/lib/campaign/readiness/missionReadinessProjection';
 
+import { CampaignPanel } from '@/components/campaign/CampaignPanel';
+import { CampaignRow } from '@/components/campaign/CampaignRow';
 import { UnitReadinessReasons } from '@/components/campaign/missionLaunchReadinessPanel';
-import { computeDamagePercent } from '@/components/campaign/RosterStateCards';
+import {
+  computeDamagePercent,
+  readinessVariant,
+} from '@/components/campaign/RosterStateCards';
 import {
   Badge,
   Button,
-  Card,
   EmptyState,
   PageLayout,
   StatCard,
@@ -22,24 +26,6 @@ import type {
   CampaignDashboardCampaign,
   CampaignRosterUnit,
 } from './CampaignDashboardPage.types';
-
-import { getReadinessBadge } from './CampaignDashboardPage.utils';
-
-export function CampaignLoadingState(): React.ReactElement {
-  return (
-    <PageLayout title="Campaign" subtitle="Loading campaign..." maxWidth="wide">
-      <div className="animate-pulse">
-        <div className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
-          {[1, 2, 3, 4].map((index) => (
-            <Card key={index} className="h-32">
-              <div className="h-full" />
-            </Card>
-          ))}
-        </div>
-      </div>
-    </PageLayout>
-  );
-}
 
 interface CampaignNotFoundStateProps {
   onCreateCampaign: () => void;
@@ -57,16 +43,8 @@ export function CampaignNotFoundState({
       backLabel="Back to Campaigns"
     >
       <EmptyState
-        icon={
-          <div className="bg-surface-raised/50 mx-auto flex h-16 w-16 items-center justify-center rounded-full">
-            <AppIcon
-              name="warning"
-              size="feature"
-              className="text-text-theme-muted"
-            />
-          </div>
-        }
-        title="Campaign not found"
+        icon={<AppIcon name="warning" size="feature" />}
+        title="Campaign Not Found"
         message="No campaign is currently loaded. Create a new campaign to get started."
         action={
           <Button variant="primary" onClick={onCreateCampaign}>
@@ -184,16 +162,11 @@ export function CampaignOperationsCard({
   onGenerateMission,
 }: CampaignOperationsCardProps): React.ReactElement {
   return (
-    <Card className="mb-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-text-theme-primary text-lg font-semibold">
-            Operations
-          </h2>
-          <p className="text-text-theme-secondary text-sm">
-            {missionCount} missions completed
-          </p>
-        </div>
+    <CampaignPanel
+      className="mb-6"
+      title="Operations"
+      note={`${missionCount} missions completed`}
+      actions={
         <Button
           variant="primary"
           onClick={onGenerateMission}
@@ -202,16 +175,17 @@ export function CampaignOperationsCard({
         >
           {isGenerating ? 'Generating...' : 'Generate Mission'}
         </Button>
-      </div>
+      }
+    >
       {readinessSummary ? (
         <p
-          className="text-text-theme-secondary mt-3 text-sm"
+          className="text-text-theme-secondary text-sm"
           data-testid="campaign-operations-readiness-summary"
         >
           {readinessSummary}
         </p>
       ) : null}
-    </Card>
+    </CampaignPanel>
   );
 }
 
@@ -253,32 +227,26 @@ export function CampaignRosterCard({
   readinessByUnitId,
 }: CampaignRosterCardProps): React.ReactElement {
   return (
-    <Card className="mb-6">
-      <h2 className="text-text-theme-primary mb-4 text-lg font-semibold">
-        Roster
-      </h2>
+    <CampaignPanel className="mb-6" title="Roster">
       {units.length === 0 ? (
-        <p className="text-text-theme-muted py-4 text-center text-sm">
-          No units in roster. Create a new campaign with units to get started.
-        </p>
+        <EmptyState
+          title="No Units in Roster"
+          message="Create a new campaign with units to get started."
+        />
       ) : (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
           {units.map((unit) => (
-            <div
+            <CampaignRow
               key={unit.unitId}
-              className={`bg-surface-deep border-border-theme-subtle rounded-lg border p-4 ${
-                unit.readiness === 'Destroyed' ? 'opacity-50' : ''
-              }`}
+              className={unit.readiness === 'Destroyed' ? 'opacity-50' : ''}
               data-testid="roster-unit-card"
-            >
-              <div className="mb-2 flex items-center justify-between">
-                <span className="text-text-theme-primary font-semibold">
-                  {unit.unitName}
-                </span>
-                <Badge variant={getReadinessBadge(unit.readiness)} size="sm">
+              title={unit.unitName}
+              actions={
+                <Badge variant={readinessVariant(unit.readiness)} size="sm">
                   {unit.readiness}
                 </Badge>
-              </div>
+              }
+            >
               <UnitReadinessReasons
                 unitId={unit.unitId}
                 reasons={readinessByUnitId?.get(unit.unitId)?.reasons ?? []}
@@ -286,10 +254,10 @@ export function CampaignRosterCard({
               {unit.readiness === 'Damaged' && (
                 <DashboardRosterUnitDamageBar unitId={unit.unitId} />
               )}
-            </div>
+            </CampaignRow>
           ))}
         </div>
       )}
-    </Card>
+    </CampaignPanel>
   );
 }

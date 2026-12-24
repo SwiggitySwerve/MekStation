@@ -73,7 +73,7 @@ describe('OperationsQueueCard', () => {
     ).toHaveTextContent('Critical');
     expect(
       screen.getByTestId('operations-queue-priority-salvage-review'),
-    ).toHaveTextContent('Needs attention');
+    ).toHaveTextContent('Needs Attention');
 
     expect(
       screen.getByTestId('operations-queue-link-pending-battle-outcomes'),

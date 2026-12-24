@@ -6,7 +6,14 @@ import { useState } from 'react';
 
 import type { ICampaign } from '@/types/campaign/Campaign';
 
-import { PageLayout, Card, EmptyState, Badge } from '@/components/ui';
+import { CampaignPanel } from '@/components/campaign/CampaignPanel';
+import {
+  Badge,
+  EmptyState,
+  LoadingState,
+  PageError,
+  PageLayout,
+} from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
 import {
   CampaignPageFrame,
@@ -29,6 +36,15 @@ interface ForceNodeProps {
   level: number;
 }
 
+const FORMATION_VARIANT: Partial<
+  Record<FormationLevel, 'blue' | 'emerald' | 'yellow' | 'red'>
+> = {
+  [FormationLevel.LANCE]: 'blue',
+  [FormationLevel.COMPANY]: 'emerald',
+  [FormationLevel.BATTALION]: 'yellow',
+  [FormationLevel.REGIMENT]: 'red',
+};
+
 function ForceNode({
   campaign,
   force,
@@ -38,21 +54,6 @@ function ForceNode({
   const [isExpanded, setIsExpanded] = useState(true);
   const hasChildren = force.subForceIds.length > 0;
   const indent = level * 24;
-
-  const getFormationColor = (formationLevel: FormationLevel): string => {
-    switch (formationLevel) {
-      case FormationLevel.LANCE:
-        return 'bg-blue-500/20 text-blue-400';
-      case FormationLevel.COMPANY:
-        return 'bg-green-500/20 text-green-400';
-      case FormationLevel.BATTALION:
-        return 'bg-yellow-500/20 text-yellow-400';
-      case FormationLevel.REGIMENT:
-        return 'bg-red-500/20 text-red-400';
-      default:
-        return 'bg-surface-raised/20 text-text-theme-secondary';
-    }
-  };
 
   return (
     <div>
@@ -80,7 +81,7 @@ function ForceNode({
         </span>
 
         {/* Formation Level Badge */}
-        <Badge className={getFormationColor(force.formationLevel)}>
+        <Badge variant={FORMATION_VARIANT[force.formationLevel] ?? 'slate'}>
           {force.formationLevel}
         </Badge>
 
@@ -137,37 +138,19 @@ export default function ForcesPage(): React.ReactElement {
         subtitle="Loading forces..."
         maxWidth="wide"
       >
-        <div className="animate-pulse">
-          <Card className="h-96">
-            <div className="h-full" />
-          </Card>
-        </div>
+        <LoadingState />
       </PageLayout>
     );
   }
 
-  // Handle campaign not found
   if (!campaign) {
     return (
-      <PageLayout
-        title="Forces (TO&E)"
-        subtitle="Campaign not found"
-        maxWidth="wide"
-      >
-        <EmptyState
-          icon={
-            <div className="bg-surface-raised/50 mx-auto flex h-16 w-16 items-center justify-center rounded-full">
-              <AppIcon
-                name="warning"
-                size="feature"
-                className="text-text-theme-muted"
-              />
-            </div>
-          }
-          title="Campaign not found"
-          message="Return to campaigns list to select a campaign."
-        />
-      </PageLayout>
+      <PageError
+        title="Campaign Not Found"
+        message="Return to campaigns list to select a campaign."
+        backLink="/gameplay/campaigns"
+        backLabel="Back to Campaigns"
+      />
     );
   }
 
@@ -193,20 +176,14 @@ export default function ForcesPage(): React.ReactElement {
               />
             </div>
           }
-          title="No force structure"
+          title="No Force Structure"
           message="This campaign has no force organization defined."
         />
       ) : (
-        <Card>
-          <div className="border-border-theme mb-4 border-b pb-4">
-            <h2 className="text-text-theme-primary text-lg font-semibold">
-              Force Hierarchy
-            </h2>
-            <p className="text-text-theme-secondary mt-1 text-sm">
-              {campaign.forces.size} total forces
-            </p>
-          </div>
-
+        <CampaignPanel
+          title="Force Hierarchy"
+          note={`${campaign.forces.size} total forces`}
+        >
           <div className="space-y-1">
             <ForceNode
               campaign={campaign}
@@ -215,7 +192,7 @@ export default function ForcesPage(): React.ReactElement {
               level={0}
             />
           </div>
-        </Card>
+        </CampaignPanel>
       )}
       {rootForce && <ForceAssignments campaign={campaign} />}
     </CampaignPageFrame>

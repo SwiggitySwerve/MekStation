@@ -1,11 +1,13 @@
 /** The battles a contract offers now, each to fight or to decline. */
-import Link from 'next/link';
 import { useState } from 'react';
 import { useStore } from 'zustand';
 
 import type { IContract } from '@/types/campaign/Mission';
 
-import { Dialog } from '@/components/ui/Dialog';
+import { CampaignFactList } from '@/components/campaign/CampaignFactList';
+import { CampaignLinkButton } from '@/components/campaign/CampaignLinkButton';
+import { Button, ConfirmDialog, Notice } from '@/components/ui';
+import { AppIcon } from '@/components/ui/AppIcon';
 import {
   openBattles,
   refusalCounts,
@@ -47,90 +49,60 @@ export function ContractBattleList({
           return (
             <li
               key={battle.id}
-              className="border-border-theme bg-surface-deep/40 rounded border p-3"
               data-testid={`contract-battle-${battle.id}`}
+              className="border-border-theme-subtle rounded-lg border p-3"
             >
-              <p className="text-text-theme-primary font-medium">
+              <p className="text-text-theme-primary text-sm font-semibold">
                 {name.value}
               </p>
-              <dl className="mt-2 grid grid-cols-1 gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
-                {facts.map(({ label, value }) => (
-                  <div key={label} className="flex justify-between gap-3">
-                    <dt className="text-text-theme-secondary">{label}</dt>
-                    <dd className="text-text-theme-primary text-right">
-                      {value}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-              <div className="mt-3 flex justify-end gap-2">
+              <CampaignFactList className="mt-1 sm:grid-cols-2" facts={facts} />
+              <div className="mt-2 flex justify-end gap-2">
                 {!guest && (
-                  <button
-                    type="button"
-                    className="border-border-theme text-text-theme-secondary hover:bg-surface-raised rounded border px-4 py-2 text-sm font-semibold transition-colors"
+                  <Button
+                    size="sm"
                     onClick={() => setDeclining(battle.id)}
                     data-testid={`contract-battle-decline-${battle.id}`}
                   >
                     Decline
-                  </button>
+                  </Button>
                 )}
-                <Link
+                <CampaignLinkButton
+                  variant="primary"
+                  className="min-h-11"
                   href={`${launchHref}?battle=${encodeURIComponent(battle.id)}`}
-                  className="bg-accent hover:bg-accent/90 text-on-accent rounded px-4 py-2 text-sm font-semibold transition-colors"
                   data-testid={
                     index === 0
                       ? `mission-launch-${contract.id}`
                       : `contract-battle-fight-${battle.id}`
                   }
                 >
+                  <AppIcon name="swords" size="inline" />
                   Fight
-                </Link>
+                </CampaignLinkButton>
               </div>
             </li>
           );
         })}
       </ul>
-      {error && (
-        <p role="alert" className="mt-2 text-sm text-rose-300">
-          {error}
-        </p>
-      )}
-      <Dialog
+      <Notice className="mt-2">{error}</Notice>
+      <ConfirmDialog
         isOpen={declining !== null}
-        onClose={() => setDeclining(null)}
         title="Decline This Battle?"
-        footer={
-          <>
-            <button
-              type="button"
-              className="border-border-theme text-text-theme-secondary hover:bg-surface-raised rounded border px-4 py-2 text-sm font-semibold"
-              onClick={() => setDeclining(null)}
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              className="rounded bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-500"
-              data-testid="contract-battle-decline-confirm"
-              onClick={() => {
-                const result = declineContractBattle(contract.id, declining!);
-                setError(result.applied ? null : (result.reason ?? null));
-                setDeclining(null);
-              }}
-            >
-              Decline Battle
-            </button>
-          </>
-        }
+        confirmLabel="Decline Battle"
+        confirmTestId="contract-battle-decline-confirm"
+        onCancel={() => setDeclining(null)}
+        onConfirm={() => {
+          const result = declineContractBattle(contract.id, declining!);
+          setError(result.applied ? null : (result.reason ?? null));
+          setDeclining(null);
+        }}
       >
-        <p className="text-text-theme-secondary text-sm">
-          {battles.some(
-            (battle) => battle.id === declining && !refusalCounts(battle),
-          )
-            ? 'It does not count against the contract.'
-            : "It counts as a lost battle on this contract and can raise the enemy's morale at the start of the next month."}
-        </p>
-      </Dialog>
+        {battles.some(
+          (battle) => battle.id === declining && !refusalCounts(battle),
+        )
+          ? 'It does not count against the contract.'
+          : "It counts as a lost battle on this contract and can raise the enemy's morale at the start of the next month."}
+      </ConfirmDialog>
     </section>
   );
 }
