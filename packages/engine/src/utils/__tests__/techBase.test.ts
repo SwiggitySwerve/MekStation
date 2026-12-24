@@ -8,7 +8,6 @@ import {
   isMixed,
   getTechBaseBadgeVariant,
   getTechBaseLabel,
-  getTechBaseDisplay,
 } from '../techBase';
 
 describe('techBase utilities', () => {
@@ -129,23 +128,6 @@ describe('techBase utilities', () => {
     it('should be case insensitive', () => {
       expect(getTechBaseLabel('CLAN')).toBe('Clan');
       expect(getTechBaseLabel('inner sphere')).toBe('IS');
-    });
-  });
-
-  describe('getTechBaseDisplay', () => {
-    it('should return both variant and label for Clan', () => {
-      const result = getTechBaseDisplay('Clan');
-      expect(result).toEqual({ variant: 'cyan', label: 'Clan' });
-    });
-
-    it('should return both variant and label for Inner Sphere', () => {
-      const result = getTechBaseDisplay('Inner Sphere');
-      expect(result).toEqual({ variant: 'amber', label: 'IS' });
-    });
-
-    it('should return both variant and label for Mixed', () => {
-      const result = getTechBaseDisplay('Mixed');
-      expect(result).toEqual({ variant: 'slate', label: 'Mixed' });
     });
   });
 });

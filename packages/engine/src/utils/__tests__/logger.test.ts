@@ -12,7 +12,6 @@ import {
   enableDiagnosticCapture,
   getCapturedDiagnostics,
   setDiagnosticContext,
-  withDiagnosticContext,
 } from '../logger';
 
 describe('logger', () => {
@@ -143,28 +142,6 @@ describe('logger', () => {
       });
       expect(second).toMatchObject({ runId: 'run-b' });
       expect(second?.journeyId).toBeUndefined();
-    });
-
-    it('scopes withDiagnosticContext to the callback', () => {
-      disableTestMode();
-      enableDiagnosticCapture();
-
-      withDiagnosticContext({ runId: 'scoped-run' }, () => {
-        logger.diagnostic({
-          level: 'info',
-          service: 'journey.runner',
-          event: 'journey.started',
-        });
-      });
-      logger.diagnostic({
-        level: 'info',
-        service: 'journey.runner',
-        event: 'journey.finished',
-      });
-
-      const [first, second] = getCapturedDiagnostics();
-      expect(first?.runId).toBe('scoped-run');
-      expect(second?.runId).toBeUndefined();
     });
 
     it('bounds diagnostic metadata payloads', () => {

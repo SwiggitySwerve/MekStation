@@ -24,7 +24,6 @@ import {
   decodeBlkUnitTechnology,
   readBlkUnitTechnology,
   toCompoundTechLevel,
-  toSimpleRulesOrdinal,
   type CompoundTechLevel,
   type IUnitTechnologyIdentity,
   type SimpleRulesOrdinal,
@@ -202,14 +201,4 @@ export function getUnitSourceCompoundTechLevel(
   unit: BlkUnitSourceTechnologyInput,
 ): CompoundTechLevel {
   return toCompoundTechLevel(getUnitSourceTechnology(unit));
-}
-
-/**
- * Raw MegaMek `SimpleTechLevel` ordinal (`0..4`) for a BLK handler unit
- * (`SimpleTechLevel.java:46-51,114-122`; `TechConstants.java:90-94`).
- */
-export function getUnitSourceSimpleRulesOrdinal(
-  unit: BlkUnitSourceTechnologyInput,
-): SimpleRulesOrdinal {
-  return toSimpleRulesOrdinal(getUnitSourceCompoundTechLevel(unit));
 }

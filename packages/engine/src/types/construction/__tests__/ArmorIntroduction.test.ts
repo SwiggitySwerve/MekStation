@@ -13,10 +13,10 @@ import {
   javaArmorIntroduction,
   javaArmorTypeIntroduction,
   javaPatchworkArmorIntroduction,
-  javaSupportVehicleBarArmorIntroduction,
   resolveTechProgressionIntroDate,
 } from '../ArmorIntroduction';
 import { javaArmorIntroduction as reexportedJavaArmorIntroduction } from '../ArmorType';
+import { isSupportBarRating } from '../SupportArmorCodes';
 
 describe('ArmorIntroduction API preservation and constants', () => {
   it('re-exports javaArmorIntroduction from ArmorType.ts without breaking identity', () => {
@@ -225,8 +225,8 @@ describe('Support Vehicle BAR source armor codes (43..51, ArmorType.java:1837-20
     [50, 9, 'BAR 9 Armor', 2415],
     [51, 10, 'BAR 10 Armor', 2415],
   ] as const)(
-    'code=%i (BAR %i) resolves in ArmorType.of and svArmor helper -> %s (%i)',
-    (code, bar, name, year) => {
+    'code=%i (BAR %i) resolves in ArmorType.of -> %s (%i)',
+    (code, _bar, name, year) => {
       expect(javaArmorTypeIntroduction(code, false, false, false)).toEqual({
         name,
         year,
@@ -235,22 +235,13 @@ describe('Support Vehicle BAR source armor codes (43..51, ArmorType.java:1837-20
         name,
         year,
       });
-      expect(javaSupportVehicleBarArmorIntroduction(bar, false, false)).toEqual(
-        { name, year },
-      );
     },
   );
 
-  it('returns undefined for out-of-range BAR values', () => {
-    expect(
-      javaSupportVehicleBarArmorIntroduction(1, false, false),
-    ).toBeUndefined();
-    expect(
-      javaSupportVehicleBarArmorIntroduction(11, false, false),
-    ).toBeUndefined();
-    expect(
-      javaSupportVehicleBarArmorIntroduction(2.5, false, false),
-    ).toBeUndefined();
+  it('rejects out-of-range BAR values', () => {
+    expect(isSupportBarRating(1)).toBe(false);
+    expect(isSupportBarRating(11)).toBe(false);
+    expect(isSupportBarRating(2.5)).toBe(false);
   });
 });
 

@@ -9,7 +9,6 @@ import type {
 import {
   buildCommitDiagnosticMetadata,
   buildPreviewDiagnosticMetadata,
-  canCommitPreview,
   previewHasBlockingReasons,
   projectCommandResultForPlayer,
 } from '../commandScreenProjection';
@@ -96,11 +95,10 @@ const makeCommit = (
 });
 
 describe('command screen projection helpers', () => {
-  it('allows a legal ready preview to commit', () => {
+  it('reports no blocking reason for a legal ready preview', () => {
     const preview = makePreview();
 
     expect(previewHasBlockingReasons(preview)).toBe(false);
-    expect(canCommitPreview(preview)).toBe(true);
     expect(buildPreviewDiagnosticMetadata(preview)).toMatchObject({
       domain: 'combat',
       commandId: 'movement.walk',
@@ -113,7 +111,7 @@ describe('command screen projection helpers', () => {
     });
   });
 
-  it('blocks an illegal preview before commit', () => {
+  it('reports a blocking reason for an illegal preview', () => {
     const preview = makePreview({
       isLegal: false,
       status: 'blocked',
@@ -121,22 +119,15 @@ describe('command screen projection helpers', () => {
     });
 
     expect(previewHasBlockingReasons(preview)).toBe(true);
-    expect(canCommitPreview(preview)).toBe(false);
   });
 
   it('treats stale previews as drift-risk rejections', () => {
-    const preview = makePreview({
-      isLegal: true,
-      status: 'stale',
-      reasons: [reason('preview-state-stale', 'stale')],
-    });
     const commit = makeCommit({
       status: 'drift',
       rejectionReason: reason('preview-state-stale', 'stale'),
       diagnosticEvent: 'command_commit_drift_detected',
     });
 
-    expect(canCommitPreview(preview)).toBe(false);
     expect(buildCommitDiagnosticMetadata(commit)).toMatchObject({
       status: 'drift',
       reasonCodes: ['preview-state-stale'],

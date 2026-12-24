@@ -68,23 +68,6 @@ export function getTechBaseLabel(techBaseName: string): string {
 }
 
 /**
- * Get both badge variant and label for a tech base
- * Convenience function to avoid duplicate normalization
- *
- * @param techBaseName - The tech base name
- * @returns Object with variant and label
- */
-export function getTechBaseDisplay(techBaseName: string): {
-  variant: TechBaseBadgeVariant;
-  label: string;
-} {
-  return {
-    variant: getTechBaseBadgeVariant(techBaseName),
-    label: getTechBaseLabel(techBaseName),
-  };
-}
-
-/**
  * True when the technology units state includes Inner Sphere and Clan, whether
  * across units or inside one Mixed unit.
  */

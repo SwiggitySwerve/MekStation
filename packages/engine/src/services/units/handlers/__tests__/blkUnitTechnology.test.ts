@@ -23,6 +23,7 @@ import {
   UnitTechnologyDecodeError,
   decodeBlkUnitTechnology,
   toCompoundTechLevel,
+  toSimpleRulesOrdinal,
   type CompoundTechLevel,
   type IUnitTechnologyIdentity,
   type SimpleRulesOrdinal,
@@ -36,7 +37,6 @@ import { createAerospaceHandler } from '../AerospaceUnitHandler';
 import { createBattleArmorHandler } from '../BattleArmorUnitHandler';
 import {
   getUnitSourceCompoundTechLevel,
-  getUnitSourceSimpleRulesOrdinal,
   getUnitSourceTechnology,
 } from '../blkUnitTechnology';
 import { createConventionalFighterHandler } from '../ConventionalFighterUnitHandler';
@@ -322,7 +322,9 @@ describe('P2 native BLK source technology (BLKFile.java:654-742)', () => {
         expect(unit.techBase).toBe(expectedIdentity.chassisTechBase);
         expect(getUnitSourceTechnology(unit)).toEqual(expectedIdentity);
         expect(getUnitSourceCompoundTechLevel(unit)).toBe(expectedCompound);
-        expect(getUnitSourceSimpleRulesOrdinal(unit)).toBe(expectedOrdinal);
+        expect(toSimpleRulesOrdinal(getUnitSourceCompoundTechLevel(unit))).toBe(
+          expectedOrdinal,
+        );
       },
     );
   });

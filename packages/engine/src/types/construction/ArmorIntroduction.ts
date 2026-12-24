@@ -16,9 +16,7 @@
 import { RulesLevel } from '../enums/RulesLevel';
 import {
   JAVA_SV_BAR_MAX_CODE,
-  isSupportBarRating,
   isSupportBarArmorCode,
-  barArmorTypeCode,
 } from './SupportArmorCodes';
 
 /** ITechnology.java:54 (pre-spaceflight baseline). */
@@ -387,24 +385,6 @@ export function javaArmorTypeIntroduction(
 }
 
 /**
- * Support Vehicle BAR 2..10 introduction date via ArmorType.svArmor(bar)
- * (ArmorType.java:92-94, :1837-2063). Returns undefined outside integer 2..10.
- */
-export function javaSupportVehicleBarArmorIntroduction(
-  bar: number,
-  clanUnit: boolean,
-  mixed: boolean,
-): JavaArmorIntroductionResult | undefined {
-  if (!isSupportBarRating(bar)) return undefined;
-  return javaArmorTypeIntroduction(
-    barArmorTypeCode(bar),
-    false,
-    clanUnit,
-    mixed,
-  );
-}
-
-/**
  * Patchwork armor introduction date from Entity.getPatchworkArmorAdvancement()
  * (Entity.java:1819-1829,1884-1886; TestEntity.hasIncorrectIntroYear:1517-1525).
  */
@@ -430,7 +410,7 @@ export function javaPatchworkArmorIntroduction(
  * Java resolves `EquipmentType.get(EquipmentType.getArmorTypeName(code, clanArmor))`
  * and skips unregistered names: Standard (0), Patchwork (7; use
  * javaPatchworkArmorIntroduction + per-location lookups), SV BAR 2..10 (43..51;
- * use javaArmorTypeIntroduction or javaSupportVehicleBarArmorIntroduction), and
+ * use javaArmorTypeIntroduction), and
  * unregistered side prefixes (except code 34, which registers "Clan BA Stealth
  * (Prototype)" at ArmorType.java:1544). Code 14 collides with Industrial
  * Structure (MiscType.java:9960-9980, 2300) in EquipmentType.get.

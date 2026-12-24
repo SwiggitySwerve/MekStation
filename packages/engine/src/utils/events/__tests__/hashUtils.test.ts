@@ -2,47 +2,17 @@
  * Tests for Hash Utilities
  */
 
-import {
-  EventCategory,
-  type IBaseEvent,
-  type IEventChunk,
-} from '@/types/events';
+import { EventCategory, type IBaseEvent } from '@/types/events';
 
-import { createEvent, resetSequence } from '../eventFactory';
+import { resetSequence } from '../eventFactory';
 // Jest globals are available
 import {
   toCanonicalJson,
   sha256Sync,
-  hashChunk,
   hashEvent,
   hashEvents,
   hashState,
-  verifyChainIntegrity,
-  verifyChunk,
 } from '../hashUtils';
-
-function createChunk({
-  events,
-  previousHash,
-}: {
-  events: readonly IBaseEvent[];
-  previousHash: string | null;
-}): IEventChunk {
-  const chunk: Omit<IEventChunk, 'hash'> = {
-    chunkId: `chunk-${events[0].id}`,
-    sequenceRange: { from: events[0].sequence, to: events[0].sequence },
-    timeRange: { from: events[0].timestamp, to: events[0].timestamp },
-    events,
-    summary: {
-      eventCount: events.length,
-      eventTypes: {},
-      unitsInvolved: [],
-      pilotsInvolved: [],
-    },
-    previousHash,
-  };
-  return { ...chunk, hash: hashChunk(chunk) };
-}
 
 describe('toCanonicalJson', () => {
   it('should sort object keys alphabetically', () => {
@@ -224,122 +194,10 @@ describe('hashState', () => {
     const state2 = { b: 2, a: 1 };
     expect(hashState(state1)).toBe(hashState(state2));
   });
-});
 
-describe('verifyChainIntegrity', () => {
-  beforeEach(() => {
-    resetSequence();
-  });
-
-  it('should pass for valid chain', () => {
-    const events1 = [
-      createEvent({
-        category: EventCategory.Game,
-        type: 'e1',
-        payload: {},
-        context: {},
-      }),
-    ];
-    const chunk1 = createChunk({ events: events1, previousHash: null });
-
-    const events2 = [
-      createEvent({
-        category: EventCategory.Game,
-        type: 'e2',
-        payload: {},
-        context: {},
-      }),
-    ];
-    const chunk2 = createChunk({ events: events2, previousHash: chunk1.hash });
-
-    const result = verifyChainIntegrity([chunk1, chunk2]);
-    expect(result.valid).toBe(true);
-  });
-
-  it('should fail for broken chain', () => {
-    const events1 = [
-      createEvent({
-        category: EventCategory.Game,
-        type: 'e1',
-        payload: {},
-        context: {},
-      }),
-    ];
-    const chunk1 = createChunk({ events: events1, previousHash: null });
-
-    const events2 = [
-      createEvent({
-        category: EventCategory.Game,
-        type: 'e2',
-        payload: {},
-        context: {},
-      }),
-    ];
-    const chunk2 = createChunk({ events: events2, previousHash: 'wrong-hash' });
-
-    const result = verifyChainIntegrity([chunk1, chunk2]);
-    expect(result.valid).toBe(false);
-    expect(result.brokenAtIndex).toBe(1);
-  });
-
-  it('should pass for empty array', () => {
-    const result = verifyChainIntegrity([]);
-    expect(result.valid).toBe(true);
-  });
-
-  it('should fail if first chunk has non-null previousHash', () => {
-    const events = [
-      createEvent({
-        category: EventCategory.Game,
-        type: 'e1',
-        payload: {},
-        context: {},
-      }),
-    ];
-    const chunk = createChunk({ events, previousHash: 'some-hash' });
-
-    const result = verifyChainIntegrity([chunk]);
-    expect(result.valid).toBe(false);
-    expect(result.brokenAtIndex).toBe(0);
-  });
-});
-
-describe('verifyChunk', () => {
-  beforeEach(() => {
-    resetSequence();
-  });
-
-  it('should pass for unmodified chunk', () => {
-    const events = [
-      createEvent({
-        category: EventCategory.Game,
-        type: 'test',
-        payload: { data: 'test' },
-        context: { gameId: 'g1' },
-      }),
-    ];
-    const chunk = createChunk({ events, previousHash: null });
-
-    expect(verifyChunk(chunk)).toBe(true);
-  });
-
-  it('should fail for tampered chunk', () => {
-    const events = [
-      createEvent({
-        category: EventCategory.Game,
-        type: 'test',
-        payload: { data: 'test' },
-        context: { gameId: 'g1' },
-      }),
-    ];
-    const chunk = createChunk({ events, previousHash: null });
-
-    // Tamper with the chunk
-    const tampered: IEventChunk = {
-      ...chunk,
-      summary: { ...chunk.summary, eventCount: 999 },
-    };
-
-    expect(verifyChunk(tampered)).toBe(false);
+  it('should change when a nested value changes', () => {
+    const state = { units: ['u1'], summary: { eventCount: 1 } };
+    const tampered = { units: ['u1'], summary: { eventCount: 999 } };
+    expect(hashState(tampered)).not.toBe(hashState(state));
   });
 });

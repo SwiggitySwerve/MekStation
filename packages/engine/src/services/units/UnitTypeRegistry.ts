@@ -172,30 +172,5 @@ export function resetUnitTypeRegistry(): void {
   unitTypeRegistryFactory.reset();
 }
 
-/**
- * Helper to register a handler
- */
-export function registerUnitTypeHandler<T extends IBaseUnit>(
-  handler: IUnitTypeHandler<T>,
-): void {
-  getUnitTypeRegistry().register(handler);
-}
-
-/**
- * Helper to get a handler
- */
-export function getUnitTypeHandler(
-  unitType: UnitType,
-): IUnitTypeHandler | undefined {
-  return getUnitTypeRegistry().getHandler(unitType);
-}
-
-/**
- * Helper to check if a unit type is supported
- */
-export function isUnitTypeSupported(unitType: UnitType): boolean {
-  return getUnitTypeRegistry().isRegistered(unitType);
-}
-
 // Export the internal class for testing
 export { UnitTypeRegistry };

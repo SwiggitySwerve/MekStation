@@ -257,12 +257,3 @@ export function calculateStructuralWeight(config: MechBuildConfig): number {
     calculateArmorWeight(config.totalArmorPoints, config.armorType),
   ).weights.totalStructuralWeight;
 }
-
-/**
- * Calculate remaining tonnage for weapons/equipment
- */
-export function calculateRemainingTonnage(config: MechBuildConfig): number {
-  const structuralWeight = calculateStructuralWeight(config);
-  const remaining = tonnageDifference(config.tonnage, structuralWeight);
-  return Number.isFinite(remaining) ? Math.max(0, remaining) : Number.NaN;
-}

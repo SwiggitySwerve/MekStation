@@ -5,7 +5,6 @@ import {
   calculateDefensiveBV,
   calculateOffensiveBV,
   calculateTotalBV,
-  getBVBreakdown,
   SPEED_FACTORS,
   calculateOffensiveBVWithHeatTracking,
   calculateOffensiveSpeedFactor,
@@ -94,7 +93,7 @@ describe('battleValueCalculations', () => {
     });
   });
 
-  describe('calculateTotalBV() and getBVBreakdown()', () => {
+  describe('calculateTotalBV()', () => {
     const config = {
       totalArmorPoints: 120,
       totalStructurePoints: 60,
@@ -292,14 +291,6 @@ describe('battleValueCalculations', () => {
           expect(result.totalOffensiveBV).toBeCloseTo(621.98, 0);
         });
       });
-    });
-
-    it('should provide a consistent breakdown', () => {
-      const breakdown = getBVBreakdown(config);
-      expect(breakdown.defensiveBV).toBeGreaterThanOrEqual(0);
-      expect(breakdown.offensiveBV).toBeGreaterThan(0);
-      expect(breakdown.speedFactor).toBeGreaterThan(1);
-      expect(breakdown.totalBV).toBe(calculateTotalBV(config));
     });
   });
 
@@ -2109,27 +2100,6 @@ describe('battleValueCalculations', () => {
       });
 
       expect(standardBV).toBe(baseBV);
-    });
-
-    it('should apply cockpit modifier in getBVBreakdown', () => {
-      const baseConfig = {
-        totalArmorPoints: 100,
-        totalStructurePoints: 50,
-        tonnage: 50,
-        heatSinkCapacity: 10,
-        walkMP: 5,
-        runMP: 8,
-        jumpMP: 0,
-        weapons: [{ id: 'medium-laser' }],
-      };
-
-      const baseBreakdown = getBVBreakdown(baseConfig);
-      const smallBreakdown = getBVBreakdown({
-        ...baseConfig,
-        cockpitType: 'small' as CockpitType,
-      });
-
-      expect(smallBreakdown.totalBV).toBeLessThan(baseBreakdown.totalBV);
     });
   });
 

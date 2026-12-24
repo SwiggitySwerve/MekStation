@@ -168,7 +168,8 @@ locations for Tank, six for SuperHeavyTank/LargeSupportTank, plus installed
 turrets and a VTOL rotor. Zero armor does not remove a location. Handlers and
 the contract adapter preserve the source layout before fixed-key armor maps
 add placeholder locations; legacy inputs fall back to chassis/turret metadata.
-The construction weight/maximum-armor table has a separate contract.
+Construction structure weight has a separate contract
+(`computeVehicleStructureWeight`).
 
 `vehicleStructureBVType` transports numeric structure codes to the existing
 shared `getStructureBVMultiplier` table: industrial/composite 0.5, reinforced

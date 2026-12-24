@@ -15,7 +15,6 @@ import {
 import {
   initializeUnitTypeHandlers,
   resetHandlerInitialization,
-  getSupportedUnitTypes,
 } from '../initializeHandlers';
 // ============================================================================
 // Test Setup

@@ -1,6 +1,5 @@
 import type {
   CommandCommitStatus,
-  CommandPreviewStatus,
   ICommandCommitResult,
   ICommandDiagnosticMetadata,
   ICommandPreview,
@@ -15,13 +14,6 @@ const BLOCKING_REASON_KINDS = new Set<ICommandReason['kind']>([
   'manual-takeover',
 ]);
 
-const NON_COMMITTABLE_PREVIEW_STATUSES = new Set<CommandPreviewStatus>([
-  'blocked',
-  'requires-manual-takeover',
-  'stale',
-  'unsupported',
-]);
-
 const NON_SUCCESS_COMMIT_STATUSES = new Set<CommandCommitStatus>([
   'rejected',
   'drift',
@@ -33,16 +25,6 @@ export function previewHasBlockingReasons(
 ): boolean {
   return preview.reasons.some((reason) =>
     BLOCKING_REASON_KINDS.has(reason.kind),
-  );
-}
-
-export function canCommitPreview(
-  preview: Pick<ICommandPreview, 'isLegal' | 'status' | 'reasons'>,
-): boolean {
-  return (
-    preview.isLegal &&
-    !NON_COMMITTABLE_PREVIEW_STATUSES.has(preview.status) &&
-    !previewHasBlockingReasons(preview)
   );
 }
 

@@ -7,14 +7,11 @@ import {
   detectAmmoSubType,
   getAmmoColors,
   getCategoryColors,
-  getCategoryBadgeVariant,
-  getCategoryLabel,
   getCategorySlotClasses,
   getCategoryIndicatorClass,
   getCategoryAccentClass,
   getEquipmentAccentClasses,
   classifyEquipmentByName,
-  getEquipmentSlotClassesByName,
 } from '@/utils/colors/equipmentColors';
 
 describe('EquipmentColors Utility', () => {
@@ -53,24 +50,6 @@ describe('EquipmentColors Utility', () => {
       const colors = getCategoryColors(EquipmentCategory.ENERGY_WEAPON);
       expect(colors.label).toBe('Energy');
       expect(colors.slotBg).toContain('yellow');
-    });
-  });
-
-  describe('getCategoryBadgeVariant', () => {
-    it('should return correct badge variant', () => {
-      expect(getCategoryBadgeVariant(EquipmentCategory.ENERGY_WEAPON)).toBe(
-        'yellow',
-      );
-      expect(getCategoryBadgeVariant(EquipmentCategory.BALLISTIC_WEAPON)).toBe(
-        'red',
-      );
-    });
-  });
-
-  describe('getCategoryLabel', () => {
-    it('should return correct label', () => {
-      expect(getCategoryLabel(EquipmentCategory.ENERGY_WEAPON)).toBe('Energy');
-      expect(getCategoryLabel(EquipmentCategory.AMMUNITION)).toBe('Ammo');
     });
   });
 
@@ -170,18 +149,6 @@ describe('EquipmentColors Utility', () => {
       expect(classifyEquipmentByName('Random Widget')).toBe(
         EquipmentCategory.MISC_EQUIPMENT,
       );
-    });
-  });
-
-  describe('getEquipmentSlotClassesByName', () => {
-    it('should return correct classes for heat sinks', () => {
-      const classes = getEquipmentSlotClassesByName('Heat Sink');
-      expect(classes).toContain(HEATSINK_COLORS.slotBg);
-    });
-
-    it('should return correct classes for weapons', () => {
-      const classes = getEquipmentSlotClassesByName('Medium Laser');
-      expect(classes).toContain('bg-yellow-600');
     });
   });
 

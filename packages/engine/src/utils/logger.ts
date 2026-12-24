@@ -181,15 +181,3 @@ export function setDiagnosticContext(
 export function clearDiagnosticContext(): void {
   diagnosticContext = {};
 }
-
-export function withDiagnosticContext<T>(
-  context: IDiagnosticLogContext,
-  callback: () => T,
-): T {
-  const restore = setDiagnosticContext(context);
-  try {
-    return callback();
-  } finally {
-    restore();
-  }
-}
