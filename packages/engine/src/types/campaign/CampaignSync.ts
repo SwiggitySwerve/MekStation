@@ -71,6 +71,14 @@ export interface ICampaignAcceptedContract {
   readonly employerFactionId: string;
 }
 
+/** Who commands one force and which company it is in. */
+export interface ICampaignForceCommand {
+  /** The player's chosen commander; absent when rank decides. */
+  readonly commanderId?: string;
+  /** The company the force is in; absent outside a company. */
+  readonly parentForceId?: string;
+}
+
 /**
  * The host's authoritative campaign ledger state. This is the single
  * source of truth a `CampaignMatchHost` validates intents against, the
@@ -94,6 +102,12 @@ export interface ICampaignAuthoritativeState {
   readonly rosterUnits: Readonly<Record<string, ICampaignRosterUnit>>;
   /** Deterministic `forceId -> unitIds` membership. */
   readonly forceUnits?: Readonly<Record<string, readonly string[]>>;
+  /**
+   * `forceId -> command`, for forces with a chosen commander or inside a
+   * company. A state whose campaign never had either omits the key; `{}`
+   * says that there is none now.
+   */
+  readonly forceCommand?: Readonly<Record<string, ICampaignForceCommand>>;
   /** Hired pilots, keyed by `pilotId`. */
   readonly pilots: Readonly<Record<string, ICampaignRosterPilot>>;
   /** Accepted contracts, keyed by `contractId`. */
@@ -669,7 +683,9 @@ export type CampaignIntentRejectionReason =
   /** The offer lapsed before the authoritative campaign date. */
   | 'offer-expired'
   /** The player declined this contract offer; it cannot be signed. */
-  | 'offer-declined';
+  | 'offer-declined'
+  /** A journey to a system closed to the company (starmap/systemAccess). */
+  | 'system-closed';
 
 /**
  * The result of validating one campaign intent against authoritative

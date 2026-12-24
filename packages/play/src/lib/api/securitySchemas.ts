@@ -170,6 +170,17 @@ const CampaignAuthoritativeStateSchema = z
     forceUnits: z
       .record(z.string(), z.array(MultiplayerEntityIdSchema))
       .optional(),
+    forceCommand: z
+      .record(
+        z.string(),
+        z
+          .object({
+            commanderId: MultiplayerEntityIdSchema.optional(),
+            parentForceId: MultiplayerEntityIdSchema.optional(),
+          })
+          .strict(),
+      )
+      .optional(),
     pilots: z.record(z.string(), CampaignRosterPilotSchema),
     contracts: z.record(z.string(), CampaignAcceptedContractSchema),
     factionStanding: z.record(z.string(), z.number().finite()),
