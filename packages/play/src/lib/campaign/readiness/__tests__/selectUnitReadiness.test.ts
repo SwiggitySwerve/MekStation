@@ -200,7 +200,8 @@ describe('derived readiness', () => {
       },
     });
     expect(result.status).toBe(
-      status === 'queued'
+      // Only work a tech is doing keeps the unit home; missing parts do not.
+      status === 'queued' || status === 'parts-needed'
         ? 'risky'
         : status === 'completed' || status === 'cancelled'
           ? 'eligible'
@@ -217,7 +218,7 @@ describe('derived readiness', () => {
         unit: assigned,
         pilot,
         campaign: { repairQueue: [] },
-        repairTickets: [{ ...ticket, status: 'parts-needed' }],
+        repairTickets: [{ ...ticket, status: 'in-progress' }],
       }).status,
     ).toBe('eligible');
   });

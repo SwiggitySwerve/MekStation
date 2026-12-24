@@ -378,16 +378,19 @@ function buildDeadlineWarnings(
 function buildProgressSummary(
   events: readonly IDayEvent[],
 ): IStarmapProgressSummary {
+  // A day event is raised once a job a day, so units are counted by id.
+  const units = (type: string): number =>
+    new Set(
+      events
+        .filter((event) => event.type === type)
+        .map((event) => event.data?.unitId),
+    ).size;
   return {
-    repairProgressEvents: events.filter(
-      (event) => event.type === 'repair_progress',
-    ).length,
+    repairProgressUnits: units('repair_progress'),
     repairCompletedEvents: events.filter(
       (event) => event.type === 'repair_completed',
     ).length,
-    repairBlockedEvents: events.filter(
-      (event) => event.type === 'repair_blocked',
-    ).length,
+    repairBlockedUnits: units('repair_blocked'),
     medicalProjection: 'external-roster',
     medicalSummary:
       'Pilots recover during the journey; this estimate does not show it.',

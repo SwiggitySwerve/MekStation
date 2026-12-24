@@ -178,7 +178,7 @@ describe('co-op mission create refusals leave durable state unchanged', () => {
                 source: 'combat',
                 matchId: null,
                 createdAt: FIXTURE_AT,
-                status: 'parts-needed',
+                status: 'in-progress',
               },
             ],
           },

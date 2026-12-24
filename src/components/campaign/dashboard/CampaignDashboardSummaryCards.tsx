@@ -57,7 +57,7 @@ export function ForceCounts({
       page: 'repair-bay',
       icon: 'equipment',
       word: 'in repair',
-      count: snapshot.repairQueueDepth,
+      count: snapshot.unitsInRepair,
     },
   ];
   return (

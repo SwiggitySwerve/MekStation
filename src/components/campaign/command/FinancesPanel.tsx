@@ -25,6 +25,7 @@ import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
 import { Badge, Button, Disclosure, EmptyState, Input } from '@/components/ui';
 import { KindSign, type LogKind } from '@/components/ui/LogKind';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
+import { displayPartNames } from '@/lib/campaign/repair/partDisplayName';
 import { computeDailyRepayment } from '@/types/campaign/CampaignLoan';
 import {
   displayTransactionType,
@@ -142,7 +143,7 @@ function groupLedger(
 
 /** What was paid for: older entries repeat their own amount at the end. */
 function purpose({ description, amount }: Transaction): string {
-  const text = withWholeCBills(description);
+  const text = displayPartNames(withWholeCBills(description));
   const repeated = `: ${amount.format()}`;
   return text.endsWith(repeated) ? text.slice(0, -repeated.length) : text;
 }

@@ -28,8 +28,9 @@ combat flag, ticket, or journal event.
   or contradictory evidence does not establish recovery.
 - An armor-only damaged cache is retained when no maxima can disprove it.
 - Canonical repair queues precede projected bay caches. Repair activity uses
-  `isActiveRepairTicket`; terminal tickets contribute nothing. In-progress and
-  parts-needed work block; queued work warns, preserving K7's distinction.
+  `isActiveRepairTicket`; terminal tickets contribute nothing. Work a tech
+  has started blocks. Queued work and work that waits for parts only warn: what
+  a unit lacks keeps it home through `whyUnitStaysHome`, not through its tickets.
 - Pilot availability uses `isRosterPilotDeployable`, including K1's legacy
   departure markers. A required pilot must be assigned and present.
 - In-progress refits block deployment. Proposed and terminal refit orders do
@@ -79,6 +80,10 @@ MekHQ `e7adc2c6f3b17ec8ad243d30843e22207fe935e4`,
 
 - `checkDeployment`, lines 1660–1691: functional unit, required crew, no active
   refit; vehicle and BattleArmor crew checks are specific to those unit types.
+  It never asks about repairs or parts.
+- `isUnderRepair`, line 8797: a tech works on the unit. Only the automatic
+  choice of units passes such a unit over (`ContractAutomation.java:273`).
+  MekStation keeps it home everywhere.
 - `isFunctional`, lines 1012–1066: actual entity damage determines function.
 - `isRepairable`, lines 1073–1100: repairability differs from functionality.
 - `isAvailable`, lines 379–380: transit, deployment, refit, and mothball state

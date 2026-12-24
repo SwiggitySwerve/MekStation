@@ -83,11 +83,6 @@ export interface ISelectUnitReadinessInput {
   readonly baseCampaignHref?: string;
 }
 
-const BLOCKING_REPAIR_STATUSES = new Set<IRepairBayItem['status']>([
-  'in-progress',
-  'parts-needed',
-]);
-
 function repairDetailHref(
   baseCampaignHref: string | undefined,
   unitId: string,
@@ -184,8 +179,8 @@ export function selectUnitReadiness({
       subjectId: unit.unitId,
       message: 'Unit is missing from the authoritative roster.',
     });
-  const blockingRepairTickets = repairTickets.filter((ticket) =>
-    BLOCKING_REPAIR_STATUSES.has(ticket.status),
+  const blockingRepairTickets = repairTickets.filter(
+    (ticket) => ticket.status === 'in-progress',
   );
   const staysHome = state && whyUnitStaysHome(state, maxima);
   if (readiness === 'Destroyed') {

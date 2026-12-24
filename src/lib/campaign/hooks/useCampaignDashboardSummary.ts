@@ -50,7 +50,10 @@ export interface IForceSnapshotSummary {
   readonly mechCount: number;
   readonly pilotCount: number;
   readonly injuredPilotCount: number;
+  /** Open repair tickets. */
   readonly repairQueueDepth: number;
+  /** Units with at least one open repair ticket. */
+  readonly unitsInRepair: number;
 }
 
 /**
@@ -273,20 +276,23 @@ export function extractForceSnapshot(
       pilotCount: 0,
       injuredPilotCount: 0,
       repairQueueDepth: 0,
+      unitsInRepair: 0,
     };
   }
   const extended = campaign as ICampaign & {
-    repairBay?: { tickets?: readonly unknown[] };
+    repairBay?: { tickets?: readonly { readonly unitId: string }[] };
   };
   const rootForce = campaign.forces.get(campaign.rootForceId);
+  const openTickets =
+    campaign.repairQueue?.filter(isActiveRepairTicket) ??
+    extended.repairBay?.tickets ??
+    [];
   return {
     mechCount: rootForce ? getAllUnits(rootForce, campaign.forces).length : 0,
     pilotCount: rosterPilots.length,
     injuredPilotCount: rosterPilots.filter(isRosterPilotRecovering).length,
-    repairQueueDepth:
-      campaign.repairQueue?.filter(isActiveRepairTicket).length ??
-      extended.repairBay?.tickets?.length ??
-      0,
+    repairQueueDepth: openTickets.length,
+    unitsInRepair: new Set(openTickets.map(({ unitId }) => unitId)).size,
   };
 }
 
