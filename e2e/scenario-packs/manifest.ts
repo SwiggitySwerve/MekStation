@@ -141,8 +141,8 @@ export const SCENARIO_PACK_MANIFEST: readonly ManifestEntry[] = [
     payloadPath: 'campaign/maintenance-repairbay.campaign.json',
     provenance: {
       genesisSource: 'fast-forward:maintenance-repairbay',
-      mintedAt: '2026-12-24T12:27:02.953Z',
-      baseCommit: 'fc4d977bc6403ad30dd904e47f35d970f8c5f343',
+      mintedAt: '2026-12-24T13:25:29.394Z',
+      baseCommit: 'c663b73bf87f3707124fd95d0c424eb3e970cbd0',
     },
     pins: { schemaVersion: 2 },
     // Design D8 — the repair-bay projection is populated only by the
