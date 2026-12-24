@@ -52,6 +52,7 @@ const ORDER_ROWS: Readonly<
   'start-up': { sign: 'power', text: 'Started up' },
   dodge: { sign: 'shield', text: 'Dodging', result: 'TN +2' },
   'clear-jam': { text: 'Jam: clearing' },
+  detonate: { sign: 'ammo-explosion', text: 'Implants detonate' },
 };
 
 const EMP_RESULT: Readonly<

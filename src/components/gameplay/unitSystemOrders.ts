@@ -76,6 +76,11 @@ export const UNIT_ORDER_TEXT: Readonly<
     detail:
       'It may then walk or stand still, but not run or jump. It makes no attacks this turn and rolls to free each jammed Rotary autocannon.',
   },
+  detonate: {
+    label: 'Detonate Implants',
+    detail:
+      "Every trooper goes before this turn's fire and the unit is destroyed. A platoon also damages every unit in its hex, friend or foe.",
+  },
 };
 
 export const stealthArmorOrder = (order: 'on' | 'off') => ({

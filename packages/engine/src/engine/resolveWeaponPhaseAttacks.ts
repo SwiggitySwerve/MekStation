@@ -8,12 +8,16 @@ import { diceRollerFromD6 } from '@/utils/gameplay/diceTypes';
 import { resolveAllAttacks } from '@/utils/gameplay/gameSession';
 import { resolveAntiMekOrders } from '@/utils/gameplay/gameSessionPhysical';
 import { applyChangedSessionTerrain } from '@/utils/gameplay/sessionTerrain';
+import {
+  appendImplantReactions,
+  resolveDetonations,
+} from '@/utils/gameplay/suicideImplants';
 
 /**
- * Shared commit point for interactive and complete-game weapon phases: leg
- * attacks, the volleys, the damage of squads already attached, then the squads
- * that attach or let go. A squad that attaches now does its damage from the
- * next turn on.
+ * Shared commit point for interactive and complete-game weapon phases:
+ * detonated implants, leg attacks, the volleys, the damage of squads already
+ * attached, the squads that attach or let go, then what the phase's dead set
+ * off. A squad that attaches now does its damage from the next turn on.
  */
 export function resolveWeaponPhaseAttacks(
   session: IGameSession,
@@ -35,8 +39,18 @@ export function resolveWeaponPhaseAttacks(
       diceRoller ?? diceRollerFromD6(d6Roller),
       grid,
     );
-  const struck = antiMek(session, 'legs');
+  const dice = { d6Roller, grid };
+  const detonated = resolveDetonations(session, dice);
+  const struck = antiMek(detonated, 'legs');
   const resolved = resolveAllAttacks(struck, diceRoller, weaponRosters, grid);
-  applyChangedSessionTerrain(grid, struck, resolved);
-  return antiMek(resolveSwarmDamage(resolved, d6Roller, grid), 'swarms');
+  applyChangedSessionTerrain(grid, session, resolved);
+  const swarmed = antiMek(
+    resolveSwarmDamage(resolved, d6Roller, grid),
+    'swarms',
+  );
+  return appendImplantReactions(
+    swarmed,
+    swarmed.events.slice(session.events.length),
+    dice,
+  );
 }

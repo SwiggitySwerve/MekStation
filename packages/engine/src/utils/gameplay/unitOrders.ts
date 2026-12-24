@@ -1,7 +1,7 @@
 /**
  * The orders that change how a unit stands: an ECM suite's mode, the range its
- * Variable Range Targeting is set to, shutting down or starting up, dodging, and
- * clearing a jam. MegaMek 48fcb2f64a1b.
+ * Variable Range Targeting is set to, shutting down or starting up, dodging,
+ * clearing a jam, and setting off suicide implants. MegaMek 48fcb2f64a1b.
  */
 import {
   GameEventType,
@@ -42,6 +42,7 @@ import { UNIT_QUIRK_IDS, hasQuirk } from './quirkModifiers/catalog';
 import { type VariableRangeMode } from './quirkModifiers/types';
 import { shieldStatusLines } from './shields';
 import { shutdownLandingEvents } from './shutdownLanding';
+import { carriesSuicideImplants } from './suicideImplants';
 
 const ECM_ORDER_MODES = {
   ecm: 'ecm',
@@ -110,6 +111,10 @@ function mayOrderECMMode(unit: IUnitGameState, mode: ECMMode): boolean {
  * Clearing a jammed Rotary autocannon is ordered as the unit moves and takes
  * its attacks (MovePathHandler.java:3068). The unit may still walk or stand
  * still (`jamClearingMove.ts`), prone or not, vehicle or 'Mech.
+ *
+ * Suicide implants are an attack of the weapon phase
+ * (FiringDisplay.java:2485-2520). They go off when the phase is resolved
+ * (`suicideImplants.ts`).
  */
 export function mayGiveUnitOrder(
   session: IGameSession,
@@ -179,6 +184,13 @@ function mayOrderInActivation(
           log.currentState.turn,
           unit.id,
         ).length === 0
+      );
+    case 'detonate':
+      return (
+        phase === GamePhase.WeaponAttack &&
+        !unit.destroyed &&
+        !unit.shutdown &&
+        carriesSuicideImplants(unit)
       );
   }
 }
@@ -331,5 +343,8 @@ export function unitAfterOrder(
       return { ...unit, isDodging: true };
     case 'clear-jam':
       return { ...unit, clearingJams: true };
+    // Its record is what the weapon phase reads.
+    case 'detonate':
+      return unit;
   }
 }

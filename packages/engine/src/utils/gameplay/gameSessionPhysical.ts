@@ -78,6 +78,7 @@ import {
   physicalResolutionStarted,
   isEarlyPhysical,
 } from './physicalTiming';
+import { appendImplantReactions } from './suicideImplants';
 
 type PhysicalAttackRestrictionResolver = (
   input: IPhysicalAttackInput,
@@ -360,9 +361,14 @@ export function resolveAllPhysicalAttacks(
         diceRoller,
         grid,
       );
-  return dislodgeFromDownedFlyers(
+  const settled = dislodgeFromDownedFlyers(
     session,
     resolved,
     d6RollerFromDice(diceRoller),
+  );
+  return appendImplantReactions(
+    settled,
+    settled.events.slice(session.events.length),
+    { d6Roller: d6RollerFromDice(diceRoller), grid },
   );
 }

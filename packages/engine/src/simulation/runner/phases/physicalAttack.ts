@@ -26,6 +26,7 @@ import type { SeededRandom } from '../../core/SeededRandom';
 import type { InvariantRunner } from '../../invariants/InvariantRunner';
 import type { IViolation } from '../../invariants/types';
 
+import { applyRunnerImplantReactions } from './implantReactions';
 import { physicalAttackEnemyUnits } from './physicalAttackSelection';
 import {
   declareRunnerPhysicalAttack,
@@ -73,6 +74,7 @@ export function runPhysicalAttackPhase(options: {
   };
   let physicalGrid = grid;
   violations.push(...invariantRunner.runAll(currentState));
+  const from = events.length;
 
   const d6Roller = createD6Roller(random);
   const turnOptions = (unitId: string) => ({
@@ -161,6 +163,12 @@ export function runPhysicalAttackPhase(options: {
     currentState = resolveRunnerChainWhipHolds(turnOptions(''));
   }
 
+  currentState = applyRunnerImplantReactions(
+    currentState,
+    { events, gameId, grid: physicalGrid, manifestsByUnit },
+    from,
+    d6Roller,
+  );
   currentState = queuePhaseDamagePSRs(currentState);
   violations.push(...invariantRunner.runAll(currentState));
   return currentState;
