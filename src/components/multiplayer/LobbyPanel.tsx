@@ -2,17 +2,16 @@
  * The hosted lobby: who sits where, what is still missing, one next step.
  * Pure: the page owns the connection, the header and what leaving does.
  */
-import { useState } from 'react';
-
 import type { IMatchSeat } from '@/types/multiplayer/Lobby';
 import type { ILobbyUpdated } from '@/types/multiplayer/Protocol';
 import type { IIntentPayload } from '@/types/multiplayer/Protocol';
 
-import { Button, ConfirmDialog } from '@/components/ui';
+import { Button } from '@/components/ui';
 import {
   canLaunch,
   reassignSeat,
 } from '@/lib/multiplayer/server/lobby/lobbyStateMachine';
+import { battleSidesOfSeats } from '@/lib/multiplayer/server/sideAssignments';
 
 import { SeatRow } from './SeatRow';
 
@@ -22,8 +21,8 @@ export interface ILobbyPanelProps {
   readonly onIntent: (intent: IIntentPayload) => void;
   /** A guest leaves: gives up the seat and goes back. */
   readonly onLeave: () => void;
-  /** The host ends the lobby for everybody. Rejects with the reason. */
-  readonly onCloseLobby: () => Promise<void>;
+  /** The connection is down: every control is off, so no step is named. */
+  readonly offline?: boolean;
 }
 
 /**
@@ -73,80 +72,157 @@ function moveTargetsFor(
   });
 }
 
+/** The colours and shapes the two sides have on the battle map. */
+const SIDE_LOOK = {
+  player: {
+    edge: 'border-t-tactical-allied',
+    mark: 'bg-tactical-allied rounded-full',
+  },
+  opponent: {
+    edge: 'border-t-tactical-opposing',
+    mark: 'bg-tactical-opposing rotate-45',
+  },
+} as const;
+
 const NAMES = new Intl.ListFormat('en', { type: 'conjunction' });
 
-/** What still keeps the match from starting: the caller first, then others. */
-function missingFor(
+/** "Bravo", "Bravo 2" or "3 seats": the seats nobody has taken. */
+function openSeatsText(
+  open: readonly IMatchSeat[],
+  sides: ReadonlyMap<string, readonly IMatchSeat[]>,
+): string {
+  const [seat] = open;
+  if (open.length !== 1 || !seat) return `${open.length} seats`;
+  return (sides.get(seat.side)?.length ?? 0) > 1
+    ? `${seat.side} ${seat.seatNumber}`
+    : seat.side;
+}
+
+/**
+ * The one line beside the buttons: what the caller has to do first, else whom
+ * everybody waits for.
+ */
+function nextStep(
+  { seats, hostPlayerId }: ILobbyUpdated,
   sides: ReadonlyMap<string, readonly IMatchSeat[]>,
   myPlayerId: string,
 ): string {
-  const people = Array.from(sides.values())
-    .flat()
-    .filter((seat) => seat.kind === 'human');
-  if (people.length === 0) return 'At least one player must take a seat';
+  const isHost = hostPlayerId === myPlayerId;
+  const people = seats.filter((seat) => seat.kind === 'human');
+  const open = people.filter((seat) => !seat.occupant);
+  const mine = people.find((seat) => seat.occupant?.playerId === myPlayerId);
+  if (people.length === 0)
+    return isHost
+      ? 'Remove one AI. At least one player must take part.'
+      : 'Every seat is taken.';
 
-  const missing: string[] = [];
+  const todo: string[] = [];
+  if (mine && !mine.ready) todo.push('press Ready');
+  if (isHost && open.length > 0)
+    todo.push(
+      `fill ${openSeatsText(open, sides)} with ${open.length > 1 ? 'friends' : 'a friend'} or AI`,
+    );
+  if (!isHost && !mine)
+    return open.length > 0 ? 'Take an open seat.' : 'Every seat is taken.';
+
+  const text: string[] = [];
+  if (todo.length > 0) {
+    const sentence = todo.join(' and ');
+    text.push(`${sentence.charAt(0).toUpperCase()}${sentence.slice(1)}.`);
+  }
   const unready = people.flatMap(({ occupant, ready }) =>
-    occupant && !ready ? [occupant] : [],
+    occupant && !ready && occupant.playerId !== myPlayerId
+      ? [occupant.displayName]
+      : [],
   );
-  const others = unready.filter((who) => who.playerId !== myPlayerId);
-  if (others.length < unready.length) missing.push('You are not ready');
-  if (others.length > 0)
-    missing.push(
-      `${NAMES.format(others.map((who) => who.displayName))} ${others.length > 1 ? 'are' : 'is'} not ready`,
+  if (unready.length > 0)
+    text.push(`Waiting for ${NAMES.format(unready)} to get ready.`);
+  if (!isHost && open.length > 0)
+    text.push(
+      `${openSeatsText(open, sides)} ${open.length > 1 ? 'are' : 'is'} open.`,
     );
-  const [empty, ...moreEmpty] = people.filter((seat) => !seat.occupant);
-  if (moreEmpty.length > 0)
-    missing.push(`${moreEmpty.length + 1} seats are empty`);
-  else if (empty)
-    missing.push(
-      (sides.get(empty.side)?.length ?? 0) > 1
-        ? `${empty.side} seat ${empty.seatNumber} is empty`
-        : `${empty.side} is empty`,
-    );
-  return missing.join(' · ');
+  if (text.length > 0) return text.join(' ');
+  if (isHost) return 'Everybody is ready.';
+  const host = people.find((seat) => seat.occupant?.playerId === hostPlayerId);
+  return `Waiting for ${host?.occupant?.displayName ?? 'the host'} to launch.`;
 }
 
-/** Asks the host before the lobby closes for everybody. */
-function CloseLobby({
-  onCloseLobby,
-}: Pick<ILobbyPanelProps, 'onCloseLobby'>): React.ReactElement {
-  const [asking, setAsking] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const close = async (): Promise<void> => {
-    setBusy(true);
-    setError(null);
-    try {
-      await onCloseLobby();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not close the lobby');
-      setBusy(false);
-    }
-  };
-
+/**
+ * The bar with the next step, the same for host and guest: the quiet way out,
+ * what is missing, then Ready and, for the host, Launch Match last. It sticks
+ * to the bottom when a full lobby scrolls; the page's own padding keeps it above
+ * the phone navigation.
+ */
+function ActionBar({
+  lobbyState,
+  myPlayerId,
+  onIntent,
+  onLeave,
+  message,
+}: ILobbyPanelProps & { readonly message: string }): React.ReactElement {
+  const { seats, hostPlayerId } = lobbyState;
+  const isHost = hostPlayerId === myPlayerId;
+  const mine = seats.find((seat) => seat.occupant?.playerId === myPlayerId);
+  const wide = 'flex-1 sm:flex-none';
   return (
-    <>
-      <Button
-        variant="danger"
-        className="shrink-0"
-        onClick={() => setAsking(true)}
+    <div
+      data-testid="lobby-actions"
+      className="border-border-theme bg-surface-base sticky bottom-0 z-20 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border p-2 shadow-lg sm:flex-nowrap md:bottom-4"
+    >
+      {/* The host only frees the seat; the lobby menu ends the lobby. */}
+      {isHost ? (
+        mine && (
+          <Button
+            variant="ghost"
+            className="shrink-0"
+            onClick={() => onIntent({ kind: 'LeaveSeat', slotId: mine.slotId })}
+          >
+            Leave Seat
+          </Button>
+        )
+      ) : (
+        <Button variant="ghost" className="shrink-0" onClick={onLeave}>
+          Leave Lobby
+        </Button>
+      )}
+      <p
+        id="lobby-next-step"
+        role="status"
+        className="text-text-theme-primary min-w-0 flex-1 basis-0 text-sm [overflow-wrap:anywhere] sm:text-right"
       >
-        Close Lobby
-      </Button>
-      <ConfirmDialog
-        isOpen={asking}
-        title="Close Lobby?"
-        confirmLabel="Close Lobby"
-        onConfirm={() => void close()}
-        onCancel={() => setAsking(false)}
-        busy={busy}
-        error={error}
-      >
-        Everybody leaves and the room code stops working. No battle is recorded.
-      </ConfirmDialog>
-    </>
+        {message}
+      </p>
+      {(mine || isHost) && (
+        <div className="flex w-full gap-2 sm:w-auto sm:shrink-0">
+          {mine && (
+            <Button
+              variant={mine.ready ? 'secondary' : 'primary'}
+              className={wide}
+              onClick={() =>
+                onIntent({
+                  kind: 'SetReady',
+                  slotId: mine.slotId,
+                  ready: !mine.ready,
+                })
+              }
+            >
+              {mine.ready ? 'Cancel Ready' : 'Ready'}
+            </Button>
+          )}
+          {isHost && (
+            <Button
+              variant="primary"
+              disabled={!canLaunch(seats)}
+              className={wide}
+              aria-describedby="lobby-next-step"
+              onClick={() => onIntent({ kind: 'LaunchMatch' })}
+            >
+              Launch Match
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -155,95 +231,63 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
   const { seats, hostPlayerId } = lobbyState;
   const isHost = hostPlayerId === myPlayerId;
   const hasSeat = seats.some((s) => s.occupant?.playerId === myPlayerId);
-  const launchReady = canLaunch(seats);
   const grouped = groupSeatsBySide(seats);
-  const missing = missingFor(grouped, myPlayerId);
+  const battleSides = battleSidesOfSeats(seats);
 
   return (
     <div className="space-y-4">
       <div className="grid gap-4 md:grid-cols-2">
-        {Array.from(grouped.entries()).map(([side, sideSeats]) => (
-          <section
-            key={side}
-            aria-label={side}
-            className="border-border-theme bg-surface-base min-w-0 rounded-lg border"
-          >
-            <h2 className="border-border-theme-subtle text-text-theme-primary border-b px-4 py-2 text-sm font-semibold">
-              {side}
-            </h2>
-            <div className="divide-border-theme-subtle divide-y">
-              {sideSeats.map((seat) => (
-                <SeatRow
-                  key={seat.slotId}
-                  seat={seat}
-                  numbered={sideSeats.length > 1}
-                  isOwn={seat.occupant?.playerId === myPlayerId}
-                  isHostSeat={seat.occupant?.playerId === hostPlayerId}
-                  canOccupy={!hasSeat}
-                  canHostManage={isHost}
-                  moveTargets={isHost ? moveTargetsFor(seats, seat) : []}
-                  onMove={(target) =>
-                    onIntent({
-                      kind: 'ReassignSeat',
-                      slotId: seat.slotId,
-                      toSide: target.side,
-                      toSeat: target.seatNumber,
-                    })
-                  }
-                  onOccupy={() =>
-                    onIntent({ kind: 'OccupySeat', slotId: seat.slotId })
-                  }
-                  onLeave={() =>
-                    onIntent({ kind: 'LeaveSeat', slotId: seat.slotId })
-                  }
-                  onToggleReady={(ready) =>
-                    onIntent({ kind: 'SetReady', slotId: seat.slotId, ready })
-                  }
-                  onSetAi={() =>
-                    onIntent({ kind: 'SetAiSlot', slotId: seat.slotId })
-                  }
-                  onSetHuman={() =>
-                    onIntent({ kind: 'SetHumanSlot', slotId: seat.slotId })
-                  }
-                />
-              ))}
-            </div>
-          </section>
-        ))}
-      </div>
-
-      <div className="flex flex-col-reverse items-start justify-between gap-3 sm:flex-row sm:items-center">
-        {isHost ? (
-          <CloseLobby onCloseLobby={props.onCloseLobby} />
-        ) : (
-          <Button variant="ghost" onClick={props.onLeave}>
-            Leave
-          </Button>
-        )}
-        <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center sm:gap-4">
-          <p
-            id="lobby-missing"
-            role="status"
-            className="text-text-theme-secondary text-sm"
-          >
-            {missing ||
-              (isHost
-                ? 'Everybody is ready'
-                : 'Waiting for the host to launch')}
-          </p>
-          {isHost && (
-            <Button
-              variant="primary"
-              disabled={!launchReady}
-              className="shrink-0"
-              aria-describedby="lobby-missing"
-              onClick={() => onIntent({ kind: 'LaunchMatch' })}
+        {Array.from(grouped.entries()).map(([side, sideSeats]) => {
+          const look = SIDE_LOOK[battleSides.get(side) ?? 'player'];
+          return (
+            <section
+              key={side}
+              aria-label={side}
+              className={`border-border-theme bg-surface-base min-w-0 rounded-lg border border-t-2 ${look.edge}`}
             >
-              Launch Match
-            </Button>
-          )}
-        </div>
+              <h2 className="border-border-theme-subtle text-text-theme-primary flex items-center gap-2 border-b px-4 py-2 text-base font-semibold">
+                <span aria-hidden="true" className={`size-2.5 ${look.mark}`} />
+                {side}
+              </h2>
+              <div className="divide-border-theme-subtle divide-y">
+                {sideSeats.map((seat) => (
+                  <SeatRow
+                    key={seat.slotId}
+                    seat={seat}
+                    numbered={sideSeats.length > 1}
+                    isOwn={seat.occupant?.playerId === myPlayerId}
+                    isHostSeat={seat.occupant?.playerId === hostPlayerId}
+                    canOccupy={!hasSeat}
+                    canHostManage={isHost}
+                    moveTargets={isHost ? moveTargetsFor(seats, seat) : []}
+                    onMove={(target) =>
+                      onIntent({
+                        kind: 'ReassignSeat',
+                        slotId: seat.slotId,
+                        toSide: target.side,
+                        toSeat: target.seatNumber,
+                      })
+                    }
+                    onOccupy={() =>
+                      onIntent({ kind: 'OccupySeat', slotId: seat.slotId })
+                    }
+                    onSetAi={() =>
+                      onIntent({ kind: 'SetAiSlot', slotId: seat.slotId })
+                    }
+                    onSetHuman={() =>
+                      onIntent({ kind: 'SetHumanSlot', slotId: seat.slotId })
+                    }
+                  />
+                ))}
+              </div>
+            </section>
+          );
+        })}
       </div>
+      <ActionBar
+        {...props}
+        message={props.offline ? '' : nextStep(lobbyState, grouped, myPlayerId)}
+      />
     </div>
   );
 }

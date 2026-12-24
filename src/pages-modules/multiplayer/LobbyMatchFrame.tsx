@@ -20,21 +20,27 @@ import { getModeNotice } from '@/lib/multiplayer/modeAvailability';
 /** The head of every page around a hosted match, before the battle opens. */
 export function MatchPageHeader({
   title,
+  menu,
   children,
 }: {
   readonly title: string;
+  /** Rare actions on the whole page, in the top right corner. */
+  readonly menu?: React.ReactNode;
   /** At the right edge, below the title on a narrow screen. */
   readonly children?: React.ReactNode;
 }): React.ReactElement {
   return (
     <header className="mb-6">
-      <Link
-        href="/multiplayer"
-        className="text-text-theme-secondary hover:text-accent mb-4 inline-flex min-h-8 items-center gap-2 text-sm transition-colors pointer-coarse:min-h-11"
-      >
-        <AppIcon name="arrow-left" size="inline" aria-hidden="true" />
-        Back to multiplayer hub
-      </Link>
+      <div className="mb-4 flex min-h-9 items-center justify-between gap-2 pointer-coarse:min-h-11">
+        <Link
+          href="/multiplayer"
+          className="text-text-theme-secondary hover:text-accent inline-flex min-h-8 items-center gap-2 text-sm transition-colors pointer-coarse:min-h-11"
+        >
+          <AppIcon name="arrow-left" size="inline" aria-hidden="true" />
+          Back to Multiplayer
+        </Link>
+        {menu}
+      </div>
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
           <h1 className="text-text-theme-primary text-3xl font-bold">
@@ -78,7 +84,7 @@ export function LobbyMatchHeader(
         href="/multiplayer"
         className="text-text-theme-secondary hover:text-text-theme-primary inline-flex h-11 min-w-0 items-center truncate"
       >
-        Back to multiplayer hub
+        Back to Multiplayer
       </Link>
       {notice && (
         <details className="relative shrink-0">

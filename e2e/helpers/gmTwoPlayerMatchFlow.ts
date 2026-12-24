@@ -116,8 +116,10 @@ export async function connectLobby(
 export async function markReady(page: Page, slotId: string): Promise<void> {
   const row = page.locator(`[data-slot-id="${slotId}"]`);
   await expect(row).toBeVisible({ timeout: 20_000 });
-  await row.getByRole('button', { name: 'Ready' }).click();
-  await expect(row).toContainText('Ready', { timeout: 15_000 });
+  await page.getByRole('button', { name: 'Ready', exact: true }).click();
+  await expect(row.getByText('Ready', { exact: true })).toBeVisible({
+    timeout: 15_000,
+  });
 }
 
 /**

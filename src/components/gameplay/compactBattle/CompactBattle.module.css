@@ -305,7 +305,13 @@
   gap: 6px;
   min-width: 0;
 }
-.row > [data-map-fit-inset] {
+.heading {
+  display: flex;
+  min-width: 0;
+  max-width: calc(100% - 100px);
+}
+.row > [data-map-fit-inset],
+.heading > [data-map-fit-inset] {
   pointer-events: auto;
   display: flex;
   align-items: center;
@@ -636,7 +642,7 @@ section.panel[data-battle-panel='orders'] {
   justify-content: center;
 }
 .controls .row .status {
-  max-width: min(144px, 100% - 100px);
+  max-width: 176px;
   min-height: 44px;
   border: 0;
   border-radius: 22px;
@@ -644,7 +650,7 @@ section.panel[data-battle-panel='orders'] {
   backdrop-filter: blur(5px);
   box-shadow: var(--button-rim);
   text-shadow: 0 1px 3px #0008;
-  padding: 2px 13px;
+  padding: 4px 13px;
 }
 .controls .status small {
   color: var(--tactical-text);
@@ -796,7 +802,7 @@ section.panel[data-battle-panel='orders'] {
   transform: translateY(-1px) rotate(135deg);
 }
 .controls .unitFocus strong {
-  color: var(--tactical-primary);
+  color: var(--tactical-text-strong);
 }
 .controls .unitFocus svg {
   color: var(--tactical-allied);
@@ -1402,7 +1408,7 @@ section.panel .teamList svg {
   --unit-name-width: clamp(148px, 18cqw, 14rem);
 }
 .battle[data-testid='desktop-battle'] .controls .row .status {
-  max-width: min(15rem, 100% - 120px);
+  max-width: 15rem;
 }
 .battle[data-testid='desktop-battle'] .controls .row .unit {
   max-width: min(24rem, 50cqw - 10px);

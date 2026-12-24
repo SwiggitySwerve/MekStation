@@ -12,13 +12,11 @@ export interface ISeatRowProps {
   readonly isOwn: boolean;
   /** The match host sits here. */
   readonly isHostSeat: boolean;
-  /** The caller has no seat yet, so an empty one can be taken. */
+  /** The caller has no seat yet, so an open one can be taken. */
   readonly canOccupy: boolean;
   /** The caller hosts the match. */
   readonly canHostManage: boolean;
   readonly onOccupy: () => void;
-  readonly onLeave: () => void;
-  readonly onToggleReady: (ready: boolean) => void;
   readonly onSetAi: () => void;
   readonly onSetHuman: () => void;
   /** Host only: the seats this player can be moved to. */
@@ -26,59 +24,12 @@ export interface ISeatRowProps {
   readonly onMove: (target: IMatchSeat) => void;
 }
 
-/**
- * Ready of the caller's own seat: one button that is on or off. While it is
- * off it is the next step, so it is the primary.
- */
-function ReadyToggle({
-  ready,
-  onToggle,
-}: {
-  readonly ready: boolean;
-  readonly onToggle: (ready: boolean) => void;
-}): React.ReactElement {
-  return (
-    <Button
-      variant={ready ? 'secondary' : 'primary'}
-      aria-pressed={ready}
-      title={ready ? 'Click if you are not ready after all' : undefined}
-      onClick={() => onToggle(!ready)}
-      className={ready ? 'border-emerald-500/60! text-emerald-400!' : ''}
-      leftIcon={
-        <AppIcon
-          name={ready ? 'check-circle' : 'circle'}
-          size="inline"
-          aria-hidden="true"
-        />
-      }
-    >
-      Ready
-    </Button>
-  );
-}
-
-/** The state of a seat the caller does not sit in. */
-function SeatState({
-  seat,
-}: {
-  readonly seat: IMatchSeat;
-}): React.ReactElement | null {
-  if (seat.kind === 'ai' || !seat.occupant) return null;
-  return seat.ready ? (
-    <Badge variant="emerald" size="sm">
-      Ready
-    </Badge>
-  ) : (
-    <Badge variant="slate" size="sm">
-      Not Ready
-    </Badge>
-  );
-}
-
-/** The host's rare actions on a taken seat, and the caller's way out of it. */
-function rareActions(props: ISeatRowProps): ActionMenuItem[] {
-  const { seat } = props;
-  if (seat.kind === 'ai' || !seat.occupant) return [];
+/** The host's changes to a taken seat; an open one shows its action. */
+function seatChanges(props: ISeatRowProps): ActionMenuItem[] {
+  if (!props.canHostManage) return [];
+  if (props.seat.kind === 'ai')
+    return [{ label: 'Remove AI', onSelect: props.onSetHuman }];
+  if (!props.seat.occupant) return [];
   return [
     ...props.moveTargets.map((target) => ({
       label: props.numbered
@@ -86,67 +37,74 @@ function rareActions(props: ISeatRowProps): ActionMenuItem[] {
         : `Move To ${target.side}`,
       onSelect: () => props.onMove(target),
     })),
-    ...(props.canHostManage
-      ? [{ label: 'Replace With AI', onSelect: props.onSetAi }]
-      : []),
-    ...(props.isOwn && props.canHostManage
-      ? [{ label: 'Leave Seat', onSelect: props.onLeave }]
-      : []),
+    { label: 'Set AI', onSelect: props.onSetAi },
   ];
 }
 
 /**
- * One seat: who sits there on the left, then its state, its action and the
- * "more" menu, in this order in every seat.
+ * One seat: who sits there on the left, whether they are ready and the way to
+ * change the seat on the right. Every seat has this shape, for every reader.
  */
 export function SeatRow(props: ISeatRowProps): React.ReactElement {
   const { seat } = props;
   const isAi = seat.kind === 'ai';
-  const isEmpty = !isAi && !seat.occupant;
-  const name = seat.occupant?.displayName ?? (isAi ? 'AI' : 'Empty');
+  const isOpen = !isAi && !seat.occupant;
+  const place = props.numbered
+    ? `${seat.side} Seat ${seat.seatNumber}`
+    : `${seat.side} Seat`;
+  const signs = [props.isHostSeat && 'Host', props.isOwn && 'You'].filter(
+    Boolean,
+  );
 
   return (
     <div
       data-slot-id={seat.slotId}
       className="flex min-h-[60px] items-center justify-between gap-2 px-4 py-2"
     >
-      <div className="min-w-0">
+      <div className="flex min-w-0 items-baseline gap-3">
+        {props.numbered && (
+          <span className="text-text-theme-secondary text-sm tabular-nums">
+            {seat.seatNumber}
+          </span>
+        )}
         <p
-          className={`text-base font-medium [overflow-wrap:anywhere] ${isEmpty ? 'text-text-theme-secondary' : 'text-text-theme-primary'}`}
+          className={`flex min-w-0 flex-wrap items-baseline gap-x-2 text-base font-medium ${isOpen ? 'text-text-theme-secondary' : 'text-text-theme-primary'}`}
         >
-          {props.numbered && (
-            <span className="text-text-theme-secondary mr-3 text-sm font-normal tabular-nums">
-              {seat.seatNumber}
-            </span>
-          )}
-          {name}
-          {props.isHostSeat && (
-            <span className="text-text-theme-secondary ml-2 inline-flex items-center gap-1 align-middle text-xs font-normal">
-              <AppIcon name="star" size="inline" aria-hidden="true" />
-              Host
+          <span className="min-w-0 [overflow-wrap:anywhere]">
+            {seat.occupant?.displayName ?? (isAi ? 'AI' : 'Open Seat')}
+          </span>
+          {signs.length > 0 && (
+            <span className="text-text-theme-secondary text-sm font-normal whitespace-nowrap">
+              {props.isHostSeat && (
+                <AppIcon
+                  name="star"
+                  size="inline"
+                  aria-hidden="true"
+                  className="mr-1 inline align-[-0.125em]"
+                />
+              )}
+              {signs.join(' · ')}
             </span>
           )}
         </p>
       </div>
       <div className="flex shrink-0 items-center gap-2">
-        {props.isOwn ? (
-          <ReadyToggle ready={seat.ready} onToggle={props.onToggleReady} />
-        ) : (
-          <SeatState seat={seat} />
+        {!isOpen && (
+          <Badge variant={seat.ready ? 'emerald' : 'amber'} size="sm">
+            {seat.ready ? 'Ready' : 'Not Ready'}
+          </Badge>
         )}
-        {isEmpty && props.canOccupy && (
-          <Button onClick={props.onOccupy}>Sit Here</Button>
+        {isOpen && props.canOccupy && (
+          <Button onClick={props.onOccupy} aria-label={`Take Seat: ${place}`}>
+            Take Seat
+          </Button>
         )}
-        {isEmpty && props.canHostManage && (
-          <Button onClick={props.onSetAi}>Set AI</Button>
+        {isOpen && props.canHostManage && (
+          <Button onClick={props.onSetAi} aria-label={`Set AI: ${place}`}>
+            Set AI
+          </Button>
         )}
-        {isAi && props.canHostManage && (
-          <Button onClick={props.onSetHuman}>Remove AI</Button>
-        )}
-        <ActionMenu
-          label={`More Actions for ${name}`}
-          items={rareActions(props)}
-        />
+        <ActionMenu label={`Manage ${place}`} items={seatChanges(props)} />
       </div>
     </div>
   );

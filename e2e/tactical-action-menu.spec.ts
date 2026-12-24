@@ -57,7 +57,7 @@ test.describe('Tactical Action Menu @smoke @game @wave-7-2', () => {
     await session.navigate('demo');
     await session.waitForGameLoaded();
     await expect(page.getByTestId('desktop-battle')).toBeVisible();
-    await expect(battleAdvance(page)).toContainText('Roll initiative');
+    await expect(battleAdvance(page)).toContainText('Roll Initiative');
   });
 
   test('TacticalActionDock mounts inside the bottom-dock slot', async ({

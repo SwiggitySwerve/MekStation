@@ -377,7 +377,7 @@ export async function playManually(
     const label = await commandButton.innerText();
     const { battle } = await after(page, kind, () => commandButton.click());
     expect(battle.expectedEvents).toBeGreaterThan(current.expectedEvents);
-    if (label === 'Roll initiative') {
+    if (label === 'Roll Initiative') {
       expect(
         battle.session.events.filter((e) => e.type === 'initiative_rolled'),
       ).toHaveLength(1);

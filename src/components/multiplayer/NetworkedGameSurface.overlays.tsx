@@ -290,7 +290,7 @@ export function MatchClosedPanel({
         data-testid="match-closed-hub-link"
         className="mt-5 inline-block rounded bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-500"
       >
-        Back to multiplayer hub
+        Back to Multiplayer
       </Link>
     </section>
   );

@@ -155,7 +155,6 @@ function LiveCampaignBattle({
       data-testid="solo-battle-board"
       className="relative h-full min-h-0 w-full"
     >
-      <h1 className="sr-only">Campaign battle</h1>
       <ServerBattle
         session={visible}
         playerSide={GameSide.Player}

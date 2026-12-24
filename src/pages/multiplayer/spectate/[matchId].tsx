@@ -41,11 +41,25 @@ function SpectatorAuthPrompt({
           required
           autoComplete="current-password"
           label="Vault Password"
-          description="Shows the players that it is you."
+          aria-describedby="password-reason"
           value={password}
           onChange={(e) => onPasswordChange(e.target.value)}
         />
-        <Button type="submit" variant="primary" fullWidth className="mt-4">
+        <p
+          id="password-reason"
+          className="text-text-theme-secondary mt-2 text-sm"
+        >
+          Enter your vault password to watch. It shows the players that it is
+          you.
+        </p>
+        <Button
+          type="submit"
+          aria-describedby="password-reason"
+          variant="primary"
+          fullWidth
+          className="mt-4"
+          disabled={!password}
+        >
           Watch Match
         </Button>
         <Notice className="mt-2">{authError}</Notice>

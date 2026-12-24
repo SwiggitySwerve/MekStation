@@ -29,12 +29,12 @@ export function RoomCode({
 
   return (
     <div>
-      <p className="text-text-theme-secondary text-xs">Room Code</p>
+      <p className="text-text-theme-secondary text-sm">Room Code</p>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span
           ref={text}
           data-testid="room-code"
-          className="text-text-theme-primary font-mono text-2xl font-bold tracking-widest"
+          className="text-text-theme-primary font-mono text-2xl font-bold tracking-widest select-all"
         >
           {code}
         </span>

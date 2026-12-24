@@ -567,14 +567,16 @@ function seat(page: Page, slotId: string) {
 async function expectSeatOccupied(page: Page, slotId: string): Promise<void> {
   const row = seat(page, slotId);
   await expect(row).toBeVisible({ timeout: 20_000 });
-  await expect(row).not.toContainText('Empty', { timeout: 20_000 });
+  await expect(row).not.toContainText('Open Seat', { timeout: 20_000 });
   await expect(row).not.toContainText('—');
 }
 
 async function markReady(page: Page, slotId: string): Promise<void> {
   const row = seat(page, slotId);
-  await row.getByRole('button', { name: 'Ready' }).click();
-  await expect(row).toContainText('Ready', { timeout: 15_000 });
+  await page.getByRole('button', { name: 'Ready', exact: true }).click();
+  await expect(row.getByText('Ready', { exact: true })).toBeVisible({
+    timeout: 15_000,
+  });
 }
 
 test.describe('multiplayer live vault-auth flow', () => {
@@ -1034,7 +1036,7 @@ test.describe('multiplayer live vault-auth flow', () => {
       const spectatorMenu = spectatorPage.getByTestId('networked-menu');
       await spectatorMenu.click();
       const exit = spectatorPage.getByRole('link', {
-        name: 'Back to multiplayer hub',
+        name: 'Back to Multiplayer',
       });
       await expect(exit).toHaveAttribute('href', '/multiplayer');
       await expect(exit).toBeInViewport({ ratio: 1 });

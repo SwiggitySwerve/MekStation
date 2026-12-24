@@ -195,7 +195,7 @@ describe('the spectate page after the server drops the spectator seat', () => {
     expect(surface).toHaveAttribute('data-fit', 'true');
     expect(surface).toHaveAttribute('data-spectator', 'true');
     expect(acquire).toHaveBeenCalledTimes(1);
-    const exit = screen.getByRole('link', { name: 'Back to multiplayer hub' });
+    const exit = screen.getByRole('link', { name: 'Back to Multiplayer' });
     expect(surface).toContainElement(exit);
     expect(exit).toHaveAttribute('href', '/multiplayer');
     expect(surface).toHaveTextContent('Spectator');

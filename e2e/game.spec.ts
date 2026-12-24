@@ -67,7 +67,7 @@ async function openDemo(page: Page): Promise<GameSessionPage> {
   await session.navigate('demo');
   await waitForStoreReady(page);
   await session.waitForGameLoaded();
-  await expect(advance(page)).toContainText('Roll initiative');
+  await expect(advance(page)).toContainText('Roll Initiative');
   return session;
 }
 
@@ -119,7 +119,7 @@ test.describe('Game List Page @smoke @game', () => {
     await expect(page.getByTestId('game-session')).toBeVisible({
       timeout: 15000,
     });
-    await expect(advance(page)).toContainText('Roll initiative');
+    await expect(advance(page)).toContainText('Roll Initiative');
   });
 });
 
@@ -212,7 +212,7 @@ test.describe('Demo Battle Opening @smoke @game', () => {
     await page.reload();
     await waitForStoreReady(page);
     await new GameSessionPage(page).waitForGameLoaded();
-    await expect(advance(page)).toContainText('Roll initiative');
+    await expect(advance(page)).toContainText('Roll Initiative');
     expect(await readDemoTurn(page)).toMatchObject({
       turn: 1,
       phase: 'initiative',

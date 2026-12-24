@@ -1,4 +1,4 @@
-/** The hosted lobby: what is missing, the one next step, and the seat actions. */
+/** The hosted lobby: the one line, the next step, the seats and the ways out. */
 import {
   fireEvent,
   render,
@@ -14,6 +14,7 @@ import type { ILobbyUpdated } from '@/types/multiplayer/Protocol';
 import { reassignSeat } from '@/lib/multiplayer/server/lobby/lobbyStateMachine';
 import { defaultSeats } from '@/types/multiplayer/Lobby';
 
+import { LobbyMenu } from '../LobbyMenu';
 import { LobbyPanel } from '../LobbyPanel';
 
 /** A 2v2 lobby: the host and a guest seated, one computer seat, one empty. */
@@ -47,7 +48,6 @@ const guest = { playerId: 'guest', displayName: 'Gil' };
 function renderLobby(myPlayerId: string, lobbySeats = seats) {
   const onIntent = jest.fn();
   const onLeave = jest.fn();
-  const onCloseLobby = jest.fn(async () => undefined);
   const lobbyState: ILobbyUpdated = {
     kind: 'LobbyUpdated',
     matchId: 'match-1',
@@ -62,16 +62,13 @@ function renderLobby(myPlayerId: string, lobbySeats = seats) {
       myPlayerId={myPlayerId}
       onIntent={onIntent}
       onLeave={onLeave}
-      onCloseLobby={onCloseLobby}
     />,
   );
-  return { onIntent, onLeave, onCloseLobby };
+  return { onIntent, onLeave };
 }
 
-const openMenu = (name: string): HTMLElement => {
-  fireEvent.click(
-    screen.getByRole('button', { name: `More Actions for ${name}` }),
-  );
+const openMenu = (seat: string): HTMLElement => {
+  fireEvent.click(screen.getByRole('button', { name: `Manage ${seat}` }));
   return screen.getByRole('menu');
 };
 
@@ -80,89 +77,103 @@ const labels = (menu: HTMLElement): (string | null)[] =>
     .getAllByRole('menuitem')
     .map((item) => item.textContent);
 
-describe('what is still missing', () => {
-  it('names the empty side and the caller who is not ready', () => {
+const ready = { ready: true };
+const status = (): HTMLElement => screen.getByRole('status');
+
+describe('the one line beside the buttons', () => {
+  it('tells the host what to do', () => {
     renderLobby('host', duel({}));
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'You are not ready · Bravo is empty',
+    expect(status()).toHaveTextContent(
+      /^Press Ready and fill Bravo with a friend or AI\.$/,
     );
-    expect(screen.getByRole('button', { name: 'Launch Match' })).toBeDisabled();
   });
 
-  it('names the other player who is not ready', () => {
-    renderLobby('host', duel({ ready: true }, { occupant: guest }));
-    expect(screen.getByRole('status')).toHaveTextContent('Gil is not ready');
-  });
-
-  it('names several players in one sentence and counts the empty seats', () => {
-    const layout = defaultSeats('2v2');
+  it('counts the open seats and names everybody who is not ready', () => {
     const taken = [guest, { playerId: 'mika', displayName: 'Mika' }];
     renderLobby(
       'host',
-      layout.map((seat, i) => ({ ...seat, occupant: taken[i] ?? null })),
+      defaultSeats('2v2').map((seat, i) => ({
+        ...seat,
+        occupant: taken[i] ?? null,
+      })),
     );
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Gil and Mika are not ready · 2 seats are empty',
+    expect(status()).toHaveTextContent(
+      /^Fill 2 seats with friends or AI\. Waiting for Gil and Mika to get ready\.$/,
     );
+  });
+
+  it('names the one open seat of a side with several', () => {
+    renderLobby('guest');
+    expect(status()).toHaveTextContent(
+      /^Press Ready\. Waiting for Hana to get ready\. Alpha 2 is open\.$/,
+    );
+  });
+
+  it('tells a ready guest who launches, without a launch button', () => {
+    renderLobby('guest', duel(ready, { occupant: guest, ...ready }));
+    expect(status()).toHaveTextContent(/^Waiting for Hana to launch\.$/);
+    expect(screen.queryByRole('button', { name: 'Launch Match' })).toBeNull();
+  });
+
+  it('does not call a lobby of computers ready', () => {
+    const computer = { kind: 'ai' as const, occupant: null, ...ready };
+    renderLobby('host', duel(computer, computer));
+    expect(status()).toHaveTextContent('At least one player must take part.');
+    expect(screen.getByRole('button', { name: 'Launch Match' })).toBeDisabled();
+  });
+});
+
+describe('the next step', () => {
+  it('is Ready until the host is ready, then waits for the others', () => {
+    const { onIntent } = renderLobby('host', duel({}));
+    expect(screen.getByRole('button', { name: 'Launch Match' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Ready' }));
+    expect(onIntent).toHaveBeenCalledWith({
+      kind: 'SetReady',
+      slotId: 'alpha-1',
+      ready: true,
+    });
+  });
+
+  it('can be taken back', () => {
+    const { onIntent } = renderLobby('host', duel(ready));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel Ready' }));
+    expect(onIntent).toHaveBeenCalledWith({
+      kind: 'SetReady',
+      slotId: 'alpha-1',
+      ready: false,
+    });
   });
 
   it('launches once everybody is ready', () => {
     const { onIntent } = renderLobby(
       'host',
-      duel({ ready: true }, { occupant: guest, ready: true }),
+      duel(ready, { occupant: guest, ...ready }),
     );
-    expect(screen.getByRole('status')).toHaveTextContent('Everybody is ready');
+    expect(status()).toHaveTextContent('Everybody is ready.');
     fireEvent.click(screen.getByRole('button', { name: 'Launch Match' }));
     expect(onIntent).toHaveBeenCalledWith({ kind: 'LaunchMatch' });
   });
-
-  it('does not call a lobby of computers ready', () => {
-    renderLobby(
-      'host',
-      duel(
-        { kind: 'ai', occupant: null, ready: true },
-        { kind: 'ai', ready: true },
-      ),
-    );
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'At least one player must take a seat',
-    );
-    expect(screen.getByRole('button', { name: 'Launch Match' })).toBeDisabled();
-  });
-
-  it('tells a guest to wait for the host, without a launch button', () => {
-    renderLobby(
-      'guest',
-      duel({ ready: true }, { occupant: guest, ready: true }),
-    );
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Waiting for the host to launch',
-    );
-    expect(screen.queryByRole('button', { name: 'Launch Match' })).toBeNull();
-  });
 });
 
-describe('the ready toggle', () => {
-  it.each([false, true])('shows and flips its own state (%s)', (ready) => {
-    const { onIntent } = renderLobby('host', duel({ ready }));
-    const toggle = screen.getByRole('button', { name: 'Ready' });
-    expect(toggle).toHaveAttribute('aria-pressed', String(ready));
-    expect(screen.queryByText('Not Ready')).toBeNull();
-    fireEvent.click(toggle);
-    expect(onIntent).toHaveBeenCalledWith({
-      kind: 'SetReady',
-      slotId: 'alpha-1',
-      ready: !ready,
-    });
+describe('seats', () => {
+  it('show the state of every taken seat and no button for it', () => {
+    renderLobby('guest', duel(ready, { occupant: guest }));
+    const alpha = within(screen.getByRole('region', { name: 'Alpha' }));
+    const bravo = within(screen.getByRole('region', { name: 'Bravo' }));
+    expect(alpha.getByText('Ready')).toBeVisible();
+    expect(alpha.getByText('Host')).toBeVisible();
+    expect(bravo.getByText('Not Ready')).toBeVisible();
+    expect(bravo.getByText('You')).toBeVisible();
+    expect(alpha.queryByRole('button')).toBeNull();
+    expect(bravo.queryByRole('button')).toBeNull();
   });
-});
 
-describe('seat actions', () => {
   it('sends ReassignSeat for the seat the host picks', () => {
     const { onIntent } = renderLobby('host');
-    const menu = openMenu('Gil');
+    const menu = openMenu('Bravo Seat 1');
     // Occupied and computer seats are refused by the server, so not offered.
-    expect(labels(menu)).toEqual(['Move To Alpha Seat 2', 'Replace With AI']);
+    expect(labels(menu)).toEqual(['Move To Alpha Seat 2', 'Set AI']);
     fireEvent.click(within(menu).getByText('Move To Alpha Seat 2'));
 
     expect(onIntent).toHaveBeenCalledWith({
@@ -182,61 +193,69 @@ describe('seat actions', () => {
       'host',
       seats.filter((seat) => seat.slotId !== 'alpha-2'),
     );
-    expect(labels(openMenu('Gil'))).toEqual(['Replace With AI']);
+    expect(labels(openMenu('Bravo Seat 1'))).toEqual(['Set AI']);
   });
 
-  it('lets the host give up the own seat and stay', () => {
+  it('lets the host fill an open seat with a computer', () => {
     const { onIntent } = renderLobby('host', duel({}));
-    fireEvent.click(within(openMenu('Hana')).getByText('Leave Seat'));
+    fireEvent.click(screen.getByRole('button', { name: 'Set AI: Bravo Seat' }));
+    expect(onIntent).toHaveBeenCalledWith({
+      kind: 'SetAiSlot',
+      slotId: 'bravo-1',
+    });
+  });
+
+  it('lets the host open a computer seat again', () => {
+    const { onIntent } = renderLobby('host');
+    fireEvent.click(within(openMenu('Bravo Seat 2')).getByText('Remove AI'));
+    expect(onIntent).toHaveBeenCalledWith({
+      kind: 'SetHumanSlot',
+      slotId: 'bravo-2',
+    });
+  });
+
+  it('offers a guest no seat management', () => {
+    renderLobby('guest');
+    expect(
+      screen.queryByRole('button', { name: /^(Manage|Set AI)/ }),
+    ).toBeNull();
+  });
+
+  it('offers an open seat only to somebody without one', () => {
+    renderLobby('guest', duel({}));
+    expect(
+      screen.getByRole('button', { name: 'Take Seat: Bravo Seat' }),
+    ).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Ready' })).toBeNull();
+  });
+});
+
+describe('going away', () => {
+  it('lets a guest leave the lobby at once', () => {
+    const { onLeave } = renderLobby('guest', duel({}, { occupant: guest }));
+    fireEvent.click(screen.getByRole('button', { name: 'Leave Lobby' }));
+    expect(onLeave).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets the host give up the seat and stay', () => {
+    const { onIntent } = renderLobby('host', duel({}));
+    fireEvent.click(screen.getByRole('button', { name: 'Leave Seat' }));
     expect(onIntent).toHaveBeenCalledWith({
       kind: 'LeaveSeat',
       slotId: 'alpha-1',
     });
   });
 
-  it.each([
-    ['an empty seat', {}, 'Set AI', 'SetAiSlot'],
-    [
-      'a computer seat',
-      { kind: 'ai' as const, ready: true },
-      'Remove AI',
-      'SetHumanSlot',
-    ],
-  ])('lets the host change %s', (_seat, bravo, label, kind) => {
-    const { onIntent } = renderLobby('host', duel({}, bravo));
-    fireEvent.click(screen.getByRole('button', { name: label }));
-    expect(onIntent).toHaveBeenCalledWith({ kind, slotId: 'bravo-1' });
-  });
-
-  it('offers a guest no seat management', () => {
-    renderLobby('guest');
-    expect(screen.queryByRole('button', { name: /More Actions/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Set AI' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Close Lobby' })).toBeNull();
-  });
-
-  it('offers a free seat only to somebody without one', () => {
-    renderLobby('guest', duel({}));
-    expect(screen.getByRole('button', { name: 'Sit Here' })).toBeEnabled();
-  });
-});
-
-describe('going away', () => {
-  it('lets a guest leave at once', () => {
-    const { onLeave } = renderLobby('guest', duel({}, { occupant: guest }));
-    fireEvent.click(screen.getByRole('button', { name: 'Leave' }));
-    expect(onLeave).toHaveBeenCalledTimes(1);
-  });
-
-  it('asks the host first and shows why closing failed', async () => {
-    const { onCloseLobby } = renderLobby('host', duel({}));
-    onCloseLobby.mockRejectedValueOnce(new Error('Server is busy'));
-    fireEvent.click(screen.getByRole('button', { name: 'Close Lobby' }));
-    expect(onCloseLobby).not.toHaveBeenCalled();
-    const dialog = screen.getByRole('dialog', { name: 'Close Lobby?' });
-    fireEvent.click(
-      within(dialog).getByRole('button', { name: 'Close Lobby' }),
-    );
+  it('asks the host before the lobby ends and shows why it failed', async () => {
+    const onEndLobby = jest.fn(async () => {
+      throw new Error('Server is busy');
+    });
+    render(<LobbyMenu onEndLobby={onEndLobby} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Lobby Actions' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'End Lobby' }));
+    expect(onEndLobby).not.toHaveBeenCalled();
+    const dialog = screen.getByRole('dialog', { name: 'End Lobby?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'End Lobby' }));
     await waitFor(() => expect(dialog).toHaveTextContent('Server is busy'));
   });
 });

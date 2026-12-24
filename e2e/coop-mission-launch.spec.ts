@@ -114,7 +114,7 @@ test('two players launch a co-op mission, fight it and see it counted', async ({
     ).toBeVisible();
 
     await guest.getByTestId('coop-join-mission').click();
-    await expect(battleAdvance(guest)).toContainText('Roll initiative');
+    await expect(battleAdvance(guest)).toContainText('Roll Initiative');
     await battleAdvance(guest).click();
     // The winner of the roll chooses; the computer chooses for itself.
     const goFirst = guest.getByRole('button', {

@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import type { MultiplayerTokenState } from '@/lib/multiplayer/client/playerToken';
 
+import { LobbyMenu } from '@/components/multiplayer/LobbyMenu';
 import { LobbyPanel } from '@/components/multiplayer/LobbyPanel';
 import { NetworkedGameSurface } from '@/components/multiplayer/NetworkedGameSurface';
 import { ReplayReloadRequired } from '@/components/multiplayer/ReplayReloadRequired';
@@ -107,7 +108,7 @@ function useAutoOccupySeat(
 }
 
 /** Ends the lobby for everybody; only the server's host may. */
-async function closeLobby(matchId: string, wireToken: string): Promise<void> {
+async function endLobby(matchId: string, wireToken: string): Promise<void> {
   const res = await fetch(
     `/api/multiplayer/matches/${encodeURIComponent(matchId)}`,
     { method: 'DELETE', headers: { Authorization: `Bearer ${wireToken}` } },
@@ -159,11 +160,25 @@ function LobbyAuthPrompt({
           required
           autoComplete="current-password"
           label="Vault Password"
-          description="Shows the other players that it is you."
+          aria-describedby="password-reason"
           value={password}
           onChange={(e) => onPasswordChange(e.target.value)}
         />
-        <Button type="submit" variant="primary" fullWidth className="mt-4">
+        <p
+          id="password-reason"
+          className="text-text-theme-secondary mt-2 text-sm"
+        >
+          Enter your vault password to connect. It shows the other players that
+          it is you.
+        </p>
+        <Button
+          type="submit"
+          aria-describedby="password-reason"
+          variant="primary"
+          fullWidth
+          className="mt-4"
+          disabled={!password}
+        >
           Connect to Lobby
         </Button>
         <Notice className="mt-2">{authError}</Notice>
@@ -217,16 +232,16 @@ function LobbyUnavailableState({
   );
 }
 
-/** The host closed the lobby while this player was in it. */
+/** The host ended the lobby while this player was in it. */
 function LobbyClosedState(): React.ReactElement {
   return (
     <div
       data-testid="multiplayer-lobby-closed"
       className="text-text-theme-primary mx-auto max-w-2xl px-4 py-8"
     >
-      <MatchPageHeader title="Lobby Closed" />
+      <MatchPageHeader title="Lobby Ended" />
       <Notice tone="info">
-        The host closed this lobby. Create a match or join another one.
+        The host ended this lobby. Create a match or join another one.
       </Notice>
     </div>
   );
@@ -452,21 +467,34 @@ export default function LobbyPage(): React.ReactElement {
     <div
       data-testid="multiplayer-lobby-page"
       data-layout="lobby"
-      className="text-text-theme-primary mx-auto max-w-4xl px-4 py-8"
+      className="text-text-theme-primary mx-auto max-w-4xl px-4 pt-8 md:pb-8"
     >
-      <MatchPageHeader title="Lobby">
-        <RoomCode code={roomCode} />
-      </MatchPageHeader>
-      {reconnecting && (
-        <Notice tone="warning" className="mb-4">
-          The connection was lost. Connecting again...
-        </Notice>
-      )}
       {/* Nothing sent now would reach the server, so every control is off. */}
       <fieldset disabled={reconnecting} className="contents">
+        <MatchPageHeader
+          title="Lobby"
+          menu={
+            session.lobbyState.hostPlayerId === playerId && (
+              <LobbyMenu
+                onEndLobby={async () => {
+                  await endLobby(resolution.matchId, tokenState.wireToken);
+                  await router.push('/multiplayer');
+                }}
+              />
+            )
+          }
+        >
+          <RoomCode code={roomCode} />
+        </MatchPageHeader>
+        {reconnecting && (
+          <Notice tone="warning" className="mb-4">
+            The connection was lost. Connecting again...
+          </Notice>
+        )}
         <LobbyPanel
           lobbyState={session.lobbyState}
           myPlayerId={playerId}
+          offline={reconnecting}
           onIntent={session.sendIntent}
           onLeave={() => {
             const ownSeat = lobbySeats.find(
@@ -475,10 +503,6 @@ export default function LobbyPage(): React.ReactElement {
             if (ownSeat)
               session.sendIntent({ kind: 'LeaveSeat', slotId: ownSeat.slotId });
             void router.push('/multiplayer');
-          }}
-          onCloseLobby={async () => {
-            await closeLobby(resolution.matchId, tokenState.wireToken);
-            await router.push('/multiplayer');
           }}
         />
       </fieldset>
