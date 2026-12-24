@@ -195,6 +195,11 @@ describe('SoloBattleReview', () => {
       );
       const state = finished.currentState.units[unit.unitId];
       expect(values[6]).toBe(String(state.pilotWounds));
+      // A unit that is out says so with an icon.
+      if (state.destroyed)
+        expect(
+          row.lastElementChild?.querySelector('[data-icon-name]'),
+        ).toHaveAttribute('data-icon-name', 'destroyed');
     }
   });
 

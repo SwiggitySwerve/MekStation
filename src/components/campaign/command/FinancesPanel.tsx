@@ -18,12 +18,18 @@ import type { IDailyCostProjection } from '@/lib/campaign/campaignCommandSelecto
 import type { ICampaignLoan } from '@/types/campaign/CampaignLoan';
 import type { Transaction } from '@/types/campaign/Transaction';
 
+import { campaignLogLine } from '@/components/campaign/campaignLogLine';
+import { CampaignLogWords } from '@/components/campaign/CampaignLogRow';
 import { CampaignPanel } from '@/components/campaign/CampaignPanel';
 import { CampaignFact, CampaignRow } from '@/components/campaign/CampaignRow';
 import { Badge, Button, Disclosure, EmptyState, Input } from '@/components/ui';
+import { KindSign, type LogKind } from '@/components/ui/LogKind';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import { computeDailyRepayment } from '@/types/campaign/CampaignLoan';
-import { displayTransactionType } from '@/types/campaign/enums/TransactionType';
+import {
+  displayTransactionType,
+  TransactionType,
+} from '@/types/campaign/enums/TransactionType';
 import { Money, withWholeCBills } from '@/types/campaign/Money';
 
 import { FinanceSummarySection } from './FinanceSummarySection';
@@ -125,6 +131,23 @@ function purpose({ description, amount }: Transaction): string {
 
 const day = (tx: Transaction): string => formatCampaignDate(new Date(tx.date));
 
+/** Transaction types that have a log icon; the others show their name. */
+const TYPE_KINDS: Partial<Record<TransactionType, LogKind>> = {
+  [TransactionType.Salary]: 'salary',
+  [TransactionType.Maintenance]: 'maintenance',
+};
+
+/** What sort of transaction an entry is. */
+function TypeName({
+  type,
+}: {
+  readonly type: TransactionType;
+}): React.ReactElement {
+  const kind = TYPE_KINDS[type];
+  const name = displayTransactionType(type);
+  return kind ? <KindSign kind={kind} word={name} /> : <>{name}</>;
+}
+
 /** One transaction, or all of a month's alike ones with their sum. */
 function LedgerLine({
   group,
@@ -141,7 +164,10 @@ function LedgerLine({
     >
       <div className="flex items-baseline justify-between gap-3">
         <span className="text-text-theme-primary min-w-0 text-sm [overflow-wrap:anywhere]">
-          {purpose(latest)}
+          <CampaignLogWords
+            parts={campaignLogLine('finances', purpose(latest)).parts}
+            rowKind="finances"
+          />
         </span>
         <span className="text-text-theme-primary shrink-0 text-sm tabular-nums">
           {total.format()}
@@ -149,7 +175,7 @@ function LedgerLine({
       </div>
       <p className="text-text-theme-secondary text-xs">
         {single ? day(latest) : `${group.length} times`} ·{' '}
-        {displayTransactionType(latest.type)}
+        <TypeName type={latest.type} />
         {single ? '' : ` · ${latest.amount.format()} each`}
       </p>
       {single ? null : (

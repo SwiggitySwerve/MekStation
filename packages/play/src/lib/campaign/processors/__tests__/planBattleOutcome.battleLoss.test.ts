@@ -11,6 +11,7 @@ import {
   deserializeCampaignBody,
   serializeCampaign,
 } from '@/lib/campaign/persistence/serializeCampaign';
+import { buildTicketsFromUnitState } from '@/lib/campaign/repair/repairQueueBuilder';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { createContract } from '@/types/campaign/Mission';
 import { Money } from '@/types/campaign/Money';
@@ -290,3 +291,44 @@ it('keeps the price and the payment through a save', () => {
   expect(loaded.unitMaxStates?.['unit-1'].newPrice?.cBills).toBe(PRICE);
   expect(paid(loaded)[0].amount.amount).toBe(PRICE * 0.4);
 });
+
+/** The unit is destroyed with an arm gone and its center torso standing. */
+function wreckOutcome(winner: GameSide) {
+  return outcomeFixture({
+    matchId: 'match-1',
+    contractId: 'contract-1',
+    winner,
+    unitDeltas: [
+      unitDelta('unit-1', {
+        destroyed: true,
+        finalStatus: UnitFinalStatus.Destroyed,
+        armorRemaining: { center_torso: 0 },
+        internalsRemaining: { center_torso: 5 },
+      }),
+    ],
+  });
+}
+
+it.each([
+  [GameSide.Player, 0],
+  [GameSide.Opponent, 1],
+])(
+  'pays for a wreck with a center torso only when %s held the field',
+  (winner, payments) => {
+    const { campaign } = planBattleOutcome({
+      ...setup(),
+      outcome: wreckOutcome(winner),
+    });
+    expect(paid(campaign)).toHaveLength(payments);
+    const loaded = deserializeCampaignBody(
+      JSON.parse(JSON.stringify(serializeCampaign(campaign))),
+    );
+    const tickets = buildTicketsFromUnitState({
+      state: loaded.unitCombatStates['unit-1'],
+      maxState: loaded.unitMaxStates!['unit-1'],
+      matchId: 'match-1',
+      createdAt: NOW_ISO,
+    });
+    expect(tickets.length > 0).toBe(payments === 0);
+  },
+);

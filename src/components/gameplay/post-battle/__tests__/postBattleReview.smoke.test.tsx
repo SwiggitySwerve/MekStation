@@ -172,7 +172,7 @@ describe('Post-battle review panels', () => {
     ).toBeInTheDocument();
     expect(
       screen.getByTestId('casualty-status-unit-player-1'),
-    ).toHaveTextContent('DAMAGED');
+    ).toHaveTextContent('Damaged');
     expect(
       screen.getByTestId('casualty-components-unit-player-1'),
     ).toHaveTextContent('Medium Laser');
@@ -240,6 +240,20 @@ describe('Post-battle review panels', () => {
     );
     expect(screen.getByTestId('casualty-exit-unit-player-2')).toHaveTextContent(
       'Retreated',
+    );
+    const icon = (testId: string) =>
+      screen.getByTestId(testId).querySelector('[data-icon-name]');
+    expect(icon('casualty-exit-unit-player-1')).toHaveAttribute(
+      'data-icon-name',
+      'ejected',
+    );
+    expect(icon('casualty-exit-unit-player-2')).toHaveAttribute(
+      'data-icon-name',
+      'sign-out',
+    );
+    expect(icon('casualty-status-unit-player-1')).toHaveAttribute(
+      'data-icon-name',
+      'check-circle',
     );
   });
 

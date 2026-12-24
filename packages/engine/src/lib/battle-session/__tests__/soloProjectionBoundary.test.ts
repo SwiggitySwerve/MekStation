@@ -27,6 +27,8 @@ const SOLO_MODULES = [
   'src/components/gameplay/soloBattle/SoloBattleBoard.tsx',
 ];
 const INTERNALS = /^src\/(engine|simulation)\//;
+/** The shared number generator: no battle state, and the walk follows its imports. */
+const NUMBER_GENERATOR = 'src/simulation/core/SeededRandom.ts';
 /** Its `playerAdapted` is the engine's IAdaptedUnit. */
 const PLAYER_VIEW = 'packages/server/src/lib/campaign/battle/soloPlayerView.ts';
 
@@ -117,7 +119,10 @@ describe('solo projection boundary', () => {
   it('reaches no engine or simulation module at runtime', () => {
     const closure = runtimeClosure(PROJECTIONS);
     const reached = [...closure]
-      .filter(([file]) => INTERNALS.test(srcPath(file)))
+      .filter(
+        ([file]) =>
+          INTERNALS.test(srcPath(file)) && srcPath(file) !== NUMBER_GENERATOR,
+      )
       .map(([, chain]) => chain.join(' -> '));
     expect(reached).toEqual([]);
     // The walk really follows the shared combat rules it depends on.

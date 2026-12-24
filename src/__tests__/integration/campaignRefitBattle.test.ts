@@ -97,12 +97,13 @@ function save(baseVersion: number): void {
 }
 
 /** The refit's design: the Atlas with 30 armor on the left arm. */
-function saveRefitDesign() {
+function saveRefitDesign(changes: Partial<typeof atlas> = {}) {
   const saved = getUnitRepository().create({
     chassis: 'Atlas',
     variant: 'AS7-D Refit',
     data: {
       ...atlas,
+      ...changes,
       id: 'editor-tab',
       armor: {
         ...atlas.armor,
@@ -459,4 +460,67 @@ it('carries a unit from battle damage through repair and refit to the next battl
   expect(
     openTickets().find((ticket) => ticket.kind === 'armor')?.pointsToRestore,
   ).toBe(6);
+});
+
+/** The refit's design with Clan lasers in both arms. */
+function saveClanLaserDesign() {
+  const inArm = (slots: (string | null)[]) =>
+    slots.map((slot) =>
+      slot === 'Medium Laser' ? 'ER Medium Laser (Clan)' : slot,
+    );
+  return saveRefitDesign({
+    equipment: atlas.equipment.map((item) =>
+      item.location.endsWith('_ARM')
+        ? { ...item, id: 'clan-er-medium-laser' }
+        : item,
+    ),
+    criticalSlots: {
+      ...atlas.criticalSlots,
+      LEFT_ARM: inArm(atlas.criticalSlots.LEFT_ARM),
+      RIGHT_ARM: inArm(atlas.criticalSlots.RIGHT_ARM),
+    },
+  });
+}
+
+it.each([
+  ['refuses a refit that has to buy a part the options leave out', 0, false],
+  ['refuses when stores hold only some of those parts', 1, false],
+  ['fits parts in stores that the campaign may not buy', 2, true],
+])('%s', async (_name, inStock, applied) => {
+  // The design the unit has now, which the parts to buy are counted against.
+  jest
+    .spyOn(getCanonicalUnitService(), 'getById')
+    .mockResolvedValue(atlas as never);
+  campaignStore()
+    .getState()
+    .updateCampaign({
+      options: {
+        ...live().options,
+        partLimitsCount: true,
+        useAcquisitionSystem: true,
+        allowClanEquipment: false,
+        techLevel: 3,
+        limitByYear: false,
+      },
+      partsInventory: inStock
+        ? [
+            {
+              inventoryId: 'lot-1',
+              partId: 'clan-er-medium-laser',
+              partName: 'ER Medium Laser (Clan)',
+              quantity: inStock,
+              source: 'acquisition',
+              acquiredAt: '3025-01-01T00:00:00.000Z',
+            },
+          ]
+        : [],
+    });
+  const result = await orderRefit(saveClanLaserDesign());
+  expect(result.applied).toBe(applied);
+  if (applied) return;
+  expect(result.reason).toBe(
+    "This refit needs parts the campaign cannot buy. ER Medium Laser (Clan) is a Clan part, and the campaign's options do not allow Clan equipment.",
+  );
+  expect(live().refitOrders ?? []).toEqual([]);
+  expect(live().finances.balance.amount).toBe(FUNDS);
 });

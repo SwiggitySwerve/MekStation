@@ -7,10 +7,7 @@
  * comes out of the workshop's hours before repairs (`maintenanceHours.ts`).
  */
 import type { ICampaign } from '@/types/campaign/Campaign';
-import type {
-  IMaintenanceDamage,
-  IUnitMaintenance,
-} from '@/types/campaign/quality/IUnitQuality';
+import type { IUnitMaintenance } from '@/types/campaign/quality/IUnitQuality';
 import type { IRepairTicket } from '@/types/campaign/RepairTicket';
 
 import { technicianTarget } from '@/lib/campaign/personnel/supportSkills';
@@ -32,8 +29,9 @@ import { selectActiveContracts } from '../campaignCommandSelectors';
 import { DayPhase, type IDayEvent, type IDayProcessor } from '../dayPipeline';
 import { isActiveRefitOrder } from '../refit/refitPipeline';
 import { createDailyRandom } from '../utils/campaignRng';
-import { checkMaintenance } from './maintenanceCheck';
-import { breakPart } from './maintenanceDamage';
+import { checkMaintenance, partCheckDamage } from './maintenanceCheck';
+import { breakParts } from './maintenanceDamage';
+import { maintenanceDamageText } from './maintenanceDamageText';
 import { DEFAULT_DAILY_REPAIR_HOURS } from './maintenanceHours';
 
 const HOURS_PER_CHECK = 1;
@@ -72,12 +70,6 @@ function maintainedUnits(campaign: ICampaign): readonly string[] {
     },
   );
 }
-
-const maintenanceDamageText = (
-  unitId: string,
-  { kind, location, points }: IMaintenanceDamage,
-): string =>
-  `A bad maintenance check damaged ${unitId}: ${points} point${points === 1 ? '' : 's'} of ${kind} (${location.replaceAll('_', ' ')}).`;
 
 export function createMaintenanceProcessor(
   stores: Pick<ICampaignDayStores, 'roster'>,
@@ -151,12 +143,7 @@ export function createMaintenanceProcessor(
           quirks,
           date.getUTCFullYear(),
         );
-        const {
-          quality,
-          roll,
-          targetNumber,
-          damage: points,
-        } = checkMaintenance(
+        const { quality, roll, targetNumber } = checkMaintenance(
           {
             quality: before.quality,
             techSkill: hiredSkill ?? (inShift ? WORKSHOP_SKILL : undefined),
@@ -169,10 +156,14 @@ export function createMaintenanceProcessor(
           random,
         );
         const limits = campaign.unitMaxStates?.[unitId];
-        const broken =
-          points > 0 && limits
-            ? breakPart(limits, states[unitId], points, day, breakRandom)
-            : undefined;
+        const broken = limits
+          ? breakParts(
+              limits,
+              states[unitId],
+              () => partCheckDamage(before.quality, targetNumber, breakRandom),
+              day,
+            )
+          : undefined;
         if (broken) {
           states[unitId] = broken.state;
           tickets.push(...broken.tickets);
@@ -189,7 +180,7 @@ export function createMaintenanceProcessor(
             roll,
             targetNumber,
             qualityBefore: before.quality,
-            ...(broken ? { damage: broken.damage } : {}),
+            ...(broken ? { damage: broken.damages } : {}),
             ...(modifiers.length > 0
               ? { quirks: modifiers.map(({ label }) => label) }
               : {}),
@@ -206,7 +197,11 @@ export function createMaintenanceProcessor(
               quality === before.quality
                 ? undefined
                 : `Maintenance ${worse ? 'lowered' : 'raised'} the quality of ${unitId} from ${before.quality} to ${quality}.`,
-              broken && maintenanceDamageText(unitId, broken.damage),
+              broken &&
+                `A bad maintenance check damaged ${unitId}: ${maintenanceDamageText(
+                  broken.damages,
+                  (location) => location.replaceAll('_', ' '),
+                )}.`,
             ]
               .filter(Boolean)
               .join(' '),

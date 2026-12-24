@@ -431,7 +431,10 @@ describe('co-op unit trade', () => {
 
   it('saves negotiated terms before the campaign host signs the contract', async () => {
     await hostSession();
-    const [offer] = generateAtBContracts(live());
+    const [rolled] = generateAtBContracts(live());
+    // The roll may lock a term; this offer leaves every term open.
+    const { locked: _, ...terms } = rolled.terms!;
+    const offer = { ...rolled, terms };
     void campaignStore()
       .getState()
       .updateCampaign({
@@ -440,8 +443,8 @@ describe('co-op unit trade', () => {
     useCampaignPersistenceStore.getState().markDirty();
     await save();
     const agreed = moveTerm(
-      offer.terms!,
-      offer.terms!.agreed,
+      offer.terms,
+      offer.terms.agreed,
       'pay',
       -1,
     ) as IContractTermSteps;

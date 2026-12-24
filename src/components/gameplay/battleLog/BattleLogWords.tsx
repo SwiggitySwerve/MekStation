@@ -34,6 +34,8 @@ const OPENING_SIGNS: Readonly<Record<string, ISign>> = {
   Spotting: { icon: 'spotter', className: 'text-tactical-primary' },
   'Command changed': { icon: 'swap', className: 'text-tactical-primary' },
   'Ammo explosion': { icon: 'ammo-explosion', className: 'text-red-400' },
+  'Pilot ejected': LOG_KINDS.ejected,
+  Withdrawing: LOG_KINDS.withdrawal,
 };
 
 /** Words anywhere in a row that have an icon. */
@@ -56,6 +58,7 @@ const SIGNS: Readonly<Record<string, ISign>> = {
   'turn limit': LOG_KINDS.timeUp,
   objective: LOG_KINDS.objective,
   concede: LOG_KINDS.concede,
+  aborted: LOG_KINDS.aborted,
 };
 export const MARKED = 'bg-tactical-primary text-tactical-surface rounded-sm';
 const SIGN_WORDS = new RegExp(`(${Object.keys(SIGNS).join('|')})(?![\\w-])`);
@@ -64,10 +67,12 @@ const SIGN_WORDS = new RegExp(`(${Object.keys(SIGNS).join('|')})(?![\\w-])`);
 export function openingSign(
   text: string,
 ): (ISign & { readonly word: string; readonly rest: string }) | undefined {
-  // Alone, before a colon or before a number: "Heat Sink destroyed" keeps its words.
+  // Alone, before a colon, a number or "toward": "Heat Sink destroyed" keeps
+  // its words.
   const word = Object.keys(OPENING_SIGNS).find(
     (start) =>
-      text.startsWith(start) && /^(?:$|:| \d)/.test(text.slice(start.length)),
+      text.startsWith(start) &&
+      /^(?:$|:| \d| toward )/.test(text.slice(start.length)),
   );
   if (!word) return undefined;
   const rest = text.slice(word.length).replace(/^:? /, '');

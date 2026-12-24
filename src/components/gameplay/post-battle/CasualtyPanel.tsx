@@ -18,6 +18,7 @@ import React from 'react';
 
 import { Badge } from '@/components/ui/Badge';
 import { Card, CardSection } from '@/components/ui/Card';
+import { UnitEndSign } from '@/components/ui/LogKind';
 import { readDeltaExitReason } from '@/lib/battle-session/outcome/deltaExitReason';
 import {
   type ICombatOutcome,
@@ -56,10 +57,6 @@ function statusBadgeVariant(
     default:
       return 'slate';
   }
-}
-
-function statusLabel(status: UnitFinalStatus): string {
-  return status.toUpperCase();
 }
 
 const EXIT_LABEL = { ejected: 'Ejected', retreated: 'Retreated' } as const;
@@ -102,7 +99,7 @@ function CasualtyRow({
               size="sm"
               data-testid={`casualty-exit-${delta.unitId}`}
             >
-              {EXIT_LABEL[exitReason]}
+              <UnitEndSign code={exitReason} word={EXIT_LABEL[exitReason]} />
             </Badge>
           ) : null}
           <Badge
@@ -110,7 +107,7 @@ function CasualtyRow({
             size="sm"
             data-testid={`casualty-status-${delta.unitId}`}
           >
-            {statusLabel(delta.finalStatus)}
+            <UnitEndSign code={delta.finalStatus} />
           </Badge>
         </div>
       </div>

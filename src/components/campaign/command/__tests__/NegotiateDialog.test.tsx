@@ -88,3 +88,18 @@ it('says why the company cannot haggle', () => {
     screen.getByText('Haggling takes an administrator on duty.'),
   ).toBeInTheDocument();
 });
+
+it('marks a non-negotiable term and lets neither button move it', () => {
+  render(
+    <NegotiateDialog
+      campaignId={state().campaign!.id}
+      offer={offer}
+      terms={{ ...offer.terms, locked: ['pay'] } as typeof offer.terms}
+      onClose={jest.fn()}
+    />,
+  );
+  expect(screen.getAllByText('Non-Negotiable')).toHaveLength(1);
+  expect(screen.getByRole('button', { name: 'Raise Pay' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Lower Pay' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Lower Transport' })).toBeEnabled();
+});

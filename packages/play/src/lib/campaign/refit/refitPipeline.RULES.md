@@ -27,6 +27,12 @@ use its predicates instead of repeating status classifications.
   The order keeps what was paid (`price`); an older order has none.
   Cancelling before any hour of work returns it. Afterwards nothing comes
   back, as in MekHQ. Orders reserve no parts.
+- A refit that must still buy a part the campaign may not order is refused,
+  naming each part once; parts in stores can still be fitted
+  (`refitPartsRefusal`, which asks `partOrderRefusal`). It is checked when the
+  order is placed, from the saved design's critical slots, so the design stays
+  in the library. A running order is not asked again. The server has no refit
+  admission check.
 - Old saves may contain duplicate open orders. Reads and serialization
   preserve every order. The day processor pauses all orders for that unit,
   reports a warning and continues unrelated units. Explicit cancellation

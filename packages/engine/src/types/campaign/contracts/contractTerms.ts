@@ -20,6 +20,11 @@ export interface IContractTerms {
   readonly agreed: IContractTermSteps;
   /** Base pay in C-bills at full pay, which `agreed.pay` takes a share of. */
   readonly fullPay: number;
+  /**
+   * The terms the employer holds as non-negotiable: neither raised nor
+   * lowered. Offers saved earlier have none.
+   */
+  readonly locked?: readonly ContractTerm[];
   /** The one haggling attempt, once it is spent. */
   readonly haggle?: IContractHaggle;
 }
