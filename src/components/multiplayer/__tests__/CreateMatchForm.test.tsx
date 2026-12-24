@@ -37,6 +37,29 @@ describe('CreateMatchForm', () => {
     });
   });
 
+  it('offers team sizes only and says what the limits are', () => {
+    render(<CreateMatchForm onSubmit={jest.fn()} />);
+
+    const players = screen.getByLabelText('Players');
+    expect(
+      Array.from(players.children, (option) => option.textContent),
+    ).toEqual([
+      '1 vs 1 (2 players)',
+      '2 vs 2 (4 players)',
+      '3 vs 3 (6 players)',
+      '4 vs 4 (8 players)',
+    ]);
+    expect(players).toHaveAccessibleDescription(
+      "2 to 8 players, one 'Mech each. The computer can take open seats. Up to 16 people can watch.",
+    );
+    expect(screen.getByLabelText('Map radius')).toHaveAccessibleDescription(
+      '4 to 20 hexes',
+    );
+    expect(screen.getByLabelText('Turn limit')).toHaveAccessibleDescription(
+      '5 to 50 turns',
+    );
+  });
+
   it('hosts a match without quirks when the player says so', async () => {
     const onSubmit = jest.fn();
     render(<CreateMatchForm onSubmit={onSubmit} />);

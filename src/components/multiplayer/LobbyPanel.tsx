@@ -12,8 +12,10 @@ import {
   reassignSeat,
 } from '@/lib/multiplayer/server/lobby/lobbyStateMachine';
 import { battleSidesOfSeats } from '@/lib/multiplayer/server/sideAssignments';
+import { isPlayingSeat } from '@/types/multiplayer/Lobby';
 
 import { SeatRow } from './SeatRow';
+import { teamSize } from './teamSize';
 
 export interface ILobbyPanelProps {
   readonly lobbyState: ILobbyUpdated;
@@ -86,13 +88,13 @@ const SIDE_LOOK = {
 
 const NAMES = new Intl.ListFormat('en', { type: 'conjunction' });
 
-/** "Bravo", "Bravo 2" or "3 seats": the seats nobody has taken. */
+/** "Bravo", "Bravo 2" or "the open seats": the seats nobody has taken. */
 function openSeatsText(
   open: readonly IMatchSeat[],
   sides: ReadonlyMap<string, readonly IMatchSeat[]>,
 ): string {
   const [seat] = open;
-  if (open.length !== 1 || !seat) return `${open.length} seats`;
+  if (open.length !== 1 || !seat) return 'the open seats';
   return (sides.get(seat.side)?.length ?? 0) > 1
     ? `${seat.side} ${seat.seatNumber}`
     : seat.side;
@@ -119,9 +121,7 @@ function nextStep(
   const todo: string[] = [];
   if (mine && !mine.ready) todo.push('press Ready');
   if (isHost && open.length > 0)
-    todo.push(
-      `fill ${openSeatsText(open, sides)} with ${open.length > 1 ? 'friends' : 'a friend'} or AI`,
-    );
+    todo.push(`fill ${openSeatsText(open, sides)}`);
   if (!isHost && !mine)
     return open.length > 0 ? 'Take an open seat.' : 'Every seat is taken.';
 
@@ -138,9 +138,7 @@ function nextStep(
   if (unready.length > 0)
     text.push(`Waiting for ${NAMES.format(unready)} to get ready.`);
   if (!isHost && open.length > 0)
-    text.push(
-      `${openSeatsText(open, sides)} ${open.length > 1 ? 'are' : 'is'} open.`,
-    );
+    text.push(`Waiting for somebody to fill ${openSeatsText(open, sides)}.`);
   if (text.length > 0) return text.join(' ');
   if (isHost) return 'Everybody is ready.';
   const host = people.find((seat) => seat.occupant?.playerId === hostPlayerId);
@@ -228,16 +226,50 @@ function ActionBar({
   );
 }
 
+/** The match everybody is about to play, in one line above the seats. */
+function MatchSummary({ seats, match }: ILobbyUpdated): React.ReactElement {
+  const playing = seats.filter(isPlayingSeat);
+  const filled = playing.filter((seat) => seat.kind === 'ai' || seat.occupant);
+  const facts = [
+    teamSize(seats),
+    `${filled.length} of ${playing.length} Seats Filled`,
+    ...(match
+      ? [
+          `Map Radius ${match.mapRadius}`,
+          `${match.turnLimit}\u00a0Turns`,
+          `Quirks ${match.quirks ? 'On' : 'Off'}`,
+        ]
+      : []),
+  ];
+  return (
+    <ul
+      aria-label="Match Setup"
+      className="text-text-theme-primary flex flex-wrap gap-x-5 gap-y-1 text-sm"
+    >
+      {facts.map((fact) => (
+        <li key={fact} className="whitespace-nowrap">
+          {fact}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
   const { lobbyState, myPlayerId, onIntent } = props;
-  const { seats, hostPlayerId } = lobbyState;
+  const { hostPlayerId, match } = lobbyState;
+  // Spectators watch; they hold no seat of the battle.
+  const seats = lobbyState.seats.filter(isPlayingSeat);
   const isHost = hostPlayerId === myPlayerId;
-  const hasSeat = seats.some((s) => s.occupant?.playerId === myPlayerId);
+  const hasSeat = lobbyState.seats.some(
+    (seat) => seat.occupant?.playerId === myPlayerId,
+  );
   const grouped = groupSeatsBySide(seats);
   const battleSides = battleSidesOfSeats(seats);
 
   return (
     <div className="flex flex-1 flex-col gap-4">
+      <MatchSummary {...lobbyState} />
       <div className="grid gap-4 md:grid-cols-2">
         {Array.from(grouped.entries()).map(([side, sideSeats]) => {
           const look = SIDE_LOOK[battleSides.get(side) ?? 'player'];
@@ -256,6 +288,7 @@ export function LobbyPanel(props: ILobbyPanelProps): React.ReactElement {
                   <SeatRow
                     key={seat.slotId}
                     seat={seat}
+                    units={match?.units[seat.slotId] ?? []}
                     numbered={sideSeats.length > 1}
                     isOwn={seat.occupant?.playerId === myPlayerId}
                     isHostSeat={seat.occupant?.playerId === hostPlayerId}

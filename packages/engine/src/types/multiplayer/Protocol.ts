@@ -962,6 +962,16 @@ export const LobbyUpdatedSchema = z.object({
   seats: z.array(MatchSeatSchema),
   status: z.enum(MATCH_STATUSES),
   hostPlayerId: z.string().min(1),
+  /** What the host set up. Absent after the launch and from older servers. */
+  match: z
+    .object({
+      mapRadius: z.number(),
+      turnLimit: z.number(),
+      quirks: z.boolean(),
+      /** Names of the units each seat starts with, by slot id. */
+      units: z.record(z.string(), z.array(z.string())),
+    })
+    .optional(),
 });
 export type ILobbyUpdated = z.infer<typeof LobbyUpdatedSchema>;
 

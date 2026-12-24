@@ -45,7 +45,11 @@ function duel(
 
 const guest = { playerId: 'guest', displayName: 'Gil' };
 
-function renderLobby(myPlayerId: string, lobbySeats = seats) {
+function renderLobby(
+  myPlayerId: string,
+  lobbySeats = seats,
+  match?: ILobbyUpdated['match'],
+) {
   const onIntent = jest.fn();
   const onLeave = jest.fn();
   const lobbyState: ILobbyUpdated = {
@@ -55,6 +59,7 @@ function renderLobby(myPlayerId: string, lobbySeats = seats) {
     status: 'lobby',
     hostPlayerId: 'host',
     seats: lobbySeats,
+    match,
   };
   render(
     <LobbyPanel
@@ -83,12 +88,10 @@ const status = (): HTMLElement => screen.getByRole('status');
 describe('the one line beside the buttons', () => {
   it('tells the host what to do', () => {
     renderLobby('host', duel({}));
-    expect(status()).toHaveTextContent(
-      /^Press Ready and fill Bravo with a friend or AI\.$/,
-    );
+    expect(status()).toHaveTextContent(/^Press Ready and fill Bravo\.$/);
   });
 
-  it('counts the open seats and names everybody who is not ready', () => {
+  it('names everybody who is not ready', () => {
     const taken = [guest, { playerId: 'mika', displayName: 'Mika' }];
     renderLobby(
       'host',
@@ -98,14 +101,14 @@ describe('the one line beside the buttons', () => {
       })),
     );
     expect(status()).toHaveTextContent(
-      /^Fill 2 seats with friends or AI\. Waiting for Gil and Mika to get ready\.$/,
+      /^Fill the open seats\. Waiting for Gil and Mika to get ready\.$/,
     );
   });
 
   it('names the one open seat of a side with several', () => {
     renderLobby('guest');
     expect(status()).toHaveTextContent(
-      /^Press Ready\. Waiting for Hana to get ready\. Alpha 2 is open\.$/,
+      /^Press Ready\. Waiting for Hana to get ready\. Waiting for somebody to fill Alpha 2\.$/,
     );
   });
 
@@ -120,6 +123,51 @@ describe('the one line beside the buttons', () => {
     renderLobby('host', duel(computer, computer));
     expect(status()).toHaveTextContent('At least one player must take part.');
     expect(screen.getByRole('button', { name: 'Launch Match' })).toBeDisabled();
+  });
+});
+
+describe('the match everybody is about to play', () => {
+  const match = {
+    mapRadius: 8,
+    turnLimit: 20,
+    quirks: false,
+    units: { 'alpha-1': ['Atlas AS7-D 1'], 'alpha-2': ['Locust LCT-1V 2'] },
+  };
+  const facts = (): (string | null)[] =>
+    within(screen.getByRole('list', { name: 'Match Setup' }))
+      .getAllByRole('listitem')
+      .map((item) => item.textContent);
+
+  it.each(['host', 'guest'])('is the same for the %s', (player) => {
+    renderLobby(player, seats, match);
+    expect(facts()).toEqual([
+      '2 vs 2',
+      '3 of 4 Seats Filled',
+      'Map Radius 8',
+      '20\u00a0Turns',
+      'Quirks Off',
+    ]);
+    const open = document.querySelector('[data-slot-id="alpha-2"]');
+    expect(open).toHaveTextContent('Locust LCT-1V 2');
+    expect(open).not.toHaveTextContent('Atlas');
+  });
+
+  it('counts the seats of a match that tells no more', () => {
+    renderLobby('host');
+    expect(facts()).toEqual(['2 vs 2', '3 of 4 Seats Filled']);
+  });
+
+  it('shows an old free-for-all as the battle it is', () => {
+    renderLobby('host', defaultSeats('ffa-4'));
+    expect(facts()[0]).toBe('1 vs 3');
+  });
+
+  it('tells only the host that the computer can take an open seat', () => {
+    renderLobby('guest');
+    expect(
+      screen.getByText('A friend can join with the room code'),
+    ).toBeVisible();
+    expect(screen.queryByText(/set AI/)).toBeNull();
   });
 });
 

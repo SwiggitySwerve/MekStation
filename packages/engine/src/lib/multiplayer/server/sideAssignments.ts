@@ -1,4 +1,4 @@
-import type { IMatchSeat } from '@/types/multiplayer/Lobby';
+import { isPlayingSeat, type IMatchSeat } from '@/types/multiplayer/Lobby';
 
 /**
  * Battle side of every seat side named in a lobby. The first name in
@@ -13,6 +13,31 @@ export function battleSidesOfSeats(
   return new Map(
     names.map((name, index) => [name, index === 0 ? 'player' : 'opponent']),
   );
+}
+
+/**
+ * The units of every playing seat, by slot id: a side's units belong to its
+ * seats in seat order, repeating when there are more units than seats.
+ */
+export function unitsOfSeats<Unit extends { readonly side: string }>(
+  seats: readonly IMatchSeat[],
+  units: readonly Unit[],
+): ReadonlyMap<string, readonly Unit[]> {
+  const playing = seats.filter(isPlayingSeat);
+  const battleSides = battleSidesOfSeats(playing);
+  const owned = new Map(playing.map((seat) => [seat.slotId, [] as Unit[]]));
+  for (const side of ['player', 'opponent']) {
+    const sideSeats = playing.filter(
+      (seat) => battleSides.get(seat.side) === side,
+    );
+    if (sideSeats.length === 0) continue;
+    units
+      .filter((unit) => unit.side === side)
+      .forEach((unit, index) =>
+        owned.get(sideSeats[index % sideSeats.length].slotId)?.push(unit),
+      );
+  }
+  return owned;
 }
 
 /**

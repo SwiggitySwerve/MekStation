@@ -8,6 +8,8 @@ import { AppIcon } from '@/components/ui/AppIcon';
 
 export interface ISeatRowProps {
   readonly seat: IMatchSeat;
+  /** Names of the units this seat starts with; none when not told. */
+  readonly units: readonly string[];
   /** The side has other seats, so the number tells them apart. */
   readonly numbered: boolean;
   /** The caller sits here. */
@@ -62,6 +64,14 @@ export function SeatRow(props: ISeatRowProps): React.ReactElement {
     Boolean,
   );
 
+  // Someone who can take the seat has the button for it.
+  const hint =
+    isOpen &&
+    !props.canOccupy &&
+    (props.canHostManage
+      ? 'Share the room code or set AI'
+      : 'A friend can join with the room code');
+
   return (
     <li
       data-slot-id={seat.slotId}
@@ -73,26 +83,34 @@ export function SeatRow(props: ISeatRowProps): React.ReactElement {
             {seat.seatNumber}
           </span>
         )}
-        <p
-          className={`flex min-w-0 flex-wrap items-baseline gap-x-2 text-base font-medium ${isOpen ? 'text-text-theme-secondary' : 'text-text-theme-primary'}`}
-        >
-          <span className="min-w-0 [overflow-wrap:anywhere]">
-            {seat.occupant?.displayName ?? (isAi ? 'AI' : 'Open Seat')}
-          </span>
-          {signs.length > 0 && (
-            <span className="text-text-theme-secondary text-sm font-normal whitespace-nowrap">
-              {props.isHostSeat && (
-                <AppIcon
-                  name="star"
-                  size="inline"
-                  aria-hidden="true"
-                  className="mr-1 inline align-[-0.125em]"
-                />
-              )}
-              {signs.join(' · ')}
+        <div className="text-text-theme-secondary flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm">
+          <p
+            className={`flex min-w-0 flex-wrap items-baseline gap-x-2 text-base font-medium ${isOpen ? 'text-text-theme-secondary' : 'text-text-theme-primary'}`}
+          >
+            <span className="min-w-0 [overflow-wrap:anywhere]">
+              {seat.occupant?.displayName ?? (isAi ? 'AI' : 'Open Seat')}
             </span>
+            {signs.length > 0 && (
+              <span className="text-text-theme-secondary text-sm font-normal whitespace-nowrap">
+                {props.isHostSeat && (
+                  <AppIcon
+                    name="star"
+                    size="inline"
+                    aria-hidden="true"
+                    className="mr-1 inline align-[-0.125em]"
+                  />
+                )}
+                {signs.join(' · ')}
+              </span>
+            )}
+          </p>
+          {hint && (
+            <p className="max-md:order-last max-md:basis-full">{hint}</p>
           )}
-        </p>
+          {props.units.length > 0 && (
+            <p className="basis-full">{props.units.join(', ')}</p>
+          )}
+        </div>
       </div>
       <div className="flex shrink-0 items-center gap-2">
         {!isOpen && (

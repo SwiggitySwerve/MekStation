@@ -6,9 +6,8 @@ import { useState } from 'react';
  * component. The page owns the submit side-effect (POST + navigate)
  * and threads it through `onSubmit`.
  *
- * Layouts come from the same enumeration the server uses
- * (`TeamLayout`); we don't hard-code the list so adding a new layout
- * upstream automatically widens the dropdown.
+ * Sizes come from the layout table the server seats players by, and the
+ * limits under a field from the values its control enforces.
  */
 
 import type { MatchRosterPresetId } from '@/lib/multiplayer/matchRosterPresets';
@@ -28,6 +27,10 @@ import {
   DEFAULT_MATCH_ROSTER_PRESET_ID,
   MATCH_ROSTER_PRESETS,
 } from '@/lib/multiplayer/matchRosterPresets';
+import { MAX_SPECTATORS_PER_MATCH } from '@/lib/multiplayer/server/lobby/spectatorSeats';
+import { defaultSeats, HOSTED_LAYOUTS } from '@/types/multiplayer/Lobby';
+
+import { teamSize } from './teamSize';
 
 // =============================================================================
 // Props
@@ -56,24 +59,21 @@ export interface ICreateMatchFormProps {
 // Constants
 // =============================================================================
 
-/**
- * Layouts exposed in the hub dropdown. Mirrors `TeamLayoutSchema` —
- * keep in lockstep when adding a new variant upstream. Listed in
- * play-frequency order (most common first).
- */
-const LAYOUT_OPTIONS: ReadonlyArray<{ value: TeamLayout; label: string }> = [
-  { value: '1v1', label: '1 vs 1' },
-  { value: '2v2', label: '2 vs 2' },
-  { value: '3v3', label: '3 vs 3' },
-  { value: '4v4', label: '4 vs 4' },
-  { value: 'ffa-2', label: 'Free-for-all (2)' },
-  { value: 'ffa-3', label: 'Free-for-all (3)' },
-  { value: 'ffa-4', label: 'Free-for-all (4)' },
-  { value: 'ffa-5', label: 'Free-for-all (5)' },
-  { value: 'ffa-6', label: 'Free-for-all (6)' },
-  { value: 'ffa-7', label: 'Free-for-all (7)' },
-  { value: 'ffa-8', label: 'Free-for-all (8)' },
-];
+/** Players in every layout on offer, the fewest first. */
+const PLAYERS = HOSTED_LAYOUTS.map((layout) => ({
+  layout,
+  seats: defaultSeats(layout),
+}));
+
+const LAYOUT_OPTIONS = PLAYERS.map(({ layout, seats }) => ({
+  value: layout,
+  label: `${teamSize(seats)} (${seats.length} players)`,
+}));
+
+const PLAYER_LIMITS = `${PLAYERS[0].seats.length} to ${PLAYERS[PLAYERS.length - 1].seats.length} players, one 'Mech each. The computer can take open seats. Up to ${MAX_SPECTATORS_PER_MATCH} people can watch.`;
+
+const MAP_RADIUS = { min: 4, max: 20 };
+const TURN_LIMIT = { min: 5, max: 50 };
 
 type MatchRosterMode = 'preset' | 'custom';
 
@@ -140,7 +140,8 @@ export function CreateMatchForm(
       />
       <Select
         id="cm-layout"
-        label="Team layout"
+        label="Players"
+        description={PLAYER_LIMITS}
         variant="compact"
         value={layout}
         onChange={(e) => {
@@ -200,20 +201,20 @@ export function CreateMatchForm(
         <Input
           id="cm-mapRadius"
           label="Map radius"
+          description={`${MAP_RADIUS.min} to ${MAP_RADIUS.max} hexes`}
           variant="compact"
           type="number"
-          min={4}
-          max={20}
+          {...MAP_RADIUS}
           value={mapRadius}
           onChange={(e) => setMapRadius(Number(e.target.value))}
         />
         <Input
           id="cm-turnLimit"
           label="Turn limit"
+          description={`${TURN_LIMIT.min} to ${TURN_LIMIT.max} turns`}
           variant="compact"
           type="number"
-          min={5}
-          max={50}
+          {...TURN_LIMIT}
           value={turnLimit}
           onChange={(e) => setTurnLimit(Number(e.target.value))}
         />

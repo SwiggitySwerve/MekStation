@@ -154,7 +154,7 @@ describe('CreateMatchForm saved pilots', () => {
 
   it('keeps one pilot out of two seats and frees a removed seat', () => {
     renderCustom([ACE, ROOKIE]);
-    fireEvent.change(screen.getByLabelText('Team layout'), {
+    fireEvent.change(screen.getByLabelText('Players'), {
       target: { value: '2v2' },
     });
     choose('Alpha #2', ACE.id);
@@ -165,12 +165,12 @@ describe('CreateMatchForm saved pilots', () => {
     expect(taken).toHaveLength(3);
     taken.forEach((option) => expect(option).toBeDisabled());
 
-    fireEvent.change(screen.getByLabelText('Team layout'), {
+    fireEvent.change(screen.getByLabelText('Players'), {
       target: { value: '1v1' },
     });
     expect(optionNames('Alpha #1')).toContain('Ace Ann (2/3)');
     choose('Alpha #1', ACE.id);
-    fireEvent.change(screen.getByLabelText('Team layout'), {
+    fireEvent.change(screen.getByLabelText('Players'), {
       target: { value: '2v2' },
     });
     expect(screen.getByLabelText('Alpha #2 Saved Pilot')).toHaveValue('');
