@@ -11,7 +11,6 @@ import {
 import { EngineType } from '@/types/construction/EngineType';
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
-import { isNonExplosiveAmmo } from '@/utils/construction/battleValueExplosivePenalties';
 import { countsTowardTargetingComputer } from '@/utils/construction/targetingComputerMass';
 import { computeVehicleControlsLiftWeights } from '@/utils/construction/vehicle/controlsLift';
 import {
@@ -21,21 +20,20 @@ import {
 } from '@/utils/construction/vehicle/powerAmplifier';
 import { computeVehicleStructureWeight } from '@/utils/construction/vehicle/structure';
 import { getCatalogHeatNeutralWeaponHeat } from '@/utils/construction/vehicle/supportPayload';
-import { isFireWeaponCategory } from '@/utils/equipment/ammunitionCompatibility';
 import { ceilToHalfTon } from '@/utils/physical/weightUtils';
 
 import type { IUnitCost } from './mechCost';
 import type { IMechCostUnit } from './mechCostSlots';
 import type { EquipmentPriceLookup } from './priceLookup';
 
-import {
-  AMMUNITION,
-  ammunitionCost,
-  catalogItem,
-  EXPLOSIVE_ITEM,
-  oneShotAmmoPrice,
-} from './mechEquipmentCost';
 import { armorCost, engineCost } from './mechSystemCost';
+import {
+  mountsCost,
+  mountsOf,
+  tonsOf,
+  wholeCents,
+  type IUnitMount,
+} from './mounts';
 
 /** The parts of a canonical vehicle file that its price is made from. */
 export interface IVehicleCostUnit extends Pick<
@@ -88,40 +86,11 @@ function freeHeatSinks(type: EngineType): number {
   return type === EngineType.FISSION ? 5 : 10;
 }
 
-/** One mounted weapon, item or ammunition bin of the file. */
-function mountsOf(unit: IVehicleCostUnit) {
-  return (unit.equipment ?? []).map(({ name, location }) => {
-    const token = name.replace(/(?::OMNI|\(ST\))+$/i, '').trim();
-    const key = token.toLowerCase().replace(/[^a-z0-9]/g, '');
-    const entry = AMMUNITION.test(key) ? undefined : catalogItem(token, unit);
-    return {
-      token,
-      key,
-      location,
-      entry,
-      weapon: !!entry && isFireWeaponCategory(entry.category),
-    };
-  });
-}
-
-type VehicleMount = ReturnType<typeof mountsOf>[number];
-
-/** A weight every one of these weapons must have; an unknown one is named. */
-function tonsOf(
-  weapons: readonly VehicleMount[],
-  unpriced: Set<string>,
-): number {
-  return weapons.reduce((sum, { entry, token }) => {
-    if (entry?.weight === undefined) unpriced.add(`weight of ${token}`);
-    return sum + (entry?.weight ?? 0);
-  }, 0);
-}
-
 /** Heat sinks beyond the engine's own, power amplifiers, turrets (CVC:181-199). */
 function weaponSupportCost(
   engine: EngineType,
   armorType: string,
-  weapons: readonly VehicleMount[],
+  weapons: readonly IUnitMount[],
   unpriced: Set<string>,
 ): number {
   const heat = weapons.reduce(
@@ -149,9 +118,9 @@ function weaponSupportCost(
 
 /** What an item priced from the unit costs; undefined for any other item. */
 function variablePrice(
-  { key }: VehicleMount,
+  { key }: IUnitMount,
   unit: IVehicleCostUnit,
-  weapons: readonly VehicleMount[],
+  weapons: readonly IUnitMount[],
   unpriced: Set<string>,
 ): number | undefined {
   if (SEALED_HULL.test(key) || OFF_ROAD.test(key)) return 0;
@@ -177,29 +146,15 @@ function variablePrice(
 /** Weapons, equipment, ammunition and implicit Clan CASE (CostCalculator.java:117). */
 function equipmentCost(
   unit: IVehicleCostUnit,
-  mounts: readonly VehicleMount[],
-  weapons: readonly VehicleMount[],
+  mounts: readonly IUnitMount[],
+  weapons: readonly IUnitMount[],
   priceOf: EquipmentPriceLookup,
   unpriced: Set<string>,
 ): number {
-  const explosive = new Set(
-    mounts.filter((m) => EXPLOSIVE_ITEM.test(m.key)).map((m) => m.location),
-  );
-  let cost = 0;
-  for (const mount of mounts) {
-    if (AMMUNITION.test(mount.key)) continue;
-    const variable = variablePrice(mount, unit, weapons, unpriced);
-    const price =
-      variable ?? (mount.entry && priceOf(mount.entry.id, 'equipment'));
-    const shot = oneShotAmmoPrice(mount, priceOf);
-    if (price === undefined || (price === 0 && variable === undefined))
-      unpriced.add(mount.token);
-    else cost += price;
-    if (shot === undefined) unpriced.add(`${mount.token} one-shot ammunition`);
-    else if (shot !== 'not one-shot') cost += shot;
-  }
-  cost += ammunitionCost(
-    mounts.filter(({ key }) => AMMUNITION.test(key)),
+  const explosive = new Set<string>();
+  const cost = mountsCost(
+    mounts,
+    (mount) => variablePrice(mount, unit, weapons, unpriced),
     priceOf,
     unpriced,
     explosive,
@@ -260,8 +215,8 @@ export function calculateVehicleCost(
     (has(SEALED_HULL) ? 1.25 : 1) *
     (has(OFF_ROAD) ? 1.2 : 1);
   return {
-    // CVC:277-279 rounds up; drop binary noise below a hundredth of a cent.
-    total: Math.ceil(Math.round(exact * 10_000) / 100) / 100,
+    // CVC:277-279.
+    total: wholeCents(exact),
     unpriced: Array.from(unpriced),
   };
 }

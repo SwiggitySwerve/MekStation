@@ -14,8 +14,7 @@ describe('what a part costs', () => {
     ['salvage-unit::Medium Laser', 40_000],
     ['LRM 10', 100_000],
     ['ER PPC', 300_000],
-    // 80,000 in the catalog, doubled by the default Clan price.
-    ['CLERMediumLaser', 160_000],
+    ['CLERMediumLaser', 80_000],
     ['Gauss Rifle', 300_000],
   ])('is the catalog price of %s', (name, price) => {
     expect(orderedPartPrice(options, name, 1)).toBe(price);

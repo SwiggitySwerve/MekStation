@@ -28,6 +28,7 @@ import type {
 import { OPTION_META } from '../CampaignOptionGroup';
 import { awardSwitches } from './awardSwitches';
 import { withPartLimits } from './partLimits';
+import { LEGACY_QUALITY_PRICE, type UsedPriceQuality } from './usedPrices';
 
 export type { CampaignOptionValue } from './workingOption';
 export type { IOptionChoice } from './workingOption';
@@ -50,6 +51,17 @@ const weeklyBattles = (o: ICampaignOptions) => o.useAtBScenarios === true;
 const trains = (o: ICampaignOptions) => o.vocationalXP !== 0;
 const hasEvents = (o: ICampaignOptions) => o.useRandomEvents;
 const tracksStanding = (o: ICampaignOptions) => o.trackFactionStanding;
+const hasUnitMarket = (o: ICampaignOptions) =>
+  o.unitMarketMethod === 'atb_monthly';
+const clanPartsAreHarder = (o: ICampaignOptions) =>
+  searchesParts(o) && o.planetAffectsParts === true && !!o.clanPartsPenalty;
+/** An older save has one used price, for quality D, and derives the others. */
+const legacyUsedPrice =
+  (quality: UsedPriceQuality) => (o: Partial<ICampaignOptions>) =>
+    o.usedEquipmentMultiplier === undefined
+      ? undefined
+      : o.usedEquipmentMultiplier * LEGACY_QUALITY_PRICE[quality];
+
 const SECTIONS: readonly {
   readonly title: string;
   readonly options: readonly IWorkingOption[];
@@ -64,6 +76,19 @@ const SECTIONS: readonly {
         key: 'maintenanceCostMultiplier',
         appliesWhen: (o) => o.payForMaintenance,
       },
+      {
+        key: 'combatMaintenanceCostMultiplier',
+        whenAbsent: 1,
+        appliesWhen: (o) => o.payForMaintenance,
+      },
+      {
+        key: 'transitMaintenanceCostMultiplier',
+        whenAbsent: 1,
+        appliesWhen: (o) => o.payForMaintenance,
+      },
+      { key: 'maintenanceOnContract' },
+      { key: 'maintenanceOffContract' },
+      { key: 'maintenanceInTransit' },
       { key: 'checkMaintenance' },
       { key: 'maintenanceCycleDays', appliesWhen: (o) => !!o.checkMaintenance },
       { key: 'useRoleBasedSalaries' },
@@ -99,8 +124,17 @@ const SECTIONS: readonly {
       { key: 'payForRepairs' },
       { key: 'payForAmmunition' },
       { key: 'acquisitionCostMultiplier', appliesWhen: paysParts },
-      { key: 'clanPriceMultiplier' },
-      { key: 'mixedTechPriceMultiplier' },
+      {
+        key: 'mixedTechPartPriceMultiplier',
+        legacy: (o) => o.mixedTechPriceMultiplier,
+        about: ['mixed', 'equipment'],
+      },
+      { key: 'cancelledOrderRefundMultiplier', whenAbsent: 1 },
+      {
+        key: 'increaseClanRepairCosts',
+        whenAbsent: false,
+        about: ['clan'],
+      },
       { key: 'repairCostMultiplier', appliesWhen: (o) => o.payForRepairs },
       { key: 'useAcquisitionSystem' },
       {
@@ -119,7 +153,31 @@ const SECTIONS: readonly {
       {
         key: 'clanPartsPenalty',
         appliesWhen: (o) => searchesParts(o) && o.planetAffectsParts === true,
+        about: ['clan', 'equipment'],
       },
+      {
+        key: 'noClanPartsFromInnerSphere',
+        whenAbsent: false,
+        appliesWhen: clanPartsAreHarder,
+        about: ['clan', 'equipment'],
+      },
+      {
+        key: 'clanPartsFromInnerSpherePenalty',
+        appliesWhen: (o) =>
+          clanPartsAreHarder(o) && o.noClanPartsFromInnerSphere !== true,
+        about: ['clan', 'equipment'],
+      },
+      {
+        key: 'clanAcquisitionPenalty',
+        appliesWhen: searchesParts,
+        about: ['clan', 'equipment'],
+      },
+      {
+        key: 'innerSphereAcquisitionPenalty',
+        appliesWhen: searchesParts,
+        about: ['innerSphere', 'equipment'],
+      },
+      { key: 'maxAcquisitions', appliesWhen: searchesParts },
       {
         key: 'techLevel',
         appliesWhen: searchesParts,
@@ -129,7 +187,16 @@ const SECTIONS: readonly {
         })),
       },
       { key: 'limitByYear', appliesWhen: searchesParts },
-      { key: 'allowClanEquipment', appliesWhen: searchesParts },
+      {
+        key: 'allowClanEquipment',
+        appliesWhen: searchesParts,
+        about: ['clan', 'equipment', 'units'],
+      },
+      {
+        key: 'allowInnerSpherePurchases',
+        appliesWhen: searchesParts,
+        about: ['innerSphere', 'equipment', 'units'],
+      },
       { key: 'restockParts' },
       { key: 'restockLevelPercent', appliesWhen: (o) => !!o.restockParts },
     ],
@@ -144,8 +211,51 @@ const SECTIONS: readonly {
           { value: 'none', label: 'Off' },
         ],
       },
-      { key: 'usedEquipmentMultiplier' },
+      { key: 'unitMarketRarityModifier', appliesWhen: hasUnitMarket },
+    ],
+  },
+  {
+    title: 'Prices',
+    options: [
+      {
+        key: 'innerSphereUnitPriceMultiplier',
+        about: ['innerSphere', 'units'],
+      },
+      {
+        key: 'clanUnitPriceMultiplier',
+        legacy: (o) => o.clanPriceMultiplier,
+        about: ['clan', 'units'],
+      },
+      {
+        key: 'mixedTechUnitPriceMultiplier',
+        legacy: (o) => o.mixedTechPriceMultiplier,
+        about: ['mixed', 'units'],
+      },
+      {
+        key: 'innerSpherePartPriceMultiplier',
+        about: ['innerSphere', 'equipment'],
+      },
+      {
+        key: 'clanPartPriceMultiplier',
+        legacy: (o) => o.clanPriceMultiplier,
+        about: ['clan', 'equipment'],
+      },
+      { key: 'commonPartPriceMultiplier', about: ['equipment'] },
+    ],
+  },
+  {
+    title: 'Selling And Used Prices',
+    options: [
+      { key: 'sellUnits', about: ['units'] },
+      { key: 'sellParts', about: ['equipment'] },
+      { key: 'usedPriceQualityA', legacy: legacyUsedPrice('A') },
+      { key: 'usedPriceQualityB', legacy: legacyUsedPrice('B') },
+      { key: 'usedPriceQualityC', legacy: legacyUsedPrice('C') },
+      { key: 'usedPriceQualityD', legacy: legacyUsedPrice('D') },
+      { key: 'usedPriceQualityE', legacy: legacyUsedPrice('E') },
+      { key: 'usedPriceQualityF', legacy: legacyUsedPrice('F') },
       { key: 'damagedEquipmentMultiplier' },
+      { key: 'unrepairablePartsValueMultiplier' },
     ],
   },
   {
@@ -276,9 +386,9 @@ const SECTIONS: readonly {
 /** An option's saved value, or one part's; undefined when none is saved. */
 function savedValue(
   options: ICampaignOptions,
-  { key, part }: IWorkingOption,
+  { key, part, legacy }: IWorkingOption,
 ): CampaignOptionValue | undefined {
-  return (part ? part.read(options) : options[key]) as
+  return (part ? part.read(options) : (options[key] ?? legacy?.(options))) as
     | CampaignOptionValue
     | undefined;
 }

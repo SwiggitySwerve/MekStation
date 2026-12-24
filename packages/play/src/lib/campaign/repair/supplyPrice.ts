@@ -13,13 +13,10 @@ import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 import type { RepairTicketKind } from '@/types/campaign/RepairTicket';
 
 import {
-  equipmentPriceMultiplier,
+  partPriceMultiplier,
   type IDesignTechnology,
 } from '@/lib/finances/equipmentPrice';
-import {
-  createEquipmentPriceLookup,
-  type IPricedEquipment,
-} from '@/lib/unit-cost/priceLookup';
+import { catalogPrice } from '@/lib/unit-cost/catalogPrice';
 import {
   AMMUNITION_CATALOG_FILES,
   ELECTRONICS_CATALOG_FILES,
@@ -43,15 +40,12 @@ const CATALOG_ITEMS = [
   ...MISCELLANEOUS_CATALOG_FILES,
   ...AMMUNITION_CATALOG_FILES,
   ...WEAPON_CATALOG_FILES,
-].flatMap(
-  (file) => (file.items ?? []) as unknown as (IPricedEquipment & IBin)[],
-);
+].flatMap((file) => (file.items ?? []) as unknown as IBin[]);
 
 interface IBin {
+  readonly id: string;
   readonly shotsPerTon?: number;
 }
-
-const catalogPrice = createEquipmentPriceLookup(CATALOG_ITEMS);
 
 const SHOTS_PER_BIN = new Map(
   CATALOG_ITEMS.flatMap(({ id, shotsPerTon }) =>
@@ -107,7 +101,7 @@ export function supplyPrice(
         quantity *
           listPrice(kind, partId) *
           options.acquisitionCostMultiplier *
-          equipmentPriceMultiplier(options, partId, design),
+          partPriceMultiplier(options, partId, design),
       )
     : 0;
 }

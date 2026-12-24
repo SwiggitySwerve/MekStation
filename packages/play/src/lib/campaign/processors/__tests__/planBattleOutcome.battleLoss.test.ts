@@ -155,7 +155,7 @@ it('takes the campaign price settings', () => {
     ...input,
     campaign: {
       ...input.campaign,
-      options: { ...input.campaign.options, clanPriceMultiplier: 2 },
+      options: { ...input.campaign.options, clanUnitPriceMultiplier: 2 },
       unitMaxStates: {
         'unit-1': {
           ...input.campaign.unitMaxStates!['unit-1'],

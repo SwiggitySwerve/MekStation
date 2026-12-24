@@ -118,6 +118,8 @@ export interface IUnitNewPrice {
   readonly cBills: number;
   readonly techBase?: string;
   readonly techBaseMode?: string;
+  /** Which group prices it (`priceGroups.ts`); absent in older saves. */
+  readonly priceGroup?: string;
 }
 
 /** One mounted item that a failed maintenance check can break. */

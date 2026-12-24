@@ -11,14 +11,15 @@ import type { ICampaign } from '@/types/campaign/Campaign';
 import type { ICampaignOptions } from '@/types/campaign/CampaignOptions';
 
 import {
-  equipmentPriceMultiplier,
+  unitPriceMultiplier,
   type IDesignTechnology,
 } from '@/lib/finances/equipmentPrice';
 import { recordTransaction } from '@/lib/finances/FinanceService';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
 import { Money } from '@/types/campaign/Money';
+import { usedPriceShare } from '@/types/campaign/options/usedPrices';
 import { NEW_UNIT_MAINTENANCE } from '@/types/campaign/quality/IUnitQuality';
-import { PartQuality } from '@/types/campaign/quality/PartQuality';
+import { type PartQuality } from '@/types/campaign/quality/PartQuality';
 import {
   campaignUnitQuirks,
   saleQuirkModifiers,
@@ -28,26 +29,6 @@ import { wreckClaimRefusal } from '../contracts/battleLossCompensation';
 import { isOpenRefitOrder } from '../refit/refitPipeline';
 import { unitTradeRefusal } from './offerLifecycle';
 import { campaignWithoutUnit } from './unitDeparture';
-
-/**
- * MekHQ's used part prices by quality are 0.1, 0.2, 0.3, 0.5, 0.7 and 0.9.
- * The campaign's used price is the one for standard quality (D); the others
- * keep their distance from it.
- */
-const QUALITY_PRICE: Readonly<Record<PartQuality, number>> = {
-  [PartQuality.A]: 0.2,
-  [PartQuality.B]: 0.4,
-  [PartQuality.C]: 0.6,
-  [PartQuality.D]: 1,
-  [PartQuality.E]: 1.4,
-  [PartQuality.F]: 1.8,
-};
-
-/** The part of its new price that something of this quality sells for. */
-export const usedPriceShare = (
-  options: Pick<ICampaignOptions, 'usedEquipmentMultiplier'>,
-  quality: PartQuality,
-): number => (options.usedEquipmentMultiplier ?? 0.5) * QUALITY_PRICE[quality];
 
 export interface IUnitSaleValue {
   readonly price: number;
@@ -96,7 +77,7 @@ export function unitSaleValue(
     quirks: quirks.map(({ label }) => label),
     price: Math.round(
       newPrice *
-        equipmentPriceMultiplier(options, '', design) *
+        unitPriceMultiplier(options, design) *
         usedPriceShare(options, quality) *
         (damaged ? (options.damagedEquipmentMultiplier ?? 0.33) : 1) *
         quirks.reduce((product, { multiplier }) => product * multiplier, 1),

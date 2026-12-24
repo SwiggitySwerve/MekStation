@@ -5,33 +5,10 @@
  */
 import type { IUnitNewPrice } from '@/types/campaign/UnitCombatState';
 
-import {
-  createEquipmentPriceLookup,
-  type EquipmentPriceLookup,
-  type IPricedEquipment,
-} from '@/lib/unit-cost/priceLookup';
+import { catalogPrice } from '@/lib/unit-cost/catalogPrice';
 import { calculateUnitCost } from '@/lib/unit-cost/unitCost';
-import {
-  AMMUNITION_CATALOG_FILES,
-  ELECTRONICS_CATALOG_FILES,
-  MISCELLANEOUS_CATALOG_FILES,
-  WEAPON_CATALOG_FILES,
-} from '@/utils/construction/equipmentBV/catalogData';
+import { unitPriceGroup } from '@/types/campaign/options/priceGroups';
 import { logger } from '@/utils/logger';
-
-let lookup: EquipmentPriceLookup | undefined;
-
-function bundledPrices(): EquipmentPriceLookup {
-  lookup ??= createEquipmentPriceLookup(
-    [
-      ...WEAPON_CATALOG_FILES,
-      ...AMMUNITION_CATALOG_FILES,
-      ...ELECTRONICS_CATALOG_FILES,
-      ...MISCELLANEOUS_CATALOG_FILES,
-    ].flatMap((file) => (file.items ?? []) as unknown as IPricedEquipment[]),
-  );
-  return lookup;
-}
 
 /**
  * The new price of a unit file or saved design, or undefined when its kind has
@@ -45,10 +22,11 @@ export function unitNewPrice(design: unknown): IUnitNewPrice | undefined {
     readonly techBaseMode?: unknown;
   };
   try {
-    const total = calculateUnitCost(design, bundledPrices())?.total;
+    const total = calculateUnitCost(design, catalogPrice)?.total;
     if (!total || !Number.isFinite(total) || total < 0) return;
     return {
       cBills: total,
+      priceGroup: unitPriceGroup(design),
       ...(typeof techBase === 'string' && { techBase }),
       ...(typeof techBaseMode === 'string' && { techBaseMode }),
     };

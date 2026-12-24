@@ -308,7 +308,7 @@ it.each([
     'other price settings',
     { quality: PartQuality.D },
     { combatReady: false },
-    { usedEquipmentMultiplier: 0.4, damagedEquipmentMultiplier: 0.5 },
+    { usedPriceQualityD: 0.4, damagedEquipmentMultiplier: 0.5 },
     0.4 * 0.5,
   ],
 ])('with %s', async (_what, kept, state, options, share) => {
@@ -337,11 +337,17 @@ it('multiplies the used price with the Clan and the mixed technology price', asy
     return quote.price / quote.newPrice;
   };
   own();
+  campaignStore()
+    .getState()
+    .updateCampaign({
+      options: {
+        ...live().options,
+        clanUnitPriceMultiplier: 2,
+        mixedTechUnitPriceMultiplier: 1.5,
+      },
+    });
   expect(await price('CLAN')).toBeCloseTo(0.5 * 2, 5);
-  expect(await price('MIXED')).toBeCloseTo(
-    0.5 * live().options.mixedTechPriceMultiplier,
-    5,
-  );
+  expect(await price('MIXED')).toBeCloseTo(0.5 * 1.5, 5);
 });
 
 it('does not sell a unit in refit', async () => {
