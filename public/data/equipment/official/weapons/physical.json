@@ -153,7 +153,7 @@
       "id": "wrecking-ball",
       "type": "Wrecking Ball",
       "name": "Wrecking Ball",
-      "techBase": "INNER_SPHERE",
+      "techBase": "BOTH",
       "rulesLevel": "ADVANCED",
       "weightFormula": "tonnage_divisor",
       "tonnageDivisor": 10,

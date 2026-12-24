@@ -8,7 +8,7 @@
       "id": "single-heat-sink",
       "name": "Heat Sink",
       "category": "Heat Sink",
-      "techBase": "INNER_SPHERE",
+      "techBase": "BOTH",
       "rulesLevel": "INTRODUCTORY",
       "weight": 1,
       "criticalSlots": 1,
