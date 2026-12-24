@@ -32,6 +32,7 @@ import {
 import { UnitStoreContext, createUnitStore } from '@/stores/useUnitStore';
 import { createDefaultCampaignOptions } from '@/types/campaign/createDefaultCampaignOptions';
 import { RefitClass } from '@/types/campaign/Refit';
+import { CockpitType } from '@/types/construction/CockpitType';
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { InternalStructureType } from '@/types/construction/InternalStructureType';
 import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
@@ -608,6 +609,14 @@ describe('CampaignRefitCommandBar loadout changes', () => {
       'Class A Refit: field work. It takes 3 hours.Removing components',
     );
     expect(save()).toBeEnabled();
+  });
+
+  it('says that bigger work costs a quality level', () => {
+    const { store } = renderCommandBar({ opened });
+    act(() => store.getState().setCockpitType(CockpitType.SMALL));
+    expect(screen.getByTestId('campaign-refit-class')).toHaveTextContent(
+      /^Class E Refit: .* hours\. The unit loses one quality level, because no refit kit is used\./,
+    );
   });
 
   it('refuses a change of quirks alone, and says why', () => {

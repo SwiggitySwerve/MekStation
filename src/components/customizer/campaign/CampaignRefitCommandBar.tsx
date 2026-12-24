@@ -15,11 +15,7 @@ import {
   describeRefitChanges,
   extractMechBuildConfigFromUnitState,
 } from '@/lib/campaign/customizer/campaignCustomizerSession';
-import {
-  refitClassLabel,
-  refitClassMeaning,
-} from '@/lib/campaign/refit/refitClass';
-import { NO_REFIT_WORK, type IRefitWork } from '@/lib/campaign/refit/refitWork';
+import { NO_REFIT_WORK } from '@/lib/campaign/refit/refitWork';
 import {
   commitRefitOrder,
   quoteRefit,
@@ -37,6 +33,7 @@ import {
 } from '@/utils/validation/validationNavigation';
 
 import { useCampaignCustomizerSession } from './CampaignCustomizerSessionContext';
+import { RefitClassReasons } from './RefitClassReasons';
 import { refitWorkOf } from './refitWorkOf';
 import { saveRefitDesign } from './saveRefitDesign';
 
@@ -371,36 +368,6 @@ export function CampaignRefitCommandBar({
         </Button>
       </div>
     </section>
-  );
-}
-
-const SHOWN_REASONS = 3;
-
-/** The refit's class in words, its time and the changes that set the class. */
-function RefitClassReasons({
-  work: { refitClass, reasons, hours },
-}: {
-  readonly work: IRefitWork;
-}): React.ReactElement | null {
-  if (!refitClass) return null;
-  const why = reasons.filter((reason) => reason.refitClass === refitClass);
-  const hidden = why.length - SHOWN_REASONS;
-  return (
-    <div
-      className="text-text-theme-primary mt-0.5 text-xs"
-      data-testid="campaign-refit-class"
-    >
-      <p>
-        {refitClassLabel(refitClass)}: {refitClassMeaning(refitClass)}. It takes{' '}
-        {hours} {hours === 1 ? 'hour' : 'hours'}.
-      </p>
-      <ul className="text-text-theme-secondary list-disc pl-4">
-        {why.slice(0, SHOWN_REASONS).map(({ text }) => (
-          <li key={text}>{text}</li>
-        ))}
-        {hidden > 0 ? <li>And {hidden} more</li> : null}
-      </ul>
-    </div>
   );
 }
 

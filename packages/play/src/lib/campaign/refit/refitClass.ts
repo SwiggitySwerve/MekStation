@@ -40,6 +40,15 @@ const MEANINGS: Partial<Readonly<Record<RefitClass, string>>> = {
   [RefitClass.F]: 'factory work, the biggest kind',
 };
 
+/**
+ * Work beyond Class B without a refit kit costs the unit a quality level when
+ * it is done (Refit.java:1670-1679). Our refits never use a kit; the classes of
+ * older saves are none of these.
+ */
+export const refitCostsQuality = (refitClass: RefitClass): boolean =>
+  REFIT_CLASS_ORDER.indexOf(refitClass) >
+  REFIT_CLASS_ORDER.indexOf(RefitClass.B);
+
 export function refitClassMeaning(refitClass: RefitClass): string | undefined {
   return MEANINGS[refitClass];
 }

@@ -62,6 +62,10 @@ keep their old class, price and time.
 - The price is that of the parts the unit did not have
   ([refitParts](refitParts.ts)). Taking off, moving and labor are free. Armor
   is bought only for the points the whole unit gains.
+- Work beyond Class B costs the unit one quality level when it is done, as no
+  refit kit is used (`Refit.java` 1670-1701), whether or not the campaign
+  checks maintenance: quality also sets the price the unit sells for. The order
+  records it (`costsQuality`), so older orders cost nothing.
 - Quirks, and other slots inside the same location, need no work. A refit that
   changes nothing else is refused, as MekHQ grades it as no change.
 - A new engine, gyro, cockpit, armor or structure obeys the same limits as a

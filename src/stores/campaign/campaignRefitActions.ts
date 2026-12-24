@@ -20,6 +20,7 @@ import type { MechBuildConfig } from '@/utils/construction/constructionRules/typ
 
 import { wreckClaimRefusal } from '@/lib/campaign/contracts/battleLossCompensation';
 import { resolveUnitConstruction } from '@/lib/campaign/maxState/unitMaxStateResolver';
+import { refitCostsQuality } from '@/lib/campaign/refit/refitClass';
 import { refitDesignParts } from '@/lib/campaign/refit/refitDamagedParts';
 import { refitPartsCost } from '@/lib/campaign/refit/refitParts';
 import {
@@ -254,6 +255,7 @@ export async function commitRefitOrder(
       estimatedCost,
       ...(price > 0 ? { price } : {}),
       ...(lots.length > 0 ? { storedParts: lots } : {}),
+      ...(refitCostsQuality(refitClass) && { costsQuality: true }),
       targetDesign: {
         ...design,
         limits: construction.limits,

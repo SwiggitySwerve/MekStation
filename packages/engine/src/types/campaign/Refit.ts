@@ -136,6 +136,8 @@ export interface IRefitOrder {
    * order is cancelled before work starts. Absent when it took nothing.
    */
   readonly storedParts?: readonly IPartsInventoryItem[];
+  /** The finished work costs the unit a quality level. Absent in older orders. */
+  readonly costsQuality?: true;
 
   /** Estimated tech-hours, fixed at commit time. */
   readonly estimatedHours: number;

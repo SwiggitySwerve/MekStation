@@ -539,6 +539,9 @@ it('carries a unit from battle damage through repair and refit to the next battl
   save(2);
   expect((await armorInBattle()).left_arm).toBe(30);
 
+  // Class C work without a refit kit.
+  expect(live().unitMaintenance?.[UNIT]?.quality).toBe('C');
+
   // The refitted unit is damaged and repaired against its new design.
   getState().enqueueOutcome(battleDamage('match-2'));
   await getState().advanceDay();
