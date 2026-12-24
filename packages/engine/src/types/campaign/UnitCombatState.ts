@@ -129,7 +129,17 @@ export interface IUnitMountedPart {
    */
   readonly slotIndex: number;
   readonly slotCount: number;
-  readonly componentType: 'weapon' | 'equipment' | 'heat_sink' | 'jump_jet';
+  readonly componentType:
+    | 'weapon'
+    | 'equipment'
+    | 'heat_sink'
+    | 'jump_jet'
+    | 'actuator'
+    // A system is listed slot by slot; the unit has one of each.
+    | 'engine'
+    | 'gyro'
+    | 'sensor'
+    | 'life_support';
   readonly componentName: string;
   readonly weaponId?: string;
   /** The weapon a fire control system or pulse module serves. */

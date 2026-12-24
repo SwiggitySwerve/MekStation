@@ -4,8 +4,15 @@
  * hit, and AmmoBin.java:902 gives ammunition no check. A critical layout lists
  * slots, so the slots of one item are joined here.
  *
- * Engine, gyro, cockpit, sensor, life support and actuator slots are left out:
- * MekHQ checks those too, but no campaign check breaks them here yet.
+ * Engine, gyro, sensor and life support slots are listed one by one: each
+ * system is one part (`WHOLE_SYSTEMS`). The cockpit is left out: without it a
+ * 'Mech cannot deploy in MekHQ (Unit.java:1029), and no readiness check here
+ * asks about it. MekHQ makes no shoulder or hip
+ * part (Unit.java:5048-5170), so those two actuators are not listed.
+ *
+ * A combat vehicle has no critical slots. Its weapons are listed by location
+ * and id, as a battle names them; its other equipment has no identity a battle
+ * can place, so no check breaks it.
  */
 import type { IAdaptedUnit } from '@/engine/types';
 import type { IUnitMountedPart } from '@/types/campaign/UnitCombatState';
@@ -17,11 +24,24 @@ import {
   HeatSinkType,
 } from '@/types/construction/HeatSinkType';
 
+/**
+ * The systems a 'Mech has one of, wherever their slots are: MekHQ makes one
+ * part of each (Unit.java:4950-5047).
+ */
+export const WHOLE_SYSTEMS = [
+  'engine',
+  'gyro',
+  'sensor',
+  'life_support',
+] as const satisfies readonly IUnitMountedPart['componentType'][];
+
 const CHECKED: readonly string[] = [
   'weapon',
   'equipment',
   'heat_sink',
   'jump_jet',
+  'actuator',
+  ...WHOLE_SYSTEMS,
 ] satisfies readonly IUnitMountedPart['componentType'][];
 
 /** CASE and endo-composite (MegaMek MiscType.java:4717, 9874). */
@@ -34,7 +54,10 @@ function slotsPerItem({
 }: ICriticalSlotEntry): number {
   if (componentType === 'jump_jet')
     return componentName.includes('Improved') ? 2 : 1;
-  if (componentType !== 'heat_sink') return Number.POSITIVE_INFINITY;
+  if (componentType === 'weapon' || componentType === 'equipment')
+    return Number.POSITIVE_INFINITY;
+  // A system or actuator slot stands for itself.
+  if (componentType !== 'heat_sink') return 1;
   const type = componentName.includes('Laser')
     ? HeatSinkType.LASER
     : !componentName.includes('Double')
@@ -45,9 +68,36 @@ function slotsPerItem({
   return getHeatSinkDefinition(type)?.criticalSlots ?? 1;
 }
 
-export function mountedPartsOf(
-  manifest: IAdaptedUnit['criticalSlotManifest'],
+/** The weapons a battle mounts on a vehicle location and can destroy. */
+function vehicleWeaponsOf(
+  weapons: IAdaptedUnit['weapons'],
 ): readonly IUnitMountedPart[] {
+  return weapons.flatMap(
+    ({ id, name, vehicleMountLocation: location }, slotIndex) =>
+      location === undefined
+        ? []
+        : [
+            {
+              location,
+              slotIndex,
+              slotCount: 1,
+              componentType: 'weapon' as const,
+              componentName: name,
+              weaponId: id,
+            },
+          ],
+  );
+}
+
+export function mountedPartsOf({
+  criticalSlotManifest: manifest,
+  vehicleInit,
+  weapons: mounted,
+}: Pick<
+  IAdaptedUnit,
+  'criticalSlotManifest' | 'vehicleInit' | 'weapons'
+>): readonly IUnitMountedPart[] {
+  if (vehicleInit) return vehicleWeaponsOf(mounted);
   const parts: IUnitMountedPart[] = [];
   const weapons = new Set<string>();
   for (const [location, slots] of Object.entries(manifest ?? {})) {
@@ -57,6 +107,8 @@ export function mountedPartsOf(
       if (
         !CHECKED.includes(slot.componentType) ||
         isUnhittableEquipmentName(componentName) ||
+        (slot.componentType === 'actuator' &&
+          /shoulder|hip/i.test(componentName)) ||
         ALSO_UNHITTABLE.test(componentName)
       )
         continue;

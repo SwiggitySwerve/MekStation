@@ -13,15 +13,19 @@ import type {
 
 import { adaptUnitFromData } from '@/engine/adapters/CompendiumAdapter';
 import { battleCondition } from '@/lib/campaign/battle/battleCondition';
+import { breakParts } from '@/lib/campaign/maintenance/maintenanceDamage';
 import { createMaintenanceProcessor } from '@/lib/campaign/maintenance/maintenanceProcessor';
 import {
   reconcileAssignedUnitMaxStates,
+  sameMaxima,
   unitMaxStateFromAdapted,
 } from '@/lib/campaign/maxState/unitMaxStateResolver';
 import {
   deserializeCampaignBody,
   serializeCampaign,
 } from '@/lib/campaign/persistence/serializeCampaign';
+import { isBeyondRepair } from '@/lib/campaign/repair/beyondRepair';
+import { buildTicketsFromUnitState } from '@/lib/campaign/repair/repairQueueBuilder';
 import { completeRepairTicket } from '@/lib/campaign/repair/repairTicketLifecycle';
 import {
   resetCampaignStore,
@@ -34,9 +38,11 @@ import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
 import { Money } from '@/types/campaign/Money';
 import { maintenanceDamagesOf } from '@/types/campaign/quality/IUnitQuality';
 import { PartQuality } from '@/types/campaign/quality/PartQuality';
+import { createInitialCombatState } from '@/types/campaign/UnitCombatState';
 import { campaignConditionSchema } from '@/types/gameplay/CampaignCondition';
 
 import galahad from '../../../public/data/units/battlemechs/1-age-of-war/advanced/Galahad GLH-1D.json';
+import demolisher from '../../../public/data/units/vehicles/Demolisher Heavy Tank (Arrow IV).json';
 
 const live = (): ICampaign => campaignStore().getState().campaign!;
 const DAY = new Date('3025-01-02T00:00:00.000Z');
@@ -418,7 +424,17 @@ describe('regular maintenance', () => {
       expect(names.filter((name) => name === 'ISDoubleHeatSink')).toHaveLength(
         7,
       );
-      expect(names).toHaveLength(11);
+      // Four systems slot by slot, never the cockpit, and the actuators but no shoulder or hip.
+      const count = (type: string) =>
+        (limits.mountedParts ?? []).filter(
+          ({ componentType }) => componentType === type,
+        ).length;
+      expect(
+        ['engine', 'gyro', 'sensor', 'life_support', 'cockpit'].map(count),
+      ).toEqual([6, 4, 2, 2, 0]);
+      // The Galahad has no hand actuators.
+      expect(count('actuator')).toBe(10);
+      expect(names).toHaveLength(11 + 14 + 10);
     });
 
     it('is added to limits saved without it when the assigned copy loads', async () => {
@@ -449,6 +465,16 @@ describe('regular maintenance', () => {
       const filled = (await reload(older)).get('unit-1')!;
       expect(filled.mountedParts).toEqual(limits.mountedParts);
       expect((await reload(filled)).size).toBe(0);
+      // Nor is a save from before the items were kept another unit.
+      expect(sameMaxima(older, limits)).toBe(true);
+      // One saved before the systems were listed takes them too.
+      const weapons = filled.mountedParts!.filter(
+        ({ componentType }) => componentType === 'weapon',
+      );
+      expect(
+        (await reload({ ...filled, mountedParts: weapons })).get('unit-1')!
+          .mountedParts,
+      ).toEqual(limits.mountedParts);
     });
 
     it('damages several parts in one check, and says so in one line', () => {
@@ -469,8 +495,8 @@ describe('regular maintenance', () => {
       expect(
         broken.some(({ componentType }) => componentType === 'weapon'),
       ).toBe(true);
-      // Nothing breaks twice.
-      expect(broken).toHaveLength(11);
+      // Nothing breaks twice: 11 items, 4 systems and 10 actuators.
+      expect(broken).toHaveLength(25);
 
       const condition = battleCondition(design, {
         name: 'Galahad',
@@ -498,12 +524,61 @@ describe('regular maintenance', () => {
       expect(repaired.destroyedComponents).toEqual([]);
     });
 
+    it('gives each system one order, and the engine never a third hit', () => {
+      for (const quality of [PartQuality.A, PartQuality.B]) {
+        const { last } = neglect(60, quality);
+        const state = last.unitCombatStates['unit-1'];
+        for (const type of ['engine', 'gyro', 'sensor', 'life_support']) {
+          const entries = state.destroyedComponents.filter(
+            ({ componentType }) => componentType === type,
+          );
+          if (quality === PartQuality.B) expect(entries).toHaveLength(1);
+          expect(entries.length).toBeLessThanOrEqual(1);
+          if (entries.length === 0) continue;
+          expect(
+            last.repairQueue!.filter(
+              ({ componentName }) => componentName === entries[0].name,
+            ),
+          ).toHaveLength(1);
+          if (type === 'engine') expect(entries[0].hits).toHaveLength(2);
+        }
+        expect(state.combatReady).toBe(true);
+        expect(isBeyondRepair(state, limits)).toBe(false);
+      }
+    });
+
+    it('never takes a side torso that holds a part of the engine', () => {
+      const light: IUnitMaxState = {
+        ...limits,
+        mountedParts: [
+          ...limits.mountedParts!,
+          ...['left_torso', 'right_torso'].map((location) => ({
+            location,
+            slotIndex: 0,
+            slotCount: 1,
+            componentType: 'engine' as const,
+            componentName: 'Engine',
+          })),
+        ],
+      };
+      const { state } = breakParts(light, undefined, () => 4, '3025-01-02')!;
+      expect([...state.destroyedLocations].sort()).toEqual([
+        'left_arm',
+        'left_leg',
+        'right_arm',
+        'right_leg',
+      ]);
+    });
+
     it('takes a whole limb, never the center torso, and a repair restores it', () => {
       const { last } = neglect(60, PartQuality.A);
       const state = last.unitCombatStates['unit-1'];
       expect(state.destroyedLocations.length).toBeGreaterThan(0);
-      expect(state.destroyedLocations).not.toContain('center_torso');
-      expect(state.currentStructurePerLocation.center_torso).toBe(1);
+      // A 'Mech without its head, center torso or engine could not deploy.
+      for (const kept of ['center_torso', 'head']) {
+        expect(state.destroyedLocations).not.toContain(kept);
+        expect(state.currentStructurePerLocation[kept]).toBe(1);
+      }
       expect(state.combatReady).toBe(true);
       let repaired = state;
       for (const order of last.repairQueue!.filter(
@@ -518,6 +593,130 @@ describe('regular maintenance', () => {
         limits.maxStructurePerLocation,
       );
     });
+  });
+
+  describe('of a combat vehicle', () => {
+    const tank = adaptUnitFromData(demolisher as unknown as IFullUnit);
+    const limits = unitMaxStateFromAdapted('unit-1', tank);
+    const gunIds = tank.weapons.map(({ id }) => id).sort();
+
+    it('breaks each weapon once, takes no location, and a repair restores it', () => {
+      expect(
+        limits.mountedParts?.map(({ weaponId }) => weaponId).sort(),
+      ).toEqual(gunIds);
+      // A battle records every vehicle hit at slot 0: here on the second of
+      // two equal guns in the turret.
+      const [, second] = limits.mountedParts!.filter(
+        ({ location }) => location === limits.mountedParts![0].location,
+      );
+      const fought: IUnitCombatState = {
+        ...createInitialCombatState({
+          unitId: 'unit-1',
+          armorPerLocation: limits.maxArmorPerLocation,
+          structurePerLocation: limits.maxStructurePerLocation,
+          ammoPerBin: limits.maxAmmoPerBin,
+        }),
+        destroyedComponents: [
+          {
+            location: second.location,
+            slot: 0,
+            componentType: 'weapon',
+            name: second.componentName,
+            destroyedAt: 'match-1',
+            hits: [
+              {
+                location: second.location,
+                slotIndex: 0,
+                componentType: 'weapon',
+                componentName: second.componentName,
+                effect: 'weapon_destroyed',
+                destroyed: true,
+                weaponId: second.weaponId,
+              },
+            ],
+          },
+        ],
+      };
+      seed({}, ['unit-1'], {
+        finances: { transactions: [], balance: new Money(-1) },
+        unitMaxStates: { 'unit-1': limits },
+        unitCombatStates: { 'unit-1': fought },
+        repairQueue: buildTicketsFromUnitState({
+          state: fought,
+          maxState: limits,
+          matchId: 'match-1',
+          createdAt: DAY.toISOString(),
+        }),
+      } as Partial<ICampaign>);
+      const step = pilots();
+      let campaign = live();
+      for (let day = 2; day < 62; day++) {
+        const date = new Date(Date.UTC(3025, 0, day));
+        campaign = {
+          ...step.process(
+            {
+              ...campaign,
+              unitMaintenance: {
+                'unit-1': { quality: PartQuality.A, cycleDays: 0 },
+              },
+            },
+            date,
+          ).campaign,
+          currentDate: date,
+        };
+      }
+      const state = campaign.unitCombatStates['unit-1'];
+      expect(state.destroyedLocations).toEqual([]);
+      expect(isBeyondRepair(state, limits)).toBe(false);
+      const condition = battleCondition(tank, {
+        name: 'Demolisher',
+        state,
+        pilotWounds: 0,
+      });
+      expect(campaignConditionSchema.parse(condition)).toBeTruthy();
+      const hits = condition.criticalHits ?? [];
+      expect(hits.map(({ weaponId }) => weaponId).sort()).toEqual(gunIds);
+      expect(new Set(hits.map(({ effect }) => effect))).toEqual(
+        new Set(['weapon_destroyed']),
+      );
+      let repaired = state;
+      for (const order of campaign.repairQueue!.filter(
+        ({ kind }) => kind === 'component',
+      )) {
+        const done = completeRepairTicket(
+          order,
+          order.partsRequired.map(({ partId, quantity }, i) => ({
+            inventoryId: `lot-${i}`,
+            partId,
+            partName: partId,
+            quantity,
+            source: 'acquisition' as const,
+            acquiredAt: DAY.toISOString(),
+          })),
+          repaired,
+          limits,
+          DAY.toISOString(),
+        );
+        if (done.kind !== 'completed') throw new Error(done.reason);
+        repaired = done.state!;
+      }
+      expect(repaired.destroyedComponents).toEqual([]);
+    });
+  });
+
+  it('saves and loads the mounted items of a design', () => {
+    const limits = unitMaxStateFromAdapted(
+      'unit-1',
+      adaptUnitFromData(galahad as unknown as IFullUnit),
+    );
+    seed({}, ['unit-1'], { unitMaxStates: { 'unit-1': limits } });
+    const loaded = deserializeCampaignBody(
+      JSON.parse(JSON.stringify(serializeCampaign(live()))),
+    );
+    expect(limits.mountedParts).toBeDefined();
+    expect(loaded.unitMaxStates?.['unit-1'].mountedParts).toEqual(
+      limits.mountedParts,
+    );
   });
 
   it('is saved and loaded', () => {
