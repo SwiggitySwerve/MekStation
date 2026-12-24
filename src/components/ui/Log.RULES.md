@@ -8,4 +8,5 @@ Every log in the app is built from `LogRow` and `LogHeading` in [`Log.tsx`](Log.
 - Before adding a sentence to a log, look for an icon in the [icon rules](AppIcon.RULES.md) and in the shot symbols. If a term comes back often and has none, add one named drawing there. One term has one icon everywhere: map, orders, results and logs.
 - Keep a word only when no icon is clear without it, for example a rare event or a reason. Then use as few words as possible.
 - Draw the icon with `LogSign`. It keeps the word for screen readers and for search, and the row's tooltip gives the full sentence.
+- What a record is about (money in or out, repair, hired, killed, contract, victory...) has one icon, colour and word, in the `LOG_KINDS` table of [`LogKind.tsx`](LogKind.tsx). `KindLogRow` draws a row of that kind. Which words of a campaign message its icon replaces stands in [`campaignLogLine.ts`](../campaign/campaignLogLine.ts).
 - The words the battle log replaces are listed once, in [`BattleLogWords.tsx`](../gameplay/BattleLogWords.tsx). Dice and target numbers are in [`RollText.tsx`](../gameplay/RollText.tsx).

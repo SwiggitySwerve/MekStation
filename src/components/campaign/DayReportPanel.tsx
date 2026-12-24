@@ -1,5 +1,7 @@
 import { Card } from '@/components/ui';
 import { AppIcon } from '@/components/ui/AppIcon';
+import { LogSign } from '@/components/ui/Log';
+import { KindLogRow, KindSign, type LogKind } from '@/components/ui/LogKind';
 import { formatCampaignDate } from '@/lib/campaign/campaignCalendar';
 import {
   DayReport,
@@ -94,6 +96,22 @@ function collectTurnoverDepartures(
   return result;
 }
 
+function Sentences({
+  kind,
+  sentences,
+}: {
+  readonly kind: LogKind;
+  readonly sentences: readonly string[];
+}): React.ReactElement {
+  return (
+    <>
+      {sentences.map((sentence, index) => (
+        <KindLogRow key={index} kind={kind} text={<span>{sentence}</span>} />
+      ))}
+    </>
+  );
+}
+
 interface DayReportDayBodyProps {
   costs: DailyCostBreakdown;
   healedPersonnel: readonly HealedPersonEvent[];
@@ -135,130 +153,83 @@ function DayReportDayBody({
       )}
 
       {costs.total.amount > 0 && (
-        <div className="mb-3">
-          <h4 className="text-text-theme-secondary mb-1 text-sm font-medium">
-            Costs
-          </h4>
-          <div className="grid grid-cols-3 gap-2 text-sm">
-            <div>
-              <span className="text-text-theme-secondary">Salaries:</span>{' '}
-              <span className="text-text-theme-primary">
+        <KindLogRow
+          kind="moneyOut"
+          word="Costs"
+          text={
+            <span className="inline-flex flex-wrap gap-x-3">
+              <span>
+                <KindSign kind="person" word="Salaries:" />{' '}
                 {costs.salaries.format()}
               </span>
-            </div>
-            <div>
-              <span className="text-text-theme-secondary">Maintenance:</span>{' '}
-              <span className="text-text-theme-primary">
+              <span>
+                <KindSign kind="repair" word="Maintenance:" />{' '}
                 {costs.maintenance.format()}
               </span>
-            </div>
-            <div>
-              <span className="text-text-theme-secondary font-medium">
-                Total:
-              </span>{' '}
-              <span
-                className={`font-medium ${balanceNegative ? 'text-red-400' : 'text-text-theme-primary'}`}
-              >
-                {costs.total.format()}
+            </span>
+          }
+          result={
+            <span
+              className={`font-semibold ${balanceNegative ? 'text-red-400' : ''}`}
+            >
+              <span className="sr-only">Total: </span>
+              {costs.total.format()}
+            </span>
+          }
+        />
+      )}
+      {costs.total.amount > 0 && balanceNegative && (
+        <KindLogRow
+          kind="warning"
+          text="Balance is negative"
+          result={<span className="text-red-400">{balance.format()}</span>}
+        />
+      )}
+      {healedPersonnel.map((evt) => (
+        <KindLogRow
+          key={evt.personId}
+          kind="healed"
+          text={<span className="font-semibold">{evt.personName}</span>}
+          result={
+            evt.returnedToActive ? (
+              <span title="Returned to Active Duty">
+                <LogSign
+                  icon="check-circle"
+                  word="returned to active duty"
+                  className="text-emerald-400"
+                />
               </span>
-            </div>
-          </div>
-          {balanceNegative && (
-            <p className="mt-1 flex items-center gap-1 text-sm text-red-400">
-              <AppIcon name="warning" size="inline" />
-              Balance is negative: {balance.format()}
-            </p>
-          )}
-        </div>
-      )}
-
-      {healedPersonnel.length > 0 && (
-        <div className="mb-3">
-          <h4 className="text-text-theme-secondary mb-1 text-sm font-medium">
-            Personnel Healed
-          </h4>
-          <ul className="space-y-0.5 text-sm">
-            {healedPersonnel.map((evt) => (
-              <li key={evt.personId} className="text-text-theme-primary">
-                <span className="font-medium">{evt.personName}</span>
-                {evt.returnedToActive && (
-                  <span className="ml-2 text-green-400">
-                    — returned to active duty
-                  </span>
-                )}
-                {evt.healedInjuries.length > 0 && !evt.returnedToActive && (
-                  <span className="text-text-theme-secondary ml-2">
-                    — {evt.healedInjuries.length} injury(s) healed
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
+            ) : (
+              evt.healedInjuries.length > 0 && (
+                <span title="Injuries Healed">
+                  {evt.healedInjuries.length}{' '}
+                  <LogSign icon="wound" word="injuries healed" />
+                </span>
+              )
+            )
+          }
+        />
+      ))}
       <TurnoverReportPanel departures={turnoverDepartures} />
-
-      {personnelNews.length > 0 && (
-        <div className="mb-3">
-          <h4 className="text-text-theme-secondary mb-1 text-sm font-medium">
-            Personnel News
-          </h4>
-          <ul className="space-y-0.5 text-sm">
-            {personnelNews.map((sentence, index) => (
-              <li key={index} className="text-text-theme-primary">
-                {sentence}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {news.length > 0 && (
-        <div className="mb-3">
-          <h4 className="text-text-theme-secondary mb-1 text-sm font-medium">
-            News
-          </h4>
-          <ul className="space-y-0.5 text-sm">
-            {news.map((sentence, index) => (
-              <li key={index} className="text-text-theme-primary break-words">
-                {sentence}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {battlesNotFought.length > 0 && (
-        <div className="mb-3">
-          <h4 className="text-text-theme-secondary mb-1 text-sm font-medium">
-            Battles Not Fought
-          </h4>
-          <ul className="space-y-0.5 text-sm">
-            {battlesNotFought.map((sentence, index) => (
-              <li key={index} className="text-text-theme-primary">
-                {sentence}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {expiredContracts.length > 0 && (
-        <div>
-          <h4 className="text-text-theme-secondary mb-1 text-sm font-medium">
-            Contracts Completed
-          </h4>
-          <ul className="space-y-0.5 text-sm">
-            {expiredContracts.map((evt) => (
-              <li key={evt.contractId} className="text-text-theme-primary">
-                <span className="font-medium">{evt.contractName}</span>
-                <span className="ml-2 text-green-400">— completed</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      <Sentences kind="person" sentences={personnelNews} />
+      <Sentences kind="news" sentences={news} />
+      <Sentences kind="notFought" sentences={battlesNotFought} />
+      {expiredContracts.map((evt) => (
+        <KindLogRow
+          key={evt.contractId}
+          kind="contract"
+          text={<span className="font-semibold">{evt.contractName}</span>}
+          result={
+            <span title="Completed">
+              <LogSign
+                icon="check"
+                word="completed"
+                className="text-emerald-400"
+              />
+            </span>
+          }
+        />
+      ))}
     </>
   );
 }
@@ -342,10 +313,10 @@ export function DayReportPanel({
                   key={report.date.toISOString()}
                   className="border-border-theme-subtle rounded border"
                 >
-                  <summary className="text-text-theme-primary cursor-pointer px-3 py-2 text-sm font-medium">
+                  <summary className="text-text-theme-primary cursor-pointer px-2 py-1 text-xs font-semibold pointer-coarse:py-3">
                     {formatCampaignDate(report.date)}
                   </summary>
-                  <div className="border-border-theme-subtle border-t px-3 py-3">
+                  <div className="border-border-theme-subtle border-t p-1">
                     <DayReportDayBody
                       costs={report.costs}
                       healedPersonnel={report.healedPersonnel}
