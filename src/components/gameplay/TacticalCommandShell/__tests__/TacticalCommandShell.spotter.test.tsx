@@ -365,4 +365,41 @@ describe('TacticalCommandShell current event history (U15)', () => {
     ]);
     expect(result.current.state.electedSpotters).toEqual([otherPair]);
   });
+
+  it('badges no unit for an unseen spotter, and drops a pair it loses', () => {
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <TacticalCommandShell viewerPlayerId="p1" shellMode="combat">
+        {children}
+      </TacticalCommandShell>
+    );
+    const { result, rerender } = renderHook(() => useTacticalShell(), {
+      wrapper,
+    });
+    const seen = buildEvent(GameEventType.IndirectFireSpotterSelected, 1, {
+      attackerId: 'attacker-1',
+      spotterId: 'spotter-1',
+    });
+    const unseen = buildEvent(GameEventType.IndirectFireSpotterSelected, 2, {
+      attackerId: 'attacker-2',
+    });
+    act(() => {
+      useGameplayStore.setState({ session: buildSession([seen, unseen]) });
+    });
+    rerender();
+    expect(result.current.state.electedSpotters).toEqual([
+      { attackerId: 'attacker-1', spotterId: 'spotter-1' },
+    ]);
+
+    // The spotter went out of sight before it was lost.
+    const lost = buildEvent(GameEventType.IndirectFireSpotterLost, 3, {
+      attackerId: 'attacker-1',
+    });
+    act(() => {
+      useGameplayStore.setState({
+        session: buildSession([seen, unseen, lost]),
+      });
+    });
+    rerender();
+    expect(result.current.state.electedSpotters).toEqual([]);
+  });
 });

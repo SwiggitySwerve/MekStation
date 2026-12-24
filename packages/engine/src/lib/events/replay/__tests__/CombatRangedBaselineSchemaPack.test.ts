@@ -96,7 +96,8 @@ const MUTATIONS: Readonly<
     (p) => (p['turn'] = 'two'),
   ],
   indirect_fire_spotter_selected: [
-    (p) => delete p['spotterId'],
+    // `spotterId` may be absent: the fog filter removes a hidden spotter.
+    (p) => delete p['weaponId'],
     (p) => (p['spotterGunnery'] = 4),
     (p) => (p['basis'] = 'narc'),
   ],
