@@ -161,6 +161,8 @@ export function resolveSwarmDamage<Log extends ICombatLog>(
   session: Log,
   d6Roller: D6Roller,
   grid?: IHexGrid,
+  /** Who flies, for a log without a roster. */
+  flies?: (squadId: string) => boolean,
 ): Log {
   let current = session;
   // Letting go is the squad's only attack of the turn.
@@ -234,7 +236,7 @@ export function resolveSwarmDamage<Log extends ICombatLog>(
       });
     }
   }
-  return dislodgeFromDownedFlyers(session, current, d6Roller);
+  return dislodgeFromDownedFlyers(session, current, d6Roller, flies);
 }
 
 /** MP the host spent on this turn's jump, from its movement record. */

@@ -12,15 +12,13 @@ import type { IGameSession, IHexCoordinate } from '@/types/gameplay';
 import type { DiceRoller } from '@/utils/gameplay/diceTypes';
 
 import { type Facing, LockState, MovementType } from '@/types/gameplay';
-import { swarmDamage } from '@/utils/gameplay/battlearmor/swarm';
 import {
   shakeOffSwarmBlockedReason,
   shakeOffSwarmMoveBlockedReason,
-  shakeOffSwarmTargetNumber,
+  worthShakingOff,
 } from '@/utils/gameplay/battlearmor/swarmShakeOff';
 import { lockMovement } from '@/utils/gameplay/gameSession';
 import { planInteractiveMovement } from '@/utils/gameplay/movement/interactiveMovementCheckPlan';
-import { getUnitOperability } from '@/utils/gameplay/unitOperability';
 
 import {
   declaredAIMovementPath,
@@ -33,25 +31,6 @@ export interface IAIShakeOffOrder {
   readonly to: IHexCoordinate;
   readonly facing: Facing;
   readonly path?: readonly IHexCoordinate[];
-}
-
-/**
- * Whether the riders can still hurt the vehicle (a squad's hit also rolls for
- * a critical) and the roll can succeed on 2D6.
- */
-function worthShaking({
-  session,
-  grid,
-  unit,
-  unitId,
-}: IAIMovementTurn): boolean {
-  const squad = session.currentState.units[unit.swarmedByUnitId ?? ''];
-  return (
-    squad !== undefined &&
-    getUnitOperability(squad).canAct &&
-    (squad.combatState?.kind === 'squad' || swarmDamage(squad) > 0) &&
-    (shakeOffSwarmTargetNumber(session, { unitId, grid }) ?? Infinity) <= 12
-  );
 }
 
 /** Whether the drive would owe the driver a skid or sideslip roll. */
@@ -93,7 +72,7 @@ export function chooseAIShakeOffOrder(
 ): IAIShakeOffOrder | null {
   const { unit, capability } = turn;
   if (shakeOffSwarmBlockedReason(unit, capability) !== null) return null;
-  if (!worthShaking(turn)) return null;
+  if (!worthShakingOff(turn.session, turn)) return null;
   const inPlace = { to: unit.position, facing: unit.facing };
   if (!moveEvent || moveEvent.payload.backward) return inPlace;
   const validation = planAuthoritativeAIMovement({ ...turn, moveEvent });

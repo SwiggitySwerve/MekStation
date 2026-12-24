@@ -269,6 +269,9 @@ export function dislodgeFromDownedFlyers<Log extends ICombatLog>(
   before: Pick<ICombatLog, 'currentState' | 'events'>,
   after: Log,
   d6Roller: D6Roller,
+  /** Who flies, for a log without a roster. */
+  flies: (squadId: string) => boolean = (squadId) =>
+    swarmerFlies(after.units?.find(({ id }) => id === squadId)),
 ): Log {
   let current = after;
   for (const [hostId, host] of Object.entries(before.currentState.units)) {
@@ -296,7 +299,7 @@ export function dislodgeFromDownedFlyers<Log extends ICombatLog>(
       hostId,
       trooperDamage: height,
       intoWater: false,
-      unharmed: swarmerFlies(current.units?.find(({ id }) => id === squadId)),
+      unharmed: flies(squadId),
       d6Roller,
     });
   }
