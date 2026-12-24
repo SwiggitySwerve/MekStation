@@ -2,6 +2,7 @@ import type {
   AimedLocation,
   CalledShot,
 } from '@/types/gameplay/CombatLocationTypes';
+import type { ICombatLog } from '@/types/gameplay/GameSessionStateTypes';
 import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 
@@ -15,8 +16,12 @@ import {
   type RangeBracket,
 } from '@/types/gameplay';
 import { findAvailableAmmoBin } from '@/utils/gameplay/ammoTracking';
-import { explodeOnTwo } from '@/utils/gameplay/attackRollExplosion';
+import {
+  ammoFeedFault,
+  explodeOnTwo,
+} from '@/utils/gameplay/attackRollExplosion';
 import { jamOnAttackRoll, jamSpoilsShot } from '@/utils/gameplay/autocannonJam';
+import { roundsPerShot } from '@/utils/gameplay/clusterWeapons';
 import { autocannonDamageGroups } from '@/utils/gameplay/clusterWeapons/autocannonFire';
 import { plasmaDamageGroups } from '@/utils/gameplay/damage/plasmaCannon';
 import { damageAtRange } from '@/utils/gameplay/damage/rangeDamage';
@@ -327,24 +332,30 @@ function resolveShotOnBoard(
   );
   if (jam)
     currentState = recordRunnerJam(currentState, events, gameId, unitId, jam);
-  // Weapons blow up by the same rule as in a player's battle.
-  const explode = (before: IGameState): IGameState =>
+  // Weapons blow up and feeds fail by the same rules as in a player's battle.
+  const fault = (
+    before: IGameState,
+    rule: (log: ICombatLog) => ICombatLog,
+  ): IGameState =>
     applyRunnerCombatLog(
       before,
       { events, gameId, manifestsByUnit, optionalRules },
       unitId,
-      (log) =>
-        explodeOnTwo(
-          log,
-          {
-            unitId,
-            weaponId,
-            weaponName: baseWeapon.name,
-            mode: selectedMode?.id as WeaponFireMode | undefined,
-            attackRoll,
-          },
-          d6Roller,
-        ).events.slice(log.events.length),
+      (log) => rule(log).events.slice(log.events.length),
+    );
+  const explode = (before: IGameState): IGameState =>
+    fault(before, (log) =>
+      explodeOnTwo(
+        log,
+        {
+          unitId,
+          weaponId,
+          weaponName: baseWeapon.name,
+          mode: selectedMode?.id as WeaponFireMode | undefined,
+          attackRoll,
+        },
+        d6Roller,
+      ),
     );
   if (selectedMode?.id === 'Pulse') currentState = explode(currentState);
   const modeShots = selectedShotCount(baseWeapon, selectedMode);
@@ -369,6 +380,34 @@ function resolveShotOnBoard(
   };
   // The charge is spent by the shot it fed, hit or miss.
   currentState = spendPpcCharge(currentState, unitId, weaponId);
+
+  // A fault in the feed takes the shot, whatever the roll had to beat.
+  const fed = findAvailableAmmoBin(
+    attackerBefore.ammoState ?? {},
+    ammoWeaponType,
+    baseWeapon.id,
+  );
+  let feedFailed = false;
+  if (fed) {
+    const logged = events.length;
+    currentState = fault(currentState, (log) =>
+      ammoFeedFault(
+        log,
+        {
+          unitId,
+          weaponId,
+          weaponName: baseWeapon.name,
+          attackRoll,
+          binId: fed.binId,
+          roundsLeft:
+            fed.remainingRounds -
+            roundsPerShot(weaponId, baseWeapon.name) * shotsFired,
+        },
+        d6Roller,
+      ),
+    );
+    feedFailed = events.length > logged;
+  }
 
   const spotterLost = hasLostSpotter(currentState, shot);
   const miss = (): IGameState =>
@@ -395,7 +434,12 @@ function resolveShotOnBoard(
   const gunBlows =
     jamSpoilsShot(jam) ||
     (attackRoll === 2 && isHyperVelocityAutocannon(baseWeapon.name));
-  if (gunBlows || spotterLost || attackRoll < declaredAttack.toHitNumber) {
+  if (
+    gunBlows ||
+    feedFailed ||
+    spotterLost ||
+    attackRoll < declaredAttack.toHitNumber
+  ) {
     currentState = miss();
     return gunBlows ? explode(currentState) : currentState;
   }

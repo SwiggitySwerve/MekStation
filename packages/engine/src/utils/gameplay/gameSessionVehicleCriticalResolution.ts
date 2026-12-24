@@ -225,6 +225,65 @@ function resolveOneVehicleCritical(
 }
 
 /**
+ * A gun that blows up as it fires: it is destroyed, and its blast does what a
+ * critical's does, with one more critical for the structure it takes.
+ */
+export function explodeVehicleGun(
+  input: Omit<IVehicleCriticalDispatchInput, 'hitLocation' | 'damageResult'>,
+  state: IVehicleCombatState,
+  gun: { readonly id: string; readonly name: string },
+  damage: number,
+): IVehicleCombatState {
+  const critical = emitVehicleCriticalEvents(
+    input.output,
+    input.targetId,
+    input.location,
+    { dice: [0, 0], roll: 0, kind: 'weapon_destroyed' },
+    false,
+    gun,
+    damage,
+  );
+  const unit = critical
+    ? applyCriticalHitToUnit(input.targetState, critical)
+    : input.targetState;
+  if (damage <= 0) return state;
+  const hitLocation: IVehicleHitLocationResult = {
+    dice: [0, 0],
+    roll: 0,
+    direction: 'front',
+    location: 'front',
+    isTAC: false,
+    motiveModifier: 0,
+  };
+  const struck: IVehicleLocationDamage[] = [];
+  const blast = explodeWeapon(
+    {
+      ...input,
+      hitLocation,
+      damageResult: { state, locationDamages: [], unitDestroyed: false },
+      emitDamage: (damaged) => {
+        struck.push(damaged);
+        input.emitDamage(damaged);
+      },
+    },
+    { vehicle: state, unit, kinds: ['weapon_destroyed'], moreRolls: 0 },
+    damage,
+  );
+  const [structure] = struck;
+  if (!blast.moreRolls || !structure) return blast.vehicle;
+  return resolveVehicleCriticalIfTriggered({
+    ...input,
+    targetState: blast.unit,
+    hitLocation,
+    damageResult: {
+      state: blast.vehicle,
+      locationDamages: [{ ...structure, structureExposed: true }],
+      unitDestroyed: false,
+    },
+  }).vehicle;
+}
+
+/**
  * Fragile Fuel Tank: after a critical that takes something, a vehicle with a
  * fuel engine blows its tank on 10 or more (TWGameManager.java:22933-22939).
  * Only such a vehicle rolls.
