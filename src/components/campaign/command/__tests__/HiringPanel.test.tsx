@@ -13,6 +13,7 @@ import {
   resetCampaignStore,
   useCampaignStore,
 } from '@/stores/campaign/useCampaignStore';
+import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { Money } from '@/types/campaign/Money';
 
 import { HiringPanel } from '../HiringPanel';
@@ -39,6 +40,18 @@ describe('HiringPanel', () => {
     expect(
       screen.getByTestId(`candidate-traits-${offer.id}`),
     ).toBeInTheDocument();
+  });
+
+  it.each([
+    [CampaignPersonnelRole.ADMIN_HR, 'Administration 5+'],
+    [CampaignPersonnelRole.DOCTOR, 'Medicine 8+'],
+    [CampaignPersonnelRole.MEK_TECH, 'Technician 6+'],
+  ])('names what a regular %s can do', (role, skill) => {
+    const offer = { ...SAMPLE_CANDIDATES[1], role };
+    render(<HiringPanel candidates={[offer]} onHire={() => {}} />);
+    expect(
+      screen.getByTestId(`candidate-skills-${offer.id}`),
+    ).toHaveTextContent(new RegExp(`^${skill.replace('+', '\\+')}$`));
   });
 
   it.each([
