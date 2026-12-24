@@ -7,11 +7,13 @@
  * - RoundWeight.java:56,119-121
  */
 
+import type { ArmorTypeEnum } from '@/types/construction/ArmorType';
+
 import { JAVA_PRIMITIVE_FIGHTER_ARMOR_CODE } from '@/types/construction/ArmorIntroduction';
-import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { TechBase } from '@/types/enums/TechBase';
 import { isClanTechLevel } from '@/types/formats/ArmorTechSide';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
+import { itemAt } from '@/utils/indexed';
 import {
   floorToHalfTon,
   ceilComponentTons,
@@ -192,7 +194,10 @@ export function aerospaceArmorProfile(
     const thresholds = spheroid
       ? SMALL_CRAFT_SPHEROID_THRESHOLDS
       : SMALL_CRAFT_AERODYNE_THRESHOLDS;
-    const ppt = entry[clan ? 1 : 0][thresholdBand(input.tonnage, thresholds)];
+    const ppt = itemAt(
+      entry[clan ? 1 : 0],
+      thresholdBand(input.tonnage, thresholds),
+    );
     const primitive = input.primitive ?? isPrimitiveAerospaceArmor(key);
     return {
       pointsPerTon: ppt,
@@ -206,10 +211,10 @@ export function aerospaceArmorProfile(
     const key = rawKey === 0 ? 41 : rawKey;
     const entry = CAPITAL_ARMOR_PPT[key];
     if (!entry) return undefined;
-    const ppt =
-      entry[clan ? 1 : 0][
-        thresholdBand(input.tonnage, CAPITAL_SHIP_THRESHOLDS)
-      ];
+    const ppt = itemAt(
+      entry[clan ? 1 : 0],
+      thresholdBand(input.tonnage, CAPITAL_SHIP_THRESHOLDS),
+    );
     // Capital primitiveness is drive core (Jumpship.java:1232-1234), not armor_type=40.
     const primitive = input.primitive ?? false;
     return {

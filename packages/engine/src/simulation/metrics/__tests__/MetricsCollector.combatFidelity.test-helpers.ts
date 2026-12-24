@@ -19,10 +19,11 @@ import { describe, expect, it } from '@jest/globals';
 import {
   GameEventType,
   GamePhase,
-  IGameEvent,
+  type IGameEvent,
 } from '@/types/gameplay/GameSessionInterfaces';
 
-import { ISimulationResult } from '../../core/types';
+import type { ISimulationResult } from '../../core/types';
+
 import { MetricsCollector } from '../MetricsCollector';
 
 // =============================================================================

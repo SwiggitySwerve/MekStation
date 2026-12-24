@@ -1,5 +1,5 @@
-import { RangeBracket } from '@/types/gameplay';
-import { IToHitModifierDetail } from '@/types/gameplay';
+import type { RangeBracket } from '@/types/gameplay';
+import type { IToHitModifierDetail } from '@/types/gameplay';
 
 import {
   getMinimumRangePenalty,

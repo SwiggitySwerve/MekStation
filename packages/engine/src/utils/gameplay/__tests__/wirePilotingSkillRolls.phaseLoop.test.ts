@@ -24,10 +24,10 @@ import {
   GameEventType,
   GamePhase,
   GameSide,
-  IGameConfig,
-  IGameEvent,
-  IGameSession,
-  IGameUnit,
+  type IGameConfig,
+  type IGameEvent,
+  type IGameSession,
+  type IGameUnit,
   MovementType,
 } from '@/types/gameplay';
 import { Facing } from '@/types/gameplay';

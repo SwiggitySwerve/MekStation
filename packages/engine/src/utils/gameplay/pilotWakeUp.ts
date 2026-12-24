@@ -10,6 +10,7 @@ import type {
 } from '@/types/gameplay';
 
 import { GameEventType } from '@/types/gameplay';
+import { itemAt } from '@/utils/indexed';
 
 import type { D6Roller } from './diceTypes';
 
@@ -29,9 +30,11 @@ function knockedOutThisTurn(
   unitId: string,
   turn: number,
 ): boolean {
-  for (let i = events.length - 1; i >= 0 && events[i].turn === turn; i--) {
-    if (events[i].type !== GameEventType.PilotHit) continue;
-    const hit = events[i].payload as IPilotHitPayload;
+  for (let i = events.length - 1; i >= 0; i--) {
+    const event = itemAt(events, i);
+    if (event.turn !== turn) break;
+    if (event.type !== GameEventType.PilotHit) continue;
+    const hit = event.payload as IPilotHitPayload;
     if (
       hit.unitId === unitId &&
       hit.consciousnessCheckRequired &&

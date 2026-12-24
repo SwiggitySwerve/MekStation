@@ -1,7 +1,12 @@
-import { CombatLocation, getTransferCombatLocation } from '@/types/gameplay';
+import {
+  type CombatLocation,
+  getTransferCombatLocation,
+} from '@/types/gameplay';
+import { itemAt } from '@/utils/indexed';
 
 import type { D6Roller } from '../diceTypes';
 import type { ArmorHitKind } from './specialArmor';
+import type { IResolveDamageResult, IUnitDamageState } from './types';
 
 import { absorbWithShields } from '../shields';
 import { finalizeDamageResolution } from './finalize';
@@ -11,7 +16,6 @@ import {
   applyInternalDamageWithTransfer,
 } from './location';
 import { phaseDamageField } from './specialArmor';
-import { IResolveDamageResult, IUnitDamageState } from './types';
 
 /**
  * The hit after any shield in its way, then armor and structure
@@ -66,7 +70,9 @@ function applyShieldedDamage(
           state: untouched,
           results: [result],
         }))(applyDamageToLocation(state, struck, 0));
-  const [first, ...rest] = applied.results;
+  // At least one: the damage is positive here, or the struck location alone.
+  const first = itemAt(applied.results, 0);
+  const rest = applied.results.slice(1);
   const stopped = damage - shielded.damage;
   return {
     state: applied.state,

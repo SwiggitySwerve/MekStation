@@ -23,6 +23,7 @@ import {
   hostedEncounterLinkDigest,
 } from '@/services/encounter/HostedEncounterLink';
 import { EncounterStatus } from '@/types/encounter';
+import { itemAt } from '@/utils/indexed';
 
 import type { ICampaignIndex } from './campaignLinks';
 import type { IHostedMatch } from './hostedMatchLinks';
@@ -170,8 +171,8 @@ export function scanEncounterLaunches(
     });
     let encounterState = EncounterLinkState.EncounterAbsent;
     let encounterCompleted: boolean | null = null;
-    if (targets.length === 1) {
-      const [encounter] = targets;
+    const [encounter, ...otherTargets] = targets;
+    if (encounter && otherTargets.length === 0) {
       if (text(encounter.cells.game_session_id) !== matchId) {
         encounterState = EncounterLinkState.Superseded;
       } else {
@@ -298,8 +299,8 @@ export function scanEncounterLaunches(
 
     let encounterState = EncounterLinkState.EncounterAbsent;
     let encounterCompleted: boolean | null = null;
-    if (targets.length === 1) {
-      const [encounter] = targets;
+    const [encounter, ...otherTargets] = targets;
+    if (encounter && otherTargets.length === 0) {
       const status = text(encounter.cells.status);
       if (
         text(encounter.cells.game_session_id) !== matchId ||
@@ -315,7 +316,7 @@ export function scanEncounterLaunches(
         encounterState = EncounterLinkState.Current;
         encounterCompleted = status === EncounterStatus.Completed;
         const matchStatus =
-          match.length === 1 ? text(match[0].cells.status) : null;
+          match.length === 1 ? text(itemAt(match, 0).cells.status) : null;
         if (
           encounterCompleted &&
           matchStatus !== null &&
@@ -323,7 +324,7 @@ export function scanEncounterLaunches(
         )
           conflict(
             SqliteLinkFindingCode.TerminalStateConflict,
-            [row.ref, encounter.ref, match[0].ref],
+            [row.ref, encounter.ref, itemAt(match, 0).ref],
             `${label}: encounter ${encounterId} is complete while the match is ${matchStatus}`,
           );
       }

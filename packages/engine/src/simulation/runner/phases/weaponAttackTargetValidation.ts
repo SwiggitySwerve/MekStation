@@ -10,6 +10,7 @@ import {
   getUnitLifecycle,
   getUnitOperability,
 } from '@/utils/gameplay/unitOperability';
+import { entryAt } from '@/utils/indexed';
 
 import { createGameEvent } from './utils';
 
@@ -107,7 +108,7 @@ export function validateDeclaredAttackTarget(options: {
 }): { permitted: true; target: IUnitGameState } | { permitted: false } {
   const { currentState, declaredWeaponIds, events, gameId, targetId, unitId } =
     options;
-  const attacker = currentState.units[unitId];
+  const attacker = entryAt(currentState.units, unitId);
   const target = currentState.units[targetId];
   const details =
     invalidTargetDetails(attacker, target, targetId) ??

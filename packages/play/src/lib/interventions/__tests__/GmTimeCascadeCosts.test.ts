@@ -13,7 +13,10 @@ import {
 } from '@/lib/campaign/processors';
 import { createCampaign } from '@/types/campaign/Campaign';
 import { CampaignPilotStatus } from '@/types/campaign/CampaignInterfaces.types';
-import { ALL_PRESETS, CampaignPreset } from '@/types/campaign/CampaignPreset';
+import {
+  ALL_PRESETS,
+  type CampaignPreset,
+} from '@/types/campaign/CampaignPreset';
 import { CampaignType } from '@/types/campaign/CampaignType';
 import { CampaignPersonnelRole } from '@/types/campaign/enums/CampaignPersonnelRole';
 import { ForceRole } from '@/types/campaign/enums/ForceRole';

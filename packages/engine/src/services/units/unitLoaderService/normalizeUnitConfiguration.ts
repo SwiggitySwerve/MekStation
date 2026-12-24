@@ -26,8 +26,14 @@ import {
   getMechCrewType,
   normalizeMechCrewSeats,
 } from '@/types/pilot/MechCrewSeats';
-import { MechConfiguration, UnitType } from '@/types/unit/BattleMechInterfaces';
-import { UnitState, createEmptySelectionMemory } from '@/unit-editor/unitState';
+import {
+  MechConfiguration,
+  type UnitType,
+} from '@/types/unit/BattleMechInterfaces';
+import {
+  type UnitState,
+  createEmptySelectionMemory,
+} from '@/unit-editor/unitState';
 import { deriveEffectiveConfiguration } from '@/utils/construction/validate-bv-calculator-setup';
 import { cloneSerializedStructure } from '@/utils/serialization/structureMetadata';
 import { composeUnitName } from '@/utils/unit/composeUnitName';

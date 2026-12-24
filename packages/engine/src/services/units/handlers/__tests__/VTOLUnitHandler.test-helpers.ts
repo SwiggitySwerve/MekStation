@@ -4,9 +4,10 @@
  * Tests for VTOL BLK parsing, validation, and serialization
  */
 
+import type { IBlkDocument } from '@/types/formats/BlkFormat';
+
 import { VTOLLocation } from '@/types/construction/UnitLocation';
 import { TechBase, WeightClass, RulesLevel } from '@/types/enums';
-import { IBlkDocument } from '@/types/formats/BlkFormat';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { TurretType, IVTOL } from '@/types/unit/VehicleInterfaces';

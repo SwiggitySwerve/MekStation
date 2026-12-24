@@ -12,14 +12,14 @@ import {
   makeGrid,
   makeUnit,
   psrTuples,
-  IDamageSpec,
+  type IDamageSpec,
 } from '@/engine/__tests__/interactiveRunningDamagePsr.test-helpers';
 import {
   buildDeclareMovementIntent,
   translateIntentToEvents,
 } from '@/lib/p2p/intentTranslation';
 import {
-  Facing,
+  type Facing,
   GameEventType,
   GamePhase,
   GameSide,

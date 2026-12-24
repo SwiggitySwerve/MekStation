@@ -19,6 +19,7 @@ import { parseJavaInt } from '@/services/conversion/BlkParserService.helpers';
 import { isClanSourceChassis } from '@/services/conversion/ValueMappings';
 import { isClanTechLevel } from '@/types/formats/ArmorTechSide';
 import armorOrder from '@/types/formats/blk-aerospace-armor.json';
+import { entryAt, itemAt } from '@/utils/indexed';
 
 import {
   aerospaceArmorPointsForTonnage,
@@ -183,8 +184,8 @@ function resolvePatchworkFighterArmor(
   allocatedPoints: number,
 ): AerospaceSourceArmorResolution {
   const locations: IAerospacePatchworkLocation[] = [];
-  for (let i = 0; i < armorOrder.fighter.length; i++) {
-    const label = PATCHWORK_LOCATION_LABEL[armorOrder.fighter[i]];
+  for (const [i, location] of armorOrder.fighter.entries()) {
+    const label = entryAt(PATCHWORK_LOCATION_LABEL, location);
     const tagKey = `${label}_armor_type`;
     const code = parseTagInt(readTagString(source.rawTags, tagKey));
     if (code === undefined) {
@@ -197,7 +198,7 @@ function resolvePatchworkFighterArmor(
     ) {
       return fail(`Unsupported patchwork armor_type ${code} at ${label}`);
     }
-    locations.push({ points: source.armor[i], armorCode: code, clan });
+    locations.push({ points: itemAt(source.armor, i), armorCode: code, clan });
   }
   const weight = aerospacePatchworkArmorWeight(locations);
   if (weight === undefined) {

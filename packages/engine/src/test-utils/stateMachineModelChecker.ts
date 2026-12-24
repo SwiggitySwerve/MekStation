@@ -3,6 +3,7 @@
  * dependencies, zero ambient randomness. Re-exports the seeded shrinking
  * stateful property runner from `./statefulPropertyRunner`.
  */
+import { itemAt } from '@/utils/indexed';
 
 export {
   checkStatefulProperties,
@@ -99,7 +100,7 @@ function reconstructTrace<S, A>(
   }
   let cursor = index;
   while (cursor >= 0) {
-    const node = nodes[cursor];
+    const node = itemAt(nodes, cursor);
     if (node.viaAction !== null) {
       reversed.push(node.viaAction);
     }
@@ -203,12 +204,8 @@ export function verifyStateMachine<S, A>(
     }
   }
 
-  let head = 0;
-  while (head < nodes.length) {
-    const currentIndex = head;
-    const current = nodes[currentIndex];
-    head += 1;
-
+  // `nodes` grows while it is walked; the iterator reaches appended nodes too.
+  for (const [currentIndex, current] of nodes.entries()) {
     if (current.depth > maxDepthReached) {
       maxDepthReached = current.depth;
     }

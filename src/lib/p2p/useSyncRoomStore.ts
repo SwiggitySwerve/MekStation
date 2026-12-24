@@ -254,26 +254,3 @@ export function useConnectionState(): ConnectionState {
 export function usePeers(): readonly IPeer[] {
   return useSyncRoomSelector((state) => state.peers);
 }
-
-/**
- * Get the peer count.
- */
-export function usePeerCount(): number {
-  return useSyncRoomSelector((state) => state.peers.length);
-}
-
-/**
- * Check if connected to a room.
- */
-export function useIsConnected(): boolean {
-  return useSyncRoomSelector(
-    (state) => state.connectionState === ConnectionState.Connected,
-  );
-}
-
-/**
- * Get the local peer name.
- */
-export function useLocalPeerName(): string {
-  return useSyncRoomSelector((state) => state.localPeerName);
-}

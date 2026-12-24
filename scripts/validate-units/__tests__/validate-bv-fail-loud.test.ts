@@ -1,17 +1,14 @@
 import { spawnSync } from 'child_process';
 import * as fs from 'fs';
-import * as os from 'os';
 import * as path from 'path';
+
+import { makeTempFolder } from '../../../packages/engine/src/test-utils/tempFolders';
 
 const SCRIPT_PATH = path.resolve(
   process.cwd(),
   'scripts/validate-units/validate-bv.ts',
 );
 const NPX = process.platform === 'win32' ? 'npx.cmd' : 'npx';
-
-function makeTempDir(prefix: string): string {
-  return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
-}
 
 function runValidateBv(args: string[]) {
   return spawnSync(NPX, ['tsx', SCRIPT_PATH, ...args], {
@@ -60,8 +57,8 @@ describe('validate-bv fail-loud exits', () => {
   });
 
   it('exits distinctly when the committed reference dataset is missing', () => {
-    const referenceDir = makeTempDir('validate-bv-empty-ref-');
-    const outputDir = makeTempDir('validate-bv-empty-out-');
+    const referenceDir = makeTempFolder('validate-bv-empty-ref-');
+    const outputDir = makeTempFolder('validate-bv-empty-out-');
 
     const result = runValidateBv([
       '--reference-dir',
@@ -76,8 +73,8 @@ describe('validate-bv fail-loud exits', () => {
   });
 
   it('exits distinctly when resolved coverage is below the committed floor', () => {
-    const referenceDir = makeTempDir('validate-bv-floor-ref-');
-    const outputDir = makeTempDir('validate-bv-floor-out-');
+    const referenceDir = makeTempFolder('validate-bv-floor-ref-');
+    const outputDir = makeTempFolder('validate-bv-floor-out-');
     writeReferenceCache(referenceDir, FIVE_WRONG_ATLAS_REFERENCES);
 
     const result = runValidateBv([
@@ -99,8 +96,8 @@ describe('validate-bv fail-loud exits', () => {
   });
 
   it('exits distinctly when coverage passes but an accuracy gate fails', () => {
-    const referenceDir = makeTempDir('validate-bv-gate-ref-');
-    const outputDir = makeTempDir('validate-bv-gate-out-');
+    const referenceDir = makeTempFolder('validate-bv-gate-ref-');
+    const outputDir = makeTempFolder('validate-bv-gate-out-');
     writeReferenceCache(referenceDir, FIVE_WRONG_ATLAS_REFERENCES);
 
     const result = runValidateBv([

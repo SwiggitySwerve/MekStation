@@ -8,7 +8,7 @@
 # Then the package boundary gate (scripts/qc/boundaries) checks the imports
 # between engine, play, server and web.
 # Then, when a *.ts or *.tsx file is staged, `npm run typecheck` checks both the
-# root and scoped scripts projects, once per commit. The hook runs no production
+# root, every package and the scripts projects, once per commit. The hook runs no production
 # build; the pr-checks workflow runs `npm run build` for code changes.
 #
 # --no-stash: lint-staged's backup goes on the stash stack, which every linked

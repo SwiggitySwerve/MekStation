@@ -16,11 +16,12 @@ import { calculateEngineWeight } from '@/utils/construction/engineCalculations';
 import { calculateGyroWeight } from '@/utils/construction/gyroCalculations';
 import { calculateHeatSinkWeight } from '@/utils/construction/heatSinkCalculations';
 
+import type { IEditableMech } from './editableMech.types';
+
 import {
   COCKPIT_WEIGHT_STANDARD,
   STRUCTURE_WEIGHT_PERCENT,
 } from './constructionConstants';
-import { IEditableMech } from './editableMech.types';
 
 function currentAllocation(mech: IEditableMech) {
   const a = mech.armorAllocation;

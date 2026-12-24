@@ -16,7 +16,7 @@ import {
   getTotalSlotsAvailable,
   getOverflowLocations,
   LOCATION_DISPLAY_NAMES,
-  IEquipmentSlotInfo,
+  type IEquipmentSlotInfo,
 } from '@/utils/validation/slotValidationUtils';
 
 // Helper to create mock equipment (minimal interface for slot calculation)

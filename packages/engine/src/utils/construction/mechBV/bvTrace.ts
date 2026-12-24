@@ -1,3 +1,5 @@
+import { itemAt } from '@/utils/indexed';
+
 import type { ValidationResult } from '../validate-bv-types';
 
 import { projectMechAmmoBVPools } from '../battleValueAmmo';
@@ -12,8 +14,7 @@ function weaponMountTerms(
 ): Record<string, number> {
   const terms: Record<string, number> = {};
   (mounts ?? []).forEach(({ name, location, bv }, index) => {
-    const raw = (location ?? '')
-      .split(',')[0]
+    const raw = itemAt((location ?? '').split(','), 0)
       .toUpperCase()
       .replace(/[_\s]*\(R\)$/, '');
     terms[`weapon.${index}.${mechBVLocationCode(raw)}.${name}`] = bv;

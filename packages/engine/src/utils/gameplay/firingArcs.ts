@@ -4,11 +4,11 @@
  */
 
 import {
-  IHexCoordinate,
-  IUnitPosition,
-  Facing,
+  type IHexCoordinate,
+  type IUnitPosition,
+  type Facing,
   FiringArc,
-  IArcResult,
+  type IArcResult,
 } from '@/types/gameplay';
 
 import { facingToAngle, hexAngle, hexEquals } from './hexMath';

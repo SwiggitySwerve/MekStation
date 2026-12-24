@@ -6,18 +6,18 @@ import type { IUnitTechBaseIdentity } from '@/types/construction/TechBaseConfigu
  * Infantry are conventional troops with various weapon and armor configurations.
  */
 import type { IUnitContract } from '@/types/contracts';
+import type { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
+import type { IInfantryFieldGun } from '@/types/unit/InfantryInterfaces';
 import type { UnitIdentityActions } from '@/unit-editor/unitStoreIdentityActions';
 import type { IInfantryBVBreakdown } from '@/utils/construction/infantry/infantryBV';
 import type { IInfantryMountedInstallation } from '@/utils/construction/infantry/infantrySourceMounts';
 
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
-import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { IInfantryFieldGun } from '@/types/unit/InfantryInterfaces';
 import {
   InfantryMotive,
-  IPlatoonComposition,
+  type IPlatoonComposition,
   PLATOON_DEFAULTS,
   MOTIVE_MP,
 } from '@/types/unit/InfantryInterfaces';

@@ -17,7 +17,7 @@ import { normalizeVaultExpiry } from '@/services/vault/vaultExpiry';
 
 import {
   getPermissionRepository,
-  PermissionRepository,
+  type PermissionRepository,
 } from './PermissionRepository';
 
 // =============================================================================

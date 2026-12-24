@@ -3,11 +3,11 @@
  * Comprehensive tests for all component types and critical hit mechanics.
  */
 
-import { IComponentDamageState } from '@/types/gameplay/GameSessionInterfaces';
+import type { IComponentDamageState } from '@/types/gameplay/GameSessionInterfaces';
 
 import {
   buildDefaultCriticalSlotManifest,
-  CriticalSlotManifest,
+  type CriticalSlotManifest,
 } from '../criticalHitResolution';
 
 // =============================================================================

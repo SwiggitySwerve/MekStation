@@ -3,9 +3,10 @@ import {
   EQUIPMENT_READ_ABORTED,
   type EquipmentReadOutcome,
 } from '@/services/equipment/equipmentLoadAbort';
+import { getBrowserPage } from '@/utils/browserPage';
 import { logger } from '@/utils/logger';
 
-const isServer = typeof window === 'undefined';
+const isServer = getBrowserPage() === undefined;
 
 /**
  * Decides whether a rejected fetch was our own cancellation.

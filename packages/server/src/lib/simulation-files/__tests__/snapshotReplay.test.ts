@@ -5,13 +5,14 @@
 
 import * as fs from 'fs';
 
+import type { ISimulationConfig } from '@/simulation/core/types';
+import type { IViolation } from '@/simulation/invariants/types';
+import type { ISimulationRunResult } from '@/simulation/runner/types';
+
 import {
   SnapshotManager,
-  ISnapshot,
+  type ISnapshot,
 } from '@/lib/simulation-files/SnapshotManager';
-import { ISimulationConfig } from '@/simulation/core/types';
-import { IViolation } from '@/simulation/invariants/types';
-import { ISimulationRunResult } from '@/simulation/runner/types';
 import {
   GamePhase,
   GameEventType,

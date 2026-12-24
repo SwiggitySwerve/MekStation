@@ -5,12 +5,13 @@
  * Space stations are large orbital or deep-space installations, typically immobile.
  */
 
+import type { IBlkDocument } from '@/types/formats/BlkFormat';
+import type { ISerializedUnit } from '@/types/unit/UnitSerialization';
+import type { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
+
 import { CapitalShipLocation } from '@/types/construction/UnitLocation';
-import { IBlkDocument } from '@/types/formats/BlkFormat';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { ISerializedUnit } from '@/types/unit/UnitSerialization';
-import { IUnitParseResult } from '@/types/unit/UnitTypeHandler';
 import { getAerospaceWeightClass } from '@/utils/construction/aerospace/weightClass';
 
 import type { ISpaceStation } from './SpaceStationUnitHandler.types';
@@ -36,8 +37,8 @@ import {
 } from './SpaceStationUnitHandler.helpers';
 import { SpaceStationType } from './SpaceStationUnitHandler.types';
 import {
-  UnitFieldParseMessages,
-  UnitValidationMessages,
+  type UnitFieldParseMessages,
+  type UnitValidationMessages,
   combineCommonUnitFields,
   createParseMessages,
   serializeConfigurationWithRulesLevel,

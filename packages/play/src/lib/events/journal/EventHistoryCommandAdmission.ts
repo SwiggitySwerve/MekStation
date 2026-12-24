@@ -44,7 +44,7 @@ import type {
 } from './EventHistoryExpectedHead';
 
 import {
-  EXPECTED_HEAD_RESYNC_ACTION,
+  type EXPECTED_HEAD_RESYNC_ACTION,
   readActiveBranchHead,
   validateExpectedBranchHead,
 } from './EventHistoryExpectedHead';

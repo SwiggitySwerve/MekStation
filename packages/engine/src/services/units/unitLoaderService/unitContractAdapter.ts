@@ -1,6 +1,7 @@
 import { UnitContract } from '@/types/contracts';
 
-import { IRawSerializedUnit } from './types';
+import type { IRawSerializedUnit } from './types';
+
 /** Validated compatibility adapter for typed BattleMech configuration mapping. */
 import { unitContractIssues } from './unitContractIssues';
 import { UnitContractParseError } from './unitContractParseError';

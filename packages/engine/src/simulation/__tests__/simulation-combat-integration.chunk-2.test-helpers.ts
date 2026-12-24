@@ -2,7 +2,8 @@ import type { IGameEvent } from '@/types/gameplay';
 
 import { GameEventType } from '@/types/gameplay';
 
-import { ISimulationConfig } from '../core/types';
+import type { ISimulationConfig } from '../core/types';
+
 import { LIGHT_SKIRMISH, STANDARD_LANCE } from '../generator/presets';
 import { checkArmorBounds, checkHeatNonNegative } from '../invariants/checkers';
 import { InvariantRunner } from '../invariants/InvariantRunner';

@@ -1,6 +1,4 @@
-import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
-
-import {
+import type {
   CombatLocation,
   ICriticalHitResolvedPayload,
   IDamageAppliedPayload,
@@ -11,6 +9,8 @@ import {
   IUnitDestroyedPayload,
   IUnitGameState,
 } from '@/types/gameplay';
+import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
+
 import { torsoStructureMirror } from '@/types/gameplay/CombatLocationHelpers';
 import { isAerospaceHitArc } from '@/types/unit/AerospaceArcTypes';
 import { PILOT_DEATH_WOUND_THRESHOLD } from '@/utils/gameplay/damage/constants';

@@ -8,8 +8,8 @@
 
 import {
   GameEventType,
-  GamePhase,
-  GameSide,
+  type GamePhase,
+  type GameSide,
   type IForcedWithdrawalTriggeredPayload,
   type IGameEvent,
   type IMoraleShiftedPayload,

@@ -114,7 +114,7 @@ const GLOBAL = [
 const COMPILERS = [
   /^package(-lock)?\.json$/,
   /(^|\/)tsconfig[^/]*\.json$/,
-  /^scripts\/qc\/tsrs-side-check\.mjs$/,
+  /^scripts\/qc\/(tsrs-side-check|typecheck)\.mjs$/,
 ];
 
 export const DESKTOP = [

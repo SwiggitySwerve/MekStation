@@ -3,9 +3,9 @@ import type {
   IHexGrid,
   IMovementRangeHex,
 } from '@/types/gameplay';
+import type { MovementType } from '@/types/gameplay';
 import type { IMovementInvalidPayload } from '@/types/gameplay/GameSessionMovementEvents';
 
-import { MovementType } from '@/types/gameplay';
 import { hexDistance, hexLine } from '@/utils/gameplay/hexMath';
 
 import type { UnitMovementType } from './types';
@@ -25,11 +25,11 @@ export function finalStepCost(
   movementType: UnitMovementType,
   context: IMovementCostContext = {},
 ): ReturnType<typeof getMovementStepCostBreakdown> | null {
-  if (path.length < 2) {
-    return null;
-  }
   const from = path[path.length - 2];
   const to = path[path.length - 1];
+  if (!from || !to) {
+    return null;
+  }
   return getMovementStepCostBreakdown(
     grid,
     to,
@@ -234,20 +234,20 @@ function firstBlockedLineStep(
   costContext: IMovementCostContext,
 ): ReturnType<typeof getMovementStepCostBreakdown> | null {
   const line = hexLine(origin, hex);
-  if (line.length < 2) return null;
-  for (let i = 1; i < line.length; i++) {
-    const previous = line[i - 1];
-    const current = line[i];
+  let previous = line[0];
+  if (!previous) return null;
+  for (const [offset, current] of line.slice(1).entries()) {
     const step = getMovementStepCostBreakdown(
       grid,
       current,
       movementMode,
       previous,
-      movementCostContextForStep(costContext, i === 1),
+      movementCostContextForStep(costContext, offset === 0),
     );
     if (step.blockedReason || !Number.isFinite(step.mpCost)) {
       return step;
     }
+    previous = current;
   }
   return null;
 }

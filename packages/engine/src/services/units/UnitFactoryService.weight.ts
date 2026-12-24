@@ -22,6 +22,7 @@
  * @module services/units/UnitFactoryService.weight
  */
 
+import type { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 import type {
   IEngineConfiguration,
@@ -39,7 +40,6 @@ import {
   type IArmorAllocation,
 } from '@/types/construction/ArmorAllocation';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
-import { MechConfiguration } from '@/types/construction/MechConfigurationSystem';
 import { validateEngineRating } from '@/utils/construction/engineCalculations';
 import { isValidWeight } from '@/utils/physical/weightUtils';
 import { filterUnignoredFailedEquipment } from '@/utils/validation/failedEquipmentPolicy';
@@ -110,7 +110,12 @@ function hasCompletePatchworkArmorMap(
   }
 
   for (const location of armorLocationsForConfiguration(configuration)) {
-    if (allocation[location] > 0 && !resolvedLocations.has(location)) {
+    const points = allocation[location];
+    if (
+      points !== undefined &&
+      points > 0 &&
+      !resolvedLocations.has(location)
+    ) {
       return false;
     }
   }

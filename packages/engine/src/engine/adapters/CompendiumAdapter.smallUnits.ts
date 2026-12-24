@@ -134,8 +134,8 @@ function isAmmunition(item: { id: string; name?: string }): boolean {
 
 /** `SRM 2` of a launcher's name or of `ba-srm2-ammo`; undefined for others. */
 function launcherType(name: string): string | undefined {
-  const match = /(srm|lrm|mrm)\D*(\d+)/i.exec(name);
-  return match ? `${match[1].toLowerCase()}-${match[2]}` : undefined;
+  const [, kind, size] = /(srm|lrm|mrm)\D*(\d+)/i.exec(name) ?? [];
+  return kind ? `${kind.toLowerCase()}-${size}` : undefined;
 }
 
 /** Whether a launcher draws on ammunition rows, not on a round of its own. */
@@ -420,14 +420,13 @@ function stealthKind(
 
 /** Missiles per launcher and damage per missile, read from a weapon's name. */
 function missileFacts(name: string) {
-  const match = /^(?:advanced )?(srm|lrm|mrm|rocket launcher) (\d+)/i.exec(
-    name,
-  );
-  return match
+  const [, kind, size] =
+    /^(?:advanced )?(srm|lrm|mrm|rocket launcher) (\d+)/i.exec(name) ?? [];
+  return kind
     ? {
         isMissile: true,
-        rackSize: Number(match[2]),
-        damagePerHit: match[1].toLowerCase() === 'srm' ? 2 : 1,
+        rackSize: Number(size),
+        damagePerHit: kind.toLowerCase() === 'srm' ? 2 : 1,
       }
     : undefined;
 }

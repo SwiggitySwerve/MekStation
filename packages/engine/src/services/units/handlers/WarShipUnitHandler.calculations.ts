@@ -2,7 +2,7 @@
  * WarShip Unit Handler - Calculations
  */
 
-import { IWarShip } from '@/types/unit/CapitalShipInterfaces';
+import type { IWarShip } from '@/types/unit/CapitalShipInterfaces';
 
 import { pushSafeThrustAndStructureErrors } from './unitHandlerShared';
 

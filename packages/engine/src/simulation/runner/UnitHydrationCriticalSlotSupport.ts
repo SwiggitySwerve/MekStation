@@ -148,8 +148,8 @@ export function equipmentExplosionMetadataForCriticalSlot(
     );
   });
 
-  if (matches.length !== 1) return undefined;
-  const [match] = matches;
+  const [match, ...others] = matches;
+  if (!match || others.length > 0) return undefined;
   return match.explosionDamage === undefined
     ? undefined
     : { explosionDamage: match.explosionDamage };
@@ -202,8 +202,8 @@ function linkedAmmoExplosionDamageFromEquipmentEntry(
     return linkedIds.has(normalizedId) && isLinkedAmmoEquipmentId(normalizedId);
   });
 
-  if (matches.length !== 1) return undefined;
-  const [match] = matches;
+  const [match, ...others] = matches;
+  if (!match || others.length > 0) return undefined;
   return match.explosionDamage;
 }
 

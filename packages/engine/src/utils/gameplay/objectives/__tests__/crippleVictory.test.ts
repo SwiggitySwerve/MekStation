@@ -12,11 +12,8 @@ import {
 import { createGameCreatedEvent } from '@/utils/gameplay/gameEvents';
 import { deriveState } from '@/utils/gameplay/gameState';
 
-import {
-  battleGoal,
-  crippleThreshold,
-  crippleVictoryToken,
-} from '../crippleVictory';
+import { crippleThreshold, crippleVictoryToken } from '../crippleCondition';
+import { battleGoal } from '../crippleVictory';
 import { evaluateObjectiveOutcome } from '../objectiveEngine';
 
 const { Player, Opponent } = GameSide;

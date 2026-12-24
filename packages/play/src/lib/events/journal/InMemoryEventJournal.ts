@@ -5,6 +5,7 @@ import {
   canonicalizeJsonV1,
 } from '@/lib/events/journal/EventJournalCanonicalizer';
 import { CURRENT_EVENT_CANONICALIZER_VERSION } from '@/lib/events/journal/EventJournalContract';
+import { itemAt } from '@/utils/indexed';
 
 import { canonicalizeCommandIdentityV1 } from './EventJournalCommandIdentity';
 import * as Schemas from './EventJournalSchemas';
@@ -185,7 +186,7 @@ export class InMemoryEventJournal<
       exhausted,
       nextAfterCommitPosition: exhausted
         ? query.throughCommitPosition
-        : events[events.length - 1].commitPosition,
+        : itemAt(events, events.length - 1).commitPosition,
     });
   }
 
@@ -288,7 +289,7 @@ export class InMemoryEventJournal<
       throw new Error('Injected commit failure');
     }
 
-    const final = events[events.length - 1];
+    const final = itemAt(events, events.length - 1);
     const receipt: Journal.ICommandReceipt = {
       commandId: input.commandId,
       commandDigest: digest,
@@ -297,7 +298,7 @@ export class InMemoryEventJournal<
       streamId: input.streamId,
       branchId: input.expectedBranchId,
       eventCount: events.length,
-      firstStreamRevision: events[0].streamRevision,
+      firstStreamRevision: itemAt(events, 0).streamRevision,
       lastStreamRevision: final.streamRevision,
       firstCommitPosition: firstPosition,
       lastCommitPosition: final.commitPosition,

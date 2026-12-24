@@ -5,11 +5,11 @@
 import { isValidTechBase } from '@/types/enums/TechBase';
 import { ValidationCategory } from '@/types/validation/rules/ValidationRuleInterfaces';
 import {
-  IUnitValidationContext,
-  IUnitValidationRuleResult,
+  type IUnitValidationContext,
+  type IUnitValidationRuleResult,
   UnitValidationSeverity,
-  IUnitValidationRuleDefinition,
-  IUnitValidationError,
+  type IUnitValidationRuleDefinition,
+  type IUnitValidationError,
 } from '@/types/validation/UnitValidationInterfaces';
 
 import { addRuleDiagnostic, createRuleResult } from '../ruleResults';

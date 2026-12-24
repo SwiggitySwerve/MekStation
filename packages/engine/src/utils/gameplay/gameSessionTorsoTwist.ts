@@ -1,5 +1,5 @@
 import {
-  Facing,
+  type Facing,
   GamePhase,
   GameStatus,
   type IFacingChangedPayload,
@@ -9,6 +9,7 @@ import {
   type IUnitGameState,
 } from '@/types/gameplay';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
+import { entryAt } from '@/utils/indexed';
 
 import { getTorsoTwistFromSecondaryFacing } from './firingArc';
 import { createFacingChangedEvent } from './gameEvents';
@@ -54,7 +55,7 @@ export function torsoTwist(
       session.currentState.phase,
       unitId,
       torsoTwistPayload(
-        session.currentState.units[unitId].facing,
+        entryAt(session.currentState.units, unitId).facing,
         legality.secondaryFacing,
       ),
     ),

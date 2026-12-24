@@ -37,8 +37,9 @@ export function terrainStringFromFeatures(
   features: readonly ITerrainFeature[],
 ): string {
   if (features.length === 0) return TerrainType.Clear;
-  if (features.length === 1 && canUseSimpleTerrainString(features[0])) {
-    return features[0].type;
+  const [only] = features;
+  if (features.length === 1 && only && canUseSimpleTerrainString(only)) {
+    return only.type;
   }
   return JSON.stringify(features);
 }

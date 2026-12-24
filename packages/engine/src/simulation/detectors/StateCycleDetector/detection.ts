@@ -9,6 +9,7 @@ import {
   GameEventType,
   type IGameEvent,
 } from '@/types/gameplay/GameSessionInterfaces';
+import { itemAt } from '@/utils/indexed';
 
 import type { BattleState } from './types';
 
@@ -331,7 +332,11 @@ export class StateCycleDetectionEngine {
 
     for (let i = state.snapshotHistory.length - 1; i >= 0; i--) {
       if (
-        !snapshotsEqual(state.snapshotHistory[i], currentSnapshot, battleState)
+        !snapshotsEqual(
+          itemAt(state.snapshotHistory, i),
+          currentSnapshot,
+          battleState,
+        )
       ) {
         break;
       }

@@ -13,6 +13,7 @@ import {
   LockState,
   MovementType,
 } from '@/types/gameplay';
+import { itemAt } from '@/utils/indexed';
 
 import { getHullDownExitCost } from './hullDownExit';
 import { getStandingCost } from './validation';
@@ -90,7 +91,7 @@ export function hasPendingStandaloneStandUp(
   let stood = false;
   const limit = Math.min(endExclusive, session.events.length);
   for (let index = 0; index < limit; index++) {
-    const event = session.events[index];
+    const event = itemAt(session.events, index);
     if (event.turn !== currentTurn || event.phase !== GamePhase.Movement) {
       continue;
     }

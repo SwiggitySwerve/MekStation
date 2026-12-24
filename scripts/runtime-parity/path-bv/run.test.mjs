@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { makeTempFolder } from '../../../packages/engine/src/test-utils/tempFolders.ts';
 import {
   CONCURRENT_START_OFFSET_MS,
   assertPartition,
@@ -77,7 +77,7 @@ const writeJoin = (dir, { rows, manifest }) => {
     JSON.stringify(manifest),
   );
 };
-const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'rpbv-'));
+const tmp = () => makeTempFolder('rpbv-');
 const reasonOf = (fn) => {
   try {
     fn();

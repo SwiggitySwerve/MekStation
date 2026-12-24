@@ -1,5 +1,7 @@
-import { GamePhase, IGameSession } from '@/types/gameplay';
+import { GamePhase, type IGameSession } from '@/types/gameplay';
+import { entryAt } from '@/utils/indexed';
 
+import type { DiceRoller } from './diceTypes';
 import type {
   HeatCriticalContext,
   IResolveHeatPhaseOptions,
@@ -10,7 +12,6 @@ import {
   buildDefaultCriticalSlotManifest,
   type CriticalSlotManifest,
 } from './criticalHitResolution';
-import { type DiceRoller } from './diceTypes';
 import { checkBlueShield, checkRadicalHeatSinks } from './equipmentSwitch';
 import { resolveHeatForUnit } from './gameSessionHeat.effects';
 import {
@@ -59,7 +60,7 @@ export function resolveHeatPhase(
   const unitIds = Object.keys(session.currentState.units);
 
   for (const unitId of unitIds) {
-    const unitState = currentSession.currentState.units[unitId];
+    const unitState = entryAt(currentSession.currentState.units, unitId);
     const unit = currentSession.units.find((entry) => entry.id === unitId);
     if (!unit || unitState.destroyed) {
       continue;

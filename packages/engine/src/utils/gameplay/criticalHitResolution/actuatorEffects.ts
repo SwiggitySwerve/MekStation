@@ -2,9 +2,15 @@ import { ActuatorType } from '@/types/construction/MechConfigurationSystem';
 import {
   type CombatLocation,
   CriticalEffectType,
-  ICriticalEffect,
+  type ICriticalEffect,
   PSRTrigger,
 } from '@/types/gameplay';
+
+import type {
+  CriticalHitEvent,
+  IComponentDamageState,
+  ICriticalSlotEntry,
+} from './types';
 
 import {
   SHOULDER_TO_HIT_MODIFIER,
@@ -18,11 +24,6 @@ import {
   LEG_ACTUATOR_PSR_MODIFIER,
   FOOT_TO_HIT_MODIFIER,
 } from './constants';
-import {
-  CriticalHitEvent,
-  IComponentDamageState,
-  ICriticalSlotEntry,
-} from './types';
 
 const COMBAT_LOCATIONS = new Set<string>([
   'head',

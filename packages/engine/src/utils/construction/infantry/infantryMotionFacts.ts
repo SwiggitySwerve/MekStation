@@ -7,12 +7,12 @@
  * - `ConvInfantry.java:106-125,1980-2105,2890-2893`
  */
 
+import type { InfantrySpecialization } from '@/types/unit/PersonnelInterfaces';
 import type { InfantryState } from '@/unit-editor/infantryState';
 
 import { SquadMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { InfantryMotive } from '@/types/unit/InfantryInterfaces';
-import { InfantrySpecialization } from '@/types/unit/PersonnelInterfaces';
 
 import { getEquipmentEntry } from '../equipmentBVResolver';
 import { buildFieldGun, resolveMountedFieldGunEntry } from './fieldGuns';

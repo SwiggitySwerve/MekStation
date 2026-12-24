@@ -8,18 +8,18 @@ import type { IBlkDocument } from '@/types/formats/BlkFormat';
 import type { IBlkProtoEquipmentSource } from '@/types/formats/BlkProtoEquipmentSource';
 
 import type {
+  BattleArmorLocation,
+  ProtoMechLocation,
+} from '../construction/UnitLocation';
+import type { ISquadUnit, SquadMotionType } from './BaseUnitInterfaces';
+import type {
   IInfantryBVBreakdown,
   IProtoMechBVBreakdown,
 } from './BVBreakdownTypes';
 import type { IUnitMountedEquipmentIdentity } from './MountedEquipmentInterfaces';
+import type { ProtoChassis } from './ProtoMechInterfaces';
 
-import {
-  BattleArmorLocation,
-  ProtoMechLocation,
-} from '../construction/UnitLocation';
-import { ISquadUnit, SquadMotionType } from './BaseUnitInterfaces';
 import { UnitType } from './BattleMechInterfaces';
-import { ProtoChassis } from './ProtoMechInterfaces';
 
 // ============================================================================
 // Battle Armor Types

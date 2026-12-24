@@ -3,14 +3,14 @@ import {
   ARMOR_DEFINITIONS,
 } from '@/types/construction/ArmorType';
 import {
-  CockpitType,
+  type CockpitType,
   COCKPIT_DEFINITIONS,
 } from '@/types/construction/CockpitType';
 import {
   EngineType,
   ENGINE_DEFINITIONS,
 } from '@/types/construction/EngineType';
-import { GyroType, GYRO_DEFINITIONS } from '@/types/construction/GyroType';
+import { type GyroType, GYRO_DEFINITIONS } from '@/types/construction/GyroType';
 import {
   HeatSinkType,
   HEAT_SINK_DEFINITIONS,

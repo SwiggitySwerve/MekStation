@@ -25,6 +25,7 @@ import {
   type IMatchMeta,
   type IMatchStore,
 } from '@/lib/multiplayer/server/IMatchStore';
+import { makeTempFolder } from '@/test-utils/tempFolders';
 import {
   CombatEndReason,
   type ICombatOutcome,
@@ -220,13 +221,8 @@ describe('DurableMatchStore', () => {
     // was. The dangerous failure is not the throw; it is a half-written
     // command that a later reader cannot distinguish from a command
     // which legitimately produced fewer events.
-    const fs = await import('node:fs');
-    const os = await import('node:os');
     const path = await import('node:path');
-    const dbPath = path.join(
-      fs.mkdtempSync(path.join(os.tmpdir(), 'mp-durable-crash-')),
-      'matches.db',
-    );
+    const dbPath = path.join(makeTempFolder('mp-durable-crash-'), 'matches.db');
 
     const first = new DurableMatchStore({ path: dbPath });
     await first.createMatch(makeMeta('crash-1', { status: 'active' }));
@@ -294,11 +290,9 @@ describe('DurableMatchStore', () => {
     // event, outbox, and receipt inserts and BEFORE the head update.
     // Everything above it must roll back - a receipt without a head
     // bump would be a command a later reader half-believes happened.
-    const fs = await import('node:fs');
-    const os = await import('node:os');
     const path = await import('node:path');
     const dbPath = path.join(
-      fs.mkdtempSync(path.join(os.tmpdir(), 'mp-durable-head-crash-')),
+      makeTempFolder('mp-durable-head-crash-'),
       'matches.db',
     );
 
@@ -428,13 +422,8 @@ describe('DurableMatchStore', () => {
   });
 
   it('survives a process restart (re-open) with the full event log intact', async () => {
-    const fs = await import('node:fs');
-    const os = await import('node:os');
     const path = await import('node:path');
-    const dbPath = path.join(
-      fs.mkdtempSync(path.join(os.tmpdir(), 'mp-durable-')),
-      'matches.db',
-    );
+    const dbPath = path.join(makeTempFolder('mp-durable-'), 'matches.db');
 
     const first = new DurableMatchStore({ path: dbPath });
     await first.createMatch(makeMeta('restart-1', { status: 'active' }));
@@ -452,8 +441,6 @@ describe('DurableMatchStore', () => {
       Array.from({ length: 30 }, (_, i) => i),
     );
     second.close();
-
-    fs.rmSync(path.dirname(dbPath), { recursive: true, force: true });
   });
 
   // ---------------------------------------------------------------------------

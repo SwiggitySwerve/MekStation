@@ -1,4 +1,5 @@
-import { IGameState, IHexGrid } from '@/types/gameplay';
+import type { IGameState, IHexGrid } from '@/types/gameplay';
+
 import { calculateFiringArc } from '@/utils/gameplay/firingArc';
 import { hexDistance } from '@/utils/gameplay/hexMath';
 import { hasNativeHitTable } from '@/utils/gameplay/nativeAttackHitEvents';

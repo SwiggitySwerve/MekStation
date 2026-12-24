@@ -1,10 +1,11 @@
-import {
-  type Facing,
-  type IHexCoordinate,
-  type IHexGrid,
-  type IPhysicalDisplacement,
+import type {
+  Facing,
+  IHexCoordinate,
+  IHexGrid,
+  IPhysicalDisplacement,
 } from '@/types/gameplay';
 
+import type { D6Roller } from '../diceTypes';
 import type {
   IBreakGrappleDisplacementOutcome,
   IChargeDisplacementOutcome,
@@ -15,7 +16,6 @@ import type {
   IValidDisplacementSearchOptions,
 } from './displacementValidationCore';
 
-import { D6Roller } from '../diceTypes';
 import {
   BATTLEMECH_MAX_DISPLACEMENT_ELEVATION_CHANGE,
   DISPLACEMENT_OFFSETS,
@@ -81,7 +81,6 @@ function chooseBreakGrappleDestination(options: {
     });
   }
 
-  if (candidates.length === 0) return null;
   candidates.sort((a, b) => {
     const scoreDelta = options.preferDangerous
       ? b.score - a.score
@@ -89,7 +88,8 @@ function chooseBreakGrappleDestination(options: {
     if (scoreDelta !== 0) return scoreDelta;
     return a.facing - b.facing;
   });
-  return candidates[0].coord;
+  const [best] = candidates;
+  return best ? best.coord : null;
 }
 
 function appendAttackerFollowThrough(

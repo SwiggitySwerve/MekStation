@@ -20,6 +20,7 @@
  * - (a) A snapshot-authority campaign's record is untouched by an outcome.
  */
 
+import type { CampaignMatchHost } from '@/lib/multiplayer/server/CampaignMatchHost';
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type {
   ICampaignAuthoritativeState,
@@ -46,7 +47,6 @@ import { buildSerializedCampaign } from '@/lib/campaign/persistence/campaignEnve
 import { deserializeCampaignBody } from '@/lib/campaign/persistence/serializeCampaign';
 import { computeCampaignStateDigest } from '@/lib/campaign/sync/campaignStateDigest';
 import { CAMPAIGN_JOURNAL_AUTHORITY_ENABLED } from '@/lib/campaign/sync/JournalCampaignEventStore';
-import { CampaignMatchHost } from '@/lib/multiplayer/server/CampaignMatchHost';
 import {
   campaignRecordRow,
   readCampaign,

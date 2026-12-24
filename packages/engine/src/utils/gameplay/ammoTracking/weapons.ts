@@ -4,8 +4,7 @@
  */
 
 import type { IUnitGameState, IWeaponAttack } from '@/types/gameplay';
-
-import { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
+import type { IAmmoSlotState } from '@/types/gameplay/GameSessionInterfaces';
 
 import { isSelfSuppliedArm } from '../infantry/ranged';
 import { isTAG } from '../specialWeaponMechanics/defensiveSystems';
@@ -94,9 +93,10 @@ export function platoonAmmunition(
   | undefined {
   if (!isSelfSuppliedArm(unit, weapon)) return undefined;
   const bins = binsFeedingWeapon(unit.ammoState ?? {}, weapon);
-  if (!bins.length) return 'personal';
+  const [first] = bins;
+  if (!first) return 'personal';
   return {
-    family: bins[0].weaponType,
+    family: first.weaponType,
     remaining: bins.reduce((sum, bin) => sum + bin.remainingRounds, 0),
   };
 }

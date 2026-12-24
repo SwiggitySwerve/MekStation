@@ -8,12 +8,13 @@
  *   - Stationary spotter WITH FO SPA → toHitPenalty=1 (FO is a no-op for stationary)
  */
 
+import type { IHex, IHexGrid } from '@/types/gameplay/HexGridInterfaces';
+
 import { MovementType } from '@/types/gameplay';
-import { IHex, IHexGrid } from '@/types/gameplay/HexGridInterfaces';
 
 import {
-  IIndirectFireRequest,
-  ISpotterCandidate,
+  type IIndirectFireRequest,
+  type ISpotterCandidate,
   resolveIndirectFire,
 } from '../indirectFire';
 

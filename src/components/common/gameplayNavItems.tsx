@@ -13,7 +13,6 @@ export interface GameplayHubItem extends NavItemConfig {
 export const guidedBattleLink = {
   href: '/gameplay/demo',
   label: 'Guided Battle',
-  prefetch: false,
 } as const;
 
 export function getGameplayNavItems(): GameplayHubItem[] {
@@ -36,7 +35,6 @@ export function getGameplayNavItems(): GameplayHubItem[] {
       label: 'Miniature Workshop',
       description:
         'Rotate the proposed chassis models and compare them with today’s map pieces.',
-      prefetch: false,
     },
     {
       href: '/gameplay/pilots',

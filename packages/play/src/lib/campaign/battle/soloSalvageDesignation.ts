@@ -23,18 +23,20 @@ export function soloOpponentDesignations(
   const names = new Map<string, string>();
   for (const unit of units) {
     if (unit.side !== GameSide.Opponent || unit.customUnitDefinition) continue;
-    const delta = deltas.filter((d) => d.unitId === unit.id);
+    const [delta, ...otherDeltas] = deltas.filter((d) => d.unitId === unit.id);
     if (
-      delta.length !== 1 ||
-      delta[0].side !== GameSide.Opponent ||
-      delta[0].unitRef !== unit.unitRef ||
-      delta[0].unitSource !== undefined
+      !delta ||
+      otherDeltas.length > 0 ||
+      delta.side !== GameSide.Opponent ||
+      delta.unitRef !== unit.unitRef ||
+      delta.unitSource !== undefined
     )
       continue;
-    const designs = WIZARD_REPRESENTATIVE_UNITS.filter(
-      (design) => design.unitRef === unit.unitRef,
+    const [design, ...otherDesigns] = WIZARD_REPRESENTATIVE_UNITS.filter(
+      (candidate) => candidate.unitRef === unit.unitRef,
     );
-    if (designs.length === 1) names.set(unit.id, designs[0].unitName);
+    if (design && otherDesigns.length === 0)
+      names.set(unit.id, design.unitName);
   }
   return names;
 }

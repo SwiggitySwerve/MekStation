@@ -31,17 +31,17 @@ import {
   GameEventType,
   GamePhase,
   GameSide,
-  IGameEvent,
+  type IGameEvent,
 } from '@/types/gameplay';
 
+import type { ISimulationConfig } from '../core/types';
+import type { IViolation } from '../invariants/types';
 import type { ISimulationRunResult } from '../runner/types';
 
 import { BotPlayer } from '../ai/BotPlayer';
 import { SeededRandom } from '../core/SeededRandom';
-import { ISimulationConfig } from '../core/types';
 import { LIGHT_SKIRMISH } from '../generator/presets';
 import { InvariantRunner } from '../invariants/InvariantRunner';
-import { IViolation } from '../invariants/types';
 import {
   runAttackPhase,
   runHeatPhase,

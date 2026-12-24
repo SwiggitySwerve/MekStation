@@ -5,6 +5,8 @@
  * Replaces switch statements with extensible registry pattern.
  */
 
+import type { WeightClass } from '@/types/enums/WeightClass';
+
 import {
   createSingleton,
   type SingletonFactory,
@@ -22,7 +24,6 @@ import { InternalStructureType } from '@/types/construction/InternalStructureTyp
 import { ALL_ERAS, Era, isYearInEra } from '@/types/enums/Era';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
-import { WeightClass } from '@/types/enums/WeightClass';
 
 import { getUnitIndexWeightClass } from './unitWeightClass';
 

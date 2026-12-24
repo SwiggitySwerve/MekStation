@@ -32,6 +32,7 @@ import {
   prepareEventForSerialization,
   UnreadableStoredEventError,
 } from '@/utils/gameplay/gameEvents/serialization';
+import { itemAt } from '@/utils/indexed';
 
 import { exitForE2EFault } from './DurableMatchStore';
 
@@ -236,7 +237,7 @@ export function outboxCommitDeps(
   return {
     publications: store,
     commitBatch: {
-      commandId: envelope.intentId ?? `evt:${events[0].id}`,
+      commandId: envelope.intentId ?? `evt:${itemAt(events, 0).id}`,
       actorId: envelope.playerId,
       append: (batch: IMatchCommandBatch) =>
         store.appendCommandBatch!(
@@ -280,7 +281,7 @@ async function commitBatchThenPublishFromRows(
     result = await commitBatch.append({
       commandId: commitBatch.commandId,
       actorId: commitBatch.actorId,
-      expectedRevision: deps.events[0].sequence,
+      expectedRevision: itemAt(deps.events, 0).sequence,
       events: deps.events,
     });
   } catch (e) {

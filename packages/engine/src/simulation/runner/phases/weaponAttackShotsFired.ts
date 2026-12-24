@@ -3,6 +3,7 @@ import {
   type IAttackResolvedPayload,
   type IGameState,
 } from '@/types/gameplay';
+import { entryAt } from '@/utils/indexed';
 
 import type { IDeclaredWeaponShot } from './weaponAttackShots';
 
@@ -18,18 +19,19 @@ export function withShotsFired(
     const firstEvent = events.length;
     const next = resolve(state, shot);
     const shotsFired =
-      (next.units[attackerId].weaponsFiredThisTurn?.length ?? 0) -
-      (state.units[attackerId].weaponsFiredThisTurn?.length ?? 0);
+      (entryAt(next.units, attackerId).weaponsFiredThisTurn?.length ?? 0) -
+      (entryAt(state.units, attackerId).weaponsFiredThisTurn?.length ?? 0);
     const index = events.findIndex((event, at) => {
       if (at < firstEvent || event.type !== GameEventType.AttackResolved)
         return false;
       const payload = event.payload as IAttackResolvedPayload;
       return payload.attackerId === attackerId && payload.weaponId === weaponId;
     });
-    if (shotsFired > 0 && index >= 0) {
-      const payload = events[index].payload as IAttackResolvedPayload;
+    const fired = events[index];
+    if (shotsFired > 0 && fired) {
+      const payload = fired.payload as IAttackResolvedPayload;
       events[index] = {
-        ...events[index],
+        ...fired,
         payload: { ...payload, shotsFired },
       };
     }

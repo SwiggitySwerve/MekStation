@@ -399,7 +399,10 @@ export const BREAKTHROUGH_TEMPLATE: IScenarioTemplate = {
 /**
  * All available scenario templates.
  */
-export const SCENARIO_TEMPLATES: readonly IScenarioTemplate[] = [
+export const SCENARIO_TEMPLATES: readonly [
+  IScenarioTemplate,
+  ...IScenarioTemplate[],
+] = [
   STANDUP_FIGHT_TEMPLATE,
   BASE_ASSAULT_TEMPLATE,
   DEFENSIVE_HOLD_TEMPLATE,
@@ -424,13 +427,4 @@ export function getScenarioTemplatesByObjective(
   objectiveType: ScenarioObjectiveType,
 ): readonly IScenarioTemplate[] {
   return SCENARIO_TEMPLATES.filter((t) => t.objectiveType === objectiveType);
-}
-
-/**
- * Get scenario templates by tag.
- */
-export function getScenarioTemplatesByTag(
-  tag: string,
-): readonly IScenarioTemplate[] {
-  return SCENARIO_TEMPLATES.filter((t) => t.tags.includes(tag));
 }

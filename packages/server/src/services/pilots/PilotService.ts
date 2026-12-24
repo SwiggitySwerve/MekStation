@@ -12,13 +12,13 @@ import {
 } from '@/services/core/createSingleton';
 import { canTransitionPilotStatus } from '@/services/pilots/pilotStatus';
 import {
-  IPilot,
-  IPilotAbilityDesignation,
-  ICreatePilotOptions,
-  IPilotIdentity,
-  IPilotSkills,
-  IPilotStatblock,
-  ISPADesignation,
+  type IPilot,
+  type IPilotAbilityDesignation,
+  type ICreatePilotOptions,
+  type IPilotIdentity,
+  type IPilotSkills,
+  type IPilotStatblock,
+  type ISPADesignation,
   PilotType,
   PilotStatus,
   PilotExperienceLevel,
@@ -35,7 +35,7 @@ import {
 
 import {
   getPilotRepository,
-  IPilotOperationResult,
+  type IPilotOperationResult,
   PilotErrorCode,
 } from './PilotRepository';
 import {

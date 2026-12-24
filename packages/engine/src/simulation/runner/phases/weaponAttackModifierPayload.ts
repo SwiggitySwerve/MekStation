@@ -1,15 +1,16 @@
-import {
-  type IEnvironmentalConditions,
+import type {
+  IEnvironmentalConditions,
   IGameState,
   IHexGrid,
   IToHitModifier,
 } from '@/types/gameplay';
+
 import { buildEnvironmentalAttackModifiers } from '@/utils/gameplay/combatProjection.conditions';
 import { terrainFeaturesAt } from '@/utils/gameplay/sessionTerrain';
 import { unitAbilityIds } from '@/utils/gameplay/spaModifiers/canonicalize';
 import {
   calculateEnhancedImagingTerrainModifier,
-  calculateToHit,
+  type calculateToHit,
 } from '@/utils/gameplay/toHit';
 import { rangedTargetNumber } from '@/utils/gameplay/toHit/aggregation';
 import {
@@ -18,9 +19,9 @@ import {
 } from '@/utils/gameplay/toHit/semiGuidedTagModifiers';
 
 import type { IWeapon } from '../../ai/types';
+import type { validateLineOfSightForAttack } from './weaponAttackLineOfSight';
 
 import { modifiersToPayload } from './weaponAttackHelpers';
-import { validateLineOfSightForAttack } from './weaponAttackLineOfSight';
 import {
   calculateInterveningTerrainToHitModifier,
   calculateTargetTerrainToHitModifier,

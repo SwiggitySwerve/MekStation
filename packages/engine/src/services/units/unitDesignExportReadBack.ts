@@ -20,6 +20,7 @@ import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { battleArmorEquipmentBlock } from '@/utils/construction/battlearmor/sourceEquipment';
 import { getInfantryKitDivisor } from '@/utils/construction/infantry/infantryBVAdapter';
 import { getSlotParts } from '@/utils/construction/slotOperations/parts';
+import { itemAt } from '@/utils/indexed';
 
 /** How many differences one caveat lists before counting the rest. */
 const MAX_LISTED = 6;
@@ -305,12 +306,14 @@ function lineChanges(first: string, second: string): string[] {
   const common: number[][] = Array.from({ length: a.length + 1 }, () =>
     new Array<number>(b.length + 1).fill(0),
   );
+  /** The common-line count of `a` from line i and `b` from line j. */
+  const cell = (i: number, j: number) => itemAt(itemAt(common, i), j);
   for (let i = a.length - 1; i >= 0; i--)
     for (let j = b.length - 1; j >= 0; j--)
-      common[i][j] =
+      itemAt(common, i)[j] =
         a[i] === b[j]
-          ? common[i + 1][j + 1] + 1
-          : Math.max(common[i + 1][j], common[i][j + 1]);
+          ? cell(i + 1, j + 1) + 1
+          : Math.max(cell(i + 1, j), cell(i, j + 1));
   const lost: string[] = [];
   const gained: string[] = [];
   let i = 0;
@@ -321,12 +324,12 @@ function lineChanges(first: string, second: string): string[] {
       j++;
     } else if (
       j < b.length &&
-      (i === a.length || common[i][j + 1] >= common[i + 1][j])
+      (i === a.length || cell(i, j + 1) >= cell(i + 1, j))
     ) {
-      if (b[j].trim()) gained.push(b[j].trim());
+      if (itemAt(b, j).trim()) gained.push(itemAt(b, j).trim());
       j++;
     } else {
-      if (a[i].trim()) lost.push(a[i].trim());
+      if (itemAt(a, i).trim()) lost.push(itemAt(a, i).trim());
       i++;
     }
   }

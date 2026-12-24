@@ -14,6 +14,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { IInteractiveSessionRuntimeContext } from '@/engine/InteractiveSession.runtime';
 import type { IMatchMeta } from '@/lib/multiplayer/server/IMatchStore';
 import type {
@@ -23,7 +24,6 @@ import type {
 import type { RecordedHouseRules } from '@/types/gameplay/HouseRules';
 
 import { buildGmCombatRewindCommitDeps } from '@/api-routes/rewindCommitDeps';
-import { InteractiveSession } from '@/engine/InteractiveSession';
 import { BranchCheckpointCache } from '@/lib/events/checkpoints/BranchCheckpointCache';
 import { readEffectiveStreamHead } from '@/lib/events/journal/EventHistoryEffectiveStreamHead';
 import { SQLiteEventHistoryBranchStore } from '@/lib/events/journal/SQLiteEventHistoryBranchStore';

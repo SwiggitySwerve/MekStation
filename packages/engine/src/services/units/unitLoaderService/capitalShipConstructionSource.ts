@@ -25,6 +25,7 @@ import {
 } from '@/types/formats/BlkFormat';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { validateAerospaceSource } from '@/utils/construction/aerospace/sourceValidation';
+import { entryAt } from '@/utils/indexed';
 
 type CapitalUnitType =
   | UnitType.DROPSHIP
@@ -208,7 +209,7 @@ function resolveArmorArray(
   ) {
     return undefined;
   }
-  return arcs.map((arc) => byArc[arc]);
+  return arcs.map((arc) => entryAt(byArc, arc));
 }
 
 export type CapitalConstructionProjection =
@@ -292,7 +293,7 @@ export function projectCapitalConstructionDocument(
         reason: `Unknown equipment location: ${item.location}`,
       };
     }
-    const blkLocation = CONTRACT_ARC_TO_BLK_LOCATION[item.location];
+    const blkLocation = entryAt(CONTRACT_ARC_TO_BLK_LOCATION, item.location);
     (equipmentByLocation[blkLocation] ??= []).push(item.name ?? item.id);
   }
   for (const [blkLocation, lines] of Object.entries(equipmentByLocation)) {

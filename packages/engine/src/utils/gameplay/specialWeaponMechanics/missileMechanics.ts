@@ -11,29 +11,30 @@
  * - Streak SRM: All-or-nothing (verification)
  */
 
-import { FiringArc, CombatLocation } from '@/types/gameplay';
-import { IWeaponAttack, IDiceRoll } from '@/types/gameplay';
+import type { FiringArc, CombatLocation } from '@/types/gameplay';
+import type { IWeaponAttack, IDiceRoll } from '@/types/gameplay';
 
-import {
-  countClusterHits,
-  rollClusterParts,
-  determineClusterHitLocations,
-} from '../clusterWeapons';
-import { type DiceRoller } from '../diceTypes';
-import { isLowProfileGlancingRoll } from '../quirkModifiers/targetingQuirks';
-import { hasSPA } from '../spaModifiers/canonicalize';
-import { isSameWeaponType } from '../spaModifiers/weaponSpecialists';
-import { TORPEDO_FAMILY } from '../underwaterAttacks';
+import type { DiceRoller } from '../diceTypes';
 // =============================================================================
 // Weapon Type Detection
 // =============================================================================
-import {
+import type {
   ILBXClusterResult,
   IClusterModifiers,
   ITargetStatusFlags,
   IWeaponEquipmentFlags,
   WeaponFireMode,
 } from './types';
+
+import {
+  countClusterHits,
+  rollClusterParts,
+  determineClusterHitLocations,
+} from '../clusterWeapons';
+import { isLowProfileGlancingRoll } from '../quirkModifiers/targetingQuirks';
+import { hasSPA } from '../spaModifiers/canonicalize';
+import { isSameWeaponType } from '../spaModifiers/weaponSpecialists';
+import { TORPEDO_FAMILY } from '../underwaterAttacks';
 
 const TORPEDO_LAUNCHER = new RegExp(String.raw`${TORPEDO_FAMILY}[\s-]?\d`, 'i');
 

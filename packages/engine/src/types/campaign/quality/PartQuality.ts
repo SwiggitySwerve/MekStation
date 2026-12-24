@@ -1,3 +1,4 @@
+import { itemAt } from '@/utils/indexed';
 export enum PartQuality {
   A = 'A',
   B = 'B',
@@ -31,14 +32,14 @@ const QUALITY_INDEX = new Map<PartQuality, number>(
 
 export function degradeQuality(quality: PartQuality): PartQuality {
   const index = QUALITY_INDEX.get(quality)!;
-  return index === 0 ? quality : QUALITY_ORDER[index - 1];
+  return index === 0 ? quality : itemAt(QUALITY_ORDER, index - 1);
 }
 
 export function improveQuality(quality: PartQuality): PartQuality {
   const index = QUALITY_INDEX.get(quality)!;
   return index === QUALITY_ORDER.length - 1
     ? quality
-    : QUALITY_ORDER[index + 1];
+    : itemAt(QUALITY_ORDER, index + 1);
 }
 
 const QUALITY_DISPLAY_NAMES: Record<PartQuality, string> = {
@@ -85,12 +86,5 @@ export const QUALITY_REPAIR_COST_MULTIPLIER: Record<PartQuality, number> = {
   [PartQuality.F]: 0.8,
 };
 
-export function getQualityRepairCostMultiplier(quality: PartQuality): number {
-  return QUALITY_REPAIR_COST_MULTIPLIER[quality];
-}
-
 /** Default quality for new units */
 export const DEFAULT_UNIT_QUALITY = PartQuality.D;
-
-/** Default quality for salvaged equipment */
-export const SALVAGE_STARTING_QUALITY = PartQuality.C;

@@ -14,6 +14,7 @@ import type {
 
 import { filterSealedChoices } from '@/lib/battle-session/sealedChoices';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
+import { itemAt } from '@/utils/indexed';
 
 export const refused = (
   reason: IMatchRecordRefusal['reason'],
@@ -42,7 +43,7 @@ function firstSealedChoice(
   );
   if (open.length === entries.length) return null;
   const at = entries.findIndex(({ event }, index) => open[index] !== event);
-  return entries[at].sequence;
+  return itemAt(entries, at).sequence;
 }
 
 /**

@@ -11,10 +11,10 @@ import {
   GameEventType,
   GamePhase,
   GameSide,
-  IGameEvent,
-  IGameSession,
-  IHeatEffectAppliedPayload,
-  IPilotHitPayload,
+  type IGameEvent,
+  type IGameSession,
+  type IHeatEffectAppliedPayload,
+  type IPilotHitPayload,
 } from '@/types/gameplay';
 import { createEventBase } from '@/utils/gameplay/gameEvents/base';
 import {

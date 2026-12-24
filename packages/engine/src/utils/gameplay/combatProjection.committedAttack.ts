@@ -1,10 +1,3 @@
-/**
- * The committed attack projection: the shared combat projection of one
- * declared volley at its target hex. The engine stamps it on AttackDeclared
- * (InteractiveSession.actions.attackProjection) and the solo battle board
- * forecasts each weapon from it before the player proposes the attack, so the
- * preview and the record have this one owner.
- */
 import type {
   ICombatRangeHex,
   IGameSession,
@@ -19,6 +12,14 @@ import type {
 
 import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import { GameSide } from '@/types/gameplay';
+/**
+ * The committed attack projection: the shared combat projection of one
+ * declared volley at its target hex. The engine stamps it on AttackDeclared
+ * (InteractiveSession.actions.attackProjection) and the solo battle board
+ * forecasts each weapon from it before the player proposes the attack, so the
+ * preview and the record have this one owner.
+ */
+import { entryAt } from '@/utils/indexed';
 
 import { platoonAttackAmmoRemaining } from './ammoTracking/weapons';
 import { attackingUnitIdsForState } from './attackResolutionLifecycle';
@@ -176,7 +177,7 @@ export function projectCommittedAttack({
     weapons: weaponAttacks.map((weapon) =>
       weaponStatusForAttack(
         weapon,
-        combatState.units[input.attackerId],
+        entryAt(combatState.units, input.attackerId),
         input.weaponModesByWeaponId?.[weapon.weaponId],
       ),
     ),

@@ -27,6 +27,7 @@ import type {
 
 import {
   MISSING_FAMILY_TTL_MS,
+  UNIT_CACHE_LIMIT,
   type ICanonicalUnitService,
   type IFullUnit,
 } from '@/services/units/CanonicalUnitService';
@@ -43,7 +44,9 @@ import {
   type UnitIndexOptions,
   type UnitLookupOptions,
 } from '@/types/unit/UnitIndex';
+import { itemAt } from '@/utils/indexed';
 import { logger } from '@/utils/logger';
+import { RecentCache } from '@/utils/recentCache';
 
 import { NodeCatalogBVEnricher, type UnitBVCalculator } from './nodeCatalogBV';
 
@@ -102,9 +105,9 @@ export interface GetIndexEntryOptions extends UnitLookupOptions {
  *
  * Lifecycle:
  *   - Index and unit JSONs are loaded lazily on first access.
- *   - Both the parsed index and individual IFullUnit objects are cached in
- *     memory for the lifetime of the service instance, so batch loops that
- *     call `getById` repeatedly pay the disk cost only once per unit.
+ *   - The parsed index is kept for the lifetime of the service instance. Of the
+ *     full units only the `UNIT_CACHE_LIMIT` last used are kept, so battle
+ *     values for the whole catalog do not leave every unit in memory.
  *   - No top-level side effects — nothing is read at import time.
  *
  * Thread safety: this is a single-threaded Node service; no locking is needed.
@@ -135,8 +138,8 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
   /** Cached version stamp from the index file (populated when index loads). */
   private indexVersionCache: string | null = null;
 
-  /** Per-unit IFullUnit cache — avoids re-reading disk on repeated getById calls. */
-  private readonly unitCache: Map<string, IFullUnit> = new Map();
+  /** The full units last used, so repeated getById calls do not read the disk. */
+  private readonly unitCache = new RecentCache<IFullUnit>(UNIT_CACHE_LIMIT);
 
   private readonly bvEnricher: NodeCatalogBVEnricher;
 
@@ -250,7 +253,7 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
     const indexes = indexFamilies(options).map((family) =>
       this.loadRawIndexForOptions(family, options.strict),
     );
-    return indexes.length === 1 ? indexes[0] : indexes.flat();
+    return indexes.length === 1 ? itemAt(indexes, 0) : indexes.flat();
   };
 
   getIndexEntrySync = (
@@ -289,7 +292,7 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
             this.lookupUnitForBV,
           );
     });
-    return results.length === 1 ? results[0] : results.flat();
+    return results.length === 1 ? itemAt(results, 0) : results.flat();
   };
 
   getIndexWithBV = async (
@@ -305,7 +308,7 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
       const results = rawByFamily.map(({ family, raw }) =>
         this.bvEnricher.enrichFamilyWithReport(family, raw, reportPath),
       );
-      return results.length === 1 ? results[0] : results.flat();
+      return results.length === 1 ? itemAt(results, 0) : results.flat();
     }
     const results: Array<readonly IUnitIndexEntry[]> = [];
     for (const { family, raw } of rawByFamily) {
@@ -317,7 +320,7 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
         ),
       );
     }
-    return results.length === 1 ? results[0] : results.flat();
+    return results.length === 1 ? itemAt(results, 0) : results.flat();
   };
 
   /**
@@ -373,12 +376,9 @@ export class NodeCanonicalUnitService implements ICanonicalUnitService {
       referenceId,
       options.family,
     );
-    // Return cached reference immediately — this also satisfies Task 2.8's
-    // requirement that two calls for the same id return the same object.
     const key = unitFamilyKey(id, referenceFamily);
-    if (this.unitCache.has(key)) {
-      return this.unitCache.get(key)!;
-    }
+    const cached = this.unitCache.get(key);
+    if (cached) return cached;
 
     const family = referenceFamily ?? 'battlemechs';
     const entry = this.lookupLoadedIndexEntry(family, id, options.strict);

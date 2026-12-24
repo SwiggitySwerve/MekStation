@@ -6,7 +6,7 @@ import {
   SimulationRunner,
   createInitialState,
   synthesizeGameUnits,
-  IGameCreatedPayload,
+  type IGameCreatedPayload,
   IHydratedUnitData,
   ISimulationConfig,
   makeConfig,

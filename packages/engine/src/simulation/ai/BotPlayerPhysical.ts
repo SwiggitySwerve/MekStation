@@ -6,6 +6,7 @@ import {
   SUPPORTED_PHYSICAL_WEAPON_ATTACK_TYPES,
 } from '@/utils/gameplay/physicalAttacks';
 import { hasSPA } from '@/utils/gameplay/spaModifiers/canonicalize';
+import { itemAt } from '@/utils/indexed';
 
 import type { IPhysicalAttackChoice, IPhysicalAttackOrder } from './IAIPlayer';
 import type { IAIUnitState } from './types';
@@ -102,7 +103,7 @@ export function firstLegalAttack(
   readonly order: IPhysicalAttackOrder;
   readonly target: IAIUnitState;
 } | null {
-  if (!toHitFor) return { order: attacks[0], target: preferred };
+  if (!toHitFor) return { order: itemAt(attacks, 0), target: preferred };
 
   for (const target of [
     preferred,

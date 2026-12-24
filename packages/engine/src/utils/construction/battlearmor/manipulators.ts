@@ -9,10 +9,10 @@
 import { BattleArmorLocation } from '@/types/construction/UnitLocation';
 import {
   BAChassisType,
-  BAManipulator,
+  type BAManipulator,
   BA_MANIPULATOR_DATA,
   BA_VALIDATION_RULES,
-  IBAWeaponMount,
+  type IBAWeaponMount,
 } from '@/types/unit/BattleArmorInterfaces';
 import {
   type IBattleArmor,

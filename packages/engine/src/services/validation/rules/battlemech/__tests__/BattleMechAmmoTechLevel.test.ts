@@ -1,12 +1,13 @@
+import type { IEquipmentItem } from '@/types/equipment/EquipmentItem';
+
 import { convertAmmunition } from '@/services/equipment/EquipmentConverters';
 import { initializeUnitValidationRules } from '@/services/validation/initializeUnitValidation';
 import { validateUnit } from '@/services/validation/UnitValidationOrchestrator';
 import { TechBase, RulesLevel, Era } from '@/types/enums';
 import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
-import { IEquipmentItem } from '@/types/equipment/EquipmentItem';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import {
-  IValidatableUnit,
+  type IValidatableUnit,
   UnitValidationSeverity,
 } from '@/types/validation/UnitValidationInterfaces';
 

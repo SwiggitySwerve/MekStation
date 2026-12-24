@@ -14,7 +14,7 @@ import {
   MAP_PRESETS,
   OPEN_PLAINS,
 } from '@/constants/scenario/mapPresets';
-import { TerrainType, IHexTerrain } from '@/types/gameplay/TerrainTypes';
+import { TerrainType, type IHexTerrain } from '@/types/gameplay/TerrainTypes';
 import {
   generateTerrainMap,
   presetFeaturesToDirectives,

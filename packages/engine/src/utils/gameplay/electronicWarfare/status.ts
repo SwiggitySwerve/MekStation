@@ -1,5 +1,7 @@
 import type { IHexCoordinate } from '@/types/gameplay';
 
+import type { IECMStatus, IElectronicWarfareState } from './types';
+
 import { hexLineWithPerpendicularNudge } from '../lineOfSight.geometry';
 import { calculateECCMCountering } from './countering';
 import {
@@ -7,7 +9,6 @@ import {
   getFriendlyECCMSources,
   getFriendlyECMSources,
 } from './ecmSources';
-import { IECMStatus, IElectronicWarfareState } from './types';
 
 export function resolveECMStatus(
   position: IHexCoordinate,
@@ -36,22 +37,6 @@ export function resolveECMStatus(
     enemyECMSources: uncounteredEnemyECMs.map((ecm) => ecm.entityId),
     eccmSources: friendlyECCMs.map((ecm) => ecm.entityId),
   };
-}
-
-export function areElectronicsNullified(
-  targetPosition: IHexCoordinate,
-  attackerTeamId: string,
-  targetEntityId: string,
-  ewState: IElectronicWarfareState,
-): boolean {
-  const status = resolveECMStatus(
-    targetPosition,
-    attackerTeamId,
-    targetEntityId,
-    ewState,
-  );
-
-  return status.ecmProtected;
 }
 
 type AttackECMProtectionArgs = readonly [

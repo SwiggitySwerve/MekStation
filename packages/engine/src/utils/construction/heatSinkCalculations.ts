@@ -4,9 +4,10 @@
  * Functions for calculating heat sink requirements and placement.
  */
 
-import { EngineType } from '../../types/construction/EngineType';
+import type { EngineType } from '../../types/construction/EngineType';
+
 import {
-  HeatSinkType,
+  type HeatSinkType,
   getHeatSinkDefinition,
 } from '../../types/construction/HeatSinkType';
 import {

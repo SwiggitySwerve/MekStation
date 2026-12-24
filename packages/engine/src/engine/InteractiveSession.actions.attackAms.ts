@@ -50,13 +50,14 @@ export function buildSelectedAMSWeaponMounts(input: {
   if (!input.selectedAMSWeaponIds) return {};
 
   const entries = Object.entries(input.selectedAMSWeaponIds);
-  if (entries.length === 0) return {};
+  const [firstEntry] = entries;
+  if (!firstEntry) return {};
 
   const defenderEligibility = checkReactiveAMSDefenderEligibility(
     input.targetState,
   );
   if (!defenderEligibility.eligible) {
-    const [firstIncomingWeaponId] = entries[0];
+    const [firstIncomingWeaponId] = firstEntry;
     return {
       invalid: {
         incomingWeaponId: firstIncomingWeaponId,

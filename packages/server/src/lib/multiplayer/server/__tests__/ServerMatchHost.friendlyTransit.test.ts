@@ -13,7 +13,7 @@ import type { IIntent, IServerMessage } from '@/types/multiplayer/Protocol';
 import { createMinimalGrid } from '@/engine/GameEngine.helpers';
 import { SeededRandom } from '@/simulation/core/SeededRandom';
 import {
-  Facing,
+  type Facing,
   GameEventType,
   GamePhase,
   GameSide,

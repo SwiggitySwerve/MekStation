@@ -19,6 +19,8 @@
 
 import type { EquipmentCatalogEntry } from '@/utils/construction/equipmentBV/types';
 
+import { entryAt, itemAt } from '@/utils/indexed';
+
 import type { IResolvedSourceEquipment } from './failedEquipmentLookup';
 
 /**
@@ -296,12 +298,12 @@ function resolveArrowIvMutator(
   const compactMatch = lower.match(/^(is|cl)arrowiv(.+?)ammo$/);
   if (compactMatch) {
     tech = compactMatch[1] === 'cl' ? 'clan' : 'is';
-    mutator = compactMatch[2].trim();
+    mutator = itemAt(compactMatch, 2).trim();
   } else {
     const spacedMatch = lower.match(/^(is|clan) arrow iv (.+?) ammo$/);
     if (spacedMatch) {
       tech = spacedMatch[1] === 'clan' ? 'clan' : 'is';
-      mutator = spacedMatch[2].trim();
+      mutator = itemAt(spacedMatch, 2).trim();
     } else {
       const dashMatch = lower.match(
         /^(?:(is|cl)arrowiv ?ammo|(is|clan) (?:ammo arrow|arrow iv ammo)) - (.+)$/,
@@ -309,7 +311,7 @@ function resolveArrowIvMutator(
       if (dashMatch) {
         const prefix = dashMatch[1] ?? dashMatch[2];
         tech = prefix === 'cl' || prefix === 'clan' ? 'clan' : 'is';
-        mutator = dashMatch[3].trim();
+        mutator = itemAt(dashMatch, 3).trim();
       }
     }
   }
@@ -345,7 +347,7 @@ export function resolvePinnedNativeEquipment(
     if (
       Object.prototype.hasOwnProperty.call(NATIVE_UNCATALOGED_MISC_MAP, lower)
     ) {
-      return { id: NATIVE_UNCATALOGED_MISC_MAP[lower], kind: 'misc' };
+      return { id: entryAt(NATIVE_UNCATALOGED_MISC_MAP, lower), kind: 'misc' };
     }
     return undefined;
   }
@@ -353,7 +355,7 @@ export function resolvePinnedNativeEquipment(
   if (
     Object.prototype.hasOwnProperty.call(NATIVE_UNCATALOGED_AMMO_MAP, lower)
   ) {
-    return { id: NATIVE_UNCATALOGED_AMMO_MAP[lower], kind: 'ammo' };
+    return { id: entryAt(NATIVE_UNCATALOGED_AMMO_MAP, lower), kind: 'ammo' };
   }
 
   const scMortarMatch = lower.match(SC_MORTAR_PATTERN);
@@ -424,7 +426,7 @@ export function resolvePinnedAmmoCapabilityMutator(
 ): IResolvedSourceEquipment | undefined {
   const match = lower.match(CAPABILITY_SUFFIX_PATTERN);
   if (!match) return undefined;
-  const baseName = match[1].trim();
+  const baseName = itemAt(match, 1).trim();
   const mutator = match[2] as CapabilityMutatorKey;
   if (
     !Object.prototype.hasOwnProperty.call(

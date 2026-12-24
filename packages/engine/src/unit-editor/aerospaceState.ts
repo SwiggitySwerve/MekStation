@@ -1,3 +1,9 @@
+import type { EngineType } from '@/types/construction/EngineType';
+import type { IUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
+import type { TechBase } from '@/types/enums/TechBase';
+import type { WeightClass } from '@/types/enums/WeightClass';
+import type { IEquipmentItem } from '@/types/equipment';
+import type { ITransportBay } from '@/types/unit/CapitalShipInterfaces';
 import type {
   ICarriedQuirks,
   IUnitQuirkActions,
@@ -17,24 +23,18 @@ import type { UnitIdentityActions } from '@/unit-editor/unitStoreIdentityActions
 
 import { aerospaceStructuralIntegrity } from '@/services/conversion/BlkParserService.helpers';
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
-import { EngineType } from '@/types/construction/EngineType';
 import { HeatSinkType } from '@/types/construction/HeatSinkType';
-import { type IUnitTechBaseIdentity } from '@/types/construction/TechBaseConfiguration';
 import { AerospaceLocation } from '@/types/construction/UnitLocation';
 import { RulesLevel } from '@/types/enums/RulesLevel';
-import { TechBase } from '@/types/enums/TechBase';
-import { WeightClass } from '@/types/enums/WeightClass';
-import { IEquipmentItem } from '@/types/equipment';
 import {
   AerospaceCockpitType,
   AerospaceEngineType,
   AerospaceSubType,
-  IAerospaceMountedEquipment,
-  ISmallCraftCrew,
+  type IAerospaceMountedEquipment,
+  type ISmallCraftCrew,
 } from '@/types/unit/AerospaceInterfaces';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { ITransportBay } from '@/types/unit/CapitalShipInterfaces';
 import {
   makeSmallCraftCrew,
   minSmallCraftCrew,

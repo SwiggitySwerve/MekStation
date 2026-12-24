@@ -8,13 +8,13 @@ import type {
 import { RangeBracket } from '@/types/gameplay';
 import { classifyFiringArc } from '@/utils/overlays/arcClassifier';
 
+import type { determineArc } from './firingArcs';
 import type { SensorRangeCheck } from './weaponAttackRange';
 
 import {
   bestRangeBracket,
   weaponBracketAtDistance,
 } from './combatProjection.targeting';
-import { determineArc } from './firingArcs';
 import {
   attackerArcContextFromToken,
   filterWeaponsInMountArc,

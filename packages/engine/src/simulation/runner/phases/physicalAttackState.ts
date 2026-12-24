@@ -1,4 +1,5 @@
-import { IGameState } from '@/types/gameplay';
+import type { IGameState } from '@/types/gameplay';
+
 import { releasedGrappleState } from '@/utils/gameplay/attackLinks';
 import { translateHex } from '@/utils/gameplay/physicalAttacks';
 

@@ -12,16 +12,16 @@
  * @module campaign/medical/alternateMedical
  */
 
+import type { ICampaignOptions } from '@/types/campaign/Campaign';
 import type { ICampaignRosterEntry } from '@/types/campaign/CampaignRosterEntry';
+import type { IInjury } from '@/types/campaign/Person';
 import type { IPilot } from '@/types/pilot/PilotInterfaces';
 
 import {
-  IMedicalCheckResult,
+  type IMedicalCheckResult,
   MedicalSystem,
 } from '@/lib/campaign/medical/medicalTypes';
 import { medicineTarget } from '@/lib/campaign/personnel/supportSkills';
-import { ICampaignOptions } from '@/types/campaign/Campaign';
-import { IInjury } from '@/types/campaign/Person';
 
 export type RandomFn = () => number;
 

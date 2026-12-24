@@ -88,13 +88,11 @@ export interface IShadowAudienceDigestComparison {
  * un-flips admission automatically if any shadow comparison in this
  * process recorded a mismatch.
  */
-let processShadowComparisons = 0;
 let processShadowMismatches = 0;
 
 export function recordProcessShadowComparison(
   record: ShadowComparisonRecord,
 ): void {
-  processShadowComparisons += 1;
   if (!record.equal) processShadowMismatches += 1;
 }
 
@@ -102,13 +100,8 @@ export function getProcessShadowMismatchCount(): number {
   return processShadowMismatches;
 }
 
-export function getProcessShadowComparisonCount(): number {
-  return processShadowComparisons;
-}
-
 /** Test-only: isolate admission tripwire state across suites. */
 export function _resetProcessShadowStatsForTests(): void {
-  processShadowComparisons = 0;
   processShadowMismatches = 0;
 }
 

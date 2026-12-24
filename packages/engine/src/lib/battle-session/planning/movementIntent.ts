@@ -106,8 +106,8 @@ export function removeIntentItemReducer(
   state: IMovementIntentState,
   index: number,
 ): IMovementIntentState {
-  if (index < 0 || index >= state.items.length) return state;
   const removed = state.items[index];
+  if (!removed) return state;
   const remaining = state.items.filter((_, i) => i !== index);
   const items =
     removed.kind === 'posture' ? withoutSameHexTurn(remaining) : remaining;

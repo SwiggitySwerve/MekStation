@@ -1,6 +1,6 @@
 import {
   createDefaultCampaignOptions,
-  ICampaignOptions,
+  type ICampaignOptions,
 } from '@/types/campaign/Campaign';
 import {
   CampaignPreset,
@@ -8,7 +8,7 @@ import {
   PRESET_STANDARD,
   PRESET_FULL,
   PRESET_CUSTOM,
-  IPresetDefinition,
+  type IPresetDefinition,
   ALL_PRESETS,
 } from '@/types/campaign/CampaignPreset';
 import { CampaignType } from '@/types/campaign/CampaignType';

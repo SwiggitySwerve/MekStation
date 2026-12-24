@@ -16,6 +16,7 @@ import {
 } from '@/lib/campaign/ranks/rankSystems';
 import { PersonnelMarketStyle } from '@/types/campaign/markets/marketTypes';
 import { ALL_RULES_LEVELS, RULES_LEVEL_ORDER } from '@/types/enums/RulesLevel';
+import { entryAt } from '@/utils/indexed';
 
 import type { ICampaignOptionMeta } from './campaignOptionMeta';
 import type {
@@ -235,8 +236,8 @@ const SECTIONS: readonly {
         whenAbsent: true,
         part: {
           id: 'playWithoutQuirks',
-          label: OPTION_META.playWithoutQuirks.label,
-          description: OPTION_META.playWithoutQuirks.description,
+          label: entryAt(OPTION_META, 'playWithoutQuirks').label,
+          description: entryAt(OPTION_META, 'playWithoutQuirks').description,
           read: ({ playWithoutQuirks }) =>
             playWithoutQuirks === undefined ? undefined : !playWithoutQuirks,
           write: (options, on) => ({ ...options, playWithoutQuirks: !on }),
@@ -300,14 +301,15 @@ function fieldOf(
   option: IWorkingOption,
 ): ICampaignOptionField {
   const { key, choices, whenAbsent, part } = option;
+  const listed = entryAt(OPTION_META, key);
   const meta: ICampaignOptionMeta = part
     ? {
-        ...OPTION_META[key],
+        ...listed,
         label: part.label,
         description: part.description,
         type: 'boolean',
       }
-    : OPTION_META[key];
+    : listed;
   const id = part?.id ?? key;
   const value = (savedValue(options, option) ??
     whenAbsent ??

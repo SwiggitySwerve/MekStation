@@ -14,6 +14,7 @@ import {
   buildViewerVisibility,
   isUnitHiddenFromViewer,
 } from '@/utils/gameplay/viewerVisibility';
+import { entryAt } from '@/utils/indexed';
 
 import { ALL_AVAILABLE_WEAPONS } from '../gameIntentMap';
 
@@ -64,13 +65,19 @@ export function dispatchComposedAttack(
   }
   if (secondaryFacing !== undefined) {
     session.torsoTwist(attackerId, secondaryFacing);
-    const current = session.getSession().currentState.units[attackerId];
+    const current = entryAt(
+      session.getSession().currentState.units,
+      attackerId,
+    );
     if ((current.secondaryFacing ?? current.facing) !== secondaryFacing)
       refuse();
   }
   if (frontTurretFacing !== undefined) {
     session.pivotTurret(attackerId, frontTurretFacing as Facing, 'front');
-    const current = session.getSession().currentState.units[attackerId];
+    const current = entryAt(
+      session.getSession().currentState.units,
+      attackerId,
+    );
     if (frontTurretFacingOf(current) !== frontTurretFacing) refuse();
   }
   const before = session.getSession().events.length;

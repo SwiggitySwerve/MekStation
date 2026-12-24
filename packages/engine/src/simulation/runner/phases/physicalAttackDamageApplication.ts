@@ -1,12 +1,12 @@
 import type { IHitLocationEdgeSpend } from '@/types/gameplay/GameSessionAttackEvents';
 
 import {
-  CombatLocation,
+  type CombatLocation,
   GameEventType,
   GamePhase,
-  IGameEvent,
-  IGameState,
-  IUnitGameState,
+  type IGameEvent,
+  type IGameState,
+  type IUnitGameState,
 } from '@/types/gameplay';
 import {
   buildDefaultCriticalSlotManifest,
@@ -25,6 +25,7 @@ import {
   physicalEquipmentLifecycleEventsFromManifest,
 } from '@/utils/gameplay/physicalAttacks/equipmentLifecycle';
 import { criticalSlotsNow } from '@/utils/gameplay/weaponExplosion';
+import { entryAt } from '@/utils/indexed';
 
 import {
   applyDamageResultToState,
@@ -138,11 +139,12 @@ function applyPhysicalCriticalStateEffects(options: {
   if (options.criticalEvents.length === 0) return options.state;
 
   let nextState = options.state;
+  const unitBeforeEquipmentEvents = entryAt(nextState.units, options.unitId);
   const unitAfterEquipmentEvents = applyPhysicalEquipmentCriticalEvents(
-    nextState.units[options.unitId],
+    unitBeforeEquipmentEvents,
     options.criticalEvents,
   );
-  if (unitAfterEquipmentEvents !== nextState.units[options.unitId]) {
+  if (unitAfterEquipmentEvents !== unitBeforeEquipmentEvents) {
     nextState = {
       ...nextState,
       units: {
@@ -228,7 +230,7 @@ function emitPhysicalUnitDestroyedEvent(options: {
   sourceUnitId?: string;
   damageResult: PhysicalDamageResult;
 }): void {
-  const unitAfter = options.nextState.units[options.unitId];
+  const unitAfter = entryAt(options.nextState.units, options.unitId);
   if (!unitAfter.destroyed || options.unitBefore.destroyed) return;
 
   appendUnitDestroyedEvent({
@@ -303,14 +305,15 @@ export function applyPhysicalDamage(
   // (weaponAttackHitResolution.ts); the reducer's PhysicalAttackResolved
   // handler does the same. MegaMek: Entity.damageThisPhase is bumped by every
   // damage application (TWDamageManager).
+  const damaged = entryAt(nextState.units, options.unitId);
   nextState = {
     ...nextState,
     units: {
       ...nextState.units,
       [options.unitId]: {
-        ...nextState.units[options.unitId],
+        ...damaged,
         damageThisPhase:
-          (nextState.units[options.unitId].damageThisPhase ?? 0) +
+          (damaged.damageThisPhase ?? 0) +
           phaseDamageOf(damageResult.result.locationDamages, options.damage),
       },
     },
@@ -354,7 +357,7 @@ export function applyPhysicalDamage(
     attackerId: options.sourceUnitId ?? options.unitId,
     targetId: options.unitId,
     damageResult,
-    target: nextState.units[options.unitId],
+    target: entryAt(nextState.units, options.unitId),
     phase: GamePhase.PhysicalAttack,
   });
   emitPhysicalUnitDestroyedEvent({

@@ -18,6 +18,7 @@ import { matchJournalBranchSegmentReader } from '@/lib/multiplayer/server/histor
 import { isLivePathBranchId } from '@/lib/multiplayer/server/matchAuthorityBaseline';
 import { getSQLiteService } from '@/services/persistence/SQLiteService';
 import { isGameEvent } from '@/types/gameplay/GameSessionInterfaces';
+import { itemAt } from '@/utils/indexed';
 
 import type { IMatchJournalEnvelope } from '../MatchStreamJournalMirror';
 
@@ -34,7 +35,8 @@ export function sameStoredEvents(
   return (
     left.length === right.length &&
     left.every(
-      (event, at) => canonicalEvent(event) === canonicalEvent(right[at]),
+      (event, at) =>
+        canonicalEvent(event) === canonicalEvent(itemAt(right, at)),
     )
   );
 }

@@ -1,4 +1,4 @@
-import { IGameSession, IGameState } from '@/types/gameplay';
+import type { IGameSession, IGameState } from '@/types/gameplay';
 
 import { deriveState } from './gameState';
 

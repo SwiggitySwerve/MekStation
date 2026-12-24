@@ -15,7 +15,7 @@ import {
   isValidMechLocation,
   LOCATION_SLOT_ORDER,
   BIPED_SLOT_COUNTS,
-  SourceArmorLocation,
+  type SourceArmorLocation,
 } from '../LocationMappings';
 
 describe('LocationMappings', () => {

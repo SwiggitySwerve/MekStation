@@ -2,6 +2,7 @@ import type { IApplyAttackInput } from '@/engine/InteractiveSession.actions';
 import type { ICombatRangeHex, IGameState, IHexGrid } from '@/types/gameplay';
 
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
+import { entryAt } from '@/utils/indexed';
 
 import {
   requireCombatProjection,
@@ -40,9 +41,10 @@ export const tacticalMapSpotterSkillIndirectFireCombatState: IGameState = {
   units: {
     ...tacticalMapIndirectFireCombatState.units,
     [tacticalMapSpotterSkillSpotterId]: {
-      ...tacticalMapIndirectFireCombatState.units[
-        tacticalMapSpotterSkillSpotterId
-      ],
+      ...entryAt(
+        tacticalMapIndirectFireCombatState.units,
+        tacticalMapSpotterSkillSpotterId,
+      ),
       weaponsFiredThisTurn: ['spotter-medium-laser'],
     },
   },

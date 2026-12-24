@@ -192,11 +192,11 @@ const ASSAULT_MECH: IUnitTemplate = {
   weapons: [AC10, AC10, LARGE_LASER, LARGE_LASER, SRM6],
 };
 
-export const UNIT_TEMPLATES: readonly IUnitTemplate[] = [
-  LIGHT_MECH,
-  MEDIUM_MECH,
-  HEAVY_MECH,
-  ASSAULT_MECH,
-];
+export const UNIT_TEMPLATES: readonly [
+  IUnitTemplate,
+  IUnitTemplate,
+  IUnitTemplate,
+  IUnitTemplate,
+] = [LIGHT_MECH, MEDIUM_MECH, HEAVY_MECH, ASSAULT_MECH];
 
 export { LIGHT_MECH, MEDIUM_MECH, HEAVY_MECH, ASSAULT_MECH };

@@ -5,10 +5,10 @@
  */
 
 import {
-  ITemporalEntity,
+  type ITemporalEntity,
   isAvailableInYear,
 } from '../../types/core/ITemporalEntity';
-import { Era, ERA_DEFINITIONS } from '../../types/temporal/Era';
+import { type Era, ERA_DEFINITIONS } from '../../types/temporal/Era';
 import { getEraForYear } from './eraUtils';
 
 /**

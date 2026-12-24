@@ -8,11 +8,11 @@ import {
   GameEventType,
   GamePhase,
   GameSide,
-  IGameConfig,
-  IGameUnit,
+  type IGameConfig,
+  type IGameUnit,
   Facing,
   MovementType,
-  IToHitModifier,
+  type IToHitModifier,
 } from '@/types/gameplay';
 
 import {

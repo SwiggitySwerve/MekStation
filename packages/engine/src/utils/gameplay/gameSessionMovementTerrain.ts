@@ -10,6 +10,7 @@ import type { D6Roller } from '@/utils/gameplay/diceTypes';
 
 import { GameEventType, GamePhase, PSRTrigger } from '@/types/gameplay';
 import { projectPsrTriggerTarget } from '@/utils/gameplay/pilotingSkillRolls/eventTargets';
+import { entryAt } from '@/utils/indexed';
 
 import { createPSRTriggeredEvent, createUnitStuckEvent } from './gameEvents';
 import { appendEvent } from './gameSessionEvents';
@@ -136,7 +137,7 @@ export function appendInteractiveMovementTerrainEffects(
       grid: options.grid,
       declared,
       fromFacing: options.fromFacing,
-      mover: session.currentState.units[options.unitId],
+      mover: entryAt(session.currentState.units, options.unitId),
       capability: options.capability,
     },
     session.events.length,

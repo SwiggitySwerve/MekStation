@@ -36,6 +36,8 @@ import {
   fireModeHeat,
 } from './autocannonModes';
 export { resolveLiveWeaponLegalityRoster } from './criticalWeaponIdentity';
+import { itemAt } from '@/utils/indexed';
+
 import { isFlamer } from './damage/targetHeat';
 import { applyDestroyedArtemisFcsToWeapons } from './fireControlLoss';
 import { workingMachineGunArray } from './machineGunArrays';
@@ -152,15 +154,15 @@ export function buildWeaponAttack(
     mount.name,
     options?.attackerUnit,
   );
-  const [wData] = applyDestroyedArtemisFcsToWeapons(
-    options?.attackerUnit ?? {},
-    [
+  const wData = itemAt(
+    applyDestroyedArtemisFcsToWeapons(options?.attackerUnit ?? {}, [
       loadedWeapon(
         workingMachineGunArray(mount, unitWeapons, options?.attackerUnit),
         mode,
         options?.attackerUnit?.ammoState,
       ),
-    ],
+    ]),
+    0,
   );
   const guidance = wData.hasArtemisIV
     ? 'artemis-iv'

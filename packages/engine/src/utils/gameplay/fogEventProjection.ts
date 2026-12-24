@@ -15,6 +15,7 @@ import {
   buildVisibilityState,
   optionalRulesEqual,
 } from '@/utils/gameplay/visibility';
+import { itemAt } from '@/utils/indexed';
 
 export interface IFogEventViewer {
   readonly gameId: string;
@@ -98,7 +99,7 @@ export function redactEventsForViewer(
     index < events.length;
     index++
   ) {
-    const event = events[index];
+    const event = itemAt(events, index);
     state = applyEvent(state, event);
     const visibilityState = buildVisibilityState(state, {
       sideOwners: viewer.sideOwners,

@@ -29,14 +29,14 @@ import {
   buildGameUnitsFromEncounter,
 } from '@/services/encounter/encounterToGameSession';
 import {
-  IEncounter,
-  ICreateEncounterInput,
-  IUpdateEncounterInput,
-  IEncounterValidationResult,
+  type IEncounter,
+  type ICreateEncounterInput,
+  type IUpdateEncounterInput,
+  type IEncounterValidationResult,
   EncounterStatus,
   validateEncounter,
   SCENARIO_TEMPLATES,
-  ScenarioTemplateType,
+  type ScenarioTemplateType,
 } from '@/types/encounter';
 import { createGameSession } from '@/utils/gameplay/gameSessionCore';
 import { battlePatchError } from '@/utils/gameplay/houseRules';
@@ -52,8 +52,8 @@ import {
 } from './encounterHydration';
 import {
   getEncounterRepository,
-  EncounterRepository,
-  IEncounterOperationResult,
+  type EncounterRepository,
+  type IEncounterOperationResult,
 } from './EncounterRepository';
 
 // =============================================================================

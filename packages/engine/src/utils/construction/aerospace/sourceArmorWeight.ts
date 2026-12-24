@@ -19,6 +19,8 @@
  *   `TestSmallCraft.java:844`, `TestAdvancedAerospace.java:992`
  */
 
+import { itemAt } from '@/utils/indexed';
+
 const STRICT_DECIMAL_PATTERN = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i;
 
 export type StrictArmorWeightValueResult =
@@ -75,7 +77,7 @@ export function parseStrictArmorWeightLines(
   if (lines.length !== 1) {
     return { present: true, ok: false, raw: lines.join(', ') };
   }
-  const parsed = parseStrictArmorWeightToken(lines[0]);
+  const parsed = parseStrictArmorWeightToken(itemAt(lines, 0));
   if (!parsed.ok) {
     return { present: true, ok: false, raw: parsed.raw };
   }

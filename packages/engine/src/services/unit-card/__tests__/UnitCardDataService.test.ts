@@ -17,7 +17,7 @@ import {
   aggregateWeapons,
   formatRanges,
   formatDamage,
-  IWeaponSummary,
+  type IWeaponSummary,
 } from '../UnitCardDataService';
 
 describe('UnitCardDataService', () => {

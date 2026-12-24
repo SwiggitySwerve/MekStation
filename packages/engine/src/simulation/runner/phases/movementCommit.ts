@@ -1,7 +1,7 @@
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution';
 
 import {
-  Facing,
+  type Facing,
   GameEventType,
   GamePhase,
   MovementType,

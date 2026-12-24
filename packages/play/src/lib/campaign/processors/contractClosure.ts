@@ -1,10 +1,10 @@
 import type { ICampaign } from '@/types/campaign/Campaign';
 import type { IContract } from '@/types/campaign/Mission';
+import type { Money } from '@/types/campaign/Money';
 import type { Transaction } from '@/types/campaign/Transaction';
 
 import { missionPayoutOutcome } from '@/types/campaign/enums/MissionStatus';
 import { TransactionType } from '@/types/campaign/enums/TransactionType';
-import { Money } from '@/types/campaign/Money';
 import { calculateTotalPayout } from '@/types/campaign/PaymentTerms';
 
 import type { IDayEvent } from '../dayPipeline';

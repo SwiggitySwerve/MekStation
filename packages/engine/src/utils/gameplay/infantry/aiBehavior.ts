@@ -18,7 +18,7 @@
 
 import type { IInfantryCombatState } from './state';
 
-import { InfantryCoverType, sumInfantryCoverModifiers } from './cover';
+import { type InfantryCoverType, sumInfantryCoverModifiers } from './cover';
 
 // ============================================================================
 // Charge-avoidance predicate

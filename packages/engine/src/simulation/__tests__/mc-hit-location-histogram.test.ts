@@ -16,9 +16,10 @@
  * per-run failure probability ≈ 36% which would be unusable.
  */
 
+import type { CombatLocation } from '@/types/gameplay';
+
 import { SeededD6Roller } from '@/simulation/core/SeededD6Roller';
 import { FiringArc } from '@/types/gameplay';
-import { CombatLocation } from '@/types/gameplay';
 import {
   determineHitLocation,
   FRONT_HIT_LOCATION_TABLE,

@@ -2,10 +2,10 @@ import { getEquipmentCalculatorService } from '@/services/equipment/EquipmentCal
 import { MechLocation } from '@/types/construction/CriticalSlotAllocation';
 import { RulesLevel } from '@/types/enums/RulesLevel';
 import { TechBase } from '@/types/enums/TechBase';
-import { EquipmentCategory, IEquipmentItem } from '@/types/equipment';
+import { EquipmentCategory, type IEquipmentItem } from '@/types/equipment';
 import {
   createMountedEquipment,
-  IMountedEquipmentInstance,
+  type IMountedEquipmentInstance,
 } from '@/types/equipment/MountedEquipment';
 import profiles from '@/types/equipment/sourceWeaponMountProfiles.json';
 import { WeaponCategory } from '@/types/equipment/weapons/interfaces';
@@ -27,6 +27,7 @@ import {
   splitPartners,
 } from '@/utils/construction/slotOperations/splitAllocation';
 import { weaponCategoryToEquipmentCategory } from '@/utils/equipment/categoryRegistry';
+import { itemAt } from '@/utils/indexed';
 
 import { mapMechLocation } from './componentMappers';
 import { parseCriticalSlotToken } from './equipmentResolution';
@@ -279,7 +280,7 @@ export function sourceCriticalWeapons(
       }));
       mounts.push({
         equipmentId: slot.equipmentId,
-        ...positions[0],
+        ...itemAt(positions, 0),
         weight: slot.item.weight,
         criticalSlots: slot.item.criticalSlots,
         isRearMounted: slot.isRearMounted,

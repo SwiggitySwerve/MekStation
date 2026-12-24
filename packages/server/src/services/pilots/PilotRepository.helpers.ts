@@ -3,13 +3,13 @@ import type Database from 'better-sqlite3';
 import type { IPilotAward } from '@/types/award/AwardInterfaces';
 
 import {
-  IPilot,
-  IPilotBattleRecord,
-  IPilotCareer,
-  IPilotAbilityRef,
-  ISPADesignation,
+  type IPilot,
+  type IPilotBattleRecord,
+  type IPilotCareer,
+  type IPilotAbilityRef,
+  type ISPADesignation,
   PilotType,
-  PilotStatus,
+  type PilotStatus,
   legacyDesignationToTyped,
 } from '@/types/pilot';
 

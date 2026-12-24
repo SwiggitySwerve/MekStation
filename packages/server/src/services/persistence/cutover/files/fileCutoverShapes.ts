@@ -78,10 +78,10 @@ function recognizeReplayLog(text: string): ShapeResult {
   const lines = text.length === 0 ? [] : text.split('\n');
   if (lines.length > 0 && lines[lines.length - 1] === '') lines.pop();
   const gameIds: string[] = [];
-  for (let index = 0; index < lines.length; index += 1) {
+  for (const [index, line] of lines.entries()) {
     let event: unknown;
     try {
-      event = deserializeEvent(lines[index]);
+      event = deserializeEvent(line);
     } catch {
       return reject(`line ${index + 1} is not JSON`);
     }

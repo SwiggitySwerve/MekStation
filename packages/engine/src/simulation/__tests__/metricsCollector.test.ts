@@ -4,7 +4,8 @@
  * Tests per-game metrics recording and aggregate statistics computation.
  */
 
-import { ISimulationResult } from '../core/types';
+import type { ISimulationResult } from '../core/types';
+
 import { MetricsCollector } from '../metrics/MetricsCollector';
 
 describe('MetricsCollector', () => {

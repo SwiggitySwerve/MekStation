@@ -89,6 +89,7 @@ export function PageLayout({
           ) : (
             normalizedBackLink && (
               <Link
+                prefetch={false}
                 href={normalizedBackLink.href}
                 className="text-text-theme-secondary hover:text-accent mb-6 inline-flex items-center transition-colors"
               >
@@ -142,7 +143,7 @@ export function PageError({
         className="max-w-md"
         action={
           backLink && (
-            <Link href={backLink} className={buttonClasses()}>
+            <Link prefetch={false} href={backLink} className={buttonClasses()}>
               {backLabel}
             </Link>
           )

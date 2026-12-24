@@ -1,4 +1,4 @@
-import { IHexCoordinate } from '@/types/gameplay';
+import type { IHexCoordinate } from '@/types/gameplay';
 
 export type ECMType = 'guardian' | 'angel' | 'clan';
 

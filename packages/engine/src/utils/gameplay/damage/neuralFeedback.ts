@@ -1,12 +1,13 @@
+import type { IPilotDamageResult } from '@/types/gameplay';
+
 import { hasRepresentedActiveEI } from '@/lib/spa/neuralInterface';
-import { IPilotDamageResult } from '@/types/gameplay';
 
 import type { CriticalHitEvent } from '../criticalHitResolution/types';
 import type { D6Roller } from '../diceTypes';
+import type { IResolveDamageResult, IUnitDamageState } from './types';
 
 import { roll2d6 } from '../hitLocation';
 import { applyPilotDamage } from './pilot';
-import { IResolveDamageResult, IUnitDamageState } from './types';
 
 const VDNI_PILOT_ABILITY_ID = 'vdni';
 const BUFFERED_VDNI_PILOT_ABILITY_ID = 'bvdni';

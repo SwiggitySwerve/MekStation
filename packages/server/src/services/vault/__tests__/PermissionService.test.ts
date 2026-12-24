@@ -7,7 +7,7 @@
 
 import {
   PermissionService,
-  IGrantPermissionOptions,
+  type IGrantPermissionOptions,
 } from '@/services/vault/PermissionService';
 
 import { MockPermissionRepository } from './permissionService.test-helpers';

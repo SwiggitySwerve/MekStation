@@ -34,6 +34,7 @@ import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { UNIT_ORDERS } from '@/types/gameplay/GameSessionMovementEvents';
 import { WEAPON_FIRE_MODES } from '@/types/gameplay/IndirectFireInterfaces';
 import { SUPPORTED_PHYSICAL_ATTACK_TYPES } from '@/utils/gameplay/physicalAttacks/types';
+import { itemAt } from '@/utils/indexed';
 
 import {
   CampaignGrantAckSchema,
@@ -1087,7 +1088,7 @@ const CampaignSnapshotMessageSchema = z
           fact.type !== 'CampaignMissionLaunched' ||
           fact.campaignId !== frame.event.campaignId ||
           fact.sequence < 0 ||
-          (i > 0 && fact.sequence <= facts[i - 1].sequence),
+          (i > 0 && fact.sequence <= itemAt(facts, i - 1).sequence),
       )
     ) {
       ctx.addIssue({

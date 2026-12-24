@@ -1,7 +1,6 @@
+import type { MedicalSystem } from '../../lib/campaign/medical/medicalTypes';
 import type { IAutoAwardConfig } from './awards/autoAwardTypes';
-
-import { MedicalSystem } from '../../lib/campaign/medical/medicalTypes';
-import { PersonnelMarketStyle } from './markets/marketTypes';
+import type { PersonnelMarketStyle } from './markets/marketTypes';
 
 export type TurnoverFrequency =
   | 'weekly'

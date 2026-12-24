@@ -17,6 +17,7 @@ import {
 } from '@/types/campaign/enums/MissionStatus';
 import { MarketExperienceLevel } from '@/types/campaign/markets/marketTypes';
 import { GameSide } from '@/types/gameplay';
+import { itemAt } from '@/utils/indexed';
 
 import { createDailyRandom, type RandomFn } from '../utils/campaignRng';
 import { captureContract, isFound, leftOnField } from './capture';
@@ -160,9 +161,8 @@ function monthlyCaptiveOffer(
     !isMonthlyOfferMade(random)
   )
     return undefined;
-  const pilotIds = Array.from(
-    { length: offeredCount(pool.length) },
-    () => pool.splice(Math.floor(random() * pool.length), 1)[0],
+  const pilotIds = Array.from({ length: offeredCount(pool.length) }, () =>
+    itemAt(pool.splice(Math.floor(random() * pool.length), 1), 0),
   );
   const amount = captiveValue(pilotIds, roster) * CAPTIVE_RANSOM_MULTIPLIER;
   return amount <= campaign.finances.balance.amount

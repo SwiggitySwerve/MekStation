@@ -51,6 +51,7 @@ import {
   chooseFirstMover,
   pendingInitiativeWinner,
 } from '@/utils/gameplay/turnSequence';
+import { entryAt } from '@/utils/indexed';
 
 import { missingDiceRoller } from './InteractiveSession.resolvers';
 import { resolveWeaponPhaseAttacks } from './resolveWeaponPhaseAttacks';
@@ -109,7 +110,7 @@ function lockStragglers(
 ): IGameSession {
   let next = session;
   for (const unitId of Object.keys(next.currentState.units)) {
-    const u = next.currentState.units[unitId];
+    const u = entryAt(next.currentState.units, unitId);
     if (
       u.lockState !== LockState.Locked &&
       u.lockState !== LockState.Revealed &&

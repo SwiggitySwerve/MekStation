@@ -1,13 +1,13 @@
-import { ICampaign } from '@/types/campaign/Campaign';
+import type { ICampaign } from '@/types/campaign/Campaign';
 
 import type { ICampaignDayStores } from '../campaignDayStores';
 
 import { processDailyCosts } from '../dayAdvancement';
 import {
-  IDayProcessor,
-  IDayProcessorResult,
+  type IDayProcessor,
+  type IDayProcessorResult,
   DayPhase,
-  IDayEvent,
+  type IDayEvent,
 } from '../dayPipeline';
 import { asEventDataRecord } from '../utils/processorHelpers';
 

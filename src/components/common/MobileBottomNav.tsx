@@ -84,6 +84,7 @@ export function MobileBottomNav(): ReactElement {
           const active = isActive(item);
           return (
             <Link
+              prefetch={false}
               key={item.href}
               href={item.href}
               className={`relative flex min-h-[56px] min-w-0 flex-col items-center justify-center py-[6px] transition-colors duration-150 ${

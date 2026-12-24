@@ -301,7 +301,7 @@ export function loseChargedPpcOnTwo(
   attackRoll: number,
 ): IGameSession {
   const unit = session.currentState.units[unitId];
-  if (attackRoll !== 2 || !holdsCharge(unit?.ppcCapacitors?.[weaponId]))
+  if (!unit || attackRoll !== 2 || !holdsCharge(unit.ppcCapacitors?.[weaponId]))
     return session;
   const slot =
     Object.entries(unit.criticalSlotManifest ?? {})

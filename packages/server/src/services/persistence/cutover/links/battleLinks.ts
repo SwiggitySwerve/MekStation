@@ -157,16 +157,16 @@ export function scanBattles(
       required: true,
       checked: matches !== null,
     });
-    const matchId =
-      sent.length === 1
-        ? (text(sent[0].cells.match_id) ?? outcomeId)
-        : outcomeId;
-    if (sent.length === 1 && integer(sent[0].cells.outcome_version) !== version)
+    const onlySent = sent.length === 1 ? sent[0] : undefined;
+    const matchId = onlySent
+      ? (text(onlySent.cells.match_id) ?? outcomeId)
+      : outcomeId;
+    if (onlySent && integer(onlySent.cells.outcome_version) !== version)
       out.finding(
         SqliteLinkFindingCode.OutcomeVersionConflict,
         SqliteLinkSeverity.Conflict,
-        [row.ref, sent[0].ref],
-        `outcome ${outcomeId}: the campaign accepted version ${version} but the match recorded version ${String(integer(sent[0].cells.outcome_version))}`,
+        [row.ref, onlySent.ref],
+        `outcome ${outcomeId}: the campaign accepted version ${version} but the match recorded version ${String(integer(onlySent.cells.outcome_version))}`,
       );
     battle(matchId).inbox.push({
       ref: row.ref,
@@ -249,17 +249,19 @@ export function scanBattles(
         [row.ref],
         `receipt ${matchId}: the receipt names another campaign or match`,
       );
-    const digest =
-      solo.length === 1 ? battle(matchId).soloBattle?.saveDigest : undefined;
+    const onlySolo = solo.length === 1 ? solo[0] : undefined;
+    const digest = onlySolo
+      ? battle(matchId).soloBattle?.saveDigest
+      : undefined;
     if (
-      solo.length === 1 &&
+      onlySolo &&
       (digest !== text(row.cells.battle_digest) ||
-        text(solo[0].cells.campaign_id) !== text(row.cells.campaign_id))
+        text(onlySolo.cells.campaign_id) !== text(row.cells.campaign_id))
     )
       out.finding(
         SqliteLinkFindingCode.ReceiptDigestMismatch,
         SqliteLinkSeverity.Conflict,
-        [row.ref, solo[0].ref],
+        [row.ref, onlySolo.ref],
         `receipt ${matchId}: the receipt was issued for another battle digest or campaign`,
       );
   }

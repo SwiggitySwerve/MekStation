@@ -4,9 +4,9 @@
  * Domain types for equipment filtering, context, and property calculations.
  */
 
-import { RulesLevel } from '@/types/enums/RulesLevel';
-import { TechBase } from '@/types/enums/TechBase';
-import { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
+import type { RulesLevel } from '@/types/enums/RulesLevel';
+import type { TechBase } from '@/types/enums/TechBase';
+import type { EquipmentCategory } from '@/types/equipment/EquipmentCategory';
 
 /**
  * Equipment filter criteria for combined queries

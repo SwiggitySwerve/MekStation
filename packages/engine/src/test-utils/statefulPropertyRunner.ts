@@ -3,6 +3,8 @@
  * shrinking and Mulberry32 PRNG (zero ambient `Math.random()`).
  */
 
+import { itemAt } from '@/utils/indexed';
+
 import {
   findStateInvariantViolation,
   findTransitionInvariantViolation,
@@ -51,7 +53,7 @@ export function createSeededRng(seed: number): ISeededRng {
     if (items.length === 0) {
       throw new RangeError('Cannot pick from an empty array');
     }
-    return items[nextInt(items.length)];
+    return itemAt(items, nextInt(items.length));
   };
 
   return { next, nextInt, nextBool, pick };
@@ -126,8 +128,7 @@ function replayTraceForFailure<S, A>(
   }
 
   let state = initial;
-  for (let i = 0; i < trace.length; i += 1) {
-    const action = trace[i];
+  for (const [i, action] of trace.entries()) {
     const next = spec.step(state, action);
     if (next === null || next === undefined) continue;
 

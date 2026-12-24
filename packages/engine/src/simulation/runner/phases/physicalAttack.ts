@@ -3,10 +3,10 @@ import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolutio
 import {
   GamePhase,
   type IEnvironmentalConditions,
-  IGameEvent,
-  IGameState,
-  IHexGrid,
-  IMovementCapability,
+  type IGameEvent,
+  type IGameState,
+  type IHexGrid,
+  type IMovementCapability,
 } from '@/types/gameplay';
 import {
   BASE_ALLOWED_PHYSICAL_ATTACKS,
@@ -15,12 +15,13 @@ import {
   type PhysicalAttackType,
 } from '@/utils/gameplay/physicalAttacks';
 import { unitAbilityIds } from '@/utils/gameplay/spaModifiers/canonicalize';
+import { entryAt } from '@/utils/indexed';
 
 import type { IAIPlayer } from '../../ai/IAIPlayer';
+import type { SeededRandom } from '../../core/SeededRandom';
+import type { InvariantRunner } from '../../invariants/InvariantRunner';
+import type { IViolation } from '../../invariants/types';
 
-import { SeededRandom } from '../../core/SeededRandom';
-import { InvariantRunner } from '../../invariants/InvariantRunner';
-import { IViolation } from '../../invariants/types';
 import {
   canStrikeBeforeShooting,
   runPhysicalAttackForUnit,
@@ -100,7 +101,7 @@ export function runPhysicalAttackPhase(options: {
       first &&
       !options.early &&
       getAllowedPhysicalAttackCount(
-        unitAbilityIds(currentState.units[unitId]),
+        unitAbilityIds(entryAt(currentState.units, unitId)),
       ) > BASE_ALLOWED_PHYSICAL_ATTACKS
     ) {
       strike([first.attackType === 'punch' ? 'kick' : 'punch']);

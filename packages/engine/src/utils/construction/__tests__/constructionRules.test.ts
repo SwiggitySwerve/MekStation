@@ -2,6 +2,8 @@
  * Tests for Construction Rules Core
  */
 
+import type { MechBuildConfig } from '@/utils/construction/constructionRules/types';
+
 import { ArmorTypeEnum } from '@/types/construction/ArmorType';
 import { CockpitType } from '@/types/construction/CockpitType';
 import { EngineType } from '@/types/construction/EngineType';
@@ -22,7 +24,6 @@ import {
   calculateStructuralWeight,
   calculateRemainingTonnage,
 } from '@/utils/construction/constructionRules/tonnage';
-import { MechBuildConfig } from '@/utils/construction/constructionRules/types';
 import { validateConstruction } from '@/utils/construction/constructionRules/validation';
 
 describe('Construction Rules', () => {

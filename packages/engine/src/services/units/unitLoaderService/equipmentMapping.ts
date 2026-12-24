@@ -4,12 +4,12 @@
  * Functions for mapping equipment arrays from serialized units to mounted equipment instances.
  */
 
+import type { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
+import type { TechBase } from '@/types/enums/TechBase';
+import type { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 import type { ISerializedEquipmentInput } from '@/types/unit/UnitSerialization';
 
-import { TechBaseMode } from '@/types/construction/TechBaseConfiguration';
-import { TechBase } from '@/types/enums/TechBase';
 import { EquipmentCategory } from '@/types/equipment';
-import { IMountedEquipmentInstance } from '@/types/equipment/MountedEquipment';
 import { sizeRoboticControl } from '@/utils/construction/roboticControl';
 import { logger } from '@/utils/logger';
 

@@ -7,6 +7,8 @@
  * - `TestBattleArmor.java:435-501` (`getWeightTurret`, `getWeightMisc`, `getWeightChassis`, `getWeightGroundMP`, `getWeightSecondaryMotiveSystem`, `getWeightStructure`)
  */
 
+import { itemAt } from '@/utils/indexed';
+
 export type BattleArmorMotionMode =
   | 'INF_LEG'
   | 'INF_JUMP'
@@ -49,24 +51,24 @@ export function computeBattleArmorStructureWeightTons(input: {
   if (input.weightClass < 0 || input.weightClass > 4) return undefined;
   const chassis =
     input.isClanChassis && !input.clanExoWithoutHarJel
-      ? CHASSIS_WEIGHT_CLAN[input.weightClass]
-      : CHASSIS_WEIGHT_IS[input.weightClass];
+      ? itemAt(CHASSIS_WEIGHT_CLAN, input.weightClass)
+      : itemAt(CHASSIS_WEIGHT_IS, input.weightClass);
 
   const freeWalk = input.isQuad ? QUAD_FREE_MP : BIPED_FREE_MP;
   const extraWalk = input.cruiseMP - freeWalk;
   const ground =
     extraWalk > 0
-      ? ADDITIONAL_GROUND_MP_WEIGHT[input.weightClass] * extraWalk
+      ? itemAt(ADDITIONAL_GROUND_MP_WEIGHT, input.weightClass) * extraWalk
       : 0;
 
   let secondaryKgPerMp: number;
   if (input.motionMode === 'VTOL') {
     if (input.weightClass >= BA_VTOL_KG_PER_MP.length) return undefined;
-    secondaryKgPerMp = BA_VTOL_KG_PER_MP[input.weightClass];
+    secondaryKgPerMp = itemAt(BA_VTOL_KG_PER_MP, input.weightClass);
   } else if (input.motionMode === 'INF_UMU') {
-    secondaryKgPerMp = BA_UMU_KG_PER_MP[input.weightClass];
+    secondaryKgPerMp = itemAt(BA_UMU_KG_PER_MP, input.weightClass);
   } else {
-    secondaryKgPerMp = BA_JUMP_KG_PER_MP[input.weightClass];
+    secondaryKgPerMp = itemAt(BA_JUMP_KG_PER_MP, input.weightClass);
   }
   return chassis + ground + input.jumpingMP * (secondaryKgPerMp / 1000);
 }

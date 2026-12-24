@@ -24,6 +24,7 @@ import {
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { SupportVehicleSizeClass } from '@/types/unit/VehicleInterfaces';
+import { itemAt } from '@/utils/indexed';
 import {
   ceilToHalfTon,
   roundWeightToGrams,
@@ -70,10 +71,13 @@ export function computeSuspensionFactor(
 ): number {
   const rule = suspensionRules[motionType];
   if (!rule) return 0;
-  for (const [maximum, factor] of rule.tiers) {
-    if (tonnage <= maximum) return factor;
+  // A tier is [highest tonnage, factor].
+  for (const tier of rule.tiers) {
+    if (tonnage <= itemAt(tier, 0)) return itemAt(tier, 1);
   }
-  const [maximum, factor] = rule.tiers[rule.tiers.length - 1];
+  const last = itemAt(rule.tiers, rule.tiers.length - 1);
+  const maximum = itemAt(last, 0);
+  const factor = itemAt(last, 1);
   // Preserve the upstream naval extension literally, including its remainder.
   if (rule.navalExtension) {
     const navalFactor = Math.ceil(tonnage / 10);
@@ -263,7 +267,7 @@ export const FIXED_WING_SUPPORT_MEDIUM_MAX_TONS: number =
 export function getSupportVehicleSizeIndex(
   tonnage: number,
   motionType: SupportVehicleMotionKind,
-): number {
+): 0 | 1 | 2 {
   const mediumMax =
     motionType === FIXED_WING_SUPPORT_MOTION
       ? FIXED_WING_SUPPORT_MEDIUM_MAX_TONS
@@ -358,7 +362,9 @@ export function computeSupportVehicleEngineWeight(
     SUPPORT_BASE_ENGINE_VALUES[motionType]?.[
       getSupportVehicleSizeIndex(tonnage, motionType)
     ] ?? 0;
-  let weight = baseValue * (4 + mp * mp) * multipliers[techRating] * tonnage;
+  // A rating outside the table has no multiplier and gives a NaN weight.
+  const multiplier = multipliers[techRating] ?? Number.NaN;
+  let weight = baseValue * (4 + mp * mp) * multiplier * tonnage;
   if (engineType === EngineType.STANDARD && techRating >= 3) {
     weight = Math.max(weight, 0.25);
   } else if (

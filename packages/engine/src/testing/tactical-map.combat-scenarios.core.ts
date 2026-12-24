@@ -16,6 +16,7 @@ import {
   startGame,
 } from '@/utils/gameplay/gameSession';
 import { resolveAttackerTorsoFacing } from '@/utils/gameplay/weaponMountFiringArc';
+import { entryAt, itemAt } from '@/utils/indexed';
 
 import { createTacticalMapTerrainGrid } from './tactical-map.fixture-helpers';
 import {
@@ -81,7 +82,7 @@ export function tacticalMapCombatSession({
     },
     tacticalMapGameUnits(tokens),
   );
-  session = startGame(session, tacticalMapTokens[0].side);
+  session = startGame(session, itemAt(tacticalMapTokens, 0).side);
   session = rollInitiative(session);
   session = advancePhase(session);
   session = advancePhase(session);
@@ -154,7 +155,7 @@ export function tacticalMapSelectedWeapons(
   weaponIds: readonly string[],
 ): readonly IWeaponStatus[] {
   return weaponIds.map((weaponId) => {
-    const weapon = tacticalMapUnitWeapons.attacker.find(
+    const weapon = entryAt(tacticalMapUnitWeapons, 'attacker').find(
       (candidate) => candidate.id === weaponId,
     );
     if (!weapon) throw new Error(`Missing tactical-map weapon ${weaponId}`);

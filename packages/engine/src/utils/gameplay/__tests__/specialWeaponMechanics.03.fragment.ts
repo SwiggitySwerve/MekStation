@@ -1,6 +1,7 @@
+import type { WeaponCategory } from '@/types/gameplay';
+
 import { FiringArc, GameSide } from '@/types/gameplay';
-import { IWeaponAttack, IDiceRoll } from '@/types/gameplay';
-import { WeaponCategory } from '@/types/gameplay';
+import { type IWeaponAttack, IDiceRoll } from '@/types/gameplay';
 
 import {
   resolveLBXSlug,
@@ -37,9 +38,9 @@ import {
   isEquivalentINarcPod,
   removeEquivalentINarcPod,
   uniqueINarcPodTargets,
-  DiceRoller,
-  ITargetStatusFlags,
-  IWeaponEquipmentFlags,
+  type DiceRoller,
+  type ITargetStatusFlags,
+  type IWeaponEquipmentFlags,
 } from '../specialWeaponMechanics';
 
 function createWeapon(overrides: Partial<IWeaponAttack> = {}): IWeaponAttack {

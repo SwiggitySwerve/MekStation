@@ -10,10 +10,13 @@ import { createMocks } from 'node-mocks-http';
 
 import { createMock } from '@/__tests__/api/apiTestHelpers';
 import assignmentHandler from '@/pages/api/forces/assignments/[id]';
-import { getForceService, ForceService } from '@/services/forces/ForceService';
+import {
+  getForceService,
+  type ForceService,
+} from '@/services/forces/ForceService';
 import {
   getSQLiteService,
-  SQLiteService,
+  type SQLiteService,
 } from '@/services/persistence/SQLiteService';
 
 jest.mock('@/services/persistence/SQLiteService');

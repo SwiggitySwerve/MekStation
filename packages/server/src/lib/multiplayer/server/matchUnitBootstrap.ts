@@ -56,7 +56,7 @@ import {
 } from '@/types/unit/CombatUnitFamily';
 import { parseUnitReference } from '@/types/unit/UnitIndex';
 import { validateBattleFlags } from '@/utils/gameplay/houseRules';
-import { crippleVictoryToken } from '@/utils/gameplay/objectives/crippleVictory';
+import { crippleVictoryToken } from '@/utils/gameplay/objectives/crippleCondition';
 import { RETREAT_VICTORY_TOKEN } from '@/utils/gameplay/objectives/retreatVictory';
 import { logger } from '@/utils/logger';
 

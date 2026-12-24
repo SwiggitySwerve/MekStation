@@ -118,8 +118,7 @@ export async function prewarmCatalogBV(
   let reportHits = 0;
   let fallbackHits = 0;
 
-  for (let i = 0; i < catalog.length; i++) {
-    const entry = catalog[i];
+  for (const [i, entry] of catalog.entries()) {
     const identity = resolveCatalogEntryIdentity(entry);
     let bv: number | undefined;
 

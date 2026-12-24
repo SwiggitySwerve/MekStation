@@ -38,6 +38,7 @@
  *   - Outcome bus passthrough (Wave 5 wires it).
  */
 
+import type { InteractiveSession } from '@/engine/InteractiveSession';
 import type { IAdaptedUnit } from '@/engine/types';
 import type { CampaignSyncSession } from '@/lib/multiplayer/server/CampaignSyncSession';
 import type { IServerDiceRoller } from '@/lib/multiplayer/server/IServerDiceRoller';
@@ -53,7 +54,6 @@ import type {
 } from '@/types/gameplay/GameSessionInterfaces';
 import type { IPlayerRef } from '@/types/multiplayer/Player';
 
-import { InteractiveSession } from '@/engine/InteractiveSession';
 import {
   matchLacksRevealProjection,
   refuseFogSocket,
@@ -151,6 +151,7 @@ import {
   type IServerMessage,
   nowIso,
 } from '@/types/multiplayer/Protocol';
+import { itemAt } from '@/utils/indexed';
 import { logger } from '@/utils/logger';
 
 import type { IMatchSocket } from './ServerMatchSocketTypes';
@@ -461,7 +462,7 @@ export class ServerMatchHost {
       // restart does not reopen it (design D7).
       this.lastBroadcastSeq =
         sessionEvents.length > 0
-          ? sessionEvents[sessionEvents.length - 1].sequence
+          ? itemAt(sessionEvents, sessionEvents.length - 1).sequence
           : -1;
       this.acceptedIntents = AcceptedIntentTracker.fromEventLog(sessionEvents);
       this.openingSaved = Promise.resolve();
@@ -2234,7 +2235,8 @@ function headFromLegacyEvents(
     streamType: 'match',
     streamId: matchId,
     branchId: MATCH_BASELINE_BRANCH_ID,
-    revision: events.length > 0 ? events[events.length - 1].sequence : -1,
+    revision:
+      events.length > 0 ? itemAt(events, events.length - 1).sequence : -1,
     digest: digestRetainedMatchHistory(events),
     effectiveGeneration,
   };

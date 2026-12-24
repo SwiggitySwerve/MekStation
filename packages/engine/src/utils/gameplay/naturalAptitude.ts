@@ -5,6 +5,8 @@
  */
 import type { IDiceRoll } from '@/types/gameplay';
 
+import { itemAt } from '@/utils/indexed';
+
 import {
   d6RollerFromDice,
   roll2d6,
@@ -46,7 +48,7 @@ export function rollSkillDice(d6: D6Roller, aptitude: boolean): IDiceRoll {
   const drawn = [d6(), d6(), d6()];
   drawn.splice(drawn.indexOf(Math.min(...drawn)), 1);
   let next = 0;
-  return roll2d6(() => drawn[next++]);
+  return roll2d6(() => itemAt(drawn, next++));
 }
 
 /** The same from a 2d6 roller; without the ability it is one plain roll. */
@@ -63,7 +65,11 @@ export function rollSkillCheck(
 export function bestTwoOfThreeProbability(target: number): number {
   let reached = 0;
   for (let roll = 0; roll < 216; roll++) {
-    const dice = [roll % 6, Math.floor(roll / 6) % 6, Math.floor(roll / 36)];
+    const dice: [number, number, number] = [
+      roll % 6,
+      Math.floor(roll / 6) % 6,
+      Math.floor(roll / 36),
+    ];
     const best = dice[0] + dice[1] + dice[2] - Math.min(...dice) + 2;
     if (best >= target) reached++;
   }

@@ -1,6 +1,6 @@
+import type { ISimulationConfig } from '../core/types';
 import type { ISimulationRunResult } from '../runner/types';
 
-import { ISimulationConfig } from '../core/types';
 import {
   checkUnitPositionUniqueness,
   checkHeatNonNegative,

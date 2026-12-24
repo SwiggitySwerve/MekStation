@@ -1,6 +1,7 @@
 import type * as Journal from '@/lib/events/journal/EventJournalContract';
 
 import * as Schemas from '@/lib/events/journal/EventJournalSchemas';
+import { itemAt } from '@/utils/indexed';
 
 import { scanSQLiteStreamPage } from './SQLiteEventJournalHydration';
 import {
@@ -92,7 +93,7 @@ export class SQLiteEventJournal<TPayload = unknown>
       exhausted,
       nextAfterCommitPosition: exhausted
         ? query.throughCommitPosition
-        : events[events.length - 1].commitPosition,
+        : itemAt(events, events.length - 1).commitPosition,
     };
   }
 

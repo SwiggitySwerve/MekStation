@@ -99,8 +99,8 @@ export function streamReplay(
     }
   }
 
-  const toSeq =
-    events.length > 0 ? events[events.length - 1].sequence : fromSeq;
+  const lastEvent = events[events.length - 1];
+  const toSeq = lastEvent ? lastEvent.sequence : fromSeq;
   const end: IServerMessage = {
     kind: 'ReplayEnd',
     matchId,

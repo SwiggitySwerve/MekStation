@@ -2,7 +2,10 @@
  * Tests for heat utility functions
  */
 
-import { TerrainType, ITerrainFeature } from '@/types/gameplay/TerrainTypes';
+import {
+  TerrainType,
+  type ITerrainFeature,
+} from '@/types/gameplay/TerrainTypes';
 import { createHexGrid, setTerrain } from '@/utils/gameplay/hexGrid';
 
 import {

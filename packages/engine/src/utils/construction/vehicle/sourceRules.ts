@@ -1,3 +1,5 @@
+import type { SupportVehicleSizeClass } from '@/types/unit/VehicleInterfaces';
+
 /**
  * Vehicle validation rule owner. The Tank, VTOL and support-vehicle handlers pass their parsed source facts.
  */
@@ -10,7 +12,6 @@ import { blkEngineName } from '@/services/conversion/blkEngineIdentity';
 import { VTOLLocation } from '@/types/construction/UnitLocation';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
-import { SupportVehicleSizeClass } from '@/types/unit/VehicleInterfaces';
 import {
   nonPositiveTonnageErrors,
   pushTonnageRangeErrors,

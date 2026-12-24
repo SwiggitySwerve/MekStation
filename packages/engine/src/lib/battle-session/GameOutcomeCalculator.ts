@@ -5,15 +5,15 @@
  */
 
 import {
-  IGameState,
-  IGameEvent,
+  type IGameState,
+  type IGameEvent,
   GameEventType,
   GameSide,
   GameStatus,
-  IGameConfig,
-  IUnitGameState,
-  IDamageAppliedPayload,
-  ICriticalHitPayload,
+  type IGameConfig,
+  type IUnitGameState,
+  type IDamageAppliedPayload,
+  type ICriticalHitPayload,
 } from '@/types/gameplay';
 import { ScenarioObjectiveType } from '@/types/scenario/ScenarioInterfaces';
 import { damageCreditsByEvent } from '@/utils/gameplay/combatStatistics';

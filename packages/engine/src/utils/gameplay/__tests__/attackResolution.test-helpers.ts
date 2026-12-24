@@ -13,16 +13,16 @@
 import { describe, it, expect } from '@jest/globals';
 
 import {
-  IGameConfig,
-  IGameUnit,
-  IGameEvent,
-  IGameSession,
+  type IGameConfig,
+  type IGameUnit,
+  type IGameEvent,
+  type IGameSession,
   GameSide,
   GameEventType,
   LockState,
-  IAttackDeclaredPayload,
-  IAttackResolvedPayload,
-  IDamageAppliedPayload,
+  type IAttackDeclaredPayload,
+  type IAttackResolvedPayload,
+  type IDamageAppliedPayload,
   RangeBracket,
   FiringArc,
   MovementType,
@@ -39,7 +39,7 @@ import {
   lockAttack,
   resolveAttack,
   resolveAllAttacks,
-  DiceRoller,
+  type DiceRoller,
 } from '@/utils/gameplay/gameSession';
 
 describe('Attack Resolution', () => {

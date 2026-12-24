@@ -1,6 +1,5 @@
 import type { IGameSession } from '@/types/gameplay';
-
-import { GameEventType } from '@/types/gameplay';
+import type { GameEventType } from '@/types/gameplay';
 
 import {
   advanceHostToEndWithQueuedPsr,

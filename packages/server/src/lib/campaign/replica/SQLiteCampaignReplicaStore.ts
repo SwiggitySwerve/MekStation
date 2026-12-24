@@ -68,6 +68,7 @@ import {
 } from '@/lib/events/journal/EventJournalContract';
 import { SQLiteEventJournal } from '@/lib/events/journal/SQLiteEventJournal';
 import { createEmptyCampaignState } from '@/types/campaign/CampaignSync';
+import { itemAt } from '@/utils/indexed';
 
 /**
  * Principal recorded on replica ingest commands. authorityType is the
@@ -372,7 +373,7 @@ export class SQLiteCampaignReplicaStore {
         events.push(stored);
       }
       if (page.length < EVENT_JOURNAL_MAX_PAGE_SIZE) return events;
-      afterRevision = page[page.length - 1].streamRevision;
+      afterRevision = itemAt(page, page.length - 1).streamRevision;
     }
   }
 
@@ -396,7 +397,7 @@ export class SQLiteCampaignReplicaStore {
         facts.push(parseCampaignReplicaRulesEnvelope(stored.payload));
       }
       if (page.length < EVENT_JOURNAL_MAX_PAGE_SIZE) return facts;
-      afterRevision = page[page.length - 1].streamRevision;
+      afterRevision = itemAt(page, page.length - 1).streamRevision;
     }
   }
 

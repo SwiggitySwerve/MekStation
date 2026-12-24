@@ -16,6 +16,7 @@ import {
   type GameSide,
 } from '@/types/gameplay/GameSessionInterfaces';
 import { TURN_STAGE_NAMES } from '@/utils/gameplay/turnStageNames';
+import { itemAt } from '@/utils/indexed';
 
 /**
  * Aliased to the shared vocabulary (umbrella 19.1) rather than redeclared.
@@ -205,7 +206,8 @@ export function deriveTacticalWireFacts(
     if (event.side === localSide && isMatchWireSealedDeclaration(event)) {
       const locked =
         event.type === GameEventType.MovementDeclared &&
-        movementLockLookup(events, ordered[0].sequence)(event) !== undefined;
+        movementLockLookup(events, itemAt(ordered, 0).sequence)(event) !==
+          undefined;
       return { sealedChoiceAwaitingReveal: !locked, finalizationLanded: false };
     }
   }

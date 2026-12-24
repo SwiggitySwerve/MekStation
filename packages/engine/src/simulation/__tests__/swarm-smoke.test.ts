@@ -14,14 +14,15 @@
  * @design D12 — SideKeyedAIPlayer; D10 — sequential; D7 — participants payload
  */
 
+import type { ISimulationConfig } from '../core/types';
+import type { IParticipant, ISimulationRunResult } from '../runner/types';
+
 import { getBehaviorVariant } from '../ai/behaviorVariants';
 import { BotPlayer } from '../ai/BotPlayer';
 import { SideKeyedAIPlayer } from '../ai/SideKeyedAIPlayer';
 import { StandStillAIPlayer } from '../ai/StandStillAIPlayer';
 import { SeededRandom } from '../core/SeededRandom';
-import { ISimulationConfig } from '../core/types';
 import { SimulationRunner } from '../runner/SimulationRunner';
-import { IParticipant, ISimulationRunResult } from '../runner/types';
 
 // =============================================================================
 // Helpers

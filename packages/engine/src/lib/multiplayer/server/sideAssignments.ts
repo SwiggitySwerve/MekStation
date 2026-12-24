@@ -1,4 +1,5 @@
 import { isPlayingSeat, type IMatchSeat } from '@/types/multiplayer/Lobby';
+import { itemAt } from '@/utils/indexed';
 
 /**
  * Battle side of every seat side named in a lobby. The first name in
@@ -34,7 +35,9 @@ export function unitsOfSeats<Unit extends { readonly side: string }>(
     units
       .filter((unit) => unit.side === side)
       .forEach((unit, index) =>
-        owned.get(sideSeats[index % sideSeats.length].slotId)?.push(unit),
+        owned
+          .get(itemAt(sideSeats, index % sideSeats.length).slotId)
+          ?.push(unit),
       );
   }
   return owned;

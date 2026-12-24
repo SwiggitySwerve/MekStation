@@ -4,7 +4,7 @@
 
 import {
   VehicleLocation,
-  VTOLLocation,
+  type VTOLLocation,
 } from '@/types/construction/UnitLocation';
 import { Facing, FiringArc } from '@/types/gameplay';
 import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';

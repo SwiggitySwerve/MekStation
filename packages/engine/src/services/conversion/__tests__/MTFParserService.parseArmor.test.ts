@@ -5,7 +5,7 @@
  */
 
 import {
-  MTFParserService,
+  type MTFParserService,
   getMTFParserService,
 } from '@/services/conversion/MTFParserService';
 

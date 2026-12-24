@@ -1,12 +1,12 @@
 import {
   GameEventType,
   GamePhase,
-  IFacingChangedPayload,
-  IGameEvent,
-  IMovementEnhancementActivatedPayload,
-  IMovementLockedPayload,
-  IRuntimeMovementStateChangedPayload,
-  MovementEnhancementActivationKind,
+  type IFacingChangedPayload,
+  type IGameEvent,
+  type IMovementEnhancementActivatedPayload,
+  type IMovementLockedPayload,
+  type IRuntimeMovementStateChangedPayload,
+  type MovementEnhancementActivationKind,
 } from '@/types/gameplay';
 
 import type { IGameplayEventContext } from './eventContext';

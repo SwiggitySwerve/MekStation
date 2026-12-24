@@ -1,11 +1,16 @@
+import type {
+  CombatLocation,
+  IGameSession,
+  IUnitGameState,
+} from '@/types/gameplay';
+import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
+
+import { GamePhase } from '@/types/gameplay';
 /**
  * Weapons that blow up as they fire, on an attack roll of 2: a laser's RISC
  * pulse module and a Hyper-Velocity autocannon (MegaMek 48fcb2f64a1b).
  */
-import type { CombatLocation, IGameSession } from '@/types/gameplay';
-import type { WeaponFireMode } from '@/types/gameplay/IndirectFireInterfaces';
-
-import { GamePhase } from '@/types/gameplay';
+import { entryAt } from '@/utils/indexed';
 
 import type { ICriticalSlotEntry } from './criticalHitResolution/types';
 import type { D6Roller } from './diceTypes';
@@ -26,10 +31,9 @@ interface IShotRoll {
 
 /** What goes off: the module, or the first whole slot of the gun. */
 function explodingSlot(
-  session: IGameSession,
+  unit: IUnitGameState,
   shot: IShotRoll,
 ): { location: string; entry: ICriticalSlotEntry } | undefined {
-  const unit = session.currentState.units[shot.unitId];
   if (shot.attackRoll !== 2) return undefined;
   // PulseLaserWeaponHandler.java:72-79.
   if (shot.mode === 'Pulse') return workingRiscPulseModule(unit, shot.weaponId);
@@ -54,8 +58,8 @@ export function explodeOnTwo(
   shot: IShotRoll,
   d6Roller: D6Roller,
 ): IGameSession {
-  const unit = session.currentState.units[shot.unitId];
-  const slot = explodingSlot(session, shot);
+  const unit = entryAt(session.currentState.units, shot.unitId);
+  const slot = explodingSlot(unit, shot);
   if (!unit.componentDamage || !slot) return session;
   const { events } = resolveCriticalHits(
     shot.unitId,

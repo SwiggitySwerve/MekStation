@@ -1,3 +1,5 @@
+import { entryAt, itemAt } from '@/utils/indexed';
+
 import {
   isAmmunitionEquipmentId,
   getCapitalEquipmentBVFacts,
@@ -329,8 +331,9 @@ export function findMatchingWeaponBV(
       srtorpedo: 'srm-',
     };
     const base = torpedoAliases[stripped];
-    if (base && weaponBVByType[base + size] !== undefined) {
-      return weaponBVByType[base + size];
+    const aliased = base ? weaponBVByType[base + size] : undefined;
+    if (aliased !== undefined) {
+      return aliased;
     }
   }
   return 0;
@@ -351,10 +354,10 @@ export function sumCappedAmmoBV(
   capForType: (type: string) => number | undefined,
 ): number {
   let total = 0;
-  for (const type of Object.keys(ammoBVByType)) {
+  for (const [type, bv] of Object.entries(ammoBVByType)) {
     const cap = capForType(type);
     if (cap === undefined) continue;
-    total += Math.min(ammoBVByType[type], cap);
+    total += Math.min(bv, cap);
   }
   return total;
 }
@@ -412,7 +415,7 @@ export function projectMechAmmoBVPools(
         native !== diagnostic &&
         Object.hasOwn(projected.cap, native)
       ) {
-        projected.cap[native] -= bv;
+        projected.cap[native] = entryAt(projected.cap, native) - bv;
         if (projected.cap[native] === 0) delete projected.cap[native];
         addBVToAmmoCapGroup(projected.cap, diagnostic, bv);
       }
@@ -585,9 +588,7 @@ export const getNativeAmmoBVGroup = memoizeEquipmentLookup(
       id.toLowerCase() === 'long-tom'
         ? (getEquipmentEntry(id)?.name ?? id)
         : id;
-    const token = sourceId
-      .toLowerCase()
-      .split(':')[0]
+    const token = itemAt(sourceId.toLowerCase().split(':'), 0)
       .replace(/ammo|pods|[^a-z0-9]/g, '')
       .replace(/^(?:clan|is|cl)/, '');
     for (const [pattern, replacement] of NATIVE_AMMO_GROUP_PATTERNS) {
@@ -599,8 +600,8 @@ export const getNativeAmmoBVGroup = memoizeEquipmentLookup(
     );
     return rack
       ? nativeAmmoBVKey(
-          rack[1] === 'autocannon' ? 'AC' : rack[1].toUpperCase(),
-          rack[2],
+          rack[1] === 'autocannon' ? 'AC' : itemAt(rack, 1).toUpperCase(),
+          itemAt(rack, 2),
         )
       : undefined;
   },

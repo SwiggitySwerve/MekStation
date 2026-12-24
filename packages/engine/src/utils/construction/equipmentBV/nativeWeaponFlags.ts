@@ -21,7 +21,7 @@ const bits = {
   infantry: 16,
 } as const;
 
-function unpack(data: string): ReadonlyMap<string, number> {
+function unpack(data: string): ReadonlyMap<string | undefined, number> {
   return new Map(
     data.split(' ').map((item) => {
       const [id, value] = item.split(':');

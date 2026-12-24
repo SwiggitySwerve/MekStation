@@ -1,3 +1,4 @@
+import { itemAt } from '@/utils/indexed';
 import { parseBlkWeaponQuirkEntries } from '@/utils/serialization/weaponQuirkParsing';
 
 import {
@@ -65,7 +66,7 @@ export function extractBlkSource(content: string): BlkSource {
   for (const [tag, { text, startLine }] of Object.entries(native.blocks)) {
     blockLines[tag] = text.split('\n').map((line, index) => ({
       text: line,
-      number: nativeLines[startLine + index].number,
+      number: itemAt(nativeLines, startLine + index).number,
     }));
   }
   return {
@@ -90,11 +91,11 @@ function readBlkTags(content: string): {
   let scanned = 0;
   let match;
   while ((match = tagPattern.exec(content)) !== null) {
-    const tagName = match[1].trim();
-    const tagContent = match[2].trim();
-    const start = match.index + match[1].length + 2;
+    const tagName = itemAt(match, 1).trim();
+    const tagContent = itemAt(match, 2).trim();
+    const start = match.index + itemAt(match, 1).length + 2;
     for (; scanned < start; scanned++) if (content[scanned] === '\n') line++;
-    blocks[tagName] = { text: match[2], startLine: line };
+    blocks[tagName] = { text: itemAt(match, 2), startLine: line };
     if (isBlkEquipmentBlock(tagName)) {
       tags[tagName] = splitBlkLines(tagContent);
     } else if (tagContent.includes('\n')) {
@@ -209,7 +210,7 @@ export function parseBlkNumber(
 ): number | undefined {
   if (value === undefined) return undefined;
   const str = Array.isArray(value) ? value[0] : value;
-  const num = parseFloat(str);
+  const num = parseFloat(String(str));
   return isNaN(num) ? undefined : num;
 }
 
@@ -223,7 +224,8 @@ export function parseJavaInt(token: string): number | undefined {
   const match = /^([+-]?)(\p{Nd}+)$/u.exec(token);
   if (!match || /[\ud800-\udfff]/.test(token)) return undefined;
   let magnitude = 0;
-  for (const digit of match[2]) magnitude = magnitude * 10 + digitValue(digit);
+  for (const digit of itemAt(match, 2))
+    magnitude = magnitude * 10 + digitValue(digit);
   const value = match[1] === '-' ? 0 - magnitude : magnitude;
   return isJavaInt(value) ? value : undefined;
 }

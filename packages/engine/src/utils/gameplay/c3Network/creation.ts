@@ -1,9 +1,11 @@
+import { itemAt } from '@/utils/indexed';
+
 import {
   C3_MASTER_SLAVE_MAX_UNITS,
   C3I_MAX_UNITS,
   C3_NOVA_MAX_UNITS,
-  IC3Network,
-  IC3NetworkUnit,
+  type IC3Network,
+  type IC3NetworkUnit,
 } from './types';
 
 /**
@@ -39,7 +41,7 @@ export function createC3MasterSlaveNetwork(
   }
 
   // All units must be on the same team
-  const teamId = members[0].teamId;
+  const teamId = itemAt(members, 0).teamId;
   if (!members.every((m) => m.teamId === teamId)) {
     return null;
   }
@@ -76,7 +78,7 @@ export function createC3iNetwork(
   }
 
   // All units must be on the same team
-  const teamId = members[0].teamId;
+  const teamId = itemAt(members, 0).teamId;
   if (!members.every((m) => m.teamId === teamId)) {
     return null;
   }
@@ -111,7 +113,7 @@ export function createC3NovaNetwork(
     return null;
   }
 
-  const teamId = members[0].teamId;
+  const teamId = itemAt(members, 0).teamId;
   if (!members.every((m) => m.teamId === teamId)) {
     return null;
   }

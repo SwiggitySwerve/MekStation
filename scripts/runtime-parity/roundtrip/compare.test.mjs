@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
+import { makeTempFolder } from '../../../packages/engine/src/test-utils/tempFolders.ts';
 import { serializeRows } from '../shared/rows.mjs';
 import { compareToReference, main } from './compare.mjs';
 import { capturedToRow } from './report.mjs';
@@ -158,7 +158,7 @@ test('every differing BV is listed, and both unit sets must be identical', () =>
 });
 
 test('main exits 1 on a difference, and on a different runtime SHA only when required', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rprt-cmp-'));
+  const dir = makeTempFolder('rprt-cmp-');
   const write = (name, value) => {
     fs.writeFileSync(
       path.join(dir, name),

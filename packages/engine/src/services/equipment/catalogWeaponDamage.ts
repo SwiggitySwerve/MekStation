@@ -10,15 +10,16 @@ export function resolveCatalogDamage(
 ): number {
   if (typeof damage === 'number') return damage;
 
-  const match = damage.match(/^(?:\d+\s*-\s*)?(\d+)\s*\/\s*missile$/i);
-  if (!match) {
+  const [, damagePerMissile] =
+    damage.match(/^(?:\d+\s*-\s*)?(\d+)\s*\/\s*missile$/i) ?? [];
+  if (!damagePerMissile) {
     return 0;
   }
-  const perMissile = parseInt(match[1], 10);
-  const idMatch = weaponId.match(/(\d+)(?!.*\d)/);
-  if (!idMatch) {
+  const perMissile = parseInt(damagePerMissile, 10);
+  const [, rackSize] = weaponId.match(/(\d+)(?!.*\d)/) ?? [];
+  if (!rackSize) {
     return perMissile;
   }
-  const missileCount = parseInt(idMatch[1], 10);
+  const missileCount = parseInt(rackSize, 10);
   return perMissile * missileCount;
 }

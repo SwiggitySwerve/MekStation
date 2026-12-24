@@ -178,10 +178,10 @@ export function linkHostedEncounter(
            WHERE encounter_id=? OR match_id=?`,
         )
         .all(encounterId, matchId) as ILinkRow[];
-      if (rows.length > 0) {
-        const [row] = rows;
+      const [row, ...others] = rows;
+      if (row) {
         if (
-          rows.length !== 1 ||
+          others.length > 0 ||
           row.encounter_id !== encounterId ||
           row.match_id !== matchId
         )

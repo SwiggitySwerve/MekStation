@@ -12,6 +12,7 @@ import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { TurretType } from '@/types/unit/VehicleInterfaces';
 import { createVehicleCombatState } from '@/utils/gameplay/vehicleDamage';
 import { getVehicleWeaponArcs } from '@/utils/gameplay/vehicleFiringArc';
+import { entryAt } from '@/utils/indexed';
 
 import {
   tacticalMapAttackerToken,
@@ -74,7 +75,7 @@ const tacticalMapChinTurretArcs = getVehicleWeaponArcs({
   turretLocked: false,
 });
 
-export const tacticalMapOutOfArcTokens: readonly IUnitToken[] = [
+export const tacticalMapOutOfArcTokens: readonly [IUnitToken, IUnitToken] = [
   tacticalMapAttackerToken({
     name: 'Shadow Hawk SHD-2H',
     designation: 'SHD',
@@ -88,7 +89,7 @@ export const tacticalMapOutOfArcTokens: readonly IUnitToken[] = [
   }),
 ];
 
-export const tacticalMapSponsonArcTokens: readonly IUnitToken[] = [
+export const tacticalMapSponsonArcTokens: readonly [IUnitToken, IUnitToken] = [
   tacticalMapAttackerToken({
     name: 'Vedette Left Sponson',
     designation: 'VDS',
@@ -103,7 +104,10 @@ export const tacticalMapSponsonArcTokens: readonly IUnitToken[] = [
   }),
 ];
 
-export const tacticalMapRightSponsonArcTokens: readonly IUnitToken[] = [
+export const tacticalMapRightSponsonArcTokens: readonly [
+  IUnitToken,
+  IUnitToken,
+] = [
   tacticalMapAttackerToken({
     name: 'Vedette Right Sponson',
     designation: 'VRS',
@@ -118,22 +122,26 @@ export const tacticalMapRightSponsonArcTokens: readonly IUnitToken[] = [
   }),
 ];
 
-export const tacticalMapLockedTurretTokens: readonly IUnitToken[] = [
-  tacticalMapAttackerToken({
-    name: 'Locked Turret Carrier',
-    designation: 'LTC',
-    unitType: TokenUnitType.Vehicle,
-    vehicleMotionType: VehicleMotionType.Tracked,
-  }),
-  tacticalMapTargetToken({
-    unitId: tacticalMapLockedTurretTargetId,
-    name: 'Locked Turret Side Target',
-    designation: 'LST',
-    position: tacticalMapLockedTurretTargetHex,
-  }),
-];
+export const tacticalMapLockedTurretTokens: readonly [IUnitToken, IUnitToken] =
+  [
+    tacticalMapAttackerToken({
+      name: 'Locked Turret Carrier',
+      designation: 'LTC',
+      unitType: TokenUnitType.Vehicle,
+      vehicleMotionType: VehicleMotionType.Tracked,
+    }),
+    tacticalMapTargetToken({
+      unitId: tacticalMapLockedTurretTargetId,
+      name: 'Locked Turret Side Target',
+      designation: 'LST',
+      position: tacticalMapLockedTurretTargetHex,
+    }),
+  ];
 
-export const tacticalMapChinTurretPivotTokens: readonly IUnitToken[] = [
+export const tacticalMapChinTurretPivotTokens: readonly [
+  IUnitToken,
+  IUnitToken,
+] = [
   tacticalMapAttackerToken({
     name: 'Chin Turret Carrier',
     designation: 'CTC',
@@ -177,7 +185,7 @@ export const tacticalMapChinTurretPivotCombatState: IGameState = {
   units: {
     ...tacticalMapChinTurretPivotBaseCombatState.units,
     attacker: {
-      ...tacticalMapChinTurretPivotBaseCombatState.units.attacker,
+      ...entryAt(tacticalMapChinTurretPivotBaseCombatState.units, 'attacker'),
       secondaryFacing: Facing.Southwest,
       combatState: {
         kind: 'vehicle',

@@ -2,12 +2,12 @@
  * Gameplay layout, tactical-map layer, and unit-token UI types.
  */
 
-import { WeightClass } from '@/types/enums/WeightClass';
+import type { WeightClass } from '@/types/enums/WeightClass';
 
+import type { IHexCoordinate, Facing } from './HexGridInterfaces';
 import type { ArmorPipState, ChassisArchetype } from './UnitSpriteTypes';
 
-import { GamePhase, GameSide } from './GameSessionInterfaces';
-import { IHexCoordinate, Facing } from './HexGridInterfaces';
+import { GamePhase, type GameSide } from './GameSessionInterfaces';
 
 export type PanelEmphasis = 'map' | 'recordSheet' | 'balanced';
 

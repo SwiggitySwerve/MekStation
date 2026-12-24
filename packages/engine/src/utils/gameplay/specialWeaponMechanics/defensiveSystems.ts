@@ -6,9 +6,10 @@
  * - TAG: Designate target for semi-guided LRM
  */
 
+import type { DiceRoller } from '../diceTypes';
+import type { IAMSResult, ITargetStatusFlags } from './types';
+
 import { countClusterHits, rollClusterParts } from '../clusterWeapons';
-import { type DiceRoller } from '../diceTypes';
-import { IAMSResult, ITargetStatusFlags } from './types';
 
 // =============================================================================
 // Weapon Type Detection

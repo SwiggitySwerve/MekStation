@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 
+import { makeTempFolder } from '../../../packages/engine/src/test-utils/tempFolders.ts';
 import {
   closeEnough,
   compareTermsToJava,
@@ -261,7 +261,7 @@ test('java terms: C1 raw-key mapping over the port rows, error rows counted not 
 });
 
 test('main writes the report, exits 1 on any acceptance difference and 0 when equal', async () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rpbv-cmp-'));
+  const dir = makeTempFolder('rpbv-cmp-');
   const write = (name, text) => {
     fs.writeFileSync(path.join(dir, name), text);
     return path.join(dir, name);

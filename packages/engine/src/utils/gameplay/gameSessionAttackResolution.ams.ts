@@ -1,12 +1,13 @@
 import {
   GameEventType,
   GamePhase,
-  IAMSInterceptionPayload,
-  IAttackDeclaredPayload,
-  IGameEvent,
-  IGameSession,
-  ISelectedAMSWeaponMountData,
+  type IAMSInterceptionPayload,
+  type IAttackDeclaredPayload,
+  type IGameEvent,
+  type IGameSession,
+  type ISelectedAMSWeaponMountData,
 } from '@/types/gameplay';
+import { entryAt, itemAt } from '@/utils/indexed';
 
 import type { ILiveWeaponCandidate } from './attackLegality';
 
@@ -255,7 +256,10 @@ export function assignPhaseAMS(
 
   const assigned = assignAMSToMissileHits({
     hits,
-    defender: (id) => ({ state: units[id], mounts: weaponRosters?.get(id) }),
+    defender: (id) => ({
+      state: entryAt(units, id),
+      mounts: weaponRosters?.get(id),
+    }),
     optionalRules,
     events: session.events,
     turn,
@@ -264,7 +268,7 @@ export function assignPhaseAMS(
   return new Map(
     rolled.map(({ event, attackRolls }) => {
       const payload = event.payload as IAttackDeclaredPayload;
-      const target = units[payload.targetId];
+      const target = entryAt(units, payload.targetId);
       const mounts: Record<string, ISelectedAMSWeaponMountData> = {};
       for (const weaponId of Array.from(attackRolls.keys())) {
         const mount = assigned.get(`${event.id}|${weaponId}`);
@@ -404,7 +408,7 @@ export function resolveSelectedAMSCluster(input: {
       clusterDice.push(...dice);
       return dice.reduce((sum, die) => sum + die, 0);
     });
-    const clusterRoll = parts[0].roll;
+    const clusterRoll = itemAt(parts, 0).roll;
     const guidance = streakClusterRoll
       ? 0
       : (input.clusterModifier ??

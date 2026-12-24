@@ -1,6 +1,5 @@
 import type { IToHitModifierDetail } from '@/types/gameplay';
-
-import { RangeBracket } from '@/types/gameplay';
+import type { RangeBracket } from '@/types/gameplay';
 
 import { STEALTH_ARMOR_MODIFIERS } from './constants';
 

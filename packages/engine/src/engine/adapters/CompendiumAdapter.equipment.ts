@@ -101,7 +101,7 @@ function capacitorWeaponIds(
     const index = free.findIndex(
       (weapon) => locationKey(weapon.location) === locationKey(mount?.location),
     );
-    return index < 0 ? [] : [free.splice(index, 1)[0].id];
+    return index < 0 ? [] : free.splice(index, 1).map(({ id }) => id);
   });
 }
 

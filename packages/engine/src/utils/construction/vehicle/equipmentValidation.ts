@@ -1,5 +1,6 @@
+import type { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
+
 import { VehicleLocation } from '@/types/construction/UnitLocation';
-import { GroundMotionType } from '@/types/unit/BaseUnitInterfaces';
 import { getEquipmentEntry } from '@/utils/construction/equipmentBV';
 import { normalizeEquipmentId } from '@/utils/construction/equipmentBV/normalization';
 

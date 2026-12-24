@@ -572,6 +572,7 @@ test('the compilers gate follows manifests, the lockfile, any tsconfig and the c
     'scripts/tsconfig.json',
     'desktop/tsconfig.test.json',
     'scripts/qc/tsrs-side-check.mjs',
+    'scripts/qc/typecheck.mjs',
   ])
     assert.equal(gate(file), true, file);
   for (const file of [

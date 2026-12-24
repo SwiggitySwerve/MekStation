@@ -173,8 +173,10 @@ function targetFor(name: string): string | null {
       'multiplayer-matches.db',
     );
   }
-  const parts = name.split('/');
-  if (parts.shift() !== 'files' || parts.length === 0) return null;
+  const [area, ...parts] = name.split('/');
+  const first = parts[0];
+  const last = parts[parts.length - 1];
+  if (area !== 'files' || !first || !last) return null;
   // No empty, dot or dot-dot part, and nothing a file system reads otherwise
   // (a drive or stream, a trailing dot or space, a Windows device name).
   const unsafe = (part: string): boolean =>
@@ -182,12 +184,11 @@ function targetFor(name: string): string | null {
     /[\\:\x00-\x1f]|[. ]$/.test(part) ||
     /^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(part);
   const relative = parts.join('/');
-  const last = parts[parts.length - 1].toLowerCase();
   if (
     parts.some(unsafe) ||
-    parts[0].toLowerCase() === '.metadata' ||
+    first.toLowerCase() === '.metadata' ||
     APP_FILE.test(relative.toLowerCase()) ||
-    SIDECAR.test(last) ||
+    SIDECAR.test(last.toLowerCase()) ||
     /^mekstation\.db$/i.test(relative)
   ) {
     return null;

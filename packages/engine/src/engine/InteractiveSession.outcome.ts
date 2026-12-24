@@ -4,7 +4,7 @@ import type { IBattleLaunchLinkage } from '@/types/gameplay/GameplaySessionPort'
 import { calculateGameOutcome } from '@/lib/battle-session/GameOutcomeCalculator';
 import { deriveCombatOutcome } from '@/lib/battle-session/outcome/combatOutcome';
 import {
-  GameSide,
+  type GameSide,
   GameStatus,
   type IGameConfig,
   type IGameSession,

@@ -21,7 +21,7 @@ import type { Facing, IHexCoordinate } from '@/types/gameplay';
 import { AerospaceArc } from '@/types/unit/AerospaceInterfaces';
 import { AerospaceMotionType } from '@/types/unit/BaseUnitInterfaces';
 
-import { type D6Roller, roll2d6 } from '../diceTypes';
+import { type D6Roller, dicePair, roll2d6 } from '../diceTypes';
 import { facingToAngle, hexAngle, hexEquals } from '../hexMath';
 import { AerospaceAttackDirection } from './state';
 
@@ -234,7 +234,15 @@ export function resolveGroundedDropshipIncomingDirection(
 // Small Craft / DropShip 2d6 hit location chart (`SmallCraft.java:487-633`)
 // ============================================================================
 
-const SMALL_CRAFT_FRONT_TABLE: Readonly<Record<number, AerospaceArc>> = {
+/** The totals two six-sided dice can show. */
+type SmallCraftRoll = 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
+type SmallCraftTable = Readonly<Record<SmallCraftRoll, AerospaceArc>>;
+
+function isSmallCraftRoll(total: number): total is SmallCraftRoll {
+  return Number.isInteger(total) && total >= 2 && total <= 12;
+}
+
+const SMALL_CRAFT_FRONT_TABLE: SmallCraftTable = {
   2: AerospaceArc.NOSE,
   3: AerospaceArc.NOSE,
   4: AerospaceArc.RIGHT_SIDE,
@@ -248,7 +256,7 @@ const SMALL_CRAFT_FRONT_TABLE: Readonly<Record<number, AerospaceArc>> = {
   12: AerospaceArc.NOSE,
 };
 
-const SMALL_CRAFT_SIDE_LEFT_TABLE: Readonly<Record<number, AerospaceArc>> = {
+const SMALL_CRAFT_SIDE_LEFT_TABLE: SmallCraftTable = {
   2: AerospaceArc.NOSE,
   3: AerospaceArc.NOSE,
   4: AerospaceArc.NOSE,
@@ -262,7 +270,7 @@ const SMALL_CRAFT_SIDE_LEFT_TABLE: Readonly<Record<number, AerospaceArc>> = {
   12: AerospaceArc.AFT,
 };
 
-const SMALL_CRAFT_SIDE_RIGHT_TABLE: Readonly<Record<number, AerospaceArc>> = {
+const SMALL_CRAFT_SIDE_RIGHT_TABLE: SmallCraftTable = {
   2: AerospaceArc.NOSE,
   3: AerospaceArc.NOSE,
   4: AerospaceArc.NOSE,
@@ -276,7 +284,7 @@ const SMALL_CRAFT_SIDE_RIGHT_TABLE: Readonly<Record<number, AerospaceArc>> = {
   12: AerospaceArc.AFT,
 };
 
-const SMALL_CRAFT_REAR_TABLE: Readonly<Record<number, AerospaceArc>> = {
+const SMALL_CRAFT_REAR_TABLE: SmallCraftTable = {
   2: AerospaceArc.AFT,
   3: AerospaceArc.AFT,
   4: AerospaceArc.RIGHT_SIDE,
@@ -298,7 +306,7 @@ export function resolveSmallCraftHitLocationArc(
   direction: AerospaceAttackDirection,
   rollTotal: number,
 ): AerospaceArc {
-  if (!Number.isInteger(rollTotal) || rollTotal < 2 || rollTotal > 12) {
+  if (!isSmallCraftRoll(rollTotal)) {
     throw new RangeError(
       `Invalid 2d6 hit-location roll total: expected integer in 2..12, received ${String(rollTotal)}`,
     );
@@ -351,10 +359,7 @@ export function rollGroundedDropshipHit(
   const locationRoll = roll2d6(() =>
     drawValidatedD6(input.d6Roller, 'location'),
   );
-  const dice: readonly [number, number] = [
-    locationRoll.dice[0],
-    locationRoll.dice[1],
-  ];
+  const dice: readonly [number, number] = dicePair(locationRoll);
 
   // SmallCraft.java:429-440 — grounded/atmospheric spheroid 1d6 side override is drawn SECOND.
   let direction = incomingDirection;

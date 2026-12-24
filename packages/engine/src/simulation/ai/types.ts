@@ -4,19 +4,18 @@ import type {
   ITargetState,
   IUnitGameState,
 } from '@/types/gameplay';
+import type {
+  IHexCoordinate,
+  Facing,
+  MovementType,
+  RangeBracket,
+} from '@/types/gameplay';
 /**
  * AI System Type Definitions
  * Interfaces for bot behavior, movement, and weapon handling.
  */
 import type { IWeapon } from '@/types/gameplay/CombatWeaponTypes';
 import type { IRecordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts';
-
-import {
-  IHexCoordinate,
-  Facing,
-  MovementType,
-  type RangeBracket,
-} from '@/types/gameplay';
 
 import type { IAIAttackSight } from './AIAttackSight';
 import type { AITierName } from './AITierRegistry';

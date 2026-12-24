@@ -107,7 +107,8 @@ function differentStep(
 // Offers ---------------------------------------------------------------------
 
 /** Steps by the total of two dice: 2-5, 6-7, 8-9, 10-11 and 12. */
-const OFFERED: Record<Exclude<ContractTerm, 'pay'>, readonly number[]> = {
+type OfferSteps = readonly [number, number, number, number, number];
+const OFFERED: Record<Exclude<ContractTerm, 'pay'>, OfferSteps> = {
   support: [3, 4, 5, 6, 7],
   transport: [5, 6, 7, 8, 9],
   salvage: [3, 4, 5, 6, 7],
@@ -155,7 +156,7 @@ const WORK_SHIFT: Record<AtBContractType, TermShift> = {
 const roll2d6 = (random: RandomFn): number =>
   Math.floor(random() * 6) + Math.floor(random() * 6) + 2;
 
-function offeredStep(steps: readonly number[], roll: number): number {
+function offeredStep(steps: OfferSteps, roll: number): number {
   if (roll <= 5) return steps[0];
   if (roll <= 7) return steps[1];
   if (roll <= 9) return steps[2];

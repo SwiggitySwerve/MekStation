@@ -1,11 +1,12 @@
 import { createHash } from 'node:crypto';
 
+import type { IBlkDocument } from '@/types/formats/BlkFormat';
+
 import { createMockProtoMechState } from '@/services/conversion/__tests__/BlkExportService.test-helpers';
 import { exportProtoMech } from '@/services/conversion/BlkExportServiceCore.exporters';
 import { BlkParserService } from '@/services/conversion/BlkParserService';
 import { UnitTypeRegistry } from '@/services/units/UnitTypeRegistry';
 import { RulesLevel, TechBase } from '@/types/enums';
-import { IBlkDocument } from '@/types/formats/BlkFormat';
 import { UnitType } from '@/types/unit/BattleMechInterfaces';
 import { isProtoMech } from '@/types/unit/PersonnelInterfaces';
 import { ProtoChassis } from '@/types/unit/ProtoMechInterfaces';

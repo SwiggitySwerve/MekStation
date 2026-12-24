@@ -8,8 +8,8 @@ import {
   GameEventType,
   GamePhase,
   GameSide,
-  IGameState,
-  IDamageAppliedPayload,
+  type IGameState,
+  type IDamageAppliedPayload,
   MovementType,
   PSRTrigger,
 } from '@/types/gameplay';

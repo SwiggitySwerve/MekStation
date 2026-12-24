@@ -18,8 +18,10 @@ import type {
   IBattleArmorResolveDamageResult,
 } from '@/types/gameplay';
 
+import { itemAt } from '@/utils/indexed';
+
 import { countClusterHits, rollClusterParts } from '../clusterWeapons/hitTable';
-import { D6Roller, defaultD6Roller, roll2d6 } from '../diceTypes';
+import { type D6Roller, defaultD6Roller, roll2d6 } from '../diceTypes';
 import {
   adjustTrooperArmor,
   getSurvivingTrooperIndices,
@@ -61,7 +63,8 @@ function pickRandomSurvivor(
   diceRoller: D6Roller,
 ): number {
   const survivors = getSurvivingTrooperIndices(state);
-  if (survivors.length === 0) return -1;
+  const [firstSurvivor] = survivors;
+  if (firstSurvivor === undefined) return -1;
 
   // Re-roll up to a generous bound so degenerate scripted rollers cannot
   // hang the loop (a real d6 terminates with probability 1).
@@ -69,13 +72,13 @@ function pickRandomSurvivor(
     const die = diceRoller(); // 1–6
     const idx = die - 1;
     if (idx < state.troopers.length) {
-      const trooper = state.troopers[idx];
+      const trooper = itemAt(state.troopers, idx);
       if (trooper.alive && trooper.armorRemaining > 0) return idx;
     }
   }
 
   // Defensive fallback: first survivor (deterministic safety).
-  return survivors[0];
+  return firstSurvivor;
 }
 
 /**
@@ -101,7 +104,7 @@ function applyOneHit(
     };
   }
 
-  const trooper = state.troopers[trooperIndex];
+  const trooper = itemAt(state.troopers, trooperIndex);
   const armorBefore = trooper.armorRemaining;
   const absorb = Math.min(armorBefore, damage);
   const overflow = damage - absorb;
@@ -109,7 +112,7 @@ function applyOneHit(
   let next = adjustTrooperArmor(state, trooperIndex, -absorb);
   let killed = false;
   // Overflow kills the trooper (rest of shot lost per TW).
-  if (overflow > 0 || next.troopers[trooperIndex].armorRemaining <= 0) {
+  if (overflow > 0 || itemAt(next.troopers, trooperIndex).armorRemaining <= 0) {
     next = killTrooper(next, trooperIndex);
     killed = true;
   }
@@ -119,7 +122,7 @@ function applyOneHit(
     hit: {
       trooperIndex,
       damage,
-      armorRemaining: next.troopers[trooperIndex].armorRemaining,
+      armorRemaining: itemAt(next.troopers, trooperIndex).armorRemaining,
       killed,
     },
   };
@@ -236,8 +239,7 @@ export function battleArmorResolveAreaEffect(
   const hits: IBattleArmorHit[] = [];
   const trooperKills: number[] = [];
 
-  for (let i = 0; i < state.troopers.length; i++) {
-    const trooper = state.troopers[i];
+  for (const [i, trooper] of state.troopers.entries()) {
     if (!trooper.alive || trooper.armorRemaining <= 0) continue;
 
     const armorBefore = trooper.armorRemaining;
@@ -246,7 +248,7 @@ export function battleArmorResolveAreaEffect(
 
     let next = adjustTrooperArmor(current, i, -absorb);
     let killed = false;
-    if (overflow > 0 || next.troopers[i].armorRemaining <= 0) {
+    if (overflow > 0 || itemAt(next.troopers, i).armorRemaining <= 0) {
       next = killTrooper(next, i);
       killed = true;
       trooperKills.push(i);
@@ -254,7 +256,7 @@ export function battleArmorResolveAreaEffect(
     hits.push({
       trooperIndex: i,
       damage: damagePerTrooper,
-      armorRemaining: next.troopers[i].armorRemaining,
+      armorRemaining: itemAt(next.troopers, i).armorRemaining,
       killed,
     });
     current = next;

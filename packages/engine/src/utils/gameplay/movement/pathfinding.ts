@@ -2,7 +2,14 @@
  * Pathfinding Algorithms
  */
 
-import { IHexCoordinate, IHexGrid } from '@/types/gameplay';
+import type {
+  Facing,
+  IHexCoordinate,
+  IHexGrid,
+  PerFacing,
+} from '@/types/gameplay';
+
+import { FACINGS } from '@/types/gameplay';
 import { terrainFeaturesFromString } from '@/utils/gameplay/terrainEncoding';
 
 import type { UnitMovementType } from './types';
@@ -51,16 +58,19 @@ type FindPathArgs =
       options?: IFindPathOptions,
     ];
 
+/** A price for each direction; NaN until a search asks for it. */
+type StepCosts = [number, number, number, number, number, number];
+
 /**
  * One hex of a search space. A space holds one object per hex, so searches
  * compare hexes by identity and read neighbours without building keys.
  */
 class SearchHex {
   /** By direction; filled when a search first expands this hex. */
-  neighbours: readonly SearchHex[] | null = null;
+  neighbours: PerFacing<SearchHex> | null = null;
   /** Entry prices by direction, for the move's first step and for later ones. */
-  firstStepCosts: Float64Array | null = null;
-  laterStepCosts: Float64Array | null = null;
+  firstStepCosts: StepCosts | null = null;
+  laterStepCosts: StepCosts | null = null;
   /** `classifyNeighbourEntry` without and with the road-surface option. */
   entry: NeighbourEntry | null = null;
   roadEntry: NeighbourEntry | null = null;
@@ -104,7 +114,7 @@ class PathSearchSpace {
   }
 
   /** Whether a step to or from land takes a swimmer to more than its land MP. */
-  overLandBudget(hex: SearchHex, direction: number, spent: number): boolean {
+  overLandBudget(hex: SearchHex, direction: Facing, spent: number): boolean {
     return (
       spent > this.landBudget &&
       [hex, this.neighboursOf(hex)[direction]].some(
@@ -125,10 +135,17 @@ class PathSearchSpace {
   }
 
   /** The six neighbours of `hex`, by direction. */
-  neighboursOf(hex: SearchHex): readonly SearchHex[] {
-    return (hex.neighbours ??= hexNeighbors(hex.coord).map((coord) =>
-      this.hexAt(coord),
-    ));
+  neighboursOf(hex: SearchHex): PerFacing<SearchHex> {
+    if (hex.neighbours) return hex.neighbours;
+    const [n, ne, se, s, sw, nw] = hexNeighbors(hex.coord);
+    return (hex.neighbours = [
+      this.hexAt(n),
+      this.hexAt(ne),
+      this.hexAt(se),
+      this.hexAt(s),
+      this.hexAt(sw),
+      this.hexAt(nw),
+    ]);
   }
 
   /** `classifyNeighbourEntry` for `hex`. */
@@ -140,14 +157,14 @@ class PathSearchSpace {
   }
 
   /** `getHexMovementCost` for the step from `hex` in `direction`; never NaN. */
-  stepCost(hex: SearchHex, direction: number, isFirstStep: boolean): number {
+  stepCost(hex: SearchHex, direction: Facing, isFirstStep: boolean): number {
     const first = effectiveStepIsFirst(
       this.context,
       this.startsMove && isFirstStep,
     );
-    const costs = first
-      ? (hex.firstStepCosts ??= new Float64Array(6).fill(NaN))
-      : (hex.laterStepCosts ??= new Float64Array(6).fill(NaN));
+    const costs: StepCosts = first
+      ? (hex.firstStepCosts ??= [NaN, NaN, NaN, NaN, NaN, NaN])
+      : (hex.laterStepCosts ??= [NaN, NaN, NaN, NaN, NaN, NaN]);
     let cost = costs[direction];
     if (Number.isNaN(cost)) {
       cost = getHexMovementCost(
@@ -272,7 +289,7 @@ function enteredCost(
   space: PathSearchSpace,
   from: SearchHex,
   g: number,
-  direction: number,
+  direction: Facing,
   maxCost: number,
 ): number {
   // Only the start has no predecessor, and no search enters it again.
@@ -330,8 +347,8 @@ export function findRouteInSearchSpace(
   };
   open(space.startHex, 0, null);
 
-  while (heap.size > 0) {
-    const { hex: current, f } = heap.pop();
+  for (let node = heap.pop(); node; node = heap.pop()) {
+    const { hex: current, f } = node;
     if (current.closed) continue;
     // The linear scan only selected an entry with f < Infinity.
     if (!(f < Infinity)) break;
@@ -346,7 +363,7 @@ export function findRouteInSearchSpace(
     }
 
     const neighbours = space.neighboursOf(current);
-    for (let direction = 0; direction < neighbours.length; direction++) {
+    for (const direction of FACINGS) {
       const neighbour = neighbours[direction];
       const seen = neighbour.search === search;
       if (seen && neighbour.closed) continue;
@@ -389,15 +406,14 @@ export function floodSearchSpace(
   best.set(startHex, startNode);
   heap.push(startNode);
 
-  while (heap.size > 0) {
-    const current = heap.pop();
+  for (let current = heap.pop(); current; current = heap.pop()) {
     const { hex, f: g } = current;
     if (best.get(hex) !== current) continue;
     settled.set(hex.key, g);
     if (current.endOnly) continue;
 
     const neighbours = space.neighboursOf(hex);
-    for (let direction = 0; direction < neighbours.length; direction++) {
+    for (const direction of FACINGS) {
       const neighbour = neighbours[direction];
       const existing = best.get(neighbour);
       // No later route can beat a cost this low, so skip pricing the step.
@@ -440,28 +456,32 @@ export class OpenNodeHeap<T extends IOpenNode> {
     while (index > 0) {
       const parentIndex = (index - 1) >> 1;
       const parent = items[parentIndex];
-      if (!precedes(node, parent)) break;
+      // Below the root there is always a parent.
+      if (!parent || !precedes(node, parent)) break;
       items[index] = parent;
       index = parentIndex;
     }
     items[index] = node;
   }
 
-  pop(): T {
+  /** Removes and returns the first node; undefined when the heap is empty. */
+  pop(): T | undefined {
     const items = this.items;
     const top = items[0];
-    const last = items.pop()!;
-    if (items.length > 0) {
+    const last = items.pop();
+    if (last && items.length > 0) {
       let index = 0;
-      const length = items.length;
       for (;;) {
-        const left = 2 * index + 1;
-        if (left >= length) break;
-        const right = left + 1;
-        const child =
-          right < length && precedes(items[right], items[left]) ? right : left;
-        if (!precedes(items[child], last)) break;
-        items[index] = items[child];
+        let child = 2 * index + 1;
+        let least = items[child];
+        if (!least) break;
+        const other = items[child + 1];
+        if (other && precedes(other, least)) {
+          child += 1;
+          least = other;
+        }
+        if (!precedes(least, last)) break;
+        items[index] = least;
         index = child;
       }
       items[index] = last;

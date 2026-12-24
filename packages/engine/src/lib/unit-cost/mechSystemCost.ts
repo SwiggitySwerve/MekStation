@@ -268,7 +268,7 @@ function heatSinkCost(unit: IMechCostUnit, unpriced: Set<string>): number {
  * (common/equipment/EquipmentType.java:85-100).
  */
 function patchworkArmorType(
-  code: number,
+  code: number | undefined,
   techBase: string,
 ): ArmorTypeEnum | undefined {
   // Ferro-fibrous is the one of these whose points per ton differ by technology.
@@ -283,7 +283,7 @@ function patchworkArmorType(
     4: ArmorTypeEnum.HARDENED,
     15: ArmorTypeEnum.HEAVY_INDUSTRIAL,
   };
-  return types[code];
+  return code === undefined ? undefined : types[code];
 }
 
 /** Front and rear points of one location's allocation. */

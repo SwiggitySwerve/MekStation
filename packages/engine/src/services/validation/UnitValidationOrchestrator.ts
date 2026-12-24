@@ -5,16 +5,17 @@
  * filtering by category, unit type, and options.
  */
 
-import { ValidationCategory } from '../../types/validation/rules/ValidationRuleInterfaces';
+import type { ValidationCategory } from '../../types/validation/rules/ValidationRuleInterfaces';
+
 import {
   UnitCategory,
-  IValidatableUnit,
-  IUnitValidationContext,
-  IUnitValidationOptions,
-  IUnitValidationResult,
-  IUnitValidationRuleResult,
-  IUnitValidationOrchestrator,
-  IUnitValidationRegistry,
+  type IValidatableUnit,
+  type IUnitValidationContext,
+  type IUnitValidationOptions,
+  type IUnitValidationResult,
+  type IUnitValidationRuleResult,
+  type IUnitValidationOrchestrator,
+  type IUnitValidationRegistry,
   UnitValidationSeverity,
 } from '../../types/validation/UnitValidationInterfaces';
 import { getCategoryForUnitType } from '../../utils/validation/UnitCategoryMapper';

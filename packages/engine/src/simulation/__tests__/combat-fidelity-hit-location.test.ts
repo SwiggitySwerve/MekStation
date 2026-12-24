@@ -29,8 +29,9 @@
  * check that the dice path round-trips identically.
  */
 
+import type { CombatLocation, IDiceRoll } from '@/types/gameplay';
+
 import { FiringArc } from '@/types/gameplay';
-import { CombatLocation, IDiceRoll } from '@/types/gameplay';
 import {
   determineHitLocation,
   determineHitLocationFromRoll,

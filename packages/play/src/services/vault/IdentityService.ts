@@ -94,8 +94,8 @@ function toBase64(bytes: Uint8Array): string {
   }
   // Browser - convert Uint8Array to string without spread operator
   let binary = '';
-  for (let i = 0; i < bytes.length; i++) {
-    binary += String.fromCharCode(bytes[i]);
+  for (const byte of Array.from(bytes)) {
+    binary += String.fromCharCode(byte);
   }
   return btoa(binary);
 }
@@ -217,8 +217,8 @@ export function encodeFriendCode(publicKey: Uint8Array): string {
 
   // Convert to big integer for base conversion
   let value = BigInt(0);
-  for (let i = 0; i < bytes.length; i++) {
-    value = (value << BigInt(8)) | BigInt(bytes[i]);
+  for (const byte of Array.from(bytes)) {
+    value = (value << BigInt(8)) | BigInt(byte);
   }
 
   // Convert to friend code alphabet
@@ -227,7 +227,7 @@ export function encodeFriendCode(publicKey: Uint8Array): string {
 
   for (let i = 0; i < FRIEND_CODE_LENGTH; i++) {
     const index = Number(value % base);
-    chars.unshift(FRIEND_CODE_ALPHABET[index]);
+    chars.unshift(FRIEND_CODE_ALPHABET.charAt(index));
     value = value / base;
   }
 
@@ -463,14 +463,6 @@ export function getPublicIdentity(identity: IVaultIdentity): IPublicIdentity {
     friendCode: identity.friendCode,
     avatar: identity.avatar,
   };
-}
-
-/**
- * Verify that a public identity matches a friend code
- */
-export function verifyIdentityFriendCode(identity: IPublicIdentity): boolean {
-  const publicKeyBytes = fromBase64(identity.publicKey);
-  return friendCodeMatchesPublicKey(identity.friendCode, publicKeyBytes);
 }
 
 // =============================================================================

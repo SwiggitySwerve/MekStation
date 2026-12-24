@@ -36,6 +36,7 @@ import { resolveRuntimeMovementCapability } from '@/utils/gameplay/movement/runt
 import { getStandingCost } from '@/utils/gameplay/movement/validation';
 import { appendMovementBoosterChecks } from '@/utils/gameplay/movementBoosterCheck';
 import { giveUnitOrder } from '@/utils/gameplay/unitOrders';
+import { entryAt } from '@/utils/indexed';
 
 import {
   chooseAIMovement,
@@ -283,7 +284,7 @@ function rollAIBoosterChecks(
     () => input.d6Roller,
   );
   if (mayMove) return { session };
-  const next = session.currentState.units[unitId];
+  const next = entryAt(session.currentState.units, unitId);
   const raw = input.movementByUnit?.get(unitId) ?? input.capability;
   return {
     session,

@@ -19,7 +19,7 @@ import {
   calculateTotalMonthlySalary,
   createSalaryOptions,
   isEligibleForSalary,
-  SalaryOptions,
+  type SalaryOptions,
 } from '../salaryService';
 
 // =============================================================================

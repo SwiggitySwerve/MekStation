@@ -2,7 +2,7 @@
  * Metrics type definitions for simulation analysis
  */
 
-import { IViolation } from '../invariants/types';
+import type { IViolation } from '../invariants/types';
 
 /**
  * Per-game metrics collected from a single simulation run.
