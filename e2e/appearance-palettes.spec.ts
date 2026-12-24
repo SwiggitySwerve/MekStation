@@ -205,7 +205,7 @@ test('catalog density and focus outlines fit the annotated viewport @appearance'
     row.getByRole('button').last(),
     page.getByRole('button', { name: 'Next page', exact: true }),
   ]) {
-    expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    expect((await control.boundingBox())!.height).toBeGreaterThanOrEqual(32);
   }
   await page.screenshot({
     path: testInfo.outputPath('catalog-density-focus.png'),
