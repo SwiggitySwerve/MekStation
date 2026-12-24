@@ -19,6 +19,8 @@
  *     in the query string is refused rather than accepted.
  *   - The `?seed=N` debug dice seed is refused in production: it is
  *     client-supplied and would let the caller pick the server's dice.
+ *   - The home door (homeDoor.ts) is a second listener the host may open for
+ *     one battle. It has its own, narrower rules; this listener's do not change.
  */
 
 const { createServer, get: httpGet } = require('node:http');
@@ -161,6 +163,7 @@ const WS_UPGRADE_PATH = '/api/multiplayer/socket';
 // (S5-03).
 const WS_MAX_PAYLOAD_BYTES = 1024 * 1024;
 const E2E_READY_PATH = '/__playwright_e2e_ready__';
+const HOME_DOOR_PORT = 3816;
 
 /**
  * The path and query of a request target, as sent and not normalized. A proxy
@@ -237,6 +240,7 @@ function prepareMultiplayerRuntime(runtimeModule) {
     // socket, and those tests have no database (umbrella 6.2).
     campaignSessionMembership:
       runtimeModule.createCampaignSessionMembershipPort(),
+    attachHomeDoor: runtimeModule.attachHomeDoor,
   };
 }
 
@@ -276,8 +280,8 @@ function sendTerminalSocketFrame(ws, matchId, code, reason, closeCode = 1011) {
 }
 
 /**
- * Recover the multiplayer runtime, then listen. Resolves once listening has
- * been requested.
+ * Recover the multiplayer runtime, then listen. Resolves with the server once
+ * listening has been requested.
  *
  *   - `loadSameHostGuard` returns sameHostGuard.ts. A server that cannot load
  *     the rule cannot enforce its boundary, so a failure stops the boot.
@@ -593,6 +597,19 @@ async function startMultiplayerHttpServer({
     });
   }
 
+  // Closed until the host opens it. Its guests reach the same handler and the
+  // same socket checks as this listener, after the door's own.
+  multiplayerRuntime?.attachHomeDoor?.({
+    port: HOME_DOOR_PORT,
+    handleRequest: (req, res) =>
+      handleRequest(req, res, parseRequestUrl(req.url)),
+    acceptSocket: (req, socket, head, matchId, token) => {
+      configureMpUpgradeSocket(socket);
+      const url = parseRequestUrl(req.url);
+      attachVerifiedMpUpgrade(req, socket, head, url, matchId, token);
+    },
+  });
+
   server.on('upgrade', async (req, socket, head) => {
     try {
       // Every upgrade, multiplayer or HMR, before the path or bearer is read.
@@ -675,6 +692,7 @@ async function startMultiplayerHttpServer({
       ).on('error', () => {});
     }
   });
+  return server;
 }
 
 // Not `module.exports`: the prebuilt bundles refuse `module` as a value.
