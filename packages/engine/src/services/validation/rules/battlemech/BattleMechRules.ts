@@ -123,45 +123,37 @@ export const BattleMechEngineRatingRange: IUnitValidationRuleDefinition = {
       return createEmptyRuleResult(this);
     }
 
-    // Extract engine rating from engineType string if available
-    // Format is typically "Standard 250", "XL 300", etc.
-    const engineType = unit.engineType;
-    if (!engineType) {
+    const rating = unit.engineRating;
+    if (rating === undefined) {
       return createEmptyRuleResult(this);
     }
 
-    // Try to extract rating from engine type string
-    const ratingMatch = engineType.match(/\d+/);
-    if (ratingMatch) {
-      const rating = parseInt(ratingMatch[0], 10);
-
-      if (rating < ENGINE_RATING_MIN || rating > ENGINE_RATING_MAX_BATTLEMECH) {
-        addRuleDiagnostic(
-          errors,
-          this,
-          UnitValidationSeverity.CRITICAL_ERROR,
-          `Engine rating must be between ${ENGINE_RATING_MIN} and ${ENGINE_RATING_MAX_BATTLEMECH} (current: ${rating})`,
-          {
-            field: 'engineType',
-            expected: `${ENGINE_RATING_MIN}-${ENGINE_RATING_MAX_BATTLEMECH}`,
-            actual: String(rating),
-            suggestion: `Select an engine with rating between ${ENGINE_RATING_MIN} and ${ENGINE_RATING_MAX_BATTLEMECH}`,
-          },
-        );
-      } else if (rating % ENGINE_RATING_INCREMENT !== 0) {
-        addRuleDiagnostic(
-          errors,
-          this,
-          UnitValidationSeverity.CRITICAL_ERROR,
-          `Engine rating must be a multiple of ${ENGINE_RATING_INCREMENT} (current: ${rating})`,
-          {
-            field: 'engineType',
-            expected: `multiple of ${ENGINE_RATING_INCREMENT}`,
-            actual: String(rating),
-            suggestion: `Round engine rating to ${Math.round(rating / ENGINE_RATING_INCREMENT) * ENGINE_RATING_INCREMENT}`,
-          },
-        );
-      }
+    if (rating < ENGINE_RATING_MIN || rating > ENGINE_RATING_MAX_BATTLEMECH) {
+      addRuleDiagnostic(
+        errors,
+        this,
+        UnitValidationSeverity.CRITICAL_ERROR,
+        `Engine rating must be between ${ENGINE_RATING_MIN} and ${ENGINE_RATING_MAX_BATTLEMECH} (current: ${rating})`,
+        {
+          field: 'engineRating',
+          expected: `${ENGINE_RATING_MIN}-${ENGINE_RATING_MAX_BATTLEMECH}`,
+          actual: String(rating),
+          suggestion: `Select an engine with rating between ${ENGINE_RATING_MIN} and ${ENGINE_RATING_MAX_BATTLEMECH}`,
+        },
+      );
+    } else if (rating % ENGINE_RATING_INCREMENT !== 0) {
+      addRuleDiagnostic(
+        errors,
+        this,
+        UnitValidationSeverity.CRITICAL_ERROR,
+        `Engine rating must be a multiple of ${ENGINE_RATING_INCREMENT} (current: ${rating})`,
+        {
+          field: 'engineRating',
+          expected: `multiple of ${ENGINE_RATING_INCREMENT}`,
+          actual: String(rating),
+          suggestion: `Round engine rating to ${Math.round(rating / ENGINE_RATING_INCREMENT) * ENGINE_RATING_INCREMENT}`,
+        },
+      );
     }
 
     return createRuleResult(this, { errors });

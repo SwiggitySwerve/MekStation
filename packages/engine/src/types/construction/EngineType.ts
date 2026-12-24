@@ -368,3 +368,38 @@ export function javaEngineIntroduction(
       : dates.is;
   return year === undefined ? undefined : { name, year };
 }
+
+/** How a BLK file names a 'Mech's engine; an XL or XXL name states its side apart. */
+const BLK_NAMES: Readonly<Record<EngineType, string>> = {
+  [EngineType.STANDARD]: 'FUSION',
+  [EngineType.XL_IS]: 'XL',
+  [EngineType.XL_CLAN]: 'XL',
+  [EngineType.LIGHT]: 'LIGHT',
+  [EngineType.XXL]: 'XXL',
+  [EngineType.XXL_CLAN]: 'XXL',
+  [EngineType.COMPACT]: 'COMPACT',
+  [EngineType.ICE]: 'ICE',
+  [EngineType.FUEL_CELL]: 'FUEL_CELL',
+  [EngineType.FISSION]: 'FISSION',
+};
+
+/**
+ * The year a 'Mech's engine is introduced, by its rating: an engine above 400
+ * has dates of its own. Undefined when the unit's side has no date for it.
+ */
+export function getMechEngineIntroductionYear(
+  type: EngineType,
+  rating: number,
+  clanUnit: boolean,
+  mixed: boolean,
+): number | undefined {
+  const clanEngine =
+    type === EngineType.XL_CLAN || type === EngineType.XXL_CLAN;
+  return javaEngineIntroduction(
+    BLK_NAMES[type],
+    rating,
+    clanEngine,
+    clanUnit,
+    mixed,
+  )?.year;
+}

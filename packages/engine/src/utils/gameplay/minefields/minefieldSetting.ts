@@ -13,7 +13,7 @@ import type {
 import {
   OPPONENT_DEPLOY_ROW,
   PLAYER_DEPLOY_ROW,
-} from '@/utils/gameplay/deployPlacement';
+} from '@/utils/gameplay/deployRows';
 
 import { hexDistance } from '../hexMath';
 import { randomMinefields } from './randomMinefields';
