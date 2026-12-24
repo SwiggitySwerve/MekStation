@@ -38,8 +38,9 @@ export function formatUnknownContactAriaLabel({
 /**
  * Neutral body: no side colour, silhouette, live facing or status.
  *
- * `destroyed` must come from the reduced event projection (the fog filter
- * delivers `UnitDestroyed` for out-of-sight units), never `token.isDestroyed`.
+ * `destroyed` must come from the fog-filtered events (they hold a
+ * `UnitDestroyed` only if the viewer knew the unit when it was destroyed),
+ * never `token.isDestroyed`.
  * `observedFacing` is the last observed facing from `fogContactFromToken`;
  * null draws no heading wedge.
  */
