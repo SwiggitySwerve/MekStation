@@ -45,6 +45,7 @@ import {
 import { syncLaunchedMission } from '@/pages-modules/gameplay/campaigns/missionLaunchPage.launch';
 import { installCampaignPersistenceWiring } from '@/stores/campaign/campaignPersistenceWiring';
 import { generateId } from '@/stores/campaign/campaignRosterStore.helpers';
+import { forgetUnsavedCopy } from '@/stores/campaign/campaignWindowCopies';
 import { clearLiveCampaign } from '@/stores/campaign/coopSessionActions';
 import {
   coopRecordAuthHeaders,
@@ -350,6 +351,7 @@ export default function CampaignDashboardPage(): React.ReactElement {
       }
 
       clearLiveCampaign();
+      forgetUnsavedCopy(campaign.id);
       setShowDeleteConfirm(false);
       await router.push('/gameplay/campaigns');
     } catch (error) {

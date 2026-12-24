@@ -70,11 +70,17 @@ import {
 import {
   getCampaignStoreForRoster,
   installServerCampaign,
+  rehydrateStoredCampaign,
 } from './campaignStoreAccessor';
 import {
   ensureCampaignUnitMaxStates,
   prepareCampaignUnitMaxStates,
 } from './campaignUnitMaxStates';
+import {
+  noteEditsRefused,
+  restoreUnsavedCopy,
+  startedWithForeignRoster,
+} from './campaignWindowCopies';
 import { useCampaignRosterStore } from './useCampaignRosterStore';
 
 // Preserve public import paths while the pure reducer owns these contracts.
@@ -892,6 +898,8 @@ async function runSave(
       return { status: 'saved', record: attempt.record };
     }
 
+    noteEditsRefused(campaignId);
+
     // ONE ATTEMPT. This used to re-`PUT` the same envelope at the version
     // the server just reported, which is not a retry - the compare-and-swap
     // was never the thing that failed. It was an overwrite: the second
@@ -1017,6 +1025,14 @@ async function runLoad(
         (await response.json()) as SerializedCampaign,
       );
       if (!current()) return false;
+      // Unsaved edits of this campaign that another window, or this one when
+      // it opened another campaign, wrote over in browser storage.
+      if (!guard && !refresh && readPendingWrite()?.campaignId !== id) {
+        restoreUnsavedCopy(id, () => {
+          void useCampaignRosterStore.persist.rehydrate();
+          rehydrateStoredCampaign();
+        });
+      }
       // A copy that still owes the server edits is decided BEFORE the cache
       // verdict, which answers "is this the server's record?" and knows
       // nothing about "is this newer than it?". Either of its answers loses
@@ -1105,6 +1121,9 @@ async function runLoad(
             liveCampaign,
           );
       if (cacheStands) {
+        if (!guard && !refresh && !get().dirty && startedWithForeignRoster()) {
+          restoreRosterProjection(id, migrated.body.rosterProjection);
+        }
         ensureRosterOwner(id, migrated.body.rosterProjection);
       } else if (guard) {
         const projection = migrated.body.rosterProjection;

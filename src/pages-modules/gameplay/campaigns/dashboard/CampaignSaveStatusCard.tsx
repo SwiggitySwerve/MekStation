@@ -355,14 +355,9 @@ export function CampaignSaveStatusCard({
         )}
         {saveState === 'conflict' && !pendingWriteConflict && (
           <Notice data-testid="campaign-save-conflict">
-            Save refused
-            {saveConflict ? ` (${saveConflict.reason})` : ''}: this campaign was
-            changed elsewhere
-            {saveConflict
-              ? ` and is now at version ${saveConflict.currentVersion}`
-              : ''}
-            . Your unsaved edits cannot be applied on top of it - take the
-            server version and redo them.
+            Not saved: this campaign was changed in another window or on another
+            device. Your latest changes cannot be added to that version. Use
+            Server Version opens it and drops them; then make them again.
           </Notice>
         )}
         {saveState === 'conflict' && <BattleOutcomeDiscardWarning />}
