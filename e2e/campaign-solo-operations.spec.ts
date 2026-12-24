@@ -66,6 +66,10 @@ test.describe('Solo campaign operations @campaign', () => {
     page,
     context,
   }) => {
+    // This tab never hears of the other's save, which would refresh it.
+    await page.addInitScript(() => {
+      Reflect.deleteProperty(window, 'BroadcastChannel');
+    });
     const initial = await createCompany(page);
     const reviewed = await stage(page, initial, initial.units[0].unit.unitId);
     const editor = await context.newPage();
