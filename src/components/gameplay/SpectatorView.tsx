@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { useMemo } from 'react';
 
 import { AppIcon } from '@/components/ui/AppIcon';
+import { LoadingState } from '@/components/ui/LoadingState';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
 
 import { HexMapDisplay } from './HexMapDisplay';
@@ -62,16 +63,7 @@ export function SpectatorView(): React.ReactElement {
   }, [interactiveSession]);
 
   if (!session || !interactiveSession) {
-    return (
-      <div className="bg-surface-deep flex h-screen items-center justify-center">
-        <div className="text-center">
-          <div className="mx-auto mb-4 h-12 w-12 animate-spin rounded-full border-4 border-cyan-500 border-t-transparent" />
-          <p className="text-text-theme-secondary">
-            Preparing spectator mode...
-          </p>
-        </div>
-      </div>
-    );
+    return <LoadingState fullPage message="Preparing spectator mode..." />;
   }
 
   return (

@@ -18,6 +18,7 @@ import React, { useCallback, useRef, useState } from 'react';
 
 import type { IGameEvent } from '@/types/gameplay';
 
+import { Button, Notice } from '@/components/ui';
 import { loadReplayLibraryNdjson } from '@/lib/events/replay/ReplayLibraryLoadPipeline';
 
 // =============================================================================
@@ -230,15 +231,16 @@ export function JsonlFileLoader({
               : ''}
           </span>
         </div>
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="sm"
           onClick={handleClearClick}
-          className="text-text-theme-secondary hover:text-text-theme-primary touch-target shrink-0 rounded-md px-2 py-1 text-xs whitespace-nowrap transition-colors"
+          className="shrink-0 whitespace-nowrap"
           aria-label={clearAriaLabel}
           data-testid="jsonl-loader-clear"
         >
           {clearLabel}
-        </button>
+        </Button>
       </div>
     );
   }
@@ -279,16 +281,12 @@ export function JsonlFileLoader({
       </div>
 
       {errors.length > 0 && (
-        <div
+        <Notice
           data-testid="jsonl-loader-errors"
-          className="max-h-40 overflow-y-auto rounded-lg border border-red-700 bg-red-950/40 px-3 py-2 text-xs"
-          role="alert"
+          className="max-h-40 overflow-y-auto"
+          title={`File rejected (${errors.length} error${errors.length === 1 ? '' : 's'}). No events were loaded.`}
         >
-          <p className="mb-1 font-medium text-red-300">
-            File rejected ({errors.length} error{errors.length === 1 ? '' : 's'}
-            ). No events were loaded.
-          </p>
-          <ul className="list-inside list-disc space-y-0.5 font-mono text-red-200">
+          <ul className="list-inside list-disc space-y-0.5 font-mono text-xs">
             {errors.slice(0, 20).map((err) => (
               <li key={err.line}>
                 line {err.line}: {err.error}
@@ -300,7 +298,7 @@ export function JsonlFileLoader({
               </li>
             )}
           </ul>
-        </div>
+        </Notice>
       )}
     </div>
   );

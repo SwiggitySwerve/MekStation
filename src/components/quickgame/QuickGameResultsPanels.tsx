@@ -65,7 +65,9 @@ export function ResultsTabPanels({
       {activeTab === 'damage' && (
         <DamagePanel events={events} units={viewModel.damageUnits} />
       )}
-      {activeTab === 'timeline' && <TimelinePanel events={events} />}
+      {activeTab === 'timeline' && (
+        <TimelinePanel events={events} units={viewModel.damageUnits} />
+      )}
       {activeTab === 'replay' && (
         <QuickGameReplayPanel events={events} gameId={gameId} />
       )}
@@ -183,9 +185,12 @@ function DamagePanel({
 
 function TimelinePanel({
   events,
+  units,
 }: {
   readonly events: readonly IGameEvent[];
+  readonly units: QuickGameResultsViewModel['damageUnits'];
 }): React.ReactElement {
+  const names = new Map(units.map((unit) => [unit.instanceId, unit.name]));
   return (
     <div>
       {events.length === 0 ? (
@@ -195,7 +200,12 @@ function TimelinePanel({
       ) : (
         <div className="divide-border-theme/30 max-h-96 divide-y overflow-y-auto">
           {events.map((event, index) => (
-            <TimelineEventRow key={event.id} event={event} index={index} />
+            <TimelineEventRow
+              key={event.id}
+              event={event}
+              index={index}
+              actorName={event.actorId && names.get(event.actorId)}
+            />
           ))}
         </div>
       )}

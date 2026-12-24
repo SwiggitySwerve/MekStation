@@ -9,7 +9,7 @@ import type { ReactElement } from 'react';
 import type { SoloLaunch } from '@/types/campaign/SoloEncounter';
 import type { ISoloOperationDesk } from '@/types/campaign/SoloOperations';
 
-import { Button } from '@/components/ui';
+import { Button, Notice } from '@/components/ui';
 
 import type { SoloPrepareInput } from './soloDeploymentModel';
 
@@ -66,9 +66,7 @@ export function SoloDeploymentPanel({
           title="Deployment unavailable"
           testId="solo-deploy-unavailable"
         >
-          <p role="alert" className="mt-2 text-sm text-red-400">
-            {operation.reason}
-          </p>
+          <Notice className="mt-2">{operation.reason}</Notice>
           <Button
             className="mt-3"
             disabled={busy}

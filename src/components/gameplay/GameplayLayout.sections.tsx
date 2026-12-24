@@ -12,6 +12,7 @@ import type {
   IGameplaySessionPort,
 } from '@/types/gameplay/GameplaySessionPort';
 
+import { IconButton } from '@/components/ui/IconButton';
 import { useGameplayStore } from '@/stores/useGameplayStore';
 import { DEFAULT_MAP_LAYER_STATE } from '@/types/gameplay';
 import { isPhaseActivationEligible } from '@/utils/gameplay/unitOperability';
@@ -300,15 +301,12 @@ export function RecordSheetDrawer({
           <h2 className="text-text-theme-muted text-sm font-semibold tracking-wide uppercase">
             Record Sheet
           </h2>
-          <button
-            type="button"
+          <IconButton
+            icon="close"
+            label="Close record sheet"
             onClick={onToggle}
-            className="text-text-theme-muted hover:bg-surface-base focus-visible:outline-accent rounded px-2 py-1 text-sm focus-visible:outline focus-visible:outline-2"
             data-testid="record-sheet-drawer-close"
-            aria-label="Close record sheet"
-          >
-            Close
-          </button>
+          />
         </div>
         <div className="flex-1 overflow-hidden">{children}</div>
       </aside>

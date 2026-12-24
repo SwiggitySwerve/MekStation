@@ -5,8 +5,7 @@ import { useCallback } from 'react';
 import type { IGameSession } from '@/types/gameplay/GameSessionInterfaces';
 
 import { CompletedVolley } from '@/components/gameplay/turnSequence/LocalTurnBar';
-import { Button } from '@/components/ui';
-import { AppIcon } from '@/components/ui/AppIcon';
+import { Button, LoadingState, Notice } from '@/components/ui';
 import { useCampaignRosterStore } from '@/stores/campaign/useCampaignRosterStore';
 import { GameSide } from '@/types/gameplay';
 import {
@@ -16,15 +15,11 @@ import {
 
 export function GameLoading(): React.ReactElement {
   return (
-    <div
-      className="bg-surface-deep flex h-screen items-center justify-center"
+    <LoadingState
+      fullPage
+      message="Loading game session..."
       data-testid="game-loading"
-    >
-      <div className="text-center">
-        <div className="border-accent mx-auto mb-4 h-12 w-12 animate-spin rounded-full border-4 border-t-transparent" />
-        <p className="text-text-theme-secondary">Loading game session...</p>
-      </div>
-    </div>
+    />
   );
 }
 
@@ -144,32 +139,31 @@ export function GameError({
 }: GameErrorProps): React.ReactElement {
   return (
     <div
-      className="bg-surface-deep flex h-screen items-center justify-center"
+      className="bg-surface-deep flex h-screen items-center justify-center p-8"
       data-testid="game-error"
     >
-      <div className="max-w-md text-center">
-        <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-red-900/20">
-          <AppIcon name="warning" size="feature" className="text-red-500" />
-        </div>
-        <h2 className="text-text-theme-primary mb-2 text-xl font-bold">
-          Failed to Load Game
-        </h2>
-        <p className="text-text-theme-secondary mb-4">{message}</p>
-        <div className="flex items-center justify-center gap-3">
-          <Button
-            variant="primary"
-            onClick={onRetry}
-            data-testid="game-retry-btn"
-          >
-            Try Again
-          </Button>
-          <Link href="/gameplay/games">
-            <Button variant="secondary" data-testid="back-to-games-btn">
-              Back to Games
+      <Notice
+        title="Failed to Load Game"
+        className="max-w-md"
+        action={
+          <>
+            <Button
+              variant="primary"
+              onClick={onRetry}
+              data-testid="game-retry-btn"
+            >
+              Try Again
             </Button>
-          </Link>
-        </div>
-      </div>
+            <Link href="/gameplay/games">
+              <Button variant="secondary" data-testid="back-to-games-btn">
+                Back to Games
+              </Button>
+            </Link>
+          </>
+        }
+      >
+        {message}
+      </Notice>
     </div>
   );
 }
