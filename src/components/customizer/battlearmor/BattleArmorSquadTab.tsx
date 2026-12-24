@@ -30,6 +30,7 @@ import {
   MountedEquipmentRow,
 } from '../shared/MountedEquipment';
 import { BattleArmorPipGrid } from './BattleArmorPipGrid';
+import { BattleArmorWeaponLimits } from './BattleArmorWeaponLimits';
 
 const LOCATION_OPTIONS: { value: BattleArmorLocation; label: string }[] = [
   { value: BattleArmorLocation.SQUAD, label: 'Squad' },
@@ -149,6 +150,7 @@ export function BattleArmorSquadTab({
       <MountedEquipmentCard
         count={equipment.length}
         onClearAll={readOnly ? undefined : clearAllEquipment}
+        footer={<BattleArmorWeaponLimits />}
       >
         {equipment.map((item) => {
           const name = smallUnitEquipmentName(
