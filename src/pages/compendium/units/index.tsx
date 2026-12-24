@@ -13,6 +13,7 @@ import {
 import {
   sortUnits,
   unitMatchesSelectFilters,
+  type SortColumn,
   type SortState,
 } from '@/components/compendium/units/units.helpers';
 import {
@@ -31,6 +32,13 @@ import { AppIcon } from '@/components/ui/AppIcon';
 import { IUnitEntry } from '@/types/pages';
 import { isUnitFamily, UNIT_FAMILIES } from '@/types/unit/UnitIndex';
 import { battleValueInRange } from '@/utils/battleValueList';
+
+/** A gun emplacement has no weight, class or Battle Value to show. */
+const EMPLACEMENT_BLANKS: readonly SortColumn[] = [
+  'tonnage',
+  'weightClass',
+  'bv',
+];
 
 const EMPTY_FILTERS: FilterState = {
   search: '',
@@ -218,6 +226,14 @@ export default function CanonicalUnitsListPage(): React.ReactElement {
   const loading = loadedUnits === null;
   const units = loadedUnits ?? EMPTY_UNITS;
 
+  const hiddenColumns = useMemo<readonly SortColumn[]>(() => {
+    const oneType = units.every((unit) => unit.unitType === units[0].unitType);
+    return [
+      ...(oneType ? (['unitType'] as const) : []),
+      ...(family === 'gunemplacements' ? EMPLACEMENT_BLANKS : []),
+    ];
+  }, [units, family]);
+
   const filteredUnits = useMemo(
     () => filterUnits(units, filters),
     [units, filters],
@@ -323,7 +339,7 @@ export default function CanonicalUnitsListPage(): React.ReactElement {
           sort={sort}
           onSort={handleSort}
           bvPending={bvStatus === 'pending'}
-          hideType={units.every((unit) => unit.unitType === units[0].unitType)}
+          hiddenColumns={hiddenColumns}
         />
       )}
 
