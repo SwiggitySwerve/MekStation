@@ -13,7 +13,6 @@ import type {
 } from '@/types/gameplay';
 import type { IHexAttackOrder } from '@/utils/gameplay/hexAttack';
 import type { PhysicalAttackType } from '@/utils/gameplay/physicalAttacks/types';
-import type { VehicleTurret } from '@/utils/gameplay/vehicleTurretLifecycle';
 
 import {
   INITIAL_ATTACK_INTENT_STATE,
