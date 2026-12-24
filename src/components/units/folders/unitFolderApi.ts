@@ -98,8 +98,23 @@ export async function listUnitFolders(
   });
 }
 
-export async function createUnitFolder(name: string): Promise<void> {
-  await send(FOLDERS_URL, 'POST', { name });
+/** Makes a folder inside `parentId`, or at the top level for null. */
+export async function createUnitFolder(
+  name: string,
+  parentId: string | null,
+): Promise<void> {
+  await send(
+    FOLDERS_URL,
+    'POST',
+    parentId === null ? { name } : { name, parentId },
+  );
+}
+
+export async function moveUnitFolder(
+  folderId: string,
+  parentId: string | null,
+): Promise<void> {
+  await send(folderUrl(folderId), 'PATCH', { parentId });
 }
 
 export async function renameUnitFolder(
@@ -123,13 +138,18 @@ export async function addUnitsToFolder(
   });
 }
 
-/** The route removes one item per request; returns how many were not removed. */
-export async function removeUnitsFromFolder(
-  folderId: string,
-  itemIds: readonly string[],
+/** One item as filed in one folder. */
+export interface IFiling {
+  readonly folderId: string;
+  readonly itemId: string;
+}
+
+/** The route removes one item per request; returns the filings it kept. */
+export async function removeFilings(
+  filings: readonly IFiling[],
   itemType: FolderItemKind = 'unit',
-): Promise<number> {
-  const removed = await mapWithLimit(itemIds, (itemId) =>
+): Promise<IFiling[]> {
+  const removed = await mapWithLimit(filings, ({ folderId, itemId }) =>
     send(`${folderUrl(folderId)}/items`, 'DELETE', {
       itemId,
       itemType,
@@ -138,5 +158,5 @@ export async function removeUnitsFromFolder(
       () => false,
     ),
   );
-  return removed.filter((ok) => !ok).length;
+  return filings.filter((_, index) => !removed[index]);
 }

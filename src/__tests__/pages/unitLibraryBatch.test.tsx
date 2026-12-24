@@ -225,6 +225,8 @@ it('lists only the designs of the chosen folder and selects within it', async ()
   await user.click(press('Select All'));
   expect(screen.getByText('2 Selected')).toBeInTheDocument();
 
+  // Inside a folder the bar shows that folder's level, so go back to the top.
+  await user.click(screen.getByRole('button', { name: /^All Designs/ }));
   await user.click(screen.getByRole('button', { name: /^Spare/ }));
   expect(screen.getByText('No designs here')).toBeInTheDocument();
 
