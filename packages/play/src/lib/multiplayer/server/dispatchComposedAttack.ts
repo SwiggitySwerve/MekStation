@@ -43,7 +43,7 @@ export function dispatchComposedAttack(
   const groups: IVolleyGroup[] = [];
   for (const group of [intent, ...(secondaryTargets ?? [])]) {
     const { targetId, weaponIds, modesByWeaponId = {} } = group;
-    const { aimedLocation, aimedLocationsByWeaponId } = group;
+    const { aimedLocation, aimedLocationsByWeaponId, calledShots } = group;
     const target = units[targetId];
     if (
       !Object.hasOwn(units, targetId) ||
@@ -53,9 +53,11 @@ export function dispatchComposedAttack(
       (viewer && isUnitHiddenFromViewer(viewer, targetId)) ||
       targets.has(targetId) ||
       !weaponIds.length ||
-      Object.keys({ ...modesByWeaponId, ...aimedLocationsByWeaponId }).some(
-        (id) => !weaponIds.includes(id),
-      )
+      Object.keys({
+        ...modesByWeaponId,
+        ...aimedLocationsByWeaponId,
+        ...calledShots,
+      }).some((id) => !weaponIds.includes(id))
     )
       refuse();
     targets.add(targetId);
@@ -68,6 +70,7 @@ export function dispatchComposedAttack(
       modesByWeaponId,
       aimedLocation,
       aimedLocationsByWeaponId,
+      calledShots,
     });
   }
   if (secondaryFacing !== undefined) {

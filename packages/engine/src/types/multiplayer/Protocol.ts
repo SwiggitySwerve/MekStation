@@ -28,7 +28,10 @@ import {
   rosterUnitSchema,
 } from '@/types/campaign/campaignSyncSchemas';
 import { sharedRulesIntentSchema } from '@/types/campaign/SharedBattleRules';
-import { AIMED_LOCATIONS } from '@/types/gameplay/CombatLocationTypes';
+import {
+  AIMED_LOCATIONS,
+  CALLED_SHOTS_DIRECTIONS,
+} from '@/types/gameplay/CombatLocationTypes';
 import { PHYSICAL_ATTACK_LIMBS } from '@/types/gameplay/GameSessionAttackEvents';
 import { GameSide } from '@/types/gameplay/GameSessionCoreTypes';
 import { UNIT_ORDERS } from '@/types/gameplay/GameSessionMovementEvents';
@@ -242,6 +245,9 @@ const attackGroup = z.object({
   aimedLocation: z.enum(AIMED_LOCATIONS).optional(),
   aimedLocationsByWeaponId: z
     .record(z.string().min(1), z.enum(AIMED_LOCATIONS))
+    .optional(),
+  calledShots: z
+    .record(z.string().min(1), z.enum(CALLED_SHOTS_DIRECTIONS))
     .optional(),
 });
 export const AttackIntentSchema = attackGroup.extend({

@@ -50,6 +50,7 @@ import {
 import { aimableLocations, aimedLocationOf } from '@/utils/gameplay/aimedShots';
 import { isAMSMount } from '@/utils/gameplay/amsEligibility';
 import { fireModeHeat, shotsOfMode } from '@/utils/gameplay/autocannonModes';
+import { callableShots, calledShotCover } from '@/utils/gameplay/calledShots';
 import { getTwistedFacing } from '@/utils/gameplay/firingArc';
 import { standingHeat } from '@/utils/gameplay/heat';
 import {
@@ -283,6 +284,14 @@ function buildWeaponPaletteRow(
       aimableLocations(context.unit!, target, { ...weapon, mode }),
       target,
     ),
+    callOptions:
+      target && context.session
+        ? callableShots(
+            context.session.config?.optionalRules,
+            target,
+            calledShotCover(context.grid, context.unit!, target),
+          )
+        : [],
     // The figures of this shot: the heat of its mode, an MML's loaded missiles.
     listedStats: listedWeaponStats(
       loadedStatus(

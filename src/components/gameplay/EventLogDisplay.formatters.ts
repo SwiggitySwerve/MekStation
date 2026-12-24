@@ -258,6 +258,11 @@ function formatAttackDeclared(
     ),
     (location) => `the ${recordSheetWeaponLocationLabels(location).full}`,
   ).join(' and ');
+  const calls = (payload.weaponAttacks ?? [])
+    .flatMap(({ weaponName, calledShotDirection: at }) =>
+      at ? [`, ${weaponName} called ${at}`] : [],
+    )
+    .join('');
   // A target this viewer cannot name is left out, not shown as an id.
   const target =
     payload.targetId && unitName(payload.targetId) !== payload.targetId
@@ -265,7 +270,7 @@ function formatAttackDeclared(
       : '';
   return {
     unitId: payload.attackerId,
-    text: `Aimed ${plural(payload.weapons.length, 'weapon')}${target}, needs ${payload.toHitNumber}+${modes}${aimed ? `, aimed at ${aimed}` : ''}`,
+    text: `Aimed ${plural(payload.weapons.length, 'weapon')}${target}, needs ${payload.toHitNumber}+${modes}${calls}${aimed ? `, aimed at ${aimed}` : ''}`,
   };
 }
 

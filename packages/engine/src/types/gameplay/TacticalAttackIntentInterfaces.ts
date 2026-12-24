@@ -10,7 +10,7 @@
  * (`tactical-movement-intent-composer` design D5 precedent).
  */
 
-import type { AimedLocation } from './CombatLocationTypes';
+import type { AimedLocation, CalledShot } from './CombatLocationTypes';
 import type { Facing } from './HexGridInterfaces';
 import type { WeaponFireMode } from './IndirectFireInterfaces';
 
@@ -27,6 +27,8 @@ export interface IWeaponAssignment {
   readonly mode?: WeaponFireMode;
   /** This weapon's own aim: `null` for none, absent for the target's. */
   readonly aim?: AimedLocation | null;
+  /** Where this weapon's shot is called; it is then not aimed. */
+  readonly call?: CalledShot;
 }
 
 /**

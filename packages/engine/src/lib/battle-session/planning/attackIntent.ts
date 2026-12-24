@@ -12,7 +12,10 @@ import type {
   IWeaponAssignment,
   WeaponFireMode,
 } from '@/types/gameplay';
-import type { AimedLocation } from '@/types/gameplay/CombatLocationTypes';
+import type {
+  AimedLocation,
+  CalledShot,
+} from '@/types/gameplay/CombatLocationTypes';
 import type { VehicleTurret } from '@/utils/gameplay/vehicleTurretLifecycle';
 
 // ---------------------------------------------------------------------------
@@ -84,10 +87,27 @@ export function toggleWeaponAssignmentReducer(
 }
 
 function withoutAim({
-  aim: _dropped,
+  aim: _aim,
+  call: _call,
   ...assignment
 }: IWeaponAssignment): IWeaponAssignment {
   return assignment;
+}
+
+/** Call one assigned weapon's shot, which unaims it, or stop calling it. */
+export function setWeaponCallReducer(
+  state: IAttackIntentState,
+  weaponId: string,
+  call: CalledShot | null,
+): IAttackIntentState {
+  return {
+    ...state,
+    assignments: state.assignments.map((assignment) => {
+      if (assignment.weaponId !== weaponId) return assignment;
+      const plain = withoutAim(assignment);
+      return call ? { ...plain, aim: null, call } : plain;
+    }),
+  };
 }
 
 /** Undo just the latest declaration in progress. Focus, twist, and the
@@ -143,7 +163,10 @@ export function setWeaponAimReducer(
     ...state,
     assignments: state.assignments.map((assignment) =>
       assignment.weaponId === weaponId
-        ? { ...assignment, aim: location }
+        ? {
+            ...(location ? withoutAim(assignment) : assignment),
+            aim: location,
+          }
         : assignment,
     ),
   };
@@ -169,7 +192,10 @@ export function setAimedLocationReducer(
   return {
     ...state,
     assignments: state.assignments.map((assignment) =>
-      assignment.targetId === targetId ? withoutAim(assignment) : assignment,
+      // "No Aim" for the target leaves a called shot called.
+      assignment.targetId === targetId && (location || !assignment.call)
+        ? withoutAim(assignment)
+        : assignment,
     ),
     aimedLocations: location ? { ...others, [targetId]: location } : others,
   };
@@ -206,6 +232,17 @@ export function selectSecondaryTargetIds(
   return Array.from(seen);
 }
 
+/** The called shots of a target's group, when it has any. */
+function groupCalls(
+  state: IAttackIntentState,
+  targetId: string,
+): { calledShots?: Record<string, CalledShot> } {
+  const calls = state.assignments.flatMap((a) =>
+    a.targetId === targetId && a.call ? [[a.weaponId, a.call] as const] : [],
+  );
+  return calls.length ? { calledShots: Object.fromEntries(calls) } : {};
+}
+
 /** One aim for the group, or one for each weapon once any has its own. */
 function groupAim(
   state: IAttackIntentState,
@@ -240,6 +277,7 @@ export function selectVolleyGroups(state: IAttackIntentState): readonly {
   readonly aimedLocation?: AimedLocation;
   /** In place of `aimedLocation` when a weapon has an aim of its own. */
   readonly aimedLocationsByWeaponId?: Readonly<Record<string, AimedLocation>>;
+  readonly calledShots?: Readonly<Record<string, CalledShot>>;
 }[] {
   const order: string[] = [];
   const byTarget = new Map<
@@ -263,6 +301,7 @@ export function selectVolleyGroups(state: IAttackIntentState): readonly {
       weaponIds: group.weaponIds,
       modesByWeaponId: group.modes,
       ...groupAim(state, targetId),
+      ...groupCalls(state, targetId),
     };
   });
 }

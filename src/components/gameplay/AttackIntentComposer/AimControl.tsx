@@ -5,7 +5,10 @@
  */
 import React from 'react';
 
-import type { AimedLocation } from '@/types/gameplay/CombatLocationTypes';
+import type {
+  AimedLocation,
+  CalledShot,
+} from '@/types/gameplay/CombatLocationTypes';
 
 import { assignmentAim } from '@/lib/battle-session/planning/attackIntent';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
@@ -104,5 +107,48 @@ export function WeaponAimControl({
       className={className}
       onAim={(location) => setWeaponAim(row.weaponId, location)}
     />
+  );
+}
+
+const CALL_LABELS: Record<CalledShot, string> = {
+  high: 'High',
+  low: 'Low',
+  left: 'Left',
+  right: 'Right',
+};
+
+/** Nothing for a weapon that is not assigned or whose shot cannot be called. */
+export function WeaponCallControl({
+  row,
+  className,
+}: {
+  readonly row: IWeaponPaletteRow;
+  readonly className?: string;
+}): React.ReactElement | null {
+  const setWeaponCall = useGameplaySelector((s) => s.setWeaponCall);
+  const chosen = useGameplaySelector(
+    (s) =>
+      s.attackIntent.assignments.find((each) => each.weaponId === row.weaponId)
+        ?.call,
+  );
+  if (!row.assignedTargetId || row.callOptions.length === 0) return null;
+  return (
+    <select
+      aria-label={`${row.weaponName} called shot`}
+      title="A called shot costs +3 and is not aimed."
+      data-testid={`weapon-call-${row.weaponId}`}
+      className={className}
+      value={chosen && row.callOptions.includes(chosen) ? chosen : ''}
+      onChange={({ target: { value } }) =>
+        setWeaponCall(row.weaponId, (value || null) as CalledShot | null)
+      }
+    >
+      <option value="">No Call</option>
+      {row.callOptions.map((call) => (
+        <option key={call} value={call}>
+          Call: {CALL_LABELS[call]}
+        </option>
+      ))}
+    </select>
   );
 }

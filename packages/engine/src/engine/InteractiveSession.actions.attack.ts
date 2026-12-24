@@ -10,6 +10,7 @@ import type {
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { aimedLocationOf, askedAimOf } from '@/utils/gameplay/aimedShots';
 import { platoonAttackAmmoRemaining } from '@/utils/gameplay/ammoTracking/weapons';
+import { callableShots } from '@/utils/gameplay/calledShots';
 import { calculateFiringArc } from '@/utils/gameplay/firingArc';
 import { declareAttack, lockAttack } from '@/utils/gameplay/gameSession';
 import { isActivationComplete } from '@/utils/gameplay/gameSessionActivation';
@@ -256,6 +257,26 @@ export function declareInteractiveSessionAttackGroup(
           targetUnit,
         )
       : null;
+  const callable = callableShots(
+    input.session.config.optionalRules,
+    targetUnit,
+    targetPartialCover,
+  );
+  const badCall = usableWeaponAttacks.find(
+    ({ calledShotDirection, aimedLocation }) =>
+      calledShotDirection &&
+      (aimedLocation || !callable.includes(calledShotDirection)),
+  );
+  if (badCall) {
+    return appendAttackInvalid(
+      input.session,
+      input.attackerId,
+      input.targetId,
+      'InvalidTarget',
+      'This shot cannot be called there, or it is aimed already',
+      badCall.weaponId,
+    );
+  }
   const selectedAMSValidation = buildSelectedAMSWeaponMounts({
     events: input.session.events,
     turn: input.session.currentState.turn,
@@ -341,6 +362,7 @@ export interface IVolleyGroup {
   readonly modesByWeaponId: Readonly<Record<string, WeaponFireMode>>;
   readonly aimedLocation?: AimedLocation;
   readonly aimedLocationsByWeaponId?: Readonly<Record<string, AimedLocation>>;
+  readonly calledShots?: IApplyAttackInput['calledShots'];
 }
 
 type VolleyBase = Omit<
@@ -375,6 +397,7 @@ export function stageAttackGroups(
         weaponModesByWeaponId: group.modesByWeaponId,
         aimedLocation: group.aimedLocation,
         aimedLocationsByWeaponId: group.aimedLocationsByWeaponId,
+        calledShots: group.calledShots ?? base.calledShots,
         targetHex: session.currentState.units[group.targetId]?.position,
       },
       options,

@@ -70,6 +70,7 @@ export function useServerOrders(
             ...(group.aimedLocationsByWeaponId && {
               aimedLocationsByWeaponId: group.aimedLocationsByWeaponId,
             }),
+            ...(group.calledShots && { calledShots: group.calledShots }),
           }),
         );
         if (!primary) return;

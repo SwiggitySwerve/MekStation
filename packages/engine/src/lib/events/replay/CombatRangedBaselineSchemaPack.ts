@@ -25,7 +25,10 @@
 
 import { z } from 'zod';
 
-import { AIMED_LOCATIONS } from '@/types/gameplay/CombatLocationTypes';
+import {
+  AIMED_LOCATIONS,
+  CALLED_SHOTS_DIRECTIONS,
+} from '@/types/gameplay/CombatLocationTypes';
 import { GameEventType } from '@/types/gameplay/GameSessionCoreTypes';
 import { FiringArc } from '@/types/gameplay/HexGridInterfaces';
 import { WEAPON_FIRE_MODES } from '@/types/gameplay/IndirectFireInterfaces';
@@ -86,6 +89,7 @@ const weaponAttackDataSchema = z
     mediumRange: finiteNumber.optional(),
     mode: z.enum(WEAPON_FIRE_MODES).optional(),
     aimedLocation: z.enum(AIMED_LOCATIONS).optional(),
+    calledShotDirection: z.enum(CALLED_SHOTS_DIRECTIONS).optional(),
     rangeBracket: z.enum(['short', 'medium', 'long', 'extreme']).optional(),
     toHitNumber: finiteNumber.nullable().optional(),
     modifiers: z.array(toHitModifierSchema).optional(),

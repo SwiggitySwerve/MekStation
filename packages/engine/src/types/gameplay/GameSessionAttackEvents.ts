@@ -112,6 +112,8 @@ export interface IAttacksRevealedPayload {
  * Carries the real weapon stats so resolveAttack can use actual damage/heat values.
  */
 export interface IWeaponAttackData {
+  /** Where the shot was called; it picks the side or the table it strikes. */
+  readonly calledShotDirection?: import('./CombatLocationTypes').CalledShot;
   readonly guidance?: import('./CombatAttackTypes').IWeaponAttack['guidance'];
   readonly mode?: import('./IndirectFireInterfaces').WeaponFireMode;
   /** The location the shot was aimed at. */

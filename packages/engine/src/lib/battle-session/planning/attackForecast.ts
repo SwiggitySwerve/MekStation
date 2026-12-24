@@ -19,6 +19,7 @@ import { unitStateToToken } from '@/lib/battle-session/unitStateToToken';
 import { GameSide, type Facing } from '@/types/gameplay';
 import { aimedLocationOf, askedAimOf } from '@/utils/gameplay/aimedShots';
 import { attackingUnitIdsForState } from '@/utils/gameplay/attackResolutionLifecycle';
+import { callableShots, calledShotCover } from '@/utils/gameplay/calledShots';
 import { deriveCombatRangeHexes } from '@/utils/gameplay/combatProjection';
 import { combatStateForProjection } from '@/utils/gameplay/combatProjection.state';
 import { weaponBracketAtDistance } from '@/utils/gameplay/combatProjection.targeting';
@@ -249,6 +250,7 @@ function projectCandidates(
     targetId: focusedTargetId,
     weaponIds: [...assignedIds, ...candidates],
     modesByWeaponId: focusedGroup?.modesByWeaponId ?? {},
+    calledShots: focusedGroup?.calledShots,
     aimedLocationsByWeaponId: Object.fromEntries(aims),
   };
   const { forecasts, focusedCombat } = projectVolleyGroups(
@@ -341,8 +343,18 @@ function projectVolleyGroups(
           { ...weapon, mode },
           askedAimOf(group, weapon.id),
         );
+        const call = group.calledShots?.[weapon.id];
+        const called =
+          call !== undefined &&
+          !aimedLocation &&
+          callableShots(
+            session.config?.optionalRules,
+            targetUnit,
+            calledShotCover(grid, unit, targetUnit),
+          ).includes(call);
         return {
           ...weapon,
+          ...(called && { calledShot: true }),
           ...((chosen || mode !== 'Direct') && { mode }),
           ...(aimedLocation && { aimedLocation }),
         };

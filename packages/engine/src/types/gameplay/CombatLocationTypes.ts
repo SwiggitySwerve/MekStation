@@ -22,6 +22,15 @@ export type BipedCombatLocation =
  */
 export type CombatLocation = BipedCombatLocation | 'center_leg';
 
+/** Where a player may call a shot (MegaMek `CalledShot.java:54-59`). */
+export const CALLED_SHOTS_DIRECTIONS = [
+  'high',
+  'low',
+  'left',
+  'right',
+] as const;
+export type CalledShot = (typeof CALLED_SHOTS_DIRECTIONS)[number];
+
 /** What a player may aim at on a 'Mech, in the order a player reads them. */
 export const MEK_AIMED_LOCATIONS = [
   'head',

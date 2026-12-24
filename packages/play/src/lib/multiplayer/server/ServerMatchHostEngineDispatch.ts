@@ -107,6 +107,7 @@ const ENGINE_INTENT_HANDLERS: EngineIntentHandlers = {
       intent.modesByWeaponId ||
       intent.aimedLocation ||
       intent.aimedLocationsByWeaponId ||
+      intent.calledShots ||
       intent.secondaryFacing !== undefined ||
       intent.frontTurretFacing !== undefined
     ) {

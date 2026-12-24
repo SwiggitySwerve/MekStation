@@ -78,6 +78,8 @@ export interface ICampaignOptions {
   readonly trackAmmunition: boolean;
   /** Set to turn unit quirks off in this campaign; they apply otherwise. */
   readonly playWithoutQuirks?: boolean;
+  /** Set to let weapons call their shots High, Low, Left or Right. */
+  readonly calledShots?: boolean;
   /** Set to cap what an ammunition explosion does inside a 'Mech. */
   readonly cappedAmmoExplosions?: boolean;
   /** Set to give missiles at a target with a Narc pod -1 to hit. */

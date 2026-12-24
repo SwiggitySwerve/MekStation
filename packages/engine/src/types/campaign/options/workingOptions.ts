@@ -231,7 +231,7 @@ const SECTIONS: readonly {
   },
   {
     title: 'Rules Of Battle',
-    options: [{ key: 'playWithoutQuirks' }],
+    options: [{ key: 'playWithoutQuirks' }, { key: 'calledShots' }],
   },
   {
     title: CORE_RULES_HEADING,

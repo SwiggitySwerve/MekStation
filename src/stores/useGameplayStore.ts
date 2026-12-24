@@ -27,7 +27,10 @@ import {
 
 import type { InteractiveSession } from '@/engine/GameEngine';
 import type { IWeapon } from '@/simulation/ai/types';
-import type { AimedLocation } from '@/types/gameplay/CombatLocationTypes';
+import type {
+  AimedLocation,
+  CalledShot,
+} from '@/types/gameplay/CombatLocationTypes';
 import type { IRuntimeMovementStateChangedPayload } from '@/types/gameplay/GameSessionMovementEvents';
 import type { IHexAttackOrder } from '@/utils/gameplay/hexAttack';
 import type { VehicleTurret } from '@/utils/gameplay/vehicleTurretLifecycle';
@@ -40,6 +43,7 @@ import {
   INITIAL_ATTACK_INTENT_STATE,
   setAimedLocationReducer,
   setWeaponAimReducer,
+  setWeaponCallReducer,
   setAssignmentModeReducer,
   setComposedTwistReducer,
   toggleWeaponAssignmentReducer,
@@ -369,6 +373,8 @@ interface GameplayActions {
   setAimedLocation: (targetId: string, location: AimedLocation | null) => void;
   /** One assigned weapon's own aim; `null` fires it unaimed. */
   setWeaponAim: (weaponId: string, location: AimedLocation | null) => void;
+  /** One assigned weapon's called shot; `null` calls none. */
+  setWeaponCall: (weaponId: string, call: CalledShot | null) => void;
   clearAttackIntent: () => void;
   /** Fire: commit the composed twist + volley atomically, then reset. */
   commitComposedVolley: () => void;
@@ -793,6 +799,10 @@ const gameplayStateCreator: StateCreator<GameplayStore> = (set, get) => ({
   setWeaponAim: (weaponId, location) =>
     set((state) => ({
       attackIntent: setWeaponAimReducer(state.attackIntent, weaponId, location),
+    })),
+  setWeaponCall: (weaponId, call) =>
+    set((state) => ({
+      attackIntent: setWeaponCallReducer(state.attackIntent, weaponId, call),
     })),
   setAimedLocation: (targetId, location) =>
     set((state) => ({

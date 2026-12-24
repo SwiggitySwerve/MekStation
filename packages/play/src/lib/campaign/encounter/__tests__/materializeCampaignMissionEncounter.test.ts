@@ -245,6 +245,12 @@ describe('materializeCampaignMissionEncounter', () => {
       ['narc_to_hit'],
     ],
     [
+      'turns called shots on for',
+      { calledShots: true },
+      [],
+      ['tacops_called_shots'],
+    ],
+    [
       'groups ATM hits by six in',
       { atmGroupsOfSix: true },
       [],

@@ -4,11 +4,15 @@ import type {
   IGameState,
   IHexGrid,
 } from '@/types/gameplay';
-import type { AimedLocation } from '@/types/gameplay/CombatLocationTypes';
+import type {
+  AimedLocation,
+  CalledShot,
+} from '@/types/gameplay/CombatLocationTypes';
 import type { CriticalSlotManifest } from '@/utils/gameplay/criticalHitResolution/types';
 import type { ILOSDamageableCoverProvider } from '@/utils/gameplay/lineOfSight';
 
 import { aimedLocationOf } from '@/utils/gameplay/aimedShots';
+import { callableShots, struckArc } from '@/utils/gameplay/calledShots';
 import { resolveTargetDamageableCoverProvider } from '@/utils/gameplay/damageableCover';
 import {
   narcHelpsToHit,
@@ -18,7 +22,7 @@ import {
   getECMProtectedFlag,
   electronicWarfareFromUnits,
 } from '@/utils/gameplay/electronicWarfare';
-import { calculateFiringArc } from '@/utils/gameplay/firingArc';
+import { type calculateFiringArc } from '@/utils/gameplay/firingArc';
 import { narcPodTeams } from '@/utils/gameplay/missileGuidance';
 import { recordedFiringFacts } from '@/utils/gameplay/recordedFiringFacts';
 import { terrainFeaturesAt } from '@/utils/gameplay/sessionTerrain';
@@ -96,11 +100,12 @@ export function buildWeaponAttackShotContext(options: {
       readonly firingArc: ReturnType<typeof calculateFiringArc>;
       readonly targetPartialCover: boolean;
       readonly aimedLocation: AimedLocation | undefined;
+      readonly calledShotDirection: CalledShot | undefined;
       readonly damageableCoverProvider: ILOSDamageableCoverProvider | undefined;
     }
   | undefined {
-  const calledShot =
-    options.attackEvent.payload.calledShots?.[options.weaponId] === true;
+  const asked = options.attackEvent.payload.calledShots?.[options.weaponId];
+  const calledShot = !!asked;
   const teammateCalledShot =
     options.attackEvent.payload.teammateCalledShots?.[options.weaponId] ===
     true;
@@ -294,10 +299,16 @@ export function buildWeaponAttackShotContext(options: {
     ruleOn: narcHelpsToHit(options.optionalRules),
   });
   const iNarcHaywireModifier = iNarcHaywireToHitModifier(options.attackerNow);
-  const firingArc = calculateFiringArc(
+  // The same limits as a player's order; a call that fails them moves nothing.
+  const calledShotDirection = callableShots(
+    options.optionalRules,
+    options.targetNow,
+    targetPartialCover,
+  ).find((shot) => shot === asked && !aimedLocation);
+  const firingArc = struckArc(
     options.attackerNow.position,
-    options.targetNow.position,
-    options.targetNow.facing,
+    options.targetNow,
+    calledShotDirection,
   );
   const declaredAttack = buildWeaponAttackModifierPayload({
     toHitCalc,
@@ -341,6 +352,7 @@ export function buildWeaponAttackShotContext(options: {
     declaredAttack,
     firingArc,
     aimedLocation,
+    calledShotDirection,
     targetPartialCover,
     damageableCoverProvider: targetPartialCover
       ? resolveTargetDamageableCoverProvider({

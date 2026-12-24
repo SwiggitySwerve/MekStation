@@ -25,12 +25,12 @@ import {
   rollRotaryJams,
 } from './autocannonJam';
 import { lbxAmmunition, shotsOfMode } from './autocannonModes';
+import { struckArc } from './calledShots';
 import { missSpendsAmmoAndHeat, roundsPerShot } from './clusterWeapons';
 import { shotMode } from './damage/targetHeat';
 import { iNarcAmmunition } from './designatorMarkers';
 import { d6RollerFromDice, type D6Roller, type DiceRoller } from './diceTypes';
 import { loseChargedPpcOnTwo } from './equipmentSwitch';
-import { calculateFiringArc } from './firingArc';
 import {
   createAmmoConsumedEvent,
   createAttackInvalidEvent,
@@ -387,10 +387,12 @@ function processDeclaration(
     const { units } = sessionCombatState(currentSession);
     const attackerState = entryAt(units, attackerId);
     const targetState = entryAt(units, shotTargetId);
-    const firingArc = calculateFiringArc(
+    // A redirected Nemesis shot is no longer the called one
+    // (ComputeToHit.java:1343-1346 resets a shot that changes target).
+    const firingArc = struckArc(
       attackerState.position,
-      targetState.position,
-      targetState.facing,
+      targetState,
+      nemesis.taken ? undefined : weaponData.calledShotDirection,
     );
     const arcString = firingArcToString(firingArc);
 

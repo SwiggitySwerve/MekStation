@@ -3,6 +3,7 @@
  * `config.optionalRules`. Quick Game and encounters offer the same ones.
  */
 import { CAPPED_AMMO_EXPLOSIONS } from '@/utils/gameplay/ammoTracking/cappedExplosions';
+import { CALLED_SHOTS } from '@/utils/gameplay/calledShotsId';
 import { ATM_GROUPS_OF_SIX } from '@/utils/gameplay/clusterWeapons/atmGroups';
 import { FORCED_WITHDRAWAL } from '@/utils/gameplay/morale/forcedWithdrawalId';
 import { NARC_TO_HIT } from '@/utils/gameplay/narcToHitId';
@@ -48,8 +49,18 @@ export const CORE_RULES = [
   ATM_GROUPS,
 ] as const;
 
+export const CALLED_SHOTS_OPTION = {
+  id: CALLED_SHOTS,
+  label: 'Called Shots',
+  description:
+    'A weapon may call its shot High, Low, Left or Right for +3 to hit, which changes where it lands.',
+} as const;
+
 /** What a hosted match offers besides the Core rules. */
-export const HOSTED_BATTLE_RULES = [PLAY_WITHOUT_QUIRKS] as const;
+export const HOSTED_BATTLE_RULES = [
+  PLAY_WITHOUT_QUIRKS,
+  CALLED_SHOTS_OPTION,
+] as const;
 
 /** What Quick Game and encounters offer besides the Core rules. */
 export const BATTLE_SETUP_RULES = [

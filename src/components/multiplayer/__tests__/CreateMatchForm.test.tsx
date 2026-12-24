@@ -39,6 +39,7 @@ describe('CreateMatchForm', () => {
 
   it.each([
     ['Play Without Quirks', 'quirks_off'],
+    ['Called Shots', 'tacops_called_shots'],
     ['Capped Ammo Explosions', 'capped_ammo_explosions'],
     ['Narc Improves To-Hit', 'narc_to_hit'],
     ['ATM Hits in Groups of 6', 'atm_groups_of_six'],

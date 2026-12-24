@@ -1,5 +1,6 @@
 import {
   ATM_GROUPS,
+  CALLED_SHOTS_OPTION,
   CAPPED_EXPLOSIONS,
   NARC_HELPS_TO_HIT,
 } from '@/constants/scenario/battleSetupRules';
@@ -80,6 +81,14 @@ export const COMBAT_FORCE_OPTIONS: Record<string, ICampaignOptionMeta> = {
       "Turns off unit quirks in this campaign's battles, maintenance checks and sale prices.",
     type: 'boolean',
     defaultValue: defaults.playWithoutQuirks ?? false,
+  },
+  calledShots: {
+    key: 'calledShots',
+    group: OptionGroupId.Combat,
+    label: CALLED_SHOTS_OPTION.label,
+    description: CALLED_SHOTS_OPTION.description,
+    type: 'boolean',
+    defaultValue: defaults.calledShots ?? false,
   },
   cappedAmmoExplosions: {
     key: 'cappedAmmoExplosions',

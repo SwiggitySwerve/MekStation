@@ -126,6 +126,7 @@ export interface IDeclareAttackPayload {
   readonly modesByWeaponId?: IVolleyGroup['modesByWeaponId'];
   readonly aimedLocation?: IVolleyGroup['aimedLocation'];
   readonly aimedLocationsByWeaponId?: IVolleyGroup['aimedLocationsByWeaponId'];
+  readonly calledShots?: IVolleyGroup['calledShots'];
   readonly secondaryFacing?: number;
   readonly frontTurretFacing?: number;
   readonly secondaryTargets?: readonly IVolleyGroup[];

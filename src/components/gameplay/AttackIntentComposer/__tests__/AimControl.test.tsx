@@ -212,3 +212,63 @@ describe('the aim of one weapon', () => {
     });
   });
 });
+
+describe('Called Shots', () => {
+  const laser = idOf('ER Medium Laser');
+  const intent = () => useGameplayStore.getState().attackIntent;
+  const withRule = {
+    ...context,
+    session: {
+      ...session,
+      config: {
+        ...session.config,
+        optionalRules: ['tacops_called_shots'],
+      },
+    },
+  } as IAttackComposerContext;
+  const call = { name: 'ER Medium Laser called shot' };
+
+  it('is chosen on the weapon, and is not offered with the rule off', () => {
+    useGameplayStore.setState({
+      attackIntent: assigned('ER Medium Laser'),
+    });
+    const off = render(<AttackIntentComposer context={context} />);
+    expect(screen.queryByRole('combobox', call)).toBeNull();
+    off.unmount();
+
+    render(<AttackIntentComposer context={withRule} />);
+    fireEvent.change(screen.getByRole('combobox', call), {
+      target: { value: 'left' },
+    });
+    expect(selectVolleyGroups(intent())[0].calledShots).toEqual({
+      [laser]: 'left',
+    });
+  });
+
+  it('takes the place of an aim, and an aim takes its place', () => {
+    useGameplayStore.setState({
+      attackIntent: {
+        ...assigned('ER Medium Laser'),
+        aimedLocations: { target: 'left_leg' },
+      },
+    });
+    const id = idOf('ER Medium Laser');
+    const { setWeaponCall, setWeaponAim, setAimedLocation } =
+      useGameplayStore.getState();
+
+    setWeaponCall(id, 'high');
+    expect(selectVolleyGroups(intent())[0]).toMatchObject({
+      calledShots: { [id]: 'high' },
+    });
+    expect(selectVolleyGroups(intent())[0]).not.toHaveProperty(
+      'aimedLocationsByWeaponId',
+    );
+    setAimedLocation('target', null);
+    expect(intent().assignments[0].call).toBe('high');
+    setWeaponAim(id, 'left_arm');
+    expect(selectVolleyGroups(intent())[0]).not.toHaveProperty('calledShots');
+    setWeaponCall(id, 'low');
+    setAimedLocation('target', 'left_leg');
+    expect(selectVolleyGroups(intent())[0]).not.toHaveProperty('calledShots');
+  });
+});
