@@ -21,7 +21,7 @@ import {
   artilleryDirectToHit,
   directFireBlockedReason,
 } from './artillery/artilleryToHit';
-import { artilleryWeapon } from './artillery/artilleryWeapons';
+import { artilleryWeapon, shotDamage } from './artillery/artilleryWeapons';
 import { binsForShot, HOMING_TO_HIT } from './artillery/homing';
 import {
   adjustedFire,
@@ -161,12 +161,11 @@ function unitBlockedReason(context: IHexAttackContext): string | undefined {
   if (unit.isEvading) return 'An evading unit cannot fire';
   if (unit.sprintedThisTurn) return 'A sprinting unit cannot fire';
   const kind = unit.combatState?.kind;
-  if (kind === 'aero' || kind === 'squad')
-    return 'Battle armor and aircraft cannot shoot at a hex';
+  if (kind === 'aero') return 'Aircraft cannot shoot at a hex';
   if (targetKind === 'artillery') {
     if (!grid.hexes.has(coordToKey(hex))) return 'That hex is off the map';
-  } else if (kind === 'platoon')
-    return 'Infantry only fires field artillery at a hex';
+  } else if (kind === 'platoon' || kind === 'squad')
+    return 'Infantry only fires artillery at a hex';
   else if (
     !hexTargetKinds(grid.hexes.get(coordToKey(hex))).includes(targetKind)
   )
@@ -384,7 +383,7 @@ export function previewHexAttack(
       ...named,
       shot: {
         ...named,
-        damage: artillery?.damage ?? weapon.damage,
+        damage: artillery ? shotDamage(artillery, unit) : weapon.damage,
         heat: weapon.heat,
         ...(weapon.guidance ? { guidance: weapon.guidance } : {}),
         toHitNumber: toHit.toHitNumber,

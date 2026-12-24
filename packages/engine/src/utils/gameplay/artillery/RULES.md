@@ -9,6 +9,10 @@ follow TAG. The order is `hexAttack.ts`,
 the shot `hexAttackResolution.ts`, the shells in the air `artilleryFlight.ts`. The player's battle,
 a hosted battle, the computer and the simulator use these same functions.
 
+- The tube artillery of battle armor is one shell for the whole squad: 3 points
+  and a falloff of 2 for each trooper, one ring of hexes, up to 2 map sheets
+  (`ISBATubeArtillery.java`, `AreaEffectHelper.java:839-845`). A shell in the
+  air keeps the damage it was fired with.
 - Artillery is fired at a hex, never at a unit
   (`ComputeToHitIsImpossible.java:1113-1119`).
 - A piece (Arrow IV, Long Tom, Sniper, Thumper) fires directly at 7 to 17 hexes
@@ -82,6 +86,6 @@ a hosted battle, the computer and the simulator use these same functions.
   round (`AreaEffectHelper.java:553-600, 885-900`) and are fired as such.
 
 Limits. The computer fires no homing rounds, because it does not fire TAG. The
-catalog has no Copperhead round. Aircraft and battle armor do not fire artillery, and a cannon needs line
+catalog has no Copperhead round. Aircraft do not fire artillery, and a cannon needs line
 of sight. Minefields are not cleared by a blast. Advanced scatter, flak and
 special rounds other than the standard one do not exist here.

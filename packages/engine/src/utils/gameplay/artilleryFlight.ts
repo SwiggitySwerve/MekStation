@@ -241,7 +241,7 @@ function landShell<Log extends IHexFireLog>(
     roll,
     toHitNumber,
     hit,
-    damage: shell.damage,
+    damage: shot.damage,
     // Paid in the turn the gun fired.
     heat: 0,
     shotsFired: 0,

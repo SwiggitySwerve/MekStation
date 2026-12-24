@@ -18,7 +18,7 @@ import { entryAt } from '@/utils/indexed';
 
 import { consumeShotAmmo, firesWithoutAmmo } from './ammoTracking';
 import { isApolloGuided } from './apolloGuidance';
-import { artilleryWeapon } from './artillery/artilleryWeapons';
+import { artilleryWeapon, shellOfShot } from './artillery/artilleryWeapons';
 import { landingHex } from './artillery/blast';
 import { artilleryBlastEvents } from './artillery/blastDamage';
 import { binsForShot, HOMING_SPLASH } from './artillery/homing';
@@ -233,7 +233,7 @@ function resolveHexShot<Log extends ICombatLog>(
       board,
     });
   let damage = 0;
-  if (shell) damage = shell.damage;
+  if (shell) damage = shot.damage;
   else if (hit && targetKind !== 'artillery')
     damage = hexShotDamage({
       shot,
@@ -318,7 +318,9 @@ export function resolveLandedShells<Log extends ICombatLog>(
     return artilleryBlastEvents(
       direct,
       {
-        shell: payload.homing ? HOMING_SPLASH : shell,
+        shell: payload.homing
+          ? HOMING_SPLASH
+          : shellOfShot(shell, payload.damage),
         center: landed,
         sourceId: attackerId,
         ...(struck && { spares: struck }),

@@ -5,7 +5,10 @@
  */
 import type { IGameState, IHexGrid } from '@/types/gameplay';
 
-import { artilleryWeapon } from '@/utils/gameplay/artillery/artilleryWeapons';
+import {
+  artilleryWeapon,
+  shellOfShot,
+} from '@/utils/gameplay/artillery/artilleryWeapons';
 import { unitsInBlast } from '@/utils/gameplay/artillery/blastDamage';
 import { declaredFireForTurn } from '@/utils/gameplay/attackLegality';
 import { tracksHeat } from '@/utils/gameplay/damage/plasmaCannon';
@@ -78,7 +81,12 @@ export function chooseArtilleryOrder(
     for (const { shot } of options) {
       const shell = shot && artilleryWeapon(shot.weaponId, shot.weaponName);
       if (!shell || heat + shot.heat > room) continue;
-      const damage = unitsInBlast(known, shell, enemy.position, grid).reduce(
+      const damage = unitsInBlast(
+        known,
+        shellOfShot(shell, shot.damage),
+        enemy.position,
+        grid,
+      ).reduce(
         (sum, struck) =>
           known[struck.unitId]?.side === side
             ? sum - struck.damage * OWN_DAMAGE_WEIGHT

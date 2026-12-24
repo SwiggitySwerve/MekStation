@@ -78,6 +78,7 @@
   "packages/engine/src/engine/__tests__/catalogArtilleryBlast.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogArtilleryHoming.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogArtilleryIndirect.scenario.test.ts",
+  "packages/engine/src/engine/__tests__/catalogArtillerySquad.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogAutocannonModes.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogBackwardWalk.scenario.test.ts",
   "packages/engine/src/engine/__tests__/catalogBoggedKick.scenario.test.ts",

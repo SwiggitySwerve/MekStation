@@ -2,6 +2,9 @@
  * Which weapons are artillery and what their shells do. Rules: RULES.md.
  * MegaMek 48fcb2f64a1b.
  */
+import type { IUnitGameState } from '@/types/gameplay';
+
+import { getSurvivingTroopers } from '../battlearmor/state';
 import { weaponTypeText } from '../weaponTypeText';
 
 /**
@@ -16,6 +19,8 @@ export interface IArtilleryWeapon {
   readonly damage: number;
   /** Damage lost with each ring of hexes and each level upward. */
   readonly falloff: number;
+  /** Battle armor: damage and falloff are for one trooper. */
+  readonly perTrooper?: true;
   /** Longest indirect range in map sheets of 17 hexes; 0 for a cannon. */
   readonly mapSheets: number;
 }
@@ -23,6 +28,9 @@ export interface IArtilleryWeapon {
 const FALLOFF = 10;
 /** AreaEffectHelper.java:833-836. */
 const CRUISE_FALLOFF = 25;
+/** For each trooper (AreaEffectHelper.java:839-845). */
+const SQUAD_TUBE_FALLOFF = 2;
+const SQUAD_TUBE = /^(tube artillery \(ba\)|isbatubeartillery)$/;
 
 /**
  * By weapon name, first match wins. Damage is the class's `rackSize` and the
@@ -31,6 +39,8 @@ const CRUISE_FALLOFF = 25;
 const WEAPONS: ReadonlyArray<
   readonly [RegExp, ArtilleryKind, damage: number, mapSheets: number]
 > = [
+  // ISBATubeArtillery.java:64-68.
+  [SQUAD_TUBE, 'piece', 3, 2],
   [/^long[ -]?tom[ -]cannon$/, 'cannon', 20, 0],
   [/^sniper[ -]cannon$/, 'cannon', 10, 0],
   [/^thumper[ -]cannon$/, 'cannon', 5, 0],
@@ -57,16 +67,40 @@ export function artilleryWeapon(
   const cached = known.get(text);
   if (cached !== undefined) return cached ?? undefined;
   const row = WEAPONS.find(([pattern]) => pattern.test(text));
+  const perTrooper = row?.[0] === SQUAD_TUBE;
   const weapon = row
     ? {
         kind: row[1],
         damage: row[2],
-        falloff: row[1] === 'cruise' ? CRUISE_FALLOFF : FALLOFF,
+        falloff: perTrooper
+          ? SQUAD_TUBE_FALLOFF
+          : row[1] === 'cruise'
+            ? CRUISE_FALLOFF
+            : FALLOFF,
         mapSheets: row[3],
+        ...(perTrooper && { perTrooper }),
       }
     : null;
   known.set(text, weapon);
   return weapon ?? undefined;
+}
+
+/** The damage of a shot now: a squad fires one shell with all its tubes. */
+export function shotDamage(
+  shell: IArtilleryWeapon,
+  unit: IUnitGameState,
+): number {
+  if (!shell.perTrooper || unit.combatState?.kind !== 'squad')
+    return shell.damage;
+  return shell.damage * getSurvivingTroopers(unit.combatState.state);
+}
+
+/** The shell of a shot fired with this damage. */
+export function shellOfShot(
+  shell: IArtilleryWeapon,
+  damage: number,
+): IArtilleryWeapon {
+  return { ...shell, damage, falloff: (shell.falloff * damage) / shell.damage };
 }
 
 /** Rings of hexes around the impact that take damage (AreaEffectHelper.java:785). */

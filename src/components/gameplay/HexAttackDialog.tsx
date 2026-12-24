@@ -12,7 +12,10 @@ import { Button } from '@/components/ui/Button';
 import { Checkbox } from '@/components/ui/Checkbox';
 import { Dialog } from '@/components/ui/Dialog';
 import { useGameplaySelector } from '@/stores/useGameplayStore';
-import { artilleryWeapon } from '@/utils/gameplay/artillery/artilleryWeapons';
+import {
+  artilleryWeapon,
+  shellOfShot,
+} from '@/utils/gameplay/artillery/artilleryWeapons';
 import { unitsInBlast } from '@/utils/gameplay/artillery/blastDamage';
 import {
   hasHomingRounds,
@@ -269,9 +272,10 @@ function unitsStruck(
 ): readonly { readonly unitId: string; readonly damage: number }[] {
   const units = viewerKnownSessionUnits(session, grid);
   const total = new Map<string, number>();
-  for (const { weaponId, weaponName } of preview.weapons) {
-    const shell = artilleryWeapon(weaponId, weaponName);
-    if (!shell || !weaponIds.includes(weaponId)) continue;
+  for (const { weaponId, weaponName, shot } of preview.weapons) {
+    const weapon = artilleryWeapon(weaponId, weaponName);
+    if (!weapon || !shot || !weaponIds.includes(weaponId)) continue;
+    const shell = shellOfShot(weapon, shot.damage);
     for (const { unitId, damage } of unitsInBlast(units, shell, hex, grid))
       total.set(unitId, (total.get(unitId) ?? 0) + damage);
   }
