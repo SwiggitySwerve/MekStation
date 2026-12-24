@@ -1233,7 +1233,7 @@
       "author": "Printed_Snail",
       "listing": "https://www.thingiverse.com/thing:6109730",
       "license": "https://creativecommons.org/licenses/by/4.0/",
-      "note": "The artist states the model was created from old BattleTech illustrations. Heavily adapted for MekStation: rebuilt with new armour, joints, head, torso, arms, weapons, legs and feet around the artist's pose and layout; the shoulder yoke is rebuilt to the artist's outline, of the original mesh only the rear fin remains, and the printed hex base is removed."
+      "note": "The artist states the model was created from old BattleTech illustrations. Heavily adapted for MekStation with new armour, joints, head, torso, stepped shoulder yoke, arms, weapons, legs and feet in a wider stance. Only the rear fin remains from the original mesh. The printed hex base is removed."
     }
   },
   "bodies": [
@@ -16635,20 +16635,20 @@
           "name": "Illustrated",
           "source": "vulcan-illustrated",
           "original": "Vulcan-VL-2T.stl",
-          "sourceHash": "b8b7bb52a525efc998f993b3dad6b3da07a2cb2e912dda85b435c76de1e59ba8",
+          "sourceHash": "b924808dc9a8ba83feae19b8914d4669f763cec500fdf59c8ae4965985cfc6e0",
           "board": {
-            "sha256": "9cd9492935163bdc8d70b9bd6bd79929c249a9e4519b0ed0d706da23092c3a15",
-            "bytes": 625548,
-            "triangles": 13858
+            "sha256": "9969cd9b8bb22e587f306fb80a59bc561516d0daa716235d4fdebcfbc770c5b1",
+            "bytes": 643928,
+            "triangles": 14168
           },
           "studio": {
-            "sha256": "9463ade28f45f8f7dda961e7e2702ef4d25c7539298238f8ef63e7c1e27ba34f",
-            "bytes": 937412,
-            "triangles": 26158
+            "sha256": "035ce1c389dfa66a910f9f8f0c445a94af247759d8b7407ec4a853d8e79e4189",
+            "bytes": 956208,
+            "triangles": 26104
           },
           "thumbnail": {
-            "sha256": "3a6b8a4285723e401eba16668212d0a68a5b394b56d0f522700a412a6ac926f1",
-            "bytes": 13514
+            "sha256": "c15679cfa3486794ed7765b3718eaec43a4434f5e507909f3a74c8a4f4607f4c",
+            "bytes": 14064
           }
         }
       ]

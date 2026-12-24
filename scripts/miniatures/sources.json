@@ -10500,7 +10500,7 @@
       "title": "Vulcan - Battletech",
       "author": "Printed_Snail",
       "license": "https://creativecommons.org/licenses/by/4.0/",
-      "note": "The artist states the model was created from old BattleTech illustrations. Heavily adapted for MekStation: rebuilt with new armour, joints, head, torso, arms, weapons, legs and feet around the artist's pose and layout; the shoulder yoke is rebuilt to the artist's outline, of the original mesh only the rear fin remains, and the printed hex base is removed."
+      "note": "The artist states the model was created from old BattleTech illustrations. Heavily adapted for MekStation with new armour, joints, head, torso, stepped shoulder yoke, arms, weapons, legs and feet in a wider stance. Only the rear fin remains from the original mesh. The printed hex base is removed."
     },
     "treatment": {
       "waist": 61,
@@ -10513,14 +10513,14 @@
         ["frame", 16.4, 19.4, -4, 2, 86, 92],
         ["frame", 0, 5.8, 0.4, 12, 80.15, 81.69]
       ],
-      "pivot": [0, -8.1]
+      "pivot": [0, -9.168]
     },
     "models": [
       {
         "id": "vulcan-illustrated",
         "name": "Illustrated",
         "original": "Vulcan-VL-2T.stl",
-        "sha256": "b8b7bb52a525efc998f993b3dad6b3da07a2cb2e912dda85b435c76de1e59ba8"
+        "sha256": "b924808dc9a8ba83feae19b8914d4669f763cec500fdf59c8ae4965985cfc6e0"
       }
     ],
     "default": "vulcan-illustrated"

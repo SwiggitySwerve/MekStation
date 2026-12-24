@@ -22,7 +22,7 @@ import { hangingBacks } from '../gallery/gunBacks';
 import { measureLevel } from '../gallery/measure';
 import { createGalleryVerifier } from '../gallery/verify';
 import { segmentBodySurfaces } from '../meshMemory';
-import { crosses, meshTree } from '../mounts/checks';
+import { contactPoints, crosses, meshTree } from '../mounts/checks';
 import { weaponSizeFailures } from '../weaponSizeCheck';
 import {
   exactGalleryPrint,
@@ -251,6 +251,56 @@ for (const level of LEVELS) {
       const chest = battery.filter(
         (m) => m.location === L.LEFT_TORSO || m.location === L.RIGHT_TORSO,
       );
+      // Each side is cut on a vertical plane. With the head and arms
+      // removed, contact beyond that plane must be on the side itself.
+      const trunk = meshTree(
+        damaged.surfaces.filter((s) => s.group === G.Upper),
+      );
+      const sides = [L.LEFT_TORSO, L.RIGHT_TORSO];
+      for (const name of [laser, 'Machine Gun', 'Small Laser']) {
+        for (const count of [5, 12]) {
+          const loadout = sides.flatMap((side) =>
+            row(side, Array(count).fill(name)),
+          );
+          const unsupported: string[] = [];
+          const fit = assembleCustomMount(
+            {
+              assetId: table.chassisId,
+              level,
+              table,
+              tonnage,
+              loadout,
+              bodySurfaces: [],
+            },
+            (seat, styles, at, sizing) => {
+              const hardware = seatHardware(seat, styles, at, sizing);
+              if (!styles.length) return hardware;
+              expect(seat.section).toBe(
+                seat.location === L.LEFT_TORSO ? S.LEFT_TORSO : S.RIGHT_TORSO,
+              );
+              const { point, normal } = table.sectionCuts!.find(
+                (cut) => cut.section === seat.section,
+              )!.plane;
+              const part = meshTree([
+                ...hardware.weapons[0],
+                ...hardware.supports,
+              ]);
+              if (
+                !contactPoints(part, trunk).some(
+                  (p) => (p.x - point[0]) * normal[0] > 0.1,
+                )
+              )
+                unsupported.push(seat.id);
+              return hardware;
+            },
+          );
+          expect(fit.placements).toHaveLength(sides.length * count);
+          expect(unsupported).toEqual([]);
+          expect(
+            hangingBacks(table, [loadout], { body: surfaces, level, tonnage }),
+          ).toEqual([[]]);
+        }
+      }
       const remaining = createGalleryVerifier(
         damaged.surfaces,
         table,
@@ -259,7 +309,7 @@ for (const level of LEVELS) {
       );
       expect(remaining.checkLoadout(chest)).toEqual([]);
       for (const name of ['SRM 4', 'LRM 15']) {
-        const racks = [L.LEFT_TORSO, L.RIGHT_TORSO].flatMap((location) =>
+        const racks = sides.flatMap((location) =>
           row(location, Array(name === 'LRM 15' ? 3 : 4).fill(name)),
         );
         expect(remaining.checkLoadout(racks)).toEqual([]);
