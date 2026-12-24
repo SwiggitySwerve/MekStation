@@ -417,17 +417,16 @@ it('keeps the recorded BattleMech construction bytes unchanged and 22-key shape 
   expect(JSON.stringify(recorded)).toBe(JSON.stringify(expected));
   // Widened 21 -> 22 per C4 inclusion ruling for optional true-only
   // riscHeatSinkOverrideKit (MegaMek 48fcb2f64 HeatResolver.java:718-720,753+);
-  // legacy Atlas bytes and SHA-256 below remain unchanged.
+  // it adds nothing to the Atlas bytes below.
   expect(Object.keys(customCombatSnapshotSchema.shape)).toHaveLength(22);
   const sha = crypto
     .createHash('sha256')
     .update(JSON.stringify(recorded))
     .digest('hex');
-  // Repinned after #2581 regenerated the Atlas AS7-D catalog entry: the only
-  // snapshot change is quirks order (distracting before command_mech), which
-  // is the order in the pinned mm-data Atlas AS7-D.mtf.
+  // Quirks stand in the order of the pinned mm-data Atlas AS7-D.mtf, and the
+  // rules level is Introductory as in MegaMek (#3871).
   expect(sha).toBe(
-    'cdae21a4bd666705bcce2957dcefd5a7f3a84a4519dab403c89da57e04201061',
+    '21e3958939280f60889a7d0793b50c50b6c9e31a2bed61db3838a48c59dd6a34',
   );
   const runner = await SimulationRunner.fromSession(
     123,

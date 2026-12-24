@@ -49,7 +49,7 @@ type MechCombatSnapshot = Extract<
 export const snapshotKitTrue: MechCombatSnapshot['riscHeatSinkOverrideKit'] = true;
 
 const ATLAS_RECORDED_SHA256 =
-  'cdae21a4bd666705bcce2957dcefd5a7f3a84a4519dab403c89da57e04201061';
+  '21e3958939280f60889a7d0793b50c50b6c9e31a2bed61db3838a48c59dd6a34';
 
 const UNIT_SCHEMA = JSON.parse(
   fs.readFileSync(
