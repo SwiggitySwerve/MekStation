@@ -207,18 +207,12 @@ export function aerospaceResolveDamage(
 /** The aircraft as the next critical of the hit finds it. */
 function afterCritical(
   unit: IStruckAircraft,
-  { ammunition, edge, gun }: IAerospaceCriticalResult,
+  { edge, gun }: IAerospaceCriticalResult,
 ): IStruckAircraft {
   return {
     ...unit,
     ...(gun && {
       destroyedEquipment: [...(unit.destroyedEquipment ?? []), gun.id],
-    }),
-    ...(ammunition && {
-      ammoState: {
-        ...unit.ammoState,
-        [ammunition.binId]: { ...ammunition, remainingRounds: 0 },
-      },
     }),
     ...(edge && { edgePointsRemaining: edge.edgePointsRemaining }),
   };

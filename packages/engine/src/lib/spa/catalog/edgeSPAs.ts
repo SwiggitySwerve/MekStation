@@ -51,8 +51,7 @@ export const EDGE_SPAS: readonly ISPADefinition[] = [
   edge({
     id: 'edge_when_aero_explosion',
     displayName: 'Edge: Aero Critical Explosion',
-    description:
-      'Reroll an explosion of fuel, ammunition or a gun aboard an aircraft.',
+    description: 'Reroll an explosion of fuel or a gun aboard an aircraft.',
   }),
   edge({
     id: 'edge_when_aero_ko',

@@ -11,11 +11,10 @@
  * not here, since no shot here comes that way.
  */
 
-import type { IAmmoSlotState, IUnitGameState } from '@/types/gameplay';
+import type { IUnitGameState } from '@/types/gameplay';
 
 import type { AerospaceArc } from '../../../types/unit/AerospaceInterfaces';
 
-import { binsFeedingWeapon } from '../ammoTracking/state';
 import { selectSlotFromLocation } from '../criticalHitResolution/selection';
 import {
   defaultD6Roller,
@@ -82,8 +81,6 @@ export interface IAerospaceCriticalResult {
     readonly name: string;
     readonly explosion?: number;
   };
-  /** The ammunition of a struck gun that blew up in place of the gun. */
-  readonly ammunition?: IAmmoSlotState;
   /** Edge spent on another roll. */
   readonly edge?: IEdgeSpend;
   /** Set when the pilot takes a hit, with what did it. */
@@ -302,17 +299,17 @@ function crewHit(unit: IStruckAircraft): IAerospaceCriticalResult['pilotHit'] {
     : 'crew_critical';
 }
 
-interface IBlastRoll {
-  readonly explodes: boolean;
-  readonly edge?: IEdgeSpend;
-}
-
-/** A 2d6 of `target` or more explodes, unless Edge rolls lower (:21440-21462). */
-function rollBlast(
+/**
+ * A fuel tank hit explodes on 10+, 8+ with fragile tanks, unless Edge rolls
+ * lower (:21427-21479).
+ */
+function fuelBlast(
   unit: IStruckAircraft,
-  target: number,
   roller: D6Roller,
-): IBlastRoll {
+): { readonly explodes: boolean; readonly edge?: IEdgeSpend } {
+  const target = hasQuirk(unit.unitQuirks ?? [], UNIT_QUIRK_IDS.FRAGILE_FUEL)
+    ? 8
+    : 10;
   if (roll2d6(roller).total < target) return { explodes: false };
   const edge = spendAircraftEdge(unit, 'edge_when_aero_explosion');
   return edge
@@ -320,58 +317,25 @@ function rollBlast(
     : { explodes: true };
 }
 
-/** A fuel tank hit explodes on 10+, 8+ with fragile tanks (:21427-21479). */
-function fuelBlast(unit: IStruckAircraft, roller: D6Roller): IBlastRoll {
-  return rollBlast(
-    unit,
-    hasQuirk(unit.unitQuirks ?? [], UNIT_QUIRK_IDS.FRAGILE_FUEL) ? 8 : 10,
-    roller,
-  );
-}
-
-interface IStruckGun {
-  readonly gun: { readonly id: string; readonly name: string } | null;
-  /** What explodes does this much, before a tenth of it is taken. */
-  readonly damage: number;
-  readonly ammunition?: IAmmoSlotState;
-  readonly edge?: IEdgeSpend;
-}
-
 /**
- * What a weapon critical does. The ammunition of a gun that needs some blows
- * up on 10+ and leaves the gun; a gun that explodes by itself does so, and
- * Edge picks another gun first (TWGameManager.java:21736-21791).
+ * The gun a weapon critical takes; Edge picks once more when it would explode
+ * (:21777-21791). MegaMek's roll for the gun's ammunition is an option that is
+ * off by default (GameOptions.java:306) and is not here.
  */
 function strikeGun(
   unit: IStruckAircraft,
   arc: AerospaceArc,
   roller: D6Roller,
-): IStruckGun {
+): {
+  readonly gun: ReturnType<typeof pickGun>;
+  readonly edge?: IEdgeSpend;
+} {
   const gun = pickGun(unit, arc, roller);
-  if (!gun) return { gun, damage: 0 };
-  const needsAmmunition =
-    unit.weaponFirepowerById?.[gun.id]?.ammoType !== undefined;
-  const blast = needsAmmunition ? rollBlast(unit, 10, roller) : undefined;
-  if (blast?.explodes) {
-    const ammunition = binsFeedingWeapon(unit.ammoState ?? {}, gun).find(
-      ({ isExplosive, remainingRounds }) => isExplosive && remainingRounds > 0,
-    );
-    const damage = ammunition
-      ? ammunition.remainingRounds * (ammunition.damagePerRound ?? 1)
-      : 0;
-    return { gun: null, damage, ammunition, edge: blast.edge };
-  }
-  const now = blast?.edge ? { ...unit, ...blast.edge } : unit;
   const edge =
-    explosionDamageNow(gun.id, gun.name, unit) > 0
-      ? spendAircraftEdge(now, 'edge_when_aero_explosion')
+    gun && explosionDamageNow(gun.id, gun.name, unit) > 0
+      ? spendAircraftEdge(unit, 'edge_when_aero_explosion')
       : undefined;
-  const struck = edge ? (pickGun(unit, arc, roller) ?? gun) : gun;
-  return {
-    gun: struck,
-    damage: explosionDamageNow(struck.id, struck.name, unit),
-    edge: edge ?? blast?.edge,
-  };
+  return edge ? { gun: pickGun(unit, arc, roller), edge } : { gun };
 }
 
 export function resolveAerospaceCriticalHit(
@@ -398,10 +362,9 @@ export function resolveAerospaceCriticalHit(
     category === 'controlSurfaces'
       ? params.state
       : applyAerospaceCritical(params.state, category);
-  const { gun, damage, ammunition, edge }: IStruckGun =
-    category === 'weapon'
-      ? strikeGun(unit, arc, roller)
-      : { gun: null, damage: 0 };
+  const fuel = category === 'fuel' ? fuelBlast(unit, roller) : undefined;
+  const { gun, edge = fuel?.edge }: Partial<ReturnType<typeof strikeGun>> =
+    category === 'weapon' ? strikeGun(unit, arc, roller) : {};
   const events: AerospaceEvent[] = [
     {
       type: AerospaceEventType.COMPONENT_DESTROYED,
@@ -417,6 +380,7 @@ export function resolveAerospaceCriticalHit(
 
   let pilotHit = category === 'crew' ? crewHit(unit) : undefined;
   let explosion: number | undefined;
+  const damage = gun ? explosionDamageNow(gun.id, gun.name, unit) : 0;
   if (damage > 0) {
     explosion = structureLost(damage, unit);
     // TWGameManager.java:24640-24662: the pilot is hit whatever CASE saves.
@@ -435,7 +399,6 @@ export function resolveAerospaceCriticalHit(
     }
   }
 
-  const fuel = category === 'fuel' ? fuelBlast(unit, roller) : undefined;
   const blewUp = fuel?.explodes === true;
   if (blewUp) state = { ...state, currentSI: 0, destroyed: true };
   if (state.destroyed && !params.state.destroyed) {
@@ -453,8 +416,7 @@ export function resolveAerospaceCriticalHit(
     ...(gun && {
       gun: { ...gun, ...(explosion !== undefined && { explosion }) },
     }),
-    ...(ammunition && { ammunition }),
-    ...((edge ?? fuel?.edge) && { edge: edge ?? fuel?.edge }),
+    ...(edge && { edge }),
     ...(pilotHit && { pilotHit }),
   };
 }

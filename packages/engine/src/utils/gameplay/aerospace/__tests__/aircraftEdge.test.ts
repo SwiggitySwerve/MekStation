@@ -1,6 +1,6 @@
 /**
- * The ammunition of a struck gun, and what Edge saves an aircraft from
- * (MegaMek 48fcb2f64 TWGameManager.java:18735-18756, 21430-21462, 21736-21791,
+ * What Edge saves an aircraft from
+ * (MegaMek 48fcb2f64 TWGameManager.java:18735-18756, 21430-21462, 21777-21791,
  * 23091-23106).
  */
 import type { IGameEvent, IUnitGameState } from '@/types/gameplay';
@@ -69,59 +69,6 @@ function struck(
   return { events, unit: after, state: after.combatState.state };
 }
 
-const LAUNCHER = 'lrm-10-1';
-const launcher: Partial<IUnitGameState> = {
-  weaponFirepowerById: {
-    [LAUNCHER]: {
-      damage: 10,
-      longRange: 21,
-      ammoType: 'lrm-10',
-      name: 'LRM 10',
-      arc: AerospaceArc.NOSE,
-    },
-  },
-  ammoState: {
-    bin: {
-      binId: 'bin',
-      weaponType: 'lrm-10',
-      location: 'fuselage',
-      remainingRounds: 6,
-      maxRounds: 12,
-      damagePerRound: 10,
-      isExplosive: true,
-    },
-  },
-};
-const NOSE_GUN = { direction: FRONT, total: 2 };
-
-describe('the ammunition of a struck launcher', () => {
-  it('blows up on 10 or more, empties the bin and leaves the launcher', () => {
-    const { events, unit, state } = struck(
-      { ...flying, ...launcher },
-      NOSE_GUN,
-      // The critical, the only gun, the ammunition, the pilot's knock-out.
-      [4, 4, 1, 1, 5, 5, 6, 6],
-    );
-    const before = flying.combatState;
-    if (before?.kind !== 'aero') throw new Error('No aircraft');
-    expect(state.currentSI).toBe(before.state.currentSI - 6);
-    expect(unit.ammoState?.bin?.remainingRounds).toBe(0);
-    expect(unit.destroyedEquipment).not.toContain(LAUNCHER);
-    expect(unit.pilotWounds).toBe(1);
-    expect(events.map(({ type }) => type)).toContain('ammo_explosion');
-  });
-
-  it('is safe below 10, and the launcher is lost', () => {
-    const { events, unit } = struck(
-      { ...flying, ...launcher },
-      NOSE_GUN,
-      [4, 4, 1, 1, 5, 4],
-    );
-    expect(unit.ammoState?.bin?.remainingRounds).toBe(6);
-    expect(events.map(({ type }) => type)).toContain('component_destroyed');
-  });
-});
-
 describe('Edge in an aircraft', () => {
   it('skips the critical of a 12 to hit', () => {
     const { events, unit } = struck(
@@ -154,14 +101,27 @@ describe('Edge in an aircraft', () => {
     expect(lost.state.destroyed).toBe(true);
   });
 
-  it('rolls once more for ammunition that explodes', () => {
+  it('picks once more when the struck gun would explode', () => {
+    const gun = (name: string) => ({
+      damage: 10,
+      longRange: 15,
+      name,
+      arc: AerospaceArc.NOSE,
+    });
     const { unit } = struck(
-      owning('edge_when_aero_explosion', launcher),
-      NOSE_GUN,
-      [4, 4, 1, 1, 5, 5, 1, 1],
+      owning('edge_when_aero_explosion', {
+        weaponFirepowerById: {
+          'gauss-1': gun('Gauss Rifle'),
+          'laser-1': gun('Medium Laser'),
+        },
+      }),
+      { direction: FRONT, total: 2 },
+      // The critical, the Gauss Rifle, then the laser.
+      [4, 4, 1, 1, 1, 2],
     );
     expect(unit.edgePointsRemaining).toBe(0);
-    expect(unit.ammoState?.bin?.remainingRounds).toBe(6);
+    expect(unit.componentDamage?.weaponsDestroyed).toEqual(['laser-1']);
+    expect(unit.pilotWounds).toBe(0);
   });
 
   it('rolls once more for a loss of altitude that would crash it', () => {
